@@ -173,7 +173,7 @@ return {
 		run = function()
 			local a = account(10_000_000)
 			local offer = assert(TraderStock.find("doc_ilse", "splint"))
-			local stock = assert(offer.stock)
+			local stock = assert(offer.stock, "offer has a stock limit")
 			local first = math.min(stock, Trading.MAX_UNITS)
 			local ok, why = Trading.buy(a, "doc_ilse", "splint", first, NOW, maker())
 			T.truthy(ok, why)

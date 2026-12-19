@@ -529,7 +529,7 @@ function TradersScreen.new(parent: Instance): TradersScreen
 		confirming = v
 	end
 
-	local function select(kind: Tab, key: string)
+	local function choose(kind: Tab, key: string)
 		if kind == "buy" then
 			selectedOffer = key
 		else
@@ -840,7 +840,7 @@ function TradersScreen.new(parent: Instance): TradersScreen
 					)
 				end
 				button.Activated:Connect(function()
-					select("buy", o.id)
+					choose("buy", o.id)
 				end)
 			end
 		end
@@ -871,7 +871,7 @@ function TradersScreen.new(parent: Instance): TradersScreen
 					priceLine(button, "NOT BUYING", Theme.Colors.TextDim)
 				end
 				button.Activated:Connect(function()
-					select("sell", item.uid)
+					choose("sell", item.uid)
 				end)
 			end
 		end
