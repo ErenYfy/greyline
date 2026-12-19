@@ -1,0 +1,98 @@
+{
+  "ReceiverJoint": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Buttpad_Rubber": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Lower_Poly": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Handguard": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  },
+  "ChargingHandle": {
+    "BaseColor": "textures_pbr/Bramble_BaseColor.png",
+    "Normal": "textures_pbr/Bramble_Normal.png",
+    "Roughness": "textures_pbr/Bramble_Roughness.png",
+    "Metalness": "textures_pbr/Bramble_Metalness.png"
+  }
+}

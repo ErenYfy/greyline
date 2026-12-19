@@ -6,7 +6,13 @@ Run from the repository root with Blender 5.3 in PowerShell.
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/k45_bramble/build_k45.py
 ```
 
-The build regenerates the embedded 1024 x 1024 atlas in `textures/bramble.png`, the FBX, rig, triangle table and five previews. The side view duplicates the right view. The four Blender materials share one UV channel with repeated finish regions for anodised aluminium, parkerised steel, polymer and rubber. The atlas also carries grip stippling, edge wear, the Brannoch roll mark, serial, calibre and selector legends.
+The build regenerates the FBX, one embedded 1024 x 1024 Bramble set in `textures_pbr/`, the mesh assignments in `pbr.json` and four Cycles renders in `previews_pbr/`. The original previews and `textures/bramble.png` are retained for comparison. The old atlas uses a different UV layout.
+
+## Finish and import
+
+All 16 meshes share a single UV atlas. The Brannoch emblem, model, serial, calibre and selector legends use 9 pixels/mm on the original label faces. A tangent-space normal map gives them raised, unfilled relief. The matte black molded body has fine grain, grey scuffs and smoother contact areas on the grip and cheek rest. The rails have silver wear on anodised tooth tops. The phosphate steel has rubbed edges, with carbon around the ejection port and muzzle. Dust collects in the vents, rail slots and seams.
+
+For Roblox Studio, upload the four PNGs once. Match each MeshPart by name in `pbr.json` and assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor uses sRGB. The data maps are linear and normals use OpenGL (+Y).
 
 ## Assembly
 
@@ -25,7 +31,7 @@ Origins below are in metres in the assembled frame. Apply movement relative to t
 | Selector | (-0.042, 0, 0.019) | Rotate both paddles together about Y. |
 | Trigger | (0.001, 0, 0.012) | Rotate about +Y to pull the shoe rearward. |
 
-MagWell marks the centre of the flared opening. Port marks the centre of the right ejection opening. The script reads exported FBX vertices and model translations, converts to Blender metres and verifies the exact bounds saved under both naming conventions in `rig.json`. It also checks the pivots, UV layers, embedded image and triangle counts.
+MagWell marks the centre of the flared opening. Port marks the centre of the right ejection opening. The script reads exported FBX vertices and model translations, converts to Blender metres and verifies the exact bounds saved under both naming conventions in `rig.json`. It reads rig.json without modifying it, checks pivots and four embedded images, then reimports the FBX to verify triangle counts and positive, non-overlapping UV triangles inside the unit square across all meshes.
 
 ## Mesh budget
 
