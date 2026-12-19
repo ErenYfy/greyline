@@ -1,0 +1,321 @@
+--!strict
+-- Gear for AI: Drifters by tier (rookie, regular, veteran), The Foreman and
+-- his Yard Crew. Pure module: it only picks item specs; the server turns a
+-- spec into item instances. Randomness is injected (`rng() -> [0, 1)`).
+--
+-- Magazine `fill` is a fraction of capacity (0-1) loaded with `ammo`.
+-- `spares` extra magazines of the same kind go into the rig (else pockets).
+-- Weapons with a fixed internal magazine (the M12 tube) get no spares: carry
+-- loose shells in `pockets` instead.
+
+export type Range = { min: number, max: number }
+
+export type WeaponSpec = {
+	weapon: string,
+	mag: string,
+	ammo: string,
+	fill: Range,
+	spares: number?,
+}
+
+export type PocketSpec = { id: string, min: number, max: number, chance: number? }
+
+export type Spec = {
+	primary: WeaponSpec?,
+	holster: WeaponSpec?,
+	helmet: string?,
+	armor: string?,
+	rig: string?,
+	backpack: string?,
+	pockets: { PocketSpec },
+	extraLootTable: string?,
+}
+
+export type Kind = "drifter" | "foreman" | "guard"
+
+type Variant = { weight: number, spec: Spec }
+
+local function rifle(ammo: string, mag: string, lo: number, hi: number, spares: number?): WeaponSpec
+	return { weapon = "ar556_sentry", mag = mag, ammo = ammo, fill = { min = lo, max = hi }, spares = spares }
+end
+
+local function pistol(ammo: string, lo: number, hi: number, spares: number?): WeaponSpec
+	return {
+		weapon = "p9_warden",
+		mag = "mag_p9_15",
+		ammo = ammo,
+		fill = { min = lo, max = hi },
+		spares = spares,
+	}
+end
+
+local function harrow(ammo: string, lo: number, hi: number): WeaponSpec
+	return { weapon = "m12_harrow", mag = "mag_m12_tube", ammo = ammo, fill = { min = lo, max = hi } }
+end
+
+local variants: { [string]: { Variant } } = {
+	["drifter/rookie"] = {
+		{
+			weight = 5,
+			spec = {
+				holster = pistol("ammo_9mm_hp", 0.4, 1, 1),
+				pockets = {
+					{ id = "bandage", min = 1, max = 1, chance = 0.5 },
+					{ id = "energy_bar", min = 1, max = 1, chance = 0.3 },
+				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			weight = 3,
+			spec = {
+				primary = harrow("ammo_12_buck", 0.5, 1),
+				pockets = {
+					{ id = "ammo_12_buck", min = 4, max = 10 },
+					{ id = "bandage", min = 1, max = 1, chance = 0.4 },
+				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			weight = 2,
+			spec = {
+				primary = rifle("ammo_556_sp", "mag_ar_20", 0.3, 0.8, 1),
+				helmet = "helmet_cap",
+				pockets = { { id = "water_bottle", min = 1, max = 1, chance = 0.4 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+	},
+	["drifter/regular"] = {
+		{
+			weight = 4,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.5, 1, 2),
+				holster = pistol("ammo_9mm_fmj", 0.6, 1),
+				helmet = "helmet_cap",
+				armor = "vest_soft",
+				rig = "rig_strap",
+				pockets = {
+					{ id = "bandage", min = 1, max = 1 },
+					{ id = "ration_can", min = 1, max = 1, chance = 0.3 },
+				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			weight = 3,
+			spec = {
+				primary = harrow("ammo_12_buck", 0.7, 1),
+				holster = pistol("ammo_9mm_hp", 0.6, 1),
+				armor = "vest_soft",
+				pockets = {
+					{ id = "ammo_12_buck", min = 8, max = 14 },
+					{ id = "ammo_12_slug", min = 2, max = 6, chance = 0.5 },
+					{ id = "bandage", min = 1, max = 1 },
+				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			weight = 2,
+			spec = {
+				primary = rifle("ammo_556_sp", "mag_ar_20", 0.6, 1, 2),
+				helmet = "helmet_cap",
+				rig = "rig_strap",
+				backpack = "daypack",
+				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.5 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+	},
+	["drifter/veteran"] = {
+		{
+			weight = 4,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.8, 1, 3),
+				holster = pistol("ammo_9mm_ap", 0.8, 1),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				backpack = "daypack",
+				pockets = {
+					{ id = "bandage", min = 1, max = 1 },
+					{ id = "tourniquet", min = 1, max = 1, chance = 0.6 },
+				},
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 2,
+			spec = {
+				primary = rifle("ammo_556_ap", "mag_ar_30", 0.7, 1, 2),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = {
+					{ id = "medkit_field", min = 1, max = 1, chance = 0.5 },
+					{ id = "splint", min = 1, max = 1, chance = 0.4 },
+				},
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 2,
+			spec = {
+				primary = harrow("ammo_12_slug", 0.8, 1),
+				holster = pistol("ammo_9mm_fmj", 0.8, 1, 1),
+				helmet = "helmet_cap",
+				armor = "vest_plate",
+				rig = "rig_strap",
+				pockets = {
+					{ id = "ammo_12_slug", min = 6, max = 12 },
+					{ id = "ammo_12_buck", min = 4, max = 8 },
+				},
+				extraLootTable = "drifter_pack",
+			},
+		},
+	},
+	["foreman/boss"] = {
+		{
+			weight = 1,
+			spec = {
+				primary = harrow("ammo_12_buck", 1, 1),
+				holster = pistol("ammo_9mm_ap", 1, 1, 1),
+				helmet = "helmet_visor",
+				armor = "vest_heavy",
+				rig = "rig_tactical",
+				pockets = {
+					{ id = "ammo_12_buck", min = 18, max = 30 },
+					{ id = "ammo_12_slug", min = 6, max = 12 },
+					{ id = "medkit_field", min = 1, max = 1 },
+				},
+				extraLootTable = "boss_loot",
+			},
+		},
+	},
+	["guard/veteran"] = {
+		{
+			weight = 3,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 1, 1, 3),
+				holster = pistol("ammo_9mm_fmj", 1, 1),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_ap", "mag_ar_30", 1, 1, 2),
+				helmet = "helmet_visor",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "medkit_field", min = 1, max = 1, chance = 0.5 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+	},
+}
+
+-- Default tier for each kind, and the drifter tiers in order of strength.
+local DEFAULT_TIER: { [Kind]: string } = { drifter = "regular", foreman = "boss", guard = "veteran" }
+
+local AILoadouts = {}
+
+AILoadouts.DRIFTER_TIERS = table.freeze({ "rookie", "regular", "veteran" })
+
+local function key(kind: Kind, tier: string?): string
+	return `{kind}/{tier or DEFAULT_TIER[kind]}`
+end
+
+function AILoadouts.defaultTier(kind: Kind): string
+	return DEFAULT_TIER[kind]
+end
+
+function AILoadouts.has(kind: Kind, tier: string?): boolean
+	return variants[key(kind, tier)] ~= nil
+end
+
+-- Every spec of a kind and tier (tests and tools).
+function AILoadouts.variants(kind: Kind, tier: string?): { Spec }
+	local list = variants[key(kind, tier)]
+	assert(list ~= nil, `no AI loadout for {key(kind, tier)}`)
+	local out = {}
+	for _, v in list do
+		table.insert(out, v.spec)
+	end
+	return out
+end
+
+-- All specs of every kind and tier.
+function AILoadouts.all(): { [string]: { Spec } }
+	local out: { [string]: { Spec } } = {}
+	for k, list in variants do
+		local specs = {}
+		for _, v in list do
+			table.insert(specs, v.spec)
+		end
+		out[k] = specs
+	end
+	return out
+end
+
+-- Weighted random spec for a kind and tier. Specs are shared: don't mutate them.
+function AILoadouts.pick(kind: Kind, tier: string?, rng: () -> number): Spec
+	local list = variants[key(kind, tier)]
+	assert(list ~= nil, `no AI loadout for {key(kind, tier)}`)
+	local total = 0
+	for _, v in list do
+		total += v.weight
+	end
+	local roll = rng() * total
+	for _, v in list do
+		roll -= v.weight
+		if roll < 0 then
+			return v.spec
+		end
+	end
+	return list[#list].spec
+end
+
+-- Rounds to load into a magazine of `capacity` for a fill range (at least 1).
+function AILoadouts.rollRounds(fill: Range, capacity: number, rng: () -> number): number
+	local f = fill.min + (fill.max - fill.min) * rng()
+	return math.clamp(math.floor(capacity * f + 0.5), 1, capacity)
+end
+
+-- Stack size for a pocket entry, or 0 when its chance roll fails.
+function AILoadouts.rollPocket(entry: PocketSpec, rng: () -> number): number
+	if entry.chance ~= nil and rng() >= entry.chance then
+		return 0
+	end
+	return entry.min + math.floor(rng() * (entry.max - entry.min + 1))
+end
+
+-- Drifter tier for a spawn zone. `danger` 0 (quiet outskirts) .. 1 (factory
+-- surroundings) shifts the mix toward veterans.
+function AILoadouts.drifterTier(danger: number, rng: () -> number): string
+	local d = math.clamp(danger, 0, 1)
+	local rookie = 0.5 - 0.35 * d
+	local veteran = 0.1 + 0.35 * d
+	local r = rng()
+	if r < rookie then
+		return "rookie"
+	elseif r < 1 - veteran then
+		return "regular"
+	end
+	return "veteran"
+end
+
+for _, list in variants do
+	for _, v in list do
+		table.freeze(v.spec.pockets)
+		table.freeze(v.spec)
+	end
+end
+
+return table.freeze(AILoadouts)
