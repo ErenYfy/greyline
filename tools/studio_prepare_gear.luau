@@ -1,3 +1,5 @@
+-- Offline alternative (no command bar): tools/prepare_gear.luau, see
+-- docs/art/IMPORTING.md "Gear".
 -- Run in Roblox Studio (edit mode, command bar or Studio MCP run_code) after
 -- importing art/gear/<id>/<id>.fbx into Workspace (Model named <id>) and
 -- pasting that item's rig.json into RIG_JSON below. Prepares the import for

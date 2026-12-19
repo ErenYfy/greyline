@@ -18,7 +18,7 @@ For Codex (Blender scripts). One entry per item, **80 items**. Data source: `src
    - `textures_pbr/<Id>_BaseColor.png`, `_Normal.png`, `_Roughness.png`, `_Metalness.png` (1.8).
    - `previews/`: `preview_34.png`, `preview_front.png`, `preview_back.png`, `preview_left.png` (gear on the grey R15 fit dummy, 1.3), plus `preview_closeup.png` (the gear alone, close, to judge texture).
    - `README.md` (build command, mesh table with triangle counts) and `CHECKS.md` (section 6 checks, each ticked with the measured value).
-3. Studio: import the FBX into Workspace (Model named `<id>`), run `tools/studio_prepare_gear.luau` with that item's rig.json pasted in. It checks the import against rig.json, fixes size and pivots and puts the Model in `ReplicatedStorage.Assets.Gear.<id>`. Upload the four maps, add a SurfaceAppearance per MeshPart from `pbr.json` (ColorMap, NormalMap, RoughnessMap, MetalnessMap; lens/visor meshes AlphaMode = Transparency). Save the Model as `assets/Gear/<id>.rbxm`.
+3. Studio: import the FBX (Model named `<id>`), *Save to File* the raw import, upload the maps and run `tools/prepare_gear.luau` offline (docs/art/IMPORTING.md, "Gear"); or, inside Studio, run `tools/studio_prepare_gear.luau` with that item's rig.json pasted in. It checks the import against rig.json, fixes size and pivots and puts the Model in `ReplicatedStorage.Assets.Gear.<id>`. Upload the four maps, add a SurfaceAppearance per MeshPart from `pbr.json` (ColorMap, NormalMap, RoughnessMap, MetalnessMap; lens/visor meshes AlphaMode = Transparency). Save the Model as `assets/Gear/<id>.rbxm`.
 4. In game `GearLook` uses the art for that item id automatically (section 8). Items without art keep their block stand-in.
 
 ### 1.2 Units and axes (same as the fixed outfit exports)
@@ -591,6 +591,6 @@ Run 11 starts with the four worn-kit looks every operator preset shows when its 
   - worn-kit slots get look ids (`EquipSlots.wornLooks`, operator presets); `GearArt.artId` maps a look to the item that has it, so art is always filed by **item id** (`face_balaclava_bk.rbxm` also shows for the preset's `balaclava`). Preset-only looks (`nvg_shroud`, `nvg_raised`, `kneepads`) are their own art id.
   - rescue attributes on the art Model: `SwapSides` (Left/Right names swapped) and `Turn180` (meshes face backwards), for a broken export, like the first outfit exports.
 - First person: art goes in the same `Gear` folder, which `WeaponController` already hides in first person.
-- **Studio prep**: `tools/studio_prepare_gear.luau` (paste rig.json; it validates size, axes and layout, then builds the Model with sizes, pivots and `Attach` attributes).
+- **Prep**: offline `tools/prepare_gear.luau` (raw import .rbxm + rig.json + pbr.json + uploaded ids -> `assets/Gear/<id>.rbxm`, docs/art/IMPORTING.md), or in Studio `tools/studio_prepare_gear.luau` (paste rig.json; it validates size, axes and layout, then builds the Model with sizes, pivots and `Attach` attributes).
 - SurfaceAppearance per MeshPart from `pbr.json` as for the guns. `AssetRig` only touches `Assets.Weapons` and `Assets.Mods`, so it won't recolour gear.
 - Helmet add-ons (`nvg_shroud`, `nvg_raised` stand-ins) are positioned for the stand-in helmet; on art helmets they may float or clip until run 17 art lands.
