@@ -10,17 +10,26 @@ local function near(actual: number, expected: number, label: string, tolerance: 
 	end
 end
 
-local GUNS = { "ar556_sentry", "p9_warden", "k45_bramble", "sr308_longrun", "b338_ridge", "m12_harrow" }
+local WeaponAnim = require("../src/shared/WeaponAnim")
 
--- Each reworked gun's named moving parts (docs/art/batch2-art-requests.md).
-local GUN_PARTS: { [string]: { GunParts.Role } } = {
-	ar556_sentry = { "Magazine", "ChargingHandle", "Bolt", "BoltCatch", "MagRelease", "Selector", "Trigger" },
-	sr308_longrun = { "Magazine", "ChargingHandle", "Bolt", "BoltCatch", "MagRelease", "Selector", "Trigger" },
-	p9_warden = { "Slide", "SlideStop", "Magazine", "MagRelease", "Trigger" },
-	k45_bramble = { "ChargingHandle", "Bolt", "Magazine", "MagRelease", "Selector", "Trigger" },
-	b338_ridge = { "BoltHandle", "Magazine", "Trigger" },
-	m12_harrow = { "Pump", "LoadingPort", "Trigger" },
-}
+-- The detail rework's six guns (they carry the MagWell and Port points).
+local GUNS = { "ar556_sentry", "p9_warden", "k45_bramble", "sr308_longrun", "b338_ridge", "m12_harrow" }
+-- Every gun with imported art (assets/Weapons/<id>.rbxm).
+local ART_GUNS = GunParts.artIds()
+
+local function setOf(list: { string }): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for _, v in list do
+		out[v] = true
+	end
+	return out
+end
+
+local function art(id: string): GunParts.ArtRig
+	local a = GunParts.art(id)
+	assert(a ~= nil, `{id} has art data`)
+	return a
+end
 
 return {
 	{
@@ -37,16 +46,135 @@ return {
 		end,
 	},
 	{
-		name = "every reworked gun's moving part has a role and a motion",
+		name = "every art gun's moving part is a mesh of its art, with a role and a motion",
 		run = function()
-			for gun, list in GUN_PARTS do
-				for _, r in list do
+			for _, gun in ART_GUNS do
+				local a = art(gun)
+				local meshes = setOf(a.meshes)
+				for _, r in a.moving do
 					T.eq(GunParts.roleOf(r), r, `{gun} {r}`)
+					T.truthy(meshes[r], `{gun}: moving {r} is no mesh of its art`)
 					if r ~= "Magazine" then
 						T.truthy(GunParts.motion(gun, r), `{gun} {r} motion`)
 					end
 				end
+				-- Every mesh named after a role moves (or is listed as fixed).
+				local moving = setOf(a.moving)
+				for _, mesh in a.meshes do
+					local r = GunParts.roleOf(mesh)
+					if r ~= nil and not GunParts.fixedOnGun(gun, r) then
+						T.truthy(moving[mesh], `{gun}: {mesh} has a role but is not listed as moving`)
+					end
+				end
 			end
+		end,
+	},
+	{
+		name = "art data covers every gun with a weapon rig, and only those",
+		run = function()
+			local rigs = setOf(WeaponArt.weaponIds())
+			for _, id in ART_GUNS do
+				T.truthy(rigs[id], `{id}: art data but no WeaponArt rig`)
+			end
+			local arts = setOf(ART_GUNS)
+			for id in rigs do
+				T.truthy(arts[id], `{id}: WeaponArt rig but no GunParts art data`)
+			end
+			T.eq(#ART_GUNS, 10, "6 detailed + 4 batch-2 guns")
+		end,
+	},
+	{
+		name = "rig groups name meshes the art has",
+		run = function()
+			for _, id in ART_GUNS do
+				local meshes = setOf(art(id).meshes)
+				for mesh in (WeaponArt.get(id) :: WeaponArt.Rig).groups or {} do
+					T.truthy(meshes[mesh], `{id}: group mesh {mesh} not in the art`)
+				end
+			end
+		end,
+	},
+	{
+		name = "working the action moves a part of the art on every gun",
+		run = function()
+			for _, id in ART_GUNS do
+				local stats = Weapons.get(id)
+				assert(stats ~= nil, `{id} has stats`)
+				local profile = WeaponAnim.profileOf(stats :: any)
+				local moving = setOf(art(id).moving)
+				local ok
+				if profile.rack == "slideRelease" then
+					ok = moving.Slide
+				elseif profile.rack == "boltAction" then
+					ok = moving.BoltHandle and moving.Bolt
+				elseif profile.rack == "pump" then
+					ok = moving.Pump
+				else
+					ok = moving.ChargingHandle or moving.Bolt
+				end
+				T.truthy(ok, `{id} ({profile.rack}) has nothing to rack`)
+			end
+		end,
+	},
+	{
+		name = "the Bolt mesh follows its gun's action",
+		run = function()
+			for _, id in ART_GUNS do
+				local a = art(id)
+				local hasBolt = table.find(a.meshes, "Bolt") ~= nil
+				T.eq(a.carrier ~= nil, hasBolt, `{id}: carrier driver iff a Bolt mesh`)
+			end
+			-- AR, SR, K-45 and the AK-style VKs: handle and shots; the VK
+			-- carrier is one piece with its right-side handle, so equal travel.
+			for _, id in { "ar556_sentry", "sr308_longrun", "k45_bramble", "vk74_stray", "vk47_bastion" } do
+				T.eq(GunParts.carrierDriver(id), "handle", id)
+				near(GunParts.travel(id, "carrier"), GunParts.travel(id, "handle"), id)
+			end
+			T.eq(GunParts.carrierDriver("m12_harrow"), "pump", "M12 bolt rides the action bars")
+			T.eq(GunParts.carrierDriver("b338_ridge"), "bolt", "B-338 bolt goes with its handle")
+			T.eq(GunParts.carrierDriver("nope"), "handle", "default")
+			-- Bolts and the bolt-action bolt both cycle as "Bolt".
+			T.eq(GunParts.moveKind("Bolt"), "Bolt")
+		end,
+	},
+	{
+		name = "VK dust cover stays on the receiver",
+		run = function()
+			for _, id in { "vk74_stray", "vk47_bastion" } do
+				T.truthy(table.find(art(id).meshes, "DustCover"), `{id} has a DustCover`)
+				T.eq(table.find(art(id).moving, "DustCover" :: any), nil, `{id} dust cover moves`)
+				T.eq((WeaponArt.get(id) :: WeaponArt.Rig).groups.DustCover, "dustcover", `{id} group`)
+			end
+			T.eq(GunParts.roleOf("DustCover"), nil)
+			T.eq(GunParts.moveKind("DustCover"), nil)
+		end,
+	},
+	{
+		name = "batch-2 imports' pivots sit at the model origin: not trusted",
+		run = function()
+			for _, id in { "vk74_stray", "vk47_bastion", "t9_hornet", "p9c_ember" } do
+				T.eq(GunParts.artPivots(id), false, id)
+			end
+			for _, id in GUNS do
+				T.eq(GunParts.artPivots(id), true, id)
+			end
+			T.eq(GunParts.artPivots(nil), true, "no data: trust the import")
+		end,
+	},
+	{
+		name = "M12: tube stays, cross-bolt safety pushes left, action release rocks",
+		run = function()
+			T.truthy(GunParts.fixedOnGun("m12_harrow", "Magazine"), "tube")
+			T.eq(GunParts.fixedOnGun("ar556_sentry", "Magazine"), false)
+			local safety = GunParts.motion("m12_harrow", "Selector") :: GunParts.Motion
+			T.eq(safety.kind, "slide")
+			T.eq(safety.axis, "X")
+			T.truthy(safety.amount < 0, "pushed towards the left")
+			near(GunParts.selectorTurn("m12_harrow", "pump"), safety.amount, "fire position")
+			local release = GunParts.motion("m12_harrow", "ActionRelease") :: GunParts.Motion
+			T.eq(release.kind, "turn")
+			T.eq(release.axis, "X")
+			T.eq(GunParts.roleOf("ActionRelease"), "ActionRelease")
 		end,
 	},
 	{
@@ -107,7 +235,7 @@ return {
 			for _, kind in { "handle", "carrier", "slide", "bolt", "pump" } :: { GunParts.TravelKind } do
 				near(GunParts.travel("nope", kind), GunParts.DEFAULT_TRAVEL[kind], kind)
 				near(GunParts.travel(nil, kind), GunParts.DEFAULT_TRAVEL[kind], kind)
-				for _, gun in GUNS do
+				for _, gun in ART_GUNS do
 					local v = GunParts.travel(gun, kind)
 					T.truthy(v > 0 and v < 0.5, `{gun} {kind} travel {v}`)
 				end
@@ -117,6 +245,9 @@ return {
 				near(GunParts.travel(gun, "carrier"), GunParts.travel(gun, "handle"), gun)
 			end
 			T.truthy(GunParts.travel("sr308_longrun", "handle") > GunParts.travel("ar556_sentry", "handle"))
+			-- Long-stroke AK carrier beats the AR's; the compact slide is shorter.
+			T.truthy(GunParts.travel("vk47_bastion", "carrier") > GunParts.travel("ar556_sentry", "carrier"))
+			T.truthy(GunParts.travel("p9c_ember", "slide") < GunParts.travel("p9_warden", "slide"))
 		end,
 	},
 	{
@@ -127,7 +258,12 @@ return {
 			near(GunParts.selectorTurn("ar556_sentry", "semi"), step, "semi")
 			near(GunParts.selectorTurn("ar556_sentry", "auto"), 2 * step, "auto")
 			near(GunParts.selectorTurn("ar556_sentry", nil), 0, "none")
-			near(GunParts.selectorTurn("b338_ridge", "bolt"), 0, "bolt")
+			-- Manual actions: one step off safe.
+			local boltStep = (GunParts.motion("b338_ridge", "Selector") :: GunParts.Motion).amount
+			near(GunParts.selectorTurn("b338_ridge", "bolt"), boltStep, "bolt")
+			T.truthy(math.abs(boltStep) < math.abs(step), "bolt safety: a short throw")
+			local pistolStep = (GunParts.motion("p9_warden", "Selector") :: GunParts.Motion).amount
+			near(GunParts.selectorTurn("p9_warden", "semi"), pistolStep, "pistol safety")
 			T.truthy(
 				GunParts.selectorTurn("k45_bramble", "auto") ~= GunParts.selectorTurn("ar556_sentry", "auto")
 			)

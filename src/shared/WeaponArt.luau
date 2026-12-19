@@ -73,6 +73,7 @@ local looks: { [string]: PartLook } = {
 	SlideStop = { color = { 28, 28, 30 }, material = "Metal" },
 	BoltHandle = { color = { 30, 31, 33 }, material = "Metal" },
 	LoadingPort = { color = { 32, 33, 35 }, material = "Metal" },
+	ActionRelease = { color = { 28, 28, 30 }, material = "Metal" },
 }
 WeaponArt.LOOKS = looks
 local defaultLook: PartLook = { color = { 36, 37, 39 }, material = "Metal" }

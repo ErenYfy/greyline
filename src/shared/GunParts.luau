@@ -29,6 +29,7 @@ export type Role =
 	| "BoltHandle"
 	| "Pump"
 	| "LoadingPort"
+	| "ActionRelease"
 
 -- Viewmodel's action kinds (GunModel.moving).
 export type MoveKind = "Slide" | "Bolt" | "Pump"
@@ -56,6 +57,7 @@ local ROLES: { Role } = {
 	"BoltHandle",
 	"Pump",
 	"LoadingPort",
+	"ActionRelease",
 }
 GunParts.ROLES = ROLES
 
@@ -101,6 +103,12 @@ local TRAVEL: { [string]: { [TravelKind]: number } } = {
 	p9_warden = { slide = 0.12 }, -- ~34 mm
 	b338_ridge = { bolt = 0.34 }, -- long magnum bolt throw
 	m12_harrow = { pump = 0.3 },
+	-- Batch 2. AK-style long-stroke carrier, its handle on the right (one
+	-- mesh): ~78 mm back, the handle rides with it.
+	vk74_stray = { handle = 0.28, carrier = 0.28 },
+	vk47_bastion = { handle = 0.28, carrier = 0.28 },
+	t9_hornet = { handle = 0.16 }, -- side handle on the cocking tube, ~45 mm
+	p9c_ember = { slide = 0.11 }, -- compact slide, ~31 mm
 }
 
 function GunParts.travel(itemId: string?, kind: TravelKind): number
@@ -136,6 +144,9 @@ local MOTIONS: { [Role]: Motion } = {
 	BoltHandle = { kind = "turn", axis = "Z", amount = deg(60) },
 	-- Shell gate pushed up into the receiver as the shell goes in.
 	LoadingPort = { kind = "slide", axis = "Y", amount = 0.025 },
+	-- Pump gun's action release lever behind the trigger guard: pressed up
+	-- (its rear end rocks up about the axis across the gun) to unlock the pump.
+	ActionRelease = { kind = "turn", axis = "X", amount = deg(10) },
 }
 
 -- Per-gun overrides of a part's motion.
@@ -147,6 +158,18 @@ local MOTION_BY_GUN: { [string]: { [Role]: Motion } } = {
 		Selector = { kind = "turn", axis = "X", amount = deg(80) },
 	},
 	-- SR-308 and AR share the lower; nothing to change.
+	-- P9 frame safety: a short flick down, not a rifle lever's quarter turn.
+	p9_warden = {
+		Selector = { kind = "turn", axis = "X", amount = deg(35) },
+	},
+	-- B-338 safety lever beside the bolt shroud: forward to fire.
+	b338_ridge = {
+		Selector = { kind = "turn", axis = "X", amount = deg(45) },
+	},
+	-- M12 cross-bolt safety: a button pushed through from the right to fire.
+	m12_harrow = {
+		Selector = { kind = "slide", axis = "X", amount = -0.012 },
+	},
 }
 
 function GunParts.motion(itemId: string?, role: Role): Motion?
@@ -162,16 +185,289 @@ local SELECTOR_STEPS: { [string]: number } = {
 	semi = 1,
 	burst = 2,
 	auto = 2,
+	-- Manual actions have one fire position (safety off).
+	bolt = 1,
+	pump = 1,
 }
 
--- Selector turn (radians) for a fire mode; 0 for modes without a lever
--- position (bolt, pump) or unknown ones.
+-- Selector move for a fire mode (radians for a turn, studs for a slide); 0
+-- for unknown modes or guns without a selector motion.
 function GunParts.selectorTurn(itemId: string?, mode: string?): number
 	local m = GunParts.motion(itemId, "Selector")
 	if m == nil or mode == nil then
 		return 0
 	end
 	return (SELECTOR_STEPS[mode] or 0) * m.amount
+end
+
+-- ---------------------------------------------------------------------------
+-- The imported art, per gun (assets/Weapons/<id>.rbxm mesh names)
+
+-- What drives a gun's Bolt mesh: the charging handle and the shots (AR,
+-- SR, K-45, VK), the pump through its action bars (M12), or the bolt-action
+-- handle it is part of (B-338).
+export type CarrierDriver = "handle" | "pump" | "bolt"
+
+export type ArtRig = {
+	-- Every mesh the import names (the Studio model's MeshPart names).
+	meshes: { string },
+	-- Of those, the moving ones (exact GunParts role names).
+	moving: { Role },
+	-- The Bolt mesh's driver; nil when the gun has no Bolt mesh.
+	carrier: CarrierDriver?,
+	-- false when the import put every mesh's pivot at the model origin
+	-- (batch 2): turning parts then pivot on their own geometry instead.
+	artPivots: boolean,
+}
+
+local ART: { [string]: ArtRig } = {
+	ar556_sentry = {
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"BoltCatch",
+			"ChargingHandle",
+			"Grip_Poly",
+			"Handguard",
+			"MagRelease",
+			"Magazine",
+			"Muzzle",
+			"Pad_Rubber",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Stock_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "ChargingHandle", "Bolt", "BoltCatch", "MagRelease", "Selector", "Trigger" },
+		carrier = "handle",
+		artPivots = true,
+	},
+	sr308_longrun = {
+		meshes = {
+			"Bolt",
+			"BoltCatch",
+			"ChargingHandle",
+			"Grip_Poly",
+			"Handguard",
+			"MagRelease",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Stock_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "ChargingHandle", "Bolt", "BoltCatch", "MagRelease", "Selector", "Trigger" },
+		carrier = "handle",
+		artPivots = true,
+	},
+	k45_bramble = {
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"Buttpad_Rubber",
+			"ChargingHandle",
+			"Handguard",
+			"Lower_Poly",
+			"MagRelease",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"ReceiverJoint",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Stock_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "ChargingHandle", "Bolt", "MagRelease", "Selector", "Trigger" },
+		carrier = "handle",
+		artPivots = true,
+	},
+	p9_warden = {
+		meshes = {
+			"Barrel",
+			"Grip_Rubber",
+			"Guard_Poly",
+			"Hardware",
+			"MagRelease",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Slide",
+			"SlideStop",
+			"Trigger",
+		},
+		moving = { "Magazine", "Slide", "SlideStop", "MagRelease", "Selector", "Trigger" },
+		artPivots = true,
+	},
+	b338_ridge = {
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"BoltHandle",
+			"Grip_Poly",
+			"MagRelease",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Stock_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "Bolt", "BoltHandle", "MagRelease", "Selector", "Trigger" },
+		carrier = "bolt",
+		artPivots = true,
+	},
+	m12_harrow = {
+		meshes = {
+			"ActionRelease",
+			"Barrel",
+			"Bolt",
+			"Buttpad_Rubber",
+			"Grip_Rubber",
+			"LoadingPort",
+			"Magazine", -- the tube under the barrel: never leaves the gun
+			"Muzzle",
+			"Pump",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"StockHardware",
+			"StockPlate",
+			"Stock_Poly",
+			"Trigger",
+			"TriggerHousing",
+		},
+		moving = { "Pump", "Bolt", "LoadingPort", "ActionRelease", "Selector", "Trigger" },
+		carrier = "pump",
+		artPivots = true,
+	},
+	-- Batch 2.
+	vk74_stray = {
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"Brake",
+			"DustCover", -- fixed on the receiver; the carrier runs under it
+			"GasTube_Poly",
+			"Grip_Poly",
+			"Handguard_Poly",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"SightFront",
+			"SightRear",
+			"Stock_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "Bolt", "Trigger" },
+		carrier = "handle",
+		artPivots = false,
+	},
+	vk47_bastion = {
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"DustCover",
+			"GasTube_Poly",
+			"Grip_Poly",
+			"Handguard_Wood",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"SightFront",
+			"SightRear",
+			"Stock_Wood",
+			"Trigger",
+		},
+		moving = { "Magazine", "Bolt", "Trigger" },
+		carrier = "handle",
+		artPivots = false,
+	},
+	t9_hornet = {
+		meshes = {
+			"Barrel",
+			"ChargingHandle",
+			"Handguard_Poly",
+			"Lower_Poly",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"SightFront",
+			"SightRear",
+			"Stock_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "ChargingHandle", "Trigger" },
+		artPivots = false,
+	},
+	p9c_ember = {
+		meshes = {
+			"Barrel",
+			"Grip_Poly",
+			"Guard_Poly",
+			"Hardware",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"SightFront",
+			"SightRear",
+			"Slide",
+			"Trigger",
+		},
+		moving = { "Magazine", "Slide", "Trigger" },
+		artPivots = false,
+	},
+}
+
+-- Roles whose mesh stays on the gun on every reload (the M12's tube).
+local FIXED_ON_GUN: { [string]: { [Role]: boolean } } = {
+	m12_harrow = { Magazine = true },
+}
+
+-- The imported art's parts for a gun, or nil (no art / stand-in model).
+function GunParts.art(itemId: string): ArtRig?
+	return ART[itemId]
+end
+
+-- Every gun with art data, sorted.
+function GunParts.artIds(): { string }
+	local out: { string } = {}
+	for id in ART do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
+end
+
+-- What drives the gun's Bolt mesh (default the charging handle).
+function GunParts.carrierDriver(itemId: string?): CarrierDriver
+	local a = if itemId then ART[itemId] else nil
+	return if a and a.carrier then a.carrier else "handle"
+end
+
+-- Whether a mesh's imported pivot (MeshPart PivotOffset) is its own hinge.
+-- Guns without art data: trust a pivot when there is one.
+function GunParts.artPivots(itemId: string?): boolean
+	local a = if itemId then ART[itemId] else nil
+	return if a then a.artPivots else true
+end
+
+-- A role mesh that stays on the gun (the M12's Magazine is its tube).
+function GunParts.fixedOnGun(itemId: string?, role: Role): boolean
+	local own = if itemId then FIXED_ON_GUN[itemId] else nil
+	return own ~= nil and own[role] == true
 end
 
 -- ---------------------------------------------------------------------------
