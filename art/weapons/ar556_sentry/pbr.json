@@ -30,10 +30,10 @@
     "Metalness": "textures_pbr/Sentry_Metalness.png"
   },
   "Bolt": {
-    "BaseColor": "textures_pbr/Carbon_BaseColor.png",
-    "Normal": "textures_pbr/Carbon_Normal.png",
-    "Roughness": "textures_pbr/Carbon_Roughness.png",
-    "Metalness": "textures_pbr/Carbon_Metalness.png"
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
   },
   "BoltCatch": {
     "BaseColor": "textures_pbr/Sentry_BaseColor.png",
@@ -72,10 +72,10 @@
     "Metalness": "textures_pbr/Sentry_Metalness.png"
   },
   "Muzzle": {
-    "BaseColor": "textures_pbr/Carbon_BaseColor.png",
-    "Normal": "textures_pbr/Carbon_Normal.png",
-    "Roughness": "textures_pbr/Carbon_Roughness.png",
-    "Metalness": "textures_pbr/Carbon_Metalness.png"
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
   },
   "SightFront": {
     "BaseColor": "textures_pbr/Sentry_BaseColor.png",
