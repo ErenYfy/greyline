@@ -11,6 +11,7 @@ local specs = {
 	Magazine = require("./Magazine.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	Validate = require("./Validate.spec"),
+	Weight = require("./Weight.spec"),
 }
 
 local passed, failed = 0, 0
