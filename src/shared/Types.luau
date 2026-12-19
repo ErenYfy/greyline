@@ -66,8 +66,8 @@ export type ItemDef = {
 	-- Worn cosmetic gear (headsets, face covers, eyewear, armbands, melee):
 	-- the GearLook piece set shown on the body while equipped.
 	look: string?,
-	-- Headsets: multiplier on how well the wearer hears (1 = bare ears).
-	-- Data only for now; nothing reads it yet.
+	-- Headsets: multiplier on how well the wearer hears (1 = bare ears);
+	-- Hearing.profile turns it into sound settings.
 	hearing: number?,
 	-- Helmets with a built-in face piece: the face cover or eyewear slot
 	-- cannot be filled while the helmet is worn (EquipSlots.canEquip).

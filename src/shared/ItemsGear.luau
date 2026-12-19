@@ -5,8 +5,9 @@
 -- brands are Greyline's own.
 --
 -- `look` names the GearLook piece set drawn on the body while worn.
--- Headset `hearing` and melee stats are data only until hearing and melee
--- attacks are built.
+-- Headset `hearing` shapes what the wearer hears (Hearing.luau, applied on
+-- the client by HeadsetHearing); melee stats drive the melee attack
+-- (Melee.luau, MeleeCombat on the server).
 
 local Types = require("./Types")
 
