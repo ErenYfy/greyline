@@ -317,14 +317,14 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 				})
 				Theme.label(r.label, 12, {
 					Position = UDim2.fromOffset(6, 0),
-					Size = UDim2.new(0.45, 0, 1, 0),
+					Size = UDim2.fromScale(0.45, 1),
 					TextColor3 = Theme.Colors.TextDim,
 					ZIndex = Z + 1,
 					Parent = line,
 				})
 				Theme.label(r.text, 12, {
 					Position = UDim2.fromScale(0.45, 0),
-					Size = UDim2.new(0.3, 0, 1, 0),
+					Size = UDim2.fromScale(0.3, 1),
 					FontFace = Theme.Mono,
 					TextXAlignment = Enum.TextXAlignment.Right,
 					ZIndex = Z + 1,

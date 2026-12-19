@@ -47,11 +47,7 @@ local function viewItem(item: Types.ItemInstance): Types.ItemInstance
 		copy.heat = nil
 		local mods = item.mods
 		if mods ~= nil then
-			local modsCopy: { [string]: Types.ItemInstance } = {}
-			for slot, mod in mods do
-				modsCopy[slot] = mod
-			end
-			copy.mods = modsCopy
+			copy.mods = table.clone(mods)
 		end
 	end
 	return copy

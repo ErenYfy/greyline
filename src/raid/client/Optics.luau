@@ -140,10 +140,10 @@ function Optics.mount(gui: ScreenGui)
 	-- Thick posts towards the edge.
 	for _, spec in
 		{
-			{ UDim2.new(0.5, 0, 0, 0), UDim2.new(0, 4, 0.36, 0), Vector2.new(0.5, 0) },
-			{ UDim2.new(0.5, 0, 1, 0), UDim2.new(0, 4, 0.36, 0), Vector2.new(0.5, 1) },
-			{ UDim2.new(0, 0, 0.5, 0), UDim2.new(0.36, 0, 0, 4), Vector2.new(0, 0.5) },
-			{ UDim2.new(1, 0, 0.5, 0), UDim2.new(0.36, 0, 0, 4), Vector2.new(1, 0.5) },
+			{ UDim2.fromScale(0.5, 0), UDim2.new(0, 4, 0.36, 0), Vector2.new(0.5, 0) },
+			{ UDim2.fromScale(0.5, 1), UDim2.new(0, 4, 0.36, 0), Vector2.new(0.5, 1) },
+			{ UDim2.fromScale(0, 0.5), UDim2.new(0.36, 0, 0, 4), Vector2.new(0, 0.5) },
+			{ UDim2.fromScale(1, 0.5), UDim2.new(0.36, 0, 0, 4), Vector2.new(1, 0.5) },
 		} :: { { any } }
 	do
 		frame({
