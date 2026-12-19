@@ -237,6 +237,13 @@ for _, name in
 		"fire_mode",
 		"aim_in",
 		"aim_out",
+		-- Procedural weapon animations (WeaponAnims).
+		"charging_handle",
+		"slide_release",
+		"draw",
+		"holster",
+		"inspect",
+		"mag_check",
 	}
 do
 	add(`foley.{name}`, { id = "", volume = 0.6 })

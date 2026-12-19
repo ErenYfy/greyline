@@ -2,6 +2,7 @@
 -- Raid server entry point: builds the map, spawns loot, runs combat,
 -- extraction and the raid timer, and settles each player's result.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -14,6 +15,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Health = require(ReplicatedStorage.Shared.Health)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
+local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -146,19 +148,124 @@ local function onDied(player: Player, character: Model)
 	finish(player, "killed", nil)
 end
 
+-- Worn gear on the body, redrawn when the helmet/armor/rig/backpack change.
+local shownGear: { [Player]: { character: Model, key: string } } = {}
+local function showGear(player: Player, character: Model?)
+	local data = PlayerData.get(player)
+	if data == nil or character == nil then
+		return
+	end
+	local l = data.loadout
+	local preset = Operator.preset(character:GetAttribute("Outfit") :: string?)
+	local look: GearLook.Loadout = {
+		faceCover = preset.faceCover,
+		eyewear = preset.eyewear,
+		headset = preset.headset,
+		helmetAddon = preset.helmetAddon,
+		kneepads = preset.kneepads,
+		helmet = if l.helmet then l.helmet.defId else nil,
+		armor = if l.armor then l.armor.defId else nil,
+		rig = if l.rig then l.rig.defId else nil,
+		backpack = if l.backpack then l.backpack.defId else nil,
+	}
+	local key = `{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
+	local shown = shownGear[player]
+	if shown ~= nil and shown.character == character and shown.key == key then
+		return
+	end
+	shownGear[player] = { character = character, key = key }
+	GearLook.apply(character, look)
+end
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			showGear(player, player.Character)
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	shownGear[player] = nil
+end)
+
+-- Studio only: every operator preset in a ring around the first spawn,
+-- in full kit, to look at uniforms and gear.
+local mannequinsPlaced = false
+local MANNEQUIN_KIT = {
+	{ helmet = "helmet_ballistic", armor = "vest_plate", rig = nil, backpack = "daypack" },
+	{ helmet = "helmet_cap", armor = "vest_soft", rig = "rig_strap", backpack = nil },
+	{ helmet = "helmet_visor", armor = "vest_heavy", rig = nil, backpack = nil },
+	{ helmet = "helmet_ballistic", armor = nil, rig = "rig_tactical", backpack = "daypack" },
+	{ helmet = "helmet_cap", armor = "vest_plate", rig = "rig_strap", backpack = nil },
+	{ helmet = "helmet_ballistic", armor = "vest_plate", rig = nil, backpack = nil },
+}
+local function placeMannequins(at: CFrame)
+	if mannequinsPlaced or not RunService:IsStudio() or not Config.Debug.StudioMannequins then
+		return
+	end
+	mannequinsPlaced = true
+	local folder = Instance.new("Folder")
+	folder.Name = "Mannequins"
+	folder.Parent = workspace
+	local count = #Operator.PRESETS
+	for i, preset in Operator.PRESETS do
+		local model = Players:CreateHumanoidModelFromDescription(
+			Operator.description(preset.id),
+			Enum.HumanoidRigType.R15
+		)
+		model.Name = preset.id
+		Operator.dress(model, preset.id)
+		local kit = MANNEQUIN_KIT[(i - 1) % #MANNEQUIN_KIT + 1]
+		local gear: GearLook.Loadout = {
+			helmet = kit.helmet,
+			armor = kit.armor,
+			rig = kit.rig,
+			backpack = kit.backpack,
+			faceCover = preset.faceCover,
+			eyewear = preset.eyewear,
+			headset = preset.headset,
+			helmetAddon = preset.helmetAddon,
+			kneepads = preset.kneepads,
+		}
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root ~= nil then
+			root.Anchored = true
+		end
+		-- A ring around the spawn, facing in, so some are in view whichever
+		-- way the camera starts.
+		local angle = (i - 1) / count * math.pi * 2
+		local spot = at.Position + Vector3.new(math.cos(angle) * 12, 0, math.sin(angle) * 12)
+		model:PivotTo(CFrame.lookAt(spot, Vector3.new(at.Position.X, spot.Y, at.Position.Z)))
+		GearLook.apply(model, gear)
+		model.Parent = folder
+	end
+	-- Turn them slowly on the spot so every side can be seen.
+	RunService.Heartbeat:Connect(function(dt)
+		for _, model in folder:GetChildren() do
+			if model:IsA("Model") then
+				model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(30) * dt, 0))
+			end
+		end
+	end)
+end
+
 local function spawnCharacter(player: Player)
 	local state = RaidPlayers.get(player)
 	if state == nil then
 		return
 	end
 	-- Everyone plays the same plain operator, never their Roblox avatar.
-	player:LoadCharacterWithHumanoidDescription(Operator.description(nil))
+	local outfitId: string? = if RunService:IsStudio() then Config.Debug.StudioOutfit else nil
+	player:LoadCharacterWithHumanoidDescription(Operator.description(outfitId))
 	local character = player.Character
 	if character == nil then
 		return
 	end
-	Operator.dress(character, nil)
-	character:PivotTo(takeSpawn())
+	Operator.dress(character, outfitId)
+	showGear(player, character)
+	local spawnAt = takeSpawn()
+	character:PivotTo(spawnAt)
+	placeMannequins(spawnAt)
 	state.alive = true
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.BreakJointsOnDeath = false

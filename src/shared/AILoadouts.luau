@@ -29,6 +29,8 @@ export type Spec = {
 	primary: WeaponSpec?,
 	holster: WeaponSpec?,
 	helmet: string?,
+	-- Leave `armor` empty when `rig` is an armored rig / plate carrier: it fills
+	-- the body armor slot too (ArmorSlots; NpcGear skips it anyway, tests check).
 	armor: string?,
 	rig: string?,
 	backpack: string?,
@@ -155,6 +157,8 @@ local variants: { [string]: { Variant } } = {
 			weight = 3,
 			spec = {
 				primary = harrow("ammo_12_buck", 0.5, 1),
+				helmet = "helmet_fieldcap",
+				rig = "rig_bandolier",
 				pockets = {
 					{ id = "ammo_12_buck", min = 4, max = 10 },
 					{ id = "bandage", min = 1, max = 1, chance = 0.4 },
@@ -167,6 +171,8 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = rifle("ammo_556_sp", "mag_ar_20", 0.3, 0.8, 1),
 				helmet = "helmet_cap",
+				armor = "armor_undercover",
+				rig = "rig_minnow",
 				pockets = { { id = "water_bottle", min = 1, max = 1, chance = 0.4 } },
 				extraLootTable = "drifter_pockets",
 			},
@@ -226,7 +232,9 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = harrow("ammo_12_buck", 0.7, 1),
 				holster = pistol("ammo_9mm_hp", 0.6, 1),
-				armor = "vest_soft",
+				helmet = "helmet_steelpot",
+				armor = "armor_beat2",
+				rig = "rig_beltline",
 				pockets = {
 					{ id = "ammo_12_buck", min = 8, max = 14 },
 					{ id = "ammo_12_slug", min = 2, max = 6, chance = 0.5 },
@@ -239,8 +247,8 @@ local variants: { [string]: { Variant } } = {
 			weight = 2,
 			spec = {
 				primary = rifle("ammo_556_sp", "mag_ar_20", 0.6, 1, 2),
-				helmet = "helmet_cap",
-				rig = "rig_strap",
+				helmet = "helmet_picket",
+				rig = "rig_recce",
 				backpack = "daypack",
 				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.5 } },
 				extraLootTable = "drifter_pack",
@@ -251,12 +259,25 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = bramble("ammo_45_fmj", 0.5, 1, 1),
 				holster = pistol("ammo_9mm_hp", 0.5, 1),
-				helmet = "helmet_cap",
-				rig = "rig_strap",
+				helmet = "helmet_ventline",
+				armor = "vest_soft",
+				rig = "rig_fieldman",
 				pockets = {
 					{ id = "bandage", min = 1, max = 1 },
 					{ id = "ammo_45_hp", min = 5, max = 15, chance = 0.4 },
 				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			-- A tougher regular in a light plate carrier (fills the armor slot too).
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.6, 1, 2),
+				holster = pistol("ammo_9mm_fmj", 0.6, 1),
+				helmet = "helmet_steelpot",
+				rig = "carrier_patrolman",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pockets",
 			},
 		},
@@ -340,9 +361,8 @@ local variants: { [string]: { Variant } } = {
 			weight = 2,
 			spec = {
 				primary = rifle("ammo_556_ap", "mag_ar_30", 0.7, 1, 2),
-				helmet = "helmet_ballistic",
-				armor = "vest_plate",
-				rig = "rig_tactical",
+				helmet = "helmet_hc1",
+				rig = "carrier_lpv2",
 				pockets = {
 					{ id = "medkit_field", min = 1, max = 1, chance = 0.5 },
 					{ id = "splint", min = 1, max = 1, chance = 0.4 },
@@ -355,9 +375,9 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = harrow("ammo_12_slug", 0.8, 1),
 				holster = pistol("ammo_9mm_fmj", 0.8, 1, 1),
-				helmet = "helmet_cap",
-				armor = "vest_plate",
-				rig = "rig_strap",
+				helmet = "helmet_tidewater",
+				armor = "armor_featherline",
+				rig = "rig_split6",
 				pockets = {
 					{ id = "ammo_12_slug", min = 6, max = 12 },
 					{ id = "ammo_12_buck", min = 4, max = 8 },
@@ -369,9 +389,8 @@ local variants: { [string]: { Variant } } = {
 			weight = 2,
 			spec = {
 				primary = bramble("ammo_45_ap", 0.8, 1, 2, { optic = "optic_rd_pip", muzzle = "supp_9_45" }),
-				helmet = "helmet_ballistic",
-				armor = "vest_plate",
-				rig = "rig_tactical",
+				helmet = "helmet_arc3",
+				rig = "carrier_drift3",
 				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.6 } },
 				extraLootTable = "drifter_pack",
 			},
@@ -381,10 +400,23 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = longrun("ammo_308_fmj", "mag_sr308_10", 0.7, 1, 2, { optic = "optic_2x_prism" }),
 				holster = pistol("ammo_9mm_fmj", 0.8, 1),
-				helmet = "helmet_cap",
-				armor = "vest_plate",
-				rig = "rig_tactical",
+				helmet = "helmet_picket",
+				armor = "armor_flak9",
+				rig = "rig_haul4",
 				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- The best-kitted drifters: a mid-tier carrier.
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.8, 1, 3),
+				holster = pistol("ammo_9mm_fmj", 0.8, 1),
+				helmet = "helmet_bulwark",
+				rig = "carrier_rook",
+				backpack = "daypack",
+				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.6 } },
 				extraLootTable = "drifter_pack",
 			},
 		},
@@ -395,9 +427,25 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = harrow("ammo_12_buck", 1, 1),
 				holster = pistol("ammo_9mm_ap", 1, 1, 1),
-				helmet = "helmet_visor",
+				helmet = "helmet_ridge6_mandible",
 				armor = "vest_heavy",
-				rig = "rig_tactical",
+				rig = "rig_brigand",
+				pockets = {
+					{ id = "ammo_12_buck", min = 18, max = 30 },
+					{ id = "ammo_12_slug", min = 6, max = 12 },
+					{ id = "medkit_field", min = 1, max = 1 },
+				},
+				extraLootTable = "boss_loot",
+			},
+		},
+		{
+			-- Heavy plate carrier (fills the armor slot), class 6 torso.
+			weight = 1,
+			spec = {
+				primary = harrow("ammo_12_buck", 1, 1),
+				holster = pistol("ammo_9mm_ap", 1, 1, 1),
+				helmet = "helmet_ridge6",
+				rig = "carrier_hold6",
 				pockets = {
 					{ id = "ammo_12_buck", min = 18, max = 30 },
 					{ id = "ammo_12_slug", min = 6, max = 12 },
@@ -413,9 +461,9 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = rifle("ammo_556_fmj", "mag_ar_30", 1, 1, 3),
 				holster = pistol("ammo_9mm_fmj", 1, 1),
-				helmet = "helmet_ballistic",
-				armor = "vest_plate",
-				rig = "rig_tactical",
+				helmet = "helmet_bulwark",
+				armor = "armor_pi4",
+				rig = "rig_packmule",
 				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pack",
 			},
@@ -433,8 +481,7 @@ local variants: { [string]: { Variant } } = {
 					stock = "stock_light_wire",
 				}),
 				helmet = "helmet_visor",
-				armor = "vest_plate",
-				rig = "rig_tactical",
+				rig = "carrier_breacher",
 				pockets = { { id = "medkit_field", min = 1, max = 1, chance = 0.5 } },
 				extraLootTable = "drifter_pack",
 			},
@@ -450,7 +497,7 @@ local variants: { [string]: { Variant } } = {
 				}),
 				holster = pistol("ammo_9mm_fmj", 1, 1),
 				helmet = "helmet_ballistic",
-				armor = "vest_plate",
+				armor = "armor_kiln",
 				rig = "rig_tactical",
 				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pack",
@@ -462,9 +509,8 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = ridge("ammo_338_fmj", 2, { optic = "optic_8x_long" }),
 				holster = pistol("ammo_9mm_fmj", 1, 1, 1),
-				helmet = "helmet_cap",
-				armor = "vest_soft",
-				rig = "rig_tactical",
+				helmet = "helmet_hc4_shield",
+				rig = "carrier_lowline4",
 				pockets = { { id = "ammo_338_fmj", min = 5, max = 10 } },
 				extraLootTable = "drifter_pack",
 			},

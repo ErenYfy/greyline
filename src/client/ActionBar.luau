@@ -10,10 +10,12 @@ local Theme = require(script.Parent.Theme)
 local ActionBar = {}
 
 ActionBar.CANCEL_KEY = Enum.KeyCode.Backspace
+local DEFAULT_HINT = "BACKSPACE  cancel"
 
 local frame: Frame? = nil
 local fill: Frame? = nil
 local label: TextLabel? = nil
+local hintLabel: TextLabel? = nil
 local tween: Tween? = nil
 local active = false
 
@@ -44,7 +46,7 @@ function ActionBar.mount(parent: Instance)
 		ZIndex = 41,
 		Parent = f,
 	})
-	local hint = Theme.label("BACKSPACE  cancel", 11, {
+	local hint = Theme.label(DEFAULT_HINT, 11, {
 		Position = UDim2.fromOffset(0, 9),
 		Size = UDim2.new(1, 0, 0, 14),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -54,11 +56,13 @@ function ActionBar.mount(parent: Instance)
 		Parent = f,
 	})
 	hint.TextTransparency = 0.2
+	hintLabel = hint
 	frame = f
 end
 
--- (label, seconds) starts the bar; nil label hides it.
-function ActionBar.set(text: string?, seconds: number?)
+-- (label, seconds) starts the bar; nil label hides it. `hint` replaces the
+-- cancel hint under the bar for this action.
+function ActionBar.set(text: string?, seconds: number?, hint: string?)
 	local f, fl, lb = frame, fill, label
 	if f == nil or fl == nil or lb == nil then
 		return
@@ -75,6 +79,10 @@ function ActionBar.set(text: string?, seconds: number?)
 	end
 	active = true
 	lb.Text = string.upper(text)
+	local h = hintLabel
+	if h ~= nil then
+		h.Text = hint or DEFAULT_HINT
+	end
 	fl.Size = UDim2.fromScale(0, 1)
 	f.Visible = true
 	local t = TweenService:Create(

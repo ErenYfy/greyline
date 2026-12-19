@@ -46,6 +46,9 @@ export type WeaponStats = {
 	internalMag: boolean?,
 	-- Built-in suppressor: base loudness multiplier before parts (nil = 1).
 	loudness: number?,
+	-- First-person animation family (WeaponAnim.Style): pistol, smg, rifle,
+	-- battle, bolt or shotgun. Timing still comes from reloadTime / chamberTime.
+	animStyle: string?,
 	ergonomics: number,
 	recoilHorizontal: number,
 	adsTime: number,
@@ -100,6 +103,7 @@ end
 local list: { WeaponStats } = {
 	{
 		itemId = "p9_warden",
+		animStyle = "pistol",
 		caliber = "9x19",
 		defaultMag = "mag_p9_15",
 		magWells = { "p9" },
@@ -130,6 +134,7 @@ local list: { WeaponStats } = {
 	},
 	{
 		itemId = "ar556_sentry",
+		animStyle = "rifle",
 		caliber = "556",
 		defaultMag = "mag_ar_30",
 		magWells = { "stanag" },
@@ -164,6 +169,7 @@ local list: { WeaponStats } = {
 	{
 		-- Pump shotgun with a fixed 6-shell tube (mag_m12_tube, never removed).
 		itemId = "m12_harrow",
+		animStyle = "shotgun",
 		caliber = "12ga",
 		defaultMag = "mag_m12_tube",
 		magWells = { "m12_tube" },
@@ -199,6 +205,7 @@ local list: { WeaponStats } = {
 	{
 		-- .45 SMG: fast, soft-shooting, short range, low penetration.
 		itemId = "k45_bramble",
+		animStyle = "smg",
 		caliber = "45acp",
 		defaultMag = "mag_k45_25",
 		magWells = { "k45" },
@@ -232,6 +239,7 @@ local list: { WeaponStats } = {
 	{
 		-- 7.62 DMR: accurate semi-auto with a hard kick.
 		itemId = "sr308_longrun",
+		animStyle = "battle",
 		caliber = "308",
 		defaultMag = "mag_sr308_10",
 		magWells = { "sr308" },
@@ -266,6 +274,7 @@ local list: { WeaponStats } = {
 	{
 		-- .338 bolt-action sniper: slow, heavy, pinpoint when aimed.
 		itemId = "b338_ridge",
+		animStyle = "bolt",
 		caliber = "338",
 		defaultMag = "mag_b338_5",
 		magWells = { "b338" },
@@ -300,6 +309,7 @@ local list: { WeaponStats } = {
 	{
 		-- Compact P9: shorter slide, takes every P9 magazine.
 		itemId = "p9c_ember",
+		animStyle = "pistol",
 		caliber = "9x19",
 		defaultMag = "mag_p9_12",
 		magWells = { "p9" },
@@ -326,6 +336,7 @@ local list: { WeaponStats } = {
 	{
 		-- Full-size .45 service pistol: hits harder, kicks harder.
 		itemId = "k45p_thorn",
+		animStyle = "pistol",
 		caliber = "45acp",
 		defaultMag = "mag_k45p_8",
 		magWells = { "k45p" },
@@ -352,6 +363,7 @@ local list: { WeaponStats } = {
 	{
 		-- Six-shot .357 revolver: rounds go into the cylinder one at a time.
 		itemId = "r357_lantern",
+		animStyle = "shotgun",
 		caliber = "357",
 		defaultMag = "mag_r357_cyl",
 		magWells = { "r357_cyl" },
@@ -383,6 +395,7 @@ local list: { WeaponStats } = {
 	{
 		-- 9mm machine pistol: holster-sized, very fast, wild without its stock.
 		itemId = "kp18_kestrel",
+		animStyle = "pistol",
 		caliber = "9x19",
 		defaultMag = "mag_kp18_20",
 		magWells = { "kp18" },
@@ -415,6 +428,7 @@ local list: { WeaponStats } = {
 	{
 		-- 5.7 pistol: light round, flat shooting, good against soft armor.
 		itemId = "hn57_wisp",
+		animStyle = "pistol",
 		caliber = "57",
 		defaultMag = "mag_hn57_20",
 		magWells = { "hn57" },
@@ -442,6 +456,7 @@ local list: { WeaponStats } = {
 	{
 		-- Roller-locked 9mm SMG: smooth and accurate. Optics need the claw mount.
 		itemId = "t9_hornet",
+		animStyle = "smg",
 		caliber = "9x19",
 		defaultMag = "mag_t9_30",
 		magWells = { "t9" },
@@ -478,6 +493,7 @@ local list: { WeaponStats } = {
 	{
 		-- Eastern 9mm SMG with a dovetail rail and a folding stock.
 		itemId = "pp9_sable",
+		animStyle = "smg",
 		caliber = "9x19",
 		defaultMag = "mag_pp9_30",
 		magWells = { "pp9" },
@@ -510,6 +526,7 @@ local list: { WeaponStats } = {
 	{
 		-- 5.7 bullpup PDW: 50-round top magazine and a built-in ring sight.
 		itemId = "pdw57_gale",
+		animStyle = "smg",
 		caliber = "57",
 		defaultMag = "mag_pdw57_50",
 		magWells = { "pdw57" },
@@ -543,6 +560,7 @@ local list: { WeaponStats } = {
 	{
 		-- 5.45 Varnhold rifle: soft, flat recoil, cheap and everywhere.
 		itemId = "vk74_stray",
+		animStyle = "rifle",
 		caliber = "545",
 		defaultMag = "mag_vk74_30",
 		magWells = { "vk74" },
@@ -577,6 +595,7 @@ local list: { WeaponStats } = {
 	{
 		-- 7.62x39 Varnhold rifle: hits hard, climbs hard.
 		itemId = "vk47_bastion",
+		animStyle = "rifle",
 		caliber = "762x39",
 		defaultMag = "mag_vk47_30",
 		magWells = { "vk47" },
@@ -611,6 +630,7 @@ local list: { WeaponStats } = {
 	{
 		-- 5.56 bullpup: long barrel in a short gun; takes Sentry magazines.
 		itemId = "dg556_falke",
+		animStyle = "rifle",
 		caliber = "556",
 		defaultMag = "mag_ar_30",
 		magWells = { "stanag" },
@@ -646,6 +666,7 @@ local list: { WeaponStats } = {
 	{
 		-- 7.62 battle rifle: full auto .308 with a drum-sight and a hard shove.
 		itemId = "dw308_talon",
+		animStyle = "battle",
 		caliber = "308",
 		defaultMag = "mag_dw308_20",
 		magWells = { "dw308" },
@@ -685,6 +706,7 @@ local list: { WeaponStats } = {
 	{
 		-- Integrally suppressed 9x39: quiet and deadly up close, rainbow past 300 m.
 		itemId = "vs9_hush",
+		animStyle = "rifle",
 		caliber = "9x39",
 		defaultMag = "mag_vs9_20",
 		magWells = { "vs9" },
@@ -724,6 +746,7 @@ local list: { WeaponStats } = {
 	{
 		-- Box-fed semi-auto 12 gauge on Varnhold furniture.
 		itemId = "vs12_brute",
+		animStyle = "rifle",
 		caliber = "12ga",
 		defaultMag = "mag_vs12_5",
 		magWells = { "vs12" },
@@ -765,6 +788,7 @@ local list: { WeaponStats } = {
 	{
 		-- Side-by-side double barrel: two shells, both fast, then a slow reload.
 		itemId = "b20_coach",
+		animStyle = "shotgun",
 		caliber = "12ga",
 		defaultMag = "mag_b20_breech",
 		magWells = { "b20_breech" },
@@ -797,6 +821,7 @@ local list: { WeaponStats } = {
 	{
 		-- 7.62x54R semi-auto marksman rifle with a dovetail scope rail.
 		itemId = "vd54_steppe",
+		animStyle = "battle",
 		caliber = "762x54",
 		defaultMag = "mag_vd54_10",
 		magWells = { "vd54" },
@@ -834,6 +859,7 @@ local list: { WeaponStats } = {
 	{
 		-- Old 7.62x54R bolt gun: five rounds loaded one by one, cheap and brutal.
 		itemId = "vm91_ploughman",
+		animStyle = "bolt",
 		caliber = "762x54",
 		defaultMag = "mag_vm91_internal",
 		magWells = { "vm91_internal" },
@@ -867,6 +893,7 @@ local list: { WeaponStats } = {
 	{
 		-- Modern .308 bolt rifle: sub-MOA, swappable barrels, chassis upgrade.
 		itemId = "hn308_vantage",
+		animStyle = "bolt",
 		caliber = "308",
 		defaultMag = "mag_hn308_5",
 		magWells = { "hn308" },
@@ -901,6 +928,7 @@ local list: { WeaponStats } = {
 	{
 		-- 5.56 light machine gun: belt box or Sentry magazines in a pinch.
 		itemId = "lmg556_anvil",
+		animStyle = "battle",
 		caliber = "556",
 		defaultMag = "mag_anvil_100",
 		magWells = { "anvil_box", "stanag" },
@@ -940,6 +968,7 @@ local list: { WeaponStats } = {
 	{
 		-- 7.62x54R general-purpose machine gun: heavy, loud, unstoppable.
 		itemId = "vp54_thresher",
+		animStyle = "battle",
 		caliber = "762x54",
 		defaultMag = "mag_vp54_100",
 		magWells = { "vp54_box" },

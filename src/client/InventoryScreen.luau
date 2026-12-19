@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -877,6 +878,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			elseif def ~= nil and def.category == "Weapon" and string.sub(fromId, 1, 6) ~= "world:" then
 				openModPanel(item)
 			else
+				-- A refusal with a reason (e.g. the armor/rig slot rule) shows as a toast.
 				request("QuickMove", item.uid, fromId)
 			end
 			return
@@ -1005,7 +1007,14 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		end
 	end
 
-	local function slotCard(parent: Instance, slot: string, title: string, item: ItemInstance?, order: number)
+	local function slotCard(
+		parent: Instance,
+		slot: string,
+		title: string,
+		item: ItemInstance?,
+		order: number,
+		blocked: boolean?
+	)
 		local card = Theme.make("Frame", {
 			Name = slot,
 			BackgroundTransparency = 1,
@@ -1028,6 +1037,19 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			Parent = card,
 		}) :: Frame
 		Theme.stroke(box, Theme.Colors.CellLine)
+		if blocked and item == nil then
+			-- An armored rig fills this slot too (ArmorSlots): greyed out, no drop target.
+			box.BackgroundColor3 = Theme.Colors.Background
+			box.BackgroundTransparency = 0.4
+			Theme.label("FILLED BY ARMORED RIG", 10, {
+				Size = UDim2.fromScale(1, 1),
+				TextWrapped = true,
+				FontFace = Theme.FontBold,
+				TextColor3 = Theme.Colors.TextDim,
+				Parent = box,
+			})
+			return
+		end
 		if item ~= nil then
 			local t = tile(item, SLOT_W - 2, SLOT_H - 2, quickKeyOf(item.uid))
 			t.Position = UDim2.fromOffset(1, 1)
@@ -1137,8 +1159,10 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Parent = slotsFrame,
 		})
+		local worn = view.slots.rig
+		local armorBlocked = worn ~= nil and ArmorSlots.armorBlockedBy(worn.defId)
 		for i, s in SLOTS do
-			slotCard(slotsFrame, s[1], s[2], view.slots[s[1]], i)
+			slotCard(slotsFrame, s[1], s[2], view.slots[s[1]], i, s[1] == "armor" and armorBlocked)
 		end
 
 		local order = 10

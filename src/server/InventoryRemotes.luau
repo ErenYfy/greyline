@@ -74,12 +74,12 @@ function InventoryRemotes.start(options: Options)
 				end
 				placement = { x = x, y = y, rotated = rotated }
 			end
-			local ok = Inventory.transfer(data, ctx, uid, fromId, toId, placement)
+			local ok, reason = Inventory.transfer(data, ctx, uid, fromId, toId, placement)
 			InventoryRemotes.push(player, options.ids)
 			if ok and options.onChanged then
 				options.onChanged(player, fromId, toId)
 			end
-			return ok
+			return ok, reason
 		end
 	)
 
@@ -94,16 +94,17 @@ function InventoryRemotes.start(options: Options)
 			if data == nil or ctx == nil or uid == nil or fromId == nil then
 				return false
 			end
-			for _, toId in options.quickTargets(player, fromId) do
-				if toId ~= fromId and Inventory.transfer(data, ctx, uid, fromId, toId, nil) then
-					InventoryRemotes.push(player, options.ids)
-					if options.onChanged then
-						options.onChanged(player, fromId, toId)
-					end
-					return true
+			local ok, toId, reason =
+				Inventory.quickMove(data, ctx, uid, fromId, options.quickTargets(player, fromId))
+			if ok and toId ~= nil then
+				InventoryRemotes.push(player, options.ids)
+				if options.onChanged then
+					options.onChanged(player, fromId, toId)
 				end
+				return true, nil
 			end
-			return false
+			-- Same as MoveItem: a readable reason when a rule refused it.
+			return false, reason
 		end
 	)
 end
