@@ -51,7 +51,37 @@ export type Viewmodel = {
 	destroy: (self: Viewmodel) -> (),
 }
 
+-- Bare arms with no gun, posed by hand targets (item use, UseAnims).
+export type Arms = {
+	model: Model,
+	-- Hands at camera-space positions, each turned by its twist about the
+	-- forearm. Returns the world frames of the right and left hand (fingers
+	-- along -Z, back of the hand +Y) for props to ride on.
+	render: (
+		self: Arms,
+		camera: CFrame,
+		right: Vector3,
+		left: Vector3,
+		rightTwist: CFrame,
+		leftTwist: CFrame,
+		visible: boolean
+	) -> (CFrame, CFrame),
+	destroy: (self: Arms) -> (),
+}
+
 local Viewmodel = {}
+
+-- 0-1: how far the gun is lowered out of view while the hands are busy with
+-- an item (UseAnims sets it; WeaponController holds fire and aim while > 0).
+local lowered = 0
+
+function Viewmodel.setLowered(amount: number)
+	lowered = math.clamp(amount, 0, 1)
+end
+
+function Viewmodel.isLowered(): boolean
+	return lowered > 0
+end
 
 -- Long guns sit low and just right of centre, turned in a little so the
 -- muzzle points near the screen centre while the stock and eyepiece stay
@@ -581,6 +611,13 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		zoom: number?,
 		overlay: Overlay?
 	)
+		-- Busy with an item: the gun drops down and out of view, then hides.
+		if lowered > 0 then
+			handleLocal = CFrame.new(0.15 * lowered, -0.9 * lowered, 0.2 * lowered)
+				* CFrame.Angles(-0.6 * lowered, 0, 0.35 * lowered)
+				* handleLocal
+			visible = visible and lowered < 0.98
+		end
 		-- Under a narrowed FOV, slide the whole gun out along the line to its
 		-- sight by the zoom factor: the sight keeps its size on screen.
 		local k = zoom or 1
@@ -740,6 +777,58 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		destroy = destroy,
 	}
 	return vm
+end
+
+-- Arms alone (same look as the gun's arms), for using meds, food and drink.
+function Viewmodel.newArms(): Arms
+	local model = Instance.new("Model")
+	model.Name = "UseArms"
+	local parts, layout = buildArms(model)
+	local frames: { CFrame } = table.create(#parts, CFrame.identity)
+	local visibleNow: boolean? = nil
+
+	local function render(
+		_self: Arms,
+		camera: CFrame,
+		right: Vector3,
+		left: Vector3,
+		rightTwist: CFrame,
+		leftTwist: CFrame,
+		visible: boolean
+	): (CFrame, CFrame)
+		local rightPos = camera * right
+		local leftPos = camera * left
+		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
+		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
+		local ru, rl, re = solveArm(camera * SHOULDER_R, rightPos, poleR)
+		local lu, ll, le = solveArm(camera * SHOULDER_L, leftPos, poleL)
+		local up = camera.UpVector
+		local rightHand = CFrame.lookAt(rightPos, rightPos + (rightPos - re).Unit, up) * rightTwist
+		local leftHand = CFrame.lookAt(leftPos, leftPos + (leftPos - le).Unit, up) * leftTwist
+		local segments = { ru, rl, rightHand, lu, ll, leftHand }
+		for i, piece in layout do
+			frames[i] = segments[piece.segment] * piece.offset
+		end
+		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		if visibleNow ~= visible then
+			visibleNow = visible
+			for _, p in parts do
+				p.LocalTransparencyModifier = if visible then 0 else 1
+			end
+		end
+		return rightHand, leftHand
+	end
+
+	local function destroy(_self: Arms)
+		model:Destroy()
+	end
+
+	model.Parent = Workspace.CurrentCamera
+	return {
+		model = model,
+		render = render,
+		destroy = destroy,
+	}
 end
 
 return Viewmodel

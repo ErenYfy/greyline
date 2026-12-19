@@ -238,6 +238,9 @@ local function fire()
 	if s == nil or camera == nil or state.reloading or not enabled or os.clock() < fixingUntil then
 		return
 	end
+	if Viewmodel.isLowered() then
+		return -- hands busy with an item (UseAnims): the press cancels the use instead
+	end
 	if wallBlend > 0.5 then
 		return -- muzzle against a wall: the gun is pulled back
 	end
@@ -560,6 +563,7 @@ function WeaponController.start()
 			and not state.reloading
 			and not sprinting
 			and not busyHands
+			and not Viewmodel.isLowered()
 		local adsTime = if h then math.max(0.05, Recoil.adsTime(h, armInjured)) else 0.25
 		aimProgress = GunFeel.moveTowards(aimProgress, if wantAim then 1 else 0, dt / adsTime)
 		local aimBlend = GunFeel.ease(aimProgress)

@@ -24,6 +24,7 @@ local specs = {
 	SearchState = require("./SearchState.spec"),
 	SoundBank = require("./SoundBank.spec"),
 	Stance = require("./Stance.spec"),
+	UseAnim = require("./UseAnim.spec"),
 	Validate = require("./Validate.spec"),
 	WeaponAnim = require("./WeaponAnim.spec"),
 	WeaponCondition = require("./WeaponCondition.spec"),

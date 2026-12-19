@@ -7,11 +7,13 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Health = require(ReplicatedStorage.Shared.Health)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -29,8 +31,12 @@ export type Options = {
 type Action = {
 	label: string,
 	kind: string,
+	startedAt: number,
 	endsAt: number,
 }
+
+-- Item uses show an animation (UseAnim): the kind and hand prop.
+type Look = { anim: UseAnim.Kind, prop: UseAnim.Prop }
 
 local MAX_UID = 64
 local MEDKIT_PER_USE = 85 -- most HP a medkit restores in one use
@@ -70,18 +76,65 @@ function ItemUse.usingMed(player: Player): boolean
 	return action ~= nil and action.kind == "med"
 end
 
-local function begin(player: Player, label: string, kind: string, seconds: number, onDone: () -> ()): boolean
+-- True while the player has a med, food or drink in their hands (the gun is
+-- lowered: firing or sprinting cancels instead, UseAnim.cancels).
+function ItemUse.usingItem(player: Player): boolean
+	local action = actions[player]
+	return action ~= nil and (action.kind == "med" or action.kind == "consume")
+end
+
+-- Character attributes others read to show the use in third person
+-- (UseAnims): "Using" = animation kind, "UseProp", "UseTime" seconds and
+-- "UseStart" (Workspace:GetServerTimeNow()). Cleared when the use ends.
+local function setLook(player: Player, look: Look?, seconds: number?)
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	character:SetAttribute("Using", if look then look.anim else nil)
+	character:SetAttribute("UseProp", if look then look.prop else nil)
+	character:SetAttribute("UseTime", if look then seconds else nil)
+	character:SetAttribute("UseStart", if look then Workspace:GetServerTimeNow() else nil)
+end
+
+local function begin(
+	player: Player,
+	label: string,
+	kind: string,
+	seconds: number,
+	onDone: () -> (),
+	look: Look?
+): boolean
 	if actions[player] ~= nil or player.Parent ~= Players then
 		return false
 	end
-	local action: Action = { label = label, kind = kind, endsAt = os.clock() + seconds }
+	local now = os.clock()
+	local action: Action = { label = label, kind = kind, startedAt = now, endsAt = now + seconds }
 	actions[player] = action
-	Net.fireClient("ActionProgress", player, label, seconds)
-	task.delay(seconds, function()
+	setLook(player, look, seconds)
+	Net.fireClient(
+		"ActionProgress",
+		player,
+		label,
+		seconds,
+		if look then look.anim else nil,
+		if look then look.prop else nil
+	)
+	local function finish()
 		if actions[player] ~= action then
 			return -- cancelled or replaced
 		end
+		-- The effect needs the whole duration (UseAnim.completes); a cancel
+		-- removes the action above. A timer that woke early waits the rest.
+		local elapsed = os.clock() - action.startedAt
+		if not UseAnim.completes(elapsed, seconds, false) then
+			task.delay(seconds - elapsed, finish)
+			return
+		end
 		actions[player] = nil
+		if look ~= nil then
+			setLook(player, nil)
+		end
 		local ok, err = pcall(onDone)
 		if not ok then
 			warn(`[ItemUse] action {label} failed for {player.UserId}: {err}`)
@@ -90,7 +143,8 @@ local function begin(player: Player, label: string, kind: string, seconds: numbe
 		if actions[player] == nil and player.Parent == Players then
 			Net.fireClient("ActionProgress", player, nil)
 		end
-	end)
+	end
+	task.delay(seconds, finish)
 	return true
 end
 
@@ -101,10 +155,14 @@ function ItemUse.beginAction(player: Player, label: string, seconds: number, onD
 end
 
 function ItemUse.cancel(player: Player)
-	if actions[player] == nil then
+	local action = actions[player]
+	if action == nil then
 		return
 	end
 	actions[player] = nil
+	if action.kind == "med" or action.kind == "consume" then
+		setLook(player, nil)
+	end
 	if player.Parent == Players then
 		Net.fireClient("ActionProgress", player, nil)
 	end
@@ -169,6 +227,8 @@ local function useItem(player: Player, uid: string, part: Types.BodyPart?): (boo
 	end
 	local med = def.med
 	local kind = if med ~= nil then "med" else "consume"
+	local anim, prop = UseAnim.kindFor(def), UseAnim.propFor(def)
+	local look: Look? = if anim ~= nil and prop ~= nil then { anim = anim, prop = prop } else nil
 	local started = begin(player, def.shortName, kind, def.useTime or 3, function()
 		local d = PlayerData.get(player)
 		local current = d and Inventory.findOnPlayer(d, uid)
@@ -196,7 +256,7 @@ local function useItem(player: Player, uid: string, part: Types.BodyPart?): (boo
 		end
 		options.onHealthChanged(player)
 		options.pushInventory(player)
-	end)
+	end, look)
 	return started, if started then nil else "Already busy."
 end
 
