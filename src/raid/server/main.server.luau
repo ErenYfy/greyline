@@ -236,6 +236,14 @@ local function placeMannequins(at: CFrame)
 		GearLook.apply(model, gear)
 		model.Parent = folder
 	end
+	-- Turn them slowly on the spot so every side can be seen.
+	RunService.Heartbeat:Connect(function(dt)
+		for _, model in folder:GetChildren() do
+			if model:IsA("Model") then
+				model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(30) * dt, 0))
+			end
+		end
+	end)
 end
 
 local function spawnCharacter(player: Player)
