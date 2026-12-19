@@ -194,14 +194,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setInventoryOpen(not inventory:isVisible())
 		return
 	end
-	if processed or finished then
-		return
-	end
-	if input.KeyCode == Enum.KeyCode.F7 and RunService:IsStudio() then
+	if input.KeyCode == Enum.KeyCode.RightBracket and RunService:IsStudio() and not finished then
 		local cycle = ReplicatedStorage:FindFirstChild("StudioCyclePrimary")
 		if cycle ~= nil and cycle:IsA("RemoteEvent") then
 			cycle:FireServer()
 		end
+		return
+	end
+	if processed or finished then
 		return
 	end
 	local key = InventoryScreen.QUICK_KEYS[input.KeyCode]
