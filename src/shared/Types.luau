@@ -34,12 +34,46 @@ export type ItemDef = {
 	gridHeight: number?,
 	-- Weapons: which equipment slot they go in.
 	slot: WeaponSlot?,
+	-- Ammo, magazines and weapons share a caliber id such as "9x19" or "556".
+	caliber: string?,
+	-- Magazines: how many rounds fit.
+	capacity: number?,
+	-- Body armor and helmets.
+	armor: ArmorDef?,
+	-- Medical items.
+	med: MedDef?,
+	-- Food and drink: how much energy and hydration (0-100 scale) one item gives.
+	energy: number?,
+	hydration: number?,
+	-- Seconds it takes to use a medical, food or drink item.
+	useTime: number?,
 }
 
 export type WeaponSlot = "primary" | "holster"
 
 -- Equipment slots a player can fill. Each holds at most one item.
-export type EquipSlot = "primary" | "holster" | "backpack"
+export type EquipSlot = "primary" | "holster" | "backpack" | "helmet" | "armor" | "rig"
+
+-- Body parts with their own health. Roblox hitbox names map onto these.
+export type BodyPart = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
+
+export type ArmorDef = {
+	class: number, -- 1 (weak) to 6 (strongest)
+	durability: number, -- max durability points
+	zones: { BodyPart }, -- parts this piece protects
+	ricochet: number?, -- helmets: 0-1 chance a shallow hit glances off
+	speedPenalty: number?, -- 0-1 fraction taken off move speed
+}
+
+export type MedKind = "bandage" | "tourniquet" | "splint" | "painkiller" | "medkit" | "surgery"
+
+export type MedDef = {
+	kind: MedKind,
+	-- medkit: total HP it can restore over its life; others: number of uses.
+	resource: number,
+	-- painkiller: seconds of pain relief.
+	duration: number?,
+}
 
 -- One concrete item a player owns. `uid` is assigned by the server only.
 export type ItemInstance = {
@@ -47,8 +81,15 @@ export type ItemInstance = {
 	defId: string,
 	stack: number,
 	foundInRaid: boolean,
-	-- Weapons: rounds currently in the magazine (hand-loaded mags come in Phase 2).
-	loaded: number?,
+	-- Magazines: ammo item ids in load order; the last entry is fired first.
+	rounds: { string }?,
+	-- Weapons: the inserted magazine and the round in the chamber, if any.
+	mag: ItemInstance?,
+	chambered: string?,
+	-- Armor and helmets: durability left.
+	durability: number?,
+	-- Medical items: resource left (HP for medkits, uses for the rest).
+	resource: number?,
 	-- Containers such as backpacks carry their own grid with them.
 	contents: GridState?,
 }
