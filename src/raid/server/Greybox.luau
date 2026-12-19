@@ -165,20 +165,18 @@ local function building(parent: Instance, b: Layout.Building, loot: { LootSpot }
 		local x = a.X + margin + (w - margin * 2) * t
 		local z = if onNorth then a.Z + margin else c.Z - margin
 		local tableName = if b.loot == "lab" and i % 2 == 0 then "lab" else "crate"
-		table.insert(
-			loot,
+		local spot: LootSpot =
 			{ cframe = CFrame.new(x, 1.9, z), lootTable = tableName, kind = "crate", area = b.name }
-		)
+		table.insert(loot, spot)
 	end
 	local looseCount = math.clamp(math.floor(w * d / 3000), 1, 4)
 	for i = 1, looseCount do
 		local t = i / (looseCount + 1)
 		local x = a.X + w * t
 		local z = centre.Z + (if i % 2 == 0 then d * 0.2 else -d * 0.2)
-		table.insert(
-			loot,
+		local spot: LootSpot =
 			{ cframe = CFrame.new(x, 0.9, z), lootTable = "loose", kind = "loose", area = b.name }
-		)
+		table.insert(loot, spot)
 	end
 	model.Parent = parent
 end
@@ -197,7 +195,8 @@ local function pointInPolygon(p: Vector2, poly: { Vector2 }): boolean
 end
 
 local function forest(parent: Instance, poly: { Vector2 }, rng: Random)
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	local minX: number, minY: number, maxX: number, maxY: number =
+		math.huge, math.huge, -math.huge, -math.huge
 	for _, v in poly do
 		minX, minY = math.min(minX, v.X), math.min(minY, v.Y)
 		maxX, maxY = math.max(maxX, v.X), math.max(maxY, v.Y)

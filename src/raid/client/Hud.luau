@@ -266,7 +266,9 @@ function Hud.showResult(result: string, detail: string?, onReturn: () -> ())
 		ZIndex = 31,
 		Parent = resultFrame,
 	}) :: TextButton
-	button.Activated:Connect(onReturn)
+	button.Activated:Connect(function()
+		onReturn()
+	end)
 	resultFrame.Visible = true
 	extractBar.Visible = false
 end

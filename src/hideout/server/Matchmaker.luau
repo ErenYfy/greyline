@@ -41,9 +41,10 @@ local function launch()
 		end
 	end
 
-	local options = Instance.new("TeleportOptions")
-	options.ShouldReserveServer = true
 	local ok, err = pcall(function()
+		local code = TeleportService:ReserveServer(Config.PlaceIds.Raid_Halvard)
+		local options = Instance.new("TeleportOptions")
+		options.ReservedServerAccessCode = code
 		TeleportService:TeleportAsync(Config.PlaceIds.Raid_Halvard, group, options)
 	end)
 	if not ok then
