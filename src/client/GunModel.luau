@@ -23,11 +23,17 @@
 --     "muzzleDevice" (the muzzle slot) are hidden when that slot no longer
 --     holds its factory part. Folding irons also hide under an optic.
 --   Parts named or attributed (Attribute "Move") Slide, Bolt or Pump are moved
---   by the viewmodel when the action cycles.
+--   by the viewmodel when the action cycles (BoltHandle counts as Bolt).
+--   Detail rework: meshes named exactly after a GunParts role (Magazine,
+--   ChargingHandle, Bolt, BoltCatch, MagRelease, Selector, Trigger, Slide,
+--   SlideStop, BoltHandle, Pump, LoadingPort) are listed in `roles`, with any
+--   parts welded under them; optional Handle attachments MagWell and Port
+--   become `magWell` / `port`.
 -- Without assets a procedural stand-in is built from shaped parts.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GunParts = require(ReplicatedStorage.Shared.GunParts)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -41,12 +47,17 @@ export type Gun = {
 	parts: { BasePart },
 	offsets: { CFrame }, -- each part relative to the handle
 	moving: { [string]: { number } }, -- "Slide" | "Bolt" | "Pump" -> part indices
+	-- GunParts role -> part indices (the named weapon mesh and anything under
+	-- it; never parts of fitted mods). Empty for guns without the names.
+	roles: { [string]: { number } },
 	muzzle: Point,
 	aim: Point,
 	rightGrip: Point,
 	leftGrip: Point,
 	light: Point?,
 	laser: Point?,
+	port: Point?, -- ejection port centre (rig point Port), if the art has it
+	magWell: Point?, -- magazine well opening (rig point MagWell), if the art has it
 	optic: Types.ModDef?, -- the main ADS optic, if any (WeaponMods.mainOptic)
 	opticParts: { number }, -- indices (into parts) of the main optic's own pieces
 	fromAsset: boolean,
@@ -1745,18 +1756,47 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	local offsets: { CFrame } = {}
 	local indexOf: { [BasePart]: number } = {}
 	local moving: { [string]: { number } } = {}
+	local roles: { [string]: { number } } = {}
 	local handleCf = handle.CFrame
+	local function inModel(d: Instance): boolean
+		for _, sub in subModels do
+			if d:IsDescendantOf(sub) then
+				return true
+			end
+		end
+		return false
+	end
+	-- The move kind / role of a part: its own, else the nearest weapon part
+	-- above it (pieces welded under a named mesh move with it).
+	local function inherited(d: BasePart): (string?, string?)
+		local move: string? = nil
+		local role: string? = nil
+		local node: Instance? = d
+		while node ~= nil and node ~= model and node:IsA("BasePart") do
+			move = move or (node:GetAttribute("Move") :: string?) or GunParts.moveKind(node.Name)
+			role = role or GunParts.roleOf(node.Name)
+			node = node.Parent
+		end
+		return move, role
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			table.insert(parts, d)
 			local offset: CFrame = handleCf:ToObjectSpace(d.CFrame)
 			table.insert(offsets, offset)
 			indexOf[d] = #parts
-			local move = (d:GetAttribute("Move") :: string?)
-				or (if d.Name == "Slide" or d.Name == "Bolt" or d.Name == "Pump" then d.Name else nil)
+			local move, role = inherited(d)
+			if role ~= nil and inModel(d) then
+				role = nil -- a fitted part's own pieces are never the weapon's
+			end
 			if move ~= nil then
 				local list: { number } = moving[move] or {}
 				moving[move] = list
+				table.insert(list, #parts)
+			end
+			if role ~= nil then
+				local list: { number } = roles[role] or {}
+				roles[role] = list
 				table.insert(list, #parts)
 			end
 		end
@@ -1807,24 +1847,20 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		return nil
 	end
 	-- Weapon points come from outside the part sub-models.
-	local function ownPoint(name: string, default: CFrame): Point
+	local function findOwn(name: string): Point?
 		for _, d in model:GetDescendants() do
-			if d:IsA("Attachment") and d.Name == name then
-				local inMod = false
-				for _, sub in subModels do
-					if d:IsDescendantOf(sub) then
-						inMod = true
-						break
-					end
-				end
+			if d:IsA("Attachment") and d.Name == name and not inModel(d) then
 				local parent = d.Parent
 				local index = if parent and parent:IsA("BasePart") then indexOf[parent] else nil
-				if not inMod and index ~= nil then
+				if index ~= nil then
 					return { index = index, offset = d.CFrame }
 				end
 			end
 		end
-		return { index = indexOf[handle] or 1, offset = default }
+		return nil
+	end
+	local function ownPoint(name: string, default: CFrame): Point
+		return findOwn(name) or { index = indexOf[handle] or 1, offset = default }
 	end
 
 	local gun: Gun = {
@@ -1833,12 +1869,15 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		parts = parts,
 		offsets = offsets,
 		moving = moving,
+		roles = roles,
 		muzzle = lastPoint("Muzzle") or ownPoint("Muzzle", CFrame.new(0, 0, -2)),
 		aim = pointOf(opticModel, "AimPoint") or ownPoint("AimPoint", CFrame.new(0, 0.25, 0.3)),
 		rightGrip = ownPoint("RightGrip", CFrame.new(0, -0.3, 0.35)),
 		leftGrip = lastPoint("LeftGrip") or ownPoint("LeftGrip", CFrame.new(0, -0.15, -0.9)),
 		light = firstPoint("Light"),
 		laser = firstPoint("Laser"),
+		port = findOwn("Port"),
+		magWell = findOwn("MagWell"),
 		optic = optic,
 		opticParts = opticParts,
 		fromAsset = fromAsset,

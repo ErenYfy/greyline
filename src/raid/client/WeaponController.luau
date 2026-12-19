@@ -14,7 +14,9 @@ local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponAnim = require(ReplicatedStorage.Shared.WeaponAnim)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
+local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Audio = require(script.Parent.Audio)
@@ -95,6 +97,17 @@ local lastBreath = Vector2.zero -- degrees of breathing sway applied so far
 local armStamina = 1
 local bobPhase = 0
 local sprintBlend = 0
+-- Springs for the pose transitions (overshoot and settle; stiffness from the
+-- gun's inertia): sprint in / out, landing dip, ADS settle.
+local sprintSpring = WeaponAnim.spring(3.2, 0.55)
+-- Heavy guns ride low while moving (WeaponHold low carry).
+local carrySpring = WeaponAnim.spring(2.4, 0.7)
+local landSpring = WeaponAnim.spring(5, 0.45)
+local adsSpring = WeaponAnim.spring(5, 0.4)
+local wantAimBefore = false
+local airborne = false
+local airborneVy = 0
+local appliedCamPitch = 0 -- degrees of handling / landing camera pitch shown so far
 local wallBlend = 0 -- 0..1 low-ready pose when the muzzle would be inside a wall
 
 -- True when a wall sits closer than the gun is long (plus a little) along the view.
@@ -141,7 +154,9 @@ local function rebuildViewmodel()
 	if destroyed then
 		return
 	end
-	local key = modsKey(state.itemId, state.mods)
+	-- The slot is part of the key: switching between two identical primaries
+	-- still rebuilds, so the draw plays after the holster.
+	local key = if state.itemId then `{state.equipped}|{modsKey(state.itemId, state.mods)}` else ""
 	if key == viewmodelKey then
 		return
 	end
@@ -164,7 +179,7 @@ local function rebuildViewmodel()
 	vm:setLight(lightOn)
 	vm:setLaser(lightOn)
 	viewmodel = vm
-	anims = WeaponAnims.new(vm, itemId)
+	anims = WeaponAnims.new(vm, itemId, state.fireMode)
 end
 
 local function stats(): Weapons.WeaponStats?
@@ -263,6 +278,9 @@ local function fire()
 		if not clickedThisPress then
 			clickedThisPress = true
 			Audio.foley("dry_fire")
+			if a ~= nil then
+				a:dryFire()
+			end
 		end
 		return
 	end
@@ -341,7 +359,7 @@ end
 
 function WeaponController.setState(newState: WeaponState)
 	local old = state
-	local itemChanged = newState.itemId ~= old.itemId
+	local itemChanged = newState.itemId ~= old.itemId or newState.equipped ~= old.equipped
 	state = newState
 	if itemChanged then
 		burstIndex = 0
@@ -415,6 +433,10 @@ function WeaponController.cycleFireMode(): Types.FireMode?
 		Net.send("SetFireMode", nextMode)
 	end
 	Audio.foley("fire_mode")
+	local a = anims
+	if a ~= nil then
+		a:fireModeSwitched(nextMode)
+	end
 	return nextMode
 end
 
@@ -458,9 +480,19 @@ function WeaponController.magCheck()
 	end
 end
 
--- 1 / 2: holster what is in hand, then ask the server for the other weapon.
--- Only the local animation waits; the server switches as soon as it's asked.
-function WeaponController.equip(slot: "primary" | "holster")
+-- T twice / hold T: pull the action back a little and look into the port.
+function WeaponController.chamberCheck()
+	local a = anims
+	if a ~= nil and enabled and not state.reloading then
+		a:chamberCheck()
+	end
+end
+
+-- 1 / 2 / 3 (primary, slung primary, sidearm): holster what is in hand, then
+-- ask the server for the other weapon. Switching between the two primaries
+-- plays the same holster -> draw. Only the local animation waits; the server
+-- switches as soon as it's asked.
+function WeaponController.equip(slot: Types.WeaponSlot)
 	if switching then
 		return
 	end
@@ -524,6 +556,8 @@ function WeaponController.start()
 		elseif input.KeyCode == Enum.KeyCode.One then
 			WeaponController.equip("primary")
 		elseif input.KeyCode == Enum.KeyCode.Two then
+			WeaponController.equip("primary2")
+		elseif input.KeyCode == Enum.KeyCode.Three then
 			WeaponController.equip("holster")
 		end
 	end)
@@ -564,6 +598,31 @@ function WeaponController.start()
 			and not sprinting
 			and not busyHands
 			and not Viewmodel.isLowered()
+		-- ADS in / out: a small settle as the gun arrives (or leaves).
+		if wantAim ~= wantAimBefore then
+			wantAimBefore = wantAim
+			WeaponAnim.springKick(adsSpring, if wantAim then 1 else -0.7)
+		end
+		local inertia = if anims ~= nil then (anims :: WeaponAnims.Anims).inertia else 1
+		-- Landing: a dip sized by how fast we came down.
+		local body = player.Character
+		local humanoidNow = body and body:FindFirstChildOfClass("Humanoid")
+		local rootNow = humanoidNow and humanoidNow.RootPart
+		if humanoidNow ~= nil and rootNow ~= nil then
+			if humanoidNow.FloorMaterial == Enum.Material.Air then
+				airborne = true
+				airborneVy = math.min(airborneVy, rootNow.AssemblyLinearVelocity.Y)
+			elseif airborne then
+				airborne = false
+				local hit = math.clamp(-airborneVy / 60, 0, 1.2)
+				if hit > 0.1 then
+					WeaponAnim.springKick(landSpring, hit * math.sqrt(inertia))
+				end
+				airborneVy = 0
+			end
+		end
+		local land = WeaponAnim.springStep(landSpring, 0, dt)
+		local adsSettle = WeaponAnim.springStep(adsSpring, 0, dt)
 		local adsTime = if h then math.max(0.05, Recoil.adsTime(h, armInjured)) else 0.25
 		aimProgress = GunFeel.moveTowards(aimProgress, if wantAim then 1 else 0, dt / adsTime)
 		local aimBlend = GunFeel.ease(aimProgress)
@@ -603,7 +662,18 @@ function WeaponController.start()
 		local rate = if h then Recoil.recoverRate(h) else 10
 		recoilPitch = GunFeel.settle(recoilPitch, rate, dt)
 		recoilYaw = GunFeel.settle(recoilYaw, rate, dt)
-		local deltaPitch = recoilPitch - appliedPitch + pendingPitch + driftDelta.X
+		-- Handling impacts (mag seat, bolt release...) and landing nod the view.
+		local handlingPitch, handlingRoll = 0, 0
+		if anims ~= nil then
+			handlingPitch, handlingRoll = (anims :: WeaponAnims.Anims):cameraOffset()
+		end
+		local camExtra = handlingPitch - 1.2 * land
+		local deltaPitch = recoilPitch
+			- appliedPitch
+			+ pendingPitch
+			+ driftDelta.X
+			+ (camExtra - appliedCamPitch)
+		appliedCamPitch = camExtra
 		local deltaYaw = recoilYaw - appliedYaw + pendingYaw + driftDelta.Y
 		appliedPitch = recoilPitch
 		appliedYaw = recoilYaw
@@ -615,6 +685,11 @@ function WeaponController.start()
 
 		-- Stance height and lean (sets CameraOffset, rolls the view).
 		StanceController.applyCamera(camera, dt)
+		-- Roll is rebuilt by the camera script every frame: apply it whole.
+		local roll = handlingRoll + 0.6 * land
+		if math.abs(roll) > 1e-4 then
+			camera.CFrame *= CFrame.Angles(0, 0, math.rad(roll))
+		end
 
 		-- Viewmodel follows the camera with sway from mouse movement and a walk bob.
 		local character = player.Character
@@ -658,13 +733,29 @@ function WeaponController.start()
 			local reloadPose = if a then a:pose(animNow) else CFrame.identity
 			-- Sprint: gun rolled over to the left, muzzle up-left.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
-			sprintBlend = GunFeel.approach(sprintBlend, sprintTarget, dt, 0.3)
+			-- Through a spring: swings a little past the pose and settles,
+			-- slower with heavy guns.
+			sprintSpring.freq = 3.2 / inertia
+			sprintBlend = WeaponAnim.springStep(sprintSpring, sprintTarget, dt)
 			local sprintPose = CFrame.new(0.1 * sprintBlend, -0.06 * sprintBlend, 0.05 * sprintBlend)
 				* CFrame.Angles(
 					math.rad(12) * sprintBlend,
 					math.rad(10) * sprintBlend,
 					math.rad(40) * sprintBlend
 				)
+			-- Heavy guns (LMGs) ride low while walking: optic top near 75% of
+			-- the screen height, muzzle dipped. Slower to settle with weight.
+			local carryTarget = WeaponHold.carryTarget(
+				vm.hold,
+				moving,
+				sprinting,
+				aimProgress,
+				state.reloading or busyHands or Viewmodel.isLowered()
+			)
+			carrySpring.freq = 2.4 / inertia
+			local carryBlend = WeaponAnim.springStep(carrySpring, carryTarget, dt)
+			-- Faded out by the aim blend so the sight is always centred in ADS.
+			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(carryBlend * (1 - aimBlend)))
 			-- Near a wall: pull back to a low ready instead of poking through it.
 			local blockedNow = character ~= nil and muzzleBlocked(camera.CFrame, vm.gun.length, character)
 			wallBlend = GunFeel.approach(wallBlend, if blockedNow then 1 else 0, dt, 0.2)
@@ -675,9 +766,25 @@ function WeaponController.start()
 				then CFrame.Angles(0, 0, math.rad(40)) * CFrame.new(0, -0.05, 0)
 				else CFrame.identity
 
-			local base = vm.hip:Lerp(vm.ads, aimBlend)
+			-- Landing dip and ADS settle.
+			local settle = adsSettle * (1 - 0.6 * aimBlend)
+			local landPose = CFrame.new(0, -0.06 * land, 0.02 * land)
+				* CFrame.Angles(
+					math.rad(-4) * land + math.rad(0.8) * settle,
+					0,
+					math.rad(1.5) * land + math.rad(1.4) * settle
+				)
+			local base = vm.hip:Lerp(vm.ads, aimBlend) * landPose
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
-			local handleLocal = base * sprintPose * reloadPose * wallPose * fixPose * bob * sway * kick
+			local handleLocal = base
+				* carryPose
+				* sprintPose
+				* reloadPose
+				* wallPose
+				* fixPose
+				* bob
+				* sway
+				* kick
 			-- The whole camera zooms when aiming a scope; the gun is pushed out by
 			-- the same factor so it keeps its size on screen and stays in view,
 			-- scope body and all (only the world beyond is magnified).
@@ -687,14 +794,25 @@ function WeaponController.start()
 			vm:render(camera.CFrame, handleLocal, shown, zoom, overlay)
 		end
 
-		-- Our own body-held weapon only shows in third person.
-		local visual = character and character:FindFirstChild("WeaponVisual")
-		if visual then
-			for _, d in
-				(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
-			do
-				if d:IsA("BasePart") then
-					d.LocalTransparencyModifier = if firstPerson then 1 else 0
+		-- Our own body-held and slung weapons only show in third person.
+		if character ~= nil then
+			for _, visual in character:GetChildren() do
+				-- The uniform's 3D shells too: the default first-person fade
+				-- doesn't reliably catch them, and the body's arms (posed
+				-- holding the gun) would sit right in front of the camera.
+				if
+					visual.Name == "WeaponVisual"
+					or visual.Name == "SlungVisual"
+					or visual.Name == "WearShells"
+					or visual.Name == "Gear"
+				then
+					for _, d in
+						(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
+					do
+						if d:IsA("BasePart") then
+							d.LocalTransparencyModifier = if firstPerson then 1 else 0
+						end
+					end
 				end
 			end
 		end

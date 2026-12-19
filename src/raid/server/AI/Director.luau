@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local AILoadouts = require(ReplicatedStorage.Shared.AILoadouts)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Greybox = require(script.Parent.Parent.Greybox)
 local Layout = require(script.Parent.Parent.HalvardLayout)
 local RaidPlayers = require(script.Parent.Parent.RaidPlayers)
@@ -258,6 +259,9 @@ local function spawnOne(args: SpawnArgs): Npc?
 	end
 	local spec = AILoadouts.pick(args.kind, args.tier, rngFn)
 	local loadout = NpcGear.build(spec, rngFn)
+	if args.kind == "drifter" then
+		NpcGear.wear(loadout, AILoadouts.drifterWear(rngFn))
+	end
 	local spawnSpec: Npc.SpawnSpec = {
 		kind = args.kind,
 		faction = args.faction,
@@ -421,9 +425,7 @@ local function onNpcDied(npc: Npc, _killer: any)
 	end
 	-- The body holds the items now; the corpse must not hand them out twice.
 	local loadout = npc.loadout :: any
-	for _, slot in { "primary", "holster", "helmet", "armor", "rig", "backpack" } do
-		loadout[slot] = nil
-	end
+	EquipSlots.strip(loadout)
 	loadout.pockets.entries = {}
 	lootTableOf[npc.id] = nil
 	zoneOf[npc.id] = nil

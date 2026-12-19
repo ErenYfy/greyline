@@ -10,7 +10,20 @@ local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
 
 local AssetRig = {}
 
+local function textured(part: BasePart): boolean
+	if part:IsA("MeshPart") and part.TextureID ~= "" then
+		return true
+	end
+	return part:FindFirstChildOfClass("SurfaceAppearance") ~= nil
+end
+
 local function look(part: BasePart, l: WeaponArt.PartLook)
+	-- Textured art (detail rework: markings, materials baked in) keeps its
+	-- own look; the colour tint stays white so the texture shows as painted.
+	if textured(part) then
+		part.Color = Color3.new(1, 1, 1)
+		return
+	end
 	part.Color = Color3.fromRGB(l.color[1], l.color[2], l.color[3])
 	local ok, material = pcall(function(): Enum.Material
 		return (Enum.Material :: any)[l.material]
@@ -38,6 +51,12 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 			d.CanTouch = false
 			d.CastShadow = false
 			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
+			-- rig.json "groups": factory pieces hidden when their slot changes.
+			local groups = rig.groups
+			local group = if groups then groups[d.Name] else nil
+			if group ~= nil and d:GetAttribute("Group") == nil then
+				d:SetAttribute("Group", group)
+			end
 		end
 	end
 
@@ -97,6 +116,8 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 		a.CFrame = handle.CFrame:ToObjectSpace(world)
 		a.Parent = handle
 	end
+	-- Every listed point the rig has (the rework's MagWell and Port included)
+	-- becomes an attachment looking down the bore.
 	for key, name in WeaponArt.ATTACHMENTS do
 		local point = rig.points[key]
 		if point ~= nil then

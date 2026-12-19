@@ -4,7 +4,7 @@
 -- LMB fire, RMB aim, R reload, T check weapon (mag check), L inspect weapon,
 -- Alt+T tactical light/laser,
 -- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
--- 1/2 primary/sidearm, 4-9 quick slots (press the same key again to cancel what
+-- 1/2/3 primary / slung primary / sidearm, 4-9 quick slots (press the same key again to cancel what
 -- it started), Backspace cancel the current action, Tab inventory, X time and
 -- extracts, F interact (prompts). With a med, food or drink in the hands
 -- (UseAnims), LMB or Shift also cancel it.
@@ -195,6 +195,10 @@ local function cancelAction()
 	end
 end
 
+-- T taps closer than this make a double tap (chamber check); held this long too.
+local CHAMBER_CHECK_WINDOW = 0.35
+local lastCheckPress = 0
+
 local function checkWeapon()
 	task.spawn(function()
 		local info = Net.request("CheckWeapon") :: CheckInfo?
@@ -217,8 +221,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setInventoryOpen(not inventory:isVisible())
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.K and RunService:IsStudio() and not finished then
-		local cycle = ReplicatedStorage:FindFirstChild("StudioCyclePrimary")
+	-- Studio: K cycles the primary through every rifle, J the holster through
+	-- every handgun (and draws it).
+	local studioCycle = if input.KeyCode == Enum.KeyCode.K
+		then "StudioCyclePrimary"
+		elseif input.KeyCode == Enum.KeyCode.J then "StudioCycleHolster"
+		else nil
+	if studioCycle ~= nil and RunService:IsStudio() and not finished then
+		local cycle = ReplicatedStorage:FindFirstChild(studioCycle)
 		if cycle ~= nil and cycle:IsA("RemoteEvent") then
 			cycle:FireServer()
 		end
@@ -267,8 +277,22 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		then
 			WeaponController.toggleTactical()
 		else
-			WeaponController.magCheck()
-			checkWeapon()
+			-- Tap: mag check. Tap twice or hold: chamber check.
+			local pressedAt = os.clock()
+			if pressedAt - lastCheckPress < CHAMBER_CHECK_WINDOW then
+				lastCheckPress = 0
+				WeaponController.chamberCheck()
+			else
+				lastCheckPress = pressedAt
+				WeaponController.magCheck()
+				checkWeapon()
+				task.delay(CHAMBER_CHECK_WINDOW + 0.1, function()
+					if lastCheckPress == pressedAt and UserInputService:IsKeyDown(Enum.KeyCode.T) then
+						lastCheckPress = 0
+						WeaponController.chamberCheck()
+					end
+				end)
+			end
 		end
 	elseif input.KeyCode == Enum.KeyCode.B then
 		local mode = WeaponController.cycleFireMode()

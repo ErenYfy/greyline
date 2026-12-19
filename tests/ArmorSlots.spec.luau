@@ -55,8 +55,8 @@ return {
 					T.truthy(
 						armor.speedPenalty == nil or (armor.speedPenalty >= 0 and armor.speedPenalty < 0.5)
 					)
-					if def.category == "Helmet" then
-						T.eq(armor.zones[1], "head", `{def.id} helmets protect the head`)
+					if def.category == "Helmet" or def.category == "FaceCover" then
+						T.eq(armor.zones[1], "head", `{def.id} helmets and masks protect the head`)
 					else
 						T.truthy(table.find(armor.zones, "head") == nil, `{def.id} body piece on the head`)
 					end

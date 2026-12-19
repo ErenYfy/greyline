@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -122,7 +123,7 @@ local function eachItem(data: ProfileData, visit: (Types.ItemInstance) -> ())
 	grid(data.stash)
 	grid(data.secure)
 	grid(data.loadout.pockets)
-	for _, slot in { "primary", "holster", "helmet", "armor", "rig", "backpack" } do
+	for _, slot in EquipSlots.LIST do
 		local item: Types.ItemInstance? = (data.loadout :: any)[slot]
 		if item ~= nil then
 			visit(item)
@@ -149,6 +150,16 @@ local function migrate(data: ProfileData)
 			if Grid.autoPlace(data.stash, item) == nil then
 				warn(`[PlayerData] no stash room for old mod {item.defId}`)
 			end
+		end
+	end
+	-- Every load: equipment slots only keep what they accept (a profile from
+	-- before the second primary slot simply has primary2 = nil). Anything
+	-- misplaced goes to the stash; with no room it stays put rather than vanish.
+	local loadout = data.loadout :: any
+	for _, entry in EquipSlots.sanitize(loadout, Items.get) do
+		if Grid.autoPlace(data.stash, entry.item) == nil then
+			warn(`[PlayerData] no stash room for misplaced {entry.item.defId}; left in {entry.slot}`)
+			loadout[entry.slot] = entry.item
 		end
 	end
 	data.dataVersion = Config.DataVersion

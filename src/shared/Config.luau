@@ -45,6 +45,8 @@ Config.Debug = {
 	-- Primary weapon for the Studio test kit: ar556_sentry, k45_bramble, m12_harrow,
 	-- sr308_longrun or b338_ridge. The P9 is always in the holster.
 	StudioPrimary = "ar556_sentry",
+	-- Side views of the first-person gun and arms with grip markers (F7 toggles).
+	ViewmodelBench = false,
 }
 
 -- Bump when the saved profile layout changes; PlayerData migrates older versions.
