@@ -51,7 +51,17 @@ InventoryRemotes.start({
 	end,
 	quickTargets = function(_player, fromId)
 		if fromId == "stash" then
-			return { "slot:primary", "slot:holster", "slot:helmet", "slot:armor", "slot:rig", "slot:backpack", "rig", "pockets", "backpack" }
+			return {
+				"slot:primary",
+				"slot:holster",
+				"slot:helmet",
+				"slot:armor",
+				"slot:rig",
+				"slot:backpack",
+				"rig",
+				"pockets",
+				"backpack",
+			}
 		end
 		return { "stash" }
 	end,
