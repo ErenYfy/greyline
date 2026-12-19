@@ -109,6 +109,16 @@ local list: { ModDef } = {
 		adsFov = 10,
 	},
 	{
+		-- B-338 factory scope: the rifle has no iron sights. Neutral, like every
+		-- factory part; the 8x Farwatch is the upgrade.
+		id = "optic_ridge_6x",
+		slot = "optic",
+		fits = { "b338_ridge" },
+		magnification = 6,
+		reticle = "mil",
+		adsFov = 13,
+	},
+	{
 		-- Tiny dot for pistols, piggyback slots and offset mounts.
 		id = "optic_dot_micro",
 		slot = "optic",

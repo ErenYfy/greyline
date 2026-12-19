@@ -207,12 +207,20 @@ return {
 				near(h.recoilHorizontal, stats.recoilHorizontal)
 				near(h.ergonomics, stats.ergonomics)
 				near(h.adsTime, stats.adsTime * (1 - (stats.ergonomics - 50) / 200), `{stats.itemId} ads`)
-				T.eq(h.adsFov, stats.adsFov)
+				-- A rifle without iron sights ships with a scope, which sets the view.
+				local factoryOptic = if stats.defaultParts.optic then mod(stats.defaultParts.optic) else nil
+				if factoryOptic ~= nil then
+					T.eq(h.adsFov, factoryOptic.adsFov)
+					T.eq(h.magnification, factoryOptic.magnification)
+					T.eq(h.reticle, factoryOptic.reticle)
+				else
+					T.eq(h.adsFov, stats.adsFov)
+					T.eq(h.magnification, 1)
+					T.eq(h.reticle, nil)
+				end
 				T.eq(h.loudness, 1)
 				T.eq(h.velocity, 1)
 				T.eq(h.spread, 1)
-				T.eq(h.magnification, 1)
-				T.eq(h.reticle, nil)
 				T.falsy(h.suppressed or h.light or h.laser, "no extras")
 			end
 			local factoryWeight: { [string]: number } = {
@@ -221,7 +229,7 @@ return {
 				m12_harrow = 3.4,
 				k45_bramble = 2.6,
 				sr308_longrun = 4.6,
-				b338_ridge = 6.2,
+				b338_ridge = 6.8, -- with its factory scope
 			}
 			for id, kg in factoryWeight do
 				near(WeaponMods.aggregate(WeaponMods.build(id)).weight, kg, `{id} factory weight`)

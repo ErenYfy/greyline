@@ -1049,6 +1049,18 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 	},
 	{
+		id = "optic_ridge_6x",
+		name = "Ridge factory 6x scope",
+		shortName = "R-6x",
+		category = "Mod",
+		modSlot = "optic",
+		width = 2,
+		height = 1,
+		weight = 0.6,
+		basePrice = 24_000,
+		maxStack = 1,
+	},
+	{
 		id = "brake_ridge",
 		name = "Ridge factory muzzle brake",
 		shortName = "R-Brake",

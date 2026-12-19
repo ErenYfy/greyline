@@ -188,6 +188,7 @@ local tables: { [string]: Table } = {
 			{ id = "hg_heavy_std", weight = 1 },
 			{ id = "gas_heavy_low", weight = 1 },
 			{ id = "brake_ridge", weight = 1 },
+			{ id = "optic_ridge_6x", weight = 1 },
 		},
 	},
 }

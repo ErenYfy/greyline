@@ -47,6 +47,8 @@ local DEFAULT_HIP = CFrame.new(0.48, -0.68, -1.55) * TURN_IN
 local EYE: { [string]: number } = {
 	p9_warden = 1.25,
 	k45_bramble = 0.42,
+	-- The shotgun's high comb fills the view from closer in.
+	m12_harrow = 0.85,
 }
 local DEFAULT_EYE = 0.4
 

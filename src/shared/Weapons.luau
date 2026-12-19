@@ -247,7 +247,8 @@ local list: { WeaponStats } = {
 			{ name = "stock", types = { "stock" } },
 			{ name = "tactical", types = { "tactical" } },
 		},
-		defaultParts = { muzzle = "brake_ridge" },
+		-- No iron sights on this rifle: it ships with a scope.
+		defaultParts = { muzzle = "brake_ridge", optic = "optic_ridge_6x" },
 		modSlots = {},
 		durabilityPerShot = 0.06,
 		heatPerShot = 0.05,
