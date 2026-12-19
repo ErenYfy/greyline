@@ -244,6 +244,7 @@ function Locks.stash(lockId: string, container: WorldContainers.Container)
 	WorldContainers.setLocked(container.id, true)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "LockPrompt"
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.ActionText = "Unlock"
 	prompt.ObjectText = `Needs {keyName(lockId)}`
 	prompt.HoldDuration = UNLOCK_HOLD
@@ -273,6 +274,7 @@ function Locks.start(spots: { Greybox.DoorSpot }, opts: Options)
 	for _, spot in spots do
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "DoorPrompt"
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
 		prompt.MaxActivationDistance = DOOR_REACH
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = spot.part
