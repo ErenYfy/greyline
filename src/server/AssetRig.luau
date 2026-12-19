@@ -47,9 +47,18 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	if longest > 0 then
 		model:ScaleTo(model:GetScale() * WeaponArt.length(rig) / longest)
 	end
-	local box = model:GetBoundingBox()
-	local flat = front.Position - rear.Position
-	local forward = Vector3.new(flat.X, 0, flat.Z)
+	local box, size = model:GetBoundingBox()
+	-- The bore runs along the box's longest side; Receiver -> Muzzle only says
+	-- which way. (The receiver's own centre sits off the bore, so using it as
+	-- the direction turned the sight line a few degrees.)
+	local axis = if size.X >= size.Y and size.X >= size.Z
+		then box.RightVector
+		elseif size.Z >= size.Y then box.LookVector
+		else box.UpVector
+	if axis:Dot(front.Position - rear.Position) < 0 then
+		axis = -axis
+	end
+	local forward = Vector3.new(axis.X, 0, axis.Z)
 	if forward.Magnitude < 1e-3 then
 		forward = Vector3.xAxis
 	end
