@@ -81,11 +81,13 @@ type ArmPiece = {
 
 local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
+	-- Slim blocks so the gun stays readable. The hand sits a little under
+	-- its grip point (palm against the grip, not wrapped over the gun).
 	return {
 		{
 			segment = 1,
 			offset = CFrame.identity,
-			size = Vector3.new(0.34, 0.34, UPPER),
+			size = Vector3.new(0.26, 0.26, UPPER),
 			shape = block,
 			color = sleeve,
 			material = plastic,
@@ -93,16 +95,15 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 		{
 			segment = 2,
 			offset = CFrame.identity,
-			size = Vector3.new(0.32, 0.32, LOWER),
+			size = Vector3.new(0.23, 0.23, LOWER),
 			shape = block,
 			color = sleeve,
 			material = plastic,
 		},
-		-- The hand's centre sits on the grip point.
 		{
 			segment = 3,
-			offset = CFrame.new(0, 0, 0.03),
-			size = Vector3.new(0.3, 0.3, 0.3),
+			offset = CFrame.new(0, -0.05, 0.04),
+			size = Vector3.new(0.19, 0.2, 0.24),
 			shape = block,
 			color = skin,
 			material = plastic,
