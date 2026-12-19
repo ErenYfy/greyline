@@ -20,15 +20,17 @@ export type Loadout = {
 	kneepads: string?,
 }
 
-local FABRIC = Enum.Material.Fabric
+-- Matte plastic reads better than Roblox Fabric on dark gear at range
+-- (Fabric's weave turns olive into black speckle); textured meshes replace these.
+local FABRIC = Enum.Material.SmoothPlastic
 local PLASTIC = Enum.Material.SmoothPlastic
 local METAL = Enum.Material.Metal
 
-local RANGER = Color3.fromRGB(84, 88, 66)
+local RANGER = Color3.fromRGB(96, 100, 74)
 local COYOTE = Color3.fromRGB(118, 98, 72)
 local DARK = Color3.fromRGB(38, 39, 36)
-local STRAP = Color3.fromRGB(56, 54, 46)
-local SHELL = Color3.fromRGB(78, 82, 64)
+local STRAP = Color3.fromRGB(66, 64, 54)
+local SHELL = Color3.fromRGB(88, 92, 72)
 local GLASS = Color3.fromRGB(120, 150, 160)
 local BLACK = Color3.fromRGB(24, 24, 24)
 local SAND = Color3.fromRGB(150, 132, 100)
@@ -150,14 +152,13 @@ local LOOKS: { [string]: { Piece } } = {
 		p("Head", v(0.8, 0.06, 0.4), v(0, 0.66, -1.32), RANGER, FABRIC),
 	},
 	helmet_ballistic = {
-		p("Head", v(1.18, 0.5, 1.18), v(0, 0.72, 0.02), SHELL, PLASTIC),
-		p("Head", v(1.2, 0.36, 0.3), v(0, 0.12, 0.92), SHELL, PLASTIC), -- nape
-		p("Head", v(0.12, 0.3, 0.6), v(-1.08, 0.2, 0.15), SHELL, PLASTIC), -- ear covers
-		p("Head", v(0.12, 0.3, 0.6), v(1.08, 0.2, 0.15), SHELL, PLASTIC),
-		p("Head", v(0.06, 0.08, 0.7), v(-1.2, 0.55, 0), DARK, METAL), -- side rails
-		p("Head", v(0.06, 0.08, 0.7), v(1.2, 0.55, 0), DARK, METAL),
-		p("Head", v(0.26, 0.16, 0.1), v(0, 0.75, -1.22), DARK, METAL), -- NVG mount
-		p("Head", v(0.3, 0.2, 0.14), v(0, 0.86, 1.2), DARK, PLASTIC), -- counterweight
+		p("Head", v(1.08, 0.4, 1.1), v(0, 0.78, 0.02), SHELL, PLASTIC), -- high-cut shell
+		p("Head", v(0.9, 0.12, 0.9), v(0, 1.14, 0.02), SHELL, PLASTIC), -- crown
+		p("Head", v(1.1, 0.3, 0.26), v(0, 0.3, 0.86), SHELL, PLASTIC), -- nape
+		p("Head", v(0.05, 0.07, 0.62), v(-1.1, 0.62, 0), DARK, METAL), -- side rails
+		p("Head", v(0.05, 0.07, 0.62), v(1.1, 0.62, 0), DARK, METAL),
+		p("Head", v(0.2, 0.12, 0.06), v(0, 0.78, -1.14), DARK, METAL), -- NVG mount
+		p("Head", v(0.26, 0.16, 0.1), v(0, 0.9, 1.14), DARK, PLASTIC), -- counterweight
 	},
 	helmet_visor = {
 		p("Head", v(1.2, 0.52, 1.2), v(0, 0.72, 0.02), DARK, PLASTIC),
@@ -217,14 +218,14 @@ local COSMETIC: { [string]: { Piece } } = {
 	},
 	-- Helmet add-ons.
 	nvg_shroud = {
-		p("Head", v(0.3, 0.2, 0.12), v(0, 0.78, -1.3), DARK, METAL),
-		p("Head", v(0.32, 0.2, 0.16), v(0, 0.95, 1.28), DARK, PLASTIC),
+		p("Head", v(0.24, 0.16, 0.08), v(0, 0.78, -1.22), DARK, METAL),
+		p("Head", v(0.3, 0.18, 0.14), v(0, 0.92, 1.2), DARK, PLASTIC), -- battery pack
 	},
 	nvg_raised = {
-		p("Head", v(0.3, 0.2, 0.12), v(0, 0.78, -1.3), DARK, METAL),
-		p("Head", v(0.16, 0.16, 0.36), v(-0.16, 1.08, -1.25), BLACK, PLASTIC, { angle = v(55, 0, 0) }),
-		p("Head", v(0.16, 0.16, 0.36), v(0.16, 1.08, -1.25), BLACK, PLASTIC, { angle = v(55, 0, 0) }),
-		p("Head", v(0.32, 0.2, 0.16), v(0, 0.95, 1.28), DARK, PLASTIC),
+		p("Head", v(0.24, 0.16, 0.08), v(0, 0.78, -1.22), DARK, METAL),
+		p("Head", v(0.14, 0.14, 0.3), v(-0.14, 1.04, -1.2), BLACK, PLASTIC, { angle = v(55, 0, 0) }),
+		p("Head", v(0.14, 0.14, 0.3), v(0.14, 1.04, -1.2), BLACK, PLASTIC, { angle = v(55, 0, 0) }),
+		p("Head", v(0.3, 0.18, 0.14), v(0, 0.92, 1.2), DARK, PLASTIC),
 	},
 	-- Knee pads.
 	kneepads = {
