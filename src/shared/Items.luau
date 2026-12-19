@@ -169,8 +169,9 @@ for _, def in defs do
 	end
 	assert(def.width >= 1 and def.height >= 1, `bad size for {def.id}`)
 	assert(def.maxStack >= 1, `bad maxStack for {def.id}`)
-	table.freeze(def)
 	byId[id] = def
+	-- Freeze after storing: the checker narrows a frozen table to a read-only type.
+	table.freeze(def)
 end
 
 local Items = {}
