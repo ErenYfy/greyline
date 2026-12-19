@@ -195,6 +195,10 @@ local function cancelAction()
 	end
 end
 
+-- T taps closer than this make a double tap (chamber check); held this long too.
+local CHAMBER_CHECK_WINDOW = 0.35
+local lastCheckPress = 0
+
 local function checkWeapon()
 	task.spawn(function()
 		local info = Net.request("CheckWeapon") :: CheckInfo?
@@ -267,8 +271,22 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		then
 			WeaponController.toggleTactical()
 		else
-			WeaponController.magCheck()
-			checkWeapon()
+			-- Tap: mag check. Tap twice or hold: chamber check.
+			local pressedAt = os.clock()
+			if pressedAt - lastCheckPress < CHAMBER_CHECK_WINDOW then
+				lastCheckPress = 0
+				WeaponController.chamberCheck()
+			else
+				lastCheckPress = pressedAt
+				WeaponController.magCheck()
+				checkWeapon()
+				task.delay(CHAMBER_CHECK_WINDOW + 0.1, function()
+					if lastCheckPress == pressedAt and UserInputService:IsKeyDown(Enum.KeyCode.T) then
+						lastCheckPress = 0
+						WeaponController.chamberCheck()
+					end
+				end)
+			end
 		end
 	elseif input.KeyCode == Enum.KeyCode.B then
 		local mode = WeaponController.cycleFireMode()

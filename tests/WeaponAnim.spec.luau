@@ -35,67 +35,99 @@ return {
 	{
 		name = "tactical skips the rack, empty racks for chamberTime, rack-only only racks",
 		run = function()
-			T.eq(phaseNames(WeaponAnim.reloadPlan("tactical", 2.4, 0.5)), "raise,magOut,fetch,insert,lower")
+			T.eq(
+				phaseNames(WeaponAnim.reloadPlan("tactical", 2.4, 0.5)),
+				"raise,grab,pull,fetch,insert,tug,stow,lower"
+			)
 			local empty = WeaponAnim.reloadPlan("empty", 2.9, 0.5)
-			T.eq(phaseNames(empty), "raise,magOut,fetch,insert,rack,lower")
-			near(empty.phases[5].to - empty.phases[5].from, 0.5, 1e-9, "rack length")
+			T.eq(phaseNames(empty), "raise,release,fetch,insert,tug,rack,lower")
+			near(empty.phases[6].to - empty.phases[6].from, 0.5, 1e-9, "rack length")
 			T.eq(phaseNames(WeaponAnim.reloadPlan("rack", 0.5, 0.5)), "raise,rack,lower")
 		end,
 	},
 	{
-		name = "rifle reload follows the 3 s study: raise ~0.3 s, insert ~1.5-2.0 s",
+		name = "rifle reload follows the 3 s study: up by ~0.3 s, mag seated ~1.5-2.0 s",
 		run = function()
-			local plan = WeaponAnim.reloadPlan("tactical", 2.5, 0.5)
-			near(plan.phases[1].to, 0.3, 1e-6, "raise end")
-			near(plan.phases[2].to, 0.7, 1e-6, "mag out end")
-			near(plan.phases[3].to, 1.5, 1e-6, "fetch end")
-			near(plan.phases[4].to, 2.0, 1e-6, "insert end")
+			local plan = WeaponAnim.reloadPlan("empty", 3.0, 0.5)
+			near(plan.phases[1].to, 0.25, 1e-6, "raise end")
+			local seat: number? = nil
+			for _, e in plan.events do
+				if e.name == "magSeat" then
+					seat = e.at
+				end
+			end
+			T.truthy(seat ~= nil and (seat :: number) > 1.5 and (seat :: number) < 2.0, `seat at {seat}`)
 		end,
 	},
 	{
-		name = "the mag leaves, rides the hand back and is seated",
+		name = "empty reload: the mag drops, a new one rides the hand up and is seated, then the rack",
 		run = function()
 			local plan = WeaponAnim.reloadPlan("empty", 3, 0.5)
 			local start = WeaponAnim.sampleReload(plan, 0.01)
-			T.falsy(start.magOut, "still in at the start")
-			near(start.magInsert, 1, 1e-9, "seated at start")
-			local out = WeaponAnim.sampleReload(plan, (plan.phases[2].from + plan.phases[2].to) / 2)
-			T.truthy(out.magOut, "out while dropping")
-			T.falsy(out.magInHand, "nothing in hand yet")
+			T.eq(start.oldMag, "gun", "still in at the start")
+			local release = plan.phases[2]
+			local after = WeaponAnim.sampleReload(plan, release.to - 0.01)
+			T.eq(after.oldMag, "dropped", "dropped by the end of the release")
+			T.truthy((after.hand.pouch or 0) > 0.9, "hand heading for the rig")
 			local fetch = plan.phases[3]
-			local down = WeaponAnim.sampleReload(plan, fetch.from + (fetch.to - fetch.from) * 0.44)
-			T.truthy(down.handAway > 0.95, "hand at the rig")
 			local back = WeaponAnim.sampleReload(plan, fetch.to - 0.01)
-			T.truthy(back.magInHand and back.handWell > 0.95, "back under the magwell with a mag")
+			T.eq(back.newMag, "hand", "new mag in hand")
+			T.truthy((back.hand.below or 0) > 0.9, "back under the magwell")
 			local insert = plan.phases[4]
-			local seated = WeaponAnim.sampleReload(plan, insert.to - 0.01)
-			T.falsy(seated.magOut, "seated by the end of insert")
-			near(seated.magInsert, 1, 1e-9, "fully home")
-			local rack = plan.phases[5]
-			local pulled = WeaponAnim.sampleReload(plan, (rack.from + rack.to) / 2)
-			T.eq(pulled.phase, "rack")
-			T.truthy(pulled.handRack > 0.9, "hand on the handle")
-			local after = WeaponAnim.sampleReload(plan, 3.01)
-			T.eq(after.phase, nil)
-			near(after.raise, 0, 1e-9, "back at the hip")
+			T.eq(WeaponAnim.sampleReload(plan, insert.to - 0.01).newMag, "well", "seated")
+			local rack = plan.phases[6]
+			local slap = WeaponAnim.sampleReload(plan, rack.from + (rack.to - rack.from) * 0.5)
+			T.eq(slap.phase, "rack")
+			T.truthy((slap.hand.catch or 0) > 0.9, "palm on the bolt catch")
+			local done = WeaponAnim.sampleReload(plan, 3.01)
+			T.eq(done.phase, nil)
+			near(done.raise, 0, 1e-9, "back at the hip")
 		end,
 	},
 	{
-		name = "the jolt happens while seating, not before",
+		name = "tactical reload keeps the old mag: pulled in hand, both held, stowed after the seat",
 		run = function()
-			local plan = WeaponAnim.reloadPlan("tactical", 2.5, 0.5)
-			local maxBefore, maxDuring = 0, 0
-			for i = 0, 250 do
-				local t = i / 100
-				local f = WeaponAnim.sampleReload(plan, t)
-				if t < plan.phases[4].from then
-					maxBefore = math.max(maxBefore, f.jolt)
-				elseif f.phase == "insert" then
-					maxDuring = math.max(maxDuring, f.jolt)
+			local plan = WeaponAnim.reloadPlan("tactical", 2.4, 0.5)
+			local seenAside, seenGone, dropped = false, false, false
+			local seatAt, stowAt = 0, 0
+			for _, e in plan.events do
+				if e.name == "magSeat" then
+					seatAt = e.at
+				elseif e.name == "stow" then
+					stowAt = e.at
+				elseif e.name == "magDrop" then
+					dropped = true
 				end
 			end
-			near(maxBefore, 0, 1e-9, "no jolt before insert")
-			T.truthy(maxDuring > 0.9, "jolt while inserting")
+			T.falsy(dropped, "never dropped")
+			T.truthy(seatAt > 0 and stowAt > seatAt, "stowed after the new mag is in")
+			for i = 0, 240 do
+				local f = WeaponAnim.sampleReload(plan, i / 100)
+				T.truthy(f.oldMag ~= "dropped", "old mag never dropped")
+				if f.oldMag == "hand" and f.newMag == "hand" then
+					seenAside = seenAside or f.oldAside > 0.9
+				end
+				seenGone = seenGone or f.oldMag == "gone"
+			end
+			T.truthy(seenAside, "both mags in hand")
+			T.truthy(seenGone, "old mag stowed")
+		end,
+	},
+	{
+		name = "events are sorted, inside the reload, and the seat lands inside the insert",
+		run = function()
+			for _, kind in { "tactical", "empty", "rack" } :: { WeaponAnim.ReloadKind } do
+				local plan = WeaponAnim.reloadPlan(kind, 2.7, 0.6)
+				local last = 0
+				for _, e in plan.events do
+					T.truthy(e.at >= last and e.at < plan.total, `{kind} {e.name} at {e.at}`)
+					last = e.at
+					if e.name == "magSeat" then
+						local p = WeaponAnim.phaseAt(plan, e.at)
+						T.eq(p and p.name, "insert", "seat inside insert")
+					end
+				end
+			end
 		end,
 	},
 	{
@@ -197,8 +229,226 @@ return {
 			T.eq(r0 + l0 + i0, 0)
 			local r = WeaponAnim.bodyPose("tactical", 1.2, 2.4)
 			T.truthy(r > 40, "right arm up mid reload")
-			local _, left = WeaponAnim.bodyPose("tactical", 2.4 * 0.44, 2.4)
-			T.truthy(left < 0, "left arm down at the rig")
+			local lowest = math.huge
+			for i = 0, 100 do
+				local _, left = WeaponAnim.bodyPose("tactical", 2.4 * i / 100, 2.4)
+				lowest = math.min(lowest, left)
+			end
+			T.truthy(lowest < -15, "left arm down at the rig")
+			local r1, l1, s1, roll1 = WeaponAnim.bodyPose("empty", 3.5, 3)
+			T.eq(r1 + l1 + s1 + roll1, 0, "rests after the reload")
+		end,
+	},
+	{
+		name = "springs settle on the target; underdamped ones overshoot first",
+		run = function()
+			local soft = WeaponAnim.spring(4, 0.4)
+			local stiff = WeaponAnim.spring(4, 1.0)
+			local peakSoft, peakStiff = 0, 0
+			for _ = 1, 120 do
+				peakSoft = math.max(peakSoft, WeaponAnim.springStep(soft, 1, 1 / 60))
+				peakStiff = math.max(peakStiff, WeaponAnim.springStep(stiff, 1, 1 / 60))
+			end
+			T.truthy(peakSoft > 1.05, `soft spring overshoots ({peakSoft})`)
+			T.truthy(peakStiff <= 1 + 1e-6, `critically damped doesn't ({peakStiff})`)
+			near(soft.x, 1, 0.01, "soft settled")
+			near(stiff.x, 1, 0.01, "stiff settled")
+			-- A kick swings away and comes back.
+			local k = WeaponAnim.spring(8, 0.35)
+			WeaponAnim.springKick(k, 1)
+			local peak = 0
+			for _ = 1, 180 do
+				peak = math.max(peak, WeaponAnim.springStep(k, 0, 1 / 60))
+			end
+			T.truthy(peak > 0.3, "kick moved it")
+			near(k.x, 0, 0.01, "kick settled")
+			-- A huge frame doesn't blow it up.
+			local big = WeaponAnim.spring(12, 0.3)
+			WeaponAnim.springStep(big, 1, 5)
+			T.truthy(math.abs(big.x) < 3, "stable on a long frame")
+		end,
+	},
+	{
+		name = "curves: overshoot and anticipation start at 0, end at 1, and go past on the way",
+		run = function()
+			near(WeaponAnim.overshoot(0, 1.7), 0, 1e-9, "overshoot start")
+			near(WeaponAnim.overshoot(1, 1.7), 1, 1e-9, "overshoot end")
+			local peak, dip = 0, 0
+			for i = 0, 100 do
+				peak = math.max(peak, WeaponAnim.overshoot(i / 100, 1.7))
+				dip = math.min(dip, WeaponAnim.anticipate(i / 100, 0.4))
+			end
+			T.truthy(peak > 1.05, "goes past")
+			T.truthy(dip < -0.01, "counter-move first")
+			near(WeaponAnim.anticipate(1, 0.4), 1, 1e-9, "anticipate end")
+			near(WeaponAnim.wobble(0, 4, 8), 0, 1e-9, "wobble starts at rest")
+			T.truthy(math.abs(WeaponAnim.wobble(2, 4, 8)) < 1e-3, "wobble dies out")
+			near(WeaponAnim.thumbFlick(0), 0, 1e-9, "flick start")
+			near(WeaponAnim.thumbFlick(WeaponAnim.THUMB_FLICK_SECONDS), 0, 1e-9, "flick end")
+			T.truthy(WeaponAnim.thumbFlick(WeaponAnim.THUMB_FLICK_SECONDS * 0.3) > 0.95, "flick out")
+			near(WeaponAnim.triggerTwitch(WeaponAnim.DRY_FIRE_SECONDS), 0, 1e-9, "twitch end")
+			local tilt, hand, pull = WeaponAnim.chamberCheck(
+				WeaponAnim.CHAMBER_CHECK_SECONDS * 0.5,
+				WeaponAnim.CHAMBER_CHECK_SECONDS
+			)
+			T.truthy(tilt > 0.9 and hand > 0.9, "chamber check holds the action")
+			near(pull, WeaponAnim.CHAMBER_PULL, 1e-6, "pulled only a little")
+			local a, b, c =
+				WeaponAnim.chamberCheck(WeaponAnim.CHAMBER_CHECK_SECONDS, WeaponAnim.CHAMBER_CHECK_SECONDS)
+			T.eq(a + b + c, 0)
+		end,
+	},
+	{
+		name = "every weapon has a valid reload profile in its data",
+		run = function()
+			for _, stats in Weapons.all() do
+				T.truthy(WeaponAnim.validProfileFields(stats :: any), `{stats.itemId} profile fields`)
+				local profile = WeaponAnim.profileOf(stats :: any)
+				T.eq(profile.reload, (stats :: any).reloadStyle, stats.itemId)
+				T.eq(profile.rack, (stats :: any).rackStyle, stats.itemId)
+				T.eq(profile.release, (stats :: any).magReleaseStyle, stats.itemId)
+				if stats.internalMag then
+					T.eq(profile.reload, "tube", `{stats.itemId} tube`)
+				end
+				if table.find(stats.fireModes, "bolt") ~= nil then
+					T.eq(profile.rack, "boltAction", `{stats.itemId} bolt`)
+				end
+			end
+			-- Unknown values fall back to the style's.
+			local p = WeaponAnim.profileOf({ animStyle = "pistol", rackStyle = "nope", reloadTime = 1.8 })
+			T.eq(p.rack, "slideRelease")
+			for _, style in
+				{ "pistol", "smg", "rifle", "battle", "bolt", "shotgun", "lmg" } :: { WeaponAnim.Style }
+			do
+				T.truthy(WeaponAnim.DEFAULT_PROFILES[style] ~= nil, style)
+			end
+		end,
+	},
+	{
+		name = "every weapon, profile and kind: phases fill the server time back to back, hands sum to 1",
+		run = function()
+			local profiles: { WeaponAnim.Profile } = {}
+			for _, stats in Weapons.all() do
+				table.insert(profiles, WeaponAnim.profileOf(stats :: any))
+			end
+			for _, reload in WeaponAnim.RELOAD_STYLES do
+				for _, rack in WeaponAnim.RACK_STYLES do
+					for _, release in WeaponAnim.RELEASE_STYLES do
+						table.insert(profiles, { reload = reload, rack = rack, release = release })
+					end
+				end
+			end
+			for _, profile in profiles do
+				for _, kind in { "tactical", "empty", "rack" } :: { WeaponAnim.ReloadKind } do
+					for _, locked in { false, true } do
+						for _, seconds in { 0.4, 1.8, 3.2, 6.5 } do
+							local label = `{profile.reload}/{profile.rack}/{profile.release} {kind} {seconds}`
+							local plan = WeaponAnim.reloadPlan(kind, seconds, 0.6, profile, locked)
+							near(plan.phases[1].from, 0, 1e-9, label)
+							near(plan.phases[#plan.phases].to, seconds, 1e-9, label)
+							local sum = 0
+							for i, ph in plan.phases do
+								T.truthy(ph.to >= ph.from, `{label} phase {ph.name} length`)
+								sum += ph.to - ph.from
+								if i > 1 then
+									near(ph.from, plan.phases[i - 1].to, 1e-9, `{label} gap`)
+								end
+							end
+							near(sum, seconds, 1e-9, `{label} sum`)
+							T.eq(plan.phases[#plan.phases].name, "lower", label)
+							for i = 0, 50 do
+								local f = WeaponAnim.sampleReload(plan, seconds * i / 50)
+								local w = 0
+								for _, v in f.hand do
+									w += v
+								end
+								near(w, 1, 1e-6, `{label} hand weights`)
+								T.truthy(f.rack >= -0.01 and f.rack <= 1.08, `{label} rack {f.rack}`)
+							end
+						end
+					end
+				end
+			end
+		end,
+	},
+	{
+		name = "per-gun choreography: hook and bolt lock open first, pistols slide-release or rack overhand",
+		run = function()
+			local function names(id: string, kind: WeaponAnim.ReloadKind, locked: boolean?): string
+				local stats = Weapons.get(id) :: any
+				local plan = WeaponAnim.reloadPlan(
+					kind,
+					stats.reloadTime + stats.chamberTime,
+					stats.chamberTime,
+					WeaponAnim.profileOf(stats),
+					locked
+				)
+				return phaseNames(plan)
+			end
+			T.eq(names("k45_bramble", "empty"), "lock,raise,release,fetch,insert,tug,rack,lower")
+			T.eq(names("b338_ridge", "empty"), "lock,raise,release,fetch,insert,tug,rack,lower")
+			T.eq(names("ar556_sentry", "empty"), "raise,release,fetch,insert,tug,rack,lower")
+			T.eq(names("m12_harrow", "empty"), "raise,rack,lower")
+			-- Hook: the handle stays back between the lock and the slap.
+			local k45 = Weapons.get("k45_bramble") :: any
+			local plan = WeaponAnim.reloadPlan("empty", 2.55, 0.45, WeaponAnim.profileOf(k45))
+			local fetch = plan.phases[4]
+			near(WeaponAnim.sampleReload(plan, (fetch.from + fetch.to) / 2).rack, 1, 1e-9, "handle held open")
+			-- Bolt: open (lifted) through the swap, closed at the end.
+			local b338 = Weapons.get("b338_ridge") :: any
+			local bolt = WeaponAnim.reloadPlan("empty", 4.3, 1.1, WeaponAnim.profileOf(b338))
+			local mid = WeaponAnim.sampleReload(bolt, (bolt.phases[4].from + bolt.phases[4].to) / 2)
+			T.truthy(mid.boltLift > 0.99 and mid.rack > 0.99, "bolt open during the swap")
+			local closed = WeaponAnim.sampleReload(bolt, bolt.phases[7].to - 0.01)
+			near(closed.boltLift + closed.rack, 0, 1e-6, "bolt closed")
+			-- Pistol: slide stop (thumb) when locked back, overhand otherwise.
+			local p9 = WeaponAnim.profileOf(Weapons.get("p9_warden") :: any)
+			local locked = WeaponAnim.reloadPlan("empty", 2.2, 0.4, p9, true)
+			local rack = locked.phases[6]
+			local f = WeaponAnim.sampleReload(locked, rack.from + (rack.to - rack.from) * 0.3)
+			T.truthy(f.thumb > 0.5, "thumb on the slide stop")
+			T.truthy((f.hand.rest or 0) > 0.9, "support hand stays on the grip")
+			local open = WeaponAnim.reloadPlan("rack", 0.4, 0.4, p9, false)
+			local g = WeaponAnim.sampleReload(open, 0.2)
+			T.truthy((g.hand.top or 0) > 0.9 and g.rack > 0.5, "overhand rack")
+			-- Paddle: the support hand is on the mag when it lets go.
+			local paddle = WeaponAnim.reloadPlan("empty", 2.55, 0.45, WeaponAnim.profileOf(k45))
+			for _, e in paddle.events do
+				if e.name == "magRelease" then
+					local h = WeaponAnim.sampleReload(paddle, e.at)
+					T.truthy((h.hand.mag or 0) > 0.9, "hand on the paddle")
+				end
+			end
+		end,
+	},
+	{
+		name = "belt-fed: lid opens, box swaps, belt laid, lid slapped shut",
+		run = function()
+			local profile = WeaponAnim.DEFAULT_PROFILES.lmg
+			local plan = WeaponAnim.reloadPlan("tactical", 6.5, 0.8, profile)
+			T.eq(phaseNames(plan), "raise,lidOpen,release,fetch,insert,belt,lidClose,lower")
+			local belt = plan.phases[6]
+			near(WeaponAnim.sampleReload(plan, (belt.from + belt.to) / 2).lid, 1, 1e-9, "lid up")
+			local lower = plan.phases[8]
+			near(WeaponAnim.sampleReload(plan, lower.from + 0.01).lid, 0, 1e-9, "lid shut")
+			local slap = false
+			for _, e in plan.events do
+				slap = slap or e.name == "lidSlap"
+			end
+			T.truthy(slap, "lid slap event")
+		end,
+	},
+	{
+		name = "heavier and clumsier guns have more inertia: softer pose springs",
+		run = function()
+			local pistol = WeaponAnim.inertia(0.7, 82)
+			local rifle = WeaponAnim.inertia(2.9, 55)
+			local sniper = WeaponAnim.inertia(6, 30)
+			T.truthy(pistol < rifle and rifle < sniper, "ordered")
+			local fp = WeaponAnim.poseSpring(pistol)
+			local fs, ds = WeaponAnim.poseSpring(sniper)
+			T.truthy(fp > fs, "sniper slower")
+			T.truthy(ds < 0.62, "sniper swings more")
 		end,
 	},
 }
