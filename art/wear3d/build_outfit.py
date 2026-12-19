@@ -5,8 +5,11 @@ from pathlib import Path
 from mathutils import Vector
 from math import sin, cos, pi
 
-# Both uniforms use one batch-4 sleeve print across all fabric panels.
+# These uniforms use one batch-4 sleeve print across all fabric panels.
 OUTFITS = {
+    'op_flecktarn': dict(loop=(59,56,39), web=(63,62,43), black=(22,21,19),
+                         metal=(111,105,87), rubber=(49,48,45), boot=(52,43,35),
+                         leather=(34,29,25), knee_snaps=True, pleated_pockets=True),
     'op_mtp': dict(loop=(85,85,56), web=(62,62,42), black=(34,32,27),
                    metal=(104,100,81), rubber=(43,40,33), boot=(56,45,36), leather=(47,38,31)),
     'op_woodland': dict(loop=(67,70,46), web=(59,61,41), black=(25,24,21),
@@ -112,7 +115,7 @@ def tube(rows,band=None,inside=.009,caps=False):
             quad([k+j,k+n,l+n,l+j],coords)
 
 # Bevelled eight-sided appliques, with contact shadows painted on the garment.
-def patch(s,u,z,W,H,depth,tex=4,angle=0,base=.022,cut=.035):
+def patch(s,u,z,W,H,depth,tex=4,angle=0,base=.022,cut=.035,face_uv=None):
     c=min(cut,W*.27,H*.27)
     k=len(verts)
     for r,e in [(base,0),(max(base+.001,depth-.006),0),(depth,min(.012,c*.6))]:
@@ -125,6 +128,11 @@ def patch(s,u,z,W,H,depth,tex=4,angle=0,base=.022,cut=.035):
     coords=[(tex+2+54*x,394+106*y) for x,y in [(.1,0),(.9,0),(1,.1),(1,.9),(.9,1),(.1,1),(0,.9),(0,.1)]]
     if tex==cloth and W>1:
         coords=[(118+111*x,286+111*(v-z)) for x,_,v in verts[k+16:k+24]]
+    if face_uv:
+        x,y,width,height=face_uv
+        coords=[(x+width*(.5+a/W),y+height*(.5+b/H)) for a,b in
+                [(-W/2+c,-H/2),(W/2-c,-H/2),(W/2,-H/2+c),(W/2,H/2-c),
+                 (W/2-c,H/2),(-W/2+c,H/2),(-W/2,H/2-c),(-W/2,-H/2+c)]]
     quad(list(range(k+7,k-1,-1)),coords[::-1])
     quad(list(range(k+16,k+24)),coords)
     X,Y=chart(s)
@@ -197,6 +205,24 @@ def build(kind,side):
             panel[r < 3.8] = .055
             panel[r < 2.8] = np.array(palette['metal'])/255
             panel[r < 1.7] = .09
+    pocket_uv=flap_uv=None
+    if palette.get('pleated_pockets') and kind in ('UpperTorso','UpperLeg'):
+        # Reuse the boot sole area on maps without footwear.
+        pocket_uv=(406,392,100,78)
+        flap_uv=(406,478,100,24)
+        chest=kind=='UpperTorso'
+        fabric(*pocket_uv,.67 if chest else .75,.55 if chest else .66,.92,.35)
+        fabric(*flap_uv,.70 if chest else .78,.18,.84,.15)
+        pocket=pixels[392:470,406:506,:3]
+        pocket[:,38:62]*=.76
+        pocket[:,[37,62]]*=.46
+        pocket[:,[36,63]]*=1.45
+        v,u=np.mgrid[:24,:100]
+        r=np.hypot(abs(u-50)-36,v-12)
+        flap=pixels[478:502,406:506,:3]
+        flap[r<5]=.055
+        flap[(r<3.8)&(v>12)]=np.array(palette['metal'])/255
+        flap[r<2.5]=.10
     L=h/2
     rows=[(-L-.032,.036,0),(-L+.025,.058,.012),(-L+.09,.035,.025),
           (-L+.16,.059,.042),(-L+.23,.034,.038),(0,.041,.045),
@@ -213,8 +239,8 @@ def build(kind,side):
         patch(0,0,0,.038,1.61,.074,black,base=.06)
         patch(0,0,.56,.052,.125,.08,metal,base=.064)
         for d in [-1,1]:
-            patch(0,d*.527,.18,.667,.55,.067,cloth,d*.095)
-            patch(0,d*.508,.395,.699,.173,.073,cloth,d*.095,base=.041)
+            patch(0,d*.527,.18,.667,.55,.067,cloth,d*.095,face_uv=pocket_uv)
+            patch(0,d*.508,.395,.699,.173,.073,cloth,d*.095,base=.041,face_uv=flap_uv)
             patch(0,d*.54,.388,.303,.064,.08,looptex,d*.095,base=.068)
             patch(0,d*.346,.716,.68,.155,.079,web,d*.29)
         patch(2,0,.49,1.88,.18,.065,cloth)
@@ -237,8 +263,8 @@ def build(kind,side):
     elif kind in ('UpperArm','UpperLeg'):
         arm=kind=='UpperArm'
         if arm: tube([(.422,.058,0),(.49,.076,.022),(.562,.062,0)],cloth,.032)
-        patch(outer,0,-.045,.747,.66,.068,cloth)
-        patch(outer,0,.214,.783,.183,.073,cloth,base=.04)
+        patch(outer,0,-.045,.747,.66,.068,cloth,face_uv=pocket_uv)
+        patch(outer,0,.214,.783,.183,.073,cloth,base=.04,face_uv=flap_uv)
         if arm:
             patch(outer,0,-.105,.535,.33,.08,looptex,base=.057)
             patch(outer,0,.213,.44,.081,.08,web,base=.067)
