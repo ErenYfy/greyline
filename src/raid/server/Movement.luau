@@ -19,6 +19,7 @@ local ItemUse = require(ServerScriptService.Common.ItemUse)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local RaidHealth = require(script.Parent.RaidHealth)
+local Noise = require(script.Parent.AI.Noise)
 
 local BASE_WALK = 12
 local BASE_SPRINT = 18
@@ -30,6 +31,9 @@ local SPRINT_SECONDS = 9 -- full stamina lasts this long at normal weight
 local REGEN_SECONDS = 12 -- empty to full while not sprinting
 local LOW_SURVIVAL = 15 -- energy or hydration below this halves regen
 local EXHAUSTED_UNTIL = 0.25 -- after running dry, sprint again only above this
+
+local STEP_INTERVAL = 0.45 -- seconds between footstep noises while moving
+local LAND_MIN_AIR = 0.35 -- seconds airborne before a landing makes noise
 
 local CHECK_WINDOW = 1 -- seconds per speed sanity window
 local CHECK_SLACK = 1.35 -- tolerated factor over the allowed speed
@@ -56,6 +60,9 @@ type Entry = {
 	windowPos: Vector3?,
 	windowRoot: BasePart?,
 	windowMaxSpeed: number,
+	-- Noise for the AI.
+	stepTimer: number,
+	airborneSince: number?,
 }
 
 local Movement = {}
@@ -78,6 +85,8 @@ local function getEntry(player: Player): Entry
 		windowPos = nil,
 		windowRoot = nil,
 		windowMaxSpeed = 0,
+		stepTimer = 0,
+		airborneSince = nil,
 	}
 	entries[player] = entry
 	return entry
@@ -153,6 +162,43 @@ local function speedCheck(player: Player, entry: Entry, root: BasePart, humanoid
 	entry.windowMaxSpeed = humanoid.WalkSpeed
 end
 
+-- Footsteps every STEP_INTERVAL while moving on the ground, and a thud on landing.
+local function emitNoise(
+	entry: Entry,
+	character: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	moving: boolean,
+	sprinting: boolean,
+	dt: number,
+	now: number
+)
+	if humanoid.FloorMaterial == Enum.Material.Air then
+		if entry.airborneSince == nil then
+			entry.airborneSince = now
+		end
+		return
+	end
+	local feet = root.Position - Vector3.new(0, 3, 0)
+	local since = entry.airborneSince
+	if since ~= nil then
+		entry.airborneSince = nil
+		if now - since >= LAND_MIN_AIR then
+			Noise.emit(feet, "land", character, nil)
+		end
+	end
+	local velocity = root.AssemblyLinearVelocity
+	if moving and Vector3.new(velocity.X, 0, velocity.Z).Magnitude > 1 then
+		entry.stepTimer += dt
+		if entry.stepTimer >= STEP_INTERVAL then
+			entry.stepTimer -= STEP_INTERVAL
+			Noise.emit(feet, if sprinting then "sprint" else "walk", character, nil)
+		end
+	else
+		entry.stepTimer = 0
+	end
+end
+
 local function update(player: Player, entry: Entry, dt: number, now: number)
 	local health = RaidHealth.get(player)
 	local character = player.Character
@@ -203,6 +249,7 @@ local function update(player: Player, entry: Entry, dt: number, now: number)
 	end
 
 	humanoid.WalkSpeed = if sprinting then sprint else walk
+	emitNoise(entry, character :: Model, root, humanoid, moving, sprinting, dt, now)
 	speedCheck(player, entry, root, humanoid, now)
 
 	local state: MovementState = {

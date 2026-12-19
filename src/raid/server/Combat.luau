@@ -26,6 +26,7 @@ local Inventory = require(ServerScriptService.Common.Inventory)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local RaidPlayers = require(script.Parent.RaidPlayers)
+local Noise = require(script.Parent.AI.Noise)
 
 type ItemInstance = Types.ItemInstance
 type GridState = Types.GridState
@@ -191,10 +192,11 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 			if victim ~= nil then
 				raidHealth().applyBulletHit(victim, hitboxName(part), ammoId, origin, result.Position)
 			else
-				raidHealth().applyNpcHit(model, hitboxName(part), ammoId)
+				raidHealth().applyNpcHit(model, hitboxName(part), ammoId, origin, result.Position, player)
 			end
 		end
 	end
+	Noise.emit(origin, "gunshot", character, nil)
 	Net.fireAll("ShotFired", player.UserId, origin, hitPos, hitCharacter ~= nil)
 	Combat.pushWeaponState(player)
 end
