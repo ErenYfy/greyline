@@ -40,6 +40,9 @@ Config.Debug = {
 	StudioTestWounds = false, -- wound the player shortly after spawning in a Studio play test
 	StudioGodMode = false, -- bullets log but do no damage to players in a Studio play test
 	StudioSpawnNpcs = true, -- spawn a few AI near the first player in a Studio play test
+	-- Primary weapon for the Studio test kit: ar556_sentry, k45_bramble, m12_harrow,
+	-- sr308_longrun or b338_ridge. The P9 is always in the holster.
+	StudioPrimary = "ar556_sentry",
 }
 
 -- Bump when the saved profile layout changes; PlayerData migrates older versions.

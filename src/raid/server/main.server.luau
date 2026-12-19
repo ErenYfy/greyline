@@ -195,6 +195,15 @@ local function spawnCharacter(player: Player)
 	end
 end
 
+-- Magazine and ammo for each primary the Studio test kit can hand out.
+local STUDIO_PRIMARY_KIT: { [string]: { mag: string, ammo: string } } = {
+	ar556_sentry = { mag = "mag_ar_30", ammo = "ammo_556_fmj" },
+	k45_bramble = { mag = "mag_k45_25", ammo = "ammo_45_fmj" },
+	m12_harrow = { mag = "mag_m12_tube", ammo = "ammo_12_buck" },
+	sr308_longrun = { mag = "mag_sr308_20", ammo = "ammo_308_fmj" },
+	b338_ridge = { mag = "mag_b338_5", ammo = "ammo_338_fmj" },
+}
+
 -- Studio only: an empty loadout gets a test kit so the raid place can be tested on its own.
 local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	if not RunService:IsStudio() or data.loadout.primary ~= nil then
@@ -208,8 +217,13 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		Magazine.push(mag, ammoId, Magazine.capacity(mag))
 		return mag
 	end
-	local rifle = item("ar556_sentry")
-	rifle.mag = loadedMag("mag_ar_30", "ammo_556_fmj")
+	-- A StudioPrimary attribute on Workspace overrides Config, so guns can be
+	-- swapped between play tests without a rebuild.
+	local override = workspace:GetAttribute("StudioPrimary")
+	local primaryId = if type(override) == "string" then override else Config.Debug.StudioPrimary
+	local kit = STUDIO_PRIMARY_KIT[primaryId] or STUDIO_PRIMARY_KIT.ar556_sentry
+	local rifle = item(if STUDIO_PRIMARY_KIT[primaryId] then primaryId else "ar556_sentry")
+	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
 	local pistol = item("p9_warden")
@@ -226,7 +240,7 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	Grid.autoPlace(rigGrid, loadedMag("mag_ar_20", "ammo_556_sp"))
 	Grid.autoPlace(rigGrid, loadedMag("mag_p9_15", "ammo_9mm_hp"))
 	Grid.autoPlace(rigGrid, item("mag_ar_30")) -- empty, to try loading by hand
-	Grid.autoPlace(data.loadout.pockets, item("ammo_556_fmj", 60))
+	Grid.autoPlace(data.loadout.pockets, item(kit.ammo, 60))
 	Grid.autoPlace(data.loadout.pockets, item("bandage"))
 	Grid.autoPlace(data.loadout.pockets, item("tourniquet"))
 	Grid.autoPlace(data.loadout.pockets, item("splint"))
