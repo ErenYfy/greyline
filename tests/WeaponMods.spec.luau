@@ -325,7 +325,7 @@ return {
 			-- Orphans (no parent path) are dropped.
 			T.eq(count(WeaponMods.flatten(WeaponMods.fromFlat("ar556_sentry", { ["nope/optic"] = "x" }))), 0)
 			-- slotsOf by weapon id, part id and instance.
-			T.eq(#WeaponMods.slotsOf("ar556_sentry"), 6)
+			T.eq(#WeaponMods.slotsOf("ar556_sentry"), 7)
 			T.eq(#WeaponMods.slotsOf("hg_sentry_long"), 4)
 			T.eq(#WeaponMods.slotsOf(item("x", "tac_light")), 0)
 			T.eq(#WeaponMods.slotsOf("bandage"), 0)

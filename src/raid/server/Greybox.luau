@@ -430,23 +430,70 @@ local function fence(parent: Instance, r: Layout.Rect)
 	run(Vector3.new(a.X, 0, a.Z), Vector3.new(a.X, 0, c.Z), (c.Z - a.Z) * 0.75)
 end
 
+-- Replace any earlier copy so a rebuild never stacks effects.
+local function fresh(className: string, name: string, parent: Instance): Instance
+	local old = parent:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local inst = Instance.new(className)
+	inst.Name = name
+	inst.Parent = parent
+	return inst
+end
+
+-- Clean, realistic morning: warm low sun with long hard shadows, light haze,
+-- cloud cover and a slightly muted grade. Lighting.Technology is not
+-- scriptable at runtime; it is set to Future in raid.project.json.
 local function atmosphere()
-	Lighting.ClockTime = 7.2
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(40, 42, 46)
-	Lighting.OutdoorAmbient = Color3.fromRGB(118, 122, 128)
-	Lighting.FogColor = Color3.fromRGB(150, 156, 160)
-	local atmo = Instance.new("Atmosphere")
-	atmo.Density = 0.38
-	atmo.Haze = 2.2
-	atmo.Color = Color3.fromRGB(178, 184, 188)
-	atmo.Decay = Color3.fromRGB(100, 106, 112)
-	atmo.Parent = Lighting
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Saturation = -0.25
+	Lighting.ClockTime = 7.6
+	Lighting.GeographicLatitude = 41
+	Lighting.Brightness = 2.6
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.15
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
+	-- Interiors stay readable without flattening the sunlit side.
+	Lighting.Ambient = Color3.fromRGB(64, 62, 60)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 124, 118)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 226, 190)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(0, 0, 0)
+	Lighting.ExposureCompensation = 0
+	Lighting.FogColor = Color3.fromRGB(199, 193, 182)
+
+	local atmo = fresh("Atmosphere", "GreylineAtmosphere", Lighting) :: Atmosphere
+	atmo.Density = 0.3
+	atmo.Offset = 0.1
+	atmo.Haze = 1.5
+	atmo.Color = Color3.fromRGB(199, 193, 182) -- #C7C1B6
+	atmo.Decay = Color3.fromRGB(106, 106, 106) -- #6A6A6A
+	atmo.Glare = 0.2
+
+	local grade = fresh("ColorCorrectionEffect", "GreylineWorldGrade", Lighting) :: ColorCorrectionEffect
+	grade.Saturation = -0.1
 	grade.Contrast = 0.08
-	grade.TintColor = Color3.fromRGB(236, 238, 232)
-	grade.Parent = Lighting
+	grade.Brightness = 0
+	grade.TintColor = Color3.fromRGB(255, 246, 234) -- #FFF6EA
+
+	local bloom = fresh("BloomEffect", "GreylineBloom", Lighting) :: BloomEffect
+	bloom.Intensity = 0.3
+	bloom.Threshold = 1.5
+	bloom.Size = 24
+
+	local rays = fresh("SunRaysEffect", "GreylineSunRays", Lighting) :: SunRaysEffect
+	rays.Intensity = 0.05
+	rays.Spread = 0.6
+
+	-- Default Roblox sky textures; only add one if the place has none.
+	if Lighting:FindFirstChildOfClass("Sky") == nil then
+		local sky = fresh("Sky", "GreylineSky", Lighting) :: Sky
+		sky.CelestialBodiesShown = true
+	end
+
+	local clouds = fresh("Clouds", "GreylineClouds", Workspace.Terrain) :: Clouds
+	clouds.Cover = 0.6
+	clouds.Density = 0.6
+	clouds.Color = Color3.fromRGB(236, 232, 226)
 end
 
 function Greybox.build(): Built

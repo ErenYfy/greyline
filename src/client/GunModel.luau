@@ -19,8 +19,9 @@
 --   Factory parts (the weapon's defaultParts) without their own art are part
 --     of the weapon model and are not drawn again. Weapon parts with a "Group"
 --     attribute naming a slot path ("stock", "barrel", "barrel/gasblock") or
---     "irons" (optic) / "muzzleDevice" (the muzzle slot) are hidden when that
---     slot no longer holds its factory part.
+--     "irons" (the irons slot; art parts SightFront/SightRear get it) /
+--     "muzzleDevice" (the muzzle slot) are hidden when that slot no longer
+--     holds its factory part. Folding irons also hide under an optic.
 --   Parts named or attributed (Attribute "Move") Slide, Bolt or Pump are moved
 --   by the viewmodel when the action cycles.
 -- Without assets a procedural stand-in is built from shaped parts.
@@ -667,6 +668,29 @@ local MOUNT_ALIASES: { [string]: { string } } = {
 	pistolgrip = { "stock" },
 }
 
+-- Optic lenses ("Lens" parts) are clear glass with a faint blue coat, so the
+-- world shows through them when aiming.
+local LENS_TINT = Color3.fromRGB(150, 190, 215)
+local function glass(model: Model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == "Lens" then
+			for _, look in d:GetChildren() do
+				if look:IsA("SurfaceAppearance") then
+					look:Destroy()
+				end
+			end
+			d.Material = Enum.Material.Glass
+			d.Color = LENS_TINT
+			d.Transparency = 0.86
+			d.Reflectance = 0.15
+			d.CastShadow = false
+		end
+	end
+end
+
+-- Weapon art pieces that are the iron sights (Group "irons").
+local IRON_PARTS: { [string]: boolean } = { SightFront = true, SightRear = true }
+
 -- Build the gun for `itemId` with its part tree (flattened: slot path -> part id).
 -- Factory parts the weapon art leaves out, drawn like any fitted part.
 local FACTORY_NOT_IN_ART: { [string]: boolean } = {
@@ -720,15 +744,39 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 			end
 		end
 	end
+	-- Iron sights: weapons with an "irons" slot show their own sights only
+	-- while that slot holds the factory part, and folding sights lie down
+	-- (hidden) under an optic. Weapons without the slot lose them to an optic.
+	local tree = WeaponMods.fromFlat(itemId, fitted)
+	local stats = Weapons.get(itemId)
+	local hasIronSlot = stats ~= nil and Weapons.hasSlot(stats, "irons")
+	local function ironsHidden(): boolean
+		if not hasIronSlot then
+			return changed("optic")
+		end
+		if changed("irons") then
+			return true
+		end
+		local ironsId = fitted.irons
+		if ironsId == nil then
+			return true
+		end
+		local irons = WeaponMods.get(ironsId)
+		local folding = irons ~= nil and irons.tags ~= nil and table.find(irons.tags, "folding") ~= nil
+		return folding and (WeaponMods.mainOptic(tree)) ~= nil
+	end
+	local hideIrons = ironsHidden()
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
+			if fromAsset and IRON_PARTS[d.Name] then
+				d:SetAttribute("Group", "irons")
+			end
 			local group = d:GetAttribute("Group") :: string?
 			if group ~= nil then
-				local path = if group == "irons"
-					then "optic"
-					elseif group == "muzzleDevice" then muzzlePath
-					else group
-				if changed(path) then
+				local hide = if group == "irons"
+					then hideIrons
+					else changed(if group == "muzzleDevice" then muzzlePath else group)
+				if hide then
 					d:Destroy()
 				end
 			end
@@ -737,7 +785,6 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 
 	-- Parts, down the tree. Each lands in its own sub-model (kept out of the gun
 	-- model until the end, so lookups on `model` only see the weapon's own points).
-	local tree = WeaponMods.fromFlat(itemId, fitted)
 	local modAssets = assetFolder("Mods")
 	local drawn: { [string]: Model } = {}
 	local subModels: { Model } = {}
@@ -787,6 +834,7 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		if partAsset ~= nil and partAsset:IsA("Model") then
 			sub = partAsset:Clone()
 			prepare(sub)
+			glass(sub)
 			snap(sub, mount.WorldCFrame)
 		else
 			sub = Instance.new("Model")

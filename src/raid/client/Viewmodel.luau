@@ -30,23 +30,24 @@ export type Viewmodel = {
 
 local Viewmodel = {}
 
--- Long guns sit low and right with the stock just under the cheek, and turn in
--- a little so the muzzle points near the crosshair.
-local TURN_IN = CFrame.Angles(math.rad(1), math.rad(5), math.rad(-2))
+-- Long guns sit close and just right of centre, turned in about 9 degrees so
+-- the muzzle points at the screen centre, with a slight inward cant (the
+-- Eastern War study, docs: design/references/eastern-war).
+local TURN_IN = CFrame.Angles(math.rad(1), math.rad(9), math.rad(3))
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.2, -0.42, -1.15) * CFrame.Angles(0, math.rad(3), 0),
-	k45_bramble = CFrame.new(0.36, -0.44, -0.95) * TURN_IN,
-	ar556_sentry = CFrame.new(0.38, -0.46, -0.95) * TURN_IN,
-	m12_harrow = CFrame.new(0.38, -0.46, -1.0) * TURN_IN,
-	sr308_longrun = CFrame.new(0.4, -0.47, -1.0) * TURN_IN,
-	b338_ridge = CFrame.new(0.4, -0.5, -1.05) * TURN_IN,
+	p9_warden = CFrame.new(0.12, -0.34, -1.0) * CFrame.Angles(0, math.rad(6), math.rad(2)),
+	k45_bramble = CFrame.new(0.14, -0.39, -0.8) * TURN_IN,
+	ar556_sentry = CFrame.new(0.15, -0.4, -0.8) * TURN_IN,
+	m12_harrow = CFrame.new(0.15, -0.4, -0.85) * TURN_IN,
+	sr308_longrun = CFrame.new(0.16, -0.41, -0.85) * TURN_IN,
+	b338_ridge = CFrame.new(0.16, -0.44, -0.9) * TURN_IN,
 }
 -- Handguns: where the support hand sits, relative to the firing hand's grip.
 local TWO_HAND_GRIP: { [string]: CFrame } = {
 	p9_warden = CFrame.new(-0.2, -0.05, 0.05),
 }
 
-local DEFAULT_HIP = CFrame.new(0.38, -0.46, -0.95) * TURN_IN
+local DEFAULT_HIP = CFrame.new(0.15, -0.4, -0.8) * TURN_IN
 
 -- How far in front of the eye the sight sits when aiming, in studs.
 local EYE: { [string]: number } = {
@@ -60,8 +61,9 @@ local DEFAULT_EYE = 0.4
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
 
 -- Arms: shoulders in camera space, bone lengths in studs.
-local SHOULDER_R = Vector3.new(0.6, -0.95, 0.35)
-local SHOULDER_L = Vector3.new(-0.6, -0.95, 0.35)
+-- The support arm comes in from the bottom-left corner along the handguard.
+local SHOULDER_R = Vector3.new(0.75, -1.2, 0.4)
+local SHOULDER_L = Vector3.new(-0.7, -1.25, 0.25)
 local UPPER = 0.95
 local LOWER = 0.9
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
@@ -80,29 +82,40 @@ type ArmPiece = {
 }
 
 local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
-	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
+	local block, plastic, fabric = Enum.PartType.Block, Enum.Material.SmoothPlastic, Enum.Material.Fabric
+	-- Character-sized blocks. The hand sits under its grip point (palm against
+	-- the grip, not wrapped over the gun), and the shoulders are low so the
+	-- forearms come up from below instead of lying along the gun.
 	return {
 		{
 			segment = 1,
 			offset = CFrame.identity,
-			size = Vector3.new(0.34, 0.34, UPPER),
+			size = Vector3.new(0.55, 0.55, UPPER),
 			shape = block,
 			color = sleeve,
-			material = plastic,
+			material = fabric,
 		},
 		{
 			segment = 2,
 			offset = CFrame.identity,
-			size = Vector3.new(0.32, 0.32, LOWER),
+			size = Vector3.new(0.5, 0.5, LOWER),
 			shape = block,
 			color = sleeve,
-			material = plastic,
+			material = fabric,
 		},
-		-- The hand's centre sits on the grip point.
+		{
+			-- Cuff band at the wrist.
+			segment = 2,
+			offset = CFrame.new(0, 0, -LOWER / 2 + 0.07),
+			size = Vector3.new(0.54, 0.54, 0.14),
+			shape = block,
+			color = sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
+			material = fabric,
+		},
 		{
 			segment = 3,
-			offset = CFrame.new(0, 0, 0.03),
-			size = Vector3.new(0.3, 0.3, 0.3),
+			offset = CFrame.new(0, -0.16, 0.05),
+			size = Vector3.new(0.42, 0.42, 0.42),
 			shape = block,
 			color = skin,
 			material = plastic,

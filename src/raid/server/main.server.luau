@@ -13,6 +13,7 @@ local Health = require(ReplicatedStorage.Shared.Health)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
@@ -196,13 +197,51 @@ local function spawnCharacter(player: Player)
 end
 
 -- Magazine and ammo for each primary the Studio test kit can hand out.
-local STUDIO_PRIMARY_KIT: { [string]: { mag: string, ammo: string } } = {
-	ar556_sentry = { mag = "mag_ar_30", ammo = "ammo_556_fmj" },
-	k45_bramble = { mag = "mag_k45_25", ammo = "ammo_45_fmj" },
+local STUDIO_PRIMARY_KIT: { [string]: { mag: string, ammo: string, mods: { [string]: string }? } } = {
+	ar556_sentry = {
+		mag = "mag_ar_30",
+		ammo = "ammo_556_fmj",
+		mods = {
+			optic = "optic_holo_box",
+			["barrel/muzzle"] = "supp_556",
+			["handguard/rail_bottom"] = "grip_vert_post",
+			["handguard/rail_right"] = "tac_light",
+		},
+	},
+	k45_bramble = {
+		mag = "mag_k45_25",
+		ammo = "ammo_45_fmj",
+		mods = {
+			optic = "optic_rd_pip",
+			muzzle = "supp_9_45",
+			foregrip = "grip_angle_fin",
+			tactical = "tac_laser",
+		},
+	},
 	m12_harrow = { mag = "mag_m12_tube", ammo = "ammo_12_buck" },
-	sr308_longrun = { mag = "mag_sr308_20", ammo = "ammo_308_fmj" },
+	sr308_longrun = {
+		mag = "mag_sr308_20",
+		ammo = "ammo_308_fmj",
+		mods = { optic = "optic_4x_tube", ["barrel/muzzle"] = "supp_308" },
+	},
 	b338_ridge = { mag = "mag_b338_5", ammo = "ammo_338_fmj" },
 }
+
+-- Studio test guns come with some attachments fitted, to see the art.
+local function fitStudioMods(
+	player: Player,
+	weapon: Types.ItemInstance,
+	mods: { [string]: string }?
+): Types.ItemInstance
+	for path, partId in mods or {} do
+		if WeaponMods.canAttach(weapon, path, partId) then
+			weapon = WeaponMods.attach(weapon, path, PlayerData.createItem(player, partId, nil, false))
+		else
+			warn(`[Greyline] Studio: {partId} does not fit {weapon.defId} at {path}`)
+		end
+	end
+	return weapon
+end
 
 -- Studio only: an empty loadout gets a test kit so the raid place can be tested on its own.
 local function studioTestKit(player: Player, data: PlayerData.ProfileData)
@@ -222,7 +261,11 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	local override = workspace:GetAttribute("StudioPrimary")
 	local primaryId = if type(override) == "string" then override else Config.Debug.StudioPrimary
 	local kit = STUDIO_PRIMARY_KIT[primaryId] or STUDIO_PRIMARY_KIT.ar556_sentry
-	local rifle = item(if STUDIO_PRIMARY_KIT[primaryId] then primaryId else "ar556_sentry")
+	local rifle = fitStudioMods(
+		player,
+		item(if STUDIO_PRIMARY_KIT[primaryId] then primaryId else "ar556_sentry"),
+		kit.mods
+	)
 	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
@@ -277,7 +320,7 @@ if RunService:IsStudio() then
 			end
 		end
 		local kit = STUDIO_PRIMARY_KIT[nextId]
-		local rifle = PlayerData.createItem(player, nextId, nil, false)
+		local rifle = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
 		local mag = PlayerData.createItem(player, kit.mag, nil, false)
 		Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
 		rifle.mag = mag

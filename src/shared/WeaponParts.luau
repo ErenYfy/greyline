@@ -128,6 +128,25 @@ local list: { ModDef } = {
 		reticle = "dot",
 		adsFov = 60,
 	},
+	---------------------------------------------------------------- iron sights
+	-- Front and rear sight as one part. Take them off to save weight; flip-ups
+	-- ("folding") lie flat while an optic is fitted. Factory parts, neutral.
+	{
+		id = "irons_sentry_flip",
+		slot = "irons",
+		tags = { "folding" },
+		fits = { SENTRY, HEAVY, "k45_bramble" },
+	},
+	{
+		id = "irons_p9",
+		slot = "irons",
+		fits = { "p9_warden" },
+	},
+	{
+		id = "irons_m12_bead",
+		slot = "irons",
+		fits = { "m12_harrow" },
+	},
 	---------------------------------------------------------------- mounts
 	{
 		-- Raises the sight for a heads-up cheek weld.
