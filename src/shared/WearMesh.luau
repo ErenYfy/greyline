@@ -42,6 +42,15 @@ local SWAPPED_SIDES: { [string]: boolean } = {
 	op_mtp_combat = true,
 }
 
+-- Those same exports also face backwards (the importer turned the scene 180
+-- degrees about Y), so their shells are turned around when placed.
+local TURN = CFrame.Angles(0, math.pi, 0)
+
+-- Extra rotation (in body-part space) a shell of this outfit needs.
+function WearMesh.turn(outfitId: string): CFrame
+	return if SWAPPED_SIDES[outfitId] == true then TURN else CFrame.identity
+end
+
 -- Width of the UpperTorso shell as modelled (studs); used to undo an import
 -- scale (FBX metres vs centimetres) when a whole set came in 100x off.
 local TORSO_SHELL_WIDTH = 2.144
@@ -131,6 +140,8 @@ function WearMesh.piece(outfitId: string, partName: string, size: Vector3): Base
 		copy.Size = copy.Size * k
 		copy.PivotOffset = CFrame.new(copy.PivotOffset.Position * k) * copy.PivotOffset.Rotation
 	end
+	-- PivotTo(bodyPart.CFrame) then lands the shell turned the right way.
+	copy.PivotOffset = copy.PivotOffset * WearMesh.turn(outfitId):Inverse()
 	cosmetic(copy)
 	return copy
 end

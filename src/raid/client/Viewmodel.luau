@@ -315,7 +315,9 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 				shell.CastShadow = false
 				shell.Parent = arms
 				table.insert(parts, shell)
-				table.insert(layout, mirrored)
+				local turned = table.clone(mirrored)
+				turned.offset = mirrored.offset * WearMesh.turn(outfit :: string)
+				table.insert(layout, turned)
 			end
 		end
 	end
