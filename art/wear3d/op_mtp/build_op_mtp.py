@@ -119,6 +119,39 @@ def patch(s,u,z,W,H,depth,tex=4,angle=0,base=.022,cut=.035):
     dist=np.maximum(abs(a*cos(angle)+b*sin(angle))-W/2,abs(b*cos(angle)-a*sin(angle))-H/2)
     pixels[Y:Y+184,X:X+248,:3]*=(1-.42*np.exp(-np.maximum(dist,0)/.026))[:,:,None]
 
+def hand_shell():
+    # Height, outward allowance and fold amplitude. Above +.073 the
+    # hidden return fits inside the lower arm's .033 lip and .009 inner wall.
+    rows=[(-.195,.012,0),(-.191,.032,0),(-.18,.046,0),(-.162,.053,0),
+          (-.13,.055,.002),(-.074,.05,.006),(-.032,.056,.009),
+          (-.009,.044,.009),(.012,.062,.007),(.033,.068,.005),
+          (.052,.055,.003),(.067,.028,0),(.108,.006,0),(.18,.006,0)]
+    rings=[loop(.5+p,.5+p,min(.08,1.4*p),z,f) for z,p,f in rows]
+    for s in range(4):
+        x,y=4+256*(s%2),4+120*(s//2)
+        fabric(x,y,248,112,1.08,.42,.71,.45,False)
+        v,u=np.mgrid[:112,:248]
+        # Recessed seam, broken thread highlights and faded hem.
+        seam=v-17
+        light=1-.30*np.exp(-(seam/1.1)**2)
+        light+=(.12+.27*(u%6<4))*np.exp(-((seam-1.6)/.85)**2)
+        light+=.12*np.exp(-((v-8)/4)**2)
+        light-=.19*np.exp(-((v-56)/3)**2)+.32*np.clip((v-70)/10,0,1)
+        pixels[y:y+112,x:x+248,:3]*=light[:,:,None]
+        edges=[0,224,234,238,248]
+        for i,k in enumerate(rings[:-1]):
+            bottom=y+112*(rows[i][0]+.195)/.375
+            height=112*(rows[i+1][0]-rows[i][0])/.375
+            for t in range(4):
+                j=4*s+t
+                a,b=k+j,k+(j+1)%16
+                quad([a,b,b+16,a+16],rect(x+edges[t],bottom,edges[t+1]-edges[t],height))
+    for i,k in enumerate([rings[0],rings[-1]]):
+        fabric(4+256*i,248,248,248,1.04,1.04,.71,.26)
+        ids=list(range(k,k+16))
+        if not i: ids.reverse()
+        quad(ids,[(128+256*i+232*verts[n][0],372+232*verts[n][1]) for n in ids])
+
 cloth,looptex,web,black,metal,rubber=4,70,136,202,268,334
 def build(kind,side):
     global verts,faces,uv,pixels,w,h,rng
@@ -133,12 +166,13 @@ def build(kind,side):
     verts,faces,uv=[],[],[]
     pixels=np.ones((512,512,4),np.float32)
     pixels[:,:,:3]=.17
-    for s in range(4):
-        tint={'Foot':(56,45,36),'Hand':(61,62,43),'LowerTorso':.8}.get(kind,1)
-        fabric(*chart(s),248,184,(1 if s%2 else w)*1.09,h+.06,tint,.45 if h<.5 else 1)
-    for i,t in enumerate([.94,(85,85,56),(62,62,42),(34,32,27),(104,100,81),(43,40,33)]):
-        fabric(4+i*66,392,58,110,.6,.48,t,.32 if not i else 0,i<3)
-    fabric(406,392,100,110,1,1,(47,38,31),.2,False)
+    if kind!='Hand':
+        for s in range(4):
+            tint={'Foot':(56,45,36),'LowerTorso':.8}.get(kind,1)
+            fabric(*chart(s),248,184,(1 if s%2 else w)*1.09,h+.06,tint,.45 if h<.5 else 1)
+        for i,t in enumerate([.94,(85,85,56),(62,62,42),(34,32,27),(104,100,81),(43,40,33)]):
+            fabric(4+i*66,392,58,110,.6,.48,t,.32 if not i else 0,i<3)
+        fabric(406,392,100,110,1,1,(47,38,31),.2,False)
     L=h/2
     rows=[(-L-.032,.036,0),(-L+.025,.058,.012),(-L+.09,.035,.025),
           (-L+.16,.059,.042),(-L+.23,.034,.038),(0,.041,.045),
@@ -191,7 +225,7 @@ def build(kind,side):
         tube([(-.627,.058,0),(-.598,.074,0),(-.455,.071,0),(-.434,.058,0)],cloth,.033)
         patch(outer,.1,-.526,.535,.105,.08,web)
     elif kind=='Hand':
-        tube([(.012+i*.019,.039+.009*(i%2),0) for i in range(9)],web)
+        hand_shell()
     elif kind=='LowerLeg':
         for t in [.009,.392]:
             tube([(t-.066,.044,0),(t,.053,0),(t+.066,.044,0)],web,.033)
@@ -331,6 +365,13 @@ for view,a in [('34',.61),('front',0),('side',pi/2),('back',pi)]:
     point(cam)
     scene.render.filepath=str(root/('preview_'+view+'.png'))
     bpy.ops.render.render(write_still=True)
+
+cam.data.ortho_scale=2.24
+target=Vector((1.59,0,2.77))
+cam.location=target+Vector((8,6,-1.7))
+cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
+scene.render.filepath=str(root/'preview_hand.png')
+bpy.ops.render.render(write_still=True)
 
 
 

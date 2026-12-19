@@ -84,7 +84,7 @@
         0.3,
         1
       ],
-      "tris": 352,
+      "tris": 444,
       "texture": "textures/LeftHand.png"
     },
     "RightUpperArm": {
@@ -129,7 +129,7 @@
         0.3,
         1
       ],
-      "tris": 352,
+      "tris": 444,
       "texture": "textures/RightHand.png"
     },
     "LeftUpperLeg": {
