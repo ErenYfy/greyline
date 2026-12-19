@@ -16,6 +16,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
+local AssetRig = require(ServerScriptService.Common.AssetRig)
 local MagLoading = require(ServerScriptService.Common.MagLoading)
 local ModOps = require(ServerScriptService.Common.ModOps)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
@@ -254,6 +255,7 @@ PlayerData.onReleasing(function(player, data)
 	end
 end)
 
+AssetRig.start()
 PlayerData.start()
 
 Combat.start(function(player)

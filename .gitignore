@@ -7,5 +7,6 @@ sourcemap.json
 *.rbxl.lock
 *.rbxlx.lock
 *.rbxm
+!assets/**/*.rbxm
 .DS_Store
 globalTypes.d.luau
