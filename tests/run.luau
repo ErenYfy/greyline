@@ -16,9 +16,15 @@ local specs = {
 	Magazine = require("./Magazine.spec"),
 	NpcLogic = require("./NpcLogic.spec"),
 	Perception = require("./Perception.spec"),
+	Projectile = require("./Projectile.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
+	Recoil = require("./Recoil.spec"),
 	SearchState = require("./SearchState.spec"),
+	Stance = require("./Stance.spec"),
 	Validate = require("./Validate.spec"),
+	WeaponCondition = require("./WeaponCondition.spec"),
+	WeaponMods = require("./WeaponMods.spec"),
+	Weapons = require("./Weapons.spec"),
 	Weight = require("./Weight.spec"),
 }
 
