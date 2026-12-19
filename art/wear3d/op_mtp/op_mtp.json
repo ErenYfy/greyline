@@ -1,0 +1,226 @@
+{
+  "units": "studs",
+  "axes": {
+    "blender": "X left, Y front, Z up",
+    "roblox": "X left, -Z front, Y up",
+    "conversion": "(x,y,z) -> (x,z,-y)",
+    "axis_forward": "-Z",
+    "axis_up": "Y",
+    "bake_space_transform": true,
+    "use_space_transform": true,
+    "global_scale": 0.01,
+    "apply_unit_scale": false
+  },
+  "parts": {
+    "UpperTorso": {
+      "object": "UpperTorso",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        2,
+        1.6,
+        1
+      ],
+      "tris": 1260,
+      "texture": "textures/UpperTorso.png"
+    },
+    "LowerTorso": {
+      "object": "LowerTorso",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        2,
+        0.4,
+        1
+      ],
+      "tris": 692,
+      "texture": "textures/LowerTorso.png"
+    },
+    "LeftUpperArm": {
+      "object": "LeftUpperArm",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 780,
+      "texture": "textures/LeftUpperArm.png"
+    },
+    "LeftLowerArm": {
+      "object": "LeftLowerArm",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.1,
+        1
+      ],
+      "tris": 620,
+      "texture": "textures/LeftLowerArm.png"
+    },
+    "LeftHand": {
+      "object": "LeftHand",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        0.3,
+        1
+      ],
+      "tris": 352,
+      "texture": "textures/LeftHand.png"
+    },
+    "RightUpperArm": {
+      "object": "RightUpperArm",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 780,
+      "texture": "textures/RightUpperArm.png"
+    },
+    "RightLowerArm": {
+      "object": "RightLowerArm",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.1,
+        1
+      ],
+      "tris": 620,
+      "texture": "textures/RightLowerArm.png"
+    },
+    "RightHand": {
+      "object": "RightHand",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        0.3,
+        1
+      ],
+      "tris": 352,
+      "texture": "textures/RightHand.png"
+    },
+    "LeftUpperLeg": {
+      "object": "LeftUpperLeg",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 604,
+      "texture": "textures/LeftUpperLeg.png"
+    },
+    "LeftLowerLeg": {
+      "object": "LeftLowerLeg",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 1084,
+      "texture": "textures/LeftLowerLeg.png"
+    },
+    "LeftFoot": {
+      "object": "LeftFoot",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        0.3,
+        1
+      ],
+      "tris": 568,
+      "texture": "textures/LeftFoot.png"
+    },
+    "RightUpperLeg": {
+      "object": "RightUpperLeg",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 604,
+      "texture": "textures/RightUpperLeg.png"
+    },
+    "RightLowerLeg": {
+      "object": "RightLowerLeg",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 1084,
+      "texture": "textures/RightLowerLeg.png"
+    },
+    "RightFoot": {
+      "object": "RightFoot",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        0.3,
+        1
+      ],
+      "tris": 568,
+      "texture": "textures/RightFoot.png"
+    }
+  }
+}
