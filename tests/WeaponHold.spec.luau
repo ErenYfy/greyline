@@ -72,7 +72,7 @@ return {
 				local h = WeaponHold.resolve(id)
 				T.eq(h.from, "p9_warden", `{id} from the P9`)
 				T.truthy(h.twoHand ~= nil, `{id} is held two-handed`)
-				near(h.eye, 1.25, 1e-9, `{id} eye`)
+				near(h.eye, 1.05, 1e-9, `{id} eye`)
 			end
 			for id, from in
 				{

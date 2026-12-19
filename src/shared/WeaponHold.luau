@@ -73,7 +73,7 @@ local SCOPE_SHIFT: Offset = { x = 0.07, y = -0.11, z = -0.14 }
 local TUNED: { [string]: Tuned } = {
 	p9_warden = {
 		hip = pose(0.14, -0.32, -1.1, 4, 16, 3),
-		eye = 1.25,
+		eye = 1.05,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},
 	k45_bramble = { hip = pose(0.19, -0.46, -0.8, 3, 11, 5), eye = 0.42 },
