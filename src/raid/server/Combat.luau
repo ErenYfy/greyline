@@ -39,6 +39,7 @@ local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
 local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -248,10 +249,22 @@ local function assetVisual(item: ItemInstance, anchor: BasePart, name: string, a
 		end
 	end
 	-- Parts with art, down the tree: each snaps onto Mount_<slot> of the model
-	-- it hangs on (its parent part's art, else the gun's own model).
-	local function mountParts(node: ItemInstance, host: Model)
+	-- it hangs on (its parent part's art, else the gun's own model). Factory
+	-- parts the weapon art already has (its Group attributes) aren't drawn again.
+	local artGroups: { [string]: boolean } = {}
+	for _, d in model:GetDescendants() do
+		local group = d:GetAttribute("Group")
+		if d:IsA("BasePart") and type(group) == "string" then
+			artGroups[group] = true
+		end
+	end
+	local defaults = WeaponMods.defaultsOf(item.defId)
+	local function mountParts(node: ItemInstance, host: Model, prefix: string, factory: boolean)
 		for name, part in node.mods or {} do
-			local partSource = assetModel("Mods", part.defId)
+			local path = if prefix == "" then name else `{prefix}/{name}`
+			local isFactory = factory and defaults[path] == part.defId
+			local baked = WeaponArt.bakedInWeapon(part.defId, isFactory, path, name, artGroups)
+			local partSource = if baked then nil else assetModel("Mods", part.defId)
 			local mount = findAttachment(host, `Mount_{name}`)
 			local nextHost = host
 			if partSource ~= nil and mount ~= nil then
@@ -265,10 +278,10 @@ local function assetVisual(item: ItemInstance, anchor: BasePart, name: string, a
 				partModel.Parent = model
 				nextHost = partModel
 			end
-			mountParts(part, nextHost)
+			mountParts(part, nextHost, path, isFactory)
 		end
 	end
-	mountParts(item, model)
+	mountParts(item, model, "", true)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			local part = d :: BasePart

@@ -33,6 +33,17 @@ local function look(part: BasePart, l: WeaponArt.PartLook)
 	end
 end
 
+-- rig.json "groups": factory pieces hidden when their slot changes. The FBX
+-- import drops custom properties, so the Group attribute is set here unless
+-- the model already carries one.
+local function setGroup(part: BasePart, rig: WeaponArt.Rig)
+	local groups = rig.groups
+	local group = if groups then groups[part.Name] else nil
+	if group ~= nil and part:GetAttribute("Group") == nil then
+		part:SetAttribute("Group", group)
+	end
+end
+
 local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	if model:FindFirstChild("Handle") ~= nil then
 		return -- already rigged by hand
@@ -50,13 +61,8 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
-			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
-			-- rig.json "groups": factory pieces hidden when their slot changes.
-			local groups = rig.groups
-			local group = if groups then groups[d.Name] else nil
-			if group ~= nil and d:GetAttribute("Group") == nil then
-				d:SetAttribute("Group", group)
-			end
+			look(d, WeaponArt.lookOf(d.Name))
+			setGroup(d, rig)
 		end
 	end
 
@@ -116,11 +122,11 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 		a.CFrame = handle.CFrame:ToObjectSpace(world)
 		a.Parent = handle
 	end
-	-- Every listed point the rig has (the rework's MagWell and Port included)
-	-- becomes an attachment looking down the bore.
-	for key, name in WeaponArt.ATTACHMENTS do
-		local point = rig.points[key]
-		if point ~= nil then
+	-- Every listed point the rig has (the rework's MagWell and Port, and every
+	-- Mount_<slot>) becomes an attachment looking down the bore.
+	for key, point in rig.points do
+		local name = WeaponArt.attachmentName(key)
+		if name ~= nil then
 			attach(name, frame(point))
 		end
 	end
@@ -134,9 +140,9 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 end
 
 -- Attachment art: scale to real size and add the attachments GunModel looks
--- for (Mount, AimPoint, Muzzle, LeftGrip, Light, Laser) on an invisible
--- "Base" part. The import maps Blender +X onto the model's -X axis and +Z onto
--- +Y, as with the guns.
+-- for (Mount, AimPoint, Muzzle, LeftGrip, Light, Laser, Mount_<child slot>)
+-- on an invisible "Base" part. The import maps Blender +X onto the model's -X
+-- axis and +Z onto +Y, as with the guns.
 local function rigMod(model: Model, rig: WeaponArt.Rig)
 	if model:FindFirstChild("Mount", true) ~= nil then
 		return -- already rigged by hand
@@ -148,7 +154,8 @@ local function rigMod(model: Model, rig: WeaponArt.Rig)
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
-			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
+			look(d, WeaponArt.lookOf(d.Name))
+			setGroup(d, rig)
 		end
 	end
 	local _, size0 = model:GetBoundingBox()
@@ -182,9 +189,10 @@ local function rigMod(model: Model, rig: WeaponArt.Rig)
 		a.Parent = base
 	end
 	attach("Mount", base.CFrame)
-	for key, name in WeaponArt.MOD_ATTACHMENTS do
-		local point = rig.points[key]
-		if point ~= nil then
+	-- Child slot seats (Mount_<child slot>) too, so parts on parts land here.
+	for key, point in rig.points do
+		local name = WeaponArt.modAttachmentName(key)
+		if name ~= nil then
 			local p = at(point)
 			attach(name, CFrame.lookAt(p, p + forward, up))
 		end
