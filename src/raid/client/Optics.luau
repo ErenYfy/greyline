@@ -28,6 +28,9 @@ local surround: UIStroke
 local tubeRing: UIStroke
 local SURROUND_TRANSPARENCY = 0.5
 local SCOPE_FROM = 0.55
+-- The old full-screen scope picture (black tube ring); off since the reticle
+-- moved onto the scope glass.
+local SCOPE_PICTURE = false
 local VIGNETTE_ALPHA = 0.3
 local vignetteEdges: { Frame } = {}
 local vignetteTransparency = 1
@@ -260,7 +263,9 @@ function Optics.update(optic: Types.ModDef?, aimBlend: number, active: boolean):
 
 	-- Magnified: the scope picture takes over from 55% of the aim blend, the
 	-- black eyepiece closing the view first and the lens opening up after.
-	local showScope = active and magnified and aimBlend > SCOPE_FROM
+	-- Magnified sights are drawn on the scope's own glass now (Viewmodel); the
+	-- full-screen scope picture stays off.
+	local showScope = SCOPE_PICTURE and active and magnified and aimBlend > SCOPE_FROM
 	if showScope ~= scopeActive then
 		scopeActive = showScope
 		scope.Visible = showScope
@@ -276,7 +281,8 @@ function Optics.update(optic: Types.ModDef?, aimBlend: number, active: boolean):
 
 	-- Soft dark edges while aiming down open sights and red dots.
 	local edge = if active and not showScope then aimBlend else 0
-	setVignette(1 - VIGNETTE_ALPHA * edge)
+	local strength = if magnified then (if magnification >= 6 then 0.7 else 0.5) else VIGNETTE_ALPHA
+	setVignette(1 - strength * edge)
 
 	local red = aimed and not magnified
 	dotReticle.Visible = red and (reticle == "dot" or reticle == nil)
