@@ -44,6 +44,16 @@ export type WeaponStats = {
 	-- First-person animation family (WeaponAnim.Style): pistol, smg, rifle,
 	-- battle, bolt or shotgun. Timing still comes from reloadTime / chamberTime.
 	animStyle: string?,
+	-- Reload choreography (WeaponAnim.Profile), client animation only:
+	--   reloadStyle      "mag" | "tube" (shell by shell) | "belt"
+	--   rackStyle        "boltCatch" (AR palm slap) | "rearHandle" | "sideHandle"
+	--                    (AK-like, reached under) | "hook" (SMG tube handle,
+	--                    locked open before the swap) | "slideRelease" (pistol;
+	--                    overhand rack when not locked open) | "boltAction" | "pump"
+	--   magReleaseStyle  "button" (firing thumb) | "paddle" (support hand) | "none"
+	reloadStyle: string?,
+	rackStyle: string?,
+	magReleaseStyle: string?,
 	ergonomics: number,
 	recoilHorizontal: number,
 	adsTime: number,
@@ -74,6 +84,9 @@ local list: { WeaponStats } = {
 	{
 		itemId = "p9_warden",
 		animStyle = "pistol",
+		reloadStyle = "mag",
+		rackStyle = "slideRelease",
+		magReleaseStyle = "button",
 		caliber = "9x19",
 		defaultMag = "mag_p9_15",
 		rpm = 450,
@@ -104,6 +117,9 @@ local list: { WeaponStats } = {
 	{
 		itemId = "ar556_sentry",
 		animStyle = "rifle",
+		reloadStyle = "mag",
+		rackStyle = "boltCatch",
+		magReleaseStyle = "button",
 		caliber = "556",
 		defaultMag = "mag_ar_30",
 		rpm = 750,
@@ -138,6 +154,9 @@ local list: { WeaponStats } = {
 		-- Pump shotgun with a fixed 6-shell tube (mag_m12_tube, never removed).
 		itemId = "m12_harrow",
 		animStyle = "shotgun",
+		reloadStyle = "tube",
+		rackStyle = "pump",
+		magReleaseStyle = "none",
 		caliber = "12ga",
 		defaultMag = "mag_m12_tube",
 		rpm = 70,
@@ -173,6 +192,9 @@ local list: { WeaponStats } = {
 		-- .45 SMG: fast, soft-shooting, short range, low penetration.
 		itemId = "k45_bramble",
 		animStyle = "smg",
+		reloadStyle = "mag",
+		rackStyle = "hook",
+		magReleaseStyle = "paddle",
 		caliber = "45acp",
 		defaultMag = "mag_k45_25",
 		rpm = 650,
@@ -206,6 +228,9 @@ local list: { WeaponStats } = {
 		-- 7.62 DMR: accurate semi-auto with a hard kick.
 		itemId = "sr308_longrun",
 		animStyle = "battle",
+		reloadStyle = "mag",
+		rackStyle = "boltCatch",
+		magReleaseStyle = "button",
 		caliber = "308",
 		defaultMag = "mag_sr308_10",
 		rpm = 360,
@@ -240,6 +265,9 @@ local list: { WeaponStats } = {
 		-- .338 bolt-action sniper: slow, heavy, pinpoint when aimed.
 		itemId = "b338_ridge",
 		animStyle = "bolt",
+		reloadStyle = "mag",
+		rackStyle = "boltAction",
+		magReleaseStyle = "button",
 		caliber = "338",
 		defaultMag = "mag_b338_5",
 		rpm = 50,
