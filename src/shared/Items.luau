@@ -2,6 +2,7 @@
 -- Item definitions. Single source of truth for sizes, prices and stacking.
 -- Pure module. Names are original to Greyline.
 
+local ItemsArsenal = require("./ItemsArsenal")
 local Types = require("./Types")
 
 type ItemDef = Types.ItemDef
@@ -117,6 +118,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "9x19",
 		capacity = 15,
+		magWell = "p9",
 		width = 1,
 		height = 1,
 		weight = 0.1,
@@ -130,6 +132,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "9x19",
 		capacity = 21,
+		magWell = "p9",
 		width = 1,
 		height = 2,
 		weight = 0.14,
@@ -143,6 +146,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "556",
 		capacity = 20,
+		magWell = "stanag",
 		width = 1,
 		height = 1,
 		weight = 0.1,
@@ -156,6 +160,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "556",
 		capacity = 30,
+		magWell = "stanag",
 		width = 1,
 		height = 2,
 		weight = 0.13,
@@ -1395,6 +1400,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "12ga",
 		capacity = 6,
+		magWell = "m12_tube",
 		width = 1,
 		height = 1,
 		weight = 0,
@@ -1584,6 +1590,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "45acp",
 		capacity = 25,
+		magWell = "k45",
 		width = 1,
 		height = 2,
 		weight = 0.18,
@@ -1597,6 +1604,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "308",
 		capacity = 10,
+		magWell = "sr308",
 		width = 1,
 		height = 1,
 		weight = 0.15,
@@ -1610,6 +1618,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "308",
 		capacity = 20,
+		magWell = "sr308",
 		width = 1,
 		height = 2,
 		weight = 0.24,
@@ -1623,6 +1632,7 @@ local defs: { ItemDef } = {
 		category = "Magazine",
 		caliber = "338",
 		capacity = 5,
+		magWell = "b338",
 		width = 1,
 		height = 1,
 		weight = 0.12,
@@ -2886,6 +2896,11 @@ local defs: { ItemDef } = {
 	},
 }
 
+-- Batch 2 guns, ammo, magazines and weapon parts live in ItemsArsenal.luau.
+for _, def in ItemsArsenal do
+	table.insert(defs, def)
+end
+
 -- Inventory tiles only fit this many characters.
 local SHORT_NAME_MAX = 8
 
@@ -2898,7 +2913,10 @@ for _, def in defs do
 	assert(def.width >= 1 and def.height >= 1, `bad size for {def.id}`)
 	assert(def.maxStack >= 1, `bad maxStack for {def.id}`)
 	if def.category == "Magazine" then
-		assert(def.caliber and def.capacity, `magazine {id} needs caliber and capacity`)
+		assert(
+			def.caliber and def.capacity and def.magWell,
+			`magazine {id} needs caliber, capacity and magWell`
+		)
 	end
 	if def.category == "Armor" or def.category == "Helmet" then
 		assert(def.armor, `{id} needs armor stats`)

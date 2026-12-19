@@ -57,7 +57,7 @@ return {
 		name = "every part has a matching Items entry and every Mod item is a part",
 		run = function()
 			local parts = WeaponMods.all()
-			T.truthy(#parts >= 45, `part count {#parts}`)
+			T.truthy(#parts >= 180, `part count {#parts}`)
 			for _, def in parts do
 				local itemDef = Items.getOrError(def.id)
 				T.eq(itemDef.category, "Mod", `{def.id} category`)
@@ -218,10 +218,11 @@ return {
 					T.eq(h.magnification, 1)
 					T.eq(h.reticle, nil)
 				end
-				T.eq(h.loudness, 1)
+				T.eq(h.loudness, stats.loudness or 1)
 				T.eq(h.velocity, 1)
 				T.eq(h.spread, 1)
-				T.falsy(h.suppressed or h.light or h.laser, "no extras")
+				T.falsy(h.light or h.laser, "no extras")
+				T.eq(h.suppressed, stats.loudness ~= nil, `{stats.itemId} suppressed only when integral`)
 			end
 			local factoryWeight: { [string]: number } = {
 				p9_warden = 0.8,

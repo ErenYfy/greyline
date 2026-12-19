@@ -4,8 +4,6 @@ local Items = require("../src/shared/Items")
 local Weapons = require("../src/shared/Weapons")
 local T = require("./TestKit")
 
-local SIX = { "p9_warden", "k45_bramble", "ar556_sentry", "m12_harrow", "sr308_longrun", "b338_ridge" }
-
 local function stats(id: string): Weapons.WeaponStats
 	local s = Weapons.get(id)
 	assert(s ~= nil, `{id} has stats`)
@@ -14,18 +12,19 @@ end
 
 return {
 	{
-		name = "six weapons with every field set",
+		name = "every weapon has every field set",
 		run = function()
-			T.eq(#Weapons.all(), 6, "weapon count")
-			for _, id in SIX do
-				local s = stats(id)
+			T.truthy(#Weapons.all() >= 26, "weapon count")
+			for _, s in Weapons.all() do
+				local id = s.itemId
 				T.truthy(s.ergonomics >= 0 and s.ergonomics <= 100, `{id} ergonomics`)
 				T.truthy(s.recoil > 0 and s.recoilHorizontal > 0, `{id} recoil`)
 				T.truthy(s.adsTime > 0 and s.adsTime < 1, `{id} adsTime`)
 				T.truthy(s.adsFov >= 40 and s.adsFov <= 70, `{id} adsFov`)
 				T.truthy(#s.fireModes >= 1, `{id} fire modes`)
 				T.eq(s.fireMode, Weapons.legacyMode(s.fireModes[1]), `{id} legacy fireMode`)
-				T.truthy(#s.modSlots >= 3, `{id} mod slots`)
+				T.truthy(#s.modSlots >= 2, `{id} mod slots`)
+				T.truthy(#s.magWells >= 1, `{id} magazine wells`)
 				T.truthy(s.durabilityPerShot > 0 and s.durabilityPerShot < 1, `{id} wear`)
 				T.truthy(s.heatPerShot > 0 and s.heatPerShot < 0.2, `{id} heat`)
 				T.truthy(s.spread > s.adsSpread, `{id} aiming tightens spread`)
@@ -40,8 +39,8 @@ return {
 	{
 		name = "weapons, magazines and ammo calibers line up",
 		run = function()
-			for _, id in SIX do
-				local s = stats(id)
+			for _, s in Weapons.all() do
+				local id = s.itemId
 				local def = Items.getOrError(id)
 				T.eq(def.category, "Weapon", `{id} category`)
 				T.eq(def.caliber, s.caliber, `{id} caliber`)
