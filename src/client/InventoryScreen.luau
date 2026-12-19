@@ -10,6 +10,7 @@
 -- quick slot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -1139,6 +1140,19 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	function screen.setVisible(_self: InventoryScreen, v: boolean)
 		visible = v
 		root.Visible = v
+		-- The camera scripts re-lock the mouse to the centre every frame in first
+		-- person; a modal button alone does not always win, so free it after them.
+		RunService:UnbindFromRenderStep("GreylineInventoryMouse")
+		if v then
+			RunService:BindToRenderStep(
+				"GreylineInventoryMouse",
+				Enum.RenderPriority.Camera.Value + 2,
+				function()
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+					UserInputService.MouseIconEnabled = true
+				end
+			)
+		end
 		local d = drag
 		if not v and d ~= nil then
 			d.ghost:Destroy()
