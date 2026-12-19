@@ -112,6 +112,69 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	model.PrimaryPart = handle
 end
 
+-- Attachment art: scale to real size and add the attachments GunModel looks
+-- for (Mount, AimPoint, Muzzle, LeftGrip, Light, Laser) on an invisible
+-- "Base" part. The import maps Blender +X onto the model's -X axis and +Z onto
+-- +Y, as with the guns.
+local function rigMod(model: Model, rig: WeaponArt.Rig)
+	if model:FindFirstChild("Mount", true) ~= nil then
+		return -- already rigged by hand
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
+		end
+	end
+	local _, size0 = model:GetBoundingBox()
+	if size0.X > 0 then
+		model:ScaleTo(model:GetScale() * WeaponArt.length(rig) / size0.X)
+	end
+	local box = model:GetBoundingBox()
+	local forward = -box.RightVector
+	local up = box.UpVector
+	local right = forward:Cross(up)
+	local function at(point: WeaponArt.Vec): Vector3
+		local f, u, r = WeaponArt.offset(rig, point)
+		return box.Position + forward * f + up * u + right * r
+	end
+	local base = Instance.new("Part")
+	base.Name = "Base"
+	base.Size = Vector3.new(0.05, 0.05, 0.05)
+	base.Transparency = 1
+	base.Anchored = true
+	base.CanCollide = false
+	base.CanQuery = false
+	base.CanTouch = false
+	local mountPoint = rig.points.Mount or { 0, 0, 0 }
+	local mountAt = at(mountPoint)
+	base.CFrame = CFrame.lookAt(mountAt, mountAt + forward, up)
+	base.Parent = model
+	local function attach(name: string, world: CFrame)
+		local a = Instance.new("Attachment")
+		a.Name = name
+		a.CFrame = base.CFrame:ToObjectSpace(world)
+		a.Parent = base
+	end
+	attach("Mount", base.CFrame)
+	for key, name in WeaponArt.MOD_ATTACHMENTS do
+		local point = rig.points[key]
+		if point ~= nil then
+			local p = at(point)
+			attach(name, CFrame.lookAt(p, p + forward, up))
+		end
+	end
+	local eyeRear, eyeFront = rig.points.EyeRear, rig.points.EyeFront
+	if eyeRear ~= nil and eyeFront ~= nil then
+		attach("AimPoint", CFrame.lookAt(at(eyeRear), at(eyeFront), up))
+	end
+	model.PrimaryPart = base
+end
+
 function AssetRig.start()
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local weapons = assets and assets:FindFirstChild("Weapons")
@@ -124,6 +187,18 @@ function AssetRig.start()
 			local ok, err = pcall(rigWeapon, model, rig)
 			if not ok then
 				warn(`[AssetRig] {model.Name}: {err}`)
+			end
+		end
+	end
+	local mods = (assets :: Instance):FindFirstChild("Mods")
+	if mods ~= nil then
+		for _, model in mods:GetChildren() do
+			local rig = WeaponArt.getMod(model.Name)
+			if model:IsA("Model") and rig ~= nil then
+				local ok, err = pcall(rigMod, model, rig)
+				if not ok then
+					warn(`[AssetRig] mod {model.Name}: {err}`)
+				end
 			end
 		end
 	end

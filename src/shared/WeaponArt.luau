@@ -168,6 +168,24 @@ local rigs: { [string]: Rig } = {
 	},
 }
 
+-- Attachment art (ReplicatedStorage.Assets.Mods.<partId>), from
+-- art/mods/<id>/rig.json. Same axes; the Blender origin is the mount point.
+-- Points: Mount; EyeRear + EyeFront (optics); Muzzle; LeftGrip; Light; Laser.
+local modRigs: { [string]: Rig } = {}
+
+-- Rig point -> attachment name on a mod's "Mount" part.
+local modAttachments: { [string]: string } = {
+	Muzzle = "Muzzle",
+	LeftGrip = "LeftGrip",
+	Light = "Light",
+	Laser = "Laser",
+}
+WeaponArt.MOD_ATTACHMENTS = modAttachments
+
+function WeaponArt.getMod(partId: string): Rig?
+	return modRigs[partId]
+end
+
 function WeaponArt.get(itemId: string): Rig?
 	return rigs[itemId]
 end
