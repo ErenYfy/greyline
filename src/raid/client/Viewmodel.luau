@@ -60,8 +60,8 @@ local DEFAULT_EYE = 0.4
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
 
 -- Arms: shoulders in camera space, bone lengths in studs.
-local SHOULDER_R = Vector3.new(0.6, -0.95, 0.35)
-local SHOULDER_L = Vector3.new(-0.6, -0.95, 0.35)
+local SHOULDER_R = Vector3.new(0.65, -1.25, 0.3)
+local SHOULDER_L = Vector3.new(-0.55, -1.35, 0.1)
 local UPPER = 0.95
 local LOWER = 0.9
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
@@ -81,13 +81,14 @@ type ArmPiece = {
 
 local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
-	-- Slim blocks so the gun stays readable. The hand sits a little under
-	-- its grip point (palm against the grip, not wrapped over the gun).
+	-- Character-sized blocks. The hand sits under its grip point (palm against
+	-- the grip, not wrapped over the gun), and the shoulders are low so the
+	-- forearms come up from below instead of lying along the gun.
 	return {
 		{
 			segment = 1,
 			offset = CFrame.identity,
-			size = Vector3.new(0.26, 0.26, UPPER),
+			size = Vector3.new(0.34, 0.34, UPPER),
 			shape = block,
 			color = sleeve,
 			material = plastic,
@@ -95,15 +96,15 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 		{
 			segment = 2,
 			offset = CFrame.identity,
-			size = Vector3.new(0.23, 0.23, LOWER),
+			size = Vector3.new(0.32, 0.32, LOWER),
 			shape = block,
 			color = sleeve,
 			material = plastic,
 		},
 		{
 			segment = 3,
-			offset = CFrame.new(0, -0.05, 0.04),
-			size = Vector3.new(0.19, 0.2, 0.24),
+			offset = CFrame.new(0, -0.09, 0.04),
+			size = Vector3.new(0.3, 0.3, 0.3),
 			shape = block,
 			color = skin,
 			material = plastic,
