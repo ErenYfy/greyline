@@ -15,6 +15,7 @@ export type ItemCategory =
 	| "Drink"
 	| "Key"
 	| "Barter"
+	| "Valuable" -- trinkets and data worth Marks; no use, sold or bartered
 	| "Mod"
 	| "Money"
 

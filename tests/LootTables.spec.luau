@@ -38,6 +38,45 @@ return {
 		end,
 	},
 	{
+		name = "every consumable, valuable, barter item and key drops somewhere",
+		run = function()
+			local seen: { [string]: boolean } = {}
+			for _, id in LootTables.allItemIds() do
+				seen[id] = true
+			end
+			local wanted =
+				{ Medical = true, Food = true, Drink = true, Valuable = true, Barter = true, Key = true }
+			for _, def in Items.all() do
+				if wanted[def.category] then
+					T.truthy(seen[def.id], `{def.id} drops somewhere`)
+				end
+			end
+		end,
+	},
+	{
+		name = "stash tables roll legal stacks and fit their theme",
+		run = function()
+			local rng = fakeRandom(7)
+			local themes: { [string]: { [string]: boolean } } = {
+				med_cabinet = { Medical = true },
+				tool_cabinet = { Barter = true, Key = true },
+				office_safe = { Valuable = true, Money = true, Barter = true, Key = true },
+			}
+			for name, allowed in themes do
+				T.truthy(LootTables.has(name), name)
+				for _ = 1, 200 do
+					local rolls = LootTables.roll(name, rng)
+					T.truthy(#rolls >= 1 and #rolls <= 4, `{name} roll count`)
+					for _, r in rolls do
+						local def = Items.getOrError(r.id)
+						T.truthy(allowed[def.category], `{r.id} in {name}`)
+						T.truthy(r.stack >= 1 and r.stack <= def.maxStack, `{r.id} stack {r.stack}`)
+					end
+				end
+			end
+		end,
+	},
+	{
 		name = "unknown table errors",
 		run = function()
 			T.falsy(pcall(LootTables.roll, "nope", fakeRandom(1)), "should error")

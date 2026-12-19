@@ -102,11 +102,18 @@ local ROOMS: { Room } = {
 	},
 }
 
--- Small locked stashes tucked into corners, with lab-grade loot.
-local STASHES: { { x: number, y: number, lock: string, area: string } } = {
-	{ x = 786, y = 565, lock = "stash_factory_stores", area = "Factory stores" },
-	{ x = 1895, y = 805, lock = "stash_warehouse_c", area = "Warehouse C" },
-	{ x = 475, y = 1585, lock = "stash_block_5", area = "Block 5" },
+-- Small locked stashes tucked into building corners (5 studs in from the
+-- walls, clear of the mid-wall doorways and the crate rows).
+local STASHES: { { x: number, y: number, lock: string, area: string, lootTable: string } } = {
+	{ x = 786, y = 565, lock = "stash_factory_stores", area = "Factory stores", lootTable = "lab" },
+	{ x = 1895, y = 805, lock = "stash_warehouse_c", area = "Warehouse C", lootTable = "lab" },
+	{ x = 475, y = 1585, lock = "stash_block_5", area = "Block 5", lootTable = "lab" },
+	{ x = 965, y = 965, lock = "stash_pharmacy", area = "Pharmacy", lootTable = "med_cabinet" },
+	{ x = 1455, y = 985, lock = "stash_depot_desk", area = "Depot office", lootTable = "office_safe" },
+	{ x = 1145, y = 1045, lock = "stash_town_archive", area = "Town hall", lootTable = "office_safe" },
+	{ x = 1035, y = 1195, lock = "stash_garage_locker", area = "Garage", lootTable = "tool_cabinet" },
+	{ x = 575, y = 445, lock = "stash_sawmill_shed", area = "Sawmill shed", lootTable = "tool_cabinet" },
+	{ x = 775, y = 1605, lock = "stash_dock_cage", area = "Dock warehouse", lootTable = "tool_cabinet" },
 }
 
 local Greybox = {}
@@ -631,7 +638,7 @@ function Greybox.build(): Built
 		local pos = world(s.x, s.y)
 		local spot: LootSpot = {
 			cframe = CFrame.new(pos.X, 1.2, pos.Z),
-			lootTable = "lab",
+			lootTable = s.lootTable,
 			kind = "crate",
 			area = s.area,
 			lock = s.lock,
