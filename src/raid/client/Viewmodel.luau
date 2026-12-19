@@ -192,9 +192,9 @@ local function armLook(): ArmLook
 	}
 end
 
--- Sleeve fabric: a seamless tile on the four long faces, about 1.6 studs per
+-- Sleeve fabric: a seamless tile on the four long faces, about 0.7 studs per
 -- repeat so the pattern stays sharp up close.
-local SLEEVE_TILE_STUDS = 1.6
+local SLEEVE_TILE_STUDS = 0.7
 local function sleeveTexture(part: BasePart, tile: string)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
