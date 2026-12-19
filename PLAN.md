@@ -56,7 +56,7 @@ Later maps only after Halvard is polished.
 
 ## 6. Weapons and ammo
 
-Six original weapons at launch, each with its own model and sound:
+A large roster is the goal (many guns per class, added in batches). The first batch is six original weapons, each with its own model and sound:
 
 | Type | Name (working) | Notes |
 |---|---|---|
@@ -67,7 +67,8 @@ Six original weapons at launch, each with its own model and sound:
 | DMR | **SR-308 Longrun** | 7.62 mm semi-auto |
 | Sniper | **B-338 Ridge** | .338 bolt action |
 
-- **Mods**: optics (red dot, 2×, 4×, 8×), grips, stocks, muzzle (suppressor, compensator), magazines of different sizes. Mods change recoil, ergonomics, ADS speed, weight and loudness.
+- **Mods are a part tree** (genre depth, data-driven): every gun is built from parts (barrel, gas block, handguard, pistol grip, stock, buttpad, charging handle, mounts, optics, muzzle devices, foregrips, rail pieces, tactical devices). Each part fills a slot and can add its own slots (a long handguard adds more rails, a riser adds an optic slot, a scope adds a piggyback dot). Each part says which guns, platforms or parent parts it fits, and some conflict with others, so many attachments only fit some guns. Required parts (barrel, handguard...) must be present to fire. Parts change recoil, ergonomics, ADS speed, accuracy, velocity, weight and loudness. Adding a gun or a part is a data entry (see docs/phase4/contracts.md, "Mod tree"). First batch: 50 parts; many more come with each new gun batch.
+- **More guns** arrive in later batches (more pistols, SMGs, rifles, DMRs, shotguns, snipers, LMGs), each with its own parts and some cross-platform parts.
 - **Ammo**: 2–4 types per caliber with damage, penetration, armor damage and speed. Example 5.56: soft-point (high flesh damage, low pen), FMJ (middle), AP (high pen, low flesh damage).
 - **Magazines** are real items: load rounds by hand in the inventory (takes time), and a mag can hold mixed ammo in order.
 - Hits: server-side raycast validation with lag compensation (rewind player hitboxes to shot time, check distance, line of sight, fire rate and ammo).
@@ -103,7 +104,7 @@ Six original weapons at launch, each with its own model and sound:
 ## 11. Camera, feel, audio and UI
 
 - **First person only** (Eren, 2026-12-19). No third-person mode.
-- Characters are standard **R15 Roblox avatars** (players, Drifters, boss); gear (vests, helmets, rigs, backpacks) is worn on top as accessories. Everything else (guns, map, lighting, sound) aims for a realistic look. Guns get properly modeled original meshes in Phase 4 (preview one first).
+- Characters are **R15 in-game operators**, not the player's Roblox avatar: everyone plays a plain operator built from a fixed HumanoidDescription. On first join the player picks one of a few basic operator presets (saved in the profile). **Cosmetics** (outfits, headwear, patches) are bought for looks only, never stats, and can have level or quest requirements (later phase; details to discuss). Players, Drifters and the boss all use R15; gear (vests, helmets, rigs, backpacks) is worn on top as accessories. Everything else (guns, map, lighting, sound) aims for a realistic look. Guns get properly modeled original meshes in Phase 4 (preview one first).
 - When publishing: Game Settings → Avatar → R15 only.
 - Weapon sway (mouse and movement), procedural recoil pattern plus random spread, inertia from weight, leaning (Q/E).
 - 3D sounds with distance falloff and simple occlusion (muffled through walls), surface-based footsteps, distinct indoor/outdoor gunshot tails.

@@ -25,6 +25,9 @@ export type MovementState = {
 	stamina: number,
 	weight: number,
 	weightLimit: number,
+	-- Phase 4: server-confirmed stance and lean (-1 left, 0, 1 right).
+	stance: Types.Stance?,
+	lean: number?,
 }
 
 type InventoryLike = {
@@ -58,6 +61,9 @@ local staminaFill: Frame
 local quickBar: Frame
 local quickCells: { [string]: { frame: Frame, name: TextLabel } } = {}
 local indicatorLayer: Frame
+local fireModeText: TextLabel
+local malfunctionText: TextLabel
+local fireModeToken = 0
 
 local lastSignature = ""
 local showUntil = 0
@@ -201,6 +207,59 @@ function StatusHud.mount(gui: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}) :: Frame
+
+	fireModeText = Theme.label("", 15, {
+		Name = "FireMode",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -32, 1, -56),
+		Size = UDim2.fromOffset(200, 20),
+		FontFace = Theme.FontBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Theme.Colors.Accent,
+		TextTransparency = 1,
+		Parent = gui,
+	})
+	malfunctionText = Theme.label("", 16, {
+		Name = "Malfunction",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.6),
+		Size = UDim2.fromOffset(320, 22),
+		FontFace = Theme.FontBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Theme.Colors.Bad,
+		Visible = false,
+		Parent = gui,
+	})
+end
+
+local FIRE_MODE_TEXT: { [string]: string } = {
+	semi = "SEMI",
+	auto = "AUTO",
+	bolt = "BOLT",
+	pump = "PUMP",
+}
+
+-- Flash the selected fire mode briefly (bottom right).
+function StatusHud.flashFireMode(mode: Types.FireMode)
+	fireModeText.Text = FIRE_MODE_TEXT[mode] or string.upper(mode)
+	fireModeText.TextTransparency = 0
+	fireModeToken += 1
+	local token = fireModeToken
+	task.delay(1.2, function()
+		if token == fireModeToken then
+			TweenService:Create(fireModeText, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+		end
+	end)
+end
+
+-- Shown while the equipped weapon has a misfeed or jam.
+function StatusHud.setMalfunction(kind: Types.Malfunction?)
+	if kind == nil then
+		malfunctionText.Visible = false
+		return
+	end
+	malfunctionText.Text = if kind == "jam" then "JAM — press V" else "MISFEED — press V"
+	malfunctionText.Visible = true
 end
 
 function StatusHud.setHealth(snap: HealthView.Snapshot)
@@ -358,6 +417,8 @@ function StatusHud.clear()
 	end
 	effectActive = false
 	inventoryOpen = false
+	malfunctionText.Visible = false
+	fireModeText.TextTransparency = 1
 end
 
 return StatusHud

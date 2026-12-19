@@ -16,7 +16,10 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
+local AssetRig = require(ServerScriptService.Common.AssetRig)
 local MagLoading = require(ServerScriptService.Common.MagLoading)
+local ModOps = require(ServerScriptService.Common.ModOps)
+local Operator = require(ServerScriptService.Common.Operator)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local Combat = require(script.Parent.Combat)
@@ -144,7 +147,8 @@ local function spawnCharacter(player: Player)
 	if state == nil then
 		return
 	end
-	player:LoadCharacter()
+	-- Everyone plays the same plain operator, never their Roblox avatar.
+	player:LoadCharacterWithHumanoidDescription(Operator.description(nil))
 	local character = player.Character
 	if character == nil then
 		return
@@ -191,6 +195,15 @@ local function spawnCharacter(player: Player)
 	end
 end
 
+-- Magazine and ammo for each primary the Studio test kit can hand out.
+local STUDIO_PRIMARY_KIT: { [string]: { mag: string, ammo: string } } = {
+	ar556_sentry = { mag = "mag_ar_30", ammo = "ammo_556_fmj" },
+	k45_bramble = { mag = "mag_k45_25", ammo = "ammo_45_fmj" },
+	m12_harrow = { mag = "mag_m12_tube", ammo = "ammo_12_buck" },
+	sr308_longrun = { mag = "mag_sr308_20", ammo = "ammo_308_fmj" },
+	b338_ridge = { mag = "mag_b338_5", ammo = "ammo_338_fmj" },
+}
+
 -- Studio only: an empty loadout gets a test kit so the raid place can be tested on its own.
 local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	if not RunService:IsStudio() or data.loadout.primary ~= nil then
@@ -204,8 +217,13 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		Magazine.push(mag, ammoId, Magazine.capacity(mag))
 		return mag
 	end
-	local rifle = item("ar556_sentry")
-	rifle.mag = loadedMag("mag_ar_30", "ammo_556_fmj")
+	-- A StudioPrimary attribute on Workspace overrides Config, so guns can be
+	-- swapped between play tests without a rebuild.
+	local override = workspace:GetAttribute("StudioPrimary")
+	local primaryId = if type(override) == "string" then override else Config.Debug.StudioPrimary
+	local kit = STUDIO_PRIMARY_KIT[primaryId] or STUDIO_PRIMARY_KIT.ar556_sentry
+	local rifle = item(if STUDIO_PRIMARY_KIT[primaryId] then primaryId else "ar556_sentry")
+	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
 	local pistol = item("p9_warden")
@@ -222,7 +240,7 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	Grid.autoPlace(rigGrid, loadedMag("mag_ar_20", "ammo_556_sp"))
 	Grid.autoPlace(rigGrid, loadedMag("mag_p9_15", "ammo_9mm_hp"))
 	Grid.autoPlace(rigGrid, item("mag_ar_30")) -- empty, to try loading by hand
-	Grid.autoPlace(data.loadout.pockets, item("ammo_556_fmj", 60))
+	Grid.autoPlace(data.loadout.pockets, item(kit.ammo, 60))
 	Grid.autoPlace(data.loadout.pockets, item("bandage"))
 	Grid.autoPlace(data.loadout.pockets, item("tourniquet"))
 	Grid.autoPlace(data.loadout.pockets, item("splint"))
@@ -231,7 +249,46 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		for _, id in { "medkit_field", "painkillers", "surgery_kit", "water_bottle", "energy_bar" } do
 			Grid.autoPlace(pack.contents, item(id))
 		end
+		-- Spare parts to try in the modding panel.
+		for _, id in { "optic_rd_pip", "optic_holo_box", "optic_4x_tube" } do
+			Grid.autoPlace(pack.contents, item(id))
+		end
 	end
+end
+
+-- Studio only: K on the client swaps the test-kit primary for the next gun,
+-- loaded, so every gun can be tried in one play test.
+local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
+if RunService:IsStudio() then
+	local cycle = Instance.new("RemoteEvent")
+	cycle.Name = "StudioCyclePrimary"
+	cycle.Parent = ReplicatedStorage
+	cycle.OnServerEvent:Connect(function(player: Player)
+		local data = PlayerData.get(player)
+		if data == nil then
+			return
+		end
+		local current = if data.loadout.primary then data.loadout.primary.defId else ""
+		local nextId = STUDIO_PRIMARY_ORDER[1]
+		for i, id in STUDIO_PRIMARY_ORDER do
+			if id == current then
+				nextId = STUDIO_PRIMARY_ORDER[i % #STUDIO_PRIMARY_ORDER + 1]
+				break
+			end
+		end
+		local kit = STUDIO_PRIMARY_KIT[nextId]
+		local rifle = PlayerData.createItem(player, nextId, nil, false)
+		local mag = PlayerData.createItem(player, kit.mag, nil, false)
+		Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
+		rifle.mag = mag
+		rifle.chambered = Magazine.pop(mag)
+		data.loadout.primary = rifle
+		local pockets = data.loadout.pockets
+		Grid.autoPlace(pockets, PlayerData.createItem(player, kit.ammo, 30, false))
+		pushInventory(player)
+		Combat.equip(player, "primary")
+		print(`[Greyline] Studio: primary is now {nextId}`)
+	end)
 end
 
 PlayerData.onLoaded(function(player, data)
@@ -253,6 +310,7 @@ PlayerData.onReleasing(function(player, data)
 	end
 end)
 
+AssetRig.start()
 PlayerData.start()
 
 Combat.start(function(player)
@@ -279,6 +337,15 @@ MagLoading.start({
 		local state = RaidPlayers.get(player)
 		return state ~= nil and state.alive and not state.finished
 	end,
+})
+ModOps.start(pushInventory, {
+	ids = IDS,
+	canAct = function(player)
+		local state = RaidPlayers.get(player)
+		return state ~= nil and state.alive and not state.finished
+	end,
+	weaponBusy = Combat.weaponBusy,
+	onChanged = Combat.refresh,
 })
 Movement.start()
 

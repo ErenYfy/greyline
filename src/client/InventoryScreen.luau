@@ -4,8 +4,8 @@
 -- the server decides and pushes back the new state.
 --
 -- Drag an item to move it, press R while dragging to rotate, double-click to
--- quick-move it to the other side. Right-click an item for Use / Unload /
--- Bind / Inspect. Drag ammo onto a magazine to load it, drag a medical item
+-- quick-move it to the other side (a weapon opens the mod panel instead).
+-- Right-click an item for Use / Unload / Modify / Bind / Inspect. Drag ammo onto a magazine to load it, drag a medical item
 -- onto a body part to apply it. Hover an item and press 4-9 to bind it to a
 -- quick slot.
 --
@@ -17,12 +17,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local BodyFigure = require(script.Parent.BodyFigure)
 local HealthView = require(script.Parent.HealthView)
 local ItemInfo = require(script.Parent.ItemInfo)
+local ModPanel = require(script.Parent.ModPanel)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 
@@ -346,7 +349,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		Parent = root,
 	})
 	local hint = Theme.label(
-		"Drag to move  ·  R rotate  ·  Double-click quick-move  ·  Right-click actions  ·  Hover + 4-9 bind  ·  Drag ammo onto a mag to load",
+		"Drag to move  ·  R rotate  ·  Double-click quick-move (weapon: modify)  ·  Right-click actions  ·  Hover + 4-9 bind  ·  Drag ammo onto a mag to load, a mod onto a weapon to fit it",
 		12,
 		{
 			Position = UDim2.new(0, 24, 1, -32),
@@ -472,6 +475,12 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	local search: { id: string, revealed: number, total: number }? = nil
 	local searchLabel: TextLabel? = nil
 	local shimmers: { TextLabel } = {}
+	-- Set once the mod panel exists (it needs the tile helpers below).
+	local modPanel: ModPanel.ModPanel? = nil
+
+	local function isModSource(fromId: string): boolean
+		return string.sub(fromId, 1, 4) == "mod:"
+	end
 
 	local function mouse(): Vector2
 		return UserInputService:GetMouseLocation()
@@ -508,6 +517,39 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		if p ~= nil then
 			p:Destroy()
 			popup = nil
+		end
+	end
+
+	-- Take a fitted mod off into the first free place (stash first, then gear).
+	local function detachToFree(weaponUid: string, slot: string, mod: ItemInstance)
+		local view = inventory
+		if view == nil then
+			return
+		end
+		local ordered: { ContainerView } = {}
+		for _, c in view.containers do
+			if c.id == "stash" then
+				table.insert(ordered, 1, c)
+			else
+				table.insert(ordered, c)
+			end
+		end
+		for _, c in ordered do
+			local place = Grid.findSpace(c.grid, mod.defId)
+			if place ~= nil then
+				request("DetachMod", weaponUid, slot, c.id, place.x, place.y, place.rotated)
+				return
+			end
+		end
+		Toast.show("No free space for that mod.", 3)
+	end
+
+	local function openModPanel(item: ItemInstance)
+		local panel = modPanel
+		if panel ~= nil then
+			closePopup()
+			tooltip.Visible = false
+			panel:open(item)
 		end
 	end
 
@@ -698,7 +740,27 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			return
 		end
 		local entries: { MenuEntry } = {}
-		local carried = fromId ~= "stash" and string.sub(fromId, 1, 6) ~= "world:"
+		local fitted = isModSource(fromId)
+		local carried = fromId ~= "stash" and string.sub(fromId, 1, 6) ~= "world:" and not fitted
+		if fitted then
+			local weaponUid, slot = ModPanel.parseSource(fromId)
+			if weaponUid ~= nil and slot ~= nil then
+				table.insert(entries, {
+					text = "Remove",
+					run = function()
+						detachToFree(weaponUid, slot, item)
+					end,
+				})
+			end
+		end
+		if def.category == "Weapon" and string.sub(fromId, 1, 6) ~= "world:" then
+			table.insert(entries, {
+				text = "Modify",
+				run = function()
+					openModPanel(item)
+				end,
+			})
+		end
 		if health ~= nil and carried then
 			if def.category == "Food" or def.category == "Drink" then
 				table.insert(entries, {
@@ -806,7 +868,17 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		local now = os.clock()
 		if lastClick.uid == item.uid and now - lastClick.time < DOUBLE_CLICK then
 			lastClick.uid = ""
-			request("QuickMove", item.uid, fromId)
+			local def = Items.get(item.defId)
+			if isModSource(fromId) then
+				local weaponUid, slot = ModPanel.parseSource(fromId)
+				if weaponUid ~= nil and slot ~= nil then
+					detachToFree(weaponUid, slot, item)
+				end
+			elseif def ~= nil and def.category == "Weapon" and string.sub(fromId, 1, 6) ~= "world:" then
+				openModPanel(item)
+			else
+				request("QuickMove", item.uid, fromId)
+			end
 			return
 		end
 		lastClick.uid = item.uid
@@ -835,6 +907,12 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		}
 		button.BackgroundTransparency = 0.7
 		tooltip.Visible = false
+		-- Show which slots of the open weapon this part could go in.
+		local panel = modPanel
+		local itemDef = Items.get(item.defId)
+		if panel ~= nil and panel:isOpen() and itemDef ~= nil and itemDef.category == "Mod" then
+			panel:highlight(item)
+		end
 	end
 
 	local function hookTile(t: TextButton, item: ItemInstance, fromId: string, rotated: boolean)
@@ -985,6 +1063,47 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		table.insert(targets, { id = slotId, frame = box, isGrid = false })
 	end
 
+	modPanel = ModPanel.new(root, {
+		makeTile = function(item: ItemInstance, width: number, height: number): TextButton
+			return tile(item, width, height, nil)
+		end,
+		hookTile = function(t: TextButton, item: ItemInstance, fromId: string)
+			hookTile(t, item, fromId, false)
+		end,
+		onClose = function() end,
+	})
+	do
+		local panel = modPanel :: ModPanel.ModPanel
+		panel.root.Position = UDim2.new(0.5, 16, 0, TOP)
+		panel.root.Size = UDim2.new(0.5, -40, 1, -TOP - 90)
+	end
+
+	-- The latest copy of an item by uid (equipment slots, own grids, side grid).
+	local function findItem(uid: string): ItemInstance?
+		local view = inventory
+		if view ~= nil then
+			for _, item in view.slots do
+				if item.uid == uid then
+					return item
+				end
+			end
+			for _, c in view.containers do
+				local entry = c.grid.entries[uid]
+				if entry ~= nil then
+					return entry.item
+				end
+			end
+		end
+		local side = sideView
+		if side ~= nil then
+			local entry = side.grid.entries[uid]
+			if entry ~= nil then
+				return entry.item
+			end
+		end
+		return nil
+	end
+
 	local function render()
 		table.clear(targets)
 		table.clear(tiles)
@@ -1053,6 +1172,13 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 				{ Size = UDim2.fromOffset(300, 16), TextColor3 = Theme.Colors.TextDim, Parent = right }
 			)
 		end
+
+		-- Redraw the mod panel with the weapon's latest state (its tiles were cleared).
+		local panel = modPanel
+		local open = if panel then panel:weapon() else nil
+		if panel ~= nil and open ~= nil then
+			panel:refresh(findItem(open.uid))
+		end
 	end
 
 	local function endDrag()
@@ -1064,6 +1190,83 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		d.ghost:Destroy()
 		local m = mouse()
 		local def = Items.get(d.item.defId)
+		local panel = modPanel
+		if panel ~= nil then
+			panel:highlight(nil)
+		end
+		local topLeft = m - d.grab
+
+		-- A fitted mod dragged off its weapon: into a grid spot, else the first free place.
+		if isModSource(d.fromId) then
+			local weaponUid, slot = ModPanel.parseSource(d.fromId)
+			if weaponUid == nil or slot == nil then
+				render()
+				return
+			end
+			if panel ~= nil and panel:contains(m) then
+				render()
+				return
+			end
+			for _, target in targets do
+				if target.isGrid and inside(target.frame, m) then
+					local pos = target.frame.AbsolutePosition
+					request(
+						"DetachMod",
+						weaponUid,
+						slot,
+						target.id,
+						math.max(0, math.round((topLeft.X - pos.X) / CELL)),
+						math.max(0, math.round((topLeft.Y - pos.Y) / CELL)),
+						d.rotated
+					)
+					return
+				end
+			end
+			detachToFree(weaponUid, slot, d.item)
+			render()
+			return
+		end
+
+		-- A part dropped on the mod panel (on a slot, or anywhere: the first slot
+		-- that takes it) or on a weapon tile (the first slot that takes it).
+		if def ~= nil and def.category == "Mod" then
+			local weapon: ItemInstance? = nil
+			local path: string? = nil
+			if panel ~= nil and panel:contains(m) then
+				weapon = panel:weapon()
+				path = panel:slotAt(m)
+			else
+				for _, ref in tiles do
+					if ref.item.uid ~= d.item.uid and inside(ref.frame, m) then
+						local targetDef = Items.get(ref.item.defId)
+						if targetDef ~= nil and targetDef.category == "Weapon" then
+							weapon = ref.item
+						end
+						break
+					end
+				end
+			end
+			if weapon ~= nil then
+				path = path or WeaponMods.findSlotFor(weapon, d.item)
+				if path == nil then
+					Toast.show("That part has no free slot on this weapon.", 3)
+				else
+					local ok, reason = WeaponMods.canAttachItem(weapon, path, d.item)
+					if not ok then
+						Toast.show(`Doesn't fit: {reason or "wrong slot"}.`, 3)
+					else
+						request("AttachMod", d.item.uid, d.fromId, weapon.uid, path)
+					end
+				end
+				render()
+				return
+			end
+		end
+		-- Anything else dropped on the open panel stays where it was.
+		if panel ~= nil and panel:contains(m) then
+			render()
+			return
+		end
 
 		-- Medical, food or drink dropped on the body figure.
 		if def ~= nil and healthCol.Visible then
@@ -1101,7 +1304,6 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			end
 		end
 
-		local topLeft = m - d.grab
 		for _, target in targets do
 			if inside(target.frame, m) then
 				if target.isGrid then
@@ -1183,7 +1385,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		local h = hovered
 		if key ~= nil and d == nil and h ~= nil then
 			local fromId = h.fromId
-			if fromId ~= "stash" and string.sub(fromId, 1, 6) ~= "world:" then
+			if fromId ~= "stash" and string.sub(fromId, 1, 6) ~= "world:" and not isModSource(fromId) then
 				request("SetQuickSlot", key, h.item.uid)
 			end
 		end
@@ -1252,6 +1454,10 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			closePopup()
 			setPending(nil)
 			hovered = nil
+			local panel = modPanel
+			if panel ~= nil then
+				panel:close()
+			end
 		end
 		tooltip.Visible = false
 	end

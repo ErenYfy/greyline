@@ -1,19 +1,30 @@
 --!strict
 -- Server-authoritative shooting. The client sends where it fired from and in
--- which direction; the server checks the weapon, chamber, fire rate and origin,
--- then does the raycast and applies the hit itself.
+-- which direction; the server checks the weapon, chamber, fire mode, rate,
+-- condition and origin, applies spread, and flies the round as a projectile
+-- (gravity, drag, travel time) itself.
 --
 -- A weapon fires its chambered round; the next round is then fed from the
 -- magazine. Reloading swaps in the fullest compatible magazine the player
 -- carries (rig, then pockets, then backpack). An empty chamber costs extra
 -- time to rack.
--- Shotgun shells fire several pellets (Ammo.pellets), each its own ray and hit.
+-- Shotgun shells fire several pellets (Ammo.pellets), each its own projectile.
 -- Weapons with a fixed internal magazine (the M12's tube) never swap magazines:
 -- reloading loads carried shells one at a time and firing interrupts it.
--- Lag compensation (rewinding targets to the shooter's view) comes in Phase 4.
+--
+-- Projectiles: a Heartbeat loop steps every live round with Projectile.step
+-- and tests each segment two ways. The world and NPCs: a raycast that excludes
+-- the shooter and EVERY player character. Players: their hitboxes rewound by
+-- the shooter's ping (HitboxHistory). Players are only ever tested the second
+-- way, so one round can't hit a player twice. The nearer hit wins.
+--
+-- Condition: each shot wears the weapon and heats it (WeaponCondition); heat
+-- cools over time and slows the fire rate; a malfunction blocks the trigger
+-- until FixMalfunction (a timed action under the ItemUse lock).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
@@ -22,36 +33,55 @@ local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Projectile = require(ReplicatedStorage.Shared.Projectile) :: any
+local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
+local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Inventory = require(ServerScriptService.Common.Inventory)
+local ItemUse = require(ServerScriptService.Common.ItemUse)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
+local HitboxHistory = require(script.Parent.HitboxHistory)
+local Movement = require(script.Parent.Movement)
+local RaidHealth = require(script.Parent.RaidHealth)
 local RaidPlayers = require(script.Parent.RaidPlayers)
+local Vec = require(script.Parent.Vec)
 local Noise = require(script.Parent.AI.Noise)
 
 type ItemInstance = Types.ItemInstance
 type GridState = Types.GridState
+type Handling = Types.Handling
 type ProfileData = PlayerData.ProfileData
 
 local MAX_ORIGIN_OFFSET = 7 -- studs between the claimed muzzle origin and the server's head position
 local RATE_TOLERANCE = 0.8 -- accept shots slightly faster than rpm for network jitter
-local MAX_PELLETS = 12 -- cap on rays (and ShotFired events) per shot
+local SEMI_MIN_INTERVAL = 0.07 -- fastest a semi-auto trigger can be pulled
+local MAX_PELLETS = 12 -- cap on projectiles (and ShotFired events) per shot
+local MAX_FLIGHT = 3 -- seconds a round may fly
+local DEFAULT_DRAG = 0.08
+local MOVING_SPEED = 2 -- studs/s of horizontal speed that counts as moving for spread
+local COOL_INTERVAL = 0.1
+local BUSY_AFTER_SHOT = 0.3 -- seconds after a shot the weapon counts as firing (ModOps)
 
-local pelletRng = Random.new()
+local FIRE_MODES: { string } = { "semi", "auto", "bolt", "pump" }
+local WEAPON_SLOTS: { Types.WeaponSlot } = { "primary", "holster" }
+
+local rng = Random.new()
 -- Players loading an internal magazine shell by shell; the token cancels a load.
 local shellLoads: { [Player]: number } = {}
 local shellToken = 0
+-- A malfunction being cleared: which weapon, and when the action ends.
+type Fixing = { uid: string, endsAt: number }
+local fixing: { [Player]: Fixing } = {}
+-- Rounded heat last sent in WeaponState, so cooling only pushes on change.
+local sentHeat: { [Player]: number } = {}
 
 local Combat = {}
 
 local onInventoryChanged: (Player) -> () = function(_player: Player) end
-
--- Written in parallel with this module; required on first use.
-local function raidHealth(): any
-	return require(script.Parent.RaidHealth) :: any
-end
 
 local function equippedItem(player: Player): (ItemInstance?, Weapons.WeaponStats?)
 	local state = RaidPlayers.get(player)
@@ -66,10 +96,45 @@ local function equippedItem(player: Player): (ItemInstance?, Weapons.WeaponStats
 	return item, Weapons.get(item.defId)
 end
 
+-- Handling over the weapon's whole part tree (recoil, ergonomics, velocity, loudness...).
+function Combat.handlingOf(item: ItemInstance): Handling
+	return WeaponMods.aggregate(item)
+end
+
+-- The weapon's selected fire mode, falling back to its first (default) mode.
+function Combat.fireModeOf(item: ItemInstance, stats: Weapons.WeaponStats): Types.FireMode
+	local modes = stats.fireModes
+	local selected = item.fireMode
+	if selected ~= nil and table.find(modes, selected) ~= nil then
+		return selected
+	end
+	if #modes > 0 then
+		return modes[1]
+	end
+	return if stats.fireMode == "auto" then "auto" else "semi"
+end
+
+-- Path of the first empty required slot, nil when the weapon is complete.
+local function missingPart(item: ItemInstance): string?
+	local _, missing = WeaponMods.isComplete(item)
+	return missing
+end
+
+local function roundTo(x: number, step: number): number
+	return math.floor(x / step + 0.5) * step
+end
+
+local function isFixing(player: Player): boolean
+	local f = fixing[player]
+	return f ~= nil and f.endsAt > os.clock() and ItemUse.busy(player)
+end
+
 function Combat.pushWeaponState(player: Player)
 	local state = RaidPlayers.get(player)
-	local item = equippedItem(player)
+	local item, stats = equippedItem(player)
 	local mag = if item then item.mag else nil
+	local heat = if item then roundTo(item.heat or 0, 0.05) else 0
+	sentHeat[player] = heat
 	Net.fireClient("WeaponState", player, {
 		equipped = if state then state.equipped else nil,
 		itemId = if item then item.defId else nil,
@@ -80,10 +145,114 @@ function Combat.pushWeaponState(player: Player)
 		-- Loading shells into a tube doesn't block the trigger: firing interrupts it.
 		reloading = state ~= nil and state.reloadingUntil > os.clock() and shellLoads[player] == nil,
 		loadingShells = shellLoads[player] ~= nil,
+		-- Phase 4.
+		weaponId = if item then item.defId else nil,
+		fireMode = if item and stats then Combat.fireModeOf(item, stats) else nil,
+		fireModes = if stats then stats.fireModes else nil,
+		malfunction = if item then item.malfunction else nil,
+		fixing = isFixing(player),
+		durability = if item then math.floor((item.durability or 100) + 0.5) else nil,
+		heat = heat,
+		-- Part tree flattened: slot path -> part id ("handguard/rail_bottom" = "grip_vert_post").
+		mods = if item then WeaponMods.flatten(item) else nil,
+		-- First empty required slot path; the weapon can't fire while set.
+		incomplete = if item and stats then missingPart(item) else nil,
+		handling = if item and stats then Combat.handlingOf(item) else nil,
 	})
 end
 
--- Visible stand-in weapon welded to the right hand (real models in Phase 4).
+local function noPhysics(part: BasePart)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.Anchored = false
+end
+
+local function weldTo(anchor: BasePart, part: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = anchor
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+local function findAttachment(root: Instance, name: string): Attachment?
+	local found = root:FindFirstChild(name, true)
+	return if found ~= nil and found:IsA("Attachment") then found :: Attachment else nil
+end
+
+-- Moves `model` so its attachment `from` lands on the world frame `target`.
+local function alignTo(model: Model, from: Attachment, target: CFrame)
+	model:PivotTo(target * from.WorldCFrame:Inverse() * model:GetPivot())
+end
+
+local function assetModel(folderName: string, id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild(folderName) else nil
+	local model = if folder then folder:FindFirstChild(id) else nil
+	return if model ~= nil and model:IsA("Model") then model :: Model else nil
+end
+
+-- The art model from Assets with its mods mounted, welded to the hand; nil
+-- when the weapon has no art yet (mods without art are skipped).
+local function assetVisual(item: ItemInstance, hand: BasePart): Model?
+	local source = assetModel("Weapons", item.defId)
+	if source == nil then
+		return nil
+	end
+	local model = source:Clone()
+	local handle = model.PrimaryPart or model:FindFirstChild("Handle")
+	if handle == nil or not handle:IsA("BasePart") then
+		model:Destroy()
+		return nil
+	end
+	model.Name = "WeaponVisual"
+	local handGrip = findAttachment(hand, "RightGripAttachment")
+	local target = if handGrip then handGrip.WorldCFrame else hand.CFrame * CFrame.new(0, -0.2, 0)
+	local grip = findAttachment(model, "RightGrip")
+	if grip ~= nil then
+		alignTo(model, grip, target)
+	else
+		model:PivotTo(target)
+	end
+	-- Parts with art, down the tree: each snaps onto Mount_<slot> of the model
+	-- it hangs on (its parent part's art, else the gun's own model).
+	local function mountParts(node: ItemInstance, host: Model)
+		for name, part in node.mods or {} do
+			local partSource = assetModel("Mods", part.defId)
+			local mount = findAttachment(host, `Mount_{name}`)
+			local nextHost = host
+			if partSource ~= nil and mount ~= nil then
+				local partModel = partSource:Clone()
+				local partMount = findAttachment(partModel, "Mount")
+				if partMount ~= nil then
+					alignTo(partModel, partMount, mount.WorldCFrame)
+				else
+					partModel:PivotTo(mount.WorldCFrame)
+				end
+				partModel.Parent = model
+				nextHost = partModel
+			end
+			mountParts(part, nextHost)
+		end
+	end
+	mountParts(item, model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local part = d :: BasePart
+			noPhysics(part)
+			if part ~= handle then
+				weldTo(handle :: BasePart, part)
+			end
+		end
+	end
+	noPhysics(handle :: BasePart)
+	weldTo(hand, handle :: BasePart)
+	return model
+end
+
+-- The weapon on the character's right hand: the art model (with mods) when
+-- Assets has it, else a plain stand-in block.
 local function updateVisual(player: Player)
 	local character = player.Character
 	if character == nil then
@@ -98,6 +267,11 @@ local function updateVisual(player: Player)
 	if item == nil or hand == nil then
 		return
 	end
+	local art = assetVisual(item, hand)
+	if art ~= nil then
+		art.Parent = character
+		return
+	end
 	local def = Items.get(item.defId)
 	local isLong = def ~= nil and def.slot == "primary"
 	local p = Instance.new("Part")
@@ -105,15 +279,19 @@ local function updateVisual(player: Player)
 	p.Size = if isLong then Vector3.new(0.35, 0.6, 3.4) else Vector3.new(0.3, 0.55, 1.1)
 	p.Color = Color3.fromRGB(38, 40, 38)
 	p.Material = Enum.Material.Metal
-	p.CanCollide = false
-	p.CanQuery = false
-	p.Massless = true
+	noPhysics(p)
 	p.CFrame = hand.CFrame * CFrame.new(0, -0.2, -p.Size.Z / 2 + 0.4)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = hand
-	weld.Part1 = p
-	weld.Parent = p
+	weldTo(hand, p)
 	p.Parent = character
+end
+
+local function cancelFix(player: Player)
+	if fixing[player] ~= nil then
+		if isFixing(player) then
+			ItemUse.cancel(player)
+		end
+		fixing[player] = nil
+	end
 end
 
 function Combat.equip(player: Player, slot: ("primary" | "holster")?)
@@ -124,6 +302,7 @@ function Combat.equip(player: Player, slot: ("primary" | "holster")?)
 	state.equipped = slot
 	state.reloadingUntil = 0
 	shellLoads[player] = nil
+	cancelFix(player)
 	updateVisual(player)
 	Combat.pushWeaponState(player)
 end
@@ -148,61 +327,215 @@ local function scatter(direction: Vector3, degrees: number): Vector3
 	if degrees <= 0 then
 		return direction.Unit
 	end
-	local radius = math.tan(math.rad(degrees)) * math.sqrt(pelletRng:NextNumber())
-	local angle = pelletRng:NextNumber() * math.pi * 2
+	local radius = math.tan(math.rad(degrees)) * math.sqrt(rng:NextNumber())
+	local angle = rng:NextNumber() * math.pi * 2
 	local frame = CFrame.lookAt(Vector3.zero, direction.Unit)
 	local right = frame.RightVector * (math.cos(angle) * radius)
 	local up = frame.UpVector * (math.sin(angle) * radius)
 	return (frame.LookVector + right + up).Unit
 end
 
-export type TraceHit = { model: Model, hitbox: string, position: Vector3 }
+-- Projectiles ----------------------------------------------------------------
 
--- Casts every pellet of one round from `origin` along `direction`, applies the
--- hits and tells all clients. `shooterId` is the shooter's UserId (0 for AI).
--- Hits on player characters go through RaidHealth.applyBulletHit, everything
--- else with a Humanoid through RaidHealth.applyNpcHit. Returns what was hit.
-function Combat.traceShot(
+export type ShotInfo = {
+	shooter: number,
+	weaponId: string,
+	ammoId: string,
+	origin: Vector3,
+	velocity: Vector3,
+	drag: number,
+	suppressed: boolean,
+	tracer: boolean,
+	id: number,
+}
+
+-- One raycast filter shared by the pellets of a round: the caller's excludes
+-- plus every player character (players are hit through HitboxHistory only).
+type Filter = { params: RaycastParams, base: { Instance }, version: number }
+
+type Flight = {
+	id: number,
+	shot: any, -- Projectile.Shot, in Projectile's vector representation (see Vec)
+	shooter: Player?,
+	ammoId: string,
+	origin: Vector3,
+	filter: Filter,
+	attacker: any,
+	rewind: number,
+	travelled: number,
+	maxDistance: number,
+	expires: number,
+}
+
+local flights: { Flight } = {}
+local nextShotId = 0
+
+local function newFilter(params: RaycastParams): Filter
+	local base: { Instance } = {}
+	if params.FilterType == Enum.RaycastFilterType.Exclude then
+		base = table.clone(params.FilterDescendantsInstances)
+	end
+	local own = RaycastParams.new()
+	own.FilterType = Enum.RaycastFilterType.Exclude
+	own.IgnoreWater = params.IgnoreWater
+	own.CollisionGroup = params.CollisionGroup
+	return { params = own, base = base, version = -1 }
+end
+
+local function refreshFilter(filter: Filter)
+	local version = HitboxHistory.version()
+	if filter.version == version then
+		return
+	end
+	filter.version = version
+	local list = table.clone(filter.base)
+	for _, character in HitboxHistory.characters() do
+		table.insert(list, character)
+	end
+	filter.params.FilterDescendantsInstances = list
+end
+
+local function hitPlayer(f: Flight, hit: HitboxHistory.PlayerHit, direction: Vector3)
+	RaidHealth.applyBulletHit(hit.player, hit.hitbox, f.ammoId, f.origin, hit.position)
+	Net.fireAll("BulletImpact", hit.position, -direction, "Flesh", true)
+end
+
+local function hitWorld(f: Flight, result: RaycastResult)
+	local part = result.Instance
+	local model = part:FindFirstAncestorOfClass("Model")
+	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+	local hitCharacter = false
+	if model ~= nil and humanoid ~= nil and humanoid.Health > 0 then
+		hitCharacter = true
+		RaidHealth.applyNpcHit(model, hitboxName(part), f.ammoId, f.origin, result.Position, f.attacker)
+	end
+	local material = if hitCharacter then "Flesh" else result.Material.Name
+	Net.fireAll("BulletImpact", result.Position, result.Normal, material, hitCharacter)
+end
+
+-- Advances one round by dt. True when it is finished (hit, out of range or time).
+local function stepFlight(f: Flight, dt: number, now: number): boolean
+	local rawA, rawB = Projectile.step(f.shot, dt)
+	local a = Vec.from(rawA)
+	local b = Vec.from(rawB)
+	local segment = b - a
+	local length = segment.Magnitude
+	local remaining = f.maxDistance - f.travelled
+	local last = now >= f.expires
+	if length > remaining then
+		b = a + segment * (remaining / length)
+		segment = b - a
+		length = remaining
+		last = true
+	end
+	f.travelled += length
+	if length <= 1e-4 then
+		return last
+	end
+	refreshFilter(f.filter)
+	local world = Workspace:Raycast(a, segment, f.filter.params)
+	local worldT = if world then (world.Position - a).Magnitude / length else math.huge
+	local playerHit = HitboxHistory.segmentHit(a, b, now - f.rewind, f.shooter)
+	if playerHit ~= nil and playerHit.t <= worldT then
+		hitPlayer(f, playerHit, segment.Unit)
+		return true
+	end
+	if world ~= nil then
+		hitWorld(f, world)
+		return true
+	end
+	return last
+end
+
+local function stepAll(dt: number)
+	if #flights == 0 then
+		return
+	end
+	local now = os.clock()
+	local i = 1
+	while i <= #flights do
+		local f = flights[i]
+		local ok, result = pcall(stepFlight, f, dt, now)
+		if not ok then
+			warn(`[Combat] projectile {f.id} failed: {result}`)
+		end
+		if not ok or result then
+			flights[i] = flights[#flights]
+			flights[#flights] = nil
+		else
+			i += 1
+		end
+	end
+end
+
+-- Fires one round (every pellet of it) from `origin` along `direction` as
+-- projectiles, and tells every client (ShotFired). `shooterId` is the
+-- shooter's UserId (0 for AI); `direction` already includes aim error/spread.
+-- `handling` (nil for AI) scales muzzle velocity and marks suppressed shots.
+-- `params` excludes the shooter (any extra excludes are kept). Hits on players
+-- go through RaidHealth.applyBulletHit (targets rewound by the shooter's
+-- ping), other humanoids through RaidHealth.applyNpcHit with `attacker`.
+-- Returns the ShotFired ids.
+function Combat.fireRound(
 	shooterId: number,
 	origin: Vector3,
 	direction: Vector3,
 	ammoId: string,
 	stats: Weapons.WeaponStats,
+	handling: Handling?,
 	params: RaycastParams,
 	attacker: any
-): { TraceHit }
+): { number }
+	local ids: { number } = {}
 	local ammo = Ammo.get(ammoId)
-	local hits: { TraceHit } = {}
-	if ammo == nil then
-		return hits
+	if ammo == nil or direction.Magnitude < 1e-3 then
+		return ids
 	end
+	local shooter = if shooterId ~= 0 then Players:GetPlayerByUserId(shooterId) else nil
+	local rewind = HitboxHistory.rewindFor(shooter)
+	local speed = ammo.velocity * (if handling then handling.velocity else 1)
+	local drag = ammo.drag or DEFAULT_DRAG
+	local suppressed = handling ~= nil and handling.suppressed
+	local filter = newFilter(params)
 	local pellets = math.min(Ammo.pelletCount(ammo), MAX_PELLETS)
 	local cone = if pellets > 1 then stats.pelletSpread or 0 else 0
+	local now = os.clock()
 	for _ = 1, pellets do
 		local dir = scatter(direction, cone)
-		local result = Workspace:Raycast(origin, dir * stats.range, params)
-		local hitPos = if result then result.Position else origin + dir * stats.range
-		local hitCharacter: Model? = nil
-		if result ~= nil then
-			local part = result.Instance
-			local model = part:FindFirstAncestorOfClass("Model")
-			local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-			if model ~= nil and humanoid ~= nil and humanoid.Health > 0 then
-				hitCharacter = model
-				local hitbox = hitboxName(part)
-				local victim = Players:GetPlayerFromCharacter(model)
-				if victim ~= nil then
-					raidHealth().applyBulletHit(victim, hitbox, ammoId, origin, result.Position)
-				else
-					raidHealth().applyNpcHit(model, hitbox, ammoId, origin, result.Position, attacker)
-				end
-				table.insert(hits, { model = model, hitbox = hitbox, position = result.Position })
-			end
-		end
-		Net.fireAll("ShotFired", shooterId, origin, hitPos, hitCharacter ~= nil)
+		local velocity = dir * speed
+		nextShotId += 1
+		local flight: Flight = {
+			id = nextShotId,
+			shot = { position = Vec.to(origin), velocity = Vec.to(velocity), time = 0, drag = drag },
+			shooter = shooter,
+			ammoId = ammoId,
+			origin = origin,
+			filter = filter,
+			attacker = attacker,
+			rewind = rewind,
+			travelled = 0,
+			maxDistance = stats.range,
+			expires = now + MAX_FLIGHT,
+		}
+		table.insert(flights, flight)
+		table.insert(ids, flight.id)
+		local info: ShotInfo = {
+			shooter = shooterId,
+			weaponId = stats.itemId,
+			ammoId = ammoId,
+			origin = origin,
+			velocity = velocity,
+			drag = drag,
+			suppressed = suppressed,
+			tracer = ammo.tracer,
+			id = flight.id,
+		}
+		Net.fireAll("ShotFired", info)
 	end
-	return hits
+	return ids
 end
+
+-- Player shooting -------------------------------------------------------------
 
 local function cancelShellLoad(player: Player, state: RaidPlayers.State)
 	if shellLoads[player] ~= nil then
@@ -211,7 +544,45 @@ local function cancelShellLoad(player: Player, state: RaidPlayers.State)
 	end
 end
 
-local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
+-- Seconds the trigger must wait between shots in this mode at this heat.
+local function shotInterval(stats: Weapons.WeaponStats, mode: Types.FireMode, heat: number): number
+	-- secondsPerShot already includes pumpTime (bolt and pump cycle times).
+	local interval = Weapons.secondsPerShot(stats)
+	if mode == "semi" then
+		interval = math.max(interval, SEMI_MIN_INTERVAL)
+	end
+	return interval / math.max(WeaponCondition.heatFireRateMultiplier(heat), 0.1)
+end
+
+local function isMoving(character: Model): boolean
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local v = (root :: BasePart).AssemblyLinearVelocity
+	return Vector3.new(v.X, 0, v.Z).Magnitude > MOVING_SPEED
+end
+
+-- Wear and heat from one shot, then maybe a malfunction.
+local function afterShot(item: ItemInstance, stats: Weapons.WeaponStats, ammoId: string)
+	local durability, heat = WeaponCondition.afterShot(stats, item.durability or 100, item.heat or 0, ammoId)
+	item.durability = math.clamp(roundTo(durability, 0.01), 0, 100)
+	item.heat = math.clamp(heat, 0, 1)
+	local mag = item.mag
+	local chance = WeaponCondition.malfunctionChance(
+		item.durability or 100,
+		item.heat or 0,
+		if mag then Magazine.count(mag) else nil
+	)
+	local kind = WeaponCondition.rollMalfunction(chance, rng:NextNumber())
+	if kind ~= nil then
+		item.malfunction = kind
+	end
+end
+
+-- Fire(origin, direction, aiming?). `aiming` (optional, default true) only
+-- picks hip or aimed spread; the client should not add random spread itself.
+local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown, rawAiming: unknown)
 	local state = RaidPlayers.get(player)
 	if state == nil or not state.alive or state.finished then
 		return
@@ -223,8 +594,14 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 	if origin == nil or direction == nil or direction.Magnitude < 0.9 then
 		return
 	end
+	local aimingFlag = Validate.boolean(rawAiming)
+	local aiming = if aimingFlag == nil then true else aimingFlag
 	local item, stats = equippedItem(player)
-	if item == nil or stats == nil then
+	if item == nil or stats == nil or item.malfunction ~= nil or isFixing(player) then
+		return
+	end
+	-- A weapon missing a required part (barrel, gas block...) can't fire.
+	if not WeaponMods.isComplete(item) then
 		return
 	end
 	local ammoId = item.chambered
@@ -235,7 +612,9 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 	if now < state.reloadingUntil then
 		return
 	end
-	if now - state.lastShot < Weapons.secondsPerShot(stats) * RATE_TOLERANCE then
+	local heat = item.heat or 0
+	local mode = Combat.fireModeOf(item, stats)
+	if now - state.lastShot < shotInterval(stats, mode, heat) * RATE_TOLERANCE then
 		return
 	end
 	local character = player.Character
@@ -261,9 +640,97 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 	local mag = item.mag
 	item.chambered = if mag then Magazine.pop(mag) else nil
 
-	Noise.emit(origin, "gunshot", character, nil)
-	Combat.traceShot(player.UserId, origin, direction.Unit, ammoId, stats, params, player)
+	local handling = Combat.handlingOf(item)
+	local baseSpread = if aiming then stats.adsSpread else stats.spread
+	local spread =
+		Recoil.spread(baseSpread, handling, aiming, isMoving(character), Movement.stanceOf(player), heat)
+	afterShot(item, stats, ammoId)
+
+	Noise.emit(origin, if handling.suppressed then "suppressed" else "gunshot", character, nil)
+	Combat.fireRound(
+		player.UserId,
+		origin,
+		scatter(direction, spread),
+		ammoId,
+		stats,
+		handling,
+		params,
+		player
+	)
 	Combat.pushWeaponState(player)
+end
+
+local function onSetFireMode(player: Player, rawMode: unknown)
+	local state = RaidPlayers.get(player)
+	local mode = Validate.oneOf(rawMode, FIRE_MODES)
+	local item, stats = equippedItem(player)
+	if state == nil or not state.alive or state.finished or mode == nil or item == nil or stats == nil then
+		return
+	end
+	local index = table.find(stats.fireModes, mode :: any)
+	if index == nil then
+		return
+	end
+	item.fireMode = stats.fireModes[index]
+	Combat.pushWeaponState(player)
+end
+
+-- Clears a misfeed or jam: a timed action under the shared ItemUse lock, so
+-- CancelAction stops it and nothing else runs meanwhile. Switching weapons cancels it.
+local function onFixMalfunction(player: Player)
+	local state = RaidPlayers.get(player)
+	local item = equippedItem(player)
+	if state == nil or not state.alive or state.finished or item == nil then
+		return
+	end
+	local kind = item.malfunction
+	if kind == nil or ItemUse.busy(player) or os.clock() < state.reloadingUntil then
+		return
+	end
+	local seconds = WeaponCondition.fixTime(kind, Combat.handlingOf(item).ergonomics)
+	local uid = item.uid
+	local label = if kind == "jam" then "Clearing jam" else "Clearing misfeed"
+	local started = ItemUse.beginAction(player, label, seconds, function()
+		fixing[player] = nil
+		local s = RaidPlayers.get(player)
+		local weapon = equippedItem(player)
+		if s == nil or not s.alive or s.finished or weapon == nil or weapon.uid ~= uid then
+			return
+		end
+		weapon.malfunction = nil
+		local mag = weapon.mag
+		if weapon.chambered == nil and mag ~= nil then
+			weapon.chambered = Magazine.pop(mag)
+		end
+		Combat.pushWeaponState(player)
+		onInventoryChanged(player)
+	end)
+	if started then
+		fixing[player] = { uid = uid, endsAt = os.clock() + seconds }
+		Combat.pushWeaponState(player)
+	end
+end
+
+-- Equipped and holstered weapons cool down; push when the rounded heat changes.
+local function coolWeapons(dt: number)
+	for player, state in RaidPlayers.all() do
+		local data = PlayerData.get(player)
+		if data == nil or state.finished then
+			continue
+		end
+		for _, slot in WEAPON_SLOTS do
+			local item = Inventory.getSlot(data, slot)
+			local heat = if item then item.heat else nil
+			if item ~= nil and heat ~= nil and heat > 0 then
+				local cooled = WeaponCondition.cool(heat, dt)
+				item.heat = if cooled > 1e-3 then cooled else nil
+			end
+		end
+		local item = equippedItem(player)
+		if item ~= nil and roundTo(item.heat or 0, 0.05) ~= sentHeat[player] then
+			Combat.pushWeaponState(player)
+		end
+	end
 end
 
 -- The fullest magazine for `weapon` in rig, pockets, then backpack holding more
@@ -421,7 +888,7 @@ local function onReload(player: Player)
 		return
 	end
 	local now = os.clock()
-	if now < state.reloadingUntil then
+	if now < state.reloadingUntil or item.malfunction ~= nil or isFixing(player) then
 		return
 	end
 	if stats.internalMag then
@@ -532,9 +999,12 @@ end
 
 function Combat.start(inventoryChanged: (Player) -> ())
 	onInventoryChanged = inventoryChanged
+	HitboxHistory.start()
 	-- 750 rpm = 12.5 shots/s; allow a little over the fastest weapon.
 	Net.listen("Fire", RateLimiter.new(16, 20), onFire)
 	Net.listen("Reload", RateLimiter.new(2, 3), onReload)
+	Net.listen("SetFireMode", RateLimiter.new(4, 6), onSetFireMode)
+	Net.listen("FixMalfunction", RateLimiter.new(2, 3), onFixMalfunction)
 	Net.handle("CheckWeapon", RateLimiter.new(1, 3), onCheckWeapon)
 	Net.listen("Equip", RateLimiter.new(4, 6), function(player: Player, rawSlot: unknown)
 		local slot = Validate.oneOf(rawSlot, { "primary", "holster", "none" })
@@ -546,6 +1016,35 @@ function Combat.start(inventoryChanged: (Player) -> ())
 			if slot == "primary" then "primary" elseif slot == "holster" then "holster" else nil
 		)
 	end)
+	Players.PlayerRemoving:Connect(function(player)
+		shellLoads[player] = nil
+		fixing[player] = nil
+		sentHeat[player] = nil
+	end)
+	local coolAccumulated = 0
+	RunService.Heartbeat:Connect(function(dt)
+		stepAll(dt)
+		coolAccumulated += dt
+		if coolAccumulated >= COOL_INTERVAL then
+			coolWeapons(math.min(coolAccumulated, 1))
+			coolAccumulated = 0
+		end
+	end)
+end
+
+-- Whether a weapon is busy right now (firing, reloading, clearing a
+-- malfunction), so mods can't be swapped on it (ModOps.weaponBusy).
+function Combat.weaponBusy(player: Player, weaponUid: string): boolean
+	local state = RaidPlayers.get(player)
+	local item = equippedItem(player)
+	if state == nil or item == nil or item.uid ~= weaponUid then
+		return false
+	end
+	local now = os.clock()
+	return now < state.reloadingUntil
+		or shellLoads[player] ~= nil
+		or now - state.lastShot < BUSY_AFTER_SHOT
+		or isFixing(player)
 end
 
 -- Inventory changes can move the equipped weapon away; re-check it.

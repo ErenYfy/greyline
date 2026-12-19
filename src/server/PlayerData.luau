@@ -13,6 +13,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore) :: any
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
 
@@ -64,6 +66,12 @@ function PlayerData.createItem(
 	if def.gridWidth ~= nil and def.gridHeight ~= nil then
 		item.contents = Grid.new(def.gridWidth, def.gridHeight)
 	end
+	-- New weapons come in their factory build (WeaponMods.installDefaults).
+	if Weapons.get(defId) ~= nil then
+		WeaponMods.installDefaults(item, function(partId: string): Types.ItemInstance
+			return { uid = newUid(data), defId = partId, stack = 1, foundInRaid = foundInRaid == true }
+		end)
+	end
 	return item
 end
 
@@ -100,8 +108,49 @@ local function giveStarterKit(player: Player, data: ProfileData)
 	data.starterKitGiven = true
 end
 
+-- Every item a profile holds, nested ones (bag contents) included.
+local function eachItem(data: ProfileData, visit: (Types.ItemInstance) -> ())
+	local function grid(g: Types.GridState?)
+		if g == nil then
+			return
+		end
+		for _, entry in g.entries do
+			visit(entry.item)
+			grid(entry.item.contents)
+		end
+	end
+	grid(data.stash)
+	grid(data.secure)
+	grid(data.loadout.pockets)
+	for _, slot in { "primary", "holster", "helmet", "armor", "rig", "backpack" } do
+		local item: Types.ItemInstance? = (data.loadout :: any)[slot]
+		if item ~= nil then
+			visit(item)
+			grid(item.contents)
+		end
+	end
+end
+
 local function migrate(data: ProfileData)
-	-- Future layout changes go here, keyed on data.dataVersion.
+	-- Layout changes go here, keyed on data.dataVersion.
+	if data.dataVersion < 2 then
+		-- v2: weapon mods became part trees. Old weapons get their factory parts
+		-- and their old mods re-seated; mods that no longer fit go to the stash.
+		local spare: { Types.ItemInstance } = {}
+		eachItem(data, function(item: Types.ItemInstance)
+			if Weapons.get(item.defId) ~= nil then
+				local left = WeaponMods.upgradeLegacy(item, function(partId: string): Types.ItemInstance
+					return { uid = newUid(data), defId = partId, stack = 1, foundInRaid = false }
+				end)
+				table.move(left, 1, #left, #spare + 1, spare)
+			end
+		end)
+		for _, item in spare do
+			if Grid.autoPlace(data.stash, item) == nil then
+				warn(`[PlayerData] no stash room for old mod {item.defId}`)
+			end
+		end
+	end
 	data.dataVersion = Config.DataVersion
 end
 

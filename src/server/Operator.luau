@@ -1,0 +1,60 @@
+--!strict
+-- The in-game operator every player plays as. Players never wear their Roblox
+-- avatar in Greyline: everyone gets a plain R15 operator built from a fixed
+-- HumanoidDescription (body colours only, no catalog assets). A small set of
+-- presets is the base for the later first-join character picker; cosmetics
+-- come in a later phase.
+
+local Operator = {}
+
+export type Preset = {
+	id: string,
+	skin: Color3,
+	top: Color3, -- torso and arms (the jacket; first-person arms show it)
+	bottom: Color3, -- legs
+}
+
+local presets: { Preset } = {
+	{
+		id = "op_olive",
+		skin = Color3.fromRGB(204, 160, 128),
+		top = Color3.fromRGB(78, 82, 62),
+		bottom = Color3.fromRGB(52, 54, 50),
+	},
+	{
+		id = "op_grey",
+		skin = Color3.fromRGB(150, 108, 80),
+		top = Color3.fromRGB(70, 72, 74),
+		bottom = Color3.fromRGB(46, 47, 50),
+	},
+	{
+		id = "op_tan",
+		skin = Color3.fromRGB(110, 76, 56),
+		top = Color3.fromRGB(122, 108, 84),
+		bottom = Color3.fromRGB(64, 60, 52),
+	},
+}
+Operator.PRESETS = presets
+
+function Operator.preset(id: string?): Preset
+	for _, p in presets do
+		if p.id == id then
+			return p
+		end
+	end
+	return presets[1]
+end
+
+function Operator.description(id: string?): HumanoidDescription
+	local p = Operator.preset(id)
+	local desc = Instance.new("HumanoidDescription")
+	desc.HeadColor = p.skin
+	desc.TorsoColor = p.top
+	desc.LeftArmColor = p.top
+	desc.RightArmColor = p.top
+	desc.LeftLegColor = p.bottom
+	desc.RightLegColor = p.bottom
+	return desc
+end
+
+return Operator
