@@ -1,0 +1,86 @@
+{
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Grip_Poly": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "BoltCatch": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Handguard": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  },
+  "ChargingHandle": {
+    "BaseColor": "textures_pbr/Longrun_BaseColor.png",
+    "Normal": "textures_pbr/Longrun_Normal.png",
+    "Roughness": "textures_pbr/Longrun_Roughness.png",
+    "Metalness": "textures_pbr/Longrun_Metalness.png"
+  }
+}

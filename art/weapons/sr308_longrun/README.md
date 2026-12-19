@@ -1,6 +1,6 @@
 ﻿# Vostrel Arms SR308 Longrun
 
-Rebuild from the repository root on Windows with Blender 5.3. The script resets the scene and uses Windows PowerShell, System.Drawing and Arial for the atlas lettering.
+Rebuild from the repository root on Windows with Blender 5.3. The script resets the scene and reads the original Vostrel artwork from `textures/Longrun.png`. Keep that file as a build input.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/sr308_longrun/build_sr308.py
@@ -46,17 +46,14 @@ The cheek riser and butt pad are static. Hide Stock_Poly for stock, Handguard fo
 
 ## Rig and export checks
 
-The twelve original contacts and mounts retain their coordinates. MagWell marks the centre of the flared opening and Port marks the centre of the right-side cut. The builder reads the binary FBX, checks object names, triangle counts, UV layers and embedded image content, then converts the stored vertices and translations back to rifle axes and metres. It compares the bounds with Blender and checks exact equality of the serialized bboxMin and bboxMax against a second FBX read. Legacy bbox_min and bbox_max mirror those values.
+MagWell marks the centre of the flared opening and Port marks the centre of the right-side cut. The builder reads `rig.json` without rewriting it. It checks contacts and mounts, verifies four embedded images and compares the serialized FBX bounds in metres exactly against both pairs of bounding keys. A separate Blender reimport checks pivots, mesh counts and the single UV layer. All 17,460 UV triangles must have positive signed area, remain within the unit square and share no interior area across the entire assembly.
 
 ## Surface treatment
 
-The four Principled materials share one embedded 1024 × 1024 sRGB atlas, also saved as textures/Longrun.png. One UV layer reuses grain and wear regions. Dedicated regions carry the Vostrel insignia, roll mark, serial, calibre and selector lettering.
+All 14 meshes share one 1024 × 1024 Longrun PBR set. The marked faces use 5.1 pixels/mm for the magwell, 4.45 for the selector and 4 for the calibre. The normal map recesses the grey-filled Vostrel insignia, model, serial, calibre and selector marks.
 
-| Finish | Metallic | Roughness |
-| --- | ---: | ---: |
-| Anodised aluminium | 0.78 | 0.39 |
-| Parkerised steel | 0.86 | 0.48 |
-| Polymer | 0.05 | 0.61 |
-| Rubber | 0 | 0.86 |
+The satin FDE coating wears through to black anodising, with smaller spots of exposed metal on contact edges. The black nitride barrel uses normal-mapped fluting. The phosphate brake carries heavier carbon than the port. Dust collects around pins and vents. The black nylon furniture has lighter scuffs and the grip has a hand-polished finish.
 
-The build renders left, right, top and three-quarter views. preview_side.png duplicates the right view for existing tooling.
+Replace the FBX and maps together because the UV layout changed. For Roblox Studio, upload the four PNGs in `textures_pbr/` once. Match each MeshPart by name in [pbr.json](pbr.json). Assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor uses sRGB. The other maps use linear data with OpenGL (+Y) tangent-space normals.
+
+The build renders a [first-person view](previews_pbr/fp_view.png), [three-quarter view](previews_pbr/preview_34.png), [left profile](previews_pbr/preview_left.png) and [receiver detail](previews_pbr/closeup.png). The original previews remain in this folder.
