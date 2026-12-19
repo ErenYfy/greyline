@@ -5,8 +5,13 @@ from pathlib import Path
 from mathutils import Vector
 from math import sin, cos, pi
 
-# These uniforms use one batch-4 sleeve print across all fabric panels.
+# Default to the batch-4 sleeve print unless trousers use a different fabric.
 OUTFITS = {
+    'op_desert_tan': dict(loop=(127,100,66), web=(94,86,59), black=(23,21,18),
+                          metal=(102,95,75), rubber=(44,42,38), boot=(48,39,32),
+                          leather=(32,27,23), belt=(46,41,32), trousers='op_mtp',
+                          shirt_web=(119,95,66), elbow_seams=True, knee_snaps=True,
+                          pleated_pockets=True, knee_chevrons=True),
     'op_digital_flora': dict(loop=(47,57,33), web=(62,71,42), black=(21,20,18),
                              metal=(93,88,73), rubber=(48,47,45), boot=(48,39,32),
                              leather=(33,28,24), belt=(42,38,31),
@@ -33,11 +38,15 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.unit_settings.system = 'NONE'
 bpy.context.preferences.filepaths.save_version = 0
-source = bpy.data.images.load(str(base.parent/'wear'/outfit/f'{outfit}_sleeve.png'))
-buf = np.empty(512*512*4, np.float32)
-source.pixels.foreach_get(buf)
-tile = buf.reshape(512,512,4)[:,:,:3]*255
-bpy.data.images.remove(source)
+def load_tile(name):
+    source = bpy.data.images.load(str(base.parent/'wear'/name/f'{name}_sleeve.png'))
+    buf = np.empty(512*512*4, np.float32)
+    source.pixels.foreach_get(buf)
+    bpy.data.images.remove(source)
+    return buf.reshape(512,512,4)[:,:,:3]*255
+
+sleeve = load_tile(outfit)
+trousers = load_tile(palette['trousers']) if 'trousers' in palette else sleeve
 parts = {}
 axes = dict(blender='X left, Y front, Z up', roblox='X left, -Z front, Y up',
             conversion='(x,y,z) -> (x,z,-y)', axis_forward='-Z', axis_up='Y',
@@ -86,7 +95,7 @@ def loop(a,b,c,z,wave=0):
             verts.append(orient(s,u,z+wave*sin(3*s+j+z*13),r))
     return start
 
-def tube(rows,band=None,inside=.009,caps=False):
+def tube(rows,band=None,inside=.009,caps=False,cloth_y=86):
     rings=[loop(w/2+p,.5+p,min(.102,p*1.65),z,f) for z,p,f in rows]
     low,high=rows[0][0],rows[-1][0]
     if caps:
@@ -108,7 +117,7 @@ def tube(rows,band=None,inside=.009,caps=False):
             elif band == cloth:
                 edges=[0,228,235,241,248]
                 x,y=chart(2)
-                v=lambda t: y+86+142*(rows[t][0]-low)
+                v=lambda t: y+cloth_y+142*(rows[t][0]-low)
                 coords=rect(x+edges[j%4],v(i),edges[j%4+1]-edges[j%4],v(i+1)-v(i))
             elif band is not None:
                 coords=rect(band+2,394,54 if j%4==0 else 3,104)
@@ -181,7 +190,9 @@ def hand_shell():
 
 cloth,looptex,web,black,metal,rubber=4,70,136,202,268,334
 def build(kind,side):
-    global verts,faces,uv,pixels,w,h,rng
+    global verts,faces,uv,pixels,w,h,rng,tile
+    shirt = kind in ('UpperTorso','UpperArm','LowerArm','Hand')
+    tile = sleeve if shirt else trousers
     name={0:'',1:'Left',-1:'Right'}[side]+kind
     outer=3 if side==1 else 1
     w=2 if not side else 1
@@ -197,7 +208,19 @@ def build(kind,side):
         for s in range(4):
             tint={'Foot':palette['boot'],'LowerTorso':.8}.get(kind,1)
             fabric(*chart(s),248,184,(1 if s%2 else w)*1.09,h+.06,tint,.45 if h<.5 else 1)
+        if kind == 'LowerArm' and palette.get('elbow_seams'):
+            # Rounded reinforcement on the back of each sleeve, above the cuff.
+            x,y = chart(2)
+            v,u = np.mgrid[:184,:248]
+            dx,dy = abs(u-124)-62, abs(v-107)-26
+            edge = np.hypot(dx.clip(0),dy.clip(0)) + np.minimum(np.maximum(dx,dy),0) - 19
+            panel = pixels[y:y+184,x:x+248,:3]
+            panel[edge<0] *= .94
+            panel[abs(edge)<1.6] *= .50
+            panel[(abs(edge+5)<1)&((u+v)%7<4)] *= 1.28
         trims = [palette[key] for key in ('loop','web','black','metal','rubber')]
+        if shirt and 'shirt_web' in palette:
+            trims[1] = palette['shirt_web']
         if kind == 'LowerTorso' and 'belt' in palette:
             trims[1] = palette['belt']
         for i,t in enumerate([.94, *trims]):
@@ -278,7 +301,9 @@ def build(kind,side):
             for d in [-1,1]: patch(outer,d*.232,-.114,.07,.421,.079,cloth,base=.056)
             patch(0,side*.228,.366,.409,.068,.064,web,side*.45)
     elif kind=='LowerArm':
-        tube([(-.627,.058,0),(-.598,.074,0),(-.455,.071,0),(-.434,.058,0)],cloth,.033)
+        # Keep the cuff below the elbow stitching in the shared chart.
+        tube([(-.627,.058,0),(-.598,.074,0),(-.455,.071,0),(-.434,.058,0)],cloth,.033,
+             cloth_y=12 if palette.get('elbow_seams') else 86)
         patch(outer,.1,-.526,.535,.105,.08,web)
     elif kind=='Hand':
         hand_shell()
