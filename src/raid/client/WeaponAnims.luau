@@ -642,7 +642,11 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			else
 				hand = leftRest:Lerp(pouch * CFrame.new(0, 0.9, 0), f.handWell)
 			end
-			hand = hand:Lerp(pouch, f.handAway)
+			-- The support hand lets go as the gun tips up (like the reference:
+			-- it drops off the handguard at once) instead of riding the
+			-- handguard up past the camera.
+			local letGo = math.max(f.handAway, f.raise * (1 - f.handWell) * (1 - f.handRack))
+			hand = hand:Lerp(pouch, letGo)
 
 			-- Rack: work the charging handle / bolt / slide / pump.
 			if f.phase == "rack" then
