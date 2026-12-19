@@ -171,7 +171,126 @@ local rigs: { [string]: Rig } = {
 -- Attachment art (ReplicatedStorage.Assets.Mods.<partId>), from
 -- art/mods/<id>/rig.json. Same axes; the Blender origin is the mount point.
 -- Points: Mount; EyeRear + EyeFront (optics); Muzzle; LeftGrip; Light; Laser.
-local modRigs: { [string]: Rig } = {}
+local modRigs: { [string]: Rig } = {
+	comp_556 = {
+		bboxMin = { 0, -0.013, -0.013 },
+		bboxMax = { 0.06, 0.013, 0.013 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Muzzle = { 0.06, 0, 0 },
+		},
+	},
+	grip_angle_fin = {
+		bboxMin = { -0.054, -0.0141, -0.07 },
+		bboxMax = { 0.035, 0.0141, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+			LeftGrip = { -0.015, 0, -0.04 },
+		},
+	},
+	grip_vert_post = {
+		bboxMin = { -0.0175, -0.017, -0.1 },
+		bboxMax = { 0.0175, 0.017, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+			LeftGrip = { 0, 0, -0.055 },
+		},
+	},
+	optic_2x_prism = {
+		bboxMin = { -0.05, -0.028, 0 },
+		bboxMax = { 0.05, 0.0212, 0.062 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.047, 0, 0.034 },
+			EyeFront = { 0.047, 0, 0.034 },
+		},
+	},
+	optic_4x_tube = {
+		bboxMin = { -0.14, -0.0238, 0 },
+		bboxMax = { 0.14, 0.0225, 0.0628 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.1376, 0, 0.037 },
+			EyeFront = { 0.1376, 0, 0.037 },
+		},
+	},
+	optic_8x_long = {
+		bboxMin = { -0.19, -0.0309, 0 },
+		bboxMax = { 0.19, 0.0309, 0.0828 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.1876, 0, 0.043 },
+			EyeFront = { 0.1876, 0, 0.043 },
+		},
+	},
+	optic_holo_box = {
+		bboxMin = { -0.045, -0.0247, 0 },
+		bboxMax = { 0.045, 0.0247, 0.0558 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.01, 0, 0.037 },
+			EyeFront = { -0.008, 0, 0.037 },
+		},
+	},
+	optic_rd_pip = {
+		bboxMin = { -0.025, -0.0161, 0 },
+		bboxMax = { 0.025, 0.0161, 0.0346 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { 0.011, 0, 0.022 },
+			EyeFront = { 0.013, 0, 0.022 },
+		},
+	},
+	optic_ridge_6x = {
+		bboxMin = { -0.165, -0.026, 0 },
+		bboxMax = { 0.165, 0.026, 0.0718 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.1626, 0, 0.04 },
+			EyeFront = { 0.1626, 0, 0.04 },
+		},
+	},
+	supp_308 = {
+		bboxMin = { 0, -0.0225, -0.0225 },
+		bboxMax = { 0.19, 0.0225, 0.0225 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Muzzle = { 0.19, 0, 0 },
+		},
+	},
+	supp_556 = {
+		bboxMin = { 0, -0.019, -0.019 },
+		bboxMax = { 0.16, 0.019, 0.019 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Muzzle = { 0.16, 0, 0 },
+		},
+	},
+	supp_9_45 = {
+		bboxMin = { 0, -0.0175, -0.0175 },
+		bboxMax = { 0.17, 0.0175, 0.0175 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Muzzle = { 0.17, 0, 0 },
+		},
+	},
+	tac_laser = {
+		bboxMin = { -0.035, -0.0187, 0 },
+		bboxMax = { 0.035, 0.017, 0.031 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Laser = { 0.034, -0.007, 0.018 },
+		},
+	},
+	tac_light = {
+		bboxMin = { -0.055, -0.019, 0 },
+		bboxMax = { 0.055, 0.019, 0.041 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Light = { 0.051, 0, 0.022 },
+		},
+	},
+}
 
 -- Rig point -> attachment name on a mod's "Mount" part.
 local modAttachments: { [string]: string } = {
