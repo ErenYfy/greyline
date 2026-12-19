@@ -51,6 +51,12 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 			d.CanTouch = false
 			d.CastShadow = false
 			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
+			-- rig.json "groups": factory pieces hidden when their slot changes.
+			local groups = rig.groups
+			local group = if groups then groups[d.Name] else nil
+			if group ~= nil and d:GetAttribute("Group") == nil then
+				d:SetAttribute("Group", group)
+			end
 		end
 	end
 
@@ -110,6 +116,8 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 		a.CFrame = handle.CFrame:ToObjectSpace(world)
 		a.Parent = handle
 	end
+	-- Every listed point the rig has (the rework's MagWell and Port included)
+	-- becomes an attachment looking down the bore.
 	for key, name in WeaponArt.ATTACHMENTS do
 		local point = rig.points[key]
 		if point ~= nil then

@@ -179,7 +179,7 @@ local function rebuildViewmodel()
 	vm:setLight(lightOn)
 	vm:setLaser(lightOn)
 	viewmodel = vm
-	anims = WeaponAnims.new(vm, itemId)
+	anims = WeaponAnims.new(vm, itemId, state.fireMode)
 end
 
 local function stats(): Weapons.WeaponStats?
@@ -435,7 +435,7 @@ function WeaponController.cycleFireMode(): Types.FireMode?
 	Audio.foley("fire_mode")
 	local a = anims
 	if a ~= nil then
-		a:fireModeSwitched()
+		a:fireModeSwitched(nextMode)
 	end
 	return nextMode
 end
@@ -797,7 +797,15 @@ function WeaponController.start()
 		-- Our own body-held and slung weapons only show in third person.
 		if character ~= nil then
 			for _, visual in character:GetChildren() do
-				if visual.Name == "WeaponVisual" or visual.Name == "SlungVisual" then
+				-- The uniform's 3D shells too: the default first-person fade
+				-- doesn't reliably catch them, and the body's arms (posed
+				-- holding the gun) would sit right in front of the camera.
+				if
+					visual.Name == "WeaponVisual"
+					or visual.Name == "SlungVisual"
+					or visual.Name == "WearShells"
+					or visual.Name == "Gear"
+				then
 					for _, d in
 						(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
 					do

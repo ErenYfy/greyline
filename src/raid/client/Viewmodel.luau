@@ -13,6 +13,7 @@ local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
 local Wear = require(ReplicatedStorage.Shared.Wear)
 local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
+local ViewmodelBench = require(script.Parent.ViewmodelBench)
 local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
@@ -106,10 +107,37 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 
 -- Arms: shoulders in camera space, bone lengths in studs.
 -- The support arm comes in from the bottom-left corner along the handguard.
-local SHOULDER_R = Vector3.new(0.75, -1.2, 0.4)
-local SHOULDER_L = Vector3.new(-0.7, -1.25, 0.25)
+-- The support shoulder sits low and wide so the forearm comes in diagonally
+-- from the bottom-left and the hand on the handguard stays in view (a
+-- shoulder straight behind the hand hides it behind its own forearm).
+local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
+local SHOULDER_L = Vector3.new(-1.5, -1.25, -0.7)
+-- Handguns are held out in front: the shoulders sit low and forward so the
+-- forearms rise from below to the grip instead of reaching past the camera,
+-- and the slide stays in view above the hands.
+local PISTOL_SHOULDER_R = Vector3.new(0.45, -1.7, -1.0)
+local PISTOL_SHOULDER_L = Vector3.new(-0.55, -1.7, -1.0)
 local UPPER = 0.95
 local LOWER = 0.9
+-- Hand frames relative to the grip points (handle-aligned: -Z towards the
+-- muzzle, +Y up). The hand block's long side runs wrist -> knuckles along -Z.
+-- Firing hand: centred a little down the pistol grip, knuckles forward and
+-- down around the front strap.
+local HAND_ON_GRIP = CFrame.new(0, -0.1, 0.04) * CFrame.Angles(math.rad(-40), 0, 0)
+-- Support hand: over the top-left of the handguard, its back towards the
+-- camera, fingers wrapping across the top to the right; the block encloses
+-- the handguard so it reads as gripping it.
+local HAND_ON_HANDGUARD = CFrame.new(-0.05, 0.14, -0.22)
+	* CFrame.Angles(0, math.rad(-22), 0)
+	* CFrame.Angles(0, 0, math.rad(30))
+-- Handguns: both hands sit lower on the short grip so the slide stays in
+-- view above them; the support hand cups the firing hand from the left.
+local PISTOL_HAND_ON_GRIP = CFrame.new(0, -0.22, 0.05) * CFrame.Angles(math.rad(-15), 0, 0)
+local HAND_ON_FIRING_HAND = CFrame.new(0, -0.22, 0.05)
+	* CFrame.Angles(math.rad(-15), 0, 0)
+	* CFrame.Angles(0, math.rad(-15), 0)
+-- Wrist: where the forearm meets the hand, behind the hand's centre.
+local WRIST_BACK = 0.24
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
@@ -174,13 +202,13 @@ local function armPieces(look: ArmLook): { ArmPiece }
 			-- Under the pistol grip on the right; on the left a chunky block
 			-- over the handguard, wrapping it.
 			segment = 3,
-			offset = CFrame.new(0, -0.14, 0.04),
+			offset = CFrame.identity,
 			size = Vector3.new(0.46, 0.42, 0.48),
 			shape = block,
 			color = look.cuff,
 			material = plastic,
 			glove = true,
-			leftOffset = CFrame.new(0, 0.04, 0.02),
+			leftOffset = CFrame.identity,
 			leftSize = Vector3.new(0.56, 0.5, 0.6),
 		},
 	}
@@ -225,6 +253,8 @@ end
 -- Sleeve fabric: a seamless tile on the four long faces, about 0.7 studs per
 -- repeat so the pattern stays sharp up close.
 local SLEEVE_TILE_STUDS = 0.7
+-- The hand end: the same fabric, much darker, so the hand reads on the gun.
+local HAND_TINT = Color3.fromRGB(92, 92, 88)
 local function sleeveTexture(part: BasePart, tile: string, tint: Color3?)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
@@ -265,7 +295,7 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 				sleeveTexture(part, tile)
 			end
 			if piece.glove and tile ~= nil then
-				sleeveTexture(part, tile, Color3.fromRGB(150, 150, 150))
+				sleeveTexture(part, tile, HAND_TINT)
 				-- The hand's top and bottom faces too.
 				for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
 					local t = Instance.new("Texture")
@@ -273,7 +303,7 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 					t.Face = face
 					t.StudsPerTileU = SLEEVE_TILE_STUDS
 					t.StudsPerTileV = SLEEVE_TILE_STUDS
-					t.Color3 = Color3.fromRGB(150, 150, 150)
+					t.Color3 = HAND_TINT
 					t.Parent = part
 				end
 			end
@@ -295,7 +325,11 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			-- the block hides and the shell rides the same segment.
 			local r15 = SEGMENT_PART[piece.segment]
 			local outfit = look.outfitId
-			local shell = if r15 ~= nil and outfit ~= nil
+			-- Hands stay blocks (a clearly darker band of the uniform fabric) so
+			-- they read against the sleeve and the gun.
+			local shell = if r15 ~= nil
+					and outfit ~= nil
+					and not piece.glove
 				then WearMesh.piece(outfit, (if side == 0 then "Right" else "Left") .. r15, size)
 				else nil
 			if shell ~= nil then
@@ -547,6 +581,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		table.insert(allParts, p)
 	end
 	local frames: { CFrame } = table.create(#allParts, CFrame.identity)
+	local bench = ViewmodelBench.attach(allParts)
 
 	-- Per-part extra offset for moving parts (slide, bolt, pump), in handle space.
 	local moveOf: { [number]: MoveKind } = {}
@@ -650,26 +685,44 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			then handle * leftTarget
 			elseif twoHand then right * twoHand
 			else GunModel.pointCFrame(frames, gun.leftGrip)
-		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
-		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
-		local ru, rl, re = solveArm(camera * (SHOULDER_R + push), right.Position, poleR)
-		local lu, ll, le = solveArm(camera * (SHOULDER_L + push), left.Position, poleL)
-		-- The hand continues the forearm, its back facing up and out.
-		local up = camera.UpVector
-		local segments = {
-			ru,
-			rl,
-			CFrame.lookAt(right.Position, right.Position + (right.Position - re).Unit, up),
-			lu,
-			ll,
-			CFrame.lookAt(left.Position, left.Position + (left.Position - le).Unit, up),
-		}
+		-- Hands sit on the gun, turned with it: the firing hand wraps the
+		-- pistol grip, the support hand wraps the handguard (or the firing
+		-- hand on handguns). The forearm ends at the wrist behind each hand.
+		local rightHand = right * (if twoHand then PISTOL_HAND_ON_GRIP else HAND_ON_GRIP)
+		local leftHand = left * (if twoHand then HAND_ON_FIRING_HAND else HAND_ON_HANDGUARD)
+		local rightWrist = rightHand * CFrame.new(0, 0, WRIST_BACK)
+		local leftWrist = leftHand * CFrame.new(0, 0, WRIST_BACK)
+		-- Elbows bend down and out (handguns: out to the sides, never back
+		-- towards the camera).
+		local poleR = camera:VectorToWorldSpace(
+			if twoHand then Vector3.new(1, -0.6, -0.2) else Vector3.new(0.5, -1, 0.3)
+		)
+		local poleL = camera:VectorToWorldSpace(
+			if twoHand then Vector3.new(-1, -0.6, -0.2) else Vector3.new(-0.7, -1, 0.1)
+		)
+		local shoulderR = if twoHand then PISTOL_SHOULDER_R else SHOULDER_R
+		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
+		local ru, rl = solveArm(camera * (shoulderR + push), rightWrist.Position, poleR)
+		local lu, ll = solveArm(camera * (shoulderL + push), leftWrist.Position, poleL)
+		-- Handguns: the upper arms would rise right under the gun and fill
+		-- the bottom of the view; only forearms and hands are drawn.
+		if twoHand then
+			local away = camera * CFrame.new(0, -60, 0)
+			ru, lu = away, away
+		end
+		local segments = { ru, rl, rightHand, lu, ll, leftHand }
 		for i, piece in armLayout do
 			frames[count + i] = segments[piece.segment] * piece.offset
 		end
 
 		Workspace:BulkMoveTo(allParts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		lastFrames = frames
+		if bench ~= nil then
+			bench.update(camera, handleLocal.Position, frames, {
+				GunModel.pointCFrame(frames, gun.rightGrip),
+				GunModel.pointCFrame(frames, gun.leftGrip),
+			})
+		end
 
 		-- The eye sits on the sight line: look through the optic.
 		local sight = (handleLocal * aimOffset).Position
@@ -746,6 +799,9 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	end
 
 	local function destroy(_self: Viewmodel)
+		if bench ~= nil then
+			bench.destroy()
+		end
 		model:Destroy()
 	end
 

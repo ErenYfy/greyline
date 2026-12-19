@@ -26,14 +26,20 @@
 -- `cameraOffset` and `overlay` (part and hand targets for Viewmodel.render,
 -- in handle space).
 --
--- Gun parts are found by name: Mag / Magazine (or Move = "Mag"), Slide, Bolt,
--- Pump (GunModel.moving), ChargingHandle (or the "charging" slot's part),
--- Port (ejection port), Lid / FeedCover. Anything missing falls back to
--- hand motion only.
+-- Gun parts are found by exact name first (GunParts roles, GunModel.roles:
+-- the detail rework's Magazine, ChargingHandle, Bolt, BoltCatch, MagRelease,
+-- Selector, Trigger, Slide, SlideStop, BoltHandle, Pump, LoadingPort, each
+-- with whatever is welded under it, turning about its own pivot), then by
+-- the older heuristics: Mag* (or Move = "Mag"), Slide, Bolt, Pump
+-- (GunModel.moving), *Charging* (or the "charging" slot's part), a Port part,
+-- Lid / FeedCover. The rig points Port (casings) and MagWell (mag seat,
+-- support hand) win over guesses when the art has them. Anything missing
+-- falls back to hand motion only.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local GunParts = require(ReplicatedStorage.Shared.GunParts)
 local Items = require(ReplicatedStorage.Shared.Items)
 local WeaponAnim = require(ReplicatedStorage.Shared.WeaponAnim)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -61,8 +67,9 @@ export type Anims = {
 	magCheck: (self: Anims) -> (),
 	-- Pull the action back a little and look into the port.
 	chamberCheck: (self: Anims) -> (),
-	-- Thumb flick on the selector.
-	fireModeSwitched: (self: Anims) -> (),
+	-- Thumb flick on the selector; `mode` the new fire mode (turns the
+	-- Selector part to its position).
+	fireModeSwitched: (self: Anims, mode: string?) -> (),
 	-- Trigger pulled on an empty chamber: finger twitch and a tiny jerk.
 	dryFire: (self: Anims) -> (),
 	-- Starts the holster animation; returns its length in seconds.
@@ -85,9 +92,6 @@ local WeaponAnims = {}
 -- Where the support hand goes to fetch a mag or shell: below the view, by the
 -- chest rig (camera space).
 local POUCH = CFrame.new(-0.25, -1.45, -0.4)
--- Rack / slide travel in studs (towards the shooter, +Z in handle space).
-local TRAVEL: { [string]: number } = { handle = 0.2, slide = 0.12, bolt = 0.32, pump = 0.3 }
-local BOLT_LIFT = math.rad(60)
 local LID_OPEN = math.rad(75)
 local SLIDE_KICK_SECONDS = 0.07
 local MAX_CASINGS = 24
@@ -190,8 +194,24 @@ local function noise3(t: number, seed: number): Vector3
 	)
 end
 
-function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
+-- Handle-space unit vector of a GunParts axis.
+local function axisVector(axis: GunParts.Axis): Vector3
+	return if axis == "X" then Vector3.xAxis elseif axis == "Y" then Vector3.yAxis else Vector3.zAxis
+end
+
+-- `fireMode`: the gun's current fire mode, for the selector's starting position.
+function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: string?): Anims
 	local gun = vm.gun
+	-- Rack / slide travel in studs (towards the shooter, +Z in handle space).
+	local TRAVEL: { [string]: number } = {
+		handle = GunParts.travel(itemId, "handle"),
+		carrier = GunParts.travel(itemId, "carrier"),
+		slide = GunParts.travel(itemId, "slide"),
+		bolt = GunParts.travel(itemId, "bolt"),
+		pump = GunParts.travel(itemId, "pump"),
+	}
+	local boltLiftMotion = GunParts.motion(itemId, "BoltHandle")
+	local BOLT_LIFT = if boltLiftMotion then boltLiftMotion.amount else math.rad(60)
 	local stats = Weapons.get(itemId)
 	local style: WeaponAnim.Style = if stats then WeaponAnim.styleOf(stats :: any) else "rifle"
 	local profile: WeaponAnim.Profile = if stats
@@ -217,24 +237,54 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 	local camPitch = WeaponAnim.spring(6, 0.4)
 	local camRoll = WeaponAnim.spring(5, 0.4)
 
-	-- Rig: which parts are what.
-	local magParts: { number } = {}
-	local chargeParts: { number } = {}
+	-- Rig: which parts are what. Exact names (roles) first.
+	local roles = gun.roles
+	local function role(name: GunParts.Role): { number }
+		return roles[name] or {}
+	end
+	-- The part that is named the role itself (pieces under it follow it).
+	local function roleRoot(name: GunParts.Role): number?
+		local list = role(name)
+		for _, i in list do
+			if gun.parts[i].Name == name then
+				return i
+			end
+		end
+		return list[1]
+	end
+	local magParts: { number } = table.clone(role("Magazine"))
+	local exactMag = #magParts > 0
+	local chargeParts: { number } = table.clone(role("ChargingHandle"))
 	local lidParts: { number } = {}
 	local portOffset: CFrame? = nil
 	local largestMag = 0
 	local magRef = 0
+	if exactMag then
+		magRef = roleRoot("Magazine") or magParts[1]
+	end
+	local portPoint = gun.port
+	if portPoint ~= nil then
+		local at = (gun.offsets[portPoint.index] * portPoint.offset).Position
+		portOffset = CFrame.new(at + Vector3.new(0.02, 0, 0))
+	end
 	for i, p in gun.parts do
 		local path = modPath(p)
 		local move = p:GetAttribute("Move")
-		if path == nil and (move == "Mag" or isMagName(p.Name)) then
+		if path == nil and exactMag then
+			if table.find(magParts, i) ~= nil then
+				continue
+			end
+		end
+		if path == nil and not exactMag and (move == "Mag" or isMagName(p.Name)) then
 			table.insert(magParts, i)
 			local volume = p.Size.X * p.Size.Y * p.Size.Z
 			if volume > largestMag then
 				largestMag, magRef = volume, i
 			end
 		elseif path == "charging" or (path == nil and string.find(p.Name, "Charging", 1, true) ~= nil) then
-			table.insert(chargeParts, i)
+			if table.find(chargeParts, i) == nil then
+				table.insert(chargeParts, i)
+			end
 		elseif path == nil and (p.Name == "Port" or p.Name == "EjectionPort") and portOffset == nil then
 			portOffset = gun.offsets[i] * CFrame.new(p.Size.X / 2 + 0.02, 0, 0)
 		elseif path == nil and isLidName(p.Name) then
@@ -244,6 +294,49 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 	local boltParts = gun.moving.Bolt or {}
 	local slideParts = gun.moving.Slide or {}
 	local pumpParts = gun.moving.Pump or {}
+	-- Detail-rework pieces (empty on older art).
+	local carrierParts = role("Bolt") -- the carrier seen in the port (AR, SR, K-45)
+	local catchParts = role("BoltCatch")
+	local releaseParts = role("MagRelease")
+	local selectorParts = role("Selector")
+	local triggerParts = role("Trigger")
+	local slideStopParts = role("SlideStop")
+	local portGateParts = role("LoadingPort")
+	-- A part's pivot in handle space: the art origin (MeshPart PivotOffset)
+	-- when the import kept it, else `fallback` (default the part's centre).
+	local function pivotOf(i: number, fallback: Vector3?): Vector3
+		local p = gun.parts[i]
+		if p.PivotOffset ~= CFrame.identity then
+			return (gun.offsets[i] * p.PivotOffset).Position
+		end
+		return fallback or gun.offsets[i].Position
+	end
+	local function rolePivot(name: GunParts.Role): Vector3
+		local i = roleRoot(name)
+		if i == nil then
+			return Vector3.zero
+		end
+		local fallback: Vector3? = nil
+		if name == "Trigger" then
+			-- Without the art pivot: the blade's top (where its pin is).
+			fallback = gun.offsets[i].Position
+				+ Vector3.new(0, halfHeight(gun.offsets[i], gun.parts[i].Size), 0)
+		end
+		return pivotOf(i, fallback)
+	end
+	-- Handle-space move of a role part at `amount` (0..1, may overshoot) of its motion.
+	local function motionFrame(name: GunParts.Role, amount: number, scale: number?): CFrame?
+		local m = GunParts.motion(itemId, name)
+		if m == nil then
+			return nil
+		end
+		local v = m.amount * amount * (scale or 1)
+		if m.kind == "slide" then
+			return CFrame.new(axisVector(m.axis) * v)
+		end
+		local pivot = rolePivot(name)
+		return CFrame.new(pivot) * CFrame.fromAxisAngle(axisVector(m.axis), v) * CFrame.new(-pivot)
+	end
 	-- Rack target parts per profile, with fallbacks.
 	local rackKind: string = if profile.rack == "slideRelease"
 		then "slide"
@@ -269,20 +362,51 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		return CFrame.new(sum / #list)
 	end
 	local rackPoint = centre(rackParts) or CFrame.new(0, 0.15, 0.3)
-	-- The bolt knob: the bolt piece furthest to the right.
+	-- The bolt knob: the bolt piece furthest to the right. A single
+	-- BoltHandle mesh (rework): its right-hand end.
 	local knob: CFrame? = nil
-	for _, i in boltParts do
-		local o = gun.offsets[i]
-		if knob == nil or o.Position.X > (knob :: CFrame).Position.X then
-			knob = CFrame.new(o.Position)
+	local handleRoot = roleRoot("BoltHandle")
+	if handleRoot ~= nil then
+		local o = gun.offsets[handleRoot]
+		local size = gun.parts[handleRoot].Size
+		local halfX = (
+			math.abs(o.RightVector.X) * size.X
+			+ math.abs(o.UpVector.X) * size.Y
+			+ math.abs(o.LookVector.X) * size.Z
+		) / 2
+		knob = CFrame.new(o.Position + Vector3.new(halfX * 0.85, 0, 0))
+	else
+		for _, i in boltParts do
+			local o = gun.offsets[i]
+			if knob == nil or o.Position.X > (knob :: CFrame).Position.X then
+				knob = CFrame.new(o.Position)
+			end
 		end
 	end
 	local boreY = (gun.offsets[gun.muzzle.index] * gun.muzzle.offset).Position.Y
 	local boltPivot = CFrame.new(0, boreY, 0)
+	-- The rework's BoltHandle turns about its own origin (on the bore line).
+	if handleRoot ~= nil and gun.parts[handleRoot].PivotOffset ~= CFrame.identity then
+		local pivot = pivotOf(handleRoot)
+		boltPivot = CFrame.new(pivot.X, pivot.Y, 0)
+	end
 	local magSeat = if magRef > 0 then gun.offsets[magRef] else nil
 	local magHalf = if magRef > 0 then halfHeight(gun.offsets[magRef], gun.parts[magRef].Size) else 0.2
 	local port = portOffset or CFrame.new(0.12, math.max(0.02, boreY), -0.05)
-	local loadingPort = CFrame.new(0, -0.17, -0.25)
+	local gateRoot = roleRoot("LoadingPort")
+	local loadingPort = if gateRoot ~= nil
+		then CFrame.new(gun.offsets[gateRoot].Position)
+		else CFrame.new(0, -0.17, -0.25)
+	-- Magazine well opening (rig point MagWell): the old mag slides out and the
+	-- new one rocks in about it, along the well's axis.
+	local well: Vector3? = nil
+	local wellPoint = gun.magWell
+	if wellPoint ~= nil then
+		well = (gun.offsets[wellPoint.index] * wellPoint.offset).Position
+	end
+	-- Out of the well (handle space, unit): down the mag's own axis, or from
+	-- the opening through the seated mag's centre when the rig has MagWell.
+	local wellOut = Vector3.new(0, -1, 0)
 	-- Feed cover hinge: the rear edge of the lid.
 	local lidCentre = centre(lidParts)
 	local lidHinge = if lidCentre ~= nil
@@ -292,9 +416,31 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 	-- Support-hand anchors (handle space; the pouch moves with the camera).
 	local leftRest = vm.leftRest
 	local rightRest = vm.rightRest
-	local magBelow = if magSeat ~= nil
-		then CFrame.new(0, -0.42, 0.06) * magSeat * CFrame.Angles(math.rad(14), 0, 0)
-		else nil
+	if magSeat ~= nil then
+		local seatCf = magSeat :: CFrame
+		wellOut = -seatCf.UpVector
+		local w = well
+		if w ~= nil then
+			local d = seatCf.Position - w
+			if d.Magnitude > 0.02 and d.Unit.Y < -0.5 then
+				wellOut = d.Unit
+			end
+		end
+	end
+	local magBelow: CFrame? = nil
+	if magSeat ~= nil then
+		local w = well
+		if w ~= nil then
+			-- Rocked in about the well opening (feed lips first), below it.
+			magBelow = CFrame.new(wellOut * 0.42 + Vector3.new(0, 0, 0.06))
+				* CFrame.new(w)
+				* CFrame.Angles(math.rad(14), 0, 0)
+				* CFrame.new(-w)
+				* magSeat
+		else
+			magBelow = CFrame.new(0, -0.42, 0.06) * magSeat * CFrame.Angles(math.rad(14), 0, 0)
+		end
+	end
 	local function handUnder(at: CFrame): Vector3
 		return at.Position - Vector3.new(0, magHalf + 0.06, 0)
 	end
@@ -314,8 +460,10 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		below = anchorBelow,
 		pouch = Vector3.zero, -- set per frame
 		rack = rackHand.Position,
-		catch = if magSeat ~= nil
-			then magSeat.Position + Vector3.new(-0.1, magHalf - 0.02, -0.02)
+		catch = if roleRoot("BoltCatch") ~= nil
+			then rolePivot("BoltCatch") + Vector3.new(-0.06, 0, 0)
+			elseif well ~= nil then (well :: Vector3) + Vector3.new(-0.1, 0.04, 0.02)
+			elseif magSeat ~= nil then magSeat.Position + Vector3.new(-0.1, magHalf - 0.02, -0.02)
 			else Vector3.new(-0.1, 0.02, 0),
 		top = if profile.reload == "belt"
 			then lidHinge.Position + Vector3.new(0, 0.1, -0.12)
@@ -349,6 +497,23 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 	local frameCached: WeaponAnim.ReloadFrame? = nil
 	-- After-shot action: bolt / pump cycle or slide kick.
 	local action: Action? = nil
+	-- Rework parts: AR / SR carrier held back on empty (until the catch slap
+	-- or the handle release), trigger pull, release press, selector turn,
+	-- slide stop, loading gate.
+	local carrierLocks = profile.rack == "boltCatch" and #carrierParts > 0
+	local boltLocked = false
+	local boltReleasedAt: number? = nil
+	local triggerAt: number? = nil
+	local releaseAt: number? = nil
+	local startMode: string? = fireMode
+	if startMode == nil and stats ~= nil and stats.fireModes ~= nil then
+		startMode = stats.fireModes[1]
+	end
+	local selectorFrom = GunParts.selectorTurn(itemId, startMode)
+	local selectorTo = selectorFrom
+	local selectorAt: number? = nil
+	local slideStopUp = 0
+	local lastOverlayNow = now0
 
 	local flyers: { Flyer } = {}
 	local casingCount = 0
@@ -481,6 +646,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 	local function onEvent(name: WeaponAnim.EventName)
 		local jolt = spec.jolt
 		if name == "magRelease" then
+			releaseAt = os.clock()
 			Audio.foley("mag_release")
 			impact(0.2, -0.6, 0, 0, 0.1)
 		elseif name == "magDrop" then
@@ -514,6 +680,10 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			)
 			if name == "slideRelease" then
 				slideLocked = false
+			elseif boltLocked then
+				-- Catch slapped / handle let go: the carrier slams home.
+				boltLocked = false
+				boltReleasedAt = os.clock()
 			end
 			impact(0.9 * jolt, -0.8, -0.02, 0.3 * jolt, -0.35)
 		elseif name == "boltBack" then
@@ -600,6 +770,12 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		clearLooks()
 		shellsOn = false
 		local t = os.clock()
+		triggerAt = t
+		-- The selector is wherever the mode says (e.g. switched while holstered).
+		local turn = GunParts.selectorTurn(itemId, mode)
+		if selectorAt == nil and turn ~= selectorTo then
+			selectorFrom, selectorTo = turn, turn
+		end
 		if mode == "bolt" then
 			action = { kind = "bolt", start = t + 0.12, length = pumpTime, lockOpen = false }
 			task.delay(0.12, function()
@@ -630,6 +806,10 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			if dry and #slideParts > 0 then
 				slideLocked = true
 			end
+			if dry and carrierLocks then
+				boltLocked = true
+				boltReleasedAt = nil
+			end
 			eject()
 		end
 	end
@@ -638,6 +818,10 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		chamberedNow = chambered
 		if chambered then
 			slideLocked = false
+			if boltLocked then
+				boltLocked = false
+				boltReleasedAt = os.clock()
+			end
 		end
 	end
 
@@ -669,13 +853,25 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		end
 	end
 
-	function self.fireModeSwitched(_self: Anims)
+	function self.fireModeSwitched(_self: Anims, mode: string?)
 		flickStart = os.clock()
+		if mode ~= nil then
+			local now = os.clock()
+			local from = selectorFrom
+			local at = selectorAt
+			if at ~= nil then
+				from = from + (selectorTo - from) * GunParts.selectorBlend(now - at)
+			else
+				from = selectorTo
+			end
+			selectorFrom, selectorTo, selectorAt = from, GunParts.selectorTurn(itemId, mode), now
+		end
 		impact(0, -0.4, 0, 0, 0)
 	end
 
 	function self.dryFire(_self: Anims)
 		twitchStart = os.clock()
+		triggerAt = twitchStart
 		impact(0.35, 0, 0.004, 0.04, 0)
 	end
 
@@ -985,6 +1181,9 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		anchors.pouch = pouch.Position
 		local showShell: CFrame? = nil
 		local held: CFrame? = nil
+		local carrier = 0 -- 0..1 of the carrier's travel this frame
+		local catchPress = 0 -- 0..1 the bolt catch slapped in
+		local gatePush = 0 -- 0..1 the loading gate pushed in by a shell
 
 		-- Reload.
 		local f = reloadFrame(now)
@@ -1007,7 +1206,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 					placeMag(parts, magInHand(hand, f.oldAside, false))
 				elseif f.oldMag == "gun" then
 					if f.oldSlide > 0 then
-						placeMag(parts, seat * CFrame.new(0, -MAG_SLIDE * f.oldSlide, 0))
+						placeMag(parts, CFrame.new(wellOut * (MAG_SLIDE * f.oldSlide)) * seat)
 					else
 						lastMagPose = seat
 					end
@@ -1025,6 +1224,9 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 					moveParts(parts, boltParts, boltFrame(f.boltLift, f.rack))
 				elseif motion ~= "boltCatch" then
 					moveParts(parts, rackParts, CFrame.new(0, 0, TRAVEL[rackKind] * f.rack))
+					if rackKind == "handle" then
+						carrier = math.max(carrier, f.rack) -- the handle drags the carrier
+					end
 				end
 			elseif slideLocked then
 				moveParts(parts, slideParts, CFrame.new(0, 0, TRAVEL.slide))
@@ -1043,6 +1245,9 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			if f.rightOnBolt > 0 and knob ~= nil then
 				local by = boltFrame(f.boltLift, f.rack)
 				right = rightRest:Lerp(by * (knob :: CFrame), f.rightOnBolt)
+			end
+			if motion == "boltCatch" and f.slap > 0 then
+				catchPress = f.slap
 			end
 			rightNudge += Vector3.new(-0.025, 0.015, 0) * f.thumb
 			left = CFrame.new(hand)
@@ -1069,6 +1274,9 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			if shellsOn and u > 0.3 and push < 0.95 and portIn > 0 then
 				showShell = hand * CFrame.new(0, 0.08, -0.02)
 			end
+			if shellsOn then
+				gatePush = push
+			end
 		end
 
 		-- Action after a shot.
@@ -1083,6 +1291,9 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 				if travel > 0 and #slideParts > 0 then
 					used = true
 					moveParts(parts, slideParts, CFrame.new(0, 0, TRAVEL.slide * travel))
+				end
+				if rackKind == "handle" then
+					carrier = math.max(carrier, travel) -- the carrier cycles, the handle stays
 				end
 			elseif u >= 1 then
 				action = nil
@@ -1112,7 +1323,8 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		if m ~= nil and magSeat ~= nil then
 			used = true
 			local _, onMag, pull = WeaponAnim.magCheck(now - m, WeaponAnim.MAG_CHECK_SECONDS)
-			local at = CFrame.new(0, -0.12 * pull, 0.02 * pull) * (magSeat :: CFrame)
+			local out = if well ~= nil then wellOut * 0.12 else Vector3.new(0, -0.12, 0)
+			local at = CFrame.new(out * pull + Vector3.new(0, 0, 0.02 * pull)) * (magSeat :: CFrame)
 			placeMag(parts, at)
 			left = (left or leftRest):Lerp(CFrame.new(handUnder(at)), onMag)
 		end
@@ -1135,12 +1347,108 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			else
 				local travel = TRAVEL[rackKind] * pull
 				moveParts(parts, rackParts, CFrame.new(0, 0, travel))
+				if rackKind == "handle" then
+					carrier = math.max(carrier, pull)
+				end
 				local grip = if rackKind == "slide" then anchors.top else anchors.rack
 				left = leftRest:Lerp(CFrame.new(grip + Vector3.new(0, 0, travel)), onAction)
 			end
 			local l = left
 			if l ~= nil then
 				left = CFrame.new(noise3(now, 23) * 0.006 * onAction) * l
+			end
+		end
+
+		-- Rework parts (exact names; none on older art).
+		local dt = math.clamp(now - lastOverlayNow, 0, 0.1)
+		lastOverlayNow = now
+		-- Carrier: held back on empty, slams home when let go.
+		local heldBack = if boltLocked then 1 else 0
+		local released = boltReleasedAt
+		if released ~= nil then
+			if now - released >= GunParts.SLAM_SECONDS then
+				boltReleasedAt = nil
+			else
+				heldBack = math.max(heldBack, GunParts.slam(now - released))
+			end
+		end
+		if #carrierParts > 0 then
+			carrier = math.max(carrier, heldBack)
+			if carrier > 1e-3 then
+				used = true
+				moveParts(parts, carrierParts, CFrame.new(0, 0, TRAVEL.carrier * carrier))
+			end
+		end
+		-- Bolt catch: up (top out) while the carrier is held, pressed in by the slap.
+		local catchTurn = heldBack - 0.6 * catchPress
+		if #catchParts > 0 and math.abs(catchTurn) > 1e-3 then
+			local by = motionFrame("BoltCatch", catchTurn)
+			if by ~= nil then
+				used = true
+				moveParts(parts, catchParts, by)
+			end
+		end
+		-- Mag release pressed at the release event.
+		local ra = releaseAt
+		if ra ~= nil then
+			if now - ra >= GunParts.PRESS_SECONDS then
+				releaseAt = nil
+			elseif #releaseParts > 0 then
+				local by = motionFrame("MagRelease", GunParts.press(now - ra))
+				if by ~= nil then
+					used = true
+					moveParts(parts, releaseParts, by)
+				end
+			end
+		end
+		-- Selector at its fire-mode position, turning on a switch.
+		local turn = selectorTo
+		local sa = selectorAt
+		if sa ~= nil then
+			local b = GunParts.selectorBlend(now - sa)
+			turn = selectorFrom + (selectorTo - selectorFrom) * b
+			if b >= 1 then
+				selectorAt = nil
+				selectorFrom = selectorTo
+			end
+		end
+		local selectorMotion = GunParts.motion(itemId, "Selector")
+		if #selectorParts > 0 and math.abs(turn) > 1e-4 and selectorMotion ~= nil then
+			local by = motionFrame("Selector", turn / selectorMotion.amount)
+			if by ~= nil then
+				used = true
+				moveParts(parts, selectorParts, by)
+			end
+		end
+		-- Trigger: back on each shot and on a dry pull.
+		local ta = triggerAt
+		if ta ~= nil then
+			if now - ta >= GunParts.TRIGGER_SECONDS then
+				triggerAt = nil
+			elseif #triggerParts > 0 then
+				local by = motionFrame("Trigger", GunParts.triggerPull(now - ta))
+				if by ~= nil then
+					used = true
+					moveParts(parts, triggerParts, by)
+				end
+			end
+		end
+		-- Slide stop: up while the slide is locked back, down on release.
+		local stopTarget = if slideLocked then 1 else 0
+		slideStopUp += math.clamp(stopTarget - slideStopUp, -dt / 0.05, dt / 0.05)
+		if #slideStopParts > 0 and slideStopUp > 1e-3 then
+			local by = motionFrame("SlideStop", slideStopUp)
+			if by ~= nil then
+				used = true
+				moveParts(parts, slideStopParts, by)
+			end
+		end
+		-- Loading gate pushed in with each shell.
+		if #portGateParts > 0 and gatePush > 1e-3 then
+			local by = motionFrame("LoadingPort", gatePush)
+			if by ~= nil then
+				used = true
+				moveParts(parts, portGateParts, by)
 			end
 		end
 

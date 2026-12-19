@@ -56,7 +56,7 @@ return {
 				-- Right of centre, below the eye, in front of it.
 				T.truthy(p.x >= 0 and p.x <= 0.35, `{id} hip x {p.x}`)
 				T.truthy(p.y <= -0.3 and p.y >= -0.7, `{id} hip y {p.y}`)
-				T.truthy(p.z <= -0.6 and p.z >= -1.4, `{id} hip z {p.z}`)
+				T.truthy(p.z <= -0.6 and p.z >= -2.2, `{id} hip z {p.z}`) -- handguns are held out further
 				T.truthy(h.eye > 0.1 and h.eye < 2, `{id} eye relief`)
 			end
 		end,
@@ -119,12 +119,12 @@ return {
 				near(p.yaw, yaw, 1e-9, `{id} yaw`)
 				near(p.roll, roll, 1e-9, `{id} roll`)
 			end
-			check("p9_warden", 0.12, -0.4, -1.3, 2, 4, 2)
-			check("k45_bramble", 0.16, -0.46, -0.8, 3, 5, 3)
-			check("ar556_sentry", 0.17, -0.47, -0.8, 3, 5, 3)
-			check("m12_harrow", 0.17, -0.47, -0.85, 3, 5, 3)
-			check("sr308_longrun", 0.18, -0.48, -0.85, 3, 5, 3)
-			check("b338_ridge", 0.22, -0.56, -0.9, 4, 4, 3)
+			check("p9_warden", 0.06, -0.4, -1.8, 2, 4, 2)
+			check("k45_bramble", 0.19, -0.46, -0.8, 3, 11, 5)
+			check("ar556_sentry", 0.2, -0.47, -0.8, 3, 11, 5)
+			check("m12_harrow", 0.2, -0.47, -0.85, 3, 11, 5)
+			check("sr308_longrun", 0.21, -0.48, -0.85, 3, 11, 5)
+			check("b338_ridge", 0.25, -0.56, -0.9, 4, 10, 5)
 			near(WeaponHold.resolve("m12_harrow").eye, 0.85, 1e-9, "m12 eye")
 			near(WeaponHold.resolve("k45_bramble").eye, 0.42, 1e-9, "k45 eye")
 			near(WeaponHold.resolve("b338_ridge").scopeShift.y, -0.05, 1e-9, "b338 scope shift")
