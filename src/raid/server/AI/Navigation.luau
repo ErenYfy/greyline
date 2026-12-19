@@ -316,6 +316,12 @@ function Navigation.stop(nav: Nav)
 	end
 end
 
+-- NPCs open unlocked doors they walk up to (paths already go through them).
+local Locks = require(script.Parent.Parent.Locks)
+local DOOR_CHECK = 0.4
+local DOOR_RADIUS = 7
+local doorCheckAt: { [Nav]: number } = setmetatable({}, { __mode = "k" }) :: any
+
 function Navigation.update(nav: Nav): Status
 	local npc = nav.npc
 	if not npc.alive then
@@ -331,6 +337,10 @@ function Navigation.update(nav: Nav): Status
 	end
 	local now = os.clock()
 	local root = npc.root
+	if now >= (doorCheckAt[nav] or 0) then
+		doorCheckAt[nav] = now + DOOR_CHECK
+		Locks.openNear(root.Position, DOOR_RADIUS)
+	end
 	local point = nav.points[nav.index]
 	if
 		point ~= nil

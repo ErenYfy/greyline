@@ -123,6 +123,10 @@ export type SpawnSpec = {
 	brain: (npc: Npc) -> BrainHandle,
 	leader: Npc?,
 	group: string?,
+	-- Alias for `group` used by the Director.
+	groupId: string?,
+	-- Initial blackboard values; a brain may replace the table but should keep these.
+	blackboard: { [string]: any }?,
 	senses: Perception.Senses?,
 }
 
@@ -255,10 +259,10 @@ function Npc.spawn(spec: SpawnSpec): Npc
 		health = Health.new(),
 		loadout = spec.loadout,
 		brain = nil,
-		blackboard = nil,
+		blackboard = spec.blackboard,
 		alive = true,
 		leader = spec.leader,
-		group = spec.group,
+		group = spec.group or spec.groupId,
 		senses = spec.senses or Perception.DEFAULT,
 		perception = {
 			targets = {},

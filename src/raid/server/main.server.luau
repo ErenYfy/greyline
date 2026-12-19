@@ -24,9 +24,15 @@ local Movement = require(script.Parent.Movement)
 local RaidHealth = require(script.Parent.RaidHealth)
 local Extraction = require(script.Parent.Extraction)
 local Greybox = require(script.Parent.Greybox)
+local Locks = require(script.Parent.Locks)
 local LootSpawner = require(script.Parent.LootSpawner)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local WorldContainers = require(script.Parent.WorldContainers)
+local CoverPoints = require(script.Parent.AI.CoverPoints)
+local Director = require(script.Parent.AI.Director)
+local Noise = require(script.Parent.AI.Noise)
+local Npc = require(script.Parent.AI.Npc)
+local Senses = require(script.Parent.AI.Senses)
 
 local IDS = { "rig", "pockets", "backpack", "secure" }
 local ALLOWED = {
@@ -50,9 +56,20 @@ print(`[Greyline] Halvard greybox built: {#built.loot} loot spots, {lootCount} i
 RaidPlayers.start()
 WorldContainers.start()
 
+-- AI: cover needs the built map and crates; senses before NPCs; the director spawns them.
+print(`[Greyline] AI cover points: {CoverPoints.scan()}`)
+Senses.start()
+Npc.start()
+Director.start(built)
+
 local function pushInventory(player: Player)
 	InventoryRemotes.push(player, IDS)
 end
+
+Locks.start(built.doors, { pushInventory = pushInventory })
+Locks.onDoor(function(e)
+	Noise.emit(e.position, "door", if e.by then e.by.Character else nil)
+end)
 
 -- Spawn points rotate so players don't land on each other.
 local nextSpawn = rng:NextInteger(1, #built.spawns)
@@ -275,6 +292,8 @@ InventoryRemotes.start({
 		return {
 			allowed = ALLOWED,
 			world = WorldContainers.resolver(player),
+			canTake = WorldContainers.canTake(player),
+			onPut = WorldContainers.onPut(player),
 			onLooted = function(item)
 				item.foundInRaid = true
 			end,

@@ -1028,6 +1028,15 @@ function DrifterBrain.new(npc: Npc): Npc.BrainHandle
 		patrolWaitUntil = 0,
 		followOffset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6,
 	}
+	-- Keep any values the spawner seeded (group, zone, ...).
+	local seeded = npc.blackboard
+	if type(seeded) == "table" then
+		for k, v in seeded do
+			if (bb :: any)[k] == nil then
+				(bb :: any)[k] = v
+			end
+		end
+	end
 	npc.blackboard = bb
 	local tree = build(bb)
 

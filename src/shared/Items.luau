@@ -580,6 +580,7 @@ local defs: { ItemDef } = {
 		weight = 0,
 		basePrice = 0,
 		maxStack = 1,
+	},
 	-- Keys for locked rooms and stashes (Phase 3)
 	{
 		id = "key_factory_lab",
