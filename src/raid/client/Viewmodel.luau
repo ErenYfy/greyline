@@ -265,6 +265,16 @@ local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3
 	return f
 end
 
+-- Unit vector of a face (Vector3.fromNormalId, which selene's std lacks).
+local NORMALS: { [Enum.NormalId]: Vector3 } = {
+	[Enum.NormalId.Right] = Vector3.new(1, 0, 0),
+	[Enum.NormalId.Left] = Vector3.new(-1, 0, 0),
+	[Enum.NormalId.Top] = Vector3.new(0, 1, 0),
+	[Enum.NormalId.Bottom] = Vector3.new(0, -1, 0),
+	[Enum.NormalId.Back] = Vector3.new(0, 0, 1),
+	[Enum.NormalId.Front] = Vector3.new(0, 0, -1),
+}
+
 local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame }): number?
 	local optic = gun.optic
 	if optic == nil or (optic.magnification or 1) <= 1 then
@@ -291,7 +301,7 @@ local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame }): number?
 	local back = handleSpace[bestIndex].Rotation:Inverse() * Vector3.new(0, 0, 1)
 	local face, faceDot = Enum.NormalId.Back, -math.huge
 	for _, normal in Enum.NormalId:GetEnumItems() do
-		local d = Vector3.fromNormalId(normal):Dot(back)
+		local d = NORMALS[normal]:Dot(back)
 		if d > faceDot then
 			face, faceDot = normal, d
 		end
@@ -321,7 +331,7 @@ local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame }): number?
 	-- is hidden while looking through it, so the inside of the tube doesn't
 	-- block the view).
 	local faceSize = lens.Size
-	local axis = Vector3.fromNormalId(face)
+	local axis = NORMALS[face]
 	local across = math.min(
 		if axis.X == 0 then faceSize.X else math.huge,
 		if axis.Y == 0 then faceSize.Y else math.huge,
