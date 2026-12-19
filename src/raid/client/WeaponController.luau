@@ -62,6 +62,9 @@ local state: WeaponState = {
 }
 local enabled = true
 local aiming = false
+local aimPressedAt = 0
+local aimWasOn = false
+local AIM_TAP_SECONDS = 0.22 -- right-click shorter than this toggles aiming
 local triggerHeld = false
 local triggerConsumed = false -- semi / bolt / pump: one shot per press
 local clickedThisPress = false -- dry fire / malfunction click once per press
@@ -451,8 +454,13 @@ function WeaponController.start()
 			clickedThisPress = false
 			fire()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			aiming = true
-			Audio.foley("aim_in")
+			-- Tap toggles aiming; hold aims until released.
+			aimPressedAt = os.clock()
+			aimWasOn = aiming
+			if not aiming then
+				aiming = true
+				Audio.foley("aim_in")
+			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			Net.send("Reload")
 		elseif input.KeyCode == Enum.KeyCode.One then
@@ -466,10 +474,12 @@ function WeaponController.start()
 			triggerHeld = false
 			triggerConsumed = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			if aiming then
+			local tapped = os.clock() - aimPressedAt < AIM_TAP_SECONDS
+			-- A tap that turned aiming on keeps it on; anything else ends it.
+			if aiming and (aimWasOn or not tapped) then
 				Audio.foley("aim_out")
+				aiming = false
 			end
-			aiming = false
 		end
 	end)
 
