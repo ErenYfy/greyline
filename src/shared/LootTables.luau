@@ -67,6 +67,15 @@ local tables: { [string]: Table } = {
 			{ id = "rig_bandolier", weight = 2 },
 			{ id = "rig_beltline", weight = 1 },
 			{ id = "rig_minnow", weight = 1 },
+			-- Worn kit: cloth face covers, cheap glasses, muffs, armbands, small blades.
+			{ id = "face_balaclava_bk", weight = 1 },
+			{ id = "face_shemagh_sd", weight = 1 },
+			{ id = "eyes_clearline", weight = 1 },
+			{ id = "eyes_pilot", weight = 1 },
+			{ id = "headset_shell", weight = 1 },
+			{ id = "armband_red", weight = 1 },
+			{ id = "armband_white", weight = 1 },
+			{ id = "melee_fold9", weight = 1 },
 		},
 	},
 	-- Generic wooden supply crate.
@@ -311,6 +320,20 @@ local tables: { [string]: Table } = {
 			{ id = "rig_tactical", weight = 1 },
 			{ id = "rig_split6", weight = 1 },
 			{ id = "carrier_patrolman", weight = 1 },
+			-- Worn kit: the full civilian-to-mid range.
+			{ id = "face_balaclava_od", weight = 1 },
+			{ id = "face_balaclava_tn", weight = 1 },
+			{ id = "face_shemagh_od", weight = 1 },
+			{ id = "face_halfmask", weight = 1 },
+			{ id = "eyes_shade2", weight = 1 },
+			{ id = "eyes_gale", weight = 1 },
+			{ id = "headset_tap1", weight = 1 },
+			{ id = "headset_hush3", weight = 1 },
+			{ id = "armband_blue", weight = 1 },
+			{ id = "armband_yellow", weight = 1 },
+			{ id = "melee_k4", weight = 1 },
+			{ id = "melee_cane", weight = 1 },
+			{ id = "melee_splitter", weight = 1 },
 		},
 	},
 	-- Factory lab benches: rare, valuable.
@@ -384,6 +407,11 @@ local tables: { [string]: Table } = {
 			{ id = "rig_packmule", weight = 1 },
 			{ id = "carrier_lpv2", weight = 1 },
 			{ id = "carrier_lowline4", weight = 1 },
+			-- Worn kit: security-grade eyes and ears, the steel mask.
+			{ id = "eyes_amberline", weight = 1 },
+			{ id = "eyes_dustguard", weight = 1 },
+			{ id = "headset_relay", weight = 1 },
+			{ id = "face_visage", weight = 1 },
 		},
 	},
 	-- Extra items an AI carries in its pockets (rolled into its body on death).
@@ -516,6 +544,8 @@ local tables: { [string]: Table } = {
 			{ id = "rig_haul4", weight = 1 },
 			{ id = "carrier_patrolman", weight = 1 },
 			{ id = "carrier_drift3", weight = 1 },
+			{ id = "headset_relay", weight = 1 },
+			{ id = "melee_k4", weight = 1 },
 		},
 	},
 	-- The Foreman's own stash: rare and valuable.
@@ -581,6 +611,12 @@ local tables: { [string]: Table } = {
 			{ id = "carrier_trench5", weight = 1 },
 			{ id = "carrier_breacher", weight = 1 },
 			{ id = "carrier_hold6", weight = 1 },
+			-- Worn kit: the best comms, the ballistic mask, the axe.
+			{ id = "headset_sentinel", weight = 1 },
+			{ id = "headset_ridgeline", weight = 1 },
+			{ id = "face_fm3", weight = 1 },
+			{ id = "face_visage", weight = 1 },
+			{ id = "melee_breach2", weight = 1 },
 		},
 	},
 	-- Pharmacy back room cabinet: medical supplies.

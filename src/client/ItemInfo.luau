@@ -396,6 +396,30 @@ function ItemInfo.inspectLines(item: ItemInstance): { string }
 			end
 		end
 	end
+	if def.hearing ~= nil then
+		local pct = math.floor((def.hearing - 1) * 100 + 0.5)
+		table.insert(
+			lines,
+			if pct == 0 then "Hearing: unchanged" else `Hearing: {if pct > 0 then "+" else ""}{pct}%`
+		)
+	end
+	if def.colorName ~= nil then
+		table.insert(lines, `Colour: {def.colorName}`)
+	end
+	local melee = def.melee
+	if melee ~= nil then
+		table.insert(
+			lines,
+			`Damage {melee.damage}  ·  reach {melee.reach} studs  ·  {melee.swingTime} s swing`
+		)
+		table.insert(lines, "Melee attacks are not in yet")
+	end
+	if def.blocksFaceCover then
+		table.insert(lines, "Face piece: no face cover with this helmet")
+	end
+	if def.blocksEyewear then
+		table.insert(lines, "Face piece: no eyewear with this helmet")
+	end
 	local armor = def.armor
 	if armor ~= nil then
 		local left, max = ItemInfo.durability(item)

@@ -1,0 +1,402 @@
+--!strict
+-- Worn kit beyond helmets and armor: headsets, face covers, eyewear,
+-- armbands and melee weapons, one equipment slot each (EquipSlots). Pure
+-- data; Items.luau appends these to its list. Names are "Brand Model kind",
+-- brands are Greyline's own.
+--
+-- `look` names the GearLook piece set drawn on the body while worn.
+-- Headset `hearing` and melee stats are data only until hearing and melee
+-- attacks are built.
+
+local Types = require("./Types")
+
+type ItemDef = Types.ItemDef
+
+local function headset(
+	id: string,
+	brand: string,
+	model: string,
+	short: string,
+	width: number,
+	height: number,
+	weight: number,
+	price: number,
+	hearing: number,
+	look: string
+): ItemDef
+	return {
+		id = id,
+		name = `{brand} {model}`,
+		brand = brand,
+		shortName = short,
+		category = "Headset",
+		width = width,
+		height = height,
+		weight = weight,
+		basePrice = price,
+		maxStack = 1,
+		hearing = hearing,
+		look = look,
+	}
+end
+
+local function faceCover(
+	id: string,
+	brand: string,
+	model: string,
+	short: string,
+	width: number,
+	height: number,
+	weight: number,
+	price: number,
+	look: string,
+	armor: Types.ArmorDef?
+): ItemDef
+	return {
+		id = id,
+		name = `{brand} {model}`,
+		brand = brand,
+		shortName = short,
+		category = "FaceCover",
+		width = width,
+		height = height,
+		weight = weight,
+		basePrice = price,
+		maxStack = 1,
+		look = look,
+		armor = armor,
+	}
+end
+
+local function eyewear(
+	id: string,
+	brand: string,
+	model: string,
+	short: string,
+	width: number,
+	weight: number,
+	price: number,
+	look: string
+): ItemDef
+	return {
+		id = id,
+		name = `{brand} {model}`,
+		brand = brand,
+		shortName = short,
+		category = "Eyewear",
+		width = width,
+		height = 1,
+		weight = weight,
+		basePrice = price,
+		maxStack = 1,
+		look = look,
+	}
+end
+
+local function armband(id: string, colorName: string, short: string, color: { number }): ItemDef
+	return {
+		id = id,
+		name = `{colorName} armband`,
+		shortName = short,
+		category = "Armband",
+		width = 1,
+		height = 1,
+		weight = 0.02,
+		basePrice = 900,
+		maxStack = 1,
+		color = color,
+		colorName = colorName,
+		look = id,
+	}
+end
+
+local function melee(
+	id: string,
+	brand: string,
+	model: string,
+	short: string,
+	height: number,
+	weight: number,
+	price: number,
+	stats: Types.MeleeDef,
+	look: string
+): ItemDef
+	return {
+		id = id,
+		name = `{brand} {model}`,
+		brand = brand,
+		shortName = short,
+		category = "Melee",
+		width = 1,
+		height = height,
+		weight = weight,
+		basePrice = price,
+		maxStack = 1,
+		melee = stats,
+		look = look,
+	}
+end
+
+-- Armored masks cover the face and jaw only; a helmet that covers the same
+-- zone is checked first (ArmorSlots.protector).
+local function faceArmor(class: number, durability: number, ricochet: number?): Types.ArmorDef
+	return {
+		class = class,
+		durability = durability,
+		zones = { "head" },
+		coverage = { "head.face", "head.jaw" },
+		ricochet = ricochet,
+	}
+end
+
+return {
+	-- Headsets: an earpiece, passive muffs, then electronic comms headsets
+	-- that pass quiet sounds through (hearing > 1) and shut out gunfire.
+	headset(
+		"headset_tap1",
+		"Quillmere",
+		"Tap-1 radio earpiece",
+		"Tap-1",
+		1,
+		1,
+		0.05,
+		6_500,
+		1.0,
+		"headset_earbud"
+	),
+	headset(
+		"headset_shell",
+		"Tolvane",
+		"Shell passive ear defenders",
+		"Shell ED",
+		2,
+		2,
+		0.32,
+		4_000,
+		0.8,
+		"headset_earpro"
+	),
+	headset(
+		"headset_hush3",
+		"Quillmere",
+		"Hush-3 electronic ear protection",
+		"Hush-3",
+		2,
+		2,
+		0.36,
+		18_000,
+		1.15,
+		"headset_slim"
+	),
+	headset(
+		"headset_relay",
+		"Tolvane",
+		"Relay comms headset",
+		"Relay",
+		2,
+		2,
+		0.42,
+		32_000,
+		1.25,
+		"headset_comms"
+	),
+	headset(
+		"headset_sentinel",
+		"Quillmere",
+		"Sentinel-6 comms headset",
+		"Sentinel",
+		2,
+		2,
+		0.44,
+		48_000,
+		1.35,
+		"headset_comms_tan"
+	),
+	headset(
+		"headset_ridgeline",
+		"Strake",
+		"Ridgeline amplified headset",
+		"Ridgeln",
+		2,
+		2,
+		0.4,
+		62_000,
+		1.4,
+		"headset_comms_olive"
+	),
+	-- Face covers: cloth (no protection) and two armored masks.
+	faceCover(
+		"face_balaclava_bk",
+		"Hollowmere",
+		"balaclava, black",
+		"Balac BK",
+		1,
+		1,
+		0.08,
+		2_500,
+		"balaclava"
+	),
+	faceCover(
+		"face_balaclava_od",
+		"Hollowmere",
+		"balaclava, olive",
+		"Balac OD",
+		1,
+		1,
+		0.08,
+		2_500,
+		"balaclava_olive"
+	),
+	faceCover(
+		"face_balaclava_tn",
+		"Hollowmere",
+		"balaclava, desert tan",
+		"Balac TN",
+		1,
+		1,
+		0.08,
+		2_800,
+		"balaclava_tan"
+	),
+	faceCover("face_shemagh_sd", "Cairnfield", "shemagh, sand", "Shemagh", 1, 1, 0.15, 3_200, "shemagh"),
+	faceCover(
+		"face_shemagh_od",
+		"Cairnfield",
+		"shemagh, olive",
+		"Shmg OD",
+		1,
+		1,
+		0.15,
+		3_200,
+		"shemagh_olive"
+	),
+	faceCover("face_halfmask", "Hollowmere", "Rook half-mask", "Rook HM", 1, 1, 0.12, 4_800, "halfmask"),
+	faceCover(
+		"face_visage",
+		"Grimwald",
+		"Visage steel face mask",
+		"Visage",
+		2,
+		1,
+		1.1,
+		42_000,
+		"mask_steel",
+		faceArmor(2, 20, 0.2)
+	),
+	faceCover(
+		"face_fm3",
+		"Varrow",
+		"FM-3 ballistic face mask",
+		"FM-3",
+		2,
+		2,
+		0.9,
+		86_000,
+		"mask_ballistic",
+		faceArmor(3, 26, 0.25)
+	),
+	-- Eyewear.
+	eyewear(
+		"eyes_clearline",
+		"Lumivane",
+		"Clearline shooting glasses",
+		"Clearln",
+		1,
+		0.04,
+		2_200,
+		"glasses_clear"
+	),
+	eyewear("eyes_pilot", "Lumivane", "Pilot sunglasses", "Pilot", 1, 0.03, 3_000, "glasses_pilot"),
+	eyewear(
+		"eyes_shade2",
+		"Ostrin Optics",
+		"Shade-2 ballistic glasses",
+		"Shade-2",
+		1,
+		0.05,
+		5_400,
+		"glasses"
+	),
+	eyewear(
+		"eyes_amberline",
+		"Ostrin Optics",
+		"Amberline ballistic glasses",
+		"Amberln",
+		1,
+		0.05,
+		6_800,
+		"glasses_amber"
+	),
+	eyewear("eyes_gale", "Lumivane", "Gale ballistic goggles", "Gale", 2, 0.18, 9_500, "goggles"),
+	eyewear(
+		"eyes_dustguard",
+		"Ostrin Optics",
+		"Dustguard goggles",
+		"Dustgard",
+		2,
+		0.2,
+		12_000,
+		"goggles_tan"
+	),
+	-- Armbands (team colours).
+	armband("armband_red", "Red", "Band RD", { 168, 44, 40 }),
+	armband("armband_blue", "Blue", "Band BL", { 44, 78, 156 }),
+	armband("armband_yellow", "Yellow", "Band YL", { 196, 164, 40 }),
+	armband("armband_white", "White", "Band WH", { 220, 220, 214 }),
+	-- Melee weapons, worn in the sheath slot.
+	melee(
+		"melee_fold9",
+		"Strake",
+		"Fold-9 multitool knife",
+		"Fold-9",
+		1,
+		0.2,
+		4_200,
+		{ damage = 16, reach = 2.5, swingTime = 0.4 },
+		"melee_folder"
+	),
+	melee(
+		"melee_k4",
+		"Kessmark",
+		"K-4 fixed-blade knife",
+		"K-4",
+		2,
+		0.24,
+		7_500,
+		{ damage = 28, reach = 3, swingTime = 0.45 },
+		"melee_knife"
+	),
+	melee(
+		"melee_cane",
+		"Brannoch",
+		"Cane machete",
+		"Cane",
+		3,
+		0.55,
+		14_000,
+		{ damage = 42, reach = 4, swingTime = 0.65 },
+		"melee_machete"
+	),
+	melee(
+		"melee_splitter",
+		"Grimwald",
+		"Splitter hatchet",
+		"Splitter",
+		2,
+		0.7,
+		12_000,
+		{ damage = 48, reach = 3.5, swingTime = 0.75 },
+		"melee_hatchet"
+	),
+	melee(
+		"melee_breach2",
+		"Kessmark",
+		"Breach-2 tactical axe",
+		"Breach-2",
+		3,
+		0.9,
+		38_000,
+		{ damage = 58, reach = 3.8, swingTime = 0.8 },
+		"melee_axe"
+	),
+} :: { ItemDef }
