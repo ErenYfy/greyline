@@ -82,7 +82,7 @@ function Hud.mount(): ScreenGui
 		Parent = infoPanel,
 	})
 	infoText = Theme.label("", 14, {
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true,
 		RichText = true,
@@ -101,7 +101,7 @@ function Hud.mount(): ScreenGui
 
 	extractBar = Theme.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0.62, 0),
+		Position = UDim2.fromScale(0.5, 0.62),
 		Size = UDim2.fromOffset(280, 4),
 		BackgroundColor3 = Theme.Colors.CellLine,
 		BorderSizePixel = 0,

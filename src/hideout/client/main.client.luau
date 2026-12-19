@@ -23,7 +23,7 @@ local screen = InventoryScreen.new(gui, "")
 screen:setVisible(true)
 
 Theme.label("GREYLINE", 22, {
-	Position = UDim2.new(0, 40, 0, 12),
+	Position = UDim2.fromOffset(40, 12),
 	Size = UDim2.fromOffset(300, 28),
 	FontFace = Theme.FontBold,
 	TextColor3 = Theme.Colors.Accent,

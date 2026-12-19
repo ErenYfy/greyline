@@ -22,7 +22,7 @@ local RATE_TOLERANCE = 0.8 -- accept shots slightly faster than rpm for network 
 
 local Combat = {}
 
-local onInventoryChanged: (Player) -> () = function() end
+local onInventoryChanged: (Player) -> () = function(_player: Player) end
 
 local function equippedItem(player: Player): (Types.ItemInstance?, Weapons.WeaponStats?)
 	local state = RaidPlayers.get(player)
