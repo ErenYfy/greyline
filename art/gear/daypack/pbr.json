@@ -1,0 +1,14 @@
+{
+  "UpperTorso_Back": {
+    "BaseColor": "textures_pbr/daypack_BaseColor.png",
+    "Normal": "textures_pbr/daypack_Normal.png",
+    "Roughness": "textures_pbr/daypack_Roughness.png",
+    "Metalness": "textures_pbr/daypack_Metalness.png"
+  },
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/daypack_BaseColor.png",
+    "Normal": "textures_pbr/daypack_Normal.png",
+    "Roughness": "textures_pbr/daypack_Roughness.png",
+    "Metalness": "textures_pbr/daypack_Metalness.png"
+  }
+}

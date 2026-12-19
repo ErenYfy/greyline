@@ -1,0 +1,14 @@
+{
+  "Head_Mask": {
+    "BaseColor": "textures_pbr/face_balaclava_bk_BaseColor.png",
+    "Normal": "textures_pbr/face_balaclava_bk_Normal.png",
+    "Roughness": "textures_pbr/face_balaclava_bk_Roughness.png",
+    "Metalness": "textures_pbr/face_balaclava_bk_Metalness.png"
+  },
+  "UpperTorso_Neck": {
+    "BaseColor": "textures_pbr/face_balaclava_bk_BaseColor.png",
+    "Normal": "textures_pbr/face_balaclava_bk_Normal.png",
+    "Roughness": "textures_pbr/face_balaclava_bk_Roughness.png",
+    "Metalness": "textures_pbr/face_balaclava_bk_Metalness.png"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "Head_Cups": {
+    "BaseColor": "textures_pbr/headset_relay_BaseColor.png",
+    "Normal": "textures_pbr/headset_relay_Normal.png",
+    "Roughness": "textures_pbr/headset_relay_Roughness.png",
+    "Metalness": "textures_pbr/headset_relay_Metalness.png"
+  },
+  "Head_Band": {
+    "BaseColor": "textures_pbr/headset_relay_BaseColor.png",
+    "Normal": "textures_pbr/headset_relay_Normal.png",
+    "Roughness": "textures_pbr/headset_relay_Roughness.png",
+    "Metalness": "textures_pbr/headset_relay_Metalness.png"
+  },
+  "Head_Mic": {
+    "BaseColor": "textures_pbr/headset_relay_BaseColor.png",
+    "Normal": "textures_pbr/headset_relay_Normal.png",
+    "Roughness": "textures_pbr/headset_relay_Roughness.png",
+    "Metalness": "textures_pbr/headset_relay_Metalness.png"
+  }
+}
