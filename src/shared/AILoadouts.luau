@@ -118,6 +118,26 @@ local function ridge(ammo: string, spares: number?, mods: { [string]: string }?)
 	}
 end
 
+-- Any weapon by id (batch 2 guns use this).
+local function gun(
+	weapon: string,
+	mag: string,
+	ammo: string,
+	lo: number,
+	hi: number,
+	spares: number?,
+	mods: { [string]: string }?
+): WeaponSpec
+	return {
+		weapon = weapon,
+		mag = mag,
+		ammo = ammo,
+		fill = { min = lo, max = hi },
+		spares = spares,
+		mods = mods,
+	}
+end
+
 local variants: { [string]: { Variant } } = {
 	["drifter/rookie"] = {
 		{
@@ -153,6 +173,39 @@ local variants: { [string]: { Variant } } = {
 		},
 	},
 	["drifter/regular"] = {
+		{
+			weight = 2,
+			spec = {
+				primary = gun("vk74_stray", "mag_vk74_30", "ammo_545_fmj", 0.5, 1, 2),
+				holster = gun("p9c_ember", "mag_p9_12", "ammo_9mm_fmj", 0.6, 1),
+				helmet = "helmet_cap",
+				armor = "vest_soft",
+				rig = "rig_strap",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			weight = 2,
+			spec = {
+				primary = gun("pp9_sable", "mag_pp9_30", "ammo_9mm_hp", 0.5, 1, 1),
+				helmet = "helmet_cap",
+				rig = "rig_strap",
+				pockets = { { id = "ammo_9mm_fmj", min = 10, max = 20, chance = 0.5 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			weight = 1,
+			spec = {
+				primary = gun("vm91_ploughman", "mag_vm91_internal", "ammo_762x54_sp", 0.6, 1),
+				pockets = {
+					{ id = "ammo_762x54_sp", min = 5, max = 15 },
+					{ id = "bandage", min = 1, max = 1, chance = 0.5 },
+				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
 		{
 			weight = 4,
 			spec = {
@@ -209,6 +262,64 @@ local variants: { [string]: { Variant } } = {
 		},
 	},
 	["drifter/veteran"] = {
+		{
+			weight = 2,
+			spec = {
+				primary = gun("vk47_bastion", "mag_vk47_30", "ammo_762x39_fmj", 0.8, 1, 2, {
+					dustcover = "dc_vk_rail",
+					["dustcover/rail_top"] = "optic_reflex_rook",
+					muzzle = "comp_vk_vane",
+					handguard = "hg_vk_quad",
+					["handguard/rail_bottom"] = "grip_vert_post",
+				}),
+				holster = gun("k45p_thorn", "mag_k45p_8", "ammo_45_fmj", 0.8, 1),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 2,
+			spec = {
+				primary = gun("t9_hornet", "mag_t9_30", "ammo_9mm_ap", 0.8, 1, 2, {
+					mount = "mount_claw_hornet",
+					["mount/optic"] = "optic_dot_tube",
+					muzzle = "supp_9_45",
+				}),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.6 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 1,
+			spec = {
+				primary = gun("vs12_brute", "mag_vs12_8", "ammo_12_buck", 0.8, 1, 1),
+				helmet = "helmet_cap",
+				armor = "vest_plate",
+				rig = "rig_strap",
+				pockets = { { id = "ammo_12_buck", min = 6, max = 12 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 1,
+			spec = {
+				primary = gun("vd54_steppe", "mag_vd54_10", "ammo_762x54_fmj", 0.7, 1, 1, {
+					mount = "mount_dovetail_low",
+					["mount/optic"] = "optic_4x_sentinel",
+				}),
+				helmet = "helmet_cap",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
 		{
 			weight = 4,
 			spec = {
