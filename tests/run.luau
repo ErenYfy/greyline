@@ -8,6 +8,7 @@ local specs = {
 	Ballistics = require("./Ballistics.spec"),
 	BehaviorTree = require("./BehaviorTree.spec"),
 	Grid = require("./Grid.spec"),
+	GunFeel = require("./GunFeel.spec"),
 	Health = require("./Health.spec"),
 	HitZones = require("./HitZones.spec"),
 	Items = require("./Items.spec"),
@@ -18,6 +19,7 @@ local specs = {
 	Perception = require("./Perception.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	SearchState = require("./SearchState.spec"),
+	SoundBank = require("./SoundBank.spec"),
 	Validate = require("./Validate.spec"),
 	Weight = require("./Weight.spec"),
 }
