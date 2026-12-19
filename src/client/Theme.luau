@@ -35,6 +35,7 @@ Theme.Category = table.freeze({
 	Drink = Color3.fromRGB(52, 74, 88),
 	Key = Color3.fromRGB(100, 88, 50),
 	Barter = Color3.fromRGB(66, 62, 58),
+	Valuable = Color3.fromRGB(92, 80, 52),
 	Mod = Color3.fromRGB(62, 58, 70),
 	Money = Color3.fromRGB(70, 90, 64),
 } :: { [string]: Color3 })
