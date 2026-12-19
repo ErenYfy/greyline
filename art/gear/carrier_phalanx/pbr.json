@@ -1,0 +1,32 @@
+{
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/carrier_phalanx_BaseColor.png",
+    "Normal": "textures_pbr/carrier_phalanx_Normal.png",
+    "Roughness": "textures_pbr/carrier_phalanx_Roughness.png",
+    "Metalness": "textures_pbr/carrier_phalanx_Metalness.png"
+  },
+  "UpperTorso_Back": {
+    "BaseColor": "textures_pbr/carrier_phalanx_BaseColor.png",
+    "Normal": "textures_pbr/carrier_phalanx_Normal.png",
+    "Roughness": "textures_pbr/carrier_phalanx_Roughness.png",
+    "Metalness": "textures_pbr/carrier_phalanx_Metalness.png"
+  },
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/carrier_phalanx_BaseColor.png",
+    "Normal": "textures_pbr/carrier_phalanx_Normal.png",
+    "Roughness": "textures_pbr/carrier_phalanx_Roughness.png",
+    "Metalness": "textures_pbr/carrier_phalanx_Metalness.png"
+  },
+  "UpperTorso_Cummerbund": {
+    "BaseColor": "textures_pbr/carrier_phalanx_BaseColor.png",
+    "Normal": "textures_pbr/carrier_phalanx_Normal.png",
+    "Roughness": "textures_pbr/carrier_phalanx_Roughness.png",
+    "Metalness": "textures_pbr/carrier_phalanx_Metalness.png"
+  },
+  "LowerTorso_Flap": {
+    "BaseColor": "textures_pbr/carrier_phalanx_BaseColor.png",
+    "Normal": "textures_pbr/carrier_phalanx_Normal.png",
+    "Roughness": "textures_pbr/carrier_phalanx_Roughness.png",
+    "Metalness": "textures_pbr/carrier_phalanx_Metalness.png"
+  }
+}

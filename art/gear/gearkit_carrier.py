@@ -21,7 +21,7 @@ def buckle(x,z,d,w=40):
     box(x,-d,z,w,8,6,BLACK)
     box(x,-d-4,z,w-9,6,14,TAPE)
 
-def yoke():
+def yoke(custom=False):
     part('UpperTorso_'+('Collar' if C==6 else 'Harness'))
     w=[0,0,77,47,68,84,86][C]
     for s in sides:
@@ -43,6 +43,7 @@ def yoke():
                         box(x+j*19,188,198,6,9,38,BLACK)
                         box(x,188,198+j*17,39,9,6,BLACK)
                     box(x,191,198,31,5,18,TAPE)
+    if custom:return
     if C in (3,5):part('UpperTorso_Cummerbund')
     for a.F in sides:
         for s in sides:
@@ -58,7 +59,7 @@ def yoke():
                     patch(s*216,z,123,48,178,186,WEB,6,True)
                     for k in range(3):box(s*(245+10*k),a.F*187,z,4,3,41,TAPE,0)
 
-def bags():
+def bags(custom=False):
     for a.F in sides:
         part('UpperTorso_'+('Front' if a.F<0 else 'Back'))
         top=181 if a.F>0 else 167
@@ -69,6 +70,7 @@ def bags():
         if C!=2:
             k=W-17
             panel(mirror([(k-22,-207),(k,-185),(k,top-cut-33),(k-48,top-27),(k-60,top-21)]),177,D-1,CLOTH,7)
+        if custom:continue
         if a.F>0:
             patch(0,77,272 if C==2 else 202,72,D-1,D+5,LOOP,7,True)
             if C==2:patch(0,77,251,54,D+5,D+8,THREAD,2)
@@ -94,7 +96,7 @@ def bags():
                 loops(28,263,D)
             else:patch(0,139,170,28,D-1,D+5,LOOP,4,True)
 
-def pouch(x,z,w,l,deep,open_top=False):
+def pouch(x,z,w,l,deep,open_top=False,compact=False):
     d=D+deep
     # Bellows, reinforced mouth and a compression band
     patch(x,z,w,l,D-2,d,CLOTH,12,True)
@@ -113,7 +115,7 @@ def pouch(x,z,w,l,deep,open_top=False):
         k=w/2+1
         panel([(x-k,top+4),(x+k,top+4),(x+k,z+13),(x+k-14,z),(x,z-6),(x-k+14,z),(x-k,z+13)],d,d+7,WEB,3)
         patch(x,z,24,52,d+7,d+11,TAPE,3)
-        if C in (2,5,6) and w>70:
+        if (C in (2,5,6) or compact) and w>70:
             buckle(x,z-9,d+13,29)
         else:stud(x,z-13,d+12,6)
     if C!=2:
@@ -122,7 +124,7 @@ def pouch(x,z,w,l,deep,open_top=False):
             Z=z-l/2+17
             stud(X,Z,d+1,5)
             h.disc((X,-d-3,Z-392),(0,-1,0),3,1,BLACK,6)
-    if C==3:
+    if C==3 and not compact:
         for u in sides:
             patch(x+u*28,z,16,l-35,d+4,d+8,TAPE,3)
             for v in sides:
@@ -205,21 +207,7 @@ def build(file,grade):
     loadout()
     if C!=3:lower()
     if C==6:assault()
-    obs=[]
-    for name,b in a.parts.items():
-        bmesh.ops.triangulate(b,faces=list(b.faces))
-        mesh=bpy.data.meshes.new(name)
-        b.to_mesh(mesh)
-        b.free()
-        o=bpy.data.objects.new(name,mesh)
-        bpy.context.collection.objects.link(o)
-        mat=bpy.data.materials.new(name)
-        for i in range(9+len(a.patterns)):mesh.materials.append(mat)
-        obs.append(o)
-    counts={o.name:len(o.data.polygons) for o in obs}
-    print(a.root.name,counts,sum(counts.values()),flush=True)
-    if 'count' in sys.argv:return
-    output(obs,counts,title,color,lo,hi)
+    deliver(title,color,lo,hi,finish)
 
 def finish(x,y,z,d,idx,pal):
     out=a.finish(x,y,z,d,idx,pal)
@@ -244,11 +232,11 @@ def finish(x,y,z,d,idx,pal):
     if C==2:out[(y>190)&(m==THREAD)&(z>46)&(z<107),:3]+=111
     return out
 
-def output(obs,counts,title,color,lo,hi):
+def output(obs,counts,title,color,lo,hi,baker=finish,armor=False):
     root=a.root
     uv=g.unwrap(obs)
     assert np.all(abs(np.linalg.det(uv[:,1:]-uv[:,:1]))>1e-14)
-    g.bake(root,obs,uv,list(bytes.fromhex(color)),finish)
+    g.bake(root,obs,uv,list(bytes.fromhex(color)),baker)
     tris=g.export(root,obs)
     total=sum(counts.values())
     assert lo<=total<=hi and len(obs)<=12 and max(counts.values())<=10000
@@ -271,7 +259,7 @@ def output(obs,counts,title,color,lo,hi):
             else:assert height.max()<=-.224
     depth=(-tris['UpperTorso_Front'][:,:,2].min()-.14)/.28
     print('fit ',gap,width,depth,flush=True)
-    assert gap>=.028 and width<=.2968 and depth<=.45
+    assert gap>=(.025 if armor else .028) and width<=.2968 and depth<=(.16 if armor else .45)
     pbr=json.loads((root/'pbr.json').read_text())
     assert set(pbr)==set(counts)
     for maps in pbr.values():
@@ -282,12 +270,13 @@ def output(obs,counts,title,color,lo,hi):
     fill.data.energy=19 if C in (2,4,5) else 10
     fill.data.size=1.2
     g.previews(root,obs,(0,0,-.013),1.38 if C==6 else 1.16,
-               ((0,-.166,-.035),.705,(.41,-1,.29)),800)
+               ((0,-.024,-.027 if "LowerTorso_Flap" in counts else .025),.804,(.34,-1,.22))
+               if baker is not finish else ((0,-.166,-.035),.705,(.41,-1,.29)),800)
     table=''.join(f'| {name} | {num} |\n' for name,num in counts.items())
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{root.name}/build_{root.name}.py'
     (root/'README.md').write_text(f"""# {title}
 
-Class {C} carrier, base dye #{color}. Rebuild from the repository root in PowerShell.
+Class {C} {"soft vest" if armor else "carrier"}, base dye #{color}. Rebuild from the repository root in PowerShell.
 
 ~~~powershell
 {cmd}
@@ -305,6 +294,181 @@ Class {C} carrier, base dye #{color}. Rebuild from the repository root in PowerS
 - [x] {total} triangles within {lo}-{hi}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
 - [x] One UV set spanning {uv.min():.6f} to {uv.max():.6f}, 0 overlaps by separating axes. Four 1024 x 1024 maps shared across {len(pbr)} PBR entries.
 - [x] 0 logos, trademark names or named prints.
-- [x] 5 previews including grey R15 three-quarter, front, back, left and isolated finish. Class {C} panel depth {(D-.1-140)/280:.4f} studs before attachments.
+- [x] 5 previews including grey R15 three-quarter, front, back, left and isolated finish. Class {C} panel depth {(D-.1-140)/280:.4f} studs before attachments. Main panel width {2*W} mm ({W/280:.1%} of torso).
 """)
 
+
+
+# Additional cuts use the same bag and saddle patterns as the first series.
+def wings(armoured):
+    part('UpperTorso_Harness' if C==5 else 'UpperTorso_Cummerbund')
+    for a.F in sides:
+        for s in sides:
+            if armoured:
+                patch(238*s,-78,83,213,169,D+1,PAD,12,True)
+                patch(243*s,-72,73,183,D,D+12,CLOTH,9,True)
+                patch(243*s,-4,75,55,D+12,D+17,WEB,6,True)
+                stud(258*s,-15,D+18)
+                for z in (-123,-75):patch(243*s,z,74,25,D+12,D+16,WEB,2)
+            else:
+                patch(228*s,-89,102,150,169,D+1,LOOP,11,True)
+                for z in (-123,-56):
+                    patch(222*s,z,113,60,D,D+6,WEB,7,True)
+                    for i in range(4):box(s*(233+i*11),a.F*(D+7),z,4,3,47,TAPE,0)
+
+def rear(slick):
+    a.F=1
+    part('UpperTorso_Back')
+    if slick:
+        # Flat envelope, bottom closure and twin reinforced seams
+        patch(0,-158,385,68,D-1,D+5,PAD,12,True)
+        patch(0,-185,331,21,D+4,D+8,TAPE,4)
+        for s in sides:
+            patch(155*s,-34,32,192,D-1,D+3,WEB,6,True)
+            patch(153*s,-160,25,48,D+5,D+9,WEB,3)
+        patch(0,83,213,53,D-1,D+3,LOOP,7,True)
+    else:
+        for z in (-151,-99,-47,5):loops(z,348,D-.5)
+        patch(0,73,233,62,D-1,D+4,LOOP,7,True)
+    for s in sides:patch(s*85,134,36,55,D-1,D+7,WEB)
+    h.loft([[(x,y+j*5,140+k*13-392) for j,k in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+            for x,y in [(-99,D+5),(-72,D+20),(72,D+20),(99,D+5)]],GRIP,smooth=False,bev=2)
+
+def belly():
+    a.F=-1
+    part('LowerTorso_Flap')
+    w=218 if C==5 else 188
+    panel(mirror([(w-53,-332),(w-29,-319),(w,-242),(w-12,-225)]),inner,D-8,PAD,6)
+    patch(0,-263,2*w-56,43,D-8,D,WEB,7,True)
+    for s in sides:stud(s*(w-54),-264,D+1)
+
+def slick_front():
+    # Recessed mouth behind the continuous outer skin
+    patch(0,-42,333,28,D-1,D+3,GRIP,5)
+    panel(mirror([(153,-192),(189,-161),(189,-52),(177,-39),(155,-39),(121,-44)]),D,D+6,CLOTH,3)
+    patch(0,-53,283,15,D+6,D+10,TAPE,2)
+    for s in sides:
+        patch(s*151,-43,24,44,D+6,D+11,WEB,3)
+        for z in (-33,-52):box(s*151,-D-12,z,19,2,4,THREAD,0)
+        patch(s*137,-171,25,42,D+6,D+10,TAPE,4)
+        stud(s*137,-177,D+11,5)
+    patch(0,76,254,71,D-1,D+4,LOOP,8,True)
+    panel(mirror([(88,42),(118,61),(118,99),(111,105)]),D+3,D+9,PAD,3)
+    patch(0,49,32,31,D+9,D+13,TAPE,4)
+
+def field(file,style):
+    global C,D,W
+    C,title,color,D,W,lo,hi=[
+        (3,'Lumivane Drift-3','626462',191,240,8000,11000),
+        (4,'Tolvane Lowline-4','181818',194,242,8000,9000),
+        (4,'Ostrin Phalanx','545A3E',205,248,10000,12000),
+        (5,'Cairnfield Trench-5','464E38',216,252,10000,12000)][style]
+    a.start(file)
+    a.pi4=False
+    bags(True)
+    yoke(True)
+    wings(style in (0,2))
+    rear(style==1)
+    if style>=2:belly()
+    a.F=-1
+    part('UpperTorso_Front')
+    if style==0:
+        patch(0,80,265,105,D-1,228,CLOTH,12,True)
+        patch(0,110,263,14,228,232,GRIP,3)
+        patch(0,69,199,46,228,233,LOOP,5,True)
+        box(89,-235,110,22,8,11,SNAP)
+        patch(84,91,14,38,235,239,TAPE,2)
+        for x in range(-168,169,84):pouch(x,-122,77,145,54,True,True)
+    elif style==1:slick_front()
+    elif style==2:
+        for x in (-130,0,130):
+            pouch(x,-137,119,128,40,compact=True)
+            pouch(x,2,120,115,34)
+        patch(0,101,220,53,D-1,D+6,LOOP,6,True)
+    else:
+        for x in (-147,-49,49,147):pouch(x,-114,90,175,29)
+        for x in (-146,146):pouch(x,48,90,106,28)
+        patch(0,84,172,78,D-1,D+6,LOOP,8,True)
+    reinforce(style)
+    deliver(title,color,lo,hi,field_finish)
+
+def field_finish(x,y,z,d,idx,pal):
+    out=finish(x,y,z,d,idx,pal)
+    m=np.array(list(range(9))+[p[0] for p in a.patterns])[idx.astype(int)]
+    if C==5:
+        # Warped brush masses in independent passes on the cut pieces
+        u=x+.53*y+idx*37
+        v=z+.63*y+idx*53
+        s=np.sin
+        u=u+11*s(v*.12)+5*s(.21*u+.14*v)+2*s(v*.61)
+        v=v+7*s(u*.09)+3*s(u*.36)+1.4*s(v*.68)
+        def brush(k):
+            return s(u*.048+k+v*.035)+s(.079*v+k*3)+.48*s(u*.092-v*.115+k)+.25*s(.22*v+k)
+        c=np.select([brush(3)>1.48,brush(6)>.87,brush(1)>.55],[3,2,1],0)
+        printmask=np.isin(m,[CLOTH,PAD,WEB])
+        out[printmask,:3]+=np.array([[0,0,0],[39,39,20],[25,-7,-9],[-43,-48,-32]])[c[printmask]]
+    elif pal==[24]*3:
+        cloth=~np.isin(m,[BLACK,SNAP])
+        out[cloth,:3]=np.maximum(9,12+out[cloth,:3]*.71)
+    return out
+
+def deliver(title,color,lo,hi,baker,armor=False):
+    obs=[]
+    for name,b in a.parts.items():
+        bmesh.ops.triangulate(b,faces=list(b.faces))
+        mesh=bpy.data.meshes.new(name)
+        b.to_mesh(mesh)
+        b.free()
+        o=bpy.data.objects.new(name,mesh)
+        bpy.context.collection.objects.link(o)
+        mat=bpy.data.materials.new(name)
+        for i in range(9+len(a.patterns)):mesh.materials.append(mat)
+        obs.append(o)
+    counts={o.name:len(o.data.polygons) for o in obs}
+    print(a.root.name,counts,sum(counts.values()),flush=True)
+    if 'count' in sys.argv:return
+    output(obs,counts,title,color,lo,hi,baker,armor)
+
+
+
+def reinforce(style):
+    if style==2:
+        for x in (-130,0,130):
+            for s in sides:stud(x+s*42,36,251,5)
+            patch(x,-176,25,48,245,255,WEB,3)
+            for s in sides:box(x+s*43,-255,-174,12,2,4,THREAD,0)
+            for s in sides:
+                patch(x+s*43,-147,14,76,245,254,TAPE,3)
+                patch(x+s*42,13,16,69,246,250,TAPE,3)
+    if style==3:
+        for x in (-147,-49,49,147):
+            patch(x,-169,25,43,245,251,TAPE,3)
+            for s in sides:patch(x+s*31,-142,15,85,250,254,TAPE,3)
+    if style==1:
+        # Lockstitch on both folded pocket lips
+        for sign,z,d in [(-1,-55,D+10),(1,-185,D+8)]:
+            part("UpperTorso_Front" if sign<0 else "UpperTorso_Back")
+            for x in range(-126,127,7):
+                box(x,sign*(d+.4),z,4,1.3,1.7,THREAD,0)
+        part("UpperTorso_Cummerbund")
+        for a.F in sides:
+            for s in sides:
+                for z in (-123,-56):
+                    patch(s*193,z,35,53,D+6,D+10,TAPE,4)
+                    for j in sides:box(s*193,a.F*(D+11),z+j*17,26,2,3,THREAD,0)
+    if style in (1,3):
+        part('UpperTorso_Harness')
+        for s in sides:
+            x=s*221
+            for y in (-40,38):
+                box(x,y,266,72 if style==1 else 86,25,27,WEB,3)
+                box(x,y,280,42,19,4,TAPE)
+            if style==1:
+                for j in sides:
+                    box(x+j*24,189,201,7,9,38,BLACK)
+                    box(x,189,201+j*17,49,9,6,BLACK)
+                box(x,193,201,40,5,18,TAPE)
+                for a.F in sides:
+                    for z in (142,235):
+                        patch(x,z,41,20,186,191,TAPE,3)
+                        box(x,a.F*192,z,32,2,4,THREAD,0)

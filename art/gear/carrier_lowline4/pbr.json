@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/carrier_lowline4_BaseColor.png",
+    "Normal": "textures_pbr/carrier_lowline4_Normal.png",
+    "Roughness": "textures_pbr/carrier_lowline4_Roughness.png",
+    "Metalness": "textures_pbr/carrier_lowline4_Metalness.png"
+  },
+  "UpperTorso_Back": {
+    "BaseColor": "textures_pbr/carrier_lowline4_BaseColor.png",
+    "Normal": "textures_pbr/carrier_lowline4_Normal.png",
+    "Roughness": "textures_pbr/carrier_lowline4_Roughness.png",
+    "Metalness": "textures_pbr/carrier_lowline4_Metalness.png"
+  },
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/carrier_lowline4_BaseColor.png",
+    "Normal": "textures_pbr/carrier_lowline4_Normal.png",
+    "Roughness": "textures_pbr/carrier_lowline4_Roughness.png",
+    "Metalness": "textures_pbr/carrier_lowline4_Metalness.png"
+  },
+  "UpperTorso_Cummerbund": {
+    "BaseColor": "textures_pbr/carrier_lowline4_BaseColor.png",
+    "Normal": "textures_pbr/carrier_lowline4_Normal.png",
+    "Roughness": "textures_pbr/carrier_lowline4_Roughness.png",
+    "Metalness": "textures_pbr/carrier_lowline4_Metalness.png"
+  }
+}

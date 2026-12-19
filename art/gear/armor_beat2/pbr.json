@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/armor_beat2_BaseColor.png",
+    "Normal": "textures_pbr/armor_beat2_Normal.png",
+    "Roughness": "textures_pbr/armor_beat2_Roughness.png",
+    "Metalness": "textures_pbr/armor_beat2_Metalness.png"
+  },
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/armor_beat2_BaseColor.png",
+    "Normal": "textures_pbr/armor_beat2_Normal.png",
+    "Roughness": "textures_pbr/armor_beat2_Roughness.png",
+    "Metalness": "textures_pbr/armor_beat2_Metalness.png"
+  },
+  "LowerTorso_Flap": {
+    "BaseColor": "textures_pbr/armor_beat2_BaseColor.png",
+    "Normal": "textures_pbr/armor_beat2_Normal.png",
+    "Roughness": "textures_pbr/armor_beat2_Roughness.png",
+    "Metalness": "textures_pbr/armor_beat2_Metalness.png"
+  },
+  "UpperTorso_Back": {
+    "BaseColor": "textures_pbr/armor_beat2_BaseColor.png",
+    "Normal": "textures_pbr/armor_beat2_Normal.png",
+    "Roughness": "textures_pbr/armor_beat2_Roughness.png",
+    "Metalness": "textures_pbr/armor_beat2_Metalness.png"
+  }
+}
