@@ -17,7 +17,8 @@
 --     inside a part: AimPoint (optics), Muzzle (barrels, muzzle devices),
 --     LeftGrip (handguards, foregrips), Light / Laser (tactical devices).
 --   Factory parts (the weapon's defaultParts) without their own art are part
---     of the weapon model and are not drawn again. Weapon parts with a "Group"
+--     of the weapon model and are not drawn again; nor are those with art
+--     whose group the weapon art has (baked in). Weapon parts with a "Group"
 --     attribute naming a slot path ("stock", "barrel", "barrel/gasblock") or
 --     "irons" (the irons slot; art parts SightFront/SightRear get it) /
 --     "muzzleDevice" (the muzzle slot) are hidden when that slot no longer
@@ -35,6 +36,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GunParts = require(ReplicatedStorage.Shared.GunParts)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
@@ -1588,12 +1590,6 @@ end
 local IRON_PARTS: { [string]: boolean } = { SightFront = true, SightRear = true }
 
 -- Build the gun for `itemId` with its part tree (flattened: slot path -> part id).
--- Factory parts the weapon art leaves out, drawn like any fitted part.
-local FACTORY_NOT_IN_ART: { [string]: boolean } = {
-	optic_ridge_6x = true, -- the B-338 model has no scope
-	optic_gale_ring = true, -- the PDW-57 ring sight is drawn as a part
-}
-
 function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	local fitted: { [string]: string } = mods or {}
 	local fromAsset = false
@@ -1663,6 +1659,8 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		return folding and (WeaponMods.mainOptic(tree)) ~= nil
 	end
 	local hideIrons = ironsHidden()
+	-- Groups the weapon art has pieces for (its baked factory parts).
+	local artGroups: { [string]: boolean } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			if fromAsset and IRON_PARTS[d.Name] then
@@ -1670,6 +1668,9 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 			end
 			local group = d:GetAttribute("Group") :: string?
 			if group ~= nil then
+				if fromAsset then
+					artGroups[group] = true
+				end
 				local hide = if group == "irons"
 					then hideIrons
 					else changed(if group == "muzzleDevice" then muzzlePath else group)
@@ -1719,8 +1720,12 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		local def = WeaponMods.get(e.part.defId)
 		local partAsset = if modAssets then modAssets:FindFirstChild(e.part.defId) else nil
 		local hasArt = partAsset ~= nil and partAsset:IsA("Model")
-		local inWeaponArt = not changed(e.path) and not FACTORY_NOT_IN_ART[e.part.defId]
-		if def == nil or (not hasArt and inWeaponArt) then
+		local factory = not changed(e.path)
+		local inWeaponArt = factory and not WeaponArt.FACTORY_NOT_IN_ART[e.part.defId]
+		-- A factory part baked into the weapon art (its group is there) isn't
+		-- drawn again from its own Mods art.
+		local baked = WeaponArt.bakedInWeapon(e.part.defId, factory, e.path, e.slot.name, artGroups)
+		if def == nil or (not hasArt and inWeaponArt) or baked then
 			continue -- unknown, or a factory part the weapon model already shows
 		end
 		local mount = mountFor(e.path, e.slot)

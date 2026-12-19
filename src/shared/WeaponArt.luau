@@ -32,23 +32,28 @@ local WeaponArt = {}
 
 WeaponArt.STUDS_PER_METRE = 3.57
 
--- Rig point -> attachment name on the Handle.
+-- Rig point -> attachment name on the Handle. Every Mount_<slot> point passes
+-- through under its own name too (see attachmentName).
 local attachments: { [string]: string } = {
 	Muzzle = "Muzzle",
 	PistolGrip = "RightGrip",
 	Handguard = "LeftGrip",
-	Mount_optic = "Mount_optic",
-	Mount_muzzle = "Mount_muzzle",
-	Mount_grip = "Mount_grip",
-	Mount_stock = "Mount_stock",
-	Mount_handguard = "Mount_handguard",
-	Mount_tactical = "Mount_tactical",
 	-- Detail rework (optional): centre of the magazine well opening (mag seat
 	-- and support hand during the swap) and the ejection port centre (casings).
 	MagWell = "MagWell",
 	Port = "Port",
 }
 WeaponArt.ATTACHMENTS = attachments
+
+local function isMount(key: string): boolean
+	return string.match(key, "^Mount_.+") ~= nil
+end
+
+-- The Handle attachment a weapon rig point becomes, or nil (sight points,
+-- Trigger: used for placement only).
+function WeaponArt.attachmentName(key: string): string?
+	return attachments[key] or (if isMount(key) then key else nil)
+end
 
 local looks: { [string]: PartLook } = {
 	Receiver = { color = { 34, 35, 37 }, material = "Metal" },
@@ -72,6 +77,34 @@ local looks: { [string]: PartLook } = {
 WeaponArt.LOOKS = looks
 local defaultLook: PartLook = { color = { 36, 37, 39 }, material = "Metal" }
 WeaponArt.DEFAULT_LOOK = defaultLook
+
+-- Material suffix of a "<Role>_<Mat>" mesh name -> look, for names not listed
+-- in LOOKS (no suffix = dark steel, DEFAULT_LOOK).
+local suffixLooks: { [string]: PartLook } = {
+	Wood = { color = { 96, 64, 40 }, material = "Wood" },
+	Poly = { color = { 32, 32, 34 }, material = "SmoothPlastic" },
+	Rubber = { color = { 24, 24, 25 }, material = "Rubber" },
+	Olive = { color = { 76, 80, 54 }, material = "SmoothPlastic" },
+	Tan = { color = { 150, 128, 96 }, material = "SmoothPlastic" },
+}
+WeaponArt.SUFFIX_LOOKS = suffixLooks
+
+-- The flat look for a mesh: its exact name in LOOKS, else its material
+-- suffix ("Handguard_Wood", "Stock_Poly_Rear"), else DEFAULT_LOOK. AssetRig
+-- only applies it to untextured parts (no SurfaceAppearance or TextureID).
+function WeaponArt.lookOf(name: string): PartLook
+	local exact = looks[name]
+	if exact ~= nil then
+		return exact
+	end
+	for suffix in string.gmatch(name, "_(%a+)") do
+		local l = suffixLooks[suffix]
+		if l ~= nil then
+			return l
+		end
+	end
+	return defaultLook
+end
 
 local rigs: { [string]: Rig } = {
 	ar556_sentry = {
@@ -358,6 +391,50 @@ local modAttachments: { [string]: string } = {
 	Laser = "Laser",
 }
 WeaponArt.MOD_ATTACHMENTS = modAttachments
+
+-- The attachment a part rig point becomes on its "Base", or nil. Child slot
+-- seats (Mount_rail_top, Mount_muzzle, Mount_buttpad, ...) pass through under
+-- their own names, so parts on parts snap to this part, not the weapon.
+-- "Mount" itself is made separately (it is the Base's own frame).
+function WeaponArt.modAttachmentName(key: string): string?
+	return modAttachments[key] or (if isMount(key) then key else nil)
+end
+
+-- Factory parts the weapon art leaves out, drawn like any fitted part.
+local factoryNotInArt: { [string]: boolean } = {
+	optic_ridge_6x = true, -- the B-338 model has no scope
+	optic_gale_ring = true, -- the PDW-57 ring sight is drawn as a part
+}
+WeaponArt.FACTORY_NOT_IN_ART = factoryNotInArt
+
+-- The weapon art "Group" that holds the factory part of slot `path` (slot name
+-- `slotName`): rig.json names the muzzle slot "muzzleDevice" and the iron
+-- sights "irons", every other slot by its path.
+function WeaponArt.groupFor(path: string, slotName: string): string
+	if slotName == "muzzle" then
+		return "muzzleDevice"
+	elseif slotName == "irons" then
+		return "irons"
+	end
+	return path
+end
+
+-- Whether a part's own Mods art is skipped because the weapon art already
+-- shows it: the slot (and every slot above it) still holds its factory part
+-- (`factory`) and the weapon art has pieces in that slot's group (`groups`:
+-- the Group attributes found on the weapon model).
+function WeaponArt.bakedInWeapon(
+	partId: string,
+	factory: boolean,
+	path: string,
+	slotName: string,
+	groups: { [string]: boolean }
+): boolean
+	if not factory or factoryNotInArt[partId] then
+		return false
+	end
+	return groups[WeaponArt.groupFor(path, slotName)] == true
+end
 
 function WeaponArt.getMod(partId: string): Rig?
 	return modRigs[partId]
