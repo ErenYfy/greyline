@@ -797,7 +797,14 @@ function WeaponController.start()
 		-- Our own body-held and slung weapons only show in third person.
 		if character ~= nil then
 			for _, visual in character:GetChildren() do
-				if visual.Name == "WeaponVisual" or visual.Name == "SlungVisual" then
+				-- The uniform's 3D shells too: the default first-person fade
+				-- doesn't reliably catch them, and the body's arms (posed
+				-- holding the gun) would sit right in front of the camera.
+				if
+					visual.Name == "WeaponVisual"
+					or visual.Name == "SlungVisual"
+					or visual.Name == "WearShells"
+				then
 					for _, d in
 						(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
 					do
