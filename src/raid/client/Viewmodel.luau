@@ -37,7 +37,7 @@ local Viewmodel = {}
 -- below the view, with a slight inward cant (Eastern War study).
 local TURN_IN = CFrame.Angles(math.rad(3), math.rad(5), math.rad(3))
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.1, -0.3, -1.1) * CFrame.Angles(math.rad(2), math.rad(4), math.rad(2)),
+	p9_warden = CFrame.new(0.12, -0.4, -1.3) * CFrame.Angles(math.rad(2), math.rad(4), math.rad(2)),
 	k45_bramble = CFrame.new(0.16, -0.46, -0.8) * TURN_IN,
 	ar556_sentry = CFrame.new(0.17, -0.47, -0.8) * TURN_IN,
 	m12_harrow = CFrame.new(0.17, -0.47, -0.85) * TURN_IN,
