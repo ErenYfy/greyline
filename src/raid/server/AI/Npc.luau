@@ -19,6 +19,7 @@ local NpcLogic = require(ReplicatedStorage.Shared.NpcLogic)
 local Perception = require(ReplicatedStorage.Shared.Perception)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local NpcBody = require(script.Parent.NpcBody)
 
 type BodyPart = Types.BodyPart
@@ -231,6 +232,33 @@ function Npc.equip(npc: Npc, slot: ("primary" | "holster")?)
 	end
 end
 
+-- What an NPC visibly wears: its real gear plus a face cover and eyewear
+-- picked by seed (Drifters often hide their faces; the yard crew rarely).
+local DRIFTER_FACE = { "shemagh", "balaclava", "none", "shemagh", "none" }
+local DRIFTER_EYES = { "none", "glasses", "none", "goggles" }
+local function gearFor(spec: SpawnSpec, seed: number): GearLook.Loadout
+	local l = spec.loadout
+	local function id(item: Types.ItemInstance?): string?
+		return if item then item.defId else nil
+	end
+	local face: string? = nil
+	local eyes: string? = nil
+	if spec.kind == "drifter" then
+		face = DRIFTER_FACE[seed % #DRIFTER_FACE + 1]
+		eyes = DRIFTER_EYES[(seed * 7) % #DRIFTER_EYES + 1]
+	elseif spec.kind == "foreman" then
+		face = "balaclava"
+	end
+	return {
+		helmet = id(l.helmet),
+		armor = id(l.armor),
+		rig = id(l.rig),
+		backpack = id(l.backpack),
+		faceCover = if face == "none" then nil else face,
+		eyewear = if eyes == "none" then nil else eyes,
+	}
+end
+
 function Npc.spawn(spec: SpawnSpec): Npc
 	nextId += 1
 	spawnIndex += 1
@@ -241,6 +269,7 @@ function Npc.spawn(spec: SpawnSpec): Npc
 		hasArmor = spec.loadout.armor ~= nil,
 		hasHelmet = spec.loadout.helmet ~= nil,
 		seed = nextId,
+		gear = gearFor(spec, nextId),
 	})
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude

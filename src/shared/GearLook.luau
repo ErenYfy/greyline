@@ -12,6 +12,12 @@ export type Loadout = {
 	armor: string?,
 	rig: string?,
 	backpack: string?,
+	-- Cosmetic layers (no gameplay): ids from COSMETIC below.
+	helmetAddon: string?,
+	headset: string?,
+	faceCover: string?,
+	eyewear: string?,
+	kneepads: string?,
 }
 
 local FABRIC = Enum.Material.Fabric
@@ -24,6 +30,9 @@ local DARK = Color3.fromRGB(38, 39, 36)
 local STRAP = Color3.fromRGB(56, 54, 46)
 local SHELL = Color3.fromRGB(78, 82, 64)
 local GLASS = Color3.fromRGB(120, 150, 160)
+local BLACK = Color3.fromRGB(24, 24, 24)
+local SAND = Color3.fromRGB(150, 132, 100)
+local LENS = Color3.fromRGB(40, 44, 40)
 
 -- One piece: size as a fraction of the anchor part, offset as a fraction of
 -- its half size (x right, y up, z back; -z is the front).
@@ -87,6 +96,9 @@ local function plateCarrier(color: Color3, heavy: boolean): { Piece }
 		p("UpperTorso", v(0.02, 0.4, 0.02), v(-0.78, 1.25, -1.32), DARK, PLASTIC),
 		-- Drag handle on the back.
 		p("UpperTorso", v(0.2, 0.08, 0.1), v(0, 0.9, 1.34), STRAP, FABRIC),
+		-- Tourniquet on the shoulder strap and a patch.
+		p("UpperTorso", v(0.1, 0.24, 0.1), v(0.45, 0.62, -1.3), BLACK, FABRIC),
+		p("UpperTorso", v(0.2, 0.12, 0.02), v(0.5, 0.25, -1.34), SAND, FABRIC),
 	}
 	for _, piece in magRow(-0.36, color, 1.42) do
 		table.insert(list, piece)
@@ -169,10 +181,63 @@ local LOOKS: { [string]: { Piece } } = {
 	},
 }
 
+-- Cosmetic layers.
+local COSMETIC: { [string]: { Piece } } = {
+	-- Face covers.
+	balaclava = {
+		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), BLACK, FABRIC),
+		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), BLACK, FABRIC),
+		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), BLACK, FABRIC),
+		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), BLACK, FABRIC),
+		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), BLACK, FABRIC),
+		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), BLACK, FABRIC),
+	},
+	shemagh = {
+		p("Head", v(1.06, 0.48, 1.06), v(0, -0.52, 0), SAND, FABRIC),
+		p("UpperTorso", v(0.62, 0.16, 0.7), v(0, 1.1, 0), SAND, FABRIC),
+		p("UpperTorso", v(0.3, 0.3, 0.06), v(0.1, 0.62, -1.12), SAND, FABRIC, { angle = v(0, 0, 18) }),
+	},
+	-- Eyewear.
+	glasses = {
+		p("Head", v(0.78, 0.13, 0.06), v(0, 0.2, -1.06), LENS, Enum.Material.Glass, { transparency = 0.15 }),
+		p("Head", v(0.04, 0.06, 0.9), v(-0.86, 0.24, -0.15), BLACK, PLASTIC),
+		p("Head", v(0.04, 0.06, 0.9), v(0.86, 0.24, -0.15), BLACK, PLASTIC),
+	},
+	goggles = {
+		p("Head", v(0.86, 0.24, 0.12), v(0, 0.2, -1.08), LENS, Enum.Material.Glass, { transparency = 0.1 }),
+		p("Head", v(1.08, 0.12, 1.08), v(0, 0.2, 0.02), BLACK, FABRIC),
+	},
+	-- Comms headset with a boom mic.
+	headset_comms = {
+		p("Head", v(0.16, 0.42, 0.42), v(-1.08, 0.05, 0.05), BLACK, PLASTIC),
+		p("Head", v(0.16, 0.42, 0.42), v(1.08, 0.05, 0.05), BLACK, PLASTIC),
+		p("Head", v(1.18, 0.06, 0.12), v(0, 0.98, 0.05), BLACK, PLASTIC),
+		p("Head", v(0.04, 0.04, 0.5), v(-1.02, -0.3, -0.6), BLACK, PLASTIC, { angle = v(0, -20, 0) }),
+		p("Head", v(0.08, 0.06, 0.08), v(-0.55, -0.42, -1.08), BLACK, PLASTIC),
+	},
+	-- Helmet add-ons.
+	nvg_shroud = {
+		p("Head", v(0.3, 0.2, 0.12), v(0, 0.78, -1.3), DARK, METAL),
+		p("Head", v(0.32, 0.2, 0.16), v(0, 0.95, 1.28), DARK, PLASTIC),
+	},
+	nvg_raised = {
+		p("Head", v(0.3, 0.2, 0.12), v(0, 0.78, -1.3), DARK, METAL),
+		p("Head", v(0.16, 0.16, 0.36), v(-0.16, 1.08, -1.25), BLACK, PLASTIC, { angle = v(55, 0, 0) }),
+		p("Head", v(0.16, 0.16, 0.36), v(0.16, 1.08, -1.25), BLACK, PLASTIC, { angle = v(55, 0, 0) }),
+		p("Head", v(0.32, 0.2, 0.16), v(0, 0.95, 1.28), DARK, PLASTIC),
+	},
+	-- Knee pads.
+	kneepads = {
+		p("LeftLowerLeg", v(0.8, 0.34, 0.3), v(0, 0.72, -1.12), BLACK, PLASTIC),
+		p("RightLowerLeg", v(0.8, 0.34, 0.3), v(0, 0.72, -1.12), BLACK, PLASTIC),
+	},
+}
+
 -- Front-facing pieces of a rig sit further out over a vest.
 local OVER_VEST = 0.18
 
 local SLOTS = { "armor", "rig", "helmet", "backpack" }
+local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "helmetAddon", "kneepads" }
 
 -- Put the gear for `loadout` (item ids per slot) on `model`, replacing any
 -- gear put on before. Unknown item ids show nothing.
@@ -184,9 +249,17 @@ function GearLook.apply(model: Model, loadout: Loadout)
 	local folder = Instance.new("Folder")
 	folder.Name = "Gear"
 	local hasVest = loadout.armor ~= nil and LOOKS[loadout.armor] ~= nil
-	for _, slot in SLOTS do
+	local slots: { string } = table.clone(SLOTS)
+	for _, slot in COSMETIC_SLOTS do
+		table.insert(slots, slot)
+	end
+	for _, slot in slots do
 		local id = (loadout :: any)[slot] :: string?
-		local look = if id then LOOKS[id] else nil
+		local look = if id then (LOOKS[id] or COSMETIC[id]) else nil
+		-- Helmet add-ons need a helmet with a mount.
+		if slot == "helmetAddon" and loadout.helmet ~= "helmet_ballistic" then
+			look = nil
+		end
 		if look == nil then
 			continue
 		end
@@ -228,7 +301,7 @@ end
 
 -- Item ids with a look, for tests.
 function GearLook.has(id: string): boolean
-	return LOOKS[id] ~= nil
+	return LOOKS[id] ~= nil or COSMETIC[id] ~= nil
 end
 
 return table.freeze(GearLook)

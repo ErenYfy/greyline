@@ -153,7 +153,13 @@ local function showGear(player: Player, character: Model?)
 		return
 	end
 	local l = data.loadout
-	local look = {
+	local preset = Operator.preset(nil)
+	local look: GearLook.Loadout = {
+		faceCover = preset.faceCover,
+		eyewear = preset.eyewear,
+		headset = preset.headset,
+		helmetAddon = preset.helmetAddon,
+		kneepads = preset.kneepads,
 		helmet = if l.helmet then l.helmet.defId else nil,
 		armor = if l.armor then l.armor.defId else nil,
 		rig = if l.rig then l.rig.defId else nil,

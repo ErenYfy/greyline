@@ -83,6 +83,9 @@ type ArmPiece = {
 	shape: Enum.PartType,
 	color: Color3,
 	material: Enum.Material,
+	-- Which band of the shirt template's arm panel it shows (0 = shoulder,
+	-- 1 = fingertips); nil = plain colour.
+	panel: { number }?,
 }
 
 local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
@@ -99,6 +102,7 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 			shape = block,
 			color = sleeve,
 			material = fabric,
+			panel = { 0, 0.45 },
 		},
 		{
 			segment = 2,
@@ -107,6 +111,7 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 			shape = block,
 			color = sleeve,
 			material = fabric,
+			panel = { 0.45, 0.82 },
 		},
 		{
 			-- Cuff band at the wrist.
@@ -124,6 +129,7 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 			shape = block,
 			color = skin,
 			material = plastic,
+			panel = { 0.84, 1 }, -- the shirt's glove band
 		},
 	}
 end
@@ -158,29 +164,35 @@ end
 -- the classic shirt template's right-arm panel (585 x 559 px), so the sleeves
 -- match the uniform.
 local TEMPLATE_W, TEMPLATE_H = 585, 559
-local ARM_PANEL = { x = 217, y = 355, w = 64, h = 116 } -- right arm, front
-local function sleeveTexture(part: BasePart, template: string)
+local ARM_PANEL = { x = 217, y = 355, w = 64, h = 128 } -- right arm, front
+local function sleeveTexture(part: BasePart, template: string, band: { number })
+	-- The part stands along the bone with +Y toward the shoulder (see
+	-- buildArms), so on the four side faces V runs down the arm like the
+	-- template's panel and U runs across it.
 	local size = part.Size
-	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enum.NormalId.Right } do
+	local panel = {
+		x = ARM_PANEL.x,
+		y = ARM_PANEL.y + band[1] * ARM_PANEL.h,
+		w = ARM_PANEL.w,
+		h = (band[2] - band[1]) * ARM_PANEL.h,
+	}
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
 		t.Texture = template
 		t.Face = face
-		-- Face extents along U and V (length runs along Z).
-		local u, v
-		if face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
-			u, v = size.X, size.Z
-		else
-			u, v = size.Z, size.Y
-		end
-		local pw = if u >= v then ARM_PANEL.h else ARM_PANEL.w
-		local ph = if u >= v then ARM_PANEL.w else ARM_PANEL.h
-		t.StudsPerTileU = u * TEMPLATE_W / pw
-		t.StudsPerTileV = v * TEMPLATE_H / ph
-		t.OffsetStudsU = -ARM_PANEL.x / TEMPLATE_W * t.StudsPerTileU
-		t.OffsetStudsV = -ARM_PANEL.y / TEMPLATE_H * t.StudsPerTileV
+		local u = if face == Enum.NormalId.Front or face == Enum.NormalId.Back then size.X else size.Z
+		local v = size.Y
+		t.StudsPerTileU = u * TEMPLATE_W / panel.w
+		t.StudsPerTileV = v * TEMPLATE_H / panel.h
+		t.OffsetStudsU = -panel.x / TEMPLATE_W * t.StudsPerTileU
+		t.OffsetStudsV = -panel.y / TEMPLATE_H * t.StudsPerTileV
 		t.Parent = part
 	end
 end
+
+-- Arm blocks stand along their bone: the part's +Y points back up the bone
+-- (segment +Z), so sleeve textures read shoulder-to-hand.
+local ALONG_BONE = CFrame.Angles(math.rad(90), 0, 0)
 
 local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local arms = Instance.new("Model")
@@ -194,11 +206,13 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local layout: { ArmPiece } = {}
 	for side = 0, 1 do
 		for _, piece in pieces do
-			local part = armPart(if side == 0 then "Right" else "Left", piece.size, piece.color, arms)
+			local size = Vector3.new(piece.size.X, piece.size.Z, piece.size.Y)
+			local part = armPart(if side == 0 then "Right" else "Left", size, piece.color, arms)
 			part.Shape = piece.shape
 			part.Material = piece.material
-			if piece.color == sleeve and template ~= nil then
-				sleeveTexture(part, template)
+			local band = piece.panel
+			if band ~= nil and template ~= nil then
+				sleeveTexture(part, template, band)
 			end
 			table.insert(parts, part)
 			-- Left pieces use segments 4-6.
@@ -210,6 +224,7 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 				local rx, ry, rz = piece.offset:ToOrientation()
 				mirrored.offset = CFrame.new(-p.X, p.Y, p.Z) * CFrame.fromOrientation(rx, -ry, -rz)
 			end
+			mirrored.offset = mirrored.offset * ALONG_BONE
 			table.insert(layout, mirrored)
 		end
 	end

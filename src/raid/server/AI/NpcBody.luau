@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local Wear = require(ReplicatedStorage.Shared.Wear)
 
 export type Body = { model: Model, humanoid: Humanoid, root: BasePart, head: BasePart }
@@ -19,6 +20,9 @@ export type BuildSpec = {
 	hasArmor: boolean,
 	hasHelmet: boolean,
 	seed: number,
+	-- Worn gear and cosmetic layers (GearLook). When given, it replaces the
+	-- plain vest and helmet shells.
+	gear: GearLook.Loadout?,
 }
 
 type Outfit = { jacket: { Color3 }, trousers: { Color3 }, boots: Color3, vest: Color3, accent: Color3? }
@@ -212,7 +216,9 @@ function NpcBody.build(spec: BuildSpec): Body
 	end
 
 	local torso = model:FindFirstChild("UpperTorso") :: BasePart?
-	if spec.hasArmor and torso ~= nil then
+	if spec.gear ~= nil then
+		GearLook.apply(model, spec.gear)
+	elseif spec.hasArmor and torso ~= nil then
 		local vest = shell(
 			model,
 			"VestVisual",
@@ -246,7 +252,7 @@ function NpcBody.build(spec: BuildSpec): Body
 			Enum.Material.SmoothPlastic
 		)
 	end
-	if spec.hasHelmet then
+	if spec.hasHelmet and spec.gear == nil then
 		shell(
 			model,
 			"HelmetVisual",

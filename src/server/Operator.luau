@@ -16,6 +16,12 @@ export type Preset = {
 	skin: Color3,
 	top: Color3, -- torso and arms (the jacket; first-person arms show it)
 	bottom: Color3, -- legs
+	-- Cosmetic layers worn on top (GearLook ids).
+	faceCover: string?,
+	eyewear: string?,
+	headset: string?,
+	helmetAddon: string?,
+	kneepads: string?,
 }
 
 local presets: { Preset } = {
@@ -24,18 +30,32 @@ local presets: { Preset } = {
 		skin = Color3.fromRGB(204, 160, 128),
 		top = Color3.fromRGB(78, 82, 62),
 		bottom = Color3.fromRGB(52, 54, 50),
+		faceCover = "balaclava",
+		eyewear = "glasses",
+		headset = "headset_comms",
+		helmetAddon = "nvg_shroud",
+		kneepads = "kneepads",
 	},
 	{
 		id = "op_grey",
 		skin = Color3.fromRGB(150, 108, 80),
 		top = Color3.fromRGB(70, 72, 74),
 		bottom = Color3.fromRGB(46, 47, 50),
+		faceCover = "balaclava",
+		eyewear = "goggles",
+		headset = "headset_comms",
+		helmetAddon = "nvg_raised",
+		kneepads = "kneepads",
 	},
 	{
 		id = "op_tan",
 		skin = Color3.fromRGB(110, 76, 56),
 		top = Color3.fromRGB(122, 108, 84),
 		bottom = Color3.fromRGB(64, 60, 52),
+		faceCover = "shemagh",
+		eyewear = "glasses",
+		headset = "headset_comms",
+		kneepads = "kneepads",
 	},
 }
 Operator.PRESETS = presets

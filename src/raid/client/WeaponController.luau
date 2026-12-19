@@ -591,12 +591,12 @@ function WeaponController.start()
 
 			-- Reload: swing the muzzle up steeply and roll the gun so the magwell
 			-- faces you (pivoting near the grip, so the gun rises to the right).
-			reloadBlend = GunFeel.approach(reloadBlend, if state.reloading then 1 else 0, dt, 0.22)
+			reloadBlend = GunFeel.approach(reloadBlend, if state.reloading then 1 else 0, dt, 0.15)
 			local reloadPose = CFrame.new(0.06 * reloadBlend, 0.04 * reloadBlend, 0.12 * reloadBlend)
 				* CFrame.Angles(
-					math.rad(48) * reloadBlend,
+					math.rad(60) * reloadBlend,
 					math.rad(-8) * reloadBlend,
-					math.rad(-26) * reloadBlend
+					math.rad(-20) * reloadBlend
 				)
 			-- Sprint: gun rolled over to the left, muzzle up-left.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
