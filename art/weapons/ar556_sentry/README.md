@@ -1,42 +1,60 @@
-﻿# Greyline | AR-556 Sentry
+﻿# Vostrel Arms | AR-556 Sentry
 
-Run from the repository root in PowerShell with Blender 5.3.1. The script resets the active scene, prints triangle counts and updates the table below, writes ar556_sentry.fbx and renders three 1600 × 900 Eevee previews beside the script.
+Run from the repository root with Blender 5.3 on Windows. The build uses Windows PowerShell and System.Drawing for atlas lettering, then exports, reimports and renders five PNGs. The side view duplicates the right view.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/ar556_sentry/build_ar556.py
 ```
 
-## Assembly and scale
+## Assembly
 
-The Blender model measures 0.841 m overall with a 0.330 m barrel. The muzzle points along +X and +Z is up. All six meshes share the trigger-area origin. The FBX bakes axis conversion and uses 3.57 studs per meter. Import at 1 unit per stud for a length of approximately 3.001 studs. Keep the shared placement when importing.
+The extended rifle is 0.841 m long (about 3.001 studs). The static frame origin is near the trigger. Keep object translations on import. The bore lies at Y = 0, Z = 0.054 m. +X points forward, +Y left and +Z up. The FBX uses 3.57 studs per metre with baked axis conversion.
 
-The six-position stock is modeled extended and joined to Receiver. Both sights are raised. The asset is static and has no rig or hinge pivots. Receiver combines intersecting hard-surface parts into one mesh.
+The build checks triangulated mesh counts, UV layers and pivots on FBX reimport at reciprocal scale. Both sets of bounding keys in `rig.json` store the same full-precision world extrema from that import, in metres. The twelve original points retain their previous precision. `Port` marks the right-side opening and `MagWell` the centre of the sloping inner lip. The stock shell and rubber pad swap together. The buffer stays with the receiver. The handguard includes the forward rail. Sights use the automatic irons group.
+
+## Animation
+
+Origins below are in millimetres in the assembled frame. Apply the indicated motion relative to the rest pose. The dust cover is fixed open.
+
+| Mesh | Origin (X, Y, Z) | Motion |
+| --- | --- | --- |
+| Magazine | 72, 0, 0 | Withdraw down −Z, insert up +Z |
+| ChargingHandle | −90, 0, 70 | Pull along −X, return along +X |
+| Bolt | 45, 0, 54 | Reciprocate along X behind the port |
+| BoltCatch | 19, 18, 30 | Rock around X |
+| MagRelease | 26, 0, 17 | Press along +Y, return along −Y |
+| Selector | −32, 0, 21 | Rotate around Y |
+| Trigger | 3, 0, 11 | Rotate around Y toward the grip |
+
+## Geometry
 
 | FBX mesh | Triangles |
 | --- | ---: |
-| Receiver | 7,362 |
-| Magazine | 1,008 |
+| Receiver | 4,304 |
+| Barrel | 524 |
+| Handguard | 4,522 |
+| Stock_Poly | 820 |
+| Pad_Rubber | 152 |
+| Grip_Poly | 704 |
 | Muzzle | 492 |
-| SightFront | 344 |
-| SightRear | 376 |
-| ChargingHandle | 132 |
-| **Total** | **9,714** |
+| SightFront | 560 |
+| SightRear | 592 |
+| Magazine | 1,092 |
+| ChargingHandle | 240 |
+| Bolt | 268 |
+| BoltCatch | 192 |
+| MagRelease | 180 |
+| Selector | 284 |
+| Trigger | 92 |
+| **Total** | **15,018** |
 
-Counts and UV layer presence verified by reimporting the triangulated FBX in Blender. Each mesh has one Smart UV Project map. Smooth by Angle uses 38 degrees.
+## Finishes
 
-## Rig points
+All meshes use one UV layer with shared regions of the embedded 1024 × 1024 sRGB atlas `textures/sentry.png`. The top half carries the roll mark, serial, calibre and selector lettering. The lower strips supply grain, edge wear and grip stippling. Metallic and roughness values are material constants.
 
-The build prints 12 reference points and writes them to `rig.json` with the evaluated world-space bounds of all six meshes. Coordinates are rounded to four decimal places in Blender meters before FBX conversion. +X points toward the muzzle, +Z up and +Y left. Multiply distances by `fbx_studs_per_meter` (3.57) for studs.
-
-The handguard contacts use the nearest solid bridges between vents. Measured from the rear of the shell, `Handguard` sits at 53%, `Mount_grip` at 82% and `Mount_tactical` at 68% on the right (−Y). `Mount_stock` marks the rear of the buffer tube inside the extended stock.
-
-## Materials
-
-Principled BSDF values use constant colors without image textures. Use these values to match the finishes if the target importer drops shader parameters.
-
-| Material | Finish | Metallic | Roughness |
-| --- | --- | ---: | ---: |
-| Metal_Black | Black anodized aluminum on receiver, rail and handguard | 0.78 | 0.39 |
-| Polymer | Matte dark gray stock, grip and magazine | 0.05 | 0.61 |
-| Rubber | Butt pad and dark recesses | 0 | 0.86 |
-| Steel | Parkerized barrel, muzzle and hardware | 0.86 | 0.48 |
+| Finish | Metallic | Roughness |
+| --- | ---: | ---: |
+| Anodised aluminium | 0.78 | 0.39 |
+| Parkerised steel | 0.86 | 0.48 |
+| Polymer | 0.05 | 0.61 |
+| Rubber | 0 | 0.86 |

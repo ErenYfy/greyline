@@ -98,7 +98,15 @@ def cut(o, tool):
     parts.remove(tool)
     bpy.data.objects.remove(tool,do_unlink=True)
 
-def group(name):
+def screw(x,z,y,r=3):
+    s=1 if y>0 else -1
+    def disk(a,b,r,m,n):
+        return rod((x,y+s*a,z),(x,y+s*b,z),r,m,n)
+    disk(-1,.35,r,A,12)
+    disk(.32,.68,r*.81,S,12)
+    disk(.66,.72,r*.47,R,6)
+
+def group(name,pivot=(0,0,0)):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts:
         o.select_set(True)
@@ -106,8 +114,14 @@ def group(name):
     bpy.ops.object.join()
     parts.clear()
     o.name = o.data.name = name
+    o.location=Vector(pivot)*MM
     for v in o.data.vertices:
-        v.co *= MM
+        v.co = v.co*MM-o.location
+    bm=bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.to_mesh(o.data)
+    bm.free()
     o.data.update()
     models.append(o)
 
@@ -119,15 +133,22 @@ box(-181,38,151,11,9,S,1)
 for i in range(6):
     rod((-114-i*13,-6,37),(-114-i*13,6,37),2.3,A,8)
 R = finish('Rubber', (.018,.020,.022), 0,.86)
+group('Buffer')
 loft([[(x-(abs(z)*.55 if x==-192 else 0),y*k,54+z) for y,z in [(-10,18),(10,18),(19,10),(16,-9),
         (10,-16),(-10,-16),(-16,-9),(-19,10)]]
       for x,k in [(-349,.84),(-326,1),(-219,1),(-192,.88)]],P)
-side([(-354,66),(-332,65),(-320,39),(-326,10),(-341,1),(-350,4)],29,P,2)
+butt=side([(-354,66),(-332,65),(-320,39),(-326,10),(-341,1),(-350,4)],29,P,2)
 side([(-346,4),(-337,15),(-246,36),(-234,42),(-209,42),(-226,29),(-332,1)],20,P,1.4)
+cut(butt,box(-339,46,7,44,25,A,1.8))
+group('Stock_Poly')
 side([(-362,65),(-357,72),(-349,70),(-343,2),(-354,0),(-359,7)],33,R,1.5)
 for i in range(7):
     box(-361+i*.46,61-i*8,2,29,3,R)
+group('Pad_Rubber')
 for sign in (-1,1):
+    for i in range(6):
+        x=-311+i*6
+        side([(x,50),(x+3,50),(x+9,63),(x+6,63)],1,P,0,sign*19.5)
     side([(-329,56),(-316,64),(-217,64),(-209,58),(-225,50),(-308,50)],
          4,P,1.3,sign*17.5)
     y=sign*15
@@ -136,11 +157,14 @@ for sign in (-1,1):
 side([(-252,39),(-231,39),(-225,27),(-243,26)],14,A,1)
 side([(-247,29),(-237,32),(-192,24),(-196,18),(-236,23)],23,P,1)
 rod((-238,-13,29),(-238,13,29),3,S,10)
+group('StockLatch_Poly')
 # Forgings
+upper = \
 loft([[(x,y*k,z) for y,z in [(-10,74),(10,74),(14,68),(17,59),(17,47),
         (15,40),(15,35),(13,33.5),(-13,33.5),(-15,35),(-15,40),
         (-17,47),(-17,59),(-14,68)]]
       for x,k in [(-91,.8),(-76,1),(87,1),(106,.94),(116,.94)]])
+cut(upper,box(45,54,76,24,17,A,2,-11))
 box(10,33,197,26,2,R)
 side([(-91,32),(108,32),(108,15),(96,9),(31,6),(-24,8),(-62,18),(-89,20)],29,A,1.4)
 side([(-69,24),(-15,19),(-16,0),(-48,-6)],25,A,1)
@@ -152,6 +176,8 @@ loft([[(x,y,z+t*(x-72)) for x,y in section(a,b,w,c)]
       (-10,.13,34,111,16,4),(-13,.13,32,116,19,5),(-19,.13,32,116,19,5),
       (-20,.13,33,115,18,4),(-20,.13,37,110,14,3),(6,0,37,107,14,3),
       (21,0,37,107,14,3)]],A,loop=True)
+box(65,53,43,.22,11,A,0,17)
+group('Receiver')
 start = len(parts)
 # Swept grip with palm swell
 palm_panels = []
@@ -166,39 +192,77 @@ for item in parts[start:]:
     for v in item.data.vertices:
         v.co.x -= .075*v.co.z
 palm_lo, palm_hi = bounds(v.co for panel in palm_panels for v in panel.data.vertices)
+group('Grip_Poly')
 side([(-32,10),(-20,10),(-16,-9),(-11,-15),(16,-16),(24,-12),
       (28,11),(39,12),(37,-17),(20,-23),(-15,-22),(-23,-16)],16,A,1.6)
+for s in (-1,1):
+    screw(31,-13,s*9,2.4)
+group('Guard')
 trigger_profile = [(0,14),(9,14),(4,2),(4,-5),(11,-12),(6,-12),(-2,-6),(-3,1)]
 side(trigger_profile,6,S,1)
 # Straight finger contact between the upper slope and the curved shoe.
 trigger = sum((Vector((x,0,z)) for x,z in trigger_profile[2:4]), Vector()) / 2
+group('Trigger',(3,0,11))
 # Port, hinge, deflector, assist, pins and controls
-box(45,53,79,4,22,S,1.7,-16)
-box(45,53,74,3,17,A,1,-18)
-box(45,54,21,3,9,S,1,-20)
+tube(-4,93,54,13.8,S,24)
+tube(55,59,54,14.2,A)
+for x in [26,35]:
+    rod((x,-13,54),(x,-14,54),3,A,10)
+box(71,54,15,2,4,A,.6,-13.5)
+group('Bolt',(45,0,54))
+for z in (44.5,63.5):
+    box(45,z,80,4,2.4,A,.5,-16)
+for x in (6,84):
+    box(x,54,3,4,19,A,.6,-16)
+# Open dust cover
+box(45,32,76,3,18,S,1,-20)
+box(45,32,68,2,12,A,.8,-21)
+box(47,32,19,3,8,S,.8,-22)
+for x in (11,28,63,79):
+    rod((x-6,-19,42),(x+6,-19,42),2.8,A,10)
 rod((4,-19,42),(86,-19,42),2.2,S,8)
 side([(-17,42),(-18,61),(-7,67),(2,62),(1,43)],14,A,2,-20)
 rod((-32,-12,49),(-68,-30,49),8,A,12,1)
 rod((-66,-29,49),(-76,-34,49),9,S,12,1)
 box(7,51,17,7,37,A,2,16)
+group('UpperHardware')
 box(19,31,9,10,31,S,1,19)
 box(19,43,15,5,12,A,1,24)
+for i in range(5):
+    box(19,39+2*i,13,1,1,S,0,26.6)
+box(19,19,10,6,7,A,.8,23)
+group('BoltCatch',(19,18,30))
+rod((26,-20,17),(26,19,17),4,S)
+box(26,17,12,6,10,A,1.7,-19)
+for i in range(4):
+    box(22.4+2.4*i,17,1,1,7,S,0,-22)
+box(42,17,35,3,6,S,.7,17)
+group('MagRelease',(26,0,17))
+rod((-32,-16,21),(-32,20,21),6,S,16)
+side([(-34,25),(-51,26),(-54,23),(-52,18),(-33,17)],5,A,1,20)
+for i in range(5):
+    box(-50+i*2.7,22,1.2,1,6,S,0,22.6)
+screw(-32,21,22,3.8)
+group('Selector',(-32,0,21))
 for s in (-1,1):
     for x,z in [(-66,24),(101,23)]:
         rod((x,s*12,z),(x,s*18,z),8,A,12,1)
         rod((x,s*17,z),(x,s*19,z),4.8,S,12)
-    for x,z,r in [(-32,21,6),(-9,18,3),(8,23,3),(22,16,5)]:
+    for x,z,r in [(-9,18,3),(5,23,3)]:
         rod((x,s*13,z),(x,s*18,z),r,S,10)
     side([(11,28),(45,28),(50,22),(30,24),(14,24),(14,12),(19,9),
           (31,9),(31,5),(17,5),(10,10)],5,A,.7,s*16)
-    side([(-34,25),(-51,32),(-54,27),(-33,17)],5,A,1,s*19)
     side([(33,23),(42,23),(45,-14),(39,-15)],4,A,.8,s*16)
+    for x,z in [(-66,24),(101,23)]:
+        screw(x,z,s*19,4)
+group('LowerHardware')
 # 330 mm barrel and gas block
 muzzle_mount = end_center(tube(106,436,54,9.3,S,16,.6))
 tube(111,143,54,15,A)
 tube(289,317,54,13,S)
 rod((122,0,68),(308,0,68),2.5,S,8)
 tube(420,431,54,11,S,16,.6)
+group('Barrel')
 # Octagonal free float shell
 def octagon(x,r):
     return [(x,y*r,54+z*r) for y,z in [(-.55,1),(.55,1),(1,.55),(1,-.55),(.55,-1),(-.55,-1),(-1,-.55),(-1,.55)]]
@@ -228,15 +292,33 @@ for x in [122,135]:
     rod((x,-24,41),(x,24,41),4,S,8,.5)
 for s in (-1,1):
     box(253,45,267,2,2,A,0,21*s)
+    for x in (122,135):
+        screw(x,41,s*24,3.6)
+    # Front sling sockets
+    rod((377,s*19,54),(377,s*23,54),7,A,16)
+    rod((377,s*22,54),(377,s*23.2,54),4.6,R,16)
+    for i in range(6):
+        x=144+40*i
+        cut(shell,side([(x,40),(x+4,36),(x+27,36),(x+24,40)],18,A,0,s*17))
+# Chamfer vent lips
+mod=shell.modifiers.new('Deburr','BEVEL')
+mod.width=.48
+mod.segments=1
+mod.limit_method='ANGLE'
+bpy.context.view_layer.objects.active=shell
+bpy.ops.object.modifier_apply(modifier=mod.name)
 # Rail dovetails
-box(155,74,468,16,7,A,1)
+box(253,74,272,16,7,A,1)
 rail_tops = []
-for i in range(46):
+for i in list(range(19,46))+list(range(19)):
+    if i==0:
+        group('Handguard')
+        box(18.5,74,195,16,7,A,1)
     x=-78+i*10.15
     tooth = loft([[(t,y,z) for y,z in [(-8,77),(-10.6,80),(-8,83),(8,83),(10.6,80),(8,77)]] for t in (x,x+5.4)])
     lo, hi = extents(tooth)
     rail_tops.append(((lo.x+hi.x)/2, 0, hi.z))
-group('Receiver')
+group('Rail')
 # Curved magazine with raised longitudinal stiffeners
 # Concentric front and rear edges, with radial cross sections.
 def sweep(angles,a,b,w,c,m=P):
@@ -254,7 +336,9 @@ for t in [.10,.56]:
 loft([[(72+260*(1-cos(t))+u*cos(t),y,(u-260)*sin(t))
        for u,y in section(-a,a,w,3)]
       for t,a,w in [(.581,34,14),(.586,35,15),(.610,35,15),(.616,34,14)]],A)
-group('Magazine')
+for t in [.24,.39,.51]:
+    sweep([t-.009,t+.009],-32.5,32.5,13.2,3)
+group('Magazine',(72,0,0))
 tube(430,443,54,11.5,S,12,1)
 ring(442,448,54,12,7)
 muzzle = end_center(ring(472,479,54,12,8))
@@ -273,6 +357,8 @@ for x,name in [(370,'SightFront'),(-56,'SightRear')]:
     else:
         peep = ring(x-3,x+3,116,9,3,A)
         rod((x,-13,102),(x,13,102),5,S,10,.6)
+    for s in (-1,1):
+        screw(x,92,s*16,5)
     for part in parts:
         for v in part.data.vertices:
             v.co.z = 83 + (v.co.z-83)*.83
@@ -287,26 +373,122 @@ for x,name in [(370,'SightFront'),(-56,'SightRear')]:
 box(-90,70,14,67,8,A,2)
 for s in [-1,1]:
     box(-86,69,18,14,10,A,2,27*s)
-group('ChargingHandle')
+    for i in range(4):
+        box(-92+4*i,69,2,1,7,S,0,34*s)
+box(-40,70,100,10,5,A)
+group('ChargingHandle',(-90,0,70))
 
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.object.mode_set(mode='EDIT')
-bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.smart_project(angle_limit=math.radians(63), island_margin=.001)
-bpy.ops.object.mode_set(mode='OBJECT')
-bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38),keep_sharp_edges=False)
-counts = {}
-for o in models:
-    o.data.calc_loop_triangles()
-    counts[o.name]=len(o.data.loop_triangles)
-assert sum(counts.values()) < 10000, counts
+bpy.ops.object.shade_smooth_by_angle(angle=math.radians(26),keep_sharp_edges=False)
+counts = {o.name:len(o.data.polygons) for o in models}
 print('Triangles',counts,sum(counts.values()),flush=True)
 
+# Build one shared sRGB atlas. GDI+ rasterizes the type on Windows.
+import subprocess, numpy as np
+texdir=D/'textures'
+texdir.mkdir(exist_ok=True)
+path=texdir/'sentry.png'
+subprocess.run(['powershell.exe','-NoProfile','-Command',r"""
+Add-Type -AssemblyName System.Drawing
+$b=New-Object Drawing.Bitmap 1024,1024
+$g=[Drawing.Graphics]::FromImage($b)
+$g.Clear([Drawing.Color]::FromArgb(55,61,68))
+$g.TextRenderingHint='AntiAliasGridFit'
+$ink=New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(180,184,179))
+function Draw-Stamp($str,$size,$x,$y,$brush=$ink){
+ $font=New-Object Drawing.Font('Arial',$size,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
+ $g.DrawString($str,$font,$brush,$x,$y)
+ $font.Dispose()
+}
+Draw-Stamp 'VOSTREL ARMS' 50 169 34
+Draw-Stamp 'AR-556   SENTRY' 39 171 99
+Draw-Stamp 'S/N   VS  047281' 33 172 163
+$pen=New-Object Drawing.Pen($ink,12)
+$g.DrawLines($pen,[Drawing.Point[]]@('39,65','95,173','151,65','94,103','39,65'))
+$g.DrawLine($pen,95,101,95,165)
+Draw-Stamp '5.56 x 45' 63 690 75
+Draw-Stamp 'SAFE' 34 110 301
+Draw-Stamp 'SEMI' 34 322 393 ([Drawing.Brushes]::IndianRed)
+$b.Save('sentry.png',[Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose()
+$b.Dispose()
+"""],cwd=texdir,check=True)
+atlas=bpy.data.images.load(str(path))
+pixels=np.empty(1024*1024*4,dtype=np.float32)
+atlas.pixels.foreach_get(pixels)
+pixels=pixels.reshape(1024,1024,4)
+rng=np.random.default_rng(556)
+pixels[:,:,:3]+=rng.normal(0,.009,(1024,1024,1))
+for i,(color,grain) in enumerate([((55,61,68),2),((70,74,78),3),((51,53,51),3),((29,30,31),4)]):
+    strip=pixels[i*128:i*128+128,:,:3]
+    strip[:]=(np.array(color)+rng.normal(0,grain,(128,1024,1)))/255
+    # Interrupted bright abrasion on exposed chamfers
+    strip[:,824:]+=rng.uniform(.03,.16,(128,200,1))*rng.random((128,200,1))
+    if i==2:
+        y,x=np.indices((128,256))
+        d=(x%8-4)**2+(y%8-4)**2
+        strip[:,544:800]+=np.where(d<8,-.095,np.where(d<15,.07,0))[:,:,None]
+atlas.pixels.foreach_set(np.clip(pixels,0,1).ravel())
+atlas.save()
+for m in (A,S,P,R):
+    nodes=m.node_tree.nodes
+    node=nodes.new('ShaderNodeTexImage')
+    node.image=atlas
+    m.node_tree.links.new(node.outputs[0],nodes['Principled BSDF'].inputs['Base Color'])
+for obj in models:
+    me=obj.data
+    uv=me.uv_layers.new(name='Atlas')
+    for f in me.polygons:
+        mat=me.materials[f.material_index]
+        band=[A,S,P,R].index(mat)
+        normal=f.normal
+        axis=max(range(3),key=lambda j:abs(normal[j]))
+        coords=[(me.vertices[me.loops[k].vertex_index].co+obj.location)*1000 for k in f.loop_indices]
+        def project(p):
+            x,y,z=p
+            if obj.name=='Receiver' and abs(normal.y)>.999:
+                if abs(y-16)<.01 and min(v.x for v in coords)>30:
+                    return 315+(74-x)*9,1024-(122-z*9)
+                if abs(y-17.11)<.01:
+                    return 835+(65-x)*8,1024-(114+(53-z)*9)
+                if abs(y-14.5)<.01:
+                    return 301+(-32-x)*8,1024-(375+(21-z)*8)
+            u,v=[p[j] for j in range(3) if j!=axis]
+            if obj.name=='Grip_Poly' and abs(y)>17.4 and axis==1:
+                return 670+(u+57)*2.5,band*128+64+(v+54)*1.35
+            if band<2 and .65<abs(normal[axis])<.81 and f.area<.000035:
+                return 920+u*.19,band*128+64+v*.11
+            dims=[j for j in range(3) if j!=axis]
+            center=[sum(p[j] for p in coords)/3 for j in dims]
+            du,dv=u-center[0],v-center[1]
+            scale=min(4,*(limit/(abs(p[j]-c)+.01) for p in coords
+                          for j,c,limit in zip(dims,center,(250,59))))
+            return 263+du*scale,band*128+64+dv*scale
+        for k,p in zip(f.loop_indices,coords):
+            a,b=project(p)
+            uv.data[k].uv=(a/1024,b/1024)
+# Consolidate static hardware after UV assignment.
+def merge(target,*names):
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active=bpy.data.objects[target]
+    for name in (target,*names):
+        obj=bpy.data.objects[name]
+        obj.select_set(True)
+        if name!=target:
+            models.remove(obj)
+            counts[target]+=counts.pop(name)
+    bpy.ops.object.join()
+merge('Receiver','Guard','UpperHardware','LowerHardware','Rail','Buffer')
+merge('Stock_Poly','StockLatch_Poly')
+bpy.ops.object.select_all(action='SELECT')
+assert sum(counts.values())<18000 and len(models)<=20,counts
 def write_rig():
     depsgraph = bpy.context.evaluated_depsgraph_get()
     evaluated = [obj.evaluated_get(depsgraph) for obj in models]
     low, high = bounds(obj.matrix_world @ v.co for obj in evaluated for v in obj.data.vertices)
     points_mm = {
+        'Port': (45,-17,54),
+        'MagWell': (73.5,0,-19.805),
         'RearAperture': rear,
         'FrontPost': front,
         'Muzzle': muzzle,
@@ -329,8 +511,10 @@ def write_rig():
         'units': 'meters',
         'axes': {'forward': '+X', 'up': '+Z', 'left': '+Y'},
         'fbx_studs_per_meter': STUDS_PER_METER,
-        'bbox_min': rounded(low),
-        'bbox_max': rounded(high),
+        'groups': {'Stock_Poly':'stock','Pad_Rubber':'stock',
+                   'Grip_Poly':'pistolgrip','Handguard':'handguard','Muzzle':'muzzleDevice'},
+        'bbox_min': list(low),'bboxMin':list(low),
+        'bbox_max': list(high),'bboxMax':list(high),
         'points': points,
     }
     (D/'rig.json').write_text(json.dumps(rig, indent=2) + '\n', encoding='utf8')
@@ -340,11 +524,33 @@ def write_rig():
 write_rig()
 bpy.ops.export_scene.fbx(filepath=str(D/'ar556_sentry.fbx'),use_selection=True,
     global_scale=STUDS_PER_METER,apply_unit_scale=False,bake_space_transform=True,
-    axis_forward='-Z',axis_up='Y',use_triangles=True,bake_anim=False,add_leaf_bones=False)
+    axis_forward='-Z',axis_up='Y',use_triangles=True,path_mode='COPY',embed_textures=True,bake_anim=False,add_leaf_bones=False)
 
-scene.render.engine='BLENDER_EEVEE'
-scene.render.resolution_x=1600
-scene.render.resolution_y=900
+# Check the actual serialized geometry with the Blender FBX importer.
+origins={o.name:o.location.copy() for o in models}
+bpy.ops.object.select_all(action='DESELECT')
+bpy.ops.import_scene.fbx(filepath=str(D/'ar556_sentry.fbx'),global_scale=1/STUDS_PER_METER,
+                         use_image_search=False,bake_space_transform=True)
+check=list(bpy.context.selected_objects)
+assert len(check)==len(counts)
+for o in check:
+    name=o.name.split('.')[0]
+    print('check',name,list(o.location),len(o.data.polygons),flush=True)
+    assert len(o.data.polygons)==counts[name] and len(o.data.uv_layers)==1
+    assert (o.location-origins[name]).length<1e-6
+lo,hi=bounds(o.matrix_world@v.co for o in check for v in o.data.vertices)
+print('readback',lo,hi,flush=True)
+rig=json.loads((D/'rig.json').read_text())
+for key,old,value in [('bboxMin','bbox_min',lo),('bboxMax','bbox_max',hi)]:
+    assert (Vector(rig[key])-value).length<1e-6
+    rig[key]=rig[old]=list(value)
+(D/'rig.json').write_text(json.dumps(rig,indent=2)+'\n')
+bpy.ops.object.delete()
+scene.render.engine='CYCLES'
+scene.cycles.samples=4
+scene.cycles.use_denoising=True
+scene.render.resolution_x=2400
+scene.render.resolution_y=1100
 scene.render.resolution_percentage=100
 scene.eevee.taa_render_samples=16
 scene.world=bpy.data.worlds.new('Studio')
@@ -364,20 +570,17 @@ for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45)
     aim(light,(.05,0,0))
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
-for view,pos in [('side',(0,-2,0)),('34',(.84,-.86,.34)),('top',(0,0,2))]:
+for view,pos in [('right',(0,-2,0)),('left',(0,2,0)),('34',(.71,-.94,.37)),('top',(0,0,2))]:
     center=Vector((.094 if view=='34' else .058,0,.04 if view=='top' else -.025))
     cam.location=center+Vector(pos)
     aim(cam,center)
     cam.data.type='PERSP' if view=='34' else 'ORTHO'
     cam.data.ortho_scale=.93
-    cam.data.lens=51
+    cam.data.lens=55
     scene.render.filepath=str(D/('preview_'+view+'.png'))
     bpy.ops.render.render(write_still=True)
 
 
-readme = D/'README.md'
-doc = readme.read_text(encoding='utf8')
-table = ''.join(f'| {name} | {n:,} |\n' for name,n in counts.items())
-table += f'| **Total** | **{sum(counts.values()):,}** |'
-readme.write_text(doc[:doc.index('| Receiver |')] + table +
-                  doc[doc.index('\n',doc.index('| **Total**')):], encoding='utf8')
+import shutil
+shutil.copyfile(D/'preview_right.png',D/'preview_side.png')
+
