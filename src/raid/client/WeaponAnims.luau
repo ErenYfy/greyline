@@ -315,7 +315,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		pouch = Vector3.zero, -- set per frame
 		rack = rackHand.Position,
 		catch = if magSeat ~= nil
-			then magSeat.Position + Vector3.new(-0.1, magHalf + 0.06, -0.02)
+			then magSeat.Position + Vector3.new(-0.1, magHalf - 0.02, -0.02)
 			else Vector3.new(-0.1, 0.02, 0),
 		top = if profile.reload == "belt"
 			then lidHinge.Position + Vector3.new(0, 0.1, -0.12)
@@ -806,7 +806,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 			-- the hip first so the support arm reaches it low, not across the
 			-- camera (Studio check: the slap filled the screen when held high).
 			local onAction = math.max(f.hand.catch or 0, f.hand.rack or 0)
-			target *= 1 - 0.65 * onAction
+			target *= 1 - 0.9 * onAction
 		end
 		if shellHold > 0 then
 			target = math.max(target, WeaponAnim.ease(shellHold))
