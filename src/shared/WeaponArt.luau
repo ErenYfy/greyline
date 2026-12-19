@@ -39,7 +39,7 @@ local rigs: { [string]: Rig } = {
 		profile = { stockX = 80, muzzleX = 1525, topY = 205, bottomY = 690 },
 		points = {
 			Handle = { x = 700, y = 400 },
-			AimPoint = { x = 600, y = 228 },
+			AimPoint = { x = 430, y = 217 },
 			Muzzle = { x = 1525, y = 297 },
 			RightGrip = { x = 590, y = 500 },
 			LeftGrip = { x = 1150, y = 335 },
