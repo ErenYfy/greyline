@@ -143,7 +143,7 @@ function SearchState.view(state: State, grid: GridState): View
 		end
 	end
 	-- Stable order so the placeholder list itself says nothing about uids.
-	table.sort(hidden, function(a, b)
+	table.sort(hidden, function(a: Hidden, b: Hidden): boolean
 		return a.y < b.y or (a.y == b.y and a.x < b.x)
 	end)
 	return { width = grid.width, height = grid.height, entries = entries, hidden = hidden }

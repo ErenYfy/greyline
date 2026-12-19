@@ -71,7 +71,8 @@ end
 
 -- The factory compound: every factory building plus a margin, kept inside the perimeter fence.
 function BossCommon.compound(): Rect
-	local minX, minZ, maxX, maxZ = math.huge, math.huge, -math.huge, -math.huge
+	local minX: number, minZ: number, maxX: number, maxZ: number =
+		math.huge, math.huge, -math.huge, -math.huge
 	for _, b in Layout.buildings do
 		if string.find(b.name, "Factory", 1, true) ~= nil then
 			minX = math.min(minX, b.x0 - COMPOUND_MARGIN)
@@ -231,7 +232,7 @@ function BossCommon.visibleTargets(npc: Npc, senses: Perception.Senses): { Targe
 		end
 		table.insert(list, target)
 	end
-	table.sort(list, function(a, b)
+	table.sort(list, function(a: Target, b: Target): boolean
 		return (a.root.Position - eye).Magnitude < (b.root.Position - eye).Magnitude
 	end)
 	local seen: { Target } = {}

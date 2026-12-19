@@ -247,7 +247,7 @@ local function buildTree(): BT.Node<Board>
 		return "running"
 	end)
 
-	return BT.reactiveSelector({ fallBack, engage, regroup, suppress, hold })
+	return BT.reactiveSelector({ fallBack, engage, regroup, suppress, hold } :: { BT.Node<Board> })
 end
 
 -- `leader` is The Foreman; pass the Foreman brain's squad in `opts.squad` so

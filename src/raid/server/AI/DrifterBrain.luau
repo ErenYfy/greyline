@@ -298,21 +298,21 @@ local function pickMed(npc: Npc): (ItemInstance?, GridState?, Types.MedDef?, Typ
 	local hp, max = Health.total(state)
 	local want: { Types.MedKind } = {}
 	if heavy then
-		table.insert(want, "tourniquet")
-		table.insert(want, "medkit")
+		want[#want + 1] = "tourniquet"
+		want[#want + 1] = "medkit"
 	end
 	if destroyedLimb then
-		table.insert(want, "surgery")
+		want[#want + 1] = "surgery"
 	end
 	if light then
-		table.insert(want, "bandage")
-		table.insert(want, "medkit")
+		want[#want + 1] = "bandage"
+		want[#want + 1] = "medkit"
 	end
 	if hp < max * 0.6 then
-		table.insert(want, "medkit")
+		want[#want + 1] = "medkit"
 	end
 	if broken then
-		table.insert(want, "splint")
+		want[#want + 1] = "splint"
 	end
 	for _, kind in want do
 		for _, grid in Npc.grids(npc) do
@@ -375,8 +375,9 @@ local function flee(bb: Blackboard, _dt: number): BT.Status
 					+ (if away.Magnitude > 0.1 then away.Unit else npc.root.CFrame.LookVector * -1) * 40
 			end
 		end
-		bb.fleePos = spot or root
-		Navigation.moveTo(bb.nav, bb.fleePos :: Vector3, Navigation.RUN)
+		local dest: Vector3 = spot or root
+		bb.fleePos = dest
+		Navigation.moveTo(bb.nav, dest, Navigation.RUN)
 	end
 	local status = Navigation.update(bb.nav)
 	if status == "arrived" or status == "failed" or status == "idle" then
@@ -736,17 +737,9 @@ end
 ---------------------------------------------------------------------------
 -- Loot bodies.
 
--- WorldContainers.get(id) is added by the world agent / lead (see report); without it, looting is off.
 local function containerGrid(id: string): GridState?
-	local getter = (WorldContainers :: any).get
-	if type(getter) ~= "function" then
-		return nil
-	end
-	local c = getter(id)
-	if type(c) ~= "table" then
-		return nil
-	end
-	return c.grid :: GridState?
+	local c = WorldContainers.get(id)
+	return if c then c.grid else nil
 end
 
 local function isCalm(bb: Blackboard): boolean

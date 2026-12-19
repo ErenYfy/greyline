@@ -116,6 +116,9 @@ local function buildTree(): BT.Node<Board>
 					bb.healSpot = spot
 					bb.healArrivedAt = nil
 				end
+				if spot == nil then
+					return "failure"
+				end
 				local target = bb.target
 				if BossCommon.flatDistance(npc.root.Position, spot) > 6 then
 					BossCommon.moveTo(npc, spot)
@@ -217,7 +220,7 @@ local function buildTree(): BT.Node<Board>
 		return "running"
 	end)
 
-	return BT.reactiveSelector({ heal, engage, push, patrol })
+	return BT.reactiveSelector({ heal, engage, push, patrol } :: { BT.Node<Board> })
 end
 
 -- `squad` is shared with the Yard Crew; a new one is made when nil.

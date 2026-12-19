@@ -39,7 +39,7 @@ local NpcCombat = {}
 
 local MUZZLE_FORWARD = 1.2 -- studs in front of the head
 local SUPPRESSED_WINDOW = 2.5 -- seconds after being hit that count as "under fire"
-local NO_OPTIONS: FireOptions = table.freeze({})
+local NO_OPTIONS: FireOptions = {}
 
 local random = Random.new()
 local function rng(): number

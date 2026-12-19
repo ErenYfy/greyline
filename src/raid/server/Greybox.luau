@@ -200,7 +200,8 @@ local function addDoor(
 	if lock then
 		p:SetAttribute("Lock", lock)
 	end
-	table.insert(doors, { part = p, hinge = hinge, name = name, lock = lock })
+	local spot: DoorSpot = { part = p, hinge = hinge, name = name, lock = lock }
+	table.insert(doors, spot)
 end
 
 type DoorOptions = { doors: { DoorSpot }, name: string, lock: string? }
@@ -581,13 +582,14 @@ function Greybox.build(): Built
 	end
 	for _, s in STASHES do
 		local pos = world(s.x, s.y)
-		table.insert(loot, {
+		local spot: LootSpot = {
 			cframe = CFrame.new(pos.X, 1.2, pos.Z),
 			lootTable = "lab",
 			kind = "crate",
 			area = s.area,
 			lock = s.lock,
-		})
+		}
+		table.insert(loot, spot)
 	end
 	buildings.Parent = map
 

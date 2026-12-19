@@ -263,7 +263,7 @@ function Npc.spawn(spec: SpawnSpec): Npc
 		alive = true,
 		leader = spec.leader,
 		group = spec.group or spec.groupId,
-		senses = spec.senses or Perception.DEFAULT,
+		senses = (spec.senses or Perception.DEFAULT) :: any,
 		perception = {
 			targets = {},
 			target = nil,

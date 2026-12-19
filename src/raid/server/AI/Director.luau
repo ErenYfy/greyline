@@ -243,7 +243,7 @@ end
 
 type SpawnArgs = {
 	kind: AILoadouts.Kind,
-	faction: string,
+	faction: Npc.Faction,
 	tier: string,
 	position: Vector3,
 	brain: (Npc) -> any,
