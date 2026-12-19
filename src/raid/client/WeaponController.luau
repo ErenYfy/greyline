@@ -14,6 +14,7 @@ local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponAnim = require(ReplicatedStorage.Shared.WeaponAnim)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -95,6 +96,15 @@ local lastBreath = Vector2.zero -- degrees of breathing sway applied so far
 local armStamina = 1
 local bobPhase = 0
 local sprintBlend = 0
+-- Springs for the pose transitions (overshoot and settle; stiffness from the
+-- gun's inertia): sprint in / out, landing dip, ADS settle.
+local sprintSpring = WeaponAnim.spring(3.2, 0.55)
+local landSpring = WeaponAnim.spring(5, 0.45)
+local adsSpring = WeaponAnim.spring(5, 0.4)
+local wantAimBefore = false
+local airborne = false
+local airborneVy = 0
+local appliedCamPitch = 0 -- degrees of handling / landing camera pitch shown so far
 local wallBlend = 0 -- 0..1 low-ready pose when the muzzle would be inside a wall
 
 -- True when a wall sits closer than the gun is long (plus a little) along the view.
@@ -263,6 +273,9 @@ local function fire()
 		if not clickedThisPress then
 			clickedThisPress = true
 			Audio.foley("dry_fire")
+			if a ~= nil then
+				a:dryFire()
+			end
 		end
 		return
 	end
@@ -415,6 +428,10 @@ function WeaponController.cycleFireMode(): Types.FireMode?
 		Net.send("SetFireMode", nextMode)
 	end
 	Audio.foley("fire_mode")
+	local a = anims
+	if a ~= nil then
+		a:fireModeSwitched()
+	end
 	return nextMode
 end
 
@@ -455,6 +472,14 @@ function WeaponController.magCheck()
 	local a = anims
 	if a ~= nil and enabled and not state.reloading then
 		a:magCheck()
+	end
+end
+
+-- T twice / hold T: pull the action back a little and look into the port.
+function WeaponController.chamberCheck()
+	local a = anims
+	if a ~= nil and enabled and not state.reloading then
+		a:chamberCheck()
 	end
 end
 
@@ -564,6 +589,31 @@ function WeaponController.start()
 			and not sprinting
 			and not busyHands
 			and not Viewmodel.isLowered()
+		-- ADS in / out: a small settle as the gun arrives (or leaves).
+		if wantAim ~= wantAimBefore then
+			wantAimBefore = wantAim
+			WeaponAnim.springKick(adsSpring, if wantAim then 1 else -0.7)
+		end
+		local inertia = if anims ~= nil then (anims :: WeaponAnims.Anims).inertia else 1
+		-- Landing: a dip sized by how fast we came down.
+		local body = player.Character
+		local humanoidNow = body and body:FindFirstChildOfClass("Humanoid")
+		local rootNow = humanoidNow and humanoidNow.RootPart
+		if humanoidNow ~= nil and rootNow ~= nil then
+			if humanoidNow.FloorMaterial == Enum.Material.Air then
+				airborne = true
+				airborneVy = math.min(airborneVy, rootNow.AssemblyLinearVelocity.Y)
+			elseif airborne then
+				airborne = false
+				local hit = math.clamp(-airborneVy / 60, 0, 1.2)
+				if hit > 0.1 then
+					WeaponAnim.springKick(landSpring, hit * math.sqrt(inertia))
+				end
+				airborneVy = 0
+			end
+		end
+		local land = WeaponAnim.springStep(landSpring, 0, dt)
+		local adsSettle = WeaponAnim.springStep(adsSpring, 0, dt)
 		local adsTime = if h then math.max(0.05, Recoil.adsTime(h, armInjured)) else 0.25
 		aimProgress = GunFeel.moveTowards(aimProgress, if wantAim then 1 else 0, dt / adsTime)
 		local aimBlend = GunFeel.ease(aimProgress)
@@ -603,7 +653,18 @@ function WeaponController.start()
 		local rate = if h then Recoil.recoverRate(h) else 10
 		recoilPitch = GunFeel.settle(recoilPitch, rate, dt)
 		recoilYaw = GunFeel.settle(recoilYaw, rate, dt)
-		local deltaPitch = recoilPitch - appliedPitch + pendingPitch + driftDelta.X
+		-- Handling impacts (mag seat, bolt release...) and landing nod the view.
+		local handlingPitch, handlingRoll = 0, 0
+		if anims ~= nil then
+			handlingPitch, handlingRoll = (anims :: WeaponAnims.Anims):cameraOffset()
+		end
+		local camExtra = handlingPitch - 1.2 * land
+		local deltaPitch = recoilPitch
+			- appliedPitch
+			+ pendingPitch
+			+ driftDelta.X
+			+ (camExtra - appliedCamPitch)
+		appliedCamPitch = camExtra
 		local deltaYaw = recoilYaw - appliedYaw + pendingYaw + driftDelta.Y
 		appliedPitch = recoilPitch
 		appliedYaw = recoilYaw
@@ -615,6 +676,11 @@ function WeaponController.start()
 
 		-- Stance height and lean (sets CameraOffset, rolls the view).
 		StanceController.applyCamera(camera, dt)
+		-- Roll is rebuilt by the camera script every frame: apply it whole.
+		local roll = handlingRoll + 0.6 * land
+		if math.abs(roll) > 1e-4 then
+			camera.CFrame *= CFrame.Angles(0, 0, math.rad(roll))
+		end
 
 		-- Viewmodel follows the camera with sway from mouse movement and a walk bob.
 		local character = player.Character
@@ -658,7 +724,10 @@ function WeaponController.start()
 			local reloadPose = if a then a:pose(animNow) else CFrame.identity
 			-- Sprint: gun rolled over to the left, muzzle up-left.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
-			sprintBlend = GunFeel.approach(sprintBlend, sprintTarget, dt, 0.3)
+			-- Through a spring: swings a little past the pose and settles,
+			-- slower with heavy guns.
+			sprintSpring.freq = 3.2 / inertia
+			sprintBlend = WeaponAnim.springStep(sprintSpring, sprintTarget, dt)
 			local sprintPose = CFrame.new(0.1 * sprintBlend, -0.06 * sprintBlend, 0.05 * sprintBlend)
 				* CFrame.Angles(
 					math.rad(12) * sprintBlend,
@@ -675,7 +744,15 @@ function WeaponController.start()
 				then CFrame.Angles(0, 0, math.rad(40)) * CFrame.new(0, -0.05, 0)
 				else CFrame.identity
 
-			local base = vm.hip:Lerp(vm.ads, aimBlend)
+			-- Landing dip and ADS settle.
+			local settle = adsSettle * (1 - 0.6 * aimBlend)
+			local landPose = CFrame.new(0, -0.06 * land, 0.02 * land)
+				* CFrame.Angles(
+					math.rad(-4) * land + math.rad(0.8) * settle,
+					0,
+					math.rad(1.5) * land + math.rad(1.4) * settle
+				)
+			local base = vm.hip:Lerp(vm.ads, aimBlend) * landPose
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
 			local handleLocal = base * sprintPose * reloadPose * wallPose * fixPose * bob * sway * kick
 			-- The whole camera zooms when aiming a scope; the gun is pushed out by

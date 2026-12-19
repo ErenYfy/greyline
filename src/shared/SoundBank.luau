@@ -244,6 +244,13 @@ for _, name in
 		"holster",
 		"inspect",
 		"mag_check",
+		"chamber_check",
+		"mag_release",
+		"mag_pouch",
+		"mag_tap",
+		"bolt_catch",
+		"lid_open",
+		"lid_close",
 	}
 do
 	add(`foley.{name}`, { id = "", volume = 0.6 })

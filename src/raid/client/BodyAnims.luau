@@ -2,8 +2,10 @@
 -- Third-person weapon handling poses for OTHER players' characters: while the
 -- server says someone is reloading (character attributes WeaponAction =
 -- "tactical" | "empty" | "rack" | "shell" and WeaponActionSeconds, set by
--- Combat), their arms raise the gun and the support arm goes down to the rig
--- and back (WeaponAnim.bodyPose).
+-- Combat), their arms raise and tip the gun, the support arm goes to the
+-- mag (out), down to the rig, back up to insert it, then up to the charging
+-- handle on an empty reload, with small kicks on the seat and the rack
+-- (WeaponAnim.bodyPose: the same phases as the first-person reload).
 --
 -- Posed locally through the shoulder Motor6D C0s (the server never touches
 -- the shoulders; Movement poses hips, knees and waist), restored afterwards.
@@ -100,12 +102,13 @@ local function step(dt: number)
 			posed[player] = nil
 			continue
 		end
-		local rightDeg, leftDeg, leftIn = WeaponAnim.bodyPose(e.kind, now - e.start, e.seconds)
+		local rightDeg, leftDeg, leftIn, rightRoll = WeaponAnim.bodyPose(e.kind, now - e.start, e.seconds)
 		local b = WeaponAnim.ease(e.blend)
 		-- Shoulder X rotation raises the arm forward; Y swings it across the chest.
 		local r, l = e.right, e.left
 		if r ~= nil and e.rightC0 ~= nil then
-			r.C0 = (e.rightC0 :: CFrame) * CFrame.Angles(math.rad(rightDeg) * b, 0, 0)
+			-- Raised, and twisted so the gun tips over (magwell towards the face).
+			r.C0 = (e.rightC0 :: CFrame) * CFrame.Angles(math.rad(rightDeg) * b, 0, math.rad(rightRoll) * b)
 		end
 		if l ~= nil and e.leftC0 ~= nil then
 			l.C0 = (e.leftC0 :: CFrame) * CFrame.Angles(math.rad(leftDeg) * b, math.rad(-leftIn) * b, 0)
