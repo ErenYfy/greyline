@@ -1,6 +1,6 @@
 # Heavy assault plate carrier
 
-Class 5. Rebuild from repository root in PowerShell.
+Class 5. Front and back panels 504 mm (90.0% of torso). Side closures return to the arm seam on each face, open under the arms for clearance. Rebuild from repository root in PowerShell.
 
 ~~~powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/vest_heavy/build_vest_heavy.py
@@ -8,10 +8,10 @@ Class 5. Rebuild from repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| UpperTorso_Front | 1140 |
-| UpperTorso_Collar | 5360 |
-| UpperTorso_Back | 992 |
+| UpperTorso_Front | 1188 |
+| UpperTorso_Collar | 5472 |
+| UpperTorso_Back | 1016 |
 | LowerTorso_Flap | 792 |
-| RightUpperArm_Guard | 1520 |
-| LeftUpperArm_Guard | 1520 |
-| Total | 11324 |
+| RightUpperArm_Guard | 1664 |
+| LeftUpperArm_Guard | 1664 |
+| Total | 11796 |

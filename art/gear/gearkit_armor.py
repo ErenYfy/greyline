@@ -1,4 +1,4 @@
-﻿"""Run 4. Pattern pieces in mm. Positive depth follows the selected face."""
+"""Run 4. Pattern pieces in mm. Positive depth follows the selected face."""
 import bpy, bmesh, numpy as np
 from pathlib import Path
 import gearkit as g
@@ -60,11 +60,11 @@ def shoulders():
     global F
     part('UpperTorso_Collar' if heavy else 'UpperTorso_Harness')
     for s in sides:
-        x=s*221
-        width=88 if heavy else 76
+        x=s*(224 if heavy else 221)
+        width=104 if heavy else 98
         # Continuous padded saddle over the uniform.
         path=[(-173,136),(-173,226),(-173,248),(-171,257),(-143,257),(143,257),(171,257),(173,248),(173,226),(173,136)]
-        for w,t,offset,m in [(width,13,0,PAD),(45,4,8,WEB)]:
+        for w,t,offset,m in [(width,13,0,PAD),(60,4,8,WEB)]:
             rows=[]
             for i,(y,z) in enumerate(path):
                 dy,dz=np.subtract(path[min(i+1,9)],path[max(i-1,0)])
@@ -73,82 +73,93 @@ def shoulders():
             h.loft(rows,m,smooth=False)
         for y in (-102,88):
             box(x,y,260,width+3,28,21,TAPE,3)
-            box(x,y,271,47,24,4,WEB)
+            box(x,y,271,62,24,4,WEB)
         for F in sides:
             patch(x,151,width,112,166,178,PAD,11,True)
-            patch(x,163,45,103,177,182,WEB)
+            patch(x,163,60,103,177,182,WEB)
             for z in (164,182):
-                box(x,F*180,z,56,8,7,BLACK,2)
-            for j in sides: box(x+j*25,F*180,173,7,8,19,BLACK)
-            box(x,F*182,173,43,4,10,TAPE)
-            patch(s*177,117,114,49,166,179,WEB,9,True)
+                box(x,F*180,z,72,8,7,BLACK,2)
+            for j in sides: box(x+j*33,F*180,173,7,8,19,BLACK)
+            box(x,F*182,173,58,4,10,TAPE)
+            patch(s*193,117,148,55,170,181,WEB,9,True)
             stud(x,132,181)
+
+def side_return(s,z,height,outer):
+    # R15 has no space between arm and chest. Roll the closure inward at
+    # the seam, stopping at the uniform clearance on each face.
+    rows=[]
+    for x,depth,inset in [(261,outer,0),(284,outer,0),(292,outer-2,3),(296,170,7)]:
+        rows.append([(s*x,F*d,z+j*(height/2-inset)-392)
+                     for d,j in [(165.3,-1),(depth,-1),(depth,1),(165.3,1)]])
+    h.loft(rows,TAPE,smooth=False)
 
 def torso():
     global F
     bottom=-223 if soft else -215
-    w=222 if heavy else 194 if pi4 else 208
+    w=252 if heavy else 241 if pi4 else 245 if soft else 249
     for F in sides:
         part('UpperTorso_'+('Front' if F<0 else 'Back'))
-        top=186 if F>0 else 175
-        shape=mirror([(w-29,bottom),(w,bottom+28),(w,41),(w-16,82),(157,top-5),(144,top),(98,top),(67,top-17)])
+        top=189 if F>0 else 182
+        shape=mirror([(w-29,bottom),(w,bottom+28),(w,41),(w-16,82),(197,top-5),(174,top),(98,top),(67,top-17)])
         panel(shape,165.2,176 if soft else 180,PAD,5)
         if soft:
             for i in range(5):
                 z=-175+62*i
-                panel(mirror([(169,z-28),(192,z-15),(192,z+23),(178,z+31),(69,z+21)]),175,179,CLOTH,2,False)
-            panel(mirror([(176,104),(146,155),(100,155),(68,139)]),175,179,CLOTH,2,False)
-            patch(0,40 if F<0 else 59,205,61,179,183,LOOP,7,True)
+                panel(mirror([(208,z-28),(234,z-15),(234,z+23),(213,z+31),(69,z+21)]),175,179,CLOTH,2,False)
+            panel(mirror([(219,104),(182,164),(100,155),(68,139)]),175,179,CLOTH,2,False)
+            patch(0,40 if F<0 else 59,265,61,179,183,LOOP,7,True)
         else:
-            c=w-24
+            c=w-12
             panel(mirror([(c-21,-198),(c,-177),(c,67),(c-54,148),(c-65,153)]),177,D,CLOTH,7)
             patch(0,-176,2*c-46,36,D,D+5,TAPE,8,True)
             for s in sides: stud(s*(c-45),-176,D+5)
             if F>0:
-                patch(0,79,207,54,D,D+4,LOOP,6,True)
+                patch(0,79,248,54,D,D+4,LOOP,6,True)
                 for s in sides:
-                    patch(s*94,124,39,62,D-2,D+6,WEB)
-                box(0,D+10,131,197,9,28,GRIP,4)
-                for z in (-111,-62): loops(z,292,D-.4)
+                    patch(s*111,124,39,62,D-2,D+6,WEB)
+                box(0,D+10,131,236,9,28,GRIP,4)
+                for z in (-111,-62): loops(z,364,D-.4)
             elif plate:
-                for z in (-117,-68): loops(z,292,D-.4)
-                patch(-32,62,208,108,D-1,194,PAD,13,True)
-                patch(-32,89,210,56,193,199,WEB,9,True)
-                patch(-32,83,147,32,199,202,LOOP)
-                patch(-32,56,33,26,195,200,TAPE)
-                stud(-32,53,200)
-                patch(150,33,80,172,178,197,PAD,11,True)
-                for z in (-17,43):patch(150,z,83,26,196,202,WEB)
-                patch(150,83,39,85,197,203,TAPE)
-                stud(150,57,203)
+                for z in (-117,-68): loops(z,364,D-.4)
+                patch(-47,62,239,108,D-1,194,PAD,13,True)
+                patch(-47,89,241,56,193,199,WEB,9,True)
+                patch(-47,83,178,32,199,202,LOOP)
+                patch(-47,56,33,26,195,200,TAPE)
+                stud(-47,53,200)
+                patch(146,33,91,172,178,197,PAD,11,True)
+                for z in (-17,43):patch(146,z,94,26,196,202,WEB)
+                patch(146,83,39,85,197,203,TAPE)
+                stud(146,57,203)
             else:
-                patch(0,87,199,67,D,D+5,LOOP,7,True)
-                for z in (17,-32,-81,-130) if heavy else (-37,-92,-147): loops(z,292,D-.4)
+                patch(0,87,252,67,D,D+5,LOOP,7,True)
+                for z in (17,-32,-81,-130) if heavy else (-37,-92,-147): loops(z,364,D-.4)
                 if pi4:patch(-91,19,86,24,D,D+4,GRIP,2)
         part('UpperTorso_'+('Harness' if soft else 'Collar' if heavy else 'Cummerbund'))
         for s in sides:
             # Fold the side closures back at the arm seam.
             if soft or pi4:
                 for z in (-132,-43):
-                    patch(s*226,z,103,81,165.2,177,PAD,8,True)
+                    side_return(s,z,87,180 if soft else 193)
+                    patch(s*244,z,101,87,165.2,177,PAD,8,True)
                     a=178.6 if soft else D+1
-                    patch(s*208,z,139,69,176,a+2,LOOP,10)
-                    patch(s*215,z,124,57,a+1,a+5,WEB,9,True)
-                    for j in (236,247,258,269):
+                    patch(s*233,z,119,78,176,a+2,LOOP,10)
+                    patch(s*238,z,109,62,a+1,a+5,WEB,9,True)
+                    for j in (244,256,268,280):
                         box(s*j,F*(a+5.3),z,4,1.6 if soft else 4,50,TAPE,0)
             else:
-                patch(s*228,-75,99,215,165.2,D+1,PAD,13,True)
-                patch(s*232,-59,87,173,D,D+8,CLOTH,11,True)
-                patch(s*232,4,89,54,D+8,D+13,WEB,9,True)
-                stud(s*232,-5,D+13)
-                for z in (-112,-65):patch(s*232,z,89,25,D+8,D+13,WEB,2)
+                side_return(s,-75,239,D+5)
+                patch(s*251,-75,88,239,165.2,D+1,PAD,13,True)
+                patch(s*251,-65,84,199,D,D+8,CLOTH,11,True)
+                patch(s*251,4,89,54,D+8,D+13,WEB,9,True)
+                stud(s*251,-5,D+13)
+                for z in (-112,-65):patch(s*251,z,89,25,D+8,D+13,WEB,2)
 
 def skirt():
     global F
     part('LowerTorso_Flap')
     for F in sides:
         stop=-333 if heavy or pi4 else -301
-        w=211 if heavy else 173
+        w=231 if heavy else 211
         panel(mirror([(w-49,stop),(w-26,stop+11),(w,-244),(w-9,-225)]),165.2,183,PAD,5)
         patch(0,-250,2*w-44,32,182,188,WEB,6,True)
         for s in sides:stud(s*(w-48),-250,188)
@@ -170,19 +181,34 @@ def assault():
     for s in sides:
         box(s*187,0,269,34,351,39,PAD,7)
         part(('Left' if s>0 else 'Right')+'UpperArm_Guard')
-        box(s*460,0,265,282,379,30,PAD,8)
-        for x in (371,548):
-            box(s*x,0,281,34,376,6,WEB,2)
-            for k in sides: box(s*x,k*185,261,34,12,43,TAPE,3)
-        for i in range(2):
-            z=192-104*i
-            box(s*(606-i*5),0,z,29,346,134,CLOTH,7)
-            for F in sides:
-                patch(s*464,z,262,131,174-i*6,201-i*8,PAD,22,True)
-                patch(s*472,z-28,215,25,200-i*8,206-i*8,WEB,4)
-                for x in (390,555):stud(s*x,z-28,206-i*8)
-        box(s*614,0,179,16,199,83,LOOP,6)
-        for y in (-129,129):box(s*623,y,187,7,25,112,WEB)
+        # Padded crown turns down over the outer arm, narrowing at the hem.
+        rows=[]
+        for x,z,u,v,r in [(332,250,332,260,116),(360,250,360,272,153),
+                          (441,250,441,279,170),(532,250,535,274,173),
+                          (586,250,592,264,172),(586,231,605,240,172),
+                          (586,178,610,178,174),(586,119,606,119,166),
+                          (586,84,601,84,147),(586,70,595,70,107)]:
+            rows.append([(s*(x+(u-x)*t),y,z+(v-z)*t-392) for y,t in
+                         [(-r+6,0),(r-6,0),(r,.4),(r-4,.85),
+                          (r-19,1),(-r+19,1),(-r+4,.85),(-r,.4)]])
+        h.loft(rows,PAD)
+        for x,z in [(392,275),(525,274)]:
+            box(s*x,0,z,31,309,6,WEB,2)
+            for k in sides: box(s*x,k*170,254,31,9,40,TAPE,3)
+        for F in sides:
+            for i in range(2):
+                z=155-83*i
+                outline=[(363,32),(342,62),(342,87),(368,109),(417,121),
+                         (541,121),(580,106),(601,78),(601,22),(580,5),(414,5)]
+                # The lower lame tucks under the cap and sweeps up at the armpit.
+                if i:
+                    outline=[(419,37),(393,60),(385,87),(403,106),(453,118),
+                             (555,117),(585,101),(598,76),(598,31),(575,12),(483,15)]
+                panel([(s*x,z+dz) for x,dz in outline],166,192-6*i,PAD,8)
+                patch(s*(482+23*i),z+35+12*i,180-42*i,24,191-6*i,197-6*i,WEB,6)
+                for x in (413+44*i,551):stud(s*x,z+35+12*i,197-6*i)
+        box(s*610,0,168,10,174,70,LOOP,4)
+        for y in (-114,114):box(s*609,y,172,7,23,96,WEB)
         part('UpperTorso_Collar')
 
 def finish(x,y,z,d,idx,pal):
@@ -249,6 +275,10 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
     uv=g.unwrap(obs)
     g.bake(root,obs,uv,pal,baker)
     tris=g.export(root,obs)
+    pbr=g.json.loads((root/'pbr.json').read_text())
+    assert set(pbr)==set(counts)
+    for maps in pbr.values():
+        assert len(maps)==4 and all((root/f).is_file() for f in maps.values())
     offsets=[]
     clear=[]
     limit=0
@@ -261,6 +291,9 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
         if cap:
             clear.append(cap(t))
         else: clear.append(gap.max(1).min())
+        if p=='LowerTorso':
+            limit=max(limit,abs(t[:,:,0]).max())
+            assert t[:,:,1].max()-.28<=-.224
         if p=='UpperTorso':
             center=(t[:,:,2].min()+t[:,:,2].max())/2
             offsets.append(f'{role} {center:+.4f}')
@@ -270,17 +303,21 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
     print('fit',clear,min(clear),limit,depth,flush=True)
     assert min(clear)>= (.0224 if cap else .02519) and limit<=.2968
     assert budget[0]<=total<=budget[1] and max(counts.values())<=10000 and len(obs)<=12
+    coverage=''
     if cap:
         views=((0,-.03,.473),.81,((0,-.034,.548),.59,(.57,-1,.76)))
         fit=f'crown {(tris["Head_Shell"][:,:,1].max()-.168)/.28:.3f} stud above head'
     else:
+        widths=[np.ptp(tris['UpperTorso_'+face][:,:,0])*1000 for face in ('Front','Back')]
+        assert np.isclose(*widths)
+        coverage=f'Front and back panels {widths[0]:.0f} mm ({widths[0]/560:.1%} of torso). Side closures return to the arm seam on each face, open under the arms for clearance.'
         assert depth/.28<={2:.16,4:.24,5:.28}[grade]
         views=((0,0,.002),1.37 if grade==5 else 1.16,((0,0,-.026),1.43 if grade==5 else .829,(.42,-1,.26)))
-        fit=f'upper torso |X| below 0.6 at most {limit/.28:.3f} studs, depth {depth/.28:.3f} studs'
+        fit=f'torso |X| below 0.6 at most {limit/.28:.3f} studs, depth {depth/.28:.3f} studs'
     g.previews(root,obs,*views)
     table=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{root.name}/build_{root.name}.py'
-    (root/'README.md').write_text(f'# {title}\n\nClass {grade}. Rebuild from repository root in PowerShell.\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
+    (root/'README.md').write_text(f'# {title}\n\nClass {grade}. {coverage} Rebuild from repository root in PowerShell.\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
     (root/'CHECKS.md').write_text(f"""# {title}
 - [x] FBX readback matched {len(obs)}/{len(obs)} rig meshes and R15 prefixes, identity transforms.
 - [x] {sum(len(o.data.vertices) for o in obs)} vertices verified. Front preview from Roblox -Z, left at -X (viewer right).
@@ -289,7 +326,7 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
 - [x] {total} triangles in {budget[0]}-{budget[1]}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
 - [x] One UV set, range {uv.min():.6f} to {uv.max():.6f}, 0 overlaps by separating axes. Four 1024 square maps shared by {len(obs)} PBR entries.
 - [x] 0 external markings or named prints.
-- [x] Five views (grey dummy 3/4, front, back, left and isolated finish). Class {grade} {title}.
+- [x] Five views (grey dummy 3/4, front, back, left and isolated finish). Class {grade} {title}. {coverage}
 """)
 
 def build(file,title,grade,budget):
@@ -306,9 +343,3 @@ def build(file,title,grade,budget):
     if heavy: assault()
     
     output(title,grade,budget,[118,98,72] if heavy else [96,100,74])
-
-
-
-
-
-
