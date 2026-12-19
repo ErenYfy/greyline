@@ -117,9 +117,10 @@ local function onPlayerAdded(player: Player)
 		profile:EndSession()
 		return
 	end
+	-- Register first: the starter kit creates items through the public API.
+	profiles[player] = profile
 	migrate(profile.Data)
 	giveStarterKit(player, profile.Data)
-	profiles[player] = profile
 	for _, callback in loadedCallbacks do
 		task.spawn(callback, player, profile.Data)
 	end
