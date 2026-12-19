@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LootTables = require(ReplicatedStorage.Shared.LootTables)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -77,7 +78,9 @@ function LootSpawner.spawn(spots: { Greybox.LootSpot }, rng: Random): number
 			p.Color = STASH_COLOR
 			p.Material = Enum.Material.DiamondPlate
 			p.Name = "Stash"
-			local c = WorldContainers.create("Locked stash", p, 5, 3, "Search", false)
+			local lock = Keys.get(lockId)
+			local title = if lock then lock.name else "Locked stash"
+			local c = WorldContainers.create(title, p, 5, 3, "Search", false)
 			WorldContainers.fill(c, items)
 			Locks.stash(lockId, c)
 		elseif spot.kind == "crate" then

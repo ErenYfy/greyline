@@ -34,6 +34,36 @@ return {
 		end,
 	},
 	{
+		name = "every key item drops somewhere and opens a lock or an extract",
+		run = function()
+			local ids = LootTables.allItemIds()
+			local opens: { [string]: boolean } = { key_freight_gate = true } -- the Freight Gate extract
+			for _, lock in Keys.all() do
+				opens[lock.key] = true
+			end
+			for _, def in Items.all() do
+				if def.category == "Key" then
+					T.truthy(table.find(ids, def.id) ~= nil, `{def.id} in loot`)
+					T.truthy(opens[def.id], `{def.id} opens something`)
+				end
+			end
+			for _, id in
+				{
+					"key_pharmacy_back",
+					"key_depot_desk",
+					"key_town_archive",
+					"key_garage_locker",
+					"key_sawmill_shed",
+					"key_dock_cage",
+				}
+			do
+				T.eq(Items.getOrError(id).category, "Key", id)
+			end
+			T.eq((Keys.get("stash_pharmacy") :: Keys.LockDef).key, "key_pharmacy_back")
+			T.eq((Keys.get("stash_dock_cage") :: Keys.LockDef).key, "key_dock_cage")
+		end,
+	},
+	{
 		name = "spending uses wears the key out",
 		run = function()
 			local k = key("k", "key_factory_lab")

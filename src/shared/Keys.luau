@@ -23,6 +23,13 @@ local LOCKS: { [string]: LockDef } = {
 	stash_factory_stores = { key = "key_factory_lab", name = "Locked stash" },
 	stash_warehouse_c = { key = "key_yard_office", name = "Locked stash" },
 	stash_block_5 = { key = "key_apartment_3b", name = "Locked stash" },
+	-- Town stashes: one per key, each in the building its key is named for.
+	stash_pharmacy = { key = "key_pharmacy_back", name = "Pharmacy back room cabinet" },
+	stash_depot_desk = { key = "key_depot_desk", name = "Depot foreman's desk" },
+	stash_town_archive = { key = "key_town_archive", name = "Town hall archive safe" },
+	stash_garage_locker = { key = "key_garage_locker", name = "Garage tool locker" },
+	stash_sawmill_shed = { key = "key_sawmill_shed", name = "Sawmill shed chest" },
+	stash_dock_cage = { key = "key_dock_cage", name = "Dock storage cage" },
 }
 for _, def in LOCKS do
 	table.freeze(def)
