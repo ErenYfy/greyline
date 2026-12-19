@@ -1,4 +1,5 @@
 """Original field fabrics and panel details for batch 4."""
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ from _uniform import save
 # Torso, sleeves, trousers. Repeated materials share the same dye recipe.
 SETS = {
     "op_mtp": ("mtp", "mtp", "mtp"),
-    "op_mtp_combat": ("black", "mtp", "mtp"),
+    "op_mtp_combat": ("mtp", "mtp", "mtp"),
     "op_woodland": ("wood", "wood", "wood"),
     "op_flecktarn": ("fleck", "fleck", "fleck"),
     "op_digital_flora": ("pixel", "pixel", "pixel"),
@@ -329,11 +330,14 @@ def make(script):
         for part, faces in LAYOUT.items():
             key = legs if pants else top if part == "T" else sleeve
             width = 128 if part == "T" else 64
-            strip = textile(key, rng, 128+2*width, 128)
+            # The old solid combat torso consumed no print noise. Keep its folds
+            # and the subsequent sleeve panels on their original random stream.
+            print_rng = deepcopy(rng) if name == "op_mtp_combat" and part == "T" and not pants else rng
+            strip = textile(key, print_rng, 128+2*width, 128)
             offsets = dict(R=0, F=64, L=64+width, B=128+width)
             for side, xy in faces.items():
                 if side in "UD":
-                    im = textile(key, rng, width, 64)
+                    im = textile(key, print_rng, width, 64)
                 else:
                     x = offsets[side]
                     im = strip.crop((x, 0, x+(width if side in "FB" else 64), 128))

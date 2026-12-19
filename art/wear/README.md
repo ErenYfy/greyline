@@ -26,7 +26,7 @@ Each folder contains a Pillow generator, two 585 × 559 RGBA upload textures and
 
 [Compare the eight operators and three reworked drifters](outfits-batch4.jpg). Run `python -B art/wear/make_batch4.py` from the repository root to regenerate just these eleven sets, their sleeve tiles, the labelled sheet and their [manifest entries](sleeves.json). Each individual generator rebuilds its two maps and preview.
 
-[_camo4.py](_camo4.py) generates original multi-terrain, woodland, dotted forest and pixel prints, plus solid fabrics. The combat variant pairs a black torso with multi-terrain sleeves. Desert tan uses multi-terrain trousers, ranger green uses khaki, and black uses charcoal highlights. The drifters mix a woodland hoodie with denim, a track jacket with digital trousers and a work jacket with multi-terrain trousers.
+[_camo4.py](_camo4.py) generates original multi-terrain, woodland, dotted forest and pixel prints, plus solid fabrics. The combat variant uses multi-terrain fabric across the torso and sleeves. Desert tan uses multi-terrain trousers, ranger green uses khaki, and black uses charcoal highlights. The drifters mix a woodland hoodie with denim, a track jacket with digital trousers and a work jacket with multi-terrain trousers.
 
 The sleeve print continues through rows 106?127 and the entire down face, shaded to 65% after lighting. For these sets `gloveId` is null. Use the sleeve fabric on the hand. The legacy `glove` field holds the rounded mean RGB of the eight vertical hand bands and `cuff` holds 65% of the tile mean. The 512 ? 512 tiles use periodic fields and weave at four times the atlas pattern scale. The track jacket tile uses navy under the trim.
 

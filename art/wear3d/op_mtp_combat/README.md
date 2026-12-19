@@ -6,7 +6,7 @@ Rebuild from the repository root in PowerShell with Blender 5.3.
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' -b --factory-startup --python-exit-code 1 -P art/wear3d/build_outfit.py -- op_mtp_combat
 ```
 
-The batch-4 combat shirt uses black fabric (RGB 35, 37, 39) with a stand collar, topstitched yoke and front zip. Omitting the pilot's chest pockets removes 264 triangles. Sleeves and trousers sample `op_mtp_combat_sleeve.png` at 256 source pixels per stud. Each hand is a full closed shell with a 29% darker MTP base.
+The batch-4 combat shirt uses MTP fabric with a stand collar, topstitched yoke and front zip. Omitting the pilot's chest pockets removes 264 triangles. Torso, sleeves and trousers sample `op_mtp_combat_sleeve.png` at 256 source pixels per stud. Each hand is a full closed shell with a 29% darker MTP base.
 
 Keep the 14 separate 512 × 512 maps in `textures/` beside the FBX. The five previews include a grey fit dummy that is excluded from the delivered meshes.
 

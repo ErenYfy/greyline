@@ -28,7 +28,7 @@ OUTFITS = {
                    metal=(104,100,81), rubber=(43,40,33), boot=(56,45,36), leather=(47,38,31)),
     'op_mtp_combat': dict(loop=(101,92,66), web=(94,86,59), black=(21,20,18),
                           metal=(109,105,92), rubber=(44,42,38), boot=(47,39,32),
-                          leather=(32,27,23), belt=(52,48,39), combat_torso=(35,37,39),
+                          leather=(32,27,23), belt=(52,48,39), combat_cut=True,
                           elbow_seams=True, knee_snaps=True, pleated_pockets=True,
                           knee_chevrons=True),
     'op_ranger_green': dict(loop=(57,63,48), web=(102,92,66), black=(20,20,18),
@@ -215,13 +215,10 @@ def hand_shell():
 cloth,looptex,web,black,metal,rubber=4,70,136,202,268,334
 def build(kind,side):
     global verts,faces,uv,pixels,w,h,rng,tile,trim_reference
-    shirt = kind in ('UpperTorso','UpperArm','LowerArm','Hand')
+    shirt = kind in ('UpperTorso','LowerTorso','UpperArm','LowerArm','Hand')
     tile = sleeve if shirt else trousers
-    combat = kind == 'UpperTorso' and 'combat_torso' in palette
+    combat = kind == 'UpperTorso' and palette.get('combat_cut')
     trim_reference = palette.get('trim_reference',116)
-    if combat:
-        tile = np.full_like(sleeve, palette['combat_torso'])
-        trim_reference = np.mean(palette['combat_torso'])
     name={0:'',1:'Left',-1:'Right'}[side]+kind
     outer=3 if side==1 else 1
     w=2 if not side else 1
