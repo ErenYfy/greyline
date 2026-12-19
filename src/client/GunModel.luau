@@ -3,14 +3,24 @@
 -- at the origin, -Z points out of the muzzle, +Y is up). Used by the raid
 -- viewmodel and by the mod panel's picture.
 --
+-- Parts form a tree (WeaponMods): `mods` is the flattened payload, slot path
+-- -> part id ("handguard/rail_bottom" = "grip_vert_post").
+--
 -- Art assets win when present:
 --   ReplicatedStorage.Assets.Weapons.<itemId>  Model, PrimaryPart "Handle", with
---     Attachments Muzzle, AimPoint, RightGrip, LeftGrip and Mount_<slot>
---     (slot = optic | muzzle | grip | stock | handguard | tactical).
---   ReplicatedStorage.Assets.Mods.<modId>      Model with an Attachment "Mount"
---     that is snapped onto the weapon's Mount_<slot>. Optional overrides inside a
---     mod: AimPoint (optics), Muzzle (muzzle devices), LeftGrip (foregrips),
---     Light / Laser (tactical devices).
+--     Attachments Muzzle, AimPoint, RightGrip, LeftGrip and Mount_<slot name>
+--     for its root slots (optic, barrel, handguard, stock, ...).
+--   ReplicatedStorage.Assets.Mods.<partId>     Model with an Attachment "Mount"
+--     that is snapped onto the parent's Mount_<slot name> (the parent part's
+--     model, else the nearest drawn ancestor, else the weapon). A part with
+--     child slots exposes Mount_<child slot name> for them. Optional overrides
+--     inside a part: AimPoint (optics), Muzzle (barrels, muzzle devices),
+--     LeftGrip (handguards, foregrips), Light / Laser (tactical devices).
+--   Factory parts (the weapon's defaultParts) without their own art are part
+--     of the weapon model and are not drawn again. Weapon parts with a "Group"
+--     attribute naming a slot path ("stock", "barrel", "barrel/gasblock") or
+--     "irons" (optic) / "muzzleDevice" (the muzzle slot) are hidden when that
+--     slot no longer holds its factory part.
 --   Parts named or attributed (Attribute "Move") Slide, Bolt or Pump are moved
 --   by the viewmodel when the action cycles.
 -- Without assets a procedural stand-in is built from shaped parts.
@@ -19,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 -- A point on the gun: which part it rides on and where on that part.
 export type Point = { index: number, offset: CFrame }
@@ -35,7 +46,7 @@ export type Gun = {
 	leftGrip: Point,
 	light: Point?,
 	laser: Point?,
-	optic: Types.ModDef?, -- the fitted optic, if any
+	optic: Types.ModDef?, -- the main ADS optic, if any (WeaponMods.mainOptic)
 	fromAsset: boolean,
 	length: number, -- studs from stock to muzzle, for framing pictures
 }
@@ -169,7 +180,7 @@ builders.p9_warden = function(b: Builder)
 	slide:SetAttribute("Move", "Slide")
 	local cut = b.add("SlideSerrations", "Block", v(0.13, 0.1, 0.12), at(0, 0.11, 0.26), DARK, METAL)
 	cut:SetAttribute("Move", "Slide")
-	b.add("Barrel", "Cyl", v(0.055, 0.055, 0.06), at(0, 0.11, -0.36), DARK, METAL)
+	b.add("Barrel", "Cyl", v(0.055, 0.055, 0.06), at(0, 0.11, -0.36), DARK, METAL, "barrel")
 	b.add("Port", "Block", v(0.13, 0.05, 0.16), at(0, 0.15, -0.05), DARK, METAL)
 	local grip = b.add("Grip", "Block", v(0.12, 0.42, 0.19), at(0, -0.27, 0.22, -0.3), POLY)
 	b.add("Mag", "Block", v(0.125, 0.05, 0.2), at(0, -0.48, 0.29, -0.3), DARK, METAL)
@@ -182,6 +193,7 @@ builders.p9_warden = function(b: Builder)
 	b.point("RightGrip", grip, at(0, -0.25, 0.2))
 	b.point("LeftGrip", grip, at(-0.05, -0.3, 0.17))
 	b.point("Mount_optic", slide, at(0, 0.185, 0.08))
+	b.point("Mount_barrel", h, at(0, 0.11, -0.33))
 	b.point("Mount_muzzle", h, at(0, 0.11, -0.39))
 	b.point("Mount_tactical", frame, at(0, -0.1, -0.22))
 end
@@ -208,10 +220,9 @@ builders.k45_bramble = function(b: Builder)
 	b.point("LeftGrip", mag, at(0, -0.3, -0.36))
 	b.point("Mount_optic", h, at(0, 0.19, -0.1))
 	b.point("Mount_muzzle", h, at(0, 0.05, -1.17))
-	b.point("Mount_grip", shroud, at(0, -0.07, -0.8))
+	b.point("Mount_foregrip", shroud, at(0, -0.07, -0.8))
 	b.point("Mount_tactical", shroud, at(0.1, 0.03, -0.8))
 	b.point("Mount_stock", h, at(0, 0, 0.42))
-	b.point("Mount_handguard", shroud, at(0, 0.03, -0.8))
 end
 
 -- AR-pattern rifles share a layout; the DMR is longer and heavier.
@@ -223,10 +234,19 @@ local function rifle(b: Builder, long: boolean)
 	b.add("Lower", "Block", v(0.18, 0.16, 0.8 * s), at(0, -0.09, 0.05), STEEL, METAL)
 	b.add("Port", "Block", v(0.205, 0.08, 0.28), at(0, 0.05, -0.05), DARK, METAL)
 	b.add("Rail", "Block", v(0.1, 0.04, 0.9 * s), at(0, 0.155, -0.05), DARK, METAL)
-	local hg = b.add("Handguard", "Block", v(0.24, 0.24, 1.0 * s), at(0, 0.01, -1.0 * s), furniture)
-	b.add("HandguardRail", "Block", v(0.1, 0.04, 1.0 * s), at(0, 0.15, -1.0 * s), DARK, METAL)
+	local hg = b.add(
+		"Handguard",
+		"Block",
+		v(0.24, 0.24, 1.0 * s),
+		at(0, 0.01, -1.0 * s),
+		furniture,
+		nil,
+		"handguard"
+	)
+	b.add("HandguardRail", "Block", v(0.1, 0.04, 1.0 * s), at(0, 0.15, -1.0 * s), DARK, METAL, "handguard")
 	local barrelEnd = -1.5 * s - 0.75 * s
-	b.add("Barrel", "Cyl", v(0.075, 0.075, 0.8 * s), at(0, 0.03, -1.5 * s - 0.35 * s), DARK, METAL)
+	b.add("BarrelInner", "Cyl", v(0.075, 0.075, 1.0 * s), at(0, 0.03, -1.0 * s), DARK, METAL, "barrel")
+	b.add("Barrel", "Cyl", v(0.075, 0.075, 0.8 * s), at(0, 0.03, -1.5 * s - 0.35 * s), DARK, METAL, "barrel")
 	b.add(
 		"MuzzleDevice",
 		"Cyl",
@@ -236,17 +256,17 @@ local function rifle(b: Builder, long: boolean)
 		METAL,
 		"muzzleDevice"
 	)
-	b.add("GasBlock", "Block", v(0.1, 0.1, 0.08), at(0, 0.05, -1.55 * s), DARK, METAL)
+	b.add("GasBlock", "Block", v(0.1, 0.1, 0.08), at(0, 0.05, -1.55 * s), DARK, METAL, "barrel/gasblock")
 	if long then
 		b.add("Mag", "Block", v(0.15, 0.42, 0.3), at(0, -0.38, -0.28, 0.05), DARK, METAL)
 	else
 		b.add("Mag", "Block", v(0.14, 0.55, 0.26), at(0, -0.42, -0.27, 0.2), DARK, METAL)
 	end
-	local grip = b.add("Grip", "Block", v(0.13, 0.36, 0.18), at(0, -0.33, 0.4, -0.35), furniture)
+	b.add("Grip", "Block", v(0.13, 0.36, 0.18), at(0, -0.33, 0.4, -0.35), furniture, nil, "pistolgrip")
 	b.add("TriggerGuard", "Block", v(0.04, 0.03, 0.3), at(0, -0.2, 0.15), DARK, METAL)
 	b.add("Trigger", "Block", v(0.025, 0.08, 0.03), at(0, -0.16, 0.18), DARK, METAL)
-	b.add("ChargingHandle", "Block", v(0.16, 0.035, 0.08), at(0, 0.11, 0.5 * s), DARK, METAL)
-	b.add("BufferTube", "Cyl", v(0.12, 0.12, 0.7), at(0, 0.02, 0.85 * s), DARK, METAL, "stock")
+	b.add("ChargingHandle", "Block", v(0.16, 0.035, 0.08), at(0, 0.11, 0.5 * s), DARK, METAL, "charging")
+	b.add("BufferTube", "Cyl", v(0.12, 0.12, 0.7), at(0, 0.02, 0.85 * s), DARK, METAL)
 	if long then
 		b.add("Stock", "Block", v(0.18, 0.38, 0.75), at(0, -0.08, 1.1), furniture, nil, "stock")
 		b.add("CheekRest", "Block", v(0.13, 0.08, 0.42), at(0, 0.15, 1.05), furniture, nil, "stock")
@@ -254,7 +274,7 @@ local function rifle(b: Builder, long: boolean)
 		b.add("Stock", "Block", v(0.17, 0.3, 0.45), at(0, -0.06, 1.12), furniture, nil, "stock")
 		b.add("StockCheek", "Wedge", v(0.15, 0.08, 0.4), at(0, 0.13, 1.1), furniture, nil, "stock")
 	end
-	b.add(
+	local pad = b.add(
 		"ButtPad",
 		"Block",
 		v(0.18, if long then 0.4 else 0.32, 0.05),
@@ -284,14 +304,22 @@ local function rifle(b: Builder, long: boolean)
 	)
 	b.point("AimPoint", h, at(0, aimY, 0.3))
 	b.point("Muzzle", h, at(0, 0.03, barrelEnd - 0.2))
-	b.point("RightGrip", grip, at(0, -0.33, 0.38))
+	b.point("RightGrip", h, at(0, -0.33, 0.38)) -- on the receiver: the grip part may be swapped
 	b.point("LeftGrip", hg, at(0, -0.14, -0.95 * s))
+	-- Root slots sit on the receiver; the factory handguard / barrel / stock
+	-- carry the mounts for their own child slots (hidden with them when swapped).
 	b.point("Mount_optic", h, at(0, 0.175, -0.05))
-	b.point("Mount_muzzle", h, at(0, 0.03, barrelEnd))
-	b.point("Mount_grip", hg, at(0, -0.12, -1.05 * s))
-	b.point("Mount_tactical", hg, at(0.12, 0.01, -1.25 * s))
+	b.point("Mount_barrel", h, at(0, 0.03, -0.5 * s))
+	b.point("Mount_handguard", h, at(0, 0.01, -0.5 * s))
+	b.point("Mount_pistolgrip", h, at(0, -0.17, 0.33))
+	b.point("Mount_charging", h, at(0, 0.11, 0.5 * s))
 	b.point("Mount_stock", h, at(0, 0.02, 0.55 * s))
-	b.point("Mount_handguard", hg, at(0, 0.01, -1.0 * s))
+	b.point("Mount_muzzle", h, at(0, 0.03, barrelEnd))
+	b.point("Mount_gasblock", h, at(0, 0.05, -1.55 * s))
+	b.point("Mount_rail_bottom", hg, at(0, -0.12, -1.05 * s))
+	b.point("Mount_rail_right", hg, at(0.12, 0.01, -1.25 * s))
+	b.point("Mount_extension", hg, at(0, 0.01, -1.5 * s))
+	b.point("Mount_buttpad", pad, at(0, -0.07, if long then 1.52 else 1.39))
 end
 
 builders.ar556_sentry = function(b: Builder)
@@ -337,6 +365,7 @@ builders.m12_harrow = function(b: Builder)
 	b.point("Mount_optic", h, at(0, 0.13, 0))
 	b.point("Mount_muzzle", h, at(0, 0.07, -2.12))
 	b.point("Mount_stock", h, at(0, -0.02, 0.43))
+	b.point("Mount_extension", h, at(0, -0.07, -1.25))
 	b.point("Mount_tactical", h, at(0.11, -0.07, -1.35))
 end
 
@@ -366,7 +395,6 @@ builders.b338_ridge = function(b: Builder)
 	b.point("LeftGrip", fore, at(0, -0.25, -0.5))
 	b.point("Mount_optic", h, at(0, 0.15, -0.05))
 	b.point("Mount_muzzle", h, at(0, 0.03, -2.8))
-	b.point("Mount_grip", fore, at(0, -0.24, -0.75))
 	b.point("Mount_tactical", fore, at(0.11, -0.14, -0.85))
 end
 
@@ -375,13 +403,84 @@ local function generic(b: Builder)
 	rifle(b, false)
 end
 
--- Fallback mod shapes, built relative to the mount -----------------------------
+-- Helpers --------------------------------------------------------------------
+
+local function assetFolder(kind: string): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	return if assets then assets:FindFirstChild(kind) else nil
+end
+
+local function findAttachment(root: Instance, name: string): Attachment?
+	for _, d in root:GetDescendants() do
+		if d:IsA("Attachment") and d.Name == name then
+			return d
+		end
+	end
+	return nil
+end
+
+-- Snap a part model so its "Mount" attachment sits on `target` (world CFrame).
+local function snap(model: Model, target: CFrame)
+	local mount = findAttachment(model, "Mount")
+	local mountCf = if mount then mount.WorldCFrame else model:GetPivot()
+	model:PivotTo(target * mountCf:Inverse() * model:GetPivot())
+end
+
+local function prepare(root: Instance)
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") then
+			setup(d)
+		elseif d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+end
+
+-- Fallback part shapes, built relative to the mount (-Z forward) ---------------
 
 local function isSuppressor(def: Types.ModDef): boolean
 	return (def.loudness ~= nil and def.loudness < 0.7) or string.sub(def.id, 1, 5) == "supp_"
 end
 
-local function fallbackMod(b: Builder, def: Types.ModDef, mount: CFrame)
+local function isHeavyStock(def: Types.ModDef): boolean
+	return (def.ergonomics or 0) < 0 or string.find(def.id, "heavy", 1, true) ~= nil
+end
+
+local function hasTag(def: Types.ModDef, tag: string): boolean
+	return def.tags ~= nil and table.find(def.tags, tag) ~= nil
+end
+
+-- Where a child slot sits on a fallback part (relative to the part's mount),
+-- for shapes that don't place Mount_<child> themselves.
+local function childOffset(def: Types.ModDef, name: string, len: number): CFrame
+	if name == "muzzle" then
+		return if def.slot == "barrel" then at(0, 0, -len) else at(0, 0, -0.1)
+	elseif name == "gasblock" then
+		return at(0, 0.03, -len * 0.65)
+	elseif name == "rail_top" then
+		return at(0, 0.14, -len * 0.5)
+	elseif name == "rail_bottom" then
+		return at(0, -0.12, -len * 0.55)
+	elseif name == "rail_left" then
+		return at(-0.12, 0, -len * 0.7) * CFrame.Angles(0, 0, math.pi)
+	elseif name == "rail_right" then
+		return at(0.12, 0, -len * 0.7)
+	elseif name == "extension" then
+		return at(0, 0, -len)
+	elseif name == "buttpad" then
+		if def.slot == "stock" and isHeavyStock(def) then
+			return at(0, -0.08, 0.87)
+		end
+		return at(0, -0.08, 0.76)
+	elseif name == "piggyback" then
+		return at(0, if (def.magnification or 1) > 2 then 0.26 else 0.2, 0)
+	elseif name == "optic" then
+		return at(0, 0.12, 0)
+	end
+	return CFrame.identity
+end
+
+local function fallbackPart(b: Builder, def: Types.ModDef, mount: CFrame)
 	local function add(
 		name: string,
 		shape: Shape,
@@ -396,6 +495,7 @@ local function fallbackMod(b: Builder, def: Types.ModDef, mount: CFrame)
 		b.point(name, on, mount * offset)
 	end
 	local slot = def.slot
+	local len = def.length or 1
 	if slot == "optic" then
 		local mag = def.magnification or 1
 		if mag <= 1 and def.reticle == "holo" then
@@ -413,6 +513,10 @@ local function fallbackMod(b: Builder, def: Types.ModDef, mount: CFrame)
 			)
 			glass.Transparency = 0.7
 			point("AimPoint", body, at(0, 0.125, 0.05))
+		elseif mag <= 1 and hasTag(def, "mini_dot") and def.id ~= "optic_rd_pip" then
+			local body = add("MicroBase", "Block", v(0.08, 0.03, 0.1), at(0, 0.015, 0), DARK, METAL)
+			add("MicroHood", "Block", v(0.08, 0.07, 0.03), at(0, 0.06, -0.04), DARK, METAL)
+			point("AimPoint", body, at(0, 0.065, 0.02))
 		elseif mag <= 1 then
 			local body = add("DotBase", "Block", v(0.1, 0.04, 0.18), at(0, 0.02, 0), DARK, METAL)
 			add("DotTube", "Cyl", v(0.14, 0.14, 0.2), at(0, 0.11, 0), DARK, METAL)
@@ -427,19 +531,23 @@ local function fallbackMod(b: Builder, def: Types.ModDef, mount: CFrame)
 			point("AimPoint", body, at(0, 0.12, 0.2))
 		else
 			local long = mag >= 6
-			local len = if long then 1.1 else 0.8
+			local scopeLen = if long then 1.1 else 0.8
 			local bell = if long then 0.22 else 0.17
 			add("RingFront", "Block", v(0.12, 0.14, 0.06), at(0, 0.07, -0.15), DARK, METAL)
 			add("RingRear", "Block", v(0.12, 0.14, 0.06), at(0, 0.07, 0.15), DARK, METAL)
-			local tube = add("ScopeTube", "Cyl", v(0.12, 0.12, len), at(0, 0.17, 0), DARK, METAL)
-			add("ScopeBell", "Cyl", v(bell, bell, 0.22), at(0, 0.17, -len / 2 - 0.08), DARK, METAL)
-			add("ScopeEyepiece", "Cyl", v(0.15, 0.15, 0.16), at(0, 0.17, len / 2 + 0.05), DARK, METAL)
+			local tube = add("ScopeTube", "Cyl", v(0.12, 0.12, scopeLen), at(0, 0.17, 0), DARK, METAL)
+			add("ScopeBell", "Cyl", v(bell, bell, 0.22), at(0, 0.17, -scopeLen / 2 - 0.08), DARK, METAL)
+			add("ScopeEyepiece", "Cyl", v(0.15, 0.15, 0.16), at(0, 0.17, scopeLen / 2 + 0.05), DARK, METAL)
 			add("ScopeTurret", "CylY", v(0.07, 0.07, 0.07), at(0, 0.25, 0), DARK, METAL)
 			add("ScopeTurretSide", "CylX", v(0.07, 0.07, 0.07), at(0.08, 0.17, 0), DARK, METAL)
-			point("AimPoint", tube, at(0, 0.17, len / 2 + 0.15))
+			point("AimPoint", tube, at(0, 0.17, scopeLen / 2 + 0.15))
 		end
 	elseif slot == "muzzle" then
-		if isSuppressor(def) then
+		if def.slots ~= nil then
+			-- Thread adapter: a short collar that carries the next device.
+			local collar = add("Adapter", "Cyl", v(0.09, 0.09, 0.1), at(0, 0, -0.05), STEEL, METAL)
+			point("Muzzle", collar, at(0, 0, -0.1))
+		elseif isSuppressor(def) then
 			local can = add("Suppressor", "Cyl", v(0.16, 0.16, 0.65), at(0, 0, -0.33), DARK, METAL)
 			point("Muzzle", can, at(0, 0, -0.67))
 		else
@@ -447,27 +555,69 @@ local function fallbackMod(b: Builder, def: Types.ModDef, mount: CFrame)
 			add("MuzzlePorts", "Block", v(0.105, 0.03, 0.1), at(0, 0.03, -0.12), RUBBER)
 			point("Muzzle", device, at(0, 0, -0.21))
 		end
-	elseif slot == "grip" then
-		if string.find(def.id, "angled", 1, true) then
+	elseif slot == "barrel" then
+		local barrel = add("Barrel", "Cyl", v(0.075, 0.075, len), at(0, 0, -len / 2), DARK, METAL)
+		add("BarrelCrown", "Cyl", v(0.085, 0.085, 0.04), at(0, 0, -len + 0.02), STEEL, METAL)
+		point("Muzzle", barrel, at(0, 0, -len - 0.02))
+	elseif slot == "gasblock" then
+		add("GasBlock", "Block", v(0.1, 0.1, 0.08), at(0, 0.02, 0), DARK, METAL)
+		if hasTag(def, "gas_tall") then
+			add("SightPost", "Block", v(0.04, 0.16, 0.04), at(0, 0.15, 0), DARK, METAL)
+		end
+	elseif slot == "handguard" then
+		local body = add("Handguard", "Block", v(0.24, 0.22, len), at(0, 0, -len / 2), POLY)
+		add("HandguardRail", "Block", v(0.1, 0.04, len), at(0, 0.13, -len / 2), DARK, METAL)
+		for i = 1, math.max(1, math.floor(len / 0.25)) do
+			add("Vent", "Block", v(0.245, 0.03, 0.08), at(0, 0.02, -i * 0.22 + 0.06), DARK)
+		end
+		point("LeftGrip", body, at(0, -0.13, -len * 0.55))
+	elseif slot == "rail_ext" then
+		add("RailExtension", "Block", v(0.25, 0.22, len), at(0, 0, -len / 2), POLY)
+		add("RailExtensionTop", "Block", v(0.1, 0.04, len), at(0, 0.13, -len / 2), DARK, METAL)
+	elseif slot == "pistolgrip" then
+		local tilt = if (def.adsTime or 0) < 0 then -0.15 else -0.35
+		local g = add("PistolGrip", "Block", v(0.13, 0.36, 0.18), at(0, -0.17, 0.07, tilt), POLY)
+		if (def.ergonomics or 0) >= 4 then
+			add("PalmSwell", "Block", v(0.15, 0.14, 0.1), at(0, -0.2, 0.12, tilt), RUBBER)
+		end
+		point("RightGrip", g, at(0, -0.16, 0.05))
+	elseif slot == "stock" then
+		if isHeavyStock(def) then
+			add("HeavyStock", "Block", v(0.18, 0.38, 0.8), at(0, -0.07, 0.42), POLY)
+			add("HeavyStockPad", "Block", v(0.19, 0.42, 0.06), at(0, -0.08, 0.84), RUBBER)
+		elseif def.slots == nil then
+			add("LightStockTop", "Block", v(0.06, 0.06, 0.7), at(0, 0.03, 0.37), DARK, METAL)
+			add("LightStockLow", "Block", v(0.06, 0.06, 0.6), at(0, -0.17, 0.45, 0.2), DARK, METAL)
+			add("LightStockPad", "Block", v(0.14, 0.32, 0.05), at(0, -0.08, 0.73), RUBBER)
+		else
+			add("Stock", "Block", v(0.17, 0.3, 0.6), at(0, -0.06, 0.44), POLY)
+			add("StockCheek", "Wedge", v(0.15, 0.08, 0.4), at(0, 0.13, 0.45), POLY)
+		end
+	elseif slot == "buttpad" then
+		local thick = if (def.recoil or 0) <= -0.03 then 0.08 else 0.04
+		add("ButtPad", "Block", v(0.19, 0.36, thick), at(0, 0, thick / 2), RUBBER)
+	elseif slot == "charging" then
+		add("ChargingHandle", "Block", v(0.16, 0.035, 0.08), at(0, 0, 0), DARK, METAL)
+		if (def.ergonomics or 0) > 0 then
+			add("ChargingLatch", "Block", v(0.08, 0.04, 0.06), at(-0.1, 0, 0.01), DARK, METAL)
+		end
+	elseif slot == "mount" then
+		local optic = if def.slots then def.slots[1] else nil
+		if optic ~= nil and optic.secondary then
+			-- Offset mount: the dot sits beside the main sight, turned 45 degrees.
+			local arm = add("OffsetArm", "Block", v(0.1, 0.04, 0.08), at(0.06, 0.03, 0), DARK, METAL)
+			b.point(`Mount_{optic.name}`, arm, mount * at(0.1, 0.06, 0) * CFrame.Angles(0, 0, -math.pi / 4))
+		else
+			add("Riser", "Block", v(0.11, 0.12, 0.22), at(0, 0.06, 0), DARK, METAL)
+		end
+	elseif slot == "foregrip" then
+		if string.find(def.id, "angle", 1, true) then
 			local g = add("AngledGrip", "Wedge", v(0.1, 0.1, 0.3), at(0, -0.06, 0.02), POLY)
 			point("LeftGrip", g, at(0, -0.08, 0.08))
 		else
 			local g = add("VerticalGrip", "Block", v(0.1, 0.3, 0.11), at(0, -0.15, 0), POLY)
 			point("LeftGrip", g, at(0, -0.2, 0))
 		end
-	elseif slot == "stock" then
-		local heavy = (def.ergonomics or 0) < 0 or string.find(def.id, "heavy", 1, true) ~= nil
-		if heavy then
-			add("HeavyStock", "Block", v(0.18, 0.38, 0.8), at(0, -0.07, 0.42), POLY)
-			add("HeavyStockPad", "Block", v(0.19, 0.42, 0.06), at(0, -0.08, 0.84), RUBBER)
-		else
-			add("LightStockTop", "Block", v(0.06, 0.06, 0.7), at(0, 0.03, 0.37), DARK, METAL)
-			add("LightStockLow", "Block", v(0.06, 0.06, 0.6), at(0, -0.17, 0.45, 0.2), DARK, METAL)
-			add("LightStockPad", "Block", v(0.14, 0.32, 0.05), at(0, -0.08, 0.73), RUBBER)
-		end
-	elseif slot == "handguard" then
-		add("RailExtension", "Block", v(0.25, 0.24, 0.45), at(0, 0, -0.72), POLY)
-		add("RailExtensionTop", "Block", v(0.1, 0.04, 0.45), at(0, 0.14, -0.72), DARK, METAL)
 	elseif slot == "tactical" then
 		if def.laser then
 			local box = add("LaserBox", "Block", v(0.08, 0.08, 0.18), at(0.05, 0, 0), DARK, METAL)
@@ -494,43 +644,30 @@ local function fallbackMod(b: Builder, def: Types.ModDef, mount: CFrame)
 			lens.Transparency = 0.3
 			point("Light", body, at(0.06, 0, -0.2))
 		end
+	else
+		add("Part", "Block", v(0.1, 0.1, 0.1), CFrame.identity, DARK, METAL)
 	end
-end
-
--- Helpers --------------------------------------------------------------------
-
-local function assetFolder(kind: string): Instance?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	return if assets then assets:FindFirstChild(kind) else nil
-end
-
-local function findAttachment(root: Instance, name: string): Attachment?
-	for _, d in root:GetDescendants() do
-		if d:IsA("Attachment") and d.Name == name then
-			return d
-		end
-	end
-	return nil
-end
-
--- Snap a mod model so its "Mount" attachment sits on `target` (world CFrame).
-local function snap(model: Model, target: CFrame)
-	local mount = findAttachment(model, "Mount")
-	local mountCf = if mount then mount.WorldCFrame else model:GetPivot()
-	model:PivotTo(target * mountCf:Inverse() * model:GetPivot())
-end
-
-local function prepare(root: Instance)
-	for _, d in root:GetDescendants() do
-		if d:IsA("BasePart") then
-			setup(d)
-		elseif d:IsA("Script") or d:IsA("LocalScript") then
-			d:Destroy()
+	-- Mounts for child slots the shape didn't place itself.
+	for _, child in def.slots or {} do
+		if findAttachment(b.model, `Mount_{child.name}`) == nil then
+			b.point(`Mount_{child.name}`, b.handle, mount * childOffset(def, child.name, len))
 		end
 	end
 end
 
--- Build the gun for `itemId` with mods (slot -> mod item id).
+-- Other attachment names to try when a host has no Mount_<slot name>
+-- (art made before the part tree used one mount per slot type).
+local MOUNT_ALIASES: { [string]: { string } } = {
+	foregrip = { "grip" },
+	rail_bottom = { "foregrip", "grip" },
+	rail_left = { "tactical" },
+	rail_right = { "tactical" },
+	rail_top = { "tactical" },
+	extension = { "handguard" },
+	pistolgrip = { "stock" },
+}
+
+-- Build the gun for `itemId` with its part tree (flattened: slot path -> part id).
 function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	local fitted: { [string]: string } = mods or {}
 	local fromAsset = false
@@ -555,49 +692,113 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	end
 	model.Name = "Gun"
 
-	-- Hide stand-in pieces that a fitted mod replaces.
-	local hideGroups: { [string]: boolean } = {
-		irons = fitted.optic ~= nil,
-		muzzleDevice = fitted.muzzle ~= nil,
-		stock = fitted.stock ~= nil,
-	}
+	-- Factory parts are drawn by the weapon model itself. A slot path "changed"
+	-- when it, or a slot above it, no longer holds its factory part: the
+	-- weapon's own pieces for it (Group attribute) are hidden.
+	local defaults = WeaponMods.defaultsOf(itemId)
+	local function changed(path: string): boolean
+		local prefix = ""
+		for segment in string.gmatch(path, "[^/]+") do
+			prefix = if prefix == "" then segment else `{prefix}/{segment}`
+			if fitted[prefix] ~= defaults[prefix] then
+				return true
+			end
+		end
+		return false
+	end
+	local muzzlePath = "muzzle"
+	if Weapons.get(itemId) ~= nil then
+		for _, s in WeaponMods.slotTree(WeaponMods.build(itemId)) do
+			if s.slot.name == "muzzle" then
+				muzzlePath = s.path
+				break
+			end
+		end
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			local group = d:GetAttribute("Group") :: string?
-			if group ~= nil and hideGroups[group] then
-				d:Destroy()
+			if group ~= nil then
+				local path = if group == "irons"
+					then "optic"
+					elseif group == "muzzleDevice" then muzzlePath
+					else group
+				if changed(path) then
+					d:Destroy()
+				end
 			end
 		end
 	end
 
-	-- Mods. Each lands in its own sub-model so its override points can be found.
-	local modModels: { [string]: Model } = {}
-	local optic: Types.ModDef? = nil
+	-- Parts, down the tree. Each lands in its own sub-model (kept out of the gun
+	-- model until the end, so lookups on `model` only see the weapon's own points).
+	local tree = WeaponMods.fromFlat(itemId, fitted)
 	local modAssets = assetFolder("Mods")
-	for slot, modId in fitted do
-		local def = WeaponMods.get(modId)
-		local mount = findAttachment(model, `Mount_{slot}`)
-		if def ~= nil and mount ~= nil then
-			if slot == "optic" then
-				optic = def
-			end
-			local sub: Model
-			local modAsset = if modAssets then modAssets:FindFirstChild(modId) else nil
-			if modAsset ~= nil and modAsset:IsA("Model") then
-				sub = modAsset:Clone()
-				prepare(sub)
-				snap(sub, mount.WorldCFrame)
-			else
-				sub = Instance.new("Model")
-				local sb = builder(sub, Vector3.new(0.05, 0.05, 0.05))
-				sb.handle.CFrame = mount.WorldCFrame
-				fallbackMod(sb, def, mount.WorldCFrame)
-			end
-			sub.Name = `Mod_{slot}`
-			sub.Parent = model
-			modModels[slot] = sub
+	local drawn: { [string]: Model } = {}
+	local subModels: { Model } = {}
+	local order: { Model } = {}
+
+	local function mountFor(path: string, slot: Types.SlotDef): Attachment?
+		local names = { `Mount_{slot.name}` }
+		for _, t in slot.types do
+			table.insert(names, `Mount_{t}`)
 		end
+		for _, alias in MOUNT_ALIASES[slot.name] or {} do
+			table.insert(names, `Mount_{alias}`)
+		end
+		local segments = string.split(path, "/")
+		local hosts: { Instance } = {}
+		for depth = #segments - 1, 1, -1 do
+			local host = drawn[table.concat(segments, "/", 1, depth)]
+			if host ~= nil then
+				table.insert(hosts, host)
+			end
+		end
+		table.insert(hosts, model)
+		for _, host in hosts do
+			for _, name in names do
+				local a = findAttachment(host, name)
+				if a ~= nil then
+					return a
+				end
+			end
+		end
+		return nil
 	end
+
+	for _, e in WeaponMods.walk(tree) do
+		local def = WeaponMods.get(e.part.defId)
+		local partAsset = if modAssets then modAssets:FindFirstChild(e.part.defId) else nil
+		local hasArt = partAsset ~= nil and partAsset:IsA("Model")
+		if def == nil or (not hasArt and not changed(e.path)) then
+			continue -- unknown, or a factory part the weapon model already shows
+		end
+		local mount = mountFor(e.path, e.slot)
+		if mount == nil then
+			continue
+		end
+		local sub: Model
+		if partAsset ~= nil and partAsset:IsA("Model") then
+			sub = partAsset:Clone()
+			prepare(sub)
+			snap(sub, mount.WorldCFrame)
+		else
+			sub = Instance.new("Model")
+			local sb = builder(sub, Vector3.new(0.05, 0.05, 0.05))
+			sb.handle.CFrame = mount.WorldCFrame
+			fallbackPart(sb, def, mount.WorldCFrame)
+		end
+		sub.Name = `Part_{(string.gsub(e.path, "/", "_"))}`
+		sub:SetAttribute("Path", e.path)
+		drawn[e.path] = sub
+		table.insert(subModels, sub)
+		table.insert(order, sub)
+	end
+	for _, sub in subModels do
+		sub.Parent = model
+	end
+	local optic, opticPath = WeaponMods.mainOptic(tree)
+	local opticModel = if opticPath then drawn[opticPath] else nil
 
 	-- Collect parts and their offsets from the handle.
 	local parts: { BasePart } = {}
@@ -636,12 +837,32 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		end
 		return { index = index, offset = a.CFrame }
 	end
-	-- Weapon points come from outside the mod sub-models.
+	-- The last (deepest, latest) drawn part that has this point, e.g. the
+	-- muzzle of a suppressor on an adapter on a barrel.
+	local function lastPoint(name: string): Point?
+		for i = #order, 1, -1 do
+			local p = pointOf(order[i], name)
+			if p ~= nil then
+				return p
+			end
+		end
+		return nil
+	end
+	local function firstPoint(name: string): Point?
+		for _, sub in order do
+			local p = pointOf(sub, name)
+			if p ~= nil then
+				return p
+			end
+		end
+		return nil
+	end
+	-- Weapon points come from outside the part sub-models.
 	local function ownPoint(name: string, default: CFrame): Point
 		for _, d in model:GetDescendants() do
 			if d:IsA("Attachment") and d.Name == name then
 				local inMod = false
-				for _, sub in modModels do
+				for _, sub in subModels do
 					if d:IsDescendantOf(sub) then
 						inMod = true
 						break
@@ -663,12 +884,12 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		parts = parts,
 		offsets = offsets,
 		moving = moving,
-		muzzle = pointOf(modModels.muzzle, "Muzzle") or ownPoint("Muzzle", CFrame.new(0, 0, -2)),
-		aim = pointOf(modModels.optic, "AimPoint") or ownPoint("AimPoint", CFrame.new(0, 0.25, 0.3)),
+		muzzle = lastPoint("Muzzle") or ownPoint("Muzzle", CFrame.new(0, 0, -2)),
+		aim = pointOf(opticModel, "AimPoint") or ownPoint("AimPoint", CFrame.new(0, 0.25, 0.3)),
 		rightGrip = ownPoint("RightGrip", CFrame.new(0, -0.3, 0.35)),
-		leftGrip = pointOf(modModels.grip, "LeftGrip") or ownPoint("LeftGrip", CFrame.new(0, -0.15, -0.9)),
-		light = pointOf(modModels.tactical, "Light"),
-		laser = pointOf(modModels.tactical, "Laser"),
+		leftGrip = lastPoint("LeftGrip") or ownPoint("LeftGrip", CFrame.new(0, -0.15, -0.9)),
+		light = firstPoint("Light"),
+		laser = firstPoint("Laser"),
 		optic = optic,
 		fromAsset = fromAsset,
 		length = 1,

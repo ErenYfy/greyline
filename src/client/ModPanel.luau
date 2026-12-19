@@ -1,16 +1,17 @@
 --!strict
 -- Weapon modding panel inside the inventory screen (hideout and raid).
--- Shows the weapon's picture and name, one drop slot per mod slot with the
--- installed mod, and the handling table with the change against the bare
--- weapon (green better, red worse). Dragging, attaching and detaching are run
+-- Shows the weapon's picture and name, its part tree as an indented slot list
+-- (slot name, installed part or "empty", * = required) where every slot is a
+-- drop target, and the handling table with the change against the factory
+-- build (green better, red worse). Dragging, attaching and detaching are run
 -- by InventoryScreen (it owns drag and drop); this module draws and answers
--- "which slot is under the mouse".
+-- "which slot path is under the mouse".
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local GunModel = require(script.Parent.GunModel)
 local ItemInfo = require(script.Parent.ItemInfo)
 local Theme = require(script.Parent.Theme)
@@ -33,22 +34,26 @@ export type ModPanel = {
 	weapon: (self: ModPanel) -> ItemInstance?,
 	-- Redraw with the latest copy of the weapon (nil = it is gone: close).
 	refresh: (self: ModPanel, weapon: ItemInstance?) -> (),
-	-- Mod slot under a screen position, if any.
+	-- Slot path under a screen position, if any ("handguard/rail_bottom").
 	slotAt: (self: ModPanel, position: Vector2) -> string?,
+	-- While dragging a part: tint the empty slots it can go in (nil = clear).
+	highlight: (self: ModPanel, part: ItemInstance?) -> (),
 	contains: (self: ModPanel, position: Vector2) -> boolean,
 }
 
 local ModPanel = {}
 
-local SLOT_W, SLOT_H = 104, 62
+local ROW_H = 40
+local LABEL_W = 118
+local INDENT = 14
 local Z = 8
 
--- Source id used for a mod that sits on a weapon: "mod:<weaponUid>:<slot>".
-function ModPanel.sourceId(weaponUid: string, slot: string): string
-	return `mod:{weaponUid}:{slot}`
+-- Source id used for a part that sits on a weapon: "mod:<weaponUid>:<slot path>".
+function ModPanel.sourceId(weaponUid: string, path: string): string
+	return `mod:{weaponUid}:{path}`
 end
 
--- Parse a "mod:" source id back into (weaponUid, slot).
+-- Parse a "mod:" source id back into (weaponUid, slot path).
 function ModPanel.parseSource(fromId: string): (string?, string?)
 	if string.sub(fromId, 1, 4) ~= "mod:" then
 		return nil, nil
@@ -64,27 +69,6 @@ end
 local function inside(frame: GuiObject, m: Vector2): boolean
 	local pos, size = frame.AbsolutePosition, frame.AbsoluteSize
 	return m.X >= pos.X and m.X <= pos.X + size.X and m.Y >= pos.Y and m.Y <= pos.Y + size.Y
-end
-
--- Slots a weapon offers: from its stats, else whatever is installed.
-local function slotsOf(weapon: ItemInstance): { string }
-	local stats = Weapons.get(weapon.defId)
-	local list: { string } = {}
-	local own = if stats then stats.modSlots else nil
-	if own ~= nil then
-		for _, slot in own do
-			table.insert(list, slot)
-		end
-	end
-	local mods = weapon.mods
-	if mods ~= nil then
-		for slot in mods do
-			if table.find(list, slot) == nil then
-				table.insert(list, slot)
-			end
-		end
-	end
-	return list
 end
 
 function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
@@ -142,7 +126,7 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 	}) :: TextButton
 
 	local current: ItemInstance? = nil
-	local slotFrames: { { slot: string, frame: Frame } } = {}
+	local slotFrames: { { path: string, frame: Frame } } = {}
 
 	local function clear()
 		table.clear(slotFrames)
@@ -192,13 +176,23 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 		}) :: Frame
 		Theme.stroke(picture, Theme.Colors.CellLine)
 		local ok, gun = pcall(GunModel.build, weapon.defId, mods)
+		local complete, missing = WeaponMods.isComplete(weapon)
+		if not complete and missing ~= nil then
+			Theme.label(`Missing a required part ({missing}): it won't fire.`, 11, {
+				Position = UDim2.fromOffset(6, 4),
+				Size = UDim2.new(1, -12, 0, 14),
+				TextColor3 = Theme.Colors.Bad,
+				ZIndex = Z + 2,
+				Parent = picture,
+			})
+		end
 		if ok then
 			local viewport = GunModel.viewport(gun, picture)
 			viewport.Size = UDim2.fromScale(1, 1)
 			viewport.ZIndex = Z + 1
 		end
 
-		-- Slots.
+		-- Slots: the whole tree, parents above their children.
 		local slotsHolder = Theme.make("Frame", {
 			Name = "Slots",
 			Size = UDim2.fromScale(1, 0),
@@ -208,41 +202,46 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 			ZIndex = Z + 1,
 			Parent = content,
 		})
-		Theme.make("UIGridLayout", {
-			CellSize = UDim2.fromOffset(SLOT_W, SLOT_H + 16),
-			CellPadding = UDim2.fromOffset(8, 6),
+		Theme.make("UIListLayout", {
+			Padding = UDim.new(0, 3),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Parent = slotsHolder,
 		})
-		local installed = weapon.mods or {}
-		for i, slot in slotsOf(weapon) do
-			local card = Theme.make("Frame", {
-				Name = slot,
+		for i, entry in WeaponMods.slotTree(weapon) do
+			local indent = (entry.depth - 1) * INDENT
+			local row = Theme.make("Frame", {
+				Name = entry.path,
+				Size = UDim2.new(1, 0, 0, ROW_H),
 				BackgroundTransparency = 1,
 				LayoutOrder = i,
 				ZIndex = Z + 1,
 				Parent = slotsHolder,
 			})
-			Theme.label(string.upper(ItemInfo.MOD_SLOT_TEXT[slot] or slot), 11, {
-				Size = UDim2.new(1, 0, 0, 14),
+			local name = string.upper(ItemInfo.slotText(entry.slot.name))
+			Theme.label(if entry.slot.required then `{name} *` else name, 11, {
+				Position = UDim2.fromOffset(indent, 0),
+				Size = UDim2.fromOffset(LABEL_W, ROW_H),
 				FontFace = Theme.FontBold,
-				TextColor3 = Theme.Colors.TextDim,
+				TextColor3 = if entry.slot.required and entry.part == nil
+					then Theme.Colors.Bad
+					else Theme.Colors.TextDim,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = Z + 1,
-				Parent = card,
+				Parent = row,
 			})
 			local box = Theme.make("Frame", {
 				Name = "Drop",
-				Position = UDim2.fromOffset(0, 16),
-				Size = UDim2.fromOffset(SLOT_W, SLOT_H),
+				Position = UDim2.fromOffset(indent + LABEL_W, 0),
+				Size = UDim2.new(1, -(indent + LABEL_W), 0, ROW_H),
 				BackgroundColor3 = Theme.Colors.Cell,
 				BorderSizePixel = 0,
 				ZIndex = Z + 1,
-				Parent = card,
+				Parent = row,
 			}) :: Frame
 			Theme.stroke(box, Theme.Colors.CellLine)
-			local mod = installed[slot]
-			if mod ~= nil then
-				local t = hooks.makeTile(mod, SLOT_W - 2, SLOT_H - 2)
+			local part = entry.part
+			if part ~= nil then
+				local t = hooks.makeTile(part, ROW_H - 2, ROW_H - 2)
 				t.Position = UDim2.fromOffset(1, 1)
 				t.ZIndex = Z + 2
 				for _, d in t:GetDescendants() do
@@ -250,30 +249,25 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 						d.ZIndex = Z + 3
 					end
 				end
-				local modDef = Items.get(mod.defId)
-				if modDef ~= nil then
-					Theme.label(modDef.name, 11, {
-						Position = UDim2.fromOffset(5, 20),
-						Size = UDim2.new(1, -10, 1, -24),
-						TextWrapped = true,
-						TextYAlignment = Enum.TextYAlignment.Top,
-						TextColor3 = Theme.Colors.TextDim,
-						ZIndex = Z + 3,
-						Parent = t,
-					})
-				end
 				t.Parent = box
-				hooks.hookTile(t, mod, ModPanel.sourceId(weapon.uid, slot))
+				hooks.hookTile(t, part, ModPanel.sourceId(weapon.uid, entry.path))
+				Theme.label(ItemInfo.displayName(part.defId), 12, {
+					Position = UDim2.fromOffset(ROW_H + 6, 0),
+					Size = UDim2.new(1, -(ROW_H + 10), 1, 0),
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = Z + 2,
+					Parent = box,
+				})
 			else
 				Theme.label("empty", 11, {
-					Size = UDim2.fromScale(1, 1),
-					TextXAlignment = Enum.TextXAlignment.Center,
+					Position = UDim2.fromOffset(8, 0),
+					Size = UDim2.new(1, -16, 1, 0),
 					TextColor3 = Theme.Colors.CellLine,
 					ZIndex = Z + 1,
 					Parent = box,
 				})
 			end
-			table.insert(slotFrames, { slot = slot, frame = box })
+			table.insert(slotFrames, { path = entry.path, frame = box })
 		end
 
 		-- Handling table.
@@ -285,11 +279,7 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 			ZIndex = Z + 1,
 			Parent = content,
 		})
-		local modIds: { string } = {}
-		for _, id in mods do
-			table.insert(modIds, id)
-		end
-		local ok2, rows = pcall(ItemInfo.handlingRows, weapon.defId, modIds)
+		local ok2, rows = pcall(ItemInfo.handlingRows, weapon)
 		if ok2 then
 			local tableFrame = Theme.make("Frame", {
 				Name = "Handling",
@@ -347,7 +337,7 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 		end
 
 		local hint = Theme.label(
-			"Drag a mod onto a slot to fit it. Drag it out, double-click or right-click → Remove to take it off.",
+			"Drag a part onto a slot to fit it (parts add their own slots). Drag it out, double-click or right-click → Remove to take it off, with everything mounted on it.",
 			11,
 			{
 				Size = UDim2.fromScale(1, 0),
@@ -407,10 +397,23 @@ function ModPanel.new(parent: Instance, hooks: Hooks): ModPanel
 		end
 		for _, s in slotFrames do
 			if inside(s.frame, position) then
-				return s.slot
+				return s.path
 			end
 		end
 		return nil
+	end
+
+	function panel.highlight(_self: ModPanel, part: ItemInstance?)
+		local weapon = current
+		for _, s in slotFrames do
+			local fits = weapon ~= nil
+				and part ~= nil
+				and WeaponMods.partAt(weapon, s.path) == nil
+				and WeaponMods.canAttachItem(weapon, s.path, part)
+			s.frame.BackgroundColor3 = if fits
+				then Theme.Colors.Good:Lerp(Theme.Colors.Cell, 0.7)
+				else Theme.Colors.Cell
+		end
 	end
 
 	function panel.contains(_self: ModPanel, position: Vector2): boolean

@@ -38,13 +38,7 @@ heatPerShot: number,       -- 0-1 heat added per shot; cools at WeaponCondition.
 `fireMode` field stays for compatibility (= fireModes[1] mapped to "semi"/"auto"). Add three weapons: `k45_bramble` (SMG, caliber "45acp", 650 rpm, semi/auto, 25-rd `mag_k45_25`), `sr308_longrun` (DMR, caliber "308", semi, 10-rd `mag_sr308_10` and 20-rd `mag_sr308_20`), `b338_ridge` (bolt sniper, caliber "338", `pumpTime` = bolt cycle ~1.1 s, 5-rd `mag_b338_5`). `Weapons.get(id)` and `Weapons.secondsPerShot(stats)` keep working.
 
 ### WeaponMods.luau
-```luau
-WeaponMods.get(id: string): Types.ModDef?
-WeaponMods.all(): { Types.ModDef }
-WeaponMods.canAttach(weaponId: string, modId: string, current: { [string]: string }): (boolean, string?) -- current = slot -> modId; false + reason if wrong weapon, slot not on weapon, or slot taken
-WeaponMods.aggregate(weaponId: string, modIds: { string }): Types.Handling -- base stats + every mod; weight = Items weight of weapon + mods; ergonomics clamped 0-100; adsTime scales by (1 - (ergonomics-50)/200) after mod fractions; adsFov = optic's adsFov or weapon adsFov
-WeaponMods.modIdsOf(weapon: Types.ItemInstance): { string } -- defIds of installed mods
-```
+Superseded by the part tree: see "Mod tree" below for the current API.
 About 16 mods with original names, for example: red dot `optic_rd_pip`, holo `optic_holo_box`, 2× prism `optic_2x_prism`, 4× scope `optic_4x_tube`, 8× scope `optic_8x_long` (DMR/sniper only), suppressors per caliber group (`supp_556`, `supp_9_45`, `supp_308`), compensator `comp_556`, flash hider, vertical grip, angled grip, light stock, heavy stock, handguard rail extension, tactical light `tac_light`, laser `tac_laser`. Every mod also gets an `Items.luau` entry (category "Mod", `modSlot`).
 
 ### Projectile.luau
@@ -99,11 +93,11 @@ type ShotInfo = { shooter: number (UserId, 0 = AI), weaponId: string, ammoId: st
 ```
 Clients simulate the tracer with `Projectile.step` and play the gunshot via `Audio`. `BulletImpact` (server → all): `(position, normal, materialName, hitCharacter)` for impact effects and sounds.
 
-`WeaponState` (server → owner) gains: `weaponId`, `fireMode`, `fireModes`, `malfunction` (nil or kind), `durability` (rounded), `heat` (0-1 rounded to 0.05), `mods` (`{ [ModSlot]: modDefId }`), `handling: Types.Handling`. Existing fields stay.
+`WeaponState` (server → owner) gains: `weaponId`, `fireMode`, `fireModes`, `malfunction` (nil or kind), `durability` (rounded), `heat` (0-1 rounded to 0.05), `mods` (`{ [slotPath]: partId }`, WeaponMods.flatten), `incomplete` (first empty required slot path, nil when the weapon can fire), `handling: Types.Handling`. Existing fields stay.
 
 `Movement` state (server → owner) gains `stance: Types.Stance`, `lean: number`.
 
-Client → server: `Fire(origin, direction)` unchanged; `SetFireMode(mode)`; `FixMalfunction()`; `Stance(stance, lean)` (lean in {-1, 0, 1}). Functions `AttachMod(modUid, fromId, weaponUid, slot) -> (ok, msg?)`, `DetachMod(weaponUid, slot, toId, x?, y?, rotated?) -> (ok, msg?)` (allowed in hideout stash and in raid; not while that weapon is firing/reloading).
+Client → server: `Fire(origin, direction)` unchanged; `SetFireMode(mode)`; `FixMalfunction()`; `Stance(stance, lean)` (lean in {-1, 0, 1}). Functions `AttachMod(modUid, fromId, weaponUid, path) -> (ok, msg?)`, `DetachMod(weaponUid, path, toId, x?, y?, rotated?) -> (ok, msg?)` (slot paths, see "Mod tree") (allowed in hideout stash and in raid; not while that weapon is firing/reloading).
 
 ## Server behaviour (Server agent)
 
@@ -131,3 +125,54 @@ Client → server: `Fire(origin, direction)` unchanged; `SetFireMode(mode)`; `Fi
 - Data agent: specs for every new pure module and the new data (every weapon has all fields, every mod has an Items entry and fits only existing weapons, mags/ammo calibers line up, drop numbers sane: 5.56 FMJ drops < 3 studs at 300 studs, .338 travel time to 1000 studs < 0.9 s, malfunction chance ~0 at 100 durability).
 - Everyone: `stylua` twice, `lune run tests/run.luau`, `rojo build raid.project.json` and `hideout.project.json` must pass. Selene and luau-lsp run in CI only; write strict, typed code (annotate table literals and sort comparators; avoid `table.insert` on union-typed arrays; cast with `::` where needed).
 - Commit on your own branch with clear messages. Report: files changed, any change you need in a file you don't own (exact), anything stubbed.
+
+## Mod tree
+
+Weapons are built from parts, and parts carry their own slots, so a weapon's mods form a tree. All of it is data: adding a gun or a part needs no code.
+
+**Data model**
+- `Types.ModSlot` is a plain string, a *slot type*: `barrel`, `handguard`, `gasblock`, `muzzle`, `mount`, `optic`, `foregrip`, `tactical`, `pistolgrip`, `stock`, `buttpad`, `charging`, `rail_ext`. New types are just new strings.
+- `Types.SlotDef = { name, types, tags?, required?, secondary?, whenEmpty? }`. `name` is the path segment (`rail_top`), `types` the part types it takes, `tags` (optional) a part must carry one of (threads: `thread_556`, `thread_wide`; `mini_dot`). `required` slots must be filled to fire. `secondary` marks backup-sight slots (piggyback, offset mount): the main ADS optic is the first optic outside them. `whenEmpty` is a handling penalty while empty (a rifle without a stock kicks harder).
+- Weapons (`Weapons.luau`): `platform` (receiver family, e.g. `sentry_platform`), `slots` (root slots), `defaultParts` (factory build, path -> part id). `modSlots` is derived (root slot names).
+- Parts (`WeaponParts.luau`, type `Types.ModDef`): `slot` (type it occupies), `fits` (weapon ids, platform ids or part ids, matched against the parent part *and* the weapon, and either's platform; nil = any slot whose types and tags take it), `tags`, `platform` (parts like barrels let children fit by platform), `slots` (child slots), `conflicts` (part ids or tags that can't be on the weapon at the same time, checked both ways; a tag can conflict with itself, e.g. one foregrip per weapon), stats (`recoil`, `adsTime`, `velocity`, `spread` fractions; `ergonomics` points; `loudness` multiplier; optics `magnification/reticle/adsFov`; `light/laser`), `length` (studs, for procedural models). Weight, size and price come from the part's `Items.luau` entry (category `"Mod"`, `modSlot` = its type).
+- Instances: `ItemInstance.mods: { [slotName]: ItemInstance }` on the weapon; every installed part may carry its own `mods`. A path is the slot names from the weapon down: `"handguard/rail_top/optic"`.
+- **Factory parts.** Every new weapon gets its `defaultParts` installed (PlayerData.createItem, LootSpawner, NpcGear). Factory parts are neutral, so `Weapons.luau` stats describe the factory build; the weapon's own Items weight is the bare receiver and the factory parts bring it back to the old total. Required slots on the starting six: AR-556 / SR-308 barrel, barrel/gasblock, handguard, pistolgrip, charging; P9 barrel. The others have none. Saved profiles at `dataVersion` < 2 are migrated (`WeaponMods.upgradeLegacy`): factory parts added, old flat mods re-seated, unplaceable ones go to the stash.
+- **Magazines stay out of the tree.** They remain `item.mag` with Combat's reload logic unchanged; there is no `magazine` slot yet.
+
+**API (`WeaponMods.luau`, pure)**
+```luau
+get(id), all(), splitPath(path) -> {string}?, joinPath(segments)
+slotsOf(weaponOrPartId | ItemInstance) -> { SlotDef }
+walk(weapon) -> { Entry }            -- installed parts, parents first: { path, segments, depth, part, slot, parentId }
+slotTree(weapon) -> { SlotEntry }    -- every slot, filled or not: { path, depth, slot, part?, parentId }
+openSlots(weapon) -> { SlotEntry }
+partAt(weapon, path) -> ItemInstance?
+canAttach(weapon, path, modId) -> (ok, reason?)          -- path = string or { string }
+canAttachItem(weapon, path, part) -> (ok, reason?)       -- also checks the subtree the part carries
+findSlotFor(weapon, part) -> path?                       -- first open slot that takes it
+attach(weapon, path, part) -> ItemInstance               -- pure: new spine, shared branches
+detach(weapon, path) -> (ItemInstance, removedPart?)     -- the removed part keeps its subtree
+isComplete(weapon) -> (boolean, missingPath?)
+aggregate(weapon) -> Handling                            -- whole tree; Handling.spread multiplies weapon spread
+mainOptic(weapon) -> (ModDef?, path?)
+flatten(weapon) -> { [path]: partId }    /   fromFlat(weaponId, flat) -> ItemInstance (client)
+defaultsOf(weaponId), installDefaults(weapon, makeItem), install(weapon, flat, makeItem) -> (ok, reason?)
+build(weaponId, extra?, bare?) -> ItemInstance          -- tests, AI, UI baselines
+upgradeLegacy(weapon, makeItem) -> leftovers
+```
+Server: `AttachMod(modUid, fromId, weaponUid, path)` / `DetachMod(weaponUid, path, toId, x?, y?, rotated?)`; detaching takes the whole subtree with the part. Combat refuses to fire an incomplete weapon and sends `incomplete` in WeaponState. AI specs give `mods` as `{ [path]: partId }` on top of the factory build (a path that holds a factory part replaces it).
+
+Client: `GunModel.build(itemId, flat)` mounts each part's model (`Assets.Mods.<id>` or a procedural fallback per slot type) on its parent's `Mount_<slot name>` (parent part, else nearest drawn ancestor, else the weapon; type names and old names like `Mount_grip` are tried too). Fallbacks expose `Mount_<child slot>` for nesting. Factory parts without art aren't drawn; weapon pieces tagged with a `Group` attribute (a slot path, or `irons` / `muzzleDevice`) hide when that slot no longer holds its factory part. Art gap: the AR-556 mesh is one piece, so a swapped barrel or handguard draws on top of it until the art is split into parts.
+
+**Add a gun**
+1. `Items.luau`: the weapon (weight = bare receiver).
+2. `Weapons.luau`: stats plus `platform`, `slots` (mark `required` ones), `defaultParts` (path -> part id).
+3. Factory parts in `WeaponParts.luau` + `Items.luau` (neutral stats), `fits` = the new platform.
+4. Reuse parts by adding the platform to their `fits` (or give the slot the right `tags`).
+5. Loot tables; `GunModel` builder (optional) exposing `Mount_<root slot>`; tests already check completeness and data integrity for every weapon.
+
+**Add a part**
+1. `WeaponParts.luau`: `{ id, slot, fits?, tags?, slots?, conflicts?, stats }`.
+2. `Items.luau`: same id, category `"Mod"`, `modSlot` = slot, size/weight/price.
+3. A loot table line (the spec fails if a part never drops).
+4. Optional art: `Assets.Mods.<id>` with a `Mount` attachment and `Mount_<child slot>` for each slot it adds.

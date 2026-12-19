@@ -907,6 +907,12 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		}
 		button.BackgroundTransparency = 0.7
 		tooltip.Visible = false
+		-- Show which slots of the open weapon this part could go in.
+		local panel = modPanel
+		local itemDef = Items.get(item.defId)
+		if panel ~= nil and panel:isOpen() and itemDef ~= nil and itemDef.category == "Mod" then
+			panel:highlight(item)
+		end
 	end
 
 	local function hookTile(t: TextButton, item: ItemInstance, fromId: string, rotated: boolean)
@@ -1185,6 +1191,9 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		local m = mouse()
 		local def = Items.get(d.item.defId)
 		local panel = modPanel
+		if panel ~= nil then
+			panel:highlight(nil)
+		end
 		local topLeft = m - d.grab
 
 		-- A fitted mod dragged off its weapon: into a grid spot, else the first free place.
@@ -1218,36 +1227,35 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			return
 		end
 
-		-- A mod dropped on the mod panel (a slot, or anywhere: its own slot) or on a weapon tile.
+		-- A part dropped on the mod panel (on a slot, or anywhere: the first slot
+		-- that takes it) or on a weapon tile (the first slot that takes it).
 		if def ~= nil and def.category == "Mod" then
-			local modDef = WeaponMods.get(def.id)
 			local weapon: ItemInstance? = nil
-			local slot: string? = nil
+			local path: string? = nil
 			if panel ~= nil and panel:contains(m) then
 				weapon = panel:weapon()
-				slot = panel:slotAt(m) or (if modDef then modDef.slot else nil)
+				path = panel:slotAt(m)
 			else
 				for _, ref in tiles do
 					if ref.item.uid ~= d.item.uid and inside(ref.frame, m) then
 						local targetDef = Items.get(ref.item.defId)
 						if targetDef ~= nil and targetDef.category == "Weapon" then
 							weapon = ref.item
-							slot = if modDef then modDef.slot else nil
 						end
 						break
 					end
 				end
 			end
 			if weapon ~= nil then
-				if slot == nil then
-					Toast.show("That mod does not fit here.", 3)
+				path = path or WeaponMods.findSlotFor(weapon, d.item)
+				if path == nil then
+					Toast.show("That part has no free slot on this weapon.", 3)
 				else
-					local ok, reason = WeaponMods.canAttach(weapon.defId, def.id, ItemInfo.modsOf(weapon))
-					local modSlotOk = modDef == nil or modDef.slot == slot
-					if not ok or not modSlotOk then
-						Toast.show(reason or "That mod does not fit this slot.", 3)
+					local ok, reason = WeaponMods.canAttachItem(weapon, path, d.item)
+					if not ok then
+						Toast.show(`Doesn't fit: {reason or "wrong slot"}.`, 3)
 					else
-						request("AttachMod", d.item.uid, d.fromId, weapon.uid, slot)
+						request("AttachMod", d.item.uid, d.fromId, weapon.uid, path)
 					end
 				end
 				render()
