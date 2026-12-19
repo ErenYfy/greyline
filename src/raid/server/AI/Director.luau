@@ -258,7 +258,7 @@ local function spawnOne(args: SpawnArgs): Npc?
 	end
 	local spec = AILoadouts.pick(args.kind, args.tier, rngFn)
 	local loadout = NpcGear.build(spec, rngFn)
-	local ok, result = pcall(Npc.spawn, {
+	local spawnSpec: Npc.SpawnSpec = {
 		kind = args.kind,
 		faction = args.faction,
 		tier = args.tier,
@@ -268,7 +268,8 @@ local function spawnOne(args: SpawnArgs): Npc?
 		leader = args.leader,
 		groupId = args.blackboard.groupId,
 		blackboard = args.blackboard,
-	})
+	}
+	local ok, result = pcall(Npc.spawn, spawnSpec)
 	if not ok then
 		warn(`[Director] spawning a {args.kind} failed: {result}`)
 		return nil
