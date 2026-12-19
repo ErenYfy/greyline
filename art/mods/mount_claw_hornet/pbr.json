@@ -1,0 +1,8 @@
+{
+  "Mount": {
+    "BaseColor": "textures_pbr/mount_claw_hornet_BaseColor.png",
+    "Normal": "textures_pbr/mount_claw_hornet_Normal.png",
+    "Roughness": "textures_pbr/mount_claw_hornet_Roughness.png",
+    "Metalness": "textures_pbr/mount_claw_hornet_Metalness.png"
+  }
+}
