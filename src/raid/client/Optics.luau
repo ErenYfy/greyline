@@ -26,7 +26,7 @@ local scope: Frame
 local scopeCircle: Frame
 local surround: UIStroke
 local tubeRing: UIStroke
-local SURROUND_TRANSPARENCY = 0.22
+local SURROUND_TRANSPARENCY = 0.5
 local scopeReticles: { [string]: Frame } = {}
 local scopeActive = false
 
