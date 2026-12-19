@@ -327,7 +327,14 @@ local function onReload(player: Player)
 end
 
 -- Approximate magazine fill and chamber status, as the player would feel it.
-local function onCheckWeapon(player: Player)
+type CheckResult = {
+	magDefId: string?,
+	approx: Magazine.Approx,
+	chambered: boolean,
+	chamberedAmmo: string?,
+}
+
+local function onCheckWeapon(player: Player): CheckResult?
 	local state = RaidPlayers.get(player)
 	local item = equippedItem(player)
 	if state == nil or item == nil or not state.alive or state.finished then

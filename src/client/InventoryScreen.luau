@@ -370,7 +370,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	legend.Text =
 		'<font color="#963c32">b</font> light bleed  <font color="#d22824">B</font> heavy  <font color="#beb9aa">F</font> fracture  X lost'
 	local status = Theme.label("", 12, {
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true,
 		RichText = true,
@@ -632,7 +632,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		})
 		for i, line in ItemInfo.inspectLines(item) do
 			Theme.label(line, if i == 1 then 14 else 12, {
-				Size = UDim2.new(1, 0, 0, 0),
+				Size = UDim2.fromScale(1, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				TextWrapped = true,
 				FontFace = if i == 1 then Theme.FontBold else Theme.Font,

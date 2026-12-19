@@ -103,9 +103,7 @@ Net.on("DamageTaken", function(_part: string?, fromPosition: Vector3?)
 end)
 Net.on("ActionProgress", function(label: string?, seconds: number?)
 	ActionBar.set(label, seconds)
-	if label == nil then
-		actionKey = nil
-	elseif os.clock() - lastQuickTime < 1 then
+	if label ~= nil and os.clock() - lastQuickTime < 1 then
 		actionKey = lastQuickKey
 	else
 		actionKey = nil

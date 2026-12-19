@@ -197,18 +197,21 @@ function RaidHealth.init(player: Player, carried: { energy: number, hydration: n
 				if root == nil then
 					return
 				end
-				if os.clock() < entry.fallGraceUntil then
-					entry.fallPeak = nil -- spawn placement is not a fall
-				elseif new == Enum.HumanoidStateType.Freefall then
+				-- Spawn placement is not a fall.
+				local counts = os.clock() >= entry.fallGraceUntil
+				if counts and new == Enum.HumanoidStateType.Freefall then
 					entry.fallPeak = math.max(entry.fallPeak or -math.huge, root.Position.Y)
-				elseif new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running then
+				elseif
+					counts
+					and (new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running)
+				then
 					local peak = entry.fallPeak
 					entry.fallPeak = nil
 					if peak ~= nil then
 						applyFall(player, entry, peak - root.Position.Y)
 					end
-				elseif new ~= Enum.HumanoidStateType.Jumping then
-					-- Swimming, climbing, seated: no fall.
+				elseif not counts or new ~= Enum.HumanoidStateType.Jumping then
+					-- Grace period, swimming, climbing, seated: no fall.
 					entry.fallPeak = nil
 				end
 			end)
