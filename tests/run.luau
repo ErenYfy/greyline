@@ -8,6 +8,7 @@ local specs = {
 	ArmorSlots = require("./ArmorSlots.spec"),
 	Ballistics = require("./Ballistics.spec"),
 	BehaviorTree = require("./BehaviorTree.spec"),
+	GearSources = require("./GearSources.spec"),
 	Grid = require("./Grid.spec"),
 	GunFeel = require("./GunFeel.spec"),
 	Health = require("./Health.spec"),

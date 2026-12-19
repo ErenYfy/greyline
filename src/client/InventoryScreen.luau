@@ -878,6 +878,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			elseif def ~= nil and def.category == "Weapon" and string.sub(fromId, 1, 6) ~= "world:" then
 				openModPanel(item)
 			else
+				-- A refusal with a reason (e.g. the armor/rig slot rule) shows as a toast.
 				request("QuickMove", item.uid, fromId)
 			end
 			return

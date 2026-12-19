@@ -94,16 +94,17 @@ function InventoryRemotes.start(options: Options)
 			if data == nil or ctx == nil or uid == nil or fromId == nil then
 				return false
 			end
-			for _, toId in options.quickTargets(player, fromId) do
-				if toId ~= fromId and Inventory.transfer(data, ctx, uid, fromId, toId, nil) then
-					InventoryRemotes.push(player, options.ids)
-					if options.onChanged then
-						options.onChanged(player, fromId, toId)
-					end
-					return true
+			local ok, toId, reason =
+				Inventory.quickMove(data, ctx, uid, fromId, options.quickTargets(player, fromId))
+			if ok and toId ~= nil then
+				InventoryRemotes.push(player, options.ids)
+				if options.onChanged then
+					options.onChanged(player, fromId, toId)
 				end
+				return true, nil
 			end
-			return false
+			-- Same as MoveItem: a readable reason when a rule refused it.
+			return false, reason
 		end
 	)
 end

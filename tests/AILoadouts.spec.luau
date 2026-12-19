@@ -103,8 +103,9 @@ return {
 			for _, spec in AILoadouts.variants("foreman") do
 				local w = spec.primary
 				T.truthy(w ~= nil and w.weapon == "m12_harrow", "Foreman carries the M12")
-				T.eq(spec.armor, "vest_heavy")
-				local armor = Items.getOrError(spec.armor :: string).armor
+				-- Heavy body armor, or a heavy armored rig that fills the armor slot.
+				local torso = spec.armor or spec.rig
+				local armor = if torso ~= nil then Items.getOrError(torso).armor else nil
 				T.truthy(armor ~= nil and armor.class >= 5, "heavy class")
 				T.eq(spec.extraLootTable, "boss_loot")
 			end

@@ -39,7 +39,7 @@ return table.freeze({
 	functions = table.freeze({
 		"GetInventory", -- () -> view
 		"MoveItem", -- (uid, fromId, toId, x?, y?, rotated?) -> ok
-		"QuickMove", -- (uid, fromId) -> ok
+		"QuickMove", -- (uid, fromId) -> (ok, reason?)
 		"Deploy", -- () -> (ok, message?)
 		"ReturnToHideout", -- () -> ok
 		"UseItem", -- (uid, part?) -> (ok, message?) meds on a body part, food, drink

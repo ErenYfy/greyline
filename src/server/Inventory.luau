@@ -228,6 +228,32 @@ function Inventory.transfer(
 	return false, reason
 end
 
+-- Quick move (double-click / shift-click): try each target in order and
+-- stop at the first that takes the item. Returns the target that took it, or
+-- false and the first readable refusal reason (e.g. the armor/rig slot rule)
+-- so the player learns why nothing moved.
+function Inventory.quickMove(
+	data: ProfileData,
+	ctx: Context,
+	uid: string,
+	fromId: string,
+	targets: { string }
+): (boolean, string?, string?)
+	local firstReason: string? = nil
+	for _, toId in targets do
+		if toId ~= fromId then
+			local ok, reason = Inventory.transfer(data, ctx, uid, fromId, toId, nil)
+			if ok then
+				return true, toId, nil
+			end
+			if firstReason == nil then
+				firstReason = reason
+			end
+		end
+	end
+	return false, nil, firstReason
+end
+
 -- A player-owned grid by container id ("stash", "pockets", "secure", "rig",
 -- "backpack"); nil for slots, world containers and missing bags.
 function Inventory.gridFor(data: ProfileData, id: string): GridState?
