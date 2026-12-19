@@ -1,5 +1,5 @@
 ﻿"""Greyline AR-556 Sentry. Run with Blender 5.x -b -P build_ar556.py."""
-import bpy, bmesh, math
+import bpy, bmesh, json, math
 from mathutils import Vector
 from pathlib import Path
 from math import sin, cos, pi
@@ -23,6 +23,22 @@ P = finish('Polymer', (.048,.052,.054), .05,.61)
 S = finish('Steel', (.075,.083,.092), .86,.48)
 parts = []
 models = []
+MM = .001
+STUDS_PER_METER = 3.57
+
+def bounds(coords):
+    axes = list(zip(*coords))
+    return Vector(list(map(min, axes))), Vector(list(map(max, axes)))
+
+def extents(obj):
+    # Before joining, all parts have identity transforms and millimetre vertices.
+    return bounds(v.co for v in obj.data.vertices)
+
+def end_center(obj, front=True):
+    lo, hi = extents(obj)
+    center = (lo + hi) / 2
+    center.x = hi.x if front else lo.x
+    return center
 
 # Construct in millimetres for robust bevels, then bake into metre coordinates.
 def solid(v, f, mat, bevel=0, segments=1):
@@ -91,12 +107,12 @@ def group(name):
     parts.clear()
     o.name = o.data.name = name
     for v in o.data.vertices:
-        v.co *= .001
+        v.co *= MM
     o.data.update()
     models.append(o)
 
 # Buffer assembly, sliding cheek shell, skeleton brace and rubber butt.
-tube(-265,-78,54,14.6)
+stock_mount = end_center(tube(-265,-78,54,14.6), front=False)
 tube(-107,-92,54,18,A,16,1)
 tube(-94,-86,54,20,A)
 box(-181,38,151,11,9,S,1)
@@ -138,19 +154,24 @@ loft([[(x,y,z+t*(x-72)) for x,y in section(a,b,w,c)]
       (21,0,37,107,14,3)]],A,loop=True)
 start = len(parts)
 # Swept grip with palm swell
+palm_panels = []
 side([(-62,18),(-18,10),(-23,-8),(-35,-29),(-56,-102),(-61,-109),(-101,-98),(-94,-82),(-74,-27),(-62,-6)],33,P,5,seg=3)
 side([(-100,-92),(-56,-102),(-58,-111),(-104,-100)],34,P,2)
 for s in (-1,1):
-    side([(-56,-12),(-34,-17),(-60,-94),(-91,-86)],2,P,.7,s*16.5)
+    palm_panels.append(side([(-56,-12),(-34,-17),(-60,-94),(-91,-86)],2,P,.7,s*16.5))
     for i in range(8):
         x,z=-53-i*3,-28-i*7.5
         side([(x-9,z+1),(x+9,z-3),(x+9,z-5),(x-10,z-1)],1.8,A,0,s*17.7)
 for item in parts[start:]:
     for v in item.data.vertices:
         v.co.x -= .075*v.co.z
+palm_lo, palm_hi = bounds(v.co for panel in palm_panels for v in panel.data.vertices)
 side([(-32,10),(-20,10),(-16,-9),(-11,-15),(16,-16),(24,-12),
       (28,11),(39,12),(37,-17),(20,-23),(-15,-22),(-23,-16)],16,A,1.6)
-side([(0,14),(9,14),(4,2),(4,-5),(11,-12),(6,-12),(-2,-6),(-3,1)],6,S,1)
+trigger_profile = [(0,14),(9,14),(4,2),(4,-5),(11,-12),(6,-12),(-2,-6),(-3,1)]
+side(trigger_profile,6,S,1)
+# Straight finger contact between the upper slope and the curved shoe.
+trigger = sum((Vector((x,0,z)) for x,z in trigger_profile[2:4]), Vector()) / 2
 # Port, hinge, deflector, assist, pins and controls
 box(45,53,79,4,22,S,1.7,-16)
 box(45,53,74,3,17,A,1,-18)
@@ -173,7 +194,7 @@ for s in (-1,1):
     side([(-34,25),(-51,32),(-54,27),(-33,17)],5,A,1,s*19)
     side([(33,23),(42,23),(45,-14),(39,-15)],4,A,.8,s*16)
 # 330 mm barrel and gas block
-tube(106,436,54,9.3,S,16,.6)
+muzzle_mount = end_center(tube(106,436,54,9.3,S,16,.6))
 tube(111,143,54,15,A)
 tube(289,317,54,13,S)
 rod((122,0,68),(308,0,68),2.5,S,8)
@@ -182,12 +203,26 @@ tube(420,431,54,11,S,16,.6)
 def octagon(x,r):
     return [(x,y*r,54+z*r) for y,z in [(-.55,1),(.55,1),(1,.55),(1,-.55),(.55,-1),(-.55,-1),(-1,-.55),(-1,.55)]]
 shell=loft([octagon(x,r) for x,r in [(116,21),(389,21),(389,18),(116,18)]],A,loop=True)
+side_slots, bottom_slots = [], []
 for i in range(6):
     x=144+40*i
-    cut(shell,side([(x,49),(x+4,47),(x+29,47),(x+34,56),(x+30,59),(x+5,59)],52))
-    cut(shell,box(x+16,33,26,10,12))
+    slot = side([(x,49),(x+4,47),(x+29,47),(x+34,56),(x+30,59),(x+5,59)],52)
+    side_slots.append(extents(slot))
+    cut(shell,slot)
+    slot = box(x+16,33,26,10,12)
+    bottom_slots.append(extents(slot))
+    cut(shell,slot)
     for s in (-1,1):
         cut(shell,box(x+20,69,22,18,6,A,0,s*19))
+shell_lo, shell_hi = extents(shell)
+handguard_mount = end_center(shell)
+
+def web_x(slots, fraction):
+    # Keep contacts on solid material between adjacent cutouts.
+    target = shell_lo.x + fraction * (shell_hi.x - shell_lo.x)
+    centers = [(a[1].x + b[0].x)/2 for a,b in zip(slots, slots[1:])]
+    return min(centers, key=lambda x: abs(x-target))
+
 box(129,48,25,45,33,A,2)
 for x in [122,135]:
     rod((x,-24,41),(x,24,41),4,S,8,.5)
@@ -195,9 +230,12 @@ for s in (-1,1):
     box(253,45,267,2,2,A,0,21*s)
 # Rail dovetails
 box(155,74,468,16,7,A,1)
+rail_tops = []
 for i in range(46):
     x=-78+i*10.15
-    loft([[(t,y,z) for y,z in [(-8,77),(-10.6,80),(-8,83),(8,83),(10.6,80),(8,77)]] for t in (x,x+5.4)])
+    tooth = loft([[(t,y,z) for y,z in [(-8,77),(-10.6,80),(-8,83),(8,83),(10.6,80),(8,77)]] for t in (x,x+5.4)])
+    lo, hi = extents(tooth)
+    rail_tops.append(((lo.x+hi.x)/2, 0, hi.z))
 group('Receiver')
 # Curved magazine with raised longitudinal stiffeners
 # Concentric front and rear edges, with radial cross sections.
@@ -219,7 +257,7 @@ loft([[(72+260*(1-cos(t))+u*cos(t),y,(u-260)*sin(t))
 group('Magazine')
 tube(430,443,54,11.5,S,12,1)
 ring(442,448,54,12,7)
-ring(472,479,54,12,8)
+muzzle = end_center(ring(472,479,54,12,8))
 for i in range(6):
     a=i*pi/3
     loft([[(x,r*cos(a+t),54+r*sin(a+t)) for r,t in [(12,-.29),(12,0),(12,.29),(8,.29),(8,-.29)]] for x in (447,473)],S,0)
@@ -231,13 +269,20 @@ for x,name in [(370,'SightFront'),(-56,'SightRear')]:
     if x>0:
         for s in (-1,1):
             rod((x,s*5,103),(x,s*9,121),3,A,8,.6)
-        rod((x,0,105),(x,0,116),1.6,S,8,0,.8)
+        post = rod((x,0,105),(x,0,116),1.6,S,8,0,.8)
     else:
-        ring(x-3,x+3,116,9,3,A)
+        peep = ring(x-3,x+3,116,9,3,A)
         rod((x,-13,102),(x,13,102),5,S,10,.6)
     for part in parts:
         for v in part.data.vertices:
             v.co.z = 83 + (v.co.z-83)*.83
+    if x > 0:
+        lo, hi = extents(post)
+        front = (lo + hi) / 2
+        front.z = hi.z
+    else:
+        lo, hi = extents(peep)
+        rear = (lo + hi) / 2
     group(name)
 box(-90,70,14,67,8,A,2)
 for s in [-1,1]:
@@ -256,8 +301,45 @@ for o in models:
     counts[o.name]=len(o.data.loop_triangles)
 assert sum(counts.values()) < 10000, counts
 print('Triangles',counts,sum(counts.values()),flush=True)
+
+def write_rig():
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    evaluated = [obj.evaluated_get(depsgraph) for obj in models]
+    low, high = bounds(obj.matrix_world @ v.co for obj in evaluated for v in obj.data.vertices)
+    points_mm = {
+        'RearAperture': rear,
+        'FrontPost': front,
+        'Muzzle': muzzle,
+        'PistolGrip': (palm_lo + palm_hi) / 2,
+        'Handguard': (web_x(bottom_slots, .60), 0, shell_lo.z),
+        'Trigger': trigger,
+        'Mount_optic': min(rail_tops, key=lambda p: abs(p[0])),
+        'Mount_muzzle': muzzle_mount,
+        'Mount_grip': (web_x(bottom_slots, .75), 0, shell_lo.z),
+        'Mount_stock': stock_mount,
+        'Mount_handguard': handguard_mount,
+        'Mount_tactical': (web_x(side_slots, .75), shell_lo.y, handguard_mount.z),
+    }
+
+    def rounded(coords):
+        return [round(c, 4) or 0.0 for c in coords]
+
+    points = {name: rounded(c * MM for c in xyz) for name, xyz in points_mm.items()}
+    rig = {
+        'units': 'meters',
+        'axes': {'forward': '+X', 'up': '+Z', 'left': '+Y'},
+        'fbx_studs_per_meter': STUDS_PER_METER,
+        'bbox_min': rounded(low),
+        'bbox_max': rounded(high),
+        'points': points,
+    }
+    (D/'rig.json').write_text(json.dumps(rig, indent=2) + '\n', encoding='utf8')
+    for name, point in points.items():
+        print(name, point, flush=True)
+
+write_rig()
 bpy.ops.export_scene.fbx(filepath=str(D/'ar556_sentry.fbx'),use_selection=True,
-    global_scale=3.57,apply_unit_scale=False,bake_space_transform=True,
+    global_scale=STUDS_PER_METER,apply_unit_scale=False,bake_space_transform=True,
     axis_forward='-Z',axis_up='Y',use_triangles=True,bake_anim=False,add_leaf_bones=False)
 
 scene.render.engine='BLENDER_EEVEE'

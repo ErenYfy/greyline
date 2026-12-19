@@ -24,6 +24,12 @@ The six-position stock is modeled extended and joined to Receiver. Both sights a
 
 Counts and UV layer presence verified by reimporting the triangulated FBX in Blender. Each mesh has one Smart UV Project map. Smooth by Angle uses 38 degrees.
 
+## Rig points
+
+The build prints 12 reference points and writes them to `rig.json` with the evaluated world-space bounds of all six meshes. Coordinates are rounded to four decimal places in Blender meters before FBX conversion. +X points toward the muzzle, +Z up and +Y left. Multiply distances by `fbx_studs_per_meter` (3.57) for studs.
+
+The handguard contacts use the nearest solid bridges between vents. Measured from the rear of the shell, `Handguard` sits at 53%, `Mount_grip` at 82% and `Mount_tactical` at 68% on the right (−Y). `Mount_stock` marks the rear of the buffer tube inside the extended stock.
+
 ## Materials
 
 Principled BSDF values use constant colors without image textures. Use these values to match the finishes if the target importer drops shader parameters.
