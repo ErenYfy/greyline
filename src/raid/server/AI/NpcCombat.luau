@@ -3,10 +3,9 @@
 -- chambered round, the next one feeds from the magazine, fire rate comes from
 -- Weapons rpm, reloads swap in the fullest compatible magazine the NPC carries
 -- (rig, pockets, backpack) and take the weapon's reload time. Aim error comes
--- from AimModel. The server raycasts from the NPC's head; hits go through
--- RaidHealth (players) or Npc (other NPCs), and everyone gets ShotFired.
+-- from AimModel. Rounds leave from the NPC's head as projectiles through
+-- Combat.fireRound, the same path as player shots (hits, ShotFired, impacts).
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -14,12 +13,11 @@ local AimModel = require(ReplicatedStorage.Shared.AimModel)
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
-local Net = require(ReplicatedStorage.Shared.Net)
 local NpcLogic = require(ReplicatedStorage.Shared.NpcLogic)
 local Perception = require(ReplicatedStorage.Shared.Perception)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
-local RaidHealth = require(script.Parent.Parent.RaidHealth)
+local Combat = require(script.Parent.Parent.Combat)
 local Noise = require(script.Parent.Noise)
 local Npc = require(script.Parent.Npc)
 
@@ -48,21 +46,6 @@ end
 
 local function toVec(v: Vector3): Perception.Vec3
 	return { x = v.X, y = v.Y, z = v.Z }
-end
-
--- Accessories (hats, vests) count as the body part they sit on (same as Combat).
-local function hitboxName(part: BasePart): string
-	local accessory = part.Parent
-	if accessory ~= nil and accessory:IsA("Accessory") then
-		local weld = part:FindFirstChild("AccessoryWeld")
-		if weld ~= nil and weld:IsA("Weld") then
-			local body = (weld :: Weld).Part1
-			if body ~= nil then
-				return body.Name
-			end
-		end
-	end
-	return part.Name
 end
 
 function NpcCombat.muzzle(npc: Npc): Vector3
@@ -282,28 +265,9 @@ function NpcCombat.fireAt(
 	local d = AimModel.sampleDirection(toVec(aim.Unit), spread, rng)
 	local direction = Vector3.new(d.x, d.y, d.z)
 
-	local result = Workspace:Raycast(origin, direction * stats.range, npc.combat.rayParams)
-	local hitPos = if result then result.Position else origin + direction * stats.range
-	local hitCharacter: Model? = nil
-	if result ~= nil then
-		local part = result.Instance
-		local model = part:FindFirstAncestorOfClass("Model")
-		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-		if model ~= nil and humanoid ~= nil and humanoid.Health > 0 then
-			hitCharacter = model
-			local victim = Players:GetPlayerFromCharacter(model)
-			if victim ~= nil then
-				RaidHealth.applyBulletHit(victim, hitboxName(part), ammoId, origin, result.Position)
-			else
-				local other = Npc.fromModel(model)
-				if other ~= nil then
-					Npc.applyBulletHit(other, hitboxName(part), ammoId, origin, result.Position, npc)
-				end
-			end
-		end
-	end
 	Noise.emit(origin, "gunshot", npc.model, npc.faction)
-	Net.fireAll("ShotFired", 0, origin, hitPos, hitCharacter ~= nil)
+	-- Same projectile path as players (no rewind for AI shooters).
+	Combat.fireRound(0, origin, direction, ammoId, stats, nil, npc.combat.rayParams, npc)
 	return true
 end
 
