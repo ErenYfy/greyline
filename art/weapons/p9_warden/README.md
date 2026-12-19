@@ -6,7 +6,9 @@ Run from the repository root with Blender 5.3 in PowerShell.
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/p9_warden/build_p9.py
 ```
 
-The build resets the scene, generates the atlas, exports and checks the FBX, writes the rig, renders five 1600 x 900 Cycles views and updates the counts below. The side view is the right profile.
+The build resets the scene, generates the maps and manifest, exports and checks the FBX against the existing rig, then renders four 1600 × 1100 Cycles views. The original previews and `textures/tesk.png` are retained for comparison.
+
+[Three-quarter](previews_pbr/preview_34.png) · [Left](previews_pbr/preview_left.png) · [Slide detail](previews_pbr/closeup.png) · [First person](previews_pbr/fp_view.png)
 
 ## Assembly
 
@@ -47,6 +49,10 @@ Keep Barrel and Muzzle fixed to Receiver. The slide carries the breech face. The
 
 ## Rig and finish
 
-The build reimports the triangulated FBX, checks object counts, pivots, UV sets and texture nodes, then records world-space vertex extrema in metres without rounding. The snake_case bounds mirror bboxMin and bboxMax for compatibility. MagWell marks the opening above the floorplate. Port marks the centre of the right-side ejection opening. The integral frame, grip, rail and barrel have no swappable factory groups. The game groups both sights automatically under irons.
+The build reimports the triangulated FBX, checks mesh and triangle counts, pivots and texture nodes, then compares world-space vertex extrema in metres exactly against both pairs of bounds in `rig.json`. MagWell marks the opening above the floorplate. Port marks the centre of the right-side ejection opening. The integral frame, grip, rail and barrel have no swappable factory groups. The game groups both sights automatically under irons.
 
-Each mesh has one UV set. The shared 1024 x 1024 base colour atlas in `textures/tesk.png` is embedded in the FBX. Repeated finish swatches share UV space. Dedicated strips carry the Tesk monogram, model, serial, safety and chamber stamps. Principled materials distinguish parkerised slide steel, burnished edges, anodised controls, barrel steel, polymer and rubber. In-game material overrides can change the appearance.
+All 14 meshes share one embedded 1024 × 1024 Warden PBR set. Each mesh has one UV layer. The build checks every reimported triangle for positive signed UV area, coordinates in the unit square and no overlap across the assembly. The outward faces of the Tesk stamps get 10 pixels per millimetre. The original die paths drive the engraved normals and worn grey fill.
+
+The cool black nitride slide shows holster wear at the nose, top edges and raked cuts. Carbon darkens the muzzle and bronze-toned chamber hood. The matte black frame has grey scuffs around the guard and dust cover. Stipple and hand polish vary across the grip panels. Three white dots sit in black steel sights.
+
+In Roblox Studio, upload the four PNGs in `textures_pbr/` once. Match MeshParts by name in `pbr.json`. Paths are relative to this folder. Assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor is sRGB. The other maps are linear data with tangent-space OpenGL (+Y) normals.

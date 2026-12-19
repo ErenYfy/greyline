@@ -1,0 +1,86 @@
+{
+  "Receiver": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Grip_Rubber": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Guard_Poly": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Hardware": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "SlideStop": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "Slide": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Warden_BaseColor.png",
+    "Normal": "textures_pbr/Warden_Normal.png",
+    "Roughness": "textures_pbr/Warden_Roughness.png",
+    "Metalness": "textures_pbr/Warden_Metalness.png"
+  }
+}
