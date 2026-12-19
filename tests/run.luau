@@ -8,6 +8,7 @@ local specs = {
 	LootTables = require("./LootTables.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	Validate = require("./Validate.spec"),
+	Weight = require("./Weight.spec"),
 }
 
 local passed, failed = 0, 0
