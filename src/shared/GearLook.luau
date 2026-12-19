@@ -3,7 +3,12 @@
 -- backpacks built from shaped parts and welded on, so others see what someone
 -- carries. Looks only: the parts don't collide, can't be hit and weigh nothing.
 -- Shapes are fractions of the body part they sit on, so any body scale works.
--- Art assets can replace a look later (same item id); these are the stand-ins.
+-- Imported art (Assets.Gear.<item id>, GearArt) replaces an item's stand-in
+-- when it exists; the block pieces below are the stand-ins.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GearArt = require("./GearArt")
 
 local GearLook = {}
 
@@ -631,8 +636,112 @@ local OVER_VEST = 0.18
 local SLOTS = { "armor", "rig", "helmet", "backpack" }
 local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "armband", "melee", "helmetAddon", "kneepads" }
 
+-- The art Model for an item (or preset look) id, or nil when it has none.
+function GearLook.art(id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local gear = assets and assets:FindFirstChild("Gear")
+	local art = gear and gear:FindFirstChild(GearArt.artId(id))
+	if art ~= nil and art:IsA("Model") then
+		return art
+	end
+	return nil
+end
+
+type ArtPiece = { mesh: BasePart, part: string }
+local artCache: { [Model]: { ArtPiece } } = {}
+
+-- The art's meshes with the R15 part each attaches to (imports can nest).
+local function artPieces(art: Model): { ArtPiece }
+	local cached = artCache[art]
+	if cached ~= nil then
+		return cached
+	end
+	local swap = art:GetAttribute("SwapSides") == true
+	local list: { ArtPiece } = {}
+	for _, d in art:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		local attach = d:GetAttribute("Attach")
+		local name = d.Name
+		local attachName: string? = if typeof(attach) == "string" then attach else nil
+		if swap then
+			name = GearArt.swapSide(name)
+			attachName = if attachName ~= nil then GearArt.swapSide(attachName) else nil
+		end
+		local part = GearArt.attachPart(name, attachName)
+		if part ~= nil then
+			table.insert(list, { mesh = d, part = part })
+		end
+	end
+	artCache[art] = list
+	return list
+end
+
+local TURN = CFrame.Angles(0, math.pi, 0)
+
+local function cosmetic(part: BasePart)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = true
+end
+
+-- Weld a copy of every art mesh onto its body part, scaled to that part.
+-- Torso meshes move out by `shift` studs (front forward, back backward) to
+-- sit over armor. Returns how far the art reaches out of the upper torso.
+local function placeArt(
+	model: Model,
+	folder: Folder,
+	slot: string,
+	id: string,
+	art: Model,
+	shift: number
+): number
+	local turned = art:GetAttribute("Turn180") == true
+	local depth = 0
+	for _, piece in artPieces(art) do
+		local body = model:FindFirstChild(piece.part)
+		if body == nil or not body:IsA("BasePart") then
+			continue
+		end
+		local k = GearArt.scale(piece.part, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
+		local kv = Vector3.new(k.x, k.y, k.z)
+		local copy = piece.mesh:Clone()
+		for _, child in copy:GetChildren() do
+			if child:IsA("BasePart") then
+				child:Destroy() -- nested meshes are placed on their own
+			end
+		end
+		copy.Name = `{slot}_{id}_{piece.mesh.Name}`
+		copy.Size = copy.Size * kv
+		copy.PivotOffset = CFrame.new(copy.PivotOffset.Position * kv) * copy.PivotOffset.Rotation
+		if turned then
+			copy.PivotOffset = copy.PivotOffset * TURN:Inverse()
+		end
+		cosmetic(copy)
+		-- The mesh centre relative to the body part once pivoted onto it.
+		local centre = copy.PivotOffset:Inverse().Position
+		local dz = 0
+		if piece.part == "UpperTorso" then
+			dz = GearArt.shiftZ(centre.Z, shift)
+			depth = math.max(depth, GearArt.depthOut(centre.Z + dz, copy.Size.Z, body.Size.Z / 2))
+		end
+		copy:PivotTo(body.CFrame * CFrame.new(0, 0, dz))
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = body
+		weld.Part1 = copy
+		weld.Parent = copy
+		copy.Parent = folder
+	end
+	return depth
+end
+
 -- Put the gear for `loadout` (item ids per slot) on `model`, replacing any
--- gear put on before. Unknown item ids show nothing.
+-- gear put on before. Items with imported art show it; the rest show their
+-- block stand-in. Unknown ids show nothing.
 function GearLook.apply(model: Model, loadout: Loadout)
 	local old = model:FindFirstChild("Gear")
 	if old ~= nil then
@@ -640,18 +749,32 @@ function GearLook.apply(model: Model, loadout: Loadout)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Gear"
-	local hasVest = loadout.armor ~= nil and LOOKS[loadout.armor] ~= nil
+	local hasVest = loadout.armor ~= nil
+		and (LOOKS[loadout.armor] ~= nil or GearLook.art(loadout.armor) ~= nil)
+	-- How far worn layers reach out of the upper torso so far (studs); rigs
+	-- and packs with art move out over it.
+	local depth = 0
 	local slots: { string } = table.clone(SLOTS)
 	for _, slot in COSMETIC_SLOTS do
 		table.insert(slots, slot)
 	end
 	for _, slot in slots do
 		local id = (loadout :: any)[slot] :: string?
-		local look = if id then (LOOKS[id] or COSMETIC[id]) else nil
+		if id == nil then
+			continue
+		end
 		-- Helmet add-ons need a helmet with a mount.
 		if slot == "helmetAddon" and not (loadout.helmet ~= nil and MOUNTED[loadout.helmet]) then
-			look = nil
+			continue
 		end
+		local art = GearLook.art(id)
+		if art ~= nil then
+			local layered = slot == "rig" or slot == "backpack"
+			local shift = if layered and depth > 0 then GearArt.layerShift(depth) else 0
+			depth = math.max(depth, placeArt(model, folder, slot, id, art, shift))
+			continue
+		end
+		local look = LOOKS[id] or COSMETIC[id]
 		if look == nil then
 			continue
 		end
@@ -672,15 +795,14 @@ function GearLook.apply(model: Model, loadout: Loadout)
 			part.Color = piece.color
 			part.Material = piece.material or FABRIC
 			part.Transparency = piece.transparency or 0
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			part.Massless = true
-			part.CastShadow = true
+			cosmetic(part)
 			local angle = piece.angle or Vector3.zero
 			part.CFrame = anchor.CFrame
 				* CFrame.new(offset * half)
 				* CFrame.Angles(math.rad(angle.X), math.rad(angle.Y), math.rad(angle.Z))
+			if piece.at == "UpperTorso" and (slot == "armor" or slot == "rig") then
+				depth = math.max(depth, GearArt.depthOut(offset.Z * half.Z, part.Size.Z, half.Z))
+			end
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = anchor
 			weld.Part1 = part
