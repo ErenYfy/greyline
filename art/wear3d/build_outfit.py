@@ -21,6 +21,11 @@ OUTFITS = {
                          leather=(34,29,25), knee_snaps=True, pleated_pockets=True),
     'op_mtp': dict(loop=(85,85,56), web=(62,62,42), black=(34,32,27),
                    metal=(104,100,81), rubber=(43,40,33), boot=(56,45,36), leather=(47,38,31)),
+    'op_ranger_green': dict(loop=(57,63,48), web=(102,92,66), black=(20,20,18),
+                            metal=(100,94,77), rubber=(45,44,41), boot=(48,39,32),
+                            leather=(32,27,23), belt=(49,45,36), trousers=(147,135,99),
+                            shirt_web=(61,67,52), elbow_seams=True, knee_snaps=True,
+                            pleated_pockets=True, knee_chevrons=True),
     'op_woodland': dict(loop=(67,70,46), web=(59,61,41), black=(25,24,21),
                         metal=(86,80,68), rubber=(43,43,39), boot=(47,39,32),
                         leather=(33,29,25), knee_snaps=True),
@@ -46,7 +51,12 @@ def load_tile(name):
     return buf.reshape(512,512,4)[:,:,:3]*255
 
 sleeve = load_tile(outfit)
-trousers = load_tile(palette['trousers']) if 'trousers' in palette else sleeve
+leg_fabric = palette.get('trousers')
+if isinstance(leg_fabric, tuple):
+    # Single-dye fabrics in _camo4.textile are uniform before relief shading.
+    trousers = np.full_like(sleeve, leg_fabric)
+else:
+    trousers = load_tile(leg_fabric) if leg_fabric else sleeve
 parts = {}
 axes = dict(blender='X left, Y front, Z up', roblox='X left, -Z front, Y up',
             conversion='(x,y,z) -> (x,z,-y)', axis_forward='-Z', axis_up='Y',
