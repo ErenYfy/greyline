@@ -1,0 +1,26 @@
+{
+  "Head_Cover": {
+    "BaseColor": "textures_pbr/helmet_ridge6_mandible_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ridge6_mandible_Normal.png",
+    "Roughness": "textures_pbr/helmet_ridge6_mandible_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ridge6_mandible_Metalness.png"
+  },
+  "Head_Rails": {
+    "BaseColor": "textures_pbr/helmet_ridge6_mandible_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ridge6_mandible_Normal.png",
+    "Roughness": "textures_pbr/helmet_ridge6_mandible_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ridge6_mandible_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_ridge6_mandible_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ridge6_mandible_Normal.png",
+    "Roughness": "textures_pbr/helmet_ridge6_mandible_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ridge6_mandible_Metalness.png"
+  },
+  "Head_Mandible": {
+    "BaseColor": "textures_pbr/helmet_ridge6_mandible_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ridge6_mandible_Normal.png",
+    "Roughness": "textures_pbr/helmet_ridge6_mandible_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ridge6_mandible_Metalness.png"
+  }
+}
