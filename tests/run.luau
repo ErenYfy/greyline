@@ -6,6 +6,7 @@ local specs = {
 	Grid = require("./Grid.spec"),
 	Items = require("./Items.spec"),
 	LootTables = require("./LootTables.spec"),
+	Magazine = require("./Magazine.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	Validate = require("./Validate.spec"),
 }

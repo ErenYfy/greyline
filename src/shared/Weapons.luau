@@ -1,49 +1,51 @@
 --!strict
 -- Weapon handling stats. Pure module. The server uses these to validate fire
--- rate, magazine size and damage; the client uses them for feel only.
+-- rate and range and to time reloads; the client uses them for feel only.
+-- Damage and penetration come from the chambered round (Ammo.luau); the
+-- caliber matches the weapon's entry in Items.luau.
 
 export type FireMode = "semi" | "auto"
 
 export type WeaponStats = {
 	itemId: string,
-	ammoId: string,
-	magSize: number,
+	caliber: string,
+	defaultMag: string, -- magazine item id the weapon ships with in loot
 	rpm: number, -- rounds per minute
 	fireMode: FireMode,
-	damage: number, -- body hit before multipliers
 	range: number, -- studs; hits beyond this are rejected
 	spread: number, -- degrees of hip-fire spread
 	adsSpread: number,
 	recoil: number, -- camera kick per shot, degrees
-	reloadTime: number, -- seconds
+	reloadTime: number, -- seconds to swap magazines
+	chamberTime: number, -- extra seconds to chamber a round when the chamber is empty
 }
 
 local list: { WeaponStats } = {
 	{
 		itemId = "p9_warden",
-		ammoId = "ammo_9mm_fmj",
-		magSize = 15,
+		caliber = "9x19",
+		defaultMag = "mag_p9_15",
 		rpm = 450,
 		fireMode = "semi",
-		damage = 32,
 		range = 400,
 		spread = 2.0,
 		adsSpread = 0.6,
 		recoil = 1.6,
 		reloadTime = 1.8,
+		chamberTime = 0.4,
 	},
 	{
 		itemId = "ar556_sentry",
-		ammoId = "ammo_556_fmj",
-		magSize = 30,
+		caliber = "556",
+		defaultMag = "mag_ar_30",
 		rpm = 750,
 		fireMode = "auto",
-		damage = 42,
 		range = 1500,
 		spread = 2.5,
 		adsSpread = 0.25,
 		recoil = 1.1,
 		reloadTime = 2.4,
+		chamberTime = 0.5,
 	},
 }
 
@@ -55,7 +57,7 @@ end
 
 local Weapons = {}
 
--- Hit multipliers by body part name. Body-part health replaces this in Phase 2.
+-- Damage multipliers by hitbox name for humanoids without body-part health (NPCs).
 Weapons.PartMultiplier = table.freeze({
 	Head = 3.0,
 	UpperTorso = 1.0,
@@ -77,6 +79,10 @@ Weapons.PartMultiplier = table.freeze({
 
 function Weapons.get(itemId: string): WeaponStats?
 	return byItem[itemId]
+end
+
+function Weapons.all(): { WeaponStats }
+	return table.clone(list)
 end
 
 function Weapons.secondsPerShot(stats: WeaponStats): number
