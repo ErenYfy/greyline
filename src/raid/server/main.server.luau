@@ -8,14 +8,17 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local TeleportService = game:GetService("TeleportService")
 
+local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Grid = require(ReplicatedStorage.Shared.Grid)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Health = require(ReplicatedStorage.Shared.Health)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
 local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
@@ -335,6 +338,30 @@ local STUDIO_PRIMARY_KIT: { [string]: { mag: string, ammo: string, mods: { [stri
 	b338_ridge = { mag = "mag_b338_5", ammo = "ammo_338_fmj" },
 }
 
+type StudioKit = { mag: string, ammo: string, mods: { [string]: string }? }
+
+-- Kit for any gun: its own entry above, else its factory magazine and the
+-- first FMJ-type round of its caliber (so every new gun can be tried).
+local function studioKit(weaponId: string): StudioKit?
+	local kit = STUDIO_PRIMARY_KIT[weaponId]
+	if kit ~= nil then
+		return kit
+	end
+	local stats = Weapons.get(weaponId)
+	if stats == nil then
+		return nil
+	end
+	local rounds = Ammo.forCaliber(stats.caliber)
+	local pick = rounds[1]
+	for _, round in rounds do
+		if string.find(round.id, "fmj", 1, true) then
+			pick = round
+			break
+		end
+	end
+	return if pick ~= nil then { mag = stats.defaultMag, ammo = pick.id } else nil
+end
+
 -- Studio test guns come with some attachments fitted, to see the art.
 local function fitStudioMods(
 	player: Player,
@@ -368,12 +395,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	-- swapped between play tests without a rebuild.
 	local override = workspace:GetAttribute("StudioPrimary")
 	local primaryId = if type(override) == "string" then override else Config.Debug.StudioPrimary
-	local kit = STUDIO_PRIMARY_KIT[primaryId] or STUDIO_PRIMARY_KIT.ar556_sentry
-	local rifle = fitStudioMods(
-		player,
-		item(if STUDIO_PRIMARY_KIT[primaryId] then primaryId else "ar556_sentry"),
-		kit.mods
-	)
+	local chosen = studioKit(primaryId)
+	local kit = chosen or STUDIO_PRIMARY_KIT.ar556_sentry
+	local rifle = fitStudioMods(player, item(if chosen then primaryId else "ar556_sentry"), kit.mods)
 	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
@@ -410,6 +434,13 @@ end
 -- Studio only: K on the client swaps the test-kit primary for the next gun,
 -- loaded, so every gun can be tried in one play test.
 local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
+-- Then every other primary, in data order (batch 2 guns included).
+for _, stats in Weapons.all() do
+	local def = Items.get(stats.itemId)
+	if def ~= nil and def.slot == "primary" and table.find(STUDIO_PRIMARY_ORDER, stats.itemId) == nil then
+		table.insert(STUDIO_PRIMARY_ORDER, stats.itemId)
+	end
+end
 if RunService:IsStudio() then
 	local cycle = Instance.new("RemoteEvent")
 	cycle.Name = "StudioCyclePrimary"
@@ -427,7 +458,10 @@ if RunService:IsStudio() then
 				break
 			end
 		end
-		local kit = STUDIO_PRIMARY_KIT[nextId]
+		local kit = studioKit(nextId)
+		if kit == nil then
+			return
+		end
 		local rifle = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
 		local mag = PlayerData.createItem(player, kit.mag, nil, false)
 		Magazine.push(mag, kit.ammo, Magazine.capacity(mag))

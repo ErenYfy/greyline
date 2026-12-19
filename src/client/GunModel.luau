@@ -74,9 +74,11 @@ local TAN = Color3.fromRGB(118, 102, 78)
 local OLIVE = Color3.fromRGB(70, 74, 56)
 local RUBBER = Color3.fromRGB(22, 22, 22)
 local GLASS = Color3.fromRGB(70, 96, 110)
+local WOOD = Color3.fromRGB(104, 64, 38)
 
 local METAL = Enum.Material.Metal
 local PLASTIC = Enum.Material.SmoothPlastic
+local WOODEN = Enum.Material.Wood
 
 type Shape = "Block" | "Cyl" | "CylY" | "CylX" | "Wedge" | "Ball"
 
@@ -411,6 +413,814 @@ builders.b338_ridge = function(b: Builder)
 	b.point("Mount_tactical", fore, at(0.11, -0.14, -0.85))
 end
 
+-- Batch 2 ---------------------------------------------------------------------
+
+-- A magazine bent forward in `count` straight pieces, from its top at (y, z).
+local function curvedMag(
+	b: Builder,
+	y: number,
+	z: number,
+	seg: number,
+	count: number,
+	tilt: number,
+	bend: number,
+	width: number,
+	depth: number
+): BasePart
+	local parts: { BasePart } = {}
+	for i = 1, count do
+		local a = tilt + bend * (i - 1)
+		local dy, dz = -math.cos(a) * seg, -math.sin(a) * seg
+		table.insert(
+			parts,
+			b.add("Mag", "Block", v(width, seg + 0.01, depth), at(0, y + dy / 2, z + dz / 2, a), DARK, METAL)
+		)
+		y += dy
+		z += dz
+	end
+	return parts[1]
+end
+
+-- Handguns share the P9 layout: a slide on a frame, the grip leaning back.
+-- `len` is the slide length, `grip` the grip height, `magOut` how far the
+-- magazine sticks out under it. With `barrelGroup` the barrel is a slot part.
+local function handgun(
+	b: Builder,
+	len: number,
+	grip: number,
+	magOut: number,
+	slideColor: Color3,
+	frameColor: Color3,
+	barrelGroup: string?
+): BasePart
+	local h = b.handle
+	local front = -len / 2
+	local frame = b.add("Frame", "Block", v(0.12, 0.12, len * 0.92), at(0, -0.02, 0.02), frameColor)
+	local slide = b.add("Slide", "Block", v(0.125, 0.15, len), at(0, 0.11, 0), slideColor, METAL)
+	slide:SetAttribute("Move", "Slide")
+	local cut = b.add("SlideSerrations", "Block", v(0.13, 0.1, 0.12), at(0, 0.11, len / 2 - 0.1), DARK, METAL)
+	cut:SetAttribute("Move", "Slide")
+	b.add("Port", "Block", v(0.13, 0.05, 0.16), at(0, 0.15, -0.05), DARK, METAL)
+	local barrel =
+		b.add("Barrel", "Cyl", v(0.055, 0.055, 0.06), at(0, 0.11, front - 0.01), DARK, METAL, barrelGroup)
+	-- The grip's top sits under the rear of the slide and leans back 0.3 rad.
+	local gy = -0.07 - 0.955 * grip / 2
+	local gz = len * 0.22 + 0.296 * grip / 2
+	local g = b.add("Grip", "Block", v(0.12, grip, 0.19), at(0, gy, gz, -0.3), frameColor)
+	b.add(
+		"Mag",
+		"Block",
+		v(0.125, magOut, 0.2),
+		g.CFrame * CFrame.new(0, -grip / 2 - magOut / 2, 0.01),
+		DARK,
+		METAL
+	)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.2), at(0, -0.15, -0.07), frameColor)
+	b.add("Trigger", "Block", v(0.02, 0.08, 0.03), at(0, -0.11, -0.01), DARK, METAL)
+	b.add("RearSight", "Block", v(0.11, 0.04, 0.04), at(0, 0.205, len / 2 - 0.04), DARK, METAL, "irons")
+	b.add("FrontSight", "Block", v(0.03, 0.04, 0.03), at(0, 0.195, front + 0.04), DARK, METAL, "irons")
+	b.point("AimPoint", h, at(0, 0.215, len / 2 - 0.06))
+	b.point("Muzzle", h, at(0, 0.11, front - 0.05))
+	b.point("RightGrip", g, at(0, gy + 0.02, gz - 0.02))
+	b.point("LeftGrip", g, at(-0.05, gy - 0.03, gz - 0.05))
+	b.point("Mount_optic", slide, at(0, 0.185, len * 0.11))
+	b.point("Mount_irons", h, at(0, 0.185, len / 2 - 0.04))
+	b.point("Mount_tactical", frame, at(0, -0.1, front + 0.14))
+	if barrelGroup then
+		b.point("Mount_barrel", h, at(0, 0.11, front + 0.03))
+		b.point("Mount_muzzle", barrel, at(0, 0.11, front - 0.04))
+	end
+	return g
+end
+
+builders.p9c_ember = function(b: Builder)
+	handgun(b, 0.6, 0.34, 0.05, STEEL, POLY, "barrel")
+end
+
+builders.k45p_thorn = function(b: Builder)
+	local g = handgun(b, 0.82, 0.42, 0.04, STEEL, GREY, "barrel")
+	b.add("GripPanels", "Block", v(0.135, 0.3, 0.15), g.CFrame, WOOD, WOODEN)
+	b.add("Hammer", "Block", v(0.05, 0.06, 0.05), at(0, 0.15, 0.43, 0.4), DARK, METAL)
+	b.add("Bushing", "Cyl", v(0.09, 0.09, 0.02), at(0, 0.11, -0.41), STEEL, METAL)
+end
+
+builders.hn57_wisp = function(b: Builder)
+	local g = handgun(b, 0.78, 0.46, 0.06, GREY, OLIVE, "barrel")
+	b.add("GripTexture", "Block", v(0.125, 0.28, 0.16), g.CFrame, POLY)
+	b.add("TriggerGuardFront", "Block", v(0.11, 0.05, 0.08), at(0, -0.12, -0.2), OLIVE)
+end
+
+builders.kp18_kestrel = function(b: Builder)
+	local h = b.handle
+	local g = handgun(b, 0.66, 0.36, 0.05, STEEL, POLY, nil)
+	-- Long 20-round magazine well below the grip.
+	b.add(
+		"MagExtension",
+		"Block",
+		v(0.11, 0.3, 0.17),
+		g.CFrame * CFrame.new(0, -0.36 / 2 - 0.2, 0.01),
+		DARK,
+		METAL
+	)
+	b.add("Selector", "Block", v(0.02, 0.04, 0.08), at(-0.065, 0.0, 0.18), DARK, METAL)
+	b.add("StockLug", "Block", v(0.06, 0.08, 0.05), at(0, -0.12, 0.36), DARK, METAL)
+	b.point("Mount_muzzle", h, at(0, 0.11, -0.37))
+	b.point("Mount_stock", h, at(0, -0.1, 0.38))
+end
+
+builders.r357_lantern = function(b: Builder)
+	local h = b.handle
+	b.add("Frame", "Block", v(0.12, 0.2, 0.36), at(0, 0.04, 0.02), STEEL, METAL)
+	b.add("TopStrap", "Block", v(0.1, 0.05, 0.34), at(0, 0.165, 0), STEEL, METAL)
+	b.add("Cylinder", "Cyl", v(0.22, 0.22, 0.2), at(0, 0.06, -0.03), STEEL, METAL)
+	for i = 0, 2 do
+		b.add(
+			"CylinderFlute",
+			"Block",
+			v(0.23, 0.03, 0.12),
+			at(0, 0.06, -0.03) * CFrame.Angles(0, 0, i * math.pi / 3),
+			DARK,
+			METAL
+		)
+	end
+	b.add("Barrel", "Cyl", v(0.08, 0.08, 0.5), at(0, 0.12, -0.4), STEEL, METAL, "barrel")
+	b.add("BarrelLug", "Block", v(0.07, 0.07, 0.46), at(0, 0.06, -0.38), STEEL, METAL, "barrel")
+	b.add("BarrelRib", "Block", v(0.04, 0.03, 0.5), at(0, 0.17, -0.4), STEEL, METAL, "barrel")
+	b.add("Hammer", "Block", v(0.04, 0.09, 0.06), at(0, 0.18, 0.2, 0.4), DARK, METAL)
+	b.add("Grip", "Block", v(0.12, 0.36, 0.17), at(0, -0.2, 0.25, -0.35), WOOD, WOODEN, "pistolgrip")
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.2), at(0, -0.1, -0.02), STEEL, METAL)
+	b.add("Trigger", "Block", v(0.02, 0.08, 0.03), at(0, -0.05, 0.02), DARK, METAL)
+	b.add("FrontSight", "Block", v(0.025, 0.06, 0.06), at(0, 0.21, -0.6), DARK, METAL, "irons")
+	b.add("RearSight", "Block", v(0.08, 0.04, 0.05), at(0, 0.215, 0.13), DARK, METAL, "irons")
+	b.point("AimPoint", h, at(0, 0.235, 0.11))
+	b.point("Muzzle", h, at(0, 0.12, -0.67))
+	b.point("RightGrip", h, at(0, -0.18, 0.24)) -- on the frame: the grip may be swapped
+	b.point("LeftGrip", h, at(-0.05, -0.24, 0.2))
+	b.point("Mount_barrel", h, at(0, 0.12, -0.15))
+	b.point("Mount_irons", h, at(0, 0.19, 0.13))
+	b.point("Mount_pistolgrip", h, at(0, -0.06, 0.18))
+end
+
+builders.t9_hornet = function(b: Builder)
+	local h = b.handle
+	b.add("Receiver", "Block", v(0.16, 0.2, 0.95), at(0, 0.02, -0.05), STEEL, METAL)
+	b.add("Port", "Block", v(0.165, 0.07, 0.22), at(0, 0.04, -0.1), DARK, METAL)
+	local bolt = b.add("Bolt", "Block", v(0.17, 0.05, 0.12), at(0, 0.04, -0.08), STEEL, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	b.add("CockingTube", "Cyl", v(0.07, 0.07, 0.5), at(0, 0.08, -0.77), STEEL, METAL)
+	b.add("CockingHandle", "Block", v(0.08, 0.03, 0.03), at(-0.06, 0.08, -0.9), DARK, METAL)
+	local hg = b.add("Handguard", "Block", v(0.17, 0.15, 0.45), at(0, -0.03, -0.75), POLY, nil, "handguard")
+	b.add("Barrel", "Cyl", v(0.06, 0.06, 0.25), at(0, 0, -1.0), DARK, METAL)
+	b.add("TriLug", "Cyl", v(0.08, 0.08, 0.06), at(0, 0, -1.09), DARK, METAL)
+	curvedMag(b, -0.08, -0.3, 0.17, 3, 0.1, 0.12, 0.1, 0.15)
+	b.add("TriggerHousing", "Block", v(0.13, 0.1, 0.4), at(0, -0.13, 0.15), POLY)
+	local grip = b.add("Grip", "Block", v(0.12, 0.32, 0.17), at(0, -0.3, 0.28, -0.3), POLY)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.2), at(0, -0.24, 0.08), POLY)
+	b.add("Stock", "Block", v(0.15, 0.28, 0.74), at(0, -0.04, 0.8), POLY, nil, "stock")
+	b.add("ButtPad", "Block", v(0.16, 0.32, 0.05), at(0, -0.05, 1.19), RUBBER, nil, "stock")
+	-- Drum rear sight and a hooded front post on the cocking tube.
+	local aimY = 0.235
+	b.add("RearSightBase", "Block", v(0.09, 0.05, 0.1), at(0, 0.14, 0.3), DARK, METAL, "irons")
+	b.add("RearDrum", "CylX", v(0.1, 0.12, 0.12), at(0, 0.19, 0.3), DARK, METAL, "irons")
+	b.add("FrontSightBase", "Block", v(0.05, 0.06, 0.04), at(0, 0.14, -0.93), DARK, METAL, "irons")
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.17, 0.02),
+		at(0, (aimY + 0.17) / 2, -0.93),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FrontHoodL", "Block", v(0.015, 0.11, 0.04), at(-0.04, 0.2, -0.93), DARK, METAL, "irons")
+	b.add("FrontHoodR", "Block", v(0.015, 0.11, 0.04), at(0.04, 0.2, -0.93), DARK, METAL, "irons")
+	b.point("AimPoint", h, at(0, aimY, 0.28))
+	b.point("Muzzle", h, at(0, 0, -1.13))
+	b.point("RightGrip", grip, at(0, -0.29, 0.27))
+	b.point("LeftGrip", hg, at(0, -0.11, -0.75))
+	b.point("Mount_mount", h, at(0, 0.12, -0.02))
+	b.point("Mount_irons", h, at(0, 0.12, 0.3))
+	b.point("Mount_muzzle", h, at(0, 0, -1.12))
+	b.point("Mount_handguard", h, at(0, -0.03, -0.52))
+	b.point("Mount_stock", h, at(0, 0.02, 0.43))
+end
+
+builders.pp9_sable = function(b: Builder)
+	local h = b.handle
+	b.add("Receiver", "Block", v(0.16, 0.2, 0.75), at(0, 0.02, -0.05), STEEL, METAL)
+	b.add("TopCover", "Block", v(0.15, 0.06, 0.55), at(0, 0.14, 0.04), STEEL, METAL)
+	local bolt = b.add("ChargingHandle", "CylX", v(0.1, 0.04, 0.04), at(0.12, 0.06, -0.1), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	b.add("Dovetail", "Block", v(0.02, 0.06, 0.4), at(-0.09, 0.02, 0.05), DARK, METAL)
+	b.add("Barrel", "Cyl", v(0.065, 0.065, 0.35), at(0, 0, -0.6), STEEL, METAL)
+	local hg = b.add("Handguard", "Block", v(0.15, 0.12, 0.3), at(0, -0.05, -0.58), POLY)
+	b.add("FrontSightBase", "Block", v(0.06, 0.1, 0.06), at(0, 0.07, -0.72), STEEL, METAL)
+	curvedMag(b, -0.08, -0.22, 0.17, 2, 0.06, 0.1, 0.1, 0.15)
+	local grip = b.add("Grip", "Block", v(0.12, 0.32, 0.17), at(0, -0.27, 0.22, -0.3), POLY)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.2), at(0, -0.12, 0.02), STEEL, METAL)
+	-- Side-folding skeleton stock, shown open.
+	b.add("StockHinge", "Block", v(0.12, 0.1, 0.06), at(0, 0.0, 0.35), DARK, METAL, "stock")
+	b.add("StockTop", "Block", v(0.04, 0.04, 0.65), at(0, 0.03, 0.68), DARK, METAL, "stock")
+	b.add("StockLow", "Block", v(0.04, 0.04, 0.66), at(0, -0.13, 0.68, 0.1), DARK, METAL, "stock")
+	b.add("ButtPlate", "Block", v(0.14, 0.3, 0.05), at(0, -0.07, 1.02), RUBBER, nil, "stock")
+	local aimY = 0.2
+	b.add(
+		"RearSight",
+		"Block",
+		v(0.1, aimY - 0.12, 0.12),
+		at(0, (aimY + 0.12) / 2, -0.3),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.12, 0.02),
+		at(0, (aimY + 0.12) / 2, -0.72),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.point("AimPoint", h, at(0, aimY, 0.25))
+	b.point("Muzzle", h, at(0, 0, -0.79))
+	b.point("RightGrip", grip, at(0, -0.26, 0.21))
+	b.point("LeftGrip", hg, at(0, -0.12, -0.6))
+	b.point("Mount_mount", h, at(0, 0.17, 0.05))
+	b.point("Mount_irons", h, at(0, 0.12, -0.3))
+	b.point("Mount_muzzle", h, at(0, 0, -0.775))
+	b.point("Mount_stock", h, at(0, 0, 0.33))
+	b.point("Mount_tactical", hg, at(0, -0.11, -0.62))
+end
+
+builders.pdw57_gale = function(b: Builder)
+	local h = b.handle
+	b.add("Body", "Block", v(0.22, 0.26, 1.2), at(0, -0.03, 0.25), POLY)
+	b.add("Nose", "Block", v(0.18, 0.16, 0.15), at(0, 0, -0.42), POLY)
+	b.add("Barrel", "Cyl", v(0.06, 0.06, 0.12), at(0, 0, -0.54), DARK, METAL)
+	-- 50 rounds lying along the top, under the ring sight.
+	local mag = b.add("Mag", "Block", v(0.18, 0.07, 0.85), at(0, 0.135, 0.2), Color3.fromRGB(40, 44, 46))
+	mag.Transparency = 0.25
+	local fore = b.add("FingerLoop", "Block", v(0.14, 0.2, 0.12), at(0, -0.25, -0.2), POLY)
+	local grip = b.add("Grip", "Block", v(0.13, 0.3, 0.16), at(0, -0.3, 0.3, -0.25), POLY)
+	b.add("TriggerLoop", "Block", v(0.1, 0.04, 0.45), at(0, -0.37, 0.05), POLY)
+	b.add("Trigger", "Block", v(0.02, 0.08, 0.03), at(0, -0.22, 0.05), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "Block", v(0.04, 0.04, 0.08), at(0.12, 0.04, 0), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	b.add("ButtPad", "Block", v(0.2, 0.28, 0.04), at(0, -0.03, 0.87), RUBBER)
+	b.point("AimPoint", h, at(0, 0.29, 0.1)) -- the ring sight is a part (optic slot)
+	b.point("Muzzle", h, at(0, 0, -0.61))
+	b.point("RightGrip", grip, at(0, -0.29, 0.29))
+	b.point("LeftGrip", fore, at(0, -0.3, -0.2))
+	b.point("Mount_optic", h, at(0, 0.17, -0.1))
+	b.point("Mount_muzzle", h, at(0, 0, -0.6))
+	b.point("Mount_rail_left", h, at(-0.11, -0.03, -0.25) * CFrame.Angles(0, 0, math.pi))
+	b.point("Mount_rail_right", h, at(0.11, -0.03, -0.25))
+end
+
+-- Varnhold receivers: "74" (5.45), "47" (7.62, wood) and "12" (shotgun:
+-- box magazine, thick barrel, no gas tube slot, no factory muzzle device).
+local function vk(b: Builder, kind: string)
+	local h = b.handle
+	local wood = kind == "47"
+	local shotgun = kind == "12"
+	local furniture = if wood then WOOD else POLY
+	local furnMat = if wood then WOODEN else nil
+	local barrelEnd = if shotgun then -1.55 else -1.7
+	local bore = if shotgun then 0.1 else 0.07
+	local tubeGroup = if shotgun then nil else "gastube"
+	local aimY = 0.21
+	b.add("Receiver", "Block", v(0.17, 0.2, 1.0), at(0, -0.01, 0), STEEL, METAL)
+	b.add("DustCover", "Block", v(0.16, 0.07, 0.82), at(0, 0.125, 0.08), STEEL, METAL, "dustcover")
+	b.add("DustCoverRib", "Block", v(0.1, 0.02, 0.78), at(0, 0.165, 0.09), DARK, METAL, "dustcover")
+	b.add("Dovetail", "Block", v(0.02, 0.06, 0.4), at(-0.095, 0.0, 0.1), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "CylX", v(0.12, 0.04, 0.04), at(0.13, 0.04, 0.15), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	b.add("Selector", "Block", v(0.015, 0.05, 0.3), at(0.09, 0.02, 0.22), DARK, METAL)
+	b.add("RearSightBase", "Block", v(0.12, 0.06, 0.16), at(0, 0.12, -0.42), STEEL, METAL)
+	b.add(
+		"RearSight",
+		"Block",
+		v(0.1, aimY - 0.15, 0.12),
+		at(0, (aimY + 0.15) / 2, -0.42),
+		DARK,
+		METAL,
+		"irons"
+	)
+	local barrelLen = -0.5 - barrelEnd
+	b.add("Barrel", "Cyl", v(bore, bore, barrelLen), at(0, 0, -0.5 - barrelLen / 2), STEEL, METAL)
+	b.add("GasBlock", "Block", v(0.09, 0.16, 0.08), at(0, 0.06, -1.3), STEEL, METAL)
+	b.add("GasTube", "Cyl", v(0.07, 0.07, 0.78), at(0, 0.11, -0.9), STEEL, METAL, tubeGroup)
+	b.add("UpperGuard", "Block", v(0.12, 0.09, 0.4), at(0, 0.12, -0.72), furniture, furnMat, tubeGroup)
+	local hg =
+		b.add("Handguard", "Block", v(0.18, 0.16, 0.48), at(0, -0.03, -0.76), furniture, furnMat, "handguard")
+	b.add("FrontSightBase", "Block", v(0.08, 0.1, 0.08), at(0, 0.07, barrelEnd + 0.12), STEEL, METAL)
+	local fz = barrelEnd + 0.12
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.12, 0.02),
+		at(0, (aimY + 0.12) / 2, fz),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FrontEarL", "Block", v(0.015, 0.09, 0.04), at(-0.04, 0.16, fz), STEEL, METAL, "irons")
+	b.add("FrontEarR", "Block", v(0.015, 0.09, 0.04), at(0.04, 0.16, fz), STEEL, METAL, "irons")
+	local muzzleZ = barrelEnd - 0.01
+	if kind == "74" then
+		b.add("Brake", "Cyl", v(0.1, 0.1, 0.2), at(0, 0, barrelEnd - 0.1), STEEL, METAL, "muzzleDevice")
+		b.add(
+			"BrakePorts",
+			"Block",
+			v(0.105, 0.03, 0.08),
+			at(0, 0.03, barrelEnd - 0.13),
+			DARK,
+			nil,
+			"muzzleDevice"
+		)
+		muzzleZ = barrelEnd - 0.21
+	elseif kind == "47" then
+		b.add("Slant", "Cyl", v(0.09, 0.09, 0.12), at(0, 0, barrelEnd - 0.06), STEEL, METAL, "muzzleDevice")
+		b.add(
+			"SlantCut",
+			"Wedge",
+			v(0.09, 0.04, 0.06),
+			at(0, 0.02, barrelEnd - 0.12),
+			STEEL,
+			METAL,
+			"muzzleDevice"
+		)
+		muzzleZ = barrelEnd - 0.13
+	end
+	if shotgun then
+		b.add("Mag", "Block", v(0.15, 0.3, 0.32), at(0, -0.26, -0.3, 0.05), DARK, METAL)
+	else
+		curvedMag(b, -0.1, -0.3, 0.2, 3, 0.12, if wood then 0.2 else 0.12, 0.11, 0.2)
+	end
+	b.add("Grip", "Block", v(0.12, 0.34, 0.17), at(0, -0.28, 0.32, -0.32), POLY, nil, "pistolgrip")
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.22), at(0, -0.13, 0.12), STEEL, METAL)
+	b.add("Trigger", "Block", v(0.02, 0.08, 0.03), at(0, -0.1, 0.15), DARK, METAL)
+	local stock =
+		b.add("Stock", "Block", v(0.15, 0.26, 0.8), at(0, -0.1, 0.9, 0.1), furniture, furnMat, "stock")
+	b.add("StockComb", "Wedge", v(0.13, 0.06, 0.5), at(0, 0.06, 0.82, 0.1), furniture, furnMat, "stock")
+	b.add("ButtPlate", "Block", v(0.16, 0.3, 0.04), at(0, -0.14, 1.32, 0.1), STEEL, METAL, "stock")
+	b.point("AimPoint", h, at(0, aimY, 0.25))
+	b.point("Muzzle", h, at(0, 0, muzzleZ))
+	b.point("RightGrip", h, at(0, -0.28, 0.3)) -- on the receiver: the grip part may be swapped
+	b.point("LeftGrip", hg, at(0, -0.12, -0.8))
+	b.point("Mount_dustcover", h, at(0, 0.09, 0.49))
+	b.point("Mount_mount", h, at(0, 0.18, 0.05))
+	b.point("Mount_irons", h, at(0, 0.15, -0.42))
+	b.point("Mount_muzzle", h, at(0, 0, barrelEnd))
+	if not shotgun then
+		b.point("Mount_gastube", h, at(0, 0.11, -0.51))
+	end
+	b.point("Mount_handguard", h, at(0, -0.03, -0.52))
+	b.point("Mount_pistolgrip", h, at(0, -0.11, 0.3))
+	b.point("Mount_stock", h, at(0, -0.03, 0.5))
+	-- Child slots of the factory furniture (gone with it when swapped).
+	b.point("Mount_rail_bottom", hg, at(0, -0.11, -0.8))
+	b.point("Mount_buttpad", stock, at(0, -0.14, 1.34))
+end
+
+builders.vk74_stray = function(b: Builder)
+	vk(b, "74")
+end
+
+builders.vk47_bastion = function(b: Builder)
+	vk(b, "47")
+end
+
+builders.vs12_brute = function(b: Builder)
+	vk(b, "12")
+end
+
+builders.vs9_hush = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.25
+	b.add("Receiver", "Block", v(0.17, 0.2, 0.8), at(0, -0.01, 0.05), STEEL, METAL)
+	b.add("TopCover", "Block", v(0.16, 0.07, 0.62), at(0, 0.125, 0.12), STEEL, METAL)
+	b.add("Dovetail", "Block", v(0.02, 0.06, 0.35), at(-0.095, 0, 0.1), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "CylX", v(0.12, 0.04, 0.04), at(0.13, 0.04, 0.2), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	-- The fat integral suppressor runs from the receiver to the muzzle.
+	b.add("Can", "Cyl", v(0.19, 0.19, 1.05), at(0, 0, -0.88), DARK, METAL)
+	b.add("CanCap", "Cyl", v(0.17, 0.17, 0.03), at(0, 0, -1.41), STEEL, METAL)
+	local hg = b.add("Handguard", "Block", v(0.23, 0.21, 0.42), at(0, -0.02, -0.58), POLY, nil, "handguard")
+	b.add(
+		"RearSight",
+		"Block",
+		v(0.1, aimY - 0.09, 0.12),
+		at(0, (aimY + 0.09) / 2, -0.28),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FrontSightBase", "Block", v(0.05, 0.06, 0.06), at(0, 0.12, -1.3), DARK, METAL)
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.15, 0.02),
+		at(0, (aimY + 0.15) / 2, -1.3),
+		DARK,
+		METAL,
+		"irons"
+	)
+	curvedMag(b, -0.1, -0.2, 0.18, 2, 0.08, 0.06, 0.11, 0.17)
+	b.add("Grip", "Block", v(0.12, 0.34, 0.17), at(0, -0.28, 0.33, -0.32), POLY, nil, "pistolgrip")
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.22), at(0, -0.13, 0.13), STEEL, METAL)
+	b.add("StockTop", "Block", v(0.04, 0.05, 0.75), at(0, 0.02, 0.82), DARK, METAL, "stock")
+	b.add("StockLow", "Block", v(0.04, 0.05, 0.76), at(0, -0.155, 0.825, 0.12), DARK, METAL, "stock")
+	local pad = b.add("ButtPlate", "Block", v(0.14, 0.32, 0.05), at(0, -0.08, 1.21), RUBBER, nil, "stock")
+	b.point("AimPoint", h, at(0, aimY, 0.25))
+	b.point("Muzzle", h, at(0, 0, -1.43))
+	b.point("RightGrip", h, at(0, -0.28, 0.31))
+	b.point("LeftGrip", hg, at(0, -0.13, -0.6))
+	b.point("Mount_mount", h, at(0, 0.17, 0.1))
+	b.point("Mount_irons", h, at(0, 0.09, -0.28))
+	b.point("Mount_handguard", h, at(0, -0.02, -0.36))
+	b.point("Mount_pistolgrip", h, at(0, -0.11, 0.31))
+	b.point("Mount_stock", h, at(0, 0, 0.45))
+	b.point("Mount_rail_bottom", hg, at(0, -0.125, -0.6))
+	b.point("Mount_buttpad", pad, at(0, -0.08, 1.24))
+end
+
+builders.dg556_falke = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.22
+	b.add("Body", "Block", v(0.22, 0.26, 1.3), at(0, -0.05, 0.45), OLIVE)
+	b.add("Rail", "Block", v(0.1, 0.05, 1.2), at(0, 0.11, 0.3), DARK, METAL)
+	b.add("Port", "Block", v(0.225, 0.07, 0.2), at(0, 0.0, 0.6), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "Block", v(0.04, 0.04, 0.08), at(-0.12, 0.03, -0.05), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	local barrel = b.add("Barrel", "Cyl", v(0.075, 0.075, 0.95), at(0, 0, -0.675), DARK, METAL, "barrel")
+	b.add("BarrelCollar", "Cyl", v(0.12, 0.12, 0.12), at(0, 0, -0.26), STEEL, METAL, "barrel")
+	-- The magazine goes in behind the grip; a closed loop guards the trigger.
+	b.add("Mag", "Block", v(0.13, 0.42, 0.24), at(0, -0.36, 0.72, 0.12), DARK, METAL)
+	local grip = b.add("Grip", "Block", v(0.13, 0.34, 0.17), at(0, -0.3, 0.32, -0.25), OLIVE)
+	b.add("TriggerLoop", "Block", v(0.1, 0.04, 0.42), at(0, -0.45, 0.14), OLIVE)
+	b.add("LoopFront", "Block", v(0.08, 0.26, 0.05), at(0, -0.32, -0.06), OLIVE)
+	b.add("Trigger", "Block", v(0.02, 0.08, 0.03), at(0, -0.23, 0.16), DARK, METAL)
+	b.add("ButtPad", "Block", v(0.22, 0.3, 0.05), at(0, -0.06, 1.12), RUBBER)
+	b.add(
+		"RearSight",
+		"Block",
+		v(0.1, aimY - 0.135, 0.06),
+		at(0, (aimY + 0.135) / 2, 0.55),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add(
+		"FrontSight",
+		"Block",
+		v(0.03, aimY - 0.135, 0.04),
+		at(0, (aimY + 0.135) / 2, -0.25),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.point("AimPoint", h, at(0, aimY, 0.6))
+	b.point("Muzzle", h, at(0, 0, -1.17))
+	b.point("RightGrip", grip, at(0, -0.29, 0.31))
+	b.point("LeftGrip", h, at(0, -0.22, -0.12))
+	b.point("Mount_optic", h, at(0, 0.135, 0.2))
+	b.point("Mount_irons", h, at(0, 0.135, 0.55))
+	b.point("Mount_barrel", h, at(0, 0, -0.2))
+	b.point("Mount_rail_bottom", h, at(0, -0.18, -0.12))
+	b.point("Mount_rail_right", h, at(0.11, -0.05, -0.1))
+	b.point("Mount_muzzle", barrel, at(0, 0, -1.15))
+end
+
+builders.dw308_talon = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.27
+	b.add("Receiver", "Block", v(0.16, 0.2, 1.05), at(0, 0, -0.075), STEEL, METAL)
+	b.add("Port", "Block", v(0.165, 0.07, 0.24), at(0, 0.03, -0.15), DARK, METAL)
+	local bolt = b.add("Bolt", "Block", v(0.17, 0.05, 0.12), at(0, 0.03, -0.12), STEEL, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	b.add("CockingTube", "Cyl", v(0.08, 0.08, 0.85), at(0, 0.11, -1.02), STEEL, METAL)
+	b.add("CockingHandle", "Block", v(0.08, 0.03, 0.03), at(-0.07, 0.11, -1.2), DARK, METAL)
+	local hg = b.add("Handguard", "Block", v(0.22, 0.2, 0.62), at(0, -0.01, -0.92), POLY, nil, "handguard")
+	b.add("Barrel", "Cyl", v(0.075, 0.075, 1.3), at(0, -0.01, -1.25), DARK, METAL)
+	b.add("FlashHider", "Cyl", v(0.1, 0.1, 0.18), at(0, -0.01, -1.99), DARK, METAL, "muzzleDevice")
+	b.add("Mag", "Block", v(0.13, 0.46, 0.22), at(0, -0.32, -0.3, 0.08), DARK, METAL)
+	b.add("Grip", "Block", v(0.13, 0.34, 0.17), at(0, -0.3, 0.32, -0.3), POLY, nil, "pistolgrip")
+	b.add("TriggerHousing", "Block", v(0.14, 0.1, 0.4), at(0, -0.14, 0.2), POLY, nil, "pistolgrip")
+	local stock = b.add("Stock", "Block", v(0.16, 0.28, 0.85), at(0, -0.05, 0.88), POLY, nil, "stock")
+	b.add("ButtPad", "Block", v(0.17, 0.3, 0.05), at(0, -0.05, 1.33), RUBBER, nil, "stock")
+	-- Drum rear sight on the receiver, hooded post on the cocking tube.
+	b.add("RearSightBase", "Block", v(0.1, 0.06, 0.12), at(0, 0.13, 0.35), DARK, METAL, "irons")
+	b.add("RearDrum", "CylX", v(0.1, 0.13, 0.13), at(0, 0.205, 0.35), DARK, METAL, "irons")
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.15, 0.02),
+		at(0, (aimY + 0.15) / 2, -1.45),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FrontHoodL", "Block", v(0.015, 0.14, 0.04), at(-0.045, 0.21, -1.45), DARK, METAL, "irons")
+	b.add("FrontHoodR", "Block", v(0.015, 0.14, 0.04), at(0.045, 0.21, -1.45), DARK, METAL, "irons")
+	b.point("AimPoint", h, at(0, aimY, 0.3))
+	b.point("Muzzle", h, at(0, -0.01, -2.09))
+	b.point("RightGrip", h, at(0, -0.3, 0.3))
+	b.point("LeftGrip", hg, at(0, -0.11, -0.92))
+	b.point("Mount_optic", h, at(0, 0.1, -0.1))
+	b.point("Mount_irons", h, at(0, 0.1, 0.35))
+	b.point("Mount_muzzle", h, at(0, -0.01, -1.9))
+	b.point("Mount_handguard", h, at(0, -0.01, -0.6))
+	b.point("Mount_pistolgrip", h, at(0, -0.1, 0.3))
+	b.point("Mount_stock", h, at(0, 0, 0.45))
+	b.point("Mount_rail_bottom", hg, at(0, -0.11, -1.0))
+	b.point("Mount_buttpad", stock, at(0, -0.05, 1.36))
+end
+
+builders.vd54_steppe = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.22
+	b.add("Receiver", "Block", v(0.17, 0.2, 1.0), at(0, -0.01, 0), STEEL, METAL)
+	b.add("DustCover", "Block", v(0.16, 0.07, 0.82), at(0, 0.125, 0.08), STEEL, METAL)
+	b.add("Dovetail", "Block", v(0.02, 0.06, 0.4), at(-0.095, 0, 0.1), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "CylX", v(0.12, 0.04, 0.04), at(0.13, 0.04, 0.15), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	b.add("RearSightBase", "Block", v(0.12, 0.06, 0.16), at(0, 0.12, -0.42), STEEL, METAL)
+	b.add(
+		"RearSight",
+		"Block",
+		v(0.1, aimY - 0.15, 0.12),
+		at(0, (aimY + 0.15) / 2, -0.42),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("Barrel", "Cyl", v(0.07, 0.07, 1.85), at(0, 0, -1.425), STEEL, METAL)
+	b.add("GasTube", "Cyl", v(0.07, 0.07, 0.62), at(0, 0.11, -0.82), STEEL, METAL)
+	b.add("GasBlock", "Block", v(0.09, 0.15, 0.08), at(0, 0.06, -1.15), STEEL, METAL)
+	local hg = b.add("Handguard", "Block", v(0.19, 0.24, 0.6), at(0, 0.03, -0.82), WOOD, WOODEN, "handguard")
+	b.add("FrontSightBase", "Block", v(0.07, 0.1, 0.08), at(0, 0.07, -2.15), STEEL, METAL)
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.12, 0.02),
+		at(0, (aimY + 0.12) / 2, -2.15),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FlashHider", "Cyl", v(0.09, 0.09, 0.25), at(0, 0, -2.475), STEEL, METAL, "muzzleDevice")
+	curvedMag(b, -0.1, -0.25, 0.15, 2, 0.08, 0.08, 0.12, 0.22)
+	-- Thumbhole skeleton stock: the grip is its front leg.
+	local grip = b.add("Grip", "Block", v(0.12, 0.32, 0.16), at(0, -0.27, 0.4, -0.25), WOOD, WOODEN)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.22), at(0, -0.13, 0.17), STEEL, METAL)
+	b.add("StockComb", "Block", v(0.12, 0.1, 0.75), at(0, 0.05, 0.88), WOOD, WOODEN, "stock")
+	b.add("StockLow", "Block", v(0.12, 0.08, 0.75), at(0, -0.38, 0.85), WOOD, WOODEN, "stock")
+	b.add("Butt", "Block", v(0.14, 0.5, 0.1), at(0, -0.14, 1.25), WOOD, WOODEN, "stock")
+	local pad = b.add("ButtPad", "Block", v(0.15, 0.52, 0.04), at(0, -0.14, 1.32), RUBBER, nil, "stock")
+	b.point("AimPoint", h, at(0, aimY, 0.25))
+	b.point("Muzzle", h, at(0, 0, -2.61))
+	b.point("RightGrip", grip, at(0, -0.26, 0.39))
+	b.point("LeftGrip", hg, at(0, -0.1, -0.85))
+	b.point("Mount_mount", h, at(0, 0.18, 0.05))
+	b.point("Mount_irons", h, at(0, 0.15, -0.42))
+	b.point("Mount_muzzle", h, at(0, 0, -2.35))
+	b.point("Mount_handguard", h, at(0, 0.03, -0.52))
+	b.point("Mount_stock", h, at(0, 0, 0.5))
+	b.point("Mount_rail_bottom", hg, at(0, -0.1, -0.85))
+	b.point("Mount_buttpad", pad, at(0, -0.14, 1.34))
+end
+
+builders.vm91_ploughman = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.2
+	b.add("Receiver", "Cyl", v(0.14, 0.14, 0.7), at(0, 0.03, 0.05), STEEL, METAL)
+	b.add("Barrel", "Cyl", v(0.08, 0.08, 2.0), at(0, 0.03, -1.3), STEEL, METAL)
+	b.add("MagBox", "Block", v(0.12, 0.14, 0.3), at(0, -0.22, -0.05), STEEL, METAL)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.2), at(0, -0.24, 0.2), STEEL, METAL)
+	b.add("Trigger", "Block", v(0.02, 0.08, 0.03), at(0, -0.2, 0.22), DARK, METAL)
+	local boltBody = b.add("BoltBody", "Cyl", v(0.1, 0.1, 0.15), at(0, 0.03, 0.45), STEEL, METAL)
+	boltBody:SetAttribute("Move", "Bolt")
+	local bolt = b.add("BoltHandle", "CylX", v(0.2, 0.035, 0.035), at(0.12, 0.03, 0.3), STEEL, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	local knob = b.add("BoltKnob", "Ball", v(0.07, 0.07, 0.07), at(0.23, 0.03, 0.3), STEEL, METAL)
+	knob:SetAttribute("Move", "Bolt")
+	-- The full-length wooden stock (forend, bands and butt) is the stock slot.
+	b.add("Forend", "Block", v(0.17, 0.16, 1.6), at(0, -0.04, -1.0), WOOD, WOODEN, "stock")
+	b.add("UpperGuard", "Block", v(0.12, 0.05, 0.5), at(0, 0.09, -0.65), WOOD, WOODEN, "stock")
+	b.add("Bed", "Block", v(0.16, 0.2, 0.4), at(0, -0.08, 0.15), WOOD, WOODEN, "stock")
+	b.add("Wrist", "Block", v(0.14, 0.16, 0.4), at(0, -0.12, 0.5, 0.25), WOOD, WOODEN, "stock")
+	b.add("Butt", "Block", v(0.16, 0.36, 0.65), at(0, -0.22, 0.95, 0.12), WOOD, WOODEN, "stock")
+	local plate =
+		b.add("ButtPlate", "Block", v(0.17, 0.38, 0.04), at(0, -0.26, 1.28, 0.12), STEEL, METAL, "stock")
+	b.add("BandFront", "Block", v(0.19, 0.2, 0.04), at(0, -0.01, -1.6), STEEL, METAL, "stock")
+	b.add("BandRear", "Block", v(0.19, 0.2, 0.04), at(0, -0.01, -0.95), STEEL, METAL, "stock")
+	b.add("RearSightBase", "Block", v(0.1, 0.06, 0.18), at(0, 0.09, -0.4), STEEL, METAL)
+	b.add(
+		"RearLeaf",
+		"Block",
+		v(0.08, aimY - 0.12, 0.05),
+		at(0, (aimY + 0.12) / 2, -0.4),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.07, 0.02),
+		at(0, (aimY + 0.07) / 2, -2.22),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FrontHoodL", "Block", v(0.015, 0.12, 0.05), at(-0.04, 0.14, -2.22), STEEL, METAL, "irons")
+	b.add("FrontHoodR", "Block", v(0.015, 0.12, 0.05), at(0.04, 0.14, -2.22), STEEL, METAL, "irons")
+	b.point("AimPoint", h, at(0, aimY, 0.25))
+	b.point("Muzzle", h, at(0, 0.03, -2.32))
+	b.point("RightGrip", h, at(0, -0.18, 0.48))
+	b.point("LeftGrip", h, at(0, -0.12, -0.9))
+	b.point("Mount_stock", h, at(0, -0.05, 0.4))
+	b.point("Mount_irons", h, at(0, 0.12, -0.4))
+	b.point("Mount_mount", h, at(0, 0.11, 0.0))
+	b.point("Mount_muzzle", h, at(0, 0.03, -2.3))
+	b.point("Mount_buttpad", plate, at(0, -0.26, 1.3))
+end
+
+builders.hn308_vantage = function(b: Builder)
+	local h = b.handle
+	b.add("Receiver", "Cyl", v(0.16, 0.16, 0.85), at(0, 0.03, 0), STEEL, METAL)
+	b.add("Rail", "Block", v(0.1, 0.04, 0.9), at(0, 0.13, -0.05), DARK, METAL)
+	local barrel = b.add("Barrel", "Cyl", v(0.11, 0.11, 1.0), at(0, 0.03, -0.92), DARK, METAL, "barrel")
+	b.add("BarrelTaper", "Cyl", v(0.085, 0.085, 0.85), at(0, 0.03, -1.845), DARK, METAL, "barrel")
+	b.add("Mag", "Block", v(0.12, 0.16, 0.26), at(0, -0.26, -0.05), DARK, METAL)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.22), at(0, -0.25, 0.2), DARK, METAL)
+	local bolt = b.add("BoltHandle", "CylX", v(0.22, 0.04, 0.04), at(0.15, 0.03, 0.3), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	local knob = b.add("BoltKnob", "Ball", v(0.08, 0.08, 0.08), at(0.27, 0.0, 0.3), DARK, METAL)
+	knob:SetAttribute("Move", "Bolt")
+	-- Hunting stock: forend, grip and butt in one piece.
+	b.add("Forend", "Block", v(0.18, 0.18, 1.0), at(0, -0.1, -0.75), OLIVE, nil, "stock")
+	b.add("Bed", "Block", v(0.18, 0.2, 0.9), at(0, -0.1, 0.05), OLIVE, nil, "stock")
+	b.add("Grip", "Block", v(0.13, 0.32, 0.17), at(0, -0.33, 0.4, -0.3), OLIVE, nil, "stock")
+	b.add("Butt", "Block", v(0.17, 0.4, 0.8), at(0, -0.14, 1.05), OLIVE, nil, "stock")
+	b.add("Cheek", "Block", v(0.12, 0.08, 0.5), at(0, 0.1, 1.0), OLIVE, nil, "stock")
+	local pad = b.add("ButtPad", "Block", v(0.18, 0.42, 0.05), at(0, -0.14, 1.47), RUBBER, nil, "stock")
+	b.point("AimPoint", h, at(0, 0.32, 0.3)) -- no irons: over the optic rail
+	b.point("Muzzle", h, at(0, 0.03, -2.29))
+	b.point("RightGrip", h, at(0, -0.31, 0.38))
+	b.point("LeftGrip", h, at(0, -0.2, -0.6))
+	b.point("Mount_optic", h, at(0, 0.15, -0.05))
+	b.point("Mount_barrel", h, at(0, 0.03, -0.42))
+	b.point("Mount_stock", h, at(0, -0.02, 0.43))
+	b.point("Mount_tactical", h, at(0.1, -0.1, -0.9))
+	b.point("Mount_muzzle", barrel, at(0, 0.03, -2.27))
+	b.point("Mount_buttpad", pad, at(0, -0.14, 1.5))
+end
+
+builders.b20_coach = function(b: Builder)
+	local h = b.handle
+	b.add("Action", "Block", v(0.22, 0.2, 0.32), at(0, 0, 0.06), STEEL, METAL)
+	b.add("TopLever", "Block", v(0.04, 0.02, 0.1), at(0.02, 0.11, 0.18), DARK, METAL)
+	b.add("BarrelL", "Cyl", v(0.1, 0.1, 1.5), at(-0.05, 0.03, -0.85), DARK, METAL, "barrel")
+	b.add("BarrelR", "Cyl", v(0.1, 0.1, 1.5), at(0.05, 0.03, -0.85), DARK, METAL, "barrel")
+	b.add("Rib", "Block", v(0.04, 0.03, 1.5), at(0, 0.09, -0.85), DARK, METAL, "barrel")
+	b.add(
+		"Bead",
+		"Ball",
+		v(0.03, 0.03, 0.03),
+		at(0, 0.12, -1.57),
+		Color3.fromRGB(200, 196, 180),
+		METAL,
+		"barrel"
+	)
+	local fore = b.add("Forend", "Block", v(0.16, 0.1, 0.55), at(0, -0.07, -0.45), WOOD, WOODEN)
+	b.add("HammerL", "Block", v(0.03, 0.08, 0.05), at(-0.05, 0.12, 0.2, 0.4), DARK, METAL)
+	b.add("HammerR", "Block", v(0.03, 0.08, 0.05), at(0.05, 0.12, 0.2, 0.4), DARK, METAL)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.24), at(0, -0.14, 0.12), DARK, METAL)
+	b.add("Triggers", "Block", v(0.02, 0.08, 0.06), at(0, -0.1, 0.12), DARK, METAL)
+	b.add("Wrist", "Block", v(0.14, 0.17, 0.45), at(0, -0.1, 0.42, 0.3), WOOD, WOODEN, "stock")
+	b.add("Butt", "Block", v(0.16, 0.36, 0.7), at(0, -0.2, 0.95, 0.12), WOOD, WOODEN, "stock")
+	b.add("ButtPad", "Block", v(0.17, 0.38, 0.05), at(0, -0.24, 1.32, 0.12), RUBBER, nil, "stock")
+	b.point("AimPoint", h, at(0, 0.13, 0.25))
+	b.point("Muzzle", h, at(0, 0.03, -1.62))
+	b.point("RightGrip", h, at(0, -0.2, 0.42))
+	b.point("LeftGrip", fore, at(0, -0.12, -0.45))
+	b.point("Mount_barrel", h, at(0, 0.03, -0.1))
+	b.point("Mount_stock", h, at(0, -0.03, 0.22))
+end
+
+builders.lmg556_anvil = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.3
+	b.add("Receiver", "Block", v(0.2, 0.28, 1.0), at(0, 0, 0), STEEL, METAL)
+	b.add("FeedCover", "Block", v(0.19, 0.06, 0.55), at(0, 0.17, 0.15), DARK, METAL)
+	b.add("CoverRail", "Block", v(0.1, 0.04, 0.45), at(0, 0.22, 0.12), DARK, METAL)
+	b.add("FeedTray", "Block", v(0.06, 0.1, 0.12), at(-0.13, 0.08, -0.1), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "Block", v(0.06, 0.04, 0.1), at(0.12, 0.04, -0.3), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	local barrel = b.add("Barrel", "Cyl", v(0.09, 0.09, 1.6), at(0, 0, -1.3), DARK, METAL, "barrel")
+	b.add("FlashHider", "Cyl", v(0.11, 0.11, 0.16), at(0, 0, -2.18), DARK, METAL, "barrel")
+	b.add("CarryHandle", "Block", v(0.05, 0.05, 0.35), at(0, 0.2, -0.7), POLY, nil, "barrel")
+	b.add("CarryPostF", "Block", v(0.04, 0.15, 0.04), at(0, 0.12, -0.85), DARK, METAL, "barrel")
+	b.add("CarryPostR", "Block", v(0.04, 0.15, 0.04), at(0, 0.12, -0.55), DARK, METAL, "barrel")
+	b.add("FrontSightBase", "Block", v(0.06, 0.22, 0.06), at(0, 0.12, -1.75), DARK, METAL, "barrel")
+	b.add("GasTube", "Cyl", v(0.06, 0.06, 0.9), at(0, -0.09, -1.0), DARK, METAL)
+	b.add("GasBlock", "Block", v(0.08, 0.14, 0.08), at(0, -0.05, -1.45), DARK, METAL)
+	local hg = b.add("Handguard", "Block", v(0.2, 0.14, 0.5), at(0, -0.1, -0.78), POLY, nil, "handguard")
+	b.add("HeatShield", "Block", v(0.16, 0.04, 0.5), at(0, 0.08, -0.78), DARK, METAL, "handguard")
+	-- Bipod folded forward under the gas block.
+	b.add("BipodClamp", "Block", v(0.1, 0.06, 0.08), at(0, -0.15, -1.45), DARK, METAL, "bipod")
+	b.add("BipodLegL", "Block", v(0.03, 0.03, 0.6), at(-0.05, -0.17, -1.77), DARK, METAL, "bipod")
+	b.add("BipodLegR", "Block", v(0.03, 0.03, 0.6), at(0.05, -0.17, -1.77), DARK, METAL, "bipod")
+	b.add("BoxMag", "Block", v(0.24, 0.36, 0.34), at(-0.04, -0.33, -0.15), OLIVE)
+	local grip = b.add("Grip", "Block", v(0.13, 0.34, 0.17), at(0, -0.3, 0.35, -0.3), POLY)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.22), at(0, -0.17, 0.17), DARK, METAL)
+	local stock = b.add("Stock", "Block", v(0.16, 0.3, 0.75), at(0, -0.05, 0.88), POLY, nil, "stock")
+	b.add("ButtPad", "Block", v(0.17, 0.32, 0.05), at(0, -0.05, 1.28), RUBBER, nil, "stock")
+	b.add("RearSight", "Block", v(0.1, aimY - 0.2, 0.06), at(0, (aimY + 0.2) / 2, 0.4), DARK, METAL, "irons")
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.23, 0.02),
+		at(0, (aimY + 0.23) / 2, -1.75),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.point("AimPoint", h, at(0, aimY, 0.35))
+	b.point("Muzzle", h, at(0, 0, -2.28))
+	b.point("RightGrip", grip, at(0, -0.29, 0.34))
+	b.point("LeftGrip", hg, at(0, -0.17, -0.8))
+	b.point("Mount_optic", h, at(0, 0.24, 0.1))
+	b.point("Mount_irons", h, at(0, 0.2, 0.4))
+	b.point("Mount_barrel", h, at(0, 0, -0.5))
+	b.point("Mount_handguard", h, at(0, -0.03, -0.52))
+	b.point("Mount_stock", h, at(0, 0, 0.5))
+	b.point("Mount_bipod", h, at(0, -0.12, -1.45))
+	b.point("Mount_muzzle", barrel, at(0, 0, -2.26))
+	b.point("Mount_rail_bottom", hg, at(0, -0.17, -0.9))
+	b.point("Mount_buttpad", stock, at(0, -0.05, 1.31))
+end
+
+builders.vp54_thresher = function(b: Builder)
+	local h = b.handle
+	local aimY = 0.25
+	b.add("Receiver", "Block", v(0.18, 0.24, 1.0), at(0, 0, -0.05), STEEL, METAL)
+	b.add("FeedCover", "Block", v(0.17, 0.05, 0.7), at(0, 0.145, 0.05), DARK, METAL)
+	b.add("Dovetail", "Block", v(0.02, 0.06, 0.35), at(-0.1, 0, 0.1), DARK, METAL)
+	local bolt = b.add("ChargingHandle", "Block", v(0.06, 0.04, 0.1), at(0.12, -0.02, -0.35), DARK, METAL)
+	bolt:SetAttribute("Move", "Bolt")
+	local barrel = b.add("Barrel", "Cyl", v(0.09, 0.09, 1.7), at(0, 0.02, -1.4), DARK, METAL, "barrel")
+	b.add("CarryHandle", "Block", v(0.04, 0.04, 0.3), at(0, 0.17, -0.75), POLY, nil, "barrel")
+	b.add("CarryPost", "Block", v(0.04, 0.12, 0.04), at(0, 0.1, -0.75), DARK, METAL, "barrel")
+	b.add("GasCylinder", "Cyl", v(0.07, 0.07, 1.1), at(0, -0.08, -1.15), DARK, METAL, "barrel")
+	b.add("GasBlock", "Block", v(0.08, 0.16, 0.08), at(0, -0.03, -1.7), DARK, METAL, "barrel")
+	b.add("FrontSightBase", "Block", v(0.06, 0.14, 0.06), at(0, 0.11, -2.1), DARK, METAL, "barrel")
+	b.add("FlashHider", "Cyl", v(0.11, 0.11, 0.2), at(0, 0.02, -2.35), DARK, METAL, "muzzleDevice")
+	b.add("BipodClamp", "Block", v(0.1, 0.06, 0.08), at(0, -0.15, -1.7), DARK, METAL, "bipod")
+	b.add("BipodLegL", "Block", v(0.03, 0.03, 0.6), at(-0.05, -0.17, -2.02), DARK, METAL, "bipod")
+	b.add("BipodLegR", "Block", v(0.03, 0.03, 0.6), at(0.05, -0.17, -2.02), DARK, METAL, "bipod")
+	b.add("BeltBox", "Block", v(0.2, 0.3, 0.32), at(0.04, -0.3, -0.2), OLIVE)
+	local grip = b.add("Grip", "Block", v(0.13, 0.34, 0.17), at(0, -0.29, 0.33, -0.3), POLY)
+	b.add("TriggerGuard", "Block", v(0.03, 0.03, 0.22), at(0, -0.15, 0.15), DARK, METAL)
+	b.add("StockTop", "Block", v(0.05, 0.06, 0.8), at(0, 0.02, 0.85), DARK, METAL, "stock")
+	b.add("StockLow", "Block", v(0.05, 0.06, 0.82), at(0, -0.2, 0.85, 0.2), DARK, METAL, "stock")
+	local pad = b.add("ButtPlate", "Block", v(0.15, 0.38, 0.06), at(0, -0.12, 1.27), RUBBER, nil, "stock")
+	b.add(
+		"RearSight",
+		"Block",
+		v(0.1, aimY - 0.17, 0.12),
+		at(0, (aimY + 0.17) / 2, -0.45),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add(
+		"FrontPost",
+		"Block",
+		v(0.02, aimY - 0.18, 0.02),
+		at(0, (aimY + 0.18) / 2, -2.1),
+		DARK,
+		METAL,
+		"irons"
+	)
+	b.add("FrontHoodL", "Block", v(0.015, 0.1, 0.04), at(-0.04, 0.21, -2.1), DARK, METAL, "irons")
+	b.add("FrontHoodR", "Block", v(0.015, 0.1, 0.04), at(0.04, 0.21, -2.1), DARK, METAL, "irons")
+	b.point("AimPoint", h, at(0, aimY, 0.3))
+	b.point("Muzzle", h, at(0, 0.02, -2.46))
+	b.point("RightGrip", grip, at(0, -0.28, 0.32))
+	b.point("LeftGrip", h, at(0, -0.14, -0.65))
+	b.point("Mount_mount", h, at(0, 0.17, 0.05))
+	b.point("Mount_irons", h, at(0, 0.17, -0.45))
+	b.point("Mount_barrel", h, at(0, 0.02, -0.55))
+	b.point("Mount_stock", h, at(0, 0, 0.45))
+	b.point("Mount_bipod", h, at(0, -0.12, -1.7))
+	b.point("Mount_muzzle", barrel, at(0, 0.02, -2.25))
+	b.point("Mount_buttpad", pad, at(0, -0.12, 1.3))
+end
+
 -- Anything unknown gets a plain carbine shape.
 local function generic(b: Builder)
 	rifle(b, false)
@@ -463,6 +1273,15 @@ local function hasTag(def: Types.ModDef, tag: string): boolean
 	return def.tags ~= nil and table.find(def.tags, tag) ~= nil
 end
 
+local function hasChild(def: Types.ModDef, name: string): boolean
+	for _, s in def.slots or {} do
+		if s.name == name then
+			return true
+		end
+	end
+	return false
+end
+
 -- Where a child slot sits on a fallback part (relative to the part's mount),
 -- for shapes that don't place Mount_<child> themselves.
 local function childOffset(def: Types.ModDef, name: string, len: number): CFrame
@@ -489,11 +1308,27 @@ local function childOffset(def: Types.ModDef, name: string, len: number): CFrame
 		return at(0, if (def.magnification or 1) > 2 then 0.26 else 0.2, 0)
 	elseif name == "optic" then
 		return at(0, 0.12, 0)
+	elseif name == "mlok_bottom" then
+		return at(0, -0.12, -len * 0.45)
+	elseif name == "mlok_left" then
+		return at(-0.12, 0, -len * 0.6) * CFrame.Angles(0, 0, math.pi)
+	elseif name == "mlok_right" then
+		return at(0.12, 0, -len * 0.6)
+	elseif name == "bipod" then
+		return at(0, -0.12, -len * 0.85)
+	elseif name == "rail" then
+		return at(0, -0.04, 0)
+	elseif name == "pistolgrip" then
+		return at(0, -0.14, -0.2)
+	elseif name == "stock" then
+		-- Stock adapters: the stock goes on behind them.
+		return at(0, 0, 0.12)
 	end
 	return CFrame.identity
 end
 
-local function fallbackPart(b: Builder, def: Types.ModDef, mount: CFrame)
+-- `slotName` is the slot the part sits in ("mlok_left", "stock", ...).
+local function fallbackPart(b: Builder, def: Types.ModDef, mount: CFrame, slotName: string)
 	local function add(
 		name: string,
 		shape: Shape,
@@ -595,7 +1430,11 @@ local function fallbackPart(b: Builder, def: Types.ModDef, mount: CFrame)
 		end
 		point("RightGrip", g, at(0, -0.16, 0.05))
 	elseif slot == "stock" then
-		if isHeavyStock(def) then
+		if hasChild(def, "stock") then
+			-- Stock adapter: a short block and tube that carry another stock.
+			add("StockAdapter", "Block", v(0.14, 0.16, 0.12), at(0, 0, 0.06), DARK, METAL)
+			add("AdapterTube", "Cyl", v(0.11, 0.11, 0.45), at(0, 0.01, 0.3), DARK, METAL)
+		elseif isHeavyStock(def) then
 			add("HeavyStock", "Block", v(0.18, 0.38, 0.8), at(0, -0.07, 0.42), POLY)
 			add("HeavyStockPad", "Block", v(0.19, 0.42, 0.06), at(0, -0.08, 0.84), RUBBER)
 		elseif def.slots == nil then
@@ -657,6 +1496,51 @@ local function fallbackPart(b: Builder, def: Types.ModDef, mount: CFrame)
 			lens.Transparency = 0.3
 			point("Light", body, at(0.06, 0, -0.2))
 		end
+	elseif slot == "dustcover" then
+		-- Receiver cover, from the rear of the receiver forward.
+		local dlen = def.length or 0.82
+		add("DustCover", "Block", v(0.16, 0.07, dlen), at(0, 0.035, -dlen / 2), STEEL, METAL)
+		if hasChild(def, "rail_top") then
+			local rail =
+				add("CoverRail", "Block", v(0.1, 0.05, dlen * 0.8), at(0, 0.095, -dlen * 0.45), DARK, METAL)
+			point("Mount_rail_top", rail, at(0, 0.12, -dlen * 0.45))
+		else
+			add("CoverRib", "Block", v(0.1, 0.02, dlen * 0.95), at(0, 0.075, -dlen / 2), DARK, METAL)
+		end
+	elseif slot == "gastube" then
+		-- Tube over the barrel with the upper guard on its rear half.
+		local glen = def.length or 0.78
+		add("GasTube", "Cyl", v(0.07, 0.07, glen), at(0, 0, -glen / 2), STEEL, METAL)
+		if hasChild(def, "rail_top") then
+			local rail =
+				add("TubeRail", "Block", v(0.12, 0.07, glen * 0.6), at(0, 0.03, -glen * 0.3), DARK, METAL)
+			point("Mount_rail_top", rail, at(0, 0.065, -glen * 0.3))
+		else
+			add("UpperGuard", "Block", v(0.12, 0.09, glen * 0.5), at(0, 0.01, -glen * 0.25), POLY)
+		end
+	elseif slot == "bipod" then
+		-- Clamp with both legs folded forward.
+		add("BipodClamp", "Block", v(0.1, 0.06, 0.08), at(0, -0.03, 0), DARK, METAL)
+		add("BipodLegL", "Block", v(0.03, 0.03, 0.55), at(-0.045, -0.06, -0.29), DARK, METAL)
+		add("BipodLegR", "Block", v(0.03, 0.03, 0.55), at(0.045, -0.06, -0.29), DARK, METAL)
+		add("BipodFeet", "Block", v(0.12, 0.03, 0.04), at(0, -0.06, -0.56), RUBBER)
+	elseif slot == "rail_seg" then
+		-- Short rail panel on a handguard face; Mount_rail sits on its outer
+		-- face, in the mount's own frame (side slots point out along +X).
+		local rlen = def.length or 0.25
+		local side = string.find(slotName, "left", 1, true) ~= nil
+			or string.find(slotName, "right", 1, true) ~= nil
+		local top = string.find(slotName, "top", 1, true) ~= nil
+		if side then
+			local panel = add("RailPanel", "Block", v(0.04, 0.08, rlen), at(0.02, 0, 0), DARK, METAL)
+			point("Mount_rail", panel, at(0.04, 0, 0))
+		elseif top then
+			local panel = add("RailPanel", "Block", v(0.08, 0.04, rlen), at(0, 0.02, 0), DARK, METAL)
+			point("Mount_rail", panel, at(0, 0.04, 0))
+		else
+			local panel = add("RailPanel", "Block", v(0.08, 0.04, rlen), at(0, -0.02, 0), DARK, METAL)
+			point("Mount_rail", panel, at(0, -0.04, 0))
+		end
 	else
 		add("Part", "Block", v(0.1, 0.1, 0.1), CFrame.identity, DARK, METAL)
 	end
@@ -707,6 +1591,7 @@ local IRON_PARTS: { [string]: boolean } = { SightFront = true, SightRear = true 
 -- Factory parts the weapon art leaves out, drawn like any fitted part.
 local FACTORY_NOT_IN_ART: { [string]: boolean } = {
 	optic_ridge_6x = true, -- the B-338 model has no scope
+	optic_gale_ring = true, -- the PDW-57 ring sight is drawn as a part
 }
 
 function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
@@ -852,7 +1737,7 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 			sub = Instance.new("Model")
 			local sb = builder(sub, Vector3.new(0.05, 0.05, 0.05))
 			sb.handle.CFrame = mount.WorldCFrame
-			fallbackPart(sb, def, mount.WorldCFrame)
+			fallbackPart(sb, def, mount.WorldCFrame, e.slot.name)
 		end
 		sub.Name = `Part_{(string.gsub(e.path, "/", "_"))}`
 		sub:SetAttribute("Path", e.path)

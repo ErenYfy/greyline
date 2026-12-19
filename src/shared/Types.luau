@@ -41,6 +41,10 @@ export type ItemDef = {
 	caliber: string?,
 	-- Magazines: how many rounds fit.
 	capacity: number?,
+	-- Magazines: the well it fits (a weapon lists the wells it takes in
+	-- Weapons.luau `magWells`), and ergonomics points it adds while inserted.
+	magWell: string?,
+	magErgonomics: number?,
 	-- Body armor and helmets.
 	armor: ArmorDef?,
 	-- Medical items.

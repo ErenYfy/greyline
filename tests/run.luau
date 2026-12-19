@@ -5,6 +5,7 @@ local process = require("@lune/process")
 local specs = {
 	AILoadouts = require("./AILoadouts.spec"),
 	AimModel = require("./AimModel.spec"),
+	Arsenal = require("./Arsenal.spec"),
 	ArmorSlots = require("./ArmorSlots.spec"),
 	Ballistics = require("./Ballistics.spec"),
 	BehaviorTree = require("./BehaviorTree.spec"),
