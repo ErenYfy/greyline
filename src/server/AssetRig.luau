@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArtAssets = require(ReplicatedStorage.Shared.ArtAssets)
 local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
 
 local AssetRig = {}
@@ -33,6 +34,17 @@ local function look(part: BasePart, l: WeaponArt.PartLook)
 	end
 end
 
+-- rig.json "groups": factory pieces hidden when their slot changes. The FBX
+-- import drops custom properties, so the Group attribute is set here unless
+-- the model already carries one.
+local function setGroup(part: BasePart, rig: WeaponArt.Rig)
+	local groups = rig.groups
+	local group = if groups then groups[part.Name] else nil
+	if group ~= nil and part:GetAttribute("Group") == nil then
+		part:SetAttribute("Group", group)
+	end
+end
+
 local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	if model:FindFirstChild("Handle") ~= nil then
 		return -- already rigged by hand
@@ -50,13 +62,8 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
-			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
-			-- rig.json "groups": factory pieces hidden when their slot changes.
-			local groups = rig.groups
-			local group = if groups then groups[d.Name] else nil
-			if group ~= nil and d:GetAttribute("Group") == nil then
-				d:SetAttribute("Group", group)
-			end
+			look(d, WeaponArt.lookOf(d.Name))
+			setGroup(d, rig)
 		end
 	end
 
@@ -116,11 +123,11 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 		a.CFrame = handle.CFrame:ToObjectSpace(world)
 		a.Parent = handle
 	end
-	-- Every listed point the rig has (the rework's MagWell and Port included)
-	-- becomes an attachment looking down the bore.
-	for key, name in WeaponArt.ATTACHMENTS do
-		local point = rig.points[key]
-		if point ~= nil then
+	-- Every listed point the rig has (the rework's MagWell and Port, and every
+	-- Mount_<slot>) becomes an attachment looking down the bore.
+	for key, point in rig.points do
+		local name = WeaponArt.attachmentName(key)
+		if name ~= nil then
 			attach(name, frame(point))
 		end
 	end
@@ -134,12 +141,17 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 end
 
 -- Attachment art: scale to real size and add the attachments GunModel looks
--- for (Mount, AimPoint, Muzzle, LeftGrip, Light, Laser) on an invisible
--- "Base" part. The import maps Blender +X onto the model's -X axis and +Z onto
--- +Y, as with the guns.
+-- for (Mount, AimPoint, Muzzle, LeftGrip, Light, Laser, Mount_<child slot>)
+-- on an invisible "Base" part. The import maps Blender +X onto the model's -X
+-- axis and +Z onto +Y, as with the guns.
 local function rigMod(model: Model, rig: WeaponArt.Rig)
-	if model:FindFirstChild("Mount", true) ~= nil then
-		return -- already rigged by hand
+	-- Already rigged (by hand, or an earlier pass) when a Mount Attachment
+	-- exists. A mesh part may itself be called "Mount" (a mount mod's body),
+	-- so only an Attachment counts.
+	for _, d in model:GetDescendants() do
+		if d:IsA("Attachment") and d.Name == "Mount" then
+			return
+		end
 	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -148,7 +160,8 @@ local function rigMod(model: Model, rig: WeaponArt.Rig)
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
-			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
+			look(d, WeaponArt.lookOf(d.Name))
+			setGroup(d, rig)
 		end
 	end
 	local _, size0 = model:GetBoundingBox()
@@ -182,9 +195,10 @@ local function rigMod(model: Model, rig: WeaponArt.Rig)
 		a.Parent = base
 	end
 	attach("Mount", base.CFrame)
-	for key, name in WeaponArt.MOD_ATTACHMENTS do
-		local point = rig.points[key]
-		if point ~= nil then
+	-- Child slot seats (Mount_<child slot>) too, so parts on parts land here.
+	for key, point in rig.points do
+		local name = WeaponArt.modAttachmentName(key)
+		if name ~= nil then
 			local p = at(point)
 			attach(name, CFrame.lookAt(p, p + forward, up))
 		end
@@ -196,33 +210,28 @@ local function rigMod(model: Model, rig: WeaponArt.Rig)
 	model.PrimaryPart = base
 end
 
-function AssetRig.start()
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local weapons = assets and assets:FindFirstChild("Weapons")
-	if weapons == nil then
-		return
-	end
-	for _, model in weapons:GetChildren() do
-		local rig = WeaponArt.get(model.Name)
-		if model:IsA("Model") and rig ~= nil then
-			local ok, err = pcall(rigWeapon, model, rig)
+-- Rigs every Model under Assets.<kind> that has a rig (see ArtAssets for the
+-- layout: assets/<kind>/<id>.rbxm). A model without a rig entry stays
+-- unrigged (GunModel then draws the stand-in), so say so.
+local function rigAll(kind: string, getRig: (string) -> WeaponArt.Rig?, rigOne: (Model, WeaponArt.Rig) -> ())
+	for _, model in ArtAssets.all(kind) do
+		local rig = getRig(model.Name)
+		if rig ~= nil then
+			local ok, err = pcall(rigOne, model, rig)
 			if not ok then
-				warn(`[AssetRig] {model.Name}: {err}`)
+				warn(`[AssetRig] {kind} {model.Name}: {err}`)
 			end
+		else
+			warn(`[AssetRig] {kind} {model.Name}: no rig entry in WeaponArt (tools/rig_to_weaponart.luau)`)
 		end
 	end
-	local mods = (assets :: Instance):FindFirstChild("Mods")
-	if mods ~= nil then
-		for _, model in mods:GetChildren() do
-			local rig = WeaponArt.getMod(model.Name)
-			if model:IsA("Model") and rig ~= nil then
-				local ok, err = pcall(rigMod, model, rig)
-				if not ok then
-					warn(`[AssetRig] mod {model.Name}: {err}`)
-				end
-			end
-		end
-	end
+end
+
+function AssetRig.start()
+	rigAll("Weapons", WeaponArt.get, rigWeapon)
+	rigAll("Mods", WeaponArt.getMod, rigMod)
+	-- Spare magazines: rigged like parts (Base + Mount at the feed lips).
+	rigAll("Mags", WeaponArt.getMag, rigMod)
 end
 
 return AssetRig

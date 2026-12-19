@@ -8,7 +8,10 @@ export type State = {
 	extracted: boolean,
 	finished: boolean, -- extracted, killed or MIA: the raid is over for them
 	equipped: ("primary" | "primary2" | "holster")?,
+	-- The melee weapon is in hand instead of a gun (equipped is nil then).
+	meleeDrawn: boolean,
 	lastShot: number,
+	lastSwing: number, -- os.clock() of the last accepted melee swing
 	reloadingUntil: number,
 	extractName: string?,
 	extractTime: number,
@@ -24,7 +27,9 @@ function RaidPlayers.add(player: Player): State
 		extracted = false,
 		finished = false,
 		equipped = nil,
+		meleeDrawn = false,
 		lastShot = 0,
+		lastSwing = 0,
 		reloadingUntil = 0,
 		extractName = nil,
 		extractTime = 0,

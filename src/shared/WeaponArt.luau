@@ -32,23 +32,28 @@ local WeaponArt = {}
 
 WeaponArt.STUDS_PER_METRE = 3.57
 
--- Rig point -> attachment name on the Handle.
+-- Rig point -> attachment name on the Handle. Every Mount_<slot> point passes
+-- through under its own name too (see attachmentName).
 local attachments: { [string]: string } = {
 	Muzzle = "Muzzle",
 	PistolGrip = "RightGrip",
 	Handguard = "LeftGrip",
-	Mount_optic = "Mount_optic",
-	Mount_muzzle = "Mount_muzzle",
-	Mount_grip = "Mount_grip",
-	Mount_stock = "Mount_stock",
-	Mount_handguard = "Mount_handguard",
-	Mount_tactical = "Mount_tactical",
 	-- Detail rework (optional): centre of the magazine well opening (mag seat
 	-- and support hand during the swap) and the ejection port centre (casings).
 	MagWell = "MagWell",
 	Port = "Port",
 }
 WeaponArt.ATTACHMENTS = attachments
+
+local function isMount(key: string): boolean
+	return string.match(key, "^Mount_.+") ~= nil
+end
+
+-- The Handle attachment a weapon rig point becomes, or nil (sight points,
+-- Trigger: used for placement only).
+function WeaponArt.attachmentName(key: string): string?
+	return attachments[key] or (if isMount(key) then key else nil)
+end
 
 local looks: { [string]: PartLook } = {
 	Receiver = { color = { 34, 35, 37 }, material = "Metal" },
@@ -72,6 +77,34 @@ local looks: { [string]: PartLook } = {
 WeaponArt.LOOKS = looks
 local defaultLook: PartLook = { color = { 36, 37, 39 }, material = "Metal" }
 WeaponArt.DEFAULT_LOOK = defaultLook
+
+-- Material suffix of a "<Role>_<Mat>" mesh name -> look, for names not listed
+-- in LOOKS (no suffix = dark steel, DEFAULT_LOOK).
+local suffixLooks: { [string]: PartLook } = {
+	Wood = { color = { 96, 64, 40 }, material = "Wood" },
+	Poly = { color = { 32, 32, 34 }, material = "SmoothPlastic" },
+	Rubber = { color = { 24, 24, 25 }, material = "Rubber" },
+	Olive = { color = { 76, 80, 54 }, material = "SmoothPlastic" },
+	Tan = { color = { 150, 128, 96 }, material = "SmoothPlastic" },
+}
+WeaponArt.SUFFIX_LOOKS = suffixLooks
+
+-- The flat look for a mesh: its exact name in LOOKS, else its material
+-- suffix ("Handguard_Wood", "Stock_Poly_Rear"), else DEFAULT_LOOK. AssetRig
+-- only applies it to untextured parts (no SurfaceAppearance or TextureID).
+function WeaponArt.lookOf(name: string): PartLook
+	local exact = looks[name]
+	if exact ~= nil then
+		return exact
+	end
+	for suffix in string.gmatch(name, "_(%a+)") do
+		local l = suffixLooks[suffix]
+		if l ~= nil then
+			return l
+		end
+	end
+	return defaultLook
+end
 
 local rigs: { [string]: Rig } = {
 	ar556_sentry = {
@@ -224,6 +257,105 @@ local rigs: { [string]: Rig } = {
 			Muzzle = "muzzleDevice",
 		},
 	},
+	vk74_stray = {
+		bboxMin = { -0.37, -0.0534, -0.243 },
+		bboxMax = { 0.57, 0.0316, 0.054 },
+		points = {
+			RearAperture = { 0.094, 0, 0.043 },
+			FrontPost = { 0.466, 0, 0.043 },
+			Muzzle = { 0.57, 0, 0 },
+			PistolGrip = { -0.065, 0, -0.098 },
+			Handguard = { 0.235, 0, -0.028 },
+			Trigger = { 0.002, 0, -0.055 },
+			Mount_dustcover = { 0, 0, 0.007 },
+			Mount_mount = { -0.052, 0.024, -0.02 },
+			Mount_muzzle = { 0.49, 0, 0 },
+			Mount_gastube = { 0.16, 0, 0.024 },
+			Mount_handguard = { 0.12, 0, 0 },
+			Mount_pistolgrip = { -0.042, 0, -0.043 },
+			Mount_stock = { -0.12, 0, -0.023 },
+			MagWell = { 0.078, 0, -0.043 },
+		},
+		groups = {
+			DustCover = "dustcover",
+			GasTube_Poly = "gastube",
+			Handguard_Poly = "handguard",
+			Grip_Poly = "pistolgrip",
+			Stock_Poly = "stock",
+			Brake = "muzzleDevice",
+			Muzzle = "muzzleDevice",
+		},
+	},
+	t9_hornet = {
+		bboxMin = { -0.3508, -0.0235, -0.175 },
+		bboxMax = { 0.33, 0.0405, 0.108 },
+		points = {
+			RearAperture = { -0.09, 0, 0.094 },
+			FrontPost = { 0.287, 0, 0.094 },
+			Muzzle = { 0.33, 0, 0.05 },
+			PistolGrip = { -0.062, 0, -0.043 },
+			Handguard = { 0.198, 0, 0.022 },
+			Trigger = { -0.002, 0, 0 },
+			Mount_mount = { -0.003, 0, 0.066 },
+			Mount_muzzle = { 0.313, 0, 0.05 },
+			Mount_handguard = { 0.118, 0, 0.04 },
+			Mount_stock = { -0.11, 0, 0.05 },
+			MagWell = { 0.065, 0, -0.015 },
+		},
+		groups = {
+			Handguard_Poly = "handguard",
+			Stock_Poly = "stock",
+		},
+	},
+	p9c_ember = {
+		bboxMin = { -0.074, -0.0175, -0.091 },
+		bboxMax = { 0.106, 0.0175, 0.0485 },
+		points = {
+			RearAperture = { -0.06, 0, 0.0485 },
+			FrontPost = { 0.092, 0, 0.0485 },
+			Muzzle = { 0.106, 0, 0.034 },
+			PistolGrip = { -0.042, 0, -0.04 },
+			Handguard = { 0.0324, 0, -0.004 },
+			Trigger = { 0.003, 0, 0 },
+			Mount_optic = { -0.019, 0, 0.043 },
+			Mount_barrel = { 0.016, 0, 0.034 },
+			Mount_tactical = { 0.069, 0, 0.002 },
+			MagWell = { -0.051, 0, -0.079 },
+			Port = { 0.03, -0.013, 0.035 },
+		},
+		groups = {
+			Barrel = "barrel",
+			Muzzle = "barrel",
+		},
+	},
+	vk47_bastion = {
+		bboxMin = { -0.37, -0.0534, -0.283 },
+		bboxMax = { 0.5094, 0.0316, 0.054 },
+		points = {
+			RearAperture = { 0.094, 0, 0.043 },
+			FrontPost = { 0.436, 0, 0.043 },
+			Muzzle = { 0.501, 0, 0 },
+			PistolGrip = { -0.065, 0, -0.098 },
+			Handguard = { 0.235, 0, -0.029 },
+			Trigger = { 0.002, 0, -0.055 },
+			Mount_dustcover = { 0, 0, 0.007 },
+			Mount_mount = { -0.052, 0.024, -0.02 },
+			Mount_muzzle = { 0.46, 0, 0 },
+			Mount_gastube = { 0.16, 0, 0.024 },
+			Mount_handguard = { 0.12, 0, 0 },
+			Mount_pistolgrip = { -0.042, 0, -0.043 },
+			Mount_stock = { -0.12, 0, -0.023 },
+			MagWell = { 0.078, 0, -0.043 },
+		},
+		groups = {
+			DustCover = "dustcover",
+			GasTube_Poly = "gastube",
+			Handguard_Wood = "handguard",
+			Grip_Poly = "pistolgrip",
+			Stock_Wood = "stock",
+			Muzzle = "muzzleDevice",
+		},
+	},
 }
 
 -- Attachment art (ReplicatedStorage.Assets.Mods.<partId>), from
@@ -348,6 +480,135 @@ local modRigs: { [string]: Rig } = {
 			Light = { 0.051, 0, 0.022 },
 		},
 	},
+	hg_vk_poly = {
+		bboxMin = { 0, -0.022, -0.032 },
+		bboxMax = { 0.23, 0.022, 0.009 },
+		points = {
+			Mount = { 0, 0, 0 },
+			LeftGrip = { 0.115, 0, -0.028 },
+		},
+	},
+	mount_claw_hornet = {
+		bboxMin = { -0.06, -0.0225, -0.028 },
+		bboxMax = { 0.06, 0.018, 0.022 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Mount_optic = { 0, 0, 0.022 },
+		},
+	},
+	stock_vk_poly = {
+		bboxMin = { -0.25, -0.02, -0.092 },
+		bboxMax = { 0, 0.0316, 0.023 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Mount_buttpad = { -0.25, 0, -0.037 },
+		},
+	},
+	barrel_p9c_thread = {
+		bboxMin = { 0, -0.0125, -0.0069 },
+		bboxMax = { 0.105, 0.0085, 0.0085 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Muzzle = { 0.105, 0, 0 },
+			Mount_muzzle = { 0.105, 0, 0 },
+		},
+	},
+	hg_vk_wood = {
+		bboxMin = { 0, -0.022, -0.032 },
+		bboxMax = { 0.23, 0.022, 0.008 },
+		points = {
+			Mount = { 0, 0, 0 },
+			LeftGrip = { 0.115, 0, -0.029 },
+		},
+	},
+	optic_dot_closed = {
+		bboxMin = { -0.0225, -0.016, 0 },
+		bboxMax = { 0.0225, 0.015, 0.0311 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.001, 0, 0.017 },
+			EyeFront = { 0.001, 0, 0.017 },
+		},
+	},
+	stock_vk_wood = {
+		bboxMin = { -0.25, -0.02, -0.0917 },
+		bboxMax = { 0, 0.0316, 0.0238 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Mount_buttpad = { -0.25, 0, -0.037 },
+		},
+	},
+}
+
+-- Spare magazine art (ReplicatedStorage.Assets.Mags.<magId>), from
+-- art/mags/<id>/rig.json. Origin and Mount = centre of the feed lips, body
+-- hanging -Z, front towards +X. AssetRig rigs them like parts (a "Base" with a
+-- "Mount" attachment); nothing draws them yet (the factory magazine is the
+-- weapon's own "Magazine" mesh).
+local magRigs: { [string]: Rig } = {
+	mag_t9_15 = {
+		bboxMin = { -0.017, -0.012, -0.12 },
+		bboxMax = { 0.0242, 0.012, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_t9_30 = {
+		bboxMin = { -0.017, -0.012, -0.22 },
+		bboxMax = { 0.0548, 0.012, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_t9_50 = {
+		bboxMin = { -0.0548, -0.031, -0.1798 },
+		bboxMax = { 0.0548, 0.031, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk74_30 = {
+		bboxMin = { -0.038, -0.014, -0.223 },
+		bboxMax = { 0.0842, 0.014, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk74_45 = {
+		bboxMin = { -0.038, -0.014, -0.293 },
+		bboxMax = { 0.1148, 0.014, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_p9_12 = {
+		bboxMin = { -0.019, -0.0145, -0.1 },
+		bboxMax = { 0.024, 0.0145, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_p9_33 = {
+		bboxMin = { -0.015, -0.0115, -0.25 },
+		bboxMax = { 0.0319, 0.0115, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk47_30 = {
+		bboxMin = { -0.038, -0.015, -0.263 },
+		bboxMax = { 0.1354, 0.015, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk47_40 = {
+		bboxMin = { -0.038, -0.015, -0.333 },
+		bboxMax = { 0.1791, 0.015, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
 }
 
 -- Rig point -> attachment name on a mod's "Mount" part.
@@ -359,12 +620,82 @@ local modAttachments: { [string]: string } = {
 }
 WeaponArt.MOD_ATTACHMENTS = modAttachments
 
+-- The attachment a part rig point becomes on its "Base", or nil. Child slot
+-- seats (Mount_rail_top, Mount_muzzle, Mount_buttpad, ...) pass through under
+-- their own names, so parts on parts snap to this part, not the weapon.
+-- "Mount" itself is made separately (it is the Base's own frame).
+function WeaponArt.modAttachmentName(key: string): string?
+	return modAttachments[key] or (if isMount(key) then key else nil)
+end
+
+-- Factory parts the weapon art leaves out, drawn like any fitted part.
+local factoryNotInArt: { [string]: boolean } = {
+	optic_ridge_6x = true, -- the B-338 model has no scope
+	optic_gale_ring = true, -- the PDW-57 ring sight is drawn as a part
+}
+WeaponArt.FACTORY_NOT_IN_ART = factoryNotInArt
+
+-- The weapon art "Group" that holds the factory part of slot `path` (slot name
+-- `slotName`): rig.json names the muzzle slot "muzzleDevice" and the iron
+-- sights "irons", every other slot by its path.
+function WeaponArt.groupFor(path: string, slotName: string): string
+	if slotName == "muzzle" then
+		return "muzzleDevice"
+	elseif slotName == "irons" then
+		return "irons"
+	end
+	return path
+end
+
+-- Whether a part's own Mods art is skipped because the weapon art already
+-- shows it: the slot (and every slot above it) still holds its factory part
+-- (`factory`) and the weapon art has pieces in that slot's group (`groups`:
+-- the Group attributes found on the weapon model).
+function WeaponArt.bakedInWeapon(
+	partId: string,
+	factory: boolean,
+	path: string,
+	slotName: string,
+	groups: { [string]: boolean }
+): boolean
+	if not factory or factoryNotInArt[partId] then
+		return false
+	end
+	return groups[WeaponArt.groupFor(path, slotName)] == true
+end
+
 function WeaponArt.getMod(partId: string): Rig?
 	return modRigs[partId]
 end
 
+function WeaponArt.getMag(magId: string): Rig?
+	return magRigs[magId]
+end
+
 function WeaponArt.get(itemId: string): Rig?
 	return rigs[itemId]
+end
+
+local function sortedKeys(t: { [string]: Rig }): { string }
+	local out: { string } = {}
+	for id in t do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
+end
+
+-- Every weapon / part / magazine id with a rig, sorted.
+function WeaponArt.weaponIds(): { string }
+	return sortedKeys(rigs)
+end
+
+function WeaponArt.modIds(): { string }
+	return sortedKeys(modRigs)
+end
+
+function WeaponArt.magIds(): { string }
+	return sortedKeys(magRigs)
 end
 
 -- Length of the gun along the barrel, in studs at real size.
