@@ -11,34 +11,54 @@ LAYOUT = {
 METAL = (157,148,121)
 
 
-def field(rng, w, h, scale):
+def field(rng, w, h, scale, *, tile=False):
     grid = rng.standard_normal((max(2,round(h/scale)),max(2,round(w/scale)))).astype('f')
+    if tile:
+        # Bicubic interpolation needs two neighbours beyond each boundary.
+        rows, cols = grid.shape
+        padded = Image.fromarray(np.pad(grid, 2, mode='wrap'))
+        return np.asarray(padded.resize((w,h), Image.Resampling.BICUBIC,
+                                        box=(2,2,cols+2,rows+2)))
     # Repeat the first column across the wrap seam.
     grid = np.pad(grid, ((0,0),(1,1)), mode='wrap')
     return np.asarray(Image.fromarray(grid).resize((w,h), Image.Resampling.BICUBIC,
                       box=(1,0,grid.shape[1]-1,grid.shape[0])))
 
 
-def cloth(rng, w, h, colors, digital):
+def cloth(rng, w, h, colors, digital, *, tile_scale=None):
     rgb = np.full((h,w,3),colors[0],dtype='uint8')
+    scale = tile_scale or 1
     for i, color in enumerate(colors[1:]):
-        size = (31,23,17)[i]
-        n = sum(weight*field(rng,w,h,size/div)
+        size = (31,23,17)[i] * scale
+        n = sum(weight*field(rng,w,h,size/div,tile=bool(tile_scale))
                 for weight,div in [(1,1),(.48,2),(.27,4),(.16,8),(.09,16)])
         if digital:
-            n = n[::4,::4].repeat(4,0).repeat(4,1)
+            step = 4 * scale
+            n = n[::step,::step].repeat(step,0).repeat(step,1)
         rgb[n > (.08,.56,1.08)[i]] = color
+    if tile_scale:
+        padded = np.pad(rgb, ((4,4),(4,4),(0,0)), mode='wrap')
+        return Image.fromarray(padded).filter(ImageFilter.GaussianBlur(.8)).crop((4,4,w+4,h+4))
     return Image.fromarray(rgb).filter(ImageFilter.GaussianBlur(.42))
 
 
-def finish(im, rng, dirty, gather):
+def finish(im, rng, dirty, gather, *, tile=False):
     w,h = im.size
     y,x = np.mgrid[:h,:w]
-    noise = lambda s: field(rng,w,h,s)
+    noise = lambda s: field(rng,w,h,s,tile=tile)
     light = 6*noise(22)+3*noise(6)+4.2*noise(1)
     light += 4*np.cos((x+2*y)*np.pi/2)+2*(-1.)**x
-    light -= 20*np.exp(-np.minimum(x,w-x-1)/5)+13*np.exp(-np.minimum(y,h-y-1)/4)
-    if h==128:
+    if tile:
+        # Yarn relief and slight variation in thread spacing across the twill.
+        u = x + .19*noise(9)
+        v = y + .19*noise(9)
+        warp = np.cos(np.pi*u/2)
+        weft = np.cos(np.pi*v/2)
+        over = np.sin(np.pi*(u-v)/4)
+        light += 5*noise(72) + 4*((1+over)*warp + (1-over)*weft)
+    else:
+        light -= 20*np.exp(-np.minimum(x,w-x-1)/5)+13*np.exp(-np.minimum(y,h-y-1)/4)
+    if h==128 and not tile:
         # Soft ridges and occlusion where cloth bunches at joints and hems.
         for j in range(15):
             u = x if j%2 else w-1-x

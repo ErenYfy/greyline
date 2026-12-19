@@ -1,0 +1,119 @@
+{
+  "op_olive": {
+    "glove": [
+      38,
+      34,
+      29
+    ],
+    "cuff": [
+      61,
+      60,
+      39
+    ],
+    "gloveId": "glove_black"
+  },
+  "op_tan": {
+    "glove": [
+      40,
+      36,
+      30
+    ],
+    "cuff": [
+      112,
+      95,
+      67
+    ],
+    "gloveId": "glove_black"
+  },
+  "op_grey": {
+    "glove": [
+      38,
+      34,
+      29
+    ],
+    "cuff": [
+      68,
+      71,
+      71
+    ],
+    "gloveId": "glove_black"
+  },
+  "op_combat": {
+    "glove": [
+      38,
+      34,
+      29
+    ],
+    "cuff": [
+      61,
+      60,
+      39
+    ],
+    "gloveId": "glove_black"
+  },
+  "op_softshell": {
+    "glove": [
+      21,
+      23,
+      24
+    ],
+    "cuff": [
+      43,
+      46,
+      48
+    ],
+    "gloveId": "glove_black"
+  },
+  "op_rolled": {
+    "glove": [
+      40,
+      35,
+      30
+    ],
+    "cuff": [
+      23,
+      35,
+      51
+    ],
+    "gloveId": "glove_black"
+  },
+  "drifter_hoodie": {
+    "glove": [
+      76,
+      57,
+      39
+    ],
+    "cuff": [
+      63,
+      54,
+      39
+    ],
+    "gloveId": "glove_olive"
+  },
+  "drifter_tracksuit": {
+    "glove": [
+      75,
+      56,
+      38
+    ],
+    "cuff": [
+      30,
+      36,
+      44
+    ],
+    "gloveId": "glove_olive"
+  },
+  "drifter_workwear": {
+    "glove": [
+      78,
+      59,
+      41
+    ],
+    "cuff": [
+      108,
+      70,
+      39
+    ],
+    "gloveId": "glove_olive"
+  }
+}

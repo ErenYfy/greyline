@@ -14,6 +14,20 @@ Each folder contains a Pillow generator, two 585 × 559 RGBA upload textures and
 | drifter_tracksuit | [make_drifter_tracksuit.py](drifter_tracksuit/make_drifter_tracksuit.py) | [drifter_tracksuit_shirt.png](drifter_tracksuit/drifter_tracksuit_shirt.png) | [drifter_tracksuit_pants.png](drifter_tracksuit/drifter_tracksuit_pants.png) | [drifter_tracksuit_preview.png](drifter_tracksuit/drifter_tracksuit_preview.png) |
 | drifter_workwear | [make_drifter_workwear.py](drifter_workwear/make_drifter_workwear.py) | [drifter_workwear_shirt.png](drifter_workwear/drifter_workwear_shirt.png) | [drifter_workwear_pants.png](drifter_workwear/drifter_workwear_pants.png) | [drifter_workwear_preview.png](drifter_workwear/drifter_workwear_preview.png) |
 
+## First-person sleeves
+
+Each `<id>/<id>_sleeve.png` is a seamless 512 × 512 RGB tile for arm parts. Set both `StudsPerTileU` and `StudsPerTileV` to 2 for 256 pixels per stud. [Inspect the labelled 2 × 2 repeats](sleeves-sheet.jpg) across the centre of each panel.
+
+Run `python -B art/wear/make_sleeves.py` from the repository root with NumPy and Pillow 10.1 or newer. This reads the existing shirts and writes only the sleeve tiles, sheet and [sleeves.json](sleeves.json). Each outfit's glove RGB is the per-channel median of rows 106–127 on the eight vertical arm faces. Cuff RGB is 65% of the finished tile's mean RGB, rounded to integers.
+
+[The sleeve generator](make_sleeves.py) uses the shirt palettes and the shared renderer's periodic noise and weave. Combat shares olive's woodland pattern. Rolled uses navy cloth above the exposed forearm and tracksuit uses the navy base under the trim.
+
+## First-person gloves
+
+Use the same opaque 512 × 512 RGB texture on each face of a cube hand. [Compare the three gloves](gloves/gloves-sheet.jpg) or open [coyote tan](gloves/glove_tan.png), [charcoal black](gloves/glove_black.png) and [olive drab](gloves/glove_olive.png).
+
+Run `python -B art/wear/make_gloves.py` after rebuilding sleeves, or on its own with an existing [sleeves.json](sleeves.json). It renders the tiles and labelled sheet, then sets each outfit's `gloveId` to the filename without `.png` whose mean RGB is closest to the original `glove` by Euclidean distance. It preserves the glove and cuff values and leaves all outfit PNGs untouched.
+
 ## Batch 3
 
 [Compare all nine sets](outfits-batch3.jpg). The middle row adds three operators between the original operators and the drifters.
@@ -35,6 +49,8 @@ From the repository root, use Python with Pillow and NumPy (tested with Pillow 1
 ```powershell
 Get-ChildItem art/wear/*/make_*.py | Sort-Object { $_.Directory.Name -in @("op_combat", "op_softshell", "op_rolled") } | ForEach-Object { python -B $_.FullName }
 python -B art/wear/make_contact_sheet.py
+python -B art/wear/make_sleeves.py
+python -B art/wear/make_gloves.py
 ```
 
 The sheet script reads the nine previews and writes only outfits-batch3.jpg. Regenerate changed sets first.
