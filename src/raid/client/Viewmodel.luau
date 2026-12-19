@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
 local Wear = require(ReplicatedStorage.Shared.Wear)
+local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
 
@@ -102,6 +103,7 @@ type ArmLook = {
 	cuff: Color3,
 	tile: string?,
 	rolled: boolean,
+	outfitId: string?,
 }
 
 local function armPieces(look: ArmLook): { ArmPiece }
@@ -178,6 +180,7 @@ local function armLook(): ArmLook
 		cuff = if outfit and outfit.cuff then outfit.cuff else sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
 		tile = if outfit then outfit.sleeve else nil,
 		rolled = outfit ~= nil and outfit.rolled == true,
+		outfitId = if typeof(id) == "string" then id else nil,
 	}
 end
 
@@ -197,6 +200,9 @@ local function sleeveTexture(part: BasePart, tile: string, tint: Color3?)
 		t.Parent = part
 	end
 end
+
+-- R15 arm part for each arm segment (1 upper arm, 2 forearm, 3 hand).
+local SEGMENT_PART: { [number]: string } = { "UpperArm", "LowerArm", "Hand" }
 
 -- Arm blocks stand along their bone: the part's +Y points back up the bone
 -- (segment +Z), so sleeve textures read shoulder-to-hand.
@@ -246,6 +252,22 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			end
 			mirrored.offset = mirrored.offset * ALONG_BONE
 			table.insert(layout, mirrored)
+
+			-- The uniform's 3D sleeve shell (WearMesh), scaled to this block:
+			-- the block hides and the shell rides the same segment.
+			local r15 = SEGMENT_PART[piece.segment]
+			local outfit = look.outfitId
+			local shell = if r15 ~= nil and outfit ~= nil
+				then WearMesh.piece(outfit, (if side == 0 then "Right" else "Left") .. r15, size)
+				else nil
+			if shell ~= nil then
+				part.Transparency = 1
+				shell.Anchored = true
+				shell.CastShadow = false
+				shell.Parent = arms
+				table.insert(parts, shell)
+				table.insert(layout, mirrored)
+			end
 		end
 	end
 	arms.Parent = parent

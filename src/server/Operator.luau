@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Wear = require(ReplicatedStorage.Shared.Wear)
+local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 local Operator = {}
 
@@ -112,6 +113,8 @@ function Operator.dress(character: Model, id: string?)
 	if outfit ~= nil then
 		Wear.dress(character, outfit)
 	end
+	-- 3D clothing shells over the blocks, where the outfit has them.
+	WearMesh.apply(character, p.id)
 	-- The first-person arms read this to match the sleeves (Viewmodel).
 	character:SetAttribute("Outfit", p.id)
 end
