@@ -34,7 +34,6 @@ local presets: { Preset } = {
 		eyewear = "glasses",
 		headset = "headset_comms",
 		helmetAddon = "nvg_shroud",
-		kneepads = "kneepads",
 	},
 	{
 		id = "op_grey",
@@ -45,7 +44,6 @@ local presets: { Preset } = {
 		eyewear = "goggles",
 		headset = "headset_comms",
 		helmetAddon = "nvg_raised",
-		kneepads = "kneepads",
 	},
 	{
 		id = "op_tan",
@@ -55,7 +53,6 @@ local presets: { Preset } = {
 		faceCover = "shemagh",
 		eyewear = "glasses",
 		headset = "headset_comms",
-		kneepads = "kneepads",
 	},
 	{
 		id = "op_combat",
@@ -66,7 +63,6 @@ local presets: { Preset } = {
 		eyewear = "glasses",
 		headset = "headset_comms",
 		helmetAddon = "nvg_shroud",
-		kneepads = "kneepads",
 	},
 	{
 		id = "op_softshell",
@@ -75,7 +71,6 @@ local presets: { Preset } = {
 		bottom = Color3.fromRGB(120, 100, 74),
 		eyewear = "glasses",
 		headset = "headset_comms",
-		kneepads = "kneepads",
 	},
 	{
 		id = "op_rolled",
@@ -85,7 +80,6 @@ local presets: { Preset } = {
 		faceCover = "shemagh",
 		eyewear = "glasses",
 		headset = "headset_comms",
-		kneepads = "kneepads",
 	},
 }
 Operator.PRESETS = presets
@@ -118,6 +112,8 @@ function Operator.dress(character: Model, id: string?)
 	if outfit ~= nil then
 		Wear.dress(character, outfit)
 	end
+	-- The first-person arms read this to match the sleeves (Viewmodel).
+	character:SetAttribute("Outfit", p.id)
 end
 
 return Operator

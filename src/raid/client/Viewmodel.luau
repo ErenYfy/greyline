@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
+local Wear = require(ReplicatedStorage.Shared.Wear)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
 
@@ -83,14 +84,29 @@ type ArmPiece = {
 	shape: Enum.PartType,
 	color: Color3,
 	material: Enum.Material,
-	-- Which band of the shirt template's arm panel it shows (0 = shoulder,
-	-- 1 = fingertips); nil = plain colour.
+	-- Set on sleeve pieces: they get the outfit's sleeve fabric tile.
 	panel: { number }?,
+	-- Hands: the glove texture on every face.
+	glove: boolean?,
+	-- Support (left) hand: its own placement and size.
+	leftOffset: CFrame?,
+	leftSize: Vector3?,
 }
 
-local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
+-- What the arms wear: the outfit's sleeve fabric (a seamless tile), cuff and
+-- glove colours, and whether the sleeves are rolled up (bare forearms).
+type ArmLook = {
+	sleeve: Color3,
+	skin: Color3,
+	glove: Color3,
+	cuff: Color3,
+	tile: string?,
+	gloveTile: string?,
+	rolled: boolean,
+}
+
+local function armPieces(look: ArmLook): { ArmPiece }
 	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
-	local fabric = plastic -- the uniform texture (sleeveTexture) gives the cloth look
 	-- Character-sized blocks. The hand sits under its grip point (palm against
 	-- the grip, not wrapped over the gun), and the shoulders are low so the
 	-- forearms come up from below instead of lying along the gun.
@@ -100,36 +116,42 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 			offset = CFrame.identity,
 			size = Vector3.new(0.55, 0.55, UPPER),
 			shape = block,
-			color = sleeve,
-			material = fabric,
-			panel = { 0, 0.45 },
+			color = look.sleeve,
+			material = plastic,
+			panel = { 1 }, -- sleeve fabric
 		},
 		{
 			segment = 2,
 			offset = CFrame.identity,
 			size = Vector3.new(0.5, 0.5, LOWER),
 			shape = block,
-			color = sleeve,
-			material = fabric,
-			panel = { 0.45, 0.82 },
-		},
-		{
-			-- Cuff band at the wrist.
-			segment = 2,
-			offset = CFrame.new(0, 0, -LOWER / 2 + 0.07),
-			size = Vector3.new(0.54, 0.54, 0.14),
-			shape = block,
-			color = sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
-			material = fabric,
-		},
-		{
-			segment = 3,
-			offset = CFrame.new(0, -0.16, 0.05),
-			size = Vector3.new(0.42, 0.42, 0.42),
-			shape = block,
-			color = skin,
+			color = if look.rolled then look.skin else look.sleeve,
 			material = plastic,
-			panel = { 0.84, 1 }, -- the shirt's glove band
+			panel = if look.rolled then nil else { 1 },
+		},
+		{
+			-- Cuff band: at the wrist, or the rolled-up sleeve at the elbow.
+			segment = 2,
+			offset = if look.rolled
+				then CFrame.new(0, 0, LOWER / 2 - 0.1)
+				else CFrame.new(0, 0, -LOWER / 2 + 0.07),
+			size = if look.rolled then Vector3.new(0.56, 0.56, 0.2) else Vector3.new(0.54, 0.54, 0.14),
+			shape = block,
+			color = look.cuff,
+			material = plastic,
+		},
+		{
+			-- Gloved hand: under the pistol grip on the right; on the left a
+			-- big chunky block over the handguard, wrapping it.
+			segment = 3,
+			offset = CFrame.new(0, -0.14, 0.04),
+			size = Vector3.new(0.46, 0.42, 0.48),
+			shape = block,
+			color = look.glove,
+			material = plastic,
+			glove = true,
+			leftOffset = CFrame.new(0, 0.04, 0.02),
+			leftSize = Vector3.new(0.56, 0.5, 0.6),
 		},
 	}
 end
@@ -149,43 +171,50 @@ local function armPart(name: string, size: Vector3, color: Color3, parent: Insta
 	return p
 end
 
--- Jacket and skin colours from the operator character (Operator.luau).
-local function bodyColors(): (Color3, Color3)
+-- Jacket and skin colours from the operator character (Operator.luau), and
+-- the outfit's sleeve tile and glove colours (Wear.luau, by the character's
+-- "Outfit" attribute).
+local function armLook(): ArmLook
 	local character = Players.LocalPlayer.Character
 	local colors = character and character:FindFirstChildOfClass("BodyColors")
-	if colors ~= nil then
-		return colors.RightArmColor3, colors.HeadColor3
-	end
-	return SLEEVE, SKIN
+	local sleeve = if colors then colors.RightArmColor3 else SLEEVE
+	local skin = if colors then colors.HeadColor3 else SKIN
+	local id = character and character:GetAttribute("Outfit")
+	local outfit = if typeof(id) == "string" then Wear.OPERATOR[id] else nil
+	return {
+		sleeve = sleeve,
+		skin = skin,
+		glove = if outfit and outfit.glove then outfit.glove else Color3.fromRGB(40, 40, 38),
+		cuff = if outfit and outfit.cuff then outfit.cuff else sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
+		tile = if outfit then outfit.sleeve else nil,
+		gloveTile = if outfit then outfit.gloveTile else nil,
+		rolled = outfit ~= nil and outfit.rolled == true,
+	}
 end
 
--- Both arms: right pieces then left pieces, each with its segment and offset.
--- The operator's shirt on the sleeve blocks: each long face shows a patch of
--- the classic shirt template's right-arm panel (585 x 559 px), so the sleeves
--- match the uniform.
-local TEMPLATE_W, TEMPLATE_H = 585, 559
-local ARM_PANEL = { x = 217, y = 355, w = 64, h = 128 } -- right arm, front
-local function sleeveTexture(part: BasePart, template: string, band: { number })
-	-- The part stands along the bone with +Y toward the shoulder (see
-	-- buildArms), so on the four side faces V runs down the arm like the
-	-- template's panel and U runs across it.
-	local size = part.Size
-	local panel = {
-		x = ARM_PANEL.x,
-		y = ARM_PANEL.y + band[1] * ARM_PANEL.h,
-		w = ARM_PANEL.w,
-		h = (band[2] - band[1]) * ARM_PANEL.h,
-	}
+-- Sleeve fabric: a seamless tile on the four long faces, about 1.6 studs per
+-- repeat so the pattern stays sharp up close.
+local SLEEVE_TILE_STUDS = 1.6
+local function sleeveTexture(part: BasePart, tile: string)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
-		t.Texture = template
+		t.Texture = tile
 		t.Face = face
-		local u = if face == Enum.NormalId.Front or face == Enum.NormalId.Back then size.X else size.Z
-		local v = size.Y
-		t.StudsPerTileU = u * TEMPLATE_W / panel.w
-		t.StudsPerTileV = v * TEMPLATE_H / panel.h
-		t.OffsetStudsU = -panel.x / TEMPLATE_W * t.StudsPerTileU
-		t.OffsetStudsV = -panel.y / TEMPLATE_H * t.StudsPerTileV
+		t.StudsPerTileU = SLEEVE_TILE_STUDS
+		t.StudsPerTileV = SLEEVE_TILE_STUDS
+		t.Parent = part
+	end
+end
+
+local function gloveTexture(part: BasePart, tile: string)
+	for _, face in Enum.NormalId:GetEnumItems() do
+		local t = Instance.new("Texture")
+		t.Texture = tile
+		t.Face = face
+		-- One glove picture per face.
+		local size = part.Size
+		t.StudsPerTileU = math.max(size.X, size.Z)
+		t.StudsPerTileV = math.max(size.Y, size.Z)
 		t.Parent = part
 	end
 end
@@ -197,22 +226,24 @@ local ALONG_BONE = CFrame.Angles(math.rad(90), 0, 0)
 local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local arms = Instance.new("Model")
 	arms.Name = "Arms"
-	local sleeve, skin = bodyColors()
-	local pieces = armPieces(sleeve, skin)
-	local character = Players.LocalPlayer.Character
-	local shirt = character and character:FindFirstChildOfClass("Shirt")
-	local template = if shirt ~= nil and shirt.ShirtTemplate ~= "" then shirt.ShirtTemplate else nil
+	local look = armLook()
+	local pieces = armPieces(look)
 	local parts: { BasePart } = {}
 	local layout: { ArmPiece } = {}
 	for side = 0, 1 do
 		for _, piece in pieces do
-			local size = Vector3.new(piece.size.X, piece.size.Z, piece.size.Y)
+			local baseSize = if side == 1 and piece.leftSize then piece.leftSize else piece.size
+			local size = Vector3.new(baseSize.X, baseSize.Z, baseSize.Y)
 			local part = armPart(if side == 0 then "Right" else "Left", size, piece.color, arms)
 			part.Shape = piece.shape
 			part.Material = piece.material
-			local band = piece.panel
-			if band ~= nil and template ~= nil then
-				sleeveTexture(part, template, band)
+			local tile = look.tile
+			if piece.panel ~= nil and tile ~= nil then
+				sleeveTexture(part, tile)
+			end
+			local gloveTile = look.gloveTile
+			if piece.glove and gloveTile ~= nil then
+				gloveTexture(part, gloveTile)
 			end
 			table.insert(parts, part)
 			-- Left pieces use segments 4-6.
@@ -220,8 +251,9 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			mirrored.segment = piece.segment + side * 3
 			if side == 1 then
 				-- Mirror sideways offsets.
-				local p = piece.offset.Position
-				local rx, ry, rz = piece.offset:ToOrientation()
+				local base = piece.leftOffset or piece.offset
+				local p = base.Position
+				local rx, ry, rz = base:ToOrientation()
 				mirrored.offset = CFrame.new(-p.X, p.Y, p.Z) * CFrame.fromOrientation(rx, -ry, -rz)
 			end
 			mirrored.offset = mirrored.offset * ALONG_BONE

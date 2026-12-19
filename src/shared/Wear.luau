@@ -4,7 +4,17 @@
 -- Art: art/wear/<outfit>/ on branch art/uniforms-batch1 (batch 3: camo sets,
 -- two-tone combat shirt, softshell, rolled sleeves; gloves on the hand band).
 
-export type Outfit = { shirt: string, pants: string }
+export type Outfit = {
+	shirt: string,
+	pants: string,
+	-- First-person arms: seamless sleeve fabric tile, glove and cuff colours,
+	-- rolled-up sleeves (bare forearms).
+	sleeve: string?,
+	glove: Color3?,
+	gloveTile: string?, -- glove texture on every face of the hand
+	cuff: Color3?,
+	rolled: boolean?,
+}
 
 local Wear = {}
 
