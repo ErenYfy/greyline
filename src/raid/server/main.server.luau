@@ -2,6 +2,7 @@
 -- Raid server entry point: builds the map, spawns loot, runs combat,
 -- extraction and the raid timer, and settles each player's result.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -12,6 +13,7 @@ local Grid = require(ReplicatedStorage.Shared.Grid)
 local Health = require(ReplicatedStorage.Shared.Health)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
+local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Inventory = require(ServerScriptService.Common.Inventory)
@@ -143,6 +145,39 @@ local function onDied(player: Player, character: Model)
 	finish(player, "killed", nil)
 end
 
+-- Worn gear on the body, redrawn when the helmet/armor/rig/backpack change.
+local shownGear: { [Player]: string } = {}
+local function showGear(player: Player, character: Model?)
+	local data = PlayerData.get(player)
+	if data == nil or character == nil then
+		return
+	end
+	local l = data.loadout
+	local look = {
+		helmet = if l.helmet then l.helmet.defId else nil,
+		armor = if l.armor then l.armor.defId else nil,
+		rig = if l.rig then l.rig.defId else nil,
+		backpack = if l.backpack then l.backpack.defId else nil,
+	}
+	local key = `{character:GetDebugId()}|{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
+	if shownGear[player] == key then
+		return
+	end
+	shownGear[player] = key
+	GearLook.apply(character, look)
+end
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			showGear(player, player.Character)
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	shownGear[player] = nil
+end)
+
 local function spawnCharacter(player: Player)
 	local state = RaidPlayers.get(player)
 	if state == nil then
@@ -155,6 +190,7 @@ local function spawnCharacter(player: Player)
 		return
 	end
 	Operator.dress(character, nil)
+	showGear(player, character)
 	character:PivotTo(takeSpawn())
 	state.alive = true
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
