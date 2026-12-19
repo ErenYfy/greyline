@@ -25,6 +25,7 @@ local specs = {
 	SoundBank = require("./SoundBank.spec"),
 	Stance = require("./Stance.spec"),
 	Validate = require("./Validate.spec"),
+	WeaponAnim = require("./WeaponAnim.spec"),
 	WeaponCondition = require("./WeaponCondition.spec"),
 	WeaponMods = require("./WeaponMods.spec"),
 	Weapons = require("./Weapons.spec"),
