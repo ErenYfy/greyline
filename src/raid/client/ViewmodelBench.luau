@@ -121,7 +121,7 @@ function ViewmodelBench.attach(parts: { BasePart }): Bench?
 		for v, view in VIEWS do
 			local place = camera * view * CFrame.new(-pivot) * toCamera
 			local list = copies[v]
-			local out: { CFrame } = table.create(#list)
+			local out: { CFrame } = {}
 			for i = 1, #list do
 				out[i] = place * (frames[i] or CFrame.identity)
 			end
