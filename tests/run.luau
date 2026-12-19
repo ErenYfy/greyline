@@ -11,11 +11,13 @@ local specs = {
 	Health = require("./Health.spec"),
 	HitZones = require("./HitZones.spec"),
 	Items = require("./Items.spec"),
+	Keys = require("./Keys.spec"),
 	LootTables = require("./LootTables.spec"),
 	Magazine = require("./Magazine.spec"),
 	NpcLogic = require("./NpcLogic.spec"),
 	Perception = require("./Perception.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
+	SearchState = require("./SearchState.spec"),
 	Validate = require("./Validate.spec"),
 	Weight = require("./Weight.spec"),
 }
