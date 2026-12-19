@@ -194,7 +194,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setInventoryOpen(not inventory:isVisible())
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.RightBracket and RunService:IsStudio() and not finished then
+	if input.KeyCode == Enum.KeyCode.K and RunService:IsStudio() and not finished then
 		local cycle = ReplicatedStorage:FindFirstChild("StudioCyclePrimary")
 		if cycle ~= nil and cycle:IsA("RemoteEvent") then
 			cycle:FireServer()

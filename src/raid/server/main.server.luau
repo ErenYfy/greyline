@@ -256,7 +256,7 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	end
 end
 
--- Studio only: "]" on the client swaps the test-kit primary for the next gun,
+-- Studio only: K on the client swaps the test-kit primary for the next gun,
 -- loaded, so every gun can be tried in one play test.
 local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
 if RunService:IsStudio() then
