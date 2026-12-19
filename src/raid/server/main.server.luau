@@ -153,7 +153,7 @@ local function showGear(player: Player, character: Model?)
 		return
 	end
 	local l = data.loadout
-	local preset = Operator.preset(nil)
+	local preset = Operator.preset(character:GetAttribute("Outfit") :: string?)
 	local look: GearLook.Loadout = {
 		faceCover = preset.faceCover,
 		eyewear = preset.eyewear,
@@ -252,12 +252,13 @@ local function spawnCharacter(player: Player)
 		return
 	end
 	-- Everyone plays the same plain operator, never their Roblox avatar.
-	player:LoadCharacterWithHumanoidDescription(Operator.description(nil))
+	local outfitId: string? = if RunService:IsStudio() then Config.Debug.StudioOutfit else nil
+	player:LoadCharacterWithHumanoidDescription(Operator.description(outfitId))
 	local character = player.Character
 	if character == nil then
 		return
 	end
-	Operator.dress(character, nil)
+	Operator.dress(character, outfitId)
 	showGear(player, character)
 	local spawnAt = takeSpawn()
 	character:PivotTo(spawnAt)
