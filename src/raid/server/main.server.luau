@@ -10,6 +10,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Health = require(ReplicatedStorage.Shared.Health)
@@ -55,6 +56,11 @@ local ALLOWED = {
 	["slot:helmet"] = true,
 	["slot:armor"] = true,
 	["slot:rig"] = true,
+	["slot:headset"] = true,
+	["slot:faceCover"] = true,
+	["slot:eyewear"] = true,
+	["slot:armband"] = true,
+	["slot:melee"] = true,
 	rig = true,
 }
 
@@ -149,7 +155,7 @@ local function onDied(player: Player, character: Model)
 	finish(player, "killed", nil)
 end
 
--- Worn gear on the body, redrawn when the helmet/armor/rig/backpack change.
+-- Worn gear on the body, redrawn when any worn slot's look changes.
 local shownGear: { [Player]: { character: Model, key: string } } = {}
 local function showGear(player: Player, character: Model?)
 	local data = PlayerData.get(player)
@@ -158,10 +164,14 @@ local function showGear(player: Player, character: Model?)
 	end
 	local l = data.loadout
 	local preset = Operator.preset(character:GetAttribute("Outfit") :: string?)
+	-- Worn kit: the equipped item's look, else the preset's cosmetic.
+	local worn = EquipSlots.wornLooks(l :: any, preset :: any, Items.get)
 	local look: GearLook.Loadout = {
-		faceCover = preset.faceCover,
-		eyewear = preset.eyewear,
-		headset = preset.headset,
+		faceCover = worn.faceCover,
+		eyewear = worn.eyewear,
+		headset = worn.headset,
+		armband = worn.armband,
+		melee = worn.melee,
 		helmetAddon = preset.helmetAddon,
 		kneepads = preset.kneepads,
 		helmet = if l.helmet then l.helmet.defId else nil,
@@ -169,7 +179,17 @@ local function showGear(player: Player, character: Model?)
 		rig = if l.rig then l.rig.defId else nil,
 		backpack = if l.backpack then l.backpack.defId else nil,
 	}
-	local key = `{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
+	local key = table.concat({
+		look.helmet or "",
+		look.armor or "",
+		look.rig or "",
+		look.backpack or "",
+		look.faceCover or "",
+		look.eyewear or "",
+		look.headset or "",
+		look.armband or "",
+		look.melee or "",
+	}, "|")
 	local shown = shownGear[player]
 	if shown ~= nil and shown.character == character and shown.key == key then
 		return
@@ -425,6 +445,12 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	data.loadout.holster = pistol
 	data.loadout.helmet = item("helmet_cap")
 	data.loadout.armor = item("vest_plate")
+	-- One of each worn-kit slot (the steel mask so face armor can be tested).
+	data.loadout.headset = item("headset_relay")
+	data.loadout.faceCover = item("face_visage")
+	data.loadout.eyewear = item("eyes_shade2")
+	data.loadout.armband = item("armband_blue")
+	data.loadout.melee = item("melee_k4")
 	data.loadout.backpack = item("daypack")
 	local rig = item("rig_tactical")
 	data.loadout.rig = rig
@@ -591,6 +617,11 @@ InventoryRemotes.start({
 				"slot:armor",
 				"slot:rig",
 				"slot:backpack",
+				"slot:headset",
+				"slot:faceCover",
+				"slot:eyewear",
+				"slot:armband",
+				"slot:melee",
 				"rig",
 				"pockets",
 				"backpack",

@@ -20,6 +20,13 @@ export type Loadout = {
 	helmet: Types.ItemInstance?,
 	armor: Types.ItemInstance?,
 	rig: Types.ItemInstance?,
+	-- Worn kit slots (EquipSlots). Like primary2 they start empty, so older
+	-- profiles load unchanged.
+	headset: Types.ItemInstance?,
+	faceCover: Types.ItemInstance?,
+	eyewear: Types.ItemInstance?,
+	armband: Types.ItemInstance?,
+	melee: Types.ItemInstance?,
 	pockets: SavedGrid,
 	-- Quick-use keys ("4".."9") bound to item uids the player carries.
 	quickSlots: { [string]: string },

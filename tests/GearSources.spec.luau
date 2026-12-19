@@ -9,7 +9,17 @@ local LootTables = require("../src/shared/LootTables")
 local TraderStock = require("../src/shared/TraderStock")
 local T = require("./TestKit")
 
-local GEAR = { Helmet = true, Armor = true, Rig = true, Backpack = true }
+local GEAR = {
+	Helmet = true,
+	Armor = true,
+	Rig = true,
+	Backpack = true,
+	Headset = true,
+	FaceCover = true,
+	Eyewear = true,
+	Armband = true,
+	Melee = true,
+}
 
 -- Every item id an AI spec names (gear, weapons, mags, ammo, mods, pockets).
 local function specIds(spec: AILoadouts.Spec): { string }
@@ -87,7 +97,7 @@ return {
 		end,
 	},
 	{
-		name = "every helmet, armor, rig and backpack can be obtained",
+		name = "every helmet, armor, rig, backpack and worn-kit item can be obtained",
 		run = function()
 			local sources: { [string]: { string } } = {}
 			local function mark(id: string, from: string)

@@ -4,7 +4,8 @@
 --
 -- Container ids:
 --   "stash", "pockets", "secure", "backpack" / "rig" (the equipped bag's or rig's grid)
---   "slot:primary", "slot:primary2", "slot:holster", "slot:backpack", "slot:helmet", "slot:armor", "slot:rig"
+--   "slot:<EquipSlots.LIST entry>": primary, primary2, holster, melee, helmet,
+--   headset, faceCover, eyewear, armor, armband, rig, backpack
 --   "world:<id>" (crates and bodies in a raid; resolved by the caller)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -131,7 +132,7 @@ local function take(data: ProfileData, ref: Ref, uid: string): (ItemInstance?, P
 	return entry.item, placement
 end
 
--- `restoring` skips the armor/rig pairing rule: putting an item back where it
+-- `restoring` skips the armor/rig and helmet/face pairing rules: putting an item back where it
 -- just was must always work.
 local function put(
 	data: ProfileData,
@@ -151,6 +152,11 @@ local function put(
 		if not restoring then
 			-- Armored rigs fill the body armor slot too (ArmorSlots).
 			local ok, reason = ArmorSlots.canEquip(ref.slot, def, data.loadout)
+			if not ok then
+				return false, reason
+			end
+			-- Helmets with a face piece close the face cover / eyewear slots.
+			ok, reason = EquipSlots.canEquip(ref.slot, def, data.loadout :: any, Items.get)
 			if not ok then
 				return false, reason
 			end

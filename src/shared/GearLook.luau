@@ -12,11 +12,15 @@ export type Loadout = {
 	armor: string?,
 	rig: string?,
 	backpack: string?,
-	-- Cosmetic layers (no gameplay): ids from COSMETIC below.
+	-- Cosmetic layers (no gameplay): ids from COSMETIC below. headset,
+	-- faceCover, eyewear, armband and melee come from the equipped item's
+	-- `look` (EquipSlots.wornLooks), else the operator preset.
 	helmetAddon: string?,
 	headset: string?,
 	faceCover: string?,
 	eyewear: string?,
+	armband: string?,
+	melee: string?,
 	kneepads: string?,
 }
 
@@ -456,40 +460,141 @@ local LOOKS: { [string]: { Piece } } = {
 	},
 }
 
--- Cosmetic layers.
+-- Cosmetic layers: worn-kit looks (item `look` ids) and the operator
+-- presets' stand-ins.
+local function balaclava(color: Color3): { Piece }
+	return {
+		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), color, FABRIC),
+		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), color, FABRIC),
+		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), color, FABRIC),
+		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), color, FABRIC),
+		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), color, FABRIC),
+		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), color, FABRIC),
+	}
+end
+
+local function shemagh(color: Color3): { Piece }
+	return {
+		p("Head", v(1.06, 0.48, 1.06), v(0, -0.52, 0), color, FABRIC),
+		p("UpperTorso", v(0.62, 0.16, 0.7), v(0, 1.1, 0), color, FABRIC),
+		p("UpperTorso", v(0.3, 0.3, 0.06), v(0.1, 0.62, -1.12), color, FABRIC, { angle = v(0, 0, 18) }),
+	}
+end
+
+local function glasses(lens: Color3, frame: Color3, transparency: number): { Piece }
+	return {
+		p(
+			"Head",
+			v(0.78, 0.13, 0.06),
+			v(0, 0.2, -1.06),
+			lens,
+			Enum.Material.Glass,
+			{ transparency = transparency }
+		),
+		p("Head", v(0.04, 0.06, 0.9), v(-0.86, 0.24, -0.15), frame, PLASTIC),
+		p("Head", v(0.04, 0.06, 0.9), v(0.86, 0.24, -0.15), frame, PLASTIC),
+	}
+end
+
+local function goggles(lens: Color3, strap: Color3): { Piece }
+	return {
+		p("Head", v(0.86, 0.24, 0.12), v(0, 0.2, -1.08), lens, Enum.Material.Glass, { transparency = 0.1 }),
+		p("Head", v(1.08, 0.12, 1.08), v(0, 0.2, 0.02), strap, FABRIC),
+	}
+end
+
+-- Over-ear cups on a headband; `mic` adds the boom mic.
+local function headset(color: Color3, cup: number, mic: boolean): { Piece }
+	local list: { Piece } = {
+		p("Head", v(0.16, cup, cup), v(-1.08, 0.05, 0.05), color, PLASTIC),
+		p("Head", v(0.16, cup, cup), v(1.08, 0.05, 0.05), color, PLASTIC),
+		p("Head", v(1.18, 0.06, 0.12), v(0, 0.98, 0.05), color, PLASTIC),
+	}
+	if mic then
+		table.insert(
+			list,
+			p("Head", v(0.04, 0.04, 0.5), v(-1.02, -0.3, -0.6), BLACK, PLASTIC, { angle = v(0, -20, 0) })
+		)
+		table.insert(list, p("Head", v(0.08, 0.06, 0.08), v(-0.55, -0.42, -1.08), BLACK, PLASTIC))
+	end
+	return list
+end
+
+-- A band round the left upper arm.
+local function armband(color: Color3): { Piece }
+	return { p("LeftUpperArm", v(1.08, 0.22, 1.08), v(0, 0.2, 0), color, FABRIC) }
+end
+
+-- A sheathed blade or tool on the left hip, handle up. `length` is a
+-- fraction of the lower torso's height.
+local function sheath(color: Color3, length: number, head: Vector3?): { Piece }
+	local list: { Piece } = {
+		p("LowerTorso", v(0.1, length, 0.16), v(-1.08, -0.2 - length, -0.3), color, FABRIC),
+		p("LowerTorso", v(0.08, 0.3, 0.1), v(-1.08, 0.1, -0.3), BLACK, PLASTIC), -- handle
+	}
+	if head ~= nil then
+		-- Axe or hatchet head at the top of the haft.
+		table.insert(list, p("LowerTorso", head, v(-1.08, 0.52, -0.55), STEEL, METAL))
+	end
+	return list
+end
+
+local AMBER = Color3.fromRGB(196, 140, 52)
+local CLEAR = Color3.fromRGB(200, 210, 214)
+local GOLD = Color3.fromRGB(176, 150, 92)
+
 local COSMETIC: { [string]: { Piece } } = {
 	-- Face covers.
-	balaclava = {
-		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), BLACK, FABRIC),
-		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), BLACK, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), BLACK, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), BLACK, FABRIC),
-		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), BLACK, FABRIC),
-		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), BLACK, FABRIC),
+	balaclava = balaclava(BLACK),
+	balaclava_olive = balaclava(OLIVE),
+	balaclava_tan = balaclava(TAN),
+	shemagh = shemagh(SAND),
+	shemagh_olive = shemagh(OLIVE),
+	halfmask = {
+		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), DARK, FABRIC),
+		p("Head", v(0.5, 0.2, 0.12), v(0, -0.45, -1.1), BLACK, PLASTIC), -- filter
 	},
-	shemagh = {
-		p("Head", v(1.06, 0.48, 1.06), v(0, -0.52, 0), SAND, FABRIC),
-		p("UpperTorso", v(0.62, 0.16, 0.7), v(0, 1.1, 0), SAND, FABRIC),
-		p("UpperTorso", v(0.3, 0.3, 0.06), v(0.1, 0.62, -1.12), SAND, FABRIC, { angle = v(0, 0, 18) }),
+	mask_steel = {
+		p("Head", v(0.98, 0.9, 0.12), v(0, -0.1, -1.12), STEEL, METAL),
+		p("Head", v(0.7, 0.06, 0.13), v(0, 0.22, -1.16), BLACK, METAL), -- eye slit
+		p("Head", v(0.04, 0.06, 1.0), v(-0.98, 0.3, 0), STRAP, FABRIC),
+		p("Head", v(0.04, 0.06, 1.0), v(0.98, 0.3, 0), STRAP, FABRIC),
+	},
+	mask_ballistic = {
+		p("Head", v(1.02, 0.92, 0.16), v(0, -0.1, -1.12), DARK, PLASTIC),
+		p("Head", v(0.3, 0.1, 0.17), v(-0.3, 0.22, -1.16), LENS, Enum.Material.Glass, { transparency = 0.2 }),
+		p("Head", v(0.3, 0.1, 0.17), v(0.3, 0.22, -1.16), LENS, Enum.Material.Glass, { transparency = 0.2 }),
+		p("Head", v(0.04, 0.06, 1.0), v(-0.98, 0.3, 0), BLACK, FABRIC),
+		p("Head", v(0.04, 0.06, 1.0), v(0.98, 0.3, 0), BLACK, FABRIC),
 	},
 	-- Eyewear.
-	glasses = {
-		p("Head", v(0.78, 0.13, 0.06), v(0, 0.2, -1.06), LENS, Enum.Material.Glass, { transparency = 0.15 }),
-		p("Head", v(0.04, 0.06, 0.9), v(-0.86, 0.24, -0.15), BLACK, PLASTIC),
-		p("Head", v(0.04, 0.06, 0.9), v(0.86, 0.24, -0.15), BLACK, PLASTIC),
+	glasses = glasses(LENS, BLACK, 0.15),
+	glasses_clear = glasses(CLEAR, BLACK, 0.7),
+	glasses_amber = glasses(AMBER, BLACK, 0.35),
+	glasses_pilot = glasses(LENS, GOLD, 0.2),
+	goggles = goggles(LENS, BLACK),
+	goggles_tan = goggles(AMBER, TAN),
+	-- Headsets: an earpiece, passive muffs, slim electronic cups, comms with a boom mic.
+	headset_earbud = {
+		p("Head", v(0.08, 0.12, 0.12), v(-1.04, 0.1, 0), BLACK, PLASTIC),
+		p("Head", v(0.03, 0.4, 0.03), v(-1.02, -0.4, 0.2), BLACK, PLASTIC), -- coiled lead
 	},
-	goggles = {
-		p("Head", v(0.86, 0.24, 0.12), v(0, 0.2, -1.08), LENS, Enum.Material.Glass, { transparency = 0.1 }),
-		p("Head", v(1.08, 0.12, 1.08), v(0, 0.2, 0.02), BLACK, FABRIC),
-	},
-	-- Comms headset with a boom mic.
-	headset_comms = {
-		p("Head", v(0.16, 0.42, 0.42), v(-1.08, 0.05, 0.05), BLACK, PLASTIC),
-		p("Head", v(0.16, 0.42, 0.42), v(1.08, 0.05, 0.05), BLACK, PLASTIC),
-		p("Head", v(1.18, 0.06, 0.12), v(0, 0.98, 0.05), BLACK, PLASTIC),
-		p("Head", v(0.04, 0.04, 0.5), v(-1.02, -0.3, -0.6), BLACK, PLASTIC, { angle = v(0, -20, 0) }),
-		p("Head", v(0.08, 0.06, 0.08), v(-0.55, -0.42, -1.08), BLACK, PLASTIC),
-	},
+	headset_earpro = headset(OLIVE, 0.48, false),
+	headset_slim = headset(BLACK, 0.36, false),
+	headset_comms = headset(BLACK, 0.42, true),
+	headset_comms_tan = headset(TAN, 0.42, true),
+	headset_comms_olive = headset(RANGER, 0.44, true),
+	-- Armbands.
+	armband_red = armband(Color3.fromRGB(168, 44, 40)),
+	armband_blue = armband(Color3.fromRGB(44, 78, 156)),
+	armband_yellow = armband(Color3.fromRGB(196, 164, 40)),
+	armband_white = armband(Color3.fromRGB(220, 220, 214)),
+	-- Melee on the hip.
+	melee_folder = { p("LowerTorso", v(0.08, 0.3, 0.14), v(-1.06, -0.1, -0.3), BLACK, FABRIC) },
+	melee_knife = sheath(COYOTE, 0.5, nil),
+	melee_machete = sheath(DARK, 1.1, nil),
+	melee_hatchet = sheath(STRAP, 0.7, v(0.08, 0.22, 0.5)),
+	melee_axe = sheath(BLACK, 0.9, v(0.08, 0.26, 0.6)),
 	-- Helmet add-ons.
 	nvg_shroud = {
 		p("Head", v(0.24, 0.16, 0.08), v(0, 0.78, -1.22), DARK, METAL),
@@ -524,7 +629,7 @@ local MOUNTED: { [string]: boolean } = {
 local OVER_VEST = 0.18
 
 local SLOTS = { "armor", "rig", "helmet", "backpack" }
-local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "helmetAddon", "kneepads" }
+local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "armband", "melee", "helmetAddon", "kneepads" }
 
 -- Put the gear for `loadout` (item ids per slot) on `model`, replacing any
 -- gear put on before. Unknown item ids show nothing.

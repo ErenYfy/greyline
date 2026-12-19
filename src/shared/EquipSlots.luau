@@ -7,6 +7,12 @@
 -- "primary2" is the one slung on the back (key 2); the sidearm sits in
 -- "holster" (key 3). Both primary slots take exactly the same items, and a
 -- weapon can be swapped straight from one to the other.
+--
+-- Worn gear beyond weapons and the armor/rig/backpack trio: "headset",
+-- "faceCover", "eyewear", "armband" and "melee" each take one item of their
+-- own category. A helmet with a built-in face piece can block the face cover
+-- or eyewear slot (`blocksFaceCover` / `blocksEyewear` on the helmet def);
+-- that is the only cross-slot rule here (armor/rig lives in ArmorSlots).
 
 local Types = require("./Types")
 
@@ -22,11 +28,35 @@ EquipSlots.LIST = table.freeze({
 	"primary",
 	"primary2",
 	"holster",
+	"melee",
 	"helmet",
+	"headset",
+	"faceCover",
+	"eyewear",
 	"armor",
+	"armband",
 	"rig",
 	"backpack",
 } :: { EquipSlot })
+
+-- Slots that take exactly one item category.
+local CATEGORY: { [string]: Types.ItemCategory } = {
+	backpack = "Backpack",
+	rig = "Rig",
+	armor = "Armor",
+	helmet = "Helmet",
+	headset = "Headset",
+	faceCover = "FaceCover",
+	eyewear = "Eyewear",
+	armband = "Armband",
+	melee = "Melee",
+}
+
+-- Slots a helmet flag can close, and the readable refusal for each.
+EquipSlots.FACE_BLOCKED_REASON = "Your helmet's face piece leaves no room for a face cover."
+EquipSlots.EYES_BLOCKED_REASON = "Your helmet's face piece leaves no room for eyewear."
+EquipSlots.FACE_WORN_REASON = "Take off your face cover first: this helmet covers the face."
+EquipSlots.EYES_WORN_REASON = "Take off your eyewear first: this helmet covers the eyes."
 
 -- Slots that hold a weapon the player can draw.
 EquipSlots.WEAPONS = table.freeze({ "primary", "primary2", "holster" } :: { Types.WeaponSlot })
@@ -48,17 +78,81 @@ end
 
 -- May an item of this kind sit in this slot?
 function EquipSlots.accepts(slot: EquipSlot, def: ItemDef): boolean
-	if slot == "backpack" then
-		return def.category == "Backpack"
-	elseif slot == "rig" then
-		return def.category == "Rig"
-	elseif slot == "armor" then
-		return def.category == "Armor"
-	elseif slot == "helmet" then
-		return def.category == "Helmet"
+	local category = CATEGORY[slot]
+	if category ~= nil then
+		return def.category == category
 	end
 	local kind = EquipSlots.weaponKind(slot)
 	return kind ~= nil and def.category == "Weapon" and def.slot == kind
+end
+
+-- Is `slot` closed by the worn helmet? (`helmetDef` may be nil.)
+function EquipSlots.blockedBy(slot: string, helmetDef: ItemDef?): boolean
+	if helmetDef == nil then
+		return false
+	end
+	if slot == "faceCover" then
+		return helmetDef.blocksFaceCover == true
+	elseif slot == "eyewear" then
+		return helmetDef.blocksEyewear == true
+	end
+	return false
+end
+
+-- May `def` go into the empty `slot` given what else is worn? Checks only the
+-- helmet/face rules (slot type: `accepts`; armor/rig: ArmorSlots). Returns
+-- false and a reason the player can read when refused.
+function EquipSlots.canEquip(
+	slot: EquipSlot,
+	def: ItemDef,
+	loadout: { [string]: any },
+	getDef: (string) -> ItemDef?
+): (boolean, string?)
+	if slot == "faceCover" or slot == "eyewear" then
+		local helmet: ItemInstance? = loadout.helmet
+		if helmet ~= nil and EquipSlots.blockedBy(slot, getDef(helmet.defId)) then
+			return false,
+				if slot == "faceCover" then EquipSlots.FACE_BLOCKED_REASON else EquipSlots.EYES_BLOCKED_REASON
+		end
+	elseif slot == "helmet" then
+		if def.blocksFaceCover and loadout.faceCover ~= nil then
+			return false, EquipSlots.FACE_WORN_REASON
+		end
+		if def.blocksEyewear and loadout.eyewear ~= nil then
+			return false, EquipSlots.EYES_WORN_REASON
+		end
+	end
+	return true, nil
+end
+
+-- Worn-kit slots drawn on the body as GearLook cosmetic layers.
+EquipSlots.LOOK_SLOTS =
+	table.freeze({ "headset", "faceCover", "eyewear", "armband", "melee" } :: { EquipSlot })
+
+-- GearLook ids for the worn-kit slots. An equipped item shows its own `look`
+-- (it overrides the operator preset); an empty slot shows `fallback[slot]`
+-- (the preset's cosmetic, so operators keep their look with nothing on).
+-- Face cover and eyewear show nothing under a helmet that blocks them.
+function EquipSlots.wornLooks(
+	loadout: { [string]: any },
+	fallback: { [string]: string? },
+	getDef: (string) -> ItemDef?
+): { [string]: string }
+	local looks: { [string]: string } = {}
+	local helmet: ItemInstance? = loadout.helmet
+	local helmetDef = if helmet ~= nil then getDef(helmet.defId) else nil
+	for _, slot in EquipSlots.LOOK_SLOTS do
+		local item: ItemInstance? = loadout[slot]
+		local look: string? = fallback[slot]
+		if item ~= nil then
+			local def = getDef(item.defId)
+			look = if def ~= nil then def.look else nil
+		end
+		if look ~= nil and not EquipSlots.blockedBy(slot, helmetDef) then
+			looks[slot] = look
+		end
+	end
+	return looks
 end
 
 -- Two filled slots whose items can trade places in one move (dragging the
@@ -118,7 +212,8 @@ function EquipSlots.strip(loadout: { [string]: any }): { ItemInstance }
 end
 
 -- Profile migration / load-time check: takes out any slot item that the slot
--- does not accept (e.g. a pistol in "primary2" from a bad write) and returns
+-- does not accept (e.g. a pistol in "primary2" from a bad write, or a face
+-- cover under a helmet that blocks it) and returns
 -- those items with the slot they came from, so the caller can put them in the
 -- stash (or back, when there is no room). Items whose kind no
 -- longer exists are left alone (other code handles retired items). Never
@@ -140,6 +235,16 @@ function EquipSlots.sanitize(
 					table.insert(evicted, { slot = slot, item = item })
 				end
 			end
+		end
+	end
+	-- A face cover or eyewear under a helmet that closes that slot.
+	local helmet = loadout.helmet
+	local helmetDef = if helmet ~= nil then getDef(helmet.defId) else nil
+	for _, slot in { "faceCover", "eyewear" } :: { EquipSlot } do
+		local item = loadout[slot]
+		if item ~= nil and EquipSlots.blockedBy(slot, helmetDef) then
+			loadout[slot] = nil
+			table.insert(evicted, { slot = slot, item = item })
 		end
 	end
 	return evicted
