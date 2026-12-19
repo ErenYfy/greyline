@@ -1,9 +1,11 @@
 --!strict
 -- First-person weapon: the gun (GunModel: art asset or procedural stand-in,
--- with mods) plus simple sleeve-and-glove arms that reach for the grips.
+-- with mods) plus the player's own R15 arms (slimmed, wearing their shirt)
+-- that reach for the grips with two-bone IK.
 -- WeaponController decides where the gun sits (camera space) every frame; this
 -- module poses every part in one BulkMoveTo call.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -48,12 +50,16 @@ local DEFAULT_EYE = 0.4
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
 
 -- Arms: shoulders in camera space, bone lengths in studs.
-local SHOULDER_R = Vector3.new(0.62, -0.85, 0.35)
-local SHOULDER_L = Vector3.new(-0.62, -0.85, 0.35)
-local UPPER = 1.0
-local LOWER = 1.0
+local SHOULDER_R = Vector3.new(0.55, -0.8, 0.45)
+local SHOULDER_L = Vector3.new(-0.55, -0.8, 0.45)
+local UPPER = 0.95
+local LOWER = 0.9
+local HAND = 0.32
+local THICK = 0.36 -- arm thickness in first person (R15 arms are 1 stud thick)
 local SLEEVE = Color3.fromRGB(56, 60, 48)
 local GLOVE = Color3.fromRGB(30, 30, 28)
+-- R15 limbs run along their Y axis; this turns Y onto a CFrame's look vector.
+local Y_TO_LOOK = CFrame.Angles(-math.pi / 2, 0, 0)
 
 local function armPart(name: string, size: Vector3, color: Color3, parent: Instance): BasePart
 	local p = Instance.new("Part")
@@ -68,6 +74,60 @@ local function armPart(name: string, size: Vector3, color: Color3, parent: Insta
 	p.CastShadow = false
 	p.Parent = parent
 	return p
+end
+
+-- The local player's R15 arms, cloned and slimmed, in a Model with a Humanoid
+-- so their shirt applies. Falls back to plain sleeves without a character.
+local ARM_NAMES =
+	{ "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperArm", "LeftLowerArm", "LeftHand" }
+local ARM_LENGTHS = { UPPER, LOWER, HAND, UPPER, LOWER, HAND }
+
+local function buildArms(parent: Instance): { BasePart }
+	local arms = Instance.new("Model")
+	arms.Name = "Arms"
+	local character = Players.LocalPlayer.Character
+	local parts: { BasePart } = {}
+	for i, name in ARM_NAMES do
+		local source = character and character:FindFirstChild(name)
+		local part: BasePart
+		if source ~= nil and source:IsA("BasePart") then
+			local copy = source:Clone()
+			for _, d in copy:GetChildren() do
+				if not d:IsA("SpecialMesh") and not d:IsA("SurfaceAppearance") and not d:IsA("Decal") then
+					d:Destroy()
+				end
+			end
+			part = copy
+		else
+			local isHand = i % 3 == 0
+			part = armPart(name, Vector3.one, if isHand then GLOVE else SLEEVE, arms)
+		end
+		part.Name = name
+		part.Size = Vector3.new(THICK, ARM_LENGTHS[i], THICK)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Massless = true
+		part.Parent = arms
+		parts[i] = part
+	end
+	if character ~= nil then
+		local humanoid = Instance.new("Humanoid")
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.EvaluateStateMachine = false
+		humanoid.RequiresNeck = false
+		humanoid.Parent = arms
+		for _, d in character:GetChildren() do
+			if d:IsA("Shirt") or d:IsA("BodyColors") then
+				d:Clone().Parent = arms
+			end
+		end
+	end
+	arms.Parent = parent
+	return parts
 end
 
 local function eyeDistance(gun: GunModel.Gun): number
@@ -112,16 +172,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local model = gun.model
 	model.Name = "Viewmodel"
 
-	local arms = Instance.new("Model")
-	arms.Name = "Arms"
-	arms.Parent = model
-	local rUpper = armPart("RightUpperSleeve", Vector3.new(0.34, 0.34, UPPER), SLEEVE, arms)
-	local rLower = armPart("RightLowerSleeve", Vector3.new(0.3, 0.3, LOWER), SLEEVE, arms)
-	local rHand = armPart("RightGlove", Vector3.new(0.2, 0.14, 0.3), GLOVE, arms)
-	local lUpper = armPart("LeftUpperSleeve", Vector3.new(0.34, 0.34, UPPER), SLEEVE, arms)
-	local lLower = armPart("LeftLowerSleeve", Vector3.new(0.3, 0.3, LOWER), SLEEVE, arms)
-	local lHand = armPart("LeftGlove", Vector3.new(0.2, 0.14, 0.3), GLOVE, arms)
-	local armParts = { rUpper, rLower, rHand, lUpper, lLower, lHand }
+	local armParts = buildArms(model)
 
 	local allParts: { BasePart } = table.clone(gun.parts)
 	for _, p in armParts do
@@ -139,7 +190,9 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local cycles: { [MoveKind]: { start: number, length: number } } = {}
 
 	local aimOffset = gun.offsets[gun.aim.index] * gun.aim.offset
-	local ads = CFrame.new(0, 0, -eyeDistance(gun)) * CFrame.new(-aimOffset.Position)
+	-- The aim point's look vector is the sight line, so aiming lines the sights
+	-- up on the screen centre even when the sight line isn't parallel to the bore.
+	local ads = CFrame.new(0, 0, -eyeDistance(gun)) * aimOffset:Inverse()
 
 	-- Flashlight and laser (local only).
 	local light: SpotLight? = nil
@@ -202,14 +255,17 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
 		local ru, rl, re = solveArm(camera * SHOULDER_R, right.Position, poleR)
 		local lu, ll, le = solveArm(camera * SHOULDER_L, left.Position, poleL)
-		frames[count + 1] = ru
-		frames[count + 2] = rl
+		-- Limbs run along Y; the hand continues the forearm past the grip point.
+		frames[count + 1] = ru * Y_TO_LOOK
+		frames[count + 2] = rl * Y_TO_LOOK
 		frames[count + 3] = CFrame.lookAt(right.Position, right.Position + (right.Position - re).Unit)
-			* CFrame.new(0, 0, -0.06)
-		frames[count + 4] = lu
-		frames[count + 5] = ll
+			* CFrame.new(0, 0, -HAND / 2 + 0.06)
+			* Y_TO_LOOK
+		frames[count + 4] = lu * Y_TO_LOOK
+		frames[count + 5] = ll * Y_TO_LOOK
 		frames[count + 6] = CFrame.lookAt(left.Position, left.Position + (left.Position - le).Unit)
-			* CFrame.new(0, 0, -0.06)
+			* CFrame.new(0, 0, -HAND / 2 + 0.06)
+			* Y_TO_LOOK
 
 		Workspace:BulkMoveTo(allParts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		lastFrames = frames

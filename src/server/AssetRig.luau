@@ -75,9 +75,14 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	handle.Parent = model
 	for name, point in rig.points do
 		if name ~= "Handle" then
+			local world = at(point)
+			local front = rig.sightFront
+			if name == "AimPoint" and front ~= nil then
+				world = CFrame.lookAt(world.Position, at(front).Position)
+			end
 			local a = Instance.new("Attachment")
 			a.Name = name
-			a.CFrame = handle.CFrame:ToObjectSpace(at(point))
+			a.CFrame = handle.CFrame:ToObjectSpace(world)
 			a.Parent = handle
 		end
 	end

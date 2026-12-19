@@ -25,6 +25,9 @@ export type Rig = {
 	frontPart: string,
 	profile: { stockX: number, muzzleX: number, topY: number, bottomY: number },
 	points: { [string]: Point },
+	-- Optional: the tip of the front sight. AimPoint (the rear sight) then looks
+	-- at it, so aiming lines up the sight picture rather than the bore.
+	sightFront: Point?,
 	looks: { [string]: PartLook },
 	defaultLook: PartLook,
 }
@@ -39,7 +42,7 @@ local rigs: { [string]: Rig } = {
 		profile = { stockX = 80, muzzleX = 1525, topY = 205, bottomY = 690 },
 		points = {
 			Handle = { x = 700, y = 400 },
-			AimPoint = { x = 430, y = 217 },
+			AimPoint = { x = 605, y = 216 },
 			Muzzle = { x = 1525, y = 297 },
 			RightGrip = { x = 590, y = 500 },
 			LeftGrip = { x = 1150, y = 335 },
@@ -50,6 +53,7 @@ local rigs: { [string]: Rig } = {
 			Mount_handguard = { x = 1150, y = 300 },
 			Mount_tactical = { x = 1250, y = 300, side = 0.12 },
 		},
+		sightFront = { x = 1337, y = 214 },
 		looks = {
 			Receiver = { color = { 34, 35, 37 }, material = "Metal" },
 			Magazine = { color = { 44, 45, 47 }, material = "SmoothPlastic" },
