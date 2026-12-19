@@ -13,6 +13,7 @@ export type Loadout = {
 	primary: Types.ItemInstance?,
 	holster: Types.ItemInstance?,
 	backpack: Types.ItemInstance?,
+	pockets: SavedGrid,
 }
 
 export type ProfileData = {
@@ -26,6 +27,9 @@ export type ProfileData = {
 	secure: SavedGrid,
 	loadout: Loadout,
 	starterKitGiven: boolean,
+	-- Set while the player is inside a raid. If they show up in the hideout with
+	-- this still set, the raid ended without a clean extract (crash, disconnect).
+	activeRaid: string?,
 	stats: {
 		raids: number,
 		extracts: number,
@@ -42,7 +46,7 @@ local template: ProfileData = {
 	nextUid = 1,
 	stash = { width = Config.Stash.Width, height = Config.Stash.BaseHeight, entries = {} },
 	secure = { width = Config.SecureContainer.Width, height = Config.SecureContainer.Height, entries = {} },
-	loadout = {},
+	loadout = { pockets = { width = 4, height = 1, entries = {} } },
 	starterKitGiven = false,
 	stats = { raids = 0, extracts = 0, deaths = 0 },
 }

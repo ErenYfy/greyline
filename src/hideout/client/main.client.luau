@@ -1,16 +1,77 @@
 --!strict
--- Hideout client entry point. Phase 0: fetches the profile to prove the
--- round trip works. The stash UI arrives in Phase 1.
+-- Hideout client: the stash and loadout screen with a Deploy button.
+-- Traders, flea market, quests and squads join this screen in later phases.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Grid = require(ReplicatedStorage.Shared.Grid)
+local InventoryScreen = require(ReplicatedStorage.Client.InventoryScreen)
+local Theme = require(ReplicatedStorage.Client.Theme)
+local Toast = require(ReplicatedStorage.Client.Toast)
 local Net = require(ReplicatedStorage.Shared.Net)
 
-local view = Net.request("GetProfile")
-if view == nil then
-	warn("[Greyline] profile not available")
-	return
-end
+local player = Players.LocalPlayer
+local gui = Theme.make("ScreenGui", {
+	Name = "Hideout",
+	IgnoreGuiInset = true,
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = player:WaitForChild("PlayerGui"),
+}) :: ScreenGui
 
-print(`[Greyline] Marks: {view.marks}  Level: {view.level}  Stash items: {Grid.count(view.stash)}`)
+local screen = InventoryScreen.new(gui, "")
+screen:setVisible(true)
+
+Theme.label("GREYLINE", 22, {
+	Position = UDim2.new(0, 40, 0, 12),
+	Size = UDim2.fromOffset(300, 28),
+	FontFace = Theme.FontBold,
+	TextColor3 = Theme.Colors.Accent,
+	Parent = gui,
+})
+
+local deploy = Theme.make("TextButton", {
+	Name = "Deploy",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -40, 1, -24),
+	Size = UDim2.fromOffset(240, 52),
+	BackgroundColor3 = Theme.Colors.Accent,
+	Text = "DEPLOY · HALVARD",
+	TextSize = 18,
+	FontFace = Theme.FontBold,
+	TextColor3 = Theme.Colors.Background,
+	AutoButtonColor = true,
+	Parent = gui,
+}) :: TextButton
+Theme.corner(deploy, 2)
+
+local deploying = false
+deploy.Activated:Connect(function()
+	if deploying then
+		return
+	end
+	deploying = true
+	deploy.Text = "DEPLOYING..."
+	local ok, message = Net.request("Deploy")
+	if message then
+		Toast.show(message, 6)
+	end
+	if not ok then
+		deploying = false
+		deploy.Text = "DEPLOY · HALVARD"
+	end
+end)
+
+Toast.mount(gui)
+
+Net.on("InventoryUpdated", function(view)
+	screen:setInventory(view)
+end)
+Net.on("Notify", function(text: string)
+	Toast.show(text, 6)
+end)
+
+local view = Net.request("GetInventory")
+if view ~= nil then
+	screen:setInventory(view)
+end

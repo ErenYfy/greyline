@@ -1,0 +1,489 @@
+--!strict
+-- Builds the Halvard greybox from HalvardLayout at server start: ground,
+-- roads, rail, canal, forests, buildings with doorways, fences, landmarks,
+-- and the markers other systems use (spawns, extracts, loot spots).
+-- Plain blocks on purpose; the art pass in Phase 5 replaces the visuals.
+
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+
+local Layout = require(script.Parent.HalvardLayout)
+
+export type LootSpot = { cframe: CFrame, lootTable: string, kind: "crate" | "loose", area: string }
+export type ExtractSpot = { name: string, rule: string, position: Vector3, radius: number }
+
+export type Built = {
+	spawns: { CFrame },
+	extracts: { ExtractSpot },
+	loot: { LootSpot },
+}
+
+local Greybox = {}
+
+local HALF = Layout.size / 2
+local DOOR_WIDTH = 8
+local DOOR_HEIGHT = 10
+local WALL = 1
+
+local COLORS = {
+	ground = Color3.fromRGB(74, 82, 62),
+	road = Color3.fromRGB(70, 70, 68),
+	wall = Color3.fromRGB(150, 146, 138),
+	factory = Color3.fromRGB(140, 122, 104),
+	roof = Color3.fromRGB(96, 94, 90),
+	floor = Color3.fromRGB(110, 106, 100),
+	trunk = Color3.fromRGB(78, 62, 48),
+	canopy = Color3.fromRGB(46, 62, 40),
+	water = Color3.fromRGB(44, 66, 78),
+	rail = Color3.fromRGB(90, 84, 78),
+	fence = Color3.fromRGB(120, 120, 116),
+	extract = Color3.fromRGB(90, 200, 120),
+}
+
+local function world(x: number, y: number): Vector3
+	return Vector3.new(x - HALF, 0, y - HALF)
+end
+
+local function part(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- A flat strip between two plan points (roads, rails, canal).
+local function strip(
+	parent: Instance,
+	name: string,
+	a: Vector2,
+	b: Vector2,
+	width: number,
+	height: number,
+	y: number,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local pa, pb = world(a.X, a.Y), world(b.X, b.Y)
+	local length = (pb - pa).Magnitude
+	local mid = (pa + pb) / 2
+	local cf = CFrame.lookAt(mid, pb) + Vector3.new(0, y, 0)
+	return part(parent, name, Vector3.new(width, height, length + width * 0.5), cf, color, material)
+end
+
+-- One wall side with a doorway in the middle (or solid when `door` is false).
+local function wallSide(
+	parent: Instance,
+	from: Vector3,
+	to: Vector3,
+	height: number,
+	color: Color3,
+	door: boolean
+)
+	local length = (to - from).Magnitude
+	local dir = (to - from).Unit
+	local look = CFrame.lookAt(from, to)
+	local function segment(startDist: number, endDist: number, bottom: number, top: number)
+		local len = endDist - startDist
+		if len <= 0.1 or top - bottom <= 0.1 then
+			return
+		end
+		local centre = from + dir * (startDist + len / 2) + Vector3.new(0, (bottom + top) / 2, 0)
+		part(
+			parent,
+			"Wall",
+			Vector3.new(WALL, top - bottom, len),
+			look.Rotation + centre,
+			color,
+			Enum.Material.Concrete
+		)
+	end
+	if not door or length < DOOR_WIDTH + 4 then
+		segment(0, length, 0, height)
+		return
+	end
+	local d0 = length / 2 - DOOR_WIDTH / 2
+	local d1 = length / 2 + DOOR_WIDTH / 2
+	segment(0, d0, 0, height)
+	segment(d1, length, 0, height)
+	segment(d0, d1, DOOR_HEIGHT, height) -- lintel
+end
+
+local function building(parent: Instance, b: Layout.Building, loot: { LootSpot })
+	local model = Instance.new("Model")
+	model.Name = b.name
+	local isFactory = string.find(b.name, "Factory") ~= nil
+	local color = if isFactory then COLORS.factory else COLORS.wall
+	local a = world(b.x0, b.y0)
+	local c = world(b.x1, b.y1)
+	local nw = Vector3.new(a.X, 0, a.Z)
+	local ne = Vector3.new(c.X, 0, a.Z)
+	local se = Vector3.new(c.X, 0, c.Z)
+	local sw = Vector3.new(a.X, 0, c.Z)
+	wallSide(model, nw, ne, b.height, color, true)
+	wallSide(model, ne, se, b.height, color, true)
+	wallSide(model, se, sw, b.height, color, true)
+	wallSide(model, sw, nw, b.height, color, (b.x1 - b.x0) > 40)
+
+	local centre = (a + c) / 2
+	local w, d = c.X - a.X, c.Z - a.Z
+	part(
+		model,
+		"Floor",
+		Vector3.new(w, 0.4, d),
+		CFrame.new(centre + Vector3.new(0, 0.2, 0)),
+		COLORS.floor,
+		Enum.Material.Concrete
+	)
+	part(
+		model,
+		"Roof",
+		Vector3.new(w + 2, 1, d + 2),
+		CFrame.new(centre + Vector3.new(0, b.height + 0.5, 0)),
+		COLORS.roof,
+		Enum.Material.Slate
+	)
+
+	-- Loot: crates along the walls, loose items scattered inside.
+	local margin = 6
+	for i = 1, b.crates do
+		local t = i / (b.crates + 1)
+		local onNorth = i % 2 == 1
+		local x = a.X + margin + (w - margin * 2) * t
+		local z = if onNorth then a.Z + margin else c.Z - margin
+		local tableName = if b.loot == "lab" and i % 2 == 0 then "lab" else "crate"
+		table.insert(
+			loot,
+			{ cframe = CFrame.new(x, 1.9, z), lootTable = tableName, kind = "crate", area = b.name }
+		)
+	end
+	local looseCount = math.clamp(math.floor(w * d / 3000), 1, 4)
+	for i = 1, looseCount do
+		local t = i / (looseCount + 1)
+		local x = a.X + w * t
+		local z = centre.Z + (if i % 2 == 0 then d * 0.2 else -d * 0.2)
+		table.insert(
+			loot,
+			{ cframe = CFrame.new(x, 0.9, z), lootTable = "loose", kind = "loose", area = b.name }
+		)
+	end
+	model.Parent = parent
+end
+
+local function pointInPolygon(p: Vector2, poly: { Vector2 }): boolean
+	local inside = false
+	local j = #poly
+	for i = 1, #poly do
+		local a, b = poly[i], poly[j]
+		if (a.Y > p.Y) ~= (b.Y > p.Y) and p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X then
+			inside = not inside
+		end
+		j = i
+	end
+	return inside
+end
+
+local function forest(parent: Instance, poly: { Vector2 }, rng: Random)
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	for _, v in poly do
+		minX, minY = math.min(minX, v.X), math.min(minY, v.Y)
+		maxX, maxY = math.max(maxX, v.X), math.max(maxY, v.Y)
+	end
+	-- About one tree per 45x45 studs, jittered on a grid so cover is even.
+	local step = 45
+	for gx = minX, maxX, step do
+		for gy = minY, maxY, step do
+			local p = Vector2.new(gx + rng:NextNumber(-18, 18), gy + rng:NextNumber(-18, 18))
+			if pointInPolygon(p, poly) then
+				local base = world(p.X, p.Y)
+				local h = rng:NextNumber(26, 44)
+				local trunk = part(
+					parent,
+					"Trunk",
+					Vector3.new(h, 2.2, 2.2),
+					CFrame.new(base + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+					COLORS.trunk,
+					Enum.Material.Wood
+				)
+				trunk.Shape = Enum.PartType.Cylinder
+				local r = rng:NextNumber(14, 22)
+				local canopy = part(
+					parent,
+					"Canopy",
+					Vector3.new(r, r * 1.3, r),
+					CFrame.new(base + Vector3.new(0, h, 0)),
+					COLORS.canopy,
+					Enum.Material.Grass
+				)
+				canopy.Shape = Enum.PartType.Ball
+				canopy.CanCollide = false
+			end
+		end
+	end
+end
+
+local function fence(parent: Instance, r: Layout.Rect)
+	local a, c = world(r.x0, r.y0), world(r.x1, r.y1)
+	local gateHalf = 20
+	local function run(from: Vector3, to: Vector3, gapAt: number?)
+		local dir = (to - from).Unit
+		local length = (to - from).Magnitude
+		local look = CFrame.lookAt(from, to).Rotation
+		local function seg(s: number, e: number)
+			if e - s < 0.5 then
+				return
+			end
+			local mid = from + dir * ((s + e) / 2) + Vector3.new(0, 5, 0)
+			local p = part(
+				parent,
+				"Fence",
+				Vector3.new(0.4, 10, e - s),
+				look + mid,
+				COLORS.fence,
+				Enum.Material.DiamondPlate
+			)
+			p.Transparency = 0.35
+		end
+		if gapAt == nil then
+			seg(0, length)
+		else
+			seg(0, gapAt - gateHalf)
+			seg(gapAt + gateHalf, length)
+		end
+	end
+	local midX = (c.X - a.X) / 2
+	run(Vector3.new(a.X, 0, a.Z), Vector3.new(c.X, 0, a.Z), nil) -- north: freight gate stays shut in Phase 1
+	run(Vector3.new(c.X, 0, a.Z), Vector3.new(c.X, 0, c.Z), (c.Z - a.Z) / 2)
+	run(Vector3.new(a.X, 0, c.Z), Vector3.new(c.X, 0, c.Z), midX) -- south main gate
+	run(Vector3.new(a.X, 0, a.Z), Vector3.new(a.X, 0, c.Z), (c.Z - a.Z) * 0.75)
+end
+
+local function atmosphere()
+	Lighting.ClockTime = 7.2
+	Lighting.Brightness = 2
+	Lighting.Ambient = Color3.fromRGB(40, 42, 46)
+	Lighting.OutdoorAmbient = Color3.fromRGB(92, 96, 104)
+	Lighting.FogColor = Color3.fromRGB(150, 156, 160)
+	local atmo = Instance.new("Atmosphere")
+	atmo.Density = 0.38
+	atmo.Haze = 2.2
+	atmo.Color = Color3.fromRGB(178, 184, 188)
+	atmo.Decay = Color3.fromRGB(100, 106, 112)
+	atmo.Parent = Lighting
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Saturation = -0.25
+	grade.Contrast = 0.08
+	grade.TintColor = Color3.fromRGB(236, 238, 232)
+	grade.Parent = Lighting
+end
+
+function Greybox.build(): Built
+	local rng = Random.new(1729)
+	local map = Instance.new("Folder")
+	map.Name = "Map"
+
+	part(
+		map,
+		"Ground",
+		Vector3.new(Layout.size, 4, Layout.size),
+		CFrame.new(0, -2, 0),
+		COLORS.ground,
+		Enum.Material.Grass
+	)
+
+	local roads = Instance.new("Folder")
+	roads.Name = "Roads"
+	for _, road in Layout.roads do
+		for i = 1, #road.points - 1 do
+			strip(
+				roads,
+				"Road",
+				road.points[i],
+				road.points[i + 1],
+				road.width,
+				0.3,
+				0.15,
+				COLORS.road,
+				Enum.Material.Asphalt
+			)
+		end
+	end
+	roads.Parent = map
+
+	local rail = Instance.new("Folder")
+	rail.Name = "Rail"
+	for i = 1, #Layout.rail - 1 do
+		strip(
+			rail,
+			"Ballast",
+			Layout.rail[i],
+			Layout.rail[i + 1],
+			10,
+			0.6,
+			0.3,
+			COLORS.rail,
+			Enum.Material.Pebble
+		)
+	end
+	rail.Parent = map
+
+	-- Canal: water surface plus an invisible barrier with crossings at the bridge and the docks.
+	local canal = Instance.new("Folder")
+	canal.Name = "Canal"
+	local pts = Layout.canal.points
+	for i = 1, #pts - 1 do
+		local water = strip(
+			canal,
+			"Water",
+			pts[i],
+			pts[i + 1],
+			Layout.canal.width,
+			0.4,
+			0.2,
+			COLORS.water,
+			Enum.Material.Glass
+		)
+		water.CanCollide = false
+		water.Transparency = 0.15
+	end
+	local crossings = { { 975, 1025 }, { 630, 670 } }
+	for x = 0, Layout.size - 20, 20 do
+		local blocked = true
+		for _, c in crossings do
+			if x + 20 > c[1] and x < c[2] then
+				blocked = false
+			end
+		end
+		if blocked then
+			-- Sample the canal centre line height (plan y) at this x.
+			local y = 1710
+			for i = 1, #pts - 1 do
+				if x >= pts[i].X and x <= pts[i + 1].X then
+					local t = (x + 10 - pts[i].X) / (pts[i + 1].X - pts[i].X)
+					y = pts[i].Y + (pts[i + 1].Y - pts[i].Y) * t
+				end
+			end
+			local barrier = part(
+				canal,
+				"Barrier",
+				Vector3.new(20, 14, 30),
+				CFrame.new(world(x + 10, y) + Vector3.new(0, 7, 0)),
+				COLORS.water
+			)
+			barrier.Transparency = 1
+		end
+	end
+	part(
+		canal,
+		"Bridge",
+		Vector3.new(50, 1, 90),
+		CFrame.new(world(1000, 1720) + Vector3.new(0, 1, 0)),
+		COLORS.road,
+		Enum.Material.Concrete
+	)
+	part(
+		canal,
+		"Pier",
+		Vector3.new(8, 0.8, 80),
+		CFrame.new(world(650, 1712) + Vector3.new(0, 0.8, 0)),
+		COLORS.trunk,
+		Enum.Material.WoodPlanks
+	)
+	canal.Parent = map
+
+	local trees = Instance.new("Folder")
+	trees.Name = "Forest"
+	for _, poly in Layout.forests do
+		forest(trees, poly, rng)
+	end
+	trees.Parent = map
+
+	local loot: { LootSpot } = {}
+	local buildings = Instance.new("Folder")
+	buildings.Name = "Buildings"
+	for _, b in Layout.buildings do
+		building(buildings, b, loot)
+	end
+	buildings.Parent = map
+
+	local fences = Instance.new("Folder")
+	fences.Name = "Fences"
+	for _, r in Layout.fences do
+		fence(fences, r)
+	end
+	fences.Parent = map
+
+	local landmarks = Instance.new("Folder")
+	landmarks.Name = "Landmarks"
+	for _, l in Layout.landmarks do
+		local p = part(
+			landmarks,
+			l.name,
+			Vector3.new(l.height, l.radius * 2, l.radius * 2),
+			CFrame.new(world(l.x, l.y) + Vector3.new(0, l.height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			COLORS.fence,
+			Enum.Material.Concrete
+		)
+		p.Shape = Enum.PartType.Cylinder
+	end
+	landmarks.Parent = map
+
+	-- Map edge.
+	for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+		local size = if side[1] == 0
+			then Vector3.new(Layout.size, 200, 4)
+			else Vector3.new(4, 200, Layout.size)
+		local edge = part(
+			map,
+			"Edge",
+			size,
+			CFrame.new(side[1] * (HALF + 2), 100, side[2] * (HALF + 2)),
+			COLORS.ground
+		)
+		edge.Transparency = 1
+	end
+
+	local spawns: { CFrame } = {}
+	for _, s in Layout.spawns do
+		local pos = world(s.X, s.Y) + Vector3.new(0, 3, 0)
+		table.insert(spawns, CFrame.lookAt(pos, Vector3.new(0, 3, 0)))
+	end
+
+	local extracts: { ExtractSpot } = {}
+	local markers = Instance.new("Folder")
+	markers.Name = "ExtractMarkers"
+	for _, e in Layout.extracts do
+		local pos = world(e.x, e.y)
+		table.insert(extracts, { name = e.name, rule = e.rule, position = pos, radius = e.radius })
+		local pole = part(
+			markers,
+			e.name,
+			Vector3.new(1, 12, 1),
+			CFrame.new(pos + Vector3.new(0, 6, 0)),
+			COLORS.extract,
+			Enum.Material.Neon
+		)
+		pole.CanCollide = false
+		pole:SetAttribute("Extract", e.name)
+	end
+	markers.Parent = map
+
+	map.Parent = Workspace
+	atmosphere()
+	return { spawns = spawns, extracts = extracts, loot = loot }
+end
+
+return Greybox

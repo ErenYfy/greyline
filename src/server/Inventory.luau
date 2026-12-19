@@ -1,0 +1,270 @@
+--!strict
+-- Server-side item moves between a player's containers. Every client
+-- inventory action ends up here, and every rule is checked here.
+--
+-- Container ids:
+--   "stash", "pockets", "secure", "backpack" (the equipped backpack's grid)
+--   "slot:primary", "slot:holster", "slot:backpack"
+--   "world:<id>" (crates and bodies in a raid; resolved by the caller)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Grid = require(ReplicatedStorage.Shared.Grid)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Types = require(ReplicatedStorage.Shared.Types)
+local ProfileTemplate = require(script.Parent.ProfileTemplate)
+
+type GridState = Types.GridState
+type ItemInstance = Types.ItemInstance
+type Placement = Types.Placement
+type ProfileData = ProfileTemplate.ProfileData
+
+export type Context = {
+	-- Which player-owned container ids this place allows.
+	allowed: { [string]: boolean },
+	-- Resolves "world:<id>" to a grid the player may reach, or nil.
+	world: ((id: string) -> GridState?)?,
+	-- Called when an item moves from a world container into a player's container.
+	onLooted: ((item: ItemInstance) -> ())?,
+}
+
+type Ref =
+	{ kind: "grid", id: string, grid: GridState, isWorld: boolean }
+	| { kind: "slot", id: string, slot: Types.EquipSlot }
+
+local Inventory = {}
+
+local SLOTS: { [string]: Types.EquipSlot } = {
+	["slot:primary"] = "primary",
+	["slot:holster"] = "holster",
+	["slot:backpack"] = "backpack",
+}
+
+-- Grids that may hold a container item (one with its own contents).
+local CONTAINER_OK: { [string]: boolean } = { stash = true }
+
+local function getSlot(data: ProfileData, slot: Types.EquipSlot): ItemInstance?
+	if slot == "primary" then
+		return data.loadout.primary
+	elseif slot == "holster" then
+		return data.loadout.holster
+	end
+	return data.loadout.backpack
+end
+
+local function setSlot(data: ProfileData, slot: Types.EquipSlot, item: ItemInstance?)
+	if slot == "primary" then
+		data.loadout.primary = item
+	elseif slot == "holster" then
+		data.loadout.holster = item
+	else
+		data.loadout.backpack = item
+	end
+end
+
+Inventory.getSlot = getSlot
+
+local function resolve(data: ProfileData, ctx: Context, id: string): Ref?
+	local slot = SLOTS[id]
+	if slot ~= nil then
+		if not ctx.allowed[id] then
+			return nil
+		end
+		return { kind = "slot", id = id, slot = slot }
+	end
+	if string.sub(id, 1, 6) == "world:" then
+		if ctx.world == nil then
+			return nil
+		end
+		local grid = ctx.world(string.sub(id, 7))
+		if grid == nil then
+			return nil
+		end
+		return { kind = "grid", id = id, grid = grid, isWorld = true }
+	end
+	if not ctx.allowed[id] then
+		return nil
+	end
+	if id == "stash" then
+		return { kind = "grid", id = id, grid = data.stash, isWorld = false }
+	elseif id == "pockets" then
+		return { kind = "grid", id = id, grid = data.loadout.pockets, isWorld = false }
+	elseif id == "secure" then
+		return { kind = "grid", id = id, grid = data.secure, isWorld = false }
+	elseif id == "backpack" then
+		local pack = data.loadout.backpack
+		if pack == nil or pack.contents == nil then
+			return nil
+		end
+		return { kind = "grid", id = id, grid = pack.contents, isWorld = false }
+	end
+	return nil
+end
+
+local function slotAccepts(slot: Types.EquipSlot, def: Types.ItemDef): boolean
+	if slot == "backpack" then
+		return def.category == "Backpack"
+	end
+	return def.category == "Weapon" and def.slot == slot
+end
+
+local function gridAccepts(ref: Ref, item: ItemInstance, def: Types.ItemDef): boolean
+	if item.contents ~= nil or def.category == "Backpack" then
+		-- Bags only go in the stash, the backpack slot, or a world container
+		-- (stops "a backpack full of loot inside the secure container").
+		return ref.kind == "grid" and (ref.isWorld or CONTAINER_OK[ref.id] == true)
+	end
+	return true
+end
+
+local function take(data: ProfileData, ref: Ref, uid: string): (ItemInstance?, Placement?)
+	if ref.kind == "slot" then
+		local item = getSlot(data, ref.slot)
+		if item == nil or item.uid ~= uid then
+			return nil, nil
+		end
+		setSlot(data, ref.slot, nil)
+		return item, nil
+	end
+	local entry = ref.grid.entries[uid]
+	if entry == nil then
+		return nil, nil
+	end
+	local placement = entry.placement
+	Grid.remove(ref.grid, uid)
+	return entry.item, placement
+end
+
+local function put(data: ProfileData, ref: Ref, item: ItemInstance, placement: Placement?): boolean
+	local def = Items.get(item.defId)
+	if def == nil then
+		return false
+	end
+	if ref.kind == "slot" then
+		if getSlot(data, ref.slot) ~= nil or not slotAccepts(ref.slot, def) then
+			return false
+		end
+		setSlot(data, ref.slot, item)
+		return true
+	end
+	if not gridAccepts(ref, item, def) then
+		return false
+	end
+	if placement ~= nil then
+		return Grid.place(ref.grid, item, placement)
+	end
+	return Grid.autoPlace(ref.grid, item) ~= nil
+end
+
+-- Move one item. `placement` nil means "first free spot".
+function Inventory.transfer(
+	data: ProfileData,
+	ctx: Context,
+	uid: string,
+	fromId: string,
+	toId: string,
+	placement: Placement?
+): boolean
+	local from = resolve(data, ctx, fromId)
+	local to = resolve(data, ctx, toId)
+	if from == nil or to == nil then
+		return false
+	end
+	-- Same grid: a plain move.
+	if from.kind == "grid" and to.kind == "grid" and from.grid == to.grid then
+		if placement == nil then
+			return false
+		end
+		return Grid.move(from.grid, uid, placement)
+	end
+	-- A bag cannot go inside itself.
+	if toId == "backpack" and fromId == "slot:backpack" then
+		return false
+	end
+	local item, oldPlacement = take(data, from, uid)
+	if item == nil then
+		return false
+	end
+	if put(data, to, item, placement) then
+		local fromWorld = from.kind == "grid" and from.isWorld
+		local toWorld = to.kind == "grid" and to.isWorld
+		if fromWorld and not toWorld and ctx.onLooted then
+			ctx.onLooted(item)
+		end
+		return true
+	end
+	-- Undo: put the item back exactly where it was.
+	local restored = put(data, from, item, oldPlacement)
+	assert(restored, "inventory restore failed")
+	return false
+end
+
+-- Every item the player carries into a raid (not the secure container).
+function Inventory.carried(data: ProfileData): { ItemInstance }
+	local list: { ItemInstance } = {}
+	for _, slot in { "primary", "holster", "backpack" } :: { Types.EquipSlot } do
+		local item = getSlot(data, slot)
+		if item ~= nil then
+			table.insert(list, item)
+		end
+	end
+	for _, entry in data.loadout.pockets.entries do
+		table.insert(list, entry.item)
+	end
+	return list
+end
+
+-- Death: strip everything carried (secure container stays). Returns what was lost.
+function Inventory.stripCarried(data: ProfileData): { ItemInstance }
+	local lost = Inventory.carried(data)
+	data.loadout.primary = nil
+	data.loadout.holster = nil
+	data.loadout.backpack = nil
+	data.loadout.pockets.entries = {}
+	return lost
+end
+
+-- Total count of an item kind in pockets and backpack (where ammo is taken from).
+local function ammoGrids(data: ProfileData): { GridState }
+	local grids = { data.loadout.pockets }
+	local pack = data.loadout.backpack
+	if pack ~= nil and pack.contents ~= nil then
+		table.insert(grids, pack.contents)
+	end
+	return grids
+end
+
+function Inventory.countAmmo(data: ProfileData, defId: string): number
+	local n = 0
+	for _, grid in ammoGrids(data) do
+		for _, entry in grid.entries do
+			if entry.item.defId == defId then
+				n += entry.item.stack
+			end
+		end
+	end
+	return n
+end
+
+-- Remove up to `amount` of `defId` from pockets/backpack. Returns how many were taken.
+function Inventory.consume(data: ProfileData, defId: string, amount: number): number
+	local taken = 0
+	for _, grid in ammoGrids(data) do
+		for uid, entry in grid.entries do
+			if taken >= amount then
+				return taken
+			end
+			if entry.item.defId == defId then
+				local use = math.min(entry.item.stack, amount - taken)
+				entry.item.stack -= use
+				taken += use
+				if entry.item.stack <= 0 then
+					Grid.remove(grid, uid)
+				end
+			end
+		end
+	end
+	return taken
+end
+
+return Inventory

@@ -3,7 +3,8 @@
 	"tree": {
 		"$className": "DataModel",
 		"ReplicatedStorage": {
-			"Shared": { "$path": "src/shared" }
+			"Shared": { "$path": "src/shared" },
+			"Client": { "$path": "src/client" }
 		},
 		"ServerScriptService": {
 			"Common": { "$path": "src/server" },
@@ -25,6 +26,9 @@
 				"StreamingTargetRadius": 768,
 				"StreamingMinRadius": 128
 			}
+		},
+		"Players": {
+			"$properties": { "CharacterAutoLoads": false }
 		},
 		"Lighting": {
 			"$properties": {
