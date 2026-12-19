@@ -40,6 +40,9 @@ export type Spec = {
 
 export type Kind = "drifter" | "foreman" | "guard"
 
+-- Worn kit item ids an NPC puts on (any may be nil).
+export type Wear = { faceCover: string?, eyewear: string?, headset: string? }
+
 type Variant = { weight: number, spec: Spec }
 
 local function rifle(
@@ -606,6 +609,38 @@ function AILoadouts.drifterTier(danger: number, rng: () -> number): string
 		return "regular"
 	end
 	return "veteran"
+end
+
+-- Drifters hide their faces often and wear whatever eye and ear kit they
+-- scavenged. "" = nothing. Cheap items only: the good stuff is found or bought.
+local DRIFTER_FACE = {
+	"face_shemagh_sd",
+	"face_balaclava_bk",
+	"",
+	"face_shemagh_od",
+	"",
+	"face_halfmask",
+	"face_balaclava_od",
+}
+local DRIFTER_EYES = { "", "eyes_clearline", "", "eyes_gale", "", "eyes_pilot" }
+local DRIFTER_EARS = { "", "", "", "headset_shell", "", "headset_tap1" }
+AILoadouts.DRIFTER_WEAR_POOL = table.freeze({
+	faceCover = table.freeze(DRIFTER_FACE),
+	eyewear = table.freeze(DRIFTER_EYES),
+	headset = table.freeze(DRIFTER_EARS),
+})
+
+-- Rolls a Drifter's face cover, eyewear and headset.
+function AILoadouts.drifterWear(rng: () -> number): Wear
+	local function pick(list: { string }): string?
+		local id = list[math.clamp(math.floor(rng() * #list) + 1, 1, #list)]
+		return if id == "" then nil else id
+	end
+	return {
+		faceCover = pick(DRIFTER_FACE),
+		eyewear = pick(DRIFTER_EYES),
+		headset = pick(DRIFTER_EARS),
+	}
 end
 
 local function freezeMods(w: WeaponSpec?)

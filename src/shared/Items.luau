@@ -3,6 +3,7 @@
 -- Pure module. Names are original to Greyline.
 
 local ItemsArsenal = require("./ItemsArsenal")
+local ItemsGear = require("./ItemsGear")
 local Types = require("./Types")
 
 type ItemDef = Types.ItemDef
@@ -507,6 +508,7 @@ local defs: { ItemDef } = {
 		weight = 2.3,
 		basePrice = 135_000,
 		maxStack = 1,
+		blocksEyewear = true,
 	},
 	-- Chest rigs
 	{
@@ -592,6 +594,7 @@ local defs: { ItemDef } = {
 		weight = 1.1,
 		basePrice = 19_000,
 		maxStack = 1,
+		blocksEyewear = true,
 	},
 	{
 		id = "helmet_steelpot",
@@ -632,6 +635,7 @@ local defs: { ItemDef } = {
 		weight = 1.8,
 		basePrice = 34_000,
 		maxStack = 1,
+		blocksEyewear = true,
 	},
 	{
 		id = "helmet_hc1",
@@ -690,6 +694,7 @@ local defs: { ItemDef } = {
 		weight = 2.0,
 		basePrice = 82_000,
 		maxStack = 1,
+		blocksEyewear = true,
 	},
 	{
 		id = "helmet_arc3",
@@ -789,6 +794,8 @@ local defs: { ItemDef } = {
 		weight = 4.2,
 		basePrice = 340_000,
 		maxStack = 1,
+		blocksFaceCover = true,
+		blocksEyewear = true,
 	},
 	-- Phase 4e roster: body armor (worn under a plain chest rig)
 	{
@@ -2900,6 +2907,19 @@ local defs: { ItemDef } = {
 for _, def in ItemsArsenal do
 	table.insert(defs, def)
 end
+-- Headsets, face covers, eyewear, armbands and melee live in ItemsGear.luau.
+for _, def in ItemsGear do
+	table.insert(defs, def)
+end
+
+-- Worn-kit categories: each needs a body look (GearLook id).
+local LOOKED: { [string]: boolean } = {
+	Headset = true,
+	FaceCover = true,
+	Eyewear = true,
+	Armband = true,
+	Melee = true,
+}
 
 -- Inventory tiles only fit this many characters.
 local SHORT_NAME_MAX = 8
@@ -2927,7 +2947,10 @@ for _, def in defs do
 	end
 	if def.armor ~= nil then
 		assert(
-			def.category == "Armor" or def.category == "Helmet" or def.category == "Rig",
+			def.category == "Armor"
+				or def.category == "Helmet"
+				or def.category == "Rig"
+				or def.category == "FaceCover",
 			`{id}: armor stats on a {def.category}`
 		)
 		local a = def.armor
@@ -2944,6 +2967,18 @@ for _, def in defs do
 	end
 	if def.category == "Key" then
 		assert(def.keyUses == nil or def.keyUses >= 1, `bad keyUses for {id}`)
+	end
+	if LOOKED[def.category] then
+		assert(def.look ~= nil and def.maxStack == 1, `{id} needs a look and maxStack 1`)
+	end
+	if def.category == "Melee" then
+		assert(def.melee, `{id} needs melee stats`)
+	end
+	if def.category == "Armband" then
+		assert(def.color and #def.color == 3 and def.colorName, `{id} needs a colour`)
+	end
+	if def.blocksFaceCover or def.blocksEyewear then
+		assert(def.category == "Helmet", `{id}: only helmets block the face slots`)
 	end
 	assert(#def.shortName >= 1 and #def.shortName <= SHORT_NAME_MAX, `shortName of {id} too long`)
 	byId[id] = def

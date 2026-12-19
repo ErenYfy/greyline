@@ -267,13 +267,18 @@ function RaidHealth.onDied(callback: (Player) -> ())
 	table.insert(diedCallbacks, callback)
 end
 
-local function armorFor(player: Player, part: BodyPart): (Types.ItemInstance?, Types.ArmorDef?)
+local function armorFor(
+	player: Player,
+	part: BodyPart,
+	zone: Types.HitZone?
+): (Types.ItemInstance?, Types.ArmorDef?)
 	local data = PlayerData.get(player)
 	if data == nil then
 		return nil, nil
 	end
-	-- Helmet for the head; body armor or an armored rig for the torso.
-	return ArmorSlots.protector(data.loadout, part)
+	-- Helmet (else an armored face cover) for the head; body armor or an
+	-- armored rig for the torso.
+	return ArmorSlots.protector(data.loadout, part, zone)
 end
 
 -- Which zone of the part the bullet hit, from where it landed on the hitbox.
@@ -331,12 +336,12 @@ function RaidHealth.applyBulletHit(
 		end
 	end
 
-	local armorItem, armorDef = armorFor(victim, part)
+	local zone = hitZone(victim, part, hitboxName, hitPosition)
+	local armorItem, armorDef = armorFor(victim, part, zone)
 	local armorState: Ballistics.ArmorState? = nil
 	if armorItem ~= nil and armorDef ~= nil then
 		armorState = { def = armorDef, durability = armorItem.durability or armorDef.durability }
 	end
-	local zone = hitZone(victim, part, hitboxName, hitPosition)
 	local outcome = Ballistics.resolve(ammo, part, armorState, rng, zone)
 	result.penetrated = outcome.penetrated
 	result.ricochet = outcome.ricochet

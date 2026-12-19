@@ -27,6 +27,9 @@ export type Loadout = {
 	armor: ItemInstance?,
 	rig: ItemInstance?,
 	backpack: ItemInstance?,
+	headset: ItemInstance?,
+	faceCover: ItemInstance?,
+	eyewear: ItemInstance?,
 	pockets: Types.GridState,
 }
 
@@ -145,6 +148,20 @@ function NpcGear.build(spec: AILoadouts.Spec, rng: () -> number): Loadout
 	return loadout
 end
 
+-- Puts worn kit (face cover, eyewear, headset item ids; any may be nil) on
+-- an NPC built by `build`. Drops on death with the rest of its gear.
+function NpcGear.wear(loadout: Loadout, wear: AILoadouts.Wear)
+	if wear.faceCover ~= nil then
+		loadout.faceCover = NpcGear.newItem(wear.faceCover)
+	end
+	if wear.eyewear ~= nil then
+		loadout.eyewear = NpcGear.newItem(wear.eyewear)
+	end
+	if wear.headset ~= nil then
+		loadout.headset = NpcGear.newItem(wear.headset)
+	end
+end
+
 -- Everything an NPC carries as a flat list of top-level items (rig and
 -- backpack keep their contents inside them).
 function NpcGear.carried(loadout: Loadout): { ItemInstance }
@@ -160,6 +177,9 @@ function NpcGear.carried(loadout: Loadout): { ItemInstance }
 	add(loadout.armor)
 	add(loadout.rig)
 	add(loadout.backpack)
+	add(loadout.headset)
+	add(loadout.faceCover)
+	add(loadout.eyewear)
 	for _, entry in loadout.pockets.entries do
 		table.insert(list, entry.item)
 	end

@@ -38,6 +38,11 @@ Theme.Category = table.freeze({
 	Valuable = Color3.fromRGB(92, 80, 52),
 	Mod = Color3.fromRGB(62, 58, 70),
 	Money = Color3.fromRGB(70, 90, 64),
+	Headset = Color3.fromRGB(52, 58, 62),
+	FaceCover = Color3.fromRGB(58, 60, 54),
+	Eyewear = Color3.fromRGB(50, 62, 68),
+	Armband = Color3.fromRGB(64, 58, 60),
+	Melee = Color3.fromRGB(66, 62, 56),
 } :: { [string]: Color3 })
 
 export type Props = { [string]: any }
