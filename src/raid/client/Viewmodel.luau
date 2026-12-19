@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
 local Wear = require(ReplicatedStorage.Shared.Wear)
+local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
 local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
@@ -26,6 +27,8 @@ export type Overlay = {
 
 export type Viewmodel = {
 	gun: GunModel.Gun,
+	-- The weapon's hold (WeaponHold): low carry while moving, etc.
+	hold: WeaponHold.Hold,
 	-- Camera-space pose of the handle when firing from the hip.
 	hip: CFrame,
 	-- Camera-space pose of the handle when aiming (sight on the screen centre).
@@ -83,35 +86,21 @@ function Viewmodel.isLowered(): boolean
 	return lowered > 0
 end
 
--- Long guns sit low and just right of centre, turned in a little so the
--- muzzle points near the screen centre while the stock and eyepiece stay
--- below the view, with a slight inward cant (Eastern War study).
-local TURN_IN = CFrame.Angles(math.rad(3), math.rad(5), math.rad(3))
-local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.12, -0.4, -1.3) * CFrame.Angles(math.rad(2), math.rad(4), math.rad(2)),
-	k45_bramble = CFrame.new(0.16, -0.46, -0.8) * TURN_IN,
-	ar556_sentry = CFrame.new(0.17, -0.47, -0.8) * TURN_IN,
-	m12_harrow = CFrame.new(0.17, -0.47, -0.85) * TURN_IN,
-	sr308_longrun = CFrame.new(0.18, -0.48, -0.85) * TURN_IN,
-	-- The long bolt gun rides lower and further out so its scope doesn't sit in
-	-- front of the eye at the hip.
-	b338_ridge = CFrame.new(0.22, -0.56, -0.9) * CFrame.Angles(math.rad(4), math.rad(4), math.rad(3)),
-}
--- Handguns: where the support hand sits, relative to the firing hand's grip.
-local TWO_HAND_GRIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(-0.2, -0.05, 0.05),
-}
+-- Holds (hip pose, eye relief, two-handed grip, low carry) live in
+-- WeaponHold: six guns tuned in Studio, the rest derived from them.
+local function poseCFrame(p: WeaponHold.Pose): CFrame
+	return CFrame.new(p.x, p.y, p.z) * CFrame.Angles(math.rad(p.pitch), math.rad(p.yaw), math.rad(p.roll))
+end
+Viewmodel.poseCFrame = poseCFrame
 
-local DEFAULT_HIP = CFrame.new(0.17, -0.47, -0.8) * TURN_IN
+local function offsetCFrame(o: WeaponHold.Offset): CFrame
+	return CFrame.new(o.x, o.y, o.z)
+end
 
--- How far in front of the eye the sight sits when aiming, in studs.
-local EYE: { [string]: number } = {
-	p9_warden = 1.25,
-	k45_bramble = 0.42,
-	-- The shotgun's high comb fills the view from closer in.
-	m12_harrow = 0.85,
-}
-local DEFAULT_EYE = 0.4
+local function twoHandGrip(itemId: string): CFrame?
+	local o = WeaponHold.resolve(itemId).twoHand
+	return if o then offsetCFrame(o) else nil
+end
 
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
 
@@ -328,14 +317,13 @@ end
 -- A magnified scope sits high: carry the gun a little lower so it doesn't
 -- block the view from the hip.
 local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
-	local hip = HIP[itemId] or DEFAULT_HIP
+	local hold = WeaponHold.resolve(itemId)
+	local hip = poseCFrame(hold.hip)
 	local optic = gun.optic
 	if optic ~= nil and (optic.magnification or 1) > 1 then
 		-- Further out, lower and right: the eyepiece stays a small ring in the
 		-- corner instead of a big disc in front of the eye.
-		hip = (
-			if itemId == "b338_ridge" then CFrame.new(0.04, -0.05, -0.14) else CFrame.new(0.07, -0.11, -0.14)
-		) * hip
+		hip = offsetCFrame(hold.scopeShift) * hip
 	end
 	return hip
 end
@@ -355,7 +343,7 @@ local function eyeDistance(gun: GunModel.Gun): number
 		end
 		return 0.13
 	end
-	return EYE[gun.itemId] or DEFAULT_EYE
+	return WeaponHold.resolve(gun.itemId).eye
 end
 
 -- Reticle drawn on a magnified optic's glass (a SurfaceGui on the eyepiece
@@ -537,6 +525,7 @@ end
 function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local gun = GunModel.build(itemId, mods)
 	local model = gun.model
+	local twoHand = twoHandGrip(itemId)
 	model.Name = "Viewmodel"
 
 	local armParts, armLayout = buildArms(model)
@@ -659,7 +648,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		-- Pistols: the support hand wraps the firing hand on the grip.
 		local left = if leftTarget
 			then handle * leftTarget
-			elseif TWO_HAND_GRIP[itemId] then right * TWO_HAND_GRIP[itemId]
+			elseif twoHand then right * twoHand
 			else GunModel.pointCFrame(frames, gun.leftGrip)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
@@ -762,11 +751,12 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 
 	model.Parent = Workspace.CurrentCamera
 	local rightRest = gun.offsets[gun.rightGrip.index] * gun.rightGrip.offset
-	local leftRest = if TWO_HAND_GRIP[itemId]
-		then rightRest * TWO_HAND_GRIP[itemId]
+	local leftRest = if twoHand
+		then rightRest * twoHand
 		else gun.offsets[gun.leftGrip.index] * gun.leftGrip.offset
 	local vm: Viewmodel = {
 		gun = gun,
+		hold = WeaponHold.resolve(itemId),
 		hip = hipFor(itemId, gun),
 		ads = ads,
 		rightRest = rightRest,
