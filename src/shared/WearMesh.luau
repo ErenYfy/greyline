@@ -30,16 +30,14 @@ WearMesh.MODEL_SIZES = table.freeze({
 
 -- Exports from the first art run named the shells from the wrong side (the
 -- Blender scene faced +Y, so its "Left" pieces sit on the character's right).
--- Outfits listed here get Left/Right swapped on lookup until they're re-exported.
+-- Outfits listed here get Left/Right swapped on lookup until they're re-imported
+-- from the fixed exports (art/wear3d 80827de or later).
 local SWAPPED_SIDES: { [string]: boolean } = {
 	op_mtp = true,
 	op_woodland = true,
 	op_flecktarn = true,
 	op_digital_flora = true,
 	op_desert_tan = true,
-	op_ranger_green = true,
-	op_black = true,
-	op_mtp_combat = true,
 }
 
 -- Those same exports also face backwards (the importer turned the scene 180
