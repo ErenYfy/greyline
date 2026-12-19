@@ -86,6 +86,9 @@ local tables: { [string]: Table } = {
 			{ id = "pg_sentry_vert", weight = 1 },
 			{ id = "mount_riser_q", weight = 1 },
 			{ id = "adapter_wide_556", weight = 1 },
+			{ id = "irons_sentry_flip", weight = 1 },
+			{ id = "irons_p9", weight = 1 },
+			{ id = "irons_m12_bead", weight = 1 },
 		},
 	},
 	-- Factory lab benches: rare, valuable.

@@ -78,8 +78,8 @@ return {
 			-- SMG: fast and soft.
 			T.eq(k45.rpm, 650)
 			T.truthy(k45.recoil < ar.recoil and k45.range < ar.range, "SMG softer, shorter than rifle")
-			-- Rifle: built from parts (barrel, handguard, grip, stock, handle) plus an optic rail.
-			T.eq(#ar.modSlots, 6, "rifle root slots")
+			-- Rifle: built from parts (barrel, handguard, grip, stock, handle, irons) plus an optic rail.
+			T.eq(#ar.modSlots, 7, "rifle root slots")
 			-- Shotgun: close range.
 			T.truthy(m12.range < k45.range, "shotgun shortest range")
 			-- DMR: accurate, heavier kick; sniper: slowest and most accurate.

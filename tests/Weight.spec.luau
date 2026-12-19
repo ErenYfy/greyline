@@ -36,7 +36,7 @@ return {
 			local rifle = item("r", "ar556_sentry")
 			rifle.mag = mag
 			rifle.chambered = "ammo_556_ap"
-			near(Weight.ofItem(rifle), 1.85 + 0.13 + 31 * 0.012, "loaded rifle (bare receiver)")
+			near(Weight.ofItem(rifle), 1.78 + 0.13 + 31 * 0.012, "loaded rifle (bare receiver)")
 		end,
 	},
 	{

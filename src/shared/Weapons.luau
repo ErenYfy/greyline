@@ -56,8 +56,10 @@ export type WeaponStats = {
 
 -- AR-pattern receivers (AR-556 and SR-308) share their root slots; barrels,
 -- handguards and gas blocks are per platform, grips/stocks/handles are shared.
+-- Without iron sights (and no optic) aiming is slower: no sight picture to find.
 local SENTRY_SLOTS: { Types.SlotDef } = {
 	{ name = "optic", types = { "optic", "mount" } },
+	{ name = "irons", types = { "irons" }, whenEmpty = { adsTime = 0.05 } },
 	{ name = "barrel", types = { "barrel" }, required = true },
 	{ name = "handguard", types = { "handguard" }, required = true },
 	{ name = "pistolgrip", types = { "pistolgrip" }, required = true },
@@ -87,9 +89,10 @@ local list: { WeaponStats } = {
 		slots = {
 			{ name = "barrel", types = { "barrel" }, required = true },
 			{ name = "optic", types = { "optic" }, tags = { "mini_dot" } },
+			{ name = "irons", types = { "irons" }, whenEmpty = { adsTime = 0.05 } },
 			{ name = "tactical", types = { "tactical" } },
 		},
-		defaultParts = { barrel = "barrel_p9_std" },
+		defaultParts = { barrel = "barrel_p9_std", irons = "irons_p9" },
 		modSlots = {},
 		durabilityPerShot = 0.015,
 		heatPerShot = 0.012,
@@ -120,6 +123,7 @@ local list: { WeaponStats } = {
 			pistolgrip = "pg_sentry_std",
 			stock = "stock_sentry_std",
 			charging = "ch_sentry_std",
+			irons = "irons_sentry_flip",
 		},
 		modSlots = {},
 		durabilityPerShot = 0.02,
@@ -149,11 +153,12 @@ local list: { WeaponStats } = {
 		platform = "m12_platform",
 		slots = {
 			{ name = "optic", types = { "optic", "mount" } },
+			{ name = "irons", types = { "irons" }, whenEmpty = { adsTime = 0.05 } },
 			{ name = "stock", types = { "stock" }, whenEmpty = { recoil = 0.3, adsTime = 0.08 } },
 			{ name = "extension", types = { "rail_ext" } },
 			{ name = "tactical", types = { "tactical" } },
 		},
-		defaultParts = { stock = "stock_m12_std" },
+		defaultParts = { stock = "stock_m12_std", irons = "irons_m12_bead" },
 		modSlots = {},
 		durabilityPerShot = 0.05,
 		heatPerShot = 0.04,
@@ -179,12 +184,13 @@ local list: { WeaponStats } = {
 		platform = "k45_platform",
 		slots = {
 			{ name = "optic", types = { "optic", "mount" } },
+			{ name = "irons", types = { "irons" }, whenEmpty = { adsTime = 0.05 } },
 			{ name = "muzzle", types = { "muzzle" }, tags = { "thread_45" } },
 			{ name = "foregrip", types = { "foregrip" } },
 			{ name = "stock", types = { "stock" }, whenEmpty = { recoil = 0.25, adsTime = 0.06 } },
 			{ name = "tactical", types = { "tactical" } },
 		},
-		defaultParts = { stock = "stock_k45_fold" },
+		defaultParts = { stock = "stock_k45_fold", irons = "irons_sentry_flip" },
 		modSlots = {},
 		durabilityPerShot = 0.018,
 		heatPerShot = 0.011,
@@ -216,6 +222,7 @@ local list: { WeaponStats } = {
 			pistolgrip = "pg_sentry_std",
 			stock = "stock_longrun_prec",
 			charging = "ch_sentry_std",
+			irons = "irons_sentry_flip",
 		},
 		modSlots = {},
 		durabilityPerShot = 0.035,

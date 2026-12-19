@@ -69,6 +69,7 @@ ItemInfo.MOD_SLOT_TEXT = table.freeze({
 	buttpad = "Buttpad",
 	charging = "Charging handle",
 	piggyback = "Backup sight",
+	irons = "Iron sights",
 	magazine = "Magazine",
 } :: { [string]: string })
 
@@ -94,6 +95,7 @@ local TAG_TEXT: { [string]: string } = {
 	gas_tall = "tall gas blocks",
 	rail_ext = "rail extensions",
 	foregrip = "another foregrip",
+	folding = "folding sights",
 }
 
 function ItemInfo.slotText(name: string): string
