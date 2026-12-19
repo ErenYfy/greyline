@@ -1,7 +1,7 @@
 --!strict
 -- First-person weapon: the gun (GunModel: art asset or procedural stand-in,
--- with mods) plus the operator character's R15 arms (slimmed, jacket colour)
--- that reach for the grips with two-bone IK.
+-- with mods) plus gloved arms in the operator's jacket colour that reach for
+-- the grips with two-bone IK.
 -- WeaponController decides where the gun sits (camera space) every frame; this
 -- module poses every part in one BulkMoveTo call.
 
@@ -30,15 +30,18 @@ export type Viewmodel = {
 
 local Viewmodel = {}
 
+-- Long guns sit low and right with the stock just under the cheek, and turn in
+-- a little so the muzzle points near the crosshair.
+local TURN_IN = CFrame.Angles(math.rad(1.5), math.rad(4), math.rad(-3))
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.36, -0.42, -1.2),
-	k45_bramble = CFrame.new(0.42, -0.5, -1.05),
-	ar556_sentry = CFrame.new(0.46, -0.55, -1.1),
-	m12_harrow = CFrame.new(0.46, -0.56, -1.05),
-	sr308_longrun = CFrame.new(0.48, -0.56, -1.05),
-	b338_ridge = CFrame.new(0.48, -0.6, -1.0),
+	p9_warden = CFrame.new(0.34, -0.5, -1.35) * CFrame.Angles(0, math.rad(4), 0),
+	k45_bramble = CFrame.new(0.42, -0.6, -1.4) * TURN_IN,
+	ar556_sentry = CFrame.new(0.48, -0.68, -1.55) * TURN_IN,
+	m12_harrow = CFrame.new(0.48, -0.68, -1.6) * TURN_IN,
+	sr308_longrun = CFrame.new(0.5, -0.7, -1.6) * TURN_IN,
+	b338_ridge = CFrame.new(0.5, -0.72, -1.65) * TURN_IN,
 }
-local DEFAULT_HIP = CFrame.new(0.46, -0.55, -1.1)
+local DEFAULT_HIP = CFrame.new(0.48, -0.68, -1.55) * TURN_IN
 
 -- How far in front of the eye the sight sits when aiming, in studs.
 local EYE: { [string]: number } = {
@@ -50,18 +53,104 @@ local DEFAULT_EYE = 0.4
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
 
 -- Arms: shoulders in camera space, bone lengths in studs.
-local SHOULDER_R = Vector3.new(0.55, -0.8, 0.45)
-local SHOULDER_L = Vector3.new(-0.55, -0.8, 0.45)
+local SHOULDER_R = Vector3.new(0.6, -0.95, 0.35)
+local SHOULDER_L = Vector3.new(-0.6, -0.95, 0.35)
 local UPPER = 0.95
 local LOWER = 0.9
-local HAND = 0.32
-local THICK = 0.36 -- arm thickness in first person (R15 arms are 1 stud thick)
-local SLEEVE = Color3.fromRGB(56, 60, 48)
-local GLOVE = Color3.fromRGB(30, 30, 28)
--- R15 limbs run along their Y axis; this turns Y onto a CFrame's look vector.
-local Y_TO_LOOK = CFrame.Angles(-math.pi / 2, 0, 0)
+local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
+local CUFF = Color3.fromRGB(44, 46, 40)
+local GLOVE = Color3.fromRGB(34, 34, 32)
 
-local function armPart(name: string, size: Vector3, color: Color3, parent: Instance): BasePart
+-- The arms are built from simple shapes rather than the R15 arm meshes, which
+-- read as flat slabs this close to the camera. Each piece rides on one segment
+-- (1 upper arm, 2 forearm, 3 hand) at a fixed offset; segment frames look
+-- along the bone (-Z), so cylinders (which run along X) turn by 90 degrees.
+type ArmPiece = {
+	segment: number,
+	offset: CFrame,
+	size: Vector3,
+	shape: Enum.PartType,
+	color: Color3,
+	material: Enum.Material,
+}
+local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- part X axis onto the bone
+
+local function armPieces(sleeve: Color3): { ArmPiece }
+	local cyl, ball, block = Enum.PartType.Cylinder, Enum.PartType.Ball, Enum.PartType.Block
+	local fabric, glove = Enum.Material.Fabric, Enum.Material.SmoothPlastic
+	return {
+		-- Upper arm and elbow.
+		{
+			segment = 1,
+			offset = ALONG,
+			size = Vector3.new(UPPER, 0.36, 0.36),
+			shape = cyl,
+			color = sleeve,
+			material = fabric,
+		},
+		{
+			segment = 1,
+			offset = CFrame.new(0, 0, -UPPER / 2),
+			size = Vector3.one * 0.35,
+			shape = ball,
+			color = sleeve,
+			material = fabric,
+		},
+		-- Forearm sleeve, rolled cuff.
+		{
+			segment = 2,
+			offset = ALONG,
+			size = Vector3.new(LOWER, 0.3, 0.3),
+			shape = cyl,
+			color = sleeve,
+			material = fabric,
+		},
+		{
+			segment = 2,
+			offset = CFrame.new(0, 0, -LOWER / 2 + 0.07) * ALONG,
+			size = Vector3.new(0.12, 0.32, 0.32),
+			shape = cyl,
+			color = CUFF,
+			material = fabric,
+		},
+		-- Gloved hand: wrist, palm, curled fingers, thumb. The grip point is at
+		-- the palm's centre.
+		{
+			segment = 3,
+			offset = CFrame.new(0, 0, 0.13) * ALONG,
+			size = Vector3.new(0.1, 0.22, 0.22),
+			shape = cyl,
+			color = GLOVE,
+			material = glove,
+		},
+		{
+			segment = 3,
+			offset = CFrame.identity,
+			size = Vector3.new(0.1, 0.22, 0.24),
+			shape = block,
+			color = GLOVE,
+			material = glove,
+		},
+		{
+			segment = 3,
+			offset = CFrame.new(0.07, -0.02, -0.1) * CFrame.Angles(0, 0, 0),
+			size = Vector3.new(0.12, 0.2, 0.1),
+			shape = block,
+			color = GLOVE,
+			material = glove,
+		},
+		{
+			segment = 3,
+			offset = CFrame.new(-0.06, 0.09, -0.06) * CFrame.Angles(0, math.rad(-25), 0),
+			size = Vector3.new(0.07, 0.07, 0.18),
+			shape = block,
+			color = GLOVE,
+			material = glove,
+		},
+	}
+end
+
+local function armPart(name: string, size: Vector3, color: Color3, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
@@ -76,58 +165,43 @@ local function armPart(name: string, size: Vector3, color: Color3, parent: Insta
 	return p
 end
 
--- The local player's R15 arms, cloned and slimmed, in a Model with a Humanoid
--- so their shirt applies. Falls back to plain sleeves without a character.
-local ARM_NAMES =
-	{ "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperArm", "LeftLowerArm", "LeftHand" }
-local ARM_LENGTHS = { UPPER, LOWER, HAND, UPPER, LOWER, HAND }
+-- Jacket colour from the operator character (Operator.luau sets the arm colour).
+local function sleeveColor(): Color3
+	local character = Players.LocalPlayer.Character
+	local colors = character and character:FindFirstChildOfClass("BodyColors")
+	if colors ~= nil then
+		return colors.RightArmColor3
+	end
+	return SLEEVE
+end
 
-local function buildArms(parent: Instance): { BasePart }
+-- Both arms: right pieces then left pieces, each with its segment and offset.
+local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local arms = Instance.new("Model")
 	arms.Name = "Arms"
-	local character = Players.LocalPlayer.Character
+	local pieces = armPieces(sleeveColor())
 	local parts: { BasePart } = {}
-	for i, name in ARM_NAMES do
-		local source = character and character:FindFirstChild(name)
-		local part: BasePart
-		if source ~= nil and source:IsA("BasePart") then
-			local copy = source:Clone()
-			for _, d in copy:GetChildren() do
-				if not d:IsA("SpecialMesh") and not d:IsA("SurfaceAppearance") and not d:IsA("Decal") then
-					d:Destroy()
-				end
+	local layout: { ArmPiece } = {}
+	for side = 0, 1 do
+		for _, piece in pieces do
+			local part = armPart(if side == 0 then "Right" else "Left", piece.size, piece.color, arms)
+			part.Shape = piece.shape
+			part.Material = piece.material
+			table.insert(parts, part)
+			-- Left pieces use segments 4-6.
+			local mirrored = table.clone(piece)
+			mirrored.segment = piece.segment + side * 3
+			if side == 1 then
+				-- Mirror sideways offsets so the thumb sits on the inside.
+				local p = piece.offset.Position
+				local rx, ry, rz = piece.offset:ToOrientation()
+				mirrored.offset = CFrame.new(-p.X, p.Y, p.Z) * CFrame.fromOrientation(rx, -ry, -rz)
 			end
-			part = copy
-		else
-			local isHand = i % 3 == 0
-			part = armPart(name, Vector3.one, if isHand then GLOVE else SLEEVE, arms)
-		end
-		part.Name = name
-		part.Size = Vector3.new(THICK, ARM_LENGTHS[i], THICK)
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Massless = true
-		part.Parent = arms
-		parts[i] = part
-	end
-	if character ~= nil then
-		local humanoid = Instance.new("Humanoid")
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-		humanoid.EvaluateStateMachine = false
-		humanoid.RequiresNeck = false
-		humanoid.Parent = arms
-		for _, d in character:GetChildren() do
-			if d:IsA("Shirt") or d:IsA("BodyColors") then
-				d:Clone().Parent = arms
-			end
+			table.insert(layout, mirrored)
 		end
 	end
 	arms.Parent = parent
-	return parts
+	return parts, layout
 end
 
 local function eyeDistance(gun: GunModel.Gun): number
@@ -173,7 +247,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local model = gun.model
 	model.Name = "Viewmodel"
 
-	local armParts = buildArms(model)
+	local armParts, armLayout = buildArms(model)
 
 	local allParts: { BasePart } = table.clone(gun.parts)
 	for _, p in armParts do
@@ -256,17 +330,19 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
 		local ru, rl, re = solveArm(camera * SHOULDER_R, right.Position, poleR)
 		local lu, ll, le = solveArm(camera * SHOULDER_L, left.Position, poleL)
-		-- Limbs run along Y; the hand continues the forearm past the grip point.
-		frames[count + 1] = ru * Y_TO_LOOK
-		frames[count + 2] = rl * Y_TO_LOOK
-		frames[count + 3] = CFrame.lookAt(right.Position, right.Position + (right.Position - re).Unit)
-			* CFrame.new(0, 0, -HAND / 2 + 0.06)
-			* Y_TO_LOOK
-		frames[count + 4] = lu * Y_TO_LOOK
-		frames[count + 5] = ll * Y_TO_LOOK
-		frames[count + 6] = CFrame.lookAt(left.Position, left.Position + (left.Position - le).Unit)
-			* CFrame.new(0, 0, -HAND / 2 + 0.06)
-			* Y_TO_LOOK
+		-- The hand continues the forearm, its back facing up and out.
+		local up = camera.UpVector
+		local segments = {
+			ru,
+			rl,
+			CFrame.lookAt(right.Position, right.Position + (right.Position - re).Unit, up),
+			lu,
+			ll,
+			CFrame.lookAt(left.Position, left.Position + (left.Position - le).Unit, up),
+		}
+		for i, piece in armLayout do
+			frames[count + i] = segments[piece.segment] * piece.offset
+		end
 
 		Workspace:BulkMoveTo(allParts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		lastFrames = frames

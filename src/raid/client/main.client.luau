@@ -55,6 +55,8 @@ local function setInventoryOpen(open: boolean)
 		open = false
 	end
 	inventory:setVisible(open)
+	-- First person shows the crosshair, never the system cursor.
+	UserInputService.MouseIconEnabled = open
 	StatusHud.setInventoryOpen(open)
 	WeaponController.setEnabled(not open)
 	StanceController.setEnabled(not open)
