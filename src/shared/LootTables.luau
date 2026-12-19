@@ -45,6 +45,8 @@ local tables: { [string]: Table } = {
 			{ id = "mag_ar_20", weight = 2 },
 			{ id = "mag_ar_30", weight = 2 },
 			{ id = "p9_warden", weight = 1 },
+			{ id = "key_yard_office", weight = 1 },
+			{ id = "key_apartment_3b", weight = 1 },
 		},
 	},
 	-- Factory lab benches: rare, valuable.
@@ -57,6 +59,52 @@ local tables: { [string]: Table } = {
 			{ id = "ammo_556_ap", weight = 2, min = 10, max = 30 },
 			{ id = "mag_ar_30", weight = 1 },
 			{ id = "ar556_sentry", weight = 1 },
+			{ id = "key_factory_lab", weight = 1 },
+		},
+	},
+	-- Extra items an AI carries in its pockets (rolled into its body on death).
+	drifter_pockets = {
+		rolls = { min = 0, max = 2 },
+		entries = {
+			{ id = "marks", weight = 8, min = 300, max = 4_000 },
+			{ id = "energy_bar", weight = 6 },
+			{ id = "bandage", weight = 6 },
+			{ id = "pliers", weight = 4 },
+			{ id = "copper_wire", weight = 3 },
+			{ id = "ammo_9mm_fmj", weight = 4, min = 5, max = 15 },
+			{ id = "ammo_12_buck", weight = 3, min = 4, max = 10 },
+			{ id = "painkillers", weight = 2 },
+		},
+	},
+	-- Better-equipped AI: a bag's worth of salvage.
+	drifter_pack = {
+		rolls = { min = 1, max = 3 },
+		entries = {
+			{ id = "marks", weight = 6, min = 1_000, max = 9_000 },
+			{ id = "ration_can", weight = 5 },
+			{ id = "water_bottle", weight = 5 },
+			{ id = "copper_wire", weight = 5 },
+			{ id = "relay_board", weight = 2 },
+			{ id = "tourniquet", weight = 3 },
+			{ id = "splint", weight = 2 },
+			{ id = "ammo_556_fmj", weight = 4, min = 15, max = 40 },
+			{ id = "ammo_12_slug", weight = 2, min = 4, max = 10 },
+			{ id = "mag_ar_30", weight = 2 },
+			{ id = "medkit_field", weight = 1 },
+		},
+	},
+	-- The Foreman's own stash: rare and valuable.
+	boss_loot = {
+		rolls = { min = 2, max = 4 },
+		entries = {
+			{ id = "marks", weight = 5, min = 8_000, max = 30_000 },
+			{ id = "lab_flask", weight = 4 },
+			{ id = "relay_board", weight = 4 },
+			{ id = "key_freight_gate", weight = 3 },
+			{ id = "surgery_kit", weight = 2 },
+			{ id = "ammo_556_ap", weight = 3, min = 20, max = 40 },
+			{ id = "ammo_12_slug", weight = 3, min = 10, max = 20 },
+			{ id = "car_battery", weight = 1 },
 		},
 	},
 }

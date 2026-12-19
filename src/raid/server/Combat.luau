@@ -7,6 +7,9 @@
 -- magazine. Reloading swaps in the fullest compatible magazine the player
 -- carries (rig, then pockets, then backpack). An empty chamber costs extra
 -- time to rack.
+-- Shotgun shells fire several pellets (Ammo.pellets), each its own ray and hit.
+-- Weapons with a fixed internal magazine (the M12's tube) never swap magazines:
+-- reloading loads carried shells one at a time and firing interrupts it.
 -- Lag compensation (rewinding targets to the shooter's view) comes in Phase 4.
 
 local Players = game:GetService("Players")
@@ -26,6 +29,7 @@ local Inventory = require(ServerScriptService.Common.Inventory)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local RaidPlayers = require(script.Parent.RaidPlayers)
+local Noise = require(script.Parent.AI.Noise)
 
 type ItemInstance = Types.ItemInstance
 type GridState = Types.GridState
@@ -33,6 +37,12 @@ type ProfileData = PlayerData.ProfileData
 
 local MAX_ORIGIN_OFFSET = 7 -- studs between the claimed muzzle origin and the server's head position
 local RATE_TOLERANCE = 0.8 -- accept shots slightly faster than rpm for network jitter
+local MAX_PELLETS = 12 -- cap on rays (and ShotFired events) per shot
+
+local pelletRng = Random.new()
+-- Players loading an internal magazine shell by shell; the token cancels a load.
+local shellLoads: { [Player]: number } = {}
+local shellToken = 0
 
 local Combat = {}
 
@@ -67,7 +77,9 @@ function Combat.pushWeaponState(player: Player)
 		chambered = item ~= nil and item.chambered ~= nil,
 		magCount = if mag then Magazine.count(mag) else nil,
 		magCapacity = if mag then Magazine.capacity(mag) else 0,
-		reloading = state ~= nil and state.reloadingUntil > os.clock(),
+		-- Loading shells into a tube doesn't block the trigger: firing interrupts it.
+		reloading = state ~= nil and state.reloadingUntil > os.clock() and shellLoads[player] == nil,
+		loadingShells = shellLoads[player] ~= nil,
 	})
 end
 
@@ -111,6 +123,7 @@ function Combat.equip(player: Player, slot: ("primary" | "holster")?)
 	end
 	state.equipped = slot
 	state.reloadingUntil = 0
+	shellLoads[player] = nil
 	updateVisual(player)
 	Combat.pushWeaponState(player)
 end
@@ -130,11 +143,81 @@ local function hitboxName(part: BasePart): string
 	return part.Name
 end
 
+-- A random direction within `degrees` of `direction` (uniform over the cone's disk).
+local function scatter(direction: Vector3, degrees: number): Vector3
+	if degrees <= 0 then
+		return direction.Unit
+	end
+	local radius = math.tan(math.rad(degrees)) * math.sqrt(pelletRng:NextNumber())
+	local angle = pelletRng:NextNumber() * math.pi * 2
+	local frame = CFrame.lookAt(Vector3.zero, direction.Unit)
+	local right = frame.RightVector * (math.cos(angle) * radius)
+	local up = frame.UpVector * (math.sin(angle) * radius)
+	return (frame.LookVector + right + up).Unit
+end
+
+export type TraceHit = { model: Model, hitbox: string, position: Vector3 }
+
+-- Casts every pellet of one round from `origin` along `direction`, applies the
+-- hits and tells all clients. `shooterId` is the shooter's UserId (0 for AI).
+-- Hits on player characters go through RaidHealth.applyBulletHit, everything
+-- else with a Humanoid through RaidHealth.applyNpcHit. Returns what was hit.
+function Combat.traceShot(
+	shooterId: number,
+	origin: Vector3,
+	direction: Vector3,
+	ammoId: string,
+	stats: Weapons.WeaponStats,
+	params: RaycastParams,
+	attacker: any
+): { TraceHit }
+	local ammo = Ammo.get(ammoId)
+	local hits: { TraceHit } = {}
+	if ammo == nil then
+		return hits
+	end
+	local pellets = math.min(Ammo.pelletCount(ammo), MAX_PELLETS)
+	local cone = if pellets > 1 then stats.pelletSpread or 0 else 0
+	for _ = 1, pellets do
+		local dir = scatter(direction, cone)
+		local result = Workspace:Raycast(origin, dir * stats.range, params)
+		local hitPos = if result then result.Position else origin + dir * stats.range
+		local hitCharacter: Model? = nil
+		if result ~= nil then
+			local part = result.Instance
+			local model = part:FindFirstAncestorOfClass("Model")
+			local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+			if model ~= nil and humanoid ~= nil and humanoid.Health > 0 then
+				hitCharacter = model
+				local hitbox = hitboxName(part)
+				local victim = Players:GetPlayerFromCharacter(model)
+				if victim ~= nil then
+					raidHealth().applyBulletHit(victim, hitbox, ammoId, origin, result.Position)
+				else
+					raidHealth().applyNpcHit(model, hitbox, ammoId, origin, result.Position, attacker)
+				end
+				table.insert(hits, { model = model, hitbox = hitbox, position = result.Position })
+			end
+		end
+		Net.fireAll("ShotFired", shooterId, origin, hitPos, hitCharacter ~= nil)
+	end
+	return hits
+end
+
+local function cancelShellLoad(player: Player, state: RaidPlayers.State)
+	if shellLoads[player] ~= nil then
+		shellLoads[player] = nil
+		state.reloadingUntil = 0
+	end
+end
+
 local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 	local state = RaidPlayers.get(player)
 	if state == nil or not state.alive or state.finished then
 		return
 	end
+	-- Pulling the trigger stops loading shells; the shell in hand is not loaded.
+	cancelShellLoad(player, state)
 	local origin = Validate.vector(rawOrigin, 5000)
 	local direction = Validate.vector(rawDirection, 1.1)
 	if origin == nil or direction == nil or direction.Magnitude < 0.9 then
@@ -178,24 +261,8 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 	local mag = item.mag
 	item.chambered = if mag then Magazine.pop(mag) else nil
 
-	local result = Workspace:Raycast(origin, direction.Unit * stats.range, params)
-	local hitPos = if result then result.Position else origin + direction.Unit * stats.range
-	local hitCharacter: Model? = nil
-	if result ~= nil then
-		local part = result.Instance
-		local model = part:FindFirstAncestorOfClass("Model")
-		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
-		if model ~= nil and humanoid ~= nil and humanoid.Health > 0 then
-			hitCharacter = model
-			local victim = Players:GetPlayerFromCharacter(model)
-			if victim ~= nil then
-				raidHealth().applyBulletHit(victim, hitboxName(part), ammoId, origin, result.Position)
-			else
-				raidHealth().applyNpcHit(model, hitboxName(part), ammoId)
-			end
-		end
-	end
-	Net.fireAll("ShotFired", player.UserId, origin, hitPos, hitCharacter ~= nil)
+	Noise.emit(origin, "gunshot", character, nil)
+	Combat.traceShot(player.UserId, origin, direction.Unit, ammoId, stats, params, player)
 	Combat.pushWeaponState(player)
 end
 
@@ -265,6 +332,87 @@ local function swapMag(data: ProfileData, weapon: ItemInstance, gridId: string, 
 	return true
 end
 
+-- The carried loose round of the weapon's caliber to load next: the kind on
+-- top of the tube if there is more of it, else the first one found.
+local function nextShell(data: ProfileData, weapon: ItemInstance, tube: ItemInstance): string?
+	local top = Magazine.top(tube) or weapon.chambered
+	if top ~= nil and Inventory.countAmmo(data, top) > 0 then
+		return top
+	end
+	for _, holder in Inventory.carriedGrids(data) do
+		for _, entry in holder.grid.entries do
+			if Magazine.canLoad(tube, entry.item.defId) then
+				return entry.item.defId
+			end
+		end
+	end
+	return nil
+end
+
+-- Internal magazine: one shell every `reloadTime` seconds until the tube is
+-- full, the shells run out, or the player fires, switches weapon or dies.
+-- With an empty chamber the first shell goes straight into the chamber.
+local function loadShells(
+	player: Player,
+	state: RaidPlayers.State,
+	weapon: ItemInstance,
+	stats: Weapons.WeaponStats
+)
+	shellToken += 1
+	local token = shellToken
+	shellLoads[player] = token
+	local weaponUid = weapon.uid
+	task.spawn(function()
+		while shellLoads[player] == token do
+			local data = PlayerData.get(player)
+			local current = equippedItem(player)
+			local tube = if current then current.mag else nil
+			if data == nil or current == nil or current.uid ~= weaponUid or tube == nil then
+				break
+			end
+			local roomInChamber = current.chambered == nil
+			local shell = nextShell(data, current, tube)
+			if shell == nil or (not roomInChamber and not Magazine.canLoad(tube, shell)) then
+				break
+			end
+			local untilTime = os.clock() + stats.reloadTime
+			state.reloadingUntil = untilTime
+			Combat.pushWeaponState(player)
+			task.wait(stats.reloadTime)
+			local s = RaidPlayers.get(player)
+			local d = PlayerData.get(player)
+			local again = equippedItem(player)
+			if
+				shellLoads[player] ~= token
+				or s == nil
+				or d == nil
+				or not s.alive
+				or s.finished
+				or again == nil
+				or again.uid ~= weaponUid
+				or again.mag == nil
+				or s.reloadingUntil ~= untilTime
+			then
+				break
+			end
+			if Inventory.consume(d, shell, 1) < 1 then
+				break
+			end
+			if again.chambered == nil then
+				again.chambered = shell
+			else
+				Magazine.push(again.mag :: ItemInstance, shell, 1)
+			end
+			onInventoryChanged(player)
+		end
+		if shellLoads[player] == token then
+			shellLoads[player] = nil
+			state.reloadingUntil = 0
+		end
+		Combat.pushWeaponState(player)
+	end)
+end
+
 local function onReload(player: Player)
 	local state = RaidPlayers.get(player)
 	local data = PlayerData.get(player)
@@ -274,6 +422,39 @@ local function onReload(player: Player)
 	end
 	local now = os.clock()
 	if now < state.reloadingUntil then
+		return
+	end
+	if stats.internalMag then
+		local tube = item.mag
+		if tube ~= nil then
+			local shell = nextShell(data, item, tube)
+			if shell ~= nil and (item.chambered == nil or Magazine.canLoad(tube, shell)) then
+				loadShells(player, state, item, stats)
+			elseif item.chambered == nil and Magazine.count(tube) > 0 then
+				-- No shells to add: just work the pump.
+				state.reloadingUntil = now + stats.chamberTime
+				local untilTime = state.reloadingUntil
+				Combat.pushWeaponState(player)
+				task.delay(stats.chamberTime, function()
+					local s = RaidPlayers.get(player)
+					local weapon = equippedItem(player)
+					if
+						s == nil
+						or weapon == nil
+						or weapon.uid ~= item.uid
+						or s.reloadingUntil ~= untilTime
+					then
+						return
+					end
+					s.reloadingUntil = 0
+					local tubeNow = weapon.mag
+					if weapon.chambered == nil and tubeNow ~= nil then
+						weapon.chambered = Magazine.pop(tubeNow)
+					end
+					Combat.pushWeaponState(player)
+				end)
+			end
+		end
 		return
 	end
 	local currentCount = if item.mag then Magazine.count(item.mag) else 0

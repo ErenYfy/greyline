@@ -102,7 +102,9 @@ Six original weapons at launch, each with its own model and sound:
 
 ## 11. Camera, feel, audio and UI
 
-- First person by default; toggle to over-the-shoulder third person when not aiming. ADS always forces first person.
+- **First person only** (Eren, 2026-12-19). No third-person mode.
+- Characters are standard **R15 Roblox avatars** (players, Drifters, boss); gear (vests, helmets, rigs, backpacks) is worn on top as accessories. Everything else (guns, map, lighting, sound) aims for a realistic look. Guns get properly modeled original meshes in Phase 4 (preview one first).
+- When publishing: Game Settings → Avatar → R15 only.
 - Weapon sway (mouse and movement), procedural recoil pattern plus random spread, inertia from weight, leaning (Q/E).
 - 3D sounds with distance falloff and simple occlusion (muffled through walls), surface-based footsteps, distinct indoor/outdoor gunshot tails.
 - Minimal HUD: ammo only when checked or reloading (no live counter, you check your mag), compass strip, raid timer only on request. Dark military menus with a restrained color palette.
@@ -127,7 +129,7 @@ Each phase ends with a pull request with screenshots, merged once checks pass.
 | **1. Greybox raid** (playable) | Hideout with a basic stash grid and loadout. Teleport to a reserved raid server. Greybox Halvard blockout. First-person movement, 1 rifle + 1 pistol with server hit validation, basic HP. Loose loot and crates, grid inventory, bodies lootable. 2 always-open extracts, raid timer, death loses gear except secure container. Stash saved with ProfileStore. | You can gear up, raid, loot, extract and see the loot in your stash, or die and lose it. |
 | **2. Gear depth** | Full slots (rig, backpack, pockets, nested containers), hand-loaded mags, ammo types and penetration, armor/helmets, body-part health, bleeds/fractures/pain, meds, hunger and hydration. | The survival and gear systems work end to end in the greybox. |
 | **3. AI** | Drifters (patrol, hearing, cover, flank), the Foreman and guards, AI loot. | Raids feel alive with fair, readable AI. |
-| **4. Gunplay and weapons** | All 6 weapons, modding UI, ADS, recoil, sway, lean, third person, gunshot and footstep audio with falloff and occlusion. | Shooting feels good; mods visibly change handling. |
+| **4. Gunplay and weapons** | All 6 weapons as properly modeled original meshes (one previewed first), modding UI, ADS, recoil, sway, lean, gunshot and footstep audio with falloff and occlusion. | Shooting feels good; mods visibly change handling. |
 | **5. Halvard art pass** | Realistic buildings, props and foliage on the approved layout, Future lighting, atmosphere, fog, color grading, streaming and perf. **Preview shown before.** | Map looks finished and holds 60 fps on mid-range PC. |
 | **6. Hideout and economy** | Polished menus, 4 traders with rep, quests, flea market with fees, stash upgrades, levels and skills. | Full meta loop between raids. |
 | **7. Squads and matchmaking** | Parties up to 4, queue, 8–16 players per raid, all 6 extracts including key, payment, random and radio. | Friends can raid together in full lobbies. |

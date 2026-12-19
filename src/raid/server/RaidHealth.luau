@@ -13,12 +13,14 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
+local Npc = require(script.Parent.AI.Npc)
 
 type BodyPart = Types.BodyPart
 type HealthState = Health.HealthState
@@ -327,6 +329,15 @@ function RaidHealth.applyBulletHit(
 		return result
 	end
 	result.part = part
+	if RunService:IsStudio() then
+		local distance = hitPosition and (hitPosition - fromPosition).Magnitude or 0
+		print(
+			`[RaidHealth] Studio: {victim.Name} hit in {hitboxName} by {ammoId} from {math.floor(distance)} studs`
+		)
+		if Config.Debug.StudioGodMode then
+			return result
+		end
+	end
 
 	local armorItem, armorDef = armorFor(victim, part)
 	local armorState: Ballistics.ArmorState? = nil
@@ -356,12 +367,23 @@ function RaidHealth.applyBulletHit(
 	return result
 end
 
--- Non-player humanoids (future AI) have plain Humanoid health.
+-- Non-player humanoids. NPCs registered in AI/Npc get the full per-limb,
+-- armor and hit-zone treatment there; anything else keeps plain Humanoid damage.
+-- Call shape (Combat): applyNpcHit(model, hitboxName, ammoId, fromPosition, hitPosition, attacker)
 function RaidHealth.applyNpcHit(
 	model: Model,
 	hitboxName: string,
-	ammoId: string
+	ammoId: string,
+	fromPosition: Vector3?,
+	hitPosition: Vector3?,
+	attacker: Player?
 ): { died: boolean, part: BodyPart? }
+	local npc = Npc.fromModel(model)
+	if npc ~= nil then
+		local origin = fromPosition or (if hitPosition then hitPosition else model:GetPivot().Position)
+		local result = Npc.applyBulletHit(npc, hitboxName, ammoId, origin, hitPosition, attacker)
+		return { died = result.died, part = result.part }
+	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local part = Health.partFromHitbox(hitboxName)
 	local ammo = Ammo.get(ammoId)

@@ -47,6 +47,8 @@ export type ItemDef = {
 	hydration: number?,
 	-- Seconds it takes to use a medical, food or drink item.
 	useTime: number?,
+	-- Keys: how many unlocks a fresh key has (nil = unlimited).
+	keyUses: number?,
 }
 
 export type WeaponSlot = "primary" | "holster"
@@ -108,6 +110,8 @@ export type ItemInstance = {
 	resource: number?,
 	-- Containers such as backpacks carry their own grid with them.
 	contents: GridState?,
+	-- Keys: unlocks left (nil = a fresh key, ItemDef.keyUses).
+	usesLeft: number?,
 }
 
 -- Where an item sits inside a grid. (x, y) is the top-left cell, 0-based.

@@ -11,6 +11,7 @@ local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Greybox = require(script.Parent.Greybox)
+local Locks = require(script.Parent.Locks)
 local WorldContainers = require(script.Parent.WorldContainers)
 
 local LootSpawner = {}
@@ -18,6 +19,7 @@ local LootSpawner = {}
 local CRATE_COLOR = Color3.fromRGB(104, 84, 58)
 local LAB_COLOR = Color3.fromRGB(170, 172, 176)
 local LOOSE_COLOR = Color3.fromRGB(214, 160, 70)
+local STASH_COLOR = Color3.fromRGB(58, 62, 60)
 
 -- World items get a server uid; "w-" marks them as never having been in a profile.
 local function newItem(defId: string, stack: number): Types.ItemInstance
@@ -52,7 +54,7 @@ function LootSpawner.spawn(spots: { Greybox.LootSpot }, rng: Random): number
 	local total = 0
 	for _, spot in spots do
 		local rolls = LootTables.roll(spot.lootTable, rng)
-		if #rolls == 0 then
+		if #rolls == 0 and spot.lock == nil then
 			continue
 		end
 		local items: { Types.ItemInstance } = {}
@@ -63,7 +65,17 @@ function LootSpawner.spawn(spots: { Greybox.LootSpot }, rng: Random): number
 		p.Anchored = true
 		p.CanCollide = spot.kind == "crate"
 		p.CFrame = spot.cframe
-		if spot.kind == "crate" then
+		local lockId = spot.lock
+		if lockId ~= nil then
+			-- Locked stash: a small strongbox that needs its key first.
+			p.Size = Vector3.new(2, 1.6, 2)
+			p.Color = STASH_COLOR
+			p.Material = Enum.Material.DiamondPlate
+			p.Name = "Stash"
+			local c = WorldContainers.create("Locked stash", p, 5, 3, "Search", false)
+			WorldContainers.fill(c, items)
+			Locks.stash(lockId, c)
+		elseif spot.kind == "crate" then
 			p.Size = Vector3.new(4, 3, 3)
 			p.Color = if spot.lootTable == "lab" then LAB_COLOR else CRATE_COLOR
 			p.Material = if spot.lootTable == "lab" then Enum.Material.Metal else Enum.Material.WoodPlanks

@@ -19,6 +19,8 @@ export type AmmoStats = {
 	fracture: number,
 	velocity: number,
 	tracer: boolean,
+	-- Shotgun shells: projectiles per shot, each dealing `damage`. nil = 1.
+	pellets: number?,
 }
 
 local list: { AmmoStats } = {
@@ -90,6 +92,30 @@ local list: { AmmoStats } = {
 		velocity = 3100,
 		tracer = true,
 	},
+	-- 12 gauge (M12 Harrow)
+	{
+		id = "ammo_12_buck",
+		caliber = "12ga",
+		damage = 14,
+		penetration = 4,
+		armorDamage = 1,
+		bleed = 1.2,
+		fracture = 0.5,
+		velocity = 1200,
+		tracer = false,
+		pellets = 8,
+	},
+	{
+		id = "ammo_12_slug",
+		caliber = "12ga",
+		damage = 82,
+		penetration = 26,
+		armorDamage = 12,
+		bleed = 1.6,
+		fracture = 1.6,
+		velocity = 1350,
+		tracer = false,
+	},
 }
 
 local byId: { [string]: AmmoStats } = {}
@@ -107,6 +133,11 @@ end
 
 function Ammo.all(): { AmmoStats }
 	return table.clone(list)
+end
+
+-- Projectiles per shot (8 for buckshot, 1 for everything else).
+function Ammo.pelletCount(stats: AmmoStats): number
+	return math.max(1, stats.pellets or 1)
 end
 
 function Ammo.forCaliber(caliber: string): { AmmoStats }

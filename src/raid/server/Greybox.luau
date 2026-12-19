@@ -1,7 +1,9 @@
 --!strict
 -- Builds the Halvard greybox from HalvardLayout at server start: ground,
 -- roads, rail, canal, forests, buildings with doorways, fences, landmarks,
--- and the markers other systems use (spawns, extracts, loot spots).
+-- and the markers other systems use (spawns, extracts, loot spots, doors).
+-- Every doorway gets a hinged door; Locks.luau makes them work. A few interior
+-- rooms and stashes are locked (lock ids are defined in Shared/Keys.luau).
 -- Plain blocks on purpose; the art pass in Phase 5 replaces the visuals.
 
 local Lighting = game:GetService("Lighting")
@@ -9,13 +11,102 @@ local Workspace = game:GetService("Workspace")
 
 local Layout = require(script.Parent.HalvardLayout)
 
-export type LootSpot = { cframe: CFrame, lootTable: string, kind: "crate" | "loose", area: string }
+export type LootSpot = {
+	cframe: CFrame,
+	lootTable: string,
+	kind: "crate" | "loose",
+	area: string,
+	-- Locked stash: needs this lock opened (see Keys.luau) before it can be searched.
+	lock: string?,
+}
 export type ExtractSpot = { name: string, rule: string, position: Vector3, radius: number }
+
+-- A door part standing closed in its doorway. `hinge` sits on the hinge edge
+-- (Y up, -Z along the doorway); the door swings around its Y axis.
+export type DoorSpot = { part: BasePart, hinge: CFrame, name: string, lock: string? }
 
 export type Built = {
 	spawns: { CFrame },
 	extracts: { ExtractSpot },
 	loot: { LootSpot },
+	doors: { DoorSpot },
+}
+
+-- Interior rooms in plan coordinates. `walls` lists which sides get a wall
+-- (sides along the building's outer walls are left out); the side named by
+-- `door` has a doorway with a door, locked by `lock`.
+type Room = {
+	name: string,
+	x0: number,
+	y0: number,
+	x1: number,
+	y1: number,
+	height: number,
+	walls: { Side },
+	door: Side,
+	lock: string?,
+	loot: { { x: number, y: number, lootTable: string, kind: "crate" | "loose" } },
+}
+
+type Side = "north" | "east" | "south" | "west"
+
+local ROOMS: { Room } = {
+	{
+		-- A walled lab room standing in the middle of the factory main hall.
+		name = "Factory lab room",
+		x0 = 950,
+		y0 = 280,
+		x1 = 1010,
+		y1 = 340,
+		height = 34,
+		walls = { "north", "east", "south", "west" },
+		door = "west",
+		lock = "factory_lab",
+		loot = {
+			{ x = 980, y = 292, lootTable = "lab", kind = "crate" },
+			{ x = 980, y = 328, lootTable = "lab", kind = "crate" },
+		},
+	},
+	{
+		-- Office in the north-east corner of Warehouse A.
+		name = "Yard office",
+		x0 = 1606,
+		y0 = 560,
+		x1 = 1650,
+		y1 = 604,
+		height = 22,
+		walls = { "west", "south" },
+		door = "west",
+		lock = "yard_office",
+		loot = {
+			{ x = 1628, y = 568, lootTable = "crate", kind = "crate" },
+			{ x = 1642, y = 590, lootTable = "lab", kind = "crate" },
+			{ x = 1622, y = 590, lootTable = "loose", kind = "loose" },
+		},
+	},
+	{
+		-- Flat 3B: the north-east corner unit of Block 3.
+		name = "Apartment 3B",
+		x0 = 584,
+		y0 = 1410,
+		x1 = 620,
+		y1 = 1432,
+		height = 28,
+		walls = { "west", "south" },
+		door = "south",
+		lock = "apartment_3b",
+		loot = {
+			{ x = 612, y = 1416, lootTable = "crate", kind = "crate" },
+			{ x = 596, y = 1420, lootTable = "loose", kind = "loose" },
+		},
+	},
+}
+
+-- Small locked stashes tucked into corners, with lab-grade loot.
+local STASHES: { { x: number, y: number, lock: string, area: string } } = {
+	{ x = 786, y = 565, lock = "stash_factory_stores", area = "Factory stores" },
+	{ x = 1895, y = 805, lock = "stash_warehouse_c", area = "Warehouse C" },
+	{ x = 475, y = 1585, lock = "stash_block_5", area = "Block 5" },
 }
 
 local Greybox = {}
@@ -24,6 +115,7 @@ local HALF = Layout.size / 2
 local DOOR_WIDTH = 8
 local DOOR_HEIGHT = 10
 local WALL = 1
+local DOOR_THICKNESS = 0.6
 
 local COLORS = {
 	ground = Color3.fromRGB(98, 104, 82),
@@ -37,6 +129,8 @@ local COLORS = {
 	water = Color3.fromRGB(44, 66, 78),
 	rail = Color3.fromRGB(90, 84, 78),
 	fence = Color3.fromRGB(120, 120, 116),
+	door = Color3.fromRGB(92, 74, 56),
+	lockedDoor = Color3.fromRGB(78, 82, 86),
 	extract = Color3.fromRGB(90, 200, 120),
 }
 
@@ -84,14 +178,42 @@ local function strip(
 	return part(parent, name, Vector3.new(width, height, length + width * 0.5), cf, color, material)
 end
 
--- One wall side with a doorway in the middle (or solid when `door` is false).
+-- A closed door filling a doorway; `hingePos` is the doorway's bottom corner on
+-- the hinge side and `look` faces along the wall.
+local function addDoor(
+	parent: Instance,
+	doors: { DoorSpot },
+	look: CFrame,
+	hingePos: Vector3,
+	name: string,
+	lock: string?
+)
+	local hinge = look.Rotation + (hingePos + Vector3.new(0, DOOR_HEIGHT / 2, 0))
+	local p = part(
+		parent,
+		"Door",
+		Vector3.new(DOOR_THICKNESS, DOOR_HEIGHT - 0.2, DOOR_WIDTH - 0.2),
+		hinge * CFrame.new(0, 0, -DOOR_WIDTH / 2),
+		if lock then COLORS.lockedDoor else COLORS.door,
+		if lock then Enum.Material.DiamondPlate else Enum.Material.WoodPlanks
+	)
+	if lock then
+		p:SetAttribute("Lock", lock)
+	end
+	local spot: DoorSpot = { part = p, hinge = hinge, name = name, lock = lock }
+	table.insert(doors, spot)
+end
+
+type DoorOptions = { doors: { DoorSpot }, name: string, lock: string? }
+
+-- One wall side with a doorway in the middle (or solid when `door` is nil).
 local function wallSide(
 	parent: Instance,
 	from: Vector3,
 	to: Vector3,
 	height: number,
 	color: Color3,
-	door: boolean
+	door: DoorOptions?
 )
 	local length = (to - from).Magnitude
 	local dir = (to - from).Unit
@@ -111,7 +233,7 @@ local function wallSide(
 			Enum.Material.Concrete
 		)
 	end
-	if not door or length < DOOR_WIDTH + 4 then
+	if door == nil or length < DOOR_WIDTH + 4 then
 		segment(0, length, 0, height)
 		return
 	end
@@ -120,9 +242,10 @@ local function wallSide(
 	segment(0, d0, 0, height)
 	segment(d1, length, 0, height)
 	segment(d0, d1, DOOR_HEIGHT, height) -- lintel
+	addDoor(parent, door.doors, look, from + dir * d0, door.name, door.lock)
 end
 
-local function building(parent: Instance, b: Layout.Building, loot: { LootSpot })
+local function building(parent: Instance, b: Layout.Building, loot: { LootSpot }, doors: { DoorSpot })
 	local model = Instance.new("Model")
 	model.Name = b.name
 	local isFactory = string.find(b.name, "Factory") ~= nil
@@ -133,10 +256,11 @@ local function building(parent: Instance, b: Layout.Building, loot: { LootSpot }
 	local ne = Vector3.new(c.X, 0, a.Z)
 	local se = Vector3.new(c.X, 0, c.Z)
 	local sw = Vector3.new(a.X, 0, c.Z)
-	wallSide(model, nw, ne, b.height, color, true)
-	wallSide(model, ne, se, b.height, color, true)
-	wallSide(model, se, sw, b.height, color, true)
-	wallSide(model, sw, nw, b.height, color, (b.x1 - b.x0) > 40)
+	local door: DoorOptions = { doors = doors, name = "Door" }
+	wallSide(model, nw, ne, b.height, color, door)
+	wallSide(model, ne, se, b.height, color, door)
+	wallSide(model, se, sw, b.height, color, door)
+	wallSide(model, sw, nw, b.height, color, if (b.x1 - b.x0) > 40 then door else nil)
 
 	local centre = (a + c) / 2
 	local w, d = c.X - a.X, c.Z - a.Z
@@ -177,6 +301,38 @@ local function building(parent: Instance, b: Layout.Building, loot: { LootSpot }
 		local spot: LootSpot =
 			{ cframe = CFrame.new(x, 0.9, z), lootTable = "loose", kind = "loose", area = b.name }
 		table.insert(loot, spot)
+	end
+	model.Parent = parent
+end
+
+-- An interior room: walls on the listed sides, one doorway with a door (usually locked).
+local function room(parent: Instance, r: Room, loot: { LootSpot }, doors: { DoorSpot })
+	local model = Instance.new("Model")
+	model.Name = r.name
+	local a = world(r.x0, r.y0)
+	local c = world(r.x1, r.y1)
+	local corners: { [Side]: { Vector3 } } = {
+		north = { Vector3.new(a.X, 0, a.Z), Vector3.new(c.X, 0, a.Z) },
+		east = { Vector3.new(c.X, 0, a.Z), Vector3.new(c.X, 0, c.Z) },
+		south = { Vector3.new(c.X, 0, c.Z), Vector3.new(a.X, 0, c.Z) },
+		west = { Vector3.new(a.X, 0, c.Z), Vector3.new(a.X, 0, a.Z) },
+	}
+	for _, side in r.walls do
+		local ends = corners[side]
+		local door: DoorOptions? = if side == r.door
+			then { doors = doors, name = r.name, lock = r.lock }
+			else nil
+		wallSide(model, ends[1], ends[2], r.height, COLORS.wall, door)
+	end
+	for _, spot in r.loot do
+		local y = if spot.kind == "crate" then 1.9 else 0.9
+		local pos = world(spot.x, spot.y)
+		table.insert(loot, {
+			cframe = CFrame.new(pos.X, y, pos.Z),
+			lootTable = spot.lootTable,
+			kind = spot.kind,
+			area = r.name,
+		})
 	end
 	model.Parent = parent
 end
@@ -417,8 +573,23 @@ function Greybox.build(): Built
 	local loot: { LootSpot } = {}
 	local buildings = Instance.new("Folder")
 	buildings.Name = "Buildings"
+	local doors: { DoorSpot } = {}
 	for _, b in Layout.buildings do
-		building(buildings, b, loot)
+		building(buildings, b, loot, doors)
+	end
+	for _, r in ROOMS do
+		room(buildings, r, loot, doors)
+	end
+	for _, s in STASHES do
+		local pos = world(s.x, s.y)
+		local spot: LootSpot = {
+			cframe = CFrame.new(pos.X, 1.2, pos.Z),
+			lootTable = "lab",
+			kind = "crate",
+			area = s.area,
+			lock = s.lock,
+		}
+		table.insert(loot, spot)
 	end
 	buildings.Parent = map
 
@@ -486,7 +657,7 @@ function Greybox.build(): Built
 
 	map.Parent = Workspace
 	atmosphere()
-	return { spawns = spawns, extracts = extracts, loot = loot }
+	return { spawns = spawns, extracts = extracts, loot = loot, doors = doors }
 end
 
 return Greybox

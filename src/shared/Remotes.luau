@@ -20,6 +20,7 @@ return table.freeze({
 		"HealthState", -- (snapshot) per-limb health, effects, energy, hydration (see Health.snapshot)
 		"DamageTaken", -- (part, fromPosition?) for the hit direction indicator and flinch
 		"ActionProgress", -- (label?, seconds?) a timed action started (nil label = ended or cancelled)
+		"SearchProgress", -- (containerId, revealedCount, totalCount) items revealed while searching
 		"Movement", -- (state) server-decided walk speed, sprint allowed, weight, stamina caps
 	}),
 	toServer = table.freeze({

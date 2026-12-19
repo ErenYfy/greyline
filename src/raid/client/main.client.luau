@@ -62,13 +62,17 @@ Net.on("InventoryUpdated", function(view)
 	StatusHud.setInventory(view)
 end)
 Net.on("ContainerOpened", function(id: string, title: string, grid)
-	inventory:setSide({ id = `world:{id}`, title = string.upper(title), grid = grid })
+	-- Unsearched items come as footprint-only placeholders in grid.hidden.
+	inventory:setSide({ id = `world:{id}`, title = string.upper(title), grid = grid, hidden = grid.hidden })
 	if not inventory:isVisible() then
 		setInventoryOpen(true)
 	end
 end)
 Net.on("ContainerClosed", function()
 	inventory:setSide(nil)
+end)
+Net.on("SearchProgress", function(id: string, revealed: number, total: number)
+	inventory:setSearch(id, revealed, total)
 end)
 Net.on("WeaponState", function(state)
 	local wasReloading = WeaponController.getState().reloading
