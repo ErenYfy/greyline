@@ -27,7 +27,8 @@ return table.freeze({
 	toServer = table.freeze({
 		"Fire", -- (origin, direction)
 		"Reload", -- ()
-		"Equip", -- (slot)
+		"Equip", -- (slot) "primary" | "primary2" | "holster" | "melee" | "none"
+		"MeleeSwing", -- (eyePosition, lookDirection) the drawn melee weapon lands a swing
 		"CloseContainer", -- ()
 		"CancelAction", -- () stop the current timed action (healing, loading a mag)
 		"UseQuickSlot", -- (key) use whatever is bound to quick slot "4".."9"

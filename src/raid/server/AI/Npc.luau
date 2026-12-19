@@ -433,9 +433,21 @@ function Npc.applyBulletHit(
 	hitPosition: Vector3?,
 	attacker: (Player | Npc)?
 ): BulletResult
+	return Npc.applyRoundHit(npc, hitboxName, Ammo.get(ammoId), fromPosition, hitPosition, attacker)
+end
+
+-- A hit resolved like a round: a bullet's AmmoStats, or a melee strike in
+-- the same shape (Melee.strike).
+function Npc.applyRoundHit(
+	npc: Npc,
+	hitboxName: string,
+	ammo: Ammo.AmmoStats?,
+	fromPosition: Vector3,
+	hitPosition: Vector3?,
+	attacker: (Player | Npc)?
+): BulletResult
 	local result: BulletResult = { died = false, penetrated = false, part = nil }
 	local part = Health.partFromHitbox(hitboxName)
-	local ammo = Ammo.get(ammoId)
 	if not npc.alive or npc.health.dead or part == nil or ammo == nil then
 		return result
 	end
