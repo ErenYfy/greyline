@@ -9,6 +9,8 @@ local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
+local ItemUse = require(ServerScriptService.Common.ItemUse)
+local MagLoading = require(ServerScriptService.Common.MagLoading)
 local Matchmaker = require(script.Parent.Matchmaker)
 
 local IDS = { "rig", "pockets", "backpack", "secure", "stash" }
@@ -66,6 +68,20 @@ InventoryRemotes.start({
 		return { "stash" }
 	end,
 })
+
+local function pushInventory(player: Player)
+	InventoryRemotes.push(player, IDS)
+end
+
+ItemUse.start({
+	pushInventory = pushInventory,
+	getHealth = function(_player)
+		return nil
+	end,
+	onHealthChanged = function(_player) end,
+	allowUse = false,
+})
+MagLoading.start({ ids = IDS, pushInventory = pushInventory })
 
 Net.handle("Deploy", RateLimiter.new(0.5, 2), function(player: Player)
 	if PlayerData.get(player) == nil then
