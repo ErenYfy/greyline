@@ -22,6 +22,7 @@ local specs = {
 	Keys = require("./Keys.spec"),
 	LootTables = require("./LootTables.spec"),
 	Magazine = require("./Magazine.spec"),
+	Melee = require("./Melee.spec"),
 	NpcLogic = require("./NpcLogic.spec"),
 	Perception = require("./Perception.spec"),
 	Projectile = require("./Projectile.spec"),
