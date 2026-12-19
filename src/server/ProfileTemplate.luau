@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Trading = require(ReplicatedStorage.Shared.Trading)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type SavedGrid = Types.GridState
@@ -32,6 +33,9 @@ export type ProfileData = {
 	secure: SavedGrid,
 	loadout: Loadout,
 	starterKitGiven: boolean,
+	-- Reputation, spending and stock bought per trader id (Trading.luau).
+	-- Entries are created on first visit, so older profiles need no migration.
+	traders: { [string]: Trading.TraderState },
 	-- Set while the player is inside a raid. If they show up in the hideout with
 	-- this still set, the raid ended without a clean extract (crash, disconnect).
 	activeRaid: string?,
@@ -53,6 +57,7 @@ local template: ProfileData = {
 	secure = { width = Config.SecureContainer.Width, height = Config.SecureContainer.Height, entries = {} },
 	loadout = { pockets = { width = 4, height = 1, entries = {} }, quickSlots = {} },
 	starterKitGiven = false,
+	traders = {},
 	stats = { raids = 0, extracts = 0, deaths = 0 },
 }
 

@@ -49,5 +49,8 @@ return table.freeze({
 		"CheckWeapon", -- () -> info about the equipped weapon's mag (approximate) and chamber
 		"AttachMod", -- (modUid, fromId, weaponUid, path) -> (ok, message?) mount a part from a grid at slot path "handguard/rail_top"
 		"DetachMod", -- (weaponUid, path, toId, x?, y?, rotated?) -> (ok, message?) take the part at path (with its subtree) off into a grid
+		"GetTraders", -- () -> Trading.View (hideout) levels, stock and prices
+		"TraderBuy", -- (traderId, itemId, count) -> (ok, message?, view?) bought items go to the stash
+		"TraderSell", -- (traderId, uid) -> (ok, message?, view?) sells a stash item for Marks
 	}),
 })
