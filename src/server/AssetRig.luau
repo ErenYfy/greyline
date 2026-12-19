@@ -145,8 +145,13 @@ end
 -- on an invisible "Base" part. The import maps Blender +X onto the model's -X
 -- axis and +Z onto +Y, as with the guns.
 local function rigMod(model: Model, rig: WeaponArt.Rig)
-	if model:FindFirstChild("Mount", true) ~= nil then
-		return -- already rigged by hand
+	-- Already rigged (by hand, or an earlier pass) when a Mount Attachment
+	-- exists. A mesh part may itself be called "Mount" (a mount mod's body),
+	-- so only an Attachment counts.
+	for _, d in model:GetDescendants() do
+		if d:IsA("Attachment") and d.Name == "Mount" then
+			return
+		end
 	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
