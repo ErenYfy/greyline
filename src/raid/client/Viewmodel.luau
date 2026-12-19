@@ -101,7 +101,6 @@ type ArmLook = {
 	glove: Color3,
 	cuff: Color3,
 	tile: string?,
-	gloveTile: string?,
 	rolled: boolean,
 }
 
@@ -130,24 +129,15 @@ local function armPieces(look: ArmLook): { ArmPiece }
 			panel = if look.rolled then nil else { 1 },
 		},
 		{
-			-- Cuff band: at the wrist, or the rolled-up sleeve at the elbow.
-			segment = 2,
-			offset = if look.rolled
-				then CFrame.new(0, 0, LOWER / 2 - 0.1)
-				else CFrame.new(0, 0, -LOWER / 2 + 0.07),
-			size = if look.rolled then Vector3.new(0.56, 0.56, 0.2) else Vector3.new(0.54, 0.54, 0.14),
-			shape = block,
-			color = look.cuff,
-			material = plastic,
-		},
-		{
-			-- Gloved hand: under the pistol grip on the right; on the left a
-			-- big chunky block over the handguard, wrapping it.
+			-- The hand end of the arm: the same uniform fabric, a shade darker
+			-- (like the uniform's hand band), as in the third-person body.
+			-- Under the pistol grip on the right; on the left a chunky block
+			-- over the handguard, wrapping it.
 			segment = 3,
 			offset = CFrame.new(0, -0.14, 0.04),
 			size = Vector3.new(0.46, 0.42, 0.48),
 			shape = block,
-			color = look.glove,
+			color = look.cuff,
 			material = plastic,
 			glove = true,
 			leftOffset = CFrame.new(0, 0.04, 0.02),
@@ -187,7 +177,6 @@ local function armLook(): ArmLook
 		glove = if outfit and outfit.glove then outfit.glove else Color3.fromRGB(40, 40, 38),
 		cuff = if outfit and outfit.cuff then outfit.cuff else sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
 		tile = if outfit then outfit.sleeve else nil,
-		gloveTile = if outfit then outfit.gloveTile else nil,
 		rolled = outfit ~= nil and outfit.rolled == true,
 	}
 end
@@ -195,26 +184,16 @@ end
 -- Sleeve fabric: a seamless tile on the four long faces, about 0.7 studs per
 -- repeat so the pattern stays sharp up close.
 local SLEEVE_TILE_STUDS = 0.7
-local function sleeveTexture(part: BasePart, tile: string)
+local function sleeveTexture(part: BasePart, tile: string, tint: Color3?)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
 		t.Texture = tile
 		t.Face = face
 		t.StudsPerTileU = SLEEVE_TILE_STUDS
 		t.StudsPerTileV = SLEEVE_TILE_STUDS
-		t.Parent = part
-	end
-end
-
-local function gloveTexture(part: BasePart, tile: string)
-	for _, face in Enum.NormalId:GetEnumItems() do
-		local t = Instance.new("Texture")
-		t.Texture = tile
-		t.Face = face
-		-- One glove picture per face.
-		local size = part.Size
-		t.StudsPerTileU = math.max(size.X, size.Z)
-		t.StudsPerTileV = math.max(size.Y, size.Z)
+		if tint ~= nil then
+			t.Color3 = tint
+		end
 		t.Parent = part
 	end
 end
@@ -241,9 +220,18 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			if piece.panel ~= nil and tile ~= nil then
 				sleeveTexture(part, tile)
 			end
-			local gloveTile = look.gloveTile
-			if piece.glove and gloveTile ~= nil then
-				gloveTexture(part, gloveTile)
+			if piece.glove and tile ~= nil then
+				sleeveTexture(part, tile, Color3.fromRGB(150, 150, 150))
+				-- The hand's top and bottom faces too.
+				for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
+					local t = Instance.new("Texture")
+					t.Texture = tile
+					t.Face = face
+					t.StudsPerTileU = SLEEVE_TILE_STUDS
+					t.StudsPerTileV = SLEEVE_TILE_STUDS
+					t.Color3 = Color3.fromRGB(150, 150, 150)
+					t.Parent = part
+				end
 			end
 			table.insert(parts, part)
 			-- Left pieces use segments 4-6.
