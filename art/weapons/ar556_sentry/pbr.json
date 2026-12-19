@@ -1,0 +1,98 @@
+{
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Pad_Rubber": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Grip_Poly": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/Carbon_BaseColor.png",
+    "Normal": "textures_pbr/Carbon_Normal.png",
+    "Roughness": "textures_pbr/Carbon_Roughness.png",
+    "Metalness": "textures_pbr/Carbon_Metalness.png"
+  },
+  "BoltCatch": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Handguard": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Carbon_BaseColor.png",
+    "Normal": "textures_pbr/Carbon_Normal.png",
+    "Roughness": "textures_pbr/Carbon_Roughness.png",
+    "Metalness": "textures_pbr/Carbon_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  },
+  "ChargingHandle": {
+    "BaseColor": "textures_pbr/Sentry_BaseColor.png",
+    "Normal": "textures_pbr/Sentry_Normal.png",
+    "Roughness": "textures_pbr/Sentry_Roughness.png",
+    "Metalness": "textures_pbr/Sentry_Metalness.png"
+  }
+}

@@ -1,6 +1,6 @@
 ﻿# Vostrel Arms | AR-556 Sentry
 
-Run from the repository root with Blender 5.3 on Windows. The build uses Windows PowerShell and System.Drawing for atlas lettering, then exports, reimports and renders five PNGs. The side view duplicates the right view.
+Run from the repository root with Blender 5.3 on Windows. The build reads the original lettering from `textures/sentry.png`, generates the PBR maps and manifest, exports and reimports the FBX, then renders the five standard views. The three review images in `previews_pbr/` are separate from those standard views.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/ar556_sentry/build_ar556.py
@@ -50,11 +50,6 @@ Origins below are in millimetres in the assembled frame. Apply the indicated mot
 
 ## Finishes
 
-All meshes use one UV layer with shared regions of the embedded 1024 × 1024 sRGB atlas `textures/sentry.png`. The top half carries the roll mark, serial, calibre and selector lettering. The lower strips supply grain, edge wear and grip stippling. Metallic and roughness values are material constants.
+The FBX embeds two 1024 × 1024 PBR sets. The bolt visible through the port and the muzzle use `Carbon`. All other meshes use `Sentry`. The original UVs share finish strips across many faces, so some wear repeats. The receiver has dedicated regions for the engraved markings and oily handling marks.
 
-| Finish | Metallic | Roughness |
-| --- | ---: | ---: |
-| Anodised aluminium | 0.78 | 0.39 |
-| Parkerised steel | 0.86 | 0.48 |
-| Polymer | 0.05 | 0.61 |
-| Rubber | 0 | 0.86 |
+For Roblox Studio, upload the PNGs in `textures_pbr/` once. Match each MeshPart by name in `pbr.json`. Paths are relative to this folder. Assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor is sRGB. The remaining maps are linear data, with tangent-space OpenGL (+Y) normals.

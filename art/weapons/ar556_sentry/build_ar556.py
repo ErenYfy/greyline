@@ -1,4 +1,4 @@
-﻿"""Greyline AR-556 Sentry. Run with Blender 5.x -b -P build_ar556.py."""
+"""Greyline AR-556 Sentry. Run with Blender 5.x -b -P build_ar556.py."""
 import bpy, bmesh, json, math
 from mathutils import Vector
 from pathlib import Path
@@ -383,58 +383,151 @@ bpy.ops.object.shade_smooth_by_angle(angle=math.radians(26),keep_sharp_edges=Fal
 counts = {o.name:len(o.data.polygons) for o in models}
 print('Triangles',counts,sum(counts.values()),flush=True)
 
-# Build one shared sRGB atlas. GDI+ rasterizes the type on Windows.
-import subprocess, numpy as np
-texdir=D/'textures'
-texdir.mkdir(exist_ok=True)
-path=texdir/'sentry.png'
-subprocess.run(['powershell.exe','-NoProfile','-Command',r"""
-Add-Type -AssemblyName System.Drawing
-$b=New-Object Drawing.Bitmap 1024,1024
-$g=[Drawing.Graphics]::FromImage($b)
-$g.Clear([Drawing.Color]::FromArgb(55,61,68))
-$g.TextRenderingHint='AntiAliasGridFit'
-$ink=New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(180,184,179))
-function Draw-Stamp($str,$size,$x,$y,$brush=$ink){
- $font=New-Object Drawing.Font('Arial',$size,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
- $g.DrawString($str,$font,$brush,$x,$y)
- $font.Dispose()
-}
-Draw-Stamp 'VOSTREL ARMS' 50 169 34
-Draw-Stamp 'AR-556   SENTRY' 39 171 99
-Draw-Stamp 'S/N   VS  047281' 33 172 163
-$pen=New-Object Drawing.Pen($ink,12)
-$g.DrawLines($pen,[Drawing.Point[]]@('39,65','95,173','151,65','94,103','39,65'))
-$g.DrawLine($pen,95,101,95,165)
-Draw-Stamp '5.56 x 45' 63 690 75
-Draw-Stamp 'SAFE' 34 110 301
-Draw-Stamp 'SEMI' 34 322 393 ([Drawing.Brushes]::IndianRed)
-$b.Save('sentry.png',[Drawing.Imaging.ImageFormat]::Png)
-$g.Dispose()
-$b.Dispose()
-"""],cwd=texdir,check=True)
-atlas=bpy.data.images.load(str(path))
-pixels=np.empty(1024*1024*4,dtype=np.float32)
-atlas.pixels.foreach_get(pixels)
-pixels=pixels.reshape(1024,1024,4)
-rng=np.random.default_rng(556)
-pixels[:,:,:3]+=rng.normal(0,.009,(1024,1024,1))
-for i,(color,grain) in enumerate([((55,61,68),2),((70,74,78),3),((51,53,51),3),((29,30,31),4)]):
-    strip=pixels[i*128:i*128+128,:,:3]
-    strip[:]=(np.array(color)+rng.normal(0,grain,(128,1024,1)))/255
-    # Interrupted bright abrasion on exposed chamfers
-    strip[:,824:]+=rng.uniform(.03,.16,(128,200,1))*rng.random((128,200,1))
-    if i==2:
-        y,x=np.indices((128,256))
-        d=(x%8-4)**2+(y%8-4)**2
-        strip[:,544:800]+=np.where(d<8,-.095,np.where(d<15,.07,0))[:,:,None]
-atlas.pixels.foreach_set(np.clip(pixels,0,1).ravel())
-atlas.save()
-for m in (A,S,P,R):
+# Read the original stamp artwork without touching the source texture.
+import numpy as np
+import struct, zlib
+atlas=bpy.data.images.load(str(D/'textures'/'sentry.png'))
+original=np.empty((1024,1024,4),np.float32)
+atlas.pixels.foreach_get(original.ravel())
+out=D/'textures_pbr'
+out.mkdir(exist_ok=True)
+
+def png(path, data):
+    # Blender pixels have their origin at bottom left. Encode data maps linearly.
+    def chunk(tag, payload):
+        return struct.pack('>I',len(payload))+tag+payload+struct.pack('>I',zlib.crc32(tag+payload))
+    pixels=np.rint(np.clip(data,0,1)*255).astype('uint8')
+    rows=b''.join(b'\0'+row.tobytes() for row in pixels[::-1])
+    header=struct.pack('>IIBBBBB',1024,1024,8,2 if pixels.ndim==3 else 0,0,0,0)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b''))
+
+def bake(name,carbon):
+    rng=np.random.default_rng(556+carbon)
+    y,x=np.indices((1024,1024),dtype='f')
+    def sat(a):
+        return np.clip(a,0,1)
+    def noise(s):
+        grid=rng.standard_normal((1024//s+2,)*2,dtype='f')
+        i,j=(y/s).astype(int),(x/s).astype(int)
+        a,b=y/s-i,x/s-j
+        return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
+    grain=noise(1)
+    small=noise(3)
+    patch=noise(12)
+    cloud=noise(43)
+    band=np.where(y>=512,0,y//128).astype(int)
+    def layer(*values):
+        return np.array(values,dtype='f')[band]
+    steel=band==1
+    metal=band<2
+    stamp=y>=512
+    bevel=(x>820)&metal&~stamp
+    base=layer([48,52,55],[73,75,74],[42,42,38],[27,27,26])
+    rough=layer(.465,.54,.69,.83)
+    metallic=layer(.68,.86,.012,0)
+    fleck=.47*small+.32*patch+.29*cloud+.22*grain
+    base+=(grain*layer(3,4,5,4)+fleck*4)[...,None]
+    base[:,:,0]+=cloud*2
+    rough+=.032*grain+.046*fleck+.025*cloud
+    height=grain*layer(.026,.04,.087,.07)+small*.032
+    # Molded grip panel.
+    pits=((band==2)&(x>540)&(x<804))*sat((11-(x%8-4)**2-(y%8-4)**2)/5)
+    height-=pits*.25
+    base-=pits[...,None]*12
+
+    # Broken scuffs with tapered ends and occasional parallel drag marks.
+    scratch=np.zeros_like(x)
+    for k in range(2600):
+        u,v=rng.integers(1024,size=2)
+        angle=rng.normal(0,.27) if k%3 else rng.uniform(-pi,pi)
+        length=int(min(70,3+rng.exponential(10)))
+        for offset in range(1+(k%11==0)*3):
+            t=np.arange(-length,length,.4)
+            i=np.rint(v+t*sin(angle)+offset*2.7).astype(int)%1024
+            j=np.rint(u+t*cos(angle)).astype(int)%1024
+            strength=(1-abs(t/length)**2)*rng.uniform(.22,1)*rng.uniform(.45,1,len(t))
+            np.maximum.at(scratch,(i,j),strength)
+    # Narrow chamfer strip is compressed by the original projection.
+    polish=bevel*sat(.29+.27*small+.25*grain+.19*patch)
+    scratch*=np.where(stamp,.71,.24)
+    wear=sat(polish*1.03+scratch*(.87+bevel*.8)+sat(fleck-1.58)*.65)
+    # Lower receiver pins, lever and seam, in the roll-mark projection.
+    X=-32-(x-301)/8
+    Z=21+(y-649)/8
+    lower=(y>=512)&(y<785)
+    dirt=np.zeros_like(x)
+    for cx,cz,r in [(-66,24,8),(-32,21,6),(-9,18,3),(5,23,3),(19,19,6)]:
+        d=np.hypot(X-cx,Z-cz)-r
+        dirt+=lower*sat(1-abs(d)/3.7)
+    dirt+=lower*sat((Z-29)/5)
+    for line in (21,):
+        dirt+=((y>797)&(x<665))*sat(1-abs((y-902)/9-line)/2)
+    # Contact around small concentric fasteners in the shared hardware strips.
+    radius=np.hypot(x-263,y%128-64)
+    dirt+=metal*~stamp*sat(1-radius/9)*.39
+    dirt=sat(dirt*(.85+.36*fleck)+sat(-fleck-.61)*.46)
+    if carbon:
+        dirt=sat(dirt+.48+.23*patch+.15*cloud+.12*small)
+        wear+=sat((radius-21)/28)*.21
+    wear=sat(wear*(1-.64*dirt))
+    exposed=wear*metal
+    target=layer([194,193,186],[167,162,150],[81,76,66],[55,52,48])
+    base+=(target-base)*wear[...,None]
+    metallic+=(.98-metallic)*exposed
+    rough-=exposed*.26
+    height-=scratch*.17
+    base+=(np.array([26,23,19] if carbon else [32,27,22])-base)*dirt[...,None]*.83
+    rough+=dirt*.18
+    metallic*=1-.76*dirt
+    oil=stamp*sat(.29+.29*cloud+.19*patch)
+    for u,v,angle in [(567,867,.55),(432,689,-.37),(78,595,.2)]:
+        a=(x-u)*cos(angle)+(y-v)*sin(angle)
+        b=(y-v)*cos(angle)-(x-u)*sin(angle)
+        d=np.hypot(a+.002*b*b,b*.69)
+        oil+=sat(1-d/75)*sat(.65+fleck*.42)*(.55+.45*np.sin(d*1.42+small*.3))
+    rough-=sat(oil)*.21
+    base*=1-.13*sat(oil)[...,None]
+    ink=stamp*sat((original[:,:,0]*255-66)/114)
+    height-=ink*.83
+    dy,dx=np.gradient(ink)
+    recess=22+np.maximum(0,dy-dx)*102+grain*3
+    color=np.stack([recess+3,recess+4,recess+5],axis=2)
+    color[(x>314)&(y<645),0]+=86
+    base+=(color-base)*ink[...,None]
+    rough+=ink*.14
+    metallic*=1-.39*ink
+    dy,dx=np.gradient(height)
+    n=np.stack([-dx,-dy,np.ones_like(x)],axis=2)
+    n/=np.linalg.norm(n,axis=2,keepdims=True)
+    maps={}
+    for key,data in [('BaseColor',base/255),('Normal',n*.5+.5),('Roughness',np.clip(rough,.16,.96)),('Metalness',metallic)]:
+        file=out/f'{name}_{key}.png'
+        png(file,data)
+        maps[key]=file.relative_to(D).as_posix()
+    return maps
+
+def material(name,carbon):
+    maps=bake(name,carbon)
+    m=bpy.data.materials.new(name)
+    m.use_nodes=True
     nodes=m.node_tree.nodes
-    node=nodes.new('ShaderNodeTexImage')
-    node.image=atlas
-    m.node_tree.links.new(node.outputs[0],nodes['Principled BSDF'].inputs['Base Color'])
+    link=m.node_tree.links.new
+    bs=nodes.get('Principled BSDF')
+    for index,(key,file) in enumerate(maps.items()):
+        node=nodes.new('ShaderNodeTexImage')
+        node.location=(-690,480-index*320)
+        node.image=bpy.data.images.load(str(D/file))
+        if key!='BaseColor':
+            node.image.colorspace_settings.name='Non-Color'
+        if key=='Normal':
+            normal=nodes.new('ShaderNodeNormalMap')
+            normal.location=(-340,-180)
+            link(node.outputs['Color'],normal.inputs['Color'])
+            node=normal
+        socket={'BaseColor':'Base Color','Metalness':'Metallic'}.get(key,key)
+        link(node.outputs[0],bs.inputs[socket])
+    return m,maps
+
 for obj in models:
     me=obj.data
     uv=me.uv_layers.new(name='Atlas')
@@ -480,6 +573,15 @@ def merge(target,*names):
     bpy.ops.object.join()
 merge('Receiver','Guard','UpperHardware','LowerHardware','Rail','Buffer')
 merge('Stock_Poly','StockLatch_Poly')
+main=material('Sentry',False)
+fouled=material('Carbon',True)
+manifest={}
+for obj in models:
+    mat,manifest[obj.name]=fouled if obj.name in {'Bolt','Muzzle'} else main
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+(D/'pbr.json').write_text(json.dumps(manifest,indent=2)+'\n')
+
 bpy.ops.object.select_all(action='SELECT')
 assert sum(counts.values())<18000 and len(models)<=20,counts
 def write_rig():
