@@ -44,4 +44,52 @@ return {
 			T.truthy(LootTables.has("lab"))
 		end,
 	},
+	{
+		name = "new weapons, ammo, mags and mods drop; sniper gear is rare",
+		run = function()
+			local seen: { [string]: boolean } = {}
+			for _, id in LootTables.allItemIds() do
+				seen[id] = true
+			end
+			for _, id in
+				{
+					"k45_bramble",
+					"sr308_longrun",
+					"b338_ridge",
+					"ammo_45_fmj",
+					"ammo_308_fmj",
+					"ammo_338_fmj",
+					"mag_k45_25",
+					"mag_sr308_10",
+					"mag_b338_5",
+					"optic_rd_pip",
+					"optic_8x_long",
+					"supp_308",
+				}
+			do
+				T.truthy(seen[id], `{id} drops somewhere`)
+			end
+			-- In 2000 crate, lab and boss rolls, the sniper and 8x scope stay rare.
+			-- Uses the high bits of the generator (its low bits repeat quickly).
+			local s = 9
+			local rng = {
+				NextInteger = function(_self: any, min: number, max: number): number
+					s = (s * 1103515245 + 12345) % 2147483648
+					return min + math.floor(s / 2147483648 * (max - min + 1))
+				end,
+			}
+			local rare, total = 0, 0
+			for _ = 1, 2000 do
+				for _, name in { "crate", "lab", "boss_loot" } do
+					for _, r in LootTables.roll(name, rng) do
+						total += 1
+						if r.id == "b338_ridge" or r.id == "optic_8x_long" then
+							rare += 1
+						end
+					end
+				end
+			end
+			T.truthy(rare > 0 and rare / total < 0.05, `rare share {rare}/{total}`)
+		end,
+	},
 }

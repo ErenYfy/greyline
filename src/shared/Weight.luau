@@ -32,7 +32,7 @@ local function lerp(a: number, b: number, t: number): number
 end
 
 -- Weight of one item instance including everything inside it: grid contents,
--- an inserted magazine, loaded rounds and the chambered round.
+-- an inserted magazine, loaded rounds, the chambered round and installed mods.
 function Weight.ofItem(item: ItemInstance): number
 	local total = defWeight(item.defId) * math.max(item.stack, 1)
 	local rounds = item.rounds
@@ -52,6 +52,12 @@ function Weight.ofItem(item: ItemInstance): number
 	local contents = item.contents
 	if contents ~= nil then
 		total += Weight.ofGrid(contents)
+	end
+	local mods = item.mods
+	if mods ~= nil then
+		for _, mod in mods do
+			total += Weight.ofItem(mod)
+		end
 	end
 	return total
 end

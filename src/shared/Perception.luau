@@ -33,6 +33,7 @@ local loudness: { [string]: number } = {
 	door = 40,
 	voice = 60,
 	explosion = 600,
+	crawl = 3,
 }
 Perception.LOUDNESS = table.freeze(loudness)
 

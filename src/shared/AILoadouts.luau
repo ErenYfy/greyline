@@ -7,6 +7,7 @@
 -- `spares` extra magazines of the same kind go into the rig (else pockets).
 -- Weapons with a fixed internal magazine (the M12 tube) get no spares: carry
 -- loose shells in `pockets` instead.
+-- `mods` are mod item ids to install on the weapon (WeaponMods.canAttach holds).
 
 export type Range = { min: number, max: number }
 
@@ -16,6 +17,7 @@ export type WeaponSpec = {
 	ammo: string,
 	fill: Range,
 	spares: number?,
+	mods: { string }?,
 }
 
 export type PocketSpec = { id: string, min: number, max: number, chance: number? }
@@ -51,6 +53,46 @@ end
 
 local function harrow(ammo: string, lo: number, hi: number): WeaponSpec
 	return { weapon = "m12_harrow", mag = "mag_m12_tube", ammo = ammo, fill = { min = lo, max = hi } }
+end
+
+local function bramble(ammo: string, lo: number, hi: number, spares: number?, mods: { string }?): WeaponSpec
+	return {
+		weapon = "k45_bramble",
+		mag = "mag_k45_25",
+		ammo = ammo,
+		fill = { min = lo, max = hi },
+		spares = spares,
+		mods = mods,
+	}
+end
+
+local function longrun(
+	ammo: string,
+	mag: string,
+	lo: number,
+	hi: number,
+	spares: number?,
+	mods: { string }?
+): WeaponSpec
+	return {
+		weapon = "sr308_longrun",
+		mag = mag,
+		ammo = ammo,
+		fill = { min = lo, max = hi },
+		spares = spares,
+		mods = mods,
+	}
+end
+
+local function ridge(ammo: string, spares: number?, mods: { string }?): WeaponSpec
+	return {
+		weapon = "b338_ridge",
+		mag = "mag_b338_5",
+		ammo = ammo,
+		fill = { min = 0.8, max = 1 },
+		spares = spares,
+		mods = mods,
+	}
 end
 
 local variants: { [string]: { Variant } } = {
@@ -128,6 +170,20 @@ local variants: { [string]: { Variant } } = {
 				extraLootTable = "drifter_pack",
 			},
 		},
+		{
+			weight = 2,
+			spec = {
+				primary = bramble("ammo_45_fmj", 0.5, 1, 1),
+				holster = pistol("ammo_9mm_hp", 0.5, 1),
+				helmet = "helmet_cap",
+				rig = "rig_strap",
+				pockets = {
+					{ id = "bandage", min = 1, max = 1 },
+					{ id = "ammo_45_hp", min = 5, max = 15, chance = 0.4 },
+				},
+				extraLootTable = "drifter_pockets",
+			},
+		},
 	},
 	["drifter/veteran"] = {
 		{
@@ -175,6 +231,29 @@ local variants: { [string]: { Variant } } = {
 				extraLootTable = "drifter_pack",
 			},
 		},
+		{
+			weight = 2,
+			spec = {
+				primary = bramble("ammo_45_ap", 0.8, 1, 2, { "optic_rd_pip", "supp_9_45" }),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.6 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 1,
+			spec = {
+				primary = longrun("ammo_308_fmj", "mag_sr308_10", 0.7, 1, 2, { "optic_2x_prism" }),
+				holster = pistol("ammo_9mm_fmj", 0.8, 1),
+				helmet = "helmet_cap",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
 	},
 	["foreman/boss"] = {
 		{
@@ -215,6 +294,38 @@ local variants: { [string]: { Variant } } = {
 				armor = "vest_plate",
 				rig = "rig_tactical",
 				pockets = { { id = "medkit_field", min = 1, max = 1, chance = 0.5 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			weight = 1,
+			spec = {
+				primary = longrun(
+					"ammo_308_ap",
+					"mag_sr308_20",
+					0.8,
+					1,
+					2,
+					{ "optic_4x_tube", "grip_vert_post" }
+				),
+				holster = pistol("ammo_9mm_fmj", 1, 1),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Rare overwatch marksman.
+			weight = 1,
+			spec = {
+				primary = ridge("ammo_338_fmj", 2, { "optic_8x_long" }),
+				holster = pistol("ammo_9mm_fmj", 1, 1, 1),
+				helmet = "helmet_cap",
+				armor = "vest_soft",
+				rig = "rig_tactical",
+				pockets = { { id = "ammo_338_fmj", min = 5, max = 10 } },
 				extraLootTable = "drifter_pack",
 			},
 		},
@@ -311,8 +422,17 @@ function AILoadouts.drifterTier(danger: number, rng: () -> number): string
 	return "veteran"
 end
 
+local function freezeMods(w: WeaponSpec?)
+	local mods = if w ~= nil then w.mods else nil
+	if mods ~= nil then
+		table.freeze(mods)
+	end
+end
+
 for _, list in variants do
 	for _, v in list do
+		freezeMods(v.spec.primary)
+		freezeMods(v.spec.holster)
 		table.freeze(v.spec.pockets)
 		table.freeze(v.spec)
 	end

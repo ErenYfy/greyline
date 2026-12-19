@@ -7,7 +7,9 @@
 --   armorDamage  durability points one hit takes off armor
 --   bleed        multiplier on the bleed chances of a penetrating hit
 --   fracture     multiplier on the fracture chance of a limb hit
---   velocity     studs per second (tracers only for now; bullet drop comes later)
+--   velocity     muzzle velocity in studs per second (1 stud = 0.28 m)
+--   drag         per-second velocity decay for Projectile.step (nil = 0.08;
+--                heavy rifle rounds lower). Read it with Ammo.dragOf.
 
 export type AmmoStats = {
 	id: string,
@@ -21,6 +23,7 @@ export type AmmoStats = {
 	tracer: boolean,
 	-- Shotgun shells: projectiles per shot, each dealing `damage`. nil = 1.
 	pellets: number?,
+	drag: number?,
 }
 
 local list: { AmmoStats } = {
@@ -116,6 +119,105 @@ local list: { AmmoStats } = {
 		velocity = 1350,
 		tracer = false,
 	},
+	-- .45 ACP (K-45 Bramble): slow, heavy, hits hard but stops at armor
+	{
+		id = "ammo_45_hp",
+		caliber = "45acp",
+		damage = 58,
+		penetration = 9,
+		armorDamage = 3,
+		bleed = 1.6,
+		fracture = 0.7,
+		velocity = 880,
+		tracer = false,
+		drag = 0.12,
+	},
+	{
+		id = "ammo_45_fmj",
+		caliber = "45acp",
+		damage = 48,
+		penetration = 21,
+		armorDamage = 4,
+		bleed = 1.0,
+		fracture = 1.0,
+		velocity = 930,
+		tracer = false,
+		drag = 0.11,
+	},
+	{
+		id = "ammo_45_ap",
+		caliber = "45acp",
+		damage = 40,
+		penetration = 33,
+		armorDamage = 6,
+		bleed = 0.7,
+		fracture = 1.1,
+		velocity = 1000,
+		tracer = false,
+		drag = 0.1,
+	},
+	-- 7.62 (SR-308 Longrun)
+	{
+		id = "ammo_308_sp",
+		caliber = "308",
+		damage = 84,
+		penetration = 30,
+		armorDamage = 10,
+		bleed = 1.5,
+		fracture = 1.4,
+		velocity = 2750,
+		tracer = false,
+		drag = 0.05,
+	},
+	{
+		id = "ammo_308_fmj",
+		caliber = "308",
+		damage = 72,
+		penetration = 45,
+		armorDamage = 12,
+		bleed = 1.1,
+		fracture = 1.3,
+		velocity = 2950,
+		tracer = false,
+		drag = 0.05,
+	},
+	{
+		id = "ammo_308_ap",
+		caliber = "308",
+		damage = 62,
+		penetration = 60,
+		armorDamage = 15,
+		bleed = 0.8,
+		fracture = 1.3,
+		velocity = 3050,
+		tracer = true,
+		drag = 0.045,
+	},
+	-- .338 (B-338 Ridge)
+	{
+		id = "ammo_338_fmj",
+		caliber = "338",
+		damage = 120,
+		penetration = 56,
+		armorDamage = 20,
+		bleed = 1.3,
+		fracture = 1.8,
+		velocity = 3150,
+		tracer = false,
+		drag = 0.035,
+	},
+	{
+		id = "ammo_338_ap",
+		caliber = "338",
+		damage = 104,
+		penetration = 68,
+		armorDamage = 24,
+		bleed = 1.0,
+		fracture = 1.8,
+		velocity = 3250,
+		tracer = false,
+		drag = 0.03,
+	},
 }
 
 local byId: { [string]: AmmoStats } = {}
@@ -138,6 +240,13 @@ end
 -- Projectiles per shot (8 for buckshot, 1 for everything else).
 function Ammo.pelletCount(stats: AmmoStats): number
 	return math.max(1, stats.pellets or 1)
+end
+
+Ammo.DEFAULT_DRAG = 0.08
+
+-- Per-second velocity decay used by Projectile.step.
+function Ammo.dragOf(stats: AmmoStats): number
+	return stats.drag or Ammo.DEFAULT_DRAG
 end
 
 function Ammo.forCaliber(caliber: string): { AmmoStats }

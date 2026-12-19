@@ -76,4 +76,12 @@ return {
 			T.eq(Weight.staminaDrain(100), 2)
 		end,
 	},
+	{
+		name = "installed mods count toward a weapon",
+		run = function()
+			local rifle = item("r", "ar556_sentry")
+			rifle.mods = { optic = item("o", "optic_4x_tube"), muzzle = item("m", "supp_556") }
+			near(Weight.ofItem(rifle), 3.2 + 0.5 + 0.45, "modded rifle")
+		end,
+	},
 }
