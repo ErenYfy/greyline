@@ -44,7 +44,9 @@ local function launch()
 	local ok, err = pcall(function()
 		local code = TeleportService:ReserveServer(Config.PlaceIds.Raid_Halvard)
 		local options = Instance.new("TeleportOptions")
-		options.ReservedServerAccessCode = code
+		-- Writable at runtime; the type definitions mark it read-only.
+		local writable: any = options
+		writable.ReservedServerAccessCode = code
 		TeleportService:TeleportAsync(Config.PlaceIds.Raid_Halvard, group, options)
 	end)
 	if not ok then

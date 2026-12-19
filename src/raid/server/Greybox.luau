@@ -195,12 +195,16 @@ local function pointInPolygon(p: Vector2, poly: { Vector2 }): boolean
 end
 
 local function forest(parent: Instance, poly: { Vector2 }, rng: Random)
-	local minX: number, minY: number, maxX: number, maxY: number =
-		math.huge, math.huge, -math.huge, -math.huge
+	local xs: { number } = {}
+	local ys: { number } = {}
 	for _, v in poly do
-		minX, minY = math.min(minX, v.X), math.min(minY, v.Y)
-		maxX, maxY = math.max(maxX, v.X), math.max(maxY, v.Y)
+		table.insert(xs, v.X)
+		table.insert(ys, v.Y)
 	end
+	local minX: number = math.min(table.unpack(xs))
+	local maxX: number = math.max(table.unpack(xs))
+	local minY: number = math.min(table.unpack(ys))
+	local maxY: number = math.max(table.unpack(ys))
 	-- About one tree per 45x45 studs, jittered on a grid so cover is even.
 	local step = 45
 	for gx = minX, maxX, step do
