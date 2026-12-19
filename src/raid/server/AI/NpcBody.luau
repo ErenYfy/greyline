@@ -2,11 +2,14 @@
 -- Builds the NPC rig: a plain R15 body from a blank HumanoidDescription, then
 -- coloured parts for a muted faction outfit (jacket, trousers, boots, skin),
 -- simple vest and helmet shells when the NPC wears armor, and a stand-in
--- weapon welded to the right hand (like Combat's player visual). No external
--- assets. Cosmetic parts don't collide and can't be hit by raycasts, so
+-- weapon welded to the right hand (like Combat's player visual). Drifters
+-- also wear an uploaded uniform texture (Wear.luau). Cosmetic parts don't collide and can't be hit by raycasts, so
 -- bullets always land on a real hitbox.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Wear = require(ReplicatedStorage.Shared.Wear)
 
 export type Body = { model: Model, humanoid: Humanoid, root: BasePart, head: BasePart }
 
@@ -201,6 +204,11 @@ function NpcBody.build(spec: BuildSpec): Body
 				then Enum.Material.SmoothPlastic
 				else Enum.Material.Fabric
 		end
+	end
+
+	-- Drifters wear one of the uniform textures over the painted body.
+	if spec.kind == "drifter" then
+		Wear.dress(model, pick(Wear.DRIFTER, seed + 3))
 	end
 
 	local torso = model:FindFirstChild("UpperTorso") :: BasePart?

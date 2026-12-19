@@ -20,7 +20,9 @@ export type Viewmodel = {
 	hip: CFrame,
 	-- Camera-space pose of the handle when aiming (sight on the screen centre).
 	ads: CFrame,
-	render: (self: Viewmodel, camera: CFrame, handle: CFrame, visible: boolean) -> (),
+	-- `zoom` (>= 1): the gun slides out along the line to its sight by this
+	-- factor, so the sight keeps its on-screen size while the FOV narrows.
+	render: (self: Viewmodel, camera: CFrame, handle: CFrame, visible: boolean, zoom: number?) -> (),
 	muzzle: (self: Viewmodel) -> CFrame,
 	cycle: (self: Viewmodel, kind: MoveKind, seconds: number) -> (),
 	setLight: (self: Viewmodel, on: boolean) -> (),
@@ -30,24 +32,26 @@ export type Viewmodel = {
 
 local Viewmodel = {}
 
--- Long guns sit close and just right of centre, turned in about 9 degrees so
--- the muzzle points at the screen centre, with a slight inward cant (the
--- Eastern War study, docs: design/references/eastern-war).
-local TURN_IN = CFrame.Angles(math.rad(1), math.rad(9), math.rad(3))
+-- Long guns sit low and just right of centre, turned in a little so the
+-- muzzle points near the screen centre while the stock and eyepiece stay
+-- below the view, with a slight inward cant (Eastern War study).
+local TURN_IN = CFrame.Angles(math.rad(3), math.rad(5), math.rad(3))
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.12, -0.34, -1.0) * CFrame.Angles(0, math.rad(6), math.rad(2)),
-	k45_bramble = CFrame.new(0.14, -0.39, -0.8) * TURN_IN,
-	ar556_sentry = CFrame.new(0.15, -0.4, -0.8) * TURN_IN,
-	m12_harrow = CFrame.new(0.15, -0.4, -0.85) * TURN_IN,
-	sr308_longrun = CFrame.new(0.16, -0.41, -0.85) * TURN_IN,
-	b338_ridge = CFrame.new(0.16, -0.44, -0.9) * TURN_IN,
+	p9_warden = CFrame.new(0.12, -0.4, -1.3) * CFrame.Angles(math.rad(2), math.rad(4), math.rad(2)),
+	k45_bramble = CFrame.new(0.16, -0.46, -0.8) * TURN_IN,
+	ar556_sentry = CFrame.new(0.17, -0.47, -0.8) * TURN_IN,
+	m12_harrow = CFrame.new(0.17, -0.47, -0.85) * TURN_IN,
+	sr308_longrun = CFrame.new(0.18, -0.48, -0.85) * TURN_IN,
+	-- The long bolt gun rides lower and further out so its scope doesn't sit in
+	-- front of the eye at the hip.
+	b338_ridge = CFrame.new(0.22, -0.56, -0.9) * CFrame.Angles(math.rad(4), math.rad(4), math.rad(3)),
 }
 -- Handguns: where the support hand sits, relative to the firing hand's grip.
 local TWO_HAND_GRIP: { [string]: CFrame } = {
 	p9_warden = CFrame.new(-0.2, -0.05, 0.05),
 }
 
-local DEFAULT_HIP = CFrame.new(0.15, -0.4, -0.8) * TURN_IN
+local DEFAULT_HIP = CFrame.new(0.17, -0.47, -0.8) * TURN_IN
 
 -- How far in front of the eye the sight sits when aiming, in studs.
 local EYE: { [string]: number } = {
@@ -82,7 +86,8 @@ type ArmPiece = {
 }
 
 local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
-	local block, plastic, fabric = Enum.PartType.Block, Enum.Material.SmoothPlastic, Enum.Material.Fabric
+	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
+	local fabric = plastic -- the uniform texture (sleeveTexture) gives the cloth look
 	-- Character-sized blocks. The hand sits under its grip point (palm against
 	-- the grip, not wrapped over the gun), and the shoulders are low so the
 	-- forearms come up from below instead of lying along the gun.
@@ -149,10 +154,42 @@ local function bodyColors(): (Color3, Color3)
 end
 
 -- Both arms: right pieces then left pieces, each with its segment and offset.
+-- The operator's shirt on the sleeve blocks: each long face shows a patch of
+-- the classic shirt template's right-arm panel (585 x 559 px), so the sleeves
+-- match the uniform.
+local TEMPLATE_W, TEMPLATE_H = 585, 559
+local ARM_PANEL = { x = 217, y = 355, w = 64, h = 116 } -- right arm, front
+local function sleeveTexture(part: BasePart, template: string)
+	local size = part.Size
+	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enum.NormalId.Right } do
+		local t = Instance.new("Texture")
+		t.Texture = template
+		t.Face = face
+		-- Face extents along U and V (length runs along Z).
+		local u, v
+		if face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
+			u, v = size.X, size.Z
+		else
+			u, v = size.Z, size.Y
+		end
+		local pw = if u >= v then ARM_PANEL.h else ARM_PANEL.w
+		local ph = if u >= v then ARM_PANEL.w else ARM_PANEL.h
+		t.StudsPerTileU = u * TEMPLATE_W / pw
+		t.StudsPerTileV = v * TEMPLATE_H / ph
+		t.OffsetStudsU = -ARM_PANEL.x / TEMPLATE_W * t.StudsPerTileU
+		t.OffsetStudsV = -ARM_PANEL.y / TEMPLATE_H * t.StudsPerTileV
+		t.Parent = part
+	end
+end
+
 local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local arms = Instance.new("Model")
 	arms.Name = "Arms"
-	local pieces = armPieces(bodyColors())
+	local sleeve, skin = bodyColors()
+	local pieces = armPieces(sleeve, skin)
+	local character = Players.LocalPlayer.Character
+	local shirt = character and character:FindFirstChildOfClass("Shirt")
+	local template = if shirt ~= nil and shirt.ShirtTemplate ~= "" then shirt.ShirtTemplate else nil
 	local parts: { BasePart } = {}
 	local layout: { ArmPiece } = {}
 	for side = 0, 1 do
@@ -160,6 +197,9 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			local part = armPart(if side == 0 then "Right" else "Left", piece.size, piece.color, arms)
 			part.Shape = piece.shape
 			part.Material = piece.material
+			if piece.color == sleeve and template ~= nil then
+				sleeveTexture(part, template)
+			end
 			table.insert(parts, part)
 			-- Left pieces use segments 4-6.
 			local mirrored = table.clone(piece)
@@ -177,16 +217,187 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	return parts, layout
 end
 
+-- A magnified scope sits high: carry the gun a little lower so it doesn't
+-- block the view from the hip.
+local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
+	local hip = HIP[itemId] or DEFAULT_HIP
+	local optic = gun.optic
+	if optic ~= nil and (optic.magnification or 1) > 1 then
+		-- Further out, lower and right: the eyepiece stays a small ring in the
+		-- corner instead of a big disc in front of the eye.
+		hip = (
+			if itemId == "b338_ridge" then CFrame.new(0.04, -0.05, -0.14) else CFrame.new(0.07, -0.11, -0.14)
+		) * hip
+	end
+	return hip
+end
+
+-- Eye relief: scopes sit close so the eyepiece fills a good part of the view
+-- (about a third of the screen at 4x, most of it at 6x and up).
 local function eyeDistance(gun: GunModel.Gun): number
 	local optic = gun.optic
 	if optic ~= nil then
 		local mag = optic.magnification or 1
 		if mag <= 1 then
 			return 0.7
+		elseif mag < 3 then
+			return 0.22
+		elseif mag < 6 then
+			return 0.16
 		end
-		return 0.45
+		return 0.13
 	end
 	return EYE[gun.itemId] or DEFAULT_EYE
+end
+
+-- Reticle drawn on a magnified optic's glass (a SurfaceGui on the eyepiece
+-- side of its "Lens" part), clipped to the round eyepiece.
+local BLACK = Color3.new(0, 0, 0)
+local RED = Color3.fromRGB(235, 52, 40)
+local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3?)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = position
+	f.Size = size
+	f.BackgroundColor3 = color or BLACK
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	return f
+end
+
+-- Unit vector of a face (Vector3.fromNormalId, which selene's std lacks).
+local NORMALS: { [Enum.NormalId]: Vector3 } = {
+	[Enum.NormalId.Right] = Vector3.new(1, 0, 0),
+	[Enum.NormalId.Left] = Vector3.new(-1, 0, 0),
+	[Enum.NormalId.Top] = Vector3.new(0, 1, 0),
+	[Enum.NormalId.Bottom] = Vector3.new(0, -1, 0),
+	[Enum.NormalId.Back] = Vector3.new(0, 0, 1),
+	[Enum.NormalId.Front] = Vector3.new(0, 0, -1),
+}
+
+local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame }): number?
+	local optic = gun.optic
+	if optic == nil or (optic.magnification or 1) <= 1 then
+		return nil
+	end
+	-- The main optic's lens: the Lens part nearest the sight line's rear.
+	local aim = (handleSpace[gun.aim.index] * gun.aim.offset).Position
+	local best: BasePart? = nil
+	local bestIndex = 0
+	local bestDistance = math.huge
+	for i, p in gun.parts do
+		if p.Name == "Lens" then
+			local d = (handleSpace[i].Position - aim).Magnitude
+			if d < bestDistance then
+				best, bestIndex, bestDistance = p, i, d
+			end
+		end
+	end
+	local lens = best
+	if lens == nil then
+		return nil
+	end
+	-- The face looking back at the eye (+Z in handle space).
+	local back = handleSpace[bestIndex].Rotation:Inverse() * Vector3.new(0, 0, 1)
+	local face, faceDot = Enum.NormalId.Back, -math.huge
+	for _, normal in Enum.NormalId:GetEnumItems() do
+		local d = NORMALS[normal]:Dot(back)
+		if d > faceDot then
+			face, faceDot = normal, d
+		end
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Reticle"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 3000
+	gui.LightInfluence = 0
+	gui.ClipsDescendants = true
+	gui.Parent = lens
+	-- Round eyepiece: about four fifths of the lens's widest ring.
+	local eyepiece = Instance.new("CanvasGroup")
+	eyepiece.AnchorPoint = Vector2.new(0.5, 0.5)
+	eyepiece.Position = UDim2.fromScale(0.5, 0.5)
+	eyepiece.Size = UDim2.fromScale(0.8, 0.8)
+	eyepiece.BackgroundTransparency = 1
+	eyepiece.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = eyepiece
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = 1
+	ratio.Parent = eyepiece
+	-- The eyepiece housing's dark rim around the picture (the scope's own body
+	-- is hidden while looking through it, so the inside of the tube doesn't
+	-- block the view).
+	local faceSize = lens.Size
+	local axis = NORMALS[face]
+	local across = math.min(
+		if axis.X == 0 then faceSize.X else math.huge,
+		if axis.Y == 0 then faceSize.Y else math.huge,
+		if axis.Z == 0 then faceSize.Z else math.huge
+	)
+	-- A round clip the size of the glass holds a ring from the eyepiece's
+	-- edge out to the glass's edge.
+	local housing = Instance.new("CanvasGroup")
+	housing.AnchorPoint = Vector2.new(0.5, 0.5)
+	housing.Position = UDim2.fromScale(0.5, 0.5)
+	housing.Size = UDim2.fromScale(1, 1)
+	housing.BackgroundTransparency = 1
+	housing.Parent = gui
+	ratio:Clone().Parent = housing
+	corner:Clone().Parent = housing
+	local rim = Instance.new("Frame")
+	rim.AnchorPoint = Vector2.new(0.5, 0.5)
+	rim.Position = UDim2.fromScale(0.5, 0.5)
+	rim.Size = UDim2.fromScale(0.8, 0.8)
+	rim.BackgroundTransparency = 1
+	rim.Parent = housing
+	corner:Clone().Parent = rim
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(14, 14, 15)
+	stroke.Thickness = math.max(4, across * 3000 * 0.12)
+	stroke.Parent = rim
+	if optic.reticle == "chevron" then
+		-- Red chevron over a short post.
+		for _, side in { -1, 1 } do
+			local arm =
+				bar(eyepiece, UDim2.fromScale(0.5 + side * 0.022, 0.515), UDim2.fromScale(0.012, 0.06), RED)
+			arm.Rotation = side * 35
+		end
+		bar(eyepiece, UDim2.fromScale(0.5, 0.78), UDim2.fromScale(0.012, 0.44))
+		bar(eyepiece, UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.4, 0.008))
+	else
+		-- Mil-dot crosshair with thick outer posts and a small lit centre.
+		bar(eyepiece, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 0.004))
+		bar(eyepiece, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.004, 1))
+		for _, spec in
+			{
+				{ UDim2.fromScale(0.5, 0.12), UDim2.fromScale(0.018, 0.24) },
+				{ UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.018, 0.24) },
+				{ UDim2.fromScale(0.12, 0.5), UDim2.fromScale(0.24, 0.018) },
+				{ UDim2.fromScale(0.88, 0.5), UDim2.fromScale(0.24, 0.018) },
+			} :: { { UDim2 } }
+		do
+			bar(eyepiece, spec[1], spec[2])
+		end
+		for i = -4, 4 do
+			if i ~= 0 then
+				local dx = bar(eyepiece, UDim2.fromScale(0.5 + i * 0.035, 0.5), UDim2.fromScale(0.012, 0.012))
+				local dy = bar(eyepiece, UDim2.fromScale(0.5, 0.5 + i * 0.035), UDim2.fromScale(0.012, 0.012))
+				for _, d in { dx, dy } do
+					local c = Instance.new("UICorner")
+					c.CornerRadius = UDim.new(0.5, 0)
+					c.Parent = d
+				end
+			end
+		end
+		local dot = bar(eyepiece, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.01, 0.01), RED)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0.5, 0)
+		c.Parent = dot
+	end
+	return bestIndex
 end
 
 -- Pose the elbow between shoulder and hand. Returns (upper, lower) CFrames.
@@ -221,6 +432,18 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	model.Name = "Viewmodel"
 
 	local armParts, armLayout = buildArms(model)
+	-- While looking through a magnified optic, its body (tube walls, far lens,
+	-- retainers) is hidden and only the eyepiece glass with its rim stays.
+	local eyeLens = glassReticle(gun, gun.offsets)
+	local throughOptic: { BasePart } = {}
+	if eyeLens ~= nil then
+		for _, index in gun.opticParts do
+			if index ~= eyeLens then
+				table.insert(throughOptic, gun.parts[index])
+			end
+		end
+	end
+	local lookingThrough = false
 
 	local allParts: { BasePart } = table.clone(gun.parts)
 	for _, p in armParts do
@@ -273,8 +496,18 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local visibleNow: boolean? = nil
 	local lastFrames: { CFrame } = frames
 
-	local function render(_self: Viewmodel, camera: CFrame, handleLocal: CFrame, visible: boolean)
-		local handle = camera * handleLocal
+	local function render(
+		_self: Viewmodel,
+		camera: CFrame,
+		handleLocal: CFrame,
+		visible: boolean,
+		zoom: number?
+	)
+		-- Under a narrowed FOV, slide the whole gun out along the line to its
+		-- sight by the zoom factor: the sight keeps its size on screen.
+		local k = zoom or 1
+		local push = (handleLocal * aimOffset).Position * (k - 1)
+		local handle = camera * (CFrame.new(push) * handleLocal)
 		local now = os.clock()
 		local moveAmount: { [MoveKind]: number } = {}
 		for kind, c in cycles do
@@ -304,8 +537,8 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			else GunModel.pointCFrame(frames, gun.leftGrip)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
-		local ru, rl, re = solveArm(camera * SHOULDER_R, right.Position, poleR)
-		local lu, ll, le = solveArm(camera * SHOULDER_L, left.Position, poleL)
+		local ru, rl, re = solveArm(camera * (SHOULDER_R + push), right.Position, poleR)
+		local lu, ll, le = solveArm(camera * (SHOULDER_L + push), left.Position, poleL)
 		-- The hand continues the forearm, its back facing up and out.
 		local up = camera.UpVector
 		local segments = {
@@ -323,10 +556,20 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		Workspace:BulkMoveTo(allParts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		lastFrames = frames
 
-		if visibleNow ~= visible then
+		-- The eye sits on the sight line: look through the optic.
+		local sight = (handleLocal * aimOffset).Position
+		local off = Vector2.new(sight.X, sight.Y).Magnitude
+		local through = visible and #throughOptic > 0 and off < (if lookingThrough then 0.06 else 0.03)
+		if visibleNow ~= visible or through ~= lookingThrough then
 			visibleNow = visible
+			lookingThrough = through
 			for _, p in allParts do
 				p.LocalTransparencyModifier = if visible then 0 else 1
+			end
+			if through then
+				for _, p in throughOptic do
+					p.LocalTransparencyModifier = 1
+				end
 			end
 		end
 
@@ -377,7 +620,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	model.Parent = Workspace.CurrentCamera
 	local vm: Viewmodel = {
 		gun = gun,
-		hip = HIP[itemId] or DEFAULT_HIP,
+		hip = hipFor(itemId, gun),
 		ads = ads,
 		render = render,
 		muzzle = muzzle,

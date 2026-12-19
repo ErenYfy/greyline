@@ -1,0 +1,50 @@
+{
+  "drifter_hoodie_pants": {
+    "assetId": "128237911907055",
+    "moderationState": "Reviewing"
+  },
+  "drifter_hoodie_shirt": {
+    "assetId": "78178051926976",
+    "moderationState": "Reviewing"
+  },
+  "drifter_tracksuit_pants": {
+    "assetId": "123209166093252",
+    "moderationState": "Reviewing"
+  },
+  "drifter_tracksuit_shirt": {
+    "assetId": "96019010337545",
+    "moderationState": "Reviewing"
+  },
+  "drifter_workwear_pants": {
+    "assetId": "106923750781211",
+    "moderationState": "Reviewing"
+  },
+  "drifter_workwear_shirt": {
+    "assetId": "82159764893140",
+    "moderationState": "Reviewing"
+  },
+  "op_grey_pants": {
+    "assetId": "78468730297974",
+    "moderationState": "Reviewing"
+  },
+  "op_grey_shirt": {
+    "assetId": "84456601332947",
+    "moderationState": "Reviewing"
+  },
+  "op_olive_pants": {
+    "assetId": "113174256456507",
+    "moderationState": "Reviewing"
+  },
+  "op_olive_shirt": {
+    "assetId": "71470576037066",
+    "moderationState": "Reviewing"
+  },
+  "op_tan_pants": {
+    "assetId": "132524418802603",
+    "moderationState": "Reviewing"
+  },
+  "op_tan_shirt": {
+    "assetId": "128032171340623",
+    "moderationState": "Reviewing"
+  }
+}

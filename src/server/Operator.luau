@@ -1,9 +1,13 @@
 --!strict
 -- The in-game operator every player plays as. Players never wear their Roblox
 -- avatar in Greyline: everyone gets a plain R15 operator built from a fixed
--- HumanoidDescription (body colours only, no catalog assets). A small set of
+-- HumanoidDescription (body colours) plus the preset's uniform (Wear.luau). A small set of
 -- presets is the base for the later first-join character picker; cosmetics
 -- come in a later phase.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Wear = require(ReplicatedStorage.Shared.Wear)
 
 local Operator = {}
 
@@ -55,6 +59,15 @@ function Operator.description(id: string?): HumanoidDescription
 	desc.LeftLegColor = p.bottom
 	desc.RightLegColor = p.bottom
 	return desc
+end
+
+-- The preset's uniform (Shirt + Pants). Call after the character loads.
+function Operator.dress(character: Model, id: string?)
+	local p = Operator.preset(id)
+	local outfit = Wear.OPERATOR[p.id]
+	if outfit ~= nil then
+		Wear.dress(character, outfit)
+	end
 end
 
 return Operator

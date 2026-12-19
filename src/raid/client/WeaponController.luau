@@ -619,7 +619,11 @@ function WeaponController.start()
 			local base = vm.hip:Lerp(vm.ads, aimBlend)
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
 			local handleLocal = base * sprintPose * reloadPose * wallPose * fixPose * bob * sway * kick
-			vm:render(camera.CFrame, handleLocal, firstPerson and enabled and not scoped)
+			-- The whole camera zooms when aiming a scope; the gun is pushed out by
+			-- the same factor so it keeps its size on screen and stays in view,
+			-- scope body and all (only the world beyond is magnified).
+			local zoom = math.tan(math.rad(HIP_FOV) / 2) / math.tan(math.rad(fov) / 2)
+			vm:render(camera.CFrame, handleLocal, firstPerson and enabled and not scoped, zoom)
 		end
 
 		-- Our own body-held weapon only shows in third person.
