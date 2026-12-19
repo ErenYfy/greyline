@@ -40,7 +40,7 @@ Config.Debug = {
 	StudioTestWounds = false, -- wound the player shortly after spawning in a Studio play test
 	StudioGodMode = true, -- bullets log but do no damage to players in a Studio play test
 	StudioSpawnNpcs = true, -- spawn a few AI near the first player in a Studio play test
-	StudioOutfit = "op_combat", -- operator preset the player wears in a Studio play test
+	StudioOutfit = "op_mtp", -- operator preset the player wears in a Studio play test
 	StudioMannequins = true, -- stand every operator preset in a row near spawn in a Studio play test
 	-- Primary weapon for the Studio test kit: ar556_sentry, k45_bramble, m12_harrow,
 	-- sr308_longrun or b338_ridge. The P9 is always in the holster.
