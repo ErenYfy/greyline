@@ -146,7 +146,7 @@ local function onDied(player: Player, character: Model)
 end
 
 -- Worn gear on the body, redrawn when the helmet/armor/rig/backpack change.
-local shownGear: { [Player]: string } = {}
+local shownGear: { [Player]: { character: Model, key: string } } = {}
 local function showGear(player: Player, character: Model?)
 	local data = PlayerData.get(player)
 	if data == nil or character == nil then
@@ -165,11 +165,12 @@ local function showGear(player: Player, character: Model?)
 		rig = if l.rig then l.rig.defId else nil,
 		backpack = if l.backpack then l.backpack.defId else nil,
 	}
-	local key = `{character:GetDebugId()}|{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
-	if shownGear[player] == key then
+	local key = `{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
+	local shown = shownGear[player]
+	if shown ~= nil and shown.character == character and shown.key == key then
 		return
 	end
-	shownGear[player] = key
+	shownGear[player] = { character = character, key = key }
 	GearLook.apply(character, look)
 end
 task.spawn(function()
