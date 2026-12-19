@@ -9,6 +9,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AILoadouts = require(ReplicatedStorage.Shared.AILoadouts)
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootTables = require(ReplicatedStorage.Shared.LootTables)
@@ -120,7 +121,8 @@ function NpcGear.build(spec: AILoadouts.Spec, rng: () -> number): Loadout
 	if spec.helmet ~= nil then
 		loadout.helmet = NpcGear.newItem(spec.helmet)
 	end
-	if spec.armor ~= nil then
+	-- An armored rig fills the body armor slot too (same rule as players).
+	if spec.armor ~= nil and not ArmorSlots.armorBlockedBy(spec.rig) then
 		loadout.armor = NpcGear.newItem(spec.armor)
 	end
 	if spec.primary ~= nil then

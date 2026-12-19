@@ -1,11 +1,13 @@
 --!strict
 -- Raid client: wires input, HUD, weapon and inventory together.
 -- Controls: WASD move, Shift sprint (intent only, the server sets speed),
--- LMB fire, RMB aim, R reload, T check weapon, Alt+T tactical light/laser,
+-- LMB fire, RMB aim, R reload, T check weapon (mag check), L inspect weapon,
+-- Alt+T tactical light/laser,
 -- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
 -- 1/2 primary/sidearm, 4-9 quick slots (press the same key again to cancel what
 -- it started), Backspace cancel the current action, Tab inventory, X time and
--- extracts, F interact (prompts).
+-- extracts, F interact (prompts). With a med, food or drink in the hands
+-- (UseAnims), LMB or Shift also cancel it.
 
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,13 +21,16 @@ local InventoryScreen = require(ReplicatedStorage.Client.InventoryScreen)
 local ItemInfo = require(ReplicatedStorage.Client.ItemInfo)
 local Toast = require(ReplicatedStorage.Client.Toast)
 local Net = require(ReplicatedStorage.Shared.Net)
+local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Audio = require(script.Parent.Audio)
 local Hud = require(script.Parent.Hud)
 local Optics = require(script.Parent.Optics)
 local ScreenEffects = require(script.Parent.ScreenEffects)
 local StanceController = require(script.Parent.StanceController)
 local StatusHud = require(script.Parent.StatusHud)
+local BodyAnims = require(script.Parent.BodyAnims)
 local Tracers = require(script.Parent.Tracers)
+local UseAnims = require(script.Parent.UseAnims)
 local WeaponController = require(script.Parent.WeaponController)
 
 type CheckInfo = {
@@ -72,6 +77,8 @@ end
 WeaponController.start()
 StanceController.start()
 Tracers.start()
+BodyAnims.start()
+UseAnims.start()
 Audio.start(StanceController.current)
 
 local function isBroken(snap: HealthView.Snapshot, parts: { string }): boolean
@@ -138,8 +145,13 @@ Net.on("DamageTaken", function(_part: string?, fromPosition: Vector3?)
 	Hud.hurt(healthFraction)
 	StatusHud.damageFrom(fromPosition)
 end)
-Net.on("ActionProgress", function(label: string?, seconds: number?)
-	ActionBar.set(label, seconds)
+Net.on("ActionProgress", function(label: string?, seconds: number?, anim: string?, prop: string?)
+	ActionBar.set(label, seconds, if anim ~= nil then "BACKSPACE / LMB / SHIFT  cancel" else nil)
+	if label ~= nil and anim ~= nil then
+		UseAnims.begin(anim, prop, seconds)
+	else
+		UseAnims.ended()
+	end
 	if label ~= nil and os.clock() - lastQuickTime < 1 then
 		actionKey = lastQuickKey
 	else
@@ -155,6 +167,7 @@ Net.on("RaidResult", function(result)
 	finished = true
 	setInventoryOpen(false)
 	ActionBar.set(nil)
+	UseAnims.stop()
 	WeaponController.destroy()
 	StatusHud.clear()
 	ScreenEffects.destroy()
@@ -173,6 +186,14 @@ pcall(function()
 	-- Health lives in our own body panel; the stock bar would give away exact HP.
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 end)
+
+-- Cancels the timed action: an item in the hands puts it away (UseAnims tells
+-- the server), anything else (loading a mag) just stops.
+local function cancelAction()
+	if not UseAnims.cancel() then
+		Net.send("CancelAction")
+	end
+end
 
 local function checkWeapon()
 	task.spawn(function()
@@ -210,17 +231,25 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if input.KeyCode == Enum.KeyCode.Escape and inventory:isVisible() then
 		setInventoryOpen(false)
 	elseif input.KeyCode == ActionBar.CANCEL_KEY then
-		if ActionBar.isActive() then
-			Net.send("CancelAction")
+		if ActionBar.isActive() and UseAnim.cancels("cancelKey") then
+			cancelAction()
 		end
+	elseif
+		input.UserInputType == Enum.UserInputType.MouseButton1
+		and not inventory:isVisible()
+		and UseAnims.isActive()
+		and UseAnim.cancels("fire")
+	then
+		-- The gun is lowered (WeaponController holds fire): the press puts the item away.
+		UseAnims.cancel()
 	elseif key ~= nil then
 		-- With the inventory open, 4-9 binds the hovered item instead.
 		if inventory:isVisible() then
 			return
 		end
 		StatusHud.showQuickSlots(key)
-		if ActionBar.isActive() and actionKey == key then
-			Net.send("CancelAction")
+		if ActionBar.isActive() and actionKey == key and UseAnim.cancels("sameQuickKey") then
+			cancelAction()
 		else
 			lastQuickKey = key
 			lastQuickTime = os.clock()
@@ -238,6 +267,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		then
 			WeaponController.toggleTactical()
 		else
+			WeaponController.magCheck()
 			checkWeapon()
 		end
 	elseif input.KeyCode == Enum.KeyCode.B then
@@ -255,6 +285,10 @@ local sprinting = false
 local function setSprinting(on: boolean)
 	if on ~= sprinting then
 		sprinting = on
+		-- The server cancels too when it sees the sprint start.
+		if on and UseAnims.isActive() and UseAnim.cancels("sprint") then
+			UseAnims.cancel()
+		end
 		Net.send("Sprinting", on)
 		WeaponController.setSprinting(on)
 		StanceController.setSprinting(on)

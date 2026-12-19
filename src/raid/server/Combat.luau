@@ -36,6 +36,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Projectile) :: any
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
@@ -78,6 +79,10 @@ type Fixing = { uid: string, endsAt: number }
 local fixing: { [Player]: Fixing } = {}
 -- Rounded heat last sent in WeaponState, so cooling only pushes on change.
 local sentHeat: { [Player]: number } = {}
+-- What the current reload is, for animations only (the server's own timing
+-- is reloadingUntil): "tactical" | "empty" | "rack" | "shell", and its length.
+type ReloadInfo = { kind: string, seconds: number }
+local reloadInfo: { [Player]: ReloadInfo } = {}
 
 local Combat = {}
 
@@ -135,6 +140,18 @@ function Combat.pushWeaponState(player: Player)
 	local mag = if item then item.mag else nil
 	local heat = if item then roundTo(item.heat or 0, 0.05) else 0
 	sentHeat[player] = heat
+	-- Reload animation: the kind and length go to the owner in WeaponState and,
+	-- as character attributes, to everyone else (third-person pose).
+	local busy = state ~= nil and state.reloadingUntil > os.clock()
+	local info = if busy then reloadInfo[player] else nil
+	if not busy then
+		reloadInfo[player] = nil
+	end
+	local character = player.Character
+	if character ~= nil then
+		character:SetAttribute("WeaponAction", if info then info.kind else nil)
+		character:SetAttribute("WeaponActionSeconds", if info then info.seconds else nil)
+	end
 	Net.fireClient("WeaponState", player, {
 		equipped = if state then state.equipped else nil,
 		itemId = if item then item.defId else nil,
@@ -158,6 +175,9 @@ function Combat.pushWeaponState(player: Player)
 		-- First empty required slot path; the weapon can't fire while set.
 		incomplete = if item and stats then missingPart(item) else nil,
 		handling = if item and stats then Combat.handlingOf(item) else nil,
+		-- Animation only: which reload this is and how long the server times it.
+		reloadKind = if info then info.kind else nil,
+		reloadSeconds = if info then info.seconds else nil,
 	})
 end
 
@@ -589,6 +609,14 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown,
 	end
 	-- Pulling the trigger stops loading shells; the shell in hand is not loaded.
 	cancelShellLoad(player, state)
+	-- A med, food or drink is in the hands (the gun is lowered): the trigger
+	-- pull cancels the use instead of firing.
+	if ItemUse.usingItem(player) then
+		if UseAnim.cancels("fire") then
+			ItemUse.cancel(player)
+		end
+		return
+	end
 	local origin = Validate.vector(rawOrigin, 5000)
 	local direction = Validate.vector(rawDirection, 1.1)
 	if origin == nil or direction == nil or direction.Magnitude < 0.9 then
@@ -844,6 +872,7 @@ local function loadShells(
 			end
 			local untilTime = os.clock() + stats.reloadTime
 			state.reloadingUntil = untilTime
+			reloadInfo[player] = { kind = "shell", seconds = stats.reloadTime }
 			Combat.pushWeaponState(player)
 			task.wait(stats.reloadTime)
 			local s = RaidPlayers.get(player)
@@ -901,6 +930,7 @@ local function onReload(player: Player)
 				-- No shells to add: just work the pump.
 				state.reloadingUntil = now + stats.chamberTime
 				local untilTime = state.reloadingUntil
+				reloadInfo[player] = { kind = "rack", seconds = stats.chamberTime }
 				Combat.pushWeaponState(player)
 				task.delay(stats.chamberTime, function()
 					local s = RaidPlayers.get(player)
@@ -938,6 +968,10 @@ local function onReload(player: Player)
 	end
 	local untilTime = now + duration
 	state.reloadingUntil = untilTime
+	reloadInfo[player] = {
+		kind = if gridId == nil then "rack" elseif needsChamber then "empty" else "tactical",
+		seconds = duration,
+	}
 	Combat.pushWeaponState(player)
 	local weaponUid = item.uid
 	task.delay(duration, function()
@@ -1020,6 +1054,7 @@ function Combat.start(inventoryChanged: (Player) -> ())
 		shellLoads[player] = nil
 		fixing[player] = nil
 		sentHeat[player] = nil
+		reloadInfo[player] = nil
 	end)
 	local coolAccumulated = 0
 	RunService.Heartbeat:Connect(function(dt)

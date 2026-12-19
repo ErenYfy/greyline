@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
@@ -19,6 +20,7 @@ local NpcLogic = require(ReplicatedStorage.Shared.NpcLogic)
 local Perception = require(ReplicatedStorage.Shared.Perception)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local NpcBody = require(script.Parent.NpcBody)
 
 type BodyPart = Types.BodyPart
@@ -231,6 +233,33 @@ function Npc.equip(npc: Npc, slot: ("primary" | "holster")?)
 	end
 end
 
+-- What an NPC visibly wears: its real gear plus a face cover and eyewear
+-- picked by seed (Drifters often hide their faces; the yard crew rarely).
+local DRIFTER_FACE = { "shemagh", "balaclava", "none", "shemagh", "none" }
+local DRIFTER_EYES = { "none", "glasses", "none", "goggles" }
+local function gearFor(spec: SpawnSpec, seed: number): GearLook.Loadout
+	local l = spec.loadout
+	local function id(item: Types.ItemInstance?): string?
+		return if item then item.defId else nil
+	end
+	local face: string? = nil
+	local eyes: string? = nil
+	if spec.kind == "drifter" then
+		face = DRIFTER_FACE[seed % #DRIFTER_FACE + 1]
+		eyes = DRIFTER_EYES[(seed * 7) % #DRIFTER_EYES + 1]
+	elseif spec.kind == "foreman" then
+		face = "balaclava"
+	end
+	return {
+		helmet = id(l.helmet),
+		armor = id(l.armor),
+		rig = id(l.rig),
+		backpack = id(l.backpack),
+		faceCover = if face == "none" then nil else face,
+		eyewear = if eyes == "none" then nil else eyes,
+	}
+end
+
 function Npc.spawn(spec: SpawnSpec): Npc
 	nextId += 1
 	spawnIndex += 1
@@ -238,9 +267,10 @@ function Npc.spawn(spec: SpawnSpec): Npc
 	local body = NpcBody.build({
 		kind = spec.kind,
 		faction = spec.faction,
-		hasArmor = spec.loadout.armor ~= nil,
+		hasArmor = spec.loadout.armor ~= nil or ArmorSlots.armorBlocked(spec.loadout),
 		hasHelmet = spec.loadout.helmet ~= nil,
 		seed = nextId,
+		gear = gearFor(spec, nextId),
 	})
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -361,16 +391,8 @@ function Npc.grids(npc: Npc): { GridState }
 end
 
 local function armorFor(npc: Npc, part: BodyPart): (ItemInstance?, Types.ArmorDef?)
-	local item = if part == "head" then npc.loadout.helmet else npc.loadout.armor
-	if item == nil then
-		return nil, nil
-	end
-	local def = Items.get(item.defId)
-	local armor = def and def.armor
-	if armor == nil then
-		return nil, nil
-	end
-	return item, armor
+	-- Same rule as players: body armor, else an armored rig.
+	return ArmorSlots.protector(npc.loadout, part)
 end
 
 -- Same measurement as RaidHealth: where on the hitbox the round landed.

@@ -13,11 +13,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Health = require(ReplicatedStorage.Shared.Health)
-local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Stance = require(ReplicatedStorage.Shared.Stance)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local Weight = require(ReplicatedStorage.Shared.Weight)
 local Inventory = require(ServerScriptService.Common.Inventory)
@@ -144,21 +145,13 @@ local function carriedWeight(player: Player): number
 	return Weight.ofItems(Inventory.carried(data)) + Weight.ofGrid(data.secure)
 end
 
-local function penaltyFactor(item: Types.ItemInstance?): number
-	local def = item and Items.get(item.defId)
-	local penalty = def and def.armor and def.armor.speedPenalty
-	if penalty == nil then
-		return 1
-	end
-	return 1 - math.clamp(penalty, 0, 0.9)
-end
-
 local function armorFactor(player: Player): number
 	local data = PlayerData.get(player)
 	if data == nil then
 		return 1
 	end
-	return penaltyFactor(data.loadout.armor) * penaltyFactor(data.loadout.helmet)
+	-- Helmet, body armor and an armored rig all count.
+	return ArmorSlots.speedFactor(data.loadout)
 end
 
 local function round(x: number, step: number): number
@@ -485,7 +478,17 @@ function Movement.start()
 	Net.listen("Sprinting", RateLimiter.new(8, 12), function(player: Player, raw: unknown)
 		local wants = Validate.boolean(raw)
 		if wants ~= nil then
-			getEntry(player).wantsSprint = wants
+			local entry = getEntry(player)
+			-- Starting to sprint puts away the med, food or drink in hand.
+			if
+				wants
+				and not entry.wantsSprint
+				and ItemUse.usingItem(player)
+				and UseAnim.cancels("sprint")
+			then
+				ItemUse.cancel(player)
+			end
+			entry.wantsSprint = wants
 		end
 	end)
 	-- Lean is held on a key: allow quick taps.

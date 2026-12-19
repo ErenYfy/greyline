@@ -11,8 +11,18 @@ local Workspace = game:GetService("Workspace")
 
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
+local Wear = require(ReplicatedStorage.Shared.Wear)
+local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
+
+-- Per-frame animation layer (WeaponAnims), all in handle space.
+export type Overlay = {
+	parts: { [number]: CFrame }?, -- part index -> CFrame replacing its rest offset
+	hidden: { [number]: boolean }?, -- part indices not drawn this frame
+	leftHand: CFrame?, -- where the support hand goes instead of the left grip
+	rightHand: CFrame?, -- where the firing hand goes instead of the grip
+}
 
 export type Viewmodel = {
 	gun: GunModel.Gun,
@@ -22,7 +32,18 @@ export type Viewmodel = {
 	ads: CFrame,
 	-- `zoom` (>= 1): the gun slides out along the line to its sight by this
 	-- factor, so the sight keeps its on-screen size while the FOV narrows.
-	render: (self: Viewmodel, camera: CFrame, handle: CFrame, visible: boolean, zoom: number?) -> (),
+	render: (
+		self: Viewmodel,
+		camera: CFrame,
+		handle: CFrame,
+		visible: boolean,
+		zoom: number?,
+		overlay: Overlay?
+	) -> (),
+	-- Handle-space rest points of the firing and support hands (animations
+	-- blend away from and back to these).
+	rightRest: CFrame,
+	leftRest: CFrame,
 	muzzle: (self: Viewmodel) -> CFrame,
 	cycle: (self: Viewmodel, kind: MoveKind, seconds: number) -> (),
 	setLight: (self: Viewmodel, on: boolean) -> (),
@@ -30,7 +51,37 @@ export type Viewmodel = {
 	destroy: (self: Viewmodel) -> (),
 }
 
+-- Bare arms with no gun, posed by hand targets (item use, UseAnims).
+export type Arms = {
+	model: Model,
+	-- Hands at camera-space positions, each turned by its twist about the
+	-- forearm. Returns the world frames of the right and left hand (fingers
+	-- along -Z, back of the hand +Y) for props to ride on.
+	render: (
+		self: Arms,
+		camera: CFrame,
+		right: Vector3,
+		left: Vector3,
+		rightTwist: CFrame,
+		leftTwist: CFrame,
+		visible: boolean
+	) -> (CFrame, CFrame),
+	destroy: (self: Arms) -> (),
+}
+
 local Viewmodel = {}
+
+-- 0-1: how far the gun is lowered out of view while the hands are busy with
+-- an item (UseAnims sets it; WeaponController holds fire and aim while > 0).
+local lowered = 0
+
+function Viewmodel.setLowered(amount: number)
+	lowered = math.clamp(amount, 0, 1)
+end
+
+function Viewmodel.isLowered(): boolean
+	return lowered > 0
+end
 
 -- Long guns sit low and just right of centre, turned in a little so the
 -- muzzle points near the screen centre while the stock and eyepiece stay
@@ -83,11 +134,29 @@ type ArmPiece = {
 	shape: Enum.PartType,
 	color: Color3,
 	material: Enum.Material,
+	-- Set on sleeve pieces: they get the outfit's sleeve fabric tile.
+	panel: { number }?,
+	-- Hands: the glove texture on every face.
+	glove: boolean?,
+	-- Support (left) hand: its own placement and size.
+	leftOffset: CFrame?,
+	leftSize: Vector3?,
 }
 
-local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
+-- What the arms wear: the outfit's sleeve fabric (a seamless tile), cuff and
+-- glove colours, and whether the sleeves are rolled up (bare forearms).
+type ArmLook = {
+	sleeve: Color3,
+	skin: Color3,
+	glove: Color3,
+	cuff: Color3,
+	tile: string?,
+	rolled: boolean,
+	outfitId: string?,
+}
+
+local function armPieces(look: ArmLook): { ArmPiece }
 	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
-	local fabric = plastic -- the uniform texture (sleeveTexture) gives the cloth look
 	-- Character-sized blocks. The hand sits under its grip point (palm against
 	-- the grip, not wrapped over the gun), and the shoulders are low so the
 	-- forearms come up from below instead of lying along the gun.
@@ -97,33 +166,33 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 			offset = CFrame.identity,
 			size = Vector3.new(0.55, 0.55, UPPER),
 			shape = block,
-			color = sleeve,
-			material = fabric,
+			color = look.sleeve,
+			material = plastic,
+			panel = { 1 }, -- sleeve fabric
 		},
 		{
 			segment = 2,
 			offset = CFrame.identity,
 			size = Vector3.new(0.5, 0.5, LOWER),
 			shape = block,
-			color = sleeve,
-			material = fabric,
-		},
-		{
-			-- Cuff band at the wrist.
-			segment = 2,
-			offset = CFrame.new(0, 0, -LOWER / 2 + 0.07),
-			size = Vector3.new(0.54, 0.54, 0.14),
-			shape = block,
-			color = sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
-			material = fabric,
-		},
-		{
-			segment = 3,
-			offset = CFrame.new(0, -0.16, 0.05),
-			size = Vector3.new(0.42, 0.42, 0.42),
-			shape = block,
-			color = skin,
+			color = if look.rolled then look.skin else look.sleeve,
 			material = plastic,
+			panel = if look.rolled then nil else { 1 },
+		},
+		{
+			-- The hand end of the arm: the same uniform fabric, a shade darker
+			-- (like the uniform's hand band), as in the third-person body.
+			-- Under the pistol grip on the right; on the left a chunky block
+			-- over the handguard, wrapping it.
+			segment = 3,
+			offset = CFrame.new(0, -0.14, 0.04),
+			size = Vector3.new(0.46, 0.42, 0.48),
+			shape = block,
+			color = look.cuff,
+			material = plastic,
+			glove = true,
+			leftOffset = CFrame.new(0, 0.04, 0.02),
+			leftSize = Vector3.new(0.56, 0.5, 0.6),
 		},
 	}
 end
@@ -143,62 +212,81 @@ local function armPart(name: string, size: Vector3, color: Color3, parent: Insta
 	return p
 end
 
--- Jacket and skin colours from the operator character (Operator.luau).
-local function bodyColors(): (Color3, Color3)
+-- Jacket and skin colours from the operator character (Operator.luau), and
+-- the outfit's sleeve tile and glove colours (Wear.luau, by the character's
+-- "Outfit" attribute).
+local function armLook(): ArmLook
 	local character = Players.LocalPlayer.Character
 	local colors = character and character:FindFirstChildOfClass("BodyColors")
-	if colors ~= nil then
-		return colors.RightArmColor3, colors.HeadColor3
-	end
-	return SLEEVE, SKIN
+	local sleeve = if colors then colors.RightArmColor3 else SLEEVE
+	local skin = if colors then colors.HeadColor3 else SKIN
+	local id = character and character:GetAttribute("Outfit")
+	local outfit = if typeof(id) == "string" then Wear.OPERATOR[id] else nil
+	return {
+		sleeve = sleeve,
+		skin = skin,
+		glove = if outfit and outfit.glove then outfit.glove else Color3.fromRGB(40, 40, 38),
+		cuff = if outfit and outfit.cuff then outfit.cuff else sleeve:Lerp(Color3.new(0, 0, 0), 0.35),
+		tile = if outfit then outfit.sleeve else nil,
+		rolled = outfit ~= nil and outfit.rolled == true,
+		outfitId = if typeof(id) == "string" then id else nil,
+	}
 end
 
--- Both arms: right pieces then left pieces, each with its segment and offset.
--- The operator's shirt on the sleeve blocks: each long face shows a patch of
--- the classic shirt template's right-arm panel (585 x 559 px), so the sleeves
--- match the uniform.
-local TEMPLATE_W, TEMPLATE_H = 585, 559
-local ARM_PANEL = { x = 217, y = 355, w = 64, h = 116 } -- right arm, front
-local function sleeveTexture(part: BasePart, template: string)
-	local size = part.Size
-	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enum.NormalId.Right } do
+-- Sleeve fabric: a seamless tile on the four long faces, about 0.7 studs per
+-- repeat so the pattern stays sharp up close.
+local SLEEVE_TILE_STUDS = 0.7
+local function sleeveTexture(part: BasePart, tile: string, tint: Color3?)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
-		t.Texture = template
+		t.Texture = tile
 		t.Face = face
-		-- Face extents along U and V (length runs along Z).
-		local u, v
-		if face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
-			u, v = size.X, size.Z
-		else
-			u, v = size.Z, size.Y
+		t.StudsPerTileU = SLEEVE_TILE_STUDS
+		t.StudsPerTileV = SLEEVE_TILE_STUDS
+		if tint ~= nil then
+			t.Color3 = tint
 		end
-		local pw = if u >= v then ARM_PANEL.h else ARM_PANEL.w
-		local ph = if u >= v then ARM_PANEL.w else ARM_PANEL.h
-		t.StudsPerTileU = u * TEMPLATE_W / pw
-		t.StudsPerTileV = v * TEMPLATE_H / ph
-		t.OffsetStudsU = -ARM_PANEL.x / TEMPLATE_W * t.StudsPerTileU
-		t.OffsetStudsV = -ARM_PANEL.y / TEMPLATE_H * t.StudsPerTileV
 		t.Parent = part
 	end
 end
 
+-- R15 arm part for each arm segment (1 upper arm, 2 forearm, 3 hand).
+local SEGMENT_PART: { [number]: string } = { "UpperArm", "LowerArm", "Hand" }
+
+-- Arm blocks stand along their bone: the part's +Y points back up the bone
+-- (segment +Z), so sleeve textures read shoulder-to-hand.
+local ALONG_BONE = CFrame.Angles(math.rad(90), 0, 0)
+
 local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local arms = Instance.new("Model")
 	arms.Name = "Arms"
-	local sleeve, skin = bodyColors()
-	local pieces = armPieces(sleeve, skin)
-	local character = Players.LocalPlayer.Character
-	local shirt = character and character:FindFirstChildOfClass("Shirt")
-	local template = if shirt ~= nil and shirt.ShirtTemplate ~= "" then shirt.ShirtTemplate else nil
+	local look = armLook()
+	local pieces = armPieces(look)
 	local parts: { BasePart } = {}
 	local layout: { ArmPiece } = {}
 	for side = 0, 1 do
 		for _, piece in pieces do
-			local part = armPart(if side == 0 then "Right" else "Left", piece.size, piece.color, arms)
+			local baseSize = if side == 1 and piece.leftSize then piece.leftSize else piece.size
+			local size = Vector3.new(baseSize.X, baseSize.Z, baseSize.Y)
+			local part = armPart(if side == 0 then "Right" else "Left", size, piece.color, arms)
 			part.Shape = piece.shape
 			part.Material = piece.material
-			if piece.color == sleeve and template ~= nil then
-				sleeveTexture(part, template)
+			local tile = look.tile
+			if piece.panel ~= nil and tile ~= nil then
+				sleeveTexture(part, tile)
+			end
+			if piece.glove and tile ~= nil then
+				sleeveTexture(part, tile, Color3.fromRGB(150, 150, 150))
+				-- The hand's top and bottom faces too.
+				for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
+					local t = Instance.new("Texture")
+					t.Texture = tile
+					t.Face = face
+					t.StudsPerTileU = SLEEVE_TILE_STUDS
+					t.StudsPerTileV = SLEEVE_TILE_STUDS
+					t.Color3 = Color3.fromRGB(150, 150, 150)
+					t.Parent = part
+				end
 			end
 			table.insert(parts, part)
 			-- Left pieces use segments 4-6.
@@ -206,11 +294,31 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			mirrored.segment = piece.segment + side * 3
 			if side == 1 then
 				-- Mirror sideways offsets.
-				local p = piece.offset.Position
-				local rx, ry, rz = piece.offset:ToOrientation()
+				local base = piece.leftOffset or piece.offset
+				local p = base.Position
+				local rx, ry, rz = base:ToOrientation()
 				mirrored.offset = CFrame.new(-p.X, p.Y, p.Z) * CFrame.fromOrientation(rx, -ry, -rz)
 			end
+			mirrored.offset = mirrored.offset * ALONG_BONE
 			table.insert(layout, mirrored)
+
+			-- The uniform's 3D sleeve shell (WearMesh), scaled to this block:
+			-- the block hides and the shell rides the same segment.
+			local r15 = SEGMENT_PART[piece.segment]
+			local outfit = look.outfitId
+			local shell = if r15 ~= nil and outfit ~= nil
+				then WearMesh.piece(outfit, (if side == 0 then "Right" else "Left") .. r15, size)
+				else nil
+			if shell ~= nil then
+				part.Transparency = 1
+				shell.Anchored = true
+				shell.CastShadow = false
+				shell.Parent = arms
+				table.insert(parts, shell)
+				local turned = table.clone(mirrored)
+				turned.offset = mirrored.offset * WearMesh.turn(outfit :: string)
+				table.insert(layout, turned)
+			end
 		end
 	end
 	arms.Parent = parent
@@ -495,14 +603,23 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 
 	local visibleNow: boolean? = nil
 	local lastFrames: { CFrame } = frames
+	local hiddenNow: { [number]: boolean? } = {}
 
 	local function render(
 		_self: Viewmodel,
 		camera: CFrame,
 		handleLocal: CFrame,
 		visible: boolean,
-		zoom: number?
+		zoom: number?,
+		overlay: Overlay?
 	)
+		-- Busy with an item: the gun drops down and out of view, then hides.
+		if lowered > 0 then
+			handleLocal = CFrame.new(0.15 * lowered, -0.9 * lowered, 0.2 * lowered)
+				* CFrame.Angles(-0.6 * lowered, 0, 0.35 * lowered)
+				* handleLocal
+			visible = visible and lowered < 0.98
+		end
 		-- Under a narrowed FOV, slide the whole gun out along the line to its
 		-- sight by the zoom factor: the sight keeps its size on screen.
 		local k = zoom or 1
@@ -519,10 +636,14 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			end
 		end
 		local count = #gun.parts
+		local animated = if overlay then overlay.parts else nil
 		for i = 1, count do
 			local kind = moveOf[i]
 			local amount = if kind then moveAmount[kind] else nil
-			if amount ~= nil then
+			local posed = if animated then animated[i] else nil
+			if posed ~= nil then
+				frames[i] = handle * posed
+			elseif amount ~= nil then
 				frames[i] = handle * CFrame.new(0, 0, amount) * gun.offsets[i]
 			else
 				frames[i] = handle * gun.offsets[i]
@@ -530,10 +651,15 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		end
 
 		-- Arms reach for the grips.
-		local right = GunModel.pointCFrame(frames, gun.rightGrip)
+		local rightTarget = if overlay then overlay.rightHand else nil
+		local leftTarget = if overlay then overlay.leftHand else nil
+		local right = if rightTarget
+			then handle * rightTarget
+			else GunModel.pointCFrame(frames, gun.rightGrip)
 		-- Pistols: the support hand wraps the firing hand on the grip.
-		local left = if TWO_HAND_GRIP[itemId]
-			then right * TWO_HAND_GRIP[itemId]
+		local left = if leftTarget
+			then handle * leftTarget
+			elseif TWO_HAND_GRIP[itemId] then right * TWO_HAND_GRIP[itemId]
 			else GunModel.pointCFrame(frames, gun.leftGrip)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
@@ -569,6 +695,23 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			if through then
 				for _, p in throughOptic do
 					p.LocalTransparencyModifier = 1
+				end
+			end
+			hiddenNow = {}
+		end
+		-- Parts the animation hides (a magazine out of the gun).
+		local hide = if overlay and visible then overlay.hidden else nil
+		for i in hiddenNow do
+			if hide == nil or not hide[i] then
+				hiddenNow[i] = nil
+				gun.parts[i].LocalTransparencyModifier = if visible then 0 else 1
+			end
+		end
+		if hide ~= nil then
+			for i in hide do
+				if not hiddenNow[i] and gun.parts[i] ~= nil then
+					hiddenNow[i] = true
+					gun.parts[i].LocalTransparencyModifier = 1
 				end
 			end
 		end
@@ -618,10 +761,16 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	end
 
 	model.Parent = Workspace.CurrentCamera
+	local rightRest = gun.offsets[gun.rightGrip.index] * gun.rightGrip.offset
+	local leftRest = if TWO_HAND_GRIP[itemId]
+		then rightRest * TWO_HAND_GRIP[itemId]
+		else gun.offsets[gun.leftGrip.index] * gun.leftGrip.offset
 	local vm: Viewmodel = {
 		gun = gun,
 		hip = hipFor(itemId, gun),
 		ads = ads,
+		rightRest = rightRest,
+		leftRest = leftRest,
 		render = render,
 		muzzle = muzzle,
 		cycle = cycle,
@@ -630,6 +779,58 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		destroy = destroy,
 	}
 	return vm
+end
+
+-- Arms alone (same look as the gun's arms), for using meds, food and drink.
+function Viewmodel.newArms(): Arms
+	local model = Instance.new("Model")
+	model.Name = "UseArms"
+	local parts, layout = buildArms(model)
+	local frames: { CFrame } = table.create(#parts, CFrame.identity)
+	local visibleNow: boolean? = nil
+
+	local function render(
+		_self: Arms,
+		camera: CFrame,
+		right: Vector3,
+		left: Vector3,
+		rightTwist: CFrame,
+		leftTwist: CFrame,
+		visible: boolean
+	): (CFrame, CFrame)
+		local rightPos = camera * right
+		local leftPos = camera * left
+		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
+		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
+		local ru, rl, re = solveArm(camera * SHOULDER_R, rightPos, poleR)
+		local lu, ll, le = solveArm(camera * SHOULDER_L, leftPos, poleL)
+		local up = camera.UpVector
+		local rightHand = CFrame.lookAt(rightPos, rightPos + (rightPos - re).Unit, up) * rightTwist
+		local leftHand = CFrame.lookAt(leftPos, leftPos + (leftPos - le).Unit, up) * leftTwist
+		local segments = { ru, rl, rightHand, lu, ll, leftHand }
+		for i, piece in layout do
+			frames[i] = segments[piece.segment] * piece.offset
+		end
+		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		if visibleNow ~= visible then
+			visibleNow = visible
+			for _, p in parts do
+				p.LocalTransparencyModifier = if visible then 0 else 1
+			end
+		end
+		return rightHand, leftHand
+	end
+
+	local function destroy(_self: Arms)
+		model:Destroy()
+	end
+
+	model.Parent = Workspace.CurrentCamera
+	return {
+		model = model,
+		render = render,
+		destroy = destroy,
+	}
 end
 
 return Viewmodel

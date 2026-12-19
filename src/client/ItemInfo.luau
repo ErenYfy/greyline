@@ -400,6 +400,9 @@ function ItemInfo.inspectLines(item: ItemInstance): { string }
 	if armor ~= nil then
 		local left, max = ItemInfo.durability(item)
 		table.insert(lines, `Armor class {armor.class}`)
+		if def.category == "Rig" then
+			table.insert(lines, "Armored rig: also fills the body armor slot")
+		end
 		table.insert(lines, `Durability: {math.floor((left or 0) + 0.5)} / {max or 0}`)
 		local names: { [string]: string } = {
 			["head.top"] = "top of head",

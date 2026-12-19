@@ -22,6 +22,7 @@ local Optics = require(script.Parent.Optics)
 local StanceController = require(script.Parent.StanceController)
 local Tracers = require(script.Parent.Tracers)
 local Viewmodel = require(script.Parent.Viewmodel)
+local WeaponAnims = require(script.Parent.WeaponAnims)
 
 local player = Players.LocalPlayer
 
@@ -46,6 +47,10 @@ export type WeaponState = {
 	mods: { [string]: string }?, -- slot path -> part id (WeaponMods.flatten)
 	incomplete: string?, -- first empty required slot path: the weapon can't fire
 	handling: Types.Handling?,
+	-- Animation only: "tactical" | "empty" | "rack" | "shell" and the server's
+	-- length of it (seconds).
+	reloadKind: string?,
+	reloadSeconds: number?,
 }
 
 local WeaponController = {}
@@ -89,7 +94,6 @@ local lastShake = Vector2.zero -- degrees of injury shake applied so far
 local lastBreath = Vector2.zero -- degrees of breathing sway applied so far
 local armStamina = 1
 local bobPhase = 0
-local reloadBlend = 0
 local sprintBlend = 0
 local wallBlend = 0 -- 0..1 low-ready pose when the muzzle would be inside a wall
 
@@ -106,7 +110,9 @@ local lightOn = false
 local fixingUntil = 0
 
 local viewmodel: Viewmodel.Viewmodel? = nil
+local anims: WeaponAnims.Anims? = nil
 local viewmodelKey = ""
+local switching = false -- holstering before an Equip is sent
 local rng = Random.new()
 
 local function modsKey(itemId: string?, mods: { [string]: string }?): string
@@ -145,6 +151,11 @@ local function rebuildViewmodel()
 		old:destroy()
 		viewmodel = nil
 	end
+	local oldAnims = anims
+	if oldAnims then
+		oldAnims:destroy()
+		anims = nil
+	end
 	local itemId = state.itemId
 	if itemId == nil then
 		return
@@ -153,6 +164,7 @@ local function rebuildViewmodel()
 	vm:setLight(lightOn)
 	vm:setLaser(lightOn)
 	viewmodel = vm
+	anims = WeaponAnims.new(vm, itemId)
 end
 
 local function stats(): Weapons.WeaponStats?
@@ -226,8 +238,15 @@ local function fire()
 	if s == nil or camera == nil or state.reloading or not enabled or os.clock() < fixingUntil then
 		return
 	end
+	if Viewmodel.isLowered() then
+		return -- hands busy with an item (UseAnims): the press cancels the use instead
+	end
 	if wallBlend > 0.5 then
 		return -- muzzle against a wall: the gun is pulled back
+	end
+	local a = anims
+	if switching or (a ~= nil and a:blocksFire()) then
+		return -- drawing or holstering
 	end
 	local mode = currentMode()
 	if mode ~= "auto" and triggerConsumed then
@@ -314,26 +333,9 @@ local function fire()
 	end
 	vmKick = 1
 
-	-- Action cycling.
-	if vm then
-		if mode == "bolt" then
-			local cycle = s.pumpTime or 1
-			task.delay(0.12, function()
-				Audio.foley("bolt_back")
-				vm:cycle("Bolt", cycle * 0.8)
-				task.delay(cycle * 0.45, function()
-					Audio.foley("bolt_forward")
-				end)
-			end)
-		elseif mode == "pump" then
-			local cycle = s.pumpTime or 0.6
-			task.delay(0.1, function()
-				Audio.foley("pump")
-				vm:cycle("Pump", cycle * 0.8)
-			end)
-		else
-			vm:cycle("Slide", 0.07)
-		end
+	-- Action cycling (bolt, pump, slide kick / lock), casing ejection.
+	if a then
+		a:fired(mode, not state.chambered)
 	end
 end
 
@@ -346,18 +348,23 @@ function WeaponController.setState(newState: WeaponState)
 		aimProgress = 0
 	end
 	rebuildViewmodel()
-	if newState.reloading and not old.reloading then
-		Audio.foley("mag_out")
-		local s = stats()
-		local delay = if s then s.reloadTime * 0.65 else 1.2
-		task.delay(delay, function()
-			if state.reloading then
-				Audio.foley("mag_in")
-			end
-		end)
+	local a = anims
+	if a ~= nil then
+		-- A new viewmodel (switch) starts with its draw; the old reload is gone.
+		local fresh = itemChanged or (newState.reloading and not old.reloading)
+		if newState.reloading and fresh then
+			a:reloadStarted(newState.reloadKind, newState.reloadSeconds, newState.chambered)
+		elseif not newState.reloading and old.reloading and not itemChanged then
+			a:reloadEnded()
+		end
+		a:setLoadingShells(newState.loadingShells == true)
+		a:setChambered(newState.chambered)
 	end
 	if not itemChanged and newState.loadingShells and (newState.magCount or 0) > (old.magCount or 0) then
 		Audio.foley("shell_in")
+		if a ~= nil then
+			a:shellLoaded()
+		end
 	end
 	if newState.malfunction ~= nil and old.malfunction == nil and not itemChanged then
 		Audio.foley("malfunction")
@@ -435,11 +442,52 @@ function WeaponController.toggleTactical(): boolean
 	return lightOn
 end
 
+-- L: look the gun over (client only).
+function WeaponController.inspect()
+	local a = anims
+	if a ~= nil and enabled and not state.reloading and not aiming then
+		a:inspect()
+	end
+end
+
+-- T (with the server's CheckWeapon): pull the mag a little and look.
+function WeaponController.magCheck()
+	local a = anims
+	if a ~= nil and enabled and not state.reloading then
+		a:magCheck()
+	end
+end
+
+-- 1 / 2: holster what is in hand, then ask the server for the other weapon.
+-- Only the local animation waits; the server switches as soon as it's asked.
+function WeaponController.equip(slot: "primary" | "holster")
+	if switching then
+		return
+	end
+	local a = anims
+	if a == nil or state.equipped == slot or state.itemId == nil then
+		Net.send("Equip", slot)
+		return
+	end
+	switching = true
+	aiming = false
+	local seconds = a:holster()
+	task.delay(seconds, function()
+		switching = false
+		Net.send("Equip", slot)
+	end)
+end
+
 function WeaponController.destroy()
 	local vm = viewmodel
 	if vm then
 		vm:destroy()
 		viewmodel = nil
+	end
+	local a = anims
+	if a then
+		a:destroy()
+		anims = nil
 	end
 	viewmodelKey = ""
 	destroyed = true
@@ -464,13 +512,19 @@ function WeaponController.start()
 			if not aiming then
 				aiming = true
 				Audio.foley("aim_in")
+				local a = anims
+				if a then
+					a:cancelLooks()
+				end
 			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			Net.send("Reload")
+		elseif input.KeyCode == Enum.KeyCode.L then
+			WeaponController.inspect()
 		elseif input.KeyCode == Enum.KeyCode.One then
-			Net.send("Equip", "primary")
+			WeaponController.equip("primary")
 		elseif input.KeyCode == Enum.KeyCode.Two then
-			Net.send("Equip", "holster")
+			WeaponController.equip("holster")
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -502,7 +556,14 @@ function WeaponController.start()
 		local moving = isMoving()
 
 		-- Aim down sights over Recoil.adsTime.
-		local wantAim = aiming and enabled and s ~= nil and not state.reloading and not sprinting
+		local busyHands = anims ~= nil and (anims :: WeaponAnims.Anims):blocksAim()
+		local wantAim = aiming
+			and enabled
+			and s ~= nil
+			and not state.reloading
+			and not sprinting
+			and not busyHands
+			and not Viewmodel.isLowered()
 		local adsTime = if h then math.max(0.05, Recoil.adsTime(h, armInjured)) else 0.25
 		aimProgress = GunFeel.moveTowards(aimProgress, if wantAim then 1 else 0, dt / adsTime)
 		local aimBlend = GunFeel.ease(aimProgress)
@@ -589,14 +650,12 @@ function WeaponController.start()
 			local kick = CFrame.new(0, 0, 0.045 * vmKick * kickScale)
 				* CFrame.Angles(math.rad((recoilPitch * 0.25 + 1.6 * vmKick) * kickScale), 0, 0)
 
-			-- Reload: tip the gun up and roll it so the magwell faces you.
-			reloadBlend = GunFeel.approach(reloadBlend, if state.reloading then 1 else 0, dt, 0.25)
-			local reloadPose = CFrame.new(-0.04 * reloadBlend, -0.06 * reloadBlend, 0.05 * reloadBlend)
-				* CFrame.Angles(
-					math.rad(22) * reloadBlend,
-					math.rad(-6) * reloadBlend,
-					math.rad(-30) * reloadBlend
-				)
+			-- Reload, draw / holster, inspect, bolt work (WeaponAnims): the muzzle
+			-- swings up and the gun rolls so the magwell faces you (pivoting near
+			-- the grip, so the gun rises to the right).
+			local a = anims
+			local animNow = os.clock()
+			local reloadPose = if a then a:pose(animNow) else CFrame.identity
 			-- Sprint: gun rolled over to the left, muzzle up-left.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
 			sprintBlend = GunFeel.approach(sprintBlend, sprintTarget, dt, 0.3)
@@ -623,7 +682,9 @@ function WeaponController.start()
 			-- the same factor so it keeps its size on screen and stays in view,
 			-- scope body and all (only the world beyond is magnified).
 			local zoom = math.tan(math.rad(HIP_FOV) / 2) / math.tan(math.rad(fov) / 2)
-			vm:render(camera.CFrame, handleLocal, firstPerson and enabled and not scoped, zoom)
+			local shown = firstPerson and enabled and not scoped
+			local overlay = if a then a:overlay(animNow, camera.CFrame, handleLocal, shown) else nil
+			vm:render(camera.CFrame, handleLocal, shown, zoom, overlay)
 		end
 
 		-- Our own body-held weapon only shows in third person.
