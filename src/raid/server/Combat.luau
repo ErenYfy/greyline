@@ -189,7 +189,7 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown)
 			hitCharacter = model
 			local victim = Players:GetPlayerFromCharacter(model)
 			if victim ~= nil then
-				raidHealth().applyBulletHit(victim, hitboxName(part), ammoId, origin)
+				raidHealth().applyBulletHit(victim, hitboxName(part), ammoId, origin, result.Position)
 			else
 				raidHealth().applyNpcHit(model, hitboxName(part), ammoId)
 			end

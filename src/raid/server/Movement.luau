@@ -63,22 +63,23 @@ local Movement = {}
 local entries: { [Player]: Entry } = {}
 
 local function getEntry(player: Player): Entry
-	local entry = entries[player]
-	if entry == nil then
-		entry = {
-			wantsSprint = false,
-			stamina = 1,
-			exhausted = false,
-			weight = 0,
-			weightAt = -math.huge,
-			lastSent = nil,
-			windowStart = 0,
-			windowPos = nil,
-			windowRoot = nil,
-			windowMaxSpeed = 0,
-		}
-		entries[player] = entry
+	local existing = entries[player]
+	if existing ~= nil then
+		return existing
 	end
+	local entry: Entry = {
+		wantsSprint = false,
+		stamina = 1,
+		exhausted = false,
+		weight = 0,
+		weightAt = -math.huge,
+		lastSent = nil,
+		windowStart = 0,
+		windowPos = nil,
+		windowRoot = nil,
+		windowMaxSpeed = 0,
+	}
+	entries[player] = entry
 	return entry
 end
 

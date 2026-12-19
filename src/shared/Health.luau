@@ -260,8 +260,17 @@ local function clearEffect(
 ): number
 	for _, name: BodyPart in Health.PARTS do
 		local target = state.parts[name]
-		if (part == nil or part == name) and target[effect] then
-			target[effect] = false
+		if part ~= nil and part ~= name then
+			continue
+		end
+		if effect == "lightBleed" and target.lightBleed then
+			target.lightBleed = false
+			return 1
+		elseif effect == "heavyBleed" and target.heavyBleed then
+			target.heavyBleed = false
+			return 1
+		elseif effect == "fracture" and target.fracture then
+			target.fracture = false
 			return 1
 		end
 	end

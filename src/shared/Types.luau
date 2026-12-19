@@ -57,10 +57,26 @@ export type EquipSlot = "primary" | "holster" | "backpack" | "helmet" | "armor" 
 -- Body parts with their own health. Roblox hitbox names map onto these.
 export type BodyPart = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
 
+-- Finer zones inside the head and torso (see HitZones.luau).
+export type HitZone =
+	"head.top"
+	| "head.back"
+	| "head.ears"
+	| "head.face"
+	| "head.jaw"
+	| "thorax.front"
+	| "thorax.back"
+	| "thorax.side"
+	| "stomach.front"
+	| "stomach.back"
+	| "stomach.side"
+
 export type ArmorDef = {
 	class: number, -- 1 (weak) to 6 (strongest)
 	durability: number, -- max durability points
 	zones: { BodyPart }, -- parts this piece protects
+	-- Which zones inside those parts it covers; nil = all of them.
+	coverage: { HitZone }?,
 	ricochet: number?, -- helmets: 0-1 chance a shallow hit glances off
 	speedPenalty: number?, -- 0-1 fraction taken off move speed
 }

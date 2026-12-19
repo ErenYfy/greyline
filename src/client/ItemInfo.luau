@@ -123,9 +123,28 @@ function ItemInfo.inspectLines(item: ItemInstance): { string }
 		local left, max = ItemInfo.durability(item)
 		table.insert(lines, `Armor class {armor.class}`)
 		table.insert(lines, `Durability: {math.floor((left or 0) + 0.5)} / {max or 0}`)
+		local names: { [string]: string } = {
+			["head.top"] = "top of head",
+			["head.back"] = "back of head",
+			["head.ears"] = "ears",
+			["head.face"] = "face",
+			["head.jaw"] = "jaw",
+			["thorax.front"] = "chest front",
+			["thorax.back"] = "chest back",
+			["thorax.side"] = "chest sides",
+			["stomach.front"] = "stomach front",
+			["stomach.back"] = "lower back",
+			["stomach.side"] = "stomach sides",
+		}
 		local zones = {}
-		for _, z in armor.zones do
-			table.insert(zones, string.lower(z))
+		if armor.coverage ~= nil then
+			for _, z in armor.coverage do
+				table.insert(zones, names[z] or z)
+			end
+		else
+			for _, z in armor.zones do
+				table.insert(zones, string.lower(z))
+			end
 		end
 		table.insert(lines, `Covers: {table.concat(zones, ", ")}`)
 		if armor.ricochet then

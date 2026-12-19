@@ -6,6 +6,7 @@ local specs = {
 	Ballistics = require("./Ballistics.spec"),
 	Grid = require("./Grid.spec"),
 	Health = require("./Health.spec"),
+	HitZones = require("./HitZones.spec"),
 	Items = require("./Items.spec"),
 	LootTables = require("./LootTables.spec"),
 	Magazine = require("./Magazine.spec"),

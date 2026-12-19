@@ -14,6 +14,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local Health = require(ReplicatedStorage.Shared.Health)
+local HitZones = require(ReplicatedStorage.Shared.HitZones)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -275,17 +276,48 @@ local function armorFor(player: Player, part: BodyPart): (Types.ItemInstance?, T
 	end
 	local def = Items.get(item.defId)
 	local armor = def and def.armor
-	if armor == nil or table.find(armor.zones, part) == nil then
+	if armor == nil then
 		return nil, nil
 	end
 	return item, armor
+end
+
+-- Which zone of the part the bullet hit, from where it landed on the hitbox.
+local function hitZone(player: Player, part: BodyPart, hitboxName: string, position: Vector3?): Types.HitZone?
+	local character = player.Character
+	if position == nil or character == nil then
+		return nil
+	end
+	-- Accessories (hats) count as the part they sit on; measure against that part.
+	local boxName = if part == "head"
+		then "Head"
+		elseif part == "thorax" then (if character:FindFirstChild("UpperTorso")
+			then "UpperTorso"
+			else "Torso")
+		elseif part == "stomach" then (if character:FindFirstChild("LowerTorso")
+			then "LowerTorso"
+			else "Torso")
+		else hitboxName
+	local box = character:FindFirstChild(boxName)
+	if box == nil or not box:IsA("BasePart") then
+		return nil
+	end
+	local p = box.CFrame:PointToObjectSpace(position)
+	local half = box.Size / 2
+	return HitZones.fromLocal(
+		part,
+		math.clamp(p.X / half.X, -1, 1),
+		math.clamp(p.Y / half.Y, -1, 1),
+		math.clamp(p.Z / half.Z, -1, 1)
+	)
 end
 
 function RaidHealth.applyBulletHit(
 	victim: Player,
 	hitboxName: string,
 	ammoId: string,
-	fromPosition: Vector3
+	fromPosition: Vector3,
+	hitPosition: Vector3?
 ): BulletResult
 	local result: BulletResult = { died = false, penetrated = false, ricochet = false, part = nil }
 	local entry = entries[victim]
@@ -301,7 +333,8 @@ function RaidHealth.applyBulletHit(
 	if armorItem ~= nil and armorDef ~= nil then
 		armorState = { def = armorDef, durability = armorItem.durability or armorDef.durability }
 	end
-	local outcome = Ballistics.resolve(ammo, part, armorState, rng)
+	local zone = hitZone(victim, part, hitboxName, hitPosition)
+	local outcome = Ballistics.resolve(ammo, part, armorState, rng, zone)
 	result.penetrated = outcome.penetrated
 	result.ricochet = outcome.ricochet
 	if armorItem ~= nil and armorState ~= nil and outcome.armorLoss > 0 then

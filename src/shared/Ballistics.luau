@@ -3,6 +3,7 @@
 
 local Ammo = require("./Ammo")
 local Health = require("./Health")
+local HitZones = require("./HitZones")
 local Types = require("./Types")
 
 export type ArmorState = { def: Types.ArmorDef, durability: number }
@@ -23,7 +24,8 @@ function Ballistics.resolve(
 	ammo: Ammo.AmmoStats,
 	part: Types.BodyPart,
 	armor: ArmorState?,
-	rng: () -> number
+	rng: () -> number,
+	zone: Types.HitZone?
 ): HitOutcome
 	local outcome: HitOutcome = {
 		penetrated = true,
@@ -35,7 +37,7 @@ function Ballistics.resolve(
 		fractureChance = 0,
 	}
 
-	if armor and armor.durability > 0 and table.find(armor.def.zones, part) then
+	if armor and armor.durability > 0 and HitZones.covers(armor.def, part, zone) then
 		local def = armor.def
 		local durFrac = math.clamp(armor.durability / def.durability, 0, 1)
 		local protection = def.class * 10 * (0.4 + 0.6 * durFrac)
