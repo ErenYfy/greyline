@@ -1,11 +1,12 @@
 --!strict
 -- Raid client: wires input, HUD, weapon and inventory together.
 -- Controls: WASD move, Shift sprint, LMB fire, RMB aim, R reload, T check mag,
--- 1/2 primary/sidearm, Tab inventory, O time and extracts, E interact.
+-- 1/2 primary/sidearm, Tab inventory, X time and extracts, E interact.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local InventoryScreen = require(ReplicatedStorage.Client.InventoryScreen)
@@ -74,15 +75,25 @@ Net.on("RaidResult", function(result)
 	end)
 end)
 
+-- Tab is the inventory key, so the default player list (also on Tab) is turned off.
+-- It would show who is in the raid, which an extraction shooter keeps hidden.
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
+	-- Tab is handled even when Roblox marks it processed (core UI listens to it too).
+	if input.KeyCode == Enum.KeyCode.Tab then
+		setInventoryOpen(not inventory:isVisible())
+		return
+	end
 	if processed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.Tab then
-		setInventoryOpen(not inventory:isVisible())
-	elseif input.KeyCode == Enum.KeyCode.Escape and inventory:isVisible() then
+	if input.KeyCode == Enum.KeyCode.Escape and inventory:isVisible() then
 		setInventoryOpen(false)
-	elseif input.KeyCode == Enum.KeyCode.O then
+	elseif input.KeyCode == Enum.KeyCode.X then
+		-- Not O: the default camera uses I/O for zoom and swallows them.
 		Hud.showInfo()
 	elseif input.KeyCode == Enum.KeyCode.T then
 		local s = WeaponController.getState()

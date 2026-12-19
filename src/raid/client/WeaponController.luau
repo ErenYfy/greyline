@@ -264,6 +264,11 @@ function WeaponController.start()
 		end
 
 		-- Viewmodel follows the camera with sway from mouse movement and a walk bob.
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head") :: BasePart?
+		-- The viewmodel is drawn only in first person (camera at the head).
+		local firstPerson = head ~= nil and (camera.CFrame.Position - head.Position).Magnitude < 2
+
 		local vm = viewmodel
 		if vm then
 			local delta = UserInputService:GetMouseDelta()
@@ -271,7 +276,6 @@ function WeaponController.start()
 				Vector2.new(math.clamp(delta.X, -40, 40), math.clamp(delta.Y, -40, 40)) * 0.0025,
 				math.min(1, dt * 10)
 			)
-			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local speed = if humanoid then humanoid.MoveDirection.Magnitude * humanoid.WalkSpeed else 0
 			local t = os.clock()
@@ -292,15 +296,15 @@ function WeaponController.start()
 				if p:IsA("BasePart") then
 					local offset = p:GetAttribute("Offset") :: CFrame?
 					p.CFrame = root * (offset or CFrame.identity)
+					p.LocalTransparencyModifier = if firstPerson and enabled then 0 else 1
 				end
 			end
 		end
 
-		-- Hide our own third-person weapon block in first person.
-		local character = player.Character
+		-- Our own body-held weapon block only shows in third person.
 		local visual = character and character:FindFirstChild("WeaponVisual") :: BasePart?
 		if visual then
-			visual.LocalTransparencyModifier = 1
+			visual.LocalTransparencyModifier = if firstPerson then 1 else 0
 		end
 	end)
 end

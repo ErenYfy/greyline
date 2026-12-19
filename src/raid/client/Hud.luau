@@ -1,6 +1,6 @@
 --!strict
 -- Minimal raid HUD. Nothing is on screen by default; information appears when
--- asked for (O: time and extracts, T: check magazine) or when it matters
+-- asked for (X: time and extracts, T: check magazine) or when it matters
 -- (extracting, reloading, hurt).
 
 local Players = game:GetService("Players")
@@ -142,7 +142,7 @@ function Hud.setRaidInfo(info: RaidInfo)
 	raidInfo = info
 end
 
--- O: time left and extract list, shown for a few seconds.
+-- X: time left and extract list, shown for a few seconds.
 function Hud.showInfo()
 	local info = raidInfo
 	if info == nil then

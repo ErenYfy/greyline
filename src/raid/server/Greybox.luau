@@ -26,7 +26,7 @@ local DOOR_HEIGHT = 10
 local WALL = 1
 
 local COLORS = {
-	ground = Color3.fromRGB(74, 82, 62),
+	ground = Color3.fromRGB(98, 104, 82),
 	road = Color3.fromRGB(70, 70, 68),
 	wall = Color3.fromRGB(150, 146, 138),
 	factory = Color3.fromRGB(140, 122, 104),
@@ -278,7 +278,7 @@ local function atmosphere()
 	Lighting.ClockTime = 7.2
 	Lighting.Brightness = 2
 	Lighting.Ambient = Color3.fromRGB(40, 42, 46)
-	Lighting.OutdoorAmbient = Color3.fromRGB(92, 96, 104)
+	Lighting.OutdoorAmbient = Color3.fromRGB(118, 122, 128)
 	Lighting.FogColor = Color3.fromRGB(150, 156, 160)
 	local atmo = Instance.new("Atmosphere")
 	atmo.Density = 0.38
