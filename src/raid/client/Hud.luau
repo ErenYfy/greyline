@@ -74,16 +74,13 @@ function Hud.mount(): ScreenGui
 		Visible = false,
 		Parent = gui,
 	}) :: Frame
-	Theme.make(
-		"UIPadding",
-		{
-			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 10),
-			PaddingLeft = UDim.new(0, 12),
-			PaddingRight = UDim.new(0, 12),
-			Parent = infoPanel,
-		}
-	)
+	Theme.make("UIPadding", {
+		PaddingTop = UDim.new(0, 10),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+		Parent = infoPanel,
+	})
 	infoText = Theme.label("", 14, {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,

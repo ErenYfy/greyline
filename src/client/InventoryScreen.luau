@@ -274,28 +274,22 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		Theme.stroke(area, Theme.Colors.CellLine)
 		-- Cell lines drawn with thin frames (cheaper than one frame per cell).
 		for cx = 1, g.width - 1 do
-			Theme.make(
-				"Frame",
-				{
-					Size = UDim2.new(0, 1, 1, 0),
-					Position = UDim2.fromOffset(cx * CELL, 0),
-					BackgroundColor3 = Theme.Colors.CellLine,
-					BorderSizePixel = 0,
-					Parent = area,
-				}
-			)
+			Theme.make("Frame", {
+				Size = UDim2.new(0, 1, 1, 0),
+				Position = UDim2.fromOffset(cx * CELL, 0),
+				BackgroundColor3 = Theme.Colors.CellLine,
+				BorderSizePixel = 0,
+				Parent = area,
+			})
 		end
 		for cy = 1, g.height - 1 do
-			Theme.make(
-				"Frame",
-				{
-					Size = UDim2.new(1, 0, 0, 1),
-					Position = UDim2.fromOffset(0, cy * CELL),
-					BackgroundColor3 = Theme.Colors.CellLine,
-					BorderSizePixel = 0,
-					Parent = area,
-				}
-			)
+			Theme.make("Frame", {
+				Size = UDim2.new(1, 0, 0, 1),
+				Position = UDim2.fromOffset(0, cy * CELL),
+				BackgroundColor3 = Theme.Colors.CellLine,
+				BorderSizePixel = 0,
+				Parent = area,
+			})
 		end
 		for _, entry in g.entries do
 			addTile(area, entry.item, view.id, entry.placement.x, entry.placement.y, entry.placement.rotated)
