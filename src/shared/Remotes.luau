@@ -16,7 +16,8 @@ return table.freeze({
 		"ExtractProgress", -- (name?, fraction?) nil name = left the zone
 		"RaidResult", -- (result) "extracted" | "killed" | "mia"
 		"WeaponState", -- (state) equipped slot, rounds loaded, reloading
-		"ShotFired", -- (shooterUserId, origin, hitPosition, hitCharacter) for tracers
+		"ShotFired", -- (shot: ShotInfo) a round left a muzzle: clients simulate the tracer and play the gunshot
+		"BulletImpact", -- (position, normal, materialName, hitCharacter: boolean) where a round landed
 		"HealthState", -- (snapshot) per-limb health, effects, energy, hydration (see Health.snapshot)
 		"DamageTaken", -- (part, fromPosition?) for the hit direction indicator and flinch
 		"ActionProgress", -- (label?, seconds?) a timed action started (nil label = ended or cancelled)
@@ -31,6 +32,9 @@ return table.freeze({
 		"CancelAction", -- () stop the current timed action (healing, loading a mag)
 		"UseQuickSlot", -- (key) use whatever is bound to quick slot "4".."9"
 		"Sprinting", -- (isSprinting) client intent; the server decides stamina and speed
+		"SetFireMode", -- (mode) one of the equipped weapon's fire modes
+		"FixMalfunction", -- () clear a misfeed or jam (timed)
+		"Stance", -- (stance, lean) wanted stance and lean (-1 left, 0, 1 right); the server decides
 	}),
 	functions = table.freeze({
 		"GetInventory", -- () -> view
@@ -43,5 +47,7 @@ return table.freeze({
 		"UnloadMag", -- (magUid) -> (ok, message?) unloads round by round into free space
 		"SetQuickSlot", -- (key, uid?) -> ok bind or clear quick slot "4".."9"
 		"CheckWeapon", -- () -> info about the equipped weapon's mag (approximate) and chamber
+		"AttachMod", -- (modUid, fromId, weaponUid, slot) -> (ok, message?) mount a mod from a grid on a weapon
+		"DetachMod", -- (weaponUid, slot, toId, x?, y?, rotated?) -> (ok, message?) take a mod off into a grid
 	}),
 })

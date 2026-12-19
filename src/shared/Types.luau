@@ -49,6 +49,8 @@ export type ItemDef = {
 	useTime: number?,
 	-- Keys: how many unlocks a fresh key has (nil = unlimited).
 	keyUses: number?,
+	-- Mods: which slot it goes in (full stats in WeaponMods.luau).
+	modSlot: ModSlot?,
 }
 
 export type WeaponSlot = "primary" | "holster"
@@ -112,6 +114,56 @@ export type ItemInstance = {
 	contents: GridState?,
 	-- Keys: unlocks left (nil = a fresh key, ItemDef.keyUses).
 	usesLeft: number?,
+	-- Weapons: installed mods by slot, selected fire mode, condition.
+	-- Weapon `durability` above is 0-100 (nil = 100).
+	mods: { [string]: ItemInstance }?, -- keyed by ModSlot
+	fireMode: FireMode?,
+	malfunction: Malfunction?,
+	heat: number?, -- 0-1, server-side; cools over time
+}
+
+-- Phase 4: gunplay.
+export type FireMode = "semi" | "auto" | "bolt" | "pump"
+export type ModSlot = "optic" | "muzzle" | "grip" | "stock" | "handguard" | "tactical"
+export type Malfunction = "misfeed" | "jam"
+export type Reticle = "dot" | "holo" | "chevron" | "mil"
+export type Stance = "stand" | "crouch" | "prone"
+
+-- Static definition of a weapon mod (WeaponMods.luau). Item data (size,
+-- weight, price) lives in Items.luau under the same id, category "Mod".
+-- Fractions are relative changes: recoil = -0.12 means 12% less recoil.
+export type ModDef = {
+	id: string,
+	slot: ModSlot,
+	fits: { string }, -- weapon item ids it mounts on
+	recoil: number?, -- fraction, applies to vertical and horizontal
+	ergonomics: number?, -- points (+/-), weapon ergonomics is 0-100
+	adsTime: number?, -- fraction
+	loudness: number?, -- multiplier on gunshot loudness (suppressor ~0.3)
+	velocity: number?, -- fraction on muzzle velocity
+	flashHider: boolean?,
+	magnification: number?, -- optics: 1 = red dot / holo
+	reticle: Reticle?,
+	adsFov: number?, -- optics: camera FOV while aiming through it
+	light: boolean?, -- tactical: flashlight
+	laser: boolean?, -- tactical: visible laser
+}
+
+-- A weapon's handling after mods (WeaponMods.aggregate).
+export type Handling = {
+	recoilVertical: number, -- degrees of kick per shot
+	recoilHorizontal: number, -- degrees, random left/right per shot
+	ergonomics: number, -- 0-100
+	adsTime: number, -- seconds hip -> fully aimed
+	loudness: number, -- multiplier, 1 = unsuppressed
+	weight: number, -- kg, weapon + mods (not the magazine)
+	velocity: number, -- multiplier on ammo velocity
+	adsFov: number, -- camera FOV while aiming
+	magnification: number,
+	reticle: Reticle?,
+	suppressed: boolean,
+	light: boolean,
+	laser: boolean,
 }
 
 -- Where an item sits inside a grid. (x, y) is the top-left cell, 0-based.
