@@ -74,12 +74,12 @@ function InventoryRemotes.start(options: Options)
 				end
 				placement = { x = x, y = y, rotated = rotated }
 			end
-			local ok = Inventory.transfer(data, ctx, uid, fromId, toId, placement)
+			local ok, reason = Inventory.transfer(data, ctx, uid, fromId, toId, placement)
 			InventoryRemotes.push(player, options.ids)
 			if ok and options.onChanged then
 				options.onChanged(player, fromId, toId)
 			end
-			return ok
+			return ok, reason
 		end
 	)
 

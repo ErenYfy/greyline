@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
@@ -266,7 +267,7 @@ function Npc.spawn(spec: SpawnSpec): Npc
 	local body = NpcBody.build({
 		kind = spec.kind,
 		faction = spec.faction,
-		hasArmor = spec.loadout.armor ~= nil,
+		hasArmor = spec.loadout.armor ~= nil or ArmorSlots.armorBlocked(spec.loadout),
 		hasHelmet = spec.loadout.helmet ~= nil,
 		seed = nextId,
 		gear = gearFor(spec, nextId),
@@ -390,16 +391,8 @@ function Npc.grids(npc: Npc): { GridState }
 end
 
 local function armorFor(npc: Npc, part: BodyPart): (ItemInstance?, Types.ArmorDef?)
-	local item = if part == "head" then npc.loadout.helmet else npc.loadout.armor
-	if item == nil then
-		return nil, nil
-	end
-	local def = Items.get(item.defId)
-	local armor = def and def.armor
-	if armor == nil then
-		return nil, nil
-	end
-	return item, armor
+	-- Same rule as players: body armor, else an armored rig.
+	return ArmorSlots.protector(npc.loadout, part)
 end
 
 -- Same measurement as RaidHealth: where on the hitbox the round landed.

@@ -9,6 +9,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -138,28 +139,44 @@ local function take(data: ProfileData, ref: Ref, uid: string): (ItemInstance?, P
 	return entry.item, placement
 end
 
-local function put(data: ProfileData, ref: Ref, item: ItemInstance, placement: Placement?): boolean
+-- `restoring` skips the armor/rig pairing rule: putting an item back where it
+-- just was must always work.
+local function put(
+	data: ProfileData,
+	ref: Ref,
+	item: ItemInstance,
+	placement: Placement?,
+	restoring: boolean?
+): (boolean, string?)
 	local def = Items.get(item.defId)
 	if def == nil then
-		return false
+		return false, nil
 	end
 	if ref.kind == "slot" then
 		if getSlot(data, ref.slot) ~= nil or not slotAccepts(ref.slot, def) then
-			return false
+			return false, nil
+		end
+		if not restoring then
+			-- Armored rigs fill the body armor slot too (ArmorSlots).
+			local ok, reason = ArmorSlots.canEquip(ref.slot, def, data.loadout)
+			if not ok then
+				return false, reason
+			end
 		end
 		setSlot(data, ref.slot, item)
-		return true
+		return true, nil
 	end
 	if not gridAccepts(ref, item, def) then
-		return false
+		return false, nil
 	end
 	if placement ~= nil then
-		return Grid.place(ref.grid, item, placement)
+		return Grid.place(ref.grid, item, placement), nil
 	end
-	return Grid.autoPlace(ref.grid, item) ~= nil
+	return Grid.autoPlace(ref.grid, item) ~= nil, nil
 end
 
 -- Move one item. `placement` nil means "first free spot".
+-- On refusal the second value may hold a reason the player can read.
 function Inventory.transfer(
 	data: ProfileData,
 	ctx: Context,
@@ -167,33 +184,34 @@ function Inventory.transfer(
 	fromId: string,
 	toId: string,
 	placement: Placement?
-): boolean
+): (boolean, string?)
 	local from = resolve(data, ctx, fromId)
 	local to = resolve(data, ctx, toId)
 	if from == nil or to == nil then
-		return false
+		return false, nil
 	end
 	if from.kind == "grid" and from.isWorld and ctx.canTake ~= nil then
 		if not ctx.canTake(string.sub(fromId, 7), uid) then
-			return false
+			return false, nil
 		end
 	end
 	-- Same grid: a plain move.
 	if from.kind == "grid" and to.kind == "grid" and from.grid == to.grid then
 		if placement == nil then
-			return false
+			return false, nil
 		end
-		return Grid.move(from.grid, uid, placement)
+		return Grid.move(from.grid, uid, placement), nil
 	end
 	-- A bag or rig cannot go inside itself.
 	if (toId == "backpack" and fromId == "slot:backpack") or (toId == "rig" and fromId == "slot:rig") then
-		return false
+		return false, nil
 	end
 	local item, oldPlacement = take(data, from, uid)
 	if item == nil then
-		return false
+		return false, nil
 	end
-	if put(data, to, item, placement) then
+	local placed, reason = put(data, to, item, placement)
+	if placed then
 		local fromWorld = from.kind == "grid" and from.isWorld
 		local toWorld = to.kind == "grid" and to.isWorld
 		if fromWorld and not toWorld and ctx.onLooted then
@@ -202,12 +220,12 @@ function Inventory.transfer(
 		if toWorld and ctx.onPut then
 			ctx.onPut(string.sub(toId, 7), item)
 		end
-		return true
+		return true, nil
 	end
 	-- Undo: put the item back exactly where it was.
-	local restored = put(data, from, item, oldPlacement)
+	local restored = put(data, from, item, oldPlacement, true)
 	assert(restored, "inventory restore failed")
-	return false
+	return false, reason
 end
 
 -- A player-owned grid by container id ("stash", "pockets", "secure", "rig",

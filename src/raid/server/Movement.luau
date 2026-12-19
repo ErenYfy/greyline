@@ -13,8 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Health = require(ReplicatedStorage.Shared.Health)
-local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Stance = require(ReplicatedStorage.Shared.Stance)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -144,21 +144,13 @@ local function carriedWeight(player: Player): number
 	return Weight.ofItems(Inventory.carried(data)) + Weight.ofGrid(data.secure)
 end
 
-local function penaltyFactor(item: Types.ItemInstance?): number
-	local def = item and Items.get(item.defId)
-	local penalty = def and def.armor and def.armor.speedPenalty
-	if penalty == nil then
-		return 1
-	end
-	return 1 - math.clamp(penalty, 0, 0.9)
-end
-
 local function armorFactor(player: Player): number
 	local data = PlayerData.get(player)
 	if data == nil then
 		return 1
 	end
-	return penaltyFactor(data.loadout.armor) * penaltyFactor(data.loadout.helmet)
+	-- Helmet, body armor and an armored rig all count.
+	return ArmorSlots.speedFactor(data.loadout)
 end
 
 local function round(x: number, step: number): number

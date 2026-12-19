@@ -115,6 +115,231 @@ local function plateCarrier(color: Color3, heavy: boolean): { Piece }
 	return list
 end
 
+-- Parametrised stand-ins for the Phase 4e roster (same item id keeps working
+-- when real meshes arrive). Options pick which panels a piece shows, so the
+-- look matches the item's coverage: side panels, stomach flaps, shoulder guards.
+local OLIVE = Color3.fromRGB(84, 90, 62)
+local GREY = Color3.fromRGB(98, 100, 98)
+local NAVY = Color3.fromRGB(44, 50, 64)
+local TAN = Color3.fromRGB(160, 140, 104)
+local WOODLAND = Color3.fromRGB(70, 78, 56)
+local STEEL = Color3.fromRGB(90, 92, 88)
+
+local function append(list: { Piece }, more: { Piece }): { Piece }
+	for _, piece in more do
+		table.insert(list, piece)
+	end
+	return list
+end
+
+type VestOpts = {
+	sides: boolean?, -- side panels / plates
+	stomach: boolean?, -- panels down over the lower torso
+	back: boolean?, -- false = front plate only
+	thick: number?, -- plate depth as a fraction of the torso (soft ~0.1, plates ~0.18)
+	shoulders: boolean?, -- shoulder guards on the upper arms
+	collar: boolean?,
+}
+
+-- Body armor without pouches: soft vests, plate vests and heavy suits.
+local function vest(color: Color3, o: VestOpts): { Piece }
+	local d = o.thick or 0.12
+	local list: { Piece } = {
+		p("UpperTorso", v(0.8, 0.78, d), v(0, -0.05, -1.08), color, FABRIC),
+		p("UpperTorso", v(0.18, 0.08, 1.15), v(-0.45, 0.98, 0), color, FABRIC),
+		p("UpperTorso", v(0.18, 0.08, 1.15), v(0.45, 0.98, 0), color, FABRIC),
+	}
+	if o.back ~= false then
+		table.insert(list, p("UpperTorso", v(0.8, 0.78, d), v(0, -0.05, 1.08), color, FABRIC))
+	end
+	if o.sides then
+		table.insert(list, p("UpperTorso", v(d * 0.8, 0.55, 1.1), v(-1.02, -0.25, 0), color, FABRIC))
+		table.insert(list, p("UpperTorso", v(d * 0.8, 0.55, 1.1), v(1.02, -0.25, 0), color, FABRIC))
+	else
+		-- Just elastic side straps.
+		table.insert(list, p("UpperTorso", v(0.04, 0.12, 1.1), v(-1.0, -0.4, 0), STRAP, FABRIC))
+		table.insert(list, p("UpperTorso", v(0.04, 0.12, 1.1), v(1.0, -0.4, 0), STRAP, FABRIC))
+	end
+	if o.stomach then
+		table.insert(list, p("LowerTorso", v(0.78, 0.7, d * 1.2), v(0, 0.1, -1.1), color, FABRIC))
+		if o.back ~= false then
+			table.insert(list, p("LowerTorso", v(0.78, 0.7, d * 1.2), v(0, 0.1, 1.1), color, FABRIC))
+		end
+		if o.sides then
+			table.insert(list, p("LowerTorso", v(d, 0.6, 1.1), v(-1.04, 0.1, 0), color, FABRIC))
+			table.insert(list, p("LowerTorso", v(d, 0.6, 1.1), v(1.04, 0.1, 0), color, FABRIC))
+		end
+	end
+	if o.collar then
+		table.insert(list, p("UpperTorso", v(0.9, 0.16, 1.2), v(0, 1.12, 0), color, FABRIC))
+	end
+	if o.shoulders then
+		table.insert(list, p("LeftUpperArm", v(1.25, 0.5, 1.25), v(0, 0.5, 0), color, FABRIC))
+		table.insert(list, p("RightUpperArm", v(1.25, 0.5, 1.25), v(0, 0.5, 0), color, FABRIC))
+	end
+	return list
+end
+
+type CarrierOpts = {
+	heavy: boolean?,
+	rows: number?, -- rows of mag pouches (default 1)
+	stomach: boolean?, -- lower front flap
+	slick: boolean?, -- no pouches at all
+}
+
+-- Armored rigs / plate carriers: the plate carrier stand-in plus extras.
+local function carrier(color: Color3, o: CarrierOpts): { Piece }
+	local list = plateCarrier(color, o.heavy == true)
+	if o.slick then
+		-- Strip the pouch row and flaps (the last six pieces magRow added
+		-- come right after the 12 base pieces).
+		local kept: { Piece } = {}
+		for i, piece in list do
+			if i <= 12 or i > 18 then
+				table.insert(kept, piece)
+			end
+		end
+		list = kept
+	end
+	for row = 2, o.rows or 1 do
+		append(list, magRow(-0.36 + (row - 1) * 0.5, color, 1.42))
+	end
+	if o.stomach and not o.heavy then
+		table.insert(list, p("LowerTorso", v(0.7, 0.5, 0.14), v(0, 0.2, -1.12), color, FABRIC))
+	end
+	return list
+end
+
+-- Plain chest rigs: `cols` x `rows` pouches across the chest, optional belt.
+local function chestRig(color: Color3, cols: number, rows: number, belt: boolean): { Piece }
+	local list: { Piece } = {
+		p("UpperTorso", v(0.84, 0.12 + 0.3 * rows, 0.12), v(0, -0.55 + 0.15 * rows, -1.16), color, FABRIC),
+		p("UpperTorso", v(0.16, 0.08, 1.2), v(-0.5, 0.98, 0), STRAP, FABRIC),
+		p("UpperTorso", v(0.16, 0.08, 1.2), v(0.5, 0.98, 0), STRAP, FABRIC),
+		-- X harness on the back.
+		p("UpperTorso", v(0.12, 1.2, 0.06), v(0, 0, 1.08), STRAP, FABRIC, { angle = v(0, 0, 35) }),
+		p("UpperTorso", v(0.12, 1.2, 0.06), v(0, 0, 1.08), STRAP, FABRIC, { angle = v(0, 0, -35) }),
+	}
+	local w = 0.84 / cols
+	for c = 1, cols do
+		local x = -0.84 + (c - 0.5) * 2 * w
+		for r = 1, rows do
+			local y = -0.55 + (r - 1) * 0.55
+			table.insert(list, p("UpperTorso", v(w * 0.85, 0.28, 0.16), v(x, y, -1.4), color, FABRIC))
+		end
+	end
+	if belt then
+		table.insert(list, p("LowerTorso", v(1.08, 0.3, 1.1), v(0, 0.2, 0), STRAP, FABRIC))
+	end
+	return list
+end
+
+-- A battle belt with pouches all round (no chest piece).
+local function battleBelt(color: Color3): { Piece }
+	local list: { Piece } = {
+		p("LowerTorso", v(1.1, 0.32, 1.12), v(0, 0.2, 0), color, FABRIC),
+		p("LowerTorso", v(0.08, 0.15, 0.08), v(0, 0.2, -1.14), Color3.fromRGB(120, 120, 120), METAL),
+	}
+	for _, x in { -0.75, -0.4, 0.4, 0.75 } do
+		table.insert(list, p("LowerTorso", v(0.16, 0.45, 0.22), v(x, -0.05, -1.2), color, FABRIC))
+	end
+	table.insert(list, p("LowerTorso", v(0.22, 0.5, 0.35), v(1.14, -0.1, 0.2), color, FABRIC))
+	table.insert(list, p("LowerTorso", v(0.22, 0.5, 0.35), v(-1.14, -0.1, 0.2), color, FABRIC))
+	table.insert(list, p("LowerTorso", v(0.4, 0.4, 0.2), v(0, -0.05, 1.2), color, FABRIC))
+	return list
+end
+
+-- A cartridge bandolier across the chest.
+local function bandolier(color: Color3): { Piece }
+	return {
+		p("UpperTorso", v(0.2, 1.5, 0.1), v(0, -0.05, -1.12), color, FABRIC, { angle = v(0, 0, 38) }),
+		p("UpperTorso", v(0.2, 1.5, 0.1), v(0, -0.05, 1.12), color, FABRIC, { angle = v(0, 0, -38) }),
+		p("UpperTorso", v(0.24, 0.3, 0.16), v(-0.25, -0.15, -1.26), color, FABRIC, { angle = v(0, 0, 38) }),
+		p("UpperTorso", v(0.24, 0.3, 0.16), v(0.25, 0.3, -1.26), color, FABRIC, { angle = v(0, 0, 38) }),
+	}
+end
+
+-- Soft cap with a brim.
+local function softCap(color: Color3): { Piece }
+	return {
+		p("Head", v(1.04, 0.3, 1.04), v(0, 0.8, 0), color, FABRIC),
+		p("Head", v(0.8, 0.05, 0.45), v(0, 0.62, -1.3), color, FABRIC),
+	}
+end
+
+type HelmetOpts = {
+	cut: ("bump" | "high" | "full" | "pot")?,
+	visor: boolean?, -- clear visor over the face
+	shield: boolean?, -- thick ballistic face shield
+	mandible: boolean?, -- jaw guard
+	faceplate: boolean?, -- solid steel faceplate
+}
+
+local function helmet(color: Color3, o: HelmetOpts): { Piece }
+	local cut = o.cut or "high"
+	local list: { Piece }
+	if cut == "pot" then
+		list = {
+			p("Head", v(1.14, 0.46, 1.14), v(0, 0.78, 0), color, METAL),
+			p("Head", v(1.4, 0.05, 1.4), v(0, 0.4, 0), color, METAL), -- rim
+			p("Head", v(0.04, 0.5, 0.04), v(-0.9, 0.1, -0.2), STRAP, FABRIC), -- chin strap
+			p("Head", v(0.04, 0.5, 0.04), v(0.9, 0.1, -0.2), STRAP, FABRIC),
+		}
+	elseif cut == "bump" then
+		list = {
+			p("Head", v(1.06, 0.38, 1.08), v(0, 0.8, 0.02), color, PLASTIC),
+			p("Head", v(0.2, 0.08, 0.5), v(-0.4, 1.16, 0), DARK, PLASTIC), -- vents
+			p("Head", v(0.2, 0.08, 0.5), v(0.4, 1.16, 0), DARK, PLASTIC),
+		}
+	else
+		list = {
+			p("Head", v(1.08, 0.4, 1.1), v(0, 0.78, 0.02), color, PLASTIC),
+			p("Head", v(0.9, 0.12, 0.9), v(0, 1.14, 0.02), color, PLASTIC),
+			p("Head", v(1.1, 0.3, 0.26), v(0, 0.3, 0.86), color, PLASTIC),
+			p("Head", v(0.05, 0.07, 0.62), v(-1.1, 0.62, 0), DARK, METAL),
+			p("Head", v(0.05, 0.07, 0.62), v(1.1, 0.62, 0), DARK, METAL),
+			p("Head", v(0.2, 0.12, 0.06), v(0, 0.78, -1.14), DARK, METAL),
+			p("Head", v(0.26, 0.16, 0.1), v(0, 0.9, 1.14), DARK, PLASTIC),
+		}
+		if cut == "full" then
+			-- Shell comes down over the ears.
+			table.insert(list, p("Head", v(0.12, 0.5, 0.9), v(-1.08, 0.12, 0.05), color, PLASTIC))
+			table.insert(list, p("Head", v(0.12, 0.5, 0.9), v(1.08, 0.12, 0.05), color, PLASTIC))
+		end
+	end
+	if o.visor then
+		local glass = p(
+			"Head",
+			v(1.16, 0.7, 0.05),
+			v(0, -0.05, -1.24),
+			GLASS,
+			Enum.Material.Glass,
+			{ transparency = 0.55 }
+		)
+		table.insert(list, glass)
+	end
+	if o.shield then
+		local shield = p(
+			"Head",
+			v(1.1, 0.62, 0.1),
+			v(0, 0.02, -1.26),
+			LENS,
+			Enum.Material.Glass,
+			{ transparency = 0.35 }
+		)
+		table.insert(list, shield)
+	end
+	if o.mandible then
+		table.insert(list, p("Head", v(1.1, 0.3, 0.3), v(0, -0.62, -0.95), color, PLASTIC))
+	end
+	if o.faceplate then
+		table.insert(list, p("Head", v(1.08, 0.48, 0.14), v(0, 0.25, -1.2), STEEL, METAL))
+		table.insert(list, p("Head", v(0.9, 0.06, 0.15), v(0, 0.12, -1.24), BLACK, METAL)) -- eye slit
+		table.insert(list, p("Head", v(1.0, 0.36, 0.14), v(0, -0.5, -1.16), STEEL, METAL))
+	end
+	return list
+end
+
 local LOOKS: { [string]: { Piece } } = {
 	-- Armor.
 	vest_soft = {
@@ -174,6 +399,55 @@ local LOOKS: { [string]: { Piece } } = {
 			{ transparency = 0.55 }
 		),
 	},
+	-- Phase 4e helmets.
+	helmet_fieldcap = softCap(WOODLAND),
+	helmet_ventline = helmet(BLACK, { cut = "bump" }),
+	helmet_halo_visor = helmet(GREY, { cut = "bump", visor = true }),
+	helmet_steelpot = helmet(OLIVE, { cut = "pot" }),
+	helmet_picket = helmet(NAVY, { cut = "full", visor = true }),
+	helmet_hc1 = helmet(TAN, { cut = "high" }),
+	helmet_tidewater = helmet(GREY, { cut = "high" }),
+	helmet_hc4_shield = helmet(DARK, { cut = "high", shield = true }),
+	helmet_arc3 = helmet(RANGER, { cut = "high" }),
+	helmet_bulwark = helmet(COYOTE, { cut = "full" }),
+	helmet_ridge6 = helmet(OLIVE, { cut = "full" }),
+	helmet_ridge6_mandible = helmet(OLIVE, { cut = "full", mandible = true }),
+	helmet_anvil = helmet(DARK, { cut = "full", mandible = true, faceplate = true }),
+	-- Phase 4e body armor.
+	armor_undercover = vest(BLACK, { thick = 0.06 }),
+	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),
+	armor_featherline = vest(TAN, { thick = 0.14, stomach = true }),
+	armor_flak9 = vest(OLIVE, { thick = 0.14, sides = true, stomach = true, collar = true }),
+	armor_gatekeeper = vest(GREY, { thick = 0.14, sides = true, stomach = true }),
+	armor_slab = vest(DARK, { thick = 0.18, back = false }),
+	armor_pi4 = vest(RANGER, { thick = 0.18, stomach = true }),
+	armor_kiln = vest(SAND, { thick = 0.2, stomach = true }),
+	armor_pi5s = vest(COYOTE, { thick = 0.2, sides = true, stomach = true }),
+	armor_rampart = vest(WOODLAND, { thick = 0.22, sides = true, stomach = true, collar = true }),
+	armor_citadel = vest(
+		DARK,
+		{ thick = 0.24, sides = true, stomach = true, collar = true, shoulders = true }
+	),
+	-- Phase 4e plain chest rigs.
+	rig_bandolier = bandolier(COYOTE),
+	rig_beltline = battleBelt(RANGER),
+	rig_minnow = chestRig(DARK, 3, 1, false),
+	rig_fieldman = chestRig(WOODLAND, 4, 1, true),
+	rig_recce = chestRig(TAN, 5, 1, false),
+	rig_split6 = chestRig(RANGER, 6, 1, true),
+	rig_brigand = chestRig(OLIVE, 4, 2, true),
+	rig_haul4 = chestRig(COYOTE, 4, 2, true),
+	rig_packmule = chestRig(GREY, 6, 2, true),
+	-- Phase 4e armored rigs / plate carriers.
+	carrier_patrolman = carrier(NAVY, { stomach = true }),
+	carrier_lpv2 = carrier(TAN, {}),
+	carrier_drift3 = carrier(GREY, {}),
+	carrier_lowline4 = carrier(BLACK, { slick = true }),
+	carrier_rook = carrier(DARK, { stomach = true }),
+	carrier_phalanx = carrier(OLIVE, { rows = 2, stomach = true }),
+	carrier_trench5 = carrier(WOODLAND, { stomach = true }),
+	carrier_breacher = carrier(DARK, { rows = 2, stomach = true }),
+	carrier_hold6 = carrier(RANGER, { heavy = true, rows = 2 }),
 	-- Backpacks.
 	daypack = {
 		p("UpperTorso", v(0.72, 0.78, 0.4), v(0, -0.05, 1.45), RANGER, FABRIC),
@@ -234,6 +508,18 @@ local COSMETIC: { [string]: { Piece } } = {
 	},
 }
 
+-- Helmets with an NVG mount (helmet add-ons only show on these).
+local MOUNTED: { [string]: boolean } = {
+	helmet_ballistic = true,
+	helmet_hc1 = true,
+	helmet_tidewater = true,
+	helmet_hc4_shield = true,
+	helmet_arc3 = true,
+	helmet_bulwark = true,
+	helmet_ridge6 = true,
+	helmet_ridge6_mandible = true,
+}
+
 -- Front-facing pieces of a rig sit further out over a vest.
 local OVER_VEST = 0.18
 
@@ -258,7 +544,7 @@ function GearLook.apply(model: Model, loadout: Loadout)
 		local id = (loadout :: any)[slot] :: string?
 		local look = if id then (LOOKS[id] or COSMETIC[id]) else nil
 		-- Helmet add-ons need a helmet with a mount.
-		if slot == "helmetAddon" and loadout.helmet ~= "helmet_ballistic" then
+		if slot == "helmetAddon" and not (loadout.helmet ~= nil and MOUNTED[loadout.helmet]) then
 			look = nil
 		end
 		if look == nil then

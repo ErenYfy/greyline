@@ -12,11 +12,11 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
-local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
@@ -272,16 +272,8 @@ local function armorFor(player: Player, part: BodyPart): (Types.ItemInstance?, T
 	if data == nil then
 		return nil, nil
 	end
-	local item = if part == "head" then data.loadout.helmet else data.loadout.armor
-	if item == nil then
-		return nil, nil
-	end
-	local def = Items.get(item.defId)
-	local armor = def and def.armor
-	if armor == nil then
-		return nil, nil
-	end
-	return item, armor
+	-- Helmet for the head; body armor or an armored rig for the torso.
+	return ArmorSlots.protector(data.loadout, part)
 end
 
 -- Which zone of the part the bullet hit, from where it landed on the hitbox.
