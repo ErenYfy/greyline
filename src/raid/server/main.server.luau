@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local TeleportService = game:GetService("TeleportService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local ArtAssets = require(ReplicatedStorage.Shared.ArtAssets)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
@@ -498,6 +499,19 @@ for _, stats in Weapons.all() do
 		table.insert(STUDIO_HANDGUN_ORDER, stats.itemId)
 	end
 end
+-- Guns with imported art come first in both cycles (stable within each
+-- group), so newly imported art is a few key presses away.
+local function artFirst(order: { string })
+	local withArt, without = {}, {}
+	for _, id in order do
+		table.insert(if ArtAssets.find("Weapons", id) ~= nil then withArt else without, id)
+	end
+	table.clear(order)
+	table.move(withArt, 1, #withArt, 1, order)
+	table.move(without, 1, #without, #withArt + 1, order)
+end
+artFirst(STUDIO_PRIMARY_ORDER)
+artFirst(STUDIO_HANDGUN_ORDER)
 
 -- Studio: swap the gun in `slot` for the next one in `order`, with a mag and
 -- spare ammo, and draw it.

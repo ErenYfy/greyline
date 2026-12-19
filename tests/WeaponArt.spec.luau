@@ -1,5 +1,8 @@
 --!strict
+local Items = require("../src/shared/Items")
 local WeaponArt = require("../src/shared/WeaponArt")
+local WeaponMods = require("../src/shared/WeaponMods")
+local Weapons = require("../src/shared/Weapons")
 local T = require("./TestKit")
 
 return {
@@ -87,6 +90,75 @@ return {
 				WeaponArt.bakedInWeapon("optic_gale_ring", true, "optic", "optic", { optic = true }),
 				"gale ring drawn"
 			)
+		end,
+	},
+	{
+		name = "every rig belongs to a real item and has its required points",
+		run = function()
+			local function inBox(id: string, rig: WeaponArt.Rig)
+				for key, p in rig.points do
+					for axis = 1, 3 do
+						T.truthy(rig.bboxMin[axis] < rig.bboxMax[axis], `{id} box axis {axis}`)
+						-- Iron sight tips may stand above the box (B-338 ridge sights).
+						if key ~= "RearAperture" and key ~= "FrontPost" then
+							T.truthy(
+								p[axis] >= rig.bboxMin[axis] - 1e-3 and p[axis] <= rig.bboxMax[axis] + 1e-3,
+								`{id} {key} axis {axis} in box`
+							)
+						end
+					end
+				end
+			end
+			for _, id in WeaponArt.weaponIds() do
+				T.truthy(Weapons.get(id) ~= nil, `{id} is a weapon`)
+				local rig = WeaponArt.get(id) :: WeaponArt.Rig
+				for _, key in { "Muzzle", "PistolGrip", "Handguard", "Trigger" } do
+					T.truthy(rig.points[key] ~= nil, `{id} {key}`)
+				end
+				inBox(id, rig)
+			end
+			for _, id in WeaponArt.modIds() do
+				T.truthy(WeaponMods.get(id) ~= nil, `{id} is a weapon part`)
+				local rig = WeaponArt.getMod(id) :: WeaponArt.Rig
+				inBox(id, rig)
+			end
+			for _, id in WeaponArt.magIds() do
+				local def = Items.get(id)
+				T.truthy(def ~= nil and def.category == "Magazine", `{id} is a magazine`)
+				local rig = WeaponArt.getMag(id) :: WeaponArt.Rig
+				local mount = rig.points.Mount
+				T.truthy(mount ~= nil, `{id} Mount`)
+				-- Mount = feed lips = origin, body hanging below it.
+				T.eq(mount[3], 0, `{id} Mount at the top`)
+				T.truthy(rig.bboxMax[3] <= 1e-3 and rig.bboxMin[3] < -0.05, `{id} hangs -Z`)
+				inBox(id, rig)
+			end
+		end,
+	},
+	{
+		name = "batch 2 art: VK-74 and T9 rigs, their parts and mags",
+		run = function()
+			for _, id in { "vk74_stray", "t9_hornet" } do
+				T.truthy(WeaponArt.get(id) ~= nil, id)
+			end
+			for _, id in { "hg_vk_poly", "stock_vk_poly", "mount_claw_hornet" } do
+				T.truthy(WeaponArt.getMod(id) ~= nil, id)
+			end
+			for _, id in { "mag_vk74_30", "mag_vk74_45", "mag_t9_15", "mag_t9_30", "mag_t9_50" } do
+				T.truthy(WeaponArt.getMag(id) ~= nil, id)
+			end
+			-- The claw carries the optic; the VK stock carries the butt pad.
+			T.truthy((WeaponArt.getMod("mount_claw_hornet") :: WeaponArt.Rig).points.Mount_optic ~= nil)
+			T.truthy((WeaponArt.getMod("stock_vk_poly") :: WeaponArt.Rig).points.Mount_buttpad ~= nil)
+			-- The VK-74's factory handguard and stock are baked: their Mods
+			-- art is skipped while factory, drawn once swapped onto it.
+			local groups: { [string]: boolean } = {}
+			for _, path in (WeaponArt.get("vk74_stray") :: WeaponArt.Rig).groups or {} do
+				groups[path] = true
+			end
+			T.eq(WeaponArt.bakedInWeapon("hg_vk_poly", true, "handguard", "handguard", groups), true)
+			T.eq(WeaponArt.bakedInWeapon("stock_vk_poly", true, "stock", "stock", groups), true)
+			T.eq(WeaponArt.bakedInWeapon("hg_vk_poly", false, "handguard", "handguard", groups), false)
 		end,
 	},
 }
