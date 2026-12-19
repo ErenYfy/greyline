@@ -154,6 +154,7 @@ local function spawnCharacter(player: Player)
 	if character == nil then
 		return
 	end
+	Operator.dress(character, nil)
 	character:PivotTo(takeSpawn())
 	state.alive = true
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid

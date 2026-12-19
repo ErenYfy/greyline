@@ -86,7 +86,8 @@ type ArmPiece = {
 }
 
 local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
-	local block, plastic, fabric = Enum.PartType.Block, Enum.Material.SmoothPlastic, Enum.Material.Fabric
+	local block, plastic = Enum.PartType.Block, Enum.Material.SmoothPlastic
+	local fabric = plastic -- the uniform texture (sleeveTexture) gives the cloth look
 	-- Character-sized blocks. The hand sits under its grip point (palm against
 	-- the grip, not wrapped over the gun), and the shoulders are low so the
 	-- forearms come up from below instead of lying along the gun.
@@ -153,10 +154,42 @@ local function bodyColors(): (Color3, Color3)
 end
 
 -- Both arms: right pieces then left pieces, each with its segment and offset.
+-- The operator's shirt on the sleeve blocks: each long face shows a patch of
+-- the classic shirt template's right-arm panel (585 x 559 px), so the sleeves
+-- match the uniform.
+local TEMPLATE_W, TEMPLATE_H = 585, 559
+local ARM_PANEL = { x = 217, y = 355, w = 64, h = 116 } -- right arm, front
+local function sleeveTexture(part: BasePart, template: string)
+	local size = part.Size
+	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom, Enum.NormalId.Left, Enum.NormalId.Right } do
+		local t = Instance.new("Texture")
+		t.Texture = template
+		t.Face = face
+		-- Face extents along U and V (length runs along Z).
+		local u, v
+		if face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
+			u, v = size.X, size.Z
+		else
+			u, v = size.Z, size.Y
+		end
+		local pw = if u >= v then ARM_PANEL.h else ARM_PANEL.w
+		local ph = if u >= v then ARM_PANEL.w else ARM_PANEL.h
+		t.StudsPerTileU = u * TEMPLATE_W / pw
+		t.StudsPerTileV = v * TEMPLATE_H / ph
+		t.OffsetStudsU = -ARM_PANEL.x / TEMPLATE_W * t.StudsPerTileU
+		t.OffsetStudsV = -ARM_PANEL.y / TEMPLATE_H * t.StudsPerTileV
+		t.Parent = part
+	end
+end
+
 local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	local arms = Instance.new("Model")
 	arms.Name = "Arms"
-	local pieces = armPieces(bodyColors())
+	local sleeve, skin = bodyColors()
+	local pieces = armPieces(sleeve, skin)
+	local character = Players.LocalPlayer.Character
+	local shirt = character and character:FindFirstChildOfClass("Shirt")
+	local template = if shirt ~= nil and shirt.ShirtTemplate ~= "" then shirt.ShirtTemplate else nil
 	local parts: { BasePart } = {}
 	local layout: { ArmPiece } = {}
 	for side = 0, 1 do
@@ -164,6 +197,9 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			local part = armPart(if side == 0 then "Right" else "Left", piece.size, piece.color, arms)
 			part.Shape = piece.shape
 			part.Material = piece.material
+			if piece.color == sleeve and template ~= nil then
+				sleeveTexture(part, template)
+			end
 			table.insert(parts, part)
 			-- Left pieces use segments 4-6.
 			local mirrored = table.clone(piece)
