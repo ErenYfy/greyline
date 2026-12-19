@@ -26,6 +26,11 @@ export type Context = {
 	world: ((id: string) -> GridState?)?,
 	-- Called when an item moves from a world container into a player's container.
 	onLooted: ((item: ItemInstance) -> ())?,
+	-- World containers: may this player take or move this item? (Items not yet
+	-- found by searching are refused.) `worldId` is the id without "world:".
+	canTake: ((worldId: string, uid: string) -> boolean)?,
+	-- Called when an item lands in a world container (the player who put it there has seen it).
+	onPut: ((worldId: string, item: ItemInstance) -> ())?,
 }
 
 type Ref =
@@ -168,6 +173,11 @@ function Inventory.transfer(
 	if from == nil or to == nil then
 		return false
 	end
+	if from.kind == "grid" and from.isWorld and ctx.canTake ~= nil then
+		if not ctx.canTake(string.sub(fromId, 7), uid) then
+			return false
+		end
+	end
 	-- Same grid: a plain move.
 	if from.kind == "grid" and to.kind == "grid" and from.grid == to.grid then
 		if placement == nil then
@@ -188,6 +198,9 @@ function Inventory.transfer(
 		local toWorld = to.kind == "grid" and to.isWorld
 		if fromWorld and not toWorld and ctx.onLooted then
 			ctx.onLooted(item)
+		end
+		if toWorld and ctx.onPut then
+			ctx.onPut(string.sub(toId, 7), item)
 		end
 		return true
 	end

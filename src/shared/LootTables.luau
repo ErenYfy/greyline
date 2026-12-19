@@ -45,6 +45,8 @@ local tables: { [string]: Table } = {
 			{ id = "mag_ar_20", weight = 2 },
 			{ id = "mag_ar_30", weight = 2 },
 			{ id = "p9_warden", weight = 1 },
+			{ id = "key_yard_office", weight = 1 },
+			{ id = "key_apartment_3b", weight = 1 },
 		},
 	},
 	-- Factory lab benches: rare, valuable.
@@ -57,6 +59,7 @@ local tables: { [string]: Table } = {
 			{ id = "ammo_556_ap", weight = 2, min = 10, max = 30 },
 			{ id = "mag_ar_30", weight = 1 },
 			{ id = "ar556_sentry", weight = 1 },
+			{ id = "key_factory_lab", weight = 1 },
 		},
 	},
 }

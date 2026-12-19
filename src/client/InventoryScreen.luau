@@ -8,6 +8,10 @@
 -- Bind / Inspect. Drag ammo onto a magazine to load it, drag a medical item
 -- onto a body part to apply it. Hover an item and press 4-9 to bind it to a
 -- quick slot.
+--
+-- Searched crates and bodies arrive with hidden placeholders (footprint only)
+-- for items not found yet; they draw as dark "?" tiles that can't be dragged,
+-- and the panel shows "Searching… n/m" while the server reveals them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,6 +26,8 @@ local ItemInfo = require(script.Parent.ItemInfo)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 
+local Keys = require(ReplicatedStorage.Shared.Keys)
+
 local CELL = 46
 local DOUBLE_CLICK = 0.3
 local TOP = 100 -- columns start below the header row (clear of Roblox's top bar)
@@ -31,7 +37,9 @@ local SLOT_W, SLOT_H = 112, 64
 type GridState = Types.GridState
 type ItemInstance = Types.ItemInstance
 
-export type ContainerView = { id: string, title: string, grid: GridState }
+-- An item in a searched container that the player hasn't found yet.
+export type HiddenView = { hidden: boolean, x: number, y: number, w: number, h: number }
+export type ContainerView = { id: string, title: string, grid: GridState, hidden: { HiddenView }? }
 export type InventoryView = {
 	marks: number,
 	level: number,
@@ -68,6 +76,8 @@ export type InventoryScreen = {
 	setHealth: (self: InventoryScreen, snap: HealthView.Snapshot?) -> (),
 	setMovement: (self: InventoryScreen, movement: MovementView?) -> (),
 	setVisible: (self: InventoryScreen, visible: boolean) -> (),
+	-- Search progress for the open world container ("world:<id>").
+	setSearch: (self: InventoryScreen, containerId: string, revealed: number, total: number) -> (),
 	isVisible: (self: InventoryScreen) -> boolean,
 }
 
@@ -163,6 +173,8 @@ local function tile(item: ItemInstance, px: number, py: number, quickKey: string
 		local left, max = ItemInfo.resource(item)
 		if left ~= nil and max ~= nil and max > 1 then
 			corner = tostring(math.floor(left))
+		elseif def ~= nil and def.keyUses ~= nil then
+			corner = `{Keys.usesLeft(item) or def.keyUses}/{def.keyUses}`
 		end
 	end
 	if corner ~= nil then
@@ -206,6 +218,27 @@ local function tile(item: ItemInstance, px: number, py: number, quickKey: string
 		button:SetAttribute("Tooltip", def.name)
 	end
 	return button
+end
+
+-- A not-yet-found item: a dark tile with a faint "?" (animated by the screen).
+local function hiddenTile(px: number, py: number): (Frame, TextLabel)
+	local frame = Theme.make("Frame", {
+		Name = "Hidden",
+		Size = UDim2.fromOffset(px, py),
+		BackgroundColor3 = Theme.Colors.Background,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}) :: Frame
+	Theme.stroke(frame, Theme.Colors.CellLine)
+	local mark = Theme.label("?", math.clamp(math.min(px, py) * 0.5, 14, 26), {
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Theme.Colors.TextDim,
+		FontFace = Theme.FontBold,
+		ZIndex = 4,
+		Parent = frame,
+	})
+	return frame, mark
 end
 
 local function panel(parent: Instance, title: string, order: number): Frame
@@ -435,6 +468,10 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	local hovered: TileRef? = nil
 	local popup: Frame? = nil
 	local pendingMed: ItemInstance? = nil
+	-- Search progress for the side container, and the "?" labels that shimmer.
+	local search: { id: string, revealed: number, total: number }? = nil
+	local searchLabel: TextLabel? = nil
+	local shimmers: { TextLabel } = {}
 
 	local function mouse(): Vector2
 		return UserInputService:GetMouseLocation()
@@ -825,7 +862,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		end)
 	end
 
-	local function gridFrame(parent: Instance, view: ContainerView, order: number)
+	local function gridFrame(parent: Instance, view: ContainerView, order: number): Frame
 		local p = panel(parent, view.title, order)
 		local g = view.grid
 		local area = Theme.make("Frame", {
@@ -865,7 +902,29 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			t.Parent = area
 			hookTile(t, item, view.id, rotated)
 		end
+		for i, h in view.hidden or {} do
+			local frame, mark = hiddenTile(h.w * CELL - 2, h.h * CELL - 2)
+			frame.Position = UDim2.fromOffset(h.x * CELL + 1, h.y * CELL + 1)
+			frame.Parent = area
+			mark:SetAttribute("Phase", i * 0.7)
+			table.insert(shimmers, mark)
+		end
 		table.insert(targets, { id = view.id, frame = area, isGrid = true })
+		return p
+	end
+
+	local function updateSearchLabel()
+		local label = searchLabel
+		if label == nil then
+			return
+		end
+		local s = search
+		local side = sideView
+		local active = s ~= nil and side ~= nil and side.id == `world:{s.id}` and s.revealed < s.total
+		label.Visible = active
+		if s ~= nil and active then
+			label.Text = `Searching… {s.revealed}/{s.total}`
+		end
 	end
 
 	local function slotCard(parent: Instance, slot: string, title: string, item: ItemInstance?, order: number)
@@ -929,6 +988,8 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	local function render()
 		table.clear(targets)
 		table.clear(tiles)
+		table.clear(shimmers)
+		searchLabel = nil
 		hovered = nil
 		for _, col in { left, right } do
 			for _, child in col:GetChildren() do
@@ -972,7 +1033,19 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			end
 		end
 		if side ~= nil then
-			gridFrame(right, side, 1)
+			local p = gridFrame(right, side, 1)
+			if string.sub(side.id, 1, 6) == "world:" then
+				searchLabel = Theme.label("", 12, {
+					Name = "Searching",
+					Size = UDim2.fromOffset(200, 16),
+					FontFace = Theme.Mono,
+					TextColor3 = Theme.Colors.Accent,
+					LayoutOrder = 2,
+					Visible = false,
+					Parent = p,
+				})
+				updateSearchLabel()
+			end
 		else
 			Theme.label(
 				sideTitle,
@@ -1053,6 +1126,18 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		render() -- dropped nowhere: restore the tile
 	end
 
+	-- The "?" on hidden items pulses slowly while the screen is open.
+	RunService.Heartbeat:Connect(function()
+		if not visible or #shimmers == 0 then
+			return
+		end
+		local t = os.clock()
+		for _, mark in shimmers do
+			local phase = (mark:GetAttribute("Phase") :: number?) or 0
+			mark.TextTransparency = 0.45 + 0.4 * math.sin(t * 2.4 + phase)
+		end
+	end)
+
 	UserInputService.InputChanged:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
 			return
@@ -1115,6 +1200,10 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	end
 
 	function screen.setSide(_self: InventoryScreen, view: ContainerView?)
+		local s = search
+		if view == nil or (s ~= nil and view.id ~= `world:{s.id}`) then
+			search = nil
+		end
 		sideView = view
 		if drag == nil then
 			render()
@@ -1165,6 +1254,11 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			hovered = nil
 		end
 		tooltip.Visible = false
+	end
+
+	function screen.setSearch(_self: InventoryScreen, containerId: string, revealed: number, total: number)
+		search = { id = containerId, revealed = revealed, total = total }
+		updateSearchLabel()
 	end
 
 	function screen.isVisible(_self: InventoryScreen): boolean
