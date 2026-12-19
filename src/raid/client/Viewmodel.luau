@@ -32,21 +32,21 @@ local Viewmodel = {}
 
 -- Long guns sit low and right with the stock just under the cheek, and turn in
 -- a little so the muzzle points near the crosshair.
-local TURN_IN = CFrame.Angles(math.rad(1.5), math.rad(4), math.rad(-3))
+local TURN_IN = CFrame.Angles(math.rad(1), math.rad(5), math.rad(-2))
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.2, -0.5, -1.4) * CFrame.Angles(0, math.rad(3), 0),
-	k45_bramble = CFrame.new(0.42, -0.6, -1.4) * TURN_IN,
-	ar556_sentry = CFrame.new(0.48, -0.68, -1.55) * TURN_IN,
-	m12_harrow = CFrame.new(0.48, -0.68, -1.6) * TURN_IN,
-	sr308_longrun = CFrame.new(0.5, -0.7, -1.6) * TURN_IN,
-	b338_ridge = CFrame.new(0.5, -0.72, -1.65) * TURN_IN,
+	p9_warden = CFrame.new(0.2, -0.42, -1.15) * CFrame.Angles(0, math.rad(3), 0),
+	k45_bramble = CFrame.new(0.36, -0.44, -0.95) * TURN_IN,
+	ar556_sentry = CFrame.new(0.38, -0.46, -0.95) * TURN_IN,
+	m12_harrow = CFrame.new(0.38, -0.46, -1.0) * TURN_IN,
+	sr308_longrun = CFrame.new(0.4, -0.47, -1.0) * TURN_IN,
+	b338_ridge = CFrame.new(0.4, -0.5, -1.05) * TURN_IN,
 }
 -- Handguns: where the support hand sits, relative to the firing hand's grip.
 local TWO_HAND_GRIP: { [string]: CFrame } = {
 	p9_warden = CFrame.new(-0.2, -0.05, 0.05),
 }
 
-local DEFAULT_HIP = CFrame.new(0.48, -0.68, -1.55) * TURN_IN
+local DEFAULT_HIP = CFrame.new(0.38, -0.46, -0.95) * TURN_IN
 
 -- How far in front of the eye the sight sits when aiming, in studs.
 local EYE: { [string]: number } = {

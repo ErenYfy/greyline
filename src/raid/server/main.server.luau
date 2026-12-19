@@ -249,7 +249,46 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		for _, id in { "medkit_field", "painkillers", "surgery_kit", "water_bottle", "energy_bar" } do
 			Grid.autoPlace(pack.contents, item(id))
 		end
+		-- Spare parts to try in the modding panel.
+		for _, id in { "optic_rd_pip", "optic_holo_box", "optic_4x_tube" } do
+			Grid.autoPlace(pack.contents, item(id))
+		end
 	end
+end
+
+-- Studio only: F7 on the client swaps the test-kit primary for the next gun,
+-- loaded, so every gun can be tried in one play test.
+local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
+if RunService:IsStudio() then
+	local cycle = Instance.new("RemoteEvent")
+	cycle.Name = "StudioCyclePrimary"
+	cycle.Parent = ReplicatedStorage
+	cycle.OnServerEvent:Connect(function(player: Player)
+		local data = PlayerData.get(player)
+		if data == nil then
+			return
+		end
+		local current = if data.loadout.primary then data.loadout.primary.defId else ""
+		local nextId = STUDIO_PRIMARY_ORDER[1]
+		for i, id in STUDIO_PRIMARY_ORDER do
+			if id == current then
+				nextId = STUDIO_PRIMARY_ORDER[i % #STUDIO_PRIMARY_ORDER + 1]
+				break
+			end
+		end
+		local kit = STUDIO_PRIMARY_KIT[nextId]
+		local rifle = PlayerData.createItem(player, nextId, nil, false)
+		local mag = PlayerData.createItem(player, kit.mag, nil, false)
+		Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
+		rifle.mag = mag
+		rifle.chambered = Magazine.pop(mag)
+		data.loadout.primary = rifle
+		local pockets = data.loadout.pockets
+		Grid.autoPlace(pockets, PlayerData.createItem(player, kit.ammo, 30, false))
+		pushInventory(player)
+		Combat.equip(player, "primary")
+		print(`[Greyline] Studio: primary is now {nextId}`)
+	end)
 end
 
 PlayerData.onLoaded(function(player, data)

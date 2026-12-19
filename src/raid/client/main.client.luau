@@ -9,6 +9,7 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
@@ -194,6 +195,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	if processed or finished then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.F7 and RunService:IsStudio() then
+		local cycle = ReplicatedStorage:FindFirstChild("StudioCyclePrimary")
+		if cycle ~= nil and cycle:IsA("RemoteEvent") then
+			cycle:FireServer()
+		end
 		return
 	end
 	local key = InventoryScreen.QUICK_KEYS[input.KeyCode]
