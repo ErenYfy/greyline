@@ -243,6 +243,8 @@ end
 -- Sleeve fabric: a seamless tile on the four long faces, about 0.7 studs per
 -- repeat so the pattern stays sharp up close.
 local SLEEVE_TILE_STUDS = 0.7
+-- The hand end: the same fabric, much darker, so the hand reads on the gun.
+local HAND_TINT = Color3.fromRGB(92, 92, 88)
 local function sleeveTexture(part: BasePart, tile: string, tint: Color3?)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
 		local t = Instance.new("Texture")
@@ -283,7 +285,7 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 				sleeveTexture(part, tile)
 			end
 			if piece.glove and tile ~= nil then
-				sleeveTexture(part, tile, Color3.fromRGB(150, 150, 150))
+				sleeveTexture(part, tile, HAND_TINT)
 				-- The hand's top and bottom faces too.
 				for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
 					local t = Instance.new("Texture")
@@ -291,7 +293,7 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 					t.Face = face
 					t.StudsPerTileU = SLEEVE_TILE_STUDS
 					t.StudsPerTileV = SLEEVE_TILE_STUDS
-					t.Color3 = Color3.fromRGB(150, 150, 150)
+					t.Color3 = HAND_TINT
 					t.Parent = part
 				end
 			end
@@ -313,7 +315,11 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 			-- the block hides and the shell rides the same segment.
 			local r15 = SEGMENT_PART[piece.segment]
 			local outfit = look.outfitId
-			local shell = if r15 ~= nil and outfit ~= nil
+			-- Hands stay blocks (a clearly darker band of the uniform fabric) so
+			-- they read against the sleeve and the gun.
+			local shell = if r15 ~= nil
+					and outfit ~= nil
+					and not piece.glove
 				then WearMesh.piece(outfit, (if side == 0 then "Right" else "Left") .. r15, size)
 				else nil
 			if shell ~= nil then
