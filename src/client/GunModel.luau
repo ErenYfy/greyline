@@ -668,6 +668,11 @@ local MOUNT_ALIASES: { [string]: { string } } = {
 }
 
 -- Build the gun for `itemId` with its part tree (flattened: slot path -> part id).
+-- Factory parts the weapon art leaves out, drawn like any fitted part.
+local FACTORY_NOT_IN_ART: { [string]: boolean } = {
+	optic_ridge_6x = true, -- the B-338 model has no scope
+}
+
 function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	local fitted: { [string]: string } = mods or {}
 	local fromAsset = false
@@ -770,7 +775,8 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		local def = WeaponMods.get(e.part.defId)
 		local partAsset = if modAssets then modAssets:FindFirstChild(e.part.defId) else nil
 		local hasArt = partAsset ~= nil and partAsset:IsA("Model")
-		if def == nil or (not hasArt and not changed(e.path)) then
+		local inWeaponArt = not changed(e.path) and not FACTORY_NOT_IN_ART[e.part.defId]
+		if def == nil or (not hasArt and inWeaponArt) then
 			continue -- unknown, or a factory part the weapon model already shows
 		end
 		local mount = mountFor(e.path, e.slot)
