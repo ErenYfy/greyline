@@ -804,6 +804,7 @@ function WeaponController.start()
 					visual.Name == "WeaponVisual"
 					or visual.Name == "SlungVisual"
 					or visual.Name == "WearShells"
+					or visual.Name == "Gear"
 				then
 					for _, d in
 						(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
