@@ -1,26 +1,58 @@
 --!strict
--- Minimal raid HUD. Nothing is on screen by default; information appears when
--- asked for (X: time and extracts, T: check magazine) or when it matters
--- (extracting, reloading, hurt).
+-- Minimal raid HUD. Always on screen, small and at the edges: the compass
+-- (top centre), weapon slots (bottom left) and the equipped gun's name and
+-- fire mode (bottom right). Everything else appears when asked for (X: time
+-- and extracts, T: check magazine) or when it matters (extracting,
+-- reloading, hurt). The magazine is never counted on screen: a check shows
+-- the same rough text the server gives, and fades.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Items = require(ReplicatedStorage.Shared.Items)
 local Theme = require(ReplicatedStorage.Client.Theme)
+local Types = require(ReplicatedStorage.Shared.Types)
+local Compass = require(script.Parent.Compass)
+local HudStyle = require(script.Parent.HudStyle)
 
 local player = Players.LocalPlayer
 
 export type ExtractInfo = { name: string, open: boolean, rule: string, position: Vector3 }
 export type RaidInfo = { endsAt: number, extracts: { ExtractInfo }, extractSeconds: number }
 
+-- The parts of the server's weapon state the HUD reads.
+export type WeaponView = {
+	equipped: string?,
+	weaponId: string?,
+	fireMode: Types.FireMode?,
+}
+type InventoryLike = { slots: { [string]: Types.ItemInstance }? }
+
 local Hud = {}
+
+local MARGIN = HudStyle.Margin
+local WEAPON_SLOTS: { { key: string, slot: Types.WeaponSlot } } = {
+	{ key = "1", slot = "primary" },
+	{ key = "2", slot = "holster" },
+}
+local FIRE_MODE_TEXT: { [string]: string } = {
+	semi = "SEMI",
+	auto = "AUTO",
+	bolt = "BOLT",
+	pump = "PUMP",
+}
 
 local gui: ScreenGui
 local infoPanel: Frame
 local infoText: TextLabel
+local slotsFrame: Frame
+local slotLabels: { [string]: TextLabel } = {}
+local weaponFrame: Frame
+local weaponName: TextLabel
 local magText: TextLabel
+local fireModeText: TextLabel
 local extractBar: Frame
 local extractFill: Frame
 local extractLabel: TextLabel
@@ -28,6 +60,10 @@ local vignette: Frame
 local resultFrame: Frame
 local raidInfo: RaidInfo? = nil
 local hideToken = 0
+local fireModeToken = 0
+local magTween: Tween? = nil
+local equipped: string? = nil
+local inventoryView: InventoryLike? = nil
 
 local RULE_TEXT: { [string]: string } = {
 	always = "open",
@@ -63,60 +99,121 @@ function Hud.mount(): ScreenGui
 		Parent = vignette,
 	})
 
+	Compass.mount(gui)
+
+	-- X panel, top right under the stamina line. Text only, no box.
 	infoPanel = Theme.make("Frame", {
 		Name = "Info",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -28, 0, 28),
-		Size = UDim2.fromOffset(320, 0),
+		Position = UDim2.new(1, -MARGIN, 0, MARGIN + 14),
+		Size = UDim2.fromOffset(300, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.Colors.Panel,
-		BackgroundTransparency = 0.25,
+		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
 	}) :: Frame
-	Theme.make("UIPadding", {
-		PaddingTop = UDim.new(0, 10),
-		PaddingBottom = UDim.new(0, 10),
-		PaddingLeft = UDim.new(0, 12),
-		PaddingRight = UDim.new(0, 12),
-		Parent = infoPanel,
-	})
-	infoText = Theme.label("", 14, {
+	infoText = HudStyle.label("", 13, {
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true,
 		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		TextYAlignment = Enum.TextYAlignment.Top,
+		TextTransparency = HudStyle.Active,
+		TextStrokeTransparency = 0.7,
 		Parent = infoPanel,
 	})
 
-	magText = Theme.label("", 15, {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -32, 1, -32),
-		Size = UDim2.fromOffset(300, 20),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextTransparency = 1,
+	-- Weapon slots, bottom left: "1  SENTRY", the equipped one brighter.
+	slotsFrame = Theme.make("Frame", {
+		Name = "WeaponSlots",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, MARGIN, 1, -MARGIN),
+		Size = UDim2.fromOffset(200, #WEAPON_SLOTS * 16),
+		BackgroundTransparency = 1,
 		Parent = gui,
+	}) :: Frame
+	Theme.make("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		Parent = slotsFrame,
+	})
+	for i, entry in WEAPON_SLOTS do
+		slotLabels[entry.slot] = HudStyle.label("", 13, {
+			Name = entry.slot,
+			Size = UDim2.new(1, 0, 0, 16),
+			LayoutOrder = i,
+			RichText = true,
+			Parent = slotsFrame,
+		})
+	end
+
+	-- Equipped gun, bottom right: name, then [check / reload text] [fire mode].
+	weaponFrame = Theme.make("Frame", {
+		Name = "Weapon",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -MARGIN, 1, -MARGIN),
+		Size = UDim2.fromOffset(360, 34),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}) :: Frame
+	weaponName = HudStyle.label("", 11, {
+		Name = "Name",
+		Size = UDim2.new(1, 0, 0, 14),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextTransparency = HudStyle.Dim,
+		Parent = weaponFrame,
+	})
+	local line = Theme.make("Frame", {
+		Name = "Line",
+		Position = UDim2.fromOffset(0, 16),
+		Size = UDim2.new(1, 0, 0, 18),
+		BackgroundTransparency = 1,
+		Parent = weaponFrame,
+	}) :: Frame
+	Theme.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = line,
+	})
+	magText = HudStyle.label("", 14, {
+		Name = "Check",
+		Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+		LayoutOrder = 1,
+		Parent = line,
+	})
+	fireModeText = HudStyle.label("", 14, {
+		Name = "FireMode",
+		Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = HudStyle.FontBold,
+		LayoutOrder = 2,
+		Parent = line,
 	})
 
-	extractBar = Theme.make("Frame", {
+	extractBar = HudStyle.rect({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.fromOffset(280, 4),
-		BackgroundColor3 = Theme.Colors.CellLine,
-		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(240, 2),
+		BackgroundTransparency = 0.7,
 		Visible = false,
 		Parent = gui,
-	}) :: Frame
-	extractFill = Theme.make("Frame", {
+	})
+	extractFill = HudStyle.rect({
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Theme.Colors.Good,
-		BorderSizePixel = 0,
+		BackgroundTransparency = HudStyle.Active,
 		Parent = extractBar,
-	}) :: Frame
-	extractLabel = Theme.label("", 14, {
-		Position = UDim2.fromOffset(0, -22),
-		Size = UDim2.new(1, 0, 0, 18),
+	})
+	extractLabel = HudStyle.label("", 13, {
+		Position = UDim2.fromOffset(0, -20),
+		Size = UDim2.new(1, 0, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = extractBar,
 	})
@@ -130,7 +227,59 @@ function Hud.mount(): ScreenGui
 		ZIndex = 30,
 		Parent = gui,
 	}) :: Frame
+	Hud.refreshSlots()
 	return gui
+end
+
+local function shortNameOf(defId: string?): string?
+	local def = if defId then Items.get(defId) else nil
+	return if def then string.upper(def.shortName) else nil
+end
+
+function Hud.refreshSlots()
+	local view = inventoryView
+	local slots = if view then view.slots else nil
+	for _, entry in WEAPON_SLOTS do
+		local label = slotLabels[entry.slot]
+		local item = if slots then slots[entry.slot] else nil
+		local name = shortNameOf(if item then item.defId else nil)
+		local active = equipped == entry.slot and name ~= nil
+		label.Text = `<b>{entry.key}</b>   {name or "-"}`
+		label.FontFace = if active then HudStyle.FontBold else HudStyle.Font
+		label.TextTransparency = if active then HudStyle.Active else HudStyle.Dim
+	end
+end
+
+-- Inventory view from the server (only the equipment slots are read here).
+function Hud.setInventory(view: InventoryLike)
+	inventoryView = view
+	Hud.refreshSlots()
+end
+
+-- Weapon state from the server: which slot is in hand, its name, fire mode.
+function Hud.setWeaponState(state: WeaponView)
+	equipped = state.equipped
+	local def = if state.weaponId then Items.get(state.weaponId) else nil
+	weaponFrame.Visible = def ~= nil
+	weaponName.Text = if def then string.upper(def.name) else ""
+	local mode = state.fireMode
+	fireModeText.Text = if mode then FIRE_MODE_TEXT[mode] or string.upper(mode) else ""
+	Hud.refreshSlots()
+end
+
+-- New fire mode picked (B): shown in amber for a moment, then back to white.
+function Hud.flashFireMode(mode: Types.FireMode)
+	fireModeText.Text = FIRE_MODE_TEXT[mode] or string.upper(mode)
+	fireModeText.TextColor3 = HudStyle.North
+	fireModeText.TextTransparency = HudStyle.Active
+	fireModeToken += 1
+	local token = fireModeToken
+	task.delay(1.2, function()
+		if token == fireModeToken then
+			fireModeText.TextColor3 = HudStyle.White
+			fireModeText.TextTransparency = HudStyle.Normal
+		end
+	end)
 end
 
 local function formatTime(seconds: number): string
@@ -153,13 +302,13 @@ function Hud.showInfo()
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	for _, e in info.extracts do
 		local distance = if root then ` · {math.floor((root.Position - e.position).Magnitude)} m` else ""
-		local color = if e.open then "#8fbf8f" else "#8a887e"
+		local color = if e.open then "#8fbf8f" else "#b4b2aa"
 		local status = if e.open
 			then RULE_TEXT[e.rule] or "open"
 			else (if e.rule == "random" then "closed this raid" else RULE_TEXT[e.rule] or "closed")
 		table.insert(
 			lines,
-			`<font color="{color}">{string.upper(e.name)}</font>  <font color="#8a887e">{status}{if e.open
+			`<font color="{color}">{string.upper(e.name)}</font>  <font color="#b4b2aa">{status}{if e.open
 				then distance
 				else ""}</font>`
 		)
@@ -175,15 +324,22 @@ function Hud.showInfo()
 	end)
 end
 
--- Short weapon line bottom-right (reloading, weapon check), fades out.
+-- Short weapon line bottom-right, left of the fire mode (reloading, weapon
+-- check). Holds for a moment, then fades out.
 function Hud.showWeaponText(text: string)
+	if magTween ~= nil then
+		magTween:Cancel()
+	end
 	magText.Text = text
-	magText.TextTransparency = 0
-	TweenService:Create(
+	magText.TextTransparency = HudStyle.Active
+	magText.TextStrokeTransparency = 0.85
+	local tween = TweenService:Create(
 		magText,
 		TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 2.4),
-		{ TextTransparency = 1 }
-	):Play()
+		{ TextTransparency = 1, TextStrokeTransparency = 1 }
+	)
+	magTween = tween
+	tween:Play()
 end
 
 function Hud.setExtract(name: string?, fraction: number?)
@@ -254,6 +410,10 @@ function Hud.showResult(result: string, detail: string?, onReturn: () -> ())
 	end)
 	resultFrame.Visible = true
 	extractBar.Visible = false
+	infoPanel.Visible = false
+	slotsFrame.Visible = false
+	weaponFrame.Visible = false
+	Compass.destroy()
 end
 
 return Hud
