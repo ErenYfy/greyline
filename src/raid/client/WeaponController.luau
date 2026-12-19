@@ -154,7 +154,9 @@ local function rebuildViewmodel()
 	if destroyed then
 		return
 	end
-	local key = modsKey(state.itemId, state.mods)
+	-- The slot is part of the key: switching between two identical primaries
+	-- still rebuilds, so the draw plays after the holster.
+	local key = if state.itemId then `{state.equipped}|{modsKey(state.itemId, state.mods)}` else ""
 	if key == viewmodelKey then
 		return
 	end
@@ -357,7 +359,7 @@ end
 
 function WeaponController.setState(newState: WeaponState)
 	local old = state
-	local itemChanged = newState.itemId ~= old.itemId
+	local itemChanged = newState.itemId ~= old.itemId or newState.equipped ~= old.equipped
 	state = newState
 	if itemChanged then
 		burstIndex = 0
@@ -486,9 +488,11 @@ function WeaponController.chamberCheck()
 	end
 end
 
--- 1 / 2: holster what is in hand, then ask the server for the other weapon.
--- Only the local animation waits; the server switches as soon as it's asked.
-function WeaponController.equip(slot: "primary" | "holster")
+-- 1 / 2 / 3 (primary, slung primary, sidearm): holster what is in hand, then
+-- ask the server for the other weapon. Switching between the two primaries
+-- plays the same holster -> draw. Only the local animation waits; the server
+-- switches as soon as it's asked.
+function WeaponController.equip(slot: Types.WeaponSlot)
 	if switching then
 		return
 	end
@@ -552,6 +556,8 @@ function WeaponController.start()
 		elseif input.KeyCode == Enum.KeyCode.One then
 			WeaponController.equip("primary")
 		elseif input.KeyCode == Enum.KeyCode.Two then
+			WeaponController.equip("primary2")
+		elseif input.KeyCode == Enum.KeyCode.Three then
 			WeaponController.equip("holster")
 		end
 	end)
@@ -788,14 +794,17 @@ function WeaponController.start()
 			vm:render(camera.CFrame, handleLocal, shown, zoom, overlay)
 		end
 
-		-- Our own body-held weapon only shows in third person.
-		local visual = character and character:FindFirstChild("WeaponVisual")
-		if visual then
-			for _, d in
-				(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
-			do
-				if d:IsA("BasePart") then
-					d.LocalTransparencyModifier = if firstPerson then 1 else 0
+		-- Our own body-held and slung weapons only show in third person.
+		if character ~= nil then
+			for _, visual in character:GetChildren() do
+				if visual.Name == "WeaponVisual" or visual.Name == "SlungVisual" then
+					for _, d in
+						(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
+					do
+						if d:IsA("BasePart") then
+							d.LocalTransparencyModifier = if firstPerson then 1 else 0
+						end
+					end
 				end
 			end
 		end

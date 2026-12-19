@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -85,14 +86,30 @@ export type InventoryScreen = {
 	isVisible: (self: InventoryScreen) -> boolean,
 }
 
+-- Equipment cards, SLOT_COLS to a row (3 fits the gear column at 1366 px
+-- with the health column open):
+--   HELMET      HEADSET      EYEWEAR      head
+--   FACE COVER  BODY ARMOR   ARMBAND      face under the helmet; armband by the armor
+--   CHEST RIG   BACKPACK     MELEE        load-bearing; melee sits over the holster
+--   PRIMARY     PRIMARY 2    HOLSTER      weapons
 local SLOTS: { { string } } = {
-	{ "primary", "PRIMARY" },
-	{ "holster", "HOLSTER" },
 	{ "helmet", "HELMET" },
+	{ "headset", "HEADSET" },
+	{ "eyewear", "EYEWEAR" },
+	{ "faceCover", "FACE COVER" },
 	{ "armor", "BODY ARMOR" },
+	{ "armband", "ARMBAND" },
 	{ "rig", "CHEST RIG" },
 	{ "backpack", "BACKPACK" },
+	{ "melee", "MELEE" },
+	{ "primary", "PRIMARY" },
+	{ "primary2", "PRIMARY 2" },
+	{ "holster", "HOLSTER" },
 }
+local SLOT_COLS = 3
+-- Card cell: title (16) + slot box + durability line, and the gap between cards.
+local SLOT_CELL_H = SLOT_H + 32
+local SLOT_GAP = 8
 
 local QUICK_KEYS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.Four] = "4",
@@ -1013,7 +1030,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		title: string,
 		item: ItemInstance?,
 		order: number,
-		blocked: boolean?
+		blocked: string? -- why the slot can't be filled (shown on the empty box)
 	)
 		local card = Theme.make("Frame", {
 			Name = slot,
@@ -1037,11 +1054,12 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			Parent = card,
 		}) :: Frame
 		Theme.stroke(box, Theme.Colors.CellLine)
-		if blocked and item == nil then
-			-- An armored rig fills this slot too (ArmorSlots): greyed out, no drop target.
+		if blocked ~= nil and item == nil then
+			-- An armored rig fills this slot too (ArmorSlots), or the helmet's face
+			-- piece closes it (EquipSlots): greyed out, no drop target.
 			box.BackgroundColor3 = Theme.Colors.Background
 			box.BackgroundTransparency = 0.4
-			Theme.label("FILLED BY ARMORED RIG", 10, {
+			Theme.label(blocked, 10, {
 				Size = UDim2.fromScale(1, 1),
 				TextWrapped = true,
 				FontFace = Theme.FontBold,
@@ -1148,21 +1166,34 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		local equipment = panel(left, "EQUIPMENT", 1)
 		local slotsFrame = Theme.make("Frame", {
 			Name = "Slots",
-			Size = UDim2.fromOffset(3 * (SLOT_W + 8), 2 * (SLOT_H + 40)),
+			Size = UDim2.fromOffset(
+				SLOT_COLS * SLOT_W + (SLOT_COLS - 1) * SLOT_GAP,
+				math.ceil(#SLOTS / SLOT_COLS) * (SLOT_CELL_H + SLOT_GAP) - SLOT_GAP
+			),
 			BackgroundTransparency = 1,
 			LayoutOrder = 1,
 			Parent = equipment,
 		})
 		Theme.make("UIGridLayout", {
-			CellSize = UDim2.fromOffset(SLOT_W, SLOT_H + 32),
-			CellPadding = UDim2.fromOffset(8, 8),
+			CellSize = UDim2.fromOffset(SLOT_W, SLOT_CELL_H),
+			CellPadding = UDim2.fromOffset(SLOT_GAP, SLOT_GAP),
+			FillDirectionMaxCells = SLOT_COLS,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Parent = slotsFrame,
 		})
 		local worn = view.slots.rig
 		local armorBlocked = worn ~= nil and ArmorSlots.armorBlockedBy(worn.defId)
+		local helmet = view.slots.helmet
+		local helmetDef = if helmet ~= nil then Items.get(helmet.defId) else nil
 		for i, s in SLOTS do
-			slotCard(slotsFrame, s[1], s[2], view.slots[s[1]], i, s[1] == "armor" and armorBlocked)
+			local slot = s[1]
+			local blocked: string? = nil
+			if slot == "armor" and armorBlocked then
+				blocked = "FILLED BY ARMORED RIG"
+			elseif EquipSlots.blockedBy(slot, helmetDef) then
+				blocked = "BLOCKED BY HELMET"
+			end
+			slotCard(slotsFrame, slot, s[2], view.slots[slot], i, blocked)
 		end
 
 		local order = 10

@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
@@ -90,7 +91,7 @@ function ProfileView.inventory(data: ProfileTemplate.ProfileData, ids: { string 
 		end
 	end
 	local slots: { [string]: Types.ItemInstance } = {}
-	for _, slot in { "primary", "holster", "helmet", "armor", "rig", "backpack" } do
+	for _, slot in EquipSlots.LIST do
 		local item: Types.ItemInstance? = (data.loadout :: any)[slot]
 		if item ~= nil then
 			if item.contents ~= nil then

@@ -4,7 +4,7 @@
 -- LMB fire, RMB aim, R reload, T check weapon (mag check), L inspect weapon,
 -- Alt+T tactical light/laser,
 -- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
--- 1/2 primary/sidearm, 4-9 quick slots (press the same key again to cancel what
+-- 1/2/3 primary / slung primary / sidearm, 4-9 quick slots (press the same key again to cancel what
 -- it started), Backspace cancel the current action, Tab inventory, X time and
 -- extracts, F interact (prompts). With a med, food or drink in the hands
 -- (UseAnims), LMB or Shift also cancel it.

@@ -18,6 +18,11 @@ export type ItemCategory =
 	| "Valuable" -- trinkets and data worth Marks; no use, sold or bartered
 	| "Mod"
 	| "Money"
+	| "Headset" -- earpieces and comms headsets (headset slot)
+	| "FaceCover" -- balaclavas, scarves, masks, armored face shields
+	| "Eyewear" -- glasses and goggles
+	| "Armband" -- team armbands (cosmetic)
+	| "Melee" -- knives, machetes, hatchets (melee slot)
 
 -- Static definition of an item kind (lives in Items.luau, never sent by clients).
 export type ItemDef = {
@@ -58,12 +63,47 @@ export type ItemDef = {
 	keyUses: number?,
 	-- Mods (weapon parts): the slot type it occupies (full data in WeaponParts.luau).
 	modSlot: ModSlot?,
+	-- Worn cosmetic gear (headsets, face covers, eyewear, armbands, melee):
+	-- the GearLook piece set shown on the body while equipped.
+	look: string?,
+	-- Headsets: multiplier on how well the wearer hears (1 = bare ears).
+	-- Data only for now; nothing reads it yet.
+	hearing: number?,
+	-- Helmets with a built-in face piece: the face cover or eyewear slot
+	-- cannot be filled while the helmet is worn (EquipSlots.canEquip).
+	blocksFaceCover: boolean?,
+	blocksEyewear: boolean?,
+	-- Armbands: the band's colour as { r, g, b } (0-255) and its name.
+	color: { number }?,
+	colorName: string?,
+	-- Melee weapons: stats for the coming melee attack (unused for now).
+	melee: MeleeDef?,
 }
 
-export type WeaponSlot = "primary" | "holster"
+export type MeleeDef = {
+	damage: number, -- body damage per hit
+	reach: number, -- studs
+	swingTime: number, -- seconds per swing
+}
+
+-- "primary2" is the second (slung) primary slot; item defs only ever use
+-- "primary" or "holster" (EquipSlots.weaponKind maps a slot to the kind it takes).
+export type WeaponSlot = "primary" | "primary2" | "holster"
 
 -- Equipment slots a player can fill. Each holds at most one item.
-export type EquipSlot = "primary" | "holster" | "backpack" | "helmet" | "armor" | "rig"
+export type EquipSlot =
+	"primary"
+	| "primary2"
+	| "holster"
+	| "melee"
+	| "backpack"
+	| "helmet"
+	| "headset"
+	| "faceCover"
+	| "eyewear"
+	| "armor"
+	| "armband"
+	| "rig"
 
 -- Body parts with their own health. Roblox hitbox names map onto these.
 export type BodyPart = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
