@@ -702,6 +702,12 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
 		local ru, rl = solveArm(camera * (shoulderR + push), rightWrist.Position, poleR)
 		local lu, ll = solveArm(camera * (shoulderL + push), leftWrist.Position, poleL)
+		-- Handguns: the upper arms would rise right under the gun and fill
+		-- the bottom of the view; only forearms and hands are drawn.
+		if twoHand then
+			local away = camera * CFrame.new(0, -60, 0)
+			ru, lu = away, away
+		end
 		local segments = { ru, rl, rightHand, lu, ll, leftHand }
 		for i, piece in armLayout do
 			frames[count + i] = segments[piece.segment] * piece.offset
