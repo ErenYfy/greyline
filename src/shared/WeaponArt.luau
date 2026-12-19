@@ -257,6 +257,56 @@ local rigs: { [string]: Rig } = {
 			Muzzle = "muzzleDevice",
 		},
 	},
+	vk74_stray = {
+		bboxMin = { -0.37, -0.0534, -0.243 },
+		bboxMax = { 0.57, 0.0316, 0.054 },
+		points = {
+			RearAperture = { 0.094, 0, 0.043 },
+			FrontPost = { 0.466, 0, 0.043 },
+			Muzzle = { 0.57, 0, 0 },
+			PistolGrip = { -0.065, 0, -0.098 },
+			Handguard = { 0.235, 0, -0.028 },
+			Trigger = { 0.002, 0, -0.055 },
+			Mount_dustcover = { 0, 0, 0.007 },
+			Mount_mount = { -0.052, 0.024, -0.02 },
+			Mount_muzzle = { 0.49, 0, 0 },
+			Mount_gastube = { 0.16, 0, 0.024 },
+			Mount_handguard = { 0.12, 0, 0 },
+			Mount_pistolgrip = { -0.042, 0, -0.043 },
+			Mount_stock = { -0.12, 0, -0.023 },
+			MagWell = { 0.078, 0, -0.043 },
+		},
+		groups = {
+			DustCover = "dustcover",
+			GasTube_Poly = "gastube",
+			Handguard_Poly = "handguard",
+			Grip_Poly = "pistolgrip",
+			Stock_Poly = "stock",
+			Brake = "muzzleDevice",
+			Muzzle = "muzzleDevice",
+		},
+	},
+	t9_hornet = {
+		bboxMin = { -0.3508, -0.0235, -0.175 },
+		bboxMax = { 0.33, 0.0405, 0.108 },
+		points = {
+			RearAperture = { -0.09, 0, 0.094 },
+			FrontPost = { 0.287, 0, 0.094 },
+			Muzzle = { 0.33, 0, 0.05 },
+			PistolGrip = { -0.062, 0, -0.043 },
+			Handguard = { 0.198, 0, 0.022 },
+			Trigger = { -0.002, 0, 0 },
+			Mount_mount = { -0.003, 0, 0.066 },
+			Mount_muzzle = { 0.313, 0, 0.05 },
+			Mount_handguard = { 0.118, 0, 0.04 },
+			Mount_stock = { -0.11, 0, 0.05 },
+			MagWell = { 0.065, 0, -0.015 },
+		},
+		groups = {
+			Handguard_Poly = "handguard",
+			Stock_Poly = "stock",
+		},
+	},
 }
 
 -- Attachment art (ReplicatedStorage.Assets.Mods.<partId>), from
@@ -381,6 +431,73 @@ local modRigs: { [string]: Rig } = {
 			Light = { 0.051, 0, 0.022 },
 		},
 	},
+	hg_vk_poly = {
+		bboxMin = { 0, -0.022, -0.032 },
+		bboxMax = { 0.23, 0.022, 0.009 },
+		points = {
+			Mount = { 0, 0, 0 },
+			LeftGrip = { 0.115, 0, -0.028 },
+		},
+	},
+	mount_claw_hornet = {
+		bboxMin = { -0.06, -0.0225, -0.028 },
+		bboxMax = { 0.06, 0.018, 0.022 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Mount_optic = { 0, 0, 0.022 },
+		},
+	},
+	stock_vk_poly = {
+		bboxMin = { -0.25, -0.02, -0.092 },
+		bboxMax = { 0, 0.0316, 0.023 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Mount_buttpad = { -0.25, 0, -0.037 },
+		},
+	},
+}
+
+-- Spare magazine art (ReplicatedStorage.Assets.Mags.<magId>), from
+-- art/mags/<id>/rig.json. Origin and Mount = centre of the feed lips, body
+-- hanging -Z, front towards +X. AssetRig rigs them like parts (a "Base" with a
+-- "Mount" attachment); nothing draws them yet (the factory magazine is the
+-- weapon's own "Magazine" mesh).
+local magRigs: { [string]: Rig } = {
+	mag_t9_15 = {
+		bboxMin = { -0.017, -0.012, -0.12 },
+		bboxMax = { 0.0242, 0.012, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_t9_30 = {
+		bboxMin = { -0.017, -0.012, -0.22 },
+		bboxMax = { 0.0548, 0.012, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_t9_50 = {
+		bboxMin = { -0.0548, -0.031, -0.1798 },
+		bboxMax = { 0.0548, 0.031, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk74_30 = {
+		bboxMin = { -0.038, -0.014, -0.223 },
+		bboxMax = { 0.0842, 0.014, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk74_45 = {
+		bboxMin = { -0.038, -0.014, -0.293 },
+		bboxMax = { 0.1148, 0.014, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
 }
 
 -- Rig point -> attachment name on a mod's "Mount" part.
@@ -440,8 +557,34 @@ function WeaponArt.getMod(partId: string): Rig?
 	return modRigs[partId]
 end
 
+function WeaponArt.getMag(magId: string): Rig?
+	return magRigs[magId]
+end
+
 function WeaponArt.get(itemId: string): Rig?
 	return rigs[itemId]
+end
+
+local function sortedKeys(t: { [string]: Rig }): { string }
+	local out: { string } = {}
+	for id in t do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
+end
+
+-- Every weapon / part / magazine id with a rig, sorted.
+function WeaponArt.weaponIds(): { string }
+	return sortedKeys(rigs)
+end
+
+function WeaponArt.modIds(): { string }
+	return sortedKeys(modRigs)
+end
+
+function WeaponArt.magIds(): { string }
+	return sortedKeys(magRigs)
 end
 
 -- Length of the gun along the barrel, in studs at real size.

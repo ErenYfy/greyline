@@ -29,6 +29,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local ArtAssets = require(ReplicatedStorage.Shared.ArtAssets)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -213,19 +214,12 @@ local function alignTo(model: Model, from: Attachment, target: CFrame)
 	model:PivotTo(target * from.WorldCFrame:Inverse() * model:GetPivot())
 end
 
-local function assetModel(folderName: string, id: string): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local folder = if assets then assets:FindFirstChild(folderName) else nil
-	local model = if folder then folder:FindFirstChild(id) else nil
-	return if model ~= nil and model:IsA("Model") then model :: Model else nil
-end
-
 -- The art model from Assets with its mods mounted, welded to `anchor`; nil
 -- when the weapon has no art yet (mods without art are skipped). With `at`
 -- the handle is placed there (slung on the back), else the grip goes in the
 -- right hand.
 local function assetVisual(item: ItemInstance, anchor: BasePart, name: string, at: CFrame?): Model?
-	local source = assetModel("Weapons", item.defId)
+	local source = ArtAssets.find("Weapons", item.defId)
 	if source == nil then
 		return nil
 	end
@@ -264,7 +258,7 @@ local function assetVisual(item: ItemInstance, anchor: BasePart, name: string, a
 			local path = if prefix == "" then name else `{prefix}/{name}`
 			local isFactory = factory and defaults[path] == part.defId
 			local baked = WeaponArt.bakedInWeapon(part.defId, isFactory, path, name, artGroups)
-			local partSource = if baked then nil else assetModel("Mods", part.defId)
+			local partSource = if baked then nil else ArtAssets.find("Mods", part.defId)
 			local mount = findAttachment(host, `Mount_{name}`)
 			local nextHost = host
 			if partSource ~= nil and mount ~= nil then

@@ -34,6 +34,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArtAssets = require(ReplicatedStorage.Shared.ArtAssets)
 local GunParts = require(ReplicatedStorage.Shared.GunParts)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
@@ -1230,11 +1231,6 @@ end
 
 -- Helpers --------------------------------------------------------------------
 
-local function assetFolder(kind: string): Instance?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	return if assets then assets:FindFirstChild(kind) else nil
-end
-
 local function findAttachment(root: Instance, name: string): Attachment?
 	for _, d in root:GetDescendants() do
 		if d:IsA("Attachment") and d.Name == name then
@@ -1594,11 +1590,10 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	local fitted: { [string]: string } = mods or {}
 	local fromAsset = false
 
-	local weaponAssets = assetFolder("Weapons")
-	local asset = if weaponAssets then weaponAssets:FindFirstChild(itemId) else nil
+	local asset = ArtAssets.find("Weapons", itemId)
 	local model: Model
 	local handle: BasePart
-	if asset ~= nil and asset:IsA("Model") and asset.PrimaryPart ~= nil then
+	if asset ~= nil and asset.PrimaryPart ~= nil then
 		fromAsset = true
 		model = asset:Clone()
 		prepare(model)
@@ -1683,7 +1678,6 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 
 	-- Parts, down the tree. Each lands in its own sub-model (kept out of the gun
 	-- model until the end, so lookups on `model` only see the weapon's own points).
-	local modAssets = assetFolder("Mods")
 	local drawn: { [string]: Model } = {}
 	local subModels: { Model } = {}
 	local order: { Model } = {}
@@ -1718,8 +1712,8 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 
 	for _, e in WeaponMods.walk(tree) do
 		local def = WeaponMods.get(e.part.defId)
-		local partAsset = if modAssets then modAssets:FindFirstChild(e.part.defId) else nil
-		local hasArt = partAsset ~= nil and partAsset:IsA("Model")
+		local partAsset = ArtAssets.find("Mods", e.part.defId)
+		local hasArt = partAsset ~= nil
 		local factory = not changed(e.path)
 		local inWeaponArt = factory and not WeaponArt.FACTORY_NOT_IN_ART[e.part.defId]
 		-- A factory part baked into the weapon art (its group is there) isn't
@@ -1733,7 +1727,7 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 			continue
 		end
 		local sub: Model
-		if partAsset ~= nil and partAsset:IsA("Model") then
+		if partAsset ~= nil then
 			sub = partAsset:Clone()
 			prepare(sub)
 			glass(sub)
