@@ -37,7 +37,7 @@ Config.Economy = {
 
 -- Studio-only test helpers. Ignored on live servers.
 Config.Debug = {
-	StudioTestWounds = false, -- wound the player shortly after spawning in a Studio play test
+	StudioTestWounds = true, -- wound the player shortly after spawning in a Studio play test
 	StudioGodMode = true, -- bullets log but do no damage to players in a Studio play test
 	StudioSpawnNpcs = true, -- spawn a few AI near the first player in a Studio play test
 	StudioOutfit = "op_mtp", -- operator preset the player wears in a Studio play test
