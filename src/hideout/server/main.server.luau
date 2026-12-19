@@ -11,7 +11,7 @@ local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local Matchmaker = require(script.Parent.Matchmaker)
 
-local IDS = { "pockets", "backpack", "secure", "stash" }
+local IDS = { "rig", "pockets", "backpack", "secure", "stash" }
 
 local CONTEXT: Inventory.Context = {
 	allowed = {
@@ -22,6 +22,10 @@ local CONTEXT: Inventory.Context = {
 		["slot:primary"] = true,
 		["slot:holster"] = true,
 		["slot:backpack"] = true,
+		["slot:helmet"] = true,
+		["slot:armor"] = true,
+		["slot:rig"] = true,
+		rig = true,
 	},
 }
 
@@ -47,7 +51,7 @@ InventoryRemotes.start({
 	end,
 	quickTargets = function(_player, fromId)
 		if fromId == "stash" then
-			return { "slot:primary", "slot:holster", "slot:backpack", "backpack", "pockets" }
+			return { "slot:primary", "slot:holster", "slot:helmet", "slot:armor", "slot:rig", "slot:backpack", "rig", "pockets", "backpack" }
 		end
 		return { "stash" }
 	end,

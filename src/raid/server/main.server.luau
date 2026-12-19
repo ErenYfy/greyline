@@ -21,7 +21,7 @@ local LootSpawner = require(script.Parent.LootSpawner)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local WorldContainers = require(script.Parent.WorldContainers)
 
-local IDS = { "pockets", "backpack", "secure" }
+local IDS = { "rig", "pockets", "backpack", "secure" }
 local ALLOWED = {
 	pockets = true,
 	backpack = true,
@@ -29,6 +29,10 @@ local ALLOWED = {
 	["slot:primary"] = true,
 	["slot:holster"] = true,
 	["slot:backpack"] = true,
+	["slot:helmet"] = true,
+	["slot:armor"] = true,
+	["slot:rig"] = true,
+	rig = true,
 }
 
 local rng = Random.new()
@@ -203,14 +207,14 @@ InventoryRemotes.start({
 	end,
 	quickTargets = function(player, fromId)
 		if string.sub(fromId, 1, 6) == "world:" then
-			return { "slot:primary", "slot:holster", "slot:backpack", "backpack", "pockets" }
+			return { "slot:primary", "slot:holster", "slot:helmet", "slot:armor", "slot:rig", "slot:backpack", "rig", "pockets", "backpack" }
 		end
 		-- Out of own gear: into the searched container if one is open, else between bags.
 		local open = WorldContainers.openId(player)
 		if open ~= nil then
 			return { `world:{open}` }
 		end
-		return { "backpack", "pockets" }
+		return { "rig", "pockets", "backpack" }
 	end,
 })
 

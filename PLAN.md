@@ -133,6 +133,35 @@ Each phase ends with a pull request with screenshots, merged once checks pass.
 | **7. Squads and matchmaking** | Parties up to 4, queue, 8–16 players per raid, all 6 extracts including key, payment, random and radio. | Friends can raid together in full lobbies. |
 | **8. Hardening and polish** | Anti-cheat review of every remote, load tests, balance pass, bug sweep, onboarding. | Ready for a public test. |
 
+## 13a. Full mechanics checklist (added 2026-12-19)
+
+Eren wants the full depth of the hardcore extraction genre, done our own way. Everything below is folded into the phases. All names, numbers, UI and content stay original.
+
+| Mechanic | Phase |
+|---|---|
+| Per-limb health (7 parts), per-limb bleeds/fractures, limb-targeted treatment, destroyed limbs and surgery | 2 |
+| Weight and encumbrance (overweight slows, kills sprint, drains stamina faster) | 2 |
+| Stamina for legs (sprint, jump) and arms (holding ADS) | 2 |
+| Quick-use slots (keys 4-9 for meds, food, mags), item use timers that can be cancelled | 2 |
+| Hand-loaded mags with mixed rounds, chambered round, check chamber and mag | 2 |
+| Item examine: unknown items show "?" until examined (takes a few seconds) | 2 |
+| Container search time, keys with limited uses, locked doors and stashes | 3 |
+| Crouch (variable height), prone, lean and side-step peeks | 4 |
+| Weapon durability, malfunctions (misfeed, jam) with clear actions, overheating on long bursts | 4 |
+| Bullet drop and travel time, ammo speed, subsonic rounds with suppressors | 4 |
+| Flashlights and lasers, night vision and thermal optics, headsets that boost footsteps | 4 |
+| Grenades (frag, flash, smoke), tinnitus and flash blindness | 4 |
+| Contractor voice lines and friendly-fire rules for squads | 4 / 7 |
+| Day and night raids, weather (rain, fog) that affects sound and sight | 5 |
+| Map boundary dangers (minefields, a sniper zone at the quarantine line) | 5 |
+| Insurance: pay to get uninsured-but-not-looted gear back after a few hours | 6 |
+| Hideout modules (generator, medbay, workbench, water filter, server rack) that craft and give passive income | 6 |
+| Daily and weekly tasks, trader loyalty, barter trades, quest items | 6 |
+| Drifter run: play as an AI drifter on a cooldown with a random kit, with a karma score | 6 |
+| Skills that level from actions and decay; overweight trains Strength, etc. | 6 |
+| Squad-only: shared extract requirement, friendly-fire penalties | 7 |
+| Anti-cheat on every remote, speed and teleport checks, loot duplication checks | 8 |
+
 ## 14. What I need from you
 
 - Approve or change this plan and the map layout.
