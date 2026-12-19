@@ -1,0 +1,80 @@
+{
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Grip_Poly": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  },
+  "BoltHandle": {
+    "BaseColor": "textures_pbr/Ridge_BaseColor.png",
+    "Normal": "textures_pbr/Ridge_Normal.png",
+    "Roughness": "textures_pbr/Ridge_Roughness.png",
+    "Metalness": "textures_pbr/Ridge_Metalness.png"
+  }
+}

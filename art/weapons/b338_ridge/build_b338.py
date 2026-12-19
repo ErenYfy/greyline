@@ -118,82 +118,7 @@ R = finish('Rubber', (.018,.020,.022), 0,.86)
 
 
 import numpy as np
-import subprocess
-
 Ink = finish('Inlay',(.04,.04,.04),.45,.54)
-
-def textures():
-    folder=D/'textures'
-    folder.mkdir(exist_ok=True)
-    # Rasterize the die artwork with Windows' installed fonts.
-    script=r"""
-Add-Type -AssemblyName System.Drawing
-$b=[Drawing.Bitmap]::new(1024,1024)
-$g=[Drawing.Graphics]::FromImage($b)
-$g.Clear([Drawing.Color]::Black)
-$g.TextRenderingHint='AntiAliasGridFit'
-function Lettering($word,$row,$size,$center,$brush=[Drawing.Brushes]::White){
-    $font=[Drawing.Font]::new('Arial',$size,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
-    $width=$g.MeasureString($word,$font).Width
-    $g.DrawString($word,$font,$brush,($center-$width/2),($row*128+64-$font.GetHeight($g)/2))
-}
-Lettering 'HALBERG & NESS   /   B-338 RIDGE' 0 49 568
-Lettering 'SN   HN-338-04762' 1 77 512
-$g.ScaleTransform(2,1)
-Lettering '.338 MAG' 2 89 256
-$g.ResetTransform()
-foreach($r in 3,4){
-    $g.ScaleTransform(3,1)
-    Lettering 'S' $r 85 $(if($r -eq 3){49}else{292})
-    Lettering 'F' $r 85 $(if($r -eq 3){292}else{49}) ([Drawing.Brushes]::Red)
-    $g.ResetTransform()
-}
-foreach($r in 0,5){
-    $g.ResetTransform()
-    if($r -eq 5){$g.ScaleTransform(8,1)}
-    $pen=[Drawing.Pen]::new([Drawing.Color]::White,10)
-    $y=$r*128+64
-    $g.DrawLines($pen,[Drawing.Point[]]@([Drawing.Point]::new(16,($y+32)),[Drawing.Point]::new(51,($y-33)),[Drawing.Point]::new(88,($y+32)),[Drawing.Point]::new(16,($y+32))))
-    $g.DrawLines($pen,[Drawing.Point[]]@([Drawing.Point]::new(53,$y),[Drawing.Point]::new(79,($y-33)),[Drawing.Point]::new(112,($y+32)),[Drawing.Point]::new(89,($y+32))))
-}
-$b.Save((Join-Path $PWD 'die.png'),[Drawing.Imaging.ImageFormat]::Png)
-"""
-    subprocess.run(['powershell.exe','-NoProfile','-Command',script],cwd=D,check=True)
-    mask=bpy.data.images.load(str(D/'die.png'))
-    lettering=np.array(mask.pixels[:]).reshape(1024,1024,4)[:,:,:3]
-    bpy.data.images.remove(mask)
-    (D/'die.png').unlink()
-    rng=np.random.default_rng(338)
-    y,x=np.indices((1024,1024))
-    # Tile the base finishes in world space. A separate die sheet preserves small type.
-    for mat,color,grain in [(A,[51,58,65],3),(S,[81,87,92],5),(P,[64,68,67],6),
-                            (R,[35,37,39],5),(Ink,[48,54,60],3)]:
-        noise=rng.normal(0,grain,x.shape)
-        if mat in (A,S):
-            noise+=rng.normal(0,2,(1024,1))
-            for _ in range(320):
-                u,v=rng.integers(0,1024,2)
-                noise[v,u:u+rng.integers(3,54)]+=rng.uniform(6,35)
-        if mat==R:
-            radius=np.hypot((x+y//12%2*6)%12-6,y%12-6)
-            noise+=np.where(radius<5,(y%12-6)*4+6,-4)
-        rgb=color+noise[:,:,None]
-        if mat==Ink:
-            rgb+=lettering*[145,144,141]-np.roll(lettering,2,axis=0)*27
-            rgb[:200]+=rng.uniform(8,44,(200,1024,1))
-        pixels=np.ones((1024,1024,4),dtype=np.float32)
-        pixels[:,:,:3]=np.clip(rgb/255,0,1)
-        img=bpy.data.images.new(mat.name,1024,1024,alpha=False)
-        img.pixels.foreach_set(pixels.ravel())
-        img.filepath_raw=str(folder/(mat.name+'.png'))
-        img.file_format='PNG'
-        img.save()
-        node=mat.node_tree.nodes.new('ShaderNodeTexImage')
-        node.image=bpy.data.images.load(img.filepath_raw)
-        mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
-textures()
-
-
 def pin(x,z,w,r):
     # Turned seat, bright rim and recessed drive
     for d in (-1,1):
@@ -438,108 +363,343 @@ for i in (5,10,15):
 group('BoltHandle',(-24,0,54))
 
 bpy.ops.object.select_all(action='SELECT')
+bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38),keep_sharp_edges=False)
+counts={}
 for obj in models:
     me=obj.data
-    uv=me.uv_layers[0] if len(me.uv_layers) else me.uv_layers.new()
-    uv.active_render=True
-    me.materials.append(Ink) if Ink.name not in me.materials else None
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    bm=bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    counts[obj.name]=len(me.polygons)
+assert sum(counts.values())==16760,counts
+
+import struct, zlib
+atlas=bpy.data.images.load(str(D/'textures'/'Inlay.png'))
+original=np.empty((1024,1024,4),np.float32)
+atlas.pixels.foreach_get(original.ravel())
+out=D/'textures_pbr'
+out.mkdir(exist_ok=True)
+
+def png(path, data):
+    # Blender pixels have their origin at bottom left. Encode data maps linearly.
+    def chunk(tag, payload):
+        return struct.pack('>I',len(payload))+tag+payload+struct.pack('>I',zlib.crc32(tag+payload))
+    pixels=np.rint(np.clip(data,0,1)*255).astype('uint8')
+    rows=b''.join(b'\0'+row.tobytes() for row in pixels[::-1])
+    header=struct.pack('>IIBBBBB',1024,1024,8,2 if pixels.ndim==3 else 0,0,0,0)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b''))
+
+# Project connected planar triangles together. Keep separate shells distinct,
+# including coincident hardware. The entire padded rectangle belongs to one chart.
+def charts(obj,slivers):
+    me=obj.data
+    me.uv_layers.new(name='Atlas')
+    edges={}
+    for f in me.polygons:
+        for e in f.edge_keys:
+            edges.setdefault(e,[]).append(f.index)
+    # Original bevels contain coincident vertices and sub-micron slivers.
+    # Preserve their geometry and give each its own small UV triangle.
+    seen=set()
+    for f in me.polygons:
+        longest=max((me.vertices[i].co-me.vertices[j].co).length for i,j in f.edge_keys)
+        if f.area<max(1e-14,longest*1e-7):
+            slivers.append((obj,f))
+            seen.add(f.index)
     for face in me.polygons:
-        mat=me.materials[face.material_index]
-        if mat==Ink:
+        if face.index in seen:
             continue
-        # Thin, angled machining facets sample a scuffed strip on the die sheet.
-        if mat in (A,S) and len(face.vertices)==4 and max(map(abs,face.normal))<.94:
-            pts=[me.vertices[i].co for i in face.vertices]
-            edges=[(pts[j]-pts[j-1]).length for j in range(4)]
-            if min(edges)<.003 and max(edges)>.011 and abs(face.normal.x)>.15:
-                face.material_index=me.materials.find(Ink.name)
-                for l in face.loop_indices:
-                    p=me.vertices[me.loops[l].vertex_index].co
-                    uv.data[l].uv=(sum(p)*6,.10+p.z*.3)
-                continue
-        axis=max(range(3),key=lambda j:abs(face.normal[j]))
-        i,j=[k for k in range(3) if k!=axis]
-        scale=9 if mat==R else 4
-        for l in face.loop_indices:
-            p=me.vertices[me.loops[l].vertex_index].co
-            uv.data[l].uv=(p[i]*scale,p[j]*scale)
-bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38),keep_sharp_edges=False)
-counts = {}
-for o in models:
-    o.data.calc_loop_triangles()
-    counts[o.name]=len(o.data.loop_triangles)
-assert sum(counts.values()) < 18000, counts
-assert all(o.data.uv_layers for o in models)
-print('Triangles',counts,sum(counts.values()),flush=True)
+        n=face.normal.copy()
+        assert n.length>.99,(obj.name,face.index)
+        group=[face.index]
+        seen.add(face.index)
+        for i in group:
+            for e in me.polygons[i].edge_keys:
+                for j in edges[e]:
+                    if j not in seen and (me.polygons[j].normal-n).length<.0002:
+                        seen.add(j)
+                        group.append(j)
+        faces=[me.polygons[i] for i in group]
+        verts={k:(me.vertices[k].co+obj.location)*1000 for f in faces for k in f.vertices}
+        u=Vector((0,0,1)).cross(n)
+        if u.length<.01:
+            u=Vector((0,1,0)).cross(n)
+        u.normalize()
+        v=n.cross(u)
+        def project():
+            return np.array([(p.dot(u),p.dot(v)) for p in verts.values()])
+        xy=project()
+        if np.ptp(xy[:,1])>np.ptp(xy[:,0]):
+            u,v=v,-u
+            xy=project()
+        low=xy.min(axis=0)
+        size=xy.max(axis=0)-low
+        p=next(iter(verts.values()))
+        origin=n*n.dot(p)+u*low[0]+v*low[1]
+        stamp=me.materials[face.material_index]==Ink
+        border=[e for f in faces for e in f.edge_keys
+                if any(j not in group and n.dot(me.polygons[j].normal)<.91 for j in edges[e])]
+        yield (obj,faces,dict(zip(verts,xy-low)),origin,u,v,size,stamp,border)
 
-def write_rig():
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    evaluated = [obj.evaluated_get(depsgraph) for obj in models]
-    low, high = bounds(obj.matrix_world @ v.co for obj in evaluated for v in obj.data.vertices)
-    points_mm = {
-        'MagWell': (87.5,0,-13),
-        'Port': (68,-20,58),
-        'RearAperture': rear,
-        'FrontPost': front,
-        'Muzzle': muzzle,
-        'PistolGrip': (palm_lo + palm_hi) / 2,
-        'Handguard': (web_x(bottom_slots, .60), 0, shell_lo.z),
-        'Trigger': trigger,
-        'Mount_optic': min(rail_tops, key=lambda p: abs(p[0])),
-        'Mount_muzzle': muzzle_mount,
-        'Mount_grip': (web_x(bottom_slots, .75), 0, shell_lo.z),
-        'Mount_stock': stock_mount,
-        'Mount_handguard': handguard_mount,
-        'Mount_tactical': (web_x(side_slots, .75), shell_lo.y, handguard_mount.z),
-    }
+def pack(charts,limit):
+    # Sort shelves by height, rotating long strips horizontally.
+    for density in np.arange(1.4,.3,-.05):
+        rects=[]
+        for chart in charts:
+            obj,faces,coords,origin,u,v,size,stamp,border=chart
+            scale=5.6 if stamp else density
+            if not stamp and obj.name=='Receiver' and abs(u.cross(v).y)>.85:
+                scale*=1.24
+            w,h=np.ceil(size*scale).astype(int)+2
+            rects.append((w,h,scale,chart))
+        sky=np.zeros(1024,int)
+        packed=[]
+        for w,h,scale,chart in sorted(rects,key=lambda r:(-r[1],-r[0])):
+            if w>1024:
+                break
+            # Leftmost run on the lowest available level.
+            y=sky.min()
+            while y+h<=limit:
+                gaps=np.flatnonzero(np.diff(np.r_[False,sky<=y,False]))
+                fits=np.flatnonzero(gaps[1::2]-gaps[::2]>=w)
+                if fits.size:
+                    x=gaps[2*fits[0]]
+                    break
+                y=sky[sky>y].min()
+            else:
+                break
+            packed.append((x,y,w,h,scale,chart))
+            sky[x:x+w]=y+h
+        else:
+            print('Charts',len(packed),'px/mm',density,flush=True)
+            return packed
+    raise ValueError('Atlas overflow')
 
-    def rounded(coords):
-        return [round(c, 4) or 0.0 for c in coords]
+def bake(name):
+    shape=(1024,1024)
+    band=np.zeros(shape,int)
+    ink,contact,dust,soot,oil,cycle=np.zeros((6,*shape),dtype='f')
+    def sat(a):
+        return np.clip(a,0,1)
+    src=sat((original[::-1,:,0]-.21)/.52)
 
-    points = {name: rounded(c * MM for c in xyz) for name, xyz in points_mm.items()}
-    rig = {
-        'units': 'meters',
-        'axes': {'forward': '+X', 'up': '+Z', 'left': '+Y'},
-        'fbx_studs_per_meter': STUDS_PER_METER,
-        'bboxMin': list(low), 'bboxMax': list(high),
-        'bbox_min': list(low), 'bbox_max': list(high),
-        'groups': {'Stock_Poly':'stock','Muzzle':'muzzleDevice'},
-        'points': points,
-        'notes': ['RearAperture and FrontPost are virtual scope references 40 mm above the rail. Mount_handguard marks the integral forend tip.'],
-    }
-    (D/'rig.json').write_text(json.dumps(rig, indent=2) + '\n', encoding='utf8')
-    for name, point in points.items():
-        print(name, point, flush=True)
+    slivers=[]
+    surfaces=[c for o in models for c in charts(o,slivers)]
+    limit=1024-3*math.ceil(len(slivers)/341)
+    for index,(obj,f) in enumerate(slivers):
+        me=obj.data
+        x0,y0=index%341*3,limit+index//341*3
+        band[y0:y0+3,x0:x0+3]=[A,S,P,R,Ink].index(me.materials[f.material_index])
+        for k,(i,j) in zip(f.loop_indices,[(1,1),(2,1),(1,2)]):
+            me.uv_layers.active.data[k].uv=((x0+i)/1024,(y0+j)/1024)
+    for left,bottom,w,h,scale,chart in pack(surfaces,limit):
+        obj,faces,coords,origin,u,v,size,stamp,border=chart
+        me=obj.data
+        uv=me.uv_layers.active.data
+        pad=(np.array([w,h])-size*scale)/2
+        for f in faces:
+            for k in f.loop_indices:
+                uv[k].uv=(coords[me.loops[k].vertex_index]*scale+pad+[left,bottom])/1024
+        sl=np.s_[bottom:bottom+h,left:left+w]
+        material=[A,S,P,R,Ink].index(me.materials[faces[0].material_index])
+        a=(np.arange(w)[None,:]+.5-pad[0])/scale
+        b=(np.arange(h)[:,None]+.5-pad[1])/scale
+        X,Y,Z=[origin[i]+a*u[i]+b*v[i] for i in range(3)]
+        part=obj.name
+        # Paint, nitride, nylon, rubber, polished steel, barrel, anodising.
+        kind=material
+        if part=='Receiver':
+            if material==0 and 41<Z.mean() and -40<X.mean()<165:
+                kind=6 if Z.mean()>74 else 1
+            if material==2 and X.mean()>30:
+                kind=0
+            if X.mean()>190:
+                inside=np.maximum(abs(Y),abs(Z-54))
+                dust[sl]=sat((25-inside)/4)*.85+.45*sat(1-abs(Z-43)/3)
+                oil[sl]=sat(1-abs(X-304)/99)
+            else:
+                dust[sl]=.6*sat(1-abs(Z-42)/3)+.55*sat(1-abs(Z-79)/2)
+                for cx,cz in [(-57,25),(-11,19),(25,21),(155,25),(169,32),(184,32)]:
+                    dust[sl]+=.85*sat(1-abs(np.hypot(X-cx,Z-cz)-4.5)/3)
+            soot[sl]=(Y<0)*sat(1-np.hypot(np.maximum(abs(X-68)-43,0),Z-54)/20)
+        elif part=='Stock_Poly':
+            if material==2 and Z.mean()>51 and X.mean()>-320:
+                kind=0
+                oil[sl]=sat(1-abs(X+242)/80)
+            dust[sl]=.65*sat(1-abs(Z-51)/6)
+        elif part=='Barrel':
+            kind=5
+        elif part=='Muzzle':
+            kind=5
+            soot[sl]=sat((X-788)/35+.55*sat((19-abs(Y))/7))
+        elif part=='Bolt':
+            kind=4 if X.mean()>-36 and material==1 else 1
+            cycle[sl]=np.sin(74*np.arctan2(Y,Z-54)+.016*X)+.6*np.sin(29*Z+.05*X)
+            soot[sl]=.8*sat((X-85)/38)+.33*sat(1-abs(X-18)/13)
+        elif part=='BoltHandle':
+            kind=1 if material==0 else material
+            oil[sl]=sat((-Y-28)/25)
+        elif part=='Grip_Poly':
+            oil[sl]=sat(1-abs(Z+48)/60)
+        elif part.startswith('Sight'):
+            kind=6
+        elif part=='Magazine':
+            dust[sl]=.68*sat(1-abs(Z+65)/4)
+            if material==0:
+                kind=6
+        else:
+            kind=1
+            oil[sl]=.65
+        if stamp:
+            cx,cz,W,H,row,kind=min([(87.5,6,72,12,0,0),(89,27,51,9,1,0),
+                (152,54,21,8,2,1),(-41,31,32,13,3+int(Y.mean()>0),0),
+                (85,-37,15,14,5,2)],key=lambda r:abs(r[0]-X.mean())+abs(r[1]-Z.mean()))
+            i=(.5-np.sign(Y)*(X-cx)/W*.98)*1024-.5
+            j=row*128+63.5-(Z-cz)*124/H
+            i,j=i.clip(0,1022),j.clip(row*128,row*128+126)
+            l,t=i.astype(int),j.astype(int)
+            dx,dy=i-l,j-t
+            ink[sl]=(1-dy)*((1-dx)*src[t,l]+dx*src[t,l+1])+dy*((1-dx)*src[t+1,l]+dx*src[t+1,l+1])
+        band[sl]=kind
+        if not stamp and part!='Barrel':
 
-write_rig()
+            dist=np.full((h,w),1000.)
+            for i,j in border:
+                x0,y0=coords[i]
+                dx,dy=coords[j]-coords[i]
+                q=sat(((a-x0)*dx+(b-y0)*dy)/max(dx*dx+dy*dy,1e-12))
+                dist=np.minimum(dist,np.hypot(a-x0-q*dx,b-y0-q*dy))
+            pressure=[.80,.52,.57,.32,.18,.38,.72][kind]
+            if part=='Receiver':
+                pressure=np.where(Z<0,1.08,pressure)
+            if part=='BoltHandle':
+                pressure=.93 if kind==1 else .45
+            contact[sl]=pressure*sat(1-dist/2.1)
+    rng=np.random.default_rng(338)
+    def noise(step):
+        y,x=np.indices(shape)/step
+        r=rng.standard_normal((1024//step+2,)*2)
+        i,j=x.astype(int),y.astype(int)
+        x,y=x-i,y-j
+        return (1-y)*((1-x)*r[j,i]+x*r[j,i+1])+y*((1-x)*r[j+1,i]+x*r[j+1,i+1])
+    grain,chip,patch,bloom=[noise(s) for s in (1,3,9,29)]
+    def palette(values):
+        return np.array(values,dtype=float)[band]
+    color=palette([[74,82,69],[35,37,40],[43,45,46],[31,32,33],[188,192,194],[30,32,34],[39,40,43]])
+    rough=palette([.59,.38,.62,.77,.24,.56,.47])
+    metal=palette([.07,.72,0,0,.98,.69,.65])
+    wear=sat((contact*(1+.69*patch+.48*chip+.34*grain)-.66)*3.3)
+    poly=(band==2)|(band==3)
+    grime=sat(dust*(.54+.28*chip+.21*grain))
+    carbon=sat(soot*(.84+.13*bloom+.18*chip+.08*grain))
+    def blend(base,layer,mask):
+        if base.ndim==3:
+            mask=mask[:,:,None]
+        return base+(layer-base)*mask
+    color+=((2+poly*2)*grain+2*patch+3*bloom+cycle*14-oil*4)[:,:,None]
+    color=blend(color,palette([[191,193,189],[150,152,152],[91,92,91],[66,67,65],[211,213,215],[108,109,108],[177,180,181]]),wear)
+    color=blend(blend(color,[111,98,79],grime),[23,19,16],carbon)
+    color=blend(color,[180,181,173],ink)
+    metal=blend(metal,(~poly)*.93,wear)*(1-grime)*(1-carbon)*(1-ink)
+    rough=sat(rough+.029*grain+.028*patch+.032*bloom-.12*oil-.12*wear+.23*grime+.24*carbon+.04*cycle)
+    height=grain*palette([.045,.012,.06,.085,.008,.025,.02])+.014*chip-.31*ink-.095*wear+.022*cycle
+    dy,dx=np.gradient(height)
+    normal=np.stack([-dx,-dy,np.ones(shape)],axis=-1)
+    normal=.5+.5*normal/np.linalg.norm(normal,axis=-1,keepdims=True)
+    maps={}
+    for key,data in dict(BaseColor=color/255,Normal=normal,Roughness=rough,Metalness=metal).items():
+        path=out/f'{name}_{key}.png'
+        png(path,data)
+        maps[key]=path.relative_to(D).as_posix()
+    return maps
+
+def material(name):
+    maps=bake(name)
+    m=bpy.data.materials.new(name)
+    m.use_nodes=True
+    nodes=m.node_tree.nodes
+    link=m.node_tree.links.new
+    bs=nodes.get('Principled BSDF')
+    for index,(key,file) in enumerate(maps.items()):
+        node=nodes.new('ShaderNodeTexImage')
+        node.location=(-690,480-index*320)
+        node.image=bpy.data.images.load(str(D/file))
+        if key!='BaseColor':
+            node.image.colorspace_settings.name='Non-Color'
+        if key=='Normal':
+            normal=nodes.new('ShaderNodeNormalMap')
+            normal.location=(-340,-180)
+            link(node.outputs['Color'],normal.inputs['Color'])
+            node=normal
+        socket={'BaseColor':'Base Color','Metalness':'Metallic'}.get(key,key)
+        link(node.outputs[0],bs.inputs[socket])
+    return m,maps
+main=material('Ridge')
+manifest={}
+for obj in models:
+    mat,manifest[obj.name]=main
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+(D/'pbr.json').write_text(json.dumps(manifest,indent=2)+'\n')
+
+bpy.ops.object.select_all(action='SELECT')
+assert sum(counts.values())<18000 and len(models)<=20,counts
 bpy.ops.export_scene.fbx(filepath=str(D/'b338_ridge.fbx'),use_selection=True,
     global_scale=STUDS_PER_METER,apply_unit_scale=False,bake_space_transform=True,
-    path_mode='RELATIVE',embed_textures=False,axis_forward='-Z',axis_up='Y',use_triangles=True,bake_anim=False,add_leaf_bones=False)
+    axis_forward='-Z',axis_up='Y',use_triangles=True,path_mode='COPY',embed_textures=True,bake_anim=False,add_leaf_bones=False)
 
-# Check the actual serialized geometry in a separate collection of imported meshes.
+# Check the actual serialized geometry with the Blender FBX importer.
+origins={o.name:o.location.copy() for o in models}
+bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.wm.fbx_import(filepath=str(D/'b338_ridge.fbx'),global_scale=1/STUDS_PER_METER)
-copies=list(bpy.context.selected_objects)
-lo,hi=bounds(o.matrix_world @ v.co for o in copies for v in o.data.vertices)
-print('Export bounds',lo,hi,flush=True)
-rig=json.loads((D/'rig.json').read_text())
-for p,key,legacy in [(lo,'bboxMin','bbox_min'),(hi,'bboxMax','bbox_max')]:
-    assert (Vector(rig[key])-p).length<1e-6
-    rig[key]=rig[legacy]=list(p)
-for o in copies:
+
+check=list(bpy.context.selected_objects)
+assert len(check)==len(counts)
+# Separate triangles on at least one edge normal, allowing shared boundaries.
+cells={}
+for o in check:
     name=o.name.split('.')[0]
+    print('check',name,list(o.location),len(o.data.polygons),flush=True)
     assert len(o.data.polygons)==counts[name] and len(o.data.uv_layers)==1
-    assert (o.location-bpy.data.objects[name].location).length<1e-6
-    bpy.data.objects.remove(o,do_unlink=True)
-assert len(copies)==len(models)
-(D/'rig.json').write_text(json.dumps(rig,indent=2)+'\n')
-for mat in (A,S,P,R,Ink):
-    nodes=mat.node_tree.nodes
-    coords=nodes.new('ShaderNodeUVMap')
-    coords.uv_map='UVMap'
-    mat.node_tree.links.new(coords.outputs[0],nodes.get('Image Texture').inputs[0])
-scene.render.engine='BLENDER_EEVEE'
-scene.render.resolution_x=3200
-scene.render.resolution_y=1140
+    assert (o.location-origins[name]).length<1e-6
+    uv=o.data.uv_layers.active.data
+    for face in o.data.polygons:
+        a,b,c=(uv[k].uv for k in face.loop_indices)
+        assert (b-a).cross(c-a)>0,(name,face.index)
+        triangle=tuple(tuple(p) for p in (a,b,c))
+        def bins(axis):
+            values=[int(p[axis]*128) for p in triangle]
+            assert min(values)>=0 and max(values)<128
+            return range(min(values),max(values)+1)
+        nearby=set()
+        for i in bins(0):
+            for j in bins(1):
+                cell=cells.setdefault((i,j),[])
+                nearby.update(cell)
+                cell.append(triangle)
+        def separate(t,q):
+            for (x,y),(xx,yy) in zip(t,t[1:]+t[:1]):
+                if all((xx-x)*(v-y)<=(yy-y)*(u-x) for u,v in q):
+                    return True
+            return False
+        for other in nearby:
+            assert separate(triangle,other) or separate(other,triangle),(name,face.index,triangle,other)
+lo,hi=bounds(o.matrix_world@v.co for o in check for v in o.data.vertices)
+print('readback',lo,hi,flush=True)
+rig=json.loads((D/'rig.json').read_text())
+for key,old,value in [('bboxMin','bbox_min',lo),('bboxMax','bbox_max',hi)]:
+    assert rig[key]==rig[old]==list(value),(key,rig[key],list(value))
+bpy.ops.object.delete()
+scene.render.engine='CYCLES'
+scene.cycles.samples=8
+scene.cycles.use_denoising=True
+scene.render.resolution_x=1800
+scene.render.resolution_y=790
 scene.render.resolution_percentage=100
 scene.eevee.taa_render_samples=16
 scene.world=bpy.data.worlds.new('Studio')
@@ -551,7 +711,7 @@ scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 def aim(o,p):
     o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
-for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45),19,.55)]:
+for pos,power,size in [((.2,-.55,.8),10,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45),10,.55)]:
     bpy.ops.object.light_add(type='AREA',location=pos)
     light=bpy.context.object
     light.data.energy=power
@@ -559,24 +719,20 @@ for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45)
     aim(light,(.05,0,0))
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
-for view,pos in [('right',(0,-2,0)),('left',(0,2,0)),('34',(.84,-.86,.24)),('top',(0,0,2))]:
-    center=Vector((.45 if view=='34' else .25,0,.043 if view=='34' else (.04 if view=='top' else -.008)))
+reviews=D/'previews_pbr'
+reviews.mkdir(exist_ok=True)
+for view,pos,center,width in [
+    ('fp_view',(-.406,-.145,.128),(.012,0,.053),.93),
+    ('closeup',(0,2,0),(.047,0,.024),.285),
+    ('preview_left',(0,2,0),(.25,0,-.01),1.35),
+    ('preview_34',(.84,-1.45,.49),(.35,0,.045),.93)]:
+    center=Vector(center)
     cam.location=center+Vector(pos)
     aim(cam,center)
-    cam.data.type='PERSP' if view=='34' else 'ORTHO'
-    cam.data.ortho_scale=1.39
-    cam.data.lens=38
-    scene.render.filepath=str(D/('preview_'+view+'.png'))
+    cam.data.type='PERSP' if view in {'preview_34','fp_view'} else 'ORTHO'
+    cam.data.ortho_scale=width
+    cam.data.clip_start=.01
+    cam.data.lens=43 if view=="fp_view" else 55
+    scene.render.resolution_y=990 if view=='closeup' else (1012 if view=='fp_view' else 790)
+    scene.render.filepath=str(reviews/(view+'.png'))
     bpy.ops.render.render(write_still=True)
-    if view=='right':
-        (D/'preview_side.png').write_bytes((D/'preview_right.png').read_bytes())
-
-
-readme = D/'README.md'
-doc = readme.read_text(encoding='utf8')
-table = ''.join(f'| {name} | {n:,} |\n' for name,n in counts.items())
-table += f'| **Total** | **{sum(counts.values()):,}** |'
-readme.write_text(doc.split('| --- | ---: |')[0]+'| --- | ---: |\n' + table +
-                  doc[doc.index('\n',doc.index('| **Total**')):], encoding='utf8')
-
-
