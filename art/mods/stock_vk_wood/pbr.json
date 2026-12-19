@@ -1,0 +1,8 @@
+{
+  "Stock_Wood": {
+    "BaseColor": "textures_pbr/Stock_BaseColor.png",
+    "Normal": "textures_pbr/Stock_Normal.png",
+    "Roughness": "textures_pbr/Stock_Roughness.png",
+    "Metalness": "textures_pbr/Stock_Metalness.png"
+  }
+}

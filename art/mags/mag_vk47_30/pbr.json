@@ -1,0 +1,8 @@
+{
+  "Magazine": {
+    "BaseColor": "textures_pbr/Mag30_BaseColor.png",
+    "Normal": "textures_pbr/Mag30_Normal.png",
+    "Roughness": "textures_pbr/Mag30_Roughness.png",
+    "Metalness": "textures_pbr/Mag30_Metalness.png"
+  }
+}

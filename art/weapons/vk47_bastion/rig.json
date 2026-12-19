@@ -1,0 +1,99 @@
+{
+  "units": "meters",
+  "axes": {
+    "forward": "+X",
+    "up": "+Z",
+    "left": "+Y"
+  },
+  "fbx_studs_per_meter": 3.57,
+  "bboxMin": [
+    -0.3700000047683716,
+    -0.05340287834405899,
+    -0.28300002217292786
+  ],
+  "bboxMax": [
+    0.5093709230422974,
+    0.03160000219941139,
+    0.05400000140070915
+  ],
+  "points": {
+    "Muzzle": [
+      0.501,
+      0.0,
+      0.0
+    ],
+    "PistolGrip": [
+      -0.065,
+      0.0,
+      -0.098
+    ],
+    "Handguard": [
+      0.235,
+      0.0,
+      -0.029
+    ],
+    "Trigger": [
+      0.002,
+      0.0,
+      -0.055
+    ],
+    "RearAperture": [
+      0.094,
+      0.0,
+      0.043
+    ],
+    "FrontPost": [
+      0.436,
+      0.0,
+      0.043
+    ],
+    "Mount_dustcover": [
+      0.0,
+      0.0,
+      0.007
+    ],
+    "Mount_mount": [
+      -0.052,
+      0.024,
+      -0.02
+    ],
+    "Mount_muzzle": [
+      0.46,
+      0.0,
+      0.0
+    ],
+    "Mount_gastube": [
+      0.16,
+      0.0,
+      0.024
+    ],
+    "Mount_handguard": [
+      0.12,
+      0.0,
+      0.0
+    ],
+    "Mount_pistolgrip": [
+      -0.042,
+      0.0,
+      -0.043
+    ],
+    "Mount_stock": [
+      -0.12,
+      0.0,
+      -0.023
+    ],
+    "MagWell": [
+      0.078,
+      0.0,
+      -0.043
+    ]
+  },
+  "groups": {
+    "DustCover": "dustcover",
+    "GasTube_Poly": "gastube",
+    "Handguard_Wood": "handguard",
+    "Grip_Poly": "pistolgrip",
+    "Stock_Wood": "stock",
+    "Muzzle": "muzzleDevice"
+  }
+}
