@@ -16,6 +16,7 @@ local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponAnim = require(ReplicatedStorage.Shared.WeaponAnim)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
+local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Audio = require(script.Parent.Audio)
@@ -99,6 +100,8 @@ local sprintBlend = 0
 -- Springs for the pose transitions (overshoot and settle; stiffness from the
 -- gun's inertia): sprint in / out, landing dip, ADS settle.
 local sprintSpring = WeaponAnim.spring(3.2, 0.55)
+-- Heavy guns ride low while moving (WeaponHold low carry).
+local carrySpring = WeaponAnim.spring(2.4, 0.7)
 local landSpring = WeaponAnim.spring(5, 0.45)
 local adsSpring = WeaponAnim.spring(5, 0.4)
 local wantAimBefore = false
@@ -734,6 +737,19 @@ function WeaponController.start()
 					math.rad(10) * sprintBlend,
 					math.rad(40) * sprintBlend
 				)
+			-- Heavy guns (LMGs) ride low while walking: optic top near 75% of
+			-- the screen height, muzzle dipped. Slower to settle with weight.
+			local carryTarget = WeaponHold.carryTarget(
+				vm.hold,
+				moving,
+				sprinting,
+				aimProgress,
+				state.reloading or busyHands or Viewmodel.isLowered()
+			)
+			carrySpring.freq = 2.4 / inertia
+			local carryBlend = WeaponAnim.springStep(carrySpring, carryTarget, dt)
+			-- Faded out by the aim blend so the sight is always centred in ADS.
+			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(carryBlend * (1 - aimBlend)))
 			-- Near a wall: pull back to a low ready instead of poking through it.
 			local blockedNow = character ~= nil and muzzleBlocked(camera.CFrame, vm.gun.length, character)
 			wallBlend = GunFeel.approach(wallBlend, if blockedNow then 1 else 0, dt, 0.2)
@@ -754,7 +770,15 @@ function WeaponController.start()
 				)
 			local base = vm.hip:Lerp(vm.ads, aimBlend) * landPose
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
-			local handleLocal = base * sprintPose * reloadPose * wallPose * fixPose * bob * sway * kick
+			local handleLocal = base
+				* carryPose
+				* sprintPose
+				* reloadPose
+				* wallPose
+				* fixPose
+				* bob
+				* sway
+				* kick
 			-- The whole camera zooms when aiming a scope; the gun is pushed out by
 			-- the same factor so it keeps its size on screen and stays in view,
 			-- scope body and all (only the world beyond is magnified).

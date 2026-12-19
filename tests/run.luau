@@ -31,6 +31,7 @@ local specs = {
 	Validate = require("./Validate.spec"),
 	WeaponAnim = require("./WeaponAnim.spec"),
 	WeaponCondition = require("./WeaponCondition.spec"),
+	WeaponHold = require("./WeaponHold.spec"),
 	WeaponMods = require("./WeaponMods.spec"),
 	Weapons = require("./Weapons.spec"),
 	Weight = require("./Weight.spec"),
