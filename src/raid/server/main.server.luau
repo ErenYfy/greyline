@@ -19,6 +19,7 @@ local ItemUse = require(ServerScriptService.Common.ItemUse)
 local AssetRig = require(ServerScriptService.Common.AssetRig)
 local MagLoading = require(ServerScriptService.Common.MagLoading)
 local ModOps = require(ServerScriptService.Common.ModOps)
+local Operator = require(ServerScriptService.Common.Operator)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local Combat = require(script.Parent.Combat)
@@ -146,7 +147,8 @@ local function spawnCharacter(player: Player)
 	if state == nil then
 		return
 	end
-	player:LoadCharacter()
+	-- Everyone plays the same plain operator, never their Roblox avatar.
+	player:LoadCharacterWithHumanoidDescription(Operator.description(nil))
 	local character = player.Character
 	if character == nil then
 		return

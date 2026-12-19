@@ -1,6 +1,6 @@
 --!strict
 -- First-person weapon: the gun (GunModel: art asset or procedural stand-in,
--- with mods) plus the player's own R15 arms (slimmed, wearing their shirt)
+-- with mods) plus the operator character's R15 arms (slimmed, jacket colour)
 -- that reach for the grips with two-bone IK.
 -- WeaponController decides where the gun sits (camera space) every frame; this
 -- module poses every part in one BulkMoveTo call.

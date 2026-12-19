@@ -24,10 +24,10 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	if model:FindFirstChild("Handle") ~= nil then
 		return -- already rigged by hand
 	end
-	local rear = model:FindFirstChild(rig.rearPart, true)
-	local front = model:FindFirstChild(rig.frontPart, true)
+	local rear = model:FindFirstChild("Receiver", true)
+	local front = model:FindFirstChild("Muzzle", true)
 	if rear == nil or front == nil or not rear:IsA("BasePart") or not front:IsA("BasePart") then
-		warn(`[AssetRig] {model.Name}: missing {rig.rearPart} or {rig.frontPart}`)
+		warn(`[AssetRig] {model.Name}: missing Receiver or Muzzle`)
 		return
 	end
 	for _, d in model:GetDescendants() do
@@ -37,17 +37,17 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
-			look(d, rig.looks[d.Name] or rig.defaultLook)
+			look(d, WeaponArt.LOOKS[d.Name] or WeaponArt.DEFAULT_LOOK)
 		end
 	end
 
+	-- Real size: the longest side of the import is the gun's length.
 	local _, size0 = model:GetBoundingBox()
 	local longest = math.max(size0.X, size0.Y, size0.Z)
 	if longest > 0 then
-		model:ScaleTo(model:GetScale() * rig.length / longest)
+		model:ScaleTo(model:GetScale() * WeaponArt.length(rig) / longest)
 	end
-	local box, size = model:GetBoundingBox()
-	local length = math.max(size.X, size.Y, size.Z)
+	local box = model:GetBoundingBox()
 	local flat = front.Position - rear.Position
 	local forward = Vector3.new(flat.X, 0, flat.Z)
 	if forward.Magnitude < 1e-3 then
@@ -56,10 +56,12 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	forward = forward.Unit
 	local up = Vector3.yAxis
 	local right = forward:Cross(up)
-	local scale = length / rig.length
-	local function at(point: WeaponArt.Point): CFrame
+	local function at(point: WeaponArt.Vec): Vector3
 		local f, u, r = WeaponArt.offset(rig, point)
-		local p = box.Position + forward * (f * scale) + up * (u * scale) + right * (r * scale)
+		return box.Position + forward * f + up * u + right * r
+	end
+	local function frame(point: WeaponArt.Vec): CFrame
+		local p = at(point)
 		return CFrame.lookAt(p, p + forward)
 	end
 
@@ -71,20 +73,27 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	handle.CanCollide = false
 	handle.CanQuery = false
 	handle.CanTouch = false
-	handle.CFrame = at(rig.points.Handle or { x = 0, y = 0 })
+	local trigger = rig.points.Trigger or rig.points.PistolGrip
+	handle.CFrame = frame(trigger)
 	handle.Parent = model
-	for name, point in rig.points do
-		if name ~= "Handle" then
-			local world = at(point)
-			local front = rig.sightFront
-			if name == "AimPoint" and front ~= nil then
-				world = CFrame.lookAt(world.Position, at(front).Position)
-			end
-			local a = Instance.new("Attachment")
-			a.Name = name
-			a.CFrame = handle.CFrame:ToObjectSpace(world)
-			a.Parent = handle
+
+	local function attach(name: string, world: CFrame)
+		local a = Instance.new("Attachment")
+		a.Name = name
+		a.CFrame = handle.CFrame:ToObjectSpace(world)
+		a.Parent = handle
+	end
+	for key, name in WeaponArt.ATTACHMENTS do
+		local point = rig.points[key]
+		if point ~= nil then
+			attach(name, frame(point))
 		end
+	end
+	-- The aim point sits on the rear sight and looks down the sight line.
+	local rearSight = rig.points.RearAperture
+	local frontSight = rig.points.FrontPost
+	if rearSight ~= nil and frontSight ~= nil then
+		attach("AimPoint", CFrame.lookAt(at(rearSight), at(frontSight)))
 	end
 	model.PrimaryPart = handle
 end
