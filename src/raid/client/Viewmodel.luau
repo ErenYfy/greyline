@@ -112,11 +112,11 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- shoulder straight behind the hand hides it behind its own forearm).
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
 local SHOULDER_L = Vector3.new(-1.5, -1.25, -0.7)
--- Handguns are held out in front: the shoulders sit low and forward so the
--- forearms rise from below to the grip instead of reaching past the camera,
--- and the slide stays in view above the hands.
-local PISTOL_SHOULDER_R = Vector3.new(0.45, -1.7, -1.0)
-local PISTOL_SHOULDER_L = Vector3.new(-0.55, -1.7, -1.0)
+-- Handguns are held out at arm's length: both arms reach forward from the
+-- real shoulders and converge on the grip, so only the ends of the arms
+-- show below the slide.
+local PISTOL_SHOULDER_R = Vector3.new(0.7, -1.2, 0.3)
+local PISTOL_SHOULDER_L = Vector3.new(-0.7, -1.2, 0.3)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
@@ -128,8 +128,8 @@ local HAND_ON_GRIP = Vector3.new(0, -0.1, 0.04)
 local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
-local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.22, 0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.2, -0.24, 0.02)
+local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.3, 0.05)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.22, -0.32, 0)
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
@@ -678,12 +678,6 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
 		local ru, rl, rightHand = solveChain(camera * (shoulderR + push), rightCentre, poleR)
 		local lu, ll, leftHand = solveChain(camera * (shoulderL + push), leftCentre, poleL)
-		-- Handguns: the upper arms would rise right under the gun and fill
-		-- the bottom of the view; only forearms and hands are drawn.
-		if twoHand then
-			local away = camera * CFrame.new(0, -60, 0)
-			ru, lu = away, away
-		end
 		local segments = { ru, rl, rightHand, lu, ll, leftHand }
 		for i, piece in armLayout do
 			frames[count + i] = segments[piece.segment] * piece.offset
