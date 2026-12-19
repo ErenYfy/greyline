@@ -210,6 +210,22 @@ function Inventory.transfer(
 	return false
 end
 
+-- A player-owned grid by container id ("stash", "pockets", "secure", "rig",
+-- "backpack"); nil for slots, world containers and missing bags.
+function Inventory.gridFor(data: ProfileData, id: string): GridState?
+	if id == "stash" then
+		return data.stash
+	elseif id == "pockets" then
+		return data.loadout.pockets
+	elseif id == "secure" then
+		return data.secure
+	elseif id == "rig" or id == "backpack" then
+		local holder = if id == "rig" then data.loadout.rig else data.loadout.backpack
+		return if holder then holder.contents else nil
+	end
+	return nil
+end
+
 -- Grids the player carries on their body, in the order ammo and meds are taken from.
 function Inventory.carriedGrids(data: ProfileData): { { id: string, grid: GridState } }
 	local list = {}
