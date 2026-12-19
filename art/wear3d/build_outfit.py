@@ -7,6 +7,10 @@ from math import sin, cos, pi
 
 # These uniforms use one batch-4 sleeve print across all fabric panels.
 OUTFITS = {
+    'op_digital_flora': dict(loop=(47,57,33), web=(62,71,42), black=(21,20,18),
+                             metal=(93,88,73), rubber=(48,47,45), boot=(48,39,32),
+                             leather=(33,28,24), belt=(42,38,31),
+                             knee_snaps=True, pleated_pockets=True, knee_chevrons=True),
     'op_flecktarn': dict(loop=(59,56,39), web=(63,62,43), black=(22,21,19),
                          metal=(111,105,87), rubber=(49,48,45), boot=(52,43,35),
                          leather=(34,29,25), knee_snaps=True, pleated_pockets=True),
@@ -194,6 +198,8 @@ def build(kind,side):
             tint={'Foot':palette['boot'],'LowerTorso':.8}.get(kind,1)
             fabric(*chart(s),248,184,(1 if s%2 else w)*1.09,h+.06,tint,.45 if h<.5 else 1)
         trims = [palette[key] for key in ('loop','web','black','metal','rubber')]
+        if kind == 'LowerTorso' and 'belt' in palette:
+            trims[1] = palette['belt']
         for i,t in enumerate([.94, *trims]):
             fabric(4+i*66,392,58,110,.6,.48,t,.32 if not i else 0,i<3)
         fabric(406,392,100,110,1,1,palette['leather'],.2,False)
@@ -280,9 +286,25 @@ def build(kind,side):
         for t in [.009,.392]:
             tube([(t-.066,.044,0),(t,.053,0),(t+.066,.044,0)],web,.033)
         patch(0,0,.195,.788,.738,.057,web,cut=.18)
-        patch(0,0,.211,.655,.606,.067,rubber,base=.049,cut=.145)
-        patch(0,0,.22,.517,.362,.075,web,base=.062,cut=.09)
-        for t in [.16,.26]: patch(0,0,t,.341,.036,.08,rubber,base=.07)
+        panel_uv = centre_uv = rib_uv = None
+        centre = web
+        if palette.get('knee_chevrons'):
+            # Use the spare sole region for moulded tread and the two raised ribs.
+            centre = 406
+            # Match the clipped corners to keep the four snaps and tread symmetric.
+            panel_uv = (rubber+2,394,54,106)
+            centre_uv = (centre+2,394,54,106)
+            v,u = np.mgrid[:110,:58]
+            phase = (v - .52*abs(u-29)) % 22
+            tread = pixels[392:502,centre:centre+58,:3]
+            tread[:] = np.array(palette['rubber'])/255
+            tread[phase < 5] *= .48
+            tread[phase > 16] *= 1.65
+            rib_uv = (466,394,38,106)
+            pixels[392:502,464:506,:3] = np.array(palette['metal'])/255*.76
+        patch(0,0,.211,.655,.606,.067,rubber,base=.049,cut=.145,face_uv=panel_uv)
+        patch(0,0,.22,.517,.362,.075,centre,base=.062,cut=.09,face_uv=centre_uv)
+        for t in [.16,.26]: patch(0,0,t,.341,.036,.08,rubber,base=.07,face_uv=rib_uv)
         tube([(-.657,.049,0),(-.604,.077,.016),(-.513,.061,0)],cloth,.034)
     else:
         tube([(-.18,.053,0),(-.103,.064,0),(-.061,.069,0),(.068,.056,0),(.186,.037,0)],caps=True)
