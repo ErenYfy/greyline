@@ -130,9 +130,11 @@ local HAND_ON_GRIP = CFrame.new(0, -0.1, 0.04) * CFrame.Angles(math.rad(-40), 0,
 local HAND_ON_HANDGUARD = CFrame.new(-0.05, 0.14, -0.22)
 	* CFrame.Angles(0, math.rad(-22), 0)
 	* CFrame.Angles(0, 0, math.rad(30))
--- Handguns: the support hand cups the firing hand from the left.
-local HAND_ON_FIRING_HAND = CFrame.new(0, -0.1, 0.04)
-	* CFrame.Angles(math.rad(-40), 0, 0)
+-- Handguns: both hands sit lower on the short grip so the slide stays in
+-- view above them; the support hand cups the firing hand from the left.
+local PISTOL_HAND_ON_GRIP = CFrame.new(0, -0.22, 0.05) * CFrame.Angles(math.rad(-15), 0, 0)
+local HAND_ON_FIRING_HAND = CFrame.new(0, -0.22, 0.05)
+	* CFrame.Angles(math.rad(-15), 0, 0)
 	* CFrame.Angles(0, math.rad(-15), 0)
 -- Wrist: where the forearm meets the hand, behind the hand's centre.
 local WRIST_BACK = 0.24
@@ -686,7 +688,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		-- Hands sit on the gun, turned with it: the firing hand wraps the
 		-- pistol grip, the support hand wraps the handguard (or the firing
 		-- hand on handguns). The forearm ends at the wrist behind each hand.
-		local rightHand = right * HAND_ON_GRIP
+		local rightHand = right * (if twoHand then PISTOL_HAND_ON_GRIP else HAND_ON_GRIP)
 		local leftHand = left * (if twoHand then HAND_ON_FIRING_HAND else HAND_ON_HANDGUARD)
 		local rightWrist = rightHand * CFrame.new(0, 0, WRIST_BACK)
 		local leftWrist = leftHand * CFrame.new(0, 0, WRIST_BACK)
