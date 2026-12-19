@@ -43,7 +43,9 @@ local enabled = true
 local aiming = false
 local triggerHeld = false
 local lastShot = 0
-local recoilPitch = 0 -- degrees still to apply
+local recoilPitch = 0 -- degrees of kick that settles back
+local appliedRecoil = 0 -- how much of that kick the view currently shows
+local pendingClimb = 0 -- degrees of muzzle climb that stays (the player pulls down)
 local swayOffset = Vector2.zero
 local aimBlend = 0
 local swayMultiplier = 1 -- from injuries (arms, pain); set from HealthState
@@ -184,7 +186,9 @@ local function fire()
 		if result then result.Position else origin + direction * 300,
 		Color3.fromRGB(255, 214, 150)
 	)
-	recoilPitch = math.min(recoilPitch + s.recoil * (1 - 0.4 * aimBlend), 8)
+	local kick = s.recoil * (1 - 0.4 * aimBlend)
+	recoilPitch = math.min(recoilPitch + kick * 0.75, 6)
+	pendingClimb += kick * 0.25
 end
 
 function WeaponController.setState(newState: WeaponState)
@@ -296,12 +300,18 @@ function WeaponController.start()
 			camera.CFrame *= CFrame.Angles(math.rad(shakeDelta.X), math.rad(shakeDelta.Y), 0)
 		end
 
-		-- Recoil kicks the view up and settles back to where you aimed.
-		if recoilPitch > 0.01 then
-			recoilPitch -= recoilPitch * math.min(1, dt * 9)
-			camera.CFrame *= CFrame.Angles(math.rad(recoilPitch), 0, 0)
-		else
+		-- Recoil: most of the kick settles back to where you aimed, a small part
+		-- stays as muzzle climb. The camera script builds on the current view, so
+		-- only the change since last frame is applied (otherwise it accumulates).
+		recoilPitch -= recoilPitch * math.min(1, dt * 10)
+		if recoilPitch < 0.01 then
 			recoilPitch = 0
+		end
+		local recoilDelta = recoilPitch - appliedRecoil + pendingClimb
+		appliedRecoil = recoilPitch
+		pendingClimb = 0
+		if math.abs(recoilDelta) > 1e-4 then
+			camera.CFrame *= CFrame.Angles(math.rad(recoilDelta), 0, 0)
 		end
 
 		-- Viewmodel follows the camera with sway from mouse movement and a walk bob.

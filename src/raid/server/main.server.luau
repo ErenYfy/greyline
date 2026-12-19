@@ -9,6 +9,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Grid = require(ReplicatedStorage.Shared.Grid)
+local Health = require(ReplicatedStorage.Shared.Health)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -137,6 +138,29 @@ local function spawnCharacter(player: Player)
 	humanoid.BreakJointsOnDeath = false
 	RaidHealth.init(player)
 	Movement.reset(player)
+	if RunService:IsStudio() and Config.Debug.StudioTestWounds then
+		-- Studio only: wound the player a few seconds in so meds and the HUD can be tested.
+		task.delay(4, function()
+			local health = RaidHealth.get(player)
+			if health == nil then
+				return
+			end
+			local now = os.clock()
+			local always = function()
+				return 0
+			end
+			local wound = { damage = 30, lightBleedChance = 1, heavyBleedChance = 0, fractureChance = 1 }
+			Health.applyHit(health, "leftArm", wound, now, always)
+			Health.applyHit(
+				health,
+				"rightLeg",
+				{ damage = 20, lightBleedChance = 0, heavyBleedChance = 1, fractureChance = 0 },
+				now,
+				always
+			)
+			RaidHealth.changed(player)
+		end)
+	end
 	humanoid.Died:Connect(function()
 		onDied(player, character)
 	end)

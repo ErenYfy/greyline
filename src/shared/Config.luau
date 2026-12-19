@@ -35,6 +35,11 @@ Config.Economy = {
 	StartingMarks = 250_000,
 }
 
+-- Studio-only test helpers. Ignored on live servers.
+Config.Debug = {
+	StudioTestWounds = true, -- wound the player shortly after spawning in a Studio play test
+}
+
 -- Bump when the saved profile layout changes; PlayerData migrates older versions.
 Config.DataVersion = 1
 
