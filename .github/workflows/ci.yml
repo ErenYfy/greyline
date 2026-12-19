@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain (aftman.toml)
+        uses: ok-nick/setup-aftman@v0.4.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install luau-lsp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo JohnnyMorganz/luau-lsp --pattern 'luau-lsp-linux-x86_64.zip' --dir /tmp/luau-lsp \
+            || gh release download --repo JohnnyMorganz/luau-lsp --pattern 'luau-lsp-linux.zip' --dir /tmp/luau-lsp
+          unzip -o /tmp/luau-lsp/*.zip -d /tmp/luau-lsp
+          chmod +x /tmp/luau-lsp/luau-lsp
+          echo "/tmp/luau-lsp" >> "$GITHUB_PATH"
+          curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+
+      - name: Install Wally packages
+        run: wally install
+
+      - name: Format (StyLua)
+        run: stylua --check src tests
+
+      - name: Lint (Selene)
+        run: |
+          selene generate-roblox-std
+          selene src tests
+
+      - name: Build places (Rojo)
+        run: |
+          rojo build hideout.project.json -o Hideout.rbxl
+          rojo build raid.project.json -o Raid.rbxl
+
+      - name: Type check (luau-lsp, strict)
+        run: |
+          status=0
+          for project in hideout raid; do
+            echo "::group::$project"
+            rojo sourcemap "$project.project.json" -o sourcemap.json
+            luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
+              --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc \
+              --ignore="ServerPackages/**" --ignore="Packages/**" \
+              src/shared src/server "src/$project" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Unit tests (Lune)
+        run: lune run tests/run

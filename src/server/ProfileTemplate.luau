@@ -1,0 +1,50 @@
+--!strict
+-- Shape of a saved player profile. ProfileStore reconciles missing keys from
+-- this template, so new fields can be added without a migration.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+export type SavedGrid = Types.GridState
+
+export type Loadout = {
+	primary: Types.ItemInstance?,
+	holster: Types.ItemInstance?,
+	backpack: Types.ItemInstance?,
+}
+
+export type ProfileData = {
+	dataVersion: number,
+	marks: number,
+	level: number,
+	xp: number,
+	stashUpgradeLevel: number,
+	nextUid: number,
+	stash: SavedGrid,
+	secure: SavedGrid,
+	loadout: Loadout,
+	starterKitGiven: boolean,
+	stats: {
+		raids: number,
+		extracts: number,
+		deaths: number,
+	},
+}
+
+local template: ProfileData = {
+	dataVersion = Config.DataVersion,
+	marks = Config.Economy.StartingMarks,
+	level = 1,
+	xp = 0,
+	stashUpgradeLevel = 0,
+	nextUid = 1,
+	stash = { width = Config.Stash.Width, height = Config.Stash.BaseHeight, entries = {} },
+	secure = { width = Config.SecureContainer.Width, height = Config.SecureContainer.Height, entries = {} },
+	loadout = {},
+	starterKitGiven = false,
+	stats = { raids = 0, extracts = 0, deaths = 0 },
+}
+
+return template

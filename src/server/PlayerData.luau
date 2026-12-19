@@ -1,0 +1,163 @@
+--!strict
+-- Loads, holds and saves each player's profile with ProfileStore.
+-- Only this module touches profile.Data; everything else goes through its API,
+-- so all writes stay on the server and are easy to audit.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Grid = require(ReplicatedStorage.Shared.Grid)
+local Types = require(ReplicatedStorage.Shared.Types)
+local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore) :: any
+local ProfileTemplate = require(script.Parent.ProfileTemplate)
+
+export type ProfileData = ProfileTemplate.ProfileData
+
+-- Minimal view of a ProfileStore profile; the package ships no exported types through Wally.
+type Profile = {
+	Data: ProfileData,
+	AddUserId: (self: Profile, userId: number) -> (),
+	Reconcile: (self: Profile) -> (),
+	EndSession: (self: Profile) -> (),
+	OnSessionEnd: RBXScriptSignal,
+}
+
+local STORE_NAME = "PlayerData_v1"
+
+local PlayerData = {}
+
+local profiles: { [Player]: Profile } = {}
+local loadedCallbacks: { (Player, ProfileData) -> () } = {}
+
+local store = ProfileStore.New(STORE_NAME, ProfileTemplate)
+-- Unpublished places (PlaceId 0) cannot reach DataStores: use the in-memory mock.
+if RunService:IsStudio() and game.PlaceId == 0 then
+	store = store.Mock
+end
+
+local function newUid(data: ProfileData): string
+	local uid = `{data.nextUid}-{HttpService:GenerateGUID(false)}`
+	data.nextUid += 1
+	return uid
+end
+
+function PlayerData.createItem(
+	player: Player,
+	defId: string,
+	stack: number?,
+	foundInRaid: boolean?
+): Types.ItemInstance
+	local data = PlayerData.get(player)
+	assert(data ~= nil, "profile not loaded")
+	return {
+		uid = newUid(data),
+		defId = defId,
+		stack = stack or 1,
+		foundInRaid = foundInRaid == true,
+	}
+end
+
+local function giveStarterKit(player: Player, data: ProfileData)
+	if data.starterKitGiven then
+		return
+	end
+	local kit: { { id: string, stack: number } } = {
+		{ id = "ar556_sentry", stack = 1 },
+		{ id = "p9_warden", stack = 1 },
+		{ id = "ammo_556_fmj", stack = 60 },
+		{ id = "ammo_556_fmj", stack = 60 },
+		{ id = "ammo_9mm_fmj", stack = 45 },
+		{ id = "bandage", stack = 1 },
+		{ id = "bandage", stack = 1 },
+		{ id = "water_bottle", stack = 1 },
+		{ id = "ration_can", stack = 1 },
+		{ id = "daypack", stack = 1 },
+	}
+	for _, entry in kit do
+		local item = PlayerData.createItem(player, entry.id, entry.stack, false)
+		if Grid.autoPlace(data.stash, item) == nil then
+			warn(`[PlayerData] starter kit item {entry.id} did not fit for {player.UserId}`)
+		end
+	end
+	data.starterKitGiven = true
+end
+
+local function migrate(data: ProfileData)
+	-- Future layout changes go here, keyed on data.dataVersion.
+	data.dataVersion = Config.DataVersion
+end
+
+local function onPlayerAdded(player: Player)
+	local profile: Profile? = store:StartSessionAsync(`Player_{player.UserId}`, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if profile == nil then
+		player:Kick("Your data could not be loaded. Please rejoin.")
+		return
+	end
+	profile:AddUserId(player.UserId) -- GDPR compliance
+	profile:Reconcile()
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		player:Kick("Your data was loaded on another server. Please rejoin.")
+	end)
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+	migrate(profile.Data)
+	giveStarterKit(player, profile.Data)
+	profiles[player] = profile
+	for _, callback in loadedCallbacks do
+		task.spawn(callback, player, profile.Data)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	local profile = profiles[player]
+	if profile ~= nil then
+		profiles[player] = nil
+		profile:EndSession()
+	end
+end
+
+-- Returns the live data table, or nil while still loading.
+function PlayerData.get(player: Player): ProfileData?
+	local profile = profiles[player]
+	return if profile then profile.Data else nil
+end
+
+-- Yields until the player's profile is loaded or they leave.
+function PlayerData.waitFor(player: Player): ProfileData?
+	while player.Parent == Players do
+		local data = PlayerData.get(player)
+		if data ~= nil then
+			return data
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+function PlayerData.onLoaded(callback: (Player, ProfileData) -> ())
+	table.insert(loadedCallbacks, callback)
+	for player, profile in profiles do
+		task.spawn(callback, player, profile.Data)
+	end
+end
+
+function PlayerData.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+end
+
+return PlayerData
