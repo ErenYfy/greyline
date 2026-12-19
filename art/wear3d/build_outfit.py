@@ -7,6 +7,11 @@ from math import sin, cos, pi
 
 # Default to the batch-4 sleeve print unless trousers use a different fabric.
 OUTFITS = {
+    'op_black': dict(loop=(33,34,35), web=(29,29,28), black=(21,20,18),
+                     metal=(99,92,76), rubber=(44,43,40), boot=(29,30,31),
+                     leather=(25,24,22), belt=(30,30,29), elbow_seams=True,
+                     knee_snaps=True, pleated_pockets=True, knee_chevrons=True,
+                     trim_reference=37, contrast_stitching=True),
     'op_desert_tan': dict(loop=(127,100,66), web=(94,86,59), black=(23,21,18),
                           metal=(102,95,75), rubber=(44,42,38), boot=(48,39,32),
                           leather=(32,27,23), belt=(46,41,32), trousers='op_mtp',
@@ -79,7 +84,7 @@ def fabric(x,y,w,h,W,H,tint=1,fold=1,stitch=True):
     X,Y=rng.integers(512,size=2)
     rgb=tile[(Y+(256*b).astype(int))%512,(X+(256*a).astype(int))%512]
     if isinstance(tint,tuple):
-        rgb=np.array(tint)+(rgb.mean(2,keepdims=True)-116)*.105
+        rgb=np.array(tint)+(rgb.mean(2,keepdims=True)-palette.get('trim_reference',116))*.105
     else:
         rgb=rgb*tint
     d=np.minimum.reduce([u,w-u,v,h-v])
@@ -256,6 +261,14 @@ def build(kind,side):
         pocket[:,38:62]*=.76
         pocket[:,[37,62]]*=.46
         pocket[:,[36,63]]*=1.45
+        if palette.get('contrast_stitching'):
+            pocket[6:72:4,[8,34,65,91]] = np.array([82,78,69])/255
+            pocket[7:73:4,[8,34,65,91]] = np.array([68,65,59])/255
+            if chest:
+                # The black swatch on this part only maps to the zip.
+                teeth=pixels[394:500,black:black+58,:3]
+                teeth[::3,6:32]=.21
+                teeth[1::3,26:52]=.21
         v,u=np.mgrid[:24,:100]
         r=np.hypot(abs(u-50)-36,v-12)
         flap=pixels[478:502,406:506,:3]
