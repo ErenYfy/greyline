@@ -484,6 +484,7 @@ def bake(name):
     shape=(1024,1024)
     band=np.zeros(shape,int)
     ink,contact,dust,soot,oil,cycle=np.zeros((6,*shape),dtype='f')
+    flakes=np.zeros(shape,dtype='f')
     def sat(a):
         return np.clip(a,0,1)
     src=sat((original[::-1,:,0]-.21)/.52)
@@ -580,6 +581,18 @@ def bake(name):
             if part=='BoltHandle':
                 pressure=.93 if kind==1 else .45
             contact[sl]=pressure*sat(1-dist/2.1)
+            if kind==0:
+                # Broken paint follows physical distances even on stretched UV charts.
+                exposed=(Z<4) | (part=='Stock_Poly')
+                for pitch,radius in [(6,1.35),(19,3.3)]:
+                    cells=np.stack((X,Y,Z),axis=-1)/pitch+.37
+                    key=np.floor(cells) @ [37.17,79.31,113.53]
+                    jitter=np.mod(np.sin(key[...,None]+[0,2,4])*43758.5,1)
+                    r=np.linalg.norm(cells%1-.2-.6*jitter,axis=-1)*pitch
+                    # Skip some cells to leave stretches of uninterrupted paint.
+                    size=radius*(.69+.45*exposed+.36*np.sin(key))
+                    size*=np.mod(np.sin(key+7)*31941.7,1)>.25
+                    flakes[sl]=np.maximum(flakes[sl],size-np.maximum(r,dist*.95))
     rng=np.random.default_rng(338)
     def noise(step):
         y,x=np.indices(shape)/step
@@ -594,6 +607,8 @@ def bake(name):
     rough=palette([.59,.38,.62,.77,.24,.56,.47])
     metal=palette([.07,.72,0,0,.98,.69,.65])
     wear=sat((contact*(1+.69*patch+.48*chip+.34*grain)-.66)*3.3)
+    paint=band==0
+    wear[paint]=sat((flakes[paint]+.26*grain[paint]+.18*chip[paint])*2.4)*(flakes[paint]>0)
     poly=(band==2)|(band==3)
     grime=sat(dust*(.54+.28*chip+.21*grain))
     carbon=sat(soot*(.84+.13*bloom+.18*chip+.08*grain))
@@ -602,6 +617,7 @@ def bake(name):
             mask=mask[:,:,None]
         return base+(layer-base)*mask
     color+=((2+poly*2)*grain+2*patch+3*bloom+cycle*14-oil*4)[:,:,None]
+    color[paint]+=contact[paint,None]*5
     color=blend(color,palette([[191,193,189],[150,152,152],[91,92,91],[66,67,65],[211,213,215],[108,109,108],[177,180,181]]),wear)
     color=blend(blend(color,[111,98,79],grime),[23,19,16],carbon)
     color=blend(color,[180,181,173],ink)
@@ -719,12 +735,11 @@ for pos,power,size in [((.2,-.55,.8),10,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45)
     aim(light,(.05,0,0))
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
-reviews=D/'previews_pbr'
+reviews=D/'previews_pbr_v2'
 reviews.mkdir(exist_ok=True)
 for view,pos,center,width in [
     ('fp_view',(-.406,-.145,.128),(.012,0,.053),.93),
     ('closeup',(0,2,0),(.047,0,.024),.285),
-    ('preview_left',(0,2,0),(.25,0,-.01),1.35),
     ('preview_34',(.84,-1.45,.49),(.35,0,.045),.93)]:
     center=Vector(center)
     cam.location=center+Vector(pos)

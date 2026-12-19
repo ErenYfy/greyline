@@ -618,7 +618,7 @@ def bake(name):
     def layer(*values):
         return np.array(values,dtype='f')[band]
 
-    base=layer([49,52,56],[57,58,59],[36,36,35],[30,30,29],[179,154,119],[33,34,36],[242,241,226])
+    base=layer([49,49,50],[57,58,59],[36,36,35],[30,30,29],[179,154,119],[33,34,36],[242,241,226])
     rough=layer(.48,.39,.61,.57,.32,.49,.42)
     metallic=layer(.71,.81,0,0,.87,.74,0)
     polymer=(band==2)|(band==3)
@@ -765,13 +765,12 @@ for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.15,.59,.3
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
 
-reviews=D/'previews_pbr'
+reviews=D/'previews_pbr_v2'
 reviews.mkdir(exist_ok=True)
 for view,pos,center,width in [
     ('fp_view',(-.31,-.129,.097),(.011,0,.033),.18),
     ('preview_34',(.245,-.39,.14),(.023,0,-.013),.3),
-    ('closeup',(-.02,.4,.073),(.015,0,.026),.157),
-    ('preview_left',(0,2,0),(.025,0,-.018),.26)]:
+    ('closeup',(-.02,.4,.073),(.015,0,.026),.157)]:
     center=Vector(center)
     cam.location=center+Vector(pos)
     aim(cam,center)

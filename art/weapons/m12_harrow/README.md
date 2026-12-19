@@ -1,6 +1,6 @@
 # Greyline | Corvel M12 Harrow
 
-Run from the repo root in PowerShell with Blender 5.3. The builder resets the scene, generates the textures, exports the FBX, checks the embedded maps and bounds, writes the rig, renders the previews and updates the counts below.
+Run from the repo root in PowerShell with Blender 5.3. The builder resets the scene, generates the PBR set and manifest, exports the FBX, checks the embedded maps and bounds against the existing rig, reimports the mesh for UV checks and renders four previews.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/m12_harrow/build_m12.py
@@ -29,7 +29,15 @@ Stock components use the stock group, Pump uses handguard and the barrel assembl
 
 ## Finishes and views
 
-Four embedded 1024 px PNGs in textures/ provide anodised alloy, parkerised steel, polymer and rubber colour with grain and edge wear. The alloy map carries the Corvel chevrons, model, serial, gauge and safety marks. The honed bolt and safety band use solid finishes. One UV set per mesh uses overlapping tiled projections. Preview_side duplicates the right view.
+The Harrow has the finish of a police trade-in. Carry has worn the bluing to a grey-brown patina on the receiver. The bolt, loading gate, action bars, muzzle and pump travel show exposed steel. Carbon darkens the muzzle and ejection port. The black synthetic furniture has fine grain, polished hand contact areas and dust between the ribs. The Corvel chevrons, model, serial, gauge and safety marks use recessed strokes with a light grey fill.
+
+All 18 meshes share one embedded 1024 x 1024 Harrow atlas. Both marked receiver flats get 3.95 pixels per millimetre. The build checks positive signed UV area, 0 to 1 bounds and absence of overlap across all reimported triangles. The serialized FBX bounds must match rig.json exactly.
+
+For Roblox, upload the four PNGs in `textures_pbr/` once. Match MeshParts by name in `pbr.json`. Use BaseColor for SurfaceAppearance.ColorMap, Normal for NormalMap, Roughness for RoughnessMap and Metalness for MetalnessMap. BaseColor is sRGB. The other maps use linear data with OpenGL (+Y) tangent-space normals.
+
+[First person](previews_pbr/fp_view.png) · [Three-quarter](previews_pbr/preview_34.png) · [Left profile](previews_pbr/preview_left.png) · [Receiver](previews_pbr/closeup.png)
+
+The original previews and `textures/` remain available for comparison.
 
 ## Geometry
 

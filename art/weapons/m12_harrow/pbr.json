@@ -1,0 +1,110 @@
+{
+  "Buttpad_Rubber": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "StockPlate": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Grip_Rubber": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "StockHardware": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "LoadingPort": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "TriggerHousing": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "ActionRelease": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  },
+  "Pump": {
+    "BaseColor": "textures_pbr/Harrow_BaseColor.png",
+    "Normal": "textures_pbr/Harrow_Normal.png",
+    "Roughness": "textures_pbr/Harrow_Roughness.png",
+    "Metalness": "textures_pbr/Harrow_Metalness.png"
+  }
+}
