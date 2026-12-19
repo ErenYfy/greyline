@@ -48,6 +48,7 @@ export type Gun = {
 	light: Point?,
 	laser: Point?,
 	optic: Types.ModDef?, -- the main ADS optic, if any (WeaponMods.mainOptic)
+	opticParts: { number }, -- indices (into parts) of the main optic's own pieces
 	fromAsset: boolean,
 	length: number, -- studs from stock to muzzle, for framing pictures
 }
@@ -876,6 +877,15 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		end
 	end
 
+	local opticParts: { number } = {}
+	if opticModel ~= nil then
+		for i, p in parts do
+			if p:IsDescendantOf(opticModel) then
+				table.insert(opticParts, i)
+			end
+		end
+	end
+
 	local function pointOf(root: Instance?, name: string): Point?
 		if root == nil then
 			return nil
@@ -945,6 +955,7 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		light = firstPoint("Light"),
 		laser = firstPoint("Laser"),
 		optic = optic,
+		opticParts = opticParts,
 		fromAsset = fromAsset,
 		length = 1,
 	}

@@ -261,10 +261,10 @@ local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3
 	return f
 end
 
-local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame })
+local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame }): number?
 	local optic = gun.optic
 	if optic == nil or (optic.magnification or 1) <= 1 then
-		return
+		return nil
 	end
 	-- The main optic's lens: the Lens part nearest the sight line's rear.
 	local aim = (handleSpace[gun.aim.index] * gun.aim.offset).Position
@@ -281,7 +281,7 @@ local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame })
 	end
 	local lens = best
 	if lens == nil then
-		return
+		return nil
 	end
 	-- The face looking back at the eye (+Z in handle space).
 	local back = handleSpace[bestIndex].Rotation:Inverse() * Vector3.new(0, 0, 1)
@@ -313,6 +313,30 @@ local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame })
 	local ratio = Instance.new("UIAspectRatioConstraint")
 	ratio.AspectRatio = 1
 	ratio.Parent = eyepiece
+	-- The eyepiece housing's dark rim around the picture (the scope's own body
+	-- is hidden while looking through it, so the inside of the tube doesn't
+	-- block the view).
+	local faceSize = lens.Size
+	local axis = Vector3.fromNormalId(face)
+	local across = math.min(
+		if axis.X == 0 then faceSize.X else math.huge,
+		if axis.Y == 0 then faceSize.Y else math.huge,
+		if axis.Z == 0 then faceSize.Z else math.huge
+	)
+	local rim = Instance.new("Frame")
+	rim.AnchorPoint = Vector2.new(0.5, 0.5)
+	rim.Position = UDim2.fromScale(0.5, 0.5)
+	rim.Size = UDim2.fromScale(0.8, 0.8)
+	rim.BackgroundTransparency = 1
+	rim.Parent = gui
+	local rimRatio = ratio:Clone()
+	rimRatio.Parent = rim
+	local rimCorner = corner:Clone()
+	rimCorner.Parent = rim
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(14, 14, 15)
+	stroke.Thickness = math.max(4, across * 3000 * 0.25)
+	stroke.Parent = rim
 	if optic.reticle == "chevron" then
 		-- Red chevron over a short post.
 		for _, side in { -1, 1 } do
@@ -352,6 +376,7 @@ local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame })
 		c.CornerRadius = UDim.new(0.5, 0)
 		c.Parent = dot
 	end
+	return bestIndex
 end
 
 -- Pose the elbow between shoulder and hand. Returns (upper, lower) CFrames.
@@ -386,7 +411,18 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	model.Name = "Viewmodel"
 
 	local armParts, armLayout = buildArms(model)
-	glassReticle(gun, gun.offsets)
+	-- While looking through a magnified optic, its body (tube walls, far lens,
+	-- retainers) is hidden and only the eyepiece glass with its rim stays.
+	local eyeLens = glassReticle(gun, gun.offsets)
+	local throughOptic: { BasePart } = {}
+	if eyeLens ~= nil then
+		for _, index in gun.opticParts do
+			if index ~= eyeLens then
+				table.insert(throughOptic, gun.parts[index])
+			end
+		end
+	end
+	local lookingThrough = false
 
 	local allParts: { BasePart } = table.clone(gun.parts)
 	for _, p in armParts do
@@ -499,10 +535,20 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		Workspace:BulkMoveTo(allParts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		lastFrames = frames
 
-		if visibleNow ~= visible then
+		-- The eye sits on the sight line: look through the optic.
+		local sight = (handleLocal * aimOffset).Position
+		local off = Vector2.new(sight.X, sight.Y).Magnitude
+		local through = visible and #throughOptic > 0 and off < (if lookingThrough then 0.06 else 0.03)
+		if visibleNow ~= visible or through ~= lookingThrough then
 			visibleNow = visible
+			lookingThrough = through
 			for _, p in allParts do
 				p.LocalTransparencyModifier = if visible then 0 else 1
+			end
+			if through then
+				for _, p in throughOptic do
+					p.LocalTransparencyModifier = 1
+				end
 			end
 		end
 
