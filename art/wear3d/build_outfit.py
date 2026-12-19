@@ -26,6 +26,11 @@ OUTFITS = {
                          leather=(34,29,25), knee_snaps=True, pleated_pockets=True),
     'op_mtp': dict(loop=(85,85,56), web=(62,62,42), black=(34,32,27),
                    metal=(104,100,81), rubber=(43,40,33), boot=(56,45,36), leather=(47,38,31)),
+    'op_mtp_combat': dict(loop=(101,92,66), web=(94,86,59), black=(21,20,18),
+                          metal=(109,105,92), rubber=(44,42,38), boot=(47,39,32),
+                          leather=(32,27,23), belt=(52,48,39), combat_torso=(35,37,39),
+                          elbow_seams=True, knee_snaps=True, pleated_pockets=True,
+                          knee_chevrons=True),
     'op_ranger_green': dict(loop=(57,63,48), web=(102,92,66), black=(20,20,18),
                             metal=(100,94,77), rubber=(45,44,41), boot=(48,39,32),
                             leather=(32,27,23), belt=(49,45,36), trousers=(147,135,99),
@@ -84,7 +89,7 @@ def fabric(x,y,w,h,W,H,tint=1,fold=1,stitch=True):
     X,Y=rng.integers(512,size=2)
     rgb=tile[(Y+(256*b).astype(int))%512,(X+(256*a).astype(int))%512]
     if isinstance(tint,tuple):
-        rgb=np.array(tint)+(rgb.mean(2,keepdims=True)-palette.get('trim_reference',116))*.105
+        rgb=np.array(tint)+(rgb.mean(2,keepdims=True)-trim_reference)*.105
     else:
         rgb=rgb*tint
     d=np.minimum.reduce([u,w-u,v,h-v])
@@ -205,9 +210,14 @@ def hand_shell():
 
 cloth,looptex,web,black,metal,rubber=4,70,136,202,268,334
 def build(kind,side):
-    global verts,faces,uv,pixels,w,h,rng,tile
+    global verts,faces,uv,pixels,w,h,rng,tile,trim_reference
     shirt = kind in ('UpperTorso','UpperArm','LowerArm','Hand')
     tile = sleeve if shirt else trousers
+    combat = kind == 'UpperTorso' and 'combat_torso' in palette
+    trim_reference = palette.get('trim_reference',116)
+    if combat:
+        tile = np.full_like(sleeve, palette['combat_torso'])
+        trim_reference = np.mean(palette['combat_torso'])
     name={0:'',1:'Left',-1:'Right'}[side]+kind
     outer=3 if side==1 else 1
     w=2 if not side else 1
@@ -234,6 +244,8 @@ def build(kind,side):
             panel[abs(edge)<1.6] *= .50
             panel[(abs(edge+5)<1)&((u+v)%7<4)] *= 1.28
         trims = [palette[key] for key in ('loop','web','black','metal','rubber')]
+        if combat:
+            trims[1] = (26,27,29)
         if shirt and 'shirt_web' in palette:
             trims[1] = palette['shirt_web']
         if kind == 'LowerTorso' and 'belt' in palette:
@@ -250,7 +262,24 @@ def build(kind,side):
             panel[r < 2.8] = np.array(palette['metal'])/255
             panel[r < 1.7] = .09
     pocket_uv=flap_uv=None
-    if palette.get('pleated_pockets') and kind in ('UpperTorso','UpperLeg'):
+    if kind=='UpperTorso' and (combat or palette.get('contrast_stitching')):
+        teeth=pixels[394:500,black:black+58,:3]
+        teeth[::3,6:32]=.21
+        teeth[1::3,26:52]=.21
+    if combat:
+        # Topstitch both side seams, the shoulder yoke and the zip tape.
+        for s in (0,2):
+            x,y=chart(s)
+            panel=pixels[y:y+184,x:x+248,:3]
+            v,u=np.mgrid[:184,:248]
+            line=146+.10*abs(u-124)
+            panel[abs(v-line)<1.2]*=.48
+            panel[(abs(v-line+2)<.65)&(u%5<3)]*=1.6
+            panel[:,[17,231]]*=.45
+            panel[::3,[19,229]]*=1.65
+        tape=pixels[394:500,web:web+58,:3]
+        tape[::3,[9,10,47,48]]=.24
+    elif palette.get('pleated_pockets') and kind in ('UpperTorso','UpperLeg'):
         # Reuse the boot sole area on maps without footwear.
         pocket_uv=(406,392,100,78)
         flap_uv=(406,478,100,24)
@@ -264,11 +293,6 @@ def build(kind,side):
         if palette.get('contrast_stitching'):
             pocket[6:72:4,[8,34,65,91]] = np.array([82,78,69])/255
             pocket[7:73:4,[8,34,65,91]] = np.array([68,65,59])/255
-            if chest:
-                # The black swatch on this part only maps to the zip.
-                teeth=pixels[394:500,black:black+58,:3]
-                teeth[::3,6:32]=.21
-                teeth[1::3,26:52]=.21
         v,u=np.mgrid[:24,:100]
         r=np.hypot(abs(u-50)-36,v-12)
         flap=pixels[478:502,406:506,:3]
@@ -288,12 +312,14 @@ def build(kind,side):
     if kind=='UpperTorso':
         tube([(-.817,.06,0),(-.78,.072,0),(-.705,.055,0)],cloth,.031)
         patch(0,0,0,.136,1.63,.064,web)
-        patch(0,0,0,.038,1.61,.074,black,base=.06)
+        patch(0,0,0,.038,1.61,.074,black,base=.06,
+              face_uv=(black+22,394,14,106) if combat else None)
         patch(0,0,.56,.052,.125,.08,metal,base=.064)
         for d in [-1,1]:
-            patch(0,d*.527,.18,.667,.55,.067,cloth,d*.095,face_uv=pocket_uv)
-            patch(0,d*.508,.395,.699,.173,.073,cloth,d*.095,base=.041,face_uv=flap_uv)
-            patch(0,d*.54,.388,.303,.064,.08,looptex,d*.095,base=.068)
+            if not combat:
+                patch(0,d*.527,.18,.667,.55,.067,cloth,d*.095,face_uv=pocket_uv)
+                patch(0,d*.508,.395,.699,.173,.073,cloth,d*.095,base=.041,face_uv=flap_uv)
+                patch(0,d*.54,.388,.303,.064,.08,looptex,d*.095,base=.068)
             patch(0,d*.346,.716,.68,.155,.079,web,d*.29)
         patch(2,0,.49,1.88,.18,.065,cloth)
         # Stand collar on top of shoulders
