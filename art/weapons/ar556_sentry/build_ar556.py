@@ -454,7 +454,7 @@ def charts(obj,slivers):
                 if abs(p.y-depth)<.01:
                     stamp=label
         border=[e for f in faces for e in f.edge_keys
-                if any(j not in group for j in edges[e])]
+                if any(j not in group and n.dot(me.polygons[j].normal)<.91 for j in edges[e])]
         yield (obj,faces,dict(zip(verts,xy-low)),origin,u,v,size,stamp,border)
 
 def pack(charts,limit):
@@ -496,6 +496,7 @@ def bake(name):
     ink,contact,dust,soot,oil,detail=np.zeros((6,1024,1024),dtype='f')
     def sat(a):
         return np.clip(a,0,1)
+    tone,finish_shift,tilt_u,tilt_v=np.zeros((4,1024,1024),dtype="f")
     # Recover coverage from the original sRGB artwork, including the red channel
     # of SEMI. Only coverage is carried through to the new off-white inlay.
     src=original[::-1,:,0]
@@ -543,7 +544,9 @@ def bake(name):
         material=[A,S,P,R].index(me.materials[faces[0].material_index])
         band[sl]=material
         detail[sl]=min(1,.24+.19*scale)
-        if material>=2:
+        if obj.name in {'Grip_Poly','Magazine'}:
+            material=band[sl]=2
+        if material==3:
             continue
         a=(np.arange(w)[None,:]+.5-pad[0])/scale
         b=(np.arange(h)[:,None]+.5-pad[1])/scale
@@ -556,28 +559,70 @@ def bake(name):
             ink[sl]=np.maximum.reduce([lettering(-18,26,12,(112,303,210,338)),
                                        lettering(-32,28.85,11,(324,395,416,430)),auto()])
         part=obj.name
+        if part=='Receiver':
+            tone[sl]=np.where(Z>33,7,-4)
+            finish_shift[sl]=np.where(Z>33,.035,-.025)
+            # Continue the forging's smooth shading across the legacy decal face.
+            if stamp=='caliber':
+                tilt_u[sl]=.109-.135*(X+76)/163
+                tilt_v[sl]=-.138+.298*(Z-47)/12
+        if part=='Handguard':
+            tone[sl]=2
+            finish_shift[sl]=.065
+            oil[sl]=sat(1-abs(X-234)/107)*sat((76-Z)/23)
+            # Vent walls, lower channel and barrel nut seam.
+            inside=sat((21-abs(Y))/3)
+            dust[sl]=(X>143)*(X<379)*sat((74-Z)/5)*(.68*inside+.7*sat(1-abs(Z-44)/3))
+            dust[sl]+=sat(1-abs(X-141)/4)
+        if part=='Grip_Poly':
+            oil[sl]=sat(1-abs(Z+51)/56)
         if part in {'Receiver','LowerHardware','Selector','Handguard','Guard'}:
             pins={'Handguard':[(122,41,4),(135,41,4),(377,54,7)],
                   'Guard':[(31,-13,2.4)]}.get(part,[(-66,24,8),(101,23,8),(-32,21,6),(-9,18,3),(5,23,3),(19,19,6)])
             for cx,cz,r in pins:
-                dust[sl]+=sat(1-abs(np.hypot(X-cx,Z-cz)-r)/2.6)
+                dust[sl]+=sat(1-abs(np.hypot(X-cx,Z-cz)-r)/4.2)
             if part=='Receiver':
                 dust[sl]+=sat(1-abs(Z-33)/2)
                 oil[sl]=sat(1-np.hypot(X+31,Z-21)/32)
         if part in {'Receiver','UpperHardware','Bolt'}:
-            soot[sl]=(Y<0)*sat(1-np.hypot(np.maximum(abs(X-45)-33,0),Z-54)/18)
+            soot[sl]=(Y<0)*sat(1-np.hypot(np.maximum(abs(X-45)-33,0),Z-54)/23)
         if part=='Muzzle':
-            soot[sl]=sat((X-443)/34)
-        if part in {'Receiver','Rail','Guard','Handguard','Muzzle','ChargingHandle','Selector','MagRelease','BoltCatch','Magazine','Trigger'}:
+            soot[sl]=sat((X-440)/27+.55*sat((12-np.hypot(Y,Z-54))/3))
+        if part!='Barrel' and stamp!='caliber':
             dist=np.full((h,w),1000.)
             for i,j in border:
                 x0,y0=coords[i]
                 dx,dy=coords[j]-coords[i]
                 q=sat(((a-x0)*dx+(b-y0)*dy)/max(dx*dx+dy*dy,1e-12))
                 dist=np.minimum(dist,np.hypot(a-x0-q*dx,b-y0-q*dy))
-            strength={'Receiver':np.where((X>30)&(Z<-9),1,.38),
-                      'Handguard':np.where(Z>76,.9,.42),'Magazine':.28}.get(part,1.)
-            contact[sl]=strength*sat(1-dist/max(.55,1.25/scale))
+            # Smooth transitions and coplanar chart splits do not expose metal.
+            strength=.72
+            if part=='Receiver':
+                strength=np.where((X>30)&(Z<-9),1,.43)
+                if Y.mean()>16 and 46<Z.mean()<60:
+                    strength=0
+            elif part in {'Rail','Handguard'}:
+                strength=np.where(Z>79,.77,np.where(Z>75,.32,.49))
+                dust[sl]+=sat(1-abs(Z-77)/1.8)*.7
+            elif part=='Magazine':
+                strength=np.where((np.arctan2(-Z,332-X)>.57)|(Z>-10),1,.36+.34*sat(abs(Y)-12.5))
+            elif part in {'UpperHardware','LowerHardware','SightFront','SightRear'}:
+                strength=.46
+            elif part in {'ChargingHandle','BoltCatch','Selector','Guard','Muzzle'}:
+                strength=.82 if part!="Muzzle" else .69
+            elif part=='Buffer':
+                strength=.43
+            contact[sl]=strength*sat(1-dist/max(1.45,1.55/scale))
+            if part=='Buffer':
+                # Longitudinal rubbing where the sliding stock bears on the tube.
+                track=sat(1-abs(Z-60)/3)+.6*sat(1-abs(Z-49)/4)
+                contact[sl]+=.45*track*sat((-X-106)/23)
+            if part=='UpperHardware':
+                rim=np.maximum(abs(X-45)-39,abs(Z-54)-9.5)
+                contact[sl]+=sat(1-abs(rim)/2.1)*(Y<-15)*.64
+            if part=='Receiver':
+                # Avoid outlining the hidden upper edge of the magazine well.
+                contact[sl]*=1-.9*((X>30)&(abs(Z-21)<2))
     rng=np.random.default_rng(556)
     y,x=np.indices((1024,1024),dtype='f')
     def sat(a):
@@ -590,45 +635,36 @@ def bake(name):
     grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
     def layer(*values):
         return np.array(values,dtype='f')[band]
-    base=layer([49,49,49],[62,62,61],[37,37,36],[25,25,24])
-    rough=layer(.48,.55,.69,.83)
+    base=layer([49,49,49],[62,62,61],[43,43,42],[25,25,24])
+    base+=tone[...,None]
+    rough=layer(.48,.55,.59,.83)+finish_shift
     metallic=layer(.69,.82,.01,0)
     variation=.32*small+.45*patch+.39*cloud
-    base+=(grain*layer(1.35,1.8,2,2)+variation*2)[...,None]*detail[...,None]
+    base+=(grain*layer(2,2,5,2)+variation*3.6)[...,None]*detail[...,None]
     rough+=(.019*grain+.033*variation)*detail
-    height=(grain*layer(.014,.02,.055,.05)+small*.009)*detail
-    polish=contact*sat(.56+.31*patch+.19*small+.14*grain)
-    # Isolated chips and fine short scuffs confined to rubbed edges.
-    # 30% of the original 2600 strokes. Follow the long axis of each
-    # packed strip and clip to the contact mask so flats stay clean.
-    scuff=np.zeros_like(contact)
-    starts=rng.choice(np.flatnonzero(contact>.45),780,replace=False)
-    for k in starts:
-        i,j=divmod(k,1024)
-        width=min(int(rng.integers(2,6)),1024-j)
-        scuff[i,j:j+width]=np.linspace(1,.12,width)*rng.uniform(.4,1)
-    scuff*=contact
-    rough-=scuff*.07
-    height-=scuff*.026
-    base+=scuff[...,None]*12
-    chips=polish**3*sat(.15+.65*small+.32*grain)
-    base+=(polish*17+chips*63)[...,None]
-    rough-=polish*.145+chips*.06
-    metallic+=(1-metallic)*polish
-    height-=chips*.075
-    dust=sat(dust)*sat(.39+.24*small+.12*grain)
-    soot*=sat(.65+.2*patch+.1*small)
-    base+=dust[...,None]*[14,10,5]
-    base*=1-.41*soot[...,None]
-    rough+=dust*.09+soot*.14
-    metallic*=1-.38*dust-.45*soot
-    rough-=oil*sat(.45+.27*patch+.2*np.sin(np.hypot(x-450,y-62)*1.6+small*.25))*.056
+    height=(grain*layer(.014,.02,.145,.05)+small*.009)*detail
+    # Cluster abrasion in patches, with a softer burnished margin around chips.
+    polymer=band==2
+    polish=contact*sat(.64+.46*patch+.29*small+.17*grain)
+    chips=sat((polish-.36)*2.1+.19*grain)*sat(contact*3)
+    base+=((polish*58+chips*76)*np.where(polymer,.36,1))[...,None]
+    rough-=polish*.13+chips*.045
+    metallic+=(1-metallic)*sat(polish+chips)*(band<2)
+    height-=chips*.083
+    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
+    soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
+    base+=dust[...,None]*[28,22,15]
+    base*=1-.62*soot[...,None]
+    rough+=dust*.14+soot*.19
+    metallic*=1-.48*dust-.66*soot
+    rough-=oil*sat(.77+.21*patch+.14*small)*.18
+    height*=1-.42*oil
     height-=ink*.47
     base+=(np.array([156,155,150])-base)*ink[...,None]
     rough+=ink*.09
     metallic*=1-.78*ink
     dy,dx=np.gradient(height)
-    n=np.stack([-dx,-dy,np.ones_like(x)],axis=2)
+    n=np.stack([tilt_u-dx,tilt_v-dy,np.ones_like(x)],axis=2)
     n/=np.linalg.norm(n,axis=2,keepdims=True)
     maps={}
     for key,data in [('BaseColor',base/255),('Normal',n*.5+.5),('Roughness',np.clip(rough,.16,.96)),('Metalness',metallic)]:
@@ -792,18 +828,20 @@ for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45)
     aim(light,(.05,0,0))
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
-reviews=D/'previews_pbr_v2'
+reviews=D/'previews_pbr_v3'
 reviews.mkdir(exist_ok=True)
 for view,pos,center,width in [
+    ('fp_view',(-.436,-.109,.142),(-.055,0,.062),.93),
     ('closeup_receiver',(0,2,0),(.012,0,.022),.263),
     ('preview_left',(0,2,0),(.058,0,-.025),.93),
     ('preview_34',(.68,-1.01,.36),(.111,0,-.025),.93)]:
     center=Vector(center)
     cam.location=center+Vector(pos)
     aim(cam,center)
-    cam.data.type='PERSP' if view=='preview_34' else 'ORTHO'
+    cam.data.type='PERSP' if view in {'preview_34','fp_view'} else 'ORTHO'
     cam.data.ortho_scale=width
-    cam.data.lens=55
-    scene.render.resolution_y=1320 if view=='closeup_receiver' else 1100
+    cam.data.clip_start=.01
+    cam.data.lens=43 if view=="fp_view" else 55
+    scene.render.resolution_y=1320 if view=='closeup_receiver' else (1350 if view=='fp_view' else 1100)
     scene.render.filepath=str(reviews/(view+'.png'))
     bpy.ops.render.render(write_still=True)

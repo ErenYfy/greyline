@@ -1,6 +1,6 @@
 ﻿# Vostrel Arms | AR-556 Sentry
 
-Run from the repository root with Blender 5.3 on Windows. The build reads the original lettering from `textures/sentry.png`, generates the PBR maps and manifest, exports and reimports the FBX, then renders the [three-quarter view](previews_pbr_v2/preview_34.png), [left profile](previews_pbr_v2/preview_left.png) and [receiver detail](previews_pbr_v2/closeup_receiver.png). The original standard views and round-one images in `previews_pbr/` remain unchanged.
+Run from the repository root with Blender 5.3 on Windows. The build reads the original lettering from `textures/sentry.png`, generates the PBR maps and manifest, exports and reimports the FBX, then renders the [three-quarter view](previews_pbr_v3/preview_34.png), [left profile](previews_pbr_v3/preview_left.png), [receiver detail](previews_pbr_v3/closeup_receiver.png) and [first-person view](previews_pbr_v3/fp_view.png). Earlier preview folders are unchanged.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/ar556_sentry/build_ar556.py
@@ -50,8 +50,8 @@ Origins below are in millimetres in the assembled frame. Apply the indicated mot
 
 ## Finishes
 
-All 16 meshes share one embedded 1024 x 1024 Sentry PBR set. Each surface has distinct UV space. The marked lower receiver, magwell and caliber plate use 5.1 to 7 pixels per millimetre. The build checks that every reimported UV triangle has positive area, stays inside the atlas and does not overlap another triangle. It also checks the FBX bounds against both full-precision key pairs in the existing `rig.json`.
+All 16 meshes share one embedded 1024 x 1024 Sentry PBR set. Each surface has distinct UV space. The marked lower receiver, magwell and caliber mark use 5.1 to 7 pixels per millimetre. The build checks that every reimported UV triangle has positive area, stays inside the atlas and does not overlap another triangle. It also checks the FBX bounds against both full-precision key pairs in the existing `rig.json`.
 
-Neutral anodised aluminium, parkerised steel, matte polymer and rubber use separate finish values. The normal map recesses the light-filled markings. Short scuffs and polish follow contact edges, with dust at fasteners and seams. Carbon around the port and muzzle is baked directly into Sentry. Replace the FBX and all four maps together because the UV layout changed. The previous Carbon set is obsolete.
+Round 3 retains the round 2 mesh and UV layout. The upper, lower and handguard have slightly different neutral anodised finishes. Broken edge wear exposes metal on contact surfaces. Satin polymer has stipple, rubbed ribs and scuffed edges. Dust collects in vents and seams, with carbon at the port and muzzle. The normal map recesses the white lettering. The caliber mark follows the receiver shading across the existing thin mesh face to preserve geometry.
 
 For Roblox Studio, upload the PNGs in `textures_pbr/` once. Match each MeshPart by name in `pbr.json`. Paths are relative to this folder. Assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor is sRGB. The remaining maps are linear data, with tangent-space OpenGL (+Y) normals.
