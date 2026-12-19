@@ -14,6 +14,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local LootTables = require(ReplicatedStorage.Shared.LootTables)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local WorldContainers = require(script.Parent.Parent.WorldContainers)
 
 type ItemInstance = Types.ItemInstance
@@ -84,6 +85,19 @@ end
 
 local function weapon(spec: AILoadouts.WeaponSpec, loadout: Loadout, rng: () -> number): ItemInstance
 	local gun = NpcGear.newItem(spec.weapon)
+	-- Factory parts, then the spec's parts by slot path.
+	WeaponMods.installDefaults(gun, function(defId: string): ItemInstance
+		return NpcGear.newItem(defId)
+	end)
+	local mods = spec.mods
+	if mods ~= nil then
+		local ok, reason = WeaponMods.install(gun, mods, function(defId: string): ItemInstance
+			return NpcGear.newItem(defId)
+		end)
+		if not ok then
+			warn(`[NpcGear] {spec.weapon}: {reason}`)
+		end
+	end
 	local mag = loadedMag(spec.mag, spec.ammo, spec.fill, rng)
 	gun.chambered = Magazine.pop(mag)
 	gun.mag = mag

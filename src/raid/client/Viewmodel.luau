@@ -167,6 +167,7 @@ local function solveArm(shoulder: Vector3, hand: Vector3, pole: Vector3): (CFram
 	return upper, lower, elbow
 end
 
+-- `mods` is the flattened part tree (slot path -> part id), as WeaponState sends it.
 function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local gun = GunModel.build(itemId, mods)
 	local model = gun.model

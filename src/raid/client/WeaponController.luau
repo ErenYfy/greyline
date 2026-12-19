@@ -43,7 +43,8 @@ export type WeaponState = {
 	malfunction: Types.Malfunction?,
 	durability: number?,
 	heat: number?,
-	mods: { [string]: string }?,
+	mods: { [string]: string }?, -- slot path -> part id (WeaponMods.flatten)
+	incomplete: string?, -- first empty required slot path: the weapon can't fire
 	handling: Types.Handling?,
 }
 
@@ -147,17 +148,6 @@ local function stats(): Weapons.WeaponStats?
 	return if state.itemId then Weapons.get(state.itemId) else nil
 end
 
-local function modIdList(): { string }
-	local list: { string } = {}
-	local mods = state.mods
-	if mods ~= nil then
-		for _, id in mods do
-			table.insert(list, id)
-		end
-	end
-	return list
-end
-
 local cachedHandlingKey = ""
 local cachedHandling: Types.Handling? = nil
 local function handling(): Types.Handling?
@@ -172,7 +162,7 @@ local function handling(): Types.Handling?
 	local key = modsKey(itemId, state.mods)
 	if key ~= cachedHandlingKey then
 		cachedHandlingKey = key
-		cachedHandling = WeaponMods.aggregate(itemId, modIdList())
+		cachedHandling = WeaponMods.aggregate(WeaponMods.fromFlat(itemId, state.mods))
 	end
 	return cachedHandling
 end
@@ -236,7 +226,7 @@ local function fire()
 		end
 		return
 	end
-	if not state.chambered then
+	if not state.chambered or state.incomplete ~= nil then
 		if not clickedThisPress then
 			clickedThisPress = true
 			Audio.foley("dry_fire")

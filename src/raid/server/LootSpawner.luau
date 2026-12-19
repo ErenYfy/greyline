@@ -9,6 +9,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local LootTables = require(ReplicatedStorage.Shared.LootTables)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Greybox = require(script.Parent.Greybox)
 local Locks = require(script.Parent.Locks)
@@ -46,6 +47,10 @@ local function worldItem(defId: string, stack: number, rng: Random): Types.ItemI
 			Magazine.push(mag, ammo.id, rng:NextInteger(math.ceil(capacity * 0.2), math.ceil(capacity * 0.7)))
 		end
 		item.mag = mag
+		-- Found guns come in their factory build.
+		WeaponMods.installDefaults(item, function(partId: string): Types.ItemInstance
+			return newItem(partId, 1)
+		end)
 	end
 	return item
 end

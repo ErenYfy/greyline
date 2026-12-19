@@ -96,9 +96,9 @@ local function equippedItem(player: Player): (ItemInstance?, Weapons.WeaponStats
 	return item, Weapons.get(item.defId)
 end
 
--- Handling after mods (recoil, ergonomics, velocity, loudness...).
+-- Handling over the weapon's whole part tree (recoil, ergonomics, velocity, loudness...).
 function Combat.handlingOf(item: ItemInstance): Handling
-	return WeaponMods.aggregate(item.defId, WeaponMods.modIdsOf(item))
+	return WeaponMods.aggregate(item)
 end
 
 -- The weapon's selected fire mode, falling back to its first (default) mode.
@@ -114,15 +114,10 @@ function Combat.fireModeOf(item: ItemInstance, stats: Weapons.WeaponStats): Type
 	return if stats.fireMode == "auto" then "auto" else "semi"
 end
 
-local function modsOf(item: ItemInstance): { [string]: string }
-	local out: { [string]: string } = {}
-	local mods = item.mods
-	if mods ~= nil then
-		for slot, mod in mods do
-			out[slot] = mod.defId
-		end
-	end
-	return out
+-- Path of the first empty required slot, nil when the weapon is complete.
+local function missingPart(item: ItemInstance): string?
+	local _, missing = WeaponMods.isComplete(item)
+	return missing
 end
 
 local function roundTo(x: number, step: number): number
@@ -158,7 +153,10 @@ function Combat.pushWeaponState(player: Player)
 		fixing = isFixing(player),
 		durability = if item then math.floor((item.durability or 100) + 0.5) else nil,
 		heat = heat,
-		mods = if item then modsOf(item) else nil,
+		-- Part tree flattened: slot path -> part id ("handguard/rail_bottom" = "grip_vert_post").
+		mods = if item then WeaponMods.flatten(item) else nil,
+		-- First empty required slot path; the weapon can't fire while set.
+		incomplete = if item and stats then missingPart(item) else nil,
 		handling = if item and stats then Combat.handlingOf(item) else nil,
 	})
 end
@@ -217,20 +215,28 @@ local function assetVisual(item: ItemInstance, hand: BasePart): Model?
 	else
 		model:PivotTo(target)
 	end
-	for slot, mod in item.mods or {} do
-		local modSource = assetModel("Mods", mod.defId)
-		local mount = findAttachment(model, `Mount_{slot}`)
-		if modSource ~= nil and mount ~= nil then
-			local modModel = modSource:Clone()
-			local modMount = findAttachment(modModel, "Mount")
-			if modMount ~= nil then
-				alignTo(modModel, modMount, mount.WorldCFrame)
-			else
-				modModel:PivotTo(mount.WorldCFrame)
+	-- Parts with art, down the tree: each snaps onto Mount_<slot> of the model
+	-- it hangs on (its parent part's art, else the gun's own model).
+	local function mountParts(node: ItemInstance, host: Model)
+		for name, part in node.mods or {} do
+			local partSource = assetModel("Mods", part.defId)
+			local mount = findAttachment(host, `Mount_{name}`)
+			local nextHost = host
+			if partSource ~= nil and mount ~= nil then
+				local partModel = partSource:Clone()
+				local partMount = findAttachment(partModel, "Mount")
+				if partMount ~= nil then
+					alignTo(partModel, partMount, mount.WorldCFrame)
+				else
+					partModel:PivotTo(mount.WorldCFrame)
+				end
+				partModel.Parent = model
+				nextHost = partModel
 			end
-			modModel.Parent = model
+			mountParts(part, nextHost)
 		end
 	end
+	mountParts(item, model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			local part = d :: BasePart
@@ -592,6 +598,10 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown,
 	local aiming = if aimingFlag == nil then true else aimingFlag
 	local item, stats = equippedItem(player)
 	if item == nil or stats == nil or item.malfunction ~= nil or isFixing(player) then
+		return
+	end
+	-- A weapon missing a required part (barrel, gas block...) can't fire.
+	if not WeaponMods.isComplete(item) then
 		return
 	end
 	local ammoId = item.chambered

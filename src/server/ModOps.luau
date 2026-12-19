@@ -1,9 +1,11 @@
 --!strict
--- Mounting and removing weapon mods (AttachMod, DetachMod). Works in both
+-- Mounting and removing weapon parts (AttachMod, DetachMod). Works in both
 -- places: the weapon may sit in an equipment slot or in any grid this place
--- allows; mods come from and go to those grids. WeaponMods.canAttach decides
--- what fits. A mounted mod lives in `weapon.mods[slot]` as its own item, so
--- it travels with the weapon (and its weight with it).
+-- allows; parts come from and go to those grids. Slots are addressed by path
+-- ("handguard/rail_bottom"); WeaponMods.canAttachItem decides what fits. A
+-- mounted part lives in the weapon's part tree as its own item (with the
+-- parts mounted on it), so it travels with the weapon. Detaching a part takes
+-- its whole subtree with it: the children stay mounted on the part item.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -35,7 +37,7 @@ export type Options = {
 
 local MAX_UID = 64
 local MAX_ID = 48
-local MOD_SLOTS: { string } = { "optic", "muzzle", "grip", "stock", "handguard", "tactical" }
+local MAX_PATH = 128
 local WEAPON_SLOTS: { Types.EquipSlot } = { "primary", "holster" }
 
 local ModOps = {}
@@ -63,23 +65,23 @@ local function isWeapon(item: ItemInstance): boolean
 	return def ~= nil and def.category == "Weapon"
 end
 
--- slot -> mod def id, the shape WeaponMods.canAttach takes.
-local function installed(weapon: ItemInstance): { [string]: string }
-	local current: { [string]: string } = {}
-	for slot, mod in weapon.mods or {} do
-		current[slot] = mod.defId
+-- A slot path from the client, or nil when malformed.
+local function readPath(raw: unknown): string?
+	local path = Validate.string(raw, MAX_PATH)
+	if path == nil or WeaponMods.splitPath(path) == nil then
+		return nil
 	end
-	return current
+	return path
 end
 
--- Mounts the mod `modUid` from grid `fromId` on `weaponUid` in `slot`.
+-- Mounts the part `modUid` from grid `fromId` on `weaponUid` at slot `path`.
 function ModOps.attach(
 	player: Player,
 	options: Options,
 	modUid: string,
 	fromId: string,
 	weaponUid: string,
-	slot: string
+	path: string
 ): (boolean, string?)
 	local data = PlayerData.get(player)
 	if data == nil or (options.canAct ~= nil and not options.canAct(player)) then
@@ -96,29 +98,28 @@ function ModOps.attach(
 	end
 	local mod = entry.item
 	local def = Items.get(mod.defId)
-	if def == nil or def.category ~= "Mod" or def.modSlot ~= slot then
+	if def == nil or def.category ~= "Mod" then
 		return false, "That doesn't go there."
 	end
 	if options.weaponBusy ~= nil and options.weaponBusy(player, weaponUid) then
 		return false, "Weapon is busy."
 	end
-	local ok, reason = WeaponMods.canAttach(weapon.defId, mod.defId, installed(weapon))
+	local ok, reason = WeaponMods.canAttachItem(weapon, path, mod)
 	if not ok then
-		return false, reason or "Doesn't fit."
+		return false, if reason then `Doesn't fit: {reason}.` else "Doesn't fit."
 	end
 	Grid.remove(grid, modUid)
-	local mods = weapon.mods or {}
-	mods[slot] = mod
-	weapon.mods = mods
+	weapon.mods = WeaponMods.attach(weapon, path, mod).mods
 	return true, nil
 end
 
--- Takes the mod in `slot` off `weaponUid` into grid `toId` (at x, y if given).
+-- Takes the part at `path` (and everything mounted on it) off `weaponUid`
+-- into grid `toId` (at x, y if given).
 function ModOps.detach(
 	player: Player,
 	options: Options,
 	weaponUid: string,
-	slot: string,
+	path: string,
 	toId: string,
 	placement: Types.Placement?
 ): (boolean, string?)
@@ -127,9 +128,8 @@ function ModOps.detach(
 		return false, "Can't do that now."
 	end
 	local weapon = findWeapon(data, options.ids, weaponUid)
-	local mods = if weapon then weapon.mods else nil
-	local mod = if mods then mods[slot] else nil
-	if weapon == nil or mods == nil or mod == nil then
+	local mod = if weapon then WeaponMods.partAt(weapon, path) else nil
+	if weapon == nil or mod == nil then
 		return false, "Nothing mounted there."
 	end
 	if options.weaponBusy ~= nil and options.weaponBusy(player, weaponUid) then
@@ -145,10 +145,7 @@ function ModOps.detach(
 	if not placed then
 		return false, "No room."
 	end
-	mods[slot] = nil
-	if next(mods) == nil then
-		weapon.mods = nil
-	end
+	weapon.mods = (WeaponMods.detach(weapon, path)).mods
 	return true, nil
 end
 
@@ -171,16 +168,16 @@ function ModOps.start(pushInventory: (Player) -> (), options: Options)
 			rawModUid: unknown,
 			rawFrom: unknown,
 			rawWeaponUid: unknown,
-			rawSlot: unknown
+			rawPath: unknown
 		)
 			local modUid = Validate.string(rawModUid, MAX_UID)
 			local fromId = Validate.string(rawFrom, MAX_ID)
 			local weaponUid = Validate.string(rawWeaponUid, MAX_UID)
-			local slot = Validate.oneOf(rawSlot, MOD_SLOTS)
-			if modUid == nil or fromId == nil or weaponUid == nil or slot == nil then
+			local path = readPath(rawPath)
+			if modUid == nil or fromId == nil or weaponUid == nil or path == nil then
 				return false, "Invalid request."
 			end
-			local ok, message = ModOps.attach(player, options, modUid, fromId, weaponUid, slot)
+			local ok, message = ModOps.attach(player, options, modUid, fromId, weaponUid, path)
 			return finish(player, ok, message)
 		end
 	)
@@ -191,16 +188,16 @@ function ModOps.start(pushInventory: (Player) -> (), options: Options)
 		function(
 			player: Player,
 			rawWeaponUid: unknown,
-			rawSlot: unknown,
+			rawPath: unknown,
 			rawTo: unknown,
 			rawX: unknown,
 			rawY: unknown,
 			rawRot: unknown
 		)
 			local weaponUid = Validate.string(rawWeaponUid, MAX_UID)
-			local slot = Validate.oneOf(rawSlot, MOD_SLOTS)
+			local path = readPath(rawPath)
 			local toId = Validate.string(rawTo, MAX_ID)
-			if weaponUid == nil or slot == nil or toId == nil then
+			if weaponUid == nil or path == nil or toId == nil then
 				return false, "Invalid request."
 			end
 			local placement: Types.Placement? = nil
@@ -213,7 +210,7 @@ function ModOps.start(pushInventory: (Player) -> (), options: Options)
 				end
 				placement = { x = x, y = y, rotated = rotated }
 			end
-			local ok, message = ModOps.detach(player, options, weaponUid, slot, toId, placement)
+			local ok, message = ModOps.detach(player, options, weaponUid, path, toId, placement)
 			return finish(player, ok, message)
 		end
 	)

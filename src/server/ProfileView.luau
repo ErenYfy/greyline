@@ -25,7 +25,8 @@ local ProfileView = {}
 -- Weapons are sent as copies with their condition filled in for the client:
 -- `durability` (0-100, rounded to 0.1, nil = 100 in storage), the selected
 -- `fireMode` (default = the weapon's first mode), `malfunction`, and `mods`
--- (slot -> mod item). `heat` is server-only and left out. Anything holding a
+-- (the part tree: slot name -> part item, each part with its own `mods`;
+-- serialized whole at send time). `heat` is server-only and left out. Anything holding a
 -- weapon (a grid, a bag's contents) is copied too; everything else is sent as is.
 local viewGrid: (grid: Types.GridState) -> Types.GridState
 
