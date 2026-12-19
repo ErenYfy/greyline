@@ -115,8 +115,8 @@ local SHOULDER_L = Vector3.new(-1.5, -1.25, -0.7)
 -- Handguns are held out at arm's length: both arms reach forward from the
 -- real shoulders and converge on the grip, so only the ends of the arms
 -- show below the slide.
-local PISTOL_SHOULDER_R = Vector3.new(0.85, -1.65, 0.25)
-local PISTOL_SHOULDER_L = Vector3.new(-0.85, -1.65, 0.25)
+local PISTOL_SHOULDER_R = Vector3.new(0.8, -2, -0.3)
+local PISTOL_SHOULDER_L = Vector3.new(-0.8, -2, -0.3)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
