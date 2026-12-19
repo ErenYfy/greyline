@@ -71,7 +71,7 @@ return {
 		name = "reach is the weapon's reach plus a small slack",
 		run = function()
 			for _, def in meleeDefs() do
-				local s = assert(def.melee)
+				local s = assert(def.melee, "def.melee missing")
 				local d = Melee.maxDistance(s)
 				T.truthy(d > s.reach and d <= s.reach + 1, `{def.id} trace length`)
 			end
@@ -80,7 +80,7 @@ return {
 	{
 		name = "a strike resolves like a round: full damage bare, armor coverage blocks it",
 		run = function()
-			local axe = assert(assert(Items.get("melee_breach2")).melee)
+			local axe = assert(assert(Items.get("melee_breach2"), "melee_breach2 item").melee, "melee stats")
 			local strike = Melee.strike("melee_breach2", axe)
 			-- Same shape Ballistics takes for ammo.
 			local asAmmo: Ammo.AmmoStats = strike

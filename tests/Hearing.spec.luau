@@ -70,10 +70,10 @@ return {
 			local ridge = Hearing.forHeadset(Items.get("headset_ridgeline"))
 			T.truthy(hush.quiet.volume > 1, "louder footsteps")
 			T.truthy(ridge.quiet.volume > hush.quiet.volume, "better headset hears more")
-			local eq = assert(ridge.quiet.eq)
+			local eq = assert(ridge.quiet.eq, "ridge.quiet.eq missing")
 			T.truthy(eq.mid > 0 and eq.high > 0, "brighter")
-			local a = assert(hush.loud.compressor)
-			local b = assert(ridge.loud.compressor)
+			local a = assert(hush.loud.compressor, "hush.loud.compressor missing")
+			local b = assert(ridge.loud.compressor, "ridge.loud.compressor missing")
 			T.truthy(b.threshold < a.threshold and b.ratio > a.ratio, "harder compression")
 			T.truthy(ridge.loud.volume <= 1, "gunfire never louder")
 		end,
@@ -84,7 +84,7 @@ return {
 			local shell = Hearing.forHeadset(Items.get("headset_shell"))
 			T.truthy(shell.quiet.volume < 1, "quieter")
 			T.truthy(shell.loud.volume < shell.quiet.volume, "gunfire cut more")
-			local eq = assert(shell.quiet.eq)
+			local eq = assert(shell.quiet.eq, "shell.quiet.eq missing")
 			T.truthy(eq.high < -5, "highs muffled")
 			T.eq(shell.loud.compressor, nil)
 		end,
