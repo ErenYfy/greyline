@@ -1,0 +1,84 @@
+{
+  "units": "meters",
+  "axes": {
+    "forward": "+X",
+    "up": "+Z",
+    "left": "+Y"
+  },
+  "fbx_studs_per_meter": 3.57,
+  "bbox_min": [
+    -0.3767,
+    -0.0803,
+    -0.1058
+  ],
+  "bbox_max": [
+    0.875,
+    0.0282,
+    0.0895
+  ],
+  "points": {
+    "RearAperture": [
+      -0.0463,
+      0.0,
+      0.125
+    ],
+    "FrontPost": [
+      0.1567,
+      0.0,
+      0.125
+    ],
+    "Muzzle": [
+      0.875,
+      0.0,
+      0.054
+    ],
+    "PistolGrip": [
+      -0.0555,
+      0.0,
+      -0.0535
+    ],
+    "Handguard": [
+      0.3995,
+      0.0,
+      0.029
+    ],
+    "Trigger": [
+      0.004,
+      0.0,
+      -0.0015
+    ],
+    "Mount_optic": [
+      0.0045,
+      0.0,
+      0.085
+    ],
+    "Mount_muzzle": [
+      0.785,
+      0.0,
+      0.054
+    ],
+    "Mount_grip": [
+      0.4405,
+      0.0,
+      0.029
+    ],
+    "Mount_stock": [
+      -0.101,
+      0.0,
+      0.037
+    ],
+    "Mount_handguard": [
+      0.532,
+      0.0,
+      0.054
+    ],
+    "Mount_tactical": [
+      0.441,
+      -0.025,
+      0.054
+    ]
+  },
+  "notes": [
+    "RearAperture and FrontPost are virtual scope references 40 mm above the rail. Mount_handguard marks the integral forend tip."
+  ]
+}
