@@ -176,6 +176,7 @@ function WorldContainers.create(
 	part:SetAttribute("ContainerId", id)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SearchPrompt"
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.ActionText = actionText
 	prompt.ObjectText = title
 	prompt.HoldDuration = if removeWhenEmpty then 0 else 0.6
