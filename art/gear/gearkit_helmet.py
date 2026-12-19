@@ -1,9 +1,11 @@
-﻿"""Helmet profiles in millimetres, relative to Head. Run from an item builder."""
+"""Helmet profiles in millimetres, relative to Head. Run from an item builder."""
 import bpy,bmesh,numpy as np
 from math import sin,cos,pi,sqrt
 from mathutils import Vector,Matrix
 from pathlib import Path
 import gearkit as g
+
+pot=riot=assault=tide=hc4=False
 
 def part(role):
     global bm
@@ -61,7 +63,7 @@ def point(i,c,r,z):
         a=(t-3)*pi/12
         x,y=c+r*sin(a),-c-r*cos(a)
     else:x,y=c+r,c*(t-12)/3
-    return [(x,y,z),(-y,x,z),(-x,-y,z),(y,-x,z)][q%4]
+    return [(x,y,z),(-y,x,z),(-x,-y,z),(y,-x,z)][int(q)%4]
 
 def rim(i):
     t=min(i,48-i)
@@ -72,7 +74,7 @@ def rim(i):
 
 def shell():
     part('Cover' if arc else 'Shell')
-    inner=179 if cap else 193
+    inner=179 if cap else 192.5 if hc4 else 193
     top=215 if cap else (248 if bulk else 241 if high else 245)
     def ring(c,w,z):
         return [point(i,c,w-c,z(i) if callable(z) else z) for i in range(48)]
@@ -91,6 +93,7 @@ def shell():
         if j<48 or j==len(fs)-2:f.material_index=black
         elif 48<=j<144:f.material_index=tape if cap or arc else edge
         elif cap and 144<=j<336 and 8<=min(i,47-i)<=15:f.material_index=vent
+    if tide:drainage()
     if arc or cap:
         for i in ([0,7,17,24,31,41] if cap else [5,19,29,43]):
             pts=[row[i] for row in rows[3:]]+[(0,0,top)]
@@ -110,7 +113,7 @@ def shell():
         if not arc:
             box((0,0,top-1),(109,115,8),loopmat,3,seg=2)
             box((0,W+1,114),(174,8,67),loopmat,3,seg=2)
-            if high or bulk:
+            if (high or bulk) and not tide:
                 for s in (-1,1):box((s*(W+1),0,146),(6,158,43),loopmat,2)
         if arc:
             for s in (-1,1):
@@ -119,7 +122,7 @@ def shell():
                 box((s*(W+1),0,83),(5,219,57),tape,2)
             box((0,-W-2,130),(122,6,78),tape,2)
             loft([ring(C,W+2,119),ring(C,W+2,144),ring(C,W-1,144),ring(C,W-1,119)],web,True)
-        elif not bulk:
+        elif not bulk and not tide:
             rope(ring(C,W+2,lambda i:112+5*cos(i*pi/6)),3,black,True)
     else:
         box((0,W,84),(207,10,30),tape,4)
@@ -255,17 +258,58 @@ def finish(x,y,z,d,idx,pal):
     twill=np.sin((x+y+z)*2.1)*cloth*11
     u+=twill+holes*18
     v+=twill-stitch*19
+    if pot or riot or assault or tide or hc4:
+        paint=(idx==base)|(idx==edge)
+        if pot or assault:
+            worn=paint&((border+.34*grit+.22*cloud+(idx==edge)*.21>1.02)|
+                        ((z>210)&(field(9)+grit*.45>1.6)))
+            rgb[worn]=np.array([142,141,132])+noise[worn,None]*14
+            rough[worn]=.39
+            met[worn]=1
+        if pot:
+            rgb[paint]+=np.sin(z[paint]*1.4+field(20)[paint]*3)[:,None]*2
+            rust=paint&(noise+cloud*.64+grit*.28>3)
+            rgb[rust]=[110,60,32]
+            met[rust]=0
+            for cx,cy in [(75,62),(-86,-43),(19,-102)]:
+                dent=np.exp(-((x-cx)**2+(y-cy)**2)/110)*(z>200)
+                u+=(cx-x)*dent*5
+                v+=(cy-y)*dent*5
+        if tide:
+            rgb[paint]+=(border*np.clip(cloud+grit+.45,0,2))[paint,None]*27
+        if riot:
+            rough[paint]=.45+.02*noise[paint]
+            glyphs=['74447','25755','72227','65655','57555','74644','72227','74647','44447','65556']
+            col=np.floor((75-x)/3.8).astype(int)
+            row=np.floor((105-z)/4.3).astype(int)
+            stencil=np.array([[int(r) for r in word] for word in glyphs])
+            letters=(y>200)&(col>=0)&(col<40)&(row>=0)&(row<5)&(col%4<3)&(idx==base)
+            letters&=(stencil[col//4%10,row%5]&(4>>(col%4)))>0
+            rgb[letters]=209+noise[letters,None]*16
+        scratch=(np.abs(z+.17*x+field(47)*3+123)<1.1)&(abs(x-64)<36)
+        scratch|=(abs(z-.31*x-144)<1)&(abs(x+85)<29)
+        rgb[paint&scratch]+=36
+        lens=idx==glass
+        if lens.any():
+            rgb[lens]=a[lens,:3]+(noise+border*16+scratch*46)[lens,None]
+            rough[lens]=.085+border[lens]*.06
+            u[lens]*=.12
+            v[lens]*=.12
     return np.c_[rgb,128+u,128+v,128+np.sqrt(np.maximum(0,127**2-u*u-v*v)),255*rough,255*met]
 
 def build(file,color,grade,budget,title):
     global parts,cap,high,bulk,arc,W,C,base,tape,edge,web,black,metal,alloy,loopmat,vent,glass,basecloth
     root=Path(file).resolve().parent
     item=root.name
+    global pot,riot,assault,hc4,tide,alpha,leather
+    pot,riot,assault,tide,hc4=[item=='helmet_'+k for k in ('steelpot','picket','visor','tidewater','hc4_shield')]
+    alpha=.2 if riot else .45 if assault else .55 if hc4 else 0
     cap=item=='helmet_cap'
     bulk=item=='helmet_bulwark'
     arc=item=='helmet_arc3'
-    high=arc or item=='helmet_hc1'
+    high=tide or hc4 or arc or item=='helmet_hc1'
     W=189 if cap else 200 if high else 215 if bulk else 209
+    if pot or riot or assault:W=205 if pot else 206 if riot else 215
     C=124 if cap else 116 if high else 110
     bpy.ops.wm.read_factory_settings(use_empty=True)
     parts={}
@@ -284,13 +328,21 @@ def build(file,color,grade,budget,title):
     loopmat=mat(color,.89,0,1,.53)
     vent=mat(color,.82,0,1,.86)
     glass=mat('BDC6AE',.35)
-    shell()
-    if not cap:
-        rails()
-        harness()
+    leather=mat('493327' if pot else '212123',.74)
+    if alpha:glass=mat('C8D2D6' if riot else '3A4038' if assault else '282C28',.1)
+    if pot or riot or assault:deep_shell()
+    else:
+        shell()
+        if not cap:
+            rails()
+            harness()
+    if alpha:face_screen()
     obs=[]
     for name,b in parts.items():
         bmesh.ops.triangulate(b,faces=list(b.faces))
+        if tide:
+            bmesh.ops.dissolve_degenerate(b,edges=list(b.edges),dist=.00002)
+            bmesh.ops.triangulate(b,faces=list(b.faces))
         m=bpy.data.meshes.new(name)
         b.to_mesh(m)
         b.free()
@@ -301,8 +353,29 @@ def build(file,color,grade,budget,title):
     counts={o.name:len(o.data.polygons) for o in obs}
     total=sum(counts.values())
     print(item,counts,total,flush=True)
-    uv=g.unwrap(obs)
+    # Separate any folded projections at triangle boundaries before repacking.
+    for attempt in range(5):
+        try:
+            uv=g.unwrap(obs)
+            break
+        except AssertionError as err:
+            frame=err.__traceback__.tb_next.tb_frame.f_locals
+            if 'bad' not in frame or attempt==4:raise
+            split=set(np.array(frame['pairs'])[frame['bad']].flatten())
+            offset=0
+            for o in obs:
+                m=o.data
+                m.uv_layers.remove(m.uv_layers.active)
+                b=bmesh.new()
+                b.from_mesh(m)
+                edges={e for f in b.faces if f.index+offset in split for e in f.edges}
+                offset+=len(b.faces)
+                if edges:
+                    bmesh.ops.split_edges(b,edges=list(edges))
+                    b.to_mesh(m)
+                b.free()
     g.bake(root,obs,uv,pal,finish)
+    if alpha:alpha_map(root,obs)
     tris=g.export(root,obs)
     # Lower bound from signed distance to the vertical-edge-rounded box.
     # Convexity gives a supporting plane at each triangle centroid.
@@ -321,12 +394,14 @@ def build(file,color,grade,budget,title):
     print('fit',bound.min(),t[bound.argmin()],flush=True)
     assert bound.min()>=(8.4 if cap else 22.4)
     assert budget[0]<=total<=budget[1] and len(obs)<=12 and max(counts.values())<=10000
-    assert t[:,:,1].min()>-168
+    torso=np.maximum(t.min(1)-[280,-168,140],[-280,-616,-140]-t.max(1)).max(1).min()
+    assert torso>0,torso
+    info=f'Set Head_{"Shield" if hc4 else "Visor"} SurfaceAppearance AlphaMode to Transparency. Glazing alpha {alpha}, opaque hardware.' if alpha else ''
     g.previews(root,obs,(0,0,.395),.72,((0,-.015,.52 if cap else .45),.615,(.85,-1,.74)))
     rows=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
     (root/'README.md').write_text(f"""# {title}
 
-Class {grade}, Head attachment. Base colour #{color}. From the repository root in PowerShell
+Class {grade}, Head attachment. {info} Base colour #{color}. From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{item}/build_{item}.py
@@ -340,7 +415,7 @@ Class {grade}, Head attachment. Base colour #{color}. From the repository root i
 
 - [x] FBX readback matches all {len(obs)} rig entries. Head prefix and centre (0, 0.392, 0) m verified. Bounds from FBX vertices.
 - [x] Front camera looks along Roblox +Z from -Z. Left is -X. Both sides span X {t[:,:,0].min():.2f} to {t[:,:,0].max():.2f} mm. Frontmost Z {t[:,:,2].min():.2f} mm.
-- [x] 0 penetrating triangles. Supporting planes against the rounded head give at least {bound.min():.2f} mm ({bound.min()/280:.4f} studs) clearance, minimum {0.03 if cap else 0.08} studs{' per cap entry' if cap else ''}. Torso gap {168+t[:,:,1].min():.2f} mm. Crown rise {t[:,:,1].max()-168:.1f} mm.
+- [x] 0 penetrating triangles. Supporting planes against the rounded head give at least {bound.min():.2f} mm ({bound.min()/280:.4f} studs) clearance, minimum {0.03 if cap else 0.08} studs{' per cap entry' if cap else ''}. Torso gap {torso:.2f} mm. Crown rise {t[:,:,1].max()-168:.1f} mm.
 - [x] 0 torso meshes. Torso layer, width and front/back offsets inapplicable.
 - [x] {total} triangles in {budget[0]}-{budget[1]}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
 - [x] One UV set, range {uv.min():.6f} to {uv.max():.6f}, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by {len(obs)} entries in pbr.json.
@@ -350,3 +425,157 @@ Class {grade}, Head attachment. Base colour #{color}. From the repository root i
 
 
 
+
+def deep_shell():
+    part('Shell')
+    def hem(i):
+        return np.interp(min(i,48-i),[0,3,4,5,6,7,8,9,12,15,18,24],
+            [102,98,94,86,67,22,-24,-53,-70,-76,-80,-84] if pot else
+            [107,107,105,101,90,64,43,29,30,19,-68,-87] if assault else
+            [110,108,104,97,82,42,-30,-66,-72,-75,-82,-85])
+    crown=251 if assault else 248 if pot else 234
+    lip=221 if pot else W
+    def ring(c,w,z=None,lift=0):
+        return [point(i,c,w-c,hem(i)+lift if z is None else z) for i in range(48)]
+    rows=[ring(126,194,194),ring(126,194,None,13),ring(117,lip-6,None,1),
+          ring(117,lip,None,3),ring(116,lip,None,9),ring(115,W,None,33),
+          ring(95,W+5,150),ring(99,W+2,176),ring(110,202,195)]
+    for k in (.12,.25,.42,.61,.8,.93):
+        rows.append(ring(110*(1-k)**1.85,202*(1-k),195+(crown-195)*(1-(1-k)**2.1)))
+    loft(rows,base)
+    for j,f in enumerate(bm.faces):
+        if j<48 or j==len(bm.faces)-2:f.material_index=black
+        elif j<192:f.material_index=edge
+    rope(ring(117,lip-1,None,5),4 if pot else 5,edge,True,5 if pot or riot else 6)
+    if pot:
+        rope(ring(124,198,None,1),5,leather,True,4)
+        for s in (-1,1):
+            for y,z in [(-104,58),(0,14),(104,58)]:
+                disc((s*(W+2),y,z),(s,0,0),10,6,edge,12)
+                disc((s*(W+6),y,z),(s,0,0),7,5,base,12)
+        part('Harness')
+        for s in (-1,1):
+            box((s*195,-75,-83),(7,21,111),leather,2,-.63)
+            box((s*196,-51,-53),(9,29,55),leather,2,-.63)
+            disc((s*201,-57,-60),(s,0,0),6,4,metal)
+        loft([[point(i,126,r,np.interp(abs(i),[0,3,6,9,10],[-144,-143,-133,-119,-118])+h)
+               for r,h in [(66,-10),(72,-10),(72,10),(66,10)]] for i in range(-10,11)],leather)
+        for x in (74,104):box((x,-201,-143),(5,7,29),metal,1)
+        for z in (-156,-130):box((89,-201,z),(31,7,5),metal,1)
+        box((91,-205,-143),(29,4,4),metal,1)
+        box((44,-201,-143),(56,5,18),leather,2)
+    elif riot:
+        loft([[point(i,116,r,h) for r,h in [(89,115),(96,115),(101,122),(98,130),(89,134)]]
+              for i in range(-8,9)],base)
+        part('Curtain')
+        def pad(i,r,z):
+            return point(i,124,r+max(0,-z-90)*.14,z+max(0,abs(i-24)-7)*12)
+        for a,b in [(14,19),(19,22),(22,26),(26,29),(29,34)]:
+            loft([[pad(i,r,z) for r,z in [(69,-63),(81,-62),(87,-86),(89,-122),(86,-151),(78,-159),(69,-154)]]
+                  for i in np.linspace(a,b,2*(b-a)+1)],leather)
+        for z in [-93,-155]:rope([pad(i,85,z) for i in range(14,35)],3,black)
+        for i in (18,21,27,30):
+            x,y,z=pad(i,89,-106)
+            bolt((x,y,z),Vector((x,y,0)).normalized(),6)
+    else:
+        for s in (-1,1):
+            shape=[(-117,70),(93,70),(116,25),(106,-62),(76,-89),(-54,-89),(-95,-62),(-117,-12)]
+            loft([[(s*x,y,z) for y,z in shape] for x in (194,219)],base,smooth=False,bev=6)
+            for y in (-60,71):bolt((s*220,y,-52),(s,0,0),10)
+        harness()
+
+def face_screen():
+    part('Shield' if hc4 else 'Visor')
+    width=204 if hc4 else 211 if riot else 224
+    def track(i,r,z):
+        x,y,_=point(i,125,width-125+r,z)
+        return x,y-max(0,1-(i/10)**2)*22,z
+    def rail(i,h):
+        t=abs(i)
+        if h:return np.interp(t,[0,5,8,11],[89,89,87,92] if hc4 else [116,116,111,104])
+        return np.interp(t,[0,3,5,7,9,10,11],[-178 if riot else -152,-171 if riot else -149,-144,-105,-26,20,52])
+    thick=3 if riot else 10 if hc4 else 11
+    grid=np.linspace(-11,11,37 if riot else 45)
+    def section(i):
+        a,b=rail(i,0),rail(i,1)
+        return [track(i,r,z) for r,z in [(-thick,a+2),(-thick,b-2),(1,b-2),(1,a+2)]]
+    loft([section(i) for i in grid],glass)
+    for h in (0,1):
+        sign=1 if h else -1
+        size=(20 if h else 37) if assault else 6 if hc4 or h else 3
+        profile=[(-thick-1,-size),(-thick-2,2),(-thick,5),(3,5),(6,2),(6,-size+2),(4,-size)]
+        loft([[track(i,r,rail(i,h)+sign*z) for r,z in profile] for i in grid],
+             base if assault else black if h or hc4 else glass)
+        if assault:
+            rope([track(i,7,rail(i,h)-sign*(size-4)) for i in grid],2.7,black)
+            for i in (-5,-3,0,3,5):
+                bolt(track(i,7,rail(i,h)-sign*9),(sin(i*.1),-cos(i*.1),0),6)
+    for s in (-1,1):
+        if assault:
+            loft([[track(i,r,z) for r,z in [(0,rail(i,0)),(9,rail(i,0)),(9,rail(i,1)),(0,rail(i,1))]]
+                  for i in s*np.linspace(6,11,11)],base)
+        if hc4:part('Rails')
+        x=width-5 if riot else width
+        z=78
+        if hc4:
+            box((s*203,-64,80),(9,84,38),alloy,3)
+            for y in (-83,-44):bolt((s*207,y,80),(s,0,0),7)
+        else:
+            disc((s*(x-5),-62,z),(s,0,0),33,18 if riot else 22,black,24)
+            disc((s*(x+5),-62,z),(s,0,0),26,9,metal,24)
+            disc((s*(x+10),-62,z),(s,0,0),21,8,edge,16)
+            if riot:box((s*(x+15),-62,z),(7,40,12),black,3,.44)
+            else:bolt((s*(x+15),-62,z),(s,0,0),14)
+
+def alpha_map(root,obs):
+    # Only glazing has roughness below .2. Reuse its dilated coverage.
+    import struct,zlib
+    def chunk(t,x):
+        return struct.pack('>I',len(x))+t+x+struct.pack('>I',zlib.crc32(t+x))
+    def read(key,c):
+        p=root/'textures_pbr'/(root.name+'_'+key+'.png')
+        a=np.frombuffer(zlib.decompress(p.read_bytes()[41:-16]),np.uint8)
+        return p,a.reshape(1024,-1)[:,1:].reshape(1024,1024,c)
+    p,rgb=read('BaseColor',3)
+    mask=read('Roughness',1)[1]<60
+    assert mask.sum()>10000
+    rgba=np.concatenate([rgb,np.where(mask,round(alpha*255),255)],2).astype('uint8')
+    data=b''.join(b'\0'+row.tobytes() for row in rgba)
+    p.write_bytes(p.read_bytes()[:8]+chunk(b'IHDR',struct.pack('>IIBBBBB',1024,1024,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(data))+chunk(b'IEND',b''))
+    tree=obs[0].data.materials[0].node_tree
+    tex=next(n for n in tree.nodes if n.type=='TEX_IMAGE' and 'BaseColor' in n.image.name)
+    tex.image.reload()
+    tree.links.new(tex.outputs['Alpha'],tree.nodes.get('Principled BSDF').inputs['Alpha'])
+
+def drainage():
+    # Drill the shell before attaching the rail hardware and binding.
+    global bm
+    def temporary(mesh):
+        m=bpy.data.meshes.new('Tool')
+        for i in range(12):m.materials.append(bpy.data.materials.new('Temporary'))
+        mesh.to_mesh(m)
+        mesh.free()
+        o=bpy.data.objects.new('Tool',m)
+        bpy.context.collection.objects.link(o)
+        return o
+    shell_obj=temporary(bm)
+    bm=bmesh.new()
+    for y in (-83,-28,28,83):
+        loft([[(x,y+12*cos(i*pi/7),144+12*sin(i*pi/7)) for i in range(14)] for x in (-230,230)],edge)
+    for x in (-101,101):
+        for y in (-77,0,77):
+            loft([[(x+14*cos(i*pi/7),y+14*sin(i*pi/7),z) for i in range(14)] for z in (180,260)],edge)
+    drill=temporary(bm)
+    mod=shell_obj.modifiers.new('Drainage','BOOLEAN')
+    mod.object=drill
+    mod.operation='DIFFERENCE'
+    mod.solver='EXACT'
+    bm=bmesh.new()
+    bm.from_object(shell_obj,bpy.context.evaluated_depsgraph_get())
+    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.00015)
+    bmesh.ops.dissolve_degenerate(bm,edges=list(bm.edges),dist=.0001)
+    for f in bm.faces:
+        if any(abs(v.co.x)>.19 and .52<v.co.z<.55 and abs(v.co.y)<.105 for v in f.verts) and abs(f.normal.x)<.1:
+            f.material_index=edge
+    parts['Head_Shell']=bm
+    for o in (drill,shell_obj):bpy.data.objects.remove(o,do_unlink=True)

@@ -1,0 +1,14 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_steelpot_BaseColor.png",
+    "Normal": "textures_pbr/helmet_steelpot_Normal.png",
+    "Roughness": "textures_pbr/helmet_steelpot_Roughness.png",
+    "Metalness": "textures_pbr/helmet_steelpot_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_steelpot_BaseColor.png",
+    "Normal": "textures_pbr/helmet_steelpot_Normal.png",
+    "Roughness": "textures_pbr/helmet_steelpot_Roughness.png",
+    "Metalness": "textures_pbr/helmet_steelpot_Metalness.png"
+  }
+}

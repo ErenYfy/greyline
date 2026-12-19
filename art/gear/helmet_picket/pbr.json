@@ -1,0 +1,20 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_picket_BaseColor.png",
+    "Normal": "textures_pbr/helmet_picket_Normal.png",
+    "Roughness": "textures_pbr/helmet_picket_Roughness.png",
+    "Metalness": "textures_pbr/helmet_picket_Metalness.png"
+  },
+  "Head_Curtain": {
+    "BaseColor": "textures_pbr/helmet_picket_BaseColor.png",
+    "Normal": "textures_pbr/helmet_picket_Normal.png",
+    "Roughness": "textures_pbr/helmet_picket_Roughness.png",
+    "Metalness": "textures_pbr/helmet_picket_Metalness.png"
+  },
+  "Head_Visor": {
+    "BaseColor": "textures_pbr/helmet_picket_BaseColor.png",
+    "Normal": "textures_pbr/helmet_picket_Normal.png",
+    "Roughness": "textures_pbr/helmet_picket_Roughness.png",
+    "Metalness": "textures_pbr/helmet_picket_Metalness.png"
+  }
+}

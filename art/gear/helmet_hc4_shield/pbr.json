@@ -1,0 +1,26 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_hc4_shield_BaseColor.png",
+    "Normal": "textures_pbr/helmet_hc4_shield_Normal.png",
+    "Roughness": "textures_pbr/helmet_hc4_shield_Roughness.png",
+    "Metalness": "textures_pbr/helmet_hc4_shield_Metalness.png"
+  },
+  "Head_Rails": {
+    "BaseColor": "textures_pbr/helmet_hc4_shield_BaseColor.png",
+    "Normal": "textures_pbr/helmet_hc4_shield_Normal.png",
+    "Roughness": "textures_pbr/helmet_hc4_shield_Roughness.png",
+    "Metalness": "textures_pbr/helmet_hc4_shield_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_hc4_shield_BaseColor.png",
+    "Normal": "textures_pbr/helmet_hc4_shield_Normal.png",
+    "Roughness": "textures_pbr/helmet_hc4_shield_Roughness.png",
+    "Metalness": "textures_pbr/helmet_hc4_shield_Metalness.png"
+  },
+  "Head_Shield": {
+    "BaseColor": "textures_pbr/helmet_hc4_shield_BaseColor.png",
+    "Normal": "textures_pbr/helmet_hc4_shield_Normal.png",
+    "Roughness": "textures_pbr/helmet_hc4_shield_Roughness.png",
+    "Metalness": "textures_pbr/helmet_hc4_shield_Metalness.png"
+  }
+}
