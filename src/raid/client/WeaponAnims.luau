@@ -801,6 +801,13 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string): Anims
 		local f = reloadFrame(now)
 		shellHold = WeaponAnim.window(shellHold + (if shellsOn then dt else -dt) / 0.25, 0, 1)
 		local target = if f then f.raise else 0
+		if f ~= nil and spec.rack == "handle" then
+			-- Working the catch / charging handle: bring the gun down towards
+			-- the hip first so the support arm reaches it low, not across the
+			-- camera (Studio check: the slap filled the screen when held high).
+			local onAction = math.max(f.hand.catch or 0, f.hand.rack or 0)
+			target *= 1 - 0.65 * onAction
+		end
 		if shellHold > 0 then
 			target = math.max(target, WeaponAnim.ease(shellHold))
 		end
