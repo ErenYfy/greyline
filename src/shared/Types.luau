@@ -32,7 +32,14 @@ export type ItemDef = {
 	-- Containers (backpacks, rigs, cases) expose an inner grid.
 	gridWidth: number?,
 	gridHeight: number?,
+	-- Weapons: which equipment slot they go in.
+	slot: WeaponSlot?,
 }
+
+export type WeaponSlot = "primary" | "holster"
+
+-- Equipment slots a player can fill. Each holds at most one item.
+export type EquipSlot = "primary" | "holster" | "backpack"
 
 -- One concrete item a player owns. `uid` is assigned by the server only.
 export type ItemInstance = {
@@ -40,6 +47,10 @@ export type ItemInstance = {
 	defId: string,
 	stack: number,
 	foundInRaid: boolean,
+	-- Weapons: rounds currently in the magazine (hand-loaded mags come in Phase 2).
+	loaded: number?,
+	-- Containers such as backpacks carry their own grid with them.
+	contents: GridState?,
 }
 
 -- Where an item sits inside a grid. (x, y) is the top-left cell, 0-based.

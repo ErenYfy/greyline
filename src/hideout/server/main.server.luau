@@ -4,41 +4,60 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Grid = require(ReplicatedStorage.Shared.Grid)
 local Net = require(ReplicatedStorage.Shared.Net)
-local Validate = require(ReplicatedStorage.Shared.Validate)
+local Inventory = require(ServerScriptService.Common.Inventory)
+local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
-local ProfileView = require(ServerScriptService.Common.ProfileView)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
+local Matchmaker = require(script.Parent.Matchmaker)
 
-PlayerData.start()
+local IDS = { "pockets", "backpack", "secure", "stash" }
 
-Net.handle("GetProfile", RateLimiter.new(2, 5), function(player: Player)
-	local data = PlayerData.waitFor(player)
-	if data == nil then
-		return nil
+local CONTEXT: Inventory.Context = {
+	allowed = {
+		stash = true,
+		pockets = true,
+		backpack = true,
+		secure = true,
+		["slot:primary"] = true,
+		["slot:holster"] = true,
+		["slot:backpack"] = true,
+	},
+}
+
+PlayerData.onLoaded(function(player, data)
+	-- Back from a raid that never reported a clean end (server crash or
+	-- disconnect): it counts as missing in action, so the carried gear is lost.
+	if data.activeRaid ~= nil then
+		Inventory.stripCarried(data)
+		data.activeRaid = nil
+		data.stats.deaths += 1
+		Net.fireClient("Notify", player, "Your last raid ended without an extract. Carried gear was lost.")
 	end
-	return ProfileView.build(data)
+	InventoryRemotes.push(player, IDS)
 end)
 
--- Move an item inside the stash grid. Arguments are untrusted.
-Net.handle(
-	"MoveStashItem",
-	RateLimiter.new(10, 20),
-	function(player: Player, rawUid: unknown, rawX: unknown, rawY: unknown, rawRotated: unknown)
-		local data = PlayerData.get(player)
-		if data == nil then
-			return false
+PlayerData.start()
+Matchmaker.start()
+
+InventoryRemotes.start({
+	ids = IDS,
+	context = function(player)
+		return if PlayerData.get(player) then CONTEXT else nil
+	end,
+	quickTargets = function(_player, fromId)
+		if fromId == "stash" then
+			return { "slot:primary", "slot:holster", "slot:backpack", "backpack", "pockets" }
 		end
-		local uid = Validate.string(rawUid, 64)
-		local x = Validate.integer(rawX, 0, data.stash.width - 1)
-		local y = Validate.integer(rawY, 0, data.stash.height - 1)
-		local rotated = Validate.boolean(rawRotated)
-		if uid == nil or x == nil or y == nil or rotated == nil then
-			return false
-		end
-		return Grid.move(data.stash, uid, { x = x, y = y, rotated = rotated })
+		return { "stash" }
+	end,
+})
+
+Net.handle("Deploy", RateLimiter.new(0.5, 2), function(player: Player)
+	if PlayerData.get(player) == nil then
+		return false, "Profile still loading."
 	end
-)
+	return Matchmaker.enqueue(player)
+end)
 
 print("[Greyline] Hideout server ready")

@@ -46,4 +46,21 @@ function Validate.oneOf(v: unknown, allowed: { string }): string?
 	return nil
 end
 
+-- A finite Vector3 (rejects NaN and infinity, which break raycasts).
+function Validate.vector(v: unknown, maxMagnitude: number): Vector3?
+	if typeof(v) ~= "Vector3" then
+		return nil
+	end
+	local vec = v :: Vector3
+	for _, c in { vec.X, vec.Y, vec.Z } do
+		if c ~= c or c == math.huge or c == -math.huge then
+			return nil
+		end
+	end
+	if vec.Magnitude > maxMagnitude then
+		return nil
+	end
+	return vec
+end
+
 return table.freeze(Validate)

@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Grid = require(ReplicatedStorage.Shared.Grid)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore) :: any
 local ProfileTemplate = require(script.Parent.ProfileTemplate)
@@ -53,12 +54,17 @@ function PlayerData.createItem(
 ): Types.ItemInstance
 	local data = PlayerData.get(player)
 	assert(data ~= nil, "profile not loaded")
-	return {
+	local def = Items.getOrError(defId)
+	local item: Types.ItemInstance = {
 		uid = newUid(data),
 		defId = defId,
-		stack = stack or 1,
+		stack = math.clamp(stack or 1, 1, def.maxStack),
 		foundInRaid = foundInRaid == true,
 	}
+	if def.gridWidth ~= nil and def.gridHeight ~= nil then
+		item.contents = Grid.new(def.gridWidth, def.gridHeight)
+	end
+	return item
 end
 
 local function giveStarterKit(player: Player, data: ProfileData)
@@ -111,20 +117,34 @@ local function onPlayerAdded(player: Player)
 		profile:EndSession()
 		return
 	end
+	-- Register first: the starter kit creates items through the public API.
+	profiles[player] = profile
 	migrate(profile.Data)
 	giveStarterKit(player, profile.Data)
-	profiles[player] = profile
 	for _, callback in loadedCallbacks do
 		task.spawn(callback, player, profile.Data)
 	end
 end
 
+local releasingCallbacks: { (Player, ProfileData) -> () } = {}
+
 local function onPlayerRemoving(player: Player)
 	local profile = profiles[player]
 	if profile ~= nil then
+		for _, callback in releasingCallbacks do
+			local ok, err = pcall(callback, player, profile.Data)
+			if not ok then
+				warn(`[PlayerData] release callback failed: {err}`)
+			end
+		end
 		profiles[player] = nil
 		profile:EndSession()
 	end
+end
+
+-- Runs (without yielding) just before a leaving player's profile is saved and released.
+function PlayerData.onReleasing(callback: (Player, ProfileData) -> ())
+	table.insert(releasingCallbacks, callback)
 end
 
 -- Returns the live data table, or nil while still loading.
