@@ -62,3 +62,11 @@ jobs:
 
       - name: Unit tests (Lune)
         run: lune run tests/run
+
+      - name: Upload place files
+        uses: actions/upload-artifact@v4
+        with:
+          name: greyline-places
+          path: |
+            Hideout.rbxl
+            Raid.rbxl
