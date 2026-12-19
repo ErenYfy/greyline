@@ -13,6 +13,7 @@ local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
 local Wear = require(ReplicatedStorage.Shared.Wear)
 local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
+local ViewmodelBench = require(script.Parent.ViewmodelBench)
 local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
@@ -547,6 +548,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		table.insert(allParts, p)
 	end
 	local frames: { CFrame } = table.create(#allParts, CFrame.identity)
+	local bench = ViewmodelBench.attach(allParts)
 
 	-- Per-part extra offset for moving parts (slide, bolt, pump), in handle space.
 	local moveOf: { [number]: MoveKind } = {}
@@ -670,6 +672,12 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 
 		Workspace:BulkMoveTo(allParts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		lastFrames = frames
+		if bench ~= nil then
+			bench.update(camera, handleLocal.Position, frames, {
+				GunModel.pointCFrame(frames, gun.rightGrip),
+				GunModel.pointCFrame(frames, gun.leftGrip),
+			})
+		end
 
 		-- The eye sits on the sight line: look through the optic.
 		local sight = (handleLocal * aimOffset).Position
@@ -746,6 +754,9 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	end
 
 	local function destroy(_self: Viewmodel)
+		if bench ~= nil then
+			bench.destroy()
+		end
 		model:Destroy()
 	end
 
