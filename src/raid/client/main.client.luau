@@ -131,6 +131,8 @@ end)
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	-- Health lives in our own body panel; the stock bar would give away exact HP.
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 end)
 
 local function checkWeapon()
