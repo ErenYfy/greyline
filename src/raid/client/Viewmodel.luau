@@ -222,8 +222,12 @@ end
 local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
 	local hip = HIP[itemId] or DEFAULT_HIP
 	local optic = gun.optic
-	if optic ~= nil and (optic.magnification or 1) > 1 and itemId ~= "b338_ridge" then
-		hip = CFrame.new(0.02, -0.06, 0.03) * hip
+	if optic ~= nil and (optic.magnification or 1) > 1 then
+		-- Further out, lower and right: the eyepiece stays a small ring in the
+		-- corner instead of a big disc in front of the eye.
+		hip = (
+			if itemId == "b338_ridge" then CFrame.new(0.04, -0.05, -0.14) else CFrame.new(0.07, -0.11, -0.14)
+		) * hip
 	end
 	return hip
 end
@@ -323,19 +327,26 @@ local function glassReticle(gun: GunModel.Gun, handleSpace: { CFrame }): number?
 		if axis.Y == 0 then faceSize.Y else math.huge,
 		if axis.Z == 0 then faceSize.Z else math.huge
 	)
+	-- A round clip the size of the glass holds a ring from the eyepiece's
+	-- edge out to the glass's edge.
+	local housing = Instance.new("CanvasGroup")
+	housing.AnchorPoint = Vector2.new(0.5, 0.5)
+	housing.Position = UDim2.fromScale(0.5, 0.5)
+	housing.Size = UDim2.fromScale(1, 1)
+	housing.BackgroundTransparency = 1
+	housing.Parent = gui
+	ratio:Clone().Parent = housing
+	corner:Clone().Parent = housing
 	local rim = Instance.new("Frame")
 	rim.AnchorPoint = Vector2.new(0.5, 0.5)
 	rim.Position = UDim2.fromScale(0.5, 0.5)
 	rim.Size = UDim2.fromScale(0.8, 0.8)
 	rim.BackgroundTransparency = 1
-	rim.Parent = gui
-	local rimRatio = ratio:Clone()
-	rimRatio.Parent = rim
-	local rimCorner = corner:Clone()
-	rimCorner.Parent = rim
+	rim.Parent = housing
+	corner:Clone().Parent = rim
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(14, 14, 15)
-	stroke.Thickness = math.max(4, across * 3000 * 0.25)
+	stroke.Thickness = math.max(4, across * 3000 * 0.12)
 	stroke.Parent = rim
 	if optic.reticle == "chevron" then
 		-- Red chevron over a short post.
