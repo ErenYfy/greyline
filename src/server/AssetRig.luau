@@ -10,7 +10,20 @@ local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
 
 local AssetRig = {}
 
+local function textured(part: BasePart): boolean
+	if part:IsA("MeshPart") and part.TextureID ~= "" then
+		return true
+	end
+	return part:FindFirstChildOfClass("SurfaceAppearance") ~= nil
+end
+
 local function look(part: BasePart, l: WeaponArt.PartLook)
+	-- Textured art (detail rework: markings, materials baked in) keeps its
+	-- own look; the colour tint stays white so the texture shows as painted.
+	if textured(part) then
+		part.Color = Color3.new(1, 1, 1)
+		return
+	end
 	part.Color = Color3.fromRGB(l.color[1], l.color[2], l.color[3])
 	local ok, material = pcall(function(): Enum.Material
 		return (Enum.Material :: any)[l.material]
