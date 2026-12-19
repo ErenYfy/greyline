@@ -307,6 +307,55 @@ local rigs: { [string]: Rig } = {
 			Stock_Poly = "stock",
 		},
 	},
+	p9c_ember = {
+		bboxMin = { -0.074, -0.0175, -0.091 },
+		bboxMax = { 0.106, 0.0175, 0.0485 },
+		points = {
+			RearAperture = { -0.06, 0, 0.0485 },
+			FrontPost = { 0.092, 0, 0.0485 },
+			Muzzle = { 0.106, 0, 0.034 },
+			PistolGrip = { -0.042, 0, -0.04 },
+			Handguard = { 0.0324, 0, -0.004 },
+			Trigger = { 0.003, 0, 0 },
+			Mount_optic = { -0.019, 0, 0.043 },
+			Mount_barrel = { 0.016, 0, 0.034 },
+			Mount_tactical = { 0.069, 0, 0.002 },
+			MagWell = { -0.051, 0, -0.079 },
+			Port = { 0.03, -0.013, 0.035 },
+		},
+		groups = {
+			Barrel = "barrel",
+			Muzzle = "barrel",
+		},
+	},
+	vk47_bastion = {
+		bboxMin = { -0.37, -0.0534, -0.283 },
+		bboxMax = { 0.5094, 0.0316, 0.054 },
+		points = {
+			RearAperture = { 0.094, 0, 0.043 },
+			FrontPost = { 0.436, 0, 0.043 },
+			Muzzle = { 0.501, 0, 0 },
+			PistolGrip = { -0.065, 0, -0.098 },
+			Handguard = { 0.235, 0, -0.029 },
+			Trigger = { 0.002, 0, -0.055 },
+			Mount_dustcover = { 0, 0, 0.007 },
+			Mount_mount = { -0.052, 0.024, -0.02 },
+			Mount_muzzle = { 0.46, 0, 0 },
+			Mount_gastube = { 0.16, 0, 0.024 },
+			Mount_handguard = { 0.12, 0, 0 },
+			Mount_pistolgrip = { -0.042, 0, -0.043 },
+			Mount_stock = { -0.12, 0, -0.023 },
+			MagWell = { 0.078, 0, -0.043 },
+		},
+		groups = {
+			DustCover = "dustcover",
+			GasTube_Poly = "gastube",
+			Handguard_Wood = "handguard",
+			Grip_Poly = "pistolgrip",
+			Stock_Wood = "stock",
+			Muzzle = "muzzleDevice",
+		},
+	},
 }
 
 -- Attachment art (ReplicatedStorage.Assets.Mods.<partId>), from
@@ -455,6 +504,40 @@ local modRigs: { [string]: Rig } = {
 			Mount_buttpad = { -0.25, 0, -0.037 },
 		},
 	},
+	barrel_p9c_thread = {
+		bboxMin = { 0, -0.0125, -0.0069 },
+		bboxMax = { 0.105, 0.0085, 0.0085 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Muzzle = { 0.105, 0, 0 },
+			Mount_muzzle = { 0.105, 0, 0 },
+		},
+	},
+	hg_vk_wood = {
+		bboxMin = { 0, -0.022, -0.032 },
+		bboxMax = { 0.23, 0.022, 0.008 },
+		points = {
+			Mount = { 0, 0, 0 },
+			LeftGrip = { 0.115, 0, -0.029 },
+		},
+	},
+	optic_dot_closed = {
+		bboxMin = { -0.0225, -0.016, 0 },
+		bboxMax = { 0.0225, 0.015, 0.0311 },
+		points = {
+			Mount = { 0, 0, 0 },
+			EyeRear = { -0.001, 0, 0.017 },
+			EyeFront = { 0.001, 0, 0.017 },
+		},
+	},
+	stock_vk_wood = {
+		bboxMin = { -0.25, -0.02, -0.0917 },
+		bboxMax = { 0, 0.0316, 0.0238 },
+		points = {
+			Mount = { 0, 0, 0 },
+			Mount_buttpad = { -0.25, 0, -0.037 },
+		},
+	},
 }
 
 -- Spare magazine art (ReplicatedStorage.Assets.Mags.<magId>), from
@@ -494,6 +577,34 @@ local magRigs: { [string]: Rig } = {
 	mag_vk74_45 = {
 		bboxMin = { -0.038, -0.014, -0.293 },
 		bboxMax = { 0.1148, 0.014, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_p9_12 = {
+		bboxMin = { -0.019, -0.0145, -0.1 },
+		bboxMax = { 0.024, 0.0145, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_p9_33 = {
+		bboxMin = { -0.015, -0.0115, -0.25 },
+		bboxMax = { 0.0319, 0.0115, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk47_30 = {
+		bboxMin = { -0.038, -0.015, -0.263 },
+		bboxMax = { 0.1354, 0.015, 0 },
+		points = {
+			Mount = { 0, 0, 0 },
+		},
+	},
+	mag_vk47_40 = {
+		bboxMin = { -0.038, -0.015, -0.333 },
+		bboxMax = { 0.1791, 0.015, 0 },
 		points = {
 			Mount = { 0, 0, 0 },
 		},
