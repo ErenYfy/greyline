@@ -184,7 +184,7 @@ Players.PlayerRemoving:Connect(function(player)
 	shownGear[player] = nil
 end)
 
--- Studio only: every operator preset in a row in front of the first spawn,
+-- Studio only: every operator preset in a ring around the first spawn,
 -- in full kit, to look at uniforms and gear.
 local mannequinsPlaced = false
 local MANNEQUIN_KIT = {
@@ -227,15 +227,11 @@ local function placeMannequins(at: CFrame)
 		if root ~= nil then
 			root.Anchored = true
 		end
-		-- A row 14 studs ahead, facing back at the spawn.
-		local x = (i - (count + 1) / 2) * 4
-		local spot = at * CFrame.new(x, 0, -14)
-		model:PivotTo(
-			CFrame.lookAt(
-				spot.Position,
-				at.Position * Vector3.new(1, 0, 1) + Vector3.new(0, spot.Position.Y, 0)
-			)
-		)
+		-- A ring around the spawn, facing in, so some are in view whichever
+		-- way the camera starts.
+		local angle = (i - 1) / count * math.pi * 2
+		local spot = at.Position + Vector3.new(math.cos(angle) * 12, 0, math.sin(angle) * 12)
+		model:PivotTo(CFrame.lookAt(spot, Vector3.new(at.Position.X, spot.Y, at.Position.Z)))
 		GearLook.apply(model, gear)
 		model.Parent = folder
 	end
