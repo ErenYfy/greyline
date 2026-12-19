@@ -17,6 +17,10 @@ export type Rig = {
 	bboxMin: Vec,
 	bboxMax: Vec,
 	points: { [string]: Vec },
+	-- Optional (rig.json "groups"): factory-part mesh name -> slot path that
+	-- hides it. AssetRig sets it as the mesh's "Group" attribute when the
+	-- import didn't carry one.
+	groups: { [string]: string }?,
 }
 
 export type PartLook = {
@@ -39,6 +43,10 @@ local attachments: { [string]: string } = {
 	Mount_stock = "Mount_stock",
 	Mount_handguard = "Mount_handguard",
 	Mount_tactical = "Mount_tactical",
+	-- Detail rework (optional): centre of the magazine well opening (mag seat
+	-- and support hand during the swap) and the ejection port centre (casings).
+	MagWell = "MagWell",
+	Port = "Port",
 }
 WeaponArt.ATTACHMENTS = attachments
 
@@ -52,6 +60,14 @@ local looks: { [string]: PartLook } = {
 	Slide = { color = { 30, 31, 33 }, material = "Metal" },
 	Bolt = { color = { 52, 53, 55 }, material = "Metal" },
 	Pump = { color = { 40, 41, 43 }, material = "SmoothPlastic" },
+	-- Detail rework moving parts (textured art keeps its own look).
+	BoltCatch = { color = { 28, 28, 30 }, material = "Metal" },
+	MagRelease = { color = { 28, 28, 30 }, material = "Metal" },
+	Selector = { color = { 28, 28, 30 }, material = "Metal" },
+	Trigger = { color = { 28, 28, 30 }, material = "Metal" },
+	SlideStop = { color = { 28, 28, 30 }, material = "Metal" },
+	BoltHandle = { color = { 30, 31, 33 }, material = "Metal" },
+	LoadingPort = { color = { 32, 33, 35 }, material = "Metal" },
 }
 WeaponArt.LOOKS = looks
 local defaultLook: PartLook = { color = { 36, 37, 39 }, material = "Metal" }
@@ -74,7 +90,14 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.265, 0, 0.054 },
 			Mount_handguard = { 0.389, 0, 0.054 },
 			Mount_tactical = { 0.301, -0.021, 0.054 },
+			-- Detail rework (art/guns-detail d30adea).
+			MagWell = { 0.0735, 0, -0.0198 },
+			Port = { 0.045, -0.017, 0.054 },
 		},
+		-- groups (Stock_Poly, Pad_Rubber -> stock, Grip_Poly -> pistolgrip,
+		-- Handguard -> handguard, Muzzle -> muzzleDevice) go in once the
+		-- reworked .rbxm is imported: the current import names its pieces
+		-- differently.
 	},
 	p9_warden = {
 		bboxMin = { -0.072, -0.0175, -0.0853 },

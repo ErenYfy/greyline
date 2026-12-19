@@ -174,7 +174,7 @@ local function rebuildViewmodel()
 	vm:setLight(lightOn)
 	vm:setLaser(lightOn)
 	viewmodel = vm
-	anims = WeaponAnims.new(vm, itemId)
+	anims = WeaponAnims.new(vm, itemId, state.fireMode)
 end
 
 local function stats(): Weapons.WeaponStats?
@@ -430,7 +430,7 @@ function WeaponController.cycleFireMode(): Types.FireMode?
 	Audio.foley("fire_mode")
 	local a = anims
 	if a ~= nil then
-		a:fireModeSwitched()
+		a:fireModeSwitched(nextMode)
 	end
 	return nextMode
 end
