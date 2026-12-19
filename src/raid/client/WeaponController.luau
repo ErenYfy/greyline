@@ -31,8 +31,9 @@ local player = Players.LocalPlayer
 -- Server payload. magCount is exact but only used for fire prediction; the
 -- player only ever sees approximate text (CheckWeapon).
 export type WeaponState = {
-	equipped: string?,
+	equipped: string?, -- a gun slot, or "melee" with the melee weapon in hand
 	itemId: string?,
+	meleeId: string?, -- the melee weapon in hand (no gun then)
 	magDefId: string?,
 	chambered: boolean,
 	magCount: number?,
@@ -56,6 +57,9 @@ export type WeaponState = {
 }
 
 local WeaponController = {}
+
+-- Draws the melee weapon (4-9 are quick slots).
+WeaponController.MELEE_KEY = Enum.KeyCode.G
 
 local HIP_FOV = GunFeel.HIP_FOV
 
@@ -488,11 +492,11 @@ function WeaponController.chamberCheck()
 	end
 end
 
--- 1 / 2 / 3 (primary, slung primary, sidearm): holster what is in hand, then
--- ask the server for the other weapon. Switching between the two primaries
+-- 1 / 2 / 3 (primary, slung primary, sidearm), G (melee): holster what is in
+-- hand, then ask the server for the other weapon. Switching between the two primaries
 -- plays the same holster -> draw. Only the local animation waits; the server
 -- switches as soon as it's asked.
-function WeaponController.equip(slot: Types.WeaponSlot)
+function WeaponController.equip(slot: Types.WeaponSlot | "melee")
 	if switching then
 		return
 	end
@@ -559,6 +563,8 @@ function WeaponController.start()
 			WeaponController.equip("primary2")
 		elseif input.KeyCode == Enum.KeyCode.Three then
 			WeaponController.equip("holster")
+		elseif input.KeyCode == WeaponController.MELEE_KEY then
+			WeaponController.equip("melee")
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)

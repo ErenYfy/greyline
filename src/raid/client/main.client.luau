@@ -4,7 +4,7 @@
 -- LMB fire, RMB aim, R reload, T check weapon (mag check), L inspect weapon,
 -- Alt+T tactical light/laser,
 -- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
--- 1/2/3 primary / slung primary / sidearm, 4-9 quick slots (press the same key again to cancel what
+-- 1/2/3 primary / slung primary / sidearm, G melee (LMB swings), 4-9 quick slots (press the same key again to cancel what
 -- it started), Backspace cancel the current action, Tab inventory, X time and
 -- extracts, F interact (prompts). With a med, food or drink in the hands
 -- (UseAnims), LMB or Shift also cancel it.
@@ -24,6 +24,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Audio = require(script.Parent.Audio)
 local Hud = require(script.Parent.Hud)
+local MeleeController = require(script.Parent.MeleeController)
 local Optics = require(script.Parent.Optics)
 local ScreenEffects = require(script.Parent.ScreenEffects)
 local StanceController = require(script.Parent.StanceController)
@@ -67,6 +68,7 @@ local function setInventoryOpen(open: boolean)
 	UserInputService.MouseIconEnabled = open
 	StatusHud.setInventoryOpen(open)
 	WeaponController.setEnabled(not open)
+	MeleeController.setEnabled(not open)
 	StanceController.setEnabled(not open)
 	if not open then
 		Net.send("CloseContainer")
@@ -75,6 +77,7 @@ local function setInventoryOpen(open: boolean)
 end
 
 WeaponController.start()
+MeleeController.start()
 StanceController.start()
 Tracers.start()
 BodyAnims.start()
@@ -112,6 +115,7 @@ end)
 Net.on("WeaponState", function(state)
 	local wasReloading = WeaponController.getState().reloading
 	WeaponController.setState(state)
+	MeleeController.setState(state.meleeId)
 	Hud.setWeaponState(state)
 	if state.reloading and not wasReloading then
 		Hud.showWeaponText("Reloading...")
@@ -169,6 +173,7 @@ Net.on("RaidResult", function(result)
 	ActionBar.set(nil)
 	UseAnims.stop()
 	WeaponController.destroy()
+	MeleeController.destroy()
 	StatusHud.clear()
 	ScreenEffects.destroy()
 	UserInputService.MouseIconEnabled = true

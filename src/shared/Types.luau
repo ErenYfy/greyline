@@ -76,7 +76,7 @@ export type ItemDef = {
 	-- Armbands: the band's colour as { r, g, b } (0-255) and its name.
 	color: { number }?,
 	colorName: string?,
-	-- Melee weapons: stats for the coming melee attack (unused for now).
+	-- Melee weapons: swing stats (Melee.luau, MeleeCombat on the server).
 	melee: MeleeDef?,
 }
 
