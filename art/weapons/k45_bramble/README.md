@@ -1,48 +1,50 @@
-# Greyline | K45 Bramble
+# Greyline | Brannoch K45 Bramble
 
-Run from the repository root in PowerShell with Blender 5.3.1. The script resets the active scene, prints triangle counts and updates the table below, writes k45_bramble.fbx and renders three 1600 × 900 Eevee previews beside the script.
+Run from the repository root with Blender 5.3 in PowerShell.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/k45_bramble/build_k45.py
 ```
 
-## Assembly and scale
+The build regenerates the embedded 1024 x 1024 atlas in `textures/bramble.png`, the FBX, rig, triangle table and five previews. The side view duplicates the right view. The four Blender materials share one UV channel with repeated finish regions for anodised aluminium, parkerised steel, polymer and rubber. The atlas also carries grip stippling, edge wear, the Brannoch roll mark, serial, calibre and selector legends.
 
-The Blender model measures 0.600 m overall. The muzzle points along +X and +Z is up. All six meshes share the trigger-area origin. The FBX bakes axis conversion and uses 3.57 studs per meter. Import at 1 unit per stud for a length of approximately 2.142 studs. Keep the shared placement when importing.
+## Assembly
 
-The side-folding skeleton stock is modeled extended and joined to Receiver. Both sights are raised. The asset is static and has no rig or hinge pivots. Receiver combines intersecting hard-surface parts into one mesh.
+Length is 0.600 m (2.142 studs at 3.57 studs/m). Keep the assembled transforms. The static origin is near the trigger. +X points toward the muzzle, +Y left and +Z up. The bore is at Y = 0. The stock stays extended. The stock and rubber pad hide together, leaving the hinge on the frame. The handguard includes the side and lower rails.
+
+## Animation
+
+Origins below are in metres in the assembled frame. Apply movement relative to the imported rest pose.
+
+| Mesh | Origin (X, Y, Z) | Motion |
+| --- | --- | --- |
+| Magazine | (0.059, 0, 0.008) | Withdraw along -Z through MagWell and insert along +Z. Includes feed lips and floor plate. |
+| ChargingHandle | (0.075, 0.021, 0.051) | Pull along -X in the left track and return along +X. |
+| Bolt | (0.052, -0.016, 0.051) | Recoil along -X behind the right port and return along +X. |
+| MagRelease | (0.023, 0, 0.018) | Translate along Y. Press the right button toward +Y. |
+| Selector | (-0.042, 0, 0.019) | Rotate both paddles together about Y. |
+| Trigger | (0.001, 0, 0.012) | Rotate about +Y to pull the shoe rearward. |
+
+MagWell marks the centre of the flared opening. Port marks the centre of the right ejection opening. The script reads exported FBX vertices and model translations, converts to Blender metres and verifies the exact bounds saved under both naming conventions in `rig.json`. It also checks the pivots, UV layers, embedded image and triangle counts.
+
+## Mesh budget
 
 | FBX mesh | Triangles |
 | --- | ---: |
-| Receiver | 7,110 |
-| Magazine | 588 |
+| ReceiverJoint | 644 |
+| Buttpad_Rubber | 188 |
+| Stock_Poly | 2,316 |
+| Lower_Poly | 4,216 |
+| Barrel | 236 |
+| Receiver | 3,206 |
+| Handguard | 2,908 |
+| Bolt | 512 |
+| Selector | 528 |
+| MagRelease | 252 |
+| Trigger | 136 |
+| Magazine | 808 |
 | Muzzle | 864 |
 | SightFront | 344 |
 | SightRear | 376 |
-| ChargingHandle | 136 |
-| **Total** | **9,418** |
-
-Counts and UV layer presence verified by reimporting the triangulated FBX in Blender. Each mesh has one Smart UV Project map. Smooth by Angle uses 38 degrees.
-
-## Rig points
-
-The build prints 12 reference points and writes them to `rig.json` with the evaluated world-space bounds of all six meshes. Coordinates are rounded to four decimal places in Blender meters before FBX conversion. +X points toward the muzzle, +Z up and +Y left. Multiply distances by `fbx_studs_per_meter` (3.57) for studs.
-
-The raised sights use the aperture center and post tip. Muzzle marks the crown and Mount_muzzle marks the barrel end. PistolGrip uses the center of the paired scales and Trigger uses the straight face of the trigger shoe.
-
-Handguard and Mount_grip sit on the fifth and seventh bottom rail teeth counting from the rear. Mount_tactical sits on the fifth right rail tooth (−Y). Mount_optic uses the top tooth nearest the trigger origin. Mount_stock is the hinge pin center and Mount_handguard is the center of the shroud nose. All mounts have physical references.
-
-## Known limits
-
-The straight 25-round .45 ACP magazine, left charging handle, muzzle protector and raised sights are separate static meshes with a common origin. Animation needs pivots in the target engine. The model represents the exterior only. The stock stays extended as part of Receiver.
-
-## Materials
-
-Principled BSDF values use constant colors without image textures. Use these values to match the finishes if the target importer drops shader parameters.
-
-| Material | Finish | Metallic | Roughness |
-| --- | --- | ---: | ---: |
-| Metal_Black | Black anodized aluminum on receiver, rail and handguard | 0.78 | 0.39 |
-| Polymer | Matte dark gray stock, grip, lower chassis and magazine base | 0.05 | 0.61 |
-| Rubber | Butt pad and dark recesses | 0 | 0.86 |
-| Steel | Parkerized barrel, magazine body, muzzle and hardware | 0.86 | 0.48 |
+| ChargingHandle | 160 |
+| **Total** | **17,694** |
