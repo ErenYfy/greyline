@@ -284,6 +284,11 @@ local function applyPose(entry: Entry, character: Model, humanoid: Humanoid)
 	setC0(p, "UpperTorso", "Waist", CFrame.Angles(0, 0, -entry.lean * math.rad(Stance.LEAN_DEGREES)))
 	entry.posedStance = entry.stance
 	entry.posedLean = entry.lean
+	-- Other clients read this for footstep sounds.
+	local character = humanoid.Parent
+	if character ~= nil then
+		character:SetAttribute("Stance", entry.stance)
+	end
 end
 
 local function legsBroken(health: Health.HealthState): boolean

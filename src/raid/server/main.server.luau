@@ -17,6 +17,7 @@ local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
 local MagLoading = require(ServerScriptService.Common.MagLoading)
+local ModOps = require(ServerScriptService.Common.ModOps)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local Combat = require(script.Parent.Combat)
@@ -279,6 +280,15 @@ MagLoading.start({
 		local state = RaidPlayers.get(player)
 		return state ~= nil and state.alive and not state.finished
 	end,
+})
+ModOps.start(pushInventory, {
+	ids = IDS,
+	canAct = function(player)
+		local state = RaidPlayers.get(player)
+		return state ~= nil and state.alive and not state.finished
+	end,
+	weaponBusy = Combat.weaponBusy,
+	onChanged = Combat.refresh,
 })
 Movement.start()
 

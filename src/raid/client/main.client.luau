@@ -1,9 +1,11 @@
 --!strict
 -- Raid client: wires input, HUD, weapon and inventory together.
 -- Controls: WASD move, Shift sprint (intent only, the server sets speed),
--- LMB fire, RMB aim, R reload, T check weapon, 1/2 primary/sidearm,
--- 4-9 quick slots (press the same key again to cancel what it started),
--- Backspace cancel the current action, Tab inventory, X time and extracts.
+-- LMB fire, RMB aim, R reload, T check weapon, Alt+T tactical light/laser,
+-- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
+-- 1/2 primary/sidearm, 4-9 quick slots (press the same key again to cancel what
+-- it started), Backspace cancel the current action, Tab inventory, X time and
+-- extracts, F interact (prompts).
 
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,9 +18,13 @@ local InventoryScreen = require(ReplicatedStorage.Client.InventoryScreen)
 local ItemInfo = require(ReplicatedStorage.Client.ItemInfo)
 local Toast = require(ReplicatedStorage.Client.Toast)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Audio = require(script.Parent.Audio)
 local Hud = require(script.Parent.Hud)
+local Optics = require(script.Parent.Optics)
 local ScreenEffects = require(script.Parent.ScreenEffects)
+local StanceController = require(script.Parent.StanceController)
 local StatusHud = require(script.Parent.StatusHud)
+local Tracers = require(script.Parent.Tracers)
 local WeaponController = require(script.Parent.WeaponController)
 
 type CheckInfo = {
@@ -29,6 +35,8 @@ type CheckInfo = {
 }
 
 local gui = Hud.mount()
+-- Sight pictures sit under every other HUD element.
+Optics.mount(gui)
 StatusHud.mount(gui)
 ScreenEffects.mount(gui)
 ActionBar.mount(gui)
@@ -49,6 +57,7 @@ local function setInventoryOpen(open: boolean)
 	inventory:setVisible(open)
 	StatusHud.setInventoryOpen(open)
 	WeaponController.setEnabled(not open)
+	StanceController.setEnabled(not open)
 	if not open then
 		Net.send("CloseContainer")
 		inventory:setSide(nil)
@@ -56,6 +65,19 @@ local function setInventoryOpen(open: boolean)
 end
 
 WeaponController.start()
+StanceController.start()
+Tracers.start()
+Audio.start(StanceController.current)
+
+local function isBroken(snap: HealthView.Snapshot, parts: { string }): boolean
+	for _, name in parts do
+		local p = snap.parts[name]
+		if p ~= nil and (p.hp <= 0 or p.fracture) then
+			return true
+		end
+	end
+	return false
+end
 
 Net.on("InventoryUpdated", function(view)
 	inventory:setInventory(view)
@@ -80,8 +102,10 @@ Net.on("WeaponState", function(state)
 	if state.reloading and not wasReloading then
 		Hud.showWeaponText("Reloading...")
 	end
+	StatusHud.setMalfunction(if finished then nil else state.malfunction)
 end)
-Net.on("ShotFired", WeaponController.onShotFired)
+Net.on("ShotFired", Tracers.onShotFired)
+Net.on("BulletImpact", Tracers.onImpact)
 Net.on("RaidInfo", Hud.setRaidInfo)
 Net.on("ExtractProgress", Hud.setExtract)
 Net.on("Notify", function(text: string)
@@ -97,6 +121,8 @@ Net.on("HealthState", function(snap: HealthView.Snapshot)
 	StatusHud.setHealth(snap)
 	ScreenEffects.setHealth(snap)
 	WeaponController.setSwayMultiplier(HealthView.swayMultiplier(snap))
+	WeaponController.setArmInjured(isBroken(snap, { "leftArm", "rightArm" }))
+	StanceController.setLegsBroken(isBroken(snap, { "leftLeg", "rightLeg" }))
 end)
 Net.on("DamageTaken", function(_part: string?, fromPosition: Vector3?)
 	if finished then
@@ -116,6 +142,7 @@ end)
 Net.on("Movement", function(state: StatusHud.MovementState)
 	StatusHud.setMovement(state)
 	inventory:setMovement(state)
+	StanceController.onServerState(state.stance, state.lean)
 end)
 Net.on("RaidResult", function(result)
 	finished = true
@@ -190,7 +217,21 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		-- Not O: the default camera uses I/O for zoom and swallows them.
 		Hud.showInfo()
 	elseif input.KeyCode == Enum.KeyCode.T then
-		checkWeapon()
+		if
+			UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
+			or UserInputService:IsKeyDown(Enum.KeyCode.RightAlt)
+		then
+			WeaponController.toggleTactical()
+		else
+			checkWeapon()
+		end
+	elseif input.KeyCode == Enum.KeyCode.B then
+		local mode = WeaponController.cycleFireMode()
+		if mode ~= nil then
+			StatusHud.flashFireMode(mode)
+		end
+	elseif input.KeyCode == Enum.KeyCode.V then
+		WeaponController.fixMalfunction()
 	end
 end)
 
@@ -200,6 +241,8 @@ local function setSprinting(on: boolean)
 	if on ~= sprinting then
 		sprinting = on
 		Net.send("Sprinting", on)
+		WeaponController.setSprinting(on)
+		StanceController.setSprinting(on)
 	end
 end
 local function sprint(_name: string, inputState: Enum.UserInputState): Enum.ContextActionResult

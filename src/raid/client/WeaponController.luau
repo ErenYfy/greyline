@@ -1,6 +1,7 @@
 --!strict
--- Local weapon feel: viewmodel, sway, aim-down-sights, recoil, tracers.
--- Firing only sends a request; hits and damage are decided on the server.
+-- Local weapon feel: viewmodel, sway, aim-down-sights through optics, recoil,
+-- fire modes, malfunctions, local tracers and weapon sounds. Firing only sends a
+-- request; spread, hits and damage are decided on the server.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,8 +9,19 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Recoil = require(ReplicatedStorage.Shared.Recoil)
+local Types = require(ReplicatedStorage.Shared.Types)
+local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
+local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local Audio = require(script.Parent.Audio)
+local Optics = require(script.Parent.Optics)
+local StanceController = require(script.Parent.StanceController)
+local Tracers = require(script.Parent.Tracers)
+local Viewmodel = require(script.Parent.Viewmodel)
 
 local player = Players.LocalPlayer
 
@@ -23,12 +35,21 @@ export type WeaponState = {
 	magCount: number?,
 	magCapacity: number,
 	reloading: boolean,
+	loadingShells: boolean?,
+	-- Phase 4
+	weaponId: string?,
+	fireMode: Types.FireMode?,
+	fireModes: { Types.FireMode }?,
+	malfunction: Types.Malfunction?,
+	durability: number?,
+	heat: number?,
+	mods: { [string]: string }?,
+	handling: Types.Handling?,
 }
 
 local WeaponController = {}
 
-local HIP_FOV = 74
-local ADS_FOV = { ar556_sentry = 52, p9_warden = 62 } :: { [string]: number }
+local HIP_FOV = GunFeel.HIP_FOV
 
 local state: WeaponState = {
 	equipped = nil,
@@ -42,160 +63,300 @@ local state: WeaponState = {
 local enabled = true
 local aiming = false
 local triggerHeld = false
+local triggerConsumed = false -- semi / bolt / pump: one shot per press
+local clickedThisPress = false -- dry fire / malfunction click once per press
+local sprinting = false
+local armInjured = false
 local lastShot = 0
+local burstIndex = 0
+
 local recoilPitch = 0 -- degrees of kick that settles back
-local appliedRecoil = 0 -- how much of that kick the view currently shows
-local pendingClimb = 0 -- degrees of muzzle climb that stays (the player pulls down)
+local recoilYaw = 0
+local appliedPitch = 0 -- how much of that kick the view currently shows
+local appliedYaw = 0
+local pendingPitch = 0 -- degrees of muzzle climb that stays (the player pulls down)
+local pendingYaw = 0
+local vmKick = 0 -- 0..1 visual kick of the viewmodel
+
+local aimProgress = 0 -- 0 hip .. 1 aimed, linear in time
 local swayOffset = Vector2.zero
-local aimBlend = 0
 local swayMultiplier = 1 -- from injuries (arms, pain); set from HealthState
 local lastShake = Vector2.zero -- degrees of injury shake applied so far
+local lastBreath = Vector2.zero -- degrees of breathing sway applied so far
+local armStamina = 1
+local bobPhase = 0
+local reloadBlend = 0
+local sprintBlend = 0
+local lightOn = false
+local fixingUntil = 0
 
-local viewmodel: Model? = nil
-local function buildViewmodel(itemId: string?)
-	if viewmodel then
-		viewmodel:Destroy()
+local viewmodel: Viewmodel.Viewmodel? = nil
+local viewmodelKey = ""
+local rng = Random.new()
+
+local function modsKey(itemId: string?, mods: { [string]: string }?): string
+	if itemId == nil then
+		return ""
+	end
+	local parts = { itemId }
+	if mods ~= nil then
+		local slots: { string } = {}
+		for slot in mods do
+			table.insert(slots, slot)
+		end
+		table.sort(slots, function(a: string, b: string): boolean
+			return a < b
+		end)
+		for _, slot in slots do
+			table.insert(parts, `{slot}={mods[slot]}`)
+		end
+	end
+	return table.concat(parts, ",")
+end
+
+local destroyed = false
+
+local function rebuildViewmodel()
+	if destroyed then
+		return
+	end
+	local key = modsKey(state.itemId, state.mods)
+	if key == viewmodelKey then
+		return
+	end
+	viewmodelKey = key
+	local old = viewmodel
+	if old then
+		old:destroy()
 		viewmodel = nil
 	end
+	local itemId = state.itemId
 	if itemId == nil then
 		return
 	end
-	local model = Instance.new("Model")
-	model.Name = "Viewmodel"
-	local isRifle = itemId == "ar556_sentry"
-	local function block(name: string, size: Vector3, offset: CFrame, color: Color3): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.Color = color
-		p.Material = Enum.Material.Metal
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p:SetAttribute("Offset", offset)
-		p.Parent = model
-		return p
-	end
-	local dark = Color3.fromRGB(34, 36, 34)
-	if isRifle then
-		block("Receiver", Vector3.new(0.22, 0.32, 1.6), CFrame.new(0, 0, 0), dark)
-		block("Barrel", Vector3.new(0.09, 0.09, 1.3), CFrame.new(0, 0.05, -1.4), dark)
-		block(
-			"Mag",
-			Vector3.new(0.14, 0.5, 0.25),
-			CFrame.new(0, -0.35, -0.25) * CFrame.Angles(math.rad(-12), 0, 0),
-			Color3.fromRGB(50, 46, 38)
-		)
-		block("Stock", Vector3.new(0.18, 0.3, 0.7), CFrame.new(0, -0.05, 1.05), dark)
-		block("Sight", Vector3.new(0.12, 0.12, 0.3), CFrame.new(0, 0.22, -0.1), Color3.fromRGB(20, 20, 20))
-	else
-		block("Slide", Vector3.new(0.16, 0.2, 0.75), CFrame.new(0, 0, 0), dark)
-		block(
-			"Grip",
-			Vector3.new(0.14, 0.4, 0.2),
-			CFrame.new(0, -0.27, 0.2) * CFrame.Angles(math.rad(-14), 0, 0),
-			Color3.fromRGB(44, 42, 38)
-		)
-	end
-	local muzzle = Instance.new("Attachment")
-	muzzle.Name = "Muzzle"
-	muzzle.Position = Vector3.new(0, 0.05, if isRifle then -2.05 else -0.4)
-	model.Parent = Workspace.CurrentCamera
-	model:SetAttribute("Rifle", isRifle)
-	viewmodel = model
-	local root = model:FindFirstChild(if isRifle then "Receiver" else "Slide") :: BasePart
-	muzzle.Parent = root
+	local vm = Viewmodel.new(itemId, state.mods)
+	vm:setLight(lightOn)
+	vm:setLaser(lightOn)
+	viewmodel = vm
 end
 
 local function stats(): Weapons.WeaponStats?
 	return if state.itemId then Weapons.get(state.itemId) else nil
 end
 
-local function tracer(from: Vector3, to: Vector3, color: Color3)
-	local length = (to - from).Magnitude
-	if length < 1 then
-		return
-	end
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = Enum.Material.Neon
-	p.Color = color
-	p.Transparency = 0.3
-	p.Size = Vector3.new(0.06, 0.06, math.min(length, 60))
-	p.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -math.min(length, 60) / 2)
-	p.Parent = Workspace.CurrentCamera
-	task.delay(0.05, function()
-		p:Destroy()
-	end)
-end
-
-local function muzzlePosition(camera: Camera): Vector3
-	local vm = viewmodel
-	if vm then
-		local att = vm:FindFirstChild("Muzzle", true) :: Attachment?
-		if att then
-			return att.WorldPosition
+local function modIdList(): { string }
+	local list: { string } = {}
+	local mods = state.mods
+	if mods ~= nil then
+		for _, id in mods do
+			table.insert(list, id)
 		end
 	end
-	return camera.CFrame.Position
+	return list
+end
+
+local cachedHandlingKey = ""
+local cachedHandling: Types.Handling? = nil
+local function handling(): Types.Handling?
+	local h = state.handling
+	if h ~= nil then
+		return h
+	end
+	local itemId = state.itemId
+	if itemId == nil then
+		return nil
+	end
+	local key = modsKey(itemId, state.mods)
+	if key ~= cachedHandlingKey then
+		cachedHandlingKey = key
+		cachedHandling = WeaponMods.aggregate(itemId, modIdList())
+	end
+	return cachedHandling
+end
+
+local function fireModes(): { Types.FireMode }
+	local modes = state.fireModes
+	if modes ~= nil and #modes > 0 then
+		return modes
+	end
+	local s = stats()
+	if s ~= nil then
+		local own = s.fireModes
+		if own ~= nil and #own > 0 then
+			return own
+		end
+		return { s.fireMode :: Types.FireMode }
+	end
+	return { "semi" }
+end
+
+local function currentMode(): Types.FireMode
+	return state.fireMode or fireModes()[1]
+end
+
+local function stanceNow(): Types.Stance
+	return StanceController.current()
+end
+
+local function isMoving(): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+end
+
+-- Muzzle velocity and drag of the round we expect to fire (the client doesn't
+-- know exactly what is chambered; the server's projectile is the real one).
+local function roundFor(s: Weapons.WeaponStats): (number, number, number)
+	local list = Ammo.forCaliber(s.caliber)
+	local ammo = list[1]
+	if ammo == nil then
+		return 2000, 0.08, 1
+	end
+	local drag = (ammo :: any).drag
+	return ammo.velocity, if type(drag) == "number" then drag else 0.08, Ammo.pelletCount(ammo)
 end
 
 local function fire()
 	local s = stats()
 	local camera = Workspace.CurrentCamera
-	if s == nil or camera == nil or state.reloading or not state.chambered or not enabled then
+	if s == nil or camera == nil or state.reloading or not enabled or os.clock() < fixingUntil then
+		return
+	end
+	local mode = currentMode()
+	if mode ~= "auto" and triggerConsumed then
+		return
+	end
+	if state.malfunction ~= nil then
+		if not clickedThisPress then
+			clickedThisPress = true
+			Audio.foley("malfunction")
+		end
+		return
+	end
+	if not state.chambered then
+		if not clickedThisPress then
+			clickedThisPress = true
+			Audio.foley("dry_fire")
+		end
 		return
 	end
 	local now = os.clock()
-	if now - lastShot < Weapons.secondsPerShot(s) then
+	local heat = state.heat or 0
+	local interval = Weapons.secondsPerShot(s) / math.max(0.5, WeaponCondition.heatFireRateMultiplier(heat))
+	if now - lastShot < interval then
 		return
 	end
+	burstIndex = GunFeel.burstIndex(burstIndex, now - lastShot, Weapons.secondsPerShot(s))
 	lastShot = now
-	-- Predicted: the next round comes up from the mag if there is one. The
-	-- server's WeaponState corrects this either way.
+	triggerConsumed = true
+	-- Predicted: the next round comes up from the mag if there is one (bolt and
+	-- pump actions chamber it when they cycle). The server's WeaponState corrects this.
 	local count = state.magCount
 	if count ~= nil and count > 0 then
 		state.magCount = count - 1
-	elseif count ~= nil then
+	else
 		state.chambered = false
 	end
 
-	local spreadDeg = s.spread + (s.adsSpread - s.spread) * aimBlend
-	local rng = Random.new()
-	local spread = CFrame.Angles(
-		math.rad(rng:NextNumber(-spreadDeg, spreadDeg)),
-		math.rad(rng:NextNumber(-spreadDeg, spreadDeg)),
-		0
-	)
-	local direction = (camera.CFrame.Rotation * spread).LookVector
+	local h = handling()
+	local aimBlend = GunFeel.ease(aimProgress)
+	local direction = camera.CFrame.LookVector
 	local origin = camera.CFrame.Position
-	Net.send("Fire", origin, direction)
+	-- Third argument: a hint that the shot was aimed (the server may ignore it).
+	Net.send("Fire", origin, direction, aimBlend > 0.6)
 
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { player.Character :: Instance, camera }
-	local result = Workspace:Raycast(origin, direction * s.range, params)
-	tracer(
-		muzzlePosition(camera),
-		if result then result.Position else origin + direction * 300,
-		Color3.fromRGB(255, 214, 150)
-	)
-	local kick = s.recoil * (1 - 0.4 * aimBlend)
-	recoilPitch = math.min(recoilPitch + kick * 0.75, 6)
-	pendingClimb += kick * 0.25
+	-- Local effects.
+	local vm = viewmodel
+	local muzzle = if vm then vm:muzzle().Position else origin + direction * 2
+	local speed, drag, pellets = roundFor(s)
+	speed *= if h then h.velocity else 1
+	local suppressed = h ~= nil and h.suppressed
+	local cone = s.pelletSpread or 0
+	for _ = 1, math.max(1, pellets) do
+		local dir = direction
+		if pellets > 1 then
+			dir = (CFrame.lookAt(Vector3.zero, direction) * CFrame.Angles(
+				math.rad(rng:NextNumber(-cone, cone) / 2),
+				math.rad(rng:NextNumber(-cone, cone) / 2),
+				0
+			)).LookVector
+		end
+		-- Aim from the eye so the local streak converges on the crosshair.
+		local target = origin + dir * 200
+		Tracers.fireLocal(muzzle, (target - muzzle).Unit * speed, drag, false)
+	end
+	Audio.gunshot(s.itemId, muzzle, suppressed, true)
+	if not suppressed then
+		Tracers.muzzleFlash(muzzle, false)
+	end
+
+	-- Recoil: most of the kick settles back to where you aimed, a quarter stays
+	-- as muzzle climb (capped so held fire never runs away).
+	if h ~= nil then
+		local pitch, yaw = Recoil.kick(h, burstIndex, rng:NextNumber())
+		local scale = 1 - 0.2 * aimBlend
+		local climb, yawClimb
+		recoilPitch, climb = GunFeel.addKick(recoilPitch, pitch * scale, GunFeel.MAX_SETTLING_PITCH)
+		recoilYaw, yawClimb = GunFeel.addKick(recoilYaw, yaw * scale, GunFeel.MAX_SETTLING_YAW)
+		pendingPitch += climb
+		pendingYaw += yawClimb
+	else
+		local climb
+		recoilPitch, climb = GunFeel.addKick(recoilPitch, s.recoil, GunFeel.MAX_SETTLING_PITCH)
+		pendingPitch += climb
+	end
+	vmKick = 1
+
+	-- Action cycling.
+	if vm then
+		if mode == "bolt" then
+			local cycle = s.pumpTime or 1
+			task.delay(0.12, function()
+				Audio.foley("bolt_back")
+				vm:cycle("Bolt", cycle * 0.8)
+				task.delay(cycle * 0.45, function()
+					Audio.foley("bolt_forward")
+				end)
+			end)
+		elseif mode == "pump" then
+			local cycle = s.pumpTime or 0.6
+			task.delay(0.1, function()
+				Audio.foley("pump")
+				vm:cycle("Pump", cycle * 0.8)
+			end)
+		else
+			vm:cycle("Slide", 0.07)
+		end
+	end
 end
 
 function WeaponController.setState(newState: WeaponState)
-	local changed = newState.itemId ~= state.itemId
+	local old = state
+	local itemChanged = newState.itemId ~= old.itemId
 	state = newState
-	if changed then
-		buildViewmodel(newState.itemId)
+	if itemChanged then
+		burstIndex = 0
+		aimProgress = 0
+	end
+	rebuildViewmodel()
+	if newState.reloading and not old.reloading then
+		Audio.foley("mag_out")
+		local s = stats()
+		local delay = if s then s.reloadTime * 0.65 else 1.2
+		task.delay(delay, function()
+			if state.reloading then
+				Audio.foley("mag_in")
+			end
+		end)
+	end
+	if not itemChanged and newState.loadingShells and (newState.magCount or 0) > (old.magCount or 0) then
+		Audio.foley("shell_in")
+	end
+	if newState.malfunction ~= nil and old.malfunction == nil and not itemChanged then
+		Audio.foley("malfunction")
+	end
+	if newState.malfunction == nil then
+		fixingUntil = 0
 	end
 end
 
@@ -208,37 +369,75 @@ function WeaponController.setSwayMultiplier(m: number)
 	swayMultiplier = math.clamp(m, 1, 4)
 end
 
+-- An arm is fractured or destroyed: slower to aim.
+function WeaponController.setArmInjured(injured: boolean)
+	armInjured = injured
+end
+
+function WeaponController.setSprinting(on: boolean)
+	sprinting = on
+end
+
 function WeaponController.setEnabled(on: boolean)
 	enabled = on
 	if not on then
 		triggerHeld = false
 		aiming = false
-	end
-	local vm = viewmodel
-	if vm then
-		for _, p in vm:GetChildren() do
-			if p:IsA("BasePart") then
-				p.LocalTransparencyModifier = if on then 0 else 1
-			end
-		end
+		Optics.hide()
 	end
 end
 
-function WeaponController.onShotFired(
-	shooterUserId: number,
-	origin: Vector3,
-	hitPos: Vector3,
-	_hitCharacter: boolean
-)
-	if shooterUserId == player.UserId then
-		return
+-- B: next fire mode. Returns the mode now selected (nil without a weapon).
+function WeaponController.cycleFireMode(): Types.FireMode?
+	if state.itemId == nil or not enabled then
+		return nil
 	end
-	tracer(origin, hitPos, Color3.fromRGB(255, 200, 120))
+	local modes = fireModes()
+	local current = currentMode()
+	local index = table.find(modes, current) or 0
+	local nextMode = modes[index % #modes + 1]
+	if nextMode ~= current then
+		state.fireMode = nextMode
+		Net.send("SetFireMode", nextMode)
+	end
+	Audio.foley("fire_mode")
+	return nextMode
+end
+
+-- V: clear a misfeed or jam (timed on the server). Returns true if there was one.
+function WeaponController.fixMalfunction(): boolean
+	local kind = state.malfunction
+	if kind == nil or not enabled then
+		return false
+	end
+	local h = handling()
+	fixingUntil = os.clock() + WeaponCondition.fixTime(kind, if h then h.ergonomics else 50)
+	Net.send("FixMalfunction")
+	Audio.foley("fix_malfunction")
+	return true
+end
+
+-- Alt+T: tactical light / laser on or off (local only).
+function WeaponController.toggleTactical(): boolean
+	lightOn = not lightOn
+	local vm = viewmodel
+	if vm then
+		vm:setLight(lightOn)
+		vm:setLaser(lightOn)
+	end
+	return lightOn
 end
 
 function WeaponController.destroy()
-	buildViewmodel(nil)
+	local vm = viewmodel
+	if vm then
+		vm:destroy()
+		viewmodel = nil
+	end
+	viewmodelKey = ""
+	destroyed = true
 	enabled = false
+	Optics.hide()
 end
 
 function WeaponController.start()
@@ -248,9 +447,12 @@ function WeaponController.start()
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			triggerHeld = true
+			triggerConsumed = false
+			clickedThisPress = false
 			fire()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			aiming = true
+			Audio.foley("aim_in")
 		elseif input.KeyCode == Enum.KeyCode.R then
 			Net.send("Reload")
 		elseif input.KeyCode == Enum.KeyCode.One then
@@ -262,7 +464,11 @@ function WeaponController.start()
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			triggerHeld = false
+			triggerConsumed = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			if aiming then
+				Audio.foley("aim_out")
+			end
 			aiming = false
 		end
 	end)
@@ -274,90 +480,131 @@ function WeaponController.start()
 			return
 		end
 		local s = stats()
-		if triggerHeld and s ~= nil and s.fireMode == "auto" then
+		local h = handling()
+		if triggerHeld and s ~= nil and currentMode() == "auto" then
 			fire()
 		end
+		local stance = stanceNow()
+		local moving = isMoving()
 
-		aimBlend += ((if aiming and enabled then 1 else 0) - aimBlend) * math.min(1, dt * 12)
-		local adsFov = if state.itemId then ADS_FOV[state.itemId] or 60 else 60
-		camera.FieldOfView = HIP_FOV + (adsFov - HIP_FOV) * aimBlend
-		UserInputService.MouseDeltaSensitivity = 1 - 0.35 * aimBlend
+		-- Aim down sights over Recoil.adsTime.
+		local wantAim = aiming and enabled and s ~= nil and not state.reloading and not sprinting
+		local adsTime = if h then math.max(0.05, Recoil.adsTime(h, armInjured)) else 0.25
+		aimProgress = GunFeel.moveTowards(aimProgress, if wantAim then 1 else 0, dt / adsTime)
+		local aimBlend = GunFeel.ease(aimProgress)
+		armStamina = GunFeel.armStamina(armStamina, dt, aimProgress > 0.5, if h then h.weight else 3)
+
+		local adsFov = if h then h.adsFov else 60
+		local fov = HIP_FOV + (adsFov - HIP_FOV) * aimBlend
+		camera.FieldOfView = fov
+		UserInputService.MouseDeltaSensitivity = GunFeel.sensitivity(fov, HIP_FOV)
 
 		-- Injured arms or pain make the aim drift. Low-frequency noise so it reads
 		-- as unsteady hands, stronger when aiming down sights.
 		-- The camera script builds on the current view, so only the change in
 		-- shake since last frame is applied (the drift never accumulates).
+		local t = os.clock()
 		local injury = swayMultiplier - 1
 		local shake = Vector2.zero
 		if injury > 0.01 and enabled then
-			local t = os.clock()
 			local amount = injury * (0.35 + 0.65 * aimBlend) * 0.35
 			shake = Vector2.new(math.noise(t * 0.7, 3.1) * amount, math.noise(t * 0.6, 7.7) * amount)
 		end
-		local shakeDelta = shake - lastShake
+		-- Breathing and hand sway from handling, arm stamina, injuries and stance.
+		local breath = Vector2.zero
+		if h ~= nil and enabled then
+			local amplitude =
+				Recoil.swayAmplitude(h, armStamina, math.clamp(injury / 1.2, 0, 1), aimProgress > 0.5, stance)
+			local bp, by = GunFeel.breathing(t, amplitude)
+			breath = Vector2.new(bp, by) * (0.3 + 0.7 * aimBlend)
+		end
+		local driftDelta = (shake - lastShake) + (breath - lastBreath)
 		lastShake = shake
-		if shakeDelta.Magnitude > 1e-5 then
-			camera.CFrame *= CFrame.Angles(math.rad(shakeDelta.X), math.rad(shakeDelta.Y), 0)
+		lastBreath = breath
+
+		-- Recoil settles back at the handling's recovery rate. The camera script
+		-- builds on the current view, so only the change since last frame is
+		-- applied (otherwise it accumulates).
+		local rate = if h then Recoil.recoverRate(h) else 10
+		recoilPitch = GunFeel.settle(recoilPitch, rate, dt)
+		recoilYaw = GunFeel.settle(recoilYaw, rate, dt)
+		local deltaPitch = recoilPitch - appliedPitch + pendingPitch + driftDelta.X
+		local deltaYaw = recoilYaw - appliedYaw + pendingYaw + driftDelta.Y
+		appliedPitch = recoilPitch
+		appliedYaw = recoilYaw
+		pendingPitch = 0
+		pendingYaw = 0
+		if math.abs(deltaPitch) > 1e-5 or math.abs(deltaYaw) > 1e-5 then
+			camera.CFrame *= CFrame.Angles(math.rad(deltaPitch), math.rad(deltaYaw), 0)
 		end
 
-		-- Recoil: most of the kick settles back to where you aimed, a small part
-		-- stays as muzzle climb. The camera script builds on the current view, so
-		-- only the change since last frame is applied (otherwise it accumulates).
-		recoilPitch -= recoilPitch * math.min(1, dt * 10)
-		if recoilPitch < 0.01 then
-			recoilPitch = 0
-		end
-		local recoilDelta = recoilPitch - appliedRecoil + pendingClimb
-		appliedRecoil = recoilPitch
-		pendingClimb = 0
-		if math.abs(recoilDelta) > 1e-4 then
-			camera.CFrame *= CFrame.Angles(math.rad(recoilDelta), 0, 0)
-		end
+		-- Stance height and lean (sets CameraOffset, rolls the view).
+		StanceController.applyCamera(camera, dt)
 
 		-- Viewmodel follows the camera with sway from mouse movement and a walk bob.
 		local character = player.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
-		-- The viewmodel is drawn only in first person (camera at the head).
-		local firstPerson = head ~= nil and (camera.CFrame.Position - head.Position).Magnitude < 2
+		-- The viewmodel is drawn only in first person (camera near the head).
+		local firstPerson = head ~= nil and (camera.CFrame.Position - head.Position).Magnitude < 4
+
+		local optic = if viewmodel then viewmodel.gun.optic else nil
+		local scoped = Optics.update(optic, aimBlend, enabled and firstPerson and s ~= nil)
 
 		local vm = viewmodel
 		if vm then
 			local delta = UserInputService:GetMouseDelta()
+			local response = if h then GunFeel.swayResponse(h.weight, h.ergonomics) else 10
 			swayOffset = swayOffset:Lerp(
 				Vector2.new(math.clamp(delta.X, -40, 40), math.clamp(delta.Y, -40, 40))
 					* 0.0025
-					* swayMultiplier,
-				math.min(1, dt * 10)
+					* swayMultiplier
+					* (1 - 0.6 * aimBlend),
+				math.min(1, dt * response)
 			)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local speed = if humanoid then humanoid.MoveDirection.Magnitude * humanoid.WalkSpeed else 0
-			local t = os.clock()
-			local bob = CFrame.new(
-				math.sin(t * 7) * 0.025 * speed / 12,
-				math.abs(math.cos(t * 7)) * 0.02 * speed / 12,
-				0
-			)
-			local isRifle = vm:GetAttribute("Rifle") == true
-			local hip = if isRifle then CFrame.new(0.55, -0.55, -1.3) else CFrame.new(0.45, -0.45, -1.1)
-			local ads = if isRifle then CFrame.new(0, -0.24, -0.9) else CFrame.new(0, -0.17, -1.0)
-			local base = hip:Lerp(ads, aimBlend)
+			bobPhase += dt * speed * 0.75
+			local bx, byy, broll = GunFeel.bob(bobPhase, speed / 12)
+			local bobScale = 1 - 0.8 * aimBlend
+			local bob = CFrame.new(bx * bobScale, byy * bobScale, 0) * CFrame.Angles(0, 0, broll * bobScale)
+
+			vmKick = GunFeel.settle(vmKick, 6, dt)
+			local kickScale = 1 - 0.6 * aimBlend
+			local kick = CFrame.new(0, 0, 0.09 * vmKick * kickScale)
+				* CFrame.Angles(math.rad((recoilPitch * 0.6 + 4 * vmKick) * kickScale), 0, 0)
+
+			reloadBlend = GunFeel.approach(reloadBlend, if state.reloading then 1 else 0, dt, 0.25)
+			local reloadPose = CFrame.new(0, -0.12 * reloadBlend, 0)
+				* CFrame.Angles(
+					math.rad(-18) * reloadBlend,
+					math.rad(12) * reloadBlend,
+					math.rad(35) * reloadBlend
+				)
+			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
+			sprintBlend = GunFeel.approach(sprintBlend, sprintTarget, dt, 0.3)
+			local sprintPose = CFrame.new(0.05 * sprintBlend, -0.1 * sprintBlend, 0)
+				* CFrame.Angles(math.rad(-22) * sprintBlend, math.rad(32) * sprintBlend, 0)
+			local fixing = os.clock() < fixingUntil
+			local fixPose = if fixing
+				then CFrame.Angles(0, 0, math.rad(40)) * CFrame.new(0, -0.05, 0)
+				else CFrame.identity
+
+			local base = vm.hip:Lerp(vm.ads, aimBlend)
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
-			local kick = CFrame.new(0, 0, recoilPitch * 0.03)
-				* CFrame.Angles(math.rad(recoilPitch * 0.8), 0, 0)
-			local root = camera.CFrame * base * bob:Lerp(CFrame.identity, aimBlend * 0.8) * sway * kick
-			for _, p in vm:GetChildren() do
-				if p:IsA("BasePart") then
-					local offset = p:GetAttribute("Offset") :: CFrame?
-					p.CFrame = root * (offset or CFrame.identity)
-					p.LocalTransparencyModifier = if firstPerson and enabled then 0 else 1
-				end
-			end
+			local handleLocal = base * sprintPose * reloadPose * fixPose * bob * sway * kick
+			vm:render(camera.CFrame, handleLocal, firstPerson and enabled and not scoped)
 		end
 
-		-- Our own body-held weapon block only shows in third person.
-		local visual = character and character:FindFirstChild("WeaponVisual") :: BasePart?
+		-- Our own body-held weapon only shows in third person.
+		local visual = character and character:FindFirstChild("WeaponVisual")
 		if visual then
-			visual.LocalTransparencyModifier = if firstPerson then 1 else 0
+			for _, d in
+				(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
+			do
+				if d:IsA("BasePart") then
+					d.LocalTransparencyModifier = if firstPerson then 1 else 0
+				end
+			end
 		end
 	end)
 end
