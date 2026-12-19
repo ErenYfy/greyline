@@ -47,7 +47,7 @@ return table.freeze({
 		"UnloadMag", -- (magUid) -> (ok, message?) unloads round by round into free space
 		"SetQuickSlot", -- (key, uid?) -> ok bind or clear quick slot "4".."9"
 		"CheckWeapon", -- () -> info about the equipped weapon's mag (approximate) and chamber
-		"AttachMod", -- (modUid, fromId, weaponUid, slot) -> (ok, message?) mount a mod from a grid on a weapon
-		"DetachMod", -- (weaponUid, slot, toId, x?, y?, rotated?) -> (ok, message?) take a mod off into a grid
+		"AttachMod", -- (modUid, fromId, weaponUid, path) -> (ok, message?) mount a part from a grid at slot path "handguard/rail_top"
+		"DetachMod", -- (weaponUid, path, toId, x?, y?, rotated?) -> (ok, message?) take the part at path (with its subtree) off into a grid
 	}),
 })

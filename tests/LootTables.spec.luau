@@ -65,6 +65,9 @@ return {
 					"optic_rd_pip",
 					"optic_8x_long",
 					"supp_308",
+					"barrel_sentry_18",
+					"hg_sentry_long",
+					"mount_riser_q",
 				}
 			do
 				T.truthy(seen[id], `{id} drops somewhere`)

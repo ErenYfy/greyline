@@ -49,7 +49,7 @@ export type ItemDef = {
 	useTime: number?,
 	-- Keys: how many unlocks a fresh key has (nil = unlimited).
 	keyUses: number?,
-	-- Mods: which slot it goes in (full stats in WeaponMods.luau).
+	-- Mods (weapon parts): the slot type it occupies (full data in WeaponParts.luau).
 	modSlot: ModSlot?,
 }
 
@@ -114,9 +114,11 @@ export type ItemInstance = {
 	contents: GridState?,
 	-- Keys: unlocks left (nil = a fresh key, ItemDef.keyUses).
 	usesLeft: number?,
-	-- Weapons: installed mods by slot, selected fire mode, condition.
+	-- Weapons: installed parts by slot name, selected fire mode, condition.
 	-- Weapon `durability` above is 0-100 (nil = 100).
-	mods: { [string]: ItemInstance }?, -- keyed by ModSlot
+	-- The parts form a tree: an installed part may carry its own `mods` for the
+	-- child slots it adds (WeaponMods.walk). Keys are slot names, not types.
+	mods: { [string]: ItemInstance }?,
 	fireMode: FireMode?,
 	malfunction: Malfunction?,
 	heat: number?, -- 0-1, server-side; cools over time
@@ -124,23 +126,51 @@ export type ItemInstance = {
 
 -- Phase 4: gunplay.
 export type FireMode = "semi" | "auto" | "bolt" | "pump"
-export type ModSlot = "optic" | "muzzle" | "grip" | "stock" | "handguard" | "tactical"
+-- A slot type name: what kind of part a slot takes and a part is, e.g.
+-- "barrel", "handguard", "gasblock", "muzzle", "mount", "optic", "foregrip",
+-- "tactical", "stock", "buttpad", "pistolgrip", "charging", "rail_ext".
+-- Open-ended on purpose: new types are just new strings in the data.
+export type ModSlot = string
 export type Malfunction = "misfeed" | "jam"
 export type Reticle = "dot" | "holo" | "chevron" | "mil"
 export type Stance = "stand" | "crouch" | "prone"
 
--- Static definition of a weapon mod (WeaponMods.luau). Item data (size,
--- weight, price) lives in Items.luau under the same id, category "Mod".
+-- A slot on a weapon or on a part (see WeaponParts.luau and docs/phase4/contracts.md "Mod tree").
+-- `name` is the path segment ("handguard", "rail_top"); `types` are the part
+-- slot types it takes. With `tags`, a part must carry at least one of them
+-- (e.g. a muzzle thread). Required slots must be filled for the weapon to fire.
+export type SlotDef = {
+	name: string,
+	types: { ModSlot },
+	tags: { string }?,
+	required: boolean?,
+	-- Optics in this slot are backup sights (piggyback dot, offset mount): the
+	-- main ADS sight is the first optic in a non-secondary slot.
+	secondary: boolean?,
+	-- Handling penalty while the slot is empty (fractions / points, like ModDef).
+	whenEmpty: { recoil: number?, ergonomics: number?, adsTime: number? }?,
+}
+
+-- Static definition of a weapon part (a "mod"). Item data (size, weight,
+-- price) lives in Items.luau under the same id, category "Mod", modSlot = slot.
 -- Fractions are relative changes: recoil = -0.12 means 12% less recoil.
 export type ModDef = {
 	id: string,
-	slot: ModSlot,
-	fits: { string }, -- weapon item ids it mounts on
+	slot: ModSlot, -- the slot type this part occupies
+	-- Parents it mounts on: weapon ids, platform ids or part ids, matched against
+	-- the parent part and the weapon. nil = any slot that accepts its type and tags.
+	fits: { string }?,
+	tags: { string }?, -- e.g. "thread_556", "mini_dot", "barrel_short"
+	platform: string?, -- parts of a platform (barrels) let children fit by platform
+	slots: { SlotDef }?, -- child slots this part adds
+	conflicts: { string }?, -- part ids or tags that can't be installed at the same time
+	length: number?, -- studs, for procedural models (barrels, handguards)
 	recoil: number?, -- fraction, applies to vertical and horizontal
 	ergonomics: number?, -- points (+/-), weapon ergonomics is 0-100
 	adsTime: number?, -- fraction
 	loudness: number?, -- multiplier on gunshot loudness (suppressor ~0.3)
 	velocity: number?, -- fraction on muzzle velocity
+	spread: number?, -- fraction on the weapon's spread (accuracy: -0.1 = 10% tighter)
 	flashHider: boolean?,
 	magnification: number?, -- optics: 1 = red dot / holo
 	reticle: Reticle?,
@@ -158,6 +188,7 @@ export type Handling = {
 	loudness: number, -- multiplier, 1 = unsuppressed
 	weight: number, -- kg, weapon + mods (not the magazine)
 	velocity: number, -- multiplier on ammo velocity
+	spread: number, -- multiplier on the weapon's spread (barrels)
 	adsFov: number, -- camera FOV while aiming
 	magnification: number,
 	reticle: Reticle?,

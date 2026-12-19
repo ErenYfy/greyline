@@ -78,8 +78,8 @@ return {
 			-- SMG: fast and soft.
 			T.eq(k45.rpm, 650)
 			T.truthy(k45.recoil < ar.recoil and k45.range < ar.range, "SMG softer, shorter than rifle")
-			-- Rifle: most moddable.
-			T.eq(#ar.modSlots, 6, "rifle has every slot")
+			-- Rifle: built from parts (barrel, handguard, grip, stock, handle) plus an optic rail.
+			T.eq(#ar.modSlots, 6, "rifle root slots")
 			-- Shotgun: close range.
 			T.truthy(m12.range < k45.range, "shotgun shortest range")
 			-- DMR: accurate, heavier kick; sniper: slowest and most accurate.
@@ -87,7 +87,7 @@ return {
 			T.truthy(b338.adsSpread < sr.adsSpread and b338.recoil > sr.recoil, "sniper")
 			T.truthy(Weapons.secondsPerShot(b338) >= 1.1, "bolt cycle")
 			T.eq(b338.fireModes[1], "bolt")
-			T.truthy(Weapons.hasSlot(ar, "grip") and not Weapons.hasSlot(p9, "grip"), "hasSlot")
+			T.truthy(Weapons.hasSlot(ar, "handguard") and not Weapons.hasSlot(p9, "handguard"), "hasSlot")
 		end,
 	},
 }

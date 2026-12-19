@@ -67,7 +67,8 @@ function Recoil.spread(
 	stance: Stance,
 	heat: number
 ): number
-	local cone = statsSpread
+	-- Barrels change the weapon's own accuracy (Handling.spread).
+	local cone = statsSpread * handling.spread
 	if not aiming then
 		cone *= 1.2 - 0.4 * handling.ergonomics / 100
 		if handling.laser then

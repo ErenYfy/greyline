@@ -10,7 +10,10 @@
 --   adsTime            seconds from hip to fully aimed at base ergonomics
 --   adsFov             camera FOV aiming over iron sights
 --   fireModes          selectable modes; the first is the default
---   modSlots           mod slots the weapon has (WeaponMods.luau)
+--   platform           family id parts can fit by (e.g. "sentry_platform")
+--   slots              root part slots (Types.SlotDef); parts add their own child slots
+--   defaultParts       factory build, path -> part id, installed on every new weapon
+--   modSlots           names of the root slots (derived from `slots`)
 --   durabilityPerShot  durability points (0-100 scale) lost per shot at normal heat
 --   heatPerShot        heat (0-1) added per shot; WeaponCondition cools it
 
@@ -43,9 +46,23 @@ export type WeaponStats = {
 	adsTime: number,
 	adsFov: number,
 	fireModes: { Types.FireMode },
-	modSlots: { Types.ModSlot },
+	platform: string,
+	slots: { Types.SlotDef },
+	defaultParts: { [string]: string },
+	modSlots: { string },
 	durabilityPerShot: number,
 	heatPerShot: number,
+}
+
+-- AR-pattern receivers (AR-556 and SR-308) share their root slots; barrels,
+-- handguards and gas blocks are per platform, grips/stocks/handles are shared.
+local SENTRY_SLOTS: { Types.SlotDef } = {
+	{ name = "optic", types = { "optic", "mount" } },
+	{ name = "barrel", types = { "barrel" }, required = true },
+	{ name = "handguard", types = { "handguard" }, required = true },
+	{ name = "pistolgrip", types = { "pistolgrip" }, required = true },
+	{ name = "stock", types = { "stock" }, whenEmpty = { recoil = 0.35, adsTime = 0.1 } },
+	{ name = "charging", types = { "charging" }, required = true },
 }
 
 local list: { WeaponStats } = {
@@ -66,7 +83,14 @@ local list: { WeaponStats } = {
 		adsTime = 0.18,
 		adsFov = 60,
 		fireModes = { "semi" },
-		modSlots = { "optic", "muzzle", "tactical" },
+		platform = "p9_platform",
+		slots = {
+			{ name = "barrel", types = { "barrel" }, required = true },
+			{ name = "optic", types = { "optic" }, tags = { "mini_dot" } },
+			{ name = "tactical", types = { "tactical" } },
+		},
+		defaultParts = { barrel = "barrel_p9_std" },
+		modSlots = {},
 		durabilityPerShot = 0.015,
 		heatPerShot = 0.012,
 	},
@@ -87,7 +111,17 @@ local list: { WeaponStats } = {
 		adsTime = 0.3,
 		adsFov = 55,
 		fireModes = { "auto", "semi" },
-		modSlots = { "optic", "muzzle", "grip", "stock", "handguard", "tactical" },
+		platform = "sentry_platform",
+		slots = SENTRY_SLOTS,
+		defaultParts = {
+			barrel = "barrel_sentry_14",
+			["barrel/gasblock"] = "gas_sentry_low",
+			handguard = "hg_sentry_std",
+			pistolgrip = "pg_sentry_std",
+			stock = "stock_sentry_std",
+			charging = "ch_sentry_std",
+		},
+		modSlots = {},
 		durabilityPerShot = 0.02,
 		heatPerShot = 0.014,
 	},
@@ -112,7 +146,15 @@ local list: { WeaponStats } = {
 		adsTime = 0.34,
 		adsFov = 60,
 		fireModes = { "pump" },
-		modSlots = { "optic", "stock", "handguard", "tactical" },
+		platform = "m12_platform",
+		slots = {
+			{ name = "optic", types = { "optic", "mount" } },
+			{ name = "stock", types = { "stock" }, whenEmpty = { recoil = 0.3, adsTime = 0.08 } },
+			{ name = "extension", types = { "rail_ext" } },
+			{ name = "tactical", types = { "tactical" } },
+		},
+		defaultParts = { stock = "stock_m12_std" },
+		modSlots = {},
 		durabilityPerShot = 0.05,
 		heatPerShot = 0.04,
 	},
@@ -134,7 +176,16 @@ local list: { WeaponStats } = {
 		adsTime = 0.24,
 		adsFov = 58,
 		fireModes = { "auto", "semi" },
-		modSlots = { "optic", "muzzle", "grip", "stock", "tactical" },
+		platform = "k45_platform",
+		slots = {
+			{ name = "optic", types = { "optic", "mount" } },
+			{ name = "muzzle", types = { "muzzle" }, tags = { "thread_45" } },
+			{ name = "foregrip", types = { "foregrip" } },
+			{ name = "stock", types = { "stock" }, whenEmpty = { recoil = 0.25, adsTime = 0.06 } },
+			{ name = "tactical", types = { "tactical" } },
+		},
+		defaultParts = { stock = "stock_k45_fold" },
+		modSlots = {},
 		durabilityPerShot = 0.018,
 		heatPerShot = 0.011,
 	},
@@ -156,7 +207,17 @@ local list: { WeaponStats } = {
 		adsTime = 0.38,
 		adsFov = 55,
 		fireModes = { "semi" },
-		modSlots = { "optic", "muzzle", "grip", "stock", "handguard", "tactical" },
+		platform = "sentry_heavy_platform",
+		slots = SENTRY_SLOTS,
+		defaultParts = {
+			barrel = "barrel_heavy_16",
+			["barrel/gasblock"] = "gas_heavy_low",
+			handguard = "hg_heavy_std",
+			pistolgrip = "pg_sentry_std",
+			stock = "stock_longrun_prec",
+			charging = "ch_sentry_std",
+		},
+		modSlots = {},
 		durabilityPerShot = 0.035,
 		heatPerShot = 0.03,
 	},
@@ -179,17 +240,47 @@ local list: { WeaponStats } = {
 		adsTime = 0.46,
 		adsFov = 55,
 		fireModes = { "bolt" },
-		modSlots = { "optic", "muzzle", "stock", "tactical" },
+		platform = "ridge_platform",
+		slots = {
+			{ name = "optic", types = { "optic", "mount" } },
+			{ name = "muzzle", types = { "muzzle" }, tags = { "thread_338" } },
+			{ name = "stock", types = { "stock" } },
+			{ name = "tactical", types = { "tactical" } },
+		},
+		defaultParts = { muzzle = "brake_ridge" },
+		modSlots = {},
 		durabilityPerShot = 0.06,
 		heatPerShot = 0.05,
 	},
 }
 
 local byItem: { [string]: WeaponStats } = {}
+local function freezeSlots(slots: { Types.SlotDef })
+	if table.isfrozen(slots) then
+		return -- shared list, already done
+	end
+	for _, slot in slots do
+		table.freeze(slot.types)
+		if slot.tags ~= nil then
+			table.freeze(slot.tags)
+		end
+		if slot.whenEmpty ~= nil then
+			table.freeze(slot.whenEmpty)
+		end
+		table.freeze(slot)
+	end
+	table.freeze(slots)
+end
+
 for _, stats in list do
 	byItem[stats.itemId] = stats
+	for _, slot in stats.slots do
+		table.insert(stats.modSlots, slot.name)
+	end
+	freezeSlots(stats.slots)
 	table.freeze(stats.fireModes)
 	table.freeze(stats.modSlots)
+	table.freeze(stats.defaultParts)
 	table.freeze(stats)
 end
 
@@ -235,7 +326,8 @@ function Weapons.legacyMode(mode: Types.FireMode): FireMode
 	return "semi"
 end
 
-function Weapons.hasSlot(stats: WeaponStats, slot: Types.ModSlot): boolean
+-- True when the weapon has a root slot with this name.
+function Weapons.hasSlot(stats: WeaponStats, slot: string): boolean
 	return table.find(stats.modSlots, slot) ~= nil
 end
 

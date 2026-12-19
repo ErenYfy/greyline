@@ -53,6 +53,7 @@ function Weight.ofItem(item: ItemInstance): number
 	if contents ~= nil then
 		total += Weight.ofGrid(contents)
 	end
+	-- Installed parts, recursively: each part counts the parts mounted on it.
 	local mods = item.mods
 	if mods ~= nil then
 		for _, mod in mods do

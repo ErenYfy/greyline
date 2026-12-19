@@ -1,6 +1,7 @@
 --!strict
 local Grid = require("../src/shared/Grid")
 local Types = require("../src/shared/Types")
+local WeaponMods = require("../src/shared/WeaponMods")
 local Weight = require("../src/shared/Weight")
 local T = require("./TestKit")
 
@@ -35,7 +36,7 @@ return {
 			local rifle = item("r", "ar556_sentry")
 			rifle.mag = mag
 			rifle.chambered = "ammo_556_ap"
-			near(Weight.ofItem(rifle), 3.2 + 0.13 + 31 * 0.012, "loaded rifle")
+			near(Weight.ofItem(rifle), 1.85 + 0.13 + 31 * 0.012, "loaded rifle (bare receiver)")
 		end,
 	},
 	{
@@ -79,9 +80,20 @@ return {
 	{
 		name = "installed mods count toward a weapon",
 		run = function()
-			local rifle = item("r", "ar556_sentry")
-			rifle.mods = { optic = item("o", "optic_4x_tube"), muzzle = item("m", "supp_556") }
-			near(Weight.ofItem(rifle), 3.2 + 0.5 + 0.45, "modded rifle")
+			-- The factory build weighs what the rifle always did; parts nest.
+			local rifle = WeaponMods.build("ar556_sentry")
+			near(Weight.ofItem(rifle), 3.2, "factory rifle")
+			local scoped = WeaponMods.build("ar556_sentry", {
+				optic = "optic_4x_tube",
+				["optic/piggyback"] = "optic_dot_micro",
+				["barrel/muzzle"] = "supp_556",
+			})
+			near(Weight.ofItem(scoped), 3.2 + 0.5 + 0.05 + 0.45, "modded rifle")
+			near(Weight.ofItem(scoped), WeaponMods.aggregate(scoped).weight, "same as handling weight")
+			-- A loose part carries what is mounted on it.
+			local hg = item("h", "hg_sentry_std")
+			hg.mods = { rail_bottom = item("g", "grip_vert_post") }
+			near(Weight.ofItem(hg), 0.3 + 0.1, "handguard with grip")
 		end,
 	},
 }

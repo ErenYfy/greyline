@@ -43,6 +43,6 @@ Config.Debug = {
 }
 
 -- Bump when the saved profile layout changes; PlayerData migrates older versions.
-Config.DataVersion = 1
+Config.DataVersion = 2
 
 return table.freeze(Config)

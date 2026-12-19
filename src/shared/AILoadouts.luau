@@ -7,7 +7,10 @@
 -- `spares` extra magazines of the same kind go into the rig (else pockets).
 -- Weapons with a fixed internal magazine (the M12 tube) get no spares: carry
 -- loose shells in `pockets` instead.
--- `mods` are mod item ids to install on the weapon (WeaponMods.canAttach holds).
+-- `mods` are parts to install by slot path on top of the weapon's factory
+-- build ("handguard/rail_bottom" = "grip_vert_post"); a path that holds a
+-- factory part replaces it. Each must pass WeaponMods.canAttach in path order
+-- (shallow first) and the result must stay complete (tests check both).
 
 export type Range = { min: number, max: number }
 
@@ -17,7 +20,7 @@ export type WeaponSpec = {
 	ammo: string,
 	fill: Range,
 	spares: number?,
-	mods: { string }?,
+	mods: { [string]: string }?,
 }
 
 export type PocketSpec = { id: string, min: number, max: number, chance: number? }
@@ -37,8 +40,22 @@ export type Kind = "drifter" | "foreman" | "guard"
 
 type Variant = { weight: number, spec: Spec }
 
-local function rifle(ammo: string, mag: string, lo: number, hi: number, spares: number?): WeaponSpec
-	return { weapon = "ar556_sentry", mag = mag, ammo = ammo, fill = { min = lo, max = hi }, spares = spares }
+local function rifle(
+	ammo: string,
+	mag: string,
+	lo: number,
+	hi: number,
+	spares: number?,
+	mods: { [string]: string }?
+): WeaponSpec
+	return {
+		weapon = "ar556_sentry",
+		mag = mag,
+		ammo = ammo,
+		fill = { min = lo, max = hi },
+		spares = spares,
+		mods = mods,
+	}
 end
 
 local function pistol(ammo: string, lo: number, hi: number, spares: number?): WeaponSpec
@@ -55,7 +72,13 @@ local function harrow(ammo: string, lo: number, hi: number): WeaponSpec
 	return { weapon = "m12_harrow", mag = "mag_m12_tube", ammo = ammo, fill = { min = lo, max = hi } }
 end
 
-local function bramble(ammo: string, lo: number, hi: number, spares: number?, mods: { string }?): WeaponSpec
+local function bramble(
+	ammo: string,
+	lo: number,
+	hi: number,
+	spares: number?,
+	mods: { [string]: string }?
+): WeaponSpec
 	return {
 		weapon = "k45_bramble",
 		mag = "mag_k45_25",
@@ -72,7 +95,7 @@ local function longrun(
 	lo: number,
 	hi: number,
 	spares: number?,
-	mods: { string }?
+	mods: { [string]: string }?
 ): WeaponSpec
 	return {
 		weapon = "sr308_longrun",
@@ -84,7 +107,7 @@ local function longrun(
 	}
 end
 
-local function ridge(ammo: string, spares: number?, mods: { string }?): WeaponSpec
+local function ridge(ammo: string, spares: number?, mods: { [string]: string }?): WeaponSpec
 	return {
 		weapon = "b338_ridge",
 		mag = "mag_b338_5",
@@ -234,7 +257,7 @@ local variants: { [string]: { Variant } } = {
 		{
 			weight = 2,
 			spec = {
-				primary = bramble("ammo_45_ap", 0.8, 1, 2, { "optic_rd_pip", "supp_9_45" }),
+				primary = bramble("ammo_45_ap", 0.8, 1, 2, { optic = "optic_rd_pip", muzzle = "supp_9_45" }),
 				helmet = "helmet_ballistic",
 				armor = "vest_plate",
 				rig = "rig_tactical",
@@ -245,7 +268,7 @@ local variants: { [string]: { Variant } } = {
 		{
 			weight = 1,
 			spec = {
-				primary = longrun("ammo_308_fmj", "mag_sr308_10", 0.7, 1, 2, { "optic_2x_prism" }),
+				primary = longrun("ammo_308_fmj", "mag_sr308_10", 0.7, 1, 2, { optic = "optic_2x_prism" }),
 				holster = pistol("ammo_9mm_fmj", 0.8, 1),
 				helmet = "helmet_cap",
 				armor = "vest_plate",
@@ -289,7 +312,15 @@ local variants: { [string]: { Variant } } = {
 		{
 			weight = 1,
 			spec = {
-				primary = rifle("ammo_556_ap", "mag_ar_30", 1, 1, 2),
+				primary = rifle("ammo_556_ap", "mag_ar_30", 1, 1, 2, {
+					optic = "mount_riser_q",
+					["optic/optic"] = "optic_holo_box",
+					handguard = "hg_sentry_long",
+					["handguard/rail_bottom"] = "grip_angle_fin",
+					["handguard/rail_right"] = "tac_light",
+					["barrel/muzzle"] = "comp_556",
+					stock = "stock_light_wire",
+				}),
 				helmet = "helmet_visor",
 				armor = "vest_plate",
 				rig = "rig_tactical",
@@ -300,14 +331,12 @@ local variants: { [string]: { Variant } } = {
 		{
 			weight = 1,
 			spec = {
-				primary = longrun(
-					"ammo_308_ap",
-					"mag_sr308_20",
-					0.8,
-					1,
-					2,
-					{ "optic_4x_tube", "grip_vert_post" }
-				),
+				primary = longrun("ammo_308_ap", "mag_sr308_20", 0.8, 1, 2, {
+					optic = "optic_4x_tube",
+					barrel = "barrel_heavy_20",
+					["barrel/gasblock"] = "gas_heavy_low",
+					["handguard/rail_bottom"] = "grip_vert_post",
+				}),
 				holster = pistol("ammo_9mm_fmj", 1, 1),
 				helmet = "helmet_ballistic",
 				armor = "vest_plate",
@@ -320,7 +349,7 @@ local variants: { [string]: { Variant } } = {
 			-- Rare overwatch marksman.
 			weight = 1,
 			spec = {
-				primary = ridge("ammo_338_fmj", 2, { "optic_8x_long" }),
+				primary = ridge("ammo_338_fmj", 2, { optic = "optic_8x_long" }),
 				holster = pistol("ammo_9mm_fmj", 1, 1, 1),
 				helmet = "helmet_cap",
 				armor = "vest_soft",
