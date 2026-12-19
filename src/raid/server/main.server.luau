@@ -10,6 +10,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Health = require(ReplicatedStorage.Shared.Health)
@@ -49,11 +50,17 @@ local ALLOWED = {
 	backpack = true,
 	secure = true,
 	["slot:primary"] = true,
+	["slot:primary2"] = true,
 	["slot:holster"] = true,
 	["slot:backpack"] = true,
 	["slot:helmet"] = true,
 	["slot:armor"] = true,
 	["slot:rig"] = true,
+	["slot:headset"] = true,
+	["slot:faceCover"] = true,
+	["slot:eyewear"] = true,
+	["slot:armband"] = true,
+	["slot:melee"] = true,
 	rig = true,
 }
 
@@ -148,7 +155,7 @@ local function onDied(player: Player, character: Model)
 	finish(player, "killed", nil)
 end
 
--- Worn gear on the body, redrawn when the helmet/armor/rig/backpack change.
+-- Worn gear on the body, redrawn when any worn slot's look changes.
 local shownGear: { [Player]: { character: Model, key: string } } = {}
 local function showGear(player: Player, character: Model?)
 	local data = PlayerData.get(player)
@@ -157,10 +164,14 @@ local function showGear(player: Player, character: Model?)
 	end
 	local l = data.loadout
 	local preset = Operator.preset(character:GetAttribute("Outfit") :: string?)
+	-- Worn kit: the equipped item's look, else the preset's cosmetic.
+	local worn = EquipSlots.wornLooks(l :: any, preset :: any, Items.get)
 	local look: GearLook.Loadout = {
-		faceCover = preset.faceCover,
-		eyewear = preset.eyewear,
-		headset = preset.headset,
+		faceCover = worn.faceCover,
+		eyewear = worn.eyewear,
+		headset = worn.headset,
+		armband = worn.armband,
+		melee = worn.melee,
 		helmetAddon = preset.helmetAddon,
 		kneepads = preset.kneepads,
 		helmet = if l.helmet then l.helmet.defId else nil,
@@ -168,7 +179,17 @@ local function showGear(player: Player, character: Model?)
 		rig = if l.rig then l.rig.defId else nil,
 		backpack = if l.backpack then l.backpack.defId else nil,
 	}
-	local key = `{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
+	local key = table.concat({
+		look.helmet or "",
+		look.armor or "",
+		look.rig or "",
+		look.backpack or "",
+		look.faceCover or "",
+		look.eyewear or "",
+		look.headset or "",
+		look.armband or "",
+		look.melee or "",
+	}, "|")
 	local shown = shownGear[player]
 	if shown ~= nil and shown.character == character and shown.key == key then
 		return
@@ -297,12 +318,17 @@ local function spawnCharacter(player: Player)
 	humanoid.Died:Connect(function()
 		onDied(player, character)
 	end)
-	-- Draw the primary if there is one, otherwise the sidearm.
+	-- Draw the primary if there is one, else the slung primary, else the sidearm.
 	local data = PlayerData.get(player)
 	if data ~= nil then
+		local l = data.loadout
 		Combat.equip(
 			player,
-			if data.loadout.primary then "primary" elseif data.loadout.holster then "holster" else nil
+			if l.primary
+				then "primary"
+				elseif l.primary2 then "primary2"
+				elseif l.holster then "holster"
+				else nil
 		)
 	end
 end
@@ -401,12 +427,30 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
+	-- A second primary slung on the back (key 2), a different kind of gun
+	-- from the first so switching is easy to see.
+	local secondId = if primaryId == "m12_harrow" then "k45_bramble" else "m12_harrow"
+	local secondKit = studioKit(secondId)
+	local secondAmmo: string? = nil
+	if secondKit ~= nil then
+		local second = fitStudioMods(player, item(secondId), secondKit.mods)
+		second.mag = loadedMag(secondKit.mag, secondKit.ammo)
+		second.chambered = Magazine.pop(second.mag :: Types.ItemInstance)
+		data.loadout.primary2 = second
+		secondAmmo = secondKit.ammo
+	end
 	local pistol = item("p9_warden")
 	pistol.mag = loadedMag("mag_p9_15", "ammo_9mm_fmj")
 	pistol.chambered = Magazine.pop(pistol.mag :: Types.ItemInstance)
 	data.loadout.holster = pistol
 	data.loadout.helmet = item("helmet_cap")
 	data.loadout.armor = item("vest_plate")
+	-- One of each worn-kit slot (the steel mask so face armor can be tested).
+	data.loadout.headset = item("headset_relay")
+	data.loadout.faceCover = item("face_visage")
+	data.loadout.eyewear = item("eyes_shade2")
+	data.loadout.armband = item("armband_blue")
+	data.loadout.melee = item("melee_k4")
 	data.loadout.backpack = item("daypack")
 	local rig = item("rig_tactical")
 	data.loadout.rig = rig
@@ -424,6 +468,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		for _, id in { "medkit_field", "painkillers", "surgery_kit", "water_bottle", "energy_bar" } do
 			Grid.autoPlace(pack.contents, item(id))
 		end
+		if secondAmmo ~= nil then
+			Grid.autoPlace(pack.contents, item(secondAmmo, 20))
+		end
 		-- Spare parts to try in the modding panel.
 		for _, id in { "optic_rd_pip", "optic_holo_box", "optic_4x_tube" } do
 			Grid.autoPlace(pack.contents, item(id))
@@ -431,8 +478,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	end
 end
 
--- Studio only: K on the client swaps the test-kit primary for the next gun,
--- loaded, so every gun can be tried in one play test.
+-- Studio only: K on the client swaps the test-kit primary (slot "primary",
+-- never the slung primary2) for the next gun, loaded, so every gun can be
+-- tried in one play test.
 local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
 -- Then every other primary, in data order (batch 2 guns included).
 for _, stats in Weapons.all() do
@@ -563,11 +611,17 @@ InventoryRemotes.start({
 		if string.sub(fromId, 1, 6) == "world:" then
 			return {
 				"slot:primary",
+				"slot:primary2",
 				"slot:holster",
 				"slot:helmet",
 				"slot:armor",
 				"slot:rig",
 				"slot:backpack",
+				"slot:headset",
+				"slot:faceCover",
+				"slot:eyewear",
+				"slot:armband",
+				"slot:melee",
 				"rig",
 				"pockets",
 				"backpack",

@@ -10,8 +10,11 @@
 --     armor slot empty, and nothing can go in the armor slot while it is on.
 --
 -- Protection for a torso hit comes from the armor slot item, or from an
--- armored rig when that is what the player wears.
+-- armored rig when that is what the player wears. A head hit is stopped by
+-- the helmet when it covers the zone hit, else by an armored face cover
+-- (steel or ballistic mask) when that covers it.
 
+local HitZones = require("./HitZones")
 local Items = require("./Items")
 local Types = require("./Types")
 
@@ -22,6 +25,7 @@ type ArmorDef = Types.ArmorDef
 -- The worn pieces that matter here (a profile loadout or an NPC loadout fits).
 export type Worn = {
 	helmet: ItemInstance?,
+	faceCover: ItemInstance?,
 	armor: ItemInstance?,
 	rig: ItemInstance?,
 }
@@ -73,26 +77,43 @@ function ArmorSlots.canEquip(slot: Types.EquipSlot, def: ItemDef, worn: Worn): (
 	return true, nil
 end
 
--- The worn item that protects `part`, and its armor stats, or nil.
--- Head: the helmet. Torso: the body armor, else an armored rig.
--- Limbs: nothing (no piece lists limbs today, but zones decide anyway).
-function ArmorSlots.protector(worn: Worn, part: Types.BodyPart): (ItemInstance?, ArmorDef?)
-	local candidates: { ItemInstance? } = if part == "head" then { worn.helmet } else { worn.armor, worn.rig }
+-- The worn item that protects `part` (at `zone`, when known), and its armor
+-- stats, or nil. Head: the helmet, else an armored face cover. Torso: the
+-- body armor, else an armored rig. Limbs: nothing (no piece lists limbs
+-- today, but zones decide anyway). A piece that does not cover `zone` is
+-- skipped for the next one; if none covers it, the first piece on the part
+-- is returned (Ballistics then lets the round through), so callers without
+-- a zone keep the old helmet-first answer.
+function ArmorSlots.protector(
+	worn: Worn,
+	part: Types.BodyPart,
+	zone: Types.HitZone?
+): (ItemInstance?, ArmorDef?)
+	local candidates: { ItemInstance? } = if part == "head"
+		then { worn.helmet, worn.faceCover }
+		else { worn.armor, worn.rig }
+	local firstItem: ItemInstance? = nil
+	local firstArmor: ArmorDef? = nil
 	for i = 1, 2 do
 		local item = candidates[i]
 		local def = defOf(item)
 		local armor = def and def.armor
 		if item ~= nil and armor ~= nil and table.find(armor.zones, part) ~= nil then
-			return item, armor
+			if HitZones.covers(armor, part, zone) then
+				return item, armor
+			end
+			if firstItem == nil then
+				firstItem, firstArmor = item, armor
+			end
 		end
 	end
-	return nil, nil
+	return firstItem, firstArmor
 end
 
 -- Every worn item that carries armor stats (for speed penalties and such).
 function ArmorSlots.armoredPieces(worn: Worn): { ItemInstance }
 	local list: { ItemInstance } = {}
-	for _, item in { worn.helmet, worn.armor, worn.rig } do
+	for _, item in { worn.helmet, worn.faceCover, worn.armor, worn.rig } do
 		local def = defOf(item)
 		if item ~= nil and def ~= nil and def.armor ~= nil then
 			table.insert(list, item)

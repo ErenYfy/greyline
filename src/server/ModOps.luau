@@ -38,7 +38,7 @@ export type Options = {
 local MAX_UID = 64
 local MAX_ID = 48
 local MAX_PATH = 128
-local WEAPON_SLOTS: { Types.EquipSlot } = { "primary", "holster" }
+local WEAPON_SLOTS: { Types.EquipSlot } = { "primary", "primary2", "holster" }
 
 local ModOps = {}
 

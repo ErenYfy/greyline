@@ -7,7 +7,7 @@ export type State = {
 	alive: boolean,
 	extracted: boolean,
 	finished: boolean, -- extracted, killed or MIA: the raid is over for them
-	equipped: ("primary" | "holster")?,
+	equipped: ("primary" | "primary2" | "holster")?,
 	lastShot: number,
 	reloadingUntil: number,
 	extractName: string?,
