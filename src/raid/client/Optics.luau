@@ -2,8 +2,9 @@
 -- Sight pictures drawn on screen while aiming through an optic. The weapon's
 -- aim point is aligned with the screen centre, so the reticle sits there too.
 --   red dot / holo (magnification 1): a small reticle at the centre once aimed
---   magnified optics: black surround with a round sight picture and a reticle;
---     the viewmodel is hidden while the scope picture is up.
+--   magnified optics: a round, clear sight picture with its reticle inside a
+--     black tube ring; past the tube the world stays visible, dimmed. The
+--     viewmodel is hidden while the scope picture is up.
 -- No image assets: everything is Frames, UICorner and UIStroke.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +24,9 @@ local holoReticle: Frame
 local chevronReticle: Frame
 local scope: Frame
 local scopeCircle: Frame
-local scopeEdges: { Frame } = {}
+local surround: UIStroke
+local tubeRing: UIStroke
+local SURROUND_TRANSPARENCY = 0.22
 local scopeReticles: { [string]: Frame } = {}
 local scopeActive = false
 
@@ -116,8 +119,18 @@ function Optics.mount(gui: ScreenGui)
 	})
 	scopeCircle = centred(UDim2.fromOffset(400, 400), scope, BLACK, 1)
 	round(scopeCircle)
-	-- The stroke grows outward from the circle and blacks out the corners.
-	Theme.make("UIStroke", { Color = BLACK, Thickness = 900, Parent = scopeCircle })
+	-- Past the scope tube the other eye still sees the world, dimmed: one big
+	-- stroke grows outward from the circle over the rest of the screen.
+	surround = Theme.make("UIStroke", {
+		Color = BLACK,
+		Thickness = 2000,
+		Transparency = SURROUND_TRANSPARENCY,
+		Parent = scopeCircle,
+	}) :: UIStroke
+	-- The tube wall: a solid black ring just outside the glass.
+	local tube = centred(UDim2.fromScale(1, 1), scopeCircle, BLACK, 1)
+	round(tube)
+	tubeRing = Theme.make("UIStroke", { Color = BLACK, Thickness = 40, Parent = tube }) :: UIStroke
 	-- Soft inner edge.
 	local inner = centred(UDim2.fromScale(1, 1), scopeCircle, BLACK, 1)
 	round(inner)
@@ -128,10 +141,6 @@ function Optics.mount(gui: ScreenGui)
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Parent = inner,
 	})
-	for i = 1, 4 do
-		local edge = frame({ BackgroundColor3 = BLACK, Parent = scope })
-		scopeEdges[i] = edge
-	end
 
 	-- Scope reticles.
 	local mil = centred(UDim2.fromScale(1, 1), scopeCircle, BLACK, 1)
@@ -193,18 +202,8 @@ local function layoutScope(magnification: number)
 	local fraction = if magnification < 3 then 0.9 else if magnification < 6 then 0.82 else 0.76
 	local d = math.floor(screen.Y * fraction)
 	scopeCircle.Size = UDim2.fromOffset(d, d)
-	local cx, cy = screen.X / 2, screen.Y / 2
-	local r = d / 2
-	-- Left, right, top, bottom blocks outside the circle's square.
-	local left, right, top, bottom = scopeEdges[1], scopeEdges[2], scopeEdges[3], scopeEdges[4]
-	left.Position = UDim2.fromOffset(0, 0)
-	left.Size = UDim2.fromOffset(math.max(0, cx - r + 1), screen.Y)
-	right.Position = UDim2.fromOffset(cx + r - 1, 0)
-	right.Size = UDim2.fromOffset(math.max(0, screen.X - cx - r + 1), screen.Y)
-	top.Position = UDim2.fromOffset(0, 0)
-	top.Size = UDim2.fromOffset(screen.X, math.max(0, cy - r + 1))
-	bottom.Position = UDim2.fromOffset(0, cy + r - 1)
-	bottom.Size = UDim2.fromOffset(screen.X, math.max(0, screen.Y - cy - r + 1))
+	surround.Thickness = math.max(screen.X, screen.Y)
+	tubeRing.Thickness = math.max(12, math.floor(d * 0.06))
 end
 
 -- Called every frame. Returns true while a magnified sight picture covers the
