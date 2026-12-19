@@ -1,6 +1,7 @@
 --!strict
 local GunParts = require("../src/shared/GunParts")
 local WeaponArt = require("../src/shared/WeaponArt")
+local Weapons = require("../src/shared/Weapons")
 local T = require("./TestKit")
 
 local function near(actual: number, expected: number, label: string, tolerance: number?)
@@ -180,8 +181,30 @@ return {
 					)
 				end
 			end
-			-- Older rigs without the points stay valid.
-			T.eq((WeaponArt.get("p9_warden") :: WeaponArt.Rig).points.MagWell, nil)
+			-- Every reworked gun carries both points.
+			for _, id in GUNS do
+				local own = WeaponArt.get(id) :: WeaponArt.Rig
+				T.truthy(own.points.MagWell ~= nil and own.points.Port ~= nil, `{id} MagWell and Port`)
+			end
+		end,
+	},
+	{
+		name = "rig groups name a real slot of their gun",
+		run = function()
+			for _, id in GUNS do
+				local rig = WeaponArt.get(id) :: WeaponArt.Rig
+				local stats = Weapons.get(id)
+				T.truthy(stats ~= nil, `{id} has stats`)
+				local names: { [string]: boolean } = {}
+				for _, slot in (stats :: Weapons.WeaponStats).slots do
+					names[slot.name] = true
+				end
+				for mesh, path in rig.groups or {} do
+					local top = string.split(path, "/")[1]
+					local ok = path == "irons" or path == "muzzleDevice" or names[top] == true
+					T.truthy(ok, `{id}: {mesh} -> {path} names no slot`)
+				end
+			end
 		end,
 	},
 }

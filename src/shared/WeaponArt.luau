@@ -76,7 +76,7 @@ WeaponArt.DEFAULT_LOOK = defaultLook
 local rigs: { [string]: Rig } = {
 	ar556_sentry = {
 		bboxMin = { -0.362, -0.0414, -0.1699 },
-		bboxMax = { 0.479, 0.034, 0.1179 },
+		bboxMax = { 0.479, 0.0345, 0.1179 },
 		points = {
 			RearAperture = { -0.056, 0, 0.1104 },
 			FrontPost = { 0.37, 0, 0.1104 },
@@ -90,14 +90,16 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.265, 0, 0.054 },
 			Mount_handguard = { 0.389, 0, 0.054 },
 			Mount_tactical = { 0.301, -0.021, 0.054 },
-			-- Detail rework (art/guns-detail d30adea).
 			MagWell = { 0.0735, 0, -0.0198 },
 			Port = { 0.045, -0.017, 0.054 },
 		},
-		-- groups (Stock_Poly, Pad_Rubber -> stock, Grip_Poly -> pistolgrip,
-		-- Handguard -> handguard, Muzzle -> muzzleDevice) go in once the
-		-- reworked .rbxm is imported: the current import names its pieces
-		-- differently.
+		groups = {
+			Stock_Poly = "stock",
+			Pad_Rubber = "stock",
+			Grip_Poly = "pistolgrip",
+			Handguard = "handguard",
+			Muzzle = "muzzleDevice",
+		},
 	},
 	p9_warden = {
 		bboxMin = { -0.072, -0.0175, -0.0853 },
@@ -115,6 +117,8 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.0678, 0, 0.0176 },
 			Mount_handguard = { 0.109, 0, 0.0123 },
 			Mount_tactical = { 0.089, 0, 0.002 },
+			MagWell = { -0.0505, 0, -0.079 },
+			Port = { 0.014, -0.0135, 0.0362 },
 		},
 	},
 	k45_bramble = {
@@ -133,6 +137,15 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.106, 0.017, 0.047 },
 			Mount_handguard = { 0.216, 0, 0.054 },
 			Mount_tactical = { 0.1783, -0.03, 0.046 },
+			MagWell = { 0.059, 0, -0.031 },
+			Port = { 0.0515, -0.021, 0.0505 },
+		},
+		groups = {
+			Stock_Poly = "stock",
+			Buttpad_Rubber = "stock",
+			Muzzle = "muzzleDevice",
+			SightFront = "irons",
+			SightRear = "irons",
 		},
 	},
 	m12_harrow = {
@@ -151,6 +164,15 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.0425, 0, 0.0385 },
 			Mount_handguard = { 0.471, 0, 0.022 },
 			Mount_tactical = { 0.5055, -0.0152, 0.037 },
+			MagWell = { 0.181, 0, 0.022 },
+			Port = { 0.1185, -0.019, 0.0495 },
+		},
+		groups = {
+			Stock_Poly = "stock",
+			StockHardware = "stock",
+			StockPlate = "stock",
+			Buttpad_Rubber = "stock",
+			Grip_Rubber = "stock",
 		},
 	},
 	sr308_longrun = {
@@ -169,11 +191,18 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.29, 0, 0.054 },
 			Mount_handguard = { 0.502, 0, 0.054 },
 			Mount_tactical = { 0.4105, -0.021, 0.054 },
+			MagWell = { 0.0815, 0, -0.02 },
+			Port = { 0.054, -0.017, 0.053 },
+		},
+		groups = {
+			Stock_Poly = "stock",
+			Handguard = "handguard",
+			Muzzle = "muzzleDevice",
 		},
 	},
 	b338_ridge = {
 		bboxMin = { -0.3767, -0.0803, -0.1058 },
-		bboxMax = { 0.875, 0.0282, 0.0895 },
+		bboxMax = { 0.875, 0.028, 0.0895 },
 		points = {
 			RearAperture = { -0.0463, 0, 0.125 },
 			FrontPost = { 0.1567, 0, 0.125 },
@@ -187,6 +216,12 @@ local rigs: { [string]: Rig } = {
 			Mount_stock = { -0.101, 0, 0.037 },
 			Mount_handguard = { 0.532, 0, 0.054 },
 			Mount_tactical = { 0.441, -0.025, 0.054 },
+			MagWell = { 0.0875, 0, -0.013 },
+			Port = { 0.068, -0.02, 0.058 },
+		},
+		groups = {
+			Stock_Poly = "stock",
+			Muzzle = "muzzleDevice",
 		},
 	},
 }
