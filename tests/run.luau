@@ -12,6 +12,7 @@ local specs = {
 	Items = require("./Items.spec"),
 	LootTables = require("./LootTables.spec"),
 	Magazine = require("./Magazine.spec"),
+	NpcLogic = require("./NpcLogic.spec"),
 	Perception = require("./Perception.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	Validate = require("./Validate.spec"),
