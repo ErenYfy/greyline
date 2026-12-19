@@ -111,6 +111,22 @@ local SHOULDER_R = Vector3.new(0.75, -1.2, 0.4)
 local SHOULDER_L = Vector3.new(-0.7, -1.25, 0.25)
 local UPPER = 0.95
 local LOWER = 0.9
+-- Hand frames relative to the grip points (handle-aligned: -Z towards the
+-- muzzle, +Y up). The hand block's long side runs wrist -> knuckles along -Z.
+-- Firing hand: centred a little down the pistol grip, knuckles forward and
+-- down around the front strap.
+local HAND_ON_GRIP = CFrame.new(0, -0.1, 0.04) * CFrame.Angles(math.rad(-40), 0, 0)
+-- Support hand: from the lower left, palm under the handguard, fingers
+-- wrapping over to the right; the block encloses the handguard.
+local HAND_ON_HANDGUARD = CFrame.new(-0.06, -0.06, 0.02)
+	* CFrame.Angles(0, math.rad(-28), 0)
+	* CFrame.Angles(0, 0, math.rad(-20))
+-- Handguns: the support hand cups the firing hand from the left.
+local HAND_ON_FIRING_HAND = CFrame.new(0, -0.1, 0.04)
+	* CFrame.Angles(math.rad(-40), 0, 0)
+	* CFrame.Angles(0, math.rad(-15), 0)
+-- Wrist: where the forearm meets the hand, behind the hand's centre.
+local WRIST_BACK = 0.24
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
@@ -175,13 +191,13 @@ local function armPieces(look: ArmLook): { ArmPiece }
 			-- Under the pistol grip on the right; on the left a chunky block
 			-- over the handguard, wrapping it.
 			segment = 3,
-			offset = CFrame.new(0, -0.14, 0.04),
+			offset = CFrame.identity,
 			size = Vector3.new(0.46, 0.42, 0.48),
 			shape = block,
 			color = look.cuff,
 			material = plastic,
 			glove = true,
-			leftOffset = CFrame.new(0, 0.04, 0.02),
+			leftOffset = CFrame.identity,
 			leftSize = Vector3.new(0.56, 0.5, 0.6),
 		},
 	}
@@ -652,20 +668,18 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			then handle * leftTarget
 			elseif twoHand then right * twoHand
 			else GunModel.pointCFrame(frames, gun.leftGrip)
+		-- Hands sit on the gun, turned with it: the firing hand wraps the
+		-- pistol grip, the support hand wraps the handguard (or the firing
+		-- hand on handguns). The forearm ends at the wrist behind each hand.
+		local rightHand = right * HAND_ON_GRIP
+		local leftHand = left * (if twoHand then HAND_ON_FIRING_HAND else HAND_ON_HANDGUARD)
+		local rightWrist = rightHand * CFrame.new(0, 0, WRIST_BACK)
+		local leftWrist = leftHand * CFrame.new(0, 0, WRIST_BACK)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
-		local ru, rl, re = solveArm(camera * (SHOULDER_R + push), right.Position, poleR)
-		local lu, ll, le = solveArm(camera * (SHOULDER_L + push), left.Position, poleL)
-		-- The hand continues the forearm, its back facing up and out.
-		local up = camera.UpVector
-		local segments = {
-			ru,
-			rl,
-			CFrame.lookAt(right.Position, right.Position + (right.Position - re).Unit, up),
-			lu,
-			ll,
-			CFrame.lookAt(left.Position, left.Position + (left.Position - le).Unit, up),
-		}
+		local ru, rl = solveArm(camera * (SHOULDER_R + push), rightWrist.Position, poleR)
+		local lu, ll = solveArm(camera * (SHOULDER_L + push), leftWrist.Position, poleL)
+		local segments = { ru, rl, rightHand, lu, ll, leftHand }
 		for i, piece in armLayout do
 			frames[count + i] = segments[piece.segment] * piece.offset
 		end

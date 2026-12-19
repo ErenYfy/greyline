@@ -1,22 +1,26 @@
 --!strict
--- Studio-only debug bench for first-person holds: F7 shows two copies of the
+-- Studio-only debug bench for first-person holds (Config.Debug.ViewmodelBench,
+-- F7 toggles): shows two copies of the
 -- viewmodel (gun + arms) floating ahead of the camera, turned to show the
 -- gun's left and right sides, with markers on the grip points (red =
 -- firing-hand grip, blue = support-hand grip). Lets hand placement be checked
 -- from the side without a free camera. Does nothing outside Studio.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local ViewmodelBench = {}
 
-local enabled = false
+local enabled = Config.Debug.ViewmodelBench == true
 local listeners: { () -> () } = {}
 
 if RunService:IsStudio() then
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or input.KeyCode ~= Enum.KeyCode.F7 then
+	UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode ~= Enum.KeyCode.F7 then
 			return
 		end
 		enabled = not enabled
