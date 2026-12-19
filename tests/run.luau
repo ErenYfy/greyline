@@ -3,13 +3,16 @@
 local process = require("@lune/process")
 
 local specs = {
+	AimModel = require("./AimModel.spec"),
 	Ballistics = require("./Ballistics.spec"),
+	BehaviorTree = require("./BehaviorTree.spec"),
 	Grid = require("./Grid.spec"),
 	Health = require("./Health.spec"),
 	HitZones = require("./HitZones.spec"),
 	Items = require("./Items.spec"),
 	LootTables = require("./LootTables.spec"),
 	Magazine = require("./Magazine.spec"),
+	Perception = require("./Perception.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	Validate = require("./Validate.spec"),
 	Weight = require("./Weight.spec"),
