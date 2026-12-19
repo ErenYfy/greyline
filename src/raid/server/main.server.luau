@@ -489,38 +489,64 @@ for _, stats in Weapons.all() do
 		table.insert(STUDIO_PRIMARY_ORDER, stats.itemId)
 	end
 end
+-- Handguns for J (Studio): every handgun in data order.
+local STUDIO_HANDGUN_ORDER: { string } = {}
+for _, stats in Weapons.all() do
+	local def = Items.get(stats.itemId)
+	if def ~= nil and def.slot == "holster" then
+		table.insert(STUDIO_HANDGUN_ORDER, stats.itemId)
+	end
+end
+
+-- Studio: swap the gun in `slot` for the next one in `order`, with a mag and
+-- spare ammo, and draw it.
+local function studioCycle(player: Player, slot: "primary" | "holster", order: { string })
+	local data = PlayerData.get(player)
+	if data == nil or #order == 0 then
+		return
+	end
+	local held = if slot == "primary" then data.loadout.primary else data.loadout.holster
+	local current = if held then held.defId else ""
+	local nextId = order[1]
+	for i, id in order do
+		if id == current then
+			nextId = order[i % #order + 1]
+			break
+		end
+	end
+	local kit = studioKit(nextId)
+	if kit == nil then
+		return
+	end
+	local gun = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
+	local mag = PlayerData.createItem(player, kit.mag, nil, false)
+	Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
+	gun.mag = mag
+	gun.chambered = Magazine.pop(mag)
+	if slot == "primary" then
+		data.loadout.primary = gun
+	else
+		data.loadout.holster = gun
+	end
+	local pockets = data.loadout.pockets
+	Grid.autoPlace(pockets, PlayerData.createItem(player, kit.ammo, 30, false))
+	pushInventory(player)
+	Combat.equip(player, slot)
+	print(`[Greyline] Studio: {slot} is now {nextId}`)
+end
+
 if RunService:IsStudio() then
 	local cycle = Instance.new("RemoteEvent")
 	cycle.Name = "StudioCyclePrimary"
 	cycle.Parent = ReplicatedStorage
 	cycle.OnServerEvent:Connect(function(player: Player)
-		local data = PlayerData.get(player)
-		if data == nil then
-			return
-		end
-		local current = if data.loadout.primary then data.loadout.primary.defId else ""
-		local nextId = STUDIO_PRIMARY_ORDER[1]
-		for i, id in STUDIO_PRIMARY_ORDER do
-			if id == current then
-				nextId = STUDIO_PRIMARY_ORDER[i % #STUDIO_PRIMARY_ORDER + 1]
-				break
-			end
-		end
-		local kit = studioKit(nextId)
-		if kit == nil then
-			return
-		end
-		local rifle = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
-		local mag = PlayerData.createItem(player, kit.mag, nil, false)
-		Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
-		rifle.mag = mag
-		rifle.chambered = Magazine.pop(mag)
-		data.loadout.primary = rifle
-		local pockets = data.loadout.pockets
-		Grid.autoPlace(pockets, PlayerData.createItem(player, kit.ammo, 30, false))
-		pushInventory(player)
-		Combat.equip(player, "primary")
-		print(`[Greyline] Studio: primary is now {nextId}`)
+		studioCycle(player, "primary", STUDIO_PRIMARY_ORDER)
+	end)
+	local cycleHandgun = Instance.new("RemoteEvent")
+	cycleHandgun.Name = "StudioCycleHolster"
+	cycleHandgun.Parent = ReplicatedStorage
+	cycleHandgun.OnServerEvent:Connect(function(player: Player)
+		studioCycle(player, "holster", STUDIO_HANDGUN_ORDER)
 	end)
 end
 

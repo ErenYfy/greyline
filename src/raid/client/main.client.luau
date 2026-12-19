@@ -221,8 +221,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setInventoryOpen(not inventory:isVisible())
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.K and RunService:IsStudio() and not finished then
-		local cycle = ReplicatedStorage:FindFirstChild("StudioCyclePrimary")
+	-- Studio: K cycles the primary through every rifle, J the holster through
+	-- every handgun (and draws it).
+	local studioCycle = if input.KeyCode == Enum.KeyCode.K
+		then "StudioCyclePrimary"
+		elseif input.KeyCode == Enum.KeyCode.J then "StudioCycleHolster"
+		else nil
+	if studioCycle ~= nil and RunService:IsStudio() and not finished then
+		local cycle = ReplicatedStorage:FindFirstChild(studioCycle)
 		if cycle ~= nil and cycle:IsA("RemoteEvent") then
 			cycle:FireServer()
 		end
