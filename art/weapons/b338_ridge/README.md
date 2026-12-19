@@ -1,47 +1,51 @@
-﻿# Greyline | B338 Ridge
+﻿# Halberg & Ness B-338 Ridge
 
-Run from the repository root in PowerShell with Blender 5.3.1. The script resets the active scene, prints triangle counts and updates the table below, writes b338_ridge.fbx and renders three 1600 × 900 Eevee previews beside the script.
+Run from the repo root on Windows with Blender 5.3. The build uses Windows PowerShell and System.Drawing for the die artwork, then regenerates the maps, FBX, rig, triangle table and previews. The side preview duplicates the right view.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/b338_ridge/build_b338.py
 ```
 
-## Assembly and scale
+## Assembly
 
-The Blender model measures 1.252 m overall with the brake fitted. The muzzle points along +X and +Z is up. All six meshes share the trigger-area origin. The FBX bakes axis conversion and uses 3.57 studs per meter. Import at 1 unit per stud for a length of approximately 4.469 studs. Keep the shared placement when importing.
+Keep the trigger-area reference origin and relative mesh placement. The 1.252 m rifle points along +X, with +Y left and +Z up. The FBX uses 3.57 studs per metre. The build reimports it at reciprocal scale, checks mesh counts, pivots and one UV set per mesh, and records the full world vertex extrema in both rig key formats.
 
-The extended folding stock, cheek riser, rear support, grip, fluted barrel and slotted forend are joined to Receiver. Magazine is a detachable five-round box. Muzzle contains the brake. Bolt contains the right-side handle and knob. SightFront and SightRear are low rail stops.
+Stock_Poly groups the stock, riser, rear support and pad under stock. Muzzle groups the brake under muzzleDevice. The slotted forend is integral to Receiver. SightFront and SightRear remain rail stops. RearAperture and FrontPost retain the virtual optic references 40 mm above the rail.
+
+## Animation
+
+Origins below are in assembly millimetres. Drive the two bolt meshes together. No bones or animation clips are included.
+
+| Mesh | Origin (X, Y, Z) | Motion |
+| --- | --- | --- |
+| Magazine | 87.5, 0, 0 | Translate down along -Z through MagWell to remove the five-round box |
+| Bolt | -24, 0, 54 | Rotate around X to unlock, travel along -X to open, reverse to close |
+| BoltHandle | -24, 0, 54 | Lift around -X and follow Bolt through the stroke |
+| Selector | -41, 0, 30 | Rotate around Y between S and F |
+| MagRelease | 33, 0, 8 | Pivot paddle about Y |
+| Trigger | 4, 0, 13 | Rotate about Y toward the grip |
+
+Port marks the right-side ejection opening. The bolt handle serves as the charging control.
+
+## Finishes
+
+Keep the textures directory beside the FBX. Five relative 1024 px PNGs supply tiled anodised aluminium, parkerised steel, polymer and stippled rubber plus the inlay sheet for lettering, the ridge emblem and worn bevels. UVs overlap intentionally for tiled finishes. The separate engraving faces share their parent mesh.
+
+## Exported geometry
 
 | FBX mesh | Triangles |
 | --- | ---: |
-| Receiver | 7,310 |
-| Magazine | 568 |
-| Muzzle | 706 |
-| SightFront | 100 |
-| SightRear | 100 |
-| Bolt | 904 |
-| **Total** | **9,688** |
-
-Counts and UV layer presence verified by reimporting the triangulated FBX in Blender. Each mesh has one Smart UV Project map. Smooth by Angle uses 38 degrees.
-
-## Rig points
-
-The build prints 12 reference points and writes them to `rig.json` with the evaluated world-space bounds of all six meshes. Coordinates are rounded to four decimal places in Blender meters before FBX conversion. +X points toward the muzzle, +Z up and +Y left. Multiply distances by `fbx_studs_per_meter` (3.57) for studs.
-
-RearAperture and FrontPost sit 40 mm above the first and last rail teeth. Mount_optic uses the tooth closest to the trigger origin. Muzzle marks the brake exit and Mount_muzzle the barrel end. PistolGrip centers on the palm panels and Trigger on the finger contact. Handguard and Mount_grip use solid bridges between underside slots. Mount_tactical uses the right side bridge. Mount_stock marks the hinge interface. Mount_handguard uses the integral forend tip.
-
-## Materials
-
-Principled BSDF values use constant colors without image textures. Use these values to match the finishes if the target importer drops shader parameters.
-
-| Material | Finish | Metallic | Roughness |
-| --- | --- | ---: | ---: |
-| Metal_Black | Black anodized aluminum on receiver, rail and handguard | 0.78 | 0.39 |
-| Polymer | Matte dark gray stock, grip and magazine | 0.05 | 0.61 |
-| Rubber | Butt pad and dark recesses | 0 | 0.86 |
-| Steel | Parkerized barrel, muzzle and hardware | 0.86 | 0.48 |
-
-## Known limits
-
-The chassis combines intersecting solids. The stock hinge is static. The bolt handle and magazine share the assembly origin and need animation pivots in the game. There are no bones, animations, iron sights or scope.
-
+| Stock_Poly | 3,856 |
+| MagRelease | 160 |
+| Selector | 328 |
+| Grip_Poly | 808 |
+| Trigger | 128 |
+| Barrel | 1,432 |
+| Receiver | 5,766 |
+| Magazine | 828 |
+| Muzzle | 866 |
+| SightFront | 244 |
+| SightRear | 244 |
+| Bolt | 1,196 |
+| BoltHandle | 904 |
+| **Total** | **16,760** |
