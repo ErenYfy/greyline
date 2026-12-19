@@ -24,6 +24,13 @@ HudStyle.Dim = 0.55
 -- Distance from the screen edge for every edge-anchored element.
 HudStyle.Margin = 24
 
+-- Text grows with tall screens (sizes are tuned for 900 px high).
+function HudStyle.textScale(): number
+	local camera = workspace.CurrentCamera
+	local height = if camera then camera.ViewportSize.Y else 900
+	return math.clamp(height / 900, 1, 1.8)
+end
+
 -- A HUD label: condensed font, white, transparent background, thin dark
 -- stroke so it reads on bright sky without a panel behind it.
 function HudStyle.label(text: string, size: number, props: Theme.Props?): TextLabel
@@ -39,7 +46,7 @@ function HudStyle.label(text: string, size: number, props: Theme.Props?): TextLa
 			p[k] = v
 		end
 	end
-	return Theme.label(text, size, p)
+	return Theme.label(text, math.round(size * HudStyle.textScale()), p)
 end
 
 -- A plain filled rectangle (ticks, bars).
