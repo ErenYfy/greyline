@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -37,6 +38,9 @@ export type Loadout = {
 	armor: ItemInstance?,
 	rig: ItemInstance?,
 	backpack: ItemInstance?,
+	headset: ItemInstance?,
+	faceCover: ItemInstance?,
+	eyewear: ItemInstance?,
 	pockets: GridState,
 }
 
@@ -233,30 +237,27 @@ function Npc.equip(npc: Npc, slot: ("primary" | "holster")?)
 	end
 end
 
--- What an NPC visibly wears: its real gear plus a face cover and eyewear
--- picked by seed (Drifters often hide their faces; the yard crew rarely).
-local DRIFTER_FACE = { "shemagh", "balaclava", "none", "shemagh", "none" }
-local DRIFTER_EYES = { "none", "glasses", "none", "goggles" }
-local function gearFor(spec: SpawnSpec, seed: number): GearLook.Loadout
+-- What an NPC visibly wears: its real gear, worn kit included (Drifters roll
+-- face covers, eyewear and headsets as real items; Director). The Foreman
+-- always hides his face behind a balaclava stand-in.
+local function gearFor(spec: SpawnSpec): GearLook.Loadout
 	local l = spec.loadout
 	local function id(item: Types.ItemInstance?): string?
 		return if item then item.defId else nil
 	end
-	local face: string? = nil
-	local eyes: string? = nil
-	if spec.kind == "drifter" then
-		face = DRIFTER_FACE[seed % #DRIFTER_FACE + 1]
-		eyes = DRIFTER_EYES[(seed * 7) % #DRIFTER_EYES + 1]
-	elseif spec.kind == "foreman" then
-		face = "balaclava"
+	local fallback: { [string]: string? } = {}
+	if spec.kind == "foreman" then
+		fallback.faceCover = "balaclava"
 	end
+	local worn = EquipSlots.wornLooks(l :: any, fallback, Items.get)
 	return {
 		helmet = id(l.helmet),
 		armor = id(l.armor),
 		rig = id(l.rig),
 		backpack = id(l.backpack),
-		faceCover = if face == "none" then nil else face,
-		eyewear = if eyes == "none" then nil else eyes,
+		faceCover = worn.faceCover,
+		eyewear = worn.eyewear,
+		headset = worn.headset,
 	}
 end
 
@@ -270,7 +271,7 @@ function Npc.spawn(spec: SpawnSpec): Npc
 		hasArmor = spec.loadout.armor ~= nil or ArmorSlots.armorBlocked(spec.loadout),
 		hasHelmet = spec.loadout.helmet ~= nil,
 		seed = nextId,
-		gear = gearFor(spec, nextId),
+		gear = gearFor(spec),
 	})
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -390,9 +391,10 @@ function Npc.grids(npc: Npc): { GridState }
 	return grids
 end
 
-local function armorFor(npc: Npc, part: BodyPart): (ItemInstance?, Types.ArmorDef?)
-	-- Same rule as players: body armor, else an armored rig.
-	return ArmorSlots.protector(npc.loadout, part)
+local function armorFor(npc: Npc, part: BodyPart, zone: Types.HitZone?): (ItemInstance?, Types.ArmorDef?)
+	-- Same rule as players: body armor, else an armored rig; helmet, else a
+	-- face cover that covers the zone.
+	return ArmorSlots.protector(npc.loadout, part, zone)
 end
 
 -- Same measurement as RaidHealth: where on the hitbox the round landed.
@@ -431,20 +433,32 @@ function Npc.applyBulletHit(
 	hitPosition: Vector3?,
 	attacker: (Player | Npc)?
 ): BulletResult
+	return Npc.applyRoundHit(npc, hitboxName, Ammo.get(ammoId), fromPosition, hitPosition, attacker)
+end
+
+-- A hit resolved like a round: a bullet's AmmoStats, or a melee strike in
+-- the same shape (Melee.strike).
+function Npc.applyRoundHit(
+	npc: Npc,
+	hitboxName: string,
+	ammo: Ammo.AmmoStats?,
+	fromPosition: Vector3,
+	hitPosition: Vector3?,
+	attacker: (Player | Npc)?
+): BulletResult
 	local result: BulletResult = { died = false, penetrated = false, part = nil }
 	local part = Health.partFromHitbox(hitboxName)
-	local ammo = Ammo.get(ammoId)
 	if not npc.alive or npc.health.dead or part == nil or ammo == nil then
 		return result
 	end
 	result.part = part
 
-	local armorItem, armorDef = armorFor(npc, part)
+	local zone = hitZone(npc.model, part, hitboxName, hitPosition)
+	local armorItem, armorDef = armorFor(npc, part, zone)
 	local armorState: Ballistics.ArmorState? = nil
 	if armorItem ~= nil and armorDef ~= nil then
 		armorState = { def = armorDef, durability = armorItem.durability or armorDef.durability }
 	end
-	local zone = hitZone(npc.model, part, hitboxName, hitPosition)
 	local outcome = Ballistics.resolve(ammo, part, armorState, rng, zone)
 	result.penetrated = outcome.penetrated
 	if armorItem ~= nil and armorState ~= nil and outcome.armorLoss > 0 then

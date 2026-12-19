@@ -16,6 +16,7 @@ local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponAnim = require(ReplicatedStorage.Shared.WeaponAnim)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
+local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Audio = require(script.Parent.Audio)
@@ -30,8 +31,9 @@ local player = Players.LocalPlayer
 -- Server payload. magCount is exact but only used for fire prediction; the
 -- player only ever sees approximate text (CheckWeapon).
 export type WeaponState = {
-	equipped: string?,
+	equipped: string?, -- a gun slot, or "melee" with the melee weapon in hand
 	itemId: string?,
+	meleeId: string?, -- the melee weapon in hand (no gun then)
 	magDefId: string?,
 	chambered: boolean,
 	magCount: number?,
@@ -55,6 +57,9 @@ export type WeaponState = {
 }
 
 local WeaponController = {}
+
+-- Draws the melee weapon (4-9 are quick slots).
+WeaponController.MELEE_KEY = Enum.KeyCode.G
 
 local HIP_FOV = GunFeel.HIP_FOV
 
@@ -99,6 +104,8 @@ local sprintBlend = 0
 -- Springs for the pose transitions (overshoot and settle; stiffness from the
 -- gun's inertia): sprint in / out, landing dip, ADS settle.
 local sprintSpring = WeaponAnim.spring(3.2, 0.55)
+-- Heavy guns ride low while moving (WeaponHold low carry).
+local carrySpring = WeaponAnim.spring(2.4, 0.7)
 local landSpring = WeaponAnim.spring(5, 0.45)
 local adsSpring = WeaponAnim.spring(5, 0.4)
 local wantAimBefore = false
@@ -151,7 +158,9 @@ local function rebuildViewmodel()
 	if destroyed then
 		return
 	end
-	local key = modsKey(state.itemId, state.mods)
+	-- The slot is part of the key: switching between two identical primaries
+	-- still rebuilds, so the draw plays after the holster.
+	local key = if state.itemId then `{state.equipped}|{modsKey(state.itemId, state.mods)}` else ""
 	if key == viewmodelKey then
 		return
 	end
@@ -354,7 +363,7 @@ end
 
 function WeaponController.setState(newState: WeaponState)
 	local old = state
-	local itemChanged = newState.itemId ~= old.itemId
+	local itemChanged = newState.itemId ~= old.itemId or newState.equipped ~= old.equipped
 	state = newState
 	if itemChanged then
 		burstIndex = 0
@@ -483,9 +492,11 @@ function WeaponController.chamberCheck()
 	end
 end
 
--- 1 / 2: holster what is in hand, then ask the server for the other weapon.
--- Only the local animation waits; the server switches as soon as it's asked.
-function WeaponController.equip(slot: "primary" | "holster")
+-- 1 / 2 / 3 (primary, slung primary, sidearm), G (melee): holster what is in
+-- hand, then ask the server for the other weapon. Switching between the two primaries
+-- plays the same holster -> draw. Only the local animation waits; the server
+-- switches as soon as it's asked.
+function WeaponController.equip(slot: Types.WeaponSlot | "melee")
 	if switching then
 		return
 	end
@@ -549,7 +560,11 @@ function WeaponController.start()
 		elseif input.KeyCode == Enum.KeyCode.One then
 			WeaponController.equip("primary")
 		elseif input.KeyCode == Enum.KeyCode.Two then
+			WeaponController.equip("primary2")
+		elseif input.KeyCode == Enum.KeyCode.Three then
 			WeaponController.equip("holster")
+		elseif input.KeyCode == WeaponController.MELEE_KEY then
+			WeaponController.equip("melee")
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -734,6 +749,19 @@ function WeaponController.start()
 					math.rad(10) * sprintBlend,
 					math.rad(40) * sprintBlend
 				)
+			-- Heavy guns (LMGs) ride low while walking: optic top near 75% of
+			-- the screen height, muzzle dipped. Slower to settle with weight.
+			local carryTarget = WeaponHold.carryTarget(
+				vm.hold,
+				moving,
+				sprinting,
+				aimProgress,
+				state.reloading or busyHands or Viewmodel.isLowered()
+			)
+			carrySpring.freq = 2.4 / inertia
+			local carryBlend = WeaponAnim.springStep(carrySpring, carryTarget, dt)
+			-- Faded out by the aim blend so the sight is always centred in ADS.
+			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(carryBlend * (1 - aimBlend)))
 			-- Near a wall: pull back to a low ready instead of poking through it.
 			local blockedNow = character ~= nil and muzzleBlocked(camera.CFrame, vm.gun.length, character)
 			wallBlend = GunFeel.approach(wallBlend, if blockedNow then 1 else 0, dt, 0.2)
@@ -754,7 +782,15 @@ function WeaponController.start()
 				)
 			local base = vm.hip:Lerp(vm.ads, aimBlend) * landPose
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
-			local handleLocal = base * sprintPose * reloadPose * wallPose * fixPose * bob * sway * kick
+			local handleLocal = base
+				* carryPose
+				* sprintPose
+				* reloadPose
+				* wallPose
+				* fixPose
+				* bob
+				* sway
+				* kick
 			-- The whole camera zooms when aiming a scope; the gun is pushed out by
 			-- the same factor so it keeps its size on screen and stays in view,
 			-- scope body and all (only the world beyond is magnified).
@@ -764,14 +800,25 @@ function WeaponController.start()
 			vm:render(camera.CFrame, handleLocal, shown, zoom, overlay)
 		end
 
-		-- Our own body-held weapon only shows in third person.
-		local visual = character and character:FindFirstChild("WeaponVisual")
-		if visual then
-			for _, d in
-				(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
-			do
-				if d:IsA("BasePart") then
-					d.LocalTransparencyModifier = if firstPerson then 1 else 0
+		-- Our own body-held and slung weapons only show in third person.
+		if character ~= nil then
+			for _, visual in character:GetChildren() do
+				-- The uniform's 3D shells too: the default first-person fade
+				-- doesn't reliably catch them, and the body's arms (posed
+				-- holding the gun) would sit right in front of the camera.
+				if
+					visual.Name == "WeaponVisual"
+					or visual.Name == "SlungVisual"
+					or visual.Name == "WearShells"
+					or visual.Name == "Gear"
+				then
+					for _, d in
+						(if visual:IsA("BasePart") then { visual } else visual:GetDescendants()) :: { Instance }
+					do
+						if d:IsA("BasePart") then
+							d.LocalTransparencyModifier = if firstPerson then 1 else 0
+						end
+					end
 				end
 			end
 		end

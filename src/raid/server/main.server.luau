@@ -9,7 +9,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local TeleportService = game:GetService("TeleportService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local ArtAssets = require(ReplicatedStorage.Shared.ArtAssets)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Health = require(ReplicatedStorage.Shared.Health)
@@ -29,6 +31,7 @@ local Operator = require(ServerScriptService.Common.Operator)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local Combat = require(script.Parent.Combat)
+local MeleeCombat = require(script.Parent.MeleeCombat)
 local Movement = require(script.Parent.Movement)
 local RaidHealth = require(script.Parent.RaidHealth)
 local Extraction = require(script.Parent.Extraction)
@@ -49,11 +52,17 @@ local ALLOWED = {
 	backpack = true,
 	secure = true,
 	["slot:primary"] = true,
+	["slot:primary2"] = true,
 	["slot:holster"] = true,
 	["slot:backpack"] = true,
 	["slot:helmet"] = true,
 	["slot:armor"] = true,
 	["slot:rig"] = true,
+	["slot:headset"] = true,
+	["slot:faceCover"] = true,
+	["slot:eyewear"] = true,
+	["slot:armband"] = true,
+	["slot:melee"] = true,
 	rig = true,
 }
 
@@ -148,7 +157,7 @@ local function onDied(player: Player, character: Model)
 	finish(player, "killed", nil)
 end
 
--- Worn gear on the body, redrawn when the helmet/armor/rig/backpack change.
+-- Worn gear on the body, redrawn when any worn slot's look changes.
 local shownGear: { [Player]: { character: Model, key: string } } = {}
 local function showGear(player: Player, character: Model?)
 	local data = PlayerData.get(player)
@@ -157,10 +166,14 @@ local function showGear(player: Player, character: Model?)
 	end
 	local l = data.loadout
 	local preset = Operator.preset(character:GetAttribute("Outfit") :: string?)
+	-- Worn kit: the equipped item's look, else the preset's cosmetic.
+	local worn = EquipSlots.wornLooks(l :: any, preset :: any, Items.get)
 	local look: GearLook.Loadout = {
-		faceCover = preset.faceCover,
-		eyewear = preset.eyewear,
-		headset = preset.headset,
+		faceCover = worn.faceCover,
+		eyewear = worn.eyewear,
+		headset = worn.headset,
+		armband = worn.armband,
+		melee = worn.melee,
 		helmetAddon = preset.helmetAddon,
 		kneepads = preset.kneepads,
 		helmet = if l.helmet then l.helmet.defId else nil,
@@ -168,7 +181,17 @@ local function showGear(player: Player, character: Model?)
 		rig = if l.rig then l.rig.defId else nil,
 		backpack = if l.backpack then l.backpack.defId else nil,
 	}
-	local key = `{look.helmet}|{look.armor}|{look.rig}|{look.backpack}`
+	local key = table.concat({
+		look.helmet or "",
+		look.armor or "",
+		look.rig or "",
+		look.backpack or "",
+		look.faceCover or "",
+		look.eyewear or "",
+		look.headset or "",
+		look.armband or "",
+		look.melee or "",
+	}, "|")
 	local shown = shownGear[player]
 	if shown ~= nil and shown.character == character and shown.key == key then
 		return
@@ -297,12 +320,17 @@ local function spawnCharacter(player: Player)
 	humanoid.Died:Connect(function()
 		onDied(player, character)
 	end)
-	-- Draw the primary if there is one, otherwise the sidearm.
+	-- Draw the primary if there is one, else the slung primary, else the sidearm.
 	local data = PlayerData.get(player)
 	if data ~= nil then
+		local l = data.loadout
 		Combat.equip(
 			player,
-			if data.loadout.primary then "primary" elseif data.loadout.holster then "holster" else nil
+			if l.primary
+				then "primary"
+				elseif l.primary2 then "primary2"
+				elseif l.holster then "holster"
+				else nil
 		)
 	end
 end
@@ -401,12 +429,30 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
+	-- A second primary slung on the back (key 2), a different kind of gun
+	-- from the first so switching is easy to see.
+	local secondId = if primaryId == "m12_harrow" then "k45_bramble" else "m12_harrow"
+	local secondKit = studioKit(secondId)
+	local secondAmmo: string? = nil
+	if secondKit ~= nil then
+		local second = fitStudioMods(player, item(secondId), secondKit.mods)
+		second.mag = loadedMag(secondKit.mag, secondKit.ammo)
+		second.chambered = Magazine.pop(second.mag :: Types.ItemInstance)
+		data.loadout.primary2 = second
+		secondAmmo = secondKit.ammo
+	end
 	local pistol = item("p9_warden")
 	pistol.mag = loadedMag("mag_p9_15", "ammo_9mm_fmj")
 	pistol.chambered = Magazine.pop(pistol.mag :: Types.ItemInstance)
 	data.loadout.holster = pistol
 	data.loadout.helmet = item("helmet_cap")
 	data.loadout.armor = item("vest_plate")
+	-- One of each worn-kit slot (the steel mask so face armor can be tested).
+	data.loadout.headset = item("headset_relay")
+	data.loadout.faceCover = item("face_visage")
+	data.loadout.eyewear = item("eyes_shade2")
+	data.loadout.armband = item("armband_blue")
+	data.loadout.melee = item("melee_k4")
 	data.loadout.backpack = item("daypack")
 	local rig = item("rig_tactical")
 	data.loadout.rig = rig
@@ -424,6 +470,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		for _, id in { "medkit_field", "painkillers", "surgery_kit", "water_bottle", "energy_bar" } do
 			Grid.autoPlace(pack.contents, item(id))
 		end
+		if secondAmmo ~= nil then
+			Grid.autoPlace(pack.contents, item(secondAmmo, 20))
+		end
 		-- Spare parts to try in the modding panel.
 		for _, id in { "optic_rd_pip", "optic_holo_box", "optic_4x_tube" } do
 			Grid.autoPlace(pack.contents, item(id))
@@ -431,8 +480,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	end
 end
 
--- Studio only: K on the client swaps the test-kit primary for the next gun,
--- loaded, so every gun can be tried in one play test.
+-- Studio only: K on the client swaps the test-kit primary (slot "primary",
+-- never the slung primary2) for the next gun, loaded, so every gun can be
+-- tried in one play test.
 local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
 -- Then every other primary, in data order (batch 2 guns included).
 for _, stats in Weapons.all() do
@@ -441,38 +491,77 @@ for _, stats in Weapons.all() do
 		table.insert(STUDIO_PRIMARY_ORDER, stats.itemId)
 	end
 end
+-- Handguns for J (Studio): every handgun in data order.
+local STUDIO_HANDGUN_ORDER: { string } = {}
+for _, stats in Weapons.all() do
+	local def = Items.get(stats.itemId)
+	if def ~= nil and def.slot == "holster" then
+		table.insert(STUDIO_HANDGUN_ORDER, stats.itemId)
+	end
+end
+-- Guns with imported art come first in both cycles (stable within each
+-- group), so newly imported art is a few key presses away.
+local function artFirst(order: { string })
+	local withArt, without = {}, {}
+	for _, id in order do
+		table.insert(if ArtAssets.find("Weapons", id) ~= nil then withArt else without, id)
+	end
+	table.clear(order)
+	table.move(withArt, 1, #withArt, 1, order)
+	table.move(without, 1, #without, #withArt + 1, order)
+end
+artFirst(STUDIO_PRIMARY_ORDER)
+artFirst(STUDIO_HANDGUN_ORDER)
+
+-- Studio: swap the gun in `slot` for the next one in `order`, with a mag and
+-- spare ammo, and draw it.
+local function studioCycle(player: Player, slot: "primary" | "holster", order: { string })
+	local data = PlayerData.get(player)
+	if data == nil or #order == 0 then
+		return
+	end
+	local held = if slot == "primary" then data.loadout.primary else data.loadout.holster
+	local current = if held then held.defId else ""
+	local nextId = order[1]
+	for i, id in order do
+		if id == current then
+			nextId = order[i % #order + 1]
+			break
+		end
+	end
+	local kit = studioKit(nextId)
+	if kit == nil then
+		return
+	end
+	local gun = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
+	local mag = PlayerData.createItem(player, kit.mag, nil, false)
+	Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
+	gun.mag = mag
+	gun.chambered = Magazine.pop(mag)
+	if slot == "primary" then
+		data.loadout.primary = gun
+	else
+		data.loadout.holster = gun
+	end
+	local pockets = data.loadout.pockets
+	Grid.autoPlace(pockets, PlayerData.createItem(player, kit.ammo, 30, false))
+	pushInventory(player)
+	Combat.equip(player, slot)
+	print(`[Greyline] Studio: {slot} is now {nextId}`)
+end
+
 if RunService:IsStudio() then
 	local cycle = Instance.new("RemoteEvent")
 	cycle.Name = "StudioCyclePrimary"
 	cycle.Parent = ReplicatedStorage
 	cycle.OnServerEvent:Connect(function(player: Player)
-		local data = PlayerData.get(player)
-		if data == nil then
-			return
-		end
-		local current = if data.loadout.primary then data.loadout.primary.defId else ""
-		local nextId = STUDIO_PRIMARY_ORDER[1]
-		for i, id in STUDIO_PRIMARY_ORDER do
-			if id == current then
-				nextId = STUDIO_PRIMARY_ORDER[i % #STUDIO_PRIMARY_ORDER + 1]
-				break
-			end
-		end
-		local kit = studioKit(nextId)
-		if kit == nil then
-			return
-		end
-		local rifle = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
-		local mag = PlayerData.createItem(player, kit.mag, nil, false)
-		Magazine.push(mag, kit.ammo, Magazine.capacity(mag))
-		rifle.mag = mag
-		rifle.chambered = Magazine.pop(mag)
-		data.loadout.primary = rifle
-		local pockets = data.loadout.pockets
-		Grid.autoPlace(pockets, PlayerData.createItem(player, kit.ammo, 30, false))
-		pushInventory(player)
-		Combat.equip(player, "primary")
-		print(`[Greyline] Studio: primary is now {nextId}`)
+		studioCycle(player, "primary", STUDIO_PRIMARY_ORDER)
+	end)
+	local cycleHandgun = Instance.new("RemoteEvent")
+	cycleHandgun.Name = "StudioCycleHolster"
+	cycleHandgun.Parent = ReplicatedStorage
+	cycleHandgun.OnServerEvent:Connect(function(player: Player)
+		studioCycle(player, "holster", STUDIO_HANDGUN_ORDER)
 	end)
 end
 
@@ -501,6 +590,7 @@ PlayerData.start()
 Combat.start(function(player)
 	pushInventory(player)
 end)
+MeleeCombat.start()
 
 RaidHealth.start({ onArmorChanged = pushInventory })
 ItemUse.start({
@@ -563,11 +653,17 @@ InventoryRemotes.start({
 		if string.sub(fromId, 1, 6) == "world:" then
 			return {
 				"slot:primary",
+				"slot:primary2",
 				"slot:holster",
 				"slot:helmet",
 				"slot:armor",
 				"slot:rig",
 				"slot:backpack",
+				"slot:headset",
+				"slot:faceCover",
+				"slot:eyewear",
+				"slot:armband",
+				"slot:melee",
 				"rig",
 				"pockets",
 				"backpack",

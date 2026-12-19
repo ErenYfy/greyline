@@ -26,6 +26,7 @@ export type RaidInfo = { endsAt: number, extracts: { ExtractInfo }, extractSecon
 export type WeaponView = {
 	equipped: string?,
 	weaponId: string?,
+	meleeId: string?,
 	fireMode: Types.FireMode?,
 }
 type InventoryLike = { slots: { [string]: Types.ItemInstance }? }
@@ -33,9 +34,11 @@ type InventoryLike = { slots: { [string]: Types.ItemInstance }? }
 local Hud = {}
 
 local MARGIN = HudStyle.Margin
-local WEAPON_SLOTS: { { key: string, slot: Types.WeaponSlot } } = {
+local WEAPON_SLOTS: { { key: string, slot: Types.EquipSlot } } = {
 	{ key = "1", slot = "primary" },
-	{ key = "2", slot = "holster" },
+	{ key = "2", slot = "primary2" },
+	{ key = "3", slot = "holster" },
+	{ key = "G", slot = "melee" },
 }
 local FIRE_MODE_TEXT: { [string]: string } = {
 	semi = "SEMI",
@@ -259,7 +262,8 @@ end
 -- Weapon state from the server: which slot is in hand, its name, fire mode.
 function Hud.setWeaponState(state: WeaponView)
 	equipped = state.equipped
-	local def = if state.weaponId then Items.get(state.weaponId) else nil
+	local shown = state.weaponId or state.meleeId
+	local def = if shown then Items.get(shown) else nil
 	weaponFrame.Visible = def ~= nil
 	weaponName.Text = if def then string.upper(def.name) else ""
 	local mode = state.fireMode

@@ -267,13 +267,18 @@ function RaidHealth.onDied(callback: (Player) -> ())
 	table.insert(diedCallbacks, callback)
 end
 
-local function armorFor(player: Player, part: BodyPart): (Types.ItemInstance?, Types.ArmorDef?)
+local function armorFor(
+	player: Player,
+	part: BodyPart,
+	zone: Types.HitZone?
+): (Types.ItemInstance?, Types.ArmorDef?)
 	local data = PlayerData.get(player)
 	if data == nil then
 		return nil, nil
 	end
-	-- Helmet for the head; body armor or an armored rig for the torso.
-	return ArmorSlots.protector(data.loadout, part)
+	-- Helmet (else an armored face cover) for the head; body armor or an
+	-- armored rig for the torso.
+	return ArmorSlots.protector(data.loadout, part, zone)
 end
 
 -- Which zone of the part the bullet hit, from where it landed on the hitbox.
@@ -313,10 +318,21 @@ function RaidHealth.applyBulletHit(
 	fromPosition: Vector3,
 	hitPosition: Vector3?
 ): BulletResult
+	return RaidHealth.applyRoundHit(victim, hitboxName, Ammo.get(ammoId), fromPosition, hitPosition)
+end
+
+-- A hit resolved like a round through armor and the hit zone: a bullet's
+-- AmmoStats, or a melee strike in the same shape (Melee.strike).
+function RaidHealth.applyRoundHit(
+	victim: Player,
+	hitboxName: string,
+	ammo: Ammo.AmmoStats?,
+	fromPosition: Vector3,
+	hitPosition: Vector3?
+): BulletResult
 	local result: BulletResult = { died = false, penetrated = false, ricochet = false, part = nil }
 	local entry = entries[victim]
 	local part = Health.partFromHitbox(hitboxName)
-	local ammo = Ammo.get(ammoId)
 	if entry == nil or entry.state.dead or part == nil or ammo == nil then
 		return result
 	end
@@ -324,19 +340,19 @@ function RaidHealth.applyBulletHit(
 	if RunService:IsStudio() then
 		local distance = hitPosition and (hitPosition - fromPosition).Magnitude or 0
 		print(
-			`[RaidHealth] Studio: {victim.Name} hit in {hitboxName} by {ammoId} from {math.floor(distance)} studs`
+			`[RaidHealth] Studio: {victim.Name} hit in {hitboxName} by {ammo.id} from {math.floor(distance)} studs`
 		)
 		if Config.Debug.StudioGodMode then
 			return result
 		end
 	end
 
-	local armorItem, armorDef = armorFor(victim, part)
+	local zone = hitZone(victim, part, hitboxName, hitPosition)
+	local armorItem, armorDef = armorFor(victim, part, zone)
 	local armorState: Ballistics.ArmorState? = nil
 	if armorItem ~= nil and armorDef ~= nil then
 		armorState = { def = armorDef, durability = armorItem.durability or armorDef.durability }
 	end
-	local zone = hitZone(victim, part, hitboxName, hitPosition)
 	local outcome = Ballistics.resolve(ammo, part, armorState, rng, zone)
 	result.penetrated = outcome.penetrated
 	result.ricochet = outcome.ricochet
@@ -370,15 +386,33 @@ function RaidHealth.applyNpcHit(
 	hitPosition: Vector3?,
 	attacker: Player?
 ): { died: boolean, part: BodyPart? }
+	return RaidHealth.applyNpcRoundHit(
+		model,
+		hitboxName,
+		Ammo.get(ammoId),
+		fromPosition,
+		hitPosition,
+		attacker
+	)
+end
+
+-- applyNpcHit with the round given directly (a melee strike, Melee.strike).
+function RaidHealth.applyNpcRoundHit(
+	model: Model,
+	hitboxName: string,
+	ammo: Ammo.AmmoStats?,
+	fromPosition: Vector3?,
+	hitPosition: Vector3?,
+	attacker: Player?
+): { died: boolean, part: BodyPart? }
 	local npc = Npc.fromModel(model)
 	if npc ~= nil then
 		local origin = fromPosition or (if hitPosition then hitPosition else model:GetPivot().Position)
-		local result = Npc.applyBulletHit(npc, hitboxName, ammoId, origin, hitPosition, attacker)
+		local result = Npc.applyRoundHit(npc, hitboxName, ammo, origin, hitPosition, attacker)
 		return { died = result.died, part = result.part }
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local part = Health.partFromHitbox(hitboxName)
-	local ammo = Ammo.get(ammoId)
 	if humanoid == nil or humanoid.Health <= 0 or part == nil or ammo == nil then
 		return { died = false, part = part }
 	end

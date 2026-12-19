@@ -4,7 +4,7 @@
 -- LMB fire, RMB aim, R reload, T check weapon (mag check), L inspect weapon,
 -- Alt+T tactical light/laser,
 -- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
--- 1/2 primary/sidearm, 4-9 quick slots (press the same key again to cancel what
+-- 1/2/3 primary / slung primary / sidearm, G melee (LMB swings), 4-9 quick slots (press the same key again to cancel what
 -- it started), Backspace cancel the current action, Tab inventory, X time and
 -- extracts, F interact (prompts). With a med, food or drink in the hands
 -- (UseAnims), LMB or Shift also cancel it.
@@ -23,7 +23,9 @@ local Toast = require(ReplicatedStorage.Client.Toast)
 local Net = require(ReplicatedStorage.Shared.Net)
 local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Audio = require(script.Parent.Audio)
+local HeadsetHearing = require(script.Parent.HeadsetHearing)
 local Hud = require(script.Parent.Hud)
+local MeleeController = require(script.Parent.MeleeController)
 local Optics = require(script.Parent.Optics)
 local ScreenEffects = require(script.Parent.ScreenEffects)
 local StanceController = require(script.Parent.StanceController)
@@ -67,6 +69,7 @@ local function setInventoryOpen(open: boolean)
 	UserInputService.MouseIconEnabled = open
 	StatusHud.setInventoryOpen(open)
 	WeaponController.setEnabled(not open)
+	MeleeController.setEnabled(not open)
 	StanceController.setEnabled(not open)
 	if not open then
 		Net.send("CloseContainer")
@@ -75,6 +78,7 @@ local function setInventoryOpen(open: boolean)
 end
 
 WeaponController.start()
+MeleeController.start()
 StanceController.start()
 Tracers.start()
 BodyAnims.start()
@@ -95,6 +99,7 @@ Net.on("InventoryUpdated", function(view)
 	inventory:setInventory(view)
 	StatusHud.setInventory(view)
 	Hud.setInventory(view)
+	HeadsetHearing.setInventory(view)
 end)
 Net.on("ContainerOpened", function(id: string, title: string, grid)
 	-- Unsearched items come as footprint-only placeholders in grid.hidden.
@@ -112,6 +117,7 @@ end)
 Net.on("WeaponState", function(state)
 	local wasReloading = WeaponController.getState().reloading
 	WeaponController.setState(state)
+	MeleeController.setState(state.meleeId)
 	Hud.setWeaponState(state)
 	if state.reloading and not wasReloading then
 		Hud.showWeaponText("Reloading...")
@@ -169,6 +175,7 @@ Net.on("RaidResult", function(result)
 	ActionBar.set(nil)
 	UseAnims.stop()
 	WeaponController.destroy()
+	MeleeController.destroy()
 	StatusHud.clear()
 	ScreenEffects.destroy()
 	UserInputService.MouseIconEnabled = true
@@ -221,8 +228,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		setInventoryOpen(not inventory:isVisible())
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.K and RunService:IsStudio() and not finished then
-		local cycle = ReplicatedStorage:FindFirstChild("StudioCyclePrimary")
+	-- Studio: K cycles the primary through every rifle, J the holster through
+	-- every handgun (and draws it).
+	local studioCycle = if input.KeyCode == Enum.KeyCode.K
+		then "StudioCyclePrimary"
+		elseif input.KeyCode == Enum.KeyCode.J then "StudioCycleHolster"
+		else nil
+	if studioCycle ~= nil and RunService:IsStudio() and not finished then
+		local cycle = ReplicatedStorage:FindFirstChild(studioCycle)
 		if cycle ~= nil and cycle:IsA("RemoteEvent") then
 			cycle:FireServer()
 		end
@@ -326,4 +339,5 @@ if view ~= nil then
 	inventory:setInventory(view)
 	StatusHud.setInventory(view)
 	Hud.setInventory(view)
+	HeadsetHearing.setInventory(view)
 end

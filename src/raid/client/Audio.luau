@@ -8,6 +8,9 @@
 --   footsteps  for every character, by Humanoid.FloorMaterial and stance; the
 --              stock Roblox running sound is muted
 --   foley      2D weapon handling sounds for the local player
+--   channels   every sound plays through the "quiet" or "loud" SoundGroup
+--              (Hearing.luau); HeadsetHearing sets their effects from the
+--              worn headset
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +19,7 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
+local Hearing = require(ReplicatedStorage.Shared.Hearing)
 local Perception = require(ReplicatedStorage.Shared.Perception)
 local SoundBank = require(ReplicatedStorage.Shared.SoundBank)
 local Stance = require(ReplicatedStorage.Shared.Stance)
@@ -30,6 +34,8 @@ export type PlayOptions = {
 	pitch: number?, -- multiplier
 	muffled: boolean?,
 	delay: number?,
+	-- SoundGroup to play through (default: Hearing.channelFor(key)).
+	channel: Hearing.Channel?,
 }
 
 local CEILING_CHECK = 45 -- studs up to look for a roof
@@ -37,6 +43,22 @@ local FOOTSTEP_RANGE = 140
 local MUFFLE_VOLUME = 0.5
 
 local random = Random.new()
+
+local groups: { [Hearing.Channel]: SoundGroup } = {}
+
+-- The SoundGroup of a channel (made on first use, under SoundService).
+function Audio.group(channel: Hearing.Channel): SoundGroup
+	local existing = groups[channel]
+	if existing ~= nil then
+		return existing
+	end
+	local group = Instance.new("SoundGroup")
+	group.Name = if channel == "loud" then "GreylineLoud" else "GreylineQuiet"
+	group.Volume = 1
+	group.Parent = SoundService
+	groups[channel] = group
+	return group
+end
 
 local function listener(): Vector3
 	local camera = Workspace.CurrentCamera
@@ -88,9 +110,10 @@ function Audio.indoors(position: Vector3): boolean
 	return hit ~= nil
 end
 
-local function configure(sound: Sound, entry: SoundBank.Entry, options: PlayOptions?)
+local function configure(sound: Sound, key: string, entry: SoundBank.Entry, options: PlayOptions?)
 	local o: PlayOptions = options or {}
 	sound.SoundId = entry.id
+	sound.SoundGroup = Audio.group(o.channel or Hearing.channelFor(key))
 	sound.Volume = entry.volume * (o.volume or 1) * (if o.muffled then MUFFLE_VOLUME else 1)
 	sound.PlaybackSpeed = (entry.pitch or 1) * (o.pitch or 1) * random:NextNumber(0.96, 1.04)
 	if o.muffled then
@@ -127,7 +150,7 @@ function Audio.play3d(key: string, position: Vector3, options: PlayOptions?)
 		att.Name = "Sfx"
 		att.Position = position -- Terrain sits at the origin
 		local sound = Instance.new("Sound")
-		configure(sound, entry, options)
+		configure(sound, key, entry, options)
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = entry.minDistance or 8
 		sound.RollOffMaxDistance = entry.maxDistance or 300
@@ -150,7 +173,7 @@ function Audio.play2d(key: string, options: PlayOptions?)
 		return
 	end
 	local sound = Instance.new("Sound")
-	configure(sound, entry, options)
+	configure(sound, key, entry, options)
 	sound.Parent = SoundService
 	start(sound, entry, sound)
 end
@@ -166,14 +189,16 @@ function Audio.gunshot(weaponId: string, origin: Vector3, suppressed: boolean, i
 	local key = SoundBank.gunshotKey(weaponId, suppressed, tier)
 	local indoor = Audio.indoors(origin) or (not isLocal and Audio.indoors(listener()))
 	local tail = SoundBank.tailKey(indoor, suppressed)
+	-- Close shots go through the loud channel (hearing protection), distant ones the quiet one.
+	local channel = Hearing.gunshotChannel(tier)
 	if isLocal then
-		Audio.play2d(key)
-		Audio.play2d(tail)
+		Audio.play2d(key, { channel = channel })
+		Audio.play2d(tail, { channel = channel })
 		return
 	end
 	local muffled = Audio.occluded(origin)
 	local delay = distance / SoundBank.SPEED_OF_SOUND
-	local options: PlayOptions = { muffled = muffled, delay = delay }
+	local options: PlayOptions = { muffled = muffled, delay = delay, channel = channel }
 	Audio.play3d(key, origin, options)
 	Audio.play3d(tail, origin, options)
 end

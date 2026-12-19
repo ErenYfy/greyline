@@ -251,6 +251,8 @@ for _, name in
 		"bolt_catch",
 		"lid_open",
 		"lid_close",
+		-- Melee (MeleeController): the swing's whoosh.
+		"melee_swing",
 	}
 do
 	add(`foley.{name}`, { id = "", volume = 0.6 })

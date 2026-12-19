@@ -3,7 +3,12 @@
 -- backpacks built from shaped parts and welded on, so others see what someone
 -- carries. Looks only: the parts don't collide, can't be hit and weigh nothing.
 -- Shapes are fractions of the body part they sit on, so any body scale works.
--- Art assets can replace a look later (same item id); these are the stand-ins.
+-- Imported art (Assets.Gear.<item id>, GearArt) replaces an item's stand-in
+-- when it exists; the block pieces below are the stand-ins.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GearArt = require("./GearArt")
 
 local GearLook = {}
 
@@ -12,11 +17,15 @@ export type Loadout = {
 	armor: string?,
 	rig: string?,
 	backpack: string?,
-	-- Cosmetic layers (no gameplay): ids from COSMETIC below.
+	-- Cosmetic layers (no gameplay): ids from COSMETIC below. headset,
+	-- faceCover, eyewear, armband and melee come from the equipped item's
+	-- `look` (EquipSlots.wornLooks), else the operator preset.
 	helmetAddon: string?,
 	headset: string?,
 	faceCover: string?,
 	eyewear: string?,
+	armband: string?,
+	melee: string?,
 	kneepads: string?,
 }
 
@@ -456,40 +465,141 @@ local LOOKS: { [string]: { Piece } } = {
 	},
 }
 
--- Cosmetic layers.
+-- Cosmetic layers: worn-kit looks (item `look` ids) and the operator
+-- presets' stand-ins.
+local function balaclava(color: Color3): { Piece }
+	return {
+		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), color, FABRIC),
+		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), color, FABRIC),
+		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), color, FABRIC),
+		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), color, FABRIC),
+		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), color, FABRIC),
+		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), color, FABRIC),
+	}
+end
+
+local function shemagh(color: Color3): { Piece }
+	return {
+		p("Head", v(1.06, 0.48, 1.06), v(0, -0.52, 0), color, FABRIC),
+		p("UpperTorso", v(0.62, 0.16, 0.7), v(0, 1.1, 0), color, FABRIC),
+		p("UpperTorso", v(0.3, 0.3, 0.06), v(0.1, 0.62, -1.12), color, FABRIC, { angle = v(0, 0, 18) }),
+	}
+end
+
+local function glasses(lens: Color3, frame: Color3, transparency: number): { Piece }
+	return {
+		p(
+			"Head",
+			v(0.78, 0.13, 0.06),
+			v(0, 0.2, -1.06),
+			lens,
+			Enum.Material.Glass,
+			{ transparency = transparency }
+		),
+		p("Head", v(0.04, 0.06, 0.9), v(-0.86, 0.24, -0.15), frame, PLASTIC),
+		p("Head", v(0.04, 0.06, 0.9), v(0.86, 0.24, -0.15), frame, PLASTIC),
+	}
+end
+
+local function goggles(lens: Color3, strap: Color3): { Piece }
+	return {
+		p("Head", v(0.86, 0.24, 0.12), v(0, 0.2, -1.08), lens, Enum.Material.Glass, { transparency = 0.1 }),
+		p("Head", v(1.08, 0.12, 1.08), v(0, 0.2, 0.02), strap, FABRIC),
+	}
+end
+
+-- Over-ear cups on a headband; `mic` adds the boom mic.
+local function headset(color: Color3, cup: number, mic: boolean): { Piece }
+	local list: { Piece } = {
+		p("Head", v(0.16, cup, cup), v(-1.08, 0.05, 0.05), color, PLASTIC),
+		p("Head", v(0.16, cup, cup), v(1.08, 0.05, 0.05), color, PLASTIC),
+		p("Head", v(1.18, 0.06, 0.12), v(0, 0.98, 0.05), color, PLASTIC),
+	}
+	if mic then
+		table.insert(
+			list,
+			p("Head", v(0.04, 0.04, 0.5), v(-1.02, -0.3, -0.6), BLACK, PLASTIC, { angle = v(0, -20, 0) })
+		)
+		table.insert(list, p("Head", v(0.08, 0.06, 0.08), v(-0.55, -0.42, -1.08), BLACK, PLASTIC))
+	end
+	return list
+end
+
+-- A band round the left upper arm.
+local function armband(color: Color3): { Piece }
+	return { p("LeftUpperArm", v(1.08, 0.22, 1.08), v(0, 0.2, 0), color, FABRIC) }
+end
+
+-- A sheathed blade or tool on the left hip, handle up. `length` is a
+-- fraction of the lower torso's height.
+local function sheath(color: Color3, length: number, head: Vector3?): { Piece }
+	local list: { Piece } = {
+		p("LowerTorso", v(0.1, length, 0.16), v(-1.08, -0.2 - length, -0.3), color, FABRIC),
+		p("LowerTorso", v(0.08, 0.3, 0.1), v(-1.08, 0.1, -0.3), BLACK, PLASTIC), -- handle
+	}
+	if head ~= nil then
+		-- Axe or hatchet head at the top of the haft.
+		table.insert(list, p("LowerTorso", head, v(-1.08, 0.52, -0.55), STEEL, METAL))
+	end
+	return list
+end
+
+local AMBER = Color3.fromRGB(196, 140, 52)
+local CLEAR = Color3.fromRGB(200, 210, 214)
+local GOLD = Color3.fromRGB(176, 150, 92)
+
 local COSMETIC: { [string]: { Piece } } = {
 	-- Face covers.
-	balaclava = {
-		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), BLACK, FABRIC),
-		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), BLACK, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), BLACK, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), BLACK, FABRIC),
-		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), BLACK, FABRIC),
-		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), BLACK, FABRIC),
+	balaclava = balaclava(BLACK),
+	balaclava_olive = balaclava(OLIVE),
+	balaclava_tan = balaclava(TAN),
+	shemagh = shemagh(SAND),
+	shemagh_olive = shemagh(OLIVE),
+	halfmask = {
+		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), DARK, FABRIC),
+		p("Head", v(0.5, 0.2, 0.12), v(0, -0.45, -1.1), BLACK, PLASTIC), -- filter
 	},
-	shemagh = {
-		p("Head", v(1.06, 0.48, 1.06), v(0, -0.52, 0), SAND, FABRIC),
-		p("UpperTorso", v(0.62, 0.16, 0.7), v(0, 1.1, 0), SAND, FABRIC),
-		p("UpperTorso", v(0.3, 0.3, 0.06), v(0.1, 0.62, -1.12), SAND, FABRIC, { angle = v(0, 0, 18) }),
+	mask_steel = {
+		p("Head", v(0.98, 0.9, 0.12), v(0, -0.1, -1.12), STEEL, METAL),
+		p("Head", v(0.7, 0.06, 0.13), v(0, 0.22, -1.16), BLACK, METAL), -- eye slit
+		p("Head", v(0.04, 0.06, 1.0), v(-0.98, 0.3, 0), STRAP, FABRIC),
+		p("Head", v(0.04, 0.06, 1.0), v(0.98, 0.3, 0), STRAP, FABRIC),
+	},
+	mask_ballistic = {
+		p("Head", v(1.02, 0.92, 0.16), v(0, -0.1, -1.12), DARK, PLASTIC),
+		p("Head", v(0.3, 0.1, 0.17), v(-0.3, 0.22, -1.16), LENS, Enum.Material.Glass, { transparency = 0.2 }),
+		p("Head", v(0.3, 0.1, 0.17), v(0.3, 0.22, -1.16), LENS, Enum.Material.Glass, { transparency = 0.2 }),
+		p("Head", v(0.04, 0.06, 1.0), v(-0.98, 0.3, 0), BLACK, FABRIC),
+		p("Head", v(0.04, 0.06, 1.0), v(0.98, 0.3, 0), BLACK, FABRIC),
 	},
 	-- Eyewear.
-	glasses = {
-		p("Head", v(0.78, 0.13, 0.06), v(0, 0.2, -1.06), LENS, Enum.Material.Glass, { transparency = 0.15 }),
-		p("Head", v(0.04, 0.06, 0.9), v(-0.86, 0.24, -0.15), BLACK, PLASTIC),
-		p("Head", v(0.04, 0.06, 0.9), v(0.86, 0.24, -0.15), BLACK, PLASTIC),
+	glasses = glasses(LENS, BLACK, 0.15),
+	glasses_clear = glasses(CLEAR, BLACK, 0.7),
+	glasses_amber = glasses(AMBER, BLACK, 0.35),
+	glasses_pilot = glasses(LENS, GOLD, 0.2),
+	goggles = goggles(LENS, BLACK),
+	goggles_tan = goggles(AMBER, TAN),
+	-- Headsets: an earpiece, passive muffs, slim electronic cups, comms with a boom mic.
+	headset_earbud = {
+		p("Head", v(0.08, 0.12, 0.12), v(-1.04, 0.1, 0), BLACK, PLASTIC),
+		p("Head", v(0.03, 0.4, 0.03), v(-1.02, -0.4, 0.2), BLACK, PLASTIC), -- coiled lead
 	},
-	goggles = {
-		p("Head", v(0.86, 0.24, 0.12), v(0, 0.2, -1.08), LENS, Enum.Material.Glass, { transparency = 0.1 }),
-		p("Head", v(1.08, 0.12, 1.08), v(0, 0.2, 0.02), BLACK, FABRIC),
-	},
-	-- Comms headset with a boom mic.
-	headset_comms = {
-		p("Head", v(0.16, 0.42, 0.42), v(-1.08, 0.05, 0.05), BLACK, PLASTIC),
-		p("Head", v(0.16, 0.42, 0.42), v(1.08, 0.05, 0.05), BLACK, PLASTIC),
-		p("Head", v(1.18, 0.06, 0.12), v(0, 0.98, 0.05), BLACK, PLASTIC),
-		p("Head", v(0.04, 0.04, 0.5), v(-1.02, -0.3, -0.6), BLACK, PLASTIC, { angle = v(0, -20, 0) }),
-		p("Head", v(0.08, 0.06, 0.08), v(-0.55, -0.42, -1.08), BLACK, PLASTIC),
-	},
+	headset_earpro = headset(OLIVE, 0.48, false),
+	headset_slim = headset(BLACK, 0.36, false),
+	headset_comms = headset(BLACK, 0.42, true),
+	headset_comms_tan = headset(TAN, 0.42, true),
+	headset_comms_olive = headset(RANGER, 0.44, true),
+	-- Armbands.
+	armband_red = armband(Color3.fromRGB(168, 44, 40)),
+	armband_blue = armband(Color3.fromRGB(44, 78, 156)),
+	armband_yellow = armband(Color3.fromRGB(196, 164, 40)),
+	armband_white = armband(Color3.fromRGB(220, 220, 214)),
+	-- Melee on the hip.
+	melee_folder = { p("LowerTorso", v(0.08, 0.3, 0.14), v(-1.06, -0.1, -0.3), BLACK, FABRIC) },
+	melee_knife = sheath(COYOTE, 0.5, nil),
+	melee_machete = sheath(DARK, 1.1, nil),
+	melee_hatchet = sheath(STRAP, 0.7, v(0.08, 0.22, 0.5)),
+	melee_axe = sheath(BLACK, 0.9, v(0.08, 0.26, 0.6)),
 	-- Helmet add-ons.
 	nvg_shroud = {
 		p("Head", v(0.24, 0.16, 0.08), v(0, 0.78, -1.22), DARK, METAL),
@@ -524,10 +634,114 @@ local MOUNTED: { [string]: boolean } = {
 local OVER_VEST = 0.18
 
 local SLOTS = { "armor", "rig", "helmet", "backpack" }
-local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "helmetAddon", "kneepads" }
+local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "armband", "melee", "helmetAddon", "kneepads" }
+
+-- The art Model for an item (or preset look) id, or nil when it has none.
+function GearLook.art(id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local gear = assets and assets:FindFirstChild("Gear")
+	local art = gear and gear:FindFirstChild(GearArt.artId(id))
+	if art ~= nil and art:IsA("Model") then
+		return art
+	end
+	return nil
+end
+
+type ArtPiece = { mesh: BasePart, part: string }
+local artCache: { [Model]: { ArtPiece } } = {}
+
+-- The art's meshes with the R15 part each attaches to (imports can nest).
+local function artPieces(art: Model): { ArtPiece }
+	local cached = artCache[art]
+	if cached ~= nil then
+		return cached
+	end
+	local swap = art:GetAttribute("SwapSides") == true
+	local list: { ArtPiece } = {}
+	for _, d in art:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		local attach = d:GetAttribute("Attach")
+		local name = d.Name
+		local attachName: string? = if typeof(attach) == "string" then attach else nil
+		if swap then
+			name = GearArt.swapSide(name)
+			attachName = if attachName ~= nil then GearArt.swapSide(attachName) else nil
+		end
+		local part = GearArt.attachPart(name, attachName)
+		if part ~= nil then
+			table.insert(list, { mesh = d, part = part })
+		end
+	end
+	artCache[art] = list
+	return list
+end
+
+local TURN = CFrame.Angles(0, math.pi, 0)
+
+local function cosmetic(part: BasePart)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = true
+end
+
+-- Weld a copy of every art mesh onto its body part, scaled to that part.
+-- Torso meshes move out by `shift` studs (front forward, back backward) to
+-- sit over armor. Returns how far the art reaches out of the upper torso.
+local function placeArt(
+	model: Model,
+	folder: Folder,
+	slot: string,
+	id: string,
+	art: Model,
+	shift: number
+): number
+	local turned = art:GetAttribute("Turn180") == true
+	local depth = 0
+	for _, piece in artPieces(art) do
+		local body = model:FindFirstChild(piece.part)
+		if body == nil or not body:IsA("BasePart") then
+			continue
+		end
+		local k = GearArt.scale(piece.part, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
+		local kv = Vector3.new(k.x, k.y, k.z)
+		local copy = piece.mesh:Clone()
+		for _, child in copy:GetChildren() do
+			if child:IsA("BasePart") then
+				child:Destroy() -- nested meshes are placed on their own
+			end
+		end
+		copy.Name = `{slot}_{id}_{piece.mesh.Name}`
+		copy.Size = copy.Size * kv
+		copy.PivotOffset = CFrame.new(copy.PivotOffset.Position * kv) * copy.PivotOffset.Rotation
+		if turned then
+			copy.PivotOffset = copy.PivotOffset * TURN:Inverse()
+		end
+		cosmetic(copy)
+		-- The mesh centre relative to the body part once pivoted onto it.
+		local centre = copy.PivotOffset:Inverse().Position
+		local dz = 0
+		if piece.part == "UpperTorso" then
+			dz = GearArt.shiftZ(centre.Z, shift)
+			depth = math.max(depth, GearArt.depthOut(centre.Z + dz, copy.Size.Z, body.Size.Z / 2))
+		end
+		copy:PivotTo(body.CFrame * CFrame.new(0, 0, dz))
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = body
+		weld.Part1 = copy
+		weld.Parent = copy
+		copy.Parent = folder
+	end
+	return depth
+end
 
 -- Put the gear for `loadout` (item ids per slot) on `model`, replacing any
--- gear put on before. Unknown item ids show nothing.
+-- gear put on before. Items with imported art show it; the rest show their
+-- block stand-in. Unknown ids show nothing.
 function GearLook.apply(model: Model, loadout: Loadout)
 	local old = model:FindFirstChild("Gear")
 	if old ~= nil then
@@ -535,18 +749,32 @@ function GearLook.apply(model: Model, loadout: Loadout)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Gear"
-	local hasVest = loadout.armor ~= nil and LOOKS[loadout.armor] ~= nil
+	local hasVest = loadout.armor ~= nil
+		and (LOOKS[loadout.armor] ~= nil or GearLook.art(loadout.armor) ~= nil)
+	-- How far worn layers reach out of the upper torso so far (studs); rigs
+	-- and packs with art move out over it.
+	local depth = 0
 	local slots: { string } = table.clone(SLOTS)
 	for _, slot in COSMETIC_SLOTS do
 		table.insert(slots, slot)
 	end
 	for _, slot in slots do
 		local id = (loadout :: any)[slot] :: string?
-		local look = if id then (LOOKS[id] or COSMETIC[id]) else nil
+		if id == nil then
+			continue
+		end
 		-- Helmet add-ons need a helmet with a mount.
 		if slot == "helmetAddon" and not (loadout.helmet ~= nil and MOUNTED[loadout.helmet]) then
-			look = nil
+			continue
 		end
+		local art = GearLook.art(id)
+		if art ~= nil then
+			local layered = slot == "rig" or slot == "backpack"
+			local shift = if layered and depth > 0 then GearArt.layerShift(depth) else 0
+			depth = math.max(depth, placeArt(model, folder, slot, id, art, shift))
+			continue
+		end
+		local look = LOOKS[id] or COSMETIC[id]
 		if look == nil then
 			continue
 		end
@@ -567,15 +795,14 @@ function GearLook.apply(model: Model, loadout: Loadout)
 			part.Color = piece.color
 			part.Material = piece.material or FABRIC
 			part.Transparency = piece.transparency or 0
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			part.Massless = true
-			part.CastShadow = true
+			cosmetic(part)
 			local angle = piece.angle or Vector3.zero
 			part.CFrame = anchor.CFrame
 				* CFrame.new(offset * half)
 				* CFrame.Angles(math.rad(angle.X), math.rad(angle.Y), math.rad(angle.Z))
+			if piece.at == "UpperTorso" and (slot == "armor" or slot == "rig") then
+				depth = math.max(depth, GearArt.depthOut(offset.Z * half.Z, part.Size.Z, half.Z))
+			end
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = anchor
 			weld.Part1 = part
