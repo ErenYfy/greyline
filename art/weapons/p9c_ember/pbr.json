@@ -1,0 +1,68 @@
+{
+  "Magazine": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Grip_Poly": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Guard_Poly": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Hardware": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "Slide": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/Ember_BaseColor.png",
+    "Normal": "textures_pbr/Ember_Normal.png",
+    "Roughness": "textures_pbr/Ember_Roughness.png",
+    "Metalness": "textures_pbr/Ember_Metalness.png"
+  }
+}

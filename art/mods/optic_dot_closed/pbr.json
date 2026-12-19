@@ -1,0 +1,14 @@
+{
+  "Optic": {
+    "BaseColor": "textures_pbr/optic_dot_closed_BaseColor.png",
+    "Normal": "textures_pbr/optic_dot_closed_Normal.png",
+    "Roughness": "textures_pbr/optic_dot_closed_Roughness.png",
+    "Metalness": "textures_pbr/optic_dot_closed_Metalness.png"
+  },
+  "Lens": {
+    "BaseColor": "textures_pbr/optic_dot_closed_BaseColor.png",
+    "Normal": "textures_pbr/optic_dot_closed_Normal.png",
+    "Roughness": "textures_pbr/optic_dot_closed_Roughness.png",
+    "Metalness": "textures_pbr/optic_dot_closed_Metalness.png"
+  }
+}

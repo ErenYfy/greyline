@@ -1,0 +1,8 @@
+{
+  "Barrel": {
+    "BaseColor": "textures_pbr/barrel_p9c_thread_BaseColor.png",
+    "Normal": "textures_pbr/barrel_p9c_thread_Normal.png",
+    "Roughness": "textures_pbr/barrel_p9c_thread_Roughness.png",
+    "Metalness": "textures_pbr/barrel_p9c_thread_Metalness.png"
+  }
+}
