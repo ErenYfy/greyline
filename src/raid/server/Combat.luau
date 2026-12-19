@@ -36,6 +36,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Projectile) :: any
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponCondition = require(ReplicatedStorage.Shared.WeaponCondition)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
@@ -589,6 +590,14 @@ local function onFire(player: Player, rawOrigin: unknown, rawDirection: unknown,
 	end
 	-- Pulling the trigger stops loading shells; the shell in hand is not loaded.
 	cancelShellLoad(player, state)
+	-- A med, food or drink is in the hands (the gun is lowered): the trigger
+	-- pull cancels the use instead of firing.
+	if ItemUse.usingItem(player) then
+		if UseAnim.cancels("fire") then
+			ItemUse.cancel(player)
+		end
+		return
+	end
 	local origin = Validate.vector(rawOrigin, 5000)
 	local direction = Validate.vector(rawDirection, 1.1)
 	if origin == nil or direction == nil or direction.Magnitude < 0.9 then

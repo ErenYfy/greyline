@@ -18,6 +18,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Stance = require(ReplicatedStorage.Shared.Stance)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UseAnim = require(ReplicatedStorage.Shared.UseAnim)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local Weight = require(ReplicatedStorage.Shared.Weight)
 local Inventory = require(ServerScriptService.Common.Inventory)
@@ -485,7 +486,17 @@ function Movement.start()
 	Net.listen("Sprinting", RateLimiter.new(8, 12), function(player: Player, raw: unknown)
 		local wants = Validate.boolean(raw)
 		if wants ~= nil then
-			getEntry(player).wantsSprint = wants
+			local entry = getEntry(player)
+			-- Starting to sprint puts away the med, food or drink in hand.
+			if
+				wants
+				and not entry.wantsSprint
+				and ItemUse.usingItem(player)
+				and UseAnim.cancels("sprint")
+			then
+				ItemUse.cancel(player)
+			end
+			entry.wantsSprint = wants
 		end
 	end)
 	-- Lean is held on a key: allow quick taps.
