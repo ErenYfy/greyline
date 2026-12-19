@@ -163,11 +163,14 @@ local defs: { ItemDef } = {
 
 local byId: { [string]: ItemDef } = {}
 for _, def in defs do
-	assert(byId[def.id] == nil, `duplicate item id {def.id}`)
+	local id = def.id
+	if byId[id] ~= nil then
+		error(`duplicate item id {id}`)
+	end
 	assert(def.width >= 1 and def.height >= 1, `bad size for {def.id}`)
 	assert(def.maxStack >= 1, `bad maxStack for {def.id}`)
 	table.freeze(def)
-	byId[def.id] = def
+	byId[id] = def
 end
 
 local Items = {}
