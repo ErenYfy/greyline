@@ -1,6 +1,8 @@
 # Varrow LPV-2
 
-Class 3 carrier, base dye #A08C68. Rebuild from the repository root in PowerShell.
+Class 3 carrier, base dye #A08C68. Front and back panels 480 mm (85.7% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+
+Rebuild from the repository root in PowerShell.
 
 ~~~powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/carrier_lpv2/build_carrier_lpv2.py
@@ -8,8 +10,8 @@ Class 3 carrier, base dye #A08C68. Rebuild from the repository root in PowerShel
 
 | Mesh | Triangles |
 |---|---:|
-| UpperTorso_Front | 3892 |
-| UpperTorso_Back | 904 |
+| UpperTorso_Front | 3936 |
+| UpperTorso_Back | 1020 |
 | UpperTorso_Harness | 2280 |
-| UpperTorso_Cummerbund | 1504 |
-| Total | 8580 |
+| UpperTorso_Cummerbund | 1616 |
+| Total | 8852 |
