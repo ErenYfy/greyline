@@ -18,6 +18,13 @@ export type WeaponStats = {
 	recoil: number, -- camera kick per shot, degrees
 	reloadTime: number, -- seconds to swap magazines
 	chamberTime: number, -- extra seconds to chamber a round when the chamber is empty
+	-- Shotguns: degrees of cone the pellets of one shell spread over (on top of `spread`).
+	pelletSpread: number?,
+	-- Pump and bolt actions: seconds to cycle the action between shots.
+	pumpTime: number?,
+	-- Fixed internal magazine (tube): it can't be removed, so reloading loads
+	-- loose rounds one at a time, `reloadTime` seconds each.
+	internalMag: boolean?,
 }
 
 local list: { WeaponStats } = {
@@ -46,6 +53,23 @@ local list: { WeaponStats } = {
 		recoil = 1.1,
 		reloadTime = 2.4,
 		chamberTime = 0.5,
+	},
+	{
+		-- Pump shotgun with a fixed 6-shell tube (mag_m12_tube, never removed).
+		itemId = "m12_harrow",
+		caliber = "12ga",
+		defaultMag = "mag_m12_tube",
+		rpm = 70,
+		fireMode = "semi",
+		range = 260,
+		spread = 2.6,
+		adsSpread = 0.7,
+		recoil = 4.2,
+		reloadTime = 0.45,
+		chamberTime = 0.6,
+		pelletSpread = 3.2,
+		pumpTime = 0.6,
+		internalMag = true,
 	},
 }
 
@@ -86,7 +110,7 @@ function Weapons.all(): { WeaponStats }
 end
 
 function Weapons.secondsPerShot(stats: WeaponStats): number
-	return 60 / stats.rpm
+	return math.max(60 / stats.rpm, stats.pumpTime or 0)
 end
 
 return table.freeze(Weapons)
