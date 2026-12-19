@@ -14,6 +14,8 @@
 -- Handling: fractions add up before they are applied (two parts with recoil =
 -- -0.1 give 20% less recoil). Loudness multiplies. Ergonomics points add and
 -- clamp to 0-100. The main optic sets magnification, reticle and ADS FOV.
+-- The inserted magazine adds its `magErgonomics`; a weapon's own `loudness`
+-- (integral suppressor) is the base the parts multiply.
 
 local Items = require("./Items")
 local Types = require("./Types")
@@ -510,8 +512,14 @@ function WeaponMods.aggregate(weapon: ItemInstance): Handling
 	assert(stats ~= nil, `unknown weapon {weaponId}`)
 	local weaponDef = Items.get(weaponId)
 	local recoil, ergonomics, adsTime, velocity, spread = 0, 0, 0, 0, 0
-	local loudness = 1
+	-- Integral suppressors set the base; parts multiply on top.
+	local loudness = stats.loudness or 1
 	local weight = if weaponDef then weaponDef.weight else 0
+	-- An inserted magazine changes handling (big drums are clumsy).
+	local magDef = if weapon.mag ~= nil then Items.get(weapon.mag.defId) else nil
+	if magDef ~= nil then
+		ergonomics += magDef.magErgonomics or 0
+	end
 	local light, laser = false, false
 	local mainOptic: ModDef? = nil
 	local backupOptic: ModDef? = nil

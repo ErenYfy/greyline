@@ -4,6 +4,7 @@
 
 local Items = require("./Items")
 local Types = require("./Types")
+local Weapons = require("./Weapons")
 
 type ItemInstance = Types.ItemInstance
 
@@ -87,14 +88,19 @@ function Magazine.approx(mag: ItemInstance): Approx
 	return Magazine.approxOf(Magazine.count(mag), Magazine.capacity(mag))
 end
 
--- Whether a magazine kind fits a weapon kind (same caliber).
+-- Whether a magazine kind fits a weapon kind: same caliber, and the weapon
+-- takes the magazine's well (Weapons.luau `magWells`).
 function Magazine.compatible(weaponDefId: string, magDefId: string): boolean
 	local weapon = Items.get(weaponDefId)
 	local mag = Items.get(magDefId)
+	local stats = Weapons.get(weaponDefId)
 	if weapon == nil or mag == nil or weapon.category ~= "Weapon" or mag.category ~= "Magazine" then
 		return false
 	end
-	return weapon.caliber ~= nil and weapon.caliber == mag.caliber
+	if weapon.caliber == nil or weapon.caliber ~= mag.caliber or stats == nil or mag.magWell == nil then
+		return false
+	end
+	return table.find(stats.magWells, mag.magWell) ~= nil
 end
 
 return table.freeze(Magazine)
