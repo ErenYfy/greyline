@@ -125,7 +125,7 @@ function Audio.play3d(key: string, position: Vector3, options: PlayOptions?)
 	local function go()
 		local att = Instance.new("Attachment")
 		att.Name = "Sfx"
-		att.WorldPosition = position
+		att.Position = position -- Terrain sits at the origin
 		local sound = Instance.new("Sound")
 		configure(sound, entry, options)
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered

@@ -275,7 +275,7 @@ local MAX_HOLES = 80
 
 local function burst(position: Vector3, normal: Vector3, color: Color3, sparks: boolean, count: number)
 	local att = Instance.new("Attachment")
-	att.WorldCFrame = CFrame.lookAt(position, position + normal) * CFrame.Angles(-math.pi / 2, 0, 0)
+	att.CFrame = CFrame.lookAt(position, position + normal) * CFrame.Angles(-math.pi / 2, 0, 0)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Enabled = false
 	emitter.Color = ColorSequence.new(color)
