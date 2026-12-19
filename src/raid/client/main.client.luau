@@ -50,6 +50,8 @@ local lastQuickTime = 0
 local actionKey: string? = nil
 local healthFraction = 1
 
+UserInputService.MouseIconEnabled = false
+
 local function setInventoryOpen(open: boolean)
 	if finished then
 		open = false
@@ -153,6 +155,7 @@ Net.on("RaidResult", function(result)
 	WeaponController.destroy()
 	StatusHud.clear()
 	ScreenEffects.destroy()
+	UserInputService.MouseIconEnabled = true
 	Hud.showResult(result.result, result.detail, function()
 		Net.request("ReturnToHideout")
 	end)

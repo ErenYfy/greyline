@@ -56,9 +56,14 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 	forward = forward.Unit
 	local up = Vector3.yAxis
 	local right = forward:Cross(up)
+	-- Sideways, measure from the barrel's centre line rather than the box
+	-- centre: the box is lopsided (charging handle, ejection port) and the
+	-- import may mirror it, which put the sights a hair off the screen centre.
+	local centreLine = box.Position + right * (front.Position - box.Position):Dot(right)
 	local function at(point: WeaponArt.Vec): Vector3
-		local f, u, r = WeaponArt.offset(rig, point)
-		return box.Position + forward * f + up * u + right * r
+		local f, u = WeaponArt.offset(rig, point)
+		local r = -point[2] * WeaponArt.STUDS_PER_METRE
+		return centreLine + forward * f + up * u + right * r
 	end
 	local function frame(point: WeaponArt.Vec): CFrame
 		local p = at(point)
