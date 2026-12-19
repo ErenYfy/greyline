@@ -20,8 +20,8 @@ export type Viewmodel = {
 	hip: CFrame,
 	-- Camera-space pose of the handle when aiming (sight on the screen centre).
 	ads: CFrame,
-	-- `zoom` (>= 1): camera-space distances are multiplied by it, so the gun
-	-- keeps its on-screen size while the camera FOV narrows for a scope.
+	-- `zoom` (>= 1): the gun slides out along the line to its sight by this
+	-- factor, so the sight keeps its on-screen size while the FOV narrows.
 	render: (self: Viewmodel, camera: CFrame, handle: CFrame, visible: boolean, zoom: number?) -> (),
 	muzzle: (self: Viewmodel) -> CFrame,
 	cycle: (self: Viewmodel, kind: MoveKind, seconds: number) -> (),
@@ -446,8 +446,11 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		visible: boolean,
 		zoom: number?
 	)
+		-- Under a narrowed FOV, slide the whole gun out along the line to its
+		-- sight by the zoom factor: the sight keeps its size on screen.
 		local k = zoom or 1
-		local handle = camera * (CFrame.new(handleLocal.Position * k) * handleLocal.Rotation)
+		local push = (handleLocal * aimOffset).Position * (k - 1)
+		local handle = camera * (CFrame.new(push) * handleLocal)
 		local now = os.clock()
 		local moveAmount: { [MoveKind]: number } = {}
 		for kind, c in cycles do
@@ -477,8 +480,8 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			else GunModel.pointCFrame(frames, gun.leftGrip)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
-		local ru, rl, re = solveArm(camera * (SHOULDER_R * k), right.Position, poleR)
-		local lu, ll, le = solveArm(camera * (SHOULDER_L * k), left.Position, poleL)
+		local ru, rl, re = solveArm(camera * (SHOULDER_R + push), right.Position, poleR)
+		local lu, ll, le = solveArm(camera * (SHOULDER_L + push), left.Position, poleL)
 		-- The hand continues the forearm, its back facing up and out.
 		local up = camera.UpVector
 		local segments = {
