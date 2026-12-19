@@ -107,8 +107,11 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 
 -- Arms: shoulders in camera space, bone lengths in studs.
 -- The support arm comes in from the bottom-left corner along the handguard.
-local SHOULDER_R = Vector3.new(0.75, -1.2, 0.4)
-local SHOULDER_L = Vector3.new(-0.7, -1.25, 0.25)
+-- The support shoulder sits low and wide so the forearm comes in diagonally
+-- from the bottom-left and the hand on the handguard stays in view (a
+-- shoulder straight behind the hand hides it behind its own forearm).
+local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
+local SHOULDER_L = Vector3.new(-1.1, -1.4, -0.3)
 local UPPER = 0.95
 local LOWER = 0.9
 -- Hand frames relative to the grip points (handle-aligned: -Z towards the
