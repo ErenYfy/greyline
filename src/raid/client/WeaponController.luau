@@ -13,12 +13,15 @@ local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local player = Players.LocalPlayer
 
+-- Server payload. magCount is exact but only used for fire prediction; the
+-- player only ever sees approximate text (CheckWeapon).
 export type WeaponState = {
 	equipped: string?,
 	itemId: string?,
-	loaded: number,
-	magSize: number,
-	reserve: number,
+	magDefId: string?,
+	chambered: boolean,
+	magCount: number?,
+	magCapacity: number,
 	reloading: boolean,
 }
 
@@ -27,8 +30,15 @@ local WeaponController = {}
 local HIP_FOV = 74
 local ADS_FOV = { ar556_sentry = 52, p9_warden = 62 } :: { [string]: number }
 
-local state: WeaponState =
-	{ equipped = nil, itemId = nil, loaded = 0, magSize = 0, reserve = 0, reloading = false }
+local state: WeaponState = {
+	equipped = nil,
+	itemId = nil,
+	magDefId = nil,
+	chambered = false,
+	magCount = nil,
+	magCapacity = 0,
+	reloading = false,
+}
 local enabled = true
 local aiming = false
 local triggerHeld = false
@@ -36,6 +46,8 @@ local lastShot = 0
 local recoilPitch = 0 -- degrees still to apply
 local swayOffset = Vector2.zero
 local aimBlend = 0
+local swayMultiplier = 1 -- from injuries (arms, pain); set from HealthState
+local lastShake = Vector2.zero -- degrees of injury shake applied so far
 
 local viewmodel: Model? = nil
 local function buildViewmodel(itemId: string?)
@@ -135,7 +147,7 @@ end
 local function fire()
 	local s = stats()
 	local camera = Workspace.CurrentCamera
-	if s == nil or camera == nil or state.reloading or state.loaded <= 0 or not enabled then
+	if s == nil or camera == nil or state.reloading or not state.chambered or not enabled then
 		return
 	end
 	local now = os.clock()
@@ -143,7 +155,14 @@ local function fire()
 		return
 	end
 	lastShot = now
-	state.loaded -= 1 -- predicted; the server's WeaponState corrects it
+	-- Predicted: the next round comes up from the mag if there is one. The
+	-- server's WeaponState corrects this either way.
+	local count = state.magCount
+	if count ~= nil and count > 0 then
+		state.magCount = count - 1
+	elseif count ~= nil then
+		state.chambered = false
+	end
 
 	local spreadDeg = s.spread + (s.adsSpread - s.spread) * aimBlend
 	local rng = Random.new()
@@ -178,6 +197,11 @@ end
 
 function WeaponController.getState(): WeaponState
 	return state
+end
+
+-- Injury sway factor (1 = healthy). Scales mouse sway and adds aim shake.
+function WeaponController.setSwayMultiplier(m: number)
+	swayMultiplier = math.clamp(m, 1, 4)
 end
 
 function WeaponController.setEnabled(on: boolean)
@@ -255,6 +279,23 @@ function WeaponController.start()
 		camera.FieldOfView = HIP_FOV + (adsFov - HIP_FOV) * aimBlend
 		UserInputService.MouseDeltaSensitivity = 1 - 0.35 * aimBlend
 
+		-- Injured arms or pain make the aim drift. Low-frequency noise so it reads
+		-- as unsteady hands, stronger when aiming down sights.
+		-- The camera script builds on the current view, so only the change in
+		-- shake since last frame is applied (the drift never accumulates).
+		local injury = swayMultiplier - 1
+		local shake = Vector2.zero
+		if injury > 0.01 and enabled then
+			local t = os.clock()
+			local amount = injury * (0.35 + 0.65 * aimBlend) * 0.35
+			shake = Vector2.new(math.noise(t * 0.7, 3.1) * amount, math.noise(t * 0.6, 7.7) * amount)
+		end
+		local shakeDelta = shake - lastShake
+		lastShake = shake
+		if shakeDelta.Magnitude > 1e-5 then
+			camera.CFrame *= CFrame.Angles(math.rad(shakeDelta.X), math.rad(shakeDelta.Y), 0)
+		end
+
 		-- Recoil kicks the view up and settles back to where you aimed.
 		if recoilPitch > 0.01 then
 			recoilPitch -= recoilPitch * math.min(1, dt * 9)
@@ -273,7 +314,9 @@ function WeaponController.start()
 		if vm then
 			local delta = UserInputService:GetMouseDelta()
 			swayOffset = swayOffset:Lerp(
-				Vector2.new(math.clamp(delta.X, -40, 40), math.clamp(delta.Y, -40, 40)) * 0.0025,
+				Vector2.new(math.clamp(delta.X, -40, 40), math.clamp(delta.Y, -40, 40))
+					* 0.0025
+					* swayMultiplier,
 				math.min(1, dt * 10)
 			)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
