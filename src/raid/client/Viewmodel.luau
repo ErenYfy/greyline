@@ -125,7 +125,7 @@ local LOWER = 0.9
 -- muzzle, +Y up) are where the middle of that end block sits.
 local HAND = 0.26
 local HAND_ON_GRIP = Vector3.new(0, -0.1, 0.04)
-local HAND_ON_HANDGUARD = Vector3.new(-0.05, 0.1, -0.2)
+local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
 local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.22, 0.05)
