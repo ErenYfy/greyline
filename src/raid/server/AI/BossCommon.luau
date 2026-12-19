@@ -87,7 +87,9 @@ function BossCommon.compound(): Rect
 		minX, minZ = math.max(minX, fence.x0 + 4), math.max(minZ, fence.y0 + 4)
 		maxX, maxZ = math.min(maxX, fence.x1 - 4), math.min(maxZ, fence.y1 - 4)
 	end
-	return { minX = minX - HALF, minZ = minZ - HALF, maxX = maxX - HALF, maxZ = maxZ - HALF }
+	local x0: number, z0: number, x1: number, z1: number =
+		minX :: number, minZ :: number, maxX :: number, maxZ :: number
+	return { minX = x0 - HALF, minZ = z0 - HALF, maxX = x1 - HALF, maxZ = z1 - HALF }
 end
 
 -- Gaps in the factory fence (see Greybox fence()): south main gate, east and west gates.
