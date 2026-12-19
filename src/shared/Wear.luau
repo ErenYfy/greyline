@@ -29,7 +29,7 @@ Wear.OPERATOR = table.freeze({
 		cuff = Color3.fromRGB(83, 76, 53),
 	}),
 	op_mtp_combat = table.freeze({
-		shirt = "rbxassetid://99367913601795",
+		shirt = "rbxassetid://106324336478708",
 		pants = "rbxassetid://106118322190247",
 		sleeve = "rbxassetid://126084939130119",
 		cuff = Color3.fromRGB(85, 78, 55),
