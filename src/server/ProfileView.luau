@@ -12,7 +12,10 @@ export type ContainerView = { id: string, title: string, grid: Types.GridState }
 export type InventoryView = {
 	marks: number,
 	level: number,
-	slots: { primary: Types.ItemInstance?, holster: Types.ItemInstance?, backpack: Types.ItemInstance? },
+	-- Keyed by equip slot name. Bags and rigs are sent without contents; their
+	-- grids come as the "backpack" and "rig" containers instead.
+	slots: { [string]: Types.ItemInstance },
+	quickSlots: { [string]: string },
 	containers: { ContainerView },
 }
 
@@ -33,24 +36,31 @@ function ProfileView.inventory(data: ProfileTemplate.ProfileData, ids: { string 
 			if pack ~= nil and pack.contents ~= nil then
 				table.insert(containers, { id = id, title = "BACKPACK", grid = pack.contents })
 			end
+		elseif id == "rig" then
+			local rig = data.loadout.rig
+			if rig ~= nil and rig.contents ~= nil then
+				table.insert(containers, { id = id, title = "CHEST RIG", grid = rig.contents })
+			end
+		end
+	end
+	local slots: { [string]: Types.ItemInstance } = {}
+	for _, slot in { "primary", "holster", "helmet", "armor", "rig", "backpack" } do
+		local item: Types.ItemInstance? = (data.loadout :: any)[slot]
+		if item ~= nil then
+			if item.contents ~= nil then
+				local copy = table.clone(item)
+				copy.contents = nil
+				slots[slot] = copy
+			else
+				slots[slot] = item
+			end
 		end
 	end
 	return {
 		marks = data.marks,
 		level = data.level,
-		slots = {
-			primary = data.loadout.primary,
-			holster = data.loadout.holster,
-			-- The bag's contents are sent as the "backpack" container instead.
-			backpack = if data.loadout.backpack
-				then {
-					uid = data.loadout.backpack.uid,
-					defId = data.loadout.backpack.defId,
-					stack = 1,
-					foundInRaid = data.loadout.backpack.foundInRaid,
-				}
-				else nil,
-		},
+		slots = slots,
+		quickSlots = data.loadout.quickSlots,
 		containers = containers,
 	}
 end

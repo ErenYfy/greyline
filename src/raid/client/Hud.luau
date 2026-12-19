@@ -175,30 +175,13 @@ function Hud.showInfo()
 	end)
 end
 
--- T or reload: describe the magazine instead of showing an exact count.
-function Hud.showMag(loaded: number, magSize: number, reserve: number?, reloading: boolean?)
-	local text: string
-	if reloading then
-		text = "Reloading..."
-	elseif magSize <= 0 then
-		text = "No weapon"
-	else
-		local f = loaded / magSize
-		text = if loaded == 0
-			then "Empty"
-			elseif f >= 0.95 then "Full"
-			elseif f >= 0.6 then "Nearly full"
-			elseif f >= 0.35 then "About half"
-			else "Nearly empty"
-		if reserve ~= nil then
-			text ..= if reserve > 0 then "  ·  spare rounds on you" else "  ·  no spare rounds"
-		end
-	end
+-- Short weapon line bottom-right (reloading, weapon check), fades out.
+function Hud.showWeaponText(text: string)
 	magText.Text = text
 	magText.TextTransparency = 0
 	TweenService:Create(
 		magText,
-		TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.8),
+		TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 2.4),
 		{ TextTransparency = 1 }
 	):Play()
 end

@@ -3,11 +3,16 @@
 local process = require("@lune/process")
 
 local specs = {
+	Ballistics = require("./Ballistics.spec"),
 	Grid = require("./Grid.spec"),
+	Health = require("./Health.spec"),
+	HitZones = require("./HitZones.spec"),
 	Items = require("./Items.spec"),
 	LootTables = require("./LootTables.spec"),
+	Magazine = require("./Magazine.spec"),
 	RateLimiter = require("./RateLimiter.spec"),
 	Validate = require("./Validate.spec"),
+	Weight = require("./Weight.spec"),
 }
 
 local passed, failed = 0, 0

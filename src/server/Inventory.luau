@@ -3,8 +3,8 @@
 -- inventory action ends up here, and every rule is checked here.
 --
 -- Container ids:
---   "stash", "pockets", "secure", "backpack" (the equipped backpack's grid)
---   "slot:primary", "slot:holster", "slot:backpack"
+--   "stash", "pockets", "secure", "backpack" / "rig" (the equipped bag's or rig's grid)
+--   "slot:primary", "slot:holster", "slot:backpack", "slot:helmet", "slot:armor", "slot:rig"
 --   "world:<id>" (crates and bodies in a raid; resolved by the caller)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,35 +34,27 @@ type Ref =
 
 local Inventory = {}
 
-local SLOTS: { [string]: Types.EquipSlot } = {
-	["slot:primary"] = "primary",
-	["slot:holster"] = "holster",
-	["slot:backpack"] = "backpack",
-}
+local SLOT_LIST: { Types.EquipSlot } = { "primary", "holster", "helmet", "armor", "rig", "backpack" }
+Inventory.SLOTS = table.freeze(table.clone(SLOT_LIST))
+
+local SLOTS: { [string]: Types.EquipSlot } = {}
+for _, slot in SLOT_LIST do
+	SLOTS[`slot:{slot}`] = slot
+end
 
 -- Grids that may hold a container item (one with its own contents).
 local CONTAINER_OK: { [string]: boolean } = { stash = true }
 
 local function getSlot(data: ProfileData, slot: Types.EquipSlot): ItemInstance?
-	if slot == "primary" then
-		return data.loadout.primary
-	elseif slot == "holster" then
-		return data.loadout.holster
-	end
-	return data.loadout.backpack
+	return (data.loadout :: any)[slot]
 end
 
 local function setSlot(data: ProfileData, slot: Types.EquipSlot, item: ItemInstance?)
-	if slot == "primary" then
-		data.loadout.primary = item
-	elseif slot == "holster" then
-		data.loadout.holster = item
-	else
-		data.loadout.backpack = item
-	end
+	(data.loadout :: any)[slot] = item
 end
 
 Inventory.getSlot = getSlot
+Inventory.setSlot = setSlot
 
 local function resolve(data: ProfileData, ctx: Context, id: string): Ref?
 	local slot = SLOTS[id]
@@ -91,12 +83,12 @@ local function resolve(data: ProfileData, ctx: Context, id: string): Ref?
 		return { kind = "grid", id = id, grid = data.loadout.pockets, isWorld = false }
 	elseif id == "secure" then
 		return { kind = "grid", id = id, grid = data.secure, isWorld = false }
-	elseif id == "backpack" then
-		local pack = data.loadout.backpack
-		if pack == nil or pack.contents == nil then
+	elseif id == "backpack" or id == "rig" then
+		local holder = if id == "backpack" then data.loadout.backpack else data.loadout.rig
+		if holder == nil or holder.contents == nil then
 			return nil
 		end
-		return { kind = "grid", id = id, grid = pack.contents, isWorld = false }
+		return { kind = "grid", id = id, grid = holder.contents, isWorld = false }
 	end
 	return nil
 end
@@ -104,6 +96,12 @@ end
 local function slotAccepts(slot: Types.EquipSlot, def: Types.ItemDef): boolean
 	if slot == "backpack" then
 		return def.category == "Backpack"
+	elseif slot == "rig" then
+		return def.category == "Rig"
+	elseif slot == "armor" then
+		return def.category == "Armor"
+	elseif slot == "helmet" then
+		return def.category == "Helmet"
 	end
 	return def.category == "Weapon" and def.slot == slot
 end
@@ -177,8 +175,8 @@ function Inventory.transfer(
 		end
 		return Grid.move(from.grid, uid, placement)
 	end
-	-- A bag cannot go inside itself.
-	if toId == "backpack" and fromId == "slot:backpack" then
+	-- A bag or rig cannot go inside itself.
+	if (toId == "backpack" and fromId == "slot:backpack") or (toId == "rig" and fromId == "slot:rig") then
 		return false
 	end
 	local item, oldPlacement = take(data, from, uid)
@@ -199,10 +197,26 @@ function Inventory.transfer(
 	return false
 end
 
+-- Grids the player carries on their body, in the order ammo and meds are taken from.
+function Inventory.carriedGrids(data: ProfileData): { { id: string, grid: GridState } }
+	local list = {}
+	local rig = data.loadout.rig
+	if rig ~= nil and rig.contents ~= nil then
+		table.insert(list, { id = "rig", grid = rig.contents })
+	end
+	table.insert(list, { id = "pockets", grid = data.loadout.pockets })
+	local pack = data.loadout.backpack
+	if pack ~= nil and pack.contents ~= nil then
+		table.insert(list, { id = "backpack", grid = pack.contents })
+	end
+	return list
+end
+
 -- Every item the player carries into a raid (not the secure container).
+-- Items inside the rig and backpack travel with those items.
 function Inventory.carried(data: ProfileData): { ItemInstance }
 	local list: { ItemInstance } = {}
-	for _, slot in { "primary", "holster", "backpack" } :: { Types.EquipSlot } do
+	for _, slot in SLOT_LIST do
 		local item = getSlot(data, slot)
 		if item ~= nil then
 			table.insert(list, item)
@@ -217,19 +231,64 @@ end
 -- Death: strip everything carried (secure container stays). Returns what was lost.
 function Inventory.stripCarried(data: ProfileData): { ItemInstance }
 	local lost = Inventory.carried(data)
-	data.loadout.primary = nil
-	data.loadout.holster = nil
-	data.loadout.backpack = nil
+	for _, slot in SLOT_LIST do
+		setSlot(data, slot, nil)
+	end
 	data.loadout.pockets.entries = {}
+	data.loadout.quickSlots = {}
 	return lost
 end
 
--- Total count of an item kind in pockets and backpack (where ammo is taken from).
+-- Finds an item by uid anywhere the player can reach without opening the stash:
+-- equipment slots, rig, pockets, backpack and secure container.
+-- Returns the item and its container id ("slot:<name>" for slots).
+function Inventory.findOnPlayer(data: ProfileData, uid: string): (ItemInstance?, string?)
+	for _, slot in SLOT_LIST do
+		local item = getSlot(data, slot)
+		if item ~= nil and item.uid == uid then
+			return item, `slot:{slot}`
+		end
+	end
+	for _, holder in Inventory.carriedGrids(data) do
+		local entry = holder.grid.entries[uid]
+		if entry ~= nil then
+			return entry.item, holder.id
+		end
+	end
+	local entry = data.secure.entries[uid]
+	if entry ~= nil then
+		return entry.item, "secure"
+	end
+	return nil, nil
+end
+
+-- Removes an item found by findOnPlayer. Returns true if it was there.
+function Inventory.removeFromPlayer(data: ProfileData, uid: string): boolean
+	for _, slot in SLOT_LIST do
+		local item = getSlot(data, slot)
+		if item ~= nil and item.uid == uid then
+			setSlot(data, slot, nil)
+			return true
+		end
+	end
+	for _, holder in Inventory.carriedGrids(data) do
+		if holder.grid.entries[uid] ~= nil then
+			Grid.remove(holder.grid, uid)
+			return true
+		end
+	end
+	if data.secure.entries[uid] ~= nil then
+		Grid.remove(data.secure, uid)
+		return true
+	end
+	return false
+end
+
+-- Total count of an item kind in rig, pockets and backpack (where loose ammo is taken from).
 local function ammoGrids(data: ProfileData): { GridState }
-	local grids = { data.loadout.pockets }
-	local pack = data.loadout.backpack
-	if pack ~= nil and pack.contents ~= nil then
-		table.insert(grids, pack.contents)
+	local grids = {}
+	for _, holder in Inventory.carriedGrids(data) do
+		table.insert(grids, holder.grid)
 	end
 	return grids
 end

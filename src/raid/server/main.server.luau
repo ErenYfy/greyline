@@ -9,19 +9,26 @@ local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Grid = require(ReplicatedStorage.Shared.Grid)
+local Health = require(ReplicatedStorage.Shared.Health)
+local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(ServerScriptService.Common.Inventory)
 local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
+local ItemUse = require(ServerScriptService.Common.ItemUse)
+local MagLoading = require(ServerScriptService.Common.MagLoading)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
 local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local Combat = require(script.Parent.Combat)
+local Movement = require(script.Parent.Movement)
+local RaidHealth = require(script.Parent.RaidHealth)
 local Extraction = require(script.Parent.Extraction)
 local Greybox = require(script.Parent.Greybox)
 local LootSpawner = require(script.Parent.LootSpawner)
 local RaidPlayers = require(script.Parent.RaidPlayers)
 local WorldContainers = require(script.Parent.WorldContainers)
 
-local IDS = { "pockets", "backpack", "secure" }
+local IDS = { "rig", "pockets", "backpack", "secure" }
 local ALLOWED = {
 	pockets = true,
 	backpack = true,
@@ -29,6 +36,10 @@ local ALLOWED = {
 	["slot:primary"] = true,
 	["slot:holster"] = true,
 	["slot:backpack"] = true,
+	["slot:helmet"] = true,
+	["slot:armor"] = true,
+	["slot:rig"] = true,
+	rig = true,
 }
 
 local rng = Random.new()
@@ -89,6 +100,8 @@ end
 local function onDied(player: Player, character: Model)
 	local state = RaidPlayers.get(player)
 	local data = PlayerData.get(player)
+	RaidHealth.remove(player)
+	ItemUse.cancel(player)
 	if state == nil or state.finished or data == nil then
 		return
 	end
@@ -123,6 +136,31 @@ local function spawnCharacter(player: Player)
 	state.alive = true
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.BreakJointsOnDeath = false
+	RaidHealth.init(player)
+	Movement.reset(player)
+	if RunService:IsStudio() and Config.Debug.StudioTestWounds then
+		-- Studio only: wound the player a few seconds in so meds and the HUD can be tested.
+		task.delay(4, function()
+			local health = RaidHealth.get(player)
+			if health == nil then
+				return
+			end
+			local now = os.clock()
+			local always = function()
+				return 0
+			end
+			local wound = { damage = 30, lightBleedChance = 1, heavyBleedChance = 0, fractureChance = 1 }
+			Health.applyHit(health, "leftArm", wound, now, always)
+			Health.applyHit(
+				health,
+				"rightLeg",
+				{ damage = 20, lightBleedChance = 0, heavyBleedChance = 1, fractureChance = 0 },
+				now,
+				always
+			)
+			RaidHealth.changed(player)
+		end)
+	end
 	humanoid.Died:Connect(function()
 		onDied(player, character)
 	end)
@@ -141,16 +179,42 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	if not RunService:IsStudio() or data.loadout.primary ~= nil then
 		return
 	end
-	local rifle = PlayerData.createItem(player, "ar556_sentry", 1, false)
-	rifle.loaded = 30
+	local function item(defId: string, stack: number?): Types.ItemInstance
+		return PlayerData.createItem(player, defId, stack, false)
+	end
+	local function loadedMag(defId: string, ammoId: string): Types.ItemInstance
+		local mag = item(defId)
+		Magazine.push(mag, ammoId, Magazine.capacity(mag))
+		return mag
+	end
+	local rifle = item("ar556_sentry")
+	rifle.mag = loadedMag("mag_ar_30", "ammo_556_fmj")
+	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
-	local pistol = PlayerData.createItem(player, "p9_warden", 1, false)
-	pistol.loaded = 15
+	local pistol = item("p9_warden")
+	pistol.mag = loadedMag("mag_p9_15", "ammo_9mm_fmj")
+	pistol.chambered = Magazine.pop(pistol.mag :: Types.ItemInstance)
 	data.loadout.holster = pistol
-	data.loadout.backpack = PlayerData.createItem(player, "daypack", 1, false)
-	Grid.autoPlace(data.loadout.pockets, PlayerData.createItem(player, "ammo_556_fmj", 60, false))
-	Grid.autoPlace(data.loadout.pockets, PlayerData.createItem(player, "ammo_9mm_fmj", 30, false))
-	Grid.autoPlace(data.loadout.pockets, PlayerData.createItem(player, "bandage", 1, false))
+	data.loadout.helmet = item("helmet_cap")
+	data.loadout.armor = item("vest_plate")
+	data.loadout.backpack = item("daypack")
+	local rig = item("rig_tactical")
+	data.loadout.rig = rig
+	local rigGrid = rig.contents :: Types.GridState
+	Grid.autoPlace(rigGrid, loadedMag("mag_ar_30", "ammo_556_ap"))
+	Grid.autoPlace(rigGrid, loadedMag("mag_ar_20", "ammo_556_sp"))
+	Grid.autoPlace(rigGrid, loadedMag("mag_p9_15", "ammo_9mm_hp"))
+	Grid.autoPlace(rigGrid, item("mag_ar_30")) -- empty, to try loading by hand
+	Grid.autoPlace(data.loadout.pockets, item("ammo_556_fmj", 60))
+	Grid.autoPlace(data.loadout.pockets, item("bandage"))
+	Grid.autoPlace(data.loadout.pockets, item("tourniquet"))
+	Grid.autoPlace(data.loadout.pockets, item("splint"))
+	local pack = data.loadout.backpack
+	if pack ~= nil and pack.contents ~= nil then
+		for _, id in { "medkit_field", "painkillers", "surgery_kit", "water_bottle", "energy_bar" } do
+			Grid.autoPlace(pack.contents, item(id))
+		end
+	end
 end
 
 PlayerData.onLoaded(function(player, data)
@@ -178,6 +242,29 @@ Combat.start(function(player)
 	pushInventory(player)
 end)
 
+RaidHealth.start({ onArmorChanged = pushInventory })
+ItemUse.start({
+	pushInventory = pushInventory,
+	getHealth = function(player)
+		local state = RaidPlayers.get(player)
+		if state == nil or not state.alive or state.finished then
+			return nil
+		end
+		return RaidHealth.get(player)
+	end,
+	onHealthChanged = RaidHealth.changed,
+	allowUse = true,
+})
+MagLoading.start({
+	ids = IDS,
+	pushInventory = pushInventory,
+	canAct = function(player)
+		local state = RaidPlayers.get(player)
+		return state ~= nil and state.alive and not state.finished
+	end,
+})
+Movement.start()
+
 InventoryRemotes.start({
 	ids = IDS,
 	context = function(player)
@@ -203,14 +290,24 @@ InventoryRemotes.start({
 	end,
 	quickTargets = function(player, fromId)
 		if string.sub(fromId, 1, 6) == "world:" then
-			return { "slot:primary", "slot:holster", "slot:backpack", "backpack", "pockets" }
+			return {
+				"slot:primary",
+				"slot:holster",
+				"slot:helmet",
+				"slot:armor",
+				"slot:rig",
+				"slot:backpack",
+				"rig",
+				"pockets",
+				"backpack",
+			}
 		end
 		-- Out of own gear: into the searched container if one is open, else between bags.
 		local open = WorldContainers.openId(player)
 		if open ~= nil then
 			return { `world:{open}` }
 		end
-		return { "backpack", "pockets" }
+		return { "rig", "pockets", "backpack" }
 	end,
 })
 
@@ -228,6 +325,8 @@ Net.handle("ReturnToHideout", RateLimiter.new(0.5, 2), function(player: Player)
 end)
 
 Extraction.start(built.extracts, rng, function(player, name)
+	RaidHealth.remove(player)
+	ItemUse.cancel(player)
 	local character = player.Character
 	finish(player, "extracted", name)
 	if character ~= nil then
@@ -235,6 +334,8 @@ Extraction.start(built.extracts, rng, function(player, name)
 	end
 	task.delay(4, returnToHideout, player)
 end, function(player)
+	RaidHealth.remove(player)
+	ItemUse.cancel(player)
 	local data = PlayerData.get(player)
 	if data ~= nil then
 		Inventory.stripCarried(data)

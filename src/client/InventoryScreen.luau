@@ -1,21 +1,32 @@
 --!strict
 -- Grid inventory screen used in the hideout (gear + stash) and in raids
--- (gear + searched container). It only draws and sends move requests; the
--- server decides and pushes back the new state.
+-- (health + gear + searched container). It only draws and sends requests;
+-- the server decides and pushes back the new state.
 --
--- Drag an item to move it, press R while dragging to rotate, double-click
--- to quick-move it to the other side.
+-- Drag an item to move it, press R while dragging to rotate, double-click to
+-- quick-move it to the other side. Right-click an item for Use / Unload /
+-- Bind / Inspect. Drag ammo onto a magazine to load it, drag a medical item
+-- onto a body part to apply it. Hover an item and press 4-9 to bind it to a
+-- quick slot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
+local BodyFigure = require(script.Parent.BodyFigure)
+local HealthView = require(script.Parent.HealthView)
+local ItemInfo = require(script.Parent.ItemInfo)
 local Theme = require(script.Parent.Theme)
+local Toast = require(script.Parent.Toast)
 
 local CELL = 46
 local DOUBLE_CLICK = 0.3
+local TOP = 100 -- columns start below the header row (clear of Roblox's top bar)
+local HEALTH_WIDTH = 220
+local SLOT_W, SLOT_H = 112, 64
 
 type GridState = Types.GridState
 type ItemInstance = Types.ItemInstance
@@ -24,11 +35,21 @@ export type ContainerView = { id: string, title: string, grid: GridState }
 export type InventoryView = {
 	marks: number,
 	level: number,
-	slots: { primary: ItemInstance?, holster: ItemInstance?, backpack: ItemInstance? },
+	slots: { [string]: ItemInstance },
+	quickSlots: { [string]: string }?,
 	containers: { ContainerView },
+}
+export type MovementView = {
+	walkSpeed: number,
+	sprintSpeed: number,
+	canSprint: boolean,
+	stamina: number,
+	weight: number,
+	weightLimit: number,
 }
 
 type DropTarget = { id: string, frame: GuiObject, isGrid: boolean }
+type TileRef = { item: ItemInstance, fromId: string, frame: GuiObject }
 
 type Drag = {
 	item: ItemInstance,
@@ -38,15 +59,39 @@ type Drag = {
 	grab: Vector2, -- mouse offset from the item's top-left, in pixels
 }
 
+type MenuEntry = { text: string, run: () -> () }
+
 export type InventoryScreen = {
 	root: Frame,
 	setInventory: (self: InventoryScreen, view: InventoryView) -> (),
 	setSide: (self: InventoryScreen, view: ContainerView?) -> (),
+	setHealth: (self: InventoryScreen, snap: HealthView.Snapshot?) -> (),
+	setMovement: (self: InventoryScreen, movement: MovementView?) -> (),
 	setVisible: (self: InventoryScreen, visible: boolean) -> (),
 	isVisible: (self: InventoryScreen) -> boolean,
 }
 
+local SLOTS: { { string } } = {
+	{ "primary", "PRIMARY" },
+	{ "holster", "HOLSTER" },
+	{ "helmet", "HELMET" },
+	{ "armor", "BODY ARMOR" },
+	{ "rig", "CHEST RIG" },
+	{ "backpack", "BACKPACK" },
+}
+
+local QUICK_KEYS: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.Four] = "4",
+	[Enum.KeyCode.Five] = "5",
+	[Enum.KeyCode.Six] = "6",
+	[Enum.KeyCode.Seven] = "7",
+	[Enum.KeyCode.Eight] = "8",
+	[Enum.KeyCode.Nine] = "9",
+}
+
 local InventoryScreen = {}
+
+InventoryScreen.QUICK_KEYS = QUICK_KEYS
 
 local function sizeOf(item: ItemInstance, rotated: boolean): (number, number)
 	local def = Items.get(item.defId)
@@ -59,14 +104,44 @@ local function sizeOf(item: ItemInstance, rotated: boolean): (number, number)
 	return def.width, def.height
 end
 
-local function tile(item: ItemInstance, w: number, h: number): TextButton
+-- Send a request without blocking input; show the server's refusal if any.
+local function request(name: string, ...: any)
+	local args = table.pack(...)
+	task.spawn(function()
+		local ok, message = Net.request(name, table.unpack(args, 1, args.n))
+		if ok ~= true and type(message) == "string" then
+			Toast.show(message, 4)
+		end
+	end)
+end
+
+local function bar(parent: Instance, y: number, fraction: number, color: Color3, z: number)
+	local back = Theme.make("Frame", {
+		Name = "Bar",
+		Position = UDim2.new(0, 3, 1, y),
+		Size = UDim2.new(1, -6, 0, 3),
+		BackgroundColor3 = Theme.Colors.Background,
+		BorderSizePixel = 0,
+		ZIndex = z,
+		Parent = parent,
+	})
+	Theme.make("Frame", {
+		Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = z,
+		Parent = back,
+	})
+end
+
+local function tile(item: ItemInstance, px: number, py: number, quickKey: string?): TextButton
 	local def = Items.get(item.defId)
 	local color = if def
 		then Theme.Category[def.category] or Theme.Colors.PanelLight
 		else Theme.Colors.PanelLight
 	local button = Theme.make("TextButton", {
 		Name = item.uid,
-		Size = UDim2.fromOffset(w * CELL - 2, h * CELL - 2),
+		Size = UDim2.fromOffset(px, py),
 		BackgroundColor3 = color,
 		AutoButtonColor = false,
 		Text = "",
@@ -81,17 +156,39 @@ local function tile(item: ItemInstance, w: number, h: number): TextButton
 		ZIndex = 4,
 		Parent = button,
 	})
+	local corner: string? = nil
 	if item.stack > 1 then
-		Theme.label(tostring(item.stack), 12, {
+		corner = tostring(item.stack)
+	else
+		local left, max = ItemInfo.resource(item)
+		if left ~= nil and max ~= nil and max > 1 then
+			corner = tostring(math.floor(left))
+		end
+	end
+	if corner ~= nil then
+		Theme.label(corner, 12, {
 			Size = UDim2.new(1, -6, 0, 14),
-			Position = UDim2.new(0, 4, 1, -16),
+			Position = UDim2.new(0, 4, 1, -17),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			FontFace = Theme.Mono,
 			ZIndex = 4,
 			Parent = button,
 		})
 	end
-	if item.foundInRaid then
+	if quickKey ~= nil then
+		local badge = Theme.label(quickKey, 11, {
+			Position = UDim2.new(0, 3, 1, -17),
+			Size = UDim2.fromOffset(13, 13),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Theme.Colors.Accent,
+			TextColor3 = Theme.Colors.Background,
+			FontFace = Theme.FontBold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 5,
+			Parent = button,
+		})
+		badge.Name = "QuickKey"
+	elseif item.foundInRaid then
 		Theme.make("Frame", {
 			Size = UDim2.fromOffset(6, 6),
 			Position = UDim2.new(0, 4, 1, -10),
@@ -100,6 +197,10 @@ local function tile(item: ItemInstance, w: number, h: number): TextButton
 			ZIndex = 4,
 			Parent = button,
 		})
+	end
+	local durLeft, durMax = ItemInfo.durability(item)
+	if durLeft ~= nil and durMax ~= nil and durMax > 0 then
+		bar(button, -5, durLeft / durMax, Theme.Colors.Text, 4)
 	end
 	if def then
 		button:SetAttribute("Tooltip", def.name)
@@ -129,6 +230,36 @@ local function panel(parent: Instance, title: string, order: number): Frame
 	return frame
 end
 
+local function statBar(parent: Instance, name: string, order: number): (TextLabel, Frame)
+	local row = Theme.make("Frame", {
+		Name = name,
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+		Parent = parent,
+	})
+	local text = Theme.label(string.upper(name), 11, {
+		Size = UDim2.new(1, 0, 0, 14),
+		TextColor3 = Theme.Colors.TextDim,
+		FontFace = Theme.Mono,
+		Parent = row,
+	})
+	local back = Theme.make("Frame", {
+		Position = UDim2.fromOffset(0, 17),
+		Size = UDim2.new(1, 0, 0, 4),
+		BackgroundColor3 = Theme.Colors.Cell,
+		BorderSizePixel = 0,
+		Parent = row,
+	})
+	local fill = Theme.make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Colors.Accent,
+		BorderSizePixel = 0,
+		Parent = back,
+	}) :: Frame
+	return text, fill
+end
+
 function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScreen
 	local root = Theme.make("Frame", {
 		Name = "Inventory",
@@ -148,11 +279,9 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		Parent = root,
 	})
 
-	local function column(name: string, x: UDim): ScrollingFrame
+	local function column(name: string): ScrollingFrame
 		local col = Theme.make("ScrollingFrame", {
 			Name = name,
-			Position = UDim2.new(x.Scale, x.Offset, 0, 90),
-			Size = UDim2.new(0.5, -60, 1, -130),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ScrollBarThickness = 4,
@@ -167,22 +296,33 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		)
 		return col
 	end
-	local left = column("Gear", UDim.new(0, 40))
-	local right = column("Side", UDim.new(0.5, 20))
+	local left = column("Gear")
+	local right = column("Side")
+	right.Position = UDim2.new(0.5, 16, 0, TOP)
+	right.Size = UDim2.new(0.5, -40, 1, -TOP - 90)
 
+	-- Header sits on the right half so the left side stays clear of Roblox's
+	-- top-left buttons.
 	local header = Theme.label("", 14, {
-		Position = UDim2.fromOffset(40, 40),
-		Size = UDim2.new(1, -80, 0, 24),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -24, 0, 66),
+		Size = UDim2.new(0.5, -24, 0, 22),
+		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Theme.Colors.TextDim,
+		FontFace = Theme.Mono,
 		Parent = root,
 	})
-	local hint =
-		Theme.label("Drag to move  ·  R while dragging to rotate  ·  Double-click to quick-move", 12, {
-			Position = UDim2.new(0, 40, 1, -32),
-			Size = UDim2.new(1, -80, 0, 16),
+	local hint = Theme.label(
+		"Drag to move  ·  R rotate  ·  Double-click quick-move  ·  Right-click actions  ·  Hover + 4-9 bind  ·  Drag ammo onto a mag to load",
+		12,
+		{
+			Position = UDim2.new(0, 24, 1, -32),
+			Size = UDim2.new(1, -300, 0, 16),
 			TextColor3 = Theme.Colors.TextDim,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			Parent = root,
-		})
+		}
+	)
 	hint.TextTransparency = 0.3
 	local tooltip = Theme.label("", 13, {
 		Size = UDim2.fromOffset(0, 22),
@@ -195,22 +335,441 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 	})
 	Theme.make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = tooltip })
 
+	-- Health column --------------------------------------------------------
+	local healthCol = Theme.make("Frame", {
+		Name = "Health",
+		Position = UDim2.fromOffset(24, TOP),
+		Size = UDim2.new(0, HEALTH_WIDTH, 1, -TOP - 60),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = root,
+	}) :: Frame
+	Theme.make("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Parent = healthCol,
+	})
+	local healthTitle = Theme.label("HEALTH", 13, {
+		Size = UDim2.new(1, 0, 0, 16),
+		FontFace = Theme.FontBold,
+		TextColor3 = Theme.Colors.TextDim,
+		LayoutOrder = 1,
+		Parent = healthCol,
+	})
+	healthTitle.RichText = true
+	local figure = BodyFigure.new(healthCol, 1, true)
+	figure.root.LayoutOrder = 2
+	local legend = Theme.label("", 11, {
+		Size = UDim2.new(1, 0, 0, 14),
+		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Theme.Colors.TextDim,
+		LayoutOrder = 3,
+		Parent = healthCol,
+	})
+	legend.Text =
+		'<font color="#963c32">b</font> light bleed  <font color="#d22824">B</font> heavy  <font color="#beb9aa">F</font> fracture  X lost'
+	local status = Theme.label("", 12, {
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+		RichText = true,
+		TextColor3 = Theme.Colors.TextDim,
+		LayoutOrder = 4,
+		Parent = healthCol,
+	})
+	local energyText, energyFill = statBar(healthCol, "Energy", 5)
+	local hydrationText, hydrationFill = statBar(healthCol, "Hydration", 6)
+	local weightText = Theme.label("", 11, {
+		Size = UDim2.new(1, 0, 0, 14),
+		FontFace = Theme.Mono,
+		TextColor3 = Theme.Colors.TextDim,
+		LayoutOrder = 7,
+		Parent = healthCol,
+	})
+	-- Shown while a medical item waits for a body part.
+	local pickBox = Theme.make("Frame", {
+		Name = "Pick",
+		Size = UDim2.new(1, 0, 0, 58),
+		BackgroundColor3 = Theme.Colors.Panel,
+		BorderSizePixel = 0,
+		Visible = false,
+		LayoutOrder = 8,
+		Parent = healthCol,
+	}) :: Frame
+	Theme.stroke(pickBox, Theme.Colors.Accent)
+	local pickText = Theme.label("", 12, {
+		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.new(1, -16, 0, 18),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = pickBox,
+	})
+	local function smallButton(text: string, x: UDim2, parentFrame: Instance): TextButton
+		local b = Theme.make("TextButton", {
+			Position = x,
+			Size = UDim2.new(0.5, -12, 0, 24),
+			BackgroundColor3 = Theme.Colors.PanelLight,
+			AutoButtonColor = true,
+			Text = text,
+			TextSize = 12,
+			FontFace = Theme.FontBold,
+			TextColor3 = Theme.Colors.Text,
+			Parent = parentFrame,
+		}) :: TextButton
+		Theme.stroke(b, Theme.Colors.CellLine)
+		return b
+	end
+	local pickAny = smallButton("ANY PART", UDim2.fromOffset(8, 28), pickBox)
+	local pickCancel = smallButton("CANCEL", UDim2.new(0.5, 4, 0, 28), pickBox)
+
+	-- State ----------------------------------------------------------------
 	local targets: { DropTarget } = {}
+	local tiles: { TileRef } = {}
 	local drag: Drag? = nil
 	local lastClick = { uid = "", time = 0 }
 	local sideView: ContainerView? = nil
 	local inventory: InventoryView? = nil
+	local health: HealthView.Snapshot? = nil
 	local visible = false
+	local hovered: TileRef? = nil
+	local popup: Frame? = nil
+	local pendingMed: ItemInstance? = nil
 
 	local function mouse(): Vector2
 		return UserInputService:GetMouseLocation()
 	end
 
+	local function inside(frame: GuiObject, m: Vector2): boolean
+		local pos, size = frame.AbsolutePosition, frame.AbsoluteSize
+		return m.X >= pos.X and m.X <= pos.X + size.X and m.Y >= pos.Y and m.Y <= pos.Y + size.Y
+	end
+
+	local function quickKeyOf(uid: string): string?
+		local view = inventory
+		local quick = if view then view.quickSlots else nil
+		if quick == nil then
+			return nil
+		end
+		for key, bound in quick do
+			if bound == uid then
+				return key
+			end
+		end
+		return nil
+	end
+
+	local function layoutColumns()
+		local x = if healthCol.Visible then 24 + HEALTH_WIDTH + 16 else 24
+		left.Position = UDim2.fromOffset(x, TOP)
+		left.Size = UDim2.new(0.5, -x - 16, 1, -TOP - 90)
+	end
+	layoutColumns()
+
+	local function closePopup()
+		local p = popup
+		if p ~= nil then
+			p:Destroy()
+			popup = nil
+		end
+	end
+
+	local function setPending(item: ItemInstance?)
+		pendingMed = item
+		pickBox.Visible = item ~= nil
+		figure:setHighlight(item ~= nil)
+		if item ~= nil then
+			pickText.Text = `Apply {ItemInfo.displayName(item.defId)}: click a body part`
+		end
+	end
+
+	local function useMedOn(item: ItemInstance, part: string?)
+		setPending(nil)
+		if part ~= nil then
+			request("UseItem", item.uid, part)
+		else
+			request("UseItem", item.uid)
+		end
+	end
+
+	for _, name in HealthView.PARTS do
+		local button = figure.parts[name]
+		button.Activated:Connect(function()
+			local item = pendingMed
+			if item ~= nil then
+				useMedOn(item, name)
+			end
+		end)
+		button.MouseEnter:Connect(function()
+			local snap = health
+			local p = if snap then snap.parts[name] else nil
+			if p ~= nil then
+				tooltip.Text = `{HealthView.LABELS[name]}  {math.floor(math.max(0, p.hp) + 0.5)} / {p.max}`
+				tooltip.Visible = drag == nil
+			end
+		end)
+		button.MouseLeave:Connect(function()
+			tooltip.Visible = false
+		end)
+	end
+	pickAny.Activated:Connect(function()
+		local item = pendingMed
+		if item ~= nil then
+			useMedOn(item, nil)
+		end
+	end)
+	pickCancel.Activated:Connect(function()
+		setPending(nil)
+	end)
+
+	local function renderHealth()
+		local snap = health
+		healthCol.Visible = snap ~= nil
+		layoutColumns()
+		if snap == nil then
+			setPending(nil)
+			return
+		end
+		figure:set(snap)
+		local hp, max = HealthView.total(snap)
+		healthTitle.Text = `HEALTH  <font color="#d6d2c4">{math.floor(hp + 0.5)} / {max}</font>`
+		local f = HealthView.flags(snap)
+		local notes = {}
+		if snap.dead then
+			table.insert(notes, '<font color="#b4463c">Dead</font>')
+		end
+		if f.heavyBleed then
+			table.insert(notes, '<font color="#d22824">Heavy bleeding</font>')
+		end
+		if f.lightBleed then
+			table.insert(notes, '<font color="#b4463c">Bleeding</font>')
+		end
+		if f.fracture then
+			table.insert(notes, "Fracture")
+		end
+		if f.pain then
+			table.insert(notes, "In pain")
+		elseif snap.painkiller then
+			table.insert(notes, "Painkillers active")
+		end
+		status.Text = table.concat(notes, "  ·  ")
+		status.Visible = #notes > 0
+		energyText.Text = `ENERGY  {math.floor(snap.energy)}`
+		energyFill.Size = UDim2.fromScale(math.clamp(snap.energy / 100, 0, 1), 1)
+		energyFill.BackgroundColor3 = if f.lowEnergy then Theme.Colors.Bad else Theme.Colors.Accent
+		hydrationText.Text = `HYDRATION  {math.floor(snap.hydration)}`
+		hydrationFill.Size = UDim2.fromScale(math.clamp(snap.hydration / 100, 0, 1), 1)
+		hydrationFill.BackgroundColor3 = if f.lowHydration
+			then Theme.Colors.Bad
+			else Color3.fromRGB(96, 132, 150)
+	end
+
+	-- Popups (context menu and inspect) ------------------------------------
+	local function openPopup(width: number): Frame
+		closePopup()
+		local m = mouse()
+		local frame = Theme.make("Frame", {
+			Name = "Popup",
+			Position = UDim2.fromOffset(m.X + 4, m.Y + 4),
+			Size = UDim2.fromOffset(width, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = Theme.Colors.Panel,
+			BorderSizePixel = 0,
+			ZIndex = 30,
+			Parent = root,
+		}) :: Frame
+		Theme.stroke(frame, Theme.Colors.CellLine)
+		Theme.make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Parent = frame })
+		Theme.make("UIPadding", {
+			PaddingTop = UDim.new(0, 4),
+			PaddingBottom = UDim.new(0, 4),
+			Parent = frame,
+		})
+		popup = frame
+		-- Keep it on screen once its height is known.
+		task.defer(function()
+			if frame.Parent == nil then
+				return
+			end
+			local screen = root.AbsoluteSize
+			local size = frame.AbsoluteSize
+			local px = math.min(m.X + 4, screen.X - size.X - 8)
+			local py = math.min(m.Y + 4, screen.Y - size.Y - 8)
+			frame.Position = UDim2.fromOffset(px, math.max(64, py))
+		end)
+		return frame
+	end
+
+	local function menuButton(frame: Frame, text: string, order: number, run: () -> ())
+		local b = Theme.make("TextButton", {
+			Size = UDim2.new(1, 0, 0, 26),
+			BackgroundColor3 = Theme.Colors.Panel,
+			AutoButtonColor = true,
+			Text = "",
+			LayoutOrder = order,
+			ZIndex = 31,
+			Parent = frame,
+		}) :: TextButton
+		Theme.label(text, 13, {
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -16, 1, 0),
+			ZIndex = 32,
+			Parent = b,
+		})
+		b.Activated:Connect(function()
+			closePopup()
+			run()
+		end)
+	end
+
+	local function openInspect(item: ItemInstance)
+		local frame = openPopup(260)
+		Theme.make("UIPadding", {
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 10),
+			PaddingTop = UDim.new(0, 6),
+			PaddingBottom = UDim.new(0, 8),
+			Parent = frame,
+		})
+		for i, line in ItemInfo.inspectLines(item) do
+			Theme.label(line, if i == 1 then 14 else 12, {
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				TextWrapped = true,
+				FontFace = if i == 1 then Theme.FontBold else Theme.Font,
+				TextColor3 = if i == 1 then Theme.Colors.Accent else Theme.Colors.Text,
+				LayoutOrder = i,
+				ZIndex = 31,
+				Parent = frame,
+			})
+		end
+		local quick = quickKeyOf(item.uid)
+		if quick ~= nil then
+			Theme.label(`Quick slot {quick}`, 12, {
+				Size = UDim2.new(1, 0, 0, 16),
+				TextColor3 = Theme.Colors.TextDim,
+				LayoutOrder = 100,
+				ZIndex = 31,
+				Parent = frame,
+			})
+		end
+	end
+
+	local function openMenu(item: ItemInstance, fromId: string)
+		local def = Items.get(item.defId)
+		if def == nil then
+			return
+		end
+		local entries: { MenuEntry } = {}
+		local carried = fromId ~= "stash" and string.sub(fromId, 1, 6) ~= "world:"
+		if health ~= nil and carried then
+			if def.category == "Food" or def.category == "Drink" then
+				table.insert(entries, {
+					text = if def.category == "Food" then "Eat" else "Drink",
+					run = function()
+						request("UseItem", item.uid)
+					end,
+				})
+			elseif def.med ~= nil then
+				local med = def.med :: Types.MedDef
+				local kind = med.kind
+				table.insert(entries, {
+					text = "Use",
+					run = function()
+						if kind == "painkiller" then
+							request("UseItem", item.uid)
+						else
+							setPending(item)
+						end
+					end,
+				})
+			end
+		end
+		if def.category == "Magazine" then
+			local rounds = item.rounds
+			if rounds ~= nil and #rounds > 0 then
+				table.insert(entries, {
+					text = "Unload",
+					run = function()
+						request("UnloadMag", item.uid)
+					end,
+				})
+			end
+		end
+		table.insert(entries, {
+			text = "Inspect",
+			run = function()
+				openInspect(item)
+			end,
+		})
+		local bound = quickKeyOf(item.uid)
+		if bound ~= nil then
+			table.insert(entries, {
+				text = `Unbind from {bound}`,
+				run = function()
+					request("SetQuickSlot", bound, nil)
+				end,
+			})
+		end
+
+		local frame = openPopup(170)
+		Theme.label(string.upper(def.shortName), 11, {
+			Size = UDim2.new(1, 0, 0, 18),
+			Position = UDim2.fromOffset(12, 0),
+			TextColor3 = Theme.Colors.TextDim,
+			FontFace = Theme.Mono,
+			LayoutOrder = 0,
+			ZIndex = 31,
+			Parent = frame,
+		})
+		for i, entry in entries do
+			menuButton(frame, entry.text, i, entry.run)
+		end
+		if carried then
+			-- One row of quick slot keys instead of a submenu.
+			local row = Theme.make("Frame", {
+				Name = "Bind",
+				Size = UDim2.new(1, 0, 0, 28),
+				BackgroundTransparency = 1,
+				LayoutOrder = 50,
+				ZIndex = 31,
+				Parent = frame,
+			})
+			Theme.label("Bind", 13, {
+				Position = UDim2.fromOffset(12, 0),
+				Size = UDim2.fromOffset(40, 28),
+				ZIndex = 32,
+				Parent = row,
+			})
+			for i = 4, 9 do
+				local key = tostring(i)
+				local b = Theme.make("TextButton", {
+					Position = UDim2.fromOffset(52 + (i - 4) * 19, 5),
+					Size = UDim2.fromOffset(17, 18),
+					BackgroundColor3 = if key == bound then Theme.Colors.Accent else Theme.Colors.PanelLight,
+					AutoButtonColor = true,
+					Text = key,
+					TextSize = 12,
+					FontFace = Theme.FontBold,
+					TextColor3 = if key == bound then Theme.Colors.Background else Theme.Colors.Text,
+					ZIndex = 32,
+					Parent = row,
+				}) :: TextButton
+				b.Activated:Connect(function()
+					closePopup()
+					request("SetQuickSlot", key, item.uid)
+				end)
+			end
+		end
+	end
+
+	-- Drag and drop ----------------------------------------------------------
 	local function startDrag(item: ItemInstance, fromId: string, button: TextButton, rotated: boolean)
+		closePopup()
 		local now = os.clock()
 		if lastClick.uid == item.uid and now - lastClick.time < DOUBLE_CLICK then
 			lastClick.uid = ""
-			Net.request("QuickMove", item.uid, fromId)
+			request("QuickMove", item.uid, fromId)
 			return
 		end
 		lastClick.uid = item.uid
@@ -223,39 +782,45 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 				d.ZIndex = 11
 			end
 		end
+		-- Slot tiles are drawn at slot size; the ghost shows the real footprint.
+		local w, h = sizeOf(item, rotated)
+		ghost.Size = UDim2.fromOffset(w * CELL - 2, h * CELL - 2)
 		ghost.BackgroundTransparency = 0.25
 		ghost.Position = UDim2.fromOffset(button.AbsolutePosition.X, button.AbsolutePosition.Y)
 		ghost.Parent = root
+		local grab = mouse() - button.AbsolutePosition
 		drag = {
 			item = item,
 			fromId = fromId,
 			rotated = rotated,
 			ghost = ghost :: any,
-			grab = mouse() - button.AbsolutePosition,
+			grab = Vector2.new(math.min(grab.X, w * CELL - 4), math.min(grab.Y, h * CELL - 4)),
 		}
 		button.BackgroundTransparency = 0.7
+		tooltip.Visible = false
 	end
 
-	local function addTile(
-		container: Frame,
-		item: ItemInstance,
-		fromId: string,
-		x: number,
-		y: number,
-		rotated: boolean
-	)
-		local w, h = sizeOf(item, rotated)
-		local t = tile(item, w, h)
-		t.Position = UDim2.fromOffset(x * CELL + 1, y * CELL + 1)
-		t.Parent = container
+	local function hookTile(t: TextButton, item: ItemInstance, fromId: string, rotated: boolean)
+		local ref: TileRef = { item = item, fromId = fromId, frame = t }
+		table.insert(tiles, ref)
 		t.MouseButton1Down:Connect(function()
 			startDrag(item, fromId, t, rotated)
 		end)
+		t.MouseButton2Click:Connect(function()
+			if drag == nil then
+				tooltip.Visible = false
+				openMenu(item, fromId)
+			end
+		end)
 		t.MouseEnter:Connect(function()
+			hovered = ref
 			tooltip.Text = (t:GetAttribute("Tooltip") :: string?) or ""
 			tooltip.Visible = drag == nil and tooltip.Text ~= ""
 		end)
 		t.MouseLeave:Connect(function()
+			if hovered == ref then
+				hovered = nil
+			end
 			tooltip.Visible = false
 		end)
 	end
@@ -292,44 +857,79 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			})
 		end
 		for _, entry in g.entries do
-			addTile(area, entry.item, view.id, entry.placement.x, entry.placement.y, entry.placement.rotated)
+			local item = entry.item
+			local rotated = entry.placement.rotated
+			local w, h = sizeOf(item, rotated)
+			local t = tile(item, w * CELL - 2, h * CELL - 2, quickKeyOf(item.uid))
+			t.Position = UDim2.fromOffset(entry.placement.x * CELL + 1, entry.placement.y * CELL + 1)
+			t.Parent = area
+			hookTile(t, item, view.id, rotated)
 		end
 		table.insert(targets, { id = view.id, frame = area, isGrid = true })
 	end
 
-	local function slotFrame(
-		parent: Instance,
-		title: string,
-		slotId: string,
-		item: ItemInstance?,
-		cw: number,
-		ch: number,
-		order: number
-	)
-		local p = panel(parent, title, order)
-		local area = Theme.make("Frame", {
+	local function slotCard(parent: Instance, slot: string, title: string, item: ItemInstance?, order: number)
+		local card = Theme.make("Frame", {
+			Name = slot,
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = parent,
+		})
+		Theme.label(title, 11, {
+			Size = UDim2.new(1, 0, 0, 14),
+			FontFace = Theme.FontBold,
+			TextColor3 = Theme.Colors.TextDim,
+			Parent = card,
+		})
+		local slotId = `slot:{slot}`
+		local box = Theme.make("Frame", {
 			Name = slotId,
-			Size = UDim2.fromOffset(cw * CELL, ch * CELL),
+			Position = UDim2.fromOffset(0, 16),
+			Size = UDim2.fromOffset(SLOT_W, SLOT_H),
 			BackgroundColor3 = Theme.Colors.Cell,
 			BorderSizePixel = 0,
-			LayoutOrder = 1,
-			Parent = p,
+			Parent = card,
 		}) :: Frame
-		Theme.stroke(area, Theme.Colors.CellLine)
+		Theme.stroke(box, Theme.Colors.CellLine)
 		if item ~= nil then
-			local w, h = sizeOf(item, false)
-			local t = tile(item, math.min(w, cw), math.min(h, ch))
+			local t = tile(item, SLOT_W - 2, SLOT_H - 2, quickKeyOf(item.uid))
 			t.Position = UDim2.fromOffset(1, 1)
-			t.Parent = area
-			t.MouseButton1Down:Connect(function()
-				startDrag(item, slotId, t, false)
-			end)
+			t.Parent = box
+			-- Long names wrap inside the slot instead of the short tag only.
+			local def = Items.get(item.defId)
+			if def ~= nil then
+				Theme.label(def.name, 11, {
+					Position = UDim2.fromOffset(5, 20),
+					Size = UDim2.new(1, -10, 1, -28),
+					TextWrapped = true,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					TextColor3 = Theme.Colors.TextDim,
+					ZIndex = 4,
+					Parent = t,
+				})
+			end
+			hookTile(t, item, slotId, false)
+			local left, max = ItemInfo.durability(item)
+			if left ~= nil and max ~= nil then
+				Theme.label(`{math.floor(left + 0.5)} / {max}`, 10, {
+					Position = UDim2.fromOffset(0, 16 + SLOT_H + 2),
+					Size = UDim2.fromOffset(SLOT_W, 12),
+					FontFace = Theme.Mono,
+					TextXAlignment = Enum.TextXAlignment.Right,
+					TextColor3 = if max > 0 and left / max < 0.3
+						then Theme.Colors.Bad
+						else Theme.Colors.TextDim,
+					Parent = card,
+				})
+			end
 		end
-		table.insert(targets, { id = slotId, frame = area, isGrid = false })
+		table.insert(targets, { id = slotId, frame = box, isGrid = false })
 	end
 
 	local function render()
 		table.clear(targets)
+		table.clear(tiles)
+		hovered = nil
 		for _, col in { left, right } do
 			for _, child in col:GetChildren() do
 				if not child:IsA("UIListLayout") then
@@ -342,9 +942,25 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			return
 		end
 		header.Text = `MARKS {view.marks}    LEVEL {view.level}`
-		slotFrame(left, "PRIMARY", "slot:primary", view.slots.primary, 5, 2, 1)
-		slotFrame(left, "HOLSTER", "slot:holster", view.slots.holster, 2, 1, 2)
-		slotFrame(left, "BACKPACK", "slot:backpack", view.slots.backpack, 4, 4, 3)
+
+		local equipment = panel(left, "EQUIPMENT", 1)
+		local slotsFrame = Theme.make("Frame", {
+			Name = "Slots",
+			Size = UDim2.fromOffset(3 * (SLOT_W + 8), 2 * (SLOT_H + 40)),
+			BackgroundTransparency = 1,
+			LayoutOrder = 1,
+			Parent = equipment,
+		})
+		Theme.make("UIGridLayout", {
+			CellSize = UDim2.fromOffset(SLOT_W, SLOT_H + 32),
+			CellPadding = UDim2.fromOffset(8, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = slotsFrame,
+		})
+		for i, s in SLOTS do
+			slotCard(slotsFrame, s[1], s[2], view.slots[s[1]], i)
+		end
+
 		local order = 10
 		local side: ContainerView? = sideView
 		for _, c in view.containers do
@@ -374,14 +990,52 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		drag = nil
 		d.ghost:Destroy()
 		local m = mouse()
+		local def = Items.get(d.item.defId)
+
+		-- Medical, food or drink dropped on the body figure.
+		if def ~= nil and healthCol.Visible then
+			for _, name in HealthView.PARTS do
+				if inside(figure.parts[name], m) then
+					local med = def.med
+					if med ~= nil then
+						useMedOn(d.item, if med.kind == "painkiller" then nil else name)
+						render()
+						return
+					elseif def.category == "Food" or def.category == "Drink" then
+						request("UseItem", d.item.uid)
+						render()
+						return
+					end
+				end
+			end
+		end
+
+		-- Ammo dropped on a magazine loads it.
+		if def ~= nil and def.category == "Ammo" then
+			for _, ref in tiles do
+				if ref.item.uid ~= d.item.uid and inside(ref.frame, m) then
+					local targetDef = Items.get(ref.item.defId)
+					if targetDef ~= nil and targetDef.category == "Magazine" then
+						if targetDef.caliber ~= def.caliber then
+							Toast.show("That ammo does not fit this magazine.", 3)
+						else
+							request("LoadMag", d.item.uid, ref.item.uid)
+						end
+						render()
+						return
+					end
+				end
+			end
+		end
+
 		local topLeft = m - d.grab
 		for _, target in targets do
-			local pos, size = target.frame.AbsolutePosition, target.frame.AbsoluteSize
-			if m.X >= pos.X and m.X <= pos.X + size.X and m.Y >= pos.Y and m.Y <= pos.Y + size.Y then
+			if inside(target.frame, m) then
 				if target.isGrid then
+					local pos = target.frame.AbsolutePosition
 					local x = math.round((topLeft.X - pos.X) / CELL)
 					local y = math.round((topLeft.Y - pos.Y) / CELL)
-					Net.request(
+					request(
 						"MoveItem",
 						d.item.uid,
 						d.fromId,
@@ -391,7 +1045,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 						d.rotated
 					)
 				else
-					Net.request("MoveItem", d.item.uid, d.fromId, target.id)
+					request("MoveItem", d.item.uid, d.fromId, target.id)
 				end
 				return
 			end
@@ -418,12 +1072,35 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input)
+		if not visible then
+			return
+		end
+		local p = popup
+		if
+			p ~= nil
+			and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2)
+			and not inside(p, mouse())
+		then
+			closePopup()
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton2 and pendingMed ~= nil then
+			setPending(nil)
+		end
 		local d = drag
 		if d ~= nil and input.KeyCode == Enum.KeyCode.R then
 			d.rotated = not d.rotated
 			local w, h = sizeOf(d.item, d.rotated)
 			d.ghost.Size = UDim2.fromOffset(w * CELL - 2, h * CELL - 2)
 			d.grab = Vector2.new(math.min(d.grab.X, w * CELL - 4), math.min(d.grab.Y, h * CELL - 4))
+			return
+		end
+		local key = QUICK_KEYS[input.KeyCode]
+		local h = hovered
+		if key ~= nil and d == nil and h ~= nil then
+			local fromId = h.fromId
+			if fromId ~= "stash" and string.sub(fromId, 1, 6) ~= "world:" then
+				request("SetQuickSlot", key, h.item.uid)
+			end
 		end
 	end)
 
@@ -444,13 +1121,48 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		end
 	end
 
+	function screen.setHealth(_self: InventoryScreen, snap: HealthView.Snapshot?)
+		health = snap
+		renderHealth()
+	end
+
+	function screen.setMovement(_self: InventoryScreen, movement: MovementView?)
+		if movement == nil then
+			weightText.Text = ""
+			return
+		end
+		weightText.Text = `WEIGHT  {string.format("%.1f", movement.weight)} / {movement.weightLimit} kg`
+		weightText.TextColor3 = if movement.weight > movement.weightLimit
+			then Theme.Colors.Bad
+			else Theme.Colors.TextDim
+	end
+
 	function screen.setVisible(_self: InventoryScreen, v: boolean)
 		visible = v
 		root.Visible = v
+		-- The camera scripts re-lock the mouse to the centre every frame in first
+		-- person; a modal button alone does not always win, so free it after them.
+		RunService:UnbindFromRenderStep("GreylineInventoryMouse")
+		if v then
+			RunService:BindToRenderStep(
+				"GreylineInventoryMouse",
+				Enum.RenderPriority.Camera.Value + 2,
+				function()
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+					UserInputService.MouseIconEnabled = true
+				end
+			)
+		end
 		local d = drag
 		if not v and d ~= nil then
 			d.ghost:Destroy()
 			drag = nil
+			render()
+		end
+		if not v then
+			closePopup()
+			setPending(nil)
+			hovered = nil
 		end
 		tooltip.Visible = false
 	end

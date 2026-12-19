@@ -13,7 +13,12 @@ export type Loadout = {
 	primary: Types.ItemInstance?,
 	holster: Types.ItemInstance?,
 	backpack: Types.ItemInstance?,
+	helmet: Types.ItemInstance?,
+	armor: Types.ItemInstance?,
+	rig: Types.ItemInstance?,
 	pockets: SavedGrid,
+	-- Quick-use keys ("4".."9") bound to item uids the player carries.
+	quickSlots: { [string]: string },
 }
 
 export type ProfileData = {
@@ -46,7 +51,7 @@ local template: ProfileData = {
 	nextUid = 1,
 	stash = { width = Config.Stash.Width, height = Config.Stash.BaseHeight, entries = {} },
 	secure = { width = Config.SecureContainer.Width, height = Config.SecureContainer.Height, entries = {} },
-	loadout = { pockets = { width = 4, height = 1, entries = {} } },
+	loadout = { pockets = { width = 4, height = 1, entries = {} }, quickSlots = {} },
 	starterKitGiven = false,
 	stats = { raids = 0, extracts = 0, deaths = 0 },
 }

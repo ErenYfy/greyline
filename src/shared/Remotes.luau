@@ -17,12 +17,19 @@ return table.freeze({
 		"RaidResult", -- (result) "extracted" | "killed" | "mia"
 		"WeaponState", -- (state) equipped slot, rounds loaded, reloading
 		"ShotFired", -- (shooterUserId, origin, hitPosition, hitCharacter) for tracers
+		"HealthState", -- (snapshot) per-limb health, effects, energy, hydration (see Health.snapshot)
+		"DamageTaken", -- (part, fromPosition?) for the hit direction indicator and flinch
+		"ActionProgress", -- (label?, seconds?) a timed action started (nil label = ended or cancelled)
+		"Movement", -- (state) server-decided walk speed, sprint allowed, weight, stamina caps
 	}),
 	toServer = table.freeze({
 		"Fire", -- (origin, direction)
 		"Reload", -- ()
 		"Equip", -- (slot)
 		"CloseContainer", -- ()
+		"CancelAction", -- () stop the current timed action (healing, loading a mag)
+		"UseQuickSlot", -- (key) use whatever is bound to quick slot "4".."9"
+		"Sprinting", -- (isSprinting) client intent; the server decides stamina and speed
 	}),
 	functions = table.freeze({
 		"GetInventory", -- () -> view
@@ -30,5 +37,10 @@ return table.freeze({
 		"QuickMove", -- (uid, fromId) -> ok
 		"Deploy", -- () -> (ok, message?)
 		"ReturnToHideout", -- () -> ok
+		"UseItem", -- (uid, part?) -> (ok, message?) meds on a body part, food, drink
+		"LoadMag", -- (ammoUid, magUid) -> (ok, message?) loads round by round over time
+		"UnloadMag", -- (magUid) -> (ok, message?) unloads round by round into free space
+		"SetQuickSlot", -- (key, uid?) -> ok bind or clear quick slot "4".."9"
+		"CheckWeapon", -- () -> info about the equipped weapon's mag (approximate) and chamber
 	}),
 })

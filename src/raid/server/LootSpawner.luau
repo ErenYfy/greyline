@@ -4,9 +4,12 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootTables = require(ReplicatedStorage.Shared.LootTables)
+local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Greybox = require(script.Parent.Greybox)
 local WorldContainers = require(script.Parent.WorldContainers)
 
@@ -17,16 +20,30 @@ local LAB_COLOR = Color3.fromRGB(170, 172, 176)
 local LOOSE_COLOR = Color3.fromRGB(214, 160, 70)
 
 -- World items get a server uid; "w-" marks them as never having been in a profile.
-local function worldItem(defId: string, stack: number): Types.ItemInstance
+local function newItem(defId: string, stack: number): Types.ItemInstance
 	local def = Items.getOrError(defId)
-	local item: Types.ItemInstance = {
+	return {
 		uid = `w-{HttpService:GenerateGUID(false)}`,
 		defId = defId,
 		stack = math.clamp(stack, 1, def.maxStack),
 		foundInRaid = true,
 	}
-	if def.category == "Weapon" then
-		item.loaded = 0
+end
+
+-- Found weapons carry their default magazine, partly loaded with one ammo type
+-- of their caliber, and an empty chamber.
+local function worldItem(defId: string, stack: number, rng: Random): Types.ItemInstance
+	local item = newItem(defId, stack)
+	local stats = Weapons.get(defId)
+	if stats ~= nil then
+		local mag = newItem(stats.defaultMag, 1)
+		local choices = Ammo.forCaliber(stats.caliber)
+		local capacity = Magazine.capacity(mag)
+		if #choices > 0 and capacity > 0 then
+			local ammo = choices[rng:NextInteger(1, #choices)]
+			Magazine.push(mag, ammo.id, rng:NextInteger(math.ceil(capacity * 0.2), math.ceil(capacity * 0.7)))
+		end
+		item.mag = mag
 	end
 	return item
 end
@@ -40,7 +57,7 @@ function LootSpawner.spawn(spots: { Greybox.LootSpot }, rng: Random): number
 		end
 		local items: { Types.ItemInstance } = {}
 		for _, r in rolls do
-			table.insert(items, worldItem(r.id, r.stack))
+			table.insert(items, worldItem(r.id, r.stack, rng))
 		end
 		local p = Instance.new("Part")
 		p.Anchored = true
