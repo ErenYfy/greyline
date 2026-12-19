@@ -1,7 +1,8 @@
 --!strict
 -- Raid client: wires input, HUD, weapon and inventory together.
 -- Controls: WASD move, Shift sprint (intent only, the server sets speed),
--- LMB fire, RMB aim, R reload, T check weapon, Alt+T tactical light/laser,
+-- LMB fire, RMB aim, R reload, T check weapon (mag check), L inspect weapon,
+-- Alt+T tactical light/laser,
 -- B fire mode, V fix a malfunction, C crouch, Z prone, hold Q/E lean,
 -- 1/2 primary/sidearm, 4-9 quick slots (press the same key again to cancel what
 -- it started), Backspace cancel the current action, Tab inventory, X time and
@@ -25,6 +26,7 @@ local Optics = require(script.Parent.Optics)
 local ScreenEffects = require(script.Parent.ScreenEffects)
 local StanceController = require(script.Parent.StanceController)
 local StatusHud = require(script.Parent.StatusHud)
+local BodyAnims = require(script.Parent.BodyAnims)
 local Tracers = require(script.Parent.Tracers)
 local WeaponController = require(script.Parent.WeaponController)
 
@@ -72,6 +74,7 @@ end
 WeaponController.start()
 StanceController.start()
 Tracers.start()
+BodyAnims.start()
 Audio.start(StanceController.current)
 
 local function isBroken(snap: HealthView.Snapshot, parts: { string }): boolean
@@ -238,6 +241,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		then
 			WeaponController.toggleTactical()
 		else
+			WeaponController.magCheck()
 			checkWeapon()
 		end
 	elseif input.KeyCode == Enum.KeyCode.B then

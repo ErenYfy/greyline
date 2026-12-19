@@ -41,6 +41,9 @@ export type WeaponStats = {
 	-- Fixed internal magazine (tube): it can't be removed, so reloading loads
 	-- loose rounds one at a time, `reloadTime` seconds each.
 	internalMag: boolean?,
+	-- First-person animation family (WeaponAnim.Style): pistol, smg, rifle,
+	-- battle, bolt or shotgun. Timing still comes from reloadTime / chamberTime.
+	animStyle: string?,
 	ergonomics: number,
 	recoilHorizontal: number,
 	adsTime: number,
@@ -70,6 +73,7 @@ local SENTRY_SLOTS: { Types.SlotDef } = {
 local list: { WeaponStats } = {
 	{
 		itemId = "p9_warden",
+		animStyle = "pistol",
 		caliber = "9x19",
 		defaultMag = "mag_p9_15",
 		rpm = 450,
@@ -99,6 +103,7 @@ local list: { WeaponStats } = {
 	},
 	{
 		itemId = "ar556_sentry",
+		animStyle = "rifle",
 		caliber = "556",
 		defaultMag = "mag_ar_30",
 		rpm = 750,
@@ -132,6 +137,7 @@ local list: { WeaponStats } = {
 	{
 		-- Pump shotgun with a fixed 6-shell tube (mag_m12_tube, never removed).
 		itemId = "m12_harrow",
+		animStyle = "shotgun",
 		caliber = "12ga",
 		defaultMag = "mag_m12_tube",
 		rpm = 70,
@@ -166,6 +172,7 @@ local list: { WeaponStats } = {
 	{
 		-- .45 SMG: fast, soft-shooting, short range, low penetration.
 		itemId = "k45_bramble",
+		animStyle = "smg",
 		caliber = "45acp",
 		defaultMag = "mag_k45_25",
 		rpm = 650,
@@ -198,6 +205,7 @@ local list: { WeaponStats } = {
 	{
 		-- 7.62 DMR: accurate semi-auto with a hard kick.
 		itemId = "sr308_longrun",
+		animStyle = "battle",
 		caliber = "308",
 		defaultMag = "mag_sr308_10",
 		rpm = 360,
@@ -231,6 +239,7 @@ local list: { WeaponStats } = {
 	{
 		-- .338 bolt-action sniper: slow, heavy, pinpoint when aimed.
 		itemId = "b338_ridge",
+		animStyle = "bolt",
 		caliber = "338",
 		defaultMag = "mag_b338_5",
 		rpm = 50,

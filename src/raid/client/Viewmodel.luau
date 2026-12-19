@@ -16,6 +16,14 @@ local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type MoveKind = "Slide" | "Bolt" | "Pump"
 
+-- Per-frame animation layer (WeaponAnims), all in handle space.
+export type Overlay = {
+	parts: { [number]: CFrame }?, -- part index -> CFrame replacing its rest offset
+	hidden: { [number]: boolean }?, -- part indices not drawn this frame
+	leftHand: CFrame?, -- where the support hand goes instead of the left grip
+	rightHand: CFrame?, -- where the firing hand goes instead of the grip
+}
+
 export type Viewmodel = {
 	gun: GunModel.Gun,
 	-- Camera-space pose of the handle when firing from the hip.
@@ -24,7 +32,18 @@ export type Viewmodel = {
 	ads: CFrame,
 	-- `zoom` (>= 1): the gun slides out along the line to its sight by this
 	-- factor, so the sight keeps its on-screen size while the FOV narrows.
-	render: (self: Viewmodel, camera: CFrame, handle: CFrame, visible: boolean, zoom: number?) -> (),
+	render: (
+		self: Viewmodel,
+		camera: CFrame,
+		handle: CFrame,
+		visible: boolean,
+		zoom: number?,
+		overlay: Overlay?
+	) -> (),
+	-- Handle-space rest points of the firing and support hands (animations
+	-- blend away from and back to these).
+	rightRest: CFrame,
+	leftRest: CFrame,
 	muzzle: (self: Viewmodel) -> CFrame,
 	cycle: (self: Viewmodel, kind: MoveKind, seconds: number) -> (),
 	setLight: (self: Viewmodel, on: boolean) -> (),
@@ -552,13 +571,15 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 
 	local visibleNow: boolean? = nil
 	local lastFrames: { CFrame } = frames
+	local hiddenNow: { [number]: boolean? } = {}
 
 	local function render(
 		_self: Viewmodel,
 		camera: CFrame,
 		handleLocal: CFrame,
 		visible: boolean,
-		zoom: number?
+		zoom: number?,
+		overlay: Overlay?
 	)
 		-- Under a narrowed FOV, slide the whole gun out along the line to its
 		-- sight by the zoom factor: the sight keeps its size on screen.
@@ -576,10 +597,14 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			end
 		end
 		local count = #gun.parts
+		local animated = if overlay then overlay.parts else nil
 		for i = 1, count do
 			local kind = moveOf[i]
 			local amount = if kind then moveAmount[kind] else nil
-			if amount ~= nil then
+			local posed = if animated then animated[i] else nil
+			if posed ~= nil then
+				frames[i] = handle * posed
+			elseif amount ~= nil then
 				frames[i] = handle * CFrame.new(0, 0, amount) * gun.offsets[i]
 			else
 				frames[i] = handle * gun.offsets[i]
@@ -587,10 +612,15 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		end
 
 		-- Arms reach for the grips.
-		local right = GunModel.pointCFrame(frames, gun.rightGrip)
+		local rightTarget = if overlay then overlay.rightHand else nil
+		local leftTarget = if overlay then overlay.leftHand else nil
+		local right = if rightTarget
+			then handle * rightTarget
+			else GunModel.pointCFrame(frames, gun.rightGrip)
 		-- Pistols: the support hand wraps the firing hand on the grip.
-		local left = if TWO_HAND_GRIP[itemId]
-			then right * TWO_HAND_GRIP[itemId]
+		local left = if leftTarget
+			then handle * leftTarget
+			elseif TWO_HAND_GRIP[itemId] then right * TWO_HAND_GRIP[itemId]
 			else GunModel.pointCFrame(frames, gun.leftGrip)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
@@ -626,6 +656,23 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			if through then
 				for _, p in throughOptic do
 					p.LocalTransparencyModifier = 1
+				end
+			end
+			hiddenNow = {}
+		end
+		-- Parts the animation hides (a magazine out of the gun).
+		local hide = if overlay and visible then overlay.hidden else nil
+		for i in hiddenNow do
+			if hide == nil or not hide[i] then
+				hiddenNow[i] = nil
+				gun.parts[i].LocalTransparencyModifier = if visible then 0 else 1
+			end
+		end
+		if hide ~= nil then
+			for i in hide do
+				if not hiddenNow[i] and gun.parts[i] ~= nil then
+					hiddenNow[i] = true
+					gun.parts[i].LocalTransparencyModifier = 1
 				end
 			end
 		end
@@ -675,10 +722,16 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	end
 
 	model.Parent = Workspace.CurrentCamera
+	local rightRest = gun.offsets[gun.rightGrip.index] * gun.rightGrip.offset
+	local leftRest = if TWO_HAND_GRIP[itemId]
+		then rightRest * TWO_HAND_GRIP[itemId]
+		else gun.offsets[gun.leftGrip.index] * gun.leftGrip.offset
 	local vm: Viewmodel = {
 		gun = gun,
 		hip = hipFor(itemId, gun),
 		ads = ads,
+		rightRest = rightRest,
+		leftRest = leftRest,
 		render = render,
 		muzzle = muzzle,
 		cycle = cycle,
