@@ -127,7 +127,7 @@ local HAND_ON_GRIP = CFrame.new(0, -0.1, 0.04) * CFrame.Angles(math.rad(-40), 0,
 -- Support hand: over the top-left of the handguard, its back towards the
 -- camera, fingers wrapping across the top to the right; the block encloses
 -- the handguard so it reads as gripping it.
-local HAND_ON_HANDGUARD = CFrame.new(-0.07, 0.08, -0.22)
+local HAND_ON_HANDGUARD = CFrame.new(-0.05, 0.14, -0.22)
 	* CFrame.Angles(0, math.rad(-22), 0)
 	* CFrame.Angles(0, 0, math.rad(30))
 -- Handguns: the support hand cups the firing hand from the left.
@@ -690,8 +690,14 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local leftHand = left * (if twoHand then HAND_ON_FIRING_HAND else HAND_ON_HANDGUARD)
 		local rightWrist = rightHand * CFrame.new(0, 0, WRIST_BACK)
 		local leftWrist = leftHand * CFrame.new(0, 0, WRIST_BACK)
-		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
-		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
+		-- Elbows bend down and out (handguns: out to the sides, never back
+		-- towards the camera).
+		local poleR = camera:VectorToWorldSpace(
+			if twoHand then Vector3.new(1, -0.6, -0.2) else Vector3.new(0.5, -1, 0.3)
+		)
+		local poleL = camera:VectorToWorldSpace(
+			if twoHand then Vector3.new(-1, -0.6, -0.2) else Vector3.new(-0.7, -1, 0.1)
+		)
 		local shoulderR = if twoHand then PISTOL_SHOULDER_R else SHOULDER_R
 		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
 		local ru, rl = solveArm(camera * (shoulderR + push), rightWrist.Position, poleR)
