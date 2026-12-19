@@ -1,0 +1,22 @@
+{
+	"name": "Greyline-Hideout",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": { "$path": "src/shared" }
+		},
+		"ServerScriptService": {
+			"Common": { "$path": "src/server" },
+			"Server": { "$path": "src/hideout/server" },
+			"ServerPackages": { "$path": "ServerPackages", "$ignoreUnknownInstances": true }
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"Client": { "$path": "src/hideout/client" }
+			}
+		},
+		"Players": {
+			"$properties": { "CharacterAutoLoads": false }
+		}
+	}
+}

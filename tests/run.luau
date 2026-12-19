@@ -1,0 +1,27 @@
+--!strict
+-- Runs all pure-Luau specs under Lune: `lune run tests/run`
+local process = require("@lune/process")
+
+local specs = {
+	Grid = require("./Grid.spec"),
+	Items = require("./Items.spec"),
+	RateLimiter = require("./RateLimiter.spec"),
+	Validate = require("./Validate.spec"),
+}
+
+local passed, failed = 0, 0
+for specName, tests in specs do
+	for _, test in tests do
+		local ok, err = pcall(test.run)
+		if ok then
+			passed += 1
+			print(`  ok    {specName}: {test.name}`)
+		else
+			failed += 1
+			print(`  FAIL  {specName}: {test.name}\n        {err}`)
+		end
+	end
+end
+
+print(`\n{passed} passed, {failed} failed`)
+process.exit(if failed > 0 then 1 else 0)

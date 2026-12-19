@@ -1,0 +1,39 @@
+{
+	"name": "Greyline-Raid",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": { "$path": "src/shared" }
+		},
+		"ServerScriptService": {
+			"Common": { "$path": "src/server" },
+			"Server": { "$path": "src/raid/server" },
+			"ServerPackages": { "$path": "ServerPackages", "$ignoreUnknownInstances": true }
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"CameraMode": "LockFirstPerson",
+				"CharacterWalkSpeed": 12
+			},
+			"StarterPlayerScripts": {
+				"Client": { "$path": "src/raid/client" }
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"StreamingEnabled": true,
+				"StreamingTargetRadius": 768,
+				"StreamingMinRadius": 128
+			}
+		},
+		"Lighting": {
+			"$properties": {
+				"Technology": "Future",
+				"Brightness": 2,
+				"EnvironmentDiffuseScale": 1,
+				"EnvironmentSpecularScale": 1,
+				"GlobalShadows": true
+			}
+		}
+	}
+}
