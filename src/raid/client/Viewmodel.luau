@@ -32,21 +32,21 @@ local Viewmodel = {}
 
 -- Long guns sit low and right with the stock just under the cheek, and turn in
 -- a little so the muzzle points near the crosshair.
-local TURN_IN = CFrame.Angles(math.rad(1), math.rad(5), math.rad(-2))
+local TURN_IN = CFrame.Angles(math.rad(0.5), math.rad(2), 0)
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.2, -0.42, -1.15) * CFrame.Angles(0, math.rad(3), 0),
-	k45_bramble = CFrame.new(0.36, -0.44, -0.95) * TURN_IN,
-	ar556_sentry = CFrame.new(0.38, -0.46, -0.95) * TURN_IN,
-	m12_harrow = CFrame.new(0.38, -0.46, -1.0) * TURN_IN,
-	sr308_longrun = CFrame.new(0.4, -0.47, -1.0) * TURN_IN,
-	b338_ridge = CFrame.new(0.4, -0.5, -1.05) * TURN_IN,
+	p9_warden = CFrame.new(0.16, -0.36, -1.05) * CFrame.Angles(0, math.rad(2), 0),
+	k45_bramble = CFrame.new(0.26, -0.33, -0.6) * TURN_IN,
+	ar556_sentry = CFrame.new(0.28, -0.35, -0.55) * TURN_IN,
+	m12_harrow = CFrame.new(0.28, -0.35, -0.6) * TURN_IN,
+	sr308_longrun = CFrame.new(0.29, -0.36, -0.6) * TURN_IN,
+	b338_ridge = CFrame.new(0.29, -0.4, -0.65) * TURN_IN,
 }
 -- Handguns: where the support hand sits, relative to the firing hand's grip.
 local TWO_HAND_GRIP: { [string]: CFrame } = {
 	p9_warden = CFrame.new(-0.2, -0.05, 0.05),
 }
 
-local DEFAULT_HIP = CFrame.new(0.38, -0.46, -0.95) * TURN_IN
+local DEFAULT_HIP = CFrame.new(0.28, -0.35, -0.55) * TURN_IN
 
 -- How far in front of the eye the sight sits when aiming, in studs.
 local EYE: { [string]: number } = {
@@ -60,8 +60,8 @@ local DEFAULT_EYE = 0.4
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
 
 -- Arms: shoulders in camera space, bone lengths in studs.
-local SHOULDER_R = Vector3.new(0.65, -1.25, 0.3)
-local SHOULDER_L = Vector3.new(-0.55, -1.35, 0.1)
+local SHOULDER_R = Vector3.new(0.8, -1.2, 0.4)
+local SHOULDER_L = Vector3.new(-0.35, -1.15, 0.2)
 local UPPER = 0.95
 local LOWER = 0.9
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
@@ -88,7 +88,7 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 		{
 			segment = 1,
 			offset = CFrame.identity,
-			size = Vector3.new(0.34, 0.34, UPPER),
+			size = Vector3.new(0.55, 0.55, UPPER),
 			shape = block,
 			color = sleeve,
 			material = plastic,
@@ -96,15 +96,15 @@ local function armPieces(sleeve: Color3, skin: Color3): { ArmPiece }
 		{
 			segment = 2,
 			offset = CFrame.identity,
-			size = Vector3.new(0.32, 0.32, LOWER),
+			size = Vector3.new(0.5, 0.5, LOWER),
 			shape = block,
 			color = sleeve,
 			material = plastic,
 		},
 		{
 			segment = 3,
-			offset = CFrame.new(0, -0.09, 0.04),
-			size = Vector3.new(0.3, 0.3, 0.3),
+			offset = CFrame.new(0, -0.16, 0.05),
+			size = Vector3.new(0.42, 0.42, 0.42),
 			shape = block,
 			color = skin,
 			material = plastic,
