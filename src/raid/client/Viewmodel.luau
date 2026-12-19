@@ -112,6 +112,11 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- shoulder straight behind the hand hides it behind its own forearm).
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
 local SHOULDER_L = Vector3.new(-1.1, -1.4, -0.3)
+-- Handguns are held out in front: the shoulders sit low and forward so the
+-- forearms rise from below to the grip instead of reaching past the camera,
+-- and the slide stays in view above the hands.
+local PISTOL_SHOULDER_R = Vector3.new(0.45, -1.6, -0.6)
+local PISTOL_SHOULDER_L = Vector3.new(-0.55, -1.6, -0.6)
 local UPPER = 0.95
 local LOWER = 0.9
 -- Hand frames relative to the grip points (handle-aligned: -Z towards the
@@ -687,8 +692,10 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local leftWrist = leftHand * CFrame.new(0, 0, WRIST_BACK)
 		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
 		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
-		local ru, rl = solveArm(camera * (SHOULDER_R + push), rightWrist.Position, poleR)
-		local lu, ll = solveArm(camera * (SHOULDER_L + push), leftWrist.Position, poleL)
+		local shoulderR = if twoHand then PISTOL_SHOULDER_R else SHOULDER_R
+		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
+		local ru, rl = solveArm(camera * (shoulderR + push), rightWrist.Position, poleR)
+		local lu, ll = solveArm(camera * (shoulderL + push), leftWrist.Position, poleL)
 		local segments = { ru, rl, rightHand, lu, ll, leftHand }
 		for i, piece in armLayout do
 			frames[count + i] = segments[piece.segment] * piece.offset
