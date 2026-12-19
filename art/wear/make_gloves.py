@@ -127,6 +127,8 @@ def main():
         draw.text((left, 15), name, font=font, fill="#ecede8")
     sheet.save(OUT / "gloves-sheet.jpg", quality=96, subsampling=0)
     for outfit in outfits.values():
+        if "gloveId" in outfit and outfit["gloveId"] is None:
+            continue
         outfit["gloveId"] = min(means, key=lambda key: np.linalg.norm(means[key]-outfit["glove"]))
     manifest.write_text(json.dumps(outfits, indent=2)+"\n", encoding="utf-8")
 

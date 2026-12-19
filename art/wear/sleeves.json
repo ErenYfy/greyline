@@ -79,41 +79,145 @@
   },
   "drifter_hoodie": {
     "glove": [
-      76,
-      57,
-      39
+      53,
+      53,
+      35
     ],
     "cuff": [
-      63,
       54,
-      39
+      55,
+      37
     ],
-    "gloveId": "glove_olive"
+    "gloveId": null
   },
   "drifter_tracksuit": {
     "glove": [
-      75,
-      56,
-      38
+      32,
+      38,
+      46
     ],
     "cuff": [
-      30,
-      36,
-      44
+      33,
+      40,
+      49
     ],
-    "gloveId": "glove_olive"
+    "gloveId": null
   },
   "drifter_workwear": {
     "glove": [
-      78,
-      59,
-      41
+      93,
+      61,
+      34
     ],
     "cuff": [
-      108,
-      70,
-      39
+      98,
+      65,
+      36
     ],
-    "gloveId": "glove_olive"
+    "gloveId": null
+  },
+  "op_mtp": {
+    "glove": [
+      83,
+      76,
+      53
+    ],
+    "cuff": [
+      89,
+      82,
+      58
+    ],
+    "gloveId": null
+  },
+  "op_mtp_combat": {
+    "glove": [
+      85,
+      78,
+      55
+    ],
+    "cuff": [
+      89,
+      82,
+      58
+    ],
+    "gloveId": null
+  },
+  "op_woodland": {
+    "glove": [
+      50,
+      52,
+      34
+    ],
+    "cuff": [
+      53,
+      55,
+      36
+    ],
+    "gloveId": null
+  },
+  "op_flecktarn": {
+    "glove": [
+      45,
+      47,
+      30
+    ],
+    "cuff": [
+      50,
+      51,
+      33
+    ],
+    "gloveId": null
+  },
+  "op_digital_flora": {
+    "glove": [
+      44,
+      53,
+      31
+    ],
+    "cuff": [
+      47,
+      57,
+      35
+    ],
+    "gloveId": null
+  },
+  "op_desert_tan": {
+    "glove": [
+      98,
+      80,
+      55
+    ],
+    "cuff": [
+      104,
+      85,
+      59
+    ],
+    "gloveId": null
+  },
+  "op_ranger_green": {
+    "glove": [
+      50,
+      55,
+      42
+    ],
+    "cuff": [
+      53,
+      58,
+      45
+    ],
+    "gloveId": null
+  },
+  "op_black": {
+    "glove": [
+      20,
+      21,
+      23
+    ],
+    "cuff": [
+      22,
+      23,
+      25
+    ],
+    "gloveId": null
   }
 }

@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from _template import LAYOUT, cloth, finish
 from _uniform import ROOT, existing
+from make_batch4 import SETS, sleeves
 
 OUTFITS = (
     "op_olive", "op_tan", "op_grey",
@@ -42,12 +43,17 @@ def main():
     sheet = Image.new("RGB", (3*(span+gap)+gap, 3*(span+header)+gap), "#191c20")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=34)
-    metadata = {}
+    manifest = ROOT / "sleeves.json"
+    metadata = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
     for i, name in enumerate(OUTFITS):
-        tile = fabric(name)
-        tile.save(ROOT / name / f"{name}_sleeve.png")
-        mean = np.asarray(tile).mean(axis=(0, 1))
-        metadata[name] = {"glove": glove(name), "cuff": np.rint(.65*mean).astype(int).tolist()}
+        if name in SETS:
+            metadata[name] = sleeves(name)
+            tile = existing(name, "sleeve")
+        else:
+            tile = fabric(name)
+            tile.save(ROOT / name / f"{name}_sleeve.png")
+            mean = np.asarray(tile).mean(axis=(0, 1))
+            metadata.setdefault(name, {}).update(glove=glove(name), cuff=np.rint(.65*mean).astype(int).tolist())
 
         x = gap + (i % 3)*(span+gap)
         y = (i // 3)*(span+header)

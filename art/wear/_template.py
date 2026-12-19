@@ -72,7 +72,7 @@ def finish(im, rng, dirty, gather, *, tile=False):
     return Image.fromarray(np.clip(rgb,0,255).astype('uint8'))
 
 
-def face(style, part, f, pants, im, rng):
+def face(style, part, f, pants, im, rng, *, raw=False):
     torso, front, back, outer = part=='T', f=='F', f=='B', f==part
     hood, track, work = style=='hoodie',style=='tracksuit',style=='workwear'
     op = not (hood or track or work)
@@ -282,7 +282,7 @@ def face(style, part, f, pants, im, rng):
                 line((x+3,113,x+8,113),shine)
         else:
             seam(0,118,w,118)
-    return finish(im,rng,not op,not torso)
+    return im if raw else finish(im,rng,not op,not torso)
 
 
 def make(folder, top, bottom):

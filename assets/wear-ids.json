@@ -1,38 +1,38 @@
 {
   "drifter_hoodie_pants": {
-    "assetId": "89723604314265",
+    "assetId": "94159911944149",
     "moderationState": "Approved"
   },
   "drifter_hoodie_shirt": {
-    "assetId": "124585835357711",
+    "assetId": "113980691882397",
     "moderationState": "Approved"
   },
   "drifter_hoodie_sleeve": {
-    "assetId": "94211103822866",
+    "assetId": "139461704550550",
     "moderationState": "Approved"
   },
   "drifter_tracksuit_pants": {
-    "assetId": "116144891955571",
+    "assetId": "96135929293142",
     "moderationState": "Approved"
   },
   "drifter_tracksuit_shirt": {
-    "assetId": "140123864336405",
+    "assetId": "111942394197509",
     "moderationState": "Approved"
   },
   "drifter_tracksuit_sleeve": {
-    "assetId": "115528400474755",
+    "assetId": "105137656780739",
     "moderationState": "Approved"
   },
   "drifter_workwear_pants": {
-    "assetId": "89253006833003",
+    "assetId": "93249196222366",
     "moderationState": "Approved"
   },
   "drifter_workwear_shirt": {
-    "assetId": "110236759717095",
+    "assetId": "137998450232844",
     "moderationState": "Approved"
   },
   "drifter_workwear_sleeve": {
-    "assetId": "79468523902597",
+    "assetId": "81843453559611",
     "moderationState": "Approved"
   },
   "glove_black": {
@@ -47,6 +47,18 @@
     "assetId": "121785891858875",
     "moderationState": "Approved"
   },
+  "op_black_pants": {
+    "assetId": "72244524646941",
+    "moderationState": "Approved"
+  },
+  "op_black_shirt": {
+    "assetId": "78505808858774",
+    "moderationState": "Approved"
+  },
+  "op_black_sleeve": {
+    "assetId": "126982922225453",
+    "moderationState": "Approved"
+  },
   "op_combat_pants": {
     "assetId": "94212557147319",
     "moderationState": "Approved"
@@ -57,6 +69,42 @@
   },
   "op_combat_sleeve": {
     "assetId": "81839552365423",
+    "moderationState": "Approved"
+  },
+  "op_desert_tan_pants": {
+    "assetId": "92066207625152",
+    "moderationState": "Approved"
+  },
+  "op_desert_tan_shirt": {
+    "assetId": "114299291971856",
+    "moderationState": "Approved"
+  },
+  "op_desert_tan_sleeve": {
+    "assetId": "118216528748722",
+    "moderationState": "Approved"
+  },
+  "op_digital_flora_pants": {
+    "assetId": "90606451167057",
+    "moderationState": "Approved"
+  },
+  "op_digital_flora_shirt": {
+    "assetId": "94511522855259",
+    "moderationState": "Approved"
+  },
+  "op_digital_flora_sleeve": {
+    "assetId": "113820796752315",
+    "moderationState": "Approved"
+  },
+  "op_flecktarn_pants": {
+    "assetId": "117501017628938",
+    "moderationState": "Approved"
+  },
+  "op_flecktarn_shirt": {
+    "assetId": "135764394610193",
+    "moderationState": "Approved"
+  },
+  "op_flecktarn_sleeve": {
+    "assetId": "125851760383282",
     "moderationState": "Approved"
   },
   "op_grey_pants": {
@@ -71,6 +119,30 @@
     "assetId": "82010897710600",
     "moderationState": "Approved"
   },
+  "op_mtp_combat_pants": {
+    "assetId": "106118322190247",
+    "moderationState": "Approved"
+  },
+  "op_mtp_combat_shirt": {
+    "assetId": "99367913601795",
+    "moderationState": "Approved"
+  },
+  "op_mtp_combat_sleeve": {
+    "assetId": "126084939130119",
+    "moderationState": "Approved"
+  },
+  "op_mtp_pants": {
+    "assetId": "111777486509729",
+    "moderationState": "Approved"
+  },
+  "op_mtp_shirt": {
+    "assetId": "102534558667147",
+    "moderationState": "Approved"
+  },
+  "op_mtp_sleeve": {
+    "assetId": "133327924505354",
+    "moderationState": "Approved"
+  },
   "op_olive_pants": {
     "assetId": "128411034617320",
     "moderationState": "Approved"
@@ -81,6 +153,18 @@
   },
   "op_olive_sleeve": {
     "assetId": "95295336283263",
+    "moderationState": "Approved"
+  },
+  "op_ranger_green_pants": {
+    "assetId": "83220379087117",
+    "moderationState": "Approved"
+  },
+  "op_ranger_green_shirt": {
+    "assetId": "128854885368584",
+    "moderationState": "Approved"
+  },
+  "op_ranger_green_sleeve": {
+    "assetId": "93346919451762",
     "moderationState": "Approved"
   },
   "op_rolled_pants": {
@@ -117,6 +201,18 @@
   },
   "op_tan_sleeve": {
     "assetId": "135008467102419",
+    "moderationState": "Approved"
+  },
+  "op_woodland_pants": {
+    "assetId": "105681238042830",
+    "moderationState": "Approved"
+  },
+  "op_woodland_shirt": {
+    "assetId": "107845172211167",
+    "moderationState": "Approved"
+  },
+  "op_woodland_sleeve": {
+    "assetId": "119139575407735",
     "moderationState": "Approved"
   }
 }
