@@ -11,7 +11,7 @@
 -- for. Set false once build_outfit.py is fixed to name them correctly.
 
 local OUTFIT = "op_mtp"
-local SWAP_SIDES = true
+local SWAP_SIDES = false -- true only for FBX exported before the build_outfit.py export fix
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

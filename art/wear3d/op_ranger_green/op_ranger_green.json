@@ -1,9 +1,9 @@
 {
   "units": "studs",
   "axes": {
-    "blender": "X left, Y front, Z up",
-    "roblox": "X left, -Z front, Y up",
-    "conversion": "(x,y,z) -> (x,z,-y)",
+    "blender": "scene faces +Y, Z up; Left* objects modelled at +X",
+    "roblox": "front -Z, up +Y, Left* shells on the character's left (-X)",
+    "conversion": "export turns every shell 180 deg about Z and swaps Left/Right names; FBX stores (x,z,-y) of that; Studio's importer turns it 180 deg about Y, so a fresh import lands front -Z with correct sides (no WearMesh swap/turn)",
     "axis_forward": "-Z",
     "axis_up": "Y",
     "bake_space_transform": true,
@@ -42,51 +42,6 @@
       "tris": 692,
       "texture": "textures/LowerTorso.png"
     },
-    "LeftUpperArm": {
-      "object": "LeftUpperArm",
-      "offset": [
-        0,
-        0,
-        0
-      ],
-      "size": [
-        1,
-        1.2,
-        1
-      ],
-      "tris": 780,
-      "texture": "textures/LeftUpperArm.png"
-    },
-    "LeftLowerArm": {
-      "object": "LeftLowerArm",
-      "offset": [
-        0,
-        0,
-        0
-      ],
-      "size": [
-        1,
-        1.1,
-        1
-      ],
-      "tris": 620,
-      "texture": "textures/LeftLowerArm.png"
-    },
-    "LeftHand": {
-      "object": "LeftHand",
-      "offset": [
-        0,
-        0,
-        0
-      ],
-      "size": [
-        1,
-        0.3,
-        1
-      ],
-      "tris": 444,
-      "texture": "textures/LeftHand.png"
-    },
     "RightUpperArm": {
       "object": "RightUpperArm",
       "offset": [
@@ -100,7 +55,7 @@
         1
       ],
       "tris": 780,
-      "texture": "textures/RightUpperArm.png"
+      "texture": "textures/LeftUpperArm.png"
     },
     "RightLowerArm": {
       "object": "RightLowerArm",
@@ -115,7 +70,7 @@
         1
       ],
       "tris": 620,
-      "texture": "textures/RightLowerArm.png"
+      "texture": "textures/LeftLowerArm.png"
     },
     "RightHand": {
       "object": "RightHand",
@@ -130,10 +85,10 @@
         1
       ],
       "tris": 444,
-      "texture": "textures/RightHand.png"
+      "texture": "textures/LeftHand.png"
     },
-    "LeftUpperLeg": {
-      "object": "LeftUpperLeg",
+    "LeftUpperArm": {
+      "object": "LeftUpperArm",
       "offset": [
         0,
         0,
@@ -144,11 +99,11 @@
         1.2,
         1
       ],
-      "tris": 604,
-      "texture": "textures/LeftUpperLeg.png"
+      "tris": 780,
+      "texture": "textures/RightUpperArm.png"
     },
-    "LeftLowerLeg": {
-      "object": "LeftLowerLeg",
+    "LeftLowerArm": {
+      "object": "LeftLowerArm",
       "offset": [
         0,
         0,
@@ -156,14 +111,14 @@
       ],
       "size": [
         1,
-        1.2,
+        1.1,
         1
       ],
-      "tris": 1084,
-      "texture": "textures/LeftLowerLeg.png"
+      "tris": 620,
+      "texture": "textures/RightLowerArm.png"
     },
-    "LeftFoot": {
-      "object": "LeftFoot",
+    "LeftHand": {
+      "object": "LeftHand",
       "offset": [
         0,
         0,
@@ -174,8 +129,8 @@
         0.3,
         1
       ],
-      "tris": 568,
-      "texture": "textures/LeftFoot.png"
+      "tris": 444,
+      "texture": "textures/RightHand.png"
     },
     "RightUpperLeg": {
       "object": "RightUpperLeg",
@@ -190,7 +145,7 @@
         1
       ],
       "tris": 604,
-      "texture": "textures/RightUpperLeg.png"
+      "texture": "textures/LeftUpperLeg.png"
     },
     "RightLowerLeg": {
       "object": "RightLowerLeg",
@@ -205,10 +160,55 @@
         1
       ],
       "tris": 1084,
-      "texture": "textures/RightLowerLeg.png"
+      "texture": "textures/LeftLowerLeg.png"
     },
     "RightFoot": {
       "object": "RightFoot",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        0.3,
+        1
+      ],
+      "tris": 568,
+      "texture": "textures/LeftFoot.png"
+    },
+    "LeftUpperLeg": {
+      "object": "LeftUpperLeg",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 604,
+      "texture": "textures/RightUpperLeg.png"
+    },
+    "LeftLowerLeg": {
+      "object": "LeftLowerLeg",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1,
+        1.2,
+        1
+      ],
+      "tris": 1084,
+      "texture": "textures/RightLowerLeg.png"
+    },
+    "LeftFoot": {
+      "object": "LeftFoot",
       "offset": [
         0,
         0,

@@ -2,7 +2,7 @@
 import bpy, json, math, sys
 import numpy as np
 from pathlib import Path
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from math import sin, cos, pi
 
 # Default to the batch-4 sleeve print unless trousers use a different fabric.
@@ -68,8 +68,12 @@ if isinstance(leg_fabric, tuple):
 else:
     trousers = load_tile(leg_fabric) if leg_fabric else sleeve
 parts = {}
-axes = dict(blender='X left, Y front, Z up', roblox='X left, -Z front, Y up',
-            conversion='(x,y,z) -> (x,z,-y)', axis_forward='-Z', axis_up='Y',
+axes = dict(blender='scene faces +Y, Z up; Left* objects modelled at +X',
+            roblox='front -Z, up +Y, Left* shells on the character\'s left (-X)',
+            conversion='export turns every shell 180 deg about Z and swaps Left/Right names; '
+                       'FBX stores (x,z,-y) of that; Studio\'s importer turns it 180 deg about Y, '
+                       'so a fresh import lands front -Z with correct sides (no WearMesh swap/turn)',
+            axis_forward='-Z', axis_up='Y',
             bake_space_transform=True, use_space_transform=True,
             global_scale=0.01, apply_unit_scale=False)
 # Each side runs from viewer left to right when viewed from outside.
@@ -424,7 +428,27 @@ def build(kind,side):
 objects=[build(k,0) for k in ('UpperTorso','LowerTorso')]
 objects.extend(build(k,d) for group in [('UpperArm','LowerArm','Hand'),('UpperLeg','LowerLeg','Foot')] for d in [1,-1] for k in group)
 
-(root/f'{outfit}.json').write_text(json.dumps(dict(units='studs',axes=axes,parts=parts),indent=2)+'\n')
+# Roblox-ready export. The scene faces +Y with the Left* objects at +X, which is
+# the character's right, and Studio's FBX importer turns the file 180 deg about
+# Y. So for export each shell is turned 180 deg about Z (front to -Y) and
+# Left/Right names are swapped; the scene is restored afterwards for the .blend
+# and the renders.
+def swap_name(n):
+    return 'Right'+n[4:] if n.startswith('Left') else 'Left'+n[5:] if n.startswith('Right') else n
+def roblox_pose(on):
+    turn=Matrix.Rotation(math.pi,4,'Z')
+    for ob in objects:
+        ob.data.transform(turn)
+        ob.data.update()
+        ob.location=(-ob.location.x,-ob.location.y,ob.location.z)
+        ob.name=ob.name+'__tmp'
+        ob.data.name=ob.name
+    for ob in objects:
+        ob.name=swap_name(ob.name[:-5])
+        ob.data.name=ob.name
+roblox_pose(True)
+export_parts={swap_name(k):dict(v,object=swap_name(k)) for k,v in parts.items()}
+(root/f'{outfit}.json').write_text(json.dumps(dict(units='studs',axes=axes,parts=export_parts),indent=2)+'\n')
 for ob in objects: ob.select_set(True)
 bpy.ops.export_scene.fbx(filepath=str(root/f'{outfit}.fbx'),use_selection=True,
     object_types={'MESH'},bake_anim=False,path_mode='RELATIVE',use_triangles=True,
@@ -460,9 +484,10 @@ def verify_fbx():
         assert np.allclose(p.get(b'Lcl Rotation',[0]*3),0,atol=1e-5)
         assert np.allclose(p.get(b'Lcl Scaling',[1]*3),1)
         checked.add(name)
-    assert checked==set(parts)
+    assert checked==set(export_parts)
     print('Verified all local FBX vertices and transforms',flush=True)
 verify_fbx()
+roblox_pose(False)
 
 bpy.ops.wm.save_as_mainfile(filepath=str(root/f'{outfit}.blend'),relative_remap=True)
 
