@@ -41,7 +41,7 @@ local VIEWS: { CFrame } = {
 local function marker(color: Color3, parent: Instance): Part
 	local p = Instance.new("Part")
 	p.Shape = Enum.PartType.Ball
-	p.Size = Vector3.new(0.08, 0.08, 0.08)
+	p.Size = Vector3.new(0.14, 0.14, 0.14)
 	p.Color = color
 	p.Material = Enum.Material.Neon
 	p.Anchored = true

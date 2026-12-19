@@ -116,11 +116,12 @@ local LOWER = 0.9
 -- Firing hand: centred a little down the pistol grip, knuckles forward and
 -- down around the front strap.
 local HAND_ON_GRIP = CFrame.new(0, -0.1, 0.04) * CFrame.Angles(math.rad(-40), 0, 0)
--- Support hand: from the lower left, palm under the handguard, fingers
--- wrapping over to the right; the block encloses the handguard.
-local HAND_ON_HANDGUARD = CFrame.new(-0.06, -0.06, 0.02)
-	* CFrame.Angles(0, math.rad(-28), 0)
-	* CFrame.Angles(0, 0, math.rad(-20))
+-- Support hand: over the top-left of the handguard, its back towards the
+-- camera, fingers wrapping across the top to the right; the block encloses
+-- the handguard so it reads as gripping it.
+local HAND_ON_HANDGUARD = CFrame.new(-0.07, 0.06, 0)
+	* CFrame.Angles(0, math.rad(-22), 0)
+	* CFrame.Angles(0, 0, math.rad(30))
 -- Handguns: the support hand cups the firing hand from the left.
 local HAND_ON_FIRING_HAND = CFrame.new(0, -0.1, 0.04)
 	* CFrame.Angles(math.rad(-40), 0, 0)
