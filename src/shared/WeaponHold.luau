@@ -72,7 +72,7 @@ local SCOPE_SHIFT: Offset = { x = 0.07, y = -0.11, z = -0.14 }
 -- Tuned in Studio. Keep these exactly as tuned; derive new guns instead.
 local TUNED: { [string]: Tuned } = {
 	p9_warden = {
-		hip = pose(0.06, -0.36, -1.3, 2, 4, 2),
+		hip = pose(0.06, -0.5, -2.0, 2, 4, 2),
 		eye = 1.25,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},

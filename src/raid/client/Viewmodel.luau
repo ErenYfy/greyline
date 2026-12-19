@@ -115,8 +115,8 @@ local SHOULDER_L = Vector3.new(-1.5, -1.25, -0.7)
 -- Handguns are held out in front: the shoulders sit low and forward so the
 -- forearms rise from below to the grip instead of reaching past the camera,
 -- and the slide stays in view above the hands.
-local PISTOL_SHOULDER_R = Vector3.new(0.45, -1.6, -0.6)
-local PISTOL_SHOULDER_L = Vector3.new(-0.55, -1.6, -0.6)
+local PISTOL_SHOULDER_R = Vector3.new(0.45, -1.7, -1.0)
+local PISTOL_SHOULDER_L = Vector3.new(-0.55, -1.7, -1.0)
 local UPPER = 0.95
 local LOWER = 0.9
 -- Hand frames relative to the grip points (handle-aligned: -Z towards the
