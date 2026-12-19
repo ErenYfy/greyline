@@ -28,8 +28,9 @@
 --
 -- Gun parts are found by exact name first (GunParts roles, GunModel.roles:
 -- the detail rework's Magazine, ChargingHandle, Bolt, BoltCatch, MagRelease,
--- Selector, Trigger, Slide, SlideStop, BoltHandle, Pump, LoadingPort, each
--- with whatever is welded under it, turning about its own pivot), then by
+-- Selector, Trigger, Slide, SlideStop, BoltHandle, Pump, LoadingPort,
+-- ActionRelease, each with whatever is welded under it, turning about its own
+-- pivot where GunParts.artPivots trusts the import), then by
 -- the older heuristics: Mag* (or Move = "Mag"), Slide, Bolt, Pump
 -- (GunModel.moving), *Charging* (or the "charging" slot's part), a Port part,
 -- Lid / FeedCover. The rig points Port (casings) and MagWell (mag seat,
@@ -252,7 +253,9 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 		end
 		return list[1]
 	end
-	local magParts: { number } = table.clone(role("Magazine"))
+	-- A Magazine mesh that never leaves the gun (the M12's tube) is no mag.
+	local magFixed = GunParts.fixedOnGun(itemId, "Magazine")
+	local magParts: { number } = if magFixed then {} else table.clone(role("Magazine"))
 	local exactMag = #magParts > 0
 	local chargeParts: { number } = table.clone(role("ChargingHandle"))
 	local lidParts: { number } = {}
@@ -275,7 +278,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 				continue
 			end
 		end
-		if path == nil and not exactMag and (move == "Mag" or isMagName(p.Name)) then
+		if path == nil and not exactMag and not magFixed and (move == "Mag" or isMagName(p.Name)) then
 			table.insert(magParts, i)
 			local volume = p.Size.X * p.Size.Y * p.Size.Z
 			if volume > largestMag then
@@ -295,7 +298,11 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 	local slideParts = gun.moving.Slide or {}
 	local pumpParts = gun.moving.Pump or {}
 	-- Detail-rework pieces (empty on older art).
-	local carrierParts = role("Bolt") -- the carrier seen in the port (AR, SR, K-45)
+	local carrierParts = role("Bolt") -- the carrier seen in the port (AR, SR, K-45, VK)
+	-- What moves it: the handle and the shots, the pump (M12), or the bolt
+	-- handle (B-338, where it is one of the boltParts already).
+	local carrierDriver = GunParts.carrierDriver(itemId)
+	local actionReleaseParts = role("ActionRelease")
 	local catchParts = role("BoltCatch")
 	local releaseParts = role("MagRelease")
 	local selectorParts = role("Selector")
@@ -304,9 +311,11 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 	local portGateParts = role("LoadingPort")
 	-- A part's pivot in handle space: the art origin (MeshPart PivotOffset)
 	-- when the import kept it, else `fallback` (default the part's centre).
+	-- Batch-2 imports put every pivot at the model origin: not a hinge.
+	local artPivots = GunParts.artPivots(itemId)
 	local function pivotOf(i: number, fallback: Vector3?): Vector3
 		local p = gun.parts[i]
-		if p.PivotOffset ~= CFrame.identity then
+		if artPivots and p.PivotOffset ~= CFrame.identity then
 			return (gun.offsets[i] * p.PivotOffset).Position
 		end
 		return fallback or gun.offsets[i].Position
@@ -343,6 +352,10 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 		elseif profile.rack == "boltAction" then "bolt"
 		elseif profile.rack == "pump" then "pump"
 		else "handle"
+	-- Whether working the action (rack, chamber check, pump stroke) drags
+	-- the Bolt mesh along: an AR / VK handle, or the M12's action bars.
+	local carrierFollowsRack = (rackKind == "handle" and carrierDriver == "handle")
+		or (rackKind == "pump" and carrierDriver == "pump")
 	local rackParts: { number } = if rackKind == "bolt"
 		then boltParts
 		elseif rackKind == "slide" then slideParts
@@ -1184,6 +1197,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 		local carrier = 0 -- 0..1 of the carrier's travel this frame
 		local catchPress = 0 -- 0..1 the bolt catch slapped in
 		local gatePush = 0 -- 0..1 the loading gate pushed in by a shell
+		local actionRelease = 0 -- 0..1 the pump's action release pressed
 
 		-- Reload.
 		local f = reloadFrame(now)
@@ -1224,8 +1238,8 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 					moveParts(parts, boltParts, boltFrame(f.boltLift, f.rack))
 				elseif motion ~= "boltCatch" then
 					moveParts(parts, rackParts, CFrame.new(0, 0, TRAVEL[rackKind] * f.rack))
-					if rackKind == "handle" then
-						carrier = math.max(carrier, f.rack) -- the handle drags the carrier
+					if carrierFollowsRack then
+						carrier = math.max(carrier, f.rack) -- the handle (or pump) drags the carrier
 					end
 				end
 			elseif slideLocked then
@@ -1292,7 +1306,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 					used = true
 					moveParts(parts, slideParts, CFrame.new(0, 0, TRAVEL.slide * travel))
 				end
-				if rackKind == "handle" then
+				if rackKind == "handle" and carrierDriver == "handle" then
 					carrier = math.max(carrier, travel) -- the carrier cycles, the handle stays
 				end
 			elseif u >= 1 then
@@ -1307,8 +1321,12 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 						right = rightRest:Lerp(by * knob, onBolt)
 					end
 				else
-					local by = CFrame.new(0, 0, TRAVEL.pump * WeaponAnim.pumpCycle(u))
+					local stroke = WeaponAnim.pumpCycle(u)
+					local by = CFrame.new(0, 0, TRAVEL.pump * stroke)
 					moveParts(parts, pumpParts, by)
+					if carrierFollowsRack then
+						carrier = math.max(carrier, stroke)
+					end
 					left = by * (left or leftRest)
 				end
 			end
@@ -1344,10 +1362,15 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 				local by = CFrame.new(0, 0, TRAVEL.pump * pull)
 				moveParts(parts, pumpParts, by)
 				left = by * leftRest
+				if carrierFollowsRack then
+					carrier = math.max(carrier, pull)
+				end
+				-- The trigger finger presses the action release to unlock the pump.
+				actionRelease = GunParts.press(now - c)
 			else
 				local travel = TRAVEL[rackKind] * pull
 				moveParts(parts, rackParts, CFrame.new(0, 0, travel))
-				if rackKind == "handle" then
+				if carrierFollowsRack then
 					carrier = math.max(carrier, pull)
 				end
 				local grip = if rackKind == "slide" then anchors.top else anchors.rack
@@ -1372,11 +1395,21 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 				heldBack = math.max(heldBack, GunParts.slam(now - released))
 			end
 		end
-		if #carrierParts > 0 then
+		-- (A bolt-action's Bolt already went with the bolt handle.)
+		if #carrierParts > 0 and carrierDriver ~= "bolt" then
 			carrier = math.max(carrier, heldBack)
 			if carrier > 1e-3 then
 				used = true
-				moveParts(parts, carrierParts, CFrame.new(0, 0, TRAVEL.carrier * carrier))
+				local stroke = if carrierDriver == "pump" then TRAVEL.pump else TRAVEL.carrier
+				moveParts(parts, carrierParts, CFrame.new(0, 0, stroke * carrier))
+			end
+		end
+		-- Pump action release (M12): pressed while the action opens.
+		if #actionReleaseParts > 0 and actionRelease > 1e-3 then
+			local by = motionFrame("ActionRelease", actionRelease)
+			if by ~= nil then
+				used = true
+				moveParts(parts, actionReleaseParts, by)
 			end
 		end
 		-- Bolt catch: up (top out) while the carrier is held, pressed in by the slap.

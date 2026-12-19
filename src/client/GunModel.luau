@@ -27,9 +27,9 @@
 --   by the viewmodel when the action cycles (BoltHandle counts as Bolt).
 --   Detail rework: meshes named exactly after a GunParts role (Magazine,
 --   ChargingHandle, Bolt, BoltCatch, MagRelease, Selector, Trigger, Slide,
---   SlideStop, BoltHandle, Pump, LoadingPort) are listed in `roles`, with any
---   parts welded under them; optional Handle attachments MagWell and Port
---   become `magWell` / `port`.
+--   SlideStop, BoltHandle, Pump, LoadingPort, ActionRelease) are listed in
+--   `roles`, with any parts welded under them; optional Handle attachments
+--   MagWell and Port become `magWell` / `port`.
 -- Without assets a procedural stand-in is built from shaped parts.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
