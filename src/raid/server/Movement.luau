@@ -1,7 +1,12 @@
 --!strict
 -- Server-owned movement: walk/sprint speed from health, carried weight and
--- armor, leg stamina, and a basic speed sanity check. The client only says it
--- wants to sprint; the server decides whether it can and sets WalkSpeed.
+-- armor, leg stamina, stance, and a basic speed sanity check. The client only
+-- says it wants to sprint or change stance; the server decides and sets WalkSpeed.
+--
+-- Stance (stand / crouch / prone) and lean are posed on the server through the
+-- R15 Motor6D C0s and Humanoid.HipHeight, so every client (and the hitboxes the
+-- server tests shots against) sees the same body. Originals are restored on
+-- stand and on a new character.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +16,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Health = require(ReplicatedStorage.Shared.Health)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Stance = require(ReplicatedStorage.Shared.Stance)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local Weight = require(ReplicatedStorage.Shared.Weight)
@@ -39,6 +45,15 @@ local CHECK_WINDOW = 1 -- seconds per speed sanity window
 local CHECK_SLACK = 1.35 -- tolerated factor over the allowed speed
 local CHECK_EXTRA = 4 -- studs of extra slack per window (physics, network)
 
+-- Posing (radians, studs).
+local CROUCH_DROP = 1.0 -- HipHeight lowered by this much
+local CROUCH_BEND = math.rad(55) -- thighs forward; knees bend twice this back
+local CROUCH_TORSO = math.rad(12) -- upper body tips forward
+local PRONE_HIP_HEIGHT = 0.35
+local PRONE_ROOT_DROP = 0.9 -- lower torso below the root part when lying flat
+
+local STANCES: { string } = { "stand", "crouch", "prone" }
+
 export type MovementState = {
 	walkSpeed: number,
 	sprintSpeed: number,
@@ -46,6 +61,15 @@ export type MovementState = {
 	stamina: number, -- 0..1
 	weight: number,
 	weightLimit: number,
+	stance: Types.Stance,
+	lean: number, -- -1 left, 0, 1 right
+}
+
+-- Original joint offsets of one character, captured before the first pose.
+type Pose = {
+	character: Model,
+	hipHeight: number,
+	c0: { [Motor6D]: CFrame },
 }
 
 type Entry = {
@@ -63,6 +87,16 @@ type Entry = {
 	-- Noise for the AI.
 	stepTimer: number,
 	airborneSince: number?,
+	sprinting: boolean,
+	-- Stance: the applied one, and a change in progress (applies at pendingAt).
+	stance: Types.Stance,
+	lean: number,
+	pending: Types.Stance?,
+	pendingAt: number,
+	wantedLean: number,
+	pose: Pose?,
+	posedStance: Types.Stance,
+	posedLean: number,
 }
 
 local Movement = {}
@@ -87,6 +121,15 @@ local function getEntry(player: Player): Entry
 		windowMaxSpeed = 0,
 		stepTimer = 0,
 		airborneSince = nil,
+		sprinting = false,
+		stance = "stand",
+		lean = 0,
+		pending = nil,
+		pendingAt = 0,
+		wantedLean = 0,
+		pose = nil,
+		posedStance = "stand",
+		posedLean = 0,
 	}
 	entries[player] = entry
 	return entry
@@ -129,6 +172,8 @@ local function changed(a: MovementState?, b: MovementState): boolean
 		or a.canSprint ~= b.canSprint
 		or a.stamina ~= b.stamina
 		or a.weight ~= b.weight
+		or a.stance ~= b.stance
+		or a.lean ~= b.lean
 end
 
 -- Warns (no kick yet) when a character covers much more ground than its speed allows.
@@ -162,6 +207,101 @@ local function speedCheck(player: Player, entry: Entry, root: BasePart, humanoid
 	entry.windowMaxSpeed = humanoid.WalkSpeed
 end
 
+-- Posing ------------------------------------------------------------------
+
+-- R15 joints the poses touch: { part holding the Motor6D, Motor6D name }.
+local JOINTS: { { string } } = {
+	{ "LowerTorso", "Root" },
+	{ "UpperTorso", "Waist" },
+	{ "LeftUpperLeg", "LeftHip" },
+	{ "RightUpperLeg", "RightHip" },
+	{ "LeftLowerLeg", "LeftKnee" },
+	{ "RightLowerLeg", "RightKnee" },
+}
+
+local function motor(character: Model, partName: string, jointName: string): Motor6D?
+	local part = character:FindFirstChild(partName)
+	local joint = if part then part:FindFirstChild(jointName) else nil
+	return if joint ~= nil and joint:IsA("Motor6D") then joint :: Motor6D else nil
+end
+
+local function capturePose(character: Model, humanoid: Humanoid): Pose
+	local c0: { [Motor6D]: CFrame } = {}
+	for _, joint in JOINTS do
+		local m = motor(character, joint[1], joint[2])
+		if m ~= nil then
+			c0[m] = m.C0
+		end
+	end
+	return { character = character, hipHeight = humanoid.HipHeight, c0 = c0 }
+end
+
+local function setC0(pose: Pose, partName: string, jointName: string, offset: CFrame)
+	local m = motor(pose.character, partName, jointName)
+	local original = if m then pose.c0[m] else nil
+	if m ~= nil and original ~= nil then
+		m.C0 = original * offset
+	end
+end
+
+-- Poses the character for the entry's stance and lean (no-op when unchanged).
+-- Standing with no lean puts every joint back to its original C0.
+local function applyPose(entry: Entry, character: Model, humanoid: Humanoid)
+	local pose = entry.pose
+	if
+		pose ~= nil
+		and pose.character == character
+		and entry.posedStance == entry.stance
+		and entry.posedLean == entry.lean
+	then
+		return
+	end
+	if pose == nil or pose.character ~= character then
+		-- A fresh character is unposed: its current joints are the originals.
+		pose = capturePose(character, humanoid)
+		entry.pose = pose
+	end
+	local p = pose :: Pose
+	local root = CFrame.identity
+	local hip = CFrame.identity
+	local knee = CFrame.identity
+	local hipHeight = p.hipHeight
+	if entry.stance == "crouch" then
+		hipHeight = math.max(p.hipHeight - CROUCH_DROP, 0.1)
+		root = CFrame.Angles(-CROUCH_TORSO, 0, 0)
+		hip = CFrame.Angles(CROUCH_BEND + CROUCH_TORSO, 0, 0)
+		knee = CFrame.Angles(-2 * CROUCH_BEND, 0, 0)
+	elseif entry.stance == "prone" then
+		hipHeight = math.min(PRONE_HIP_HEIGHT, p.hipHeight)
+		root = CFrame.new(0, -PRONE_ROOT_DROP, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+	end
+	humanoid.HipHeight = hipHeight
+	setC0(p, "LowerTorso", "Root", root)
+	setC0(p, "LeftUpperLeg", "LeftHip", hip)
+	setC0(p, "RightUpperLeg", "RightHip", hip)
+	setC0(p, "LeftLowerLeg", "LeftKnee", knee)
+	setC0(p, "RightLowerLeg", "RightKnee", knee)
+	setC0(p, "UpperTorso", "Waist", CFrame.Angles(0, 0, -entry.lean * math.rad(Stance.LEAN_DEGREES)))
+	entry.posedStance = entry.stance
+	entry.posedLean = entry.lean
+end
+
+local function legsBroken(health: Health.HealthState): boolean
+	local left = health.parts.leftLeg
+	local right = health.parts.rightLeg
+	return left.fracture or right.fracture or left.hp <= 0 or right.hp <= 0
+end
+
+-- Finishes a stance change whose transition time is up; works out the lean.
+local function settleStance(entry: Entry, now: number)
+	local pending = entry.pending
+	if pending ~= nil and now >= entry.pendingAt then
+		entry.stance = pending
+		entry.pending = nil
+	end
+	entry.lean = if entry.pending == nil and Stance.canLean(entry.stance) then entry.wantedLean else 0
+end
+
 -- Footsteps every STEP_INTERVAL while moving on the ground, and a thud on landing.
 local function emitNoise(
 	entry: Entry,
@@ -192,7 +332,10 @@ local function emitNoise(
 		entry.stepTimer += dt
 		if entry.stepTimer >= STEP_INTERVAL then
 			entry.stepTimer -= STEP_INTERVAL
-			Noise.emit(feet, if sprinting then "sprint" else "walk", character, nil)
+			local kind = Stance.noiseKind(entry.stance, sprinting)
+			if kind ~= nil then
+				Noise.emit(feet, kind, character, nil)
+			end
 		end
 	else
 		entry.stepTimer = 0
@@ -215,7 +358,13 @@ local function update(player: Player, entry: Entry, dt: number, now: number)
 	end
 	local kg = entry.weight
 
-	local factor = Health.moveSpeedMultiplier(health, now) * Weight.speedFactor(kg) * armorFactor(player)
+	settleStance(entry, now)
+	applyPose(entry, character :: Model, humanoid)
+
+	local factor = Health.moveSpeedMultiplier(health, now)
+		* Weight.speedFactor(kg)
+		* armorFactor(player)
+		* (Stance.SPEED[entry.stance] or 1)
 	local walk = BASE_WALK * factor
 	local sprint = BASE_SPRINT * factor
 	local usingMed = ItemUse.usingMed(player)
@@ -227,12 +376,15 @@ local function update(player: Player, entry: Entry, dt: number, now: number)
 		entry.exhausted = false
 	end
 	local canSprint = not usingMed
+		and entry.pending == nil
+		and Stance.canSprint(entry.stance)
 		and not entry.exhausted
 		and entry.stamina > 0
 		and Health.canSprint(health)
 		and Weight.canSprint(kg)
 	local moving = humanoid.MoveDirection.Magnitude > 0.1
 	local sprinting = canSprint and entry.wantsSprint and moving
+	entry.sprinting = sprinting
 
 	if sprinting then
 		entry.stamina -= dt / SPRINT_SECONDS * Weight.staminaDrain(kg)
@@ -259,6 +411,8 @@ local function update(player: Player, entry: Entry, dt: number, now: number)
 		stamina = round(entry.stamina, 0.05),
 		weight = round(kg, 0.1),
 		weightLimit = Weight.SOFT_LIMIT,
+		stance = entry.stance,
+		lean = entry.lean,
 	}
 	if changed(entry.lastSent, state) then
 		entry.lastSent = state
@@ -275,6 +429,50 @@ function Movement.reset(player: Player)
 		entry.exhausted = false
 		entry.lastSent = nil
 		entry.weightAt = -math.huge
+		entry.stance = "stand"
+		entry.lean = 0
+		entry.wantedLean = 0
+		entry.pending = nil
+		entry.pose = nil
+		entry.posedStance = "stand"
+		entry.posedLean = 0
+		entry.sprinting = false
+	end
+end
+
+-- The player's current (applied) stance.
+function Movement.stanceOf(player: Player): Types.Stance
+	local entry = entries[player]
+	return if entry then entry.stance else "stand"
+end
+
+-- Stance(stance, lean): the wanted stance and lean (-1 left, 0, 1 right).
+-- A stance change applies after Stance.transitionTime; lean applies at once
+-- where the stance allows it.
+local function onStance(player: Player, rawStance: unknown, rawLean: unknown)
+	local wanted = Validate.oneOf(rawStance, STANCES)
+	local lean = Validate.integer(rawLean, -1, 1)
+	local health = RaidHealth.get(player)
+	if wanted == nil or lean == nil or health == nil or health.dead then
+		return
+	end
+	local entry = getEntry(player)
+	local target = wanted :: Types.Stance
+	local now = os.clock()
+	if target == entry.stance then
+		entry.pending = nil
+	elseif target ~= entry.pending then
+		if Stance.canChange(entry.stance, target, entry.sprinting, legsBroken(health)) then
+			entry.pending = target
+			entry.pendingAt = now + Stance.transitionTime(entry.stance, target)
+		end
+	end
+	entry.wantedLean = lean
+	settleStance(entry, now)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character ~= nil and humanoid ~= nil and humanoid.Health > 0 then
+		applyPose(entry, character, humanoid)
 	end
 end
 
@@ -285,6 +483,8 @@ function Movement.start()
 			getEntry(player).wantsSprint = wants
 		end
 	end)
+	-- Lean is held on a key: allow quick taps.
+	Net.listen("Stance", RateLimiter.new(10, 16), onStance)
 	Players.PlayerRemoving:Connect(function(player)
 		entries[player] = nil
 	end)
