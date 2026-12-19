@@ -37,7 +37,6 @@ local SWAPPED_SIDES: { [string]: boolean } = {
 	op_woodland = true,
 	op_flecktarn = true,
 	op_digital_flora = true,
-	op_desert_tan = true,
 }
 
 -- Those same exports also face backwards (the importer turned the scene 180
