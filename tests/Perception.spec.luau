@@ -94,6 +94,7 @@ return {
 				crouchWalk = 7,
 				land = 30,
 				reload = 14,
+				melee = 24,
 				door = 40,
 				voice = 60,
 				explosion = 600,

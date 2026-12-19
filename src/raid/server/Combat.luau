@@ -34,6 +34,7 @@ local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
+local Melee = require(ReplicatedStorage.Shared.Melee)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Projectile) :: any
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
@@ -109,6 +110,26 @@ local function equippedItem(player: Player): (ItemInstance?, Weapons.WeaponStats
 	return item, Weapons.get(item.defId)
 end
 
+-- The melee weapon in the player's melee slot and its stats (nil without one).
+local function meleeItem(player: Player): (ItemInstance?, Types.MeleeDef?)
+	local data = PlayerData.get(player)
+	local item = if data then Inventory.getSlot(data, "melee") else nil
+	local stats = if item then Melee.statsOf(Items.get(item.defId)) else nil
+	if item == nil or stats == nil then
+		return nil, nil
+	end
+	return item, stats
+end
+
+-- The melee weapon in hand: drawn (melee key) and still in the melee slot.
+function Combat.meleeInHand(player: Player): (ItemInstance?, Types.MeleeDef?)
+	local state = RaidPlayers.get(player)
+	if state == nil or not state.meleeDrawn then
+		return nil, nil
+	end
+	return meleeItem(player)
+end
+
 -- Handling over the weapon's whole part tree (recoil, ergonomics, velocity, loudness...).
 function Combat.handlingOf(item: ItemInstance): Handling
 	return WeaponMods.aggregate(item)
@@ -145,6 +166,7 @@ end
 function Combat.pushWeaponState(player: Player)
 	local state = RaidPlayers.get(player)
 	local item, stats = equippedItem(player)
+	local melee = Combat.meleeInHand(player)
 	local mag = if item then item.mag else nil
 	local heat = if item then roundTo(item.heat or 0, 0.05) else 0
 	sentHeat[player] = heat
@@ -161,8 +183,10 @@ function Combat.pushWeaponState(player: Player)
 		character:SetAttribute("WeaponActionSeconds", if info then info.seconds else nil)
 	end
 	Net.fireClient("WeaponState", player, {
-		equipped = if state then state.equipped else nil,
+		-- "melee" while the melee weapon is in hand (no gun then).
+		equipped = if melee ~= nil then "melee" elseif state then state.equipped else nil,
 		itemId = if item then item.defId else nil,
+		meleeId = if melee then melee.defId else nil,
 		magDefId = if mag then mag.defId else nil,
 		chambered = item ~= nil and item.chambered ~= nil,
 		magCount = if mag then Magazine.count(mag) else nil,
@@ -378,12 +402,16 @@ local function cancelFix(player: Player)
 	end
 end
 
-function Combat.equip(player: Player, slot: Types.WeaponSlot?)
+-- Puts a gun slot, the melee weapon ("melee") or nothing in hand. Like an
+-- empty gun slot, drawing an empty melee slot leaves the hands empty.
+function Combat.equip(player: Player, slot: (Types.WeaponSlot | "melee")?)
 	local state = RaidPlayers.get(player)
 	if state == nil then
 		return
 	end
-	state.equipped = slot
+	local melee = slot == "melee"
+	state.meleeDrawn = melee and meleeItem(player) ~= nil
+	state.equipped = if melee then nil else slot :: Types.WeaponSlot?
 	local item = equippedItem(player)
 	equippedUid[player] = if item then item.uid else nil
 	state.reloadingUntil = 0
@@ -407,6 +435,7 @@ local function hitboxName(part: BasePart): string
 	end
 	return part.Name
 end
+Combat.hitboxName = hitboxName
 
 -- A random direction within `degrees` of `direction` (uniform over the cone's disk).
 local function scatter(direction: Vector3, degrees: number): Vector3
@@ -1107,7 +1136,7 @@ function Combat.start(inventoryChanged: (Player) -> ())
 	Net.listen("FixMalfunction", RateLimiter.new(2, 3), onFixMalfunction)
 	Net.handle("CheckWeapon", RateLimiter.new(1, 3), onCheckWeapon)
 	Net.listen("Equip", RateLimiter.new(4, 6), function(player: Player, rawSlot: unknown)
-		local slot = Validate.oneOf(rawSlot, { "primary", "primary2", "holster", "none" })
+		local slot = Validate.oneOf(rawSlot, { "primary", "primary2", "holster", "melee", "none" })
 		if slot == nil then
 			return
 		end
@@ -1117,6 +1146,7 @@ function Combat.start(inventoryChanged: (Player) -> ())
 				then "primary"
 				elseif slot == "primary2" then "primary2"
 				elseif slot == "holster" then "holster"
+				elseif slot == "melee" then "melee"
 				else nil
 		)
 	end)
@@ -1156,6 +1186,10 @@ end
 -- Inventory changes can move the equipped weapon away; re-check it.
 function Combat.refresh(player: Player)
 	local state = RaidPlayers.get(player)
+	-- The melee weapon was moved out of its slot: the hands are empty.
+	if state ~= nil and state.meleeDrawn and meleeItem(player) == nil then
+		state.meleeDrawn = false
+	end
 	if state ~= nil and state.equipped ~= nil then
 		local item = equippedItem(player)
 		if item == nil then

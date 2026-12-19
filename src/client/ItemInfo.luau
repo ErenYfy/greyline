@@ -412,7 +412,7 @@ function ItemInfo.inspectLines(item: ItemInstance): { string }
 			lines,
 			`Damage {melee.damage}  ·  reach {melee.reach} studs  ·  {melee.swingTime} s swing`
 		)
-		table.insert(lines, "Melee attacks are not in yet")
+		table.insert(lines, "In raid: G draws it, LMB swings")
 	end
 	if def.blocksFaceCover then
 		table.insert(lines, "Face piece: no face cover with this helmet")
