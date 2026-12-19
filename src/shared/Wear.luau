@@ -1,7 +1,8 @@
 --!strict
 -- Clothing textures (classic Shirt/Pants templates) uploaded as Roblox Image
 -- assets; ids from assets/wear-ids.json (tools/upload-images.py). Pure data.
--- Art: art/wear/<outfit>/ on branch art/uniforms-batch1.
+-- Art: art/wear/<outfit>/ on branch art/uniforms-batch1 (batch 3: camo sets,
+-- two-tone combat shirt, softshell, rolled sleeves; gloves on the hand band).
 
 export type Outfit = { shirt: string, pants: string }
 
@@ -9,16 +10,28 @@ local Wear = {}
 
 -- Operator presets (Operator.luau uses the same ids).
 Wear.OPERATOR = table.freeze({
-	op_olive = table.freeze({ shirt = "rbxassetid://71470576037066", pants = "rbxassetid://113174256456507" }),
-	op_grey = table.freeze({ shirt = "rbxassetid://84456601332947", pants = "rbxassetid://78468730297974" }),
-	op_tan = table.freeze({ shirt = "rbxassetid://128032171340623", pants = "rbxassetid://132524418802603" }),
+	op_olive = table.freeze({
+		shirt = "rbxassetid://123688590198041",
+		pants = "rbxassetid://128411034617320",
+	}),
+	op_tan = table.freeze({ shirt = "rbxassetid://85215277810404", pants = "rbxassetid://101685386808891" }),
+	op_grey = table.freeze({ shirt = "rbxassetid://132070688586660", pants = "rbxassetid://119887106959011" }),
+	op_combat = table.freeze({ shirt = "rbxassetid://83026839686150", pants = "rbxassetid://94212557147319" }),
+	op_softshell = table.freeze({
+		shirt = "rbxassetid://72980447310891",
+		pants = "rbxassetid://95503095530624",
+	}),
+	op_rolled = table.freeze({
+		shirt = "rbxassetid://85240349917047",
+		pants = "rbxassetid://108100819587286",
+	}),
 } :: { [string]: Outfit })
 
 -- Drifter outfits, picked per NPC by seed.
 Wear.DRIFTER = table.freeze({
-	table.freeze({ shirt = "rbxassetid://78178051926976", pants = "rbxassetid://128237911907055" }),
-	table.freeze({ shirt = "rbxassetid://96019010337545", pants = "rbxassetid://123209166093252" }),
-	table.freeze({ shirt = "rbxassetid://82159764893140", pants = "rbxassetid://106923750781211" }),
+	table.freeze({ shirt = "rbxassetid://124585835357711", pants = "rbxassetid://89723604314265" }),
+	table.freeze({ shirt = "rbxassetid://140123864336405", pants = "rbxassetid://116144891955571" }),
+	table.freeze({ shirt = "rbxassetid://110236759717095", pants = "rbxassetid://89253006833003" }),
 } :: { Outfit })
 
 -- Put a shirt and trousers on a character model (replaces any it has).

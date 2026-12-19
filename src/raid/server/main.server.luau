@@ -184,6 +184,63 @@ Players.PlayerRemoving:Connect(function(player)
 	shownGear[player] = nil
 end)
 
+-- Studio only: every operator preset in a row in front of the first spawn,
+-- in full kit, to look at uniforms and gear.
+local mannequinsPlaced = false
+local MANNEQUIN_KIT = {
+	{ helmet = "helmet_ballistic", armor = "vest_plate", rig = nil, backpack = "daypack" },
+	{ helmet = "helmet_cap", armor = "vest_soft", rig = "rig_strap", backpack = nil },
+	{ helmet = "helmet_visor", armor = "vest_heavy", rig = nil, backpack = nil },
+	{ helmet = "helmet_ballistic", armor = nil, rig = "rig_tactical", backpack = "daypack" },
+	{ helmet = "helmet_cap", armor = "vest_plate", rig = "rig_strap", backpack = nil },
+	{ helmet = "helmet_ballistic", armor = "vest_plate", rig = nil, backpack = nil },
+}
+local function placeMannequins(at: CFrame)
+	if mannequinsPlaced or not RunService:IsStudio() or not Config.Debug.StudioMannequins then
+		return
+	end
+	mannequinsPlaced = true
+	local folder = Instance.new("Folder")
+	folder.Name = "Mannequins"
+	folder.Parent = workspace
+	local count = #Operator.PRESETS
+	for i, preset in Operator.PRESETS do
+		local model = Players:CreateHumanoidModelFromDescription(
+			Operator.description(preset.id),
+			Enum.HumanoidRigType.R15
+		)
+		model.Name = preset.id
+		Operator.dress(model, preset.id)
+		local kit = MANNEQUIN_KIT[(i - 1) % #MANNEQUIN_KIT + 1]
+		local gear: GearLook.Loadout = {
+			helmet = kit.helmet,
+			armor = kit.armor,
+			rig = kit.rig,
+			backpack = kit.backpack,
+			faceCover = preset.faceCover,
+			eyewear = preset.eyewear,
+			headset = preset.headset,
+			helmetAddon = preset.helmetAddon,
+			kneepads = preset.kneepads,
+		}
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root ~= nil then
+			root.Anchored = true
+		end
+		-- A row 14 studs ahead, facing back at the spawn.
+		local x = (i - (count + 1) / 2) * 4
+		local spot = at * CFrame.new(x, 0, -14)
+		model:PivotTo(
+			CFrame.lookAt(
+				spot.Position,
+				at.Position * Vector3.new(1, 0, 1) + Vector3.new(0, spot.Position.Y, 0)
+			)
+		)
+		GearLook.apply(model, gear)
+		model.Parent = folder
+	end
+end
+
 local function spawnCharacter(player: Player)
 	local state = RaidPlayers.get(player)
 	if state == nil then
@@ -197,7 +254,9 @@ local function spawnCharacter(player: Player)
 	end
 	Operator.dress(character, nil)
 	showGear(player, character)
-	character:PivotTo(takeSpawn())
+	local spawnAt = takeSpawn()
+	character:PivotTo(spawnAt)
+	placeMannequins(spawnAt)
 	state.alive = true
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.BreakJointsOnDeath = false

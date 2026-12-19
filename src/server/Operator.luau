@@ -57,6 +57,36 @@ local presets: { Preset } = {
 		headset = "headset_comms",
 		kneepads = "kneepads",
 	},
+	{
+		id = "op_combat",
+		skin = Color3.fromRGB(176, 132, 100),
+		top = Color3.fromRGB(70, 80, 58),
+		bottom = Color3.fromRGB(60, 66, 48),
+		faceCover = "balaclava",
+		eyewear = "glasses",
+		headset = "headset_comms",
+		helmetAddon = "nvg_shroud",
+		kneepads = "kneepads",
+	},
+	{
+		id = "op_softshell",
+		skin = Color3.fromRGB(204, 160, 128),
+		top = Color3.fromRGB(56, 58, 60),
+		bottom = Color3.fromRGB(120, 100, 74),
+		eyewear = "glasses",
+		headset = "headset_comms",
+		kneepads = "kneepads",
+	},
+	{
+		id = "op_rolled",
+		skin = Color3.fromRGB(204, 160, 128),
+		top = Color3.fromRGB(36, 50, 84),
+		bottom = Color3.fromRGB(150, 130, 98),
+		faceCover = "shemagh",
+		eyewear = "glasses",
+		headset = "headset_comms",
+		kneepads = "kneepads",
+	},
 }
 Operator.PRESETS = presets
 
