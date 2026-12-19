@@ -1,0 +1,26 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_bulwark_BaseColor.png",
+    "Normal": "textures_pbr/helmet_bulwark_Normal.png",
+    "Roughness": "textures_pbr/helmet_bulwark_Roughness.png",
+    "Metalness": "textures_pbr/helmet_bulwark_Metalness.png"
+  },
+  "Head_Rails": {
+    "BaseColor": "textures_pbr/helmet_bulwark_BaseColor.png",
+    "Normal": "textures_pbr/helmet_bulwark_Normal.png",
+    "Roughness": "textures_pbr/helmet_bulwark_Roughness.png",
+    "Metalness": "textures_pbr/helmet_bulwark_Metalness.png"
+  },
+  "Head_Pouch": {
+    "BaseColor": "textures_pbr/helmet_bulwark_BaseColor.png",
+    "Normal": "textures_pbr/helmet_bulwark_Normal.png",
+    "Roughness": "textures_pbr/helmet_bulwark_Roughness.png",
+    "Metalness": "textures_pbr/helmet_bulwark_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_bulwark_BaseColor.png",
+    "Normal": "textures_pbr/helmet_bulwark_Normal.png",
+    "Roughness": "textures_pbr/helmet_bulwark_Roughness.png",
+    "Metalness": "textures_pbr/helmet_bulwark_Metalness.png"
+  }
+}
