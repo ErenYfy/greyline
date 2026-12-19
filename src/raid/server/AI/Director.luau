@@ -10,7 +10,7 @@
 --     HalvardLayout's buildings. Zones near the factory get tougher tiers.
 --   * Never within 120 studs of a player or where a player could see the spot.
 --   * The Foreman spawns in the factory with 3 Yard Crew in 80% of raids.
---   * Studio (Config.Debug.StudioSpawnNpcs): a pair of Drifters 40-80 studs
+--   * Studio (Config.Debug.StudioSpawnNpcs): a pair of Drifters 120-160 studs
 --     from the first player 8 s after they spawn, so AI can be seen quickly.
 --   * When an NPC dies its gear (plus a loot roll) drops as a searchable body.
 
@@ -429,12 +429,15 @@ local function onNpcDied(npc: Npc, _killer: any)
 	zoneOf[npc.id] = nil
 end
 
--- Point on open ground roughly 40-80 studs from `origin`, else beside it.
-local function groundNear(origin: Vector3): Vector3
+-- Point on open ground roughly `minDist`-`maxDist` studs from `origin`, within
+-- 60 degrees of `facing` when given, else beside it.
+local function groundNear(origin: Vector3, minDist: number, maxDist: number, facing: Vector3?): Vector3
 	local params = mapOnlyParams()
-	for _ = 1, 16 do
-		local angle = rng:NextNumber() * math.pi * 2
-		local distance = rng:NextNumber(40, 80)
+	local baseAngle = if facing ~= nil then math.atan2(facing.Z, facing.X) else 0
+	local arc = if facing ~= nil then math.rad(60) else math.pi
+	for _ = 1, 24 do
+		local angle = baseAngle + (rng:NextNumber() * 2 - 1) * arc
+		local distance = rng:NextNumber(minDist, maxDist)
 		local x = origin.X + math.cos(angle) * distance
 		local z = origin.Z + math.sin(angle) * distance
 		local hit = Workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -400, 0), params)
@@ -460,7 +463,8 @@ local function studioSpawn()
 	end
 	task.wait(8)
 	local origin = (root :: BasePart).Position
-	local centre = groundNear(origin)
+	-- Far enough out, and in front, that the tester sees them come.
+	local centre = groundNear(origin, 120, 160, (root :: BasePart).CFrame.LookVector)
 	local groupId = nextGroupId("studio")
 	for i = 1, 2 do
 		spawnOne({

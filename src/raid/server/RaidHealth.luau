@@ -13,6 +13,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -328,6 +329,15 @@ function RaidHealth.applyBulletHit(
 		return result
 	end
 	result.part = part
+	if RunService:IsStudio() then
+		local distance = hitPosition and (hitPosition - fromPosition).Magnitude or 0
+		print(
+			`[RaidHealth] Studio: {victim.Name} hit in {hitboxName} by {ammoId} from {math.floor(distance)} studs`
+		)
+		if Config.Debug.StudioGodMode then
+			return result
+		end
+	end
 
 	local armorItem, armorDef = armorFor(victim, part)
 	local armorState: Ballistics.ArmorState? = nil
