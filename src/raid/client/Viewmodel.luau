@@ -122,7 +122,7 @@ local HAND_ON_GRIP = CFrame.new(0, -0.1, 0.04) * CFrame.Angles(math.rad(-40), 0,
 -- Support hand: over the top-left of the handguard, its back towards the
 -- camera, fingers wrapping across the top to the right; the block encloses
 -- the handguard so it reads as gripping it.
-local HAND_ON_HANDGUARD = CFrame.new(-0.07, 0.06, 0)
+local HAND_ON_HANDGUARD = CFrame.new(-0.07, 0.08, -0.22)
 	* CFrame.Angles(0, math.rad(-22), 0)
 	* CFrame.Angles(0, 0, math.rad(30))
 -- Handguns: the support hand cups the firing hand from the left.
