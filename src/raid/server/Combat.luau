@@ -408,18 +408,15 @@ local function cancelFix(player: Player)
 	end
 end
 
--- Puts a gun slot, the melee weapon ("melee") or nothing in hand. Drawing an
--- empty melee slot changes nothing.
+-- Puts a gun slot, the melee weapon ("melee") or nothing in hand. Like an
+-- empty gun slot, drawing an empty melee slot leaves the hands empty.
 function Combat.equip(player: Player, slot: (Types.WeaponSlot | "melee")?)
 	local state = RaidPlayers.get(player)
 	if state == nil then
 		return
 	end
 	local melee = slot == "melee"
-	if melee and meleeItem(player) == nil then
-		return
-	end
-	state.meleeDrawn = melee
+	state.meleeDrawn = melee and meleeItem(player) ~= nil
 	state.equipped = if melee then nil else slot :: Types.WeaponSlot?
 	local item = equippedItem(player)
 	equippedUid[player] = if item then item.uid else nil
