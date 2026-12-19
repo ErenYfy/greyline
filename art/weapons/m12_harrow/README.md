@@ -1,49 +1,56 @@
-# Greyline | M12 Harrow
+# Greyline | Corvel M12 Harrow
 
-Run from the repository root in PowerShell with Blender 5.3.1. The builder resets the scene, updates the triangle table, writes the FBX and rig.json, and renders three 1600 × 900 Eevee previews beside the script.
+Run from the repo root in PowerShell with Blender 5.3. The builder resets the scene, generates the textures, exports the FBX, checks the embedded maps and bounds, writes the rig, renders the previews and updates the counts below.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/m12_harrow/build_m12.py
 ```
 
-## Assembly and scale
+## Assembly
 
-This 12-gauge pump shotgun measures 0.992 m overall. The barrel spans 0.4699 m (18.5 inches) from the breech to the crown. +X points forward, +Z up and +Y left. Preserve the shared trigger-area origin. The FBX bakes axis conversion and uses 3.57 studs per meter. Import at 1 unit per stud for a length of 3.541 studs.
+The 12-gauge pump shotgun is 0.992 m long with a 0.4699 m barrel. The origin remains at the trigger area. +X points forward, +Z up and +Y left. The bore lies at Y = 0, Z = 0.052 m. Scale distances by 3.57 for studs. The builder reads FBX vertices and translations back in metres and verifies both rig bounds exactly after JSON serialization. The legacy snake_case bounds carry the same values.
 
-Receiver includes the stock, wrist, trigger group, barrel, fixed magazine tube and clamp. Magazine is the short tube cap. Muzzle is the crown. Pump includes the ribbed forend and both action bars. Translate Pump along −X for the rearward stroke.
+## Animation
+
+Each pivot below is the object's local origin. Directions use the rig axes in the rest pose.
+
+| Mesh | Motion |
+| --- | --- |
+| Pump | Slide along -X to open and +X to close. Both action bars and the handguard contacts travel with it. |
+| Bolt | Slide along X with the pump behind the right ejection port. |
+| LoadingPort | Rotate around the rear Y pin toward -Y rotation to lift the fork into the receiver. |
+| Selector | Slide the cross-bolt safety along Y. The red band is on the right. |
+| ActionRelease | Rotate around the upper Y pin to raise the rear paddle. |
+| Trigger | Rotate around the upper Y pin to draw the shoe rearward. |
+
+Magazine includes the fixed tube, cap and swivel. Its origin is at MagWell, the rear feed mouth on the tube axis. It stays installed during loading. Port marks the centre of the right ejection opening. There is no detachable magazine release or independent charging handle. The FBX supplies external moving meshes without keyframes or internal mechanics.
+
+Stock components use the stock group, Pump uses handguard and the barrel assembly and crown use barrel. The sights use automatic irons grouping. The rail slot floor retains Mount_optic. The original crown, clamp, wrist, trigger, sight and pump contacts are unchanged.
+
+## Finishes and views
+
+Four embedded 1024 px PNGs in textures/ provide anodised alloy, parkerised steel, polymer and rubber colour with grain and edge wear. The alloy map carries the Corvel chevrons, model, serial, gauge and safety marks. The honed bolt and safety band use solid finishes. One UV set per mesh uses overlapping tiled projections. Preview_side duplicates the right view.
+
+## Geometry
 
 | FBX mesh | Triangles |
 | --- | ---: |
-| Receiver | 5,884 |
-| Magazine | 524 |
+| Buttpad_Rubber | 140 |
+| StockPlate | 68 |
+| Stock_Poly | 916 |
+| Grip_Rubber | 492 |
+| StockHardware | 1,544 |
+| Receiver | 672 |
+| Bolt | 240 |
+| LoadingPort | 164 |
+| TriggerHousing | 2,984 |
+| Selector | 468 |
+| ActionRelease | 232 |
+| Trigger | 92 |
+| Barrel | 3,208 |
+| Magazine | 1,796 |
 | Muzzle | 336 |
 | SightFront | 252 |
 | SightRear | 132 |
-| Pump | 2,088 |
-| **Total** | **9,216** |
-
-FBX reimport confirmed the triangle counts and one Smart UV Project map per mesh. Smooth by Angle uses 38 degrees.
-
-## Rig points
-
-`rig.json` records evaluated bounds and 12 contacts in Blender meters rounded to four decimal places. Multiply distances by 3.57 for studs.
-
-- RearAperture sits at the floor of the rear notch. FrontPost marks the bead center on the same sight line. Muzzle marks the bore center at the crown face.
-- PistolGrip is centered between the wrist panels. Trigger is on the straight finger contact. Handguard sits under the middle pump rib.
-- Mount_stock marks the stock joint and Mount_handguard the pump shell’s front face on the tube axis.
-- Mount_optic, Mount_muzzle, Mount_grip and Mount_tactical use the sighting strip, crown seat, forward pump rib and right clamp screw respectively. These substitute points are listed in `notes`. Move the pump contacts with Pump during animation.
-
-## Materials
-
-Constant Principled BSDF colors match the Sentry. No image textures are required.
-
-| Material | Finish | Metallic | Roughness |
-| --- | --- | ---: | ---: |
-| Metal_Black | Blackened receiver, tube and clamp | 0.78 | 0.39 |
-| Polymer | Stock, wrist and forend | 0.05 | 0.61 |
-| Rubber | Recoil pad, grip inserts and recesses | 0 | 0.86 |
-| Steel | Barrel, crown, bolt and hardware | 0.86 | 0.48 |
-
-## Known limits
-
-Static game asset with intersecting hard-surface components. The bolt, loading gate and trigger stay fixed. No armature, animation, internal cycling mechanism, accessory rails or exposed muzzle threads are included.
+| Pump | 3,784 |
+| **Total** | **17,520** |

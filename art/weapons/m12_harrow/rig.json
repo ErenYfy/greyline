@@ -6,17 +6,47 @@
     "left": "+Y"
   },
   "fbx_studs_per_meter": 3.57,
+  "bboxMin": [
+    -0.367000013589859,
+    -0.026400001719594002,
+    -0.08700000494718552
+  ],
+  "bboxMax": [
+    0.625,
+    0.026400001719594002,
+    0.07584235817193985
+  ],
+  "groups": {
+    "Stock_Poly": "stock",
+    "StockHardware": "stock",
+    "StockPlate": "stock",
+    "Buttpad_Rubber": "stock",
+    "Grip_Rubber": "stock",
+    "Pump": "handguard",
+    "Barrel": "barrel",
+    "Muzzle": "barrel"
+  },
   "bbox_min": [
-    -0.367,
-    -0.0264,
-    -0.087
+    -0.367000013589859,
+    -0.026400001719594002,
+    -0.08700000494718552
   ],
   "bbox_max": [
     0.625,
-    0.0264,
-    0.0758
+    0.026400001719594002,
+    0.07584235817193985
   ],
   "points": {
+    "MagWell": [
+      0.181,
+      0.0,
+      0.022
+    ],
+    "Port": [
+      0.1185,
+      -0.019,
+      0.0495
+    ],
     "RearAperture": [
       -0.012,
       0.0,
@@ -79,7 +109,7 @@
     ]
   },
   "notes": {
-    "Mount_optic": "Receiver sighting strip, no rail",
+    "Mount_optic": "Rail slot floor",
     "Mount_muzzle": "Crown seat, no exposed threads",
     "Mount_grip": "Forward pump rib, no rail",
     "Mount_tactical": "Right clamp screw, no rail"
