@@ -29,6 +29,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
@@ -68,7 +69,7 @@ local COOL_INTERVAL = 0.1
 local BUSY_AFTER_SHOT = 0.3 -- seconds after a shot the weapon counts as firing (ModOps)
 
 local FIRE_MODES: { string } = { "semi", "auto", "bolt", "pump" }
-local WEAPON_SLOTS: { Types.WeaponSlot } = { "primary", "holster" }
+local WEAPON_SLOTS: { Types.WeaponSlot } = EquipSlots.WEAPONS
 
 local rng = Random.new()
 -- Players loading an internal magazine shell by shell; the token cancels a load.
@@ -85,6 +86,11 @@ type ReloadInfo = { kind: string, seconds: number }
 local reloadInfo: { [Player]: ReloadInfo } = {}
 
 local Combat = {}
+
+-- Uid of the weapon in hand at the last equip: an inventory swap between the
+-- two primary slots puts a different gun in the equipped slot, which must
+-- reset like a fresh draw (no reload carrying over to the other gun).
+local equippedUid: { [Player]: string } = {}
 
 local onInventoryChanged: (Player) -> () = function(_player: Player) end
 
@@ -213,9 +219,11 @@ local function assetModel(folderName: string, id: string): Model?
 	return if model ~= nil and model:IsA("Model") then model :: Model else nil
 end
 
--- The art model from Assets with its mods mounted, welded to the hand; nil
--- when the weapon has no art yet (mods without art are skipped).
-local function assetVisual(item: ItemInstance, hand: BasePart): Model?
+-- The art model from Assets with its mods mounted, welded to `anchor`; nil
+-- when the weapon has no art yet (mods without art are skipped). With `at`
+-- the handle is placed there (slung on the back), else the grip goes in the
+-- right hand.
+local function assetVisual(item: ItemInstance, anchor: BasePart, name: string, at: CFrame?): Model?
 	local source = assetModel("Weapons", item.defId)
 	if source == nil then
 		return nil
@@ -226,14 +234,18 @@ local function assetVisual(item: ItemInstance, hand: BasePart): Model?
 		model:Destroy()
 		return nil
 	end
-	model.Name = "WeaponVisual"
-	local handGrip = findAttachment(hand, "RightGripAttachment")
-	local target = if handGrip then handGrip.WorldCFrame else hand.CFrame * CFrame.new(0, -0.2, 0)
-	local grip = findAttachment(model, "RightGrip")
-	if grip ~= nil then
-		alignTo(model, grip, target)
+	model.Name = name
+	if at ~= nil then
+		model:PivotTo(at * (handle :: BasePart).CFrame:ToObjectSpace(model:GetPivot()))
 	else
-		model:PivotTo(target)
+		local handGrip = findAttachment(anchor, "RightGripAttachment")
+		local target = if handGrip then handGrip.WorldCFrame else anchor.CFrame * CFrame.new(0, -0.2, 0)
+		local grip = findAttachment(model, "RightGrip")
+		if grip ~= nil then
+			alignTo(model, grip, target)
+		else
+			model:PivotTo(target)
+		end
 	end
 	-- Parts with art, down the tree: each snaps onto Mount_<slot> of the model
 	-- it hangs on (its parent part's art, else the gun's own model).
@@ -267,8 +279,62 @@ local function assetVisual(item: ItemInstance, hand: BasePart): Model?
 		end
 	end
 	noPhysics(handle :: BasePart)
-	weldTo(hand, handle :: BasePart)
+	weldTo(anchor, handle :: BasePart)
 	return model
+end
+
+-- Where a slung primary's handle sits: on the back of the upper torso, muzzle
+-- up over one shoulder (-Z is the muzzle, so the X turn points it up). The
+-- second slung gun (pistol in hand, both primaries on the back) crosses the
+-- first.
+local function slingFrame(torso: BasePart, index: number): CFrame
+	local tilt = if index == 1 then -40 else 40
+	return torso.CFrame
+		* CFrame.new(0, -0.55, 0.75 + (index - 1) * 0.25)
+		* CFrame.Angles(0, 0, math.rad(tilt))
+		* CFrame.Angles(math.rad(90), 0, 0)
+end
+
+-- A plain stand-in block when the weapon has no art.
+local function standInVisual(item: ItemInstance, anchor: BasePart, name: string, at: CFrame): BasePart
+	local def = Items.get(item.defId)
+	local isLong = def ~= nil and def.slot == "primary"
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = if isLong then Vector3.new(0.35, 0.6, 3.4) else Vector3.new(0.3, 0.55, 1.1)
+	p.Color = Color3.fromRGB(38, 40, 38)
+	p.Material = Enum.Material.Metal
+	noPhysics(p)
+	p.CFrame = at * CFrame.new(0, 0, -p.Size.Z / 2 + 0.4)
+	weldTo(anchor, p)
+	return p
+end
+
+-- Primaries not in hand, slung on the back (third person only; the owner's
+-- camera hides them in first person like the held weapon).
+local function updateSlung(player: Player, character: Model)
+	for _, child in character:GetChildren() do
+		if child.Name == "SlungVisual" then
+			child:Destroy()
+		end
+	end
+	local state = RaidPlayers.get(player)
+	local data = PlayerData.get(player)
+	local torso = character:FindFirstChild("UpperTorso") :: BasePart?
+	if state == nil or data == nil or torso == nil or not state.alive then
+		return
+	end
+	local index = 0
+	for _, slot in { "primary", "primary2" } :: { Types.EquipSlot } do
+		local item = Inventory.getSlot(data, slot)
+		if item ~= nil and slot ~= state.equipped then
+			index += 1
+			local at = slingFrame(torso, index)
+			local visual: Instance = assetVisual(item, torso, "SlungVisual", at)
+				or standInVisual(item, torso, "SlungVisual", at)
+			visual.Parent = character
+		end
+	end
 end
 
 -- The weapon on the character's right hand: the art model (with mods) when
@@ -282,27 +348,18 @@ local function updateVisual(player: Player)
 	if old then
 		old:Destroy()
 	end
+	updateSlung(player, character)
 	local item = equippedItem(player)
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
 	if item == nil or hand == nil then
 		return
 	end
-	local art = assetVisual(item, hand)
+	local art = assetVisual(item, hand, "WeaponVisual", nil)
 	if art ~= nil then
 		art.Parent = character
 		return
 	end
-	local def = Items.get(item.defId)
-	local isLong = def ~= nil and def.slot == "primary"
-	local p = Instance.new("Part")
-	p.Name = "WeaponVisual"
-	p.Size = if isLong then Vector3.new(0.35, 0.6, 3.4) else Vector3.new(0.3, 0.55, 1.1)
-	p.Color = Color3.fromRGB(38, 40, 38)
-	p.Material = Enum.Material.Metal
-	noPhysics(p)
-	p.CFrame = hand.CFrame * CFrame.new(0, -0.2, -p.Size.Z / 2 + 0.4)
-	weldTo(hand, p)
-	p.Parent = character
+	standInVisual(item, hand, "WeaponVisual", hand.CFrame * CFrame.new(0, -0.2, 0)).Parent = character
 end
 
 local function cancelFix(player: Player)
@@ -314,12 +371,14 @@ local function cancelFix(player: Player)
 	end
 end
 
-function Combat.equip(player: Player, slot: ("primary" | "holster")?)
+function Combat.equip(player: Player, slot: Types.WeaponSlot?)
 	local state = RaidPlayers.get(player)
 	if state == nil then
 		return
 	end
 	state.equipped = slot
+	local item = equippedItem(player)
+	equippedUid[player] = if item then item.uid else nil
 	state.reloadingUntil = 0
 	shellLoads[player] = nil
 	cancelFix(player)
@@ -1041,18 +1100,23 @@ function Combat.start(inventoryChanged: (Player) -> ())
 	Net.listen("FixMalfunction", RateLimiter.new(2, 3), onFixMalfunction)
 	Net.handle("CheckWeapon", RateLimiter.new(1, 3), onCheckWeapon)
 	Net.listen("Equip", RateLimiter.new(4, 6), function(player: Player, rawSlot: unknown)
-		local slot = Validate.oneOf(rawSlot, { "primary", "holster", "none" })
+		local slot = Validate.oneOf(rawSlot, { "primary", "primary2", "holster", "none" })
 		if slot == nil then
 			return
 		end
 		Combat.equip(
 			player,
-			if slot == "primary" then "primary" elseif slot == "holster" then "holster" else nil
+			if slot == "primary"
+				then "primary"
+				elseif slot == "primary2" then "primary2"
+				elseif slot == "holster" then "holster"
+				else nil
 		)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		shellLoads[player] = nil
 		fixing[player] = nil
+		equippedUid[player] = nil
 		sentHeat[player] = nil
 		reloadInfo[player] = nil
 	end)
@@ -1085,8 +1149,15 @@ end
 -- Inventory changes can move the equipped weapon away; re-check it.
 function Combat.refresh(player: Player)
 	local state = RaidPlayers.get(player)
-	if state ~= nil and state.equipped ~= nil and equippedItem(player) == nil then
-		state.equipped = nil
+	if state ~= nil and state.equipped ~= nil then
+		local item = equippedItem(player)
+		if item == nil then
+			state.equipped = nil
+		elseif item.uid ~= equippedUid[player] then
+			-- The other primary was swapped into the hand slot: a fresh draw.
+			Combat.equip(player, state.equipped)
+			return
+		end
 	end
 	updateVisual(player)
 	Combat.pushWeaponState(player)

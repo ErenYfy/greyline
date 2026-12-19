@@ -87,6 +87,7 @@ export type InventoryScreen = {
 
 local SLOTS: { { string } } = {
 	{ "primary", "PRIMARY" },
+	{ "primary2", "PRIMARY 2" },
 	{ "holster", "HOLSTER" },
 	{ "helmet", "HELMET" },
 	{ "armor", "BODY ARMOR" },
@@ -1148,7 +1149,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		local equipment = panel(left, "EQUIPMENT", 1)
 		local slotsFrame = Theme.make("Frame", {
 			Name = "Slots",
-			Size = UDim2.fromOffset(3 * (SLOT_W + 8), 2 * (SLOT_H + 40)),
+			Size = UDim2.fromOffset(3 * (SLOT_W + 8), math.ceil(#SLOTS / 3) * (SLOT_H + 40)),
 			BackgroundTransparency = 1,
 			LayoutOrder = 1,
 			Parent = equipment,

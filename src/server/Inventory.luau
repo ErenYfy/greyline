@@ -4,12 +4,13 @@
 --
 -- Container ids:
 --   "stash", "pockets", "secure", "backpack" / "rig" (the equipped bag's or rig's grid)
---   "slot:primary", "slot:holster", "slot:backpack", "slot:helmet", "slot:armor", "slot:rig"
+--   "slot:primary", "slot:primary2", "slot:holster", "slot:backpack", "slot:helmet", "slot:armor", "slot:rig"
 --   "world:<id>" (crates and bodies in a raid; resolved by the caller)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -40,7 +41,7 @@ type Ref =
 
 local Inventory = {}
 
-local SLOT_LIST: { Types.EquipSlot } = { "primary", "holster", "helmet", "armor", "rig", "backpack" }
+local SLOT_LIST: { Types.EquipSlot } = EquipSlots.LIST
 Inventory.SLOTS = table.freeze(table.clone(SLOT_LIST))
 
 local SLOTS: { [string]: Types.EquipSlot } = {}
@@ -100,16 +101,7 @@ local function resolve(data: ProfileData, ctx: Context, id: string): Ref?
 end
 
 local function slotAccepts(slot: Types.EquipSlot, def: Types.ItemDef): boolean
-	if slot == "backpack" then
-		return def.category == "Backpack"
-	elseif slot == "rig" then
-		return def.category == "Rig"
-	elseif slot == "armor" then
-		return def.category == "Armor"
-	elseif slot == "helmet" then
-		return def.category == "Helmet"
-	end
-	return def.category == "Weapon" and def.slot == slot
+	return EquipSlots.accepts(slot, def)
 end
 
 local function gridAccepts(ref: Ref, item: ItemInstance, def: Types.ItemDef): boolean
@@ -206,6 +198,16 @@ function Inventory.transfer(
 	if (toId == "backpack" and fromId == "slot:backpack") or (toId == "rig" and fromId == "slot:rig") then
 		return false, nil
 	end
+	-- Primary onto the other primary slot while both are filled: trade places.
+	if from.kind == "slot" and to.kind == "slot" and EquipSlots.canSwap(from.slot, to.slot) then
+		local moving = getSlot(data, from.slot)
+		if moving == nil or moving.uid ~= uid then
+			return false, nil
+		end
+		if getSlot(data, to.slot) ~= nil then
+			return EquipSlots.swap(data.loadout :: any, from.slot, to.slot, Items.get), nil
+		end
+	end
 	local item, oldPlacement = take(data, from, uid)
 	if item == nil then
 		return false, nil
@@ -288,13 +290,7 @@ end
 -- Every item the player carries into a raid (not the secure container).
 -- Items inside the rig and backpack travel with those items.
 function Inventory.carried(data: ProfileData): { ItemInstance }
-	local list: { ItemInstance } = {}
-	for _, slot in SLOT_LIST do
-		local item = getSlot(data, slot)
-		if item ~= nil then
-			table.insert(list, item)
-		end
-	end
+	local list = EquipSlots.items(data.loadout :: any)
 	for _, entry in data.loadout.pockets.entries do
 		table.insert(list, entry.item)
 	end
@@ -304,9 +300,7 @@ end
 -- Death: strip everything carried (secure container stays). Returns what was lost.
 function Inventory.stripCarried(data: ProfileData): { ItemInstance }
 	local lost = Inventory.carried(data)
-	for _, slot in SLOT_LIST do
-		setSlot(data, slot, nil)
-	end
+	EquipSlots.strip(data.loadout :: any)
 	data.loadout.pockets.entries = {}
 	data.loadout.quickSlots = {}
 	return lost

@@ -35,7 +35,8 @@ local Hud = {}
 local MARGIN = HudStyle.Margin
 local WEAPON_SLOTS: { { key: string, slot: Types.WeaponSlot } } = {
 	{ key = "1", slot = "primary" },
-	{ key = "2", slot = "holster" },
+	{ key = "2", slot = "primary2" },
+	{ key = "3", slot = "holster" },
 }
 local FIRE_MODE_TEXT: { [string]: string } = {
 	semi = "SEMI",

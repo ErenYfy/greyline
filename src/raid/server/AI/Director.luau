@@ -421,7 +421,7 @@ local function onNpcDied(npc: Npc, _killer: any)
 	end
 	-- The body holds the items now; the corpse must not hand them out twice.
 	local loadout = npc.loadout :: any
-	for _, slot in { "primary", "holster", "helmet", "armor", "rig", "backpack" } do
+	for _, slot in { "primary", "primary2", "holster", "helmet", "armor", "rig", "backpack" } do
 		loadout[slot] = nil
 	end
 	loadout.pockets.entries = {}

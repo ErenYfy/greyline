@@ -12,6 +12,9 @@ export type SavedGrid = Types.GridState
 
 export type Loadout = {
 	primary: Types.ItemInstance?,
+	-- Second primary, slung on the back. Starts empty (nil), so older profiles
+	-- need no reconcile; PlayerData checks slot contents on every load.
+	primary2: Types.ItemInstance?,
 	holster: Types.ItemInstance?,
 	backpack: Types.ItemInstance?,
 	helmet: Types.ItemInstance?,

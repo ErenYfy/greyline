@@ -49,6 +49,7 @@ local ALLOWED = {
 	backpack = true,
 	secure = true,
 	["slot:primary"] = true,
+	["slot:primary2"] = true,
 	["slot:holster"] = true,
 	["slot:backpack"] = true,
 	["slot:helmet"] = true,
@@ -297,12 +298,17 @@ local function spawnCharacter(player: Player)
 	humanoid.Died:Connect(function()
 		onDied(player, character)
 	end)
-	-- Draw the primary if there is one, otherwise the sidearm.
+	-- Draw the primary if there is one, else the slung primary, else the sidearm.
 	local data = PlayerData.get(player)
 	if data ~= nil then
+		local l = data.loadout
 		Combat.equip(
 			player,
-			if data.loadout.primary then "primary" elseif data.loadout.holster then "holster" else nil
+			if l.primary
+				then "primary"
+				elseif l.primary2 then "primary2"
+				elseif l.holster then "holster"
+				else nil
 		)
 	end
 end
@@ -401,6 +407,18 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	rifle.mag = loadedMag(kit.mag, kit.ammo)
 	rifle.chambered = Magazine.pop(rifle.mag :: Types.ItemInstance)
 	data.loadout.primary = rifle
+	-- A second primary slung on the back (key 2), a different kind of gun
+	-- from the first so switching is easy to see.
+	local secondId = if primaryId == "m12_harrow" then "k45_bramble" else "m12_harrow"
+	local secondKit = studioKit(secondId)
+	local secondAmmo: string? = nil
+	if secondKit ~= nil then
+		local second = fitStudioMods(player, item(secondId), secondKit.mods)
+		second.mag = loadedMag(secondKit.mag, secondKit.ammo)
+		second.chambered = Magazine.pop(second.mag :: Types.ItemInstance)
+		data.loadout.primary2 = second
+		secondAmmo = secondKit.ammo
+	end
 	local pistol = item("p9_warden")
 	pistol.mag = loadedMag("mag_p9_15", "ammo_9mm_fmj")
 	pistol.chambered = Magazine.pop(pistol.mag :: Types.ItemInstance)
@@ -424,6 +442,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 		for _, id in { "medkit_field", "painkillers", "surgery_kit", "water_bottle", "energy_bar" } do
 			Grid.autoPlace(pack.contents, item(id))
 		end
+		if secondAmmo ~= nil then
+			Grid.autoPlace(pack.contents, item(secondAmmo, 20))
+		end
 		-- Spare parts to try in the modding panel.
 		for _, id in { "optic_rd_pip", "optic_holo_box", "optic_4x_tube" } do
 			Grid.autoPlace(pack.contents, item(id))
@@ -431,8 +452,9 @@ local function studioTestKit(player: Player, data: PlayerData.ProfileData)
 	end
 end
 
--- Studio only: K on the client swaps the test-kit primary for the next gun,
--- loaded, so every gun can be tried in one play test.
+-- Studio only: K on the client swaps the test-kit primary (slot "primary",
+-- never the slung primary2) for the next gun, loaded, so every gun can be
+-- tried in one play test.
 local STUDIO_PRIMARY_ORDER = { "ar556_sentry", "k45_bramble", "m12_harrow", "sr308_longrun", "b338_ridge" }
 -- Then every other primary, in data order (batch 2 guns included).
 for _, stats in Weapons.all() do
@@ -563,6 +585,7 @@ InventoryRemotes.start({
 		if string.sub(fromId, 1, 6) == "world:" then
 			return {
 				"slot:primary",
+				"slot:primary2",
 				"slot:holster",
 				"slot:helmet",
 				"slot:armor",

@@ -25,6 +25,7 @@ local CONTEXT: Inventory.Context = {
 		backpack = true,
 		secure = true,
 		["slot:primary"] = true,
+		["slot:primary2"] = true,
 		["slot:holster"] = true,
 		["slot:backpack"] = true,
 		["slot:helmet"] = true,
@@ -59,6 +60,7 @@ InventoryRemotes.start({
 		if fromId == "stash" then
 			return {
 				"slot:primary",
+				"slot:primary2",
 				"slot:holster",
 				"slot:helmet",
 				"slot:armor",

@@ -60,10 +60,12 @@ export type ItemDef = {
 	modSlot: ModSlot?,
 }
 
-export type WeaponSlot = "primary" | "holster"
+-- "primary2" is the second (slung) primary slot; item defs only ever use
+-- "primary" or "holster" (EquipSlots.weaponKind maps a slot to the kind it takes).
+export type WeaponSlot = "primary" | "primary2" | "holster"
 
 -- Equipment slots a player can fill. Each holds at most one item.
-export type EquipSlot = "primary" | "holster" | "backpack" | "helmet" | "armor" | "rig"
+export type EquipSlot = "primary" | "primary2" | "holster" | "backpack" | "helmet" | "armor" | "rig"
 
 -- Body parts with their own health. Roblox hitbox names map onto these.
 export type BodyPart = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
