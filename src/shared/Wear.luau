@@ -14,6 +14,8 @@ export type Outfit = {
 	gloveTile: string?, -- glove texture on every face of the hand
 	cuff: Color3?,
 	rolled: boolean?,
+	-- Outfit id: names its 3D clothing shells (WearMesh, Assets.Wear.<id>).
+	id: string?,
 }
 
 local Wear = {}
@@ -73,16 +75,19 @@ Wear.OPERATOR = table.freeze({
 -- Drifter outfits, picked per NPC by seed.
 Wear.DRIFTER = table.freeze({
 	table.freeze({
+		id = "drifter_hoodie",
 		shirt = "rbxassetid://113980691882397",
 		pants = "rbxassetid://94159911944149",
 		sleeve = "rbxassetid://139461704550550",
 	}),
 	table.freeze({
+		id = "drifter_tracksuit",
 		shirt = "rbxassetid://111942394197509",
 		pants = "rbxassetid://96135929293142",
 		sleeve = "rbxassetid://105137656780739",
 	}),
 	table.freeze({
+		id = "drifter_workwear",
 		shirt = "rbxassetid://137998450232844",
 		pants = "rbxassetid://93249196222366",
 		sleeve = "rbxassetid://81843453559611",

@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GearLook = require(ReplicatedStorage.Shared.GearLook)
 local Wear = require(ReplicatedStorage.Shared.Wear)
+local WearMesh = require(ReplicatedStorage.Shared.WearMesh)
 
 export type Body = { model: Model, humanoid: Humanoid, root: BasePart, head: BasePart }
 
@@ -212,7 +213,11 @@ function NpcBody.build(spec: BuildSpec): Body
 
 	-- Drifters wear one of the uniform textures over the painted body.
 	if spec.kind == "drifter" then
-		Wear.dress(model, pick(Wear.DRIFTER, seed + 3))
+		local look = pick(Wear.DRIFTER, seed + 3)
+		Wear.dress(model, look)
+		if look.id ~= nil then
+			WearMesh.apply(model, look.id)
+		end
 	end
 
 	local torso = model:FindFirstChild("UpperTorso") :: BasePart?
