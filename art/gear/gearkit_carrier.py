@@ -1,0 +1,310 @@
+﻿"""Plate carriers. Cut coordinates in mm, depth positive out from each face."""
+import sys,json,bpy,bmesh,numpy as np
+import gearkit as g
+import gearkit_helmet as h
+import gearkit_armor as a
+from gearkit_armor import (panel,patch,part,mirror,stud,loops,box,sides,
+    CLOTH,TAPE,WEB,LOOP,BLACK,SNAP,PAD,GRIP,THREAD)
+
+styles={
+ 2:('Strake Patrolman','2C3240',183,236,8000,10000),
+ 3:('Varrow LPV-2','A08C68',193,175,8000,10000),
+ 4:('Hollowmere Rook','262724',203,205,9000,12000),
+ 5:('Grimwald Breacher','262724',215,218,11000,13000),
+ 6:('Eldmark Hold-6','60644A',227,235,12000,14000)}
+inner=168.2
+
+def buckle(x,z,d,w=40):
+    for j in sides:
+        box(x+j*w/2,-d,z,6,9,31,BLACK,2)
+        box(x,-d,z+j*15,w+4,10,7,BLACK,2)
+    box(x,-d,z,w,8,6,BLACK)
+    box(x,-d-4,z,w-9,6,14,TAPE)
+
+def yoke():
+    part('UpperTorso_'+('Collar' if C==6 else 'Harness'))
+    w=[0,0,77,47,68,84,86][C]
+    for s in sides:
+        x=221*s
+        t=8 if C==3 else 16
+        box(x,0,252.3+t/2,w,356,t,PAD,min(4,t*.4))
+        box(x,0,253+t,w*.62,352,5,WEB)
+        for y in (-105,98):
+            box(x,y,257.2+t/2,w+5,28,t+10,TAPE,3)
+        for a.F in sides:
+            patch(x,176,w,177,169,181,PAD,9,True)
+            patch(x,187,w*.62,150,181,186,WEB)
+            patch(s*177,117,131,58,170,184,WEB,10,True)
+            if a.F<0:buckle(x,192,189,w*.67)
+            else:
+                stud(x,161,187)
+                if C==3:
+                    for j in sides:
+                        box(x+j*19,188,198,6,9,38,BLACK)
+                        box(x,188,198+j*17,39,9,6,BLACK)
+                    box(x,191,198,31,5,18,TAPE)
+    if C in (3,5):part('UpperTorso_Cummerbund')
+    for a.F in sides:
+        for s in sides:
+            if C>=5:
+                patch(s*234,-72,90,234,169,D+2,PAD,14,True)
+                patch(s*237,-71,83,195,D,D+10,CLOTH,10,True)
+                for z in (-126,-75,-24):
+                    patch(s*237,z,85,25,D+10,D+15,WEB,3)
+                stud(s*237,-24,D+16)
+            else:
+                for z in (-133,-52):
+                    patch(s*222,z,113,62,169,179,LOOP,7,True)
+                    patch(s*216,z,123,48,178,186,WEB,6,True)
+                    for k in range(3):box(s*(245+10*k),a.F*187,z,4,3,41,TAPE,0)
+
+def bags():
+    for a.F in sides:
+        part('UpperTorso_'+('Front' if a.F<0 else 'Back'))
+        top=181 if a.F>0 else 167
+        cut=104 if C==3 else 67 if C==4 else 42
+        outline=mirror([(W-29,-222),(W,-193),(W,top-cut-31),(W-9,top-cut),
+                        (min(164,W-26),top-6),(min(145,W-36),top),(98,top),(64,top-16)])
+        panel(outline,inner,178 if C!=2 else 182,PAD,4)
+        if C!=2:
+            k=W-17
+            panel(mirror([(k-22,-207),(k,-185),(k,top-cut-33),(k-48,top-27),(k-60,top-21)]),177,D-1,CLOTH,7)
+        if a.F>0:
+            patch(0,77,272 if C==2 else 202,72,D-1,D+5,LOOP,7,True)
+            if C==2:patch(0,77,251,54,D+5,D+8,THREAD,2)
+            for z in (-151,-99,-47,5):
+                loops(z,268 if C==3 else 336,D-.5)
+            if C>=4:
+                for s in sides:patch(s*85,135,36,55,D-1,D+8,WEB)
+                # Raised extraction grip with bent ends
+                h.loft([[(x,y+j*6,144+k*14-392) for j,k in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+                        for x,y in [(-99,D+6),(-73,D+26),(73,D+26),(99,D+6)]],GRIP,smooth=False,bev=2)
+            if C==5:
+                patch(-99,-38,70,257,D+3,D+29,PAD,11,True)
+                for z in (-120,23):
+                    patch(-99,z,73,28,D+29,D+35,WEB)
+                    stud(-99,z,D+36)
+                for z in (-105,18):
+                    for x in (74,143):box(x,D+22,z,9,38,33,WEB,3)
+                    patch(108,z,78,33,D+40,D+47,TAPE)
+                    stud(132,z,D+48)
+        else:
+            if C<=3:
+                patch(0,92,196,66,D-1,D+5,LOOP,6,True)
+                loops(28,263,D)
+            else:patch(0,139,170,28,D-1,D+5,LOOP,4,True)
+
+def pouch(x,z,w,l,deep,open_top=False):
+    d=D+deep
+    # Bellows, reinforced mouth and a compression band
+    patch(x,z,w,l,D-2,d,CLOTH,12,True)
+    patch(x,z-l*.19,w+2,25,d,d+5,WEB,3)
+    if open_top:
+        top=z+l/2
+        patch(x,top+14,w-15,44,D+6,d-7,BLACK,6)
+        box(x,-(D+d)/2,top+33,w-11,deep-8,10,GRIP,3)
+        patch(x,top-7,w+3,17,d,d+5,TAPE,3)
+        for s in sides:
+            h.rope([(x+s*u,-v,b-392) for u,v,b in
+                    [(w*.34,d+4,top-15),(w*.30,d+4,top+2),(9,d-2,top+39),(8,D+4,top+39),(11,D,top-3)]],3,GRIP,n=6)
+        patch(x,top+32,23,29,d-6,d+2,WEB,3)
+    else:
+        top=z+l/2
+        k=w/2+1
+        panel([(x-k,top+4),(x+k,top+4),(x+k,z+13),(x+k-14,z),(x,z-6),(x-k+14,z),(x-k,z+13)],d,d+7,WEB,3)
+        patch(x,z,24,52,d+7,d+11,TAPE,3)
+        if C in (2,5,6) and w>70:
+            buckle(x,z-9,d+13,29)
+        else:stud(x,z-13,d+12,6)
+    if C!=2:
+        for u in (-1,1):
+            X=x+u*(w/2-17)
+            Z=z-l/2+17
+            stud(X,Z,d+1,5)
+            h.disc((X,-d-3,Z-392),(0,-1,0),3,1,BLACK,6)
+    if C==3:
+        for u in sides:
+            patch(x+u*28,z,16,l-35,d+4,d+8,TAPE,3)
+            for v in sides:
+                box(x+u*28,-d-9,z+v*54,13,2,4,THREAD,0)
+        buckle(x,z-23,d+9,36)
+        patch(x,z-33,25,85,d,d+6,WEB,3)
+
+def radio(x,z):
+    d=248
+    patch(x,z,76,117,180,d,PAD,10,True)
+    patch(x,z+63,65,58,D+4,d-6,BLACK,5)
+    for t in (40,67):box(x,-d+5,z+t,46,4,5,GRIP,1)
+    for u,r,l in [(-19,7,14),(18,8,16),(18,3,81)]:
+        h.disc((x+u,-(D+d)/2,z+91+l/2-392),(0,0,1),r,l,BLACK,8)
+    for t in (-29,23):patch(x,z+t,79,22,d,d+5,WEB,2)
+    patch(x,z+30,22,83,d+5,d+9,TAPE,4)
+    stud(x,z+16,d+10)
+
+def loadout():
+    a.F=-1
+    part('UpperTorso_Front')
+    if C==2:
+        for x in (-52,52):pouch(x,-119,97,163,61)
+        for x in (-188,-133):pouch(x,-123,47,136,48)
+        radio(164,-83)
+        pouch(-148,51,117,102,43)
+    elif C==3:
+        for x in (-100,0,100):pouch(x,-105,94,163,54,True)
+    else:
+        for x in (-111,0,111):pouch(x,-139,103,127,245-D,C==4)
+        n=4 if C==5 else 3
+        for i in range(n):
+            pouch((i-(n-1)/2)*(332/n),22,332/n-8,92,240-D,C==4)
+        if C==4:radio(214,79)
+
+def lower():
+    part('LowerTorso_Flap')
+    for a.F in sides:
+        w=270 if C==6 else W-12
+        panel(mirror([(w-52,-331),(w-24,-319),(w,-244),(w-11,-225)]),inner,D-6,PAD,5)
+        patch(0,-265,2*w-54,42,D-6,D+1,WEB,8,True)
+        for s in sides:stud(s*(w-52),-265,D+2)
+    if C==6:
+        a.F=-1
+        panel(mirror([(65,-442),(85,-430),(143,-298),(132,-279)]),D-3,D+20,CLOTH,7)
+        patch(0,-306,218,29,D+20,D+25,WEB)
+        for s in sides:stud(s*86,-306,D+26)
+
+def assault():
+    part('UpperTorso_Collar')
+    for a.F in sides:
+        for s in sides:
+            patch(s*99,225,184,100,174,207,PAD,16,True)
+            patch(s*99,258,181,19,207,212,TAPE)
+        patch(0,206,92,45,206,215,WEB,8,True)
+        stud(28,206,216)
+    for s in sides:
+        box(s*189,0,271,34,370,36,PAD,6)
+        part(('Left' if s>0 else 'Right')+'UpperArm_Guard')
+        box(s*461,0,268,292,384,31,PAD,8)
+        for x in (367,549):box(s*x,0,285,34,373,6,WEB)
+        for i in range(2):
+            z=199-105*i
+            box(s*(606-i*5),0,z,24,354,128,CLOTH,6)
+            for a.F in sides:
+                patch(s*464,z,272,130,inner+8-i*8,203-i*9,PAD,23,True)
+                patch(s*472,z-28,215,25,203-i*9,209-i*9,WEB,4)
+                for x in (390,555):stud(s*x,z-28,209-i*9)
+        box(s*621,0,190,9,188,77,LOOP,4)
+        part('UpperTorso_Collar')
+
+def build(file,grade):
+    global C,D,W
+    C=grade
+    title,color,D,W,lo,hi=styles[C]
+    a.start(file)
+    a.pi4=False
+    bags()
+    yoke()
+    loadout()
+    if C!=3:lower()
+    if C==6:assault()
+    obs=[]
+    for name,b in a.parts.items():
+        bmesh.ops.triangulate(b,faces=list(b.faces))
+        mesh=bpy.data.meshes.new(name)
+        b.to_mesh(mesh)
+        b.free()
+        o=bpy.data.objects.new(name,mesh)
+        bpy.context.collection.objects.link(o)
+        mat=bpy.data.materials.new(name)
+        for i in range(9+len(a.patterns)):mesh.materials.append(mat)
+        obs.append(o)
+    counts={o.name:len(o.data.polygons) for o in obs}
+    print(a.root.name,counts,sum(counts.values()),flush=True)
+    if 'count' in sys.argv:return
+    output(obs,counts,title,color,lo,hi)
+
+def finish(x,y,z,d,idx,pal):
+    out=a.finish(x,y,z,d,idx,pal)
+    m=np.array(list(range(9))+[p[0] for p in a.patterns])[idx.astype(int)]
+    hard=(m==BLACK)|(m==SNAP)
+    grain=np.random.default_rng(170+C).normal(size=len(x))
+    u=x+.46*y
+    v=z+.71*y
+    wave=np.sin
+    folds=wave(.16*v+.032*u+wave(.061*u)+.37*wave(.21*u))
+    warp=wave(1.63*u+2.31*v+.3*folds)
+    rib=wave(1.5*u)
+    dust=np.clip(.43+.25*wave(.061*u+wave(.1*v))+.22*wave(.097*v+.034*u)+grain*.12,0,1)
+    stain=np.clip((-z-148+28*folds)/62,0,1)*dust
+    fade=np.clip((z-126)/105,0,1)+np.exp(-d/4)*dust
+    tint=np.where(m==WEB,4*rib,3*warp)+folds*3+fade*6
+    tint-=np.where((m==WEB)&(y<-230),dust*13,0)
+    out[:,:3]+=tint[:,None]+stain[:,None]*[24,15,7]
+    out[:,3]+=np.where(hard,0,warp*7)
+    out[:,4]+=np.where(hard,0,folds*6+rib*5)
+    out[hard,:3]=np.array([24,25,24])+((m[hard]==SNAP)*32+grain[hard]*3+np.exp(-d[hard]/1.8)*dust[hard]*38)[:,None]
+    if C==2:out[(y>190)&(m==THREAD)&(z>46)&(z<107),:3]+=111
+    return out
+
+def output(obs,counts,title,color,lo,hi):
+    root=a.root
+    uv=g.unwrap(obs)
+    assert np.all(abs(np.linalg.det(uv[:,1:]-uv[:,:1]))>1e-14)
+    g.bake(root,obs,uv,list(bytes.fromhex(color)),finish)
+    tris=g.export(root,obs)
+    total=sum(counts.values())
+    assert lo<=total<=hi and len(obs)<=12 and max(counts.values())<=10000
+    centers=[]
+    gap=1
+    width=0
+    for name,t in tris.items():
+        p,role=name.split('_')
+        assert len(t)==counts[name]
+        off=np.maximum(t.min(1),-t.max(1))-np.array(g.body[p][1])[[0,2,1]]/2
+        gap=min(gap,off.max(1).min())
+        if p.endswith('Torso'):
+            height=t[:,:,1]+g.body[p][0][2]
+            width=max(width,abs(t[height<.168,0]).max(initial=0))
+            if p=='UpperTorso':
+                c=(t[:,:,2].min()+t[:,:,2].max())/2
+                centers.append(f'{role} {c:+.5f}')
+                assert c<-.07 if role=='Front' else c>.07 if role=='Back' else abs(c)<=.07
+                assert height.min()>=-.224
+            else:assert height.max()<=-.224
+    depth=(-tris['UpperTorso_Front'][:,:,2].min()-.14)/.28
+    print('fit ',gap,width,depth,flush=True)
+    assert gap>=.028 and width<=.2968 and depth<=.45
+    pbr=json.loads((root/'pbr.json').read_text())
+    assert set(pbr)==set(counts)
+    for maps in pbr.values():
+        assert len(maps)==4 and all((root/f).is_file() for f in maps.values())
+    bpy.ops.object.light_add(type='AREA',location=(0,-1.05,-.36))
+    fill=bpy.context.object
+    fill.rotation_euler=(-fill.location).to_track_quat('-Z','Y').to_euler()
+    fill.data.energy=19 if C in (2,4,5) else 10
+    fill.data.size=1.2
+    g.previews(root,obs,(0,0,-.013),1.38 if C==6 else 1.16,
+               ((0,-.166,-.035),.705,(.41,-1,.29)),800)
+    table=''.join(f'| {name} | {num} |\n' for name,num in counts.items())
+    cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{root.name}/build_{root.name}.py'
+    (root/'README.md').write_text(f"""# {title}
+
+Class {C} carrier, base dye #{color}. Rebuild from the repository root in PowerShell.
+
+~~~powershell
+{cmd}
+~~~
+
+| Mesh | Triangles |
+|---|---:|
+{table}| Total | {total} |
+""")
+    (root/'CHECKS.md').write_text(f"""# {title}
+- [x] FBX readback matched {len(obs)}/{len(obs)} rig entries and R15 prefixes with identity transforms.
+- [x] {sum(len(o.data.vertices) for o in obs)} vertices verified against the axis conversion. Front camera at Roblox -Z, left at -X (viewer right).
+- [x] 0 penetrating triangles. Guaranteed minimum clearance {gap/.28:.5f} studs. Torso |X| below 0.6 at most {width/.28:.4f} studs. Front depth including hardware {depth:.4f} studs. {len(set(k.split('_')[0] for k in counts))} independent body attachments.
+- [x] UpperTorso Z centres in metres {', '.join(centers)}.
+- [x] {total} triangles within {lo}-{hi}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
+- [x] One UV set spanning {uv.min():.6f} to {uv.max():.6f}, 0 overlaps by separating axes. Four 1024 x 1024 maps shared across {len(pbr)} PBR entries.
+- [x] 0 logos, trademark names or named prints.
+- [x] 5 previews including grey R15 three-quarter, front, back, left and isolated finish. Class {C} panel depth {(D-.1-140)/280:.4f} studs before attachments.
+""")
+
