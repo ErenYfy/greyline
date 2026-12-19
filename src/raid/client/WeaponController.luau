@@ -91,6 +91,17 @@ local armStamina = 1
 local bobPhase = 0
 local reloadBlend = 0
 local sprintBlend = 0
+local wallBlend = 0 -- 0..1 low-ready pose when the muzzle would be inside a wall
+
+-- True when a wall sits closer than the gun is long (plus a little) along the view.
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+local function muzzleBlocked(view: CFrame, gunLength: number, character: Model): boolean
+	local camera = Workspace.CurrentCamera
+	wallParams.FilterDescendantsInstances = { character, camera :: Instance }
+	local hit = Workspace:Raycast(view.Position, view.LookVector * (gunLength * 0.75 + 0.5), wallParams)
+	return hit ~= nil and hit.Instance.CanCollide
+end
 local lightOn = false
 local fixingUntil = 0
 
@@ -214,6 +225,9 @@ local function fire()
 	local camera = Workspace.CurrentCamera
 	if s == nil or camera == nil or state.reloading or not enabled or os.clock() < fixingUntil then
 		return
+	end
+	if wallBlend > 0.5 then
+		return -- muzzle against a wall: the gun is pulled back
 	end
 	local mode = currentMode()
 	if mode ~= "auto" and triggerConsumed then
@@ -568,22 +582,35 @@ function WeaponController.start()
 			local bobScale = 1 - 0.8 * aimBlend
 			local bob = CFrame.new(bx * bobScale, byy * bobScale, 0) * CFrame.Angles(0, 0, broll * bobScale)
 
-			vmKick = GunFeel.settle(vmKick, 6, dt)
-			local kickScale = 1 - 0.6 * aimBlend
-			local kick = CFrame.new(0, 0, 0.09 * vmKick * kickScale)
-				* CFrame.Angles(math.rad((recoilPitch * 0.6 + 4 * vmKick) * kickScale), 0, 0)
+			-- Small, snappy kick: the camera does the climbing, the gun barely
+			-- moves on screen and is back in about 0.12 s.
+			vmKick = GunFeel.settle(vmKick, 18, dt)
+			local kickScale = 1 - 0.5 * aimBlend
+			local kick = CFrame.new(0, 0, 0.045 * vmKick * kickScale)
+				* CFrame.Angles(math.rad((recoilPitch * 0.25 + 1.6 * vmKick) * kickScale), 0, 0)
 
+			-- Reload: tip the gun up and roll it so the magwell faces you.
 			reloadBlend = GunFeel.approach(reloadBlend, if state.reloading then 1 else 0, dt, 0.25)
-			local reloadPose = CFrame.new(0, -0.12 * reloadBlend, 0)
+			local reloadPose = CFrame.new(-0.04 * reloadBlend, -0.06 * reloadBlend, 0.05 * reloadBlend)
 				* CFrame.Angles(
-					math.rad(-18) * reloadBlend,
-					math.rad(12) * reloadBlend,
-					math.rad(35) * reloadBlend
+					math.rad(22) * reloadBlend,
+					math.rad(-6) * reloadBlend,
+					math.rad(-30) * reloadBlend
 				)
+			-- Sprint: gun rolled over to the left, muzzle up-left.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
 			sprintBlend = GunFeel.approach(sprintBlend, sprintTarget, dt, 0.3)
-			local sprintPose = CFrame.new(0.05 * sprintBlend, -0.1 * sprintBlend, 0)
-				* CFrame.Angles(math.rad(-22) * sprintBlend, math.rad(32) * sprintBlend, 0)
+			local sprintPose = CFrame.new(0.1 * sprintBlend, -0.06 * sprintBlend, 0.05 * sprintBlend)
+				* CFrame.Angles(
+					math.rad(12) * sprintBlend,
+					math.rad(10) * sprintBlend,
+					math.rad(40) * sprintBlend
+				)
+			-- Near a wall: pull back to a low ready instead of poking through it.
+			local blockedNow = character ~= nil and muzzleBlocked(camera.CFrame, vm.gun.length, character)
+			wallBlend = GunFeel.approach(wallBlend, if blockedNow then 1 else 0, dt, 0.2)
+			local wallPose = CFrame.new(0, -0.05 * wallBlend, 0.3 * wallBlend)
+				* CFrame.Angles(math.rad(-35) * wallBlend, math.rad(8) * wallBlend, 0)
 			local fixing = os.clock() < fixingUntil
 			local fixPose = if fixing
 				then CFrame.Angles(0, 0, math.rad(40)) * CFrame.new(0, -0.05, 0)
@@ -591,7 +618,7 @@ function WeaponController.start()
 
 			local base = vm.hip:Lerp(vm.ads, aimBlend)
 			local sway = CFrame.Angles(-swayOffset.Y, -swayOffset.X, -swayOffset.X * 0.6)
-			local handleLocal = base * sprintPose * reloadPose * fixPose * bob * sway * kick
+			local handleLocal = base * sprintPose * reloadPose * wallPose * fixPose * bob * sway * kick
 			vm:render(camera.CFrame, handleLocal, firstPerson and enabled and not scoped)
 		end
 

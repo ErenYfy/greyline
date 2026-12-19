@@ -27,6 +27,22 @@ local scopeCircle: Frame
 local surround: UIStroke
 local tubeRing: UIStroke
 local SURROUND_TRANSPARENCY = 0.5
+local SCOPE_FROM = 0.55
+local VIGNETTE_ALPHA = 0.3
+local vignetteEdges: { Frame } = {}
+local vignetteTransparency = 1
+
+-- Edge darkening, 1 = invisible.
+local function setVignette(transparency: number)
+	if math.abs(transparency - vignetteTransparency) < 0.01 then
+		return
+	end
+	vignetteTransparency = transparency
+	for _, e in vignetteEdges do
+		e.BackgroundTransparency = transparency
+		e.Visible = transparency < 0.99
+	end
+end
 local scopeReticles: { [string]: Frame } = {}
 local scopeActive = false
 
@@ -108,6 +124,31 @@ function Optics.mount(gui: ScreenGui)
 
 	chevronReticle = chevron(root, RED, 18)
 	chevronReticle.Visible = false
+
+	-- ADS vignette: four edge strips fading towards the centre.
+	for _, spec in
+		{
+			{ UDim2.fromScale(0, 0), UDim2.fromScale(0.22, 1), 0 },
+			{ UDim2.fromScale(0.78, 0), UDim2.fromScale(0.22, 1), 180 },
+			{ UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.25), 90 },
+			{ UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25), 270 },
+		} :: { { any } }
+	do
+		local e = frame({
+			Position = spec[1] :: UDim2,
+			Size = spec[2] :: UDim2,
+			BackgroundColor3 = BLACK,
+			BackgroundTransparency = 1,
+			Visible = false,
+			Parent = root,
+		})
+		Theme.make("UIGradient", {
+			Rotation = spec[3] :: number,
+			Transparency = NumberSequence.new(0, 1),
+			Parent = e,
+		})
+		table.insert(vignetteEdges, e)
+	end
 
 	-- Scope: a round window in a black surround.
 	scope = frame({
@@ -195,15 +236,18 @@ function Optics.mount(gui: ScreenGui)
 	scopeReticles.chevron = chev
 end
 
-local function layoutScope(magnification: number)
+local function layoutScope(magnification: number, open: number)
 	local camera = Workspace.CurrentCamera
 	local screen = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	-- Low magnification has a bigger eye box.
 	local fraction = if magnification < 3 then 0.9 else if magnification < 6 then 0.82 else 0.76
-	local d = math.floor(screen.Y * fraction)
+	-- `open` (0..1) grows the window as the eye comes up to the scope.
+	local d = math.floor(screen.Y * fraction * open)
 	scopeCircle.Size = UDim2.fromOffset(d, d)
 	surround.Thickness = math.max(screen.X, screen.Y)
-	tubeRing.Thickness = math.max(12, math.floor(d * 0.06))
+	-- Black while the eye comes in, then the world past the tube shows dimmed.
+	surround.Transparency = SURROUND_TRANSPARENCY * open
+	tubeRing.Thickness = math.max(12, math.floor(screen.Y * fraction * 0.06))
 end
 
 -- Called every frame. Returns true while a magnified sight picture covers the
@@ -214,18 +258,25 @@ function Optics.update(optic: Types.ModDef?, aimBlend: number, active: boolean):
 	local magnified = optic ~= nil and magnification > 1
 	local aimed = active and optic ~= nil and aimBlend > 0.85
 
-	local showScope = aimed and magnified
+	-- Magnified: the scope picture takes over from 55% of the aim blend, the
+	-- black eyepiece closing the view first and the lens opening up after.
+	local showScope = active and magnified and aimBlend > SCOPE_FROM
 	if showScope ~= scopeActive then
 		scopeActive = showScope
 		scope.Visible = showScope
 	end
 	if showScope then
-		layoutScope(magnification)
+		local open = math.clamp((aimBlend - SCOPE_FROM) / (1 - SCOPE_FROM), 0, 1)
+		layoutScope(magnification, open * open * (3 - 2 * open))
 		local kind = if reticle == "chevron" then "chevron" else "mil"
 		for name, r in scopeReticles do
 			r.Visible = name == kind
 		end
 	end
+
+	-- Soft dark edges while aiming down open sights and red dots.
+	local edge = if active and not showScope then aimBlend else 0
+	setVignette(1 - VIGNETTE_ALPHA * edge)
 
 	local red = aimed and not magnified
 	dotReticle.Visible = red and (reticle == "dot" or reticle == nil)
@@ -235,6 +286,7 @@ function Optics.update(optic: Types.ModDef?, aimBlend: number, active: boolean):
 end
 
 function Optics.hide()
+	setVignette(1)
 	scopeActive = false
 	scope.Visible = false
 	dotReticle.Visible = false
