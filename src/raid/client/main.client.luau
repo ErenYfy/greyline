@@ -87,6 +87,7 @@ end
 Net.on("InventoryUpdated", function(view)
 	inventory:setInventory(view)
 	StatusHud.setInventory(view)
+	Hud.setInventory(view)
 end)
 Net.on("ContainerOpened", function(id: string, title: string, grid)
 	-- Unsearched items come as footprint-only placeholders in grid.hidden.
@@ -104,6 +105,7 @@ end)
 Net.on("WeaponState", function(state)
 	local wasReloading = WeaponController.getState().reloading
 	WeaponController.setState(state)
+	Hud.setWeaponState(state)
 	if state.reloading and not wasReloading then
 		Hud.showWeaponText("Reloading...")
 	end
@@ -241,7 +243,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.B then
 		local mode = WeaponController.cycleFireMode()
 		if mode ~= nil then
-			StatusHud.flashFireMode(mode)
+			Hud.flashFireMode(mode)
 		end
 	elseif input.KeyCode == Enum.KeyCode.V then
 		WeaponController.fixMalfunction()
@@ -271,4 +273,5 @@ local view = Net.request("GetInventory")
 if view ~= nil then
 	inventory:setInventory(view)
 	StatusHud.setInventory(view)
+	Hud.setInventory(view)
 end

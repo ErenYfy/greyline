@@ -1,9 +1,10 @@
 --!strict
 -- Body status on the raid HUD. Nothing here is permanent: the small body
--- figure (bottom-left) shows for a few seconds after a change, while any
--- effect is active, or while the inventory is open; status icons appear only
--- while their effect is active; the stamina line only while stamina is not
--- full; the quick slot bar only briefly after a 4-9 press.
+-- figure (bottom-left, above the weapon slots) shows for a few seconds after
+-- a change, while any effect is active, or while the inventory is open;
+-- status tags appear beside it only while their effect is active; the thin
+-- stamina line (top-right) only while stamina is not full; the quick slot
+-- row (bottom centre) only briefly after a 4-9 press.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local HealthView = require(ReplicatedStorage.Client.HealthView)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Theme = require(ReplicatedStorage.Client.Theme)
 local Types = require(ReplicatedStorage.Shared.Types)
+local HudStyle = require(script.Parent.HudStyle)
 
 local player = Players.LocalPlayer
 
@@ -37,7 +39,9 @@ type InventoryLike = {
 }
 
 local SHOW_AFTER_CHANGE = 5
-local FIGURE_SCALE = 0.34
+local FIGURE_SCALE = 0.3
+-- Room left at the bottom-left for the weapon slots (Hud).
+local SLOTS_HEIGHT = 40
 local QUICK_KEYS = { "4", "5", "6", "7", "8", "9" }
 
 -- Icon order, glyph and colour. Drawn as small framed tags, no image assets.
@@ -61,9 +65,7 @@ local staminaFill: Frame
 local quickBar: Frame
 local quickCells: { [string]: { frame: Frame, name: TextLabel } } = {}
 local indicatorLayer: Frame
-local fireModeText: TextLabel
 local malfunctionText: TextLabel
-local fireModeToken = 0
 
 local lastSignature = ""
 local showUntil = 0
@@ -84,7 +86,7 @@ function StatusHud.mount(gui: ScreenGui)
 	figureHolder = Theme.make("Frame", {
 		Name = "BodyStatus",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 24, 1, -24),
+		Position = UDim2.new(0, HudStyle.Margin, 1, -HudStyle.Margin - SLOTS_HEIGHT),
 		Size = UDim2.fromOffset(size.X, size.Y),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -92,14 +94,14 @@ function StatusHud.mount(gui: ScreenGui)
 	}) :: Frame
 	figure = BodyFigure.new(figureHolder, FIGURE_SCALE, false)
 	for _, part in figure.parts do
-		part.BackgroundTransparency = 0.15
+		part.BackgroundTransparency = 0.3
 	end
 
 	local row = Theme.make("Frame", {
 		Name = "StatusIcons",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 24 + size.X + 12, 1, -24),
-		Size = UDim2.fromOffset(300, 22),
+		Position = UDim2.new(0, HudStyle.Margin + size.X + 10, 1, -HudStyle.Margin - SLOTS_HEIGHT),
+		Size = UDim2.fromOffset(300, 16),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}) :: Frame
@@ -115,10 +117,10 @@ function StatusHud.mount(gui: ScreenGui)
 		local filled = def[4] :: boolean
 		local icon = Theme.make("Frame", {
 			Name = key,
-			Size = UDim2.fromOffset(0, 22),
+			Size = UDim2.fromOffset(0, 16),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if filled then color else Theme.Colors.Panel,
-			BackgroundTransparency = if filled then 0.05 else 0.2,
+			BackgroundColor3 = color,
+			BackgroundTransparency = if filled then 0.15 else 1,
 			BorderSizePixel = 0,
 			LayoutOrder = order,
 			Visible = false,
@@ -127,42 +129,42 @@ function StatusHud.mount(gui: ScreenGui)
 		Theme.stroke(icon, color)
 		Theme.make(
 			"UIPadding",
-			{ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), Parent = icon }
+			{ PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = icon }
 		)
-		Theme.label(def[2] :: string, 11, {
-			Size = UDim2.fromOffset(0, 22),
+		HudStyle.label(def[2] :: string, 11, {
+			Size = UDim2.fromOffset(0, 16),
 			AutomaticSize = Enum.AutomaticSize.X,
-			FontFace = Theme.FontBold,
-			TextColor3 = if filled then Theme.Colors.Text else color,
+			FontFace = HudStyle.FontBold,
+			TextColor3 = if filled then HudStyle.White else color,
+			TextTransparency = if filled then 0 else HudStyle.Active,
 			Parent = icon,
 		})
 		icons[key] = icon
 	end
 
-	staminaBack = Theme.make("Frame", {
+	-- Thin stamina line top right; drains from the left so the right end stays put.
+	staminaBack = HudStyle.rect({
 		Name = "Stamina",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -18),
-		Size = UDim2.fromOffset(180, 2),
-		BackgroundColor3 = Theme.Colors.CellLine,
-		BackgroundTransparency = 0.3,
-		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -HudStyle.Margin, 0, HudStyle.Margin),
+		Size = UDim2.fromOffset(140, 2),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.7,
 		Visible = false,
 		Parent = gui,
-	}) :: Frame
-	staminaFill = Theme.make("Frame", {
+	})
+	staminaFill = HudStyle.rect({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Colors.Text,
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
 		Parent = staminaBack,
-	}) :: Frame
+	})
 
 	quickBar = Theme.make("Frame", {
 		Name = "QuickSlots",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -34),
-		Size = UDim2.fromOffset(6 * 70 - 6, 40),
+		Position = UDim2.new(0.5, 0, 1, -HudStyle.Margin),
+		Size = UDim2.fromOffset(6 * 64 - 6, 30),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
@@ -176,24 +178,23 @@ function StatusHud.mount(gui: ScreenGui)
 	for i, key in QUICK_KEYS do
 		local cell = Theme.make("Frame", {
 			Name = key,
-			Size = UDim2.fromOffset(64, 40),
-			BackgroundColor3 = Theme.Colors.Panel,
-			BackgroundTransparency = 0.25,
+			Size = UDim2.fromOffset(58, 30),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.75,
 			BorderSizePixel = 0,
 			LayoutOrder = i,
 			Parent = quickBar,
 		}) :: Frame
-		Theme.stroke(cell, Theme.Colors.CellLine)
-		Theme.label(key, 11, {
-			Position = UDim2.fromOffset(4, 2),
-			Size = UDim2.fromOffset(12, 12),
-			FontFace = Theme.FontBold,
-			TextColor3 = Theme.Colors.Accent,
+		Theme.stroke(cell, HudStyle.White, 1)
+		HudStyle.label(key, 11, {
+			Position = UDim2.fromOffset(3, 1),
+			Size = UDim2.fromOffset(10, 12),
+			FontFace = HudStyle.FontBold,
 			Parent = cell,
 		})
-		local name = Theme.label("", 11, {
-			Position = UDim2.fromOffset(4, 18),
-			Size = UDim2.new(1, -8, 0, 16),
+		local name = HudStyle.label("", 12, {
+			Position = UDim2.fromOffset(4, 13),
+			Size = UDim2.new(1, -8, 0, 14),
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Parent = cell,
@@ -208,48 +209,18 @@ function StatusHud.mount(gui: ScreenGui)
 		Parent = gui,
 	}) :: Frame
 
-	fireModeText = Theme.label("", 15, {
-		Name = "FireMode",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -32, 1, -56),
-		Size = UDim2.fromOffset(200, 20),
-		FontFace = Theme.FontBold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Theme.Colors.Accent,
-		TextTransparency = 1,
-		Parent = gui,
-	})
-	malfunctionText = Theme.label("", 16, {
+	malfunctionText = HudStyle.label("", 15, {
 		Name = "Malfunction",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.6),
-		Size = UDim2.fromOffset(320, 22),
-		FontFace = Theme.FontBold,
+		Size = UDim2.fromOffset(320, 20),
+		FontFace = HudStyle.FontBold,
+		TextTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = Theme.Colors.Bad,
 		Visible = false,
 		Parent = gui,
 	})
-end
-
-local FIRE_MODE_TEXT: { [string]: string } = {
-	semi = "SEMI",
-	auto = "AUTO",
-	bolt = "BOLT",
-	pump = "PUMP",
-}
-
--- Flash the selected fire mode briefly (bottom right).
-function StatusHud.flashFireMode(mode: Types.FireMode)
-	fireModeText.Text = FIRE_MODE_TEXT[mode] or string.upper(mode)
-	fireModeText.TextTransparency = 0
-	fireModeToken += 1
-	local token = fireModeToken
-	task.delay(1.2, function()
-		if token == fireModeToken then
-			TweenService:Create(fireModeText, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
-		end
-	end)
 end
 
 -- Shown while the equipped weapon has a misfeed or jam.
@@ -303,7 +274,7 @@ function StatusHud.setMovement(m: MovementState)
 	local full = m.stamina >= 0.999
 	staminaBack.Visible = not full
 	staminaFill.Size = UDim2.fromScale(math.clamp(m.stamina, 0, 1), 1)
-	staminaFill.BackgroundColor3 = if m.stamina < 0.2 then Theme.Colors.Bad else Theme.Colors.Text
+	staminaFill.BackgroundColor3 = if m.stamina < 0.2 then HudStyle.Alert else HudStyle.White
 	overweight = m.weight > m.weightLimit
 	icons.overweight.Visible = overweight
 end
@@ -338,11 +309,11 @@ function StatusHud.showQuickSlots(pressed: string?)
 		local item = if uid then findItem(uid) else nil
 		local def = if item then Items.get(item.defId) else nil
 		cell.name.Text = if def then def.shortName else ""
-		cell.name.TextColor3 = if uid ~= nil and item == nil then Theme.Colors.TextDim else Theme.Colors.Text
-		cell.frame.BackgroundColor3 = if key == pressed then Theme.Colors.PanelLight else Theme.Colors.Panel
+		cell.name.TextTransparency = if uid ~= nil and item == nil then HudStyle.Dim else HudStyle.Normal
+		cell.frame.BackgroundTransparency = if key == pressed then 0.55 else 0.75
 		local stroke = cell.frame:FindFirstChildOfClass("UIStroke")
 		if stroke then
-			stroke.Color = if key == pressed then Theme.Colors.Accent else Theme.Colors.CellLine
+			stroke.Transparency = if key == pressed then HudStyle.Active else 0.8
 		end
 	end
 	quickBar.Visible = true
@@ -418,7 +389,6 @@ function StatusHud.clear()
 	effectActive = false
 	inventoryOpen = false
 	malfunctionText.Visible = false
-	fireModeText.TextTransparency = 1
 end
 
 return StatusHud
