@@ -1,42 +1,62 @@
-# Greyline | SR308 Longrun
+﻿# Vostrel Arms SR308 Longrun
 
-Run from the repository root in PowerShell with Blender 5.3.1. The script resets the active scene, prints triangle counts and updates the table below, writes sr308_longrun.fbx and renders three 1600 × 900 Eevee previews beside the script.
+Rebuild from the repository root on Windows with Blender 5.3. The script resets the scene and uses Windows PowerShell, System.Drawing and Arial for the atlas lettering.
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/sr308_longrun/build_sr308.py
 ```
 
-## Assembly and scale
+## Assembly
 
-The Blender model measures 1.0335 m overall with a 0.4572 m (18-inch) barrel. The muzzle points along +X and +Z is up. All six meshes share the trigger-area origin. The FBX bakes axis conversion and uses 3.57 studs per meter. Import at 1 unit per stud for a length of approximately 3.690 studs. Keep the shared placement when importing.
+The rifle is 1.0335 m long with an 18-inch barrel. Coordinates use metres with +X forward, +Y left and +Z up. The static origin remains near the trigger. Keep the individual object transforms on import. The FBX uses 3.57 studs per metre.
 
-The precision stock is modeled with the cheek riser raised and the butt pad extended. Both adjustments are static and joined to Receiver. The curved 20-round magazine, three-port brake and charging handle are separate meshes. Both sights are raised. The asset is static and has no rig or hinge pivots. Receiver combines intersecting hard-surface parts into one mesh.
-
-| FBX mesh | Triangles |
+| Mesh | Triangles |
 | --- | ---: |
-| Receiver | 7,776 |
-| Magazine | 688 |
-| Muzzle | 612 |
-| SightFront | 344 |
-| SightRear | 376 |
-| ChargingHandle | 132 |
-| **Total** | **9,928** |
+| Stock_Poly | 3,100 |
+| Grip_Poly | 2,080 |
+| Trigger | 268 |
+| Bolt | 516 |
+| BoltCatch | 264 |
+| MagRelease | 308 |
+| Selector | 492 |
+| Receiver | 3,140 |
+| Handguard | 3,728 |
+| Magazine | 1,236 |
+| Muzzle | 996 |
+| SightFront | 536 |
+| SightRear | 568 |
+| ChargingHandle | 228 |
+| **Total** | **17,460** |
 
-Counts and UV layer presence verified by reimporting the triangulated FBX in Blender. Each mesh has one Smart UV Project map. Smooth by Angle uses 38 degrees.
+## Animation
 
-## Rig points
+Each motion starts at the exported rest pose. Axes below are in the rifle frame.
 
-The build prints 12 reference points and writes them to `rig.json` with the evaluated world-space bounds of all six meshes. Coordinates are rounded to four decimal places in Blender meters before FBX conversion. +X points toward the muzzle, +Z up and +Y left. Multiply distances by `fbx_studs_per_meter` (3.57) for studs.
+| Mesh | Motion |
+| --- | --- |
+| Magazine | Withdraw along −Z from the well, insert along +Z. The origin is at MagWell. |
+| ChargingHandle | Pull rearward along −X and return along +X. |
+| Bolt | Reciprocate along X on the bore axis, visible through the right port. |
+| BoltCatch | Rotate around X through the left paddle hinge. |
+| MagRelease | Press the right button along +Y. The catch on the opposite side travels with it. |
+| Selector | Rotate both levers together around the transverse Y shaft. |
+| Trigger | Rotate around Y at the upper pin to sweep the shoe rearward. |
 
-The handguard contacts use the nearest solid bridges between vents. Measured from the rear of the shell, `Handguard` sits at 64%, `Mount_grip` at 75% and `Mount_tactical` at 75% on the right (−Y). `Mount_stock` marks the rear of the buffer tube inside the extended stock. Mount_handguard marks the front face center of the shell. Mount_optic uses the nearest rail tooth to the origin and Mount_muzzle marks the barrel end. RearAperture and FrontPost share a height of 0.1104 m. Muzzle marks the brake exit, PistolGrip the center between the grip panels and Trigger the center of the finger contact edge.
+The cheek riser and butt pad are static. Hide Stock_Poly for stock, Handguard for handguard and Muzzle for muzzleDevice. SightFront and SightRear use the automatic irons group.
 
-## Materials
+## Rig and export checks
 
-Principled BSDF values use constant colors without image textures. Use these values to match the finishes if the target importer drops shader parameters.
+The twelve original contacts and mounts retain their coordinates. MagWell marks the centre of the flared opening and Port marks the centre of the right-side cut. The builder reads the binary FBX, checks object names, triangle counts, UV layers and embedded image content, then converts the stored vertices and translations back to rifle axes and metres. It compares the bounds with Blender and checks exact equality of the serialized bboxMin and bboxMax against a second FBX read. Legacy bbox_min and bbox_max mirror those values.
 
-| Material | Finish | Metallic | Roughness |
-| --- | --- | ---: | ---: |
-| Metal_Black | Black anodized aluminum on receiver, rail and handguard | 0.78 | 0.39 |
-| Polymer | Matte dark gray stock, grip and magazine | 0.05 | 0.61 |
-| Rubber | Butt pad and dark recesses | 0 | 0.86 |
-| Steel | Parkerized barrel, muzzle and hardware | 0.86 | 0.48 |
+## Surface treatment
+
+The four Principled materials share one embedded 1024 × 1024 sRGB atlas, also saved as textures/Longrun.png. One UV layer reuses grain and wear regions. Dedicated regions carry the Vostrel insignia, roll mark, serial, calibre and selector lettering.
+
+| Finish | Metallic | Roughness |
+| --- | ---: | ---: |
+| Anodised aluminium | 0.78 | 0.39 |
+| Parkerised steel | 0.86 | 0.48 |
+| Polymer | 0.05 | 0.61 |
+| Rubber | 0 | 0.86 |
+
+The build renders left, right, top and three-quarter views. preview_side.png duplicates the right view for existing tooling.
