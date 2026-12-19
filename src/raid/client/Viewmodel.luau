@@ -32,26 +32,26 @@ export type Viewmodel = {
 
 local Viewmodel = {}
 
--- Long guns sit close and just right of centre, turned in about 9 degrees so
--- the muzzle points at the screen centre, with a slight inward cant (the
--- Eastern War study, docs: design/references/eastern-war).
-local TURN_IN = CFrame.Angles(math.rad(1), math.rad(9), math.rad(3))
+-- Long guns sit low and just right of centre, turned in a little so the
+-- muzzle points near the screen centre while the stock and eyepiece stay
+-- below the view, with a slight inward cant (Eastern War study).
+local TURN_IN = CFrame.Angles(math.rad(3), math.rad(5), math.rad(3))
 local HIP: { [string]: CFrame } = {
-	p9_warden = CFrame.new(0.12, -0.34, -1.0) * CFrame.Angles(0, math.rad(6), math.rad(2)),
-	k45_bramble = CFrame.new(0.14, -0.39, -0.8) * TURN_IN,
-	ar556_sentry = CFrame.new(0.15, -0.4, -0.8) * TURN_IN,
-	m12_harrow = CFrame.new(0.15, -0.4, -0.85) * TURN_IN,
-	sr308_longrun = CFrame.new(0.16, -0.41, -0.85) * TURN_IN,
+	p9_warden = CFrame.new(0.1, -0.3, -1.1) * CFrame.Angles(math.rad(2), math.rad(4), math.rad(2)),
+	k45_bramble = CFrame.new(0.16, -0.46, -0.8) * TURN_IN,
+	ar556_sentry = CFrame.new(0.17, -0.47, -0.8) * TURN_IN,
+	m12_harrow = CFrame.new(0.17, -0.47, -0.85) * TURN_IN,
+	sr308_longrun = CFrame.new(0.18, -0.48, -0.85) * TURN_IN,
 	-- The long bolt gun rides lower and further out so its scope doesn't sit in
 	-- front of the eye at the hip.
-	b338_ridge = CFrame.new(0.2, -0.5, -0.95) * CFrame.Angles(math.rad(1), math.rad(6), math.rad(3)),
+	b338_ridge = CFrame.new(0.22, -0.56, -0.9) * CFrame.Angles(math.rad(4), math.rad(4), math.rad(3)),
 }
 -- Handguns: where the support hand sits, relative to the firing hand's grip.
 local TWO_HAND_GRIP: { [string]: CFrame } = {
 	p9_warden = CFrame.new(-0.2, -0.05, 0.05),
 }
 
-local DEFAULT_HIP = CFrame.new(0.15, -0.4, -0.8) * TURN_IN
+local DEFAULT_HIP = CFrame.new(0.17, -0.47, -0.8) * TURN_IN
 
 -- How far in front of the eye the sight sits when aiming, in studs.
 local EYE: { [string]: number } = {
@@ -223,7 +223,7 @@ local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
 	local hip = HIP[itemId] or DEFAULT_HIP
 	local optic = gun.optic
 	if optic ~= nil and (optic.magnification or 1) > 1 and itemId ~= "b338_ridge" then
-		hip = CFrame.new(0.02, -0.05, 0) * hip
+		hip = CFrame.new(0.02, -0.06, 0.03) * hip
 	end
 	return hip
 end
