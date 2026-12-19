@@ -48,15 +48,17 @@ jobs:
 
       - name: Type check (luau-lsp, strict)
         run: |
+          status=0
           for project in hideout raid; do
             echo "::group::$project"
             rojo sourcemap "$project.project.json" -o sourcemap.json
             luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
               --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc \
               --ignore="ServerPackages/**" --ignore="Packages/**" \
-              src/shared src/server "src/$project"
+              src/shared src/server "src/$project" || status=1
             echo "::endgroup::"
           done
+          exit $status
 
       - name: Unit tests (Lune)
         run: lune run tests/run

@@ -166,7 +166,8 @@ for _, def in defs do
 	assert(byId[def.id] == nil, `duplicate item id {def.id}`)
 	assert(def.width >= 1 and def.height >= 1, `bad size for {def.id}`)
 	assert(def.maxStack >= 1, `bad maxStack for {def.id}`)
-	byId[def.id] = table.freeze(def)
+	table.freeze(def)
+	byId[def.id] = def
 end
 
 local Items = {}
