@@ -13,7 +13,7 @@ For Codex (Blender scripts). Each entry is one model spec. Data source: `src/sha
 2. Export `art/<kind>/<id>/<id>.fbx` plus `art/<kind>/<id>/rig.json`, plus a 3/4 preview PNG for review.
    - `<kind>` = `weapons` (guns), `mods` (weapon parts), `mags` (magazines).
 3. Studio import (FBX → Model of MeshParts named after the Blender objects) → save as `assets/Weapons/<id>.rbxm` or `assets/Mods/<id>.rbxm` (`assets/Mags/<id>.rbxm` for magazines, see 1.7).
-4. Engineering copies the rig.json numbers into `WeaponArt.luau`. `AssetRig` scales, colours and rigs the model at server start.
+4. Engineering converts the rig.json into `WeaponArt.luau` (`tools/rig_to_weaponart.luau`, see `docs/art/IMPORTING.md`). `AssetRig` scales, colours and rigs the model at server start.
 
 ### 1.2 Units and axes
 - Blender **metres, real-world size**. **+X toward the muzzle**, **+Z up**, **+Y to the gun's left**. Bore centre line on **Y = 0**.
@@ -532,5 +532,5 @@ Code changes needed before or while this art lands (found while writing this spe
 3. New rig.json key `groups` → set the `Group` attribute on import (FBX drops custom properties).
 4. `GunModel.build` draws a factory part again whenever it has Mods art (`hasArt` wins over `inWeaponArt`), and `Combat.mountParts` (third person) draws every part with Mods art. With "baked + Mods" parts (hg_vk_poly, hg_vk_wood, stock_vk_poly, stock_vk_wood, fh_vp54) that duplicates the mesh. Skip Mods art while the slot holds its factory part and the weapon art has that group (keep `FACTORY_NOT_IN_ART` for optic_gale_ring).
 5. `WeaponArt.LOOKS` is exact-name only: add material suffixes (`_Wood`, `_Poly`, `_Rubber`, `_Olive`, `_Tan`) or wood furniture renders as dark steel.
-6. Separate magazine assets (`assets/Mags/`) have no consumer yet.
+6. Separate magazine assets (`assets/Mags/`) are rigged by AssetRig (`WeaponArt.getMag`) but have no consumer yet (see `docs/art/IMPORTING.md`, Gaps).
 7. Naming check: item names of `hg_sentry_mlok` / `hg_heavy_mlok` contain a real-world trademarked rail-standard name, and the id `stock_vk_crest` echoes a real accessory brand. This spec avoids them; consider renaming.

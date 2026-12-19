@@ -191,7 +191,8 @@ return {
 	{
 		name = "rig groups name a real slot of their gun",
 		run = function()
-			for _, id in GUNS do
+			-- Every weapon rig, so new art is covered as soon as its entry lands.
+			for _, id in WeaponArt.weaponIds() do
 				local rig = WeaponArt.get(id) :: WeaponArt.Rig
 				local stats = Weapons.get(id)
 				T.truthy(stats ~= nil, `{id} has stats`)

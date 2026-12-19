@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ArtAssets = require(ReplicatedStorage.Shared.ArtAssets)
 local WeaponArt = require(ReplicatedStorage.Shared.WeaponArt)
 
 local AssetRig = {}
@@ -144,8 +145,13 @@ end
 -- on an invisible "Base" part. The import maps Blender +X onto the model's -X
 -- axis and +Z onto +Y, as with the guns.
 local function rigMod(model: Model, rig: WeaponArt.Rig)
-	if model:FindFirstChild("Mount", true) ~= nil then
-		return -- already rigged by hand
+	-- Already rigged (by hand, or an earlier pass) when a Mount Attachment
+	-- exists. A mesh part may itself be called "Mount" (a mount mod's body),
+	-- so only an Attachment counts.
+	for _, d in model:GetDescendants() do
+		if d:IsA("Attachment") and d.Name == "Mount" then
+			return
+		end
 	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -204,33 +210,28 @@ local function rigMod(model: Model, rig: WeaponArt.Rig)
 	model.PrimaryPart = base
 end
 
-function AssetRig.start()
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local weapons = assets and assets:FindFirstChild("Weapons")
-	if weapons == nil then
-		return
-	end
-	for _, model in weapons:GetChildren() do
-		local rig = WeaponArt.get(model.Name)
-		if model:IsA("Model") and rig ~= nil then
-			local ok, err = pcall(rigWeapon, model, rig)
+-- Rigs every Model under Assets.<kind> that has a rig (see ArtAssets for the
+-- layout: assets/<kind>/<id>.rbxm). A model without a rig entry stays
+-- unrigged (GunModel then draws the stand-in), so say so.
+local function rigAll(kind: string, getRig: (string) -> WeaponArt.Rig?, rigOne: (Model, WeaponArt.Rig) -> ())
+	for _, model in ArtAssets.all(kind) do
+		local rig = getRig(model.Name)
+		if rig ~= nil then
+			local ok, err = pcall(rigOne, model, rig)
 			if not ok then
-				warn(`[AssetRig] {model.Name}: {err}`)
+				warn(`[AssetRig] {kind} {model.Name}: {err}`)
 			end
+		else
+			warn(`[AssetRig] {kind} {model.Name}: no rig entry in WeaponArt (tools/rig_to_weaponart.luau)`)
 		end
 	end
-	local mods = (assets :: Instance):FindFirstChild("Mods")
-	if mods ~= nil then
-		for _, model in mods:GetChildren() do
-			local rig = WeaponArt.getMod(model.Name)
-			if model:IsA("Model") and rig ~= nil then
-				local ok, err = pcall(rigMod, model, rig)
-				if not ok then
-					warn(`[AssetRig] mod {model.Name}: {err}`)
-				end
-			end
-		end
-	end
+end
+
+function AssetRig.start()
+	rigAll("Weapons", WeaponArt.get, rigWeapon)
+	rigAll("Mods", WeaponArt.getMod, rigMod)
+	-- Spare magazines: rigged like parts (Base + Mount at the feed lips).
+	rigAll("Mags", WeaponArt.getMag, rigMod)
 end
 
 return AssetRig
