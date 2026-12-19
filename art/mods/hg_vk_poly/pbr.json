@@ -1,0 +1,8 @@
+{
+  "Handguard_Poly": {
+    "BaseColor": "textures_pbr/Lower_BaseColor.png",
+    "Normal": "textures_pbr/Lower_Normal.png",
+    "Roughness": "textures_pbr/Lower_Roughness.png",
+    "Metalness": "textures_pbr/Lower_Metalness.png"
+  }
+}
