@@ -33,9 +33,9 @@ end
 -- Where each copy floats (camera space) and how it is turned.
 local VIEWS: { CFrame } = {
 	-- Left side: muzzle points left.
-	CFrame.new(-2.3, 0.6, -6.5) * CFrame.Angles(0, math.rad(90), 0),
+	CFrame.new(-1.7, 1.9, -5.5) * CFrame.Angles(0, math.rad(90), 0),
 	-- Right side: muzzle points right.
-	CFrame.new(2.3, 0.6, -6.5) * CFrame.Angles(0, math.rad(-90), 0),
+	CFrame.new(1.7, 1.9, -5.5) * CFrame.Angles(0, math.rad(-90), 0),
 }
 
 local function marker(color: Color3, parent: Instance): Part
