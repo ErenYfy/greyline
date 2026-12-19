@@ -493,6 +493,8 @@ def pack(charts,limit):
 
 def bake(name):
     band=np.zeros((1024,1024),int)
+    # Finish masks follow the existing charts, including the dilation margins.
+    clean,buffer,phosphate,carrier,muzzle_mask,grip=np.zeros((6,1024,1024),bool)
     ink,contact,dust,soot,oil,detail=np.zeros((6,1024,1024),dtype='f')
     def sat(a):
         return np.clip(a,0,1)
@@ -566,13 +568,19 @@ def bake(name):
             if stamp=='caliber':
                 tilt_u[sl]=.109-.135*(X+76)/163
                 tilt_v[sl]=-.138+.298*(Z-47)/12
+        clean[sl]=part in {'Handguard','Stock_Poly','StockLatch_Poly','Magazine','Grip_Poly','Buffer'}
+        buffer[sl]=part=='Buffer'
+        phosphate[sl]=part in {'Barrel','Muzzle'} or (part=='SightFront' and Z.mean()<94)
+        carrier[sl]=part=='Bolt' and material==1
+        muzzle_mask[sl]=part=='Muzzle'
+        grip[sl]=part=='Grip_Poly'
         if part=='Handguard':
             tone[sl]=2
             finish_shift[sl]=.065
-            oil[sl]=sat(1-abs(X-234)/107)*sat((76-Z)/23)
+            oil[sl]=.12*sat(1-abs(X-234)/107)*sat((76-Z)/23)
             # Vent walls, lower channel and barrel nut seam.
-            inside=sat((21-abs(Y))/3)
-            dust[sl]=(X>143)*(X<379)*sat((74-Z)/5)*(.68*inside+.7*sat(1-abs(Z-44)/3))
+            inside=sat((21-np.maximum(abs(Y),abs(Z-54)))/2.5)
+            dust[sl]=(X>143)*(X<379)*sat((74-Z)/5)*(.95*inside)
             dust[sl]+=sat(1-abs(X-141)/4)
         if part=='Grip_Poly':
             oil[sl]=sat(1-abs(Z+51)/56)
@@ -587,7 +595,13 @@ def bake(name):
         if part in {'Receiver','UpperHardware','Bolt'}:
             soot[sl]=(Y<0)*sat(1-np.hypot(np.maximum(abs(X-45)-33,0),Z-54)/23)
         if part=='Muzzle':
-            soot[sl]=sat((X-440)/27+.55*sat((12-np.hypot(Y,Z-54))/3))
+            radius=np.hypot(Y,Z-54)
+            port=sat((X-444)/5)*sat((474-X)/4)
+            flank=sat((.87-np.cos(6*np.arctan2(Z-54,Y)))*1.5)
+            soot[sl]=sat(.54*sat((X-438)/15)+port*(.19+.35*flank)
+                         +.55*sat((X-470)/7)+.42*sat((12-radius)/3))
+        if part=='Bolt':
+            soot[sl]*=.16+.72*sat((abs(X-45)-16)/19)+.52*sat((abs(Z-54)-3)/6)
         if part!='Barrel' and stamp!='caliber':
             dist=np.full((h,w),1000.)
             for i,j in border:
@@ -609,14 +623,20 @@ def bake(name):
             elif part in {'UpperHardware','LowerHardware','SightFront','SightRear'}:
                 strength=.46
             elif part in {'ChargingHandle','BoltCatch','Selector','Guard','Muzzle'}:
-                strength=.82 if part!="Muzzle" else .69
+                strength=.82 if part!="Muzzle" else .12
             elif part=='Buffer':
-                strength=.43
+                strength=.22
+            elif part in {'Stock_Poly','StockLatch_Poly'}:
+                strength=.53
             contact[sl]=strength*sat(1-dist/max(1.45,1.55/scale))
+            if part=='Handguard':
+                # Confine bright wear to the lip on the coarsely sampled vent walls.
+                contact[sl]=strength*sat(1-dist/max(.86,1.02/scale))
+                dust[sl]*=.68
             if part=='Buffer':
                 # Longitudinal rubbing where the sliding stock bears on the tube.
                 track=sat(1-abs(Z-60)/3)+.6*sat(1-abs(Z-49)/4)
-                contact[sl]+=.45*track*sat((-X-106)/23)
+                contact[sl]+=.14*track*sat((-X-106)/23)
             if part=='UpperHardware':
                 rim=np.maximum(abs(X-45)-39,abs(Z-54)-9.5)
                 contact[sl]+=sat(1-abs(rim)/2.1)*(Y<-15)*.64
@@ -640,24 +660,44 @@ def bake(name):
     rough=layer(.48,.55,.59,.83)+finish_shift
     metallic=layer(.69,.82,.01,0)
     variation=.32*small+.45*patch+.39*cloud
-    base+=(grain*layer(2,2,5,2)+variation*3.6)[...,None]*detail[...,None]
+    nylon=clean & (band==2)
+    base[nylon]=[26,27,28]
+    rough[nylon]=.78
+    base[buffer]=[33,34,36]
+    rough[buffer]=.61
+    metallic[buffer]=.73
+    base[phosphate]=[75,80,76]
+    metallic[phosphate]=.62
+    rough[phosphate]=.6
+    base[carrier]=[201,204,205]
+    rough[carrier]=.32
+    metallic[carrier]=.87
+    variation[clean]=.16*small[clean]
+    variation[phosphate]*=2.35
+    base+=(grain*layer(2,2,3,2)+variation*3.6)[...,None]*detail[...,None]
     rough+=(.019*grain+.033*variation)*detail
     height=(grain*layer(.014,.02,.145,.05)+small*.009)*detail
+    height[nylon]*=.52
     # Cluster abrasion in patches, with a softer burnished margin around chips.
     polymer=band==2
     polish=contact*sat(.64+.46*patch+.29*small+.17*grain)
     chips=sat((polish-.36)*2.1+.19*grain)*sat(contact*3)
-    base+=((polish*58+chips*76)*np.where(polymer,.36,1))[...,None]
+    scuff=np.where(polymer,.36,1)
+    scuff[nylon & ~grip]=.49
+    base+=((polish*58+chips*76)*scuff)[...,None]
     rough-=polish*.13+chips*.045
     metallic+=(1-metallic)*sat(polish+chips)*(band<2)
     height-=chips*.083
     dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
     soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
+    soot[muzzle_mask]=sat(soot[muzzle_mask]*1.24)
     base+=dust[...,None]*[28,22,15]
     base*=1-.62*soot[...,None]
+    base[muzzle_mask]+=soot[muzzle_mask,None]*[11,-4,-12]
     rough+=dust*.14+soot*.19
     metallic*=1-.48*dust-.66*soot
     rough-=oil*sat(.77+.21*patch+.14*small)*.18
+    rough[grip]-=.105*oil[grip]
     height*=1-.42*oil
     height-=ink*.47
     base+=(np.array([156,155,150])-base)*ink[...,None]
@@ -820,7 +860,7 @@ scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 def aim(o,p):
     o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
-for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45),19,.55)]:
+for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.15,.59,.32),9,.45)]:
     bpy.ops.object.light_add(type='AREA',location=pos)
     light=bpy.context.object
     light.data.energy=power
@@ -828,10 +868,10 @@ for pos,power,size in [((.2,-.55,.8),12,.75),((-.5,-.4,-.23),3,.55),((.3,.4,.45)
     aim(light,(.05,0,0))
 bpy.ops.object.camera_add()
 cam=scene.camera=bpy.context.object
-reviews=D/'previews_pbr_v3'
+reviews=D/'previews_pbr_v4'
 reviews.mkdir(exist_ok=True)
 for view,pos,center,width in [
-    ('fp_view',(-.436,-.109,.142),(-.055,0,.062),.93),
+    ('fp_view',(-.535,-.278,.101),(.09,.155,.112),.93),
     ('closeup_receiver',(0,2,0),(.012,0,.022),.263),
     ('preview_left',(0,2,0),(.058,0,-.025),.93),
     ('preview_34',(.68,-1.01,.36),(.111,0,-.025),.93)]:
@@ -841,7 +881,9 @@ for view,pos,center,width in [
     cam.data.type='PERSP' if view in {'preview_34','fp_view'} else 'ORTHO'
     cam.data.ortho_scale=width
     cam.data.clip_start=.01
-    cam.data.lens=43 if view=="fp_view" else 55
+    cam.data.lens=55
+    if view=="fp_view":
+        cam.data.angle=math.radians(65)
     scene.render.resolution_y=1320 if view=='closeup_receiver' else (1350 if view=='fp_view' else 1100)
     scene.render.filepath=str(reviews/(view+'.png'))
     bpy.ops.render.render(write_still=True)
