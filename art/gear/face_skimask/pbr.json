@@ -1,0 +1,14 @@
+{
+  "Head_Mask": {
+    "BaseColor": "textures_pbr/face_skimask_BaseColor.png",
+    "Normal": "textures_pbr/face_skimask_Normal.png",
+    "Roughness": "textures_pbr/face_skimask_Roughness.png",
+    "Metalness": "textures_pbr/face_skimask_Metalness.png"
+  },
+  "UpperTorso_Neck": {
+    "BaseColor": "textures_pbr/face_skimask_BaseColor.png",
+    "Normal": "textures_pbr/face_skimask_Normal.png",
+    "Roughness": "textures_pbr/face_skimask_Roughness.png",
+    "Metalness": "textures_pbr/face_skimask_Metalness.png"
+  }
+}

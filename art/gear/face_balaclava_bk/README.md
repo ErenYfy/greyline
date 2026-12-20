@@ -1,15 +1,15 @@
-# Hollowmere black balaclava
+# face_balaclava_bk
 
-Black knit with a flat stitched crown seam.
+Rolled open face, X +/-0.42 and Y -0.45 to +0.27 in head-local studs. The collar follows UpperTorso independently.
 
-Rebuild from repository root in PowerShell.
+Run from this directory in PowerShell with all seven fit assets present.
 
-~~~powershell
-& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/face_balaclava_bk/build_face_balaclava_bk.py
-~~~
+```powershell
+& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 -P build_face_balaclava_bk.py
+```
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Mask | 2354 |
-| UpperTorso_Neck | 96 |
-| Total | 2450 |
+| Head_Mask | 1952 |
+| UpperTorso_Neck | 280 |
+| Total | 2232 |

@@ -1,9 +1,24 @@
-# Hollowmere black balaclava
-- [x] 2/2 rig entries from FBX geometry, exact R15 prefixes and identity transforms.
-- [x] 1294 vertices verified. Front from Roblox -Z, left at -X (viewer right).
-- [x] 0 penetrating triangles. Separate welds per mesh prefix. Head_Mask gap >= 3.06 mm, collar |X| <= 108.0 mm, entirely above shoulder line, UpperTorso_Neck gap >= 1.11 mm.
-- [x] Layer centres in Z UpperTorso_Neck -0.1595 m.
-- [x] 2450 triangles in 1000-2500, 2/12 meshes, largest 2354/10000.
-- [x] UV range 0.001883-0.998117, 0 overlaps across 2450 triangles. Four 1024 square maps for 2/2 meshes.
-- [x] 0 logos, trademark or named camouflage markings.
-- [x] 4 grey R15 views (three-quarter, front, back, left) and 1 isolated close-up. Unarmored equipment.
+# face_balaclava_bk fit report
+
+- [x] FBX readback matches both rig entries, R15 prefixes and vertex positions at 0.28 m/stud.
+- [x] Front view from Roblox -Z, left at -X. Centred cover with no handed hardware.
+- [x] Head clearance at least 0.02000 studs, largest gap 0.03560 studs. Supporting planes bound whole triangles against the 0.15-radius head. Maximum distance measured at vertices.
+- [x] Head dimensions 1.2712 x 1.2250 x 1.2710 studs. Collar within X +/-0.393, forward of torso and at or below its top. No Front, Back or harness roles.
+- [x] 2232/2500 triangles across 2/12 meshes, largest 1952/10000.
+- [x] One UV set, range 0.002002 to 0.998088, zero overlapping triangle pairs. Both meshes use all four 1024 px PBR maps.
+- [x] New fabric, no markings or real patterns. Helmet mount, slot envelope, NVG and armour class checks do not apply.
+- [x] Grey dummy front, left, back and three-quarter views plus isolated close-up.
+
+## Section 12
+
+Rolled open face, X +/-0.42 and Y -0.45 to +0.27. Both classic eyes visible on the bare dummy (318/318 clear samples across two ellipses centred at X +/-0.23 and Y 0.13). Each pairing uses the same fixed gap. Triangle intersections include both cloth meshes. Forward rays test opaque obstruction and clear lens coverage separately.
+
+| Pairing | Intersections | Clear samples | Through lens |
+|---|---:|---:|---:|
+| [helmet_ballistic](previews/fit_helmet_ballistic.png) | 0 | 318/318 | - |
+| [helmet_ridge6](previews/fit_helmet_ridge6.png) | 0 | 318/318 | - |
+| [helmet_beanie](previews/fit_helmet_beanie.png) | 0 | 318/318 | - |
+| [headset_relay](previews/fit_headset_relay.png) | 0 | 318/318 | - |
+| [headset_sentinel](previews/fit_headset_sentinel.png) | 0 | 318/318 | - |
+| [eyes_rimline](previews/fit_eyes_rimline.png) | 0 | 318/318 | 318/318 |
+| [eyes_gale](previews/fit_eyes_gale.png) | 0 | 318/318 | 318/318 |

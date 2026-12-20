@@ -1,0 +1,14 @@
+{
+  "Head_Wrap": {
+    "BaseColor": "textures_pbr/face_gaiter_cy_BaseColor.png",
+    "Normal": "textures_pbr/face_gaiter_cy_Normal.png",
+    "Roughness": "textures_pbr/face_gaiter_cy_Roughness.png",
+    "Metalness": "textures_pbr/face_gaiter_cy_Metalness.png"
+  },
+  "UpperTorso_Neck": {
+    "BaseColor": "textures_pbr/face_gaiter_cy_BaseColor.png",
+    "Normal": "textures_pbr/face_gaiter_cy_Normal.png",
+    "Roughness": "textures_pbr/face_gaiter_cy_Roughness.png",
+    "Metalness": "textures_pbr/face_gaiter_cy_Metalness.png"
+  }
+}
