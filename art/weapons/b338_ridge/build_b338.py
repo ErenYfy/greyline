@@ -600,30 +600,17 @@ def bake(name):
         i,j=x.astype(int),y.astype(int)
         x,y=x-i,y-j
         return (1-y)*((1-x)*r[j,i]+x*r[j,i+1])+y*((1-x)*r[j+1,i]+x*r[j+1,i+1])
-    grain,chip,patch,bloom=[noise(s) for s in (1,3,9,29)]
+    grain=noise(1)
     def palette(values):
         return np.array(values,dtype=float)[band]
     color=palette([[74,82,69],[35,37,40],[43,45,46],[31,32,33],[188,192,194],[30,32,34],[39,40,43]])
-    rough=palette([.59,.38,.62,.77,.24,.56,.47])
+    rough=palette([.51,.38,.62,.77,.24,.56,.47])
     metal=palette([.07,.72,0,0,.98,.69,.65])
-    wear=sat((contact*(1+.69*patch+.48*chip+.34*grain)-.66)*3.3)
-    paint=band==0
-    wear[paint]=sat((flakes[paint]+.26*grain[paint]+.18*chip[paint])*2.4)*(flakes[paint]>0)
-    poly=(band==2)|(band==3)
-    grime=sat(dust*(.54+.28*chip+.21*grain))
-    carbon=sat(soot*(.84+.13*bloom+.18*chip+.08*grain))
-    def blend(base,layer,mask):
-        if base.ndim==3:
-            mask=mask[:,:,None]
-        return base+(layer-base)*mask
-    color+=((2+poly*2)*grain+2*patch+3*bloom+cycle*14-oil*4)[:,:,None]
-    color[paint]+=contact[paint,None]*5
-    color=blend(color,palette([[191,193,189],[150,152,152],[91,92,91],[66,67,65],[211,213,215],[108,109,108],[177,180,181]]),wear)
-    color=blend(blend(color,[111,98,79],grime),[23,19,16],carbon)
-    color=blend(color,[180,181,173],ink)
-    metal=blend(metal,(~poly)*.93,wear)*(1-grime)*(1-carbon)*(1-ink)
-    rough=sat(rough+.029*grain+.028*patch+.032*bloom-.12*oil-.12*wear+.23*grime+.24*carbon+.04*cycle)
-    height=grain*palette([.045,.012,.06,.085,.008,.025,.02])+.014*chip-.31*ink-.095*wear+.022*cycle
+    color+=(grain*palette([1.2,1,1.6,1.5,.5,1,1]))[...,None]
+    color+=([180,181,173]-color)*ink[...,None]
+    metal*=1-ink
+    rough=sat(rough+.014*grain+.07*ink)
+    height=grain*palette([.034,.012,.065,.055,.006,.017,.014])-.31*ink
     dy,dx=np.gradient(height)
     normal=np.stack([-dx,-dy,np.ones(shape)],axis=-1)
     normal=.5+.5*normal/np.linalg.norm(normal,axis=-1,keepdims=True)

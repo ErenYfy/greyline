@@ -1,16 +1,18 @@
 # Greyline | Brannoch K45 Bramble
 
+[Factory finish checks](CHECKS.md) · [First-person render](previews_pbr/fp_view.png)
+
 Run from the repository root with Blender 5.3 in PowerShell.
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/k45_bramble/build_k45.py
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 -P art/weapons/k45_bramble/build_k45.py
 ```
 
 The build regenerates the FBX, one embedded 1024 x 1024 Bramble set in `textures_pbr/`, the mesh assignments in `pbr.json` and four Cycles renders in `previews_pbr/`. The original previews and `textures/bramble.png` are retained for comparison. The old atlas uses a different UV layout.
 
 ## Finish and import
 
-All 16 meshes share a single UV atlas. The Brannoch emblem, model, serial, calibre and selector legends use 9 pixels/mm on the original label faces. A tangent-space normal map gives them raised, unfilled relief. The matte black molded body has fine grain, grey scuffs and smoother contact areas on the grip and cheek rest. The rails have silver wear on anodised tooth tops. The phosphate steel has rubbed edges, with carbon around the ejection port and muzzle. Dust collects in the vents, rail slots and seams.
+All 16 meshes share a single UV atlas. The Brannoch emblem, model, serial, calibre and selector legends use 9 pixels/mm on the original label faces. A tangent-space normal map gives them raised, unfilled relief. The UMP-style body has a fine matte black mould texture with stronger grain on the grip. The rails are black anodised aluminium and the steel parts have a grey phosphate finish.
 
 For Roblox Studio, upload the four PNGs once. Match each MeshPart by name in `pbr.json` and assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor uses sRGB. The data maps are linear and normals use OpenGL (+Y).
 

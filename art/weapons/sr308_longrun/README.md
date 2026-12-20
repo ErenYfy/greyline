@@ -1,9 +1,11 @@
 ﻿# Vostrel Arms SR308 Longrun
 
+[Factory finish checks](CHECKS.md) · [First-person render](previews_pbr/fp_view.png)
+
 Rebuild from the repository root on Windows with Blender 5.3. The script resets the scene and reads the original Vostrel artwork from `textures/Longrun.png`. Keep that file as a build input.
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/sr308_longrun/build_sr308.py
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 -P art/weapons/sr308_longrun/build_sr308.py
 ```
 
 ## Assembly
@@ -52,7 +54,7 @@ MagWell marks the centre of the flared opening and Port marks the centre of the 
 
 All 14 meshes share one 1024 × 1024 Longrun PBR set. The marked faces use 5.1 pixels/mm for the magwell, 4.45 for the selector and 4 for the calibre. The normal map recesses the grey-filled Vostrel insignia, model, serial, calibre and selector marks.
 
-The satin FDE coating wears through to black anodising, with smaller spots of exposed metal on contact edges. The black nitride barrel uses normal-mapped fluting. The phosphate brake carries heavier carbon than the port. Dust collects around pins and vents. The black nylon furniture has lighter scuffs and the grip has a hand-polished finish.
+The AR-10-style receiver and handguard have satin flat dark earth Cerakote. The black nitride barrel retains its normal-mapped fluting. The grey phosphate brake and black nylon furniture have a softer sheen.
 
 Replace the FBX and maps together because the UV layout changed. For Roblox Studio, upload the four PNGs in `textures_pbr/` once. Match each MeshPart by name in [pbr.json](pbr.json). Assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor uses sRGB. The other maps use linear data with OpenGL (+Y) tangent-space normals.
 

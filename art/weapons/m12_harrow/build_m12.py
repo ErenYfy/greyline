@@ -541,56 +541,19 @@ def bake(name):
             weight=np.prod([f[i] if c else 1-f[i] for i,c in enumerate(corner)],axis=0)
             result+=weight*field[tuple((idx[i]+c)%64 for i,c in enumerate(corner))]
         return result*1.52
-    broad,cloud,chip,grain=noise(30),noise(7),noise(2.1),noise(.86,18)
+    # Longitudinal polishing grain under deep blue-black bluing.
+    grain=noise(.38,24)
     fine=rng.normal(size=X.shape).astype('f')
-    rec=on('Receiver')
     steel=band<2
-    poly=band==2
-    rubber=band==3
-    tube=on('Magazine')
-    barrel=on('Barrel','Muzzle')
-    action=on('Pump') & steel & (X<314)
-    grip=on('Pump','Grip_Rubber','Stock_Poly') & (X>-142)
-    flat=rec*sat((abs(Y)-15)/4)
-    port=np.maximum(abs(X-118.5)-50,abs(Z-49.5)-12)
-    rim=rec*(Y<-10)*sat(1.6-abs(port)/2)
-    gate=rec*(X>55)*(X<163)*(Z<23)
-    crown=barrel*sat((X-608)/15)
-    slide=tube*sat((X-200)/32)*sat((487-X)/26)
-    rubbed=sat(.49+.24*broad+.21*cloud+.18*chip+.1*fine)
-    contact=sat(edge*(.10+.88*rubbed)+rim*.62+gate*.24+action*.43+crown*.86)
-    # Carry fades the bluing along the shoulders and over the side flats.
-    shoulder=rec*np.exp(-((Z-61)/4.3)**2)
-    patina=sat(flat*(.55+.24*broad+.15*cloud)+shoulder*.5)
-    wear=sat((contact+.14*cloud+.23*chip+.18*fine-.67)*2.1)*sat(contact*2)
-    wear=np.maximum(wear,slide*sat(.62+.31*grain+.2*cloud))
-    wear=np.maximum(wear,shoulder*sat(.09+.2*cloud+.29*chip))
-    wear=np.maximum(wear,(band==4)*.91)
-    wear[on('TriggerHousing','StockHardware')]*=.44
-    wear*=steel | (band==4)
-    soot=sat(barrel*sat((X-593)/26)*sat((14-np.hypot(Y,Z-52))/4)
-             + (rec | on('Bolt'))*(Y<-8)*np.exp(-abs(port)/6)*(.74+.15*cloud))
-    grooves=on('Pump')*(X>308)*(X<446)*sat((abs((X-313+5.2)%10.4-5.2)-2.5)/2)
-    recess=barrel*(Z>62)*(Z<68)*(abs(Y)<5)
-    dust=sat((grooves*.6+recess*.72+gate*.28+rec*sat((17-abs(Y))/5)*.24
-             +on('StockHardware','TriggerHousing')*.18)*sat(.58+.26*cloud+.22*fine))
-    polish=grip*sat(.65+.16*broad+.18*cloud-grooves*.56)
-    scuff=(poly|rubber)*edge*sat((rubbed-.45)*2)
-    color=np.array([[52,57,62],[61,66,71],[33,35,36],[23,24,24],[116,119,120],[172,40,26]],'f')[band]
-    def blend(rgb,amount):
-        color[:]+=(rgb-color)*amount[...,None]
-    blend([102,91,81],patina)
-    blend([194,194,188],wear)
-    blend([101,99,94],scuff*.79)
-    color+=(2*broad+2*cloud+1.6*chip+fine*4+grain*(2+6*wear)+edge*steel*9)[...,None]
-    blend([112,96,75],dust)
-    blend([19,18,17],soot)
     ink=sat(ink)
-    blend([201,199,187],ink*sat(.75+.09*chip+.05*fine))
-    metal=sat(.87*steel+.98*(band==4)+.11*wear-.53*dust-.68*soot-.72*ink)
-    rough=sat(.42+.18*poly+.33*rubber+.06*patina-.17*wear-.25*polish
-              +.14*soot+.23*dust+.022*cloud+.025*fine+.035*grain+.12*ink)
-    height=fine*(.015+.045*poly+.04*rubber)+chip*.025+grain*.022-ink*.48
+    def finish_table(*values):
+        return np.array(values,dtype='f')[band]
+    color=finish_table([37,42,49],[45,49,54],[33,35,36],[23,24,24],[184,188,190],[172,40,26])
+    color+=(fine*1.1+.65*grain*steel)[...,None]
+    color+=([188,188,182]-color)*ink[...,None]
+    metal=finish_table(.86,.82,0,0,.96,0)*(1-.8*ink)
+    rough=sat(finish_table(.32,.38,.62,.75,.25,.45)+.013*fine+.011*grain*steel+.09*ink)
+    height=fine*finish_table(.009,.013,.069,.055,.006,.012)+grain*.008*steel-ink*.48
     dy,dx=np.gradient(height)
     normal=np.stack([-dx,-dy,np.ones_like(dx)],axis=-1)
     normal=.5+.5*normal/np.linalg.norm(normal,axis=-1,keepdims=True)

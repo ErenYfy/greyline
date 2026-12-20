@@ -389,14 +389,13 @@ def pack(charts,limit):
     raise ValueError('Atlas overflow')
 
 def bake(name):
-    timber,bruise,patina=np.zeros((3,1024,1024),dtype='f')
+    timber=np.zeros((1024,1024),dtype='f')
     band=np.zeros((1024,1024),int)
     # Finish masks follow the projected charts, including the dilation margins.
-    clean,phosphate,carrier,muzzle_mask,grip=np.zeros((5,1024,1024),bool)
-    ink,contact,dust,soot,oil,detail=np.zeros((6,1024,1024),dtype='f')
+    magazine,phosphate,carrier,grip=np.zeros((4,1024,1024),bool)
+    ink,detail=np.zeros((2,1024,1024),dtype='f')
     def sat(a):
         return np.clip(a,0,1)
-    tone,finish_shift,tilt_u,tilt_v=np.zeros((4,1024,1024),dtype="f")
     # Vector die in the left trunnion face, read looking down -Y.
     def mark(X,Z):
         glyphs=['0603 0320 2043 4346','0026 2640 1131','0006 0636 3645 4544 4433 3303 2340',
@@ -447,106 +446,40 @@ def bake(name):
             vein=.54*wave+.19*Y+.018*Y**2
             ply=1.38*Y+.063*wave+1.6*np.sin(.032*X+.12*z)
             timber[sl]=12*np.sin(vein)+6*np.sin(3.1*vein)+13*np.cos(ply)-19*sat((np.sin(ply)-.74)*4)+5*np.sin(7*vein)
-            patina[sl]=sat(1-abs(X+164)/53) if stock else sat(1-abs(X-221)/87)
-            for cx,cz,r in [(-308,-37,2),(-297,-42,1),(-203,-23,1.6),(-346,-89,2.4),(137,-9,2),(247,-13,1.5),(264,-17,1),(320,-3,2)]:
-                bruise[sl]+=sat(1-np.hypot((X-cx)*.43,Z-cz+.34*(X-cx))/r)
         if stamp: ink[sl]=mark(X,Z)
-        clean[sl]=material==2
-        if part=='Magazine': tone[sl]=-1
+        magazine[sl]=part=='Magazine'
         grip[sl]=part=='Grip_Poly'
         phosphate[sl]=part in ('Barrel','Muzzle','Brake')
         carrier[sl]=part=='Bolt' and material==1
-        muzzle_mask[sl]=part in ('Brake','Muzzle')
-        if part=='Receiver':
-            for cx,cz in [(-110,-8),(-97,-30),(-38,-22),(9,-28),(74,-27),(109,-12)]:
-                dust[sl]+=sat(1-abs(np.hypot((X-cx)*(.25 if cx==74 else 1),Z-cz)-5)/4)
-            dust[sl]+=sat(1-abs(Z+40)/3)
-            oil[sl]=sat(1-abs(X+51)/38)
-        if part in ('Bolt','Receiver','DustCover'):
-            soot[sl]=(Y<0)*sat(1-np.hypot(np.maximum(abs(X-48)-39,0),Z-3)/16)*.76
-        if part in ('Barrel','GasTube_Poly'):
-            soot[sl]=sat(1-np.hypot(X-379,Z-19)/28)
-        if part in ('Brake','Muzzle'):
-            soot[sl]=sat(.36+sat((X-463)/38)*.65+sat((11-np.hypot(Y,Z))/2))
-        if material==2:
-            oil[sl]=.78 if part=='Grip_Poly' else .26
-            dust[sl]=.48*sat(1-(abs(Y)-12)/4)
-        if border:
-            dist=np.full((h,w),1000.)
-            for i,j in border:
-                x0,y0=coords[i]
-                dx,dy=coords[j]-coords[i]
-                q=sat(((a-x0)*dx+(b-y0)*dy)/max(dx*dx+dy*dy,1e-12))
-                dist=np.minimum(dist,np.hypot(a-x0-q*dx,b-y0-q*dy))
-            # Smooth transitions and coplanar chart splits do not expose metal.
-            strength={'Bolt':.87,'Receiver':.58,'Brake':.42,'Muzzle':.58,'Barrel':.4}.get(part,.68)
-            contact[sl]=strength*sat(1-dist/max(1.25,1.45/scale))
-            dust[sl]+=.25*sat(1-abs(dist-2)/2)
-    rng=np.random.default_rng(74)
-    y,x=np.indices((1024,1024),dtype='f')
-    def sat(a):
-        return np.clip(a,0,1)
-    def noise(s):
-        grid=rng.standard_normal((1024//s+2,)*2,dtype='f')
-        i,j=(y/s).astype(int),(x/s).astype(int)
-        a,b=y/s-i,x/s-j
-        return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
-    grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
+    grain=np.random.default_rng(74).standard_normal(band.shape,dtype='f')
     def layer(*values):
         return np.array(values,dtype='f')[band]
-    base=layer([40,43,47],[60,63,66],[43,43,42],[25,25,24],[151,77,37])
-    base+=tone[...,None]
-    rough=layer(.48,.55,.59,.83,.47)+finish_shift
-    metallic=layer(.69,.82,.01,0,0)
-    variation=.32*small+.45*patch+.39*cloud
-    nylon=clean & (band==2)
-    base[nylon]=[38,37,38] 
-    base[nylon & (tone==-1)]=[33,33,34]
-    rough[nylon]=.69
-    base[phosphate]=[56,60,61]
+    # Satin black enamel over steel, phosphate hardware and molded furniture.
+    base=layer([37,37,38],[54,55,54],[38,37,38],[25,25,24],[114,49,24])
+    rough=layer(.39,.48,.64,.79,.32)
+    metallic=layer(.22,.78,0,0,0)
+    base[magazine & (band==2)]=[33,33,34]
+    base[phosphate]=[51,53,51]
     metallic[phosphate]=.62
-    rough[phosphate]=.6
+    rough[phosphate]=.54
     base[carrier]=[105,109,112]
     rough[carrier]=.32
     metallic[carrier]=.87
-    variation[clean]=.32*small[clean]+.95*cloud[clean]
-    variation[phosphate]*=2.35
-    base+=(grain*layer(2,2,3,2,5)+variation*3.6)[...,None]*detail[...,None]
-    rough+=(.019*grain+.033*variation)*detail
-    height=(grain*layer(.014,.02,.145,.05,.024)+small*.009)*detail
-    height[nylon]*=.52
-    # Cluster abrasion in patches, with a softer burnished margin around chips.
-    polymer=band==2
-    polish=contact*sat(.64+.46*patch+.29*small+.17*grain)
-    chips=sat((polish-.36)*2.1+.19*grain)*sat(contact*3)
-    scuff=np.where(polymer,.36,1)
-    scuff[nylon & ~grip]=.49
-    wood=band==4
-    base+=(timber-35*patina-47*bruise)[...,None]*[1,.74,.43]
-    rough-=patina*.12
-    height+=timber*.0015-bruise*.49
-    scuff[wood]=.54
-    base+=((polish*58+chips*76)*scuff)[...,None]
-    rough-=polish*.13+chips*.045
-    metallic+=(1-metallic)*sat(polish+chips)*(band<2)
-    height-=chips*.083
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
-    soot[muzzle_mask]=sat(soot[muzzle_mask]*1.24)
-    base+=dust[...,None]*[28,22,15]
-    base*=1-.62*soot[...,None]
-    base[muzzle_mask]+=soot[muzzle_mask,None]*[11,-4,-12]
-    rough+=dust*.14+soot*.19
-    metallic*=1-.48*dust-.66*soot
-    rough-=oil*sat(.77+.21*patch+.14*small)*.18
-    rough[grip]-=.105*oil[grip]
-    height*=1-.42*oil
+    micro=grain*detail
+    base+=(micro*layer(.85,1.3,1.9,1,.7))[...,None]
+    rough+=.016*micro
+    height=micro*layer(.018,.028,.074,.05,.009)
+    height[grip]*=1.5
+    # Translucent red-brown varnish keeps the birch plies visible under a smooth surface.
+    base+=timber[...,None]*[.86,.50,.23]
+    rough+=timber*.00045
+    height+=timber*.00055
     height-=ink*.47
     base+=(np.array([156,155,150])-base)*ink[...,None]
     rough+=ink*.09
     metallic*=1-.78*ink
     dy,dx=np.gradient(height)
-    n=np.stack([tilt_u-dx,tilt_v-dy,np.ones_like(x)],axis=2)
+    n=np.stack([-dx,-dy,np.ones_like(height)],axis=2)
     n/=np.linalg.norm(n,axis=2,keepdims=True)
     maps={}
     for key,data in [('BaseColor',base/255),('Normal',n*.5+.5),('Roughness',np.clip(rough,.16,.96)),('Metalness',metallic)]:

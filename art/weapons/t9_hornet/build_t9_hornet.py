@@ -417,11 +417,8 @@ def pack(charts,limit):
 def bake(name):
     band=np.zeros((1024,1024),int)
     # Finish masks follow the existing charts, including the dilation margins.
-    grip,muzzle_mask=np.zeros((2,1024,1024),bool)
-    ink,contact,dust,soot,oil,detail=np.zeros((6,1024,1024),dtype='f')
-    def sat(a):
-        return np.clip(a,0,1)
-    tone=np.zeros_like(ink)
+    grip=np.zeros_like(band,bool)
+    ink=np.zeros_like(band,dtype='f')
     slivers=[]
     surfaces=[c for o in models for c in charts(o,slivers)]
     print([c[7] for c in surfaces if c[7]],flush=True)
@@ -461,78 +458,27 @@ def bake(name):
             gy=((.5+(Z-cz)/height)*9).astype(int)
             ink[sl]=glyph[gy.clip(0,8),gx.clip(0,glyph.shape[1]-1)]
             continue
-        if part!='Barrel':
-            dist=np.full((h,w),1000.)
-            for i,j in border:
-                x0,y0=coords[i]
-                dx,dy=coords[j]-coords[i]
-                q=sat(((a-x0)*dx+(b-y0)*dy)/max(dx*dx+dy*dy,1e-12))
-                dist=np.minimum(dist,np.hypot(a-x0-q*dx,b-y0-q*dy))
-            contact[sl]=sat(1-dist/max(1.14,1.21/scale))
-        if part=='Receiver':
-            soot[sl]=(Y<0)*sat(1-abs(np.maximum(abs(X-57)-28,abs(Z-52)-7))/9)
-            dust[sl]=.75*sat(1-abs(Z-40)/4)
-        elif part=='Handguard_Poly':
-            oil[sl]=sat(1-abs(X-185)/80)
-            dust[sl]=sat(1-abs(Z-57)/5)
-        elif part=='Muzzle':
-            muzzle_mask[sl]=True
-            soot[sl]=.24+.8*sat((X-312)/18)+.6*sat((9-np.hypot(Y,Z-50))/3)
-        elif part=='Lower_Poly':
+        if part=='Lower_Poly':
             grip[sl]=(X<-32)&(Z<-13)
-            oil[sl]=grip[sl]*sat(1-abs(Z+48)/54)
-        elif part.startswith('Magazine'):
-            dust[sl]=.6*sat(1-abs(Z+(15 if weapon else 40))/4)
-            contact[sl]*=.9
-        elif part=='Mount':
-            dust[sl]=.8*sat(1-abs(Z-17)/2)
-        elif part=='Stock_Poly':
-            oil[sl]=.7*sat(1-abs(X+225)/85)*sat((Z-40)/14)
-    rng=np.random.default_rng(556)
-    y,x=np.indices((1024,1024),dtype='f')
-    def sat(a):
-        return np.clip(a,0,1)
-    def noise(s):
-        grid=rng.standard_normal((1024//s+2,)*2,dtype='f')
-        i,j=(y/s).astype(int),(x/s).astype(int)
-        a,b=y/s-i,x/s-j
-        return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
-    grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
+    grain=np.random.default_rng(556).standard_normal(band.shape,dtype='f')
     def layer(*values):
         return np.array(values,dtype='f')[band]
-    base=layer([45,47,50],[65,66,65],[34,35,36],[23,23,22],[42,43,45])
-    base+=tone[...,None]
-    rough=layer(.5,.53,.69,.83,.47)
-    metallic=layer(.48,.74,0,0,.65)
-    mottling=.44*small+.51*patch+.39*cloud
-    base+=(3.4*mottling+2.6*grain)[...,None]
-    rough+=.032*mottling+.031*grain
-    wear=sat(contact*(1.02+.72*patch+.58*small+.38*grain)-.44)
-    wear*=layer(1,.76,.87,.7,1)
-    exposed=layer([180,178,175],[159,158,153],[82,82,80],[54,53,51],[202,201,196])
-    base+=(exposed-base)*wear[...,None]
-    metallic+=wear*layer(.52,.25,0,0,.35)
-    rough-=wear*.17
-    height=grain*layer(.05,.057,.078,.09,.045)
-    height[grip]*=1.72
-    height*=1-.56*wear
-    polish=wear
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
-    soot[muzzle_mask]=sat(soot[muzzle_mask]*1.24)
-    base+=dust[...,None]*[28,22,15]
-    base*=1-.62*soot[...,None]
-    base[muzzle_mask]+=soot[muzzle_mask,None]*[11,-4,-12]
-    rough+=dust*.14+soot*.19
-    metallic*=1-.48*dust-.66*soot
-    rough-=oil*sat(.77+.21*patch+.14*small)*.18
-    rough[grip]-=.105*oil[grip]
-    height*=1-.42*oil
+    # Black lacquered stampings, phosphate hardware and molded nylon.
+    base=layer([36,36,37],[53,54,52],[32,32,33],[23,23,22],[39,39,40])
+    rough=layer(.37,.52,.63,.79,.44)
+    metallic=layer(.2,.68,0,0,.42)
+    height=grain*layer(.02,.035,.075,.085,.026)
+    if weapon:
+        # Keep the molded panels finer than the grip texture.
+        height[(band==2) & ~grip]*=.55
+    height[grip]*=1.25
+    base+=(grain*np.where(band==2,1.8,.85))[...,None]
+    rough+=.016*grain
     height+=ink*(-1.45)
     base+=ink[...,None]*106
     rough-=ink*.1
     dy,dx=np.gradient(height)
-    n=np.stack([-dx,-dy,np.ones_like(x)],axis=2)
+    n=np.stack([-dx,-dy,np.ones_like(height)],axis=2)
     n/=np.linalg.norm(n,axis=2,keepdims=True)
     maps={}
     for key,data in [('BaseColor',base/255),('Normal',n*.5+.5),('Roughness',np.clip(rough,.16,.96)),('Metalness',metallic)]:

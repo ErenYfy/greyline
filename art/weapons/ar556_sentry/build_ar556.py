@@ -562,7 +562,7 @@ def bake(name):
                                        lettering(-32,28.85,11,(324,395,416,430)),auto()])
         part=obj.name
         if part=='Receiver':
-            tone[sl]=np.where(Z>33,7,-4)
+            tone[sl]=np.where(Z>33,3,-3)
             finish_shift[sl]=np.where(Z>33,.035,-.025)
             # Continue the forging's smooth shading across the legacy decal face.
             if stamp=='caliber':
@@ -652,53 +652,26 @@ def bake(name):
         i,j=(y/s).astype(int),(x/s).astype(int)
         a,b=y/s-i,x/s-j
         return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
-    grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
+    grain=noise(1)
     def layer(*values):
         return np.array(values,dtype='f')[band]
-    base=layer([49,49,49],[62,62,61],[43,43,42],[25,25,24])
+    base=layer([43,44,46],[55,57,59],[35,36,37],[25,25,24])
     base+=tone[...,None]
-    rough=layer(.48,.55,.59,.83)+finish_shift
+    rough=layer(.47,.37,.63,.83)+finish_shift
     metallic=layer(.69,.82,.01,0)
-    variation=.32*small+.45*patch+.39*cloud
-    nylon=clean & (band==2)
-    base[nylon]=[26,27,28]
-    rough[nylon]=.78
     base[buffer]=[33,34,36]
     rough[buffer]=.61
     metallic[buffer]=.73
-    base[phosphate]=[75,80,76]
     metallic[phosphate]=.62
     rough[phosphate]=.6
     base[carrier]=[201,204,205]
     rough[carrier]=.32
     metallic[carrier]=.87
-    variation[clean]=.16*small[clean]
-    variation[phosphate]*=2.35
-    base+=(grain*layer(2,2,3,2)+variation*3.6)[...,None]*detail[...,None]
-    rough+=(.019*grain+.033*variation)*detail
-    height=(grain*layer(.014,.02,.145,.05)+small*.009)*detail
-    height[nylon]*=.52
-    # Cluster abrasion in patches, with a softer burnished margin around chips.
-    polymer=band==2
-    polish=contact*sat(.64+.46*patch+.29*small+.17*grain)
-    chips=sat((polish-.36)*2.1+.19*grain)*sat(contact*3)
-    scuff=np.where(polymer,.36,1)
-    scuff[nylon & ~grip]=.49
-    base+=((polish*58+chips*76)*scuff)[...,None]
-    rough-=polish*.13+chips*.045
-    metallic+=(1-metallic)*sat(polish+chips)*(band<2)
-    height-=chips*.083
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
-    soot[muzzle_mask]=sat(soot[muzzle_mask]*1.24)
-    base+=dust[...,None]*[28,22,15]
-    base*=1-.62*soot[...,None]
-    base[muzzle_mask]+=soot[muzzle_mask,None]*[11,-4,-12]
-    rough+=dust*.14+soot*.19
-    metallic*=1-.48*dust-.66*soot
-    rough-=oil*sat(.77+.21*patch+.14*small)*.18
-    rough[grip]-=.105*oil[grip]
-    height*=1-.42*oil
+    base[phosphate]=[65,69,65]
+    base+=(grain*layer(1,1.2,1.6,1.4))[...,None]
+    rough+=grain*.014
+    height=grain*layer(.013,.019,.062,.05)*detail
+    height[grip]*=1.6
     height-=ink*.47
     base+=(np.array([156,155,150])-base)*ink[...,None]
     rough+=ink*.09
@@ -735,7 +708,7 @@ def material(name):
         link(node.outputs[0],bs.inputs[socket])
     return m,maps
 
-# Bake before joining to retain per-part wear masks.
+# Bake before joining to retain per-part material masks.
 main=material('Sentry')
 def merge(target,*names):
     bpy.ops.object.select_all(action='DESELECT')

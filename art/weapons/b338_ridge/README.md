@@ -1,9 +1,11 @@
 ﻿# Halberg & Ness B-338 Ridge
 
-Run from the repo root with Blender 5.3. The build reads the original fictional die artwork from `textures/Inlay.png` and regenerates the PBR maps, embedded FBX, `pbr.json` and four Cycles renders in `previews_pbr/`. It leaves the original previews and `rig.json` intact.
+[Factory finish checks](CHECKS.md) · [First-person render](previews_pbr_v2/fp_view.png)
+
+Run from the repo root with Blender 5.3. The build reads the original fictional die artwork from `textures/Inlay.png` and regenerates the PBR maps, embedded FBX, `pbr.json` and three Cycles renders in `previews_pbr_v2/`. It leaves the original previews and `rig.json` intact.
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python-exit-code 1 -P art/weapons/b338_ridge/build_b338.py
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 -P art/weapons/b338_ridge/build_b338.py
 ```
 
 ## Assembly
@@ -31,7 +33,7 @@ Port marks the right-side ejection opening. The bolt handle serves as the chargi
 
 All 13 meshes share one 1024 × 1024 Ridge atlas. Each inscription and ridge emblem has its own UV space at 5.6 pixels per millimetre. Reimport checks every triangle for positive signed UV area, containment in the unit square and overlap across all meshes.
 
-The satin green-grey chassis and cheek riser show chipped aluminium at exposed edges. The black nitride action surrounds a bright steel bolt with longitudinal cycling wear. The brake carries heavy carbon, with lighter deposits around the port. Dust collects in the forend slots and around hardware. The grip and knob have polished contact patches. The original marking faces carry recessed normals and grey-white fill. This assembly has virtual optic references only.
+The .338 chassis and cheek riser have fine-textured satin green-grey paint. A polished steel bolt contrasts with the black nitride action and barrel. The original marking faces carry recessed normals and grey-white fill. This assembly has virtual optic references only.
 
 For Roblox Studio, upload the four PNGs in `textures_pbr/` once. Match mesh names using `pbr.json` with paths relative to this folder. Assign BaseColor to SurfaceAppearance.ColorMap, Normal to NormalMap, Roughness to RoughnessMap and Metalness to MetalnessMap. BaseColor is sRGB. The other maps are linear data with OpenGL (+Y) tangent-space normals.
 

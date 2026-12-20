@@ -418,11 +418,12 @@ def pack(charts,limit):
 def bake(name):
     band=np.zeros((1024,1024),int)
     # Finish masks follow the existing charts, including the dilation margins.
-    grip,muzzle_mask=np.zeros((2,1024,1024),bool)
-    ink,contact,dust,soot,oil,detail=np.zeros((6,1024,1024),dtype='f')
+    grip=np.zeros_like(band,bool)
+    ink=np.zeros_like(band,dtype='f')
+    detail=np.zeros_like(ink)
+    tone=np.zeros_like(ink)
     def sat(a):
         return np.clip(a,0,1)
-    tone=np.zeros_like(ink)
     slivers=[]
     surfaces=[c for o in models for c in charts(o,slivers)]
     print([c[7] for c in surfaces if c[7]],flush=True)
@@ -462,84 +463,33 @@ def bake(name):
             gy=((.5+(Z-cz)/height)*9).astype(int)
             ink[sl]=glyph[gy.clip(0,8),gx.clip(0,glyph.shape[1]-1)]
             continue
-        if not material in (5,7):
-            dist=np.full((h,w),1000.)
-            for i,j in border:
-                x0,y0=coords[i]
-                dx,dy=coords[j]-coords[i]
-                q=sat(((a-x0)*dx+(b-y0)*dy)/max(dx*dx+dy*dy,1e-12))
-                dist=np.minimum(dist,np.hypot(a-x0-q*dx,b-y0-q*dy))
-            contact[sl]=sat(1-dist/max(1.14,1.21/scale))
-        if part=='Optic':
-            contact[sl]*=.58
         if item=='barrel_p9c_thread' and material==1:
-            contact[sl]*=.16+.64*sat((X-87)/5)
-            tone[sl]+=8*np.cos(X*.8)*sat((X-89)/5)
-        if part=='Slide':
-            contact[sl]*=.73
-        if part in ('Slide','Barrel','Muzzle'):
-            tip=106 if weapon else 105
-            radius=np.hypot(Y,Z-(34 if weapon else 0))
-            soot[sl]=sat((X-tip+9)/10)*sat((12-radius)/6)
-            if material==6:
-                soot[sl]=.6*sat((abs(X-(30 if weapon else 14))-6)/8)
-            if part=='Slide':
-                dust[sl]=.65*sat(1-abs(Z-21)/3)+.45*sat(1-abs(Z-41)/2)
-        elif part=='Grip_Poly':
+            tone[sl]=3*np.cos(X*.8)*sat((X-89)/5)
+        if part=='Grip_Poly':
             grip[sl]=abs(Y)>15.4
-            oil[sl]=sat(1-abs(Z+48)/54)
             detail[sl]=sat((np.cos(2.5*X+.6*Z)+np.cos(2.5*Z))*.5)*grip[sl]
-        elif part.startswith('Magazine'):
-            dust[sl]=.7*sat(1-abs(Z+(79 if weapon else 242 if item.endswith('33') else 88))/4)
-        else:
-            dust[sl]=.7*sat(1-abs(Z-(6 if part=='Optic' else 17))/3)
-    rng=np.random.default_rng(556)
-    y,x=np.indices((1024,1024),dtype='f')
-    def sat(a):
-        return np.clip(a,0,1)
-    def noise(s):
-        grid=rng.standard_normal((1024//s+2,)*2,dtype='f')
-        i,j=(y/s).astype(int),(x/s).astype(int)
-        a,b=y/s-i,x/s-j
-        return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
-    grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
+    grain=np.random.default_rng(556).standard_normal(band.shape,dtype='f')
     def layer(*values):
         return np.array(values,dtype='f')[band]
-    base=layer([43,47,53],[65,66,65],[34,35,36],[23,23,22],[42,43,45],[242,238,213],[131,115,91],[39,91,114])
+    # Neutral black nitride slide, matte nylon frame and satin barrel hood.
+    base=layer([35,35,35],[49,49,48],[32,32,32],[23,23,22],[38,38,38],[242,238,213],[131,115,91],[39,91,114])
     base+=tone[...,None]
-    rough=layer(.5,.53,.69,.83,.47,.29,.33,.13)
-    metallic=layer(.48,.74,0,0,.65,0,.8,.42)
-    mottling=.44*small+.51*patch+.39*cloud
-    base+=(3.4*mottling+2.6*grain)[...,None]
-    rough+=.032*mottling+.031*grain
-    wear=sat(contact*(1.02+.72*patch+.58*small+.38*grain)-.44)
-    wear*=layer(1,.76,.87,.7,1,0,1,0)
-    exposed=layer([180,178,175],[159,158,153],[82,82,80],[54,53,51],[202,201,196],[255]*3,[204,196,182],[50]*3)
-    base+=(exposed-base)*wear[...,None]
-    metallic+=wear*layer(.52,.25,0,0,.35,0,.2,0)
-    rough-=wear*.17
-    height=grain*layer(.05,.057,.078,.09,.045,.02,.04,.003)
-    height[grip]*=1.72
-    height*=1-.56*wear
-    polish=wear
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
-    soot[muzzle_mask]=sat(soot[muzzle_mask]*1.24)
-    base+=dust[...,None]*[28,22,15]
-    base*=1-.62*soot[...,None]
-    base[muzzle_mask]+=soot[muzzle_mask,None]*[11,-4,-12]
-    rough+=dust*.14+soot*.19
-    metallic*=1-.48*dust-.66*soot
-    rough-=oil*sat(.77+.21*patch+.14*small)*.18
-    rough[grip]-=.105*oil[grip]
-    height*=1-.42*oil
-    height+=detail*.85
-    base+=detail[...,None]*19
+    rough=layer(.41,.44,.65,.79,.43,.29,.33,.13)
+    metallic=layer(.58,.74,0,0,.45,0,.8,.42)
+    height=grain*layer(.023,.026,.076,.085,.025,.02,.025,.003)
+    height+=detail*.62
+    base+=detail[...,None]*6
+    if weapon:
+        # Keep the molded panels finer than the grip texture.
+        height[(band==2) & ~grip]*=.55
+    height[grip]*=1.25
+    base+=(grain*np.where(band==2,1.8,.85))[...,None]
+    rough+=.016*grain
     height+=ink*(-1.45)
     base+=ink[...,None]*106
     rough-=ink*.1
     dy,dx=np.gradient(height)
-    n=np.stack([-dx,-dy,np.ones_like(x)],axis=2)
+    n=np.stack([-dx,-dy,np.ones_like(height)],axis=2)
     n/=np.linalg.norm(n,axis=2,keepdims=True)
     maps={}
     for key,data in [('BaseColor',base/255),('Normal',n*.5+.5),('Roughness',np.clip(rough,.16,.96)),('Metalness',metallic)]:

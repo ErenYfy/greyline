@@ -630,39 +630,18 @@ def bake(name):
         i,j=(y/s).astype(int),(x/s).astype(int)
         a,b=y/s-i,x/s-j
         return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
-    grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
+    grain=noise(1)
     def layer(*values):
         return np.array(values,dtype='f')[band]
     base=layer([40]*3,[68,69,67],[34,35,36],[23,23,22],[42,43,45])
     base+=tone[...,None]
-    rough=layer(.5,.53,.69,.83,.47)
+    rough=layer(.61,.53,.69,.83,.47)
     metallic=layer(0,.74,0,0,.65)
-    mottling=.44*small+.51*patch+.39*cloud
-    base+=(3.4*mottling+2.6*grain)[...,None]
-    rough+=.032*mottling+.031*grain
-    wear=sat(contact*(1.04+.71*patch+.49*small+.26*grain)-.29)
-    wear*=layer(1,.76,.87,.7,1)
-    exposed=layer([45]*3,[159,158,153],[82,82,80],[54,53,51],[202,201,196])
-    base+=(exposed-base)*wear[...,None]
-    metallic+=wear*layer(0,.25,0,0,.35)
-    rough-=wear*.17
-    height=grain*layer(.05,.057,.118,.09,.045)
-    height[grip]*=1.95
-    height*=1-.56*wear
-    polish=wear
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot*=sat(.81+.24*patch+.14*small)*(1-.8*polish)
-    soot[muzzle_mask]=sat(soot[muzzle_mask]*1.24)
-    base+=dust[...,None]*[28,22,15]
-    base*=1-.62*soot[...,None]
-    base[muzzle_mask]+=soot[muzzle_mask,None]*[11,-4,-12]
-    rough+=dust*.14+soot*.19
-    metallic*=1-.48*dust-.66*soot
-    rough-=oil*sat(.77+.21*patch+.14*small)*.18
-    rough[grip]-=.105*oil[grip]
-    height*=1-.42*oil
+    base+=(grain*layer(1.45,1.2,1.6,1.4,1))[...,None]
+    rough+=.016*grain
+    height=grain*layer(.048,.019,.07,.05,.014)
+    height[grip]*=1.7
     height+=ink*1.65
-    base+=ink[...,None]*10
     rough-=ink*.1
     dy,dx=np.gradient(height)
     n=np.stack([-dx,-dy,np.ones_like(x)],axis=2)

@@ -613,31 +613,16 @@ def bake(name):
         a,b=y/s-i,x/s-j
         return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
     grain=noise(1)
-    x,y=U.clip(0,1023),V.clip(0,1023)
-    small,patch,cloud=[noise(s) for s in (3,11,39)]
     def layer(*values):
         return np.array(values,dtype='f')[band]
 
-    base=layer([49,49,50],[57,58,59],[36,36,35],[30,30,29],[179,154,119],[33,34,36],[242,241,226])
+    base=layer([43,45,49],[57,58,59],[36,36,35],[30,30,29],[179,154,119],[33,34,36],[242,241,226])
     rough=layer(.48,.39,.61,.57,.32,.49,.42)
     metallic=layer(.71,.81,0,0,.87,.74,0)
     polymer=(band==2)|(band==3)
-    base+=(grain*1.85+small*1.9+patch*2.2+cloud*1.4)[...,None]
-    rough+=.024*grain+.033*small+.035*patch+.023*cloud
-    height=grain*(.018+.028*polymer+.11*stipple)+small*.013
-    polish=contact*sat(.57+.39*patch+.38*small+.23*grain)
-    chips=sat((polish-.34)*2.5+.22*grain)*sat(contact*3)
-    base+=((polish*66+chips*88)*np.where(polymer,.39,1))[...,None]
-    rough-=polish*.13+chips*.045
-    metallic+=(1-metallic)*sat(polish+chips)*~polymer
-    height-=chips*.083
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot=sat(soot)*sat(.83+.24*patch+.14*small)*(1-.8*polish)
-    base+=dust[...,None]*[31,25,17]
-    base+=(np.array([27,21,17])-base)*soot[...,None]
-    rough+=dust*.14+soot*.23-oil*.18
-    metallic*=1-.48*dust-.66*soot
-    height*=1-.42*oil
+    base+=(grain*(1+.55*polymer))[...,None]
+    rough+=.014*grain
+    height=grain*(.012+.033*polymer+.115*stipple)
     height-=ink*.63
     base+=(np.array([165,164,158])-base)*ink[...,None]*np.where(polymer,.6,1)[...,None]
     rough+=ink*.09

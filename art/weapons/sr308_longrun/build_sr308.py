@@ -656,7 +656,7 @@ def bake(name):
         i,j=(y/s).astype(int),(x/s).astype(int)
         a,b=y/s-i,x/s-j
         return ((1-a)*((1-b)*grid[i,j]+b*grid[i,j+1])+a*((1-b)*grid[i+1,j]+b*grid[i+1,j+1])).astype('f')
-    grain,small,patch,cloud=[noise(s) for s in (1,3,11,39)]
+    grain=noise(1)
     def layer(*values):
         return np.array(values,dtype='f')[band]
     # Black anodising, steel, nylon, rubber, nitride, phosphate, FDE, carrier.
@@ -665,31 +665,9 @@ def bake(name):
     base+=tone[...,None]
     rough=layer(.46,.35,.64,.84,.32,.54,.49,.28)
     metallic=layer(.68,.84,.01,0,.81,.76,.045,.93)
-    polymer=(band==2)|(band==3)
-    paint=band==6
-    variation=.32*small+.45*patch+.39*cloud
-    base+=(grain*np.where(polymer,5,2.4)+variation*5)[...,None]
-    rough+=.023*grain+.045*variation
-    height=(grain*np.where(polymer,.16,.026)+small*.012)*detail
-    polish=contact*sat(.63+.5*patch+.34*small+.22*grain)
-    chips=sat((polish-.28)*3+.27*grain)*sat(contact*3)
-    exposed=paint*chips
-    base+=(np.array([37,38,40])-base)*exposed[...,None]
-    bare=sat((polish-.68)*4+.18*grain)*chips
-    abrasion=np.where(paint,bare,polish*.41+chips*.53)
-    base+=(abrasion*np.where(polymer,45,132))[...,None]
-    metallic+=(1-metallic)*sat(exposed*.67+abrasion)*(~polymer)
-    rough-=polish*.14+bare*.063
-    height-=chips*.085
-    dust=sat(dust)*sat(.65+.25*small+.18*grain+.21*patch)
-    soot*=sat(.81+.24*patch+.14*small)*(1-.45*polish)
-    base+=dust[...,None]*[28,22,15]
-    base*=1-.72*soot[...,None]
-    base+=soot[...,None]*[5,2,0]
-    rough+=dust*.14+soot*.31
-    metallic*=1-.48*dust-.88*soot
-    rough-=oil*sat(.77+.21*patch+.14*small)*.18
-    height*=1-.42*oil
+    base+=(grain*layer(1,1,1.6,1.4,.8,1.2,1,.65))[...,None]
+    rough+=.014*grain
+    height=grain*layer(.013,.012,.075,.05,.01,.019,.022,.006)*detail
     height-=ink*.47+flute*.29
     base-=flute[...,None]*8
     base+=(np.array([213,209,196])-base)*ink[...,None]
