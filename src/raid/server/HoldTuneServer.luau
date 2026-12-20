@@ -90,13 +90,16 @@ function HoldTuneServer.start()
 		end
 	end
 	task.spawn(function()
-		local info = get("/api/rojo")
-		local root = if info then string.match(info, "rootInstanceId[^%x]*(%x+)") else nil
-		if root == nil then
-			if info ~= nil then
-				status("no rojo root id")
+		local root: string? = nil
+		while root == nil do
+			local info = get("/api/rojo")
+			root = if info then string.match(info, "rootInstanceId[^%x]*(%x+)") else nil
+			if root == nil then
+				if info ~= nil then
+					status("no rojo root id")
+				end
+				task.wait(5)
 			end
-			return
 		end
 		local path = "/api/read/" .. root
 		local wait = 4
