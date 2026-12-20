@@ -662,6 +662,10 @@ local DRIFTER_FACE = {
 	"",
 	"face_halfmask",
 	"face_balaclava_od",
+	"face_skimask",
+	"face_gaiter",
+	"face_balaclava_slot",
+	"",
 }
 local DRIFTER_EYES = { "", "eyes_clearline", "", "eyes_gale", "", "eyes_pilot" }
 local DRIFTER_EARS = { "", "", "", "headset_shell", "", "headset_tap1" }

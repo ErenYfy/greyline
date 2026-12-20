@@ -78,6 +78,15 @@ return {
 				helmet_beret_tn = "Tan Service Beret",
 				helmet_patrolcap = "Veldt Patrol Cap",
 				helmet_cap_back = "Black Backwards Ball Cap",
+				face_balaclava_od = "Olive Open-Face Balaclava",
+				face_balaclava_bk = "Black Open-Face Balaclava",
+				face_balaclava_tn = "Tan Open-Face Balaclava",
+				face_balaclava_slot = "Black Eye-Slot Balaclava",
+				face_skimask = "Black Three-Hole Ski Mask",
+				face_gaiter = "Veldt Neck Gaiter",
+				face_gaiter_cy = "Coyote Neck Gaiter",
+				face_shemagh_sd = "Sand Shemagh",
+				face_shemagh_od = "Olive Shemagh",
 			}
 			for id, name in want do
 				T.eq(Items.getOrError(id).name, name, id)
@@ -143,13 +152,22 @@ return {
 		run = function()
 			T.eq(table.concat(GearArt.artIds("helmet_hc1"), ","), "helmet_hc1,helmet_ballistic")
 			T.eq(table.concat(GearArt.artIds("helmet_ballistic"), ","), "helmet_ballistic")
-			T.eq(table.concat(GearArt.artIds("balaclava"), ","), "face_balaclava_bk", "worn-kit look")
+			T.eq(
+				table.concat(GearArt.artIds("balaclava"), ","),
+				"face_balaclava_bk,face_balaclava_od",
+				"worn-kit look of a variant"
+			)
+			T.eq(table.concat(GearArt.artIds("halfmask"), ","), "face_halfmask", "worn-kit look")
 			T.eq(GearArt.lookId("helmet_ventline"), "helmet_tidewater")
 			local to, from = GearArt.tint("helmet_hc1", "helmet_ballistic")
 			T.eq(table.concat(to or {}, ","), "160,140,104", "tan")
 			T.eq(table.concat(from or {}, ","), "84,90,62", "olive")
 			T.eq(GearArt.tint("helmet_hc1", "helmet_hc1"), nil, "own art: no repaint")
-			T.eq(GearArt.tint("balaclava", "face_balaclava_bk"), nil, "no tints")
+			T.eq(GearArt.tint("balaclava", "face_balaclava_bk"), nil, "own art by look: no repaint")
+			local fto, ffrom = GearArt.tint("balaclava", "face_balaclava_od")
+			T.eq(table.concat(fto or {}, ","), "24,24,24", "black balaclava")
+			T.eq(table.concat(ffrom or {}, ","), "84,90,62", "olive base")
+			T.eq(GearArt.tint("halfmask", "face_halfmask"), nil, "no tints")
 		end,
 	},
 	{
@@ -207,6 +225,42 @@ return {
 			local sphere = Items.getOrError("helmet_sphere")
 			T.eq((sphere.armor :: any).class, 4, "steel sphere class")
 			T.truthy(sphere.weight > Items.getOrError("helmet_ballistic").weight, "steel is heavy")
+		end,
+	},
+	{
+		name = "face covers: one shape per type, other colours are variants",
+		run = function()
+			local function colourIds(id: string): string
+				local ids = {}
+				for _, def in Items.colourways(id) do
+					table.insert(ids, def.id)
+				end
+				return table.concat(ids, ",")
+			end
+			T.eq(
+				colourIds("face_balaclava_bk"),
+				"face_balaclava_od,face_balaclava_bk,face_balaclava_tn",
+				"open-face"
+			)
+			T.eq(colourIds("face_balaclava_slot"), "face_balaclava_slot", "eye-slot")
+			T.eq(colourIds("face_skimask"), "face_skimask", "ski mask")
+			T.eq(colourIds("face_gaiter_cy"), "face_gaiter,face_gaiter_cy", "gaiter")
+			T.eq(colourIds("face_shemagh_od"), "face_shemagh_sd,face_shemagh_od", "shemagh")
+			-- Each type has its own product (its own mesh).
+			local products: { [string]: string } = {}
+			for _, def in Items.all() do
+				if def.category == "FaceCover" and def.variantOf == nil then
+					local product = def.product or def.id
+					T.eq(products[product], nil, `{def.id} shares a product`)
+					products[product] = def.id
+					if def.product ~= nil then
+						T.eq(def.armor, nil, `{def.id} cloth has no armor`)
+					end
+				end
+			end
+			-- Variants show their own colour: a look of their own.
+			T.eq(Items.getOrError("face_balaclava_bk").look, "balaclava")
+			T.eq(Items.getOrError("face_gaiter_cy").look, "gaiter_coyote")
 		end,
 	},
 }

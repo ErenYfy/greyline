@@ -12,7 +12,6 @@
 -- Brief and Studio import steps: docs/art/gear-art-requests.md.
 
 local Items = require("./Items")
-local ItemsGear = require("./ItemsGear")
 
 local GearArt = {}
 
@@ -95,12 +94,13 @@ end
 
 -- Extra fit for head gear, from the BRM5 reference shots (Eren 2026-12-20,
 -- design/references/brm5/helmets): helmets are clearly wider than the head
--- and sit low, brim at the brows; headsets stand proud of the head. `scale`
--- multiplies the head factor; `drop` (studs on the standard head) moves the
+-- and sit low, brim at the brows. Headsets stand proud of the head too,
+-- but their art is modelled at that size (gear-modular-requests.md section
+-- 9), so they get no extra scale. `scale` multiplies the head factor; `drop` (studs on the standard head) moves the
 -- art down so the scaled-up dome doesn't ride higher.
 GearArt.HEAD_FIT = table.freeze({
 	helmet = table.freeze({ scale = 1.18, drop = 0.1 }),
-	headset = table.freeze({ scale = 1.15, drop = 0 }),
+	headset = table.freeze({ scale = 1, drop = 0 }),
 } :: { [string]: { scale: number, drop: number } })
 
 -- (scale, drop) for art of equip slot `slot` on body part `partName`.
@@ -153,7 +153,7 @@ end
 -- that has that look. Other ids (helmets, armor, rigs, packs, and preset-only
 -- looks such as nvg_shroud or kneepads) are their own art id.
 local itemByLook: { [string]: string } = {}
-for _, def in ItemsGear do
+for _, def in Items.all() do
 	if def.look ~= nil and itemByLook[def.look] == nil then
 		itemByLook[def.look] = def.id
 	end
@@ -164,15 +164,16 @@ function GearArt.artId(id: string): string
 end
 
 -- Colour variants (ItemVariants.luau) share their base's mesh: the art ids
--- to try for `id`, best first. A variant's own art (its textures on the
--- shared mesh) wins; else the base's art, recoloured by `GearArt.tint`.
+-- to try for `id` (an item id, or a worn-kit look id), best first. A
+-- variant's own art (its textures on the shared mesh) wins; else the base's
+-- art, recoloured by `GearArt.tint`.
 function GearArt.artIds(id: string): { string }
 	local own = GearArt.artId(id)
-	local base = Items.baseOf(id)
-	if base == id then
+	local base = Items.baseOf(own)
+	if base == own then
 		return { own }
 	end
-	return { own, GearArt.artId(base) }
+	return { own, base }
 end
 
 -- The item whose stand-in look `id` borrows (its base for a colour variant).
@@ -181,13 +182,15 @@ function GearArt.lookId(id: string): string
 end
 
 -- The colour (r, g, b 0-255) to repaint borrowed art and stand-ins with
--- when `id` shows `fromId`'s look, and the colour it repaints (the base's
--- tint). nil when nothing changes: own look, or no tints.
+-- when `id` (item or worn-kit look id) shows `fromId`'s look, and the colour
+-- it repaints (the base's tint). nil when nothing changes: own look, or no
+-- tints.
 function GearArt.tint(id: string, fromId: string): ({ number }?, { number }?)
-	if fromId == id then
+	local itemId = GearArt.artId(id)
+	if fromId == id or fromId == itemId then
 		return nil, nil
 	end
-	local def, from = Items.get(id), Items.get(fromId)
+	local def, from = Items.get(itemId), Items.get(fromId)
 	if def == nil or from == nil or def.tint == nil or from.tint == nil then
 		return nil, nil
 	end

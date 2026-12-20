@@ -53,8 +53,8 @@ The fit dummy is the standard blocky R15 in its rest pose (arms straight down). 
 | Layer | Inner face off the box | Outer limit off the box |
 |---|---|---|
 | Uniform (existing) | 0 | 0.08 studs (22 mm) |
-| Face covers (balaclava, shemagh) on Head | 0.01 studs (3 mm) | 0.06 studs (17 mm), shemagh folds up to 0.12 |
-| Headsets, eyewear frames, goggle straps on Head | 0.02 | 0.07 (cups may stand out 0.25 studs at the ears) |
+| Face covers (balaclava, ski mask, gaiter, shemagh) on Head | 0.02 studs (6 mm) | 0.04 studs (11 mm), shemagh folds up to 0.12 |
+| Headsets, eyewear frames, goggle straps on Head | 0.02 | 0.07 (headset cups stand out 0.25–0.3 studs at the ears, gear-modular-requests.md section 9) |
 | Helmets on Head | ≥ 0.08 studs (22 mm), so balaclavas, straps and headset bands fit under | see 2.1 |
 | Body armor (Armor slot) on UpperTorso/LowerTorso | 0.09 studs (25 mm) | by class: 0.15 (soft) to 0.32 (class 6), table 1.6 |
 | Chest rigs, plate carriers (Rig slot), backpacks | **0.10 studs (28 mm), always modelled over the bare uniform** | rigs ≤ 0.45 studs front; packs ≤ 0.9 studs back |
@@ -428,10 +428,10 @@ Common: a plate carrier **with pouches** (unlike the slick Armor items): plate b
 
 ---
 
-## 6. Worn kit (29)
+## 6. Worn kit (33)
 
 ### 6.1 Headsets (6), on `Head`
-Common: must fit **under every helmet**: cups at the ears (X = ±0.6 studs head sides, centred at Y ≈ 0, Z ≈ 0), cup thickness ≤ 0.22 studs off the head; comms headsets use a **behind-the-head nape band** (round the back of the head at Y ≈ −0.2…−0.4 studs), not an over-the-top headband, so helmets sit over them. The ear defenders (headset_shell) keep a thin over-the-top band, 0.02–0.05 studs off the head (it lies under the helmet's 0.08 clearance). Boom mics sit on the character's **left** cup (−X), arm curving forward to the mouth corner (Y ≈ −0.35 studs, Z ≈ −0.62).
+**Sizes are superseded by gear-modular-requests.md section 9** (bigger cups from the BRM5 shots: 0.6–0.7 studs tall, 0.25–0.3 studs past the head side, band over the top). The rest still holds. Common: must fit **under every helmet**: cups at the ears (X = ±0.6 studs head sides, centred at Y ≈ 0, Z ≈ 0), cup thickness ≤ 0.22 studs off the head; comms headsets use a **behind-the-head nape band** (round the back of the head at Y ≈ −0.2…−0.4 studs), not an over-the-top headband, so helmets sit over them. The ear defenders (headset_shell) keep a thin over-the-top band, 0.02–0.05 studs off the head (it lies under the helmet's 0.08 clearance). Boom mics sit on the character's **left** cup (−X), arm curving forward to the mouth corner (Y ≈ −0.35 studs, Z ≈ −0.62).
 
 **headset_tap1: Quillmere Tap-1 radio earpiece**. Black #181818.
 - Look: a single in-ear earpiece in the left ear with a clear coiled acoustic tube running down behind the ear to the collar. Coil ends on the Head (Y ≥ −0.6).
@@ -457,23 +457,40 @@ Common: must fit **under every helmet**: cups at the ears (X = ±0.6 studs head 
 - Look: amplified headset with ribbed cups, short stub antenna on the right cup, boom mic, nape band.
 - Meshes: `Head_Cups`, `Head_Band`, `Head_Mic`. 2k–3k.
 
-### 6.2 Face covers (8), on `Head` (+ `UpperTorso_Neck`)
-Common: cloth hugs the head box (0.01–0.06 studs off), with real fabric folds; open face area shaped to the blocky face (eye opening at Y ≈ +0.05…+0.3 studs on the front face). The part that drapes onto the collar is a separate `UpperTorso_Neck` mesh (sits on top of the torso around the neck hole, inside X ±0.4). Must fit under helmets, headsets and eyewear.
+### 6.2 Face covers (12), on `Head` (+ `UpperTorso_Neck`)
+Common: cloth hugs the head box snugly (0.02–0.04 studs off; shemagh folds up to 0.12), with real fabric folds; openings shaped to the blocky face so the classic face's eyes stay visible (eye line at Y ≈ +0.05…+0.3 studs on the front face). The part that drapes onto the collar is a separate `UpperTorso_Neck` mesh (sits on top of the torso around the neck hole, inside X ±0.4). Must fit under helmets, headsets and eyewear. One mesh per type; other colours of a type are colour variants (same mesh, own textures or a tint). Full brief: gear-modular-requests.md section 12.
 
-**face_balaclava_bk: Hollowmere balaclava, black**. Black #181818. (Preset default.)
-- Look: knit balaclava covering the whole head with an eye-band opening, a nose/mouth panel slightly thicker, flat seam over the crown, the neck skirt tucked onto the collar.
+**face_balaclava_od: Olive Open-Face Balaclava** (Hollowmere). Olive #545A3E. Base of the open-face colourways.
+- Look: knit balaclava over crown, sides, back of the head and under the chin, with one large open face from the brows to just under the mouth (face opening X ±0.42, Y +0.27…−0.45 studs), a rolled ribbed edge round the opening, the neck skirt tucked onto the collar.
 - Meshes: `Head_Mask`, `UpperTorso_Neck`. 1k–2.5k.
-- Finish: fine knit pattern in the normal map, pilling, faded at the forehead, damp-dark at the mouth.
+- Finish: fine knit pattern in the normal map, pilling, faded at the forehead.
 
-**face_balaclava_od: Hollowmere balaclava, olive**. Olive #545A3E. Same model as black (same script), olive dye.
+**face_balaclava_bk: Black Open-Face Balaclava** (Hollowmere). Black #181818. Colour variant of face_balaclava_od (same mesh, black dye). (Preset default.)
 
-**face_balaclava_tn: Hollowmere balaclava, desert tan**. Tan #A08C68. Same model, tan dye.
+**face_balaclava_tn: Tan Open-Face Balaclava** (Hollowmere). Tan #A08C68. Colour variant of face_balaclava_od (same mesh, tan dye).
 
-**face_shemagh_sd: Cairnfield shemagh, sand**. Sand #968464. (Preset default.)
+**face_balaclava_slot: Black Eye-Slot Balaclava** (Hollowmere). Black #181818.
+- Look: knit balaclava covering the whole head and face except one narrow horizontal slot across both eyes (X ±0.43, Y +0.03…+0.24 studs), a slightly thicker nose/mouth panel, flat seam over the crown, neck skirt on the collar.
+- Meshes: `Head_Mask`, `UpperTorso_Neck`. 1k–2.5k.
+- Finish: fine knit, damp-dark at the mouth, stitched edge round the slot.
+
+**face_skimask: Black Three-Hole Ski Mask** (Eldmark). Black #181818.
+- Look: knit ski mask over the whole head with two separate oval eye holes (each about 0.25 × 0.24 studs, centres X ±0.23, Y ≈ +0.13) and a mouth hole (about 0.36 × 0.19 studs, centre Y ≈ −0.28), ribbed edges round every hole, a short rolled hem at the neck.
+- Meshes: `Head_Mask`, `UpperTorso_Neck`. 1k–2.5k.
+- Finish: coarser knit than the balaclavas, slight fuzz on the edges.
+
+**face_gaiter: Veldt Neck Gaiter** (Cairnfield). Veldt camo: tan #807658 base with olive and coyote blotches (our own pattern, same as the Veldt Patrol Cap).
+- Look: stretchy fabric tube round the neck pulled up over the nose and mouth to Y ≈ −0.03 studs, gathered folds under the chin and at the back of the neck, lower edge bunched on the collar.
+- Meshes: `Head_Wrap`, `UpperTorso_Neck`. 1k–2k.
+- Finish: thin stretch fabric, printed camo slightly faded where it folds.
+
+**face_gaiter_cy: Coyote Neck Gaiter** (Cairnfield). Coyote #766248, plain. Colour variant of face_gaiter (same mesh, own plain texture).
+
+**face_shemagh_sd: Sand Shemagh** (Cairnfield). Sand #968464. (Preset default.)
 - Look: a large cotton scarf wrapped round the lower face and neck: covers mouth and nose up to Y ≈ −0.05 studs, thick knot and loose tail at the left side of the neck, woven grid pattern with a dark border stripe and tassels.
 - Meshes: `Head_Wrap`, `UpperTorso_Neck` (folds and tail on the collar). 2k–4k.
 
-**face_shemagh_od: Cairnfield shemagh, olive**. Olive #545A3E with black weave. Same model as the sand one.
+**face_shemagh_od: Olive Shemagh** (Cairnfield). Olive #545A3E with black weave. Colour variant of face_shemagh_sd (same mesh).
 
 **face_halfmask: Hollowmere Rook half-mask**. Dark #262724, filter black.
 - Look: neoprene half-face mask over nose and mouth with a moulded vent/filter disc at the mouth, elastic straps round the back of the head.
@@ -581,6 +598,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 17 (optional, not items) | nvg_shroud, nvg_raised (helmet add-ons: NVG mount plate / raised binocular NVG on a mount arm, `Head_` meshes positioned for the high-cut shroud at Y ≈ +0.45 studs front), kneepads (`LeftLowerLeg_Pad`, `RightLowerLeg_Pad`, hard-cap knee pads at the top front of the lower legs) |
 | 18 | helmet_pasgt, helmet_sphere, helmet_beanie (gear variety plan; rebuilt types follow the plan's table) |
 | 19 | helmet_beret, helmet_beret_bk, helmet_beret_rg, helmet_beret_tn, helmet_patrolcap, helmet_cap_back (soft caps from the BRM5 shots; beret variants are textures only) |
+| 20 | face_balaclava_slot, face_skimask, face_gaiter, face_gaiter_cy (face covers from the BRM5 shots; redo face_balaclava_od/bk/tn as open-face, see gear-modular-requests.md section 12) |
 
 Run 11 starts with the four worn-kit looks every operator preset shows when its slot is empty (comms headset, black balaclava, smoke glasses, goggles), so it may be worth pulling ahead of the rigs.
 

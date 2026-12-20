@@ -79,6 +79,8 @@ local tables: { [string]: Table } = {
 			-- Worn kit: cloth face covers, cheap glasses, muffs, armbands, small blades.
 			{ id = "face_balaclava_bk", weight = 1 },
 			{ id = "face_shemagh_sd", weight = 1 },
+			{ id = "face_skimask", weight = 1 },
+			{ id = "face_gaiter", weight = 1 },
 			{ id = "eyes_clearline", weight = 1 },
 			{ id = "eyes_rimline", weight = 1 },
 			{ id = "eyes_pilot", weight = 1 },
@@ -354,6 +356,8 @@ local tables: { [string]: Table } = {
 			{ id = "face_balaclava_tn", weight = 1 },
 			{ id = "face_shemagh_od", weight = 1 },
 			{ id = "face_halfmask", weight = 1 },
+			{ id = "face_balaclava_slot", weight = 1 },
+			{ id = "face_gaiter_cy", weight = 1 },
 			{ id = "eyes_shade2", weight = 1 },
 			{ id = "eyes_gale", weight = 1 },
 			{ id = "headset_tap1", weight = 1 },

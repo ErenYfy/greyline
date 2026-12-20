@@ -125,17 +125,19 @@ return {
 					T.truthy(string.find(runs, d.id, 1, true), `{d.id} is in a run`)
 				end
 			end
-			T.eq(count, 90, "gear item count")
+			T.eq(count, 94, "gear item count")
 		end,
 	},
 	{
-		name = "helmets and headsets fit bigger on the head; other slots and parts untouched",
+		name = "helmets fit bigger on the head; headsets, other slots and parts untouched",
 		run = function()
 			local hs, hd = GearArt.headFit("helmet", "Head")
 			T.truthy(hs > 1.1 and hs < 1.3, "helmet wider than the head")
 			T.truthy(hd > 0, "helmet sits lower")
-			local ss = GearArt.headFit("headset", "Head")
-			T.truthy(ss > 1, "headset stands proud")
+			-- Headset art is modelled at full size (brief section 9): no extra scale.
+			local ss, sd = GearArt.headFit("headset", "Head")
+			T.eq(ss, 1, "headset scale")
+			T.eq(sd, 0, "headset drop")
 			local rs, rd = GearArt.headFit("rig", "UpperTorso")
 			T.eq(rs, 1, "rig scale")
 			T.eq(rd, 0, "rig drop")

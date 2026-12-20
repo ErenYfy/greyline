@@ -8,7 +8,8 @@
 -- Art: a variant uses its own Assets.Gear.<id> when that exists (own
 -- textures on the shared mesh), else its base's art, recoloured to `tint`
 -- where the art is tint-ready; the stand-in look is the base's, recoloured
--- (GearArt.artIds, GearLook).
+-- (GearArt.artIds, GearLook). Worn kit (face covers) names its own look,
+-- the base's shape drawn in the variant's colour.
 --
 -- Ids stay stable (saves, loot, AI and trader tables name them).
 
@@ -26,6 +27,9 @@ export type Variant = {
 	basePrice: number?,
 	weight: number?,
 	armor: Types.ArmorDef?,
+	-- Worn kit (face covers): the variant's own GearLook id, so its stand-in
+	-- shows its colour and its art is filed under it (GearArt.artId).
+	look: string?,
 }
 
 local ItemVariants = {}
@@ -55,6 +59,7 @@ function ItemVariants.resolve(base: ItemDef, v: Variant): ItemDef
 	def.basePrice = v.basePrice or base.basePrice
 	def.weight = v.weight or base.weight
 	def.armor = v.armor or base.armor
+	def.look = v.look or base.look
 	return def
 end
 
@@ -131,6 +136,42 @@ ItemVariants.LIST = table.freeze({
 		colour = "Tan",
 		tint = T.tan,
 		shortName = "Beret TN",
+	},
+	-- Open-Face Balaclava (base face_balaclava_od in olive).
+	{
+		id = "face_balaclava_bk",
+		variantOf = "face_balaclava_od",
+		colour = "Black",
+		tint = T.black,
+		shortName = "Balac BK",
+		look = "balaclava",
+	},
+	{
+		id = "face_balaclava_tn",
+		variantOf = "face_balaclava_od",
+		colour = "Tan",
+		tint = T.tan,
+		shortName = "Balac TN",
+		basePrice = 2_800,
+		look = "balaclava_tan",
+	},
+	-- Shemagh (base face_shemagh_sd in sand).
+	{
+		id = "face_shemagh_od",
+		variantOf = "face_shemagh_sd",
+		colour = "Olive",
+		tint = T.olive,
+		shortName = "Shmg OD",
+		look = "shemagh_olive",
+	},
+	-- Neck Gaiter (base face_gaiter in Veldt camo).
+	{
+		id = "face_gaiter_cy",
+		variantOf = "face_gaiter",
+		colour = "Coyote",
+		tint = T.coyote,
+		shortName = "Gaitr CY",
+		look = "gaiter_coyote",
 	},
 } :: { Variant })
 

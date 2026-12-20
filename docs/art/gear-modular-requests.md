@@ -136,7 +136,16 @@ Do the parts in four runs of 7-8 items:
 
 ## 9. Headsets (standalone, `headset` slot): every one its own shape
 
-The main look reference is Black Hawk Rescue Mission 5 (Roblox). There, over-ear comms headsets and ear pro are a big part of the operator look, both worn alone (with a cap or bare head) and under helmets. Build **our own** models from the real-world product types below: clean, factory-new, real colours, no logos. Each one is its own silhouette (no recolours as separate types). They are worn on the `Head`. Mesh names are `Head_Cups`, `Head_Band` and `Head_Mic`. Each must fit **under** a high-cut helmet, so the band rides low or goes behind the head when worn with one. Max size is 1.5 × 0.6 × 0.6 studs and the budget is ≤ 2,500 tris.
+The main look reference is Black Hawk Rescue Mission 5 (Roblox). There, over-ear comms headsets and ear pro are a big part of the operator look, both worn alone (with a cap or bare head) and under helmets. Build **our own** models from the real-world product types below: clean, factory-new, real colours, no logos. Each one is its own silhouette (no recolours as separate types). They are worn on the `Head`. Mesh names are `Head_Cups`, `Head_Band` and `Head_Mic`. The budget is ≤ 2,500 tris (tap1 ≤ 800).
+
+**Size (from Eren's new BRM5 headset shots, design/references/brm5/headsets/headset-1..8.png).** Model them at this size; the game adds no extra scale (`GearArt.HEAD_FIT.headset.scale` is 1). Numbers are on our standard 1.2 stud head (head sides at X = ±0.6, top at Y = +0.6, chin at Y = −0.6, face at Z = −0.6):
+- **Ear cups** are about as tall as eye-to-chin: **0.6–0.7 studs tall**, about 0.5–0.6 studs front to back, centred on the ear (Y ≈ −0.1, Z ≈ +0.05). The low-profile hush3 may sit at the bottom of that range.
+- **They stick out 0.25–0.3 studs past the head side**, so the cup's outer face is at X ≈ ±0.85–0.9, with thick ear pads where the cup meets the head.
+- **Headband** arcs over the top of the head, 0.02–0.05 studs off it (under a helmet's 0.08 clearance), from cup to cup.
+- **Boom mic** (on most of them): from the left cup (−X), the arm reaches forward to the mouth corner (about X −0.3, Y −0.35, Z −0.62), and ends in a foam or slim mic tip.
+- **Back band style** (sentinel): instead of the top band, a band runs round the back of the head at Y ≈ −0.2…−0.35, about 0.03 studs off it.
+- **Max size: 1.85 × 1.3 × 1.45 studs** (width across the cups × height × depth with the mic). tap1 stays small: a single earpiece with its tube and clip.
+- They must still sit with helmets: the band goes under the shell, and the cups sit outside the helmet's ear cut-out (high-cut) or the game hides them under ear-covering helmets.
 
 - **headset_tap1**: a single radio earpiece on the right ear: a clear acoustic tube down to a small black push-to-talk clip. The smallest one.
 - **headset_shell**: passive ear defenders: big round olive cups and a thick padded headband over the top.
@@ -146,6 +155,8 @@ The main look reference is Black Hawk Rescue Mission 5 (Roblox). There, over-ear
 - **headset_ridgeline**: an amplified hunting-style muff: ranger green rounded cups with a ribbed outer shell and a short stubby antenna.
 
 Run 0 (do it first, Eren asked for headphones): all 6 headsets, then fit-check each one under helmet_ballistic and with no helmet.
+
+Run H2 (new BRM5 shots): **redo all 6 bigger to these numbers** (cup height 0.6–0.7, cups 0.25–0.3 studs past the head side, band over the top, boom to the mouth corner, sentinel's back band). Overwrite the run 0 art and ids, then fit-check each one bare-head, under helmet_ballistic and with a balaclava, and put a measured cup height and cup stick-out per item in CHECKS.md.
 
 ## 10. Guns: style for every gun run from now on
 
@@ -172,3 +183,22 @@ Reference: Eren's Black Hawk shots of eyewear. The look is: thin real-product ey
 - **eyes_dustguard**: ballistic goggles with a dark smoke lens and a tan frame, plus a tan strap and a foam edge.
 
 Run E (after the current queue item): all 7, fit-checked bare-head, under helmet_ballistic, and with a balaclava face cover.
+
+## 12. Face covers (`faceCover` slot): every type its own shape
+
+Reference: Eren's Black Hawk shots of face covers (design/references/brm5/facewear/face-1..3.png): an open-face olive balaclava, a black balaclava with only an eye slot, and a black three-hole ski mask, each wrapping the whole blocky head snugly. Build **our own** models: clean, factory-new, real colours, no logos. Every type is its own mesh; another colour of the same type is a colour variant (same mesh, its own textures or a tint), not a new model. Mesh names are `Head_Mask` or `Head_Wrap`, plus `UpperTorso_Neck` for the part on the collar. Budget: cloth ≤ 2,500 tris, shemagh ≤ 4,000, masks ≤ 4,000.
+
+**Size.** Snug: the cloth sits **0.02–0.04 studs off the head box** on every side (shemagh folds may reach 0.12), with soft rounded edges where the blocky head's corners are. **The classic face's eyes stay visible through the openings**: eye line at Y ≈ +0.05…+0.3 studs on the front face (Z = −0.6), eyes centred at X ≈ ±0.23. Max size: 1.3 × 1.3 × 1.3 studs on the head, plus the `UpperTorso_Neck` piece inside X ±0.4 on top of the torso.
+
+**Look.** Real fabric: knit balaclavas and ski masks with a fine rib in the normal map and ribbed edges round the openings, stretch fabric for the gaiter, woven cotton for the shemagh. Clean, not dirty or torn; slight soft folds where the cloth bunches (under the chin, at the back of the neck).
+
+- **face_balaclava_od** (Olive Open-Face Balaclava; variants **face_balaclava_bk** black, **face_balaclava_tn** tan): crown, sides, back and under the chin covered; one big open face from the brows to just under the mouth (X ±0.42, Y +0.27…−0.45), rolled edge round it. One mesh, three colours.
+- **face_balaclava_slot** (Black Eye-Slot Balaclava): whole head and face covered except a narrow slot across both eyes (X ±0.43, Y +0.03…+0.24), stitched edge.
+- **face_skimask** (Black Three-Hole Ski Mask): whole head covered, two separate oval eye holes (about 0.25 × 0.24 studs each, centres X ±0.23, Y +0.13) and a mouth hole (about 0.36 × 0.19, centre Y −0.28), ribbed edges round each.
+- **face_gaiter** (Veldt Neck Gaiter; variant **face_gaiter_cy** plain coyote): stretch tube round the neck pulled up over the nose and mouth to Y ≈ −0.03, gathered folds under the chin, lower edge bunched on the collar. Veldt is our own camo: tan base with olive and coyote blotches.
+- **face_shemagh_sd** (Sand Shemagh; variant **face_shemagh_od** olive): keep the brief in gear-art-requests.md 6.2; one mesh, two colours.
+- **face_halfmask**, **face_visage**, **face_fm3**: keep their gear-art-requests.md 6.2 briefs; check them against the fit rules below.
+
+**Fit checks (add to CHECKS.md, measured).** Each cover on the dummy: bare head; under helmet_ballistic, helmet_ridge6 and helmet_beanie (no cloth pokes through the shell or brim); with headset_relay and headset_sentinel on (cups and bands sit over the cloth, not inside it); with eyes_rimline and eyes_gale on (frames and goggle straps sit over the cloth, lenses still in front of the eye openings). Report the largest gap off the head box and confirm both eyes of the classic face show through.
+
+Run F (after the headset redo): face_balaclava_od (and its black and tan textures), face_balaclava_slot, face_skimask, face_gaiter (and the coyote texture). Then re-check face_shemagh_sd, face_halfmask, face_visage and face_fm3 against the fit checks.

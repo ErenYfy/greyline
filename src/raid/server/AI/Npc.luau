@@ -241,7 +241,7 @@ end
 
 -- What an NPC visibly wears: its real gear, worn kit included (Drifters roll
 -- face covers, eyewear and headsets as real items; Director). The Foreman
--- always hides his face behind a balaclava stand-in.
+-- always hides his face behind an eye-slot balaclava stand-in.
 local function gearFor(spec: SpawnSpec): GearLook.Loadout
 	local l = spec.loadout
 	local function id(item: Types.ItemInstance?): string?
@@ -249,7 +249,7 @@ local function gearFor(spec: SpawnSpec): GearLook.Loadout
 	end
 	local fallback: { [string]: string? } = {}
 	if spec.kind == "foreman" then
-		fallback.faceCover = "balaclava"
+		fallback.faceCover = "balaclava_slot"
 	end
 	local worn = EquipSlots.wornLooks(l :: any, fallback, Items.get)
 	return {

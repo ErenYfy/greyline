@@ -551,15 +551,85 @@ local LOOKS: { [string]: { Piece } } = {
 
 -- Cosmetic layers: worn-kit looks (item `look` ids) and the operator
 -- presets' stand-ins.
+
+-- A block of a head wrap between half-size coordinates (-1..1 is the head;
+-- cloth sits at 1.04, a snug 0.02 studs off the face).
+local function wrap(
+	x0: number,
+	x1: number,
+	y0: number,
+	y1: number,
+	z0: number,
+	z1: number,
+	color: Color3
+): Piece
+	return p(
+		"Head",
+		v((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2),
+		v((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+		color,
+		FABRIC
+	)
+end
+
+local WRAP_OUT = 1.04 -- outer face of the cloth
+local WRAP_IN = 0.92 -- inner face of a side, back or front panel
+
+-- A full ring of cloth round the head from y0 to y1.
+local function ring(y0: number, y1: number, color: Color3): Piece
+	return wrap(-WRAP_OUT, WRAP_OUT, y0, y1, -WRAP_OUT, WRAP_OUT, color)
+end
+
+-- A ring from y0 to y1 open at the front except for `front` x spans.
+local function holedRing(y0: number, y1: number, front: { { number } }, color: Color3, list: { Piece })
+	table.insert(list, wrap(-WRAP_OUT, -WRAP_IN, y0, y1, -WRAP_IN, WRAP_OUT, color))
+	table.insert(list, wrap(WRAP_IN, WRAP_OUT, y0, y1, -WRAP_IN, WRAP_OUT, color))
+	table.insert(list, wrap(-WRAP_IN, WRAP_IN, y0, y1, WRAP_IN, WRAP_OUT, color))
+	for _, span in front do
+		table.insert(list, wrap(span[1], span[2], y0, y1, -WRAP_OUT, -WRAP_IN, color))
+	end
+end
+
+-- Neck tube tucked into the collar.
+local function neck(color: Color3): Piece
+	return p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), color, FABRIC)
+end
+
+-- Open-face balaclava: crown, sides, back and chin, the whole face from
+-- brows to mouth open.
 local function balaclava(color: Color3): { Piece }
-	return {
-		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), color, FABRIC),
-		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), color, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), color, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), color, FABRIC),
-		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), color, FABRIC),
-		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), color, FABRIC),
+	local list = { ring(0.45, WRAP_OUT, color), ring(-WRAP_OUT, -0.75, color), neck(color) }
+	holedRing(-0.75, 0.45, { { -WRAP_OUT, -0.7 }, { 0.7, WRAP_OUT } }, color, list)
+	return list
+end
+
+-- Eye-slot balaclava: everything covered but a band across the eyes.
+local function balaclavaSlot(color: Color3): { Piece }
+	local list = { ring(0.4, WRAP_OUT, color), ring(-WRAP_OUT, 0.05, color), neck(color) }
+	holedRing(0.05, 0.4, { { -WRAP_OUT, -0.72 }, { 0.72, WRAP_OUT } }, color, list)
+	return list
+end
+
+-- Three-hole ski mask: two eye holes and a mouth hole.
+local function skimask(color: Color3): { Piece }
+	local list =
+		{ ring(0.42, WRAP_OUT, color), ring(-0.3, 0.02, color), ring(-WRAP_OUT, -0.62, color), neck(color) }
+	holedRing(0.02, 0.42, { { -WRAP_OUT, -0.62 }, { -0.14, 0.14 }, { 0.62, WRAP_OUT } }, color, list)
+	holedRing(-0.62, -0.3, { { -WRAP_OUT, -0.3 }, { 0.3, WRAP_OUT } }, color, list)
+	return list
+end
+
+-- Neck gaiter pulled up over the nose and mouth; `camo` adds blotches.
+local function gaiter(color: Color3, camo: boolean): { Piece }
+	local list = {
+		wrap(-WRAP_OUT, WRAP_OUT, -WRAP_OUT, -0.05, -WRAP_OUT, WRAP_OUT, color),
+		p("UpperTorso", v(0.56, 0.14, 0.64), v(0, 1.1, 0), color, FABRIC),
 	}
+	if camo then
+		table.insert(list, wrap(-0.7, -0.2, -0.5, -0.2, -WRAP_OUT - 0.02, -WRAP_OUT, OLIVE))
+		table.insert(list, wrap(0.25, 0.75, -0.85, -0.55, -WRAP_OUT - 0.02, -WRAP_OUT, COYOTE))
+	end
+	return list
 end
 
 local function shemagh(color: Color3): { Piece }
@@ -637,6 +707,10 @@ local COSMETIC: { [string]: { Piece } } = {
 	balaclava = balaclava(BLACK),
 	balaclava_olive = balaclava(OLIVE),
 	balaclava_tan = balaclava(TAN),
+	balaclava_slot = balaclavaSlot(BLACK),
+	skimask = skimask(BLACK),
+	gaiter = gaiter(Color3.fromRGB(128, 118, 88), true),
+	gaiter_coyote = gaiter(COYOTE, false),
 	shemagh = shemagh(SAND),
 	shemagh_olive = shemagh(OLIVE),
 	halfmask = {
