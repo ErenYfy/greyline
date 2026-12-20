@@ -1,0 +1,26 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_eldmark_lw_BaseColor.png",
+    "Normal": "textures_pbr/helmet_eldmark_lw_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_lw_Roughness.png",
+    "Metalness": "textures_pbr/helmet_eldmark_lw_Metalness.png"
+  },
+  "Head_Trim": {
+    "BaseColor": "textures_pbr/helmet_eldmark_lw_BaseColor.png",
+    "Normal": "textures_pbr/helmet_eldmark_lw_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_lw_Roughness.png",
+    "Metalness": "textures_pbr/helmet_eldmark_lw_Metalness.png"
+  },
+  "Head_Bolts": {
+    "BaseColor": "textures_pbr/helmet_eldmark_lw_BaseColor.png",
+    "Normal": "textures_pbr/helmet_eldmark_lw_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_lw_Roughness.png",
+    "Metalness": "textures_pbr/helmet_eldmark_lw_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_eldmark_lw_BaseColor.png",
+    "Normal": "textures_pbr/helmet_eldmark_lw_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_lw_Roughness.png",
+    "Metalness": "textures_pbr/helmet_eldmark_lw_Metalness.png"
+  }
+}
