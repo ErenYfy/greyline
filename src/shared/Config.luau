@@ -56,7 +56,7 @@ Config.Debug = {
 	MannequinHelmet = "helmet_tidewater_tn" :: string?,
 	-- Studio: seconds per gun for the hold tour (every primary, then every
 	-- handgun, drawn in turn for screenshots); 0 = off.
-	HoldTour = 4,
+	HoldTour = 9,
 	-- Primary weapon for the Studio test kit: ar556_sentry, k45_bramble, m12_harrow,
 	-- sr308_longrun or b338_ridge. The P9 is always in the holster.
 	StudioPrimary = "ar556_sentry",

@@ -586,7 +586,14 @@ local function holdTour(player: Player)
 		for _, pass in { { "primary", STUDIO_PRIMARY_ORDER }, { "holster", STUDIO_HANDGUN_ORDER } } do
 			local slot = pass[1] :: "primary" | "holster"
 			local order = pass[2] :: { string }
-			for _ = 1, #order do
+			-- Only guns drawn from art: stand-ins get remodelled anyway.
+			local count = 0
+			for _, id in order do
+				if ArtAssets.find("Weapons", id) ~= nil then
+					count += 1
+				end
+			end
+			for _ = 1, count do
 				if player.Parent == nil then
 					return
 				end
