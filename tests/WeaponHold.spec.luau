@@ -54,9 +54,9 @@ return {
 					T.truthy(finite(n), `{id} numbers are finite`)
 				end
 				-- Right of centre, below the eye, in front of it.
-				T.truthy(p.x >= 0 and p.x <= 0.35, `{id} hip x {p.x}`)
-				T.truthy(p.y <= -0.3 and p.y >= -0.7, `{id} hip y {p.y}`)
-				T.truthy(p.z <= -0.6 and p.z >= -2.2, `{id} hip z {p.z}`) -- handguns are held out further
+				T.truthy(p.x >= 0 and p.x <= 0.6, `{id} hip x {p.x}`)
+				T.truthy(p.y <= -0.3 and p.y >= -0.85, `{id} hip y {p.y}`)
+				T.truthy(p.z <= -0.45 and p.z >= -2.2, `{id} hip z {p.z}`) -- handguns are held out further
 				T.truthy(h.eye > 0.1 and h.eye < 2, `{id} eye relief`)
 			end
 		end,
@@ -72,7 +72,7 @@ return {
 				local h = WeaponHold.resolve(id)
 				T.eq(h.from, "p9_warden", `{id} from the P9`)
 				T.truthy(h.twoHand ~= nil, `{id} is held two-handed`)
-				near(h.eye, 1.25, 1e-9, `{id} eye`)
+				near(h.eye, 1.05, 1e-9, `{id} eye`)
 			end
 			for id, from in
 				{
@@ -119,12 +119,12 @@ return {
 				near(p.yaw, yaw, 1e-9, `{id} yaw`)
 				near(p.roll, roll, 1e-9, `{id} roll`)
 			end
-			check("p9_warden", 0.06, -0.4, -1.8, 2, 4, 2)
-			check("k45_bramble", 0.19, -0.46, -0.8, 3, 11, 5)
-			check("ar556_sentry", 0.2, -0.47, -0.8, 3, 11, 5)
-			check("m12_harrow", 0.2, -0.47, -0.85, 3, 11, 5)
-			check("sr308_longrun", 0.21, -0.48, -0.85, 3, 11, 5)
-			check("b338_ridge", 0.25, -0.56, -0.9, 4, 10, 5)
+			check("p9_warden", 0.32, -0.46, -1.0, 4, 6, 3)
+			check("k45_bramble", 0.28, -0.55, -0.66, 1, 5, 2)
+			check("ar556_sentry", 0.29, -0.56, -0.66, 1, 5, 2)
+			check("m12_harrow", 0.29, -0.56, -0.71, 1, 5, 2)
+			check("sr308_longrun", 0.3, -0.57, -0.71, 1, 5, 2)
+			check("b338_ridge", 0.28, -0.6, -0.76, 1, 4, 2)
 			near(WeaponHold.resolve("m12_harrow").eye, 0.85, 1e-9, "m12 eye")
 			near(WeaponHold.resolve("k45_bramble").eye, 0.42, 1e-9, "k45 eye")
 			near(WeaponHold.resolve("b338_ridge").scopeShift.y, -0.05, 1e-9, "b338 scope shift")
@@ -160,46 +160,146 @@ return {
 		end,
 	},
 	{
-		name = "low carry target only while moving at the hip",
+		name = "every gun has a low ready except opt-outs; handguns dip less, heavy guns more",
 		run = function()
-			local lmg = WeaponHold.resolve("lmg556_anvil")
-			local ar = WeaponHold.resolve("ar556_sentry")
-			T.eq(WeaponHold.carryTarget(lmg, true, false, 0, false), 1, "walking")
-			T.eq(WeaponHold.carryTarget(lmg, false, false, 0, false), 0, "standing")
-			T.eq(WeaponHold.carryTarget(lmg, true, true, 0, false), 0, "sprinting")
-			T.eq(WeaponHold.carryTarget(lmg, true, false, 0.5, false), 0, "aiming")
-			T.eq(WeaponHold.carryTarget(lmg, true, false, 0, true), 0, "reloading")
-			T.eq(WeaponHold.carryTarget(ar, true, false, 0, false), 0, "light gun")
+			for _, st in Weapons.all() do
+				local h = WeaponHold.resolve(st.itemId)
+				if st.itemId == "b338_ridge" then
+					T.eq(h.lowReady, nil, "B-338 opts out")
+				else
+					T.truthy(h.lowReady ~= nil, `{st.itemId} has a low ready`)
+				end
+			end
+			local pistol = WeaponHold.resolve("p9_warden").lowReady :: WeaponHold.Pose
+			local ar = WeaponHold.resolve("ar556_sentry").lowReady :: WeaponHold.Pose
+			local smg = WeaponHold.resolve("k45_bramble").lowReady :: WeaponHold.Pose
+			local lmg = WeaponHold.resolve("lmg556_anvil").lowReady :: WeaponHold.Pose
+			T.truthy(smg ~= nil and smg.y == ar.y, "SMGs use the long-gun low ready")
+			T.truthy(math.abs(pistol.y) < math.abs(ar.y), "pistol dips less")
+			T.truthy(math.abs(pistol.x) < math.abs(ar.x), "pistol moves in less")
+			T.truthy(lmg.y < ar.y and lmg.pitch < ar.pitch, "heavy gun dips deeper")
+			-- Towards the bottom centre, muzzle down, rolled in.
+			T.truthy(ar.x < -0.2 and ar.y < -0.1 and ar.pitch < 0 and ar.roll > 0, "long-gun direction")
+			-- Derived bolt guns keep the low ready (only the B-338 opts out).
+			T.truthy(WeaponHold.resolve("vm91_ploughman").lowReady ~= nil, "derived bolt gun")
 		end,
 	},
 	{
-		name = "low carry blend stays in bounds and settles",
+		name = "low ready only while walking idle at the hip for 0.5 s",
 		run = function()
 			local lmg = WeaponHold.resolve("lmg556_anvil")
+			local ar = WeaponHold.resolve("ar556_sentry")
+			local smg = WeaponHold.resolve("k45_bramble")
+			local pistol = WeaponHold.resolve("p9_warden")
+			local bolt = WeaponHold.resolve("b338_ridge")
+			for _, h in { lmg, ar, smg, pistol } do
+				T.eq(WeaponHold.carryTarget(h, true, false, 0, false, 1), 1, `{h.itemId} walking idle`)
+				T.eq(WeaponHold.carryTarget(h, false, false, 0, false, 1), 0, `{h.itemId} standing`)
+				T.eq(WeaponHold.carryTarget(h, true, true, 0, false, 1), 0, `{h.itemId} sprinting`)
+				T.eq(WeaponHold.carryTarget(h, true, false, 0.5, false, 1), 0, `{h.itemId} aiming`)
+				T.eq(WeaponHold.carryTarget(h, true, false, 0, true, 1), 0, `{h.itemId} reloading`)
+				T.eq(WeaponHold.carryTarget(h, true, false, 0, false, 0.49), 0, `{h.itemId} just shot`)
+				T.eq(WeaponHold.carryTarget(h, true, false, 0, false, 0.5), 1, `{h.itemId} 0.5 s after`)
+			end
+			T.eq(WeaponHold.carryTarget(bolt, true, false, 0, false, 5), 0, "B-338 opts out")
+		end,
+	},
+	{
+		name = "activity timer: aiming or busy marks now, idle keeps the old time",
+		run = function()
+			T.eq(WeaponHold.markActive(1, 3, 0, false), 1, "idle")
+			T.eq(WeaponHold.markActive(1, 3, 0.2, false), 3, "aiming")
+			T.eq(WeaponHold.markActive(1, 3, 0, true), 3, "busy")
+			-- Release ADS at t=2, keep walking: the gun dips only from t=2.5.
+			local ar = WeaponHold.resolve("ar556_sentry")
+			local last = 0
+			local lastShot = -10
+			local dipAt: number? = nil
+			for i = 0, 240 do
+				local t = i / 60
+				last = WeaponHold.markActive(last, t, if t < 2 then 1 else 0, false)
+				local target = WeaponHold.carryTarget(
+					ar,
+					true,
+					false,
+					if t < 2 then 1 else 0,
+					false,
+					t - math.max(last, lastShot)
+				)
+				if target == 1 and dipAt == nil then
+					dipAt = t
+				end
+			end
+			-- Last aiming frame is just before t=2.
+			near(dipAt or -1, 2.5, 1 / 60 + 1e-9, "dips 0.5 s after ADS ends")
+		end,
+	},
+	{
+		name = "low ready blend stays in bounds, settles in slowly and snaps out",
+		run = function()
+			local lmg = WeaponHold.resolve("lmg556_anvil")
+			local full = lmg.lowReady :: WeaponHold.Pose
 			for _, inertia in { 0.7, 1, 1.6 } do
-				local s = WeaponAnim.spring(2.4 / inertia, 0.7)
-				local function run(target: number, seconds: number)
+				local s = WeaponAnim.spring(WeaponHold.CARRY_IN_FREQ / inertia, 0.7)
+				local function run(target: number, seconds: number): (number, number?)
 					local x = 0
-					for _ = 1, math.floor(seconds * 60) do
+					local reached: number? = nil
+					for i = 1, math.floor(seconds * 60) do
+						s.freq = WeaponHold.carryFreq(s.x, target, inertia)
 						x = WeaponAnim.springStep(s, target, 1 / 60)
-						local p = WeaponHold.carryPose(x)
-						local lo = WeaponHold.LOW_CARRY.y * WeaponHold.CARRY_MAX
-						local hi = WeaponHold.LOW_CARRY.y * WeaponHold.CARRY_MIN
+						local p = WeaponHold.carryPose(lmg, x)
+						local lo = full.y * WeaponHold.CARRY_MAX
+						local hi = full.y * WeaponHold.CARRY_MIN
 						T.truthy(p.y >= lo - 1e-9 and p.y <= hi + 1e-9, `carry y {p.y} in bounds`)
+						if reached == nil and math.abs(x - target) < 0.1 then
+							reached = i / 60
+						end
 					end
-					return x
+					return x, reached
 				end
 				-- Walk / stop flicker, then walk long, then stop long.
 				for i = 1, 6 do
-					run(WeaponHold.carryTarget(lmg, i % 2 == 1, false, 0, false), 0.15)
+					run(if i % 2 == 1 then 1 else 0, 0.15)
 				end
-				near(run(1, 4), 1, 0.01, `settles low at inertia {inertia}`)
-				near(run(0, 4), 0, 0.01, `settles back at inertia {inertia}`)
+				local low = run(1, 4)
+				near(low, 1, 0.01, `settles low at inertia {inertia}`)
+				local back, outTime = run(0, 4)
+				near(back, 0, 0.01, `settles back at inertia {inertia}`)
+				T.truthy(outTime ~= nil and outTime <= 0.12, `snaps out fast at inertia {inertia}`)
 			end
+			T.truthy(WeaponHold.carryFreq(0, 1, 1) < WeaponHold.carryFreq(1, 0, 1), "out faster than in")
 			-- Full blend drops the gun well down the screen.
-			T.truthy(WeaponHold.carryPose(1).y <= -0.2, "low enough")
-			near(WeaponHold.carryPose(0).y, 0, 1e-12, "none at rest")
-			near(WeaponHold.carryPose(5).y, WeaponHold.LOW_CARRY.y * WeaponHold.CARRY_MAX, 1e-12, "clamped")
+			T.truthy(WeaponHold.carryPose(lmg, 1).y <= -0.15, "low enough")
+			near(WeaponHold.carryPose(lmg, 0).y, 0, 1e-12, "none at rest")
+			near(WeaponHold.carryPose(lmg, 5).y, full.y * WeaponHold.CARRY_MAX, 1e-12, "clamped")
+			near(
+				WeaponHold.carryPose(WeaponHold.resolve("b338_ridge"), 1).y,
+				0,
+				1e-12,
+				"opt-out stays at hip"
+			)
+		end,
+	},
+	{
+		name = "sprint: long guns drop and swing left with the support hand off; handguns tuck",
+		run = function()
+			local ar = WeaponHold.resolve("ar556_sentry")
+			local lmg = WeaponHold.resolve("lmg556_anvil")
+			local pistol = WeaponHold.resolve("p9_warden")
+			local a = WeaponHold.sprintPose(ar, 1)
+			T.truthy(
+				a.x < 0 and a.y < -0.15 and a.yaw >= 35 and a.pitch < 0,
+				"long gun down-left, muzzle left"
+			)
+			local l = WeaponHold.sprintPose(lmg, 1)
+			T.truthy(l.y < a.y, "heavy gun drops deeper")
+			local p = WeaponHold.sprintPose(pistol, 1)
+			T.truthy(p.pitch < a.pitch and p.yaw < a.yaw, "pistol muzzle down, less swing")
+			local zero = WeaponHold.sprintPose(ar, 0)
+			T.eq(zero.yaw, 0, "no sprint, no pose")
+			T.eq(WeaponHold.supportRelease(pistol, 1), 0, "pistol keeps both hands")
+			T.eq(WeaponHold.supportRelease(ar, 0.2), 0, "hand stays on early in the swing")
+			T.eq(WeaponHold.supportRelease(ar, 1), 1, "hand off at full sprint")
 		end,
 	},
 }
