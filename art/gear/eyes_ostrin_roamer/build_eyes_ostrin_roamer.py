@@ -43,6 +43,7 @@ def wrap(x):
 def rect(a,b,r):
     return [(a-r,b),(-a+r,b),(-a,b-r),(-a,-b+r),(-a+r,-b),(a-r,-b),(a,-b+r),(a,b-r)]
 
+temple_uv={}
 for s in (-1,1):
     rows=[]
     for u,y in [(0,-3.6),(.12,-5),(.86,-5),(1,-3.8),(1,3.8),(.86,5),(.12,5),(0,3.6)]:
@@ -76,6 +77,14 @@ for s in (-1,1):
         d/=np.linalg.norm(d)
         up=np.cross(d,t/np.linalg.norm(t))
         rows.append([((x,y,z)+a*d+b*up)*[s,1,1] for a,b in rect(w,h,1.15)])
+    # Reserve separate atlas islands for the outer hinge faces only.
+    # Measure distance along the curve to keep the emblem undistorted.
+    start=len(groups['Frame'][0])
+    arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(np.array(rows)[:,0],axis=0),axis=1))]
+    for j in range(4,8):
+        for k in (6,7):
+            temple_uv[start+8*j+k]=(512+245*s+5*s*(arc[j]-arc[6]),
+                                    626+5*(rows[j][k][2]-25))
     loft('Frame',rows)
     # Two flush hinge rivets on each end piece
     for z in (20,29):
@@ -102,6 +111,22 @@ for i,(color,r,g) in enumerate([((74,62,56),127,1.65),((232,220,208),26,.12),((1
     metal[sl]=255*(i==2)
     for axis in (0,1):
         normal[sl,:,axis]=128+np.gradient(noise[:,:,0],axis=1-axis)*2
+# Ostrin insignia, a faceted O with a diagonal opening in the upper rim.
+# Both arms use the same upright design when viewed from outside.
+for cx in (267,757):
+    patch=np.s_[596:656,cx-45:cx+45]
+    y,x=np.mgrid[-30:30,-45:45]+.5
+    x=x-.36*y
+    radius=np.maximum(abs(x)/31+abs(y)/32,abs(y)/17)
+    mask=np.clip(np.minimum(1-radius,radius-.53)*18+.5,0,1)
+    mask*=np.clip(np.maximum(abs(x-6)-3, -y)+.5,0,1)
+    a=mask[:,:,None]
+    base[patch]+=a*([161,155,148]-base[patch])
+    rough[patch]+=a*(92-rough[patch])
+    metal[patch]=a*190
+    dy,dx=np.gradient(mask)
+    normal[patch]+=a*([128,128,255]-normal[patch])
+    normal[patch][:,:,:2]-=np.stack((dx,dy),axis=2)*32
 maps={}
 for name,data in zip(['BaseColor','Roughness','Metalness','Normal'],[base,rough,metal,normal]):
     img=bpy.data.images.new(name,1024,1024,alpha=False)
@@ -157,7 +182,15 @@ for i,(key,(v,f)) in enumerate(groups.items()):
     ops.object.mode_set(mode='OBJECT')
     for loop in m.uv_layers.active.data:
         u,v=loop.uv
-        loop.uv=((5+1014*u)/1024,(bands[i]+5+(bands[i+1]-bands[i]-10)*v)/1024)
+        height=545 if key=='Frame' else bands[i+1]-bands[i]-10
+        loop.uv=((5+1014*u)/1024,(bands[i]+5+height*v)/1024)
+    if key=='Frame':
+        branded=[p for p in m.polygons if all(j in temple_uv for j in p.vertices)]
+        assert len(branded)==12
+        assert all(abs(p.normal.x)>.75 for p in branded)
+        for p in branded:
+            for l in p.loop_indices:
+                m.uv_layers.active.data[l].uv=np.array(temple_uv[m.loops[l].vertex_index])/1024
     m.materials.append(material(key))
 ops.object.select_all(action='SELECT')
 fbx=str(root/(item+'.fbx'))
@@ -230,6 +263,7 @@ Each triangle clears a supporting plane of the 336 mm cube with 72 mm roundovers
 The minimum occurs along the inside of a temple. The torso is below the head.
 Identity transforms and one UV set per mesh. Zero UV overlaps across the atlas
 by pairwise triangle separating axis test. Four shared 1024 x 1024 maps.
+Two dedicated outer temple islands carry the satin Ostrin emblem, six triangles each.
 """)
 def solid(color):
     m=bpy.data.materials.new('Studio')
