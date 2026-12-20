@@ -1,0 +1,38 @@
+{
+  "Head_Base": {
+    "BaseColor": "textures_pbr/hp_nvg_b7_BaseColor.png",
+    "Normal": "textures_pbr/hp_nvg_b7_Normal.png",
+    "Roughness": "textures_pbr/hp_nvg_b7_Roughness.png",
+    "Metalness": "textures_pbr/hp_nvg_b7_Metalness.png"
+  },
+  "Head_Housing": {
+    "BaseColor": "textures_pbr/hp_nvg_b7_BaseColor.png",
+    "Normal": "textures_pbr/hp_nvg_b7_Normal.png",
+    "Roughness": "textures_pbr/hp_nvg_b7_Roughness.png",
+    "Metalness": "textures_pbr/hp_nvg_b7_Metalness.png"
+  },
+  "Head_Link": {
+    "BaseColor": "textures_pbr/hp_nvg_b7_BaseColor.png",
+    "Normal": "textures_pbr/hp_nvg_b7_Normal.png",
+    "Roughness": "textures_pbr/hp_nvg_b7_Roughness.png",
+    "Metalness": "textures_pbr/hp_nvg_b7_Metalness.png"
+  },
+  "Head_Objective": {
+    "BaseColor": "textures_pbr/hp_nvg_b7_BaseColor.png",
+    "Normal": "textures_pbr/hp_nvg_b7_Normal.png",
+    "Roughness": "textures_pbr/hp_nvg_b7_Roughness.png",
+    "Metalness": "textures_pbr/hp_nvg_b7_Metalness.png"
+  },
+  "Head_Oculars": {
+    "BaseColor": "textures_pbr/hp_nvg_b7_BaseColor.png",
+    "Normal": "textures_pbr/hp_nvg_b7_Normal.png",
+    "Roughness": "textures_pbr/hp_nvg_b7_Roughness.png",
+    "Metalness": "textures_pbr/hp_nvg_b7_Metalness.png"
+  },
+  "Head_Optics": {
+    "BaseColor": "textures_pbr/hp_nvg_b7_BaseColor.png",
+    "Normal": "textures_pbr/hp_nvg_b7_Normal.png",
+    "Roughness": "textures_pbr/hp_nvg_b7_Roughness.png",
+    "Metalness": "textures_pbr/hp_nvg_b7_Metalness.png"
+  }
+}
