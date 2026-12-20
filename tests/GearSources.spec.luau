@@ -20,7 +20,6 @@ local GEAR = {
 	Armband = true,
 	Melee = true,
 	GearPart = true,
-	Belt = true,
 }
 
 -- Every item id an AI spec names (gear, weapons, mags, ammo, mods, pockets).

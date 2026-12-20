@@ -208,13 +208,6 @@ function Trading.sellPrice(id: TraderId, item: ItemInstance): (number?, string?)
 	if contents ~= nil and next(contents.entries) ~= nil then
 		return nil, "Empty it first."
 	end
-	-- Fitted pouches (GearMods) carry their own small grids.
-	for _, part in item.mods or {} do
-		local pouch = part.contents
-		if pouch ~= nil and next(pouch.entries) ~= nil then
-			return nil, "Empty its pouches first."
-		end
-	end
 	if def.category == "Money" then
 		return def.basePrice * item.stack, nil
 	end

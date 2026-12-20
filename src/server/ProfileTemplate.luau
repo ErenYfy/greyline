@@ -27,9 +27,6 @@ export type Loadout = {
 	eyewear: Types.ItemInstance?,
 	armband: Types.ItemInstance?,
 	melee: Types.ItemInstance?,
-	-- Battle/duty belt (starts empty like the worn kit). Fitted pouches and
-	-- helmet parts live in each shell's `mods` (GearMods).
-	belt: Types.ItemInstance?,
 	pockets: SavedGrid,
 	-- Quick-use keys ("4".."9") bound to item uids the player carries.
 	quickSlots: { [string]: string },

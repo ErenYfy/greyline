@@ -17,7 +17,7 @@ local ModOps = require(ServerScriptService.Common.ModOps)
 local TraderRemotes = require(ServerScriptService.Common.TraderRemotes)
 local Matchmaker = require(script.Parent.Matchmaker)
 
-local IDS = { "rig", "gear", "pockets", "backpack", "secure", "stash" }
+local IDS = { "rig", "pockets", "backpack", "secure", "stash" }
 
 local CONTEXT: Inventory.Context = {
 	allowed = {
@@ -37,8 +37,6 @@ local CONTEXT: Inventory.Context = {
 		["slot:eyewear"] = true,
 		["slot:armband"] = true,
 		["slot:melee"] = true,
-		["slot:belt"] = true,
-		gear = true,
 		rig = true,
 	},
 }
@@ -79,7 +77,6 @@ InventoryRemotes.start({
 				"slot:eyewear",
 				"slot:armband",
 				"slot:melee",
-				"slot:belt",
 				"rig",
 				"pockets",
 				"backpack",

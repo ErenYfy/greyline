@@ -1,9 +1,8 @@
 --!strict
--- Fitting and removing modular gear parts (AttachGearPart, DetachGearPart)
+-- Fitting and removing modular helmet parts (AttachGearPart, DetachGearPart)
 -- and switching two-state parts (ToggleGearPart: NVG up/down, light or strobe
--- on/off). Works in both places, wired like ModOps: the shell (helmet,
--- carrier, rig, armour, belt) may be worn or sit in any grid this place
--- allows; parts come from and go to those grids. GearMods decides what fits;
+-- on/off). Works in both places, wired like ModOps: the helmet may be worn or
+-- sit in any grid this place allows; parts come from and go to those grids. GearMods decides what fits;
 -- nothing the client sends is trusted beyond ids and slot names.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,8 +21,7 @@ type ItemInstance = Types.ItemInstance
 type ProfileData = PlayerData.ProfileData
 
 export type Options = {
-	-- Player grids this place allows (same list as InventoryRemotes; "gear"
-	-- stands for every worn pouch grid).
+	-- Player grids this place allows (same list as InventoryRemotes).
 	ids: { string },
 	-- Optional gate, e.g. "alive and still in the raid".
 	canAct: ((Player) -> boolean)?,
@@ -45,7 +43,7 @@ local function findShell(data: ProfileData, ids: { string }, uid: string): (Item
 			return item, equipSlot
 		end
 	end
-	for _, id in Inventory.expandIds(data, ids) do
+	for _, id in ids do
 		local grid = Inventory.gridFor(data, id)
 		local entry = if grid then grid.entries[uid] else nil
 		if entry ~= nil then
@@ -82,7 +80,7 @@ function GearOps.attach(
 	if data == nil or (options.canAct ~= nil and not options.canAct(player)) then
 		return false, "Can't do that now."
 	end
-	if not Inventory.allows(options.ids, fromId) then
+	if table.find(options.ids, fromId) == nil then
 		return false, "Item not found."
 	end
 	local grid = Inventory.gridFor(data, fromId)
@@ -132,9 +130,8 @@ function GearOps.detach(
 	if not ok then
 		return false, if reason then `Can't remove: {reason}.` else "Can't remove that."
 	end
-	local grid = if Inventory.allows(options.ids, toId) then Inventory.gridFor(data, toId) else nil
-	-- Never into the pouch that is coming off.
-	if grid == nil or grid == part.contents then
+	local grid = if table.find(options.ids, toId) ~= nil then Inventory.gridFor(data, toId) else nil
+	if grid == nil then
 		return false, "Can't put it there."
 	end
 	local spot: Types.Placement? = placement

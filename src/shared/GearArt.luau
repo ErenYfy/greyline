@@ -12,7 +12,6 @@
 -- Brief and Studio import steps: docs/art/gear-art-requests.md.
 
 local Items = require("./Items")
-local ItemsGear = require("./ItemsGear")
 
 local GearArt = {}
 
@@ -95,12 +94,13 @@ end
 
 -- Extra fit for head gear, from the BRM5 reference shots (Eren 2026-12-20,
 -- design/references/brm5/helmets): helmets are clearly wider than the head
--- and sit low, brim at the brows; headsets stand proud of the head. `scale`
--- multiplies the head factor; `drop` (studs on the standard head) moves the
+-- and sit low, brim at the brows. Headsets stand proud of the head too,
+-- but their art is modelled at that size (gear-modular-requests.md section
+-- 9), so they get no extra scale. `scale` multiplies the head factor; `drop` (studs on the standard head) moves the
 -- art down so the scaled-up dome doesn't ride higher.
 GearArt.HEAD_FIT = table.freeze({
 	helmet = table.freeze({ scale = 1.18, drop = 0.1 }),
-	headset = table.freeze({ scale = 1.15, drop = 0 }),
+	headset = table.freeze({ scale = 1, drop = 0 }),
 } :: { [string]: { scale: number, drop: number } })
 
 -- (scale, drop) for art of equip slot `slot` on body part `partName`.
@@ -153,7 +153,7 @@ end
 -- that has that look. Other ids (helmets, armor, rigs, packs, and preset-only
 -- looks such as nvg_shroud or kneepads) are their own art id.
 local itemByLook: { [string]: string } = {}
-for _, def in ItemsGear do
+for _, def in Items.all() do
 	if def.look ~= nil and itemByLook[def.look] == nil then
 		itemByLook[def.look] = def.id
 	end
@@ -164,15 +164,16 @@ function GearArt.artId(id: string): string
 end
 
 -- Colour variants (ItemVariants.luau) share their base's mesh: the art ids
--- to try for `id`, best first. A variant's own art (its textures on the
--- shared mesh) wins; else the base's art, recoloured by `GearArt.tint`.
+-- to try for `id` (an item id, or a worn-kit look id), best first. A
+-- variant's own art (its textures on the shared mesh) wins; else the base's
+-- art, recoloured by `GearArt.artTint` (never for a camo print).
 function GearArt.artIds(id: string): { string }
 	local own = GearArt.artId(id)
-	local base = Items.baseOf(id)
-	if base == id then
+	local base = Items.baseOf(own)
+	if base == own then
 		return { own }
 	end
-	return { own, GearArt.artId(base) }
+	return { own, base }
 end
 
 -- The item whose stand-in look `id` borrows (its base for a colour variant).
@@ -181,23 +182,43 @@ function GearArt.lookId(id: string): string
 end
 
 -- The colour (r, g, b 0-255) to repaint borrowed art and stand-ins with
--- when `id` shows `fromId`'s look, and the colour it repaints (the base's
--- tint). nil when nothing changes: own look, or no tints.
+-- when `id` (item or worn-kit look id) shows `fromId`'s look, and the colour
+-- it repaints (the base's tint). nil when nothing changes: own look, or no
+-- tints.
 function GearArt.tint(id: string, fromId: string): ({ number }?, { number }?)
-	if fromId == id then
+	local itemId = GearArt.artId(id)
+	if fromId == id or fromId == itemId then
 		return nil, nil
 	end
-	local def, from = Items.get(id), Items.get(fromId)
+	local def, from = Items.get(itemId), Items.get(fromId)
 	if def == nil or from == nil or def.tint == nil or from.tint == nil then
 		return nil, nil
 	end
 	return def.tint, from.tint
 end
 
+-- The colour to paint borrowed art (`fromId`'s mesh) with for `id`, or nil
+-- to show it as it is. Like `GearArt.tint`, except that a camo print
+-- (`camo`, ItemVariants.CAMO) is never a solid tint: a camo variant without
+-- its own albedo shows the base's art untinted, and a solid variant of a
+-- camo base shows the base's print rather than painting over it. Stand-ins
+-- still use `GearArt.tint` (a camo's main colour is the closest block).
+function GearArt.artTint(id: string, fromId: string): { number }?
+	local to = GearArt.tint(id, fromId)
+	if to == nil then
+		return nil
+	end
+	local def, from = Items.get(GearArt.artId(id)), Items.get(fromId)
+	if (def ~= nil and def.camo == true) or (from ~= nil and from.camo == true) then
+		return nil
+	end
+	return to
+end
+
 -- Modular parts (GearMods) ---------------------------------------------------
--- A fitted helmet part or pouch is its own small art Model,
+-- A fitted helmet part is its own small art Model,
 -- Assets.Gear.<part id>, whose pivot is the mount point. It lands on the
--- Attachment named after the slot ("NVG", "LeftChest") on the shell's art
+-- Attachment named after the slot ("NVG", "LightLeft") on the shell's art
 -- (any mesh of it), else on the default mount below. Parts are modelled for
 -- the standard R15 body like shells, and scale with the body part they hang
 -- on. NVGs are modelled flipped DOWN (over the eyes); up = turned NVG_UP_ANGLE
@@ -233,20 +254,6 @@ GearArt.MOUNTS = table.freeze({
 	PatchFront = mount("Head", vec(0, 0.6, -1.13), vec(0.2, 0.12, 0.02), vec(0.3, 0.2, 0.04)),
 	PatchSide = mount("Head", vec(-1.1, 0.6, 0.1), vec(0.02, 0.14, 0.24), vec(0.04, 0.2, 0.3)),
 	Cover = mount("Head", vec(0, 0.8, 0), vec(1.12, 0.12, 1.12), vec(1.5, 0.7, 1.5)),
-	-- Carrier and rig (UpperTorso is 2 x 1.6 x 1).
-	Placard = mount("UpperTorso", vec(0, -0.3, -1.38), vec(0.7, 0.3, 0.16), vec(1.3, 0.55, 0.3)),
-	Flap = mount("UpperTorso", vec(0, -0.85, -1.36), vec(0.5, 0.18, 0.1), vec(1.1, 0.5, 0.25)),
-	LeftChest = mount("UpperTorso", vec(-0.6, 0.45, -1.32), vec(0.14, 0.24, 0.12), vec(0.35, 0.5, 0.25)),
-	RightChest = mount("UpperTorso", vec(0.6, 0.45, -1.32), vec(0.14, 0.24, 0.12), vec(0.35, 0.5, 0.25)),
-	-- Side pouches sit on the cummerbund's back corners: nothing may stick out
-	-- past X = 1.06 studs below the shoulders or the arms clip through it.
-	LeftSide = mount("UpperTorso", vec(-0.8, -0.5, 1.3), vec(0.12, 0.28, 0.3), vec(0.3, 0.55, 0.35)),
-	RightSide = mount("UpperTorso", vec(0.8, -0.5, 1.3), vec(0.12, 0.28, 0.3), vec(0.3, 0.55, 0.35)),
-	Back = mount("UpperTorso", vec(0, -0.1, 1.4), vec(0.5, 0.5, 0.2), vec(1.1, 1.1, 0.45)),
-	-- Belt (LowerTorso is 2 x 0.4 x 1).
-	Holster = mount("LowerTorso", vec(0.8, -1.5, -1.3), vec(0.12, 1.4, 0.3), vec(0.35, 0.8, 0.45)),
-	Dump = mount("LowerTorso", vec(-0.6, -0.6, 1.2), vec(0.24, 1.0, 0.2), vec(0.6, 0.8, 0.4)),
-	MagPouch = mount("LowerTorso", vec(-0.7, -0.2, -1.2), vec(0.14, 0.9, 0.16), vec(0.4, 0.6, 0.3)),
 } :: { [string]: Mount })
 
 -- The Attachment on a shell's art that a part in `slot` lands on.

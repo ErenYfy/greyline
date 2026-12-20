@@ -8,6 +8,8 @@
 -- (ItemVariants.luau) borrows its base's art and stand-in, recoloured to its
 -- tint: stand-in pieces in the base's colour, and art meshes marked tint-ready
 -- (attribute Tint = true, a neutral ColorMap tinted by SurfaceAppearance.Color).
+-- Camo prints are never tinted onto art (GearArt.artTint): until a camo
+-- variant has its own albedo it shows the base's art as it is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,16 +19,15 @@ local Items = require("./Items")
 local GearLook = {}
 
 -- One fitted modular part (GearMods.lookParts): on the shell worn in `on`
--- ("helmet", "rig", "armor", "belt"), at the Attachment named `slot`.
+-- (always "helmet"), at the Attachment named `slot`.
 export type PartLook = { on: string, slot: string, id: string, active: boolean? }
 
 export type Loadout = {
 	helmet: string?,
 	armor: string?,
 	rig: string?,
-	belt: string?,
 	backpack: string?,
-	-- Fitted helmet parts and pouches (GearMods.lookParts).
+	-- Fitted helmet parts (GearMods.lookParts).
 	parts: { PartLook }?,
 	-- Cosmetic layers (no gameplay): ids from COSMETIC below. headset,
 	-- faceCover, eyewear, armband and melee come from the equipped item's
@@ -253,6 +254,91 @@ local function chestRig(color: Color3, cols: number, rows: number, belt: boolean
 	return list
 end
 
+type PackOpts = {
+	w: number, -- body width, height and depth in studs (UpperTorso is 2 x 1.6 x 1)
+	h: number,
+	d: number,
+	y: number, -- body centre height on the torso, studs
+	pockets: number?, -- stacked front pockets
+	molle: boolean?, -- webbing rows across the face
+	sides: boolean?, -- big side pouches (rucksack)
+	lid: boolean?, -- top lid over the main bag
+}
+
+-- One UpperTorso piece from a size and centre in studs.
+local function torsoPiece(size: Vector3, at: Vector3, color: Color3, angle: Vector3?): Piece
+	return p(
+		"UpperTorso",
+		v(size.X / 2, size.Y / 1.6, size.Z),
+		v(at.X, at.Y / 0.8, at.Z / 0.5),
+		color,
+		FABRIC,
+		{
+			angle = angle,
+		}
+	)
+end
+
+-- Backpacks (gear-modular-requests.md section 13): high and tight on the
+-- back, about torso width. Body and pockets in `color` (variants repaint
+-- them), straps and webbing in STRAP.
+local function backpack(color: Color3, o: PackOpts): { Piece }
+	local back = 0.54 -- the pack's inner face, just off the torso's back
+	local z = back + o.d / 2
+	local outer = back + o.d
+	local top = o.y + o.h / 2
+	local list: { Piece } = {
+		torsoPiece(Vector3.new(o.w, o.h, o.d), Vector3.new(0, o.y, z), color),
+		-- Shoulder straps over the top and down the front of the chest.
+		torsoPiece(Vector3.new(0.18, 0.08, 1.1), Vector3.new(-0.42, 0.78, 0.02), STRAP),
+		torsoPiece(Vector3.new(0.18, 0.08, 1.1), Vector3.new(0.42, 0.78, 0.02), STRAP),
+		torsoPiece(Vector3.new(0.16, 0.9, 0.05), Vector3.new(-0.42, 0.3, -0.54), STRAP),
+		torsoPiece(Vector3.new(0.16, 0.9, 0.05), Vector3.new(0.42, 0.3, -0.54), STRAP),
+		-- Grab handle.
+		torsoPiece(Vector3.new(0.24, 0.06, 0.1), Vector3.new(0, top + 0.03, back + 0.08), STRAP),
+	}
+	local pockets = o.pockets or 1
+	local ph = o.h * 0.5 / pockets
+	for i = 1, pockets do
+		local y = o.y - o.h / 2 + 0.12 + (i - 0.5) * ph
+		table.insert(
+			list,
+			torsoPiece(Vector3.new(o.w * 0.72, ph * 0.9, 0.14), Vector3.new(0, y, outer + 0.07), color)
+		)
+	end
+	if o.molle then
+		for i = 0, 2 do
+			local y = o.y + o.h * 0.08 + i * 0.12
+			table.insert(
+				list,
+				torsoPiece(Vector3.new(o.w * 0.9, 0.03, 0.02), Vector3.new(0, y, outer + 0.01), STRAP)
+			)
+		end
+	end
+	if o.sides then
+		for _, sx in { -1, 1 } do
+			local x = sx * (o.w / 2 + 0.1)
+			table.insert(
+				list,
+				torsoPiece(Vector3.new(0.2, o.h * 0.55, o.d * 0.8), Vector3.new(x, o.y - 0.1, z), color)
+			)
+		end
+	else
+		-- Side compression straps.
+		for _, sx in { -1, 1 } do
+			local x = sx * (o.w / 2 + 0.01)
+			table.insert(list, torsoPiece(Vector3.new(0.02, 0.06, o.d * 0.9), Vector3.new(x, o.y, z), STRAP))
+		end
+	end
+	if o.lid then
+		table.insert(
+			list,
+			torsoPiece(Vector3.new(o.w * 1.02, 0.16, o.d * 1.05), Vector3.new(0, top + 0.04, z + 0.02), color)
+		)
+	end
+	return list
+end
+
 -- A battle belt with pouches all round (no chest piece).
 local function battleBelt(color: Color3): { Piece }
 	local list: { Piece } = {
@@ -294,6 +380,37 @@ local function beanie(color: Color3): { Piece }
 	return {
 		p("Head", v(1.06, 0.42, 1.06), v(0, 0.8, 0), color, FABRIC),
 		p("Head", v(1.1, 0.16, 1.1), v(0, 0.5, 0), color, FABRIC), -- cuff
+	}
+end
+
+-- Wool beret: headband, a flat crown pulled down to the right, badge over
+-- the left eye.
+local function beret(color: Color3): { Piece }
+	return {
+		p("Head", v(1.08, 0.1, 1.08), v(0, 0.58, 0), STRAP, FABRIC), -- band
+		p("Head", v(1.2, 0.16, 1.14), v(0.12, 0.8, 0.02), color, FABRIC, { angle = v(0, 0, -12) }),
+		p("Head", v(0.12, 0.14, 0.04), v(-0.42, 0.72, -1.1), Color3.fromRGB(176, 150, 92), METAL), -- badge
+	}
+end
+
+-- Patrol cap: tall flat-topped crown, short stiff brim, camo blotches.
+local function patrolCap(color: Color3): { Piece }
+	return {
+		p("Head", v(1.06, 0.44, 1.06), v(0, 0.8, 0), color, FABRIC),
+		p("Head", v(1.0, 0.04, 1.0), v(0, 1.18, 0), color, FABRIC), -- flat top
+		p("Head", v(0.84, 0.06, 0.4), v(0, 0.56, -1.32), color, FABRIC, { angle = v(-8, 0, 0) }), -- brim
+		p("Head", v(0.3, 0.16, 0.02), v(-0.32, 0.9, -1.07), OLIVE, FABRIC),
+		p("Head", v(0.26, 0.12, 0.02), v(0.36, 0.7, -1.07), COYOTE, FABRIC),
+	}
+end
+
+-- Ball cap worn backwards: brim over the nape, strap gap on the forehead.
+local function capBack(color: Color3): { Piece }
+	return {
+		p("Head", v(1.06, 0.36, 1.06), v(0, 0.78, 0), color, FABRIC),
+		p("Head", v(0.8, 0.06, 0.4), v(0, 0.66, 1.32), color, FABRIC), -- brim at the back
+		p("Head", v(0.32, 0.08, 0.02), v(0, 0.56, -1.07), STRAP, FABRIC), -- strap gap
+		p("Head", v(0.1, 0.04, 0.1), v(0, 1.1, 0), color, FABRIC), -- button
 	}
 end
 
@@ -462,6 +579,10 @@ local LOOKS: { [string]: { Piece } } = {
 	helmet_pasgt = helmet(WOODLAND, { cut = "pasgt" }),
 	helmet_sphere = helmet(OLIVE, { cut = "sphere" }),
 	helmet_beanie = beanie(BLACK),
+	-- Soft headwear in their item's tint (beret variants repaint the crown).
+	helmet_beret = beret(Color3.fromRGB(110, 34, 40)),
+	helmet_patrolcap = patrolCap(Color3.fromRGB(128, 118, 88)),
+	helmet_cap_back = capBack(BLACK),
 	-- Phase 4e body armor.
 	armor_undercover = vest(BLACK, { thick = 0.06 }),
 	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),
@@ -492,39 +613,100 @@ local LOOKS: { [string]: { Piece } } = {
 	carrier_lpv2 = carrier(TAN, {}),
 	carrier_drift3 = carrier(GREY, {}),
 	carrier_lowline4 = carrier(BLACK, { slick = true }),
-	carrier_rook = carrier(DARK, { stomach = true }),
+	carrier_rook = carrier(BLACK, { stomach = true }),
 	carrier_phalanx = carrier(OLIVE, { rows = 2, stomach = true }),
 	carrier_trench5 = carrier(WOODLAND, { stomach = true }),
-	carrier_breacher = carrier(DARK, { rows = 2, stomach = true }),
+	carrier_breacher = carrier(BLACK, { rows = 2, stomach = true }),
 	carrier_hold6 = carrier(RANGER, { heavy = true, rows = 2 }),
-	-- Belts (GearMods: pouches hang on their Holster, Dump and MagPouch slots).
-	belt_cobra = {
-		p("LowerTorso", v(1.1, 0.34, 1.12), v(0, 0.15, 0), COYOTE, FABRIC),
-		p("LowerTorso", v(0.14, 0.2, 0.06), v(0, 0.15, -1.16), BLACK, METAL), -- buckle
-	},
-	belt_duty = {
-		p("LowerTorso", v(1.08, 0.26, 1.1), v(0, 0.15, 0), BLACK, FABRIC),
-		p("LowerTorso", v(0.1, 0.16, 0.05), v(0, 0.15, -1.13), STEEL, METAL),
-	},
-	-- Backpacks.
-	daypack = {
-		p("UpperTorso", v(0.72, 0.78, 0.4), v(0, -0.05, 1.45), RANGER, FABRIC),
-		p("UpperTorso", v(0.6, 0.3, 0.16), v(0, -0.35, 2.2), STRAP, FABRIC),
-		p("UpperTorso", v(0.74, 0.1, 0.42), v(0, 0.75, 1.45), STRAP, FABRIC),
-	},
+	-- Backpacks (types 1-5 of gear-modular-requests.md section 13).
+	daypack = backpack(RANGER, { w = 1.3, h = 1.25, d = 0.32, y = -0.05 }),
+	pack_medic = backpack(COYOTE, { w = 1.3, h = 1.1, d = 0.4, y = 0, molle = true }),
+	pack_assault = backpack(COYOTE, { w = 1.4, h = 1.35, d = 0.5, y = 0, molle = true }),
+	pack_patrol = backpack(BLACK, { w = 1.35, h = 1.4, d = 0.45, y = -0.05, pockets = 2 }),
+	pack_ruck = backpack(BLACK, { w = 1.45, h = 1.5, d = 0.55, y = -0.1, sides = true, lid = true }),
 }
 
 -- Cosmetic layers: worn-kit looks (item `look` ids) and the operator
 -- presets' stand-ins.
+
+-- A block of a head wrap between half-size coordinates (-1..1 is the head;
+-- cloth sits at 1.04, a snug 0.02 studs off the face).
+local function wrap(
+	x0: number,
+	x1: number,
+	y0: number,
+	y1: number,
+	z0: number,
+	z1: number,
+	color: Color3
+): Piece
+	return p(
+		"Head",
+		v((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2),
+		v((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+		color,
+		FABRIC
+	)
+end
+
+local WRAP_OUT = 1.04 -- outer face of the cloth
+local WRAP_IN = 0.92 -- inner face of a side, back or front panel
+
+-- A full ring of cloth round the head from y0 to y1.
+local function ring(y0: number, y1: number, color: Color3): Piece
+	return wrap(-WRAP_OUT, WRAP_OUT, y0, y1, -WRAP_OUT, WRAP_OUT, color)
+end
+
+-- A ring from y0 to y1 open at the front except for `front` x spans.
+local function holedRing(y0: number, y1: number, front: { { number } }, color: Color3, list: { Piece })
+	table.insert(list, wrap(-WRAP_OUT, -WRAP_IN, y0, y1, -WRAP_IN, WRAP_OUT, color))
+	table.insert(list, wrap(WRAP_IN, WRAP_OUT, y0, y1, -WRAP_IN, WRAP_OUT, color))
+	table.insert(list, wrap(-WRAP_IN, WRAP_IN, y0, y1, WRAP_IN, WRAP_OUT, color))
+	for _, span in front do
+		table.insert(list, wrap(span[1], span[2], y0, y1, -WRAP_OUT, -WRAP_IN, color))
+	end
+end
+
+-- Neck tube tucked into the collar.
+local function neck(color: Color3): Piece
+	return p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), color, FABRIC)
+end
+
+-- Open-face balaclava: crown, sides, back and chin, the whole face from
+-- brows to mouth open.
 local function balaclava(color: Color3): { Piece }
-	return {
-		p("Head", v(1.04, 0.5, 1.04), v(0, -0.5, 0), color, FABRIC),
-		p("Head", v(1.04, 0.3, 1.04), v(0, 0.72, 0), color, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(-0.92, 0.2, 0), color, FABRIC),
-		p("Head", v(0.12, 0.2, 1.04), v(0.92, 0.2, 0), color, FABRIC),
-		p("Head", v(1.04, 0.2, 0.3), v(0, 0.2, 0.75), color, FABRIC),
-		p("UpperTorso", v(0.5, 0.12, 0.6), v(0, 1.08, 0), color, FABRIC),
+	local list = { ring(0.45, WRAP_OUT, color), ring(-WRAP_OUT, -0.75, color), neck(color) }
+	holedRing(-0.75, 0.45, { { -WRAP_OUT, -0.7 }, { 0.7, WRAP_OUT } }, color, list)
+	return list
+end
+
+-- Eye-slot balaclava: everything covered but a band across the eyes.
+local function balaclavaSlot(color: Color3): { Piece }
+	local list = { ring(0.4, WRAP_OUT, color), ring(-WRAP_OUT, 0.05, color), neck(color) }
+	holedRing(0.05, 0.4, { { -WRAP_OUT, -0.72 }, { 0.72, WRAP_OUT } }, color, list)
+	return list
+end
+
+-- Three-hole ski mask: two eye holes and a mouth hole.
+local function skimask(color: Color3): { Piece }
+	local list =
+		{ ring(0.42, WRAP_OUT, color), ring(-0.3, 0.02, color), ring(-WRAP_OUT, -0.62, color), neck(color) }
+	holedRing(0.02, 0.42, { { -WRAP_OUT, -0.62 }, { -0.14, 0.14 }, { 0.62, WRAP_OUT } }, color, list)
+	holedRing(-0.62, -0.3, { { -WRAP_OUT, -0.3 }, { 0.3, WRAP_OUT } }, color, list)
+	return list
+end
+
+-- Neck gaiter pulled up over the nose and mouth; `camo` adds blotches.
+local function gaiter(color: Color3, camo: boolean): { Piece }
+	local list = {
+		wrap(-WRAP_OUT, WRAP_OUT, -WRAP_OUT, -0.05, -WRAP_OUT, WRAP_OUT, color),
+		p("UpperTorso", v(0.56, 0.14, 0.64), v(0, 1.1, 0), color, FABRIC),
 	}
+	if camo then
+		table.insert(list, wrap(-0.7, -0.2, -0.5, -0.2, -WRAP_OUT - 0.02, -WRAP_OUT, OLIVE))
+		table.insert(list, wrap(0.25, 0.75, -0.85, -0.55, -WRAP_OUT - 0.02, -WRAP_OUT, COYOTE))
+	end
+	return list
 end
 
 local function shemagh(color: Color3): { Piece }
@@ -602,6 +784,10 @@ local COSMETIC: { [string]: { Piece } } = {
 	balaclava = balaclava(BLACK),
 	balaclava_olive = balaclava(OLIVE),
 	balaclava_tan = balaclava(TAN),
+	balaclava_slot = balaclavaSlot(BLACK),
+	skimask = skimask(BLACK),
+	gaiter = gaiter(Color3.fromRGB(128, 118, 88), true),
+	gaiter_coyote = gaiter(COYOTE, false),
 	shemagh = shemagh(SAND),
 	shemagh_olive = shemagh(OLIVE),
 	halfmask = {
@@ -624,6 +810,7 @@ local COSMETIC: { [string]: { Piece } } = {
 	-- Eyewear.
 	glasses = glasses(LENS, BLACK, 0.15),
 	glasses_clear = glasses(CLEAR, BLACK, 0.7),
+	glasses_rim = glasses(CLEAR, Color3.fromRGB(74, 52, 40), 0.7),
 	glasses_amber = glasses(AMBER, BLACK, 0.35),
 	glasses_pilot = glasses(LENS, GOLD, 0.2),
 	goggles = goggles(LENS, BLACK),
@@ -678,7 +865,7 @@ local MOUNTED: { [string]: boolean } = {
 -- Front-facing pieces of a rig sit further out over a vest.
 local OVER_VEST = 0.18
 
-local SLOTS = { "armor", "rig", "belt", "helmet", "backpack" }
+local SLOTS = { "armor", "rig", "helmet", "backpack" }
 local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "armband", "melee", "helmetAddon", "kneepads" }
 
 local function rgb(c: { number }): Color3
@@ -980,7 +1167,7 @@ function GearLook.apply(model: Model, loadout: Loadout)
 		if art ~= nil and artId ~= nil then
 			local layered = slot == "rig" or slot == "backpack"
 			local shift = if layered and depth > 0 then GearArt.layerShift(depth) else 0
-			local to = GearArt.tint(id, artId)
+			local to = GearArt.artTint(id, artId)
 			local tint = if to ~= nil then rgb(to) else nil
 			depth = math.max(depth, placeArt(model, folder, slot, id, art, shift, tint))
 			continue

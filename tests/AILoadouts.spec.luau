@@ -136,7 +136,7 @@ return {
 	{
 		name = "pick is weighted and deterministic",
 		run = function()
-			-- rookie weights 5/3/2: low roll picks the pistol, high roll the rifle.
+			-- rookie weights 5/3/1/2: low roll picks the pistol, high roll the rifle.
 			local low = AILoadouts.pick("drifter", "rookie", scripted({ 0.1 }))
 			T.truthy(low.primary == nil and low.holster ~= nil, "pistol variant")
 			local high = AILoadouts.pick("drifter", "rookie", scripted({ 0.95 }))

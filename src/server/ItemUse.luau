@@ -289,7 +289,6 @@ local function onUseQuickSlot(player: Player, rawKey: unknown)
 		return
 	end
 	if not GearMods.quickKeyOpen(data.loadout :: any, key) then
-		Net.fireClient("Notify", player, `Quick slot {key} needs more pouches on your gear.`)
 		return
 	end
 	if Inventory.findOnPlayer(data, uid) == nil then

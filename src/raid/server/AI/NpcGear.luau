@@ -28,7 +28,6 @@ export type Loadout = {
 	helmet: ItemInstance?,
 	armor: ItemInstance?,
 	rig: ItemInstance?,
-	belt: ItemInstance?,
 	backpack: ItemInstance?,
 	headset: ItemInstance?,
 	faceCover: ItemInstance?,
@@ -140,12 +139,7 @@ function NpcGear.build(spec: AILoadouts.Spec, rng: () -> number): Loadout
 	if spec.helmet ~= nil then
 		loadout.helmet = NpcGear.newItem(spec.helmet)
 	end
-	if spec.belt ~= nil then
-		loadout.belt = NpcGear.newItem(spec.belt)
-	end
 	fitParts(loadout.helmet, spec.helmetParts)
-	fitParts(loadout.rig, spec.rigParts)
-	fitParts(loadout.belt, spec.beltParts)
 	-- An armored rig fills the body armor slot too (same rule as players).
 	if spec.armor ~= nil and not ArmorSlots.armorBlockedBy(spec.rig) then
 		loadout.armor = NpcGear.newItem(spec.armor)
@@ -199,7 +193,6 @@ function NpcGear.carried(loadout: Loadout): { ItemInstance }
 	add(loadout.helmet)
 	add(loadout.armor)
 	add(loadout.rig)
-	add(loadout.belt)
 	add(loadout.backpack)
 	add(loadout.headset)
 	add(loadout.faceCover)

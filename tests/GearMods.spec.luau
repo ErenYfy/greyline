@@ -1,11 +1,10 @@
 --!strict
--- Modular gear (GearMods): helmet shells with bolt-on parts, carrier / rig /
--- belt pouches, the ear pro / headset rule, quick-slot capacity, pouch grids,
--- load-time sanitizing, looks and the seed content.
+-- Modular gear (GearMods): helmet shells with bolt-on parts (slots by helmet
+-- structure), the ear pro / headset rule, quick keys, load-time sanitizing
+-- and the retired belts and pouches (Retired), looks and the seed content.
 local fs = require("@lune/fs")
 
 local AILoadouts = require("../src/shared/AILoadouts")
-local ArmorSlots = require("../src/shared/ArmorSlots")
 local EquipSlots = require("../src/shared/EquipSlots")
 local GearArt = require("../src/shared/GearArt")
 local GearMods = require("../src/shared/GearMods")
@@ -13,8 +12,8 @@ local GearParts = require("../src/shared/GearParts")
 local Grid = require("../src/shared/Grid")
 local Items = require("../src/shared/Items")
 local LootTables = require("../src/shared/LootTables")
+local Retired = require("../src/shared/Retired")
 local TraderStock = require("../src/shared/TraderStock")
-local Trading = require("../src/shared/Trading")
 local Types = require("../src/shared/Types")
 local Weight = require("../src/shared/Weight")
 local T = require("./TestKit")
@@ -41,18 +40,14 @@ local function near(a: number, b: number, label: string)
 	end
 end
 
-local SHELL_CATEGORIES = { Helmet = true, Rig = true, Armor = true, Belt = true }
-
 return {
 	{
 		name = "every gear part has item data, known slots and a mount",
 		run = function()
 			local all: { [string]: boolean } = {}
-			for _, list in { GearParts.HELMET_SLOTS, GearParts.CARRIER_SLOTS, GearParts.BELT_SLOTS } do
-				for _, slot in list do
-					all[slot] = true
-					T.truthy(GearArt.MOUNTS[slot] ~= nil, `mount for {slot}`)
-				end
+			for _, slot in GearParts.HELMET_SLOTS do
+				all[slot] = true
+				T.truthy(GearArt.MOUNTS[slot] ~= nil, `mount for {slot}`)
 			end
 			for _, def in GearMods.all() do
 				local itemDef = Items.getOrError(def.id)
@@ -61,9 +56,6 @@ return {
 				for _, slot in def.slots do
 					T.truthy(all[slot], `{def.id}: unknown slot {slot}`)
 					T.truthy(table.find(itemDef.gearSlots or {}, slot) ~= nil, `{def.id} item lists {slot}`)
-				end
-				if def.grid ~= nil then
-					T.truthy(def.grid.width >= 1 and def.grid.height >= 1, `{def.id} grid`)
 				end
 			end
 			for _, itemDef in Items.all() do
@@ -74,42 +66,98 @@ return {
 		end,
 	},
 	{
-		name = "shell slot lists name real base items of shell categories",
+		name = "only helmets are shells: slot lists name real base helmets",
 		run = function()
 			for id, slots in GearParts.SHELLS do
 				local def = Items.getOrError(id)
-				T.truthy(SHELL_CATEGORIES[def.category], `{id} category {def.category}`)
+				T.eq(def.category, "Helmet", `{id} category`)
 				T.eq(def.variantOf, nil, `{id} must be a base item`)
 				T.truthy(#slots > 0, `{id} has slots`)
-			end
-			-- Every belt can take something.
-			for _, def in Items.all() do
-				if def.category == "Belt" then
-					T.truthy(GearMods.isShell(def.id), `{def.id} has belt slots`)
+				-- Slots keep HELMET_SLOTS order (requirements first) and exist.
+				local last = 0
+				for _, slot in slots do
+					local at = table.find(GearParts.HELMET_SLOTS, slot)
+					T.truthy(at ~= nil and at > last, `{id}: {slot} in order`)
+					last = at or last
 				end
 			end
+			-- Vests, rigs, armour and backpacks are not modular any more.
+			for _, def in Items.all() do
+				if def.category ~= "Helmet" then
+					T.falsy(GearMods.isShell(def.id), `{def.id} has no gear slots`)
+				end
+			end
+			T.eq(table.concat(GearMods.EQUIP_SLOTS, ","), "helmet", "only the helmet slot")
 		end,
 	},
 	{
-		name = "helmet shells: rails, full-cut and soft headwear",
+		name = "helmet slots follow the shell's structure",
 		run = function()
-			T.eq(#GearMods.slotsOf("helmet_ballistic"), 11, "high-cut has every slot")
-			T.eq(#GearMods.slotsOf("helmet_tidewater"), 11, "bump has every slot")
-			local pasgt = GearMods.slotsOf("helmet_pasgt")
-			T.eq(#pasgt, 3, "PASGT slots")
-			for _, slot in { "Goggles", "Cover", "PatchSide" } do
-				T.truthy(table.find(pasgt, slot) ~= nil, `PASGT has {slot}`)
+			local function slots(id: string): string
+				return table.concat(GearMods.slotsOf(id), " ")
 			end
-			T.falsy(GearMods.hasSlot("helmet_pasgt", "NVG"), "no NVG on PASGT")
-			T.falsy(GearMods.isShell("helmet_beanie"), "beanie has no slots")
-			T.falsy(GearMods.isShell("helmet_cap"), "cap has no slots")
-			T.falsy(GearMods.isShell("helmet_fieldcap"), "boonie has no slots")
+			-- Rail high-cuts (and the railed bump shell): every slot.
+			local all = table.concat(GearParts.HELMET_SLOTS, " ")
+			T.eq(slots("helmet_ballistic"), all, "high-cut")
+			T.eq(slots("helmet_tidewater"), all, "railed bump")
+			-- Mid-cut, no rails: shroud, NVG, goggles, patches, cover.
+			for _, id in { "helmet_ridge6", "helmet_ridge6_mandible" } do
+				T.eq(slots(id), "Shroud NVG Goggles PatchFront PatchSide Cover", id)
+				for _, slot in { "LightLeft", "LightRight", "Strobe", "Counterweight", "EarPro" } do
+					T.falsy(GearMods.hasSlot(id, slot), `{id} has no {slot}`)
+				end
+			end
+			-- PASGT-style kevlar and steel pots: goggles and a cover only.
+			for _, id in { "helmet_pasgt", "helmet_steelpot", "helmet_sphere" } do
+				T.eq(slots(id), "Goggles Cover", id)
+			end
+			-- Visor and faceplate shells: a side patch and a cover; riot: a patch.
+			for _, id in { "helmet_hc4_shield", "helmet_halo_visor", "helmet_anvil" } do
+				T.eq(slots(id), "PatchSide Cover", id)
+			end
+			T.eq(slots("helmet_picket"), "PatchSide", "riot")
+			-- Soft headwear: nothing.
+			for _, id in
+				{ "helmet_beanie", "helmet_cap", "helmet_cap_back", "helmet_fieldcap", "helmet_beret" }
+			do
+				T.falsy(GearMods.isShell(id), `{id} has no slots`)
+			end
+			T.falsy(GearMods.isShell("helmet_beret_bk"), "beret variant")
+			T.falsy(GearMods.isShell("helmet_patrolcap"), "patrol cap")
+			-- Every slot of every structure takes at least one part.
+			for id, list in GearParts.SHELLS do
+				for _, slot in list do
+					local any = false
+					for _, def in GearMods.all() do
+						if table.find(def.slots, slot) ~= nil then
+							any = true
+						end
+					end
+					T.truthy(any, `{id} {slot} takes a part`)
+				end
+			end
 			-- Colour variants share their base's model and slots.
-			T.eq(#GearMods.slotsOf("helmet_hc1"), 11, "tan variant")
-			T.eq(#GearMods.slotsOf("helmet_ventline"), 11, "black bump variant")
-			-- Face plates and shields leave no room for goggles or ear pro.
-			T.falsy(GearMods.hasSlot("helmet_anvil", "Goggles"), "anvil goggles")
-			T.falsy(GearMods.hasSlot("helmet_ridge6", "EarPro"), "mid-cut covers the ears")
+			T.eq(slots("helmet_hc1"), all, "high-cut variant")
+			T.eq(slots("helmet_ventline"), all, "bump variant")
+			T.eq(slots("helmet_visor"), slots("helmet_hc4_shield"), "shield variant")
+			T.eq(slots("helmet_ridge6_vd"), slots("helmet_ridge6"), "mid-cut variant")
+		end,
+	},
+	{
+		name = "a mid-cut takes an NVG but no rail kit; a PASGT no NVG",
+		run = function()
+			local mid = item("helmet_ridge6")
+			fit(mid, "Shroud", "hp_shroud_bk")
+			fit(mid, "NVG", "hp_nvg_dual_bk")
+			T.eq(GearMods.findSlotFor(mid, "hp_light_rail_tn", nil), nil, "no rails for a light")
+			T.eq(GearMods.findSlotFor(mid, "hp_counterweight_cy", nil), nil, "no counterweight mount")
+			T.eq(GearMods.findSlotFor(mid, "hp_earpro_od", nil), nil, "no rail ear pro")
+			T.eq(GearMods.findSlotFor(mid, "hp_goggles_clear", nil), "Goggles")
+			local pasgt = item("helmet_pasgt")
+			T.eq(GearMods.findSlotFor(pasgt, "hp_shroud_bk", nil), nil, "no shroud on a PASGT")
+			T.eq(GearMods.findSlotFor(pasgt, "hp_cover_multicam", nil), "Cover")
+			T.eq(GearMods.findSlotFor(item("helmet_anvil"), "hp_goggles_clear", nil), nil, "faceplate")
+			T.eq(GearMods.findSlotFor(item("helmet_picket"), "hp_cover_multicam", nil), nil, "riot")
 		end,
 	},
 	{
@@ -136,10 +184,7 @@ return {
 		run = function()
 			local helmet = item("helmet_ballistic")
 			T.falsy(GearMods.canInstall(helmet, "Cover", "hp_strobe_bk", nil), "strobe is not a cover")
-			T.falsy(
-				GearMods.canInstall(helmet, "Placard", "pc_placard_triple_cy", nil),
-				"no placard on a helmet"
-			)
+			T.falsy(GearMods.canInstall(helmet, "Placard", "hp_patch_flag_tn", nil), "no such slot")
 			T.falsy(GearMods.canInstall(helmet, "Strobe", "bandage", nil), "not a gear part")
 			local beanie = item("helmet_beanie")
 			T.falsy(GearMods.canInstall(beanie, "Cover", "hp_cover_multicam", nil), "beanie takes nothing")
@@ -149,35 +194,9 @@ return {
 			T.eq(GearMods.findSlotFor(helmet, "hp_light_search_bk", nil), "LightRight")
 			fit(helmet, "LightRight", "hp_light_search_bk")
 			T.eq(GearMods.findSlotFor(helmet, "hp_light_rail_tn", nil), nil, "both rails taken")
-			-- A placard only fits carriers, not plain chest rigs.
-			T.truthy(GearMods.findSlotFor(item("carrier_rook"), "pc_placard_triple_cy", nil) == "Placard")
-			T.eq(GearMods.findSlotFor(item("rig_strap"), "pc_placard_triple_cy", nil), nil, "chest rig")
-			T.eq(GearMods.findSlotFor(item("belt_cobra"), "pc_holster_bk", nil), "Holster")
-		end,
-	},
-	{
-		name = "pouches get a grid while fitted and come off only when empty",
-		run = function()
-			local rig = item("carrier_rook")
-			local pouch = fit(rig, "LeftSide", "pc_med_cy")
-			local grid = pouch.contents
-			assert(grid ~= nil, "pouch grid")
-			T.eq(grid.width, 2)
-			T.eq(grid.height, 1)
-			T.truthy(Grid.autoPlace(grid, item("bandage")) ~= nil, "bandage fits")
-			local ok, reason = GearMods.canRemove(rig, "LeftSide")
-			T.falsy(ok, "not while full")
-			T.eq(reason, "empty the pouch first")
-			for uid in grid.entries do
-				Grid.remove(grid, uid)
-			end
-			T.truthy(GearMods.canRemove(rig, "LeftSide"), "empty now")
-			local loose = GearMods.remove(rig, "LeftSide")
-			assert(loose ~= nil, "removed")
-			T.eq(loose.contents, nil, "loose pouches carry no grid")
-			-- A holster has no grid.
-			local belt = item("belt_duty")
-			T.eq(fit(belt, "Holster", "pc_holster_bk").contents, nil, "holster")
+			-- Rigs and vests take nothing.
+			T.eq(GearMods.findSlotFor(item("carrier_rook"), "hp_patch_flag_tn", nil), nil, "carrier")
+			T.eq(GearMods.findSlotFor(item("rig_strap"), "hp_patch_flag_tn", nil), nil, "chest rig")
 		end,
 	},
 	{
@@ -282,88 +301,29 @@ return {
 		end,
 	},
 	{
-		name = "the belt slot takes belts only",
-		run = function()
-			T.truthy(table.find(EquipSlots.LIST, "belt") ~= nil, "belt slot exists")
-			T.truthy(EquipSlots.accepts("belt", Items.getOrError("belt_cobra")), "cobra")
-			T.truthy(EquipSlots.accepts("belt", Items.getOrError("belt_duty")), "duty")
-			T.falsy(EquipSlots.accepts("belt", Items.getOrError("rig_beltline")), "a rig is not a belt")
-			T.falsy(EquipSlots.accepts("rig", Items.getOrError("belt_cobra")), "a belt is not a rig")
-		end,
-	},
-	{
-		name = "every quick key is always open; pouches expose grids by id",
+		name = "every quick key is always open",
 		run = function()
 			local loadout: { [string]: any } = {}
 			T.eq(GearMods.quickSlotCount(loadout), #GearMods.QUICK_KEYS, "all keys with no gear")
 			T.truthy(GearMods.quickKeyOpen(loadout, "9"), "9 open without pouches")
 			T.falsy(GearMods.quickKeyOpen(loadout, "x"), "not a key")
-			local rig = item("carrier_rook")
-			fit(rig, "LeftChest", "pc_tq_bk")
-			loadout.rig = rig
-			local belt = item("belt_cobra")
-			fit(belt, "MagPouch", "pc_frag_od")
-			fit(belt, "Dump", "pc_med_cy")
-			loadout.belt = belt
-			T.eq(GearMods.quickSlotCount(loadout), #GearMods.QUICK_KEYS, "pouches change nothing")
-			-- Pouch grids, rig first, in slot order.
-			local grids = GearMods.pouchGrids(loadout)
-			T.eq(#grids, 3)
-			T.eq(grids[1].id, "gear:rig/LeftChest")
-			T.eq(grids[2].id, "gear:belt/Dump")
-			T.eq(grids[3].id, "gear:belt/MagPouch")
-			T.eq(GearMods.pouchGrid(loadout, "gear:belt/Dump"), grids[2].grid)
-			T.eq(GearMods.pouchGrid(loadout, "gear:belt/Holster"), nil, "empty slot")
-			T.eq(GearMods.pouchGrid(loadout, "gear:stash/Dump"), nil, "not an equip slot")
-			T.eq(GearMods.pouchGrid(loadout, "gear:belt/../x"), nil, "malformed")
-			local equipSlot, slot = GearMods.parseGridId("gear:rig/LeftChest")
-			T.eq(equipSlot, "rig")
-			T.eq(slot, "LeftChest")
-			T.truthy(GearMods.holdsGrids(belt), "a belt with pouches is a container")
-			T.falsy(GearMods.holdsGrids(item("belt_duty")), "an empty belt is not")
+			T.eq(#GearMods.QUICK_KEYS, 6, "keys 4-9")
+			loadout.rig = item("carrier_rook")
+			loadout.helmet = item("helmet_ballistic")
+			T.eq(GearMods.quickSlotCount(loadout), 6, "gear changes nothing")
 		end,
 	},
 	{
-		name = "weight counts parts and what the pouches hold",
+		name = "weight counts fitted helmet parts",
 		run = function()
-			local rig = item("rig_strap")
-			local pouch = fit(rig, "LeftSide", "pc_mag_double_cy")
-			local contents = pouch.contents
-			assert(contents ~= nil, "grid")
-			Grid.autoPlace(contents, item("mag_ar_30"))
+			local helmet = item("helmet_ballistic")
+			fit(helmet, "Shroud", "hp_shroud_bk")
 			near(
-				Weight.ofItem(rig),
-				Items.getOrError("rig_strap").weight
-					+ Items.getOrError("pc_mag_double_cy").weight
-					+ Items.getOrError("mag_ar_30").weight,
-				"rig weight"
+				Weight.ofItem(helmet),
+				Items.getOrError("helmet_ballistic").weight + Items.getOrError("hp_shroud_bk").weight,
+				"helmet weight"
 			)
-			near(GearMods.weight(rig), Weight.ofItem(rig), "GearMods.weight")
-		end,
-	},
-	{
-		name = "traders refuse gear with full pouches and pay for fitted parts",
-		run = function()
-			local rig = item("rig_split6")
-			local bare = Trading.sellPrice("quartermaster", rig)
-			local pouch = fit(rig, "LeftChest", "pc_radio_bk")
-			local fitted = Trading.sellPrice("quartermaster", rig)
-			T.truthy(bare ~= nil and fitted ~= nil and fitted > bare, "parts add value")
-			Grid.autoPlace(pouch.contents :: Types.GridState, item("bandage"))
-			local price, reason = Trading.sellPrice("quartermaster", rig)
-			T.eq(price, nil, "full pouch")
-			T.eq(reason, "Empty its pouches first.")
-		end,
-	},
-	{
-		name = "the armour / rig slot rule still holds with pouches fitted",
-		run = function()
-			local carrier = item("carrier_hold6")
-			fit(carrier, "Placard", "pc_placard_triple_cy")
-			T.truthy(ArmorSlots.armorBlocked({ rig = carrier }), "armoured rig still fills the armour slot")
-			local plain = item("rig_split6")
-			fit(plain, "Flap", "pc_dump_cy")
-			T.falsy(ArmorSlots.armorBlocked({ rig = plain }), "plain rig still goes over armour")
+			near(GearMods.weight(helmet), Weight.ofItem(helmet), "GearMods.weight")
 		end,
 	},
 	{
@@ -373,10 +333,11 @@ return {
 			helmet.mods = {
 				NVG = item("hp_nvg_quad_bk"), -- PASGT has no NVG slot
 				Cover = item("hp_cover_multicam"),
-				PatchSide = item("bandage"), -- not a gear part
+				PatchSide = item("hp_patch_flag_tn"), -- lost with the structure table
+				Goggles = item("bandage"), -- not a gear part
 			}
 			local out = GearMods.sanitize(helmet)
-			T.eq(#out, 2, "two evicted")
+			T.eq(#out, 3, "three evicted")
 			T.truthy(helmet.mods ~= nil and helmet.mods.Cover ~= nil, "cover stays")
 			-- An NVG whose shroud is gone.
 			local rail = item("helmet_ballistic")
@@ -391,25 +352,90 @@ return {
 		end,
 	},
 	{
+		name = "old saves: belts and pouches go, what they held goes to the stash",
+		run = function()
+			-- A save from the modular-pouch days: a worn belt with a filled
+			-- pouch, a carrier with a placard holding a mag, loose pouches and
+			-- a belt in the stash, a helmet part on a slot the helmet lost.
+			local bandage = item("bandage")
+			local mag = item("mag_ar_30")
+			local tq = item("tourniquet")
+			local holster = item("pc_holster_bk")
+			local dump = item("pc_dump_cy")
+			dump.contents = Grid.new(2, 2)
+			Grid.place(dump.contents, bandage, { x = 0, y = 0, rotated = false })
+			local belt = item("belt_cobra")
+			belt.mods = { Holster = holster, Dump = dump }
+			local placard = item("pc_placard_triple_cy")
+			placard.contents = { width = 3, height = 2, entries = {} }
+			placard.contents.entries[mag.uid] = { item = mag, placement = { x = 0, y = 0, rotated = false } }
+			local carrier = item("carrier_rook")
+			carrier.mods = { Placard = placard }
+			local helmet = item("helmet_ridge6")
+			local light = item("hp_light_rail_tn")
+			helmet.mods = { Shroud = item("hp_shroud_bk"), LightLeft = light }
+			local stash = Grid.new(10, 10)
+			Grid.place(stash, item("bandage"), { x = 0, y = 0, rotated = false })
+			-- Retired ids can't go through Grid (unknown footprint): raw entries.
+			local oldPouch = item("pc_med_cy")
+			oldPouch.contents = { width = 2, height = 1, entries = {} }
+			oldPouch.contents.entries[tq.uid] = { item = tq, placement = { x = 0, y = 0, rotated = false } }
+			stash.entries[oldPouch.uid] = { item = oldPouch, placement = { x = 5, y = 5, rotated = false } }
+			local oldBelt = item("belt_duty")
+			stash.entries[oldBelt.uid] = { item = oldBelt, placement = { x = 7, y = 7, rotated = false } }
+			local profile = {
+				stash = stash,
+				secure = Grid.new(2, 2),
+				loadout = {
+					pockets = Grid.new(4, 1),
+					quickSlots = {},
+					belt = belt,
+					rig = carrier,
+					helmet = helmet,
+				} :: { [string]: any },
+			}
+			local loose = Retired.sweep(profile)
+			T.eq(profile.loadout.belt, nil, "belt slot emptied")
+			T.eq(carrier.mods, nil, "placard off the carrier")
+			T.eq(stash.entries[oldPouch.uid], nil, "retired pouch gone from the stash")
+			T.eq(stash.entries[oldBelt.uid], nil, "retired belt gone from the stash")
+			T.truthy(helmet.mods ~= nil and helmet.mods.Shroud ~= nil, "shroud stays on the mid-cut")
+			T.eq(helmet.mods and helmet.mods.LightLeft, nil, "light comes off the mid-cut")
+			local got: { [string]: boolean } = {}
+			for _, it in loose do
+				T.truthy(Items.get(it.defId) ~= nil, `{it.defId} is a known item`)
+				got[it.uid] = true
+			end
+			T.truthy(got[bandage.uid], "bandage from the belt's dump pouch")
+			T.truthy(got[mag.uid], "mag from the placard")
+			T.truthy(got[tq.uid], "tourniquet from the stashed pouch")
+			T.truthy(got[light.uid], "light from the helmet")
+			T.eq(#loose, 4, "nothing else")
+			-- Every loose item now fits through Grid (the caller stashes them).
+			for _, it in loose do
+				T.truthy(Grid.autoPlace(stash, it) ~= nil, `{it.defId} stashed`)
+			end
+			-- A second load changes nothing.
+			T.eq(#Retired.sweep(profile), 0, "idempotent")
+		end,
+	},
+	{
 		name = "looks list every fitted part with its state",
 		run = function()
 			local helmet = item("helmet_ballistic")
 			fit(helmet, "Shroud", "hp_shroud_bk")
 			fit(helmet, "NVG", "hp_nvg_quad_bk")
 			GearMods.setActive(helmet, "NVG", true)
-			local belt = item("belt_cobra")
-			fit(belt, "Holster", "pc_holster_bk")
-			local parts = GearMods.lookParts({ helmet = helmet, belt = belt })
-			T.eq(#parts, 3)
+			local parts = GearMods.lookParts({ helmet = helmet })
+			T.eq(#parts, 2)
 			T.eq(parts[1].on, "helmet")
 			T.eq(parts[1].slot, "Shroud")
 			T.eq(parts[2].id, "hp_nvg_quad_bk")
 			T.eq(parts[2].active, true)
-			T.eq(parts[3].on, "belt")
 			local key = GearMods.lookKey(parts)
 			GearMods.setActive(helmet, "NVG", false)
 			T.truthy(
-				GearMods.lookKey(GearMods.lookParts({ helmet = helmet, belt = belt })) ~= key,
+				GearMods.lookKey(GearMods.lookParts({ helmet = helmet })) ~= key,
 				"state changes the key"
 			)
 			T.eq(GearArt.attachmentName("NVG"), "NVG", "attachment named after the slot")
@@ -422,27 +448,17 @@ return {
 			local checked = 0
 			for name, specs in AILoadouts.all() do
 				for i, spec in specs do
-					for _, pair in
-						{
-							{ spec.helmet, spec.helmetParts },
-							{ spec.rig, spec.rigParts },
-							{ spec.belt, spec.beltParts },
-						} :: { { any } }
-					do
-						local shellId: string?, parts: { [string]: string }? = pair[1], pair[2]
-						if parts ~= nil then
-							assert(shellId ~= nil, `{name} #{i}: parts without a shell`)
-							local ok, reason = GearMods.fit(item(shellId), parts, item)
-							T.truthy(ok, `{name} #{i} {shellId}: {reason}`)
-							checked += 1
-						end
-					end
-					if spec.belt ~= nil then
-						T.eq(Items.getOrError(spec.belt).category, "Belt", `{name} #{i} belt`)
+					local parts = spec.helmetParts
+					if parts ~= nil then
+						local shellId = spec.helmet
+						assert(shellId ~= nil, `{name} #{i}: parts without a helmet`)
+						local ok, reason = GearMods.fit(item(shellId), parts, item)
+						T.truthy(ok, `{name} #{i} {shellId}: {reason}`)
+						checked += 1
 					end
 				end
 			end
-			T.truthy(checked >= 5, `checked {checked}`)
+			T.truthy(checked >= 4, `checked {checked}`)
 		end,
 	},
 	{
@@ -455,38 +471,37 @@ return {
 			for _, id in TraderStock.allItemIds() do
 				seen[id] = true
 			end
-			local parts, pouches, belts = 0, 0, 0
+			local parts = 0
 			for _, def in Items.all() do
-				if def.category == "GearPart" or def.category == "Belt" then
+				if def.category == "GearPart" then
 					T.truthy(seen[def.id], `{def.id} has a source`)
 					T.truthy(def.colour ~= nil and def.product ~= nil, `{def.id} is a colourway`)
-					if def.category == "Belt" then
-						belts += 1
-					elseif string.sub(def.id, 1, 3) == "hp_" then
-						parts += 1
-					else
-						pouches += 1
-					end
+					T.eq(string.sub(def.id, 1, 3), "hp_", `{def.id} is a helmet part`)
+					parts += 1
 				end
 			end
-			T.truthy(parts >= 12, `helmet parts {parts}`)
-			T.truthy(pouches >= 12, `pouches {pouches}`)
-			T.truthy(belts >= 1, `belts {belts}`)
+			T.eq(parts, 15, "helmet parts")
+			-- The belts and pouches are gone for good.
+			for _, id in { "belt_cobra", "belt_duty", "pc_placard_triple_cy", "pc_med_cy", "pc_holster_bk" } do
+				T.eq(Items.get(id), nil, `{id} retired`)
+				T.falsy(seen[id], `{id} has no source`)
+			end
 		end,
 	},
 	{
-		name = "the modular art brief lists every part, belt and slot attachment",
+		name = "the modular art brief lists every part and slot attachment",
 		run = function()
 			local brief = fs.readFile("docs/art/gear-modular-requests.md")
 			for _, def in Items.all() do
-				if def.category == "GearPart" or def.category == "Belt" then
+				if def.category == "GearPart" then
 					T.truthy(string.find(brief, `**{def.id}**`, 1, true), `{def.id} in the brief`)
 				end
 			end
-			for _, list in { GearParts.HELMET_SLOTS, GearParts.CARRIER_SLOTS, GearParts.BELT_SLOTS } do
-				for _, slot in list do
-					T.truthy(string.find(brief, `\`{slot}\``, 1, true), `{slot} attachment in the brief`)
-				end
+			for _, slot in GearParts.HELMET_SLOTS do
+				T.truthy(string.find(brief, `\`{slot}\``, 1, true), `{slot} attachment in the brief`)
+			end
+			for _, gone in { "pc_", "belt_cobra", "belt_duty", "`Placard`", "`MagPouch`" } do
+				T.falsy(string.find(brief, gone, 1, true), `{gone} gone from the brief`)
 			end
 			for id in GearParts.SHELLS do
 				T.truthy(string.find(brief, id, 1, true), `shell {id} in the brief`)

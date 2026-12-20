@@ -95,7 +95,6 @@ export type InventoryScreen = {
 --   HELMET      HEADSET      EYEWEAR      head
 --   FACE COVER  BODY ARMOR   ARMBAND      face under the helmet; armband by the armor
 --   CHEST RIG   BACKPACK     MELEE        load-bearing; melee sits over the holster
---   BELT                                  pouches on the hips (GearMods)
 --   PRIMARY     PRIMARY 2    HOLSTER      weapons
 local SLOTS: { { string } } = {
 	{ "helmet", "HELMET" },
@@ -107,7 +106,6 @@ local SLOTS: { { string } } = {
 	{ "rig", "CHEST RIG" },
 	{ "backpack", "BACKPACK" },
 	{ "melee", "MELEE" },
-	{ "belt", "BELT" },
 	{ "primary", "PRIMARY" },
 	{ "primary2", "PRIMARY 2" },
 	{ "holster", "HOLSTER" },
@@ -582,8 +580,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string, options: Optio
 		request("DetachMod", weaponUid, slot, spot.id, spot.x, spot.y, spot.rotated)
 	end
 
-	-- Take a fitted gear part off into the first free place (stash first).
-	-- A pouch never goes into its own grid.
+	-- Take a fitted helmet part off into the first free place (stash first).
 	local function detachGearToFree(shellUid: string, gearSlot: string, part: ItemInstance)
 		local view = inventory
 		if view == nil then
@@ -591,10 +588,9 @@ function InventoryScreen.new(parent: Instance, sideTitle: string, options: Optio
 		end
 		local ordered: { ContainerView } = {}
 		for _, c in view.containers do
-			local _, gridSlot = GearMods.parseGridId(c.id)
 			if c.id == "stash" then
 				table.insert(ordered, 1, c)
-			elseif gridSlot ~= gearSlot then
+			else
 				table.insert(ordered, c)
 			end
 		end
@@ -817,7 +813,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string, options: Optio
 				})
 			end
 		end
-		-- Fitted helmet parts and pouches: switches, then removal.
+		-- Fitted helmet parts: switches, then removal.
 		if GearMods.isShell(item.defId) and string.sub(fromId, 1, 6) ~= "world:" then
 			for _, f in GearMods.fitted(item) do
 				local partDef = Items.get(f.part.defId)
@@ -1405,8 +1401,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string, options: Optio
 				return
 			end
 		end
-		-- A gear part dropped on a worn helmet/rig/armour/belt card or on a
-		-- shell's tile: the server picks the first free slot that takes it.
+		-- A gear part dropped on the worn helmet card or on a helmet's tile: the server picks the first free slot that takes it.
 		if def ~= nil and def.category == "GearPart" then
 			local shell: ItemInstance? = nil
 			local view = inventory

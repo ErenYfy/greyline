@@ -50,7 +50,7 @@ return table.freeze({
 		"CheckWeapon", -- () -> info about the equipped weapon's mag (approximate) and chamber
 		"AttachMod", -- (modUid, fromId, weaponUid, path) -> (ok, message?) mount a part from a grid at slot path "handguard/rail_top"
 		"DetachMod", -- (weaponUid, path, toId, x?, y?, rotated?) -> (ok, message?) take the part at path (with its subtree) off into a grid
-		"AttachGearPart", -- (partUid, fromId, shellUid, slot?) -> (ok, message?) fit a helmet part or pouch on a worn or stashed shell ("" / nil slot = first free)
+		"AttachGearPart", -- (partUid, fromId, shellUid, slot?) -> (ok, message?) fit a helmet part on a worn or stashed helmet ("" / nil slot = first free)
 		"DetachGearPart", -- (shellUid, slot, toId, x?, y?, rotated?) -> (ok, message?) take a fitted gear part off into a grid
 		"ToggleGearPart", -- (shellUid, slot) -> (ok, message?) NVG up/down, helmet light or strobe on/off
 		"BuyMod", -- (traderId, itemId, weaponUid, path) -> (ok, message?) hideout: buy a part and mount it at path; the part it replaces goes to the stash

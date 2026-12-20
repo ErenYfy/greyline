@@ -5,16 +5,13 @@
 -- Container ids:
 --   "stash", "pockets", "secure", "backpack" / "rig" (the equipped bag's or rig's grid)
 --   "slot:<EquipSlots.LIST entry>": primary, primary2, holster, melee, helmet,
---   headset, faceCover, eyewear, armor, armband, rig, belt, backpack
---   "gear:<equipSlot>/<slot>" (a pouch fitted on worn gear, GearMods; allowed
---   when the place allows "gear")
+--   headset, faceCover, eyewear, armor, armband, rig, backpack
 --   "world:<id>" (crates and bodies in a raid; resolved by the caller)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
-local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -85,10 +82,6 @@ local function resolve(data: ProfileData, ctx: Context, id: string): Ref?
 		end
 		return { kind = "grid", id = id, grid = grid, isWorld = true }
 	end
-	if string.sub(id, 1, #GearMods.GRID_PREFIX) == GearMods.GRID_PREFIX then
-		local pouch = if ctx.allowed.gear then GearMods.pouchGrid(data.loadout :: any, id) else nil
-		return if pouch then { kind = "grid", id = id, grid = pouch, isWorld = false } else nil
-	end
 	if not ctx.allowed[id] then
 		return nil
 	end
@@ -113,7 +106,7 @@ local function slotAccepts(slot: Types.EquipSlot, def: Types.ItemDef): boolean
 end
 
 local function gridAccepts(ref: Ref, item: ItemInstance, def: Types.ItemDef): boolean
-	if item.contents ~= nil or def.category == "Backpack" or GearMods.holdsGrids(item) then
+	if item.contents ~= nil or def.category == "Backpack" then
 		-- Bags only go in the stash, the backpack slot, or a world container
 		-- (stops "a backpack full of loot inside the secure container").
 		return ref.kind == "grid" and (ref.isWorld or CONTAINER_OK[ref.id] == true)
@@ -270,12 +263,8 @@ function Inventory.quickMove(
 end
 
 -- A player-owned grid by container id ("stash", "pockets", "secure", "rig",
--- "backpack", "gear:<equipSlot>/<slot>"); nil for slots, world containers
--- and missing bags or pouches.
+-- "backpack"); nil for slots, world containers and missing bags.
 function Inventory.gridFor(data: ProfileData, id: string): GridState?
-	if string.sub(id, 1, #GearMods.GRID_PREFIX) == GearMods.GRID_PREFIX then
-		return GearMods.pouchGrid(data.loadout :: any, id)
-	end
 	if id == "stash" then
 		return data.stash
 	elseif id == "pockets" then
@@ -289,40 +278,12 @@ function Inventory.gridFor(data: ProfileData, id: string): GridState?
 	return nil
 end
 
--- Is container id `id` one of `ids` (a place's list)? "gear" in the list
--- stands for every worn pouch grid ("gear:rig/LeftChest").
-function Inventory.allows(ids: { string }, id: string): boolean
-	if table.find(ids, id) ~= nil then
-		return true
-	end
-	return string.sub(id, 1, #GearMods.GRID_PREFIX) == GearMods.GRID_PREFIX and table.find(ids, "gear") ~= nil
-end
-
--- `ids` with "gear" replaced by the ids of the pouch grids worn right now.
-function Inventory.expandIds(data: ProfileData, ids: { string }): { string }
-	local out: { string } = {}
-	for _, id in ids do
-		if id == "gear" then
-			for _, pouch in GearMods.pouchGrids(data.loadout :: any) do
-				table.insert(out, pouch.id)
-			end
-		else
-			table.insert(out, id)
-		end
-	end
-	return out
-end
-
--- Grids the player carries on their body, in the order ammo and meds are
--- taken from: rig, worn pouches, pockets, backpack.
+-- Grids the player carries on their body, in the order ammo and meds are taken from.
 function Inventory.carriedGrids(data: ProfileData): { { id: string, grid: GridState } }
 	local list = {}
 	local rig = data.loadout.rig
 	if rig ~= nil and rig.contents ~= nil then
 		table.insert(list, { id = "rig", grid = rig.contents })
-	end
-	for _, pouch in GearMods.pouchGrids(data.loadout :: any) do
-		table.insert(list, { id = pouch.id, grid = pouch.grid })
 	end
 	table.insert(list, { id = "pockets", grid = data.loadout.pockets })
 	local pack = data.loadout.backpack

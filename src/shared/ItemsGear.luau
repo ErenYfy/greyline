@@ -9,6 +9,7 @@
 -- the client by HeadsetHearing); melee stats drive the melee attack
 -- (Melee.luau, MeleeCombat on the server).
 
+local ItemVariants = require("./ItemVariants")
 local Types = require("./Types")
 
 type ItemDef = Types.ItemDef
@@ -67,6 +68,28 @@ local function faceCover(
 		look = look,
 		armor = armor,
 	}
+end
+
+-- A cloth face cover sold as a colourway: named "<colour> <product>", `tint`
+-- its main colour (stand-ins and tint-ready art). No protection.
+local function clothCover(
+	id: string,
+	brand: string,
+	product: string,
+	colour: string,
+	tint: { number },
+	short: string,
+	price: number,
+	look: string,
+	weight: number?
+): ItemDef
+	local def = faceCover(id, brand, product, short, 1, 1, weight or 0.08, price, look)
+	def.name = `{colour} {product}`
+	def.product = product
+	def.colour = colour
+	def.tint = tint
+	def.camo = if ItemVariants.CAMO[colour] then true else nil
+	return def
 end
 
 local function eyewear(
@@ -225,51 +248,60 @@ return {
 		1.4,
 		"headset_comms_olive"
 	),
-	-- Face covers: cloth (no protection) and two armored masks.
-	faceCover(
-		"face_balaclava_bk",
-		"Hollowmere",
-		"balaclava, black",
-		"Balac BK",
-		1,
-		1,
-		0.08,
-		2_500,
-		"balaclava"
-	),
-	faceCover(
+	-- Face covers: cloth (no protection) and two armored masks. One shape per
+	-- type; other colours of a cloth cover are colour variants
+	-- (ItemVariants.luau).
+	clothCover(
 		"face_balaclava_od",
 		"Hollowmere",
-		"balaclava, olive",
+		"Open-Face Balaclava",
+		"Olive",
+		{ 84, 90, 62 },
 		"Balac OD",
-		1,
-		1,
-		0.08,
 		2_500,
 		"balaclava_olive"
 	),
-	faceCover(
-		"face_balaclava_tn",
+	clothCover(
+		"face_balaclava_slot",
 		"Hollowmere",
-		"balaclava, desert tan",
-		"Balac TN",
-		1,
-		1,
-		0.08,
-		2_800,
-		"balaclava_tan"
+		"Eye-Slot Balaclava",
+		"Black",
+		{ 24, 24, 24 },
+		"Slot BK",
+		2_900,
+		"balaclava_slot"
 	),
-	faceCover("face_shemagh_sd", "Cairnfield", "shemagh, sand", "Shemagh", 1, 1, 0.15, 3_200, "shemagh"),
-	faceCover(
-		"face_shemagh_od",
+	clothCover(
+		"face_skimask",
+		"Eldmark",
+		"Three-Hole Ski Mask",
+		"Black",
+		{ 24, 24, 24 },
+		"Ski BK",
+		2_200,
+		"skimask"
+	),
+	clothCover(
+		"face_gaiter",
 		"Cairnfield",
-		"shemagh, olive",
-		"Shmg OD",
-		1,
-		1,
-		0.15,
+		"Neck Gaiter",
+		"Veldt",
+		{ 128, 118, 88 },
+		"Gaitr VD",
+		1_800,
+		"gaiter",
+		0.05
+	),
+	clothCover(
+		"face_shemagh_sd",
+		"Cairnfield",
+		"Shemagh",
+		"Sand",
+		{ 150, 132, 100 },
+		"Shemagh",
 		3_200,
-		"shemagh_olive"
+		"shemagh",
+		0.15
 	),
 	faceCover("face_halfmask", "Hollowmere", "Rook half-mask", "Rook HM", 1, 1, 0.12, 4_800, "halfmask"),
 	faceCover(
@@ -306,6 +338,16 @@ return {
 		0.04,
 		2_200,
 		"glasses_clear"
+	),
+	eyewear(
+		"eyes_rimline",
+		"Lumivane",
+		"Rimline framed shooting glasses",
+		"Rimline",
+		1,
+		0.03,
+		2_600,
+		"glasses_rim"
 	),
 	eyewear("eyes_pilot", "Lumivane", "Pilot sunglasses", "Pilot", 1, 0.03, 3_000, "glasses_pilot"),
 	eyewear(
