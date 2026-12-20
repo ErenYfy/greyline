@@ -10,6 +10,6 @@ Rebuild from repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Cups | 1412 |
+| Head_Cups | 1196 |
 | Head_Band | 900 |
-| Total | 2312 |
+| Total | 2096 |
