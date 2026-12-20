@@ -1,0 +1,20 @@
+{
+  "Head_Rib": {
+    "BaseColor": "textures_pbr/face_hollowmere_kv_open_BaseColor.png",
+    "Normal": "textures_pbr/face_hollowmere_kv_open_Normal.png",
+    "Roughness": "textures_pbr/face_hollowmere_kv_open_Roughness.png",
+    "Metalness": "textures_pbr/face_hollowmere_kv_open_Metalness.png"
+  },
+  "Head_Jersey": {
+    "BaseColor": "textures_pbr/face_hollowmere_kv_open_BaseColor.png",
+    "Normal": "textures_pbr/face_hollowmere_kv_open_Normal.png",
+    "Roughness": "textures_pbr/face_hollowmere_kv_open_Roughness.png",
+    "Metalness": "textures_pbr/face_hollowmere_kv_open_Metalness.png"
+  },
+  "Head_Welt": {
+    "BaseColor": "textures_pbr/face_hollowmere_kv_open_BaseColor.png",
+    "Normal": "textures_pbr/face_hollowmere_kv_open_Normal.png",
+    "Roughness": "textures_pbr/face_hollowmere_kv_open_Roughness.png",
+    "Metalness": "textures_pbr/face_hollowmere_kv_open_Metalness.png"
+  }
+}
