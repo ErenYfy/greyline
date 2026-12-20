@@ -799,6 +799,25 @@ builders.vs12_brute = function(b: Builder)
 	vk(b, "12")
 end
 
+-- Batch 3 stand-ins until their art lands: the VK variants share the VK
+-- layout (same slot paths), the service pistols the handgun one. Other
+-- batch 3 guns use the plain carbine shape.
+builders.vk556_marten = function(b: Builder)
+	vk(b, "74")
+end
+
+builders.vk74k_spur = function(b: Builder)
+	vk(b, "74")
+end
+
+builders.bg9_gallant = function(b: Builder)
+	handgun(b, 0.84, 0.4, 0.04, STEEL, POLY, "barrel")
+end
+
+builders.dp45_rampart = function(b: Builder)
+	handgun(b, 0.8, 0.44, 0.04, POLY, POLY, "barrel")
+end
+
 builders.vs9_hush = function(b: Builder)
 	local h = b.handle
 	local aimY = 0.25

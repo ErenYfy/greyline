@@ -126,6 +126,38 @@ local DERIVED: { [string]: Derived } = {
 	-- Machine guns: SR-308 hold, heavier, so further out, lower and more right.
 	lmg556_anvil = { from = "sr308_longrun", dx = 0.02, dy = -0.03, dz = -0.03, dpitch = -1 },
 	vp54_thresher = { from = "sr308_longrun", dx = 0.03, dy = -0.04, dz = -0.04, dpitch = -1 },
+	-- Batch 3 (gunsmith batch).
+	-- Handguns, like the P9.
+	bg9_gallant = { from = "p9_warden", dy = -0.01 }, -- long slide, open top
+	dp45_rampart = { from = "p9_warden" },
+	-- Submachine guns and PDWs, like the K45 (length scaling brings them in).
+	dk46_wasp = { from = "k45_bramble" },
+	vp9_ferret = { from = "k45_bramble", dy = 0.01 }, -- tiny: no stock or mag to clear below
+	km9_viper = { from = "k45_bramble" },
+	vs21_lynx = { from = "k45_bramble" },
+	-- The stub 5.45 carbine is held like an SMG.
+	vku74_cinder = { from = "k45_bramble" },
+	-- Assault rifles and carbines, like the AR.
+	hn556_lance = { from = "ar556_sentry" },
+	dk556_osprey = { from = "ar556_sentry" },
+	dg55_harrier = { from = "ar556_sentry", eye = 0.45 }, -- sight up in the carry handle
+	kx556_vigil = { from = "ar556_sentry" },
+	kx300_vigil = { from = "ar556_sentry" },
+	kr55_tannen = { from = "ar556_sentry" },
+	vk556_marten = { from = "ar556_sentry" },
+	vk74k_spur = { from = "ar556_sentry" },
+	vs9m_murmur = { from = "ar556_sentry" },
+	-- Bullpups: the grip (handle) comes back towards the shoulder, like the Falke.
+	br556_corsair = { from = "ar556_sentry", dz = 0.08, dy = 0.01, eye = 0.45 }, -- carry-handle sights
+	cb556_bulwark = { from = "ar556_sentry", dz = 0.08, dy = 0.01 },
+	-- Battle and marksman rifles, like the SR-308.
+	hn762_halberd = { from = "sr308_longrun" },
+	hn65_pike = { from = "sr308_longrun" },
+	dk762_gyr = { from = "sr308_longrun" },
+	-- Bullpup marksman rifle: short, grip far back.
+	vd54b_bittern = { from = "sr308_longrun", dz = 0.08, dy = 0.01 },
+	-- Semi-auto tube shotgun, like the M12.
+	cs12_drover = { from = "m12_harrow" },
 }
 
 -- Animation family -> tuned gun, for guns with no entry above.

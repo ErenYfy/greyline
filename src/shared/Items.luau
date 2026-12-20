@@ -3,6 +3,7 @@
 -- Pure module. Names are original to Greyline.
 
 local ItemsArsenal = require("./ItemsArsenal")
+local ItemsBatch3 = require("./ItemsBatch3")
 local ItemsGear = require("./ItemsGear")
 local Types = require("./Types")
 
@@ -2905,6 +2906,10 @@ local defs: { ItemDef } = {
 
 -- Batch 2 guns, ammo, magazines and weapon parts live in ItemsArsenal.luau.
 for _, def in ItemsArsenal do
+	table.insert(defs, def)
+end
+-- Batch 3 (gunsmith) guns, ammo, magazines and parts live in ItemsBatch3.luau.
+for _, def in ItemsBatch3 do
 	table.insert(defs, def)
 end
 -- Headsets, face covers, eyewear, armbands and melee live in ItemsGear.luau.

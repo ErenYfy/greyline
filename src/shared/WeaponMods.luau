@@ -520,9 +520,10 @@ function WeaponMods.aggregate(weapon: ItemInstance): Handling
 	if magDef ~= nil then
 		ergonomics += magDef.magErgonomics or 0
 	end
-	local light, laser = false, false
+	local light, laser, ir = false, false, false
 	local mainOptic: ModDef? = nil
 	local backupOptic: ModDef? = nil
+	local magnifier: ModDef? = nil
 	for _, s in WeaponMods.slotTree(weapon) do
 		local part = s.part
 		if part == nil then
@@ -554,11 +555,19 @@ function WeaponMods.aggregate(weapon: ItemInstance): Handling
 			else
 				mainOptic = mainOptic or def
 			end
+		elseif def.slot == "magnifier" then
+			magnifier = magnifier or def
 		end
 		light = light or def.light == true
 		laser = laser or def.laser == true
+		ir = ir or def.ir == true
 	end
 	local optic = mainOptic or backupOptic
+	-- A flip magnifier behind a 1x sight sets the zoom; the sight keeps its reticle.
+	local zoom: ModDef? = optic
+	if optic ~= nil and (optic.magnification or 1) <= 1 and magnifier ~= nil then
+		zoom = magnifier
+	end
 	local recoilFactor = math.max(MIN_FACTOR, 1 + recoil)
 	local ergo = math.clamp(stats.ergonomics + ergonomics, 0, 100)
 	local ads = stats.adsTime * math.max(MIN_FACTOR, 1 + adsTime) * (1 - (ergo - 50) / 200)
@@ -571,12 +580,13 @@ function WeaponMods.aggregate(weapon: ItemInstance): Handling
 		weight = weight,
 		velocity = math.max(0.5, 1 + velocity),
 		spread = math.max(MIN_FACTOR, 1 + spread),
-		adsFov = if optic then optic.adsFov or stats.adsFov else stats.adsFov,
-		magnification = if optic then optic.magnification or 1 else 1,
+		adsFov = if zoom then zoom.adsFov or stats.adsFov else stats.adsFov,
+		magnification = if zoom then zoom.magnification or 1 else 1,
 		reticle = if optic then optic.reticle else nil,
 		suppressed = loudness <= SUPPRESSED_AT,
 		light = light,
 		laser = laser,
+		ir = ir,
 	}
 	return handling
 end

@@ -28,10 +28,26 @@ local SENTRY = "sentry_platform"
 local HEAVY = "sentry_heavy_platform"
 local SENTRY_BOTH = { SENTRY, HEAVY }
 
+-- Batch 3 platforms. The Halberg & Ness modular rifles come in a light (5.56)
+-- and a heavy receiver (7.62 / 6.5); the Draxen Werk piston rifles carry their
+-- barrel, handguard and charging handle on a swappable upper receiver; both
+-- Kessmark KX carbines (5.56 and .300) share one receiver and its furniture.
+local HN_LIGHT = "hn_light_platform"
+local HN_HEAVY = "hn_heavy_platform"
+local HN_BOTH = { HN_LIGHT, HN_HEAVY }
+local DK556 = "dk556_platform"
+local DK762 = "dk762_platform"
+local KX = "kx_platform"
+local DG55 = "dg55_platform"
+local KR55 = "kr55_platform"
+local VS9 = "vs9_platform"
+-- AR-pattern uppers: they all take the same charging handles.
+local AR_UPPERS = { SENTRY, HEAVY, DK556, DK762 }
+
 -- Varnhold furniture: the VK rifles share most parts; the VS-12 shotgun and
 -- the VS-9 take the same grips, stocks and dust covers.
 local VK = "vk_platform"
-local VK_FAMILY = { VK, "vs12_platform", "vs9_platform" }
+local VK_FAMILY = { VK, "vs12_platform", VS9, "vku_platform" }
 
 local function join(...: { string }): { string }
 	local out: { string } = {}
@@ -44,7 +60,16 @@ local function join(...: { string }): { string }
 end
 
 -- Weapon groups for optics (matched against the weapon, so mounts carry them over).
-local PISTOL_DOT = { "p9_warden", "p9c_ember", "k45p_thorn", "hn57_wisp", "kp18_kestrel", "r357_lantern" }
+local PISTOL_DOT = {
+	"p9_warden",
+	"p9c_ember",
+	"k45p_thorn",
+	"hn57_wisp",
+	"kp18_kestrel",
+	"r357_lantern",
+	"bg9_gallant",
+	"dp45_rampart",
+}
 local CLOSE_RANGE = {
 	"k45_bramble",
 	"t9_hornet",
@@ -52,6 +77,11 @@ local CLOSE_RANGE = {
 	"pdw57_gale",
 	"m12_harrow",
 	"vs12_brute",
+	"dk46_wasp",
+	"vp9_ferret",
+	"km9_viper",
+	"vs21_lynx",
+	"cs12_drover",
 }
 local RIFLE_GROUP = {
 	"ar556_sentry",
@@ -64,18 +94,47 @@ local RIFLE_GROUP = {
 	"vd54_steppe",
 	"lmg556_anvil",
 	"vp54_thresher",
+	"hn556_lance",
+	"hn762_halberd",
+	"hn65_pike",
+	"dk556_osprey",
+	"dk762_gyr",
+	"dg55_harrier",
+	"kx556_vigil",
+	"kx300_vigil",
+	"kr55_tannen",
+	"br556_corsair",
+	"cb556_bulwark",
+	"vk556_marten",
+	"vk74k_spur",
+	"vku74_cinder",
+	"vs9m_murmur",
+	"vd54b_bittern",
 }
 local BOLT_GROUP = { "b338_ridge", "vm91_ploughman", "hn308_vantage" }
 local CQB = join(CLOSE_RANGE, RIFLE_GROUP)
-local RIFLES = join({ "k45_bramble", "t9_hornet", "pp9_sable", "pdw57_gale" }, RIFLE_GROUP)
+local RIFLES = join({ "k45_bramble", "t9_hornet", "pp9_sable", "pdw57_gale", "dk46_wasp" }, RIFLE_GROUP)
 local SCOPED = join(RIFLE_GROUP, BOLT_GROUP)
-local MARKSMAN = join({ "sr308_longrun", "dw308_talon", "vd54_steppe" }, BOLT_GROUP)
+local MARKSMAN = join({
+	"sr308_longrun",
+	"dw308_talon",
+	"vd54_steppe",
+	"hn762_halberd",
+	"hn65_pike",
+	"dk762_gyr",
+	"vd54b_bittern",
+	"vs9m_murmur",
+}, BOLT_GROUP)
 -- Weapons and parts a picatinny riser can sit on.
-local MOUNT_FITS =
-	join({ SENTRY, HEAVY, "dc_vk_rail", "dc_vk_hinge", "gt_vk_rail" }, CLOSE_RANGE, RIFLE_GROUP)
+local MOUNT_FITS = join(
+	{ SENTRY, HEAVY, "dc_vk_rail", "dc_vk_hinge", "gt_vk_rail", "hg_vk_chassis" },
+	CLOSE_RANGE,
+	RIFLE_GROUP
+)
 -- AR-pattern grips and buffer-tube stocks also fit the chassis stocks and the VK tube adapter.
-local AR_GRIP_FITS = { SENTRY, HEAVY, "stock_vm91_chassis", "stock_vantage_chassis" }
-local BUFFER_TUBE = { SENTRY, HEAVY, "stock_vk_adapter" }
+local AR_GRIP_FITS =
+	{ SENTRY, HEAVY, "stock_vm91_chassis", "stock_vantage_chassis", HN_LIGHT, HN_HEAVY, DK556, DK762, KX }
+local BUFFER_TUBE = { SENTRY, HEAVY, "stock_vk_adapter", DK556, DK762 }
 
 -- Child slot builders.
 local function slot(name: string, types: { string }, tags: { string }?): SlotDef
@@ -101,6 +160,10 @@ local BUTTPAD: SlotDef = slot("buttpad", { "buttpad" })
 local MLOK_BOTTOM: SlotDef = slot("mlok_bottom", { "rail_seg" })
 local MLOK_LEFT: SlotDef = slot("mlok_left", { "rail_seg" })
 local MLOK_RIGHT: SlotDef = slot("mlok_right", { "rail_seg" })
+-- Behind a 1x sight: a flip magnifier (batch 3).
+local MAGNIFIER: SlotDef = slot("magnifier", { "magnifier" })
+-- On a light or laser: a remote pressure switch (batch 3).
+local SWITCH: SlotDef = slot("switch", { "switch" })
 
 local list: { ModDef } = {
 	---------------------------------------------------------------- optics
@@ -119,6 +182,7 @@ local list: { ModDef } = {
 		id = "optic_holo_box",
 		slot = "optic",
 		fits = CQB,
+		slots = { MAGNIFIER },
 		ergonomics = -2,
 		adsTime = 0.02,
 		magnification = 1,
@@ -184,7 +248,7 @@ local list: { ModDef } = {
 		id = "irons_sentry_flip",
 		slot = "irons",
 		tags = { "folding" },
-		fits = { SENTRY, HEAVY, "k45_bramble" },
+		fits = { SENTRY, HEAVY, "k45_bramble", DK556, DK762 },
 	},
 	{
 		id = "irons_p9",
@@ -568,13 +632,13 @@ local list: { ModDef } = {
 	{
 		id = "ch_sentry_std",
 		slot = "charging",
-		fits = SENTRY_BOTH,
+		fits = AR_UPPERS,
 	},
 	{
 		-- Big latch: quicker hands on the gun (ergonomics also speeds malfunction fixes).
 		id = "ch_sentry_ext",
 		slot = "charging",
-		fits = SENTRY_BOTH,
+		fits = AR_UPPERS,
 		ergonomics = 3,
 	},
 	---------------------------------------------------------------- tactical devices
@@ -606,6 +670,7 @@ local list: { ModDef } = {
 		id = "optic_dot_tube",
 		slot = "optic",
 		fits = CQB,
+		slots = { MAGNIFIER },
 		ergonomics = -2,
 		adsTime = 0.01,
 		magnification = 1,
@@ -626,6 +691,7 @@ local list: { ModDef } = {
 		id = "optic_holo_mini",
 		slot = "optic",
 		fits = CQB,
+		slots = { MAGNIFIER },
 		ergonomics = -1,
 		adsTime = 0.01,
 		magnification = 1,
@@ -696,7 +762,7 @@ local list: { ModDef } = {
 		-- Tangent rear sight and hooded post: every Varnhold gun.
 		id = "irons_vk_tangent",
 		slot = "irons",
-		fits = { VK, "vs12_brute", "vs9_hush", "pp9_sable", "vd54_steppe" },
+		fits = { VK, "vs12_brute", "vs9_hush", "pp9_sable", "vd54_steppe", "vs9m_murmur" },
 	},
 	{ id = "irons_falke_flip", slot = "irons", tags = { "folding" }, fits = { "dg556_falke" } },
 	{ id = "irons_talon_drum", slot = "irons", fits = { "dw308_talon" } },
@@ -1182,11 +1248,11 @@ local list: { ModDef } = {
 		ergonomics = -1,
 		length = 0.68,
 	},
-	{ id = "hg_vs9_std", slot = "handguard", fits = { "vs9_hush" }, length = 0.55 },
+	{ id = "hg_vs9_std", slot = "handguard", fits = { VS9 }, length = 0.55 },
 	{
 		id = "hg_vs9_rail",
 		slot = "handguard",
-		fits = { "vs9_hush" },
+		fits = { VS9 },
 		slots = { RAIL_BOTTOM, RAIL_LEFT, RAIL_RIGHT },
 		recoil = -0.03,
 		ergonomics = 1,
@@ -1512,7 +1578,7 @@ local list: { ModDef } = {
 	{
 		id = "ch_sentry_ambi",
 		slot = "charging",
-		fits = SENTRY_BOTH,
+		fits = AR_UPPERS,
 		ergonomics = 5,
 	},
 	---------------------------------------------------------------- tactical devices
@@ -1529,6 +1595,770 @@ local list: { ModDef } = {
 		slot = "tactical",
 		ergonomics = 0,
 		light = true,
+	},
+	---------------------------------------------------------------- batch 3 starts here
+	-- Factory parts (a weapon's defaultParts) are neutral, as above.
+	---------------------------------------------------------------- upper receivers
+	-- Draxen Werk DK uppers: swapping the upper takes its barrel, handguard and
+	-- charging handle with it (a subtree must fit its new home).
+	{
+		id = "upper_dk556_std",
+		slot = "upper",
+		fits = { DK556 },
+		platform = DK556,
+		slots = {
+			required("barrel", { "barrel" }),
+			required("handguard", { "handguard" }),
+			required("charging", { "charging" }),
+		},
+	},
+	{
+		-- Later upper: ambidextrous bolt release and a lighter forging.
+		id = "upper_dk556_ambi",
+		slot = "upper",
+		fits = { DK556 },
+		platform = DK556,
+		slots = {
+			required("barrel", { "barrel" }),
+			required("handguard", { "handguard" }),
+			required("charging", { "charging" }),
+		},
+		ergonomics = 3,
+	},
+	{
+		id = "upper_dk762_std",
+		slot = "upper",
+		fits = { DK762 },
+		platform = DK762,
+		slots = {
+			required("barrel", { "barrel" }),
+			required("handguard", { "handguard" }),
+			required("charging", { "charging" }),
+		},
+	},
+	---------------------------------------------------------------- barrels
+	{
+		id = "barrel_hn556_14",
+		slot = "barrel",
+		fits = { "hn556_lance" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		length = 1.45,
+	},
+	{
+		id = "barrel_hn556_10",
+		slot = "barrel",
+		fits = { "hn556_lance" },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		recoil = 0.05,
+		ergonomics = 5,
+		adsTime = -0.03,
+		loudness = 1.15,
+		velocity = -0.07,
+		spread = 0.06,
+		length = 1.05,
+	},
+	{
+		id = "barrel_hn762_16",
+		slot = "barrel",
+		fits = { "hn762_halberd" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		length = 1.7,
+	},
+	{
+		id = "barrel_hn762_13",
+		slot = "barrel",
+		fits = { "hn762_halberd" },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		recoil = 0.06,
+		ergonomics = 4,
+		adsTime = -0.02,
+		loudness = 1.15,
+		velocity = -0.08,
+		spread = 0.08,
+		length = 1.4,
+	},
+	{
+		id = "barrel_hn762_20",
+		slot = "barrel",
+		fits = { "hn762_halberd" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		recoil = -0.04,
+		ergonomics = -5,
+		adsTime = 0.03,
+		loudness = 0.95,
+		velocity = 0.06,
+		spread = -0.12,
+		length = 2.1,
+	},
+	{
+		id = "barrel_hn65_20",
+		slot = "barrel",
+		fits = { "hn65_pike" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		length = 2.1,
+	},
+	{
+		id = "barrel_hn65_16",
+		slot = "barrel",
+		fits = { "hn65_pike" },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		recoil = 0.05,
+		ergonomics = 4,
+		adsTime = -0.03,
+		loudness = 1.1,
+		velocity = -0.06,
+		spread = 0.08,
+		length = 1.7,
+	},
+	{
+		id = "barrel_dk556_11",
+		slot = "barrel",
+		fits = { DK556 },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		length = 1.2,
+	},
+	{
+		id = "barrel_dk556_14",
+		slot = "barrel",
+		fits = { DK556 },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		recoil = -0.02,
+		ergonomics = -3,
+		adsTime = 0.02,
+		loudness = 0.95,
+		velocity = 0.05,
+		spread = -0.06,
+		length = 1.5,
+	},
+	{
+		id = "barrel_dk556_10",
+		slot = "barrel",
+		fits = { DK556 },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		recoil = 0.03,
+		ergonomics = 3,
+		adsTime = -0.01,
+		loudness = 1.08,
+		velocity = -0.03,
+		spread = 0.03,
+		length = 1.05,
+	},
+	{
+		id = "barrel_dk762_16",
+		slot = "barrel",
+		fits = { DK762 },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		length = 1.75,
+	},
+	{
+		id = "barrel_dk762_20",
+		slot = "barrel",
+		fits = { DK762 },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		recoil = -0.03,
+		ergonomics = -4,
+		adsTime = 0.03,
+		loudness = 0.95,
+		velocity = 0.05,
+		spread = -0.1,
+		length = 2.1,
+	},
+	{
+		id = "barrel_dg55_18",
+		slot = "barrel",
+		fits = { DG55 },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		length = 1.75,
+	},
+	{
+		-- The short "K" barrel.
+		id = "barrel_dg55_12",
+		slot = "barrel",
+		fits = { DG55 },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		recoil = 0.05,
+		ergonomics = 5,
+		adsTime = -0.03,
+		loudness = 1.15,
+		velocity = -0.07,
+		spread = 0.06,
+		length = 1.2,
+	},
+	{
+		id = "barrel_kx556_11",
+		slot = "barrel",
+		fits = { "kx556_vigil" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		length = 1.2,
+	},
+	{
+		-- Tiny barrel: a pocket rifle that is loud and loses a lot of speed.
+		id = "barrel_kx556_55",
+		slot = "barrel",
+		fits = { "kx556_vigil" },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		recoil = 0.08,
+		ergonomics = 7,
+		adsTime = -0.05,
+		loudness = 1.3,
+		velocity = -0.18,
+		spread = 0.12,
+		length = 0.65,
+	},
+	{
+		-- .300 barrels take .308-pitch muzzle devices and cans.
+		id = "barrel_kx300_9",
+		slot = "barrel",
+		fits = { "kx300_vigil" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		length = 1.0,
+	},
+	{
+		-- The .300 burns its powder early: a short barrel costs it little.
+		id = "barrel_kx300_55",
+		slot = "barrel",
+		fits = { "kx300_vigil" },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_308" }) },
+		recoil = 0.05,
+		ergonomics = 6,
+		adsTime = -0.04,
+		loudness = 1.1,
+		velocity = -0.06,
+		spread = 0.06,
+		length = 0.65,
+	},
+	{
+		id = "barrel_kr55_20",
+		slot = "barrel",
+		fits = { "kr55_tannen" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		length = 2.0,
+	},
+	{
+		id = "barrel_kr55_9",
+		slot = "barrel",
+		fits = { "kr55_tannen" },
+		tags = { "barrel_short" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_556" }) },
+		recoil = 0.07,
+		ergonomics = 7,
+		adsTime = -0.05,
+		loudness = 1.25,
+		velocity = -0.14,
+		spread = 0.1,
+		length = 0.95,
+	},
+	{ id = "barrel_bg9_std", slot = "barrel", fits = { "bg9_gallant" }, length = 0.7 },
+	{
+		id = "barrel_bg9_thread",
+		slot = "barrel",
+		fits = { "bg9_gallant" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_9" }) },
+		ergonomics = -1,
+		velocity = 0.02,
+		length = 0.8,
+	},
+	{ id = "barrel_dp45_std", slot = "barrel", fits = { "dp45_rampart" }, length = 0.75 },
+	{
+		id = "barrel_dp45_thread",
+		slot = "barrel",
+		fits = { "dp45_rampart" },
+		slots = { slot("muzzle", { "muzzle" }, { "thread_45" }) },
+		ergonomics = -1,
+		velocity = 0.02,
+		length = 0.85,
+	},
+	---------------------------------------------------------------- factory muzzle devices
+	-- Each sits only on its own gun's barrels (or the gun itself).
+	{
+		id = "fh_hn556",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "barrel_hn556_14", "barrel_hn556_10" },
+		flashHider = true,
+	},
+	{
+		id = "fh_hn762",
+		slot = "muzzle",
+		tags = { "thread_308" },
+		fits = { "barrel_hn762_16", "barrel_hn762_13", "barrel_hn762_20", "barrel_hn65_20", "barrel_hn65_16" },
+		flashHider = true,
+	},
+	{
+		id = "fh_dk556",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "barrel_dk556_11", "barrel_dk556_14", "barrel_dk556_10" },
+		flashHider = true,
+	},
+	{
+		id = "fh_dk762",
+		slot = "muzzle",
+		tags = { "thread_308" },
+		fits = { "barrel_dk762_16", "barrel_dk762_20" },
+		flashHider = true,
+	},
+	{
+		id = "fh_dg55",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "barrel_dg55_18", "barrel_dg55_12" },
+		flashHider = true,
+	},
+	{
+		id = "fh_kx556",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "barrel_kx556_11", "barrel_kx556_55" },
+		flashHider = true,
+	},
+	{
+		id = "fh_kx300",
+		slot = "muzzle",
+		tags = { "thread_308" },
+		fits = { "barrel_kx300_9", "barrel_kx300_55" },
+		flashHider = true,
+	},
+	{
+		id = "fh_kr55",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "barrel_kr55_20", "barrel_kr55_9" },
+		flashHider = true,
+	},
+	{
+		id = "fh_br556",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "br556_corsair" },
+		flashHider = true,
+	},
+	{
+		id = "fh_cb556",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		fits = { "cb556_bulwark" },
+		flashHider = true,
+	},
+	{ id = "brake_vk556", slot = "muzzle", tags = { "thread_556" }, fits = { "vk556_marten" } },
+	{ id = "brake_vk74k", slot = "muzzle", tags = { "thread_545" }, fits = { "vk74k_spur" } },
+	{ id = "brake_vku", slot = "muzzle", tags = { "thread_545" }, fits = { "vku74_cinder" } },
+	{ id = "brake_vd54b", slot = "muzzle", tags = { "thread_54" }, fits = { "vd54b_bittern" } },
+	---------------------------------------------------------------- muzzle devices
+	{
+		id = "fh_556_prong",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		recoil = -0.01,
+		flashHider = true,
+	},
+	{
+		-- QD brake: kicks less, carries a quick-detach can.
+		id = "brake_556_qd",
+		slot = "muzzle",
+		tags = { "thread_556" },
+		slots = { slot("muzzle", { "muzzle" }, { "qd_hub" }) },
+		recoil = -0.07,
+		ergonomics = -1,
+		loudness = 1.1,
+	},
+	{
+		id = "supp_46",
+		slot = "muzzle",
+		tags = { "thread_46" },
+		recoil = -0.05,
+		ergonomics = -3,
+		adsTime = 0.02,
+		loudness = 0.3,
+		velocity = -0.01,
+		flashHider = true,
+	},
+	{
+		-- Built for heavy subsonic .300; any .308-pitch muzzle takes it.
+		id = "supp_300",
+		slot = "muzzle",
+		tags = { "thread_308" },
+		recoil = -0.07,
+		ergonomics = -5,
+		adsTime = 0.03,
+		loudness = 0.26,
+		velocity = 0.01,
+		flashHider = true,
+	},
+	---------------------------------------------------------------- handguards
+	{
+		id = "hg_dk556_quad",
+		slot = "handguard",
+		fits = { DK556 },
+		slots = { RAIL_BOTTOM, RAIL_LEFT, RAIL_RIGHT },
+		length = 1.0,
+	},
+	{
+		-- Long slotted rail with a top rail of its own; overhangs a short barrel.
+		id = "hg_dk556_lock",
+		slot = "handguard",
+		fits = { DK556 },
+		slots = { RAIL_TOP, MLOK_BOTTOM, MLOK_LEFT, MLOK_RIGHT },
+		conflicts = { "barrel_short" },
+		recoil = -0.03,
+		ergonomics = 3,
+		length = 1.3,
+	},
+	{
+		id = "hg_dk762_lock",
+		slot = "handguard",
+		fits = { DK762 },
+		slots = { RAIL_TOP, MLOK_BOTTOM, MLOK_LEFT, MLOK_RIGHT },
+		length = 1.45,
+	},
+	{
+		id = "hg_dg55_std",
+		slot = "handguard",
+		fits = { DG55 },
+		slots = { slot("bipod", { "bipod" }) },
+		length = 1.0,
+	},
+	{
+		id = "hg_dg55_k",
+		slot = "handguard",
+		fits = { DG55 },
+		recoil = 0.02,
+		ergonomics = 4,
+		length = 0.7,
+	},
+	{
+		id = "hg_dg55_rail",
+		slot = "handguard",
+		fits = { DG55 },
+		slots = { RAIL_BOTTOM, RAIL_LEFT, RAIL_RIGHT },
+		recoil = -0.02,
+		ergonomics = -1,
+		length = 1.0,
+	},
+	{
+		id = "hg_kx_std",
+		slot = "handguard",
+		fits = { KX },
+		slots = { MLOK_BOTTOM, MLOK_LEFT, MLOK_RIGHT },
+		conflicts = { "barrel_short" },
+		length = 1.15,
+	},
+	{
+		id = "hg_kx_slim",
+		slot = "handguard",
+		fits = { KX },
+		slots = { MLOK_BOTTOM },
+		recoil = 0.02,
+		ergonomics = 4,
+		length = 0.65,
+	},
+	{
+		id = "hg_kr55_std",
+		slot = "handguard",
+		fits = { KR55 },
+		conflicts = { "barrel_short" },
+		length = 1.0,
+	},
+	{
+		id = "hg_kr55_rail",
+		slot = "handguard",
+		fits = { KR55 },
+		slots = { RAIL_BOTTOM, RAIL_LEFT, RAIL_RIGHT },
+		recoil = -0.02,
+		ergonomics = 2,
+		length = 0.8,
+	},
+	{
+		id = "hg_cb556_rail",
+		slot = "handguard",
+		fits = { "cb556_bulwark" },
+		slots = { RAIL_BOTTOM, RAIL_LEFT, RAIL_RIGHT },
+		length = 0.8,
+	},
+	{
+		id = "hg_cb556_lock",
+		slot = "handguard",
+		fits = { "cb556_bulwark" },
+		slots = { MLOK_BOTTOM, MLOK_LEFT, MLOK_RIGHT },
+		recoil = -0.02,
+		ergonomics = 3,
+		length = 0.85,
+	},
+	{
+		-- Chassis kit for the VK rifles: a top rail over the gas tube for a
+		-- forward optic, slots all round.
+		id = "hg_vk_chassis",
+		slot = "handguard",
+		fits = { VK },
+		slots = { RAIL_TOP, MLOK_BOTTOM, MLOK_LEFT, MLOK_RIGHT },
+		recoil = -0.04,
+		ergonomics = 1,
+		length = 0.75,
+	},
+	{ id = "hg_vku_wood", slot = "handguard", fits = { "vku74_cinder" }, length = 0.4 },
+	{
+		id = "hg_vku_rail",
+		slot = "handguard",
+		fits = { "vku74_cinder" },
+		slots = { RAIL_BOTTOM, RAIL_LEFT, RAIL_RIGHT },
+		recoil = -0.02,
+		ergonomics = -1,
+		length = 0.45,
+	},
+	{ id = "hg_vs9m_wood", slot = "handguard", fits = { VS9 }, length = 0.55 },
+	---------------------------------------------------------------- rail sections
+	{
+		-- Long segment with room for a grip and a device side by side.
+		id = "rail_seg_9",
+		slot = "rail_seg",
+		slots = { slot("rail", { "foregrip", "bipod" }), slot("rail_aux", { "tactical" }) },
+		ergonomics = -2,
+		length = 0.45,
+	},
+	---------------------------------------------------------------- iron sights
+	{ id = "irons_hn_flip", slot = "irons", tags = { "folding" }, fits = HN_BOTH },
+	{ id = "irons_kx_flip", slot = "irons", tags = { "folding" }, fits = { KX } },
+	{ id = "irons_kr55_drum", slot = "irons", fits = { KR55 } },
+	{ id = "irons_br556_handle", slot = "irons", fits = { "br556_corsair" } },
+	{ id = "irons_cb556_flip", slot = "irons", tags = { "folding" }, fits = { "cb556_bulwark" } },
+	{ id = "irons_vku_flip", slot = "irons", fits = { "vku74_cinder" } },
+	{ id = "irons_vd54b", slot = "irons", fits = { "vd54b_bittern" } },
+	{ id = "irons_dk46_flip", slot = "irons", tags = { "folding" }, fits = { "dk46_wasp" } },
+	{ id = "irons_vp9", slot = "irons", fits = { "vp9_ferret" } },
+	{ id = "irons_km9_flip", slot = "irons", tags = { "folding" }, fits = { "km9_viper" } },
+	{ id = "irons_vs21", slot = "irons", fits = { "vs21_lynx" } },
+	{ id = "irons_cs12_ghost", slot = "irons", fits = { "cs12_drover" } },
+	{ id = "irons_bg9", slot = "irons", fits = { "bg9_gallant" } },
+	{ id = "irons_dp45", slot = "irons", fits = { "dp45_rampart" } },
+	---------------------------------------------------------------- optics and mounts
+	{
+		-- DG-55 factory carry handle with a built-in 3x sight and a dot on top.
+		id = "optic_dg55_handle",
+		slot = "optic",
+		fits = { DG55 },
+		slots = { piggyback("piggyback") },
+		magnification = 3,
+		reticle = "chevron",
+		adsFov = 26,
+	},
+	{
+		-- Railed carry handle: any optic on top, sitting high.
+		id = "mount_dg55_rail",
+		slot = "mount",
+		fits = { DG55 },
+		slots = { slot("optic", { "optic" }) },
+		ergonomics = -1,
+	},
+	{
+		-- Rail on the Corsair's carry handle.
+		id = "mount_br556_rail",
+		slot = "mount",
+		fits = { "br556_corsair" },
+		slots = { slot("optic", { "optic" }) },
+		ergonomics = -1,
+	},
+	{
+		-- Long holographic sight that takes a flip magnifier behind it.
+		id = "optic_holo_beacon",
+		slot = "optic",
+		fits = CQB,
+		slots = { MAGNIFIER },
+		ergonomics = -2,
+		adsTime = 0.01,
+		magnification = 1,
+		reticle = "holo",
+		adsFov = 56,
+	},
+	{
+		-- 4x prism with a mini dot on top for close work.
+		id = "optic_prism_quad",
+		slot = "optic",
+		fits = RIFLES,
+		slots = { piggyback("piggyback") },
+		ergonomics = -4,
+		adsTime = 0.07,
+		magnification = 4,
+		reticle = "chevron",
+		adsFov = 20,
+	},
+	{
+		-- Flip magnifier: behind a 1x sight it sets a 3x view (WeaponMods.aggregate).
+		id = "magnifier_3x",
+		slot = "magnifier",
+		ergonomics = -2,
+		adsTime = 0.04,
+		magnification = 3,
+		adsFov = 26,
+	},
+	---------------------------------------------------------------- charging handles
+	{ id = "ch_kx_std", slot = "charging", fits = { KX } },
+	{
+		id = "ch_kx_ambi",
+		slot = "charging",
+		fits = { KX },
+		ergonomics = 5,
+	},
+	{
+		-- Wide extended latch for any AR-pattern upper.
+		id = "ch_ar_wing",
+		slot = "charging",
+		fits = AR_UPPERS,
+		ergonomics = 4,
+	},
+	---------------------------------------------------------------- pistol (fire control) grips
+	{ id = "pg_hn_std", slot = "pistolgrip", fits = HN_BOTH },
+	{ id = "pg_kx_std", slot = "pistolgrip", fits = AR_GRIP_FITS },
+	{
+		id = "pg_ar_battle",
+		slot = "pistolgrip",
+		fits = AR_GRIP_FITS,
+		recoil = -0.02,
+		ergonomics = 4,
+	},
+	{
+		-- Reduced-angle grip: wrist straight behind a short-stocked carbine.
+		id = "pg_ar_low",
+		slot = "pistolgrip",
+		fits = AR_GRIP_FITS,
+		ergonomics = 6,
+		adsTime = -0.02,
+	},
+	---------------------------------------------------------------- stocks
+	{ id = "stock_hn_fold", slot = "stock", fits = HN_BOTH, slots = { BUTTPAD } },
+	{ id = "stock_hn_ssr", slot = "stock", fits = HN_BOTH, slots = { BUTTPAD } },
+	{
+		id = "stock_dk_slim",
+		slot = "stock",
+		fits = BUFFER_TUBE,
+		tags = { "buffer_tube" },
+		slots = { BUTTPAD },
+	},
+	{
+		id = "stock_dk_adjust",
+		slot = "stock",
+		fits = BUFFER_TUBE,
+		tags = { "buffer_tube" },
+		slots = { BUTTPAD },
+	},
+	{ id = "stock_dg55_fold", slot = "stock", fits = { DG55 } },
+	{ id = "stock_kx_fold", slot = "stock", fits = { KX }, slots = { BUTTPAD } },
+	{
+		id = "stock_kx_mini",
+		slot = "stock",
+		fits = { KX },
+		recoil = 0.05,
+		ergonomics = 6,
+		adsTime = -0.04,
+	},
+	{ id = "stock_kr55_fold", slot = "stock", fits = { KR55 }, slots = { BUTTPAD } },
+	{ id = "stock_vku_fold", slot = "stock", fits = { "vku74_cinder" } },
+	{ id = "stock_vs9m_thumb", slot = "stock", fits = { "vs9m_murmur" }, slots = { BUTTPAD } },
+	{ id = "stock_dk46_retract", slot = "stock", fits = { "dk46_wasp" } },
+	{
+		-- The Ferret ships without a stock; this clip-on one steadies it a lot.
+		id = "stock_vp9_detach",
+		slot = "stock",
+		fits = { "vp9_ferret" },
+		recoil = -0.2,
+		ergonomics = -4,
+		adsTime = 0.03,
+	},
+	{ id = "stock_km9_fold", slot = "stock", fits = { "km9_viper" } },
+	{ id = "stock_vs21_fold", slot = "stock", fits = { "vs21_lynx" } },
+	{ id = "stock_cs12_collapse", slot = "stock", fits = { "cs12_drover" }, slots = { BUTTPAD } },
+	{
+		id = "stock_cs12_fixed",
+		slot = "stock",
+		fits = { "cs12_drover" },
+		slots = { BUTTPAD },
+		recoil = -0.08,
+		ergonomics = -3,
+	},
+	---------------------------------------------------------------- foregrips
+	-- Factory folding grips of the compact guns.
+	{
+		id = "grip_dk46_fold",
+		slot = "foregrip",
+		tags = { "foregrip" },
+		conflicts = { "foregrip" },
+		fits = { "dk46_wasp" },
+	},
+	{
+		id = "grip_km9_fold",
+		slot = "foregrip",
+		tags = { "foregrip" },
+		conflicts = { "foregrip" },
+		fits = { "km9_viper" },
+	},
+	{
+		id = "grip_vs21_fold",
+		slot = "foregrip",
+		tags = { "foregrip" },
+		conflicts = { "foregrip" },
+		fits = { "vs21_lynx" },
+	},
+	{
+		id = "grip_fold",
+		slot = "foregrip",
+		tags = { "foregrip" },
+		conflicts = { "foregrip" },
+		recoil = -0.05,
+		ergonomics = 2,
+	},
+	{
+		id = "grip_squad",
+		slot = "foregrip",
+		tags = { "foregrip" },
+		conflicts = { "foregrip" },
+		recoil = -0.08,
+		ergonomics = 1,
+	},
+	{
+		id = "grip_ledge",
+		slot = "foregrip",
+		tags = { "foregrip" },
+		conflicts = { "foregrip" },
+		ergonomics = 3,
+		adsTime = -0.03,
+	},
+	---------------------------------------------------------------- lasers, IR and lights
+	{
+		-- Visible and infrared aiming laser with an IR illuminator.
+		id = "tac_ir_box",
+		slot = "tactical",
+		slots = { SWITCH },
+		ergonomics = -3,
+		adsTime = -0.02,
+		laser = true,
+		ir = true,
+	},
+	{
+		-- Infrared-only pointer: invisible without night vision.
+		id = "tac_ir_pointer",
+		slot = "tactical",
+		slots = { SWITCH },
+		ergonomics = -1,
+		ir = true,
+	},
+	{
+		id = "tac_light_long",
+		slot = "tactical",
+		slots = { SWITCH },
+		ergonomics = -2,
+		light = true,
+	},
+	{
+		-- Remote pressure switch: work the device without shifting the grip.
+		id = "sw_pressure",
+		slot = "switch",
+		ergonomics = 2,
 	},
 }
 
