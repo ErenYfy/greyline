@@ -107,16 +107,16 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 
 -- Arms: shoulders in camera space, bone lengths in studs.
 -- The support arm comes in from the bottom-left corner along the handguard.
--- The support shoulder sits low and wide so the forearm comes in diagonally
--- from the bottom-left and the hand on the handguard stays in view (a
--- shoulder straight behind the hand hides it behind its own forearm).
+-- The support shoulder sits low and well forward (BRM5 hip frame): the arm
+-- rises almost straight up from the bottom edge to the handguard and stays
+-- small, instead of a big block lying across the lower left of the screen.
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
-local SHOULDER_L = Vector3.new(-0.75, -2, -0.2)
--- Handguns are held out at arm's length: both arms reach forward from the
--- real shoulders and converge on the grip, so only the ends of the arms
--- show below the slide.
-local PISTOL_SHOULDER_R = Vector3.new(0.8, -2, -0.3)
-local PISTOL_SHOULDER_L = Vector3.new(-0.8, -2, -0.3)
+local SHOULDER_L = Vector3.new(-0.5, -2.2, -1.0)
+-- Handguns are held out at arm's length: both arms rise from low and forward
+-- and converge on the grip, so only the forearm ends show below the slide
+-- instead of the arms filling the bottom of the screen.
+local PISTOL_SHOULDER_R = Vector3.new(0.55, -2.3, -0.9)
+local PISTOL_SHOULDER_L = Vector3.new(-0.55, -2.3, -0.9)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
