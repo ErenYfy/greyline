@@ -307,6 +307,16 @@ return {
 		2_200,
 		"glasses_clear"
 	),
+	eyewear(
+		"eyes_rimline",
+		"Lumivane",
+		"Rimline framed shooting glasses",
+		"Rimline",
+		1,
+		0.03,
+		2_600,
+		"glasses_rim"
+	),
 	eyewear("eyes_pilot", "Lumivane", "Pilot sunglasses", "Pilot", 1, 0.03, 3_000, "glasses_pilot"),
 	eyewear(
 		"eyes_shade2",

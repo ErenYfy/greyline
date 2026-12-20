@@ -65,7 +65,7 @@ return {
 	{
 		name = "roster sizes, looks and stats",
 		run = function()
-			local want = { Headset = 6, FaceCover = 8, Eyewear = 6, Armband = 4, Melee = 5 }
+			local want = { Headset = 6, FaceCover = 8, Eyewear = 7, Armband = 4, Melee = 5 }
 			local got: { [string]: number } = {}
 			for _, d in Items.all() do
 				if want[d.category] ~= nil then

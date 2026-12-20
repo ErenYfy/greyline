@@ -78,6 +78,7 @@ local tables: { [string]: Table } = {
 			{ id = "face_balaclava_bk", weight = 1 },
 			{ id = "face_shemagh_sd", weight = 1 },
 			{ id = "eyes_clearline", weight = 1 },
+			{ id = "eyes_rimline", weight = 1 },
 			{ id = "eyes_pilot", weight = 1 },
 			{ id = "headset_shell", weight = 1 },
 			{ id = "armband_red", weight = 1 },

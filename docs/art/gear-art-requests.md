@@ -472,6 +472,8 @@ Common: cloth hugs the head box (0.01–0.06 studs off), with real fabric folds;
 ### 6.3 Eyewear (6), on `Head`
 Common: lenses just in front of the face (front face is at Z = −0.6 studs; lenses at Z −0.62…−0.70), eye line centred at Y ≈ +0.15 studs, frame temples run back along the head sides to the ears (X ±0.62). Goggle straps wrap the head at 0.02–0.05 studs (under helmets).
 
+**eyes_rimline: Lumivane Rimline framed shooting glasses**. Full dark-brown acetate rectangular frame, clear lenses (see gear-modular-requests.md section 11).
+
 **eyes_clearline: Lumivane Clearline shooting glasses**. Clear lens #C8D2D6 (alpha 0.25), black frame.
 - Look: wrap-around clear shooting glasses, single shield lens, thin rubber-tipped arms.
 - Meshes: `Head_Frame`, `Head_Lens`. 600–1.2k.
@@ -553,7 +555,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 11 | daypack, headset_relay, face_balaclava_bk, eyes_shade2, eyes_gale |
 | 12 | face_shemagh_sd, face_balaclava_od, face_balaclava_tn, face_shemagh_od, face_halfmask |
 | 13 | headset_tap1, headset_shell, headset_hush3, headset_sentinel, headset_ridgeline |
-| 14 | face_visage, face_fm3, eyes_clearline, eyes_pilot, eyes_amberline |
+| 14 | face_visage, face_fm3, eyes_clearline, eyes_pilot, eyes_amberline, eyes_rimline |
 | 15 | eyes_dustguard, armband_red, armband_blue, armband_yellow, armband_white |
 | 16 | melee_fold9, melee_k4, melee_cane, melee_splitter, melee_breach2 |
 | 17 (optional, not items) | nvg_shroud, nvg_raised (helmet add-ons: NVG mount plate / raised binocular NVG on a mount arm, `Head_` meshes positioned for the high-cut shroud at Y ≈ +0.45 studs front), kneepads (`LeftLowerLeg_Pad`, `RightLowerLeg_Pad`, hard-cap knee pads at the top front of the lower legs) |

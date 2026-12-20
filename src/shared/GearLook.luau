@@ -624,6 +624,7 @@ local COSMETIC: { [string]: { Piece } } = {
 	-- Eyewear.
 	glasses = glasses(LENS, BLACK, 0.15),
 	glasses_clear = glasses(CLEAR, BLACK, 0.7),
+	glasses_rim = glasses(CLEAR, Color3.fromRGB(74, 52, 40), 0.7),
 	glasses_amber = glasses(AMBER, BLACK, 0.35),
 	glasses_pilot = glasses(LENS, GOLD, 0.2),
 	goggles = goggles(LENS, BLACK),

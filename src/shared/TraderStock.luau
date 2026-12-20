@@ -116,6 +116,7 @@ local traders: { [TraderId]: Trader } = {
 			offer("face_balaclava_od", 1),
 			offer("face_shemagh_sd", 1),
 			offer("eyes_clearline", 1),
+			offer("eyes_rimline", 1),
 			offer("eyes_pilot", 1),
 			offer("headset_shell", 1, 4),
 			offer("headset_tap1", 1, 4),
