@@ -93,6 +93,25 @@ function GearArt.scale(partName: string, size: Vec3): Vec3
 	return vec(size.x / base.x, size.y / base.y, size.z / base.z)
 end
 
+-- Extra fit for head gear, from the BRM5 reference shots (Eren 2026-12-20,
+-- design/references/brm5/helmets): helmets are clearly wider than the head
+-- and sit low, brim at the brows; headsets stand proud of the head. `scale`
+-- multiplies the head factor; `drop` (studs on the standard head) moves the
+-- art down so the scaled-up dome doesn't ride higher.
+GearArt.HEAD_FIT = table.freeze({
+	helmet = table.freeze({ scale = 1.18, drop = 0.1 }),
+	headset = table.freeze({ scale = 1.15, drop = 0 }),
+} :: { [string]: { scale: number, drop: number } })
+
+-- (scale, drop) for art of equip slot `slot` on body part `partName`.
+function GearArt.headFit(slot: string, partName: string): (number, number)
+	local fit = GearArt.HEAD_FIT[slot]
+	if fit == nil or partName ~= "Head" then
+		return 1, 0
+	end
+	return fit.scale, fit.drop
+end
+
 -- Layering over body armor: rigs and backpacks are modelled over the bare
 -- uniform. Their inner face sits RIG_CLEARANCE studs off the torso surface;
 -- over armor whose outer face is `armorDepth` studs off the surface they move
