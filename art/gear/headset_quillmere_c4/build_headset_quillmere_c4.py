@@ -1,4 +1,4 @@
-﻿"""Quillmere Comline IV. Run with Blender 5.3 -b -P this_file. Local dimensions in mm."""
+"""Quillmere Comline IV. Run with Blender 5.3 -b -P this_file. Local dimensions in mm."""
 import bpy,bmesh,numpy as np,json,sys
 from pathlib import Path
 from math import sin,cos,pi
@@ -13,12 +13,15 @@ def tile(w,h,m):
     return len(tiles)-1
 
 # Every sweep has a dedicated rectangular strip and two convex end charts.
-def sweep(group,rows,m,soft=True,mark=False):
+def sweep(group,rows,m,soft=True,mark=False,loop=False):
     vs,fs=groups.setdefault('Head_'+group,([],[]))
     a=np.array(rows,float)
     n,k,_=a.shape
     idx=np.arange(n*k).reshape(n,k)+len(vs)
-    vs.extend(a.reshape(-1,3))
+    if loop:
+        idx[-1]=idx[0]
+        vs.extend(a[:-1].reshape(-1,3))
+    else:vs.extend(a.reshape(-1,3))
     u=np.r_[0,np.cumsum(np.linalg.norm(np.roll(a,-1,1)-a,axis=2).mean(0))]
     v=np.r_[0,np.cumsum(np.linalg.norm(np.diff(a,axis=0),axis=2).mean(1))]
     t=tile(u[-1],v[-1],m)
@@ -27,6 +30,7 @@ def sweep(group,rows,m,soft=True,mark=False):
             l=(j+1)%k
             fs.append(([idx[i,j],idx[i,l],idx[i+1,l],idx[i+1,j]],t,
                        [(u[j],v[i]),(u[j+1],v[i]),(u[j+1],v[i+1]),(u[j],v[i+1])],soft))
+    if loop:return
     for i in [0,-1]:
         p=a[i]-a[i].mean(0)
         if mark and i==-1:
@@ -65,60 +69,52 @@ for s in [-1,1]:
         hose(g,[(s*x,y,z) for x,y,z in path],r,m,N)
     def stud(x,y,z,r,h,m):
         link([(x,y,z),(x+h-1,y,z),(x+h,y,z)],[r,r,r-1],m,12)
-    # Arched shell with broad lobes, inset throat and radiused lower ends.
-    def cup(g,x,w,r,m):
-        rows=[]
-        track=[(-42,-99,pi,0.64),(-42,-96,pi,.89),(-42,-89,pi,1),(-42,-49,pi,1),(-42,-15,pi,1)]
-        track+=[(42*cos(t),-15+42*sin(t),t,1) for t in np.linspace(pi,0,13)[1:]]
-        track+=[(42,-49,0,1),(42,-89,0,1),(42,-96,0,.89),(42,-99,0,.64)]
-        for y,z,t,f in track:
-            rows.append([(s*(x+a*f),y+b*f*cos(t)+.105*(-z-40),z+b*f*sin(t))
-                         for a,b in rounded(w,r,min(w-.5,8),3)])
-        sweep(g,rows,m)
-    cup('Seals',181,11.5,24,'seal')
-    cup('Cups',194,4,26,'umber')
-    cup('Cups',214,17,25,'coyote')
-    # Upper battery saddle and its recessed rubber door.
+    # Concentric oval sections. The cushion returns on its inner wall.
+    def oval(g,profile,m,loop=False):
+        rows=[[(s*x,w*cos(t)-.07*h*sin(t),-34+h*sin(t))
+               for t in np.arange(32)*pi/16] for x,w,h in profile]
+        sweep(g,rows+[rows[0]] if loop else rows,m,loop=loop)
+    oval('Seals',[(169.5,56,81),(171,61,86),(175,65,90),(184,66,91),
+                  (190,63,88),(192,57,82),(191,42,66),(186,38,62),
+                  (176,38,62),(171,42,66),(169.5,47,71)],'seal',True)
+    oval('Cups',[(188,60,85),(190,66,91),(194,67,92),(197,65,90)],'umber')
+    oval('Cups',[(195,63,88),(198,66,91),(203,67,92.4),(211,66,91),
+                 (218,63,87),(224,57,79),(229,48,66),(233,34,47),
+                 (235.5,18,25),(236,6,8)],'coyote')
+    # A stepped base penetrates the curved face across the full door footprint.
     def cover(x,y,z,w,h,d,m):
-        sweep('Controls',[[(s*(x+i),y+a,z+b) for a,b in rounded(w-j,h-j,4-j,3)]
+        sweep('Controls',[[(s*(x+i),y+a,z+b) for a,b in rounded(w-j,h-j,6-j,4)]
                            for i,j in [(0,2),(2,0),(d-2,0),(d,2)]],m,True,m=='door')
-    cover(215,-7,22,44,19,19,'umber')
-    cover(232,-7,22,41,16,10,'door')
-    cover(223,-5,-4,34,8,14,'rubber')
+    cover(211,-3,6,42,17,27,'umber')
+    cover(236,-3,6,39,14,9,'door')
     for j in [-1,1]:
-        y=70 if j>0 else -82
-        link([(179,j*13,89),(185,j*18,78),(194,j*49,63),(197,y*.88,54),(204,y,18)],2.1,'steel')
-        link([(205,y,27),(210,y,-10),(217,y+5,-57),(218,y+8,-76)],[5,5.6,6,6])
-        for z,x,b in [(24,205,0),(-65,218,6)]:
-            link([(x,y+b,z+7),(x,y+b,z+5),(x+1,y+b,z-6),(x+1,y+b,z-8)],[6,7.4,7.4,6])
-        link([(211,y+4,-41),(211,j*59,-41)],8,'rubber',10)
-        stud(201,y+4,-41,12,20,'rubber')
-        stud(220,y+4,-41,8.8,4,'brass')
-        stud(223,y+4,-41,6.6,2,'coyote')
-    link([(181,-11,82),(188,-10,98),(191,-6,104),(192,2,104),(193,8,98),(184,12,82)],2,'steel')
+        link([(180,j*13,87),(186,j*19,78),(198,j*48,65),
+              (203,j*57,59),(207,j*63,48),(211,j*69,12)],2.1,'steel')
+        link([(209,j*66,32),(210,j*67,28),(215,j*70,-4),
+              (217,j*69,-20),(218,j*65,-34)],[4,5,5,5,6])
+        link([(209,j*66,33),(210,j*67,31),(211,j*68,21),(212,j*68,19)],[5,6,6,5])
+        stud(202,j*64,-34,10,20,'rubber')
+        stud(221,j*64,-34,7,4,'umber')
+        stud(224,j*64,-34,5,2,'coyote')
     link([(180,0,85),(185,0,74)],8,'rubber',12)
-    link([(178,-16,82),(185,-17,64),(198,-10,57),(208,15,57),(217,38,61),(222,51,54),(226,54,30),(229,38,20)],3.3)
-    link([(232,22,-4),(239,42,-5),(242,54,-21),(241,54,-65),(237,47,-83),(233,34,-86),(228,29,-74),(228,34,-50)],2.6)
-    link([(231,39,-83),(231,39,-74),(231,39,-41),(231,39,-30)],[6,11,11,6],'rubber',12)
+    link([(185,-8,81),(190,-8,93),(191,-6,98),(191,0,100),
+          (191,6,98),(190,8,93),(185,8,81)],2,'steel')
+    link([(180,-14,82),(186,-15,66),(196,-10,57),(206,5,51)],3)
+    # Returned lead and strain reliefs on the lower rear edge.
+    link([(219,49,-62),(230,56,-66),(232,58,-78),(230,55,-92),
+          (226,48,-103),(222,38,-109),(218,29,-107),(214,23,-98)],2.7)
+    link([(215,46,-61),(226,54,-65)],5)
+    link([(211,21,-93),(216,26,-103)],5)
     if s==1:
-        link([(236,4,-6),(244,-12,-6),(247,-34,-16),(244,-46,-38),(225,-67,-55),(218,-76,-64)],2.3)
-        link([(217,-76,-46),(221,-77,-79),(222,-79,-89),(215,-94,-102),(207,-109,-110)],[9,9,8,7,7],'rubber',10,'Boom')
+        stud(207,-40,-78,16,24,'umber')
+        stud(229,-40,-78,14,9,'rubber')
+        stud(237,-40,-78,10,3,'door')
+        link([(230,-41,-83),(229,-49,-99),(224,-67,-111),(207,-109,-110)],[8,8,7,7],'rubber',10,'Boom')
         link([(209,-106,-111),(197,-129,-119),(180,-147,-121),(156,-167,-120),(129,-181,-120),(100,-189,-118),(60,-191,-115),(38,-191,-114)],4,'flex',12,'Boom')
         link([(67,-191,-115),(58,-191,-115),(52,-191,-115)],[5,8,8],'rubber',10,'Boom')
         for x,r in [(45,15),(21,17)]:
             a=np.linspace(-1.43,1.43,10)
             link([(x+r*sin(t),-191,-114) for t in a],[r*cos(t) for t in a],'foam',14,'Foam')
-
-# Drop the lower lobes and tilt the yoke forward at its shoe.
-for name,(vs,_) in groups.items():
-    if name in ('Head_Foam','Head_Band'):continue
-    for p in vs:
-        x,y,z=p
-        if name=='Head_Boom':
-            p[2]-=15*np.clip((y+118)/42,0,1)
-        elif z<56:
-            p[2]-=min(26,(56-z)*.175)
-            
 
 def pack(scale):
     rects={}
@@ -140,7 +136,7 @@ print('density',scale,flush=True)
 rng=np.random.default_rng(42)
 pixels=np.zeros((1024,1024,8))
 pixels[:,:,3:]=[128,128,255,170,0]
-colors=dict(wrap='2e2e30',binding='232326',rubber='25252a',steel='696969',seal='30282a',umber='6a5030',coyote='8a6a3c',door='323135',logo='323135',brass='b29259',flex='29282a',foam='302b2d')
+colors=dict(wrap='222226',binding='232326',rubber='25252a',steel='29292c',seal='30282a',umber='6a5030',coyote='8a6a3c',door='323135',logo='323135',brass='b29259',flex='29282a',foam='302b2d')
 occupied=np.zeros((1024,1024),bool)
 for i,(x,y,W,H,rot) in boxes.items():
     region=occupied[y:y+H,x:x+W]
@@ -253,7 +249,16 @@ Supporting planes tested against every triangle on the 336 mm rounded head with 
 |---|---:|
 """+''.join(f"| {k} | {v['tris']} |\n" for k,v in rig['meshes'].items())+f"""| Total | {total} |
 
-One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid and separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
+One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid with closed seams or separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
+""")
+
+(root/'README.md').write_text("""# Quillmere Comline IV
+
+A bare-head R15 headset with closed coyote shells (#8a6a3c), darker mounting rims (#6a5030) and soft dark cushion rings. Each cup measures about 0.66 x 0.48 x 0.24 studs including its seal, excluding the raised Quillmere battery door. Black wire yokes connect the padded band to capped side pivots. A short cable returns to each lower rear edge. The left boom carries a paired foam windscreen.
+
+Attach all seven meshes together at the Head origin using rig.json. The FBX stores the neutral figure in studs, with the head centre 1.4 studs above the torso origin. The rig uses metres relative to Head. All meshes share the four 1024 x 1024 maps listed in pbr.json.
+
+Run Blender 5.3 in background mode with `-P build_headset_quillmere_c4.py` to rebuild the FBX, maps, metadata, documentation and five studio views. The mannequin appears only in the worn renders. Use previews/preview_left.png to inspect the microphone side.
 """)
 
 def mannequin():
@@ -308,8 +313,8 @@ def previews(root,obs,center,scale,detail,size=800):
     cam=sc.camera=bpy.context.object
     cam.data.type='ORTHO'
     (root/'previews').mkdir(exist_ok=True)
-    for view,vec in [('closeup',detail[2]),('34',(.47,-1,.145)),('front',(0,-1,0)),('back',(0,1,0)),('left',(1,0,0))]:
-        if view=='34':mannequin()
+    for view,vec in [('closeup',detail[2]),('left',(1,0,0)),('34',(.47,-1,.145)),('front',(0,-1,0)),('back',(0,1,0))]:
+        if view=='left':mannequin()
         target,cam.data.ortho_scale=detail[:2] if view=='closeup' else (center,scale)
         cam.data.type='PERSP' if view=='34' else 'ORTHO'
         cam.data.lens=300
@@ -319,10 +324,3 @@ def previews(root,obs,center,scale,detail,size=800):
         bpy.ops.render.render(write_still=True)
 
 if "--no-previews" not in sys.argv:previews(root,obs,(0,0,.396),.517,((0,-.021,.425),.515,(1,-.85,.54)))
-
-
-
-
-
-
-

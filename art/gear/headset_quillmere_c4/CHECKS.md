@@ -2,9 +2,9 @@
 
 | Neutral fit | mm | studs |
 |---|---:|---:|
-| Width | 493.801 | 1.7636 |
+| Width | 490.000 | 1.7500 |
 | Height | 319.365 | 1.1406 |
-| Depth | 293.786 | 1.0492 |
+| Depth | 282.776 | 1.0099 |
 | Crown rise | 21.000 | 0.0750 |
 | Minimum head gap | 1.500 | 0.0054 |
 | Torso plane clearance | 37.635 | 0.1344 |
@@ -14,12 +14,12 @@ Supporting planes tested against every triangle on the 336 mm rounded head with 
 | Mesh | Triangles |
 |---|---:|
 | Head_Band | 1332 |
-| Head_Seals | 1000 |
-| Head_Cups | 2000 |
-| Head_Controls | 552 |
-| Head_Frame | 3028 |
-| Head_Boom | 340 |
+| Head_Seals | 1408 |
+| Head_Cups | 1776 |
+| Head_Controls | 496 |
+| Head_Frame | 2716 |
+| Head_Boom | 320 |
 | Head_Foam | 552 |
-| Total | 8804 |
+| Total | 8600 |
 
-One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid and separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
+One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid with closed seams or separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
