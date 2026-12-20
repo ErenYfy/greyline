@@ -116,7 +116,7 @@ local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
 local PISTOL_SHOULDER_R = Vector3.new(0.95, -2.2, -0.5)
-local PISTOL_SHOULDER_L = Vector3.new(0.2, -2.4, -0.6)
+local PISTOL_SHOULDER_L = Vector3.new(-0.55, -2.0, -0.25)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
