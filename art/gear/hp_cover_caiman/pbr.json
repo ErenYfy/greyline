@@ -1,0 +1,14 @@
+{
+  "Head_Cordura": {
+    "BaseColor": "textures_pbr/hp_cover_caiman_BaseColor.png",
+    "Metalness": "textures_pbr/hp_cover_caiman_Metalness.png",
+    "Roughness": "textures_pbr/hp_cover_caiman_Roughness.png",
+    "Normal": "textures_pbr/hp_cover_caiman_Normal.png"
+  },
+  "Head_Loop": {
+    "BaseColor": "textures_pbr/hp_cover_caiman_BaseColor.png",
+    "Metalness": "textures_pbr/hp_cover_caiman_Metalness.png",
+    "Roughness": "textures_pbr/hp_cover_caiman_Roughness.png",
+    "Normal": "textures_pbr/hp_cover_caiman_Normal.png"
+  }
+}
