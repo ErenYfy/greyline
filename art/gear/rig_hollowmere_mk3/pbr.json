@@ -1,0 +1,50 @@
+{
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Hardware": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Zips": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Sliders": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Flaps": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/rig_hollowmere_mk3_BaseColor.png",
+    "Metalness": "textures_pbr/rig_hollowmere_mk3_Metalness.png",
+    "Roughness": "textures_pbr/rig_hollowmere_mk3_Roughness.png",
+    "Normal": "textures_pbr/rig_hollowmere_mk3_Normal.png"
+  }
+}
