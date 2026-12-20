@@ -63,20 +63,35 @@ def tube(m,path,r,n=10,axis=(0,1,0)):
     sweep(m,path,[circle(v,n) for v in np.broadcast_to(r,len(path))],axis)
 def pin(m,y,z,profile,n=16):
     tube(m,[(s*x,y,z) for x,r in profile],[r for x,r in profile],n)
+plates=[]
+caps=[]
+def dial(z):
+    # Face the controls towards the front quarter, maintaining the fit envelope.
+    def turn(m,profile,n):
+        tube(m,[(s*(222.86+.62*d),-43-(1-.62**2)**.5*d,z) for d,r in profile],
+             [r for d,r in profile],n,(0,0,1))
+    turn(1,[(-10,16),(4,16),(6,15)],16)
+    turn(5,[(5,13),(7,14),(15,14),(17,13)],24)
+    caps.append(tiles[-1])
 for s in [-1,1]:
     group='Seals'
     case(2,[(183,64,94,29),(181,73,102,32),(173,80,113,35),(169.5,91,126,37),(169.5,109,144,36),(171,122,158,42),(177,129,166,43),(185,129,166,43),(190,124,162,41),(192,118,156,40)])
     case(3,[(188,127,164,42),(192,128,165,42),(195,124,161,40)])
     group='Cups'
     case(0,[(192,120,157,38),(195,126,162,39),(206,127,162,39),(218,122,157,36),(226,113,147,32),(230,103,135,28),(231,95,126,26)])
-    case(1,[(224,110,24,8),(230,105,24,8),(233,99,21,7)],z=-33,n=2)
     case(0,[(226,100,92,20),(232,96,88,18),(235,89,82,16),(235.6,84,77,14)],z=-5)
+    case(0,[(218,120,21,5),(235,99,24,5),(238,92,22,4)],z=-19,n=2)
+    # Give the moulded lettering extra texels without scaling the geometry.
+    face=tiles[-1]
+    face[0]*=3
+    face[1]*=3
+    groups[group][1][-1][2][:]*=3
+    plates.append((face,s))
     case(1,[(226,75,46,12),(232,70,43,11),(234,64,38,10)],y=3,z=-69,n=3)
     group='Hardware'
     for z in (-36,27):
         pin(1,34,z,[(234,4),(236,4)],10)
         pin(4,34,z,[(236,2.7),(236.6,2.7)],10)
-    pin(1,-39,-67,[(226,16),(232,16)],16)
     for k in [-1,1]:
         y=k*65
         sweep(1,[(s*x,y+dy,z) for x,dy,z in [(198,0,44),(199,3,32),(201,6,-5),(202,6,-26),(202,5,-32)]],
@@ -85,10 +100,8 @@ for s in [-1,1]:
         pin(0,k*70,-23,[(211,5),(212,5)],10)
         tube(4,[(s*x,k*y,z) for x,y,z in [(180,24,94),(181,32,84),(193,53,75),(198,62,68),(199,65,59),(199,65,30)]],2.35,8,(1,0,0))
         tube(1,[(s*199,k*65,z) for z in [46,44,28,26]],[4,5,5,4],10)
-    for z in (18,-67):
-        pin(1,-39,z,[(220,15),(231,15),(233,14)])
-        pin(3,-39,z,[(232,12),(235,13),(241,13),(243,11)],20)
-        pin(5,-39,z,[(243,8),(243.6,8)])
+    for z in (30,-58):
+        dial(z)
     for z in (-46,-62,-78):
         case(0,[(232,26,7,3),(236,24,6,2)],24,z,2)
     tube(4,[(s*209,36,z) for z in [-91,-101,-106]],[10,10,8])
@@ -149,9 +162,59 @@ grain=np.array([.015,.016,.029,.015,.009,.012,.035,.038,.086])[idx]*noise
 grain+=(idx==6)*(.043*np.sin(X*2.35)*np.cos(Y*1.65)+.027*np.sin(Y*2.4))
 grain-=(idx==8)*.16*(noise<-1)
 rough=np.clip(np.array([.48,.53,.58,.52,.33,.61,.77,.81,.91])[idx]+grain,0,1)
-normal=np.stack([-q*2.4 for q in np.gradient(grain)[::-1]]+[np.ones_like(grain)],-1)
+# Embedded antialiased bold sans-serif Tolvane mask, independent of host fonts.
+import base64,zlib
+mask=np.frombuffer(zlib.decompress(base64.b64decode(
+    b'eNrtl2tsVEUUx8/M3N1SoRAKQQFFUBGqKGojgpX6gUoRMWCkURBQ8UO/EB/BFwkPE8QajMpDELoCQY3iCyJgMAYDgkZUUKG4'
+    b'VaGgFiVoeC0r3d17547nnHt7927b3RiNCR+c0nLvzJwzv5k5859z06aj4phHwIJ8RUK/lHEd8xUI+K9L+n++f1VSrl98Mu/F'
+    b'ds8VPm06LjPPEb7BZVSuKLvqe6NxW2eWXUnvg8tKs2MLqZSS4h/xsW2udZtG0WFte4Ovme/Odk6UaqUKXOXwCS4h96FXqbJz'
+    b'Ujk9QjWhFhpO5j5ILkoWfct8k2XEq/GHoP+LyipHjyrvQTZ/e/2k/8caeOMtY6puHFxMWLnzBii+pmr0DT38zv7aAZRcV1U9'
+    b'cqAMRuN6iHh8k0C1cTJqVVMLnZvfPpze2feU5VOwON6AP7W+mYCSHfHv4vE9ffBRwIgVPyY5ms8efmMU8GwUvBhv2B9fJ2Hg'
+    b'ksMONv325k0BIHYY+eovdCSS3y0cFJpRHj4FQz8i99omTyZ+B69niC8CNTx+g+X5suAuft8iJP48y4Jg2w6Lw+pi6qPgfXr5'
+    b'BmpPkI6x36eCeXeuZ3WzCTExKwvYMZ+CCQmjHcdmG/I1n5uzfFJEG9Cb44707CR8oDPa1qMpfBbjvLTNA2r0Yl6XvGlv6XRG'
+    b'b5tpXJRerZFfm+m+2+47cTg2sWnQNcHp6ZBPQpVtbIOTd06dJc3WDgLKnPiz4FFssE29P8JAbNBmfxE2jDUZl4wTibS3jmYE'
+    b'dlDwNnY3LWhlziQMe9fNJbhSQlpbTIa363SGhDhj6lppOuKTomcz1rgmMW9o936T9hiaqxmPHUJ8EvqcQlfmd9YjBXPRwjGP'
+    b'giU67ceBMyY2rGePy+8/gl1sdzbuv8+HnTbdekHP2/aiVxyiGusVzEA81+iF15ReMS+NXh09rMD+KngOPWn3aDm/dt6MHbTb'
+    b'1EWI8PlVsIqR7mM9j6KKuuZUb6y++ItjiPGa52si2tpmdZZPm+e4oe+vTP4YTkh0bcal13oqN4xNYb1Zl59PQK8/qL87HqJS'
+    b'iAh0/9mlHveClcMnhiORYz7m52p2soadiF5X3zn3IlVkWRaUJmnt12MPj0+bvUoiUhSDlMJjIUQsnoRj3oOIEjIKrxg8Vicv'
+    b'zMunYDLXfObXWPA4OnLcjSiZufq8Ex/d9BCqf4MCwq0QKlcML30iRXP4AGPG46NApvVWopb5lgFOYqVLDTXSQp+WrKJ4MpML'
+    b'8K1wyXQ2Lp0XjkNxQtr83BmbQnwWTOMNXoBi0+ckVru7PFnAMfDvBZW1a3anvZwozDeF56BQn2iQFehG7ORov84f/7IW8vVC'
+    b'Xj4JW+nImppAensdpZOQ6ZfLh5LcTDpxoFjCg0z6gJdaIF1l3a4/WA8z3okI8VWDxzcu4Ot0iM6KORxvjMfx96BDJhsKxN9n'
+    b'PJ+qgK/LAQp+dwj6Ct9vCp7hiLodol8S6FEvtZBQ+SkvWypl+znl+wGfNhU+360BX8nvxg1nULZtp+3tBdbvE+arDvi6NhGf'
+    b'HtSGT8LlLZgxmjfBOykv+lI4IU13B+dvyYa0txhZvuE+35i8fFyaCsTfBt6tqcLyu/Q9Qft75vzc/SWU9Sh15rg1n9Q8fRW5'
+    b'EKLfSU/bf3h91piL+p+g8/teQT5vf9NrlyxdQuWlZS8tXbzkiQJ8C/h8PO8nqkpWkgCavZG2+YuCaj5rNXQ7mY/4MrVgPmN8'
+    b'W1lEXQacIb53WIXz8AmxgxTF7tthptgR3zjmOVgk+faOwHJD193yXP3jfC6yD3febUzSJk70lk9sY9W5Fh1ZEatMk9q+VYBP'
+    b'WbCM9eUBq9iKRKLR/hV9VCE+Ad2OkD6buWirVATKky7pywi6+nPzPwUPGU5EsLnpPMGHOrKXgjXZ24oq1XpJvxvS53Z8reux'
+    b'20KBRjXcZI7GNy8qL3S/zaEI0s4Mfr3+J76jMMbb5acoPccN5wI25kp8d4D4nNXJu8Umn+GTs7FA/Ckhin9wyWRtMZnc4/DJ'
+    b'ujo/n5Alcb6wzfYZYyetOmtoiGP9RXs+0nK+9F3z5wAvl7MgRjWu2Thl3MPb6VyhMYpFfj78mUI6qU3jnPE1qx38ikyh6BfM'
+    b'r648ZjLa9T/xNIZH4uY2+ZXPJ8o1aQMdAekTD6do9xXDy5rMoeJCfGj5Kg5nWr8oMb/a01UGfHucjJN27g7npwj4NfZzMAPG'
+    b'f2h3qKI1P/3TsdPOLsh+MW1DYydjbsl+oyzAJcMcyc6kXbOpTqdtOzOEwmydk8KhbvD5qtEu5SznQyU7rTOcD/vDfXMhZPkO'
+    b'MvS0nPxeQpcnDwRaeXxRr9YsuT9XNAZ8ys/r90ey324wJ+kbnqxTg/nhZbAUbObHiuB+o7LWj1qYcSgY7vSirqEPEzUvVh9b'
+    b'GRsW+pjy7tBuk17bd8pJNX/45KUQXCWlL8ew82zIfh90WUQ1E8LfYnDtsn1JN/HVs4NQnepi9fWxpym3rcV+9bFLuKeEIfi2'
+    b'MjbVs8PJlU5/pzGhW37dOm8QD/8XjlUpdQ=='
+)),np.uint8).reshape(30,160)[::-1]/255.
+base=rgb[idx]*(1+grain[:,:,None])
+relief=np.zeros_like(grain)
+for (w,h,_,x,y),side in plates:
+    # The opposite cup has reversed local horizontal coordinates.
+    u=(X+.5-x-w*density/2)*side/(3*density)
+    v=(Y+.5-y-h*density/2)/(3*density)
+    mark=(abs(u)<26)&(abs(v)<4.5)
+    ink=mask[((v[mark]+4.5)*30/9).astype(int),((u[mark]+26)*160/52).astype(int)]
+    relief[mark]=ink*.94
+    base[mark]*=1-.075*ink[:,None]
+    rough[mark]-=.045*ink
+for w,h,_,x,y in caps:
+    radius=np.hypot(X+.5-x-w*density/2,Y+.5-y-h*density/2)/density
+    rim=np.clip(1.3-abs(radius-11.35),0,1)
+    dot=np.clip(1.65-radius,0,1)
+    base[radius<13.6]*=.58
+    base+=(rim*.31+dot*.65)[:,:,None]
+    relief+=rim*.32
+    rough-=rim*.22
+normal=np.stack([-q*2.4 for q in np.gradient(grain+relief/2.4)[::-1]]+[np.ones_like(grain)],-1)
 normal=.5+.5*normal/np.linalg.norm(normal,axis=-1,keepdims=True)
-maps=dict(BaseColor=rgb[idx]*(1+grain[:,:,None]),Roughness=rough,Metalness=(idx==4)*.84,Normal=normal)
+maps=dict(BaseColor=base,Roughness=rough,Metalness=(idx==4)*.84,Normal=normal)
 (root/'textures_pbr').mkdir(exist_ok=True)
 paths={}
 mat=bpy.data.materials.new(key)
