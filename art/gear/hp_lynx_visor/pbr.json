@@ -1,0 +1,26 @@
+{
+  "Head_Armour": {
+    "BaseColor": "textures_pbr/hp_lynx_visor_BaseColor.png",
+    "Roughness": "textures_pbr/hp_lynx_visor_Roughness.png",
+    "Metalness": "textures_pbr/hp_lynx_visor_Metalness.png",
+    "Normal": "textures_pbr/hp_lynx_visor_Normal.png"
+  },
+  "Head_Seal": {
+    "BaseColor": "textures_pbr/hp_lynx_visor_BaseColor.png",
+    "Roughness": "textures_pbr/hp_lynx_visor_Roughness.png",
+    "Metalness": "textures_pbr/hp_lynx_visor_Metalness.png",
+    "Normal": "textures_pbr/hp_lynx_visor_Normal.png"
+  },
+  "Head_Glass": {
+    "BaseColor": "textures_pbr/hp_lynx_visor_BaseColor.png",
+    "Roughness": "textures_pbr/hp_lynx_visor_Roughness.png",
+    "Metalness": "textures_pbr/hp_lynx_visor_Metalness.png",
+    "Normal": "textures_pbr/hp_lynx_visor_Normal.png"
+  },
+  "Head_Hardware": {
+    "BaseColor": "textures_pbr/hp_lynx_visor_BaseColor.png",
+    "Roughness": "textures_pbr/hp_lynx_visor_Roughness.png",
+    "Metalness": "textures_pbr/hp_lynx_visor_Metalness.png",
+    "Normal": "textures_pbr/hp_lynx_visor_Normal.png"
+  }
+}
