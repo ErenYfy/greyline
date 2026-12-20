@@ -1,6 +1,6 @@
 # Strake Bump Helmet (Tan)
 
-Head attachment for the rounded 1.2 stud R15 head. The domed matte tan shell has two open crown vents, a low brow, high ear cuts and a raised tan shroud with three open slots, a recessed centre fastener and three mounting screws. The shroud spans 104 x 87 mm with a 16 mm raised frame. The NVG arm is omitted. Four large stitched loop panels across the front crown, sides and rear, slotted rails, a Y harness, chin buckle and rear cradle are included.
+Head attachment for the rounded 1.2 stud R15 head. The domed matte tan shell has two recessed crown vents with dark walls and closed floors, a low brow, high ear cuts and a tapered tan shroud with three mounting screws. Two side cut-outs flank a central slot, each backed by a dark recessed liner. The shroud spans 108 x 90 mm with a 17 mm raised bevelled frame. The NVG arm is omitted. Four stitched loop panels cover the front crown, sides and rear. The fibre pattern varies base colour, tangent-space normals and roughness. Slotted rails, a Y harness, chin buckle and rear cradle complete the assembly.
 
 Rebuild from the repository root in PowerShell with Blender 5.3.
 

@@ -1,4 +1,4 @@
-﻿"""Strake Bump Helmet (Tan). Dimensions in mm relative to Head."""
+"""Strake Bump Helmet (Tan). Dimensions in mm relative to Head."""
 import sys
 from pathlib import Path
 from math import sin, cos, pi
@@ -50,32 +50,32 @@ def screw(p,a,r):
     disc(p,a,r,3,metal,12)
     disc(Vector(p)+Vector(a)*1.6,a,r*.5,1,dark,6)
 
-# Three open windows with a proud socket lip and swept mounting ears.
+# Faceted socket with two swept wings and recessed shadow liners.
 def mount(x,z,d):
     return (x,-206+.16*(z-50)-d,z)
 
-def frame(outer,inner,depth,base=-4):
+def frame(outer,inner,depth):
     rows=[]
     for (x,z),(u,v) in zip(outer,inner):
-        rows.append([mount(x,z,base),mount(x,z,depth-1.6),
-                     mount(.8*x+.2*u,.8*z+.2*v,depth),
-                     mount(.2*x+.8*u,.2*z+.8*v,depth),
-                     mount(u,v,depth-1.6),mount(u,v,base)])
+        rows.append([mount(x,z,-5),mount(x,z,depth-3),
+                     mount(.74*x+.26*u,.74*z+.26*v,depth),
+                     mount(.23*x+.77*u,.23*z+.77*v,depth),
+                     mount(u,v,depth-2),mount(u,v,-5)])
     loft(rows,shell,True,smooth=False)
+    loft([[mount(.86*u+.14*x,.86*v+.14*z,d)
+           for (x,z),(u,v) in zip(outer,inner)] for d in (-2,4)],dark,smooth=False)
 
-frame([(-15,49),(15,49),(23,57),(23,116),(19,121),(-19,121),(-23,116),(-23,57)],
-      [(-10,62),(10,62),(14,66),(14,107),(11,110),(-11,110),(-14,107),(-14,66)],16)
-loft([[mount(x,z,d) for x,d in [(-w,-4),(-w,8),(w,8),(w,-4)]]
-      for z,w in [(114,20),(130,11),(136,7)]],shell,smooth=False,bev=1)
-disc(mount(0,87,1),(0,-1,.16),9,5,rim,12)
-screw(mount(0,87,4),(0,-1,.16),6)
-screw(mount(0,127,8),(0,-1,.16),5.5)
+frame([(-15,47),(15,47),(24,57),(21,114),(16,120),(-16,120),(-21,114),(-24,57)],
+      [(-10,61),(10,61),(14,66),(12,104),(9,109),(-9,109),(-12,104),(-14,66)],17)
+loft([[mount(x,z,d) for x,d in [(-w,-5),(-w,10),(w,10),(w,-5)]]
+      for z,w in [(114,19),(131,11),(137,7)]],shell,smooth=False,bev=1.5)
+screw(mount(0,127,11),(0,-1,.16),6)
 for s in (-1,1):
-    frame([(s*x,z) for x,z in [(20,56),(49,72),(52,82),(47,88),(20,110)]],
-          [(s*x,z) for x,z in [(23,67),(34,75),(35,81),(33,84),(23,95)]],9)
-    screw(mount(s*43,80,9),(0,-1,.16),6)
-    box(mount(s*19,86,16),(5,5,49),shell,1,-.159)
-box(mount(0,58,16),(36,6,6),shell,1,-.159)
+    frame([(s*x,z) for x,z in [(21,53),(48,65),(54,74),(51,84),(19,116)]],
+          [(s*x,z) for x,z in [(23,69),(35,75),(42,83),(38,87),(22,102)]],12)
+    screw(mount(s*45,74,13),(0,-1,.16),6)
+    box(mount(s*18,86,17),(5,5,50),shell,1,-.159)
+box(mount(0,55,17),(36,7,8),shell,1.5,-.159)
 for s in (-1,1):
     rows=[]
     for i in range(3,10):
@@ -181,7 +181,19 @@ def finish(x,y,z,d,idx,pal):
     rgb=np.array([list(bytes.fromhex(c)) for c in pal])[i].astype(float)
     rgb+=(grain*np.where(cloth,7,1.8)-stitch*29-11*np.exp(-d/1.3))[:,None]
     n=rng.normal(size=(len(i),2))*np.where(cloth,12,2)[:,None]
-    return np.c_[rgb,128+n,np.full(len(i),254),np.where(cloth,222,np.where(i==metal,112,178))+grain*3,(i==metal)*190]
+    # Staggered tufts, with a little jitter in fibre direction and pile height.
+    mask=i==loop
+    u=(np.where(abs(x[mask])>abs(y[mask]),y[mask],x[mask]))
+    v=z[mask]-.7*np.maximum(abs(x[mask]),abs(y[mask]))
+    phase=2*pi*v/5.4+.22*grain[mask]
+    row=2*pi*u/5+.8*np.sin(phase/2)+.18*grain[mask]
+    pile=np.cos(row)*np.cos(phase)
+    rgb[mask]+=(5*pile-2*grain[mask])[:,None]
+    n[mask]+=20*np.c_[np.sin(row)*np.cos(phase),np.cos(row)*np.sin(phase)]
+    rough=np.where(cloth,222,np.where(i==metal,112,178))+grain*3
+    rough[mask]+=12*pile+grain[mask]*4
+    nz=np.sqrt(np.maximum(0,127**2-(n*n).sum(1)))
+    return np.c_[rgb,128+n,128+nz,rough,(i==metal)*190]
 
 obs=[]
 for name,b in h.parts.items():
@@ -194,13 +206,13 @@ for name,b in h.parts.items():
     for c in palette:m.materials.append(bpy.data.materials.new(c))
     obs.append(o)
 
-# Round-ended through vents.
+# Round-ended blind vents with floors 197 mm above Head centre.
 o=obs[0]
 for s in (-1,1):
     outline=[(s*46+12*cos(a),y+12*sin(a)) for y,start in [(44,0),(-103,pi)]
              for a in np.linspace(start,start+pi,9)]
     m=bpy.data.meshes.new('Slot')
-    m.from_pydata([(.001*x,.001*y,z) for z in (.54,.66) for x,y in outline],[],
+    m.from_pydata([(.001*x,.001*y,z) for z in (.589,.66) for x,y in outline],[],
                   [list(reversed(range(18))),list(range(18,36))]+
                   [[j,(j+1)%18,(j+1)%18+18,j+18] for j in range(18)])
     cutter=bpy.data.objects.new('Slot',m)
@@ -216,7 +228,7 @@ b.from_mesh(o.data)
 b.normal_update()
 for face in b.faces:
     c=face.calc_center_median()
-    if c.z>.561 and abs(c.x)<.061 and abs(c.y)<.117 and abs(face.normal.z)<.01:
+    if c.z>.561 and abs(c.x)<.061 and abs(c.y)<.117 and (abs(face.normal.z)<.01 or abs(c.z-.589)<1e-6):
         face.material_index=dark
         face.smooth=False
 bmesh.ops.triangulate(b,faces=list(b.faces))
@@ -269,7 +281,7 @@ rise=vertices[:,1].max()-168
 drop=168-rear
 brow=22+3
 print("stud fit",width/280,rise/280,drop/280,brim/280,(brim-brow)/280,min(bounds)/280,flush=True)
-assert 410<width<440 and 65<rise<75 and 95<drop<101 and brow<brim<38
+assert np.array_equal(np.round(np.array([width,rise,drop,brim-brow])/280,3),[1.522,.249,.350,.032])
 assert vertices[:,1].min()>-168
 
 def mannequin():
