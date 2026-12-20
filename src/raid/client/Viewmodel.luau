@@ -112,6 +112,7 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- small, instead of a big block lying across the lower left of the screen.
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
 local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
+local ADS_SHOULDER_L = Vector3.new(-1.0, -1.5, -0.5)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
@@ -353,7 +354,9 @@ local function eyeDistance(gun: GunModel.Gun): number
 	if optic ~= nil then
 		local mag = optic.magnification or 1
 		if mag <= 1 then
-			return 0.7
+			-- Eye right behind the sight (BRM5): the window is big and the
+			-- stock stays behind the camera instead of filling the bottom.
+			return 0.42
 		elseif mag < 3 then
 			return 0.22
 		elseif mag < 6 then
@@ -700,6 +703,13 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		)
 		local shoulderR = if twoHand then PISTOL_SHOULDER_R else SHOULDER_R
 		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
+		if not twoHand then
+			-- Aiming: the support arm swings out to the left so it shows
+			-- beside the gun (BRM5) instead of hiding behind it.
+			local sightAt = (handleLocal * aimOffset).Position
+			local aimed = 1 - math.clamp(Vector2.new(sightAt.X, sightAt.Y).Magnitude / 0.3, 0, 1)
+			shoulderL = shoulderL:Lerp(ADS_SHOULDER_L, aimed)
+		end
 		local ru, rl, rightHand = solveChain(camera * (shoulderR + push), rightCentre, poleR)
 		local lu, ll, leftHand = solveChain(camera * (shoulderL + push), leftCentre, poleL)
 		local segments = { ru, rl, rightHand, lu, ll, leftHand }
