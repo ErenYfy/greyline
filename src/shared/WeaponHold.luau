@@ -108,7 +108,7 @@ WeaponHold.TUNED_IDS =
 local DERIVED: { [string]: Derived } = {
 	-- Handguns: two hands on the grip, low centre, like the P9.
 	p9c_ember = { from = "p9_warden" },
-	k45p_thorn = { from = "p9_warden", dy = -0.01 }, -- longer slide, a touch lower
+	k45p_thorn = { from = "p9_warden", dy = -0.03, dz = -0.3 }, -- big full-size 1911 art: further out, a touch lower
 	r357_lantern = { from = "p9_warden", dy = -0.01, dz = -0.03 }, -- the cylinder sits ahead of the hand
 	kp18_kestrel = { from = "p9_warden", dy = -0.02 }, -- machine pistol: stick mag below
 	hn57_wisp = { from = "p9_warden" },
