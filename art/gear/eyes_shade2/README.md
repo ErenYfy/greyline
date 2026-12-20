@@ -1,6 +1,6 @@
-# Ostrin Optics Shade-2
+# Shade2
 
-Polished smoke lens with a matte black half-frame. Set Head_Lens AlphaMode to Transparency (alpha 0.8).
+Black swept half rims and curved dark smoke lenses. Set Head_Lens AlphaMode to Transparency (alpha 0.6).
 
 Rebuild from repository root in PowerShell.
 
@@ -10,6 +10,6 @@ Rebuild from repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Lens | 180 |
-| Head_Frame | 898 |
-| Total | 1078 |
+| Head_Lens | 200 |
+| Head_Frame | 966 |
+| Total | 1166 |

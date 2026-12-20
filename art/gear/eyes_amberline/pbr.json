@@ -1,0 +1,14 @@
+{
+  "Head_Lens": {
+    "BaseColor": "textures_pbr/eyes_amberline_BaseColor.png",
+    "Normal": "textures_pbr/eyes_amberline_Normal.png",
+    "Roughness": "textures_pbr/eyes_amberline_Roughness.png",
+    "Metalness": "textures_pbr/eyes_amberline_Metalness.png"
+  },
+  "Head_Frame": {
+    "BaseColor": "textures_pbr/eyes_amberline_BaseColor.png",
+    "Normal": "textures_pbr/eyes_amberline_Normal.png",
+    "Roughness": "textures_pbr/eyes_amberline_Roughness.png",
+    "Metalness": "textures_pbr/eyes_amberline_Metalness.png"
+  }
+}

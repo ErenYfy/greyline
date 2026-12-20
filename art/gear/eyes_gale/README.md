@@ -1,6 +1,6 @@
-# Lumivane Gale
+# Gale
 
-Polished smoke lens, black rubber frame and ribbed elastic strap. Set Head_Lens AlphaMode to Transparency (alpha 0.85).
+Black vented surround, clear shield and olive elastic. Set Head_Lens AlphaMode to Transparency (alpha 0.25).
 
 Rebuild from repository root in PowerShell.
 
@@ -11,5 +11,5 @@ Rebuild from repository root in PowerShell.
 | Mesh | Triangles |
 |---|---:|
 | Head_Lens | 180 |
-| Head_Frame | 1680 |
-| Total | 1860 |
+| Head_Frame | 1664 |
+| Total | 1844 |
