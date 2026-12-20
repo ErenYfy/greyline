@@ -15,92 +15,92 @@ from gearkit_helmet import loft, box, disc, part, point
 bpy.ops.wm.read_factory_settings(use_empty=True)
 h.parts = {}
 shell, rim, loop, rail, web, clip, metal, dark = range(8)
-palette = ['998866','938263','AB9A75','928060','786848','746347','534C40','312D26']
+palette = ['998869','857554','AF9E78','A18E69','796B50','67583E','524C41','28251F']
 
 def profile(i):
-    return np.interp(min(i,48-i), [0,3,6,8,9,10,14,15,16,19,24],
-                     [41,43,50,56,62,88,88,80,61,65,70])
+    return np.interp(min(i,48-i), [0,3,6,8,9,10,11,13,14,15,16,19,24],
+                     [35,34,32,31,37,78,85,85,81,60,55,64,70])
 
-def ring(c,w,z,peak=0):
+def ring(c,w,z,peak=0,edge=False):
     row=[]
     for i in range(48):
         x,y,_=point(i,c,w-c,0)
         row.append((x,y-peak*max(0,1-(min(i,48-i)/8)**2),
-                    profile(i)+z if z<30 else z))
+                    profile(i)+z if edge else z))
     return row
 
 part('Shell')
-# Hollow return above the squared corners of the R15 head.
-loft([ring(126,175,177),ring(126,180,4),ring(109,191,1,16),
-      ring(109,193,10,15),ring(110,193,121,5),ring(98,192,156),
-      ring(98,189,176),ring(78,181,190),ring(63,163,205),
-      ring(55,137,219),ring(49,102,230),ring(25,60,236),
-      ring(10,26,238)],shell)
+# Rounded-square sections progressively shrink into the crown.
+dome=[(93,193,101,6),(90,190,122,5),(85,184,143,4),
+      (78,174,163,3),(70,160,181,2),(60,143,197,1),
+      (49,122,211,0),(37,98,222,0),(25,72,230,0),
+      (15,45,235,0),(6,19,237.6,0)]
+loft([ring(96,118,176),ring(96,151,157),ring(96,174,124),
+      ring(96,176,4,0,True),ring(96,187,1,18,True),
+      ring(96,190,11,16,True)]+[ring(*r) for r in dome],shell)
 for f in h.bm.faces:
-
-    if f.calc_center_median().z>.628 or f.normal.z<-.6:f.smooth=False
+    if f.calc_center_median().z<.569 and f.normal.z<-.6:
+        f.smooth=False
 
 part('Trim')
-loft([ring(109,w,z,p) for w,z,p in [(188,0,17),(194,0,17),(195,2,17),
-      (195,9,16),(193,11,16),(190,11,16)]],rim,True)
+loft([ring(96,w,z,p,True) for w,z,p in [(185,0,19),(191,0,19),(193,2,19),
+      (193,9,17),(191,11,17),(188,11,17)]],rim,True)
 
 def screw(p,a,r):
     disc(p,a,r,3,metal,12)
-    disc(Vector(p)+Vector(a)*1.6,a,r*.46,1,dark,6)
+    disc(Vector(p)+Vector(a)*1.6,a,r*.5,1,dark,6)
 
-# Three exposed shroud fasteners.
-for x,z,y in [(0,162,-191.8),(-53,97,-200),(53,97,-200)]:
-    screw((x,y,z),(0,-1,.12),7)
+# Low-profile three-hole backing plate, no receiver.
+loft([[(x,y,z) for x,y in [(-w,-d+5),(-w,-d-4),(w,-d-4),(w,-d+5)]]
+      for z,w,d in [(61,46,203),(67,52,202),(83,52,201),(129,19,194),(140,13,190)]],
+      rail,smooth=False,bev=1.5)
+for x,z,y in [(0,126,-199),(-39,75,-206),(39,75,-206)]:
+    screw((x,y,z),(0,-1,.15),7)
 
-# Tapered brow reinforcement follows the corner from the temple to the rail.
 for s in (-1,1):
     rows=[]
     for i in range(3,10):
         row=[]
-        for d,dz in [(-3,7),(2,7),(2,11+4*(i-3)),(-3,11+4*(i-3))]:
-            x,y,_=point(i,109,84+d,0)
-            z=profile(i)+dz
-            y-=(15-10*(dz-10)/(121-profile(i)-10))*max(0,1-(i/8)**2)
-            row.append((s*x,y,z))
+        for d,dz in [(-4,7),(3,7),(3,12+4*(i-3)),(-4,12+4*(i-3))]:
+            x,y,_=point(i,96,95+d,0)
+            y-=(17-.12*(dz-10))*max(0,1-(i/8)**2)
+            row.append((s*x,y,profile(i)+dz))
         rows.append(row)
     loft(rows,rail)
-    screw((s*184,-152,70),(s*.866,-.5,0),6)
+    screw((s*181,-144,49),(s*.866,-.5,0),6)
 
 part('Panels')
-def patch(path,half,side=0):
+# Patches follow the straight lands on successive crown sections.
+def patch(path,half,side=0,offset=0):
     rows=[]
-    for j,(r,z,nr,nz) in enumerate(path):
-        w=half-(5 if j in (0,len(path)-1) else 0)
+    for j,(c,r,z,p) in enumerate(path):
+        w=min(c-abs(offset),half)-(5 if j in (0,len(path)-1) else 0)
         def pt(t,d):
-            a,b=r+d*nr,z+d*nz
-            return (side*a,t,b) if side else (t,a,b)
-        rows.append([pt(t,d) for t,d in [(-w,-2),(-w,2.2),(w,2.2),(w,-2)]])
+            if side:return (side*(r+d),t,z+d*(193-r)/105)
+            return (t+offset,(-r-p-d if offset else r+d),z+d*(193-r)/105)
+        rows.append([pt(t,d) for t,d in [(-w,-2),(-w,3),(w,3),(w,-2)]])
     loft(rows,loop,smooth=False)
 
 for s in (-1,1):
-    patch([(193,137,1,0),(193,142,1,0),(192,156,1,0),(189,176,.96,.25),
-           (181,190,.75,.66),(163,205,.57,.82),(137,219,.4,.92),
-           (102,230,.22,.98),(88,232,.2,.98),(83,233,.2,.98)],62,s)
-patch([(193,96,1,0),(193,101,1,0),(193,121,1,0),(192,156,1,0),
-       (191,161,1,0)],92)
-patch([(137,219,.4,.92),(132,221,.4,.92),(102,230,.2,.98),
-       (60,236,.1,1),(55,236,.1,1)],43)
+    patch([(88,188,130,0)]+dome[2:7],72,s)
+    patch(dome[3:7],19,offset=s*28)
+patch(dome[:5],70)
 
 part('Rails')
-track=[(-103,76),(-100,78),(-85,89),(-68,104),(-55,108),(61,108),
-       (74,105),(94,90),(103,86)]
+track=[(-107,54),(-96,59),(-79,87),(-65,102),(-51,105),(45,105),
+       (62,102),(85,84),(103,78)]
 for s in (-1,1):
     def extrusion(section):
         loft([[(s*(192+d),y,z+t) for d,t in section] for y,z in track],rail,smooth=False)
-    extrusion([(-3,-15),(6,-15),(9,-12),(9,12),(6,15),(-3,15)])
+    extrusion([(-6,-18),(6,-18),(9,-15),(9,15),(6,18),(-6,18)])
     for sign in (-1,1):
-        extrusion([(d,t*sign) for d,t in [(7,6),(13,5),(16,7),(16,11),(13,13),(7,13)]])
-    for y,z in [(-94,83),(90,94)]:
-        disc((s*203,y,z),(s,0,0),14,11,clip,16)
-        screw((s*209,y,z),(s,0,0),9)
-    for y in range(-48,65,22):
-        box((s*201,y,108),(2,10,6),clip,.7)
-
+        extrusion([(d,t*sign) for d,t in [(7,8),(13,7),(16,9),(16,13),(13,16),(7,16)]])
+    for y,z in [(-94,62),(89,84)]:
+        disc((s*202,y,z),(s,0,0),17,12,clip,20)
+        disc((s*208,y,z),(s,0,0),13,5,rail,16)
+        screw((s*211,y,z),(s,0,0),8)
+    for y in range(-48,65,21):
+        box((s*201,y,105),(3,15,10),dark,1)
 part('Harness')
 def band(path,width,m=web,axis=(1,0,0)):
     rows=[]
@@ -113,32 +113,43 @@ def band(path,width,m=web,axis=(1,0,0)):
     loft(rows,m,smooth=False)
 
 def wrap(y0,z):
-    return [point(i,126,49,z) for i in range(-9,10)] if y0<0 else [
-        point(i,126,49,z) for i in range(15,34)]
+    return [point(i,96,79,z) for i in range(-9,10)] if y0<0 else [
+        point(i,96,79,z) for i in range(15,34)]
 
-band([(x,y,-114-17*(abs(x)/175)**3) for x,y,z in wrap(-1,-114)],22,axis=(0,0,1))
-band([(x,y,-145+14*(abs(x)/175)**3) for x,y,z in wrap(-1,-145)],12,axis=(0,0,1))
+# Roll the lower webbing inward with the chin radius.
+def chin(width,tilt):
+    rows=[]
+    for i in range(-9,10):
+        row=[]
+        for t,d in [(-1,-2),(-1,2),(1,2),(1,-2)]:
+            a=tilt*(1-.35*abs(i)/9)+t*width/156
+            r=(79+d)*cos(a)
+            row.append(point(i,96,r,-96+(79+d)*sin(a)))
+        rows.append(row)
+    loft(rows,web,smooth=False)
+chin(21,-.25)
+chin(13,-.71)
 band(wrap(1,-103),23,axis=(0,0,1))
 band(wrap(1,-62),25,axis=(0,0,1))
 for s in (-1,1):
     def strap(points,width=21):
         band([(s*x,y,z) for x,y,z in points],width)
-    strap([(184,-106,69),(176,-109,31),(174,-125,-68),(175,-126,-139)])
-    strap([(185,113,80),(175,114,-58),(175,120,-104)])
-    strap([(175,-127,-133),(175,-87,-128),(175,126,-103)])
-    strap([(175,-120,-130),(175,-92,-80),(180,-49,48),(185,-42,95)],17)
-    for y,z,angle in [(-119,-45,-.15),(114,-69,0)]:
+    strap([(184,-100,57),(176,-98,31),(174,-102,-68),(175,-96,-139)])
+    strap([(185,99,80),(175,98,-58),(175,96,-104)])
+    strap([(175,-97,-133),(175,-87,-128),(175,96,-103)])
+    strap([(175,-98,-130),(175,-92,-80),(179,-24,48),(185,-18,98)],17)
+    for y,z,angle in [(-99,-45,-.15),(98,-69,0)]:
         box((s*178,y,z),(9,31,29),clip,2,angle)
         box((s*183,y,z),(3,18,19),web,1,angle)
-    box((s*177,-119,-127),(11,34,32),clip,3)
-    box((s*183,-119,-127),(4,22,17),rail,1)
+    box((s*177,-99,-127),(11,34,32),clip,3)
+    box((s*183,-99,-127),(4,22,17),rail,1)
     box((s*71,177,-83),(22,7,61),web,2)
 box((0,179,-82),(123,12,70),clip,5,seg=2)
 box((0,185,-82),(105,6,52),web,2)
 for z in (-96,-68):box((0,189,z),(77,3,5),clip,1)
-box((0,-179,-145),(60,11,32),clip,3)
-box((-10,-185,-145),(31,5,21),rail,2)
-for z in (-151,-139):box((17,-184,z),(19,5,6),rim,1)
+box((0,-166,-146),(60,11,32),clip,3)
+box((-10,-172,-146),(31,5,21),rail,2)
+for z in (-151,-139):box((17,-171,z),(19,5,6),rim,1)
 
 def finish(x,y,z,d,idx,pal):
     i=idx.astype(int)
@@ -165,7 +176,7 @@ for name,b in h.parts.items():
 # Round-ended through vents.
 o=obs[0]
 for s in (-1,1):
-    outline=[(s*46+11*cos(a),y+11*sin(a)) for y,start in [(20,0),(-117,pi)]
+    outline=[(s*46+12*cos(a),y+12*sin(a)) for y,start in [(44,0),(-103,pi)]
              for a in np.linspace(start,start+pi,9)]
     m=bpy.data.meshes.new('Slot')
     m.from_pydata([(.001*x,.001*y,z) for z in (.54,.66) for x,y in outline],[],
@@ -181,6 +192,12 @@ for s in (-1,1):
     bpy.data.objects.remove(cutter,do_unlink=True)
 b=bmesh.new()
 b.from_mesh(o.data)
+b.normal_update()
+for face in b.faces:
+    c=face.calc_center_median()
+    if c.z>.561 and abs(c.x)<.061 and abs(c.y)<.117 and abs(face.normal.z)<.01:
+        face.material_index=dark
+        face.smooth=False
 bmesh.ops.triangulate(b,faces=list(b.faces))
 b.to_mesh(o.data)
 b.free()
@@ -209,26 +226,47 @@ for attempt in range(5):
             b.free()
 g.bake(root,obs,uv,palette,finish)
 tris=g.export(root,obs)
+bounds=[]
 for name,t in tris.items():
     t=t*1000
     p=t.mean(1)
-    v=(np.abs(p[:,[0,2]])-126).clip(0)
+    v=(np.abs(p)-96).clip(0)
     norm=np.linalg.norm(v,axis=1)
-    height=np.abs(p[:,1])-168
-    dirs=np.zeros_like(p)
-    dirs[:,[0,2]]=v/np.maximum(norm[:,None],1e-8)
-    dirs[height>norm-42]=[0,1,0]
-    dirs*=np.sign(p)
-    gap=np.maximum(height,norm-42)+((t-p[:,None])*dirs[:,None]).sum(2).min(1)
-    print(name, "clearance mm", gap.min(),flush=True)
+    dirs=v*np.sign(p)/norm[:,None]
+    gap=norm-72+((t-p[:,None])*dirs[:,None]).sum(2).min(1)
+    gap=np.maximum(gap,(np.abs(t).min(1)*(np.sign(t).min(1)==np.sign(t).max(1))).max(1)-168)
+    print(name, "clearance mm", gap.min(),t[gap.argmin()],flush=True)
+    bounds.append(gap.min())
     assert gap.min()>0
 
-dummy=g.dummy
+vertices=np.concatenate(list(tris.values())).reshape(-1,3)*1000
+edge=tris["Head_Trim"].reshape(-1,3)*1000
+brim=edge[(abs(edge[:,0])<97)&(edge[:,2]<-180),1].min()
+rear=edge[(abs(edge[:,0])<1)&(edge[:,2]>180),1].min()
+width=np.ptp(vertices[:,0])
+rise=vertices[:,1].max()-168
+drop=168-rear
+brow=22+2.7
+print("stud fit",width/280,rise/280,drop/280,brim/280,(brim-brow)/280,min(bounds)/280,flush=True)
+assert 410<width<440 and 65<rise<75 and 95<drop<101 and brow<brim<38
+assert vertices[:,1].min()>-168
+
 def mannequin():
-    dummy()
-    skin=bpy.data.materials['Fit grey']
-    skin.use_nodes=True
-    skin.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.82,.48,.32,1)
+    def block(pos,dims,r,color):
+        bpy.ops.mesh.primitive_cube_add(size=1,location=pos)
+        o=bpy.context.object
+        o.dimensions=dims
+        bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+        m=o.modifiers.new('Round','BEVEL')
+        m.width=r
+        m.segments=16
+        o.modifiers.new('Normals','WEIGHTED_NORMAL')
+        mat=bpy.data.materials.new('Stand-in')
+        mat.use_nodes=True
+        mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(*color,1)
+        o.data.materials.append(mat)
+    block((0,0,.392),(.336,)*3,.072,(.86,.57,.41))
+    block((0,0,0),(.56,.28,.448),.026,(.075,.095,.068))
     ink=bpy.data.materials.new('Face')
     ink.use_nodes=True
     ink.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.065,.038,.033,1)
@@ -239,9 +277,9 @@ def mannequin():
         ob.rotation_euler.y=ang
         ob.data.materials.append(ink)
     for s in (-1,1):
-        mark(s*.061,.005,.012,.013)
-        mark(s*.061,.025,.033,.0027,-s*.05)
-    mark(0,-.083,.042,.0035)
+        mark(s*.061,-.001,.012,.014)
+        mark(s*.061,.022,.033,.0027,-s*.05)
+    mark(0,-.085,.037,.0035)
 def previews(root,obs,center,scale,detail,size=800):
     sc=bpy.context.scene
     sc.view_settings.exposure=-.85
@@ -265,7 +303,7 @@ def previews(root,obs,center,scale,detail,size=800):
     cam=sc.camera=bpy.context.object
     cam.data.type='ORTHO'
     (root/'previews').mkdir(exist_ok=True)
-    for view,vec in [('closeup',detail[2]),('34',(.63,-1,.26)),('front',(0,-1,0)),('back',(0,1,0)),('left',(1,0,0))]:
+    for view,vec in [('closeup',detail[2]),('34',(.60,-1,.145)),('front',(0,-1,0)),('back',(0,1,0)),('left',(1,0,0))]:
         if view=='34':mannequin()
         target,cam.data.ortho_scale=detail[:2] if view=='closeup' else (center,scale)
         cam.location=Vector(target)+Vector(vec)*2
@@ -273,4 +311,4 @@ def previews(root,obs,center,scale,detail,size=800):
         sc.render.filepath=str(root/'previews'/f'preview_{view}.png')
         bpy.ops.render.render(write_still=True)
 
-previews(root,obs,(0,0,.419),.555,((0,0,.43),.59,(.73,-1,.69)))
+previews(root,obs,(0,0,.413),.545,((0,0,.43),.56,(.73,-1,.69)))

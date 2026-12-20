@@ -1,8 +1,19 @@
 # Strake Bump Helmet (Tan) fit and export
 
-- Verified FBX vertex positions, identity transforms and one UV set per mesh with gearkit. The five Head meshes total 6,720 triangles. The largest is Head_Rails at 1,920.
-- The UV overlap test found zero overlapping pairs. All meshes share four 1024 x 1024 maps.
-- Width across rail knobs is 1.508 studs. Shell width is 1.379 studs. Rail hardware projects 0.065 studs per side.
-- Crown rise is 0.250 studs. The back edge drops 0.350 studs from the head top. The central brow edge clears the preview eye line by 0.129 studs.
-- Triangle supporting planes against the rounded 1.2 stud head give at least 3.21 mm clearance. The buckle clears the torso by 7 mm. Checked in the neutral pose in Blender.
-- Four worn views and one isolated view share the same studio lighting.
+Blender 5.3.1, neutral pose. Measurements use FBX readback in Head space at 280 mm per stud.
+
+| Measurement | Studs |
+|---|---:|
+| Width across clamp hardware | 1.522 |
+| Shell width | 1.379 |
+| Rail lips beyond maximum shell width per side | 0.054 |
+| Outermost hardware beyond shell per side | 0.072 |
+| Crown above head top | 0.249 |
+| Centre rear rim below head top | 0.350 |
+| Lowest brim over brows above Head centre | 0.121 |
+| Preview brow centre above Head centre | 0.079 |
+| Brim clearance above brow top | 0.033 |
+
+The fit proxy is a 336 mm cube with a 72 mm radius on all edges and corners. Each triangle clears a supporting plane of this rounded box, using the centroid direction from its inner cube or an axis-aligned plane. Zero head intersections. Minimum guaranteed clearance is 1.16 mm at the buckle and 3.74 mm for the shell. The lowest hardware sits 6 mm above the torso top. These checks cover the rounded stand-in in a neutral pose only.
+
+Five Head meshes, 7,668 triangles total. Head_Rails is largest at 2,384. FBX readback verified vertex positions, identity transforms and one UV set per mesh. Zero UV overlaps. Four shared 1024 x 1024 PBR maps. All five renders share the same lights and exposure.
