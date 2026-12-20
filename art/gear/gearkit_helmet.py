@@ -220,122 +220,64 @@ def finish(x,y,z,d,idx,pal):
     rgb=a[:,:3].copy()
     rough,met,fabric=a[:,3:].T
     z=z-392
-    rng=np.random.default_rng(42)
-    noise=rng.standard_normal(len(x))
-    def field(scale):
-        # coherent multiscale wear, continuous over UV cuts
-        u,v,w=x/scale,y/scale,z/scale
-        return (np.sin(u+1.6*v+np.cos(w*2))+np.sin(w*1.7-v+np.sin(2*u))+np.cos(1.3*u-1.6*w+.7*v))*.46
-    cloud=field(29)+.5*field(11)
-    grit=field(3.2)+noise*.45
     cloth=fabric>0
-    border=np.exp(-d/4)
-    fade=np.clip((z-133)/93,0,1)
-    stain=np.clip(-cloud-.32,0,1)*np.clip((140-z)/80,0,1)
-    dye=cloud*5+grit*3+noise*(3+cloth*3)+fade*(7+5*cloth)-stain*14
-    dye+=border*(7+grit*5)-np.where((idx==black)|(idx==web),4,0)
-    dye-=((idx==base)&cap)*np.clip((126-z+cloud*4)/24,0,1)*18
-    dye+=np.where((idx==base)&(fade>.55)&(field(6)+cloud>1.55),12,0)
-    dye+=np.where((idx==loopmat),noise*6+fade*4,0)
-    holes=(idx==vent)&(np.cos(y*.96+z*.55)+np.cos(y*.96-z*.55)>.55)
-    dye[holes]-=39
-    stitch=(cloth)&(np.abs(d-3)<.92)&(np.sin((x+y+z)*.96)>-.5)
-    bill=(idx==base)&cap&(y<-193)
-    offset=y+W+100-83*(x/164)**2
-    stitch|=bill&(np.abs(offset-13)<10)&(np.cos(offset*1.03)>.48)&(np.sin(x*.96)>-.55)
-    if arc or cap:
-        stitch|=(idx==tape)&(np.sin((x+y+z)*1.1)>.25)&(d<1.6)
-    dye[stitch]+=43
-    rgb+=dye[:,None]
-    wear=(border+.33*grit+.18*cloud>1.04)
-    chip=wear&((idx==edge)|((idx==base)&~cloth))
-    rgb[chip]=rgb[chip]*.25+21
-    silver=wear&(met>.1)
-    rgb[silver]=rgb[silver]*.4+119
-    met[silver]=1
-    rough=np.clip(rough+.023*noise+.026*cloud-.05*border,np.where(cloth,.75,.32),np.where(cloth,.9,.75))
-    rough[silver]=.36
-    u,v=np.where(cloth,10,5)*rng.standard_normal((2,len(x)))
-    twill=np.sin((x+y+z)*2.1)*cloth*11
-    u+=twill+holes*18
-    v+=twill-stitch*19
-    if pot or riot or assault or tide or hc4:
-        paint=(idx==base)|(idx==edge)
-        if pot or assault:
-            worn=paint&((border+.34*grit+.22*cloud+(idx==edge)*.21>1.02)|
-                        ((z>210)&(field(9)+grit*.45>1.6)))
-            rgb[worn]=np.array([142,141,132])+noise[worn,None]*14
-            rough[worn]=.39
-            met[worn]=1
-        if pot:
-            rgb[paint]+=np.sin(z[paint]*1.4+field(20)[paint]*3)[:,None]*2
-            rust=paint&(noise+cloud*.64+grit*.28>3)
-            rgb[rust]=[110,60,32]
-            met[rust]=0
-            for cx,cy in [(75,62),(-86,-43),(19,-102)]:
-                dent=np.exp(-((x-cx)**2+(y-cy)**2)/110)*(z>200)
-                u+=(cx-x)*dent*5
-                v+=(cy-y)*dent*5
-        if tide:
-            rgb[paint]+=(border*np.clip(cloud+grit+.45,0,2))[paint,None]*27
-        if riot:
-            rough[paint]=.45+.02*noise[paint]
-            glyphs=['74447','25755','72227','65655','57555','74644','72227','74647','44447','65556']
-            col=np.floor((75-x)/3.8).astype(int)
-            row=np.floor((105-z)/4.3).astype(int)
-            stencil=np.array([[int(r) for r in word] for word in glyphs])
-            letters=(y>200)&(col>=0)&(col<40)&(row>=0)&(row<5)&(col%4<3)&(idx==base)
-            letters&=(stencil[col//4%10,row%5]&(4>>(col%4)))>0
-            rgb[letters]=209+noise[letters,None]*16
-        scratch=(np.abs(z+.17*x+field(47)*3+123)<1.1)&(abs(x-64)<36)
-        scratch|=(abs(z-.31*x-144)<1)&(abs(x+85)<29)
-        rgb[paint&scratch]+=36
-        lens=idx==glass
-        if lens.any():
-            rgb[lens]=a[lens,:3]+(noise+border*16+scratch*46)[lens,None]
-            rough[lens]=.085+border[lens]*.06
-            u[lens]*=.12
-            v[lens]*=.12
+    loop=idx==loopmat
+    paint=(idx==base)&~cloth
     if ridge or bump or anvil:
-        paint=(idx==plate)|((idx==base)|(idx==edge))&~cloth
-        rough[paint]=np.clip(rough[paint],.60,.75)
-        if ridge:
-            chips=(idx==plate)&(border+.38*grit+.18*cloud+.6*(z<-140)>1)
-            rgb[chips]=[33,34,29]
-            fringe=(idx==scrim)&(d<2.8)&(noise>-.35)
-            rgb[fringe]+=39
-            v[fringe]+=23
-        if anvil:
-            soot=np.exp(-((z-50)/34)**2)*np.clip((167-abs(x))/32,0,1)*(y<-215)
-            rgb-=soot[:,None]*47
-            for cx,cz in [(83,-54),(-116,96),(-39,-103),(93,-41)]:
-                radius=np.hypot(x-cx,z-cz)+grit
-                impact=(idx==plate)&(radius<7)&(y<-224)
-                rgb[impact]=np.where(radius[impact,None]<4,29,174)
-                met[impact]=1
-                u[impact]+=(cx-x[impact])*6
-                v[impact]+=(cz-z[impact])*6
-            worn=paint&(border+.35*grit+.24*cloud+.23*(idx==plate)>1.02)
-            rgb[worn]=np.array([159,157,150])+noise[worn,None]*14
-            rough[worn]=.37
-            met[worn]=1
-        if bump:
-            rgb[paint&((border+.34*grit+.22*cloud+.22*fade)>1.12)]+=34
-            if not halo:
-                glyph=np.array([[int(c) for c in r] for r in ['74717','72222','65655','25755','55655','74647']])
-                col=np.floor((59-x)/5).astype(int)
-                row=np.floor((41-z)/5).astype(int)
-                mark=(idx==base)&(y>195)&(col>=0)&(col<24)&(row>=0)&(row<5)&(col%4<3)
-                mark&=(glyph[col//4%6,row%5]&(4>>(col%4)))>0
-                rgb[mark]+=32
-                v[mark]+=29
-            lens=idx==glass
-            scratch=(abs(z+.18*x+field(38)*2+85)<1.1)&(abs(x-58)<38)
-            scratch|=(abs(z-.31*x+57)<.86)&(abs(x+107)<24)
-            rgb[lens]=a[lens,:3]+(noise+border*18+scratch*42)[lens,None]
-            rough[lens]=.075+border[lens]*.065
-            u[lens]*=.08
-            v[lens]*=.08
+        paint|=idx==plate
+    if riot:
+        rough[paint]=.49
+    if bump:
+        rough[paint]=.59
+
+    # Fine paint stipple, moulded trim and soft loop pile.
+    rng=np.random.default_rng(42)
+    grain,u,v=rng.standard_normal((3,len(x))).clip(-2.6,2.6)
+    relief=np.select([loop,cloth,paint,met>0],[12,6,3 if riot or bump else 7,1.3],2.7)
+    u*=relief
+    v*=relief
+    rough+=grain*relief*.002
+    rgb+=(grain*relief*.29)[:,None]
+
+    # Interlaced yarns on covers and parallel ribs on straps.
+    warp=np.sin(1.82*x+1.23*y)
+    weft=np.sin(1.94*z+1.37*y)
+    woven=cloth&~loop
+    weave=np.where(idx==web,weft,warp*weft)*woven
+    u+=7*weave
+    v+=6*woven*warp
+    rgb+=(4*weave-5*woven*np.exp(-d/2))[:,None]
+    holes=(idx==vent)&(np.cos(y*.96+z*.55)+np.cos(y*.96-z*.55)>.55)
+    rgb[holes]*=.52
+    u[holes]+=13
+    stitch=woven&(abs(d-3)<1)&((x+y+z)%6<4)
+    if cap:
+        offset=y+W+100-83*(x/164)**2
+        stitch|=(idx==base)&(y<-193)&(abs(offset-13)<10)&(np.cos(offset*1.03)>.48)&(x%6<4)
+    if arc or cap:
+        stitch|=(idx==tape)&((x+y+z)%6<4)&(d<1.6)
+    rgb[stitch]+=26
+    v[stitch]-=15
+    lens=idx==glass
+    rgb[lens]=a[lens,:3]
+    rough[lens]=.085
+    u[lens]=v[lens]=0
+    if riot:
+        glyphs=['74447','25755','72227','65655','57555','74644','72227','74647','44447','65556']
+        col=np.floor((75-x)/3.8).astype(int)
+        row=np.floor((105-z)/4.3).astype(int)
+        stencil=np.array([[int(r) for r in word] for word in glyphs])
+        letters=(y>200)&(col>=0)&(col<40)&(row>=0)&(row<5)&(col%4<3)&(idx==base)
+        letters&=(stencil[col//4%10,row%5]&(4>>(col%4)))>0
+        rgb[letters]=209
+    if bump and not halo:
+        glyph=np.array([[int(c) for c in r] for r in ['74717','72222','65655','25755','55655','74647']])
+        col=np.floor((59-x)/5).astype(int)
+        row=np.floor((41-z)/5).astype(int)
+        mark=(idx==base)&(y>195)&(col>=0)&(col<24)&(row>=0)&(row<5)&(col%4<3)
+        mark&=(glyph[col//4%6,row%5]&(4>>(col%4)))>0
+        rgb[mark]+=32
+        v[mark]+=6
     return np.c_[rgb,128+u,128+v,128+np.sqrt(np.maximum(0,127**2-u*u-v*v)),255*rough,255*met]
 
 def build(file,color,grade,budget,title):
@@ -372,8 +314,8 @@ def build(file,color,grade,budget,title):
     edge=mat(color,k=.65)
     web=mat('424036',.82,0,1)
     black=mat('252623')
-    metal=mat('474844',.46,.75)
-    alloy=mat('373833',.56,.54)
+    metal=mat('505254',.38,.85)
+    alloy=mat('222325',.43,.68)
     loopmat=mat(color,.89,0,1,.53)
     vent=mat(color,.82,0,1,.86)
     glass=mat('BDC6AE',.35)
@@ -458,9 +400,27 @@ def build(file,color,grade,budget,title):
     info=f'Set Head_{"Shield" if hc4 else "Visor"} SurfaceAppearance AlphaMode to Transparency. Glazing alpha {alpha}, opaque hardware.' if alpha else ''
     g.previews(root,obs,(0,0,.395),.72,((0,-.015,.52 if cap else .45),.615,(.85,-1,.74)))
     rows=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
+    if cap:
+        surface='Ranger green cotton nylon with mesh vents and stitched peak'
+    elif ridge:
+        surface='500D Cordura cover with stitched binding and olive scrim'
+    elif arc:
+        surface='Ranger green 500D Cordura cover with stitched binding and loop panels'
+    elif bump:
+        surface='Fine matte ABS with low black rails'
+    elif riot:
+        surface='Satin navy polymer'
+    elif pot:
+        surface='Matte olive paint on pressed steel with leather trim'
+    elif anvil:
+        surface='Matte textured dome and steel-grey coated faceplate'
+    else:
+        surface='Fine matte textured paint with woven harness and dark hardware'
+    if alpha:
+        surface+=', clear polycarbonate' if halo or riot else ', smoked glazing'
     (root/'README.md').write_text(f"""# {title}
 
-Class {grade}, Head attachment. {info} Base colour #{color}. From the repository root in PowerShell
+Class {grade}, Head attachment. {info} Base colour #{color}. {surface}.\n\nFrom the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{item}/build_{item}.py

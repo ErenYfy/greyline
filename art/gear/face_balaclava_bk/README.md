@@ -1,6 +1,8 @@
 # Hollowmere black balaclava
 
-Rebuild from repository root in PowerShell. 
+Black knit with a flat stitched crown seam.
+
+Rebuild from repository root in PowerShell.
 
 ~~~powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/face_balaclava_bk/build_face_balaclava_bk.py

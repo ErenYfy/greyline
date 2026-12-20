@@ -1,6 +1,8 @@
 # Ostrin Bulwark
 
-Class 4, Head attachment. Base colour #766248. From the repository root in PowerShell
+Class 4, Head attachment.  Base colour #766248. Fine matte textured paint with woven harness and dark hardware.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_bulwark/build_helmet_bulwark.py

@@ -5,6 +5,6 @@
 - [x] 0 penetrating triangles. Supporting planes against the rounded head give at least 22.96 mm (0.0820 studs) clearance, minimum 0.08 studs. Torso gap 35.67 mm. Crown rise 82.8 mm.
 - [x] 0 torso meshes. Torso layer, width and front/back offsets inapplicable.
 - [x] 7924 triangles in 6000-8000, 3/12 meshes, largest 4648/10000.
-- [x] One UV set, range 0.001845 to 0.998167, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by 3 entries in pbr.json.
+- [x] One UV set, range 0.001840 to 0.998171, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by 3 entries in pbr.json.
 - [x] 0 logos, trademarks or named prints. Procedural finishes only.
 - [x] 4 grey R15 fit views and 1 isolated close-up. Class 4 reads through deep ear coverage and reinforced rim.

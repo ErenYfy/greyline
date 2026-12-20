@@ -1,4 +1,4 @@
-"""Worn equipment. Profiles in mm relative to the attachment centre."""
+"""Personal equipment. Profiles in mm relative to the attachment centre."""
 import bpy,bmesh,json
 import numpy as np
 from math import sin,cos,pi,exp
@@ -109,50 +109,36 @@ def relay():
 def finish(x,y,z,d,idx,pal):
     i=idx.astype(int)
     rgb=pal[i].copy()
-    a=np.sin
     rng=np.random.default_rng(128)
-    grain=rng.normal(size=len(x))
-    u=x+y*.81
-    v=z+.36*y
-    f=a(u*.071+a(v*.17))+a(z*.12+y*.06)+a(x*.33+z*.18)+a(y*.47+z*.27+x*.19)
-    edge=np.exp(-d/1.5)
+    grain,nx,ny=rng.normal(size=(3,len(x))).clip(-2.6,2.6)
     cloth=np.isin(i,[elastic,hem,knit,canvas,web,thread])
-    light=(.85 if (i==canvas).any() else 1.6)*f+grain*2+edge*(10+f*3)
-    rough=np.where(cloth,208,156)+grain*6+f*4-edge*13
-    metal=(i==steel)&(edge>.44+.15*f)
-    light+=metal*100
-    rough[metal]=94
-    if (i==canvas).any():
-        light+=np.clip(z*.09,-19,15)*(i==canvas)
-        light-=((z<-141+f*6)&(i==canvas))*11
-        light-=((z<74)&(z>50)&(i==canvas))*11
-        # running stitches on both selvedges and box tacks
-        dx=abs(abs(x)-119)
-        stitch=(i==web)&(y>323)&(((abs(dx-10)<1.1)&(z%6<4))|((dx<10)&(abs(z-107)<2)))
-        light+=stitch*58
-        light+=((i==canvas)&(y>380)&(abs(z+40)<1.15)&(x%6<4))*40
-        light+=((i==canvas)&(y>346)&(abs(z-68)<1.15)&(x%6<4))*38
-    if (i==knit).any():
-        light+=np.exp(-((z-510)/42)**2)*7
-        damp=np.exp(-(x/62)**2-((z-340)/49)**2)*(y<-160)
-        light-=damp*12
-        rough-=damp*16
-        light+=(grain>2.1)*12
-        light+=((abs(abs(x)-3)<1.2)&(z>563)&(y%6<4))*24
     lens=i==glass
-    scuff=(abs(z+.36*x+.0007*x*x-430)<.21)&(x>85)&(x<116)
-    light[lens]=(f*.55+edge*(12+grain*6)+grain*.5+scuff*16)[lens]
-    rough[lens]=np.clip((23+edge*11+grain+scuff*10)[lens],14,38)
+    metal=i==steel
+    relief=np.select([lens,metal,i==foam,cloth,i==rubber],[0,1,10,6,3],2)
+    rough=np.select([lens,metal,i==foam,cloth,i==rubber,i==hide],
+                    [22,96,226,210,183,164],139)+grain*relief*.65
+    nx*=relief
+    ny*=relief
+    light=grain*relief*.29
+
+    # Basket weave, ribbed elastic and small linked knit loops.
+    u=x+.81*y
+    v=z+.36*y
+    warp=np.sin(u*2.15)
+    weft=np.sin(v*2.04)
+    weave=np.select([i==knit,i==elastic,i==web],
+                    [np.sin(2.6*u+1.35*abs(weft)),np.sin(z*2.8),warp],warp*weft)
+    light+=cloth*(np.where(i==canvas,4,2)*weave-4*np.exp(-d/1.7))
+    nx+=cloth*weave*8
+    ny+=cloth*weft*6
+    dx=abs(abs(x)-119)
+    stitch=(i==web)&(y>323)&(((abs(dx-10)<1.1)&(z%6<4))|((dx<10)&(abs(z-107)<2)))
+    stitch|=(i==canvas)&(x%6<4)&(((y>380)&(abs(z+40)<1.15))|((y>346)&(abs(z-68)<1.15)))
+    stitch|=(i==knit)&(abs(abs(x)-3)<1.2)&(z>563)&(y%6<4)
+    light[stitch]+=np.where(i[stitch]==knit,10,28)
+    ny[stitch]-=14
     rgb+=light[:,None]
-    wave=a(u*2.7+a(v*2.2))+a(v*2.6+u*.44)
-    weave=np.where(i==knit,a(u*3+1.4*abs(a(v*1.9))),wave)
-    if (i==canvas).any():
-        # Break up undersampled twill on the larger canvas panels.
-        weave=.20*wave+.54*rng.normal(size=len(x))
-    n=np.where(lens,.45,np.where(cloth,13,4))
-    nx=n*(weave+.35*grain)
-    ny=n*((.19 if (i==canvas).any() else 1)*a(v*3.1+u*.3)+rng.normal(size=len(x))*.44)
-    return np.c_[rgb,128+nx,128+ny,128+np.sqrt(127**2-nx**2-ny**2),rough,255.*metal]
+    return np.c_[rgb,128+nx,128+ny,128+np.sqrt(127**2-nx**2-ny**2),rough,215.*metal]
 
 base_dummy=g.dummy
 
@@ -270,8 +256,15 @@ def build(root):
     g.previews(root,obs,*views)
     table=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{item}/build_{item}.py'
-    note=f'Set Head_Lens AlphaMode to Transparency (alpha {h.alpha}).' if h.alpha else ''
-    (root/'README.md').write_text(f'# {title}\n\nRebuild from repository root in PowerShell. {note}\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
+    note=f' Set Head_Lens AlphaMode to Transparency (alpha {h.alpha}).' if h.alpha else ''
+    surface={
+        'daypack':'Ranger green woven canvas with dark webbing, stitched strap edges and matte buckles',
+        'headset_relay':'Matte black polymer cups, rubber cushions and dark steel hardware',
+        'face_balaclava_bk':'Black knit with a flat stitched crown seam',
+        'eyes_shade2':'Polished smoke lens with a matte black half-frame',
+        'eyes_gale':'Polished smoke lens, black rubber frame and ribbed elastic strap',
+    }[item]
+    (root/'README.md').write_text(f'# {title}\n\n{surface}.{note}\n\nRebuild from repository root in PowerShell.\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
     (root/'CHECKS.md').write_text(f"""# {title}
 - [x] {len(tris)}/{len(obs)} rig entries from FBX geometry, exact R15 prefixes and identity transforms.
 - [x] {sum(len(o.data.vertices) for o in obs)} vertices verified. Front from Roblox -Z, left at -X (viewer right).

@@ -1,6 +1,8 @@
 # Strake Ventline
 
-Class 1, Head attachment.  Base colour #181818. From the repository root in PowerShell
+Class 1, Head attachment.  Base colour #181818. Fine matte ABS with low black rails.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_ventline/build_helmet_ventline.py

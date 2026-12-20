@@ -7,4 +7,3 @@
 - [x] UV range 0.001883-0.998117, 0 overlaps across 2450 triangles. Four 1024 square maps for 2/2 meshes.
 - [x] 0 logos, trademark or named camouflage markings.
 - [x] 4 grey R15 views (three-quarter, front, back, left) and 1 isolated close-up. Unarmored equipment.
-

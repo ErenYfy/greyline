@@ -1,6 +1,8 @@
 # Cairnfield Trench-5
 
-Class 5 carrier, base dye #464E38. Front and back panels 504 mm (90.0% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+Class 5 carrier. Front and back panels 504 mm (90.0% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+
+Woodland camouflage (#464E38 base) on new 500D Cordura nylon. The four 1024 x 1024 PBR maps capture the fine weave, ribbed webbing, loop pile and straight stitch rows. Hardware uses matte black polymer and satin steel finishes where fitted.
 
 Rebuild from the repository root in PowerShell.
 

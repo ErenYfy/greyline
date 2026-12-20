@@ -1,6 +1,8 @@
 # Grimwald Anvil
 
-Class 6, Head attachment.  Base colour #262724. From the repository root in PowerShell
+Class 6, Head attachment.  Base colour #262724. Matte textured dome and steel-grey coated faceplate.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_anvil/build_helmet_anvil.py

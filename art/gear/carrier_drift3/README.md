@@ -1,6 +1,8 @@
 # Lumivane Drift-3
 
-Class 3 carrier, base dye #626462. Front and back panels 488 mm (87.1% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+Class 3 carrier. Front and back panels 488 mm (87.1% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+
+Wolf Grey (#626462 base) on new 500D Cordura nylon. The four 1024 x 1024 PBR maps capture the fine weave, ribbed webbing, loop pile and straight stitch rows. Hardware uses matte black polymer and satin steel finishes where fitted.
 
 Rebuild from the repository root in PowerShell.
 

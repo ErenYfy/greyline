@@ -1,6 +1,8 @@
 # Tolvane Relay
 
-Rebuild from repository root in PowerShell. 
+Matte black polymer cups, rubber cushions and dark steel hardware.
+
+Rebuild from repository root in PowerShell.
 
 ~~~powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/headset_relay/build_headset_relay.py

@@ -231,17 +231,31 @@ def finish(x,y,z,d,idx,pal):
             along=np.where(dist<near,t,along)
             near=np.minimum(near,dist)
         if bound:m[ok]=np.where(near<9,TAPE,mat)
-        line=abs(near-(6 if bound else 4))
-        stitch[ok]=np.where(line<1.15,np.where(along%6<4,35,-22),np.where(line<2.6,-16,0))
-    tone=np.array([1,.76,.83,.57,.29,.39,.91,.46,1.14])[m]
+        # Thread sits in a shallow seam, following the nearest cut edge.
+        line=near-(6 if bound else 3.5)
+        thread=np.exp(-(line/1.25)**2)*(.56+.44*np.cos(along*np.pi/3))
+        if mat not in (BLACK,SNAP,GRIP):
+            stitch[ok]=39*thread-12*np.exp(-(line/2.35)**2)
+
+    # Millimetre coordinates keep the yarn direction continuous across UV cuts.
+    u=x+.61*y
+    v=z+.73*y
+    warp=sin(1.37*u+.5*grain)
+    weft=sin(1.37*v-.5*grain)
+    basket=warp*weft
+    rib=sin(1.45*u+.6*grain)
+    grain=np.clip(grain,-2,2)
+    tone=np.array([1,.83,.92,.72,1,1,.95,.56,1.12])[m]
     rgb=tone[:,None]*pal
-    mott=sin(.047*x+.021*z+sin(y*.06))+sin(.075*z+sin(x*.085))+sin(.13*x-.12*z+sin(.18*z))
-    grit=grain+sin(x*1.7+z*2.7)
-    edge=np.exp(-d/2.5)
-    dirt=np.clip((-z-128+17*mott+7*grain)/89,0,1)*np.clip(.42+.33*mott,0,1)
-    wear=4*mott+4*grit+edge*(16+5*grain)+stitch+np.clip((z-90)/13,0,14)-dirt*28
-    wear-=np.where((m==GRIP)|(m==BLACK),9,0)
-    wear+=np.where(m==WEB,5*sin(x*1.3),0)
+    rgb[m==BLACK]=[26,27,28]
+    rgb[m==SNAP]=[70,72,73]
+    # Woven tape, loop pile, moulded hardware and elastic have distinct relief.
+    web=(m==WEB)|(m==TAPE)
+    pile=m==LOOP
+    hard=(m==BLACK)|(m==SNAP)
+    relief=np.select([hard,pile,web,m==GRIP],
+                     [.35*grain,3*grain,3*rib+weft,1.5*weft],3*basket+2*grain)
+    rgb+=(relief+stitch)[:,None]*np.clip(rgb/75,.45,1)
     if pi4:
         # Compact woven VARROW tag.
         glyphs=np.array([[17,17,17,17,10,10,4],[14,17,17,31,17,17,17],
@@ -251,11 +265,22 @@ def finish(x,y,z,d,idx,pal):
         mask=(m==GRIP)&(y<0)&(col>=0)&(col<36)&(row>=0)&(row<7)&(col%6<5)
         bits=glyphs[np.array([0,1,2,2,3,4])[np.clip(col//6,0,5)],row%7]
         rgb[mask&((bits>>(4-col%6).clip(0))%2==1)]=[173,167,139]
-    rgb+=wear[:,None]+dirt[:,None]*[13,3,-4]
-    hard=(m==BLACK)|(m==SNAP)
-    amp=np.where(hard,2,np.where(m==LOOP,16,9))
-    return np.c_[rgb,128+amp*grit,128+amp*(sin(z*2-x)+rng.normal(size=len(x)))+stitch*.5,
-                 np.full(len(x),253),np.where(hard,151,np.clip(209+grain*8+18*(m==LOOP),192,229)),255*(m==SNAP)]
+    nx=np.select([hard,pile,web],[grain,10*grain,10*rib],9*warp*weft)
+    ny=np.select([hard,pile,web],[weft,10*np.clip(rng.normal(size=len(x)),-2,2),4*weft],
+                 9*np.cos(1.37*u+.5*grain)*np.cos(1.37*v-.5*grain))
+    ny+=stitch*.45
+    nz=128+np.sqrt(127**2-nx**2-ny**2)
+    rough=np.array([205,193,188,231,148,114,213,201,184])[m]+relief
+    return np.c_[rgb,128+nx,128+ny,nz,rough,255*(m==SNAP)]
+
+def texture_note(pal):
+    code=bytes(pal).hex().upper()
+    dye={'60644A':'Ranger Green','766248':'Coyote Brown','2C3240':'Navy',
+         'A08C68':'Tan','262724':'Charcoal black','626462':'Wolf Grey',
+         '181818':'Black','545A3E':'OD Green','464E38':'Woodland camouflage'}[code]
+    return (f'{dye} (#{code} base) on new 500D Cordura nylon. The four 1024 x 1024 PBR maps '
+            'capture the fine weave, ribbed webbing, loop pile and straight stitch rows. '
+            'Hardware uses matte black polymer and satin steel finishes where fitted.')
 
 def output(title,grade,budget,pal,baker=finish,cap=False):
     obs=[]
@@ -317,7 +342,7 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
     g.previews(root,obs,*views)
     table=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{root.name}/build_{root.name}.py'
-    (root/'README.md').write_text(f'# {title}\n\nClass {grade}. {coverage} Rebuild from repository root in PowerShell.\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
+    (root/'README.md').write_text(f'# {title}\n\nClass {grade}. {coverage}\n\n{texture_note(pal) if not cap else ""}\n\nRebuild from repository root in PowerShell.\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
     (root/'CHECKS.md').write_text(f"""# {title}
 - [x] FBX readback matched {len(obs)}/{len(obs)} rig meshes and R15 prefixes, identity transforms.
 - [x] {sum(len(o.data.vertices) for o in obs)} vertices verified. Front preview from Roblox -Z, left at -X (viewer right).
@@ -325,7 +350,7 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
 - [x] Layer centres in metres {', '.join(offsets) or 'N/A (Head only)'}.
 - [x] {total} triangles in {budget[0]}-{budget[1]}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
 - [x] One UV set, range {uv.min():.6f} to {uv.max():.6f}, 0 overlaps by separating axes. Four 1024 square maps shared by {len(obs)} PBR entries.
-- [x] 0 external markings or named prints.
+- [x] {"Only the fictional VARROW woven tag is present. No external branding." if root.name=="armor_pi4" else "0 external markings or named prints."}
 - [x] Five views (grey dummy 3/4, front, back, left and isolated finish). Class {grade} {title}. {coverage}
 """)
 

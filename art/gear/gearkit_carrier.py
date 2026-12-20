@@ -232,23 +232,6 @@ def build(file,grade):
 def finish(x,y,z,d,idx,pal):
     out=a.finish(x,y,z,d,idx,pal)
     m=np.array(list(range(9))+[p[0] for p in a.patterns])[idx.astype(int)]
-    hard=(m==BLACK)|(m==SNAP)
-    grain=np.random.default_rng(170+C).normal(size=len(x))
-    u=x+.46*y
-    v=z+.71*y
-    wave=np.sin
-    folds=wave(.16*v+.032*u+wave(.061*u)+.37*wave(.21*u))
-    warp=wave(1.63*u+2.31*v+.3*folds)
-    rib=wave(1.5*u)
-    dust=np.clip(.43+.25*wave(.061*u+wave(.1*v))+.22*wave(.097*v+.034*u)+grain*.12,0,1)
-    stain=np.clip((-z-148+28*folds)/62,0,1)*dust
-    fade=np.clip((z-126)/105,0,1)+np.exp(-d/4)*dust
-    tint=np.where(m==WEB,4*rib,3*warp)+folds*3+fade*6
-    tint-=np.where((m==WEB)&(y<-230),dust*13,0)
-    out[:,:3]+=tint[:,None]+stain[:,None]*[24,15,7]
-    out[:,3]+=np.where(hard,0,warp*7)
-    out[:,4]+=np.where(hard,0,folds*6+rib*5)
-    out[hard,:3]=np.array([24,25,24])+((m[hard]==SNAP)*32+grain[hard]*3+np.exp(-d[hard]/1.8)*dust[hard]*38)[:,None]
     if C==2:out[(y>190)&(m==THREAD)&(z>46)&(z<107),:3]+=111
     return out
 
@@ -304,7 +287,7 @@ def output(obs,counts,title,color,lo,hi,baker=finish,armor=False):
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{root.name}/build_{root.name}.py'
     (root/'README.md').write_text(f"""# {title}
 
-Class {C} {"soft vest" if armor else "carrier"}, base dye #{color}. {fit}\n\nRebuild from the repository root in PowerShell.
+Class {C} {"soft vest" if armor else "carrier"}. {fit}\n\n{a.texture_note(bytes.fromhex(color))}\n\nRebuild from the repository root in PowerShell.
 
 ~~~powershell
 {cmd}
@@ -437,9 +420,6 @@ def field_finish(x,y,z,d,idx,pal):
         c=np.select([brush(3)>1.48,brush(6)>.87,brush(1)>.55],[3,2,1],0)
         printmask=np.isin(m,[CLOTH,PAD,WEB])
         out[printmask,:3]+=np.array([[0,0,0],[39,39,20],[25,-7,-9],[-43,-48,-32]])[c[printmask]]
-    elif pal==[24]*3:
-        cloth=~np.isin(m,[BLACK,SNAP])
-        out[cloth,:3]=np.maximum(9,12+out[cloth,:3]*.71)
     return out
 
 def deliver(title,color,lo,hi,baker,armor=False):

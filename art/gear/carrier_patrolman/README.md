@@ -1,6 +1,8 @@
 # Strake Patrolman
 
-Class 2 carrier, base dye #2C3240. Front and back panels 492 mm (87.9% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+Class 2 carrier. Front and back panels 492 mm (87.9% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+
+Navy (#2C3240 base) on new 500D Cordura nylon. The four 1024 x 1024 PBR maps capture the fine weave, ribbed webbing, loop pile and straight stitch rows. Hardware uses matte black polymer and satin steel finishes where fitted.
 
 Rebuild from the repository root in PowerShell.
 

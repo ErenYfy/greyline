@@ -1,6 +1,8 @@
 # Eldmark Ridge-6
 
-Class 5, Head attachment.  Base colour #545A3E. From the repository root in PowerShell
+Class 5, Head attachment.  Base colour #545A3E. 500D Cordura cover with stitched binding and olive scrim.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_ridge6/build_helmet_ridge6.py

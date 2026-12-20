@@ -57,8 +57,8 @@ def cotton(x,y,z,d,idx,pal):
     def waves(a,b):
         return np.sin(a+np.sin(b*1.6))+.6*np.cos(1.7*b+a)+.32*np.sin(3*b-1.6*a)+.17*np.sin(6*b+3*a)
     u=x+.57*y+41*idx+9*np.sin(z/14+x/29)
-    v=z+.74*y+.05*x+6*np.sin(x/17-y/26)
-    fleck=waves(u/6,v/3)*.21+noise*.055
+    v=z-.86*y+.12*x+6*np.sin(x/17-y/26)
+    fleck=waves(u/10,v/8)*.12
     field=waves(u/47,v/26)+fleck
     brown=waves(v/33,-u/52)+fleck
     rgb=np.array([[70.,78,56],[114,119,77],[86,65,44],[31,34,26]])[np.select([field<-.97,brown>.74,field>.23],[3,2,1],0)]
@@ -83,10 +83,15 @@ def cotton(x,y,z,d,idx,pal):
     q=np.where((idx==6)&(peak<42),abs(peak%9-5),q)
     q=np.where((idx==2)&(abs(x)>209),np.minimum(seam(z+y),seam(z-y)),q)
     q=np.minimum(q,np.where((idx==1)&(z<150),np.minimum(abs(z-124),abs(z-112)),100))
-    rgb+=((q<1.55)*np.where((x+y*.6+z*.7)%6<4,43,-45)-32*np.exp(-q/3)+
-          4*noise+6*waves(x/17,v/14)+np.clip((z-149)*.25,-13,16)+16*np.exp(-d/3))[:,None]
-    return np.c_[rgb,128+9*noise+32*np.sin(q)*np.exp(-q/3),128+11*np.sin(x*2+v)+25*np.exp(-q/2),np.full(len(x),252),
-                 np.where(idx==4,138,np.clip(214+noise*8,192,229)),255*(idx==4)]
+    seam_depth=np.exp(-q/2)
+    stitch=(q<1.4)&((x+y*.6+z*.7)%6<4)
+    cloth=idx!=4
+    weave=np.sin(x*2+y*1.3)*np.sin(z*2-y*1.6)
+    rgb+=(cloth*(2*noise+4*weave+32*stitch-14*seam_depth))[:,None]
+    nx=cloth*(6*noise+13*np.sin(q)*seam_depth)
+    ny=cloth*(8*weave+6*rng.normal(size=len(x))-14*stitch)
+    return np.c_[rgb,128+nx,128+ny,128+np.sqrt(127**2-nx**2-ny**2),
+                 np.where(cloth,214+noise*4,111),215*(idx==4)]
 
 def rounded(t,level=0):
     gap=np.maximum(t.min(1),-t.max(1))-.168
@@ -101,4 +106,10 @@ def rounded(t,level=0):
 
 kit.output('Hollowmere Fieldcap',1,(1000,2000),None,cotton,rounded)
 
-
+root=Path(__file__).parent
+readme=root/'README.md'
+description='Woodland print on woven cotton with diamond quilting, stitched peak and woven rear label.'
+header,body=readme.read_text().split('Rebuild from repository root',1)
+readme.write_text(header.rstrip()+' '+description+'\n\nRebuild from repository root'+body)
+checks=root/'CHECKS.md'
+checks.write_text(checks.read_text().rstrip()+'\n')

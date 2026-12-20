@@ -1,6 +1,8 @@
 # Riot bump helmet
 
-Class 2, Head attachment. Base colour #60644A. From the repository root in PowerShell
+Class 2, Head attachment.  Base colour #60644A. Ranger green cotton nylon with mesh vents and stitched peak.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_cap/build_helmet_cap.py

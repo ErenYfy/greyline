@@ -1,6 +1,8 @@
 # Strake Halo with visor
 
-Class 1, Head attachment. Set Head_Visor SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.25, opaque hardware. Base colour #626462. From the repository root in PowerShell
+Class 1, Head attachment. Set Head_Visor SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.25, opaque hardware. Base colour #626462. Fine matte ABS with low black rails, clear polycarbonate.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_halo_visor/build_helmet_halo_visor.py

@@ -1,6 +1,8 @@
 # Varrow HC-4
 
-Class 3, Head attachment. Set Head_Shield SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.55, opaque hardware. Base colour #262724. From the repository root in PowerShell
+Class 3, Head attachment. Set Head_Shield SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.55, opaque hardware. Base colour #262724. Fine matte textured paint with woven harness and dark hardware, smoked glazing.
+
+From the repository root in PowerShell
 
 ```powershell
 & "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/helmet_hc4_shield/build_helmet_hc4_shield.py
