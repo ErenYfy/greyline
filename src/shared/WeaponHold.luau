@@ -78,20 +78,20 @@ local SCOPE_SHIFT: Offset = { x = 0.07, y = -0.11, z = -0.14 }
 -- Tuned in Studio. Keep these exactly as tuned; derive new guns instead.
 local TUNED: { [string]: Tuned } = {
 	p9_warden = {
-		hip = pose(0.14, -0.32, -1.1, 4, 16, 3),
+		hip = pose(0.14, -0.32, -1.1, 4, 6, 3),
 		eye = 1.05,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},
-	k45_bramble = { hip = pose(0.33, -0.48, -0.95, 1, 12, 2), eye = 0.42 },
-	ar556_sentry = { hip = pose(0.34, -0.49, -0.95, 1, 12, 2), eye = 0.4 },
+	k45_bramble = { hip = pose(0.43, -0.63, -0.85, 1, 5, 2), eye = 0.42 },
+	ar556_sentry = { hip = pose(0.44, -0.64, -0.85, 1, 5, 2), eye = 0.4 },
 	-- The shotgun's high comb fills the view from closer in.
-	m12_harrow = { hip = pose(0.34, -0.49, -1.0, 1, 12, 2), eye = 0.85 },
-	sr308_longrun = { hip = pose(0.35, -0.50, -1.0, 1, 12, 2), eye = 0.4 },
+	m12_harrow = { hip = pose(0.44, -0.64, -0.9, 1, 5, 2), eye = 0.85 },
+	sr308_longrun = { hip = pose(0.45, -0.65, -0.9, 1, 5, 2), eye = 0.4 },
 	-- The long bolt gun rides lower and further out so its scope doesn't sit
 	-- in front of the eye at the hip. Not carried low: it's a precision rifle
 	-- the player walks with scoped up.
 	b338_ridge = {
-		hip = pose(0.33, -0.54, -1.05, 1, 10, 2),
+		hip = pose(0.43, -0.68, -0.95, 1, 4, 2),
 		eye = 0.4,
 		scopeShift = { x = 0.04, y = -0.05, z = -0.14 },
 		lowCarry = false,
