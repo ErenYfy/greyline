@@ -1,0 +1,20 @@
+{
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/rig_fieldman_BaseColor.png",
+    "Normal": "textures_pbr/rig_fieldman_Normal.png",
+    "Roughness": "textures_pbr/rig_fieldman_Roughness.png",
+    "Metalness": "textures_pbr/rig_fieldman_Metalness.png"
+  },
+  "LowerTorso_Belt": {
+    "BaseColor": "textures_pbr/rig_fieldman_BaseColor.png",
+    "Normal": "textures_pbr/rig_fieldman_Normal.png",
+    "Roughness": "textures_pbr/rig_fieldman_Roughness.png",
+    "Metalness": "textures_pbr/rig_fieldman_Metalness.png"
+  },
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/rig_fieldman_BaseColor.png",
+    "Normal": "textures_pbr/rig_fieldman_Normal.png",
+    "Roughness": "textures_pbr/rig_fieldman_Roughness.png",
+    "Metalness": "textures_pbr/rig_fieldman_Metalness.png"
+  }
+}

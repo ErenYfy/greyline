@@ -1,0 +1,14 @@
+{
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/rig_minnow_BaseColor.png",
+    "Normal": "textures_pbr/rig_minnow_Normal.png",
+    "Roughness": "textures_pbr/rig_minnow_Roughness.png",
+    "Metalness": "textures_pbr/rig_minnow_Metalness.png"
+  },
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/rig_minnow_BaseColor.png",
+    "Normal": "textures_pbr/rig_minnow_Normal.png",
+    "Roughness": "textures_pbr/rig_minnow_Roughness.png",
+    "Metalness": "textures_pbr/rig_minnow_Metalness.png"
+  }
+}

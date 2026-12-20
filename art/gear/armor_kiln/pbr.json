@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/armor_kiln_BaseColor.png",
+    "Normal": "textures_pbr/armor_kiln_Normal.png",
+    "Roughness": "textures_pbr/armor_kiln_Roughness.png",
+    "Metalness": "textures_pbr/armor_kiln_Metalness.png"
+  },
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/armor_kiln_BaseColor.png",
+    "Normal": "textures_pbr/armor_kiln_Normal.png",
+    "Roughness": "textures_pbr/armor_kiln_Roughness.png",
+    "Metalness": "textures_pbr/armor_kiln_Metalness.png"
+  },
+  "UpperTorso_Back": {
+    "BaseColor": "textures_pbr/armor_kiln_BaseColor.png",
+    "Normal": "textures_pbr/armor_kiln_Normal.png",
+    "Roughness": "textures_pbr/armor_kiln_Roughness.png",
+    "Metalness": "textures_pbr/armor_kiln_Metalness.png"
+  },
+  "LowerTorso_Flap": {
+    "BaseColor": "textures_pbr/armor_kiln_BaseColor.png",
+    "Normal": "textures_pbr/armor_kiln_Normal.png",
+    "Roughness": "textures_pbr/armor_kiln_Roughness.png",
+    "Metalness": "textures_pbr/armor_kiln_Metalness.png"
+  }
+}

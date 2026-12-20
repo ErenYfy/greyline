@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/armor_gatekeeper_BaseColor.png",
+    "Normal": "textures_pbr/armor_gatekeeper_Normal.png",
+    "Roughness": "textures_pbr/armor_gatekeeper_Roughness.png",
+    "Metalness": "textures_pbr/armor_gatekeeper_Metalness.png"
+  },
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/armor_gatekeeper_BaseColor.png",
+    "Normal": "textures_pbr/armor_gatekeeper_Normal.png",
+    "Roughness": "textures_pbr/armor_gatekeeper_Roughness.png",
+    "Metalness": "textures_pbr/armor_gatekeeper_Metalness.png"
+  },
+  "LowerTorso_Flap": {
+    "BaseColor": "textures_pbr/armor_gatekeeper_BaseColor.png",
+    "Normal": "textures_pbr/armor_gatekeeper_Normal.png",
+    "Roughness": "textures_pbr/armor_gatekeeper_Roughness.png",
+    "Metalness": "textures_pbr/armor_gatekeeper_Metalness.png"
+  },
+  "UpperTorso_Back": {
+    "BaseColor": "textures_pbr/armor_gatekeeper_BaseColor.png",
+    "Normal": "textures_pbr/armor_gatekeeper_Normal.png",
+    "Roughness": "textures_pbr/armor_gatekeeper_Roughness.png",
+    "Metalness": "textures_pbr/armor_gatekeeper_Metalness.png"
+  }
+}

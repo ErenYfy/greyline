@@ -1,0 +1,14 @@
+{
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/rig_strap_BaseColor.png",
+    "Normal": "textures_pbr/rig_strap_Normal.png",
+    "Roughness": "textures_pbr/rig_strap_Roughness.png",
+    "Metalness": "textures_pbr/rig_strap_Metalness.png"
+  },
+  "UpperTorso_Front": {
+    "BaseColor": "textures_pbr/rig_strap_BaseColor.png",
+    "Normal": "textures_pbr/rig_strap_Normal.png",
+    "Roughness": "textures_pbr/rig_strap_Roughness.png",
+    "Metalness": "textures_pbr/rig_strap_Metalness.png"
+  }
+}

@@ -277,7 +277,9 @@ def texture_note(pal):
     code=bytes(pal).hex().upper()
     dye={'60644A':'Ranger Green','766248':'Coyote Brown','2C3240':'Navy',
          'A08C68':'Tan','262724':'Charcoal black','626462':'Wolf Grey',
-         '181818':'Black','545A3E':'OD Green','464E38':'Woodland camouflage'}[code]
+         '181818':'Black','545A3E':'OD Green','968464':'Sand','464E38':'Woodland camouflage'}[code]
+    if root.name=='armor_undercover':
+        return 'Black (#181818) stretch knit with flat bound seams and ribbed elastic. Four 1024 x 1024 PBR maps.'
     return (f'{dye} (#{code} base) on new 500D Cordura nylon. The four 1024 x 1024 PBR maps '
             'capture the fine weave, ribbed webbing, loop pile and straight stitch rows. '
             'Hardware uses matte black polymer and satin steel finishes where fitted.')
@@ -337,12 +339,22 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
         widths=[np.ptp(tris['UpperTorso_'+face][:,:,0])*1000 for face in ('Front','Back')]
         assert np.isclose(*widths)
         coverage=f'Front and back panels {widths[0]:.0f} mm ({widths[0]/560:.1%} of torso). Side closures return to the arm seam on each face, open under the arms for clearance.'
-        assert depth/.28<=(.45 if rig else {2:.16,4:.24,5:.28}[grade])
-        if root.name in ('vest_soft','vest_plate','armor_pi4','armor_beat2','carrier_patrolman'):
+        assert depth/.28<=(.45 if rig else {1:.12,2:.16,3:.20,4:.24,5:.28}[grade])
+        if root.name in ('vest_soft','vest_plate','armor_pi4','armor_beat2','carrier_patrolman',
+                         'armor_undercover','armor_featherline','armor_flak9','armor_gatekeeper','armor_kiln'):
             assert 481.59<=widths[0]<=504.01 and np.isclose(limit,.296)
+            if root.name.startswith('armor_') and root.name not in ('armor_pi4','armor_beat2'):
+                for name,t in tris.items():
+                    if name.startswith('UpperTorso'):
+                        assert t[:,:,1].min()>=-.224
+                    else:
+                        assert t[:,:,1].min()>=-.056
+                    assert abs(t[:,:,2]).max()<=.14+.28*{1:.12,3:.20,5:.28}[grade]
             if rig:
                 coverage+=' Soft panel depth 0.153 studs before cargo and radio.'
         views=((0,0,.002),1.37 if grade==5 else 1.16,((0,0,-.026),1.43 if grade==5 else .829,(.42,-1,.26)))
+        if root.name=='armor_kiln':
+            views=((0,0,.002),1.16,((0,0,-.026),.87,(.48,-1,.29)))
         fit=f'torso |X| below 0.6 at most {limit/.28:.3f} studs, depth {depth/.28:.3f} studs'
     g.previews(root,obs,*views)
     table=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
@@ -375,9 +387,9 @@ def build(file,title,grade,budget):
     output(title,grade,budget,[118,98,72] if heavy else [96,100,74])
 
 
-def saddle(x,w,t,low,inner=165.3):
+def saddle(x,w,t,low,inner=165.3,role='Harness'):
     """Bound shoulder pad with quarter-round turns outside the uniform."""
-    part('UpperTorso_Harness')
+    part('UpperTorso_'+role)
     top=inner+84
     for sign in sides:
         rows=[]
