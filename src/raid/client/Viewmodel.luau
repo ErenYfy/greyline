@@ -148,35 +148,80 @@ local POLE_R = Vector3.new(0.5, -1, 0.3)
 local POLE_L = Vector3.new(-0.7, -1, 0.1)
 local PISTOL_POLE_R = Vector3.new(1, -0.6, -0.2)
 local PISTOL_POLE_L = Vector3.new(-0.3, -1, 0.2)
+-- Which way each forearm's top face turns (camera space); zero = it follows
+-- the upper arm's twist.
+local ARM_UP_R = Vector3.zero
+local ARM_UP_L = Vector3.zero
+local ADS_ARM_UP_L = Vector3.zero
+local PISTOL_ARM_UP_R = Vector3.new(0, 0.4, 1)
+local PISTOL_ARM_UP_L = Vector3.new(0, 0.4, 1)
+
+-- Aiming: gun parts whose middle is nearer the eye than this are hidden (the
+-- stock end would otherwise lie across the bottom of the view); 0 = off.
+local ADS_CLIP = 0
 
 -- Studio hold tuning (HoldTune): the numbers above can be replaced while a
 -- play test runs; they are read again whenever a viewmodel is built.
+local DEFAULT = {
+	SHOULDER_R = SHOULDER_R,
+	SHOULDER_L = SHOULDER_L,
+	ADS_SHOULDER_L = ADS_SHOULDER_L,
+	ADS_SHOULDER_R = ADS_SHOULDER_R,
+	ADS_HAND_ON_HANDGUARD = ADS_HAND_ON_HANDGUARD,
+	PISTOL_SHOULDER_R = PISTOL_SHOULDER_R,
+	PISTOL_SHOULDER_L = PISTOL_SHOULDER_L,
+	UPPER = UPPER,
+	LOWER = LOWER,
+	HAND = HAND,
+	ARM_W = ARM_W,
+	HAND_ON_GRIP = HAND_ON_GRIP,
+	HAND_ON_HANDGUARD = HAND_ON_HANDGUARD,
+	PISTOL_REST = PISTOL_REST,
+	PISTOL_HAND_ON_GRIP = PISTOL_HAND_ON_GRIP,
+	HAND_ON_FIRING_HAND = HAND_ON_FIRING_HAND,
+	POLE_R = POLE_R,
+	POLE_L = POLE_L,
+	PISTOL_POLE_R = PISTOL_POLE_R,
+	PISTOL_POLE_L = PISTOL_POLE_L,
+	ARM_UP_R = ARM_UP_R,
+	ARM_UP_L = ARM_UP_L,
+	ADS_ARM_UP_L = ADS_ARM_UP_L,
+	PISTOL_ARM_UP_R = PISTOL_ARM_UP_R,
+	PISTOL_ARM_UP_L = PISTOL_ARM_UP_L,
+	ADS_CLIP = ADS_CLIP,
+}
 local tunedVersion = 0
 local function retune()
 	if not HoldTune.enabled or HoldTune.version == tunedVersion then
 		return
 	end
 	tunedVersion = HoldTune.version
-	SHOULDER_R = HoldTune.vector("SHOULDER_R", SHOULDER_R)
-	SHOULDER_L = HoldTune.vector("SHOULDER_L", SHOULDER_L)
-	ADS_SHOULDER_L = HoldTune.vector("ADS_SHOULDER_L", ADS_SHOULDER_L)
-	ADS_SHOULDER_R = HoldTune.vector("ADS_SHOULDER_R", ADS_SHOULDER_R)
-	ADS_HAND_ON_HANDGUARD = HoldTune.vector("ADS_HAND_ON_HANDGUARD", ADS_HAND_ON_HANDGUARD)
-	PISTOL_SHOULDER_R = HoldTune.vector("PISTOL_SHOULDER_R", PISTOL_SHOULDER_R)
-	PISTOL_SHOULDER_L = HoldTune.vector("PISTOL_SHOULDER_L", PISTOL_SHOULDER_L)
-	UPPER = HoldTune.number("UPPER", UPPER)
-	LOWER = HoldTune.number("LOWER", LOWER)
-	HAND = HoldTune.number("HAND", HAND)
-	ARM_W = HoldTune.number("ARM_W", ARM_W)
-	HAND_ON_GRIP = HoldTune.vector("HAND_ON_GRIP", HAND_ON_GRIP)
-	HAND_ON_HANDGUARD = HoldTune.vector("HAND_ON_HANDGUARD", HAND_ON_HANDGUARD)
-	PISTOL_REST = HoldTune.vector("PISTOL_REST", PISTOL_REST)
-	PISTOL_HAND_ON_GRIP = HoldTune.vector("PISTOL_HAND_ON_GRIP", PISTOL_HAND_ON_GRIP)
-	HAND_ON_FIRING_HAND = HoldTune.vector("HAND_ON_FIRING_HAND", HAND_ON_FIRING_HAND)
-	POLE_R = HoldTune.vector("POLE_R", POLE_R)
-	POLE_L = HoldTune.vector("POLE_L", POLE_L)
-	PISTOL_POLE_R = HoldTune.vector("PISTOL_POLE_R", PISTOL_POLE_R)
-	PISTOL_POLE_L = HoldTune.vector("PISTOL_POLE_L", PISTOL_POLE_L)
+	SHOULDER_R = HoldTune.vector("SHOULDER_R", DEFAULT.SHOULDER_R)
+	SHOULDER_L = HoldTune.vector("SHOULDER_L", DEFAULT.SHOULDER_L)
+	ADS_SHOULDER_L = HoldTune.vector("ADS_SHOULDER_L", DEFAULT.ADS_SHOULDER_L)
+	ADS_SHOULDER_R = HoldTune.vector("ADS_SHOULDER_R", DEFAULT.ADS_SHOULDER_R)
+	ADS_HAND_ON_HANDGUARD = HoldTune.vector("ADS_HAND_ON_HANDGUARD", DEFAULT.ADS_HAND_ON_HANDGUARD)
+	PISTOL_SHOULDER_R = HoldTune.vector("PISTOL_SHOULDER_R", DEFAULT.PISTOL_SHOULDER_R)
+	PISTOL_SHOULDER_L = HoldTune.vector("PISTOL_SHOULDER_L", DEFAULT.PISTOL_SHOULDER_L)
+	UPPER = HoldTune.number("UPPER", DEFAULT.UPPER)
+	LOWER = HoldTune.number("LOWER", DEFAULT.LOWER)
+	HAND = HoldTune.number("HAND", DEFAULT.HAND)
+	ARM_W = HoldTune.number("ARM_W", DEFAULT.ARM_W)
+	HAND_ON_GRIP = HoldTune.vector("HAND_ON_GRIP", DEFAULT.HAND_ON_GRIP)
+	HAND_ON_HANDGUARD = HoldTune.vector("HAND_ON_HANDGUARD", DEFAULT.HAND_ON_HANDGUARD)
+	PISTOL_REST = HoldTune.vector("PISTOL_REST", DEFAULT.PISTOL_REST)
+	PISTOL_HAND_ON_GRIP = HoldTune.vector("PISTOL_HAND_ON_GRIP", DEFAULT.PISTOL_HAND_ON_GRIP)
+	HAND_ON_FIRING_HAND = HoldTune.vector("HAND_ON_FIRING_HAND", DEFAULT.HAND_ON_FIRING_HAND)
+	POLE_R = HoldTune.vector("POLE_R", DEFAULT.POLE_R)
+	POLE_L = HoldTune.vector("POLE_L", DEFAULT.POLE_L)
+	PISTOL_POLE_R = HoldTune.vector("PISTOL_POLE_R", DEFAULT.PISTOL_POLE_R)
+	PISTOL_POLE_L = HoldTune.vector("PISTOL_POLE_L", DEFAULT.PISTOL_POLE_L)
+	ARM_UP_R = HoldTune.vector("ARM_UP_R", DEFAULT.ARM_UP_R)
+	ARM_UP_L = HoldTune.vector("ARM_UP_L", DEFAULT.ARM_UP_L)
+	ADS_CLIP = HoldTune.number("ADS_CLIP", DEFAULT.ADS_CLIP)
+	ADS_ARM_UP_L = HoldTune.vector("ADS_ARM_UP_L", DEFAULT.ADS_ARM_UP_L)
+	PISTOL_ARM_UP_R = HoldTune.vector("PISTOL_ARM_UP_R", DEFAULT.PISTOL_ARM_UP_R)
+	PISTOL_ARM_UP_L = HoldTune.vector("PISTOL_ARM_UP_L", DEFAULT.PISTOL_ARM_UP_L)
 end
 
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
@@ -603,10 +648,17 @@ end
 
 -- The whole arm from shoulder to the middle of the hand: the hand carries
 -- straight on from the forearm, so it is just the arm's end.
-local function solveChain(shoulder: Vector3, handCentre: Vector3, pole: Vector3): (CFrame, CFrame, CFrame)
+-- `up` (world space) is the way the forearm's top face turns; without it the
+-- forearm keeps the upper arm's twist.
+local function solveChain(
+	shoulder: Vector3,
+	handCentre: Vector3,
+	pole: Vector3,
+	up: Vector3?
+): (CFrame, CFrame, CFrame)
 	local upper, lower, elbow = solveArm(shoulder, handCentre, pole, LOWER + HAND / 2)
 	local dir = lower.LookVector
-	local forearm = CFrame.lookAt(elbow + dir * (LOWER / 2), elbow + dir * LOWER, upper.UpVector)
+	local forearm = CFrame.lookAt(elbow + dir * (LOWER / 2), elbow + dir * LOWER, up or upper.UpVector)
 	local hand = forearm * CFrame.new(0, 0, -(LOWER + HAND) / 2)
 	return upper, forearm, hand
 end
@@ -685,6 +737,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local visibleNow: boolean? = nil
 	local lastFrames: { CFrame } = frames
 	local hiddenNow: { [number]: boolean? } = {}
+	local clipped: { [number]: boolean? } = {}
 
 	local function render(
 		_self: Viewmodel,
@@ -770,8 +823,22 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			shoulderL = shoulderL:Lerp(ADS_SHOULDER_L, aimed)
 			shoulderR = shoulderR:Lerp(ADS_SHOULDER_R, aimed)
 		end
-		local ru, rl, rightHand = solveChain(camera * (shoulderR + push), rightCentre, poleR)
-		local lu, ll, leftHand = solveChain(camera * (shoulderL + push), leftCentre, poleL)
+		-- Handguns: the forearms rise steeply from below, so their flat tops
+		-- are turned to face the eye instead of following the upper arm.
+		local upR = if twoHand then PISTOL_ARM_UP_R else ARM_UP_R
+		local upL = if twoHand then PISTOL_ARM_UP_L else ARM_UP_L:Lerp(ADS_ARM_UP_L, aimed)
+		local ru, rl, rightHand = solveChain(
+			camera * (shoulderR + push),
+			rightCentre,
+			poleR,
+			if upR.Magnitude > 0 then camera:VectorToWorldSpace(upR) else nil
+		)
+		local lu, ll, leftHand = solveChain(
+			camera * (shoulderL + push),
+			leftCentre,
+			poleL,
+			if upL.Magnitude > 0 then camera:VectorToWorldSpace(upL) else nil
+		)
 		local segments = { ru, rl, rightHand, lu, ll, leftHand }
 		for i, piece in armLayout do
 			frames[count + i] = segments[piece.segment] * piece.offset
@@ -802,6 +869,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 				end
 			end
 			hiddenNow = {}
+			table.clear(clipped)
 		end
 		-- Parts the animation hides (a magazine out of the gun).
 		local hide = if overlay and visible then overlay.hidden else nil
@@ -816,6 +884,18 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 				if not hiddenNow[i] and gun.parts[i] ~= nil then
 					hiddenNow[i] = true
 					gun.parts[i].LocalTransparencyModifier = 1
+				end
+			end
+		end
+
+		-- Aimed: hide what sits right at the eye.
+		if ADS_CLIP > 0 or next(clipped) ~= nil then
+			local clipping = ADS_CLIP > 0 and aimed > 0.9 and visible
+			for i = 1, count do
+				local near = clipping and camera:PointToObjectSpace(frames[i].Position).Z > -ADS_CLIP
+				if near ~= (clipped[i] == true) then
+					clipped[i] = if near then true else nil
+					gun.parts[i].LocalTransparencyModifier = if near or not visible then 1 else 0
 				end
 			end
 		end
