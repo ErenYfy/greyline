@@ -128,4 +128,19 @@ return {
 			T.eq(count, 83, "gear item count")
 		end,
 	},
+	{
+		name = "helmets and headsets fit bigger on the head; other slots and parts untouched",
+		run = function()
+			local hs, hd = GearArt.headFit("helmet", "Head")
+			T.truthy(hs > 1.1 and hs < 1.3, "helmet wider than the head")
+			T.truthy(hd > 0, "helmet sits lower")
+			local ss = GearArt.headFit("headset", "Head")
+			T.truthy(ss > 1, "headset stands proud")
+			local rs, rd = GearArt.headFit("rig", "UpperTorso")
+			T.eq(rs, 1, "rig scale")
+			T.eq(rd, 0, "rig drop")
+			local ts = GearArt.headFit("helmet", "UpperTorso")
+			T.eq(ts, 1, "only head meshes")
+		end,
+	},
 }

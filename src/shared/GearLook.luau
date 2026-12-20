@@ -785,7 +785,8 @@ local function placeArt(
 			continue
 		end
 		local k = GearArt.scale(piece.part, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
-		local kv = Vector3.new(k.x, k.y, k.z)
+		local fitScale, fitDrop = GearArt.headFit(slot, piece.part)
+		local kv = Vector3.new(k.x, k.y, k.z) * fitScale
 		local copy = piece.mesh:Clone()
 		for _, child in copy:GetChildren() do
 			if child:IsA("BasePart") then
@@ -820,7 +821,7 @@ local function placeArt(
 			dz = GearArt.shiftZ(centre.Z, shift)
 			depth = math.max(depth, GearArt.depthOut(centre.Z + dz, copy.Size.Z, body.Size.Z / 2))
 		end
-		copy:PivotTo(body.CFrame * CFrame.new(0, 0, dz))
+		copy:PivotTo(body.CFrame * CFrame.new(0, -fitDrop * k.y, dz))
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = body
 		weld.Part1 = copy
