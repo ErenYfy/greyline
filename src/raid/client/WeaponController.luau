@@ -125,6 +125,29 @@ local function muzzleBlocked(view: CFrame, gunLength: number, character: Model):
 	local hit = Workspace:Raycast(view.Position, view.LookVector * (gunLength * 0.75 + 0.5), wallParams)
 	return hit ~= nil and hit.Instance.CanCollide
 end
+-- Where a shot leaves from: the gun's muzzle, aimed at whatever is under
+-- the crosshair (so it still lands where you aim). Falls back to the eye when
+-- the muzzle is inside a wall or the target is closer than the muzzle.
+local AIM_RANGE = 1500
+local function shotFrom(view: CFrame, muzzle: Vector3?, character: Model?): (Vector3, Vector3)
+	local eye, look = view.Position, view.LookVector
+	if muzzle == nil or character == nil then
+		return eye, look
+	end
+	local camera = Workspace.CurrentCamera
+	wallParams.FilterDescendantsInstances = { character, camera :: Instance }
+	if Workspace:Raycast(eye, muzzle - eye, wallParams) ~= nil then
+		return eye, look
+	end
+	local hit = Workspace:Raycast(eye, look * AIM_RANGE, wallParams)
+	local aimPoint = if hit then hit.Position else eye + look * AIM_RANGE
+	local toAim = aimPoint - muzzle
+	-- Target nearer than the muzzle (or right on it): shoot straight ahead.
+	if toAim.Magnitude < 1 or toAim:Dot(look) <= 0 then
+		return eye, look
+	end
+	return muzzle, toAim.Unit
+end
 local lightOn = false
 local fixingUntil = 0
 
@@ -310,14 +333,15 @@ local function fire()
 
 	local h = handling()
 	local aimBlend = GunFeel.ease(aimProgress)
-	local direction = camera.CFrame.LookVector
-	local origin = camera.CFrame.Position
+	-- The round leaves the muzzle (not the eye), aimed at the crosshair.
+	local vm = viewmodel
+	local muzzleAt = if vm then vm:muzzle().Position else nil
+	local origin, direction = shotFrom(camera.CFrame, muzzleAt, Players.LocalPlayer.Character)
 	-- Third argument: a hint that the shot was aimed (the server may ignore it).
 	Net.send("Fire", origin, direction, aimBlend > 0.6)
 
 	-- Local effects.
-	local vm = viewmodel
-	local muzzle = if vm then vm:muzzle().Position else origin + direction * 2
+	local muzzle = muzzleAt or origin + direction * 2
 	local speed, drag, pellets = roundFor(s)
 	speed *= if h then h.velocity else 1
 	local suppressed = h ~= nil and h.suppressed
@@ -331,7 +355,7 @@ local function fire()
 				0
 			)).LookVector
 		end
-		-- Aim from the eye so the local streak converges on the crosshair.
+		-- The local streak flies the same line the server does.
 		local target = origin + dir * 200
 		Tracers.fireLocal(muzzle, (target - muzzle).Unit * speed, drag, false)
 	end
