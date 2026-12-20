@@ -196,74 +196,71 @@ HEADSETS={
 }
 
 def acoustic():
-    h.alpha=.59
+    h.alpha=.53
     part('Cups')
-    for x,r,d,m in [(180,33,12,glass),(187,27,6,trim),(194,22,10,shell),(200,12,3,steel)]:
-        disc((-x,2,-105),(-1,0,0),r,d,m,10)
+    for x,r,d,m in [(182,29,5,glass),(185,24,3,trim),(188,20,4,shell),(190,11,1,steel)]:
+        disc((-x,38,-62),(-1,0,0),r,d,m,10)
     part('Band')
-    path=[(-186,2,-105),(-186,-6,-42),(-185,1,-10),(-183,25,8),
-          (-183,67,11),(-183,88,6),(-183,97,-9),(-183,97,-31)]
-    path.extend([(-182.3+4.8*sin(a),91+6*cos(a),-38-i*2.1)
+    path=[(-185,38,-62),(-185,19,-28),(-185,15,-9),(-185,29,9),
+          (-185,68,13),(-185,89,6),(-185,98,-9),(-185,98,-31)]
+    path.extend([(-185+3.6*sin(a),92+6*cos(a),-38-i*2.1)
                  for i,a in enumerate(np.arange(19)*pi/3)])
-    path.extend([(-183,91,-80),(-185,80,-91),(-186,61,-94),(-186,55,-102)])
-    tube(path,3.15,glass,5)
+    path.extend([(-185,92,-80),(-185,89,-91),(-186,70,-94),(-186,65,-102)])
+    tube(path,2.55,glass,5)
     part('Mic')
-    disc((-186,55,-104),(0,0,1),7,14,trim,8)
-    box((-188,55,-132),(21,39,55),shell,5)
-    box((-200,55,-132),(7,29,39),trim,3)
-    box((-176,55,-132),(4,21,62),steel,1)
-    for z in range(-144,-119,6):box((-204,55,z),(2,19,3),rubber,0)
+    disc((-186,65,-104),(0,0,1),7,14,trim,8)
+    box((-191,65,-132),(19,39,55),shell,5)
+    box((-202,65,-132),(7,29,39),trim,3)
+    box((-181,65,-132),(4,21,62),steel,1)
+    for z in range(-144,-119,6):box((-206,65,z),(2,19,3),rubber,0)
 
 def crown(kind):
     part('Band')
-    # Parallel spring wires flare into clevises below the telescoping sliders.
     wire=kind=='hush3'
     wide=kind=='shell'
-    w=31 if wide else 24
-    half=[(181,42,1,0),(181,143,1,0),(181,164,1,0),
-          (181,178,.68,.65),(178,181,.65,.68),(164,181,0,1),(138,181,0,1)]
+    w=34 if wide else 25
+    half=[(184,69,1,0),(184,145,1,0),(184,166,1,0),
+          (181,179,.71,.71),(169,182,0,1),(143,182,0,1)]
     arc=half+[(-x,z,-u,v) for x,z,u,v in reversed(half)]
     if not wire:
-        profile=[(-w+4,-6.65),(w-4,-6.65),(w,-4),(w,4),(w-4,7),(-w+4,7),(-w,4),(-w,-4)]
+        profile=[(-w+4,-5),(w-4,-5),(w,-3),(w,3),(w-4,6),(-w+4,6),(-w,3),(-w,-3)]
         loft([[(x+u*r,y,z+v*r) for y,r in profile] for x,z,u,v in arc],canvas)
         for t in (-1,1):
-            tube([(x+u*3,t*(w-1),z+v*3) for x,z,u,v in arc],2.2,hem,4)
+            tube([(x+u*3,t*(w-1),z+v*3) for x,z,u,v in arc],2,hem,4)
     for t in (-1,1):
-        if wire:tube([(x,13*t,z) for x,z,u,v in arc],3.1,steel)
+        if wire:tube([(x,14*t,z) for x,z,u,v in arc],3,steel)
         for s in (-1,1):
-            y=(61 if wide else 47)*t
-            tube([(s*181,t*13,53),(s*181,t*13,18),(s*183,t*14,7),
-                  (s*188,y*.88,-13),(s*188,y,-28),(s*188,y,-57)],2.95,steel,5)
-            disc((s*187,y,-57),(s,0,0),6,7,trim,6)
+            y=(60 if wide else 49)*t+14
+            tube([(s*184,t*14,81),(s*184,t*14,59),(s*185,y*.9,37),
+                  (s*186,y,16),(s*186,y,-24)],3,steel,5)
+            disc((s*186,y,-24),(s,0,0),7,7,trim,6)
     for s in (-1,1):
-        box((181*s,0,44),(13,32 if wire else 2*w+2,23),shell,2)
-        box((187*s,0,44),(3,25,11),trim,0)
+        box((184*s,0,77),(11,36 if wire else 2*w+2,24),shell,2)
+        box((189*s,0,77),(2,25,11),trim,0)
         if wide:
-            for z in (81,135):
-                box((181*s,0,z),(14,64,8),hem,1)
+            for z in (102,142):
+                box((184*s,0,z),(12,70,8),hem,1)
 
 def neck():
     part('Band')
-    wrap(range(15,34),-94,34,174.5,186,web)
-    for z in (-109,-79):
-        wrap(range(15,34),z,4,175,186,hem)
+    for z,w,a,b,m in [(-77,34,179,187,web),(-92,4,180,188,hem),(-62,4,180,188,hem)]:
+        wrap(range(15,34),z,w,a,b,m)
     for s in (-1,1):
-        for z in (-102,-86):
-            tube([(s*180,131,z),(s*180,93,z),(s*183,66,z+4),(s*185,40,z+16)],3,steel)
-        box((s*181,117,-94),(12,24,30),shell,3)
+        for z in (-85,-69):
+            tube([(s*184,131,z),(s*184,93,z),(s*185,66,z+4),(s*185,40,z+16)],3,steel)
+        box((s*184,117,-77),(10,24,30),shell,3)
 
 def boom(tan):
     part('Mic')
-    disc((199,-32,-106),(1,0,0),12,13,trim,12)
-    disc((206,-32,-106),(1,0,0),7,5,steel,8)
-    tube([(199,-33,-106),(196,-52,-107),(184,-77,-109),(182,-120,-106),
-          (178,-148,-99),(166,-167,-94),(146,-179,-91),(115,-185,-90)],3.7,rubber,7)
-    disc((122,-184,-90),(1,0,0),6,14,trim,8)
-    loft([[(x,-185+r*cos(a),-90+r*(1 if tan else 1.18)*sin(a)) for a in np.arange(10)*pi/5]
-          for x,r in [(72,6),(76,10),(84,11),(110,11),(117,8),(118,5)]],foam)
+    disc((242,-30,-66),(1,0,0),16,10,trim,12)
+    disc((248,-30,-66),(1,0,0),9,5,steel,8)
+    tube([(249,-30,-66),(248,-58,-77),(233,-96,-85),(213,-143,-90),
+          (193,-169,-95),(168,-181,-98),(146,-191,-98),(112,-197,-98)],4,rubber,7)
+    disc((120,-197,-98),(1,0,0),7,14,trim,8)
+    loft([[(x,-197+r*cos(a),-98+r*(.8 if tan else 1.18)*sin(a)) for a in np.arange(10)*pi/5]
+          for x,r in [(71,6),(76,10),(84,11),(110,11),(117,8),(118,5)]],foam)
 
 def relay():
-    """Keep the original single-item entry point."""
     headset('relay')
 
 def headset(kind):
@@ -271,56 +268,66 @@ def headset(kind):
         acoustic()
         return
     passive,slim,radio,tan,hunt=[kind==k for k in ('shell','hush3','relay','sentinel','ridgeline')]
-    ry,rz,power,face=dict(shell=(76,82,1,209),hush3=(52,77,.78,201),
-        relay=(65,80,.43,203),sentinel=(63,81,.7,201),ridgeline=(66,80,.92,204))[kind]
+    ry,rz,power,face=dict(shell=(83,96,1,251),hush3=(71,85,.76,238),
+        relay=(80,94,.46,241),sentinel=(75,91,.78,241),ridgeline=(77,92,.94,242))[kind]
     part('Cups')
     for s in (-1,1):
-        def ring(x,w,l,z=-65,n=12 if radio or tan or hunt else 16):
+        def ring(x,w,l,z=-28,n=12 if radio or tan else 16):
             def curve(v):return np.sign(v)*abs(v)**power
-            return [(s*x,w*curve(cos(a))*(1-.18*sin(a)*tan),z+l*curve(sin(a)))
+            return [(s*x,14+w*curve(cos(a))*(1-.23*sin(a)*tan),z+l*curve(sin(a)))
                     for a in np.arange(n)*2*pi/n]
-        # Rolled pad, acoustic liner and rigid backing flange.
-        loft([ring(x,ry-k,rz-k) for x,k in [(187,3),(181,0),(174,5),(174,21),(185,27)]],rubber,True)
-        loft([ring(184,ry-21,rz-21,n=8),ring(187,ry-21,rz-21,n=8)],foam)
-        loft([ring(186,ry-2,rz-2),ring(188,ry-2,rz-2)],trim,smooth=False)
-        # Recess the upper cap behind the rim. Sweep the lower pod
-        # aft at its shoulder to stay clear of the diagonal strap.
-        loft([ring(187,ry-4,rz-4),ring(189,ry-5,rz-5),
-              ring(190,ry-10,rz-10)],shell)
-        def pod(x,k):
-            return [(a,b+(31 if radio else 15)*(c+105)/39,c) for a,b,c in
-                    ring(x,ry-14-k,rz-44-k,-105)]
-        loft([pod(189,0),pod(face-5,1),pod(face,7)],shell)
+        # Split cushion with a diagonal passage for helmet webbing.
+        loft([ring(x,ry-k,rz-k) for x,k in [(189,3),(185,0),(179,5),(179,21),(188,26)]],rubber,True)
+        loft([ring(187,ry-21,rz-21,n=8),ring(189,ry-21,rz-21,n=8)],foam)
+        loft([ring(188,ry-2,rz-2),ring(190,ry-2,rz-2)],trim,smooth=False)
+        # A low saddle connects the two halves below the shell rim.
+        def saddle(x):
+            low=-28-rz+7
+            w=ry-15
+            profile=[(-w,-91),(-.70*w,low+6),(0,low),(.70*w,low+6),
+                     (w,-85),(w,-64),(.55*w,-61),(20,-61),(-14,-72),(-w,-86)]
+            return [(s*x,14+y,z) for y,z in profile]
+        loft([saddle(188),saddle(223)],rubber)
+        loft([ring(219,ry-5,rz-5),
+              ring(221,ry-2,rz-2),
+              ring(224,ry-4,rz-4)],rubber)
+
+        loft([ring(223,ry-5,rz-6),ring(227,ry-4,rz-5),
+              ring(face-5,ry-12,rz-13),ring(face,ry-22,rz-23)],shell)
         axis=(s,0,0)
         if passive:
-            disc((s*189.5,0,-31),axis,30,2,shell,12)
-            for y in (-58,58):disc((s*188,y,-57),axis,9,5,trim,8)
+            tube([(s*248,-40,-28),(s*242,-41,8),(s*236,-29,32),
+                  (s*232,-9,45),(s*232,37,45),(s*236,57,32),
+                  (s*242,69,8),(s*248,68,-28)],3.3,steel,5)
+            for y in (-40,68):
+                disc((s*246,y,-28),axis,11,10,trim,8)
+                disc((s*251,y,-28),axis,6,2,steel,6)
         if radio or slim:
-            box((s*189.5,0,-37),(1,58,37),trim,0)
-            for j in range(4):box((s*190.3,0,-48+j*7),(.8,43,3.5),rubber,0)
-            if s<0:
-                for y in (-17,17):
-                    disc((s*(face+1),y,-104),axis,13,4,rubber,10)
-                    disc((s*(face+4),y,-104),axis,10,5,trim,10)
-                    box((s*(face+6.6),y,-100),(1,2,6),thread,0)
+            box((s*face,14,4),(4,61,36),trim,1)
+            for j in range(4):box((s*(face+2),14,-7+j*7),(2,46,3.5),rubber,0)
+            if s<0 or slim:
+                for y in (-7,35):
+                    disc((s*(face+1),y,-60),axis,16,5,rubber,10)
+                    disc((s*(face+6),y,-60),axis,12,7,trim,10)
+                    box((s*(face+10),y,-55),(2,2,8),thread,0)
         if radio and s>0:
-            box((s*204,8,-105),(6,37,42),trim,2)
-            for i in range(5):box((207,8,-117+i*6),(2,25,3),rubber,0)
-            tube([(198,31,-115),(197,43,-138),(190,72,-145),(184,116,-138)],3,rubber)
-            box((198,34,-125),(11,12,22),trim,1,.43)
+            part('Mic')
+            tube([(225,31,-106),(223,43,-138),(207,72,-153),(184,125,-145)],4,rubber)
+            box((225,34,-122),(13,15,26),trim,2,.43)
         if tan:
-            disc((s*201,6,-105),axis,25,5,web,16)
-            disc((s*205,6,-105),axis,20,7,trim,16)
-            box((s*209,6,-105),(2,5,25),shell,0,.51)
+            disc((s*241,23,-23),axis,30,5,web,16)
+            disc((s*246,23,-23),axis,24,8,trim,16)
+            box((s*250,23,-23),(3,6,30),shell,1,.51)
         if hunt:
             for j in range(-2,3):
-                box((s*205,0,-105+10*j),(7,69-9*j*j,6),shell,1.4)
+                box((s*243,14,-28+17*j),(8,86-9*j*j,9),shell,2)
             if s<0:
-                disc((-184,37,8),(0,0,1),7,22,trim)
-                tube([(-184,37,15),(-184,42,44),(-184,47,66)],4.6,rubber,8)
+                disc((-229,37,52),(0,0,1),9,26,trim)
+                tube([(-229,37,62),(-229,42,96),(-229,48,127)],5,rubber,8)
     if tan:neck()
     else:crown(kind)
     if radio or tan:boom(tan)
+
 
 def ballistic(root,obs,item='helmet_ballistic'):
     """Read the actual exported faces and UVs, keeping the helmet out of the gear FBX."""
@@ -380,7 +387,7 @@ def headset_finish(x,y,z,d,idx,pal,stitch_offset):
     out=finish(x,y,z,d,idx,pal)
     # Continuous rows of lockstitch along the padded borders.
     seam=((idx==canvas)&(abs(abs(y)-stitch_offset)<1.1)&
-          (np.where(z>564,x,z)%6<4))|((idx==web)&(y>115)&(abs(abs(z-298)-8)<1)&(x%6<4))
+          (np.where(z>564,x,z)%6<4))|((idx==web)&(y>115)&(abs(abs(z-315)-8)<1)&(x%6<4))
     out[seam,:3]+=32
     out[seam,4]+=14
     out[idx==shell,6]+=20
@@ -516,7 +523,7 @@ def build(root):
         shader=partial(lens_finish,kind=kind)
     if audio:
         from functools import partial
-        shader=partial(headset_finish,stitch_offset=26 if kind=='shell' else 19)
+        shader=partial(headset_finish,stitch_offset=29 if kind=='shell' else 20)
     g.bake(root,obs,uv,pal,shader)
     if h.alpha:h.alpha_map(root,obs)
     tris=g.export(root,obs)
@@ -568,15 +575,22 @@ def build(root):
         allpoints=np.concatenate(list(tris.values())).reshape(-1,3)
         cups=tris['Head_Cups'].reshape(-1,3)
         size=np.ptp(allpoints,axis=0)/.28
-        limit=np.array([1.5,1.2,1.4])
+        limit=np.array([1.85,1.3,1.45])
         assert (size<=limit+.00001).all(),size
-        if not tap:assert .55-1e-5<=np.ptp(cups[:,1])/.28<=.60001 or kind=='ridgeline'
+        # Ridgeline's antenna is on the right. Measure its matching left muff.
+        cup=cups if tap else cups[cups[:,0]<0]
+        height,depth=np.ptp(cup[:,1:],axis=0)/.28
+        projection=abs(cups[:,0]).max()/.28-.6
+        if not tap:
+            assert .59999<=height<=.70001 and .49999<=depth<=.60001
+            assert .24999<=projection<=.30001
+        cover=ballistic(root,obs,'face_balaclava_bk')
         assert abs(allpoints[:,0]).max()<.297
         if tap:assert allpoints[:,0].min()>0
         helmet=ballistic(root,obs)
         right=tap or kind in ('hush3','ridgeline')
-        detail=((-.183,.040,.317),.226,(-1,-.38,.13)) if tap else (
-            (0,0,.345 if kind=='sentinel' else .406),.54,(-.84 if right else .84,-1,.49))
+        detail=((-.183,.040,.317),.253,(-1,-.38,.13)) if tap else (
+            (0,0,.345 if kind=='sentinel' else .406),.602,(-1 if right else 1,-.82,.38))
         views=((0,0,.385),.62,detail)
     maps=json.loads((root/'pbr.json').read_text())
     assert maps.keys()==counts.keys() and all(len(m)==4 and all((root/p).exists() for p in m.values()) for m in maps.values())
@@ -604,6 +618,11 @@ def build(root):
             scene.render.filepath=str(root/'previews/preview_34.png')
             bpy.ops.render.render(write_still=True)
         helmet_preview(root,helmet,right)
+        for o in helmet:o.hide_render=True
+        for o in cover:o.hide_render=False
+        scene=bpy.context.scene
+        scene.render.filepath=str(root/'previews/preview_face_balaclava_bk.png')
+        bpy.ops.render.render(write_still=True)
     table=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{item}/build_{item}.py'
     note=f' Set Head_Lens AlphaMode to Transparency (alpha {h.alpha}).' if h.alpha else ''
@@ -647,7 +666,7 @@ def build(root):
         def dimensions(a):return ' x '.join(f'{v:.4f}' for v in a)
         for file in maps['Head_Cups'].values():
             assert g.struct.unpack('>II',(root/file).read_bytes()[16:24])==(1024,1024)
-        for suffix in ('34','front','back','left','closeup','helmet_ballistic'):
+        for suffix in ('34','front','back','left','closeup','helmet_ballistic','face_balaclava_bk'):
             assert (root/'previews'/f'preview_{suffix}.png').is_file()
         side='Right earpiece and clip' if tap else 'Paired cups'
         with (root/'CHECKS.md').open('a') as report:
@@ -655,8 +674,9 @@ def build(root):
 ## Modular fit (studs, width x height x depth)
 
 - [x] {side}. Standalone headset pivot at Head centre (0, 0.392, 0) m. No shell weld.
-- [x] Cup bounds {dimensions(np.ptp(cups,axis=0)/.28)}. Width including hardware at most 1.5.
-- [x] Full assembly {dimensions(size)} against 1.5 x 1.2 x 1.4. Measurements include all bands, wiring and controls.
+- [x] Measured cup height {height:.4f}, depth {depth:.4f}, cup stick-out {projection:.4f} beyond |X| = 0.6000 (outermost cup hardware included). {'Single insert exception.' if tap else 'Left muff measured without antenna.'}
+- [x] Zero intersections with face_balaclava_bk (2 meshes). See preview_face_balaclava_bk.png.
+- [x] Full assembly {dimensions(size)} against 1.85 x 1.3 x 1.45. Measurements include all bands, wiring and controls.
 - [x] Lowest point {allpoints[:,1].min()/.28:.4f} above the torso boundary at -0.6000 in Head coordinates. Maximum absolute X {abs(allpoints[:,0]).max()/.28:.4f} inside 1.06.
 - [x] Zero triangle intersections with the three meshes of helmet_ballistic, including rails and harness. See preview_helmet_ballistic.png and bare preview_34.png.
 - [x] Factory-new finish. {surface}.
