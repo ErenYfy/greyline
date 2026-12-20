@@ -120,10 +120,10 @@ return {
 				near(p.roll, roll, 1e-9, `{id} roll`)
 			end
 			check("p9_warden", 0.14, -0.32, -1.1, 4, 16, 3)
-			check("k45_bramble", 0.33, -0.45, -0.95, 1, 12, 2)
-			check("ar556_sentry", 0.34, -0.46, -0.95, 1, 12, 2)
-			check("m12_harrow", 0.34, -0.46, -1.0, 1, 12, 2)
-			check("sr308_longrun", 0.35, -0.47, -1.0, 1, 12, 2)
+			check("k45_bramble", 0.33, -0.48, -0.95, 1, 12, 2)
+			check("ar556_sentry", 0.34, -0.49, -0.95, 1, 12, 2)
+			check("m12_harrow", 0.34, -0.49, -1.0, 1, 12, 2)
+			check("sr308_longrun", 0.35, -0.50, -1.0, 1, 12, 2)
 			check("b338_ridge", 0.33, -0.54, -1.05, 1, 10, 2)
 			near(WeaponHold.resolve("m12_harrow").eye, 0.85, 1e-9, "m12 eye")
 			near(WeaponHold.resolve("k45_bramble").eye, 0.42, 1e-9, "k45 eye")
@@ -278,6 +278,28 @@ return {
 				1e-12,
 				"opt-out stays at hip"
 			)
+		end,
+	},
+	{
+		name = "sprint: long guns drop and swing left with the support hand off; handguns tuck",
+		run = function()
+			local ar = WeaponHold.resolve("ar556_sentry")
+			local lmg = WeaponHold.resolve("lmg556_anvil")
+			local pistol = WeaponHold.resolve("p9_warden")
+			local a = WeaponHold.sprintPose(ar, 1)
+			T.truthy(
+				a.x < 0 and a.y < -0.15 and a.yaw >= 35 and a.pitch < 0,
+				"long gun down-left, muzzle left"
+			)
+			local l = WeaponHold.sprintPose(lmg, 1)
+			T.truthy(l.y < a.y, "heavy gun drops deeper")
+			local p = WeaponHold.sprintPose(pistol, 1)
+			T.truthy(p.pitch < a.pitch and p.yaw < a.yaw, "pistol muzzle down, less swing")
+			local zero = WeaponHold.sprintPose(ar, 0)
+			T.eq(zero.yaw, 0, "no sprint, no pose")
+			T.eq(WeaponHold.supportRelease(pistol, 1), 0, "pistol keeps both hands")
+			T.eq(WeaponHold.supportRelease(ar, 0.2), 0, "hand stays on early in the swing")
+			T.eq(WeaponHold.supportRelease(ar, 1), 1, "hand off at full sprint")
 		end,
 	},
 }
