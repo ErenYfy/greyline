@@ -57,8 +57,6 @@ def loft(rows,m,smooth=True,caps=True):
         charts.append((*uv.max(0),m,[face(ids[i][::step],uv[::step],False)]))
 def turned(p,axis,profile,m,n=20,flute=0,caps=True):
     axis=axis.normalized()
-    if group in ('Housing','Optics'):
-        profile=[(h+min(15,max(0,(h-12)*.46)),r*1.055) for h,r in profile]
     a=Z if abs(axis.z)<.95 else X
     b=axis.cross(a).normalized();a=b.cross(axis)
     rows=[]
@@ -100,14 +98,14 @@ box((0,266,58),(43,66,15),5,3)
 box((0,277,49),(38,49,9),6,2)
 box((0,280,44),(45,39,7),4,2)
 group='Bridge'
-box((0,252,31),(132,38,25),1,6)
-box((0,252,38),(100,35,14),0,3)
-box((0,247,45),(33,29,6),3,2)
+box((0,252,31),(144,38,29),1,6)
+box((0,252,41),(118,35,14),0,3)
+box((0,247,48),(33,29,6),3,2)
 box((0,254,12),(44,46,36),0,6)
-turned((0,252,30),X,[(-79,10),(79,10)],3,16)
+turned((0,252,38),X,[(-79,10),(79,10)],3,16)
 for s in [-1,1]:
-    turned((0,252,30),s*X,[(60,14),(73,14),(76,11),(97,11),(99,9)],0,16)
-    turned((0,252,30),s*X,[(99,7),(100,7)],1,12)
+    turned((0,252,38),s*X,[(60,14),(73,14),(76,11),(104,11),(106,9)],0,16)
+    turned((0,252,38),s*X,[(106,7),(107,7)],1,12)
     box((s*51,252,26),(31,45,19),0,4)
     cable([(s*12,269,29),(s*16,282,29),(s*25,288,26),(s*38,287,25),(s*48,278,24),(s*49,269,23)])
 # Paired eyepiece pods and canted objective barrels
@@ -122,33 +120,34 @@ for s in [-1,1]:
             for j in range(32):
                 t=tau*j/32
                 u=cos(t);v=-sin(t)
-                ring.append(V((s*69+u*r*1.87,y,v*r*(1.12-.32*exp(-20*u*u))*(1-.18*s*u))))
+                ring.append(V((s*76+u*r*1.85,y,v*r*(1.14-.32*exp(-20*u*u))*(1-.18*s*u))))
             rows.append(ring)
         loft(rows,m)
-    ocular([(192,29),(195,31),(218,32),(239,32),(253,33)],0)
-    ocular([(190,27),(191,29),(193,29)],3)
-    ocular([(229,32),(232,35),(238,35),(240,33)],1)
-    ocular([(233,35.2),(238,35.2)],0)
+    ocular([(192,34),(196,36),(218,36),(239,37),(253,37)],0)
+    ocular([(190,32),(191,34),(193,34)],3)
+    ocular([(228,36),(231,40),(238,40),(241,37)],1)
+    ocular([(233,40.3),(238,40.3)],0)
     group='Optics'
-    ocular([(187,20),(188,24),(190,26)],7)
+    ocular([(187,24),(188,29),(190,31)],7)
     group='Housing'
     for outer in [0,1]:
         t=s*radians(22)*outer
         axis=Y*cos(t)+X*sin(t)
-        p=V((s*(41+57*outer),247,0))
-        turned(p,axis,[(-6,31),(8,32),(12,30),(45,30),(48,33),(56,33),(58,31),(68,31),(71,27)],0,24)
+        # 98 mm from barrel root to glass. The two roots merge into one pod.
+        p=V((s*(42+66*outer),247,0))
+        turned(p,axis,[(-6,37),(4,38),(9,35),(39,35),(43,40),(51,40),(53,38),(64,38),(67,32)],0,24)
         for side in [-1,1]:
-            box(p+axis*35+Z*side*32,(7,54,4),0,1,yaw=t)
-        turned(p,axis,[(70,26),(74,26)],3,20)
-        turned(p,axis,[(73,25),(75,26),(95,26),(98,24)],1,40,1.35)
-        turned(p,axis,[(97,24),(99,23),(99,19)],0,20)
-        turned(p,axis,[(99,18),(100,18)],6,20)
+            box(p+axis*24+Z*side*35,(8,39,4),0,1,yaw=t)
+        turned(p,axis,[(66,31),(70,31)],3,20)
+        turned(p,axis,[(69,29),(71,31),(86,31),(89,29)],1,40,1.55)
+        turned(p,axis,[(88,29),(91,27),(91,22)],0,20)
+        turned(p,axis,[(90,21),(91.5,21)],6,20)
         group='Optics'
-        turned(p,axis,[(100,16),(101,12)],8,20)
+        turned(p,axis,[(91.5,19),(92,14)],8,20)
         group='Housing'
-    box((s*62,198,-28),(17,19,8),1,2)
-    box((s*62,196,-32),(10,7,3),6,1)
-    box((s*62,196,-34),(6,3,1),2,.4)
+    box((s*68,199,-33),(19,21,9),1,2)
+    box((s*68,196,-38),(11,8,3),6,1)
+    box((s*68,196,-40),(6,4,1),2,.4)
 print('triangles',[(k,sum(len(f)-2 for f in g[1])) for k,g in groups.items()],flush=True)
 # Pack independent chart rectangles with two pixels of bleed on each side.
 charts.sort(key=lambda c:-c[1])
@@ -294,8 +293,18 @@ for label,a in [('Up',angle),('Down',0)]:
     w,d,h=np.ptp(pts,axis=0)/280
     lines.append(f'{label} | {w:.4f} | {h:.4f} | {d:.4f} | {lo-72:.2f}')
 lines+=['','Zero body intersections. The 336 mm rounded head is a 192 mm core plus a 72 mm radius. A supporting plane bounds the gap to within 0.005 mm. The torso ends at head-local height -168 mm, farther away in both poses.','', 'FBX mesh | Triangles','---|---:']+[f"{k} | {m['tris']}" for k,m in meshes.items()]+[f'**Total** | **{total}**','','Identity FBX transforms and one UV set per mesh. Zero UV overlaps across the atlas (separating-axis test on exported triangles). Each chart has a unique padded rectangle. Mantle strips use successive intervals and planar end caps have separate charts.']
+lines.extend(['', 'The four barrels measure 98 mm along each axis, with 70 mm bodies and 80 mm flares. The shared eyecups extend behind the barrel roots.'])
 (root/'CHECKS.md').write_text('\n'.join(lines)+'\n')
-print(lines,flush=True)
+(root/'README.md').write_text("""# Quad-18 NVG with mount
+
+The black receiver clips into the forehead shroud. A hinged arm and sliding shoe carry the tan power bridge and two shared blue eyecups. The inner barrels face forward and the outer pair angle out by 22 degrees. Each barrel runs 0.35 studs from its root to the glass. The ribbed focus grips span 0.22 studs, the body 0.25 and the flared shoulders 0.286.
+
+The finish is clean molded polymer with fine grain. Product photos show an identification label on the bridge without a discernible maker logo, so the accessory is unbranded.
+
+The FBX contains one raised accessory. Keep Head_Base fixed and rotate the four moving meshes in rig.json by -126 degrees around the Head-local X pivot to lower it. Divide metres by 0.28 for studs. All five meshes share four 1024 px maps in textures_pbr.
+
+Run Blender 5.3 with `-b -t 8 -P build_hp_quad18_nvg.py` to regenerate the FBX, maps, metadata, documentation and six previews. The helmet and mannequin appear only in worn previews. The hinge travel and hidden surfaces are inferred.
+""")
 sc=bpy.context.scene
 sc.view_settings.exposure=-1.22
 sc.render.engine='CYCLES'
