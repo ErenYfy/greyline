@@ -115,8 +115,8 @@ local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
-local PISTOL_SHOULDER_R = Vector3.new(0.95, -2.2, -0.5)
-local PISTOL_SHOULDER_L = Vector3.new(-0.55, -2.0, -0.25)
+local PISTOL_SHOULDER_R = Vector3.new(0.5, -1.9, -0.3)
+local PISTOL_SHOULDER_L = Vector3.new(-1.05, -0.75, 0.25)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
@@ -129,7 +129,7 @@ local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
 local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.07, 0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.26, -0.1, -0.02)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.3, 0, -0.1)
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
