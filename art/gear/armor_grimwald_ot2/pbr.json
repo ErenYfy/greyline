@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Shell": {
+    "BaseColor": "textures_pbr/armor_grimwald_ot2_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_ot2_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_ot2_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_ot2_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/armor_grimwald_ot2_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_ot2_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_ot2_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_ot2_Metalness.png"
+  },
+  "UpperTorso_Hardware": {
+    "BaseColor": "textures_pbr/armor_grimwald_ot2_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_ot2_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_ot2_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_ot2_Metalness.png"
+  },
+  "UpperTorso_Closure": {
+    "BaseColor": "textures_pbr/armor_grimwald_ot2_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_ot2_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_ot2_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_ot2_Metalness.png"
+  }
+}
