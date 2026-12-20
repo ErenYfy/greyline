@@ -12,7 +12,12 @@
 -- "faceCover", "eyewear", "armband" and "melee" each take one item of their
 -- own category. A helmet with a built-in face piece can block the face cover
 -- or eyewear slot (`blocksFaceCover` / `blocksEyewear` on the helmet def);
--- that is the only cross-slot rule here (armor/rig lives in ArmorSlots).
+-- Ear pro fitted on the worn helmet (GearMods) counts as the headset: it
+-- closes the headset slot, and a helmet with ear pro can't go on over a
+-- worn headset. Those are the cross-slot rules here (armor/rig lives in
+-- ArmorSlots).
+--
+-- "belt" takes a battle or duty belt; its pouches (GearMods) carry small grids.
 
 local Types = require("./Types")
 
@@ -36,6 +41,7 @@ EquipSlots.LIST = table.freeze({
 	"armor",
 	"armband",
 	"rig",
+	"belt",
 	"backpack",
 } :: { EquipSlot })
 
@@ -50,6 +56,7 @@ local CATEGORY: { [string]: Types.ItemCategory } = {
 	eyewear = "Eyewear",
 	armband = "Armband",
 	melee = "Melee",
+	belt = "Belt",
 }
 
 -- Slots a helmet flag can close, and the readable refusal for each.
@@ -57,6 +64,17 @@ EquipSlots.FACE_BLOCKED_REASON = "Your helmet's face piece leaves no room for a 
 EquipSlots.EYES_BLOCKED_REASON = "Your helmet's face piece leaves no room for eyewear."
 EquipSlots.FACE_WORN_REASON = "Take off your face cover first: this helmet covers the face."
 EquipSlots.EYES_WORN_REASON = "Take off your eyewear first: this helmet covers the eyes."
+EquipSlots.EARS_BLOCKED_REASON = "Your helmet's ear pro already covers your ears."
+EquipSlots.EARS_WORN_REASON = "Take off your headset first: this helmet's ear pro replaces it."
+
+-- The helmet slot whose fitted part counts as a headset (GearParts).
+EquipSlots.EARPRO_SLOT = "EarPro"
+
+-- Does this helmet instance have ear pro fitted?
+function EquipSlots.hasEarPro(helmet: ItemInstance?): boolean
+	local mods = if helmet ~= nil then helmet.mods else nil
+	return mods ~= nil and mods[EquipSlots.EARPRO_SLOT] ~= nil
+end
 
 -- Slots that hold a weapon the player can draw.
 EquipSlots.WEAPONS = table.freeze({ "primary", "primary2", "holster" } :: { Types.WeaponSlot })
@@ -99,15 +117,36 @@ function EquipSlots.blockedBy(slot: string, helmetDef: ItemDef?): boolean
 	return false
 end
 
+-- Is `slot` closed by this worn helmet instance? Like blockedBy, plus the
+-- headset slot under helmet ear pro.
+function EquipSlots.blockedByItem(slot: string, helmet: ItemInstance?, getDef: (string) -> ItemDef?): boolean
+	if helmet == nil then
+		return false
+	end
+	if slot == "headset" then
+		return EquipSlots.hasEarPro(helmet)
+	end
+	return EquipSlots.blockedBy(slot, getDef(helmet.defId))
+end
+
 -- May `def` go into the empty `slot` given what else is worn? Checks only the
--- helmet/face rules (slot type: `accepts`; armor/rig: ArmorSlots). Returns
--- false and a reason the player can read when refused.
+-- helmet/face/ears rules (slot type: `accepts`; armor/rig: ArmorSlots). Returns
+-- false and a reason the player can read when refused. `item` is the instance
+-- being equipped, when known (a helmet's fitted ear pro lives on it).
 function EquipSlots.canEquip(
 	slot: EquipSlot,
 	def: ItemDef,
 	loadout: { [string]: any },
-	getDef: (string) -> ItemDef?
+	getDef: (string) -> ItemDef?,
+	item: ItemInstance?
 ): (boolean, string?)
+	if slot == "headset" then
+		if EquipSlots.hasEarPro(loadout.helmet) then
+			return false, EquipSlots.EARS_BLOCKED_REASON
+		end
+	elseif slot == "helmet" and EquipSlots.hasEarPro(item) and loadout.headset ~= nil then
+		return false, EquipSlots.EARS_WORN_REASON
+	end
 	if slot == "faceCover" or slot == "eyewear" then
 		local helmet: ItemInstance? = loadout.helmet
 		if helmet ~= nil and EquipSlots.blockedBy(slot, getDef(helmet.defId)) then
@@ -132,7 +171,8 @@ EquipSlots.LOOK_SLOTS =
 -- GearLook ids for the worn-kit slots. An equipped item shows its own `look`
 -- (it overrides the operator preset); an empty slot shows `fallback[slot]`
 -- (the preset's cosmetic, so operators keep their look with nothing on).
--- Face cover and eyewear show nothing under a helmet that blocks them.
+-- Face cover and eyewear show nothing under a helmet that blocks them, and
+-- the headset nothing under helmet ear pro (the ear pro is drawn instead).
 function EquipSlots.wornLooks(
 	loadout: { [string]: any },
 	fallback: { [string]: string? },
@@ -148,7 +188,11 @@ function EquipSlots.wornLooks(
 			local def = getDef(item.defId)
 			look = if def ~= nil then def.look else nil
 		end
-		if look ~= nil and not EquipSlots.blockedBy(slot, helmetDef) then
+		if
+			look ~= nil
+			and not EquipSlots.blockedBy(slot, helmetDef)
+			and not (slot == "headset" and EquipSlots.hasEarPro(helmet))
+		then
 			looks[slot] = look
 		end
 	end
@@ -246,6 +290,12 @@ function EquipSlots.sanitize(
 			loadout[slot] = nil
 			table.insert(evicted, { slot = slot, item = item })
 		end
+	end
+	-- A headset under a helmet with ear pro fitted.
+	local headset = loadout.headset
+	if headset ~= nil and EquipSlots.hasEarPro(helmet) then
+		loadout.headset = nil
+		table.insert(evicted, { slot = "headset" :: EquipSlot, item = headset })
 	end
 	return evicted
 end

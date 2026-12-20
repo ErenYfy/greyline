@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AILoadouts = require(ReplicatedStorage.Shared.AILoadouts)
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
+local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootTables = require(ReplicatedStorage.Shared.LootTables)
@@ -26,6 +28,7 @@ export type Loadout = {
 	helmet: ItemInstance?,
 	armor: ItemInstance?,
 	rig: ItemInstance?,
+	belt: ItemInstance?,
 	backpack: ItemInstance?,
 	headset: ItemInstance?,
 	faceCover: ItemInstance?,
@@ -111,6 +114,19 @@ local function weapon(spec: AILoadouts.WeaponSpec, loadout: Loadout, rng: () -> 
 	return gun
 end
 
+-- Fits the spec's modular parts on a shell (bad entries warn and are skipped).
+local function fitParts(shell: ItemInstance?, parts: { [string]: string }?)
+	if shell == nil or parts == nil then
+		return
+	end
+	local ok, reason = GearMods.fit(shell, parts, function(partId: string): ItemInstance
+		return NpcGear.newItem(partId)
+	end)
+	if not ok then
+		warn(`[NpcGear] {shell.defId}: {reason}`)
+	end
+end
+
 -- Builds the item instances for a spec. Items that don't fit anywhere are dropped.
 function NpcGear.build(spec: AILoadouts.Spec, rng: () -> number): Loadout
 	local loadout: Loadout = { pockets = Grid.new(POCKETS_W, POCKETS_H) }
@@ -124,6 +140,12 @@ function NpcGear.build(spec: AILoadouts.Spec, rng: () -> number): Loadout
 	if spec.helmet ~= nil then
 		loadout.helmet = NpcGear.newItem(spec.helmet)
 	end
+	if spec.belt ~= nil then
+		loadout.belt = NpcGear.newItem(spec.belt)
+	end
+	fitParts(loadout.helmet, spec.helmetParts)
+	fitParts(loadout.rig, spec.rigParts)
+	fitParts(loadout.belt, spec.beltParts)
 	-- An armored rig fills the body armor slot too (same rule as players).
 	if spec.armor ~= nil and not ArmorSlots.armorBlockedBy(spec.rig) then
 		loadout.armor = NpcGear.newItem(spec.armor)
@@ -157,7 +179,8 @@ function NpcGear.wear(loadout: Loadout, wear: AILoadouts.Wear)
 	if wear.eyewear ~= nil then
 		loadout.eyewear = NpcGear.newItem(wear.eyewear)
 	end
-	if wear.headset ~= nil then
+	-- Helmet ear pro is the headset (EquipSlots, GearMods).
+	if wear.headset ~= nil and not EquipSlots.hasEarPro(loadout.helmet) then
 		loadout.headset = NpcGear.newItem(wear.headset)
 	end
 end
@@ -176,6 +199,7 @@ function NpcGear.carried(loadout: Loadout): { ItemInstance }
 	add(loadout.helmet)
 	add(loadout.armor)
 	add(loadout.rig)
+	add(loadout.belt)
 	add(loadout.backpack)
 	add(loadout.headset)
 	add(loadout.faceCover)

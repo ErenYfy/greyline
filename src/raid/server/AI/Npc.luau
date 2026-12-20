@@ -14,6 +14,7 @@ local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local Ballistics = require(ReplicatedStorage.Shared.Ballistics)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Health = require(ReplicatedStorage.Shared.Health)
 local HitZones = require(ReplicatedStorage.Shared.HitZones)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -37,6 +38,7 @@ export type Loadout = {
 	helmet: ItemInstance?,
 	armor: ItemInstance?,
 	rig: ItemInstance?,
+	belt: ItemInstance?,
 	backpack: ItemInstance?,
 	headset: ItemInstance?,
 	faceCover: ItemInstance?,
@@ -254,7 +256,9 @@ local function gearFor(spec: SpawnSpec): GearLook.Loadout
 		helmet = id(l.helmet),
 		armor = id(l.armor),
 		rig = id(l.rig),
+		belt = id(l.belt),
 		backpack = id(l.backpack),
+		parts = GearMods.lookParts(l :: any),
 		faceCover = worn.faceCover,
 		eyewear = worn.eyewear,
 		headset = worn.headset,

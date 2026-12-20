@@ -12,11 +12,12 @@ local RateLimiter = require(ServerScriptService.Common.RateLimiter)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
 local AssetRig = require(ServerScriptService.Common.AssetRig)
 local MagLoading = require(ServerScriptService.Common.MagLoading)
+local GearOps = require(ServerScriptService.Common.GearOps)
 local ModOps = require(ServerScriptService.Common.ModOps)
 local TraderRemotes = require(ServerScriptService.Common.TraderRemotes)
 local Matchmaker = require(script.Parent.Matchmaker)
 
-local IDS = { "rig", "pockets", "backpack", "secure", "stash" }
+local IDS = { "rig", "gear", "pockets", "backpack", "secure", "stash" }
 
 local CONTEXT: Inventory.Context = {
 	allowed = {
@@ -36,6 +37,8 @@ local CONTEXT: Inventory.Context = {
 		["slot:eyewear"] = true,
 		["slot:armband"] = true,
 		["slot:melee"] = true,
+		["slot:belt"] = true,
+		gear = true,
 		rig = true,
 	},
 }
@@ -76,6 +79,7 @@ InventoryRemotes.start({
 				"slot:eyewear",
 				"slot:armband",
 				"slot:melee",
+				"slot:belt",
 				"rig",
 				"pockets",
 				"backpack",
@@ -99,6 +103,7 @@ ItemUse.start({
 })
 MagLoading.start({ ids = IDS, pushInventory = pushInventory })
 ModOps.start(pushInventory, { ids = IDS })
+GearOps.start(pushInventory, { ids = IDS })
 TraderRemotes.start(pushInventory)
 
 Net.handle("Deploy", RateLimiter.new(0.5, 2), function(player: Player)

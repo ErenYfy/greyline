@@ -23,6 +23,8 @@ export type ItemCategory =
 	| "Eyewear" -- glasses and goggles
 	| "Armband" -- team armbands (cosmetic)
 	| "Melee" -- knives, machetes, hatchets (melee slot)
+	| "GearPart" -- bolt-on helmet parts and carrier/rig/belt pouches (GearParts.luau)
+	| "Belt" -- battle and duty belts (belt slot); pouches go on them
 
 -- Static definition of an item kind (lives in Items.luau, never sent by clients).
 export type ItemDef = {
@@ -63,6 +65,9 @@ export type ItemDef = {
 	keyUses: number?,
 	-- Mods (weapon parts): the slot type it occupies (full data in WeaponParts.luau).
 	modSlot: ModSlot?,
+	-- Gear parts (helmet bolt-ons, pouches): the shell slot names it can go
+	-- in, e.g. { "LightLeft", "LightRight" } (full data in GearParts.luau).
+	gearSlots: { string }?,
 	-- Worn cosmetic gear (headsets, face covers, eyewear, armbands, melee):
 	-- the GearLook piece set shown on the body while equipped.
 	look: string?,
@@ -114,6 +119,7 @@ export type EquipSlot =
 	| "armor"
 	| "armband"
 	| "rig"
+	| "belt"
 
 -- Body parts with their own health. Roblox hitbox names map onto these.
 export type BodyPart = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
@@ -179,6 +185,11 @@ export type ItemInstance = {
 	fireMode: FireMode?,
 	malfunction: Malfunction?,
 	heat: number?, -- 0-1, server-side; cools over time
+	-- Helmets, carriers, rigs and belts reuse `mods` for fitted gear parts
+	-- (shell slot name -> part item, one level deep; GearMods.luau). A fitted
+	-- pouch with a grid carries it in `contents`.
+	-- Gear parts with two states: true = NVG flipped down / light or strobe on.
+	active: boolean?,
 }
 
 -- Phase 4: gunplay.
@@ -252,6 +263,45 @@ export type Handling = {
 	suppressed: boolean,
 	light: boolean,
 	laser: boolean,
+}
+
+-- Modular gear (GearParts.luau, GearMods.luau) ------------------------------
+
+-- What a gear part does. Pouch kinds only differ in looks and grid size.
+export type GearPartKind =
+	"shroud"
+	| "nvg"
+	| "light"
+	| "strobe"
+	| "counterweight"
+	| "earpro"
+	| "goggles"
+	| "patch"
+	| "cover"
+	| "placard"
+	| "pouch"
+	| "holster"
+
+-- Static definition of a gear part. Item data (size, weight, price) lives in
+-- ItemsGearMods.luau under the same id, category "GearPart".
+export type GearPartDef = {
+	id: string,
+	kind: GearPartKind,
+	-- Shell slot names it can go in ("NVG", "LeftChest", ...).
+	slots: { string },
+	-- Slots that must hold a part before this one fits (NVG needs a Shroud).
+	requires: { string }?,
+	-- Has two states (NVG up/down, light on/off, strobe on/off).
+	toggle: boolean?,
+	-- EarPro: hearing multiplier, same scale as a headset's `hearing`.
+	hearing: number?,
+	-- Helmet balance in kg·studs off the neck: NVGs and lights put weight in
+	-- front (+), a counterweight behind (-). GearMods.helmetStats.
+	frontLoad: number?,
+	-- Pouches: the small grid it adds (lives in the fitted part's `contents`).
+	grid: { width: number, height: number }?,
+	-- Pouches: extra quick-use keys while fitted on worn gear.
+	quickSlots: number?,
 }
 
 -- Where an item sits inside a grid. (x, y) is the top-left cell, 0-based.

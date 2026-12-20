@@ -3,10 +3,13 @@
 -- Profile from Hearing.forHeadset becomes the volume and the
 -- EqualizerSoundEffect / CompressorSoundEffect of Audio's two SoundGroups.
 -- Re-applied whenever the inventory view changes the headset slot; taking
--- the headset off goes back to bare ears (no effects, volume 1).
+-- the headset off goes back to bare ears (no effects, volume 1). Ear pro
+-- fitted on the worn helmet counts as the headset (GearMods.hearingDefId):
+-- the part's item carries the same `hearing` value.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Hearing = require(ReplicatedStorage.Shared.Hearing)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -82,8 +85,7 @@ end
 -- From an inventory view (InventoryUpdated / GetInventory).
 function HeadsetHearing.setInventory(view: InventoryLike)
 	local slots = view.slots
-	local headset = if slots ~= nil then slots.headset else nil
-	HeadsetHearing.apply(if headset ~= nil then headset.defId else nil)
+	HeadsetHearing.apply(if slots ~= nil then GearMods.hearingDefId(slots) else nil)
 end
 
 return HeadsetHearing

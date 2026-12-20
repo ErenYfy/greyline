@@ -11,6 +11,10 @@
 -- build ("handguard/rail_bottom" = "grip_vert_post"); a path that holds a
 -- factory part replaces it. Each must pass WeaponMods.canAttach in path order
 -- (shallow first) and the result must stay complete (tests check both).
+-- `helmetParts`, `rigParts` and `beltParts` fit modular gear by shell slot
+-- ("NVG" = "hp_nvg_quad_bk"); each must pass GearMods.canInstall in the
+-- shell's slot order (tests check). An NPC whose helmet has ear pro wears no
+-- headset (same rule as players).
 
 export type Range = { min: number, max: number }
 
@@ -33,7 +37,11 @@ export type Spec = {
 	-- the body armor slot too (ArmorSlots; NpcGear skips it anyway, tests check).
 	armor: string?,
 	rig: string?,
+	belt: string?,
 	backpack: string?,
+	helmetParts: { [string]: string }?,
+	rigParts: { [string]: string }?,
+	beltParts: { [string]: string }?,
 	pockets: { PocketSpec },
 	extraLootTable: string?,
 }
@@ -298,8 +306,12 @@ local variants: { [string]: { Variant } } = {
 				}),
 				holster = gun("k45p_thorn", "mag_k45p_8", "ammo_45_fmj", 0.8, 1),
 				helmet = "helmet_ballistic",
+				helmetParts = { Shroud = "hp_shroud_bk", NVG = "hp_nvg_mono_od" },
 				armor = "vest_plate",
 				rig = "rig_tactical",
+				rigParts = { LeftChest = "pc_radio_bk" },
+				belt = "belt_duty",
+				beltParts = { MagPouch = "pc_mag_double_cy" },
 				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pack",
 			},
@@ -431,8 +443,17 @@ local variants: { [string]: { Variant } } = {
 				primary = harrow("ammo_12_buck", 1, 1),
 				holster = pistol("ammo_9mm_ap", 1, 1, 1),
 				helmet = "helmet_ridge6_mandible",
+				helmetParts = {
+					Shroud = "hp_shroud_bk",
+					NVG = "hp_nvg_quad_bk",
+					Counterweight = "hp_battery_bk",
+					LightRight = "hp_light_search_bk",
+				},
 				armor = "vest_heavy",
 				rig = "rig_brigand",
+				rigParts = { Flap = "pc_admin_tn", LeftSide = "pc_med_cy" },
+				belt = "belt_cobra",
+				beltParts = { Holster = "pc_holster_bk", Dump = "pc_dump_cy" },
 				pockets = {
 					{ id = "ammo_12_buck", min = 18, max = 30 },
 					{ id = "ammo_12_slug", min = 6, max = 12 },
@@ -448,7 +469,19 @@ local variants: { [string]: { Variant } } = {
 				primary = harrow("ammo_12_buck", 1, 1),
 				holster = pistol("ammo_9mm_ap", 1, 1, 1),
 				helmet = "helmet_ridge6",
+				helmetParts = {
+					Shroud = "hp_shroud_tn",
+					NVG = "hp_nvg_dual_bk",
+					Counterweight = "hp_counterweight_cy",
+					Strobe = "hp_strobe_bk",
+				},
 				rig = "carrier_hold6",
+				rigParts = {
+					Placard = "pc_placard_triple_cy",
+					Flap = "pc_admin_tn",
+					LeftChest = "pc_tq_bk",
+					RightChest = "pc_radio_bk",
+				},
 				pockets = {
 					{ id = "ammo_12_buck", min = 18, max = 30 },
 					{ id = "ammo_12_slug", min = 6, max = 12 },
@@ -465,8 +498,15 @@ local variants: { [string]: { Variant } } = {
 				primary = rifle("ammo_556_fmj", "mag_ar_30", 1, 1, 3),
 				holster = pistol("ammo_9mm_fmj", 1, 1),
 				helmet = "helmet_bulwark",
+				helmetParts = {
+					EarPro = "hp_earpro_comms_bk",
+					LightLeft = "hp_light_rail_tn",
+					Cover = "hp_cover_multicam",
+				},
 				armor = "armor_pi4",
 				rig = "rig_packmule",
+				belt = "belt_cobra",
+				beltParts = { MagPouch = "pc_frag_od" },
 				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pack",
 			},
@@ -485,6 +525,7 @@ local variants: { [string]: { Variant } } = {
 				}),
 				helmet = "helmet_visor",
 				rig = "carrier_breacher",
+				rigParts = { Placard = "pc_placard_triple_cy", LeftSide = "pc_frag_od" },
 				pockets = { { id = "medkit_field", min = 1, max = 1, chance = 0.5 } },
 				extraLootTable = "drifter_pack",
 			},
@@ -654,6 +695,9 @@ for _, list in variants do
 	for _, v in list do
 		freezeMods(v.spec.primary)
 		freezeMods(v.spec.holster)
+		for _, parts in { v.spec.helmetParts, v.spec.rigParts, v.spec.beltParts } :: { { [string]: string } } do
+			table.freeze(parts)
+		end
 		table.freeze(v.spec.pockets)
 		table.freeze(v.spec)
 	end

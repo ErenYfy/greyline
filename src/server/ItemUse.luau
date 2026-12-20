@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Health = require(ReplicatedStorage.Shared.Health)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -40,7 +41,8 @@ type Look = { anim: UseAnim.Kind, prop: UseAnim.Prop }
 
 local MAX_UID = 64
 local MEDKIT_PER_USE = 85 -- most HP a medkit restores in one use
-local QUICK_KEYS = { "4", "5", "6", "7", "8", "9" }
+-- Keys past GearMods.quickSlotCount (QUICK_BASE + worn pouches) stay shut.
+local QUICK_KEYS = GearMods.QUICK_KEYS
 local PARTS: { string } = {
 	"head",
 	"thorax",
@@ -286,6 +288,10 @@ local function onUseQuickSlot(player: Player, rawKey: unknown)
 	if uid == nil then
 		return
 	end
+	if not GearMods.quickKeyOpen(data.loadout :: any, key) then
+		Net.fireClient("Notify", player, `Quick slot {key} needs more pouches on your gear.`)
+		return
+	end
 	if Inventory.findOnPlayer(data, uid) == nil then
 		data.loadout.quickSlots[key] = nil
 		options.pushInventory(player)
@@ -312,6 +318,9 @@ local function onSetQuickSlot(player: Player, rawKey: unknown, rawUid: unknown):
 	local item = uid and Inventory.findOnPlayer(data, uid)
 	local def = item and Items.get(item.defId)
 	if uid == nil or def == nil or not USABLE[def.category] then
+		return false
+	end
+	if not GearMods.quickKeyOpen(data.loadout :: any, key) then
 		return false
 	end
 	-- One key per item.

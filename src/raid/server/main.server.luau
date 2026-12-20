@@ -18,6 +18,7 @@ local Health = require(ReplicatedStorage.Shared.Health)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
 local GearLook = require(ReplicatedStorage.Shared.GearLook)
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -26,6 +27,7 @@ local InventoryRemotes = require(ServerScriptService.Common.InventoryRemotes)
 local ItemUse = require(ServerScriptService.Common.ItemUse)
 local AssetRig = require(ServerScriptService.Common.AssetRig)
 local MagLoading = require(ServerScriptService.Common.MagLoading)
+local GearOps = require(ServerScriptService.Common.GearOps)
 local ModOps = require(ServerScriptService.Common.ModOps)
 local Operator = require(ServerScriptService.Common.Operator)
 local PlayerData = require(ServerScriptService.Common.PlayerData)
@@ -46,7 +48,7 @@ local Noise = require(script.Parent.AI.Noise)
 local Npc = require(script.Parent.AI.Npc)
 local Senses = require(script.Parent.AI.Senses)
 
-local IDS = { "rig", "pockets", "backpack", "secure" }
+local IDS = { "rig", "gear", "pockets", "backpack", "secure" }
 local ALLOWED = {
 	pockets = true,
 	backpack = true,
@@ -63,6 +65,8 @@ local ALLOWED = {
 	["slot:eyewear"] = true,
 	["slot:armband"] = true,
 	["slot:melee"] = true,
+	["slot:belt"] = true,
+	gear = true,
 	rig = true,
 }
 
@@ -174,23 +178,29 @@ local function showGear(player: Player, character: Model?)
 		headset = worn.headset,
 		armband = worn.armband,
 		melee = worn.melee,
-		helmetAddon = preset.helmetAddon,
+		-- The preset's NVG add-on only while the helmet has no fitted parts.
+		helmetAddon = if l.helmet ~= nil and l.helmet.mods ~= nil then nil else preset.helmetAddon,
 		kneepads = preset.kneepads,
 		helmet = if l.helmet then l.helmet.defId else nil,
 		armor = if l.armor then l.armor.defId else nil,
 		rig = if l.rig then l.rig.defId else nil,
+		belt = if l.belt then l.belt.defId else nil,
 		backpack = if l.backpack then l.backpack.defId else nil,
+		parts = GearMods.lookParts(l :: any),
 	}
 	local key = table.concat({
 		look.helmet or "",
 		look.armor or "",
 		look.rig or "",
+		look.belt or "",
 		look.backpack or "",
 		look.faceCover or "",
 		look.eyewear or "",
 		look.headset or "",
 		look.armband or "",
 		look.melee or "",
+		look.helmetAddon or "",
+		GearMods.lookKey(look.parts or {}),
 	}, "|")
 	local shown = shownGear[player]
 	if shown ~= nil and shown.character == character and shown.key == key then
@@ -622,6 +632,17 @@ ModOps.start(pushInventory, {
 	weaponBusy = Combat.weaponBusy,
 	onChanged = Combat.refresh,
 })
+GearOps.start(pushInventory, {
+	ids = IDS,
+	canAct = function(player)
+		local state = RaidPlayers.get(player)
+		return state ~= nil and state.alive and not state.finished
+	end,
+	onChanged = function(player)
+		Combat.refresh(player)
+		showGear(player, player.Character)
+	end,
+})
 Movement.start()
 
 InventoryRemotes.start({
@@ -664,6 +685,7 @@ InventoryRemotes.start({
 				"slot:eyewear",
 				"slot:armband",
 				"slot:melee",
+				"slot:belt",
 				"rig",
 				"pockets",
 				"backpack",

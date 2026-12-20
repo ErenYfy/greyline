@@ -175,4 +175,71 @@ function GearArt.tint(id: string, fromId: string): ({ number }?, { number }?)
 	return def.tint, from.tint
 end
 
+-- Modular parts (GearMods) ---------------------------------------------------
+-- A fitted helmet part or pouch is its own small art Model,
+-- Assets.Gear.<part id>, whose pivot is the mount point. It lands on the
+-- Attachment named after the slot ("NVG", "LeftChest") on the shell's art
+-- (any mesh of it), else on the default mount below. Parts are modelled for
+-- the standard R15 body like shells, and scale with the body part they hang
+-- on. NVGs are modelled flipped DOWN (over the eyes); up = turned NVG_UP_ANGLE
+-- degrees about the pivot's X axis (the hinge on the shroud).
+
+GearArt.NVG_UP_ANGLE = 80
+
+export type Mount = {
+	at: string, -- R15 part the slot hangs on
+	offset: Vec3, -- fraction of the part's half size (x right, y up, z back)
+	size: Vec3, -- stand-in block, fraction of the part's size
+	-- Where the stand-in sits with the part switched on / flipped down, if different.
+	activeOffset: Vec3?,
+	-- Largest box the art may fill (studs, standard R15 body), for the brief and the import check.
+	maxSize: Vec3,
+}
+
+local function mount(at: string, offset: Vec3, size: Vec3, maxSize: Vec3, activeOffset: Vec3?): Mount
+	return { at = at, offset = offset, size = size, maxSize = maxSize, activeOffset = activeOffset }
+end
+
+-- Default mount per slot name (the Attachment name on a shell).
+GearArt.MOUNTS = table.freeze({
+	-- Helmet (Head is 1.2 studs).
+	Shroud = mount("Head", vec(0, 0.72, -1.12), vec(0.24, 0.14, 0.06), vec(0.35, 0.25, 0.12)),
+	NVG = mount("Head", vec(0, 0.95, -1.25), vec(0.36, 0.14, 0.24), vec(0.6, 0.35, 0.45), vec(0, 0.3, -1.35)),
+	LightLeft = mount("Head", vec(-1.08, 0.45, -0.3), vec(0.08, 0.1, 0.3), vec(0.15, 0.2, 0.45)),
+	LightRight = mount("Head", vec(1.08, 0.45, -0.3), vec(0.08, 0.1, 0.3), vec(0.15, 0.2, 0.45)),
+	Strobe = mount("Head", vec(0, 1.12, 0.35), vec(0.12, 0.06, 0.12), vec(0.2, 0.12, 0.2)),
+	Counterweight = mount("Head", vec(0, 0.55, 1.15), vec(0.32, 0.22, 0.1), vec(0.45, 0.35, 0.2)),
+	EarPro = mount("Head", vec(0, -0.05, 0), vec(1.12, 0.36, 0.36), vec(1.5, 0.6, 0.6)),
+	Goggles = mount("Head", vec(0, 0.62, -1.08), vec(0.8, 0.16, 0.08), vec(1.3, 0.3, 0.35)),
+	PatchFront = mount("Head", vec(0, 0.6, -1.13), vec(0.2, 0.12, 0.02), vec(0.3, 0.2, 0.04)),
+	PatchSide = mount("Head", vec(-1.1, 0.6, 0.1), vec(0.02, 0.14, 0.24), vec(0.04, 0.2, 0.3)),
+	Cover = mount("Head", vec(0, 0.8, 0), vec(1.12, 0.12, 1.12), vec(1.5, 0.7, 1.5)),
+	-- Carrier and rig (UpperTorso is 2 x 1.6 x 1).
+	Placard = mount("UpperTorso", vec(0, -0.3, -1.38), vec(0.7, 0.3, 0.16), vec(1.3, 0.55, 0.3)),
+	Flap = mount("UpperTorso", vec(0, -0.85, -1.36), vec(0.5, 0.18, 0.1), vec(1.1, 0.5, 0.25)),
+	LeftChest = mount("UpperTorso", vec(-0.6, 0.45, -1.32), vec(0.14, 0.24, 0.12), vec(0.35, 0.5, 0.25)),
+	RightChest = mount("UpperTorso", vec(0.6, 0.45, -1.32), vec(0.14, 0.24, 0.12), vec(0.35, 0.5, 0.25)),
+	-- Side pouches sit on the cummerbund's back corners: nothing may stick out
+	-- past X = 1.06 studs below the shoulders or the arms clip through it.
+	LeftSide = mount("UpperTorso", vec(-0.8, -0.5, 1.3), vec(0.12, 0.28, 0.3), vec(0.3, 0.55, 0.35)),
+	RightSide = mount("UpperTorso", vec(0.8, -0.5, 1.3), vec(0.12, 0.28, 0.3), vec(0.3, 0.55, 0.35)),
+	Back = mount("UpperTorso", vec(0, -0.1, 1.4), vec(0.5, 0.5, 0.2), vec(1.1, 1.1, 0.45)),
+	-- Belt (LowerTorso is 2 x 0.4 x 1).
+	Holster = mount("LowerTorso", vec(0.8, -1.5, -1.3), vec(0.12, 1.4, 0.3), vec(0.35, 0.8, 0.45)),
+	Dump = mount("LowerTorso", vec(-0.6, -0.6, 1.2), vec(0.24, 1.0, 0.2), vec(0.6, 0.8, 0.4)),
+	MagPouch = mount("LowerTorso", vec(-0.7, -0.2, -1.2), vec(0.14, 0.9, 0.16), vec(0.4, 0.6, 0.3)),
+} :: { [string]: Mount })
+
+-- The Attachment on a shell's art that a part in `slot` lands on.
+function GearArt.attachmentName(slot: string): string
+	return slot
+end
+
+-- Uniform scale for part art hung on body part `partName` of `size` (parts
+-- keep their proportions: the head rule, else the part's height ratio).
+function GearArt.partScale(partName: string, size: Vec3): number
+	local k = GearArt.scale(partName, size)
+	return k.y
+end
+
 return table.freeze(GearArt)

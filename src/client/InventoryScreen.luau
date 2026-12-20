@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -50,6 +51,8 @@ export type InventoryView = {
 	level: number,
 	slots: { [string]: ItemInstance },
 	quickSlots: { [string]: string }?,
+	-- Quick keys open with the worn pouches (GearMods.quickSlotCount).
+	quickSlotCount: number?,
 	containers: { ContainerView },
 }
 export type MovementView = {
@@ -91,6 +94,7 @@ export type InventoryScreen = {
 --   HELMET      HEADSET      EYEWEAR      head
 --   FACE COVER  BODY ARMOR   ARMBAND      face under the helmet; armband by the armor
 --   CHEST RIG   BACKPACK     MELEE        load-bearing; melee sits over the holster
+--   BELT                                  pouches on the hips (GearMods)
 --   PRIMARY     PRIMARY 2    HOLSTER      weapons
 local SLOTS: { { string } } = {
 	{ "helmet", "HELMET" },
@@ -102,6 +106,7 @@ local SLOTS: { { string } } = {
 	{ "rig", "CHEST RIG" },
 	{ "backpack", "BACKPACK" },
 	{ "melee", "MELEE" },
+	{ "belt", "BELT" },
 	{ "primary", "PRIMARY" },
 	{ "primary2", "PRIMARY 2" },
 	{ "holster", "HOLSTER" },
@@ -562,6 +567,32 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		Toast.show("No free space for that mod.", 3)
 	end
 
+	-- Take a fitted gear part off into the first free place (stash first).
+	-- A pouch never goes into its own grid.
+	local function detachGearToFree(shellUid: string, gearSlot: string, part: ItemInstance)
+		local view = inventory
+		if view == nil then
+			return
+		end
+		local ordered: { ContainerView } = {}
+		for _, c in view.containers do
+			local _, gridSlot = GearMods.parseGridId(c.id)
+			if c.id == "stash" then
+				table.insert(ordered, 1, c)
+			elseif gridSlot ~= gearSlot then
+				table.insert(ordered, c)
+			end
+		end
+		for _, c in ordered do
+			local place = Grid.findSpace(c.grid, part.defId)
+			if place ~= nil then
+				request("DetachGearPart", shellUid, gearSlot, c.id, place.x, place.y, place.rotated)
+				return
+			end
+		end
+		Toast.show("No free space for that part.", 3)
+	end
+
 	local function openModPanel(item: ItemInstance)
 		local panel = modPanel
 		if panel ~= nil then
@@ -771,6 +802,31 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 				})
 			end
 		end
+		-- Fitted helmet parts and pouches: switches, then removal.
+		if GearMods.isShell(item.defId) and string.sub(fromId, 1, 6) ~= "world:" then
+			for _, f in GearMods.fitted(item) do
+				local partDef = Items.get(f.part.defId)
+				local short = if partDef then partDef.shortName else f.part.defId
+				if f.def.toggle then
+					local on = f.part.active == true
+					local label = if f.def.kind == "nvg"
+						then (if on then "Flip up" else "Flip down")
+						else (if on then "Switch off" else "Switch on")
+					table.insert(entries, {
+						text = `{label} {short}`,
+						run = function()
+							request("ToggleGearPart", item.uid, f.slot)
+						end,
+					})
+				end
+				table.insert(entries, {
+					text = `Remove {short}`,
+					run = function()
+						detachGearToFree(item.uid, f.slot, f.part)
+					end,
+				})
+			end
+		end
 		if def.category == "Weapon" and string.sub(fromId, 1, 6) ~= "world:" then
 			table.insert(entries, {
 				text = "Modify",
@@ -858,7 +914,10 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 				ZIndex = 32,
 				Parent = row,
 			})
-			for i = 4, 9 do
+			local open = if inventory ~= nil and inventory.quickSlotCount ~= nil
+				then inventory.quickSlotCount
+				else #GearMods.QUICK_KEYS
+			for i = 4, 3 + open do
 				local key = tostring(i)
 				local b = Theme.make("TextButton", {
 					Position = UDim2.fromOffset(52 + (i - 4) * 19, 5),
@@ -1192,6 +1251,8 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 				blocked = "FILLED BY ARMORED RIG"
 			elseif EquipSlots.blockedBy(slot, helmetDef) then
 				blocked = "BLOCKED BY HELMET"
+			elseif EquipSlots.blockedByItem(slot, helmet, Items.get) then
+				blocked = "HELMET EAR PRO"
 			end
 			slotCard(slotsFrame, slot, s[2], view.slots[slot], i, blocked)
 		end
@@ -1312,6 +1373,42 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 					else
 						request("AttachMod", d.item.uid, d.fromId, weapon.uid, path)
 					end
+				end
+				render()
+				return
+			end
+		end
+		-- A gear part dropped on a worn helmet/rig/armour/belt card or on a
+		-- shell's tile: the server picks the first free slot that takes it.
+		if def ~= nil and def.category == "GearPart" then
+			local shell: ItemInstance? = nil
+			local view = inventory
+			for _, target in targets do
+				if not target.isGrid and inside(target.frame, m) and view ~= nil then
+					local slotName = string.sub(target.id, 6)
+					if
+						string.sub(target.id, 1, 5) == "slot:" and table.find(GearMods.EQUIP_SLOTS, slotName)
+					then
+						shell = view.slots[slotName]
+					end
+					break
+				end
+			end
+			if shell == nil then
+				for _, ref in tiles do
+					if ref.item.uid ~= d.item.uid and inside(ref.frame, m) then
+						if GearMods.isShell(ref.item.defId) then
+							shell = ref.item
+						end
+						break
+					end
+				end
+			end
+			if shell ~= nil then
+				if GearMods.findSlotFor(shell, d.item.defId, nil) == nil then
+					Toast.show("No free slot on that for this part.", 3)
+				else
+					request("AttachGearPart", d.item.uid, d.fromId, shell.uid, "")
 				end
 				render()
 				return

@@ -5,6 +5,7 @@
 local ItemVariants = require("./ItemVariants")
 local ItemsArsenal = require("./ItemsArsenal")
 local ItemsGear = require("./ItemsGear")
+local ItemsGearMods = require("./ItemsGearMods")
 local Types = require("./Types")
 
 type ItemDef = Types.ItemDef
@@ -2927,6 +2928,10 @@ end
 for _, def in ItemsGear do
 	table.insert(defs, def)
 end
+-- Helmet parts, pouches and belts live in ItemsGearMods.luau.
+for _, def in ItemsGearMods do
+	table.insert(defs, def)
+end
 -- Colour variants copy their base item (ItemVariants.luau).
 do
 	local bases: { [string]: ItemDef } = {}
@@ -3005,6 +3010,12 @@ for _, def in defs do
 	end
 	if def.category == "Melee" then
 		assert(def.melee, `{id} needs melee stats`)
+	end
+	if def.category == "GearPart" then
+		assert(
+			def.gearSlots and #def.gearSlots > 0 and def.maxStack == 1,
+			`{id} needs gearSlots and maxStack 1`
+		)
 	end
 	if def.category == "Armband" then
 		assert(def.color and #def.color == 3 and def.colorName, `{id} needs a colour`)

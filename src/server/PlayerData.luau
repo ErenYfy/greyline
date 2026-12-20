@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
+local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -160,6 +161,17 @@ local function migrate(data: ProfileData)
 		if Grid.autoPlace(data.stash, entry.item) == nil then
 			warn(`[PlayerData] no stash room for misplaced {entry.item.defId}; left in {entry.slot}`)
 			loadout[entry.slot] = entry.item
+		end
+	end
+	-- Fitted gear parts that no longer fit their shell come off into the stash.
+	for _, equipSlot in GearMods.EQUIP_SLOTS do
+		local shell: Types.ItemInstance? = loadout[equipSlot]
+		if shell ~= nil then
+			for _, part in GearMods.sanitize(shell) do
+				if Grid.autoPlace(data.stash, part) == nil then
+					warn(`[PlayerData] no stash room for loose gear part {part.defId}; dropped`)
+				end
+			end
 		end
 	end
 	data.dataVersion = Config.DataVersion

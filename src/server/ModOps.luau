@@ -50,7 +50,7 @@ local function findWeapon(data: ProfileData, ids: { string }, uid: string): Item
 			return item
 		end
 	end
-	for _, id in ids do
+	for _, id in Inventory.expandIds(data, ids) do
 		local grid = Inventory.gridFor(data, id)
 		local entry = if grid then grid.entries[uid] else nil
 		if entry ~= nil then
@@ -87,7 +87,7 @@ function ModOps.attach(
 	if data == nil or (options.canAct ~= nil and not options.canAct(player)) then
 		return false, "Can't do that now."
 	end
-	if table.find(options.ids, fromId) == nil then
+	if not Inventory.allows(options.ids, fromId) then
 		return false, "Item not found."
 	end
 	local grid = Inventory.gridFor(data, fromId)
@@ -135,7 +135,7 @@ function ModOps.detach(
 	if options.weaponBusy ~= nil and options.weaponBusy(player, weaponUid) then
 		return false, "Weapon is busy."
 	end
-	local grid = if table.find(options.ids, toId) ~= nil then Inventory.gridFor(data, toId) else nil
+	local grid = if Inventory.allows(options.ids, toId) then Inventory.gridFor(data, toId) else nil
 	if grid == nil then
 		return false, "Can't put it there."
 	end

@@ -11,6 +11,7 @@ local specs = {
 	Ballistics = require("./Ballistics.spec"),
 	BehaviorTree = require("./BehaviorTree.spec"),
 	GearArt = require("./GearArt.spec"),
+	GearMods = require("./GearMods.spec"),
 	GearPrep = require("./GearPrep.spec"),
 	GearSlots = require("./GearSlots.spec"),
 	GearSources = require("./GearSources.spec"),

@@ -12,14 +12,22 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GearArt = require("./GearArt")
+local Items = require("./Items")
 
 local GearLook = {}
+
+-- One fitted modular part (GearMods.lookParts): on the shell worn in `on`
+-- ("helmet", "rig", "armor", "belt"), at the Attachment named `slot`.
+export type PartLook = { on: string, slot: string, id: string, active: boolean? }
 
 export type Loadout = {
 	helmet: string?,
 	armor: string?,
 	rig: string?,
+	belt: string?,
 	backpack: string?,
+	-- Fitted helmet parts and pouches (GearMods.lookParts).
+	parts: { PartLook }?,
 	-- Cosmetic layers (no gameplay): ids from COSMETIC below. headset,
 	-- faceCover, eyewear, armband and melee come from the equipped item's
 	-- `look` (EquipSlots.wornLooks), else the operator preset.
@@ -489,6 +497,15 @@ local LOOKS: { [string]: { Piece } } = {
 	carrier_trench5 = carrier(WOODLAND, { stomach = true }),
 	carrier_breacher = carrier(DARK, { rows = 2, stomach = true }),
 	carrier_hold6 = carrier(RANGER, { heavy = true, rows = 2 }),
+	-- Belts (GearMods: pouches hang on their Holster, Dump and MagPouch slots).
+	belt_cobra = {
+		p("LowerTorso", v(1.1, 0.34, 1.12), v(0, 0.15, 0), COYOTE, FABRIC),
+		p("LowerTorso", v(0.14, 0.2, 0.06), v(0, 0.15, -1.16), BLACK, METAL), -- buckle
+	},
+	belt_duty = {
+		p("LowerTorso", v(1.08, 0.26, 1.1), v(0, 0.15, 0), BLACK, FABRIC),
+		p("LowerTorso", v(0.1, 0.16, 0.05), v(0, 0.15, -1.13), STEEL, METAL),
+	},
 	-- Backpacks.
 	daypack = {
 		p("UpperTorso", v(0.72, 0.78, 0.4), v(0, -0.05, 1.45), RANGER, FABRIC),
@@ -661,7 +678,7 @@ local MOUNTED: { [string]: boolean } = {
 -- Front-facing pieces of a rig sit further out over a vest.
 local OVER_VEST = 0.18
 
-local SLOTS = { "armor", "rig", "helmet", "backpack" }
+local SLOTS = { "armor", "rig", "belt", "helmet", "backpack" }
 local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "armband", "melee", "helmetAddon", "kneepads" }
 
 local function rgb(c: { number }): Color3
@@ -777,6 +794,12 @@ local function placeArt(
 		end
 		copy.Name = `{slot}_{id}_{piece.mesh.Name}`
 		copy.Size = copy.Size * kv
+		-- Slot attachments for fitted parts (GearArt.MOUNTS) scale with the mesh.
+		for _, child in copy:GetChildren() do
+			if child:IsA("Attachment") then
+				child.CFrame = CFrame.new(child.CFrame.Position * kv) * child.CFrame.Rotation
+			end
+		end
 		copy.PivotOffset = CFrame.new(copy.PivotOffset.Position * kv) * copy.PivotOffset.Rotation
 		if turned then
 			copy.PivotOffset = copy.PivotOffset * TURN:Inverse()
@@ -805,6 +828,122 @@ local function placeArt(
 		copy.Parent = folder
 	end
 	return depth
+end
+
+-- The Attachment named `slot` on the art placed for equipment slot `on`.
+local function shellAttachment(folder: Folder, on: string, slot: string): Attachment?
+	local name = GearArt.attachmentName(slot)
+	local prefix = `{on}_`
+	for _, child in folder:GetChildren() do
+		if child:IsA("BasePart") and string.sub(child.Name, 1, #prefix) == prefix then
+			local a = child:FindFirstChild(name)
+			if a ~= nil and a:IsA("Attachment") then
+				return a
+			end
+		end
+	end
+	return nil
+end
+
+local function weldTo(anchor: BasePart, part: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = anchor
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+-- A helmet light that is on: a spotlight on a small invisible holder at
+-- `at`, shining forward.
+local function addBeam(folder: Folder, anchor: BasePart, at: CFrame, name: string)
+	local holder = Instance.new("Part")
+	holder.Name = `{name}_Beam`
+	holder.Size = Vector3.new(0.05, 0.05, 0.05)
+	holder.Transparency = 1
+	cosmetic(holder)
+	holder.CastShadow = false
+	holder.CFrame = at
+	local light = Instance.new("SpotLight")
+	light.Face = Enum.NormalId.Front
+	light.Angle = 45
+	light.Range = 40
+	light.Brightness = 3
+	light.Parent = holder
+	weldTo(anchor, holder)
+	holder.Parent = folder
+end
+
+-- Fitted modular parts: each part's art (or a tiny block stand-in) on the
+-- shell's Attachment named after its slot, else on the default mount.
+local function placeParts(model: Model, folder: Folder, parts: { PartLook })
+	for _, fitted in parts do
+		local mount = GearArt.MOUNTS[fitted.slot]
+		if mount == nil then
+			continue
+		end
+		local body = model:FindFirstChild(mount.at)
+		if body == nil or not body:IsA("BasePart") then
+			continue
+		end
+		local name = `part_{fitted.on}_{fitted.slot}`
+		local half = body.Size / 2
+		local attachment = shellAttachment(folder, fitted.on, fitted.slot)
+		local anchor: BasePart = body
+		local at: CFrame
+		if attachment ~= nil and attachment.Parent ~= nil and attachment.Parent:IsA("BasePart") then
+			anchor = attachment.Parent :: BasePart
+			at = attachment.WorldCFrame
+		else
+			local o = mount.offset
+			at = body.CFrame * CFrame.new(o.x * half.X, o.y * half.Y, o.z * half.Z)
+		end
+		local isNvg = fitted.slot == "NVG"
+		local art = GearLook.art(fitted.id)
+		if art ~= nil then
+			local copy = art:Clone()
+			local k = GearArt.partScale(mount.at, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
+			if math.abs(k - 1) > 1e-3 then
+				copy:ScaleTo(copy:GetScale() * k)
+			end
+			-- NVG art is modelled flipped down; up turns it about the hinge.
+			local flip = if isNvg and not fitted.active
+				then CFrame.Angles(math.rad(GearArt.NVG_UP_ANGLE), 0, 0)
+				else CFrame.identity
+			copy:PivotTo(at * flip)
+			for _, d in copy:GetDescendants() do
+				if d:IsA("BasePart") then
+					cosmetic(d)
+					d.Name = `{name}_{d.Name}`
+					weldTo(anchor, d)
+					d.Parent = folder
+				end
+			end
+			copy:Destroy()
+		else
+			-- Stand-in: one small block in the part's colour.
+			local def = Items.get(fitted.id)
+			local colour = if def ~= nil and def.tint ~= nil then rgb(def.tint) else DARK
+			local o = if fitted.active and mount.activeOffset ~= nil then mount.activeOffset else nil
+			local place = at
+			if o ~= nil and attachment == nil then
+				place = body.CFrame * CFrame.new(o.x * half.X, o.y * half.Y, o.z * half.Z)
+			elseif isNvg and not fitted.active then
+				place = place * CFrame.Angles(math.rad(-30), 0, 0)
+			end
+			local block = Instance.new("Part")
+			block.Name = name
+			block.Size = Vector3.new(mount.size.x, mount.size.y, mount.size.z) * body.Size
+			block.Color = colour
+			block.Material = if fitted.slot == "Goggles" then Enum.Material.Glass else FABRIC
+			block.Transparency = if fitted.slot == "Goggles" then 0.3 else 0
+			cosmetic(block)
+			block.CFrame = place
+			weldTo(anchor, block)
+			block.Parent = folder
+		end
+		if fitted.active and (fitted.slot == "LightLeft" or fitted.slot == "LightRight") then
+			addBeam(folder, anchor, at, name)
+		end
+	end
 end
 
 -- Put the gear for `loadout` (item ids per slot) on `model`, replacing any
@@ -884,6 +1023,10 @@ function GearLook.apply(model: Model, loadout: Loadout)
 			weld.Parent = part
 			part.Parent = folder
 		end
+	end
+	local parts = loadout.parts
+	if parts ~= nil then
+		placeParts(model, folder, parts)
 	end
 	folder.Parent = model
 end
