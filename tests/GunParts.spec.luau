@@ -124,7 +124,7 @@ return {
 				local hasBolt = table.find(a.meshes, "Bolt") ~= nil
 				T.eq(a.carrier ~= nil, hasBolt, `{id}: carrier driver iff a Bolt mesh`)
 			end
-			-- AR, SR, K-45 and the AK-style VKs: handle and shots; the VK
+			-- AR, SR, DU-45 and the AK-style VKs: handle and shots; the VK
 			-- carrier is one piece with its right-side handle, so equal travel.
 			for _, id in { "ar556_sentry", "sr308_longrun", "k45_bramble", "vk74_stray", "vk47_bastion" } do
 				T.eq(GunParts.carrierDriver(id), "handle", id)
@@ -208,7 +208,7 @@ return {
 		end,
 	},
 	{
-		name = "mag release presses towards the gun's left; the K-45 paddle turns",
+		name = "mag release presses towards the gun's left; the DU-45 paddle turns",
 		run = function()
 			local button = GunParts.motion("ar556_sentry", "MagRelease") :: GunParts.Motion
 			T.eq(button.kind, "slide")

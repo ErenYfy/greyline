@@ -72,7 +72,7 @@ export type WeaponStats = {
 	heatPerShot: number,
 }
 
--- AR-pattern receivers (AR-556 and SR-308) share their root slots; barrels,
+-- AR-pattern receivers (AR-556 and TF-308) share their root slots; barrels,
 -- handguards and gas blocks are per platform, grips/stocks/handles are shared.
 -- Without iron sights (and no optic) aiming is slower: no sight picture to find.
 local SENTRY_SLOTS: { Types.SlotDef } = {

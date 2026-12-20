@@ -298,7 +298,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 	local slideParts = gun.moving.Slide or {}
 	local pumpParts = gun.moving.Pump or {}
 	-- Detail-rework pieces (empty on older art).
-	local carrierParts = role("Bolt") -- the carrier seen in the port (AR, SR, K-45, VK)
+	local carrierParts = role("Bolt") -- the carrier seen in the port (AR, SR, DU-45, VK)
 	-- What moves it: the handle and the shots, the pump (M12), or the bolt
 	-- handle (B-338, where it is one of the boltParts already).
 	local carrierDriver = GunParts.carrierDriver(itemId)

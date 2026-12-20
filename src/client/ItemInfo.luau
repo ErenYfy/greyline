@@ -91,9 +91,9 @@ ItemInfo.MOD_SLOT_TEXT = table.freeze({
 -- Display names for platforms and part tags used in `fits` / slot tags.
 local PLATFORM_TEXT: { [string]: string } = {
 	sentry_platform = "AR-556 platform",
-	sentry_heavy_platform = "SR-308 platform",
+	sentry_heavy_platform = "TF-308 platform",
 	p9_platform = "P9",
-	k45_platform = "K45",
+	k45_platform = "DU-45",
 	m12_platform = "M12",
 	ridge_platform = "B-338",
 	hn_light_platform = "BX-556 platform",

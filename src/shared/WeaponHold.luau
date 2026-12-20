@@ -120,7 +120,7 @@ local DERIVED: { [string]: Derived } = {
 	-- towards the shoulder.
 	dg556_falke = { from = "ar556_sentry", dz = 0.08, dy = 0.01 },
 	vs9_hush = { from = "ar556_sentry" },
-	-- Battle rifle and marksman rifle, like the SR-308.
+	-- Battle rifle and marksman rifle, like the TF-308.
 	dw308_talon = { from = "sr308_longrun" },
 	vd54_steppe = { from = "sr308_longrun", dy = -0.01 },
 	-- Bolt actions, like the B-338.
@@ -130,7 +130,7 @@ local DERIVED: { [string]: Derived } = {
 	-- Magazine-fed AK-pattern shotgun: low irons on the receiver, no high comb.
 	vs12_brute = { from = "m12_harrow", eye = 0.45 },
 	b20_coach = { from = "m12_harrow", dy = 0.01 }, -- slim double: rides a little higher
-	-- Machine guns: SR-308 hold, heavier, so further out, lower and more right.
+	-- Machine guns: TF-308 hold, heavier, so further out, lower and more right.
 	lmg556_anvil = { from = "sr308_longrun", dx = 0.02, dy = -0.03, dz = -0.03, dpitch = -1 },
 	vp54_thresher = { from = "sr308_longrun", dx = 0.03, dy = -0.04, dz = -0.04, dpitch = -1 },
 	-- Batch 3 (gunsmith batch).
@@ -157,7 +157,7 @@ local DERIVED: { [string]: Derived } = {
 	-- Bullpups: the grip (handle) comes back towards the shoulder, like the Falke.
 	br556_corsair = { from = "ar556_sentry", dz = 0.08, dy = 0.01, eye = 0.45 }, -- carry-handle sights
 	cb556_bulwark = { from = "ar556_sentry", dz = 0.08, dy = 0.01 },
-	-- Battle and marksman rifles, like the SR-308.
+	-- Battle and marksman rifles, like the TF-308.
 	hn762_halberd = { from = "sr308_longrun" },
 	hn65_pike = { from = "sr308_longrun" },
 	dk762_gyr = { from = "sr308_longrun" },

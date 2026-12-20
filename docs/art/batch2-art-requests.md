@@ -85,7 +85,7 @@ Same as the AR-556: **flat PBR colours, no textures needed**, roughness/metallic
 Magazine items are new as separate models. Each weapon bakes its **factory magazine** as `Magazine`. Spare magazines get their own model `art/mags/<id>/` with `Mount` = centre of the feed lips (top), body hanging -Z, front of the mag toward +X. Code support for separate mag assets comes later; build them, lower priority.
 
 ### 1.8 Order of work
-Work top-down through **section 5**: runs of ~5 items. Most common guns first (VK-74, KT-9, VK-47, P9C, PP-9), each with its factory parts baked, then shared parts, then everything else.
+Work top-down through **section 5**: runs of ~5 items. Most common guns first (VK-74, DM-9, VK-47, P9C, PP-9), each with its factory parts baked, then shared parts, then everything else.
 
 ---
 
@@ -102,7 +102,7 @@ Common to every weapon: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `
 - Mount points: `Mount_barrel` (chamber, inside slide), `Mount_optic` (slide top, ahead of rear sight), `Mount_tactical` (frame rail centre, underside).
 - Moving: `Slide`. Factory mag baked: `mag_p9_12`.
 
-**k45p_thorn: Brannoch K-45P Thorn** (.45 service pistol), ~0.215 m, 5-7k
+**k45p_thorn: Vostrel Arms VA-45 Thorn** (.45 service pistol), ~0.215 m, 5-7k
 - Shape: full-size single-stack all-steel service pistol, slim flat-sided slide with rear vertical serrations, exposed rounded hammer, beavertail grip safety, straight front strap, thin dark grip panels with checkering, long flat trigger, slide stop lever on left.
 - Groups: `barrel`. Irons `irons_k45p` (squared steel notch and blade). Mount points: `Mount_barrel`, `Mount_optic` (slide top), `Mount_tactical` (short rail cut under frame dust cover).
 - Moving: `Slide` (`Hammer` static). Factory mag: `mag_k45p_8` (flush base pad).
@@ -126,7 +126,7 @@ Common to every weapon: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `
 
 ### 2.2 Submachine guns and PDW
 
-**t9_hornet: Brannoch KT-9 Hornet** (roller-locked 9mm SMG), ~0.68 m, 8-11k
+**t9_hornet: Draxen Werk DM-9 Hornet** (roller-locked 9mm SMG), ~0.68 m, 8-11k
 - Shape: roller-locked SMG, stamped tubular-and-box receiver with a cocking tube running over the barrel, non-reciprocating cocking handle forward-left in a slot, **drum rear sight** (rotary disc with apertures) and a **hooded ring front post**, push-pin lower grip housing with integral trigger guard, slim curved 9mm magazine, short barrel with three lugs at the tip, three welded claw notches on top of the receiver (no rail).
 - Groups: `handguard` (slim polymer forend, `Handguard_Poly`), `stock` (fixed polymer stock, `Stock_Poly`).
 - Irons `irons_hornet_drum`: `SightRear` drum, `SightFront` hooded post.
@@ -215,7 +215,7 @@ Common to every weapon: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `
 - Mount points: `Mount_stock` (receiver underside centre, where the action sits in the stock), `Mount_mount` (left side of the receiver, scope base position), `Mount_muzzle` (muzzle tip).
 - Moving: `Bolt`. No magazine model (internal).
 
-**hn308_vantage: Halberg & Ness HN-308 Vantage** (.308 bolt rifle), ~1.12 m, 9-12k
+**hn308_vantage: Corvel CV-308 Vantage** (.308 bolt rifle), ~1.12 m, 9-12k
 - Shape: modern bolt action, round receiver with a long integral top rail, fluted bolt with oversized knob, heavy free-floated barrel with thread, flush 5-round detachable box, **hunting stock** (sporter shape with palm swell, olive-grey polymer `Stock_Olive`, soft butt pad).
 - Groups: `barrel` (`Barrel`, crown = `Muzzle` mesh), `stock` (whole stock incl. forend).
 - No irons (no RearAperture/FrontPost).
@@ -251,15 +251,15 @@ Size = L (front-back at the feed lips, X) × W (Y) × H (drop below the well, Z)
 |---|---|---|---|---|---|---|
 | p9 | mag_p9_12 | P9 12-round compact | short double-stack, pinky base pad | 0.03×0.022×0.10 | steel body, polymer pad | 500 |
 | p9 | mag_p9_33 | P9 33-round stick | long stick, slight forward curve | 0.035×0.023×0.25 | polymer | 700 |
-| k45p | mag_k45p_8 | K-45P 8-round | single stack, flush flat pad | 0.032×0.018×0.12 | steel | 500 |
-| k45p | mag_k45p_13 | K-45P 13-round ext. | single stack + polymer extension sleeve | 0.032×0.02×0.17 | steel + polymer | 600 |
+| k45p | mag_k45p_8 | VA-45 8-round | single stack, flush flat pad | 0.032×0.018×0.12 | steel | 500 |
+| k45p | mag_k45p_13 | VA-45 13-round ext. | single stack + polymer extension sleeve | 0.032×0.02×0.17 | steel + polymer | 600 |
 | kp18 | mag_kp18_20 | KP-18 20-round | double stack, extended pad | 0.032×0.023×0.13 | polymer | 500 |
 | kp18 | mag_kp18_33 | KP-18 33-round | long stick, straight | 0.035×0.023×0.24 | polymer | 700 |
 | hn57 | mag_hn57_20 | BX-57 20-round | long slim, flush | 0.035×0.02×0.13 | polymer | 500 |
 | hn57 | mag_hn57_30 | BX-57 30-round ext. | slim + stepped extension | 0.035×0.02×0.18 | polymer | 600 |
-| t9 | mag_t9_15 | KT-9 15-round | short, slight curve | 0.032×0.024×0.12 | steel | 600 |
-| t9 | mag_t9_30 | KT-9 30-round | curved double stack, ribbed sides | 0.035×0.024×0.22 | steel | 800 |
-| t9 | mag_t9_50 | KT-9 50-round drum | single round drum (Ø0.11, 0.06 thick) on a 0.07 feed tower | 0.11×0.06×0.18 | polymer | 1.4k |
+| t9 | mag_t9_15 | DM-9 15-round | short, slight curve | 0.032×0.024×0.12 | steel | 600 |
+| t9 | mag_t9_30 | DM-9 30-round | curved double stack, ribbed sides | 0.035×0.024×0.22 | steel | 800 |
+| t9 | mag_t9_50 | DM-9 50-round drum | single round drum (Ø0.11, 0.06 thick) on a 0.07 feed tower | 0.11×0.06×0.18 | polymer | 1.4k |
 | pp9 | mag_pp9_20 | PP-9 20-round | straight box | 0.03×0.024×0.13 | steel | 500 |
 | pp9 | mag_pp9_30 | PP-9 30-round | straight box, ribbed | 0.03×0.024×0.19 | steel | 600 |
 | pdw57 | mag_pdw57_50 | BX-P57 50-round top | flat horizontal box lying along the gun top; `Mount` at the rear underside centre; translucent smoke | 0.30×0.045×0.035 | polymer (smoke) | 800 |
@@ -282,8 +282,8 @@ Size = L (front-back at the feed lips, X) × W (Y) × H (drop below the well, Z)
 | vs12 | mag_vs12_20 | VS-12 20-shell drum | large round drum (Ø0.22, 0.075 thick) | 0.22×0.075×0.25 | polymer | 1.5k |
 | vd54 | mag_vd54_10 | VD-54 10-round | tapered rimmed-round box, steel ribs | 0.085×0.03×0.13 | steel | 700 |
 | vd54 | mag_vd54_20 | VD-54 20-round | tapered, curved | 0.085×0.03×0.23 | polymer | 900 |
-| hn308 | mag_hn308_5 | HN-308 5-round | flush box | 0.075×0.025×0.06 | polymer | 500 |
-| hn308 | mag_hn308_10 | HN-308 10-round | short extended box | 0.075×0.028×0.11 | steel | 600 |
+| hn308 | mag_hn308_5 | CV-308 5-round | flush box | 0.075×0.025×0.06 | polymer | 500 |
+| hn308 | mag_hn308_10 | CV-308 10-round | short extended box | 0.075×0.028×0.11 | steel | 600 |
 | anvil_box | mag_anvil_100 | BX-249 100-round belt box | hard plastic box + short belt stub to the feed tray; `Mount` = box top at the receiver latch | 0.12×0.06×0.13 | polymer | 1.2k |
 | anvil_box | mag_anvil_200 | BX-249 200-round belt box | bigger hard box + belt stub | 0.17×0.08×0.15 | polymer | 1.3k |
 | vp54_box | mag_vp54_100 | VP-54 100-round belt box | steel can with folding carry handle + belt stub | 0.17×0.08×0.15 | steel | 1.3k |
@@ -301,7 +301,7 @@ Columns: **Size** L×W×H m (approx.). **Points** beyond `Mount` (always). **Ass
 | optic_gale_ring | Brevaux Gale ring sight | thin round ring (Ø0.045) with a dot emitter at the bottom, on a low curved arm and flat clamp base; shaped to the PDW top | 0.08×0.05×0.06 | Eye*, Lens | 800 | Mods (not baked) |
 | optic_dot_tube | Ostrin Comet tube red dot | 30 mm tube dot sight, rear/front lens, turret block on top and right, integral low cross-slot rail mount | 0.13×0.045×0.07 | Eye*, Lens ×2 | 1.5k | Mods |
 | optic_dot_closed | Ostrin Halo enclosed micro dot | small enclosed box emitter, square window, pistol slide footprint | 0.045×0.03×0.03 | Eye*, Lens ×2 | 600 | Mods |
-| optic_holo_mini | Ostrin Wick mini holographic | compact box body, square window with a top hood, side buttons, low QD lever | 0.09×0.045×0.06 | Eye*, Lens ×2 | 1.2k | Mods |
+| optic_holo_mini | Halveen Wick mini holographic | compact box body, square window with a top hood, side buttons, low QD lever | 0.09×0.045×0.06 | Eye*, Lens ×2 | 1.2k | Mods |
 | optic_reflex_rook | Kaltberg Rook reflex sight | eastern reflex: rounded-square open window with thick frame, rubber hood strip, side clamp lever | 0.11×0.045×0.07 | Eye*, Lens | 1.2k | Mods |
 | optic_3x_prism | Veyrin Threefold 3x prism | short boxy prism body, 0.025 eyepiece with rubber ring, front objective, integral rail mount | 0.11×0.05×0.07 | Eye*, Lens ×2 | 1.8k | Mods |
 | optic_4x_sentinel | Kaltberg Sentinel 4x combat scope | eastern combat scope: long tube with flared objective, long rubber eyecup, side turret housing, low rail clamp base | 0.27×0.05×0.08 | Eye*, Lens ×2 | 2k | Mods |
@@ -319,7 +319,7 @@ Modelled inside the weapon as `SightRear`/`SightFront`. See each weapon in secti
 | mount_dovetail_rail | Verrin Bridge QD dovetail rail | same side clamp with QD lever, long top rail; second short rail step at the rear-top for a dot | 0.20×0.06×0.08 | `Mount_optic`, `Mount_piggyback` | 1k | Mods |
 | mount_cantilever | Verrin Reach cantilever mount | rail clamp base with the ring/rail pushed forward and up on an arm | 0.12×0.035×0.05 | `Mount_optic` | 700 | Mods |
 | mount_riser_tall | Verrin Tower tall riser | tall rectangular riser block with lightening cuts, rail on top | 0.08×0.025×0.04 | `Mount_optic` | 500 | Mods |
-| mount_claw_hornet | Brannoch Hornet claw mount | clamp that hooks the KT-9's claw notches, two lever nuts, rail on top | 0.12×0.035×0.05 | `Mount_optic` | 800 | Mods |
+| mount_claw_hornet | Draxen Werk Hornet claw mount | clamp that hooks the DM-9's claw notches, two lever nuts, rail on top | 0.12×0.035×0.05 | `Mount_optic` | 800 | Mods |
 | mount_vm91_side | Varnhold VM-91 side scope mount | offset bracket on the left of the VM-91 receiver, lifts a rail over the bore (clears the bolt) | 0.12×0.05×0.07 | `Mount_optic` (over the bore, Y=0) | 700 | Mods |
 | mount_vm91_scout | Verrin Pioneer scout rail | long rail clamped to the rear barrel ahead of the receiver. `Mount` is on the left receiver point, so the rail sits **forward** of origin (~+0.12 m) | 0.20×0.03×0.03 | `Mount_optic` | 600 | Mods |
 
@@ -362,8 +362,8 @@ Modelled inside the weapon as `SightRear`/`SightFront`. See each weapon in secti
 |---|---|---|---|---|---|---|
 | barrel_p9c_std | Tesk P9C barrel | short pistol barrel, hood | 0.09 | Muzzle | 300 | baked |
 | barrel_p9c_thread | Tesk P9C threaded barrel | + 0.015 thread stub past the slide | 0.105 | Muzzle, `Mount_muzzle` | 400 | Mods |
-| barrel_k45p_std | Brannoch K-45P barrel | barrel with bushing ring | 0.13 | Muzzle | 300 | baked |
-| barrel_k45p_thread | Brannoch K-45P threaded barrel | + thread stub | 0.145 | Muzzle, `Mount_muzzle` | 400 | Mods |
+| barrel_k45p_std | Vostrel Arms VA-45 barrel | barrel with bushing ring | 0.13 | Muzzle | 300 | baked |
+| barrel_k45p_thread | Vostrel Arms VA-45 threaded barrel | + thread stub | 0.145 | Muzzle, `Mount_muzzle` | 400 | Mods |
 | barrel_hn57_std | H&N BX-57 barrel | slim barrel | 0.12 | Muzzle | 300 | baked |
 | barrel_hn57_thread | H&N BX-57 threaded barrel | + thread stub | 0.135 | Muzzle, `Mount_muzzle` | 400 | Mods |
 | barrel_r357_4 | Redwick R357 4" barrel | barrel + full underlug + ramp blade (`Barrel_Blade`) | 0.12 | Muzzle | 800 | baked |
@@ -387,10 +387,10 @@ Modelled inside the weapon as `SightRear`/`SightFront`. See each weapon in secti
 | id | Name | Shape | Length | Points | Tris | Asset |
 |---|---|---|---|---|---|---|
 | hg_sentry_mlok | Strake Lattice 13" handguard (AR-556) | slim free-float tube with rows of rounded slots at 3, 6, 9 o'clock, full top rail | 0.33 | LeftGrip, `Mount_rail_top`, `Mount_mlok_bottom/left/right` | 2.5k | Mods |
-| hg_heavy_mlok | Strake Lattice 15" heavy handguard (SR-308) | same, larger diameter | 0.38 | same | 2.5k | Mods |
-| hg_hornet_slim | Brannoch Hornet slim handguard | slim round polymer forend | 0.16 | LeftGrip | 600 | baked |
+| hg_heavy_mlok | Strake Lattice 15" heavy handguard (TF-308) | same, larger diameter | 0.38 | same | 2.5k | Mods |
+| hg_hornet_slim | Draxen Werk Hornet slim handguard | slim round polymer forend | 0.16 | LeftGrip | 600 | baked |
 | hg_hornet_rail | Brannoch Hornet tri-rail handguard | aluminium forend with bottom + side rails | 0.17 | LeftGrip, `Mount_rail_bottom`, `Mount_rail_right` | 1.2k | Mods |
-| hg_hornet_wide | Brannoch Hornet wide forend | wide flat-bottom polymer forend with switch pad, side rails | 0.17 | LeftGrip, `Mount_rail_left`, `Mount_rail_right` | 1k | Mods |
+| hg_hornet_wide | Draxen Werk Hornet wide forend | wide flat-bottom polymer forend with switch pad, side rails | 0.17 | LeftGrip, `Mount_rail_left`, `Mount_rail_right` | 1k | Mods |
 | hg_vk_poly | Varnhold VK polymer handguard | lower polymer handguard, ribbed, finger shelf | 0.23 | LeftGrip | 800 | baked + Mods |
 | hg_vk_wood | Varnhold VK wooden handguard | lower wood handguard with finger grooves, steel retainer | 0.23 | LeftGrip | 800 | baked + Mods |
 | hg_vk_quad | Strake Quadrail VK handguard | squared aluminium lower with bottom/left/right rails | 0.23 | LeftGrip, `Mount_rail_bottom/left/right` | 1.5k | Mods |
@@ -452,8 +452,8 @@ Foregrips: `Mount` = top of the rail clamp, body hangs -Z, `LeftGrip` on the gri
 | stock_vk_wood | Varnhold VK wooden stock | fixed wood stock, steel butt plate | 0.25 | `Mount_buttpad` | 1k | baked + Mods |
 | stock_vk_fold | Varnhold VK side-folding stock | skeleton tubular side-folder, modelled open | 0.24 | – | 1k | Mods |
 | stock_vk_crest | Corrowind Crest VK stock | modern adjustable stock with cheek riser on a folding hinge block | 0.26 | `Mount_buttpad` | 1.5k | Mods |
-| stock_hornet_fixed | Brannoch Hornet fixed stock | fixed polymer stock | 0.24 | – | 900 | baked |
-| stock_hornet_retract | Brannoch Hornet retractable stock | two-rail collapsing stock with cupped butt, modelled extended | 0.23 | – | 1k | Mods |
+| stock_hornet_fixed | Draxen Werk Hornet fixed stock | fixed polymer stock | 0.24 | – | 900 | baked |
+| stock_hornet_retract | Draxen Werk Hornet retractable stock | two-rail collapsing stock with cupped butt, modelled extended | 0.23 | – | 1k | Mods |
 | stock_pp9_fold | Varnhold PP-9 folding stock | stamped top-folder with butt plate | 0.24 | – | 700 | baked |
 | stock_kp18_wire | Kessmark KP-18 wire stock | bent wire stock with grip-bottom lug, butt loop | 0.25 | – | 700 | Mods |
 | stock_vs9_skel | Zarech ZS-9 skeleton stock | open wood-laminate skeleton | 0.25 | – | 900 | baked |

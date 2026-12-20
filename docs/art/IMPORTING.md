@@ -105,7 +105,7 @@ and does the same conversion as the hand-made ones:
 - uses the fixed point order
 - keeps the groups in file order
 - drops weapon groups whose slot the gun doesn't have (with a warning; for
-  example the K-45 handguard and the M12 barrel stay fixed)
+  example the DU-45 handguard and the M12 barrel stay fixed)
 - warns about points outside the bounding box and missing required points
 
 Run it from the repo root, after `git fetch origin`:

@@ -151,13 +151,13 @@ local MOTIONS: { [Role]: Motion } = {
 
 -- Per-gun overrides of a part's motion.
 local MOTION_BY_GUN: { [string]: { [Role]: Motion } } = {
-	-- K-45: the release is a paddle behind the mag well, pushed forward
+	-- DU-45: the release is a paddle behind the mag well, pushed forward
 	-- and down (turns about the axis across the gun).
 	k45_bramble = {
 		MagRelease = { kind = "turn", axis = "X", amount = deg(14) },
 		Selector = { kind = "turn", axis = "X", amount = deg(80) },
 	},
-	-- SR-308 and AR share the lower; nothing to change.
+	-- TF-308 and AR share the lower; nothing to change.
 	-- P9 frame safety: a short flick down, not a rifle lever's quarter turn.
 	p9_warden = {
 		Selector = { kind = "turn", axis = "X", amount = deg(35) },
@@ -204,7 +204,7 @@ end
 -- The imported art, per gun (assets/Weapons/<id>.rbxm mesh names)
 
 -- What drives a gun's Bolt mesh: the charging handle and the shots (AR,
--- SR, K-45, VK), the pump through its action bars (M12), or the bolt-action
+-- SR, DU-45, VK), the pump through its action bars (M12), or the bolt-action
 -- handle it is part of (B-338).
 export type CarrierDriver = "handle" | "pump" | "bolt"
 

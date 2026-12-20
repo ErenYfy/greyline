@@ -119,7 +119,7 @@ local list: { AmmoStats } = {
 		velocity = 1350,
 		tracer = false,
 	},
-	-- .45 ACP (K-45 Bramble): slow, heavy, hits hard but stops at armor
+	-- .45 ACP (DU-45 Bramble): slow, heavy, hits hard but stops at armor
 	{
 		id = "ammo_45_hp",
 		caliber = "45acp",
@@ -156,7 +156,7 @@ local list: { AmmoStats } = {
 		tracer = false,
 		drag = 0.1,
 	},
-	-- 7.62 (SR-308 Longrun)
+	-- 7.62 (TF-308 Longrun)
 	{
 		id = "ammo_308_sp",
 		caliber = "308",

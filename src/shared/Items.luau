@@ -117,7 +117,8 @@ local defs: { ItemDef } = {
 	-- Magazines
 	{
 		id = "mag_p9_15",
-		name = "P9 15-round magazine",
+		name = "Tesk P9 15-round magazine",
+		brand = "Tesk",
 		shortName = "P9 15",
 		category = "Magazine",
 		caliber = "9x19",
@@ -131,7 +132,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_p9_21",
-		name = "P9 21-round extended magazine",
+		name = "Tesk P9 21-round extended magazine",
+		brand = "Tesk",
 		shortName = "P9 21",
 		category = "Magazine",
 		caliber = "9x19",
@@ -145,7 +147,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_ar_20",
-		name = "AR 20-round magazine",
+		name = "Vostrel Arms AR 20-round magazine",
+		brand = "Vostrel Arms",
 		shortName = "AR 20",
 		category = "Magazine",
 		caliber = "556",
@@ -159,7 +162,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_ar_30",
-		name = "AR 30-round magazine",
+		name = "Vostrel Arms AR 30-round magazine",
+		brand = "Vostrel Arms",
 		shortName = "AR 30",
 		category = "Magazine",
 		caliber = "556",
@@ -1568,8 +1572,8 @@ local defs: { ItemDef } = {
 	-- M12 Harrow pump shotgun and its shells
 	{
 		id = "m12_harrow",
-		name = "Corvel M12 Harrow pump shotgun",
-		brand = "Corvel",
+		name = "Harrowgate M12 Harrow pump shotgun",
+		brand = "Harrowgate",
 		shortName = "Harrow",
 		category = "Weapon",
 		slot = "primary",
@@ -1608,7 +1612,8 @@ local defs: { ItemDef } = {
 		-- Built into the M12: it lives in the weapon's `mag` field and is never
 		-- swapped out. Combat reloads it shell by shell from carried 12ga rounds.
 		id = "mag_m12_tube",
-		name = "M12 tube magazine (built in)",
+		name = "Harrowgate M12 tube magazine (built in)",
+		brand = "Harrowgate",
 		shortName = "Tube",
 		category = "Magazine",
 		caliber = "12ga",
@@ -1660,8 +1665,8 @@ local defs: { ItemDef } = {
 	-- Phase 4: K-45 Bramble, SR-308 Longrun, B-338 Ridge, their ammo and magazines
 	{
 		id = "k45_bramble",
-		name = "Brannoch K-45 Bramble .45 submachine gun",
-		brand = "Brannoch",
+		name = "Draxen Werk DU-45 Bramble .45 submachine gun",
+		brand = "Draxen Werk",
 		shortName = "Bramble",
 		category = "Weapon",
 		slot = "primary",
@@ -1674,8 +1679,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "sr308_longrun",
-		name = "Vostrel Arms SR-308 Longrun marksman rifle",
-		brand = "Vostrel Arms",
+		name = "Thornfield TF-308 Longrun marksman rifle",
+		brand = "Thornfield",
 		shortName = "Longrun",
 		category = "Weapon",
 		slot = "primary",
@@ -1798,8 +1803,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_k45_25",
-		name = "K-45 25-round magazine",
-		shortName = "K45 25",
+		name = "Draxen Werk DU-45 25-round magazine",
+		brand = "Draxen Werk",
+		shortName = "DU45 25",
 		category = "Magazine",
 		caliber = "45acp",
 		capacity = 25,
@@ -1812,8 +1818,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_sr308_10",
-		name = "SR-308 10-round magazine",
-		shortName = "SR 10",
+		name = "Thornfield TF-308 10-round magazine",
+		brand = "Thornfield",
+		shortName = "TF 10",
 		category = "Magazine",
 		caliber = "308",
 		capacity = 10,
@@ -1826,8 +1833,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_sr308_20",
-		name = "SR-308 20-round magazine",
-		shortName = "SR 20",
+		name = "Thornfield TF-308 20-round magazine",
+		brand = "Thornfield",
+		shortName = "TF 20",
 		category = "Magazine",
 		caliber = "308",
 		capacity = 20,
@@ -1840,7 +1848,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mag_b338_5",
-		name = "B-338 5-round magazine",
+		name = "Halberg & Ness B-338 5-round magazine",
+		brand = "Halberg & Ness",
 		shortName = "Ridge 5",
 		category = "Magazine",
 		caliber = "338",
@@ -1868,8 +1877,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "optic_holo_box",
-		name = "Ostrin Optics Boxlight holographic sight",
-		brand = "Ostrin Optics",
+		name = "Halveen Boxlight holographic sight",
+		brand = "Halveen",
 		shortName = "Boxlight",
 		category = "Mod",
 		modSlot = "optic",
@@ -2169,8 +2178,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "irons_m12_bead",
-		name = "Corvel M12 bead and ghost ring sights",
-		brand = "Corvel",
+		name = "Harrowgate M12 bead and ghost ring sights",
+		brand = "Harrowgate",
 		shortName = "Bead",
 		category = "Mod",
 		modSlot = "irons",
@@ -2260,8 +2269,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "barrel_heavy_16",
-		name = 'Vostrel Arms Longrun 16" barrel',
-		brand = "Vostrel Arms",
+		name = 'Thornfield Longrun 16" barrel',
+		brand = "Thornfield",
 		shortName = "L-16",
 		category = "Mod",
 		modSlot = "barrel",
@@ -2273,8 +2282,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "barrel_heavy_13",
-		name = 'Vostrel Arms Longrun 13" short barrel',
-		brand = "Vostrel Arms",
+		name = 'Thornfield Longrun 13" short barrel',
+		brand = "Thornfield",
 		shortName = "L-13",
 		category = "Mod",
 		modSlot = "barrel",
@@ -2286,8 +2295,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "barrel_heavy_20",
-		name = 'Vostrel Arms Longrun 20" match barrel',
-		brand = "Vostrel Arms",
+		name = 'Thornfield Longrun 20" match barrel',
+		brand = "Thornfield",
 		shortName = "L-20",
 		category = "Mod",
 		modSlot = "barrel",
@@ -2325,8 +2334,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "gas_heavy_low",
-		name = "Vostrel Arms Longrun low-profile gas block",
-		brand = "Vostrel Arms",
+		name = "Thornfield Longrun low-profile gas block",
+		brand = "Thornfield",
 		shortName = "Gas L",
 		category = "Mod",
 		modSlot = "gasblock",
@@ -2390,8 +2399,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "hg_heavy_std",
-		name = 'Vostrel Arms Longrun 10" handguard',
-		brand = "Vostrel Arms",
+		name = 'Thornfield Longrun 10" handguard',
+		brand = "Thornfield",
 		shortName = "L-HG10",
 		category = "Mod",
 		modSlot = "handguard",
@@ -2403,8 +2412,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "hg_heavy_long",
-		name = 'Vostrel Arms Longrun 15" free-float handguard',
-		brand = "Vostrel Arms",
+		name = 'Thornfield Longrun 15" free-float handguard',
+		brand = "Thornfield",
 		shortName = "L-HG15",
 		category = "Mod",
 		modSlot = "handguard",
@@ -2468,8 +2477,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "stock_longrun_prec",
-		name = "Vostrel Arms Longrun precision stock",
-		brand = "Vostrel Arms",
+		name = "Thornfield Longrun precision stock",
+		brand = "Thornfield",
 		shortName = "L-Stock",
 		category = "Mod",
 		modSlot = "stock",
@@ -2481,8 +2490,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "stock_k45_fold",
-		name = "Brannoch K45 folding stock",
-		brand = "Brannoch",
+		name = "Draxen Werk DU-45 folding stock",
+		brand = "Draxen Werk",
 		shortName = "K-Stock",
 		category = "Mod",
 		modSlot = "stock",
@@ -2494,8 +2503,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "stock_m12_std",
-		name = "Corvel M12 polymer stock",
-		brand = "Corvel",
+		name = "Harrowgate M12 polymer stock",
+		brand = "Harrowgate",
 		shortName = "M-Stock",
 		category = "Mod",
 		modSlot = "stock",

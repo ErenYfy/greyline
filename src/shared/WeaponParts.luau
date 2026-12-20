@@ -22,7 +22,7 @@ local Types = require("./Types")
 type ModDef = Types.ModDef
 type SlotDef = Types.SlotDef
 
--- Platforms (families of receivers). The AR-556 and the SR-308 share grips,
+-- Platforms (families of receivers). The AR-556 and the TF-308 share grips,
 -- stocks and charging handles; barrels, gas blocks and handguards are per platform.
 local SENTRY = "sentry_platform"
 local HEAVY = "sentry_heavy_platform"

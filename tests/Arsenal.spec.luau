@@ -9,7 +9,9 @@ local T = require("./TestKit")
 
 type ItemInstance = Types.ItemInstance
 
--- Weapon and weapon-part brands (one per real-world maker; gear brands are separate).
+-- Weapon, magazine and weapon-part brands (strictly one per real-world maker;
+-- several per category; gear brands are separate). Kingsford, Delaure, Hradek
+-- and Sarvetz are reserved for guns we don't have yet.
 local BRANDS = {
 	"Vostrel Arms",
 	"Draxen Werk",
@@ -21,12 +23,20 @@ local BRANDS = {
 	"Redwick",
 	"Brannoch",
 	"Corvel",
+	"Harrowgate",
+	"Castellan",
+	"Thornfield",
+	"Kingsford",
+	"Delaure",
+	"Hradek",
+	"Sarvetz",
 	"Aldritz",
 	"Orvenne",
 	"Pellbridge",
 	"Varnhold",
 	"Zarech",
 	"Ostrin Optics",
+	"Halveen",
 	"Veyrin",
 	"Aurenholt",
 	"Kaltberg",
@@ -198,6 +208,19 @@ return {
 				local itemDef = Items.getOrError(def.id)
 				if itemDef.brand ~= nil then
 					T.truthy(table.find(BRANDS, itemDef.brand) ~= nil, `{def.id} brand {itemDef.brand}`)
+				end
+			end
+			-- Magazines: factory mags carry their gun's brand, polymer
+			-- aftermarket ones the furniture maker's.
+			for _, def in Items.all() do
+				if def.category == "Magazine" then
+					local brand = def.brand
+					T.truthy(brand ~= nil and table.find(BRANDS, brand) ~= nil, `{def.id} brand`)
+					T.eq(
+						string.sub(def.name, 1, #(brand :: string)),
+						brand,
+						`{def.id} name starts with brand`
+					)
 				end
 			end
 		end,

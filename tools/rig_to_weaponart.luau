@@ -16,7 +16,7 @@
 -- like the hand-written entries (sights, muzzle, grips, trigger, Mount_*,
 -- MagWell, Port), groups keep the rig.json order. A weapon group whose slot
 -- path names no root slot of that gun (Weapons.luau) is dropped with a
--- warning: the piece stays fixed on the model (e.g. the K-45 has no
+-- warning: the piece stays fixed on the model (e.g. the DU-45 has no
 -- handguard slot). "irons" and "muzzleDevice" are always kept.
 --
 -- Without --write the entries are printed. With --write each entry replaces

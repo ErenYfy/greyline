@@ -2,7 +2,7 @@
 
 For Codex (Blender scripts). Each entry is one model spec. Data source: `src/shared/ItemsBatch3.luau`, `Weapons.luau`, `WeaponParts.luau` (batch 3 sections). Pipeline, axes, rig.json, mesh names and budgets are **the same as batch 2** (`docs/art/batch2-art-requests.md` §1). Only the changes are listed in §1 below.
 
-**Naming rule:** every brand, model name and roll mark here is ours (Brevaux, Draxen Werk, Kessmark, Brannoch, Corvel, Varnhold, Zarech, Valdorno, Orvenne, Pellbridge, Strake, Verrin, Ostrin Optics, Veyrin, Grimwald, Halvik, Corrowind, Lumivane, Corvane, Tolvane, Hollowmere, Mutewell, Brackwater). The "Ref type" line on each gun names the real-world type **only so you can look up photos for proportions and shape**. Never model a real logo, trademark, model name, proof mark or serial format. Never copy a real roll mark. Never commit reference screenshots to the repo (it is public).
+**Naming rule:** every brand, model name and roll mark here is ours (Brevaux, Draxen Werk, Kessmark, Brannoch, Corvel, Castellan, Varnhold, Zarech, Valdorno, Orvenne, Pellbridge, Strake, Verrin, Ostrin Optics, Halveen, Veyrin, Grimwald, Halvik, Corrowind, Lumivane, Corvane, Tolvane, Hollowmere, Mutewell, Brackwater). The "Ref type" line on each gun names the real-world type **only so you can look up photos for proportions and shape**. Never model a real logo, trademark, model name, proof mark or serial format. Never copy a real roll mark. Never commit reference screenshots to the repo (it is public).
 
 ---
 
@@ -169,7 +169,7 @@ Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Ha
 
 ### 2.6 Shotgun and pistol
 
-**cs12_drover: Corvel CS-12 Drover** (12ga semi-auto shotgun), ~0.89 m stock open, 9-11k
+**cs12_drover: Castellan CS-12 Drover** (12ga semi-auto shotgun), ~0.89 m stock open, 9-11k
 - Ref type: M1014 / M4 Super 90 class. Alloy receiver with a top rail, **ghost-ring** rear and post front, tube magazine under the barrel, collapsible stock with a pistol grip.
 - Groups: `stock` (`stock_cs12_collapse`). Irons `irons_cs12_ghost`.
 - Mount points: `Mount_optic`, `Mount_muzzle`, `Mount_stock`, `Mount_tactical` (barrel clamp).
@@ -232,7 +232,7 @@ Columns as batch 2: **Asset** `Mods` = own part model; `baked` = factory-only, m
 ### 4.2 Optics, magnifier, mounts (8)
 | id | Name | Shape | Points | Tris | Asset |
 |---|---|---|---|---|---|
-| optic_holo_beacon | Ostrin Beacon extended holo | long box holo, big square window with hood, battery cap at the side, QD base | Eye*, `Mount_magnifier` | 1.4k | Mods |
+| optic_holo_beacon | Halveen Beacon extended holo | long box holo, big square window with hood, battery cap at the side, QD base | Eye*, `Mount_magnifier` | 1.4k | Mods |
 | optic_prism_quad | Veyrin Quadrant 4x prism | rounded prism body, big objective, rubber eyecup, rail on top | Eye*, `Mount_piggyback` | 2k | Mods |
 | magnifier_3x | Ostrin Tripler 3x flip magnifier | short tube on a flip-to-side mount, the lever on the left | Eye*, Lens ×2 | 1.2k | Mods |
 | optic_dg55_handle | DG-55 3x carry-handle sight | carry handle with an integral 3x sight in its rear | Eye*, `Mount_piggyback` | 1.5k | baked + Mods |

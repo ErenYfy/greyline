@@ -140,7 +140,7 @@ return {
 			T.truthy(WeaponHold.resolve("dg556_falke").hip.z > ar.z + 0.05, "bullpup held further back")
 			local lmg = WeaponHold.resolve("lmg556_anvil").hip
 			local sr = WeaponHold.resolve("sr308_longrun").hip
-			T.truthy(lmg.y < sr.y and lmg.z < sr.z, "LMG lower and further out than the SR-308")
+			T.truthy(lmg.y < sr.y and lmg.z < sr.z, "LMG lower and further out than the TF-308")
 		end,
 	},
 	{

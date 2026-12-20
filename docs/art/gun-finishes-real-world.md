@@ -12,7 +12,7 @@ Common: PBR maps BaseColor/Normal/Roughness/Metalness at 1024, unique non-overla
 - Polymer stock, grip and mag: matte black glass-filled nylon, with lighter grey scuffs on high points. The grip is slightly polished where the hand sits.
 - Pins and screws: dark steel, slightly glossier.
 
-## SR-308 Longrun: an AR-10 / SR-25 / M110-type DMR
+## TF-308 Longrun: an AR-10 / SR-25 / M110-type DMR
 - Receiver and handguard: flat dark earth (FDE) Cerakote (about #8b7a5c), satin. On edges it wears through to the black anodising underneath.
 - Heavy fluted barrel: black nitride.
 - Stock, grip and furniture: black polymer, or FDE where it's a stock part.
@@ -24,7 +24,7 @@ Common: PBR maps BaseColor/Normal/Roughness/Metalness at 1024, unique non-overla
 - Barrel: matte black nitride; the muzzle brake has heavy carbon.
 - Scope: matte black anodised. Lens caps and turrets show slight anodising wear to silver on the knurling peaks.
 
-## K-45 Bramble: a .45 polymer SMG (UMP / Vector type)
+## DU-45 Bramble: a .45 polymer SMG (UMP / Vector type)
 - Receiver body: matte black polymer with a molded micro-texture. Corners and edges are whitened or scuffed and a little lighter.
 - Steel parts (barrel, cocking handle, sling loops, pins): grey phosphate with slight edge polish.
 - Picatinny rails: anodised aluminium with silver tooth tops.

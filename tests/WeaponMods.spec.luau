@@ -407,7 +407,7 @@ return {
 	{
 		name = "a carried subtree must fit its new home",
 		run = function()
-			-- An SR-308 handguard with a foregrip can't go on the AR-556.
+			-- An TF-308 handguard with a foregrip can't go on the AR-556.
 			local dmr = WeaponMods.build("sr308_longrun", { ["handguard/rail_bottom"] = "grip_vert_post" })
 			local _, hg = WeaponMods.detach(dmr, "handguard")
 			local rifle = WeaponMods.detach(WeaponMods.build("ar556_sentry"), "handguard")
