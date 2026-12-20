@@ -246,6 +246,7 @@ export type ModDef = {
 	adsFov: number?, -- optics: camera FOV while aiming through it
 	light: boolean?, -- tactical: flashlight
 	laser: boolean?, -- tactical: visible laser
+	ir: boolean?, -- tactical: infrared laser / illuminator (seen only through night vision)
 }
 
 -- A weapon's handling after mods (WeaponMods.aggregate).
@@ -264,6 +265,7 @@ export type Handling = {
 	suppressed: boolean,
 	light: boolean,
 	laser: boolean,
+	ir: boolean, -- an infrared device is fitted
 }
 
 -- Modular gear (GearParts.luau, GearMods.luau) ------------------------------

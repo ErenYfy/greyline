@@ -343,6 +343,30 @@ local variants: { [string]: { Variant } } = {
 				extraLootTable = "drifter_pockets",
 			},
 		},
+		{
+			-- Batch 3: a VK in 5.56 with the service pistol.
+			weight = 1,
+			spec = {
+				primary = gun("vk556_marten", "mag_vk556_30", "ammo_556_fmj", 0.5, 1, 2),
+				holster = gun("bg9_gallant", "mag_bg9_15", "ammo_9mm_fmj", 0.6, 1),
+				helmet = "helmet_cap",
+				armor = "vest_soft",
+				rig = "rig_strap",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			-- Batch 3: a stockless PDW, cheap and close.
+			weight = 1,
+			spec = {
+				primary = gun("vp9_ferret", "mag_vp9_20", "ammo_9mm_hp", 0.5, 1, 1),
+				helmet = "helmet_cap",
+				rig = "rig_strap",
+				pockets = { { id = "ammo_9mm_fmj", min = 10, max = 20, chance = 0.5 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
 	},
 	["drifter/veteran"] = {
 		{
@@ -520,6 +544,54 @@ local variants: { [string]: { Variant } } = {
 					{ id = "medkit_field", min = 1, max = 1 },
 					{ id = "splint", min = 1, max = 1, chance = 0.5 },
 				},
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Batch 3: piston carbine with a magnified holo and a squad grip.
+			weight = 1,
+			spec = {
+				primary = gun("dk556_osprey", "mag_ar_30", "ammo_556_fmj", 0.8, 1, 2, {
+					optic = "optic_holo_beacon",
+					["optic/magnifier"] = "magnifier_3x",
+					["upper/handguard/rail_bottom"] = "grip_squad",
+					["upper/handguard/rail_right"] = "tac_light_long",
+				}),
+				holster = gun("dp45_rampart", "mag_dp45_12", "ammo_45_fmj", 0.8, 1),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Batch 3: quiet .300 carbine with subsonic rounds.
+			weight = 1,
+			spec = {
+				primary = gun("kx300_vigil", "mag_ar300_30", "ammo_300_sub", 0.8, 1, 2, {
+					["barrel/muzzle"] = "supp_300",
+					optic = "optic_dot_tube",
+				}),
+				helmet = "helmet_ballistic",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.6 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Batch 3: suppressed 4.6 PDW.
+			weight = 1,
+			spec = {
+				primary = gun("dk46_wasp", "mag_dk46_30", "ammo_46_fmj", 0.8, 1, 2, {
+					muzzle = "supp_46",
+					optic = "optic_holo_mini",
+				}),
+				helmet = "helmet_cap",
+				armor = "vest_plate",
+				rig = "rig_tactical",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pack",
 			},
 		},

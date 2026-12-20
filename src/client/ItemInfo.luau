@@ -38,6 +38,16 @@ local CALIBER_TEXT: { [string]: string } = {
 	["308"] = ".308",
 	["338"] = ".338",
 	["12ga"] = "12 gauge",
+	["357"] = ".357",
+	["57"] = "5.7mm",
+	["545"] = "5.45mm",
+	["762x39"] = "7.62x39mm",
+	["9x39"] = "9x39mm",
+	["762x54"] = "7.62x54R",
+	["300"] = ".300 subsonic",
+	["65"] = "6.5mm",
+	["46"] = "4.6x30mm",
+	["9x21"] = "9x21mm",
 }
 
 local FIRE_MODE_TEXT: { [string]: string } = {
@@ -71,6 +81,11 @@ ItemInfo.MOD_SLOT_TEXT = table.freeze({
 	piggyback = "Backup sight",
 	irons = "Iron sights",
 	magazine = "Magazine",
+	upper = "Upper receiver",
+	magnifier = "Magnifier",
+	switch = "Pressure switch",
+	rail_aux = "Side rail",
+	bipod = "Bipod",
 } :: { [string]: string })
 
 -- Display names for platforms and part tags used in `fits` / slot tags.
@@ -81,6 +96,15 @@ local PLATFORM_TEXT: { [string]: string } = {
 	k45_platform = "K45",
 	m12_platform = "M12",
 	ridge_platform = "B-338",
+	hn_light_platform = "HN-556 platform",
+	hn_heavy_platform = "HN-762 / HN-65 platform",
+	dk556_platform = "DK-556 platform",
+	dk762_platform = "DK-762 platform",
+	kx_platform = "KX platform (5.56 and .300)",
+	dg55_platform = "DG-55",
+	kr55_platform = "KR-55",
+	vs9_platform = "VS-9 platform",
+	vk_platform = "VK platform",
 }
 
 local TAG_TEXT: { [string]: string } = {
@@ -90,6 +114,14 @@ local TAG_TEXT: { [string]: string } = {
 	thread_wide = "wide thread",
 	thread_308 = ".308 thread",
 	thread_338 = ".338 thread",
+	thread_545 = "5.45 thread",
+	thread_762x39 = "7.62x39 thread",
+	thread_54 = "7.62x54R thread",
+	thread_57 = "5.7 thread",
+	thread_46 = "4.6 thread",
+	thread_12 = "12 gauge thread",
+	qd_hub = "quick-detach hubs",
+	buffer_tube = "buffer tubes",
 	mini_dot = "micro dots",
 	barrel_short = "short barrels",
 	gas_tall = "tall gas blocks",
