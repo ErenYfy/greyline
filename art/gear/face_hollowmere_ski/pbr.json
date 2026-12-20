@@ -1,0 +1,8 @@
+{
+  "Head_Knit": {
+    "BaseColor": "textures_pbr/face_hollowmere_ski_BaseColor.png",
+    "Normal": "textures_pbr/face_hollowmere_ski_Normal.png",
+    "Metalness": "textures_pbr/face_hollowmere_ski_Metalness.png",
+    "Roughness": "textures_pbr/face_hollowmere_ski_Roughness.png"
+  }
+}

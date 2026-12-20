@@ -1,0 +1,29 @@
+{
+  "item": "face_hollowmere_ski",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Knit": {
+      "part": "Head",
+      "min": [
+        -0.187,
+        -0.1658,
+        -0.187
+      ],
+      "max": [
+        0.187,
+        0.197,
+        0.187
+      ],
+      "tris": 4512
+    }
+  }
+}
