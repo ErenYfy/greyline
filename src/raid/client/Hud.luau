@@ -494,7 +494,15 @@ function Hud.mount(): ScreenGui
 	-- Every HUD block grows around its own anchor (edge-anchored, so it
 	-- stays in its corner). The hurt vignette is full-screen and left alone.
 	local function scale(child: Instance)
-		if child:IsA("GuiObject") and child ~= vignette and not child:FindFirstChildOfClass("UIScale") then
+		-- Full-screen layers (sight pictures, screen effects) stay unscaled:
+		-- a UIScale grows them from the top-left corner, which pushed the
+		-- red-dot/holo reticle off the screen centre.
+		if
+			child:IsA("GuiObject")
+			and child ~= vignette
+			and child.Size ~= UDim2.fromScale(1, 1)
+			and not child:FindFirstChildOfClass("UIScale")
+		then
 			Theme.make("UIScale", { Scale = Config.Hud.Scale, Parent = child })
 		end
 	end
