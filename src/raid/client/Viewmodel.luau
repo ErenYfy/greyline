@@ -128,6 +128,9 @@ local LOWER = 0.9
 -- from the forearm. These points (relative to the grip points: -Z towards the
 -- muzzle, +Y up) are where the middle of that end block sits.
 local HAND = 0.26
+-- First-person arms are a little slimmer than the character's (Eren
+-- 2026-12-20: smaller hands in our view only, the body stays as it is).
+local ARM_W = 0.38
 local HAND_ON_GRIP = Vector3.new(0, -0.1, 0.04)
 local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
@@ -173,7 +176,7 @@ local function armPieces(look: ArmLook): { ArmPiece }
 		{
 			segment = 1,
 			offset = CFrame.identity,
-			size = Vector3.new(0.55, 0.55, UPPER),
+			size = Vector3.new(ARM_W + 0.04, ARM_W + 0.04, UPPER),
 			shape = block,
 			color = look.sleeve,
 			material = plastic,
@@ -182,7 +185,7 @@ local function armPieces(look: ArmLook): { ArmPiece }
 		{
 			segment = 2,
 			offset = CFrame.identity,
-			size = Vector3.new(0.5, 0.5, LOWER),
+			size = Vector3.new(ARM_W, ARM_W, LOWER),
 			shape = block,
 			color = if look.rolled then look.skin else look.sleeve,
 			material = plastic,
@@ -192,7 +195,7 @@ local function armPieces(look: ArmLook): { ArmPiece }
 			-- The hand: the plain end of the same arm, same fabric.
 			segment = 3,
 			offset = CFrame.identity,
-			size = Vector3.new(0.5, 0.5, HAND),
+			size = Vector3.new(ARM_W, ARM_W, HAND),
 			shape = block,
 			color = if look.rolled then look.skin else look.sleeve,
 			material = plastic,
