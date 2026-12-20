@@ -105,7 +105,9 @@ local sprintBlend = 0
 -- gun's inertia): sprint in / out, landing dip, ADS settle.
 local sprintSpring = WeaponAnim.spring(3.2, 0.55)
 -- Heavy guns ride low while moving (WeaponHold low carry).
-local carrySpring = WeaponAnim.spring(2.4, 0.7)
+local carrySpring = WeaponAnim.spring(WeaponHold.CARRY_IN_FREQ, 0.7)
+-- Last time the gun was aimed, reloading, switching or otherwise busy (low ready).
+local lastActive = 0
 local landSpring = WeaponAnim.spring(5, 0.45)
 local adsSpring = WeaponAnim.spring(5, 0.4)
 local wantAimBefore = false
@@ -749,19 +751,27 @@ function WeaponController.start()
 					math.rad(10) * sprintBlend,
 					math.rad(40) * sprintBlend
 				)
-			-- Heavy guns (LMGs) ride low while walking: optic top near 75% of
-			-- the screen height, muzzle dipped. Slower to settle with weight.
+			-- Low ready while walking: once the gun has been idle (no shot, aim,
+			-- reload or busy hands) for half a second it dips to the bottom
+			-- centre. Slow to settle in (slower with weight), snaps back out.
+			local carryBusy = state.reloading
+				or busyHands
+				or Viewmodel.isLowered()
+				or switching
+				or triggerHeld
+			lastActive = WeaponHold.markActive(lastActive, animNow, aimProgress, carryBusy)
 			local carryTarget = WeaponHold.carryTarget(
 				vm.hold,
 				moving,
 				sprinting,
 				aimProgress,
-				state.reloading or busyHands or Viewmodel.isLowered()
+				carryBusy,
+				animNow - math.max(lastActive, lastShot)
 			)
-			carrySpring.freq = 2.4 / inertia
+			carrySpring.freq = WeaponHold.carryFreq(carrySpring.x, carryTarget, inertia)
 			local carryBlend = WeaponAnim.springStep(carrySpring, carryTarget, dt)
 			-- Faded out by the aim blend so the sight is always centred in ADS.
-			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(carryBlend * (1 - aimBlend)))
+			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(vm.hold, carryBlend * (1 - aimBlend)))
 			-- Near a wall: pull back to a low ready instead of poking through it.
 			local blockedNow = character ~= nil and muzzleBlocked(camera.CFrame, vm.gun.length, character)
 			wallBlend = GunFeel.approach(wallBlend, if blockedNow then 1 else 0, dt, 0.2)

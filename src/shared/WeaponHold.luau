@@ -36,7 +36,10 @@ export type Hold = {
 	-- Extra hip offset (camera space, applied before the hip) when a
 	-- magnified optic is fitted: further out, lower and right.
 	scopeShift: Offset,
-	-- Carried low while moving (heavy guns, Eastern War study section 13).
+	-- Low ready while moving (BRM5 breakdown section 7): the pose at full
+	-- blend, relative to the hip. nil when the gun opts out.
+	lowReady: Pose?,
+	-- Heavy gun (Eastern War study section 13): the low ready dips deeper.
 	lowCarry: boolean,
 }
 
@@ -46,6 +49,7 @@ type Tuned = {
 	twoHand: Offset?,
 	scopeShift: Offset?,
 	lowCarry: boolean?,
+	lowReady: boolean?, -- false: never carried at low ready
 }
 
 type Derived = {
@@ -59,6 +63,7 @@ type Derived = {
 	droll: number?,
 	eye: number?, -- replaces the tuned eye relief
 	lowCarry: boolean?, -- overrides the weight rule
+	lowReady: boolean?, -- false: never carried at low ready
 }
 
 local function pose(x: number, y: number, z: number, pitch: number, yaw: number, roll: number): Pose
@@ -90,6 +95,7 @@ local TUNED: { [string]: Tuned } = {
 		eye = 0.4,
 		scopeShift = { x = 0.04, y = -0.05, z = -0.14 },
 		lowCarry = false,
+		lowReady = false,
 	},
 }
 WeaponHold.TUNED_IDS =
@@ -208,6 +214,14 @@ function WeaponHold.resolve(itemId: string): Hold
 	else
 		lowCarry = weightOf(itemId) >= WeaponHold.HEAVY_KG
 	end
+	local optOut = if d ~= nil and d.lowReady ~= nil
+		then not d.lowReady
+		elseif from == itemId and t.lowReady ~= nil then not t.lowReady
+		else false
+	local lowReady: Pose? = nil
+	if not optOut then
+		lowReady = WeaponHold.lowReadyPose(t.twoHand ~= nil, lowCarry)
+	end
 	local hold: Hold = {
 		itemId = itemId,
 		from = from,
@@ -215,6 +229,7 @@ function WeaponHold.resolve(itemId: string): Hold
 		eye = (if d then d.eye else nil) or t.eye,
 		twoHand = t.twoHand,
 		scopeShift = t.scopeShift or SCOPE_SHIFT,
+		lowReady = lowReady,
 		lowCarry = lowCarry,
 	}
 	resolved[itemId] = hold
@@ -227,43 +242,103 @@ function WeaponHold.isExplicit(itemId: string): boolean
 end
 
 -- ---------------------------------------------------------------------------
--- Low carry: heavy guns ride low while moving (optic top at ~75% of the
--- screen height instead of ~50%), muzzle dipped, rolled in a little.
+-- Low ready while moving (BRM5 breakdown section 7, frame e1_114): walking
+-- with no shooting, aiming, reloading or busy hands for LOW_READY_DELAY, the
+-- gun dips to the bottom centre, muzzle down and rolled in a little (rifle
+-- optic at about 40% x, 86% y of the screen, from about 57% x, 66% y at the
+-- hip). Any of those brings it straight back up; sprint keeps its own pose.
 
--- The pose at full blend, relative to the hip pose.
-local LOW_CARRY: Pose = pose(0.03, -0.24, 0.04, -8, 3, 6)
-WeaponHold.LOW_CARRY = LOW_CARRY
+-- Long guns (rifles, SMGs, shotguns), relative to the hip pose (applied in
+-- handle space after it): left towards the centre, down, a touch closer,
+-- muzzle dipped and turned further in.
+local LOW_READY: Pose = pose(-0.4, -0.15, 0.1, -10, 10, 8)
+WeaponHold.LOW_READY = LOW_READY
+-- Heavy guns (lowCarry) add this: lower still, muzzle further down.
+local HEAVY_EXTRA: Pose = pose(0, -0.05, 0, -4, 0, 2)
+WeaponHold.HEAVY_EXTRA = HEAVY_EXTRA
+-- Handguns: a smaller dip, already near the centre so it mostly drops.
+local LOW_READY_PISTOL: Pose = pose(-0.05, -0.1, 0.05, -8, 4, 4)
+WeaponHold.LOW_READY_PISTOL = LOW_READY_PISTOL
+
+-- Seconds with no shot, aim, reload or busy action before the gun dips.
+WeaponHold.LOW_READY_DELAY = 0.5
+-- Aim progress at or above this counts as aiming.
+WeaponHold.AIM_THRESHOLD = 0.05
+
+-- Spring frequencies (Hz): settling into low ready is slow and heavier guns
+-- are slower; coming out (aiming, firing) is a snap.
+WeaponHold.CARRY_IN_FREQ = 2.4
+WeaponHold.CARRY_OUT_FREQ = 9
 
 -- Spring overshoot is allowed but kept within these bounds.
 WeaponHold.CARRY_MIN = -0.15
 WeaponHold.CARRY_MAX = 1.15
 
--- 1 while moving with a low-carry gun at the hip, else 0. Sprinting has its
--- own pose; aiming, reloading or busy hands bring the gun up.
+-- The full low ready pose for a handgun (twoHand) or a long gun, heavy or not.
+function WeaponHold.lowReadyPose(handgun: boolean, heavy: boolean): Pose
+	if handgun then
+		local p = LOW_READY_PISTOL
+		return pose(p.x, p.y, p.z, p.pitch, p.yaw, p.roll)
+	end
+	local e = if heavy then HEAVY_EXTRA else pose(0, 0, 0, 0, 0, 0)
+	return pose(
+		LOW_READY.x + e.x,
+		LOW_READY.y + e.y,
+		LOW_READY.z + e.z,
+		LOW_READY.pitch + e.pitch,
+		LOW_READY.yaw + e.yaw,
+		LOW_READY.roll + e.roll
+	)
+end
+
+-- When the gun was last in use: `now` while aiming, firing (trigger held),
+-- reloading or otherwise busy, else unchanged. The client keeps this per frame.
+function WeaponHold.markActive(lastActive: number, now: number, aimProgress: number, busy: boolean): number
+	if busy or aimProgress >= WeaponHold.AIM_THRESHOLD then
+		return now
+	end
+	return lastActive
+end
+
+-- 1 while walking at the hip with the gun idle for LOW_READY_DELAY, else 0.
+-- `idleFor` is seconds since the last shot or markActive.
 function WeaponHold.carryTarget(
 	hold: Hold,
 	moving: boolean,
 	sprinting: boolean,
 	aimProgress: number,
-	busy: boolean
+	busy: boolean,
+	idleFor: number
 ): number
-	if hold.lowCarry and moving and not sprinting and not busy and aimProgress < 0.05 then
+	if
+		hold.lowReady ~= nil
+		and moving
+		and not sprinting
+		and not busy
+		and aimProgress < WeaponHold.AIM_THRESHOLD
+		and idleFor >= WeaponHold.LOW_READY_DELAY
+	then
 		return 1
 	end
 	return 0
 end
 
--- The low-carry pose at `blend` (clamped to the bounds above).
-function WeaponHold.carryPose(blend: number): Pose
+-- Spring frequency for the carry blend: slow in, fast out.
+function WeaponHold.carryFreq(current: number, target: number, inertia: number): number
+	if target < current then
+		return WeaponHold.CARRY_OUT_FREQ
+	end
+	return WeaponHold.CARRY_IN_FREQ / inertia
+end
+
+-- The hold's low ready pose at `blend` (clamped to the bounds above).
+function WeaponHold.carryPose(hold: Hold, blend: number): Pose
+	local full = hold.lowReady
+	if full == nil then
+		return pose(0, 0, 0, 0, 0, 0)
+	end
 	local b = math.clamp(blend, WeaponHold.CARRY_MIN, WeaponHold.CARRY_MAX)
-	return pose(
-		LOW_CARRY.x * b,
-		LOW_CARRY.y * b,
-		LOW_CARRY.z * b,
-		LOW_CARRY.pitch * b,
-		LOW_CARRY.yaw * b,
-		LOW_CARRY.roll * b
-	)
+	return pose(full.x * b, full.y * b, full.z * b, full.pitch * b, full.yaw * b, full.roll * b)
 end
 
 return WeaponHold
