@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
+local HoldTune = require(ReplicatedStorage.Shared.HoldTune)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -105,7 +106,9 @@ local sprintBlend = 0
 -- gun's inertia): sprint in / out, landing dip, ADS settle.
 local sprintSpring = WeaponAnim.spring(3.2, 0.55)
 -- Heavy guns ride low while moving (WeaponHold low carry).
-local carrySpring = WeaponAnim.spring(2.4, 0.7)
+local carrySpring = WeaponAnim.spring(WeaponHold.CARRY_IN_FREQ, 0.7)
+-- Last time the gun was aimed, reloading, switching or otherwise busy (low ready).
+local lastActive = 0
 local landSpring = WeaponAnim.spring(5, 0.45)
 local adsSpring = WeaponAnim.spring(5, 0.4)
 local wantAimBefore = false
@@ -123,12 +126,31 @@ local function muzzleBlocked(view: CFrame, gunLength: number, character: Model):
 	local hit = Workspace:Raycast(view.Position, view.LookVector * (gunLength * 0.75 + 0.5), wallParams)
 	return hit ~= nil and hit.Instance.CanCollide
 end
+-- Where a shot leaves from and where it goes: out of the gun's muzzle along
+-- the barrel (Eren 2026-12-20), so a laser shows exactly where it lands and
+-- recoil, sway and hip carry move the shot with the gun. In ADS the sights sit
+-- on the bore line, so aimed shots land on the sight. Falls back to the eye
+-- when the muzzle is inside a wall (no shooting through it).
+local gunLook: Vector3? = nil
+local function shotFrom(view: CFrame, muzzle: CFrame?, character: Model?): (Vector3, Vector3)
+	if muzzle == nil or character == nil then
+		return view.Position, view.LookVector
+	end
+	local camera = Workspace.CurrentCamera
+	wallParams.FilterDescendantsInstances = { character, camera :: Instance }
+	if Workspace:Raycast(view.Position, muzzle.Position - view.Position, wallParams) ~= nil then
+		return view.Position, view.LookVector
+	end
+	return muzzle.Position, gunLook or view.LookVector
+end
 local lightOn = false
 local fixingUntil = 0
 
 local viewmodel: Viewmodel.Viewmodel? = nil
 local anims: WeaponAnims.Anims? = nil
 local viewmodelKey = ""
+local tuneVersion = 0
+local tuneReloadAt = 0
 local switching = false -- holstering before an Equip is sent
 local rng = Random.new()
 
@@ -308,14 +330,15 @@ local function fire()
 
 	local h = handling()
 	local aimBlend = GunFeel.ease(aimProgress)
-	local direction = camera.CFrame.LookVector
-	local origin = camera.CFrame.Position
+	-- The round leaves the muzzle along the barrel (not from the eye).
+	local vm = viewmodel
+	local muzzleAt = if vm then vm:muzzle() else nil
+	local origin, direction = shotFrom(camera.CFrame, muzzleAt, Players.LocalPlayer.Character)
 	-- Third argument: a hint that the shot was aimed (the server may ignore it).
 	Net.send("Fire", origin, direction, aimBlend > 0.6)
 
 	-- Local effects.
-	local vm = viewmodel
-	local muzzle = if vm then vm:muzzle().Position else origin + direction * 2
+	local muzzle = if muzzleAt then muzzleAt.Position else origin + direction * 2
 	local speed, drag, pellets = roundFor(s)
 	speed *= if h then h.velocity else 1
 	local suppressed = h ~= nil and h.suppressed
@@ -329,7 +352,7 @@ local function fire()
 				0
 			)).LookVector
 		end
-		-- Aim from the eye so the local streak converges on the crosshair.
+		-- The local streak flies the same line the server does.
 		local target = origin + dir * 200
 		Tracers.fireLocal(muzzle, (target - muzzle).Unit * speed, drag, false)
 	end
@@ -597,7 +620,14 @@ function WeaponController.start()
 
 		-- Aim down sights over Recoil.adsTime.
 		local busyHands = anims ~= nil and (anims :: WeaponAnims.Anims):blocksAim()
-		local wantAim = aiming
+		-- Studio hold tuning: `ads=1` holds the aim, and a change to the
+		-- numbers builds the viewmodel again.
+		if HoldTune.enabled and HoldTune.version ~= tuneVersion then
+			tuneVersion = HoldTune.version
+			viewmodelKey = "?"
+			rebuildViewmodel()
+		end
+		local wantAim = (aiming or (HoldTune.enabled and HoldTune.number("ads", 0) > 0))
 			and enabled
 			and s ~= nil
 			and not state.reloading
@@ -736,32 +766,48 @@ function WeaponController.start()
 			-- the grip, so the gun rises to the right).
 			local a = anims
 			local animNow = os.clock()
+			-- Studio hold tuning: `reload=0.4` holds the reload at that part of it.
+			local tuneReload = if HoldTune.enabled then HoldTune.number("reload", -1) else -1
+			if a ~= nil and tuneReload >= 0 then
+				if animNow - tuneReloadAt > 2 then
+					tuneReloadAt = animNow
+					a:reloadStarted(nil, 3, true)
+				end
+				animNow = tuneReloadAt + tuneReload * 3
+			end
 			local reloadPose = if a then a:pose(animNow) else CFrame.identity
-			-- Sprint: gun rolled over to the left, muzzle up-left.
+			-- Sprint (BRM5): long guns drop to the bottom centre, swung left
+			-- with the sight facing you, support hand off; handguns tuck low.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
+			if HoldTune.enabled and HoldTune.number("sprint", 0) > 0 then
+				sprintTarget = 1
+			end
 			-- Through a spring: swings a little past the pose and settles,
 			-- slower with heavy guns.
 			sprintSpring.freq = 3.2 / inertia
 			sprintBlend = WeaponAnim.springStep(sprintSpring, sprintTarget, dt)
-			local sprintPose = CFrame.new(0.1 * sprintBlend, -0.06 * sprintBlend, 0.05 * sprintBlend)
-				* CFrame.Angles(
-					math.rad(12) * sprintBlend,
-					math.rad(10) * sprintBlend,
-					math.rad(40) * sprintBlend
-				)
-			-- Heavy guns (LMGs) ride low while walking: optic top near 75% of
-			-- the screen height, muzzle dipped. Slower to settle with weight.
+			local sprintPose = Viewmodel.poseCFrame(WeaponHold.sprintPose(vm.hold, sprintBlend))
+			-- Low ready while walking: once the gun has been idle (no shot, aim,
+			-- reload or busy hands) for half a second it dips to the bottom
+			-- centre. Slow to settle in (slower with weight), snaps back out.
+			local carryBusy = state.reloading
+				or busyHands
+				or Viewmodel.isLowered()
+				or switching
+				or triggerHeld
+			lastActive = WeaponHold.markActive(lastActive, animNow, aimProgress, carryBusy)
 			local carryTarget = WeaponHold.carryTarget(
 				vm.hold,
 				moving,
 				sprinting,
 				aimProgress,
-				state.reloading or busyHands or Viewmodel.isLowered()
+				carryBusy,
+				animNow - math.max(lastActive, lastShot)
 			)
-			carrySpring.freq = 2.4 / inertia
+			carrySpring.freq = WeaponHold.carryFreq(carrySpring.x, carryTarget, inertia)
 			local carryBlend = WeaponAnim.springStep(carrySpring, carryTarget, dt)
 			-- Faded out by the aim blend so the sight is always centred in ADS.
-			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(carryBlend * (1 - aimBlend)))
+			local carryPose = Viewmodel.poseCFrame(WeaponHold.carryPose(vm.hold, carryBlend * (1 - aimBlend)))
 			-- Near a wall: pull back to a low ready instead of poking through it.
 			local blockedNow = character ~= nil and muzzleBlocked(camera.CFrame, vm.gun.length, character)
 			wallBlend = GunFeel.approach(wallBlend, if blockedNow then 1 else 0, dt, 0.2)
@@ -797,7 +843,23 @@ function WeaponController.start()
 			local zoom = math.tan(math.rad(HIP_FOV) / 2) / math.tan(math.rad(fov) / 2)
 			local shown = firstPerson and enabled and not scoped
 			local overlay = if a then a:overlay(animNow, camera.CFrame, handleLocal, shown) else nil
+			-- Sprinting with a long gun: the support hand lets go and drops
+			-- out of view (unless an animation is already moving it).
+			local release = WeaponHold.supportRelease(vm.hold, sprintBlend)
+			if release > 0 and (overlay == nil or overlay.leftHand == nil) then
+				local d = WeaponHold.SUPPORT_DROP
+				local dropAt = handleLocal:PointToObjectSpace(Vector3.new(d.x, d.y, d.z))
+				local left = vm.leftRest:Lerp(CFrame.new(dropAt) * vm.leftRest.Rotation, release)
+				overlay = {
+					parts = if overlay then overlay.parts else nil,
+					hidden = if overlay then overlay.hidden else nil,
+					rightHand = if overlay then overlay.rightHand else nil,
+					leftHand = left,
+				} :: Viewmodel.Overlay
+			end
 			vm:render(camera.CFrame, handleLocal, shown, zoom, overlay)
+			-- The barrel's direction this frame (the handle's -Z is the bore).
+			gunLook = (camera.CFrame * handleLocal).LookVector
 		end
 
 		-- Our own body-held and slung weapons only show in third person.

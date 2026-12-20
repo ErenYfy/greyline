@@ -15,6 +15,7 @@ local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Health = require(ReplicatedStorage.Shared.Health)
+local HoldTune = require(ReplicatedStorage.Shared.HoldTune)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Net = require(ReplicatedStorage.Shared.Net)
 local GearLook = require(ReplicatedStorage.Shared.GearLook)
@@ -36,6 +37,7 @@ local Movement = require(script.Parent.Movement)
 local RaidHealth = require(script.Parent.RaidHealth)
 local Extraction = require(script.Parent.Extraction)
 local Greybox = require(script.Parent.Greybox)
+local HoldTuneServer = require(script.Parent.HoldTuneServer)
 local Locks = require(script.Parent.Locks)
 local LootSpawner = require(script.Parent.LootSpawner)
 local RaidPlayers = require(script.Parent.RaidPlayers)
@@ -513,24 +515,11 @@ end
 artFirst(STUDIO_PRIMARY_ORDER)
 artFirst(STUDIO_HANDGUN_ORDER)
 
--- Studio: swap the gun in `slot` for the next one in `order`, with a mag and
--- spare ammo, and draw it.
-local function studioCycle(player: Player, slot: "primary" | "holster", order: { string })
+-- Studio: put this gun in `slot`, with a mag and spare ammo, and draw it.
+local function studioDraw(player: Player, slot: "primary" | "holster", nextId: string)
 	local data = PlayerData.get(player)
-	if data == nil or #order == 0 then
-		return
-	end
-	local held = if slot == "primary" then data.loadout.primary else data.loadout.holster
-	local current = if held then held.defId else ""
-	local nextId = order[1]
-	for i, id in order do
-		if id == current then
-			nextId = order[i % #order + 1]
-			break
-		end
-	end
 	local kit = studioKit(nextId)
-	if kit == nil then
+	if data == nil or kit == nil then
 		return
 	end
 	local gun = fitStudioMods(player, PlayerData.createItem(player, nextId, nil, false), kit.mods)
@@ -548,6 +537,47 @@ local function studioCycle(player: Player, slot: "primary" | "holster", order: {
 	pushInventory(player)
 	Combat.equip(player, slot)
 	print(`[Greyline] Studio: {slot} is now {nextId}`)
+end
+
+-- Studio: swap the gun in `slot` for the next one in `order`.
+local function studioCycle(player: Player, slot: "primary" | "holster", order: { string })
+	local data = PlayerData.get(player)
+	if data == nil or #order == 0 then
+		return
+	end
+	local held = if slot == "primary" then data.loadout.primary else data.loadout.holster
+	local current = if held then held.defId else ""
+	local nextId = order[1]
+	for i, id in order do
+		if id == current then
+			nextId = order[i % #order + 1]
+			break
+		end
+	end
+	studioDraw(player, slot, nextId)
+end
+
+-- Studio hold tuning (Config.Debug.HoldTune): `gun=<item id>` in the tuning
+-- text draws that gun, so holds can be checked gun by gun without touching
+-- the keyboard.
+if HoldTune.enabled then
+	local drawn: { [Player]: string } = {}
+	task.spawn(function()
+		while true do
+			local id = HoldTune.word("gun")
+			local def = if id then Items.get(id) else nil
+			if id ~= nil and def ~= nil and (def.slot == "primary" or def.slot == "holster") then
+				for _, player in Players:GetPlayers() do
+					if drawn[player] ~= id and PlayerData.get(player) ~= nil and player.Character ~= nil then
+						drawn[player] = id
+						studioDraw(player, def.slot :: "primary" | "holster", id)
+					end
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+	HoldTuneServer.start()
 end
 
 if RunService:IsStudio() then

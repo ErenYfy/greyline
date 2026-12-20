@@ -36,7 +36,10 @@ export type Hold = {
 	-- Extra hip offset (camera space, applied before the hip) when a
 	-- magnified optic is fitted: further out, lower and right.
 	scopeShift: Offset,
-	-- Carried low while moving (heavy guns, Eastern War study section 13).
+	-- Low ready while moving (BRM5 breakdown section 7): the pose at full
+	-- blend, relative to the hip. nil when the gun opts out.
+	lowReady: Pose?,
+	-- Heavy gun (Eastern War study section 13): the low ready dips deeper.
 	lowCarry: boolean,
 }
 
@@ -46,6 +49,7 @@ type Tuned = {
 	twoHand: Offset?,
 	scopeShift: Offset?,
 	lowCarry: boolean?,
+	lowReady: boolean?, -- false: never carried at low ready
 }
 
 type Derived = {
@@ -59,36 +63,42 @@ type Derived = {
 	droll: number?,
 	eye: number?, -- replaces the tuned eye relief
 	lowCarry: boolean?, -- overrides the weight rule
+	lowReady: boolean?, -- false: never carried at low ready
 }
 
 local function pose(x: number, y: number, z: number, pitch: number, yaw: number, roll: number): Pose
 	return { x = x, y = y, z = z, pitch = pitch, yaw = yaw, roll = roll }
 end
 
--- Long guns sit low and just right of centre, turned in a little so the
--- muzzle points near the screen centre (3, 5, 3 degrees of turn-in).
+-- Long guns sit low right, almost level and pointing nearly straight ahead
+-- (pitch 1, yaw 12, roll 2), like the Black Hawk Rescue Mission 5 hip hold:
+-- strong turn-in so the muzzle points at the screen centre.
 local SCOPE_SHIFT: Offset = { x = 0.07, y = -0.11, z = -0.14 }
 
 -- Tuned in Studio. Keep these exactly as tuned; derive new guns instead.
+-- 2026-12-20 BRM5 fit: long guns moved 0.15 in, 0.08 up and 0.19 closer so the
+-- optic and muzzle land where the reference hip frame has them (the barrel is
+-- zeroed on the crosshair in Viewmodel, so yaw/pitch here only set the roll).
 local TUNED: { [string]: Tuned } = {
 	p9_warden = {
-		hip = pose(0.06, -0.4, -1.8, 2, 4, 2),
-		eye = 1.25,
+		hip = pose(0.42, -0.51, -1.18, 4, 6, 3),
+		eye = 1.05,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},
-	k45_bramble = { hip = pose(0.19, -0.46, -0.8, 3, 11, 5), eye = 0.42 },
-	ar556_sentry = { hip = pose(0.2, -0.47, -0.8, 3, 11, 5), eye = 0.4 },
+	k45_bramble = { hip = pose(0.28, -0.55, -0.66, 1, 5, 2), eye = 0.42 },
+	ar556_sentry = { hip = pose(0.29, -0.56, -0.66, 1, 5, 2), eye = 0.4 },
 	-- The shotgun's high comb fills the view from closer in.
-	m12_harrow = { hip = pose(0.2, -0.47, -0.85, 3, 11, 5), eye = 0.85 },
-	sr308_longrun = { hip = pose(0.21, -0.48, -0.85, 3, 11, 5), eye = 0.4 },
+	m12_harrow = { hip = pose(0.29, -0.56, -0.71, 1, 5, 2), eye = 0.85 },
+	sr308_longrun = { hip = pose(0.3, -0.57, -0.71, 1, 5, 2), eye = 0.4 },
 	-- The long bolt gun rides lower and further out so its scope doesn't sit
 	-- in front of the eye at the hip. Not carried low: it's a precision rifle
 	-- the player walks with scoped up.
 	b338_ridge = {
-		hip = pose(0.25, -0.56, -0.9, 4, 10, 5),
+		hip = pose(0.28, -0.6, -0.76, 1, 4, 2),
 		eye = 0.4,
 		scopeShift = { x = 0.04, y = -0.05, z = -0.14 },
 		lowCarry = false,
+		lowReady = false,
 	},
 }
 WeaponHold.TUNED_IDS =
@@ -98,7 +108,7 @@ WeaponHold.TUNED_IDS =
 local DERIVED: { [string]: Derived } = {
 	-- Handguns: two hands on the grip, low centre, like the P9.
 	p9c_ember = { from = "p9_warden" },
-	k45p_thorn = { from = "p9_warden", dy = -0.01 }, -- longer slide, a touch lower
+	k45p_thorn = { from = "p9_warden", dy = -0.03, dz = -0.3 }, -- big full-size 1911 art: further out, a touch lower
 	r357_lantern = { from = "p9_warden", dy = -0.01, dz = -0.03 }, -- the cylinder sits ahead of the hand
 	kp18_kestrel = { from = "p9_warden", dy = -0.02 }, -- machine pistol: stick mag below
 	hn57_wisp = { from = "p9_warden" },
@@ -207,6 +217,14 @@ function WeaponHold.resolve(itemId: string): Hold
 	else
 		lowCarry = weightOf(itemId) >= WeaponHold.HEAVY_KG
 	end
+	local optOut = if d ~= nil and d.lowReady ~= nil
+		then not d.lowReady
+		elseif from == itemId and t.lowReady ~= nil then not t.lowReady
+		else false
+	local lowReady: Pose? = nil
+	if not optOut then
+		lowReady = WeaponHold.lowReadyPose(t.twoHand ~= nil, lowCarry)
+	end
 	local hold: Hold = {
 		itemId = itemId,
 		from = from,
@@ -214,6 +232,7 @@ function WeaponHold.resolve(itemId: string): Hold
 		eye = (if d then d.eye else nil) or t.eye,
 		twoHand = t.twoHand,
 		scopeShift = t.scopeShift or SCOPE_SHIFT,
+		lowReady = lowReady,
 		lowCarry = lowCarry,
 	}
 	resolved[itemId] = hold
@@ -226,43 +245,143 @@ function WeaponHold.isExplicit(itemId: string): boolean
 end
 
 -- ---------------------------------------------------------------------------
--- Low carry: heavy guns ride low while moving (optic top at ~75% of the
--- screen height instead of ~50%), muzzle dipped, rolled in a little.
+-- Low ready while moving (BRM5 breakdown section 7, frame e1_114): walking
+-- with no shooting, aiming, reloading or busy hands for LOW_READY_DELAY, the
+-- gun dips to the bottom centre, muzzle down and rolled in a little (rifle
+-- optic at about 40% x, 86% y of the screen, from about 57% x, 66% y at the
+-- hip). Any of those brings it straight back up; sprint keeps its own pose.
 
--- The pose at full blend, relative to the hip pose.
-local LOW_CARRY: Pose = pose(0.03, -0.24, 0.04, -8, 3, 6)
-WeaponHold.LOW_CARRY = LOW_CARRY
+-- Long guns (rifles, SMGs, shotguns), relative to the hip pose (applied in
+-- handle space after it): left towards the centre, down, a touch closer,
+-- muzzle dipped and turned further in.
+local LOW_READY: Pose = pose(-0.4, -0.15, 0.1, -10, 10, 8)
+WeaponHold.LOW_READY = LOW_READY
+-- Heavy guns (lowCarry) add this: lower still, muzzle further down.
+local HEAVY_EXTRA: Pose = pose(0, -0.05, 0, -4, 0, 2)
+WeaponHold.HEAVY_EXTRA = HEAVY_EXTRA
+-- Handguns: a smaller dip, already near the centre so it mostly drops.
+local LOW_READY_PISTOL: Pose = pose(-0.05, -0.1, 0.05, -8, 4, 4)
+WeaponHold.LOW_READY_PISTOL = LOW_READY_PISTOL
+
+-- Seconds with no shot, aim, reload or busy action before the gun dips.
+WeaponHold.LOW_READY_DELAY = 0.5
+-- Aim progress at or above this counts as aiming.
+WeaponHold.AIM_THRESHOLD = 0.05
+
+-- Spring frequencies (Hz): settling into low ready is slow and heavier guns
+-- are slower; coming out (aiming, firing) is a snap.
+WeaponHold.CARRY_IN_FREQ = 2.4
+WeaponHold.CARRY_OUT_FREQ = 9
 
 -- Spring overshoot is allowed but kept within these bounds.
 WeaponHold.CARRY_MIN = -0.15
 WeaponHold.CARRY_MAX = 1.15
 
--- 1 while moving with a low-carry gun at the hip, else 0. Sprinting has its
--- own pose; aiming, reloading or busy hands bring the gun up.
+-- The full low ready pose for a handgun (twoHand) or a long gun, heavy or not.
+function WeaponHold.lowReadyPose(handgun: boolean, heavy: boolean): Pose
+	if handgun then
+		local p = LOW_READY_PISTOL
+		return pose(p.x, p.y, p.z, p.pitch, p.yaw, p.roll)
+	end
+	local e = if heavy then HEAVY_EXTRA else pose(0, 0, 0, 0, 0, 0)
+	return pose(
+		LOW_READY.x + e.x,
+		LOW_READY.y + e.y,
+		LOW_READY.z + e.z,
+		LOW_READY.pitch + e.pitch,
+		LOW_READY.yaw + e.yaw,
+		LOW_READY.roll + e.roll
+	)
+end
+
+-- When the gun was last in use: `now` while aiming, firing (trigger held),
+-- reloading or otherwise busy, else unchanged. The client keeps this per frame.
+function WeaponHold.markActive(lastActive: number, now: number, aimProgress: number, busy: boolean): number
+	if busy or aimProgress >= WeaponHold.AIM_THRESHOLD then
+		return now
+	end
+	return lastActive
+end
+
+-- 1 while walking at the hip with the gun idle for LOW_READY_DELAY, else 0.
+-- `idleFor` is seconds since the last shot or markActive.
 function WeaponHold.carryTarget(
 	hold: Hold,
 	moving: boolean,
 	sprinting: boolean,
 	aimProgress: number,
-	busy: boolean
+	busy: boolean,
+	idleFor: number
 ): number
-	if hold.lowCarry and moving and not sprinting and not busy and aimProgress < 0.05 then
+	if
+		hold.lowReady ~= nil
+		and moving
+		and not sprinting
+		and not busy
+		and aimProgress < WeaponHold.AIM_THRESHOLD
+		and idleFor >= WeaponHold.LOW_READY_DELAY
+	then
 		return 1
 	end
 	return 0
 end
 
--- The low-carry pose at `blend` (clamped to the bounds above).
-function WeaponHold.carryPose(blend: number): Pose
+-- Spring frequency for the carry blend: slow in, fast out.
+function WeaponHold.carryFreq(current: number, target: number, inertia: number): number
+	if target < current then
+		return WeaponHold.CARRY_OUT_FREQ
+	end
+	return WeaponHold.CARRY_IN_FREQ / inertia
+end
+
+-- The hold's low ready pose at `blend` (clamped to the bounds above).
+function WeaponHold.carryPose(hold: Hold, blend: number): Pose
+	local full = hold.lowReady
+	if full == nil then
+		return pose(0, 0, 0, 0, 0, 0)
+	end
 	local b = math.clamp(blend, WeaponHold.CARRY_MIN, WeaponHold.CARRY_MAX)
+	return pose(full.x * b, full.y * b, full.z * b, full.pitch * b, full.yaw * b, full.roll * b)
+end
+
+-- Sprint (BRM5 live capture 2026-12-20, frames 02/05): long guns drop to the
+-- bottom centre and swing ~45 deg left so the muzzle points down-left and the
+-- sight faces the camera; the support hand lets go (SUPPORT_DROP). Handguns
+-- tuck low with the muzzle down and keep both hands on. Relative to the hip,
+-- applied on top of it like the low ready.
+WeaponHold.SPRINT = pose(-0.16, -0.26, 0.1, -6, 45, 10)
+WeaponHold.SPRINT_HEAVY_EXTRA = pose(0, -0.05, 0.03, -3, 0, 0)
+WeaponHold.SPRINT_PISTOL = pose(-0.02, -0.14, 0.06, -28, 10, 6)
+-- Camera-space point the support hand drops to while sprinting with a long
+-- gun (below the bottom-left edge of the screen).
+WeaponHold.SUPPORT_DROP = { x = -0.75, y = -1.9, z = -0.45 } :: Offset
+
+-- The hold's sprint pose at `blend` (0..1, may overshoot a little through
+-- the spring).
+function WeaponHold.sprintPose(hold: Hold, blend: number): Pose
+	local full = if hold.twoHand ~= nil then WeaponHold.SPRINT_PISTOL else WeaponHold.SPRINT
+	local e = if hold.twoHand == nil and hold.lowCarry
+		then WeaponHold.SPRINT_HEAVY_EXTRA
+		else pose(0, 0, 0, 0, 0, 0)
+	local b = math.clamp(blend, -0.2, 1.2)
 	return pose(
-		LOW_CARRY.x * b,
-		LOW_CARRY.y * b,
-		LOW_CARRY.z * b,
-		LOW_CARRY.pitch * b,
-		LOW_CARRY.yaw * b,
-		LOW_CARRY.roll * b
+		(full.x + e.x) * b,
+		(full.y + e.y) * b,
+		(full.z + e.z) * b,
+		(full.pitch + e.pitch) * b,
+		(full.yaw + e.yaw) * b,
+		(full.roll + e.roll) * b
 	)
+end
+
+-- How far (0..1) the support hand has let go of the gun while sprinting.
+-- Handguns keep both hands on.
+function WeaponHold.supportRelease(hold: Hold, sprintBlend: number): number
+	if hold.twoHand ~= nil then
+		return 0
+	end
+	-- Lets go once the swing is well under way, grabs back early.
+	return math.clamp((sprintBlend - 0.35) / 0.4, 0, 1)
 end
 
 return WeaponHold
