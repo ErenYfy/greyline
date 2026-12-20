@@ -112,7 +112,10 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- small, instead of a big block lying across the lower left of the screen.
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
 local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
-local ADS_SHOULDER_L = Vector3.new(-1.3, -1.1, -0.35)
+local ADS_SHOULDER_L = Vector3.new(-0.8, -1.7, -0.9)
+local ADS_SHOULDER_R = Vector3.new(0.25, -1.7, 0.3)
+-- Aiming: the support hand clamps the side of the handguard, up beside the optic.
+local ADS_HAND_ON_HANDGUARD = Vector3.new(-0.24, 0.06, -0.05)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
@@ -129,8 +132,9 @@ local HAND_ON_GRIP = Vector3.new(0, -0.1, 0.04)
 local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
+local PISTOL_REST = CFrame.Angles(math.rad(15), math.rad(10), 0)
 local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.07, 0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.15, -0.12, -0.25)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.2, 0.02, -0.05)
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
@@ -647,6 +651,15 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 				* handleLocal
 			visible = visible and lowered < 0.98
 		end
+		-- How far the sight is from the eye line: 0 at the hip, 1 aimed.
+		local sightAt = (handleLocal * aimOffset).Position
+		local aimed = 1 - math.clamp(Vector2.new(sightAt.X, sightAt.Y).Magnitude / 0.3, 0, 1)
+		if twoHand and aimed < 1 then
+			-- Handguns rest with the muzzle tipped up and in (BRM5): the
+			-- look only; shots still follow the zeroed line (WeaponController
+			-- reads the hold before this turn).
+			handleLocal = handleLocal * CFrame.identity:Lerp(PISTOL_REST, 1 - aimed)
+		end
 		-- Under a narrowed FOV, slide the whole gun out along the line to its
 		-- sight by the zoom factor: the sight keeps its size on screen.
 		local k = zoom or 1
@@ -692,7 +705,9 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		-- pistol grip, the support hand wraps the handguard (or the firing
 		-- hand on handguns). The forearm ends at the wrist behind each hand.
 		local rightCentre = right * (if twoHand then PISTOL_HAND_ON_GRIP else HAND_ON_GRIP)
-		local leftCentre = if twoHand then right * HAND_ON_FIRING_HAND else left * HAND_ON_HANDGUARD
+		local leftCentre = if twoHand
+			then right * HAND_ON_FIRING_HAND
+			else left * HAND_ON_HANDGUARD:Lerp(ADS_HAND_ON_HANDGUARD, aimed)
 		-- Elbows bend down and out (handguns: out to the sides, never back
 		-- towards the camera).
 		local poleR = camera:VectorToWorldSpace(
@@ -706,9 +721,8 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		if not twoHand then
 			-- Aiming: the support arm swings out to the left so it shows
 			-- beside the gun (BRM5) instead of hiding behind it.
-			local sightAt = (handleLocal * aimOffset).Position
-			local aimed = 1 - math.clamp(Vector2.new(sightAt.X, sightAt.Y).Magnitude / 0.3, 0, 1)
 			shoulderL = shoulderL:Lerp(ADS_SHOULDER_L, aimed)
+			shoulderR = shoulderR:Lerp(ADS_SHOULDER_R, aimed)
 		end
 		local ru, rl, rightHand = solveChain(camera * (shoulderR + push), rightCentre, poleR)
 		local lu, ll, leftHand = solveChain(camera * (shoulderL + push), leftCentre, poleL)
