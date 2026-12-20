@@ -308,6 +308,30 @@ local function buildArms(parent: Instance): ({ BasePart }, { ArmPiece })
 	return parts, layout
 end
 
+-- Hip zero: shots leave the muzzle along the barrel, so at rest the barrel
+-- must point at what the crosshair covers or hip fire lands beside it (Eren
+-- 2026-12-20: hip and aimed shots hit the same place). The hold keeps its
+-- place and roll; only its aim turns (about the grip) so the bore line
+-- crosses the screen centre this far out.
+local HIP_ZERO = 60
+local function zeroHip(hip: CFrame, gun: GunModel.Gun): CFrame
+	local muzzleLocal = gun.offsets[gun.muzzle.index] * gun.muzzle.offset
+	local target = Vector3.new(0, 0, -HIP_ZERO)
+	for _ = 1, 3 do
+		local muzzle = (hip * muzzleLocal).Position
+		local want = (target - muzzle).Unit
+		local have = hip.LookVector
+		local axis = have:Cross(want)
+		local sin = axis.Magnitude
+		if sin < 1e-6 then
+			break
+		end
+		local turn = CFrame.fromAxisAngle(axis / sin, math.atan2(sin, have:Dot(want)))
+		hip = CFrame.new(hip.Position) * turn * hip.Rotation
+	end
+	return hip
+end
+
 -- A magnified scope sits high: carry the gun a little lower so it doesn't
 -- block the view from the hip.
 local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
@@ -319,7 +343,7 @@ local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
 		-- corner instead of a big disc in front of the eye.
 		hip = offsetCFrame(hold.scopeShift) * hip
 	end
-	return hip
+	return zeroHip(hip, gun)
 end
 
 -- Eye relief: scopes sit close so the eyepiece fills a good part of the view
