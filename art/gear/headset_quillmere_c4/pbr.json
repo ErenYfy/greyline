@@ -1,0 +1,44 @@
+{
+  "Head_Band": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  },
+  "Head_Seals": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  },
+  "Head_Cups": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  },
+  "Head_Controls": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  },
+  "Head_Frame": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  },
+  "Head_Boom": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  },
+  "Head_Foam": {
+    "BaseColor": "textures_pbr/headset_quillmere_c4_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c4_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c4_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c4_Metalness.png"
+  }
+}
