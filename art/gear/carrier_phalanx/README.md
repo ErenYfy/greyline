@@ -12,9 +12,9 @@ Rebuild from the repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| UpperTorso_Front | 5244 |
-| UpperTorso_Back | 1296 |
-| UpperTorso_Harness | 1840 |
-| UpperTorso_Cummerbund | 1728 |
-| LowerTorso_Flap | 264 |
-| Total | 10372 |
+| UpperTorso_Front | 1252 |
+| UpperTorso_Back | 1496 |
+| UpperTorso_Harness | 2224 |
+| UpperTorso_Cummerbund | 3984 |
+| LowerTorso_Flap | 1288 |
+| Total | 10244 |

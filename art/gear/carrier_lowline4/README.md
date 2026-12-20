@@ -1,6 +1,6 @@
 # Tolvane Lowline-4
 
-Class 4 carrier. Front and back panels 492 mm (87.9% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+Class 4 carrier. Single 384 mm front plate bag (68.6% of torso), open H back. Mounting tabs and rear belt span 484 mm (86.4% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
 
 Black (#181818 base) on new 500D Cordura nylon. The four 1024 x 1024 PBR maps capture the fine weave, ribbed webbing, loop pile and straight stitch rows. Hardware uses matte black polymer and satin steel finishes where fitted.
 
@@ -12,8 +12,8 @@ Rebuild from the repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| UpperTorso_Front | 1564 |
-| UpperTorso_Back | 1428 |
-| UpperTorso_Harness | 3208 |
-| UpperTorso_Cummerbund | 2080 |
-| Total | 8280 |
+| UpperTorso_Front | 1716 |
+| UpperTorso_Back | 2312 |
+| UpperTorso_Harness | 2992 |
+| UpperTorso_Cummerbund | 1472 |
+| Total | 8492 |
