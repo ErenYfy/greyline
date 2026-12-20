@@ -118,8 +118,11 @@ local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
 local SHOULDER_L = Vector3.new(-0.05, -2.0, -0.5)
 local ADS_SHOULDER_L = Vector3.new(-0.8, -1.7, -0.9)
 local ADS_SHOULDER_R = Vector3.new(0.25, -1.7, 0.3)
+-- Iron sights: the eye sits lower on the gun and nearer the support hand, so
+-- the arm comes up from below instead of lying across the left of the view.
+local ADS_SHOULDER_L_IRON = Vector3.new(-0.5, -2.5, -0.6)
 -- Aiming: the support hand clamps the side of the handguard, up beside the optic.
-local ADS_HAND_ON_HANDGUARD = Vector3.new(-0.24, 0.06, -0.05)
+local ADS_HAND_ON_HANDGUARD = Vector3.new(-0.24, -0.02, -0.05)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
@@ -174,6 +177,7 @@ local DEFAULT = {
 	SHOULDER_L = SHOULDER_L,
 	ADS_SHOULDER_L = ADS_SHOULDER_L,
 	ADS_SHOULDER_R = ADS_SHOULDER_R,
+	ADS_SHOULDER_L_IRON = ADS_SHOULDER_L_IRON,
 	ADS_HAND_ON_HANDGUARD = ADS_HAND_ON_HANDGUARD,
 	PISTOL_SHOULDER_R = PISTOL_SHOULDER_R,
 	PISTOL_SHOULDER_L = PISTOL_SHOULDER_L,
@@ -203,10 +207,15 @@ local function retune()
 		return
 	end
 	tunedVersion = HoldTune.version
+	ADS_HIDE = { ChargingHandle = true }
+	for name in string.gmatch(HoldTune.word("hide") or "", "[^,]+") do
+		ADS_HIDE[name] = true
+	end
 	SHOULDER_R = HoldTune.vector("SHOULDER_R", DEFAULT.SHOULDER_R)
 	SHOULDER_L = HoldTune.vector("SHOULDER_L", DEFAULT.SHOULDER_L)
 	ADS_SHOULDER_L = HoldTune.vector("ADS_SHOULDER_L", DEFAULT.ADS_SHOULDER_L)
 	ADS_SHOULDER_R = HoldTune.vector("ADS_SHOULDER_R", DEFAULT.ADS_SHOULDER_R)
+	ADS_SHOULDER_L_IRON = HoldTune.vector("ADS_SHOULDER_L_IRON", DEFAULT.ADS_SHOULDER_L_IRON)
 	ADS_HAND_ON_HANDGUARD = HoldTune.vector("ADS_HAND_ON_HANDGUARD", DEFAULT.ADS_HAND_ON_HANDGUARD)
 	PISTOL_SHOULDER_R = HoldTune.vector("PISTOL_SHOULDER_R", DEFAULT.PISTOL_SHOULDER_R)
 	PISTOL_SHOULDER_L = HoldTune.vector("PISTOL_SHOULDER_L", DEFAULT.PISTOL_SHOULDER_L)
@@ -828,7 +837,8 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		if not twoHand then
 			-- Aiming: the support arm swings out to the left so it shows
 			-- beside the gun (BRM5) instead of hiding behind it.
-			shoulderL = shoulderL:Lerp(ADS_SHOULDER_L, aimed)
+			shoulderL =
+				shoulderL:Lerp(if gun.optic ~= nil then ADS_SHOULDER_L else ADS_SHOULDER_L_IRON, aimed)
 			shoulderR = shoulderR:Lerp(ADS_SHOULDER_R, aimed)
 		end
 		-- Handguns: the forearms rise steeply from below, so their flat tops

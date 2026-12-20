@@ -150,6 +150,7 @@ local viewmodel: Viewmodel.Viewmodel? = nil
 local anims: WeaponAnims.Anims? = nil
 local viewmodelKey = ""
 local tuneVersion = 0
+local tuneReloadAt = 0
 local switching = false -- holstering before an Equip is sent
 local rng = Random.new()
 
@@ -765,10 +766,22 @@ function WeaponController.start()
 			-- the grip, so the gun rises to the right).
 			local a = anims
 			local animNow = os.clock()
+			-- Studio hold tuning: `reload=0.4` holds the reload at that part of it.
+			local tuneReload = if HoldTune.enabled then HoldTune.number("reload", -1) else -1
+			if a ~= nil and tuneReload >= 0 then
+				if animNow - tuneReloadAt > 2 then
+					tuneReloadAt = animNow
+					a:reloadStarted(nil, 3, true)
+				end
+				animNow = tuneReloadAt + tuneReload * 3
+			end
 			local reloadPose = if a then a:pose(animNow) else CFrame.identity
 			-- Sprint (BRM5): long guns drop to the bottom centre, swung left
 			-- with the sight facing you, support hand off; handguns tuck low.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
+			if HoldTune.enabled and HoldTune.number("sprint", 0) > 0 then
+				sprintTarget = 1
+			end
 			-- Through a spring: swings a little past the pose and settles,
 			-- slower with heavy guns.
 			sprintSpring.freq = 3.2 / inertia
