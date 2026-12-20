@@ -8,3 +8,8 @@
 - [x] One UV set, range 0.001899 to 0.998116, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by 3 entries in pbr.json.
 - [x] 0 logos, trademarks or named prints. Procedural finishes only.
 - [x] 4 grey R15 fit views and 1 isolated close-up. Class 5 reads through covered ear bells and elastic band.
+
+## Modular slots
+
+- [x] 10 mounts on Head_Cover in rig.json. Head-relative metres, identity rotation. Shroud, NVG, LightLeft, LightRight, Strobe, Counterweight, PatchSide, Goggles, PatchFront, Cover.
+- [x] FBX unchanged. Rechecked 5232 triangles, 3 mesh bounds, UV range, 22.965 mm head clearance, map and preview inventory.

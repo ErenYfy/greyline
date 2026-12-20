@@ -5,3 +5,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gearkit_helmet import build
 
 build(__file__, '2C3240', 2, (4000, 6000), 'Cairnfield Picket')
+
+from gearkit_hparts2 import slots
+slots(__file__)

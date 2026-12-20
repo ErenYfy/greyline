@@ -32,49 +32,159 @@ def sheet(rows,m,skip=lambda i,j:False):
 def wrap(indices,z,w,a,b,m):
     loft([[h.point(i,126,r-126,z+t) for r,t in [(a,-w/2),(b,-w/2),(b,w/2),(a,w/2)]] for i in indices],m,smooth=False)
 
+# Developed lens profiles in mm. Each station gives the lower and upper cut.
+EYES={
+    'rimline':('Full dark brown acetate rims, pinned temples and clear lenses','41251C','C8D2D6',.25),
+    'clearline':('Clear continuous shooting shield with black brow rail and arms','18191B','C8D2D6',.25),
+    'shade2':('Black swept half rims and curved dark smoke lenses','181818','222830',.6),
+    'amberline':('Slim grey half rims with straight amber orange lenses','626462','F59117',.48),
+    'pilot':('Gold wire rims, double bridge and dark green-grey teardrops','B0965C','142E24',.59),
+    'gale':('Black vented surround, clear shield and olive elastic','181818','C8D2D6',.25),
+    'dustguard':('Tan moulded frame, foam seal, dark smoke shield and tan elastic','A08C68','252932',.6),
+}
+CUTS={
+    'rimline':[(17,45,65),(19,29,71),(23,19,74),(30,14,75),(45,12,76),(92,12,76),(129,13,75),(140,15,74),(147,20,73),(151,29,71),(155,54,68)],
+    'pilot':[(14,49,61),(16,42,69),(21,34,76),(30,23,81),(46,10,84),(66,-2,85),(84,-10,85),(101,-13,84),(115,-12,82),(129,-8,79),(140,0,74),(148,11,67),(153,25,57),(155,36,49)],
+    'clearline':[(0,39,81),(10,37,81),(17,31,81),(24,16,81),(32,6,81),(43,2,81),(70,1,80),(109,5,78),(129,9,76),(144,14,74),(158,20,72),(172,29,70),(182,40,67),(188,55,64)],
+    'shade2':[(12,58,68),(17,45,70),(24,28,73),(31,17,75),(41,10,77),(56,6,79),(77,5,80),(98,7,80),(119,12,79),(136,19,77),(151,28,74),(166,42,71),(178,59,68)],
+    'amberline':[(13,52,75),(20,38,76),(32,18,77),(39,13,77),(48,12,77),(112,15,76),(128,17,76),(140,22,75),(156,38,74),(173,57,72),(175,62,70)],
+    'gale':[(0,37,78),(12,34,78),(20,26,78),(30,9,78),(39,3,78),(57,0,78),(100,1,78),(126,4,77),(141,8,75),(155,14,71),(167,24,66),(175,36,60)],
+    'dustguard':[(0,41,70),(14,38,71),(29,12,74),(39,2,76),(58,-1,77),(116,-1,77),(130,0,77),(146,4,74),(162,17,71),(173,32,61)],
+}
+
 def optics(gale):
-    part('Lens')
-    xx=[0,10,19,25,33,45,68,95,115,126,135,143,150,155,159,162]
-    low=[22,20,13,3,-4,-6,-6,-5,-3,0,3,7,12,19,26,34] if gale else [29,28,21,10,4,0,-2,-1,2,6,9,13,18,24,31,37]
-    xs=[-x for x in xx[:0:-1]]+xx
-    def pos(x,t):
-        i=xx.index(abs(x))
-        top= (91 if gale else 82)-.00046*x*x-9*(abs(x)/162)**18
-        y=-184+6*(x/155)**2+48-(48**2-max(0,abs(x)-126)**2)**.5
-        return (x,y-2.7*sin(pi*t),low[i]*(1-t)+top*t)
-    sheet([[pos(x,t/3) for x in xs] for t in range(4)],glass)
-    part('Frame')
-    def edge(t,r):
+    """Keep the original two-style entry point for callers outside build()."""
+    eyewear('gale' if gale else 'shade2')
+
+def eyewear(kind):
+    goggles=kind in ('gale','dustguard')
+    dust=kind=='dustguard'
+    wire=kind=='pilot'
+    full=wire or kind=='rimline'
+    single=goggles or kind=='clearline'
+    cut=CUTS[kind]
+    if single:cut=[(-x,a,b) for x,a,b in cut[:0:-1]]+cut
+    # Bend the developed surface around the rounded temples.
+    def pos(x,z,d=0):
+        a=max(0,abs(x)-126)/56
+        depth=(183 if goggles else 184.8)-min(1,(x/126)**2)*(1 if goggles else 2)+d
+        if not goggles and abs(x)<55 and z<35:
+            depth=185.8+d*.53
+        if goggles and abs(x)<70 and z<52:
+            depth=184.46+.2*d
+        if kind=='rimline':depth=min(187.5,depth)
+        return (np.sign(x)*(min(abs(x),126)+(depth-126)*sin(a)), -126-(depth-126)*cos(a),z)
+
+    def edging(path,section,material,closed=False):
         rows=[]
-        for x in xs:
-            _,y,z=pos(x,t)
-            slope=np.sign(x)*max(0,abs(x)-126)/48
-            rows.append([(x+slope*d,y-d*(1-slope*slope)**.5,z+(u if t else -u)) for d,u in [(-2,-2),(2,-2),(3,r-2),(1,r),(-2,r)]])
-        loft(rows,shell,smooth=False)
-    edge(1,11 if gale else 8)
-    if gale:
-        edge(0,10)
-        wrap(range(8,41),49,53,177,181,elastic)
-        for z in [27,71]:wrap(range(9,40,2),z,3,180,182,hem)
-        for s in [-1,1]:
-            for i in range(8):
-                x=s*(23+i*12)
-                box((x,-187+6*(x/155)**2,96-.00046*x*x),(8,1.7,5),rubber,0)
-            box((s*184,83,49),(5,30,61),trim,0)
-            box((s*186,83,49),(2,19,51),rubber,0)
+        for i,(x,z) in enumerate(path):
+            before=path[i-1] if i or closed else path[0]
+            after=path[(i+1)%len(path)] if closed else path[min(i+1,len(path)-1)]
+            tangent=(Vector(after)-Vector(before)).normalized()
+            rows.append([pos(x-tangent.y*w,z+tangent.x*w,d) for w,d in section])
+        loft(rows,material,closed,smooth=wire)
+
+    part('Lens')
+    for s in ([1] if single else [1,-1]):
+        loft([[pos(s*x,z,d) for z,d in [(a,-.65),(a,.65),(b,.65),(b,-.65)]] for x,a,b in cut],glass,smooth=False)
+    part('Frame')
+    top=[(x,b) for x,a,b in cut]
+    bottom=[(x,a) for x,a,b in cut]
+    if full or goggles:
+        profile=top+bottom[::-1]
+        w=2.2 if wire else 9 if not dust else 12
+        if wire:section=[(w*cos(i*2*pi/5),w*sin(i*2*pi/5)) for i in range(5)]
+        elif goggles:section=[(-2,-1.6),(-2,.7),(0,1.8),(w-2,1.8),(w,.6),(w,-1.6)]
+        else:section=[(-2,-2.8),(-2,1.5),(0,3),(w-2,3),(w,1),(w,-2.8)]
+        edging(profile,section,shell,True)
+        if full:edging([(-x,z) for x,z in profile[::-1]],section,shell,True)
+        if dust:edging(profile,[(2,-2.3),(14,-2.3),(14,-1),(2,-1)],foam,True)
     else:
-        tube([pos(x,0) for x in xs if abs(x)<=33],4,rubber)
+        w={'shade2':11,'clearline':6,'amberline':7}[kind]
+        if not single:top=[(-x,z) for x,z in top[::-1]]+[(0,top[0][1]-1)]+top
+        edging(top,[(-2,-2.6),(-2,1.8),(0,2.7),(w-2,2.7),(w,1),(w,-2.6)],shell)
+        nose=[p for p in bottom if 0<p[0]<=32]
+        nose=[(-x,z) for x,z in nose[::-1]]+[(0,39 if single else 62)]+nose
+        edging(nose,[(-4,-2),(-4,1),(0,2),(4,1),(4,-2)],rubber)
+        if not single:box((0,-184,65),(20,5,15),shell,1)
+    if goggles:
+        goggle_band(dust,pos)
+        return
+    if wire:
+        for path in [[(-38,83),(0,84),(38,83)],[(-15,55),(-9,62),(0,64),(9,62),(15,55)]]:
+            tube([pos(x,z) for x,z in path],2,shell,5)
+    elif full:
+        edging([(-19,56),(-12,60),(0,62),(12,60),(19,56)],[(-6,-2),(-6,2),(4,2),(4,-2)],shell)
     for s in [-1,1]:
-        path=[(159,-168,48,20),(169,-159,51,24),(178,-144,53,25),(181,-126,54,23),(182,-104,55,21),(182,-83,55,18)]
-        if not gale:path.extend([(182,-66,55,15),(182,-26,53,11),(182,6,48,10),(182,34,32,8),(182,41,29,4)])
-        loft([[(s*(x+d),y,z+k*w) for d,k in [(-3,-1),(2,-1),(5,-.78),(5,.76),(2,1),(-3,1)]] for x,y,z,w in path],shell,smooth=False)
-        box((s*186,-110,54),(3,40,14),trim,0)
-        disc((s*186,-126,54),(s,0,0),4,3,steel,8)
-        if gale:
-            for j in range(3):box((s*186,-72+j*8,49),(3,4,39),trim,0)
+        if wire:
+            tube([pos(s*x,z) for x,z in [(151,56),(164,56),(180,55),(196,54),(213,53)]]+[(s*182,-78,52),(s*182,-16,48)],2.3,shell,5)
+            tube([(s*182,y,z) for y,z in [(-20,48),(9,45),(34,31),(49,25)]],4,hide,5)
+            loft([[pos(s*(16+4*r*cos(j*pi/5)),43+10*r*sin(j*pi/5),d)
+                   for j in range(10)] for r,d in [(.75,-3),(1,-1),(.8,1)]],trim)
+            continue
+        z={'rimline':63,'shade2':65,'amberline':67,'clearline':62}[kind]
+        w={'rimline':9,'shade2':14,'amberline':8,'clearline':10}[kind]
+        start={'rimline':151,'clearline':182,'shade2':169,'amberline':168}[kind]
+        rows=[]
+        for x,y,height,r in [(x,None,z,w) for x in range(start,214,11)]+[
+                (182,-115,z,w),(182,-88,z-1,w*.92),(182,-53,z-3,6),
+                (182,-4,z-6,5),(182,14,z-12,6),(182,37,z-28,6),(182,45,z-29,3)]:
+            rows.append([pos(s*x,height+r*k,d) if y is None else (s*(x+d),y,height+r*k)
+                         for d,k in [(-3,-1),(2,-1),(4,-.76),(4,.76),(2,1),(-3,1)]])
+        loft(rows,shell,smooth=False)
+        disc((s*186,-111,z),(s,0,0),3.7,1.5,steel,7)
+        if full:
+            for j in [-1,1]:disc(pos(s*158,z+j*4,4),(s*.54,-.84,0),1.85,1.4,steel,4)
         else:
-            box((s*186,-48,54),(2,46,8),rubber,0)
-            for j in range(4):box((s*187,-64+j*7,54),(1,3,7),trim,0)
+            box((s*186,-79,z-2),(2,39,8),rubber, .8)
+            for i in range(3):box((s*187,-91+i*7,z-2),(1,3,7),trim,0,-.3)
+
+def goggle_band(dust,pos):
+    width=48 if dust else 56
+    # Narrow the elastic at the back to keep the wrap within 1.30 studs.
+    loft([[h.point(i,126,(52.15 if 15<=i<=33 else 54)+d,42+z)
+           for d,z in [(0,-width/2),(.85,-width/2),(.85,width/2),(0,width/2)]]
+          for i in [9,12,14,*range(15,22),27,*range(28,34),34,36,39]],elastic,smooth=False)
+    for s in [-1,1]:
+        rows=[]
+        for x,r in [(169,17),(181,23),(195,30),(207,32),(214,32)]:
+            rows.append([pos(s*x,43+k*r,d) for d,k in [(-2,-1),(2,-1),(4,-.78),(4,.78),(2,1),(-2,1)]])
+        loft(rows,shell,smooth=False)
+        box((s*182,-109,42),(6,46,64),shell,2)
+        box((s*185,-107,42),(2,31,width),elastic,0)
+        for y in [-121,-96]:box((s*186,y,42),(3,6,60),trim,0)
+        disc((s*186,-131,43),(s,0,0),5,2,steel,8)
+        for y in [40,57,74]:box((s*182,y,42),(5,5,width+8),trim,0)
+        for z in [40-width/2,44+width/2]:box((s*182,57,z),(5,37,4),trim,0)
+        if not dust:
+            # Raised charcoal grille following the brow, with a dark return
+            # across the crown of each inlet.
+            loft([[pos(s*x,z,d) for z,d in [(81,-1),(81,1.8),(87,1.8),(89,.7),(89,-1.7)]]
+                  for x in [13,41,69,97,119]],trim,smooth=False)
+            for i in range(8):
+                x=21+13*i
+                box(pos(s*x,84,1.8),(9,.24,4.7),rubber,0)
+                box(pos(s*x,89,-.5),(9,1.9,.26),rubber,0)
+        else:
+            for i in range(4):
+                x=57+18*i
+                box(pos(s*x,83,1.8),(12,.24,3),trim,0)
+
+def lens_finish(x,y,z,d,idx,pal,kind):
+    out=finish(x,y,z,d,idx,pal)
+    if kind=='pilot':
+        out[idx==shell,7]=249
+        out[idx==shell,6]=66
+    if kind=='rimline':out[idx==shell,6]=79
+    if kind in ('gale','dustguard'):
+        t=np.where(y>126,x,y)
+        border=abs(z-434)-(24 if kind=='gale' else 20)
+        yarn=(idx==elastic)&(abs(border)<1.25)&(t%7<4.8)
+        out[yarn,:3]+=33
+        out[yarn,4]+=16
+        out[(idx==elastic)&(border>1.5),:3]*=.72
+        out[idx==foam,:3]+=(out[idx==foam,3:4]-128)*.32
+    return out
 
 HEADSETS={
     'tap1':('181818','Right ear insert, clear acoustic coil and black push-to-talk spring clip'),
@@ -212,11 +322,11 @@ def headset(kind):
     else:crown(kind)
     if radio or tan:boom(tan)
 
-def ballistic(root,obs):
+def ballistic(root,obs,item='helmet_ballistic'):
     """Read the actual exported faces and UVs, keeping the helmet out of the gear FBX."""
     from mathutils.bvhtree import BVHTree
-    folder=root.parent/'helmet_ballistic'
-    data,_=g.parse_fbx.parse(str(folder/'helmet_ballistic.fbx'))
+    folder=root.parent/item
+    data,_=g.parse_fbx.parse(str(folder/(item+'.fbx')))
     def child(node,key):return next(e for e in node.elems if e.id==key)
     def array(node,key):return np.array(child(node,key).props[0])
     mat=bpy.data.materials.new('Fit helmet')
@@ -224,7 +334,7 @@ def ballistic(root,obs):
     tree=mat.node_tree
     bs=tree.nodes.get('Principled BSDF')
     tex=tree.nodes.new('ShaderNodeTexImage')
-    tex.image=bpy.data.images.load(str(folder/'textures_pbr/helmet_ballistic_BaseColor.png'))
+    tex.image=bpy.data.images.load(str(folder/'textures_pbr'/(item+'_BaseColor.png')))
     tree.links.new(tex.outputs[0],bs.inputs['Base Color'])
     bs.inputs['Roughness'].default_value=.68
     helmet=[]
@@ -252,7 +362,7 @@ def ballistic(root,obs):
                 p=np.array([obj.data.polygons[j].center[:] for i,j in hits])*1000-[0,0,392]
                 print('CLIP',len(ix),obj.name,len(hits),p.min(0).round(),p.max(0).round(),flush=True)
                 assert not hits
-    assert len(helmet)==3
+    assert len(helmet)==(3 if item=='helmet_ballistic' else 2)
     return helmet
 
 def helmet_preview(root,helmet,right):
@@ -328,6 +438,7 @@ def build(root):
     h.parts=parts={}
     h.alpha=0
     audio=item.startswith('headset_')
+    eyes=item.startswith('eyes_')
     tap=item=='headset_tap1'
     pack=item=='daypack'
     if pack:
@@ -338,15 +449,21 @@ def build(root):
         title=kind.title()
         budget=(400,800) if tap else (2000 if kind in ('relay','sentinel','ridgeline') else 1500,2500)
         headset(kind)
-    elif item.startswith('eyes'):
-        gale=item=='eyes_gale'
-        title,budget=('Lumivane Gale',(1000,2000)) if gale else ('Ostrin Optics Shade-2',(600,1200))
-        h.alpha=.85 if gale else .8
-        optics(gale)
+    elif eyes:
+        kind=item[5:]
+        goggles=kind in ('gale','dustguard')
+        title,budget=kind.title(),(1000,2000) if goggles else (600,1200)
+        surface,frame_color,tint,h.alpha=EYES[kind]
+        eyewear(kind)
     else:
         title,budget='Hollowmere black balaclava',(1000,2500)
         mask()
     pal=np.array([list(bytes.fromhex(c)) for c in colors],float)
+    if eyes:
+        for i,c in [(shell,frame_color),(glass,tint),(steel,'888A88'),
+                    (elastic,'97805D' if kind=='dustguard' else '545A3E'),
+                    (trim,{'dustguard':'69553D','pilot':'CDAF7F','amberline':'949894'}.get(kind,'343739'))]:
+            pal[i]=list(bytes.fromhex(c))
     if audio:
         pal[shell]=list(bytes.fromhex(HEADSETS[kind][0]))
         pal[glass]=[144,182,193]
@@ -368,6 +485,10 @@ def build(root):
     counts={o.name:len(o.data.polygons) for o in obs}
     total=sum(counts.values())
     print(item,counts,total,flush=True)
+    if eyes:
+        helmet=ballistic(root,obs)
+        cover=ballistic(root,obs,'face_balaclava_bk')
+        assert budget[0]<=total<=budget[1]
     # Separate any folded projections at triangle boundaries before repacking.
     for attempt in range(5):
         try:
@@ -390,6 +511,9 @@ def build(root):
                     b.to_mesh(m)
                 b.free()
     shader=finish
+    if eyes:
+        from functools import partial
+        shader=partial(lens_finish,kind=kind)
     if audio:
         from functools import partial
         shader=partial(headset_finish,stitch_offset=26 if kind=='shell' else 19)
@@ -420,7 +544,7 @@ def build(root):
             fit.append(f'|X| below shoulder <= {width:.1f} mm' if width else f'collar |X| <= {abs(t[:,:,0]).max():.1f} mm, entirely above shoulder line')
         print(name,gap,flush=True)
         fit.append(f'{name} gap >= {gap:.2f} mm')
-        assert gap>=(27.99 if pack else 5.59 if audio else 0)
+        assert gap>=(27.99 if pack else 5.59 if audio or eyes else 0)
     assert budget[0]<=total<=budget[1] and max(counts.values())<=10000 and len(obs)<=12
     views=((0,0,.375),.69,((0,-.045,.394),.56,(.61,-1,.36)))
     if pack:
@@ -428,7 +552,13 @@ def build(root):
         assert depth<=.252
         fit.append(f'pack projection {depth/.28:.3f} stud')
         views=((0,.08,.015),1.08,((0,.28,.015),.607,(.52,1,.35)))
-    elif h.alpha and not audio:views=((0,0,.382),.64,((0,-.102,.432),.494,(.45,-1,.26)))
+    elif eyes:
+        points=np.concatenate(list(tris.values())).reshape(-1,3)/.28
+        size=np.ptp(points,axis=0)
+        assert (size<=[1.4,.45,1.3]).all(),size
+        assert abs(points[:,[0,2]]).max()<=.67 and points[:,1].min()>-.6
+        detail=((0,0,.434),.507,(.38,-1,.38)) if goggles else ((0,-.081,.434),.456,(.41,-1,.31))
+        views=((0,0,.407),.545,detail)
     elif 'Head_Mic' in tris and not tap:
         mic=tris['Head_Mic'][:,:,0].max()
         assert mic<0
@@ -452,6 +582,18 @@ def build(root):
     assert maps.keys()==counts.keys() and all(len(m)==4 and all((root/p).exists() for p in m.values()) for m in maps.values())
     g.dummy=fit_dummy
     g.previews(root,obs,*views)
+    if eyes:
+        scene=bpy.context.scene
+        cam=scene.camera
+        for name,group,angle in [('helmet_ballistic',helmet,.55),('face_balaclava_bk',cover,-.36)]:
+            for o in group:o.hide_render=False
+            direction=Vector((angle,-1,.11))
+            cam.location=Vector((0,0,.417))+direction*2
+            cam.rotation_euler=(-direction).to_track_quat('-Z','Y').to_euler()
+            cam.data.ortho_scale=.63 if group is helmet else .54
+            scene.render.filepath=str(root/'previews'/f'preview_{name}.png')
+            bpy.ops.render.render(write_still=True)
+            for o in group:o.hide_render=True
     if audio:
         if right:
             scene=bpy.context.scene
@@ -466,12 +608,10 @@ def build(root):
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{item}/build_{item}.py'
     note=f' Set Head_Lens AlphaMode to Transparency (alpha {h.alpha}).' if h.alpha else ''
     if tap:note=' Set Head_Band and Head_Cups SurfaceAppearance AlphaMode to Transparency for the clear tubing and insert.'
-    surface=HEADSETS[kind][1] if audio else {
+    surface=surface if eyes else HEADSETS[kind][1] if audio else {
         'daypack':'Ranger green woven canvas with dark webbing, stitched strap edges and matte buckles',
 
         'face_balaclava_bk':'Black knit with a flat stitched crown seam',
-        'eyes_shade2':'Polished smoke lens with a matte black half-frame',
-        'eyes_gale':'Polished smoke lens, black rubber frame and ribbed elastic strap',
     }[item]
     (root/'README.md').write_text(f'# {title}\n\n{surface}.{note}\n\nRebuild from repository root in PowerShell.\n\n~~~powershell\n{cmd}\n~~~\n\n| Mesh | Triangles |\n|---|---:|\n{table}| Total | {total} |\n')
     (root/'CHECKS.md').write_text(f"""# {title}
@@ -487,6 +627,22 @@ def build(root):
 
 
 
+    if eyes:
+        assert set(counts)=={'Head_Frame','Head_Lens'}
+        for path in maps['Head_Lens'].values():
+            assert g.struct.unpack('>II',(root/path).read_bytes()[16:24])==(1024,1024)
+        for view in ('front','back','left','34','closeup','helmet_ballistic','face_balaclava_bk'):
+            assert (root/'previews'/f'preview_{view}.png').is_file()
+        with (root/'CHECKS.md').open('a') as report:
+            report.write(f"""
+## Modular eyewear fit
+
+- [x] Head centre pivot (0, 0.392, 0) m. Width x height x depth {' x '.join(f'{v:.5f}' for v in size)} studs within 1.4 x 0.45 x 1.3.
+- [x] Maximum absolute X {abs(points[:,0]).max():.4f} studs inside 1.06. Lowest Y {points[:,1].min():.4f} studs above the torso plane at -0.6 (Head space).
+- [x] Bare head and two fitted previews. Zero triangle intersections with helmet_ballistic (3 meshes) and face_balaclava_bk (2 meshes).
+- [x] Factory-new finish. {surface}. Head_Lens BaseColor alpha {round(255*h.alpha)}/255, roughness 22/255. Use SurfaceAppearance AlphaMode Transparency.
+- Standalone eyewear has no shell mount, bolt-on slot or rotating NVG hinge.
+""")
     if audio:
         def dimensions(a):return ' x '.join(f'{v:.4f}' for v in a)
         for file in maps['Head_Cups'].values():

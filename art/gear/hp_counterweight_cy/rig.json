@@ -1,0 +1,35 @@
+{
+  "item": "hp_counterweight_cy",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Pouch": {
+      "part": "Head",
+      "min": [
+        -0.06100000417590146,
+        -0.03940000137710692,
+        0.020800994036731312
+      ],
+      "max": [
+        0.06100000417590146,
+        0.040599986511228314,
+        0.06929998496341597
+      ],
+      "tris": 816
+    }
+  },
+  "slot": "Counterweight",
+  "pivot": [
+    0,
+    0,
+    0
+  ]
+}

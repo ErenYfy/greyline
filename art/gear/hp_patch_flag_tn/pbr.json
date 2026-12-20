@@ -1,0 +1,8 @@
+{
+  "Head_Patch": {
+    "BaseColor": "textures_pbr/hp_patch_flag_tn_BaseColor.png",
+    "Normal": "textures_pbr/hp_patch_flag_tn_Normal.png",
+    "Roughness": "textures_pbr/hp_patch_flag_tn_Roughness.png",
+    "Metalness": "textures_pbr/hp_patch_flag_tn_Metalness.png"
+  }
+}

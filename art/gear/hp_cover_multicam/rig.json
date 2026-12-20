@@ -1,0 +1,35 @@
+{
+  "item": "hp_cover_multicam",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Cover": {
+      "part": "Head",
+      "min": [
+        -0.21000000545978512,
+        -0.19299998765945428,
+        -0.21000000545978512
+      ],
+      "max": [
+        0.21000000545978512,
+        0.0025000099372856632,
+        0.21000000545978512
+      ],
+      "tris": 1074
+    }
+  },
+  "slot": "Cover",
+  "pivot": [
+    0,
+    0,
+    0
+  ]
+}

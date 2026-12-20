@@ -1,0 +1,42 @@
+{
+  "item": "hp_patch_flag_tn",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Patch": {
+      "part": "Head",
+      "min": [
+        -0.0395000040781499,
+        -0.02549998880386406,
+        -0.005500000284910201
+      ],
+      "max": [
+        0.0395000040781499,
+        0.025500013160704993,
+        0.0005000000523589566
+      ],
+      "tris": 1112
+    }
+  },
+  "slot": "PatchFront",
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "slotRotationDegrees": {
+    "PatchSide": [
+      0,
+      90,
+      0
+    ]
+  }
+}

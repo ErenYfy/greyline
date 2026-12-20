@@ -1,0 +1,35 @@
+{
+  "item": "hp_battery_bk",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Battery": {
+      "part": "Head",
+      "min": [
+        -0.06250000357627869,
+        -0.03889997798347461,
+        0.020800994036731312
+      ],
+      "max": [
+        0.06250000357627869,
+        0.05845789673564178,
+        0.06629999361324253
+      ],
+      "tris": 1492
+    }
+  },
+  "slot": "Counterweight",
+  "pivot": [
+    0,
+    0,
+    0
+  ]
+}

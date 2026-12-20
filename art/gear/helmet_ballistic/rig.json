@@ -53,5 +53,95 @@
       ],
       "tris": 2668
     }
+  },
+  "attachments": {
+    "Shroud": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.12096,
+        -0.18816
+      ]
+    },
+    "NVG": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.1596,
+        -0.21
+      ]
+    },
+    "LightLeft": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.2175,
+        0.064,
+        -0.062
+      ]
+    },
+    "LightRight": {
+      "parent": "Head_Shell",
+      "position": [
+        0.2175,
+        0.064,
+        -0.062
+      ]
+    },
+    "Strobe": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.248,
+        0.029
+      ]
+    },
+    "Counterweight": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.0924,
+        0.1932
+      ]
+    },
+    "PatchSide": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.209,
+        0.144,
+        0.026
+      ]
+    },
+    "Goggles": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.202,
+        -0.2315
+      ]
+    },
+    "PatchFront": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.107,
+        0.128,
+        -0.209
+      ]
+    },
+    "Cover": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.248,
+        0.0
+      ]
+    },
+    "EarPro": {
+      "parent": "Head_Shell",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
   }
 }

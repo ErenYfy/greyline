@@ -53,5 +53,15 @@
       ],
       "tris": 2152
     }
+  },
+  "attachments": {
+    "PatchSide": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.2108413,
+        0.144,
+        0.026
+      ]
+    }
   }
 }

@@ -5,3 +5,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gearkit_helmet import build
 
 build(__file__, '545A3E', 5, (5000, 6500), 'Eldmark Ridge-6')
+
+from gearkit_hparts2 import slots
+slots(__file__)

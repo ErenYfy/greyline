@@ -8,3 +8,8 @@
 - [x] One UV set, range 0.001814 to 0.998186, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by 4 entries in pbr.json.
 - [x] 0 logos, trademarks or named prints. Procedural finishes only.
 - [x] 4 grey R15 fit views and 1 isolated close-up. Class 3 design uses a heavy olive-black mid-cut shell and hinged armoured shield with smoked glazing.
+
+## Modular slots
+
+- [x] 7 mounts on Head_Shell in rig.json. Head-relative metres, identity rotation. Shroud, NVG, LightLeft, LightRight, Strobe, Counterweight, PatchSide.
+- [x] FBX unchanged. Rechecked 7316 triangles, 4 mesh bounds, UV range, 22.893 mm head clearance, map and preview inventory.

@@ -39,5 +39,31 @@
       ],
       "tris": 3116
     }
+  },
+  "attachments": {
+    "Goggles": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.147,
+        -0.209
+      ]
+    },
+    "PatchSide": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.2098396,
+        0.144,
+        0.026
+      ]
+    },
+    "Cover": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.247801,
+        0.0
+      ]
+    }
   }
 }

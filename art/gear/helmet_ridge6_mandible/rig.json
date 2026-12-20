@@ -67,5 +67,87 @@
       ],
       "tris": 668
     }
+  },
+  "attachments": {
+    "Shroud": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.0,
+        0.126,
+        -0.225
+      ]
+    },
+    "NVG": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.0,
+        0.16,
+        -0.2585
+      ]
+    },
+    "LightLeft": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.2104234,
+        0.064,
+        -0.062
+      ]
+    },
+    "LightRight": {
+      "parent": "Head_Cover",
+      "position": [
+        0.2104235,
+        0.064,
+        -0.062
+      ]
+    },
+    "Strobe": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.0,
+        0.2415381,
+        0.029
+      ]
+    },
+    "Counterweight": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.0,
+        0.099,
+        0.208
+      ]
+    },
+    "PatchSide": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.213,
+        0.144,
+        0.026
+      ]
+    },
+    "Goggles": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.0,
+        0.147,
+        -0.2305
+      ]
+    },
+    "PatchFront": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.107,
+        0.128,
+        -0.2128684
+      ]
+    },
+    "Cover": {
+      "parent": "Head_Cover",
+      "position": [
+        -0.0,
+        0.242,
+        0.0
+      ]
+    }
   }
 }

@@ -1,0 +1,35 @@
+{
+  "item": "hp_shroud_tn",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Shroud": {
+      "part": "Head",
+      "min": [
+        -0.0478823063353903,
+        -0.02495997069129896,
+        -0.0687399843925465
+      ],
+      "max": [
+        0.0478823063353903,
+        0.043820008420180356,
+        -0.04384100688024546
+      ],
+      "tris": 1400
+    }
+  },
+  "slot": "Shroud",
+  "pivot": [
+    0,
+    0,
+    0
+  ]
+}

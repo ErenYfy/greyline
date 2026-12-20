@@ -67,5 +67,63 @@
       ],
       "tris": 2892
     }
+  },
+  "attachments": {
+    "Shroud": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.126,
+        -0.235
+      ]
+    },
+    "NVG": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.16,
+        -0.2685
+      ]
+    },
+    "LightLeft": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.2464989,
+        0.064,
+        -0.062
+      ]
+    },
+    "LightRight": {
+      "parent": "Head_Shell",
+      "position": [
+        0.2464989,
+        0.064,
+        -0.062
+      ]
+    },
+    "Strobe": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.239,
+        0.029
+      ]
+    },
+    "Counterweight": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.0,
+        0.099,
+        0.218
+      ]
+    },
+    "PatchSide": {
+      "parent": "Head_Shell",
+      "position": [
+        -0.218,
+        0.144,
+        0.026
+      ]
+    }
   }
 }
