@@ -137,6 +137,7 @@ Net.on("HealthState", function(snap: HealthView.Snapshot)
 	end
 	local hp, max = HealthView.total(snap)
 	healthFraction = if max > 0 then hp / max else 1
+	Hud.setHealth(healthFraction)
 	inventory:setHealth(snap)
 	StatusHud.setHealth(snap)
 	ScreenEffects.setHealth(snap)
@@ -166,6 +167,7 @@ Net.on("ActionProgress", function(label: string?, seconds: number?, anim: string
 end)
 Net.on("Movement", function(state: StatusHud.MovementState)
 	StatusHud.setMovement(state)
+	Hud.setStamina(state.stamina)
 	inventory:setMovement(state)
 	StanceController.onServerState(state.stance, state.lean)
 end)
@@ -218,6 +220,9 @@ local function checkWeapon()
 			Hud.showWeaponText(`No magazine  ·  {chamber}`)
 		else
 			Hud.showWeaponText(`{ItemInfo.approxText(info.approx)}  ·  {chamber}`)
+			if info.approx ~= nil then
+				Hud.setMagChecked(info.approx)
+			end
 		end
 	end)
 end

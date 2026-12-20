@@ -2,9 +2,9 @@
 -- Body status on the raid HUD. Nothing here is permanent: the small body
 -- figure (bottom-left, above the weapon slots) shows for a few seconds after
 -- a change, while any effect is active, or while the inventory is open;
--- status tags appear beside it only while their effect is active; the thin
--- stamina line (top-right) only while stamina is not full; the quick slot
--- row (bottom centre) only briefly after a 4-9 press.
+-- status tags appear beside it only while their effect is active; the quick
+-- slot row (bottom centre) only briefly after a 4-9 press. The stamina bar
+-- lives with the health bar under the ammo pips (Hud).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,8 +60,6 @@ local StatusHud = {}
 local figure: BodyFigure.BodyFigure
 local figureHolder: Frame
 local icons: { [string]: Frame } = {}
-local staminaBack: Frame
-local staminaFill: Frame
 local quickBar: Frame
 local quickCells: { [string]: { frame: Frame, name: TextLabel } } = {}
 local indicatorLayer: Frame
@@ -86,7 +84,7 @@ function StatusHud.mount(gui: ScreenGui)
 	figureHolder = Theme.make("Frame", {
 		Name = "BodyStatus",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, HudStyle.Margin, 1, -HudStyle.Margin - SLOTS_HEIGHT),
+		Position = UDim2.new(0, HudStyle.Margin, 1, -HudStyle.bottomInset() - SLOTS_HEIGHT),
 		Size = UDim2.fromOffset(size.X, size.Y),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -100,7 +98,7 @@ function StatusHud.mount(gui: ScreenGui)
 	local row = Theme.make("Frame", {
 		Name = "StatusIcons",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, HudStyle.Margin + size.X + 10, 1, -HudStyle.Margin - SLOTS_HEIGHT),
+		Position = UDim2.new(0, HudStyle.Margin + size.X + 10, 1, -HudStyle.bottomInset() - SLOTS_HEIGHT),
 		Size = UDim2.fromOffset(300, 16),
 		BackgroundTransparency = 1,
 		Parent = gui,
@@ -142,28 +140,10 @@ function StatusHud.mount(gui: ScreenGui)
 		icons[key] = icon
 	end
 
-	-- Thin stamina line top right; drains from the left so the right end stays put.
-	staminaBack = HudStyle.rect({
-		Name = "Stamina",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -HudStyle.Margin, 0, HudStyle.Margin),
-		Size = UDim2.fromOffset(140, 2),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.7,
-		Visible = false,
-		Parent = gui,
-	})
-	staminaFill = HudStyle.rect({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromScale(1, 1),
-		Parent = staminaBack,
-	})
-
 	quickBar = Theme.make("Frame", {
 		Name = "QuickSlots",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -HudStyle.Margin),
+		Position = UDim2.new(0.5, 0, 1, -HudStyle.bottomInset()),
 		Size = UDim2.fromOffset(6 * 64 - 6, 30),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -271,10 +251,6 @@ function StatusHud.setInventoryOpen(open: boolean)
 end
 
 function StatusHud.setMovement(m: MovementState)
-	local full = m.stamina >= 0.999
-	staminaBack.Visible = not full
-	staminaFill.Size = UDim2.fromScale(math.clamp(m.stamina, 0, 1), 1)
-	staminaFill.BackgroundColor3 = if m.stamina < 0.2 then HudStyle.Alert else HudStyle.White
 	overweight = m.weight > m.weightLimit
 	icons.overweight.Visible = overweight
 end
@@ -382,7 +358,6 @@ end
 function StatusHud.clear()
 	figureHolder.Visible = false
 	quickBar.Visible = false
-	staminaBack.Visible = false
 	for _, icon in icons do
 		icon.Visible = false
 	end

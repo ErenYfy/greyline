@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Client.Theme)
 
 local HudStyle = {}
@@ -15,6 +16,13 @@ HudStyle.FontBold = Font.new(family, Enum.FontWeight.Bold)
 HudStyle.White = Color3.fromRGB(236, 234, 228)
 HudStyle.North = Color3.fromRGB(200, 150, 46) -- #C8962E, muted amber
 HudStyle.Alert = Theme.Colors.Bad
+-- The magazine in the gun, among the ammo pips.
+HudStyle.Accent = Color3.fromRGB(226, 190, 70)
+-- Thin vitals bars, bottom right.
+HudStyle.Health = Color3.fromRGB(112, 178, 96)
+HudStyle.Stamina = Color3.fromRGB(110, 158, 214)
+-- Dark fill behind pips, bars and key boxes.
+HudStyle.Back = Color3.fromRGB(10, 10, 10)
 
 -- Text transparency: normal HUD text, the brighter active state, dim extras.
 HudStyle.Normal = 0.25
@@ -23,6 +31,17 @@ HudStyle.Dim = 0.55
 
 -- Distance from the screen edge for every edge-anchored element.
 HudStyle.Margin = 24
+
+-- Height of the keybind hint strip along the bottom edge (Hud), and the gap
+-- above it.
+HudStyle.HintHeight = 16
+HudStyle.HintGap = 10
+
+-- Distance from the bottom edge for bottom-anchored elements: above the hint
+-- strip when it is on.
+function HudStyle.bottomInset(): number
+	return HudStyle.Margin + if Config.Hud.KeyHints then HudStyle.HintHeight + HudStyle.HintGap else 0
+end
 
 -- Text grows with tall screens (sizes are tuned for 900 px high).
 function HudStyle.textScale(): number
