@@ -1,0 +1,14 @@
+{
+  "Head_Wool": {
+    "BaseColor": "textures_pbr/hat_beret_BaseColor.png",
+    "Normal": "textures_pbr/hat_beret_Normal.png",
+    "Metalness": "textures_pbr/hat_beret_Metalness.png",
+    "Roughness": "textures_pbr/hat_beret_Roughness.png"
+  },
+  "Head_Leather": {
+    "BaseColor": "textures_pbr/hat_beret_BaseColor.png",
+    "Normal": "textures_pbr/hat_beret_Normal.png",
+    "Metalness": "textures_pbr/hat_beret_Metalness.png",
+    "Roughness": "textures_pbr/hat_beret_Roughness.png"
+  }
+}
