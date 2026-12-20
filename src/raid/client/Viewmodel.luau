@@ -112,12 +112,12 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- small, instead of a big block lying across the lower left of the screen.
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
 local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
-local ADS_SHOULDER_L = Vector3.new(-1.0, -1.5, -0.5)
+local ADS_SHOULDER_L = Vector3.new(-1.3, -1.1, -0.35)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
-local PISTOL_SHOULDER_R = Vector3.new(0.5, -1.9, -0.3)
-local PISTOL_SHOULDER_L = Vector3.new(-0.15, -1.95, -0.45)
+local PISTOL_SHOULDER_R = Vector3.new(0.75, -1.3, 0.1)
+local PISTOL_SHOULDER_L = Vector3.new(-0.25, -1.2, 0.4)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
@@ -130,7 +130,7 @@ local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
 local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.07, 0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.3, -0.05, -0.12)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.22, 0, -0.3)
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
@@ -356,7 +356,7 @@ local function eyeDistance(gun: GunModel.Gun): number
 		if mag <= 1 then
 			-- Eye right behind the sight (BRM5): the window is big and the
 			-- stock stays behind the camera instead of filling the bottom.
-			return 0.42
+			return 0.5
 		elseif mag < 3 then
 			return 0.22
 		elseif mag < 6 then
@@ -699,7 +699,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			if twoHand then Vector3.new(1, -0.6, -0.2) else Vector3.new(0.5, -1, 0.3)
 		)
 		local poleL = camera:VectorToWorldSpace(
-			if twoHand then Vector3.new(-1, -0.6, -0.2) else Vector3.new(-0.7, -1, 0.1)
+			if twoHand then Vector3.new(-0.3, -1, 0.2) else Vector3.new(-0.7, -1, 0.1)
 		)
 		local shoulderR = if twoHand then PISTOL_SHOULDER_R else SHOULDER_R
 		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
