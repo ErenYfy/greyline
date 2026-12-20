@@ -206,7 +206,7 @@ local variants: { [string]: { Variant } } = {
 			weight = 2,
 			spec = {
 				primary = gun("pp9_sable", "mag_pp9_30", "ammo_9mm_hp", 0.5, 1, 1),
-				helmet = "helmet_cap",
+				helmet = "helmet_cap_back",
 				rig = "rig_strap",
 				pockets = { { id = "ammo_9mm_fmj", min = 10, max = 20, chance = 0.5 } },
 				extraLootTable = "drifter_pockets",

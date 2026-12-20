@@ -110,6 +110,28 @@ ItemVariants.LIST = table.freeze({
 		tint = T.black,
 		shortName = "Tidew BK",
 	},
+	-- Service Beret (soft, base helmet_beret in maroon).
+	{
+		id = "helmet_beret_bk",
+		variantOf = "helmet_beret",
+		colour = "Black",
+		tint = T.black,
+		shortName = "Beret BK",
+	},
+	{
+		id = "helmet_beret_rg",
+		variantOf = "helmet_beret",
+		colour = "Ranger Green",
+		tint = T.ranger,
+		shortName = "Beret RG",
+	},
+	{
+		id = "helmet_beret_tn",
+		variantOf = "helmet_beret",
+		colour = "Tan",
+		tint = T.tan,
+		shortName = "Beret TN",
+	},
 } :: { Variant })
 
 return table.freeze(ItemVariants)

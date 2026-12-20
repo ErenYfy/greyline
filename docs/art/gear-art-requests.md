@@ -1,6 +1,6 @@
 # Gear art requests: helmets, armor, rigs, backpacks, worn kit
 
-For Codex (Blender scripts). One entry per item, **80 items**. Data source: `src/shared/Items.luau` (helmets, armor, rigs, plate carriers, backpack), `src/shared/ItemsGear.luau` (headsets, face covers, eyewear, armbands, melee), `src/shared/ArmorSlots.luau` (what each armor covers). The colour of every item is taken from its current in-game stand-in (`src/shared/GearLook.luau`) or its item data (armbands). Structure and quality bar: the gun briefs `docs/art/batch2-art-requests.md` and `docs/art/gun-finishes-real-world.md`, and the 3D outfits already in game (`art/wear3d`, `assets/Wear/*.rbxm`).
+For Codex (Blender scripts). One entry per item, **90 items**. Data source: `src/shared/Items.luau` (helmets, armor, rigs, plate carriers, backpack), `src/shared/ItemsGear.luau` (headsets, face covers, eyewear, armbands, melee), `src/shared/ArmorSlots.luau` (what each armor covers). The colour of every item is taken from its current in-game stand-in (`src/shared/GearLook.luau`) or its item data (armbands). Structure and quality bar: the gun briefs `docs/art/batch2-art-requests.md` and `docs/art/gun-finishes-real-world.md`, and the 3D outfits already in game (`art/wear3d`, `assets/Wear/*.rbxm`).
 
 **Style.** The body is the plain blocky Roblox R15 operator (box torso, box limbs, round blocky head). The gear on it is **detailed and realistic**, like the guns: real proportions *relative to the body boxes*, crisp bevels, real webbing, stitching, buckles, plates and pouches, muted military colours, used and worn. Think "Eastern War"-style look: blocky body, believable kit. **Do not add anything to the body itself**: no extra arms, hands, necks, shoulders, filler blocks or body extensions. Gear only sits **on** the existing boxes. Nothing may change the body's silhouette except the gear piece itself.
 
@@ -165,11 +165,11 @@ Palette (from `GearLook.luau`):
 
 ---
 
-## 2. Helmets (19), on `Head`
+## 2. Helmets (25), on `Head`
 
 Common: modelled around the 1.2-stud head (0.336 m cube). Inner surface ≥ 0.08 studs (22 mm) off the head on top, sides and back. Front rim at or above the eyebrow line: **Y ≥ +0.3 studs (+0.084 m) above the head centre** at the front (eyes are at about +0.1 to +0.25 studs), except visors/shields/faceplates. Ear cut: high-cut helmets stop at Y ≥ +0.05 studs over the ears; mid/full-cut come down to Y ≈ −0.25 studs. Nape at the back down to Y ≈ −0.3 studs. Outer width: high-cut 1.40–1.50 studs (0.39–0.42 m), full-cut 1.50–1.62 (0.42–0.45 m), heavy assault up to 1.75 (0.49 m). Height of the crown above the head top: 0.15–0.30 studs. Chin straps hang along the cheeks (thin, Y down to −0.55 studs) and must stay on the Head part, never reach the torso.
 
-**One silhouette per helmet type** (gear variety plan, 2026-12-20). Items that are colour variants of one product share its mesh and are named "<colour> <product>" (`ItemVariants.luau`): helmet_hc1 / helmet_bulwark / helmet_arc3 are the Tan / Coyote / Ranger Green **Ballistic Helmet** (base helmet_ballistic, olive); helmet_visor is the Black **HC-4 Shield Helmet** (base helmet_hc4_shield); helmet_ventline is the Black **Tidewater Bump Helmet** (base helmet_tidewater, grey). A variant ships only its own textures on the base mesh (same mesh names, its own `<id>.rbxm`); until it has them the game shows the base's art, repainted where a mesh has the attribute `Tint = true` (neutral light ColorMap, tinted by SurfaceAppearance.Color).
+**One silhouette per helmet type** (gear variety plan, 2026-12-20). Items that are colour variants of one product share its mesh and are named "<colour> <product>" (`ItemVariants.luau`): helmet_hc1 / helmet_bulwark / helmet_arc3 are the Tan / Coyote / Ranger Green **Ballistic Helmet** (base helmet_ballistic, olive); helmet_visor is the Black **HC-4 Shield Helmet** (base helmet_hc4_shield); helmet_ventline is the Black **Tidewater Bump Helmet** (base helmet_tidewater, grey); helmet_beret_bk / helmet_beret_rg / helmet_beret_tn are the Black / Ranger Green / Tan **Service Beret** (base helmet_beret, maroon). A variant ships only its own textures on the base mesh (same mesh names, its own `<id>.rbxm`); until it has them the game shows the base's art, repainted where a mesh has the attribute `Tint = true` (neutral light ColorMap, tinted by SurfaceAppearance.Color).
 
 Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shield and their colour variants) get a **front shroud** plate centred at the front at Y ≈ +0.45 studs, and side rails at Y ≈ +0.2…+0.4 studs. The game puts NVG add-ons on these; leave the shroud empty (no NVG).
 
@@ -241,6 +241,26 @@ Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shie
 **helmet_beanie: Black Knit Watch Cap** (Hollowmere; product "Knit Watch Cap"), no armour. Black #181818; olive later as a colour variant.
 - Look: knit watch cap with a folded cuff, rib-knit texture in the normal map, sits close to the head (inner 0.02 studs off).
 - Meshes: `Head_Shell`. 0.8k–1.5k.
+
+**Soft caps** (helmet_beret, helmet_patrolcap, helmet_cap_back; from Eren's BRM5 cap shots). No armour, no rails or slots. Sized like the reference: snug on the blocky head (inner 0.02–0.03 studs off on top, sides and back, so they read much slimmer than a helmet), the lower edge or brim just above the brows at the front (Y ≈ +0.3 studs), the band level all round, nothing below the ears.
+
+**helmet_beret: Maroon Service Beret** (Cairnfield; product "Service Beret"), no armour. Maroon #6E2228. Colour variants on this mesh: helmet_beret_bk Black #181818, helmet_beret_rg Ranger Green #60644A, helmet_beret_tn Tan #A08C68.
+- Look: wool beret: a black leather-look headband just above the brows, the flat soft crown pulled down over the right side (droops to about the top of the right ear), a small metal cap badge on the band above the left eye (our own crest, no real insignia), felt texture in the normal map. Crown 0.1–0.15 studs proud of the head top.
+- Meshes: `Head_Shell` (crown, tint-ready `Tint = true`), `Head_Band`, `Head_Badge`. 0.8k–1.5k.
+
+**helmet_beret_bk: Black Service Beret** (colour variant of helmet_beret): same mesh, black #181818 textures.
+
+**helmet_beret_rg: Ranger Green Service Beret** (colour variant of helmet_beret): same mesh, ranger green #60644A textures.
+
+**helmet_beret_tn: Tan Service Beret** (colour variant of helmet_beret): same mesh, tan #A08C68 textures.
+
+**helmet_patrolcap: Veldt Patrol Cap** (Eldmark; product "Patrol Cap"), no armour. Veldt camo, base #807658.
+- Look: field patrol cap: tall crown with a **flat top** and slightly tapered sides, stitched seam round the top edge, short stiff brim angled a little down at the front, a hook-and-loop name patch on the back. Crown 0.15–0.2 studs above the head top. Our own **Veldt** multi-tone camo (sand-tan base, olive and brown soft blotches, thin dark-brown twigs); not a real pattern.
+- Meshes: `Head_Shell`, `Head_Brim`. 1k–2k.
+
+**helmet_cap_back: Black Backwards Ball Cap** (Hollowmere; product "Backwards Ball Cap"), no armour. Black #181818.
+- Look: soft cotton six-panel ball cap **worn backwards**: curved brim over the nape (pointing back, slightly down), the adjustable strap and its gap on the forehead above the brows, button on top, stitched eyelets. Soft (no hard insert), so slimmer than the bump cap.
+- Meshes: `Head_Shell` (crown + strap), `Head_Brim`. 1k–2k.
 
 ---
 
@@ -560,6 +580,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 16 | melee_fold9, melee_k4, melee_cane, melee_splitter, melee_breach2 |
 | 17 (optional, not items) | nvg_shroud, nvg_raised (helmet add-ons: NVG mount plate / raised binocular NVG on a mount arm, `Head_` meshes positioned for the high-cut shroud at Y ≈ +0.45 studs front), kneepads (`LeftLowerLeg_Pad`, `RightLowerLeg_Pad`, hard-cap knee pads at the top front of the lower legs) |
 | 18 | helmet_pasgt, helmet_sphere, helmet_beanie (gear variety plan; rebuilt types follow the plan's table) |
+| 19 | helmet_beret, helmet_beret_bk, helmet_beret_rg, helmet_beret_tn, helmet_patrolcap, helmet_cap_back (soft caps from the BRM5 shots; beret variants are textures only) |
 
 Run 11 starts with the four worn-kit looks every operator preset shows when its slot is empty (comms headset, black balaclava, smoke glasses, goggles), so it may be worth pulling ahead of the rigs.
 

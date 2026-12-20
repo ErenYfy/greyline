@@ -99,6 +99,10 @@ local traders: { [TraderId]: Trader } = {
 			-- Level 1: soft hats, bump helmets, soft vests and plain rigs.
 			offer("helmet_fieldcap", 1),
 			offer("helmet_beanie", 1),
+			offer("helmet_cap_back", 1),
+			offer("helmet_patrolcap", 1),
+			offer("helmet_beret", 1),
+			offer("helmet_beret_bk", 1),
 			offer("helmet_ventline", 1),
 			offer("helmet_tidewater", 1, 4),
 			offer("helmet_steelpot", 1, 4),

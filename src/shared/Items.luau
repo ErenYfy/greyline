@@ -778,6 +778,58 @@ local defs: { ItemDef } = {
 		colour = "Black",
 		tint = { 24, 24, 24 },
 	},
+	-- Soft headwear from the BRM5 shots: beret, patrol cap, backwards ball cap.
+	{
+		id = "helmet_beret",
+		name = "Maroon Service Beret",
+		brand = "Cairnfield",
+		shortName = "Beret MR",
+		category = "Helmet",
+		width = 1,
+		height = 1,
+		weight = 0.07,
+		basePrice = 2_200,
+		maxStack = 1,
+		-- Wool beret pulled down to the right, leather band, badge over the
+		-- left eye. Colour variants in ItemVariants.luau (black, ranger, tan).
+		product = "Service Beret",
+		colour = "Maroon",
+		tint = { 110, 34, 40 },
+	},
+	{
+		id = "helmet_patrolcap",
+		name = "Veldt Patrol Cap",
+		brand = "Eldmark",
+		shortName = "Patrl VD",
+		category = "Helmet",
+		width = 1,
+		height = 1,
+		weight = 0.1,
+		basePrice = 2_600,
+		maxStack = 1,
+		-- Flat-topped field cap with a short stiff brim, in our own Veldt
+		-- multi-tone camo (tan base, olive and brown blotches).
+		product = "Patrol Cap",
+		colour = "Veldt",
+		tint = { 128, 118, 88 },
+	},
+	{
+		id = "helmet_cap_back",
+		name = "Black Backwards Ball Cap",
+		brand = "Hollowmere",
+		shortName = "Cap back",
+		category = "Helmet",
+		width = 2,
+		height = 1,
+		weight = 0.1,
+		basePrice = 1_600,
+		maxStack = 1,
+		-- Soft cotton ball cap worn with the brim at the back (no armour
+		-- insert, unlike the bump cap).
+		product = "Backwards Ball Cap",
+		colour = "Black",
+		tint = { 24, 24, 24 },
+	},
 	-- Phase 4e roster: body armor (worn under a plain chest rig)
 	{
 		id = "armor_undercover",

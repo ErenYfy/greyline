@@ -297,6 +297,37 @@ local function beanie(color: Color3): { Piece }
 	}
 end
 
+-- Wool beret: headband, a flat crown pulled down to the right, badge over
+-- the left eye.
+local function beret(color: Color3): { Piece }
+	return {
+		p("Head", v(1.08, 0.1, 1.08), v(0, 0.58, 0), STRAP, FABRIC), -- band
+		p("Head", v(1.2, 0.16, 1.14), v(0.12, 0.8, 0.02), color, FABRIC, { angle = v(0, 0, -12) }),
+		p("Head", v(0.12, 0.14, 0.04), v(-0.42, 0.72, -1.1), Color3.fromRGB(176, 150, 92), METAL), -- badge
+	}
+end
+
+-- Patrol cap: tall flat-topped crown, short stiff brim, camo blotches.
+local function patrolCap(color: Color3): { Piece }
+	return {
+		p("Head", v(1.06, 0.44, 1.06), v(0, 0.8, 0), color, FABRIC),
+		p("Head", v(1.0, 0.04, 1.0), v(0, 1.18, 0), color, FABRIC), -- flat top
+		p("Head", v(0.84, 0.06, 0.4), v(0, 0.56, -1.32), color, FABRIC, { angle = v(-8, 0, 0) }), -- brim
+		p("Head", v(0.3, 0.16, 0.02), v(-0.32, 0.9, -1.07), OLIVE, FABRIC),
+		p("Head", v(0.26, 0.12, 0.02), v(0.36, 0.7, -1.07), COYOTE, FABRIC),
+	}
+end
+
+-- Ball cap worn backwards: brim over the nape, strap gap on the forehead.
+local function capBack(color: Color3): { Piece }
+	return {
+		p("Head", v(1.06, 0.36, 1.06), v(0, 0.78, 0), color, FABRIC),
+		p("Head", v(0.8, 0.06, 0.4), v(0, 0.66, 1.32), color, FABRIC), -- brim at the back
+		p("Head", v(0.32, 0.08, 0.02), v(0, 0.56, -1.07), STRAP, FABRIC), -- strap gap
+		p("Head", v(0.1, 0.04, 0.1), v(0, 1.1, 0), color, FABRIC), -- button
+	}
+end
+
 type HelmetOpts = {
 	-- bump: thin vented shell. high: high-cut ballistic (ears open, rails).
 	-- full: shell down over the ears, rails. mid: ACH-style mid-cut in a cloth
@@ -462,6 +493,10 @@ local LOOKS: { [string]: { Piece } } = {
 	helmet_pasgt = helmet(WOODLAND, { cut = "pasgt" }),
 	helmet_sphere = helmet(OLIVE, { cut = "sphere" }),
 	helmet_beanie = beanie(BLACK),
+	-- Soft headwear in their item's tint (beret variants repaint the crown).
+	helmet_beret = beret(Color3.fromRGB(110, 34, 40)),
+	helmet_patrolcap = patrolCap(Color3.fromRGB(128, 118, 88)),
+	helmet_cap_back = capBack(BLACK),
 	-- Phase 4e body armor.
 	armor_undercover = vest(BLACK, { thick = 0.06 }),
 	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),

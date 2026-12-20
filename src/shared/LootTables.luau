@@ -62,6 +62,8 @@ local tables: { [string]: Table } = {
 			-- Gear: soft hats, bump caps, a light vest and small rigs left lying around (civilian).
 			{ id = "helmet_fieldcap", weight = 2 },
 			{ id = "helmet_beanie", weight = 2 },
+			{ id = "helmet_cap_back", weight = 2 },
+			{ id = "helmet_beret_bk", weight = 1 },
 			{ id = "helmet_ventline", weight = 1 },
 			{ id = "helmet_tidewater", weight = 1 },
 			{ id = "armor_undercover", weight = 1 },
@@ -315,6 +317,10 @@ local tables: { [string]: Table } = {
 			{ id = "tac_light_compact", weight = 1 },
 			-- Gear: work helmets, soft vests, plain rigs and the odd light carrier (class 1-3).
 			{ id = "helmet_fieldcap", weight = 2 },
+			{ id = "helmet_patrolcap", weight = 2 },
+			{ id = "helmet_beret", weight = 1 },
+			{ id = "helmet_beret_rg", weight = 1 },
+			{ id = "helmet_beret_tn", weight = 1 },
 			{ id = "helmet_ventline", weight = 1 },
 			{ id = "helmet_steelpot", weight = 1 },
 			{ id = "helmet_picket", weight = 1 },

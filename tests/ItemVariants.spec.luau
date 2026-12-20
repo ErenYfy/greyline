@@ -72,6 +72,12 @@ return {
 				helmet_visor = "Black HC-4 Shield Helmet",
 				helmet_tidewater = "Grey Tidewater Bump Helmet",
 				helmet_ventline = "Black Tidewater Bump Helmet",
+				helmet_beret = "Maroon Service Beret",
+				helmet_beret_bk = "Black Service Beret",
+				helmet_beret_rg = "Ranger Green Service Beret",
+				helmet_beret_tn = "Tan Service Beret",
+				helmet_patrolcap = "Veldt Patrol Cap",
+				helmet_cap_back = "Black Backwards Ball Cap",
 			}
 			for id, name in want do
 				T.eq(Items.getOrError(id).name, name, id)
@@ -181,7 +187,16 @@ return {
 			T.truthy(covers("helmet_hc4_shield", "head.face"), "shield")
 			T.truthy(covers("helmet_halo_visor", "head.face"), "mask visor")
 			-- Soft headwear has no armor; bump helmets barely any.
-			for _, id in { "helmet_fieldcap", "helmet_beanie" } do
+			for _, id in
+				{
+					"helmet_fieldcap",
+					"helmet_beanie",
+					"helmet_beret",
+					"helmet_beret_rg",
+					"helmet_patrolcap",
+					"helmet_cap_back",
+				}
+			do
 				local def = Items.getOrError(id)
 				T.eq(def.category, "Helmet", id)
 				T.eq(def.armor, nil, `{id} has no armor`)

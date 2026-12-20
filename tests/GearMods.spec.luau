@@ -104,6 +104,10 @@ return {
 			T.falsy(GearMods.isShell("helmet_beanie"), "beanie has no slots")
 			T.falsy(GearMods.isShell("helmet_cap"), "cap has no slots")
 			T.falsy(GearMods.isShell("helmet_fieldcap"), "boonie has no slots")
+			T.falsy(GearMods.isShell("helmet_beret"), "beret has no slots")
+			T.falsy(GearMods.isShell("helmet_beret_bk"), "beret variant has no slots")
+			T.falsy(GearMods.isShell("helmet_patrolcap"), "patrol cap has no slots")
+			T.falsy(GearMods.isShell("helmet_cap_back"), "backwards cap has no slots")
 			-- Colour variants share their base's model and slots.
 			T.eq(#GearMods.slotsOf("helmet_hc1"), 11, "tan variant")
 			T.eq(#GearMods.slotsOf("helmet_ventline"), 11, "black bump variant")
