@@ -78,6 +78,16 @@ export type ItemDef = {
 	colorName: string?,
 	-- Melee weapons: swing stats (Melee.luau, MeleeCombat on the server).
 	melee: MeleeDef?,
+	-- Colourways: one product (one 3D model) sold in several colours. Every
+	-- colourway names itself "<colour> <product>" ("Tan Ballistic Helmet").
+	-- The base item carries `product` and its own `colour`; a colour variant
+	-- (ItemVariants.luau) sets `variantOf` to the base id and copies the
+	-- base's stats, size, price and mesh. `tint` is the colourway's main colour
+	-- { r, g, b } (0-255): stand-in looks and tint-ready art are recoloured to it.
+	product: string?,
+	colour: string?,
+	variantOf: string?,
+	tint: { number }?,
 }
 
 export type MeleeDef = {

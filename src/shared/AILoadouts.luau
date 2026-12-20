@@ -173,7 +173,7 @@ local variants: { [string]: { Variant } } = {
 			weight = 2,
 			spec = {
 				primary = rifle("ammo_556_sp", "mag_ar_20", 0.3, 0.8, 1),
-				helmet = "helmet_cap",
+				helmet = "helmet_beanie",
 				armor = "armor_undercover",
 				rig = "rig_minnow",
 				pockets = { { id = "water_bottle", min = 1, max = 1, chance = 0.4 } },
@@ -278,7 +278,7 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.6, 1, 2),
 				holster = pistol("ammo_9mm_fmj", 0.6, 1),
-				helmet = "helmet_steelpot",
+				helmet = "helmet_pasgt",
 				rig = "carrier_patrolman",
 				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pockets",
@@ -403,7 +403,7 @@ local variants: { [string]: { Variant } } = {
 			spec = {
 				primary = longrun("ammo_308_fmj", "mag_sr308_10", 0.7, 1, 2, { optic = "optic_2x_prism" }),
 				holster = pistol("ammo_9mm_fmj", 0.8, 1),
-				helmet = "helmet_picket",
+				helmet = "helmet_sphere",
 				armor = "armor_flak9",
 				rig = "rig_haul4",
 				pockets = { { id = "bandage", min = 1, max = 1 } },

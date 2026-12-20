@@ -2,9 +2,32 @@
 local Ammo = require("../src/shared/Ammo")
 local ArmorSlots = require("../src/shared/ArmorSlots")
 local Ballistics = require("../src/shared/Ballistics")
+local EquipSlots = require("../src/shared/EquipSlots")
+local GearArt = require("../src/shared/GearArt")
 local Items = require("../src/shared/Items")
 local Types = require("../src/shared/Types")
 local T = require("./TestKit")
+
+-- Gear art runs 7 (armour only) and 9 (plain chest rigs): name, slot and shape.
+local ARMOR_ONLY = {
+	armor_undercover = "Black Undercover Vest",
+	armor_featherline = "Tan Featherline Plate Vest",
+	armor_flak9 = "Olive Flak-9 Vest",
+	armor_kiln = "Sand Kiln Ceramic Vest",
+	armor_gatekeeper = "Grey Gatekeeper Wrap Vest",
+}
+local PLAIN_RIGS = {
+	rig_strap = { "Olive Strap Chest Rig", 4, 1 },
+	rig_minnow = { "Black Minnow Placard", 3, 1 },
+	rig_recce = { "Tan Recce Chest Rig", 6, 1 },
+	rig_fieldman = { "Woodland Fieldman Chest Rig", 5, 2 },
+	rig_split6 = { "Ranger Green Split-6 Chest Rig", 6, 2 },
+}
+
+local function covers(def: Types.ItemDef, zone: string): boolean
+	local armor = def.armor
+	return armor ~= nil and armor.coverage ~= nil and table.find(armor.coverage, zone :: any) ~= nil
+end
 
 local function item(defId: string): Types.ItemInstance
 	return { uid = `t-{defId}`, defId = defId, stack = 1, foundInRaid = false }
@@ -67,8 +90,10 @@ return {
 				if string.sub(def.id, 1, 8) == "carrier_" then
 					T.truthy(ArmorSlots.isArmoredRig(def), `{def.id} is an armored rig`)
 				end
+				-- Colourways are named "<colour> <product>" instead (ItemVariants).
 				if
 					def.brand ~= nil
+					and def.product == nil
 					and (def.category == "Helmet" or def.category == "Armor" or def.category == "Rig")
 				then
 					T.eq(
@@ -89,6 +114,57 @@ return {
 			T.truthy((ArmorSlots.canEquip("rig", rig, { armor = item("armor_pi4") })))
 			T.truthy((ArmorSlots.canEquip("armor", vest, { rig = item("rig_split6") })))
 			T.falsy(ArmorSlots.armorBlocked({ rig = item("rig_split6") }))
+		end,
+	},
+	{
+		name = "art runs 7 and 9: armour-only vests take ARMOR, plain rigs take RIG with no armour",
+		run = function()
+			for id, name in ARMOR_ONLY do
+				local def = Items.getOrError(id)
+				T.eq(def.name, name, id)
+				T.eq(def.category, "Armor", `{id} category`)
+				T.truthy(def.armor ~= nil, `{id} armor stats`)
+				T.eq(def.gridWidth, nil, `{id} has no pouches`)
+				T.truthy(EquipSlots.accepts("armor", def), `{id} armor slot`)
+				T.falsy(EquipSlots.accepts("rig", def), `{id} not a rig`)
+				T.truthy((ArmorSlots.canEquip("armor", def, { rig = item("rig_strap") })), `{id} under a rig`)
+				T.truthy(covers(def, "thorax.front") and covers(def, "thorax.back"), `{id} front and back`)
+				T.eq(table.concat(GearArt.artIds(id), ","), id, `{id} art id`)
+			end
+			local layouts: { [string]: string } = {}
+			for id, want in PLAIN_RIGS do
+				local def = Items.getOrError(id)
+				T.eq(def.name, want[1], id)
+				T.eq(def.category, "Rig", `{id} category`)
+				T.eq(def.armor, nil, `{id} has no armour`)
+				T.falsy(ArmorSlots.isArmoredRig(def), `{id} plain`)
+				T.truthy(EquipSlots.accepts("rig", def), `{id} rig slot`)
+				T.falsy(EquipSlots.accepts("armor", def), `{id} not armour`)
+				T.eq(def.gridWidth, want[2], `{id} grid width`)
+				T.eq(def.gridHeight, want[3], `{id} grid height`)
+				local layout = `{def.gridWidth}x{def.gridHeight}`
+				T.eq(layouts[layout], nil, `{id} grid repeats {layouts[layout]}`)
+				layouts[layout] = id
+				T.truthy(
+					(ArmorSlots.canEquip("rig", def, { armor = item("armor_kiln") })),
+					`{id} over armour`
+				)
+				T.falsy(ArmorSlots.armorBlocked({ rig = item(id) }), `{id} leaves the armor slot free`)
+				T.eq(table.concat(GearArt.artIds(id), ","), id, `{id} art id`)
+			end
+			-- Shapes: featherline is plates only front and back, the flak and wrap vests reach the sides.
+			local feather = Items.getOrError("armor_featherline")
+			T.falsy(
+				covers(feather, "thorax.side") or covers(feather, "stomach.front"),
+				"featherline front/back only"
+			)
+			for _, id in { "armor_flak9", "armor_gatekeeper" } do
+				T.truthy(covers(Items.getOrError(id), "thorax.side"), `{id} sides`)
+			end
+			T.falsy(covers(Items.getOrError("armor_undercover"), "thorax.side"), "undercover front/back")
+			local kiln = Items.getOrError("armor_kiln")
+			T.truthy((kiln.armor :: any).class > (feather.armor :: any).class, "kiln out-classes featherline")
+			T.truthy(kiln.weight > 3 * feather.weight, "kiln is heavy, featherline light")
 		end,
 	},
 	{

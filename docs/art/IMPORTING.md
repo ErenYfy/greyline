@@ -142,6 +142,85 @@ The tests check every rig entry:
 A weapon must already exist in `Weapons.luau`, and a part in
 `WeaponParts.luau`.
 
+## Gear (helmets, armor, rigs, worn kit)
+
+Gear art comes from `origin/art/gear3d`, one folder per item
+`art/gear/<id>/` with `<id>.fbx`, `rig.json`, `pbr.json` and
+`textures_pbr/` (four PNG maps). In game it is
+`ReplicatedStorage.Assets.Gear.<id>`, from `assets/Gear/<id>.rbxm`, and
+`src/shared/GearLook.luau` places it (rules: `src/shared/GearArt.luau`, brief:
+`docs/art/gear-art-requests.md`). The file must hold one Model named `<id>` whose
+MeshParts are named `<R15 part>_<Role>`, each sized from rig.json, with its
+PivotOffset at its body-part centre, an `Attach` attribute, cosmetic physics
+flags and a SurfaceAppearance. `tools/prepare_gear.luau` builds that file
+offline from the raw import. Nothing runs in Studio's command bar.
+
+1. **Studio import.** In an empty place, *Import 3D* `art/gear/<id>/<id>.fbx`
+   as a Model, one MeshPart per mesh, file scale and transforms kept. Don't
+   rename, merge or move anything. Nested meshes and sub-Models are fine,
+   because the tool flattens them.
+2. **Save the raw import.** Right-click the imported Model, choose
+   *Save to File…*, and save it as a binary `.rbxm` **outside** `assets/`
+   (e.g. `art/gear/<id>/<id>_raw.rbxm`, which you don't commit). Studio is
+   done here.
+3. **Upload the four maps.**
+   `python tools/upload-images.py art/gear/<id>/textures_pbr art/gear/<id>/uploaded-ids.json`
+   uploads every PNG in the folder to Roblox as an *Image* asset. It uses
+   Open Cloud with the key from the `ROBLOX_API_KEY` environment variable
+   (also read from the Windows User environment) and the creator
+   `--user-id` (default: the project account). `--dry-run` lists the files
+   without uploading. The output JSON is keyed by file stem:
+   `{"helmet_hc1_Normal": {"assetId": "…", "moderationState": "…"}}`.
+   A rerun skips files already in the JSON, and it exits non-zero if any
+   upload failed. Items that share maps can share one ids file.
+4. **Prepare.**
+   ```sh
+   lune run tools/prepare_gear.luau art/gear/<id>/<id>_raw.rbxm art/gear/<id>/rig.json \
+       art/gear/<id>/pbr.json art/gear/<id>/uploaded-ids.json assets/Gear/<id>.rbxm
+   ```
+   - `uploaded-ids.json` can be the upload-images.py output as written: a
+     map is found by its pbr.json path (`textures_pbr/x.png`) or by its file
+     stem. An id can be written as `"rbxassetid://N"`, `"N"`, `N` or
+     `{"assetId": "N"}`.
+   - Pass `-` for both pbr.json and the ids to keep the import's own
+     SurfaceAppearances, if it has any.
+   - Every mesh gets a fresh SurfaceAppearance with ColorMap, NormalMap,
+     RoughnessMap and MetalnessMap. `Visor`, `Shield` and `Lens` meshes also
+     get AlphaMode = Transparency.
+   - The tool prints a line per mesh (size, attach part, pivot) and writes
+     the Model. A wrong import exits 1 with the reasons, and nothing is
+     written.
+5. **Commit.** Run `git add -f assets/Gear/<id>.rbxm` and commit. With
+   `rojo serve` running, the change shows up live.
+
+What it checks (`tools/GearPrep.luau`, tested in `tests/GearPrep.spec.luau`;
+the same rules as `tools/studio_prepare_gear.luau`):
+- **rig.json:** has an item, meshes and boxes, each mesh on a real R15
+  part, a `bodyCentres` entry for every part, and min ≤ max.
+- **Meshes:** every rig.json mesh is present exactly once. Imported meshes
+  that aren't in rig.json are skipped with a warning. A name that doesn't
+  start with its part triggers a warning (the `Attach` attribute decides).
+- **Scale:** one uniform import scale, from the summed box diagonals. The
+  scale is undone: sizes become `(max − min) / studM` studs.
+- **Size:** each mesh's size per axis must match rig.json within 3% of its
+  box diagonal (at least 0.03 studs).
+- **Layout:** each mesh's offset from the biggest mesh, in the import
+  Model's pivot space, must match rig.json within 0.05 studs.
+- **Rotation:** no mesh may be rotated against the Model's pivot. Rotation
+  means the transforms were not applied.
+- **On a mismatch** the tool tries every axis swap and mirror and names the
+  ones that fit, e.g. "mirrored in Z", "turned 180 about Y", or
+  "axes swapped (X = -rig X, Y = rig Z, Z = rig Y)" (Blender axes not
+  converted). It never fixes a mismatch itself: fix the export instead.
+  When every mesh is symmetric in X (most helmets), a left/right mirror
+  can't be seen. The tool says so as a warning, so check the sides by eye.
+- **Textures:** every pbr.json map of every mesh has an uploaded id. The
+  tool lists every missing one.
+
+The output Model keeps the import's pivot (as the Studio script does). Each
+MeshPart sits at its scene position, with Anchored, CanCollide, CanQuery and
+CanTouch false, Massless true and CastShadow true.
+
 ## Gaps
 
 - **Spare magazine art has no consumer.** `Assets.Mags` models are rigged

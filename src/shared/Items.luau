@@ -2,6 +2,7 @@
 -- Item definitions. Single source of truth for sizes, prices and stacking.
 -- Pure module. Names are original to Greyline.
 
+local ItemVariants = require("./ItemVariants")
 local ItemsArsenal = require("./ItemsArsenal")
 local ItemsGear = require("./ItemsGear")
 local Types = require("./Types")
@@ -409,8 +410,8 @@ local defs: { ItemDef } = {
 	-- Armor and helmets
 	{
 		id = "vest_soft",
-		name = "Soft patrol vest",
-		shortName = "Patrol",
+		name = "Concealable soft vest",
+		shortName = "Soft",
 		category = "Armor",
 		armor = {
 			class = 2,
@@ -426,8 +427,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "vest_plate",
-		name = "Plated guard vest",
-		shortName = "Guard",
+		name = "Slick plate carrier",
+		shortName = "Slick",
 		category = "Armor",
 		armor = {
 			class = 4,
@@ -456,65 +457,51 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_cap",
-		name = "Riot bump helmet",
-		shortName = "Bump",
+		name = "Baseball bump cap",
+		shortName = "Bump cap",
 		category = "Helmet",
 		armor = {
-			class = 2,
-			durability = 24,
+			class = 1,
+			durability = 16,
 			zones = { "head" },
 			coverage = { "head.top", "head.back" },
-			ricochet = 0.2,
+			ricochet = 0.15,
 		},
 		width = 2,
 		height = 2,
-		weight = 1.0,
-		basePrice = 16_000,
+		weight = 0.5,
+		basePrice = 6_000,
 		maxStack = 1,
 	},
 	{
 		id = "helmet_ballistic",
-		name = "Ballistic shell helmet",
-		shortName = "Shell",
+		name = "Olive Ballistic Helmet",
+		brand = "Varrow",
+		shortName = "Balst OD",
 		category = "Helmet",
 		armor = {
 			class = 4,
 			durability = 40,
 			zones = { "head" },
-			coverage = { "head.top", "head.back", "head.ears" },
+			coverage = { "head.top", "head.back" },
 			ricochet = 0.35,
 		},
 		width = 2,
 		height = 2,
-		weight = 1.4,
-		basePrice = 72_000,
+		weight = 1.3,
+		basePrice = 68_000,
 		maxStack = 1,
-	},
-	{
-		id = "helmet_visor",
-		name = "Assault helmet with visor",
-		shortName = "Visor",
-		category = "Helmet",
-		armor = {
-			class = 4,
-			durability = 48,
-			zones = { "head" },
-			coverage = { "head.top", "head.back", "head.ears", "head.face", "head.jaw" },
-			ricochet = 0.3,
-			speedPenalty = 0.02,
-		},
-		width = 2,
-		height = 2,
-		weight = 2.3,
-		basePrice = 135_000,
-		maxStack = 1,
-		blocksEyewear = true,
+		-- High-cut: ears open, side rails, NVG shroud. Colour variants in
+		-- ItemVariants.luau (tan, coyote, ranger green).
+		product = "Ballistic Helmet",
+		colour = "Olive",
+		tint = { 84, 90, 62 },
 	},
 	-- Chest rigs
 	{
 		id = "rig_strap",
-		name = "Strap chest rig",
-		shortName = "Strap",
+		name = "Olive Strap Chest Rig",
+		shortName = "Strap OD",
 		category = "Rig",
 		width = 2,
 		height = 2,
@@ -523,6 +510,10 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 4,
 		gridHeight = 1,
+		-- H-harness with four flapped mag pouches in one row.
+		product = "Strap Chest Rig",
+		colour = "Olive",
+		tint = { 84, 90, 62 },
 	},
 	{
 		id = "rig_tactical",
@@ -540,59 +531,34 @@ local defs: { ItemDef } = {
 	-- Phase 4e roster: helmets (soft caps to full assault shells)
 	{
 		id = "helmet_fieldcap",
-		name = "Hollowmere Fieldcap padded soft cap",
+		name = "Hollowmere Fieldcap boonie hat, woodland",
 		brand = "Hollowmere",
-		shortName = "Fieldcap",
+		shortName = "Boonie",
 		category = "Helmet",
-		armor = {
-			class = 1,
-			durability = 12,
-			zones = { "head" },
-			coverage = { "head.top" },
-		},
 		width = 2,
 		height = 1,
-		weight = 0.25,
-		basePrice = 4500,
-		maxStack = 1,
-	},
-	{
-		id = "helmet_ventline",
-		name = "Strake Ventline bump helmet",
-		brand = "Strake",
-		shortName = "Ventline",
-		category = "Helmet",
-		armor = {
-			class = 1,
-			durability = 18,
-			zones = { "head" },
-			coverage = { "head.top", "head.back" },
-			ricochet = 0.15,
-		},
-		width = 2,
-		height = 2,
-		weight = 0.6,
-		basePrice = 9000,
+		weight = 0.12,
+		basePrice = 3_500,
 		maxStack = 1,
 	},
 	{
 		id = "helmet_halo_visor",
-		name = "Strake Halo bump helmet with visor",
+		name = "Strake Halo ballistic mask helmet",
 		brand = "Strake",
-		shortName = "Halo V",
+		shortName = "Halo",
 		category = "Helmet",
 		armor = {
-			class = 1,
-			durability = 22,
+			class = 3,
+			durability = 36,
 			zones = { "head" },
-			coverage = { "head.top", "head.back", "head.face" },
-			ricochet = 0.15,
-			speedPenalty = 0.01,
+			coverage = { "head.top", "head.back", "head.ears", "head.face", "head.jaw" },
+			ricochet = 0.25,
+			speedPenalty = 0.02,
 		},
 		width = 2,
 		height = 2,
-		weight = 1.1,
-		basePrice = 19_000,
+		weight = 2.1,
+		basePrice = 74_000,
 		maxStack = 1,
 		blocksEyewear = true,
 	},
@@ -638,106 +604,56 @@ local defs: { ItemDef } = {
 		blocksEyewear = true,
 	},
 	{
-		id = "helmet_hc1",
-		name = "Varrow HC-1 high-cut helmet",
-		brand = "Varrow",
-		shortName = "HC-1",
-		category = "Helmet",
-		armor = {
-			class = 3,
-			durability = 32,
-			zones = { "head" },
-			coverage = { "head.top", "head.back" },
-			ricochet = 0.3,
-		},
-		width = 2,
-		height = 2,
-		weight = 1.05,
-		basePrice = 38_000,
-		maxStack = 1,
-	},
-	{
 		id = "helmet_tidewater",
-		name = "Lumivane Tidewater high-cut helmet",
+		name = "Grey Tidewater Bump Helmet",
 		brand = "Lumivane",
-		shortName = "Tidewtr",
+		shortName = "Tidew GY",
 		category = "Helmet",
 		armor = {
-			class = 3,
-			durability = 30,
+			class = 1,
+			durability = 14,
 			zones = { "head" },
 			coverage = { "head.top", "head.back" },
-			ricochet = 0.3,
+			ricochet = 0.1,
 		},
 		width = 2,
 		height = 2,
-		weight = 0.9,
-		basePrice = 46_000,
+		weight = 0.55,
+		basePrice = 9_000,
 		maxStack = 1,
+		-- Vented skate-style bump shell with rails: knocks, not bullets.
+		product = "Tidewater Bump Helmet",
+		colour = "Grey",
+		tint = { 98, 100, 98 },
 	},
 	{
 		id = "helmet_hc4_shield",
-		name = "Varrow HC-4 high-cut helmet with face shield",
+		name = "Olive HC-4 Shield Helmet",
 		brand = "Varrow",
-		shortName = "HC-4 FS",
+		shortName = "HC-4 OD",
 		category = "Helmet",
 		armor = {
-			class = 3,
-			durability = 40,
+			class = 4,
+			durability = 46,
 			zones = { "head" },
-			coverage = { "head.top", "head.back", "head.face" },
+			coverage = { "head.top", "head.back", "head.ears", "head.face" },
 			ricochet = 0.3,
-			speedPenalty = 0.01,
+			speedPenalty = 0.02,
 		},
 		width = 2,
 		height = 2,
-		weight = 2.0,
-		basePrice = 82_000,
+		weight = 2.4,
+		basePrice = 112_000,
 		maxStack = 1,
 		blocksEyewear = true,
-	},
-	{
-		id = "helmet_arc3",
-		name = "Tolvane Arc-3 high-cut helmet",
-		brand = "Tolvane",
-		shortName = "Arc-3",
-		category = "Helmet",
-		armor = {
-			class = 4,
-			durability = 38,
-			zones = { "head" },
-			coverage = { "head.top", "head.back" },
-			ricochet = 0.35,
-		},
-		width = 2,
-		height = 2,
-		weight = 1.2,
-		basePrice = 64_000,
-		maxStack = 1,
-	},
-	{
-		id = "helmet_bulwark",
-		name = "Ostrin Bulwark full-cut helmet",
-		brand = "Ostrin",
-		shortName = "Bulwark",
-		category = "Helmet",
-		armor = {
-			class = 4,
-			durability = 44,
-			zones = { "head" },
-			coverage = { "head.top", "head.back", "head.ears" },
-			ricochet = 0.3,
-			speedPenalty = 0.01,
-		},
-		width = 2,
-		height = 2,
-		weight = 1.6,
-		basePrice = 70_000,
-		maxStack = 1,
+		-- Heavy mid-cut with a flip-up armoured face shield on temple hinges.
+		product = "HC-4 Shield Helmet",
+		colour = "Olive",
+		tint = { 84, 90, 62 },
 	},
 	{
 		id = "helmet_ridge6",
-		name = "Eldmark Ridge-6 full-cut helmet",
+		name = "Eldmark Ridge-6 mid-cut helmet",
 		brand = "Eldmark",
 		shortName = "Ridge-6",
 		category = "Helmet",
@@ -757,7 +673,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_ridge6_mandible",
-		name = "Eldmark Ridge-6 helmet with mandible guard",
+		name = "Eldmark Ridge-6 mid-cut helmet with mandible guard",
 		brand = "Eldmark",
 		shortName = "Ridge-6M",
 		category = "Helmet",
@@ -797,12 +713,76 @@ local defs: { ItemDef } = {
 		blocksFaceCover = true,
 		blocksEyewear = true,
 	},
+	-- Distinct helmet types added with the gear variety plan.
+	{
+		id = "helmet_pasgt",
+		name = "Woodland K-85 Kevlar Helmet",
+		brand = "Cairnfield",
+		shortName = "K-85 WL",
+		category = "Helmet",
+		armor = {
+			class = 3,
+			durability = 38,
+			zones = { "head" },
+			coverage = { "head.top", "head.back", "head.ears" },
+			ricochet = 0.25,
+			speedPenalty = 0.01,
+		},
+		width = 2,
+		height = 2,
+		weight = 1.7,
+		basePrice = 34_000,
+		maxStack = 1,
+		-- Deep kevlar shell with a front brim lip, over the ears and nape, camo cover.
+		product = "K-85 Kevlar Helmet",
+		colour = "Woodland",
+		tint = { 70, 78, 56 },
+	},
+	{
+		id = "helmet_sphere",
+		name = "Olive Orb-4 Steel Helmet",
+		brand = "Grimwald",
+		shortName = "Orb-4 OD",
+		category = "Helmet",
+		armor = {
+			class = 4,
+			durability = 54,
+			zones = { "head" },
+			coverage = { "head.top", "head.back", "head.ears" },
+			ricochet = 0.4,
+			speedPenalty = 0.03,
+		},
+		width = 2,
+		height = 2,
+		weight = 3.4,
+		basePrice = 96_000,
+		maxStack = 1,
+		-- Deep round steel sphere, low over the ears and nape.
+		product = "Orb-4 Steel Helmet",
+		colour = "Olive",
+		tint = { 84, 90, 62 },
+	},
+	{
+		id = "helmet_beanie",
+		name = "Black Knit Watch Cap",
+		brand = "Hollowmere",
+		shortName = "Beanie",
+		category = "Helmet",
+		width = 1,
+		height = 1,
+		weight = 0.08,
+		basePrice = 1_800,
+		maxStack = 1,
+		product = "Knit Watch Cap",
+		colour = "Black",
+		tint = { 24, 24, 24 },
+	},
 	-- Phase 4e roster: body armor (worn under a plain chest rig)
 	{
 		id = "armor_undercover",
-		name = "Hollowmere Undercover concealable vest",
+		name = "Black Undercover Vest",
 		brand = "Hollowmere",
-		shortName = "Undercvr",
+		shortName = "Undcv BK",
 		category = "Armor",
 		armor = {
 			class = 1,
@@ -812,13 +792,17 @@ local defs: { ItemDef } = {
 		},
 		width = 3,
 		height = 2,
-		weight = 1.6,
+		weight = 1.4,
 		basePrice = 12_000,
 		maxStack = 1,
+		-- Thin V-neck concealable soft panels worn under a shirt. Front and back only.
+		product = "Undercover Vest",
+		colour = "Black",
+		tint = { 24, 24, 24 },
 	},
 	{
 		id = "armor_beat2",
-		name = "Strake Beat-2 soft vest",
+		name = "Strake Beat-2 flak jacket",
 		brand = "Strake",
 		shortName = "Beat-2",
 		category = "Armor",
@@ -836,47 +820,55 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_featherline",
-		name = "Lumivane Featherline light plate vest",
+		name = "Tan Featherline Plate Vest",
 		brand = "Lumivane",
-		shortName = "Feather",
+		shortName = "Fthr TN",
 		category = "Armor",
 		armor = {
-			class = 3,
-			durability = 44,
-			zones = { "thorax", "stomach" },
-			coverage = { "thorax.front", "thorax.back", "stomach.front" },
-			speedPenalty = 0.015,
+			class = 4,
+			durability = 42,
+			zones = { "thorax" },
+			coverage = { "thorax.front", "thorax.back" },
+			speedPenalty = 0.01,
 		},
 		width = 3,
 		height = 3,
-		weight = 3.2,
-		basePrice = 40_000,
+		weight = 2.8,
+		basePrice = 64_000,
 		maxStack = 1,
+		-- Swimmer-cut plates on skeletal straps: light, front and back plates only.
+		product = "Featherline Plate Vest",
+		colour = "Tan",
+		tint = { 160, 140, 104 },
 	},
 	{
 		id = "armor_flak9",
-		name = "Grimwald Flak-9 soft armor",
+		name = "Olive Flak-9 Vest",
 		brand = "Grimwald",
-		shortName = "Flak-9",
+		shortName = "Flak9 OD",
 		category = "Armor",
 		armor = {
-			class = 3,
-			durability = 55,
+			class = 2,
+			durability = 58,
 			zones = { "thorax", "stomach" },
 			coverage = { "thorax.front", "thorax.back", "thorax.side", "stomach.front", "stomach.back" },
 			speedPenalty = 0.02,
 		},
 		width = 3,
 		height = 3,
-		weight = 4.2,
-		basePrice = 46_000,
+		weight = 4.0,
+		basePrice = 34_000,
 		maxStack = 1,
+		-- Quilted soft flak vest with a raised padded collar, wrapping the sides.
+		product = "Flak-9 Vest",
+		colour = "Olive",
+		tint = { 84, 90, 62 },
 	},
 	{
 		id = "armor_gatekeeper",
-		name = "Cairnfield Gatekeeper patrol armor",
+		name = "Grey Gatekeeper Wrap Vest",
 		brand = "Cairnfield",
-		shortName = "Gatekpr",
+		shortName = "Gate GY",
 		category = "Armor",
 		armor = {
 			class = 3,
@@ -897,6 +889,10 @@ local defs: { ItemDef } = {
 		weight = 5.0,
 		basePrice = 58_000,
 		maxStack = 1,
+		-- Smooth wraparound panels with a belt-line skirt: front, back and sides.
+		product = "Gatekeeper Wrap Vest",
+		colour = "Grey",
+		tint = { 98, 100, 98 },
 	},
 	{
 		id = "armor_slab",
@@ -919,7 +915,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_pi4",
-		name = "Varrow PI-4 plate insert vest",
+		name = "Varrow PI-4 patrol outer vest",
 		brand = "Varrow",
 		shortName = "PI-4",
 		category = "Armor",
@@ -938,22 +934,26 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_kiln",
-		name = "Ostrin Kiln ceramic plate vest",
+		name = "Sand Kiln Ceramic Vest",
 		brand = "Ostrin",
-		shortName = "Kiln",
+		shortName = "Kiln SD",
 		category = "Armor",
 		armor = {
 			class = 5,
-			durability = 52,
+			durability = 60,
 			zones = { "thorax", "stomach" },
 			coverage = { "thorax.front", "thorax.back", "stomach.front" },
-			speedPenalty = 0.05,
+			speedPenalty = 0.07,
 		},
 		width = 3,
 		height = 3,
-		weight = 7.2,
-		basePrice = 150_000,
+		weight = 9.6,
+		basePrice = 158_000,
 		maxStack = 1,
+		-- Deep ceramic plate bags and padded shoulders: high protection, heavy.
+		product = "Kiln Ceramic Vest",
+		colour = "Sand",
+		tint = { 150, 132, 100 },
 	},
 	{
 		id = "armor_pi5s",
@@ -1064,51 +1064,63 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_minnow",
-		name = "Varrow Minnow chest rig",
+		name = "Black Minnow Placard",
 		brand = "Varrow",
-		shortName = "Minnow",
+		shortName = "Minno BK",
 		category = "Rig",
 		width = 2,
-		height = 2,
-		weight = 0.45,
-		basePrice = 14_000,
+		height = 1,
+		weight = 0.35,
+		basePrice = 11_000,
 		maxStack = 1,
 		gridWidth = 3,
-		gridHeight = 2,
+		gridHeight = 1,
+		-- Micro placard: three mag pouches on a slim X-harness.
+		product = "Minnow Placard",
+		colour = "Black",
+		tint = { 24, 24, 24 },
 	},
 	{
 		id = "rig_fieldman",
-		name = "Grimwald Fieldman chest rig",
+		name = "Woodland Fieldman Chest Rig",
 		brand = "Grimwald",
-		shortName = "Fieldman",
-		category = "Rig",
-		width = 2,
-		height = 3,
-		weight = 0.8,
-		basePrice = 18_000,
-		maxStack = 1,
-		gridWidth = 4,
-		gridHeight = 2,
-	},
-	{
-		id = "rig_recce",
-		name = "Lumivane Recce chest rig",
-		brand = "Lumivane",
-		shortName = "Recce",
+		shortName = "Fldmn WL",
 		category = "Rig",
 		width = 3,
-		height = 2,
-		weight = 0.9,
-		basePrice = 27_000,
+		height = 3,
+		weight = 1.0,
+		basePrice = 30_000,
 		maxStack = 1,
 		gridWidth = 5,
 		gridHeight = 2,
+		-- Full-front canvas rig: two rows of flapped pouches, belt.
+		product = "Fieldman Chest Rig",
+		colour = "Woodland",
+		tint = { 70, 78, 56 },
+	},
+	{
+		id = "rig_recce",
+		name = "Tan Recce Chest Rig",
+		brand = "Lumivane",
+		shortName = "Recce TN",
+		category = "Rig",
+		width = 3,
+		height = 2,
+		weight = 0.8,
+		basePrice = 24_000,
+		maxStack = 1,
+		gridWidth = 6,
+		gridHeight = 1,
+		-- Wide low row of pouches with a side wing pocket each end.
+		product = "Recce Chest Rig",
+		colour = "Tan",
+		tint = { 160, 140, 104 },
 	},
 	{
 		id = "rig_split6",
-		name = "Tolvane Split-6 chest rig",
+		name = "Ranger Green Split-6 Chest Rig",
 		brand = "Tolvane",
-		shortName = "Split-6",
+		shortName = "Split RG",
 		category = "Rig",
 		width = 3,
 		height = 3,
@@ -1117,6 +1129,10 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 6,
 		gridHeight = 2,
+		-- Split-zip front: two halves of six pouches over two rows, belt.
+		product = "Split-6 Chest Rig",
+		colour = "Ranger Green",
+		tint = { 96, 100, 74 },
 	},
 	{
 		id = "rig_brigand",
@@ -1164,7 +1180,7 @@ local defs: { ItemDef } = {
 	-- both the rig and the body armor slot (ArmorSlots.luau).
 	{
 		id = "carrier_patrolman",
-		name = "Strake Patrolman armored rig",
+		name = "Strake Patrolman load-bearing vest",
 		brand = "Strake",
 		shortName = "Patrolmn",
 		category = "Rig",
@@ -1185,7 +1201,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_lpv2",
-		name = "Varrow LPV-2 light plate carrier",
+		name = "Varrow LPV-2 low-profile plate carrier",
 		brand = "Varrow",
 		shortName = "LPV-2",
 		category = "Rig",
@@ -1206,7 +1222,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_drift3",
-		name = "Lumivane Drift-3 armored chest rig",
+		name = "Lumivane Drift-3 plate carrier",
 		brand = "Lumivane",
 		shortName = "Drift-3",
 		category = "Rig",
@@ -1227,7 +1243,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_lowline4",
-		name = "Tolvane Lowline-4 plate carrier",
+		name = "Tolvane Lowline-4 chest plate harness",
 		brand = "Tolvane",
 		shortName = "Lowline",
 		category = "Rig",
@@ -1235,20 +1251,20 @@ local defs: { ItemDef } = {
 			class = 4,
 			durability = 50,
 			zones = { "thorax" },
-			coverage = { "thorax.front", "thorax.back" },
+			coverage = { "thorax.front" },
 			speedPenalty = 0.035,
 		},
 		width = 3,
 		height = 3,
-		weight = 5.6,
-		basePrice = 92_000,
+		weight = 4.2,
+		basePrice = 76_000,
 		maxStack = 1,
 		gridWidth = 3,
 		gridHeight = 2,
 	},
 	{
 		id = "carrier_rook",
-		name = "Hollowmere Rook armored rig",
+		name = "Hollowmere Rook plate carrier",
 		brand = "Hollowmere",
 		shortName = "Rook",
 		category = "Rig",
@@ -1269,7 +1285,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_phalanx",
-		name = "Ostrin Phalanx plate carrier",
+		name = "Ostrin Phalanx full-coverage plate carrier",
 		brand = "Ostrin",
 		shortName = "Phalanx",
 		category = "Rig",
@@ -1290,7 +1306,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_trench5",
-		name = "Cairnfield Trench-5 plate carrier",
+		name = "Cairnfield Trench-5 split-front carrier",
 		brand = "Cairnfield",
 		shortName = "Trench-5",
 		category = "Rig",
@@ -1332,7 +1348,7 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_hold6",
-		name = "Eldmark Hold-6 heavy plate carrier",
+		name = "Eldmark Hold-6 wraparound armor vest",
 		brand = "Eldmark",
 		shortName = "Hold-6",
 		category = "Rig",
@@ -2911,6 +2927,20 @@ end
 for _, def in ItemsGear do
 	table.insert(defs, def)
 end
+-- Colour variants copy their base item (ItemVariants.luau).
+do
+	local bases: { [string]: ItemDef } = {}
+	for _, def in defs do
+		bases[def.id] = def
+	end
+	for _, v in ItemVariants.LIST do
+		local base = bases[v.variantOf]
+		if base == nil then
+			error(`colour variant {v.id}: unknown base {v.variantOf}`)
+		end
+		table.insert(defs, ItemVariants.resolve(base, v))
+	end
+end
 
 -- Worn-kit categories: each needs a body look (GearLook id).
 local LOOKED: { [string]: boolean } = {
@@ -2938,7 +2968,9 @@ for _, def in defs do
 			`magazine {id} needs caliber, capacity and magWell`
 		)
 	end
-	if def.category == "Armor" or def.category == "Helmet" then
+	-- Body armor always protects; soft headwear (boonie, beanie) is a Helmet
+	-- without armor stats.
+	if def.category == "Armor" then
 		assert(def.armor, `{id} needs armor stats`)
 	end
 	if def.category == "Rig" then
@@ -2981,6 +3013,18 @@ for _, def in defs do
 		assert(def.category == "Helmet", `{id}: only helmets block the face slots`)
 	end
 	assert(#def.shortName >= 1 and #def.shortName <= SHORT_NAME_MAX, `shortName of {id} too long`)
+	if def.product ~= nil or def.colour ~= nil or def.variantOf ~= nil then
+		-- Colourways: "<colour> <product>", with a tint for the looks.
+		local colour, product = def.colour, def.product
+		assert(
+			colour and product and def.tint and #def.tint == 3,
+			`{id}: colourway needs colour, product and tint`
+		)
+		assert(
+			def.name == ItemVariants.name(colour, product),
+			`{id}: colourway name must be "{colour} {product}"`
+		)
+	end
 	byId[id] = def
 	-- Freeze after storing: the checker narrows a frozen table to a read-only type.
 	table.freeze(def)
@@ -3004,6 +3048,29 @@ end
 
 function Items.all(): { ItemDef }
 	return table.clone(defs)
+end
+
+-- The item a colour variant is a variant of, else the id itself.
+function Items.baseOf(id: string): string
+	local def = byId[id]
+	return if def ~= nil and def.variantOf ~= nil then def.variantOf else id
+end
+
+-- Every colourway of `id`'s product: the base first, then its variants in
+-- list order. Just the item for one without colour variants.
+function Items.colourways(id: string): { ItemDef }
+	local baseId = Items.baseOf(id)
+	local list: { ItemDef } = {}
+	local base = byId[baseId]
+	if base ~= nil then
+		table.insert(list, base)
+	end
+	for _, def in defs do
+		if def.variantOf == baseId then
+			table.insert(list, def)
+		end
+	end
+	return list
 end
 
 return table.freeze(Items)

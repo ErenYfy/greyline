@@ -129,7 +129,7 @@ return {
 			T.eq(Grid.count(poor.stash), 0)
 			-- Level too low.
 			local a = account(10_000_000)
-			ok, reason = Trading.buy(a, "quartermaster", "helmet_visor", 1, NOW, maker())
+			ok, reason = Trading.buy(a, "quartermaster", "helmet_ridge6", 1, NOW, maker())
 			T.falsy(ok)
 			T.truthy(string.find(reason or "", "level 4") ~= nil, reason)
 			-- Not sold here, bad counts.

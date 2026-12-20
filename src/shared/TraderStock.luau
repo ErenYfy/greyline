@@ -94,10 +94,11 @@ local traders: { [TraderId]: Trader } = {
 			offer("ammo_338_fmj", 4, 40),
 			offer("ammo_338_ap", 4, 20),
 			offer("mag_b338_5", 4, 2),
-			-- Level 1: bump caps, soft vests and plain rigs.
+			-- Level 1: soft hats, bump helmets, soft vests and plain rigs.
 			offer("helmet_fieldcap", 1),
+			offer("helmet_beanie", 1),
 			offer("helmet_ventline", 1),
-			offer("helmet_halo_visor", 1, 4),
+			offer("helmet_tidewater", 1, 4),
 			offer("helmet_steelpot", 1, 4),
 			offer("helmet_cap", 1, 4),
 			offer("armor_undercover", 1, 4),
@@ -123,9 +124,8 @@ local traders: { [TraderId]: Trader } = {
 			offer("melee_k4", 1, 3),
 			-- Level 2: class 2-3 helmets and armor, roomier rigs, light carriers.
 			offer("helmet_picket", 2, 3),
-			offer("helmet_hc1", 2, 3),
-			offer("helmet_tidewater", 2, 2),
-			offer("armor_featherline", 2, 2),
+			offer("helmet_pasgt", 2, 3),
+			offer("helmet_halo_visor", 2, 2),
 			offer("armor_flak9", 2, 2),
 			offer("armor_gatekeeper", 2, 2),
 			offer("rig_recce", 2, 3),
@@ -143,9 +143,13 @@ local traders: { [TraderId]: Trader } = {
 			offer("melee_cane", 2, 2),
 			-- Level 3: class 4 and the big rigs.
 			offer("helmet_hc4_shield", 3, 2),
+			offer("helmet_visor", 3, 1),
+			offer("helmet_ballistic", 3, 2),
+			offer("helmet_hc1", 3, 2),
 			offer("helmet_arc3", 3, 2),
 			offer("helmet_bulwark", 3, 2),
-			offer("helmet_ballistic", 3, 2),
+			offer("helmet_sphere", 3, 1),
+			offer("armor_featherline", 3, 2),
 			offer("armor_slab", 3, 2),
 			offer("armor_pi4", 3, 2),
 			offer("vest_plate", 3, 2),
@@ -160,8 +164,7 @@ local traders: { [TraderId]: Trader } = {
 			offer("eyes_dustguard", 3, 2),
 			offer("headset_relay", 3, 2),
 			offer("headset_sentinel", 3, 1),
-			-- Level 4: class 5 (plus the 135k face-shield visor), one per restock.
-			offer("helmet_visor", 4, 1),
+			-- Level 4: class 5, one per restock.
 			offer("helmet_ridge6", 4, 1),
 			offer("helmet_ridge6_mandible", 4, 1),
 			offer("armor_kiln", 4, 1),
