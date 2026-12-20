@@ -1,0 +1,32 @@
+{
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/carrier_strake_lv_BaseColor.png",
+    "Normal": "textures_pbr/carrier_strake_lv_Normal.png",
+    "Roughness": "textures_pbr/carrier_strake_lv_Roughness.png",
+    "Metalness": "textures_pbr/carrier_strake_lv_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/carrier_strake_lv_BaseColor.png",
+    "Normal": "textures_pbr/carrier_strake_lv_Normal.png",
+    "Roughness": "textures_pbr/carrier_strake_lv_Roughness.png",
+    "Metalness": "textures_pbr/carrier_strake_lv_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/carrier_strake_lv_BaseColor.png",
+    "Normal": "textures_pbr/carrier_strake_lv_Normal.png",
+    "Roughness": "textures_pbr/carrier_strake_lv_Roughness.png",
+    "Metalness": "textures_pbr/carrier_strake_lv_Metalness.png"
+  },
+  "UpperTorso_Acetal": {
+    "BaseColor": "textures_pbr/carrier_strake_lv_BaseColor.png",
+    "Normal": "textures_pbr/carrier_strake_lv_Normal.png",
+    "Roughness": "textures_pbr/carrier_strake_lv_Roughness.png",
+    "Metalness": "textures_pbr/carrier_strake_lv_Metalness.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/carrier_strake_lv_BaseColor.png",
+    "Normal": "textures_pbr/carrier_strake_lv_Normal.png",
+    "Roughness": "textures_pbr/carrier_strake_lv_Roughness.png",
+    "Metalness": "textures_pbr/carrier_strake_lv_Metalness.png"
+  }
+}
