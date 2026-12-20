@@ -119,7 +119,7 @@ return {
 				near(p.yaw, yaw, 1e-9, `{id} yaw`)
 				near(p.roll, roll, 1e-9, `{id} roll`)
 			end
-			check("p9_warden", 0.3, -0.42, -0.72, 4, 6, 3)
+			check("p9_warden", 0.35, -0.47, -0.85, 4, 6, 3)
 			check("k45_bramble", 0.28, -0.55, -0.66, 1, 5, 2)
 			check("ar556_sentry", 0.29, -0.56, -0.66, 1, 5, 2)
 			check("m12_harrow", 0.29, -0.56, -0.71, 1, 5, 2)
