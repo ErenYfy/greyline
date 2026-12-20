@@ -115,7 +115,7 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- rises almost straight up from the bottom edge to the handguard and stays
 -- small, instead of a big block lying across the lower left of the screen.
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
-local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
+local SHOULDER_L = Vector3.new(-0.05, -2.0, -0.5)
 local ADS_SHOULDER_L = Vector3.new(-0.8, -1.7, -0.9)
 local ADS_SHOULDER_R = Vector3.new(0.25, -1.7, 0.3)
 -- Aiming: the support hand clamps the side of the handguard, up beside the optic.
@@ -123,8 +123,8 @@ local ADS_HAND_ON_HANDGUARD = Vector3.new(-0.24, 0.06, -0.05)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
-local PISTOL_SHOULDER_R = Vector3.new(0.75, -1.3, 0.1)
-local PISTOL_SHOULDER_L = Vector3.new(-0.25, -1.2, 0.4)
+local PISTOL_SHOULDER_R = Vector3.new(1.1, -1.2, 0.3)
+local PISTOL_SHOULDER_L = Vector3.new(-0.35, -0.9, 0.6)
 local UPPER = 0.95
 local LOWER = 0.9
 -- The hand is just the end of the arm, as on the character (R15 hand =
@@ -134,20 +134,23 @@ local LOWER = 0.9
 local HAND = 0.26
 -- First-person arms are a little slimmer than the character's (Eren
 -- 2026-12-20: smaller hands in our view only, the body stays as it is).
-local ARM_W = 0.38
+local ARM_W = 0.36
 local HAND_ON_GRIP = Vector3.new(0, -0.1, 0.04)
-local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
+-- At the hip the support hand sits beside the front of the receiver, close
+-- to the eye, so the forearm reads as one big block rising from the bottom
+-- edge (BRM5 overlay).
+local HAND_ON_HANDGUARD = Vector3.new(-0.12, 0, 0.25)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
 local PISTOL_REST = Vector3.new(15, 10, 0) -- pitch, yaw, roll in degrees
-local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.07, 0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.2, 0.02, -0.05)
+local PISTOL_HAND_ON_GRIP = Vector3.new(0.1, -0.02, -0.05)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.2, 0, -0.1)
 -- Elbows bend down and out (handguns: out to the sides, never back towards
 -- the camera). Camera-space directions the elbows lean to.
 local POLE_R = Vector3.new(0.5, -1, 0.3)
 local POLE_L = Vector3.new(-0.7, -1, 0.1)
-local PISTOL_POLE_R = Vector3.new(1, -0.6, -0.2)
-local PISTOL_POLE_L = Vector3.new(-0.3, -1, 0.2)
+local PISTOL_POLE_R = Vector3.new(1, -0.5, 0)
+local PISTOL_POLE_L = Vector3.new(-0.3, -1, 0)
 -- Which way each forearm's top face turns (camera space); zero = it follows
 -- the upper arm's twist.
 local ARM_UP_R = Vector3.zero
@@ -159,6 +162,10 @@ local PISTOL_ARM_UP_L = Vector3.new(0, 0.4, 1)
 -- Aiming: gun parts whose middle is nearer the eye than this are hidden (the
 -- stock end would otherwise lie across the bottom of the view); 0 = off.
 local ADS_CLIP = 0
+-- Aiming with the eye right behind a 1x sight: these parts lie across the
+-- bottom of the view at the eye and are hidden.
+local ADS_HIDE: { [string]: boolean } = { ChargingHandle = true }
+local ADS_HIDE_EYE = 0.55
 
 -- Studio hold tuning (HoldTune): the numbers above can be replaced while a
 -- play test runs; they are read again whenever a viewmodel is built.
@@ -738,6 +745,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 	local lastFrames: { CFrame } = frames
 	local hiddenNow: { [number]: boolean? } = {}
 	local clipped: { [number]: boolean? } = {}
+	local hideAtEye = eyeDistance(gun) <= ADS_HIDE_EYE
 
 	local function render(
 		_self: Viewmodel,
@@ -889,10 +897,14 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		end
 
 		-- Aimed: hide what sits right at the eye.
-		if ADS_CLIP > 0 or next(clipped) ~= nil then
-			local clipping = ADS_CLIP > 0 and aimed > 0.9 and visible
+		if aimed > 0.9 or next(clipped) ~= nil then
+			local clipping = aimed > 0.9 and visible
 			for i = 1, count do
-				local near = clipping and camera:PointToObjectSpace(frames[i].Position).Z > -ADS_CLIP
+				local near = clipping
+					and (
+						(hideAtEye and ADS_HIDE[gun.parts[i].Name] == true)
+						or (ADS_CLIP > 0 and camera:PointToObjectSpace(frames[i].Position).Z > -ADS_CLIP)
+					)
 				if near ~= (clipped[i] == true) then
 					clipped[i] = if near then true else nil
 					gun.parts[i].LocalTransparencyModifier = if near or not visible then 1 else 0
