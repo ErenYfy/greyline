@@ -1,4 +1,4 @@
-# Kordava Lynx fit and export
+﻿# Kordava Lynx fit and export
 
 Blender 5.3.1 FBX readback in Head space at 280 mm per stud. The neutral proxy is a 336 mm cube with 72 mm edge and corner radii.
 
@@ -20,12 +20,13 @@ Every exported triangle clears a supporting plane of the rounded proxy. Zero hea
 
 | Head mesh | Triangles |
 |---|---:|
-| Head_Shell | 2,414 |
+| Head_Shell | 2,012 |
 | Head_Trim | 856 |
-| Head_Rails | 2,568 |
-| Head_Panels | 296 |
+| Head_Rails | 1,120 |
 | Head_Comms | 292 |
 | Head_Harness | 916 |
-| **Total** | **7,342** |
+| **Total** | **5,196** |
+
+Head_Rails contains just the two pivots. Their centres are 45 mm forward and 49 mm above Head centre. The bare shell extends 209.61 mm forward.
 
 Zero UV overlaps across the shared atlas by triangle separating-axis test. One UV set per mesh and identity transforms verified in the FBX. Four 1024 × 1024 PNG maps. All five renders use the same studio lighting and exposure.

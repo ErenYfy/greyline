@@ -17,12 +17,6 @@
     "Roughness": "textures_pbr/helmet_kordava_lynx_Roughness.png",
     "Metalness": "textures_pbr/helmet_kordava_lynx_Metalness.png"
   },
-  "Head_Panels": {
-    "BaseColor": "textures_pbr/helmet_kordava_lynx_BaseColor.png",
-    "Normal": "textures_pbr/helmet_kordava_lynx_Normal.png",
-    "Roughness": "textures_pbr/helmet_kordava_lynx_Roughness.png",
-    "Metalness": "textures_pbr/helmet_kordava_lynx_Metalness.png"
-  },
   "Head_Comms": {
     "BaseColor": "textures_pbr/helmet_kordava_lynx_BaseColor.png",
     "Normal": "textures_pbr/helmet_kordava_lynx_Normal.png",

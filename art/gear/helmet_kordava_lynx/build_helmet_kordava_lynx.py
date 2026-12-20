@@ -14,84 +14,44 @@ from gearkit_helmet import loft, box, disc, part, point
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 h.parts = {}
-shell, rim, loop, rail, web, clip, metal, dark = range(8)
-palette=['26282C','181A20','505660','292C33','17171A','202228','373B42','0E1015']
+shell, rim, hardware, web, clip, metal, dark = range(7)
+palette=['26282C','181A20','292C33','17171A','202228','373B42','0E1015']
 
 def edge(i):
     return np.interp(min(i,48-i),[0,3,4,5,6,7,8,9,10,12,14,16,19,24],
                      [34,32,28,17,-17,-61,-86,-97,-102,-104,-99,-87,-78,-76])
 
-def ring(c,w,z,blend=0):
+def ring(c,w,z,blend=0,ear=0):
     row=[]
     for i in range(48):
         x,y,_=point(i,c,w-c,0)
-        row.append((x,y*1.025,z+blend*edge(i)))
+        # Blend the ear flare into the lower side walls.
+        side = max(0, 1 - ((min(i,48-i)-12)/5.5)**2)**2
+        row.append((x+np.sign(x)*ear*side,y*1.025,z+blend*edge(i)))
     return row
 
 part('Shell')
-dome=[(91,204,82),(86,201,105),(80,195,126),(73,186,146),
+dome=[(91,204,82,0,-3),(86,201,105),(80,195,126),(73,186,146),
       (65,174,165),(57,159,182),(48,141,197),(39,120,210),
       (29,96,220),(20,69,227),(11,40,231),(4,15,232.5)]
 loft([ring(96,116,181),ring(96,155,160),ring(96,174,120),
-      ring(96,176,3,1),ring(96,190,2,1),ring(96,194,10,1),
-      ring(96,201,20,.75),ring(95,205,38,.44),ring(94,205,57,.16)]
+      ring(96,176,3,1),ring(96,190,2,1,6),ring(96,199,10,1,3),
+      ring(96,203,26,.88,2),ring(95,204,45,.60,0),ring(94,204.5,62,.32,-8)]
       +[ring(*r) for r in dome],shell)
 part('Trim')
-loft([ring(96,w,z,1) for w,z in [(181,4),(184,0),(194,0),(198,4),(198,13),(195,17),(190,16)]],rim,True)
+loft([ring(96,w,z,1,3) for w,z in [(181,4),(184,0),(194,0),(202,4),(202,10),(199,13),(194,12)]],rim,True)
 disc((0,0,233),(0,0,1),15,5,rim,16)
-disc((0,0,236),(0,0,1),10,4,rail,16)
+disc((0,0,236),(0,0,1),10,4,hardware,16)
 
-# Swept brow peak. The short side returns follow the temple curve.
-def arch(t,y,z):
-    x=204*sin(t*1.35)
-    height=z-83*t*t-16*t**6
-    depth=y-13+123*t**4
-    limit=-180+max(0,abs(x)-100)**2*.005+max(0,height-145)*.55
-    return (x,min(depth,limit+.055*(depth-limit)),height)
-steps=np.linspace(-1,1,29)
-part('Shell')
-loft([[arch(t,y,z) for y,z in [(-181,70),(-254,99),(-271,101),(-272,106),
-       (-249,114),(-209,118),(-173,110)]] for t in steps],shell)
-part('Rails')
-loft([[arch(t,y,z) for y,z in [(-169,104),(-219,112),(-228,121),(-225,139),
-       (-209,150),(-156,153)]] for t in steps],rim)
-loft([[arch(t,y,z) for y,z in [(-228,138),(-226,154),(-155,203),(-123,196),
-       (-123,142),(-169,115)]] for t in steps],rail,smooth=False)
-part('Panels')
-# Inset loop field with a raised binding.
-def patch(t,v,d):
-    return arch(t,-221+61*v-d*.58,157+42*v+d*.82)
-def field(span,start,end,depth,m):
-    rows=[]
-    for u in np.linspace(-1,1,19):
-        k=max(0,abs(u)-.88)*.62
-        rows.append([patch(u*span,v,d) for v,d in [(start+k,-5),(start+k,depth),
-                    (end-k,depth),(end-k,-5)]])
-    loft(rows,m,smooth=False)
-field(.63,0,1,3,rim)
-field(.59,.055,.947,4,loop)
-
+# Only the two temple pivots stay with the bare helmet.
 part('Rails')
 for s in (-1,1):
-    a=(s,0,0)
-    # Flush pivot, short guide and ear cover.
-    loft([[(s*x,y,z+dz) for x,dz in [(193,-15),(204,-15),(209,-11),(209,11),(204,15),(193,15)]]
-          for y,z in [(-118,10),(-95,32),(-72,49),(-47,51),(-29,48)]],rail,smooth=False)
-    for x,r,d,m in [(207,22,9,rim),(213,16,7,rail),(217,8,4,metal),(219,4,2,dark)]:
-        disc((s*x,-45,49),a,r,d,m,12)
-    loft([[(s*x,y,z) for y,z in [(-73,-9),(-60,1),(57,1),(73,-13),(65,-56),
-           (42,-80),(12,-87),(-33,-83),(-62,-60)]] for x in (186,204)],clip,bev=1)
-    box((s*207,-52,-29),(12,19,41),rim,2)
-    for y,z in [(-52,-20),(-52,-39),(3,-70),(82,22)]:
-        disc((s* (214 if y==-52 else 206),y,z),a,6,4,metal)
-        disc((s* (216 if y==-52 else 208),y,z),a,3,1,dark,6)
-    for t in (.78,.935):
-        x,y,z=arch(s*t,-189,180)
-        disc((x,y-3,z),(s*.48,-.77,.5),6,4,metal)
+    for x,r,d,m in [(201,20,18,rim),(213,15,7,hardware),(217,8,4,metal),(219,4,2,dark)]:
+        disc((s*x,-45,49),(s,0,0),r,d,m,24)
 part('Comms')
 box((-211.2,67,-36),(33.6,61.6,50.4),shell,7,seg=3)
 box((-222,67,-36),(11,59,48),clip,5,seg=2)
-box((-226,67,-36),(4,48,37),rail,2)
+box((-226,67,-36),(4,48,37),hardware,2)
 for y in (50,84):
     disc((-227,y,-36),(-1,0,0),4,2,metal)
 
@@ -132,24 +92,13 @@ for x in (-40,-20,0,20,40):
 
 def finish(x,y,z,d,idx,pal):
     i=idx.astype(int)
-    cloth=(i==loop)|(i==web)
+    cloth=i==web
     rng=np.random.default_rng(42)
     grain=rng.normal(size=len(i))
-    stitch=(i==loop)&(abs(d-3)<.85)&((x+y+z)%6<4)
     rgb=np.array([list(bytes.fromhex(c)) for c in pal])[i].astype(float)
-    rgb+=(grain*np.where(cloth,7,1.8)-stitch*29-11*np.exp(-d/1.3))[:,None]
+    rgb+=(grain*np.where(cloth,7,1.8))[:,None]
     n=rng.normal(size=(len(i),2))*np.where(cloth,12,2)[:,None]
-    # Staggered tufts, with a little jitter in fibre direction and pile height.
-    mask=i==loop
-    u=(np.where(abs(x[mask])>abs(y[mask]),y[mask],x[mask]))
-    v=z[mask]-.7*np.maximum(abs(x[mask]),abs(y[mask]))
-    phase=2*pi*v/5.4+.22*grain[mask]
-    row=2*pi*u/5+.8*np.sin(phase/2)+.18*grain[mask]
-    pile=np.cos(row)*np.cos(phase)
-    rgb[mask]+=(5*pile-2*grain[mask])[:,None]
-    n[mask]+=20*np.c_[np.sin(row)*np.cos(phase),np.cos(row)*np.sin(phase)]
     rough=np.where(cloth,222,np.where(i==metal,112,178))+grain*3
-    rough[mask]+=12*pile+grain[mask]*4
     nz=np.sqrt(np.maximum(0,127**2-(n*n).sum(1)))
     return np.c_[rgb,128+n,128+nz,rough,(i==metal)*190]
 
@@ -275,4 +224,4 @@ def previews(root,obs,center,scale,detail,size=800):
         sc.render.filepath=str(root/'previews'/f'preview_{view}.png')
         bpy.ops.render.render(write_still=True)
 
-previews(root,obs,(0,-.038,.419),.558,((0,-.038,.43),.615,(.73,-1,.69)))
+previews(root,obs,(0,0,.419),.558,((0,0,.43),.565,(-.73,-1,.69)))
