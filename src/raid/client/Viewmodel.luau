@@ -661,7 +661,7 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			-- Handguns rest with the muzzle tipped up and in (BRM5): the
 			-- look only; shots still follow the zeroed line (WeaponController
 			-- reads the hold before this turn).
-			handleLocal = handleLocal * CFrame.identity:Lerp(PISTOL_REST, 1 - aimed)
+			handleLocal = handleLocal * CFrame.new():Lerp(PISTOL_REST, 1 - aimed)
 		end
 		-- Under a narrowed FOV, slide the whole gun out along the line to its
 		-- sight by the zoom factor: the sight keeps its size on screen.
