@@ -130,7 +130,7 @@ local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
 local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.07, 0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.22, 0, -0.3)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.15, -0.12, -0.25)
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
