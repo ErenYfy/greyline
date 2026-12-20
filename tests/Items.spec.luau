@@ -18,6 +18,7 @@ local GEAR_BRANDS: { [string]: { string } } = {
 		"Cairnfield",
 		"Lowmere",
 		"Wrenfold",
+		"Clearholt",
 	},
 	Headset = { "Quillmere", "Sorvik", "Varrow", "Kordava" },
 	Armor = { "Bastel", "Kordava", "Wrenfold", "Lanholm", "Faircrest", "Corran" },

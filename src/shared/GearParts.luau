@@ -67,6 +67,24 @@ GearParts.SHELLS = table.freeze({
 	helmet_halo_visor = GearParts.VISOR,
 	helmet_anvil = GearParts.VISOR,
 	helmet_picket = GearParts.RIOT,
+	-- 2026-12-20 helmet batch. Rail high-cuts (and the railed bump shell).
+	helmet_varrow_hc = GearParts.RAIL_HIGHCUT,
+	helmet_eldmark_ridgeback = GearParts.RAIL_HIGHCUT,
+	helmet_varrow_sf = GearParts.RAIL_HIGHCUT,
+	helmet_wrenfold_caiman = GearParts.RAIL_HIGHCUT,
+	helmet_calder_railback = GearParts.RAIL_HIGHCUT,
+	helmet_varrow_mt = GearParts.RAIL_HIGHCUT,
+	helmet_eldmark_lb = GearParts.RAIL_HIGHCUT,
+	helmet_wrenfold_caiman_bump = GearParts.RAIL_HIGHCUT,
+	helmet_varrow_hc_carbon = GearParts.RAIL_HIGHCUT,
+	-- Over the ears with an NVG bolt or shroud, no rails.
+	helmet_ashby_cs = GearParts.MIDCUT,
+	helmet_kordava_k47 = GearParts.MIDCUT,
+	helmet_clearholt_warden = GearParts.MIDCUT,
+	-- No mount: deep kevlar and steel/titanium full cuts.
+	helmet_eldmark_lw = GearParts.FULLCUT,
+	helmet_kordava_k28 = GearParts.FULLCUT,
+	helmet_kordava_lynx = GearParts.FULLCUT,
 } :: { [string]: { string } })
 
 local function part(

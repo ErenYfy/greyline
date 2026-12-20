@@ -92,7 +92,7 @@ export type ItemDef = {
 	colour: string?,
 	variantOf: string?,
 	tint: { number }?,
-	-- The colour is a camo print (Veldt, Woodland, Mossgrid, Ashgrid;
+	-- The colour is a camo print (Veldt, Woodland, Mossgrid, Ashgrid, Desert Digital;
 	-- ItemVariants.CAMO), not a solid colour: its art needs its own albedo
 	-- map, and borrowed art is never tinted to it (GearArt.artTint).
 	camo: boolean?,

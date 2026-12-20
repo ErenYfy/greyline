@@ -583,6 +583,22 @@ local LOOKS: { [string]: { Piece } } = {
 	helmet_beret = beret(Color3.fromRGB(110, 34, 40)),
 	helmet_patrolcap = patrolCap(Color3.fromRGB(128, 118, 88)),
 	helmet_cap_back = capBack(BLACK),
+	-- 2026-12-20 helmet batch (stand-ins until their art lands).
+	helmet_varrow_hc = helmet(GREY, { cut = "high" }),
+	helmet_eldmark_ridgeback = helmet(TAN, { cut = "high" }),
+	helmet_ashby_cs = helmet(TAN, { cut = "full" }),
+	helmet_kordava_k47 = helmet(OLIVE, { cut = "full" }),
+	helmet_varrow_sf = helmet(TAN, { cut = "high" }),
+	helmet_wrenfold_caiman = helmet(TAN, { cut = "high" }),
+	helmet_calder_railback = helmet(COYOTE, { cut = "high" }),
+	helmet_varrow_mt = helmet(GREY, { cut = "high" }),
+	helmet_clearholt_warden = helmet(TAN, { cut = "mid" }),
+	helmet_eldmark_lb = helmet(SAND, { cut = "high" }),
+	helmet_eldmark_lw = helmet(COYOTE, { cut = "pasgt" }),
+	helmet_kordava_k28 = helmet(OLIVE, { cut = "sphere" }),
+	helmet_kordava_lynx = helmet(BLACK, { cut = "full" }),
+	helmet_wrenfold_caiman_bump = helmet(TAN, { cut = "bump" }),
+	helmet_varrow_hc_carbon = helmet(GREY, { cut = "high" }),
 	-- Phase 4e body armor.
 	armor_undercover = vest(BLACK, { thick = 0.06 }),
 	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),
@@ -860,6 +876,19 @@ local MOUNTED: { [string]: boolean } = {
 	helmet_ballistic = true,
 	helmet_tidewater = true,
 	helmet_hc4_shield = true,
+	-- 2026-12-20 helmet batch: everything but the no-mount shells (LW, K-28, Lynx).
+	helmet_varrow_hc = true,
+	helmet_eldmark_ridgeback = true,
+	helmet_ashby_cs = true,
+	helmet_kordava_k47 = true,
+	helmet_varrow_sf = true,
+	helmet_wrenfold_caiman = true,
+	helmet_calder_railback = true,
+	helmet_varrow_mt = true,
+	helmet_clearholt_warden = true,
+	helmet_eldmark_lb = true,
+	helmet_wrenfold_caiman_bump = true,
+	helmet_varrow_hc_carbon = true,
 }
 
 -- Front-facing pieces of a rig sit further out over a vest.

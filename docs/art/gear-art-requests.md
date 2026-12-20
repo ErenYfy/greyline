@@ -165,13 +165,13 @@ Palette (from `GearLook.luau`):
 
 ---
 
-## 2. Helmets (33), on `Head`
+## 2. Helmets (49), on `Head`
 
 Common: modelled around the 1.2-stud head (0.336 m cube). Inner surface ≥ 0.08 studs (22 mm) off the head on top, sides and back. Front rim at or above the eyebrow line: **Y ≥ +0.3 studs (+0.084 m) above the head centre** at the front (eyes are at about +0.1 to +0.25 studs), except visors/shields/faceplates. Ear cut: high-cut helmets stop at Y ≥ +0.05 studs over the ears; mid/full-cut come down to Y ≈ −0.25 studs. Nape at the back down to Y ≈ −0.3 studs. Outer width: high-cut 1.40–1.50 studs (0.39–0.42 m), full-cut 1.50–1.62 (0.42–0.45 m), heavy assault up to 1.75 (0.49 m). Height of the crown above the head top: 0.15–0.30 studs. Chin straps hang along the cheeks (thin, Y down to −0.55 studs) and must stay on the Head part, never reach the torso.
 
 **One silhouette per helmet type** (gear variety plan, 2026-12-20). Items that are colour variants of one product share its mesh and are named "<colour> <product>" (`ItemVariants.luau`): helmet_hc1 / helmet_bulwark / helmet_arc3 are the Tan / Coyote / Ranger Green **Ballistic Helmet** (base helmet_ballistic, olive); helmet_visor is the Black **HC-4 Shield Helmet** (base helmet_hc4_shield); helmet_ventline is the Black **Tidewater Bump Helmet** (base helmet_tidewater, grey); helmet_beret_bk / helmet_beret_rg / helmet_beret_tn are the Black / Ranger Green / Tan **Service Beret** (base helmet_beret, maroon). A variant ships only its own textures on the base mesh (same mesh names, its own `<id>.rbxm`); until it has them the game shows the base's art, repainted where a mesh has the attribute `Tint = true` (neutral light ColorMap, tinted by SurfaceAppearance.Color).
 
-Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shield and their colour variants) get a **front shroud** plate centred at the front at Y ≈ +0.45 studs, and side rails at Y ≈ +0.2…+0.4 studs. The game puts NVG add-ons on these; leave the shroud empty (no NVG).
+Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shield and their colour variants, and the 2026-12-20 batch except helmet_eldmark_lw, helmet_kordava_k28 and helmet_kordava_lynx; the batch's mid/full cuts ashby_cs, kordava_k47 and clearholt_warden have the shroud but no rails) get a **front shroud** plate centred at the front at Y ≈ +0.45 studs, and side rails at Y ≈ +0.2…+0.4 studs. The game puts NVG add-ons on these; leave the shroud empty (no NVG).
 
 **helmet_cap: Baseball bump cap** (no brand), class 1, covers top and back. Colour ranger green #60644A.
 - Look: baseball cap with a thin hard ABS insert: cotton/nylon cap outer, short stiff brim, mesh vent panels on the sides, adjustable rear strap with a plastic buckle. Sits lower than a helmet (inner 0.03 studs off the head, the shell only adds 0.06).
@@ -282,6 +282,52 @@ Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shie
 
 **helmet_beanie_cy: Coyote Knit Watch Cap** (colour variant of helmet_beanie): same mesh, coyote #766248; solid colour: tint-ready base meshes, own textures optional.
 
+**2026-12-20 helmet batch** (15 helmets from Eren's BRM5 reference shots, crops in gear-refs/helmets). Each is built with the pass-4 recipe (helmet-run-template.md) on its own branch folder art/gear/<id>/ on art/gear3d, modelled at true worn size (`GearArt.TRUE_SIZE`, no extra helmet fit), and ships its own `<id>.rbxm`. Until the art lands the game shows the stand-in look. Slots: `GearParts.SHELLS` (section 3 of gear-modular-requests.md).
+
+**helmet_varrow_hc: Grey Varrow HC Helmet** (Varrow; product "Varrow HC Helmet"), class 3, top, back. Grey #626462. 2026-12-20 helmet batch, art/gear/helmet_varrow_hc/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: high-cut ballistic shell (ears open), side rails, front NVG shroud, loop panels, four-point harness. Reference up-13 (grey shell, tan loop panels, black skeleton shroud, tan rails).
+
+**helmet_eldmark_ridgeback: Tan Eldmark Ridgeback** (Eldmark; product "Eldmark Ridgeback"), class 3, top, back. Tan #A08C68. 2026-12-20 helmet batch, art/gear/helmet_eldmark_ridgeback/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: high-cut ballistic shell with side rails and a front NVG shroud, loop panels, harness.
+
+**helmet_ashby_cs: Tan Ashby Combat Shell** (Ashby; product "Ashby Combat Shell"), class 3, top, back, ears. Tan #A08C68. 2026-12-20 helmet batch, art/gear/helmet_ashby_cs/ on art/gear3d; slots MIDCUT.
+- Look: full-cut ballistic shell down over the ears, a single front NVG bolt / small shroud, no rails, pad harness.
+
+**helmet_kordava_k47: Olive Kordava K-47** (Kordava; product "Kordava K-47"), class 3, top, back, ears. Olive #545A3E. 2026-12-20 helmet batch, art/gear/helmet_kordava_k47/ on art/gear3d; slots MIDCUT.
+- Look: eastern full-cut ballistic shell over the ears with a front shroud plate, chin strap.
+
+**helmet_varrow_sf: Tan Varrow SF Helmet** (Varrow; product "Varrow SF Helmet"), class 4, top, back. Tan #A08C68. 2026-12-20 helmet batch, art/gear/helmet_varrow_sf/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: super high-cut ballistic shell (ears wide open), side rails, front NVG shroud, loop panels.
+
+**helmet_wrenfold_caiman: Tan Wrenfold Caiman** (Wrenfold; product "Wrenfold Caiman"), class 3, top, back. Tan #A08C68. 2026-12-20 helmet batch, art/gear/helmet_wrenfold_caiman/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: open-frame high-cut ballistic shell with side rails, NVG shroud and modular frame look.
+
+**helmet_calder_railback: Coyote Calder Railback** (Calder; product "Calder Railback"), class 3, top, back. Coyote #766248. 2026-12-20 helmet batch, art/gear/helmet_calder_railback/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: high-cut ballistic shell with full-length side rails, front NVG shroud, dial harness.
+
+**helmet_varrow_mt: Grey Varrow MT Helmet** (Varrow; product "Varrow MT Helmet"), class 2, top, back. Grey #626462. 2026-12-20 helmet batch, art/gear/helmet_varrow_mt/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: light maritime high-cut shell with drain vents, side rails and NVG shroud (lower protection).
+
+**helmet_clearholt_warden: Tan Clearholt Warden** (Clearholt; product "Clearholt Warden"), class 3, top, back, ears. Tan #A08C68. 2026-12-20 helmet batch, art/gear/helmet_clearholt_warden/ on art/gear3d; slots MIDCUT.
+- Look: mid-cut ballistic shell over the ears, front NVG shroud, no rails.
+
+**helmet_eldmark_lb: Desert Digital Eldmark LB Shell** (Eldmark; product "Eldmark LB Shell"), class 3, top, back. **Desert Digital** (our own sand pixel camo, main colour #968464; camo: needs its own albedo map). 2026-12-20 helmet batch, art/gear/helmet_eldmark_lb/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: high-cut ballistic shell with rails and shroud in a digital desert camo finish.
+
+**helmet_eldmark_lw: Coyote Eldmark LW Shell** (Eldmark; product "Eldmark LW Shell"), class 2, top, back, ears. Coyote #766248. 2026-12-20 helmet batch, art/gear/helmet_eldmark_lw/ on art/gear3d; slots FULLCUT.
+- Look: lightweight kevlar shell in the old deep profile: front lip, down over the ears and nape, no mount.
+
+**helmet_kordava_k28: Olive Kordava K-28** (Kordava; product "Kordava K-28"), class 2, top, back, ears. Olive #545A3E. 2026-12-20 helmet batch, art/gear/helmet_kordava_k28/ on art/gear3d; slots FULLCUT.
+- Look: round steel/aramid full-cut shell over the ears, chin strap, no mount.
+
+**helmet_kordava_lynx: Black Kordava Lynx** (Kordava; product "Kordava Lynx"), class 4, top, back, ears. Black #181818. 2026-12-20 helmet batch, art/gear/helmet_kordava_lynx/ on art/gear3d; slots FULLCUT.
+- Look: heavy titanium full-cut shell over the ears, visor hinge bosses (the visor comes later as a separate part), no NVG mount.
+
+**helmet_wrenfold_caiman_bump: Tan Wrenfold Caiman Bump** (Wrenfold; product "Wrenfold Caiman Bump"), class 1, top, back. Tan #A08C68. 2026-12-20 helmet batch, art/gear/helmet_wrenfold_caiman_bump/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: vented open-frame bump shell (non-ballistic) with side rails and NVG shroud.
+
+**helmet_varrow_hc_carbon: Grey Varrow HC Carbon** (Varrow; product "Varrow HC Carbon"), class 3, top, back. Grey #626462. 2026-12-20 helmet batch, art/gear/helmet_varrow_hc_carbon/ on art/gear3d; slots RAIL_HIGHCUT.
+- Look: vented carbon high-cut shell, side rails, front NVG shroud, lighter build.
 ---
 
 ## 3. Body armor (23), Armor slot, on `UpperTorso` (+ `LowerTorso`, arms)
@@ -742,6 +788,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 20 | face_balaclava_slot, face_skimask, face_gaiter, face_gaiter_cy (face covers from the BRM5 shots; redo face_balaclava_od/bk/tn as open-face, see gear-modular-requests.md section 12) |
 | 21 | daypack (rebuild as the slim daypack), pack_medic, pack_patrol, pack_assault, pack_ruck (backpack types 1-5, gear-modular-requests.md section 13) |
 | 22–25 | Colourway albedo maps, section 7.2 (no new meshes) |
+| 26 (2026-12-20 helmet batch) | helmet_varrow_hc, helmet_eldmark_ridgeback, helmet_ashby_cs, helmet_kordava_k47, helmet_varrow_sf, helmet_wrenfold_caiman, helmet_calder_railback, helmet_varrow_mt, helmet_clearholt_warden, helmet_eldmark_lb, helmet_eldmark_lw, helmet_kordava_k28, helmet_kordava_lynx, helmet_wrenfold_caiman_bump, helmet_varrow_hc_carbon (one Codex job per helmet, pass-4 recipe, true size) |
 
 Run 11 starts with the four worn-kit looks every operator preset shows when its slot is empty (comms headset, black balaclava, smoke glasses, goggles), so it may be worth pulling ahead of the rigs.
 

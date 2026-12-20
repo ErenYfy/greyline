@@ -54,6 +54,10 @@ Not every helmet takes every part (Eren: "it depends on the structure of the hel
 | helmet_pasgt, helmet_steelpot, helmet_sphere | full-cut kevlar (PASGT-style) and steel | `Goggles` `Cover` |
 | helmet_hc4_shield, helmet_halo_visor, helmet_anvil | visor / faceplate shells | `PatchSide` `Cover` |
 | helmet_picket | riot helmet | `PatchSide` |
+| helmet_varrow_hc, helmet_eldmark_ridgeback, helmet_varrow_sf, helmet_wrenfold_caiman, helmet_calder_railback, helmet_varrow_mt, helmet_eldmark_lb, helmet_varrow_hc_carbon (2026-12-20 batch) | rail high-cut (ears open, side rails, shroud) | `Shroud` `NVG` `LightLeft` `LightRight` `Strobe` `Counterweight` `EarPro` `Goggles` `PatchFront` `PatchSide` `Cover` |
+| helmet_wrenfold_caiman_bump (2026-12-20 batch) | vented bump shell with side rails and shroud | `Shroud` `NVG` `LightLeft` `LightRight` `Strobe` `Counterweight` `EarPro` `Goggles` `PatchFront` `PatchSide` `Cover` |
+| helmet_ashby_cs, helmet_kordava_k47, helmet_clearholt_warden (2026-12-20 batch) | full/mid-cut over the ears, NVG bolt or shroud, no rails | `Shroud` `NVG` `Goggles` `PatchFront` `PatchSide` `Cover` |
+| helmet_eldmark_lw, helmet_kordava_k28, helmet_kordava_lynx (2026-12-20 batch) | deep kevlar / steel / titanium full cut, no mount | `Goggles` `Cover` |
 
 Colour variants (for example `helmet_hc1`, `helmet_bulwark`, `helmet_arc3` of `helmet_ballistic`) share the base model: add the Attachments once, on the base. Caps, beanies, berets, boonies and patrol caps have no slots. Plate carriers, chest rigs, body armour and backpacks have no slots either.
 

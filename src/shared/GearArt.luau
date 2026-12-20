@@ -107,6 +107,22 @@ GearArt.HEAD_FIT = table.freeze({
 -- samples, from Eren's reference shots): no extra helmet fit.
 GearArt.TRUE_SIZE = table.freeze({
 	helmet_tidewater_tn = true,
+	-- 2026-12-20 helmet batch (same recipe as the tidewater sample).
+	helmet_varrow_hc = true,
+	helmet_eldmark_ridgeback = true,
+	helmet_ashby_cs = true,
+	helmet_kordava_k47 = true,
+	helmet_varrow_sf = true,
+	helmet_wrenfold_caiman = true,
+	helmet_calder_railback = true,
+	helmet_varrow_mt = true,
+	helmet_clearholt_warden = true,
+	helmet_eldmark_lb = true,
+	helmet_eldmark_lw = true,
+	helmet_kordava_k28 = true,
+	helmet_kordava_lynx = true,
+	helmet_wrenfold_caiman_bump = true,
+	helmet_varrow_hc_carbon = true,
 } :: { [string]: boolean })
 
 -- (scale, drop) for art of equip slot `slot` on body part `partName`

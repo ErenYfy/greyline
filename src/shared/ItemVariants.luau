@@ -79,10 +79,12 @@ ItemVariants.TINTS = table.freeze({
 	woodland = { 70, 78, 56 },
 	-- Our own camo prints (main colour, for stand-ins): Veldt is the
 	-- multi-tone blotch camo, Mossgrid the green and Ashgrid the grey pixel
-	-- (digital) camo. Never a real camo name.
+	-- (digital) camo, Desert Digital the sand pixel camo. Never a real camo
+	-- name.
 	veldt = { 128, 118, 88 },
 	mossgrid = { 78, 92, 62 },
 	ashgrid = { 132, 136, 128 },
+	desertdigital = { 150, 132, 100 },
 } :: { [string]: { number } })
 
 local T = ItemVariants.TINTS
@@ -94,6 +96,7 @@ ItemVariants.CAMO = table.freeze({
 	Woodland = true,
 	Mossgrid = true,
 	Ashgrid = true,
+	["Desert Digital"] = true,
 } :: { [string]: boolean })
 
 -- Tint for each colour name used by the colourway sets below.
@@ -108,6 +111,7 @@ local BY_NAME: { [string]: { number } } = {
 	Veldt = T.veldt,
 	Mossgrid = T.mossgrid,
 	Ashgrid = T.ashgrid,
+	["Desert Digital"] = T.desertdigital,
 }
 
 -- A colourway of `base` in the named colour: tint and camo follow the name.
