@@ -1,0 +1,32 @@
+{
+  "Head_Seals": {
+    "BaseColor": "textures_pbr/headset_tolvane_bastion_BaseColor.png",
+    "Roughness": "textures_pbr/headset_tolvane_bastion_Roughness.png",
+    "Metalness": "textures_pbr/headset_tolvane_bastion_Metalness.png",
+    "Normal": "textures_pbr/headset_tolvane_bastion_Normal.png"
+  },
+  "Head_Cups": {
+    "BaseColor": "textures_pbr/headset_tolvane_bastion_BaseColor.png",
+    "Roughness": "textures_pbr/headset_tolvane_bastion_Roughness.png",
+    "Metalness": "textures_pbr/headset_tolvane_bastion_Metalness.png",
+    "Normal": "textures_pbr/headset_tolvane_bastion_Normal.png"
+  },
+  "Head_Hardware": {
+    "BaseColor": "textures_pbr/headset_tolvane_bastion_BaseColor.png",
+    "Roughness": "textures_pbr/headset_tolvane_bastion_Roughness.png",
+    "Metalness": "textures_pbr/headset_tolvane_bastion_Metalness.png",
+    "Normal": "textures_pbr/headset_tolvane_bastion_Normal.png"
+  },
+  "Head_Band": {
+    "BaseColor": "textures_pbr/headset_tolvane_bastion_BaseColor.png",
+    "Roughness": "textures_pbr/headset_tolvane_bastion_Roughness.png",
+    "Metalness": "textures_pbr/headset_tolvane_bastion_Metalness.png",
+    "Normal": "textures_pbr/headset_tolvane_bastion_Normal.png"
+  },
+  "Head_Microphone": {
+    "BaseColor": "textures_pbr/headset_tolvane_bastion_BaseColor.png",
+    "Roughness": "textures_pbr/headset_tolvane_bastion_Roughness.png",
+    "Metalness": "textures_pbr/headset_tolvane_bastion_Metalness.png",
+    "Normal": "textures_pbr/headset_tolvane_bastion_Normal.png"
+  }
+}
