@@ -136,7 +136,7 @@ Do the parts in four runs of 7-8 items:
 
 ## 9. Headsets (standalone, `headset` slot): every one its own shape
 
-The main look reference is Black Hawk Rescue Mission 5 (Roblox). There, over-ear comms headsets and ear pro are a big part of the operator look, both worn alone (with a cap or bare head) and under helmets. Build **our own** models from the real-world product types below: clean, factory-new, real colours, no logos. Each one is its own silhouette (no recolours as separate types). They are worn on the `Head`. Mesh names are `Head_Cups`, `Head_Band` and `Head_Mic`. Each must fit **under** a high-cut helmet, so the band rides low or goes behind the head when worn with one. Max size is 1.5 × 0.6 × 0.6 studs and the budget is ≤ 2,500 tris.
+The main look reference is Black Hawk Rescue Mission 5 (Roblox). There, over-ear comms headsets and ear pro are a big part of the operator look, both worn alone (with a cap or bare head) and under helmets. Build **our own** models from the real-world product types below: clean, factory-new, real colours, no logos. Each one is its own silhouette (no recolours as separate types). They are worn on the `Head`. Mesh names are `Head_Cups`, `Head_Band` and `Head_Mic`. Each must fit **under** a high-cut helmet, so the band rides low or goes behind the head when worn with one. Max size is 1.5 × 1.2 × 1.4 studs for the full assembly (cups, band or neckband, mic and cables) and the budget is ≤ 2,500 tris.
 
 - **headset_tap1**: a single radio earpiece on the right ear: a clear acoustic tube down to a small black push-to-talk clip. The smallest one.
 - **headset_shell**: passive ear defenders: big round olive cups and a thick padded headband over the top.
