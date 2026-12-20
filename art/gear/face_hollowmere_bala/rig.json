@@ -1,0 +1,29 @@
+{
+  "item": "face_hollowmere_bala",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Fleece": {
+      "part": "Head",
+      "min": [
+        -0.1880000043201443,
+        -0.16438446661764983,
+        -0.1881173211689364
+      ],
+      "max": [
+        0.1880000043201443,
+        0.18200003379821783,
+        0.1881173211689364
+      ],
+      "tris": 5854
+    }
+  }
+}

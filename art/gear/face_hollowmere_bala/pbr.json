@@ -1,0 +1,8 @@
+{
+  "Head_Fleece": {
+    "BaseColor": "textures_pbr/face_hollowmere_bala_BaseColor.png",
+    "Metalness": "textures_pbr/face_hollowmere_bala_Metalness.png",
+    "Roughness": "textures_pbr/face_hollowmere_bala_Roughness.png",
+    "Normal": "textures_pbr/face_hollowmere_bala_Normal.png"
+  }
+}
