@@ -95,11 +95,14 @@ return {
 				T.truthy(stats ~= nil, `{id} has stats`)
 				local def = Items.getOrError(id)
 				T.eq(def.category, "Weapon", id)
+				local name = string.lower(def.name)
 				for _, word in REAL do
-					T.falsy(
-						string.find(string.lower(def.name), string.lower(word), 1, true),
-						`{id} name has {word}`
-					)
+					local w = string.lower(word)
+					-- Plain words match whole words only ("Val" is not "Valdorno").
+					local hit = if string.match(w, "^%w+$")
+						then string.find(name, `%f[%w]{w}%f[%W]`)
+						else string.find(name, w, 1, true)
+					T.falsy(hit, `{id} name has {word}`)
 				end
 			end
 			T.eq(n, 23, "batch 3 size")

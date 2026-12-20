@@ -632,7 +632,7 @@ end
 -- Factory parts the weapon art leaves out, drawn like any fitted part.
 local factoryNotInArt: { [string]: boolean } = {
 	optic_ridge_6x = true, -- the B-338 model has no scope
-	optic_gale_ring = true, -- the PDW-57 ring sight is drawn as a part
+	optic_gale_ring = true, -- the BX-P57 ring sight is drawn as a part
 }
 WeaponArt.FACTORY_NOT_IN_ART = factoryNotInArt
 

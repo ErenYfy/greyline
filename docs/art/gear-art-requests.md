@@ -183,29 +183,29 @@ Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shie
 
 **helmet_visor: Black HC-4 Shield Helmet** (colour variant of helmet_hc4_shield): same mesh, black #181818 textures.
 
-**helmet_fieldcap: Woodland Boonie Hat** (Hollowmere; product "Boonie Hat"), no armour. **Woodland** (base #464E38). Colour variants on this mesh: helmet_fieldcap_vd Veldt, helmet_fieldcap_tn Tan (section 7.2).
+**helmet_fieldcap: Woodland Boonie Hat** (Cairnfield; product "Boonie Hat"), no armour. **Woodland** (base #464E38). Colour variants on this mesh: helmet_fieldcap_vd Veldt, helmet_fieldcap_tn Tan (section 7.2).
 - Look: boonie hat: soft round crown, wide soft brim all round (about 1.6× the head width), stitched brim rings, a foliage loop band round the crown, chin cord hanging along the cheeks.
 - Meshes: `Head_Shell` (crown + band), `Head_Brim`, `Head_Cord`. 1.5k–2.5k.
 
 **helmet_ventline: Black Tidewater Bump Helmet** (colour variant of helmet_tidewater): same mesh, black #181818 textures.
 
-**helmet_halo_visor: Strake Halo ballistic mask helmet**, class 3, top, back, ears, face, jaw. Blocks eyewear. Colour grey #626462.
+**helmet_halo_visor: Varrow Halo ballistic mask helmet**, class 3, top, back, ears, face, jaw. Blocks eyewear. Colour grey #626462.
 - Look: welder-style ballistic mask helmet: rounded full-cut shell and a **one-piece dark visor** covering the whole face from brow to chin, curving round to the ears, hinge bosses at the temples.
 - Meshes: `Head_Shell`, `Head_Visor` (dark, alpha 0.15, tint #282C28), `Head_Harness`. 4k–6k.
 
-**helmet_steelpot: Grimwald Pot steel helmet**, class 2, top, back, ears. Colour olive #545A3E.
+**helmet_steelpot: Eldmark Pot steel helmet**, class 2, top, back, ears. Colour olive #545A3E.
 - Look: old eastern-army pressed-steel helmet: deep round dome, slight flared skirt down over the ears, rolled edge, three rivets for the liner on each side, leather liner edge just visible, thin chin strap with a simple buckle.
 - Meshes: `Head_Shell`, `Head_Harness`. 2.5k–4k.
 - Finish: brushed-on olive paint, worn to bare grey steel on the rim and top, light surface rust freckles, dents in the normal map.
 
-**helmet_picket: Cairnfield Picket riot helmet with visor**, class 2, top, back, ears, face, jaw. Blocks eyewear. Colour navy #2C3240.
+**helmet_picket: Bastel Picket riot helmet with visor**, class 2, top, back, ears, face, jaw. Blocks eyewear. Colour navy #2C3240.
 - Look: police riot helmet: smooth full-cut shell with a raised brow ridge, **full-face clear visor** down to below the chin, a padded neck curtain at the back (leather-look), visor hinges and locking knobs on the sides.
 - Meshes: `Head_Shell`, `Head_Visor` (alpha 0.2, clear #c8d2d6), `Head_Curtain`. 4k–6k.
 - Finish: glossy-ish navy paint (roughness 0.45), scratches on the shell, white "CAIRNFIELD" stencil on the back.
 
 **helmet_hc1: Tan Ballistic Helmet** (colour variant of helmet_ballistic): same mesh, tan #A08C68 textures.
 
-**helmet_tidewater: Grey Tidewater Bump Helmet** (Lumivane; product "Tidewater Bump Helmet"), class 1, top, back. Grey #626462. Colour variant: helmet_ventline Black.
+**helmet_tidewater: Grey Tidewater Bump Helmet** (Varrow; product "Tidewater Bump Helmet"), class 1, top, back. Grey #626462. Colour variant: helmet_ventline Black.
 - Look: real bump helmet: thin skate-like plastic shell, big vent slots on top and sides, low-profile side rails, simple dial-adjust harness, small front shroud. No armour look: thin edges, light.
 - Meshes: `Head_Shell`, `Head_Rails`, `Head_Harness`. 3k–4.5k.
 
@@ -225,20 +225,20 @@ Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shie
 - Look: the Ridge-6 plus a **mandible jaw guard** bolted to the shell sides, curving round the jaw in front of the mouth, at Y ≈ −0.35…−0.6 studs, 0.08 studs off the face.
 - Meshes: as Ridge-6 plus `Head_Mandible`. 5k–7.5k.
 
-**helmet_anvil: Grimwald Anvil assault helmet with faceplate**, class 6, top, back, ears, face, jaw. Blocks face cover and eyewear. Colour dark #262724, faceplate steel #5A5C58.
+**helmet_anvil: Kordava Anvil assault helmet with faceplate**, class 6, top, back, ears, face, jaw. Blocks face cover and eyewear. Colour dark #262724, faceplate steel #5A5C58.
 - Look: heavy eastern assault helmet: thick steel/titanium dome with ear armour, a **bolted armoured faceplate** covering the whole face with a narrow horizontal vision slot (eye line, Y ≈ +0.12…+0.24 studs), a jaw guard below it, big hinge bolts, a padded neck curtain.
 - Meshes: `Head_Shell`, `Head_Faceplate` (faceplate + jaw), `Head_Curtain`. 6k–8k.
 - Finish: dark paint on the dome; faceplate raw painted steel with heavy wear to bright metal on the edges, impact marks, soot around the slot.
 
-**helmet_pasgt: Woodland K-85 Kevlar Helmet** (Cairnfield; product "K-85 Kevlar Helmet"), class 3, top, back, ears. Woodland cover (base #464E38). Colour variants on this mesh: helmet_pasgt_od Olive (section 7.2).
+**helmet_pasgt: Woodland K-85 Kevlar Helmet** (Eldmark; product "K-85 Kevlar Helmet"), class 3, top, back, ears. Woodland cover (base #464E38). Colour variants on this mesh: helmet_pasgt_od Olive (section 7.2).
 - Look: PASGT-style kevlar helmet: deep shell with a **brim lip at the front**, comes down over the ears and low over the nape, fabric camo cover with an elastic band, two-point chin strap.
 - Meshes: `Head_Cover` (shell + cover), `Head_Band`, `Head_Harness`. 3k–5k.
 
-**helmet_sphere: Olive Orb-4 Steel Helmet** (Grimwald; product "Orb-4 Steel Helmet"), class 4, top, back, ears. Olive #545A3E; black later as a colour variant.
+**helmet_sphere: Olive Orb-4 Steel Helmet** (Kordava; product "Orb-4 Steel Helmet"), class 4, top, back, ears. Olive #545A3E; black later as a colour variant.
 - Look: deep round steel sphere helmet: almost spherical dome sitting low over the ears and nape, thick rolled edge, bolted liner points, leather chin strap. Heavy and plain, no rails.
 - Meshes: `Head_Shell`, `Head_Harness`. 2.5k–4k.
 
-**helmet_beanie: Black Knit Watch Cap** (Hollowmere; product "Knit Watch Cap"), no armour. Black #181818. Colour variants on this mesh: helmet_beanie_od Olive, helmet_beanie_cy Coyote (section 7.2).
+**helmet_beanie: Black Knit Watch Cap** (Cairnfield; product "Knit Watch Cap"), no armour. Black #181818. Colour variants on this mesh: helmet_beanie_od Olive, helmet_beanie_cy Coyote (section 7.2).
 - Look: knit watch cap with a folded cuff, rib-knit texture in the normal map, sits close to the head (inner 0.02 studs off).
 - Meshes: `Head_Shell`. 0.8k–1.5k.
 
@@ -254,11 +254,11 @@ Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shie
 
 **helmet_beret_tn: Tan Service Beret** (colour variant of helmet_beret): same mesh, tan #A08C68 textures.
 
-**helmet_patrolcap: Veldt Patrol Cap** (Eldmark; product "Patrol Cap"), no armour. Veldt camo, base #807658.
+**helmet_patrolcap: Veldt Patrol Cap** (Cairnfield; product "Patrol Cap"), no armour. Veldt camo, base #807658.
 - Look: field patrol cap: tall crown with a **flat top** and slightly tapered sides, stitched seam round the top edge, short stiff brim angled a little down at the front, a hook-and-loop name patch on the back. Crown 0.15–0.2 studs above the head top. Our own **Veldt** multi-tone camo (sand-tan base, olive and brown soft blotches, thin dark-brown twigs); not a real pattern.
 - Meshes: `Head_Shell`, `Head_Brim`. 1k–2k.
 
-**helmet_cap_back: Black Backwards Ball Cap** (Hollowmere; product "Backwards Ball Cap"), no armour. Black #181818.
+**helmet_cap_back: Black Backwards Ball Cap** (Cairnfield; product "Backwards Ball Cap"), no armour. Black #181818.
 - Look: soft cotton six-panel ball cap **worn backwards**: curved brim over the nape (pointing back, slightly down), the adjustable strap and its gap on the forehead above the brows, button on top, stitched eyelets. Soft (no hard insert), so slimmer than the bump cap.
 - Meshes: `Head_Shell` (crown + strap), `Head_Brim`. 1k–2k.
 
@@ -298,47 +298,47 @@ Common: armor layer from table 1.3 (inner face 0.09 studs off the torso box). **
 - Look: heavy carrier with thick plates, padded collar ring round the neck, **shoulder guards** (articulated pads on both upper arms), groin protector flap, side plates, drag handle.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar` (collar + shoulder straps), `LeftUpperArm_Guard`, `RightUpperArm_Guard`, `LowerTorso_Flap`. 9k–12k.
 
-**armor_undercover: Black Undercover Vest** (Hollowmere; product "Undercover Vest"), class 1, thorax front/back. Black #181818. Colour variants on this mesh: armor_undercover_tn Tan (section 7.2).
+**armor_undercover: Black Undercover Vest** (Bastel; product "Undercover Vest"), class 1, thorax front/back. Black #181818. Colour variants on this mesh: armor_undercover_tn Tan (section 7.2).
 - Look: thin V-neck concealable soft vest worn tight: smooth stretch fabric panels, wide elastic side straps, slim shoulder straps, no pouches, almost no bulk (0.09–0.12 studs).
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`. 3k–5k.
 
-**armor_beat2: Strake Beat-2 flak jacket**, class 2, thorax front/back/side, stomach front/back. Navy #2C3240. Shape: thick quilted full-coverage flak vest, stand-up collar, zip front, big bottom pockets.
+**armor_beat2: Bastel Beat-2 flak jacket**, class 2, thorax front/back/side, stomach front/back. Navy #2C3240. Shape: thick quilted full-coverage flak vest, stand-up collar, zip front, big bottom pockets.
 - Look: police patrol vest: soft panels front and back with wrap-around sides, a POLICE-style back panel left **blank** (plain light-grey label rectangle, no text), radio loop and mic tab on the chest, pen slots, long front reaching the belt line.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 5k–7k.
 
-**armor_featherline: Tan Featherline Plate Vest** (Lumivane; product "Featherline Plate Vest"), class 4, thorax front/back only. Tan #A08C68. Colour variants on this mesh: armor_featherline_bk Black (section 7.2).
+**armor_featherline: Tan Featherline Plate Vest** (Wrenfold; product "Featherline Plate Vest"), class 4, thorax front/back only. Tan #A08C68. Colour variants on this mesh: armor_featherline_bk Black (section 7.2).
 - Look: minimalist light plate vest: thin swimmer-cut front and back plates on skeletonised laser-cut side straps and thin shoulder straps, no stomach panel, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`. 5k–7k.
 
-**armor_flak9: Olive Flak-9 Vest** (Grimwald; product "Flak-9 Vest"), class 2, thorax front/back/side, stomach front/back. Olive #545A3E. Colour variants on this mesh: armor_flak9_wl Woodland, armor_flak9_mg Mossgrid, armor_flak9_ag Ashgrid (section 7.2).
+**armor_flak9: Olive Flak-9 Vest** (Bastel; product "Flak-9 Vest"), class 2, thorax front/back/side, stomach front/back. Olive #545A3E. Colour variants on this mesh: armor_flak9_wl Woodland, armor_flak9_mg Mossgrid, armor_flak9_ag Ashgrid (section 7.2).
 - Look: quilted soft flak vest: horizontal stitched channels front and back, full wrap-around sides, a **raised padded collar**, front closure with snaps, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar`, `LowerTorso_Flap`. 6k–8k.
 
-**armor_gatekeeper: Grey Gatekeeper Wrap Vest** (Cairnfield; product "Gatekeeper Wrap Vest"), class 3, thorax and stomach all round. Grey #626462. Colour variants on this mesh: armor_gatekeeper_ag Ashgrid, armor_gatekeeper_bk Black (section 7.2).
+**armor_gatekeeper: Grey Gatekeeper Wrap Vest** (Bastel; product "Gatekeeper Wrap Vest"), class 3, thorax and stomach all round. Grey #626462. Colour variants on this mesh: armor_gatekeeper_ag Ashgrid, armor_gatekeeper_bk Black (section 7.2).
 - Look: smooth wraparound soft armour: thick front and back panels, wrap-around side panels, a belt-line **skirt** round the front, back and sides, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap` (front, back and sides as one belt-line skirt). 6k–8k.
 
-**armor_slab: Tolvane Slab single-plate vest**, class 4, thorax front only. Dark #262724.
+**armor_slab: Bastel Slab single-plate vest**, class 4, thorax front only. Dark #262724.
 - Look: one thick front plate in a plate bag hung on simple shoulder straps and a thin back strap (no back plate). Clearly front-only.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`. 3k–5k.
 
-**armor_pi4: Ranger Green PI-4 Patrol Vest** (Varrow; product "PI-4 Patrol Vest"), class 4, thorax and stomach front/back. Ranger green #60644A. Shape: soft outer vest with front/back pocket panels, a radio pouch and a fictional "PATROL" ID panel. Colour variants on this mesh: armor_pi4_bk Black, armor_pi4_mg Mossgrid (section 7.2).
+**armor_pi4: Ranger Green PI-4 Patrol Vest** (Bastel; product "PI-4 Patrol Vest"), class 4, thorax and stomach front/back. Ranger green #60644A. Shape: soft outer vest with front/back pocket panels, a radio pouch and a fictional "PATROL" ID panel. Colour variants on this mesh: armor_pi4_bk Black, armor_pi4_mg Mossgrid (section 7.2).
 - Look: standard plate carrier: front and back plate bags, elastic cummerbund, padded shoulders, a stomach soft-armour extension under the front plate, drag handle.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`, `LowerTorso_Flap`. 7k–9k.
 
-**armor_kiln: Sand Kiln Ceramic Vest** (Ostrin), class 5, thorax front/back, stomach front. Sand #968464.
+**armor_kiln: Sand Kiln Ceramic Vest** (Bastel), class 5, thorax front/back, stomach front. Sand #968464.
 - Look: heavy ceramic-plate vest: visibly deep front/back plate bags, wide **padded shoulders**, stomach panel in front, heavy-duty buckles, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 7k–10k.
 
-**armor_pi5s: Varrow PI-5S plate vest with side plates**, class 5, thorax and stomach all round. Coyote #766248.
+**armor_pi5s: Bastel PI-5S plate vest with side plates**, class 5, thorax and stomach all round. Coyote #766248.
 - Look: PI-4 family but thicker, with **side plate pockets** in a thick cummerbund, a stomach and lower-back panel, padded shoulders.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`, `LowerTorso_Flap`. 8k–11k.
 
-**armor_rampart: Grimwald Rampart heavy assault armor**, class 6, thorax and stomach all round. **Woodland** (base #464E38).
+**armor_rampart: Bastel Rampart heavy assault armor**, class 6, thorax and stomach all round. **Woodland** (base #464E38).
 - Look: heavy eastern assault armour: thick front/back plates, high padded **collar**, wrap-around sides, long stomach and **groin flap**, thick padded shoulder straps, all in woodland print.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar`, `UpperTorso_Cummerbund`, `LowerTorso_Flap`. 10k–13k.
 
-**armor_citadel: Eldmark Citadel heavy armor with shoulder guards**, class 6, thorax, stomach, both arms. Dark #262724.
+**armor_citadel: Bastel Citadel heavy armor with shoulder guards**, class 6, thorax, stomach, both arms. Dark #262724.
 - Look: the heaviest suit: very thick plates, collar, groin flap, and **large articulated shoulder guards** down the upper arms (2–3 overlapping plates per side). Bulkiest silhouette in the game.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar`, `LowerTorso_Flap`, `LeftUpperArm_Guard`, `RightUpperArm_Guard`. 11k–14k.
 - Shoulder guards: wrap the UpperArm box from Y = +0.6 down to about −0.1 studs (arm centre), 0.12–0.2 studs off the arm, outer side only bulging.
@@ -379,39 +379,39 @@ Common: worn **over** body armor; modelled over the bare uniform with the inner 
 - Look: classic chest rig: a chest panel with four rifle-magazine pouches in a row plus a row of small utility pouches above, H-harness over the shoulders, belt at the bottom with a dump pouch.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`, `LowerTorso_Belt`. 6k–8k.
 
-**rig_bandolier: Strake Crossdraw bandolier**, grid 3×1. Coyote #766248.
+**rig_bandolier: Oakhurne Crossdraw bandolier**, grid 3×1. Coyote #766248.
 - Look: a canvas cartridge bandolier worn diagonally from the left shoulder to the right hip, a row of 5–6 small snap pockets along it, a second thinner strap the other way on the back.
 - Meshes: `UpperTorso_Front` (front run of the strap + pockets), `UpperTorso_Back`. 3k–5k.
 
-**rig_beltline: Hollowmere Beltline battle belt**, grid 5×1. Ranger green #60644A.
+**rig_beltline: Oakhurne Beltline battle belt**, grid 5×1. Ranger green #60644A.
 - Look: padded battle belt with a cobra-style buckle, four pouches round the front (two rifle mag, two pistol mag), a dump pouch at the back, an IFAK pouch on the right side-back, no chest piece.
 - Meshes: `LowerTorso_Belt` (all of it). 4k–6k.
 
-**rig_minnow: Black Minnow Placard** (Varrow; product "Minnow Placard"), grid 3×1. Black #181818. Colour variants on this mesh: rig_minnow_cy Coyote, rig_minnow_rg Ranger Green (section 7.2).
+**rig_minnow: Black Minnow Placard** (Oakhurne; product "Minnow Placard"), grid 3×1. Black #181818. Colour variants on this mesh: rig_minnow_cy Coyote, rig_minnow_rg Ranger Green (section 7.2).
 - Look: micro placard: a small slim panel with three magazine pouches in a row, slim X-harness on the back.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`. 4k–5.5k.
 
-**rig_fieldman: Woodland Fieldman Chest Rig** (Grimwald; product "Fieldman Chest Rig"), grid 5×2. **Woodland** (base #464E38). Colour variants on this mesh: rig_fieldman_od Olive, rig_fieldman_bk Black (section 7.2).
+**rig_fieldman: Woodland Fieldman Chest Rig** (Oakhurne; product "Fieldman Chest Rig"), grid 5×2. **Woodland** (base #464E38). Colour variants on this mesh: rig_fieldman_od Olive, rig_fieldman_bk Black (section 7.2).
 - Look: large full-front canvas chest rig: **two rows** of flapped pouches covering the whole front (five tall mags low, five utility high), a belt, a simple cross harness.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`, `LowerTorso_Belt`. 5k–7k.
 
-**rig_recce: Tan Recce Chest Rig** (Lumivane; product "Recce Chest Rig"), grid 6×1. Tan #A08C68. Colour variants on this mesh: rig_recce_bk Black, rig_recce_vd Veldt (section 7.2).
+**rig_recce: Tan Recce Chest Rig** (Oakhurne; product "Recce Chest Rig"), grid 6×1. Tan #A08C68. Colour variants on this mesh: rig_recce_bk Black, rig_recce_vd Veldt (section 7.2).
 - Look: wide low recon rig: one low row of four mag pouches across the chest plus a **side wing** pocket at each end, an X-harness.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`. 5k–7k.
 
-**rig_split6: Ranger Green Split-6 Chest Rig** (Tolvane; product "Split-6 Chest Rig"), grid 6×2. Ranger green #60644A. Colour variants on this mesh: rig_split6_bk Black, rig_split6_cy Coyote, rig_split6_vd Veldt (section 7.2).
+**rig_split6: Ranger Green Split-6 Chest Rig** (Oakhurne; product "Split-6 Chest Rig"), grid 6×2. Ranger green #60644A. Colour variants on this mesh: rig_split6_bk Black, rig_split6_cy Coyote, rig_split6_vd Veldt (section 7.2).
 - Look: split-front chest rig: two halves zipping in the middle, six pouches in a 6×2 layout (three columns per half, two rows), an H-harness, a belt.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`, `LowerTorso_Belt`. 6k–8k.
 
-**rig_brigand: Ostrin Brigand assault chest rig**, grid 5×3. Olive #545A3E.
+**rig_brigand: Oakhurne Brigand assault chest rig**, grid 5×3. Olive #545A3E.
 - Look: large assault rig: two rows of pouches (four mags low, four utility high), a radio pouch, a canteen on the back of the belt, padded harness.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back` (canteen pocket / hydration), `UpperTorso_Harness`, `LowerTorso_Belt`. 7k–9k.
 
-**rig_haul4: Coyote Haul-4 Chest Rig** (Cairnfield; product "Haul-4 Chest Rig"), grid 4×4. Coyote #766248. Colour variants on this mesh: rig_haul4_bk Black (section 7.2).
+**rig_haul4: Coyote Haul-4 Chest Rig** (Oakhurne; product "Haul-4 Chest Rig"), grid 4×4. Coyote #766248. Colour variants on this mesh: rig_haul4_bk Black (section 7.2).
 - Look: heavy load chest rig: two rows of four large pouches, a back panel with a hydration pocket, a padded belt with side pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Belt`. 7k–9k.
 
-**rig_packmule: Eldmark Packmule load rig**, grid 6×3. Grey #626462.
+**rig_packmule: Oakhurne Packmule load rig**, grid 6×3. Grey #626462.
 - Look: the biggest rig: chest panel with two rows of six pouches, a large back pack panel (flat assault pouch) on the back, padded yoke, belt with side pouches. Clearly the most loaded rig.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Belt`. 8k–9k.
 
@@ -445,39 +445,39 @@ Common: worn **over** body armor; modelled over the bare uniform with the inner 
 
 Common: a plate carrier **with pouches** (unlike the slick Armor items): plate bags at the class depth (table 1.6) with the pouch row on top of the front plate. Front plate + pouches = `UpperTorso_Front`. All the class/coverage rules of section 3 apply.
 
-**carrier_patrolman: Strake Patrolman load-bearing vest**, class 2, thorax and stomach front/back. Navy #2C3240. Shape: soft vest with two big cargo pockets and a radio on the shoulder (no high-vis).
+**carrier_patrolman: Wrenfold Patrolman load-bearing vest**, class 2, thorax and stomach front/back. Navy #2C3240. Shape: soft vest with two big cargo pockets and a radio on the shoulder (no high-vis).
 - Look: police load-bearing vest: soft armour panels, radio pouch, two pistol-mag and two rifle-mag pouches, cuff pouch, a stomach extension, blank back-panel label.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 8k–10k.
 
-**carrier_lpv2: Tan LPV-2 Plate Carrier** (Varrow; product "LPV-2 Plate Carrier"), class 3, thorax front/back. Tan #A08C68. Shape: low-profile carrier, smooth front with a kangaroo pouch, no external mags. Colour variants on this mesh: carrier_lpv2_bk Black, carrier_lpv2_rg Ranger Green, carrier_lpv2_vd Veldt (section 7.2).
+**carrier_lpv2: Tan LPV-2 Plate Carrier** (Wrenfold; product "LPV-2 Plate Carrier"), class 3, thorax front/back. Tan #A08C68. Shape: low-profile carrier, smooth front with a kangaroo pouch, no external mags. Colour variants on this mesh: carrier_lpv2_bk Black, carrier_lpv2_rg Ranger Green, carrier_lpv2_vd Veldt (section 7.2).
 - Look: light plate carrier: thin plates, three-mag pouch row on the front, slim elastic cummerbund, thin shoulder straps.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`. 8k–10k.
 
-**carrier_drift3: Grey Drift-3 Plate Carrier** (Lumivane; product "Drift-3 Plate Carrier"), class 3, thorax front/back/side. Grey #626462. Shape: asymmetric: radio pouch high left, dump pouch low right, medical pouch centre, hydration back panel. Colour variants on this mesh: carrier_drift3_bk Black, carrier_drift3_cy Coyote (section 7.2).
+**carrier_drift3: Grey Drift-3 Plate Carrier** (Wrenfold; product "Drift-3 Plate Carrier"), class 3, thorax front/back/side. Grey #626462. Shape: asymmetric: radio pouch high left, dump pouch low right, medical pouch centre, hydration back panel. Colour variants on this mesh: carrier_drift3_bk Black, carrier_drift3_cy Coyote (section 7.2).
 - Look: chest rig with a thin plate panel inside: five-mag row, side armour in the cummerbund, admin pouch on top.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`. 8k–11k.
 
-**carrier_lowline4: Black Lowline-4 Plate Harness** (Tolvane; product "Lowline-4 Plate Harness"), class 4, thorax front only. Black #181818. Shape: single front plate on an H-harness, no back plate. Colour variants on this mesh: carrier_lowline4_cy Coyote (section 7.2).
+**carrier_lowline4: Black Lowline-4 Plate Harness** (Wrenfold; product "Lowline-4 Plate Harness"), class 4, thorax front only. Black #181818. Shape: single front plate on an H-harness, no back plate. Colour variants on this mesh: carrier_lowline4_cy Coyote (section 7.2).
 - Look: low-vis slick plate carrier: plates only, **no pouches** except a flat kangaroo pocket inside the front plate bag and a small admin flap. Clean, minimal.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`. 7k–9k.
 
-**carrier_rook: Black Rook Plate Carrier** (Hollowmere; product "Rook Plate Carrier"), class 4, thorax and stomach front/back. Dark #262724. Shape: plate carrier with a 6-mag front flap. Colour variants on this mesh: carrier_rook_cy Coyote, carrier_rook_rg Ranger Green, carrier_rook_vd Veldt (section 7.2).
+**carrier_rook: Black Rook Plate Carrier** (Wrenfold; product "Rook Plate Carrier"), class 4, thorax and stomach front/back. Dark #262724. Shape: plate carrier with a 6-mag front flap. Colour variants on this mesh: carrier_rook_cy Coyote, carrier_rook_rg Ranger Green, carrier_rook_vd Veldt (section 7.2).
 - Look: plate carrier with a stomach panel, six-mag row (two rows of three, short), radio pouch on the left shoulder, drag handle.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 9k–12k.
 
-**carrier_phalanx: Olive Phalanx Plate Carrier** (Ostrin; product "Phalanx Plate Carrier"), class 4, thorax front/back/side, stomach front. Olive #545A3E. Shape: tall plates + side plates + lower kidney flaps; smooth front plate bag, hydration tube over the shoulder. Colour variants on this mesh: carrier_phalanx_bk Black, carrier_phalanx_cy Coyote (section 7.2).
+**carrier_phalanx: Olive Phalanx Plate Carrier** (Wrenfold; product "Phalanx Plate Carrier"), class 4, thorax front/back/side, stomach front. Olive #545A3E. Shape: tall plates + side plates + lower kidney flaps; smooth front plate bag, hydration tube over the shoulder. Colour variants on this mesh: carrier_phalanx_bk Black, carrier_phalanx_cy Coyote (section 7.2).
 - Look: full plate carrier with two rows of pouches (three mags low, three utility high), side plate pockets, stomach flap.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`, `LowerTorso_Flap`. 10k–12k.
 
-**carrier_trench5: Woodland Trench-5 Split Carrier** (Cairnfield; product "Trench-5 Split Carrier"), class 5, thorax front/back, stomach front. **Woodland** (base #464E38). Shape: carrier with an integrated split-front chest rig (zip seam down the middle, mags in two columns). Colour variants on this mesh: carrier_trench5_vd Veldt, carrier_trench5_rg Ranger Green (section 7.2).
+**carrier_trench5: Woodland Trench-5 Split Carrier** (Wrenfold; product "Trench-5 Split Carrier"), class 5, thorax front/back, stomach front. **Woodland** (base #464E38). Shape: carrier with an integrated split-front chest rig (zip seam down the middle, mags in two columns). Colour variants on this mesh: carrier_trench5_vd Veldt, carrier_trench5_rg Ranger Green (section 7.2).
 - Look: eastern-style heavy carrier in woodland print: thick plates, four flap-top mag pouches, stomach panel, a grenade pouch pair, padded shoulders.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 10k–12k.
 
-**carrier_breacher: Black Breacher Assault Carrier** (Grimwald; product "Breacher Assault Carrier"), class 5, thorax front/back/side, stomach front/back. Dark #262724. Shape: big front admin/breaching pouch, side plates, groin flap. Colour variants on this mesh: carrier_breacher_cy Coyote, carrier_breacher_vd Veldt (section 7.2).
+**carrier_breacher: Black Breacher Assault Carrier** (Wrenfold; product "Breacher Assault Carrier"), class 5, thorax front/back/side, stomach front/back. Dark #262724. Shape: big front admin/breaching pouch, side plates, groin flap. Colour variants on this mesh: carrier_breacher_cy Coyote, carrier_breacher_vd Veldt (section 7.2).
 - Look: assault carrier: thick plates, two rows of pouches, a breaching-tool loop and small pry bar sheath on the back, side plates, stomach flap, groin-free.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`, `LowerTorso_Flap`. 11k–13k.
 
-**carrier_hold6: Ranger Green Hold-6 Wrap Vest** (Eldmark; product "Hold-6 Wrap Vest"), class 6, thorax and stomach all round. Ranger green #60644A. Shape: full-coverage wraparound armour vest with collar and lower-back skirt (not a pouch panel). Colour variants on this mesh: carrier_hold6_bk Black (section 7.2).
+**carrier_hold6: Ranger Green Hold-6 Wrap Vest** (Wrenfold; product "Hold-6 Wrap Vest"), class 6, thorax and stomach all round. Ranger green #60644A. Shape: full-coverage wraparound armour vest with collar and lower-back skirt (not a pouch panel). Colour variants on this mesh: carrier_hold6_bk Black (section 7.2).
 - Look: heaviest carrier: very thick plates, padded collar, **shoulder guards**, groin flap, two rows of pouches, side plates.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar`, `LeftUpperArm_Guard`, `RightUpperArm_Guard`, `LowerTorso_Flap`. 12k–14k.
 
@@ -525,19 +525,19 @@ Five backpack types from the BRM5 pack shots (`design/references/brm5/backpacks/
 - Look: slim daypack: one flat zip-round main compartment, a small zipped front pocket in the lower half, thin side compression straps, slim padded shoulder straps with a sternum strap, grab handle. Depth ≤ 0.35 studs.
 - Meshes: `UpperTorso_Back`, `UpperTorso_Harness`. 4k–6k.
 
-**pack_medic: Coyote Medic Assault Bag** (Cairnfield; product "Medic Assault Bag"), type 2, grid 5×4. Coyote #766248. Colour variants on this mesh: pack_medic_bk Black, pack_medic_vd Veldt (section 7.2).
+**pack_medic: Coyote Medic Assault Bag** (Fellwright; product "Medic Assault Bag"), type 2, grid 5×4. Coyote #766248. Colour variants on this mesh: pack_medic_bk Black, pack_medic_vd Veldt (section 7.2).
 - Look: square medical bag: zip-round clamshell opening, MOLLE webbing rows across the face and sides, a blank square ID patch panel (no red cross, no text), two grab handles. Depth ≈ 0.4 studs.
 - Meshes: `UpperTorso_Back`, `UpperTorso_Harness`. 5k–7k.
 
-**pack_patrol: Black Patrol Pack** (Tolvane; product "Patrol Pack"), type 4 three-day patrol pack, grid 5×5. Black #181818. Colour variants on this mesh: pack_patrol_cy Coyote, pack_patrol_rg Ranger Green (section 7.2).
+**pack_patrol: Black Patrol Pack** (Fellwright; product "Patrol Pack"), type 4 three-day patrol pack, grid 5×5. Black #181818. Colour variants on this mesh: pack_patrol_cy Coyote, pack_patrol_rg Ranger Green (section 7.2).
 - Look: tall rounded pack: main bag with a curved zip, **two stacked front pockets**, side compression straps, padded straps. Depth ≈ 0.45 studs.
 - Meshes: `UpperTorso_Back`, `UpperTorso_Harness`. 5k–8k.
 
-**pack_assault: Coyote Three-Day Assault Pack** (Varrow; product "Three-Day Assault Pack"), type 3, grid 5×6. Coyote #766248. Colour variants on this mesh: pack_assault_bk Black, pack_assault_rg Ranger Green, pack_assault_vd Veldt (section 7.2).
+**pack_assault: Coyote Three-Day Assault Pack** (Fellwright; product "Three-Day Assault Pack"), type 3, grid 5×6. Coyote #766248. Colour variants on this mesh: pack_assault_bk Black, pack_assault_rg Ranger Green, pack_assault_vd Veldt (section 7.2).
 - Look: boxy three-day assault pack: full MOLLE face and sides, an admin pocket at the top, side compression straps, hydration port. Depth ≈ 0.5 studs.
 - Meshes: `UpperTorso_Back`, `UpperTorso_Harness`. 6k–8k.
 
-**pack_ruck: Black Field Rucksack** (Grimwald; product "Field Rucksack"), type 5, grid 6×7. Black #181818. Colour variants on this mesh: pack_ruck_od Olive, pack_ruck_wl Woodland (section 7.2).
+**pack_ruck: Black Field Rucksack** (Fellwright; product "Field Rucksack"), type 5, grid 6×7. Black #181818. Colour variants on this mesh: pack_ruck_od Olive, pack_ruck_wl Woodland (section 7.2).
 - Look: the big rucksack: tall main bag with a drawstring collar under a **top lid** with a buckle, **two large side pouches**, a front pocket, heavy padded straps. The biggest pack; still within X ±0.95 studs so the arms don't clip. Depth ≈ 0.55 studs.
 - Meshes: `UpperTorso_Back`, `UpperTorso_Harness`. 7k–9k.
 
@@ -576,7 +576,7 @@ Five backpack types from the BRM5 pack shots (`design/references/brm5/backpacks/
 - Look: a single in-ear earpiece in the left ear with a clear coiled acoustic tube running down behind the ear to the collar. Coil ends on the Head (Y ≥ −0.6).
 - Meshes: `Head_Earpiece` (earpiece + tube). 400–800.
 
-**headset_shell: Tolvane Shell passive ear defenders**. Olive #545A3E.
+**headset_shell: Quillmere Shell passive ear defenders**. Olive #545A3E.
 - Look: chunky passive ear muffs: large oval cups, thin steel-wire headband over the top, foam cushions.
 - Meshes: `Head_Cups`, `Head_Band`. 1.5k–2.5k.
 
@@ -584,7 +584,7 @@ Five backpack types from the BRM5 pack shots (`design/references/brm5/backpacks/
 - Look: slim electronic hearing protection: low-profile cups with a small battery bulge and two knobs, short stubby antenna-free, nape band.
 - Meshes: `Head_Cups`, `Head_Band`. 1.5k–2.5k.
 
-**headset_relay: Tolvane Relay comms headset**. Black #181818. (Operator presets show this look by default: high priority.)
+**headset_relay: Quillmere Relay comms headset**. Black #181818. (Operator presets show this look by default: high priority.)
 - Look: tactical comms headset: large cups with a cable down the left side, nape band, boom mic on the left, volume knobs.
 - Meshes: `Head_Cups`, `Head_Band`, `Head_Mic`. 2k–3k.
 
@@ -592,28 +592,28 @@ Five backpack types from the BRM5 pack shots (`design/references/brm5/backpacks/
 - Look: like the Relay with squarer cups and a fabric-covered nape band, tan.
 - Meshes: `Head_Cups`, `Head_Band`, `Head_Mic`. 2k–3k.
 
-**headset_ridgeline: Strake Ridgeline amplified headset**. Ranger green #60644A.
+**headset_ridgeline: Quillmere Ridgeline amplified headset**. Ranger green #60644A.
 - Look: amplified headset with ribbed cups, short stub antenna on the right cup, boom mic, nape band.
 - Meshes: `Head_Cups`, `Head_Band`, `Head_Mic`. 2k–3k.
 
 ### 6.2 Face covers (12), on `Head` (+ `UpperTorso_Neck`)
 Common: cloth hugs the head box snugly (0.02–0.04 studs off; shemagh folds up to 0.12), with real fabric folds; openings shaped to the blocky face so the classic face's eyes stay visible (eye line at Y ≈ +0.05…+0.3 studs on the front face). The part that drapes onto the collar is a separate `UpperTorso_Neck` mesh (sits on top of the torso around the neck hole, inside X ±0.4). Must fit under helmets, headsets and eyewear. One mesh per type; other colours of a type are colour variants (same mesh, own textures or a tint). Full brief: gear-modular-requests.md section 12.
 
-**face_balaclava_od: Olive Open-Face Balaclava** (Hollowmere). Olive #545A3E. Base of the open-face colourways.
+**face_balaclava_od: Olive Open-Face Balaclava** (Cairnfield). Olive #545A3E. Base of the open-face colourways.
 - Look: knit balaclava over crown, sides, back of the head and under the chin, with one large open face from the brows to just under the mouth (face opening X ±0.42, Y +0.27…−0.45 studs), a rolled ribbed edge round the opening, the neck skirt tucked onto the collar.
 - Meshes: `Head_Mask`, `UpperTorso_Neck`. 1k–2.5k.
 - Finish: fine knit pattern in the normal map, pilling, faded at the forehead.
 
-**face_balaclava_bk: Black Open-Face Balaclava** (Hollowmere). Black #181818. Colour variant of face_balaclava_od (same mesh, black dye). (Preset default.)
+**face_balaclava_bk: Black Open-Face Balaclava** (Cairnfield). Black #181818. Colour variant of face_balaclava_od (same mesh, black dye). (Preset default.)
 
-**face_balaclava_tn: Tan Open-Face Balaclava** (Hollowmere). Tan #A08C68. Colour variant of face_balaclava_od (same mesh, tan dye).
+**face_balaclava_tn: Tan Open-Face Balaclava** (Cairnfield). Tan #A08C68. Colour variant of face_balaclava_od (same mesh, tan dye).
 
-**face_balaclava_slot: Black Eye-Slot Balaclava** (Hollowmere). Black #181818.
+**face_balaclava_slot: Black Eye-Slot Balaclava** (Cairnfield). Black #181818.
 - Look: knit balaclava covering the whole head and face except one narrow horizontal slot across both eyes (X ±0.43, Y +0.03…+0.24 studs), a slightly thicker nose/mouth panel, flat seam over the crown, neck skirt on the collar.
 - Meshes: `Head_Mask`, `UpperTorso_Neck`. 1k–2.5k.
 - Finish: fine knit, damp-dark at the mouth, stitched edge round the slot.
 
-**face_skimask: Black Three-Hole Ski Mask** (Eldmark). Black #181818.
+**face_skimask: Black Three-Hole Ski Mask** (Cairnfield). Black #181818.
 - Look: knit ski mask over the whole head with two separate oval eye holes (each about 0.25 × 0.24 studs, centres X ±0.23, Y ≈ +0.13) and a mouth hole (about 0.36 × 0.19 studs, centre Y ≈ −0.28), ribbed edges round every hole, a short rolled hem at the neck.
 - Meshes: `Head_Mask`, `UpperTorso_Neck`. 1k–2.5k.
 - Finish: coarser knit than the balaclavas, slight fuzz on the edges.
@@ -631,11 +631,11 @@ Common: cloth hugs the head box snugly (0.02–0.04 studs off; shemagh folds up 
 
 **face_shemagh_od: Olive Shemagh** (Cairnfield). Olive #545A3E with black weave. Colour variant of face_shemagh_sd (same mesh).
 
-**face_halfmask: Hollowmere Rook half-mask**. Dark #262724, filter black.
+**face_halfmask: Cairnfield Rook half-mask**. Dark #262724, filter black.
 - Look: neoprene half-face mask over nose and mouth with a moulded vent/filter disc at the mouth, elastic straps round the back of the head.
 - Meshes: `Head_Mask`. 1k–2k.
 
-**face_visage: Grimwald Visage steel face mask**, class 2, face and jaw. Steel #5A5C58.
+**face_visage: Bastel Visage steel face mask**, class 2, face and jaw. Steel #5A5C58.
 - Look: pressed steel face mask: smooth curved plate covering the face, eye slot, breathing holes at the mouth, riveted leather straps round the head. Menacing, old-school.
 - Meshes: `Head_Mask` (plate + straps). 2k–3.5k.
 - Finish: dull painted steel worn to bright metal on the edges, rust in the holes, scratches.
@@ -648,29 +648,29 @@ Common: cloth hugs the head box snugly (0.02–0.04 studs off; shemagh folds up 
 ### 6.3 Eyewear (6), on `Head`
 Common: lenses just in front of the face (front face is at Z = −0.6 studs; lenses at Z −0.62…−0.70), eye line centred at Y ≈ +0.15 studs, frame temples run back along the head sides to the ears (X ±0.62). Goggle straps wrap the head at 0.02–0.05 studs (under helmets).
 
-**eyes_rimline: Lumivane Rimline framed shooting glasses**. Full dark-brown acetate rectangular frame, clear lenses (see gear-modular-requests.md section 11).
+**eyes_rimline: Halcyne Rimline framed shooting glasses**. Full dark-brown acetate rectangular frame, clear lenses (see gear-modular-requests.md section 11).
 
-**eyes_clearline: Lumivane Clearline shooting glasses**. Clear lens #C8D2D6 (alpha 0.25), black frame.
+**eyes_clearline: Halcyne Clearline shooting glasses**. Clear lens #C8D2D6 (alpha 0.25), black frame.
 - Look: wrap-around clear shooting glasses, single shield lens, thin rubber-tipped arms.
 - Meshes: `Head_Frame`, `Head_Lens`. 600–1.2k.
 
-**eyes_pilot: Lumivane Pilot sunglasses**. Gold frame #B0965C, smoke lenses #282C28 (alpha 0.75).
+**eyes_pilot: Halcyne Pilot sunglasses**. Gold frame #B0965C, smoke lenses #282C28 (alpha 0.75).
 - Look: aviator-style sunglasses: teardrop lenses, double bridge, thin metal frame and arms.
 - Meshes: `Head_Frame` (metalness 1, worn gold), `Head_Lens`. 800–1.5k.
 
-**eyes_shade2: Ostrin Optics Shade-2 ballistic glasses**. Smoke lens #282C28 (alpha 0.8), black frame. (Preset default.)
+**eyes_shade2: Halcyne Shade-2 ballistic glasses**. Smoke lens #282C28 (alpha 0.8), black frame. (Preset default.)
 - Look: sporty ballistic sunglasses: half-frame, single wrap lens, thick arms.
 - Meshes: `Head_Frame`, `Head_Lens`. 600–1.2k.
 
-**eyes_amberline: Ostrin Optics Amberline ballistic glasses**. Amber lens #C48C34 (alpha 0.6), black frame.
+**eyes_amberline: Halcyne Amberline ballistic glasses**. Amber lens #C48C34 (alpha 0.6), black frame.
 - Look: like the Shade-2 with an amber lens and a fuller frame.
 - Meshes: `Head_Frame`, `Head_Lens`. 600–1.2k.
 
-**eyes_gale: Lumivane Gale ballistic goggles**. Smoke lens #282C28 (alpha 0.85), black frame and strap. (Preset default.)
+**eyes_gale: Halcyne Gale ballistic goggles**. Smoke lens #282C28 (alpha 0.85), black frame and strap. (Preset default.)
 - Look: low-profile ballistic goggles: wide single lens in a soft rubber frame with vents, wide elastic strap round the head.
 - Meshes: `Head_Frame` (frame + strap), `Head_Lens`. 1k–2k.
 
-**eyes_dustguard: Ostrin Optics Dustguard goggles**. Amber lens #C48C34 (alpha 0.6), tan strap #A08C68.
+**eyes_dustguard: Halcyne Dustguard goggles**. Amber lens #C48C34 (alpha 0.6), tan strap #A08C68.
 - Look: bigger dust goggles: thick foam-lined frame, larger lens, wide tan strap with a slider.
 - Meshes: `Head_Frame`, `Head_Lens`. 1.2k–2.5k.
 
@@ -689,24 +689,24 @@ Common: a fabric band round the left upper arm over the uniform sleeve: height 0
 ### 6.5 Melee (5), worn on the left hip, on `LowerTorso`
 Common: sheathed on the belt at the character's **left** hip, front-side corner (X ≈ −0.85…−1.06 studs, Z ≈ −0.2…−0.45), handle up, blade hanging down past the LowerTorso along the outside-front of the left thigh (it stays on `LowerTorso`, so keep it within 0.15 studs of the thigh front-side and not wider than X −1.15). The blade is inside the sheath; only the handle (and the axe/hatchet head) show. Item heights in the inventory hint at length.
 
-**melee_fold9: Strake Fold-9 multitool knife**. Black #181818 pouch.
+**melee_fold9: Ferrow Fold-9 multitool knife**. Black #181818 pouch.
 - Look: closed folding multitool in a small belt pouch with a flap, the tool's handle end just visible.
 - Meshes: `LowerTorso_Sheath`. 800–1.5k.
 
-**melee_k4: Kessmark K-4 fixed-blade knife**. Coyote #766248 sheath, black handle.
+**melee_k4: Ferrow K-4 fixed-blade knife**. Coyote #766248 sheath, black handle.
 - Look: combat knife in a moulded sheath: ribbed rubber handle with a guard and pommel above, belt loop and retention strap.
 - Meshes: `LowerTorso_Sheath`, `LowerTorso_Handle`. 1k–2k. Sheath ~0.55 studs long.
 
-**melee_cane: Brannoch Cane machete**. Dark #262724 canvas sheath.
+**melee_cane: Ferrow Cane machete**. Dark #262724 canvas sheath.
 - Look: long machete in a canvas sheath with a leather tip, wooden riveted handle with a lanyard hole. Sheath ~1.2 studs long, angled 15° backward.
 - Meshes: `LowerTorso_Sheath`, `LowerTorso_Handle`. 1.2k–2.5k.
 
-**melee_splitter: Grimwald Splitter hatchet**. Strap #424036 holder.
+**melee_splitter: Ferrow Splitter hatchet**. Strap #424036 holder.
 - Look: small hatchet hung head-up in a belt loop: steel head with a leather edge cover, wooden haft.
 - Meshes: `LowerTorso_Handle` (haft + loop), `LowerTorso_AxeHead`. 1.2k–2.5k.
 - Finish: steel head painted black with a bright honed edge visible under the cover edge, oiled wood.
 
-**melee_breach2: Kessmark Breach-2 tactical axe**. Black #181818.
+**melee_breach2: Ferrow Breach-2 tactical axe**. Black #181818.
 - Look: tactical breaching axe: black steel head with a spike on the back, long synthetic handle with grip texture, carried in a nylon frog head-up.
 - Meshes: `LowerTorso_Handle`, `LowerTorso_AxeHead`. 1.5k–3k.
 

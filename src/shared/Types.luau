@@ -28,8 +28,8 @@ export type ItemCategory =
 -- Static definition of an item kind (lives in Items.luau, never sent by clients).
 export type ItemDef = {
 	id: string,
-	name: string, -- display name, maker first ("Ostrin Steeple 4x scope")
-	-- Maker of weapons and weapon parts (fictional brands, Items.luau).
+	name: string, -- display name, maker first ("Veyrin Steeple 4x scope")
+	-- Maker (fictional brands only, one per real-world maker; Items*.luau).
 	brand: string?,
 	shortName: string,
 	category: ItemCategory,

@@ -190,7 +190,7 @@ return {
 	),
 	headset(
 		"headset_shell",
-		"Tolvane",
+		"Quillmere",
 		"Shell passive ear defenders",
 		"Shell ED",
 		2,
@@ -214,7 +214,7 @@ return {
 	),
 	headset(
 		"headset_relay",
-		"Tolvane",
+		"Quillmere",
 		"Relay comms headset",
 		"Relay",
 		2,
@@ -238,7 +238,7 @@ return {
 	),
 	headset(
 		"headset_ridgeline",
-		"Strake",
+		"Quillmere",
 		"Ridgeline amplified headset",
 		"Ridgeln",
 		2,
@@ -253,7 +253,7 @@ return {
 	-- (ItemVariants.luau).
 	clothCover(
 		"face_balaclava_od",
-		"Hollowmere",
+		"Cairnfield",
 		"Open-Face Balaclava",
 		"Olive",
 		{ 84, 90, 62 },
@@ -263,7 +263,7 @@ return {
 	),
 	clothCover(
 		"face_balaclava_slot",
-		"Hollowmere",
+		"Cairnfield",
 		"Eye-Slot Balaclava",
 		"Black",
 		{ 24, 24, 24 },
@@ -273,7 +273,7 @@ return {
 	),
 	clothCover(
 		"face_skimask",
-		"Eldmark",
+		"Cairnfield",
 		"Three-Hole Ski Mask",
 		"Black",
 		{ 24, 24, 24 },
@@ -303,10 +303,10 @@ return {
 		"shemagh",
 		0.15
 	),
-	faceCover("face_halfmask", "Hollowmere", "Rook half-mask", "Rook HM", 1, 1, 0.12, 4_800, "halfmask"),
+	faceCover("face_halfmask", "Cairnfield", "Rook half-mask", "Rook HM", 1, 1, 0.12, 4_800, "halfmask"),
 	faceCover(
 		"face_visage",
-		"Grimwald",
+		"Bastel",
 		"Visage steel face mask",
 		"Visage",
 		2,
@@ -331,7 +331,7 @@ return {
 	-- Eyewear.
 	eyewear(
 		"eyes_clearline",
-		"Lumivane",
+		"Halcyne",
 		"Clearline shooting glasses",
 		"Clearln",
 		1,
@@ -341,7 +341,7 @@ return {
 	),
 	eyewear(
 		"eyes_rimline",
-		"Lumivane",
+		"Halcyne",
 		"Rimline framed shooting glasses",
 		"Rimline",
 		1,
@@ -349,20 +349,11 @@ return {
 		2_600,
 		"glasses_rim"
 	),
-	eyewear("eyes_pilot", "Lumivane", "Pilot sunglasses", "Pilot", 1, 0.03, 3_000, "glasses_pilot"),
-	eyewear(
-		"eyes_shade2",
-		"Ostrin Optics",
-		"Shade-2 ballistic glasses",
-		"Shade-2",
-		1,
-		0.05,
-		5_400,
-		"glasses"
-	),
+	eyewear("eyes_pilot", "Halcyne", "Pilot sunglasses", "Pilot", 1, 0.03, 3_000, "glasses_pilot"),
+	eyewear("eyes_shade2", "Halcyne", "Shade-2 ballistic glasses", "Shade-2", 1, 0.05, 5_400, "glasses"),
 	eyewear(
 		"eyes_amberline",
-		"Ostrin Optics",
+		"Halcyne",
 		"Amberline ballistic glasses",
 		"Amberln",
 		1,
@@ -370,17 +361,8 @@ return {
 		6_800,
 		"glasses_amber"
 	),
-	eyewear("eyes_gale", "Lumivane", "Gale ballistic goggles", "Gale", 2, 0.18, 9_500, "goggles"),
-	eyewear(
-		"eyes_dustguard",
-		"Ostrin Optics",
-		"Dustguard goggles",
-		"Dustgard",
-		2,
-		0.2,
-		12_000,
-		"goggles_tan"
-	),
+	eyewear("eyes_gale", "Halcyne", "Gale ballistic goggles", "Gale", 2, 0.18, 9_500, "goggles"),
+	eyewear("eyes_dustguard", "Halcyne", "Dustguard goggles", "Dustgard", 2, 0.2, 12_000, "goggles_tan"),
 	-- Armbands (team colours).
 	armband("armband_red", "Red", "Band RD", { 168, 44, 40 }),
 	armband("armband_blue", "Blue", "Band BL", { 44, 78, 156 }),
@@ -389,7 +371,7 @@ return {
 	-- Melee weapons, worn in the sheath slot.
 	melee(
 		"melee_fold9",
-		"Strake",
+		"Ferrow",
 		"Fold-9 multitool knife",
 		"Fold-9",
 		1,
@@ -400,7 +382,7 @@ return {
 	),
 	melee(
 		"melee_k4",
-		"Kessmark",
+		"Ferrow",
 		"K-4 fixed-blade knife",
 		"K-4",
 		2,
@@ -411,7 +393,7 @@ return {
 	),
 	melee(
 		"melee_cane",
-		"Brannoch",
+		"Ferrow",
 		"Cane machete",
 		"Cane",
 		3,
@@ -422,7 +404,7 @@ return {
 	),
 	melee(
 		"melee_splitter",
-		"Grimwald",
+		"Ferrow",
 		"Splitter hatchet",
 		"Splitter",
 		2,
@@ -433,7 +415,7 @@ return {
 	),
 	melee(
 		"melee_breach2",
-		"Kessmark",
+		"Ferrow",
 		"Breach-2 tactical axe",
 		"Breach-2",
 		3,

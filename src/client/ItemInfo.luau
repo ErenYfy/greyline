@@ -96,14 +96,14 @@ local PLATFORM_TEXT: { [string]: string } = {
 	k45_platform = "K45",
 	m12_platform = "M12",
 	ridge_platform = "B-338",
-	hn_light_platform = "HN-556 platform",
-	hn_heavy_platform = "HN-762 / HN-65 platform",
+	hn_light_platform = "BX-556 platform",
+	hn_heavy_platform = "BX-762 / BX-65 platform",
 	dk556_platform = "DK-556 platform",
 	dk762_platform = "DK-762 platform",
 	kx_platform = "KX platform (5.56 and .300)",
 	dg55_platform = "DG-55",
 	kr55_platform = "KR-55",
-	vs9_platform = "VS-9 platform",
+	vs9_platform = "ZS-9 platform",
 	vk_platform = "VK platform",
 }
 

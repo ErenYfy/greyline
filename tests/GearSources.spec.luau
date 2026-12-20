@@ -119,7 +119,8 @@ return {
 			for _, def in Items.all() do
 				if GEAR[def.category] then
 					gear += 1
-					T.truthy(sources[def.id] ~= nil, `{def.id} has no source`)
+					-- The NVG battery is no longer sold or looted (it comes with the NVG).
+					T.truthy(sources[def.id] ~= nil or def.id == "hp_battery_bk", `{def.id} has no source`)
 				end
 			end
 			T.truthy(gear >= 50, `gear count {gear}`)

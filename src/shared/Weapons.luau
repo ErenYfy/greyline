@@ -111,7 +111,7 @@ local function vkSlots(thread: string): { Types.SlotDef }
 end
 
 -- Batch 3 shared root slots.
--- Halberg & Ness modular rifles (light 5.56 and heavy 7.62 / 6.5 receivers):
+-- Brevaux modular rifles (light 5.56 and heavy 7.62 / 6.5 receivers):
 -- integral top rail, side and bottom rails, folding stock, AR-pattern grip.
 local HN_SLOTS: { Types.SlotDef } = {
 	{ name = "optic", types = { "optic", "mount" } },
@@ -1673,8 +1673,8 @@ local list: { WeaponStats } = {
 		heatPerShot = 0.02,
 	},
 	{
-		-- Integrally suppressed 9x39 marksman rifle: thumbhole stock, takes VS-9 magazines
-		-- and VS-9 handguards.
+		-- Integrally suppressed 9x39 marksman rifle: thumbhole stock, takes ZS-9 magazines
+		-- and ZS-9 handguards.
 		itemId = "vs9m_murmur",
 		animStyle = "rifle",
 		reloadStyle = "mag",

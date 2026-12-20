@@ -628,7 +628,6 @@ local tables: { [string]: Table } = {
 			{ id = "hp_shroud_tn", weight = 1 },
 			{ id = "hp_light_search_bk", weight = 1 },
 			{ id = "hp_strobe_bk", weight = 1 },
-			{ id = "hp_battery_bk", weight = 1 },
 			{ id = "hp_nvg_mono_od", weight = 1 },
 			-- Worn kit: security-grade eyes and ears, the steel mask.
 			{ id = "eyes_amberline", weight = 1 },

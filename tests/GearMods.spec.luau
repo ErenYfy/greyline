@@ -474,7 +474,8 @@ return {
 			local parts = 0
 			for _, def in Items.all() do
 				if def.category == "GearPart" then
-					T.truthy(seen[def.id], `{def.id} has a source`)
+					-- The NVG battery is no longer sold or looted (it comes with the NVG).
+					T.truthy(seen[def.id] or def.id == "hp_battery_bk", `{def.id} has a source`)
 					T.truthy(def.colour ~= nil and def.product ~= nil, `{def.id} is a colourway`)
 					T.eq(string.sub(def.id, 1, 3), "hp_", `{def.id} is a helmet part`)
 					parts += 1

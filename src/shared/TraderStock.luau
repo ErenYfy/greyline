@@ -236,7 +236,6 @@ local traders: { [TraderId]: Trader } = {
 			offer("hp_light_search_bk", 3, 2),
 			offer("hp_strobe_bk", 3, 2),
 			offer("hp_counterweight_cy", 3, 2),
-			offer("hp_battery_bk", 3, 2),
 			offer("hp_nvg_mono_od", 3, 1),
 			offer("hp_earpro_comms_bk", 3, 1),
 			-- Level 4: class 5, one per restock.

@@ -229,6 +229,7 @@ local defs: { ItemDef } = {
 	{
 		id = "daypack",
 		name = "Ranger Green Canvas Daypack",
+		brand = "Fellwright",
 		shortName = "Dpack RG",
 		category = "Backpack",
 		width = 4,
@@ -246,7 +247,7 @@ local defs: { ItemDef } = {
 	{
 		id = "pack_medic",
 		name = "Coyote Medic Assault Bag",
-		brand = "Cairnfield",
+		brand = "Fellwright",
 		shortName = "Medic CY",
 		category = "Backpack",
 		width = 4,
@@ -264,7 +265,7 @@ local defs: { ItemDef } = {
 	{
 		id = "pack_patrol",
 		name = "Black Patrol Pack",
-		brand = "Tolvane",
+		brand = "Fellwright",
 		shortName = "PPack BK",
 		category = "Backpack",
 		width = 4,
@@ -282,7 +283,7 @@ local defs: { ItemDef } = {
 	{
 		id = "pack_assault",
 		name = "Coyote Three-Day Assault Pack",
-		brand = "Varrow",
+		brand = "Fellwright",
 		shortName = "Aslt CY",
 		category = "Backpack",
 		width = 4,
@@ -300,7 +301,7 @@ local defs: { ItemDef } = {
 	{
 		id = "pack_ruck",
 		name = "Black Field Rucksack",
-		brand = "Grimwald",
+		brand = "Fellwright",
 		shortName = "Ruck BK",
 		category = "Backpack",
 		width = 5,
@@ -488,7 +489,8 @@ local defs: { ItemDef } = {
 	-- Armor and helmets
 	{
 		id = "vest_soft",
-		name = "Concealable soft vest",
+		name = "Bastel concealable soft vest",
+		brand = "Bastel",
 		shortName = "Soft",
 		category = "Armor",
 		armor = {
@@ -505,7 +507,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "vest_plate",
-		name = "Slick plate carrier",
+		name = "Wrenfold Slick plate carrier",
+		brand = "Wrenfold",
 		shortName = "Slick",
 		category = "Armor",
 		armor = {
@@ -523,7 +526,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "vest_heavy",
-		name = "Heavy assault plate carrier",
+		name = "Bastel Bastion heavy assault plate carrier",
+		brand = "Bastel",
 		shortName = "Bastion",
 		category = "Armor",
 		armor = { class = 5, durability = 75, zones = { "thorax", "stomach" }, speedPenalty = 0.09 },
@@ -535,7 +539,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_cap",
-		name = "Baseball bump cap",
+		name = "Cairnfield baseball bump cap",
+		brand = "Cairnfield",
 		shortName = "Bump cap",
 		category = "Helmet",
 		armor = {
@@ -579,6 +584,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_strap",
 		name = "Olive Strap Chest Rig",
+		brand = "Oakhurne",
 		shortName = "Strap OD",
 		category = "Rig",
 		width = 2,
@@ -595,7 +601,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_tactical",
-		name = "Tactical chest rig",
+		name = "Oakhurne tactical chest rig",
+		brand = "Oakhurne",
 		shortName = "Tac rig",
 		category = "Rig",
 		width = 3,
@@ -610,7 +617,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_fieldcap",
 		name = "Woodland Boonie Hat",
-		brand = "Hollowmere",
+		brand = "Cairnfield",
 		shortName = "Boon WL",
 		category = "Helmet",
 		width = 2,
@@ -626,8 +633,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_halo_visor",
-		name = "Strake Halo ballistic mask helmet",
-		brand = "Strake",
+		name = "Varrow Halo ballistic mask helmet",
+		brand = "Varrow",
 		shortName = "Halo",
 		category = "Helmet",
 		armor = {
@@ -647,8 +654,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_steelpot",
-		name = "Grimwald Pot steel helmet",
-		brand = "Grimwald",
+		name = "Eldmark Pot steel helmet",
+		brand = "Eldmark",
 		shortName = "Steelpot",
 		category = "Helmet",
 		armor = {
@@ -667,8 +674,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_picket",
-		name = "Cairnfield Picket riot helmet with visor",
-		brand = "Cairnfield",
+		name = "Bastel Picket riot helmet with visor",
+		brand = "Bastel",
 		shortName = "Picket",
 		category = "Helmet",
 		armor = {
@@ -689,7 +696,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_tidewater",
 		name = "Grey Tidewater Bump Helmet",
-		brand = "Lumivane",
+		brand = "Varrow",
 		shortName = "Tidew GY",
 		category = "Helmet",
 		armor = {
@@ -780,8 +787,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_anvil",
-		name = "Grimwald Anvil assault helmet with faceplate",
-		brand = "Grimwald",
+		name = "Kordava Anvil assault helmet with faceplate",
+		brand = "Kordava",
 		shortName = "Anvil",
 		category = "Helmet",
 		armor = {
@@ -804,7 +811,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_pasgt",
 		name = "Woodland K-85 Kevlar Helmet",
-		brand = "Cairnfield",
+		brand = "Eldmark",
 		shortName = "K-85 WL",
 		category = "Helmet",
 		armor = {
@@ -829,7 +836,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_sphere",
 		name = "Olive Orb-4 Steel Helmet",
-		brand = "Grimwald",
+		brand = "Kordava",
 		shortName = "Orb-4 OD",
 		category = "Helmet",
 		armor = {
@@ -853,7 +860,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_beanie",
 		name = "Black Knit Watch Cap",
-		brand = "Hollowmere",
+		brand = "Cairnfield",
 		shortName = "Beanie",
 		category = "Helmet",
 		width = 1,
@@ -886,7 +893,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_patrolcap",
 		name = "Veldt Patrol Cap",
-		brand = "Eldmark",
+		brand = "Cairnfield",
 		shortName = "Patrl VD",
 		category = "Helmet",
 		width = 1,
@@ -904,7 +911,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_cap_back",
 		name = "Black Backwards Ball Cap",
-		brand = "Hollowmere",
+		brand = "Cairnfield",
 		shortName = "Cap back",
 		category = "Helmet",
 		width = 2,
@@ -922,7 +929,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_undercover",
 		name = "Black Undercover Vest",
-		brand = "Hollowmere",
+		brand = "Bastel",
 		shortName = "Undcv BK",
 		category = "Armor",
 		armor = {
@@ -943,8 +950,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_beat2",
-		name = "Strake Beat-2 flak jacket",
-		brand = "Strake",
+		name = "Bastel Beat-2 flak jacket",
+		brand = "Bastel",
 		shortName = "Beat-2",
 		category = "Armor",
 		armor = {
@@ -962,7 +969,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_featherline",
 		name = "Tan Featherline Plate Vest",
-		brand = "Lumivane",
+		brand = "Wrenfold",
 		shortName = "Fthr TN",
 		category = "Armor",
 		armor = {
@@ -985,7 +992,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_flak9",
 		name = "Olive Flak-9 Vest",
-		brand = "Grimwald",
+		brand = "Bastel",
 		shortName = "Flak9 OD",
 		category = "Armor",
 		armor = {
@@ -1008,7 +1015,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_gatekeeper",
 		name = "Grey Gatekeeper Wrap Vest",
-		brand = "Cairnfield",
+		brand = "Bastel",
 		shortName = "Gate GY",
 		category = "Armor",
 		armor = {
@@ -1037,8 +1044,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_slab",
-		name = "Tolvane Slab single-plate vest",
-		brand = "Tolvane",
+		name = "Bastel Slab single-plate vest",
+		brand = "Bastel",
 		shortName = "Slab",
 		category = "Armor",
 		armor = {
@@ -1057,7 +1064,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_pi4",
 		name = "Ranger Green PI-4 Patrol Vest",
-		brand = "Varrow",
+		brand = "Bastel",
 		shortName = "PI4 RG",
 		category = "Armor",
 		armor = {
@@ -1080,7 +1087,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_kiln",
 		name = "Sand Kiln Ceramic Vest",
-		brand = "Ostrin",
+		brand = "Bastel",
 		shortName = "Kiln SD",
 		category = "Armor",
 		armor = {
@@ -1102,8 +1109,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_pi5s",
-		name = "Varrow PI-5S plate vest with side plates",
-		brand = "Varrow",
+		name = "Bastel PI-5S plate vest with side plates",
+		brand = "Bastel",
 		shortName = "PI-5S",
 		category = "Armor",
 		armor = {
@@ -1128,8 +1135,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_rampart",
-		name = "Grimwald Rampart heavy assault armor",
-		brand = "Grimwald",
+		name = "Bastel Rampart heavy assault armor",
+		brand = "Bastel",
 		shortName = "Rampart",
 		category = "Armor",
 		armor = {
@@ -1154,8 +1161,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_citadel",
-		name = "Eldmark Citadel heavy armor with shoulder guards",
-		brand = "Eldmark",
+		name = "Bastel Citadel heavy armor with shoulder guards",
+		brand = "Bastel",
 		shortName = "Citadel",
 		category = "Armor",
 		armor = {
@@ -1181,8 +1188,8 @@ local defs: { ItemDef } = {
 	-- Phase 4e roster: plain chest rigs (go over body armor)
 	{
 		id = "rig_bandolier",
-		name = "Strake Crossdraw bandolier",
-		brand = "Strake",
+		name = "Oakhurne Crossdraw bandolier",
+		brand = "Oakhurne",
 		shortName = "Bandolr",
 		category = "Rig",
 		width = 2,
@@ -1195,8 +1202,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_beltline",
-		name = "Hollowmere Beltline battle belt",
-		brand = "Hollowmere",
+		name = "Oakhurne Beltline battle belt",
+		brand = "Oakhurne",
 		shortName = "Beltline",
 		category = "Rig",
 		width = 2,
@@ -1210,7 +1217,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_minnow",
 		name = "Black Minnow Placard",
-		brand = "Varrow",
+		brand = "Oakhurne",
 		shortName = "Minno BK",
 		category = "Rig",
 		width = 2,
@@ -1228,7 +1235,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_fieldman",
 		name = "Woodland Fieldman Chest Rig",
-		brand = "Grimwald",
+		brand = "Oakhurne",
 		shortName = "Fldmn WL",
 		category = "Rig",
 		width = 3,
@@ -1247,7 +1254,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_recce",
 		name = "Tan Recce Chest Rig",
-		brand = "Lumivane",
+		brand = "Oakhurne",
 		shortName = "Recce TN",
 		category = "Rig",
 		width = 3,
@@ -1265,7 +1272,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_split6",
 		name = "Ranger Green Split-6 Chest Rig",
-		brand = "Tolvane",
+		brand = "Oakhurne",
 		shortName = "Split RG",
 		category = "Rig",
 		width = 3,
@@ -1282,8 +1289,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_brigand",
-		name = "Ostrin Brigand assault chest rig",
-		brand = "Ostrin",
+		name = "Oakhurne Brigand assault chest rig",
+		brand = "Oakhurne",
 		shortName = "Brigand",
 		category = "Rig",
 		width = 3,
@@ -1297,7 +1304,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_haul4",
 		name = "Coyote Haul-4 Chest Rig",
-		brand = "Cairnfield",
+		brand = "Oakhurne",
 		shortName = "Haul CY",
 		category = "Rig",
 		width = 3,
@@ -1314,8 +1321,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_packmule",
-		name = "Eldmark Packmule load rig",
-		brand = "Eldmark",
+		name = "Oakhurne Packmule load rig",
+		brand = "Oakhurne",
 		shortName = "Packmule",
 		category = "Rig",
 		width = 3,
@@ -1330,8 +1337,8 @@ local defs: { ItemDef } = {
 	-- both the rig and the body armor slot (ArmorSlots.luau).
 	{
 		id = "carrier_patrolman",
-		name = "Strake Patrolman load-bearing vest",
-		brand = "Strake",
+		name = "Wrenfold Patrolman load-bearing vest",
+		brand = "Wrenfold",
 		shortName = "Patrolmn",
 		category = "Rig",
 		armor = {
@@ -1352,7 +1359,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_lpv2",
 		name = "Tan LPV-2 Plate Carrier",
-		brand = "Varrow",
+		brand = "Wrenfold",
 		shortName = "LPV2 TN",
 		category = "Rig",
 		armor = {
@@ -1377,7 +1384,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_drift3",
 		name = "Grey Drift-3 Plate Carrier",
-		brand = "Lumivane",
+		brand = "Wrenfold",
 		shortName = "Drft GY",
 		category = "Rig",
 		armor = {
@@ -1402,7 +1409,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_lowline4",
 		name = "Black Lowline-4 Plate Harness",
-		brand = "Tolvane",
+		brand = "Wrenfold",
 		shortName = "Lowl BK",
 		category = "Rig",
 		armor = {
@@ -1427,7 +1434,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_rook",
 		name = "Black Rook Plate Carrier",
-		brand = "Hollowmere",
+		brand = "Wrenfold",
 		shortName = "Rook BK",
 		category = "Rig",
 		armor = {
@@ -1452,7 +1459,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_phalanx",
 		name = "Olive Phalanx Plate Carrier",
-		brand = "Ostrin",
+		brand = "Wrenfold",
 		shortName = "Phlx OD",
 		category = "Rig",
 		armor = {
@@ -1477,7 +1484,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_trench5",
 		name = "Woodland Trench-5 Split Carrier",
-		brand = "Cairnfield",
+		brand = "Wrenfold",
 		shortName = "Trnch WL",
 		category = "Rig",
 		armor = {
@@ -1503,7 +1510,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_breacher",
 		name = "Black Breacher Assault Carrier",
-		brand = "Grimwald",
+		brand = "Wrenfold",
 		shortName = "Brch BK",
 		category = "Rig",
 		armor = {
@@ -1528,7 +1535,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_hold6",
 		name = "Ranger Green Hold-6 Wrap Vest",
-		brand = "Eldmark",
+		brand = "Wrenfold",
 		shortName = "Hold RG",
 		category = "Rig",
 		armor = {
@@ -1874,8 +1881,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "optic_2x_prism",
-		name = "Ostrin Optics Halfmile 2x prism sight",
-		brand = "Ostrin Optics",
+		name = "Veyrin Halfmile 2x prism sight",
+		brand = "Veyrin",
 		shortName = "Halfmile",
 		category = "Mod",
 		modSlot = "optic",
@@ -1887,8 +1894,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "optic_4x_tube",
-		name = "Ostrin Optics Steeple 4x scope",
-		brand = "Ostrin Optics",
+		name = "Veyrin Steeple 4x scope",
+		brand = "Veyrin",
 		shortName = "Steeple",
 		category = "Mod",
 		modSlot = "optic",
@@ -1900,8 +1907,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "optic_8x_long",
-		name = "Ostrin Optics Farwatch 8x scope",
-		brand = "Ostrin Optics",
+		name = "Soren & Vale Farwatch 8x scope",
+		brand = "Soren & Vale",
 		shortName = "Farwatch",
 		category = "Mod",
 		modSlot = "optic",
@@ -1913,8 +1920,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "supp_9_45",
-		name = "Hollowmere Hush 9/.45 suppressor",
-		brand = "Hollowmere",
+		name = "Stillhaven Hush 9/.45 suppressor",
+		brand = "Stillhaven",
 		shortName = "Hush",
 		category = "Mod",
 		modSlot = "muzzle",
@@ -1939,8 +1946,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "supp_308",
-		name = "Hollowmere Lull 7.62 suppressor",
-		brand = "Hollowmere",
+		name = "Mutewell Lull 7.62 suppressor",
+		brand = "Mutewell",
 		shortName = "Lull",
 		category = "Mod",
 		modSlot = "muzzle",
@@ -2004,8 +2011,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "stock_light_wire",
-		name = "Grimwald Wireframe light stock",
-		brand = "Grimwald",
+		name = "Halvik Wireframe light stock",
+		brand = "Halvik",
 		shortName = "Wire stk",
 		category = "Mod",
 		modSlot = "stock",
@@ -2030,8 +2037,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rail_ext_long",
-		name = "Grimwald Longrail rail extension",
-		brand = "Grimwald",
+		name = "Verrin Longrail rail extension",
+		brand = "Verrin",
 		shortName = "Longrail",
 		category = "Mod",
 		modSlot = "rail_ext",
@@ -2056,8 +2063,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "tac_laser",
-		name = "Lumivane Needle laser module",
-		brand = "Lumivane",
+		name = "Corvane Needle laser module",
+		brand = "Corvane",
 		shortName = "Needle",
 		category = "Mod",
 		modSlot = "tactical",
@@ -2083,8 +2090,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mount_riser_q",
-		name = "Strake Lift riser mount",
-		brand = "Strake",
+		name = "Verrin Lift riser mount",
+		brand = "Verrin",
 		shortName = "Lift",
 		category = "Mod",
 		modSlot = "mount",
@@ -2096,8 +2103,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "mount_offset_45",
-		name = "Strake Cant 45° offset mount",
-		brand = "Strake",
+		name = "Verrin Cant 45° offset mount",
+		brand = "Verrin",
 		shortName = "Cant",
 		category = "Mod",
 		modSlot = "mount",
@@ -2109,8 +2116,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "optic_ridge_6x",
-		name = "Halberg & Ness Ridge 6x scope",
-		brand = "Halberg & Ness",
+		name = "Aurenholt Ridge 6x scope",
+		brand = "Aurenholt",
 		shortName = "R-6x",
 		category = "Mod",
 		modSlot = "optic",
@@ -2500,8 +2507,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "pad_thick_gel",
-		name = "Grimwald Cushion gel buttpad",
-		brand = "Grimwald",
+		name = "Halvik Cushion gel buttpad",
+		brand = "Halvik",
 		shortName = "Cushion",
 		category = "Mod",
 		modSlot = "buttpad",
@@ -2942,6 +2949,7 @@ local defs: { ItemDef } = {
 	{
 		id = "multitool",
 		name = "Ferrow folding multitool",
+		brand = "Ferrow",
 		shortName = "Ferrow",
 		category = "Barter",
 		width = 1,

@@ -28,7 +28,7 @@ local SENTRY = "sentry_platform"
 local HEAVY = "sentry_heavy_platform"
 local SENTRY_BOTH = { SENTRY, HEAVY }
 
--- Batch 3 platforms. The Halberg & Ness modular rifles come in a light (5.56)
+-- Batch 3 platforms. The Brevaux modular rifles come in a light (5.56)
 -- and a heavy receiver (7.62 / 6.5); the Draxen Werk piston rifles carry their
 -- barrel, handguard and charging handle on a swappable upper receiver; both
 -- Kessmark KX carbines (5.56 and .300) share one receiver and its furniture.

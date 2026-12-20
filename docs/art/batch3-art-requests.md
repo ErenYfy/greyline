@@ -2,7 +2,7 @@
 
 For Codex (Blender scripts). Each entry is one model spec. Data source: `src/shared/ItemsBatch3.luau`, `Weapons.luau`, `WeaponParts.luau` (batch 3 sections). Pipeline, axes, rig.json, mesh names and budgets are **the same as batch 2** (`docs/art/batch2-art-requests.md` §1). Only the changes are listed in §1 below.
 
-**Naming rule:** every brand, model name and roll mark here is ours (Halberg & Ness, Draxen Werk, Kessmark, Brannoch, Corvel, Varnhold, Strake, Ostrin Optics, Grimwald, Lumivane, Tolvane, Hollowmere). The "Ref type" line on each gun names the real-world type **only so you can look up photos for proportions and shape**. Never model a real logo, trademark, model name, proof mark or serial format. Never copy a real roll mark. Never commit reference screenshots to the repo (it is public).
+**Naming rule:** every brand, model name and roll mark here is ours (Brevaux, Draxen Werk, Kessmark, Brannoch, Corvel, Varnhold, Zarech, Valdorno, Orvenne, Pellbridge, Strake, Verrin, Ostrin Optics, Veyrin, Grimwald, Halvik, Corrowind, Lumivane, Corvane, Tolvane, Hollowmere, Mutewell, Brackwater). The "Ref type" line on each gun names the real-world type **only so you can look up photos for proportions and shape**. Never model a real logo, trademark, model name, proof mark or serial format. Never copy a real roll mark. Never commit reference screenshots to the repo (it is public).
 
 ---
 
@@ -13,10 +13,10 @@ Same as the latest factory-finish pass (#25): **PBR maps BaseColor / Normal / Ro
 - Real-world accurate proportions: build from photos of the ref type (overall length, barrel length, receiver height, grip angle, mag position). Measure, do not guess.
 - Colours:
   - **Matte black** for most guns: anodised aluminium about `#2b2c2e` (upper a touch greyer than the lower), black polymer `#1e1f21` with molded micro-texture, black nitride steel.
-  - **FDE / tan** `#8b7a5c` (Cerakote satin, or tan polymer): HN-556 Lance, HN-762 Halberd, HN-65 Pike and the DK-762 Gyr furniture. Mesh suffix `_Tan`.
-  - **Plum polymer** `#4a2c2c` (Varnhold eastern polymer) on VK-556 Marten and VK-74K Spur furniture; **laminated wood** (orange-brown, visible ply lines in the normal/colour map) on VKU-74 Cinder handguard and VS-9M Murmur stock/handguard. Suffix `_Plum` / `_Wood`.
+  - **FDE / tan** `#8b7a5c` (Cerakote satin, or tan polymer): BX-556 Lance, BX-762 Halberd, BX-65 Pike and the DK-762 Gyr furniture. Mesh suffix `_Tan`.
+  - **Plum polymer** `#4a2c2c` (Varnhold eastern polymer) on VK-556 Marten and VK-74K Spur furniture; **laminated wood** (orange-brown, visible ply lines in the normal/colour map) on VKU-74 Cinder handguard and ZS-9M Murmur stock/handguard. Suffix `_Plum` / `_Wood`.
   - Steel parts (barrels, muzzle devices, bolts): black nitride or grey phosphate, crisp.
-- **Roll marks:** engraved with a light grey/white fill, on the left receiver side (and the slide left side for pistols). Text = our brand + model + caliber, e.g. `DRAXEN WERK  DK-556  5.56`, `HALBERG & NESS  HN-762  7.62`, `VARNHOLD  VK-74K  5.45`. Add the selector markings in our own style (`S / 1 / A` or `0 / 1 / A`). No real-world markings.
+- **Roll marks:** engraved with a light grey/white fill, on the left receiver side (and the slide left side for pistols). Text = our brand + model + caliber, e.g. `DRAXEN WERK  DK-556  5.56`, `BREVAUX  BX-762  7.62`, `VARNHOLD  VK-74K  5.45`. Add the selector markings in our own style (`S / 1 / A` or `0 / 1 / A`). No real-world markings.
 
 ### 1.2 New mount points and slot paths
 - **Upper receivers (Draxen Werk DK guns):** the DK-556 and DK-762 have an `upper` slot. The weapon file still bakes the whole gun, but the upper half (upper receiver + barrel + handguard + charging handle) is its own groups: `upper`, `upper/barrel`, `upper/barrel/muzzle` (= `muzzleDevice` group name for that path), `upper/handguard`, `upper/charging`. Weapon point `Mount_upper` = the takedown-pin line at the top of the lower. Upper part models (`upper_dk556_std` etc.) have `Mount` there too, plus `Mount_barrel`, `Mount_handguard`, `Mount_charging`.
@@ -34,9 +34,9 @@ Same as batch 2 §1.5. Rifles 8-12k incl. baked parts and mag, handguns 5-8k, bi
 
 Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Handguard`, `Trigger`, plus `RearAperture`/`FrontPost` when irons are listed, plus `Mount_<slot>` for each root slot except `irons`. "Groups" = factory parts as separate meshes → rig.json `groups` (slot path in brackets). Irons are always `SightFront`/`SightRear`. Factory mag baked as `Magazine`.
 
-### 2.1 Halberg & Ness modular rifles (FDE)
+### 2.1 Brevaux modular rifles (FDE)
 
-**hn556_lance: Halberg & Ness HN-556 Lance** (5.56 modular rifle), ~0.89 m stock open, 9-11k
+**hn556_lance: Brevaux BX-556 Lance** (5.56 modular rifle), ~0.89 m stock open, 9-11k
 - Ref type: SCAR-L / Mk16 class.
 - Shape: long monolithic upper with full-length top rail and short side/bottom rails at the front, reciprocating charging handle on the left (side slot), polymer lower with an AR-style mag well and ambi controls, hinged side-folding polymer stock with cheek riser and adjustable length, 14" barrel, flash hider.
 - Finish: upper FDE Cerakote, lower and stock tan polymer, barrel black nitride.
@@ -45,14 +45,14 @@ Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Ha
 - Mount points: `Mount_optic` (top rail centre), `Mount_barrel` (receiver face), `Mount_rail_bottom`, `Mount_rail_left`, `Mount_rail_right` (front short rails), `Mount_pistolgrip`, `Mount_stock` (hinge).
 - Moving: `ChargingHandle` (reciprocating, left). Factory mag: `mag_ar_30` (existing model).
 
-**hn762_halberd: Halberg & Ness HN-762 Halberd** (7.62 battle rifle), ~0.99 m, 10-12k
+**hn762_halberd: Brevaux BX-762 Halberd** (7.62 battle rifle), ~0.99 m, 10-12k
 - Ref type: SCAR-H / Mk17 class. Same layout as the Lance, scaled up: taller and longer receiver, bigger straight 20-round steel mag, 16" heavier barrel, wider flash hider.
 - Finish, groups, irons, mount points: as the Lance (`barrel_hn762_16`, `fh_hn762`, `pg_hn_std`, `stock_hn_fold`).
 - Factory mag: `mag_hn762_20`.
 
-**hn65_pike: Halberg & Ness HN-65 Pike** (6.5 marksman rifle), ~1.08 m, 10-12k
+**hn65_pike: Brevaux BX-65 Pike** (6.5 marksman rifle), ~1.08 m, 10-12k
 - Ref type: Mk20 SSR class. Heavy receiver with a long 20" barrel and the **precision stock** (`stock_hn_ssr`: fixed-length look, adjustable cheek piece and butt with knobs).
-- Groups: `barrel` (`barrel_hn65_20`), `barrel/muzzle` (`fh_hn762`), `pistolgrip`, `stock` (`stock_hn_ssr`). Roll mark `HN-65  6.5`.
+- Groups: `barrel` (`barrel_hn65_20`), `barrel/muzzle` (`fh_hn762`), `pistolgrip`, `stock` (`stock_hn_ssr`). Roll mark `BX-65  6.5`.
 - Factory mag: `mag_hn65_20`.
 
 ### 2.2 Draxen Werk DK piston rifles (black, DK-762 FDE furniture)
@@ -106,7 +106,7 @@ Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Ha
 - Mount points: `Mount_optic` (receiver claw rail), `Mount_barrel`, `Mount_handguard`, `Mount_stock`.
 - Factory mag: `mag_kr55_30`.
 
-**km9_viper: Kessmark KM-9 Viper** (9mm compact SMG), ~0.52 m stock open, 7-9k
+**km9_viper: Brannoch KM-9 Viper** (9mm compact SMG), ~0.52 m stock open, 7-9k
 - Ref type: MP9 class. Polymer upper with full top rail, mag in the grip, integral folding vertical grip under the front, thin folding stock on the right, right short rail.
 - Groups: `foregrip` (`grip_km9_fold`), `stock` (`stock_km9_fold`). Irons `irons_km9_flip`.
 - Mount points: `Mount_optic`, `Mount_muzzle`, `Mount_foregrip`, `Mount_stock`, `Mount_rail_right`.
@@ -114,25 +114,25 @@ Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Ha
 
 ### 2.4 Bullpups
 
-**br556_corsair: Brannoch BR-556 Corsair** (5.56 bullpup), ~0.76 m, 9-11k
+**br556_corsair: Orvenne OV-556 Corsair** (5.56 bullpup), ~0.76 m, 9-11k
 - Ref type: FAMAS F1 class. Long **carry handle** over the whole receiver with the rear aperture inside and the charging lever underneath, polymer shell, folding bipod legs on the sides of the handle (static, folded), trigger guard covering the whole hand, short barrel with a grenade-launcher style ring.
 - Groups: `muzzle` (`fh_br556`). Irons `irons_br556_handle` (in the handle; name `SightRear` / `SightFront` inside).
 - Mount points: `Mount_optic` (top of the handle, for the `mount_br556_rail` adapter), `Mount_muzzle`, `Mount_bipod`.
 - Factory mag: `mag_br556_25` (short straight steel).
 
-**cb556_bulwark: Corvel CB-556 Bulwark** (5.56 bullpup), ~0.78 m, 9-11k
+**cb556_bulwark: Pellbridge PB-556 Bulwark** (5.56 bullpup), ~0.78 m, 9-11k
 - Ref type: L85A2 class. Long steel box receiver with top rail, cocking handle slot on the right, large trigger guard, polymer furniture, railed handguard (`hg_cb556_rail`), AR mag behind the grip.
 - Groups: `muzzle` (`fh_cb556`), `handguard` (`hg_cb556_rail`). Irons `irons_cb556_flip`.
 - Mount points: `Mount_optic`, `Mount_muzzle`, `Mount_handguard`.
 - Factory mag: `mag_ar_30`.
 
-**vd54b_bittern: Varnhold VD-54B Bittern** (7.62x54R bullpup marksman rifle), ~0.90 m, 9-11k
+**vd54b_bittern: Zarech ZD-54B Bittern** (7.62x54R bullpup marksman rifle), ~0.90 m, 9-11k
 - Ref type: OTs-03 / SVU class. The VD-54 action in a bullpup shell: long plum-black polymer body with a cheek rest, folding iron sights, large slotted muzzle brake, side dovetail for scopes.
 - Groups: `muzzle` (`brake_vd54b`). Irons `irons_vd54b`.
 - Mount points: `Mount_mount` (left dovetail), `Mount_muzzle`, `Mount_tactical`.
 - Factory mag: `mag_vd54_10` (existing).
 
-### 2.5 Varnhold eastern (plum polymer / wood)
+### 2.5 Varnhold and Zarech eastern (plum polymer / wood)
 
 **vk556_marten: Varnhold VK-556 Marten** (5.56 assault rifle), ~0.94 m, 9-11k
 - Ref type: AK-101 class. Same family as vk74_stray: stamped receiver, side dovetail, plum polymer furniture, black 5.56 straight-ish polymer mag, slant brake.
@@ -150,18 +150,18 @@ Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Ha
 - Mount points: `Mount_mount` (left dovetail), `Mount_muzzle`, `Mount_handguard`, `Mount_pistolgrip`, `Mount_stock`.
 - Factory mag: `mag_vk74_30`.
 
-**vs9m_murmur: Varnhold VS-9M Murmur** (9x39 suppressed marksman rifle), ~0.89 m, 9-11k
+**vs9m_murmur: Zarech ZS-9M Murmur** (9x39 suppressed marksman rifle), ~0.89 m, 9-11k
 - Ref type: VSS class. Integral fat suppressor over the whole barrel, short receiver, **wood thumbhole stock** and wood forend, tangent sight on top, side dovetail.
 - Groups: `handguard` (`hg_vs9m_wood`), `stock` (`stock_vs9m_thumb`). The suppressor is part of the weapon (`Muzzle` = its end cap). Irons `irons_vk_tangent`.
 - Mount points: `Mount_mount`, `Mount_handguard`, `Mount_stock`.
 - Factory mag: `mag_vs9_10` (existing).
 
-**vp9_ferret: Varnhold VP-9 Ferret** (9mm PDW), ~0.34 m without stock, 6-8k
+**vp9_ferret: Zarech ZP-9 Ferret** (9mm PDW), ~0.34 m without stock, 6-8k
 - Ref type: PP-2000 class. One-piece polymer body with the grip and the trigger-guard **hand loop** in front, mag in the grip, top rail, threaded muzzle. Clip-on stock is a part (`stock_vp9_detach`), not baked.
 - Irons `irons_vp9`. Mount points: `Mount_optic`, `Mount_muzzle`, `Mount_stock` (rear socket), `Mount_tactical`.
 - Factory mag: `mag_vp9_20`.
 
-**vs21_lynx: Varnhold VS-21 Lynx** (9x21 compact SMG), ~0.60 m stock open, 7-9k
+**vs21_lynx: Zarech ZS-21 Lynx** (9x21 compact SMG), ~0.60 m stock open, 7-9k
 - Ref type: SR-2M class. Short steel receiver with ribbed top cover and short rail, folding front grip, top-folding stamped stock, straight mag ahead of the trigger guard.
 - Groups: `foregrip` (`grip_vs21_fold`), `stock` (`stock_vs21_fold`). Irons `irons_vs21`.
 - Mount points: `Mount_optic`, `Mount_muzzle`, `Mount_foregrip`, `Mount_stock`, `Mount_tactical`.
@@ -175,7 +175,7 @@ Common: required meshes `Receiver`, `Muzzle`; points `Muzzle`, `PistolGrip`, `Ha
 - Mount points: `Mount_optic`, `Mount_muzzle`, `Mount_stock`, `Mount_tactical` (barrel clamp).
 - No magazine model (built-in tube).
 
-**bg9_gallant: Brannoch BG-9 Gallant** (9mm service pistol), ~0.22 m, 5-7k
+**bg9_gallant: Valdorno VL-9 Gallant** (9mm service pistol), ~0.22 m, 5-7k
 - Ref type: M9 / 92FS class. Open-top steel slide exposing the barrel, slide-mounted safety/decocker, exposed hammer, straight grip with checkered panels, squared trigger guard, short rail on the frame.
 - Groups: `barrel` (`barrel_bg9_std`, the visible open-top barrel). Irons `irons_bg9` (three-dot).
 - Mount points: `Mount_barrel`, `Mount_optic`, `Mount_tactical`. Moving: `Slide`. Factory mag: `mag_bg9_15`.
@@ -233,11 +233,11 @@ Columns as batch 2: **Asset** `Mods` = own part model; `baked` = factory-only, m
 | id | Name | Shape | Points | Tris | Asset |
 |---|---|---|---|---|---|
 | optic_holo_beacon | Ostrin Beacon extended holo | long box holo, big square window with hood, battery cap at the side, QD base | Eye*, `Mount_magnifier` | 1.4k | Mods |
-| optic_prism_quad | Ostrin Quadrant 4x prism | rounded prism body, big objective, rubber eyecup, rail on top | Eye*, `Mount_piggyback` | 2k | Mods |
+| optic_prism_quad | Veyrin Quadrant 4x prism | rounded prism body, big objective, rubber eyecup, rail on top | Eye*, `Mount_piggyback` | 2k | Mods |
 | magnifier_3x | Ostrin Tripler 3x flip magnifier | short tube on a flip-to-side mount, the lever on the left | Eye*, Lens ×2 | 1.2k | Mods |
 | optic_dg55_handle | DG-55 3x carry-handle sight | carry handle with an integral 3x sight in its rear | Eye*, `Mount_piggyback` | 1.5k | baked + Mods |
 | mount_dg55_rail | DG-55 railed carry handle | carry handle with a flat top rail | `Mount_optic` | 900 | Mods |
-| mount_br556_rail | Corsair handle rail | short rail that clamps on the BR-556 handle | `Mount_optic` | 500 | Mods |
+| mount_br556_rail | Corsair handle rail | short rail that clamps on the OV-556 handle | `Mount_optic` | 500 | Mods |
 
 ### 4.3 Barrels (23)
 All barrels: `Muzzle` point; threaded ones `Mount_muzzle`. Factory barrels are baked + Mods; alternatives are Mods only.
@@ -270,8 +270,8 @@ All barrels: `Muzzle` point; threaded ones `Mount_muzzle`. Factory barrels are b
 | brake_vd54b | big slotted box brake | 0.10 | 600 | baked |
 | fh_556_prong | Tolvane Fork 3-prong | 0.06 | 400 | Mods |
 | brake_556_qd | Tolvane Latch QD brake: 3 side ports + a collar | 0.06, `Mount_muzzle` | 500 | Mods |
-| supp_46 | Hollowmere Gnat: slim short can | 0.14×Ø0.03 | 600 | Mods |
-| supp_300 | Hollowmere Lull: long fat can, flat front cap | 0.20×Ø0.04 | 700 | Mods |
+| supp_46 | Brackwater Gnat: slim short can | 0.14×Ø0.03 | 600 | Mods |
+| supp_300 | Mutewell Lull: long fat can, flat front cap | 0.20×Ø0.04 | 700 | Mods |
 
 ### 4.5 Handguards (16)
 | id | Shape | Child points | Asset |
@@ -305,16 +305,16 @@ irons_hn_flip, irons_kx_flip, irons_kr55_drum, irons_br556_handle, irons_cb556_f
 | ch_kx_std | KX rear T-handle | 300 | baked + Mods |
 | ch_kx_ambi | KX handle with latches on both sides | 400 | Mods |
 | ch_ar_wing | Tolvane Wingspan: AR T-handle with a long left latch | 400 | Mods |
-| pg_hn_std | HN tan grip, straight back strap | 600 | baked + Mods |
+| pg_hn_std | BX tan grip, straight back strap | 600 | baked + Mods |
 | pg_kx_std | KX reduced-angle grip | 600 | baked + Mods |
-| pg_ar_battle | Grimwald Brawl: AR grip with a trigger-guard ledge in one piece | 700 | Mods |
-| pg_ar_low | Grimwald Lowline: vertical-angle AR grip | 600 | Mods |
+| pg_ar_battle | Halvik Brawl: AR grip with a trigger-guard ledge in one piece | 700 | Mods |
+| pg_ar_low | Halvik Lowline: vertical-angle AR grip | 600 | Mods |
 
 ### 4.9 Stocks (16)
 | id | Shape | Asset |
 |---|---|---|
-| stock_hn_fold | HN side-folding telescoping polymer, cheek riser | baked + Mods |
-| stock_hn_ssr | HN precision: adjustable cheek and butt with knobs | baked + Mods |
+| stock_hn_fold | BX side-folding telescoping polymer, cheek riser | baked + Mods |
+| stock_hn_ssr | BX precision: adjustable cheek and butt with knobs | baked + Mods |
 | stock_dk_slim | slim polymer buttstock on a tube | baked + Mods |
 | stock_dk_adjust | DK-762 adjustable: cheek + LOP knobs, FDE | baked + Mods |
 | stock_dg55_fold | skeletal side folder | baked + Mods |
@@ -334,15 +334,15 @@ irons_hn_flip, irons_kx_flip, irons_kr55_drum, irons_br556_handle, irons_cb556_f
 | id | Shape | Asset |
 |---|---|---|
 | grip_dk46_fold / grip_km9_fold / grip_vs21_fold | integral folding front grips | baked |
-| grip_fold | Grimwald Hinge: folding vertical grip | Mods |
-| grip_squad | Grimwald Squad: ribbed medium vertical grip | Mods |
-| grip_ledge | Grimwald Ledge: low finger stop | Mods |
+| grip_fold | Halvik Hinge: folding vertical grip | Mods |
+| grip_squad | Corrowind Squad: ribbed medium vertical grip | Mods |
+| grip_ledge | Halvik Ledge: low finger stop | Mods |
 
 ### 4.11 Tactical and switch (4)
 | id | Shape | Points | Tris | Asset |
 |---|---|---|---|---|
-| tac_ir_box | Lumivane Nightline: box laser with visible and IR windows, side buttons | `Laser`, `IR`, `Mount_switch` | 900 | Mods |
-| tac_ir_pointer | Lumivane Shade: small IR pointer | `Laser`, `Mount_switch` | 500 | Mods |
+| tac_ir_box | Corvane Nightline: box laser with visible and IR windows, side buttons | `Laser`, `IR`, `Mount_switch` | 900 | Mods |
+| tac_ir_pointer | Corvane Shade: small IR pointer | `Laser`, `Mount_switch` | 500 | Mods |
 | tac_light_long | Lumivane Floodline: long-body light, big head | `Light`, `Mount_switch` | 700 | Mods |
 | sw_pressure | Lumivane Tap: flat rail pad with a short coiled cable | — | 400 | Mods |
 
@@ -355,7 +355,7 @@ Each gun run includes its baked factory parts (and exports for "baked + Mods") a
 | Run | Items |
 |---|---|
 | R1 Varnhold VK family | vk556_marten, vk74k_spur, vku74_cinder, vs9m_murmur |
-| R2 Halberg & Ness | hn556_lance, hn762_halberd, hn65_pike |
+| R2 Brevaux | hn556_lance, hn762_halberd, hn65_pike |
 | R3 Draxen Werk | dk556_osprey (+ upper_dk556_std), dk762_gyr (+ upper_dk762_std), dk46_wasp |
 | R4 Kessmark rifles | kx556_vigil, kx300_vigil, kr55_tannen |
 | R5 Bullpups | br556_corsair, cb556_bulwark, vd54b_bittern |
@@ -377,11 +377,11 @@ Check after each run: rig.json bbox matches the export, every point in the entry
 
 ## 6. Engineering notes (not for Codex)
 
-1. **Caliber swaps are variant guns, not parts.** Caliber is a weapon-level constant read by client and server (ammo fit, mag fit, ballistics, sounds). A "caliber kit" part would have to change it at runtime everywhere, so the swaps from the reference (MCX 5.56/.300, Mk20 7.62/6.5) are separate guns sharing one platform: KX-556/KX-300 and HN-762/HN-65 share furniture (stock, grip, handguard, charging, rails) but not barrels or mags. The .300 and 6.5 barrels take .308-threaded cans. If a real in-raid caliber swap is wanted later, it needs a `caliber` field on the barrel part and the aggregate to override `stats.caliber`.
+1. **Caliber swaps are variant guns, not parts.** Caliber is a weapon-level constant read by client and server (ammo fit, mag fit, ballistics, sounds). A "caliber kit" part would have to change it at runtime everywhere, so the swaps from the reference (MCX 5.56/.300, Mk20 7.62/6.5) are separate guns sharing one platform: KX-556/KX-300 and BX-762/BX-65 share furniture (stock, grip, handguard, charging, rails) but not barrels or mags. The .300 and 6.5 barrels take .308-threaded cans. If a real in-raid caliber swap is wanted later, it needs a `caliber` field on the barrel part and the aggregate to override `stats.caliber`.
 2. **Upper receivers:** DK guns use an `upper` root slot; barrel, handguard and charging are child slots of the upper part (`upper/barrel` etc.). `WeaponArt` must pass `Mount_upper` through and `GunModel` must handle the nested paths for groups (`upper/handguard`). Until the art lands, GunModel uses the generic carbine stand-in.
 3. **Magnifier:** `WeaponMods.aggregate` switches handling `magnification`/`adsFov` to the magnifier when the main optic is 1x; the reticle stays the optic's. `Optics` / `Viewmodel` still pick `mainOptic` only, so the scope view does not yet render the magnifier's lens. Client follow-up.
 4. **IR:** `handling.ir` is set by IR devices (tac_ir_box, tac_ir_pointer). The beam should render only through NVGs: client follow-up (no beam renders yet).
-5. **Burst fire is not supported** (`fireModes` are semi/auto/bolt/pump). The BR-556 is auto + semi at 1000 rpm; the DG-55 and KR-55 are auto + semi.
+5. **Burst fire is not supported** (`fireModes` are semi/auto/bolt/pump). The OV-556 is auto + semi at 1000 rpm; the DG-55 and KR-55 are auto + semi.
 6. **Loot dilution:** the crate table gets 102 new parts and 8 guns. Watch the crate's gun/part share in playtests.
 7. `WeaponArt.LOOKS` has `Tan` and `Olive` but no `Plum`: add a `Plum` look (about `#4a2c2c`, plastic) for the `_Plum` suffix, or the Varnhold furniture falls back to the default look when PBR maps are missing.
 8. Stand-ins: vk556_marten and vk74k_spur use the VK builder, bg9/dp45 the handgun builder; the rest use the generic fallback until art lands.

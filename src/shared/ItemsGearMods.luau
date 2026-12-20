@@ -23,6 +23,7 @@ end
 
 local function gearPart(
 	id: string,
+	brand: string,
 	colour: string,
 	tint: { number },
 	product: string,
@@ -37,6 +38,7 @@ local function gearPart(
 	return {
 		id = id,
 		name = ItemVariants.name(colour, product),
+		brand = brand,
 		shortName = short,
 		category = "GearPart",
 		width = width,
@@ -56,20 +58,66 @@ end
 
 return {
 	-- Helmet parts.
-	gearPart("hp_shroud_bk", "Black", T.black, "Helmet Shroud", "Shrd BK", 1, 1, 0.08, 3_500),
-	gearPart("hp_shroud_tn", "Tan", T.tan, "Helmet Shroud", "Shrd TN", 1, 1, 0.08, 3_800),
-	gearPart("hp_nvg_quad_bk", "Black", T.black, "Quad-Tube NVG", "Quad BK", 2, 1, 0.9, 240_000),
-	gearPart("hp_nvg_dual_bk", "Black", T.black, "Dual-Tube NVG", "Dual BK", 2, 1, 0.55, 140_000),
-	gearPart("hp_nvg_mono_od", "Olive", T.olive, "Mono-Tube NVG", "Mono OD", 1, 1, 0.35, 72_000),
-	gearPart("hp_light_search_bk", "Black", T.black, "Helmet Searchlight", "HLite BK", 1, 1, 0.12, 8_000),
-	gearPart("hp_light_rail_tn", "Tan", T.tan, "Helmet Rail Light", "RLite TN", 1, 1, 0.06, 5_000),
-	gearPart("hp_strobe_bk", "Black", T.black, "IR Strobe", "Strb BK", 1, 1, 0.04, 6_500),
-	gearPart("hp_counterweight_cy", "Coyote", T.coyote, "Counterweight Pouch", "CWgt CY", 1, 1, 0.45, 3_000),
-	gearPart("hp_battery_bk", "Black", T.black, "NVG Battery Pack", "Batt BK", 1, 1, 0.3, 9_000),
-	gearPart("hp_earpro_od", "Olive", T.olive, "Helmet Ear Pro", "EarP OD", 2, 1, 0.3, 16_000),
-	gearPart("hp_earpro_comms_bk", "Black", T.black, "Helmet Comms Ear Pro", "Comms BK", 2, 1, 0.38, 42_000),
-	gearPart("hp_goggles_clear", "Clear", CLEAR, "Helmet Goggles", "Gogl CL", 2, 1, 0.18, 7_000),
-	gearPart("hp_patch_flag_tn", "Tan", T.tan, "Flag Patch", "Flag TN", 1, 1, 0.01, 800),
+	gearPart("hp_shroud_bk", "Strake", "Black", T.black, "Helmet Shroud", "Shrd BK", 1, 1, 0.08, 3_500),
+	gearPart("hp_shroud_tn", "Strake", "Tan", T.tan, "Helmet Shroud", "Shrd TN", 1, 1, 0.08, 3_800),
+	gearPart("hp_nvg_quad_bk", "Velmor", "Black", T.black, "Quad-Tube NVG", "Quad BK", 2, 1, 0.9, 240_000),
+	gearPart("hp_nvg_dual_bk", "Velmor", "Black", T.black, "Dual-Tube NVG", "Dual BK", 2, 1, 0.55, 140_000),
+	gearPart("hp_nvg_mono_od", "Velmor", "Olive", T.olive, "Mono-Tube NVG", "Mono OD", 1, 1, 0.35, 72_000),
+	gearPart(
+		"hp_light_search_bk",
+		"Lumivane",
+		"Black",
+		T.black,
+		"Helmet Searchlight",
+		"HLite BK",
+		1,
+		1,
+		0.12,
+		8_000
+	),
+	gearPart("hp_light_rail_tn", "Solveil", "Tan", T.tan, "Helmet Rail Light", "RLite TN", 1, 1, 0.06, 5_000),
+	gearPart("hp_strobe_bk", "Lumivane", "Black", T.black, "IR Strobe", "Strb BK", 1, 1, 0.04, 6_500),
+	gearPart(
+		"hp_counterweight_cy",
+		"Varrow",
+		"Coyote",
+		T.coyote,
+		"Counterweight Pouch",
+		"CWgt CY",
+		1,
+		1,
+		0.45,
+		3_000
+	),
+	-- Not sold or looted any more: the battery comes with the NVG. Kept so
+	-- saved copies still load.
+	gearPart("hp_battery_bk", "Velmor", "Black", T.black, "NVG Battery Pack", "Batt BK", 1, 1, 0.3, 9_000),
+	gearPart("hp_earpro_od", "Quillmere", "Olive", T.olive, "Helmet Ear Pro", "EarP OD", 2, 1, 0.3, 16_000),
+	gearPart(
+		"hp_earpro_comms_bk",
+		"Quillmere",
+		"Black",
+		T.black,
+		"Helmet Comms Ear Pro",
+		"Comms BK",
+		2,
+		1,
+		0.38,
+		42_000
+	),
+	gearPart("hp_goggles_clear", "Halcyne", "Clear", CLEAR, "Helmet Goggles", "Gogl CL", 2, 1, 0.18, 7_000),
+	gearPart("hp_patch_flag_tn", "Cairnfield", "Tan", T.tan, "Flag Patch", "Flag TN", 1, 1, 0.01, 800),
 	-- Our own Veldt camo print (the id predates the rename; ids stay stable).
-	gearPart("hp_cover_multicam", "Veldt", T.veldt, "Helmet Cover", "Covr VD", 1, 1, 0.1, 4_500),
+	gearPart(
+		"hp_cover_multicam",
+		"Cairnfield",
+		"Veldt",
+		T.veldt,
+		"Helmet Cover",
+		"Covr VD",
+		1,
+		1,
+		0.1,
+		4_500
+	),
 } :: { ItemDef }

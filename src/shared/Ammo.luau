@@ -252,7 +252,7 @@ local list: { AmmoStats } = {
 		velocity = 1600,
 		tracer = false,
 	},
-	-- 5.7 (HN-57 Wisp, PDW-57 Gale): light, fast, good penetration for a pistol round
+	-- 5.7 (BX-57 Wisp, BX-P57 Gale): light, fast, good penetration for a pistol round
 	{
 		id = "ammo_57_sb",
 		caliber = "57",
@@ -354,7 +354,7 @@ local list: { AmmoStats } = {
 		velocity = 2550,
 		tracer = true,
 	},
-	-- 9x39 subsonic (VS-9 Hush): heavy and slow, drops fast
+	-- 9x39 subsonic (ZS-9 Hush): heavy and slow, drops fast
 	{
 		id = "ammo_9x39_sub",
 		caliber = "9x39",
@@ -465,7 +465,7 @@ local list: { AmmoStats } = {
 		velocity = 2450,
 		tracer = false,
 	},
-	-- 6.5 long-range (HN-65 Pike): flat and far, hits like a .308 with less kick
+	-- 6.5 long-range (BX-65 Pike): flat and far, hits like a .308 with less kick
 	{
 		id = "ammo_65_sp",
 		caliber = "65",
@@ -536,7 +536,7 @@ local list: { AmmoStats } = {
 		velocity = 2600,
 		tracer = true,
 	},
-	-- 9x21 (VS-21 Lynx): a heavy pistol round with a hard core
+	-- 9x21 (ZS-21 Lynx): a heavy pistol round with a hard core
 	{
 		id = "ammo_9x21_fmj",
 		caliber = "9x21",
