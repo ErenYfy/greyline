@@ -1,9 +1,10 @@
-# Hollowmere Fieldcap
-- [x] FBX readback matched 2/2 rig meshes and R15 prefixes, identity transforms.
-- [x] 984 vertices verified. Front preview from Roblox -Z, left at -X (viewer right).
-- [x] Zero body penetrations. Minimum guaranteed weld-box clearance 0.0816 studs, crown 0.261 stud above head. Separate moving attachments per README.
-- [x] Layer centres in metres N/A (Head only).
-- [x] 1908 triangles in 1000-2000, 2/12 meshes, largest 1660/10000.
-- [x] One UV set, range 0.001893 to 0.998135, 0 overlaps by separating axes. Four 1024 square maps shared by 2 PBR entries.
-- [x] 0 external markings or named prints.
-- [x] Five views (grey dummy 3/4, front, back, left and isolated finish). Class 1 Hollowmere Fieldcap.
+# Hollowmere Fieldcap fit and export
+
+- [x] FBX readback matches all 2 rig entries. Head prefix and centre (0, 0.392, 0) m verified. Bounds from FBX vertices.
+- [x] Front camera looks along Roblox +Z from -Z. Left is -X. Both sides span X -310.08 to 310.08 mm. Frontmost Z -310.08 mm.
+- [x] 0 penetrating triangles. Supporting planes against the rounded head give at least 24.88 mm (0.0888 studs) clearance, minimum 0.08 studs. Torso gap 45.33 mm. Crown rise 43.0 mm.
+- [x] 0 torso meshes. Torso layer, width and front/back offsets inapplicable.
+- [x] 1724 triangles in 1000-2000, 2/12 meshes, largest 1244/10000.
+- [x] One UV set, range 0.001909 to 0.998091, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by 2 entries in pbr.json.
+- [x] 0 logos, trademarks or named prints. Procedural finishes only.
+- [x] 4 grey R15 fit views and 1 isolated close-up. Class 1 design uses woodland cotton with a stitched boonie brim, foliage loops and chin cord.

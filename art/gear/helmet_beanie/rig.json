@@ -1,0 +1,29 @@
+{
+  "item": "helmet_beanie",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Shell": {
+      "part": "Head",
+      "min": [
+        -0.2160000179624561,
+        0.08600001256942669,
+        -0.2160000179624561
+      ],
+      "max": [
+        0.2160000179624561,
+        0.24400001398086424,
+        0.2160000179624561
+      ],
+      "tris": 1820
+    }
+  }
+}

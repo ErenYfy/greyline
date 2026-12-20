@@ -1,6 +1,6 @@
 # Eldmark Ridge-6
 
-Class 5, Head attachment.  Base colour #545A3E. 500D Cordura cover with stitched binding and olive scrim.
+Class 5, Head attachment.  Base colour #545A3E. Olive woven mid-cut cover, elastic recognition band and front socket only in Head_Rails.
 
 From the repository root in PowerShell
 
@@ -10,7 +10,7 @@ From the repository root in PowerShell
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Cover | 3832 |
-| Head_Rails | 1916 |
+| Head_Cover | 3836 |
+| Head_Rails | 668 |
 | Head_Harness | 728 |
-| Total | 6476 |
+| Total | 5232 |

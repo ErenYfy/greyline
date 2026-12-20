@@ -1,6 +1,8 @@
 # Lumivane Tidewater
 
-Class 3, Head attachment.  Base colour #626462. Fine matte textured paint with woven harness and dark hardware.
+Class 3, Head attachment. Base colour #626462.
+
+Thin grey polymer with open vent slots, accessory rails and woven retention straps.
 
 From the repository root in PowerShell
 
@@ -10,7 +12,7 @@ From the repository root in PowerShell
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Shell | 2480 |
-| Head_Rails | 2004 |
-| Head_Harness | 1068 |
-| Total | 5552 |
+| Head_Shell | 2426 |
+| Head_Rails | 1916 |
+| Head_Harness | 728 |
+| Total | 5070 |

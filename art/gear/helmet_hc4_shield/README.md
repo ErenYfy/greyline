@@ -1,6 +1,8 @@
 # Varrow HC-4
 
-Class 3, Head attachment. Set Head_Shield SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.55, opaque hardware. Base colour #262724. Fine matte textured paint with woven harness and dark hardware, smoked glazing.
+Class 3, Head attachment. Base colour #262724.
+
+A heavy olive-black mid-cut shell and hinged armoured shield with smoked glazing. Set Head_Shield SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.55, opaque hardware.
 
 From the repository root in PowerShell
 
@@ -10,8 +12,8 @@ From the repository root in PowerShell
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Shell | 2220 |
-| Head_Rails | 2444 |
-| Head_Harness | 1068 |
-| Head_Shield | 1608 |
-| Total | 7340 |
+| Head_Shell | 1780 |
+| Head_Rails | 1916 |
+| Head_Harness | 728 |
+| Head_Shield | 2892 |
+| Total | 7316 |

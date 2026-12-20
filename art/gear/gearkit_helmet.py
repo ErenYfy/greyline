@@ -7,6 +7,7 @@ import gearkit as g
 
 pot=riot=assault=tide=hc4=False
 ridge=jaw=anvil=bump=halo=False
+pasgt=sphere=False
 
 def part(role):
     global bm
@@ -47,11 +48,11 @@ def bolt(p,a,r=7):
     disc(p,a,r,4,metal)
     disc(Vector(p)+Vector(a)*2,a,r*.46,1,black,6)
 
-def rope(points,r,m,loop=False,n=6):
+def rope(points,r,m,loop=False,n=6,axis=(0,0,1)):
     rows=[]
     for i,p in enumerate(points):
         u=(Vector(points[(i+1)%len(points) if loop else min(i+1,len(points)-1)])-Vector(points[i-1 if loop or i else 0])).normalized()
-        a=u.cross(Vector((0,0,1))).normalized()
+        a=u.cross(Vector(axis)).normalized()
         b=u.cross(a)
         rows.append([Vector(p)+r*(a*cos(j*2*pi/n)+b*sin(j*2*pi/n)) for j in range(n)])
     loft(rows,m,loop)
@@ -154,6 +155,7 @@ def rails():
         bolt((s*43,-W-10,105),(0,-1,0))
     for z in [105,147]:box((0,-W-17,z),(41,11,7),alloy,1)
     bolt((0,-W-10,160),(0,-1,0))
+    if ridge:return  # legacy mesh name retained for the shroud alone
     for s in (-1,1):
         z=60 if bulk else 79 if high else 70
         x=s*(W+3)
@@ -220,6 +222,15 @@ def finish(x,y,z,d,idx,pal):
     rgb=a[:,:3].copy()
     rough,met,fabric=a[:,3:].T
     z=z-392
+    if pasgt:
+        # Continuous brush shapes in object space, including across UV islands.
+        a1=x*.029+y*.019+.42*np.sin(.087*z+.06*y)
+        b1=z*.057-y*.037+.56*np.sin(.09*x-.05*z)
+        field=np.sin(a1)+np.cos(b1)+.52*np.sin(2*a1-b1)+.18*np.cos(4*b1+a1)
+        pattern=np.select([np.sin(a1+2*b1)+np.cos(2*a1) > 1.53,
+                           field<-.65,field>.85],[0,1,2],3)
+        mask=idx==base
+        rgb[mask]=np.array([[35,36,29],[99,72,48],[139,134,91],[70,78,56]])[pattern[mask]]
     cloth=fabric>0
     loop=idx==loopmat
     paint=(idx==base)&~cloth
@@ -284,7 +295,8 @@ def build(file,color,grade,budget,title):
     global parts,cap,high,bulk,arc,W,C,base,tape,edge,web,black,metal,alloy,loopmat,vent,glass,basecloth
     root=Path(file).resolve().parent
     item=root.name
-    global ridge,jaw,anvil,bump,halo,plate,scrim
+    global ridge,jaw,anvil,bump,halo,plate,scrim,pasgt,sphere
+    pasgt,sphere=item=='helmet_pasgt',item=='helmet_sphere'
     ridge=item.startswith('helmet_ridge6')
     jaw=item=='helmet_ridge6_mandible'
     anvil=item=='helmet_anvil'
@@ -300,7 +312,9 @@ def build(file,color,grade,budget,title):
     W=189 if cap else 200 if high else 215 if bulk else 209
     if pot or riot or assault:W=205 if pot else 206 if riot else 215
     C=124 if cap else 116 if high else 110
-    if ridge:W,C=214,122
+    if ridge:W,C=208,106
+    if pasgt:W,C=209,99
+    if sphere:W,C=220,84
     if anvil:W=222
     bpy.ops.wm.read_factory_settings(use_empty=True)
     parts={}
@@ -308,7 +322,8 @@ def build(file,color,grade,budget,title):
     def mat(col,r=.68,m=0,f=0,k=1):
         pal.append([i*k for i in bytes.fromhex(col)]+[r,m,f])
         return len(pal)-1
-    base=mat(color,.82 if arc or cap else .68,0,int(arc or cap))
+    cloth=arc or cap or pasgt or sphere
+    base=mat(color,.82 if cloth else .68,0,int(cloth))
     tape=mat(color,.83,0,1,.8)
     basecloth=mat(color,.83,0,1)
     edge=mat(color,k=.65)
@@ -324,7 +339,13 @@ def build(file,color,grade,budget,title):
     if ridge or anvil or bump:
         plate=mat('5A5C58' if anvil else color)
         scrim=mat('696B49',.86,0,1)
-    if bump:bump_shell()
+    if ridge or pasgt or sphere:
+        scrim=mat('C1C29A',.82,0,1)
+        field_helmet()
+        if ridge:rails()
+        harness()
+        if jaw:mandible()
+    elif bump:bump_shell()
     elif anvil:
         deep_shell()
         siege()
@@ -334,9 +355,6 @@ def build(file,color,grade,budget,title):
         if not cap:
             rails()
             harness()
-    if ridge:
-        camouflage_band()
-        if jaw:mandible()
     if alpha and not halo:face_screen()
     obs=[]
     for name,b in parts.items():
@@ -403,7 +421,11 @@ def build(file,color,grade,budget,title):
     if cap:
         surface='Ranger green cotton nylon with mesh vents and stitched peak'
     elif ridge:
-        surface='500D Cordura cover with stitched binding and olive scrim'
+        surface='Olive woven mid-cut cover, elastic recognition band and front socket only in Head_Rails'+(', painted aramid jaw guard' if jaw else '')
+    elif pasgt:
+        surface='Four-colour woodland nylon over aramid with a bound peak and flared neck skirt'
+    elif sphere:
+        surface='Round steel side plates and crown strip in a padded olive cover with tension cords'
     elif arc:
         surface='Ranger green 500D Cordura cover with stitched binding and loop panels'
     elif bump:
@@ -439,7 +461,7 @@ Class {grade}, Head attachment. {info} Base colour #{color}. {surface}.\n\nFrom 
 - [x] {total} triangles in {budget[0]}-{budget[1]}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
 - [x] One UV set, range {uv.min():.6f} to {uv.max():.6f}, 0 overlapping triangle pairs across all meshes. Four 1024 x 1024 maps shared by {len(obs)} entries in pbr.json.
 - [x] 0 logos, trademarks or named prints. Procedural finishes only.
-- [x] 4 grey R15 fit views and 1 isolated close-up. Class {grade} reads through {'a bolted steel slit plate and padded nape' if anvil else 'a thin vented high cut with clear visor' if halo else 'thin vented ABS and low rails' if bump else 'full ear armour, scrim and jaw plate' if jaw else 'full ear armour and scrim cover' if ridge else 'short bill and vented fabric insert shell' if cap else 'raised ear openings and light rails' if high else 'deep ear coverage and reinforced rim'}.
+- [x] 4 grey R15 fit views and 1 isolated close-up. Class {grade} reads through {'a bolted steel slit plate and padded nape' if anvil else 'a thin vented high cut with clear visor' if halo else 'thin vented ABS and low rails' if bump else 'covered ear bells, elastic band and jaw plate' if jaw else 'covered ear bells and elastic band' if ridge else 'a projecting peak and flared neck skirt' if pasgt else 'deep round plate pockets and raised crown strip' if sphere else 'short bill and vented fabric insert shell' if cap else 'raised ear openings and light rails' if high else 'deep ear coverage and reinforced rim'}.
 """)
 
 
@@ -624,15 +646,15 @@ def mandible():
         for z in (67,-72):bolt((s*222,-100,z),(s,0,0),12)
     def guard(i,r,h):
         k=abs(i)
-        x,y,_=point(i,126,68+r+min(6,max(0,k-5)*2),0)
-        return x,y-8*(1-min(1,k/6)),h+np.interp(k,[0,3,6,9,10],[0,2,13,35,49])
-    loft([[guard(i,r,h) for r,h in [(0,-154),(0,-102),(5,-94),(18,-94),(25,-107),(23,-145),(17,-159),(5,-159)]]
+        x,y,_=point(i,126,68+r,0)
+        return x,y-8*(1-min(1,k/6)),h+np.interp(k,[0,3,6,9,10],[0,3,18,37,49])
+    loft([[guard(i,r,h) for r,h in [(0,-154),(0,-77),(5,-70),(21,-70),(30,-97),(23,-145),(17,-159),(5,-159)]]
           for i in range(-10,11)],plate)
     loft([[guard(i,r,h) for r,h in [(18,-154),(24,-149),(24,-143),(21,-142)]] for i in range(-9,10)],edge)
     for x in range(-54,55,18):
-        box((x,-227+abs(x)*.033,-121),(8,4,23),black,1.8)
+        box((x,-230+abs(x)*.033,-108),(9,8,35),black,1.8)
     for s in (-1,1):
-        bolt((s*94,-224,-123),(0,-1,0),8)
+        bolt((s*94,-226,-114),(0,-1,0),8)
 
 
 def siege():
@@ -706,3 +728,90 @@ def bump_shell():
         for x,r,h,m in [(201,30,10,black),(205,23,5,base),(207,15,3,metal)]:
             disc((s*x,-63,78),(s,0,0),r,h,m,14)
         box((s*209,-63,78),(2,29,9),black,.7,.48)
+
+def field_helmet():
+    part('Cover')
+    # Rim elevations sampled from forehead to nape. The ear bells swell
+    # independently of the crown, with a returned peak on the infantry shell.
+    cuts=[0,3,4,5,6,7,8,9,10,12,14,15,16,18,21,24]
+    heights=([102,100,98,93,82,56,4,-44,-63,-70,-62,-49,-46,-62,-76,-80] if ridge else
+             [91,92,94,93,80,40,-23,-67,-79,-82,-83,-85,-87,-93,-98,-100] if pasgt else
+             [115,112,106,94,68,16,-43,-78,-94,-106,-109,-109,-109,-107,-105,-104])
+    def row(c,w,h,flare=0,lip=0):
+        points=[]
+        for i in range(48):
+            t=min(i,48-i)
+            z=np.interp(t,cuts,heights)+h if h<20 else h
+            swell=np.interp(t,[0,6,9,11,14,17,21,24],[0,0,.7,1,1,.65,1,1] if pasgt else [0,0,.65,1,1,.2,0,0])
+            x,y,_=point(i,c,w-c+flare*swell,z)
+            points.append((x,y-lip*max(0,1-(t/7)**2),z))
+        return points
+    bell=13 if pasgt else 10 if ridge else 0
+    peak=43 if pasgt else 0
+    rows=[row(126,194,194),row(126,194,4),row(C,W-4,0,bell,peak),
+          row(C,W,3,bell,peak),row(C,W,14,bell,peak*.87)]
+    if pasgt:rows.append(row(C,W,117,6,5))
+    elif ridge:rows.append(row(C,W,111,0))
+    else:
+        # Keep the transition above the local brow even where the ear
+        # pockets bulge at mid-height.
+        rows.append([(x,y,max(z,h+12)) for (x,y,z),(_,_,h) in
+                     zip(row(77,222,42),rows[-1])])
+    rows.extend([row(C,W,157),row(C,W-2 if sphere else W,179),row(C+2,W-6 if sphere else W-3,198)])
+    top=242 if ridge else 249 if pasgt else 244
+    for t in (.08,.19,.33,.5,.68,.85,.96):
+        rows.append(row(C*(1-t), (W-(6 if sphere else 3))*(1-t),198+(top-198)*sqrt(1-(1-t)**2)))
+    loft(rows,base)
+    for j,f in enumerate(bm.faces):
+        if j<48 or j==len(bm.faces)-2:f.material_index=black
+        elif j<192:f.material_index=tape
+    loft([row(C,W+2,2,bell,peak),row(C,W+2,13,bell,peak*.9),
+          row(C,W-2,14,bell,peak*.9),row(C,W-2,1,bell,peak)],edge,True)
+
+    if sphere:
+        # Padded longitudinal pocket bridges the two round side panels.
+        path=[(y,z) for _,y,z in [r[0] for r in rows[3:11]]]
+        path+=[(-93,239),(0,244),(93,239)]
+        path+=[(y,z) for _,y,z in [r[24] for r in rows[3:11][::-1]]]
+        strip=[]
+        for j,(y,z) in enumerate(path):
+            a,b=path[max(j-1,0)],path[min(j+1,len(path)-1)]
+            n=Vector((0,a[1]-b[1],b[0]-a[0])).normalized()
+            strip.append([Vector((x,y,z))+n*d for x,d in
+                          [(-85,-7),(-86,-4),(-78,1),(-62,3),(0,7),(62,3),(78,1),(86,-4),(85,-7)]])
+        loft(strip,basecloth)
+        for k in (2,6):rope([r[k] for r in strip],3,tape,n=5,axis=(1,0,0))
+        for s in (-1,1):
+            # Lacing runs through paired webbing tabs on the plate pockets.
+            for y in (-60,0,60):
+                box((s*220,y,61),(7,23,48),tape,2)
+                disc((s*223,y,63),(s,0,0),8,3,alloy)
+            rope([(s*223,y,z) for y,z in [(-68,58),(-60,63),(0,63),(60,63),(67,58)]],3,web)
+            # Curved welt around the steel insert pocket.
+            arc_points=[]
+            for a in np.linspace(-2.2,2.2,23):
+                y=153*sin(a)
+                z=36+138*cos(a)
+                radius=np.interp(z,[-105,42,157,179],[136,145,136,134])
+                c=np.interp(z,[-105,42,157,179],[84,77,84,84])
+                arc_points.append((s*(c+sqrt(radius**2-max(0,abs(y)-c)**2)),y,z))
+            rope(arc_points,4,tape,n=6,axis=(1,0,0))
+            for y in (-49,49):bolt((s*221,y,-61),(s,0,0),10)
+        return
+
+    for i in (5,19,29,43):
+        rope([r[i] for r in rows[4:]]+[(0,0,top)],2.3,tape,n=5,axis=(1,1 if i in (5,29) else -1,0))
+    low=121 if pasgt else 114
+    loft([row(C,W+d,low+h) for d,h in [(-1,0),(4,0),(5,3),(5,31),(4,34),(-1,34)]],web,True)
+    for s in (-1,1):
+        box((s*47,W+6,low+17),(29,4,16),scrim,1)
+        for y in (-76,76):
+            box((s*(W+5),y,low+17),(7,17,52),tape,2)
+        if ridge:
+            for y in (-47,47):
+                disc((s*215,y,0),(s,0,0),12,7,edge)
+                bolt((s*219,y,0),(s,0,0),8)
+        else:
+            for y in (-59,0,59):
+                box((s*211,y,83),(5,29,6),tape,1)
+                box((s*218,y,-22),(6,29,6),tape,1)

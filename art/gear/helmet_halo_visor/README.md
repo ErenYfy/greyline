@@ -1,6 +1,8 @@
-# Strake Halo with visor
+# Strake Halo
 
-Class 1, Head attachment. Set Head_Visor SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.25, opaque hardware. Base colour #626462. Fine matte ABS with low black rails, clear polycarbonate.
+Class 1, Head attachment. Base colour #626462.
+
+A rounded grey shell and continuous dark full-face visor with a rubber seal. Set Head_Visor SurfaceAppearance AlphaMode to Transparency. Glazing alpha 0.6, opaque hardware.
 
 From the repository root in PowerShell
 
@@ -10,7 +12,7 @@ From the repository root in PowerShell
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Shell | 1452 |
-| Head_Harness | 1068 |
-| Head_Visor | 1570 |
-| Total | 4090 |
+| Head_Shell | 1436 |
+| Head_Harness | 728 |
+| Head_Visor | 1880 |
+| Total | 4044 |
