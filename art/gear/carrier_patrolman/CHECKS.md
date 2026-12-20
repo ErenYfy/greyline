@@ -1,9 +1,9 @@
-# Strake Patrolman
-- [x] FBX readback matched 4/4 rig entries and R15 prefixes with identity transforms.
-- [x] 4493 vertices verified against the axis conversion. Front camera at Roblox -Z, left at -X (viewer right).
-- [x] 0 penetrating triangles. Guaranteed minimum clearance 0.10071 studs. Torso |X| below 0.6 at most 1.0571 studs. Front depth including hardware 0.4429 studs. 2 independent body attachments.
-- [x] UpperTorso Z centres in metres Back +0.17960, Front -0.21610, Harness -0.00175.
-- [x] 8202 triangles within 8000-10000, 4/12 meshes, largest 3456/10000.
-- [x] One UV set spanning 0.001766 to 0.998234, 0 overlaps by separating axes. Four 1024 x 1024 maps shared across 4 PBR entries.
-- [x] 0 logos, trademark names or named prints.
-- [x] 5 previews including grey R15 three-quarter, front, back, left and isolated finish. Class 2 panel depth 0.1532 studs before attachments. Front and back panels 492 mm (87.9% of torso). Closures fold to  +/-1.0571 studs on both faces, open under each arm.
+# Strake Patrolman load-bearing vest
+- [x] FBX readback matched 4/4 rig meshes and R15 prefixes, identity transforms.
+- [x] 4318 vertices verified. Front preview from Roblox -Z, left at -X (viewer right).
+- [x] Zero body penetrations. Minimum guaranteed weld-box clearance 0.1007 studs, torso |X| below 0.6 at most 1.057 studs, depth 0.438 studs. Separate moving attachments per README.
+- [x] Layer centres in metres Back +0.1786, Front -0.2154, Harness +0.0000.
+- [x] 8016 triangles in 8000-10000, 4/12 meshes, largest 4232/10000.
+- [x] One UV set, range 0.001757 to 0.998243, 0 overlaps by separating axes. Four 1024 square maps shared by 4 PBR entries.
+- [x] 0 external markings or named prints.
+- [x] Five views (grey dummy 3/4, front, back, left and isolated finish). Class 2 Strake Patrolman load-bearing vest. Front and back panels 492 mm (87.9% of torso). Side closures return to the arm seam on each face, open under the arms for clearance. Soft panel depth 0.153 studs before cargo and radio.

@@ -1,4 +1,4 @@
-# Soft patrol vest
+# Concealable soft vest
 
 Class 2. Front and back panels 490 mm (87.5% of torso). Side closures return to the arm seam on each face, open under the arms for clearance.
 
@@ -12,7 +12,7 @@ Rebuild from repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| UpperTorso_Front | 672 |
-| UpperTorso_Harness | 4912 |
-| UpperTorso_Back | 672 |
-| Total | 6256 |
+| UpperTorso_Harness | 4296 |
+| UpperTorso_Front | 356 |
+| UpperTorso_Back | 356 |
+| Total | 5008 |

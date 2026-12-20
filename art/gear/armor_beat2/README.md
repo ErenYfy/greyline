@@ -1,4 +1,4 @@
-# Strake Beat-2
+# Strake Beat-2 quilted flak jacket
 
 Class 2. Front and back panels 504 mm (90.0% of torso). Side closures return to the arm seam on each face, open under the arms for clearance.
 
@@ -12,8 +12,8 @@ Rebuild from repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| UpperTorso_Harness | 4368 |
-| UpperTorso_Front | 1512 |
-| LowerTorso_Flap | 420 |
-| UpperTorso_Back | 636 |
-| Total | 6936 |
+| UpperTorso_Harness | 2632 |
+| UpperTorso_Front | 2384 |
+| LowerTorso_Flap | 496 |
+| UpperTorso_Back | 612 |
+| Total | 6124 |

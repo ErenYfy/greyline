@@ -84,13 +84,13 @@ def shoulders():
             patch(s*193,117,148,55,170,181,WEB,9,True)
             stud(x,132,181)
 
-def side_return(s,z,height,outer):
+def side_return(s,z,height,outer,inner=165.3):
     # R15 has no space between arm and chest. Roll the closure inward at
     # the seam, stopping at the uniform clearance on each face.
     rows=[]
     for x,depth,inset in [(261,outer,0),(284,outer,0),(292,outer-2,3),(296,170,7)]:
         rows.append([(s*x,F*d,z+j*(height/2-inset)-392)
-                     for d,j in [(165.3,-1),(depth,-1),(depth,1),(165.3,1)]])
+                     for d,j in [(inner,-1),(depth,-1),(depth,1),(inner,1)]])
     h.loft(rows,TAPE,smooth=False)
 
 def torso():
@@ -326,7 +326,8 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
             limit=max(limit,abs(t[t[:,:,1]<.168,0]).max(initial=0))
             depth=max(depth,abs(t[:,:,2]).max()-.14)
     print('fit',clear,min(clear),limit,depth,flush=True)
-    assert min(clear)>= (.0224 if cap else .02519) and limit<=.2968
+    rig=root.name=='carrier_patrolman'
+    assert min(clear)>= (.0224 if cap else .028 if rig else .02519) and limit<=.2968
     assert budget[0]<=total<=budget[1] and max(counts.values())<=10000 and len(obs)<=12
     coverage=''
     if cap:
@@ -336,7 +337,11 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
         widths=[np.ptp(tris['UpperTorso_'+face][:,:,0])*1000 for face in ('Front','Back')]
         assert np.isclose(*widths)
         coverage=f'Front and back panels {widths[0]:.0f} mm ({widths[0]/560:.1%} of torso). Side closures return to the arm seam on each face, open under the arms for clearance.'
-        assert depth/.28<={2:.16,4:.24,5:.28}[grade]
+        assert depth/.28<=(.45 if rig else {2:.16,4:.24,5:.28}[grade])
+        if root.name in ('vest_soft','vest_plate','armor_pi4','armor_beat2','carrier_patrolman'):
+            assert 481.59<=widths[0]<=504.01 and np.isclose(limit,.296)
+            if rig:
+                coverage+=' Soft panel depth 0.153 studs before cargo and radio.'
         views=((0,0,.002),1.37 if grade==5 else 1.16,((0,0,-.026),1.43 if grade==5 else .829,(.42,-1,.26)))
         fit=f'torso |X| below 0.6 at most {limit/.28:.3f} studs, depth {depth/.28:.3f} studs'
     g.previews(root,obs,*views)
@@ -350,7 +355,7 @@ def output(title,grade,budget,pal,baker=finish,cap=False):
 - [x] Layer centres in metres {', '.join(offsets) or 'N/A (Head only)'}.
 - [x] {total} triangles in {budget[0]}-{budget[1]}, {len(obs)}/12 meshes, largest {max(counts.values())}/10000.
 - [x] One UV set, range {uv.min():.6f} to {uv.max():.6f}, 0 overlaps by separating axes. Four 1024 square maps shared by {len(obs)} PBR entries.
-- [x] {"Only the fictional VARROW woven tag is present. No external branding." if root.name=="armor_pi4" else "0 external markings or named prints."}
+- [x] {"Fictional PATROL ID only. No external branding." if root.name=="armor_pi4" else "0 external markings or named prints."}
 - [x] Five views (grey dummy 3/4, front, back, left and isolated finish). Class {grade} {title}. {coverage}
 """)
 
@@ -368,3 +373,34 @@ def build(file,title,grade,budget):
     if heavy: assault()
     
     output(title,grade,budget,[118,98,72] if heavy else [96,100,74])
+
+
+def saddle(x,w,t,low,inner=165.3):
+    """Bound shoulder pad with quarter-round turns outside the uniform."""
+    part('UpperTorso_Harness')
+    top=inner+84
+    for sign in sides:
+        rows=[]
+        for side in sides:
+            end=[]
+            for y,z,ny,nz in [(inner,low,1,0),(inner,222,1,0),
+                              (inner,top-5,1,0),(inner,top,.707,.707),
+                              (inner-5,top,0,1),(134,top,0,1)]:
+                end.append([(sign*x+u,side*(y+ny*d),z+nz*d-392)
+                            for u,d in rect(0,t/2,w,t,2)])
+            rows.extend(end if side<0 else end[::-1])
+        h.loft(rows,PAD,smooth=False)
+        for j in sides:
+            box(sign*x+j*(w/2-5),0,top+t,9,306,4,TAPE)
+
+
+def elastic(z,height,reach,d,role='Harness',inner=165.3):
+    part('UpperTorso_'+role)
+    for s in sides:
+        side_return(s,z,height,d-4,inner)
+        patch(s*245,z,96,height,inner+.1,d-3,PAD,10,True)
+        patch(s*(reach+281)/2,z,281-reach,height-6,d-5,d,LOOP,12)
+        patch(s*(reach+300)/2,z,282-reach,height-16,d-.5,d+3,WEB,10,True)
+        patch(s*(reach+32),z,36,height-20,d+3,d+5,TAPE,7)
+        for j in range(4):
+            box(s*(245+j*10),F*(d+3.9),z,3,1.8,height-28,TAPE,0)

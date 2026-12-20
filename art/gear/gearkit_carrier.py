@@ -482,3 +482,161 @@ def reinforce(style):
                     for z in (142,235):
                         patch(x,z,41,20,186,191,TAPE,3)
                         box(x,a.F*192,z,32,2,4,THREAD,0)
+
+
+def breacher():
+    bags(True)
+    yoke()
+    rear(False)
+    # Sheath on one side, stand-off tool keepers on the other.
+    patch(-105,-45,72,280,D+4,249,PAD,14,True)
+    for z in (-126,25):
+        patch(-105,z,76,32,248,255,WEB)
+        stud(-105,z,256)
+        for x in (74,143):
+            box(x,239,z,10,42,37,WEB,3)
+        patch(108,z,80,37,258,265,TAPE)
+        stud(131,z,266)
+    a.F=-1
+    part('UpperTorso_Front')
+    # Clamshell pouch with a perimeter zipper between the two gussets.
+    for start,end,w,l,m in [(214,230,366,218,PAD),(229,238,363,215,BLACK),
+                            (237,252,366,218,CLOTH)]:
+        patch(0,-71,w,l,start,end,m,23,True)
+    patch(0,-58,326,132,252,258,LOOP,14,True)
+    patch(0,-3,318,13,258,261,BLACK,4)
+    for s in sides:
+        x=s*56
+        box(x,-234,39,23,13,8,SNAP)
+        h.rope([(x+s*u,-d,z-392) for u,d,z in
+                [(0,234,43),(12,255,43),(31,261,22),(45,261,19),(25,254,45),(8,234,43)]],3,GRIP,n=6)
+        patch(s*92,24,39,16,260,265,WEB,4)
+        patch(s*141,-94,32,122,258,262,TAPE)
+        stud(s*141,-142,263)
+    for z in (-96,-48):
+        loops(z,242,259)
+    patch(0,104,235,74,D-1,D+5,LOOP,8,True)
+    for i,x in enumerate(range(-149,150,5)):
+        box(x,-262,-3+(-1)**i,3,2,7,GRIP,0)
+    for s in sides:
+        x=s*145
+        patch(x,-51,35,103,259,262,WEB)
+        buckle(x,-65,258,38)
+        patch(x,-117,28,92,260,262,WEB)
+        for z in (-155,-125,2):
+            box(x,-262,z,23,1.4,3,THREAD,0)
+        for z in range(-149,0,6):
+            for j in sides:
+                box(x+j*11,-262,z,2,1.4,4,THREAD,0)
+        patch(s*193,97,51,103,203,220,WEB,6,True)
+        buckle(s*193,94,225,47)
+        patch(s*193,59,32,49,220,227,TAPE)
+    for x in range(-105,106,6):
+        for z in (74,134):
+            box(x,-221,z,4,2,2,THREAD,0)
+    lower()
+    a.F=-1
+    panel(mirror([(60,-465),(83,-452),(155,-316),(149,-283)]),212,236,PAD,9)
+    panel(mirror([(54,-448),(71,-437),(131,-324),(129,-302)]),235,241,CLOTH,3)
+    for s in sides:
+        patch(s*88,-302,40,83,241,247,WEB)
+        stud(s*88,-328,248)
+
+
+def hold():
+    yoke(True)
+    assault()
+    for a.F in sides:
+        part('UpperTorso_Collar')
+        for s in sides:
+            panel([(s*x,z) for x,z in [(8,161),(96,156),(150,183),(178,256),
+                                        (169,288),(97,288),(14,247)]],207,231,PAD,8)
+        patch(0,209,192,57,231,237,WEB,9,True)
+        for s in sides:
+            patch(s*69,209,36,49,237,242,TAPE)
+            stud(s*69,209,243)
+            patch(s*188,136,68,124,224,234,WEB,8,True)
+            if a.F<0:
+                buckle(s*188,121,238,58)
+            else:
+                stud(s*188,135,235)
+        for s in sides:
+            return_edge(s,-68,298,211)
+            patch(232*s,-68,118,293,170,215,PAD,17,True)
+        part('UpperTorso_Front' if a.F<0 else 'UpperTorso_Back')
+        panel(mirror([(232,-223),(252,-202),(252,118),(218,185),(182,208),(116,208),(64,175)]),
+              inner,201,PAD,8)
+        panel(mirror([(201,-213),(233,-181),(233,47),(185,157),(146,180),(76,169)]),
+              198,D-1,CLOTH,10)
+        # Overlapping side wings close across the abdomen.
+        for s in sides:
+            panel([(s*x,z) for x,z in [(43,-176),(258,-192),(290,-168),(290,-19),
+                                        (259,-3),(88,-21),(43,-47)]],215,235,WEB,8)
+            for z in (-138,-69):
+                patch(s*182,z,212,41,235,241,TAPE,6,True)
+                stud(s*265,z,242)
+                patch(s*158,z,45,46,241,247,WEB,5)
+                for j in sides:
+                    box(s*158,a.F*248,z+j*16,36,2,3,THREAD,0)
+        patch(0,-104,214,178,234,249,PAD,17,True)
+        for z in (-159,-105,-51):
+            loops(z,194,249)
+        for z in (31,86,141):
+            loops(z,366 if z==31 else 304 if z==86 else 228,D)
+        part('LowerTorso_Flap')
+        panel(mirror([(214,-333),(259,-311),(277,-249),(251,-225)]),inner,212,PAD,8)
+        patch(0,-268,486,51,211,219,WEB,10,True)
+    # Articulated rear apron with shorter hip sections.
+    for s in sides:
+        panel([(s*x,z) for x,z in [(94,-399),(201,-374),(257,-326),(242,-265),(94,-265)]],216,234,CLOTH,6)
+    panel(mirror([(83,-432),(111,-413),(144,-279),(124,-253)]),218,242,PAD,7)
+    for s in sides:
+        patch(s*83,-290,38,77,242,248,WEB)
+        stud(s*83,-309,249)
+
+
+def trench():
+    yoke(True)
+    wings(False)
+    rear(False)
+    panel(mirror([(220,-221),(W,-189),(W,72),(153,180),(91,180)]),inner,D-1,CLOTH,8)
+    belly()
+    part('UpperTorso_Front')
+    for s in sides:
+        panel([(s*x,z) for x,z in [(12,-210),(26,-222),(227,-222),(W,-192),
+                                    (W,68),(195,167),(144,167),(25,86),(12,61)]],
+              inner,D-1,CLOTH,8)
+        patch(s*22,-66,21,278,D-1,D+5,TAPE,4)
+        x=s*104
+        for center in (-152,-5):
+            pouch(x,center,120,105,34,True)
+            for dz in (70,79):
+                box(x,-244,center+dz,96,5,5,GRIP,1)
+            patch(x,center-30,33,41,250,256,WEB)
+            stud(x,center-34,257)
+            for j in sides:
+                patch(x+j*42,center,14,81,255,260,TAPE,3)
+        patch(s*196,-54,45,245,D+2,D+11,TAPE,6,True)
+        for z in (-137,-70,-3):
+            patch(s*196,z,52,34,D+11,D+16,WEB,4)
+            stud(s*196,z,D+17)
+        patch(s*163,116,79,63,D-1,D+5,LOOP,6,True)
+        buckle(s*173,118,D+9,55)
+    patch(0,-69,32,292,184,220,BLACK,6)
+    for i,z in enumerate(range(-204,68,6)):
+        box((-1)**i*2,-222,z,14,5,4,SNAP,0)
+    box(0,-225,62,24,11,28,SNAP,3)
+    h.rope([(-6,-231,-332),(-12,-236,-374),(12,-236,-374),(6,-231,-332)],3,BLACK,n=6)
+    patch(0,12,27,31,233,240,TAPE,3)
+
+
+def rebuild(file,cut):
+    global C,D,W
+    C=6 if cut==hold else 5
+    title,color,D,W,lo,hi=styles[C]
+    if cut==trench:
+        title,color,D,W,lo,hi='Cairnfield Trench-5','464E38',216,252,10000,12000
+    a.start(file)
+    a.pi4=False
+    cut()
+    deliver(title,color,lo,hi,field_finish if cut==trench else finish)

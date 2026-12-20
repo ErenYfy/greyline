@@ -1,11 +1,11 @@
 {
-  "UpperTorso_Front": {
+  "UpperTorso_Harness": {
     "BaseColor": "textures_pbr/vest_soft_BaseColor.png",
     "Normal": "textures_pbr/vest_soft_Normal.png",
     "Roughness": "textures_pbr/vest_soft_Roughness.png",
     "Metalness": "textures_pbr/vest_soft_Metalness.png"
   },
-  "UpperTorso_Harness": {
+  "UpperTorso_Front": {
     "BaseColor": "textures_pbr/vest_soft_BaseColor.png",
     "Normal": "textures_pbr/vest_soft_Normal.png",
     "Roughness": "textures_pbr/vest_soft_Roughness.png",
