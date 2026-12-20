@@ -739,18 +739,14 @@ function WeaponController.start()
 			local a = anims
 			local animNow = os.clock()
 			local reloadPose = if a then a:pose(animNow) else CFrame.identity
-			-- Sprint: gun rolled over to the left, muzzle up-left.
+			-- Sprint (BRM5): long guns drop to the bottom centre, swung left
+			-- with the sight facing you, support hand off; handguns tuck low.
 			local sprintTarget = if sprinting and moving and aimProgress < 0.05 then 1 else 0
 			-- Through a spring: swings a little past the pose and settles,
 			-- slower with heavy guns.
 			sprintSpring.freq = 3.2 / inertia
 			sprintBlend = WeaponAnim.springStep(sprintSpring, sprintTarget, dt)
-			local sprintPose = CFrame.new(0.1 * sprintBlend, -0.06 * sprintBlend, 0.05 * sprintBlend)
-				* CFrame.Angles(
-					math.rad(12) * sprintBlend,
-					math.rad(10) * sprintBlend,
-					math.rad(40) * sprintBlend
-				)
+			local sprintPose = Viewmodel.poseCFrame(WeaponHold.sprintPose(vm.hold, sprintBlend))
 			-- Low ready while walking: once the gun has been idle (no shot, aim,
 			-- reload or busy hands) for half a second it dips to the bottom
 			-- centre. Slow to settle in (slower with weight), snaps back out.
@@ -807,6 +803,20 @@ function WeaponController.start()
 			local zoom = math.tan(math.rad(HIP_FOV) / 2) / math.tan(math.rad(fov) / 2)
 			local shown = firstPerson and enabled and not scoped
 			local overlay = if a then a:overlay(animNow, camera.CFrame, handleLocal, shown) else nil
+			-- Sprinting with a long gun: the support hand lets go and drops
+			-- out of view (unless an animation is already moving it).
+			local release = WeaponHold.supportRelease(vm.hold, sprintBlend)
+			if release > 0 and (overlay == nil or overlay.leftHand == nil) then
+				local d = WeaponHold.SUPPORT_DROP
+				local dropAt = handleLocal:PointToObjectSpace(Vector3.new(d.x, d.y, d.z))
+				local left = vm.leftRest:Lerp(CFrame.new(dropAt) * vm.leftRest.Rotation, release)
+				overlay = {
+					parts = if overlay then overlay.parts else nil,
+					hidden = if overlay then overlay.hidden else nil,
+					rightHand = if overlay then overlay.rightHand else nil,
+					leftHand = left,
+				} :: Viewmodel.Overlay
+			end
 			vm:render(camera.CFrame, handleLocal, shown, zoom, overlay)
 		end
 

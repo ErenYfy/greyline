@@ -82,11 +82,11 @@ local TUNED: { [string]: Tuned } = {
 		eye = 1.05,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},
-	k45_bramble = { hip = pose(0.33, -0.45, -0.95, 1, 12, 2), eye = 0.42 },
-	ar556_sentry = { hip = pose(0.34, -0.46, -0.95, 1, 12, 2), eye = 0.4 },
+	k45_bramble = { hip = pose(0.33, -0.48, -0.95, 1, 12, 2), eye = 0.42 },
+	ar556_sentry = { hip = pose(0.34, -0.49, -0.95, 1, 12, 2), eye = 0.4 },
 	-- The shotgun's high comb fills the view from closer in.
-	m12_harrow = { hip = pose(0.34, -0.46, -1.0, 1, 12, 2), eye = 0.85 },
-	sr308_longrun = { hip = pose(0.35, -0.47, -1.0, 1, 12, 2), eye = 0.4 },
+	m12_harrow = { hip = pose(0.34, -0.49, -1.0, 1, 12, 2), eye = 0.85 },
+	sr308_longrun = { hip = pose(0.35, -0.50, -1.0, 1, 12, 2), eye = 0.4 },
 	-- The long bolt gun rides lower and further out so its scope doesn't sit
 	-- in front of the eye at the hip. Not carried low: it's a precision rifle
 	-- the player walks with scoped up.
@@ -339,6 +339,46 @@ function WeaponHold.carryPose(hold: Hold, blend: number): Pose
 	end
 	local b = math.clamp(blend, WeaponHold.CARRY_MIN, WeaponHold.CARRY_MAX)
 	return pose(full.x * b, full.y * b, full.z * b, full.pitch * b, full.yaw * b, full.roll * b)
+end
+
+-- Sprint (BRM5 live capture 2026-12-20, frames 02/05): long guns drop to the
+-- bottom centre and swing ~45 deg left so the muzzle points down-left and the
+-- sight faces the camera; the support hand lets go (SUPPORT_DROP). Handguns
+-- tuck low with the muzzle down and keep both hands on. Relative to the hip,
+-- applied on top of it like the low ready.
+WeaponHold.SPRINT = pose(-0.16, -0.26, 0.1, -6, 45, 10)
+WeaponHold.SPRINT_HEAVY_EXTRA = pose(0, -0.05, 0.03, -3, 0, 0)
+WeaponHold.SPRINT_PISTOL = pose(-0.02, -0.14, 0.06, -28, 10, 6)
+-- Camera-space point the support hand drops to while sprinting with a long
+-- gun (below the bottom-left edge of the screen).
+WeaponHold.SUPPORT_DROP = { x = -0.75, y = -1.9, z = -0.45 } :: Offset
+
+-- The hold's sprint pose at `blend` (0..1, may overshoot a little through
+-- the spring).
+function WeaponHold.sprintPose(hold: Hold, blend: number): Pose
+	local full = if hold.twoHand ~= nil then WeaponHold.SPRINT_PISTOL else WeaponHold.SPRINT
+	local e = if hold.twoHand == nil and hold.lowCarry
+		then WeaponHold.SPRINT_HEAVY_EXTRA
+		else pose(0, 0, 0, 0, 0, 0)
+	local b = math.clamp(blend, -0.2, 1.2)
+	return pose(
+		(full.x + e.x) * b,
+		(full.y + e.y) * b,
+		(full.z + e.z) * b,
+		(full.pitch + e.pitch) * b,
+		(full.yaw + e.yaw) * b,
+		(full.roll + e.roll) * b
+	)
+end
+
+-- How far (0..1) the support hand has let go of the gun while sprinting.
+-- Handguns keep both hands on.
+function WeaponHold.supportRelease(hold: Hold, sprintBlend: number): number
+	if hold.twoHand ~= nil then
+		return 0
+	end
+	-- Lets go once the swing is well under way, grabs back early.
+	return math.clamp((sprintBlend - 0.35) / 0.4, 0, 1)
 end
 
 return WeaponHold
