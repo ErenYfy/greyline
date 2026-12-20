@@ -1,0 +1,115 @@
+--!strict
+-- Colour variants: items that are the same product (one 3D model) as a base
+-- item in another colour. A variant copies everything from its base (armor
+-- class, durability, zones, weight, size, slots, blocks flags, price) unless
+-- it overrides it here, and is named "<colour> <product>" from the base's
+-- `product`. Pure data plus the merge rule; Items.luau appends the results.
+--
+-- Art: a variant uses its own Assets.Gear.<id> when that exists (own
+-- textures on the shared mesh), else its base's art, recoloured to `tint`
+-- where the art is tint-ready; the stand-in look is the base's, recoloured
+-- (GearArt.artIds, GearLook).
+--
+-- Ids stay stable (saves, loot, AI and trader tables name them).
+
+local Types = require("./Types")
+
+type ItemDef = Types.ItemDef
+
+export type Variant = {
+	id: string,
+	variantOf: string,
+	colour: string,
+	tint: { number },
+	shortName: string,
+	-- Optional overrides; anything not listed comes from the base.
+	basePrice: number?,
+	weight: number?,
+	armor: Types.ArmorDef?,
+}
+
+local ItemVariants = {}
+
+-- The display name of a colourway.
+function ItemVariants.name(colour: string, product: string): string
+	return `{colour} {product}`
+end
+
+-- The item a variant becomes, given its base. Errors when the base can't
+-- have colour variants (no product or colour, or itself a variant).
+function ItemVariants.resolve(base: ItemDef, v: Variant): ItemDef
+	local product = base.product
+	if product == nil or base.colour == nil then
+		error(`{v.id}: base {base.id} needs a product and a colour`)
+	end
+	if base.variantOf ~= nil then
+		error(`{v.id}: base {base.id} is itself a variant of {base.variantOf}`)
+	end
+	local def = table.clone(base)
+	def.id = v.id
+	def.name = ItemVariants.name(v.colour, product)
+	def.shortName = v.shortName
+	def.colour = v.colour
+	def.tint = v.tint
+	def.variantOf = base.id
+	def.basePrice = v.basePrice or base.basePrice
+	def.weight = v.weight or base.weight
+	def.armor = v.armor or base.armor
+	return def
+end
+
+-- Colours shared with GearLook's stand-in palette.
+ItemVariants.TINTS = table.freeze({
+	olive = { 84, 90, 62 },
+	tan = { 160, 140, 104 },
+	coyote = { 118, 98, 72 },
+	ranger = { 96, 100, 74 },
+	black = { 24, 24, 24 },
+	grey = { 98, 100, 98 },
+	woodland = { 70, 78, 56 },
+} :: { [string]: { number } })
+
+local T = ItemVariants.TINTS
+
+ItemVariants.LIST = table.freeze({
+	-- Ballistic Helmet (high-cut, base helmet_ballistic in olive).
+	{
+		id = "helmet_hc1",
+		variantOf = "helmet_ballistic",
+		colour = "Tan",
+		tint = T.tan,
+		shortName = "Balst TN",
+	},
+	{
+		id = "helmet_bulwark",
+		variantOf = "helmet_ballistic",
+		colour = "Coyote",
+		tint = T.coyote,
+		shortName = "Balst CY",
+	},
+	{
+		id = "helmet_arc3",
+		variantOf = "helmet_ballistic",
+		colour = "Ranger Green",
+		tint = T.ranger,
+		shortName = "Balst RG",
+	},
+	-- HC-4 Shield Helmet (base helmet_hc4_shield in olive).
+	{
+		id = "helmet_visor",
+		variantOf = "helmet_hc4_shield",
+		colour = "Black",
+		tint = T.black,
+		shortName = "HC-4 BK",
+	},
+	-- Tidewater Bump Helmet (base helmet_tidewater in grey).
+	{
+		id = "helmet_ventline",
+		variantOf = "helmet_tidewater",
+		colour = "Black",
+		tint = T.black,
+		shortName = "Tidew BK",
+	},
+} :: { Variant })
+
+return table.freeze(ItemVariants)

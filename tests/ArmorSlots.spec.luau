@@ -67,8 +67,10 @@ return {
 				if string.sub(def.id, 1, 8) == "carrier_" then
 					T.truthy(ArmorSlots.isArmoredRig(def), `{def.id} is an armored rig`)
 				end
+				-- Colourways are named "<colour> <product>" instead (ItemVariants).
 				if
 					def.brand ~= nil
+					and def.product == nil
 					and (def.category == "Helmet" or def.category == "Armor" or def.category == "Rig")
 				then
 					T.eq(

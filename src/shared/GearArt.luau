@@ -11,6 +11,7 @@
 -- for the standard blocky R15 body (R15_SIZES) and scaled to the real part.
 -- Brief and Studio import steps: docs/art/gear-art-requests.md.
 
+local Items = require("./Items")
 local ItemsGear = require("./ItemsGear")
 
 local GearArt = {}
@@ -141,6 +142,37 @@ end
 
 function GearArt.artId(id: string): string
 	return itemByLook[id] or id
+end
+
+-- Colour variants (ItemVariants.luau) share their base's mesh: the art ids
+-- to try for `id`, best first. A variant's own art (its textures on the
+-- shared mesh) wins; else the base's art, recoloured by `GearArt.tint`.
+function GearArt.artIds(id: string): { string }
+	local own = GearArt.artId(id)
+	local base = Items.baseOf(id)
+	if base == id then
+		return { own }
+	end
+	return { own, GearArt.artId(base) }
+end
+
+-- The item whose stand-in look `id` borrows (its base for a colour variant).
+function GearArt.lookId(id: string): string
+	return Items.baseOf(id)
+end
+
+-- The colour (r, g, b 0-255) to repaint borrowed art and stand-ins with
+-- when `id` shows `fromId`'s look, and the colour it repaints (the base's
+-- tint). nil when nothing changes: own look, or no tints.
+function GearArt.tint(id: string, fromId: string): ({ number }?, { number }?)
+	if fromId == id then
+		return nil, nil
+	end
+	local def, from = Items.get(id), Items.get(fromId)
+	if def == nil or from == nil or def.tint == nil or from.tint == nil then
+		return nil, nil
+	end
+	return def.tint, from.tint
 end
 
 return table.freeze(GearArt)
