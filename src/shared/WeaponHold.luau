@@ -65,8 +65,9 @@ local function pose(x: number, y: number, z: number, pitch: number, yaw: number,
 	return { x = x, y = y, z = z, pitch = pitch, yaw = yaw, roll = roll }
 end
 
--- Long guns sit low and just right of centre, turned in a little so the
--- muzzle points near the screen centre (3, 5, 3 degrees of turn-in).
+-- Long guns sit low right, almost level and pointing nearly straight ahead
+-- (pitch 1, yaw 4, roll 1), like the Black Hawk Rescue Mission 5 hip hold:
+-- the barrel runs into the screen centre instead of crossing it.
 local SCOPE_SHIFT: Offset = { x = 0.07, y = -0.11, z = -0.14 }
 
 -- Tuned in Studio. Keep these exactly as tuned; derive new guns instead.
@@ -76,16 +77,16 @@ local TUNED: { [string]: Tuned } = {
 		eye = 1.05,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},
-	k45_bramble = { hip = pose(0.19, -0.46, -0.8, 3, 11, 5), eye = 0.42 },
-	ar556_sentry = { hip = pose(0.2, -0.47, -0.8, 3, 11, 5), eye = 0.4 },
+	k45_bramble = { hip = pose(0.25, -0.45, -0.8, 1, 4, 1), eye = 0.42 },
+	ar556_sentry = { hip = pose(0.26, -0.46, -0.8, 1, 4, 1), eye = 0.4 },
 	-- The shotgun's high comb fills the view from closer in.
-	m12_harrow = { hip = pose(0.2, -0.47, -0.85, 3, 11, 5), eye = 0.85 },
-	sr308_longrun = { hip = pose(0.21, -0.48, -0.85, 3, 11, 5), eye = 0.4 },
+	m12_harrow = { hip = pose(0.26, -0.46, -0.85, 1, 4, 1), eye = 0.85 },
+	sr308_longrun = { hip = pose(0.27, -0.47, -0.85, 1, 4, 1), eye = 0.4 },
 	-- The long bolt gun rides lower and further out so its scope doesn't sit
 	-- in front of the eye at the hip. Not carried low: it's a precision rifle
 	-- the player walks with scoped up.
 	b338_ridge = {
-		hip = pose(0.25, -0.56, -0.9, 4, 10, 5),
+		hip = pose(0.29, -0.54, -0.9, 1, 4, 1),
 		eye = 0.4,
 		scopeShift = { x = 0.04, y = -0.05, z = -0.14 },
 		lowCarry = false,
