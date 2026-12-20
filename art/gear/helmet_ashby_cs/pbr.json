@@ -1,0 +1,26 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_ashby_cs_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ashby_cs_Normal.png",
+    "Roughness": "textures_pbr/helmet_ashby_cs_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ashby_cs_Metalness.png"
+  },
+  "Head_Trim": {
+    "BaseColor": "textures_pbr/helmet_ashby_cs_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ashby_cs_Normal.png",
+    "Roughness": "textures_pbr/helmet_ashby_cs_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ashby_cs_Metalness.png"
+  },
+  "Head_Hardware": {
+    "BaseColor": "textures_pbr/helmet_ashby_cs_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ashby_cs_Normal.png",
+    "Roughness": "textures_pbr/helmet_ashby_cs_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ashby_cs_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_ashby_cs_BaseColor.png",
+    "Normal": "textures_pbr/helmet_ashby_cs_Normal.png",
+    "Roughness": "textures_pbr/helmet_ashby_cs_Roughness.png",
+    "Metalness": "textures_pbr/helmet_ashby_cs_Metalness.png"
+  }
+}
