@@ -260,24 +260,24 @@ Common: armor layer from table 1.3 (inner face 0.09 studs off the torso box). **
 - Look: heavy carrier with thick plates, padded collar ring round the neck, **shoulder guards** (articulated pads on both upper arms), groin protector flap, side plates, drag handle.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar` (collar + shoulder straps), `LeftUpperArm_Guard`, `RightUpperArm_Guard`, `LowerTorso_Flap`. 9k–12k.
 
-**armor_undercover: Hollowmere Undercover concealable vest**, class 1, thorax front/back. Black #181818.
-- Look: thin concealable vest worn tight: smooth stretch fabric panels, wide elastic side straps, slim shoulder straps, almost no bulk (0.09–0.12 studs).
+**armor_undercover: Black Undercover Vest** (Hollowmere), class 1, thorax front/back. Black #181818.
+- Look: thin V-neck concealable soft vest worn tight: smooth stretch fabric panels, wide elastic side straps, slim shoulder straps, no pouches, almost no bulk (0.09–0.12 studs).
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`. 3k–5k.
 
 **armor_beat2: Strake Beat-2 flak jacket**, class 2, thorax front/back/side, stomach front/back. Navy #2C3240. Shape: thick quilted full-coverage flak vest, stand-up collar, zip front, big bottom pockets.
 - Look: police patrol vest: soft panels front and back with wrap-around sides, a POLICE-style back panel left **blank** (plain light-grey label rectangle, no text), radio loop and mic tab on the chest, pen slots, long front reaching the belt line.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 5k–7k.
 
-**armor_featherline: Lumivane Featherline light plate vest**, class 3, thorax front/back, stomach front. Tan #A08C68.
-- Look: minimalist light plate carrier: thin swimmer-cut plates, skeletonised laser-cut side straps, thin shoulder straps, a small stomach panel in front.
-- Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 5k–7k.
+**armor_featherline: Tan Featherline Plate Vest** (Lumivane), class 4, thorax front/back only. Tan #A08C68.
+- Look: minimalist light plate vest: thin swimmer-cut front and back plates on skeletonised laser-cut side straps and thin shoulder straps, no stomach panel, no pouches.
+- Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`. 5k–7k.
 
-**armor_flak9: Grimwald Flak-9 soft armor**, class 3, thorax front/back/side, stomach front/back. Olive #545A3E.
-- Look: old eastern flak vest: quilted soft armour front and back with horizontal stitched channels, full wrap-around sides, a **raised padded collar**, front closure with snaps, two small grenade pockets low on the front.
+**armor_flak9: Olive Flak-9 Vest** (Grimwald), class 2, thorax front/back/side, stomach front/back. Olive #545A3E.
+- Look: quilted soft flak vest: horizontal stitched channels front and back, full wrap-around sides, a **raised padded collar**, front closure with snaps, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Collar`, `LowerTorso_Flap`. 6k–8k.
 
-**armor_gatekeeper: Cairnfield Gatekeeper patrol armor**, class 3, thorax and stomach all round. Grey #626462.
-- Look: security patrol armor: thick soft front and back panels with a hard trauma plate outline, wrap-around side panels down to the belt, shoulder pads, admin pocket, blank patch on the back.
+**armor_gatekeeper: Grey Gatekeeper Wrap Vest** (Cairnfield), class 3, thorax and stomach all round. Grey #626462.
+- Look: smooth wraparound soft armour: thick front and back panels, wrap-around side panels, a belt-line **skirt** round the front, back and sides, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap` (front, back and sides as one belt-line skirt). 6k–8k.
 
 **armor_slab: Tolvane Slab single-plate vest**, class 4, thorax front only. Dark #262724.
@@ -288,8 +288,8 @@ Common: armor layer from table 1.3 (inner face 0.09 studs off the torso box). **
 - Look: standard plate carrier: front and back plate bags, elastic cummerbund, padded shoulders, a stomach soft-armour extension under the front plate, drag handle.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Cummerbund`, `UpperTorso_Harness`, `LowerTorso_Flap`. 7k–9k.
 
-**armor_kiln: Ostrin Kiln ceramic plate vest**, class 5, thorax front/back, stomach front. Sand #968464.
-- Look: thick ceramic-plate carrier: visibly thick front/back plates (deep plate bags), wide padded shoulders, stomach panel in front, heavy-duty buckles.
+**armor_kiln: Sand Kiln Ceramic Vest** (Ostrin), class 5, thorax front/back, stomach front. Sand #968464.
+- Look: heavy ceramic-plate vest: visibly deep front/back plate bags, wide **padded shoulders**, stomach panel in front, heavy-duty buckles, no pouches.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Back`, `UpperTorso_Harness`, `LowerTorso_Flap`. 7k–10k.
 
 **armor_pi5s: Varrow PI-5S plate vest with side plates**, class 5, thorax and stomach all round. Coyote #766248.
@@ -313,9 +313,9 @@ Common: worn **over** body armor; modelled over the bare uniform with the inner 
 
 ### 4.1 Chest rigs and belts
 
-**rig_strap: Strap chest rig** (no brand), grid 4×1. Strap #424036, pouches ranger green #60644A.
-- Look: basic belt kit: a padded duty belt with two magazine pouches at the front, a canteen pouch on the right hip side-back, a metal buckle, thin suspender straps (Y-harness) up over the shoulders.
-- Meshes: `LowerTorso_Belt` (belt + pouches + buckle), `UpperTorso_Harness`. 4k–6k.
+**rig_strap: Olive Strap Chest Rig** (no brand), grid 4×1. Olive #545A3E.
+- Look: simple chest rig: four flapped magazine pouches in one row on a chest panel, **H-harness** over the shoulders and down the back, no belt.
+- Meshes: `UpperTorso_Front`, `UpperTorso_Harness`. 4k–6k.
 
 **rig_tactical: Tactical chest rig** (no brand), grid 4×3. Ranger green #60644A.
 - Look: classic chest rig: a chest panel with four rifle-magazine pouches in a row plus a row of small utility pouches above, H-harness over the shoulders, belt at the bottom with a dump pouch.
@@ -329,20 +329,20 @@ Common: worn **over** body armor; modelled over the bare uniform with the inner 
 - Look: padded battle belt with a cobra-style buckle, four pouches round the front (two rifle mag, two pistol mag), a dump pouch at the back, an IFAK pouch on the right side-back, no chest piece.
 - Meshes: `LowerTorso_Belt` (all of it). 4k–6k.
 
-**rig_minnow: Varrow Minnow chest rig**, grid 3×2. Dark #262724.
-- Look: compact micro chest rig: small panel with three magazine pouches, a zip admin pocket in front of them, slim X-harness on the back.
+**rig_minnow: Black Minnow Placard** (Varrow), grid 3×1. Black #181818.
+- Look: micro placard: a small slim panel with three magazine pouches in a row, slim X-harness on the back.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`. 4k–5.5k.
 
-**rig_fieldman: Grimwald Fieldman chest rig**, grid 4×2. **Woodland** (base #464E38).
-- Look: eastern-style canvas chest rig: four tall magazine pouches with flaps and toggles, two grenade pouches at the sides, a belt, a simple cross harness.
+**rig_fieldman: Woodland Fieldman Chest Rig** (Grimwald), grid 5×2. **Woodland** (base #464E38).
+- Look: large full-front canvas chest rig: **two rows** of flapped pouches covering the whole front (five tall mags low, five utility high), a belt, a simple cross harness.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`, `LowerTorso_Belt`. 5k–7k.
 
-**rig_recce: Lumivane Recce chest rig**, grid 5×2. Tan #A08C68.
-- Look: wide recon chest rig: five low-profile mag pouches, a map/admin pocket on top, side flaps, an X-harness.
+**rig_recce: Tan Recce Chest Rig** (Lumivane), grid 6×1. Tan #A08C68.
+- Look: wide low recon rig: one low row of four mag pouches across the chest plus a **side wing** pocket at each end, an X-harness.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`. 5k–7k.
 
-**rig_split6: Tolvane Split-6 chest rig**, grid 6×2. Ranger green #60644A.
-- Look: two-part split-front chest rig: two halves zipping in the middle, six mag pouches in total, two small pistol pouches, an H-harness, a belt.
+**rig_split6: Ranger Green Split-6 Chest Rig** (Tolvane), grid 6×2. Ranger green #60644A.
+- Look: split-front chest rig: two halves zipping in the middle, six pouches in a 6×2 layout (three columns per half, two rows), an H-harness, a belt.
 - Meshes: `UpperTorso_Front`, `UpperTorso_Harness`, `LowerTorso_Belt`. 6k–8k.
 
 **rig_brigand: Ostrin Brigand assault chest rig**, grid 5×3. Olive #545A3E.

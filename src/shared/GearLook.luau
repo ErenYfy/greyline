@@ -420,13 +420,7 @@ local LOOKS: { [string]: { Piece } } = {
 	vest_plate = plateCarrier(RANGER, false),
 	vest_heavy = plateCarrier(COYOTE, true),
 	-- Rigs (sit over a vest if there is one; see `depth` below).
-	rig_strap = {
-		p("LowerTorso", v(1.08, 0.3, 1.1), v(0, 0.2, 0), STRAP, FABRIC),
-		p("LowerTorso", v(0.22, 0.5, 0.2), v(-0.55, 0, -1.2), RANGER, FABRIC),
-		p("LowerTorso", v(0.22, 0.5, 0.2), v(0.55, 0, -1.2), RANGER, FABRIC),
-		p("LowerTorso", v(0.2, 0.55, 0.35), v(1.12, -0.1, 0.2), RANGER, FABRIC),
-		p("LowerTorso", v(0.08, 0.15, 0.08), v(0, 0.2, -1.12), Color3.fromRGB(120, 120, 120), METAL),
-	},
+	rig_strap = chestRig(OLIVE, 4, 1, false),
 	rig_tactical = {
 		p("UpperTorso", v(0.84, 0.36, 0.14), v(0, -0.5, -1.16), RANGER, FABRIC),
 		p("UpperTorso", v(0.16, 0.08, 1.2), v(-0.5, 0.98, 0), STRAP, FABRIC),
@@ -463,12 +457,12 @@ local LOOKS: { [string]: { Piece } } = {
 	-- Phase 4e body armor.
 	armor_undercover = vest(BLACK, { thick = 0.06 }),
 	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),
-	armor_featherline = vest(TAN, { thick = 0.14, stomach = true }),
+	armor_featherline = vest(TAN, { thick = 0.12 }),
 	armor_flak9 = vest(OLIVE, { thick = 0.14, sides = true, stomach = true, collar = true }),
 	armor_gatekeeper = vest(GREY, { thick = 0.14, sides = true, stomach = true }),
 	armor_slab = vest(DARK, { thick = 0.18, back = false }),
 	armor_pi4 = vest(RANGER, { thick = 0.18, stomach = true }),
-	armor_kiln = vest(SAND, { thick = 0.2, stomach = true }),
+	armor_kiln = vest(SAND, { thick = 0.24, stomach = true, shoulders = true }),
 	armor_pi5s = vest(COYOTE, { thick = 0.2, sides = true, stomach = true }),
 	armor_rampart = vest(WOODLAND, { thick = 0.22, sides = true, stomach = true, collar = true }),
 	armor_citadel = vest(
@@ -478,10 +472,10 @@ local LOOKS: { [string]: { Piece } } = {
 	-- Phase 4e plain chest rigs.
 	rig_bandolier = bandolier(COYOTE),
 	rig_beltline = battleBelt(RANGER),
-	rig_minnow = chestRig(DARK, 3, 1, false),
-	rig_fieldman = chestRig(WOODLAND, 4, 1, true),
-	rig_recce = chestRig(TAN, 5, 1, false),
-	rig_split6 = chestRig(RANGER, 6, 1, true),
+	rig_minnow = chestRig(BLACK, 3, 1, false),
+	rig_fieldman = chestRig(WOODLAND, 5, 2, true),
+	rig_recce = chestRig(TAN, 6, 1, false),
+	rig_split6 = chestRig(RANGER, 6, 2, true),
 	rig_brigand = chestRig(OLIVE, 4, 2, true),
 	rig_haul4 = chestRig(COYOTE, 4, 2, true),
 	rig_packmule = chestRig(GREY, 6, 2, true),
