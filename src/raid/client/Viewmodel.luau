@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
 local GunModel = require(ReplicatedStorage.Client.GunModel)
+local HoldTune = require(ReplicatedStorage.Shared.HoldTune)
 local Wear = require(ReplicatedStorage.Shared.Wear)
 local WeaponHold = require(ReplicatedStorage.Shared.WeaponHold)
 local ViewmodelBench = require(script.Parent.ViewmodelBench)
@@ -100,7 +101,10 @@ end
 
 local function twoHandGrip(itemId: string): CFrame?
 	local o = WeaponHold.resolve(itemId).twoHand
-	return if o then offsetCFrame(o) else nil
+	if o == nil then
+		return nil
+	end
+	return CFrame.new(HoldTune.vector("twoHand", Vector3.new(o.x, o.y, o.z)))
 end
 
 local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump = 0.3 }
@@ -135,9 +139,46 @@ local HAND_ON_GRIP = Vector3.new(0, -0.1, 0.04)
 local HAND_ON_HANDGUARD = Vector3.new(0.08, -0.12, -0.1)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
-local PISTOL_REST = CFrame.Angles(math.rad(15), math.rad(10), 0)
+local PISTOL_REST = Vector3.new(15, 10, 0) -- pitch, yaw, roll in degrees
 local PISTOL_HAND_ON_GRIP = Vector3.new(0, -0.07, 0.05)
 local HAND_ON_FIRING_HAND = Vector3.new(-0.2, 0.02, -0.05)
+-- Elbows bend down and out (handguns: out to the sides, never back towards
+-- the camera). Camera-space directions the elbows lean to.
+local POLE_R = Vector3.new(0.5, -1, 0.3)
+local POLE_L = Vector3.new(-0.7, -1, 0.1)
+local PISTOL_POLE_R = Vector3.new(1, -0.6, -0.2)
+local PISTOL_POLE_L = Vector3.new(-0.3, -1, 0.2)
+
+-- Studio hold tuning (HoldTune): the numbers above can be replaced while a
+-- play test runs; they are read again whenever a viewmodel is built.
+local tunedVersion = 0
+local function retune()
+	if not HoldTune.enabled or HoldTune.version == tunedVersion then
+		return
+	end
+	tunedVersion = HoldTune.version
+	SHOULDER_R = HoldTune.vector("SHOULDER_R", SHOULDER_R)
+	SHOULDER_L = HoldTune.vector("SHOULDER_L", SHOULDER_L)
+	ADS_SHOULDER_L = HoldTune.vector("ADS_SHOULDER_L", ADS_SHOULDER_L)
+	ADS_SHOULDER_R = HoldTune.vector("ADS_SHOULDER_R", ADS_SHOULDER_R)
+	ADS_HAND_ON_HANDGUARD = HoldTune.vector("ADS_HAND_ON_HANDGUARD", ADS_HAND_ON_HANDGUARD)
+	PISTOL_SHOULDER_R = HoldTune.vector("PISTOL_SHOULDER_R", PISTOL_SHOULDER_R)
+	PISTOL_SHOULDER_L = HoldTune.vector("PISTOL_SHOULDER_L", PISTOL_SHOULDER_L)
+	UPPER = HoldTune.number("UPPER", UPPER)
+	LOWER = HoldTune.number("LOWER", LOWER)
+	HAND = HoldTune.number("HAND", HAND)
+	ARM_W = HoldTune.number("ARM_W", ARM_W)
+	HAND_ON_GRIP = HoldTune.vector("HAND_ON_GRIP", HAND_ON_GRIP)
+	HAND_ON_HANDGUARD = HoldTune.vector("HAND_ON_HANDGUARD", HAND_ON_HANDGUARD)
+	PISTOL_REST = HoldTune.vector("PISTOL_REST", PISTOL_REST)
+	PISTOL_HAND_ON_GRIP = HoldTune.vector("PISTOL_HAND_ON_GRIP", PISTOL_HAND_ON_GRIP)
+	HAND_ON_FIRING_HAND = HoldTune.vector("HAND_ON_FIRING_HAND", HAND_ON_FIRING_HAND)
+	POLE_R = HoldTune.vector("POLE_R", POLE_R)
+	POLE_L = HoldTune.vector("POLE_L", POLE_L)
+	PISTOL_POLE_R = HoldTune.vector("PISTOL_POLE_R", PISTOL_POLE_R)
+	PISTOL_POLE_L = HoldTune.vector("PISTOL_POLE_L", PISTOL_POLE_L)
+end
+
 local SLEEVE = Color3.fromRGB(78, 82, 62) -- operator jacket when the character has no colours
 local SKIN = Color3.fromRGB(204, 160, 128)
 
@@ -345,6 +386,11 @@ end
 local function hipFor(itemId: string, gun: GunModel.Gun): CFrame
 	local hold = WeaponHold.resolve(itemId)
 	local hip = poseCFrame(hold.hip)
+	local tuned = HoldTune.list("hip")
+	if tuned ~= nil and #tuned >= 6 then
+		hip = CFrame.new(tuned[1], tuned[2], tuned[3])
+			* CFrame.Angles(math.rad(tuned[4]), math.rad(tuned[5]), math.rad(tuned[6]))
+	end
 	local optic = gun.optic
 	if optic ~= nil and (optic.magnification or 1) > 1 then
 		-- Further out, lower and right: the eyepiece stays a small ring in the
@@ -363,7 +409,7 @@ local function eyeDistance(gun: GunModel.Gun): number
 		if mag <= 1 then
 			-- Eye right behind the sight (BRM5): the window is big and the
 			-- stock stays behind the camera instead of filling the bottom.
-			return 0.5
+			return HoldTune.number("eye1x", 0.5)
 		elseif mag < 3 then
 			return 0.22
 		elseif mag < 6 then
@@ -371,7 +417,7 @@ local function eyeDistance(gun: GunModel.Gun): number
 		end
 		return 0.13
 	end
-	return WeaponHold.resolve(gun.itemId).eye
+	return HoldTune.number("eye", WeaponHold.resolve(gun.itemId).eye)
 end
 
 -- Reticle drawn on a magnified optic's glass (a SurfaceGui on the eyepiece
@@ -567,6 +613,7 @@ end
 
 -- `mods` is the flattened part tree (slot path -> part id), as WeaponState sends it.
 function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
+	retune()
 	local gun = GunModel.build(itemId, mods)
 	local model = gun.model
 	local twoHand = twoHandGrip(itemId)
@@ -661,7 +708,9 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 			-- Handguns rest with the muzzle tipped up and in (BRM5): the
 			-- look only; shots still follow the zeroed line (WeaponController
 			-- reads the hold before this turn).
-			handleLocal = handleLocal * CFrame.new():Lerp(PISTOL_REST, 1 - aimed)
+			local rest =
+				CFrame.Angles(math.rad(PISTOL_REST.X), math.rad(PISTOL_REST.Y), math.rad(PISTOL_REST.Z))
+			handleLocal = handleLocal * CFrame.new():Lerp(rest, 1 - aimed)
 		end
 		-- Under a narrowed FOV, slide the whole gun out along the line to its
 		-- sight by the zoom factor: the sight keeps its size on screen.
@@ -711,14 +760,8 @@ function Viewmodel.new(itemId: string, mods: { [string]: string }?): Viewmodel
 		local leftCentre = if twoHand
 			then right * HAND_ON_FIRING_HAND
 			else left * HAND_ON_HANDGUARD:Lerp(ADS_HAND_ON_HANDGUARD, aimed)
-		-- Elbows bend down and out (handguns: out to the sides, never back
-		-- towards the camera).
-		local poleR = camera:VectorToWorldSpace(
-			if twoHand then Vector3.new(1, -0.6, -0.2) else Vector3.new(0.5, -1, 0.3)
-		)
-		local poleL = camera:VectorToWorldSpace(
-			if twoHand then Vector3.new(-0.3, -1, 0.2) else Vector3.new(-0.7, -1, 0.1)
-		)
+		local poleR = camera:VectorToWorldSpace(if twoHand then PISTOL_POLE_R else POLE_R)
+		local poleL = camera:VectorToWorldSpace(if twoHand then PISTOL_POLE_L else POLE_L)
 		local shoulderR = if twoHand then PISTOL_SHOULDER_R else SHOULDER_R
 		local shoulderL = if twoHand then PISTOL_SHOULDER_L else SHOULDER_L
 		if not twoHand then
@@ -850,6 +893,7 @@ end
 function Viewmodel.newArms(): Arms
 	local model = Instance.new("Model")
 	model.Name = "UseArms"
+	retune()
 	local parts, layout = buildArms(model)
 	local frames: { CFrame } = table.create(#parts, CFrame.identity)
 	local visibleNow: boolean? = nil
@@ -865,8 +909,8 @@ function Viewmodel.newArms(): Arms
 	): (CFrame, CFrame)
 		local rightPos = camera * right
 		local leftPos = camera * left
-		local poleR = camera:VectorToWorldSpace(Vector3.new(0.5, -1, 0.3))
-		local poleL = camera:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1))
+		local poleR = camera:VectorToWorldSpace(POLE_R)
+		local poleL = camera:VectorToWorldSpace(POLE_L)
 		local ru, rl, rightEnd = solveChain(camera * SHOULDER_R, rightPos, poleR)
 		local lu, ll, leftEnd = solveChain(camera * SHOULDER_L, leftPos, poleL)
 		-- Held items follow the hand, turned by the use animation.

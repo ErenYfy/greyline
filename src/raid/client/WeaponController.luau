@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Ammo = require(ReplicatedStorage.Shared.Ammo)
 local GunFeel = require(ReplicatedStorage.Shared.GunFeel)
+local HoldTune = require(ReplicatedStorage.Shared.HoldTune)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.Recoil)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -148,6 +149,7 @@ local fixingUntil = 0
 local viewmodel: Viewmodel.Viewmodel? = nil
 local anims: WeaponAnims.Anims? = nil
 local viewmodelKey = ""
+local tuneVersion = 0
 local switching = false -- holstering before an Equip is sent
 local rng = Random.new()
 
@@ -617,7 +619,14 @@ function WeaponController.start()
 
 		-- Aim down sights over Recoil.adsTime.
 		local busyHands = anims ~= nil and (anims :: WeaponAnims.Anims):blocksAim()
-		local wantAim = aiming
+		-- Studio hold tuning: `ads=1` holds the aim, and a change to the
+		-- numbers builds the viewmodel again.
+		if HoldTune.enabled and HoldTune.version ~= tuneVersion then
+			tuneVersion = HoldTune.version
+			viewmodelKey = "?"
+			rebuildViewmodel()
+		end
+		local wantAim = (aiming or (HoldTune.enabled and HoldTune.number("ads", 0) > 0))
 			and enabled
 			and s ~= nil
 			and not state.reloading

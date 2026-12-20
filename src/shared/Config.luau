@@ -47,6 +47,8 @@ Config.Debug = {
 	StudioPrimary = "ar556_sentry",
 	-- Side views of the first-person gun and arms with grip markers (F7 toggles).
 	ViewmodelBench = false,
+	-- Change first-person hold numbers while a play test runs (HoldTune).
+	HoldTune = false,
 }
 
 -- Bump when the saved profile layout changes; PlayerData migrates older versions.
