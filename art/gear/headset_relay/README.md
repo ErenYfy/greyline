@@ -1,6 +1,6 @@
-# Tolvane Relay
+# Relay
 
-Matte black polymer cups, rubber cushions and dark steel hardware.
+Black squared radio cups, stitched padding, left boom and down-lead.
 
 Rebuild from repository root in PowerShell.
 
@@ -10,7 +10,7 @@ Rebuild from repository root in PowerShell.
 
 | Mesh | Triangles |
 |---|---:|
-| Head_Cups | 1980 |
-| Head_Band | 296 |
-| Head_Mic | 504 |
-| Total | 2780 |
+| Head_Cups | 1208 |
+| Head_Band | 900 |
+| Head_Mic | 380 |
+| Total | 2488 |

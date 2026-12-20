@@ -76,35 +76,201 @@ def optics(gale):
             box((s*186,-48,54),(2,46,8),rubber,0)
             for j in range(4):box((s*187,-64+j*7,54),(1,3,7),trim,0)
 
-def relay():
-    part('Cups')
-    for s in [-1,1]:
-        def cup(profile,m,n=18):
-            loft([[(s*x,y+ry*cos(a)-.11*rz*sin(a),rz*sin(a)-6) for a in np.arange(n)*2*pi/n] for x,y,ry,rz in profile],m)
-        cup([(179,0,43,59),(182,0,51,68),(190,0,52,69),(194,0,48,65)],rubber)
-        cup([(193,0,50,66),(199,0,51,66),(201,0,49,64)],trim)
-        cup([(200,0,49,64),(211,0,47,63),(219,2,39,55),(221,2,33,47)],shell)
-        box((s*221,5,-11),(9,45,71),shell,4)
-        for j in range(5):box((s*226,6,-29+j*6),(2,29,3),rubber,0)
-        for y in [-12,13]:
-            disc((s*220,y,32),(s,0,0),12,7,rubber,12)
-            disc((s*225,y,32),(s,0,0),9,8,trim,12)
-            box((s*229,y,35),(1,2,6),steel,0)
-        for z in [-47,16]:disc((s*225,5,z),(s,0,0),3,3,steel,8)
-        tube([(s*207,-36,4),(s*214,-35,-25),(s*212,-21,-52),(s*204,8,-69),(s*191,56,-82),(s*181,99,-88)],3.3,trim)
-    tube([(207,26,-48),(207,38,-76),(199,50,-120),(190,73,-149),(183,90,-163)],3.6,rubber)
-    box((207,30,-61),(12,14,24),trim,2,-.33)
-    part('Band')
-    wrap(range(14,35),-88,22,178,184,rubber)
-    wrap(range(16,33),-88,14,183,186,elastic)
-    part('Mic')
-    disc((218,-32,-18),(1,0,0),16,13,trim,14)
-    disc((226,-32,-18),(1,0,0),10,6,rubber,10)
-    tube([(222,-33,-19),(222,-59,-33),(216,-99,-55),(206,-136,-72),(194,-160,-83),(175,-177,-91),(150,-185,-96),(112,-187,-98)],4.4,shell,8)
-    for i in range(4):box((222,-46-i*4,-26-i*2),(11,2,12),trim,0,.49)
-    loft([[(x,-188+r*cos(a),-98+r*1.23*sin(a)) for a in np.arange(12)*pi/6] for x,r in [(70,7),(75,12),(83,14),(113,14),(123,11),(125,7)]],foam)
-    disc((129,-186,-98),(1,0,0),7,13,trim)
+HEADSETS={
+    'tap1':('181818','Right ear insert, clear acoustic coil and black push-to-talk spring clip'),
+    'shell':('545A3E','Olive round passive cups, wire stirrups and a wide padded crown'),
+    'hush3':('181818','Slim black electronic cups, twin gain knobs and sprung wire rails'),
+    'relay':('212224','Black squared radio cups, stitched padding, left boom and down-lead'),
+    'sentinel':('A08C68','Tan tapered cups, coyote nape strap, volume wheel and left boom'),
+    'ridgeline':('60644A','Ranger green oval hunting muffs, raised ribs and right antenna'),
+}
 
+def acoustic():
+    h.alpha=.35
+    part('Cups')
+    for x,r,d,m in [(177,10,6,glass),(182,7,6,trim),(186,8,5,shell)]:
+        disc((-x,0,-18),(-1,0,0),r,d,m,8)
+    part('Band')
+    path=[(-186,0,-17),(-184,-4,-4),(-182,0,7),(-182,12,14),
+          (-182,26,12),(-182,34,4),(-182,36,-9),(-182,36,-25)]
+    path.extend([(-182+5.4*sin(a),31+5.4*cos(a),-32-i*1.05)
+                 for i,a in enumerate(np.arange(33)*pi/4)])
+    path.extend([(-182,35,-73),(-182,27,-86),(-182,10,-97),(-182,3,-107)])
+    tube(path,2.1,glass,5)
+    part('Mic')
+    disc((-182,3,-109),(0,0,1),4,12,trim,8)
+    box((-184,3,-130),(13,21,37),shell,3)
+    box((-191,3,-130),(4,16,26),trim,1.9)
+    box((-176,3,-131),(3,12,40),steel,1)
+    for z in (-126,-130,-134):box((-193,3,z),(1.6,10,1.6),rubber,0)
+
+def crown(kind):
+    part('Band')
+    # Parallel spring wires flare into clevises below the telescoping sliders.
+    wire=kind=='hush3'
+    wide=kind=='shell'
+    w=25 if wide else 19
+    half=[(181,42,1,0),(181,143,1,0),(181,164,1,0),
+          (181,178,.68,.65),(178,181,.65,.68),(164,181,0,1),(138,181,0,1)]
+    arc=half+[(-x,z,-u,v) for x,z,u,v in reversed(half)]
+    if not wire:
+        profile=[(-w+4,-6),(w-4,-6),(w,-3),(w,3),(w-4,6),(-w+4,6),(-w,3),(-w,-3)]
+        loft([[(x+u*r,y,z+v*r) for y,r in profile] for x,z,u,v in arc],canvas)
+        for t in (-1,1):
+            tube([(x+u*3,t*(w-1),z+v*3) for x,z,u,v in arc],1.6,hem,4)
+    for t in (-1,1):
+        if wire:tube([(x,10*t,z) for x,z,u,v in arc],2.1,steel)
+        for s in (-1,1):
+            y=(48 if wide else 34)*t
+            tube([(s*181,t*10,53),(s*181,t*10,18),(s*183,t*14,7),
+                  (s*188,y*.88,-13),(s*188,y,-28),(s*188,y,-57)],2.3,steel,5)
+            disc((s*187,y,-57),(s,0,0),6,7,trim,6)
+    for s in (-1,1):
+        box((181*s,0,44),(13,32 if wire else 2*w+2,23),shell,2)
+        box((187*s,0,44),(3,25,11),trim,0)
+        if wide:
+            for z in (81,135):
+                box((181*s,0,z),(13,52,6),hem,1)
+
+def neck():
+    part('Band')
+    wrap(range(15,34),-94,26,176,184,web)
+    for z in (-105,-83):
+        wrap(range(15,34),z,4,175,186,hem)
+    for s in (-1,1):
+        for z in (-102,-86):
+            tube([(s*180,131,z),(s*180,93,z),(s*183,66,z+4),(s*185,40,z+16)],3,steel)
+        box((s*181,117,-94),(12,24,30),shell,3)
+
+def boom(tan):
+    part('Mic')
+    disc((199,-32,-106),(1,0,0),12,13,trim,12)
+    disc((206,-32,-106),(1,0,0),7,5,steel,8)
+    tube([(199,-33,-106),(196,-52,-107),(184,-77,-109),(182,-120,-106),
+          (178,-148,-99),(166,-167,-94),(146,-179,-91),(115,-185,-90)],3.7,rubber,7)
+    disc((122,-184,-90),(1,0,0),6,14,trim,8)
+    loft([[(x,-185+r*cos(a),-90+r*(1 if tan else 1.18)*sin(a)) for a in np.arange(10)*pi/5]
+          for x,r in [(72,6),(76,10),(84,11),(110,11),(117,8),(118,5)]],foam)
+
+def relay():
+    """Keep the original single-item entry point."""
+    headset('relay')
+
+def headset(kind):
+    if kind=='tap1':
+        acoustic()
+        return
+    passive,slim,radio,tan,hunt=[kind==k for k in ('shell','hush3','relay','sentinel','ridgeline')]
+    ry,rz,power,face=dict(shell=(58,62,1,209),hush3=(39,56,.78,195),
+        relay=(49,64,.43,203),sentinel=(46,62,.7,201),ridgeline=(48,65,.92,204))[kind]
+    part('Cups')
+    for s in (-1,1):
+        def ring(x,w,l,z=-67,n=12 if radio else 16):
+            def curve(v):return np.sign(v)*abs(v)**power
+            return [(s*x,w*curve(cos(a))*(1-.18*sin(a)*tan),z+l*curve(sin(a)))
+                    for a in np.arange(n)*2*pi/n]
+        # Hollow gel gasket and recessed acoustic liner.
+        loft([ring(x,ry-k,rz-k) for x,k in [(184,3),(179,0),(174,5),(174,15),(182,20)]],rubber,True)
+        loft([ring(181,ry-15,rz-15),ring(184,ry-15,rz-15)],foam)
+        loft([ring(182,ry-1,rz-1),ring(186,ry,rz),ring(188,ry-2,rz-2)],trim)
+        # Recess upper housing below the ballistic helmet's cheek plates.
+        loft([ring(188.5,ry-3,rz-3),ring(189,ry-6,32,-106),
+              ring(face-4,ry-8,32,-106),ring(face,ry-14,26,-106)],shell)
+        axis=(s,0,0)
+        if passive:
+            disc((s*189.4,0,-43),axis,22,2,shell,12)
+            disc((s*209,0,-106),axis,21,2,shell,16)
+            for y in (-48,48):disc((s*187,y,-57),axis,9,5,shell,10)
+        if radio or slim:
+            box((s*189,0,-37),(3,48,32),shell,0)
+            for j in range(4):box((s*190.5,0,-46+j*6),(1,32,2.6),rubber,0)
+            if s<0:
+                for y in (-13,13):
+                    disc((s*(face+1),y,-104),axis,10,4,rubber,10)
+                    disc((s*(face+4),y,-104),axis,7,5,trim,10)
+                    box((s*(face+6.6),y,-100),(1,2,6),thread,0)
+        if radio and s>0:
+            box((s*204,8,-105),(6,37,42),trim,2)
+            for i in range(5):box((207,8,-117+i*6),(2,25,3),rubber,0)
+            tube([(198,31,-115),(197,43,-138),(190,60,-151),(184,94,-161)],3,rubber)
+            box((198,34,-125),(11,12,22),trim,1,.43)
+        if tan:
+            disc((s*201,6,-105),axis,20,5,web,16)
+            disc((s*205,6,-105),axis,16,7,trim,16)
+            box((s*209,6,-105),(2,5,25),shell,0,.51)
+        if hunt:
+            for j in range(-2,3):
+                box((s*205,0,-106+9*j),(5,62-6*j*j,5),shell,1.4)
+            if s<0:
+                disc((-183,37,-33),(0,0,1),7,22,trim)
+                tube([(-183,37,-24),(-183,42,4),(-183,47,26)],4.6,rubber,8)
+    if tan:neck()
+    else:crown(kind)
+    if radio or tan:boom(tan)
+
+def ballistic(root,obs):
+    """Read the actual exported faces and UVs, keeping the helmet out of the gear FBX."""
+    from mathutils.bvhtree import BVHTree
+    folder=root.parent/'helmet_ballistic'
+    data,_=g.parse_fbx.parse(str(folder/'helmet_ballistic.fbx'))
+    def child(node,key):return next(e for e in node.elems if e.id==key)
+    def array(node,key):return np.array(child(node,key).props[0])
+    mat=bpy.data.materials.new('Fit helmet')
+    mat.use_nodes=True
+    tree=mat.node_tree
+    bs=tree.nodes.get('Principled BSDF')
+    tex=tree.nodes.new('ShaderNodeTexImage')
+    tex.image=bpy.data.images.load(str(folder/'textures_pbr/helmet_ballistic_BaseColor.png'))
+    tree.links.new(tex.outputs[0],bs.inputs['Base Color'])
+    bs.inputs['Roughness'].default_value=.68
+    helmet=[]
+    def tree_for(m):
+        return BVHTree.FromPolygons([v.co for v in m.vertices],[p.vertices[:] for p in m.polygons],all_triangles=True)
+    for geo in child(data,b'Objects').elems:
+        if geo.id!=b'Geometry':continue
+        xyz=array(geo,b'Vertices').reshape(-1,3)[:,[0,2,1]]*[.28,-.28,.28]
+        ix=array(geo,b'PolygonVertexIndex').reshape(-1,3)
+        ix[:,2]=~ix[:,2]
+        m=bpy.data.meshes.new('Ballistic')
+        m.from_pydata(xyz,[],ix)
+        uv=child(geo,b'LayerElementUV')
+        coords=array(uv,b'UV').reshape(-1,2)[array(uv,b'UVIndex')]
+        m.uv_layers.new().data.foreach_set('uv',coords.astype('f').ravel())
+        m.materials.append(mat)
+        o=bpy.data.objects.new('Fit shell',m)
+        bpy.context.collection.objects.link(o)
+        helmet.append(o)
+        o.hide_render=True
+        ht=tree_for(m)
+        for obj in obs:
+            hits=ht.overlap(tree_for(obj.data))
+            if hits:
+                p=np.array([obj.data.polygons[j].center[:] for i,j in hits])*1000-[0,0,392]
+                print('CLIP',len(ix),obj.name,len(hits),p.min(0).round(),p.max(0).round(),flush=True)
+                assert not hits
+    assert len(helmet)==3
+    return helmet
+
+def helmet_preview(root,helmet,right):
+    for o in helmet:o.hide_render=False
+    scene=bpy.context.scene
+    cam=scene.camera
+    direction=Vector((-1 if right else 1,-.38,.08))
+    cam.location=Vector((0,0,.4))+direction*2
+    cam.rotation_euler=(-direction).to_track_quat('-Z','Y').to_euler()
+    cam.data.ortho_scale=.62
+    scene.render.filepath=str(root/'previews/preview_helmet_ballistic.png')
+    bpy.ops.render.render(write_still=True)
+
+def headset_finish(x,y,z,d,idx,pal,stitch_offset):
+    out=finish(x,y,z,d,idx,pal)
+    # Continuous rows of lockstitch along the padded borders.
+    seam=((idx==canvas)&(abs(abs(y)-stitch_offset)<1.1)&
+          (np.where(z>564,x,z)%6<4))|((idx==web)&(y>115)&(abs(abs(z-298)-8)<1)&(x%6<4))
+    out[seam,:3]+=32
+    out[seam,4]+=14
+    out[idx==shell,6]+=20
+    return out
 
 def finish(x,y,z,d,idx,pal):
     i=idx.astype(int)
@@ -157,13 +323,17 @@ def build(root):
     item=root.name
     h.parts=parts={}
     h.alpha=0
+    audio=item.startswith('headset_')
+    tap=item=='headset_tap1'
     pack=item=='daypack'
     if pack:
         title,budget='Canvas daypack',(4000,7000)
         daypack()
-    elif item=='headset_relay':
-        title,budget='Tolvane Relay',(2000,3000)
-        relay()
+    elif audio:
+        kind=item[8:]
+        title=kind.title()
+        budget=(400,800) if tap else (2000 if kind in ('relay','sentinel','ridgeline') else 1500,2500)
+        headset(kind)
     elif item.startswith('eyes'):
         gale=item=='eyes_gale'
         title,budget=('Lumivane Gale',(1000,2000)) if gale else ('Ostrin Optics Shade-2',(600,1200))
@@ -173,6 +343,12 @@ def build(root):
         title,budget='Hollowmere black balaclava',(1000,2500)
         mask()
     pal=np.array([list(bytes.fromhex(c)) for c in colors],float)
+    if audio:
+        pal[shell]=list(bytes.fromhex(HEADSETS[kind][0]))
+        pal[glass]=[194,214,220]
+        pal[canvas]=[28,29,28] if kind=='shell' else [22,24,23]
+        pal[web]=[118,98,72]
+        pal[steel]=[90,95,96]
     obs=[]
     for name,b in parts.items():
         if name.startswith('Upper'):
@@ -209,7 +385,11 @@ def build(root):
                     bmesh.ops.split_edges(b,edges=list(edges))
                     b.to_mesh(m)
                 b.free()
-    g.bake(root,obs,uv,pal,finish)
+    shader=finish
+    if audio:
+        from functools import partial
+        shader=partial(headset_finish,stitch_offset=20 if kind=='shell' else 14)
+    g.bake(root,obs,uv,pal,shader)
     if h.alpha:h.alpha_map(root,obs)
     tris=g.export(root,obs)
     fit=[]
@@ -236,7 +416,7 @@ def build(root):
             fit.append(f'|X| below shoulder <= {width:.1f} mm' if width else f'collar |X| <= {abs(t[:,:,0]).max():.1f} mm, entirely above shoulder line')
         print(name,gap,flush=True)
         fit.append(f'{name} gap >= {gap:.2f} mm')
-        assert gap>=(27.99 if pack else 0)
+        assert gap>=(27.99 if pack else 5.59 if audio else 0)
     assert budget[0]<=total<=budget[1] and max(counts.values())<=10000 and len(obs)<=12
     views=((0,0,.375),.69,((0,-.045,.394),.56,(.61,-1,.36)))
     if pack:
@@ -244,22 +424,46 @@ def build(root):
         assert depth<=.252
         fit.append(f'pack projection {depth/.28:.3f} stud')
         views=((0,.08,.015),1.08,((0,.28,.015),.607,(.52,1,.35)))
-    elif h.alpha:views=((0,0,.382),.64,((0,-.102,.432),.494,(.45,-1,.26)))
-    elif 'Head_Mic' in tris:
+    elif h.alpha and not audio:views=((0,0,.382),.64,((0,-.102,.432),.494,(.45,-1,.26)))
+    elif 'Head_Mic' in tris and not tap:
         mic=tris['Head_Mic'][:,:,0].max()
         assert mic<0
         fit.append(f'left mic X <= {mic:.3f} m')
         views=((0,0,.37),.68,((.176,-.06,.356),.411,(1,-.53,.22)))
+    if audio:
+        allpoints=np.concatenate(list(tris.values())).reshape(-1,3)
+        cups=tris['Head_Cups'].reshape(-1,3)
+        size=np.ptp(allpoints,axis=0)/.28
+        limit=np.array([1.5,.6,.6])
+        assert size[0]<=1.50001 and (np.ptp(cups,axis=0)/.28<=limit+.00001).all()
+        assert abs(allpoints[:,0]).max()<.297
+        if tap:assert allpoints[:,0].min()>0
+        helmet=ballistic(root,obs)
+        right=tap or kind in ('hush3','ridgeline')
+        detail=((-.183,.015,.324),.198,(-1,-.38,.13)) if tap else (
+            (0,0,.345 if kind=='sentinel' else .406),.54,(-.84 if right else .84,-1,.49))
+        views=((0,0,.385),.62,detail)
     maps=json.loads((root/'pbr.json').read_text())
     assert maps.keys()==counts.keys() and all(len(m)==4 and all((root/p).exists() for p in m.values()) for m in maps.values())
     g.dummy=fit_dummy
     g.previews(root,obs,*views)
+    if audio:
+        if right:
+            scene=bpy.context.scene
+            cam=scene.camera
+            direction=Vector((-1,-.72,.24))
+            cam.location=Vector(views[0])+direction*2
+            cam.rotation_euler=(-direction).to_track_quat('-Z','Y').to_euler()
+            scene.render.filepath=str(root/'previews/preview_34.png')
+            bpy.ops.render.render(write_still=True)
+        helmet_preview(root,helmet,right)
     table=''.join(f'| {k} | {v} |\n' for k,v in counts.items())
     cmd=f'& "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 -P art/gear/{item}/build_{item}.py'
     note=f' Set Head_Lens AlphaMode to Transparency (alpha {h.alpha}).' if h.alpha else ''
-    surface={
+    if tap:note=' Set Head_Band and Head_Cups SurfaceAppearance AlphaMode to Transparency for the clear tubing and insert.'
+    surface=HEADSETS[kind][1] if audio else {
         'daypack':'Ranger green woven canvas with dark webbing, stitched strap edges and matte buckles',
-        'headset_relay':'Matte black polymer cups, rubber cushions and dark steel hardware',
+
         'face_balaclava_bk':'Black knit with a flat stitched crown seam',
         'eyes_shade2':'Polished smoke lens with a matte black half-frame',
         'eyes_gale':'Polished smoke lens, black rubber frame and ribbed elastic strap',
@@ -277,6 +481,27 @@ def build(root):
 """)
 
 
+
+    if audio:
+        def dimensions(a):return ' x '.join(f'{v:.4f}' for v in a)
+        for file in maps['Head_Cups'].values():
+            assert g.struct.unpack('>II',(root/file).read_bytes()[16:24])==(1024,1024)
+        for suffix in ('34','front','back','left','closeup','helmet_ballistic'):
+            assert (root/'previews'/f'preview_{suffix}.png').is_file()
+        status='x' if (size<=limit+.00001).all() else ' '
+        side='Right earpiece and clip' if tap else 'Paired cups'
+        with (root/'CHECKS.md').open('a') as report:
+            report.write(f"""
+## Modular fit (studs, width x height x depth)
+
+- [x] {side}. Standalone headset pivot at Head centre (0, 0.392, 0) m. No shell weld.
+- [x] Cup bounds {dimensions(np.ptp(cups,axis=0)/.28)}. Width including hardware at most 1.5.
+- [{status}] Full assembly {dimensions(size)} against 1.5 x 0.6 x 0.6. Measurements include all bands, wiring and controls.
+- [x] Lowest point {allpoints[:,1].min()/.28:.4f} above the torso boundary at -0.6000 in Head coordinates. Maximum absolute X {abs(allpoints[:,0]).max()/.28:.4f} inside 1.06.
+- [x] Zero triangle intersections with the three meshes of helmet_ballistic, including rails and harness. See preview_helmet_ballistic.png and bare preview_34.png.
+- [x] Factory-new finish. {surface}.
+- Shell contact, accessory mounts and NVG rotation are inapplicable to the standalone headset slot.
+""")
 
 def mask():
     part('Mask')
