@@ -972,7 +972,7 @@ local function placeArt(
 			continue
 		end
 		local k = GearArt.scale(piece.part, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
-		local fitScale, fitDrop = GearArt.headFit(slot, piece.part)
+		local fitScale, fitDrop = GearArt.headFit(slot, piece.part, art.Name)
 		local kv = Vector3.new(k.x, k.y, k.z) * fitScale
 		local copy = piece.mesh:Clone()
 		for _, child in copy:GetChildren() do

@@ -245,15 +245,18 @@ local function placeMannequins(at: CFrame)
 		model.Name = preset.id
 		Operator.dress(model, preset.id)
 		local kit = MANNEQUIN_KIT[(i - 1) % #MANNEQUIN_KIT + 1]
+		-- Config.Debug.MannequinHelmet: every mannequin wears that helmet
+		-- (bare, no add-ons) to check new helmet art.
+		local testHelmet = Config.Debug.MannequinHelmet
 		local gear: GearLook.Loadout = {
-			helmet = kit.helmet,
+			helmet = testHelmet or kit.helmet,
 			armor = kit.armor,
 			rig = kit.rig,
 			backpack = kit.backpack,
 			faceCover = preset.faceCover,
 			eyewear = preset.eyewear,
 			headset = preset.headset,
-			helmetAddon = preset.helmetAddon,
+			helmetAddon = if testHelmet then nil else preset.helmetAddon,
 			kneepads = preset.kneepads,
 		}
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?

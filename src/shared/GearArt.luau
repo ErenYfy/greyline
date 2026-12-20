@@ -103,10 +103,17 @@ GearArt.HEAD_FIT = table.freeze({
 	headset = table.freeze({ scale = 1, drop = 0 }),
 } :: { [string]: { scale: number, drop: number } })
 
--- (scale, drop) for art of equip slot `slot` on body part `partName`.
-function GearArt.headFit(slot: string, partName: string): (number, number)
+-- Art modelled at its real worn size on the R15 head (the one-item quality
+-- samples, from Eren's reference shots): no extra helmet fit.
+GearArt.TRUE_SIZE = table.freeze({
+	helmet_tidewater_tn = true,
+} :: { [string]: boolean })
+
+-- (scale, drop) for art of equip slot `slot` on body part `partName`
+-- (`artId`: the art's item id, for TRUE_SIZE art).
+function GearArt.headFit(slot: string, partName: string, artId: string?): (number, number)
 	local fit = GearArt.HEAD_FIT[slot]
-	if fit == nil or partName ~= "Head" then
+	if fit == nil or partName ~= "Head" or (artId ~= nil and GearArt.TRUE_SIZE[artId]) then
 		return 1, 0
 	end
 	return fit.scale, fit.drop

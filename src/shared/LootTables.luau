@@ -66,6 +66,7 @@ local tables: { [string]: Table } = {
 			{ id = "helmet_beret_bk", weight = 1 },
 			{ id = "helmet_ventline", weight = 1 },
 			{ id = "helmet_tidewater", weight = 1 },
+			{ id = "helmet_tidewater_tn", weight = 1 },
 			{ id = "armor_undercover", weight = 1 },
 			{ id = "rig_bandolier", weight = 2 },
 			{ id = "rig_beltline", weight = 1 },

@@ -189,6 +189,8 @@ Helmets with an NVG mount (`MOUNTED` in GearLook: ballistic, tidewater, hc4_shie
 
 **helmet_ventline: Black Tidewater Bump Helmet** (colour variant of helmet_tidewater): same mesh, black #181818 textures.
 
+**helmet_tidewater_tn: Tan Tidewater Bump Helmet** (colour variant of helmet_tidewater): the approved quality sample (art/gear/helmet_bump_tn on art/gear3d), tan shell, built-in front shroud, loop panels. Its own `helmet_tidewater_tn.rbxm`.
+
 **helmet_halo_visor: Varrow Halo ballistic mask helmet**, class 3, top, back, ears, face, jaw. Blocks eyewear. Colour grey #626462.
 - Look: welder-style ballistic mask helmet: rounded full-cut shell and a **one-piece dark visor** covering the whole face from brow to chin, curving round to the ears, hinge bosses at the temples.
 - Meshes: `Head_Shell`, `Head_Visor` (dark, alpha 0.15, tint #282C28), `Head_Harness`. 4k–6k.
@@ -720,7 +722,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 |---|---|
 | 1 | helmet_ballistic, helmet_cap, helmet_hc1, helmet_bulwark, helmet_arc3 |
 | 2 | helmet_tidewater, helmet_hc4_shield, helmet_steelpot, helmet_picket, helmet_visor |
-| 3 | helmet_ridge6, helmet_ridge6_mandible, helmet_anvil, helmet_ventline, helmet_halo_visor |
+| 3 | helmet_ridge6, helmet_ridge6_mandible, helmet_anvil, helmet_ventline, helmet_tidewater_tn, helmet_halo_visor |
 | 4 | vest_plate, vest_soft, vest_heavy, armor_pi4, helmet_fieldcap |
 | 5 | carrier_patrolman, carrier_lpv2, carrier_rook, carrier_breacher, carrier_hold6 |
 | 6 | carrier_drift3, carrier_lowline4, carrier_phalanx, carrier_trench5, armor_beat2 |

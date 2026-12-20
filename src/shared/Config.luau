@@ -52,6 +52,8 @@ Config.Debug = {
 	StudioSpawnNpcs = true, -- spawn a few AI near the first player in a Studio play test
 	StudioOutfit = "op_mtp", -- operator preset the player wears in a Studio play test
 	StudioMannequins = true, -- stand every operator preset in a row near spawn in a Studio play test
+	-- Studio: every mannequin wears this helmet (bare) to check new helmet art; nil = their own kit.
+	MannequinHelmet = "helmet_tidewater_tn" :: string?,
 	-- Primary weapon for the Studio test kit: ar556_sentry, k45_bramble, m12_harrow,
 	-- sr308_longrun or b338_ridge. The P9 is always in the holster.
 	StudioPrimary = "ar556_sentry",

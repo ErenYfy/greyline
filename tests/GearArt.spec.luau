@@ -125,7 +125,7 @@ return {
 					T.truthy(string.find(runs, d.id, 1, true), `{d.id} is in a run`)
 				end
 			end
-			T.eq(count, 154, "gear item count")
+			T.eq(count, 155, "gear item count")
 		end,
 	},
 	{
