@@ -158,3 +158,17 @@ Same reference. Guns there are **accurate real-world replicas**, and that is the
   - Eastern guns use black polymer or plum-tinted polymer, and a few use wood.
 - **Parts are separate meshes on real slots,** so the gunsmith click points land on them: muzzle device, handguard, rail sections, optic, grip, stock, magazine, charging handle.
 - **Batch-2 runs (docs/art/batch2-art-requests.md, runs 5+)** continue in this style. When reviewing the 10 already-imported guns against this bar, note in CHECKS.md anything that is off (proportions, missing small parts, finish too glossy or flat), but do not rebuild them unless asked.
+
+## 11. Eyewear (`eyewear` slot): 7 items, each its own shape
+
+Reference: Eren's Black Hawk shots of eyewear. The look is: thin real-product eyewear sitting flat on the front face of the blocky head at eye level. The lenses are centred on the face's eyes. The frame is a little wider than the face, and the arms run straight back along the head sides to about the middle. Mesh names are `Head_Frame` and `Head_Lens`. Lens transparency comes from the Lens material (AlphaMode Transparency, as for visors). Size limit: 1.4 × 0.45 × 1.3 studs. Budget: ≤ 1,200 tris, goggles ≤ 2,000. They must still fit under the helmets' brim and over a face cover.
+
+- **eyes_rimline**: rectangular framed glasses with a full dark-brown acetate frame and clear lenses. Square, everyday shooting-glasses shape.
+- **eyes_clearline**: one-piece clear wraparound shooting shield with a thin black top bar and black arms.
+- **eyes_shade2**: half-frame ballistic glasses with the frame only on top, black, and dark smoke lenses with a slight wrap.
+- **eyes_amberline**: half-frame ballistic glasses with a slimmer top bar, grey, amber/orange lenses, and straighter, sportier lenses.
+- **eyes_pilot**: aviator sunglasses with thin gold wire frames, teardrop dark-green-grey lenses and a double bridge.
+- **eyes_gale**: ballistic goggles with a clear single lens and a black frame, a wide olive-green elastic strap around the head, and vents on top.
+- **eyes_dustguard**: ballistic goggles with a dark smoke lens and a tan frame, plus a tan strap and a foam edge.
+
+Run E (after the current queue item): all 7, fit-checked bare-head, under helmet_ballistic, and with a balaclava face cover.
