@@ -1,0 +1,26 @@
+{
+  "Head_Lens": {
+    "BaseColor": "textures_pbr/eyes_lumivane_crossline_BaseColor.png",
+    "Metalness": "textures_pbr/eyes_lumivane_crossline_Metalness.png",
+    "Roughness": "textures_pbr/eyes_lumivane_crossline_Roughness.png",
+    "Normal": "textures_pbr/eyes_lumivane_crossline_Normal.png"
+  },
+  "Head_Frame": {
+    "BaseColor": "textures_pbr/eyes_lumivane_crossline_BaseColor.png",
+    "Metalness": "textures_pbr/eyes_lumivane_crossline_Metalness.png",
+    "Roughness": "textures_pbr/eyes_lumivane_crossline_Roughness.png",
+    "Normal": "textures_pbr/eyes_lumivane_crossline_Normal.png"
+  },
+  "Head_Lock": {
+    "BaseColor": "textures_pbr/eyes_lumivane_crossline_BaseColor.png",
+    "Metalness": "textures_pbr/eyes_lumivane_crossline_Metalness.png",
+    "Roughness": "textures_pbr/eyes_lumivane_crossline_Roughness.png",
+    "Normal": "textures_pbr/eyes_lumivane_crossline_Normal.png"
+  },
+  "Head_Pad": {
+    "BaseColor": "textures_pbr/eyes_lumivane_crossline_BaseColor.png",
+    "Metalness": "textures_pbr/eyes_lumivane_crossline_Metalness.png",
+    "Roughness": "textures_pbr/eyes_lumivane_crossline_Roughness.png",
+    "Normal": "textures_pbr/eyes_lumivane_crossline_Normal.png"
+  }
+}
