@@ -574,8 +574,33 @@ if RunService:IsStudio() then
 	end)
 end
 
+-- Studio hold tour (Config.Debug.HoldTour seconds per gun, 0 = off): every
+-- primary, then every handgun, is drawn in turn so each hold can be captured
+-- in screenshots without touching the keyboard.
+local function holdTour(player: Player)
+	local seconds = Config.Debug.HoldTour
+	if seconds <= 0 or not RunService:IsStudio() then
+		return
+	end
+	task.delay(8, function()
+		for _, pass in { { "primary", STUDIO_PRIMARY_ORDER }, { "holster", STUDIO_HANDGUN_ORDER } } do
+			local slot = pass[1] :: "primary" | "holster"
+			local order = pass[2] :: { string }
+			for _ = 1, #order do
+				if player.Parent == nil then
+					return
+				end
+				studioCycle(player, slot, order)
+				task.wait(seconds)
+			end
+		end
+		print("[Greyline] Studio: hold tour done")
+	end)
+end
+
 PlayerData.onLoaded(function(player, data)
 	studioTestKit(player, data)
+	holdTour(player)
 	data.activeRaid = "Raid_Halvard"
 	RaidPlayers.add(player)
 	Net.fireClient("RaidInfo", player, Extraction.info())
