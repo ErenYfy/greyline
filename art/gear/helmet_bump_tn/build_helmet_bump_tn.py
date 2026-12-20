@@ -1,4 +1,4 @@
-"""Strake Bump Helmet (Tan). Dimensions in mm relative to Head."""
+﻿"""Strake Bump Helmet (Tan). Dimensions in mm relative to Head."""
 import sys
 from pathlib import Path
 from math import sin, cos, pi
@@ -50,13 +50,32 @@ def screw(p,a,r):
     disc(p,a,r,3,metal,12)
     disc(Vector(p)+Vector(a)*1.6,a,r*.5,1,dark,6)
 
-# Low-profile three-hole backing plate, no receiver.
-loft([[(x,y,z) for x,y in [(-w,-d+5),(-w,-d-4),(w,-d-4),(w,-d+5)]]
-      for z,w,d in [(61,46,203),(67,52,202),(83,52,201),(129,19,194),(140,13,190)]],
-      rail,smooth=False,bev=1.5)
-for x,z,y in [(0,126,-199),(-39,75,-206),(39,75,-206)]:
-    screw((x,y,z),(0,-1,.15),7)
+# Three open windows with a proud socket lip and swept mounting ears.
+def mount(x,z,d):
+    return (x,-206+.16*(z-50)-d,z)
 
+def frame(outer,inner,depth,base=-4):
+    rows=[]
+    for (x,z),(u,v) in zip(outer,inner):
+        rows.append([mount(x,z,base),mount(x,z,depth-1.6),
+                     mount(.8*x+.2*u,.8*z+.2*v,depth),
+                     mount(.2*x+.8*u,.2*z+.8*v,depth),
+                     mount(u,v,depth-1.6),mount(u,v,base)])
+    loft(rows,shell,True,smooth=False)
+
+frame([(-15,49),(15,49),(23,57),(23,116),(19,121),(-19,121),(-23,116),(-23,57)],
+      [(-10,62),(10,62),(14,66),(14,107),(11,110),(-11,110),(-14,107),(-14,66)],16)
+loft([[mount(x,z,d) for x,d in [(-w,-4),(-w,8),(w,8),(w,-4)]]
+      for z,w in [(114,20),(130,11),(136,7)]],shell,smooth=False,bev=1)
+disc(mount(0,87,1),(0,-1,.16),9,5,rim,12)
+screw(mount(0,87,4),(0,-1,.16),6)
+screw(mount(0,127,8),(0,-1,.16),5.5)
+for s in (-1,1):
+    frame([(s*x,z) for x,z in [(20,56),(49,72),(52,82),(47,88),(20,110)]],
+          [(s*x,z) for x,z in [(23,67),(34,75),(35,81),(33,84),(23,95)]],9)
+    screw(mount(s*43,80,9),(0,-1,.16),6)
+    box(mount(s*19,86,16),(5,5,49),shell,1,-.159)
+box(mount(0,58,16),(36,6,6),shell,1,-.159)
 for s in (-1,1):
     rows=[]
     for i in range(3,10):
@@ -70,22 +89,24 @@ for s in (-1,1):
     screw((s*181,-144,49),(s*.866,-.5,0),6)
 
 part('Panels')
-# Patches follow the straight lands on successive crown sections.
-def patch(path,half,side=0,offset=0):
+# Conform each panel to the dome, wrapping past the straight lands.
+def patch(start,path,span):
     rows=[]
     for j,(c,r,z,p) in enumerate(path):
-        w=min(c-abs(offset),half)-(5 if j in (0,len(path)-1) else 0)
+        end=span-(.32 if j in (0,len(path)-1) else 0)
+        steps=[-end,-4,-3,0,3,4,end]
+        if span>5.4:steps=[-end,-5]+steps[1:-1]+[5,end]
         def pt(t,d):
-            if side:return (side*(r+d),t,z+d*(193-r)/105)
-            return (t+offset,(-r-p-d if offset else r+d),z+d*(193-r)/105)
-        rows.append([pt(t,d) for t,d in [(-w,-2),(-w,3),(w,3),(w,-2)]])
+            i=(start+t)%48
+            x,y,_=point(i,c,r-c+d,0)
+            return (x,y-p*max(0,1-(min(i,48-i)/8)**2),z+d*(193-r)/105)
+        rows.append([pt(t,3.4) for t in steps]+[pt(t,-2) for t in reversed(steps)])
     loft(rows,loop,smooth=False)
 
-for s in (-1,1):
-    patch([(88,188,130,0)]+dome[2:7],72,s)
-    patch(dome[3:7],19,offset=s*28)
-patch(dome[:5],70)
-
+for side in (12,36):
+    patch(side,[(88,188,128,4.7)]+dome[2:8],5.85)
+patch(0,dome[2:7],5.5)
+patch(24,[(94,192,87,0)]+dome[:8],5.5)
 part('Rails')
 track=[(-107,54),(-96,59),(-79,87),(-65,102),(-51,105),(45,105),
        (62,102),(85,84),(103,78)]
@@ -246,7 +267,7 @@ rear=edge[(abs(edge[:,0])<1)&(edge[:,2]>180),1].min()
 width=np.ptp(vertices[:,0])
 rise=vertices[:,1].max()-168
 drop=168-rear
-brow=22+2.7
+brow=22+3
 print("stud fit",width/280,rise/280,drop/280,brim/280,(brim-brow)/280,min(bounds)/280,flush=True)
 assert 410<width<440 and 65<rise<75 and 95<drop<101 and brow<brim<38
 assert vertices[:,1].min()>-168
@@ -278,11 +299,11 @@ def mannequin():
         ob.data.materials.append(ink)
     for s in (-1,1):
         mark(s*.061,-.001,.012,.014)
-        mark(s*.061,.022,.033,.0027,-s*.05)
+        block((s*.061,-.1686,.414),(.059,.002,.006),.0009,(.036,.019,.016))
     mark(0,-.085,.037,.0035)
 def previews(root,obs,center,scale,detail,size=800):
     sc=bpy.context.scene
-    sc.view_settings.exposure=-.85
+    sc.view_settings.exposure=-1.22
     sc.render.engine='CYCLES'
     sc.cycles.samples=10
     sc.cycles.use_denoising=True
@@ -303,7 +324,7 @@ def previews(root,obs,center,scale,detail,size=800):
     cam=sc.camera=bpy.context.object
     cam.data.type='ORTHO'
     (root/'previews').mkdir(exist_ok=True)
-    for view,vec in [('closeup',detail[2]),('34',(.60,-1,.145)),('front',(0,-1,0)),('back',(0,1,0)),('left',(1,0,0))]:
+    for view,vec in [('closeup',detail[2]),('34',(.60,-1,.215)),('front',(0,-1,0)),('back',(0,1,0)),('left',(1,0,0))]:
         if view=='34':mannequin()
         target,cam.data.ortho_scale=detail[:2] if view=='closeup' else (center,scale)
         cam.location=Vector(target)+Vector(vec)*2
