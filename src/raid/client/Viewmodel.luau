@@ -143,8 +143,8 @@ local HAND_ON_HANDGUARD = Vector3.new(-0.12, 0, 0.25)
 -- Handguns: both hands low on the short grip so the slide stays in view;
 -- the support hand sits just left of the firing hand.
 local PISTOL_REST = Vector3.new(15, 10, 0) -- pitch, yaw, roll in degrees
-local PISTOL_HAND_ON_GRIP = Vector3.new(0.1, -0.02, -0.05)
-local HAND_ON_FIRING_HAND = Vector3.new(-0.2, 0, -0.1)
+local PISTOL_HAND_ON_GRIP = Vector3.new(0.1, -0.05, -0.05)
+local HAND_ON_FIRING_HAND = Vector3.new(-0.2, -0.03, -0.1)
 -- Elbows bend down and out (handguns: out to the sides, never back towards
 -- the camera). Camera-space directions the elbows lean to.
 local POLE_R = Vector3.new(0.5, -1, 0.3)
