@@ -40,7 +40,9 @@ HudStyle.HintGap = 10
 -- Distance from the bottom edge for bottom-anchored elements: above the hint
 -- strip when it is on.
 function HudStyle.bottomInset(): number
-	return HudStyle.Margin + if Config.Hud.KeyHints then HudStyle.HintHeight + HudStyle.HintGap else 0
+	-- The strip is drawn at Config.Hud.Scale, so the gap above it scales too.
+	return HudStyle.Margin
+		+ if Config.Hud.KeyHints then (HudStyle.HintHeight + HudStyle.HintGap) * Config.Hud.Scale else 0
 end
 
 -- Text grows with tall screens (sizes are tuned for 900 px high).
