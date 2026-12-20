@@ -603,11 +603,10 @@ local variants: { [string]: { Variant } } = {
 				primary = harrow("ammo_12_buck", 1, 1),
 				holster = pistol("ammo_9mm_ap", 1, 1, 1),
 				helmet = "helmet_ridge6_mandible",
-				-- Mid-cut: no rails, so no lights or counterweight.
+				-- Mid-cut: no rails, so no lights.
 				helmetParts = {
 					Shroud = "hp_shroud_bk",
 					NVG = "hp_nvg_quad_bk",
-					PatchSide = "hp_patch_flag_tn",
 				},
 				armor = "vest_heavy",
 				rig = "rig_brigand",

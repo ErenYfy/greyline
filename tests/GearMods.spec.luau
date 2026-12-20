@@ -474,8 +474,12 @@ return {
 			local parts = 0
 			for _, def in Items.all() do
 				if def.category == "GearPart" then
-					-- The NVG battery is no longer sold or looted (it comes with the NVG).
-					T.truthy(seen[def.id] or def.id == "hp_battery_bk", `{def.id} has a source`)
+					-- Retired parts (cut as items) have no source; everything else does.
+					if GearParts.RETIRED[def.id] then
+						T.falsy(seen[def.id] == true, `{def.id} is retired but still has a source`)
+					else
+						T.truthy(seen[def.id] == true, `{def.id} has no source`)
+					end
 					T.truthy(def.colour ~= nil and def.product ~= nil, `{def.id} is a colourway`)
 					T.eq(string.sub(def.id, 1, 3), "hp_", `{def.id} is a helmet part`)
 					parts += 1

@@ -202,7 +202,7 @@ return {
 	),
 	headset(
 		"headset_hush3",
-		"Quillmere",
+		"Sorvik",
 		"Hush-3 electronic ear protection",
 		"Hush-3",
 		2,
@@ -226,7 +226,7 @@ return {
 	),
 	headset(
 		"headset_sentinel",
-		"Quillmere",
+		"Varrow",
 		"Sentinel-6 comms headset",
 		"Sentinel",
 		2,
@@ -238,7 +238,7 @@ return {
 	),
 	headset(
 		"headset_ridgeline",
-		"Quillmere",
+		"Kordava",
 		"Ridgeline amplified headset",
 		"Ridgeln",
 		2,
@@ -253,7 +253,7 @@ return {
 	-- (ItemVariants.luau).
 	clothCover(
 		"face_balaclava_od",
-		"Cairnfield",
+		"Lowmere",
 		"Open-Face Balaclava",
 		"Olive",
 		{ 84, 90, 62 },
@@ -331,7 +331,7 @@ return {
 	-- Eyewear.
 	eyewear(
 		"eyes_clearline",
-		"Halcyne",
+		"Clearholt",
 		"Clearline shooting glasses",
 		"Clearln",
 		1,
@@ -341,7 +341,7 @@ return {
 	),
 	eyewear(
 		"eyes_rimline",
-		"Halcyne",
+		"Oswin",
 		"Rimline framed shooting glasses",
 		"Rimline",
 		1,
@@ -353,7 +353,7 @@ return {
 	eyewear("eyes_shade2", "Halcyne", "Shade-2 ballistic glasses", "Shade-2", 1, 0.05, 5_400, "glasses"),
 	eyewear(
 		"eyes_amberline",
-		"Halcyne",
+		"Brisa",
 		"Amberline ballistic glasses",
 		"Amberln",
 		1,
@@ -361,8 +361,8 @@ return {
 		6_800,
 		"glasses_amber"
 	),
-	eyewear("eyes_gale", "Halcyne", "Gale ballistic goggles", "Gale", 2, 0.18, 9_500, "goggles"),
-	eyewear("eyes_dustguard", "Halcyne", "Dustguard goggles", "Dustgard", 2, 0.2, 12_000, "goggles_tan"),
+	eyewear("eyes_gale", "Clearholt", "Gale ballistic goggles", "Gale", 2, 0.18, 9_500, "goggles"),
+	eyewear("eyes_dustguard", "Brisa", "Dustguard goggles", "Dustgard", 2, 0.2, 12_000, "goggles_tan"),
 	-- Armbands (team colours).
 	armband("armband_red", "Red", "Band RD", { 168, 44, 40 }),
 	armband("armband_blue", "Blue", "Band BL", { 44, 78, 156 }),
@@ -371,7 +371,7 @@ return {
 	-- Melee weapons, worn in the sheath slot.
 	melee(
 		"melee_fold9",
-		"Ferrow",
+		"Greystock",
 		"Fold-9 multitool knife",
 		"Fold-9",
 		1,
@@ -393,7 +393,7 @@ return {
 	),
 	melee(
 		"melee_cane",
-		"Ferrow",
+		"Greystock",
 		"Cane machete",
 		"Cane",
 		3,
@@ -404,7 +404,7 @@ return {
 	),
 	melee(
 		"melee_splitter",
-		"Ferrow",
+		"Torvin",
 		"Splitter hatchet",
 		"Splitter",
 		2,
@@ -415,7 +415,7 @@ return {
 	),
 	melee(
 		"melee_breach2",
-		"Ferrow",
+		"Torvin",
 		"Breach-2 tactical axe",
 		"Breach-2",
 		3,

@@ -4,6 +4,7 @@
 -- obtainable somewhere, and nothing may break the armor/rig slot rule.
 local AILoadouts = require("../src/shared/AILoadouts")
 local ArmorSlots = require("../src/shared/ArmorSlots")
+local GearParts = require("../src/shared/GearParts")
 local Items = require("../src/shared/Items")
 local LootTables = require("../src/shared/LootTables")
 local TraderStock = require("../src/shared/TraderStock")
@@ -119,8 +120,12 @@ return {
 			for _, def in Items.all() do
 				if GEAR[def.category] then
 					gear += 1
-					-- The NVG battery is no longer sold or looted (it comes with the NVG).
-					T.truthy(sources[def.id] ~= nil or def.id == "hp_battery_bk", `{def.id} has no source`)
+					-- Retired parts (cut as items) have no source; everything else does.
+					if GearParts.RETIRED[def.id] then
+						T.falsy(sources[def.id] ~= nil, `{def.id} is retired but still has a source`)
+					else
+						T.truthy(sources[def.id] ~= nil, `{def.id} has no source`)
+					end
 				end
 			end
 			T.truthy(gear >= 50, `gear count {gear}`)

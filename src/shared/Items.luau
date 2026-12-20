@@ -233,7 +233,7 @@ local defs: { ItemDef } = {
 	{
 		id = "daypack",
 		name = "Ranger Green Canvas Daypack",
-		brand = "Fellwright",
+		brand = "Tarnby",
 		shortName = "Dpack RG",
 		category = "Backpack",
 		width = 4,
@@ -251,7 +251,7 @@ local defs: { ItemDef } = {
 	{
 		id = "pack_medic",
 		name = "Coyote Medic Assault Bag",
-		brand = "Fellwright",
+		brand = "Tarnby",
 		shortName = "Medic CY",
 		category = "Backpack",
 		width = 4,
@@ -269,7 +269,7 @@ local defs: { ItemDef } = {
 	{
 		id = "pack_patrol",
 		name = "Black Patrol Pack",
-		brand = "Fellwright",
+		brand = "Kordava",
 		shortName = "PPack BK",
 		category = "Backpack",
 		width = 4,
@@ -466,7 +466,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "medkit_field",
-		name = "Field trauma kit",
+		name = "Medrow field trauma kit",
+		brand = "Medrow",
 		shortName = "Trauma",
 		category = "Medical",
 		med = { kind = "medkit", resource = 300 },
@@ -479,7 +480,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "surgery_kit",
-		name = "Combat surgery kit",
+		name = "Medrow combat surgery kit",
+		brand = "Medrow",
 		shortName = "Surgery",
 		category = "Medical",
 		med = { kind = "surgery", resource = 2 },
@@ -511,8 +513,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "vest_plate",
-		name = "Wrenfold Slick plate carrier",
-		brand = "Wrenfold",
+		name = "Corran Slick plate carrier",
+		brand = "Corran",
 		shortName = "Slick",
 		category = "Armor",
 		armor = {
@@ -588,7 +590,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_strap",
 		name = "Olive Strap Chest Rig",
-		brand = "Oakhurne",
+		brand = "Kordava",
 		shortName = "Strap OD",
 		category = "Rig",
 		width = 2,
@@ -658,8 +660,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_steelpot",
-		name = "Eldmark Pot steel helmet",
-		brand = "Eldmark",
+		name = "Kordava Pot steel helmet",
+		brand = "Kordava",
 		shortName = "Steelpot",
 		category = "Helmet",
 		armor = {
@@ -700,7 +702,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_tidewater",
 		name = "Grey Tidewater Bump Helmet",
-		brand = "Varrow",
+		brand = "Calder",
 		shortName = "Tidew GY",
 		category = "Helmet",
 		armor = {
@@ -723,7 +725,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_hc4_shield",
 		name = "Olive HC-4 Shield Helmet",
-		brand = "Varrow",
+		brand = "Calder",
 		shortName = "HC-4 OD",
 		category = "Helmet",
 		armor = {
@@ -748,7 +750,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_ridge6",
 		name = "Ranger Green Ridge-6 Helmet",
-		brand = "Eldmark",
+		brand = "Ashby",
 		shortName = "Rdg6 RG",
 		category = "Helmet",
 		armor = {
@@ -771,8 +773,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_ridge6_mandible",
-		name = "Eldmark Ridge-6 mid-cut helmet with mandible guard",
-		brand = "Eldmark",
+		name = "Ashby Ridge-6 mid-cut helmet with mandible guard",
+		brand = "Ashby",
 		shortName = "Ridge-6M",
 		category = "Helmet",
 		armor = {
@@ -864,7 +866,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_beanie",
 		name = "Black Knit Watch Cap",
-		brand = "Cairnfield",
+		brand = "Lowmere",
 		shortName = "Beanie",
 		category = "Helmet",
 		width = 1,
@@ -897,7 +899,7 @@ local defs: { ItemDef } = {
 	{
 		id = "helmet_patrolcap",
 		name = "Veldt Patrol Cap",
-		brand = "Cairnfield",
+		brand = "Wrenfold",
 		shortName = "Patrl VD",
 		category = "Helmet",
 		width = 1,
@@ -973,7 +975,7 @@ local defs: { ItemDef } = {
 	{
 		id = "armor_featherline",
 		name = "Tan Featherline Plate Vest",
-		brand = "Wrenfold",
+		brand = "Faircrest",
 		shortName = "Fthr TN",
 		category = "Armor",
 		armor = {
@@ -1139,8 +1141,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_rampart",
-		name = "Bastel Rampart heavy assault armor",
-		brand = "Bastel",
+		name = "Kordava Rampart heavy assault armor",
+		brand = "Kordava",
 		shortName = "Rampart",
 		category = "Armor",
 		armor = {
@@ -1165,8 +1167,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_citadel",
-		name = "Bastel Citadel heavy armor with shoulder guards",
-		brand = "Bastel",
+		name = "Kordava Citadel heavy armor with shoulder guards",
+		brand = "Kordava",
 		shortName = "Citadel",
 		category = "Armor",
 		armor = {
@@ -1221,7 +1223,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_minnow",
 		name = "Black Minnow Placard",
-		brand = "Oakhurne",
+		brand = "Whitlow",
 		shortName = "Minno BK",
 		category = "Rig",
 		width = 2,
@@ -1239,7 +1241,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_fieldman",
 		name = "Woodland Fieldman Chest Rig",
-		brand = "Oakhurne",
+		brand = "Kordava",
 		shortName = "Fldmn WL",
 		category = "Rig",
 		width = 3,
@@ -1276,7 +1278,7 @@ local defs: { ItemDef } = {
 	{
 		id = "rig_split6",
 		name = "Ranger Green Split-6 Chest Rig",
-		brand = "Oakhurne",
+		brand = "Whitlow",
 		shortName = "Split RG",
 		category = "Rig",
 		width = 3,
@@ -1293,8 +1295,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_brigand",
-		name = "Oakhurne Brigand assault chest rig",
-		brand = "Oakhurne",
+		name = "Kordava Brigand assault chest rig",
+		brand = "Kordava",
 		shortName = "Brigand",
 		category = "Rig",
 		width = 3,
@@ -1341,8 +1343,8 @@ local defs: { ItemDef } = {
 	-- both the rig and the body armor slot (ArmorSlots.luau).
 	{
 		id = "carrier_patrolman",
-		name = "Wrenfold Patrolman load-bearing vest",
-		brand = "Wrenfold",
+		name = "Bastel Patrolman load-bearing vest",
+		brand = "Bastel",
 		shortName = "Patrolmn",
 		category = "Rig",
 		armor = {
@@ -1388,7 +1390,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_drift3",
 		name = "Grey Drift-3 Plate Carrier",
-		brand = "Wrenfold",
+		brand = "Faircrest",
 		shortName = "Drft GY",
 		category = "Rig",
 		armor = {
@@ -1413,7 +1415,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_lowline4",
 		name = "Black Lowline-4 Plate Harness",
-		brand = "Wrenfold",
+		brand = "Corran",
 		shortName = "Lowl BK",
 		category = "Rig",
 		armor = {
@@ -1463,7 +1465,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_phalanx",
 		name = "Olive Phalanx Plate Carrier",
-		brand = "Wrenfold",
+		brand = "Lanholm",
 		shortName = "Phlx OD",
 		category = "Rig",
 		armor = {
@@ -1488,7 +1490,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_trench5",
 		name = "Woodland Trench-5 Split Carrier",
-		brand = "Wrenfold",
+		brand = "Kordava",
 		shortName = "Trnch WL",
 		category = "Rig",
 		armor = {
@@ -1514,7 +1516,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_breacher",
 		name = "Black Breacher Assault Carrier",
-		brand = "Wrenfold",
+		brand = "Lanholm",
 		shortName = "Brch BK",
 		category = "Rig",
 		armor = {
@@ -1539,7 +1541,7 @@ local defs: { ItemDef } = {
 	{
 		id = "carrier_hold6",
 		name = "Ranger Green Hold-6 Wrap Vest",
-		brand = "Wrenfold",
+		brand = "Bastel",
 		shortName = "Hold RG",
 		category = "Rig",
 		armor = {
@@ -2647,7 +2649,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "medkit_pocket",
-		name = "Pocket first-aid kit",
+		name = "Sanvel pocket first-aid kit",
+		brand = "Sanvel",
 		shortName = "FAK",
 		category = "Medical",
 		med = { kind = "medkit", resource = 120 },
@@ -2660,7 +2663,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "medkit_car",
-		name = "Car first-aid kit",
+		name = "Sanvel car first-aid kit",
+		brand = "Sanvel",
 		shortName = "Car kit",
 		category = "Medical",
 		med = { kind = "medkit", resource = 220 },
@@ -2673,7 +2677,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "medkit_ward",
-		name = "Ward-grade medical bag",
+		name = "Medrow ward-grade medical bag",
+		brand = "Medrow",
 		shortName = "Med bag",
 		category = "Medical",
 		med = { kind = "medkit", resource = 1_000 },
@@ -2686,7 +2691,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "surgery_suture",
-		name = "Compact suture kit",
+		name = "Sanvel compact suture kit",
+		brand = "Sanvel",
 		shortName = "Suture",
 		category = "Medical",
 		med = { kind = "surgery", resource = 1 },
@@ -2957,8 +2963,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "multitool",
-		name = "Ferrow folding multitool",
-		brand = "Ferrow",
+		name = "Greystock folding multitool",
+		brand = "Greystock",
 		shortName = "Ferrow",
 		category = "Barter",
 		width = 1,

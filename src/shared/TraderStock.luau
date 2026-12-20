@@ -154,8 +154,7 @@ local traders: { [TraderId]: Trader } = {
 			offer("armband_yellow", 1),
 			offer("armband_white", 1),
 			offer("melee_k4", 1, 3),
-			-- Level 1 modular gear: patch and cover.
-			offer("hp_patch_flag_tn", 1),
+			-- Level 1 modular gear: helmet cover.
 			offer("hp_cover_multicam", 1, 4),
 			-- Level 1 colourways and the slim daypack's black.
 			offer("helmet_beanie_od", 1),
@@ -232,10 +231,8 @@ local traders: { [TraderId]: Trader } = {
 			offer("carrier_phalanx_bk", 3, 1),
 			offer("pack_assault", 3, 2),
 			offer("pack_assault_bk", 3, 1),
-			-- Level 3 modular gear: lights, strobe, counterweights, mono NVG, comms ear pro.
+			-- Level 3 modular gear: light, mono NVG, comms ear pro.
 			offer("hp_light_search_bk", 3, 2),
-			offer("hp_strobe_bk", 3, 2),
-			offer("hp_counterweight_cy", 3, 2),
 			offer("hp_nvg_mono_od", 3, 1),
 			offer("hp_earpro_comms_bk", 3, 1),
 			-- Level 4: class 5, one per restock.

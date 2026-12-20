@@ -62,7 +62,7 @@ return {
 	gearPart("hp_shroud_tn", "Strake", "Tan", T.tan, "Helmet Shroud", "Shrd TN", 1, 1, 0.08, 3_800),
 	gearPart("hp_nvg_quad_bk", "Velmor", "Black", T.black, "Quad-Tube NVG", "Quad BK", 2, 1, 0.9, 240_000),
 	gearPart("hp_nvg_dual_bk", "Velmor", "Black", T.black, "Dual-Tube NVG", "Dual BK", 2, 1, 0.55, 140_000),
-	gearPart("hp_nvg_mono_od", "Velmor", "Olive", T.olive, "Mono-Tube NVG", "Mono OD", 1, 1, 0.35, 72_000),
+	gearPart("hp_nvg_mono_od", "Pelyan", "Olive", T.olive, "Mono-Tube NVG", "Mono OD", 1, 1, 0.35, 72_000),
 	gearPart(
 		"hp_light_search_bk",
 		"Lumivane",
@@ -76,6 +76,8 @@ return {
 		8_000
 	),
 	gearPart("hp_light_rail_tn", "Solveil", "Tan", T.tan, "Helmet Rail Light", "RLite TN", 1, 1, 0.06, 5_000),
+	-- Retired (GearParts.RETIRED): the strobe, counterweight and flag patch
+	-- are cut as items; kept so saved copies still load.
 	gearPart("hp_strobe_bk", "Lumivane", "Black", T.black, "IR Strobe", "Strb BK", 1, 1, 0.04, 6_500),
 	gearPart(
 		"hp_counterweight_cy",
@@ -89,13 +91,13 @@ return {
 		0.45,
 		3_000
 	),
-	-- Not sold or looted any more: the battery comes with the NVG. Kept so
-	-- saved copies still load.
+	-- Not sold or looted any more (GearParts.RETIRED): the battery comes with
+	-- the NVG. Kept so saved copies still load.
 	gearPart("hp_battery_bk", "Velmor", "Black", T.black, "NVG Battery Pack", "Batt BK", 1, 1, 0.3, 9_000),
 	gearPart("hp_earpro_od", "Quillmere", "Olive", T.olive, "Helmet Ear Pro", "EarP OD", 2, 1, 0.3, 16_000),
 	gearPart(
 		"hp_earpro_comms_bk",
-		"Quillmere",
+		"Varrow",
 		"Black",
 		T.black,
 		"Helmet Comms Ear Pro",
@@ -105,19 +107,8 @@ return {
 		0.38,
 		42_000
 	),
-	gearPart("hp_goggles_clear", "Halcyne", "Clear", CLEAR, "Helmet Goggles", "Gogl CL", 2, 1, 0.18, 7_000),
+	gearPart("hp_goggles_clear", "Brisa", "Clear", CLEAR, "Helmet Goggles", "Gogl CL", 2, 1, 0.18, 7_000),
 	gearPart("hp_patch_flag_tn", "Cairnfield", "Tan", T.tan, "Flag Patch", "Flag TN", 1, 1, 0.01, 800),
 	-- Our own Veldt camo print (the id predates the rename; ids stay stable).
-	gearPart(
-		"hp_cover_multicam",
-		"Cairnfield",
-		"Veldt",
-		T.veldt,
-		"Helmet Cover",
-		"Covr VD",
-		1,
-		1,
-		0.1,
-		4_500
-	),
+	gearPart("hp_cover_multicam", "Wrenfold", "Veldt", T.veldt, "Helmet Cover", "Covr VD", 1, 1, 0.1, 4_500),
 } :: { ItemDef }

@@ -70,8 +70,6 @@ local tables: { [string]: Table } = {
 			{ id = "rig_bandolier", weight = 2 },
 			{ id = "rig_beltline", weight = 1 },
 			{ id = "rig_minnow", weight = 1 },
-			-- Modular gear (GearMods): a helmet patch.
-			{ id = "hp_patch_flag_tn", weight = 1 },
 			-- Worn kit: cloth face covers, cheap glasses, muffs, armbands, small blades.
 			{ id = "face_balaclava_bk", weight = 1 },
 			{ id = "face_shemagh_sd", weight = 1 },
@@ -624,10 +622,9 @@ local tables: { [string]: Table } = {
 			{ id = "rig_packmule", weight = 1 },
 			{ id = "carrier_lpv2", weight = 1 },
 			{ id = "carrier_lowline4", weight = 1 },
-			-- Modular gear: security kit (strobes, lights, a battery pack, a mono NVG).
+			-- Modular gear: security kit (a shroud, a light, a mono NVG).
 			{ id = "hp_shroud_tn", weight = 1 },
 			{ id = "hp_light_search_bk", weight = 1 },
-			{ id = "hp_strobe_bk", weight = 1 },
 			{ id = "hp_nvg_mono_od", weight = 1 },
 			-- Worn kit: security-grade eyes and ears, the steel mask.
 			{ id = "eyes_amberline", weight = 1 },
@@ -782,8 +779,6 @@ local tables: { [string]: Table } = {
 			{ id = "rig_haul4", weight = 1 },
 			{ id = "carrier_patrolman", weight = 1 },
 			{ id = "carrier_drift3", weight = 1 },
-			-- Modular gear: a spare counterweight.
-			{ id = "hp_counterweight_cy", weight = 1 },
 			{ id = "headset_relay", weight = 1 },
 			{ id = "melee_k4", weight = 1 },
 			-- Colourways: Veldt rigs and a spare pack.

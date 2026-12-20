@@ -103,4 +103,14 @@ GearParts.LIST = table.freeze({
 	part("hp_cover_multicam", "cover", { "Cover" }),
 } :: { GearPartDef })
 
+-- Parts cut as items (Eren): no longer sold, looted or worn by AI. The NVG
+-- battery comes with the NVG; the counterweight pouch, IR strobe and flag
+-- patch were dropped. Their definitions stay so saved copies still load.
+GearParts.RETIRED = table.freeze({
+	hp_battery_bk = true,
+	hp_counterweight_cy = true,
+	hp_strobe_bk = true,
+	hp_patch_flag_tn = true,
+} :: { [string]: boolean })
+
 return table.freeze(GearParts)

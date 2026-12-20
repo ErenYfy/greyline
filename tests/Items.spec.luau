@@ -4,7 +4,65 @@ local Items = require("../src/shared/Items")
 local Types = require("../src/shared/Types")
 local T = require("./TestKit")
 
+-- Gear, tool and med brands per category (strictly one per real-world maker;
+-- several per category). Lumivane, Solveil and Strake also make helmet
+-- lights and shrouds.
+local GEAR_BRANDS: { [string]: { string } } = {
+	Helmet = {
+		"Varrow",
+		"Calder",
+		"Eldmark",
+		"Ashby",
+		"Kordava",
+		"Bastel",
+		"Cairnfield",
+		"Lowmere",
+		"Wrenfold",
+	},
+	Headset = { "Quillmere", "Sorvik", "Varrow", "Kordava" },
+	Armor = { "Bastel", "Kordava", "Wrenfold", "Lanholm", "Faircrest", "Corran" },
+	Rig = { "Oakhurne", "Whitlow", "Kordava", "Wrenfold", "Lanholm", "Faircrest", "Corran", "Bastel" },
+	Backpack = { "Fellwright", "Tarnby", "Kordava" },
+	Eyewear = { "Halcyne", "Brisa", "Clearholt", "Oswin" },
+	FaceCover = { "Cairnfield", "Lowmere", "Wrenfold", "Bastel", "Varrow" },
+	Melee = { "Ferrow", "Greystock", "Torvin" },
+	Medical = { "Medrow", "Sanvel" },
+	GearPart = {
+		"Strake",
+		"Velmor",
+		"Pelyan",
+		"Lumivane",
+		"Solveil",
+		"Varrow",
+		"Quillmere",
+		"Brisa",
+		"Cairnfield",
+		"Wrenfold",
+	},
+}
+
 return {
+	{
+		name = "gear uses its category's brands, several per category",
+		run = function()
+			local used: { [string]: { [string]: boolean } } = {}
+			for _, def in Items.all() do
+				local allowed = GEAR_BRANDS[def.category]
+				if allowed ~= nil and def.brand ~= nil then
+					T.truthy(table.find(allowed, def.brand) ~= nil, `{def.id} brand {def.brand}`)
+					used[def.category] = used[def.category] or {}
+					used[def.category][def.brand] = true
+				end
+			end
+			for category in GEAR_BRANDS do
+				local n = 0
+				for _ in used[category] or {} do
+					n += 1
+				end
+				T.truthy(n >= 2, `{category} has {n} brand(s)`)
+			end
+		end,
+	},
 	{
 		name = "every item has sane data",
 		run = function()
