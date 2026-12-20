@@ -101,7 +101,7 @@ function HoldTuneServer.start()
 				task.wait(5)
 			end
 		end
-		local path = "/api/read/" .. root
+		local path = "/api/read/" .. (root :: string)
 		local wait = 4
 		local tree = get(path)
 		local id = if tree then findValueId(tree) else nil
