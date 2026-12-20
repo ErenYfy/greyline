@@ -15,6 +15,7 @@ local Grid = require("./Grid")
 local Items = require("./Items")
 local TraderStock = require("./TraderStock")
 local Types = require("./Types")
+local WeaponMods = require("./WeaponMods")
 
 type GridState = Types.GridState
 type ItemInstance = Types.ItemInstance
@@ -290,6 +291,22 @@ function Trading.checkBuy(
 	return true, nil, total
 end
 
+-- Charge a purchase and count it toward stock and reputation.
+local function record(
+	account: Account,
+	id: TraderId,
+	itemId: string,
+	count: number,
+	total: number,
+	now: number
+)
+	local state = Trading.state(account, id, now)
+	account.marks -= total
+	state.spent += total
+	state.bought[itemId] = (state.bought[itemId] or 0) + count
+	state.level = math.max(state.level, Trading.levelForSpent(state.spent))
+end
+
 -- Buy `count` units of `itemId`. All or nothing: if the stash can't hold every
 -- stack, nothing is placed and nothing is charged. Returns the total paid.
 function Trading.buy(
@@ -319,11 +336,46 @@ function Trading.buy(
 		table.insert(placed, item.uid)
 		remaining -= stack
 	end
-	local state = Trading.state(account, id, now)
-	account.marks -= total
-	state.spent += total
-	state.bought[itemId] = (state.bought[itemId] or 0) + count
-	state.level = math.max(state.level, Trading.levelForSpent(state.spent))
+	record(account, id, itemId, count, total, now)
+	return true, nil, total
+end
+
+-- Buy one weapon part from trader `id` and mount it on `weapon` (an item the
+-- caller found in the player's own gear) at slot `path`, in one go. A part
+-- already in that slot goes to the stash with everything mounted on it. All
+-- or nothing: when the part doesn't fit, the old part has no room or the
+-- purchase is refused, nothing changes. Returns the price paid.
+function Trading.buyMod(
+	account: Account,
+	id: TraderId,
+	itemId: string,
+	now: number,
+	makeItem: MakeItem,
+	weapon: ItemInstance,
+	path: string
+): (boolean, string?, number?)
+	local def = Items.get(itemId)
+	if def == nil or def.category ~= "Mod" then
+		return false, "Not a weapon part.", nil
+	end
+	local ok, reason, total = Trading.checkBuy(account, id, itemId, 1, now)
+	if not ok or total == nil then
+		return false, reason, nil
+	end
+	local without, old = WeaponMods.detach(weapon, path)
+	local fits, why = WeaponMods.canAttach(without, path, itemId)
+	if not fits then
+		return false, if why then `Doesn't fit: {why}.` else "Doesn't fit.", nil
+	end
+	local made, part = pcall(makeItem, itemId, 1)
+	if not made then
+		return false, "Purchase failed.", nil
+	end
+	if old ~= nil and Grid.autoPlace(account.stash, old) == nil then
+		return false, "No room in the stash for the part it replaces.", nil
+	end
+	weapon.mods = WeaponMods.attach(without, path, part).mods
+	record(account, id, itemId, 1, total, now)
 	return true, nil, total
 end
 

@@ -24,7 +24,7 @@ local gui = Theme.make("ScreenGui", {
 	Parent = player:WaitForChild("PlayerGui"),
 }) :: ScreenGui
 
-local screen = InventoryScreen.new(gui, "")
+local screen = InventoryScreen.new(gui, "", { trading = true })
 screen:setVisible(true)
 
 -- Below Roblox's top bar so the top-left buttons stay clear.

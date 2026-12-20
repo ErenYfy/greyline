@@ -65,6 +65,11 @@ export type Gun = {
 	opticParts: { number }, -- indices (into parts) of the main optic's own pieces
 	fromAsset: boolean,
 	length: number, -- studs from stock to muzzle, for framing pictures
+	-- Where each slot of the part tree sits, filled or empty (slot path ->
+	-- handle-space position), for the gunsmith's click points. A filled slot
+	-- uses its drawn part (or the weapon art pieces of its group), an empty one
+	-- its mount point; slots with neither sit near their parent slot.
+	slotPoints: { [string]: Vector3 },
 }
 
 local GunModel = {}
@@ -1656,6 +1661,9 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	local hideIrons = ironsHidden()
 	-- Groups the weapon art has pieces for (its baked factory parts).
 	local artGroups: { [string]: boolean } = {}
+	-- Centre of the weapon pieces still shown per slot path (gunsmith markers).
+	local groupSum: { [string]: Vector3 } = {}
+	local groupCount: { [string]: number } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			if fromAsset and IRON_PARTS[d.Name] then
@@ -1671,6 +1679,10 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 					else changed(if group == "muzzleDevice" then muzzlePath else group)
 				if hide then
 					d:Destroy()
+				else
+					local key = if group == "muzzleDevice" then muzzlePath else group
+					groupSum[key] = (groupSum[key] or Vector3.zero) + d.Position
+					groupCount[key] = (groupCount[key] or 0) + 1
 				end
 			end
 		end
@@ -1743,6 +1755,35 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		drawn[e.path] = sub
 		table.insert(subModels, sub)
 		table.insert(order, sub)
+	end
+	-- Click points for every slot (before the part models join the gun, so
+	-- mount lookups still see only the weapon's own points).
+	local slotPoints: { [string]: Vector3 } = {}
+	local nearParent: { [string]: number } = {}
+	for _, s in WeaponMods.slotTree(tree) do
+		local sub = drawn[s.path]
+		local count = groupCount[s.path]
+		local point: Vector3? = nil
+		if sub ~= nil then
+			point = (sub:GetBoundingBox()).Position
+		elseif s.part ~= nil and count ~= nil and count > 0 then
+			point = groupSum[s.path] / count
+		else
+			local mount = mountFor(s.path, s.slot)
+			if mount ~= nil then
+				point = mount.WorldPosition
+			end
+		end
+		if point == nil then
+			-- No art for it: stack it just above the slot it hangs on.
+			local segments = string.split(s.path, "/")
+			local parentPath = table.concat(segments, "/", 1, #segments - 1)
+			local base = slotPoints[parentPath] or handle.Position
+			local k = (nearParent[parentPath] or 0) + 1
+			nearParent[parentPath] = k
+			point = base + Vector3.new(0, 0.12 * k, 0)
+		end
+		slotPoints[s.path] = point :: Vector3
 	end
 	for _, sub in subModels do
 		sub.Parent = model
@@ -1881,6 +1922,7 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		opticParts = opticParts,
 		fromAsset = fromAsset,
 		length = 1,
+		slotPoints = slotPoints,
 	}
 	local _, size = model:GetBoundingBox()
 	gun.length = math.max(size.Z, 0.5)

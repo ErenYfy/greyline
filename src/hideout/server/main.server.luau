@@ -98,7 +98,7 @@ ItemUse.start({
 	allowUse = false,
 })
 MagLoading.start({ ids = IDS, pushInventory = pushInventory })
-ModOps.start(pushInventory, { ids = IDS })
+ModOps.start(pushInventory, { ids = IDS, trading = true })
 TraderRemotes.start(pushInventory)
 
 Net.handle("Deploy", RateLimiter.new(0.5, 2), function(player: Player)
