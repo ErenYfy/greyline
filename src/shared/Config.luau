@@ -41,6 +41,8 @@ Config.Hud = {
 	-- Show exact round counts. Off: magazines read as rough estimates ("~25"),
 	-- as a player would judge them by weight and a mag check.
 	ExactAmmo = false,
+	-- Size of every HUD block (pips, clock, bars, hints, slots, compass).
+	Scale = 1.6,
 }
 
 -- Studio-only test helpers. Ignored on live servers.

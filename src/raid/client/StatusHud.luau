@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local BodyFigure = require(ReplicatedStorage.Client.BodyFigure)
 local HealthView = require(ReplicatedStorage.Client.HealthView)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -84,7 +85,12 @@ function StatusHud.mount(gui: ScreenGui)
 	figureHolder = Theme.make("Frame", {
 		Name = "BodyStatus",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, HudStyle.Margin, 1, -HudStyle.bottomInset() - SLOTS_HEIGHT),
+		Position = UDim2.new(
+			0,
+			HudStyle.Margin,
+			1,
+			-HudStyle.bottomInset() - SLOTS_HEIGHT * Config.Hud.Scale
+		),
 		Size = UDim2.fromOffset(size.X, size.Y),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -98,7 +104,12 @@ function StatusHud.mount(gui: ScreenGui)
 	local row = Theme.make("Frame", {
 		Name = "StatusIcons",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, HudStyle.Margin + size.X + 10, 1, -HudStyle.bottomInset() - SLOTS_HEIGHT),
+		Position = UDim2.new(
+			0,
+			HudStyle.Margin + (size.X + 10) * Config.Hud.Scale,
+			1,
+			-HudStyle.bottomInset() - SLOTS_HEIGHT * Config.Hud.Scale
+		),
 		Size = UDim2.fromOffset(300, 16),
 		BackgroundTransparency = 1,
 		Parent = gui,

@@ -491,6 +491,18 @@ function Hud.mount(): ScreenGui
 			Hud.refreshClock()
 		end
 	end)
+	-- Every HUD block grows around its own anchor (edge-anchored, so it
+	-- stays in its corner). The hurt vignette is full-screen and left alone.
+	local function scale(child: Instance)
+		if child:IsA("GuiObject") and child ~= vignette and not child:FindFirstChildOfClass("UIScale") then
+			Theme.make("UIScale", { Scale = Config.Hud.Scale, Parent = child })
+		end
+	end
+	for _, child in gui:GetChildren() do
+		scale(child)
+	end
+	-- Blocks other modules add later (StatusHud) scale the same way.
+	gui.ChildAdded:Connect(scale)
 	return gui
 end
 
