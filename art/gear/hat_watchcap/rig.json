@@ -1,0 +1,29 @@
+{
+  "item": "hat_watchcap",
+  "units": "m",
+  "studM": 0.28,
+  "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+  "bodyCentres": {
+    "Head": [
+      0,
+      0.392,
+      0
+    ]
+  },
+  "meshes": {
+    "Head_Knit": {
+      "part": "Head",
+      "min": [
+        -0.1932370811700821,
+        -0.03156844806671143,
+        -0.19303415715694427
+      ],
+      "max": [
+        0.1929553747177124,
+        0.22430910634994508,
+        0.19306501746177673
+      ],
+      "tris": 7040
+    }
+  }
+}

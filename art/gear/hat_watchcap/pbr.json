@@ -1,0 +1,8 @@
+{
+  "Head_Knit": {
+    "BaseColor": "textures_pbr/hat_watchcap_BaseColor.png",
+    "Normal": "textures_pbr/hat_watchcap_Normal.png",
+    "Metalness": "textures_pbr/hat_watchcap_Metalness.png",
+    "Roughness": "textures_pbr/hat_watchcap_Roughness.png"
+  }
+}
