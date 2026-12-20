@@ -18,6 +18,7 @@ local specs = {
 	GunParts = require("./GunParts.spec"),
 	Grid = require("./Grid.spec"),
 	GunFeel = require("./GunFeel.spec"),
+	Gunsmith = require("./Gunsmith.spec"),
 	Health = require("./Health.spec"),
 	Hearing = require("./Hearing.spec"),
 	HitZones = require("./HitZones.spec"),

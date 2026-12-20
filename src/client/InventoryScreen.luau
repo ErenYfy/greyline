@@ -4,7 +4,7 @@
 -- the server decides and pushes back the new state.
 --
 -- Drag an item to move it, press R while dragging to rotate, double-click to
--- quick-move it to the other side (a weapon opens the mod panel instead).
+-- quick-move it to the other side (a weapon opens the gunsmith instead).
 -- Right-click an item for Use / Unload / Modify / Bind / Inspect. Drag ammo onto a magazine to load it, drag a medical item
 -- onto a body part to apply it. Hover an item and press 4-9 to bind it to a
 -- quick slot.
@@ -21,6 +21,7 @@ local ArmorSlots = require(ReplicatedStorage.Shared.ArmorSlots)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
 local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -319,7 +320,12 @@ local function statBar(parent: Instance, name: string, order: number): (TextLabe
 	return text, fill
 end
 
-function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScreen
+export type Options = {
+	-- Traders are open here (the hideout): the gunsmith shows trader parts and a cart.
+	trading: boolean?,
+}
+
+function InventoryScreen.new(parent: Instance, sideTitle: string, options: Options?): InventoryScreen
 	local root = Theme.make("Frame", {
 		Name = "Inventory",
 		Size = UDim2.fromScale(1, 1),
@@ -543,11 +549,11 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		end
 	end
 
-	-- Take a fitted mod off into the first free place (stash first, then gear).
-	local function detachToFree(weaponUid: string, slot: string, mod: ItemInstance)
+	-- The first free place for an item of this kind (stash first, then gear).
+	local function freeSpot(defId: string): ModPanel.Spot?
 		local view = inventory
 		if view == nil then
-			return
+			return nil
 		end
 		local ordered: { ContainerView } = {}
 		for _, c in view.containers do
@@ -558,13 +564,22 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 			end
 		end
 		for _, c in ordered do
-			local place = Grid.findSpace(c.grid, mod.defId)
+			local place = Grid.findSpace(c.grid, defId)
 			if place ~= nil then
-				request("DetachMod", weaponUid, slot, c.id, place.x, place.y, place.rotated)
-				return
+				return { id = c.id, x = place.x, y = place.y, rotated = place.rotated }
 			end
 		end
-		Toast.show("No free space for that mod.", 3)
+		return nil
+	end
+
+	-- Take a fitted mod off into the first free place (stash first, then gear).
+	local function detachToFree(weaponUid: string, slot: string, mod: ItemInstance)
+		local spot = freeSpot(mod.defId)
+		if spot == nil then
+			Toast.show("No free space for that mod.", 3)
+			return
+		end
+		request("DetachMod", weaponUid, slot, spot.id, spot.x, spot.y, spot.rotated)
 	end
 
 	-- Take a fitted gear part off into the first free place (stash first).
@@ -1162,20 +1177,32 @@ function InventoryScreen.new(parent: Instance, sideTitle: string): InventoryScre
 		table.insert(targets, { id = slotId, frame = box, isGrid = false })
 	end
 
-	modPanel = ModPanel.new(root, {
-		makeTile = function(item: ItemInstance, width: number, height: number): TextButton
-			return tile(item, width, height, nil)
+	-- The gunsmith covers the whole screen (it sits beside the inventory, above it).
+	modPanel = ModPanel.new(parent, {
+		ownedParts = function(): { Gunsmith.Owned }
+			local out: { Gunsmith.Owned } = {}
+			local view = inventory
+			if view == nil then
+				return out
+			end
+			for _, c in view.containers do
+				for _, entry in c.grid.entries do
+					local def = Items.get(entry.item.defId)
+					if def ~= nil and def.category == "Mod" then
+						table.insert(out, { item = entry.item, fromId = c.id })
+					end
+				end
+			end
+			return out
 		end,
-		hookTile = function(t: TextButton, item: ItemInstance, fromId: string)
-			hookTile(t, item, fromId, false)
+		freeSpot = freeSpot,
+		marks = function(): number?
+			local view = inventory
+			return if view then view.marks else nil
 		end,
+		trading = options ~= nil and options.trading == true,
 		onClose = function() end,
 	})
-	do
-		local panel = modPanel :: ModPanel.ModPanel
-		panel.root.Position = UDim2.new(0.5, 16, 0, TOP)
-		panel.root.Size = UDim2.new(0.5, -40, 1, -TOP - 90)
-	end
 
 	-- The latest copy of an item by uid (equipment slots, own grids, side grid).
 	local function findItem(uid: string): ItemInstance?

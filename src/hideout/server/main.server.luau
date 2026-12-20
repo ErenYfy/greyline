@@ -102,7 +102,7 @@ ItemUse.start({
 	allowUse = false,
 })
 MagLoading.start({ ids = IDS, pushInventory = pushInventory })
-ModOps.start(pushInventory, { ids = IDS })
+ModOps.start(pushInventory, { ids = IDS, trading = true })
 GearOps.start(pushInventory, { ids = IDS })
 TraderRemotes.start(pushInventory)
 

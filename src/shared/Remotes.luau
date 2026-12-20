@@ -53,6 +53,7 @@ return table.freeze({
 		"AttachGearPart", -- (partUid, fromId, shellUid, slot?) -> (ok, message?) fit a helmet part or pouch on a worn or stashed shell ("" / nil slot = first free)
 		"DetachGearPart", -- (shellUid, slot, toId, x?, y?, rotated?) -> (ok, message?) take a fitted gear part off into a grid
 		"ToggleGearPart", -- (shellUid, slot) -> (ok, message?) NVG up/down, helmet light or strobe on/off
+		"BuyMod", -- (traderId, itemId, weaponUid, path) -> (ok, message?) hideout: buy a part and mount it at path; the part it replaces goes to the stash
 		"GetTraders", -- () -> Trading.View (hideout) levels, stock and prices
 		"TraderBuy", -- (traderId, itemId, count) -> (ok, message?, view?) bought items go to the stash
 		"TraderSell", -- (traderId, uid) -> (ok, message?, view?) sells a stash item for Marks

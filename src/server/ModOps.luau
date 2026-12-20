@@ -1,5 +1,6 @@
 --!strict
--- Mounting and removing weapon parts (AttachMod, DetachMod). Works in both
+-- Mounting and removing weapon parts (AttachMod, DetachMod) and, where
+-- traders are open (the hideout), buying a part straight onto a weapon (BuyMod). Works in both
 -- places: the weapon may sit in an equipment slot or in any grid this place
 -- allows; parts come from and go to those grids. Slots are addressed by path
 -- ("handguard/rail_bottom"); WeaponMods.canAttachItem decides what fits. A
@@ -11,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
+local TraderStock = require(ReplicatedStorage.Shared.TraderStock)
+local Trading = require(ReplicatedStorage.Shared.Trading)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
@@ -33,6 +36,8 @@ export type Options = {
 	weaponBusy: ((Player, weaponUid: string) -> boolean)?,
 	-- Optional: after a change, e.g. Combat.refresh in a raid (handling and the visual model).
 	onChanged: ((Player) -> ())?,
+	-- Wire BuyMod too (the hideout, where traders are open).
+	trading: boolean?,
 }
 
 local MAX_UID = 64
@@ -149,7 +154,42 @@ function ModOps.detach(
 	return true, nil
 end
 
--- Wires AttachMod and DetachMod. `pushInventory` sends the player's inventory
+-- Buys `itemId` from trader `traderId` and mounts it on `weaponUid` at slot
+-- `path` (Trading.buyMod: price, stock, level, fit and stash room all checked).
+function ModOps.buy(
+	player: Player,
+	options: Options,
+	traderId: TraderStock.TraderId,
+	itemId: string,
+	weaponUid: string,
+	path: string
+): (boolean, string?)
+	local data = PlayerData.get(player)
+	if data == nil or (options.canAct ~= nil and not options.canAct(player)) then
+		return false, "Can't do that now."
+	end
+	local weapon = findWeapon(data, options.ids, weaponUid)
+	if weapon == nil or not isWeapon(weapon) then
+		return false, "Item not found."
+	end
+	if options.weaponBusy ~= nil and options.weaponBusy(player, weaponUid) then
+		return false, "Weapon is busy."
+	end
+	local ok, reason = Trading.buyMod(
+		data,
+		traderId,
+		itemId,
+		os.time(),
+		function(defId: string, stack: number)
+			return PlayerData.createItem(player, defId, stack, false)
+		end,
+		weapon,
+		path
+	)
+	return ok, reason
+end
+
+-- Wires AttachMod and DetachMod (and BuyMod with `options.trading`). `pushInventory` sends the player's inventory
 -- view after every call (success or not, so the client re-syncs).
 function ModOps.start(pushInventory: (Player) -> (), options: Options)
 	local function finish(player: Player, ok: boolean, message: string?): (boolean, string?)
@@ -214,6 +254,31 @@ function ModOps.start(pushInventory: (Player) -> (), options: Options)
 			return finish(player, ok, message)
 		end
 	)
+
+	if options.trading then
+		Net.handle(
+			"BuyMod",
+			RateLimiter.new(3, 6),
+			function(
+				player: Player,
+				rawTrader: unknown,
+				rawItem: unknown,
+				rawWeaponUid: unknown,
+				rawPath: unknown
+			)
+				local traderId =
+					Validate.oneOf(rawTrader, TraderStock.IDS :: { string }) :: TraderStock.TraderId?
+				local itemId = Validate.string(rawItem, MAX_ID)
+				local weaponUid = Validate.string(rawWeaponUid, MAX_UID)
+				local path = readPath(rawPath)
+				if traderId == nil or itemId == nil or weaponUid == nil or path == nil then
+					return false, "Invalid request."
+				end
+				local ok, message = ModOps.buy(player, options, traderId, itemId, weaponUid, path)
+				return finish(player, ok, message)
+			end
+		)
+	end
 end
 
 return ModOps
