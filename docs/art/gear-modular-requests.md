@@ -2,7 +2,7 @@
 
 For Codex (Blender scripts). This brief covers the **bolt-on parts** of the modular gear system (`src/shared/GearParts.luau`, `src/shared/GearMods.luau`, item data in `src/shared/ItemsGearMods.luau`): **15 helmet parts, 13 placards/pouches/holster, 2 belts**, and the **slot Attachments every shell needs**. Main reference: `design/references/brm5/brm5-breakdown.md` sections 4 and 5 (helmet = shell + slots; carrier/rig/belt = shell + pouch slots). Everything else (units, axes, FBX settings, R15 fit dummy, rig.json/pbr.json, maps, previews, Studio import) is exactly as in `docs/art/gear-art-requests.md` section 1. Read that first; this file only lists what is different.
 
-**Look.** Clean, factory-new, real-world colours: no dirt, rust, scuffs or chipped paint (Eren's "make them like how they look irl" rule). Real proportions relative to the blocky R15 body, crisp bevels, real webbing, stitching, bungee, Velcro loop fields, screws and lens tint. Colours are the item's colour name: Black, Tan, Coyote, Olive, Ranger Green, Clear, and Multicam-style camo (our own blotch pattern, no real camo name or print). No real logos, model names or unit insignia; the flag patch is a plain two-colour field with no country flag.
+**Look.** Clean, factory-new, real-world colours: no dirt, rust, scuffs or chipped paint (Eren's "make them like how they look irl" rule). Real proportions relative to the blocky R15 body, crisp bevels, real webbing, stitching, bungee, Velcro loop fields, screws and lens tint. Colours are the item's colour name: Black, Tan, Coyote, Olive, Ranger Green, Clear, and our Veldt camo (our own multi-tone blotch pattern, no real camo name or print). No real logos, model names or unit insignia; the flag patch is a plain two-colour field with no country flag.
 
 **Do not make the shells again.** The helmets, carriers, rigs and armour already exist (or are briefed in `gear-art-requests.md`). For those, only **add the Attachments** listed in section 3 to the existing art.
 
@@ -90,7 +90,7 @@ Caps, beanies, boonies, soft vests and the bandolier have no slots.
 - **hp_earpro_comms_bk**: Black Helmet Comms Ear Pro. Slot `EarPro`. Same layout as hp_earpro_od in black, with a boom microphone on the left cup and a down-lead cable.
 - **hp_goggles_clear**: Clear Helmet Goggles. Slot `Goggles`. Ballistic goggles worn up on the helmet brim: black frame, clear lens, wide elastic strap around the shell.
 - **hp_patch_flag_tn**: Tan Flag Patch. Slots `PatchFront` / `PatchSide`. A small rectangular hook-backed patch, tan with a darker border, no real flag or insignia.
-- **hp_cover_multicam**: Multicam Helmet Cover. Slot `Cover`. A fitted fabric cover over the dome with cut-outs for the shroud and rails and a loop field on top; our own Multicam-style blotch print (tan base, brown and green blotches).
+- **hp_cover_multicam**: Veldt Helmet Cover (the id predates the rename). Slot `Cover`. A fitted fabric cover over the dome with cut-outs for the shroud and rails and a loop field on top; our own Veldt blotch print (tan base, brown and green blotches).
 
 ## 5. Placards, pouches and the holster (13)
 
@@ -202,3 +202,21 @@ Reference: Eren's Black Hawk shots of face covers (design/references/brm5/facewe
 **Fit checks (add to CHECKS.md, measured).** Each cover on the dummy: bare head; under helmet_ballistic, helmet_ridge6 and helmet_beanie (no cloth pokes through the shell or brim); with headset_relay and headset_sentinel on (cups and bands sit over the cloth, not inside it); with eyes_rimline and eyes_gale on (frames and goggle straps sit over the cloth, lenses still in front of the eye openings). Report the largest gap off the head box and confirm both eyes of the classic face show through.
 
 Run F (after the headset redo): face_balaclava_od (and its black and tan textures), face_balaclava_slot, face_skimask, face_gaiter (and the coyote texture). Then re-check face_shemagh_sd, face_halfmask, face_visage and face_fm3 against the fit checks.
+
+## 13. Backpacks (`backpack` slot): five types, each its own shape
+
+Reference: Eren's BRM5 pack shots (`design/references/brm5/backpacks/pack-1..5.png`): a slim daypack, a medical bag with MOLLE, a three-day assault pack, a patrol pack and a big rucksack with side pouches. Build **our own** models (no real product names, logos or real camo prints). Every type is its own mesh; other colours are colour variants on that mesh (`ItemVariants.luau`, textures per gear-art-requests.md section 7.2). Packs have no modular slots. Meshes: `UpperTorso_Back` (bag), `UpperTorso_Harness` (shoulder straps, sternum strap); full item briefs in gear-art-requests.md section 5.
+
+**Fit (all five).** Packs sit **high and tight**: the top edge at Y ≈ +0.55…+0.7 studs (just under the shoulder line), the inner face 0.04–0.06 studs off the torso's back (Z = +0.54), about **torso width** (X ±0.65…±0.75; nothing past X ±0.95 so the arms don't clip), not hanging below the LowerTorso. Shoulder straps run over the top of the shoulders and down the chest front to the bottom of the UpperTorso, 0.02–0.04 studs off it. Over a plate carrier the game moves the bag back with the layer rule (gear-art-requests.md section 8), so model it on the bare uniform.
+
+| Type | Item (base id) | Stand-in today | Size (W × H × D studs) | Shape |
+|---|---|---|---|---|
+| 1. Slim daypack | `daypack` (Ranger Green Canvas Daypack; Black, Veldt) | slim slab, one low pocket, side straps | 1.3 × 1.25 × 0.32 | flat zip-round bag, small zipped front pocket low, thin side compression straps |
+| 2. Medical bag | `pack_medic` (Coyote Medic Assault Bag; Black, Veldt) | squarer slab with webbing rows | 1.3 × 1.1 × 0.4 | square clamshell, MOLLE rows on face and sides, blank ID patch panel, two grab handles |
+| 3. Three-day assault pack | `pack_assault` (Coyote Three-Day Assault Pack; Black, Ranger Green, Veldt) | deep box with webbing rows | 1.4 × 1.35 × 0.5 | boxy, full MOLLE face and sides, admin pocket on top, compression straps, hydration port |
+| 4. Patrol pack | `pack_patrol` (Black Patrol Pack; Coyote, Ranger Green) | tall body, two stacked pockets | 1.35 × 1.4 × 0.45 | tall rounded body, curved main zip, two stacked front pockets, compression straps |
+| 5. Rucksack | `pack_ruck` (Black Field Rucksack; Olive, Woodland) | tallest body with a lid and two side pouches | 1.45 × 1.5 × 0.55 | main bag with drawstring collar, buckled top lid, **two large side pouches**, front pocket, heavy padded straps |
+
+Inventory (bigger shape, bigger grid): daypack 4×5, medic 5×4, patrol 5×5, assault 5×6, rucksack 6×7. The old "Canvas daypack" brief (medium canvas pack with a top flap) is replaced by type 1: rebuild `daypack` as the slim daypack.
+
+Budget: 4k–9k tris per pack (daypack lowest, rucksack highest), one 1024² map set. Run 21 in gear-art-requests.md section 7 builds the five shells; colourway albedo maps follow in runs 22–25.

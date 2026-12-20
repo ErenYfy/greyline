@@ -166,7 +166,7 @@ end
 -- Colour variants (ItemVariants.luau) share their base's mesh: the art ids
 -- to try for `id` (an item id, or a worn-kit look id), best first. A
 -- variant's own art (its textures on the shared mesh) wins; else the base's
--- art, recoloured by `GearArt.tint`.
+-- art, recoloured by `GearArt.artTint` (never for a camo print).
 function GearArt.artIds(id: string): { string }
 	local own = GearArt.artId(id)
 	local base = Items.baseOf(own)
@@ -195,6 +195,24 @@ function GearArt.tint(id: string, fromId: string): ({ number }?, { number }?)
 		return nil, nil
 	end
 	return def.tint, from.tint
+end
+
+-- The colour to paint borrowed art (`fromId`'s mesh) with for `id`, or nil
+-- to show it as it is. Like `GearArt.tint`, except that a camo print
+-- (`camo`, ItemVariants.CAMO) is never a solid tint: a camo variant without
+-- its own albedo shows the base's art untinted, and a solid variant of a
+-- camo base shows the base's print rather than painting over it. Stand-ins
+-- still use `GearArt.tint` (a camo's main colour is the closest block).
+function GearArt.artTint(id: string, fromId: string): { number }?
+	local to = GearArt.tint(id, fromId)
+	if to == nil then
+		return nil
+	end
+	local def, from = Items.get(GearArt.artId(id)), Items.get(fromId)
+	if (def ~= nil and def.camo == true) or (from ~= nil and from.camo == true) then
+		return nil
+	end
+	return to
 end
 
 -- Modular parts (GearMods) ---------------------------------------------------

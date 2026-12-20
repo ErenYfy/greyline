@@ -9,6 +9,7 @@
 -- the client by HeadsetHearing); melee stats drive the melee attack
 -- (Melee.luau, MeleeCombat on the server).
 
+local ItemVariants = require("./ItemVariants")
 local Types = require("./Types")
 
 type ItemDef = Types.ItemDef
@@ -87,6 +88,7 @@ local function clothCover(
 	def.product = product
 	def.colour = colour
 	def.tint = tint
+	def.camo = if ItemVariants.CAMO[colour] then true else nil
 	return def
 end
 

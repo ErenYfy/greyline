@@ -17,7 +17,6 @@ type ItemDef = Types.ItemDef
 
 local T = ItemVariants.TINTS
 local CLEAR = { 196, 206, 206 }
-local MULTICAM = { 128, 112, 84 }
 
 local partOf: { [string]: Types.GearPartDef } = {}
 for _, def in GearParts.LIST do
@@ -53,6 +52,7 @@ local function gearPart(
 		product = product,
 		colour = colour,
 		tint = tint,
+		camo = if ItemVariants.CAMO[colour] then true else nil,
 	}
 end
 
@@ -78,6 +78,7 @@ local function belt(
 		product = product,
 		colour = colour,
 		tint = tint,
+		camo = if ItemVariants.CAMO[colour] then true else nil,
 	}
 end
 
@@ -97,7 +98,8 @@ return {
 	gearPart("hp_earpro_comms_bk", "Black", T.black, "Helmet Comms Ear Pro", "Comms BK", 2, 1, 0.38, 42_000),
 	gearPart("hp_goggles_clear", "Clear", CLEAR, "Helmet Goggles", "Gogl CL", 2, 1, 0.18, 7_000),
 	gearPart("hp_patch_flag_tn", "Tan", T.tan, "Flag Patch", "Flag TN", 1, 1, 0.01, 800),
-	gearPart("hp_cover_multicam", "Multicam", MULTICAM, "Helmet Cover", "Covr MC", 1, 1, 0.1, 4_500),
+	-- Our own Veldt camo print (the id predates the rename; ids stay stable).
+	gearPart("hp_cover_multicam", "Veldt", T.veldt, "Helmet Cover", "Covr VD", 1, 1, 0.1, 4_500),
 	-- Placards, pouches and the holster.
 	gearPart("pc_placard_triple_cy", "Coyote", T.coyote, "Triple Mag Placard", "Plcd CY", 2, 1, 0.3, 8_500),
 	gearPart("pc_placard_closed_bk", "Black", T.black, "Closed Placard", "ClPl BK", 2, 1, 0.2, 4_000),

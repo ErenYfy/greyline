@@ -8,6 +8,8 @@
 -- (ItemVariants.luau) borrows its base's art and stand-in, recoloured to its
 -- tint: stand-in pieces in the base's colour, and art meshes marked tint-ready
 -- (attribute Tint = true, a neutral ColorMap tinted by SurfaceAppearance.Color).
+-- Camo prints are never tinted onto art (GearArt.artTint): until a camo
+-- variant has its own albedo it shows the base's art as it is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -249,6 +251,91 @@ local function chestRig(color: Color3, cols: number, rows: number, belt: boolean
 	end
 	if belt then
 		table.insert(list, p("LowerTorso", v(1.08, 0.3, 1.1), v(0, 0.2, 0), STRAP, FABRIC))
+	end
+	return list
+end
+
+type PackOpts = {
+	w: number, -- body width, height and depth in studs (UpperTorso is 2 x 1.6 x 1)
+	h: number,
+	d: number,
+	y: number, -- body centre height on the torso, studs
+	pockets: number?, -- stacked front pockets
+	molle: boolean?, -- webbing rows across the face
+	sides: boolean?, -- big side pouches (rucksack)
+	lid: boolean?, -- top lid over the main bag
+}
+
+-- One UpperTorso piece from a size and centre in studs.
+local function torsoPiece(size: Vector3, at: Vector3, color: Color3, angle: Vector3?): Piece
+	return p(
+		"UpperTorso",
+		v(size.X / 2, size.Y / 1.6, size.Z),
+		v(at.X, at.Y / 0.8, at.Z / 0.5),
+		color,
+		FABRIC,
+		{
+			angle = angle,
+		}
+	)
+end
+
+-- Backpacks (gear-modular-requests.md section 13): high and tight on the
+-- back, about torso width. Body and pockets in `color` (variants repaint
+-- them), straps and webbing in STRAP.
+local function backpack(color: Color3, o: PackOpts): { Piece }
+	local back = 0.54 -- the pack's inner face, just off the torso's back
+	local z = back + o.d / 2
+	local outer = back + o.d
+	local top = o.y + o.h / 2
+	local list: { Piece } = {
+		torsoPiece(Vector3.new(o.w, o.h, o.d), Vector3.new(0, o.y, z), color),
+		-- Shoulder straps over the top and down the front of the chest.
+		torsoPiece(Vector3.new(0.18, 0.08, 1.1), Vector3.new(-0.42, 0.78, 0.02), STRAP),
+		torsoPiece(Vector3.new(0.18, 0.08, 1.1), Vector3.new(0.42, 0.78, 0.02), STRAP),
+		torsoPiece(Vector3.new(0.16, 0.9, 0.05), Vector3.new(-0.42, 0.3, -0.54), STRAP),
+		torsoPiece(Vector3.new(0.16, 0.9, 0.05), Vector3.new(0.42, 0.3, -0.54), STRAP),
+		-- Grab handle.
+		torsoPiece(Vector3.new(0.24, 0.06, 0.1), Vector3.new(0, top + 0.03, back + 0.08), STRAP),
+	}
+	local pockets = o.pockets or 1
+	local ph = o.h * 0.5 / pockets
+	for i = 1, pockets do
+		local y = o.y - o.h / 2 + 0.12 + (i - 0.5) * ph
+		table.insert(
+			list,
+			torsoPiece(Vector3.new(o.w * 0.72, ph * 0.9, 0.14), Vector3.new(0, y, outer + 0.07), color)
+		)
+	end
+	if o.molle then
+		for i = 0, 2 do
+			local y = o.y + o.h * 0.08 + i * 0.12
+			table.insert(
+				list,
+				torsoPiece(Vector3.new(o.w * 0.9, 0.03, 0.02), Vector3.new(0, y, outer + 0.01), STRAP)
+			)
+		end
+	end
+	if o.sides then
+		for _, sx in { -1, 1 } do
+			local x = sx * (o.w / 2 + 0.1)
+			table.insert(
+				list,
+				torsoPiece(Vector3.new(0.2, o.h * 0.55, o.d * 0.8), Vector3.new(x, o.y - 0.1, z), color)
+			)
+		end
+	else
+		-- Side compression straps.
+		for _, sx in { -1, 1 } do
+			local x = sx * (o.w / 2 + 0.01)
+			table.insert(list, torsoPiece(Vector3.new(0.02, 0.06, o.d * 0.9), Vector3.new(x, o.y, z), STRAP))
+		end
+	end
+	if o.lid then
+		table.insert(
+			list,
+			torsoPiece(Vector3.new(o.w * 1.02, 0.16, o.d * 1.05), Vector3.new(0, top + 0.04, z + 0.02), color)
+		)
 	end
 	return list
 end
@@ -527,10 +614,10 @@ local LOOKS: { [string]: { Piece } } = {
 	carrier_lpv2 = carrier(TAN, {}),
 	carrier_drift3 = carrier(GREY, {}),
 	carrier_lowline4 = carrier(BLACK, { slick = true }),
-	carrier_rook = carrier(DARK, { stomach = true }),
+	carrier_rook = carrier(BLACK, { stomach = true }),
 	carrier_phalanx = carrier(OLIVE, { rows = 2, stomach = true }),
 	carrier_trench5 = carrier(WOODLAND, { stomach = true }),
-	carrier_breacher = carrier(DARK, { rows = 2, stomach = true }),
+	carrier_breacher = carrier(BLACK, { rows = 2, stomach = true }),
 	carrier_hold6 = carrier(RANGER, { heavy = true, rows = 2 }),
 	-- Belts (GearMods: pouches hang on their Holster, Dump and MagPouch slots).
 	belt_cobra = {
@@ -541,12 +628,12 @@ local LOOKS: { [string]: { Piece } } = {
 		p("LowerTorso", v(1.08, 0.26, 1.1), v(0, 0.15, 0), BLACK, FABRIC),
 		p("LowerTorso", v(0.1, 0.16, 0.05), v(0, 0.15, -1.13), STEEL, METAL),
 	},
-	-- Backpacks.
-	daypack = {
-		p("UpperTorso", v(0.72, 0.78, 0.4), v(0, -0.05, 1.45), RANGER, FABRIC),
-		p("UpperTorso", v(0.6, 0.3, 0.16), v(0, -0.35, 2.2), STRAP, FABRIC),
-		p("UpperTorso", v(0.74, 0.1, 0.42), v(0, 0.75, 1.45), STRAP, FABRIC),
-	},
+	-- Backpacks (types 1-5 of gear-modular-requests.md section 13).
+	daypack = backpack(RANGER, { w = 1.3, h = 1.25, d = 0.32, y = -0.05 }),
+	pack_medic = backpack(COYOTE, { w = 1.3, h = 1.1, d = 0.4, y = 0, molle = true }),
+	pack_assault = backpack(COYOTE, { w = 1.4, h = 1.35, d = 0.5, y = 0, molle = true }),
+	pack_patrol = backpack(BLACK, { w = 1.35, h = 1.4, d = 0.45, y = -0.05, pockets = 2 }),
+	pack_ruck = backpack(BLACK, { w = 1.45, h = 1.5, d = 0.55, y = -0.1, sides = true, lid = true }),
 }
 
 -- Cosmetic layers: worn-kit looks (item `look` ids) and the operator
@@ -1090,7 +1177,7 @@ function GearLook.apply(model: Model, loadout: Loadout)
 		if art ~= nil and artId ~= nil then
 			local layered = slot == "rig" or slot == "backpack"
 			local shift = if layered and depth > 0 then GearArt.layerShift(depth) else 0
-			local to = GearArt.tint(id, artId)
+			local to = GearArt.artTint(id, artId)
 			local tint = if to ~= nil then rgb(to) else nil
 			depth = math.max(depth, placeArt(model, folder, slot, id, art, shift, tint))
 			continue

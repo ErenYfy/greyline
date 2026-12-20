@@ -178,6 +178,19 @@ local variants: { [string]: { Variant } } = {
 			},
 		},
 		{
+			-- Scavenged civilian colours: tan boonie, tan undercover vest, black daypack.
+			weight = 1,
+			spec = {
+				holster = pistol("ammo_9mm_fmj", 0.4, 1),
+				helmet = "helmet_fieldcap_tn",
+				armor = "armor_undercover_tn",
+				rig = "rig_minnow_cy",
+				backpack = "daypack_bk",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
 			weight = 2,
 			spec = {
 				primary = rifle("ammo_556_sp", "mag_ar_20", 0.3, 0.8, 1),
@@ -289,6 +302,47 @@ local variants: { [string]: { Variant } } = {
 				helmet = "helmet_pasgt",
 				rig = "carrier_patrolman",
 				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			-- Matching woodland set: K-85, woodland flak vest and rig, woodland ruck.
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.5, 1, 1),
+				helmet = "helmet_pasgt",
+				armor = "armor_flak9_wl",
+				rig = "rig_fieldman",
+				backpack = "pack_ruck_wl",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Matching green pixel set: olive beanie, Mossgrid flak vest, olive rig, patrol pack.
+			weight = 1,
+			spec = {
+				primary = bramble("ammo_45_fmj", 0.5, 1, 1),
+				helmet = "helmet_beanie_od",
+				armor = "armor_flak9_mg",
+				rig = "rig_fieldman_od",
+				backpack = "pack_patrol_rg",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pockets",
+			},
+		},
+		{
+			-- Grey pixel set: Ashgrid wrap vest, black recce rig, black beanie.
+			weight = 1,
+			spec = {
+				primary = harrow("ammo_12_buck", 0.6, 1),
+				helmet = "helmet_beanie",
+				armor = "armor_gatekeeper_ag",
+				rig = "rig_recce_bk",
+				pockets = {
+					{ id = "ammo_12_buck", min = 6, max = 12 },
+					{ id = "bandage", min = 1, max = 1 },
+				},
 				extraLootTable = "drifter_pockets",
 			},
 		},
@@ -435,6 +489,46 @@ local variants: { [string]: { Variant } } = {
 				extraLootTable = "drifter_pack",
 			},
 		},
+		{
+			-- Matching Veldt camo set: boonie, light carrier and assault pack.
+			weight = 2,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.8, 1, 2),
+				holster = pistol("ammo_9mm_fmj", 0.8, 1),
+				helmet = "helmet_fieldcap_vd",
+				rig = "carrier_lpv2_vd",
+				backpack = "pack_assault_vd",
+				pockets = { { id = "tourniquet", min = 1, max = 1, chance = 0.6 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- All black: black carrier, black patrol pack.
+			weight = 1,
+			spec = {
+				primary = bramble("ammo_45_fmj", 0.8, 1, 2),
+				helmet = "helmet_tidewater",
+				rig = "carrier_drift3_bk",
+				backpack = "pack_patrol",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- A medic in coyote: coyote carrier and the medic bag.
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 0.7, 1, 1),
+				helmet = "helmet_bulwark",
+				rig = "carrier_drift3_cy",
+				backpack = "pack_medic",
+				pockets = {
+					{ id = "medkit_field", min = 1, max = 1 },
+					{ id = "splint", min = 1, max = 1, chance = 0.5 },
+				},
+				extraLootTable = "drifter_pack",
+			},
+		},
 	},
 	["foreman/boss"] = {
 		{
@@ -485,6 +579,23 @@ local variants: { [string]: { Variant } } = {
 				pockets = {
 					{ id = "ammo_12_buck", min = 18, max = 30 },
 					{ id = "ammo_12_slug", min = 6, max = 12 },
+					{ id = "medkit_field", min = 1, max = 1 },
+				},
+				extraLootTable = "boss_loot",
+			},
+		},
+		{
+			-- The Foreman in his Veldt camo set: helmet, carrier and assault pack.
+			weight = 1,
+			spec = {
+				primary = harrow("ammo_12_buck", 1, 1),
+				holster = pistol("ammo_9mm_ap", 1, 1, 1),
+				helmet = "helmet_ridge6_vd",
+				helmetParts = { Shroud = "hp_shroud_tn", Cover = "hp_cover_multicam" },
+				rig = "carrier_trench5_vd",
+				backpack = "pack_assault_vd",
+				pockets = {
+					{ id = "ammo_12_buck", min = 18, max = 30 },
 					{ id = "medkit_field", min = 1, max = 1 },
 				},
 				extraLootTable = "boss_loot",
@@ -556,6 +667,44 @@ local variants: { [string]: { Variant } } = {
 				helmet = "helmet_hc4_shield",
 				rig = "carrier_lowline4",
 				pockets = { { id = "ammo_338_fmj", min = 5, max = 10 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Yard Crew in matching Veldt: Veldt rook carrier, coyote helmet, Veldt pack.
+			weight = 2,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 1, 1, 3),
+				holster = pistol("ammo_9mm_fmj", 1, 1),
+				helmet = "helmet_bulwark",
+				helmetParts = { Cover = "hp_cover_multicam" },
+				rig = "carrier_rook_vd",
+				backpack = "pack_assault_vd",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Yard Crew in black: black helmet visor, black rook carrier, black patrol pack.
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_ap", "mag_ar_30", 1, 1, 2),
+				helmet = "helmet_visor",
+				rig = "carrier_rook",
+				backpack = "pack_patrol",
+				pockets = { { id = "medkit_field", min = 1, max = 1, chance = 0.5 } },
+				extraLootTable = "drifter_pack",
+			},
+		},
+		{
+			-- Yard Crew in ranger green: ranger rook carrier, ranger green assault pack.
+			weight = 1,
+			spec = {
+				primary = rifle("ammo_556_fmj", "mag_ar_30", 1, 1, 3),
+				helmet = "helmet_arc3",
+				rig = "carrier_rook_rg",
+				backpack = "pack_assault_rg",
+				pockets = { { id = "bandage", min = 1, max = 1 } },
 				extraLootTable = "drifter_pack",
 			},
 		},

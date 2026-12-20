@@ -227,8 +227,8 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "daypack",
-		name = "Canvas daypack",
-		shortName = "Daypack",
+		name = "Ranger Green Canvas Daypack",
+		shortName = "Dpack RG",
 		category = "Backpack",
 		width = 4,
 		height = 4,
@@ -237,6 +237,82 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 4,
 		gridHeight = 5,
+		-- Slim daypack (backpack type 1, gear-modular-requests.md section 13). Colour variants in ItemVariants.luau.
+		product = "Canvas Daypack",
+		colour = "Ranger Green",
+		tint = { 96, 100, 74 },
+	},
+	{
+		id = "pack_medic",
+		name = "Coyote Medic Assault Bag",
+		brand = "Cairnfield",
+		shortName = "Medic CY",
+		category = "Backpack",
+		width = 4,
+		height = 4,
+		weight = 1.0,
+		basePrice = 19_000,
+		maxStack = 1,
+		gridWidth = 5,
+		gridHeight = 4,
+		-- Type 2: square medical bag, MOLLE on the front and sides, zip-round clamshell. Colour variants in ItemVariants.luau.
+		product = "Medic Assault Bag",
+		colour = "Coyote",
+		tint = { 118, 98, 72 },
+	},
+	{
+		id = "pack_patrol",
+		name = "Black Patrol Pack",
+		brand = "Tolvane",
+		shortName = "PPack BK",
+		category = "Backpack",
+		width = 4,
+		height = 4,
+		weight = 1.3,
+		basePrice = 24_000,
+		maxStack = 1,
+		gridWidth = 5,
+		gridHeight = 5,
+		-- Type 4: three-day patrol pack, tall rounded body, two stacked front pockets, side compression straps. Colour variants in ItemVariants.luau.
+		product = "Patrol Pack",
+		colour = "Black",
+		tint = { 24, 24, 24 },
+	},
+	{
+		id = "pack_assault",
+		name = "Coyote Three-Day Assault Pack",
+		brand = "Varrow",
+		shortName = "Aslt CY",
+		category = "Backpack",
+		width = 4,
+		height = 5,
+		weight = 1.6,
+		basePrice = 32_000,
+		maxStack = 1,
+		gridWidth = 5,
+		gridHeight = 6,
+		-- Type 3: boxy assault pack, full MOLLE face and sides, admin pocket on top. Colour variants in ItemVariants.luau.
+		product = "Three-Day Assault Pack",
+		colour = "Coyote",
+		tint = { 118, 98, 72 },
+	},
+	{
+		id = "pack_ruck",
+		name = "Black Field Rucksack",
+		brand = "Grimwald",
+		shortName = "Ruck BK",
+		category = "Backpack",
+		width = 5,
+		height = 5,
+		weight = 2.4,
+		basePrice = 48_000,
+		maxStack = 1,
+		gridWidth = 6,
+		gridHeight = 7,
+		-- Type 5: big rucksack, main bag with a lid and two large side pouches. Colour variants in ItemVariants.luau.
+		product = "Field Rucksack",
+		colour = "Black",
+		tint = { 24, 24, 24 },
 	},
 	-- Barter and keys
 	{
@@ -532,15 +608,20 @@ local defs: { ItemDef } = {
 	-- Phase 4e roster: helmets (soft caps to full assault shells)
 	{
 		id = "helmet_fieldcap",
-		name = "Hollowmere Fieldcap boonie hat, woodland",
+		name = "Woodland Boonie Hat",
 		brand = "Hollowmere",
-		shortName = "Boonie",
+		shortName = "Boon WL",
 		category = "Helmet",
 		width = 2,
 		height = 1,
 		weight = 0.12,
 		basePrice = 3_500,
 		maxStack = 1,
+		-- Wide-brim cloth boonie. Colour variants in ItemVariants.luau.
+		product = "Boonie Hat",
+		colour = "Woodland",
+		tint = { 70, 78, 56 },
+		camo = true,
 	},
 	{
 		id = "helmet_halo_visor",
@@ -654,9 +735,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "helmet_ridge6",
-		name = "Eldmark Ridge-6 mid-cut helmet",
+		name = "Ranger Green Ridge-6 Helmet",
 		brand = "Eldmark",
-		shortName = "Ridge-6",
+		shortName = "Rdg6 RG",
 		category = "Helmet",
 		armor = {
 			class = 5,
@@ -671,6 +752,10 @@ local defs: { ItemDef } = {
 		weight = 1.9,
 		basePrice = 148_000,
 		maxStack = 1,
+		-- Colour variants in ItemVariants.luau.
+		product = "Ridge-6 Helmet",
+		colour = "Ranger Green",
+		tint = { 96, 100, 74 },
 	},
 	{
 		id = "helmet_ridge6_mandible",
@@ -738,6 +823,7 @@ local defs: { ItemDef } = {
 		product = "K-85 Kevlar Helmet",
 		colour = "Woodland",
 		tint = { 70, 78, 56 },
+		camo = true,
 	},
 	{
 		id = "helmet_sphere",
@@ -812,6 +898,7 @@ local defs: { ItemDef } = {
 		product = "Patrol Cap",
 		colour = "Veldt",
 		tint = { 128, 118, 88 },
+		camo = true,
 	},
 	{
 		id = "helmet_cap_back",
@@ -968,9 +1055,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "armor_pi4",
-		name = "Varrow PI-4 patrol outer vest",
+		name = "Ranger Green PI-4 Patrol Vest",
 		brand = "Varrow",
-		shortName = "PI-4",
+		shortName = "PI4 RG",
 		category = "Armor",
 		armor = {
 			class = 4,
@@ -984,6 +1071,10 @@ local defs: { ItemDef } = {
 		weight = 6.4,
 		basePrice = 84_000,
 		maxStack = 1,
+		-- Colour variants in ItemVariants.luau.
+		product = "PI-4 Patrol Vest",
+		colour = "Ranger Green",
+		tint = { 96, 100, 74 },
 	},
 	{
 		id = "armor_kiln",
@@ -1150,6 +1241,7 @@ local defs: { ItemDef } = {
 		product = "Fieldman Chest Rig",
 		colour = "Woodland",
 		tint = { 70, 78, 56 },
+		camo = true,
 	},
 	{
 		id = "rig_recce",
@@ -1203,9 +1295,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "rig_haul4",
-		name = "Cairnfield Haul-4 chest rig",
+		name = "Coyote Haul-4 Chest Rig",
 		brand = "Cairnfield",
-		shortName = "Haul-4",
+		shortName = "Haul CY",
 		category = "Rig",
 		width = 3,
 		height = 3,
@@ -1214,6 +1306,10 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 4,
 		gridHeight = 4,
+		-- Colour variants in ItemVariants.luau.
+		product = "Haul-4 Chest Rig",
+		colour = "Coyote",
+		tint = { 118, 98, 72 },
 	},
 	{
 		id = "rig_packmule",
@@ -1254,9 +1350,9 @@ local defs: { ItemDef } = {
 	},
 	{
 		id = "carrier_lpv2",
-		name = "Varrow LPV-2 low-profile plate carrier",
+		name = "Tan LPV-2 Plate Carrier",
 		brand = "Varrow",
-		shortName = "LPV-2",
+		shortName = "LPV2 TN",
 		category = "Rig",
 		armor = {
 			class = 3,
@@ -1272,12 +1368,16 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 4,
 		gridHeight = 2,
+		-- Colour variants in ItemVariants.luau.
+		product = "LPV-2 Plate Carrier",
+		colour = "Tan",
+		tint = { 160, 140, 104 },
 	},
 	{
 		id = "carrier_drift3",
-		name = "Lumivane Drift-3 plate carrier",
+		name = "Grey Drift-3 Plate Carrier",
 		brand = "Lumivane",
-		shortName = "Drift-3",
+		shortName = "Drft GY",
 		category = "Rig",
 		armor = {
 			class = 3,
@@ -1293,12 +1393,16 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 5,
 		gridHeight = 2,
+		-- Colour variants in ItemVariants.luau.
+		product = "Drift-3 Plate Carrier",
+		colour = "Grey",
+		tint = { 98, 100, 98 },
 	},
 	{
 		id = "carrier_lowline4",
-		name = "Tolvane Lowline-4 chest plate harness",
+		name = "Black Lowline-4 Plate Harness",
 		brand = "Tolvane",
-		shortName = "Lowline",
+		shortName = "Lowl BK",
 		category = "Rig",
 		armor = {
 			class = 4,
@@ -1314,12 +1418,16 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 3,
 		gridHeight = 2,
+		-- Colour variants in ItemVariants.luau.
+		product = "Lowline-4 Plate Harness",
+		colour = "Black",
+		tint = { 24, 24, 24 },
 	},
 	{
 		id = "carrier_rook",
-		name = "Hollowmere Rook plate carrier",
+		name = "Black Rook Plate Carrier",
 		brand = "Hollowmere",
-		shortName = "Rook",
+		shortName = "Rook BK",
 		category = "Rig",
 		armor = {
 			class = 4,
@@ -1335,12 +1443,16 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 6,
 		gridHeight = 2,
+		-- Colour variants in ItemVariants.luau.
+		product = "Rook Plate Carrier",
+		colour = "Black",
+		tint = { 24, 24, 24 },
 	},
 	{
 		id = "carrier_phalanx",
-		name = "Ostrin Phalanx full-coverage plate carrier",
+		name = "Olive Phalanx Plate Carrier",
 		brand = "Ostrin",
-		shortName = "Phalanx",
+		shortName = "Phlx OD",
 		category = "Rig",
 		armor = {
 			class = 4,
@@ -1356,12 +1468,16 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 4,
 		gridHeight = 3,
+		-- Colour variants in ItemVariants.luau.
+		product = "Phalanx Plate Carrier",
+		colour = "Olive",
+		tint = { 84, 90, 62 },
 	},
 	{
 		id = "carrier_trench5",
-		name = "Cairnfield Trench-5 split-front carrier",
+		name = "Woodland Trench-5 Split Carrier",
 		brand = "Cairnfield",
-		shortName = "Trench-5",
+		shortName = "Trnch WL",
 		category = "Rig",
 		armor = {
 			class = 5,
@@ -1377,12 +1493,17 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 4,
 		gridHeight = 2,
+		-- Colour variants in ItemVariants.luau.
+		product = "Trench-5 Split Carrier",
+		colour = "Woodland",
+		tint = { 70, 78, 56 },
+		camo = true,
 	},
 	{
 		id = "carrier_breacher",
-		name = "Grimwald Breacher assault carrier",
+		name = "Black Breacher Assault Carrier",
 		brand = "Grimwald",
-		shortName = "Breacher",
+		shortName = "Brch BK",
 		category = "Rig",
 		armor = {
 			class = 5,
@@ -1398,12 +1519,16 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 5,
 		gridHeight = 3,
+		-- Colour variants in ItemVariants.luau.
+		product = "Breacher Assault Carrier",
+		colour = "Black",
+		tint = { 24, 24, 24 },
 	},
 	{
 		id = "carrier_hold6",
-		name = "Eldmark Hold-6 wraparound armor vest",
+		name = "Ranger Green Hold-6 Wrap Vest",
 		brand = "Eldmark",
-		shortName = "Hold-6",
+		shortName = "Hold RG",
 		category = "Rig",
 		armor = {
 			class = 6,
@@ -1426,6 +1551,10 @@ local defs: { ItemDef } = {
 		maxStack = 1,
 		gridWidth = 5,
 		gridHeight = 3,
+		-- Colour variants in ItemVariants.luau.
+		product = "Hold-6 Wrap Vest",
+		colour = "Ranger Green",
+		tint = { 96, 100, 74 },
 	},
 
 	-- M12 Harrow pump shotgun and its shells
@@ -3086,6 +3215,10 @@ for _, def in defs do
 		assert(
 			def.name == ItemVariants.name(colour, product),
 			`{id}: colourway name must be "{colour} {product}"`
+		)
+		assert(
+			(def.camo == true) == (ItemVariants.CAMO[colour :: string] == true),
+			`{id}: camo must be set exactly for camo colours`
 		)
 	end
 	byId[id] = def

@@ -138,6 +138,13 @@ local traders: { [TraderId]: Trader } = {
 			offer("pc_bottle_rg", 1),
 			offer("hp_patch_flag_tn", 1),
 			offer("hp_cover_multicam", 1, 4),
+			-- Level 1 colourways and the slim daypack's black.
+			offer("helmet_beanie_od", 1),
+			offer("helmet_fieldcap_vd", 1),
+			offer("armor_undercover_tn", 1, 3),
+			offer("rig_strap_bk", 1),
+			offer("rig_minnow_cy", 1, 4),
+			offer("daypack_bk", 1, 3),
 			-- Level 2: class 2-3 helmets and armor, roomier rigs, light carriers.
 			offer("helmet_picket", 2, 3),
 			offer("helmet_pasgt", 2, 3),
@@ -159,6 +166,16 @@ local traders: { [TraderId]: Trader } = {
 			offer("eyes_gale", 2, 3),
 			offer("headset_hush3", 2, 2),
 			offer("melee_cane", 2, 2),
+			-- Level 2 colourways and mid-size packs.
+			offer("helmet_pasgt_od", 2, 3),
+			offer("armor_flak9_wl", 2, 2),
+			offer("armor_gatekeeper_bk", 2, 2),
+			offer("rig_recce_bk", 2, 3),
+			offer("rig_split6_cy", 2, 3),
+			offer("carrier_lpv2_bk", 2, 2),
+			offer("carrier_drift3_cy", 2, 2),
+			offer("pack_patrol", 2, 2),
+			offer("pack_medic", 2, 2),
 			-- Level 2 modular gear: shrouds, rail lights, goggles, placards and pouches.
 			offer("hp_shroud_bk", 2, 3),
 			offer("hp_shroud_tn", 2, 3),
@@ -196,6 +213,14 @@ local traders: { [TraderId]: Trader } = {
 			offer("eyes_dustguard", 3, 2),
 			offer("headset_relay", 3, 2),
 			offer("headset_sentinel", 3, 1),
+			-- Level 3 colourways and the assault pack.
+			offer("armor_pi4_bk", 3, 2),
+			offer("armor_featherline_bk", 3, 2),
+			offer("rig_haul4_bk", 3, 2),
+			offer("carrier_rook_cy", 3, 1),
+			offer("carrier_phalanx_bk", 3, 1),
+			offer("pack_assault", 3, 2),
+			offer("pack_assault_bk", 3, 1),
 			-- Level 3 modular gear: lights, strobe, counterweights, mono NVG, mag placards.
 			offer("hp_light_search_bk", 3, 2),
 			offer("hp_strobe_bk", 3, 2),
@@ -214,6 +239,10 @@ local traders: { [TraderId]: Trader } = {
 			offer("vest_heavy", 4, 1),
 			offer("carrier_trench5", 4, 1),
 			offer("carrier_breacher", 4, 1),
+			offer("helmet_ridge6_bk", 4, 1),
+			offer("carrier_breacher_cy", 4, 1),
+			offer("carrier_trench5_rg", 4, 1),
+			offer("pack_ruck", 4, 1),
 			offer("face_fm3", 4, 1),
 			offer("headset_ridgeline", 4, 1),
 			-- Level 4 modular gear: dual and quad tubes, one per restock.
@@ -241,6 +270,7 @@ local traders: { [TraderId]: Trader } = {
 			offer("ration_can", 1, 8),
 			offer("chocolate_bar", 1, 8),
 			-- Level 2: better dressings and the car kit.
+			offer("pack_medic_bk", 2, 2), -- the black medic bag, hers alone
 			offer("bandage_elastic", 2, 8),
 			offer("tourniquet_ratchet", 2, 5),
 			offer("medkit_car", 2, 4),
@@ -272,6 +302,7 @@ local traders: { [TraderId]: Trader } = {
 		offers = {
 			-- Level 1: simple parts, irons, utility rigs and hand tools.
 			offer("rig_bandolier", 1),
+			offer("rig_strap_cy", 1),
 			offer("fh_cage", 1, 4),
 			offer("grip_vert_post", 1, 4),
 			offer("mount_offset_45", 1, 4),
@@ -331,13 +362,21 @@ local traders: { [TraderId]: Trader } = {
 			offer("key_sawmill_shed", 1, 1),
 			offer("bolts_box", 1, 4),
 			offer("spark_plugs", 1, 4),
+			-- Surplus camo kit (colourways no one else stocks).
+			offer("helmet_beanie_cy", 1, 2),
+			offer("daypack_vd", 1, 1),
+			offer("rig_fieldman_od", 1, 2),
 			offer("key_garage_locker", 2, 1),
 			offer("key_yard_office", 2, 1),
 			offer("copper_wire", 2, 3),
 			offer("fuse_ceramic", 2, 4),
+			offer("armor_flak9_mg", 2, 1),
+			offer("carrier_lpv2_vd", 2, 1),
 			offer("key_pharmacy_back", 3, 1),
 			offer("key_town_archive", 3, 1),
 			offer("key_dock_cage", 3, 1),
+			offer("armor_pi4_mg", 3, 1),
+			offer("pack_ruck_od", 3, 1),
 			offer("key_depot_desk", 3, 1),
 			offer("key_freight_gate", 4, 1),
 			offer("key_factory_lab", 4, 1),

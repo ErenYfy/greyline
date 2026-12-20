@@ -263,4 +263,70 @@ return {
 			T.eq(Items.getOrError("face_gaiter_cy").look, "gaiter_coyote")
 		end,
 	},
+	{
+		name = "colourway sets: camo prints are flagged and never tinted onto art",
+		run = function()
+			local n = 0
+			for _, v in ItemVariants.LIST do
+				n += 1
+				local def = Items.getOrError(v.id)
+				T.eq(def.camo == true, ItemVariants.CAMO[def.colour :: string] == true, `{v.id} camo flag`)
+			end
+			T.truthy(n >= 68, `variant count {n}`)
+			for _, def in Items.all() do
+				if def.colour ~= nil then
+					T.eq(
+						def.camo == true,
+						ItemVariants.CAMO[def.colour :: string] == true,
+						`{def.id} camo flag`
+					)
+				end
+			end
+			-- Solid on solid: repainted. Camo variant: base art as it is.
+			T.eq(
+				table.concat(GearArt.artTint("carrier_lpv2_bk", "carrier_lpv2") or {}, ","),
+				"24,24,24",
+				"black"
+			)
+			T.eq(GearArt.artTint("carrier_lpv2_vd", "carrier_lpv2"), nil, "Veldt shows the base untinted")
+			T.eq(GearArt.artTint("armor_flak9_mg", "armor_flak9"), nil, "Mossgrid shows the base untinted")
+			-- Solid on a camo base: the base's print stays.
+			T.eq(GearArt.artTint("rig_fieldman_od", "rig_fieldman"), nil, "olive on a woodland base")
+			T.eq(GearArt.artTint("carrier_lpv2_vd", "carrier_lpv2_vd"), nil, "own art")
+			-- Stand-ins still take the camo's main colour.
+			local to = GearArt.tint("carrier_lpv2_vd", "carrier_lpv2")
+			T.eq(table.concat(to or {}, ","), "128,118,88", "Veldt stand-in colour")
+			-- Shells (not cloth worn kit): camo costs a little more, solid the same.
+			for _, v in ItemVariants.LIST do
+				local def, base = Items.getOrError(v.id), Items.getOrError(v.variantOf)
+				if def.look ~= nil then
+					continue
+				end
+				T.truthy(def.basePrice >= base.basePrice, `{v.id} price`)
+				T.truthy(def.basePrice <= base.basePrice * 1.1, `{v.id} price at most +10%`)
+				if def.camo ~= true then
+					T.eq(def.basePrice, base.basePrice, `{v.id} solid colour costs the same`)
+				end
+			end
+			T.eq(Items.getOrError("carrier_rook_vd").name, "Veldt Rook Plate Carrier")
+			T.eq(Items.getOrError("armor_flak9_ag").name, "Ashgrid Flak-9 Vest")
+			T.eq(Items.getOrError("hp_cover_multicam").name, "Veldt Helmet Cover")
+		end,
+	},
+	{
+		name = "backpacks: five types, a bigger bag holds more",
+		run = function()
+			local order = { "daypack", "pack_medic", "pack_patrol", "pack_assault", "pack_ruck" }
+			local last = 0
+			for _, id in order do
+				local def = Items.getOrError(id)
+				T.eq(def.category, "Backpack", id)
+				T.eq(def.variantOf, nil, `{id} is its own type`)
+				local cells = (def.gridWidth :: number) * (def.gridHeight :: number)
+				T.truthy(cells >= last, `{id} grid`)
+				last = cells
+				T.truthy(#Items.colourways(id) >= 3, `{id} colourways`)
+			end
+		end,
+	},
 }
