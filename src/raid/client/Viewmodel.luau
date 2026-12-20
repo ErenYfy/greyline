@@ -111,7 +111,7 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- from the bottom-left and the hand on the handguard stays in view (a
 -- shoulder straight behind the hand hides it behind its own forearm).
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
-local SHOULDER_L = Vector3.new(-1.5, -1.25, -0.7)
+local SHOULDER_L = Vector3.new(-0.75, -2, -0.2)
 -- Handguns are held out at arm's length: both arms reach forward from the
 -- real shoulders and converge on the grip, so only the ends of the arms
 -- show below the slide.
