@@ -41,9 +41,9 @@ local GearMods = {}
 -- Equipment slots whose item can be a shell, in walk order.
 GearMods.EQUIP_SLOTS = table.freeze({ "helmet", "rig", "armor", "belt" })
 
--- Quick-use keys: QUICK_BASE are always there, pouches unlock the rest.
+-- Quick-use keys: all always open; the player binds any item to any key
+-- (Eren 2026-12-20: not tied to pouches, players may not carry them).
 GearMods.QUICK_KEYS = table.freeze({ "4", "5", "6", "7", "8", "9" })
-GearMods.QUICK_BASE = 4
 
 GearMods.GRID_PREFIX = "gear:"
 -- Helmet balance: ergonomics points lost per kg·stud of front (or rear) load.
@@ -434,18 +434,9 @@ function GearMods.pouchGrid(loadout: { [string]: any }, id: string): GridState?
 	return if part then part.contents else nil
 end
 
--- How many quick-use keys the worn gear gives (QUICK_BASE + pouches, capped).
-function GearMods.quickSlotCount(loadout: { [string]: any }): number
-	local n = GearMods.QUICK_BASE
-	for _, equipSlot in GearMods.EQUIP_SLOTS do
-		local shell: ItemInstance? = loadout[equipSlot]
-		if shell ~= nil then
-			for _, f in GearMods.fitted(shell) do
-				n += f.def.quickSlots or 0
-			end
-		end
-	end
-	return math.min(n, #GearMods.QUICK_KEYS)
+-- How many quick-use keys are open: always every key.
+function GearMods.quickSlotCount(_loadout: { [string]: any }): number
+	return #GearMods.QUICK_KEYS
 end
 
 -- Is quick key `key` usable with this worn gear?

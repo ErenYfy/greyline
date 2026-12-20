@@ -301,7 +301,6 @@ export type GearPartDef = {
 	-- Pouches: the small grid it adds (lives in the fitted part's `contents`).
 	grid: { width: number, height: number }?,
 	-- Pouches: extra quick-use keys while fitted on worn gear.
-	quickSlots: number?,
 }
 
 -- Where an item sits inside a grid. (x, y) is the top-left cell, 0-based.

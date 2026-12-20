@@ -51,7 +51,7 @@ export type InventoryView = {
 	level: number,
 	slots: { [string]: ItemInstance },
 	quickSlots: { [string]: string }?,
-	-- Quick keys open with the worn pouches (GearMods.quickSlotCount).
+	-- Open quick keys (GearMods.quickSlotCount: all of them).
 	quickSlotCount: number?,
 	containers: { ContainerView },
 }

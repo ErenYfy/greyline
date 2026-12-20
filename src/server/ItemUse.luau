@@ -41,7 +41,7 @@ type Look = { anim: UseAnim.Kind, prop: UseAnim.Prop }
 
 local MAX_UID = 64
 local MEDKIT_PER_USE = 85 -- most HP a medkit restores in one use
--- Keys past GearMods.quickSlotCount (QUICK_BASE + worn pouches) stay shut.
+-- Every quick key is open (GearMods.quickKeyOpen only rejects unknown keys).
 local QUICK_KEYS = GearMods.QUICK_KEYS
 local PARTS: { string } = {
 	"head",

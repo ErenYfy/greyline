@@ -151,14 +151,12 @@ GearParts.LIST = table.freeze({
 	part("pc_admin_tn", "pouch", { "Flap" }, { grid = { width = 2, height = 1 } }),
 	part("pc_dump_cy", "pouch", { "Flap", "Dump", "Back" }, { grid = { width = 2, height = 2 } }),
 	part("pc_radio_bk", "pouch", CHEST, { grid = { width = 1, height = 2 } }),
-	part("pc_tq_bk", "pouch", CHEST, { grid = { width = 1, height = 1 }, quickSlots = 1 }),
+	part("pc_tq_bk", "pouch", CHEST, { grid = { width = 1, height = 1 } }),
 	part("pc_med_cy", "pouch", { "LeftSide", "RightSide", "Back", "Dump" }, {
 		grid = { width = 2, height = 1 },
-		quickSlots = 1,
 	}),
 	part("pc_frag_od", "pouch", { "LeftSide", "RightSide", "MagPouch" }, {
 		grid = { width = 1, height = 1 },
-		quickSlots = 1,
 	}),
 	part(
 		"pc_mag_double_cy",

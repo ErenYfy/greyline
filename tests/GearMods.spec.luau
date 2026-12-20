@@ -292,23 +292,20 @@ return {
 		end,
 	},
 	{
-		name = "pouches open quick keys and expose grids by id",
+		name = "every quick key is always open; pouches expose grids by id",
 		run = function()
 			local loadout: { [string]: any } = {}
-			T.eq(GearMods.quickSlotCount(loadout), GearMods.QUICK_BASE, "base keys")
-			T.truthy(GearMods.quickKeyOpen(loadout, "7"), "7 open")
-			T.falsy(GearMods.quickKeyOpen(loadout, "8"), "8 shut")
+			T.eq(GearMods.quickSlotCount(loadout), #GearMods.QUICK_KEYS, "all keys with no gear")
+			T.truthy(GearMods.quickKeyOpen(loadout, "9"), "9 open without pouches")
 			T.falsy(GearMods.quickKeyOpen(loadout, "x"), "not a key")
 			local rig = item("carrier_rook")
 			fit(rig, "LeftChest", "pc_tq_bk")
 			loadout.rig = rig
-			T.eq(GearMods.quickSlotCount(loadout), GearMods.QUICK_BASE + 1)
 			local belt = item("belt_cobra")
 			fit(belt, "MagPouch", "pc_frag_od")
 			fit(belt, "Dump", "pc_med_cy")
 			loadout.belt = belt
-			T.eq(GearMods.quickSlotCount(loadout), #GearMods.QUICK_KEYS, "capped at every key")
-			T.truthy(GearMods.quickKeyOpen(loadout, "9"), "9 open")
+			T.eq(GearMods.quickSlotCount(loadout), #GearMods.QUICK_KEYS, "pouches change nothing")
 			-- Pouch grids, rig first, in slot order.
 			local grids = GearMods.pouchGrids(loadout)
 			T.eq(#grids, 3)
