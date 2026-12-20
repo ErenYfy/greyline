@@ -7,7 +7,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Magazine = require(ReplicatedStorage.Shared.Magazine)
@@ -60,26 +59,13 @@ local function gridFor(data: ProfileData, id: string): GridState?
 	return nil
 end
 
--- Finds a loose item (not inside a weapon) in the allowed containers ("gear"
--- = every worn pouch grid).
+-- Finds a loose item (not inside a weapon) in the allowed containers.
 local function locate(data: ProfileData, ids: { string }, uid: string): (ItemInstance?, GridState?)
 	for _, id in ids do
-		local grids: { GridState } = {}
-		if id == "gear" then
-			for _, pouch in GearMods.pouchGrids(data.loadout :: any) do
-				table.insert(grids, pouch.grid)
-			end
-		else
-			local grid = gridFor(data, id)
-			if grid ~= nil then
-				table.insert(grids, grid)
-			end
-		end
-		for _, grid in grids do
-			local entry = grid.entries[uid]
-			if entry ~= nil then
-				return entry.item, grid
-			end
+		local grid = gridFor(data, id)
+		local entry = if grid then grid.entries[uid] else nil
+		if entry ~= nil then
+			return entry.item, grid
 		end
 	end
 	return nil, nil

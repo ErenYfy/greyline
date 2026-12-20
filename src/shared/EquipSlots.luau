@@ -16,8 +16,6 @@
 -- closes the headset slot, and a helmet with ear pro can't go on over a
 -- worn headset. Those are the cross-slot rules here (armor/rig lives in
 -- ArmorSlots).
---
--- "belt" takes a battle or duty belt; its pouches (GearMods) carry small grids.
 
 local Types = require("./Types")
 
@@ -41,7 +39,6 @@ EquipSlots.LIST = table.freeze({
 	"armor",
 	"armband",
 	"rig",
-	"belt",
 	"backpack",
 } :: { EquipSlot })
 
@@ -56,7 +53,6 @@ local CATEGORY: { [string]: Types.ItemCategory } = {
 	eyewear = "Eyewear",
 	armband = "Armband",
 	melee = "Melee",
-	belt = "Belt",
 }
 
 -- Slots a helmet flag can close, and the readable refusal for each.

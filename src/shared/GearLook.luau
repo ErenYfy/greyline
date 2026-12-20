@@ -19,16 +19,15 @@ local Items = require("./Items")
 local GearLook = {}
 
 -- One fitted modular part (GearMods.lookParts): on the shell worn in `on`
--- ("helmet", "rig", "armor", "belt"), at the Attachment named `slot`.
+-- (always "helmet"), at the Attachment named `slot`.
 export type PartLook = { on: string, slot: string, id: string, active: boolean? }
 
 export type Loadout = {
 	helmet: string?,
 	armor: string?,
 	rig: string?,
-	belt: string?,
 	backpack: string?,
-	-- Fitted helmet parts and pouches (GearMods.lookParts).
+	-- Fitted helmet parts (GearMods.lookParts).
 	parts: { PartLook }?,
 	-- Cosmetic layers (no gameplay): ids from COSMETIC below. headset,
 	-- faceCover, eyewear, armband and melee come from the equipped item's
@@ -619,15 +618,6 @@ local LOOKS: { [string]: { Piece } } = {
 	carrier_trench5 = carrier(WOODLAND, { stomach = true }),
 	carrier_breacher = carrier(BLACK, { rows = 2, stomach = true }),
 	carrier_hold6 = carrier(RANGER, { heavy = true, rows = 2 }),
-	-- Belts (GearMods: pouches hang on their Holster, Dump and MagPouch slots).
-	belt_cobra = {
-		p("LowerTorso", v(1.1, 0.34, 1.12), v(0, 0.15, 0), COYOTE, FABRIC),
-		p("LowerTorso", v(0.14, 0.2, 0.06), v(0, 0.15, -1.16), BLACK, METAL), -- buckle
-	},
-	belt_duty = {
-		p("LowerTorso", v(1.08, 0.26, 1.1), v(0, 0.15, 0), BLACK, FABRIC),
-		p("LowerTorso", v(0.1, 0.16, 0.05), v(0, 0.15, -1.13), STEEL, METAL),
-	},
 	-- Backpacks (types 1-5 of gear-modular-requests.md section 13).
 	daypack = backpack(RANGER, { w = 1.3, h = 1.25, d = 0.32, y = -0.05 }),
 	pack_medic = backpack(COYOTE, { w = 1.3, h = 1.1, d = 0.4, y = 0, molle = true }),
@@ -875,7 +865,7 @@ local MOUNTED: { [string]: boolean } = {
 -- Front-facing pieces of a rig sit further out over a vest.
 local OVER_VEST = 0.18
 
-local SLOTS = { "armor", "rig", "belt", "helmet", "backpack" }
+local SLOTS = { "armor", "rig", "helmet", "backpack" }
 local COSMETIC_SLOTS = { "faceCover", "eyewear", "headset", "armband", "melee", "helmetAddon", "kneepads" }
 
 local function rgb(c: { number }): Color3

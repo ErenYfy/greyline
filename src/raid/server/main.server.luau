@@ -48,7 +48,7 @@ local Noise = require(script.Parent.AI.Noise)
 local Npc = require(script.Parent.AI.Npc)
 local Senses = require(script.Parent.AI.Senses)
 
-local IDS = { "rig", "gear", "pockets", "backpack", "secure" }
+local IDS = { "rig", "pockets", "backpack", "secure" }
 local ALLOWED = {
 	pockets = true,
 	backpack = true,
@@ -65,8 +65,6 @@ local ALLOWED = {
 	["slot:eyewear"] = true,
 	["slot:armband"] = true,
 	["slot:melee"] = true,
-	["slot:belt"] = true,
-	gear = true,
 	rig = true,
 }
 
@@ -184,7 +182,6 @@ local function showGear(player: Player, character: Model?)
 		helmet = if l.helmet then l.helmet.defId else nil,
 		armor = if l.armor then l.armor.defId else nil,
 		rig = if l.rig then l.rig.defId else nil,
-		belt = if l.belt then l.belt.defId else nil,
 		backpack = if l.backpack then l.backpack.defId else nil,
 		parts = GearMods.lookParts(l :: any),
 	}
@@ -192,7 +189,6 @@ local function showGear(player: Player, character: Model?)
 		look.helmet or "",
 		look.armor or "",
 		look.rig or "",
-		look.belt or "",
 		look.backpack or "",
 		look.faceCover or "",
 		look.eyewear or "",
@@ -685,7 +681,6 @@ InventoryRemotes.start({
 				"slot:eyewear",
 				"slot:armband",
 				"slot:melee",
-				"slot:belt",
 				"rig",
 				"pockets",
 				"backpack",

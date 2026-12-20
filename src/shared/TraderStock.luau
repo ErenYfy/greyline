@@ -57,7 +57,6 @@ local traders: { [TraderId]: Trader } = {
 			"Armband",
 			"Melee",
 			"GearPart",
-			"Belt",
 		},
 		sellFactor = 0.55,
 		offers = {
@@ -131,11 +130,7 @@ local traders: { [TraderId]: Trader } = {
 			offer("armband_yellow", 1),
 			offer("armband_white", 1),
 			offer("melee_k4", 1, 3),
-			-- Level 1 modular gear: a duty belt, basic pouches, patch and cover.
-			offer("belt_duty", 1),
-			offer("pc_tq_bk", 1),
-			offer("pc_mag_double_cy", 1),
-			offer("pc_bottle_rg", 1),
+			-- Level 1 modular gear: patch and cover.
 			offer("hp_patch_flag_tn", 1),
 			offer("hp_cover_multicam", 1, 4),
 			-- Level 1 colourways and the slim daypack's black.
@@ -176,20 +171,12 @@ local traders: { [TraderId]: Trader } = {
 			offer("carrier_drift3_cy", 2, 2),
 			offer("pack_patrol", 2, 2),
 			offer("pack_medic", 2, 2),
-			-- Level 2 modular gear: shrouds, rail lights, goggles, placards and pouches.
+			-- Level 2 modular gear: shrouds, rail lights, goggles, ear pro.
 			offer("hp_shroud_bk", 2, 3),
 			offer("hp_shroud_tn", 2, 3),
 			offer("hp_light_rail_tn", 2, 3),
 			offer("hp_goggles_clear", 2, 3),
 			offer("hp_earpro_od", 2, 2),
-			offer("pc_placard_closed_bk", 2, 3),
-			offer("pc_admin_tn", 2, 3),
-			offer("pc_radio_bk", 2, 3),
-			offer("pc_med_cy", 2, 3),
-			offer("pc_frag_od", 2, 3),
-			offer("pc_dump_cy", 2, 3),
-			offer("pc_holster_bk", 2, 2),
-			offer("belt_cobra", 2, 2),
 			-- Level 3: class 4 and the big rigs.
 			offer("helmet_hc4_shield", 3, 2),
 			offer("helmet_visor", 3, 1),
@@ -221,16 +208,13 @@ local traders: { [TraderId]: Trader } = {
 			offer("carrier_phalanx_bk", 3, 1),
 			offer("pack_assault", 3, 2),
 			offer("pack_assault_bk", 3, 1),
-			-- Level 3 modular gear: lights, strobe, counterweights, mono NVG, mag placards.
+			-- Level 3 modular gear: lights, strobe, counterweights, mono NVG, comms ear pro.
 			offer("hp_light_search_bk", 3, 2),
 			offer("hp_strobe_bk", 3, 2),
 			offer("hp_counterweight_cy", 3, 2),
 			offer("hp_battery_bk", 3, 2),
 			offer("hp_nvg_mono_od", 3, 1),
 			offer("hp_earpro_comms_bk", 3, 1),
-			offer("pc_placard_triple_cy", 3, 2),
-			offer("pc_placard_pistol_rg", 3, 2),
-			offer("pc_hydration_tn", 3, 2),
 			-- Level 4: class 5, one per restock.
 			offer("helmet_ridge6", 4, 1),
 			offer("helmet_ridge6_mandible", 4, 1),

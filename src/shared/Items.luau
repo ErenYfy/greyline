@@ -3109,7 +3109,7 @@ end
 for _, def in ItemsGear do
 	table.insert(defs, def)
 end
--- Helmet parts, pouches and belts live in ItemsGearMods.luau.
+-- Helmet parts live in ItemsGearMods.luau.
 for _, def in ItemsGearMods do
 	table.insert(defs, def)
 end

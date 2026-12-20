@@ -70,12 +70,8 @@ local tables: { [string]: Table } = {
 			{ id = "rig_bandolier", weight = 2 },
 			{ id = "rig_beltline", weight = 1 },
 			{ id = "rig_minnow", weight = 1 },
-			-- Modular gear (GearMods): cheap pouches, a patch, a duty belt.
-			{ id = "pc_tq_bk", weight = 1 },
-			{ id = "pc_bottle_rg", weight = 1 },
-			{ id = "pc_frag_od", weight = 1 },
+			-- Modular gear (GearMods): a helmet patch.
 			{ id = "hp_patch_flag_tn", weight = 1 },
-			{ id = "belt_duty", weight = 1 },
 			-- Worn kit: cloth face covers, cheap glasses, muffs, armbands, small blades.
 			{ id = "face_balaclava_bk", weight = 1 },
 			{ id = "face_shemagh_sd", weight = 1 },
@@ -345,20 +341,12 @@ local tables: { [string]: Table } = {
 			{ id = "rig_tactical", weight = 1 },
 			{ id = "rig_split6", weight = 1 },
 			{ id = "carrier_patrolman", weight = 1 },
-			-- Modular gear: shrouds, rail lights, covers, basic placards and pouches.
+			-- Modular gear: shrouds, rail lights, goggles, covers, ear pro.
 			{ id = "hp_shroud_bk", weight = 1 },
 			{ id = "hp_light_rail_tn", weight = 1 },
 			{ id = "hp_goggles_clear", weight = 1 },
 			{ id = "hp_cover_multicam", weight = 1 },
 			{ id = "hp_earpro_od", weight = 1 },
-			{ id = "pc_placard_closed_bk", weight = 1 },
-			{ id = "pc_admin_tn", weight = 1 },
-			{ id = "pc_radio_bk", weight = 1 },
-			{ id = "pc_med_cy", weight = 1 },
-			{ id = "pc_mag_double_cy", weight = 1 },
-			{ id = "pc_dump_cy", weight = 1 },
-			{ id = "pc_holster_bk", weight = 1 },
-			{ id = "belt_duty", weight = 1 },
 			-- Worn kit: the full civilian-to-mid range.
 			{ id = "face_balaclava_od", weight = 1 },
 			{ id = "face_balaclava_tn", weight = 1 },
@@ -468,16 +456,12 @@ local tables: { [string]: Table } = {
 			{ id = "rig_packmule", weight = 1 },
 			{ id = "carrier_lpv2", weight = 1 },
 			{ id = "carrier_lowline4", weight = 1 },
-			-- Modular gear: security kit (strobes, lights, a mono NVG, mag placards).
+			-- Modular gear: security kit (strobes, lights, a battery pack, a mono NVG).
 			{ id = "hp_shroud_tn", weight = 1 },
 			{ id = "hp_light_search_bk", weight = 1 },
 			{ id = "hp_strobe_bk", weight = 1 },
 			{ id = "hp_battery_bk", weight = 1 },
 			{ id = "hp_nvg_mono_od", weight = 1 },
-			{ id = "pc_placard_triple_cy", weight = 1 },
-			{ id = "pc_placard_pistol_rg", weight = 1 },
-			{ id = "pc_hydration_tn", weight = 1 },
-			{ id = "belt_cobra", weight = 1 },
 			-- Worn kit: security-grade eyes and ears, the steel mask.
 			{ id = "eyes_amberline", weight = 1 },
 			{ id = "eyes_dustguard", weight = 1 },
@@ -624,9 +608,7 @@ local tables: { [string]: Table } = {
 			{ id = "rig_haul4", weight = 1 },
 			{ id = "carrier_patrolman", weight = 1 },
 			{ id = "carrier_drift3", weight = 1 },
-			-- Modular gear: spare pouches.
-			{ id = "pc_mag_double_cy", weight = 1 },
-			{ id = "pc_dump_cy", weight = 1 },
+			-- Modular gear: a spare counterweight.
 			{ id = "hp_counterweight_cy", weight = 1 },
 			{ id = "headset_relay", weight = 1 },
 			{ id = "melee_k4", weight = 1 },
@@ -706,7 +688,6 @@ local tables: { [string]: Table } = {
 			{ id = "hp_nvg_quad_bk", weight = 1 },
 			{ id = "hp_nvg_dual_bk", weight = 1 },
 			{ id = "hp_earpro_comms_bk", weight = 1 },
-			{ id = "belt_cobra", weight = 1 },
 			-- Worn kit: the best comms, the ballistic mask, the axe.
 			{ id = "headset_sentinel", weight = 1 },
 			{ id = "headset_ridgeline", weight = 1 },

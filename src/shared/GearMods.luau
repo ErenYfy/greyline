@@ -1,17 +1,17 @@
 --!strict
--- Modular gear rules: bolt-on helmet parts and carrier, rig and belt pouches.
--- Pure module (runs under Lune). Data in GearParts.luau (shell slots, part
--- effects) and ItemsGearMods.luau (names, sizes, weights, prices).
+-- Modular gear rules: bolt-on helmet parts. Pure module (runs under Lune).
+-- Data in GearParts.luau (which slots each helmet has, part effects) and
+-- ItemsGearMods.luau (names, sizes, weights, prices).
 --
--- Same model as weapon parts (WeaponMods): a shell item (helmet, plate
--- carrier, chest rig, body armour, belt) offers named slots; a fitted part
--- sits in the shell's `mods` under the slot name and travels with it. Gear
--- trees are one level deep: parts carry no parts.
+-- Same model as weapon parts (WeaponMods): a helmet shell offers named slots
+-- (only the ones its structure allows, GearParts.SHELLS); a fitted part sits
+-- in the shell's `mods` under the slot name and travels with it. Gear trees
+-- are one level deep: parts carry no parts. Vests, rigs and armour are not
+-- modular: they keep their built-in grids.
 --
 -- A part goes in a slot when the shell has that slot, the slot is empty, the
 -- part lists the slot, and every slot it `requires` is filled (NVG needs a
--- Shroud). A part comes off when no other fitted part requires its slot and,
--- for a pouch, its grid is empty.
+-- Shroud). A part comes off when no other fitted part requires its slot.
 --
 -- EarPro decision: ear pro fitted on a worn helmet IS the player's headset.
 -- It sets hearing (hearingDefId) and closes the separate headset slot:
@@ -20,32 +20,24 @@
 --   * a helmet with ear pro can't be put on over a worn headset,
 --   * ear pro can't be fitted to the worn helmet while a headset is worn.
 -- So the two never stack, and taking either off simply frees the ears.
---
--- Pouches: a fitted pouch with a `grid` carries its own small grid in the
--- part's `contents`; the server addresses it as "gear:<equipSlot>/<slot>"
--- ("gear:rig/LeftChest"). Pouches with `quickSlots` add quick-use keys on top
--- of QUICK_BASE (up to every key in QUICK_KEYS).
 
 local GearParts = require("./GearParts")
-local Grid = require("./Grid")
 local Items = require("./Items")
 local Types = require("./Types")
 local Weight = require("./Weight")
 
 type ItemInstance = Types.ItemInstance
 type GearPartDef = Types.GearPartDef
-type GridState = Types.GridState
 
 local GearMods = {}
 
 -- Equipment slots whose item can be a shell, in walk order.
-GearMods.EQUIP_SLOTS = table.freeze({ "helmet", "rig", "armor", "belt" })
+GearMods.EQUIP_SLOTS = table.freeze({ "helmet" })
 
 -- Quick-use keys: all always open; the player binds any item to any key
 -- (Eren 2026-12-20: not tied to pouches, players may not carry them).
 GearMods.QUICK_KEYS = table.freeze({ "4", "5", "6", "7", "8", "9" })
 
-GearMods.GRID_PREFIX = "gear:"
 -- Helmet balance: ergonomics points lost per kg·stud of front (or rear) load.
 GearMods.FRONT_PENALTY = 10
 GearMods.REAR_PENALTY = 5
@@ -166,8 +158,7 @@ function GearMods.findSlotFor(shell: ItemInstance, partId: string, ctx: Context?
 	return nil
 end
 
--- Can the part in `slot` come off? Not while another part needs its slot or
--- while its pouch grid holds anything.
+-- Can the part in `slot` come off? Not while another part needs its slot.
 function GearMods.canRemove(shell: ItemInstance, slot: string): (boolean, string?)
 	local part = GearMods.partAt(shell, slot)
 	if part == nil then
@@ -178,24 +169,14 @@ function GearMods.canRemove(shell: ItemInstance, slot: string): (boolean, string
 			return false, `take off the {shortName(f.part.defId)} first`
 		end
 	end
-	local contents = part.contents
-	if contents ~= nil and next(contents.entries) ~= nil then
-		return false, "empty the pouch first"
-	end
 	return true, nil
 end
 
 -- Fits `part` in `slot` (in place). No rule checks: call canInstall first.
--- A pouch gets its empty grid; a two-state part starts off (NVG up).
+-- A two-state part starts off (NVG up).
 function GearMods.install(shell: ItemInstance, slot: string, part: ItemInstance)
-	local def = byId[part.defId]
-	assert(def ~= nil, `not a gear part: {part.defId}`)
-	local grid = def.grid
-	if grid ~= nil and part.contents == nil then
-		part.contents = Grid.new(grid.width, grid.height)
-	elseif grid == nil then
-		part.contents = nil
-	end
+	assert(byId[part.defId] ~= nil, `not a gear part: {part.defId}`)
+	part.contents = nil
 	part.active = nil
 	local mods: { [string]: ItemInstance } = if shell.mods then shell.mods else {}
 	mods[slot] = part
@@ -203,7 +184,7 @@ function GearMods.install(shell: ItemInstance, slot: string, part: ItemInstance)
 end
 
 -- Takes the part out of `slot` (in place) and returns it as a loose item
--- (no grid, state reset). No rule checks: call canRemove first.
+-- (state reset). No rule checks: call canRemove first.
 function GearMods.remove(shell: ItemInstance, slot: string): ItemInstance?
 	local mods = shell.mods
 	local part = if mods then mods[slot] else nil
@@ -236,7 +217,9 @@ end
 
 -- Load-time check (never trust a saved profile): takes out parts under slots
 -- the shell no longer has, unknown parts, parts in a slot they don't list
--- and parts whose required slot is empty. Returns them as loose items.
+-- and parts whose required slot is empty. Returns them as loose items. A
+-- part from an old save may still carry a grid with items (the retired
+-- carrier pouches): it is returned as is, the caller salvages the contents.
 function GearMods.sanitize(shell: ItemInstance): { ItemInstance }
 	local evicted: { ItemInstance } = {}
 	local mods = shell.mods
@@ -255,10 +238,6 @@ function GearMods.sanitize(shell: ItemInstance): { ItemInstance }
 		mods[key] = nil
 		if type(part) == "table" and type(part.defId) == "string" then
 			part.active = nil
-			-- A grid with items keeps them: the caller stashes the pouch as is.
-			if part.contents ~= nil and next(part.contents.entries) == nil then
-				part.contents = nil
-			end
 			table.insert(evicted, part)
 		end
 	end
@@ -288,24 +267,9 @@ function GearMods.sanitize(shell: ItemInstance): { ItemInstance }
 	return evicted
 end
 
--- Weight of the shell with its parts and everything in its pouches (kg).
+-- Weight of the shell with its parts (kg).
 function GearMods.weight(shell: ItemInstance): number
 	return Weight.ofItem(shell)
-end
-
--- True when the item has fitted pouches with grids: it then counts as a
--- container (stash, its slot or a world container only, like a rig).
-function GearMods.holdsGrids(item: ItemInstance): boolean
-	local mods = item.mods
-	if mods == nil or not GearMods.isShell(item.defId) then
-		return false
-	end
-	for _, part in mods do
-		if part.contents ~= nil then
-			return true
-		end
-	end
-	return false
 end
 
 -- Helmets -------------------------------------------------------------------
@@ -377,62 +341,7 @@ function GearMods.hearingDefId(loadout: { [string]: any }): string?
 	return GearMods.earProOf(loadout.helmet)
 end
 
--- Pouch grids -------------------------------------------------------------------
-
-function GearMods.gridId(equipSlot: string, slot: string): string
-	return `{GearMods.GRID_PREFIX}{equipSlot}/{slot}`
-end
-
--- "gear:rig/LeftChest" -> ("rig", "LeftChest"); nil when malformed.
-function GearMods.parseGridId(id: string): (string?, string?)
-	local equipSlot, slot = string.match(id, "^gear:(%a+)/(%a+)$")
-	if equipSlot == nil or slot == nil or table.find(GearMods.EQUIP_SLOTS, equipSlot) == nil then
-		return nil, nil
-	end
-	return equipSlot, slot
-end
-
-export type PouchGrid = {
-	id: string,
-	equipSlot: string,
-	slot: string,
-	part: ItemInstance,
-	grid: GridState,
-}
-
--- Every fitted pouch grid on worn gear, in EQUIP_SLOTS then slot order.
-function GearMods.pouchGrids(loadout: { [string]: any }): { PouchGrid }
-	local out: { PouchGrid } = {}
-	for _, equipSlot in GearMods.EQUIP_SLOTS do
-		local shell: ItemInstance? = loadout[equipSlot]
-		if shell ~= nil then
-			for _, f in GearMods.fitted(shell) do
-				local contents = f.part.contents
-				if contents ~= nil then
-					table.insert(out, {
-						id = GearMods.gridId(equipSlot, f.slot),
-						equipSlot = equipSlot,
-						slot = f.slot,
-						part = f.part,
-						grid = contents,
-					})
-				end
-			end
-		end
-	end
-	return out
-end
-
--- The worn pouch grid for "gear:<equipSlot>/<slot>", or nil.
-function GearMods.pouchGrid(loadout: { [string]: any }, id: string): GridState?
-	local equipSlot, slot = GearMods.parseGridId(id)
-	if equipSlot == nil or slot == nil then
-		return nil
-	end
-	local shell: ItemInstance? = loadout[equipSlot]
-	local part = if shell ~= nil and GearMods.hasSlot(shell, slot) then GearMods.partAt(shell, slot) else nil
-	return if part then part.contents else nil
-end
+-- Quick keys --------------------------------------------------------------------
 
 -- How many quick-use keys are open: always every key.
 function GearMods.quickSlotCount(_loadout: { [string]: any }): number

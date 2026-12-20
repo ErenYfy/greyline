@@ -11,9 +11,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EquipSlots = require(ReplicatedStorage.Shared.EquipSlots)
-local GearMods = require(ReplicatedStorage.Shared.GearMods)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Retired = require(ReplicatedStorage.Shared.Retired)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponMods = require(ReplicatedStorage.Shared.WeaponMods)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -134,6 +134,10 @@ local function eachItem(data: ProfileData, visit: (Types.ItemInstance) -> ())
 end
 
 local function migrate(data: ProfileData)
+	-- Every load, first: items whose kind no longer exists leave every grid
+	-- and slot (grid code needs known ids), and their contents and any gear
+	-- parts that no longer fit come out loose; they go to the stash below.
+	local loose = Retired.sweep(data :: any)
 	-- Layout changes go here, keyed on data.dataVersion.
 	if data.dataVersion < 2 then
 		-- v2: weapon mods became part trees. Old weapons get their factory parts
@@ -163,15 +167,12 @@ local function migrate(data: ProfileData)
 			loadout[entry.slot] = entry.item
 		end
 	end
-	-- Fitted gear parts that no longer fit their shell come off into the stash.
-	for _, equipSlot in GearMods.EQUIP_SLOTS do
-		local shell: Types.ItemInstance? = loadout[equipSlot]
-		if shell ~= nil then
-			for _, part in GearMods.sanitize(shell) do
-				if Grid.autoPlace(data.stash, part) == nil then
-					warn(`[PlayerData] no stash room for loose gear part {part.defId}; dropped`)
-				end
-			end
+	-- Gear that no longer has a place (the retired belt slot and belts,
+	-- carrier/rig pouches, helmet parts on a slot the helmet lost) goes to
+	-- the stash; what no longer exists is dropped (Retired, run first).
+	for _, item in loose do
+		if Grid.autoPlace(data.stash, item) == nil then
+			warn(`[PlayerData] no stash room for loose {item.defId}; dropped`)
 		end
 	end
 	data.dataVersion = Config.DataVersion
