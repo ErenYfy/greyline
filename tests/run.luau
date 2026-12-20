@@ -19,6 +19,7 @@ local specs = {
 	Health = require("./Health.spec"),
 	Hearing = require("./Hearing.spec"),
 	HitZones = require("./HitZones.spec"),
+	HudAmmo = require("./HudAmmo.spec"),
 	Items = require("./Items.spec"),
 	Keys = require("./Keys.spec"),
 	LootTables = require("./LootTables.spec"),

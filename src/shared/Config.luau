@@ -35,6 +35,14 @@ Config.Economy = {
 	StartingMarks = 250_000,
 }
 
+-- In-raid HUD options.
+Config.Hud = {
+	KeyHints = true, -- keybind hint strip along the bottom edge
+	-- Show exact round counts. Off: magazines read as rough estimates ("~25"),
+	-- as a player would judge them by weight and a mag check.
+	ExactAmmo = false,
+}
+
 -- Studio-only test helpers. Ignored on live servers.
 Config.Debug = {
 	StudioTestWounds = false, -- wound the player shortly after spawning in a Studio play test

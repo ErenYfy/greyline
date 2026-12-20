@@ -1,17 +1,31 @@
 --!strict
 -- Minimal raid HUD. Always on screen, small and at the edges: the compass
--- (top centre), weapon slots (bottom left) and the equipped gun's name and
--- fire mode (bottom right). Everything else appears when asked for (X: time
--- and extracts, T: check magazine) or when it matters (extracting,
--- reloading, hurt). The magazine is never counted on screen: a check shows
--- the same rough text the server gives, and fades.
+-- (top centre), weapon slots (bottom left), a keybind hint strip (bottom
+-- edge, Config.Hud.KeyHints) and, bottom right, the equipped gun's name and
+-- fire mode, a boxed raid clock, one pip per magazine carried for the gun
+-- with a big round count, and thin health and stamina bars. Everything else
+-- appears when asked for (X: extracts, T: check magazine) or when it matters
+-- (extracting, reloading, hurt).
+--
+-- Magazines are never counted exactly unless Config.Hud.ExactAmmo is on: the
+-- pips show each magazine's rough band and the count reads "~N", an estimate
+-- set by the last mag check or reload and taken down by shots fired
+-- (HudAmmo). A check also shows the same rough text the server gives.
+--
+-- TODO(kill popup): a small "ELIMINATED" / "HEADSHOT" line near the centre
+-- (no money) once a kill event reaches the client. The server sends none yet
+-- (Remotes.toClient has no kill or hit-confirm event); add one there first.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local HudAmmo = require(ReplicatedStorage.Shared.HudAmmo)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Magazine = require(ReplicatedStorage.Shared.Magazine)
 local Theme = require(ReplicatedStorage.Client.Theme)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Compass = require(script.Parent.Compass)
@@ -28,8 +42,15 @@ export type WeaponView = {
 	weaponId: string?,
 	meleeId: string?,
 	fireMode: Types.FireMode?,
+	magDefId: string?,
+	magCount: number?,
+	magCapacity: number?,
+	reloading: boolean?,
 }
-type InventoryLike = { slots: { [string]: Types.ItemInstance }? }
+type InventoryLike = {
+	slots: { [string]: Types.ItemInstance }?,
+	containers: { { id: string, grid: Types.GridState } }?,
+}
 
 local Hud = {}
 
@@ -40,6 +61,21 @@ local WEAPON_SLOTS: { { key: string, slot: Types.EquipSlot } } = {
 	{ key = "3", slot = "holster" },
 	{ key = "G", slot = "melee" },
 }
+-- Containers a magazine is grabbed from in a fight (not the backpack).
+local MAG_CONTAINERS = { rig = true, pockets = true }
+-- Real binds (see the header of main.client, WeaponController, StanceController).
+local KEY_HINTS: { { string } } = {
+	{ "TAB", "INVENTORY" },
+	{ "R", "RELOAD" },
+	{ "T", "MAG CHECK" },
+	{ "L", "INSPECT" },
+	{ "B", "FIRE MODE" },
+	{ "G", "MELEE" },
+	{ "4-9", "QUICK SLOTS" },
+	{ "X", "EXTRACTS" },
+}
+local PIP_SIZE = Vector2.new(6, 20)
+local BAR_WIDTH = 168
 local FIRE_MODE_TEXT: { [string]: string } = {
 	semi = "SEMI",
 	auto = "AUTO",
@@ -54,6 +90,22 @@ local slotsFrame: Frame
 local slotLabels: { [string]: TextLabel } = {}
 local weaponFrame: Frame
 local weaponName: TextLabel
+local weaponLine: Frame
+local clockBox: Frame
+local clockText: TextLabel
+local ammoRow: Frame
+local pipHolder: Frame
+local pipFrames: { { frame: Frame, fill: Frame, stroke: UIStroke } } = {}
+local overflowText: TextLabel
+local countText: TextLabel
+local healthFill: Frame
+local staminaFill: Frame
+local hintStrip: Frame
+local clockConnection: RBXScriptConnection? = nil
+local lastClockUpdate = 0
+local weaponState: WeaponView? = nil
+local tracker = HudAmmo.newTracker()
+local wasReloading = false
 local magText: TextLabel
 local fireModeText: TextLabel
 local extractBar: Frame
@@ -104,11 +156,11 @@ function Hud.mount(): ScreenGui
 
 	Compass.mount(gui)
 
-	-- X panel, top right under the stamina line. Text only, no box.
+	-- X panel, top right. Text only, no box.
 	infoPanel = Theme.make("Frame", {
 		Name = "Info",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -MARGIN, 0, MARGIN + 14),
+		Position = UDim2.new(1, -MARGIN, 0, MARGIN),
 		Size = UDim2.fromOffset(300, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
@@ -131,7 +183,7 @@ function Hud.mount(): ScreenGui
 	slotsFrame = Theme.make("Frame", {
 		Name = "WeaponSlots",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN, 1, -MARGIN),
+		Position = UDim2.new(0, MARGIN, 1, -HudStyle.bottomInset()),
 		Size = UDim2.fromOffset(200, #WEAPON_SLOTS * 16),
 		BackgroundTransparency = 1,
 		Parent = gui,
@@ -151,28 +203,37 @@ function Hud.mount(): ScreenGui
 		})
 	end
 
-	-- Equipped gun, bottom right: name, then [check / reload text] [fire mode].
+	-- Bottom right, top to bottom: gun name, [check / reload text] [fire
+	-- mode], clock box, [pips | count], health bar, stamina bar.
 	weaponFrame = Theme.make("Frame", {
 		Name = "Weapon",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -MARGIN, 1, -MARGIN),
-		Size = UDim2.fromOffset(360, 34),
+		Position = UDim2.new(1, -MARGIN, 1, -HudStyle.bottomInset()),
+		Size = UDim2.fromOffset(360, 150),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}) :: Frame
+	Theme.make("UIListLayout", {
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		Padding = UDim.new(0, 5),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = weaponFrame,
+	})
 	weaponName = HudStyle.label("", 11, {
 		Name = "Name",
 		Size = UDim2.new(1, 0, 0, 14),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextTransparency = HudStyle.Dim,
+		LayoutOrder = 1,
 		Parent = weaponFrame,
 	})
-	local line = Theme.make("Frame", {
+	weaponLine = Theme.make("Frame", {
 		Name = "Line",
-		Position = UDim2.fromOffset(0, 16),
 		Size = UDim2.new(1, 0, 0, 18),
 		BackgroundTransparency = 1,
+		LayoutOrder = 2,
 		Parent = weaponFrame,
 	}) :: Frame
 	Theme.make("UIListLayout", {
@@ -181,7 +242,7 @@ function Hud.mount(): ScreenGui
 		VerticalAlignment = Enum.VerticalAlignment.Center,
 		Padding = UDim.new(0, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = line,
+		Parent = weaponLine,
 	})
 	magText = HudStyle.label("", 14, {
 		Name = "Check",
@@ -190,7 +251,7 @@ function Hud.mount(): ScreenGui
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 		LayoutOrder = 1,
-		Parent = line,
+		Parent = weaponLine,
 	})
 	fireModeText = HudStyle.label("", 14, {
 		Name = "FireMode",
@@ -198,8 +259,199 @@ function Hud.mount(): ScreenGui
 		AutomaticSize = Enum.AutomaticSize.X,
 		FontFace = HudStyle.FontBold,
 		LayoutOrder = 2,
-		Parent = line,
+		Parent = weaponLine,
 	})
+
+	-- Raid clock: time left, in a thin box.
+	clockBox = Theme.make("Frame", {
+		Name = "Clock",
+		Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = HudStyle.Back,
+		BackgroundTransparency = 0.5,
+		BorderSizePixel = 0,
+		LayoutOrder = 3,
+		Visible = false,
+		Parent = weaponFrame,
+	}) :: Frame
+	Theme.make("UIStroke", { Color = HudStyle.White, Transparency = 0.55, Parent = clockBox })
+	Theme.make(
+		"UIPadding",
+		{ PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = clockBox }
+	)
+	clockText = HudStyle.label("", 12, {
+		Size = UDim2.fromOffset(0, 18),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextTransparency = HudStyle.Active,
+		Parent = clockBox,
+	})
+
+	-- Pips, a thin divider, then the big count.
+	ammoRow = Theme.make("Frame", {
+		Name = "Ammo",
+		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 1,
+		LayoutOrder = 4,
+		Visible = false,
+		Parent = weaponFrame,
+	}) :: Frame
+	Theme.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = ammoRow,
+	})
+	overflowText = HudStyle.label("", 11, {
+		Name = "More",
+		Size = UDim2.fromOffset(0, 14),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextTransparency = HudStyle.Dim,
+		LayoutOrder = 1,
+		Visible = false,
+		Parent = ammoRow,
+	})
+	pipHolder = Theme.make("Frame", {
+		Name = "Pips",
+		Size = UDim2.fromOffset(0, PIP_SIZE.Y),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = ammoRow,
+	}) :: Frame
+	Theme.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		Padding = UDim.new(0, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = pipHolder,
+	})
+	for i = 1, HudAmmo.MAX_PIPS do
+		local frame = Theme.make("Frame", {
+			Name = `Pip{i}`,
+			Size = UDim2.fromOffset(PIP_SIZE.X, PIP_SIZE.Y),
+			BackgroundColor3 = HudStyle.Back,
+			BackgroundTransparency = 0.45,
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			LayoutOrder = i,
+			Visible = false,
+			Parent = pipHolder,
+		}) :: Frame
+		Theme.corner(frame, 3)
+		local stroke =
+			Theme.make("UIStroke", { Color = HudStyle.White, Transparency = 0.55, Parent = frame }) :: UIStroke
+		local fill = HudStyle.rect({
+			Name = "Fill",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.fromScale(1, 0),
+			Parent = frame,
+		})
+		Theme.corner(fill, 3)
+		pipFrames[i] = { frame = frame, fill = fill, stroke = stroke }
+	end
+	HudStyle.rect({
+		Name = "Divider",
+		Size = UDim2.fromOffset(1, 18),
+		BackgroundTransparency = 0.6,
+		LayoutOrder = 3,
+		Parent = ammoRow,
+	})
+	countText = HudStyle.label("", 24, {
+		Name = "Count",
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = HudStyle.FontBold,
+		TextTransparency = HudStyle.Active,
+		LayoutOrder = 4,
+		Parent = ammoRow,
+	})
+
+	-- Thin vitals bars: total health (green), stamina (blue).
+	local function bar(name: string, order: number, color: Color3): Frame
+		local back = HudStyle.rect({
+			Name = name,
+			Size = UDim2.fromOffset(BAR_WIDTH, 3),
+			BackgroundColor3 = HudStyle.Back,
+			BackgroundTransparency = 0.5,
+			LayoutOrder = order,
+			Parent = weaponFrame,
+		})
+		return HudStyle.rect({
+			Name = "Fill",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = color,
+			BackgroundTransparency = 0.15,
+			Parent = back,
+		})
+	end
+	healthFill = bar("Health", 5, HudStyle.Health)
+	staminaFill = bar("Stamina", 6, HudStyle.Stamina)
+
+	-- Keybind hints along the bottom edge: [KEY] LABEL in small caps.
+	hintStrip = Theme.make("Frame", {
+		Name = "KeyHints",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -MARGIN),
+		Size = UDim2.new(1, -2 * MARGIN, 0, HudStyle.HintHeight),
+		BackgroundTransparency = 1,
+		Visible = Config.Hud.KeyHints,
+		Parent = gui,
+	}) :: Frame
+	Theme.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 16),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Parent = hintStrip,
+	})
+	for i, hint in KEY_HINTS do
+		local item = Theme.make("Frame", {
+			Name = hint[2],
+			Size = UDim2.fromOffset(0, HudStyle.HintHeight),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			LayoutOrder = i,
+			Parent = hintStrip,
+		}) :: Frame
+		Theme.make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 5),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = item,
+		})
+		local box = Theme.make("Frame", {
+			Name = "Key",
+			Size = UDim2.fromOffset(0, 14),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = HudStyle.Back,
+			BackgroundTransparency = 0.5,
+			BorderSizePixel = 0,
+			LayoutOrder = 1,
+			Parent = item,
+		}) :: Frame
+		Theme.make("UIStroke", { Color = HudStyle.White, Transparency = 0.6, Parent = box })
+		Theme.make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = box })
+		Theme.make("UISizeConstraint", { MinSize = Vector2.new(14, 14), Parent = box })
+		HudStyle.label(hint[1], 9, {
+			Size = UDim2.fromOffset(0, 14),
+			AutomaticSize = Enum.AutomaticSize.X,
+			FontFace = HudStyle.FontBold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = box,
+		})
+		HudStyle.label(hint[2], 10, {
+			Size = UDim2.fromOffset(0, 14),
+			AutomaticSize = Enum.AutomaticSize.X,
+			TextTransparency = HudStyle.Dim,
+			LayoutOrder = 2,
+			Parent = item,
+		})
+	end
 
 	extractBar = HudStyle.rect({
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -231,6 +483,14 @@ function Hud.mount(): ScreenGui
 		Parent = gui,
 	}) :: Frame
 	Hud.refreshSlots()
+	Hud.refreshAmmo()
+	clockConnection = RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if now - lastClockUpdate >= 0.25 then
+			lastClockUpdate = now
+			Hud.refreshClock()
+		end
+	end)
 	return gui
 end
 
@@ -253,22 +513,120 @@ function Hud.refreshSlots()
 	end
 end
 
--- Inventory view from the server (only the equipment slots are read here).
+-- Readings for every magazine that fits the gun in hand: the one in it, then
+-- those in the rig and pockets.
+local function magReadings(state: WeaponView): { HudAmmo.MagReading }
+	local exact = Config.Hud.ExactAmmo
+	local readings: { HudAmmo.MagReading } = {}
+	local capacity = state.magCapacity or 0
+	if state.magDefId ~= nil then
+		local count = if exact then state.magCount else tracker.estimate
+		table.insert(readings, { capacity = capacity, count = count or 0, known = exact, inGun = true })
+	end
+	local weaponId = state.weaponId
+	local view = inventoryView
+	local containers = if view then view.containers else nil
+	if weaponId == nil or containers == nil then
+		return readings
+	end
+	for _, c in containers do
+		if MAG_CONTAINERS[c.id] then
+			for _, entry in c.grid.entries do
+				local item = entry.item
+				if Magazine.compatible(weaponId, item.defId) then
+					table.insert(readings, {
+						capacity = Magazine.capacity(item),
+						count = Magazine.count(item),
+						known = exact,
+						inGun = false,
+					})
+				end
+			end
+		end
+	end
+	return readings
+end
+
+-- Pips and count, bottom right. Hidden without a gun in hand.
+function Hud.refreshAmmo()
+	local state = weaponState
+	if state == nil or state.weaponId == nil then
+		ammoRow.Visible = false
+		return
+	end
+	ammoRow.Visible = true
+	local row = HudAmmo.pips(magReadings(state))
+	for i, pip in pipFrames do
+		local p = row.pips[i]
+		pip.frame.Visible = p ~= nil
+		if p ~= nil then
+			local color = if p.current then HudStyle.Accent else HudStyle.White
+			pip.fill.Size = UDim2.fromScale(1, p.fill)
+			pip.fill.BackgroundColor3 = color
+			pip.fill.BackgroundTransparency = if p.current then 0.05 else 0.25
+			pip.stroke.Color = color
+			pip.stroke.Transparency = if p.current then 0.2 else 0.55
+		end
+	end
+	overflowText.Visible = row.overflow > 0
+	overflowText.Text = `+{row.overflow}`
+	local exact = Config.Hud.ExactAmmo
+	local count = if state.magDefId == nil then nil elseif exact then state.magCount else tracker.estimate
+	countText.Text = HudAmmo.countText(count, not exact)
+end
+
+-- Inventory view from the server: equipment slots and carried magazines.
 function Hud.setInventory(view: InventoryLike)
 	inventoryView = view
 	Hud.refreshSlots()
+	Hud.refreshAmmo()
+end
+
+-- A mag check (T) answered with the magazine's rough band.
+function Hud.setMagChecked(approx: string)
+	if HudAmmo.APPROX_FRACTION[approx :: Magazine.Approx] == nil then
+		return
+	end
+	tracker = HudAmmo.checked(tracker, approx :: Magazine.Approx)
+	Hud.refreshAmmo()
+end
+
+-- Total health fraction (0..1) for the green bar.
+function Hud.setHealth(fraction: number)
+	local f = math.clamp(fraction, 0, 1)
+	healthFill.Size = UDim2.fromScale(f, 1)
+	healthFill.BackgroundColor3 = if f < 0.3 then HudStyle.Alert else HudStyle.Health
+end
+
+-- Stamina (0..1) for the blue bar.
+function Hud.setStamina(stamina: number)
+	local f = math.clamp(stamina, 0, 1)
+	staminaFill.Size = UDim2.fromScale(f, 1)
+	staminaFill.BackgroundColor3 = if f < 0.2 then HudStyle.Alert else HudStyle.Stamina
 end
 
 -- Weapon state from the server: which slot is in hand, its name, fire mode.
 function Hud.setWeaponState(state: WeaponView)
 	equipped = state.equipped
+	local reloading = state.reloading == true
+	tracker = HudAmmo.observe(
+		tracker,
+		state.magDefId,
+		state.magCount,
+		state.magCapacity or 0,
+		wasReloading and not reloading
+	)
+	wasReloading = reloading
+	weaponState = state
 	local shown = state.weaponId or state.meleeId
 	local def = if shown then Items.get(shown) else nil
-	weaponFrame.Visible = def ~= nil
+	weaponName.Visible = def ~= nil
+	weaponLine.Visible = def ~= nil
 	weaponName.Text = if def then string.upper(def.name) else ""
 	local mode = state.fireMode
 	fireModeText.Text = if mode then FIRE_MODE_TEXT[mode] or string.upper(mode) else ""
 	Hud.refreshSlots()
+	Hud.refreshAmmo()
 end
 
 -- New fire mode picked (B): shown in amber for a moment, then back to white.
@@ -286,13 +644,26 @@ function Hud.flashFireMode(mode: Types.FireMode)
 	end)
 end
 
-local function formatTime(seconds: number): string
-	seconds = math.max(0, math.floor(seconds))
-	return string.format("%02d:%02d", seconds // 60, seconds % 60)
+local formatTime = HudAmmo.clockText
+
+-- Raid time left in the clock box; amber under five minutes, red under one.
+function Hud.refreshClock()
+	local info = raidInfo
+	clockBox.Visible = info ~= nil
+	if info == nil then
+		return
+	end
+	local left = info.endsAt - Workspace:GetServerTimeNow()
+	clockText.Text = formatTime(left)
+	clockText.TextColor3 = if left < 60
+		then HudStyle.Alert
+		elseif left < 300 then HudStyle.North
+		else HudStyle.White
 end
 
 function Hud.setRaidInfo(info: RaidInfo)
 	raidInfo = info
+	Hud.refreshClock()
 end
 
 -- X: time left and extract list, shown for a few seconds.
@@ -417,6 +788,11 @@ function Hud.showResult(result: string, detail: string?, onReturn: () -> ())
 	infoPanel.Visible = false
 	slotsFrame.Visible = false
 	weaponFrame.Visible = false
+	hintStrip.Visible = false
+	if clockConnection ~= nil then
+		clockConnection:Disconnect()
+		clockConnection = nil
+	end
 	Compass.destroy()
 end
 
