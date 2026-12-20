@@ -111,7 +111,7 @@ local MOVE_DISTANCE: { [MoveKind]: number } = { Slide = 0.12, Bolt = 0.32, Pump 
 -- rises almost straight up from the bottom edge to the handguard and stays
 -- small, instead of a big block lying across the lower left of the screen.
 local SHOULDER_R = Vector3.new(0.8, -1.3, 0.2)
-local SHOULDER_L = Vector3.new(-0.5, -2.2, -1.0)
+local SHOULDER_L = Vector3.new(0.02, -2.4, -1.15)
 -- Handguns are held out at arm's length: both arms rise from low and forward
 -- and converge on the grip, so only the forearm ends show below the slide
 -- instead of the arms filling the bottom of the screen.
