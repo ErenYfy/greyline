@@ -1,0 +1,38 @@
+{
+  "Head_Seals": {
+    "BaseColor": "textures_pbr/headset_quillmere_c5_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c5_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c5_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c5_Metalness.png"
+  },
+  "Head_Trim": {
+    "BaseColor": "textures_pbr/headset_quillmere_c5_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c5_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c5_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c5_Metalness.png"
+  },
+  "Head_Housing": {
+    "BaseColor": "textures_pbr/headset_quillmere_c5_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c5_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c5_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c5_Metalness.png"
+  },
+  "Head_Hardware": {
+    "BaseColor": "textures_pbr/headset_quillmere_c5_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c5_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c5_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c5_Metalness.png"
+  },
+  "Head_Band": {
+    "BaseColor": "textures_pbr/headset_quillmere_c5_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c5_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c5_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c5_Metalness.png"
+  },
+  "Head_Foam": {
+    "BaseColor": "textures_pbr/headset_quillmere_c5_BaseColor.png",
+    "Normal": "textures_pbr/headset_quillmere_c5_Normal.png",
+    "Roughness": "textures_pbr/headset_quillmere_c5_Roughness.png",
+    "Metalness": "textures_pbr/headset_quillmere_c5_Metalness.png"
+  }
+}
