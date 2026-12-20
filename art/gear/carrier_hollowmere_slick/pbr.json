@@ -1,0 +1,50 @@
+{
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Elastic": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Hardware": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Label": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Pull": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/carrier_hollowmere_slick_BaseColor.png",
+    "Normal": "textures_pbr/carrier_hollowmere_slick_Normal.png",
+    "Roughness": "textures_pbr/carrier_hollowmere_slick_Roughness.png",
+    "Metalness": "textures_pbr/carrier_hollowmere_slick_Metalness.png"
+  }
+}
