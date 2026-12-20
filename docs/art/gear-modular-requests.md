@@ -133,3 +133,28 @@ Do the parts in four runs of 7-8 items:
 - NVGs: flipped down covers both eyes; turned 80° up about the pivot X axis it clears the helmet top.
 - Clean factory finish, real colour of the item name, no logos or real insignia.
 - Triangles within budget; four maps present; previews include the part alone and fitted on its shell.
+
+## 9. Headsets (standalone, `headset` slot): every one its own shape
+
+The main look reference is Black Hawk Rescue Mission 5 (Roblox). There, over-ear comms headsets and ear pro are a big part of the operator look, both worn alone (with a cap or bare head) and under helmets. Build **our own** models from the real-world product types below: clean, factory-new, real colours, no logos. Each one is its own silhouette (no recolours as separate types). They are worn on the `Head`. Mesh names are `Head_Cups`, `Head_Band` and `Head_Mic`. Each must fit **under** a high-cut helmet, so the band rides low or goes behind the head when worn with one. Max size is 1.5 × 0.6 × 0.6 studs and the budget is ≤ 2,500 tris.
+
+- **headset_tap1**: a single radio earpiece on the right ear: a clear acoustic tube down to a small black push-to-talk clip. The smallest one.
+- **headset_shell**: passive ear defenders: big round olive cups and a thick padded headband over the top.
+- **headset_hush3**: slim electronic ear protection: low-profile black cups with two small knobs and a thin wire band.
+- **headset_relay**: an active comms headset: chunky black square-ish cups, a boom mic on the left, a down-lead cable and a padded band.
+- **headset_sentinel**: a premium comms headset: coyote/tan cups, a neck-band style band behind the head (no top band, so it fits under helmets), a boom mic and a volume dial.
+- **headset_ridgeline**: an amplified hunting-style muff: ranger green rounded cups with a ribbed outer shell and a short stubby antenna.
+
+Run 0 (do it first, Eren asked for headphones): all 6 headsets, then fit-check each one under helmet_ballistic and with no helmet.
+
+## 10. Guns: style for every gun run from now on
+
+Same reference. Guns there are **accurate real-world replicas**, and that is the bar.
+- **Proportions:** true proportions.
+- **Detail you can read at gunsmith zoom:** rail teeth, slots, screws, pins, takedown pins, charging handle, selector, bolt release, sling points, roll marks (our own fictional brand text), crisp bevels.
+- **Finish:** a clean factory finish (Eren's rule):
+  - Most guns are matte black (phosphate steel, anodised aluminium, black polymer with a slight texture difference between materials).
+  - Some come in FDE/tan furniture or full FDE.
+  - Eastern guns use black polymer or plum-tinted polymer, and a few use wood.
+- **Parts are separate meshes on real slots,** so the gunsmith click points land on them: muzzle device, handguard, rail sections, optic, grip, stock, magazine, charging handle.
+- **Batch-2 runs (docs/art/batch2-art-requests.md, runs 5+)** continue in this style. When reviewing the 10 already-imported guns against this bar, note in CHECKS.md anything that is off (proportions, missing small parts, finish too glossy or flat), but do not rebuild them unless asked.
