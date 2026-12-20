@@ -1,4 +1,4 @@
-﻿"""Lynx detachable armour. Local construction coordinates in millimetres, Z up."""
+"""Lynx detachable armour. Local construction coordinates in millimetres, Z up."""
 from pathlib import Path
 import bpy,bmesh,json,sys
 import numpy as np
@@ -24,39 +24,53 @@ def sweep(group,rows,closed=False):
             fs.append((a+i,a+k,b+k,b+i))
     if not closed:
         fs.extend([tuple(range(start,start+n)),tuple(range(len(vs)-n,len(vs)))])
-# Compound curvature with flared ends and a stepped return under the window.
-def surface(t,y,z):
-    return (226*sin(1.39*t),y-15+99*t**4, z+14-85*t*t-14*t**6+min(21,z*.12)*(1-t*t)**2)
+# Lay out the face in the lowered pose, then bake the raised pose into the FBX.
+rails=json.loads((host/'rig.json').read_text())['meshes']['Head_Rails']
+_,pz,py=(np.array(rails['min'])+rails['max']) * 500
+py,pz=round(py,3),round(pz,3)
+angle=70
+def surface(t,z,d):
+    # Offset the curved plate along its horizontal normal.
+    nx=154*t+360*t**5
+    ny=226*1.47*cos(1.47*t)
+    scale=d/np.hypot(nx,ny)
+    x=226*sin(1.47*t)+nx*scale
+    y=-254+77*t*t+60*t**6-ny*scale
+    y+=np.clip((z-12)*.15,-14,0)*(1-t*t)
+    y+=max(0,-z-62)*.56*(1-t*t) + (195*(1-t*t)-6)*t*t*max(0,-z-62)/92
+    z+=max(0,-z-60)*.65*t**6-9*t*t
+    return (x,py+(y-py)*cos(radians(angle))+(z-pz)*sin(radians(angle)),
+            pz-(y-py)*sin(radians(angle))+(z-pz)*cos(radians(angle)))
 def strip(group,lo,hi,profile,n):
-    sweep(group,[[surface(t,y,z) for y,z in profile] for t in np.linspace(lo,hi,n+1)])
-strip('Armour',-1,1,[(-286,82),(-285,91),(-281,101),(-258,132),(-250,154),(-237,166),(-225,158),(-247,120),(-276,88)],36)
-strip('Seal',-1,1,[(-258,135),(-259,144),(-252,159),(-243,162),(-239,155),(-248,134)],36)
-# Window plane and recessed perimeter.
-def lens(t,v,d):
-    return surface(t,-251+(122-35*t*t)*v-.59*d,151+87*v+.81*d)
+    sweep(group,[[surface(t,z,d) for z,d in profile] for t in np.linspace(lo,hi,n+1)])
+# Returned chin edge and resilient bead under the heavy window frame.
+strip('Armour',-1,1,[(-154,-11),(-153,-4),(-143,0),(-78,0),(-63,-3),(-56,-7),(-56,-20),(-79,-18),(-142,-13)],36)
+strip('Seal',-1,1,[(-80,-4),(-77,2),(-71,6),(-65,7),(-58,5),(-54,0),(-55,-10),(-74,-11)],36)
 def panel(group,l,r,a,b,d,e,n):
-    sweep(group,[[lens(t,v,h) for v,h in [(a,d),(a,e),(b,e),(b,d)]] for t in np.linspace(l,r,n+1)])
-panel('Armour',-1,1,0,.30,-9,12,36)
-panel('Armour',-1,1,.93,1,-9,12,36)
+    strip(group,l,r,[(a,d),(a,e),(b,e),(b,d)],n)
+panel('Armour',-1,1,-57,-36,-21,2,36)
+panel('Armour',-1,1,56,84,-21,2,36)
 for s in [-1,1]:
-    panel('Armour',s*.56,s,.30,.93,-9,12,7)
-panel('Glass',-.56,.56,.30,.93,-7,5,22)
-for a,b in [(.30,.336),(.894,.93)]:panel('Seal',-.56,.56,a,b,4,8,22)
+    panel('Armour',s*.5,s,-36,56,-21,2,9)
+panel('Glass',-.5,.5,-36,56,-18,-4,18)
+for a,b in [(-36,-31),(51,56)]:panel('Seal',-.5,.5,a,b,-5,0,18)
 for s in [-1,1]:
-    panel('Seal',s*.538,s*.56,.336,.894,4,8,1)
+    panel('Seal',s*.48,s*.5,-31,51,-5,0,1)
     # Pivot cheeks, thrust washers and socket caps.
-    outline=[(-222,7),(-211,31),(-170,66),(-154,98),(-91,154),(-49,100),(-27,77),(-20,54),(-24,36),(-37,25),(-52,24),(-72,33),(-105,16),(-172,-2),(-203,-7)]
-    sweep('Armour',[[(s*x,y,z) for y,z in outline] for x in (220.05,226)])
+    outline=[(-133,-93),(-134,65),(-116,75),(-48,74),(-35,72),(-24,62),(-20,49),(-24,36),(-37,25),(-53,22),(-72,10),(-90,-39),(-104,-83),(-117,-95)]
+    turn=Matrix.Rotation(radians(-angle),3,'X')
+    hub=Vector((0,py,pz))
+    sweep('Armour',[[tuple(hub+turn@(Vector((s*x,y,z))-hub)) for y,z in outline] for x in (220.06,225)])
     def boss(y,z,profile,n=24):
         sweep('Hardware',[[(s*x,y+r*cos(a),z+r*sin(a)) for x,r in profile] for a in np.arange(n)*2*pi/n],closed=True)
-    boss(-45,49,[(220,20),(227,20),(229,18),(229,10),(220,10)])
-    boss(-45,49,[(220,10),(230,10),(231,9),(231,4),(220,4)],12)
-    for y,z in [(-150,24),(-82,71)]:
+    boss(-45,49,[(220.1,20),(227,20),(229,18),(229,10),(220.1,10)])
+    boss(-45,49,[(220.1,10),(230,10),(231,9),(231,4),(220.1,4)],12)
+    for y,z in [(-137,83),(-54,110)]:
         boss(y,z,[(225,6),(227,6),(228,5),(228,2),(225,2)],12)
-    for v in [.41,.82]:
-        c=Vector(lens(s*.71,v,12))
-        u=Vector(lens(s*.71,v+.1,12))-c
-        w=Vector(lens(s*.72,v,12))-c
+    for v in [-20,40]:
+        c=Vector(surface(s*.64,v,2))
+        u=Vector(surface(s*.64,v+1,2))-c
+        w=Vector(surface(s*.65,v,2))-c
         normal=w.cross(u).normalized()
         u.normalize()
         w=u.cross(normal)
@@ -87,8 +101,8 @@ for group,(vs,fs) in groups.items():
     mod=ob.modifiers.new('Face weighting','WEIGHTED_NORMAL')
     mod.keep_sharp=True
     bpy.ops.object.modifier_apply(modifier=mod.name)
-pivot=Vector((0,-.045,.441))
-angle=66
+pivot=Vector((0,py*.001,.392+pz*.001))
+
 def rotation(a):
     return Matrix.Translation(pivot)@Matrix.Rotation(radians(a),4,'X')@Matrix.Translation(-pivot)
 def tree(objects,mat=Matrix.Identity(4)):
@@ -104,19 +118,19 @@ def mount():
     bpy.context.view_layer.update()
     ht,hv,hf=tree(helmet)
     print('host',np.min(hv,0),np.max(hv,0))
-    for a in (range(0,angle+1,6) if 'test' in sys.argv else [0,angle]):
+    for a in (range(0,angle+1,5)):
         vt,vv,vf=tree(obs,rotation(a))
         hits=vt.overlap(ht)
         print('contacts',a,len(hits))
-        if hits and 'test' not in sys.argv:
+        if hits:
             pts=np.array([vv[vf[i][0]] for i,j in hits])*1000-[0,0,392]
             print(pts.min(0),pts.max(0),pts[::max(1,len(pts)//5)])
-            raise ValueError('Helmet contact')
+            if 'test' not in sys.argv:raise ValueError('Helmet contact')
     return helmet
 
 
 
-palette={'Armour':('26282c',.57,.43),'Glass':('8a9096',.19,.01),'Seal':('14161b',.64,0),'Hardware':('303239',.37,.77)}
+palette={'Armour':('26282c',.57,.43),'Glass':('727d8b',.23,.18),'Seal':('14161b',.64,0),'Hardware':('303239',.37,.77)}
 maps=['BaseColor','Roughness','Metalness','Normal']
 def material(o,folder,g=None):
     m=bpy.data.materials.new(o.name)
@@ -188,12 +202,9 @@ def previews():
         prop((s*.061,-.1686,.414),(.059,.002,.006),.001,ink)
         prop((s*.061,-.168,.386),(.024,.022,.028),.011,ink)
     prop((0,-.168,.31),(.069,.005,.005),.002,ink)
-    for view,vec in [('34',(.55,-1,.18)),('left',(1,0,0)),('down',(.55,-1,.18)),('front',(0,-1,0)),('back',(0,1,0)),('closeup',(.69,-1,.82))]:
+    for view,vec in [('34',(.61,-1,.39)),('left',(1,0,0)),('down',(.61,-1,.39)),('front',(0,-1,0)),('back',(0,1,0)),('closeup',(.69,-1,.82))]:
         for ob in obs:ob.matrix_world=rotation(angle if view=='down' else 0)
-        if view=='closeup':
-            for ob in sc.objects:
-                if ob.type=='MESH' and ob not in obs:ob.hide_render=True
-        target,cam.data.ortho_scale=((0,-.155,.51), .56) if view=='closeup' else (center,.604 if view=='left' else .577)
+        target,cam.data.ortho_scale=((0,-.093,.501), .546) if view=='closeup' else ((0,-.045,.444),.604 if view=='left' else .591)
         cam.location=Vector(target)+Vector(vec)*2
         aim(cam,target)
         sc.render.filepath=str(root/'previews'/f'preview_{view}.png')
@@ -226,7 +237,7 @@ def overlaps(t):
         bad.update(a[(depth>1e-10).all(1)])
     return bad
 def atlas():
-    cuts=[0,544,692,924,1024]
+    cuts=[0,552,690,922,1024]
     rng=np.random.default_rng(42)
     pixels=np.empty((1024,1024,8))
     bpy.ops.object.select_all(action='DESELECT')
@@ -299,7 +310,7 @@ def export():
     assert len(meshes)==4 and sum(m['tris'] for m in meshes.values())<10000
     print('dimensions mm',np.ptp(points,0)*1000)
     rig=dict(item=item,units='m',studM=.28,axes='roblox: +X character right, +Y up, +Z back (front -Z)',bodyCentres={'Head':[0,.392,0]},meshes=meshes,
-        pivot=dict(part='Head',position=[0,.049,-.045],axis=[1,0,0],upDegrees=0,downDegrees=-angle,space='Head local, right-handed',discretePosesOnly=True))
+        pivot=dict(part='Head',position=[0,pz/1000,py/1000],axis=[1,0,0],upDegrees=0,downDegrees=-angle,space='Head local, right-handed',discretePosesOnly=False))
     (root/'rig.json').write_text(json.dumps(rig,indent=2)+'\n')
     for a in [0,angle]:
         _,vs,faces=tree(obs,rotation(a))
@@ -336,7 +347,8 @@ def export():
 if not draft and 'test' not in sys.argv:
     atlas()
     export()
-    if 'check' not in sys.argv:previews()
+    if 'check' in sys.argv:mount()
+    else:previews()
 
 
 
