@@ -81,7 +81,7 @@ local SCOPE_SHIFT: Offset = { x = 0.07, y = -0.11, z = -0.14 }
 -- zeroed on the crosshair in Viewmodel, so yaw/pitch here only set the roll).
 local TUNED: { [string]: Tuned } = {
 	p9_warden = {
-		hip = pose(0.31, -0.45, -0.95, 4, 6, 3),
+		hip = pose(0.41, -0.53, -0.95, 4, 6, 3),
 		eye = 1.05,
 		twoHand = { x = -0.2, y = -0.05, z = 0.05 },
 	},
