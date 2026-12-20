@@ -1,0 +1,32 @@
+{
+  "Head_Frame": {
+    "BaseColor": "textures_pbr/eyes_ostrin_jshield_BaseColor.png",
+    "Normal": "textures_pbr/eyes_ostrin_jshield_Normal.png",
+    "Roughness": "textures_pbr/eyes_ostrin_jshield_Roughness.png",
+    "Metalness": "textures_pbr/eyes_ostrin_jshield_Metalness.png"
+  },
+  "Head_Grip": {
+    "BaseColor": "textures_pbr/eyes_ostrin_jshield_BaseColor.png",
+    "Normal": "textures_pbr/eyes_ostrin_jshield_Normal.png",
+    "Roughness": "textures_pbr/eyes_ostrin_jshield_Roughness.png",
+    "Metalness": "textures_pbr/eyes_ostrin_jshield_Metalness.png"
+  },
+  "Head_Lens": {
+    "BaseColor": "textures_pbr/eyes_ostrin_jshield_BaseColor.png",
+    "Normal": "textures_pbr/eyes_ostrin_jshield_Normal.png",
+    "Roughness": "textures_pbr/eyes_ostrin_jshield_Roughness.png",
+    "Metalness": "textures_pbr/eyes_ostrin_jshield_Metalness.png"
+  },
+  "Head_Pin": {
+    "BaseColor": "textures_pbr/eyes_ostrin_jshield_BaseColor.png",
+    "Normal": "textures_pbr/eyes_ostrin_jshield_Normal.png",
+    "Roughness": "textures_pbr/eyes_ostrin_jshield_Roughness.png",
+    "Metalness": "textures_pbr/eyes_ostrin_jshield_Metalness.png"
+  },
+  "Head_Plate": {
+    "BaseColor": "textures_pbr/eyes_ostrin_jshield_BaseColor.png",
+    "Normal": "textures_pbr/eyes_ostrin_jshield_Normal.png",
+    "Roughness": "textures_pbr/eyes_ostrin_jshield_Roughness.png",
+    "Metalness": "textures_pbr/eyes_ostrin_jshield_Metalness.png"
+  }
+}
