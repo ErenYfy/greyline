@@ -1,0 +1,38 @@
+{
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/armor_grimwald_iv_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_iv_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_iv_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_iv_Metalness.png"
+  },
+  "UpperTorso_Closure": {
+    "BaseColor": "textures_pbr/armor_grimwald_iv_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_iv_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_iv_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_iv_Metalness.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/armor_grimwald_iv_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_iv_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_iv_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_iv_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/armor_grimwald_iv_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_iv_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_iv_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_iv_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/armor_grimwald_iv_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_iv_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_iv_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_iv_Metalness.png"
+  },
+  "UpperTorso_Polymer": {
+    "BaseColor": "textures_pbr/armor_grimwald_iv_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_iv_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_iv_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_iv_Metalness.png"
+  }
+}
