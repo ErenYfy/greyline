@@ -1,6 +1,6 @@
 # Quillmere Comline IV
 
-A bare-head R15 headset with closed coyote shells (#8a6a3c), darker mounting rims (#6a5030) and soft dark cushion rings. Each cup measures about 0.66 x 0.48 x 0.24 studs including its seal, excluding the raised Quillmere battery door. Black wire yokes connect the padded band to capped side pivots. A short cable returns to each lower rear edge. The left boom carries a paired foam windscreen.
+A bare-head R15 headset with inverted U-shaped coyote shells (#8a6a3c), solid recessed bodies and mounting rims (#6a5030) and soft dark cushion rings. Each cup measures about 0.66 x 0.48 x 0.23 studs including its seal, excluding the raised Quillmere battery door. Black wire yokes connect the padded band to capped side pivots. A short cable runs from each control housing to the rear lobe. The left boom carries a paired foam windscreen.
 
 Attach all seven meshes together at the Head origin using rig.json. The FBX stores the neutral figure in studs, with the head centre 1.4 studs above the torso origin. The rig uses metres relative to Head. All meshes share the four 1024 x 1024 maps listed in pbr.json.
 

@@ -78,33 +78,57 @@ for s in [-1,1]:
                   (190,63,88),(192,57,82),(191,42,66),(186,38,62),
                   (176,38,62),(171,42,66),(169.5,47,71)],'seal',True)
     oval('Cups',[(188,60,85),(190,66,91),(194,67,92),(197,65,90)],'umber')
-    oval('Cups',[(195,63,88),(198,66,91),(203,67,92.4),(211,66,91),
-                 (218,63,87),(224,57,79),(229,48,66),(233,34,47),
-                 (235.5,18,25),(236,6,8)],'coyote')
-    # A stepped base penetrates the curved face across the full door footprint.
+    # Original horseshoe profile, including the forward rake and lower lobe drop.
+    def cup_point(x,y,z):
+        return (s*x,y+.105*(-z-40),z-min(26,(56-z)*.175))
+
+    # A closed backing spans the throat. Its face sits inside the shell depth
+    # and its rounded lower corners follow the two feet.
+    body=[]
+    for x,inset in [(194,5),(199,1),(211,1),(216,5)]:
+        outline=[((66-inset)*cos(t),-15+(66-inset)*sin(t))
+                 for t in np.linspace(0,pi,17)]
+        for sign,start in [(-1,pi),(1,1.5*pi)]:
+            outline.extend((sign*40+(26-inset)*cos(t),-73+(26-inset)*sin(t))
+                           for t in np.linspace(start,start+pi/2,6))
+        body.append([cup_point(x,y,z) for y,z in outline])
+    sweep('Cups',body,'umber')
+
+    track=[(-42,-99,pi,.64),(-42,-96,pi,.89),(-42,-89,pi,1),(-42,-49,pi,1),(-42,-15,pi,1)]
+    track+=[(42*cos(t),-15+42*sin(t),t,1) for t in np.linspace(pi,0,13)[1:]]
+    track+=[(42,-49,0,1),(42,-89,0,1),(42,-96,0,.89),(42,-99,0,.64)]
+    shell=[]
+    for y,z,t,f in track:
+        shell.append([cup_point(216+a*f,y+b*f*cos(t),z+b*f*sin(t))
+                      for a,b in rounded(17,25,8,3)])
+    sweep('Cups',shell,'coyote')
+
+    # Recess the saddle into the arch, with the door overlapping its lip.
     def cover(x,y,z,w,h,d,m):
         sweep('Controls',[[(s*(x+i),y+a,z+b) for a,b in rounded(w-j,h-j,6-j,4)]
                            for i,j in [(0,2),(2,0),(d-2,0),(d,2)]],m,True,m=='door')
-    cover(211,-3,6,42,17,27,'umber')
-    cover(236,-3,6,39,14,9,'door')
+    cover(213,-7,16,42,17,25,'umber')
+    cover(236,-7,16,39,14,9,'door')
     for j in [-1,1]:
         link([(180,j*13,87),(186,j*19,78),(198,j*48,65),
               (203,j*57,59),(207,j*63,48),(211,j*69,12)],2.1,'steel')
         link([(209,j*66,32),(210,j*67,28),(215,j*70,-4),
               (217,j*69,-20),(218,j*65,-34)],[4,5,5,5,6])
         link([(209,j*66,33),(210,j*67,31),(211,j*68,21),(212,j*68,19)],[5,6,6,5])
-        stud(202,j*64,-34,10,20,'rubber')
-        stud(221,j*64,-34,7,4,'umber')
-        stud(224,j*64,-34,5,2,'coyote')
+        stud(202,j*64,-34,10,30,'rubber')
+        stud(231,j*64,-34,7,4,'umber')
+        stud(234,j*64,-34,5,2,'coyote')
     link([(180,0,85),(185,0,74)],8,'rubber',12)
     link([(185,-8,81),(190,-8,93),(191,-6,98),(191,0,100),
           (191,6,98),(190,8,93),(185,8,81)],2,'steel')
-    link([(180,-14,82),(186,-15,66),(196,-10,57),(206,5,51)],3)
-    # Returned lead and strain reliefs on the lower rear edge.
-    link([(219,49,-62),(230,56,-66),(232,58,-78),(230,55,-92),
-          (226,48,-103),(222,38,-109),(218,29,-107),(214,23,-98)],2.7)
-    link([(215,46,-61),(226,54,-65)],5)
-    link([(211,21,-93),(216,26,-103)],5)
+    link([(180,-14,82),(186,-15,66),(196,-10,57),(205,3,51),(211,4,45)],3)
+    # Route the return lead from the door to a socket on the rear lobe.
+    link([(240,25,11),(240,35,7),(240,46,-4),(240,51,-19),
+          (240,52,-40),(240,51,-58),(239,47,-70),(237,41,-74)],2.7)
+    link([(239,24,11),(240,34,8)],4)
+    link([(237,41,-76),(236,41,-66),(236,41,-40),(237,41,-33)],
+         [5,8,8,5],'rubber',12)
+    stud(229,41,-56,9,10,'rubber')
     if s==1:
         stud(207,-40,-78,16,24,'umber')
         stud(229,-40,-78,14,9,'rubber')
@@ -254,7 +278,7 @@ One UV set per mesh, identity object transforms. Zero UV overlaps across the atl
 
 (root/'README.md').write_text("""# Quillmere Comline IV
 
-A bare-head R15 headset with closed coyote shells (#8a6a3c), darker mounting rims (#6a5030) and soft dark cushion rings. Each cup measures about 0.66 x 0.48 x 0.24 studs including its seal, excluding the raised Quillmere battery door. Black wire yokes connect the padded band to capped side pivots. A short cable returns to each lower rear edge. The left boom carries a paired foam windscreen.
+A bare-head R15 headset with inverted U-shaped coyote shells (#8a6a3c), solid recessed bodies and mounting rims (#6a5030) and soft dark cushion rings. Each cup measures about 0.66 x 0.48 x 0.23 studs including its seal, excluding the raised Quillmere battery door. Black wire yokes connect the padded band to capped side pivots. A short cable runs from each control housing to the rear lobe. The left boom carries a paired foam windscreen.
 
 Attach all seven meshes together at the Head origin using rig.json. The FBX stores the neutral figure in studs, with the head centre 1.4 studs above the torso origin. The rig uses metres relative to Head. All meshes share the four 1024 x 1024 maps listed in pbr.json.
 
