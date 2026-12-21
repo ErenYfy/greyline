@@ -1,0 +1,1 @@
+Hollowmere Needle (ranger green) is the #55593f colourway of `pack_hollowmere_needle`, with the same mesh, UVs and rig. The shade represents the Military Green option in the ranger green/olive family, with dark green webbing and hardware and tonal Hollowmere embroidery.
