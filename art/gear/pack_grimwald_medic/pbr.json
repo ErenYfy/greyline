@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/pack_grimwald_medic_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_medic_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_medic_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_medic_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/pack_grimwald_medic_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_medic_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_medic_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_medic_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/pack_grimwald_medic_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_medic_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_medic_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_medic_Metalness.png"
+  },
+  "UpperTorso_Buckles": {
+    "BaseColor": "textures_pbr/pack_grimwald_medic_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_medic_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_medic_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_medic_Metalness.png"
+  }
+}
