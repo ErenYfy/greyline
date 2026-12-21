@@ -1,0 +1,44 @@
+{
+  "UpperTorso_Shell": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  },
+  "UpperTorso_Acetal": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  },
+  "UpperTorso_Cord": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  },
+  "UpperTorso_Metal": {
+    "BaseColor": "textures_pbr/pack_grimwald_patrol3_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_patrol3_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_patrol3_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_patrol3_Metalness.png"
+  }
+}
