@@ -1,0 +1,38 @@
+{
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_Metalness.png"
+  },
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_Metalness.png"
+  },
+  "UpperTorso_Magazine": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_Metalness.png"
+  },
+  "UpperTorso_Polymer": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_Metalness.png"
+  }
+}
