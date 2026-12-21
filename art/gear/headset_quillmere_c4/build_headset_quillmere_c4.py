@@ -1,4 +1,4 @@
-"""Quillmere Comline IV. Run with Blender 5.3 -b -P this_file. Local dimensions in mm."""
+"""Quillmere Comline IV. Run in background mode with -P this_file. Local dimensions in mm."""
 import bpy,bmesh,numpy as np,json,sys
 from pathlib import Path
 from math import sin,cos,pi
@@ -69,47 +69,29 @@ for s in [-1,1]:
         hose(g,[(s*x,y,z) for x,y,z in path],r,m,N)
     def stud(x,y,z,r,h,m):
         link([(x,y,z),(x+h-1,y,z),(x+h,y,z)],[r,r,r-1],m,12)
-    # Concentric oval sections. The cushion returns on its inner wall.
-    def oval(g,profile,m,loop=False):
-        rows=[[(s*x,w*cos(t)-.07*h*sin(t),-34+h*sin(t))
-               for t in np.arange(32)*pi/16] for x,w,h in profile]
-        sweep(g,rows+[rows[0]] if loop else rows,m,loop=loop)
-    oval('Seals',[(169.5,56,81),(171,61,86),(175,65,90),(184,66,91),
-                  (190,63,88),(192,57,82),(191,42,66),(186,38,62),
-                  (176,38,62),(171,42,66),(169.5,47,71)],'seal',True)
-    oval('Cups',[(188,60,85),(190,66,91),(194,67,92),(197,65,90)],'umber')
-    # Original horseshoe profile, including the forward rake and lower lobe drop.
-    def cup_point(x,y,z):
-        return (s*x,y+.105*(-z-40),z-min(26,(56-z)*.175))
-
-    # A closed backing spans the throat. Its face sits inside the shell depth
-    # and its rounded lower corners follow the two feet.
-    body=[]
-    for x,inset in [(194,5),(199,1),(211,1),(216,5)]:
-        outline=[((66-inset)*cos(t),-15+(66-inset)*sin(t))
-                 for t in np.linspace(0,pi,17)]
-        for sign,start in [(-1,pi),(1,1.5*pi)]:
-            outline.extend((sign*40+(26-inset)*cos(t),-73+(26-inset)*sin(t))
-                           for t in np.linspace(start,start+pi/2,6))
-        body.append([cup_point(x,y,z) for y,z in outline])
-    sweep('Cups',body,'umber')
-
-    track=[(-42,-99,pi,.64),(-42,-96,pi,.89),(-42,-89,pi,1),(-42,-49,pi,1),(-42,-15,pi,1)]
-    track+=[(42*cos(t),-15+42*sin(t),t,1) for t in np.linspace(pi,0,13)[1:]]
-    track+=[(42,-49,0,1),(42,-89,0,1),(42,-96,0,.89),(42,-99,0,.64)]
-    shell=[]
-    for y,z,t,f in track:
-        shell.append([cup_point(216+a*f,y+b*f*cos(t),z+b*f*sin(t))
-                      for a,b in rounded(17,25,8,3)])
-    sweep('Cups',shell,'coyote')
+    # Three matching open layers follow the same rounded shoulders.
+    track=[(-48,-124,pi,.64),(-48,-121,pi,.89),(-48,-114,pi,1),(-48,-12,pi,1)]
+    track+=[(-19+29*cos(t),-12+37*sin(t),t,1) for t in np.linspace(pi,pi/2,6)[1:]]
+    track+=[(-y,z,pi-t,f) for y,z,t,f in reversed(track)]
+    def horseshoe(group,x,depth,width,r,m,N):
+        rows=[]
+        for y,z,t,f in track:
+            rows.append([(s*(x+a*f),y-.08*(z+40)+b*f*cos(t),z+b*f*sin(t))
+                         for a,b in rounded(depth,width,r,N)])
+        sweep(group,rows,m)
+    horseshoe('Seals',180,10.5,20,7,'seal',3)
+    horseshoe('Cups',192,4,19,3,'umber',2)
+    horseshoe('Cups',212,19,19,5,'coyote',3)
 
     # Recess the saddle into the arch, with the door overlapping its lip.
     def cover(x,y,z,w,h,d,m):
         sweep('Controls',[[(s*(x+i),y+a,z+b) for a,b in rounded(w-j,h-j,6-j,4)]
                            for i,j in [(0,2),(2,0),(d-2,0),(d,2)]],m,True,m=='door')
-    cover(213,-7,16,42,17,25,'umber')
-    cover(236,-7,16,39,14,9,'door')
+    cover(213,-5,24,43,17,23,'coyote')
+    cover(235,-5,24,40,14,7,'door')
     for j in [-1,1]:
+        link([(241,-5+j*32,24),(244,-5+j*32,24),(245,-5+j*32,24)],
+             [5,5,4],'rubber',10,'Controls')
         link([(180,j*13,87),(186,j*19,78),(198,j*48,65),
               (203,j*57,59),(207,j*63,48),(211,j*69,12)],2.1,'steel')
         link([(209,j*66,32),(210,j*67,28),(215,j*70,-4),
@@ -121,14 +103,16 @@ for s in [-1,1]:
     link([(180,0,85),(185,0,74)],8,'rubber',12)
     link([(185,-8,81),(190,-8,93),(191,-6,98),(191,0,100),
           (191,6,98),(190,8,93),(185,8,81)],2,'steel')
-    link([(180,-14,82),(186,-15,66),(196,-10,57),(205,3,51),(211,4,45)],3)
-    # Route the return lead from the door to a socket on the rear lobe.
-    link([(240,25,11),(240,35,7),(240,46,-4),(240,51,-19),
-          (240,52,-40),(240,51,-58),(239,47,-70),(237,41,-74)],2.7)
-    link([(239,24,11),(240,34,8)],4)
-    link([(237,41,-76),(236,41,-66),(236,41,-40),(237,41,-33)],
-         [5,8,8,5],'rubber',12)
-    stud(229,41,-56,9,10,'rubber')
+    link([(180,-14,82),(186,-15,66),(196,-10,57),(205,3,51),(211,4,40)],3)
+    # The lead drapes beside the rear leg, leaving the ear clear.
+    link([(238,31,15),(239,43,9),(241,52,-4),(242,58,-26),
+          (242,61,-55),(241,60,-82),(238,54,-101),(238,46,-111)],1.9)
+    link([(234,30,16),(235,38,12),(236,43,9)],[4,4,3])
+    link([(238,51,-105),(238,45,-113),(238,41,-118),(238,38,-121)],
+         [3,4,7,5],'rubber',10)
+    link([(238,41,-118),(237,35,-118),(236,29,-118)],[6,6,4],'rubber',10)
+    link([(236,32,-118),(236,30,-118),(235,27,-118),(235,25,-118),(234,22,-118)],
+         [7,7,5,6,4],'foam',10)
     if s==1:
         stud(207,-40,-78,16,24,'umber')
         stud(229,-40,-78,14,9,'rubber')
@@ -160,7 +144,7 @@ print('density',scale,flush=True)
 rng=np.random.default_rng(42)
 pixels=np.zeros((1024,1024,8))
 pixels[:,:,3:]=[128,128,255,170,0]
-colors=dict(wrap='222226',binding='232326',rubber='25252a',steel='29292c',seal='30282a',umber='6a5030',coyote='8a6a3c',door='323135',logo='323135',brass='b29259',flex='29282a',foam='302b2d')
+colors=dict(wrap='222226',binding='232326',rubber='25252a',steel='29292c',seal='555457',umber='6a5030',coyote='8a6a3c',door='323135',logo='323135',brass='b29259',flex='29282a',foam='302b2d')
 occupied=np.zeros((1024,1024),bool)
 for i,(x,y,W,H,rot) in boxes.items():
     region=occupied[y:y+H,x:x+W]
@@ -168,15 +152,15 @@ for i,(x,y,W,H,rot) in boxes.items():
     region[:]=True
     w,h,m=tiles[i]
     grain=rng.normal(size=(H,W))
-    amp=dict(foam=15,wrap=6,seal=3,steel=1).get(m,2)
+    amp=dict(foam=15,wrap=8,seal=12,steel=1).get(m,2)
     height=grain*amp
     rgb=np.array(list(bytes.fromhex(colors[m])))+height[:,:,None]*.64
-    rough=dict(foam=235,wrap=164,steel=99,seal=132,brass=112).get(m,174)+height
+    rough=dict(foam=235,wrap=164,steel=99,seal=224,brass=112).get(m,174)+height
     metal=215 if m in ('brass','steel') else 0
     if m=='logo':
         letters=np.array([[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,255,255,255,255,255,191,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,191,255,255,255,255,255,255,255,255,72,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,191,255,255,255,255,255,255,255,255,255,255,72,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,116,255,255,116,0,116,255,255,116,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,72,255,255,255,156,0,0,0,0,255,255,255,191,0,0,116,255,255,116,0,0,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,255,255,255,191,0,72,255,255,255,116,0,0,0,0,0,156,255,255,255,191,0,0,0,0,156,255,255,116,255,255,255,0,0,156,255,255,255,191,0,0,0,0,0,0,0],[0,0,0,0,156,255,255,156,0,0,0,0,0,0,224,255,255,0,0,116,255,255,116,0,0,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,255,255,255,255,255,224,255,255,255,255,255,116,0,0,0,224,255,255,255,255,255,255,0,0,0,156,255,255,255,255,255,191,0,224,255,255,255,255,255,255,0,0,0,0,0,0],[0,0,0,0,224,255,255,0,0,0,0,0,0,0,156,255,255,72,0,116,255,255,116,0,0,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,191,0,0,255,255,255,191,0,72,255,255,191,0,0,156,255,255,72,0,0,255,255,156,0,0,156,255,255,224,0,0,0,156,255,255,72,0,0,255,255,156,0,0,0,0,0],[0,0,0,0,224,255,224,0,0,0,0,0,0,0,116,255,255,116,0,116,255,255,116,0,0,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,72,0,0,224,255,255,72,0,0,224,255,224,0,0,224,255,191,0,0,0,156,255,224,0,0,156,255,255,156,0,0,0,224,255,191,0,0,0,156,255,224,0,0,0,0,0],[0,0,0,0,224,255,224,0,0,0,0,0,0,0,116,255,255,116,0,116,255,255,116,0,0,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,255,0,0,0,224,255,224,0,0,255,255,255,255,255,255,255,255,255,0,0,156,255,255,116,0,0,0,255,255,255,255,255,255,255,255,255,0,0,0,0,0],[0,0,0,0,224,255,255,0,0,0,116,224,0,0,191,255,255,72,0,116,255,255,116,0,0,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,224,0,0,0,224,255,224,0,0,255,255,255,255,255,255,255,255,255,72,0,156,255,255,72,0,0,0,255,255,255,255,255,255,255,255,255,72,0,0,0,0],[0,0,0,0,156,255,255,156,0,0,191,255,255,224,255,255,255,0,0,116,255,255,116,0,0,72,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,224,0,0,0,224,255,224,0,0,255,255,191,0,0,0,0,0,0,0,0,156,255,255,72,0,0,0,255,255,191,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,72,255,255,255,156,0,0,191,255,255,255,255,191,0,0,116,255,255,116,0,0,72,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,224,0,0,0,224,255,224,0,0,224,255,224,0,0,0,0,0,0,0,0,156,255,255,72,0,0,0,224,255,224,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,191,255,255,255,255,255,255,255,255,255,255,0,0,0,72,255,255,191,0,0,224,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,224,0,0,0,224,255,224,0,0,156,255,255,156,0,0,255,255,224,0,0,156,255,255,72,0,0,0,156,255,255,156,0,0,255,255,224,0,0,0,0,0],[0,0,0,0,0,0,191,255,255,255,255,255,255,255,255,255,191,0,0,0,224,255,255,255,255,255,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,224,0,0,0,224,255,224,0,0,0,224,255,255,255,255,255,255,72,0,0,156,255,255,72,0,0,0,0,224,255,255,255,255,255,255,72,0,0,0,0,0],[0,0,0,0,0,0,0,0,255,255,255,255,255,156,255,255,255,156,0,0,0,255,255,255,255,0,255,255,191,0,0,116,255,255,116,0,116,255,255,116,0,116,255,255,116,0,191,255,255,0,0,0,191,255,224,0,0,0,224,255,224,0,0,0,0,191,255,255,255,255,0,0,0,0,156,255,255,72,0,0,0,0,0,191,255,255,255,255,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,156,255,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]])
         j,k=np.indices((H,W))
-        a=((k-3)/scale/w-.5)*1.45+.5
+        a=((k-3)/scale/w-.5)*1.65+.5
         b=.5-((j-3)/scale/h-.5)*2.65
         mask=letters[(b*letters.shape[0]).astype(int).clip(0,letters.shape[0]-1),(a*letters.shape[1]).astype(int).clip(0,letters.shape[1]-1)]/255
         height-=mask*54
@@ -211,7 +195,7 @@ for name,sl,port in [('BaseColor',slice(3),'Base Color'),('Normal',slice(3,6),'N
         out=normal.outputs[0]
     wire(out,shader.inputs[port])
 obs=[]
-rig=dict(item=key,units='m',studM=.28,axes='roblox: +X character right, +Y up, +Z back (front -Z)',bodyCentres={'Head':[0,.392,0]},meshes={})
+rig=dict(item=key,units='m',studM=.28,axes='+X character right, +Y up, +Z back (front -Z)',bodyCentres={'Head':[0,.392,0]},meshes={})
 allpts=[]
 gaps=[]
 for name,(vs,fs) in groups.items():
@@ -254,9 +238,39 @@ for name,(vs,fs) in groups.items():
         gap=np.maximum(gap,np.maximum(proj.min(1),-proj.max(1))-96*abs(normal).sum(1)-72)
     gaps.append(gap.min())
     print(name,len(t),gap.min(),t[gap.argmin()],flush=True)
+# Check contact across separate solids, including the leads and ear tips.
+from mathutils.bvhtree import BVHTree
+parts=[]
+for ob in obs:
+    bm=bmesh.new()
+    bm.from_mesh(ob.data)
+    for vertex in bm.verts:
+        if vertex.tag:continue
+        stack=[vertex]
+        faces=set()
+        while stack:
+            v=stack.pop()
+            if v.tag:continue
+            v.tag=True
+            faces.update(v.link_faces)
+            stack.extend(edge.other_vert(v) for edge in v.link_edges)
+        parts.append(BVHTree.FromPolygons([v.co for v in bm.verts],
+                     [[v.index for v in face.verts] for face in faces],all_triangles=True))
+    bm.free()
+seen={0}
+pending=[0]
+while pending:
+    i=pending.pop()
+    for j in range(len(parts)):
+        if j not in seen and parts[i].overlap(parts[j]):
+            seen.add(j)
+            pending.append(j)
+print('connected',len(seen),len(parts),set(range(len(parts)))-seen,flush=True)
+assert len(seen)==len(parts)
 total=sum(v['tris'] for v in rig['meshes'].values())
 print('TOTAL',total,flush=True)
 assert total<10000 and min(gaps)>0
+assert np.allclose(np.ptp(allpts,0),[490,319.365,282.776],atol=.001)
 for f,data in [('rig',rig),('pbr',{o.name:maps for o in obs})]:
     (root/(f+'.json')).write_text(json.dumps(data,indent=2))
 bpy.ops.export_scene.fbx(filepath=str(root/(key+'.fbx')),object_types={'MESH'},apply_unit_scale=False,global_scale=.01/.28,bake_space_transform=True,axis_forward='-Z',axis_up='Y',use_triangles=True,bake_anim=False,path_mode='RELATIVE')
@@ -273,16 +287,16 @@ Supporting planes tested against every triangle on the 336 mm rounded head with 
 |---|---:|
 """+''.join(f"| {k} | {v['tris']} |\n" for k,v in rig['meshes'].items())+f"""| Total | {total} |
 
-One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid with closed seams or separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
+All {len(parts)} solids connect through surface intersections. One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid with closed seams or separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
 """)
 
 (root/'README.md').write_text("""# Quillmere Comline IV
 
-A bare-head R15 headset with inverted U-shaped coyote shells (#8a6a3c), solid recessed bodies and mounting rims (#6a5030) and soft dark cushion rings. Each cup measures about 0.66 x 0.48 x 0.23 studs including its seal, excluding the raised Quillmere battery door. Black wire yokes connect the padded band to capped side pivots. A short cable runs from each control housing to the rear lobe. The left boom carries a paired foam windscreen.
+A bare-head R15 headset with open coyote horseshoe frames (#8a6a3c) and matching grey felt liners. Thin wire bails connect the padded black band to capped side pivots. Each upper bridge carries a charcoal two-button housing with the Quillmere wordmark. A short lead suspends an in-ear plug beside each rear leg. The flexible left boom carries a paired foam windscreen.
 
 Attach all seven meshes together at the Head origin using rig.json. The FBX stores the neutral figure in studs, with the head centre 1.4 studs above the torso origin. The rig uses metres relative to Head. All meshes share the four 1024 x 1024 maps listed in pbr.json.
 
-Run Blender 5.3 in background mode with `-P build_headset_quillmere_c4.py` to rebuild the FBX, maps, metadata, documentation and five studio views. The mannequin appears only in the worn renders. Use previews/preview_left.png to inspect the microphone side.
+Run in background mode with `-P build_headset_quillmere_c4.py` to rebuild the FBX, maps, metadata, documentation and five studio views. The mannequin appears only in the worn renders. Use previews/preview_left.png to inspect the microphone side.
 """)
 
 def mannequin():
@@ -347,4 +361,4 @@ def previews(root,obs,center,scale,detail,size=800):
         sc.render.filepath=str(root/'previews'/f'preview_{view}.png')
         bpy.ops.render.render(write_still=True)
 
-if "--no-previews" not in sys.argv:previews(root,obs,(0,0,.396),.517,((0,-.021,.425),.515,(1,-.85,.54)))
+if "--no-previews" not in sys.argv:previews(root,obs,(0,0,.396),.517,((.208,-.008,.36),.275,(1,-.34,.18)))

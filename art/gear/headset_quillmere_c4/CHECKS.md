@@ -14,12 +14,12 @@ Supporting planes tested against every triangle on the 336 mm rounded head with 
 | Mesh | Triangles |
 |---|---:|
 | Head_Band | 1332 |
-| Head_Seals | 1408 |
-| Head_Cups | 1960 |
-| Head_Controls | 496 |
-| Head_Frame | 3012 |
+| Head_Seals | 856 |
+| Head_Cups | 1424 |
+| Head_Controls | 720 |
+| Head_Frame | 3180 |
 | Head_Boom | 320 |
 | Head_Foam | 552 |
-| Total | 9080 |
+| Total | 8384 |
 
-One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid with closed seams or separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
+All 65 solids connect through surface intersections. One UV set per mesh, identity object transforms. Zero UV overlaps across the atlas. Each sweep uses a monotonic grid with closed seams or separate convex caps in disjoint padded rectangles checked during packing. Four shared 1024 x 1024 maps.
