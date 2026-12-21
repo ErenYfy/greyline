@@ -1,0 +1,1 @@
+Hollowmere Slick Carrier (tan) is the solid tan colourway of carrier_hollowmere_slick, with the same mesh, UVs and rig. The #a8946c shell is paired with darker coyote webbing (#978059) and hardware (#8a6c46).
