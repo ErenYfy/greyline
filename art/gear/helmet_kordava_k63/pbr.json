@@ -1,0 +1,44 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  },
+  "Head_Trim": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  },
+  "Head_Pivots": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  },
+  "Head_Fasteners": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  },
+  "Head_Buckles": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  },
+  "Head_Cup": {
+    "BaseColor": "textures_pbr/helmet_kordava_k63_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_kordava_k63_Metalness.png",
+    "Normal": "textures_pbr/helmet_kordava_k63_Normal.png",
+    "Roughness": "textures_pbr/helmet_kordava_k63_Roughness.png"
+  }
+}
