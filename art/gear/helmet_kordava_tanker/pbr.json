@@ -1,0 +1,50 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Binding": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Padding": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Webbing": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Pockets": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Hardware": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Thread": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  },
+  "Head_Rubber": {
+    "BaseColor": "textures_pbr/helmet_kordava_tanker_BaseColor.png",
+    "Normal": "textures_pbr/helmet_kordava_tanker_Normal.png",
+    "Metalness": "textures_pbr/helmet_kordava_tanker_Metalness.png",
+    "Roughness": "textures_pbr/helmet_kordava_tanker_Roughness.png"
+  }
+}
