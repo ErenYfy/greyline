@@ -1,0 +1,50 @@
+{
+  "UpperTorso_Shell": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Zip": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Hardware": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Buckles": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Harness": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  },
+  "UpperTorso_Stretch": {
+    "BaseColor": "textures_pbr/pack_hollowmere_needle_bk_BaseColor.png",
+    "Normal": "textures_pbr/pack_hollowmere_needle_bk_Normal.png",
+    "Roughness": "textures_pbr/pack_hollowmere_needle_bk_Roughness.png",
+    "Metalness": "textures_pbr/pack_hollowmere_needle_bk_Metalness.png"
+  }
+}

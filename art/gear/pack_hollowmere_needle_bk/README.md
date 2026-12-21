@@ -1,0 +1,1 @@
+Hollowmere Needle (black) is the black colourway of `pack_hollowmere_needle`. It keeps the same mesh, UVs and rig, with a #26282c shell, slightly lighter black webbing and hardware, and tonal grey Hollowmere embroidery.
