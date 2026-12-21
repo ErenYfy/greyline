@@ -1,0 +1,38 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_calder_cb_BaseColor.png",
+    "Normal": "textures_pbr/helmet_calder_cb_Normal.png",
+    "Roughness": "textures_pbr/helmet_calder_cb_Roughness.png",
+    "Metalness": "textures_pbr/helmet_calder_cb_Metalness.png"
+  },
+  "Head_Trim": {
+    "BaseColor": "textures_pbr/helmet_calder_cb_BaseColor.png",
+    "Normal": "textures_pbr/helmet_calder_cb_Normal.png",
+    "Roughness": "textures_pbr/helmet_calder_cb_Roughness.png",
+    "Metalness": "textures_pbr/helmet_calder_cb_Metalness.png"
+  },
+  "Head_Panels": {
+    "BaseColor": "textures_pbr/helmet_calder_cb_BaseColor.png",
+    "Normal": "textures_pbr/helmet_calder_cb_Normal.png",
+    "Roughness": "textures_pbr/helmet_calder_cb_Roughness.png",
+    "Metalness": "textures_pbr/helmet_calder_cb_Metalness.png"
+  },
+  "Head_Rails": {
+    "BaseColor": "textures_pbr/helmet_calder_cb_BaseColor.png",
+    "Normal": "textures_pbr/helmet_calder_cb_Normal.png",
+    "Roughness": "textures_pbr/helmet_calder_cb_Roughness.png",
+    "Metalness": "textures_pbr/helmet_calder_cb_Metalness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_calder_cb_BaseColor.png",
+    "Normal": "textures_pbr/helmet_calder_cb_Normal.png",
+    "Roughness": "textures_pbr/helmet_calder_cb_Roughness.png",
+    "Metalness": "textures_pbr/helmet_calder_cb_Metalness.png"
+  },
+  "Head_Shroud": {
+    "BaseColor": "textures_pbr/helmet_calder_cb_BaseColor.png",
+    "Normal": "textures_pbr/helmet_calder_cb_Normal.png",
+    "Roughness": "textures_pbr/helmet_calder_cb_Roughness.png",
+    "Metalness": "textures_pbr/helmet_calder_cb_Metalness.png"
+  }
+}
