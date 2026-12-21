@@ -32,6 +32,7 @@ GearParts.HELMET_SLOTS = table.freeze({
 	"PatchFront",
 	"PatchSide",
 	"Cover",
+	"Visor",
 })
 
 -- Slot profiles by helmet structure, most to least. Order follows
@@ -39,7 +40,19 @@ GearParts.HELMET_SLOTS = table.freeze({
 
 -- High-cut shells with side rails and a shroud mount: everything. The ears
 -- are open, so rail ear pro fits.
-GearParts.RAIL_HIGHCUT = GearParts.HELMET_SLOTS
+GearParts.RAIL_HIGHCUT = table.freeze({
+	"Shroud",
+	"NVG",
+	"LightLeft",
+	"LightRight",
+	"Strobe",
+	"Counterweight",
+	"EarPro",
+	"Goggles",
+	"PatchFront",
+	"PatchSide",
+	"Cover",
+})
 -- Mid-cut and non-rail ballistic shells: a shroud and NVG, goggles on the
 -- brim, a cover and patches. No rails (no lights, strobe pad or rail ear
 -- pro) and the shell covers the ears.
@@ -50,6 +63,9 @@ GearParts.FULLCUT = table.freeze({ "Goggles", "Cover" })
 -- Shells with a fixed or flip-up visor / faceplate: the face piece takes the
 -- front, so only a side patch and a cover.
 GearParts.VISOR = table.freeze({ "PatchSide", "Cover" })
+-- The Lynx: full cut with a pivot stub on each temple for its own armoured
+-- visor (hp_lynx_visor).
+GearParts.LYNX = table.freeze({ "Goggles", "Cover", "Visor" })
 -- Riot helmets: a side patch only.
 GearParts.RIOT = table.freeze({ "PatchSide" })
 
@@ -84,7 +100,7 @@ GearParts.SHELLS = table.freeze({
 	-- No mount: deep kevlar and steel/titanium full cuts.
 	helmet_eldmark_lw = GearParts.FULLCUT,
 	helmet_kordava_k28 = GearParts.FULLCUT,
-	helmet_kordava_lynx = GearParts.FULLCUT,
+	helmet_kordava_lynx = GearParts.LYNX,
 } :: { [string]: { string } })
 
 local function part(
@@ -119,6 +135,18 @@ GearParts.LIST = table.freeze({
 	part("hp_goggles_clear", "goggles", { "Goggles" }),
 	part("hp_patch_flag_tn", "patch", { "PatchFront", "PatchSide" }),
 	part("hp_cover_multicam", "cover", { "Cover" }),
+	-- 2026-12-21 art batch. The NVGs carry their own flip mount but still
+	-- hang on a shroud; the lights are modelled for the left rail.
+	part("hp_quad18_nvg", "nvg", { "NVG" }, { requires = { "Shroud" }, toggle = true, frontLoad = 0.9 }),
+	part("hp_nvg_d31", "nvg", { "NVG" }, { requires = { "Shroud" }, toggle = true, frontLoad = 0.55 }),
+	part("hp_nvg_b7", "nvg", { "NVG" }, { requires = { "Shroud" }, toggle = true, frontLoad = 0.6 }),
+	part("hp_nvg_m14", "nvg", { "NVG" }, { requires = { "Shroud" }, toggle = true, frontLoad = 0.35 }),
+	part("hp_light_k1", "light", { "LightLeft" }, { toggle = true, frontLoad = 0.08 }),
+	part("hp_light_surge", "light", { "LightLeft" }, { toggle = true, frontLoad = 0.1 }),
+	part("hp_light_duo", "light", { "LightLeft" }, { toggle = true, frontLoad = 0.06 }),
+	part("hp_cover_caiman", "cover", { "Cover" }),
+	-- The Lynx's armoured visor: up on the dome, or down over the face.
+	part("hp_lynx_visor", "visor", { "Visor" }, { toggle = true, frontLoad = 0.5 }),
 } :: { GearPartDef })
 
 -- Parts cut as items (Eren): no longer sold, looted or worn by AI. The NVG

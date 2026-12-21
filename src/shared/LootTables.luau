@@ -75,6 +75,13 @@ local tables: { [string]: Table } = {
 			{ id = "face_balaclava_bk", weight = 1 },
 			{ id = "face_shemagh_sd", weight = 1 },
 			{ id = "face_skimask", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "face_hollowmere_kv_open", weight = 1 },
+			{ id = "face_hollowmere_bala", weight = 1 },
+			{ id = "face_hollowmere_ski", weight = 1 },
+			{ id = "hat_ballcap", weight = 1 },
+			{ id = "eyes_ostrin_roamer", weight = 1 },
+			{ id = "eyes_ostrin_navigator", weight = 1 },
 			{ id = "face_gaiter", weight = 1 },
 			{ id = "eyes_clearline", weight = 1 },
 			{ id = "eyes_rimline", weight = 1 },
@@ -633,14 +640,36 @@ local tables: { [string]: Table } = {
 			{ id = "rig_packmule", weight = 1 },
 			{ id = "carrier_lpv2", weight = 1 },
 			{ id = "carrier_lowline4", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "carrier_hollowmere_slick", weight = 1 },
+			{ id = "carrier_strake_ranger", weight = 1 },
+			{ id = "carrier_strake_lv", weight = 1 },
+			{ id = "armor_grimwald_ot2", weight = 1 },
+			{ id = "rig_hollowmere_micro", weight = 1 },
+			{ id = "rig_strake_ak5", weight = 1 },
+			{ id = "rig_hollowmere_mk3", weight = 1 },
 			-- Modular gear: security kit (a shroud, a light, a mono NVG).
 			{ id = "hp_shroud_tn", weight = 1 },
 			{ id = "hp_light_search_bk", weight = 1 },
 			{ id = "hp_nvg_mono_od", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "hp_nvg_m14", weight = 1 },
+			{ id = "hp_light_k1", weight = 1 },
+			{ id = "hp_light_surge", weight = 1 },
+			{ id = "hp_light_duo", weight = 1 },
+			{ id = "hp_cover_caiman", weight = 1 },
 			-- Worn kit: security-grade eyes and ears, the steel mask.
 			{ id = "eyes_amberline", weight = 1 },
 			{ id = "eyes_dustguard", weight = 1 },
 			{ id = "headset_relay", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "headset_quillmere_c3", weight = 1 },
+			{ id = "headset_strake_g1_mic", weight = 1 },
+			{ id = "eyes_ostrin_diffract", weight = 1 },
+			{ id = "eyes_ostrin_jshield", weight = 1 },
+			{ id = "eyes_lumivane_crossline", weight = 1 },
+			{ id = "eyes_lumivane_gk50", weight = 1 },
+			{ id = "eyes_ostrin_lowline", weight = 1 },
 			{ id = "face_visage", weight = 1 },
 			-- Colourways and backpacks: security colours (class 3-4).
 			{ id = "armor_gatekeeper_bk", weight = 1 },
@@ -880,13 +909,27 @@ local tables: { [string]: Table } = {
 			{ id = "carrier_trench5", weight = 1 },
 			{ id = "carrier_breacher", weight = 1 },
 			{ id = "carrier_hold6", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "carrier_grimwald_jump", weight = 1 },
+			{ id = "carrier_hollowmere_lasercut", weight = 1 },
+			{ id = "carrier_grimwald_assaulter", weight = 1 },
+			{ id = "armor_grimwald_iv", weight = 1 },
+			{ id = "armor_grimwald_k45", weight = 1 },
 			-- Modular gear: the Yard's night kit (quad and dual tubes, comms ear pro).
 			{ id = "hp_nvg_quad_bk", weight = 1 },
 			{ id = "hp_nvg_dual_bk", weight = 1 },
 			{ id = "hp_earpro_comms_bk", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "hp_quad18_nvg", weight = 1 },
+			{ id = "hp_nvg_d31", weight = 1 },
+			{ id = "hp_nvg_b7", weight = 1 },
+			{ id = "hp_lynx_visor", weight = 1 },
 			-- Worn kit: the best comms, the ballistic mask, the axe.
 			{ id = "headset_sentinel", weight = 1 },
 			{ id = "headset_ridgeline", weight = 1 },
+			-- 2026-12-21 art batch.
+			{ id = "headset_quillmere_c5", weight = 1 },
+			{ id = "headset_tolvane_bastion", weight = 1 },
 			{ id = "face_fm3", weight = 1 },
 			{ id = "face_visage", weight = 1 },
 			{ id = "melee_breach2", weight = 1 },

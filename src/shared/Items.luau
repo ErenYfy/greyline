@@ -6,6 +6,7 @@ local ItemVariants = require("./ItemVariants")
 local ItemsArsenal = require("./ItemsArsenal")
 local ItemsBatch3 = require("./ItemsBatch3")
 local ItemsGear = require("./ItemsGear")
+local ItemsGearArt = require("./ItemsGearArt")
 local ItemsGearMods = require("./ItemsGearMods")
 local Types = require("./Types")
 
@@ -3490,6 +3491,10 @@ for _, def in ItemsBatch3 do
 end
 -- Headsets, face covers, eyewear, armbands and melee live in ItemsGear.luau.
 for _, def in ItemsGear do
+	table.insert(defs, def)
+end
+-- The 2026-12-21 wearables art batch lives in ItemsGearArt.luau.
+for _, def in ItemsGearArt do
 	table.insert(defs, def)
 end
 -- Helmet parts live in ItemsGearMods.luau.

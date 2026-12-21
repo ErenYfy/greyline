@@ -39,6 +39,7 @@ Positions are the slot's default mount point relative to the centre of the R15 p
 | `PatchFront` | Head | (0, 0.36, −0.678) | 0.3 × 0.2 × 0.04 |
 | `PatchSide` | Head | (−0.66, 0.36, 0.06) | 0.04 × 0.2 × 0.3 |
 | `Cover` | Head | (0, 0.48, 0) | 1.5 × 0.7 × 1.5 |
+| `Visor` | Head | (0, 0.51, −0.63) | 1.7 × 1.0 × 1.0 |
 
 ## 3. Attachments each helmet needs (by structure)
 
@@ -57,13 +58,14 @@ Not every helmet takes every part (Eren: "it depends on the structure of the hel
 | helmet_varrow_hc, helmet_eldmark_ridgeback, helmet_varrow_sf, helmet_wrenfold_caiman, helmet_calder_railback, helmet_varrow_mt, helmet_eldmark_lb, helmet_varrow_hc_carbon (2026-12-20 batch) | rail high-cut (ears open, side rails, shroud) | `Shroud` `NVG` `LightLeft` `LightRight` `Strobe` `Counterweight` `EarPro` `Goggles` `PatchFront` `PatchSide` `Cover` |
 | helmet_wrenfold_caiman_bump (2026-12-20 batch) | vented bump shell with side rails and shroud | `Shroud` `NVG` `LightLeft` `LightRight` `Strobe` `Counterweight` `EarPro` `Goggles` `PatchFront` `PatchSide` `Cover` |
 | helmet_ashby_cs, helmet_kordava_k47, helmet_clearholt_warden (2026-12-20 batch) | full/mid-cut over the ears, NVG bolt or shroud, no rails | `Shroud` `NVG` `Goggles` `PatchFront` `PatchSide` `Cover` |
-| helmet_eldmark_lw, helmet_kordava_k28, helmet_kordava_lynx (2026-12-20 batch) | deep kevlar / steel / titanium full cut, no mount | `Goggles` `Cover` |
+| helmet_eldmark_lw, helmet_kordava_k28 (2026-12-20 batch) | deep kevlar / steel full cut, no mount | `Goggles` `Cover` |
+| helmet_kordava_lynx (2026-12-20 batch) | titanium full cut with temple pivots for its visor | `Goggles` `Cover` `Visor` |
 
 Colour variants (for example `helmet_hc1`, `helmet_bulwark`, `helmet_arc3` of `helmet_ballistic`) share the base model: add the Attachments once, on the base. Caps, beanies, berets, boonies and patrol caps have no slots. Plate carriers, chest rigs, body armour and backpacks have no slots either.
 
 If an earlier run already added more Attachments to a helmet than its row lists, leave them; the game ignores Attachments for slots the helmet doesn't have.
 
-## 4. Helmet parts (15)
+## 4. Helmet parts (24)
 
 - **hp_shroud_bk**: Black Helmet Shroud. Slot `Shroud`. A three-hole NVG shroud plate bolted to the helmet front: anodised black aluminium, two screw heads, the dovetail socket facing forward. Flat, about 0.3 × 0.2 studs.
 - **hp_shroud_tn**: Tan Helmet Shroud. Same shape as hp_shroud_bk in tan (Flat Dark Earth) anodising.
@@ -80,6 +82,18 @@ If an earlier run already added more Attachments to a helmet than its row lists,
 - **hp_goggles_clear**: Clear Helmet Goggles. Slot `Goggles`. Ballistic goggles worn up on the helmet brim: black frame, clear lens, wide elastic strap around the shell.
 - **hp_patch_flag_tn**: Tan Flag Patch. Slots `PatchFront` / `PatchSide`. A small rectangular hook-backed patch, tan with a darker border, no real flag or insignia.
 - **hp_cover_multicam**: Veldt Helmet Cover (the id predates the rename). Slot `Cover`. A fitted fabric cover over the dome with cut-outs for the shroud and rails and a loop field on top; our own Veldt blotch print (tan base, brown and green blotches).
+
+The 2026-12-21 art batch (built by the art queue, art/gear/<id>/ on art/gear3d). These are modelled in head space on a helmet, flip parts in the UP pose, so the game puts them on the head like a shell and turns the moving meshes about the hinge from rig.json (`GearArt.HEAD_PARTS`) instead of using a slot Attachment:
+
+- **hp_quad18_nvg**: Tan Quad-18 NVG. Slot `NVG` (needs a shroud). Four-tube panoramic goggle on its own flip mount.
+- **hp_nvg_d31**: Tan Lumivane D-31 Binocular. Slot `NVG` (needs a shroud). Two-pod binocular on its own flip mount.
+- **hp_nvg_b7**: Black Lumivane B-7 NVG. Slot `NVG` (needs a shroud). Single-objective biocular goggle on its own flip mount.
+- **hp_nvg_m14**: Black Lumivane M-14 Monocular. Slot `NVG` (needs a shroud). Monocular on a J-arm and flip mount.
+- **hp_light_k1**: Tan Lumivane K1 Helmet Light. Slot `LightLeft`. Small round rail light on a ball joint.
+- **hp_light_surge**: Tan Lumivane Surge Helmet Light. Slot `LightLeft`. Flat three-emitter rail light.
+- **hp_light_duo**: Black Lumivane Duo Helmet Light. Slot `LightLeft`. Compact red/white rail light.
+- **hp_cover_caiman**: Veldt Wrenfold Caiman Helmet Cover. Slot `Cover`. Fitted fabric cover modelled on helmet_wrenfold_caiman_bump.
+- **hp_lynx_visor**: Black Lynx Armoured Visor. Slot `Visor` (helmet_kordava_lynx only). Armoured face shield with a glass window on two temple pivots; up on the dome or down over the face.
 
 ## 5. (Retired) Placards and pouches
 

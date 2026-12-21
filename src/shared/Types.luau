@@ -281,6 +281,7 @@ export type GearPartKind =
 	| "goggles"
 	| "patch"
 	| "cover"
+	| "visor"
 
 -- Static definition of a gear part. Item data (size, weight, price) lives in
 -- ItemsGearMods.luau under the same id, category "GearPart".

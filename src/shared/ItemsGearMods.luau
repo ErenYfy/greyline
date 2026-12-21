@@ -111,4 +111,81 @@ return {
 	gearPart("hp_patch_flag_tn", "Cairnfield", "Tan", T.tan, "Flag Patch", "Flag TN", 1, 1, 0.01, 800),
 	-- Our own Veldt camo print (the id predates the rename; ids stay stable).
 	gearPart("hp_cover_multicam", "Wrenfold", "Veldt", T.veldt, "Helmet Cover", "Covr VD", 1, 1, 0.1, 4_500),
+	-- 2026-12-21 art batch (art under the item id, placed in head space:
+	-- GearArt.HEAD_PARTS).
+	gearPart("hp_quad18_nvg", "Lumivane", "Tan", T.tan, "Quad-18 NVG", "Q-18 TN", 2, 1, 0.9, 260_000),
+	gearPart(
+		"hp_nvg_d31",
+		"Lumivane",
+		"Tan",
+		T.tan,
+		"Lumivane D-31 Binocular",
+		"D-31 TN",
+		2,
+		1,
+		0.55,
+		150_000
+	),
+	gearPart("hp_nvg_b7", "Lumivane", "Black", T.black, "Lumivane B-7 NVG", "B-7 BK", 2, 1, 0.6, 95_000),
+	gearPart(
+		"hp_nvg_m14",
+		"Lumivane",
+		"Black",
+		T.black,
+		"Lumivane M-14 Monocular",
+		"M-14 BK",
+		1,
+		1,
+		0.35,
+		78_000
+	),
+	gearPart("hp_light_k1", "Lumivane", "Tan", T.tan, "Lumivane K1 Helmet Light", "K1 TN", 1, 1, 0.08, 7_000),
+	gearPart(
+		"hp_light_surge",
+		"Lumivane",
+		"Tan",
+		T.tan,
+		"Lumivane Surge Helmet Light",
+		"Surge TN",
+		1,
+		1,
+		0.1,
+		9_500
+	),
+	gearPart(
+		"hp_light_duo",
+		"Lumivane",
+		"Black",
+		T.black,
+		"Lumivane Duo Helmet Light",
+		"Duo BK",
+		1,
+		1,
+		0.06,
+		6_000
+	),
+	gearPart(
+		"hp_cover_caiman",
+		"Wrenfold",
+		"Veldt",
+		T.veldt,
+		"Wrenfold Caiman Helmet Cover",
+		"Caimn VD",
+		1,
+		1,
+		0.1,
+		5_500
+	),
+	gearPart(
+		"hp_lynx_visor",
+		"Kordava",
+		"Black",
+		T.black,
+		"Lynx Armoured Visor",
+		"Visor BK",
+		2,
+		2,
+		1.4,
+		38_000
+	),
 } :: { ItemDef }

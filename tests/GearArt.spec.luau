@@ -112,6 +112,51 @@ return {
 		end,
 	},
 	{
+		name = "aliased art: older hats and packs show the 2026-12-21 batch art",
+		run = function()
+			T.eq(GearArt.artIds("pack_patrol")[1], "pack_grimwald_patrol3", "base item")
+			T.eq(#GearArt.artIds("pack_patrol"), 1, "no second id for a base")
+			-- A variant with its own aliased art, then its base's.
+			local vd = GearArt.artIds("pack_medic_vd")
+			T.eq(vd[1], "pack_grimwald_medic", "variant's own art")
+			T.eq(vd[2], "pack_medic", "then the base's")
+			-- A variant of an aliased base borrows the base's aliased art.
+			local cy = GearArt.artIds("pack_patrol_cy")
+			T.eq(cy[1], "pack_patrol_cy")
+			T.eq(cy[2], "pack_grimwald_patrol3")
+			T.eq(GearArt.artOwner("pack_grimwald_patrol3"), "pack_patrol")
+			-- Showing its own (aliased) art is no repaint; a variant borrowing it is.
+			T.eq(GearArt.tint("pack_patrol", "pack_grimwald_patrol3"), nil, "own art")
+			T.truthy(GearArt.tint("pack_patrol_cy", "pack_grimwald_patrol3") ~= nil, "borrowed art")
+			for itemId, artName in GearArt.ART_ALIAS do
+				T.truthy(Items.get(itemId) ~= nil, `{itemId} is an item`)
+				T.eq(Items.get(artName), nil, `{artName} is not an item of its own`)
+			end
+			-- Aliased hats are modelled at true size.
+			local s = GearArt.headFit("helmet", "Head", "hat_beret")
+			T.eq(s, 1, "hat art at true size")
+		end,
+	},
+	{
+		name = "head-space parts: flip parts turn about their hinge, bases stay",
+		run = function()
+			for id, part in GearArt.HEAD_PARTS do
+				local def = Items.get(id)
+				T.truthy(def ~= nil and def.category == "GearPart", `{id} is a gear part`)
+				T.eq((part.hinge ~= nil), (part.down ~= nil), `{id} hinge and angle go together`)
+			end
+			local nvg = GearArt.HEAD_PARTS.hp_nvg_b7
+			T.truthy(GearArt.headPartMoves(nvg, "Head_Housing"), "housing flips")
+			T.falsy(GearArt.headPartMoves(nvg, "Head_Base"), "mount base stays")
+			T.truthy((nvg.down :: number) < 0, "down turns the top forward")
+			T.truthy(
+				GearArt.headPartMoves(GearArt.HEAD_PARTS.hp_lynx_visor, "Head_Armour"),
+				"visor flips whole"
+			)
+			T.falsy(GearArt.headPartMoves(GearArt.HEAD_PARTS.hp_light_k1, "Head_Body"), "lights don't flip")
+		end,
+	},
+	{
 		name = "the gear brief covers every gear item",
 		run = function()
 			local fs = require("@lune/fs")
@@ -125,7 +170,7 @@ return {
 					T.truthy(string.find(runs, d.id, 1, true), `{d.id} is in a run`)
 				end
 			end
-			T.eq(count, 170, "gear item count")
+			T.eq(count, 197, "gear item count")
 		end,
 	},
 	{

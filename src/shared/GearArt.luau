@@ -123,6 +123,12 @@ GearArt.TRUE_SIZE = table.freeze({
 	helmet_kordava_lynx = true,
 	helmet_wrenfold_caiman_bump = true,
 	helmet_varrow_hc_carbon = true,
+	-- 2026-12-21 soft headwear (worn in the helmet slot).
+	hat_beret = true,
+	hat_patrol = true,
+	hat_boonie = true,
+	hat_watchcap = true,
+	hat_ballcap = true,
 } :: { [string]: boolean })
 
 -- (scale, drop) for art of equip slot `slot` on body part `partName`
@@ -186,6 +192,32 @@ function GearArt.artId(id: string): string
 	return itemByLook[id] or id
 end
 
+-- Older items whose art is filed under another id: the 2026-12-21 batch
+-- named its hats and backpacks itself, and each of these is the same product
+-- in the same colour as an item (or colour variant) the game already had.
+-- Item id -> art id (assets/Gear/<art id>.rbxm).
+GearArt.ART_ALIAS = table.freeze({
+	helmet_beret = "hat_beret",
+	helmet_patrolcap = "hat_patrol",
+	helmet_fieldcap_vd = "hat_boonie",
+	helmet_beanie_cy = "hat_watchcap",
+	daypack_vd = "pack_hollowmere_needle",
+	pack_medic_vd = "pack_grimwald_medic",
+	pack_assault_vd = "pack_grimwald_tripack",
+	pack_patrol = "pack_grimwald_patrol3",
+	pack_ruck = "pack_grimwald_bergen",
+} :: { [string]: string })
+
+local aliasOwner: { [string]: string } = {}
+for itemId, artName in GearArt.ART_ALIAS do
+	aliasOwner[artName] = itemId
+end
+
+-- The item an art id belongs to (itself unless aliased).
+function GearArt.artOwner(artName: string): string
+	return aliasOwner[artName] or artName
+end
+
 -- Colour variants (ItemVariants.luau) share their base's mesh: the art ids
 -- to try for `id` (an item id, or a worn-kit look id), best first. A
 -- variant's own art (its textures on the shared mesh) wins; else the base's
@@ -193,10 +225,12 @@ end
 function GearArt.artIds(id: string): { string }
 	local own = GearArt.artId(id)
 	local base = Items.baseOf(own)
-	if base == own then
-		return { own }
+	local ownArt = GearArt.ART_ALIAS[own] or own
+	local baseArt = GearArt.ART_ALIAS[base] or base
+	if baseArt == ownArt then
+		return { ownArt }
 	end
-	return { own, base }
+	return { ownArt, baseArt }
 end
 
 -- The item whose stand-in look `id` borrows (its base for a colour variant).
@@ -210,6 +244,7 @@ end
 -- tints.
 function GearArt.tint(id: string, fromId: string): ({ number }?, { number }?)
 	local itemId = GearArt.artId(id)
+	fromId = GearArt.artOwner(fromId)
 	if fromId == id or fromId == itemId then
 		return nil, nil
 	end
@@ -231,7 +266,7 @@ function GearArt.artTint(id: string, fromId: string): { number }?
 	if to == nil then
 		return nil
 	end
-	local def, from = Items.get(GearArt.artId(id)), Items.get(fromId)
+	local def, from = Items.get(GearArt.artId(id)), Items.get(GearArt.artOwner(fromId))
 	if (def ~= nil and def.camo == true) or (from ~= nil and from.camo == true) then
 		return nil
 	end
@@ -277,7 +312,43 @@ GearArt.MOUNTS = table.freeze({
 	PatchFront = mount("Head", vec(0, 0.6, -1.13), vec(0.2, 0.12, 0.02), vec(0.3, 0.2, 0.04)),
 	PatchSide = mount("Head", vec(-1.1, 0.6, 0.1), vec(0.02, 0.14, 0.24), vec(0.04, 0.2, 0.3)),
 	Cover = mount("Head", vec(0, 0.8, 0), vec(1.12, 0.12, 1.12), vec(1.5, 0.7, 1.5)),
+	-- Armoured visor: up on the front of the dome, down over the face.
+	Visor = mount("Head", vec(0, 0.85, -1.05), vec(1.0, 0.5, 0.1), vec(1.7, 1.0, 1.0), vec(0, 0, -1.15)),
 } :: { [string]: Mount })
+
+-- Part art in head space (2026-12-21 batch): modelled in place on a helmet,
+-- every mesh pivoted at the head centre like a shell, so it is put on the
+-- head as it is instead of on a slot Attachment. Flip parts are modelled UP;
+-- switched on (NVG or visor down) the moving meshes turn `down` degrees
+-- about the X axis through `hinge` (studs from the head centre, standard
+-- head), the `fixed` meshes (the mount base on the shroud) stay.
+export type HeadPart = {
+	hinge: Vec3?,
+	down: number?,
+	fixed: { [string]: boolean }?,
+}
+
+local BASE = table.freeze({ Head_Base = true })
+
+GearArt.HEAD_PARTS = table.freeze({
+	hp_quad18_nvg = { hinge = vec(0, 0.425, -0.879), down = -126, fixed = BASE },
+	hp_nvg_b7 = { hinge = vec(0, 0.532, -0.989), down = -155, fixed = BASE },
+	hp_nvg_m14 = { hinge = vec(0, 0.446, -0.95), down = -162, fixed = BASE },
+	hp_nvg_d31 = { hinge = vec(0, 0.446, -0.907), down = -124, fixed = BASE },
+	hp_lynx_visor = { hinge = vec(0, 0.175, -0.161), down = -70 },
+	hp_light_k1 = {},
+	hp_light_surge = {},
+	hp_light_duo = {},
+	hp_cover_caiman = {},
+} :: { [string]: HeadPart })
+
+-- Does mesh `meshName` of head-space part art turn when the part flips?
+function GearArt.headPartMoves(part: HeadPart, meshName: string): boolean
+	if part.hinge == nil or part.down == nil then
+		return false
+	end
+	return not (part.fixed ~= nil and part.fixed[meshName] == true)
+end
 
 -- The Attachment on a shell's art that a part in `slot` lands on.
 function GearArt.attachmentName(slot: string): string

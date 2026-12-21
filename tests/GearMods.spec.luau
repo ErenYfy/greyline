@@ -96,8 +96,10 @@ return {
 			local function slots(id: string): string
 				return table.concat(GearMods.slotsOf(id), " ")
 			end
-			-- Rail high-cuts (and the railed bump shell): every slot.
-			local all = table.concat(GearParts.HELMET_SLOTS, " ")
+			-- Rail high-cuts (and the railed bump shell): every slot but the
+			-- Lynx's own visor.
+			local all = table.concat(GearParts.RAIL_HIGHCUT, " ")
+			T.eq(slots("helmet_kordava_lynx"), "Goggles Cover Visor", "lynx")
 			T.eq(slots("helmet_ballistic"), all, "high-cut")
 			T.eq(slots("helmet_tidewater"), all, "railed bump")
 			-- Mid-cut, no rails: shroud, NVG, goggles, patches, cover.
@@ -485,7 +487,7 @@ return {
 					parts += 1
 				end
 			end
-			T.eq(parts, 15, "helmet parts")
+			T.eq(parts, 24, "helmet parts")
 			-- The belts and pouches are gone for good.
 			for _, id in { "belt_cobra", "belt_duty", "pc_placard_triple_cy", "pc_med_cy", "pc_holster_bk" } do
 				T.eq(Items.get(id), nil, `{id} retired`)

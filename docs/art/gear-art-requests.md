@@ -760,6 +760,66 @@ Common: sheathed on the belt at the character's **left** hip, front-side corner 
 
 ---
 
+### 6.9 2026-12-21 wearables art batch (27 items)
+
+Built by the art queue from Eren's reference shots, each in art/gear/<id>/ on art/gear3d and shipped as its own `<id>.rbxm` (item data: ItemsGearArt.luau; stand-in looks until the art lands). The hats and backpacks of the same batch are the art of older items (`GearArt.ART_ALIAS`): hat_beret, hat_patrol, hat_boonie, hat_watchcap, pack_hollowmere_needle, pack_grimwald_medic, pack_grimwald_tripack, pack_grimwald_patrol3, pack_grimwald_bergen. headset_quillmere_c4 follows when its revision is done.
+
+**headset_tolvane_bastion: Tolvane Bastion**: headset slot; tan comms headset with boom mic.
+
+**headset_quillmere_c3: Quillmere Comline III**: headset slot; coyote comms headset with boom mic.
+
+**headset_quillmere_c5: Quillmere Comline V**: headset slot; black comms headset with boom mic.
+
+**headset_strake_g1_mic: Strake G-1 Comms**: headset slot; olive hearing protector with boom mic.
+
+**eyes_ostrin_roamer: Ostrin Roamer**: eyewear slot; full-rim spectacles.
+
+**eyes_ostrin_diffract: Ostrin Diffract**: eyewear slot; wrap-around glasses.
+
+**eyes_ostrin_jshield: Ostrin J-Shield**: eyewear slot; rose shield glasses.
+
+**eyes_lumivane_gk50: Lumivane GK-50 Goggles**: eyewear slot; goggles on an olive strap.
+
+**eyes_ostrin_lowline: Ostrin Lowline Goggles**: eyewear slot; low-profile black goggles.
+
+**eyes_lumivane_crossline: Lumivane Crossline**: eyewear slot; clear shield glasses.
+
+**eyes_ostrin_navigator: Ostrin Navigator**: eyewear slot; thin metal spectacles.
+
+**face_hollowmere_kv_open: Olive Hollowmere KV Hood**: faceCover slot; knit hood worn open.
+
+**face_hollowmere_bala: Black Hollowmere Fleece Balaclava**: faceCover slot; fleece, one eye opening.
+
+**face_hollowmere_ski: Black Hollowmere Knit Ski Mask**: faceCover slot; knit, one eye opening.
+
+**hat_ballcap: Ranger Green Ball Cap**: helmet slot; soft cap worn forwards, no armour, no part slots.
+
+**carrier_hollowmere_slick: Veldt Hollowmere Slick Carrier**: rig slot; class 3 plate carrier.
+
+**carrier_strake_ranger: Ranger Green Strake Ranger Carrier**: rig slot; class 3 plate carrier.
+
+**carrier_strake_lv: Veldt Strake LV Carrier**: rig slot; class 4 plate carrier.
+
+**carrier_grimwald_jump: Veldt Grimwald Jump Carrier**: rig slot; class 4 plate carrier.
+
+**carrier_hollowmere_lasercut: Veldt Hollowmere Lasercut Carrier**: rig slot; class 4 plate carrier.
+
+**carrier_grimwald_assaulter: Veldt Grimwald Assaulter Carrier**: rig slot; class 4 plate carrier.
+
+**armor_grimwald_ot2: Woodland Grimwald OT-2 Vest**: armor slot; class 3 full-coverage vest.
+
+**armor_grimwald_iv: Ashgrid Grimwald IV Vest**: armor slot; class 4 full-coverage vest.
+
+**armor_grimwald_k45: Mossgrid Grimwald K-45 Armour**: armor slot; class 4 vest with collar.
+
+**rig_hollowmere_micro: Veldt Hollowmere Micro Rig**: rig slot; micro chest rig.
+
+**rig_strake_ak5: Ranger Green Strake AK-5 Rig**: rig slot; chest rig.
+
+**rig_hollowmere_mk3: Veldt Hollowmere MK-3 Rig**: rig slot; large chest rig.
+
+---
+
 ## 7. Runs
 
 Each run is one Codex job of ~5 items, ordered by what players see most: helmets, then armor and plate carriers, then chest rigs, then the backpack and worn kit. Within a family, items AI and operators wear most come first. Reuse one helper per family (gearkit.py) so later runs only vary parameters.
@@ -789,6 +849,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 21 | daypack (rebuild as the slim daypack), pack_medic, pack_patrol, pack_assault, pack_ruck (backpack types 1-5, gear-modular-requests.md section 13) |
 | 22–25 | Colourway albedo maps, section 7.2 (no new meshes) |
 | 26 (2026-12-20 helmet batch) | helmet_varrow_hc, helmet_eldmark_ridgeback, helmet_ashby_cs, helmet_kordava_k47, helmet_varrow_sf, helmet_wrenfold_caiman, helmet_calder_railback, helmet_varrow_mt, helmet_clearholt_warden, helmet_eldmark_lb, helmet_eldmark_lw, helmet_kordava_k28, helmet_kordava_lynx, helmet_wrenfold_caiman_bump, helmet_varrow_hc_carbon (one Codex job per helmet, pass-4 recipe, true size) |
+| 27 (2026-12-21 wearables batch, done by the art queue) | headset_tolvane_bastion, headset_quillmere_c3, headset_quillmere_c5, headset_strake_g1_mic, eyes_ostrin_roamer, eyes_ostrin_diffract, eyes_ostrin_jshield, eyes_lumivane_gk50, eyes_ostrin_lowline, eyes_lumivane_crossline, eyes_ostrin_navigator, face_hollowmere_kv_open, face_hollowmere_bala, face_hollowmere_ski, hat_ballcap, carrier_hollowmere_slick, carrier_strake_ranger, carrier_strake_lv, carrier_grimwald_jump, carrier_hollowmere_lasercut, carrier_grimwald_assaulter, armor_grimwald_ot2, armor_grimwald_iv, armor_grimwald_k45, rig_hollowmere_micro, rig_strake_ak5, rig_hollowmere_mk3 |
 
 Run 11 starts with the four worn-kit looks every operator preset shows when its slot is empty (comms headset, black balaclava, smoke glasses, goggles), so it may be worth pulling ahead of the rigs.
 

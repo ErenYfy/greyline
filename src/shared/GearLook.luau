@@ -144,6 +144,10 @@ local NAVY = Color3.fromRGB(44, 50, 64)
 local TAN = Color3.fromRGB(160, 140, 104)
 local WOODLAND = Color3.fromRGB(70, 78, 56)
 local STEEL = Color3.fromRGB(90, 92, 88)
+-- Our camo prints' main colours (ItemVariants.TINTS).
+local VELDT = Color3.fromRGB(128, 118, 88)
+local MOSSGRID = Color3.fromRGB(78, 92, 62)
+local ASHGRID = Color3.fromRGB(132, 136, 128)
 
 local function append(list: { Piece }, more: { Piece }): { Piece }
 	for _, piece in more do
@@ -599,6 +603,23 @@ local LOOKS: { [string]: { Piece } } = {
 	helmet_kordava_lynx = helmet(BLACK, { cut = "full" }),
 	helmet_wrenfold_caiman_bump = helmet(TAN, { cut = "bump" }),
 	helmet_varrow_hc_carbon = helmet(GREY, { cut = "high" }),
+	-- 2026-12-21 art batch (stand-ins until their art lands).
+	hat_ballcap = {
+		p("Head", v(1.06, 0.36, 1.06), v(0, 0.78, 0), RANGER, FABRIC),
+		p("Head", v(0.8, 0.06, 0.4), v(0, 0.66, -1.32), RANGER, FABRIC),
+	},
+	carrier_hollowmere_slick = carrier(VELDT, { slick = true }),
+	carrier_strake_ranger = carrier(RANGER, { slick = true }),
+	carrier_strake_lv = carrier(VELDT, {}),
+	carrier_grimwald_jump = carrier(VELDT, {}),
+	carrier_hollowmere_lasercut = carrier(VELDT, {}),
+	carrier_grimwald_assaulter = carrier(VELDT, { rows = 2 }),
+	armor_grimwald_ot2 = vest(WOODLAND, { thick = 0.14, sides = true, stomach = true }),
+	armor_grimwald_iv = vest(ASHGRID, { thick = 0.2, sides = true, stomach = true, collar = true }),
+	armor_grimwald_k45 = vest(MOSSGRID, { thick = 0.22, sides = true, stomach = true, collar = true }),
+	rig_hollowmere_micro = chestRig(VELDT, 3, 1, false),
+	rig_strake_ak5 = chestRig(RANGER, 5, 1, false),
+	rig_hollowmere_mk3 = chestRig(VELDT, 5, 2, true),
 	-- Phase 4e body armor.
 	armor_undercover = vest(BLACK, { thick = 0.06 }),
 	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),
@@ -841,6 +862,21 @@ local COSMETIC: { [string]: { Piece } } = {
 	headset_comms = headset(BLACK, 0.42, true),
 	headset_comms_tan = headset(TAN, 0.42, true),
 	headset_comms_olive = headset(RANGER, 0.44, true),
+	-- 2026-12-21 art batch (stand-ins until their art lands; look = item id).
+	headset_tolvane_bastion = headset(TAN, 0.44, true),
+	headset_quillmere_c3 = headset(COYOTE, 0.4, true),
+	headset_quillmere_c5 = headset(BLACK, 0.44, true),
+	headset_strake_g1_mic = headset(OLIVE, 0.42, true),
+	eyes_ostrin_roamer = glasses(CLEAR, Color3.fromRGB(74, 62, 54), 0.7),
+	eyes_ostrin_diffract = glasses(LENS, BLACK, 0.2),
+	eyes_ostrin_jshield = glasses(Color3.fromRGB(196, 150, 150), Color3.fromRGB(74, 62, 54), 0.5),
+	eyes_lumivane_gk50 = goggles(CLEAR, OLIVE),
+	eyes_ostrin_lowline = goggles(LENS, BLACK),
+	eyes_lumivane_crossline = glasses(CLEAR, DARK, 0.6),
+	eyes_ostrin_navigator = glasses(CLEAR, STEEL, 0.7),
+	face_hollowmere_kv_open = balaclava(OLIVE),
+	face_hollowmere_bala = balaclavaSlot(BLACK),
+	face_hollowmere_ski = balaclavaSlot(BLACK),
 	-- Armbands.
 	armband_red = armband(Color3.fromRGB(168, 44, 40)),
 	armband_blue = armband(Color3.fromRGB(44, 78, 156)),
@@ -1089,6 +1125,46 @@ local function addBeam(folder: Folder, anchor: BasePart, at: CFrame, name: strin
 	holder.Parent = folder
 end
 
+-- Part art modelled in head space (GearArt.HEAD_PARTS): every mesh onto the
+-- head like a shell; switched on, the moving meshes turn about the hinge.
+local function placeHeadPart(
+	folder: Folder,
+	body: BasePart,
+	name: string,
+	art: Model,
+	part: GearArt.HeadPart,
+	active: boolean
+)
+	local k = GearArt.partScale("Head", GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
+	local turn: CFrame? = nil
+	local hinge, down = part.hinge, part.down
+	if active and hinge ~= nil and down ~= nil then
+		local at = body.CFrame * CFrame.new(hinge.x * k, hinge.y * k, hinge.z * k)
+		turn = at * CFrame.Angles(math.rad(down), 0, 0) * at:Inverse()
+	end
+	for _, piece in artPieces(art) do
+		if piece.part ~= body.Name then
+			continue
+		end
+		local copy = piece.mesh:Clone()
+		for _, child in copy:GetChildren() do
+			if child:IsA("BasePart") then
+				child:Destroy() -- nested meshes are placed on their own
+			end
+		end
+		copy.Size = copy.Size * k
+		copy.PivotOffset = CFrame.new(copy.PivotOffset.Position * k) * copy.PivotOffset.Rotation
+		cosmetic(copy)
+		copy:PivotTo(body.CFrame)
+		if turn ~= nil and GearArt.headPartMoves(part, piece.mesh.Name) then
+			copy.CFrame = turn * copy.CFrame
+		end
+		copy.Name = `{name}_{piece.mesh.Name}`
+		weldTo(body, copy)
+		copy.Parent = folder
+	end
+end
+
 -- Fitted modular parts: each part's art (or a tiny block stand-in) on the
 -- shell's Attachment named after its slot, else on the default mount.
 local function placeParts(model: Model, folder: Folder, parts: { PartLook })
@@ -1114,8 +1190,11 @@ local function placeParts(model: Model, folder: Folder, parts: { PartLook })
 			at = body.CFrame * CFrame.new(o.x * half.X, o.y * half.Y, o.z * half.Z)
 		end
 		local isNvg = fitted.slot == "NVG"
-		local art = GearLook.art(fitted.id)
-		if art ~= nil then
+		local art, artName = GearLook.art(fitted.id)
+		local headPart = if artName ~= nil then GearArt.HEAD_PARTS[artName] else nil
+		if art ~= nil and headPart ~= nil then
+			placeHeadPart(folder, body, name, art, headPart, fitted.active == true)
+		elseif art ~= nil then
 			local copy = art:Clone()
 			local k = GearArt.partScale(mount.at, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
 			if math.abs(k - 1) > 1e-3 then

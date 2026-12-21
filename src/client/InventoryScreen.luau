@@ -820,7 +820,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string, options: Optio
 				local short = if partDef then partDef.shortName else f.part.defId
 				if f.def.toggle then
 					local on = f.part.active == true
-					local label = if f.def.kind == "nvg"
+					local label = if f.def.kind == "nvg" or f.def.kind == "visor"
 						then (if on then "Flip up" else "Flip down")
 						else (if on then "Switch off" else "Switch on")
 					table.insert(entries, {
