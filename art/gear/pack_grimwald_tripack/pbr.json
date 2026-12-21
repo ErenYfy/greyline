@@ -1,0 +1,50 @@
+{
+  "UpperTorso_Acetal": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Alloy": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Tape": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  },
+  "UpperTorso_Zip": {
+    "BaseColor": "textures_pbr/pack_grimwald_tripack_BaseColor.png",
+    "Normal": "textures_pbr/pack_grimwald_tripack_Normal.png",
+    "Roughness": "textures_pbr/pack_grimwald_tripack_Roughness.png",
+    "Metalness": "textures_pbr/pack_grimwald_tripack_Metalness.png"
+  }
+}
