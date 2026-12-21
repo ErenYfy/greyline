@@ -1,0 +1,44 @@
+{
+  "Head_Shell": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  },
+  "Head_Trim": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  },
+  "Head_Elastic": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  },
+  "Head_Fittings": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  },
+  "Head_Webbing": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  },
+  "Head_Plate": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  },
+  "Head_Harness": {
+    "BaseColor": "textures_pbr/helmet_eldmark_ac_BaseColor.png",
+    "Metalness": "textures_pbr/helmet_eldmark_ac_Metalness.png",
+    "Normal": "textures_pbr/helmet_eldmark_ac_Normal.png",
+    "Roughness": "textures_pbr/helmet_eldmark_ac_Roughness.png"
+  }
+}
