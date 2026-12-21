@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/carrier_grimwald_assaulter_rg_BaseColor.png",
+    "Normal": "textures_pbr/carrier_grimwald_assaulter_rg_Normal.png",
+    "Metalness": "textures_pbr/carrier_grimwald_assaulter_rg_Metalness.png",
+    "Roughness": "textures_pbr/carrier_grimwald_assaulter_rg_Roughness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/carrier_grimwald_assaulter_rg_BaseColor.png",
+    "Normal": "textures_pbr/carrier_grimwald_assaulter_rg_Normal.png",
+    "Metalness": "textures_pbr/carrier_grimwald_assaulter_rg_Metalness.png",
+    "Roughness": "textures_pbr/carrier_grimwald_assaulter_rg_Roughness.png"
+  },
+  "UpperTorso_Hardware": {
+    "BaseColor": "textures_pbr/carrier_grimwald_assaulter_rg_BaseColor.png",
+    "Normal": "textures_pbr/carrier_grimwald_assaulter_rg_Normal.png",
+    "Metalness": "textures_pbr/carrier_grimwald_assaulter_rg_Metalness.png",
+    "Roughness": "textures_pbr/carrier_grimwald_assaulter_rg_Roughness.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/carrier_grimwald_assaulter_rg_BaseColor.png",
+    "Normal": "textures_pbr/carrier_grimwald_assaulter_rg_Normal.png",
+    "Metalness": "textures_pbr/carrier_grimwald_assaulter_rg_Metalness.png",
+    "Roughness": "textures_pbr/carrier_grimwald_assaulter_rg_Roughness.png"
+  }
+}
