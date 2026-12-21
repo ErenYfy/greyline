@@ -1,0 +1,32 @@
+{
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/pack_grimwald_bergen_BaseColor.png",
+    "Metalness": "textures_pbr/pack_grimwald_bergen_Metalness.png",
+    "Roughness": "textures_pbr/pack_grimwald_bergen_Roughness.png",
+    "Normal": "textures_pbr/pack_grimwald_bergen_Normal.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/pack_grimwald_bergen_BaseColor.png",
+    "Metalness": "textures_pbr/pack_grimwald_bergen_Metalness.png",
+    "Roughness": "textures_pbr/pack_grimwald_bergen_Roughness.png",
+    "Normal": "textures_pbr/pack_grimwald_bergen_Normal.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/pack_grimwald_bergen_BaseColor.png",
+    "Metalness": "textures_pbr/pack_grimwald_bergen_Metalness.png",
+    "Roughness": "textures_pbr/pack_grimwald_bergen_Roughness.png",
+    "Normal": "textures_pbr/pack_grimwald_bergen_Normal.png"
+  },
+  "UpperTorso_Acetal": {
+    "BaseColor": "textures_pbr/pack_grimwald_bergen_BaseColor.png",
+    "Metalness": "textures_pbr/pack_grimwald_bergen_Metalness.png",
+    "Roughness": "textures_pbr/pack_grimwald_bergen_Roughness.png",
+    "Normal": "textures_pbr/pack_grimwald_bergen_Normal.png"
+  },
+  "UpperTorso_Zip": {
+    "BaseColor": "textures_pbr/pack_grimwald_bergen_BaseColor.png",
+    "Metalness": "textures_pbr/pack_grimwald_bergen_Metalness.png",
+    "Roughness": "textures_pbr/pack_grimwald_bergen_Roughness.png",
+    "Normal": "textures_pbr/pack_grimwald_bergen_Normal.png"
+  }
+}
