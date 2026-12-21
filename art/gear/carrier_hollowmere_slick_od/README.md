@@ -1,0 +1,1 @@
+Hollowmere Slick Carrier (olive) is the olive colourway of `carrier_hollowmere_slick` and uses the same mesh, UVs and rig. The [available Ranger Green finish](https://pts-steelshop.com/products/spiritus-lv119-front-overt-plate-bag) is represented by olive drab `#4e5a3c` with darker olive webbing and hardware.
