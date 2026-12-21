@@ -1,0 +1,1 @@
+Boonie Hat (woodland camo) is the woodland colourway of `hat_boonie`, with the same mesh and rig. The original four-colour print combines green, brown, tan and black blotches with olive webbing and cord.
