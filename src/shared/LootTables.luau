@@ -664,6 +664,7 @@ local tables: { [string]: Table } = {
 			{ id = "headset_relay", weight = 1 },
 			-- 2026-12-21 art batch.
 			{ id = "headset_quillmere_c3", weight = 1 },
+			{ id = "headset_quillmere_c4", weight = 1 },
 			{ id = "headset_strake_g1_mic", weight = 1 },
 			{ id = "eyes_ostrin_diffract", weight = 1 },
 			{ id = "eyes_ostrin_jshield", weight = 1 },

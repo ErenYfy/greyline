@@ -760,13 +760,15 @@ Common: sheathed on the belt at the character's **left** hip, front-side corner 
 
 ---
 
-### 6.9 2026-12-21 wearables art batch (27 items)
+### 6.9 2026-12-21 wearables art batch (28 items)
 
-Built by the art queue from Eren's reference shots, each in art/gear/<id>/ on art/gear3d and shipped as its own `<id>.rbxm` (item data: ItemsGearArt.luau; stand-in looks until the art lands). The hats and backpacks of the same batch are the art of older items (`GearArt.ART_ALIAS`): hat_beret, hat_patrol, hat_boonie, hat_watchcap, pack_hollowmere_needle, pack_grimwald_medic, pack_grimwald_tripack, pack_grimwald_patrol3, pack_grimwald_bergen. headset_quillmere_c4 follows when its revision is done.
+Built by the art queue from Eren's reference shots, each in art/gear/<id>/ on art/gear3d and shipped as its own `<id>.rbxm` (item data: ItemsGearArt.luau; stand-in looks until the art lands). The hats and backpacks of the same batch are the art of older items (`GearArt.ART_ALIAS`): hat_beret, hat_patrol, hat_boonie, hat_watchcap, pack_hollowmere_needle, pack_grimwald_medic, pack_grimwald_tripack, pack_grimwald_patrol3, pack_grimwald_bergen.
 
 **headset_tolvane_bastion: Tolvane Bastion**: headset slot; tan comms headset with boom mic.
 
 **headset_quillmere_c3: Quillmere Comline III**: headset slot; coyote comms headset with boom mic.
+
+**headset_quillmere_c4: Quillmere Comline IV**: headset slot; coyote open U-frame comms headset with boom mic.
 
 **headset_quillmere_c5: Quillmere Comline V**: headset slot; black comms headset with boom mic.
 
@@ -849,7 +851,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 21 | daypack (rebuild as the slim daypack), pack_medic, pack_patrol, pack_assault, pack_ruck (backpack types 1-5, gear-modular-requests.md section 13) |
 | 22–25 | Colourway albedo maps, section 7.2 (no new meshes) |
 | 26 (2026-12-20 helmet batch) | helmet_varrow_hc, helmet_eldmark_ridgeback, helmet_ashby_cs, helmet_kordava_k47, helmet_varrow_sf, helmet_wrenfold_caiman, helmet_calder_railback, helmet_varrow_mt, helmet_clearholt_warden, helmet_eldmark_lb, helmet_eldmark_lw, helmet_kordava_k28, helmet_kordava_lynx, helmet_wrenfold_caiman_bump, helmet_varrow_hc_carbon (one Codex job per helmet, pass-4 recipe, true size) |
-| 27 (2026-12-21 wearables batch, done by the art queue) | headset_tolvane_bastion, headset_quillmere_c3, headset_quillmere_c5, headset_strake_g1_mic, eyes_ostrin_roamer, eyes_ostrin_diffract, eyes_ostrin_jshield, eyes_lumivane_gk50, eyes_ostrin_lowline, eyes_lumivane_crossline, eyes_ostrin_navigator, face_hollowmere_kv_open, face_hollowmere_bala, face_hollowmere_ski, hat_ballcap, carrier_hollowmere_slick, carrier_strake_ranger, carrier_strake_lv, carrier_grimwald_jump, carrier_hollowmere_lasercut, carrier_grimwald_assaulter, armor_grimwald_ot2, armor_grimwald_iv, armor_grimwald_k45, rig_hollowmere_micro, rig_strake_ak5, rig_hollowmere_mk3 |
+| 27 (2026-12-21 wearables batch, done by the art queue) | headset_tolvane_bastion, headset_quillmere_c3, headset_quillmere_c4, headset_quillmere_c5, headset_strake_g1_mic, eyes_ostrin_roamer, eyes_ostrin_diffract, eyes_ostrin_jshield, eyes_lumivane_gk50, eyes_ostrin_lowline, eyes_lumivane_crossline, eyes_ostrin_navigator, face_hollowmere_kv_open, face_hollowmere_bala, face_hollowmere_ski, hat_ballcap, carrier_hollowmere_slick, carrier_strake_ranger, carrier_strake_lv, carrier_grimwald_jump, carrier_hollowmere_lasercut, carrier_grimwald_assaulter, armor_grimwald_ot2, armor_grimwald_iv, armor_grimwald_k45, rig_hollowmere_micro, rig_strake_ak5, rig_hollowmere_mk3 |
 
 Run 11 starts with the four worn-kit looks every operator preset shows when its slot is empty (comms headset, black balaclava, smoke glasses, goggles), so it may be worth pulling ahead of the rigs.
 

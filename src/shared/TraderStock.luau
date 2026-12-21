@@ -260,6 +260,7 @@ local traders: { [TraderId]: Trader } = {
 			-- 2026-12-21 art batch.
 			offer("headset_tolvane_bastion", 3, 1),
 			offer("headset_strake_g1_mic", 3, 2),
+			offer("headset_quillmere_c4", 3, 2),
 			offer("headset_quillmere_c5", 3, 1),
 			offer("rig_hollowmere_mk3", 3, 2),
 			offer("carrier_strake_ranger", 3, 2),

@@ -865,6 +865,7 @@ local COSMETIC: { [string]: { Piece } } = {
 	-- 2026-12-21 art batch (stand-ins until their art lands; look = item id).
 	headset_tolvane_bastion = headset(TAN, 0.44, true),
 	headset_quillmere_c3 = headset(COYOTE, 0.4, true),
+	headset_quillmere_c4 = headset(COYOTE, 0.42, true),
 	headset_quillmere_c5 = headset(BLACK, 0.44, true),
 	headset_strake_g1_mic = headset(OLIVE, 0.42, true),
 	eyes_ostrin_roamer = glasses(CLEAR, Color3.fromRGB(74, 62, 54), 0.7),

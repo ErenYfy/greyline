@@ -190,6 +190,7 @@ return {
 	-- Headsets (electronic comms sets; hearing as the older comms headsets).
 	headset("headset_tolvane_bastion", "Tolvane", "Bastion", "Bastion", 0.42, 36_000, 1.3),
 	headset("headset_quillmere_c3", "Quillmere", "Comline III", "Coml III", 0.4, 28_000, 1.2),
+	headset("headset_quillmere_c4", "Quillmere", "Comline IV", "Coml IV", 0.42, 34_000, 1.25),
 	headset("headset_quillmere_c5", "Quillmere", "Comline V", "Coml V", 0.44, 46_000, 1.35),
 	headset("headset_strake_g1_mic", "Strake", "G-1 Comms", "G-1", 0.4, 30_000, 1.25),
 	-- Eyewear: glasses are one cell wide, goggles two.
