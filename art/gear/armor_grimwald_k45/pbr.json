@@ -1,0 +1,50 @@
+{
+  "UpperTorso_Panels": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Wings": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Yoke": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Rolls": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Clips": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  },
+  "UpperTorso_Collar": {
+    "BaseColor": "textures_pbr/armor_grimwald_k45_BaseColor.png",
+    "Normal": "textures_pbr/armor_grimwald_k45_Normal.png",
+    "Roughness": "textures_pbr/armor_grimwald_k45_Roughness.png",
+    "Metalness": "textures_pbr/armor_grimwald_k45_Metalness.png"
+  }
+}
