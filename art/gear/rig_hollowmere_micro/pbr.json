@@ -1,0 +1,44 @@
+{
+  "UpperTorso_Binding": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  },
+  "UpperTorso_Cordura": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  },
+  "UpperTorso_Hardware": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  },
+  "UpperTorso_Label": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  },
+  "UpperTorso_Loop": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  },
+  "UpperTorso_Magazines": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/rig_hollowmere_micro_BaseColor.png",
+    "Roughness": "textures_pbr/rig_hollowmere_micro_Roughness.png",
+    "Metalness": "textures_pbr/rig_hollowmere_micro_Metalness.png",
+    "Normal": "textures_pbr/rig_hollowmere_micro_Normal.png"
+  }
+}
