@@ -1,0 +1,38 @@
+{
+  "Head_Canvas": {
+    "BaseColor": "textures_pbr/hat_boonie_tn_BaseColor.png",
+    "Roughness": "textures_pbr/hat_boonie_tn_Roughness.png",
+    "Normal": "textures_pbr/hat_boonie_tn_Normal.png",
+    "Metalness": "textures_pbr/hat_boonie_tn_Metalness.png"
+  },
+  "Head_Webbing": {
+    "BaseColor": "textures_pbr/hat_boonie_tn_BaseColor.png",
+    "Roughness": "textures_pbr/hat_boonie_tn_Roughness.png",
+    "Normal": "textures_pbr/hat_boonie_tn_Normal.png",
+    "Metalness": "textures_pbr/hat_boonie_tn_Metalness.png"
+  },
+  "Head_Eyelets": {
+    "BaseColor": "textures_pbr/hat_boonie_tn_BaseColor.png",
+    "Roughness": "textures_pbr/hat_boonie_tn_Roughness.png",
+    "Normal": "textures_pbr/hat_boonie_tn_Normal.png",
+    "Metalness": "textures_pbr/hat_boonie_tn_Metalness.png"
+  },
+  "Head_Mesh": {
+    "BaseColor": "textures_pbr/hat_boonie_tn_BaseColor.png",
+    "Roughness": "textures_pbr/hat_boonie_tn_Roughness.png",
+    "Normal": "textures_pbr/hat_boonie_tn_Normal.png",
+    "Metalness": "textures_pbr/hat_boonie_tn_Metalness.png"
+  },
+  "Head_Cord": {
+    "BaseColor": "textures_pbr/hat_boonie_tn_BaseColor.png",
+    "Roughness": "textures_pbr/hat_boonie_tn_Roughness.png",
+    "Normal": "textures_pbr/hat_boonie_tn_Normal.png",
+    "Metalness": "textures_pbr/hat_boonie_tn_Metalness.png"
+  },
+  "Head_Lock": {
+    "BaseColor": "textures_pbr/hat_boonie_tn_BaseColor.png",
+    "Roughness": "textures_pbr/hat_boonie_tn_Roughness.png",
+    "Normal": "textures_pbr/hat_boonie_tn_Normal.png",
+    "Metalness": "textures_pbr/hat_boonie_tn_Metalness.png"
+  }
+}
