@@ -80,7 +80,7 @@ return {
 			for id in rigs do
 				T.truthy(arts[id], `{id}: WeaponArt rig but no GunParts art data`)
 			end
-			T.eq(#ART_GUNS, 10, "6 detailed + 4 batch-2 guns")
+			T.eq(#ART_GUNS, 13, "6 detailed + 4 batch-2 guns + BX-P57, ZS-9, VD-54")
 		end,
 	},
 	{

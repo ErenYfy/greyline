@@ -85,10 +85,15 @@ return {
 			-- Group not in the art: drawn.
 			T.falsy(WeaponArt.bakedInWeapon("bar_x", true, "barrel", "barrel", groups), "no group")
 			-- Factory parts the art leaves out are always drawn.
-			T.truthy(WeaponArt.FACTORY_NOT_IN_ART.optic_gale_ring, "gale ring listed")
+			T.truthy(WeaponArt.FACTORY_NOT_IN_ART.optic_ridge_6x, "B-338 scope listed")
 			T.falsy(
+				WeaponArt.bakedInWeapon("optic_ridge_6x", true, "optic", "optic", { optic = true }),
+				"B-338 scope drawn"
+			)
+			-- The BX-P57's ring sight is part of its art.
+			T.truthy(
 				WeaponArt.bakedInWeapon("optic_gale_ring", true, "optic", "optic", { optic = true }),
-				"gale ring drawn"
+				"gale ring baked"
 			)
 		end,
 	},

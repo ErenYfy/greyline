@@ -440,10 +440,18 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 			end
 		end
 	end
+	-- A magazine on top of the gun lifts off upwards, held from above.
+	local topMag = GunParts.topMag(itemId)
+	local magSide = if topMag then -1 else 1
+	if topMag then
+		wellOut = Vector3.new(0, 1, 0)
+	end
 	local magBelow: CFrame? = nil
 	if magSeat ~= nil then
 		local w = well
-		if w ~= nil then
+		if topMag then
+			magBelow = CFrame.new(0, 0.3, 0.08) * magSeat * CFrame.Angles(math.rad(-10), 0, 0)
+		elseif w ~= nil then
 			-- Rocked in about the well opening (feed lips first), below it.
 			magBelow = CFrame.new(wellOut * 0.42 + Vector3.new(0, 0, 0.06))
 				* CFrame.new(w)
@@ -455,7 +463,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 		end
 	end
 	local function handUnder(at: CFrame): Vector3
-		return at.Position - Vector3.new(0, magHalf + 0.06, 0)
+		return at.Position - Vector3.new(0, (magHalf + 0.06) * magSide, 0)
 	end
 	local anchorMag = if magSeat ~= nil
 		then handUnder(magSeat)
@@ -1127,13 +1135,13 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 	local function magInHand(hand: Vector3, aside: number, clampToSeat: boolean): CFrame
 		local seat = magSeat :: CFrame
 		local below = magBelow :: CFrame
-		local span = math.max(0.05, anchorMag.Y - anchorBelow.Y)
-		local depth = (anchorMag.Y - hand.Y) / span
+		local span = math.max(0.05, (anchorMag.Y - anchorBelow.Y) * magSide)
+		local depth = (anchorMag.Y - hand.Y) * magSide / span
 		if clampToSeat and depth <= 0.02 then
 			return seat
 		end
 		local rot = seat.Rotation:Lerp(below.Rotation, math.clamp(depth, 0, 1))
-		local cf = CFrame.new(hand + Vector3.new(0, magHalf + 0.06, 0)) * rot
+		local cf = CFrame.new(hand + Vector3.new(0, (magHalf + 0.06) * magSide, 0)) * rot
 		if aside > 0 then
 			cf = CFrame.new(-0.1 * aside, -0.03 * aside, 0.06 * aside)
 				* cf
@@ -1148,11 +1156,16 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 		end
 	end
 
+	-- This frame's bolt move, for a safety lever that rides on the bolt.
+	local boltNow = CFrame.identity
+	local selectorOnBolt = GunParts.selectorOnBolt(itemId)
 	local function boltFrame(lift: number, travel: number): CFrame
-		return CFrame.new(0, 0, TRAVEL.bolt * travel)
+		local by = CFrame.new(0, 0, TRAVEL.bolt * travel)
 			* boltPivot
 			* CFrame.Angles(0, 0, BOLT_LIFT * lift)
 			* boltPivot:Inverse()
+		boltNow = by
+		return by
 	end
 
 	-- Support hand position for a reload frame (handle space).
@@ -1190,6 +1203,7 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 		local right: CFrame? = nil
 		local rightNudge = Vector3.zero
 		local used = false
+		boltNow = CFrame.identity
 		local pouch = handleLocal:Inverse() * POUCH
 		anchors.pouch = pouch.Position
 		local showShell: CFrame? = nil
@@ -1450,6 +1464,10 @@ function WeaponAnims.new(vm: Viewmodel.Viewmodel, itemId: string, fireMode: stri
 			local by = motionFrame("Selector", turn / selectorMotion.amount)
 			if by ~= nil then
 				used = true
+				if selectorOnBolt then
+					-- Back with the bolt; the shroud it sits on doesn't lift.
+					by = CFrame.new(0, 0, boltNow.Position.Z) * by
+				end
 				moveParts(parts, selectorParts, by)
 			end
 		end

@@ -109,6 +109,9 @@ local TRAVEL: { [string]: { [TravelKind]: number } } = {
 	vk47_bastion = { handle = 0.28, carrier = 0.28 },
 	t9_hornet = { handle = 0.16 }, -- side handle on the cocking tube, ~45 mm
 	p9c_ember = { slide = 0.11 }, -- compact slide, ~31 mm
+	pdw57_gale = { handle = 0.16 }, -- short tabs on both sides of the receiver
+	vs9_hush = { handle = 0.26, carrier = 0.26 }, -- carrier with its handle, as the VK
+	vd54_steppe = { handle = 0.32, carrier = 0.32 }, -- full-length 7.62x54R stroke
 }
 
 function GunParts.travel(itemId: string?, kind: TravelKind): number
@@ -155,7 +158,8 @@ local MOTION_BY_GUN: { [string]: { [Role]: Motion } } = {
 	-- and down (turns about the axis across the gun).
 	k45_bramble = {
 		MagRelease = { kind = "turn", axis = "X", amount = deg(14) },
-		Selector = { kind = "turn", axis = "X", amount = deg(80) },
+		-- The lever rests to the rear (SAFE) and swings up and over.
+		Selector = { kind = "turn", axis = "X", amount = deg(-80) },
 	},
 	-- TF-308 and AR share the lower; nothing to change.
 	-- P9 frame safety: a short flick down, not a rifle lever's quarter turn.
@@ -169,6 +173,17 @@ local MOTION_BY_GUN: { [string]: { [Role]: Motion } } = {
 	-- M12 cross-bolt safety: a button pushed through from the right to fire.
 	m12_harrow = {
 		Selector = { kind = "slide", axis = "X", amount = -0.012 },
+	},
+	-- BX-P57: a dial under the trigger, turning about the upright axis.
+	pdw57_gale = {
+		Selector = { kind = "turn", axis = "Y", amount = deg(45) },
+	},
+	-- Long safety levers on the right that point forward: their front drops.
+	vs9_hush = {
+		Selector = { kind = "turn", axis = "X", amount = deg(-12) },
+	},
+	vd54_steppe = {
+		Selector = { kind = "turn", axis = "X", amount = deg(-20) },
 	},
 }
 
@@ -429,12 +444,78 @@ local ART: { [string]: ArtRig } = {
 		moving = { "Magazine", "Slide", "Trigger" },
 		artPivots = false,
 	},
+	pdw57_gale = { -- top-loading magazine
+		meshes = {
+			"Barrel",
+			"ChargingHandle",
+			"Lens",
+			"Magazine",
+			"Muzzle",
+			"Optic_Ring",
+			"Receiver",
+			"Selector",
+			"Shell_Poly",
+			"Trigger",
+		},
+		moving = { "Magazine", "ChargingHandle", "Selector", "Trigger" },
+		artPivots = true,
+	},
+	vs9_hush = { -- the grip is part of the stock
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"Handguard_Poly",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Stock_Wood",
+			"Trigger",
+		},
+		moving = { "Magazine", "Bolt", "Selector", "Trigger" },
+		carrier = "handle",
+		artPivots = true,
+	},
+	vd54_steppe = { -- the grip is part of the stock
+		meshes = {
+			"Barrel",
+			"Bolt",
+			"FlashHider",
+			"Handguard_Wood",
+			"Magazine",
+			"Muzzle",
+			"Receiver",
+			"Selector",
+			"SightFront",
+			"SightRear",
+			"Stock_Wood",
+			"Trigger",
+		},
+		moving = { "Magazine", "Bolt", "Selector", "Trigger" },
+		carrier = "handle",
+		artPivots = true,
+	},
 }
 
 -- Roles whose mesh stays on the gun on every reload (the M12's tube).
 local FIXED_ON_GUN: { [string]: { [Role]: boolean } } = {
 	m12_harrow = { Magazine = true },
 }
+
+-- Guns whose safety lever sits on the bolt shroud and travels with the bolt.
+local SELECTOR_ON_BOLT: { [string]: boolean } = { b338_ridge = true }
+-- Guns fed from above: the magazine lifts off the top.
+local TOP_MAG: { [string]: boolean } = { pdw57_gale = true }
+
+function GunParts.selectorOnBolt(itemId: string?): boolean
+	return itemId ~= nil and SELECTOR_ON_BOLT[itemId] == true
+end
+
+function GunParts.topMag(itemId: string?): boolean
+	return itemId ~= nil and TOP_MAG[itemId] == true
+end
 
 -- The imported art's parts for a gun, or nil (no art / stand-in model).
 function GunParts.art(itemId: string): ArtRig?

@@ -132,8 +132,9 @@ local function rigWeapon(model: Model, rig: WeaponArt.Rig)
 		end
 	end
 	-- The aim point sits on the rear sight and looks down the sight line.
-	local rearSight = rig.points.RearAperture
-	local frontSight = rig.points.FrontPost
+	-- A gun without irons aims through its own built-in optic (BX-P57 ring).
+	local rearSight = rig.points.RearAperture or rig.points.EyeRear
+	local frontSight = rig.points.FrontPost or rig.points.EyeFront
 	if rearSight ~= nil and frontSight ~= nil then
 		attach("AimPoint", CFrame.lookAt(at(rearSight), at(frontSight)))
 	end

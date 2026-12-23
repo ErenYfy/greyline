@@ -1621,6 +1621,7 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 		fromAsset = true
 		model = asset:Clone()
 		prepare(model)
+		glass(model)
 		handle = model.PrimaryPart :: BasePart
 		-- Put the handle at the origin.
 		model:PivotTo(handle.CFrame:Inverse() * model:GetPivot())
@@ -1862,6 +1863,14 @@ function GunModel.build(itemId: string, mods: { [string]: string }?): Gun
 	end
 
 	local opticParts: { number } = {}
+	if opticModel == nil and optic ~= nil then
+		-- The factory optic is baked into the weapon art (its Group).
+		for i, p in parts do
+			if p:GetAttribute("Group") == opticPath then
+				table.insert(opticParts, i)
+			end
+		end
+	end
 	if opticModel ~= nil then
 		for i, p in parts do
 			if p:IsDescendantOf(opticModel) then
