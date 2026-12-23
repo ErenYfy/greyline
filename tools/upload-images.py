@@ -1,4 +1,5 @@
-"""Upload every PNG in a folder to Roblox as Image assets via Open Cloud.
+"""Upload every PNG (Image assets) and FBX (Model assets) in a folder to Roblox
+via Open Cloud.
 
 Usage:
     python tools/upload-images.py <folder> <out.json> [--user-id 185105675] [--dry-run]
@@ -22,6 +23,8 @@ API (docs: create.roblox.com/docs/cloud/guides/usage-assets):
        -> {"path": "operations/<id>"}
   GET  https://apis.roblox.com/assets/v1/operations/<id>
        -> {"done": true, "response": {"assetId": "...", "moderationResult": {...}}}
+An FBX becomes a Model of MeshParts, one per mesh, without opening Studio's
+importer. Mesh ids are read back with tools/studio_dump_models.luau.
 Key permissions: Assets, Read + Write, for the user account that owns it.
 Limits: one asset per call, file up to 20 MB, image under 8000x8000.
 
@@ -84,14 +87,21 @@ def http(method: str, url: str, key: str, body: bytes | None = None, ctype: str 
     raise RuntimeError("unreachable")
 
 
-def multipart(request_json: dict, filename: str, data: bytes) -> tuple[bytes, str]:
+# File suffix -> (asset type, content type, description).
+KINDS = {
+    ".png": ("Image", "image/png", "Greyline texture"),
+    ".fbx": ("Model", "model/fbx", "Greyline model"),
+}
+
+
+def multipart(request_json: dict, filename: str, data: bytes, ctype: str) -> tuple[bytes, str]:
     boundary = uuid.uuid4().hex
     parts = [
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"request\"\r\n"
         f"Content-Type: application/json\r\n\r\n".encode(),
         json.dumps(request_json).encode(),
         f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"fileContent\"; "
-        f"filename=\"{filename}\"\r\nContent-Type: image/png\r\n\r\n".encode(),
+        f"filename=\"{filename}\"\r\nContent-Type: {ctype}\r\n\r\n".encode(),
         data,
         f"\r\n--{boundary}--\r\n".encode(),
     ]
@@ -99,13 +109,14 @@ def multipart(request_json: dict, filename: str, data: bytes) -> tuple[bytes, st
 
 
 def upload(path: Path, user_id: str, key: str) -> dict:
+    asset_type, file_type, description = KINDS[path.suffix.lower()]
     req = {
-        "assetType": "Image",
+        "assetType": asset_type,
         "displayName": f"Greyline {path.stem}",
-        "description": "Greyline clothing texture",
+        "description": description,
         "creationContext": {"creator": {"userId": user_id}},
     }
-    body, ctype = multipart(req, path.name, path.read_bytes())
+    body, ctype = multipart(req, path.name, path.read_bytes(), file_type)
     op = http("POST", f"{API}/assets", key, body, ctype)
     op_path = op.get("path")
     if not op_path:
@@ -134,12 +145,12 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
-    files = sorted(a.folder.glob("*.png"))
+    files = sorted(f for f in a.folder.iterdir() if f.suffix.lower() in KINDS)
     if not files:
-        sys.exit(f"no PNG files in {a.folder}")
+        sys.exit(f"no PNG or FBX files in {a.folder}")
     done = json.loads(a.out.read_text(encoding="utf-8")) if a.out.exists() else {}
     todo = [f for f in files if f.stem not in done]
-    print(f"{len(files)} PNGs, {len(todo)} to upload, user {a.user_id}")
+    print(f"{len(files)} files, {len(todo)} to upload, user {a.user_id}")
     if a.dry_run:
         for f in todo:
             print("  would upload", f.name, f.stat().st_size, "bytes")

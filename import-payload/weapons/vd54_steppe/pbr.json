@@ -1,0 +1,74 @@
+{
+  "Stock_Wood": {
+    "BaseColor": "textures_pbr/vd54_steppe_A_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_A_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_A_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_A_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/vd54_steppe_B_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_B_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_B_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_B_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/vd54_steppe_B_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_B_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_B_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_B_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/vd54_steppe_B_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_B_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_B_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_B_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/vd54_steppe_B_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_B_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_B_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_B_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/vd54_steppe_B_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_B_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_B_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_B_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/vd54_steppe_C_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_C_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_C_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_C_Metalness.png"
+  },
+  "FlashHider": {
+    "BaseColor": "textures_pbr/vd54_steppe_C_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_C_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_C_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_C_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/vd54_steppe_C_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_C_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_C_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_C_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/vd54_steppe_C_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_C_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_C_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_C_Metalness.png"
+  },
+  "Handguard_Wood": {
+    "BaseColor": "textures_pbr/vd54_steppe_D_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_D_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_D_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_D_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/vd54_steppe_D_BaseColor.png",
+    "Normal": "textures_pbr/vd54_steppe_D_Normal.png",
+    "Roughness": "textures_pbr/vd54_steppe_D_Roughness.png",
+    "Metalness": "textures_pbr/vd54_steppe_D_Metalness.png"
+  }
+}

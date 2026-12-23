@@ -1,0 +1,98 @@
+{
+  "Receiver": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "ChargingHandle": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/k45_bramble_A_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_A_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_A_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_A_Metalness.png"
+  },
+  "Handguard": {
+    "BaseColor": "textures_pbr/k45_bramble_D_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_D_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_D_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_D_Metalness.png"
+  },
+  "ReceiverJoint": {
+    "BaseColor": "textures_pbr/k45_bramble_D_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_D_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_D_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_D_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/k45_bramble_D_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_D_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_D_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_D_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/k45_bramble_D_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_D_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_D_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_D_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/k45_bramble_D_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_D_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_D_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_D_Metalness.png"
+  },
+  "Lower_Poly": {
+    "BaseColor": "textures_pbr/k45_bramble_B_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_B_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_B_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_B_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/k45_bramble_B_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_B_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_B_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_B_Metalness.png"
+  },
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/k45_bramble_C_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_C_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_C_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_C_Metalness.png"
+  },
+  "Buttpad_Rubber": {
+    "BaseColor": "textures_pbr/k45_bramble_C_BaseColor.png",
+    "Normal": "textures_pbr/k45_bramble_C_Normal.png",
+    "Roughness": "textures_pbr/k45_bramble_C_Roughness.png",
+    "Metalness": "textures_pbr/k45_bramble_C_Metalness.png"
+  }
+}

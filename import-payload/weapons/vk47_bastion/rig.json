@@ -1,0 +1,122 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "DustCover": "dustcover",
+  "GasTube_Poly": "gastube",
+  "Grip_Poly": "pistolgrip",
+  "Muzzle": "muzzleDevice",
+  "Handguard_Wood": "handguard",
+  "Stock_Wood": "stock"
+ },
+ "bboxMin": [
+  -0.314296,
+  -0.048231,
+  -0.200281
+ ],
+ "bboxMax": [
+  0.574,
+  0.0238,
+  0.0516
+ ],
+ "points": {
+  "RearAperture": [
+   0.152,
+   0.0,
+   0.0494
+  ],
+  "FrontPost": [
+   0.5394,
+   0.0,
+   0.0486
+  ],
+  "Muzzle": [
+   0.563,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.056,
+   0.0,
+   -0.092
+  ],
+  "Handguard": [
+   0.275,
+   0.0,
+   -0.0196
+  ],
+  "Trigger": [
+   0.008,
+   0.0,
+   -0.046
+  ],
+  "Mount_dustcover": [
+   0.03,
+   0.0,
+   0.0082
+  ],
+  "Mount_mount": [
+   -0.002,
+   0.0238,
+   -0.01
+  ],
+  "Mount_muzzle": [
+   0.5494,
+   0.0,
+   0.0
+  ],
+  "Mount_gastube": [
+   0.221,
+   0.0,
+   0.0268
+  ],
+  "Mount_handguard": [
+   0.177,
+   0.0,
+   0.0
+  ],
+  "Mount_pistolgrip": [
+   -0.042,
+   0.0,
+   -0.0284
+  ],
+  "Mount_stock": [
+   -0.084,
+   0.0,
+   -0.012
+  ],
+  "MagWell": [
+   0.097,
+   0.0,
+   -0.027
+  ]
+ },
+ "pivots": {
+  "Magazine": [
+   0.094,
+   0.0,
+   -0.034
+  ]
+ },
+ "tris": {
+  "Receiver": 6418,
+  "Trigger": 160,
+  "DustCover": 694,
+  "GasTube_Poly": 1068,
+  "Bolt": 822,
+  "Barrel": 1584,
+  "SightFront": 1166,
+  "Muzzle": 948,
+  "SightRear": 684,
+  "Handguard_Wood": 664,
+  "Grip_Poly": 776,
+  "Stock_Wood": 1148,
+  "Magazine": 2448
+ },
+ "note": "AKM pattern with side rail, wood and dark bakelite grip. Mesh names and groups as before; the selector lever is part of Receiver and rests on SAFE."
+}

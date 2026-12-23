@@ -1,0 +1,32 @@
+{
+ "Head_Mask": {
+  "BaseColor": "textures_pbr/face_strake_m50_BaseColor.png",
+  "Normal": "textures_pbr/face_strake_m50_Normal.png",
+  "Roughness": "textures_pbr/face_strake_m50_Roughness.png",
+  "Metalness": "textures_pbr/face_strake_m50_Metalness.png"
+ },
+ "Head_Lens": {
+  "BaseColor": "textures_pbr/face_strake_m50_Lens_BaseColor.png",
+  "Normal": "textures_pbr/face_strake_m50_Normal.png",
+  "Roughness": "textures_pbr/face_strake_m50_Roughness.png",
+  "Metalness": "textures_pbr/face_strake_m50_Metalness.png"
+ },
+ "Head_Module": {
+  "BaseColor": "textures_pbr/face_strake_m50_BaseColor.png",
+  "Normal": "textures_pbr/face_strake_m50_Normal.png",
+  "Roughness": "textures_pbr/face_strake_m50_Roughness.png",
+  "Metalness": "textures_pbr/face_strake_m50_Metalness.png"
+ },
+ "Head_Filters": {
+  "BaseColor": "textures_pbr/face_strake_m50_BaseColor.png",
+  "Normal": "textures_pbr/face_strake_m50_Normal.png",
+  "Roughness": "textures_pbr/face_strake_m50_Roughness.png",
+  "Metalness": "textures_pbr/face_strake_m50_Metalness.png"
+ },
+ "Head_Harness": {
+  "BaseColor": "textures_pbr/face_strake_m50_BaseColor.png",
+  "Normal": "textures_pbr/face_strake_m50_Normal.png",
+  "Roughness": "textures_pbr/face_strake_m50_Roughness.png",
+  "Metalness": "textures_pbr/face_strake_m50_Metalness.png"
+ }
+}

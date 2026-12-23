@@ -1,0 +1,80 @@
+{
+  "Receiver": {
+    "BaseColor": "textures_pbr/b338_ridge_A_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_A_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_A_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_A_Metalness.png"
+  },
+  "Grip_Poly": {
+    "BaseColor": "textures_pbr/b338_ridge_A_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_A_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_A_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_A_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "BoltHandle": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "MagRelease": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/b338_ridge_B_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_B_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_B_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_B_Metalness.png"
+  },
+  "Stock_Poly": {
+    "BaseColor": "textures_pbr/b338_ridge_C_BaseColor.png",
+    "Normal": "textures_pbr/b338_ridge_C_Normal.png",
+    "Roughness": "textures_pbr/b338_ridge_C_Roughness.png",
+    "Metalness": "textures_pbr/b338_ridge_C_Metalness.png"
+  }
+}

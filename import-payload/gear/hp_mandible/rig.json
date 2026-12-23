@@ -1,0 +1,112 @@
+{
+ "item": "hp_mandible",
+ "units": "m",
+ "studM": 0.28,
+ "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+ "bodyCentres": {
+  "Head": [
+   0,
+   0.392,
+   0
+  ]
+ },
+ "meshes": {
+  "Head_Shell": {
+   "part": "Head",
+   "min": [
+    -0.20503089427948,
+    -0.18605030298233033,
+    -0.27580000400543214
+   ],
+   "max": [
+    0.20503089427948,
+    0.0019528194889426233,
+    -0.027878030836582187
+   ],
+   "tris": 1880
+  },
+  "Head_Plate": {
+   "part": "Head",
+   "min": [
+    -0.05323391616344452,
+    -0.17601284027099612,
+    -0.2840561676025391
+   ],
+   "max": [
+    0.05323391616344452,
+    -0.0058136297017335895,
+    -0.23555981397628786
+   ],
+   "tris": 1252
+  },
+  "Head_Arms": {
+   "part": "Head",
+   "min": [
+    -0.22315999746322635,
+    -0.05460000216960908,
+    -0.07323238372802734
+   ],
+   "max": [
+    0.22315999746322635,
+    0.11619999766349794,
+    -0.006359794363379479
+   ],
+   "tris": 1928
+  }
+ },
+ "conflicts": [
+  "facewear",
+  "face shield"
+ ],
+ "previewHelmet": "helmet_varrow_hc",
+ "helmetOffsetsStuds": {
+  "helmet_varrow_hc": {
+   "back": 0,
+   "up": 0.001
+  },
+  "helmet_varrow_hc_carbon": {
+   "back": 0,
+   "up": -0.003
+  },
+  "helmet_varrow_sf": {
+   "back": 0,
+   "up": -0.028
+  },
+  "helmet_varrow_mt": {
+   "back": 0,
+   "up": -0.006
+  },
+  "helmet_wrenfold_caiman": {
+   "back": 0,
+   "up": -0.021
+  },
+  "helmet_eldmark_lb": {
+   "back": 0,
+   "up": -0.026
+  },
+  "helmet_eldmark_ridgeback": {
+   "back": 0,
+   "up": -0.046
+  },
+  "helmet_calder_cb": {
+   "back": 0,
+   "up": -0.075
+  },
+  "helmet_calder_railback": {
+   "back": 0,
+   "up": -0.096
+  },
+  "helmet_clearholt_warden": {
+   "back": 0,
+   "up": -0.081
+  },
+  "helmet_wrenfold_caiman_bump": {
+   "back": 0,
+   "up": -0.021
+  },
+  "helmet_bump_tn": {
+   "back": 0,
+   "up": 0.008
+  }
+ }
+}

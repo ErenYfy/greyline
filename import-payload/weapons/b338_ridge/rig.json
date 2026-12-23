@@ -1,0 +1,143 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Stock_Poly": "stock",
+  "Muzzle": "muzzleDevice"
+ },
+ "bboxMin": [
+  -0.343958,
+  -0.057616,
+  -0.1442
+ ],
+ "bboxMax": [
+  0.8874,
+  0.024,
+  0.0222
+ ],
+ "points": {
+  "RearAperture": [
+   0.014,
+   0.0,
+   0.062
+  ],
+  "FrontPost": [
+   0.204,
+   0.0,
+   0.062
+  ],
+  "Muzzle": [
+   0.8874,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.052,
+   0.0,
+   -0.104
+  ],
+  "Handguard": [
+   0.3,
+   0.0,
+   -0.0516
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.07
+  ],
+  "Mount_optic": [
+   0.1,
+   0.0,
+   0.0184
+  ],
+  "Mount_muzzle": [
+   0.812,
+   0.0,
+   0.0
+  ],
+  "Mount_grip": [
+   0.33,
+   0.0,
+   -0.0516
+  ],
+  "Mount_stock": [
+   -0.097,
+   0.0,
+   -0.034
+  ],
+  "Mount_handguard": [
+   0.4206,
+   0.0,
+   -0.03
+  ],
+  "Mount_tactical": [
+   0.33,
+   -0.0196,
+   -0.03
+  ],
+  "MagWell": [
+   0.098,
+   0.0,
+   -0.072
+  ],
+  "Port": [
+   0.099,
+   -0.016,
+   0.0
+  ]
+ },
+ "pivots": {
+  "Bolt": [
+   -0.008,
+   0.0,
+   0.0
+  ],
+  "BoltHandle": [
+   -0.008,
+   0.0,
+   0.0
+  ],
+  "Selector": [
+   -0.001,
+   0.0,
+   0.001
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.048
+  ],
+  "Magazine": [
+   0.098,
+   0.0,
+   -0.07
+  ],
+  "MagRelease": [
+   0.046,
+   0.0,
+   -0.076
+  ]
+ },
+ "tris": {
+  "Grip_Poly": 981,
+  "Receiver": 6655,
+  "Stock_Poly": 7688,
+  "Bolt": 614,
+  "BoltHandle": 548,
+  "Selector": 312,
+  "Trigger": 328,
+  "Magazine": 220,
+  "MagRelease": 52,
+  "Barrel": 356,
+  "Muzzle": 1754,
+  "SightFront": 276,
+  "SightRear": 276
+ },
+ "note": "L115A3 / AWM pattern. The safety (Selector) now sits on the bolt shroud on the right side, turn deg(+45) as before; it must move back with Bolt. Aim points stay above the rail because the real rifle has no iron sights; thin folded flip-ups fill the slots. Mesh names and groups as before."
+}

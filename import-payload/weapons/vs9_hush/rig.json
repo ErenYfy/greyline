@@ -1,0 +1,121 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Handguard_Poly": "handguard",
+  "Stock_Wood": "stock"
+ },
+ "bboxMin": [
+  -0.365222,
+  -0.0384,
+  -0.172352
+ ],
+ "bboxMax": [
+  0.528461,
+  0.022296,
+  0.036541
+ ],
+ "points": {
+  "RearAperture": [
+   0.21337,
+   0.0,
+   0.03324
+  ],
+  "FrontPost": [
+   0.509,
+   0.0,
+   0.03397
+  ],
+  "Muzzle": [
+   0.52846,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.06243,
+   0.0,
+   -0.08428
+  ],
+  "Handguard": [
+   0.16526,
+   0.0,
+   -0.0292
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.03287
+  ],
+  "Mount_mount": [
+   0.01836,
+   0.0185,
+   -0.01083
+  ],
+  "Mount_handguard": [
+   0.11568,
+   0.0,
+   0.0
+  ],
+  "Mount_pistolgrip": [
+   -0.03305,
+   0.0,
+   -0.04021
+  ],
+  "Mount_stock": [
+   -0.08373,
+   0.0,
+   -0.01083
+  ],
+  "MagWell": [
+   0.08814,
+   0.0,
+   -0.04952
+  ]
+ },
+ "pivots": {
+  "Selector": [
+   -0.0202,
+   0.0,
+   -0.01083
+  ],
+  "Trigger": [
+   -0.00294,
+   0.0,
+   -0.01671
+  ],
+  "Bolt": [
+   0.07712,
+   0.0,
+   0.00202
+  ],
+  "SightRear": [
+   0.26295,
+   0.0,
+   0.03103
+  ],
+  "Magazine": [
+   0.08814,
+   0.0,
+   -0.04952
+  ]
+ },
+ "tris": {
+  "Stock_Wood": 5630,
+  "Receiver": 2608,
+  "Selector": 510,
+  "Trigger": 180,
+  "Bolt": 266,
+  "Handguard_Poly": 524,
+  "Barrel": 2452,
+  "Muzzle": 732,
+  "SightFront": 600,
+  "SightRear": 824,
+  "Magazine": 288
+ },
+ "note": "Grip is part of the thumbhole stock like the real rifle: no separate pistolgrip mesh. Selector = safety lever on the right, turns about its pivot. New origin: bore z 0, trigger face x 0."
+}

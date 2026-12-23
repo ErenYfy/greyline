@@ -1,0 +1,26 @@
+{
+  "UpperTorso_Fabric": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_claude_A_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_claude_A_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_claude_A_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_claude_A_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_claude_B_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_claude_B_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_claude_B_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_claude_B_Metalness.png"
+  },
+  "UpperTorso_Plastic": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_claude_B_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_claude_B_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_claude_B_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_claude_B_Metalness.png"
+  },
+  "UpperTorso_Magazines": {
+    "BaseColor": "textures_pbr/rig_strake_ak5_claude_B_BaseColor.png",
+    "Normal": "textures_pbr/rig_strake_ak5_claude_B_Normal.png",
+    "Roughness": "textures_pbr/rig_strake_ak5_claude_B_Roughness.png",
+    "Metalness": "textures_pbr/rig_strake_ak5_claude_B_Metalness.png"
+  }
+}

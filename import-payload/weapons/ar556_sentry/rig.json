@@ -1,0 +1,154 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Stock_Poly": "stock",
+  "Pad_Rubber": "stock",
+  "Grip_Poly": "pistolgrip",
+  "Handguard": "handguard",
+  "Muzzle": "muzzleDevice"
+ },
+ "bboxMin": [
+  -0.307,
+  -0.0295,
+  -0.182356
+ ],
+ "bboxMax": [
+  0.5074,
+  0.0295,
+  0.0704
+ ],
+ "points": {
+  "Port": [
+   0.065,
+   -0.017,
+   0.007
+  ],
+  "MagWell": [
+   0.07,
+   0.0,
+   -0.072
+  ],
+  "RearAperture": [
+   -0.044,
+   0.0,
+   0.0624
+  ],
+  "FrontPost": [
+   0.3356,
+   0.0,
+   0.0624
+  ],
+  "Muzzle": [
+   0.506,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.066,
+   0.0,
+   -0.098
+  ],
+  "Handguard": [
+   0.216,
+   0.0,
+   -0.0295
+  ],
+  "Trigger": [
+   0.003,
+   0.0,
+   -0.06
+  ],
+  "Mount_optic": [
+   0.046,
+   0.0,
+   0.0295
+  ],
+  "Mount_muzzle": [
+   0.4596,
+   0.0,
+   0.0
+  ],
+  "Mount_grip": [
+   0.25,
+   0.0,
+   -0.0295
+  ],
+  "Mount_stock": [
+   -0.0834,
+   0.0,
+   0.0
+  ],
+  "Mount_handguard": [
+   0.1386,
+   0.0,
+   0.0
+  ],
+  "Mount_tactical": [
+   0.216,
+   -0.0295,
+   0.0
+  ]
+ },
+ "pivots": {
+  "Bolt": [
+   0.066,
+   0.0,
+   0.0
+  ],
+  "ChargingHandle": [
+   -0.066,
+   0.0,
+   0.024
+  ],
+  "Selector": [
+   -0.03,
+   0.0,
+   -0.0316
+  ],
+  "BoltCatch": [
+   0.0342,
+   0.0166,
+   -0.017
+  ],
+  "MagRelease": [
+   0.035,
+   0.0,
+   -0.031
+  ],
+  "Trigger": [
+   -0.001,
+   0.0,
+   -0.0372
+  ],
+  "Magazine": [
+   0.07,
+   0.0,
+   -0.066
+  ]
+ },
+ "tris": {
+  "Receiver": 8806,
+  "Bolt": 742,
+  "ChargingHandle": 276,
+  "Selector": 392,
+  "BoltCatch": 284,
+  "MagRelease": 516,
+  "Trigger": 188,
+  "Grip_Poly": 752,
+  "Barrel": 4364,
+  "Handguard": 5078,
+  "SightFront": 500,
+  "Muzzle": 1308,
+  "Stock_Poly": 2716,
+  "Pad_Rubber": 360,
+  "Magazine": 1068,
+  "SightRear": 5464
+ },
+ "note": "M4A1 pattern. New meshes keep the names of the old AR-556 so the slots and moving parts still work. Selector rests on SAFE. The front sight tower stays on the barrel."
+}

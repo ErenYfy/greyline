@@ -1,0 +1,101 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Handguard_Poly": "handguard",
+  "Stock_Poly": "stock"
+ },
+ "bboxMin": [
+  -0.354133,
+  -0.023195,
+  -0.203168
+ ],
+ "bboxMax": [
+  0.3264,
+  0.023195,
+  0.0654
+ ],
+ "points": {
+  "RearAperture": [
+   -0.05,
+   0.0,
+   0.0506
+  ],
+  "FrontPost": [
+   0.282,
+   0.0,
+   0.0508
+  ],
+  "Muzzle": [
+   0.3264,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.058,
+   0.0,
+   -0.11
+  ],
+  "Handguard": [
+   0.19,
+   0.0,
+   -0.025
+  ],
+  "Trigger": [
+   -0.002,
+   0.0,
+   -0.08
+  ],
+  "Mount_mount": [
+   0.024,
+   0.0,
+   0.0356
+  ],
+  "Mount_muzzle": [
+   0.306,
+   0.0,
+   0.0
+  ],
+  "Mount_handguard": [
+   0.1086,
+   0.0,
+   0.0
+  ],
+  "Mount_stock": [
+   -0.086,
+   0.0,
+   0.0
+  ],
+  "MagWell": [
+   0.08,
+   0.0,
+   -0.056
+  ]
+ },
+ "pivots": {
+  "Magazine": [
+   0.078,
+   0.0,
+   -0.04
+  ]
+ },
+ "tris": {
+  "Receiver": 3048,
+  "ChargingHandle": 352,
+  "Barrel": 204,
+  "Muzzle": 866,
+  "SightFront": 1570,
+  "SightRear": 2008,
+  "Lower_Poly": 2284,
+  "Trigger": 256,
+  "Handguard_Poly": 832,
+  "Stock_Poly": 3048,
+  "Magazine": 1600
+ },
+ "note": "MP5 pattern with the wide flat handguard and the A2 fixed stock. Mesh names and groups as before; the selector is part of Lower_Poly and rests on SAFE."
+}

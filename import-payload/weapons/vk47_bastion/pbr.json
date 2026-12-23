@@ -1,0 +1,80 @@
+{
+  "Receiver": {
+    "BaseColor": "textures_pbr/vk47_bastion_A_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_A_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_A_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_A_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/vk47_bastion_A_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_A_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_A_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_A_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/vk47_bastion_A_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_A_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_A_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_A_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/vk47_bastion_A_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_A_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_A_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_A_Metalness.png"
+  },
+  "DustCover": {
+    "BaseColor": "textures_pbr/vk47_bastion_D_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_D_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_D_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_D_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/vk47_bastion_D_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_D_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_D_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_D_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/vk47_bastion_D_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_D_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_D_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_D_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/vk47_bastion_D_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_D_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_D_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_D_Metalness.png"
+  },
+  "GasTube_Poly": {
+    "BaseColor": "textures_pbr/vk47_bastion_D_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_D_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_D_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_D_Metalness.png"
+  },
+  "Handguard_Wood": {
+    "BaseColor": "textures_pbr/vk47_bastion_D_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_D_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_D_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_D_Metalness.png"
+  },
+  "Stock_Wood": {
+    "BaseColor": "textures_pbr/vk47_bastion_C_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_C_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_C_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_C_Metalness.png"
+  },
+  "Grip_Poly": {
+    "BaseColor": "textures_pbr/vk47_bastion_C_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_C_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_C_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_C_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/vk47_bastion_C_BaseColor.png",
+    "Normal": "textures_pbr/vk47_bastion_C_Normal.png",
+    "Roughness": "textures_pbr/vk47_bastion_C_Roughness.png",
+    "Metalness": "textures_pbr/vk47_bastion_C_Metalness.png"
+  }
+}

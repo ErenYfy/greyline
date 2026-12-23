@@ -1,0 +1,174 @@
+{
+ "item": "hp_faceshield_clear",
+ "units": "m",
+ "studM": 0.28,
+ "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+ "bodyCentres": {
+  "Head": [
+   0,
+   0.392,
+   0
+  ]
+ },
+ "meshes": {
+  "Head_Frame": {
+   "part": "Head",
+   "min": [
+    -0.2458400058746338,
+    0.05412010550498963,
+    -0.06062083005905152
+   ],
+   "max": [
+    0.2458400058746338,
+    0.3218748235702515,
+    -0.008760105371475221
+   ],
+   "tris": 3646
+  },
+  "Head_Lens": {
+   "part": "Head",
+   "min": [
+    -0.23770961284637454,
+    0.12761119842529298,
+    -0.28611632823944094
+   ],
+   "max": [
+    0.23770961284637454,
+    0.3111103916168213,
+    -0.03975254535675049
+   ],
+   "tris": 1256
+  },
+  "Head_Clamp": {
+   "part": "Head",
+   "min": [
+    -0.23072000026702882,
+    0.05542893469333649,
+    -0.04620000183582306
+   ],
+   "max": [
+    0.23072000026702882,
+    0.1175999963283539,
+    0.051800000667572024
+   ],
+   "tris": 1788
+  }
+ },
+ "hinge": {
+  "pivot": [
+   0,
+   0.07335999846458435,
+   -0.028000000417232516
+  ],
+  "space": "Head local metres",
+  "axis": [
+   1,
+   0,
+   0
+  ],
+  "upDegrees": 86,
+  "downDegrees": 0,
+  "exportPose": "up",
+  "moving": [
+   "Head_Frame",
+   "Head_Lens"
+  ]
+ },
+ "conflicts": [
+  "night vision mount"
+ ],
+ "previewHelmet": "helmet_varrow_hc",
+ "helmetOffsetsStuds": {
+  "helmet_bump_tn": {
+   "back": 0,
+   "up": -0.002,
+   "scale": [
+    1.015,
+    1,
+    1
+   ]
+  },
+  "helmet_calder_cb": {
+   "back": 0,
+   "up": -0.103,
+   "scale": [
+    1.012,
+    1,
+    1
+   ]
+  },
+  "helmet_calder_railback": {
+   "back": 0,
+   "up": -0.118,
+   "scale": [
+    1.072,
+    1,
+    1
+   ]
+  },
+  "helmet_eldmark_lb": {
+   "back": 0,
+   "up": -0.017,
+   "scale": [
+    1.035,
+    1,
+    1
+   ]
+  },
+  "helmet_eldmark_ridgeback": {
+   "back": 0,
+   "up": -0.008,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  "helmet_varrow_hc": {
+   "back": 0,
+   "up": 0.0,
+   "scale": [
+    1.0,
+    1,
+    1
+   ]
+  },
+  "helmet_varrow_mt": {
+   "back": 0,
+   "up": -0.018,
+   "scale": [
+    1.067,
+    1,
+    1
+   ]
+  },
+  "helmet_varrow_sf": {
+   "back": 0,
+   "up": -0.018,
+   "scale": [
+    1.062,
+    1,
+    1
+   ]
+  },
+  "helmet_wrenfold_caiman": {
+   "back": 0,
+   "up": -0.034,
+   "scale": [
+    1.016,
+    1,
+    1
+   ]
+  },
+  "helmet_wrenfold_caiman_bump": {
+   "back": 0,
+   "up": -0.034,
+   "scale": [
+    1.016,
+    1,
+    1
+   ]
+  }
+ },
+ "helmetOffsetsNote": "studs in Head space: back (+ = towards the back of the head), up, out (away from the head, left side); scale = [x, y up, z] about the head centre. Colour versions use the values of their base helmet."
+}

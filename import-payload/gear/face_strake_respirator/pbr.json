@@ -1,0 +1,20 @@
+{
+  "Head_Mask": {
+    "BaseColor": "textures_pbr/face_strake_respirator_BaseColor.png",
+    "Normal": "textures_pbr/face_strake_respirator_Normal.png",
+    "Roughness": "textures_pbr/face_strake_respirator_Roughness.png",
+    "Metalness": "textures_pbr/face_strake_respirator_Metalness.png"
+  },
+  "Head_Filters": {
+    "BaseColor": "textures_pbr/face_strake_respirator_BaseColor.png",
+    "Normal": "textures_pbr/face_strake_respirator_Normal.png",
+    "Roughness": "textures_pbr/face_strake_respirator_Roughness.png",
+    "Metalness": "textures_pbr/face_strake_respirator_Metalness.png"
+  },
+  "Head_Straps": {
+    "BaseColor": "textures_pbr/face_strake_respirator_BaseColor.png",
+    "Normal": "textures_pbr/face_strake_respirator_Normal.png",
+    "Roughness": "textures_pbr/face_strake_respirator_Roughness.png",
+    "Metalness": "textures_pbr/face_strake_respirator_Metalness.png"
+  }
+}

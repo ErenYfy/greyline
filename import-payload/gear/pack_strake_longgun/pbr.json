@@ -1,0 +1,20 @@
+{
+  "UpperTorso_Fabric": {
+    "BaseColor": "textures_pbr/pack_strake_longgun_A_BaseColor.png",
+    "Normal": "textures_pbr/pack_strake_longgun_A_Normal.png",
+    "Roughness": "textures_pbr/pack_strake_longgun_A_Roughness.png",
+    "Metalness": "textures_pbr/pack_strake_longgun_A_Metalness.png"
+  },
+  "UpperTorso_Webbing": {
+    "BaseColor": "textures_pbr/pack_strake_longgun_B_BaseColor.png",
+    "Normal": "textures_pbr/pack_strake_longgun_B_Normal.png",
+    "Roughness": "textures_pbr/pack_strake_longgun_B_Roughness.png",
+    "Metalness": "textures_pbr/pack_strake_longgun_B_Metalness.png"
+  },
+  "UpperTorso_Plastic": {
+    "BaseColor": "textures_pbr/pack_strake_longgun_B_BaseColor.png",
+    "Normal": "textures_pbr/pack_strake_longgun_B_Normal.png",
+    "Roughness": "textures_pbr/pack_strake_longgun_B_Roughness.png",
+    "Metalness": "textures_pbr/pack_strake_longgun_B_Metalness.png"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "Head_Cups": {
+    "BaseColor": "textures_pbr/headset_strake_freeman_BaseColor.png",
+    "Normal": "textures_pbr/headset_strake_freeman_Normal.png",
+    "Roughness": "textures_pbr/headset_strake_freeman_Roughness.png",
+    "Metalness": "textures_pbr/headset_strake_freeman_Metalness.png"
+  },
+  "Head_Frame": {
+    "BaseColor": "textures_pbr/headset_strake_freeman_BaseColor.png",
+    "Normal": "textures_pbr/headset_strake_freeman_Normal.png",
+    "Roughness": "textures_pbr/headset_strake_freeman_Roughness.png",
+    "Metalness": "textures_pbr/headset_strake_freeman_Metalness.png"
+  },
+  "Head_Band": {
+    "BaseColor": "textures_pbr/headset_strake_freeman_BaseColor.png",
+    "Normal": "textures_pbr/headset_strake_freeman_Normal.png",
+    "Roughness": "textures_pbr/headset_strake_freeman_Roughness.png",
+    "Metalness": "textures_pbr/headset_strake_freeman_Metalness.png"
+  },
+  "Head_Mic": {
+    "BaseColor": "textures_pbr/headset_strake_freeman_BaseColor.png",
+    "Normal": "textures_pbr/headset_strake_freeman_Normal.png",
+    "Roughness": "textures_pbr/headset_strake_freeman_Roughness.png",
+    "Metalness": "textures_pbr/headset_strake_freeman_Metalness.png"
+  }
+}

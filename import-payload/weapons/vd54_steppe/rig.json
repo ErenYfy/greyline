@@ -1,0 +1,124 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "FlashHider": "muzzleDevice",
+  "Muzzle": "muzzleDevice",
+  "Handguard_Wood": "handguard",
+  "Stock_Wood": "stock"
+ },
+ "bboxMin": [
+  -0.336525,
+  -0.036,
+  -0.126539
+ ],
+ "bboxMax": [
+  0.889877,
+  0.0262,
+  0.047001
+ ],
+ "points": {
+  "RearAperture": [
+   0.2093,
+   0.0,
+   0.03694
+  ],
+  "FrontPost": [
+   0.78659,
+   0.0,
+   0.0395
+  ],
+  "Muzzle": [
+   0.88988,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.06498,
+   0.0,
+   -0.08584
+  ],
+  "Handguard": [
+   0.37962,
+   0.0,
+   -0.01744
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.05746
+  ],
+  "Mount_mount": [
+   0.0855,
+   0.025,
+   -0.01984
+  ],
+  "Mount_muzzle": [
+   0.81053,
+   0.0,
+   0.0
+  ],
+  "Mount_handguard": [
+   0.22709,
+   0.0,
+   0.0
+  ],
+  "Mount_stock": [
+   -0.08379,
+   0.0,
+   -0.01402
+  ],
+  "MagWell": [
+   0.13338,
+   0.0,
+   -0.03454
+  ]
+ },
+ "pivots": {
+  "Selector": [
+   0.00513,
+   0.0,
+   -0.02633
+  ],
+  "Trigger": [
+   0.00137,
+   0.0,
+   -0.03967
+  ],
+  "Bolt": [
+   0.15048,
+   0.0,
+   0.00137
+  ],
+  "SightRear": [
+   0.26778,
+   0.0,
+   0.03215
+  ],
+  "Magazine": [
+   0.13338,
+   0.0,
+   -0.03454
+  ]
+ },
+ "tris": {
+  "Stock_Wood": 2924,
+  "Receiver": 4066,
+  "Selector": 1126,
+  "Trigger": 176,
+  "Bolt": 258,
+  "Handguard_Wood": 1432,
+  "Barrel": 2028,
+  "SightFront": 1176,
+  "SightRear": 804,
+  "FlashHider": 1422,
+  "Muzzle": 160,
+  "Magazine": 1268
+ },
+ "note": "SVD standard pattern with laminated wood. Grip is part of the stock. Selector = safety lever on the right, turns about its pivot. New origin: bore z 0, trigger face x 0."
+}

@@ -1,0 +1,26 @@
+{
+  "Head_Eyecup": {
+    "BaseColor": "textures_pbr/hp_thermal_mono_BaseColor.png",
+    "Normal": "textures_pbr/hp_thermal_mono_Normal.png",
+    "Roughness": "textures_pbr/hp_thermal_mono_Roughness.png",
+    "Metalness": "textures_pbr/hp_thermal_mono_Metalness.png"
+  },
+  "Head_Glass": {
+    "BaseColor": "textures_pbr/hp_thermal_mono_BaseColor.png",
+    "Normal": "textures_pbr/hp_thermal_mono_Normal.png",
+    "Roughness": "textures_pbr/hp_thermal_mono_Roughness.png",
+    "Metalness": "textures_pbr/hp_thermal_mono_Metalness.png"
+  },
+  "Head_Body": {
+    "BaseColor": "textures_pbr/hp_thermal_mono_BaseColor.png",
+    "Normal": "textures_pbr/hp_thermal_mono_Normal.png",
+    "Roughness": "textures_pbr/hp_thermal_mono_Roughness.png",
+    "Metalness": "textures_pbr/hp_thermal_mono_Metalness.png"
+  },
+  "Head_Clip": {
+    "BaseColor": "textures_pbr/hp_thermal_mono_BaseColor.png",
+    "Normal": "textures_pbr/hp_thermal_mono_Normal.png",
+    "Roughness": "textures_pbr/hp_thermal_mono_Roughness.png",
+    "Metalness": "textures_pbr/hp_thermal_mono_Metalness.png"
+  }
+}

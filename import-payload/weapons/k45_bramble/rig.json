@@ -1,0 +1,150 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Handguard": "handguard",
+  "Stock_Poly": "stock",
+  "Buttpad_Rubber": "stock",
+  "Muzzle": "muzzleDevice",
+  "SightFront": "irons",
+  "SightRear": "irons"
+ },
+ "bboxMin": [
+  -0.36064,
+  -0.027,
+  -0.253444
+ ],
+ "bboxMax": [
+  0.3276,
+  0.027,
+  0.074159
+ ],
+ "points": {
+  "RearAperture": [
+   -0.055,
+   0.0,
+   0.0634
+  ],
+  "FrontPost": [
+   0.2746,
+   0.0,
+   0.0634
+  ],
+  "Muzzle": [
+   0.3276,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.056,
+   0.0,
+   -0.1
+  ],
+  "Handguard": [
+   0.225,
+   0.0,
+   -0.0296
+  ],
+  "Trigger": [
+   0.001,
+   0.0,
+   -0.066
+  ],
+  "Mount_optic": [
+   0.038,
+   0.0,
+   0.0546
+  ],
+  "Mount_muzzle": [
+   0.3,
+   0.0,
+   0.0
+  ],
+  "Mount_grip": [
+   0.225,
+   0.0,
+   -0.0296
+  ],
+  "Mount_stock": [
+   -0.107,
+   -0.0106,
+   0.011
+  ],
+  "Mount_handguard": [
+   0.171,
+   0.0,
+   0.0
+  ],
+  "Mount_tactical": [
+   0.228,
+   -0.0266,
+   -0.002
+  ],
+  "MagWell": [
+   0.11,
+   0.0,
+   -0.065
+  ],
+  "Port": [
+   0.0765,
+   -0.0175,
+   0.0026
+  ]
+ },
+ "pivots": {
+  "Bolt": [
+   0.076,
+   -0.011,
+   0.002
+  ],
+  "ChargingHandle": [
+   0.251,
+   0.012,
+   0.031
+  ],
+  "MagRelease": [
+   0.0816,
+   0.0,
+   -0.056
+  ],
+  "Selector": [
+   -0.0154,
+   0.0,
+   -0.0256
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.046
+  ],
+  "Magazine": [
+   0.108,
+   0.0,
+   -0.05
+  ]
+ },
+ "tris": {
+  "Receiver": 3132,
+  "Bolt": 214,
+  "Handguard": 2080,
+  "ChargingHandle": 312,
+  "Barrel": 204,
+  "Muzzle": 728,
+  "SightFront": 640,
+  "SightRear": 496,
+  "Lower_Poly": 2700,
+  "MagRelease": 224,
+  "Selector": 616,
+  "Trigger": 324,
+  "ReceiverJoint": 1032,
+  "Stock_Poly": 1128,
+  "Buttpad_Rubber": 232,
+  "Magazine": 436
+ },
+ "note": "UMP45 pattern with three rails. GunParts.luau: the Selector must turn deg(-80) per step (rest = SAFE, lever to the rear). Charging handle is on the front left like the real gun. The two sight towers are the irons group and sit on the flat deck."
+}

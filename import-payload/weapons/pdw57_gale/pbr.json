@@ -1,0 +1,62 @@
+{
+  "Shell_Poly": {
+    "BaseColor": "textures_pbr/pdw57_gale_A_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_A_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_A_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_A_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/pdw57_gale_B_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_B_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_B_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_B_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/pdw57_gale_B_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_B_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_B_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_B_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/pdw57_gale_B_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_B_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_B_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_B_Metalness.png"
+  },
+  "ChargingHandle": {
+    "BaseColor": "textures_pbr/pdw57_gale_B_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_B_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_B_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_B_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/pdw57_gale_C_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_C_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_C_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_C_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/pdw57_gale_D_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_D_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_D_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_D_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/pdw57_gale_D_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_D_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_D_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_D_Metalness.png"
+  },
+  "Optic_Ring": {
+    "BaseColor": "textures_pbr/pdw57_gale_D_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_D_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_D_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_D_Metalness.png"
+  },
+  "Lens": {
+    "BaseColor": "textures_pbr/pdw57_gale_D_BaseColor.png",
+    "Normal": "textures_pbr/pdw57_gale_D_Normal.png",
+    "Roughness": "textures_pbr/pdw57_gale_D_Roughness.png",
+    "Metalness": "textures_pbr/pdw57_gale_D_Metalness.png"
+  }
+}

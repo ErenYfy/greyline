@@ -1,0 +1,68 @@
+{
+  "Stock_Wood": {
+    "BaseColor": "textures_pbr/vs9_hush_A_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_A_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_A_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_A_Metalness.png"
+  },
+  "Receiver": {
+    "BaseColor": "textures_pbr/vs9_hush_B_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_B_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_B_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_B_Metalness.png"
+  },
+  "Trigger": {
+    "BaseColor": "textures_pbr/vs9_hush_B_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_B_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_B_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_B_Metalness.png"
+  },
+  "Selector": {
+    "BaseColor": "textures_pbr/vs9_hush_B_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_B_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_B_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_B_Metalness.png"
+  },
+  "Bolt": {
+    "BaseColor": "textures_pbr/vs9_hush_B_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_B_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_B_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_B_Metalness.png"
+  },
+  "SightRear": {
+    "BaseColor": "textures_pbr/vs9_hush_B_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_B_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_B_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_B_Metalness.png"
+  },
+  "Barrel": {
+    "BaseColor": "textures_pbr/vs9_hush_C_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_C_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_C_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_C_Metalness.png"
+  },
+  "Muzzle": {
+    "BaseColor": "textures_pbr/vs9_hush_C_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_C_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_C_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_C_Metalness.png"
+  },
+  "SightFront": {
+    "BaseColor": "textures_pbr/vs9_hush_C_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_C_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_C_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_C_Metalness.png"
+  },
+  "Handguard_Poly": {
+    "BaseColor": "textures_pbr/vs9_hush_D_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_D_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_D_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_D_Metalness.png"
+  },
+  "Magazine": {
+    "BaseColor": "textures_pbr/vs9_hush_D_BaseColor.png",
+    "Normal": "textures_pbr/vs9_hush_D_Normal.png",
+    "Roughness": "textures_pbr/vs9_hush_D_Roughness.png",
+    "Metalness": "textures_pbr/vs9_hush_D_Metalness.png"
+  }
+}

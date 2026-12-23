@@ -1,0 +1,136 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {},
+ "bboxMin": [
+  -0.086,
+  -0.0186,
+  -0.1274
+ ],
+ "bboxMax": [
+  0.1172,
+  0.0186,
+  0.0134
+ ],
+ "points": {
+  "RearAperture": [
+   -0.066,
+   0.0,
+   0.0124
+  ],
+  "FrontPost": [
+   0.104,
+   0.0,
+   0.0122
+  ],
+  "Muzzle": [
+   0.1172,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.05,
+   0.0,
+   -0.08
+  ],
+  "Handguard": [
+   0.033,
+   0.0,
+   -0.048
+  ],
+  "Trigger": [
+   0.001,
+   0.0,
+   -0.046
+  ],
+  "Mount_optic": [
+   -0.031,
+   0.0,
+   0.0086
+  ],
+  "Mount_muzzle": [
+   0.1156,
+   0.0,
+   0.0
+  ],
+  "Mount_grip": [
+   0.06,
+   0.0,
+   -0.0343
+  ],
+  "Mount_stock": [
+   -0.072,
+   0.0,
+   -0.015
+  ],
+  "Mount_handguard": [
+   0.0928,
+   0.0,
+   -0.02
+  ],
+  "Mount_tactical": [
+   0.079,
+   0.0,
+   -0.0343
+  ],
+  "MagWell": [
+   -0.059,
+   0.0,
+   -0.119
+  ],
+  "Port": [
+   0.016,
+   -0.0129,
+   0.002
+  ]
+ },
+ "pivots": {
+  "SlideStop": [
+   -0.01,
+   0.0,
+   -0.02
+  ],
+  "Selector": [
+   -0.0455,
+   0.0,
+   -0.0146
+  ],
+  "MagRelease": [
+   -0.024,
+   0.0,
+   -0.056
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.031
+  ],
+  "Magazine": [
+   -0.054,
+   0.0,
+   -0.12
+  ]
+ },
+ "tris": {
+  "Slide": 1770,
+  "Barrel": 480,
+  "Muzzle": 268,
+  "SightFront": 224,
+  "SightRear": 484,
+  "Receiver": 1512,
+  "Hardware": 996,
+  "Guard_Poly": 608,
+  "Grip_Rubber": 348,
+  "SlideStop": 560,
+  "Selector": 896,
+  "MagRelease": 204,
+  "Trigger": 476,
+  "Magazine": 184
+ },
+ "note": "M17 pattern: brown-tan metal slide, tan frame, black controls. Selector = thumb safety on both sides, down position = fire, turn deg(+35) as before. Mesh names and groups as before."
+}

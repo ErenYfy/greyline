@@ -1,0 +1,166 @@
+{
+ "item": "hp_thermal_mono",
+ "units": "m",
+ "studM": 0.28,
+ "axes": "roblox: +X character right, +Y up, +Z back (front -Z)",
+ "bodyCentres": {
+  "Head": [
+   0,
+   0.392,
+   0
+  ]
+ },
+ "meshes": {
+  "Head_Eyecup": {
+   "part": "Head",
+   "min": [
+    0.02272186100482941,
+    0.06570000171661378,
+    -0.39814672946929935
+   ],
+   "max": [
+    0.10327813148498537,
+    0.2850101947784424,
+    -0.27432902574539186
+   ],
+   "tris": 1236
+  },
+  "Head_Glass": {
+   "part": "Head",
+   "min": [
+    0.042899997234344484,
+    0.10844286918640138,
+    -0.36368041992187505
+   ],
+   "max": [
+    0.08309999942779542,
+    0.25340424776077275,
+    -0.26857702493667607
+   ],
+   "tris": 258
+  },
+  "Head_Body": {
+   "part": "Head",
+   "min": [
+    0.021599997878074647,
+    0.12710602998733522,
+    -0.37566704273223883
+   ],
+   "max": [
+    0.10409999608993531,
+    0.2850501823425293,
+    -0.24803169488906862
+   ],
+   "tris": 4740
+  },
+  "Head_Clip": {
+   "part": "Head",
+   "min": [
+    -0.018479999899864197,
+    0.15622056484222413,
+    -0.2725992798805237
+   ],
+   "max": [
+    0.08876000046730043,
+    0.20735953569412233,
+    -0.22068549156188966
+   ],
+   "tris": 578
+  }
+ },
+ "hinge": {
+  "pivot": [
+   0,
+   0.08659718394279481,
+   -0.24902467489242555
+  ],
+  "space": "Head local metres",
+  "axis": [
+   1,
+   0,
+   0
+  ],
+  "upDegrees": 118,
+  "downDegrees": 0,
+  "exportPose": "up",
+  "moving": [
+   "Head_Eyecup",
+   "Head_Glass",
+   "Head_Body",
+   "Head_Clip"
+  ]
+ },
+ "attachTo": {
+  "name": "NvgDovetail",
+  "positionDown": [
+   0,
+   0.05859718561172486,
+   -0.3346000146865845
+  ],
+  "space": "Head local metres",
+  "note": "rotates with the mount hinge; slides along the arm with Head_Shoe",
+  "mount": "hp_strake_g24"
+ },
+ "helmetOffsetsStuds": {
+  "helmet_eldmark_ridgeback": {
+   "back": -0.0369,
+   "up": 0.059,
+   "shoeSlide": 0.04
+  },
+  "helmet_varrow_sf": {
+   "back": -0.0462,
+   "up": 0.036,
+   "shoeSlide": 0.02
+  },
+  "helmet_eldmark_lb": {
+   "back": -0.026,
+   "up": 0.028,
+   "shoeSlide": 0.04
+  },
+  "helmet_varrow_hc": {
+   "back": 0.0014,
+   "up": 0.0,
+   "shoeSlide": 0
+  },
+  "helmet_varrow_hc_carbon": {
+   "back": -0.0074,
+   "up": -0.002,
+   "shoeSlide": 0
+  },
+  "helmet_calder_cb": {
+   "back": -0.0385,
+   "up": -0.057,
+   "shoeSlide": 0
+  },
+  "helmet_wrenfold_caiman": {
+   "back": -0.0566,
+   "up": 0.072,
+   "shoeSlide": 0.04
+  },
+  "helmet_wrenfold_caiman_bump": {
+   "back": -0.0555,
+   "up": 0.079,
+   "shoeSlide": 0.06
+  },
+  "helmet_calder_railback": {
+   "back": -0.061,
+   "up": 0.013,
+   "shoeSlide": 0
+  },
+  "helmet_clearholt_warden": {
+   "back": -0.0424,
+   "up": 0.03,
+   "shoeSlide": 0
+  },
+  "helmet_kordava_k47": {
+   "back": -0.0298,
+   "up": 0.009,
+   "shoeSlide": 0
+  },
+  "helmet_varrow_mt": {
+   "back": -0.0445,
+   "up": 0.017,
+   "shoeSlide": 0
+  }
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Optic_Ring": "optic",
+  "Lens": "optic"
+ },
+ "bboxMin": [
+  -0.34182,
+  -0.0281,
+  -0.10128
+ ],
+ "bboxMax": [
+  0.163385,
+  0.0281,
+  0.102254
+ ],
+ "points": {
+  "Muzzle": [
+   0.16333,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.04035,
+   0.0,
+   -0.04841
+  ],
+  "Handguard": [
+   0.04591,
+   0.0,
+   -0.07346
+  ],
+  "Trigger": [
+   0.0,
+   0.0,
+   -0.03728
+  ],
+  "Mount_optic": [
+   0.04035,
+   0.0,
+   0.07679
+  ],
+  "Mount_muzzle": [
+   0.11909,
+   0.0,
+   0.0
+  ],
+  "Mount_rail_left": [
+   0.04118,
+   0.0274,
+   0.06052
+  ],
+  "Mount_rail_right": [
+   0.04118,
+   -0.0274,
+   0.06052
+  ],
+  "EyeRear": [
+   0.00696,
+   0.0,
+   0.0889
+  ],
+  "EyeFront": [
+   0.06344,
+   0.0,
+   0.0889
+  ],
+  "MagWell": [
+   -0.07652,
+   0.0,
+   0.01336
+  ]
+ },
+ "pivots": {
+  "Trigger": [
+   -0.00974,
+   0.0,
+   -0.02059
+  ],
+  "Selector": [
+   -0.00473,
+   0.0,
+   -0.0537
+  ],
+  "ChargingHandle": [
+   0.07373,
+   0.0,
+   -0.00612
+  ],
+  "Magazine": [
+   -0.07652,
+   0.0,
+   0.02532
+  ]
+ },
+ "tris": {
+  "Shell_Poly": 10574,
+  "Trigger": 124,
+  "Selector": 768,
+  "Receiver": 4384,
+  "ChargingHandle": 800,
+  "Barrel": 176,
+  "Muzzle": 1810,
+  "Magazine": 468,
+  "Optic_Ring": 1272,
+  "Lens": 76
+ },
+ "note": "P90 standard pattern. The ring sight is its own part (Optic_Ring + Lens, slot optic). Sight axis = EyeRear/EyeFront. New origin: bore z 0, trigger face x 0."
+}

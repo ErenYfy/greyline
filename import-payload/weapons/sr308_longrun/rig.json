@@ -1,0 +1,151 @@
+{
+ "units": "meters",
+ "axes": {
+  "forward": "+X",
+  "up": "+Z",
+  "left": "+Y"
+ },
+ "fbx_studs_per_meter": 3.57,
+ "groups": {
+  "Stock_Poly": "stock",
+  "Handguard": "handguard",
+  "Muzzle": "muzzleDevice"
+ },
+ "bboxMin": [
+  -0.351962,
+  -0.0294,
+  -0.151501
+ ],
+ "bboxMax": [
+  0.6764,
+  0.0294,
+  0.0738
+ ],
+ "points": {
+  "Port": [
+   0.072,
+   -0.02,
+   0.005
+  ],
+  "MagWell": [
+   0.075,
+   0.0,
+   -0.072
+  ],
+  "RearAperture": [
+   -0.06,
+   0.0,
+   0.0672
+  ],
+  "FrontPost": [
+   0.4569,
+   0.0,
+   0.0672
+  ],
+  "Muzzle": [
+   0.676,
+   0.0,
+   0.0
+  ],
+  "PistolGrip": [
+   -0.07,
+   0.0,
+   -0.1
+  ],
+  "Handguard": [
+   0.29,
+   0.0,
+   -0.0294
+  ],
+  "Trigger": [
+   0.002,
+   0.0,
+   -0.062
+  ],
+  "Mount_optic": [
+   0.05,
+   0.0,
+   0.0342
+  ],
+  "Mount_muzzle": [
+   0.6336,
+   0.0,
+   0.0
+  ],
+  "Mount_grip": [
+   0.33,
+   0.0,
+   -0.0294
+  ],
+  "Mount_stock": [
+   -0.0984,
+   0.0,
+   -0.005
+  ],
+  "Mount_handguard": [
+   0.129,
+   0.0,
+   0.0
+  ],
+  "Mount_tactical": [
+   0.37,
+   -0.0294,
+   0.0
+  ]
+ },
+ "pivots": {
+  "Bolt": [
+   0.07,
+   0.0,
+   0.0
+  ],
+  "ChargingHandle": [
+   -0.09,
+   0.0,
+   0.024
+  ],
+  "Selector": [
+   -0.033,
+   0.0,
+   -0.0346
+  ],
+  "BoltCatch": [
+   0.032,
+   0.0196,
+   -0.02
+  ],
+  "MagRelease": [
+   0.033,
+   0.0,
+   -0.035
+  ],
+  "Trigger": [
+   -0.002,
+   0.0,
+   -0.038
+  ],
+  "Magazine": [
+   0.075,
+   0.0,
+   -0.07
+  ]
+ },
+ "tris": {
+  "Receiver": 4522,
+  "Bolt": 530,
+  "ChargingHandle": 292,
+  "Selector": 788,
+  "BoltCatch": 288,
+  "MagRelease": 444,
+  "Trigger": 180,
+  "Grip_Poly": 740,
+  "Stock_Poly": 3378,
+  "Barrel": 2324,
+  "Muzzle": 892,
+  "Handguard": 9158,
+  "Magazine": 348,
+  "SightRear": 1228,
+  "SightFront": 768
+ },
+ "note": "M110 pattern. Mesh names as before; selector rests on SAFE; both flip-up sights are drawn raised."
+}
