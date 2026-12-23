@@ -74,7 +74,8 @@ export type ItemDef = {
 	-- Hearing.profile turns it into sound settings.
 	hearing: number?,
 	-- Helmets with a built-in face piece: the face cover or eyewear slot
-	-- cannot be filled while the helmet is worn (EquipSlots.canEquip).
+	-- cannot be filled while the helmet is worn (EquipSlots.canEquip). A full
+	-- mask (face cover) blocks eyewear the same way.
 	blocksFaceCover: boolean?,
 	blocksEyewear: boolean?,
 	-- Armbands: the band's colour as { r, g, b } (0-255) and its name.
@@ -273,6 +274,7 @@ export type Handling = {
 -- What a gear part does.
 export type GearPartKind =
 	"shroud"
+	| "mount"
 	| "nvg"
 	| "light"
 	| "strobe"
@@ -282,6 +284,7 @@ export type GearPartKind =
 	| "patch"
 	| "cover"
 	| "visor"
+	| "mandible"
 
 -- Static definition of a gear part. Item data (size, weight, price) lives in
 -- ItemsGearMods.luau under the same id, category "GearPart".
@@ -292,6 +295,8 @@ export type GearPartDef = {
 	slots: { string },
 	-- Slots that must hold a part before this one fits (NVG needs a Shroud).
 	requires: { string }?,
+	-- Slots that must be empty: the parts would sit in the same place.
+	conflicts: { string }?,
 	-- Has two states (NVG up/down, light on/off, strobe on/off).
 	toggle: boolean?,
 	-- EarPro: hearing multiplier, same scale as a headset's `hearing`.

@@ -1275,7 +1275,7 @@ function InventoryScreen.new(parent: Instance, sideTitle: string, options: Optio
 			elseif EquipSlots.blockedBy(slot, helmetDef) then
 				blocked = "BLOCKED BY HELMET"
 			elseif EquipSlots.blockedByItem(slot, helmet, Items.get) then
-				blocked = "HELMET EAR PRO"
+				blocked = if slot == "headset" then "HELMET EAR PRO" else "HELMET JAW GUARD"
 			end
 			slotCard(slotsFrame, slot, s[2], view.slots[slot], i, blocked)
 		end

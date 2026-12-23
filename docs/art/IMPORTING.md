@@ -221,6 +221,30 @@ The output Model keeps the import's pivot (as the Studio script does). Each
 MeshPart sits at its scene position, with Anchored, CanCollide, CanQuery and
 CanTouch false, Massless true and CastShadow true.
 
+## Without the Studio importer
+
+Works for guns and gear, and needs no clicks in Studio. One folder per item,
+`<payload>/gear/<id>/` or `<payload>/weapons/<id>/`, with `<id>.fbx`,
+`rig.json`, `pbr.json` and `textures_pbr/`.
+
+1. `python tools/upload-images.py <item folder> <item folder>/model-ids.json`
+   uploads the FBX as a *Model* asset (at most 20 MB, 20,000 triangles per
+   mesh). The same script on `textures_pbr/` uploads the maps. New assets stay
+   on the account, so only upload art that is approved.
+2. The upload returns the Model's id but not its mesh ids, and the API key may
+   not download assets. `tools/studio_dump_models.luau` is a temporary Studio
+   plugin that prints them to the log; its header has the steps.
+3. Put it together as `results.json`: `{ "textures": { "<file stem>": id },
+   "meshes": [ the GLDUMP rows ] }`.
+4. `lune run tools/assemble_models.luau <payload> results.json assets` checks
+   every item against its rig.json and writes `assets/Gear/<id>.rbxm` and
+   `assets/Weapons/<id>.rbxm`. Items that don't match are listed and skipped.
+5. Guns: update WeaponArt as above. Helmet parts: `GearArt.HEAD_PARTS` (hinge)
+   and `GearParts.FITS` (offset per helmet), both from rig.json.
+
+See-through lenses: a mesh with the role `Lens`, `Visor` or `Shield` needs its
+own BaseColor with an alpha channel. An RGB map comes out solid.
+
 ## Gaps
 
 - **Spare magazine art has no consumer.** `Assets.Mags` models are rigged

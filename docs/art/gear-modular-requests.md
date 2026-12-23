@@ -95,6 +95,14 @@ The 2026-12-21 art batch (built by the art queue, art/gear/<id>/ on art/gear3d).
 - **hp_cover_caiman**: Veldt Wrenfold Caiman Helmet Cover. Slot `Cover`. Fitted fabric cover modelled on helmet_wrenfold_caiman_bump.
 - **hp_lynx_visor**: Black Lynx Armoured Visor. Slot `Visor` (helmet_kordava_lynx only). Armoured face shield with a glass window on two temple pivots; up on the dome or down over the face.
 
+The 2026-12-23 batch, also in head space and flip parts UP. They sit a little differently on each helmet: `GearParts.FITS` holds the offsets from rig.json (`helmetOffsetsStuds`) and the list of helmets each one fits.
+
+- **hp_strake_g24**: Black Strake G-24 Night Vision Mount. Slot `Mount`. Hooks into the shroud built into the helmet; its arm turns down with the device on it and the shoe slides along the arm.
+- **hp_thermal_mono**: Black Lumivane T-1 Thermal Monocular. Slot `NVG` (needs the mount in `Mount`).
+- **hp_mandible**: Grey Strake Jaw Guard. Slot `Mandible`. No face cover or face shield with it.
+- **hp_faceshield_clear**: Clear Strake Face Shield. Slot `Visor`. See-through, flips up on its own rail clamps; no night vision mount or jaw guard with it.
+- **hp_k63_visor**: art only until helmet_kordava_k63 is in the game.
+
 ## 5. (Retired) Placards and pouches
 
 Cut by Eren on 2026-12-20: carriers, rigs and armour keep their built-in pouches. Nothing to build.

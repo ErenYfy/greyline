@@ -101,7 +101,7 @@ return {
 			local all = table.concat(GearParts.RAIL_HIGHCUT, " ")
 			T.eq(slots("helmet_kordava_lynx"), "Goggles Cover Visor", "lynx")
 			T.eq(slots("helmet_ballistic"), all, "high-cut")
-			T.eq(slots("helmet_tidewater"), all, "railed bump")
+			T.eq(slots("helmet_tidewater"), `{all} Visor Mandible`, "railed bump")
 			-- Mid-cut, no rails: shroud, NVG, goggles, patches, cover.
 			for _, id in { "helmet_ridge6", "helmet_ridge6_mandible" } do
 				T.eq(slots(id), "Shroud NVG Goggles PatchFront PatchSide Cover", id)
@@ -140,9 +140,86 @@ return {
 			end
 			-- Colour variants share their base's model and slots.
 			T.eq(slots("helmet_hc1"), all, "high-cut variant")
-			T.eq(slots("helmet_ventline"), all, "bump variant")
+			T.eq(slots("helmet_ventline"), slots("helmet_tidewater"), "bump variant")
 			T.eq(slots("helmet_visor"), slots("helmet_hc4_shield"), "shield variant")
 			T.eq(slots("helmet_ridge6_vd"), slots("helmet_ridge6"), "mid-cut variant")
+		end,
+	},
+	{
+		name = "night vision chain: shroud on the helmet, then the mount, then the device",
+		run = function()
+			local helmet = item("helmet_varrow_hc")
+			local ok, reason = GearMods.canInstall(helmet, "NVG", "hp_thermal_mono", nil)
+			T.falsy(ok, "no device without the mount")
+			T.eq(reason, "needs a Mount first")
+			fit(helmet, "Mount", "hp_strake_g24")
+			fit(helmet, "NVG", "hp_thermal_mono")
+			T.falsy(GearMods.canRemove(helmet, "Mount"), "device still on it")
+			-- The arm swings with the device.
+			local function mountDown(): boolean
+				for _, look in GearMods.lookParts({ helmet = helmet }) do
+					if look.slot == "Mount" then
+						return look.active == true
+					end
+				end
+				error("no mount drawn")
+			end
+			T.falsy(mountDown(), "up at first")
+			GearMods.setActive(helmet, "NVG", true)
+			T.truthy(mountDown(), "down with the device")
+			-- Devices that bring their own mount can't share the shroud.
+			local other = item("helmet_varrow_hc")
+			fit(other, "Shroud", "hp_shroud_bk")
+			fit(other, "NVG", "hp_nvg_b7")
+			T.falsy(GearMods.canInstall(other, "Mount", "hp_strake_g24", nil), "shroud is taken")
+			GearMods.remove(other, "NVG")
+			fit(other, "Mount", "hp_strake_g24")
+			T.falsy(GearMods.canInstall(other, "NVG", "hp_nvg_b7", nil), "mount is in the way")
+			-- Nothing to evict from a good helmet.
+			T.eq(#GearMods.sanitize(helmet), 0, "survives a load")
+		end,
+	},
+	{
+		name = "fitted parts go only on helmets they were measured for",
+		run = function()
+			for id, fits in GearParts.FITS do
+				local def = GearMods.get(id)
+				assert(def ~= nil, `{id} is a gear part`)
+				for helmet in fits do
+					T.truthy(GearMods.hasSlot(helmet, def.slots[1]), `{helmet} offers {def.slots[1]}`)
+				end
+			end
+			local lynx = item("helmet_kordava_lynx")
+			T.falsy(GearMods.canInstall(lynx, "Visor", "hp_faceshield_clear", nil), "shield on a Lynx")
+			local rail = item("helmet_varrow_hc")
+			T.falsy(GearMods.canInstall(rail, "Visor", "hp_lynx_visor", nil), "Lynx visor on a rail helmet")
+			T.falsy(GearMods.hasSlot("helmet_ballistic", "Mount"), "not measured, no slot")
+			-- A part saved on a helmet it isn't made for comes off on load.
+			rail.mods = { Visor = item("hp_lynx_visor") }
+			T.eq(#GearMods.sanitize(rail), 1, "evicted")
+		end,
+	},
+	{
+		name = "face shield, jaw guard, night vision mount and face covers don't overlap",
+		run = function()
+			local shield = item("helmet_varrow_hc")
+			fit(shield, "Visor", "hp_faceshield_clear")
+			T.falsy(GearMods.canInstall(shield, "Mount", "hp_strake_g24", nil), "mount under a shield")
+			T.falsy(GearMods.canInstall(shield, "Mandible", "hp_mandible", nil), "jaw guard under a shield")
+			fit(shield, "Shroud", "hp_shroud_bk")
+			T.falsy(GearMods.canInstall(shield, "NVG", "hp_nvg_b7", nil), "NVG under a shield")
+			local jaw = item("helmet_varrow_hc")
+			local ctx = { equipSlot = "helmet", loadout = { faceCover = item("face_strake_m50") } }
+			T.falsy(GearMods.canInstall(jaw, "Mandible", "hp_mandible", ctx), "mask worn")
+			fit(jaw, "Mandible", "hp_mandible")
+			local mask = Items.getOrError("face_strake_respirator")
+			T.falsy(EquipSlots.canEquip("faceCover", mask, { helmet = jaw }, Items.get), "jaw guard worn")
+			T.truthy(EquipSlots.canEquip("faceCover", mask, { helmet = shield }, Items.get), "shield is fine")
+			local hc = Items.getOrError("helmet_varrow_hc")
+			T.falsy(
+				EquipSlots.canEquip("helmet", hc, { faceCover = item("face_strake_m50") }, Items.get, jaw),
+				"helmet with a jaw guard over a mask"
+			)
 		end,
 	},
 	{
@@ -487,7 +564,7 @@ return {
 					parts += 1
 				end
 			end
-			T.eq(parts, 24, "helmet parts")
+			T.eq(parts, 28, "helmet parts")
 			-- The belts and pouches are gone for good.
 			for _, id in { "belt_cobra", "belt_duty", "pc_placard_triple_cy", "pc_med_cy", "pc_holster_bk" } do
 				T.eq(Items.get(id), nil, `{id} retired`)

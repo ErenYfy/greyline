@@ -58,6 +58,8 @@ local CATEGORY: { [string]: Types.ItemCategory } = {
 -- Slots a helmet flag can close, and the readable refusal for each.
 EquipSlots.FACE_BLOCKED_REASON = "Your helmet's face piece leaves no room for a face cover."
 EquipSlots.EYES_BLOCKED_REASON = "Your helmet's face piece leaves no room for eyewear."
+EquipSlots.MASK_BLOCKED_REASON = "Your mask leaves no room for eyewear."
+EquipSlots.MASK_WORN_REASON = "Take off your eyewear first: this mask covers the eyes."
 EquipSlots.FACE_WORN_REASON = "Take off your face cover first: this helmet covers the face."
 EquipSlots.EYES_WORN_REASON = "Take off your eyewear first: this helmet covers the eyes."
 EquipSlots.EARS_BLOCKED_REASON = "Your helmet's ear pro already covers your ears."
@@ -70,6 +72,16 @@ EquipSlots.EARPRO_SLOT = "EarPro"
 function EquipSlots.hasEarPro(helmet: ItemInstance?): boolean
 	local mods = if helmet ~= nil then helmet.mods else nil
 	return mods ~= nil and mods[EquipSlots.EARPRO_SLOT] ~= nil
+end
+
+-- The helmet slot whose fitted part covers the lower face: jaw armour leaves
+-- no room for a face cover.
+EquipSlots.MANDIBLE_SLOT = "Mandible"
+
+-- Does this helmet instance have jaw armour fitted?
+function EquipSlots.hasMandible(helmet: ItemInstance?): boolean
+	local mods = if helmet ~= nil then helmet.mods else nil
+	return mods ~= nil and mods[EquipSlots.MANDIBLE_SLOT] ~= nil
 end
 
 -- Slots that hold a weapon the player can draw.
@@ -114,13 +126,15 @@ function EquipSlots.blockedBy(slot: string, helmetDef: ItemDef?): boolean
 end
 
 -- Is `slot` closed by this worn helmet instance? Like blockedBy, plus the
--- headset slot under helmet ear pro.
+-- headset slot under helmet ear pro and the face slot under jaw armour.
 function EquipSlots.blockedByItem(slot: string, helmet: ItemInstance?, getDef: (string) -> ItemDef?): boolean
 	if helmet == nil then
 		return false
 	end
 	if slot == "headset" then
 		return EquipSlots.hasEarPro(helmet)
+	elseif slot == "faceCover" and EquipSlots.hasMandible(helmet) then
+		return true
 	end
 	return EquipSlots.blockedBy(slot, getDef(helmet.defId))
 end
@@ -145,12 +159,20 @@ function EquipSlots.canEquip(
 	end
 	if slot == "faceCover" or slot == "eyewear" then
 		local helmet: ItemInstance? = loadout.helmet
-		if helmet ~= nil and EquipSlots.blockedBy(slot, getDef(helmet.defId)) then
+		if EquipSlots.blockedByItem(slot, helmet, getDef) then
 			return false,
 				if slot == "faceCover" then EquipSlots.FACE_BLOCKED_REASON else EquipSlots.EYES_BLOCKED_REASON
 		end
+		-- A full mask has its own eye pieces.
+		local mask: ItemInstance? = loadout.faceCover
+		local maskDef = if mask ~= nil then getDef(mask.defId) else nil
+		if slot == "eyewear" and maskDef ~= nil and maskDef.blocksEyewear then
+			return false, EquipSlots.MASK_BLOCKED_REASON
+		elseif slot == "faceCover" and def.blocksEyewear and loadout.eyewear ~= nil then
+			return false, EquipSlots.MASK_WORN_REASON
+		end
 	elseif slot == "helmet" then
-		if def.blocksFaceCover and loadout.faceCover ~= nil then
+		if (def.blocksFaceCover or EquipSlots.hasMandible(item)) and loadout.faceCover ~= nil then
 			return false, EquipSlots.FACE_WORN_REASON
 		end
 		if def.blocksEyewear and loadout.eyewear ~= nil then
@@ -176,7 +198,6 @@ function EquipSlots.wornLooks(
 ): { [string]: string }
 	local looks: { [string]: string } = {}
 	local helmet: ItemInstance? = loadout.helmet
-	local helmetDef = if helmet ~= nil then getDef(helmet.defId) else nil
 	for _, slot in EquipSlots.LOOK_SLOTS do
 		local item: ItemInstance? = loadout[slot]
 		local look: string? = fallback[slot]
@@ -184,11 +205,7 @@ function EquipSlots.wornLooks(
 			local def = getDef(item.defId)
 			look = if def ~= nil then def.look else nil
 		end
-		if
-			look ~= nil
-			and not EquipSlots.blockedBy(slot, helmetDef)
-			and not (slot == "headset" and EquipSlots.hasEarPro(helmet))
-		then
+		if look ~= nil and not EquipSlots.blockedByItem(slot, helmet, getDef) then
 			looks[slot] = look
 		end
 	end
@@ -279,10 +296,9 @@ function EquipSlots.sanitize(
 	end
 	-- A face cover or eyewear under a helmet that closes that slot.
 	local helmet = loadout.helmet
-	local helmetDef = if helmet ~= nil then getDef(helmet.defId) else nil
 	for _, slot in { "faceCover", "eyewear" } :: { EquipSlot } do
 		local item = loadout[slot]
-		if item ~= nil and EquipSlots.blockedBy(slot, helmetDef) then
+		if item ~= nil and EquipSlots.blockedByItem(slot, helmet, getDef) then
 			loadout[slot] = nil
 			table.insert(evicted, { slot = slot, item = item })
 		end

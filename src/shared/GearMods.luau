@@ -12,6 +12,8 @@
 -- A part goes in a slot when the shell has that slot, the slot is empty, the
 -- part lists the slot, and every slot it `requires` is filled (NVG needs a
 -- Shroud). A part comes off when no other fitted part requires its slot.
+-- Parts made for particular helmets (GearParts.FITS) go on those only, and a
+-- part can rule out another slot (a face shield and an NVG mount).
 --
 -- EarPro decision: ear pro fitted on a worn helmet IS the player's headset.
 -- It sets hearing (hearingDefId) and closes the separate headset slot:
@@ -43,12 +45,37 @@ GearMods.FRONT_PENALTY = 10
 GearMods.REAR_PENALTY = 5
 
 GearMods.HEADSET_WORN_REASON = "Take off your headset first: helmet ear pro replaces it."
+GearMods.FACE_WORN_REASON = "Take off your face cover first: the jaw armour sits there."
 GearMods.EARPRO_FITTED_REASON = "Your helmet's ear pro already covers your ears."
 
 local byId: { [string]: GearPartDef } = {}
 for _, def in GearParts.LIST do
 	assert(byId[def.id] == nil, `duplicate gear part {def.id}`)
 	byId[def.id] = def
+end
+
+-- Is `partId` made for this shell? (Parts without a FITS entry go anywhere.)
+local function madeFor(partId: string, shell: ItemInstance): boolean
+	local fits = GearParts.FITS[partId]
+	return fits == nil or fits[Items.baseOf(shell.defId)] ~= nil
+end
+
+-- The slot of a fitted part that can't share the helmet with `def` in `slot`,
+-- if any (either part may name the conflict).
+local function conflictSlot(shell: ItemInstance, slot: string, def: GearPartDef): string?
+	for other, part in shell.mods or {} do
+		local otherDef = byId[part.defId]
+		if
+			table.find(def.conflicts or {}, other) ~= nil
+			or (otherDef ~= nil and table.find(otherDef.conflicts or {}, slot) ~= nil)
+		then
+			-- The device on a mount rules out other devices' own mounts, not itself.
+			if table.find(def.requires or {}, other) == nil then
+				return other
+			end
+		end
+	end
+	return nil
 end
 
 local NO_SLOTS: { string } = table.freeze({} :: { string })
@@ -134,6 +161,14 @@ function GearMods.canInstall(
 	if table.find(def.slots, slot) == nil then
 		return false, `doesn't go in the {slot} slot`
 	end
+	if not madeFor(partId, shell) then
+		return false, "not made for this helmet"
+	end
+	local clash = conflictSlot(shell, slot, def)
+	if clash ~= nil then
+		local other = GearMods.partAt(shell, clash) :: ItemInstance
+		return false, `no room next to the {shortName(other.defId)}`
+	end
 	for _, needed in def.requires or {} do
 		if GearMods.partAt(shell, needed) == nil then
 			return false, `needs a {needed} first`
@@ -143,6 +178,11 @@ function GearMods.canInstall(
 		local loadout = ctx.loadout
 		if loadout ~= nil and loadout.headset ~= nil then
 			return false, GearMods.HEADSET_WORN_REASON
+		end
+	elseif def.kind == "mandible" and ctx ~= nil and ctx.equipSlot == "helmet" then
+		local loadout = ctx.loadout
+		if loadout ~= nil and loadout.faceCover ~= nil then
+			return false, GearMods.FACE_WORN_REASON
 		end
 	end
 	return true, nil
@@ -244,7 +284,12 @@ function GearMods.sanitize(shell: ItemInstance): { ItemInstance }
 	for _, key in keys do
 		local part = mods[key]
 		local def = if type(part) == "table" then byId[part.defId] else nil
-		if table.find(slots, key) == nil or def == nil or table.find(def.slots, key) == nil then
+		if
+			table.find(slots, key) == nil
+			or def == nil
+			or table.find(def.slots, key) == nil
+			or not madeFor(def.id, shell)
+		then
 			evict(key)
 		end
 	end
@@ -365,12 +410,22 @@ function GearMods.lookParts(loadout: { [string]: any }): { PartLook }
 	for _, equipSlot in GearMods.EQUIP_SLOTS do
 		local shell: ItemInstance? = loadout[equipSlot]
 		if shell ~= nil then
-			for _, f in GearMods.fitted(shell) do
+			local fitted = GearMods.fitted(shell)
+			for _, f in fitted do
+				local active = f.part.active == true
+				if f.def.kind == "mount" then
+					-- The mount's arm swings with the device clipped on it.
+					for _, other in fitted do
+						if other.def.kind == "nvg" and other.part.active == true then
+							active = true
+						end
+					end
+				end
 				table.insert(out, {
 					on = equipSlot,
 					slot = f.slot,
 					id = f.part.defId,
-					active = if f.part.active == true then true else nil,
+					active = if active then true else nil,
 				})
 			end
 		end

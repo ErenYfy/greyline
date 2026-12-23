@@ -820,6 +820,29 @@ Built by the art queue from Eren's reference shots, each in art/gear/<id>/ on ar
 
 **rig_hollowmere_mk3: Veldt Hollowmere MK-3 Rig**: rig slot; large chest rig.
 
+
+### 6.10 2026-12-23 wearables art batch (9 items)
+
+Built in Blender from photos of the real products, approved one by one. Shipped as `<id>.rbxm` through docs/art/IMPORTING.md, "Without the Studio importer". rig_strake_ak5 was redone in the same batch and keeps its id. The helmet parts are in gear-modular-requests.md.
+
+**headset_strake_freeman: Strake Freeman V**: headset slot; tan comms headset with boom mic, buttons on the left cup only, no cable at the back.
+
+**face_strake_respirator: Black Strake Half Respirator**: faceCover slot; half mask, two dark grey filters.
+
+**face_strake_m50: Black Strake M-50 Gas Mask**: faceCover slot; full mask, clear lens, no eyewear under it.
+
+**face_grimwald_gp5: Grey Grimwald GP-5 Gas Mask**: faceCover slot; rubber hood, round clear eye pieces, green canister, no eyewear under it.
+
+**carrier_strake_op6: Coyote Strake OP-6 Carrier**: rig slot; class 4 plate carrier.
+
+**rig_grimwald_t56: Olive Grimwald T-56 Chest Rig**: rig slot; plain canvas chest rig.
+
+**rig_grimwald_harrier: Olive Grimwald Harrier Harness**: rig slot; belt harness with a butt pack (there is no belt slot).
+
+**pack_grimwald_trizip: Coyote Grimwald Tri-Zip Pack**: backpack slot; three-zip pack.
+
+**pack_strake_longgun: Coyote Strake Long-Gun Pack**: backpack slot; tall pack with a rifle sleeve.
+
 ---
 
 ## 7. Runs
@@ -852,6 +875,7 @@ Each run is one Codex job of ~5 items, ordered by what players see most: helmets
 | 22–25 | Colourway albedo maps, section 7.2 (no new meshes) |
 | 26 (2026-12-20 helmet batch) | helmet_varrow_hc, helmet_eldmark_ridgeback, helmet_ashby_cs, helmet_kordava_k47, helmet_varrow_sf, helmet_wrenfold_caiman, helmet_calder_railback, helmet_varrow_mt, helmet_clearholt_warden, helmet_eldmark_lb, helmet_eldmark_lw, helmet_kordava_k28, helmet_kordava_lynx, helmet_wrenfold_caiman_bump, helmet_varrow_hc_carbon (one Codex job per helmet, pass-4 recipe, true size) |
 | 27 (2026-12-21 wearables batch, done by the art queue) | headset_tolvane_bastion, headset_quillmere_c3, headset_quillmere_c4, headset_quillmere_c5, headset_strake_g1_mic, eyes_ostrin_roamer, eyes_ostrin_diffract, eyes_ostrin_jshield, eyes_lumivane_gk50, eyes_ostrin_lowline, eyes_lumivane_crossline, eyes_ostrin_navigator, face_hollowmere_kv_open, face_hollowmere_bala, face_hollowmere_ski, hat_ballcap, carrier_hollowmere_slick, carrier_strake_ranger, carrier_strake_lv, carrier_grimwald_jump, carrier_hollowmere_lasercut, carrier_grimwald_assaulter, armor_grimwald_ot2, armor_grimwald_iv, armor_grimwald_k45, rig_hollowmere_micro, rig_strake_ak5, rig_hollowmere_mk3 |
+| 28 (2026-12-23 wearables batch, done in Blender) | headset_strake_freeman, face_strake_respirator, face_strake_m50, face_grimwald_gp5, carrier_strake_op6, rig_grimwald_t56, rig_grimwald_harrier, pack_grimwald_trizip, pack_strake_longgun |
 
 Run 11 starts with the four worn-kit looks every operator preset shows when its slot is empty (comms headset, black balaclava, smoke glasses, goggles), so it may be worth pulling ahead of the rigs.
 

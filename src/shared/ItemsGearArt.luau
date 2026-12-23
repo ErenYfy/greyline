@@ -1,5 +1,5 @@
 --!strict
--- Item data for the 2026-12-21 wearables art batch: headsets, eyewear, face
+-- Item data for the 2026-12-21 and 2026-12-23 wearables art batches: headsets, eyewear, face
 -- covers, a ball cap, plate carriers, body armour and chest rigs whose 3D
 -- art is filed under the item id (assets/Gear/<id>.rbxm). Pure data;
 -- Items.luau appends these to its list. Stats follow the nearest older item
@@ -100,6 +100,7 @@ end
 
 local function faceCover(
 	id: string,
+	brand: string,
 	colour: string,
 	tint: { number },
 	product: string,
@@ -107,8 +108,44 @@ local function faceCover(
 	weight: number,
 	price: number
 ): ItemDef
-	local def = colourway(id, "FaceCover", "Hollowmere", colour, tint, product, short, 1, 1, weight, price)
+	local def = colourway(id, "FaceCover", brand, colour, tint, product, short, 1, 1, weight, price)
 	def.look = id
+	return def
+end
+
+-- A mask over the whole face with its own eye pieces: two cells tall and wide,
+-- and no eyewear under it.
+local function gasMask(
+	id: string,
+	brand: string,
+	colour: string,
+	tint: { number },
+	product: string,
+	short: string,
+	weight: number,
+	price: number
+): ItemDef
+	local def = colourway(id, "FaceCover", brand, colour, tint, product, short, 2, 2, weight, price)
+	def.look = id
+	def.blocksEyewear = true
+	return def
+end
+
+local function backpack(
+	id: string,
+	brand: string,
+	colour: string,
+	tint: { number },
+	product: string,
+	short: string,
+	height: number,
+	weight: number,
+	price: number,
+	gridHeight: number
+): ItemDef
+	local def = colourway(id, "Backpack", brand, colour, tint, product, short, 4, height, weight, price)
+	def.gridWidth = 5
+	def.gridHeight = gridHeight
 	return def
 end
 
@@ -193,6 +230,7 @@ return {
 	headset("headset_quillmere_c4", "Quillmere", "Comline IV", "Coml IV", 0.42, 34_000, 1.25),
 	headset("headset_quillmere_c5", "Quillmere", "Comline V", "Coml V", 0.44, 46_000, 1.35),
 	headset("headset_strake_g1_mic", "Strake", "G-1 Comms", "G-1", 0.4, 30_000, 1.25),
+	headset("headset_strake_freeman", "Strake", "Freeman V", "Freeman", 0.43, 44_000, 1.35),
 	-- Eyewear: glasses are one cell wide, goggles two.
 	eyewear("eyes_ostrin_roamer", "Ostrin", "Roamer", "Roamer", 1, 0.04, 3_200),
 	eyewear("eyes_ostrin_diffract", "Ostrin", "Diffract", "Diffract", 1, 0.05, 5_800),
@@ -202,9 +240,58 @@ return {
 	eyewear("eyes_lumivane_crossline", "Lumivane", "Crossline", "Crosslin", 1, 0.05, 6_000),
 	eyewear("eyes_ostrin_navigator", "Ostrin", "Navigator", "Navigatr", 1, 0.03, 3_400),
 	-- Cloth face covers (no protection).
-	faceCover("face_hollowmere_kv_open", "Olive", T.olive, "Hollowmere KV Hood", "KV OD", 0.08, 2_800),
-	faceCover("face_hollowmere_bala", "Black", T.black, "Hollowmere Fleece Balaclava", "Fleece", 0.1, 3_400),
-	faceCover("face_hollowmere_ski", "Black", T.black, "Hollowmere Knit Ski Mask", "Knit BK", 0.08, 2_400),
+	faceCover(
+		"face_hollowmere_kv_open",
+		"Hollowmere",
+		"Olive",
+		T.olive,
+		"Hollowmere KV Hood",
+		"KV OD",
+		0.08,
+		2_800
+	),
+	faceCover(
+		"face_hollowmere_bala",
+		"Hollowmere",
+		"Black",
+		T.black,
+		"Hollowmere Fleece Balaclava",
+		"Fleece",
+		0.1,
+		3_400
+	),
+	faceCover(
+		"face_hollowmere_ski",
+		"Hollowmere",
+		"Black",
+		T.black,
+		"Hollowmere Knit Ski Mask",
+		"Knit BK",
+		0.08,
+		2_400
+	),
+	-- Masks.
+	faceCover(
+		"face_strake_respirator",
+		"Strake",
+		"Black",
+		T.black,
+		"Strake Half Respirator",
+		"Respr BK",
+		0.3,
+		5_200
+	),
+	gasMask("face_strake_m50", "Strake", "Black", T.black, "Strake M-50 Gas Mask", "M-50 BK", 0.8, 24_000),
+	gasMask(
+		"face_grimwald_gp5",
+		"Grimwald",
+		"Grey",
+		{ 176, 178, 166 },
+		"Grimwald GP-5 Gas Mask",
+		"GP-5 GY",
+		0.9,
+		9_000
+	),
 	-- Soft headwear in the helmet slot (no armour, no part slots).
 	colourway(
 		"hat_ballcap",
@@ -310,6 +397,21 @@ return {
 		3,
 		0.04
 	),
+	carrier(
+		"carrier_strake_op6",
+		"Strake",
+		"Coyote",
+		T.coyote,
+		"Strake OP-6 Carrier",
+		"OP-6 CY",
+		4,
+		45,
+		4.2,
+		92_000,
+		4,
+		3,
+		0.03
+	),
 	-- Full-coverage body armour.
 	armour(
 		"armor_grimwald_ot2",
@@ -378,5 +480,59 @@ return {
 		26_000,
 		5,
 		2
+	),
+	rig(
+		"rig_grimwald_t56",
+		"Grimwald",
+		"Olive",
+		T.olive,
+		"Grimwald T-56 Chest Rig",
+		"T-56 OD",
+		3,
+		2,
+		0.6,
+		12_000,
+		5,
+		1
+	),
+	-- A belt harness, worn in the rig slot (there is no belt slot).
+	rig(
+		"rig_grimwald_harrier",
+		"Grimwald",
+		"Olive",
+		T.olive,
+		"Grimwald Harrier Harness",
+		"Harri OD",
+		3,
+		3,
+		1.3,
+		30_000,
+		4,
+		3
+	),
+	-- Backpacks.
+	backpack(
+		"pack_grimwald_trizip",
+		"Grimwald",
+		"Coyote",
+		T.coyote,
+		"Grimwald Tri-Zip Pack",
+		"TriZp CY",
+		4,
+		1.5,
+		28_000,
+		5
+	),
+	backpack(
+		"pack_strake_longgun",
+		"Strake",
+		"Coyote",
+		T.coyote,
+		"Strake Long-Gun Pack",
+		"LGun CY",
+		5,
+		2.1,
+		42_000,
+		6
 	),
 } :: { ItemDef }

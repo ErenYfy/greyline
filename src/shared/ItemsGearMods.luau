@@ -139,6 +139,45 @@ return {
 		0.35,
 		78_000
 	),
+	-- Night vision mount (its own item: it clips on the helmet's shroud and
+	-- carries the device), and what goes with it.
+	gearPart(
+		"hp_strake_g24",
+		"Strake",
+		"Black",
+		T.black,
+		"Strake G-24 Night Vision Mount",
+		"G-24 BK",
+		1,
+		1,
+		0.16,
+		18_000
+	),
+	gearPart(
+		"hp_thermal_mono",
+		"Lumivane",
+		"Black",
+		T.black,
+		"Lumivane T-1 Thermal Monocular",
+		"T-1 BK",
+		1,
+		1,
+		0.35,
+		180_000
+	),
+	gearPart("hp_mandible", "Strake", "Grey", T.grey, "Strake Jaw Guard", "Jaw GY", 2, 1, 0.5, 26_000),
+	gearPart(
+		"hp_faceshield_clear",
+		"Strake",
+		"Clear",
+		CLEAR,
+		"Strake Face Shield",
+		"Shld CL",
+		2,
+		2,
+		0.9,
+		32_000
+	),
 	gearPart("hp_light_k1", "Lumivane", "Tan", T.tan, "Lumivane K1 Helmet Light", "K1 TN", 1, 1, 0.08, 7_000),
 	gearPart(
 		"hp_light_surge",

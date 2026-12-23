@@ -153,6 +153,18 @@ return {
 				GearArt.headPartMoves(GearArt.HEAD_PARTS.hp_lynx_visor, "Head_Armour"),
 				"visor flips whole"
 			)
+			-- The mount: foot stays on the shroud, arm turns, shoe also slides; the
+			-- device on it turns and slides whole.
+			local mount = GearArt.HEAD_PARTS.hp_strake_g24
+			T.falsy(GearArt.headPartMoves(mount, "Head_Foot"), "foot stays")
+			T.truthy(GearArt.headPartMoves(mount, "Head_Arm"), "arm turns")
+			T.falsy(GearArt.headPartSlides(mount, "Head_Arm"), "arm doesn't slide")
+			T.truthy(GearArt.headPartSlides(mount, "Head_Shoe"), "shoe slides")
+			T.truthy(GearArt.headPartSlides(GearArt.HEAD_PARTS.hp_thermal_mono, "Head_Body"), "device slides")
+			T.falsy(
+				GearArt.headPartMoves(GearArt.HEAD_PARTS.hp_faceshield_clear, "Head_Clamp"),
+				"clamps stay"
+			)
 			T.falsy(GearArt.headPartMoves(GearArt.HEAD_PARTS.hp_light_k1, "Head_Body"), "lights don't flip")
 		end,
 	},
@@ -170,7 +182,7 @@ return {
 					T.truthy(string.find(runs, d.id, 1, true), `{d.id} is in a run`)
 				end
 			end
-			T.eq(count, 198, "gear item count")
+			T.eq(count, 207, "gear item count")
 		end,
 	},
 	{

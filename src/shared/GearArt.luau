@@ -312,6 +312,9 @@ GearArt.MOUNTS = table.freeze({
 	PatchFront = mount("Head", vec(0, 0.6, -1.13), vec(0.2, 0.12, 0.02), vec(0.3, 0.2, 0.04)),
 	PatchSide = mount("Head", vec(-1.1, 0.6, 0.1), vec(0.02, 0.14, 0.24), vec(0.04, 0.2, 0.3)),
 	Cover = mount("Head", vec(0, 0.8, 0), vec(1.12, 0.12, 1.12), vec(1.5, 0.7, 1.5)),
+	-- Night vision mount on the shroud, and jaw armour under the visor line.
+	Mount = mount("Head", vec(0, 0.75, -1.2), vec(0.18, 0.2, 0.1), vec(0.35, 0.5, 0.3)),
+	Mandible = mount("Head", vec(0, -0.5, -1.1), vec(1.05, 0.45, 0.14), vec(1.7, 1.2, 1.1)),
 	-- Armoured visor: up on the front of the dome, down over the face.
 	Visor = mount("Head", vec(0, 0.85, -1.05), vec(1.0, 0.5, 0.1), vec(1.7, 1.0, 1.0), vec(0, 0, -1.15)),
 } :: { [string]: Mount })
@@ -326,15 +329,34 @@ export type HeadPart = {
 	hinge: Vec3?,
 	down: number?,
 	fixed: { [string]: boolean }?,
+	-- Meshes that also slide forward on the mount's arm when down (the
+	-- helmet's `slide`, GearParts.FITS); `slidesAll` = every moving mesh.
+	slides: { [string]: boolean }?,
+	slidesAll: boolean?,
 }
 
 local BASE = table.freeze({ Head_Base = true })
+local G24_HINGE = vec(0, 0.3093, -0.8894)
 
 GearArt.HEAD_PARTS = table.freeze({
 	hp_quad18_nvg = { hinge = vec(0, 0.425, -0.879), down = -126, fixed = BASE },
 	hp_nvg_b7 = { hinge = vec(0, 0.532, -0.989), down = -155, fixed = BASE },
 	hp_nvg_m14 = { hinge = vec(0, 0.446, -0.95), down = -162, fixed = BASE },
 	hp_nvg_d31 = { hinge = vec(0, 0.446, -0.907), down = -124, fixed = BASE },
+	-- The mount and what clips on it turn about the same hinge.
+	hp_strake_g24 = {
+		hinge = G24_HINGE,
+		down = -118,
+		fixed = table.freeze({ Head_Foot = true }),
+		slides = table.freeze({ Head_Shoe = true }),
+	},
+	hp_thermal_mono = { hinge = G24_HINGE, down = -118, slidesAll = true },
+	hp_faceshield_clear = {
+		hinge = vec(0, 0.262, -0.1),
+		down = -86,
+		fixed = table.freeze({ Head_Clamp = true }),
+	},
+	hp_mandible = {},
 	hp_lynx_visor = { hinge = vec(0, 0.175, -0.161), down = -70 },
 	hp_light_k1 = {},
 	hp_light_surge = {},
@@ -348,6 +370,14 @@ function GearArt.headPartMoves(part: HeadPart, meshName: string): boolean
 		return false
 	end
 	return not (part.fixed ~= nil and part.fixed[meshName] == true)
+end
+
+-- Does mesh `meshName` slide on the mount's arm when the part is down?
+function GearArt.headPartSlides(part: HeadPart, meshName: string): boolean
+	if not GearArt.headPartMoves(part, meshName) then
+		return false
+	end
+	return part.slidesAll == true or (part.slides ~= nil and part.slides[meshName] == true)
 end
 
 -- The Attachment on a shell's art that a part in `slot` lands on.

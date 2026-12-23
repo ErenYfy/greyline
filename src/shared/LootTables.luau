@@ -80,6 +80,8 @@ local tables: { [string]: Table } = {
 			{ id = "face_hollowmere_bala", weight = 1 },
 			{ id = "face_hollowmere_ski", weight = 1 },
 			{ id = "hat_ballcap", weight = 1 },
+			{ id = "face_strake_respirator", weight = 1 },
+			{ id = "face_grimwald_gp5", weight = 1 },
 			{ id = "eyes_ostrin_roamer", weight = 1 },
 			{ id = "eyes_ostrin_navigator", weight = 1 },
 			{ id = "face_gaiter", weight = 1 },
@@ -648,6 +650,9 @@ local tables: { [string]: Table } = {
 			{ id = "rig_hollowmere_micro", weight = 1 },
 			{ id = "rig_strake_ak5", weight = 1 },
 			{ id = "rig_hollowmere_mk3", weight = 1 },
+			{ id = "carrier_strake_op6", weight = 1 },
+			{ id = "rig_grimwald_harrier", weight = 1 },
+			{ id = "rig_grimwald_t56", weight = 1 },
 			-- Modular gear: security kit (a shroud, a light, a mono NVG).
 			{ id = "hp_shroud_tn", weight = 1 },
 			{ id = "hp_light_search_bk", weight = 1 },
@@ -658,6 +663,9 @@ local tables: { [string]: Table } = {
 			{ id = "hp_light_surge", weight = 1 },
 			{ id = "hp_light_duo", weight = 1 },
 			{ id = "hp_cover_caiman", weight = 1 },
+			{ id = "hp_strake_g24", weight = 1 },
+			{ id = "hp_mandible", weight = 1 },
+			{ id = "hp_faceshield_clear", weight = 1 },
 			-- Worn kit: security-grade eyes and ears, the steel mask.
 			{ id = "eyes_amberline", weight = 1 },
 			{ id = "eyes_dustguard", weight = 1 },
@@ -671,6 +679,8 @@ local tables: { [string]: Table } = {
 			{ id = "eyes_lumivane_crossline", weight = 1 },
 			{ id = "eyes_lumivane_gk50", weight = 1 },
 			{ id = "eyes_ostrin_lowline", weight = 1 },
+			{ id = "face_strake_m50", weight = 1 },
+			{ id = "headset_strake_freeman", weight = 1 },
 			{ id = "face_visage", weight = 1 },
 			-- Colourways and backpacks: security colours (class 3-4).
 			{ id = "armor_gatekeeper_bk", weight = 1 },
@@ -681,6 +691,8 @@ local tables: { [string]: Table } = {
 			{ id = "rig_haul4_bk", weight = 1 },
 			{ id = "pack_medic_bk", weight = 1 },
 			{ id = "pack_assault", weight = 1 },
+			{ id = "pack_grimwald_trizip", weight = 1 },
+			{ id = "pack_strake_longgun", weight = 1 },
 		},
 	},
 	-- Extra items an AI carries in its pockets (rolled into its body on death).
@@ -925,6 +937,8 @@ local tables: { [string]: Table } = {
 			{ id = "hp_nvg_d31", weight = 1 },
 			{ id = "hp_nvg_b7", weight = 1 },
 			{ id = "hp_lynx_visor", weight = 1 },
+			{ id = "hp_thermal_mono", weight = 1 },
+			{ id = "hp_strake_g24", weight = 1 },
 			-- Worn kit: the best comms, the ballistic mask, the axe.
 			{ id = "headset_sentinel", weight = 1 },
 			{ id = "headset_ridgeline", weight = 1 },

@@ -65,7 +65,7 @@ return {
 	{
 		name = "roster sizes, looks and stats",
 		run = function()
-			local want = { Headset = 11, FaceCover = 15, Eyewear = 14, Armband = 4, Melee = 5 }
+			local want = { Headset = 12, FaceCover = 18, Eyewear = 14, Armband = 4, Melee = 5 }
 			local got: { [string]: number } = {}
 			for _, d in Items.all() do
 				if want[d.category] ~= nil then
@@ -158,10 +158,12 @@ return {
 			T.eq(reason, EquipSlots.EYES_WORN_REASON)
 			T.truthy((EquipSlots.canEquip("helmet", plain, eyesOn, Items.get)), "cap over glasses")
 
-			-- Only helmets carry the flags.
+			-- Only helmets carry the flags; a full mask closes the eyewear slot.
 			for _, d in Items.all() do
-				if d.blocksFaceCover or d.blocksEyewear then
+				if d.blocksFaceCover then
 					T.eq(d.category, "Helmet", `{d.id} flag`)
+				elseif d.blocksEyewear then
+					T.truthy(d.category == "Helmet" or d.category == "FaceCover", `{d.id} flag`)
 				end
 			end
 		end,

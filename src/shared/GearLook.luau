@@ -14,6 +14,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GearArt = require("./GearArt")
+local GearParts = require("./GearParts")
 local Items = require("./Items")
 
 local GearLook = {}
@@ -55,6 +56,7 @@ local GLASS = Color3.fromRGB(120, 150, 160)
 local BLACK = Color3.fromRGB(24, 24, 24)
 local SAND = Color3.fromRGB(150, 132, 100)
 local LENS = Color3.fromRGB(40, 44, 40)
+local CLEAR = Color3.fromRGB(200, 210, 214)
 
 -- One piece: size as a fraction of the anchor part, offset as a fraction of
 -- its half size (x right, y up, z back; -z is the front).
@@ -620,6 +622,11 @@ local LOOKS: { [string]: { Piece } } = {
 	rig_hollowmere_micro = chestRig(VELDT, 3, 1, false),
 	rig_strake_ak5 = chestRig(RANGER, 5, 1, false),
 	rig_hollowmere_mk3 = chestRig(VELDT, 5, 2, true),
+	carrier_strake_op6 = carrier(COYOTE, {}),
+	rig_grimwald_t56 = chestRig(OLIVE, 5, 1, false),
+	rig_grimwald_harrier = battleBelt(OLIVE),
+	pack_grimwald_trizip = backpack(COYOTE, { w = 1.35, h = 1.3, d = 0.45, y = -0.05, pockets = 1 }),
+	pack_strake_longgun = backpack(COYOTE, { w = 1.3, h = 1.45, d = 0.45, y = -0.05, molle = true }),
 	-- Phase 4e body armor.
 	armor_undercover = vest(BLACK, { thick = 0.06 }),
 	armor_beat2 = vest(NAVY, { thick = 0.1, sides = true, stomach = true }),
@@ -754,6 +761,34 @@ local function shemagh(color: Color3): { Piece }
 	}
 end
 
+-- Rubber mask over the mouth with a filter each side; `full` covers the eyes
+-- too, with two clear eye pieces.
+local function gasMask(color: Color3, full: boolean): { Piece }
+	local list = {
+		p("Head", v(0.6, 0.36, 0.2), v(0, -0.5, -1.12), color, PLASTIC),
+		p("Head", v(0.2, 0.24, 0.24), v(-0.6, -0.55, -1.2), DARK, PLASTIC),
+		p("Head", v(0.2, 0.24, 0.24), v(0.6, -0.55, -1.2), DARK, PLASTIC),
+		p("Head", v(1.04, 0.06, 1.04), v(0, -0.1, 0), STRAP, FABRIC),
+	}
+	if full then
+		table.insert(list, p("Head", v(0.96, 0.4, 0.08), v(0, 0.2, -1.04), color, PLASTIC))
+		for _, x in { -0.4, 0.4 } do
+			table.insert(
+				list,
+				p(
+					"Head",
+					v(0.3, 0.22, 0.1),
+					v(x, 0.2, -1.06),
+					CLEAR,
+					Enum.Material.Glass,
+					{ transparency = 0.5 }
+				)
+			)
+		end
+	end
+	return list
+end
+
 local function glasses(lens: Color3, frame: Color3, transparency: number): { Piece }
 	return {
 		p(
@@ -813,7 +848,6 @@ local function sheath(color: Color3, length: number, head: Vector3?): { Piece }
 end
 
 local AMBER = Color3.fromRGB(196, 140, 52)
-local CLEAR = Color3.fromRGB(200, 210, 214)
 local GOLD = Color3.fromRGB(176, 150, 92)
 
 local COSMETIC: { [string]: { Piece } } = {
@@ -868,6 +902,7 @@ local COSMETIC: { [string]: { Piece } } = {
 	headset_quillmere_c4 = headset(COYOTE, 0.42, true),
 	headset_quillmere_c5 = headset(BLACK, 0.44, true),
 	headset_strake_g1_mic = headset(OLIVE, 0.42, true),
+	headset_strake_freeman = headset(COYOTE, 0.44, true),
 	eyes_ostrin_roamer = glasses(CLEAR, Color3.fromRGB(74, 62, 54), 0.7),
 	eyes_ostrin_diffract = glasses(LENS, BLACK, 0.2),
 	eyes_ostrin_jshield = glasses(Color3.fromRGB(196, 150, 150), Color3.fromRGB(74, 62, 54), 0.5),
@@ -878,6 +913,9 @@ local COSMETIC: { [string]: { Piece } } = {
 	face_hollowmere_kv_open = balaclava(OLIVE),
 	face_hollowmere_bala = balaclavaSlot(BLACK),
 	face_hollowmere_ski = balaclavaSlot(BLACK),
+	face_strake_respirator = gasMask(BLACK, false),
+	face_strake_m50 = gasMask(BLACK, true),
+	face_grimwald_gp5 = gasMask(Color3.fromRGB(176, 178, 166), true),
 	-- Armbands.
 	armband_red = armband(Color3.fromRGB(168, 44, 40)),
 	armband_blue = armband(Color3.fromRGB(44, 78, 156)),
@@ -1127,20 +1165,30 @@ local function addBeam(folder: Folder, anchor: BasePart, at: CFrame, name: strin
 end
 
 -- Part art modelled in head space (GearArt.HEAD_PARTS): every mesh onto the
--- head like a shell; switched on, the moving meshes turn about the hinge.
+-- head like a shell, moved to where this helmet takes it (`fit`); switched
+-- on, the moving meshes turn about the hinge. `slide` (studs): how far the
+-- device sits forward on the mount's arm when it is down.
 local function placeHeadPart(
 	folder: Folder,
 	body: BasePart,
 	name: string,
 	art: Model,
 	part: GearArt.HeadPart,
-	active: boolean
+	active: boolean,
+	fit: GearParts.Fit?,
+	slide: number
 )
 	local k = GearArt.partScale("Head", GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
+	local base = body.CFrame
+	local width = 1
+	if fit ~= nil then
+		base *= CFrame.new(0, (fit.up or 0) * k, (fit.back or 0) * k)
+		width = fit.width or 1
+	end
 	local turn: CFrame? = nil
 	local hinge, down = part.hinge, part.down
 	if active and hinge ~= nil and down ~= nil then
-		local at = body.CFrame * CFrame.new(hinge.x * k, hinge.y * k, hinge.z * k)
+		local at = base * CFrame.new(hinge.x * k, hinge.y * k, hinge.z * k)
 		turn = at * CFrame.Angles(math.rad(down), 0, 0) * at:Inverse()
 	end
 	for _, piece in artPieces(art) do
@@ -1156,9 +1204,20 @@ local function placeHeadPart(
 		copy.Size = copy.Size * k
 		copy.PivotOffset = CFrame.new(copy.PivotOffset.Position * k) * copy.PivotOffset.Rotation
 		cosmetic(copy)
-		copy:PivotTo(body.CFrame)
+		copy:PivotTo(base)
+		if width ~= 1 then
+			-- Meshes sit square to the head, so its X axis is one mesh axis.
+			local side = copy.CFrame:VectorToObjectSpace(body.CFrame.RightVector)
+			local grow = Vector3.new(math.abs(side.X), math.abs(side.Y), math.abs(side.Z)) * (width - 1)
+			local off = body.CFrame:PointToObjectSpace(copy.Position)
+			copy.Size *= Vector3.one + grow
+			copy.CFrame += body.CFrame.RightVector * off.X * (width - 1)
+		end
 		if turn ~= nil and GearArt.headPartMoves(part, piece.mesh.Name) then
 			copy.CFrame = turn * copy.CFrame
+			if slide ~= 0 and GearArt.headPartSlides(part, piece.mesh.Name) then
+				copy.CFrame += body.CFrame.LookVector * slide * k
+			end
 		end
 		copy.Name = `{name}_{piece.mesh.Name}`
 		weldTo(body, copy)
@@ -1168,7 +1227,20 @@ end
 
 -- Fitted modular parts: each part's art (or a tiny block stand-in) on the
 -- shell's Attachment named after its slot, else on the default mount.
-local function placeParts(model: Model, folder: Folder, parts: { PartLook })
+local function placeParts(model: Model, folder: Folder, parts: { PartLook }, helmet: string?)
+	local helmetBase = if helmet ~= nil then Items.baseOf(helmet) else nil
+	local function fitOf(id: string): GearParts.Fit?
+		local fits = GearParts.FITS[id]
+		return if fits ~= nil and helmetBase ~= nil then fits[helmetBase] else nil
+	end
+	-- The mount's shoe goes where the device on it needs to be.
+	local slide = 0
+	for _, fitted in parts do
+		local fit = fitOf(fitted.id)
+		if fitted.slot == "NVG" and fit ~= nil then
+			slide = fit.slide or 0
+		end
+	end
 	for _, fitted in parts do
 		local mount = GearArt.MOUNTS[fitted.slot]
 		if mount == nil then
@@ -1194,7 +1266,7 @@ local function placeParts(model: Model, folder: Folder, parts: { PartLook })
 		local art, artName = GearLook.art(fitted.id)
 		local headPart = if artName ~= nil then GearArt.HEAD_PARTS[artName] else nil
 		if art ~= nil and headPart ~= nil then
-			placeHeadPart(folder, body, name, art, headPart, fitted.active == true)
+			placeHeadPart(folder, body, name, art, headPart, fitted.active == true, fitOf(fitted.id), slide)
 		elseif art ~= nil then
 			local copy = art:Clone()
 			local k = GearArt.partScale(mount.at, GearArt.vec(body.Size.X, body.Size.Y, body.Size.Z))
@@ -1323,7 +1395,7 @@ function GearLook.apply(model: Model, loadout: Loadout)
 	end
 	local parts = loadout.parts
 	if parts ~= nil then
-		placeParts(model, folder, parts)
+		placeParts(model, folder, parts, loadout.helmet)
 	end
 	folder.Parent = model
 end

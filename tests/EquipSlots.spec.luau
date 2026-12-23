@@ -69,6 +69,21 @@ return {
 		end,
 	},
 	{
+		name = "a full gas mask leaves no room for eyewear, a half mask does",
+		run = function()
+			local glasses = def("eyes_ostrin_roamer")
+			for _, id in { "face_strake_m50", "face_grimwald_gp5" } do
+				T.falsy(EquipSlots.canEquip("eyewear", glasses, { faceCover = item(id) }, Items.get), id)
+				T.falsy(
+					EquipSlots.canEquip("faceCover", def(id), { eyewear = item(glasses.id) }, Items.get),
+					`{id} over glasses`
+				)
+			end
+			local half = { faceCover = item("face_strake_respirator") }
+			T.truthy(EquipSlots.canEquip("eyewear", glasses, half, Items.get), "half mask")
+		end,
+	},
+	{
 		name = "primary and primary2 swap; other slots do not",
 		run = function()
 			T.truthy(EquipSlots.canSwap("primary", "primary2"), "p1 -> p2")

@@ -3589,8 +3589,14 @@ for _, def in defs do
 	if def.category == "Armband" then
 		assert(def.color and #def.color == 3 and def.colorName, `{id} needs a colour`)
 	end
-	if def.blocksFaceCover or def.blocksEyewear then
-		assert(def.category == "Helmet", `{id}: only helmets block the face slots`)
+	if def.blocksFaceCover then
+		assert(def.category == "Helmet", `{id}: only helmets block the face cover slot`)
+	end
+	if def.blocksEyewear then
+		assert(
+			def.category == "Helmet" or def.category == "FaceCover",
+			`{id}: only helmets and masks block eyewear`
+		)
 	end
 	assert(#def.shortName >= 1 and #def.shortName <= SHORT_NAME_MAX, `shortName of {id} too long`)
 	if def.product ~= nil or def.colour ~= nil or def.variantOf ~= nil then
