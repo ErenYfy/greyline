@@ -64,6 +64,31 @@ local function tagged(world: any, tag: string): { any }
 end
 
 return {
+	["the first look is the raid's place with one switch on"] = function()
+		local fs = require("@lune/fs")
+		local serde = require("@lune/serde")
+		local raid = serde.decode("json", fs.readFile("raid.project.json"))
+		local look = serde.decode("json", fs.readFile("look.project.json"))
+		assert(look.tree.Workspace["$attributes"].FirstLook == true)
+		look.tree.Workspace["$attributes"] = raid.tree.Workspace["$attributes"]
+		local function same(a: any, b: any): boolean
+			if type(a) ~= "table" or type(b) ~= "table" then
+				return a == b
+			end
+			for key, value in a do
+				if not same(value, b[key]) then
+					return false
+				end
+			end
+			for key in b do
+				if a[key] == nil then
+					return false
+				end
+			end
+			return true
+		end
+		assert(same(raid.tree, look.tree), "copy the changes of raid.project.json into look.project.json")
+	end,
 	["the raid server builds the map and everyone finds their places in it"] = function()
 		local world, written = start()
 		assert(written.calls > 0 and written.ground > 0 and written.water > 0, "no ground")

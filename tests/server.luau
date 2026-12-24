@@ -310,12 +310,12 @@ function Server.new(together: Shared?): any
 		},
 		-- Straight there, unless the spec knows the way.
 		PathfindingService = {
-			CreatePath = function()
+			CreatePath = function(_, agent: any)
 				local path: any = { Status = roblox.Enum.PathStatus.NoPath }
 				local points = {}
 				function path.ComputeAsync(_, from: any, to: any)
 					points = {}
-					local way = if world.path then world.path(from, to) else { to }
+					local way = if world.path then world.path(from, to, agent) else { to }
 					for _, point in way or {} do
 						table.insert(
 							points,

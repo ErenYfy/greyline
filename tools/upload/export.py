@@ -244,10 +244,16 @@ def props(out):
     """The map draws its own signs and surfaces first, then its props."""
     pictures = f"{out}/pictures"
     env = {**os.environ, "MAP_PICTURES": pictures}
-    labels = sorted(file[:-3] for file in os.listdir(os.path.join(HERE, "../map")) if re.fullmatch(r"labels\w*\.py", file))
+    maps = os.path.join(HERE, "../map")
+    # Every script that draws a sheet of signs for the props, whatever it is called.
+    labels = [
+        file[:-3]
+        for file in sorted(os.listdir(maps))
+        if file.endswith(".py") and all(word in open(f"{maps}/{file}").read() for word in ("Sheet(", "__main__"))
+    ]
     for tool, to in (*((name, pictures) for name in labels), ("textures", f"{out}/surfaces"), ("export", out)):
         os.makedirs(to, exist_ok=True)
-        command = [sys.executable, os.path.join(HERE, f"../map/{tool}.py"), to]
+        command = [sys.executable, f"{maps}/{tool}.py", to]
         subprocess.run(command, env=env, check=True, capture_output=True, text=True)
     drawn = sorted(
         os.path.relpath(os.path.join(at, file), out)

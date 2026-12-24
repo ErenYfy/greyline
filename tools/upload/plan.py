@@ -53,6 +53,7 @@ CELL, SMALLEST = 96, 192
 # Heard in every raid. If the month's sound uploads run out, these are in.
 FIRST_SOUNDS = ("guns/ar556/", "guns/handling/", "steps/", "impacts/", "combat/", "guns/")
 SOUNDS = {"guns": "guns/", "world": "", "combat": "combat/"}
+PLAIN = {"flame", "glass", "glow"}  # map surfaces that are only a Roblox material
 KINDS = {".fbx": "Model", ".png": "Image", ".wav": "Audio", ".ogg": "Audio", ".mp3": "Audio"}
 
 
@@ -210,7 +211,7 @@ def main():
             for name, mesh in meshes.items():
                 look = looks[name]
                 mesh |= {k: look[k] for k in ("surface", "colour", "clear", "glow")}
-                if look["surface"] not in tiled | {"glass", "glow"}:
+                if look["surface"] not in tiled | PLAIN:
                     file = picture_of(look["surface"], props)
                     mesh["textures"] = {"BaseColor": plan.add(f"map/{look['surface']}", file)}
                     mesh["see_through"] = see_through(file)

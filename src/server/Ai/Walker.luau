@@ -29,6 +29,7 @@ local EXACT = 1.3 -- on stairs, where cutting a corner ends at the wall between 
 local CHECK = 1.2 -- seconds
 local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
 local DOORS = 0.15 -- seconds between looks for a door in the way
+local FALL = 7 -- studs down from one point of a path to the next; stairs go down 5
 local AT_ONCE = 4 -- paths worked out at the same time
 
 local busy = 0
@@ -66,27 +67,49 @@ local function send(w: Walker, now: number)
 	end
 end
 
+-- Over a railing and down a floor is a way to Roblox, but it breaks their legs.
+function Walker.falls(points: { PathWaypoint }): boolean
+	for i = 2, #points do
+		if points[i - 1].Position.Y - points[i].Position.Y > FALL then
+			return true
+		end
+	end
+	return false
+end
+
+-- Yields.
+local function path(from: Vector3, goal: Vector3, jump: boolean): { PathWaypoint }?
+	local found = PathfindingService:CreatePath({
+		AgentRadius = 1.6,
+		AgentHeight = 5.4,
+		AgentCanJump = jump,
+		WaypointSpacing = 7,
+		Costs = { Water = 30 },
+	})
+	local ok = pcall(found.ComputeAsync, found, from, goal)
+	return if ok and found.Status == Enum.PathStatus.Success then found:GetWaypoints() else nil
+end
+
 local function ask(w: Walker, goal: Vector3)
 	w.asked += 1
 	local number = w.asked
 	w.waiting = true
 	busy += 1
 	task.spawn(function()
-		local path = PathfindingService:CreatePath({
-			AgentRadius = 1.6,
-			AgentHeight = 5.4,
-			AgentCanJump = true,
-			WaypointSpacing = 7,
-			Costs = { Water = 30 },
-		})
-		local ok = pcall(path.ComputeAsync, path, w.root.Position, goal)
+		local points = path(w.root.Position, goal, true)
+		if points and Walker.falls(points) then
+			points = path(w.root.Position, goal, false)
+			if points and Walker.falls(points) then
+				points = nil
+			end
+		end
 		busy -= 1
 		if w.asked ~= number then
 			return
 		end
 		w.waiting = false
-		if ok and path.Status == Enum.PathStatus.Success then
-			w.points, w.index = path:GetWaypoints(), 2 -- the first one is where it stands
+		if points then
+			w.points, w.index = points, 2 -- the first one is where it stands
 			w.checkAt, w.checkFrom = os.clock() + CHECK, w.root.Position
 			send(w, os.clock())
 		else
