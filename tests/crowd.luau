@@ -557,7 +557,7 @@ local function act(self: any, player: any)
 	elseif roll < 0.93 then
 		world.ask(player, "GunMode")
 	elseif roll < 0.95 then
-		world.ask(player, "Stance", self.random() < 0.5)
+		world.ask(player, "Stance", pick(self, { "stand", "crouch", "prone" }), pick(self, { -1, 0, 1 }))
 	end
 end
 
