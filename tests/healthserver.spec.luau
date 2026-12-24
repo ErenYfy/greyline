@@ -161,6 +161,7 @@ return {
 		body(world, player).parts.leftArm.light = true
 		carry(inventory, player, "bandage")
 		local guns, shots = world.load("GunServer"), 0
+		world.pass(1) -- until the gun is drawn
 		guns.onShot(function()
 			shots += 1
 		end)
