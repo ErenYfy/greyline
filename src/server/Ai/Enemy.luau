@@ -9,12 +9,16 @@ local Body = require("./Body")
 local Carry = require("../Carry")
 local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
 local Eyes = require("./Eyes")
+local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
+local GrenadeKinds = require(ReplicatedStorage.Shared.Grenades)
+local Grenades = require("../Grenades")
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunServer = require("../GunServer")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local Gunner = require(ReplicatedStorage.Shared.Ai.Gunner)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Health = require("../Health")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
 local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
@@ -23,7 +27,11 @@ local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Routes = require(ReplicatedStorage.Shared.Ai.Routes)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
+local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
+local Wear = require("../Wear")
+
+type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number }
 
 export type Enemy = {
 	model: Model,
@@ -46,6 +54,10 @@ export type Enemy = {
 	refills: number,
 	heals: number,
 	healTill: number?,
+	throwing: Throwing?, -- a live grenade in the hand
+	busyTill: number, -- hands still on their way back to the gun
+	blindTill: number,
+	deafTill: number,
 	order: Mind.Order?,
 	thinkAt: number,
 	thoughtAt: number,
@@ -70,9 +82,13 @@ local Enemy = {}
 local SPEED: { [string]: number } = { walk = 7.5, jog = 12, run = 16.5 }
 local CROUCH_SPEED = 5
 local HEAL_TIME = 4
+local PATCH = "bandage" -- what it holds while it does
 local HEALS = 0.45 -- share of its health one patch gives back
 local REFILLS = 3
 local PITCH_STEP = 2
+local WILD = 3 -- degrees a throw is off at most
+local OUT = 1.2 -- studs in front of the head where a grenade leaves the hand
+local ARM = 14 -- studs at which it notices a grenade without seeing it
 local BEYOND = 120 -- studs behind the target where a miss could still hit a friend
 
 local dice = Random.new()
@@ -137,6 +153,10 @@ function Enemy.new(spec: Spec): Enemy
 		refills = REFILLS,
 		heals = kind.heals,
 		healTill = nil,
+		throwing = nil,
+		busyTill = 0,
+		blindTill = 0,
+		deafTill = 0,
 		order = nil,
 		thinkAt = os.clock() + Enemy.random(),
 		thoughtAt = os.clock(),
@@ -149,6 +169,7 @@ function Enemy.new(spec: Spec): Enemy
 	Health.add(body.model)
 	Health.setArmor(body.model, worn)
 	Carry.add(body.model)
+	Wear.follow(body.model, person, kind.uniforms[math.floor(Enemy.random() * #kind.uniforms) + 1])
 	body.model:SetAttribute("Low", true)
 	body.model:SetAttribute("Holding", gunItem.id)
 	return e
@@ -173,21 +194,34 @@ end
 local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
+	local blind = now < e.blindTill
 	local light, sharp = daylight(), Mind.sharpness(e.mind, now)
 	local there: { [any]: boolean } = {}
 	for _, p in prey do
 		there[p.model] = true
-		local rate = Senses.notice(e.kind.eyes, eye, facing, {
-			position = p.chest.Position,
-			speed = p.root.AssemblyLinearVelocity.Magnitude,
-			crouched = p.model:GetAttribute("Crouched") == true,
-			light = light,
-		})
-		if rate > 0 and (Eyes.clear(eye, p.head.Position) or Eyes.clear(eye, p.chest.Position)) then
+		local rate = if blind
+			then 0
+			else Senses.notice(e.kind.eyes, eye, facing, {
+				position = p.chest.Position,
+				speed = p.root.AssemblyLinearVelocity.Magnitude,
+				crouched = p.model:GetAttribute("Crouched") == true,
+				light = light,
+			})
+		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
 			Memory.see(memory, p.model, feetAt, p.root.AssemblyLinearVelocity, rate * sharp, dt, now)
 		else
 			Memory.unseen(memory, p.model, dt, now)
+		end
+	end
+	for _, live in Grenades.live() do
+		local offset = live.position - eye
+		if live.kind == "frag" and offset.Magnitude < e.kind.eyes.range then
+			local near = offset.Magnitude < ARM
+			local ahead = facing:Dot(offset.Unit) > math.cos(math.rad(e.kind.eyes.angle / 2))
+			if near or (ahead and not blind and Eyes.sees(eye, live.position + Vector3.new(0, 0.3, 0))) then
+				Mind.grenade(e.mind, Enemy.world(e), live.position, feet(e))
+			end
 		end
 	end
 	-- Dead or gone: nothing left to look for.
@@ -196,6 +230,47 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 			Memory.forget(memory, who)
 		end
 	end
+end
+
+-- What others see its hands do: `act` is read by everyone's screen.
+local function showHands(e: Enemy, now: number, act: string?)
+	local busy = if e.healTill then "treat" elseif e.throwing or now < e.busyTill then "grenade" else nil
+	e.model:SetAttribute("HandsBusy", busy)
+	e.model:SetAttribute("Act", act)
+end
+
+-- Pulls the pin, if there is a way to get it there.
+local function startThrow(e: Enemy, throw: Mind.Throw, now: number)
+	local item = Kit.grenade(e.person, throw.sort)
+	local def = item and Items.get(item.id)
+	local kind = def and def.grenade and GrenadeKinds.get(def.grenade)
+	if item == nil or kind == nil then
+		return
+	end
+	local plan = Throws.plan(kind, e.head.Position, throw.at, Eyes.clear)
+	Mind.threw(e.mind, Enemy.world(e), throw, if plan then plan.bang else nil)
+	if plan then
+		Inventory.remove(e.person, item.uid)
+		e.throwing = { kind = kind, at = throw.at, letGoAt = now + GrenadeKinds.PULL + GrenadeKinds.RELEASE }
+		showHands(e, now, `pull {item.id}`)
+	end
+end
+
+local function letGo(e: Enemy, throwing: Throwing, now: number)
+	e.throwing = nil
+	e.busyTill = now + GrenadeKinds.AFTER
+	local head = e.head.Position
+	local plan = Throws.plan(throwing.kind, head, throwing.at, Eyes.clear)
+	local velocity: Vector3
+	if plan then
+		velocity = Throws.spread(plan.velocity, WILD, Enemy.random)
+	else
+		-- Moved somewhere it can't throw from. It has to go anyway.
+		velocity = GrenadeKinds.velocity(((throwing.at - head) * Vector3.new(1, 0, 1)).Unit, false)
+	end
+	local out = head + velocity.Unit * OUT
+	showHands(e, now, if plan and plan.toss then "toss" else "throw")
+	Grenades.throw(e.model, throwing.kind.id, if Eyes.clear(head, out) then out else head, velocity)
 end
 
 local function canReload(e: Enemy): boolean
@@ -225,6 +300,12 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		spares = canReload(e),
 		reloading = e.state.reload ~= nil,
 		healing = e.healTill ~= nil,
+		blind = now < e.blindTill,
+		grenades = {
+			frag = Kit.grenade(e.person, "frag") ~= nil,
+			flash = Kit.grenade(e.person, "flash") ~= nil,
+			smoke = Kit.grenade(e.person, "smoke") ~= nil,
+		},
 		stuck = e.walker.stuck,
 	})
 	e.order = order
@@ -232,13 +313,19 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.model:SetAttribute("Crouched", order.crouch)
 	local calm = order.state == "patrol" or order.state == "follow"
 	e.model:SetAttribute("Low", (calm or order.pace == "run" and order.move ~= nil) and order.target == nil)
-	if order.heal and e.healTill == nil and e.heals > 0 then
+	local busy = e.throwing ~= nil or now < e.busyTill
+	if order.throw and not busy and e.healTill == nil and e.state.reload == nil then
+		startThrow(e, order.throw, now)
+		busy = e.throwing ~= nil
+	end
+	if order.heal and e.healTill == nil and e.heals > 0 and not busy then
 		e.healTill = now + HEAL_TIME
+		showHands(e, now, `treat {PATCH}`)
 	end
-	if order.reload and e.healTill == nil then
+	if order.reload and e.healTill == nil and not busy then
 		GunState.startReload(e.gun, e.state, now)
+		e.model:SetAttribute("Reloading", e.state.reload ~= nil)
 	end
-	e.model:SetAttribute("Reloading", e.state.reload ~= nil or e.healTill ~= nil)
 end
 
 local function finishJobs(e: Enemy, now: number)
@@ -246,7 +333,14 @@ local function finishJobs(e: Enemy, now: number)
 		e.healTill = nil
 		e.heals -= 1
 		Health.patch(e.model, HEALS)
-		e.model:SetAttribute("Reloading", nil)
+		showHands(e, now, nil)
+	end
+	local throwing = e.throwing
+	if throwing and now >= throwing.letGoAt then
+		letGo(e, throwing, now)
+	elseif throwing == nil and e.busyTill > 0 and now >= e.busyTill then
+		e.busyTill = 0
+		showHands(e, now, nil)
 	end
 	if GunState.finishReload(e.state, now) then
 		if #GunLoad.spares(e.person, e.gunItem) > 0 then
@@ -337,9 +431,11 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 
 	local velocity = e.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local muzzle = Carry.muzzle(e.model) or e.head.Position
-	local target = if e.healTill then nil else aimAt(order)
-	local toward = if order.look
-		then order.look - e.head.Position
+	local busy = e.healTill ~= nil or e.throwing ~= nil or now < e.busyTill
+	local target = if busy then nil else aimAt(order)
+	local toward = if e.throwing
+		then e.throwing.at - e.head.Position
+		elseif order.look then order.look - e.head.Position
 		elseif velocity.Magnitude > 1 then velocity
 		else e.gunner.direction * Vector3.new(1, 0.2, 1)
 	if toward.Magnitude < 0.1 then
@@ -375,6 +471,16 @@ function Enemy.hurt(e: Enemy, by: Model?, now: number)
 	local from = by and by.PrimaryPart
 	Mind.hurt(e.mind, Enemy.world(e), by, if from then from.Position else nil, feet(e))
 	e.thinkAt = math.min(e.thinkAt, now + 0.15) -- wakes up at once
+end
+
+-- A flash went off: how badly it hit the eyes and the ears, each 0 to 1.
+function Enemy.dazzle(e: Enemy, eyes: number, ears: number, now: number)
+	e.deafTill = math.max(e.deafTill, now + Flash.DEAF * ears)
+	if eyes > 0.1 then
+		e.blindTill = math.max(e.blindTill, now + Flash.BLIND * eyes)
+		Gunner.flinch(e.gunner, e.skill)
+		e.thinkAt = now
+	end
 end
 
 -- Stops being an enemy. The body stays where it fell.

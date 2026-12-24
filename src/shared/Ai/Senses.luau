@@ -26,6 +26,9 @@ Senses.LOUDNESS = {
 	crouch = 7,
 	reload = 16,
 	shout = 90,
+	frag = 900,
+	flash = 650,
+	smoke = 55,
 }
 
 local QUICKEST = 3.4 -- full notices per second, up close in the open

@@ -144,4 +144,54 @@ function HandPose.swing(move: string, progress: number, points: Points.Points, t
 	}
 end
 
+-- Using medicine or food for `now` seconds. `size` is the item's, which stands
+-- with its foot at 0 in its own space.
+function HandPose.use(move: string, now: number, size: Vector3): Pose
+	local up = Ease.smooth(now / 0.35) -- both hands come into view
+	local low = Vector3.new(0, -1.5 * (1 - up), 0)
+	local lift = CFrame.new(0, -size.Y / 2, 0)
+	if move == "wrap" then
+		-- The left forearm lies across the view and the right hand goes round it.
+		local around = now * 2 * math.pi / 1.1
+		local left = Vector3.new(0.2, -0.62, -1.3) + low
+		local ring = Vector3.new(-0.22, -0.72, -1.22) + low
+		local right = ring + Vector3.new(0.2, 0.26 * math.sin(around), 0.24 * math.cos(around))
+		local item = CFrame.new(right + Vector3.new(-0.08, 0.1, -0.06))
+			* CFrame.Angles(around, 0, math.rad(90))
+		return { item = item * lift, right = right, left = left, ring = false, leftRing = nil }
+	elseif move == "swallow" then
+		-- To the mouth just below the view, and back to look at it.
+		local bite = Ease.window(now % 1.5, 0.45, 0.8, 1, 1.35)
+		local right = Vector3.new(0.45, -0.62, -1.15):Lerp(Vector3.new(0.12, -0.62, -0.42), bite) + low
+		local item = CFrame.new(right + Vector3.new(-0.04, 0.12, -0.06))
+			* CFrame.Angles(math.rad(12 + 55 * bite), 0, 0)
+		return {
+			item = item * CFrame.new(0, -size.Y * 0.3, 0),
+			right = right,
+			left = nil,
+			ring = false,
+			leftRing = nil,
+		}
+	elseif move == "inject" then
+		local press = Ease.ramp(now, 0.4, 0.6)
+		local left = Vector3.new(0.05, -0.75, -1.3) + low
+		local right = Vector3.new(0.5, -0.3, -1.05):Lerp(Vector3.new(0.1, -0.45, -1.12), press) + low
+		local item = CFrame.new(right + Vector3.new(-0.12, -0.02, -0.06)) * CFrame.Angles(0, 0, math.rad(60))
+		return { item = item * lift, right = right, left = left, ring = false, leftRing = nil }
+	end
+	-- The bag stands on the left hand while the right one keeps reaching in.
+	local reach = Ease.window(now % 1.3, 0.1, 0.4, 0.65, 1)
+	local left = Vector3.new(-0.2, -0.85, -1.35) + low
+	local bag = left + Vector3.new(0.02, 0.12, -0.12)
+	local right = Vector3.new(0.75, -0.8, -1):Lerp(bag + Vector3.new(0.3, 0.12 + size.Y * 0.4, 0.14), reach)
+		+ low * 0.5
+	return {
+		item = CFrame.new(bag) * CFrame.Angles(math.rad(-8), math.rad(180), 0),
+		right = right,
+		left = left,
+		ring = false,
+		leftRing = nil,
+	}
+end
+
 return HandPose

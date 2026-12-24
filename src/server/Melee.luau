@@ -63,7 +63,10 @@ local function onSwing(player: Player, heavy: unknown)
 	if not limit:allow(player, os.clock()) or character == nil or weapon == nil then
 		return
 	end
-	if not Health.alive(character) or not Hands.take(player, "melee") then
+	if
+		not Health.alive(character)
+		or not Hands.take(player, "melee", `{if heavy == true then "heavy" else "swing"} {weapon.id}`)
+	then
 		return
 	end
 	local attack = if heavy == true then weapon.heavy else weapon.quick

@@ -4,6 +4,8 @@ local arena = require("./arena")
 local harness = require("./harness")
 local CarryPose = harness.shared("View/CarryPose")
 local Cover = harness.shared("Ai/Cover")
+local Flight = harness.shared("Grenades/Flight")
+local Grenades = harness.shared("Grenades")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
@@ -11,8 +13,12 @@ local Kinds = harness.shared("Ai/Kinds")
 local Kit = harness.shared("Ai/Kit")
 local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
+local Rules = harness.shared("Wear/Rules")
 local Senses = harness.shared("Ai/Senses")
+local Shapes = harness.shared("Wear/Shapes")
+local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
+local Worn = harness.shared("Wear/Worn")
 local Vector3 = harness.Vector3
 
 local EYES = Kinds.get("drifter").eyes
@@ -55,7 +61,7 @@ local function patrol(): { any }
 end
 
 -- Two squads meet in the yard.
-local function battle(seed: number): any
+local function battle(seed: number, grenades: { [string]: string }?): any
 	local a = arena.new(YARD, seed, 260)
 	for _, side in { { name = "a", at = -1 }, { name = "b", at = 1 } } do
 		local squad = a:squad()
@@ -67,6 +73,7 @@ local function battle(seed: number): any
 				look = Vector3.new(-side.at, 0, -side.at),
 				squad = squad,
 				patrol = patrol(),
+				grenades = grenades,
 			})
 		end
 	end
@@ -277,18 +284,34 @@ return {
 			uid += 1
 			return `u{uid}`
 		end
+		local carried: { [string]: boolean } = {}
+		for _, kind in Kinds.all do
+			for _, uniform in kind.uniforms do
+				assert(Shapes.get(uniform), `no clothes {uniform}`)
+			end
+		end
 		for _, kind in Kinds.all do
 			for seed = 1, 25 do
 				local person, gun = Kit.make(kind, seed / 25, arena.random(seed), newUid)
 				assert(person.parts.primary == gun)
 				local state = GunLoad.state(Guns.get("ar556_sentry"), person, gun, nil)
 				assert(state.chambered and state.mag > 10)
+				local worn = Worn.list(person)
+				for i, id in worn do
+					local others = table.clone(worn)
+					table.remove(others, i)
+					assert(Rules.clash(others, id) == nil, `{id} doesn't go with the rest`)
+				end
+				for _, sort in { "frag", "flash", "smoke" } do
+					carried[sort] = carried[sort] or Kit.grenade(person, sort) ~= nil
+				end
 				assert(#Inventory.repair(Inventory.copy(person)) == 0, "something didn't fit")
 				gun.parts.magazine.rounds = {}
 				Kit.refill(gun)
 				assert(#gun.parts.magazine.rounds == 30)
 			end
 		end
+		assert(carried.frag and carried.flash and carried.smoke, "somebody should carry each sort")
 	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {
@@ -321,5 +344,88 @@ return {
 			harness.near(0.82 * math.cos(hip) + 0.93 * math.cos(hip + knee), 1.75 - drop, 1e-3)
 			harness.near(hip + knee + ankle, 0, 1e-6)
 		end
+	end,
+	["a grenade goes off where it was meant to, or isn't thrown"] = function()
+		local a = arena.new({}, 1, 600)
+		local function open(): boolean
+			return true
+		end
+		for _, id in { "grenade_frag", "grenade_flash" } do
+			for _, distance in { 45, 60, 80, 95 } do
+				local kind, target = Grenades.get(id), Vector3.new(0, 0, -distance)
+				local plan = Throws.plan(kind, EYE, target, open)
+				assert(plan, `{id} at {distance} studs`)
+				local flight = Flight.new(EYE, plan.velocity)
+				Flight.step(flight, kind.fuse, function(from: any, move: any): any
+					return if from.Y + move.Y < 0
+						then { Position = from - move * (from.Y / move.Y), Normal = Vector3.yAxis }
+						else nil
+				end)
+				local off = (flight.position - target).Magnitude
+				assert(off < (if id == "grenade_frag" then 10 else 25), `{id} lands {off} studs off`)
+			end
+		end
+		local frag = Grenades.get("grenade_frag")
+		assert(Throws.plan(frag, EYE, Vector3.new(0, 0, -300), open) == nil, "nobody throws that far")
+		local roof = { x0 = -50, x1 = 50, z0 = -40, z1 = -20, height = 40 }
+		a.boxes = { roof }
+		assert(Throws.plan(frag, EYE, Vector3.new(0, 0, -48), function(from, to)
+			return a:clear(from, to)
+		end) == nil, "straight through a house")
+	end,
+	["they run from a live grenade they see"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 400)
+			local e = a:add({ side = "a", at = Vector3.zero, look = AHEAD })
+			local other = a:add({ side = "b", at = Vector3.new(0, 0, 190), brain = false })
+			other.alive = false
+			a:throw(other, "grenade_frag", Vector3.new(0, 3, -12), Vector3.new(0, 0, 4))
+			a:run(3.9)
+			assert(e.position.Magnitude > 28, `only {e.position.Magnitude} studs away`)
+			assert((e.states.dodge or 0) > 2)
+			a:run(8)
+			assert(e.order.state ~= "dodge", "it never stops running")
+		end
+	end,
+	["a flash blinds them and smoke hides people"] = function()
+		local a = arena.new({}, 2, 400)
+		local e = a:add({ side = "a", at = Vector3.zero, look = AHEAD })
+		local other = a:add({ side = "b", at = Vector3.new(0, 0, 60), brain = false })
+		a:throw(other, "grenade_flash", Vector3.new(0, 4, -25), Vector3.zero)
+		a:run(2.5)
+		assert(e.order.state == "blind" and e.blindTill > a.now + 2)
+		a:run(8)
+		assert(e.order.state ~= "blind")
+
+		local fog = arena.new({}, 2, 400)
+		local eye = fog:add({ side = "a", at = Vector3.zero, look = AHEAD })
+		local hidden = fog:add({ side = "b", at = Vector3.new(0, 0, -70), brain = false })
+		hidden.alive = false
+		fog:throw(hidden, "grenade_smoke", Vector3.new(0, 1, -35), Vector3.zero)
+		fog:run(7)
+		hidden.alive = true
+		fog:run(6)
+		assert(eye.shots == 0 and next(eye.mind.memory.contacts) == nil, "it sees through smoke")
+	end,
+	["they use every sort of grenade, and hardly ever on themselves"] = function()
+		local thrown, own, blasted, open = {}, 0, 0, 0
+		for seed = 1, 10 do
+			local a =
+				battle(seed + 40, { frag = "grenade_frag", flash = "grenade_flash", smoke = "grenade_smoke" })
+			a:run(420, function()
+				return a:left("a") == 0 or a:left("b") == 0
+			end)
+			open += if a:left("a") > 0 and a:left("b") > 0 then 1 else 0
+			own += a.own or 0
+			blasted += a.blasted or 0
+			for sort, count in a.thrown do
+				thrown[sort] = (thrown[sort] or 0) + count
+			end
+		end
+		local told =
+			`frag {thrown.frag}, flash {thrown.flash}, smoke {thrown.smoke}, own {own}, hit {blasted}`
+		assert(open <= 1, `{open} fights never ended`)
+		assert((thrown.frag or 0) >= 4 and (thrown.flash or 0) >= 1 and (thrown.smoke or 0) >= 1, told)
+		assert(own <= blasted / 2, told)
 	end,
 }

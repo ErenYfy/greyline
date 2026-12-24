@@ -1,20 +1,21 @@
 --!strict
--- One sound at a place in the world. An empty id plays nothing.
+-- One sound at a place in the world. Without takes it is silent.
 local Debris = game:GetService("Debris")
 
 local Ears = require("./Ears")
 
 local Sfx = {}
 
-function Sfx.at(id: string, position: Vector3, volume: number, range: number)
-	if id == "" then
-		return
+-- Plays one of the takes. Returns how to stop it early.
+function Sfx.at(takes: { string }, position: Vector3, volume: number, range: number): () -> ()
+	if #takes == 0 then
+		return function() end
 	end
 	local spot = Instance.new("Attachment")
 	spot.WorldPosition = position
 	spot.Parent = workspace.Terrain
 	local sound = Instance.new("Sound")
-	sound.SoundId = id
+	sound.SoundId = takes[math.random(#takes)]
 	sound.Volume = volume
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 10
@@ -24,6 +25,9 @@ function Sfx.at(id: string, position: Vector3, volume: number, range: number)
 	sound.Parent = spot
 	sound:Play()
 	Debris:AddItem(spot, 12)
+	return function()
+		spot:Destroy()
+	end
 end
 
 return Sfx
