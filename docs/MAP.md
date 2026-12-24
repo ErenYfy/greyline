@@ -61,6 +61,6 @@ python tools/map/render.py mapout Gasstation all
 
 A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:in` after it for a room).
 
-The hideout is drawn the same way: `lune run tools/map/hideout mapout Hideout workbench=3 server=0`, then `render.py mapout Hideout all`. `off` shows it without power, `open` from above.
+The hideout is drawn the same way: `lune run tools/map/hideout mapout Hideout workbench=3 server=0` (or `start`, `half`, `full` for all of them), then `render.py mapout Hideout all`. `off` shows it without power, `open` from above.
 
 New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`), `props_hideout.py` for the hideout (signs, dials and screens: `panels.py`); run `catalogue.py` after. `export.py` saves them all as FBX.

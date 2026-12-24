@@ -66,7 +66,7 @@ end
 
 -- Whether this is behind the benches of the range.
 function Practice.at(x: number, z: number): boolean
-	return x > Place.RANGE.from and x < Place.RANGE.from + 10 and math.abs(z) < Place.RANGE.z
+	return x > Place.RANGE.from and x < Place.RANGE.from + 9 and math.abs(z) < Place.RANGE.z
 end
 
 return Practice

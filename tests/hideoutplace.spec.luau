@@ -1,6 +1,6 @@
 --!strict
 -- The hideout as a place: everything it is made of exists, and a person can walk
--- into every room at every level.
+-- to every station at every level.
 local harness = require("./harness")
 
 local GunState = harness.shared("Guns/GunState")
@@ -26,7 +26,7 @@ local function each(parts: { any }, visit: (piece: any) -> ())
 end
 
 local function hideout(levels: { [string]: number }): { any }
-	local parts = { Place.shell(levels.generator or 0) }
+	local parts = { Place.shell(Place.stage(levels)) }
 	for _, room in Hideout.list do
 		table.insert(parts, Place.room(room.id, levels[room.id] or 0))
 	end
@@ -45,7 +45,12 @@ local function reach(solids: any): { [string]: boolean }
 		for _, way in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			local nx, nz = x + way[1], z + way[2]
 			local key = `{nx},{nz}`
-			if not seen[key] and Walk.free(solids, nx / 2, nz / 2) then
+			if seen[key] then
+				continue
+			end
+			-- A real step: up stairs, but never up or down an edge.
+			local sx, sz = Walk.step(solids, x / 2, z / 2, way[1] / 2, way[2] / 2)
+			if math.abs(sx - nx / 2) + math.abs(sz - nz / 2) < 0.01 then
 				seen[key] = true
 				table.insert(queue, { nx, nz })
 			end
@@ -69,13 +74,13 @@ return {
 				end)
 			end
 		end
-		for power = 0, 3 do
-			each({ Place.shell(power) }, function(piece)
+		for stage = 0, 2 do
+			each({ Place.shell(stage) }, function(piece)
 				assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
 			end)
 		end
 	end,
-	["you can walk into every room at every level, and to the range"] = function()
+	["you can walk to every station at every level, up its stairs, and to the range"] = function()
 		for level = 0, 4 do
 			local levels = {}
 			for _, room in Hideout.list do
@@ -103,23 +108,29 @@ return {
 	end,
 	["walking stops at walls, slides along them and never goes through"] = function()
 		local solids = Walk.solids(hideout({}))
-		local x, z = Walk.step(solids, 5, 5, 30, 300)
-		assert(z < 40 and Walk.free(solids, x, z) or Place.inside(x, z), `{x} {z}`)
-		x, z = Walk.step(solids, -20, 0, 6, -40)
-		assert(z > -9 and x > -20, `no slide: {x} {z}`)
+		local x, z = Walk.step(solids, 0, 8, 3, 300)
+		assert(z > 20 and z < 30 and Walk.free(solids, x - 0.01, z - 0.01), `{x} {z}`)
+		-- The edge of the platform stops you, up and down, and you slide along it.
+		x, z = Walk.step(solids, -14, 0, 6, -40)
+		assert(z > -8.1 and x > -14 and Place.floor(x, z) < 1, `{x} {z}`)
+		x, z = Walk.step(solids, -14, -20, 0, 40)
+		assert(z < -7 and Place.floor(x, z) == Place.spot("workbench").y, `{x} {z}`)
 		local seed = 7
 		x, z = Walk.START.x, Walk.START.z
 		for _ = 1, 4000 do
 			seed = (seed * 1103515245 + 12345) % 2147483648
 			local a = seed / 2147483648 * math.pi * 2
 			x, z = Walk.step(solids, x, z, math.cos(a) * 6, math.sin(a) * 6)
-			assert(math.abs(z) < 32 and x > -38 and x < Place.RANGE.to, `out at {x} {z}`)
+			assert(z > -36 and z < 30 and x > -48 and x < Place.RANGE.to, `out at {x} {z}`)
 		end
 	end,
 	["the room you use is the one you are in, stand before or click on"] = function()
-		assert(Walk.near(0, -20) == "workbench" and Walk.near(26, 12) == "server")
-		assert(Walk.near(-26, 7.5) == "medical" and Walk.near(-38, 0) == nil and Walk.near(60, 0) == nil)
-		assert(Walk.pointed({ 0, 90, 40 }, { 0, -90, -60 }) == "workbench")
+		assert(Walk.near(-12, -20) == "workbench" and Walk.near(12, -20) == "server")
+		assert(Walk.near(36, -11) == "generator" and Walk.near(-26, 18) == "stash")
+		assert(Walk.near(0, 10) == nil and Walk.near(60, 0) == nil)
+		assert(Walk.near(24.5, 10) == nil, "the pit from the floor above it")
+		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }) == "workbench")
+		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }) == "water")
 		assert(Walk.pointed({ 0, 90, 40 }, { 0, 1, 0 }) == nil)
 	end,
 	["on the range every gun fires for ever, and yours stays as it was"] = function()
@@ -162,6 +173,6 @@ return {
 			tried += 1
 		end
 		assert(tried > 10)
-		assert(Practice.at(45, 0) and not Practice.at(30, 0) and not Practice.at(90, 0))
+		assert(Practice.at(54, 0) and not Practice.at(40, 0) and not Practice.at(90, 0))
 	end,
 }

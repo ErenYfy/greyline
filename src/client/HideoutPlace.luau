@@ -23,8 +23,8 @@ export type Way = "above" | "room" | "walk"
 
 local HideoutPlace = {}
 
-local ABOVE = CFrame.lookAt(Vector3.new(4, 86, 47), Vector3.new(4, 0, 1))
-local ABOVE_FIELD, FIELD = 45, 66
+local ABOVE = CFrame.lookAt(Vector3.new(0, 88, 76), Vector3.new(0, 0, 1))
+local ABOVE_FIELD, FIELD = 36, 66
 local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
@@ -76,6 +76,7 @@ local from, fromField, flown = ABOVE, ABOVE_FIELD, 1
 local x, z = Walk.START.x, Walk.START.z
 local yaw, pitch = Walk.START.turn, 0
 local stepped = 0
+local feet = Place.floor(x, z) -- follows the floor, so stairs are smooth
 
 local function build(name: string, look: string, make: () -> { Place.Part }): boolean
 	local old = built[name]
@@ -108,9 +109,13 @@ local function refresh(state: Hideout.State)
 		folder.Name = "Hideout"
 		root = folder
 	end
-	local power = Hideout.level(state, "generator")
-	local changed = build("shell", if power < 2 then "old lamps" else "new lamps", function()
-		return { Place.shell(power) }
+	local levels = {}
+	for _, room in Hideout.list do
+		levels[room.id] = Hideout.level(state, room.id)
+	end
+	local stage = Place.stage(levels)
+	local changed = build("shell", tostring(stage), function()
+		return { Place.shell(stage) }
 	end)
 	for _, room in Hideout.list do
 		local level, work = Hideout.level(state, room.id), state.work[room.id] ~= nil
@@ -129,7 +134,7 @@ local function refresh(state: Hideout.State)
 	if not changed then
 		return
 	end
-	local parts = { Place.shell(power) }
+	local parts = { built.shell.part }
 	for _, room in Hideout.list do
 		table.insert(parts, built[room.id].part)
 		if state.work[room.id] then
@@ -241,9 +246,9 @@ end
 -- Into a room from its opening, with the room left of the panel.
 local function into(id: string): CFrame
 	local spot = Place.spot(id)
-	local ex, ez = Place.at(spot, 3, -2)
+	local ex, ez = Place.at(spot, 3, -2.4)
 	local tx, tz = Place.at(spot, 0, 12)
-	return CFrame.lookAt(Vector3.new(ex, 6.4, ez), Vector3.new(tx, 4.4, tz))
+	return CFrame.lookAt(Vector3.new(ex, spot.y + 6.4, ez), Vector3.new(tx, spot.y + 4.4, tz))
 		* CFrame.Angles(0, math.rad(-20), 0)
 end
 
@@ -286,14 +291,18 @@ local function stroll(dt: number)
 	x, z = nx, nz
 	if stepped > STEP then
 		stepped = 0
-		Sfx.at(Sounds.takes("steps/concrete"), Vector3.new(x, 0, z), 0.22, 60)
+		Sfx.at(Sounds.takes("steps/concrete"), Vector3.new(x, feet, z), 0.22, 60)
 	end
 end
 
 local function goal(room: string?): (CFrame, number)
 	if way == "walk" then
 		local bob = math.sin(stepped / STEP * math.pi) * 0.07
-		return CFrame.new(x, Walk.EYE + bob, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), 0),
+		return CFrame.new(x, feet + Walk.EYE + bob, z) * CFrame.fromOrientation(
+			math.rad(pitch),
+			math.rad(yaw),
+			0
+		),
 			FIELD
 	elseif room then
 		return into(room), FIELD
@@ -320,6 +329,7 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	if how == "walk" and free then
 		stroll(dt)
 	end
+	feet += (Place.floor(x, z) - feet) * (1 - math.exp(-dt * 14))
 	flown = math.min(1, flown + dt / FLY)
 	local at, field = goal(room)
 	local share = Ease.smooth(flown)
@@ -335,7 +345,7 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 		pitch, yaw = math.deg(pitch), math.deg(yaw)
 	end
 	-- Ceiling and south wall are in the way from above.
-	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.HIGH
+	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.TOP
 	for _, each in built do
 		for name, folder in each.layers do
 			if string.sub(name, 1, 3) == "lid" or string.sub(name, 1, 4) == "near" then
@@ -350,13 +360,13 @@ function HideoutPlace.near(): string?
 	return if Practice.at(x, z) then "range" else Walk.near(x, z)
 end
 
--- Where every room is on the screen: its southern end, so nothing is hidden.
+-- Where every room is on the screen: its open front, so nothing is hidden.
 function HideoutPlace.spots(): { [string]: { x: number, y: number } }
 	local spots = {}
 	local camera = workspace.CurrentCamera
 	for _, spot in Place.spots do
-		local sx, sz = Place.at(spot, 0, if spot.turned then Place.DEEP - 3 else 0)
-		local at = camera:WorldToViewportPoint(Vector3.new(sx, if spot.turned then 0 else Place.HIGH, sz))
+		local sx, sz = Place.at(spot, 0, 1.5)
+		local at = camera:WorldToViewportPoint(Vector3.new(sx, spot.y, sz))
 		spots[spot.id] = { x = at.X, y = at.Y }
 	end
 	return spots

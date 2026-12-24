@@ -294,6 +294,7 @@ for _, tab in { "ammo", "sell" } do
 end
 
 local Hideout = harness.shared("Hideout")
+local Place = harness.shared("Hideout/Place")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local rooms = Hideout.new()
 rooms.rooms = { stash = 3, generator = 2, workbench = 3, medical = 2, water = 2 }
@@ -325,12 +326,16 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	end
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
--- Where the game's camera sees the rooms from above.
+-- Where the game's camera (0, 88, 76, looking at 0, 0, 1) sees them from above.
 local spots = {}
-for i, id in ROOMS do
-	local x = if i > 3 then 0.258 + (i - 4) * 0.2095 else 0.279 + (i - 1) * 0.1915
-	local y = if i > 3 then 0.853 else 0.299
-	spots[id] = { x = x * width, y = y * height }
+for _, spot in Place.spots do
+	local x, z = Place.at(spot, 0, 1.5)
+	local far = math.sqrt(88 ^ 2 + 75 ^ 2)
+	local ahead, up = 75 / far, 88 / far -- the camera looks along (0, -up, -ahead)
+	local dy, dz = spot.y - 88, z - 76
+	local deep = -dy * up - dz * ahead
+	local half = height / 2 / math.tan(math.rad(18)) / deep
+	spots[spot.id] = { x = width / 2 + x * half, y = height / 2 - (dy * ahead - dz * up) * half }
 end
 hideout("hideout-above", "above", { spots = spots })
 hideout("hideout-walk", "walk", { walking = true, near = "workbench" })

@@ -195,9 +195,9 @@ return {
 		for _ = 1, 60 do
 			world.place.frame(0.02, state, "room", "medical", false)
 		end
-		assert(ceiling() and world.camera.CFrame.Position.Y < 8)
-		harness.near(world.camera.CFrame.Position.Z, 8, 0.01)
-		assert(world.camera.CFrame.LookVector.Z > 0.8, "not into the room")
+		assert(ceiling() and world.camera.CFrame.Position.Y < 12)
+		harness.near(world.camera.CFrame.Position.Z, -11.6, 0.01)
+		assert(world.camera.CFrame.LookVector.Z < -0.8, "not into the room")
 		for _, spot in Place.spots do
 			assert(world.place.spots()[spot.id].x)
 		end
@@ -222,13 +222,19 @@ return {
 		go(1)
 		harness.near(world.camera.CFrame.Position.X - to.X, 15, 0.5, "a second of running")
 		world.held.sprint = false
-		-- On to the middle of the hall, then left into the workshop.
+		-- Back or on to the stairs, up them, and into the workshop.
 		world.keys.W = false
+		local low = world.camera.CFrame.Position.Y
 		local x = world.camera.CFrame.Position.X
-		world.keys[if x < 0 then "W" else "S"] = true
-		go(math.abs(x) / 9)
+		world.keys[if x < -22 then "W" else "S"] = true
+		go(math.abs(x + 22) / 9)
 		world.keys = { A = true }
-		go(2)
+		go(1.3)
+		harness.near(world.camera.CFrame.Position.Y - low, Place.spot("workbench").y, 0.3, "up the stairs")
+		world.keys = { W = true }
+		go(1)
+		world.keys = { A = true }
+		go(0.5)
 		assert(world.place.near() == "workbench", tostring(world.place.near()))
 		-- Turning right by hand looks right.
 		world.keys = {}
@@ -241,6 +247,6 @@ return {
 		state.work = { water = 5 }
 		go(0.1)
 		assert(#world.workspace:GetDescendants() ~= before)
-		assert(world.place.near() == "workbench" or world.camera.CFrame.Position.X < -20)
+		assert(world.place.near() == "workbench" or world.camera.CFrame.Position.X < -40)
 	end,
 }

@@ -1,15 +1,20 @@
 --!strict
--- The hideout as a place: an old shelter under Halvard. A hall with three rooms
--- on each side and a shooting range at its east end, all plain data (see
--- Map/Sketch), so the game, the specs and the offline pictures show the same.
+-- The hideout as a place: an old shelter under Halvard. One big hall, open from
+-- end to end, with the stations round it on floors of different heights, and a
+-- shooting range behind its east wall. All plain data (see Map/Sketch), so the
+-- game, the specs and the offline pictures show the same.
 --
--- Studs: +X east, +Y up, +Z south, the hall's floor middle is the origin.
+-- Studs: +X east, +Y up, +Z south, the hall's floor middle is the origin. The
+-- way in is in the west; along the north wall are medical and workbench on a
+-- platform, the server deck above them and the generator down on the floor. The
+-- stash is in the south west, the water pit in the south east, and the middle
+-- is where you live.
 local Sketch = require("../Map/Sketch")
 
 type Colour = Sketch.Colour
 
--- What a part of the hideout is made of. `lid` (the ceiling) and `near` (the
--- south wall) are left out when looking in from above. The lights of `fire` burn
+-- What a part of the hideout is made of. `lid` (ceilings) and `near` (the south
+-- wall) are left out when looking in from above. The lights of `fire` burn
 -- without power, all others need it.
 export type Part = {
 	main: Sketch.Sketch,
@@ -18,40 +23,100 @@ export type Part = {
 	fire: Sketch.Sketch,
 }
 
+-- How high a low partition is at the back of a station and at its front.
+type Side = { back: number, front: number }
+
 export type Spot = {
 	id: string,
-	x: number, -- middle of the room
-	turned: boolean, -- south of the hall
+	x: number, -- middle of its open front
+	z: number,
+	turn: number, -- 0 with its back to the north, 90 west, -90 east
+	y: number, -- its floor
+	left: Side?, -- nil where the shelter's own wall is
+	right: Side?,
+}
+
+-- A piece of floor. With `to` it is a stair along `axis`, from `y` to `to`.
+export type Floor = {
+	x: { number },
+	z: { number },
+	y: number,
+	to: number?,
+	axis: ("x" | "z")?,
 }
 
 local Place = {}
 
-Place.HIGH = 12
-Place.WIDE = 12 -- half of a room's width
+Place.HIGH = 12 -- of a station
+Place.TOP = 20 -- of the hall
+Place.WIDE = 12 -- half of a station's width
 Place.DEEP = 22
-Place.HALL = { x = 38, z = 9 } -- half of the hall's length and width
-Place.DOOR = { wide = 6, high = 9.4 } -- half of an opening's width
-Place.RANGE = { from = 39, to = 129, z = 6 }
+Place.HALL = { x = 48, north = -36, south = 30 } -- `x` is half of its length
+Place.RANGE = { from = 49, to = 139, z = 6 }
 
-local HIGH, WIDE, DEEP = Place.HIGH, Place.WIDE, Place.DEEP
-local HALL, DOOR, RANGE = Place.HALL, Place.DOOR, Place.RANGE
-local FRONT = HALL.z + 1 -- where a room begins
+local HIGH, TOP, WIDE, DEEP = Place.HIGH, Place.TOP, Place.WIDE, Place.DEEP
+local HALL, RANGE = Place.HALL, Place.RANGE
+local CUT = 17 -- walls end here when looking in from above
+local FIN = 11 -- how deep the high part of a partition begins
+local UP, DECK, PIT = 2.4, 4.8, -2.4
 
 Place.spots = {
-	{ id = "stash", x = -26, turned = false },
-	{ id = "workbench", x = 0, turned = false },
-	{ id = "generator", x = 26, turned = false },
-	{ id = "medical", x = -26, turned = true },
-	{ id = "water", x = 0, turned = true },
-	{ id = "server", x = 26, turned = true },
+	{
+		id = "medical",
+		x = -36,
+		z = -14,
+		turn = 0,
+		y = UP,
+		right = { back = 8, front = 3.2 },
+	},
+	{
+		id = "workbench",
+		x = -12,
+		z = -14,
+		turn = 0,
+		y = UP,
+		left = { back = 8, front = 3.2 },
+		right = { back = 9.4, front = 5.6 },
+	},
+	{
+		id = "server",
+		x = 12,
+		z = -14,
+		turn = 0,
+		y = DECK,
+		left = { back = 7, front = 3.2 },
+		right = { back = 7, front = 3.2 },
+	},
+	{
+		id = "generator",
+		x = 36,
+		z = -14,
+		turn = 0,
+		y = 0,
+		left = { back = 11.8, front = 8 },
+	},
+	{ id = "stash", x = -26, z = 18, turn = 90, y = 0, right = { back = 8, front = 3.2 } },
+	{ id = "water", x = 26, z = 18, turn = -90, y = PIT, left = { back = 9.4, front = 5.6 } },
 } :: { Spot }
 
-local PLAIN: Colour = { 255, 255, 255 }
+-- Later ones lie on top of earlier ones.
+Place.floors = {
+	{ x = { -48, 48 }, z = { -36, 30 }, y = 0 },
+	{ x = { 48, RANGE.to }, z = { -RANGE.z, RANGE.z }, y = 0 },
+	{ x = { -48, 0 }, z = { -36, -8 }, y = UP },
+	{ x = { 0, 24 }, z = { -36, -8 }, y = DECK },
+	{ x = { 26, 48 }, z = { 6, 30 }, y = PIT },
+	{ x = { -28, -18 }, z = { -8, -3.6 }, y = UP, to = 0, axis = "z" },
+	{ x = { -4.4, 0 }, z = { -12.8, -8 }, y = UP, to = DECK, axis = "x" },
+	{ x = { 26, 30.4 }, z = { 14.5, 21.5 }, y = 0, to = PIT, axis = "x" },
+} :: { Floor }
+
 local RAW: Colour = { 172, 170, 162 }
-local FLOOR: Colour = { 150, 148, 141 }
 local EDGE: Colour = { 118, 120, 116 }
 local STEEL: Colour = { 92, 98, 98 }
+local GOLD: Colour = { 196, 154, 74 }
 local WARM: Colour, COOL: Colour = { 255, 214, 160 }, { 236, 242, 255 }
+local SOFT: Colour = { 255, 236, 208 }
 local FIRE: Colour = { 255, 160, 84 }
 
 local function part(): Part
@@ -72,54 +137,87 @@ function Place.spot(id: string): Spot
 	error(`no room {id}`)
 end
 
--- A point of a room in the hideout: `x` from its middle, to the right for someone
--- who looks in from the hall, `deep` from the hall's wall.
+-- A point of a station in the hideout: `x` from its middle, to the right for
+-- someone who looks in from the front, `deep` from its front.
 function Place.at(spot: Spot, x: number, deep: number): (number, number)
-	if spot.turned then
-		return spot.x - x, FRONT + deep
+	if spot.turn == 90 then
+		return spot.x - deep, spot.z - x
+	elseif spot.turn == -90 then
+		return spot.x + deep, spot.z + x
 	end
-	return spot.x + x, -FRONT - deep
+	return spot.x + x, spot.z - deep
 end
 
--- Which room a point is in, or nil in the hall.
-function Place.inside(x: number, z: number): string?
+-- Which station a point is in, or nil. `front` studs before it count too.
+function Place.inside(x: number, z: number, front: number?): string?
 	for _, spot in Place.spots do
-		local deep = if spot.turned then z - FRONT else -FRONT - z
-		if math.abs(x - spot.x) < WIDE and deep > -0.5 and deep < DEEP then
+		local dx, dz = x - spot.x, z - spot.z
+		local side, deep = dx, -dz
+		if spot.turn == 90 then
+			side, deep = -dz, -dx
+		elseif spot.turn == -90 then
+			side, deep = dz, dx
+		end
+		if math.abs(side) < WIDE and deep > -(front or 0) and deep < DEEP then
 			return spot.id
 		end
 	end
 	return nil
 end
 
--- Writing a room ------------------------------------------------------------
+-- How high the floor is.
+function Place.floor(x: number, z: number): number
+	for i = #Place.floors, 1, -1 do
+		local floor = Place.floors[i]
+		if x >= floor.x[1] and x <= floor.x[2] and z >= floor.z[1] and z <= floor.z[2] then
+			if floor.to and floor.axis then
+				local from, to = floor.x, x
+				if floor.axis == "z" then
+					from, to = floor.z, z
+				end
+				return floor.y + (floor.to - floor.y) * (to - from[1]) / (from[2] - from[1])
+			end
+			return floor.y
+		end
+	end
+	return 0
+end
 
--- Every room is written as if it lay north of the hall. Things face the hall
--- when their turn is 0.
+-- How far the whole shelter has come, from the levels of all stations: 0 as it
+-- was found, 1 cleaned up and lit, 2 finished.
+function Place.stage(levels: { [string]: number }): number
+	local sum = 0
+	for _, spot in Place.spots do
+		sum += (levels[spot.id] or 0) - (if spot.id == "stash" then 1 else 0)
+	end
+	return if sum >= 12 then 2 elseif sum >= 4 then 1 else 0
+end
+
+-- Writing a station ---------------------------------------------------------
+
+-- Every station is written as if its back were to the north. Things face its
+-- front when their turn is 0.
 type Room = { spot: Spot, part: Part }
 
-local FACING: { [string]: { [boolean]: Sketch.Facing } } = {
-	hall = { [false] = "south", [true] = "north" }, -- on the back wall
-	back = { [false] = "north", [true] = "south" }, -- on the hall's wall
-	right = { [false] = "east", [true] = "west" }, -- on the left wall
-	left = { [false] = "west", [true] = "east" }, -- on the right wall
-}
+local WAYS: { [number]: Sketch.Facing } = { [0] = "south", [90] = "east", [180] = "north", [-90] = "west" }
+local WALLS: { [string]: number } = { hall = 0, right = 90, left = -90 } -- the back wall, on the left and on the right one
 
--- What belongs to the back wall of the southern rooms goes when that wall goes.
-local function layer(room: Room, deep: number): Sketch.Sketch
-	return if room.spot.turned and deep > DEEP - 0.3 then room.part.near else room.part.main
+-- What hangs on the south wall goes when that wall goes.
+local function layer(room: Room, z: number): Sketch.Sketch
+	return if z > HALL.south - 0.3 then room.part.near else room.part.main
 end
 
 local function put(room: Room, id: string, x: number, deep: number, turn: number?, y: number?, scale: number?)
-	local px, pz = Place.at(room.spot, x, deep)
-	local way = (turn or 0) + (if room.spot.turned then 180 else 0)
-	layer(room, deep):prop(id, px, y or 0, pz, way, scale)
+	local spot = room.spot
+	local px, pz = Place.at(spot, x, deep)
+	layer(room, pz):prop(id, px, spot.y + (y or 0), pz, (turn or 0) + spot.turn, scale)
 end
 
 -- From the ceiling, so it is gone when looking in from above.
 local function hang(room: Room, id: string, x: number, deep: number, turn: number?)
-	local px, pz = Place.at(room.spot, x, deep)
-	room.part.lid:prop(id, px, HIGH, pz, (turn or 0) + (if room.spot.turned then 180 else 0))
+	local spot = room.spot
+	local px, pz = Place.at(spot, x, deep)
+	room.part.lid:prop(id, px, spot.y + HIGH, pz, (turn or 0) + spot.turn)
 end
 
 local function slab(
@@ -130,13 +228,14 @@ local function slab(
 	to: { number },
 	solid: boolean?
 )
+	local y = room.spot.y
 	local ax, az = Place.at(room.spot, from[1], from[3])
 	local bx, bz = Place.at(room.spot, to[1], to[3])
-	layer(room, from[3]):box(
+	layer(room, math.min(az, bz)):box(
 		surface,
 		colour,
-		{ math.min(ax, bx), from[2], math.min(az, bz) },
-		{ math.max(ax, bx), to[2], math.max(az, bz) },
+		{ math.min(ax, bx), y + from[2], math.min(az, bz) },
+		{ math.max(ax, bx), y + to[2], math.max(az, bz) },
 		{ solid = solid == true }
 	)
 end
@@ -151,10 +250,19 @@ local function stain(
 	turn: number?
 )
 	local px, pz = Place.at(room.spot, x, deep)
-	room.part.main:overlay(id, px, 0.1, pz, wide, long, "up", turn)
+	room.part.main:overlay(
+		id,
+		px,
+		room.spot.y + 0.1,
+		pz,
+		wide,
+		long,
+		"up",
+		(turn or 0) + math.abs(room.spot.turn)
+	)
 end
 
--- A picture on a wall: "hall" is the back wall, seen from the hall.
+-- A picture on a wall: "hall" is the back wall, "right" faces right.
 local function onWall(
 	room: Room,
 	id: string,
@@ -165,8 +273,10 @@ local function onWall(
 	w: number,
 	h: number
 )
-	local px, pz = Place.at(room.spot, x, deep)
-	layer(room, deep):overlay(id, px, y, pz, w, h, FACING[wall][room.spot.turned])
+	local spot = room.spot
+	local px, pz = Place.at(spot, x, deep)
+	local way = (WALLS[wall] + spot.turn + 180) % 360 - 180
+	layer(room, pz):overlay(id, px, spot.y + y, pz, w, h, WAYS[if way == -180 then 180 else way])
 end
 
 -- A lamp on the ceiling and its light.
@@ -182,32 +292,36 @@ local function lamp(
 	hang(room, id, x, deep, turn)
 	local px, pz = Place.at(room.spot, x, deep)
 	local low = if id == "cord_lamp" then 3.4 elseif id == "theatre_lamp" then 4.4 else 0.9
-	room.part.main:light(px, HIGH - low, pz, 26, bright, colour, if id == "ceiling_light" then 150 else nil)
+	local cone = if id == "ceiling_light" then 150 else nil
+	room.part.main:light(px, room.spot.y + HIGH - low, pz, 26, bright, colour, cone)
 end
 
 local function lantern(room: Room, x: number, deep: number, y: number)
 	local px, pz = Place.at(room.spot, x, deep)
-	room.part.fire:prop("lantern", px, y, pz, x * 40)
-	room.part.fire:light(px, y + 1.6, pz, 15, 0.7, FIRE)
+	room.part.fire:prop("lantern", px, room.spot.y + y, pz, x * 40)
+	room.part.fire:light(px, room.spot.y + y + 1.6, pz, 15, 0.7, FIRE)
 end
 
--- Paint or panels on all four walls, leaving the opening free.
+-- Paint or panels on the back wall and the sides, as high as those go.
 local function lining(room: Room, surface: string, colour: Colour, low: number, high: number, thick: number)
-	slab(room, surface, colour, { -WIDE, low, 0 }, { -WIDE + thick, high, DEEP })
-	slab(room, surface, colour, { WIDE - thick, low, 0 }, { WIDE, high, DEEP })
-	slab(room, surface, colour, { -WIDE + thick, low, DEEP - thick }, { WIDE - thick, high, DEEP })
-	for side = -1, 1, 2 do
-		local a, b = side * DOOR.wide, side * (WIDE - thick)
-		slab(room, surface, colour, { math.min(a, b), low, 0 }, { math.max(a, b), high, thick })
-	end
-	if high > DOOR.high then
-		local from = math.max(low, DOOR.high)
-		slab(room, surface, colour, { -DOOR.wide, from, 0 }, { DOOR.wide, high, thick })
+	slab(room, surface, colour, { -WIDE, low, DEEP - thick }, { WIDE, high, DEEP })
+	for way, side in { [-1] = room.spot.left or false, [1] = room.spot.right or false } :: any do
+		local face = if side then WIDE - 0.4 else WIDE
+		local a, b = way * face, way * (face - thick)
+		local x0, x1 = math.min(a, b), math.max(a, b)
+		local tall = if side then math.min(high, side.back - 0.2) else high
+		if tall > low then
+			slab(room, surface, colour, { x0, low, FIN }, { x1, tall, DEEP - thick })
+		end
+		local short = if side then math.min(high, side.front - 0.2) else high
+		if short > low then
+			slab(room, surface, colour, { x0, low, if side then 2 else 0 }, { x1, short, FIN })
+		end
 	end
 end
 
 local function floor(room: Room, surface: string, colour: Colour)
-	slab(room, surface, colour, { -WIDE, -0.1, 0 }, { WIDE, 0.06, DEEP })
+	slab(room, surface, colour, { -WIDE + 0.4, -0.1, 0 }, { WIDE - 0.4, 0.06, DEEP })
 end
 
 -- Two-tone walls with a line between them.
@@ -219,18 +333,21 @@ end
 
 -- Nobody has touched it since the shelter closed.
 local function abandoned(room: Room)
-	local flip = if room.spot.x == 0 then -1 else 1
-	put(room, "junk_heap", -5 * flip, 15, room.spot.x)
-	put(room, "junk_heap", 6.5 * flip, 8, 130 + room.spot.x, 0, 0.8)
+	local flip = if room.spot.id == "workbench" or room.spot.id == "water" then -1 else 1
+	local seed = room.spot.x
+	put(room, "junk_heap", -5 * flip, 15, seed)
+	put(room, "junk_heap", 6.5 * flip, 9, 130 + seed, 0, 0.8)
 	put(room, "rubble", 1 * flip, 19, 40)
 	put(room, "carton_pile", 8.5 * flip, 18.6, 200)
-	put(room, "oil_drum", -9.6 * flip, 5, 20)
-	stain(room, "dirt", 0, 10, 20, 18)
-	stain(room, "dirt", 4 * flip, 4, 12, 9, 70)
-	stain(room, "oil", -3 * flip, 6, 7, 6, 20)
+	put(room, "oil_drum", -9.4 * flip, 6, 20)
+	stain(room, "dirt", 0, 11, 20, 18)
+	stain(room, "dirt", 4 * flip, 6, 12, 9, 70)
+	stain(room, "oil", -3 * flip, 8, 7, 6, 20)
 	onWall(room, "leak", "hall", 3 * flip, DEEP - 0.03, 8, 8, 7.6)
-	onWall(room, "leak", "right", -WIDE + 0.03, 12, 8.4, 9, 7)
 	onWall(room, "crack0", "hall", -6 * flip, DEEP - 0.03, 6.4, 8, 8)
+	if room.spot.left == nil then
+		onWall(room, "leak", "right", -WIDE + 0.03, 12, 8.4, 9, 7)
+	end
 	hang(room, "ceiling_light_dead", 0, 9, 90)
 end
 
@@ -434,7 +551,7 @@ levels.medical = {
 		put(room, "med_trolley", -1.6, 13.4, 70)
 		put(room, "screen_cloth", -10.4, 7.6, 74)
 		put(room, "bin", 10.6, 10.8, -90, 0, 0.8)
-		put(room, "first_aid_box", 11.88, 7.4, -90, 6)
+		put(room, "first_aid_box", -2.6, 21.88, 0, 6)
 		stain(room, "dirt", 2, 7, 14, 10)
 		lamp(room, "ceiling_light", -5, 14, 1.6, COOL)
 		lamp(room, "ceiling_light", 5, 14, 1.6, COOL)
@@ -555,7 +672,7 @@ levels.server = {
 
 Place.levels = levels
 
--- One room at a level, 0 for one nobody has cleared.
+-- One station at a level, 0 for one nobody has cleared.
 function Place.room(id: string, level: number): Part
 	local room = { spot = Place.spot(id), part = part() }
 	local dress = if level > 0 then levels[id][level] else abandoned
@@ -563,56 +680,382 @@ function Place.room(id: string, level: number): Part
 	return room.part
 end
 
--- What stands in the opening while the next level is being built.
+-- What stands before a station while its next level is being built.
 function Place.site(id: string): Part
 	local room = { spot = Place.spot(id), part = part() }
-	put(room, "pallet", -8.4, 2.4, 5)
-	put(room, "carton_pile", -8.4, 2.4, 20, 0.62)
-	put(room, "cone", -4.8, 1.2, 10)
-	put(room, "cone", 4.8, 1.2, 50)
-	put(room, "wood_crate", 8.6, 2.4, 6)
+	put(room, "pallet", -8.4, 2.6, 5)
+	put(room, "carton_pile", -8.4, 2.6, 20, 0.62)
+	put(room, "cone", -5, 1.2, 10)
+	put(room, "cone", 5, 1.2, 50)
+	put(room, "wood_crate", 8.4, 2.6, 6)
 	return room.part
 end
 
 -- The shelter itself -------------------------------------------------------------
 
-local function walls(p: Part)
+-- What the shared space looks like at each stage.
+local FLOORS: { [number]: Colour } = { [0] = { 128, 124, 114 }, { 146, 144, 136 }, { 176, 174, 166 } }
+local WALLS_RAW: { [number]: Colour } = { [0] = { 138, 134, 124 }, { 172, 170, 162 }, { 206, 208, 202 } }
+
+local function shape(p: Part, stage: number)
 	local s = p.main
+	local ground, raw = FLOORS[stage], WALLS_RAW[stage]
 	-- Ground cut open all round, as high as the walls.
 	local soil: Colour = { 92, 84, 72 }
 	for _, run in
 		{
-			{ -96, -90, 150, -33 },
-			{ -96, -33, -39, 33 },
-			{ 39, -33, 150, -RANGE.z - 1 },
-			{ 39, RANGE.z + 1, 150, 33 },
-			{ RANGE.to + 1, -RANGE.z - 1, 150, RANGE.z + 1 },
+			{ -110, -100, 170, HALL.north - 1 },
+			{ -110, HALL.north - 1, -HALL.x - 1, HALL.south + 1 },
+			{ HALL.x + 1, HALL.north - 1, 170, -RANGE.z - 1 },
+			{ HALL.x + 1, RANGE.z + 1, 170, HALL.south + 1 },
+			{ RANGE.to + 1, -RANGE.z - 1, 170, RANGE.z + 1 },
 		}
 	do
-		s:box("soil", soil, { run[1], -2, run[2] }, { run[3], HIGH, run[4] })
+		s:box("soil", soil, { run[1], -4, run[2] }, { run[3], CUT, run[4] })
 	end
-	p.near:box("soil", soil, { -96, -2, 33 }, { 150, HIGH, 90 })
-	s:box("soil", { 30, 28, 25 }, { -96, -4, 33 }, { 150, -2, 90 })
-	-- Floors.
-	s:box("concrete", FLOOR, { -38, -1, -32 }, { 38, 0, 32 })
-	s:box("concrete", FLOOR, { 38, -1, -RANGE.z }, { RANGE.to, 0, RANGE.z })
+	s:box("soil", { 30, 28, 25 }, { -110, -8, HALL.south + 1 }, { 170, -5, 110 })
+	p.near:box("soil", soil, { -110, -5, HALL.south + 1 }, { 170, CUT, 100 })
+	-- Floors. The platform and the deck are solid down to the ground.
+	s:box("concrete", ground, { -48, -4, -8 }, { 48, 0, 6 })
+	s:box("concrete", ground, { 24, -4, -36 }, { 48, 0, -8 })
+	s:box("concrete", ground, { -48, -4, 6 }, { 26, 0, 30 })
+	s:box("concrete", ground, { 26, -4, 6 }, { 48, PIT, 30 })
+	s:box("concrete", raw, { -48, -4, -36 }, { 0, UP, -8 })
+	s:box("concrete", raw, { 0, -4, -36 }, { 24, DECK, -8 })
+	s:box("concrete", FLOORS[1], { 48, -1, -RANGE.z }, { RANGE.to, 0, RANGE.z })
+	-- Stairs: walking follows Place.floors, so the steps themselves stop nobody.
+	for _, stair in Place.floors do
+		local to, axis = stair.to, stair.axis
+		if to == nil or axis == nil then
+			continue
+		end
+		local steps = 4
+		local across = if axis == "x" then stair.x else stair.z
+		local run = (across[2] - across[1]) / steps
+		local low = math.min(stair.y, to)
+		for i = 1, steps - 1 do
+			local k = if to > stair.y then i else i - 1
+			local a, b = across[1] + k * run, across[1] + (k + 1) * run
+			local y = low + math.abs(to - stair.y) * (if to > stair.y then i else steps - i) / steps
+			local from, till = { a, low - 0.5, stair.z[1] }, { b, y, stair.z[2] }
+			if axis == "z" then
+				from, till = { stair.x[1], low - 0.5, a }, { stair.x[2], y, b }
+			end
+			s:box("concrete", raw, from, till, { solid = false })
+		end
+	end
+	-- Outside walls, the upper end only when standing inside.
+	local skin: Sketch.Skin = { surface = "concrete", colour = raw, thick = 1 }
+	for _, half in { { s, -4, CUT }, { p.lid, CUT, TOP } } :: { any } do
+		local sketch, low, high = half[1], half[2], half[3]
+		local front = if low < 0 then p.near else p.lid
+		local wide, north, south = HALL.x, HALL.north, HALL.south
+		sketch:wall({
+			along = "x",
+			from = -wide - 1,
+			to = wide + 1,
+			at = north - 1,
+			low = low,
+			high = high,
+			skins = { skin },
+		})
+		front:wall({
+			along = "x",
+			from = -wide - 1,
+			to = wide + 1,
+			at = south,
+			low = low,
+			high = high,
+			skins = { skin },
+		})
+		sketch:wall({
+			along = "z",
+			from = north,
+			to = south,
+			at = -wide - 1,
+			low = low,
+			high = high,
+			skins = { skin },
+		})
+		sketch:wall({
+			along = "z",
+			from = north,
+			to = south,
+			at = wide,
+			low = low,
+			high = high,
+			skins = { skin },
+			holes = if low < 0 then { { from = -5, to = 5, low = 0, high = 9.4 } } else nil,
+		})
+	end
+	-- Low partitions between the stations, higher at the back.
+	local function fin(along: string, at: number, from: number, till: number, low: number, high: number)
+		if along == "z" then
+			s:box("concrete", raw, { at - 0.4, low, from }, { at + 0.4, high, till })
+			s:box(
+				"paint",
+				if stage > 1 then GOLD else EDGE,
+				{ at - 0.5, high, from },
+				{ at + 0.5, high + 0.15, till },
+				{ solid = false }
+			)
+		else
+			s:box("concrete", raw, { from, low, at - 0.4 }, { till, high, at + 0.4 })
+			s:box(
+				"paint",
+				if stage > 1 then GOLD else EDGE,
+				{ from, high, at - 0.5 },
+				{ till, high + 0.15, at + 0.5 },
+				{ solid = false }
+			)
+		end
+	end
+	for _, each in
+		{ { -24, UP, UP + 8, UP + 3.2 }, { 0, UP, DECK + 7, DECK + 3.2 }, { 24, 0, DECK + 7, DECK + 3.2 } }
+	do
+		fin("z", each[1], -36, -25, each[2], each[3])
+		fin("z", each[1], -25, -16, each[2], each[4])
+	end
+	fin("x", 6, -48, -37, 0, 8)
+	fin("x", 6, -37, -28, 0, 3.2)
+	fin("x", 6, 37, 48, PIT, 7)
+	fin("x", 6, 28, 37, PIT, 3.2)
+	-- Pillars, cut off when looking in from above.
+	for _, at in
+		{
+			{ -24, -14, UP },
+			{ 0, -14, UP },
+			{ 24, -14, 0 },
+			{ -26, 6, 0 },
+			{ 26, 6, PIT },
+			{ -11, 9, 0 },
+			{ 13, 9, 0 },
+		}
+	do
+		local x, z = at[1], at[2]
+		s:box("concrete", raw, { x - 0.9, at[3], z - 0.9 }, { x + 0.9, 9, z + 0.9 })
+		p.lid:box("concrete", raw, { x - 0.9, 9, z - 0.9 }, { x + 0.9, TOP, z + 0.9 })
+		if stage > 0 then
+			local low = math.max(at[3], if x == 0 then DECK elseif x == 26 then 0 else at[3])
+			s:box(
+				"paint",
+				if stage > 1 then GOLD else { 96, 104, 92 },
+				{ x - 1, low, z - 1 },
+				{ x + 1, low + 3, z + 1 },
+				{ solid = false }
+			)
+		end
+	end
+end
+
+-- A steel rail along the edge of a higher floor.
+local function rail(
+	s: Sketch.Sketch,
+	stage: number,
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	y: number
+)
+	local surface = if stage == 0 then "rust" else "paint"
+	local colour: Colour = if stage == 0 then { 120, 84, 60 } elseif stage == 1 then STEEL else GOLD
+	local long = math.max(x1 - x0, z1 - z0)
+	local alongX = x1 - x0 > z1 - z0
+	for _, high in { 1.7, 3.2 } do
+		s:box(
+			surface,
+			colour,
+			{ x0 - 0.1, y + high - 0.2, z0 - 0.1 },
+			{ x1 + 0.1, y + high, z1 + 0.1 },
+			{ solid = high > 3 }
+		)
+	end
+	local posts = math.max(1, math.ceil(long / 5))
+	for i = 0, posts do
+		local x = x0 + (if alongX then (x1 - x0) * i / posts else 0)
+		local z = z0 + (if alongX then 0 else (z1 - z0) * i / posts)
+		s:box(surface, colour, { x - 0.12, y, z - 0.12 }, { x + 0.12, y + 3.2, z + 0.12 })
+	end
+end
+
+local function rails(s: Sketch.Sketch, stage: number)
+	rail(s, stage, -47.8, -8.3, -28.2, -8.3, UP)
+	rail(s, stage, -17.8, -8.3, -0.2, -8.3, UP)
+	rail(s, stage, 0.2, -8.3, 23.7, -8.3, DECK)
+	rail(s, stage, 23.7, -15.6, 23.7, -8.3, DECK)
+	rail(s, stage, 25.7, 7.4, 25.7, 14.3, 0)
+	rail(s, stage, 25.7, 21.7, 25.7, 29.8, 0)
+end
+
+-- Ceilings: low over the stations, high over the middle, and what hangs there.
+local function above(p: Part, stage: number)
+	local s, raw = p.lid, WALLS_RAW[stage]
+	s:box("concrete", raw, { -49, TOP, -37 }, { 49, TOP + 1, 31 })
+	s:box("concrete", RAW, { 49, HIGH, -RANGE.z - 1 }, { RANGE.to + 1, HIGH + 1, RANGE.z + 1 })
+	for _, spot in Place.spots do
+		local ax, az = Place.at(spot, -WIDE, 0)
+		local bx, bz = Place.at(spot, WIDE, DEEP)
+		local low = spot.y + HIGH
+		local x0, x1 = math.min(ax, bx), math.max(ax, bx)
+		local z0, z1 = math.min(az, bz), math.max(az, bz)
+		s:box("concrete", raw, { x0, low, z0 }, { x1, TOP, z1 })
+		-- Its name over the front.
+		local x, z = Place.at(spot, 0, -0.05)
+		s:prop(`sign_{spot.id}`, x, low + 1.3, z, spot.turn, 1.6)
+		if stage > 1 then
+			local gx, gz = Place.at(spot, -WIDE, 0)
+			local hx, hz = Place.at(spot, WIDE, -0.12)
+			s:box(
+				"paint",
+				GOLD,
+				{ math.min(gx, hx), low, math.min(gz, hz) },
+				{ math.max(gx, hx), low + 0.3, math.max(gz, hz) },
+				{ solid = false }
+			)
+		end
+	end
+	for x = -39, 39, 13 do
+		s:box("concrete", EDGE, { x - 0.8, TOP - 1.4, -14 }, { x + 0.8, TOP, 30 })
+	end
+	for x = -42, 42, 12 do
+		s:prop("ceiling_pipes", x, TOP - 1.4, -10)
+		s:prop("cable_tray", x, TOP - 1.4, 3)
+	end
+	for x = -32, 34, 12 do
+		s:prop("vent_duct", x, TOP - 1.4, 21)
+	end
+end
+
+-- Paint on the shared walls, `high` studs up from the floor.
+local function coat(p: Part, surface: string, colour: Colour, low: number, high: number, thick: number)
+	local s = p.main
+	local look: { solid: boolean?, clear: number?, turn: { number }? } = { solid = false }
+	for _, x in { -48, 48 - thick } do
+		for _, run in if x < 0 then { { -8, 5.6 } } else { { -14, -5 } } do
+			s:box(surface, colour, { x, low, run[1] }, { x + thick, high, run[2] }, look)
+		end
+	end
+	p.near:box(surface, colour, { -26, low, 30 - thick }, { 26, high, 30 }, look)
+	-- The front of the platform and of the deck.
+	if low < UP then
+		s:box(surface, colour, { -48, low, -8 }, { -28, math.min(high, UP), -8 + thick }, look)
+		s:box(surface, colour, { -18, low, -8 }, { 0, math.min(high, UP), -8 + thick }, look)
+	end
+	if low < DECK then
+		s:box(surface, colour, { 0, low, -8 }, { 24, math.min(high, DECK), -8 + thick }, look)
+		s:box(surface, colour, { 24, low, -14 }, { 24 + thick, math.min(high, DECK), -8 }, look)
+	end
+end
+
+-- Dirt that sweeping takes away.
+local function filth(p: Part)
+	local s = p.main
+	for i, at in
+		{ { -36, 2 }, { -16, 6 }, { 6, 4 }, { 30, 1 }, { -14, 20 }, { 4, 21 }, { 17, 13 }, { 36, -9 } }
+	do
+		s:overlay("dirt", at[1], 0.03, at[2], 20, 17, "up", i * 47)
+	end
+	s:overlay("oil", 8, 0.04, 14, 11, 9, "up", 30)
+	s:overlay("oil", -20, 0.04, 12, 8, 7, "up", 110)
+	s:overlay("dirt", -14, UP + 0.03, -11, 18, 5, "up")
+	for _, x in { -40, -8, 14 } do
+		s:overlay("leak", x, if x > 0 then 2.4 else 1.2, -7.96, 7, if x > 0 then 4.6 else 2.2, "south")
+	end
+	s:overlay("leak", -47.96, 13, 0, 9, 7, "east")
+	s:overlay("leak", 47.96, 13, -8, 6, 8, "west")
+end
+
+local function living(p: Part, stage: number)
+	local s, fire = p.main, p.fire
+	s:prop("blast_door", -47.6, 0, 0, 90)
+	p.lid:prop("sign_way_out", -47.95, 11.4, 0, 90)
+	p.lid:prop("sign_range", 47.95, 10.6, 0, -90)
+	-- One lamp by the door has its own battery.
+	fire:prop("wall_lamp", -47.9, 9.4, 5, 90)
+	fire:light(-45, 9, 5, 34, 0.7, { 196, 214, 236 })
+	if stage == 0 then
+		filth(p)
+		-- A camp between what others left behind.
+		s:prop("field_cot", -14, 0, 17, 68)
+		s:prop("wood_crate", -8.4, 0, 16, 14)
+		fire:prop("lantern", -8.4, 2.82, 16, 20)
+		fire:light(-8.4, 4.6, 16, 22, 1, FIRE)
+		s:prop("carton_pile", -18, 0, 22, 24)
+		s:prop("junk_heap", 6, 0, 4, 30)
+		s:prop("junk_heap", 17, 0, 22, 160, 1.1)
+		s:prop("rubble", 1, 0, 25, 80)
+		s:prop("rubble", 36, 0, -3, 200)
+		s:prop("rubble", -33, 0, 2, 20)
+		s:prop("oil_drum", 20.6, 0, 3, 40)
+		s:prop("oil_drum", 22.4, 0, 5, 90)
+		s:prop("tyre_stack", 4, 0, 27.8, 0)
+		s:prop("plank_loose", -4, 0, 0, 70)
+		s:prop("cable_reel", 30, 0, -10.6, 30, 0.7)
+		for _, at in { { -14, 6 }, { 12, 17 } } do
+			p.lid:prop("ceiling_light_dead", at[1], TOP - 1.4, at[2], 90)
+		end
+		return
+	end
+	-- Lived in: the stove, somewhere to sit, plans, beds.
+	fire:prop("stove", 2, 0, 9, 180)
+	fire:light(2, 3.4, 12, 24, 1.1, FIRE)
+	s:prop("log_pile", 5.4, 0, 7, 20, 0.5)
+	s:prop("rug", 0, 0.02, 15.4, 3, 1.5)
+	s:prop("sofa", 0, 0, 21, 180)
+	s:prop("plan_table", 14, 0, -6)
+	fire:prop("lantern", 10.8, 3.32, -5.6, 20)
+	fire:light(11, 5.4, -4.6, 15, 0.7, FIRE)
+	s:prop("wall_map", 21, 2.5, -7.94, 0, 0.64)
+	s:prop("stool", 13, 0, -2.6, 30)
+	s:prop("kit_stand", -45.6, 0, -5.4, 90)
+	s:prop("bunk_beds", -18.6, 0, 27.8, 180)
+	s:prop("wood_crate", -12.4, 0, 28.2, 4)
+	s:prop("metal_shelf", 20, 0, 28.8, 180)
+	p.near:prop("poster_shelter", -10, 7, 29.9, 180)
+	if stage == 1 then
+		s:prop("ammo_boxes", 34, 0, 4, 180)
+		s:prop("oil_drum", 22, 0, 26.6, 40)
+		s:prop("carton_pile", 13, 0, 28.6, 190)
+		s:prop("pallet", 4.4, 0, -5.4, 4)
+		s:prop("wood_crate", 4.4, 0.62, -5.4, 14)
+		s:overlay("dirt", -30, 0.03, 0, 18, 14, "up", 20)
+		s:overlay("dirt", 14, 0.03, 4, 18, 13, "up", 80)
+		for _, at in { { -34, 0 }, { -13, 4 }, { 13, 4 }, { 34, 0 }, { -13, 20 }, { 13, 20 } } do
+			p.lid:prop("cord_lamp", at[1], TOP - 1.4, at[2])
+			s:light(at[1], TOP - 5, at[2], 32, 1.4, WARM)
+		end
+		return
+	end
+	s:prop("bunk_beds", -9, 0, 27.8, 180)
+	s:prop("sofa", -7.8, 0, 15, 90)
+	s:prop("wood_crate", 0, 0.05, 15.4, 0, 0.62)
+	s:prop("coffee_corner", 4, 0, 28.6, 180)
+	s:prop("kitchen_counter", 13.4, 0, 28.4, 180)
+	s:prop("canteen_table", 13.6, 0, 19.6, 4)
+	s:prop("coat_rack", -42, 0, 4.7, 180)
+	s:prop("locker_row", 5, 0, -6.6)
+	s:prop("gun_crate", 42, 0, 4.4, 180)
+	s:prop("ammo_boxes", 36, 0, 4.3, 180)
+	s:prop("wall_clock", -11, 7, 10)
+	p.near:prop("poster_coffee", 1, 7, 29.9, 180)
+	for _, x in { -36, -13, 13, 36 } do
+		for _, z in { 0, 20 } do
+			if math.abs(x) < 30 or z < 10 then
+				p.lid:prop("bay_lamp", x, TOP - 1.4, z)
+				s:light(x, TOP - 4, z, 36, 2.2, SOFT, 150)
+			end
+		end
+	end
+	p.lid:prop("bay_lamp", 0, TOP - 1.4, 11)
+	s:light(0, TOP - 4, 11, 36, 2, SOFT, 150)
+end
+
+local function range(p: Part)
+	local s, x0 = p.main, RANGE.from
 	local skin: Sketch.Skin = { surface = "concrete", colour = RAW, thick = 1 }
-	-- Outside walls.
-	s:wall({ along = "x", from = -39, to = 39, at = -33, low = 0, high = HIGH, skins = { skin } })
-	p.near:wall({ along = "x", from = -39, to = 39, at = 32, low = 0, high = HIGH, skins = { skin } })
-	s:wall({ along = "z", from = -32, to = 32, at = -39, low = 0, high = HIGH, skins = { skin } })
-	s:wall({
-		along = "z",
-		from = -32,
-		to = 32,
-		at = 38,
-		low = 0,
-		high = HIGH,
-		skins = { skin },
-		holes = { { from = -RANGE.z + 1, to = RANGE.z - 1, low = 0, high = DOOR.high } },
-	})
 	for _, z in { -RANGE.z - 1, RANGE.z } do
-		s:wall({ along = "x", from = 39, to = RANGE.to, at = z, low = 0, high = HIGH, skins = { skin } })
+		s:wall({ along = "x", from = x0, to = RANGE.to, at = z, low = 0, high = HIGH, skins = { skin } })
 	end
 	s:wall({
 		along = "z",
@@ -623,139 +1066,56 @@ local function walls(p: Part)
 		high = HIGH,
 		skins = { skin },
 	})
-	-- Between the hall and the rooms, and between the rooms.
-	local holes = {}
-	for _, x in { -26, 0, 26 } do
-		table.insert(holes, { from = x - DOOR.wide, to = x + DOOR.wide, low = 0, high = DOOR.high })
-	end
-	for _, z in { -FRONT, HALL.z } do
-		s:wall({
-			along = "x",
-			from = -38,
-			to = 38,
-			at = z,
-			low = 0,
-			high = HIGH,
-			skins = { skin },
-			holes = holes,
-		})
-	end
-	for _, x in { -14, 12 } do
-		s:box("concrete", RAW, { x, 0, -32 }, { x + 2, HIGH, -FRONT })
-		s:box("concrete", RAW, { x, 0, FRONT }, { x + 2, HIGH, 32 })
-	end
-end
-
--- Steel round an opening in the hall's long walls, with the room's sign.
-local function portal(s: Sketch.Sketch, spot: Spot)
-	local side = if spot.turned then 1 else -1
-	local a, b = side * (HALL.z - 0.25), side * (FRONT + 0.25)
-	local z0, z1 = math.min(a, b), math.max(a, b)
-	local x0, x1 = spot.x - DOOR.wide, spot.x + DOOR.wide
-	s:box("paint", STEEL, { x0 - 0.1, 0, z0 }, { x0 + 0.5, DOOR.high, z1 })
-	s:box("paint", STEEL, { x1 - 0.5, 0, z0 }, { x1 + 0.1, DOOR.high, z1 })
-	s:box("paint", STEEL, { x0 + 0.5, DOOR.high - 0.5, z0 }, { x1 - 0.5, DOOR.high, z1 })
-	s:prop(`sign_{spot.id}`, spot.x, 10.6, side * (HALL.z - 0.02), if spot.turned then 180 else 0)
-end
-
-local function hall(p: Part, power: number)
-	local s, z = p.main, HALL.z
-	-- Paint along the walls and a worn yellow line to the way out.
-	local segments = { { -38, -32.1 }, { -19.9, -6.1 }, { 6.1, 19.9 }, { 32.1, 38 } }
-	for _, run in segments do
-		for side = -1, 1, 2 do
-			local a, b = side * z, side * (z - 0.08)
-			s:box(
-				"paint",
-				{ 78, 92, 86 },
-				{ run[1], 0, math.min(a, b) },
-				{ run[2], 4.4, math.max(a, b) },
-				{ solid = false }
-			)
-			s:box(
-				"paint",
-				{ 48, 58, 54 },
-				{ run[1], 4.4, math.min(a, b) },
-				{ run[2], 4.6, math.max(a, b) },
-				{ solid = false }
-			)
-		end
-	end
-	for x = -34, 34, 8.5 do
-		s:overlay("yellow", x, 0.03, 0, 8, 0.4, "up")
-	end
-	-- The way up is shut: people come and go from the lobby.
-	s:prop("blast_door", -37.6, 0, 0, 90)
-	s:prop("sign_way_out", -37.98, 11, 0, 90)
-	s:prop("sign_range", 37.98, 10.6, 0, -90)
-	-- North side: plans, then beds. South side: a corner to sit, then the stove.
-	s:prop("plan_table", -13, 0, -z + 2.2)
-	s:prop("wall_map", -13, 7, -z + 0.02)
-	s:prop("stool", -15, 0, -z + 5.4, 30)
-	s:prop("bunk_beds", 13, 0, -z + 1.9)
-	s:prop("poster_shelter", 8, 7.2, -z + 0.1)
-	s:prop("rug", -13, 0.02, z - 4.4, 3)
-	s:prop("sofa", -13, 0, z - 2, 180)
-	s:prop("poster_boil", -18.4, 6.6, z - 0.1, 180)
-	s:prop("poster_coffee", -7.6, 6.6, z - 0.1, 180)
-	s:prop("metal_shelf", 17, 0, z - 1.1, 180)
-	s:prop("log_pile", 8.2, 0, z - 1.6, 90, 0.5)
-	p.fire:prop("stove", 12, 0, z - 2, 180)
-	p.fire:light(12, 3, z - 4, 20, 1, FIRE)
-	p.fire:prop("lantern", -16.4, 3.32, -z + 2.6, 20)
-	p.fire:light(-16.4, 5, -z + 3, 16, 0.8, FIRE)
-	s:prop("wood_crate", -35.4, 0, 6.4, 90)
-	s:prop("kit_stand", -35.4, 0, -6.6, 90)
-	s:overlay("dirt", -28, 0.02, 1, 16, 14, "up")
-	s:overlay("dirt", 6, 0.02, 1, 18, 13, "up", 80)
-	-- Overhead: pipes to one side, cables to the other, lamps between.
-	for x = -32, 34, 12 do
-		p.lid:prop("ceiling_pipes", x, HIGH - 0.6, -6.6)
-		p.lid:prop("cable_tray", x, HIGH - 0.6, 6.8)
-	end
-	for _, x in { -26, -13, 0, 13, 26 } do
-		if power < 2 then
-			p.lid:prop("cord_lamp", x, HIGH - 0.6, 0)
-			s:light(x, HIGH - 4, 0, 24, 1.1, WARM)
-		else
-			p.lid:prop("ceiling_light", x, HIGH - 0.7, 0)
-			s:light(x, HIGH - 1.6, 0, 26, 1.3, WARM, 160)
-		end
-	end
-end
-
-local function range(p: Part)
-	local s = p.main
-	s:prop("range_bench", 46, 0, -2.6, -90)
-	s:prop("range_bench", 46, 0, 3.2, -90)
-	for _, target in { { 68, -3 }, { 88, 2.6 }, { 112, -1 } } do
-		s:prop("target_man", target[1], 0, target[2], -90)
+	s:prop("range_bench", x0 + 7, 0, -2.6, -90)
+	s:prop("range_bench", x0 + 7, 0, 3.2, -90)
+	for _, target in { { 29, -3 }, { 49, 2.6 }, { 73, -1 } } do
+		s:prop("target_man", x0 + target[1], 0, target[2], -90)
 	end
 	s:prop("bullet_trap", RANGE.to - 2.4, 0, 0, -90, 0.74)
-	s:prop("ammo_boxes", 41.6, 0, -4.4)
-	s:box("paint", { 212, 164, 44 }, { 48.4, 0, -RANGE.z }, { 48.8, 0.03, RANGE.z }, { solid = false })
-	for x = 58, 118, 20 do
+	s:prop("ammo_boxes", x0 + 2.6, 0, -4.4)
+	s:box(
+		"paint",
+		{ 212, 164, 44 },
+		{ x0 + 9.4, 0, -RANGE.z },
+		{ x0 + 9.8, 0.03, RANGE.z },
+		{ solid = false }
+	)
+	for x = x0 + 19, RANGE.to - 11, 20 do
 		p.lid:prop("ceiling_light", x, HIGH, 0, 90)
 		s:light(x, HIGH - 1, 0, 24, 1.2, COOL, 150)
 	end
-	p.lid:prop("ceiling_light", 44, HIGH, 0, 90)
-	s:light(44, HIGH - 1, 0, 20, 1.2, WARM, 150)
+	p.lid:prop("ceiling_light", x0 + 5, HIGH, 0, 90)
+	s:light(x0 + 5, HIGH - 1, 0, 20, 1.2, WARM, 150)
 end
 
--- Everything that isn't a room. Better lamps come with a better generator.
-function Place.shell(power: number): Part
+-- Everything that isn't a station. It gets better with all of them together,
+-- see Place.stage.
+function Place.shell(stage: number): Part
 	local p = part()
-	walls(p)
-	for _, spot in Place.spots do
-		portal(p.main, spot)
+	shape(p, stage)
+	rails(p.main, stage)
+	above(p, stage)
+	if stage == 1 then
+		coat(p, "paint", { 78, 92, 86 }, 0, 4.4, 0.06)
+		coat(p, "paint", { 48, 58, 54 }, 4.4, 4.6, 0.08)
+	elseif stage == 2 then
+		coat(p, "paint", { 52, 66, 66 }, 0, 4.4, 0.06)
+		coat(p, "paint", GOLD, 4.4, 4.6, 0.08)
+		coat(p, "plaster", { 214, 210, 196 }, 4.6, 16, 0.06)
+		-- A coated floor with ways marked on it.
+		p.main:box("paint", { 88, 98, 94 }, { -26, -0.1, -3.1 }, { 26, 0.03, 30 }, { solid = false })
+		for _, line in
+			{
+				{ -46, -3.4, 47, -3.1 },
+				{ -46, 3.4, -26, 3.7 },
+				{ 26, 3.4, 47, 3.7 },
+			}
+		do
+			p.main:box("paint", GOLD, { line[1], 0, line[2] }, { line[3], 0.05, line[4] }, { solid = false })
+		end
 	end
-	hall(p, power)
+	living(p, stage)
 	range(p)
-	p.lid:box("concrete", RAW, { -39, HIGH, -33 }, { RANGE.to + 1, HIGH + 1, 33 })
-	for x = -32.5, 32.5, 13 do
-		p.lid:box("concrete", EDGE, { x - 0.7, HIGH - 0.9, -HALL.z }, { x + 0.7, HIGH, HALL.z })
-	end
-	p.lid:box("plaster", PLAIN, { -38, HIGH - 0.02, -HALL.z }, { 38, HIGH, HALL.z }, { solid = false })
 	return p
 end
 
