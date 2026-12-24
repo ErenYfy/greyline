@@ -125,13 +125,16 @@ local function reloads(a: Actor)
 	local id = a.character:GetAttribute("Holding")
 	local def = if type(id) == "string" then Items.get(id) else nil
 	local gun = if def and def.gun then Guns.get(def.gun) else nil
-	a.reloadTime = if gun then gun.reloadTime.loaded else 2
+	a.reloadTime = if gun then gun.reloadTime.loaded or gun.reloadTime.round else 2
 	if not on or gun == nil then
 		return
 	end
 	local started = a.reloadAt
-	for _, sound in Reloads[gun.reload].loaded.sounds do
-		task.delay(sound.at * a.reloadTime, function()
+	-- Of a gun loaded one at a time they hear the first round go in.
+	local kind: Guns.ReloadKind = if gun.reloadTime.loaded then "loaded" else "round"
+	local length = gun.reloadTime[kind]
+	for _, sound in Reloads[gun.reload][kind].sounds do
+		task.delay(GunSoundList.starts(gun.sounds, sound, length), function()
 			-- Not when it was cut short, or they fell.
 			if a.reloadAt == started and actors[a.character] == a then
 				local takes = GunSoundList.part(gun.sounds, sound.name :: any)
