@@ -109,11 +109,7 @@ local function draw(gui: ScreenGui)
 end
 
 function SquadCalls.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SquadCalls"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("SquadCalls")
 	Input.onPressed("point", point)
 	Input.onPressed("callHelp", function()
 		send("help")

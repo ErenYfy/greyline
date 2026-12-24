@@ -31,6 +31,19 @@ function Own.ray(more: Instance?): RaycastParams
 	return params
 end
 
+-- A new layer of the screen. By itself Roblox would draw pictures inside a box
+-- behind it: only Sibling puts them in front. A higher `order` is further up.
+function Own.screen(name: string, order: number?): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = order or 0
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	return gui
+end
+
 -- Puts away what Roblox itself shows. The player list would open on Tab, which
 -- is the inventory here, and tell everyone who is in the raid.
 function Own.hideRoblox()

@@ -1,6 +1,5 @@
 --!strict
 -- Draws the lobby (Raid/LobbyLayout) and sends what is clicked.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -104,11 +103,7 @@ end
 
 function LobbyScreen.start()
 	InventoryScreen.pages(go)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Lobby"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
 	local screen = SheetView.new(gui)
 	local sheet: Sheet.Sheet = {}
