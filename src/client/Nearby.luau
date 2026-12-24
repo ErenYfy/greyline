@@ -18,8 +18,9 @@ local lit: { [BasePart]: boolean } = {}
 
 local function lamps(eye: Vector3, level: Rules.Level)
 	local near: { { part: BasePart, away: number } } = {}
+	local dark = workspace:GetAttribute("Dark") == true
 	for _, part in CollectionService:GetTagged("MapLamp") do
-		if part:IsA("BasePart") then
+		if part:IsA("BasePart") and (dark or not part:GetAttribute("Night")) then
 			local away = (part.Position - eye).Magnitude
 			if away < level.lamps then
 				table.insert(near, { part = part, away = away })

@@ -117,7 +117,6 @@ local function ledge(s: Sketch.Sketch, y: Shell.Yard)
 		s:prop("wall_pipes", x, -3.5, 672)
 	end
 	s:prop("wall_lamp", 4, -3.2, 672)
-	s:light(4, -3.8, 674.4, 26, 0.9, { 255, 214, 160 })
 	-- A way out of the water on both banks.
 	s:climb(-24, -15, 685, 8)
 	s:prop("quay_ladder", -24, LEDGE, 684, 0, 0.7)
