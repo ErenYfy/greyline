@@ -22,11 +22,8 @@ local function collect(item: Items.Item, into: { [string]: boolean })
 		end
 	elseif def and def.magazine then
 		into[`GunParts/{item.id}`] = true
-	elseif def and (def.grenade or def.melee or def.medical or def.food) then
-		into[`Items/{item.id}`] = true
-	end
-	-- Guns loaded round by round show the round in the fingers.
-	if def and def.ammo then
+	elseif def and Models.shelf(item.id) == "Items" then
+		-- To use, to set down, a key, or the round in the fingers.
 		into[`Items/{item.id}`] = true
 	end
 	for _, part in if def and def.gun then {} else item.parts or {} do

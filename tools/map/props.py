@@ -1249,6 +1249,7 @@ import props_town  # noqa: E402,F401  (adds its own)
 import props_rail  # noqa: E402,F401  the rail yard, which uses the props above
 import props_factory  # noqa: E402,F401  the chemical works
 import props_hideout  # noqa: E402,F401
+import props_home  # noqa: E402,F401  (the hideout's smaller stations)
 import props_water  # noqa: E402,F401  the docks and the canal
 import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)
 import props_places  # noqa: E402,F401  (small places between the areas, boards, posters)

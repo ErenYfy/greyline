@@ -23,6 +23,7 @@ local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local SheetView = require("./SheetView")
+local Treating = require("./Health/Treating")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local StatusLayout = require(ReplicatedStorage.Shared.Raid.StatusLayout)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -216,8 +217,13 @@ function RaidHud.start()
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
 		exit = new
 	end)
-	Net.event("QuestPlace").OnClientEvent:Connect(function(till: number?, takes: number?)
+	Net.event("QuestPlace").OnClientEvent:Connect(function(till: number?, takes: number?, item: string?)
 		hidingTill, hidingTakes = till, takes or Spots.TIME
+		if till and item then
+			Treating.begin(item, hidingTakes, true)
+		else
+			Treating.stop()
+		end
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result, resultAt = nil, new, os.clock()

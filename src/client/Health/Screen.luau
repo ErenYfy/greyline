@@ -11,7 +11,7 @@ local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 
 local Screen = {}
 
-local EDGE = Color3.fromRGB(34, 6, 4)
+local EDGE = Color3.fromRGB(14, 12, 12) -- dark, not red: it must not look like blood
 local FLINCH = math.rad(1.1) -- for a blow of 30 damage
 
 local edges: { Frame } = {}

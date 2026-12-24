@@ -2,6 +2,11 @@
 -- The hideout: rooms, power, making things. The server part is at the end.
 local harness = require("./harness")
 local Server = require("./server")
+local Extras = harness.shared("Hideout/Extras")
+local Gunsmith = harness.shared("Gunsmith")
+local arena = require("./arena")
+local Gifts = harness.shared("Hideout/Gifts")
+local Skills = harness.shared("Progress/Skills")
 local Deals = harness.shared("Traders/Deals")
 local Hideout = harness.shared("Hideout")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
@@ -132,7 +137,11 @@ return {
 	end,
 	["all rooms can be built to the top, one after the other"] = function()
 		local state, now, steps = Hideout.new(), NOW, 0
-		for _ = 1, 10 do
+		local all = 0
+		for _, room in Hideout.list do
+			all += #room.steps
+		end
+		for _ = 1, 20 do
 			for _, room in Hideout.list do
 				if Hideout.next(state, room.id) and Hideout.blocked(state, room.id) == nil then
 					local stash = rich()
@@ -151,20 +160,23 @@ return {
 		for _, room in Hideout.list do
 			assert(Hideout.level(state, room.id) == #room.steps, room.id)
 		end
-		assert(steps == 3 * 6)
+		assert(steps == all - 1 and #Hideout.list == 26, `{steps} of {all}, {#Hideout.list} stations`)
 	end,
 	["building costs exactly what it says, or nothing"] = function()
 		local state = Hideout.new()
+		state.rooms = { solar = 1, water = 3 }
 		local stash = stashWith({ marks = 20000, wrench_adjust = 1, pliers = 1, bolts_box = 1 })
 		assert(Hideout.build(state, stash, "workbench", NOW) == "Something is missing")
 		assert(Deals.has(stash, "marks") == 20000 and Deals.has(stash, "bolts_box") == 1)
 		Deals.receive(stash, "bolts_box", 2, uid)
 		assert(Hideout.build(state, stash, "workbench", NOW) == nil)
 		assert(Deals.has(stash, "marks") == 5000 and Deals.has(stash, "bolts_box") == 1)
-		assert(Hideout.build(state, stash, "server", NOW) == "Needs Generator level 2")
+		assert(Hideout.build(state, stash, "server", NOW) == "Needs Map table level 2")
 	end,
 	["the stash grows with everything in it"] = function()
 		local state, stash = Hideout.new(), Inventory.new("@stash", uid())
+		assert(Hideout.blocked(state, "stash") == "Needs Air shafts level 1")
+		state.rooms.vents = 1
 		Deals.receive(stash, "bandage", 5, uid)
 		Deals.receive(stash, "marks", 90000, uid)
 		Deals.receive(stash, "bolts_box", 3, uid)
@@ -175,6 +187,163 @@ return {
 		assert(
 			Deals.receive(stash, "pliers", 10 * 44 - 5, uid) and not Deals.receive(stash, "pliers", 1, uid)
 		)
+	end,
+	["some upgrades ask for skills and for trust"] = function()
+		local state, stash = Hideout.new(), rich()
+		state.rooms = { vents = 2, generator = 1 }
+		local points, level = 0, 1
+		local who = {
+			skills = { strength = { points = points, day = 0 } },
+			trust = function()
+				return level
+			end,
+		}
+		assert(Hideout.build(state, stash, "vents", NOW, who) == "Needs Strength level 2")
+		who.skills.strength.points = Skills.start(2)
+		assert(Hideout.build(state, stash, "vents", NOW, who) == nil)
+		state.rooms = { wall = 6, light = 2 }
+		assert(Hideout.blocked(state, "gear", who) == "Needs trust level 2 with Quartermaster")
+		level = 2
+		assert(Hideout.blocked(state, "gear", who) == nil)
+	end,
+	["what stations help with adds up, and a level never makes it worse"] = function()
+		local state = Hideout.new()
+		for _, room in Hideout.list do
+			for what, steps in room.helps or {} do
+				assert(#steps == #room.steps, `{room.id} {what}`)
+				local up = steps[#steps] > 1
+				local last = 1
+				for _, share in steps do
+					assert(share == last or (share > last) == up, `{room.id} {what}`)
+					last = share
+				end
+			end
+			assert(Hideout.help(state, "xp") == 1)
+		end
+		state.rooms = { kitchen = 3, heat = 3 }
+		harness.near(Hideout.help(state, "hunger"), 0.8 * 0.88, 1e-9)
+		state.shown = { "old_watch", "silver_coin" }
+		harness.near(Hideout.help(state, "train_guns"), 1.04, 1e-9)
+		-- Half the fuel with panels on the roof.
+		state = Hideout.new()
+		state.rooms = { generator = 1, solar = 1 }
+		assert(Hideout.fuel(state, stashWith({ fuel_canister = 1 }), NOW) == nil)
+		Hideout.switch(state, NOW)
+		harness.near(Hideout.lasts(state), 40 * HOUR, 1)
+		assert(Hideout.at(state, NOW + 39 * HOUR).power.on)
+		assert(not Hideout.at(state, NOW + 41 * HOUR).power.on)
+	end,
+	["gifts are worth about what they should be"] = function()
+		local random, total = arena.random(4), 0
+		for _, worth in { 100, 9000, 34000, 104000, 700000 } do
+			for _ = 1, 200 do
+				local sum = 0
+				for _, gift in Gifts.draw(worth, random) do
+					local def = Items.get(gift.id)
+					assert(gift.count >= 1 and gift.count % 1 == 0 and not def.trophy and def.price > 0)
+					sum += def.price * gift.count
+				end
+				assert(sum <= math.max(worth, 4000), `{sum} for {worth}`)
+				total += sum / worth
+				assert(sum > worth * 0.25, `{sum} for {worth}`)
+			end
+		end
+	end,
+	["three workouts a day"] = function()
+		local state = Hideout.new()
+		assert(Extras.workout(state, "strength", NOW) ~= nil)
+		state.rooms.gym = 1
+		assert(Extras.workout(state, "recoil", NOW) ~= nil)
+		for i = 1, 3 do
+			assert(Extras.workouts(state, NOW) == 4 - i)
+			assert(Extras.workout(state, "strength", NOW) == nil)
+			assert(Extras.workout(state, "endurance", NOW) == "One workout at a time")
+			assert(Hideout.collect(state, rich(), "gym", NOW + HOUR, uid) == nil)
+		end
+		assert(Extras.workout(state, "strength", NOW + HOUR) == "Enough for today")
+		assert(Extras.workout(state, "strength", NOW + 24 * HOUR) == nil)
+	end,
+	["the runner and the hatch take things and bring others, once"] = function()
+		local random = arena.random(9)
+		local state, stash = Hideout.new(), stashWith({ marks = 8000, old_watch = 1 })
+		state.rooms = { runner = 1, hatch = 1 }
+		assert(Extras.send(state, stash, "town", NOW, random) == "Something is missing")
+		assert(Extras.send(state, stash, "near", NOW, random, 0.8) == nil and Deals.has(stash, "marks") == 0)
+		assert(state.jobs.runner.ready == NOW + 2 * HOUR * 0.8)
+		assert(Hideout.blocked(state, "runner") ~= nil)
+		assert(Extras.send(state, stash, "near", NOW, random) == "He is still out there")
+		assert(Hideout.collect(state, stash, "runner", NOW + 5, uid) == "Not ready yet")
+		local brings = table.clone(state.jobs.runner.brings)
+		assert(#brings > 0 and Hideout.collect(state, stash, "runner", NOW + 3 * HOUR, uid) == nil)
+		for _, gift in brings do
+			assert(Deals.has(stash, gift.id) >= gift.count, gift.id)
+		end
+		assert(state.jobs.runner == nil)
+
+		local watch = Inventory.first(stash, "old_watch").uid
+		local bag = Inventory.new("daypack", uid())
+		assert(Inventory.add(stash, bag) == nil)
+		assert(
+			Inventory.put(
+				stash,
+				Inventory.new("pliers", uid()),
+				Inventory.spot(bag, Inventory.new("pliers", uid()))
+			) == nil
+		)
+		assert(Extras.leave(state, stash, { watch, watch }, NOW, random) == "You can't leave that")
+		assert(
+			Extras.leave(state, stash, { watch, bag.uid }, NOW, random) == "You can't leave that",
+			"a full bag"
+		)
+		assert(Extras.leave(state, stash, {}, NOW, random) ~= nil and Deals.has(stash, "old_watch") == 1)
+		assert(
+			Extras.leave(state, stash, { watch }, NOW, random) == nil and Deals.has(stash, "old_watch") == 0
+		)
+		assert(#state.jobs.hatch.brings > 0)
+		-- What doesn't fit waits.
+		local full = Inventory.new("@stash", uid())
+		while Inventory.add(full, Inventory.new("pliers", uid())) == nil do
+		end
+		assert(
+			Hideout.collect(state, full, "hatch", NOW + 9 * HOUR, uid)
+				== "Make room in your stash for the rest"
+		)
+		assert(#state.jobs.hatch.brings > 0)
+	end,
+	["trophies, guns and sets of gear move and nothing is lost"] = function()
+		local state, stash = Hideout.new(), stashWith({ old_watch = 2, pliers = 1 })
+		assert(Extras.hang(state, stash, "old_watch") == "No room on the wall")
+		state.rooms = { trophies = 1, guns = 1, gear = 1 }
+		assert(Extras.hang(state, stash, "pliers") == "That is no trophy")
+		assert(Extras.hang(state, stash, "old_watch") == nil and Deals.has(stash, "old_watch") == 1)
+		assert(Extras.hang(state, stash, "old_watch") == "One of each is enough")
+		assert(Extras.unhang(state, stash, "old_watch", uid) == nil and Deals.has(stash, "old_watch") == 2)
+
+		local rifle = Inventory.new("ar556_sentry", uid())
+		Gunsmith.factory(rifle, uid)
+		assert(Inventory.add(stash, rifle) == nil)
+		assert(Extras.rack(state, stash, Inventory.first(stash, "pliers").uid) == "Only guns hang here")
+		assert(Extras.rack(state, stash, rifle.uid) == nil and not Inventory.contains(stash, rifle.uid))
+		assert(state.guns[1] == rifle and #Extras.kept(state) == 1)
+		assert(Extras.unrack(state, stash, rifle.uid) == nil and Inventory.contains(stash, rifle.uid))
+
+		local person = Inventory.new("@person", uid())
+		local function wear(id: string, slot: string): any
+			local item = Inventory.new(id, uid())
+			assert(Inventory.put(person, item, { holder = person.uid, slot = slot }) == nil, id)
+			return item
+		end
+		local pack, box = wear("daypack", "backpack"), wear("secure_box_s", "secure")
+		assert(Extras.swap(state, person, 2) == "There is no such stand")
+		assert(Extras.swap(state, person, 1) == nil)
+		assert(person.parts.backpack == nil and person.parts.secure == box)
+		assert(state.stands[1].backpack == pack)
+		local other = wear("pack_patrol", "backpack")
+		assert(Extras.swap(state, person, 1) == nil)
+		assert(person.parts.backpack == pack and state.stands[1].backpack == other)
+		for _, bad in { 0, -1, 1.5, 0 / 0, 1e9 } do
+			assert(Extras.swap(state, person, bad) ~= nil)
+		end
 	end,
 	["power burns fuel by the clock, also while nobody is there"] = function()
 		local state = Hideout.new()
@@ -236,13 +405,24 @@ return {
 		assert(state.jobs.workbench)
 	end,
 	["the page fits every window, and its buttons are what the rules allow"] = function()
-		local states = { Hideout.new(), Hideout.new(), Hideout.new() }
+		local states: { any } = { Hideout.new(), Hideout.new(), Hideout.new() }
 		states[2].rooms = { generator = 2, workbench = 2, medical = 1, water = 1, server = 1, stash = 2 }
 		states[2].work = { medical = NOW - 5, stash = NOW + 500 }
 		states[2].jobs = { workbench = { recipe = "frag", ready = NOW - 1 } }
 		states[2].power = { on = true, left = 5000, at = NOW }
 		states[2].made = { water = 1.5, server = 0.2 }
-		states[3].rooms = { generator = 3, workbench = 3, medical = 3, water = 3, server = 3, stash = 4 }
+		for _, room in Hideout.list do
+			states[3].rooms[room.id] = #room.steps
+		end
+		states[3].shown = { "old_watch", "silver_coin" }
+		states[3].jobs = { hatch = { recipe = "night", ready = NOW + 50, took = 100 } }
+		for i = 1, 9 do
+			states[3].guns[i] = Inventory.new("ar556_sentry", uid())
+		end
+		states[3].stands[2] = { backpack = Inventory.new("daypack", uid()) }
+		states[4] = table.clone(states[3])
+		states[4].jobs = {}
+
 		for i, state in states do
 			for _, stash in { rich(), Inventory.new("@stash", uid()) } do
 				for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
@@ -281,7 +461,7 @@ return {
 		local player = world.join(1)
 		world.pass(0.5)
 		local saved = world.saved.player_1
-		assert(world.last(player, "HideoutState")[1] == saved.hideout)
+		assert(world.last(player, "HideoutState")[1].rooms == saved.hideout.rooms)
 		assert(saved.person.parts.secure.id == "secure_box_s" and saved.person.parts.secure.issued)
 		for _, id in { "duct_tape", "cable_ties", "cable_ties" } do
 			Deals.receive(saved.stash, id, 1, uid)
@@ -299,7 +479,7 @@ return {
 		world.pass(0.5)
 		assert(world.saved.player_2.hideout.rooms.medical == nil)
 		for _, bad in { 0 / 0, {}, true, "x", string.rep("a", 99), 5 } :: { any } do
-			for _, name in { "build", "finish", "make", "collect", "fuel", "switch", bad } :: { any } do
+			for _, name in { "build", "leave", "swap", "rack", "send", "hang", "workout", bad } :: { any } do
 				world.pass(0.5)
 				world.ask(player, "HideoutAsk", name, bad)
 			end

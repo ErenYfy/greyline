@@ -7,7 +7,9 @@
 local Deals = require("./Traders/Deals")
 local Inventory = require("./Inventory")
 local Items = require("./Items")
+local Skills = require("./Progress/Skills")
 local Rooms = require("@self/Rooms")
+local Traders = require("./Traders")
 
 type Item = Items.Item
 export type Room = Rooms.Room
@@ -18,9 +20,28 @@ export type Recipe = Rooms.Recipe
 export type State = {
 	rooms: { [string]: number }, -- level by room; missing is not built
 	work: { [string]: number }, -- rooms being built: when they're ready, Unix time
-	jobs: { [string]: { recipe: string, ready: number } }, -- by room
+	jobs: { [string]: Job }, -- by room
 	power: { on: boolean, left: number, at: number }, -- seconds of fuel, true at this time
 	made: { [string]: number }, -- by room, waiting there; whole ones can be taken
+	-- For Extras:
+	gym: { day: number, count: number }, -- workouts on that day
+	shown: { string }, -- trophies on the wall
+	guns: { Item }, -- on the gun wall
+	stands: { { [string]: Item } }, -- a set of gear on each, by slot
+}
+
+export type Job = {
+	recipe: string, -- or an errand, or a skill in the gym
+	ready: number,
+	took: number?, -- seconds, when it is no recipe
+	brings: { Rooms.Need }?, -- picked already; the player isn't told
+}
+
+-- The player, for upgrades that ask for more than things and money. Without
+-- it those are not looked at.
+export type Who = {
+	skills: Skills.Saved,
+	trust: (trader: string) -> number, -- 1 to 4
 }
 
 local Hideout = {}
@@ -44,7 +65,17 @@ for _, recipe in Rooms.recipes do
 end
 
 function Hideout.new(): State
-	return { rooms = {}, work = {}, jobs = {}, power = { on = false, left = 0, at = 0 }, made = {} }
+	return {
+		rooms = {},
+		work = {},
+		jobs = {},
+		power = { on = false, left = 0, at = 0 },
+		made = {},
+		gym = { day = 0, count = 0 },
+		shown = {},
+		guns = {},
+		stands = {},
+	}
 end
 
 function Hideout.room(id: string): Room?
@@ -65,13 +96,32 @@ function Hideout.next(state: State, id: string): Step?
 	return if room then room.steps[Hideout.level(state, id) + 1] else nil
 end
 
+local TROPHY = 0.02 -- each kind on the wall, for the skills with guns
+
+-- What the hideout does for its owner: a multiplier, 1 when it does nothing.
+function Hideout.help(state: State, what: Rooms.Help): number
+	local help = if what == "train_guns" then 1 + TROPHY * #state.shown else 1
+	for _, room in Rooms.list do
+		local steps = if room.helps then room.helps[what] else nil
+		if steps then
+			help *= steps[Hideout.level(state, room.id)] or 1
+		end
+	end
+	return help
+end
+
+-- Seconds until the power goes out.
+function Hideout.lasts(state: State): number
+	return state.power.left / Hideout.help(state, "fuel")
+end
+
 -- Burns the fuel and fills the rooms up to now.
 function Hideout.pass(state: State, now: number)
 	local power = state.power
-	local ran = if power.on then math.clamp(now - power.at, 0, power.left) else 0
+	local ran = if power.on then math.clamp(now - power.at, 0, Hideout.lasts(state)) else 0
 	power.at = now
-	power.left -= ran
-	power.on = power.on and power.left > 0
+	power.left = math.max(0, power.left - ran * Hideout.help(state, "fuel"))
+	power.on = power.on and power.left > 0.5
 	for _, room in Rooms.list do
 		local makes, level = room.makes, Hideout.level(state, room.id)
 		if makes and level > 0 then
@@ -119,8 +169,49 @@ end
 
 -- Everything below changes the state and the stash, or returns why it can't.
 
+export type Ask = { text: string, met: boolean, room: string? }
+
+-- What has to be there before the next level: other stations, skills, trust.
+-- Always in the same order.
+function Hideout.asks(state: State, id: string, who: Who?): { Ask }
+	local asks: { Ask } = {}
+	local step = Hideout.next(state, id)
+	if step == nil then
+		return asks
+	end
+	for _, room in Rooms.list do
+		local level = if step.rooms then step.rooms[room.id] else nil
+		if level then
+			table.insert(asks, {
+				text = `{room.name} level {level}`,
+				met = Hideout.level(state, room.id) >= level,
+				room = room.id,
+			})
+		end
+	end
+	for _, skill in Skills.list do
+		local level = if step.skills then step.skills[skill.id] else nil
+		if level then
+			table.insert(asks, {
+				text = `{skill.name} level {level}`,
+				met = who == nil or Skills.level(who.skills, skill.id) >= level,
+			})
+		end
+	end
+	for _, trader in Traders.list do
+		local level = if step.trust then step.trust[trader.id] else nil
+		if level then
+			table.insert(asks, {
+				text = `trust level {level} with {trader.name}`,
+				met = who == nil or who.trust(trader.id) >= level,
+			})
+		end
+	end
+	return asks
+end
+
 -- Why the next level can't be built, not looking at what it costs.
-function Hideout.blocked(state: State, id: string): string?
+function Hideout.blocked(state: State, id: string, who: Who?): string?
 	local step = Hideout.next(state, id)
 	if step == nil then
 		return "This is the highest level"
@@ -129,17 +220,16 @@ function Hideout.blocked(state: State, id: string): string?
 	elseif state.jobs[id] then
 		return "Take out what is being made first"
 	end
-	for _, room in Rooms.list do -- in this order, so the text is always the same
-		local level = if step.rooms then step.rooms[room.id] else nil
-		if level and Hideout.level(state, room.id) < level then
-			return `Needs {room.name} level {level}`
+	for _, ask in Hideout.asks(state, id, who) do
+		if not ask.met then
+			return `Needs {ask.text}`
 		end
 	end
 	return nil
 end
 
-function Hideout.build(state: State, stash: Item, id: string, now: number): string?
-	local step, why = Hideout.next(state, id), Hideout.blocked(state, id)
+function Hideout.build(state: State, stash: Item, id: string, now: number, who: Who?): string?
+	local step, why = Hideout.next(state, id), Hideout.blocked(state, id, who)
 	if step == nil or why then
 		return why or "This is the highest level"
 	end
@@ -211,7 +301,15 @@ function Hideout.collect(
 		local recipe = recipes[job.recipe]
 		if now < job.ready then
 			return "Not ready yet"
-		elseif recipe and not Deals.receive(stash, recipe.gives.id, recipe.gives.count, newUid) then
+		end
+		local brings = job.brings or {}
+		while #brings > 0 do -- one by one, what doesn't fit waits
+			if not Deals.receive(stash, brings[1].id, brings[1].count, newUid) then
+				return "Make room in your stash for the rest"
+			end
+			table.remove(brings, 1)
+		end
+		if recipe and not Deals.receive(stash, recipe.gives.id, recipe.gives.count, newUid) then
 			return "Make room in your stash first"
 		end
 		state.jobs[id] = nil

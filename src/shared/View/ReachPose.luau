@@ -1,0 +1,102 @@
+--!strict
+-- What the free left hand does besides holding the gun: pushing a door,
+-- turning a key, picking something up, searching. Pure maths in camera space.
+local Ease = require("../Core/Ease")
+
+export type Kind = "push" | "try" | "unlock" | "take" | "search"
+
+export type Pose = {
+	hand: Vector3,
+	-- Where the middle of the key or the thing picked up is, nil while the hand is empty.
+	item: CFrame?,
+}
+
+local ReachPose = {}
+
+-- Seconds each one takes, and after how many the hand has done it.
+ReachPose.TIMES = { push = 0.6, try = 0.75, unlock = 1.45, take = 0.75, search = 1.1 } :: { [Kind]: number }
+ReachPose.DONE = { push = 0, try = 0, unlock = 0.8, take = 0, search = 0 } :: { [Kind]: number }
+
+ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
+
+local POCKET = Vector3.new(-0.4, -1.45, -0.6)
+local DEEP = 1.45 -- studs in front of the eyes, as far as the arm gets
+local FIST = Vector3.new(0.02, 0.08, -0.08) -- what it holds, from the end of the arm
+
+-- The place at arm's length that covers `spot` on the screen.
+function ReachPose.toward(spot: Vector3): Vector3
+	if spot.Z > -0.4 then
+		return Vector3.new(-0.2, -0.7, -DEEP) -- beside or behind them
+	end
+	local scale = math.min(DEEP, -spot.Z) / -spot.Z
+	return Vector3.new(
+		math.clamp(spot.X * scale, -0.65, 0.25),
+		math.clamp(spot.Y * scale, -0.75, 0.05),
+		-math.clamp(-spot.Z, 0.8, DEEP)
+	)
+end
+
+-- A key's model lies flat with its ring behind it and to the right.
+local KEY = CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(0, math.rad(-52), 0)
+
+-- Puts the middle of an item of this size at 0, a key pointing ahead.
+function ReachPose.held(kind: Kind, size: Vector3): CFrame
+	return (if kind == "unlock" then KEY else CFrame.identity) * CFrame.new(0, -size.Y / 2, 0)
+end
+
+local function path(t: number, points: { { any } }): Vector3
+	local last = points[1]
+	for _, point in points do
+		if t < point[1] then
+			return last[2]:Lerp(point[2], Ease.ramp(t, last[1], point[1]))
+		end
+		last = point
+	end
+	return last[2]
+end
+
+-- `t` seconds in. `from` is where the hand would be anyway, `spot` what it reaches for.
+function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): Pose
+	local at = ReachPose.toward(spot)
+	local ahead = Vector3.new(0, 0, -0.22)
+	if kind == "push" then
+		return {
+			hand = path(t, { { 0, from }, { 0.2, at }, { 0.36, at + ahead }, { 0.6, from } }),
+			item = nil,
+		}
+	elseif kind == "try" then
+		-- It doesn't give.
+		local nudge = ahead * 0.3 * math.abs(math.sin((t - 0.2) * 2 * math.pi / 0.32))
+		local hand = path(t, { { 0, from }, { 0.2, at }, { 0.52, at }, { 0.75, from } })
+		return { hand = hand + (if t > 0.2 and t < 0.52 then nudge else Vector3.zero), item = nil }
+	elseif kind == "take" then
+		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
+		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }
+	elseif kind == "search" then
+		local work = Ease.window(t, 0.2, 0.3, 0.75, 0.88)
+		local about = Vector3.new(0.1 * math.sin(t * 15), 0.05 * math.sin(t * 23), 0) * work
+		return {
+			hand = path(t, { { 0, from }, { 0.22, at }, { 0.85, at }, { 1.1, from } }) + about,
+			item = nil,
+		}
+	end
+	-- Out of the pocket, into the lock, a quarter turn, and the door gives.
+	local hand = path(t, {
+		{ 0, from },
+		{ 0.2, POCKET },
+		{ 0.5, at },
+		{ 0.8, at },
+		{ 0.95, at + ahead * 0.7 },
+		{ 1.2, POCKET },
+		{ 1.45, from },
+	})
+	local turn = Ease.window(t, 0.55, 0.75, 0.95, 1.1)
+	return {
+		hand = hand,
+		item = if t > 0.2 and t < 1.2
+			then CFrame.new(hand + FIST) * CFrame.Angles(0, 0, math.rad(-90 * turn))
+			else nil,
+	}
+end
+
+return ReachPose

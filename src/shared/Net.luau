@@ -27,7 +27,7 @@ export type Name =
 	| "GrenadeBang" -- server: number, item id, position
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
-	| "WearSwing" -- client: "nightVision" or "visor", down or up again
+	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
@@ -63,7 +63,7 @@ export type Name =
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
-	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
+	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 
 local NAMES: { Name } = {
 	"GunFire",

@@ -9,10 +9,12 @@ local RunService = game:GetService("RunService")
 local Characters = require("./Characters")
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
 local Health = require("./Health")
+local Home = require("./Home")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Progress = require("./Progress")
+local Rooms = require(ReplicatedStorage.Shared.Hideout.Rooms)
 local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 
@@ -32,15 +34,25 @@ type Runner = {
 	given: { [string]: number }, -- training so far in this raid
 }
 
+-- What in the hideout makes a skill grow faster.
+local HELPS: { [string]: Rooms.Help } = {
+	endurance = "train_body",
+	strength = "train_body",
+	recoil = "train_guns",
+	medic = "train_hands",
+	hands = "train_hands",
+	search = "train_hands",
+}
+
 local runners: { [Player]: Runner } = {}
 
 local function show(player: Player, character: Model)
 	local progress = Progress.of(player)
 	if progress then
 		local saved = progress.skills
-		character:SetAttribute("SkillLegs", Skills.effect(saved, "endurance"))
+		character:SetAttribute("SkillLegs", Skills.effect(saved, "endurance") * Home.help(player, "breath"))
 		character:SetAttribute("SkillRecoil", Skills.effect(saved, "recoil"))
-		character:SetAttribute("SkillTreat", Skills.effect(saved, "medic"))
+		character:SetAttribute("SkillTreat", Skills.effect(saved, "medic") * Home.help(player, "treat"))
 		character:SetAttribute("SkillHands", Skills.effect(saved, "hands"))
 		character:SetAttribute("SkillSearch", Skills.effect(saved, "search"))
 	end
@@ -52,7 +64,8 @@ function Fitness.train(player: Player, id: Skills.Id, points: number)
 		return
 	end
 	local before = Skills.level(progress.skills, id)
-	runner.given[id] = Skills.train(progress.skills, id, points, runner.given[id] or 0, Daily.day(os.time()))
+	local more = points * Home.help(player, HELPS[id])
+	runner.given[id] = Skills.train(progress.skills, id, more, runner.given[id] or 0, Daily.day(os.time()))
 	local after = Skills.level(progress.skills, id)
 	if after > before then
 		show(player, runner.character)
@@ -86,7 +99,7 @@ local function step(player: Player, runner: Runner, dt: number)
 		jumped = false,
 		aiming = false,
 		load = load.share,
-		legs = Skills.effect(progress.skills, "endurance"),
+		legs = Skills.effect(progress.skills, "endurance") * Home.help(player, "breath"),
 		slow = false,
 	})
 	-- An honest player ran out of breath long before this.

@@ -11,6 +11,7 @@ local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutRange = require("./HideoutRange")
+local HideoutShow = require("./HideoutShow")
 local Input = require("./Input")
 local Models = require("./Models")
 local Mover = require("./Mover")
@@ -26,7 +27,7 @@ export type Way = "above" | "room" | "walk"
 
 local HideoutPlace = {}
 
-local ABOVE = CFrame.lookAt(Vector3.new(0, 88, 76), Vector3.new(0, 0, 1))
+local ABOVE = CFrame.lookAt(Vector3.new(16, 112, 98), Vector3.new(16, 0, 1))
 local ABOVE_FIELD, FIELD = 36, 66
 local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
@@ -61,6 +62,11 @@ local HUMS: { [string]: string } = {
 	air_unit = "vent",
 	vent_duct = "vent",
 	bench_steel = "workbench",
+	fan_shaft = "vent",
+	ac_unit = "vent",
+	air_scrubber = "vent",
+	battery_bank = "server",
+	fire_drum = "heater",
 }
 
 type Layers = { [string]: Folder }
@@ -71,6 +77,7 @@ local built: { [string]: Built } = {} -- "shell" and every room
 local coming: { [string]: { look: string, names: { string } } } = {} -- rooms that wait for models
 local changed = false -- since the lamps were last counted
 local solids: { Walk.Solid } = {}
+local levels: { [string]: number } = {} -- of every station
 local lit: boolean? = nil
 local glows: { { part: BasePart, material: Enum.Material, colour: Color3 } } = {}
 local lamps: { { light: Light, at: Vector3 } } = {}
@@ -134,7 +141,7 @@ local function refresh(state: Hideout.State)
 		folder.Name = "Hideout"
 		root = folder
 	end
-	local levels = {}
+	HideoutShow.refresh(state, folder :: Folder)
 	for _, room in Hideout.list do
 		levels[room.id] = Hideout.level(state, room.id)
 	end
@@ -143,9 +150,16 @@ local function refresh(state: Hideout.State)
 		return { Place.shell(stage) }
 	end)
 	for _, room in Hideout.list do
-		local level, work = Hideout.level(state, room.id), state.work[room.id] ~= nil
-		build(room.id, `{level} {work}`, function()
-			local parts = { Place.room(room.id, level) }
+		local level, work = levels[room.id], state.work[room.id] ~= nil
+		local worn: { [number]: boolean }, look = {}, `{level} {work}`
+		if room.id == "gear" then
+			for i, set in state.stands do
+				worn[i] = next(set) ~= nil
+				look ..= ` {worn[i]}`
+			end
+		end
+		build(room.id, look, function()
+			local parts = { Place.room(room.id, level, worn) }
 			if work then
 				table.insert(parts, Place.site(room.id))
 			end
@@ -270,8 +284,14 @@ end
 -- Into a room from its opening, with the room left of the panel.
 local function into(id: string): CFrame
 	local spot = Place.spot(id)
-	local ex, ez = Place.at(spot, 3, -2.4)
-	local tx, tz = Place.at(spot, 0, 12)
+	local wide, deep = Place.size(spot)
+	-- A small one is seen from a few steps back.
+	local eye, to = -2.4, 12
+	if spot.wide then
+		eye, to = deep * 0.7 - math.max(11, wide * 1.15), deep * 0.7
+	end
+	local ex, ez = Place.at(spot, wide / 4, eye)
+	local tx, tz = Place.at(spot, 0, to)
 	return CFrame.lookAt(Vector3.new(ex, spot.y + 6.4, ez), Vector3.new(tx, spot.y + 4.4, tz))
 		* CFrame.Angles(0, math.rad(-20), 0)
 end
@@ -349,6 +369,11 @@ local function shade(eye: Vector3)
 	end
 end
 
+-- Whether you can shoot from where you stand.
+local function shooting(): boolean
+	return (levels.range or 0) > 0 and Practice.at(x, z)
+end
+
 -- One frame. `free` is whether keys and mouse walk now.
 function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: string?, free: boolean)
 	refresh(state)
@@ -376,7 +401,7 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	camera.CFrame = from:Lerp(at, share)
 	camera.FieldOfView = Ease.lerp(fromField, field, share)
 	shade(camera.CFrame.Position)
-	if how ~= "walk" or not Practice.at(x, z) then
+	if how ~= "walk" or not shooting() then
 		HideoutRange.putDown()
 	elseif free and flown >= 1 and HideoutRange.holding() then
 		HideoutRange.frame(dt)
@@ -395,9 +420,9 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	end
 end
 
--- The room you can use from where you stand, or "range".
+-- The room you can use from where you stand, or "bench" for the range's own.
 function HideoutPlace.near(): string?
-	return if Practice.at(x, z) then "range" else Walk.near(x, z)
+	return if shooting() then "bench" else Walk.near(x, z)
 end
 
 -- Where every room is on the screen: its open front, so nothing is hidden.
@@ -405,6 +430,9 @@ function HideoutPlace.spots(): { [string]: { x: number, y: number } }
 	local spots, pan = {}, Pointer.pan() -- the page can be bigger than the screen
 	local camera = workspace.CurrentCamera
 	for _, spot in Place.spots do
+		if not Place.known(spot.id, levels) then
+			continue
+		end
 		local sx, sz = Place.at(spot, 0, 1.5)
 		local at = camera:WorldToViewportPoint(Vector3.new(sx, spot.y, sz))
 		spots[spot.id] = { x = at.X + pan.X, y = at.Y + pan.Y }
@@ -417,7 +445,7 @@ function HideoutPlace.pointed(): string?
 	local mouse = Pointer.at()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
 	local at, to = ray.Origin, ray.Direction
-	return Walk.pointed({ at.X, at.Y, at.Z }, { to.X, to.Y, to.Z })
+	return Walk.pointed({ at.X, at.Y, at.Z }, { to.X, to.Y, to.Z }, levels)
 end
 
 return HideoutPlace
