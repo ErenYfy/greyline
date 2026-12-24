@@ -107,6 +107,7 @@ local list: { Types.Part } = {
 		name = "Sentry grip",
 		short = "Sentry grip",
 		codes = { "ARGRIP" },
+		made = true,
 	},
 	{
 		id = "pg_sentry_ergo",
@@ -148,6 +149,7 @@ local list: { Types.Part } = {
 		name = "VK grip",
 		short = "VK grip",
 		codes = { "VKGRIP" },
+		made = true,
 	},
 	{
 		id = "pg_vk_ergo",
@@ -226,7 +228,7 @@ local list: { Types.Part } = {
 		brand = "Vostrel Arms",
 		name = "Sentry stock",
 		short = "Sentry stock",
-		codes = { "TUBE", "LONGTUBE" },
+		codes = { "TUBE" },
 		slots = {
 			{
 				name = "buttpad",
@@ -236,6 +238,7 @@ local list: { Types.Part } = {
 				instead = { "Pad_Rubber" },
 			},
 		},
+		made = true,
 	},
 	{
 		id = "stock_longrun_prec",
@@ -362,6 +365,7 @@ local list: { Types.Part } = {
 				at = Vector3.new(0, 0.0892, 0.2856),
 			},
 		},
+		made = true,
 	},
 	{
 		id = "stock_vk_wood",
@@ -378,6 +382,7 @@ local list: { Types.Part } = {
 				at = Vector3.new(0, -0.1242, 0.8222),
 			},
 		},
+		made = true,
 	},
 	{
 		id = "stock_vk_fold",
@@ -1432,7 +1437,7 @@ local list: { Types.Part } = {
 		brand = "Draxen Werk",
 		name = "Lancer curved stock",
 		short = "Curved stock",
-		codes = { "TUBE", "LONGTUBE" },
+		codes = { "TUBE" },
 		slots = {
 			{
 				name = "buttpad",
@@ -1442,6 +1447,7 @@ local list: { Types.Part } = {
 				instead = { "Pad_Rubber" },
 			},
 		},
+		made = true,
 	},
 	{
 		id = "stock_ar_rod",
@@ -1994,7 +2000,7 @@ local list: { Types.Part } = {
 		brand = "Draxen Werk",
 		name = "Marshal cheek stock",
 		short = "Cheek stock",
-		codes = { "TUBE", "LONGTUBE" },
+		codes = { "TUBE" },
 		slots = {
 			{
 				name = "buttpad",
@@ -2004,6 +2010,7 @@ local list: { Types.Part } = {
 				instead = { "Pad_Rubber" },
 			},
 		},
+		made = true,
 	},
 	{
 		id = "stock_m12_spacer",
