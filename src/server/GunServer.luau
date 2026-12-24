@@ -37,6 +37,7 @@ type Flight = {
 
 local GunServer = {}
 
+local DRAW_TIME = 0.25 -- seconds before a gun that was just taken up can fire
 local MUZZLE_REACH = 6 -- studs from the head, more than any gun plus a laggy step
 local holders: { [Player]: Holder } = {}
 local flights: { Flight } = {}
@@ -44,6 +45,8 @@ local listeners: { (hit: Hit) -> () } = {}
 local users: { (player: Player, dropped: Items.Item?) -> () } = {}
 local shotListeners: { (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3) -> () } = {}
 local lowered: { [Player]: boolean } = {}
+-- Where the selector of each gun was left.
+local modes: { [Items.Item]: number } = setmetatable({}, { __mode = "k" }) :: any
 local limits = {
 	fire = RateLimiter.new(25, 10),
 	other = RateLimiter.new(6, 6),
@@ -63,7 +66,8 @@ local function tell(player: Player)
 	end
 	local reload = holder.state.reload
 	local left = if reload then math.max(0, reload.endsAt - os.clock()) else nil
-	Net.event("GunState"):FireClient(player, holder.gun.id, GunState.copy(holder.state), left)
+	Net.event("GunState")
+		:FireClient(player, holder.gun.id, GunState.copy(holder.state), left, holder.item.uid)
 end
 
 -- Called when shooting or reloading changed what someone carries. `dropped` is
@@ -82,8 +86,10 @@ end
 function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 	local def = Items.get(item.id)
 	local gun = assert(def and def.gun and Guns.get(def.gun), `{item.id} is no gun`)
-	holders[player] =
-		{ gun = gun, item = item, person = person, state = GunLoad.state(gun, person, item, nil) }
+	local state = GunLoad.state(gun, person, item, nil)
+	state.mode = modes[item] or state.mode
+	state.nextShotAt = os.clock() + DRAW_TIME
+	holders[player] = { gun = gun, item = item, person = person, state = state }
 	if player.Character then
 		player.Character:SetAttribute("Holding", item.id)
 	end
@@ -97,6 +103,10 @@ function GunServer.refresh(player: Player)
 		holder.state = GunLoad.state(holder.gun, holder.person, holder.item, holder.state)
 		tell(player)
 	end
+end
+
+function GunServer.busy(player: Player): boolean
+	return lowered[player] == true
 end
 
 function GunServer.held(player: Player): Items.Item?
@@ -127,6 +137,7 @@ function GunServer.take(player: Player)
 		holders[player] = nil
 		if player.Character then
 			player.Character:SetAttribute("Holding", nil)
+			player.Character:SetAttribute("Reloading", nil)
 		end
 		tell(player)
 	end
@@ -245,6 +256,7 @@ local function onMode(player: Player)
 		return
 	end
 	GunState.nextMode(holder.gun, holder.state)
+	modes[holder.item] = holder.state.mode
 end
 
 local function fly(flight: Flight, dt: number): boolean
@@ -287,6 +299,10 @@ function GunServer.start()
 		local now = os.clock()
 		for player, holder in holders do
 			finishReload(player, holder, now)
+			if player.Character then
+				-- Carry shows it to everyone else.
+				player.Character:SetAttribute("Reloading", if holder.state.reload then true else nil)
+			end
 		end
 		for i = #flights, 1, -1 do
 			if not fly(flights[i], dt) then

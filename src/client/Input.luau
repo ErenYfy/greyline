@@ -17,6 +17,10 @@ export type Action =
 	| "grenade"
 	| "nextGrenade"
 	| "melee"
+	| "primary"
+	| "secondary"
+	| "holster"
+	| "nextGun"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -32,6 +36,10 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },
 	nextGrenade = { Enum.KeyCode.T, Enum.KeyCode.DPadRight },
 	melee = { Enum.KeyCode.V, Enum.KeyCode.ButtonR3 },
+	primary = { Enum.KeyCode.One },
+	secondary = { Enum.KeyCode.Two },
+	holster = { Enum.KeyCode.Three },
+	nextGun = { Enum.KeyCode.DPadDown },
 }
 
 local Input = {}
