@@ -34,6 +34,7 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local Tripwires = require("./Tripwires")
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 type Drag = {
@@ -340,6 +341,9 @@ local function send(ask: InventoryMoves.Ask?)
 	elseif ask.name == "use" then
 		Health.use(ask.args[1])
 		InventoryScreen.close() -- it takes both hands and your eyes
+	elseif ask.name == "tripwire" then
+		Tripwires.set(ask.args[1])
+		InventoryScreen.close()
 	else
 		InventoryClient.ask(ask.name, table.unpack(ask.args, 1, 5))
 	end

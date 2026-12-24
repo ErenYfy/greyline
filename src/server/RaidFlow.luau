@@ -58,6 +58,7 @@ export type Result = {
 	enemies: number,
 	found: number, -- Marks worth of things found and brought out
 	backAt: number,
+	mates: number, -- of the squad, still in the raid: they can be watched
 	standing: number?, -- after a drifter run: what the drifters think of you
 }
 
@@ -75,6 +76,7 @@ type Runner = {
 	exit: string?, -- the way out they stand in
 	since: number?, -- how long already
 	told: string?, -- the last RaidExit they got
+	watching: Player?, -- the mate whose eyes they look through
 }
 
 type Zone = { id: string, at: CFrame, size: Vector3 }
@@ -82,6 +84,7 @@ type Zone = { id: string, at: CFrame, size: Vector3 }
 local RaidFlow = {}
 
 local TICK = 0.2
+local LAST_LOOK = 5 -- seconds before a watcher goes back once nobody is left
 
 local phase: "waiting" | "running" | "over" = "waiting"
 local startedAt, endsAt = 0, 0
@@ -97,6 +100,7 @@ local exits: { [string]: Extracts.Exit } = {}
 local localSquads = 0
 local random = Random.new()
 local limit = RateLimiter.new(3, 5)
+local watchLimit = RateLimiter.new(3, 5)
 local startListeners: { () -> () } = {}
 local outListeners: { (player: Player, result: Result) -> () } = {}
 
@@ -232,6 +236,7 @@ local function goBack(player: Player, runner: Runner)
 		return
 	end
 	runner.state = "gone"
+	runner.watching, player.ReplicationFocus = nil, nil
 	if Travel.possible() then
 		Travel.toLobby(player, runner.home)
 		return
@@ -252,6 +257,38 @@ local function found(person: Items.Item): number
 	return math.floor(worth)
 end
 
+local function alive(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
+-- The squad mates that are still in the raid.
+local function matesOf(player: Player, runner: Runner): { Player }
+	local list: { Player } = {}
+	for mate, other in runners do
+		if mate ~= player and other.squad == runner.squad and other.state == "in" and mate.Character then
+			table.insert(list, mate)
+		end
+	end
+	table.sort(list, function(a: Player, b: Player): boolean
+		return a.UserId < b.UserId
+	end)
+	return list
+end
+
+-- Moves on to the next squad mate. False when there is none.
+local function watchNext(player: Player, runner: Runner): boolean
+	local mates = matesOf(player, runner)
+	local before = if runner.watching then table.find(mates, runner.watching) else nil
+	local mate = mates[(before or 0) % math.max(1, #mates) + 1]
+	runner.watching = mate
+	-- The world around them has to be sent, not the one around the body.
+	player.ReplicationFocus = if mate then alive(mate) else nil
+	Net.event("RaidWatch"):FireClient(player, mate and mate.UserId)
+	return mate ~= nil
+end
+
 local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Extracts.Def?, worth: number)
 	if runner.state ~= "in" then
 		return
@@ -268,6 +305,7 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Ex
 		enemies = runner.enemies,
 		found = worth,
 		backAt = time + Rules.RESULT,
+		mates = #matesOf(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
 	}
 	Net.event("RaidResult"):FireClient(player, result)
@@ -277,7 +315,7 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Ex
 	task.delay(Rules.RESULT, function()
 		-- In Studio they may be in the next raid by now.
 		local still: Runner = runner
-		if still.state == "out" and still.outAt == time then
+		if still.state == "out" and still.outAt == time and still.watching == nil then
 			goBack(player, runner)
 		end
 	end)
@@ -397,12 +435,6 @@ local function standingIn(position: Vector3): string?
 	return nil
 end
 
-local function alive(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-end
-
 -- How many of their squad are still in the raid, and how many of those stand at
 -- the same way out.
 local function together(runner: Runner): (number, number)
@@ -486,6 +518,21 @@ local function stepWaiting(time: number)
 	end
 end
 
+-- The one they watched died or got out: on to the next, or home.
+local function stepWatch(player: Player, runner: Runner)
+	local mate = runner.watching
+	local other = mate and runners[mate]
+	if mate == nil or runner.state ~= "out" then
+		return
+	elseif other and other.state == "in" and alive(mate) then
+		return
+	elseif not watchNext(player, runner) then
+		task.delay(LAST_LOOK, function()
+			goBack(player, runner)
+		end)
+	end
+end
+
 local function step()
 	local time = now()
 	if phase == "waiting" then
@@ -513,6 +560,7 @@ local function step()
 		elseif runner.state == "waiting" and not missed and isReady(player) then
 			task.spawn(deploy, player, runner)
 		end
+		stepWatch(player, runner)
 		busy = busy or runner.state ~= "waiting"
 	end
 	-- In Studio the next raid starts when everyone has seen how this one ended.
@@ -530,6 +578,19 @@ local function onUse(player: Player)
 	end
 	if Extracts.use(exit, player.UserId, person, now()) then
 		InventoryServer.touched(player)
+	end
+end
+
+local function onWatch(player: Player)
+	local runner = runners[player]
+	if
+		runner
+		and runner.state == "out"
+		and now() - runner.outAt >= Rules.RESULT_LEAST
+		and watchLimit:allow(player, os.clock())
+		and (runner.watching or #matesOf(player, runner) > 0)
+	then
+		watchNext(player, runner)
 	end
 end
 
@@ -605,6 +666,7 @@ function RaidFlow.start()
 	readMap()
 	Net.event("RaidUse").OnServerEvent:Connect(onUse)
 	Net.event("RaidLeave").OnServerEvent:Connect(onLeave)
+	Net.event("RaidWatch").OnServerEvent:Connect(onWatch)
 	Saves.onLoaded(function()
 		if phase == "waiting" then
 			tellAll()
@@ -632,6 +694,7 @@ function RaidFlow.start()
 		end
 		runners[player] = nil
 		limit:forget(player)
+		watchLimit:forget(player)
 		if phase == "waiting" then
 			tellAll()
 		end

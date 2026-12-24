@@ -19,10 +19,12 @@ for _, name in { "new", "usual", "good" } do
 	local function middle(get: (life: career.Life) -> number): string
 		return number(career.middle(lives, get))
 	end
-	print(`\n{name}: hour, level, everything owned, Marks, quests done, quests open, trust with the four`)
+	print(
+		`\n{name}: hour, level, everything owned, Marks, quests done, quests open, hideout levels, trust with the four`
+	)
 	for hour = 1, hours do
 		local line = `{string.format("%4d", hour)}`
-		for _, key in { "level", "worth", "marks", "quests", "open" } do
+		for _, key in { "level", "worth", "marks", "quests", "open", "rooms" } do
 			line ..= middle(function(life)
 				return (life.hours[hour] :: any)[key]
 			end)
@@ -49,6 +51,12 @@ for _, name in { "new", "usual", "good" } do
 	table.sort(words)
 	for _, line in
 		{
+			{
+				"Marks for the hideout",
+				function(l: any)
+					return l.built
+				end,
+			},
 			{
 				"raids",
 				function(l: any)

@@ -25,6 +25,7 @@ export type Name =
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
+	| "Tripwire" -- client: item id to hang on a wire, a wire to take down, nil to stop · server to owner: item in the hands and seconds, nil when over, and what is wrong
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
@@ -36,6 +37,7 @@ export type Name =
 	| "RaidExit" -- server to owner: the extract they stand in and what it says, nil when outside
 	| "RaidUse" -- client: open, pay or call at the extract I stand in
 	| "RaidResult" -- server to owner: how it ended, see RaidFlow.Result
+	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
 	| "RaidLeave" -- client: done with the result, back to the lobby
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
@@ -53,6 +55,7 @@ export type Name =
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
+	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model
 	| "KnownItems" -- server to owner: the kinds of items they have examined
@@ -84,6 +87,7 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
+	"Tripwire",
 	"MeleeSwing",
 	"MeleeStrike",
 	"WearSwing",
@@ -96,6 +100,7 @@ local NAMES: { Name } = {
 	"RaidUse",
 	"RaidResult",
 	"RaidLeave",
+	"RaidWatch",
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
@@ -115,6 +120,7 @@ local NAMES: { Name } = {
 	"MarketAsk",
 	"MarketRows",
 	"MarketMine",
+	"Boards",
 	"Thunder",
 	"Models",
 	"LootNear",
@@ -140,6 +146,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	GrenadePick = true,
 	GrenadePull = true,
 	GrenadeThrow = true,
+	Tripwire = true,
 	MeleeSwing = true,
 	MeleeStrike = true,
 	WearSwing = true,
@@ -147,6 +154,8 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	InventoryAsk = true,
 	RaidUse = true,
 	RaidLeave = true,
+	RaidWatch = true,
+	Boards = true,
 	LobbyAsk = true,
 	TraderAsk = true,
 	ProgressAsk = true,

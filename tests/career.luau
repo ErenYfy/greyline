@@ -6,6 +6,7 @@
 local harness = require("./harness")
 local Daily = harness.shared("Progress/Daily")
 local Deals = harness.shared("Traders/Deals")
+local Hideout = harness.shared("Hideout")
 local Insurance = harness.shared("Economy/Insurance")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
@@ -16,6 +17,7 @@ local Levels = harness.shared("Progress/Levels")
 local LootRoll = harness.shared("Inventory/LootRoll")
 local Map = harness.shared("Map")
 local Quests = harness.shared("Progress/Quests")
+local Skills = harness.shared("Progress/Skills")
 local Traders = harness.shared("Traders")
 local Zones = harness.shared("Progress/Zones")
 
@@ -44,6 +46,7 @@ export type Hour = {
 	trust: { [string]: number }, -- trader levels
 	quests: number, -- finished, without the daily ones
 	open: number, -- quests taken or waiting to be taken
+	rooms: number, -- hideout levels built or being built
 }
 export type Life = {
 	hours: { Hour },
@@ -55,6 +58,7 @@ export type Life = {
 	earned: { quests: number, loot: number }, -- Marks
 	xp: { quests: number, raids: number },
 	spent: number,
+	built: number, -- Marks for the hideout, and for things it needs
 	slow: { [string]: number }, -- quests that took more than ten raids
 	took: { [string]: number }, -- raids for each finished quest
 	stuck: { [string]: number }, -- and for those still open at the end
@@ -62,6 +66,8 @@ export type Life = {
 
 local START = 60000 -- as in server/Saves
 local DAY = 86400
+local PURSE = 40000 -- Marks nobody builds with
+local START_ROOMS = 1 -- the stash is there from the start
 local PLAY = 2 * 3600 -- seconds played on one day
 local LOBBY = 5 * 60 -- between two raids
 local HOURLY = 3600
@@ -132,6 +138,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 	first.count = START
 	Inventory.add(stash, first)
 	local progress = Quests.new()
+	local hideout = Hideout.new()
 	local account = { stash = stash, traders = {}, progress = progress }
 	local coming: { { at: number, items: { any } } } = {}
 	local played, unix = 0, 20000 * DAY
@@ -145,6 +152,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		earned = { quests = 0, loot = 0 },
 		xp = { quests = 0, raids = 0 },
 		spent = 0,
+		built = 0,
 		slow = {},
 		took = {},
 		stuck = {},
@@ -160,8 +168,9 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 	end
 	local function gain(amount: number, from: "quests" | "raids")
 		local before = Quests.level(progress)
-		progress.xp += amount
-		life.xp[from] += amount
+		local more = if from == "raids" then amount * Hideout.help(hideout, "xp") else amount
+		progress.xp += more
+		life.xp[from] += more
 		if Quests.level(progress) > before then
 			fresh()
 		end
@@ -201,6 +210,63 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		return false
 	end
 
+	-- What somebody can do after this many hours isn't played, only guessed.
+	local function who(): any
+		local saved = {}
+		for _, def in Skills.list do
+			saved[def.id] =
+				{ points = Skills.start(math.min(20, math.floor(played / HOURLY * 1.2))), day = 0 }
+		end
+		return { skills = saved, trust = trustOf }
+	end
+
+	-- The next levels they could build now if they had the things: not more than
+	-- a third of what they have besides the money for the next raid.
+	local function plans(): { { id: string, step: any } }
+		local list, me, now = {}, who(), marks() - PURSE
+		for _, one in Hideout.list do
+			local step = Hideout.next(hideout, one.id)
+			if step and step.marks <= now / 3 and Hideout.blocked(hideout, one.id, me) == nil then
+				table.insert(list, { id = one.id, step = step })
+			end
+		end
+		table.sort(list, function(a, b): boolean
+			return if a.step.marks == b.step.marks then a.id < b.id else a.step.marks < b.step.marks
+		end)
+		return list
+	end
+
+	local function build()
+		for id, ready in table.clone(hideout.work) do
+			if ready <= unix and Hideout.finish(hideout, stash, id, unix) == nil then
+				stash.id = "@stash_4"
+				fresh()
+			end
+		end
+		for _, plan in plans() do
+			if plan.step.marks > (marks() - PURSE) / 3 then
+				break
+			end
+			for _, need in plan.step.goods do
+				while
+					Deals.has(stash, need.id) < need.count
+					and Items.get(need.id).price * need.count < marks() * 0.15
+				do
+					local before = marks()
+					if not buy(need.id, 1e9) then
+						break
+					end
+					life.built += before - marks()
+				end
+			end
+			if Hideout.build(hideout, stash, plan.id, unix, who()) == nil then
+				life.built += plan.step.marks
+				life.spent += plan.step.marks
+				fresh()
+			end
+		end
+	end
+
 	-- Things quests still want, by id, and by sort for "any medicine".
 	local function wanted(): { [string]: number }
 		local wants: { [string]: number } = {}
@@ -218,6 +284,11 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				elseif task.kind == "photo" then
 					wants[Quests.CAMERA] = 1
 				end
+			end
+		end
+		for _, plan in plans() do
+			for _, need in plan.step.goods do
+				wants[need.id] = (wants[need.id] or 0) + need.count
 			end
 		end
 		return wants
@@ -324,7 +395,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					Quests.give(progress, quest.id, stash)
 				end
 				local xp = progress.xp
-				if Quests.finish(progress, quest.id, stash, uid) == nil then
+				if Quests.finish(progress, quest.id, stash, uid, Hideout.help(hideout, "reward")) == nil then
 					progress.xp = xp
 					gain(quest.reward.xp, "quests")
 					local record = Deals.record(account, quest.trader, unix)
@@ -581,6 +652,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 
 	while played < hours * HOURLY do
 		quests()
+		build()
 		sell()
 		gear()
 		raid()
@@ -594,6 +666,10 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				local status = Quests.status(progress, quest)
 				finished += if status == "done" then 1 else 0
 				open += if status == "open" or status == "active" then 1 else 0
+			end
+			local built = 0
+			for _, one in Hideout.list do
+				built += Hideout.level(hideout, one.id) + (if hideout.work[one.id] then 1 else 0)
 			end
 			local worth = 0
 			for _, placed in stash.grids[1] do
@@ -609,6 +685,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				trust = trust,
 				quests = finished,
 				open = open,
+				rooms = built - START_ROOMS,
 			})
 		end
 	end

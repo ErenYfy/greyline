@@ -59,6 +59,14 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - Every fallen player leaves a `soldier_tag` with their name and level in the slot `tag` of the body (`Saves.die`). It can only be taken; a higher level is worth more.
 - A heavy wound stays fresh for three minutes after it was closed (`Body.close`). Running can open it again as a light bleed (`Health.strain`).
 - M twice drops the backpack.
+- A grenade can be laid as a tripwire ("Set as tripwire" in the right-click menu, in a raid): `Grenades/Tripwire` finds the wire's two ends, `server/Tripwires` keeps it and sets it off, `client/Tripwires` draws it and offers to cut it.
+- Aiming over a sill, a wall or a crate rests the gun on it, a bipod also on the ground (`Guns/Rest`): less kick, less shaking.
+- The jump key climbs over something up to the chest when it is right in front (`shared/Climb`, `client/Mover`). Not with a broken leg, too much weight or something in the hands. The body is carried by the player's own client like any walking; `SpeedGuard` and `Walls` still check it.
+- After dying, R watches the squad through their eyes (`client/Watching`, `RaidFlow.watchNext`), never anyone else.
+
+## Awards and boards
+
+`Progress/Awards` reads each award off the record, the level and the quests, so nothing extra is saved and a new one also counts the past. `Progress/Boards` lists the record boards of all players; `hideout/server/BoardDesk` writes down whoever comes through the lobby and reads the best every three minutes. Somebody who once looked very much like a cheater (`Suspicion`, worst 100) isn't written down.
 
 ## The supply crate
 
@@ -81,7 +89,7 @@ Quests are data in `shared/Progress/QuestList`; three daily ones and a weekly on
 
 A `QuestSpot` part lies where something should be left, invisible and without collision; its attribute `Id` is one from `shared/Progress/Spots`. Quests for a spot are offered once it says `built = true` there. `shared/Progress/Zones` does the same for whole areas and for the enemies that live in one: a quest for a boss shows up when his area, his kind in `Ai/Kinds` and what he carries are in the game. What comes after a hidden quest is hidden too.
 
-`lune run tools/career` plays the first ten hours of three sorts of players with the real loot, prices, quests and levels, and prints how they go. Run it after changing any of those; `tests/career.spec` keeps the wide bounds.
+`lune run tools/career` plays the first ten hours of three sorts of players with the real loot, prices, quests, levels and hideout, and prints how they go. Run it after changing any of those; `tests/career.spec` keeps the wide bounds.
 
 ## Pages of the lobby
 

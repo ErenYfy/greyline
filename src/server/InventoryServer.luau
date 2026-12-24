@@ -326,6 +326,11 @@ local function dropAt(item: Item, at: CFrame)
 	end
 end
 
+-- Puts something down in front of them, like dropping it.
+function InventoryServer.lay(item: Item, at: CFrame)
+	dropAt(item, at * CFrame.new(0, 0, -2))
+end
+
 -- Ends this life. What was on them can be searched where the body lies.
 function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	working[player] = nil
