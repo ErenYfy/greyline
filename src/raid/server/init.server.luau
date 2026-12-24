@@ -7,6 +7,7 @@ local Common = ServerScriptService.Common
 
 local Ai = require(Common.Ai)
 local Border = require(Common.Border)
+local Calls = require(Common.Calls)
 local Carry = require(Common.Carry)
 local Characters = require(Common.Characters)
 local Doors = require(Common.Doors)
@@ -72,3 +73,4 @@ Fitness.start()
 Ai.start()
 Characters.start()
 RaidFlow.start()
+Calls.start()

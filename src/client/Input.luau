@@ -14,6 +14,9 @@ export type Action =
 	| "leanLeft"
 	| "leanRight"
 	| "aside"
+	| "point"
+	| "callHelp"
+	| "callCome"
 	| "check"
 	| "inventory"
 	| "interact"
@@ -48,6 +51,9 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	leanLeft = { Enum.KeyCode.Q },
 	leanRight = { Enum.KeyCode.E },
 	aside = { Enum.KeyCode.LeftAlt },
+	point = { Enum.UserInputType.MouseButton3 },
+	callHelp = { Enum.KeyCode.Y },
+	callCome = { Enum.KeyCode.U },
 	check = { Enum.KeyCode.X },
 	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
 	raid = { Enum.KeyCode.O, Enum.KeyCode.DPadDown },
