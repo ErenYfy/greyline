@@ -26,7 +26,7 @@ local function find(): { lobby: number, raid: number }?
 	end
 	for try = 1, TRIES do
 		local ok, found = pcall(function()
-			local pages, all = AssetService:GetGamePlacesAsync(), {}
+			local pages, all = AssetService:GetGamePlacesAsync() :: StandardPages, {}
 			while true do
 				for _, place in pages:GetCurrentPage() do
 					table.insert(all, place)

@@ -387,13 +387,16 @@ function Server.new(together: Shared?): any
 		end,
 	}
 	local shared: { [string]: any } = {
-		game = {
-			PlaceId = 1,
+		game = setmetatable({
 			JobId = world.job,
 			GetService = function(_, name: string)
 				return assert(services[name], `no fake {name}`)
 			end,
-		},
+		}, {
+			__index = function(_, name)
+				return if name == "PlaceId" then world.places.lobby else nil
+			end,
+		}),
 		workspace = space,
 		Instance = { new = instances.new },
 		task = fakeTask,
