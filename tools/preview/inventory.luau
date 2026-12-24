@@ -2,7 +2,9 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash] [folder with icons]
+--   lune run tools/preview/inventory <out.html> [raid|stash] [folder with icons] [width] [height] [pan]
+--
+-- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
 -- Icons are <item id>.png from icon.py. Open the file in any browser. The page
 -- needs the fonts folder that sheet.luau speaks of.
@@ -14,6 +16,7 @@ local Items = harness.shared("Items")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Style = harness.shared("Menu/Style")
+local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
 
 local made = 0
@@ -117,8 +120,18 @@ else
 	others = { crate, body }
 end
 
-local width, height = 1920, 1080
-local layout = Layout.solve({ width = width, height = height, person = me, others = others, scroll = {} })
+local screen, height = tonumber(process.args[4]) or 1920, tonumber(process.args[5]) or 1080
+local pan = tonumber(process.args[6]) or 0
+local scale = Zoom.scale(screen, height)
+local width = math.max(screen, math.floor(1920 * scale + 0.5))
+local layout = Layout.solve({
+	width = width,
+	height = height,
+	scale = scale,
+	person = me,
+	others = others,
+	scroll = {},
+})
 
 local weight = Inventory.weight(me)
 local sheets = InventorySheet.build(layout, {
@@ -137,6 +150,7 @@ local sheets = InventorySheet.build(layout, {
 		},
 	},
 	scroll = {},
+	device = if screen < 1200 then "touch" else "mouse",
 })
 -- One sheet for the picture. Nothing is scrolled, so nothing is cut off.
 local all: { any } = {}
@@ -151,4 +165,7 @@ end
 for _, element in sheets.fixed do
 	table.insert(all, element)
 end
-fs.writeFile(process.args[1], draw(all, width, height, `rgb({table.concat(Style.back, ",")})`, icons))
+for _, element in all do
+	element.x -= pan
+end
+fs.writeFile(process.args[1], draw(all, screen, height, `rgb({table.concat(Style.back, ",")})`, icons))

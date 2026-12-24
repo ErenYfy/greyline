@@ -1,7 +1,7 @@
 --!strict
 -- The inventory screen. Shared/Menu/InventoryLayout decides where everything
 -- goes and InventoryMoves what an action means; this file only draws boxes and
--- listens to the mouse.
+-- listens to the mouse, a finger or a controller (Pointer).
 --
 -- Drag to move · R turns · Shift-drag takes half · Ctrl-click moves quickly ·
 -- right click for more · 4 to 9 put what is under the mouse on that key.
@@ -21,14 +21,17 @@ local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Pointer = require("./Pointer")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 type Drag = {
 	root: string,
@@ -38,6 +41,7 @@ type Drag = {
 	startX: number,
 	startY: number,
 	moving: boolean,
+	by: Pointer.Kind,
 }
 
 local InventoryScreen = {}
@@ -45,7 +49,8 @@ local InventoryScreen = {}
 local FONT = Font.new(Style.font, Enum.FontWeight.SemiBold)
 local START_DRAG = 5 -- pixels before a press becomes a drag
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
-local SCROLL_STEP = 90
+local PULL = 700 -- pixels per second a page moves with something carried to its edge
+local ROW = 30 -- height of a line of the menu, at the full size
 
 local QUICK: { [EnumItem]: string } = {
 	[Enum.KeyCode.Four] = "4",
@@ -57,6 +62,8 @@ local QUICK: { [EnumItem]: string } = {
 }
 
 local gui: ScreenGui
+local page: Frame -- everything on the screen; on a phone it is wider than that
+local pan = 0 -- how far the page is moved to the left
 local fixedView: SheetView.SheetView
 local fixed: Sheet.Sheet = {}
 local over: number? = nil -- what the mouse is on, of the fixed things
@@ -68,6 +75,7 @@ local filter: LootRoll.Sort? = nil
 local hover: Frame
 local ghost: Frame
 local menu: Frame
+local choices: { { choice: InventoryMoves.Choice, label: TextLabel } } = {}
 local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
@@ -205,10 +213,16 @@ local function draw()
 		return
 	end
 	local size = gui.AbsoluteSize
+	local scale = Zoom.scale(size.X, size.Y)
+	local wide = math.max(size.X, math.floor(1920 * scale + 0.5))
+	pan = Zoom.keep(pan, wide, size.X)
+	page.Size = UDim2.fromOffset(wide, size.Y)
+	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
 	local around = others()
 	local made = InventoryLayout.solve({
-		width = size.X,
+		width = wide,
 		height = size.Y,
+		scale = scale,
 		person = person,
 		others = around,
 		scroll = scroll,
@@ -218,13 +232,14 @@ local function draw()
 	layout = made
 	local cash = money()
 	local sheets = InventorySheet.build(made, {
-		width = size.X,
+		width = wide,
 		height = size.Y,
 		money = cash,
 		meters = meters(person),
 		filter = if cash then filter else nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
+		device = Pointer.kind(),
 	})
 	fixed = sheets.fixed
 	fixedView:draw(fixed, over)
@@ -265,9 +280,10 @@ local function send(ask: InventoryMoves.Ask?)
 	end
 end
 
+-- Where the pointer is on the page.
 local function mouse(): (number, number)
-	local at = UserInputService:GetMouseLocation()
-	return at.X, at.Y
+	local at = Pointer.at()
+	return at.X + math.floor(pan), at.Y
 end
 
 local function count(d: Drag): number?
@@ -321,20 +337,40 @@ end
 local function closeMenu()
 	menu.Visible = false
 	menu:ClearAllChildren()
+	table.clear(choices)
+end
+
+-- What ctrl and a click do.
+local function quick(tile: InventoryLayout.Tile): InventoryMoves.Ask?
+	local person, first = InventoryClient.person(), others()[1]
+	return person
+		and InventoryMoves.quick(
+			InventoryClient.roots(),
+			person.uid,
+			tile.root,
+			tile.item,
+			first and first.uid
+		)
 end
 
 local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
 	closeMenu()
-	local person = InventoryClient.person()
-	if person == nil then
+	local person, made = InventoryClient.person(), layout
+	if person == nil or made == nil then
 		return
 	end
 	local list =
 		InventoryMoves.choices(InventoryClient.roots(), person.uid, tile.root, tile.item, tile.hidden)
+	-- Without a ctrl key this is the way to put something away.
+	local away = if tile.root == person.uid and not tile.hidden then quick(tile) else nil
+	if away then
+		table.insert(list, 1, { label = "Put away", ask = away })
+	end
+	local row = math.floor(ROW * math.max(1, made.scale / Zoom.SMALLEST * 0.8))
 	for i, choice in list do
-		local button = Instance.new("TextButton")
-		button.Position = UDim2.fromOffset(0, (i - 1) * 30)
-		button.Size = UDim2.new(1, 0, 0, 30)
+		local button = Instance.new("TextLabel")
+		button.Position = UDim2.fromOffset(0, (i - 1) * row)
+		button.Size = UDim2.new(1, 0, 0, row)
 		button.BackgroundColor3 = colour(Style.panel)
 		button.BorderSizePixel = 0
 		button.FontFace = FONT
@@ -343,38 +379,42 @@ local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		button.Text = `   {choice.label}`
 		button.Parent = menu
-		button.Activated:Connect(function()
-			closeMenu()
-			send(choice.ask)
-		end)
+		table.insert(choices, { choice = choice, label = button })
 	end
-	menu.Size = UDim2.fromOffset(210, #list * 30)
+	menu.Size = UDim2.fromOffset(210, #list * row)
 	menu.Position = UDim2.fromOffset(
-		math.min(x, gui.AbsoluteSize.X - 214),
-		math.min(y, gui.AbsoluteSize.Y - #list * 30 - 4)
+		math.min(x, math.floor(pan) + gui.AbsoluteSize.X - 214),
+		math.max(0, math.min(y, gui.AbsoluteSize.Y - #list * row - 4))
 	)
 	menu.Visible = #list > 0
 end
 
-local function inMenu(x: number, y: number): boolean
-	local at, size = menu.AbsolutePosition, menu.AbsoluteSize
-	-- The gui ignores the top bar, the reported position doesn't.
-	local top = at.Y - gui.AbsolutePosition.Y
-	return menu.Visible and x >= at.X and x < at.X + size.X and y >= top and y < top + size.Y
+-- The line of the menu at a point.
+local function chosen(x: number, y: number): number?
+	local at, size = menu.Position, menu.Size
+	local dx, dy = x - at.X.Offset, y - at.Y.Offset
+	if not menu.Visible or dx < 0 or dy < 0 or dx >= size.X.Offset or dy >= size.Y.Offset then
+		return nil
+	end
+	return math.floor(dy / (size.Y.Offset / #choices)) + 1
 end
 
-local function press(kind: Enum.UserInputType)
+local function press(more: boolean, how: Pointer.Press)
 	local made, person = layout, InventoryClient.person()
 	if made == nil or person == nil then
 		return
 	end
 	local x, y = mouse()
-	if inMenu(x, y) then
+	local line = chosen(x, y)
+	local picked = line and choices[line]
+	closeMenu()
+	if picked then
+		MenuSounds.play("menu/click")
+		send(picked.choice.ask)
 		return
 	end
-	closeMenu()
 	local action = Sheet.at(fixed, x, y)
-	if action and kind == Enum.UserInputType.MouseButton1 then
+	if action and not more then
 		if action.name == "filter" then
 			filter = action.arg
 			draw()
@@ -388,22 +428,26 @@ local function press(kind: Enum.UserInputType)
 	if tile == nil then
 		return
 	end
-	if kind == Enum.UserInputType.MouseButton2 then
+	if more or how == "tap" then
 		openMenu(tile, x, y)
 	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
-		local first = others()[1]
-		local other = first and first.uid
-		send(InventoryMoves.quick(InventoryClient.roots(), person.uid, tile.root, tile.item, other))
+		send(quick(tile))
 	else
 		drag = {
 			root = tile.root,
 			item = tile.item,
 			turned = tile.turned,
-			half = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift),
+			half = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+				or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL1),
 			startX = x,
 			startY = y,
-			moving = false,
+			-- A finger that stayed has it in the hand already.
+			moving = how == "hold",
+			by = Pointer.kind(),
 		}
+		if how == "hold" then
+			draw()
+		end
 	end
 end
 
@@ -460,10 +504,11 @@ function InventoryScreen.open()
 	end
 	open = true
 	gui.Enabled = true
-	UserInputService.MouseIconEnabled = true
+	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
 	filter, dressed = nil, ""
+	pan = math.huge -- on a phone first what you carry and what lies next to it
 	lookedAt = os.clock()
 	lookAround()
 	draw()
@@ -501,28 +546,33 @@ local function build()
 	back.BackgroundTransparency = Style.backFade
 	back.BorderSizePixel = 0
 	back.Parent = gui
-	mirror = Mirror.new(gui)
+	page = Instance.new("Frame")
+	page.BackgroundTransparency = 1
+	page.Size = UDim2.fromScale(1, 1)
+	page.ZIndex = 2
+	page.Parent = gui
+	mirror = Mirror.new(page)
 	for _, name in { "worn", "carried", "other" } :: { InventoryLayout.Column } do
-		local frame = box(gui, 0, 0, 0, 0, Style.back)
+		local frame = box(page, 0, 0, 0, 0, Style.back)
 		frame.BackgroundTransparency = 1
 		frame.ClipsDescendants = true
 		frame.ZIndex = 2
 		parts[name] = { frame = frame, view = SheetView.new(frame) }
 	end
-	local front = box(gui, 0, 0, 0, 0, Style.back)
+	local front = box(page, 0, 0, 0, 0, Style.back)
 	front.Size = UDim2.fromScale(1, 1)
 	front.BackgroundTransparency = 1
 	front.ZIndex = 3
 	fixedView = SheetView.new(front)
-	hover = box(gui, 0, 0, 0, 0, Style.good)
+	hover = box(page, 0, 0, 0, 0, Style.good)
 	hover.BackgroundTransparency = 0.6
 	hover.ZIndex = 4
 	hover.Visible = false
-	ghost = box(gui, 0, 0, 0, 0, Style.accent)
+	ghost = box(page, 0, 0, 0, 0, Style.accent)
 	ghost.BackgroundTransparency = 0.5
 	ghost.ZIndex = 5
 	ghost.Visible = false
-	menu = box(gui, 0, 0, 0, 0, Style.panel)
+	menu = box(page, 0, 0, 0, 0, Style.panel)
 	menu.Visible = false
 	menu.ZIndex = 6
 	notice = Instance.new("TextLabel")
@@ -560,16 +610,37 @@ function InventoryScreen.start()
 		end
 	end)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+	Pointer.onPressed(function(more, how)
+		if open then
+			press(more, how)
+		end
+	end)
+	Pointer.onReleased(function()
+		if open then
+			release()
+		end
+	end)
+	Pointer.onTurned(function()
+		local made = layout
+		if drag then
+			drag.turned = not drag.turned
+		elseif open and made then
+			local tile = InventoryLayout.tileAt(made, mouse())
+			send(tile and quick(tile))
+		end
+	end)
+	Pointer.onBack(InventoryScreen.close)
+	Pointer.onMoved(function(by)
+		if open and layout then
+			pan += by.X
+			draw()
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input)
 		if not open then
 			return
 		end
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.MouseButton2
-		then
-			press(input.UserInputType)
-		elseif input.KeyCode == Enum.KeyCode.R and drag then
+		if input.KeyCode == Enum.KeyCode.R and drag then
 			drag.turned = not drag.turned
 		elseif layout then
 			local key = QUICK[input.KeyCode]
@@ -579,27 +650,24 @@ function InventoryScreen.start()
 			end
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if open and input.UserInputType == Enum.UserInputType.MouseButton1 then
-			release()
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input)
+	Pointer.onScrolled(function(pixels)
 		local made = layout
-		if not open or made == nil or input.UserInputType ~= Enum.UserInputType.MouseWheel then
-			return
+		if not open or made == nil then
+			return false
 		end
 		local x = mouse()
 		for name, column in made.columns do
 			if x >= column.x and x < column.x + column.w then
 				local most = math.max(0, made.content[name] - column.h)
-				scroll[name] = math.clamp(scroll[name] - input.Position.Z * SCROLL_STEP, 0, most)
+				scroll[name] = math.clamp(scroll[name] + pixels, 0, most)
 				closeMenu()
 				draw()
+				return true
 			end
 		end
+		return false
 	end)
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		if not open then
 			return
 		end
@@ -608,7 +676,17 @@ function InventoryScreen.start()
 			lookedAt = os.clock()
 			lookAround()
 		end
+		if drag and drag.by ~= Pointer.kind() then
+			stopDrag() -- the mouse was let go of for something else
+			draw()
+		end
 		local d = drag
+		if #choices > 0 then
+			local line = chosen(mouse())
+			for i, row in choices do
+				row.label.BackgroundColor3 = colour(if i == line then Style.cell else Style.panel)
+			end
+		end
 		local _, now = Sheet.at(fixed, mouse())
 		if now ~= over then
 			over = now
@@ -621,6 +699,13 @@ function InventoryScreen.start()
 				draw()
 			end
 			if d.moving then
+				local size = gui.AbsoluteSize
+				local pull = Zoom.pull(Pointer.at().X, size.X)
+				local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
+				if to ~= pan then
+					pan = to
+					draw()
+				end
 				showDrag(d)
 			end
 		end
