@@ -59,6 +59,18 @@ local function sawHall(new: New)
 	b:deck(1, 11.4, 91.6, 1, 129, 40.4)
 	b:flight(1, 0, 11, 88.8, 44.7, 5, "north")
 	b:deck(1, 11, 86, 23, 91.6, 30.4)
+	-- A catwalk from the store's roof to the high south windows, over the log yard.
+	b:deck(1, 11.4, 123.4, 40.4, 129.2, 89.2)
+	b:deck(1, 11.4, 71, 83.4, 123.4, 89.2)
+	for _, x in { 74, 90, 106, 122 } do
+		b.s:box(
+			"steel",
+			{ 126, 130, 132 },
+			{ -600 + x - 0.3, 0.5, -587 + 0.6 },
+			{ -600 + x + 0.3, 11.5, -587 + 1.2 }
+		)
+	end
+	b.s:mark("EnemySpawn", -600 + 77, 11.9, -670 + 86.4, { Zone = ZONE, Danger = 0.5, Kind = "lookout" })
 	b:put(1, "desk", 112, 10, 0, "shelf")
 	b:put(1, "filing_cabinet", 95, 18, 90, "shelf")
 	b:put(1, "safe", 126, 34, -90, "safe")
