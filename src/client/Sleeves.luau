@@ -1,11 +1,12 @@
 --!strict
 -- The player's own arms in front of the camera: the plain R15 arm blocks with
 -- the meshes of the uniform they wear on them, gloves too. Where each mesh goes
--- is worked out in Shared/View/Sleeve; the models are the soldier's own, in
--- ReplicatedStorage.Assets.Wear.<uniform id>.
+-- is worked out in Shared/View/Sleeve; the models are the soldier's own, on the
+-- shelf Wear.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Models = require("./Models")
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Sleeve = require(ReplicatedStorage.Shared.View.Sleeve)
@@ -88,10 +89,18 @@ local function dress(me: Hidden, character: Model?, worn: string)
 			part.Color = if real and real:IsA("BasePart") then real.Color else BARE
 		end
 	end
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local wear = assets and assets:FindFirstChild("Wear")
-	local source = wear and wear:FindFirstChild(me.uniform)
-	-- Without the model the arms stay plain; Wear says which one is missing.
+	if me.uniform == "" then
+		return
+	end
+	local names = { `Wear/{me.uniform}` }
+	if not Models.here(names) then
+		Models.with(names, function()
+			me.worn = nil -- dress again
+		end)
+		return
+	end
+	local source = Models.find("Wear", me.uniform)
+	-- Without the model the arms stay plain.
 	for _, mesh in if source then source:GetDescendants() else {} do
 		if mesh:IsA("MeshPart") then
 			local part = mesh:Clone()

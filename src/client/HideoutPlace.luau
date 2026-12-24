@@ -13,6 +13,7 @@ local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutRange = require("./HideoutRange")
 local HideoutShow = require("./HideoutShow")
 local Input = require("./Input")
+local Models = require("./Models")
 local Mover = require("./Mover")
 local Place = require(ReplicatedStorage.Shared.Hideout.Place)
 local Pointer = require("./Pointer")
@@ -78,6 +79,8 @@ type Built = { look: string, part: Place.Part, layers: Layers }
 
 local root: Folder? = nil
 local built: { [string]: Built } = {} -- "shell" and every room
+local coming: { [string]: { look: string, names: { string } } } = {} -- rooms that wait for models
+local changed = false -- since the lamps were last counted
 local solids: { Walk.Solid } = {}
 local levels: { [string]: number } = {} -- of every station
 local lit: boolean? = nil
@@ -95,18 +98,35 @@ local yaw, pitch = Walk.START.turn, 0
 local stepped = 0
 local feet = Place.floor(x, z) -- follows the floor, so stairs are smooth
 
-local function build(name: string, look: string, make: () -> { Place.Part }): boolean
+local function build(name: string, look: string, make: () -> { Place.Part })
 	local old = built[name]
 	if old and old.look == look then
-		return false
+		return
 	end
+	local wait = coming[name]
+	if wait and wait.look == look and not Models.here(wait.names) then
+		return
+	end
+	local parts = make()
+	local sketches = {}
+	for _, part in parts do
+		for _, sketch in part :: { [string]: any } do
+			table.insert(sketches, sketch)
+		end
+	end
+	local names = Builder.needs(sketches)
+	if not Models.here(names) then
+		coming[name] = { look = look, names = names }
+		Models.with(names, function() end)
+		return
+	end
+	coming[name] = nil
 	if old then
 		for _, folder in old.layers do
 			folder:Destroy()
 		end
 	end
 	local layers: Layers = {}
-	local parts = make()
 	for i, part in parts do
 		for layer, sketch in part :: { [string]: any } do
 			local folder = Builder.build(`{name}_{layer}`, sketch)
@@ -115,7 +135,7 @@ local function build(name: string, look: string, make: () -> { Place.Part }): bo
 		end
 	end
 	built[name] = { look = look, part = parts[1], layers = layers }
-	return true
+	changed = true
 end
 
 -- Builds what changed since the last time.
@@ -131,7 +151,7 @@ local function refresh(state: Hideout.State)
 		levels[room.id] = Hideout.level(state, room.id)
 	end
 	local stage = Place.stage(levels)
-	local changed = build("shell", tostring(stage), function()
+	build("shell", tostring(stage), function()
 		return { Place.shell(stage) }
 	end)
 	for _, room in Hideout.list do
@@ -143,21 +163,18 @@ local function refresh(state: Hideout.State)
 				look ..= ` {worn[i]}`
 			end
 		end
-		if
-			build(room.id, look, function()
-				local parts = { Place.room(room.id, level, worn) }
-				if work then
-					table.insert(parts, Place.site(room.id))
-				end
-				return parts
-			end)
-		then
-			changed = true
-		end
+		build(room.id, look, function()
+			local parts = { Place.room(room.id, level, worn) }
+			if work then
+				table.insert(parts, Place.site(room.id))
+			end
+			return parts
+		end)
 	end
-	if not changed then
+	if not changed or next(coming) then
 		return
 	end
+	changed = false
 	local parts = { built.shell.part }
 	for _, room in Hideout.list do
 		table.insert(parts, built[room.id].part)

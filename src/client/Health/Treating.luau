@@ -51,7 +51,10 @@ end
 
 function Treating.start()
 	RunService:BindToRenderStep("Treating", Enum.RenderPriority.Camera.Value + 2, function()
-		if hand then
+		if hand and next(hand.shape.pieces) == nil then
+			hand.shape = hand.view:shape() -- its model came late
+		end
+		if hand and next(hand.shape.pieces) then
 			hand.view:use(UsePose.solve(hand.use, os.clock() - hand.since, hand.takes, hand.shape))
 		end
 	end)

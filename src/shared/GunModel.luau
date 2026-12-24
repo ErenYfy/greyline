@@ -1,10 +1,9 @@
 --!strict
--- A gun made of its real Blender parts, ready to be posed. Models live in
--- ReplicatedStorage.Assets.Guns.<id>, laid out in the gun's own space, and in
--- Assets.GunParts.<id> for parts, around the point where they mount.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
+-- A gun made of its real Blender parts, ready to be posed. Models are on the
+-- shelf Guns, laid out in the gun's own space, and on GunParts, around the
+-- point where they mount. On a client they have to be here (client/Models).
 local Items = require("./Items")
+local Models = require("./Models")
 local Pieces = require("./Gunsmith/Pieces")
 
 export type GunModel = {
@@ -23,16 +22,14 @@ GunModel.__index = GunModel
 local AWAY = CFrame.new(0, -5000, 0)
 
 function GunModel.exists(id: string): boolean
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local guns = assets and assets:FindFirstChild("Guns")
-	return guns ~= nil and guns:FindFirstChild(id) ~= nil
+	return Models.find("Guns", id) ~= nil
 end
 
 -- Returns nil if the model isn't in the game. There are no stand-ins on purpose:
 -- a missing gun should be obvious, not a grey block.
 function GunModel.new(id: string, magazinePivot: Vector3, item: Items.Item?): GunModel?
 	if not GunModel.exists(id) then
-		warn(`[Guns] no model for {id} in ReplicatedStorage.Assets.Guns`)
+		warn(`[Guns] no model for {id} on the shelf Guns`)
 		return nil
 	end
 	local root = Instance.new("Model")
@@ -44,7 +41,7 @@ function GunModel.new(id: string, magazinePivot: Vector3, item: Items.Item?): Gu
 		names = {},
 		magazinePivot = CFrame.new(magazinePivot),
 	}, GunModel)
-	for _, piece in Pieces.of((ReplicatedStorage :: any).Assets, id, item) do
+	for _, piece in Pieces.of(Models.find, id, item) do
 		local part = piece.part:Clone()
 		part.Anchored = true
 		part.CanCollide = false
