@@ -39,7 +39,7 @@ return {
 			assert(gun.rig.pivots.Magazine, "no magazine pivot")
 			assert(Holds[gun.hold], `no hold {gun.hold}`)
 			assert(Reloads[gun.reload], `no reload {gun.reload}`)
-			assert(Sounds[gun.sounds], `no sounds {gun.sounds}`)
+			assert(Sounds.list[gun.sounds], `no sounds {gun.sounds}`)
 			assert(gun.rig.points.Muzzle.Z < gun.rig.points.PistolGrip.Z, "the muzzle points backwards")
 			assert(gun.rig.points.FrontPost.Z < gun.rig.points.RearAperture.Z, "the sights are swapped")
 		end)
