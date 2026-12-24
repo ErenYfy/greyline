@@ -340,6 +340,7 @@ local list: { Types.Part } = {
 		name = "VK polymer",
 		short = "VK polymer",
 		codes = { "VKHG" },
+		made = true,
 	},
 	{
 		id = "hg_vk_wood",
@@ -348,6 +349,7 @@ local list: { Types.Part } = {
 		name = "VK wood",
 		short = "VK wood",
 		codes = { "VKHG" },
+		made = true,
 	},
 	{
 		id = "hg_vk_quad",
