@@ -20,7 +20,12 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 local MenuSounds = {}
 
 local GAP = 0.06 -- seconds, so sorting a whole bag isn't a rattle
+local loudness = 1 -- how loud the player wants menus
 local last: { [string]: number } = {}
+
+function MenuSounds.setVolume(volume: number)
+	loudness = volume
+end
 
 -- `name` is a file, like "menu/raid". RaidSounds uses this too.
 function MenuSounds.play(name: string, volume: number?)
@@ -32,7 +37,7 @@ function MenuSounds.play(name: string, volume: number?)
 	last[name] = now
 	local sound = Instance.new("Sound")
 	sound.SoundId = takes[math.random(#takes)]
-	sound.Volume = volume or 0.5
+	sound.Volume = (volume or 0.5) * loudness
 	sound.PlaybackSpeed = 0.98 + math.random() * 0.04
 	sound.PlayOnRemove = true
 	sound.Parent = SoundService

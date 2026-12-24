@@ -1,7 +1,10 @@
 --!strict
 -- Key bindings in one place. Held actions are read every frame, pressed ones
 -- call back once. Keys typed into a text box or used by a menu are ignored.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local Keys = require(ReplicatedStorage.Shared.Keys)
 
 export type Action =
 	"fire"
@@ -39,36 +42,24 @@ export type Action =
 	| "quick7"
 	| "quick8"
 	| "quick9"
+	| "voice"
+	| "settings"
 
+-- The keyboard and mouse are in Shared/Keys, because players can change them.
 local BINDINGS: { [Action]: { EnumItem } } = {
-	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
-	aim = { Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2 },
-	reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonX },
-	mode = { Enum.KeyCode.B, Enum.KeyCode.DPadLeft },
-	sprint = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 },
-	inventory = { Enum.KeyCode.Tab, Enum.KeyCode.ButtonSelect },
-	interact = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
+	fire = { Enum.KeyCode.ButtonR2 },
+	aim = { Enum.KeyCode.ButtonL2 },
+	reload = { Enum.KeyCode.ButtonX },
+	mode = { Enum.KeyCode.DPadLeft },
+	sprint = { Enum.KeyCode.ButtonL3 },
+	inventory = { Enum.KeyCode.ButtonSelect },
+	interact = { Enum.KeyCode.ButtonY },
+	crouch = { Enum.KeyCode.ButtonB },
+	heal = { Enum.KeyCode.DPadUp },
+	grenade = { Enum.KeyCode.ButtonR1 },
+	nextGrenade = { Enum.KeyCode.DPadRight },
+	melee = { Enum.KeyCode.ButtonR3 },
 	leave = { Enum.KeyCode.Backspace }, -- walking in the hideout
-	crouch = { Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB },
-	prone = { Enum.KeyCode.Z },
-	leanLeft = { Enum.KeyCode.Q },
-	leanRight = { Enum.KeyCode.E },
-	aside = { Enum.KeyCode.LeftAlt },
-	point = { Enum.UserInputType.MouseButton3 },
-	callHelp = { Enum.KeyCode.Y },
-	callCome = { Enum.KeyCode.U },
-	check = { Enum.KeyCode.X },
-	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
-	raid = { Enum.KeyCode.O },
-	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },
-	nextGrenade = { Enum.KeyCode.T, Enum.KeyCode.DPadRight },
-	melee = { Enum.KeyCode.V, Enum.KeyCode.ButtonR3 },
-	primary = { Enum.KeyCode.One },
-	secondary = { Enum.KeyCode.Two },
-	holster = { Enum.KeyCode.Three },
-	lamps = { Enum.KeyCode.L },
-	nightVision = { Enum.KeyCode.N },
-	visor = { Enum.KeyCode.J },
 	nextGun = { Enum.KeyCode.DPadDown },
 	quick4 = { Enum.KeyCode.Four },
 	quick5 = { Enum.KeyCode.Five },
@@ -83,24 +74,51 @@ local Input = {}
 local held: { [Action]: boolean } = {}
 local pressed: { [Action]: { () -> () } } = {}
 
-local menuOpen = false
+local menu: Action? = nil -- the one key that still works while a menu is open
+local custom: Keys.Custom = {}
+local actions = Keys.all(custom)
+local grabber: ((key: string) -> boolean)? = nil
 
 -- While a menu is open only the key that closes it still works.
-function Input.setMenu(open: boolean)
-	menuOpen = open
+function Input.setMenu(open: boolean, closes: Action?)
+	menu = if open then closes or "inventory" else nil
 	table.clear(held)
 end
 
 function Input.inMenu(): boolean
-	return menuOpen
+	return menu ~= nil
+end
+
+function Input.setKeys(new: Keys.Custom)
+	custom, actions = new, Keys.all(new)
+	table.clear(held)
+end
+
+-- "[F]  Open" with the key this player has it on.
+function Input.show(text: string): string
+	return Keys.show(custom, text)
+end
+
+-- Every key goes to `listener` first, by its name. When it returns true nothing
+-- else happens. There is only one at a time; nil lets go.
+function Input.grab(listener: ((key: string) -> boolean)?)
+	grabber = listener
+end
+
+local function keyOf(input: InputObject): string
+	return if input.UserInputType == Enum.UserInputType.Keyboard
+		then input.KeyCode.Name
+		else input.UserInputType.Name
 end
 
 local function actionOf(input: InputObject): Action?
-	for action, keys in BINDINGS do
-		for _, key in keys do
-			if (input.KeyCode :: EnumItem) == key or (input.UserInputType :: EnumItem) == key then
-				return action
-			end
+	local action = actions[keyOf(input)]
+	if action then
+		return action :: Action
+	end
+	for other, buttons in BINDINGS do
+		if table.find(buttons, input.KeyCode :: EnumItem) then
+			return other
 		end
 	end
 	return nil
@@ -117,8 +135,12 @@ end
 
 function Input.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
+		local grab = grabber
+		if grab and UserInputService:GetFocusedTextBox() == nil and grab(keyOf(input)) then
+			return
+		end
 		local action = actionOf(input)
-		if action == nil or processed or (menuOpen and action ~= "inventory") then
+		if action == nil or processed or (menu and action ~= menu) then
 			return
 		end
 		held[action] = true

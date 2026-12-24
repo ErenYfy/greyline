@@ -25,6 +25,7 @@ Ears.group = group
 local deaf, length = 0, 1 -- how bad it was, and how many seconds it lasts
 local left = 0
 local ringing: Sound? = nil
+local base = 1 -- how loud the player wants the world
 local hearing = 1 -- more with a headset on
 
 -- How a sound at `position` comes through what's on the ears.
@@ -55,6 +56,11 @@ function Ears.deafen(strength: number, seconds: number)
 	end
 end
 
+function Ears.setVolume(volume: number)
+	base = volume
+	group.Volume = base -- a bang that is still ringing sets it again right away
+end
+
 function Ears.heal()
 	left = 0
 end
@@ -69,7 +75,7 @@ function Ears.start()
 		end
 		left = math.max(0, left - dt)
 		local now = deaf * (left / length)
-		group.Volume = 1 - 0.85 * now
+		group.Volume = base * (1 - 0.85 * now)
 		muffler.HighGain, muffler.MidGain = -60 * now, -22 * now
 		if ringing then
 			ringing.Volume = 0.5 * now

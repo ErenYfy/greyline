@@ -11,6 +11,7 @@ local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
 local InsuranceScreen = require("./InsuranceScreen")
+local IntroScreen = require("./IntroScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
@@ -20,6 +21,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local SettingsScreen = require("./SettingsScreen")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
@@ -47,8 +49,10 @@ local PAGES: { [string]: Page } = {
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
+	intro = IntroScreen,
 	market = MarketScreen,
 	quests = QuestScreen,
+	settings = SettingsScreen,
 	traders = TraderScreen,
 	uniform = UniformScreen,
 } :: any
@@ -100,6 +104,7 @@ local function go(to: string)
 end
 
 function LobbyScreen.start()
+	InventoryScreen.pages(go)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Lobby"
 	gui.IgnoreGuiInset = true
@@ -153,6 +158,9 @@ function LobbyScreen.start()
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
 			leave()
+		end
+		if page == nil and not leaving and view and IntroScreen.wanted() then
+			page = "intro"
 		end
 		if page and page ~= "hideout" then
 			HideoutPlace.hide() -- before the page sets its own camera

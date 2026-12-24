@@ -22,7 +22,6 @@ folder.Name = "Map"
 
 local function ground()
 	local terrain = workspace.Terrain
-	terrain.Decoration = false -- our own grass grows on the client
 	local kinds: { [string]: Enum.Material } = {}
 	for name, surface in Surfaces do
 		if surface.terrain then

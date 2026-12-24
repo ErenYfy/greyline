@@ -2,6 +2,7 @@
 -- Draws sheets (Shared/Menu/Sheet) and keeps the instances between draws.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Input = require("./Input")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -142,7 +143,8 @@ local function write(row: Row, element: Sheet.Element, parent: Instance)
 	label.Position = UDim2.fromOffset(element.x + inset, element.y + inset / 2)
 	label.Size = UDim2.fromOffset(element.w - inset * 2, element.h - inset)
 	label.RichText = element.spaced == true
-	label.Text = if element.spaced then apart(element.text, size) else element.text
+	local text = Input.show(element.text)
+	label.Text = if element.spaced then apart(text, size) else text
 	label.TextSize = size
 	label.FontFace = if element.bold then BOLD else NORMAL
 	label.TextColor3 = colour(element.colour or Style.text, 0)

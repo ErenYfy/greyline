@@ -5,8 +5,11 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
+local CalloutLayout = harness.shared("Menu/CalloutLayout")
+local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
 local HudLayout = harness.shared("Raid/HudLayout")
+local Intro = harness.shared("Intro")
 local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
 local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
@@ -14,6 +17,8 @@ local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Settings = harness.shared("Settings")
+local SettingsLayout = harness.shared("Menu/SettingsLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
 local Vector3 = harness.Vector3
 
@@ -332,3 +337,25 @@ hideout("hideout-walk", "walk", { walking = true, near = "workbench" })
 for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end
+
+save("intro", Intro.solve(width, height), "#000")
+local settings =
+	Settings.clean({ mouse = 0.7, world = 0.8, hints = 4, keys = { interact = "X", check = "F" } })
+save(
+	"settings",
+	SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = settings,
+		waiting = "melee",
+		marks = 61500,
+	}),
+	"#000"
+)
+save(
+	"settings-raid",
+	SettingsLayout.solve({ width = width, height = height, settings = settings, raid = true }),
+	"#000"
+)
+save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
+save("callouts", CalloutLayout.solve(1, height), GAME)

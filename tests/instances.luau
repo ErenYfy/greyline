@@ -9,6 +9,8 @@ local CLASSES: { [string]: { string } } = {
 	Part = { "BasePart" },
 	SpawnLocation = { "BasePart" },
 	Motor6D = {},
+	AnimationConstraint = { "Constraint" },
+	BallSocketConstraint = { "Constraint" },
 	Model = {},
 	PointLight = { "Light" },
 	SpotLight = { "Light" },
@@ -277,6 +279,27 @@ function instances.character(parent: any, at: any?): any
 	end
 	humanoid.Health = 100
 	humanoid.RootPart = character:FindFirstChild("HumanoidRootPart")
+	return character
+end
+
+-- The same, put together the way Roblox does it now: no Motor6Ds, but
+-- constraints between attachments, which have no C0 to set.
+function instances.fresh(parent: any, at: any?): any
+	local character = instances.character(parent, at)
+	for _, motor in character:GetDescendants() do
+		if motor:IsA("Motor6D") then
+			local ends = {}
+			for i, part in { motor.Part0, motor.Part1 } do
+				ends[i] = instances.new("Attachment", `{motor.Name}RigAttachment`, part)
+				ends[i].CFrame = if i == 1 then motor.C0 else motor.C1
+			end
+			for class, name in { AnimationConstraint = motor.Name, BallSocketConstraint = "Limits" } do
+				local joint = instances.new(class, name, motor.Part1)
+				joint.Attachment0, joint.Attachment1 = ends[1], ends[2]
+			end
+			motor:Destroy()
+		end
+	end
 	return character
 end
 
