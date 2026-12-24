@@ -23,6 +23,7 @@ local list: { Types.Def } = {
 		price = 26000,
 		stack = 1,
 		slots = {},
+		special = true,
 	},
 	{
 		id = "marks",
