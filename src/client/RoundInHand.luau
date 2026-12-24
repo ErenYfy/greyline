@@ -1,6 +1,6 @@
 --!strict
 -- The round or the clip in the fingers while a gun is loaded one at a time.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Models = require("./Models")
 
 local RoundInHand = {}
 
@@ -24,13 +24,18 @@ end
 local function make(id: string)
 	clear()
 	shown = id
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local items, clips =
-		assets and assets:FindFirstChild("Items"), assets and assets:FindFirstChild("GunParts")
-	local round = items and items:FindFirstChild(id)
-	local source = round or (clips and clips:FindFirstChild(id))
+	local shelf = Models.shelf(id)
+	local names = { `{shelf}/{id}` }
+	if not Models.here(names) then
+		Models.with(names, function()
+			if shown == id then
+				shown = nil -- made again on the next frame
+			end
+		end)
+		return
+	end
+	local source = Models.find(shelf, id)
 	if source == nil then
-		warn(`[Guns] no model for {id} in ReplicatedStorage.Assets.Items or GunParts`)
 		return
 	end
 	local model = Instance.new("Model")
@@ -44,7 +49,7 @@ local function make(id: string)
 			part.CanQuery = false
 			part.CanTouch = false
 			table.insert(parts, part)
-			table.insert(rest, if round then LYING * part.CFrame else part.CFrame)
+			table.insert(rest, if shelf == "Items" then LYING * part.CFrame else part.CFrame)
 		end
 	end
 	model.Parent = workspace.CurrentCamera

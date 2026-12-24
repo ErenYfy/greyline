@@ -1,10 +1,12 @@
 --!strict
 -- Which models make up a gun with its parts, and where each one goes.
 local Build = require("./Build")
+local Data = require("./Data/Guns")
 local Guns = require("../Guns")
 local ItemTypes = require("../Items/Types")
 
 export type Piece = { part: BasePart, name: string, rest: CFrame }
+type Find = (shelf: string, id: string) -> Instance? -- Models.find
 
 local Pieces = {}
 
@@ -23,23 +25,41 @@ local function basePart(root: Instance, visit: (part: BasePart) -> ())
 end
 
 -- A model, or its light version when that is wanted and there is one.
-local function find(assets: Instance, shelf: string, id: string, light: boolean?): Instance?
-	local lite = if light then assets:FindFirstChild(`{shelf}Lite`) else nil
-	local full = assets:FindFirstChild(shelf)
-	return lite and lite:FindFirstChild(id) or full and full:FindFirstChild(id)
+local function pick(find: Find, shelf: string, id: string, light: boolean?): Instance?
+	return (if light then find(`{shelf}Lite`, id) else nil) or find(shelf, id)
+end
+
+-- The models it takes, as "shelf/id".
+function Pieces.needs(id: string, item: ItemTypes.Item?, light: boolean?): { string }
+	local tail = if light then "Lite" else ""
+	local names = { `Guns{tail}/{id}` }
+	for _, fitted in if item then Build.layout(item).parts else {} do
+		table.insert(names, `GunParts{tail}/{fitted.id}`)
+	end
+	return names
+end
+
+-- Some parts are pieces of the gun they come with: which gun, and which meshes.
+function Pieces.builtIn(part: string): (string?, { string })
+	for id, gun in Data do
+		if gun.art[part] then
+			return id, gun.art[part]
+		end
+	end
+	return nil, {}
 end
 
 -- Every piece of the gun with the parts that are on the item, in the gun's own
 -- space. Pieces of the magazine are called "Magazine". The parts returned are
 -- the originals: clone them. `light` is for guns that nobody looks at up close,
 -- in other hands and on the ground.
-function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?, light: boolean?): { Piece }
+function Pieces.of(find: Find, id: string, item: ItemTypes.Item?, light: boolean?): { Piece }
 	local layout = if item then Build.layout(item) else nil
 	local pieces: { Piece } = {}
 	local gun = Guns.get(id)
 	local ownMagazine = true
 	for _, fitted in if layout then layout.parts else {} do
-		local model = find(assets, "GunParts", fitted.id, light)
+		local model = pick(find, "GunParts", fitted.id, light)
 		if model then
 			local name = fitted.id
 			if fitted.kind == "magazine" then
@@ -63,10 +83,10 @@ function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?, light: b
 				table.insert(pieces, { part = part, name = name, rest = rest })
 			end)
 		elseif fitted.kind ~= "magazine" then
-			warn(`[Guns] no model for {fitted.id} in ReplicatedStorage.Assets.GunParts`)
+			warn(`[Guns] no model for {fitted.id} on the shelf GunParts`)
 		end
 	end
-	local source = find(assets, "Guns", id, light)
+	local source = pick(find, "Guns", id, light)
 	if source == nil then
 		return {}
 	end

@@ -195,6 +195,11 @@ local function death(): { reason: string, shown: number }?
 		and { reason = if how then how.reason else "", shown = math.clamp((os.clock() - at) / DYING, 0, 1) }
 end
 
+-- Whether the raid still waits for others to arrive.
+function RaidHud.waiting(): boolean
+	return state.phase == "waiting"
+end
+
 function RaidHud.start()
 	local gui = Own.screen("Raid", 20) -- the result covers an open inventory
 	local view = SheetView.new(gui)

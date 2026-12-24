@@ -27,7 +27,7 @@ local function start(): any
 	end
 	-- A prop for every name: one part that glows, one that burns.
 	local props = {}
-	props.FindFirstChild = function(_, id: string)
+	props.FindFirstChild = function(_, id: string): any
 		local model = instances.new("Model", id)
 		model.Clone = function()
 			for _, name in { "glow", "flame", "paint" } do
@@ -44,21 +44,7 @@ local function start(): any
 		end
 		return model
 	end
-	local assets = {
-		FindFirstChild = function(_, kind: string)
-			return if kind == "Props" then props else nil
-		end,
-	}
-	local storage = setmetatable({}, {
-		__index = function(_, name)
-			if name == "FindFirstChild" then
-				return function()
-					return assets
-				end
-			end
-			return { path = "" }
-		end,
-	})
+	world.here = true -- whether the models have come
 	local function path(at: string): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
@@ -70,11 +56,7 @@ local function start(): any
 	local services: { [string]: any } = {
 		Lighting = world.lighting,
 		MaterialService = { FindFirstChild = function() end },
-		ReplicatedStorage = setmetatable({}, {
-			__index = function(_, name)
-				return if name == "Shared" then shared else (storage :: any)[name]
-			end,
-		}),
+		ReplicatedStorage = { Shared = shared },
 		UserInputService = {
 			GetGamepadState = function()
 				return {}
@@ -99,6 +81,12 @@ local function start(): any
 				return false
 			end,
 			putDown = function() end,
+		},
+		["./Models"] = {
+			here = function()
+				return world.here
+			end,
+			with = function() end,
 		},
 		["./Mover"] = {},
 		["./Pointer"] = {
@@ -137,6 +125,12 @@ local function start(): any
 					return assert(stubs[what], what)
 				elseif what.path == "Map/Builder" then
 					return load("src/shared/Map/Builder.luau")
+				elseif what.path == "Models" then
+					return {
+						find = function(shelf: string, id: string): any
+							return if shelf == "Props" then props:FindFirstChild(id) else nil
+						end,
+					}
 				end
 				return harness.shared(what.path)
 			end,
@@ -160,6 +154,22 @@ local function on(light: any): boolean
 end
 
 return {
+	["nothing is built before its models have come, then all of it"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.power = { on = true, left = 100, at = 0 }
+		local function parts(): number
+			return count(world, "Part", function()
+				return true
+			end)
+		end
+		world.here = false
+		world.place.frame(0.02, state, "walk", nil, true)
+		assert(parts() == 0, "a room without its models")
+		world.here = true
+		world.place.frame(0.02, state, "walk", nil, true)
+		assert(parts() > 50 and count(world, "PointLight", on) > 0)
+	end,
 	["the lamps go out without power, the fires stay, and the light outside comes back"] = function()
 		local world = start()
 		local state = Hideout.new()
