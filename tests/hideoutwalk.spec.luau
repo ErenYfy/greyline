@@ -1,0 +1,270 @@
+--!strict
+-- Runs the hideout's own client file (client/HideoutPlace) on pretend services:
+-- it builds the place, puts out the lamps and walks where the keys say.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local harness = require("./harness")
+local instances = require("./instances")
+
+local Hideout = harness.shared("Hideout")
+local Place = harness.shared("Hideout/Place")
+
+local Enum, V, CFrame = roblox.Enum, harness.Vector3, harness.CFrame
+
+local function start(): any
+	local world: any = { keys = {}, mouse = roblox.Vector2.new(0, 0), held = {}, steps = 0 }
+	world.workspace = instances.new("Workspace")
+	world.camera = instances.new("Camera")
+	world.camera.CFrame, world.camera.FieldOfView = CFrame.new(), 70
+	world.camera.WorldToViewportPoint = function(_, at: any)
+		return at
+	end
+	world.workspace.CurrentCamera = world.camera
+	world.lighting = instances.new("Lighting")
+	for name, value in { Ambient = roblox.Color3.new(1, 0, 0), Brightness = 2, ClockTime = 14 } :: any do
+		world.lighting[name] = value
+	end
+	-- A prop for every name: one part that glows, one that burns.
+	local props = {}
+	props.FindFirstChild = function(_, id: string)
+		local model = instances.new("Model", id)
+		model.Clone = function()
+			for _, name in { "glow", "flame", "paint" } do
+				local part = instances.new("Part", name, model)
+				part.Material = if name == "paint" then Enum.Material.Plastic else Enum.Material.Neon
+				part.Color = roblox.Color3.new(1, 1, 1)
+				part.CFrame = CFrame.new()
+				part.Size = V.new(1, 1, 1)
+				part.Transparency = 0
+			end
+			model.ScaleTo = function() end
+			model.PivotTo = function() end
+			return model
+		end
+		return model
+	end
+	local assets = {
+		FindFirstChild = function(_, kind: string)
+			return if kind == "Props" then props else nil
+		end,
+	}
+	local storage = setmetatable({}, {
+		__index = function(_, name)
+			if name == "FindFirstChild" then
+				return function()
+					return assets
+				end
+			end
+			return { path = "" }
+		end,
+	})
+	local function path(at: string): any
+		return setmetatable({ path = at }, {
+			__index = function(_, name)
+				return path(if at == "" then name else `{at}/{name}`)
+			end,
+		})
+	end
+	local shared = path("")
+	local services: { [string]: any } = {
+		Lighting = world.lighting,
+		MaterialService = { FindFirstChild = function() end },
+		ReplicatedStorage = setmetatable({}, {
+			__index = function(_, name)
+				return if name == "Shared" then shared else (storage :: any)[name]
+			end,
+		}),
+		UserInputService = {
+			GetGamepadState = function()
+				return {}
+			end,
+			GetMouseDelta = function()
+				return world.mouse
+			end,
+			IsKeyDown = function(_, key: any)
+				return world.keys[key.Name] == true
+			end,
+		},
+	}
+	local load: (file: string) -> any
+	local stubs: { [string]: any } = {
+		["./Input"] = {
+			held = function(name: string)
+				return world.held[name] == true
+			end,
+		},
+		["./HideoutRange"] = {
+			holding = function()
+				return false
+			end,
+			putDown = function() end,
+		},
+		["./Mover"] = {},
+		["./Pointer"] = {
+			pan = function()
+				return roblox.Vector2.new(100, 0)
+			end,
+		},
+		["./Speed"] = {
+			now = function()
+				return { shadows = 2 }
+			end,
+		},
+		["./Sfx"] = {
+			at = function()
+				world.steps += 1
+			end,
+		},
+	}
+	function load(file: string): any
+		local environment = setmetatable({
+			game = {
+				GetService = function(_, name: string)
+					return assert(services[name], name)
+				end,
+			},
+			workspace = world.workspace,
+			Instance = { new = instances.new },
+			CFrame = CFrame,
+			Vector3 = V,
+			Vector2 = roblox.Vector2,
+			Color3 = roblox.Color3,
+			Enum = Enum,
+			warn = function() end,
+			require = function(what: any)
+				if type(what) == "string" then
+					return assert(stubs[what], what)
+				elseif what.path == "Map/Builder" then
+					return load("src/shared/Map/Builder.luau")
+				end
+				return harness.shared(what.path)
+			end,
+		}, { __index = getfenv() })
+		return luau.load(fs.readFile(file), { debugName = file, environment = environment :: any })()
+	end
+	world.place = load("src/client/HideoutPlace.luau")
+	return world
+end
+
+local function count(world: any, class: string, test: (any) -> boolean): number
+	local found = 0
+	for _, thing in world.workspace:GetDescendants() do
+		found += if thing.ClassName == class and test(thing) then 1 else 0
+	end
+	return found
+end
+
+local function on(light: any): boolean
+	return light.Enabled ~= false
+end
+
+return {
+	["the lamps go out without power, the fires stay, and the light outside comes back"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.rooms = { generator = 2, water = 1, workbench = 2 }
+		state.power = { on = true, left = 100, at = 0 }
+		local function lights(): number
+			return count(world, "PointLight", on) + count(world, "SpotLight", on)
+		end
+		world.place.frame(0.02, state, "walk", nil, true)
+		local all = lights()
+		assert(all > 15, `{all} lights`)
+		local function throws(light: any): boolean
+			return light.Shadows
+		end
+		assert(
+			count(world, "PointLight", throws) + count(world, "SpotLight", throws) == 2,
+			"only the nearest"
+		)
+		state.power.on = false
+		world.place.frame(0.02, state, "walk", nil, true)
+		assert(lights() > 2 and lights() < all / 2, `{lights()} of {all} still burn`)
+		local neon = count(world, "Part", function(part)
+			return part.Name == "glow" and part.Material == Enum.Material.Neon
+		end)
+		assert(neon == 0, "something glows")
+		assert(count(world, "Part", function(part)
+			return part.Name == "flame" and part.Material == Enum.Material.Neon
+		end) > 0)
+		local running = 0
+		for _, thing in world.workspace:GetDescendants() do
+			if thing:HasTag("Hum") then
+				running += if thing:GetAttribute("On") then 1 else 0
+			end
+		end
+		assert(running == 1, `{running} machines run, not only the stove`)
+		world.place.hide()
+		assert(world.lighting.Brightness == 2 and world.lighting.ClockTime == 14)
+		assert(world.lighting.Ambient == roblox.Color3.new(1, 0, 0))
+		assert(#world.workspace:GetChildren() == 0)
+	end,
+	["from above the ceiling is off, in a room it is on"] = function()
+		local world = start()
+		local state = Hideout.new()
+		local function ceiling(): boolean
+			return count(world, "Folder", function(folder)
+				return string.find(folder.Name, "_lid", 1, true) ~= nil
+			end) > 0
+		end
+		world.place.frame(0.02, state, "above", nil, false)
+		assert(not ceiling() and world.camera.CFrame.Position.Y > 50)
+		for _ = 1, 60 do
+			world.place.frame(0.02, state, "room", "medical", false)
+		end
+		assert(ceiling() and world.camera.CFrame.Position.Y < 12)
+		harness.near(world.camera.CFrame.Position.Z, -11.6, 0.01)
+		assert(world.camera.CFrame.LookVector.Z < -0.8, "not into the room")
+		for _, spot in Place.spots do
+			assert(world.place.spots()[spot.id].x)
+		end
+	end,
+	["keys walk you down the hall and into a room, and a new level is built round you"] = function()
+		local world = start()
+		local state = Hideout.new()
+		local function go(seconds: number)
+			for _ = 1, seconds * 50 do
+				world.place.frame(0.02, state, "walk", nil, true)
+			end
+		end
+		go(1)
+		local from = world.camera.CFrame.Position
+		assert(world.camera.CFrame.LookVector.X > 0.99, "not down the hall")
+		world.keys.W = true
+		go(1)
+		local to = world.camera.CFrame.Position
+		harness.near(to.X - from.X, 9, 0.5, "a second of walking")
+		assert(world.steps > 0)
+		world.held.sprint = true
+		go(1)
+		harness.near(world.camera.CFrame.Position.X - to.X, 15, 0.5, "a second of running")
+		world.held.sprint = false
+		-- Back or on to the stairs, up them, and into the workshop.
+		world.keys.W = false
+		local low = world.camera.CFrame.Position.Y
+		local x = world.camera.CFrame.Position.X
+		world.keys[if x < -22 then "W" else "S"] = true
+		go(math.abs(x + 22) / 9)
+		world.keys = { A = true }
+		go(1.3)
+		harness.near(world.camera.CFrame.Position.Y - low, Place.spot("workbench").y, 0.3, "up the stairs")
+		world.keys = { W = true }
+		go(1)
+		world.keys = { A = true }
+		go(0.5)
+		assert(world.place.near() == "workbench", tostring(world.place.near()))
+		-- Turning right by hand looks right.
+		world.keys = {}
+		world.mouse = roblox.Vector2.new(10, 0)
+		go(0.1)
+		world.mouse = roblox.Vector2.new(0, 0)
+		assert(world.camera.CFrame.LookVector.Z > 0.05, "turned the wrong way")
+		local before = #world.workspace:GetDescendants()
+		state.rooms = { workbench = 3, stash = 4 }
+		state.work = { water = 5 }
+		go(0.1)
+		assert(#world.workspace:GetDescendants() ~= before)
+		assert(world.place.near() == "workbench" or world.camera.CFrame.Position.X < -40)
+	end,
+}

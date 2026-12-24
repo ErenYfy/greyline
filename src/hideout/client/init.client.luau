@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage.Client
 
+require(Client.Speed).start()
 require(Client.Input).start()
 require(Client.Pointer).start()
 require(Client.Settings).start()
@@ -21,3 +22,4 @@ require(Client.LobbyScreen).start()
 require(Client.Wear).start()
 require(Client.MenuSounds).start()
 require(Client.Hums).start()
+require(Client.Echo).start()
