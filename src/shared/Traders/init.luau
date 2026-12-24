@@ -224,8 +224,9 @@ function Traders.value(item: Item): number
 		return 0
 	end
 	local total = def.price * (item.count or 1) * (WORN_OUT + (1 - WORN_OUT) * Traders.condition(item))
-	for _, id in item.rounds or {} do
-		local round = Items.get(id)
+	local rounds = item.rounds or {}
+	for i = 1, #rounds - Inventory.freeRounds(item) do
+		local round = Items.get(rounds[i])
 		total += if round then round.price else 0
 	end
 	local round = if item.chamber then Items.get(item.chamber) else nil

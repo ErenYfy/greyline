@@ -67,6 +67,8 @@ local function asks(def: Extracts.Def): string
 		return `{itemName(def.key)} needed`
 	elseif def.pay then
 		return `{Sheet.number(def.pay)} Marks`
+	elseif def.together then
+		return "Whole squad"
 	elseif def.call then
 		return `{itemName(def.call.item)} needed`
 	end
@@ -213,6 +215,8 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 			return `[F]  Pay the guard {amount} Marks`, Style.text
 		end
 		return `The guard wants {amount} Marks. You don't have that on you`, BAD
+	elseif status == "squad" then
+		return "Only with a squad mate, and everyone still alive has to be here", BAD
 	elseif status == "call" then
 		local name = itemName((def.call :: any).item)
 		if view.has then

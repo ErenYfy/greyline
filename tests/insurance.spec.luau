@@ -278,7 +278,7 @@ return {
 					names[e.action.name] = true
 				end
 			end
-			assert(names.insure and names.collect and names.back)
+			assert(names.insure and names.collect and names.go)
 		end
 	end,
 }
