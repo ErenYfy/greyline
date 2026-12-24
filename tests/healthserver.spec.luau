@@ -150,7 +150,7 @@ return {
 		carry(inventory, player, "bandage")
 		world.ask(player, "HealthUse", "test_bandage")
 		assert(player.Character:GetAttribute("HandsBusy") == "health")
-		world.pass(2.5)
+		world.pass(1.5)
 		assert(body(world, player).parts.leftArm.light)
 		world.pass(1)
 		assert(not body(world, player).parts.leftArm.light)
