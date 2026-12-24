@@ -47,6 +47,7 @@ end
 
 for _, def in Items.list do
 	if string.sub(def.id, 1, 1) == "@" or builtIn[def.id] then
+		used[`GunParts/{def.id}`] = true -- for when it lies around on its own
 		continue -- people, bodies and boxes on the map have no model either
 	elseif def.gun then
 		want("Guns", def.id)

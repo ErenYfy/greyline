@@ -154,6 +154,40 @@ return {
 		world.pass(12)
 		assert(shots() > 0, "nobody minded")
 	end,
+	["nobody jumps over a railing and down a floor, but takes the stairs"] = function()
+		local world = start({})
+		boot(world)
+		local up, down = Vector3.new(0, 18, 0), Vector3.new(10, 0, 0)
+		local stairs = {
+			Vector3.new(30, 18, 0),
+			Vector3.new(36, 13, 0),
+			Vector3.new(42, 8, 0),
+			Vector3.new(48, 3, 0),
+			down,
+		}
+		local asked = 0
+		world.path = function(_, _, agent)
+			asked += 1
+			return if agent.AgentCanJump then { down } else stairs
+		end
+		local Walker = world.load("Ai/Walker")
+		local sent: any = nil
+		local humanoid = {
+			MoveTo = function(_, to: any)
+				sent = to
+			end,
+		}
+		local walker = Walker.new(humanoid :: any, { Position = up } :: any)
+		Walker.step(walker, down, 0)
+		assert(asked == 2 and sent == stairs[1], "took the short way down")
+		-- With no other way it stays where it is.
+		world.path = function()
+			return { down }
+		end
+		walker = Walker.new(humanoid :: any, { Position = up } :: any)
+		Walker.step(walker, down, 0)
+		assert(walker.stuck, "jumped off")
+	end,
 	["a dead enemy leaves its things and stops thinking"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)
@@ -212,8 +246,11 @@ return {
 		world.pass(4)
 		assert(model:GetAttribute("Doing") ~= "dodge" and world.load("Health").alive(model))
 		local head = model:FindFirstChild("Head").Position
-		grenades.throw(player.Character, "grenade_flash", head + Vector3.new(6, 0, 0), Vector3.zero)
-		grenades.throw(player.Character, "grenade_flash", head - Vector3.new(6, 0, 0), Vector3.zero)
+		-- On every side, because nobody knows where it is looking by then.
+		for _, side in { Vector3.new(1, 0, 0), Vector3.new(0, 0, 1) } do
+			grenades.throw(player.Character, "grenade_flash", head + side * 6, Vector3.zero)
+			grenades.throw(player.Character, "grenade_flash", head - side * 6, Vector3.zero)
+		end
 		world.pass(2.2)
 		assert(model:GetAttribute("Doing") == "blind", model:GetAttribute("Doing"))
 	end,

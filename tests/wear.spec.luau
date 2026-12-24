@@ -283,6 +283,30 @@ return {
 		Wear.follow(enemy, { uid = "e", id = "@person", parts = { helmet = helmet } } :: any)
 		assert(enemy:GetAttribute("VisorDown") == true)
 	end,
+	["a helmet light goes on, off, and out with the helmet"] = function()
+		local world = Server.new()
+		local Wear = world.load("Wear")
+		Wear.start()
+		local character = require("./instances").character(world.workspace)
+		character:FindFirstChildOfClass("Humanoid").Health = 100
+		local player: any = { UserId = 1, Character = character }
+		table.insert(world.players, player)
+		local parts: any = {}
+		Wear.follow(character, { uid = "p", id = "@person", parts = parts } :: any)
+		world.ask(player, "WearSwing", "headLight")
+		assert(character:GetAttribute("HeadLight") == nil, "there is no light")
+		local light = { uid = "l", id = "hp_light_duo" }
+		parts.helmet = { uid = "h", id = "helmet_varrow_hc", parts = { light = light } }
+		world.ask(player, "WearSwing", "headLight")
+		assert(character:GetAttribute("HeadLight") == "hp_light_duo")
+		world.ask(player, "WearSwing", "headLight")
+		assert(character:GetAttribute("HeadLight") == nil)
+		world.pass(1)
+		world.ask(player, "WearSwing", "headLight")
+		parts.helmet = nil
+		world.pass(0.5)
+		assert(character:GetAttribute("HeadLight") == nil)
+	end,
 	["a bad import is noticed"] = function()
 		local model = {}
 		for _, piece in Shapes.get("helmet_varrow_hc").pieces do

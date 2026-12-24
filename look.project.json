@@ -1,10 +1,79 @@
 {
 	"name": "Greyline-FirstLook",
 	"tree": {
-		"$path": "raid.project.json",
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Client": {
+				"$path": "src/client"
+			},
+			"Assets": {
+				"$path": "assets"
+			}
+		},
+		"MaterialService": {
+			"$path": "surfaces"
+		},
+		"ServerScriptService": {
+			"Common": {
+				"$path": "src/server"
+			},
+			"Server": {
+				"$path": "src/raid/server"
+			},
+			"Vendor": {
+				"$path": "vendor"
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"CameraMode": "LockFirstPerson",
+				"CharacterWalkSpeed": 11,
+				"EnableMouseLockOption": false
+			},
+			"StarterCharacterScripts": {
+				"Animate": {
+					"$className": "LocalScript"
+				}
+			},
+			"StarterPlayerScripts": {
+				"Client": {
+					"$path": "src/raid/client"
+				}
+			}
+		},
 		"Workspace": {
 			"$attributes": {
 				"FirstLook": true
+			},
+			"$properties": {
+				"FallenPartsDestroyHeight": -6000,
+				"SignalBehavior": "Immediate",
+				"StreamingEnabled": true,
+				"StreamingTargetRadius": 768,
+				"StreamingMinRadius": 64
+			},
+			"Terrain": {
+				"$properties": {
+					"Decoration": false
+				}
+			}
+		},
+		"Players": {
+			"$properties": {
+				"CharacterAutoLoads": false
+			}
+		},
+		"Lighting": {
+			"$properties": {
+				"LightingStyle": "Realistic",
+				"PrioritizeLightingQuality": false,
+				"Brightness": 2,
+				"EnvironmentDiffuseScale": 1,
+				"EnvironmentSpecularScale": 1,
+				"GlobalShadows": true
 			}
 		}
 	}

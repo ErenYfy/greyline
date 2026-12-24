@@ -32,8 +32,8 @@ local SLOW = 0.5 -- recovery when hungry or thirsty
 Stamina.TIRED = 25 -- below this the arms begin to shake
 
 -- kg. Under LIGHT nothing changes, at FULL you're slowest, above it no sprint.
-Stamina.LIGHT = 24
-Stamina.FULL = 55
+Stamina.LIGHT = 16
+Stamina.FULL = 52
 local SPEED = 0.72
 
 function Stamina.new(): Stamina
