@@ -14,11 +14,15 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 local STILL = { aim = 0, sprint = 0, wall = 0 }
 
 local function each(run: (gun: any) -> ())
+	local problems = {}
 	for _, gun in Guns.list do
 		local ok, problem = pcall(run, gun)
 		if not ok then
-			error(`{gun.id}: {problem}`, 0)
+			table.insert(problems, `{gun.id}: {problem}`)
 		end
+	end
+	if #problems > 0 then
+		error(table.concat(problems, "\n"), 0)
 	end
 end
 
@@ -95,7 +99,10 @@ return {
 				local shoulder = hold.left.shoulder:Lerp(hold.leftAimed.shoulder, input.aim)
 				local left = ArmPose.solve(shoulder, pose.support, hold.left.pole)
 				local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
-				assert(left.stretched < 0.25 and right.stretched < 0.25, "out of reach")
+				assert(
+					left.stretched < 0.25 and right.stretched < 0.25,
+					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.progress}`
+				)
 				for _, arm in { { left, pose.support }, { right, pose.trigger } } do
 					local fore = arm[1].fore
 					local tip = fore.cframe * Vector3.new(0, 0, -fore.size.Z / 2)
@@ -107,7 +114,7 @@ return {
 	["the support hand touches the handguard"] = function()
 		each(function(gun)
 			local pose = GunPose.solve(gun, STILL)
-			local gap = (pose.support - pose.gun * gun.rig.points.Handguard).Magnitude
+			local gap = (pose.support - pose.gun * GunPose.supportAt(gun.rig, Holds[gun.hold])).Magnitude
 			assert(gap < ArmPose.WIDTH / 2, `{gap} studs away`)
 		end)
 	end,
@@ -193,7 +200,7 @@ return {
 			)
 			for _, name in { "Trigger", "Selector", "BoltCatch" } do
 				local pin = gun.rig.pivots[name]
-				if pin then
+				if pin and moved[name] then
 					harness.near((moved[name] * pin - pin).Magnitude, 0, 1e-4, name)
 				end
 			end

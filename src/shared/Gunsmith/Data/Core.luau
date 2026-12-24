@@ -1490,7 +1490,7 @@ local list: { Types.Part } = {
 		short = "Monarch 10",
 		codes = { "MONARCH" },
 		place = Vector3.new(0, 0, 0),
-		points = { Muzzle = Vector3.new(0, 0, -0.9646), FrontPost = Vector3.new(0, 0.0728, -0.9318) },
+		points = { Muzzle = Vector3.new(0, 0, -0.9646), FrontPost = Vector3.new(0, 0.0671, -0.9282) },
 		made = true,
 	},
 	{

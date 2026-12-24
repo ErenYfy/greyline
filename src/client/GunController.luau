@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Effects = require("./Effects")
@@ -121,7 +122,10 @@ function GunController.drop()
 	end
 end
 
-local RACKED = (Reloads.boxMagazine.jam.charge :: { number })[2] -- the stuck round is out
+-- When the stuck round is out.
+local function racked(gun: Guns.Gun): number
+	return (Reloads[gun.reload].jam.charge :: { number })[2]
+end
 
 -- The item in the hands, with its parts.
 local function heldItem(): Items.Item?
@@ -221,10 +225,14 @@ local function shoot(h: Held, camera: Camera, now: number)
 		origin = eye
 	end
 	Net.event("GunFire"):FireServer(origin, direction)
-	Effects.bullet(origin, direction, h.gun.muzzleSpeed, ignore, shots % TRACER_EVERY == 0)
+	-- The round that just left, which the server hasn't taken out yet.
+	local item = heldItem()
+	local round = if item and item.chamber then Items.get(item.chamber) else nil
+	local share = if round and round.ammo then round.ammo.speed else 1
+	Effects.bullet(origin, direction, h.gun.muzzleSpeed * share, ignore, shots % TRACER_EVERY == 0)
 	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
 	Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
-	GunSounds.shot(h.gun.sounds, h.gun.loud or 1)
+	GunSounds.shot(h.gun.sounds, Ballistics.loud(h.gun, share))
 
 	local skill = (player.Character :: Instance):GetAttribute("SkillRecoil") :: number?
 	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), skill)
@@ -378,7 +386,8 @@ function GunController.step(dt: number)
 		world * pose.gun,
 		GunParts.solve(h.gun, {
 			sinceShot = now - lastShot,
-			boltOpen = h.state.boltOpen
+			boltOpen = h.gun.locksOpen
+				and h.state.boltOpen
 				and (
 					reload == nil
 					or not (
@@ -390,7 +399,7 @@ function GunController.step(dt: number)
 			mode = GunState.fireMode(h.gun, h.state),
 			boltCatch = pose.boltCatch,
 			charge = pose.charge,
-			stuck = h.state.wear.jammed and (reload == nil or reload.progress < RACKED),
+			stuck = h.state.wear.jammed and (reload == nil or reload.progress < racked(h.gun)),
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
@@ -467,13 +476,15 @@ function GunController.start()
 		end
 	end)
 	Net.event("GunFire").OnClientEvent
-		:Connect(function(by: Model, id: string, origin: Vector3, direction: Vector3, loud: number?)
-			local gun = Guns.get(id)
-			if gun then
-				Effects.bullet(origin, direction, gun.muzzleSpeed, { by }, true)
-				GunSounds.shotAt(gun.sounds, origin, loud or 1)
+		:Connect(
+			function(by: Model, id: string, origin: Vector3, direction: Vector3, loud: number, speed: number)
+				local gun = Guns.get(id)
+				if gun then
+					Effects.bullet(origin, direction, speed, { by }, true)
+					GunSounds.shotAt(gun.sounds, origin, loud)
+				end
 			end
-		end)
+		)
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		Mover.step(dt, aim, GunController.busy())
 	end)

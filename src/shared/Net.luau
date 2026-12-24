@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match

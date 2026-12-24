@@ -26,12 +26,28 @@ return {
 				carried = carried or def.gun == gun.id
 				local mag = def.magazine
 				if mag and table.find(mag.fits, gun.id) then
-					assert(mag.caliber == gun.caliber, `{def.id}: wrong caliber for {gun.id}`)
-					loaded = loaded or mag.size == gun.magSize
+					-- One for another caliber needs that barrel, and has rounds as well.
+					loaded = loaded or (mag.size == gun.magSize and mag.caliber == gun.caliber)
 				end
 				fed = fed or (def.ammo ~= nil and def.ammo.caliber == gun.caliber)
 			end
 			assert(carried and loaded and fed, `{gun.id}: item {carried}, magazine {loaded}, ammo {fed}`)
+		end
+	end,
+	["every magazine has rounds, and every round a magazine"] = function()
+		local rounds, magazines = {}, {}
+		for _, def in Items.list do
+			if def.ammo then
+				rounds[def.ammo.caliber] = true
+			elseif def.magazine then
+				magazines[def.magazine.caliber] = true
+			end
+		end
+		for caliber in magazines do
+			assert(rounds[caliber], caliber)
+		end
+		for caliber in rounds do
+			assert(magazines[caliber], caliber)
 		end
 	end,
 	["every item points at a real gun"] = function()
