@@ -7,6 +7,7 @@ local Cover = harness.shared("Ai/Cover")
 local Flight = harness.shared("Grenades/Flight")
 local Grenades = harness.shared("Grenades")
 local GunLoad = harness.shared("Inventory/GunLoad")
+local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
 local Kinds = harness.shared("Ai/Kinds")
@@ -314,6 +315,22 @@ return {
 			end
 		end
 		assert(carried.frag and carried.flash and carried.smoke, "somebody should carry each sort")
+	end,
+	["enemies can carry any gun, loaded, and fill it up again"] = function()
+		local made = 0
+		local function uid(): string
+			made += 1
+			return `k{made}`
+		end
+		for _, gun in Guns.list do
+			local kind = table.clone(Kinds.get("drifter"))
+			kind.guns = { gun.id }
+			local person, item = Kit.make(kind, 0.5, arena.random(3), uid)
+			local state = GunLoad.state(gun, person, item, nil)
+			assert(GunState.rounds(state) > 0, `{gun.id} is empty`)
+			Kit.refill(item)
+			assert(GunState.rounds(GunLoad.state(gun, person, item, nil)) >= gun.magSize, gun.id)
+		end
 	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {
