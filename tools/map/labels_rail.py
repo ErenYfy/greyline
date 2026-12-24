@@ -203,6 +203,11 @@ def sheet(folder):
     s.place("solvent", words(340, 90, (188, 60, 46), [("SOLVENT", 0.5, 0.36, 42, WHITE), ("NO OPEN FLAME", 0.5, 0.78, 24, WHITE)]))
     s.place("samples", words(260, 80, BLUE, [("SAMPLES  -20 °C", 0.5, 0.5, 29, WHITE)]))
     s.place("maker", words(260, 80, (40, 42, 44), [("VOLDEN", 0.5, 0.36, 40, STEEL), ("MACHINE WORKS", 0.5, 0.78, 19, STEEL)]))
+    s.place("works_board", words(900, 150, (36, 74, 62), [("KESTNER CHEMICAL WORKS", 0.5, 0.36, 62, WHITE), ("HALVARD PLANT   ALL DELIVERIES REPORT TO THE GATE", 0.5, 0.78, 26, WHITE)]))
+    for id, name in (("process", "PROCESS HALL"), ("laboratory", "LABORATORY"), ("offices", "WORKS OFFICE"), ("workshop", "PRESS SHOP"), ("boilers", "BOILER HOUSE")):
+        s.place(f"name_{id}", words(500, 84, (36, 74, 62), [(name, 0.5, 0.52, 50, WHITE)]))
+    s.place("no_smoking", words(300, 110, (188, 40, 34), [("NO SMOKING", 0.5, 0.36, 42, WHITE), ("NO MATCHES  NO LIGHTERS", 0.5, 0.76, 20, WHITE)]))
+    s.place("hard_hats", words(300, 110, BLUE, [("HELMET AND GOGGLES", 0.5, 0.36, 25, WHITE), ("BEYOND THIS DOOR", 0.5, 0.7, 25, WHITE)]))
     s.im.save(folder / "prints.png")
     (folder / "prints.json").write_text(json.dumps(s.at, indent=1))
     print("prints reach down to", s.y + s.row, "of", s.im.size[1])
