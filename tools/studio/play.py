@@ -44,6 +44,24 @@ KEYS = """_G.WatchKeys = {
 
 return Input
 """
+# What tryFire looks at, so the test can say why no shot comes.
+GUN = """_G.WatchGun = function(): string
+	local h = held
+	if h == nil then
+		return "no gun in the hands"
+	end
+	local who = {}
+	for name in stowing do
+		table.insert(who, name)
+	end
+	return `{h.gun.id} {GunState.fireMode(h.gun, h.state)}, {h.state.mag} left, `
+		.. `blocked {GunState.blocked(h.gun, h.state, os.clock())}, whole {h.whole}, `
+		.. `stowed {math.round(stowed * 100) / 100} by {table.concat(who, "+")}, wall {math.round(wall * 100) / 100}, `
+		.. `checking {math.round(checking * 100) / 100}, sprint {math.round(sprint * 100) / 100}, shots {shots}`
+end
+
+return GunController
+"""
 LOBBY = """	_G.WatchLobby = {
 		go = go,
 		sheet = function()
@@ -71,6 +89,24 @@ def replace(path, old, new):
         file.write(text[: -len(old)] + new)
 
 
+def merge(into, more):
+    for name, value in more.items():
+        if isinstance(value, dict) and isinstance(into.get(name), dict):
+            merge(into[name], value)
+        else:
+            into[name] = value
+    return into
+
+
+def tree_of(folder, name):
+    """The tree of a project, with that of the project it starts from inside it."""
+    with open(f"{folder}/{name}", encoding="utf-8") as file:
+        tree = json.load(file)["tree"]
+    if str(tree.get("$path")).endswith(".project.json"):
+        return merge(tree_of(folder, tree.pop("$path")), tree)
+    return tree
+
+
 def build(place, out, players, seconds, assets):
     copy = os.path.abspath(f"{out}/{place}")
     shutil.rmtree(copy, ignore_errors=True)
@@ -86,16 +122,18 @@ def build(place, out, players, seconds, assets):
     shutil.copy(f"{HERE}/server.luau", f"{copy}/watch/server.server.luau")
     shutil.copy(f"{HERE}/client.luau", f"{copy}/watch/client.client.luau")
     replace(f"{copy}/src/client/Input.luau", "return Input\n", KEYS)
+    replace(f"{copy}/src/client/GunController.luau", "return GunController\n", GUN)
     replace(f"{copy}/src/client/LobbyScreen.luau", "end\n\nreturn LobbyScreen\n", LOBBY)
-    project = {
-        "name": f"Watch-{place}",
-        "tree": {
-            "$path": f"{place}.project.json",
-            "Workspace": {"$attributes": {"WatchPlayers": players, "WatchSeconds": seconds, "WatchRaid": place != "hideout"}},
-            "ServerScriptService": {"Watch": {"$path": "watch/server.server.luau"}},
-            "StarterPlayer": {"StarterPlayerScripts": {"Watch": {"$path": "watch/client.client.luau"}}},
+    # Into the game's own tree: next to a "$path" to its project Rojo would make a
+    # second StarterPlayer and Workspace, without the settings of the first.
+    test = {
+        "Workspace": {
+            "$attributes": {"WatchPlayers": players, "WatchSeconds": seconds, "WatchRaid": place != "hideout"}
         },
+        "ServerScriptService": {"Watch": {"$path": "watch/server.server.luau"}},
+        "StarterPlayer": {"StarterPlayerScripts": {"Watch": {"$path": "watch/client.client.luau"}}},
     }
+    project = {"name": f"Watch-{place}", "tree": merge(tree_of(copy, f"{place}.project.json"), test)}
     with open(f"{copy}/watch.project.json", "w", encoding="utf-8") as file:
         json.dump(project, file)
     built = f"{os.path.abspath(out)}/Watch-{place}.rbxl"
@@ -146,17 +184,20 @@ def play(built, seconds):
 
 def tell(lines):
     """Prints what scripts said and what the engine calls an error, each once."""
-    said, kind = [], None
+    said, kind, bare = [], None, 0
     for line in lines:
         if re.match(r"(\d{4}-\d\d-\d\dT|\[FLog::)", line):
             found = re.search(r"\[FLog::(Creator\w+|Error)\] ?(.*)", line)
             kind = found and found.group(1).removeprefix("Creator")
-            if found and "Redundant Flag ID" not in line:
+            if found and "[Wear]" in line and line.endswith("has no texture"):
+                bare, kind = bare + 1, None
+            elif found and "Redundant Flag ID" not in line:
                 said.append(f"{kind}: {found.group(2)}")
         elif kind and line.strip() and said:
             said[-1] += "\n        " + line  # the rest of a message or a stack
     for text, times in collections.Counter(said).items():
         print(f"{times:5} x {text}")
+    print(f"{bare:5} x [Wear] ... has no texture")
 
 
 def main():

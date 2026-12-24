@@ -75,7 +75,7 @@ local function wait(seconds)
 	task.wait(seconds)
 end
 
-say("is on")
+say(`is on, user {me.UserId}`)
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
@@ -192,7 +192,10 @@ RunService:BindToRenderStep("WatchLook", Enum.RenderPriority.Camera.Value - 1, f
 	local body = me.Character
 	local humanoid = body and body:FindFirstChildOfClass("Humanoid")
 	local from = camera.CFrame.Position
-	if target and target.Parent then
+	local job = me:GetAttribute("WatchDo")
+	if job == "loot" then
+		camera.CFrame = CFrame.lookAt(from, me:GetAttribute("WatchAt"))
+	elseif target and target.Parent then
 		camera.CFrame = CFrame.lookAt(from, target.Position)
 	elseif way.Magnitude > 0 then
 		camera.CFrame = CFrame.lookAt(from, from + way)
@@ -202,10 +205,95 @@ RunService:BindToRenderStep("WatchLook", Enum.RenderPriority.Camera.Value - 1, f
 	end
 end)
 
+-- Opens the crate in front of us, takes the first thing in it and closes it.
+local Client = game:GetService("ReplicatedStorage").Client
+local Input = require(Client.Input)
+local InventoryClient = require(Client.InventoryClient)
+InventoryClient.onRefused(function(name, why)
+	print(`GLWATCH {me.Name} asked for {name}, refused: {why}`)
+end)
+local function closeMenus()
+	for _, key in { "inventory", "settings" } do
+		if Input.inMenu() then
+			press(key)
+			task.wait(0.3)
+		end
+	end
+end
+local function search()
+	closeMenus()
+	local text = require(Client.Interact).text()
+	press("interact")
+	task.wait(6)
+	local found, taken = "nothing", nil
+	for uid, root in InventoryClient.roots() do
+		if root.id == "@crate" then
+			local first = root.grids and root.grids[1] and root.grids[1][1]
+			found = `a crate with {root.grids and root.grids[1] and #root.grids[1]} things`
+			if first and first.item then
+				taken = first.item.id
+				InventoryClient.ask("pick", uid, first.item.uid)
+			end
+		end
+	end
+	task.wait(1)
+	print(`GLWATCH {me.Name} searches: it said {text}, opened {found}, menu {Input.inMenu()}, takes {taken}`)
+	if Input.inMenu() then
+		press("inventory")
+	end
+end
+me:GetAttributeChangedSignal("WatchAt"):Connect(function()
+	if me:GetAttribute("WatchDo") ~= "loot" then
+		return
+	end
+	task.wait(3)
+	local ok, problem = pcall(search)
+	if not ok then
+		warn(`GLWATCH search: {problem}`)
+	end
+	me:SetAttribute("WatchDo", nil)
+end)
+me.CharacterAdded:Connect(function()
+	me:SetAttribute("WatchDo", nil)
+end)
+-- Gets the gun ready like a player would.
+local GunController = require(Client.GunController)
+local GunState = require(game:GetService("ReplicatedStorage").Shared.Guns.GunState)
+local function ready()
+	closeMenus()
+	local gun, state = GunController.current()
+	if gun == nil then
+		press("primary")
+	else
+		local why = GunState.blocked(gun, state, os.clock())
+		if why == "safe" then
+			press("mode")
+		elseif why == "empty" or why == "jam" then
+			press("reload")
+		end
+	end
+end
+-- After being sent to a fight, nothing but fighting for a while.
+local fightsTill = 0
+me:GetAttributeChangedSignal("WatchAt"):Connect(function()
+	if me:GetAttribute("WatchDo") == "fight" then
+		fightsTill = os.clock() + 14
+	end
+end)
+local function still()
+	local job = me:GetAttribute("WatchDo")
+	return job == "loot" or job == "exit"
+end
+
 local shots = 0
 task.spawn(function()
 	while true do
 		local away
+		if still() then
+			target, way = nil, Vector3.zero
+			task.wait(0.4)
+			continue
+		end
 		target, away = nearest()
 		local root = me.Character and me.Character.PrimaryPart
 		if target and root then
@@ -215,8 +303,20 @@ task.spawn(function()
 			way = CFrame.Angles(0, math.random() * 6.28, 0).LookVector
 		end
 		if target and away < 150 then
+			if os.clock() < fightsTill then
+				local ok, problem = pcall(ready)
+				if not ok then
+					warn(`GLWATCH gun: {problem}`)
+				end
+			end
 			press("fire")
-			task.wait(0.4)
+			task.wait(0.2)
+			if shots % 4 == 0 then
+				print(
+					`GLWATCH {me.Name} trigger held {Input.held("fire")}, menu {Input.inMenu()}: {_G.WatchGun()}`
+				)
+			end
+			task.wait(0.2)
 			hold("fire", false)
 			shots += 1
 			if shots % 12 == 0 then
@@ -227,11 +327,11 @@ task.spawn(function()
 	end
 end)
 
-local humanoid = nil
 for round = 1, 20 do
-	local body = me.Character
-	humanoid = body and body:FindFirstChildOfClass("Humanoid")
 	for _, key in KEYS do
+		while still() or os.clock() < fightsTill do
+			task.wait(0.5)
+		end
 		local name = if type(key) == "table" then key[1] else key
 		local ok, problem = pcall(press, name)
 		if not ok then
@@ -241,5 +341,5 @@ for round = 1, 20 do
 		hold(name, false)
 		wait(0.4)
 	end
-	say(`round {round}, {shots} bursts, health {humanoid and humanoid.Health}`)
+	say(`round {round}, {shots} bursts`)
 end

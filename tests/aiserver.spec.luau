@@ -155,7 +155,7 @@ return {
 		assert(shots() > 0, "nobody minded")
 	end,
 	["nobody jumps over a railing and down a floor, but takes the stairs"] = function()
-		local world = start()
+		local world = start({})
 		boot(world)
 		local up, down = Vector3.new(0, 18, 0), Vector3.new(10, 0, 0)
 		local stairs = {
