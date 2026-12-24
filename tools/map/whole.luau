@@ -194,16 +194,13 @@ local function groups(title: string, bad: (id: number) -> boolean, least: number
 		if #queue >= least then
 			local i = g.square[id] - 1
 			local x, z = i % g.w + g.x0, i // g.w + g.z0
-			table.insert(
-				found,
-				{
-					n = #queue,
-					text = `{title}: {#queue} squares from {x}, {math.floor(g.high[id] * 10) / 10}, {z} ({zoneOf(
-						x,
-						z
-					)})`,
-				}
-			)
+			table.insert(found, {
+				n = #queue,
+				text = `{title}: {#queue} squares from {x}, {math.floor(g.high[id] * 10) / 10}, {z} ({zoneOf(
+					x,
+					z
+				)})`,
+			})
 		end
 	end
 	table.sort(found, function(a, b)
