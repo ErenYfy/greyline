@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local Director = require("@self/Director")
 local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
+local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
+local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
@@ -23,6 +25,7 @@ local FAR = 480 -- studs from every player: nobody can see it closely
 local RAYS = 220 -- per frame, for all of them together
 local STEPS = 0.5
 local BULLET = 1500 -- studs a passing shot is followed
+local DEAFENS = 45 -- studs at which a flash still rings in the ears
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
 
 local folder: Folder
@@ -45,12 +48,11 @@ local function prey(): { Enemy.Prey }
 	return list
 end
 
--- A noise at `position` that carries `loudness` studs in the open. `by` is the
--- character that made it, if any. Senses.LOUDNESS has the usual values.
-function Ai.hear(position: Vector3, loudness: number, by: Model?)
-	local maker = by and byModel[by]
+-- `who` is known by the noise: where it comes from is where they are.
+local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?)
+	local now = os.clock()
 	for _, e in alive do
-		if e == maker or (maker and maker.squad == e.squad) then
+		if e == maker or (maker and maker.squad == e.squad) or now < e.deafTill then
 			continue
 		end
 		local ear = e.head.Position
@@ -64,9 +66,44 @@ function Ai.hear(position: Vector3, loudness: number, by: Model?)
 			local angle = Enemy.random() * 2 * math.pi
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
-			local who = if maker then nil else by
 			Mind.hear(e.mind, Enemy.world(e), who, guess, strength, e.root.Position)
 		end
+	end
+end
+
+-- A noise at `position` that carries `loudness` studs in the open. `by` is the
+-- character that made it, if any. Senses.LOUDNESS has the usual values.
+function Ai.hear(position: Vector3, loudness: number, by: Model?)
+	local maker = if by then byModel[by] else nil
+	noise(position, loudness, maker, if maker then nil else by)
+end
+
+-- Everyone hears it, some are blinded. Nobody knows who threw it.
+local function onBang(kind: string, position: Vector3, by: Model?)
+	local maker = if by then byModel[by] else nil
+	noise(position, (Senses.LOUDNESS :: { [string]: number })[kind], maker, nil)
+	if kind == "frag" then
+		for _, e in alive do
+			Mind.bang(e.mind)
+		end
+	end
+	if kind ~= "flash" then
+		return
+	end
+	local now = os.clock()
+	for _, e in alive do
+		local eye = e.head.Position
+		if not Eyes.sees(eye, position + Vector3.new(0, 0.4, 0)) then
+			continue
+		end
+		-- Friends of whoever threw it knew it was coming.
+		local ready = if maker and maker.squad == e.squad then 0.25 else 1
+		Enemy.dazzle(
+			e,
+			Flash.exposure(eye, e.gunner.direction, position) * ready,
+			Flash.deafness((eye - position).Magnitude, DEAFENS) * ready,
+			now
+		)
 	end
 end
 
@@ -93,6 +130,11 @@ local function onDeath(model: Model)
 	byModel[model] = nil
 	table.remove(alive, table.find(alive, e))
 	Enemy.finish(e)
+	local held = e.throwing
+	if held then
+		-- The pin is out already.
+		Grenades.throw(model, held.kind.id, e.root.Position, Vector3.zero)
+	end
 	local function at(): Vector3
 		return e.root.Position
 	end
@@ -153,6 +195,7 @@ function Ai.start()
 		end
 	end)
 	Health.onDeath(onDeath)
+	Grenades.onBang(onBang)
 
 	task.spawn(function()
 		while true do
