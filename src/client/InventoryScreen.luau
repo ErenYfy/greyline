@@ -53,6 +53,7 @@ local open = false
 
 local WHY: { [string]: string } = {
 	space = "No room there",
+	clash = "Something you wear is in the way",
 	slot = "Doesn't go there",
 	inside = "A bag can't go inside itself",
 	armor = "Doesn't fit over the armor you're wearing",
