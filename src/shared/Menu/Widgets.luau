@@ -172,6 +172,57 @@ function Widgets.panel(sheet: Sheet.Sheet, x: number, y: number, w: number, h: n
 	tick(sheet, x, y, s)
 end
 
+export type Row = {
+	text: string,
+	note: string?, -- on the right
+	colour: Style.Colour?, -- of the note
+	quiet: boolean?, -- nothing to do here now
+	chosen: boolean?,
+	action: Action?,
+}
+
+-- One line of a list you can pick from.
+function Widgets.row(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, row: Row)
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		fill = if row.quiet and not row.chosen then Style.panel else Style.cell,
+		low = if row.quiet and not row.chosen then Style.back else Style.cellLow,
+		fade = 0.12,
+		line = if row.chosen then Style.accent else Style.line,
+		action = row.action,
+	})
+	if row.chosen then
+		tick(sheet, x, y, s)
+	end
+	local inset = px(16, s)
+	local noteW = if row.note then px(#row.note * 8.5 + 10, s) else 0
+	add(sheet, {
+		x = x + inset,
+		y = y,
+		w = w - inset * 2 - noteW,
+		h = h,
+		text = row.text,
+		size = 16 * s,
+		bold = row.chosen,
+		colour = if row.quiet then Style.dim else Style.text,
+	})
+	if row.note then
+		add(sheet, {
+			x = x + w - inset - noteW,
+			y = y,
+			w = noteW,
+			h = h,
+			text = row.note,
+			size = 13 * s,
+			colour = row.colour or Style.dim,
+			align = "right",
+		})
+	end
+end
+
 export type Slot = {
 	label: string, -- what goes here
 	picture: string?, -- the item in it

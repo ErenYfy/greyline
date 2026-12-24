@@ -24,6 +24,7 @@ local Walker = {}
 
 local SAME = 2.5 -- studs: this close to the old goal is the same goal
 local REACHED = 2.2
+local EXACT = 1.3 -- on stairs, where cutting a corner ends at the wall between the flights
 local CHECK = 1.2 -- seconds
 local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
 local AT_ONCE = 4 -- paths worked out at the same time
@@ -127,7 +128,9 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 		return -- there
 	end
 	Doors.push(w.root.Position, point.Position - w.root.Position)
-	if flat(w.root.Position, point.Position) <= REACHED then
+	local after = w.points[w.index + 1]
+	local stairs = after ~= nil and math.abs(after.Position.Y - point.Position.Y) > 0.8
+	if flat(w.root.Position, point.Position) <= (if stairs then EXACT else REACHED) then
 		w.index += 1
 		w.checkAt, w.checkFrom = now + CHECK, w.root.Position
 		send(w, now)

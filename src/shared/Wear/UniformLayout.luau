@@ -7,12 +7,18 @@ local Widgets = require("../Menu/Widgets")
 
 local UniformLayout = {}
 
-local GAP, BETWEEN = 8, 14 -- pixels between tiles, and between groups
+local GAP, BETWEEN = 8, 14 -- between tiles, and between groups, at scale 1
 local HEADING = 31 -- what Widgets.heading takes at scale 1
 
-function UniformLayout.solve(picked: string, width: number, height: number): Sheet.Sheet
-	local sheet, frame = Page.new(width, height, "UNIFORM", {})
-	local s = math.clamp(math.min(width / 1920, height / 1080), 0.75, 1.5)
+function UniformLayout.solve(
+	picked: string,
+	width: number,
+	height: number,
+	money: number?,
+	notes: { [string]: string }?
+): Sheet.Sheet
+	local sheet, frame = Page.start(width, height)
+	local s = frame.s
 	local groups: { { name: string, list: { Uniforms.Uniform } } } = {}
 	local most = 0
 	for _, uniform in Uniforms.list do
@@ -25,15 +31,16 @@ function UniformLayout.solve(picked: string, width: number, height: number): She
 		most = math.max(most, #last.list)
 	end
 	-- As big as fits, and never wider than a person is.
-	local room = (frame.bottom - frame.y) / #groups - HEADING * s - BETWEEN
-	local w = math.floor((frame.w - GAP * (most - 1)) / most)
+	local room = (frame.bottom - frame.y) / #groups - (HEADING + BETWEEN) * s
+	local gap = frame.px(GAP)
+	local w = math.floor((frame.w - gap * (most - 1)) / most)
 	local h = math.floor(math.min(room, w * 1.5))
 	local y = frame.y
 	for _, group in groups do
 		y = Widgets.heading(sheet, frame.x, y, frame.w, s, string.upper(group.name))
 		for i, uniform in group.list do
 			local mine = uniform.id == picked
-			Widgets.tile(sheet, frame.x + (i - 1) * (w + GAP), y, w, h, s, {
+			Widgets.tile(sheet, frame.x + (i - 1) * (w + gap), y, w, h, s, {
 				picture = uniform.id,
 				sort = "worn",
 				name = uniform.name,
@@ -42,8 +49,9 @@ function UniformLayout.solve(picked: string, width: number, height: number): She
 				action = if mine then nil else { name = "pick", arg = uniform.id },
 			})
 		end
-		y += h + BETWEEN
+		y += h + frame.px(BETWEEN)
 	end
+	Page.finish(sheet, width, height, { page = "uniform", marks = money, notes = notes })
 	return sheet
 end
 

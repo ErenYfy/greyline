@@ -344,10 +344,7 @@ return {
 					"accept",
 					"decline",
 					"invite",
-					"stash",
-					"quests",
-					"insurance",
-					"uniform",
+					"go",
 				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)

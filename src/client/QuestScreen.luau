@@ -14,7 +14,7 @@ local QuestScreen = {}
 local tab: QuestLayout.Tab = "quartermaster"
 local chosen: string? = nil
 
-function QuestScreen.solve(width: number, height: number): Sheet.Sheet
+function QuestScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet
 	return QuestLayout.solve({
 		width = width,
 		height = height,
@@ -23,6 +23,7 @@ function QuestScreen.solve(width: number, height: number): Sheet.Sheet
 		stash = InventoryClient.stash(),
 		tab = tab,
 		chosen = chosen,
+		notes = notes,
 		news = ProgressClient.news(),
 	})
 end

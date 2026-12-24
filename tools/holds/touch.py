@@ -33,7 +33,9 @@ gear = export.gear
 STEP = 0.05  # studs between the points a model is measured by
 HAND = {"first person": 0.35, "soldier": 0.45}  # length of the arm's end that is the hand
 FLOATS = 0.04  # a gap this wide can be seen
-EDGE = 0.5  # further from the middle, it leans on the edge instead of being held
+# Further from the middle, it leans on the edge instead of being held. The soldier's
+# hand is a big block with the gun lying on top, or it would hide the gun.
+EDGE = {"first person": 0.5, "soldier": 0.85}
 HIDDEN = 0.6  # share of an item inside the arm that makes it hard to see
 
 
@@ -134,9 +136,10 @@ def check(args):
 def faults(row):
     if row["gap"] > FLOATS:
         return "floats"
-    if row["middle"] > EDGE:
+    if row["middle"] > EDGE[row["view"]]:
         return "edge"
-    if row["inside"] > HIDDEN:
+    # A handle or a ring is small enough to go into the fist.
+    if row["inside"] > HIDDEN and row["on"] in (None, "Magazine"):
         return "hidden"
     return None
 
