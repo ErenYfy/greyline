@@ -1,0 +1,557 @@
+--!strict
+-- A raid full of pretend players who do everything a player can, at random and
+-- partly as cheaters, on the real server. It keeps count of every item, so
+-- anything lost or doubled shows up at once.
+local arena = require("./arena")
+local field = require("./field")
+local harness = require("./harness")
+local GunLoad = harness.shared("Inventory/GunLoad")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local LootRoll = harness.shared("Inventory/LootRoll")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local crowd = {}
+
+local FRAME = 1 / 20
+local ACT = 0.5 -- seconds between what someone does
+local FLAT = Vector3.new(1, 0, 1)
+local EXITS = {
+	rail_tunnel = Vector3.new(230, 5, 0),
+	freight_gate = Vector3.new(-230, 5, 0),
+	south_checkpoint = Vector3.new(0, 5, 230),
+	radio_mast = Vector3.new(0, 5, -230),
+}
+local SLOTS = {
+	"primary",
+	"secondary",
+	"holster",
+	"melee",
+	"helmet",
+	"headset",
+	"eyes",
+	"face",
+	"armor",
+	"rig",
+	"backpack",
+	"armband",
+	"secure",
+	"magazine",
+}
+local REMOTES = {
+	"GunFire",
+	"GunReload",
+	"GunMode",
+	"Stance",
+	"Look",
+	"HealthUse",
+	"HealthCancel",
+	"GrenadePick",
+	"GrenadePull",
+	"GrenadeThrow",
+	"MeleeSwing",
+	"MeleeStrike",
+	"InventoryAsk",
+	"RaidUse",
+	"RaidLeave",
+}
+local ACTIONS = { "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold" }
+
+local function walls(): { any }
+	local list = {}
+	for x = -2, 2 do
+		for z = -2, 2 do
+			if (x + z) % 2 == 0 and x ~= 0 then
+				local at = Vector3.new(x * 70, 0, z * 70)
+				table.insert(
+					list,
+					field.block("Wall", at + Vector3.new(-12, 0, -4), at + Vector3.new(12, 14, 4))
+				)
+			end
+		end
+	end
+	-- A yard in the middle for the enemies.
+	for _, side in { -1, 1 } do
+		local out, long = side * 62, 58
+		table.insert(
+			list,
+			field.block("Wall", Vector3.new(out - 2, 0, -long), Vector3.new(out + 2, 20, long))
+		)
+		table.insert(
+			list,
+			field.block("Wall", Vector3.new(-long, 0, out - 2), Vector3.new(long, 20, out + 2))
+		)
+	end
+	return list
+end
+
+-- Rounds in magazines, chambers and loose stacks, and money.
+local function amount(root: any): number
+	local total = 0
+	Inventory.walk(root, function(item)
+		total += #(item.rounds or {}) + (if item.chamber then 1 else 0)
+		if Items.get(item.id) and Items.get(item.id).ammo then
+			total += Inventory.count(item)
+		end
+		return false
+	end)
+	return total
+end
+
+-- Things that are used up, or melt into another stack.
+local function mayVanish(id: string): boolean
+	local def = Items.get(id)
+	return def == nil
+		or def.stack > 1
+		or def.medical ~= nil
+		or def.food ~= nil
+		or def.grenade ~= nil
+		or def.key ~= nil
+		or id == "field_radio"
+end
+
+function crowd.new(count: number, seed: number, together: any?): any
+	local random = arena.random(seed)
+	local world = field.new(walls(), seed, together)
+	world.frame = FRAME
+	for i = 1, 8 do
+		field.marker(
+			world,
+			"PlayerSpawn",
+			CFrame.Angles(0, i * math.pi / 4, 0):PointToWorldSpace(Vector3.new(0, 0, -330)),
+			{}
+		)
+	end
+	for id, at in EXITS do
+		field.marker(world, "Extract", at, { Id = id })
+	end
+	for _, part in world.workspace:GetChildren() do
+		if part:HasTag("Extract") then
+			part.Size = Vector3.new(30, 14, 30)
+		end
+	end
+	for i, kind in { "drifter", "drifter", "drifter", "foreman" } do
+		local at = Vector3.new(if i % 2 == 0 then 35 else -35, 0, if i > 2 then 35 else -35)
+		field.marker(world, "EnemySpawn", at, { Zone = `z{i}`, Danger = 1, Kind = kind })
+		field.marker(world, "EnemyPatrol", at * 3, { Zone = `z{i}` })
+		field.marker(world, "EnemyPatrol", at, { Zone = `z{i}` })
+	end
+	local n, kinds = 0, {}
+	for kind in LootRoll.places do
+		table.insert(kinds, kind)
+	end
+	table.sort(kinds)
+	for x = -200, 200, 40 do
+		for z = -190, 190, 38 do
+			n += 1
+			local at = Vector3.new(x, 1, z)
+			field.marker(world, "LootPoint", at, { Kind = kinds[n % #kinds + 1] })
+		end
+	end
+
+	local self: any = {
+		world = world,
+		random = random,
+		count = count,
+		players = {},
+		roots = {}, -- open things in the world, by uid
+		known = {}, -- uid to id of everything there was at the last check
+		entered = 0, -- rounds that came in with players and dead enemies
+		out = 0, -- rounds that left with those who got out
+		shots = 0,
+		why = {},
+		tally = {}, -- messages by name
+		done = {}, -- what happened how often
+		mine = {}, -- uids of players' persons
+		cheats = 0.15,
+		anger = 0.25, -- how often they shoot
+	}
+	setmetatable(self, { __index = crowd })
+
+	local server = world.load("InventoryServer")
+	self.server = server
+	local open, close, wear, extract = server.open, server.close, server.wear, server.extract
+	function server.open(item: any, at: any)
+		self.roots[item.uid] = item
+		if item.id == "@person" and not self.mine[item.uid] then
+			self.entered += amount(item)
+			crowd.note(self, "enemy bodies")
+		end
+		return open(item, at)
+	end
+	function server.close(uid: string)
+		self.roots[uid] = nil
+		return close(uid)
+	end
+	function server.wear(player: any, person: any)
+		self.mine[person.uid] = true
+		self.entered += amount(person)
+		crowd.note(self, "lives")
+		return wear(player, person)
+	end
+	function server.extract(player: any)
+		local person = server.person(player)
+		if person then
+			self.out += amount(person)
+			crowd.note(self, "extracted")
+		end
+		return extract(player)
+	end
+	-- Everyone brings more than the start kit, picked from all there is.
+	world.load("Saves").onLoaded(function(_, data)
+		for _, slot in { "rig", "backpack", "secure", "melee", "helmet", "armor" } do
+			local fitting = {}
+			for _, def in Items.list do
+				if table.find(def.slots, slot) then
+					table.insert(fitting, def)
+				end
+			end
+			local def = fitting[math.floor(random() * #fitting) + 1]
+			if def and not (data.person.parts or {})[slot] then
+				local item = Inventory.new(def.id, `{slot}_{random()}`)
+				Inventory.put(data.person, item, { holder = data.person.uid, slot = slot })
+			end
+		end
+		for _ = 1, 12 do
+			local def = Items.list[math.floor(random() * #Items.list) + 1]
+			local item = Inventory.new(def.id, `extra_{random()}`)
+			if def.stack > 1 then
+				item.count = 1 + math.floor(random() * math.min(def.stack, 9000))
+			end
+			Inventory.stow(data.person, item)
+		end
+		for _, id in { "grenade_frag", "key_freight_gate", "field_radio", "marks", "medkit_pocket" } do
+			local item = Inventory.new(id, `extra_{random()}`)
+			item.count = if id == "marks" then 7000 else item.count
+			Inventory.stow(data.person, item)
+		end
+	end)
+	world.load("GunServer").onShot(function(by)
+		if by.Parent and by:GetAttribute("Enemy") == nil then
+			self.shots += 1
+		end
+	end)
+	world.load("Health").onDeath(function(_, death)
+		crowd.note(self, if death.player then `death by {death.cause}` else "enemies killed")
+	end)
+	world.boot({ Range = { build = function() end, hit = function() end } })
+	for _, item in self.roots do
+		self.entered += amount(item)
+	end
+	for id = 1, count do
+		crowd.join(self, id)
+	end
+	return self
+end
+
+function crowd.note(self: any, what: string)
+	self.done[what] = (self.done[what] or 0) + 1
+end
+
+function crowd.join(self: any, id: number)
+	local player = self.world.join(id)
+	player.thinkAt = self.world.now + self.random() * ACT
+	self.players[id] = player
+end
+
+function crowd.quit(self: any, id: number)
+	local player = self.players[id]
+	self.players[id] = nil
+	self.world.quit(player)
+	crowd.note(self, "quit")
+end
+
+local function pick(self: any, list: { any }): any
+	return if #list == 0 then nil else list[math.floor(self.random() * #list) + 1]
+end
+
+local function everything(root: any): { any }
+	local list = {}
+	Inventory.walk(root, function(item)
+		table.insert(list, item)
+		return false
+	end)
+	return list
+end
+
+-- What a cheater or a broken client might send.
+local function junk(self: any, depth: number): any
+	local r = math.floor(self.random() * 22)
+	local values: { any } = {
+		0 / 0,
+		math.huge,
+		-math.huge,
+		-1,
+		0,
+		1,
+		1.5,
+		1e308,
+		2 ^ 53,
+		true,
+		false,
+		"",
+		string.rep("x", 5000),
+		"@person",
+		Vector3.new(0 / 0, 0, 0),
+		Vector3.new(1e30, 1e30, 1e30),
+		Vector3.new(0, 0, -1),
+		CFrame.new(),
+	}
+	if r < #values then
+		return values[r + 1]
+	elseif r == 18 then
+		return nil
+	elseif r == 19 and depth < 2 then
+		return { junk(self, depth + 1), junk(self, depth + 1) }
+	elseif r == 20 and depth < 2 then
+		return {
+			holder = junk(self, 2),
+			slot = junk(self, 2),
+			grid = junk(self, 2),
+			x = junk(self, 2),
+			y = junk(self, 2),
+			turned = junk(self, 2),
+		}
+	end
+	-- Something real, but not theirs.
+	local other = pick(self, self.world.players)
+	local person = other and self.server.person(other)
+	return if person then (pick(self, everything(person)) :: any).uid else nil
+end
+
+local function cheat(self: any, player: any)
+	local name = pick(self, REMOTES)
+	if name == "InventoryAsk" then
+		self.world.ask(
+			player,
+			name,
+			if self.random() < 0.8 then pick(self, ACTIONS) else junk(self, 0),
+			junk(self, 0),
+			junk(self, 0),
+			junk(self, 0),
+			junk(self, 0),
+			junk(self, 0)
+		)
+	else
+		self.world.ask(player, name, junk(self, 0), junk(self, 0), junk(self, 0))
+	end
+end
+
+-- Roots this player can use: their own and what lies next to them.
+local function reachable(self: any, player: any, person: any): { any }
+	local list = { person, person }
+	local at = player.Character.PrimaryPart.Position
+	for _, thing in self.world.workspace:GetDescendants() do
+		if thing:HasTag("Loot") and (thing.Position - at).Magnitude < 9 then
+			local root = self.roots[thing:GetAttribute("Root")]
+			if root then
+				table.insert(list, root)
+			end
+		end
+	end
+	return list
+end
+
+local function shuffle(self: any, player: any, person: any)
+	local world = self.world
+	local roots = reachable(self, player, person)
+	local from, to = pick(self, roots), pick(self, roots)
+	local item, holder = pick(self, everything(from)), pick(self, everything(to))
+	local roll = self.random()
+	local function ask(...: any)
+		world.ask(player, "InventoryAsk", ...)
+	end
+	if from ~= person then
+		ask("look", from.uid)
+	end
+	if roll < 0.35 then
+		local target: any = { holder = holder.uid, slot = pick(self, SLOTS) }
+		if self.random() < 0.6 then
+			target = {
+				holder = holder.uid,
+				grid = 1 + math.floor(self.random() * 4),
+				x = math.floor(self.random() * 5),
+				y = math.floor(self.random() * 5),
+				turned = self.random() < 0.5,
+			}
+		end
+		local count = if self.random() < 0.3 then 1 + math.floor(self.random() * 30) else nil
+		ask("move", from.uid, item.uid, to.uid, target, count)
+	elseif roll < 0.6 and from ~= person then
+		ask("pick", from.uid, item.uid)
+	elseif roll < 0.7 then
+		ask("merge", from.uid, item.uid, to.uid, holder.uid)
+	elseif roll < 0.78 then
+		if item.id ~= "ar556_sentry" then
+			ask("drop", item.uid)
+		end
+	elseif roll < 0.88 then
+		local mags, ammo = {}, {}
+		for _, inner in everything(from) do
+			local def = Items.get(inner.id)
+			if def and def.magazine then
+				table.insert(mags, inner)
+			elseif def and def.ammo then
+				table.insert(ammo, inner)
+			end
+		end
+		if #mags > 0 and #ammo > 0 then
+			ask("load", from.uid, pick(self, mags).uid, pick(self, ammo).uid, 1 + self.random() * 30)
+		end
+	elseif roll < 0.94 then
+		ask("unload", item.uid)
+	else
+		ask("hold", pick(self, SLOTS))
+	end
+end
+
+local function goal(self: any, player: any): any
+	if self.random() < 0.35 then
+		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
+	end
+	return Vector3.new((self.random() - 0.5) * 400, 3, (self.random() - 0.5) * 400)
+end
+
+local function act(self: any, player: any)
+	local world = self.world
+	if self.random() < self.cheats then
+		cheat(self, player)
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local person = self.server.person(player)
+	if humanoid == nil or humanoid.Health <= 0 or person == nil then
+		world.ask(player, "RaidLeave")
+		return
+	end
+	local here = character.PrimaryPart.Position
+	-- Stays in the way out once there.
+	local stay = false
+	for _, exit in EXITS do
+		stay = stay or ((exit - here) * FLAT).Magnitude < 12
+	end
+	if stay then
+		world.ask(player, "RaidUse")
+	end
+	if not stay and (humanoid.goal == nil or ((humanoid.goal - here) * FLAT).Magnitude < 3) then
+		humanoid.goal = goal(self, player)
+	end
+	humanoid.WalkSpeed = 16 * (character:GetAttribute("HurtSpeed") or 1)
+
+	local roll = self.random()
+	if roll < 0.35 then
+		shuffle(self, player, person)
+	elseif roll < 0.6 then
+		if self.random() > self.anger * 4 then
+			return
+		end
+		-- Shoots at whoever is close.
+		local head = character:FindFirstChild("Head").Position
+		local best, distance = nil, 130
+		for _, other in field.characters(world) do
+			local root = other.PrimaryPart
+			local away = (root.Position - here).Magnitude
+			if
+				other ~= character
+				and other:FindFirstChildOfClass("Humanoid").Health > 0
+				and away < distance
+			then
+				best, distance = root, away
+			end
+		end
+		if best then
+			for _ = 1, 5 do
+				world.ask(player, "GunFire", head, (best.Position - head).Unit)
+			end
+		end
+	elseif roll < 0.66 then
+		world.ask(player, "GunReload")
+	elseif roll < 0.72 then
+		world.ask(player, "HealthUse")
+	elseif roll < 0.76 then
+		world.ask(player, "GrenadePull")
+	elseif roll < 0.82 then
+		local way = Vector3.new(self.random() - 0.5, 0.2, self.random() - 0.5).Unit
+		world.ask(player, "GrenadeThrow", way, self.random() < 0.5)
+	elseif roll < 0.86 then
+		world.ask(player, "MeleeSwing", self.random() < 0.5)
+	elseif roll < 0.9 then
+		world.ask(player, "MeleeStrike", Vector3.new(0, 0, -1))
+	elseif roll < 0.93 then
+		world.ask(player, "GunMode")
+	elseif roll < 0.95 then
+		world.ask(player, "Stance", self.random() < 0.5)
+	end
+end
+
+function crowd.step(self: any)
+	local world = self.world
+	for _, player in table.clone(self.players) do
+		if world.now >= player.thinkAt then
+			player.thinkAt = world.now + ACT * (0.5 + self.random())
+			act(self, player)
+		end
+	end
+	world.pass(FRAME)
+	for _, message in world.sent do
+		self.tally[message.name] = (self.tally[message.name] or 0) + 1
+		if message.name == "InventoryNo" then
+			local k = `{message.args[1]} {message.args[2]}`
+			self.why[k] = (self.why[k] or 0) + 1
+		end
+	end
+	table.clear(world.sent)
+end
+
+-- Every item is in one place only, fits there, and nothing went missing.
+function crowd.check(self: any)
+	local world = self.world
+	local where: { [string]: string } = {}
+	local tables: { [any]: string } = {}
+	local now: { [string]: string } = {}
+	local total = 0
+	local function look(root: any, name: string)
+		total += amount(root)
+		Inventory.walk(root, function(item)
+			assert(where[item.uid] == nil, `{item.id} {item.uid} is in {where[item.uid]} and in {name}`)
+			assert(tables[item] == nil, `{item.id} is the same table in {tables[item]} and in {name}`)
+			assert(item.count == nil or (item.count >= 1 and item.count % 1 == 0), `{item.count} {item.id}`)
+			where[item.uid], tables[item], now[item.uid] = name, name, item.id
+			return false
+		end)
+		local loose = Inventory.repair(Inventory.copy(root))
+		assert(#loose == 0, `{loose[1] and loose[1].id} doesn't fit in {name}`)
+	end
+	for _, player in world.players do
+		local person = self.server.person(player)
+		if person then
+			look(person, `player {player.UserId}`)
+		end
+	end
+	for uid, root in self.roots do
+		look(root, `{root.id} {uid}`)
+	end
+	local saved: { [string]: boolean } = {}
+	for key, data in world.saved do
+		local inside: { [string]: boolean } = {}
+		for _, root in { data.person, data.stash, table.unpack(data.lost) } do
+			Inventory.walk(root, function(item)
+				assert(not inside[item.uid], `{item.id} is twice in the save of {key}`)
+				inside[item.uid], saved[item.uid] = true, true
+				return false
+			end)
+		end
+	end
+	for uid, id in self.known do
+		if now[uid] == nil and not saved[uid] and not mayVanish(id) then
+			error(`{id} {uid} is gone`)
+		end
+	end
+	self.known = now
+	local expected = self.entered - self.out - self.shots
+	assert(total == expected, `{total} rounds, there should be {expected}`)
+end
+
+crowd.amount = amount
+crowd.GunLoad = GunLoad
+return crowd

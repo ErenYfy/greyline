@@ -188,7 +188,7 @@ local function under(grid: { Placed }, x: number, y: number, w: number, h: numbe
 end
 
 local function whole(n: number): boolean
-	return n == n and n % 1 == 0 and math.abs(n) < 1000
+	return n % 1 == 0 -- not for NaN and infinity either
 end
 
 local function checkGrid(

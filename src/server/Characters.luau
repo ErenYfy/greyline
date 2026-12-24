@@ -72,7 +72,11 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 		end
 	end
 	character:PivotTo(at * CFrame.new(0, HIP, 0))
-	guards[player] = SpeedGuard.new()
+	local guard = SpeedGuard.new()
+	guards[player] = guard
+	if humanoid.RootPart then
+		SpeedGuard.reset(guard, humanoid.RootPart.Position, os.clock())
+	end
 	for _, callback in spawned do
 		task.spawn(callback, player, character)
 	end

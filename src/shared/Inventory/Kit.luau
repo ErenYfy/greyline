@@ -1,6 +1,7 @@
 --!strict
 -- What a player with no gun at all gets, so nobody is ever stuck with nothing.
 local Inventory = require("../Inventory")
+local Items = require("../Items")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
@@ -22,7 +23,8 @@ end
 
 function Kit.needed(person: Item, stash: Item): boolean
 	local function gun(item: Item): boolean
-		return item.id == Kit.GUN
+		local def = Items.get(item.id)
+		return def ~= nil and def.gun ~= nil
 	end
 	return not Inventory.walk(person, gun) and not Inventory.walk(stash, gun)
 end

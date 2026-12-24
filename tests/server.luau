@@ -16,10 +16,21 @@ local Server = {}
 local EPOCH = 1_800_000_000
 local servers = 0
 
-type Shared = { saved: { [string]: any }, memory: { [string]: any } }
+type Shared = { saved: { [string]: any }, memory: { [string]: any }, sessions: { [string]: any } }
+
+local function copied(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local new = {}
+	for key, inner in value do
+		new[key] = copied(inner)
+	end
+	return new
+end
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {} }
+	return { saved = {}, memory = {}, sessions = {} }
 end
 
 function Server.new(together: Shared?): any
@@ -57,11 +68,12 @@ function Server.new(together: Shared?): any
 	function world.pass(seconds: number)
 		local stop = world.now + seconds
 		while world.now < stop - 1e-9 do
-			world.now += 1 / 60
+			local dt = world.frame or 1 / 60
+			world.now += dt
 			if world.physics then
-				world.physics(1 / 60)
+				world.physics(dt)
 			end
-			heartbeat.fire(1 / 60)
+			heartbeat.fire(dt)
 			local due = {}
 			for i = #world.tasks, 1, -1 do
 				if world.tasks[i].at <= world.now then
@@ -159,13 +171,26 @@ function Server.new(together: Shared?): any
 	function profileStore.New(_: string, template: any)
 		return {
 			StartSessionAsync = function(_, key: string)
-				local profile: any = { Data = world.saved[key] or table.clone(template) }
+				-- Another server that still has it saves once more and lets go.
+				local other = shares.sessions[key]
+				if other then
+					other.OnLastSave.fire("External")
+					other.EndSession()
+				end
+				local profile: any = { Data = copied(world.saved[key] or template) }
 				profile.Data.lost = profile.Data.lost or {}
 				world.saved[key] = profile.Data
-				profile.OnSessionEnd = signal()
-				for _, name in { "AddUserId", "Reconcile", "Save", "EndSession" } do
+				profile.OnSessionEnd, profile.OnLastSave = signal(), signal()
+				for _, name in { "AddUserId", "Reconcile", "Save" } do
 					profile[name] = function() end
 				end
+				function profile.EndSession()
+					if shares.sessions[key] == profile then
+						shares.sessions[key] = nil
+						profile.OnSessionEnd.fire()
+					end
+				end
+				shares.sessions[key] = profile
 				return profile
 			end,
 		}

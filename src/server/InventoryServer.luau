@@ -41,13 +41,6 @@ local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
 
-local function send(root: Root)
-	stale[root] = nil
-	for viewer in root.viewers do
-		Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item, people[viewer] == root)
-	end
-end
-
 local function middle(player: Player): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -68,6 +61,19 @@ local function reach(player: Player, uid: unknown): Root?
 	end
 	local at = root.at and root.at()
 	return if at and (at - body.Position).Magnitude <= REACH then root else nil
+end
+
+local function send(root: Root)
+	stale[root] = nil
+	for viewer in table.clone(root.viewers) do
+		if reach(viewer, root.item.uid) then
+			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item, people[viewer] == root)
+		else
+			-- Walked away: what others do with it is no longer theirs to see.
+			root.viewers[viewer] = nil
+			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, nil)
+		end
+	end
 end
 
 -- Something in these roots changed.

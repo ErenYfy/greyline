@@ -168,6 +168,14 @@ function instances.new(class: string, name: string?, parent: any?): any
 				return
 			end
 			values[key] = value
+			-- Two names for where a part is.
+			if key == "CFrame" then
+				values.Position = value.Position
+			elseif key == "Position" and class == "Part" then
+				local before = values.CFrame
+				values.CFrame = harness.CFrame.new(value)
+					* (if before then before.Rotation else harness.CFrame.new())
+			end
 		end,
 	})
 	if class == "Part" then
