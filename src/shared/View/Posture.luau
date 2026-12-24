@@ -104,11 +104,8 @@ end
 -- `rig` is the gun in the hands, nil without one. Parts on a gun change nothing
 -- here, so the plain gun will do.
 function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pose
-	local joints: { [string]: CFrame } = {}
 	local rest = body.rest
-	for name, at in rest do
-		joints[name] = at
-	end
+	local joints: { [string]: CFrame } = table.clone(rest)
 	legs(character, body, joints)
 	local pitch = math.rad(number(character, "Pitch"))
 	local prone = character:GetAttribute("Prone") == true
