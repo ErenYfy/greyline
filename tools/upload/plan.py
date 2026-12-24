@@ -1,6 +1,6 @@
 """Packs everything the game needs from Roblox into one folder to upload from.
 
-    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons>
+    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons> [--effects <pictures>]
 
 <export> is what tools/upload/export.py wrote. Nothing is uploaded from here.
 Writes <out>/plan.json and <out>/parts/*.zip, small enough to move one by one.
@@ -39,7 +39,7 @@ AT_ONCE = 24  # files read at the same time; they lie on a slow shared drive
 SHELVES = ("Guns", "GunParts", "Wear", "Items", "Props", "GunsLite", "GunPartsLite")
 # Heard in every raid. If the month's sound uploads run out, these are in.
 FIRST_SOUNDS = ("guns/ar556/", "guns/handling/", "steps/", "impacts/", "combat/", "guns/")
-SOUNDS = {"guns": "guns/", "world": "", "combat": "combat/", "voices": "voices/"}
+SOUNDS = {"guns": "guns/", "world": "", "combat": "combat/"}
 KINDS = {".fbx": "Model", ".png": "Image", ".wav": "Audio", ".ogg": "Audio", ".mp3": "Audio"}
 
 
@@ -116,6 +116,7 @@ def main():
     args.add_argument("out")
     for name in ("items", "sounds", "icons"):
         args.add_argument(f"--{name}", required=True)
+    args.add_argument("--effects")
     args = args.parse_args()
     manifest = json.load(open(f"{args.export}/manifest.json"))
     props = f"{args.export}/Props"
@@ -169,10 +170,12 @@ def main():
             surfaces.setdefault(surface, {})[kind] = plan.add(f"map/{name}", f"{props}/{file}")
         elif folder == "pictures/overlays":
             overlays[name] = plan.add(f"map/overlay_{name}", f"{props}/{file}")
-    icons = {}
-    for file in sorted(os.listdir(args.icons)):
-        if file.endswith(".png"):
-            icons[file[:-4]] = plan.add(f"icon/{file[:-4]}", f"{args.icons}/{file}")
+
+    def pictures(folder, start):
+        names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".png")] if folder else []
+        return {name: plan.add(f"{start}/{name}", f"{folder}/{name}.png") for name in names}
+
+    icons, effects = pictures(args.icons, "icon"), pictures(args.effects, "effect")
 
     sounds = {}
     for folder, start in SOUNDS.items():
@@ -194,7 +197,7 @@ def main():
     parts = plan.pack(args.out)
     with open(f"{args.out}/plan.json", "w") as file:
         json.dump({"files": plan.files, "models": wanted, "surfaces": surfaces, "overlays": overlays,
-                   "icons": icons, "sounds": {n: f"sound/{n}" for n in sorted(sounds)}}, file, indent=1)
+                   "icons": icons, "effects": effects, "sounds": {n: f"sound/{n}" for n in sorted(sounds)}}, file, indent=1)
     count = {kind: sum(f["kind"] == kind for f in plan.files) for kind in ("Model", "Image", "Audio")}
     print(f"{count['Model']} models, {count['Image']} pictures, {count['Audio']} sounds in {parts} parts")
     print(f"{len(dull)} pictures left out because there is no metal on them")

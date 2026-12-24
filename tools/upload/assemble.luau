@@ -9,7 +9,7 @@
 --   assets/<shelf>/<id>.rbxm     every model, with its pictures
 --   assets/Overlays/<id>.rbxm    stains and cracks on the map
 --   surfaces/<name>.rbxm         the map's tiling surfaces, for MaterialService
---   src/shared/Sounds/Ids.luau and src/shared/Items/Pictures.luau
+--   the ids in src/shared: Sounds/Ids.luau, Items/Pictures.luau and Effects/Ids.luau
 --
 -- Every mesh is compared with the size it was made in. A model that came out
 -- different, or isn't complete, is named and left out; the command then fails.
@@ -282,8 +282,14 @@ local function fill(path: string, keys: { [string]: string })
 		end
 	end
 	table.sort(rows)
+	if #rows == 0 and not fs.isFile(path) then
+		return
+	end
 	local source = fs.readFile(path)
 	local head, tail = string.match(source, "^(.-: { %[string%]: string } = ){.-}(\n\nreturn .+)$")
+	if head == nil then
+		head, tail = string.match(source, "^(.-\nreturn ){.-}( :: { %[string%]: string }\n)$")
+	end
 	assert(head and tail, `{path} doesn't look as expected`)
 	local folder = string.match(path, "^(.+)/") :: string
 	if not fs.isDir(`{out}/{folder}`) then
@@ -296,6 +302,7 @@ end
 
 fill("src/shared/Sounds/Ids.luau", plan.sounds)
 fill("src/shared/Items/Pictures.luau", plan.icons)
+fill("src/shared/Effects/Ids.luau", plan.effects)
 
 for name, count in made do
 	print(`{name}: {count}`)
