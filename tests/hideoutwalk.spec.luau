@@ -170,6 +170,13 @@ return {
 		assert(count(world, "Part", function(part)
 			return part.Name == "flame" and part.Material == Enum.Material.Neon
 		end) > 0)
+		local running = 0
+		for _, thing in world.workspace:GetDescendants() do
+			if thing:HasTag("Hum") then
+				running += if thing:GetAttribute("On") then 1 else 0
+			end
+		end
+		assert(running == 1, `{running} machines run, not only the stove`)
 		world.place.hide()
 		assert(world.lighting.Brightness == 2 and world.lighting.ClockTime == 14)
 		assert(world.lighting.Ambient == roblox.Color3.new(1, 0, 0))

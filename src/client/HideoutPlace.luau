@@ -42,6 +42,23 @@ local AIR: { [string]: any } = {
 }
 local DARK = Color3.fromRGB(26, 26, 32) -- Ambient without power
 
+-- What makes a noise, by model: the sound system plays `Sound` for everything
+-- tagged Hum whose `On` isn't false.
+local HUMS: { [string]: string } = {
+	genset_small = "generator",
+	genset_diesel = "generator",
+	genset_silent = "generator",
+	filter_columns = "water",
+	filter_plant = "water",
+	rack_open = "server",
+	rack_pair = "server",
+	rack_row = "server",
+	stove = "heater",
+	air_unit = "vent",
+	vent_duct = "vent",
+	bench_steel = "workbench",
+}
+
 type Layers = { [string]: Folder }
 type Built = { look: string, part: Place.Part, layers: Layers }
 
@@ -142,11 +159,28 @@ local function refresh(state: Hideout.State)
 	Builder.report("Hideout")
 end
 
+-- Machines run on the generator; the stove burns by itself.
+local function hum(on: boolean)
+	for _, each in built do
+		for _, layer in each.layers do
+			for _, model in layer:GetChildren() do
+				local sound = HUMS[model.Name]
+				if sound then
+					model:SetAttribute("Sound", sound)
+					model:SetAttribute("On", on or sound == "heater")
+					model:AddTag("Hum")
+				end
+			end
+		end
+	end
+end
+
 local function burn(on: boolean)
 	if lit == on then
 		return
 	end
 	lit = on
+	hum(on)
 	for _, each in built do
 		for name, folder in each.layers do
 			if string.sub(name, 1, 4) ~= "fire" then
