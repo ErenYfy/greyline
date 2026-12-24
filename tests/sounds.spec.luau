@@ -255,6 +255,9 @@ return {
 				["work/make"] = function(s)
 					s.jobs.medical = { recipe = "x", ready = 100 }
 				end,
+				["menu/confirm"] = function(s)
+					s.jobs.gym = { recipe = "x", ready = 100, took = 60 }
+				end,
 				["work/fuel"] = function(s)
 					s.power.left = 9000
 				end,

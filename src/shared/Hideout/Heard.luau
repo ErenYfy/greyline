@@ -4,6 +4,16 @@ local Hideout = require("../Hideout")
 
 local Heard = {}
 
+-- Whether a job is being made there, not an errand or a workout.
+local function made(now: Hideout.State, before: Hideout.State): boolean
+	for room, job in now.jobs do
+		if before.jobs[room] == nil and job.took == nil then
+			return true
+		end
+	end
+	return false
+end
+
 local function more(before: { [string]: any }, now: { [string]: any }): boolean
 	for key in now do
 		if before[key] == nil then
@@ -22,8 +32,10 @@ function Heard.changed(before: Hideout.State, now: Hideout.State): string?
 	end
 	if more(before.work, now.work) then
 		return "work/build"
-	elseif more(before.jobs, now.jobs) then
+	elseif made(now, before) then
 		return "work/make"
+	elseif more(before.jobs, now.jobs) then
+		return "menu/confirm"
 	elseif now.power.left > before.power.left + 1 then
 		return "work/fuel"
 	elseif now.power.on ~= before.power.on then

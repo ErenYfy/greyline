@@ -61,12 +61,17 @@ local HUMS: { [string]: string } = {
 	air_unit = "vent",
 	vent_duct = "vent",
 	bench_steel = "workbench",
-	fan_shaft = "vent",
-	ac_unit = "vent",
-	air_scrubber = "vent",
-	battery_bank = "server",
-	fire_drum = "heater",
+	fan_shaft = "fan",
+	ac_unit = "fan",
+	air_scrubber = "scrubber",
+	battery_bank = "battery",
+	still = "still",
+	washing_machines = "washer",
+	ice_chest = "fridge",
+	wall_clock = "clock",
+	fire_drum = "fire",
 }
+local POWERLESS: { [string]: boolean } = { heater = true, still = true, clock = true, fire = true }
 
 type Layers = { [string]: Folder }
 type Built = { look: string, part: Place.Part, layers: Layers }
@@ -186,7 +191,7 @@ local function refresh(state: Hideout.State)
 	Builder.report("Hideout")
 end
 
--- Machines run on the generator; the stove burns by itself.
+-- Machines run on the generator; fires and the clock go by themselves.
 local function hum(on: boolean)
 	for _, each in built do
 		for _, layer in each.layers do
@@ -194,7 +199,7 @@ local function hum(on: boolean)
 				local sound = HUMS[model.Name]
 				if sound then
 					model:SetAttribute("Sound", sound)
-					model:SetAttribute("On", on or sound == "heater")
+					model:SetAttribute("On", on or POWERLESS[sound] == true)
 					model:AddTag("Hum")
 				end
 			end
