@@ -1,0 +1,133 @@
+"""Everything that needs Studio's plugins folder. Runs on the computer with Studio.
+
+    python tools/upload/ids.py plugin <pack> [--to <plugins folder>]
+    python tools/upload/ids.py read <pack> [--logs <logs folder>]
+    python tools/upload/ids.py finish
+    python tools/upload/ids.py clean
+
+`plugin` puts read_meshes.luau, with the ids of every model that isn't read yet,
+into Studio's plugins folder. Start Studio with any place: the plugin does the
+rest and says "GLMESH done". `read` takes the lines out of Studio's logs, adds
+them to <pack>/meshes.json and removes the plugin when nothing is left.
+
+`finish` puts finish_place.luau there: it gets Raid.rbxl and Hideout.rbxl ready
+to publish as soon as they are opened. `clean` takes both plugins out again.
+
+Standard library only.
+"""
+
+import argparse
+import glob
+import json
+import os
+import shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STUDIO = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox")
+NAME = "GameMeshes.lua"
+FINISH = "GameFinish.lua"
+
+
+def uploaded(pack):
+    """{key: asset id} of everything that is up in its present version."""
+    with open(f"{pack}/plan.json", encoding="utf-8") as file:
+        files = {(f["key"], f["sha"]) for f in json.load(file)["files"]}
+    assets = {}
+    if os.path.exists(f"{pack}/journal.jsonl"):
+        with open(f"{pack}/journal.jsonl", encoding="utf-8") as lines:
+            for line in lines:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if "asset" in row and (row["key"], row["sha"]) in files:
+                    assets[row["key"]] = row["asset"]
+    return assets
+
+
+def known(pack):
+    path = f"{pack}/meshes.json"
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as file:
+        return json.load(file)
+
+
+def missing(pack):
+    have = known(pack)
+    return {
+        key: asset
+        for key, asset in uploaded(pack).items()
+        if key.startswith("model/") and have.get(key, {}).get("asset") != asset
+    }
+
+
+def plugin(pack, folder):
+    todo = missing(pack)
+    with open(f"{HERE}/read_meshes.luau", encoding="utf-8") as file:
+        source = file.read()
+    rows = "".join(f'\n\t["{key}"] = {asset},' for key, asset in sorted(todo.items()))
+    assert "{} --[[MODELS]]" in source
+    os.makedirs(folder, exist_ok=True)
+    with open(f"{folder}/{NAME}", "w", encoding="utf-8") as file:
+        file.write(source.replace("{} --[[MODELS]]", f"{{{rows}\n}}"))
+    print(f"{len(todo)} models to read. The plugin is in {folder}.")
+
+
+def read(pack, logs, folder):
+    have, up, problems = known(pack), uploaded(pack), {}
+    for path in sorted(glob.glob(f"{logs}/*.log"), key=os.path.getmtime):
+        with open(path, encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                if "GLMESH {" not in line:
+                    continue
+                try:
+                    row = json.loads(line[line.index("GLMESH {") + 7 :])
+                except ValueError:
+                    continue
+                key = row["key"]
+                if up.get(key) != row["asset"]:
+                    continue  # from an older upload
+                if row.get("meshes"):
+                    have[key] = {"asset": row["asset"], "meshes": row["meshes"]}
+                    problems.pop(key, None)
+                else:
+                    problems[key] = row.get("problem", "no meshes in it")
+    with open(f"{pack}/meshes.json", "w", encoding="utf-8") as file:
+        json.dump(have, file, indent=1, sort_keys=True)
+    left = missing(pack)
+    for key in sorted(left)[:40]:
+        print(f"{key}: {problems.get(key, 'not in the logs')}")
+    print(f"{len(have)} models read, {len(left)} left.")
+    if not left and os.path.exists(f"{folder}/{NAME}"):
+        os.remove(f"{folder}/{NAME}")
+        print("The plugin is removed.")
+    return not left
+
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("what", choices=("plugin", "read", "finish", "clean"))
+    args.add_argument("pack", nargs="?")
+    args.add_argument("--to", default=f"{STUDIO}/Plugins")
+    args.add_argument("--logs", default=f"{STUDIO}/logs")
+    args = args.parse_args()
+    if args.what == "finish":
+        os.makedirs(args.to, exist_ok=True)
+        shutil.copyfile(f"{HERE}/finish_place.luau", f"{args.to}/{FINISH}")
+        print(f"The plugin is in {args.to}.")
+    elif args.what == "clean":
+        for name in (NAME, FINISH):
+            if os.path.exists(f"{args.to}/{name}"):
+                os.remove(f"{args.to}/{name}")
+        print("Both plugins are removed.")
+    elif not args.pack:
+        raise SystemExit("Which pack?")
+    elif args.what == "plugin":
+        plugin(args.pack, args.to)
+    else:
+        raise SystemExit(0 if read(args.pack, args.logs, args.to) else 2)
+
+
+if __name__ == "__main__":
+    main()

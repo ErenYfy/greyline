@@ -2,6 +2,7 @@
 -- Moves players between the lobby and a raid, and tries again when Roblox
 -- doesn't manage at once. What travels along is only the raid's id; everything
 -- else is in the saves and in Rosters.
+local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,9 +20,42 @@ type Trip = { place: number, raid: string?, server: string?, tries: number }
 local trips: { [Player]: Trip } = {}
 local failed: { (player: Player) -> () } = {}
 
--- False in Studio and before publishing: nobody can travel there.
+local function find(): { lobby: number, raid: number }?
+	if RunService:IsStudio() or game.PlaceId == 0 then
+		return nil
+	end
+	for try = 1, TRIES do
+		local ok, found = pcall(function()
+			local pages, all = AssetService:GetGamePlacesAsync(), {}
+			while true do
+				for _, place in pages:GetCurrentPage() do
+					table.insert(all, place)
+				end
+				if pages.IsFinished then
+					return all
+				end
+				pages:AdvanceToNextPageAsync()
+			end
+		end)
+		if ok then
+			local places = Places.pick(found)
+			if places == nil then
+				warn('[Travel] the game needs two places, one of them with "raid" in its name')
+			end
+			return places
+		end
+		warn(`[Travel] {found}`)
+		task.wait(WAIT * try)
+	end
+	return nil
+end
+
+-- Asked once, before anything on the server starts.
+local places = find()
+
+-- False in Studio and before both places are published: nobody can travel there.
 function Travel.possible(): boolean
-	return not RunService:IsStudio() and Places.lobby ~= 0 and Places.raid ~= 0
+	return places ~= nil
 end
 
 -- Called with a player who couldn't be moved after several tries.
@@ -87,12 +121,14 @@ local function send(players: { Player }, place: number, raid: string?, server: s
 end
 
 function Travel.toRaid(players: { Player }, raid: string)
-	send(players, Places.raid, raid, nil)
+	assert(places, "there is no raid place")
+	send(players, places.raid, raid, nil)
 end
 
 -- `server` is the lobby they came from, so that squads meet again.
 function Travel.toLobby(player: Player, server: string?)
-	send({ player }, Places.lobby, nil, if server ~= "" then server else nil)
+	assert(places, "there is no lobby place")
+	send({ player }, places.lobby, nil, if server ~= "" then server else nil)
 end
 
 -- The raid someone says they belong to. Rosters knows whether that's true.

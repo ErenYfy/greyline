@@ -315,6 +315,20 @@ function Server.new(together: Shared?): any
 				}
 			end,
 		},
+		AssetService = {
+			GetGamePlacesAsync = function()
+				local all = { { Name = "Halvard", PlaceId = world.places.lobby } }
+				if world.places.raid ~= 0 then
+					table.insert(all, { Name = "Halvard Raid", PlaceId = world.places.raid })
+				end
+				return {
+					IsFinished = true,
+					GetCurrentPage = function()
+						return all
+					end,
+				}
+			end,
+		},
 		RunService = {
 			Heartbeat = heartbeat,
 			IsStudio = function()
@@ -448,8 +462,6 @@ function Server.new(together: Shared?): any
 				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then
 				return net
-			elseif what.path == "/Shared/Raid/Places" then
-				return world.places
 			elseif what.path == "/Vendor/ProfileStore" then
 				return profileStore
 			end
