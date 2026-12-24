@@ -341,7 +341,15 @@ function Server.new(together: Shared?): any
 	local load: (string) -> any
 	local space = instances.new("Workspace")
 	space.Raycast = function(_, from: any, move: any, params: any)
-		return world.wall and world.wall(from, move, params)
+		if world.wall then
+			return world.wall(from, move, params)
+		end
+		-- Flat ground at zero, for whoever asks what they stand on.
+		local down = move.X == 0 and move.Z == 0 and move.Y < 0 and from.Y >= 0
+		if down and from.Y + move.Y <= 0 then
+			return { Position = roblox.Vector3.new(from.X, 0, from.Z), Normal = roblox.Vector3.new(0, 1, 0) }
+		end
+		return nil
 	end
 	space.GetPartBoundsInBox = function(_, at: any, size: any)
 		return if world.room then world.room(at, size) else {}
