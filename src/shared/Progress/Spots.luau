@@ -12,12 +12,12 @@ local list: { Spot } = {
 	{ id = "gas_garage", name = "on the workbench in the gas station garage", built = true },
 	{ id = "pharmacy", name = "in the pharmacy in the town centre", built = true },
 	{ id = "water_tower", name = "at the foot of the water tower", built = true },
-	{ id = "sawmill", name = "in the sawmill office", built = false },
+	{ id = "sawmill", name = "in the sawmill office", built = true },
 	{ id = "docks", name = "in the boat shed at the docks", built = false },
 	{ id = "apartments", name = "on the top floor of the apartment blocks", built = true },
 	{ id = "warehouse", name = "in the warehouse at the rail yard", built = true },
 	{ id = "factory_office", name = "in the Foreman's office", built = false },
-	{ id = "radio_hill", name = "in the hut on Radio Hill", built = false },
+	{ id = "radio_hill", name = "in the hut on Radio Hill", built = true },
 	{ id = "canal_bridge", name = "under the canal bridge", built = false },
 }
 

@@ -405,7 +405,7 @@ local function outside(self: any)
 	end
 end
 
--- A pitched roof along the longer side, between two stepped end walls.
+-- A pitched roof along the longer side, between two stepped or plain end walls.
 local function gable(self: any)
 	local o = self.o
 	local look = o.gable
@@ -420,7 +420,29 @@ local function gable(self: any)
 			{ o.x + (if alongX then u1 else v1), y1, o.z + (if alongX then v1 else u1) }
 		)
 	end
-	local steps = 6
+	local steps = if look.plain then 0 else 6
+	if look.plain then
+		-- Thin layers that stay just under the slope; the barge board hides their ends.
+		local layers = math.ceil(look.rise)
+		for _, u in { 0, long - 0.6 } do
+			for i = 0, layers - 1 do
+				local v = (i + 1) * deep / 2 / layers
+				local y = low + look.rise * i / layers
+				if deep - 2 * v > 0.4 then
+					box(
+						self.skin.surface,
+						self.skin.colour,
+						u,
+						u + 0.6,
+						v - 0.4,
+						deep - v + 0.4,
+						y - (if i == 0 then 0.2 else 0),
+						y + look.rise / layers
+					)
+				end
+			end
+		end
+	end
 	for _, u in { 0, long - 1 } do
 		for i = 0, steps - 1 do
 			local v, y = i * deep / 2 / steps, low + look.rise * i / steps
@@ -443,6 +465,7 @@ local function gable(self: any)
 	end
 	-- Two slopes, a little past the walls, meeting at the ridge.
 	local half, eave = deep / 2, 1.6
+	local past = if look.plain then 1.2 else -1
 	local pitch = math.atan2(look.rise, half)
 	local slope = (half + eave) / math.cos(pitch)
 	for _, k in { -1, 1 } do
@@ -453,10 +476,21 @@ local function gable(self: any)
 		self.s:box(
 			look.surface or "rooftile",
 			look.colour or { 226, 214, 206 },
-			{ x - (long - 2) / 2, y - 0.25, z - slope / 2 },
-			{ x + (long - 2) / 2, y + 0.25, z + slope / 2 },
+			{ x - long / 2 - past, y - 0.25, z - slope / 2 },
+			{ x + long / 2 + past, y + 0.25, z + slope / 2 },
 			{ turn = { k * math.deg(pitch), if alongX then 0 else 90, 0 } }
 		)
+		for _, u in if look.plain then { -0.55, long + 0.55 } else {} do
+			local bx = o.x + (if alongX then u else v)
+			local bz = o.z + (if alongX then v else u)
+			self.s:box(
+				"planks",
+				o.trim or { 150, 124, 94 },
+				{ bx - 0.14, y - 1.5, bz - slope / 2 },
+				{ bx + 0.14, y - 0.2, bz + slope / 2 },
+				{ turn = { k * math.deg(pitch), if alongX then 0 else 90, 0 }, solid = false }
+			)
+		end
 		box(
 			"steel",
 			GREY,
@@ -469,17 +503,17 @@ local function gable(self: any)
 		)
 	end
 	box(
-		"rooftile",
-		{ 176, 150, 140 },
-		1,
-		long - 1,
+		look.surface or "rooftile",
+		if look.plain then look.colour or GREY else { 176, 150, 140 },
+		-past,
+		long + past,
 		half - 0.5,
 		half + 0.5,
 		low + look.rise + 0.1,
 		low + look.rise + 0.7
 	)
 	-- Chimneys
-	for _, u in { long * 0.28, long * 0.7 } do
+	for _, u in if look.plain then {} else { long * 0.28, long * 0.7 } do
 		local v = half - 5
 		box(
 			"brick",
