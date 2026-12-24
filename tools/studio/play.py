@@ -91,7 +91,7 @@ def build(place, out, players, seconds, assets):
         "name": f"Watch-{place}",
         "tree": {
             "$path": f"{place}.project.json",
-            "Workspace": {"$attributes": {"WatchPlayers": players, "WatchSeconds": seconds}},
+            "Workspace": {"$attributes": {"WatchPlayers": players, "WatchSeconds": seconds, "WatchRaid": place != "hideout"}},
             "ServerScriptService": {"Watch": {"$path": "watch/server.server.luau"}},
             "StarterPlayer": {"StarterPlayerScripts": {"Watch": {"$path": "watch/client.client.luau"}}},
         },
