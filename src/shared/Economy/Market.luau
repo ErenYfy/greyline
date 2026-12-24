@@ -192,7 +192,7 @@ function Market.buy(
 ): (Item?, number?)
 	local at = find(shelf, id)
 	local offer = if at then shelf[at] else nil
-	if offer == nil or offer.item == nil or offer.seller == buyer then
+	if offer == nil or offer.item == nil or offer.seller == buyer or Items.get(offer.item.id) == nil then
 		return nil, nil
 	elseif offer.buyer then
 		return if offer.deal == deal then offer.item else nil, offer.seller
@@ -257,7 +257,13 @@ function Market.page(shelf: Shelf, only: string?, page: number, now: number): ({
 	local rows: { Row } = {}
 	for _, offer in shelf do
 		local item = offer.item
-		if item and offer.buyer == nil and now < offer.till and (only == nil or item.id == only) then
+		if
+			item
+			and Items.get(item.id)
+			and offer.buyer == nil
+			and now < offer.till
+			and (only == nil or item.id == only)
+		then
 			table.insert(
 				rows,
 				{ id = offer.id, seller = offer.seller, name = offer.name, price = offer.price, item = item }

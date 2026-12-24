@@ -113,6 +113,20 @@ local function prepare(player: Player, data: Data)
 	for _, item in Inventory.repair(stash) do
 		table.insert(loose, item)
 	end
+	-- Kinds of things that aren't in the game any more can't hang anywhere.
+	for i = #data.hideout.guns, 1, -1 do
+		if Items.get(data.hideout.guns[i].id) == nil then
+			table.insert(loose, table.remove(data.hideout.guns, i) :: Items.Item)
+		end
+	end
+	for _, set in data.hideout.stands do
+		for slot, item in table.clone(set) do
+			if Items.get(item.id) == nil then
+				table.insert(loose, item)
+				set[slot] = nil
+			end
+		end
+	end
 	for _, item in Extras.kept(data.hideout) do
 		for _, broken in Inventory.repair(item) do
 			table.insert(loose, broken)

@@ -236,7 +236,7 @@ function Extras.unhang(state: State, stash: Item, id: string, newUid: Inventory.
 	local at = table.find(state.shown, id)
 	if at == nil then
 		return "Nothing hangs there"
-	elseif not Deals.receive(stash, id, 1, newUid) then
+	elseif Items.get(id) and not Deals.receive(stash, id, 1, newUid) then
 		return "Make room in your stash first"
 	end
 	table.remove(state.shown, at)

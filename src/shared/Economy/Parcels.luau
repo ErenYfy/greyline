@@ -80,6 +80,14 @@ function Parcels.collect(
 		if parcel.id == id and now >= parcel.at and now < parcel.till then
 			local left: { Item } = {}
 			for _, item in parcel.items do
+				if Items.get(item.id) == nil then
+					continue -- it isn't in the game any more
+				end
+				for _, loose in Inventory.repair(item) do
+					if Items.get(loose.id) then
+						table.insert(left, loose)
+					end
+				end
 				Inventory.walk(item, function(inner)
 					inner.uid = newUid()
 					return false
