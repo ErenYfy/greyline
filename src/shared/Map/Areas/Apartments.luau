@@ -377,6 +377,7 @@ local function courtyards(s: Sketch.Sketch)
 	y.put("pallet", -404, 294, 8)
 	y.put("carton_pile", -396, 292, 30)
 	y.put("oil_drum", -500, 404, 0)
+	s:fire(-493, -0.2, 398)
 	s:overlay("skid", -363, 0.136, 330, 7, 50, "up", 5)
 	y.patrol({
 		{ -524, 268 },

@@ -39,6 +39,25 @@ function Hall.trusses(s: Sketch.Sketch, o: Roof, along: "x" | "z", places: { num
 	end
 end
 
+-- Steel columns from the floor up to `high`, with a painted foot.
+function Hall.columns(s: Sketch.Sketch, o: Roof, high: number, places: { { number } })
+	local y = o.base or 0.5
+	for _, p in places do
+		local x, z = o.x + p[1], o.z + p[2]
+		for _, flange in { -0.62, 0.62 } do
+			s:box(
+				"paint",
+				{ 112, 124, 116 },
+				{ x - 0.7, y, z + flange - 0.09 },
+				{ x + 0.7, y + high, z + flange + 0.09 }
+			)
+		end
+		s:box("paint", { 112, 124, 116 }, { x - 0.09, y, z - 0.55 }, { x + 0.09, y + high, z + 0.55 })
+		s:box("paint", { 206, 164, 44 }, { x - 0.74, y, z - 0.76 }, { x + 0.74, y + 3.6, z + 0.76 })
+		s:box("concrete", { 176, 174, 166 }, { x - 1.1, y - 0.1, z - 1.1 }, { x + 1.1, y + 0.4, z + 1.1 })
+	end
+end
+
 -- Lamps hanging at `y` over the floor. The ones marked dead give no light.
 function Hall.lamps(s: Sketch.Sketch, o: Roof, y: number, range: number, places: { { any } })
 	for _, p in places do
@@ -51,13 +70,14 @@ function Hall.lamps(s: Sketch.Sketch, o: Roof, y: number, range: number, places:
 end
 
 -- Glass in the roof, each 20 by 6 with its middle at a point; `turn` 90 runs it north to south.
-function Hall.skylights(b: Shell.Shell, o: Roof, turn: number, places: { { number } })
+-- The roof is one storey above the hall, so the second for most of them.
+function Hall.skylights(b: Shell.Shell, o: Roof, turn: number, places: { { number } }, storey: number?)
 	local w, d = 9.7, 2.7
 	if turn == 90 then
 		w, d = d, w
 	end
 	for _, p in places do
-		b:void(2, p[1] - w, p[2] - d, p[1] + w, p[2] + d)
+		b:void(storey or 2, p[1] - w, p[2] - d, p[1] + w, p[2] + d)
 		b.s:prop("skylight", o.x + p[1], under(o) + 1, o.z + p[2], turn)
 	end
 end

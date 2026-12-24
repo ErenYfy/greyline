@@ -289,10 +289,6 @@ local function fill(path: string, keys: { [string]: string })
 		end
 	end
 	table.sort(rows)
-	if not fs.isFile(path) then
-		print(`{path} isn't in the game yet, so {#rows} ids have no place`)
-		return
-	end
 	local source = fs.readFile(path)
 	local head, tail = string.match(source, "^(.-: { %[string%]: string } = ){.-}(\n\nreturn .+)$")
 	if head == nil then

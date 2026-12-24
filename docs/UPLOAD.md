@@ -10,14 +10,14 @@ Nothing here runs before Eren says yes to uploading. The key stays in the enviro
 | 4. Copy the pack to the computer with the key and look it over | that computer | `python tools/upload/upload.py <pack> --user <id> --dry-run` | 1 min |
 | 5. Upload | that computer | the same without `--dry-run` | hours |
 | 6. Read the mesh ids | that computer | `python tools/upload/ids.py plugin <pack>`, start Studio until its log says `GLMESH done`, then `ids.py read <pack>` | minutes |
-| 7. Build the game's files | anywhere, with `journal.jsonl` and `meshes.json` from the pack | `lune run tools/upload/assemble.luau <pack>`, then a pull request with `assets`, `surfaces`, the lists of ids | seconds |
+| 7. Build the game's files | anywhere, with `journal.jsonl` and `meshes.json` from the pack | `lune run tools/upload/assemble.luau <pack>`, then a pull request with `assets`, `surfaces`, both `Ids.luau` and `Pictures.luau` | seconds |
 | 8. Build the places | that computer | `rojo build hideout.project.json -o Hideout.rbxl`, `rojo build raid.project.json -o Raid.rbxl` | seconds |
 | 9. Get them ready | that computer | `python tools/upload/ids.py finish`, open each file in Studio, wait for the small window to say "Ready" | minutes |
 | 10. Publish | Eren, in Studio | `Hideout.rbxl` as a new private game, `Raid.rbxl` as a second place in it with "raid" in its name | minutes |
 
 ## First: one gun, one soldier, the petrol station
 
-Our models have never been through Roblox. So a small set goes first, about 270 models and pictures and 29 sounds instead of thousands, and everything that is wrong with sizes, turns or pictures shows there.
+Our models have never been through Roblox. So a small set goes first, about 310 models and pictures and 29 sounds instead of thousands, and everything that is wrong with sizes, turns or pictures shows there.
 
 1. After step 1, `lune run tools/upload/first.luau first.json`, and step 2 with `--first first.json` into a folder of its own.
 2. Steps 3 to 7 as above. When both packs come from the same step 1, nothing is sent twice: copy this pack's `journal.jsonl` into the full pack before step 5.

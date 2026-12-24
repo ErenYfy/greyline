@@ -1,6 +1,6 @@
 """Packs everything the game needs from Roblox into one folder to upload from.
 
-    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons> [--effects <pictures>] [--first <list>]
+    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons> --effects <pictures> [--first <list>]
 
 <export> is what tools/upload/export.py wrote. Nothing is uploaded from here.
 Writes <out>/plan.json and <out>/parts/*.zip, small enough to move one by one.
@@ -117,9 +117,8 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument("export")
     args.add_argument("out")
-    for name in ("items", "sounds", "icons"):
+    for name in ("items", "sounds", "icons", "effects"):
         args.add_argument(f"--{name}", required=True)
-    args.add_argument("--effects")
     args.add_argument("--first")
     args = args.parse_args()
     first = json.load(open(args.first)) if args.first else None
@@ -190,9 +189,8 @@ def main():
             overlays[name] = plan.add(f"map/overlay_{name}", f"{props}/{file}")
 
     def pictures(folder, start):
-        names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".png")] if folder else []
-        names = [name for name in names if packed("items", name)]
-        return {name: plan.add(f"{start}/{name}", f"{folder}/{name}.png") for name in names}
+        names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".png")]
+        return {name: plan.add(f"{start}/{name}", f"{folder}/{name}.png") for name in names if start == "effect" or packed("items", name)}
 
     icons, effects = pictures(args.icons, "icon"), pictures(args.effects, "effect")
 
