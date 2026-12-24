@@ -203,6 +203,9 @@ local list: { Types.Part } = {
 		name = "Flip-up irons",
 		short = "Flip-up",
 		codes = { "ar556", "sr308", "k45" },
+		foot = { 0.1178, -0.0728 },
+		points = { RearAperture = Vector3.new(0, 0.1175, 0) },
+		made = true,
 	},
 	{
 		id = "mount_riser_q",
@@ -860,7 +863,7 @@ local list: { Types.Part } = {
 		class = "rifle",
 		foot = { 0.05, -0.05 },
 		apart = 0.2499,
-		points = { RearAperture = Vector3.new(0, 0.1464, 0), FrontPost = Vector3.new(0, 0.1557, -0.2499) },
+		points = { RearAperture = Vector3.new(0, 0.1464, 0), FrontPost = Vector3.new(0, 0.1464, -0.2499) },
 		made = true,
 	},
 	{
