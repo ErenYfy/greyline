@@ -16,6 +16,7 @@ local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local UniformScreen = require("./UniformScreen")
 
 local LobbyScreen = {}
 
@@ -70,6 +71,8 @@ function LobbyScreen.start()
 			page = "quests"
 		elseif action.name == "stash" then
 			InventoryScreen.open()
+		elseif action.name == "uniform" then
+			UniformScreen.open()
 		else
 			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end

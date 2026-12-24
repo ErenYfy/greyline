@@ -10,6 +10,7 @@ local Lobby = require("@self/Lobby")
 local Progress = require(Common.Progress)
 local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
+local Uniforms = require(Common.Uniforms)
 
 Players.CharacterAutoLoads = false -- the lobby is a screen, nobody walks here
 Lobby.start()
@@ -19,4 +20,5 @@ Saves.onLoaded(function(player)
 end)
 Progress.start()
 QuestDesk.start()
+Uniforms.start()
 Saves.start()

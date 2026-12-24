@@ -280,7 +280,9 @@ return {
 					assert(action == e.action, `{e.text} is covered`)
 				end
 			end
-			for _, name in { "start", "leave", "kick", "accept", "decline", "invite", "stash", "quests" } do
+			for _, name in
+				{ "start", "leave", "kick", "accept", "decline", "invite", "stash", "quests", "uniform" }
+			do
 				assert(names[name], `no {name} at {size[1]}`)
 			end
 		end

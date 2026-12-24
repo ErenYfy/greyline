@@ -8,6 +8,9 @@ local Rules = harness.shared("Wear/Rules")
 local Shapes = harness.shared("Wear/Shapes")
 local Soldier = harness.shared("Wear/Soldier")
 local Surface = harness.shared("Wear/Surface")
+local UniformLayout = harness.shared("Wear/UniformLayout")
+local Uniforms = harness.shared("Wear/Uniforms")
+local Vision = harness.shared("Wear/Vision")
 local Worn = harness.shared("Wear/Worn")
 local near = harness.near
 
@@ -195,6 +198,91 @@ return {
 			assert(Items.get(id).armor == nil and #Items.get(id).grids > 0, id)
 		end
 	end,
+	["every night vision picture fits on the screen and black covers the rest"] = function()
+		for id, device in Vision.devices do
+			assert(Shapes.get(id) and Items.get(id), id)
+			for _, size in { { 1920, 1080 }, { 1024, 768 }, { 3440, 1440 }, { 600, 900 } } do
+				local mask = Vision.mask(device, size[1], size[2])
+				assert(mask.x >= 0 and mask.y >= 0 and mask.w > 0 and mask.h > 0, id)
+				assert(mask.x + mask.w <= size[1] and mask.y + mask.h <= size[2], id)
+				-- From the round corner to the corner of its box.
+				assert(mask.stroke >= mask.corner * (math.sqrt(2) - 1), id)
+			end
+		end
+	end,
+	["night vision helps in the dark and hurts by day, a thermal sight sees the same"] = function()
+		assert(Vision.daylight(12) == 1 and Vision.daylight(0) == 0 and Vision.daylight(23) == 0)
+		local tube, heat = Vision.devices.hp_nvg_d31, Vision.devices.hp_thermal_mono
+		local night, day = Vision.look(tube, 0), Vision.look(tube, 1)
+		assert(night.exposure > 2 and day.contrast < night.contrast and day.brightness > night.brightness)
+		assert(Vision.look(heat, 0).exposure > 0 and Vision.look(heat, 1).exposure == 0)
+		assert(Vision.heat(nil) == 1 and Vision.heat(60) < 1 and Vision.heat(1000) == 0)
+	end,
+	["a slit hides more than a clear visor, and some of the view always stays"] = function()
+		local slit, clear = Vision.hidden("hp_anvil_visor"), Vision.hidden("hp_hc4_visor")
+		assert(slit > 0.2 and slit < 0.4 and clear == 0)
+		assert(Vision.hidden("helmet_picket") == 0 and Vision.hidden("helmet_anvil") == 0)
+		assert(Vision.visor({ "helmet_anvil", "hp_anvil_visor" }) == "hp_anvil_visor")
+		assert(Vision.visor({ "hp_nvg_b7", "hp_strake_g24", "hp_mandible" }) == nil)
+	end,
+	["a visor only protects when it is down"] = function()
+		local visor, picket = Items.get("hp_anvil_visor"), Items.get("helmet_picket")
+		assert(Rules.armor(visor, true) == visor.armor and Rules.armor(visor, false) == nil)
+		assert(table.find(Rules.armor(picket, true).covers, "face"))
+		local open = Rules.armor(picket, false).covers
+		assert(table.find(open, "face") == nil and table.find(open, "top"))
+		local helmet = Items.get("helmet_varrow_hc")
+		assert(Rules.armor(helmet, false) == helmet.armor)
+	end,
+	["the uniform list has every uniform there is a model for"] = function()
+		assert(Uniforms.pick("uniform_field_emr") == "uniform_field_emr")
+		assert(Uniforms.pick("nonsense") == Uniforms.DEFAULT and Uniforms.pick(nil) == Uniforms.DEFAULT)
+		for _, id in ofKind("uniform") do
+			assert(Uniforms.has(id), id)
+		end
+		for _, uniform in Uniforms.list do
+			assert(Shapes.get(uniform.id), uniform.id)
+		end
+		for _, size in { { 1920, 1080 }, { 1024, 768 }, { 1366, 768 } } do
+			local wear, close = 0, 0
+			for _, e in UniformLayout.solve(Uniforms.DEFAULT, size[1], size[2]) do
+				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
+				wear += if e.action and e.action.name == "pick" then 1 else 0
+				close += if e.action and e.action.name == "close" then 1 else 0
+			end
+			assert(wear == #Uniforms.list - 1 and close == 1)
+		end
+	end,
+	["a player swings what they have, and a new item starts up"] = function()
+		local world = Server.new()
+		local Wear = world.load("Wear")
+		Wear.start()
+		local character = require("./instances").character(world.workspace)
+		character:FindFirstChildOfClass("Humanoid").Health = 100
+		local player: any = { UserId = 1, Character = character }
+		table.insert(world.players, player)
+		local visor = { uid = "v", id = "hp_anvil_visor" }
+		local helmet: any = { uid = "h", id = "helmet_anvil", parts = { visor = visor } }
+		Wear.follow(character, { uid = "p", id = "@person", parts = { helmet = helmet } } :: any)
+		assert(character:GetAttribute("VisorDown") == nil)
+		world.ask(player, "WearSwing", "nightVision")
+		assert(character:GetAttribute("NightVisionDown") == nil, "there is no night vision")
+		world.ask(player, "WearSwing", "visor")
+		assert(character:GetAttribute("VisorDown") == true)
+		world.ask(player, "WearSwing", "visor")
+		assert(character:GetAttribute("VisorDown") == nil)
+		world.pass(1)
+		world.ask(player, "WearSwing", "visor")
+		helmet.parts.visor = nil
+		world.pass(0.5)
+		assert(character:GetAttribute("VisorDown") == nil)
+		world.ask(player, "WearSwing", { "visor" })
+		-- Nobody holds an enemy's visor, so it comes down by itself.
+		local enemy = require("./instances").character(world.workspace)
+		helmet.parts.visor = visor
+		Wear.follow(enemy, { uid = "e", id = "@person", parts = { helmet = helmet } } :: any)
+		assert(enemy:GetAttribute("VisorDown") == true)
+	end,
 	["a bad import is noticed"] = function()
 		local model = {}
 		for _, piece in Shapes.get("helmet_varrow_hc").pieces do
@@ -226,11 +314,11 @@ return {
 		}
 		Wear.follow(character, person)
 		assert(character:HasTag("Soldier"))
-		assert(character:GetAttribute("Worn") == "helmet_varrow_hc,hp_strake_g24," .. Wear.UNIFORM)
+		assert(character:GetAttribute("Worn") == "helmet_varrow_hc,hp_strake_g24," .. Uniforms.DEFAULT)
 		person.parts.rig = { uid = "r", id = "rig_split6" }
 		world.pass(0.5)
 		assert(table.find(Worn.read(character:GetAttribute("Worn")), "rig_split6"))
 		Wear.follow(character, { uid = "b", id = "@person", parts = {} } :: any)
-		assert(character:GetAttribute("Worn") == Wear.UNIFORM)
+		assert(character:GetAttribute("Worn") == Uniforms.DEFAULT)
 	end,
 }

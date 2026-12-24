@@ -24,6 +24,7 @@ local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Saves = require("./Saves")
 local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
 local Travel = require("./Travel")
+local Uniforms = require("./Uniforms")
 local Wear = require("./Wear")
 
 -- What everyone in the raid gets to know. Times are the server's clock.
@@ -304,7 +305,7 @@ function deploy(player: Player, runner: Runner)
 		return
 	end
 	InventoryServer.wear(player, person)
-	Wear.follow(character, person)
+	Wear.follow(character, person, Uniforms.of(player))
 	tell(player, runner)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart

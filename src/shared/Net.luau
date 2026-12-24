@@ -25,6 +25,8 @@ export type Name =
 	| "GrenadeBang" -- server: number, item id, position
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
+	| "WearSwing" -- client: "nightVision" or "visor", down or up again
+	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -60,6 +62,8 @@ local NAMES: { Name } = {
 	"GrenadeBang",
 	"MeleeSwing",
 	"MeleeStrike",
+	"WearSwing",
+	"Uniform",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",

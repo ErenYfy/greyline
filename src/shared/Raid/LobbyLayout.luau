@@ -279,11 +279,21 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		sheet,
 		rightX,
 		top + 50,
-		rightW,
+		rightW - 90,
 		40,
 		if ready > 0 then `Quests  ·  {ready} done` else "Quests and skills",
 		if screen.xp then { name = "quests", arg = nil } else nil,
 		{ size = 15, colour = if ready > 0 then Style.good else nil }
+	)
+	Sheet.button(
+		sheet,
+		rightX + rightW - 82,
+		top + 50,
+		82,
+		40,
+		"Uniform",
+		if screen.loaded then { name = "uniform", arg = nil } else nil,
+		{ size = 15 }
 	)
 	if screen.xp then
 		QuestLayout.level(sheet, edge + leftW - 240, top + 8, 240, screen.xp)

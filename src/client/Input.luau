@@ -21,6 +21,8 @@ export type Action =
 	| "secondary"
 	| "holster"
 	| "nextGun"
+	| "nightVision"
+	| "visor"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -39,6 +41,8 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	primary = { Enum.KeyCode.One },
 	secondary = { Enum.KeyCode.Two },
 	holster = { Enum.KeyCode.Three },
+	nightVision = { Enum.KeyCode.N },
+	visor = { Enum.KeyCode.J },
 	nextGun = { Enum.KeyCode.DPadDown },
 }
 

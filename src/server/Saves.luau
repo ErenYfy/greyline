@@ -22,6 +22,7 @@ export type Data = {
 	stash: Items.Item?,
 	money: number,
 	progress: Quests.Progress, -- server/Progress changes it
+	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
