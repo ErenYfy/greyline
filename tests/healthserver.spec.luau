@@ -164,6 +164,7 @@ return {
 		guns.onShot(function()
 			shots += 1
 		end)
+		world.pass(0.3) -- the gun comes up
 		world.ask(player, "HealthUse")
 		world.ask(player, "GunFire", HERE, Vector3.new(0, 0, -1))
 		assert(shots == 0)

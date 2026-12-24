@@ -1,0 +1,201 @@
+--!strict
+-- Everything worn on the head, and the parts that go on helmets. Which part
+-- goes on which helmet is measured from the models (Wear/Shapes).
+local Shapes = require("../Wear/Shapes")
+local Types = require("./Types")
+
+local list: { Types.Def } = {}
+
+local function add(
+	id: string,
+	name: string,
+	short: string,
+	slot: Types.Slot,
+	size: { w: number, h: number },
+	weight: number,
+	price: number
+): Types.Def
+	local def: Types.Def = {
+		id = id,
+		name = name,
+		short = short,
+		size = size,
+		weight = weight,
+		price = price,
+		stack = 1,
+		slots = { slot },
+	}
+	table.insert(list, def)
+	return def
+end
+
+local SMALL, WIDE, BIG = { w = 1, h = 1 }, { w = 2, h = 1 }, { w = 2, h = 2 }
+
+-- How much of the head a helmet covers.
+local HIGH: { Types.Area } = { "top", "back" }
+local LOW: { Types.Area } = { "top", "back", "ears" }
+local FULL: { Types.Area } = { "top", "back", "ears", "face", "jaw" }
+
+-- id, name, short, kg, price, class, durability, ricochet, covers
+type Helmet = { any }
+local helmets: { Helmet } = {
+	{ "varrow_hc", "Grey Varrow HC Helmet", "HC GY", 1.2, 52000, 3, 38, 0.3, HIGH },
+	{ "varrow_hc_bk", "Black Varrow HC Helmet", "HC BK", 1.2, 52000, 3, 38, 0.3, HIGH },
+	{ "varrow_hc_tn", "Tan Varrow HC Helmet", "HC TN", 1.2, 52000, 3, 38, 0.3, HIGH },
+	{ "varrow_hc_carbon", "Grey Varrow HC Carbon", "HC-C GY", 0.95, 64000, 3, 36, 0.3, HIGH },
+	{ "varrow_mt", "Grey Varrow MT Helmet", "MT GY", 1, 28000, 2, 30, 0.2, HIGH },
+	{ "varrow_sf", "Tan Varrow SF Helmet", "SF TN", 1.4, 82000, 4, 44, 0.35, HIGH },
+	{ "varrow_sf_rg", "Ranger Green Varrow SF Helmet", "SF RG", 1.4, 82000, 4, 44, 0.35, HIGH },
+	{ "varrow_sf_wg", "Wolf Grey Varrow SF Helmet", "SF WG", 1.4, 82000, 4, 44, 0.35, HIGH },
+	{ "wrenfold_caiman", "Tan Wrenfold Caiman", "Caimn TN", 1.1, 58000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_mc", "Veldt Wrenfold Caiman", "Caimn VD", 1.1, 62000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_wg", "Wolf Grey Wrenfold Caiman", "Caimn WG", 1.1, 58000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_bump", "Tan Wrenfold Caiman Bump", "CaimB TN", 0.6, 11000, 1, 16, 0.1, HIGH },
+	{ "bump_tn", "Tan Bump Helmet", "Bump TN", 0.6, 9000, 1, 15, 0.1, HIGH },
+	{ "eldmark_lb", "Desert Digital Eldmark LB Shell", "LB DD", 1.3, 50000, 3, 38, 0.3, HIGH },
+	{ "eldmark_ridgeback", "Tan Eldmark Ridgeback", "Ridgb TN", 1.3, 54000, 3, 40, 0.3, HIGH },
+	{ "eldmark_lw", "Coyote Eldmark LW Shell", "LW CY", 1.6, 18000, 2, 32, 0.2, LOW },
+	{ "eldmark_ac", "Eldmark AC Combat Helmet", "AC", 1.5, 44000, 3, 40, 0.25, LOW },
+	{ "calder_cb", "Black Calder CB Helmet", "CB BK", 1.3, 55000, 3, 40, 0.3, HIGH },
+	{ "calder_railback", "Coyote Calder Railback", "Railb CY", 1.3, 56000, 3, 40, 0.3, HIGH },
+	{ "calder_railback_bk", "Black Calder Railback", "Railb BK", 1.3, 56000, 3, 40, 0.3, HIGH },
+	{ "clearholt_warden", "Tan Clearholt Warden", "Wardn TN", 1.6, 52000, 3, 42, 0.3, LOW },
+	{ "ashby_cs", "Tan Ashby Combat Shell", "CmbSh TN", 1.5, 46000, 3, 40, 0.25, LOW },
+	{ "ashby_cs_bk", "Black Ashby Combat Shell", "CmbSh BK", 1.5, 46000, 3, 40, 0.25, LOW },
+	{ "ashby_cs_od", "Olive Ashby Combat Shell", "CmbSh OD", 1.5, 46000, 3, 40, 0.25, LOW },
+	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
+	{ "steelpot", "Kordava Pot Steel Helmet", "Steelpot", 1.5, 14000, 2, 30, 0.25, LOW },
+	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 96000, 4, 54, 0.4, LOW },
+	{ "kordava_k28", "Olive Kordava K-28", "K-28 OD", 2, 16000, 2, 34, 0.3, LOW },
+	{ "kordava_k47", "Olive Kordava K-47", "K-47 OD", 1.4, 50000, 3, 40, 0.3, LOW },
+	{ "kordava_k47_bk", "Black Kordava K-47", "K-47 BK", 1.4, 50000, 3, 40, 0.3, LOW },
+	{ "kordava_k47_px", "Mossgrid Kordava K-47", "K-47 MG", 1.4, 53000, 3, 40, 0.3, LOW },
+	{ "kordava_k63", "Kordava K-63 Assault Helmet", "K-63", 2.9, 92000, 4, 52, 0.4, LOW },
+	{ "kordava_lynx", "Black Kordava Lynx", "Lynx BK", 3.2, 104000, 4, 56, 0.45, LOW },
+	{ "kordava_lynx_od", "Olive Kordava Lynx", "Lynx OD", 3.2, 104000, 4, 56, 0.45, LOW },
+	{ "kordava_z12", "Kordava Z-12 Titanium Helmet", "Z-12", 3.6, 128000, 5, 52, 0.45, LOW },
+	{ "kordava_tanker", "Kordava Tank Crew Helmet", "Tanker", 1.3, 9000, 1, 20, 0.1, LOW },
+	{ "hc4_shield", "Olive HC-4 Shield Helmet", "HC-4 OD", 2.4, 112000, 4, 46, 0.3, LOW },
+	{ "anvil", "Kordava Anvil Assault Helmet", "Anvil", 4.2, 340000, 6, 60, 0.45, LOW },
+	{ "halo_visor", "Varrow Halo Mask Helmet", "Halo", 2.1, 74000, 3, 36, 0.25, FULL },
+	{ "picket", "Bastel Picket Riot Helmet", "Picket", 1.8, 34000, 2, 34, 0.15, FULL },
+}
+for _, h in helmets do
+	local def = add(`helmet_{h[1]}`, h[2], h[3], "helmet", BIG, h[4], h[5])
+	def.armor = { class = h[6], durability = h[7], zones = { "head" }, ricochet = h[8], covers = h[9] }
+end
+
+add("hat_ballcap", "Ranger Green Ball Cap", "Cap RG", "helmet", WIDE, 0.1, 1800)
+add("hat_bandana", "Olive Bandana", "Bandana", "helmet", SMALL, 0.05, 900)
+add("hat_beret", "Wool Beret", "Beret", "helmet", SMALL, 0.1, 2200)
+add("hat_boonie", "Veldt Boonie Hat", "Boon VD", "helmet", WIDE, 0.12, 2600)
+add("hat_boonie_tn", "Tan Boonie Hat", "Boon TN", "helmet", WIDE, 0.12, 2400)
+add("hat_boonie_wd", "Woodland Boonie Hat", "Boon WL", "helmet", WIDE, 0.12, 2600)
+add("hat_patrol", "Patrol Cap", "PatrlCap", "helmet", WIDE, 0.1, 2000)
+add("hat_shemagh_wrap", "Shemagh Headwrap", "Headwrap", "helmet", SMALL, 0.15, 2400)
+add("hat_ushanka", "Fur Hat", "Fur hat", "helmet", BIG, 0.35, 5200)
+add("hat_watchcap", "Coyote Watch Cap", "WatchCap", "helmet", SMALL, 0.08, 1500)
+
+-- `hearing` is how much louder quiet sounds get.
+local function headset(
+	id: string,
+	name: string,
+	short: string,
+	weight: number,
+	price: number,
+	hearing: number
+)
+	add(`headset_{id}`, name, short, "headset", BIG, weight, price).hearing = hearing
+end
+headset("quillmere_c3", "Quillmere Comline III", "Coml III", 0.4, 28000, 1.2)
+headset("quillmere_c4", "Quillmere Comline IV", "Coml IV", 0.42, 34000, 1.25)
+headset("quillmere_c5", "Quillmere Comline V", "Coml V", 0.44, 46000, 1.35)
+headset("strake_freeman", "Strake Freeman V", "Freeman", 0.43, 44000, 1.35)
+headset("strake_g1_mic", "Strake G-1 Comms", "G-1", 0.4, 30000, 1.25)
+headset("tolvane_bastion", "Tolvane Bastion", "Bastion", 0.42, 36000, 1.3)
+headset("tolvane_supra", "Tolvane Supra", "Supra", 0.38, 24000, 1.15)
+
+add("eyes_lumivane_crossline", "Lumivane Crossline", "Crosslin", "eyes", SMALL, 0.05, 6000)
+add("eyes_lumivane_dustround", "Lumivane Round Dust Goggles", "Dustrnd", "eyes", SMALL, 0.12, 4200)
+add("eyes_lumivane_gk50", "Lumivane GK-50 Goggles", "GK-50", "eyes", WIDE, 0.2, 11000)
+add("eyes_lumivane_otw", "Lumivane OTW Goggles", "OTW", "eyes", WIDE, 0.18, 9800)
+add("eyes_ostrin_canister", "Ostrin Canister Sunglasses", "Canister", "eyes", SMALL, 0.04, 5200)
+add("eyes_ostrin_diffract", "Ostrin Diffract", "Diffract", "eyes", SMALL, 0.05, 5800)
+add("eyes_ostrin_jshield", "Ostrin J-Shield", "J-Shield", "eyes", SMALL, 0.05, 6400)
+add("eyes_ostrin_lowline", "Ostrin Lowline Goggles", "Lowline", "eyes", WIDE, 0.18, 10500)
+add("eyes_ostrin_navigator", "Ostrin Navigator", "Navigatr", "eyes", SMALL, 0.03, 3400)
+add("eyes_ostrin_roamer", "Ostrin Roamer", "Roamer", "eyes", SMALL, 0.04, 3200)
+
+add("face_grimwald_gp5", "Grey Grimwald GP-5 Gas Mask", "GP-5 GY", "face", BIG, 0.9, 9000)
+add("face_hollowmere_bala", "Black Hollowmere Fleece Balaclava", "Fleece", "face", SMALL, 0.1, 3400)
+add("face_hollowmere_kv_open", "Olive Hollowmere KV Hood", "KV OD", "face", SMALL, 0.08, 2800)
+add("face_hollowmere_neoprene", "Hollowmere Neoprene Half Mask", "Neoprene", "face", SMALL, 0.08, 2200)
+add("face_hollowmere_shemagh", "Olive Hollowmere Shemagh", "Shemagh", "face", SMALL, 0.15, 2600)
+add("face_hollowmere_ski", "Black Hollowmere Knit Ski Mask", "Knit BK", "face", SMALL, 0.08, 2400)
+add("face_hollowmere_veil", "Hollowmere Camouflage Veil", "Veil", "face", SMALL, 0.12, 3800)
+add("face_strake_m50", "Black Strake M-50 Gas Mask", "M-50 BK", "face", BIG, 0.8, 24000)
+add("face_strake_mesh", "Strake Steel Mesh Mask", "MeshMask", "face", SMALL, 0.2, 3600)
+add("face_strake_respirator", "Black Strake Half Respirator", "Respr BK", "face", SMALL, 0.3, 5200)
+
+add("hp_strake_g24", "Strake G-24 Night Vision Mount", "G-24", "mount", SMALL, 0.16, 18000)
+add("hp_nvg_m14", "Lumivane M-14 Monocular", "M-14", "nightVision", SMALL, 0.35, 78000)
+add("hp_nvg_b7", "Lumivane B-7 Night Vision", "B-7", "nightVision", WIDE, 0.6, 95000)
+add("hp_nvg_d31", "Lumivane D-31 Binocular", "D-31", "nightVision", WIDE, 0.55, 150000)
+add("hp_quad18_nvg", "Lumivane Quad-18", "Q-18", "nightVision", WIDE, 0.9, 260000)
+add("hp_thermal_mono", "Lumivane T-1 Thermal Monocular", "T-1", "nightVision", SMALL, 0.35, 180000)
+add("hp_light_k1", "Lumivane K1 Helmet Light", "K1", "light", SMALL, 0.08, 7000)
+add("hp_light_surge", "Lumivane Surge Helmet Light", "Surge", "light", SMALL, 0.1, 9500)
+add("hp_light_duo", "Lumivane Duo Helmet Light", "Duo", "light", SMALL, 0.06, 6000)
+add("hp_cover_caiman", "Veldt Caiman Helmet Cover", "Caimn VD", "cover", SMALL, 0.1, 5500)
+add("hp_cover_mesh", "Mesh Helmet Net", "HelmNet", "cover", SMALL, 0.1, 2400)
+add("hp_cover_scrim", "Scrim Helmet Net", "Scrim", "cover", SMALL, 0.2, 3800)
+
+local function guard(
+	id: string,
+	name: string,
+	short: string,
+	slot: Types.Slot,
+	size: { w: number, h: number },
+	weight: number,
+	price: number,
+	class: number,
+	durability: number,
+	covers: { Types.Area }
+)
+	add(id, name, short, slot, size, weight, price).armor =
+		{ class = class, durability = durability, zones = { "head" }, covers = covers, ricochet = 0.3 }
+end
+local FACE: { Types.Area } = { "face", "jaw" }
+guard("hp_mandible", "Strake Jaw Guard", "Jaw", "jaw", WIDE, 0.5, 26000, 3, 24, { "jaw" })
+guard("hp_ear_covers", "Strake Ear Plates", "EarPlate", "ears", WIDE, 0.4, 22000, 3, 24, { "ears" })
+guard("hp_upplate", "Varrow Helmet Armor Plate", "HelmPlt", "plate", BIG, 0.9, 48000, 4, 30, { "top" })
+guard("hp_faceshield_clear", "Strake Face Shield", "FaceShld", "visor", BIG, 0.9, 32000, 2, 26, FACE)
+guard("hp_hc4_visor", "HC-4 Visor", "HC-4 Vis", "visor", BIG, 1, 36000, 3, 30, FACE)
+guard("hp_k63_visor", "K-63 Armored Visor", "K-63 Vis", "visor", BIG, 1.3, 40000, 4, 34, FACE)
+guard("hp_lynx_visor", "Black Lynx Armored Visor", "LynxV BK", "visor", BIG, 1.4, 38000, 4, 34, FACE)
+guard("hp_lynx_visor_od", "Olive Lynx Armored Visor", "LynxV OD", "visor", BIG, 1.4, 38000, 4, 34, FACE)
+guard("hp_anvil_visor", "Anvil Faceplate", "AnvilFce", "visor", BIG, 1.6, 90000, 6, 40, FACE)
+
+-- A part fits a helmet when its model knows how to sit there. Night vision
+-- goes on a mount, which then goes on the helmet.
+for _, part in list do
+	local shape = Shapes.get(part.id)
+	if shape == nil or shape.fits == nil then
+		continue
+	end
+	local fits = {}
+	for _, host in list do
+		local takes = if shape.mount then host.id == shape.mount else Shapes.seat(host.id, part.id) ~= nil
+		if takes then
+			table.insert(fits, host.id)
+			local slots: { Types.Slot } = host.partSlots or {}
+			if table.find(slots, part.slots[1]) == nil then
+				table.insert(slots, part.slots[1])
+			end
+			host.partSlots = slots
+		end
+	end
+	part.fits = fits
+end
+
+return list
