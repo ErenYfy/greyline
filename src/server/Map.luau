@@ -36,6 +36,12 @@ local function rest()
 	end
 end
 
+-- How full a voxel has to be for the surface to come out at `height`. Roblox
+-- draws it from the middle of the voxel up, not from its bottom.
+local function filled(height: number, low: number): number
+	return math.clamp((height - low - CELL / 2) / CELL, 0, 1)
+end
+
 local function ground()
 	local terrain = workspace.Terrain
 	local kinds: { [string]: Enum.Material } = {}
@@ -68,11 +74,13 @@ local function ground()
 					local kind = kinds[surface]
 					for j = 1, rows do
 						local low = DEEP + (j - 1) * CELL
-						local full = math.clamp((height - low) / CELL, 0, 1)
+						local full = filled(height, low)
+						-- Water does start at the bottom of its voxel.
+						local wet = math.clamp((Ground.WATER - low) / CELL, 0, 1)
 						if full > 0 then
 							materials[i][j][k], fill[i][j][k] = kind, full
-						elseif low + CELL / 2 < Ground.WATER then
-							materials[i][j][k], fill[i][j][k] = Enum.Material.Water, 1
+						elseif wet > 0 then
+							materials[i][j][k], fill[i][j][k] = Enum.Material.Water, wet
 						end
 					end
 				end

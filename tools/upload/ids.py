@@ -75,7 +75,7 @@ def plugin(pack, folder):
 
 
 def read(pack, logs, folder):
-    have, up, problems = known(pack), uploaded(pack), {}
+    have, up, problems, pieces = known(pack), uploaded(pack), {}, {}
     for path in sorted(glob.glob(f"{logs}/*.log"), key=os.path.getmtime):
         with open(path, encoding="utf-8", errors="replace") as lines:
             for line in lines:
@@ -89,7 +89,14 @@ def read(pack, logs, folder):
                 if up.get(key) != row["asset"]:
                     continue  # from an older upload
                 if row.get("meshes"):
-                    have[key] = {"asset": row["asset"], "meshes": row["meshes"]}
+                    # Studio cuts long lines off, so a big model comes in pieces.
+                    got = pieces.setdefault((path, key), {})
+                    got[row.get("piece", 1)] = row["meshes"]
+                    if len(got) < row.get("of", 1):
+                        problems[key] = "not all of its meshes are in the logs"
+                        continue
+                    meshes = [mesh for _, piece in sorted(got.items()) for mesh in piece]
+                    have[key] = {"asset": row["asset"], "meshes": meshes}
                     problems.pop(key, None)
                 else:
                     problems[key] = row.get("problem", "no meshes in it")
