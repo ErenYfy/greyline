@@ -139,6 +139,8 @@ def material(surface, clear=0.0, glow=False, overlay=False):
         im.interpolation = "Cubic" if folder == "leaves/" else "Linear"
         link(im.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.85 if folder else 0.45
+        if surface == "prints":  # stencils show only their letters
+            alpha = im.outputs["Alpha"]
         if folder:
             if folder == "leaves/":  # alpha cut-out as the game does it, plus light through the leaf
                 cut = n.new("ShaderNodeMath")
@@ -476,7 +478,7 @@ def sky(kind="day"):
 
 # name: (eye, look at) in the area's own space, x east, y up, z south; field of
 # view; exposure when it isn't the outdoor one
-IN = 1.35
+IN, HALL = 1.35, 1.9
 SHOTS = {"Gasstation": {
     "road": ((-92, 6.2, 112), (4, 8.5, 45), 50),
     "front": ((72, 6.0, 92), (4, 8.5, 28), 54),
@@ -507,6 +509,18 @@ SHOTS = {"Gasstation": {
     "corridor": ((-512, 7, 230), (-400, 5.6, 230), 72, IN),
     "flat": ((-406.6, 7.4, 323), (-423, 3.6, 305), 78, IN),
     "above_blocks": ((-250, 130, 560), (-480, 0, 310), 50),
+}, "Railyard": {
+    "yard": ((452, 7, -272), (620, 9, -248), 62),
+    "tunnel": ((872, 6.5, -262), (960, 9, -246), 56),
+    "dock": ((664, 6, -300), (560, 10, -345), 62),
+    "depot": ((458, 8.8, -350), (560, 9, -392), 68, HALL),
+    "cold": ((790, 6.4, -368), (720, 7, -400), 68, HALL),
+    "hall": ((553, 6.4, -28), (520, 10, -120), 70, HALL),
+    "crates": ((458, 20.4, -76), (560, 6, -130), 70, HALL),
+    "shed": ((672, 6.4, -138), (780, 9, -172), 66, HALL),
+    "sorting": ((668, 6.2, -26), (760, 6, -40), 68, HALL),
+    "row": ((446, 6.4, 54), (560, 9, 40), 58),
+    "above_yard": ((330, 210, 240), (680, -30, -200), 46),
 }}
 
 

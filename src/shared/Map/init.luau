@@ -26,14 +26,13 @@ export type Area = {
 
 local Map = {}
 
-Map.areas = { GasStation, Town, Apartments } :: { Area }
+Map.areas = { GasStation, Town, Apartments, RailYard } :: { Area }
 
 -- Laid out but not dressed: walls, rooms, cover and marks are final, models are
 -- still missing (Wanted.luau). The server doesn't build these. When an area is
 -- finished it moves up to `areas`.
 Map.planned = {
 	Factory,
-	RailYard,
 	Docks,
 	Canal,
 	EastBridge,
@@ -41,6 +40,9 @@ Map.planned = {
 	RadioHill,
 	Checkpoint,
 } :: { Area }
+
+-- The roads and the railway, for the whole map. The server builds them.
+Map.roads = Roads :: Area
 
 -- Everything between the areas.
 Map.between = { Roads, Woods } :: { Area }
