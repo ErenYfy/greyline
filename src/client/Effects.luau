@@ -71,7 +71,7 @@ function Effects.muzzleFlash(at: CFrame)
 		part.Parent = folder
 		flashPart, flashLight = part, light
 	end
-	assert(part ~= nil)
+	assert(part, "no part to draw with")
 	part.CFrame = at;
 	(part:FindFirstChild("Flash") :: ParticleEmitter):Emit(6);
 	(part:FindFirstChild("Smoke") :: ParticleEmitter):Emit(2)

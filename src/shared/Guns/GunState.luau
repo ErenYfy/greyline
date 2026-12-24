@@ -89,13 +89,13 @@ local function bestSpare(state: State): number?
 	return best
 end
 
-function GunState.canReload(gun: Types.Gun, state: State): boolean
+function GunState.canReload(state: State): boolean
 	local best = bestSpare(state)
 	return state.reload == nil and best ~= nil and (not state.chambered or state.spares[best] > state.mag)
 end
 
 function GunState.startReload(gun: Types.Gun, state: State, now: number): Reload?
-	if not GunState.canReload(gun, state) then
+	if not GunState.canReload(state) then
 		return nil
 	end
 	local kind: Types.ReloadKind = if state.chambered then "loaded" else "empty"
@@ -106,7 +106,7 @@ end
 
 -- Swaps the magazines once the time is up. A half-full magazine goes back to the
 -- pouch; an empty one is dropped.
-function GunState.finishReload(gun: Types.Gun, state: State, now: number, early: number?): boolean
+function GunState.finishReload(state: State, now: number, early: number?): boolean
 	local reload = state.reload
 	if reload == nil or now + (early or 0) < reload.endsAt then
 		return false

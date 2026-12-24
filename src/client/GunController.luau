@@ -198,7 +198,7 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 		local turn = timeline.bumps[bumpsPlayed].turn
 		kickTurn:push(turn * math.rad(1))
 	end
-	if GunState.finishReload(h.gun, h.state, now) then
+	if GunState.finishReload(h.state, now) then
 		return nil
 	end
 	return { kind = reload.kind, progress = progress }

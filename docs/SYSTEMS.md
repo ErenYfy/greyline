@@ -1,0 +1,30 @@
+# Who builds what
+
+Each system owns its files. Only its owner edits them. Systems meet at the types and functions listed here, so they can be built at the same time.
+
+## Shared by everyone (base thread owns it, ask before changing)
+
+- `src/shared/Items/Types.luau`: what an item is, and how a saved item looks. New items go in a new file next to it, plus one line in `Items/init.luau`.
+- `src/shared/Net.luau`: remote names. Each system adds its own lines.
+- `src/raid/*/init.*.luau`: start-up. Each system adds one `start()` line.
+- `src/shared/Core`: small tools with specs.
+
+## Systems
+
+| System | Owns | Gives to others | Needs |
+| --- | --- | --- | --- |
+| Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit(listener)`, `GunServer.give`, `GunServer.take` | Items |
+| Inventory and saves | `shared/Inventory`, `server/Inventory`, `server/Saves` | move, split, merge, drop, fill, take one item out of a bag inside a body; load and save a profile | Items |
+| Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.damage(character, zone, hit)`, `Health.onDeath(listener)` | `GunServer.onHit`, Items (`armor`, `medical`, `food`) |
+| AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness)`, spawn points | `Health.damage`, a gun |
+| Menus | `client/Menus` | inventory screen, trader screen, gunsmith screen | Inventory |
+| Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |
+| Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
+
+## Rules
+
+- Put rules and maths in `src/shared` with no Roblox services, and write specs for them. Services stay in thin files.
+- Every remote is checked with `Validate` and `RateLimiter` before it does anything.
+- No tuning per item. If an item needs a special case, a point on its model is wrong.
+- No stand-in models, and no uploads to Roblox until Eren says so.
+- Run `lune run tests/run`, StyLua, Selene and the type check before every push.

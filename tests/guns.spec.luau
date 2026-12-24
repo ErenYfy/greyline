@@ -68,8 +68,8 @@ return {
 		local before = GunState.rounds(state)
 		local reload = GunState.startReload(gun, state, 20)
 		assert(reload.kind == "loaded" and not GunState.fire(gun, state, 20.5))
-		assert(not GunState.finishReload(gun, state, 21))
-		assert(GunState.finishReload(gun, state, reload.endsAt))
+		assert(not GunState.finishReload(state, 21))
+		assert(GunState.finishReload(state, reload.endsAt))
 		assert(GunState.rounds(state) == gun.magSize + 1)
 		assert(#state.spares == 3 and table.find(state.spares, before - 1) ~= nil, "half-full magazine kept")
 	end,
@@ -79,7 +79,7 @@ return {
 			GunState.fire(gun, state, i)
 		end
 		local reload = GunState.startReload(gun, state, 50)
-		assert(reload.kind == "empty" and GunState.finishReload(gun, state, reload.endsAt))
+		assert(reload.kind == "empty" and GunState.finishReload(state, reload.endsAt))
 		assert(GunState.rounds(state) == gun.magSize and state.chambered and not state.boltOpen)
 		assert(#state.spares == 2)
 	end,
@@ -102,11 +102,11 @@ return {
 			elseif GunState.fire(gun, state, now) then
 				fired += 1
 			end
-			GunState.finishReload(gun, state, now)
+			GunState.finishReload(state, now)
 			assert(total() + fired == start, `{total()} + {fired} at {now}`)
 		end
 		assert(fired == start, "every round can be used")
-		assert(not GunState.canReload(gun, state))
+		assert(not GunState.canReload(state))
 	end,
 	["a full gun doesn't reload"] = function()
 		local state = GunState.new(gun, 3)

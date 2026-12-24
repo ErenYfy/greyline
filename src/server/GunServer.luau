@@ -90,7 +90,7 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 		return
 	end
 	-- The reload may be done on the player's side a moment before it is here.
-	GunState.finishReload(holder.gun, holder.state, now, GunState.EARLY)
+	GunState.finishReload(holder.state, now, GunState.EARLY)
 	if not GunState.fire(holder.gun, holder.state, now, GunState.EARLY) then
 		tell(player)
 		return
@@ -175,7 +175,7 @@ function GunServer.start()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for _, holder in holders do
-			GunState.finishReload(holder.gun, holder.state, now)
+			GunState.finishReload(holder.state, now)
 		end
 		for i = #flights, 1, -1 do
 			if not fly(flights[i], dt) then
