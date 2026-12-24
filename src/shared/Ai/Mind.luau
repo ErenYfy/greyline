@@ -393,7 +393,7 @@ local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		f.nextCover = w.now + (if c.visible then between(w, 0.8, 2.2) else 0)
 		m.fight = f
 	end
-	assert(f)
+	assert(f, "deciding a fight without one")
 	m.search, m.patrolTo = nil, nil
 	m.wary = w.now + 60
 	if c.visible then
@@ -450,7 +450,7 @@ local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 			end
 		end
 	end
-	assert(order)
+	assert(order, "no decision")
 	if b.rounds <= 0 and b.spares then
 		order.reload = true
 	end
