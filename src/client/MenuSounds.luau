@@ -113,6 +113,7 @@ function MenuSounds.start()
 	end
 	InventoryClient.onRefused(refused)
 	Net.event("LobbyNo").OnClientEvent:Connect(refused)
+	Net.event("TraderNo").OnClientEvent:Connect(refused)
 
 	local before: WorldSounds.Held? = nil
 	local owner: string? = nil

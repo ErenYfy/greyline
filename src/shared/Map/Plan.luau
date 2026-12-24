@@ -8,6 +8,9 @@ export type Pad = { x0: number, z0: number, x1: number, z1: number, surface: str
 local Plan = {}
 
 Plan.HALF = 1000 -- the map runs from -1000 to 1000 both ways
+Plan.OUTER = 1120 -- the ground goes on this far; what waits there is in `border`
+Plan.border =
+	{ north = "mines", west = "mines", south = "snipers", east = "snipers" } :: { [string]: "mines" | "snipers" }
 
 Plan.roads = {
 	{ width = 33, points = { { 0, -420 }, { 0, 1000 } } },

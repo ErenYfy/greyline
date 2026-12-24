@@ -20,6 +20,7 @@ local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
 local Worn = harness.shared("Wear/Worn")
 local Vector3 = harness.Vector3
+local CFrame = harness.CFrame
 
 local EYES = Kinds.get("drifter").eyes
 local EYE = Vector3.new(0, 4.6, 0)
@@ -335,6 +336,32 @@ return {
 				local frame = CarryPose.waist(pitch) * CarryPose.gun(gun.rig, body, pitch, "aimed")
 				harness.near(math.asin(frame.LookVector.Y), pitch, 1e-3)
 				harness.near(frame.LookVector.X, 0, 1e-3)
+			end
+		end
+	end,
+	["lying down and leaning, the gun still points where they look and both hands reach"] = function()
+		local body = {
+			leftShoulder = Vector3.new(-1, 0.56, 0),
+			rightShoulder = Vector3.new(1, 0.56, 0),
+			arm = 1.77,
+		}
+		for _, gun in Guns.list do
+			for _, pitch in { -0.2, 0, 0.5 } do
+				local frame = CarryPose.gun(gun.rig, body, pitch, "aimed", true)
+				local left = frame * CarryPose.support(gun.rig, body, frame, "aimed")
+				local right = frame * CarryPose.trigger(gun.rig)
+				assert((left - body.leftShoulder).Magnitude <= body.arm, `{gun.id}: left hand`)
+				assert((right - body.rightShoulder).Magnitude <= body.arm, `{gun.id}: right hand`)
+				local hips = CarryPose.hips(3)
+				local chest = hips * CarryPose.waist(pitch, 0, true) * CFrame.new(0, 1, 0)
+				harness.near(math.asin((chest * frame).LookVector.Y), pitch, 1e-3)
+				local height = 3 + (chest * frame).Position.Y
+				assert(height > 0.4 and height < 2, `gun {height} studs up`)
+			end
+			for _, lean in { -0.35, 0.35 } do
+				local frame = CarryPose.waist(0, lean) * CarryPose.gun(gun.rig, body, 0, "aimed")
+				harness.near(frame.LookVector.Y, 0, 1e-3)
+				assert((frame.UpVector.X > 0) == (lean > 0), "leans the wrong way")
 			end
 		end
 	end,

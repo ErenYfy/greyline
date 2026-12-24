@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local SpeedGuard = require(ReplicatedStorage.Shared.SpeedGuard)
 
 local Characters = {}
@@ -19,6 +20,7 @@ local SHIRT = Color3.fromRGB(86, 90, 66)
 local TROUSERS = Color3.fromRGB(74, 70, 58)
 
 local guards: { [Player]: SpeedGuard.Guard } = {}
+local limiter = RateLimiter.new(20, 12)
 local spawned: { (player: Player, character: Model) -> () } = {}
 
 function Characters.onSpawn(callback: (player: Player, character: Model) -> ())
@@ -97,7 +99,7 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 		return
 	end
 	local hurt = Movement.hurt(character)
-	local limit = (if hurt.sprint then Movement.SPRINT else Movement.WALK) * hurt.speed
+	local limit = Movement.limit(Movement.stance(character), hurt.sprint) * hurt.speed
 	local back = SpeedGuard.check(guard, root.Position, os.clock(), limit)
 	if back then
 		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
@@ -107,13 +109,25 @@ end
 
 function Characters.start()
 	Players.CharacterAutoLoads = false
-	Net.event("Stance").OnServerEvent:Connect(function(player, crouched: unknown)
-		if type(crouched) == "boolean" and player.Character then
-			player.Character:SetAttribute("Crouched", crouched)
+	Net.event("Stance").OnServerEvent:Connect(function(player, stance: unknown, lean: unknown)
+		local character = player.Character
+		if character == nil or not limiter:allow(player, os.clock()) then
+			return
 		end
+		if stance ~= "stand" and stance ~= "crouch" and stance ~= "prone" then
+			return
+		end
+		if lean ~= -1 and lean ~= 0 and lean ~= 1 then
+			return
+		end
+		-- Lying down counts as crouched for whoever only asks for that.
+		character:SetAttribute("Crouched", stance ~= "stand")
+		character:SetAttribute("Prone", stance == "prone")
+		character:SetAttribute("Lean", if stance == "prone" then 0 else lean)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		guards[player] = nil
+		limiter:forget(player)
 	end)
 	local waited = 0
 	RunService.Heartbeat:Connect(function(dt)
