@@ -19,8 +19,14 @@ local function noise(n: number): number
 	return (v - math.floor(v)) * 2 - 1
 end
 
-function Recoil.shot(recoil: Types.Recoil, shotInBurst: number, aimed: number, crouched: boolean): Kick
-	local steady = (1 + (recoil.aimed - 1) * aimed) * (if crouched then 0.85 else 1)
+function Recoil.shot(
+	recoil: Types.Recoil,
+	shotInBurst: number,
+	aimed: number,
+	crouched: boolean,
+	skill: number?
+): Kick
+	local steady = (1 + (recoil.aimed - 1) * aimed) * (if crouched then 0.85 else 1) * (skill or 1)
 	-- The first shots jump the most, then the shooter leans into it.
 	local lean = 0.62 + 0.55 * math.exp(-(shotInBurst - 1) / 3)
 	local drift = math.sin(shotInBurst * 0.45) * 0.5 + noise(shotInBurst) * 0.5
