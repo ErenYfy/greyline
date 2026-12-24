@@ -47,6 +47,8 @@ type Held = {
 local player = Players.LocalPlayer
 local held: Held? = nil
 local rig: Model? = nil
+local heldUid: string? = nil -- the item, as the server names it
+local heldListeners: { (uid: string?) -> () } = {}
 
 local aim, sprint, wall = 0, 0, 0
 local stowed = 0
@@ -80,6 +82,16 @@ function GunController.current(): (Guns.Gun?, GunState.State?)
 		return held.gun, held.state
 	end
 	return nil, nil
+end
+
+-- Which item is in the hands.
+function GunController.uid(): string?
+	return heldUid
+end
+
+-- Called every time the server says what is in the hands.
+function GunController.onHeld(listener: (uid: string?) -> ())
+	table.insert(heldListeners, listener)
 end
 
 function GunController.drop()
@@ -116,6 +128,7 @@ function GunController.equip(id: string, state: GunState.State)
 	rig = view
 	held = { gun = gun, state = state, model = model, arms = arms, ports = CFrame.new(gun.rig.points.Port) }
 	aim, sprint, wall = 0, 0, 0
+	stowed = 1 -- it comes up from below
 end
 
 -- Takes the gun down out of view while something else is in the hands. It comes
@@ -204,14 +217,14 @@ local function tryFire(h: Held, camera: Camera, now: number)
 end
 
 -- The hands are on a bandage instead of the gun.
-local function handsBusy(): boolean
+function GunController.handsBusy(): boolean
 	local character = player.Character
 	return character ~= nil and character:GetAttribute("HandsBusy") ~= nil
 end
 
 local function startReload()
 	local h = held
-	if h == nil or handsBusy() or next(stowing) ~= nil then
+	if h == nil or GunController.handsBusy() or next(stowing) ~= nil then
 		return
 	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
@@ -280,7 +293,7 @@ function GunController.step(dt: number)
 	settleCamera(camera, dt)
 
 	local reload = stepReload(h, now)
-	local blocked = handsBusy() or next(stowing) ~= nil or wallAhead(h, camera)
+	local blocked = GunController.handsBusy() or next(stowing) ~= nil or wallAhead(h, camera)
 	local aiming = Input.held("aim") and reload == nil and not blocked and not Mover.sprinting()
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
@@ -350,7 +363,7 @@ function GunController.step(dt: number)
 end
 
 function GunController.busy(): boolean
-	return handsBusy()
+	return GunController.handsBusy()
 		or held ~= nil and (held.state.reload ~= nil or os.clock() - lastShot < BUSY_AFTER_SHOT)
 end
 
@@ -371,7 +384,12 @@ function GunController.start()
 		end
 	end)
 	Net.event("GunState").OnClientEvent
-		:Connect(function(id: string?, state: GunState.State, reloadLeft: number?)
+		:Connect(function(id: string?, state: GunState.State, reloadLeft: number?, uid: string?)
+			local same = uid == heldUid
+			heldUid = uid
+			for _, listener in heldListeners do
+				task.spawn(listener, uid)
+			end
 			if id == nil then
 				GunController.drop()
 				return
@@ -387,7 +405,7 @@ function GunController.start()
 					endsAt = now + reloadLeft,
 				}
 			end
-			if held and held.gun.id == id then
+			if held and held.gun.id == id and same then
 				held.state = state
 			else
 				GunController.equip(id, state)
