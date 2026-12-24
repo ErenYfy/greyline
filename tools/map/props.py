@@ -957,9 +957,8 @@ def meter_box(p):
     p.add("steel", GREY, rod((0, -0.35, 1.4), (0, -0.35, 6.4), 0.11, 8), box((0.2, 0.1, 0.4), (0.7, -0.77, 0), r=0.02))
 
 
-@prop("container", "box")
-def container(p):  # 20 foot steel box, doors at -Y
-    W, L, H, c = 8.0, 20.0, 8.6, (54, 92, 112)
+def steel_box(p, c):  # 20 foot shipping container, doors at -Y
+    W, L, H = 8.0, 20.0, 8.6
     prof = []
     n = 26
     for i in range(n):
@@ -985,6 +984,26 @@ def container(p):  # 20 foot steel box, doors at -Y
         for dx in (-0.9, 0.9):
             x = s * 1.88 + dx
             p.add("steel", GREY, rod((x, -L / 2 - 0.2, 0.3), (x, -L / 2 - 0.2, H - 0.3), 0.09, 8), beam((x, -L / 2 - 0.26, 3.6), (x + 0.8, -L / 2 - 0.26, 3.6), 0.1, 0.16))
+
+
+@prop("container", "box")
+def container(p):
+    steel_box(p, (54, 92, 112))
+
+
+@prop("container_red", "box")
+def container_red(p):
+    steel_box(p, (118, 48, 38))
+
+
+@prop("container_grey", "box")
+def container_grey(p):
+    steel_box(p, (128, 132, 128))
+
+
+@prop("container_green", "box")
+def container_green(p):
+    steel_box(p, (62, 84, 66))
 
 
 @prop("log_pile", "hull")
@@ -1163,4 +1182,6 @@ if __name__ == "__main__":
         print(f"{id:22}{p.triangles():7} tris  {len(p.parts):2} parts  {np.round(hi - lo, 1)}")
 
 
+import props_rail  # noqa: E402,F401  the rail yard's and the factory's props, which use the ones above
 import props_town  # noqa: E402,F401  (adds its own)
+import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)

@@ -34,7 +34,8 @@ export type Options = {
 	bands: boolean?,
 	ceiling: (Sketch.Colour | false)?,
 	lit: number?, -- share of the extra ceiling lamps that still work, 0 to 1
-	gable: { rise: number, surface: string?, colour: Sketch.Colour? }?, -- pitched roof, stepped ends
+	-- Pitched roof, with stepped brick ends, or `plain` ones under a barge board and no chimneys
+	gable: { rise: number, surface: string?, colour: Sketch.Colour?, plain: boolean? }?,
 }
 
 export type Shell = {
@@ -111,6 +112,7 @@ Shell.__index = Shell
 
 Shell.RUN = 1.3 -- how deep one step is; each rises 1
 local SLAB = 1
+local PAVING = 0.32 -- how far paving rises over the ground
 local RAIL: Sketch.Colour = { 92, 96, 98 }
 local STAIR: Sketch.Colour = { 170, 168, 162 }
 
@@ -728,8 +730,15 @@ export type Yard = {
 function Shell.yard(s: Sketch.Sketch, zone: string, ground: number?): Yard
 	local y0 = ground or -0.2
 	local yard = {}
+	local paves: { Rect } = {}
+	-- Without a height of its own a thing stands on the ground, or on paving laid before it.
 	function yard.put(id: string, x: number, z: number, turn: number?, loot: string?, y: number?)
 		local at = y or y0
+		for _, r in if y then {} else paves do
+			if x > r[1] and z > r[2] and x < r[3] and z < r[4] then
+				at = y0 + PAVING
+			end
+		end
 		s:prop(id, x, at + (if Wanted[id] then Wanted[id].lift or 0 else 0), z, turn)
 		if loot then
 			Shell.lootOn(s, zone, id, x, at, z, turn or 0, loot)
@@ -750,7 +759,8 @@ function Shell.yard(s: Sketch.Sketch, zone: string, ground: number?): Yard
 		end
 	end
 	function yard.pave(surface: string, x0: number, z0: number, x1: number, z1: number)
-		s:box(surface, { 200, 198, 190 }, { x0, y0 - 0.6, z0 }, { x1, y0 + 0.32, z1 })
+		s:box(surface, { 200, 198, 190 }, { x0, y0 - 0.6, z0 }, { x1, y0 + PAVING, z1 })
+		table.insert(paves, { x0, z0, x1, z1 })
 	end
 	-- Solid steps from the middle of their foot, starting on the ground.
 	function yard.steps(x: number, z: number, wide: number, count: number, towards: Side, from: number?)

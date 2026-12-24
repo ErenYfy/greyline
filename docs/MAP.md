@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town and the apartment blocks are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
 
 ## How it works
 
@@ -27,7 +27,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 
 ## Areas that are laid out but not built
 
-- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.between` holds what lies between the areas (`Roads`, `Woods`).
+- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.roads` (road markings and the railway track over the whole map) is built too; `Map.between` also holds `Woods`, not built yet.
 - `Shell.luau` writes a building with several floors: outer and inner walls with doors and windows, stairs, and holes in the floor. `Shell.yard` does the open ground.
 - `Wanted.luau` lists models that a layout uses but nobody has made yet, with their size in studs. When you make one, add it to the props and take it off this list.
 - `tests/layout.spec.luau` walks every planned area on foot, floor by floor: loot, quests and patrols are reachable, locked rooms stay shut without the key, yards have cover, nothing stands in a wall.
@@ -37,6 +37,8 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 lune run tools/map/layout mapout
 python3 tools/map/floorplan.py mapout
 ```
+
+- `Hall.luau` dresses big halls: roof trusses, skylights, hanging lamps, dirt, weeds. `Dice.luau` gives random numbers that are the same every time, so clutter never moves between two runs.
 
 To build one: make its missing models, dress it, then move it from `Map.planned` to `Map.areas`.
 
@@ -49,10 +51,13 @@ To build one: make its missing models, dress it, then move it from `Map.planned`
 ```
 python tools/map/textures.py mapout/tex
 python tools/map/labels.py mapout/pic
+python tools/map/labels_rail.py mapout/pic
 lune run tools/map/dump mapout
 python tools/map/render.py mapout Gasstation all
 ```
 
+`dump` takes an area's name as a second argument and then draws that area with what stands around it. To see single models side by side: `python tools/map/look.py mapout locomotive,boxcar out.png`.
+
 A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:in` after it for a room).
 
-New props go in `tools/map/props.py`, or `props_town.py` for houses and streets; run `catalogue.py` after. `export.py` saves them all as FBX.
+New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`); run `catalogue.py` after. `export.py` saves them all as FBX.

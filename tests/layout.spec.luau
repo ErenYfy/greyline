@@ -216,7 +216,8 @@ return {
 							free += 1
 						end
 					end
-					if free < 6 then
+					-- A lookout stands alone.
+					if free < 6 and mark.attributes.Kind ~= "lookout" then
 						wrong(`only {free} of 8 places are free round {name(mark)}`)
 					end
 				end
@@ -457,7 +458,7 @@ return {
 
 	["forests and hedges keep off roads, yards, spawns and ways out"] = function()
 		for _, area in Map.between do
-			for _, piece in known(area).sketch.pieces do
+			for _, piece in if area == Map.roads then {} else known(area).sketch.pieces do
 				if piece.kind ~= "prop" or piece.id == "jersey_barrier" or piece.id == "truck_logs" then
 					continue
 				end

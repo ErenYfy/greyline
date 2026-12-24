@@ -211,7 +211,6 @@ end
 
 local function ground()
 	local terrain = workspace.Terrain
-	terrain.Decoration = false -- our own grass grows on the client
 	local kinds: { [string]: Enum.Material } = {}
 	for name, surface in Surfaces do
 		if surface.terrain then
@@ -262,6 +261,7 @@ function Map.start()
 	for _, area in Layout.areas do
 		build(area.zone, area.build())
 	end
+	build("Roads", Layout.roads.build())
 	build("Edges", Layout.edges())
 	folder.Parent = workspace
 	local names = {}

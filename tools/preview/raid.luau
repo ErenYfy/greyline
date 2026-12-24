@@ -5,7 +5,11 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
+local CalloutLayout = harness.shared("Menu/CalloutLayout")
+local Compass = harness.shared("Raid/Compass")
+local Body = harness.shared("Health/Body")
 local HudLayout = harness.shared("Raid/HudLayout")
+local Intro = harness.shared("Intro")
 local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
 local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
@@ -13,6 +17,8 @@ local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Settings = harness.shared("Settings")
+local SettingsLayout = harness.shared("Menu/SettingsLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
 local Vector3 = harness.Vector3
 
@@ -42,9 +48,8 @@ local function hud(name: string, more: { [string]: any })
 		quests = {},
 		news = {},
 		gained = 0,
-		level = 7,
-		legs = 100,
-		arms = 100,
+		xp = 9400,
+		status = { bodyFade = 1, stance = "stand", legs = 100, arms = 100 },
 		exits = {
 			{ id = "rail_tunnel", position = Vector3.new(960, 0, -240), open = true },
 			{ id = "logging_road", position = Vector3.new(-860, 0, -940), open = true },
@@ -60,12 +65,41 @@ local function hud(name: string, more: { [string]: any })
 	save(name, HudLayout.solve(view), GAME)
 end
 
+local hurt = Body.new()
+hurt.parts.leftArm.hp, hurt.parts.leftArm.heavy = 21, true
+hurt.parts.rightLeg.hp = 0
+hurt.parts.stomach.hp, hurt.parts.stomach.light = 48, true
+hurt.water, hurt.pain = 20, 5
+
+hud("hud-treating", {
+	status = {
+		body = hurt,
+		bodyFade = 0,
+		stance = "prone",
+		legs = 100,
+		arms = 100,
+		prompt = "[F]  Search body",
+		using = { name = "Medrow field trauma kit", share = 0.6 },
+	},
+})
+hud("hud-died", {
+	death = { reason = "Shot in the head, VK-47 Bastion", shown = 1 },
+	result = { outcome = "died", time = 812, players = 1, enemies = 3, found = 0, backAt = 15 },
+	gained = 640,
+})
 hud("hud-waiting", { phase = "waiting" })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
-	legs = 60,
-	arms = 20,
 	showing = true,
+	status = {
+		body = hurt,
+		bodyFade = 0,
+		stance = "crouch",
+		legs = 60,
+		arms = 20,
+		gun = { main = "More than half", note = "one in the chamber  ·  2 spares  ·  Semi" },
+		grenade = { text = "Frag, 2", fade = 0 },
+	},
 	quests = {
 		{ text = "Kill 5 enemies with headshots", count = "2/5" },
 		{ text = "Get out through the Canal Barge", count = "0/1" },
@@ -288,3 +322,25 @@ for _, room in { "workbench", "generator", "water", "stash", "server" } do
 		"#000"
 	)
 end
+
+save("intro", Intro.solve(width, height), "#000")
+local settings =
+	Settings.clean({ mouse = 0.7, world = 0.8, hints = 4, keys = { interact = "X", check = "F" } })
+save(
+	"settings",
+	SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = settings,
+		waiting = "melee",
+		marks = 61500,
+	}),
+	"#000"
+)
+save(
+	"settings-raid",
+	SettingsLayout.solve({ width = width, height = height, settings = settings, raid = true }),
+	"#000"
+)
+save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
+save("callouts", CalloutLayout.solve(1, height), GAME)

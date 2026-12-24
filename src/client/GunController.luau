@@ -5,7 +5,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
@@ -32,6 +31,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
+local Settings = require("./Settings")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
@@ -444,7 +444,7 @@ function GunController.step(dt: number)
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
 	local shown = Ease.smooth(aim)
 	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown)
-	UserInputService.MouseDeltaSensitivity = 1 + (h.gun.aimZoom - 1) * shown
+	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
 
 	local back, turn = kickBack:step(dt), kickTurn:step(dt)
 	local pose = GunPose.solve(h.gun, {

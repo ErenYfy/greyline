@@ -1,11 +1,16 @@
 --!strict
 -- Everything the raid shows on screen: waiting for the others, the clock and
--- the ways out, what the extract you stand in says, and how it ended.
+-- the ways out, what the extract you stand in says, and how it ended. The foot
+-- of the screen (body, breath, magazine) is in Raid/StatusLayout. The top middle
+-- is left free for the compass.
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local QuestLayout = require("../Progress/QuestLayout")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
+local StatusLayout = require("./StatusLayout")
 local Style = require("../Menu/Style")
+local Widgets = require("../Menu/Widgets")
 
 export type View = {
 	width: number,
@@ -35,17 +40,13 @@ export type View = {
 	-- A quest wants something left here.
 	spot: { item: string, photo: boolean, has: boolean, doneAt: number?, takes: number }?,
 	gained: number, -- experience in this raid
-	level: number,
-	legs: number, -- breath left, 0 to 100
-	arms: number,
+	xp: number,
+	death: { reason: string, shown: number }?, -- shown is 0 to 1
+	status: StatusLayout.Status,
 }
 
 local HudLayout = {}
 
-local BLACK = { 0, 0, 0 }
--- Lighter than in the menus, because the game shows through behind it.
-local GOOD, BAD = { 132, 190, 126 }, { 222, 104, 90 }
-local FADE = 0.2
 local QUESTS = 8 -- at most this many lines
 local METRE = 3.57 -- studs
 local WINDS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
@@ -75,105 +76,85 @@ local function asks(def: Extracts.Def): string
 	return ""
 end
 
-local function waiting(sheet: Sheet.Sheet, view: View)
-	local middle = view.height / 2
-	Sheet.box(sheet, 0, 0, view.width, view.height, BLACK)
-	Sheet.text(sheet, 0, middle - 40, view.width, "HALVARD", { size = 34, align = "middle", bold = true })
+-- A bar that fills up from the left.
+local function bar(sheet: Sheet.Sheet, x: number, y: number, w: number, s: number, share: number)
+	local thick = math.max(2, 3 * s)
+	Sheet.box(sheet, x, y, w, thick, Style.line, 0.3)
+	Sheet.box(sheet, x, y, w * math.clamp(share, 0, 1), thick, Style.accent)
+end
+
+local function waiting(sheet: Sheet.Sheet, view: View, s: number)
+	local middle, w = view.height / 2, 420 * s
+	Sheet.box(sheet, 0, 0, view.width, view.height, Style.back)
+	Sheet.text(sheet, 0, middle - 70 * s, view.width, "HALVARD", {
+		size = 44 * s,
+		align = "middle",
+		bold = true,
+		spaced = true,
+	})
+	bar(sheet, (view.width - w) / 2, middle + 8 * s, w, s, view.here / math.max(1, view.expected))
 	local text = if view.here >= view.expected
 		then "Going in"
-		else `Waiting for the others  ·  {view.here} of {view.expected}`
-	Sheet.text(sheet, 0, middle + 10, view.width, text, { size = 16, colour = Style.dim, align = "middle" })
+		else `Waiting for the others, {view.here} of {view.expected} are here`
+	Sheet.text(sheet, 0, middle + 26 * s, view.width, text, {
+		size = 16 * s,
+		colour = Style.dim,
+		align = "middle",
+	})
 end
 
--- The quests you have taken, under the ways out.
-local function quests(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number)
-	local rows = math.min(#view.quests, QUESTS)
-	if rows == 0 then
+local function news(sheet: Sheet.Sheet, view: View, s: number)
+	for i, line in view.news do
+		local y = view.height * 0.69 + (i - 1) * 28 * s
+		local look = { size = 16 * s, align = "middle", colour = Style.accentHigh } :: any
+		Widgets.shade(sheet, view.width / 2, y, s, line, 16 * s, 0.5)
+		Sheet.text(sheet, 0, y, view.width, line, look)
+	end
+end
+
+local function spot(sheet: Sheet.Sheet, view: View, s: number)
+	local here = view.spot :: any
+	local y = view.height * 0.6 + 34 * s
+	if here.doneAt then
+		local text = if here.photo then "Taking the picture, stand still" else "Hiding it, stay close"
+		local w = 260 * s
+		Widgets.prompt(sheet, view.width / 2, y, s, text, Style.text)
+		bar(sheet, (view.width - w) / 2, y + 34 * s, w, s, 1 - (here.doneAt - view.now) / here.takes)
 		return
 	end
-	Sheet.box(sheet, x - 14, y, w + 28, 34 + rows * 22, Style.back, FADE)
-	Sheet.text(sheet, x, y + 8, w, "Quests", { size = 14, colour = Style.dim })
-	for i = 1, rows do
-		local row = view.quests[i]
-		Sheet.text(sheet, x, y + 8 + i * 22, w - 50, row.text, { size = 13 })
-		Sheet.text(sheet, x, y + 8 + i * 22, w, row.count, { size = 13, align = "right" })
-	end
+	local name = itemName(here.item)
+	local text = if here.has
+		then if here.photo then "[F]  Take a picture" else `[F]  Leave it here: {name}`
+		elseif here.photo then `A picture is wanted from here: put a {name} in a special slot`
+		else `Something should be left here: {name}`
+	Widgets.prompt(sheet, view.width / 2, y, s, text)
 end
 
-local function news(sheet: Sheet.Sheet, view: View)
-	for i, line in view.news do
-		Sheet.text(
-			sheet,
-			0,
-			math.floor(view.height * 0.7) + i * 24,
-			view.width,
-			line,
-			{ size = 15, align = "middle", colour = Style.accent }
-		)
-	end
-end
-
-local function spot(sheet: Sheet.Sheet, view: View)
-	local here = view.spot :: any
-	local text = if here.doneAt
-		then if here.photo then "Taking the picture  ·  stand still" else "Hiding it  ·  stay close"
-		elseif here.has then if here.photo
-			then "[F]  Take a picture"
-			else `[F]  Leave it here: {itemName(here.item)}`
-		elseif here.photo then `A picture is wanted from here: put a {itemName(here.item)} in a special slot`
-		else `Something should be left here: {itemName(here.item)}`
-	local y = math.floor(view.height * 0.6) + 26
-	Sheet.text(
-		sheet,
-		0,
-		y,
-		view.width,
-		text,
-		{ size = 16, align = "middle", colour = if here.has then Style.text else Style.dim }
-	)
-	if here.doneAt then
-		local w = 240
-		local share = 1 - math.clamp((here.doneAt - view.now) / here.takes, 0, 1)
-		Sheet.box(sheet, (view.width - w) / 2, y + 28, w, 3, Style.cell)
-		Sheet.box(sheet, (view.width - w) / 2, y + 28, w * share, 3, GOOD)
-	end
-end
-
--- Two thin lines, legs and arms, in the middle at the bottom, only while something is missing.
-local function breath(sheet: Sheet.Sheet, view: View)
-	local x, y = math.floor(view.width / 2) - 75, view.height - 40
-	for _, left in { view.legs, view.arms } do
-		if left < 99 then
-			Sheet.box(sheet, x, y, 150, 3, BLACK, 0.6)
-			Sheet.box(sheet, x, y, 150 * left / 100, 3, if left < 25 then BAD else Style.text, 0.2)
-		end
-		y += 8
-	end
-end
-
-local function clock(sheet: Sheet.Sheet, view: View)
+local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	local left = (view.endsAt or view.now) - view.now
-	local w = 330
-	local x, y = view.width - w - 28, 28
-	local rows = #view.exits
-	Sheet.box(sheet, x - 14, y - 10, w + 28, 52 + rows * 24, Style.back, FADE)
-	Sheet.text(
-		sheet,
-		x,
-		y,
-		w,
-		Sheet.clock(left),
-		{ size = 26, bold = true, colour = if left < 300 then BAD else Style.text }
-	)
-	Sheet.text(
-		sheet,
-		x,
-		y + 6,
-		w,
-		if rows > 0 then "Ways out" else "",
-		{ size = 14, align = "right", colour = Style.dim }
-	)
-	y += 42
+	local pad, line = 20 * s, 27 * s
+	local w = 440 * s
+	local x, y = view.width - w - 40 * s, 40 * s
+	local quests = math.min(#view.quests, QUESTS)
+	local h = 70 * s
+		+ (if #view.exits > 0 then 44 * s + #view.exits * line else 0)
+		+ (if quests > 0 then 44 * s + quests * line else 0)
+	Widgets.panel(sheet, x, y, w, h, s)
+	x, w = x + pad, w - pad * 2
+	Sheet.text(sheet, x, y + 12 * s, w, Sheet.clock(left), {
+		size = 30 * s,
+		bold = true,
+		colour = if left < 300 then Style.bad else Style.text,
+	})
+	Sheet.text(sheet, x, y + 26 * s, w, "left in the raid", {
+		size = 14 * s,
+		align = "right",
+		colour = Style.dim,
+	})
+	y += 62 * s
+	if #view.exits > 0 then
+		y = Widgets.heading(sheet, x, y, w, s, "WAYS OUT")
+	end
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def then
@@ -184,13 +165,25 @@ local function clock(sheet: Sheet.Sheet, view: View)
 			end
 			local note = if exit.open then asks(def) else "Not running today"
 			local colour = if exit.open then Style.text else Style.dim
-			Sheet.text(sheet, x, y, 130, def.name, { size = 14, colour = colour })
-			Sheet.text(sheet, x + 124, y, 140, note, { size = 12, colour = Style.dim })
-			Sheet.text(sheet, x + w - 80, y, 80, where, { size = 13, colour = colour, align = "right" })
+			Sheet.text(sheet, x, y, 150 * s, def.name, { size = 15 * s, colour = colour })
+			Sheet.text(sheet, x + 154 * s, y, 160 * s, note, { size = 13 * s, colour = Style.dim })
+			Sheet.text(sheet, x + w - 90 * s, y, 90 * s, where, {
+				size = 14 * s,
+				colour = if exit.open then Style.count else Style.dim,
+				align = "right",
+			})
 		end
-		y += 24
+		y += line
 	end
-	quests(sheet, view, x, y + 14, w)
+	if quests > 0 then
+		y = Widgets.heading(sheet, x, y + 12 * s, w, s, "QUESTS")
+	end
+	for i = 1, quests do
+		local row = view.quests[i]
+		Sheet.text(sheet, x, y, w - 60 * s, row.text, { size = 14 * s })
+		Sheet.text(sheet, x, y, w, row.count, { size = 14 * s, align = "right", colour = Style.count })
+		y += line
+	end
 end
 
 -- The line under the name of the extract, and whether it's good news.
@@ -198,83 +191,103 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	local exit = view.exit :: any
 	local status: Extracts.Status = exit.status
 	if status == "open" and exit.leaveAt then
-		return `Leaving in {string.format("%.1f", math.max(0, exit.leaveAt - view.now))}`, GOOD
+		return `Leaving in {string.format("%.1f", math.max(0, exit.leaveAt - view.now))}`, Style.good
 	elseif status == "coming" then
 		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Style.accent
 	elseif status == "closed" then
-		return "Not running today. Find another way out", BAD
+		return "Not running today. Find another way out", Style.bad
 	elseif status == "key" then
 		local name = itemName(def.key :: string)
 		if view.has then
 			return `[F]  Open with the {name}`, Style.text
 		end
-		return `Locked. Needs the {name}`, BAD
+		return `Locked. Needs the {name}`, Style.bad
 	elseif status == "pay" then
 		local amount = Sheet.number(def.pay :: number)
 		if view.has then
 			return `[F]  Pay the guard {amount} Marks`, Style.text
 		end
-		return `The guard wants {amount} Marks. You don't have that on you`, BAD
+		return `The guard wants {amount} Marks. You don't have that on you`, Style.bad
 	elseif status == "squad" then
-		return "Only with a squad mate, and everyone still alive has to be here", BAD
+		return "Only with a squad mate, and everyone still alive has to be here", Style.bad
 	elseif status == "call" then
 		local name = itemName((def.call :: any).item)
 		if view.has then
 			return `[F]  Call the pickup with the {name}`, Style.text
 		end
-		return `Needs a {name} to call the pickup`, BAD
+		return `Needs a {name} to call the pickup`, Style.bad
 	end
 	return "", Style.text
 end
 
-local function standing(sheet: Sheet.Sheet, view: View)
+local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local exit = view.exit :: any
 	local def = Extracts.get(exit.id)
 	if def == nil then
 		return
 	end
 	local text, colour = says(view, def)
-	local w = 460
-	local x, y = (view.width - w) / 2, math.floor(view.height * 0.16)
-	Sheet.box(sheet, x, y, w, 62, Style.back, FADE)
-	Sheet.text(
-		sheet,
-		x,
-		y + 8,
-		w,
-		string.upper(def.name),
-		{ size = 13, align = "middle", colour = Style.dim, bold = true }
-	)
-	Sheet.text(sheet, x, y + 28, w, text, { size = 18, align = "middle", colour = colour })
+	local w, h = 560 * s, 84 * s
+	local x, y = (view.width - w) / 2, 130 * s
+	Widgets.panel(sheet, x, y, w, h, s)
+	Sheet.text(sheet, x, y + 10 * s, w, string.upper(def.name), {
+		size = 14 * s,
+		align = "middle",
+		colour = Style.accent,
+		bold = true,
+		spaced = true,
+	})
+	Widgets.prompt(sheet, view.width / 2, y + 40 * s, s, text, colour, true)
 	if exit.status == "open" and exit.leaveAt then
-		local share = 1 - math.clamp((exit.leaveAt - view.now) / def.stay, 0, 1)
-		Sheet.box(sheet, x, y + 59, w * share, 3, GOOD)
+		bar(sheet, x, y + h - math.max(2, 3 * s), w, s, 1 - (exit.leaveAt - view.now) / def.stay)
 	end
 end
 
-local function ended(sheet: Sheet.Sheet, view: View)
+local TITLES: { [string]: string } =
+	{ extracted = "YOU GOT OUT", missing = "MISSING IN ACTION", died = "YOU DIED" }
+
+-- The title of the end, the same place for every way it can end.
+local function title(
+	sheet: Sheet.Sheet,
+	view: View,
+	s: number,
+	outcome: string,
+	reason: string,
+	shown: number
+)
+	local y = view.height * 0.27
+	Sheet.box(sheet, 0, 0, view.width, view.height, Style.back, 1 - 0.95 * shown)
+	Sheet.text(sheet, 0, y, view.width, TITLES[outcome], {
+		size = 46 * s,
+		align = "middle",
+		bold = true,
+		spaced = true,
+		fade = 1 - shown,
+	})
+	Sheet.text(sheet, 0, y + 74 * s, view.width, reason, {
+		size = 18 * s,
+		align = "middle",
+		colour = if outcome == "extracted" then Style.accent else Style.dim,
+		fade = 1 - shown,
+	})
+end
+
+local function ended(sheet: Sheet.Sheet, view: View, s: number)
 	local result = view.result :: any
-	local died = result.outcome == "died"
-	local middle = math.floor(view.height / 2)
-	-- The death screen already says how it happened; this goes below it.
-	if not died then
-		Sheet.box(sheet, 0, 0, view.width, view.height, BLACK, 0.06)
-		local title = if result.outcome == "extracted" then "YOU GOT OUT" else "MISSING IN ACTION"
+	if result.outcome == "died" then
+		local death = view.death or { reason = "", shown = 1 }
+		title(sheet, view, s, "died", death.reason, death.shown)
+		if death.shown < 1 then
+			return
+		end
+	else
 		local reason = if result.outcome == "extracted"
 			then result.exit or ""
 			else "Nobody got out after that"
-		Sheet.text(sheet, 0, middle - 62, view.width, title, { size = 34, align = "middle", bold = true })
-		Sheet.text(
-			sheet,
-			0,
-			middle - 12,
-			view.width,
-			reason,
-			{ size = 16, align = "middle", colour = Style.dim }
-		)
+		title(sheet, view, s, result.outcome, reason, 1)
 	end
 	local rows: { { string } } = {
-		{ "Time in the raid", Sheet.clock(math.floor(result.time)) },
+		{ "Time", Sheet.clock(math.floor(result.time)) },
 		{ "Players killed", tostring(result.players) },
 		{ "Enemies killed", tostring(result.enemies) },
 	}
@@ -287,43 +300,50 @@ local function ended(sheet: Sheet.Sheet, view: View)
 			{ "The drifters", `{Standing.word(result.standing)} ({Standing.show(result.standing)})` }
 		)
 	else
-		table.insert(rows, { "Experience", `{Sheet.number(view.gained)}  ·  level {view.level}` })
+		table.insert(rows, { "Experience", `+{Sheet.number(view.gained)}` })
 	end
-	local w = 340
-	local x, y = (view.width - w) / 2, middle + (if died then 70 else 34)
+	local w, line = 560 * s, 34 * s
+	local x, y = (view.width - w) / 2, view.height * 0.27 + 140 * s
+	Widgets.panel(sheet, x, y, w, 60 * s + #rows * line, s)
+	x, w = x + 24 * s, w - 48 * s
+	y = Widgets.heading(sheet, x, y + 12 * s, w, s, "THIS RAID")
 	for _, row in rows do
-		Sheet.text(sheet, x, y, w, row[1], { size = 15, colour = Style.dim })
-		Sheet.text(sheet, x, y, w, row[2], { size = 15, align = "right" })
-		y += 26
+		Sheet.text(sheet, x, y + 4 * s, w, row[1], { size = 16 * s, colour = Style.dim })
+		Sheet.text(sheet, x, y + 4 * s, w, row[2], { size = 16 * s, bold = true, align = "right" })
+		y += line
 	end
-	Sheet.text(
-		sheet,
-		0,
-		y + 24,
-		view.width,
-		`[F]  Back to the lobby  ·  {math.max(0, math.ceil(result.backAt - view.now))}`,
-		{ size = 14, align = "middle", colour = Style.accent }
-	)
+	local left = math.max(0, math.ceil(result.backAt - view.now))
+	local foot = Widgets.foot(sheet, view.width, view.height, s, {})
+	Widgets.prompt(sheet, view.width / 2, foot + 16 * s, s, `[F]  Back to the lobby ({left})`, nil, true)
+	if result.standing == nil then
+		QuestLayout.level(sheet, 40 * s, foot + 9 * s, 300 * s, s, view.xp)
+	end
 end
 
 function HudLayout.solve(view: View): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
+	-- Small windows keep letters that can be read.
+	local s = math.max(0.6, math.min(view.width / 1920, view.height / 1080))
 	if view.result then
-		ended(sheet, view)
+		ended(sheet, view, s)
+	elseif view.death then
+		title(sheet, view, s, "died", view.death.reason, view.death.shown)
 	elseif view.phase == "waiting" then
-		waiting(sheet, view)
-	elseif view.phase == "running" then
-		if view.showing then
-			clock(sheet, view)
+		waiting(sheet, view, s)
+	else
+		StatusLayout.draw(sheet, view.width, view.height, s, view.status)
+		if view.phase == "running" then
+			if view.showing then
+				clock(sheet, view, s)
+			end
+			if view.exit then
+				standing(sheet, view, s)
+			end
+			if view.spot then
+				spot(sheet, view, s)
+			end
 		end
-		if view.exit then
-			standing(sheet, view)
-		end
-		if view.spot then
-			spot(sheet, view)
-		end
-		news(sheet, view)
-		breath(sheet, view)
+		news(sheet, view, s)
 	end
 	return sheet
 end

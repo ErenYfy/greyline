@@ -1,0 +1,206 @@
+--!strict
+-- Hands must touch what they hold, on every gun in every pose. The guns are what
+-- tools/holds/grips.py measured of the models, so a new gun can't float.
+local harness = require("./harness")
+local moments = require("../tools/holds/moments")
+local Grenades = harness.shared("Grenades")
+local Guns = harness.shared("Guns")
+local Items = harness.shared("Items")
+local Melee = harness.shared("Melee")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local GAP = 0.08 -- studs; the real shapes are a bit thicker than what is measured here
+local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm's end is the hand
+-- How far from the middle of the hand: 1 is flush with its side. Seen from
+-- outside a gun lies on top of the hand.
+local MIDDLE = { ["first person"] = 0.65, soldier = 0.9 }
+
+local function cframe(numbers: { number }): any
+	return CFrame.new(table.unpack(numbers))
+end
+
+local function line(from: any, to: any): { any }
+	local points = {}
+	for i = 0, 10 do
+		table.insert(points, from:Lerp(to, i / 10))
+	end
+	return points
+end
+
+-- Points all through a box.
+local function box(low: any, high: any): { any }
+	local points = {}
+	local size = high - low
+	for x = 0, 1, 0.5 do
+		for y = 0, 1, 0.125 do
+			for z = 0, 1, 0.25 do
+				table.insert(points, low + size * Vector3.new(x, y, z))
+			end
+		end
+	end
+	return points
+end
+
+-- The thinnest pistol grip there is, around its point.
+local GRIP = Vector3.new(0.045, 0.1, 0.1)
+
+-- The points a hand should be at in this pose, in the gun's own space.
+local function held(gun: any, frame: any, side: string): { any }
+	local rig, name = gun.rig, frame.name
+	local grips = rig.grips
+	local function moved(part: string, points: { any }): { any }
+		local at = frame.parts and frame.parts[part]
+		local list = {}
+		for _, point in points do
+			table.insert(list, if at then cframe(at) * point else point)
+		end
+		return list
+	end
+	local function place(word: string): boolean
+		return string.find(name, word, 1, true) ~= nil
+	end
+	local function handle(): { any }
+		return moved(grips.pulled, { grips.handle })
+	end
+	local grip = rig.points.PistolGrip
+	if side == "right" then
+		return if name == "bolt back" then handle() else box(grip - GRIP, grip + GRIP)
+	elseif place("charge") and grips.handle then
+		return handle()
+	elseif place("boltCatch") then
+		return { rig.pivots.BoltCatch or rig.pivots.SlideStop }
+	elseif
+		grips.magazine and (place("magazine") or place("seated") or place("below") or place("pouch"))
+		or (frame.view == "soldier" and place("reload") and grips.magazine)
+	then
+		local foot = grips.magazine
+		local points = box(foot - Vector3.new(0, 0, 0.05), Vector3.new(-foot.X, foot.Y + 0.15, foot.Z + 0.05))
+		if frame.magazine then
+			for i, point in points do
+				points[i] = cframe(frame.item):Inverse() * (cframe(frame.magazine) * point)
+			end
+		end
+		return points
+	elseif
+		place("port")
+		or place("seated")
+		or place("charge")
+		or place("magazine")
+		or place("reload") and frame.view == "soldier"
+	then
+		return { rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.points.Port, rig.pivots.Magazine }
+	elseif gun.hold == "pistol" then
+		return box(grip - GRIP, grip + GRIP)
+	end
+	local points = {}
+	for i = 2, #grips.under do
+		table.move(line(grips.under[i - 1], grips.under[i]), 1, 11, #points + 1, points)
+	end
+	points = if #points > 0 then points else grips.under
+	return if name == "pump" then moved("Pump", points) else points
+end
+
+-- The same as measure() in tools/holds/touch.py: air, and how far off the middle.
+local function measure(points: { any }, hand: any, view: string): (number, number)
+	local at, half = cframe(hand.cframe), Vector3.new(table.unpack(hand.size)) / 2
+	local long = math.min(HAND[view], hand.size[3]) / 2
+	local gap, middle = math.huge, math.huge
+	for _, point in points do
+		local p = at:PointToObjectSpace(point)
+		local x, y = math.abs(p.X), math.abs(p.Y)
+		local z = math.max(0, math.abs(p.Z + half.Z - long) - long)
+		gap = math.min(gap, Vector3.new(math.max(0, x - half.X), math.max(0, y - half.Y), z).Magnitude)
+		middle = math.min(middle, Vector3.new(x, y, z).Magnitude / half.X)
+	end
+	return gap, middle
+end
+
+local function check(frames: { any }, pointsOf: (frame: any, side: string) -> { any }?)
+	local problems, count = {}, 0
+	for _, frame in frames do
+		for _, hand in frame.hands do
+			local points = pointsOf(frame, hand.side)
+			if points then
+				local world = {}
+				for _, point in points do
+					table.insert(world, cframe(frame.item) * point)
+				end
+				count += 1
+				local gap, middle = measure(world, hand, frame.view)
+				if gap > GAP or middle > MIDDLE[frame.view] then
+					table.insert(
+						problems,
+						string.format(
+							"%s, %s, %s: the %s hand is %.2f away, %.2f off its middle",
+							frame.id,
+							frame.view,
+							frame.name,
+							hand.side,
+							gap,
+							middle
+						)
+					)
+				end
+			end
+		end
+	end
+	assert(count > 0, "nothing was checked")
+	if #problems > 0 then
+		error(table.concat(problems, "\n"), 0)
+	end
+end
+
+-- Kits of the usual shapes: a pouch, a flat case and a big bag.
+local SHAPES = { { 0.48, 0.35, 0.18 }, { 1, 0.05, 0.6 }, { 1.2, 0.8, 0.7 } }
+
+local function only(kind: string, size: { number }?): { any }
+	local sizes = {}
+	if size then
+		for _, def in Items.list do
+			sizes[def.id] = size
+		end
+	end
+	local list = {}
+	for _, frame in moments(sizes) do
+		if frame.kind == kind then
+			table.insert(list, frame)
+		end
+	end
+	return list
+end
+
+return {
+	["both hands touch every gun in every pose"] = function()
+		check(only("gun"), function(frame, side)
+			return held(assert(Guns.get(frame.id)), frame, side)
+		end)
+	end,
+	["the hands hold a grenade, and the other one takes its ring"] = function()
+		check(only("grenade"), function(frame, side)
+			local middle = assert(Grenades.get(frame.id)).middle
+			if side == "left" then
+				-- The ring hangs at the fuse, just over the body.
+				return if frame.name == "pull 0.55" then { Vector3.new(-0.05, middle * 2 + 0.03, 0) } else nil
+			end
+			local half = Vector3.new(0.08, middle, 0.08)
+			return box(Vector3.new(0, middle, 0) - half, Vector3.new(0, middle, 0) + half)
+		end)
+	end,
+	["the hands hold every blade and tool"] = function()
+		check(only("melee"), function(frame)
+			local points = assert(Melee.get(frame.id)).points
+			local half = Vector3.new(0.035, 0.035, 0) -- the thinnest handle
+			return box(points.front - half, points.grip + half)
+		end)
+	end,
+	["a kit stands on the hand"] = function()
+		for _, size in SHAPES do
+			check(only("medical", size), function(frame, side)
+				if side == "right" or string.sub(frame.name, 1, 3) ~= "kit" then
+					return nil
+				end
+				return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))
+			end)
+		end
+	end,
+}
