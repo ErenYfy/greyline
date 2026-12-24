@@ -304,7 +304,8 @@ function Hideout.collect(
 		end
 		local brings = job.brings or {}
 		while #brings > 0 do -- one by one, what doesn't fit waits
-			if not Deals.receive(stash, brings[1].id, brings[1].count, newUid) then
+			local exists = Items.get(brings[1].id) ~= nil -- may be gone from the game
+			if exists and not Deals.receive(stash, brings[1].id, brings[1].count, newUid) then
 				return "Make room in your stash for the rest"
 			end
 			table.remove(brings, 1)

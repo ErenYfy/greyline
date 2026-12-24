@@ -1,0 +1,104 @@
+--!strict
+-- Saves from before an update: things that aren't in the game any more, in every
+-- place a save can have them. They must not break or double anything else.
+local arena = require("./arena")
+local harness = require("./harness")
+local screens = require("./screens")
+local Server = require("./server")
+local Inventory = harness.shared("Inventory")
+local Levels = harness.shared("Progress/Levels")
+
+local FAR = 4_000_000_000
+
+local function gone(uid: string): any
+	return { id = "gone_thing", uid = uid, found = true, count = 3 }
+end
+
+local function count(root: any, id: string): number
+	local total = 0
+	Inventory.walk(root, function(item)
+		total += if item.id == id then 1 else 0
+		return false
+	end)
+	return total
+end
+
+return {
+	["things that don't exist any more break nothing"] = function()
+		local game: any = Server.shared()
+		game.places = { lobby = 1, raid = 2 }
+		local world = Server.new(game)
+		world.boot({}, "hideout")
+		local first = world.join(1)
+		world.pass(1)
+		world.quit(first)
+		local data = game.saved.player_1
+		data.progress.xp = Levels.start(20)
+		data.parcels = {
+			{
+				id = "p1",
+				from = "market",
+				at = 0,
+				till = FAR,
+				items = { Inventory.new("tea_tin", "t"), gone("a") },
+			},
+			{ id = "p2", from = "drifter", at = 0, till = FAR, items = { gone("b") } },
+		}
+		data.offers = {
+			{ id = "o1", shelf = "medical", price = 10, till = 0, item = gone("c") },
+			{ id = "o2", shelf = "gone_shelf", price = 10, till = FAR, item = gone("d") },
+		}
+		data.deals = { { id = "d1", shelf = "medical", offer = "x1", price = 55 } }
+		game.market.medical = {
+			{
+				id = "x1",
+				seller = 2,
+				name = "z",
+				price = 55,
+				till = FAR,
+				item = gone("e"),
+				buyer = 1,
+				deal = "d1",
+			},
+			{ id = "x2", seller = 2, name = "z", price = 5, till = FAR, item = gone("f") },
+		}
+		data.hideout.rooms = { guns = 1, gear = 1, trophies = 1, gone_room = 2 }
+		data.hideout.guns = { gone("g") }
+		data.hideout.stands = { { head = gone("h") } }
+		data.hideout.shown = { "gone_trophy" }
+		data.hideout.jobs.runner =
+			{ recipe = "gone_errand", ready = 0, took = 1, brings = { { id = "gone_thing", count = 1 } } }
+		data.traders.gone_trader = { rep = 3 }
+		data.keys["4"] = "gone_thing"
+		data.uniform = "gone_uniform"
+		for _, name in { "ends", "stamp", "injuries" } do
+			data[name] = nil -- from before these existed
+		end
+
+		local player = world.join(1)
+		world.pass(20)
+		data = game.saved.player_1
+		local function ask(...: any)
+			world.ask(player, ...)
+			world.pass(2)
+		end
+		local had = count(data.stash, "tea_tin")
+		ask("InsuranceAsk", "collect", "p1")
+		ask("InsuranceAsk", "collect", "p1")
+		ask("InsuranceAsk", "collect", "p2")
+		assert(count(data.stash, "tea_tin") == had + 1, "the good things in a parcel come once")
+		ask("MarketAsk", "look", "medical", nil, 1)
+		assert(#world.last(player, "MarketRows")[3] == 0, "it is still for sale")
+		ask("MarketAsk", "buy", "medical", "x2", 5)
+		ask("HideoutAsk", "unrack", "g")
+		ask("HideoutAsk", "swap", "1")
+		ask("HideoutAsk", "swap", "1")
+		ask("HideoutAsk", "unhang", "gone_trophy")
+		ask("HideoutAsk", "collect", "runner")
+		assert(data.hideout.jobs.runner == nil and #data.hideout.shown == 0)
+		assert(#data.offers == 0 and #data.deals == 0 and #data.lost == 2)
+		screens.all(arena.random(1), data, 1, world.last(player, "LobbyState")[1], game.market, 1_800_000_100)
+		world.quit(player)
+		assert(world.join(1).kicked == nil)
+	end,
+}

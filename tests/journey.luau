@@ -239,6 +239,8 @@ local function home(self: any, player: any, data: any)
 	end
 end
 
+journey.home = home
+
 local function quest(self: any, player: any, data: any)
 	local open = Quests.running(data.progress)
 	for _, one in open do
@@ -415,6 +417,12 @@ local function weather(self: any)
 	elseif roll < 0.6 then
 		sky.down = true
 	end
+	-- So do the lists of the raids and the teleports.
+	local lists, teleports = self.random() < 0.2, self.random() < 0.2
+	self.lobby.noMemory, self.lobby.stuck = lists, teleports
+	for _, raid in self.raids do
+		raid.world.noMemory, raid.world.stuck = lists, teleports
+	end
 end
 
 function journey.step(self: any)
@@ -485,6 +493,10 @@ local function calm(self: any, world: any)
 	if text and self.shared.cloud and string.find(text, "502", 1, true) then
 		return
 	elseif text and self.shared.cloud and string.find(text, "ritical state") then
+		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Rosters%]") then
+		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Travel%]") then
 		return
 	end
 	assert(text == nil, text)
