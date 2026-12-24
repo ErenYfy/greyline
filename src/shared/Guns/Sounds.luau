@@ -266,15 +266,20 @@ function GunSounds.part(set: string, name: Handling): { string }
 	return Sounds.takes(`guns/handling/{GunSounds.get(set).handling}/{name}`)
 end
 
--- What should be started between two moments of a move, in seconds since it
--- began. `at` is when the click itself is to be heard, as a share of `length`;
--- the recordings start up to a third of a second before it.
-function GunSounds.due(set: string, sounds: { Timed }, length: number, from: number, to: number): { Handling }
+-- When a sound of a move that takes `length` seconds has to be started, so that
+-- the click itself is heard on time: the recordings begin up to a third of a
+-- second before it.
+function GunSounds.starts(set: string, sound: Timed, length: number): number
 	local leads: { [string]: number } = Leads[GunSounds.get(set).handling] or {}
+	local lead: number = leads[sound.name] or 0
+	return math.max(0, sound.at * length - lead)
+end
+
+-- What should be started between two moments of a move, in seconds since it began.
+function GunSounds.due(set: string, sounds: { Timed }, length: number, from: number, to: number): { Handling }
 	local found: { Handling } = {}
 	for _, sound in sounds do
-		local lead: number = leads[sound.name] or 0
-		local start = math.max(0, sound.at * length - lead)
+		local start = GunSounds.starts(set, sound, length)
 		if start > from and start <= to then
 			table.insert(found, sound.name :: any)
 		end

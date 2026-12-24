@@ -13,6 +13,7 @@ local Cycles = require(ReplicatedStorage.Shared.View.Cycles)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Effects = require("./Effects")
 local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
+local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
@@ -28,6 +29,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local RoundInHand = require("./RoundInHand")
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
@@ -123,6 +125,7 @@ end
 function GunController.drop()
 	if held then
 		held.model:destroy()
+		RoundInHand.show(nil, nil)
 		Effects.barrelSmoke(nil, 0)
 		held = nil
 	end
@@ -512,6 +515,12 @@ function GunController.step(dt: number)
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
+	local loads: Items.Item? = nil
+	if reload and pose.round then
+		local person, item = InventoryClient.person(), heldItem()
+		loads = if person and item then GunLoad.inHand(reload.kind, person, item) else nil
+	end
+	RoundInHand.show(loads and loads.id, if pose.round then world * pose.round else nil)
 	Effects.barrelSmoke(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
 	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
 	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
