@@ -321,6 +321,37 @@ return {
 		assert(world.saved.player_1.person.parts.primary.uid == own and #world.saved.player_1.parcels == 0)
 		assert(world.saved.player_1.progress.xp == 0)
 	end,
+	["whoever shoots their squad mates can't join a squad for a while"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a, b = lobby.join(1), lobby.join(2)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "invite", 2)
+		lobby.ask(b, "LobbyAsk", "accept", 1)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		game.saved.player_1.progress.xp = 1000
+		game.saved.player_1.blame = { kills = 1, last = 1_800_000_000, till = 0 }
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.pass(63)
+		local ticket = lobby.trips[1].options.data
+		lobby.quit(a)
+		lobby.quit(b)
+		local raid = raidServer(game, lobby.now)
+		local a2, b2 = raid.join(1, nil, ticket), raid.join(2, nil, ticket)
+		raid.pass(2)
+		local shot = { damage = 500, penetration = 90, armorDamage = 1, by = a2.Character }
+		raid.load("Health").damage(b2.Character, "head", shot)
+		local saved = game.saved.player_1
+		assert(saved.blame.kills == 2 and saved.progress.xp == 800, "a level or nothing was lost")
+		assert(string.find(raid.last(a2, "ProgressNews")[1], "30 minutes"))
+		raid.quit(a2)
+		lobby.pass(raid.now - lobby.now)
+		local a3 = lobby.join(1)
+		lobby.join(3)
+		lobby.pass(3)
+		lobby.ask(a3, "LobbyAsk", "invite", 3)
+		assert(string.find(lobby.last(a3, "LobbyNo")[1], "No squads"))
+	end,
 	["every way out works, with what it asks for"] = function()
 		for id, item in
 			{
