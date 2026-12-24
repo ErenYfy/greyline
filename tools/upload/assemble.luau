@@ -296,6 +296,7 @@ end
 
 fill("src/shared/Sounds/Ids.luau", plan.sounds)
 fill("src/shared/Items/Pictures.luau", plan.icons)
+fill("src/shared/Effects/Ids.luau", plan.effects or {}) -- packs from before 24 December have none
 
 for name, count in made do
 	print(`{name}: {count}`)

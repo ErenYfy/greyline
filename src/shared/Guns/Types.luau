@@ -35,6 +35,9 @@ export type ReloadKind =
 	| "clip" -- several at once, from a clip or speedloader
 	| "close"
 
+-- What sits on the end of the barrel, for what a shot looks like.
+export type Device = "bare" | "hider" | "comp" | "brake" | "silencer"
+
 export type Drill = Drills.Drill
 
 export type Recoil = {
@@ -61,6 +64,7 @@ export type Gun = {
 	inside: number?,
 	action: "self" | "bolt" | "pump", -- what brings up the next round
 	muzzleSpeed: number, -- studs per second
+	drag: number, -- share of its speed a bullet loses each second, faster than sound
 	spread: number, -- degrees, the gun's own accuracy
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
@@ -71,6 +75,7 @@ export type Gun = {
 	heatUp: number?, -- share of red hot per shot
 	reliability: number?, -- 1 is normal, 2 jams half as often
 	loud: number?, -- 1 is a bare muzzle; a suppressor makes it less
+	device: Device?, -- nil is a bare muzzle
 }
 
 return nil

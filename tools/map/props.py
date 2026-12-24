@@ -482,6 +482,28 @@ def oil_drum(p):
     p.add("labels", NONE, label("flammable", 0.8, 0.8, (0, -1.0, 1.8)))
 
 
+@prop("burning_drum", "hull")
+def burning_drum(p):
+    """An open drum somebody lit a fire in: burnt paint, air holes, glowing coals."""
+    prof = [(0, 0.05), (0.95, 0.05), (1.0, 0), (1.03, 0.06), (0.98, 0.12), (0.98, 1.2), (1.04, 1.26), (0.98, 1.32), (0.98, 2.25), (1.04, 2.31), (0.98, 2.37), (0.98, 3.42), (1.03, 3.48), (1.0, 3.54), (0.94, 3.48), (0.93, 2.6), (0, 2.6)]
+    p.add("rust", (150, 122, 104), lathe(prof, 24, angle=60))
+    r = rng(12)
+    for ring, high in ((0, 0.5), (1, 0.85)):
+        for k in range(7):
+            a = 2 * math.pi * (k + ring / 2) / 7
+            x, y = math.cos(a), math.sin(a)
+            p.add("glow", (255, 118, 40), rod((x * 0.9, y * 0.9, high), (x * 0.995, y * 0.995, high), 0.1, 8), glow=True)
+    for k in range(14):
+        a, d = r.uniform(0, 2 * math.pi), r.uniform(0.1, 0.62)
+        at = (math.cos(a) * d, math.sin(a) * d, 2.66 + r.uniform(0, 0.12))
+        hot = k % 3 == 0
+        p.add("glow" if hot else "bark", (255, 104, 30) if hot else (52, 46, 42), box((r.uniform(0.2, 0.42), 0.2, 0.18), at, rot(z=r.uniform(0, 180), x=r.uniform(-25, 25)), r=0.03), glow=hot)
+    for a, lean in ((20, 24), (150, 30), (265, 20)):  # planks that stick out
+        t = rot(z=a)
+        lo, hi = t @ np.array([0.1, 0, 2.65]), t @ np.array([0.98 * math.sin(math.radians(lean)) + 0.5, 0, 4.0])
+        p.add("planks", (70, 58, 48), rod(tuple(lo), tuple(hi), 0.1, 5))
+
+
 @prop("compressor")
 def compressor(p):
     p.add("paint", ORANGE, lathe([(0, -2.1), (0.55, -2.0), (0.8, -1.7), (0.8, 1.7), (0.55, 2.0), (0, 2.1)], 20, (0, 0, 1.45), rot(y=90)), box((1.1, 1.0, 0.8), (-0.8, 0, 2.7), r=0.06))
@@ -1223,7 +1245,8 @@ if __name__ == "__main__":
         print(f"{id:22}{p.triangles():7} tris  {len(p.parts):2} parts  {np.round(hi - lo, 1)}")
 
 
-import props_rail  # noqa: E402,F401  the rail yard's and the factory's props, which use the ones above
 import props_town  # noqa: E402,F401  (adds its own)
+import props_rail  # noqa: E402,F401  the rail yard, which uses the props above
+import props_factory  # noqa: E402,F401  the chemical works
 import props_water  # noqa: E402,F401  the docks and the canal
 import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)

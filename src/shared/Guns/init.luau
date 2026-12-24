@@ -10,6 +10,7 @@ local Types = require("@self/Types")
 
 export type Gun = Types.Gun
 export type Rig = Types.Rig
+export type Device = Types.Device
 export type FireMode = Types.FireMode
 export type ReloadKind = Types.ReloadKind
 

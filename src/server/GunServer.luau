@@ -258,6 +258,7 @@ local function launch(
 	local aim = spread(direction, gun.spread * wide)
 	local share = if ammo.ammo then ammo.ammo.speed else 1
 	local speed = gun.muzzleSpeed * share
+	local drag = Ballistics.drag(gun, speed)
 	local loud = Ballistics.loud(gun, share)
 	for _ = 1, pellets do
 		table.insert(flights, {
@@ -265,13 +266,18 @@ local function launch(
 			shooter = shooter,
 			gun = gun,
 			ammo = ammo,
-			bullet = Projectile.new(origin, if pellets == 1 then aim else spread(direction, scatters), speed),
+			bullet = Projectile.new(
+				origin,
+				if pellets == 1 then aim else spread(direction, scatters),
+				speed,
+				drag
+			),
 			params = params,
 		})
 	end
 	for _, other in Players:GetPlayers() do
 		if shooter == nil or other ~= shooter :: Player then
-			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed)
+			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed, ammo.id, gun.device)
 		end
 	end
 	for _, listener in shotListeners do
