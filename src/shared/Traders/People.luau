@@ -8,6 +8,7 @@ export type Trader = {
 	role: string,
 	line: string, -- what they say when you walk in
 	currency: "marks" | "crowns",
+	per: number, -- Marks traded for one point of trust; less where goods are cheap
 	repairs: boolean?, -- guns and armor, for Marks
 	-- By kind (see Traders.kind): the dearest price on the shelf at level 1, 2,
 	-- 3 and 4. What costs more than that isn't sold, only found or swapped.
@@ -46,6 +47,7 @@ People.list = {
 		name = "Quartermaster",
 		role = "Guns, ammunition and gear",
 		line = "Sign for it, pay for it, bring it back in one piece.",
+		per = 2500,
 		currency = "marks",
 		sells = {
 			gun = { 45000, 75000, 120000, 200000 },
@@ -74,6 +76,7 @@ People.list = {
 		name = "Doc Ilse",
 		role = "Medicine and food",
 		line = "Sit down. Where does it hurt, and can you pay?",
+		per = 350,
 		currency = "marks",
 		sells = {
 			medical = { 9500, 22000, 48000, 90000 },
@@ -87,18 +90,21 @@ People.list = {
 		role = "Gun parts, tools and repairs",
 		line = "Don't throw that away. I can use that.",
 		repairs = true,
+		per = 500,
 		currency = "marks",
 		sells = {
 			part = { 8000, 20000, 45000, 120000 },
 			tool = { 8000, 16000, 33000, 50000 },
+			quest = { 30000, 30000, 30000, 30000 }, -- cameras and beacons, from the first day
 		},
-		buys = { part = 0.5, tool = 0.5, gun = 0.35 },
+		buys = { part = 0.5, tool = 0.5, quest = 0.5, gun = 0.35 },
 	},
 	{
 		id = "broker",
 		name = "The Broker",
 		role = "Keys, valuables and swaps, in Crowns",
 		line = "I never ask where you got it.",
+		per = 1000,
 		currency = "crowns",
 		sells = {
 			money = { 130, 130, 130, 130 },
