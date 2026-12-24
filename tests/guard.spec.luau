@@ -115,6 +115,19 @@ return {
 		end
 		assert(count(world, player, "junk") > 10 and not player.kicked)
 	end,
+	["what honest players send is never nonsense"] = function()
+		local world, player = start()
+		world.ask(
+			player,
+			"TraderAsk",
+			"sell",
+			"halme",
+			table.create(harness.shared("Traders/Deals").MOST_SOLD, "uid")
+		)
+		world.pass(1.1)
+		world.ask(player, "LobbyAsk", "invite", 9_876_543_210) -- the id of a new account
+		assert(count(world, player, "junk") == 0)
+	end,
 	["running too fast, flying and teleporting are undone and written down"] = function()
 		local world, player = start()
 		for i = 1, 60 do

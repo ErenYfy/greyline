@@ -15,14 +15,18 @@ local DoorSounds = {}
 local FAR = 90 -- studs a door carries
 local LOCK = 40
 
+-- One that streams out and in again may be the same one, still listened to.
+local watched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function at(door: PVInstance, name: string, volume: number, far: number)
 	Sfx.at(Sounds.takes(name), door:GetPivot().Position, volume, far)
 end
 
 local function watch(door: Instance)
-	if not door:IsA("PVInstance") then
+	if not door:IsA("PVInstance") or watched[door] then
 		return
 	end
+	watched[door] = true
 	door:GetAttributeChangedSignal("Open"):Connect(function()
 		local material = door:GetAttribute("Material")
 		local open = door:GetAttribute("Open") == true

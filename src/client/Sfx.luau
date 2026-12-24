@@ -6,6 +6,8 @@ local Ears = require("./Ears")
 
 local Sfx = {}
 
+local LAST = 20 -- seconds until it is cleaned up; the longest takes 12, and may still have to load
+
 -- Plays one of the takes. Returns how to stop it early.
 function Sfx.at(takes: { string }, position: Vector3, volume: number, range: number): () -> ()
 	if #takes == 0 then
@@ -25,7 +27,7 @@ function Sfx.at(takes: { string }, position: Vector3, volume: number, range: num
 	sound.SoundGroup = Ears.group
 	sound.Parent = spot
 	sound:Play()
-	Debris:AddItem(spot, 12)
+	Debris:AddItem(spot, LAST)
 	return function()
 		spot:Destroy()
 	end
