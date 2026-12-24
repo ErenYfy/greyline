@@ -80,9 +80,14 @@ local function show(box: BasePart)
 end
 
 function Supply.start()
-	CollectionService:GetInstanceAddedSignal("SupplyCrate"):Connect(show)
+	local function added(box: Instance)
+		if box:IsA("BasePart") then
+			show(box)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("SupplyCrate"):Connect(added)
 	for _, box in CollectionService:GetTagged("SupplyCrate") do
-		task.spawn(show, box)
+		task.spawn(added, box)
 	end
 end
 

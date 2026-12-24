@@ -33,13 +33,16 @@ function Supply.spot(roll: () -> number, top: (x: number, z: number) -> (number,
 	local halfX, halfZ = Supply.SIZE.X / 2 + 3, Supply.SIZE.Z / 2 + 3
 	for _ = 1, TRIES do
 		local x, z = (roll() * 2 - 1) * Supply.AWAY, (roll() * 2 - 1) * Supply.AWAY
-		local low, high, open = math.huge, -math.huge, true
+		local low: number = math.huge
+		local high: number = -math.huge
+		local open = true
 		-- Close enough together to notice the trunk of a tree.
 		for step = 0, 24 do
 			local across, along = step % 5 / 2 - 1, step // 5 / 2 - 1
 			local y, ground = top(x + across * halfX, z + along * halfZ)
 			open = open and ground
-			low, high = math.min(low, y), math.max(high, y)
+			low = math.min(low, y)
+			high = math.max(high, y)
 			if not open or high - low > LEVEL then
 				open = false
 				break
