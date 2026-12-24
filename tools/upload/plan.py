@@ -166,6 +166,7 @@ def main():
     for name in ("items", "sounds", "icons", "effects"):
         args.add_argument(f"--{name}", required=True)
     args.add_argument("--first")
+    args.add_argument("--clean", help="pictures to send in place of the drawn ones, <fingerprint>.png")
     args = args.parse_args()
     first = json.load(open(args.first)) if args.first else None
 
@@ -179,6 +180,11 @@ def main():
         mark: f"{args.export if picture.get('made') else args.items}/{picture['path']}"
         for mark, picture in manifest["pictures"].items()
     }
+    # Square codes look like QR codes to Roblox, which cost us a blocked picture.
+    for file in os.listdir(args.clean) if args.clean else ():
+        mark = os.path.splitext(file)[0]
+        assert mark in drawn, f"{file} takes the place of no picture; was its item drawn again?"
+        drawn[mark] = f"{args.clean}/{file}"
     props = f"{args.export}/Props"
     models = {**manifest["models"], "Props": manifest["props"]}
     plan, wanted = Plan(), {}

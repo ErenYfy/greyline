@@ -44,6 +44,8 @@ class Pretend(BaseHTTPRequestHandler):
             site.tries[name] += 1
             if site.tries[name] <= site.busy.get(name, 0):
                 return self.answer(429, {"message": "Too many requests"}, Retry_After="0")
+            if site.banned:
+                return self.answer(403, {"message": "User is moderated"})
             if name in site.bad:
                 return self.answer(400, {"message": f"bad file {KEY}"})
             if kind == "Audio" and site.audio == 0:
@@ -58,7 +60,13 @@ class Pretend(BaseHTTPRequestHandler):
         with site.lock:
             if site.asleep:
                 return self.answer(200, {"path": f"operations/{number}"})
-            state = {"moderationState": "MODERATION_STATE_APPROVED"}
+            if self.path.startswith("/assets/v1/assets/"):
+                number -= 1000
+            states = site.states.get(site.operations[number - 1], ["Approved"])
+            state = states.pop(0) if len(states) > 1 else states[0]
+            state = {"moderationState": f"MODERATION_STATE_{state.upper()}"}
+            if self.path.startswith("/assets/v1/assets/"):
+                return self.answer(200, {"moderationResult": state})
             done = {"assetId": str(1000 + number), "moderationResult": state}
             self.answer(200, {"done": True, "response": done})
 
@@ -69,6 +77,7 @@ class Uploading(unittest.TestCase):
         self.site.lock, self.site.tries = threading.Lock(), collections.Counter()
         self.site.sent, self.site.operations = [], []
         self.site.busy, self.site.bad, self.site.audio, self.site.asleep = {}, set(), 100, False
+        self.site.banned, self.site.states = False, {}
         threading.Thread(target=self.site.serve_forever, daemon=True).start()
         self.address = f"http://127.0.0.1:{self.site.server_port}"
         self.folder = tempfile.TemporaryDirectory()
@@ -127,6 +136,31 @@ class Uploading(unittest.TestCase):
         self.site.audio = 100
         self.go()
         self.assertEqual(sorted(self.site.sent), ["Guns/a", "b", "c", "d"])
+
+    def test_waits_until_a_batch_is_judged(self):
+        self.addCleanup(setattr, upload, "BATCH", upload.BATCH)
+        upload.BATCH = 1
+        self.site.states = {"Guns/a": ["Reviewing", "Reviewing", "Approved"]}
+        journal, full, _ = self.go()
+        self.assertEqual(full, {})
+        self.assertEqual(journal.of(self.files[0])["moderation"], "Approved")
+        self.assertEqual(len(self.site.sent), 4)
+
+    def test_a_rejected_file_stops_everything(self):
+        self.addCleanup(setattr, upload, "BATCH", upload.BATCH)
+        upload.BATCH = 1
+        self.site.states = {"b": ["Reviewing", "Rejected"]}
+        journal, full, _ = self.go()
+        self.assertEqual(self.site.sent, ["Guns/a", "b"])
+        self.assertEqual(set(full), set(upload.KINDS))
+        self.assertEqual(journal.of(self.files[1])["moderation"], "Rejected")
+
+    def test_a_word_about_the_account_stops_everything(self):
+        self.addCleanup(setattr, upload, "BATCH", upload.BATCH)
+        upload.BATCH, self.site.banned = 1, True
+        _, full, _ = self.go()
+        self.assertIn("moderated", full["Audio"])
+        self.assertEqual((self.site.sent, sum(self.site.tries.values())), ([], 1))
 
     def test_bad_file_and_a_changed_one(self):
         self.site.bad = {"b"}
