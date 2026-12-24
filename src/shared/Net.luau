@@ -13,6 +13,7 @@ export type Name =
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
+	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
@@ -69,6 +70,7 @@ local NAMES: { Name } = {
 	"GunState",
 	"Stance",
 	"Look",
+	"SquadCall",
 	"HealthState",
 	"HealthUse",
 	"HealthCancel",
