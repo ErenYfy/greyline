@@ -216,7 +216,8 @@ return {
 							free += 1
 						end
 					end
-					if free < 6 then
+					-- A lookout stands alone.
+					if free < 6 and mark.attributes.Kind ~= "lookout" then
 						wrong(`only {free} of 8 places are free round {name(mark)}`)
 					end
 				end

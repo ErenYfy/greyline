@@ -2,7 +2,9 @@
 -- First-person moves with something other than a gun: throwing a grenade and
 -- swinging a blade. Pure maths in camera space, like GunPose: +X right, +Y up,
 -- -Z forward, in studs.
+local ArmPose = require("./ArmPose")
 local Ease = require("../Core/Ease")
+local Grenades = require("../Grenades")
 local Points = require("../Melee/Points")
 
 -- Where the fist is and how it's turned: pitch, yaw, roll in degrees.
@@ -12,8 +14,8 @@ export type Pose = {
 	item: CFrame,
 	right: Vector3, -- end of the right arm
 	left: Vector3?, -- end of the left arm, nil when it isn't in view
-	ring: boolean, -- the pin's ring still sits on the grenade
-	leftRing: CFrame?, -- where the ring hangs once the left hand has it
+	-- Pieces that came off the item: where their middle is, or false when they are gone.
+	loose: { [string]: CFrame | false }?,
 }
 
 local HandPose = {}
@@ -42,8 +44,8 @@ end
 
 local PULL: { Key } = {
 	{ at = 0, hand = Vector3.new(0.5, -1.95, -0.7), turn = Vector3.new(-20, 0, 0) },
-	{ at = 0.45, hand = Vector3.new(0.3, -0.62, -1.2), turn = Vector3.new(8, 14, 8) },
-	{ at = 0.8, hand = Vector3.new(0.34, -0.6, -1.15), turn = Vector3.new(8, 14, 6) },
+	{ at = 0.4, hand = Vector3.new(0.3, -0.52, -1.12), turn = Vector3.new(8, 14, 8) },
+	{ at = 0.8, hand = Vector3.new(0.34, -0.5, -1.08), turn = Vector3.new(8, 14, 6) },
 	{ at = 1, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
 }
 local THROW: { Key } = {
@@ -61,40 +63,84 @@ local TOSS: { Key } = {
 	{ at = 1, hand = Vector3.new(0.4, -2, -0.8), turn = Vector3.new(0, 0, 0) },
 }
 
--- Share of the pull when the ring comes off.
-local RING_OFF = 0.62
--- The fist closes around the lower half; the fuse looks out on top.
-local STANDS = Vector3.new(-0.03, 0.09, -0.03)
+-- Shares of the pull when the thumb flicks the safety clip off, and when the pin
+-- comes out with its ring.
+local CLIP_OFF = 0.36
+HandPose.RING_OFF = 0.62
+-- Of a throw, when the hand opens.
+HandPose.RELEASE = 0.36
+-- The grenade sits deep in the front of the fist with its lever against the
+-- palm, so the fuse looks out on top and the ring points to the other hand.
+local OUT = 0.055 -- studs its middle is past the end of the arm
+local TURNED = CFrame.Angles(0, math.rad(125), 0)
+-- The same fuse is on every grenade: its pieces from the top of the body.
+local CLIP, RING, LEVER =
+	Vector3.new(-0.107, 0, 0), Vector3.new(-0.03, 0.03, -0.028), Vector3.new(-0.033, -0.06, 0)
+-- Where the end of the left arm is when it has the ring hooked on.
+local HOOKED = Vector3.new(-0.13, 0, 0.03)
 
--- From the pocket to pin out, `progress` 0 to 1. Stays at 1 until it's thrown.
+local function sit(fist: CFrame, middle: number): CFrame
+	local arm = ArmPose.solve(HandPose.RIGHT.shoulder, fist.Position, HandPose.RIGHT.pole).fore.cframe
+	return CFrame.new(fist.Position + arm.LookVector * OUT)
+		* fist.Rotation
+		* TURNED
+		* CFrame.new(0, -middle, 0)
+end
+
+local function piece(item: CFrame, middle: number, spot: Vector3): CFrame
+	return item * CFrame.new(spot + Vector3.new(0, middle * 2, 0))
+end
+
+-- Flies off with a push, turning and falling, `since` seconds ago.
+local function flick(from: CFrame, since: number, push: Vector3): CFrame
+	return CFrame.new(from.Position + push * since - Vector3.new(0, 14 * since * since, 0))
+		* from.Rotation
+		* CFrame.Angles(9 * since, 5 * since, 14 * since)
+end
+
+-- From the pocket to pin out, `progress` 0 to 1. Stays at 1, with the
+-- lever held down, until it's thrown.
 function HandPose.pull(progress: number, middle: number): Pose
 	local fist = along(PULL, progress)
-	local item = fist * CFrame.new(STANDS - Vector3.new(0, middle, 0))
-	-- The left hand comes up to the ring and pulls it away to the side.
-	local ring = item * Vector3.new(-0.05, middle * 2 + 0.03, 0)
-	local reach = Ease.ramp(progress, 0.15, 0.5)
-	local away = Ease.ramp(progress, RING_OFF - 0.04, 1.05)
-	local left = Vector3.new(-0.7, -2, -0.6):Lerp(ring + Vector3.new(-0.09, 0.02, -0.06), reach)
-	left = left:Lerp(Vector3.new(-0.95, -1.9, -0.7), away)
-	local off = progress >= RING_OFF
+	local item = sit(fist, middle)
+	local loose: { [string]: CFrame | false } = {}
+	if progress >= CLIP_OFF then
+		local since = (progress - CLIP_OFF) * Grenades.PULL
+		local from = piece(sit(along(PULL, CLIP_OFF), middle), middle, CLIP)
+		loose.Item_Clip = if since < 0.5 then flick(from, since, Vector3.new(0.9, 1.6, 0.2)) else false
+	end
+	-- The left hand comes up, hooks the ring and pulls the pin out to the side.
+	local ring = piece(item, middle, RING)
+	local reach = Ease.ramp(progress, 0.2, 0.5)
+	local left = Vector3.new(-0.7, -2, -0.6):Lerp(ring.Position + HOOKED, reach)
+	if progress >= HandPose.RING_OFF then
+		local held = piece(sit(along(PULL, HandPose.RING_OFF), middle), middle, RING)
+		local out = Ease.ramp(progress, HandPose.RING_OFF, 0.8)
+		local away = Ease.ramp(progress, 0.8, 1)
+		left = (held.Position + HOOKED)
+			:Lerp(Vector3.new(-0.34, -0.56, -1.02), out)
+			:Lerp(Vector3.new(-0.95, -1.9, -0.7), away)
+		loose.Item_Ring = if progress < 1 then CFrame.new(left - HOOKED) * held.Rotation else false
+	end
 	return {
 		item = item,
 		right = fist.Position,
 		left = if progress < 1 then left else nil,
-		ring = not off,
-		leftRing = if off and progress < 1 then CFrame.new(left + Vector3.new(0.09, 0.02, -0.04)) else nil,
+		loose = loose,
 	}
 end
 
 function HandPose.throw(progress: number, middle: number, toss: boolean): Pose
-	local fist = along(if toss then TOSS else THROW, progress)
-	return {
-		item = fist * CFrame.new(STANDS - Vector3.new(0, middle, 0)),
-		right = fist.Position,
-		left = nil,
-		ring = false,
-		leftRing = nil,
-	}
+	local keys = if toss then TOSS else THROW
+	local fist = along(keys, progress)
+	local loose: { [string]: CFrame | false } = { Item_Clip = false, Item_Ring = false }
+	if progress >= HandPose.RELEASE then
+		-- Nothing holds the lever down any more: its spring throws it off.
+		local from = piece(sit(along(keys, HandPose.RELEASE), middle), middle, LEVER)
+		loose.Item_Lever =
+			flick(from, (progress / HandPose.RELEASE - 1) * Grenades.RELEASE, Vector3.new(2.6, 3.2, -1.5))
+	end
+	return { item = sit(fist, middle), right = fist.Position, left = nil, loose = loose }
 end
 
 -- Every move lands at 0.42 of its time, the same as Melee.IMPACT. The blade
@@ -139,8 +185,6 @@ function HandPose.swing(move: string, progress: number, points: Points.Points, t
 		left = if twoHands
 			then item * points.grip:Lerp(points.front, 0.5) - Vector3.new(0.05, 0.1, 0)
 			else nil,
-		ring = false,
-		leftRing = nil,
 	}
 end
 
@@ -158,7 +202,7 @@ function HandPose.use(move: string, now: number, size: Vector3): Pose
 		local right = ring + Vector3.new(0.2, 0.26 * math.sin(around), 0.24 * math.cos(around))
 		local item = CFrame.new(right + Vector3.new(-0.08, 0.1, -0.06))
 			* CFrame.Angles(around, 0, math.rad(90))
-		return { item = item * lift, right = right, left = left, ring = false, leftRing = nil }
+		return { item = item * lift, right = right, left = left }
 	elseif move == "swallow" then
 		-- To the mouth just below the view, and back to look at it.
 		local bite = Ease.window(now % 1.5, 0.45, 0.8, 1, 1.35)
@@ -169,15 +213,13 @@ function HandPose.use(move: string, now: number, size: Vector3): Pose
 			item = item * CFrame.new(0, -size.Y * 0.3, 0),
 			right = right,
 			left = nil,
-			ring = false,
-			leftRing = nil,
 		}
 	elseif move == "inject" then
 		local press = Ease.ramp(now, 0.4, 0.6)
 		local left = Vector3.new(0.05, -0.75, -1.3) + low
 		local right = Vector3.new(0.5, -0.3, -1.05):Lerp(Vector3.new(0.1, -0.45, -1.12), press) + low
 		local item = CFrame.new(right + Vector3.new(-0.12, -0.02, -0.06)) * CFrame.Angles(0, 0, math.rad(60))
-		return { item = item * lift, right = right, left = left, ring = false, leftRing = nil }
+		return { item = item * lift, right = right, left = left }
 	end
 	-- The bag stands on the left hand while the right one keeps reaching in.
 	local reach = Ease.window(now % 1.3, 0.1, 0.4, 0.65, 1)
@@ -189,8 +231,6 @@ function HandPose.use(move: string, now: number, size: Vector3): Pose
 		item = CFrame.new(bag) * CFrame.Angles(math.rad(-8), math.rad(180), 0),
 		right = right,
 		left = left,
-		ring = false,
-		leftRing = nil,
 	}
 end
 
