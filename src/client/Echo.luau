@@ -8,6 +8,8 @@ local Surroundings = require(ReplicatedStorage.Shared.Surroundings)
 
 local Echo = {}
 
+Echo.place = "open" :: Surroundings.Place -- where the player is standing
+
 local EVERY = 0.4 -- seconds between looks around
 
 local REVERB: { [Surroundings.Place]: Enum.ReverbType } = {
@@ -34,7 +36,8 @@ function Echo.start()
 		while true do
 			local camera = workspace.CurrentCamera
 			if camera then
-				SoundService.AmbientReverb = REVERB[look(camera.CFrame.Position)]
+				Echo.place = look(camera.CFrame.Position)
+				SoundService.AmbientReverb = REVERB[Echo.place]
 			end
 			task.wait(EVERY)
 		end

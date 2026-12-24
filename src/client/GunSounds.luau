@@ -13,16 +13,17 @@ local GunSounds = {}
 local FAR = 260 -- studs, from here on the distant recording takes over
 local SPEED_OF_SOUND = 1225 -- studs per second
 
-local takes = 0
+local turn = 0
 
-local function play(id: string, volume: number, pitch: number, parent: Instance, range: number?)
-	if id == "" then
+local function play(takes: { string }, volume: number, parent: Instance, range: number?)
+	if #takes == 0 then
 		return
 	end
+	turn += 1
 	local sound = Instance.new("Sound")
-	sound.SoundId = id
+	sound.SoundId = takes[turn % #takes + 1]
 	sound.Volume = volume
-	sound.PlaybackSpeed = pitch
+	sound.PlaybackSpeed = 1 + (math.random() - 0.5) * 0.04
 	if range then
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = 12
@@ -34,44 +35,33 @@ local function play(id: string, volume: number, pitch: number, parent: Instance,
 	Debris:AddItem(sound, 6)
 end
 
-local function take(list: { string }): string
-	if #list == 0 then
-		return ""
-	end
-	takes += 1
-	return list[takes % #list + 1]
-end
-
-local function pitch(): number
-	return 1 + (math.random() - 0.5) * 0.04
-end
-
 -- The player's own gun.
 function GunSounds.shot(set: string)
-	local sounds = Sounds[set]
-	play(take(sounds.shot), sounds.volume, pitch(), SoundService)
+	local sounds = Sounds.get(set)
+	play(sounds.shot, sounds.volume, SoundService)
 end
 
-export type Handling = "magOut" | "magOutLoaded" | "magIn" | "boltRelease" | "dry" | "selector"
-
-function GunSounds.handling(set: string, name: Handling)
-	local sounds = Sounds[set]
-	play((sounds :: any)[name], sounds.volume * 0.45, pitch(), SoundService)
+function GunSounds.handling(set: string, name: Sounds.Handling)
+	play(Sounds.part(set, name), 0.45, SoundService)
 end
 
 -- Someone else's gun, arriving as late as real sound would.
 function GunSounds.shotAt(set: string, position: Vector3)
-	local sounds = Sounds[set]
+	local sounds = Sounds.get(set)
 	local camera = workspace.CurrentCamera
 	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 0
+	if distance > sounds.carries then
+		return
+	end
 	task.delay(distance / SPEED_OF_SOUND, function()
 		local spot = Instance.new("Attachment")
 		spot.WorldPosition = position
 		spot.Parent = workspace.Terrain
-		if distance < FAR then
-			play(take(sounds.shot), sounds.volume, pitch(), spot, 1200)
+		-- A silenced gun has no far recording: nobody is meant to hear it there.
+		if distance < FAR or #sounds.far == 0 then
+			play(sounds.shot, sounds.volume, spot, math.min(1200, sounds.carries))
 		else
-			play(take(sounds.far), sounds.volume, pitch(), spot, 3500)
+			play(sounds.far, sounds.volume, spot, sounds.carries)
 		end
 		Debris:AddItem(spot, 6)
 	end)

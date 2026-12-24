@@ -22,6 +22,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx`, `client/HitSounds`, `client/Acts`, `shared/View/ActPose` | `Grenades.throw`, `.onBang`, `.smoked`, `.live` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Hands.act(character, act)` for what others see an enemy's hands do ("pull <item>", "throw", "toss", "swing <weapon>", "heavy <weapon>", "treat <item>", nil when done); `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
+| Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/MenuSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world (doors, weather and mines have files, but no code yet), `MenuSounds.play("menu/confirm")` for menus. Buttons click by themselves | `Echo.place`, attributes `Crouched` and `Holding`, `InventoryClient` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; trader and gunsmith screens come next | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear`, `client/Wear`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together) | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
@@ -60,6 +61,10 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. `tools/wear/export.py` writes files ready for upload with exactly these pieces, and which textures each piece takes. In Studio the client warns about a model that is missing pieces or has the wrong size.
 
 To see gear on the soldier without Studio: `tools/preview/soldier.luau`, then `tools/preview/soldier.py`.
+
+## Sound files
+
+Every sound is asked for by the name of its file, such as `steps/wood` or `guns/ak47/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
 
 ## Rules
 

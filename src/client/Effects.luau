@@ -2,10 +2,14 @@
 -- Muzzle flash, tracers, brass and bullet impacts. Looks only; the server
 -- decides what was really hit.
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Effects = {}
 
@@ -81,6 +85,19 @@ function Effects.muzzleFlash(at: CFrame)
 	flashOff = os.clock() + 0.04
 end
 
+local FALL = 0.5 -- seconds until an empty case reaches the ground
+local CASE_DROP = 12 -- studs to look for that ground
+
+local function caseLands(from: Vector3)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances =
+		{ folder, workspace.CurrentCamera, Players.LocalPlayer.Character :: any }
+	local ground = workspace:Raycast(from, Vector3.new(0, -CASE_DROP, 0), params)
+	if ground then
+		Sfx.at(Sounds.takes(WorldSounds.case(ground.Material.Name)), ground.Position, 0.12, 25)
+	end
+end
+
 -- An empty case thrown out of the ejection port.
 function Effects.brass(port: CFrame, carrier: Vector3)
 	local case = plainPart(Vector3.new(0.035, 0.035, 0.16), Color3.fromRGB(196, 156, 84), Enum.Material.Metal)
@@ -96,6 +113,7 @@ function Effects.brass(port: CFrame, carrier: Vector3)
 	case.AssemblyAngularVelocity = Vector3.new(math.random() * 30, math.random() * 40, math.random() * 30)
 	case.Parent = folder
 	Debris:AddItem(case, 4)
+	task.delay(FALL, caseLands, port.Position + port.RightVector * 3)
 end
 
 local DUST: { [Enum.Material]: Color3 } = {
@@ -114,7 +132,22 @@ local SPARKS = {
 	[Enum.Material.CorrodedMetal] = true,
 }
 
+local HITS = 3 -- a shotgun's pellets land together, more than this only gets loud
+local hits, hitsSince = 0, 0
+
+local function impactSound(position: Vector3, material: Enum.Material)
+	local now = os.clock()
+	if now - hitsSince > 0.05 then
+		hits, hitsSince = 0, now
+	end
+	hits += 1
+	if hits <= HITS then
+		Sfx.at(Sounds.takes(WorldSounds.impact(material.Name)), position, 0.55, 220)
+	end
+end
+
 function Effects.impact(position: Vector3, normal: Vector3, material: Enum.Material)
+	impactSound(position, material)
 	local spot = Instance.new("Attachment")
 	spot.CFrame = CFrame.lookAt(position, position + normal)
 	spot.Parent = workspace.Terrain
