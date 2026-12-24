@@ -133,7 +133,13 @@ end
 export type Choice = { label: string, ask: Ask }
 
 -- The right-click menu.
-function InventoryMoves.choices(roots: { [string]: Item }, mine: string, from: string, item: Item): { Choice }
+function InventoryMoves.choices(
+	roots: { [string]: Item },
+	mine: string,
+	from: string,
+	item: Item,
+	hidden: boolean? -- not examined yet
+): { Choice }
 	local list: { Choice } = {}
 	local function add(label: string, name: string, args: { any })
 		table.insert(list, { label = label, ask = { name = name, args = args, problem = nil } })
@@ -144,6 +150,13 @@ function InventoryMoves.choices(roots: { [string]: Item }, mine: string, from: s
 	end
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid })
+	end
+	if hidden then
+		add("Examine", "examine", { from, item.uid })
+		if from == mine then
+			add("Drop", "drop", { item.uid })
+		end
+		return list
 	end
 	if from == mine and (def.medical or def.food) then
 		add("Use", "use", { item.uid })

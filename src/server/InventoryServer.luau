@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
 local GunServer = require("./GunServer")
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -46,6 +47,7 @@ local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local roundListeners: { (player: Player) -> () } = {}
 local foundListeners: { (player: Player) -> () } = {}
+local examinedListeners: { (player: Player, item: Item) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
 
 local reach: (player: Player, uid: unknown) -> Root?
@@ -264,6 +266,11 @@ end
 -- Called for every thing someone finds in a crate or on a body.
 function InventoryServer.onFound(listener: (player: Player) -> ())
 	table.insert(foundListeners, listener)
+end
+
+-- Called when someone took a good look at one item.
+function InventoryServer.onExamined(listener: (player: Player, item: Item) -> ())
+	table.insert(examinedListeners, listener)
 end
 
 -- Called when someone's body can be searched.
@@ -525,6 +532,26 @@ local actions: { [string]: Action } = {
 			changed(me)
 			return nil
 		end)
+		return nil
+	end,
+	-- root, item: take a good look at it
+	examine = function(player, args)
+		local uid = args[2]
+		if type(uid) ~= "string" then
+			return "gone"
+		end
+		byHand(player, 1, function()
+			local root = reach(player, args[1])
+			local place = root and Inventory.find(root.item, uid)
+			local seen = root and root.seen[player]
+			if root == nil or place == nil or (seen and not seen[uid]) then
+				return "gone"
+			end
+			for _, listener in examinedListeners do
+				task.spawn(listener, player, place.item)
+			end
+			return nil
+		end, Examine.TIME)
 		return nil
 	end,
 	stop = function(player)

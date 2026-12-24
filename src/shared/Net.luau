@@ -18,7 +18,7 @@ export type Name =
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
-	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
+	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
@@ -55,6 +55,8 @@ export type Name =
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model
 	| "DoorNo" -- server to one player: this door is locked
+	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
@@ -107,6 +109,8 @@ local NAMES: { Name } = {
 	"MarketMine",
 	"Thunder",
 	"MineClick",
+	"KnownItems",
+	"QuickKeys",
 	"DoorUse",
 	"DoorNo",
 }

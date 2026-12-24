@@ -26,6 +26,12 @@ export type Action =
 	| "nextGun"
 	| "nightVision"
 	| "visor"
+	| "quick4"
+	| "quick5"
+	| "quick6"
+	| "quick7"
+	| "quick8"
+	| "quick9"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -50,6 +56,12 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	nightVision = { Enum.KeyCode.N },
 	visor = { Enum.KeyCode.J },
 	nextGun = { Enum.KeyCode.DPadDown },
+	quick4 = { Enum.KeyCode.Four },
+	quick5 = { Enum.KeyCode.Five },
+	quick6 = { Enum.KeyCode.Six },
+	quick7 = { Enum.KeyCode.Seven },
+	quick8 = { Enum.KeyCode.Eight },
+	quick9 = { Enum.KeyCode.Nine },
 }
 
 local Input = {}
