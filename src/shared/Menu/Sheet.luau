@@ -22,6 +22,7 @@ export type Element = {
 	turn: number?, -- degrees, around the middle
 	picture: string?, -- item id
 	action: Action?, -- what a click does
+	cover: boolean?, -- nothing under it can be clicked
 }
 
 export type Sheet = { Element }
@@ -96,8 +97,8 @@ end
 function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 	for i = #sheet, 1, -1 do
 		local e = sheet[i]
-		if e.action and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
-			return e.action, i
+		if (e.action or e.cover) and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
+			return e.action, if e.action then i else nil
 		end
 	end
 	return nil, nil

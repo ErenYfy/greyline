@@ -28,6 +28,8 @@ export type Input = {
 	scroll: number,
 	look: Look,
 	notice: string?,
+	guns: number, -- how many there are to build on
+	index: number, -- which one this is
 }
 
 export type Output = {
@@ -176,8 +178,9 @@ end
 
 -- The two things a part changes most, in a few words.
 local function effect(part: Gunsmith.Part): string
-	local n: any = Numbers[part.id]
-	local words: { { text: string, size: number } } = {}
+	local n = Numbers[part.id]
+	type Word = { text: string, size: number }
+	local words: { Word } = {}
 	local function say(share: number?, what: string)
 		if share and math.abs(share) >= 0.01 then
 			local sign = if share > 0 then "+" else "-"
@@ -198,7 +201,7 @@ local function effect(part: Gunsmith.Part): string
 	say(n.spread, "spread")
 	say(n.speed, "speed")
 	say((n.aim or 0) - (n.handling or 0) / 150, "aim time")
-	table.sort(words, function(a, b)
+	table.sort(words, function(a: Word, b: Word)
 		return a.size > b.size
 	end)
 	local text = {}
@@ -337,8 +340,17 @@ local function graph(
 	end
 end
 
+local function scaled(width: number, height: number): number
+	return math.min(width / 1920, height / 1080)
+end
+
+-- Is the mouse on the list of parts?
+function GunsmithLayout.inList(size: Vector2, mouse: Vector2): boolean
+	return mouse.X > size.X - RIGHT * scaled(size.X, size.Y)
+end
+
 function GunsmithLayout.solve(input: Input): Output
-	local scale = math.min(input.width / 1920, input.height / 1080)
+	local scale = scaled(input.width, input.height)
 	local sheet: Sheet.Sheet = {}
 	local function s(n: number): number
 		return math.floor(n * scale + 0.5)
@@ -366,6 +378,18 @@ function GunsmithLayout.solve(input: Input): Output
 		if def then def.name else gun.id,
 		{ size = s(24), bold = true }
 	)
+	if input.guns > 1 then
+		Sheet.button(
+			sheet,
+			pad,
+			input.height - pad - s(36),
+			s(200),
+			s(36),
+			`Next gun ({input.index} of {input.guns})`,
+			{ name = "next", arg = nil },
+			{ size = s(14) }
+		)
+	end
 	local missing = Gunsmith.missing(gun)
 	local warning = input.notice
 	if warning == nil and #missing > 0 then
@@ -392,7 +416,7 @@ function GunsmithLayout.solve(input: Input): Output
 			local deep = select(2, string.gsub(spot.path, "/", ""))
 			local x = pad + s(14) * deep
 			local w = s(LEFT) - x
-			local on = chosen ~= nil and spot.path == (chosen :: Gunsmith.Spot).path
+			local on = chosen ~= nil and spot == chosen
 			local go = { name = "place", arg = { holder = spot.holder.uid, slot = spot.slot.name } }
 			table.insert(sheet, {
 				x = pad - s(6),
@@ -461,6 +485,7 @@ function GunsmithLayout.solve(input: Input): Output
 	for _, p in points do
 		local on = p.spot == chosen
 		local filled = p.spot.item ~= nil
+		local go = { name = "place", arg = { holder = p.spot.holder.uid, slot = p.spot.slot.name } }
 		local needed = p.spot.slot.must and not filled
 		local edge = if on
 			then Style.accent
@@ -476,10 +501,7 @@ function GunsmithLayout.solve(input: Input): Output
 			fade = 0.25,
 			line = edge,
 			round = size / 2,
-			action = {
-				name = "place",
-				arg = { holder = p.spot.holder.uid, slot = p.spot.slot.name },
-			},
+			action = go,
 		})
 		if filled or on then
 			local dot = size * (if on then 0.5 else 0.34)
@@ -490,6 +512,7 @@ function GunsmithLayout.solve(input: Input): Output
 				h = dot,
 				fill = edge,
 				round = dot / 2,
+				action = go,
 			})
 		end
 	end
@@ -503,10 +526,11 @@ function GunsmithLayout.solve(input: Input): Output
 	if chosen == nil or place == nil then
 		Sheet.text(sheet, rx, s(30), rw, "Pick a point on the gun", { size = s(18), bold = true })
 	else
+		local fitted = if chosen.item then chosen.item.id else nil
 		local choices: { Gunsmith.Choice } = {}
 		local hidden = 0
 		for _, choice in Gunsmith.choices(gun, place.holder, place.slot) do
-			local on = chosen.item and chosen.item.id == choice.part.id
+			local on = choice.part.id == fitted
 			if Items.get(choice.part.id) then
 				if input.all or on or (input.owned[choice.part.id] or 0) > 0 then
 					table.insert(choices, choice)
@@ -516,7 +540,7 @@ function GunsmithLayout.solve(input: Input): Output
 			end
 		end
 		local function rank(choice: Gunsmith.Choice): number
-			local on = chosen.item and chosen.item.id == choice.part.id
+			local on = choice.part.id == fitted
 			local have = (input.owned[choice.part.id] or 0) > 0
 			return (if on then 0 else 4) + (if have then 0 else 2) + (if choice.problem then 1 else 0)
 		end
@@ -538,7 +562,7 @@ function GunsmithLayout.solve(input: Input): Output
 			local ty = listTop + (i - 1) // 2 * (h + gap) - scroll
 			if ty + h > listTop and ty < listTop + listHeight then
 				local part = choice.part
-				local on = chosen.item ~= nil and chosen.item.id == part.id
+				local on = part.id == fitted
 				local have = input.owned[part.id] or 0
 				local can = choice.problem == nil and (have > 0 or on)
 				table.insert(sheet, {
@@ -592,8 +616,16 @@ function GunsmithLayout.solve(input: Input): Output
 			end
 		end
 		-- Drawn after the tiles, so they scroll away under it.
-		Sheet.box(sheet, rx - s(16), 0, s(RIGHT) + s(6), listTop - s(8), Style.panel)
-		Sheet.box(sheet, rx - s(16), input.height - pad + s(4), s(RIGHT) + s(6), pad, Style.panel)
+		for _, edge in { { 0, listTop - s(8) }, { input.height - pad + s(4), pad } } do
+			table.insert(sheet, {
+				x = rx - s(16),
+				y = edge[1],
+				w = s(RIGHT) + s(6),
+				h = edge[2],
+				fill = Style.panel,
+				cover = true,
+			})
+		end
 		Sheet.text(sheet, rx, s(24), rw - s(100), name(place.slot), { size = s(22), bold = true })
 		Sheet.text(
 			sheet,

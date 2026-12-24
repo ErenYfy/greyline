@@ -61,6 +61,8 @@ local out = GunsmithLayout.solve({
 	hover = "optic_4x_tube",
 	all = true,
 	scroll = 0,
+	guns = 3,
+	index = 1,
 	look = { yaw = 14, pitch = -6, near = 1 },
 })
 

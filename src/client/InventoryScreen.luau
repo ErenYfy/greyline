@@ -228,8 +228,12 @@ local function draw()
 	end
 end
 
+function InventoryScreen.why(why: string): string
+	return WHY[why] or "That didn't work"
+end
+
 local function say(why: string)
-	notice.Text = WHY[why] or "That didn't work"
+	notice.Text = InventoryScreen.why(why)
 	noticeUntil = os.clock() + 2
 end
 
