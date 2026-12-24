@@ -69,6 +69,9 @@ local function trouble(part: Body.Part): (string?, Style.Colour)
 		table.insert(words, "bleeding")
 		tone = Style.accentHigh
 	end
+	if part.fresh and not part.heavy then
+		table.insert(words, "fresh wound")
+	end
 	if part.hp <= 0 then
 		table.insert(words, "destroyed")
 	elseif part.broken then
@@ -96,7 +99,7 @@ end
 -- Whether there is anything to see on the body.
 function StatusLayout.hurt(body: Body.Body): boolean
 	for _, part in body.parts do
-		if part.hp < part.max or part.light or part.heavy or part.broken then
+		if part.hp < part.max or part.light or part.heavy or part.broken or part.fresh then
 			return true
 		end
 	end

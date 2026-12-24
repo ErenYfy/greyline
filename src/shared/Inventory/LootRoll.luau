@@ -71,6 +71,13 @@ local places: { [string]: Place } = {
 		rarity = 0.7,
 		sorts = { ammo = 5, magazine = 5, part = 6, gun = 3, armor = 2 },
 	},
+	-- The crate from the plane (Raid/Supply).
+	supply = {
+		empty = 0,
+		rolls = { 4, 7 },
+		rarity = 0.7,
+		sorts = { ammo = 5, magazine = 2, part = 3, gun = 3, armor = 3, bag = 1, medical = 4, other = 3 },
+	},
 	safe = {
 		empty = 0.2,
 		rolls = { 1, 3 },
@@ -90,7 +97,7 @@ function LootRoll.sort(def: Types.Def): Sort
 		return "magazine"
 	elseif def.part then
 		return "part"
-	elseif def.ammo then
+	elseif def.ammo or def.pack then
 		return "ammo"
 	elseif def.medical then
 		return "medical"
@@ -117,7 +124,8 @@ local function sorted(): { [Sort]: { Types.Def } }
 	local made: { [Sort]: { Types.Def } } = {}
 	for _, def in Items.list do
 		if def.price > 0 and not def.trophy then
-			local sort = LootRoll.sort(def)
+			-- Storage cases lie among tools and valuables, not with the backpacks.
+			local sort: Sort = if def.keeps then "other" else LootRoll.sort(def)
 			made[sort] = made[sort] or {}
 			table.insert(made[sort], def)
 		end

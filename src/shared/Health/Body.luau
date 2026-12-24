@@ -12,6 +12,7 @@ export type Part = {
 	light: boolean, -- light bleeding
 	heavy: boolean, -- heavy bleeding
 	broken: boolean, -- limbs only
+	fresh: number?, -- seconds left in which a closed heavy wound can open again
 }
 
 export type Body = {
@@ -45,6 +46,8 @@ Body.WATER_USE = 0.04
 local STARVING = 0.12 -- health points per second, over the whole body
 local PARCHED = 0.25
 local SPILL = 0.7 -- share of the damage to a lost limb that reaches the rest
+local FRESH = 180 -- seconds a heavy wound needs to close for good
+local OPENS = 0.012 -- chance for each second of running that it opens before that
 local PAIN_AFTER_HIT = 10 -- seconds
 local SURGERY_LOSS = 0.65 -- share of the limb's health that's left for good
 
@@ -123,6 +126,9 @@ function Body.tick(body: Body, dt: number, needs: Needs?): Cause?
 	body.relief = math.max(0, body.relief - dt)
 	for _, zone in Zones.list do
 		local part = body.parts[zone]
+		if part.fresh then
+			part.fresh = if part.fresh > dt then part.fresh - dt else nil
+		end
 		local rate = (if part.light then Body.LIGHT_BLEED else 0)
 			+ (if part.heavy then Body.HEAVY_BLEED else 0)
 		if rate > 0 then
@@ -151,6 +157,24 @@ function Body.tick(body: Body, dt: number, needs: Needs?): Cause?
 	return nil
 end
 
+-- A tourniquet or a dressing on a heavy wound. It has to be left in peace a while.
+function Body.close(body: Body, zone: Zone)
+	local part = body.parts[zone]
+	part.heavy, part.fresh = false, FRESH
+end
+
+-- Running with a fresh wound. Returns where it opened, if it did.
+function Body.strain(body: Body, seconds: number, roll: () -> number): Zone?
+	for _, zone in Zones.list do
+		local part = body.parts[zone]
+		if part.fresh and roll() < OPENS * seconds then
+			part.fresh, part.light = nil, true
+			return zone
+		end
+	end
+	return nil
+end
+
 function Body.eat(body: Body, energy: number, water: number)
 	body.energy = math.clamp(body.energy + energy, 0, 100)
 	body.water = math.clamp(body.water + water, 0, 100)
@@ -171,7 +195,7 @@ function Body.restore(body: Body, zone: Zone)
 	local part = body.parts[zone]
 	part.max = math.max(1, math.floor(part.max * SURGERY_LOSS))
 	part.hp = 1
-	part.light, part.heavy, part.broken = false, false, false
+	part.light, part.heavy, part.broken, part.fresh = false, false, false, nil
 end
 
 -- Stops all bleeding and heals up to a share of the whole body, vital zones first.

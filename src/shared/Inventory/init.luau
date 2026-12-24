@@ -21,6 +21,8 @@ export type Problem =
 	| "inside" -- a bag can't go inside itself
 	| "armor" -- an armored rig and body armor don't go together
 	| "clash" -- two worn things are in each other's way
+	| "kind" -- this case is for other things
+	| "home" -- full cases stay in the stash
 	| "count"
 	| "caliber"
 	| "full"
@@ -191,6 +193,40 @@ local function under(grid: { Placed }, x: number, y: number, w: number, h: numbe
 	return found
 end
 
+-- Whether something may go into a case. Anything goes into other holders.
+function Inventory.kept(holder: Item, item: Item): boolean
+	local into, def = Items.get(holder.id), Items.get(item.id)
+	local keeps = into and into.keeps
+	if keeps == nil or def == nil then
+		return true
+	elseif def.keeps then
+		return false
+	end
+	for _, kind in keeps do
+		if kind == "any" or (def :: any)[kind] ~= nil or def.goods == kind then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a case with something in it would leave the stash.
+function Inventory.leavesHome(root: Item, holder: Item, item: Item): boolean
+	-- A root that is a thing itself is only looked at from the inside.
+	if string.sub(root.id, 1, 6) == "@stash" or string.sub(root.id, 1, 1) ~= "@" then
+		return false
+	end
+	local function big(inner: Item): boolean
+		local def = Items.get(inner.id)
+		return def ~= nil and def.keeps ~= nil and not def.carry
+	end
+	return big(holder)
+		or Inventory.walk(item, function(inner)
+			local grids: { { Placed } } = inner.grids or {}
+			return big(inner) and grids[1] ~= nil and #grids[1] > 0
+		end)
+end
+
 local function whole(n: number): boolean
 	return n % 1 == 0 -- not for NaN and infinity either
 end
@@ -208,6 +244,8 @@ local function checkGrid(
 	local inside = holder.grids and holder.grids[grid]
 	if shape == nil or inside == nil then
 		return "gone"
+	elseif not Inventory.kept(holder, item) then
+		return "kind"
 	end
 	local w, h = Inventory.size(item, turned)
 	-- Cells count from 0.
@@ -282,6 +320,8 @@ local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item,
 		return "slot"
 	elseif def.fits and table.find(def.fits, holder.id) == nil then
 		return "slot"
+	elseif slot == "tag" and (holder.parts == nil or holder.parts.tag ~= item) then
+		return "slot" -- nobody wears somebody else's
 	end
 	local worn: { [string]: Item } = holder.parts or {}
 	if worn[slot] and worn[slot].uid ~= skip then
@@ -322,6 +362,8 @@ function Inventory.put(root: Item, item: Item, target: Target): Problem?
 	local holder = Inventory.holder(root, target.holder)
 	if holder == nil then
 		return "gone"
+	elseif Inventory.leavesHome(root, holder, item) then
+		return "home"
 	end
 	if (target :: any).slot then
 		local slot = (target :: any).slot :: Types.Slot
@@ -380,6 +422,8 @@ function Inventory.move(
 	local problem = stuck(from, place)
 	if problem then
 		return problem
+	elseif Inventory.leavesHome(to, holder, item) then
+		return "home"
 	elseif (target :: any).slot then
 		problem = checkSlot(to, holder, (target :: any).slot, item, skip)
 	else
@@ -681,6 +725,32 @@ function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot:
 		return problem
 	end
 	return go(from, to)
+end
+
+-- Opens a closed box: what was in it lies in its place and next to it.
+function Inventory.unpack(root: Item, uid: string, newUid: NewUid): Problem?
+	local function go(from: Item): Problem?
+		local place = Inventory.find(from, uid)
+		local def = place and Items.get(place.item.id)
+		if place == nil or def == nil or def.pack == nil or place.grid == nil then
+			return "gone"
+		end
+		take(from, place)
+		local most = (Items.get(def.pack.id) :: Types.Def).stack
+		local left = def.pack.count
+		while left > 0 do
+			local stack = Inventory.new(def.pack.id, newUid())
+			stack.count = math.min(left, most)
+			stack.found, stack.issued = place.item.found, place.item.issued
+			left -= stack.count :: number
+			if Inventory.add(place.holder, stack) then
+				return "space"
+			end
+		end
+		return nil
+	end
+	-- Tried on a copy first, so nothing is half done.
+	return go(Inventory.copy(root)) or go(root)
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure
