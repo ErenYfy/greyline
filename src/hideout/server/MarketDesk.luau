@@ -93,7 +93,9 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 		return why
 	elseif #data.offers >= Market.places(Progress.level(player)) then
 		return "All your places are taken"
-	elseif not Money.take(stash, Market.fee(price, Market.value(item))) then
+	end
+	local fee = Market.fee(price, Market.value(item))
+	if not Money.take(stash, fee) then
 		return "You can't pay the fee"
 	end
 	Inventory.remove(stash, uid)
@@ -129,6 +131,7 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 	end
 	if not up then
 		close(player, own)
+		deliver(player.UserId, player, Money.make(fee, Saves.newUid))
 		return "The market is closed for a moment. Try again"
 	end
 	return nil

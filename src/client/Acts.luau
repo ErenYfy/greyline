@@ -11,6 +11,7 @@ local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local ItemView = require("./ItemView")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -24,7 +25,7 @@ local Acts = {}
 local BLEND = 0.15 -- seconds for the hands to leave the gun or come back
 local FAR = 400 -- studs; nobody sees arms move beyond this
 local HEARD = 60
-local RING_OFF = 0.3 -- seconds into pulling the pin
+local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- Where two parts meet, in the space of `part`. Read from the attachments, as
 -- the joints themselves can be exchanged while a body is new (server/Rig).
@@ -110,7 +111,11 @@ local function begin(a: Actor)
 	elseif verb == "heavy" then
 		Sfx.at(HandSounds.swing_heavy, at, 0.6, HEARD)
 	elseif verb == "pull" then
-		Sfx.at(HandSounds.pin, at, 0.6, HEARD)
+		task.delay(RING_OFF, function()
+			if a.verb == "pull" and actors[a.character] == a then
+				Sfx.at(HandSounds.pin, a.right.hand.Position, 0.6, HEARD)
+			end
+		end)
 	end
 end
 
@@ -142,6 +147,7 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 	if verb == "pull" then
 		if since > RING_OFF and a.item then
 			a.item:hide("Item_Ring")
+			a.item:hide("Item_Clip")
 		end
 		return ActPose.pull(since)
 	elseif verb == "throw" or verb == "toss" then

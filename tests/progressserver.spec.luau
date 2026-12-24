@@ -130,7 +130,8 @@ return {
 		local progress = progressOf(world, 1)
 		progress.quests.ilse_shop = { counts = { 0, 0 } }
 		local person = world.load("InventoryServer").person(player)
-		local kit = Inventory.new("medkit_field", "kit")
+		person.parts, person.grids = {}, nil -- also without the first-aid kit everybody starts with
+		local kit = Inventory.new("medkit_pocket", "kit")
 		person.parts.backpack = Inventory.new("@crate", "bag")
 		assert(Inventory.add(person.parts.backpack, kit) == nil)
 
@@ -167,7 +168,7 @@ return {
 		progress.quests.ilse_shop = { counts = { 0, 0 } }
 		local person = world.load("InventoryServer").person(player)
 		person.parts.backpack = Inventory.new("@crate", "bag")
-		Inventory.add(person.parts.backpack, Inventory.new("medkit_field", "kit"))
+		Inventory.add(person.parts.backpack, Inventory.new("medkit_pocket", "kit"))
 		stand(world, player, SPOT)
 		world.pass(1)
 		world.ask(player, "QuestPlace", "gas_shop")
@@ -204,7 +205,7 @@ return {
 		assert(
 			Quests.has(saved.stash, "marks") == before + 12000 and Quests.has(saved.stash, "medkit_car") == 1
 		)
-		assert(#trusted == 1 and trusted[1] == "ilse 40")
+		assert(#trusted == 1 and trusted[1] == `ilse {Quests.get("ilse_bandages").reward.trust}`)
 		-- What the player sees is the stash as it is saved.
 		local shown = nil
 		for _, message in world.sent do

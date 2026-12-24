@@ -10,6 +10,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - `src/shared/Net.luau`: remote names. Each system adds its own lines.
 - `src/raid/*/init.*.luau`: start-up. Each system adds one `start()` line.
 - `src/shared/Core`: small tools with specs.
+- `src/client/Own.luau`: rays that pass through the player's own body and gun (`Own.ray()`), screens (`Own.screen(name, order?)`), and what Roblox itself shows. Use it instead of putting `LocalPlayer.Character` in a filter: that is nil while waiting or dead, and a list with a hole is an error.
 
 ## Systems
 
@@ -62,7 +63,9 @@ When the game is published, put the ids of both places in `shared/Raid/Places.lu
 
 Quests are data in `shared/Progress/QuestList`; three daily ones and a weekly one are worked out from the date in `Daily`. Never change the `id` of a quest: it is in people's saves. Kills, ways out and things left behind count at once, so dying doesn't undo them. Handing in and rewards happen in the lobby, from and into the stash.
 
-A `QuestSpot` part lies where something should be left, invisible and without collision; its attribute `Id` is one from `shared/Progress/Spots`. Quests for a spot are offered once it says `built = true` there.
+A `QuestSpot` part lies where something should be left, invisible and without collision; its attribute `Id` is one from `shared/Progress/Spots`. Quests for a spot are offered once it says `built = true` there. `shared/Progress/Zones` does the same for whole areas and for the enemies that live in one: a quest for a boss shows up when his area, his kind in `Ai/Kinds` and what he carries are in the game. What comes after a hidden quest is hidden too.
+
+`lune run tools/career` plays the first ten hours of three sorts of players with the real loot, prices, quests and levels, and prints how they go. Run it after changing any of those; `tests/career.spec` keeps the wide bounds.
 
 ## Pages of the lobby
 

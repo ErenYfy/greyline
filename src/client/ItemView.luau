@@ -27,7 +27,6 @@ local ItemView = {}
 ItemView.__index = ItemView
 
 local AWAY = CFrame.new(0, -5000, 0)
-local RING = "Item_Ring"
 
 local function make(id: string): Hidden
 	local self: Hidden = { root = Instance.new("Model"), parts = {}, rest = {}, arms = {} }
@@ -119,9 +118,10 @@ function ItemView.show(self: any, pose: HandPose.Pose)
 	local world = camera.CFrame
 	local me = self :: Hidden
 	for i, part in me.parts do
-		if part.Name == RING and not pose.ring then
-			-- It hangs from the other hand now, turned around its own middle.
-			part.CFrame = if pose.leftRing then world * pose.leftRing * me.rest[i].Rotation else AWAY
+		local off = if pose.loose then pose.loose[part.Name] else nil
+		if off ~= nil then
+			-- It came off, and turns around its own middle.
+			part.CFrame = if off then world * off * me.rest[i].Rotation else AWAY
 		else
 			part.CFrame = world * pose.item * me.rest[i]
 		end
