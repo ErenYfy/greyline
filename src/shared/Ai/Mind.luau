@@ -312,6 +312,7 @@ local function newFight(who: any, now: number): Fight
 		till = 0,
 		empty = 0,
 		role = nil,
+		straight = false,
 		roleTill = 0,
 		goal = nil,
 		post = nil,
@@ -484,7 +485,13 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 	if distance <= 6 or b.stuck then
 		return nil
 	end
-	order.move = if distance > 30 then w.ground(c.position + m.lane) or c.position else c.position
+	-- The two ways can start in opposite directions, so it sticks to one.
+	if distance <= 30 then
+		f.straight = true
+	elseif distance > 45 then
+		f.straight = false
+	end
+	order.move = if f.straight then c.position else w.ground(c.position + m.lane) or c.position
 	order.pace = if distance > 60 then "run" else "jog"
 	if distance > 60 then
 		order.look = nil

@@ -1,0 +1,464 @@
+--!strict
+-- Pretend players who live through the whole game on the real servers, again and
+-- again: first login, every desk of the lobby, a squad, the trip into a raid,
+-- death or a way out, and back with what's left. All servers share saves, market
+-- and lists, like the published game.
+local arena = require("./arena")
+local crowd = require("./crowd")
+local harness = require("./harness")
+local screens = require("./screens")
+local Server = require("./server")
+local Extras = harness.shared("Hideout/Extras")
+local Hideout = harness.shared("Hideout")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local Levels = harness.shared("Progress/Levels")
+local Market = harness.shared("Economy/Market")
+local Quests = harness.shared("Progress/Quests")
+local Traders = harness.shared("Traders")
+
+local journey = {}
+
+local EPOCH = 1_800_000_000 -- the fake clock starts there, see server.luau
+local FRAME = 0.05
+local PLACES = { lobby = 1, raid = 2 }
+local POOR = 5 -- things in the stash; below that somebody gives them Marks
+
+local allQuests: { any } = {}
+for _, trader in Traders.list do
+	for _, quest in Quests.offered(trader.id) do
+		table.insert(allQuests, quest)
+	end
+end
+
+local function everything(root: any): { any }
+	local list = {}
+	Inventory.walk(root, function(item)
+		table.insert(list, item)
+		return false
+	end)
+	return list
+end
+
+function journey.new(count: number, seed: number): any
+	local random = arena.random(seed)
+	local shared: any = Server.shared()
+	shared.places, shared.now = PLACES, 100
+	local lobby = Server.new(shared)
+	lobby.boot({}, "hideout")
+	lobby.frame = FRAME
+	local self: any = {
+		random = random,
+		seed = seed,
+		count = count,
+		shared = shared,
+		lobby = lobby,
+		desk = { random = random, world = lobby, server = lobby.load("InventoryServer") },
+		raids = {}, -- by id
+		where = {}, -- by user id
+		done = {}, -- what happened how often
+		gifts = 0,
+	}
+	setmetatable(self, { __index = journey })
+	for id = 1, count do
+		journey.enter(self, id)
+		lobby.pass(FRAME)
+		-- One in two has played for a while.
+		local data = shared.saved[`player_{id}`]
+		if id % 2 == 0 then
+			data.progress.xp = Levels.start(3 + id)
+			for _, room in Hideout.list do
+				data.hideout.rooms[room.id] = 1 + math.floor(random() * #room.steps)
+			end
+		end
+	end
+	return self
+end
+
+function journey.note(self: any, what: string)
+	self.done[what] = (self.done[what] or 0) + 1
+end
+
+function journey.enter(self: any, id: number)
+	self.where[id] = { world = self.lobby, player = self.lobby.join(id), thinkAt = 0, since = self.lobby.now }
+end
+
+local function pick(self: any, list: { any }): any
+	return if #list == 0 then nil else list[1 + math.floor(self.random() * #list)]
+end
+
+-- Something turns up in their stash.
+local function give(self: any, data: any, id: string, count: number)
+	local stack = Items.get(id).stack
+	while count > 0 do
+		self.gifts += 1
+		local item = Inventory.new(id, `gift_{self.gifts}`)
+		local some = math.min(count, stack)
+		if stack > 1 then
+			item.count = some
+		end
+		item.found = true
+		Inventory.add(data.stash, item)
+		count -= some
+	end
+end
+
+-- Moves things about; nothing may come or go.
+local function tidy(self: any, player: any, data: any)
+	local roots = { data.person, data.stash }
+	local function rounds(): number
+		return crowd.amount(data.person) + crowd.amount(data.stash)
+	end
+	local before, had = rounds(), {}
+	for _, root in roots do
+		for _, item in everything(root) do
+			had[item.uid] = item.id
+		end
+	end
+	crowd.shuffle(self.desk, player, data.person, roots)
+	assert(rounds() == before, "rounds or coins came or went in the lobby")
+	for uid, id in had do
+		local def = Items.get(id)
+		assert(
+			def == nil
+				or def.stack > 1
+				or Inventory.contains(data.person, uid)
+				or Inventory.contains(data.stash, uid),
+			`{id} is gone in the lobby`
+		)
+	end
+end
+
+local function trade(self: any, player: any, data: any)
+	local trader = pick(self, Traders.list).id
+	if self.random() < 0.7 then
+		local offer = pick(self, Traders.offers(trader)).id
+		self.lobby.ask(player, "TraderAsk", "buy", trader, offer, 1 + math.floor(self.random() * 2))
+		return
+	end
+	local uids = {}
+	for _, placed in data.stash.grids[1] do
+		if self.random() < 0.15 and placed.item.id ~= "marks" then
+			table.insert(uids, placed.item.uid)
+		end
+	end
+	self.lobby.ask(player, "TraderAsk", pick(self, { "sell", "repair" }), trader, uids)
+end
+
+-- What each action of the hideout needs to have a chance.
+local extras: { [string]: (self: any, data: any) -> string? } = {
+	workout = function(self)
+		return pick(self, Extras.trains)
+	end,
+	send = function(self)
+		return pick(self, Extras.errands).id
+	end,
+	hang = function(self, data)
+		local id = pick(self, Extras.trophies)
+		give(self, data, id, 1)
+		return id
+	end,
+	unhang = function(self, data)
+		return pick(self, data.hideout.shown)
+	end,
+	rack = function(self, data)
+		local guns = {}
+		for _, item in everything(data.stash) do
+			if Extras.isGun(item) then
+				table.insert(guns, item.uid)
+			end
+		end
+		return pick(self, guns)
+	end,
+	unrack = function(self, data)
+		local gun = pick(self, data.hideout.guns)
+		return gun and gun.uid
+	end,
+	swap = function(self)
+		return tostring(1 + math.floor(self.random() * 3))
+	end,
+	leave = function(self, data)
+		local placed = pick(self, data.stash.grids[1])
+		return placed and placed.item.uid
+	end,
+	build = function(self, data)
+		local room = pick(self, Hideout.list)
+		local step = Hideout.next(data.hideout, room.id)
+		for _, need in if step then step.goods else {} do
+			give(self, data, need.id, need.count)
+		end
+		return room.id
+	end,
+	make = function(self, data)
+		local recipe = pick(self, Hideout.recipes)
+		for _, need in recipe.needs do
+			give(self, data, need.id, need.count)
+		end
+		return recipe.id
+	end,
+}
+local EXTRAS = {
+	"workout",
+	"send",
+	"hang",
+	"unhang",
+	"rack",
+	"unrack",
+	"swap",
+	"leave",
+	"build",
+	"build",
+	"make",
+	"make",
+}
+
+local function home(self: any, player: any, data: any)
+	if self.random() < 0.5 then
+		local what = pick(self, { "finish", "finish", "collect", "collect", "fuel", "switch" })
+		self.lobby.ask(player, "HideoutAsk", what, pick(self, Hideout.list).id)
+		return
+	end
+	local what = pick(self, EXTRAS)
+	local arg = extras[what](self, data)
+	local before = self.lobby.last(player, "ProgressNews")
+	if arg then
+		self.lobby.ask(player, "HideoutAsk", what, arg)
+		if self.lobby.last(player, "ProgressNews") == before then
+			journey.note(self, `hideout {what}`)
+		end
+	end
+end
+
+local function quest(self: any, player: any, data: any)
+	local open = Quests.running(data.progress)
+	for _, one in open do
+		for _, task in one.tasks do
+			if task.kind == "give" and self.random() < 0.3 then
+				give(self, data, task.item, task.count)
+			end
+		end
+	end
+	for _, one in allQuests do
+		if Quests.status(data.progress, one) == "open" then
+			table.insert(open, one)
+		end
+	end
+	local one = pick(self, open)
+	if one then
+		self.lobby.ask(player, "ProgressAsk", pick(self, { "take", "take", "give", "finish" }), one.id)
+		if Quests.done(data.progress, one.id) then
+			journey.note(self, "quests finished")
+		end
+	end
+end
+
+local function market(self: any, player: any, data: any)
+	local shelf = pick(self, Market.SHELVES).id
+	local offer = pick(self, self.shared.market[shelf] or {})
+	local mine = pick(self, Market.sellable(data.stash))
+	if offer and self.random() < 0.5 then
+		self.lobby.ask(player, "MarketAsk", "buy", shelf, offer.id, offer.price)
+	elseif #data.offers > 0 and self.random() < 0.3 then
+		self.lobby.ask(player, "MarketAsk", "close", pick(self, data.offers).id)
+	elseif mine then
+		self.lobby.ask(player, "MarketAsk", "sell", mine.uid, 100)
+	end
+end
+
+local function squad(self: any, player: any)
+	local lobby = self.lobby
+	local what =
+		pick(self, { "invite", "accept", "ready", "ready", "start", "start", "drift", "leave", "stop" })
+	local arg: any = nil
+	if what == "invite" then
+		arg = 1 + math.floor(self.random() * self.count)
+	elseif what == "accept" then
+		local view = lobby.last(player, "LobbyState")
+		local invite = view and pick(self, view[1].invites)
+		arg = if invite then invite.id else 0
+	elseif what == "ready" then
+		arg = true
+	elseif what == "start" then
+		arg = self.random() < 0.3
+	end
+	lobby.ask(player, "LobbyAsk", what, arg)
+end
+
+local function act(self: any, id: number, at: any)
+	local player = at.player
+	local data = self.lobby.load("Saves").data(player)
+	if data == nil then
+		return
+	end
+	if #data.stash.grids[1] < POOR then
+		give(self, data, "marks", 200000)
+	end
+	local roll = self.random()
+	if roll < 0.03 then
+		local view = self.lobby.last(player, "LobbyState")
+		local now = EPOCH + math.floor(self.lobby.now)
+		screens.all(self.random, data, id, view and view[1], self.shared.market, now)
+	elseif roll < 0.3 then
+		tidy(self, player, data)
+	elseif roll < 0.45 then
+		trade(self, player, data)
+	elseif roll < 0.63 then
+		home(self, player, data)
+	elseif roll < 0.7 then
+		local parcel = pick(self, data.parcels)
+		if parcel then
+			self.lobby.ask(player, "InsuranceAsk", "collect", parcel.id)
+		else
+			self.lobby.ask(player, "InsuranceAsk", "insure")
+		end
+	elseif roll < 0.8 then
+		quest(self, player, data)
+	elseif roll < 0.86 then
+		market(self, player, data)
+	else
+		squad(self, player)
+	end
+end
+
+local function raidOf(self: any, id: string): any
+	if self.raids[id] == nil then
+		journey.note(self, "raids")
+		self.shared.now = self.lobby.now
+		local raid = crowd.new(0, self.seed + 10 * self.done.raids, self.shared, true)
+		raid.cheats, raid.leave = 0.03, 0.8
+		self.raids[id] = raid
+	end
+	return self.raids[id]
+end
+
+-- Everyone who was sent somewhere since the last look gets there.
+local function travel(self: any, world: any, raid: any?)
+	local trips = table.clone(world.trips)
+	table.clear(world.trips)
+	for _, trip in trips do
+		local player = trip.player
+		local id = player.UserId
+		if self.where[id].player ~= player then
+			continue
+		end
+		local function out()
+			if raid then
+				raid.players[id] = nil
+			end
+			world.quit(player)
+		end
+		-- Sometimes they arrive before the old server has noticed.
+		local early = self.random() < 0.3
+		if not early then
+			out()
+		end
+		if trip.place == PLACES.raid then
+			local ticket = trip.options.ReservedServerId
+			local new = raidOf(self, ticket)
+			local there = new.world.join(id, nil, { raid = ticket })
+			there.thinkAt = new.world.now + 1
+			new.players[id] = there
+			self.where[id] = { world = new.world, raid = new, player = there, since = self.lobby.now }
+			journey.note(self, "trips to a raid")
+		else
+			journey.enter(self, id)
+			journey.note(self, "trips back")
+		end
+		if early then
+			out()
+		end
+	end
+end
+
+function journey.step(self: any)
+	local lobby = self.lobby
+	for id, at in table.clone(self.where) do
+		if at.world == lobby and lobby.now >= at.thinkAt then
+			at.thinkAt = lobby.now + 0.3 + self.random() * 0.6
+			act(self, id, at)
+		end
+	end
+	lobby.pass(FRAME)
+	if #lobby.sent > 600 then
+		lobby.sent = table.move(lobby.sent, #lobby.sent - 199, #lobby.sent, 1, {})
+	end
+	travel(self, lobby, nil)
+	for id, raid in table.clone(self.raids) do
+		raid:step()
+		travel(self, raid.world, raid)
+		if next(raid.players) == nil then
+			for what, times in raid.done do
+				self.done[what] = (self.done[what] or 0) + times
+			end
+			self.raids[id] = nil
+		end
+	end
+	-- While nobody is in a raid, hours can go by.
+	if next(self.raids) == nil and self.random() < 0.02 then
+		local time = 3600 * (1 + math.floor(self.random() * 12))
+		lobby.now += time
+		for _, at in self.where do
+			at.thinkAt += time
+			at.since += time
+		end
+		journey.note(self, "long breaks")
+	end
+end
+
+-- Somebody pulls the plug.
+function journey.crash(self: any, id: number)
+	local at = self.where[id]
+	if at.raid then
+		at.raid.players[id] = nil
+	end
+	at.world.quit(at.player)
+	journey.enter(self, id)
+end
+
+-- No thing is in two places, over all saves, parcels, offers and hideouts.
+function journey.check(self: any)
+	local seen: { [string]: string } = {}
+	for key, data in self.shared.saved do
+		crowd.storable(data, key)
+		local at = self.where[tonumber(string.sub(key, #"player_" + 1)) :: number]
+		local function look(root: any, name: string)
+			for _, item in everything(root) do
+				local count = Inventory.count(item)
+				assert(count >= 1 and count % 1 == 0, `{count} {item.id}`)
+				assert(seen[item.uid] == nil, `{item.id} is in {seen[item.uid]} and in {key} {name}`)
+				seen[item.uid] = `{key} {name}`
+			end
+		end
+		if data.stash == nil then
+			continue
+		end
+		look(data.stash, "stash")
+		-- In a raid the save is only what they get back if the server goes down.
+		if at.raid == nil then
+			look(data.person, "person")
+		end
+		assert(#Inventory.repair(Inventory.copy(data.stash)) == 0, `the stash of {key} is broken`)
+		assert(#data.lost == 0, `{key} has something without a place`)
+		for _, item in Extras.kept(data.hideout) do
+			look(item, "hideout")
+		end
+		for _, offer in data.offers do
+			look(offer.item, "offer")
+		end
+		for _, parcel in data.parcels do
+			for _, item in parcel.items do
+				look(item, `parcel from {parcel.from}`)
+			end
+		end
+	end
+	for _, raid in self.raids do
+		raid:check()
+		assert(raid.world.warned == nil, raid.world.warned)
+	end
+	assert(self.lobby.warned == nil, self.lobby.warned)
+	for id, at in self.where do
+		assert(at.player.kicked == nil or at.player.Parent == nil, `{id} was thrown out: {at.player.kicked}`)
+	end
+end
+
+return journey

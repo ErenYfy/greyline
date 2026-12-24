@@ -160,4 +160,26 @@ return {
 		local got = world.last(a, "InventoryRoot")
 		assert(got[1] == "crate" and got[2] == nil, "it still sees inside")
 	end,
+	["enemies don't look for a way to somebody on a roof all the time"] = function()
+		local world = raid()
+		local Walker = world.load("Ai/Walker")
+		local asked, there = 0, false
+		world.path = function(_, to: any): any
+			asked += 1
+			return if there then { to } else nil
+		end
+		local body = instances.fresh(world.workspace, HERE)
+		local walker = Walker.new(body:FindFirstChildOfClass("Humanoid"), body.PrimaryPart)
+		local function follow(seconds: number)
+			for i = 1, seconds * 10 do
+				Walker.step(walker, Vector3.new(50 + i % 2 * 5, 10, 0), world.now)
+				world.pass(0.1)
+			end
+		end
+		follow(20)
+		assert(asked >= 8 and asked <= 14, `asked {asked} times`)
+		there = true
+		follow(3)
+		assert(#walker.points > 0 and walker.failed == 0, "never went there again")
+	end,
 }

@@ -598,11 +598,8 @@ local function act(self: any, player: any)
 		end
 	end
 	local hurt = Movement.hurt(character)
-	humanoid.WalkSpeed = Movement.limit(
-		Movement.stance(character),
-		hurt.sprint,
-		Movement.depth(character)
-	) * hurt.speed
+	humanoid.WalkSpeed = Movement.limit(Movement.stance(character), hurt.sprint, Movement.depth(character))
+		* hurt.speed
 
 	local roll = self.random()
 	if roll < 0.35 then

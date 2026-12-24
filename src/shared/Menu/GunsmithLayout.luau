@@ -117,7 +117,9 @@ function GunsmithLayout.stats(item: Item): { Stat }
 	local speed = gun.muzzleSpeed / Ballistics.STUDS
 	local loud = (gun.loud or 1) * 100
 	local weight = Inventory.weight(item)
-	local reload = gun.reloadTime.loaded
+	local times = gun.reloadTime
+	-- From empty to full where the rounds go in one by one.
+	local reload = if gun.inside then times.open + times.round * gun.inside + times.close else times.loaded
 	local stats: { Stat } = {
 		{
 			label = "Recoil",

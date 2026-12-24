@@ -1,7 +1,9 @@
 --!strict
 local harness = require("./harness")
 local Gunsmith = harness.shared("Gunsmith")
+local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
 local Layout = harness.shared("Menu/GunsmithLayout")
 local Moves = harness.shared("Menu/InventoryMoves")
 local Sheet = harness.shared("Menu/Sheet")
@@ -121,6 +123,17 @@ return {
 		})
 		assert(Layout.stats(item)[5].text == before[5].text)
 		assert(not has(out.sheet, before[5].text), "the noise stayed the same")
+	end,
+
+	["every gun can be opened, bare and with its parts"] = function()
+		for _, def in Items.list do
+			if def.gun and Guns.get(def.id) then
+				local item = Inventory.new(def.id, uid())
+				assert(#solve(item).sheet > 0, def.id)
+				Gunsmith.factory(item, uid)
+				assert(#solve(item).sheet > 0, def.id)
+			end
+		end
 	end,
 
 	["says what is missing"] = function()
