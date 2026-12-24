@@ -206,8 +206,8 @@ local function ground()
 	end
 	local rows = (HIGH - DEEP) / CELL
 	local side = CHUNK * CELL
-	for x0 = -Plan.HALF, Plan.HALF - 1, side do
-		for z0 = -Plan.HALF, Plan.HALF - 1, side do
+	for x0 = -Plan.OUTER, Plan.OUTER - 1, side do
+		for z0 = -Plan.OUTER, Plan.OUTER - 1, side do
 			local materials = table.create(CHUNK) :: any
 			local fill = table.create(CHUNK) :: any
 			for i = 1, CHUNK do
