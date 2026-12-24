@@ -367,6 +367,19 @@ local function alive(player: Player): BasePart?
 	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
 end
 
+-- How many of their squad are still in the raid, and how many of those stand at
+-- the same way out.
+local function together(runner: Runner): (number, number)
+	local here, all = 0, 0
+	for _, other in runners do
+		if other.squad == runner.squad and other.state == "in" then
+			all += 1
+			here += if other.exit == runner.exit then 1 else 0
+		end
+	end
+	return here, all
+end
+
 local function stepExit(player: Player, runner: Runner, time: number)
 	local root = alive(player)
 	local id = root and standingIn(root.Position)
@@ -381,7 +394,7 @@ local function stepExit(player: Player, runner: Runner, time: number)
 		end
 		return
 	end
-	local status, changesAt = Extracts.status(exit, player.UserId, time)
+	local status, changesAt = Extracts.status(exit, player.UserId, time, together(runner))
 	if status == "open" then
 		runner.since = runner.since or time
 	else
@@ -389,7 +402,16 @@ local function stepExit(player: Player, runner: Runner, time: number)
 	end
 	local leaveAt = runner.since and runner.since + exit.def.stay
 	if leaveAt and time >= leaveAt then
-		extract(player, runner, exit)
+		if exit.def.together then
+			-- All at once, or the last one would stand there alone.
+			for mate, other in table.clone(runners) do
+				if other.squad == runner.squad and other.state == "in" and other.exit == id then
+					extract(mate, other, exit)
+				end
+			end
+		else
+			extract(player, runner, exit)
+		end
 		return
 	end
 	local told = `{id} {status} {changesAt} {leaveAt}`

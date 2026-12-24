@@ -96,6 +96,7 @@ Plan.extracts = {
 	{ id = "logging_road", x = -890, z = -941 },
 	{ id = "canal_barge", x = -351, z = 778 },
 	{ id = "freight_gate", x = 0, z = -890 },
+	{ id = "canal_weir", x = -972, z = 676 }, -- for whole squads
 	{ id = "south_checkpoint", x = 889, z = 880 },
 	{ id = "radio_mast", x = -831, z = 0 },
 }

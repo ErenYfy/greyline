@@ -262,12 +262,12 @@ return {
 		end)
 	end,
 
-	["the map has its 8 spawns and 6 extracts, all on dry land"] = function()
+	["the map has its 8 spawns and 7 extracts, all on dry land"] = function()
 		local count: { [string]: number } = {}
 		for _, mark in Map.edges().marks do
 			count[mark.tag] = (count[mark.tag] or 0) + 1
 			assert(Ground.height(mark.at[1], mark.at[3]) > Ground.WATER + 1, `{mark.tag} is under water`)
 		end
-		assert(count.PlayerSpawn == 8 and count.Extract == 6, "wrong number of spawns or extracts")
+		assert(count.PlayerSpawn == 8 and count.Extract == 7, "wrong number of spawns or extracts")
 	end,
 }
