@@ -57,6 +57,7 @@ local Props: { [string]: Prop } = {
 	drinks_fridge = { low = { -3.7, 0, -1.25 }, high = { 3.7, 7.85, 1.39 }, collide = "box" },
 	dumpster = { low = { -3.6, 0, -2.12 }, high = { 3.6, 4.74, 2.13 }, collide = "box" },
 	filing_cabinet = { low = { -0.85, 0, -1.05 }, high = { 0.85, 4.8, 1.2 }, collide = "box" },
+	fire_drum = { low = { -1.04, 0, -1.04 }, high = { 1.04, 4.05, 1.04 }, collide = "hull" },
 	fire_extinguisher = { low = { -0.32, 0, -0.04 }, high = { 0.43, 1.89, 0.75 }, collide = "none" },
 	first_aid_box = { low = { -1, -1.1, 0 }, high = { 1, 1.1, 0.83 }, collide = "none" },
 	flat_wagon = { low = { -5.03, 0.46, -21.88 }, high = { 5.05, 7.41, 21.88 }, collide = "exact" },

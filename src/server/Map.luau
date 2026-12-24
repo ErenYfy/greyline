@@ -188,6 +188,7 @@ local function lamp(light: Sketch.Light, parent: Instance)
 	source.Color = colour(light.colour)
 	source.Shadows = true
 	source.Parent = part
+	part:AddTag("MapLamp") -- each screen lights only the near ones
 	part.Parent = parent
 end
 

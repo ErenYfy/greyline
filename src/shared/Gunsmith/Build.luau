@@ -5,6 +5,7 @@
 local Fit = require("./Fit")
 local Guns = require("../Guns")
 local ItemTypes = require("../Items/Types")
+local Muzzle = require("../Effects/Muzzle")
 local Numbers = require("./Numbers")
 local Types = require("./Types")
 
@@ -134,6 +135,7 @@ function Build.gun(item: Item): Guns.Gun?
 	points.Muzzle = muzzleAt(spots, base.rig, data)
 	local zoom, sighted = 1, false
 	local caliber = base.caliber
+	local device: Guns.Device? = nil
 	for _, spot in spots do
 		local part = spot.part
 		if part == nil then
@@ -159,6 +161,8 @@ function Build.gun(item: Item): Guns.Gun?
 				Vector3.new(hand.X, hand.Y - (if upright then GRIP_DROP else 0), spot.frame.Position.Z)
 		elseif part.kind == "barrel" and part.caliber then
 			caliber = part.caliber
+		elseif part.kind == "muzzle" and not spot.closed then
+			device = Muzzle.device(part.id) or device -- an adapter leaves it to what is on it
 		end
 	end
 	local gun = table.clone(base)
@@ -166,6 +170,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.rig.points = points
 	gun.rig.min = Vector3.new(base.rig.min.X, base.rig.min.Y, points.Muzzle.Z)
 	gun.caliber = caliber
+	gun.device = device
 	gun.muzzleSpeed = base.muzzleSpeed * factor(c.speed, 0.5)
 	gun.spread = base.spread * factor(c.spread, 0.3)
 	gun.loud = math.max(0.15, (base.loud or 1) * factor(c.loud, 0.15))

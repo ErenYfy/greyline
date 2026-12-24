@@ -45,7 +45,7 @@ local STOW_TIME = 0.25
 local STOW = Vector3.new(0.1, -1.9, 0.35) -- studs down out of view
 local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
 local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
-local TRACER_EVERY = 4
+local TRACER_EVERY = 4 -- rounds of a belt
 local CHECK_TURN = 0.3 -- seconds to hold the gun up
 
 type Held = {
@@ -70,6 +70,7 @@ local stowed = 0
 local stowing: { [string]: boolean } = {} -- who wants the gun away
 local waiting: { () -> () } = {} -- to call when it is
 local shots, burst = 0, 0
+local theirs = 0 -- shots of everybody else
 local lastShot = -10
 local checkedAt = -10 -- when they last held the gun up to look at the magazine
 local seenAt = -10 -- when they last saw how full it is
@@ -122,7 +123,7 @@ end
 function GunController.drop()
 	if held then
 		held.model:destroy()
-		Effects.barrelSmoke(nil, 0)
+		Effects.barrel(nil, 0)
 		held = nil
 	end
 	if rig then
@@ -235,6 +236,16 @@ local function wallAhead(h: Held, camera: Camera): boolean
 	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * reach, params) ~= nil
 end
 
+-- Everything thrown out of the gun starts here, facing ahead.
+local function ejectionPort(h: Held, camera: Camera): CFrame
+	return camera.CFrame * gunFrame * h.ports
+end
+
+local function throwCase(h: Held)
+	local camera = workspace.CurrentCamera
+	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, { player.Character :: any, camera })
+end
+
 local function shoot(h: Held, camera: Camera, now: number)
 	shots += 1
 	burst = if now - lastShot < 0.35 then burst + 1 else 1
@@ -254,11 +265,26 @@ local function shoot(h: Held, camera: Camera, now: number)
 	-- The round that just left, which the server hasn't taken out yet.
 	local item = heldItem()
 	local round = if item and item.chamber then Items.get(item.chamber) else nil
-	local share = if round and round.ammo then round.ammo.speed else 1
-	Effects.bullet(origin, direction, h.gun.muzzleSpeed * share, ignore, shots % TRACER_EVERY == 0)
-	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
+	local ammo = round and round.ammo
+	local share = if ammo then ammo.speed else 1
+	local belt = h.gun.reload == "beltBox"
+	Effects.bullet(origin, direction, {
+		caliber = h.gun.caliber,
+		speed = h.gun.muzzleSpeed * share,
+		pellets = ammo and ammo.pellets,
+		scatter = ammo and ammo.scatter,
+		trail = if belt and shots % TRACER_EVERY == 0 then "tracer" else nil,
+		mine = true,
+		ignore = ignore,
+	})
+	Effects.shot(
+		h.gun,
+		camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle),
+		ejectionPort(h, camera),
+		ignore
+	)
 	if h.gun.action == "self" and h.gun.reload ~= "cylinder" and h.gun.reload ~= "breakOpen" then
-		Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
+		throwCase(h)
 	end
 	GunSounds.shot(h.gun.sounds, Ballistics.loud(h.gun, share))
 
@@ -327,7 +353,7 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 		local name = timeline.sounds[soundsPlayed].name
 		GunSounds.handling(h.gun.sounds, name :: any)
 		if (reload.kind == "jam" and name == "chamberBack") or name == "magOut" and h.gun.inside then
-			Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
+			throwCase(h)
 		end
 	end
 	while timeline.bumps[bumpsPlayed + 1] and progress >= timeline.bumps[bumpsPlayed + 1].at do
@@ -388,7 +414,7 @@ local function stepCycle(h: Held, now: number): number?
 	end
 	if progress >= cycle.out and not caseOut then
 		caseOut = true
-		Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
+		throwCase(h)
 	end
 	return progress
 end
@@ -499,7 +525,7 @@ function GunController.step(dt: number)
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
-	Effects.barrelSmoke(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
+	Effects.barrel(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
 	local hold = Holds[h.gun.hold]
 	local left = ArmPose.solve(
 		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shown) + down,
@@ -582,16 +608,39 @@ function GunController.start()
 			GunController.equip(item.id, h.state, true)
 		end
 	end)
-	Net.event("GunFire").OnClientEvent
-		:Connect(
-			function(by: Model, id: string, origin: Vector3, direction: Vector3, loud: number, speed: number)
-				local gun = Guns.get(id)
-				if gun then
-					Effects.bullet(origin, direction, speed, { by }, true)
-					GunSounds.shotAt(gun.sounds, origin, loud)
-				end
-			end
+	Net.event("GunFire").OnClientEvent:Connect(
+		function(
+			by: Model,
+			id: string,
+			origin: Vector3,
+			direction: Vector3,
+			loud: number,
+			speed: number,
+			roundId: string,
+			device: Guns.Device?
 		)
+			local base = Guns.get(id)
+			if base == nil then
+				return
+			end
+			local gun = table.clone(base)
+			gun.loud, gun.device = loud, device
+			local round = Items.get(roundId)
+			local ammo = round and round.ammo
+			theirs += 1
+			local bright = gun.reload == "beltBox" and theirs % TRACER_EVERY == 0
+			Effects.bullet(origin, direction, {
+				caliber = if ammo then ammo.caliber else gun.caliber,
+				speed = speed,
+				pellets = ammo and ammo.pellets,
+				scatter = ammo and ammo.scatter,
+				trail = if bright then "tracer" else "faint",
+				ignore = { by },
+			})
+			Effects.shotBy(gun, by, origin, direction)
+			GunSounds.shotAt(gun.sounds, origin, loud)
+		end
+	)
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		Mover.step(dt, aim, GunController.busy())
 	end)
