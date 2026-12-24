@@ -285,10 +285,9 @@ function crowd.new(count: number, seed: number, together: any?): any
 		if random() < 0.7 then
 			local kind = table.clone(Kinds.get("drifter"))
 			kind.guns = guns
-			local other = Kit.make(kind, 1, random, function()
+			local other, gun = Kit.make(kind, 1, random, function()
 				return `gun_{random()}`
 			end)
-			local gun = other.parts.primary
 			local slots = Items.get(gun.id).slots
 			local slot = slots[math.floor(random() * #slots) + 1]
 			Inventory.remove(data.person, ((data.person.parts or {})[slot] or gun).uid)

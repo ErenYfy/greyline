@@ -148,6 +148,11 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 		return if since < attack.time
 			then ActPose.swing(attack.move, since / attack.time, if weapon.twoHands then 0.55 else nil)
 			else nil
+	elseif verb == "ready" then
+		local weapon = Melee.get(a.id)
+		return if weapon
+			then ActPose.swing(weapon.quick.move, 0, if weapon.twoHands then 0.55 else nil)
+			else nil
 	elseif verb == "treat" then
 		return ActPose.use(Using.get(a.id).move, since)
 	elseif verb == "yield" then

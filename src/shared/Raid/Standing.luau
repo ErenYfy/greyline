@@ -2,6 +2,8 @@
 -- Drifter runs: going into a raid as one of the drifters, with things that
 -- aren't yours, after a break. How the drifters think of you decides how long
 -- the break is, what they lend you and who leaves you alone.
+local Kinds = require("../Ai/Kinds")
+
 local Standing = {}
 
 export type State = {
@@ -16,7 +18,7 @@ Standing.LEAST = 5 * 60 -- and to let them in when they arrive
 
 local WAIT = 20 * 60 -- seconds between runs
 local HATED = -2 -- from here on they shoot at sight
-local TRUSTED = 3 -- from here on the Foreman and the guards let you be
+local TRUSTED = 3 -- from here on the bosses and their men let you be
 
 -- What changes it.
 Standing.OUT = 0.2 -- got out as a drifter
@@ -40,7 +42,11 @@ end
 
 -- Whether this kind of enemy leaves a drifter player alone.
 function Standing.friend(standing: number, kind: string): boolean
-	return standing >= (if kind == "drifter" then HATED + 0.01 else TRUSTED)
+	local folk = Kinds.get(kind).folk
+	if folk == "nobody" then
+		return false
+	end
+	return standing >= (if folk == "drifter" then HATED + 0.01 else TRUSTED)
 end
 
 -- How good the borrowed things are, like the danger of the place an enemy is

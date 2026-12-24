@@ -189,6 +189,9 @@ function arena.add(self: any, spec: any): any
 		grenades = table.clone(spec.grenades or {}), -- sort to item id
 		blindTill = 0,
 		busyTill = 0,
+		armed = kind.guns == nil or #kind.guns > 0,
+		swingAt = 0,
+		said = {} :: { [string]: number },
 		shots = 0,
 		hits = 0,
 		walk = spec.walk,
@@ -227,6 +230,9 @@ function arena.world(self: any, p: any): any
 		end,
 		patrol = function()
 			return Routes.next(p.route, p.position, self.random)
+		end,
+		body = function()
+			return self.body
 		end,
 	}
 end
@@ -287,7 +293,7 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 			self.friendly = (self.friendly or 0) + 1
 		end
 		p.hits += 1
-		nearest.health -= 0.3
+		nearest.health -= 0.3 / nearest.kind.tough
 		if nearest.mind and nearest.side ~= p.side then
 			Mind.hurt(nearest.mind, arena.world(self, nearest), p, p.position, nearest.position)
 			Gunner.flinch(nearest.gunner, nearest.skill)
@@ -507,8 +513,13 @@ function arena.step(self: any)
 					smoke = p.grenades.smoke ~= nil,
 				},
 				stuck = p.stuck == true,
+				armed = p.armed,
 			})
 			p.states[p.order.state] = (p.states[p.order.state] or 0) + THINK
+			if p.order.say then
+				p.said[p.order.say] = (p.said[p.order.say] or 0) + 1
+				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} shouts {p.order.say}`)
+			end
 			if p.lastState ~= p.order.state then
 				p.lastState = p.order.state
 				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} {p.order.state}`)
@@ -528,6 +539,18 @@ function arena.step(self: any)
 		end
 		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace], dt)
 
+		if order.strike and self.now >= p.swingAt then
+			p.swingAt = self.now + 1
+			for _, other in self.people do
+				if other.alive and other.side ~= p.side and (other.position - p.position).Magnitude < 5 then
+					other.health -= 0.35
+					p.hits += 1
+					if other.health <= 0 then
+						die(self, other, p)
+					end
+				end
+			end
+		end
 		local eye = eyeOf(p)
 		local look = if order.look
 			then order.look - eye

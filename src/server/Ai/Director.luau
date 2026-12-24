@@ -2,25 +2,53 @@
 -- Decides when and where enemies join a raid. Places come from the map: parts
 -- tagged EnemySpawn (attributes Zone, Danger, Kind) and EnemyPatrol (Zone).
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bosses = require(ReplicatedStorage.Shared.Ai.Bosses)
 local Enemy = require("./Enemy")
 local Eyes = require("./Eyes")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 
-type Group = { kinds: { string }, first: boolean }
+type Group = {
+	kinds: { string },
+	place: string, -- attribute Kind of the spawn points it may use
+	from: number, -- seconds into the raid
+	first: boolean, -- there from the start, so not where players begin
+	roams: boolean,
+	radio: boolean,
+	to: Vector3?, -- where it was called to
+	near: Vector3?, -- and it comes from not too far away
+	dead: number?, -- gives up looking for a place then
+}
 
 local Director = {}
 
 local WATCHED = 700 -- studs: from further away nobody can tell someone appeared
 local RETRY = 4 -- seconds
 local APART = 7
+local SETTLED = 45 -- seconds before someone with a long gun watches the map
+local ALONE = 10 -- studs around a place for one
+local HELP_FROM = 420 -- studs: help comes from somewhere in the area
+local HELP_WAITS = 40 -- seconds
 
 local startedAt: number? = nil
 local wave = 0
 local waiting: { Group } = {}
-local retryAt = 0
+
+local function group(kinds: { string }, place: string): Group
+	return {
+		kinds = kinds,
+		place = place,
+		from = 0,
+		first = false,
+		roams = false,
+		radio = false,
+		to = nil,
+		near = nil,
+		dead = nil,
+	}
+end
 
 local function points(): { Waves.Point }
 	local list = {}
@@ -38,58 +66,100 @@ local function points(): { Waves.Point }
 	return list
 end
 
-local function patrol(zone: string): { Vector3 }
+-- Without a zone it's every place on the map.
+local function patrol(zone: string?): { Vector3 }
 	local list = {}
 	for _, part in CollectionService:GetTagged("EnemyPatrol") do
-		if part:IsA("BasePart") and part:GetAttribute("Zone") == zone then
+		if part:IsA("BasePart") and (zone == nil or part:GetAttribute("Zone") == zone) then
 			table.insert(list, part.Position)
 		end
 	end
 	return list
 end
 
-local function plan(now: number, players: number, alive: number, places: { Waves.Point })
-	local started = startedAt
-	if started == nil then
-		return
+-- Bosses, the cordon and lookouts: decided once, at the start.
+local function invite(places: { Waves.Point })
+	local kinds: { [string]: boolean } = {}
+	local lookouts = {}
+	for _, point in places do
+		kinds[point.kind] = true
+		if point.kind == "lookout" then
+			table.insert(lookouts, point)
+		end
 	end
-	local nextAt = Waves.TIMES[wave + 1]
-	if nextAt == nil or now - started < nextAt then
-		return
+	local coming = Bosses.roll(function(kind)
+		return kinds[kind] == true
+	end, Enemy.random)
+	for _, arrival in coming do
+		local party = arrival.party
+		local new = group(party.kinds, party.place)
+		new.from, new.first = arrival.at, arrival.at == 0
+		new.roams, new.radio = party.roams, party.help ~= nil
+		table.insert(waiting, new)
 	end
-	wave += 1
-	for _, size in Waves.groups(Waves.size(wave, players, alive), Enemy.random) do
-		table.insert(waiting, { kinds = table.create(size, "drifter"), first = wave == 1 })
-	end
-	if wave == 1 and Enemy.random() < Waves.BOSS then
-		for _, place in places do
-			if place.kind == "foreman" then
-				local crew = table.create(Waves.GUARDS, "guard")
-				table.insert(crew, 1, "foreman") -- the first one leads
-				table.insert(waiting, 1, { kinds = crew, first = true })
-				break
-			end
+	local count = 0
+	for _ = 1, #lookouts do
+		if count < Bosses.LOOKOUTS and Enemy.random() < Bosses.LOOKOUT then
+			count += 1
+			local new = group({ "lookout" }, "lookout")
+			new.from, new.first = SETTLED, true
+			table.insert(waiting, new)
 		end
 	end
 end
 
-local function place(group: Group, places: { Waves.Point }, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
+local function plan(time: number, players: number, alive: { Enemy.Enemy }, places: { Waves.Point })
+	local nextAt = Waves.TIMES[wave + 1]
+	if nextAt == nil or time < nextAt then
+		return
+	end
+	wave += 1
+	if wave == 1 then
+		invite(places)
+	end
+	local drifters = 0
+	for _, e in alive do
+		drifters += if e.kind.folk == "drifter" then 1 else 0
+	end
+	for _, size in Waves.groups(Waves.size(wave, players, drifters), Enemy.random) do
+		local new = group(Bosses.drifters(size, Enemy.random), "drifter")
+		new.from, new.first = time, wave == 1
+		table.insert(waiting, new)
+	end
+end
+
+local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
 	local keep = {}
 	for _, p in prey do
 		table.insert(keep, { position = p.root.Position, distance = Waves.CLEAR })
 	end
-	if group.first then
+	if new.first then
 		for _, part in CollectionService:GetTagged("PlayerSpawn") do
 			if part:IsA("BasePart") then
 				table.insert(keep, { position = part.Position, distance = Waves.QUIET_START })
 			end
 		end
 	end
+	local near = new.near
+	if near then
+		local around = {}
+		for _, point in places do
+			if (point.position - near).Magnitude < HELP_FROM then
+				table.insert(around, point)
+			end
+		end
+		places = around
+	end
+	if #new.kinds == 1 and new.place ~= "drifter" then
+		for _, e in alive do
+			table.insert(keep, { position = e.root.Position, distance = ALONE })
+		end
+	end
 	local crowd: { [string]: number } = {}
 	for _, e in alive do
 		crowd[e.zone] = (crowd[e.zone] or 0) + 1
 	end
-	return Waves.place(places, group.kinds[1], keep, crowd, function(point)
+	return Waves.place(places, new.place, keep, crowd, function(point)
 		for _, p in prey do
 			local eye = p.head.Position
 			if (eye - point).Magnitude < WATCHED and Eyes.clear(eye, point + Vector3.new(0, 4, 0)) then
@@ -98,6 +168,31 @@ local function place(group: Group, places: { Waves.Point }, prey: { Enemy.Prey }
 		end
 		return false
 	end, Enemy.random)
+end
+
+-- Somebody called for help: it comes from nearby, if there is a way in unseen.
+function Director.help(e: Enemy.Enemy, to: Vector3)
+	local party = Bosses.of(e.kind.id)
+	if party == nil or party.help == nil then
+		return
+	end
+	local new = group(party.help, "drifter")
+	new.to, new.near = to, e.root.Position
+	new.dead = os.clock() + HELP_WAITS
+	table.insert(waiting, 1, new)
+end
+
+-- The next group whose time has come. One that finds no place now goes to the end.
+local function nextUp(now: number, time: number): Group?
+	for i, new in waiting do
+		if new.dead and now > new.dead then
+			table.remove(waiting, i)
+			return nil
+		elseif time >= new.from then
+			return table.remove(waiting, i)
+		end
+	end
+	return nil
 end
 
 -- Called about once a second. Returns the enemies that joined.
@@ -110,31 +205,31 @@ function Director.step(
 	if startedAt == nil and #prey > 0 then
 		startedAt = now
 	end
+	local started = startedAt
 	local places = points()
-	if #places == 0 then
+	if #places == 0 or started == nil then
 		return {}
 	end
-	plan(now, #prey, #alive, places)
-	local group = waiting[1]
-	if group == nil or now < retryAt then
-		return {}
-	end
+	plan(now - started, #prey, alive, places)
 	-- One group at a time, so a wave never costs a whole frame.
-	local spot = place(group, places, prey, alive)
-	if spot == nil then
-		retryAt = now + RETRY
-		table.insert(waiting, table.remove(waiting, 1) :: Group)
+	local new = nextUp(now, now - started)
+	if new == nil then
 		return {}
 	end
-	table.remove(waiting, 1)
-	local squad = Squad.new()
-	local walk = patrol(spot.zone)
+	local spot = place(new, places, prey, alive)
+	if spot == nil then
+		new.from = now - started + RETRY
+		table.insert(waiting, new)
+		return {}
+	end
+	local squad = Squad.new(new.radio)
+	local walk = patrol(if new.roams then nil else spot.zone)
 	if #walk == 0 then
 		walk = { spot.position }
 	end
 	local joined = {}
-	for i, kind in group.kinds do
-		local angle = i / #group.kinds * 2 * math.pi
+	for i, kind in new.kinds do
+		local angle = i / #new.kinds * 2 * math.pi
 		local out = if i == 1 then Vector3.zero else Vector3.new(math.cos(angle), 0, math.sin(angle)) * APART
 		local at = Eyes.ground(spot.position + out) or Eyes.ground(spot.position) or spot.position
 		table.insert(
@@ -147,6 +242,7 @@ function Director.step(
 				squad = squad,
 				patrol = walk,
 				parent = folder,
+				to = new.to,
 			})
 		)
 	end
