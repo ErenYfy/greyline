@@ -266,23 +266,9 @@ def prop_mesh(id):
     return _props[id]
 
 
-def netting():
-    """The wire netting, 0.62 stud diamonds; one picture covers one stud square."""
-    from PIL import Image, ImageDraw
-    s = 512
-    im = Image.new("RGBA", (s, s), (255, 255, 255, 0))
-    d = ImageDraw.Draw(im)
-    k = s // 2
-    for i in range(-s, 2 * s, k):
-        d.line([(i, 0), (i + s, s)], fill=(255, 255, 255, 255), width=26)
-        d.line([(i + s, 0), (i, s)], fill=(255, 255, 255, 255), width=26)
-    im.save(OUT / "pic/netting.png")
-
-
 def build():
     from kit import box as shape
 
-    netting()
     walls, missing = [], set()
     for p in DATA["pieces"] + (DATA.get("near") or []):
         if p["clear"] == 1:

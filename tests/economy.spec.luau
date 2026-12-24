@@ -110,10 +110,12 @@ return {
 		end
 	end,
 	["everything quests ask for can be found or bought"] = function()
-		for _, quest in Quests.list do
-			for _, task in quest.tasks do
-				local def = task.item and Items.get(task.item)
-				assert(task.item == nil or (def and def.price > 0), quest.id)
+		for _, trader in Traders.list do
+			for _, quest in Quests.offered(trader.id) do
+				for _, task in quest.tasks do
+					local def = task.item and Items.get(task.item)
+					assert(task.item == nil or (def and def.price > 0), quest.id)
+				end
 			end
 		end
 	end,

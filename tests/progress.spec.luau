@@ -5,12 +5,21 @@ local Daily = harness.shared("Progress/Daily")
 local Extracts = harness.shared("Raid/Extracts")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
-local Kinds = harness.shared("Ai/Kinds")
 local Levels = harness.shared("Progress/Levels")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
 local Spots = harness.shared("Progress/Spots")
+local Zones = harness.shared("Progress/Zones")
+
+-- What the bosses carry. Quests for one hide until it's in the game.
+local TROPHIES = {
+	foreman_watch = true,
+	dispatcher_log = true,
+	brother_tags = true,
+	ferry_token = true,
+	burial_ledger = true,
+}
 
 local NOW = 1_800_000_000
 local DAY = 86400
@@ -90,13 +99,14 @@ return {
 			for _, task in quest.tasks do
 				assert(not string.find(Quests.words(task), "nil") and Quests.needed(task) >= 1)
 				if task.kind == "kill" then
-					assert(task.who == "enemy" or task.who == "player" or Kinds.all[task.who], quest.id)
+					assert(task.who == "enemy" or Quests.who[task.who], quest.id)
+					assert(task.zone == nil or Zones.get(task.zone), quest.id)
 				elseif task.kind == "extract" then
 					assert(task.exit == nil or Extracts.get(task.exit), quest.id)
 				elseif task.kind == "photo" then
 					assert(Spots.get(task.spot), quest.id)
 				else
-					assert(Items.get(task.item), `{quest.id}: no item {task.item}`)
+					assert(Items.get(task.item) or TROPHIES[task.item], `{quest.id}: no item {task.item}`)
 					assert(task.kind ~= "place" or Spots.get(task.spot), quest.id)
 				end
 			end
@@ -168,16 +178,39 @@ return {
 		used.uses, used.found = 0.5, true
 		local box = stash({
 			{ id = "bandage", found = true },
-			{ id = "bandage", found = true },
 			{ id = "bandage" },
 			{ id = "tourniquet" },
 		})
 		Inventory.add(box, used)
-		assert(Quests.give(progress, "ilse_bandages", box) == 2)
+		assert(Quests.give(progress, "ilse_bandages", box) == 1)
 		assert(Quests.give(progress, "ilse_bandages", box) == 0)
 		assert(Quests.has(box, "bandage") == 1 and Inventory.contains(box, "used"))
 		assert(Quests.finish(progress, "ilse_bandages", box, newUid) == "not done")
 		assert(Quests.give(progress, "nothing", box) == 0)
+	end,
+	["any medicine means any, and the cheapest goes first"] = function()
+		local progress = at(1)
+		Quests.take(progress, "ilse_bandages", NOW)
+		local box = stash({
+			{ id = "surgery_kit", found = true },
+			{ id = "splint", found = true },
+			{ id = "water_bottle", found = true },
+			{ id = "tourniquet" },
+			{ id = "tourniquet", found = true },
+		})
+		assert(Quests.give(progress, "ilse_bandages", box) == 2)
+		assert(Quests.has(box, "surgery_kit") == 1 and Quests.has(box, "splint") == 0)
+		assert(Quests.has(box, "tourniquet") == 1 and Quests.has(box, "water_bottle") == 1)
+	end,
+	["the last quest needs one of every trader"] = function()
+		local progress = at(Levels.MAX)
+		local last = Quests.get("ilse_truth")
+		finished(progress, last.after)
+		assert(#Quests.before(progress, last) == 3)
+		for _, id in last.also do
+			finished(progress, id)
+		end
+		assert(#Quests.before(progress, last) == 0)
 	end,
 	["things not found in a raid go first, and stacks are split"] = function()
 		local progress = at(4)
@@ -254,14 +287,39 @@ return {
 		assert(Quests.ready(person, step.quest.tasks[1]) and Quests.place(progress, step, person))
 		assert(person.parts.special1 == nil and not Quests.ready(person, step.quest.tasks[1]))
 	end,
+	["a kill in the wrong part of the map doesn't count for one"] = function()
+		local progress = at(4)
+		finished(progress, "qm_return")
+		assert(Quests.take(progress, "qm_town", NOW))
+		local event = kill("drifter")
+		event.area = "Rail yard"
+		assert(#Quests.count(progress, event) == 0)
+		event.area = "Town centre"
+		assert(#Quests.count(progress, event) == 1)
+	end,
+	["what can't be done yet isn't offered, nor what comes after it"] = function()
+		for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
+			for _, quest in Quests.offered(trader) do
+				for _, task in quest.tasks do
+					assert(task.kind ~= "kill" or task.who ~= "ferryman" or Zones.lives("ferryman"))
+				end
+				assert(quest.after == nil or table.find(Quests.offered(trader), Quests.get(quest.after)))
+			end
+		end
+	end,
 	["a spot counts as built when the map has it"] = function()
 		local there: { [string]: boolean } = {}
+		local zones: { [string]: boolean } = {}
 		for _, area in harness.shared("Map").areas do
+			zones[area.zone] = true
 			for _, mark in area.build().marks do
 				if mark.tag == "QuestSpot" then
 					there[mark.attributes.Id] = true
 				end
 			end
+		end
+		for _, zone in Zones.list do
+			assert(zone.built == (zones[zone.area] == true), `set built for {zone.id} in Progress/Zones`)
 		end
 		for _, spot in Spots.list do
 			assert(spot.built == (there[spot.id] == true), `set built for {spot.id} in Progress/Spots`)
@@ -275,8 +333,8 @@ return {
 		assert(#Quests.placing(progress, "gas_garage") == 0)
 		local step = Quests.placing(progress, "gas_shop")[1]
 		assert(not Quests.place(progress, step, stash()))
-		local person = stash({ { id = "medkit_field" } })
-		assert(Quests.place(progress, step, person) and Quests.has(person, "medkit_field") == 0)
+		local person = stash({ { id = "medkit_pocket" } })
+		assert(Quests.place(progress, step, person) and Quests.has(person, "medkit_pocket") == 0)
 		assert(#Quests.placing(progress, "gas_shop") == 0)
 	end,
 	["daily quests change every day and end the day after"] = function()

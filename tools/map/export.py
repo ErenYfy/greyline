@@ -31,7 +31,10 @@ for id, p in PROPS.items():
         me.normals_split_custom_set(np.concatenate(n).tolist())
         bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
         parts.append({"name": name, "surface": surface, "colour": colour, "clear": clear, "glow": glow})
-    bpy.ops.export_scene.fbx(filepath=str(out / f"{id}.fbx"), axis_forward="-Z", axis_up="Y", apply_unit_scale=False, mesh_smooth_type="OFF", bake_anim=False)
+    bpy.ops.export_scene.fbx(
+        filepath=str(out / f"{id}.fbx"), bake_space_transform=True, axis_forward="-Z", axis_up="Y",
+        apply_unit_scale=False, global_scale=0.01, mesh_smooth_type="OFF", bake_anim=False,
+    )
     listed[id] = {"collide": p.collide, "triangles": p.triangles(), "parts": parts}
     worst = max(sum(len(face) - 2 for face in m[2]) for m in p.merged())
     assert worst < 20000, f"{id} has a mesh of {worst} triangles; Roblox allows 20,000"
