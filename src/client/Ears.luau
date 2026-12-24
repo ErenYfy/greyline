@@ -27,6 +27,7 @@ local left = 0
 local ringing: Sound? = nil
 local base = 1 -- how loud the player wants the world
 local hearing = 1 -- more with a headset on
+local bangs = 1 -- less with a headset on
 
 -- How a sound at `position` comes through what's on the ears.
 function Ears.through(position: Vector3, volume: number, range: number): (number, number)
@@ -37,9 +38,7 @@ end
 
 -- `strength` 0 to 1. A weaker bang never cuts a worse one short.
 function Ears.deafen(strength: number, seconds: number)
-	if hearing > 1 then
-		strength, seconds = strength * Hearing.SPARED, seconds * Hearing.SPARED
-	end
+	strength, seconds = strength * bangs, seconds * bangs
 	if seconds <= 0 or strength * seconds <= deaf * left then
 		return
 	end
@@ -67,7 +66,8 @@ end
 
 function Ears.start()
 	InventoryClient.onChanged(function()
-		hearing = Hearing.of(InventoryClient.person())
+		local person = InventoryClient.person()
+		hearing, bangs = Hearing.of(person), Hearing.bangs(person)
 	end)
 	RunService.Heartbeat:Connect(function(dt)
 		if not muffler.Enabled then

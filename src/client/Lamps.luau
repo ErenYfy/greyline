@@ -1,6 +1,6 @@
 --!strict
--- Gun lights and lasers, your own and everyone else's. The switch is asked of
--- the server; the beams and dots are only drawn here.
+-- Gun lights, lasers and helmet lights, your own and everyone else's. The
+-- switch is asked of the server; the beams and dots are only drawn here.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +9,7 @@ local GunController = require("./GunController")
 local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local GunSounds = require("./GunSounds")
 local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
+local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
@@ -21,6 +22,7 @@ local MANY = 12 -- lamps of others at once
 local LASER_REACH = 900
 local WARM = Color3.fromRGB(255, 244, 226)
 local RED = Color3.fromRGB(255, 30, 24)
+local ON_GUN: HeadLight.Light = { angle = 62, wide = 1.6, narrow = 4, seen = 0.9 }
 
 type Beam = { holder: Part, wide: SpotLight, narrow: SpotLight, dot: Part, glare: BillboardGui }
 
@@ -38,11 +40,10 @@ local function bare(size: Vector3): Part
 	return part
 end
 
-local function spot(holder: Part, angle: number, brightness: number): SpotLight
+local function spot(holder: Part, angle: number): SpotLight
 	local light = Instance.new("SpotLight")
 	light.Face = Enum.NormalId.Front
 	light.Angle = angle
-	light.Brightness = brightness
 	light.Range = 60 -- the most Roblox allows
 	light.Color = WARM
 	light.Parent = holder
@@ -74,14 +75,15 @@ local function newBeam(): Beam
 	glare.Parent = holder
 	return {
 		holder = holder,
-		wide = spot(holder, 62, 1.6),
-		narrow = spot(holder, 22, 4),
+		wide = spot(holder, ON_GUN.angle),
+		narrow = spot(holder, 22),
 		dot = dot,
 		glare = glare,
 	}
 end
 
 local used = 0
+local shadowed = false -- one of them throws shadows already
 
 local function nextBeam(): Beam
 	used += 1
@@ -89,12 +91,23 @@ local function nextBeam(): Beam
 	return beams[used]
 end
 
-local function draw(kind: string, at: CFrame, ignore: Instance?, own: boolean, eye: Vector3)
+local function draw(
+	kind: string,
+	at: CFrame,
+	ignore: Instance?,
+	own: boolean,
+	eye: Vector3,
+	head: HeadLight.Light?
+)
 	local beam = nextBeam()
 	local light = kind == "light"
 	beam.holder.CFrame = at
 	beam.wide.Enabled, beam.narrow.Enabled = light, light
-	beam.narrow.Shadows = own -- one light with shadows is all that's cheap
+	local bright = head or ON_GUN
+	beam.wide.Angle, beam.wide.Brightness, beam.narrow.Brightness = bright.angle, bright.wide, bright.narrow
+	-- One light with shadows is all that's cheap.
+	beam.narrow.Shadows = own and light and not shadowed
+	shadowed = shadowed or beam.narrow.Shadows
 	beam.glare.Enabled = false
 	beam.dot.Transparency = 1
 	if light then
@@ -117,6 +130,15 @@ local function draw(kind: string, at: CFrame, ignore: Instance?, own: boolean, e
 		beam.dot.Size = Vector3.one * size
 		beam.dot.CFrame = CFrame.new(hit.Position)
 		beam.dot.Transparency = 0
+	end
+end
+
+-- One that's worn, on the helmet of whoever switched it on.
+local function drawHead(character: Model, from: CFrame, own: boolean, eye: Vector3)
+	local on = character:GetAttribute("HeadLight")
+	local light = if type(on) == "string" then HeadLight.kinds[on] else nil
+	if light then
+		draw("light", from * HeadLight.AT, character, own, eye, light)
 	end
 end
 
@@ -150,6 +172,10 @@ local function drawOthers(eye: Vector3)
 		end
 	end
 	for _, character in characters do
+		local head = character:FindFirstChild("Head") :: BasePart?
+		if head and used < MANY and (head.Position - eye).Magnitude < SEEN then
+			drawHead(character, head.CFrame, false, eye)
+		end
 		local mode = character:GetAttribute("Lamps")
 		local mount = character:FindFirstChild("HeldGun") :: BasePart?
 		if mode == nil or mount == nil or used >= MANY then
@@ -168,10 +194,13 @@ local function drawOthers(eye: Vector3)
 end
 
 local function step()
-	used = 0
+	used, shadowed = 0, false
 	local camera = workspace.CurrentCamera
 	if camera then
 		drawOwn(camera.CFrame)
+		if player.Character then
+			drawHead(player.Character, camera.CFrame, true, camera.CFrame.Position)
+		end
 		drawOthers(camera.CFrame.Position)
 	end
 	for i = used + 1, #beams do
@@ -192,6 +221,9 @@ function Lamps.start()
 		local now = (character:GetAttribute("Lamps") or "off") :: any
 		Net.event("GunLamps"):FireServer(GunLamps.next(held.lamps, now))
 		GunSounds.handling(held.gun.sounds, "selector")
+	end)
+	Input.onPressed("headLight", function()
+		Net.event("WearSwing"):FireServer("headLight")
 	end)
 	-- After the gun has been put in its place for this frame.
 	RunService:BindToRenderStep("Lamps", Enum.RenderPriority.Camera.Value + 2, step)
