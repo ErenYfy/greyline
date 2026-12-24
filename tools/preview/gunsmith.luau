@@ -8,6 +8,7 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
+local draw = require("./sheet")
 local harness = require("../../tests/harness")
 local Gunsmith = harness.shared("Gunsmith")
 local GunsmithLayout = harness.shared("Menu/GunsmithLayout")
@@ -66,41 +67,14 @@ local out = GunsmithLayout.solve({
 	look = { yaw = 14, pitch = -6, near = 1 },
 })
 
-local function css(c: any, fade: number?): string
-	return `rgba({c[1]},{c[2]},{c[3]},{1 - (fade or 0)})`
-end
-local ALIGN = { left = "left", right = "right", middle = "center" }
-local boxes, pictures = {}, {}
+local pictures = {}
 for _, e in out.sheet do
-	local style = `left:{e.x}px;top:{e.y}px;width:{e.w}px;height:{e.h}px;`
-	style ..= `line-height:{e.h}px;text-align:{ALIGN[e.align or "left"]};`
-	if e.fill then
-		style ..= `background:{css(e.fill, e.fade)};`
-	end
-	if e.line then
-		style ..= `box-shadow:0 0 0 1px {css(e.line)};`
-	end
-	if e.round then
-		style ..= `border-radius:{e.round}px;`
-	end
-	if e.turn then
-		style ..= `transform:rotate({e.turn}deg);`
-	end
 	if e.picture then
 		pictures[e.picture] = true
-		style ..= `background:url({e.picture}.png) center/contain no-repeat;opacity:{1 - (e.fade or 0)};`
 	end
-	if e.text then
-		style ..= `color:{css(e.colour)};font-size:{e.size * 0.88}px;font-weight:{if e.bold then 700 else 500};`
-	end
-	table.insert(boxes, `<p style="{style}">{e.text or ""}</p>`)
 end
-fs.writeFile(
-	`{folder}/screen.html`,
-	`<!doctype html><meta charset=utf-8><style>body\{margin:0;width:{width}px;height:{height}px;overflow:hidden;background:url(gun.png) 0 0/{width}px {height}px,radial-gradient(circle at 42% 38%,#34383a,#141616 75%)}p\{position:absolute;margin:0;font-family:Montserrat,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>{table.concat(
-		boxes
-	)}`
-)
+local BACK = `url(gun.png) 0 0/{width}px {height}px,radial-gradient(circle at 42% 38%,#34383a,#141616 75%)`
+fs.writeFile(`{folder}/screen.html`, draw(out.sheet, width, height, BACK, folder))
 
 local function numbers(frame: any): { number }
 	return { frame:GetComponents() }

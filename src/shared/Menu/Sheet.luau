@@ -11,16 +11,21 @@ export type Element = {
 	w: number,
 	h: number,
 	fill: Style.Colour?,
-	fade: number?, -- transparency of the fill
+	low: Style.Colour?, -- what the fill turns into at the bottom
+	fade: number?, -- transparency of the fill and the picture
 	line: Style.Colour?, -- outline
 	text: string?,
 	size: number?,
 	colour: Style.Colour?,
 	align: ("left" | "right" | "middle")?,
+	down: ("top" | "middle" | "bottom")?, -- where the text sits in the box
+	inset: number?, -- pixels between the text and the edges
+	spaced: boolean?, -- wide apart, for headings in capitals
 	bold: boolean?,
 	round: number?, -- radius of the corners
 	turn: number?, -- degrees, around the middle
 	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
+	pad: number?, -- share of the box the picture leaves free
 	turned: boolean?, -- the picture stands on its side
 	action: Action?, -- what a click does
 	cover: boolean?, -- nothing under it can be clicked
@@ -43,7 +48,13 @@ function Sheet.box(
 	table.insert(sheet, { x = x, y = y, w = w, h = h, fill = fill, fade = fade } :: Element)
 end
 
-type Words = { size: number, colour: Style.Colour?, align: ("left" | "right" | "middle")?, bold: boolean? }
+type Words = {
+	size: number,
+	colour: Style.Colour?,
+	align: ("left" | "right" | "middle")?,
+	bold: boolean?,
+	spaced: boolean?,
+}
 
 -- One line of text; `y` is its top.
 function Sheet.text(sheet: Sheet, x: number, y: number, w: number, text: string, words: Words)
@@ -53,19 +64,21 @@ function Sheet.text(sheet: Sheet, x: number, y: number, w: number, text: string,
 			x = x,
 			y = y,
 			w = w,
-			h = words.size + 6,
+			h = math.ceil(words.size * Style.fontScale) + 3,
 			text = text,
 			size = words.size,
 			colour = words.colour or Style.text,
 			align = words.align or "left",
 			bold = words.bold,
+			spaced = words.spaced,
 		} :: Element
 	)
 end
 
 type Look = { size: number, fill: Style.Colour?, colour: Style.Colour?, bold: boolean? }
 
--- Without an action it is drawn as something that can't be clicked now.
+-- Without an action it is drawn as something that can't be clicked now. A fill
+-- of Style.accent makes it the gold one: at most one of those on a screen.
 function Sheet.button(
 	sheet: Sheet,
 	x: number,
@@ -76,6 +89,8 @@ function Sheet.button(
 	action: Action?,
 	look: Look
 )
+	local gold = action ~= nil and look.fill == Style.accent
+	local own = look.fill and not gold
 	table.insert(
 		sheet,
 		{
@@ -83,13 +98,14 @@ function Sheet.button(
 			y = y,
 			w = w,
 			h = h,
-			fill = if action then look.fill or Style.cell else Style.panel,
-			line = Style.line,
+			fill = if gold then Style.accentHigh elseif action then look.fill or Style.cell else Style.panel,
+			low = if gold then Style.accentLow elseif action and not own then Style.cellLow else nil,
+			line = if gold then Style.accent else Style.line,
 			text = text,
 			size = look.size,
-			colour = if action then look.colour or Style.text else Style.dim,
+			colour = if gold then Style.ink elseif action then look.colour or Style.text else Style.dim,
 			align = "middle",
-			bold = look.bold,
+			bold = look.bold or gold,
 			action = action,
 		} :: Element
 	)

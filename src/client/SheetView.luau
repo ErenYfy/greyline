@@ -9,12 +9,24 @@ local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local SheetView = {}
 SheetView.__index = SheetView
 
-type Row = { label: TextLabel, stroke: UIStroke, corner: UICorner?, image: ImageLabel? }
+-- The box is behind, with fill, outline and picture; the text is in front, so
+-- a gradient doesn't colour the letters.
+type Row = {
+	box: Frame,
+	stroke: UIStroke,
+	corner: UICorner?,
+	image: ImageLabel?,
+	gradient: UIGradient?,
+	label: TextLabel?,
+}
 
 export type SheetView = {
 	draw: (self: SheetView, sheet: Sheet.Sheet, hover: number?) -> (),
 }
 
+local NORMAL = Font.new(Style.font, Enum.FontWeight.Regular)
+local BOLD = Font.new(Style.font, Enum.FontWeight.Bold)
+local WHITE = Color3.new(1, 1, 1)
 local ALIGN = {
 	left = Enum.TextXAlignment.Left,
 	right = Enum.TextXAlignment.Right,
@@ -29,12 +41,18 @@ local function colour(c: Style.Colour, lighter: number): Color3
 	)
 end
 
+local DOWN = {
+	top = Enum.TextYAlignment.Top,
+	middle = Enum.TextYAlignment.Center,
+	bottom = Enum.TextYAlignment.Bottom,
+}
+
 -- Few elements have these, so they're made when first needed.
 local function extras(row: Row, element: Sheet.Element)
 	local corner = row.corner
 	if element.round and corner == nil then
 		corner = Instance.new("UICorner")
-		corner.Parent = row.label
+		corner.Parent = row.box
 		row.corner = corner
 	end
 	if corner then
@@ -48,19 +66,89 @@ local function extras(row: Row, element: Sheet.Element)
 		image.ScaleType = Enum.ScaleType.Fit
 		image.AnchorPoint = Vector2.new(0.5, 0.5)
 		image.Position = UDim2.fromScale(0.5, 0.5)
-		image.Parent = row.label
+		image.Parent = row.box
 		row.image = image
 	end
 	if image then
+		local share = 1 - (element.pad or 0)
+		local w, h = element.w * share, element.h * share
 		image.Visible = id ~= nil
 		image.Image = id or ""
 		image.ImageTransparency = element.fade or 0
 		image.Rotation = if element.turned then -90 else 0
-		image.Size = if element.turned
-			then UDim2.fromOffset(element.h, element.w)
-			else UDim2.fromOffset(element.w, element.h)
-		image.ZIndex = row.label.ZIndex
+		image.Size = if element.turned then UDim2.fromOffset(h, w) else UDim2.fromOffset(w, h)
 	end
+end
+
+local function paint(row: Row, element: Sheet.Element, lighter: number)
+	local box, gradient = row.box, row.gradient
+	local fill, low = element.fill, element.low
+	box.BackgroundTransparency = if fill then element.fade or 0 else 1
+	if fill and low and gradient == nil then
+		gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		gradient.Parent = box
+		row.gradient = gradient
+	end
+	if gradient then
+		gradient.Enabled = low ~= nil
+	end
+	if fill and low and gradient then
+		box.BackgroundColor3 = WHITE
+		gradient.Color = ColorSequence.new(colour(fill, lighter), colour(low, lighter))
+	elseif fill then
+		box.BackgroundColor3 = colour(fill, lighter)
+	end
+	row.stroke.Enabled = element.line ~= nil
+	if element.line then
+		row.stroke.Color = colour(element.line, lighter)
+	end
+end
+
+-- Roblox has no letter spacing, so small spaces go in between.
+local function apart(text: string, size: number): string
+	local letters = {}
+	for _, code in utf8.codes(text) do
+		local letter = utf8.char(code)
+		letter = if letter == "&" then "&amp;" elseif letter == "<" then "&lt;" else letter
+		table.insert(letters, letter)
+	end
+	return table.concat(letters, `<font size="{math.max(1, math.floor(size * 0.5))}"> </font>`)
+end
+
+local function write(row: Row, element: Sheet.Element, parent: Instance)
+	local label = row.label
+	if element.text == nil or element.text == "" then
+		if label then
+			label.Visible = false
+		end
+		return
+	end
+	if label == nil then
+		label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.BorderSizePixel = 0
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.ZIndex = row.box.ZIndex + 1
+		label.Parent = parent
+		row.label = label
+	end
+	assert(label, "no label")
+	local size = math.floor((element.size or 14) * Style.fontScale + 0.5)
+	local inset = element.inset or 0
+	label.Position = UDim2.fromOffset(element.x + inset, element.y + inset / 2)
+	label.Size = UDim2.fromOffset(element.w - inset * 2, element.h - inset)
+	label.RichText = element.spaced == true
+	label.Text = if element.spaced then apart(element.text, size) else element.text
+	label.TextSize = size
+	label.FontFace = if element.bold then BOLD else NORMAL
+	label.TextColor3 = colour(element.colour or Style.text, 0)
+	label.TextXAlignment = ALIGN[element.align or "left"]
+	label.TextYAlignment = DOWN[element.down or "middle"]
+	-- Text on a picture or on the game itself needs an edge to be readable.
+	label.TextStrokeTransparency = if element.fill and element.picture == nil then 1 else 0.7
+	label.Rotation = element.turn or 0
+	label.Visible = true
 end
 
 function SheetView.new(parent: Instance): SheetView
@@ -68,15 +156,14 @@ function SheetView.new(parent: Instance): SheetView
 end
 
 local function newRow(parent: Instance, index: number): Row
-	local label = Instance.new("TextLabel")
-	label.BorderSizePixel = 0
-	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.ZIndex = index
+	local box = Instance.new("Frame")
+	box.BorderSizePixel = 0
+	box.ZIndex = index * 2
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = label
-	label.Parent = parent
-	return { label = label, stroke = stroke, corner = nil, image = nil }
+	stroke.Parent = box
+	box.Parent = parent
+	return { box = box, stroke = stroke }
 end
 
 -- `hover` is the element the mouse is on.
@@ -87,29 +174,20 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 			row = newRow(self.parent, i)
 			self.rows[i] = row
 		end
-		local label, stroke = row.label, row.stroke
-		label.Position = UDim2.fromOffset(element.x, element.y)
-		label.Size = UDim2.fromOffset(element.w, element.h)
-		label.BackgroundTransparency = if element.fill then element.fade or 0 else 1
-		if element.fill then
-			label.BackgroundColor3 = colour(element.fill, if hover == i then 14 else 0)
-		end
-		stroke.Enabled = element.line ~= nil
-		if element.line then
-			stroke.Color = colour(element.line, 0)
-		end
-		label.Text = element.text or ""
-		label.TextSize = element.size or 14
-		label.Font = if element.bold then Enum.Font.GothamBold else Enum.Font.GothamMedium
-		label.TextColor3 = colour(element.colour or Style.text, 0)
-		label.TextXAlignment = ALIGN[element.align or "left"]
-		label.TextStrokeTransparency = if element.fill then 1 else 0.75
-		label.Rotation = element.turn or 0
+		row.box.Position = UDim2.fromOffset(element.x, element.y)
+		row.box.Size = UDim2.fromOffset(element.w, element.h)
+		row.box.Rotation = element.turn or 0
+		row.box.Visible = true
+		paint(row, element, if hover == i then 14 else 0)
 		extras(row, element)
-		label.Visible = true
+		write(row, element, self.parent)
 	end
 	for i = #sheet + 1, #self.rows do
-		self.rows[i].label.Visible = false
+		local row: Row = self.rows[i]
+		row.box.Visible = false
+		if row.label then
+			row.label.Visible = false
+		end
 	end
 end
 

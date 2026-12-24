@@ -3,6 +3,7 @@
 -- game uses: lune run tools/preview/raid <folder> [width] [height]
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local draw = require("./sheet")
 local harness = require("../../tests/harness")
 local HudLayout = harness.shared("Raid/HudLayout")
 local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
@@ -17,36 +18,8 @@ local Vector3 = harness.Vector3
 local folder = process.args[1]
 local width, height = tonumber(process.args[2]) or 1920, tonumber(process.args[3]) or 1080
 
-local function css(c: any, fade: number?): string
-	return `rgba({c[1]},{c[2]},{c[3]},{1 - (fade or 0)})`
-end
-
-local ALIGN = { left = "left", right = "right", middle = "center" }
-
 local function save(name: string, sheet: any, back: string)
-	local out = {}
-	for _, e in sheet do
-		local style =
-			`left:{e.x}px;top:{e.y}px;width:{e.w}px;height:{e.h}px;line-height:{e.h}px;text-align:{ALIGN[e.align or "left"]};`
-		if e.fill then
-			style ..= `background:{css(e.fill, e.fade)};`
-		end
-		if e.line then
-			style ..= `box-shadow:0 0 0 1px {css(e.line)};`
-		end
-		if e.text then
-			style ..= `color:{css(e.colour)};font-size:{e.size * 0.88}px;font-weight:{if e.bold
-				then 700
-				else 500};`
-		end
-		table.insert(out, `<p style="{style}">{e.text or ""}</p>`)
-	end
-	fs.writeFile(
-		`{folder}/{name}.html`,
-		`<!doctype html><meta charset=utf-8><style>body\{margin:0;height:{height}px;overflow:hidden;background:{back}}p\{position:absolute;margin:0;font-family:Montserrat,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>{table.concat(
-			out
-		)}`
-	)
+	fs.writeFile(`{folder}/{name}.html`, draw(sheet, width, height, back))
 end
 
 local GAME = "linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
