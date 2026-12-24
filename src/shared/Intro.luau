@@ -59,6 +59,8 @@ Intro.HINTS = {
 	{ text = "[O] shows the time left and the ways out", by = { "raid" } },
 	{ text = "[Middle mouse] shows your squad what you look at", by = { "point" } },
 	{ text = "[K] to say something. Enemies hear it too", by = { "callout" } },
+	{ text = "Jump right in front of a low wall to climb over it", by = {} },
+	{ text = "Aim over a wall or a window sill and the gun rests on it", by = {} },
 	{ text = "[P] for the settings: mouse, volume and keys", by = { "settings" } },
 } :: { { text: string, by: { string } } }
 

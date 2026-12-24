@@ -260,6 +260,20 @@ function Health.patch(character: Model, share: number)
 	end
 end
 
+-- Someone who was hurt before they came here.
+function Health.setBody(character: Model, body: Body.Body)
+	local patient = patients[character]
+	if patient then
+		patient.body = body
+		tell(patient)
+	end
+end
+
+function Health.body(character: Model): Body.Body?
+	local patient = patients[character]
+	return patient and patient.body
+end
+
 -- `health` is 0 to 1.
 function Health.condition(character: Model): { health: number, bleeding: boolean }
 	local patient = patients[character]

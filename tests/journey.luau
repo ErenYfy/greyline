@@ -333,6 +333,10 @@ local function act(self: any, id: number, at: any)
 		else
 			self.lobby.ask(player, "InsuranceAsk", "insure")
 		end
+		if next(data.injuries.parts) then
+			journey.note(self, "injured")
+			self.lobby.ask(player, "Injuries")
+		end
 	elseif roll < 0.8 then
 		quest(self, player, data)
 	elseif roll < 0.86 then

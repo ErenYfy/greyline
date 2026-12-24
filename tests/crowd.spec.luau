@@ -220,6 +220,7 @@ return {
 			MarketAsk = { "look", "buy", "sell", "close" },
 			LobbyAsk = { "invite", "accept", "leave", "start", "stop", "ready", "kick" },
 			Uniform = { "uniform_combat_multi" },
+			Injuries = { "" },
 		}
 		local names, ids = {}, {}
 		for name in desks do

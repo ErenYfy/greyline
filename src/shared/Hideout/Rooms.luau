@@ -27,6 +27,7 @@ export type Help =
 	| "thirst"
 	| "breath" -- how long you can run
 	| "treat" -- time to treat a wound
+	| "mend" -- how fast injuries heal after a raid
 	| "xp" -- earned in a raid
 	| "train_body" -- Endurance and Strength
 	| "train_hands" -- Medic, Quick Hands and Searching
@@ -153,8 +154,8 @@ Rooms.list = {
 	{
 		id = "medical",
 		name = "Medical room",
-		about = "Better medicine out of simple medicine. What you learn here makes you quicker with wounds.",
-		helps = { treat = { 0.95, 0.9, 0.85 } },
+		about = "Better medicine out of simple medicine. What you learn here makes you quicker with wounds, and injuries heal faster.",
+		helps = { treat = { 0.95, 0.9, 0.85 }, mend = { 1.25, 1.5, 2 } },
 		steps = {
 			{
 				time = 5 * MINUTE,

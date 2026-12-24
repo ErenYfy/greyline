@@ -5,8 +5,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ai = require("./Ai")
+local Characters = require("./Characters")
 local Grenades = require("./Grenades")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Loot = require("./Loot")
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
@@ -62,6 +64,25 @@ local function crate(land: Vector3, turn: number): Part
 	return box
 end
 
+-- Whoever stands right under it is pushed aside, or they'd be stuck in it.
+local function clear(box: Part)
+	local reach = math.max(Rules.SIZE.X, Rules.SIZE.Z) / 2 + 1.5
+	for _, character in Health.living() do
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local way = if root then root.Position - box.Position else Vector3.zero
+		local flat = way * Vector3.new(1, 0, 1)
+		if root and flat.Magnitude < reach and math.abs(way.Y) < Rules.SIZE.Y / 2 + 3 then
+			local side = if flat.Magnitude > 0.1 then flat.Unit else box.CFrame.LookVector
+			local to = root.Position + side * (reach + 0.5 - flat.Magnitude)
+			character:PivotTo(CFrame.new(to) * root.CFrame.Rotation)
+			local player = Players:GetPlayerFromCharacter(character)
+			if player then
+				Characters.moved(player, to)
+			end
+		end
+	end
+end
+
 -- One crate, now. Returns where it will land.
 function Supply.drop(): Vector3?
 	local land = Rules.spot(roll, top)
@@ -78,6 +99,7 @@ function Supply.drop(): Vector3?
 		Progress.say(player, words)
 	end
 	task.delay(Rules.FALL, function()
+		clear(box)
 		box.CanCollide, box.CanQuery = true, true
 		local found = LootRoll.at("supply", Saves.newUid, roll)
 		if found then

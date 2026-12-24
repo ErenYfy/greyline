@@ -28,6 +28,7 @@ type Wire = {
 local Tripwires = {}
 
 local EVERY = 0.05 -- seconds between looks at who walks where
+local LOOSE = { "Door", "Window", "Loose", "LampModel" }
 local STILL = 1.5 -- studs someone may move while their hands are busy with it
 local NEAR = 14 -- studs from the wire where bodies are looked at
 
@@ -42,6 +43,13 @@ local function cast(from: Vector3, move: Vector3): Vector3?
 	params.CollisionGroup = "Debris" -- passes through people
 	params.RespectCanCollide = true
 	local hit = workspace:Raycast(from, move, params)
+	-- Nothing that moves away or breaks can hold a wire.
+	for _, tag in LOOSE do
+		local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+		if hit and (hit.Instance:HasTag(tag) or (model and model:HasTag(tag))) then
+			return nil
+		end
+	end
 	return hit and hit.Position
 end
 

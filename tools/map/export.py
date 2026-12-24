@@ -4,7 +4,9 @@
 
 One mesh per surface and colour, named <surface>_<n>. props.json says which
 surface, colour and see-through each mesh has, and how the prop blocks. FBX axes
-are Roblox's: +Y up, front to +Z, in studs. Nothing is uploaded from here.
+are +Y up and front to -Z, in studs: half around from how the game wants them,
+because Roblox turns every mesh back when it takes the file (as in
+tools/upload/export.py). Nothing is uploaded from here.
 """
 import json
 import sys
@@ -15,6 +17,7 @@ import numpy as np
 
 from props import PROPS
 
+AROUND = np.array([-1.0, -1.0, 1.0])
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 listed = {}
@@ -24,11 +27,11 @@ for id, p in PROPS.items():
     for i, ((surface, colour, clear, glow), v, f, n, uv) in enumerate(p.merged()):
         name = f"{surface}_{i}"
         me = bpy.data.meshes.new(name)
-        me.from_pydata(v.tolist(), [], f)
+        me.from_pydata((np.asarray(v) * AROUND).tolist(), [], f)
         if uv:
             me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(uv).astype(np.float32).ravel())
         me.polygons.foreach_set("use_smooth", np.ones(len(f), bool))
-        me.normals_split_custom_set(np.concatenate(n).tolist())
+        me.normals_split_custom_set((np.concatenate(n) * AROUND).tolist())
         bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
         parts.append({"name": name, "surface": surface, "colour": colour, "clear": clear, "glow": glow})
     bpy.ops.export_scene.fbx(

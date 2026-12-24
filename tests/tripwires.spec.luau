@@ -67,6 +67,18 @@ return {
 		assert(not go(0, 3, 0.5, 2) and not go(0, 3, 1, 1))
 		assert(not go(0, 14, -1, 1), "a floor higher")
 	end,
+	["a door can't hold one"] = function()
+		local world, player = start()
+		local door = instances.new("Part", "Leaf", instances.new("Model", "Door", world.workspace))
+		door.Parent:AddTag("Door")
+		world.wall = function(from: any, way: any)
+			local at = corridor(from, way)
+			return if at then { Position = at, Normal = Vector3.new(0, 1, 0), Instance = door } else nil
+		end
+		world.ask(player, "Tripwire", "wired")
+		world.pass(Rules.SET + 1)
+		assert(#world.tagged("Tripwire") == 0)
+	end,
 	["one is set up, hurts who walks in, and counts for who set it"] = function()
 		local world, player, other, inventory = start()
 		local died: any = nil

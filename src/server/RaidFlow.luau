@@ -15,6 +15,7 @@ local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Health = require("./Health")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Injuries = require("./Injuries")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -377,6 +378,7 @@ function deploy(player: Player, runner: Runner)
 	elseif character then
 		Drifters.stop(player)
 		person, uniform = Saves.enter(player), Uniforms.of(player)
+		Injuries.begin(player, character)
 	end
 	if character == nil or person == nil then
 		runner.state = "waiting" -- the clock tries again

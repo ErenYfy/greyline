@@ -8,6 +8,7 @@ local GunsmithScreen = require("./GunsmithScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
+local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local InsuranceScreen = require("./InsuranceScreen")
 local IntroScreen = require("./IntroScreen")
 local InventoryClient = require("./InventoryClient")
@@ -62,6 +63,7 @@ local PAGES: { [string]: Page } = {
 	uniform = UniformScreen,
 } :: any
 local page: string? = nil
+local injuries: { state: Injuries.State, speed: number }? = nil
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
 local fresh = true -- another page was opened
 
@@ -124,6 +126,9 @@ function LobbyScreen.start()
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
 		view = new
 	end)
+	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
+		injuries = { state = state, speed = speed }
+	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
 		notice, noticeUntil = why, os.clock() + NOTICE
 	end)
@@ -167,6 +172,8 @@ function LobbyScreen.start()
 			go(action.arg)
 		elseif action.name == "late" then
 			late = action.arg
+		elseif action.name == "treat" then
+			Net.event("Injuries"):FireServer()
 		else
 			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end
@@ -207,6 +214,7 @@ function LobbyScreen.start()
 				xp = progress and progress.xp,
 				notes = notes(),
 				late = late,
+				injuries = injuries,
 				clear = behind,
 			})
 		if fresh then

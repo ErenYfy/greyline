@@ -7,6 +7,7 @@ local harness = require("./harness")
 local Daily = harness.shared("Progress/Daily")
 local Deals = harness.shared("Traders/Deals")
 local Hideout = harness.shared("Hideout")
+local Injuries = harness.shared("Health/Injuries")
 local Insurance = harness.shared("Economy/Insurance")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
@@ -629,6 +630,11 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				if random() < 0.6 then -- the rest was looted
 					table.insert(back, item)
 				end
+			end
+			-- Treated right away, like most would.
+			local treat = Injuries.price(Injuries.after(nil, Quests.level(progress), unix))
+			if Deals.pay(stash, "marks", treat) then
+				life.spent += treat
 			end
 			table.insert(coming, { at = unix + Insurance.TAKES, items = back })
 			person = kept
