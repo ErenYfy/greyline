@@ -54,7 +54,7 @@ local function prepare(player: Player, data: Data)
 	if data.person == nil then
 		local marks = Inventory.new("marks", Saves.newUid())
 		marks.count = START_MARKS
-		assert(Inventory.add(stash, marks) == nil)
+		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
 	end
 	data.person, data.stash = person, stash
 	local loose = Inventory.repair(person)
