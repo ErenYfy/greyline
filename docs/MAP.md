@@ -19,7 +19,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `EnemyPatrol` | `Zone` | doorways, rooms, yards |
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
 | `QuestSpot` | `Id` | where something can be left |
-| `LockedDoor` | `Key` | the doorway a key opens |
+| `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
 
 ## Areas that are laid out but not built
 

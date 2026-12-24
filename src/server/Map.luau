@@ -90,9 +90,10 @@ local function prop(piece: Sketch.Piece): Instance?
 			part.Anchored = true
 			part.CanTouch = false
 			part.CanCollide = collide ~= "none"
-			-- Leaves and netting let sight and bullets through.
+			-- Leaves, netting and window panes let sight and bullets through.
+			local pane = collide == "window" and string.sub(part.Name, 1, 5) == "glass"
 			local thin = string.sub(part.Name, 1, 5) == "leaf_" or part.Name == "netting"
-			part.CanQuery = not thin
+			part.CanQuery = not thin and not pane
 			if thin then
 				part.CanCollide = part.Name == "netting"
 			end

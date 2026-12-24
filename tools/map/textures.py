@@ -278,6 +278,38 @@ def roofing():
     return grit * 0.14 + seam * 1.1, c, 0.93 - 0.05 * big
 
 
+@surface("rooftile", 7.0)
+def rooftile():
+    """Clay pantiles, 10 rows of 8, each row lapping over the one below."""
+    rows, cols = 10, 8
+    y = Y * rows
+    _, pick = bricks(rows, cols, 0.004, 91, offset=0)
+    across, down = X * cols % 1, y % 1
+    wave = 0.5 - 0.5 * np.cos(across * 2 * np.pi)
+    lap = down * 0.5
+    gap = smooth(down, 0.0, 0.07) * smooth(1 - down, 0.0, 0.03)
+    big, grain = cloud(92, 4), noise(93, 180)
+    c = mix(colour((176, 96, 70)), colour((206, 128, 92)), pick[..., 0])
+    c = mix(c, colour((112, 84, 70)), smooth(pick[..., 1], 0.86, 0.95) * 0.7)
+    moss = smooth(cloud(94, 7), 0.55, 0.75) * (1 - wave * 0.7)
+    c = mix(c, colour((98, 100, 66)), moss * 0.75)
+    c = c * (0.86 + 0.16 * big + grain * 0.02)[..., None] * (0.5 + 0.5 * gap)[..., None] * (0.72 + 0.28 * smooth(wave, 0, 0.5))[..., None]
+    return wave * 0.8 + lap + pick[..., 2] * 0.12, c, 0.86 - 0.05 * wave
+
+
+@surface("cobble", 5.0)
+def cobble():
+    """Small granite setts with sand and grass between them."""
+    inside, pick = bricks(14, 14, 0.013, 95, offset=0.5, soft=0.006)
+    grain, big = noise(96, 170), cloud(97, 4)
+    face = mix(colour((126, 124, 122)), colour((172, 168, 162)), pick[..., 0])
+    face = mix(face, colour((150, 132, 118)), smooth(pick[..., 1], 0.8, 0.9) * 0.6)
+    joint = mix(colour((104, 96, 80)), colour((86, 94, 54)), smooth(cloud(98, 9), 0.45, 0.6))
+    c = mix(joint, face, inside) * (0.84 + 0.2 * big + grain * 0.035)[..., None]
+    c = c * (0.72 + 0.28 * blur(inside, 6))[..., None]
+    return blur(inside, 6) * 1.1 + pick[..., 2] * 0.2 + grain * 0.03, c, 0.8 + 0.08 * (1 - inside)
+
+
 @surface("rubber", 0.9)
 def rubber():
     g = noise(141, 260)
