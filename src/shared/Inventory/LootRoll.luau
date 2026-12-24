@@ -149,7 +149,7 @@ end
 
 -- The commonest round that fits, so a found gun is never a surprise full of
 -- the best ammo.
-local function roundFor(caliber: string): Types.Def?
+function LootRoll.roundFor(caliber: string): Types.Def?
 	local cheapest: Types.Def? = nil
 	for _, def in Items.list do
 		if def.ammo and def.ammo.caliber == caliber and (cheapest == nil or def.price < cheapest.price) then
@@ -176,7 +176,7 @@ end
 
 local function fillMagazine(item: Item, def: Types.Def, random: Random)
 	local magazine = def.magazine :: { caliber: string, size: number, fits: { string } }
-	local round = roundFor(magazine.caliber)
+	local round = LootRoll.roundFor(magazine.caliber)
 	if round then
 		item.rounds = table.create(between(0, magazine.size, random), round.id)
 	end
@@ -197,7 +197,7 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 		item.durability = math.ceil(100 * (0.4 + 0.6 * random()))
 		Gunsmith.factory(item, newUid)
 		local other = LootRoll.magazineFor(def.id)
-		local round = if def.holds then roundFor(def.holds.caliber) else nil
+		local round = if def.holds then LootRoll.roundFor(def.holds.caliber) else nil
 		if round then
 			GunLoad.fill(item, round.id, random())
 		elseif other then

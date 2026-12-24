@@ -10,6 +10,8 @@ local CLASSES: { [string]: { string } } = {
 	SpawnLocation = { "BasePart" },
 	Motor6D = {},
 	Model = {},
+	PointLight = { "Light" },
+	SpotLight = { "Light" },
 }
 
 function instances.signal(): any

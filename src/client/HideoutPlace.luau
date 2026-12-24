@@ -1,0 +1,339 @@
+--!strict
+-- The hideout standing in the world, on the player's own screen only: rooms as
+-- they are built (Hideout/Place), lamps that go out with the generator, and the
+-- three ways to look at it: from above, into a room, or walking through it.
+-- HideoutScreen says which.
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Builder = require(ReplicatedStorage.Shared.Map.Builder)
+local Ease = require(ReplicatedStorage.Shared.Core.Ease)
+local Hideout = require(ReplicatedStorage.Shared.Hideout)
+local HideoutRange = require("./HideoutRange")
+local Input = require("./Input")
+local Mover = require("./Mover")
+local Place = require(ReplicatedStorage.Shared.Hideout.Place)
+local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Walk = require(ReplicatedStorage.Shared.Hideout.Walk)
+
+export type Way = "above" | "room" | "walk"
+
+local HideoutPlace = {}
+
+local ABOVE = CFrame.lookAt(Vector3.new(4, 86, 47), Vector3.new(4, 0, 1))
+local ABOVE_FIELD, FIELD = 45, 66
+local FLY = 0.7 -- seconds from one view to the next
+local TURN = 0.22 -- degrees per pixel of the mouse
+local STICK = 150 -- degrees per second with a thumbstick
+local STEP = 5.2 -- studs between footfalls
+
+-- What belongs to the look down here; the rest of the lobby has its own.
+local AIR: { [string]: any } = {
+	Ambient = Color3.fromRGB(38, 38, 42),
+	OutdoorAmbient = Color3.fromRGB(38, 38, 42),
+	Brightness = 0,
+	ClockTime = 0,
+	EnvironmentDiffuseScale = 0,
+	EnvironmentSpecularScale = 0.2,
+	ExposureCompensation = 0.4,
+}
+local DARK = Color3.fromRGB(26, 26, 32) -- Ambient without power
+
+type Layers = { [string]: Folder }
+type Built = { look: string, part: Place.Part, layers: Layers }
+
+local root: Folder? = nil
+local built: { [string]: Built } = {} -- "shell" and every room
+local solids: { Walk.Solid } = {}
+local lit: boolean? = nil
+local glows: { { part: BasePart, material: Enum.Material, colour: Color3 } } = {}
+local before: { [string]: any }? = nil -- the Lighting from outside
+
+local way: Way = "above"
+local target = "" -- which view the camera is at or flying to
+local from, fromField, flown = ABOVE, ABOVE_FIELD, 1
+
+local x, z = Walk.START.x, Walk.START.z
+local yaw, pitch = Walk.START.turn, 0
+local stepped = 0
+
+local function build(name: string, look: string, make: () -> { Place.Part }): boolean
+	local old = built[name]
+	if old and old.look == look then
+		return false
+	end
+	if old then
+		for _, folder in old.layers do
+			folder:Destroy()
+		end
+	end
+	local layers: Layers = {}
+	local parts = make()
+	for i, part in parts do
+		for layer, sketch in part :: { [string]: any } do
+			local folder = Builder.build(`{name}_{layer}`, sketch)
+			folder.Parent = root
+			layers[`{layer}{i}`] = folder
+		end
+	end
+	built[name] = { look = look, part = parts[1], layers = layers }
+	return true
+end
+
+-- Builds what changed since the last time.
+local function refresh(state: Hideout.State)
+	local folder = root
+	if folder == nil then
+		folder = Instance.new("Folder")
+		folder.Name = "Hideout"
+		root = folder
+	end
+	local power = Hideout.level(state, "generator")
+	local changed = build("shell", if power < 2 then "old lamps" else "new lamps", function()
+		return { Place.shell(power) }
+	end)
+	for _, room in Hideout.list do
+		local level, work = Hideout.level(state, room.id), state.work[room.id] ~= nil
+		if
+			build(room.id, `{level} {work}`, function()
+				local parts = { Place.room(room.id, level) }
+				if work then
+					table.insert(parts, Place.site(room.id))
+				end
+				return parts
+			end)
+		then
+			changed = true
+		end
+	end
+	if not changed then
+		return
+	end
+	local parts = { Place.shell(power) }
+	for _, room in Hideout.list do
+		table.insert(parts, built[room.id].part)
+		if state.work[room.id] then
+			table.insert(parts, Place.site(room.id))
+		end
+	end
+	solids = Walk.solids(parts)
+	x, z = Walk.step(solids, x, z, 0, 0) -- out of whatever was just put there
+	if not Walk.free(solids, x, z) then
+		x, z = Walk.START.x, Walk.START.z
+	end
+	lit = nil
+	glows = {}
+	for _, each in built do
+		for _, layer in each.layers do -- the ceiling's may be put away
+			for _, part in layer:GetDescendants() do
+				-- A lamp's own light, a screen, a dial. `flame` needs no power.
+				if not part:IsA("BasePart") or part.Material ~= Enum.Material.Neon then
+					continue
+				end
+				if string.sub(part.Name, 1, 5) ~= "flame" then
+					table.insert(glows, { part = part, material = part.Material, colour = part.Color })
+				end
+			end
+		end
+	end
+	Builder.report("Hideout")
+end
+
+local function burn(on: boolean)
+	if lit == on then
+		return
+	end
+	lit = on
+	for _, each in built do
+		for name, folder in each.layers do
+			if string.sub(name, 1, 4) ~= "fire" then
+				for _, light in folder:GetDescendants() do
+					if light:IsA("Light") then
+						light.Enabled = on
+					end
+				end
+			end
+		end
+	end
+	for _, glow in glows do
+		glow.part.Material = if on then glow.material else Enum.Material.SmoothPlastic
+		glow.part.Color = if on then glow.colour else glow.colour:Lerp(Color3.new(0.1, 0.1, 0.1), 0.75)
+	end
+	local ambient = if on then AIR.Ambient else DARK
+	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+end
+
+local function enter()
+	if before == nil then
+		local old = {}
+		for name, value in AIR do
+			old[name] = (Lighting :: any)[name];
+			(Lighting :: any)[name] = value
+		end
+		before = old
+		lit = nil
+		target = ""
+	end
+	if root and root.Parent == nil then
+		root.Parent = workspace
+	end
+end
+
+-- Another page is open: the place rests, and the light is as it was.
+function HideoutPlace.hide()
+	local old = before
+	if old == nil then
+		return
+	end
+	before = nil
+	HideoutRange.putDown()
+	HideoutRange.clear()
+	for name, value in old do
+		(Lighting :: any)[name] = value
+	end
+	if root then
+		root.Parent = nil
+	end
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+	end
+end
+
+-- Into a room from its opening, with the room left of the panel.
+local function into(id: string): CFrame
+	local spot = Place.spot(id)
+	local ex, ez = Place.at(spot, 3, -2)
+	local tx, tz = Place.at(spot, 0, 12)
+	return CFrame.lookAt(Vector3.new(ex, 6.4, ez), Vector3.new(tx, 4.4, tz))
+		* CFrame.Angles(0, math.rad(-20), 0)
+end
+
+local function stick(key: Enum.KeyCode): Vector2
+	for _, each in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
+		if each.KeyCode == key and each.Position.Magnitude > 0.15 then
+			return Vector2.new(each.Position.X, each.Position.Y)
+		end
+	end
+	return Vector2.zero
+end
+
+local function key(code: Enum.KeyCode): number
+	return if UserInputService:IsKeyDown(code) then 1 else 0
+end
+
+local function stroll(dt: number)
+	-- Turn first, then walk where you look.
+	local mouse, turn = UserInputService:GetMouseDelta(), stick(Enum.KeyCode.Thumbstick2)
+	yaw -= mouse.X * TURN + turn.X * STICK * dt
+	pitch = math.clamp(pitch - mouse.Y * TURN + turn.Y * STICK * dt, -80, 80)
+	local move = stick(Enum.KeyCode.Thumbstick1)
+	local side = key(Enum.KeyCode.D) - key(Enum.KeyCode.A) + move.X
+	local ahead = key(Enum.KeyCode.W) - key(Enum.KeyCode.S) + move.Y
+	local long = math.sqrt(side * side + ahead * ahead)
+	if long < 0.05 then
+		Mover.velocity = Vector3.zero
+		return
+	end
+	-- Nobody runs with a loaded gun down here.
+	local runs = Input.held("sprint") and ahead > 0 and not HideoutRange.holding()
+	local speed = if runs then Walk.RUN else Walk.SPEED
+	local go = speed * math.min(1, long) / long * dt
+	local a = math.rad(yaw)
+	local dx = (side * math.cos(a) - ahead * math.sin(a)) * go
+	local dz = (-side * math.sin(a) - ahead * math.cos(a)) * go
+	local nx, nz = Walk.step(solids, x, z, dx, dz)
+	stepped += math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+	Mover.velocity = Vector3.new(nx - x, 0, nz - z) / dt -- the gun in the hands swings with it
+	x, z = nx, nz
+	if stepped > STEP then
+		stepped = 0
+		Sfx.at(Sounds.takes("steps/concrete"), Vector3.new(x, 0, z), 0.22, 60)
+	end
+end
+
+local function goal(room: string?): (CFrame, number)
+	if way == "walk" then
+		local bob = math.sin(stepped / STEP * math.pi) * 0.07
+		return CFrame.new(x, Walk.EYE + bob, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), 0),
+			FIELD
+	elseif room then
+		return into(room), FIELD
+	end
+	return ABOVE, ABOVE_FIELD
+end
+
+-- One frame. `free` is whether keys and mouse walk now.
+function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: string?, free: boolean)
+	refresh(state)
+	enter()
+	burn(state.power.on)
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	way = how
+	local to = if how == "room" then `room {room}` else how
+	if to ~= target then
+		from, fromField = camera.CFrame, camera.FieldOfView
+		flown = if target == "" then 1 else 0 -- the first look needs no flight
+		target = to
+	end
+	if how == "walk" and free then
+		stroll(dt)
+	end
+	flown = math.min(1, flown + dt / FLY)
+	local at, field = goal(room)
+	local share = Ease.smooth(flown)
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = from:Lerp(at, share)
+	camera.FieldOfView = Ease.lerp(fromField, field, share)
+	if how ~= "walk" or not Practice.at(x, z) then
+		HideoutRange.putDown()
+	elseif free and flown >= 1 and HideoutRange.holding() then
+		HideoutRange.frame(dt)
+		-- The kick stays in the eyes.
+		pitch, yaw = camera.CFrame:ToOrientation()
+		pitch, yaw = math.deg(pitch), math.deg(yaw)
+	end
+	-- Ceiling and south wall are in the way from above.
+	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.HIGH
+	for _, each in built do
+		for name, folder in each.layers do
+			if string.sub(name, 1, 3) == "lid" or string.sub(name, 1, 4) == "near" then
+				folder.Parent = if open then nil else root
+			end
+		end
+	end
+end
+
+-- The room you can use from where you stand, or "range".
+function HideoutPlace.near(): string?
+	return if Practice.at(x, z) then "range" else Walk.near(x, z)
+end
+
+-- Where every room is on the screen: its southern end, so nothing is hidden.
+function HideoutPlace.spots(): { [string]: { x: number, y: number } }
+	local spots = {}
+	local camera = workspace.CurrentCamera
+	for _, spot in Place.spots do
+		local sx, sz = Place.at(spot, 0, if spot.turned then Place.DEEP - 3 else 0)
+		local at = camera:WorldToViewportPoint(Vector3.new(sx, if spot.turned then 0 else Place.HIGH, sz))
+		spots[spot.id] = { x = at.X, y = at.Y }
+	end
+	return spots
+end
+
+-- The room under the mouse, seen from above.
+function HideoutPlace.pointed(): string?
+	local mouse = UserInputService:GetMouseLocation()
+	local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
+	local at, to = ray.Origin, ray.Direction
+	return Walk.pointed({ at.X, at.Y, at.Z }, { to.X, to.Y, to.Z })
+end
+
+return HideoutPlace

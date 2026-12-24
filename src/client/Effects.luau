@@ -20,6 +20,7 @@ folder.Parent = workspace
 type Flight = { bullet: Projectile.Projectile, beam: BasePart?, params: RaycastParams }
 
 local flights: { Flight } = {}
+local listeners: { (at: Vector3, normal: Vector3) -> () } = {}
 local TRACER_LENGTH = 9
 local SMOKE_FROM, SMOKE_RATE = 0.3, 30
 
@@ -202,6 +203,11 @@ function Effects.impact(position: Vector3, normal: Vector3, material: Enum.Mater
 	Debris:AddItem(spot, 1.5)
 end
 
+-- Calls back where bullets land, for whoever wants to leave a mark.
+function Effects.onImpact(listener: (at: Vector3, normal: Vector3) -> ())
+	table.insert(listeners, listener)
+end
+
 -- Follows a bullet through the air and shows where it lands.
 function Effects.bullet(
 	origin: Vector3,
@@ -241,6 +247,9 @@ local function fly(flight: Flight, dt: number): boolean
 		local hit = workspace:Raycast(from, move, flight.params)
 		if hit then
 			Effects.impact(hit.Position, hit.Normal, hit.Material)
+			for _, listener in listeners do
+				listener(hit.Position, hit.Normal)
+			end
 			return false
 		end
 	end

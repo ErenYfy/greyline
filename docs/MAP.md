@@ -6,12 +6,12 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 
 - An area is plain data: `Areas/GasStation.luau` writes walls, props, lights and marks into a `Sketch`. The server, the specs and the offline preview all read that same data.
 - Walls, floors and roads are parts with tiling surfaces (`Surfaces.luau`). Everything else is a prop, one Blender model used many times.
-- `server/Map` makes the ground and the areas when the server starts. `client/Grass` grows grass near the camera only, so it costs no network traffic.
+- `server/Map` makes the ground and the areas when the server starts; `shared/Map/Builder` turns a sketch into parts, there and for the hideout. `client/Grass` grows grass near the camera only, so it costs no network traffic.
 - Models and pictures are not uploaded yet. Until they are, the server leaves props out and lists them in one warning.
 
 - `Shell:close` hands a finished building to `Dress.luau`, which adds what every house needs from what it already knows: a frame with glass in each window (some broken or boarded), doors that open, rubble under knocked-through walls, plinth, bands, a pitched roof if asked for, ceilings, lamps and dirt. Options are in `Shell.Options`. In an area you only add what is special: signs (`hang`), wall paint (`paint`), floor coverings (`lay`), columns, furniture.
 - A window needs a prop called `window_<style>_<width>x<height>`; the sizes are the list `WINDOWS` in `tools/map/props_town.py`. A size that isn't there stays an empty hole.
-- When the models go up: `exact` and `window` props need precise collision, and the trees' own meshes don't collide at all (`server/Map` puts an invisible trunk there).
+- When the models go up: `exact` and `window` props need precise collision, and the trees' own meshes don't collide at all (`Map/Builder` puts an invisible trunk there).
 
 ## Tagged parts other systems read
 
@@ -52,6 +52,7 @@ To build one: make its missing models, dress it, then move it from `Map.planned`
 python tools/map/textures.py mapout/tex
 python tools/map/labels.py mapout/pic
 python tools/map/labels_rail.py mapout/pic
+python tools/map/panels.py mapout/pic
 lune run tools/map/dump mapout
 python tools/map/render.py mapout Gasstation all
 ```
@@ -60,4 +61,6 @@ python tools/map/render.py mapout Gasstation all
 
 A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:in` after it for a room).
 
-New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`); run `catalogue.py` after. `export.py` saves them all as FBX.
+The hideout is drawn the same way: `lune run tools/map/hideout mapout Hideout workbench=3 server=0`, then `render.py mapout Hideout all`. `off` shows it without power, `open` from above.
+
+New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`), `props_hideout.py` for the hideout (signs, dials and screens: `panels.py`); run `catalogue.py` after. `export.py` saves them all as FBX.

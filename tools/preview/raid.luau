@@ -156,7 +156,8 @@ local screen: any = {
 	late = false,
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
-save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
+screen.clear = true -- the hideout behind it, see below
+save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000 url(above.png) center/100% 100%")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
 lobby.drifter = { standing = 1.4, readyAt = 0 }
@@ -290,7 +291,7 @@ end
 local Hideout = harness.shared("Hideout")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local rooms = Hideout.new()
-rooms.rooms = { generator = 1, workbench = 2, medical = 1, water = 1 }
+rooms.rooms = { stash = 3, generator = 2, workbench = 3, medical = 2, water = 2 }
 rooms.work = { stash = 5000, generator = -1 }
 rooms.jobs = { workbench = { recipe = "frag", ready = 2400 }, medical = { recipe = "bandages", ready = 0 } }
 rooms.power = { on = true, left = 51000, at = 0 }
@@ -301,19 +302,33 @@ for id, count in { bolts_box = 2, capacitors = 1, copper_wire = 2, fuel_canister
 	end
 end
 Inventory.add(stash, found("marks", 240000))
-for _, room in { "workbench", "generator", "water", "stash", "server" } do
-	save(
-		`hideout-{room}`,
-		HideoutLayout.solve({
-			notes = screen.notes,
-			width = width,
-			height = height,
-			now = 0,
-			state = rooms,
-			stash = stash,
-			room = room,
-			news = {},
-		}),
-		"#000"
-	)
+-- Behind these stand pictures of the place itself, if there are any in <folder>:
+-- tools/map/hideout.luau and render.py draw them.
+local ROOMS = { "stash", "workbench", "generator", "medical", "water", "server" }
+local function hideout(name: string, picture: string, more: { [string]: any })
+	local view: any = {
+		notes = screen.notes,
+		width = width,
+		height = height,
+		now = 0,
+		state = rooms,
+		stash = stash,
+		news = {},
+	}
+	for key, value in more do
+		view[key] = value
+	end
+	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
+end
+-- Where the game's camera sees the rooms from above.
+local spots = {}
+for i, id in ROOMS do
+	local x = if i > 3 then 0.258 + (i - 4) * 0.2095 else 0.279 + (i - 1) * 0.1915
+	local y = if i > 3 then 0.853 else 0.299
+	spots[id] = { x = x * width, y = y * height }
+end
+hideout("hideout-above", "above", { spots = spots })
+hideout("hideout-walk", "walk", { walking = true, near = "workbench" })
+for _, room in ROOMS do
+	hideout(`hideout-{room}`, room, { room = room })
 end

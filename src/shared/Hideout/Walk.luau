@@ -154,4 +154,13 @@ function Walk.near(x: number, z: number): string?
 	return nil
 end
 
+-- The room a click from above lands in. `from` is the eye, `way` where it looks.
+function Walk.pointed(from: { number }, way: { number }): string?
+	if way[2] > -0.05 then
+		return nil
+	end
+	local far = -from[2] / way[2]
+	return Place.inside(from[1] + way[1] * far, from[3] + way[3] * far)
+end
+
 return Walk

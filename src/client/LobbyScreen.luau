@@ -7,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local GunsmithScreen = require("./GunsmithScreen")
+local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
 local InsuranceScreen = require("./InsuranceScreen")
@@ -146,17 +147,21 @@ function LobbyScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function()
 		-- The gear screen hides the mouse for the raid; here it always stays.
-		UserInputService.MouseIconEnabled = true
+		UserInputService.MouseIconEnabled = not HideoutScreen.free()
 		local size = gui.AbsoluteSize
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
 			leave()
 		end
+		if page and page ~= "hideout" then
+			HideoutPlace.hide() -- before the page sets its own camera
+		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()
 		end
+		local behind = page == nil and HideoutScreen.behind()
 		local progress, stash = ProgressClient.get(), InventoryClient.stash()
 		sheet = if shown
 			then shown
@@ -171,6 +176,7 @@ function LobbyScreen.start()
 				xp = progress and progress.xp,
 				notes = notes(),
 				late = late,
+				clear = behind,
 			})
 		local at = UserInputService:GetMouseLocation()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)

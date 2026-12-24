@@ -119,7 +119,7 @@ def target(w=330, h=560):
 
 def sheet(folder):
     s = Sheet()
-    for number, (name, words) in enumerate((("stash", "STORES"), ("workbench", "WORKSHOP"), ("generator", "POWER"), ("medical", "FIRST AID"), ("water", "WATER"), ("server", "SIGNALS"), ("range", "RANGE")), 1):
+    for number, (name, words) in enumerate((("stash", "STASH"), ("workbench", "WORKBENCH"), ("generator", "GENERATOR"), ("medical", "MEDICAL"), ("water", "WATER"), ("server", "SERVERS"), ("range", "RANGE")), 1):
         s.place(name, plate(words, str(number)))
     s.place("way_out", plate("WAY UP", "0"))
     s.place("board", board())

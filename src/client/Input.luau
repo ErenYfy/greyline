@@ -20,6 +20,7 @@ export type Action =
 	| "check"
 	| "inventory"
 	| "interact"
+	| "leave"
 	| "heal"
 	| "raid"
 	| "grenade"
@@ -47,6 +48,7 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	sprint = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 },
 	inventory = { Enum.KeyCode.Tab, Enum.KeyCode.ButtonSelect },
 	interact = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
+	leave = { Enum.KeyCode.Backspace }, -- walking in the hideout
 	crouch = { Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB },
 	prone = { Enum.KeyCode.Z },
 	leanLeft = { Enum.KeyCode.Q },
