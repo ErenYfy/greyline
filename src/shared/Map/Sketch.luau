@@ -276,7 +276,7 @@ end
 
 -- A drum with a fire in it, standing on the ground at the point.
 function Sketch.fire(self: any, x: number, y: number, z: number)
-	Sketch.prop(self, "fire_drum", x, y, z, (x * 37 + z * 11) % 360)
+	Sketch.prop(self, "burning_drum", x, y, z, (x * 37 + z * 11) % 360)
 	Sketch.mark(self, "Fire", x, y + 2.75, z, { Size = 1 })
 end
 

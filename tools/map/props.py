@@ -482,8 +482,8 @@ def oil_drum(p):
     p.add("labels", NONE, label("flammable", 0.8, 0.8, (0, -1.0, 1.8)))
 
 
-@prop("fire_drum", "hull")
-def fire_drum(p):
+@prop("burning_drum", "hull")
+def burning_drum(p):
     """An open drum somebody lit a fire in: burnt paint, air holes, glowing coals."""
     prof = [(0, 0.05), (0.95, 0.05), (1.0, 0), (1.03, 0.06), (0.98, 0.12), (0.98, 1.2), (1.04, 1.26), (0.98, 1.32), (0.98, 2.25), (1.04, 2.31), (0.98, 2.37), (0.98, 3.42), (1.03, 3.48), (1.0, 3.54), (0.94, 3.48), (0.93, 2.6), (0, 2.6)]
     p.add("rust", (150, 122, 104), lathe(prof, 24, angle=60))
@@ -1247,4 +1247,5 @@ if __name__ == "__main__":
 
 import props_rail  # noqa: E402,F401  the rail yard's and the factory's props, which use the ones above
 import props_town  # noqa: E402,F401  (adds its own)
+import props_water  # noqa: E402,F401  the docks and the canal
 import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)

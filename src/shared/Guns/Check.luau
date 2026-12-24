@@ -3,8 +3,8 @@
 -- about how full it is. A handful of rounds can be counted.
 local Check = {}
 
-Check.TIME = 0.9 -- seconds with the gun held up
-Check.SEEN = 0.5 -- seconds until the magazine is in view
+Check.TIME = 1.5 -- seconds with the gun held up
+Check.SEEN = 0.75 -- seconds until the magazine is in view
 Check.KNOWN = 3.5 -- seconds it stays on screen
 
 local COUNTED = 5
