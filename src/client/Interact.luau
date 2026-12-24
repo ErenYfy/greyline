@@ -147,9 +147,9 @@ function Interact.start()
 		end
 		label.Visible = current ~= nil or offered ~= nil
 		if current then
-			label.Text = words(current)
+			label.Text = Input.show(words(current))
 		elseif offered then
-			label.Text = offered.text
+			label.Text = Input.show(offered.text)
 		end
 	end)
 end

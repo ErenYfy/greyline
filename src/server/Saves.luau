@@ -21,6 +21,7 @@ local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Settings = require(ReplicatedStorage.Shared.Settings)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 
 export type Data = {
@@ -35,6 +36,7 @@ export type Data = {
 	hideout: Hideout.State,
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	settings: Settings.Settings?, -- see server/Preferences
 	drifter: Standing.State, -- drifter runs, see server/Drifters
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }

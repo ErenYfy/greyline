@@ -345,6 +345,26 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		Sheet.text(sheet, edge, top + 60, 400, "Loading", { size = 16, colour = Style.dim })
 		return sheet
 	end
+	Sheet.button(
+		sheet,
+		edge + 236,
+		top + 6,
+		100,
+		32,
+		"Settings",
+		{ name = "settings", arg = nil },
+		{ size = 14 }
+	)
+	Sheet.button(
+		sheet,
+		edge + 344,
+		top + 6,
+		120,
+		32,
+		"How it works",
+		{ name = "intro", arg = nil },
+		{ size = 14 }
+	)
 	-- The left side is the wider one, but never so wide that it's hard to read.
 	local gap = 48
 	local rightW = math.clamp(math.floor(width * 0.24), 250, 340)

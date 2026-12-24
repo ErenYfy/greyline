@@ -10,6 +10,7 @@ local GunsmithScreen = require("./GunsmithScreen")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
 local InsuranceScreen = require("./InsuranceScreen")
+local IntroScreen = require("./IntroScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
@@ -18,6 +19,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local SettingsScreen = require("./SettingsScreen")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
@@ -45,8 +47,10 @@ local PAGES: { [string]: Page } = {
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
+	intro = IntroScreen,
 	market = MarketScreen,
 	quests = QuestScreen,
+	settings = SettingsScreen,
 	traders = TraderScreen,
 	uniform = UniformScreen,
 } :: any
@@ -139,6 +143,9 @@ function LobbyScreen.start()
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
 			leave()
+		end
+		if page == nil and not leaving and view and IntroScreen.wanted() then
+			page = "intro"
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y) else nil
 		if shown == nil then
