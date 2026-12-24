@@ -17,15 +17,15 @@ local Server = {}
 local EPOCH = 1_800_000_000
 local servers = 0
 
-local function copied(value: any): any
+local function deepCopy(value: any): any
 	if type(value) ~= "table" then
 		return value
 	end
-	local new = {}
+	local copy = {}
 	for key, inner in value do
-		new[key] = copied(inner)
+		copy[key] = deepCopy(inner)
 	end
-	return new
+	return copy
 end
 
 type Shared = {
@@ -208,16 +208,12 @@ function Server.new(together: Shared?): any
 					other.OnLastSave.fire("External")
 					other.EndSession()
 				end
-				local profile: any = { Data = copied(world.saved[key] or template) }
-				profile.Data.lost = profile.Data.lost or {}
-				if profile.Data.progress == nil or profile.Data.progress == template.progress then
-					profile.Data.progress = { xp = 0, quests = {}, skills = {} } -- the real one copies the template
-				end
-				if profile.Data.parcels == nil or profile.Data.parcels == template.parcels then
-					profile.Data.parcels = {}
-				end
-				if profile.Data.offers == nil or profile.Data.offers == template.offers then
-					profile.Data.offers = {}
+				-- Like the real one's Reconcile: what is missing comes from a copy of the template.
+				local profile: any = { Data = deepCopy(world.saved[key] or {}) }
+				for name, value in template do
+					if profile.Data[name] == nil then
+						profile.Data[name] = deepCopy(value)
+					end
 				end
 				world.saved[key] = profile.Data
 				function profile.MessageHandler(_, handler)

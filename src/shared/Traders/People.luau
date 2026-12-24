@@ -31,7 +31,12 @@ People.quests = {
 	quartermaster = { grenade_frag = "qm_loud" },
 	ilse = { surgery_kit = "ilse_theatre" },
 	tinker = { field_radio = "tinker_radio" },
-	broker = { key_freight_gate = "broker_gate", field_radio = "tinker_radio" },
+	broker = {
+		key_freight_gate = "broker_gate",
+		field_radio = "tinker_radio",
+		secure_box_m = "broker_routes",
+		secure_box_l = "broker_drop",
+	},
 } :: { [string]: { [string]: string } }
 
 People.list = {
@@ -191,6 +196,24 @@ People.swaps = {
 			{ id = "silver_coin", count = 1 },
 			{ id = "brass_lighter", count = 1 },
 			{ id = "tobacco_tin", count = 1 },
+		},
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 2,
+		gives = { id = "secure_box_m", count = 1 },
+		wants = { { id = "data_drive", count = 1 }, { id = "gold_chain", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 3,
+		gives = { id = "secure_box_l", count = 1 },
+		wants = {
+			{ id = "grey_star_medal", count = 1 },
+			{ id = "lab_flask", count = 1 },
+			{ id = "data_drive", count = 1 },
 		},
 		most = 1,
 	},

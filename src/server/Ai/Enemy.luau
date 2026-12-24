@@ -14,6 +14,7 @@ local Grenades = require("../Grenades")
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunServer = require("../GunServer")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
+local GunWear = require(ReplicatedStorage.Shared.Guns.Wear)
 local Gunner = require(ReplicatedStorage.Shared.Ai.Gunner)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -126,6 +127,7 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Parent = body.root
 
 	local state = GunLoad.state(gun, person, gunItem, nil)
+	GunWear.roll(state.wear, Enemy.random())
 	state.mode = table.find(gun.modes, "auto" :: Guns.FireMode) or state.mode
 	local e: Enemy = {
 		model = body.model,
@@ -318,7 +320,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.healTill = now + HEAL_TIME
 		showHands(e, now, `treat {PATCH}`)
 	end
-	if order.reload and e.healTill == nil and not busy then
+	if (order.reload or e.state.wear.jammed) and e.healTill == nil and not busy then
 		GunState.startReload(e.gun, e.state, now)
 		e.model:SetAttribute("Reloading", e.state.reload ~= nil)
 	end
@@ -338,8 +340,12 @@ local function finishJobs(e: Enemy, now: number)
 		e.busyTill = 0
 		showHands(e, now, nil)
 	end
-	if GunState.finishReload(e.state, now) then
-		if #GunLoad.spares(e.person, e.gunItem) > 0 then
+	local done = GunState.finishReload(e.state, now)
+	if done then
+		if done == "jam" then
+			GunLoad.clear(e.gunItem)
+			GunWear.roll(e.state.wear, Enemy.random())
+		elseif #GunLoad.spares(e.person, e.gunItem) > 0 then
 			GunLoad.swap(e.person, e.gunItem)
 		else
 			e.refills -= 1
@@ -400,6 +406,7 @@ local function shoot(e: Enemy, muzzle: Vector3, target: Gunner.Target, others: {
 	end
 	while Gunner.ready(e.gunner) and GunState.fire(e.gun, e.state, now) do
 		local ammo = GunLoad.fire(e.gunItem)
+		e.gunItem.durability = e.state.wear.condition
 		if ammo then
 			GunServer.shoot(e.model, e.gun, ammo.id, muzzle, direction)
 		end

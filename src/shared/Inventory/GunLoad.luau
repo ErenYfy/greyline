@@ -6,6 +6,7 @@ local GunTypes = require("../Guns/Types")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Types = require("../Items/Types")
+local Wear = require("../Guns/Wear")
 
 type Item = Types.Item
 
@@ -50,6 +51,7 @@ function GunLoad.state(
 	if before then
 		state.mode = before.mode
 		state.nextShotAt = before.nextShotAt
+		state.wear = before.wear
 	end
 	-- A magazine put in from the inventory screen: rack it as well.
 	if before == nil or before.reload == nil then
@@ -59,6 +61,10 @@ function GunLoad.state(
 	state.mag = if mag then #(mag.rounds or {}) else 0
 	state.chambered = gunItem.chamber ~= nil
 	state.boltOpen = not state.chambered
+	state.wear.condition = gunItem.durability or Wear.NEW
+	if not state.chambered then
+		state.wear.jammed = false -- someone took the stuck round out
+	end
 	for _, spare in GunLoad.spares(person, gunItem) do
 		table.insert(state.spares, #(spare.rounds :: { string }))
 	end
@@ -75,6 +81,14 @@ function GunLoad.fire(gunItem: Item): Types.Def?
 	gunItem.chamber = nil
 	chamber(gunItem)
 	return if id then Items.get(id) else nil
+end
+
+-- Racks out a stuck round and brings up the next one. Gives back the stuck one.
+function GunLoad.clear(gunItem: Item): string?
+	local stuck = gunItem.chamber
+	gunItem.chamber = nil
+	chamber(gunItem)
+	return stuck
 end
 
 -- Puts in the fullest spare. The old magazine goes where the new one was; if it

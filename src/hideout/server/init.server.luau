@@ -5,6 +5,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
 
+local HideoutDesk = require("@self/HideoutDesk")
 local InsuranceDesk = require("@self/InsuranceDesk")
 local InventoryServer = require(Common.InventoryServer)
 local Lobby = require("@self/Lobby")
@@ -26,6 +27,7 @@ Progress.start()
 QuestDesk.onTrust(TraderServer.trust)
 QuestDesk.start()
 Post.start()
+HideoutDesk.start()
 InsuranceDesk.start()
 MarketDesk.start()
 Saves.start()
