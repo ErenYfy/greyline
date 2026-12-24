@@ -122,7 +122,7 @@ local function title(item: Item): string
 	end
 	local names: { [string]: string } =
 		{ ["@crate"] = "CRATE", ["@ground"] = "ON THE GROUND", ["@person"] = "BODY" }
-	return names[item.id] or "STASH"
+	return names[item.id] or "EVERYTHING YOU OWN"
 end
 
 function InventoryLayout.note(item: Item): string
