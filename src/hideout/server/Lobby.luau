@@ -17,7 +17,7 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 export type View = LobbyLayout.View
 
 -- A squad that is waiting for its raid to leave.
-type Trip = { leavesAt: number, players: number, going: boolean, busy: boolean }
+type Trip = { leavesAt: number, players: number, going: boolean, busy: boolean, late: boolean }
 
 local Lobby = {}
 
@@ -72,7 +72,7 @@ local function view(player: Player): View?
 		invites = invites,
 		others = others,
 		queue = if trip
-			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going }
+			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
 			else nil,
 	}
 end
@@ -105,7 +105,7 @@ local function release(squad: Squads.Squad)
 	end
 end
 
-local function start(player: Player): string?
+local function start(player: Player, late: boolean): string?
 	local ids, why = Squads.start(book, player.UserId)
 	local squad = Squads.of(book, player.UserId)
 	if ids == nil or squad == nil then
@@ -120,13 +120,14 @@ local function start(player: Player): string?
 		return "Raids open when the game is published"
 	end
 	squad.raid = "" -- nobody gets in or out while the list is being changed
-	local raid = Rosters.join({ ids = ids, home = game.JobId })
+	local raid = Rosters.join({ ids = ids, home = game.JobId }, late)
 	if raid == nil then
 		release(squad)
 		return "Couldn't find a raid. Try again"
 	end
 	squad.raid = raid.id
-	trips[squad] = { leavesAt = raid.leavesAt, players = Queue.players(raid), going = false, busy = false }
+	trips[squad] =
+		{ leavesAt = raid.leavesAt, players = Queue.players(raid), going = false, busy = false, late = late }
 	-- Someone may have left while the list was being changed.
 	if #inSquad(squad) < #ids and Rosters.leave(raid.id, ids[1]) then
 		release(squad)
@@ -172,7 +173,6 @@ local alone: { [string]: (player: Player) -> string? } = {
 	leave = function(player)
 		return Squads.leave(book, player.UserId)
 	end,
-	start = start,
 	stop = stop,
 }
 
@@ -185,6 +185,8 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 		why = withPlayer[name](player, arg :: number)
 	elseif alone[name] then
 		why = alone[name](player)
+	elseif name == "start" and (arg == nil or type(arg) == "boolean") then
+		why = start(player, arg == true)
 	elseif name == "ready" and type(arg) == "boolean" then
 		why = Squads.ready(book, player.UserId, arg)
 	else

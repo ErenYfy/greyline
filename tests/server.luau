@@ -251,6 +251,7 @@ function Server.new(together: Shared?): any
 
 	local lighting = instances.new("Lighting")
 	lighting.ClockTime = 12
+	world.lighting = lighting
 	local uids = 0
 	local services: { [string]: any } = {
 		Players = playersService,

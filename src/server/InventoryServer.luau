@@ -154,9 +154,16 @@ function InventoryServer.person(player: Player): Item?
 end
 
 -- Tells the owner and refreshes their gun after another system changed an item.
+-- In the lobby that includes the stash.
 function InventoryServer.touched(player: Player)
 	local root = people[player]
-	if root then
+	if root and root.safe then
+		for _, own in roots do
+			if own.owner == player then
+				send(own)
+			end
+		end
+	elseif root then
 		changed(root)
 	end
 end

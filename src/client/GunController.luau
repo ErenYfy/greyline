@@ -23,6 +23,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Mover = require("./Mover")
+local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
@@ -216,7 +217,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	GunSounds.shot(h.gun.sounds, h.gun.loud or 1)
 
 	local skill = (player.Character :: Instance):GetAttribute("SkillRecoil") :: number?
-	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.crouched(), skill)
+	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), skill)
 	pendingClimb += kick.climb
 	pendingSide += kick.side
 	settling += kick.climb * h.gun.recoil.settle
@@ -301,7 +302,7 @@ local function settleCamera(camera: Camera, dt: number)
 	camera.CFrame = CFrame.new(look.Position)
 		* CFrame.Angles(0, side, 0)
 		* look.Rotation
-		* CFrame.Angles(climb, 0, 0)
+		* CFrame.Angles(climb, 0, math.rad(-Movement.LEAN_ROLL) * Mover.lean())
 end
 
 -- How much more the gun moves about because of wounds and tired arms.

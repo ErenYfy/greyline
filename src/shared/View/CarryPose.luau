@@ -12,25 +12,67 @@ export type Body = {
 
 local CarryPose = {}
 
+CarryPose.PRONE_TURN = 26 -- the same lying down
+local BACK = math.rad(18) -- how far up the chest is propped lying down
 CarryPose.TURN = 42 -- degrees the chest is turned away from where the gun points
 local LOW = CFrame.Angles(math.rad(-34), math.rad(22), 0) -- carried, not aimed
 local RELOAD = CFrame.Angles(math.rad(16), math.rad(-8), math.rad(-22))
+local PRONE_BUTT = Vector3.new(-0.5, -0.15, 0.05)
 local BUTT = Vector3.new(-0.2, 0.32, -0.12) -- end of the stock, from the right shoulder joint
 
 -- The arm's end is a big block, so it goes under the gun, which lies on top.
 local UNDER = Vector3.new(0, -0.38, 0)
 local BEHIND = Vector3.new(0.12, -0.22, 0.16)
 
--- Chest and head for looking up or down by `pitch` radians.
-function CarryPose.waist(pitch: number): CFrame
-	return CFrame.Angles(pitch / 2, 0, 0) * CFrame.Angles(0, -math.rad(CarryPose.TURN), 0)
+-- Where someone lying down looks, seen from their chest. The arms and the neck
+-- can only go so far up and down.
+local function lying(pitch: number): CFrame
+	local chest = (CarryPose.hips(0) * CarryPose.waist(0, 0, true)).Rotation
+	return chest:Inverse() * CFrame.Angles(math.clamp(pitch, math.rad(-12), math.rad(30)), 0, 0)
 end
 
-function CarryPose.neck(pitch: number): CFrame
-	return CFrame.Angles(0, math.rad(CarryPose.TURN), 0) * CFrame.Angles(pitch / 2, 0, 0)
+-- Chest and head for looking up or down by `pitch` radians, and leaning to the
+-- right by `lean` radians.
+function CarryPose.waist(pitch: number, lean: number?, prone: boolean?): CFrame
+	if prone then
+		return CFrame.Angles(BACK, 0, 0)
+	end
+	return CFrame.Angles(0, 0, -(lean or 0))
+		* CFrame.Angles(pitch / 2, 0, 0)
+		* CFrame.Angles(0, -math.rad(CarryPose.TURN), 0)
 end
 
-function CarryPose.gun(rig: GunTypes.Rig, body: Body, pitch: number, how: "aimed" | "low" | "reload"): CFrame
+function CarryPose.neck(pitch: number, lean: number?, prone: boolean?): CFrame
+	if prone then
+		return lying(pitch)
+	end
+	return CFrame.Angles(0, math.rad(CarryPose.TURN), 0)
+		* CFrame.Angles(pitch / 2, 0, 0)
+		* CFrame.Angles(0, 0, (lean or 0) * 0.6)
+end
+
+-- The hips of someone lying down, seen from the middle of a standing body that
+-- is `height` above the ground. The head ends up about where it was.
+function CarryPose.hips(height: number): CFrame
+	local turn = CFrame.Angles(0, -math.rad(CarryPose.PRONE_TURN), 0)
+	return CFrame.new(0, 0.55 - height, 0) * turn * CFrame.new(0, 0, 2) * CFrame.Angles(-math.pi / 2, 0, 0)
+end
+
+function CarryPose.gun(
+	rig: GunTypes.Rig,
+	body: Body,
+	pitch: number,
+	how: "aimed" | "low" | "reload",
+	prone: boolean?
+): CFrame
+	if prone then
+		-- Low doesn't exist down here: the gun rests in front.
+		local up = lying(pitch)
+		if how == "reload" then
+			up *= CFrame.Angles(0, 0, math.rad(-25))
+		end
+		return CFrame.new(body.rightShoulder + PRONE_BUTT) * up * CFrame.new(0, 0, -rig.max.Z)
+	end
 	local turn = CFrame.Angles(0, math.rad(CarryPose.TURN), 0) * CFrame.Angles(pitch / 2, 0, 0)
 	if how == "low" then
 		turn *= LOW

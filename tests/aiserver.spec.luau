@@ -232,10 +232,27 @@ return {
 		local root = character:FindFirstChild("LowerTorso"):FindFirstChild("Root")
 		local knee = character:FindFirstChild("LeftLowerLeg"):FindFirstChild("LeftKnee")
 		local up, straight = root.C0, knee.C0
-		world.ask(player, "Stance", true)
+		world.ask(player, "Stance", "crouch", 0)
 		assert(up.Y - root.C0.Y > 1 and knee.C0 ~= straight)
-		world.ask(player, "Stance", false)
+		world.ask(player, "Stance", "stand", 0)
 		assert(root.C0 == up and knee.C0 == straight)
+	end,
+	["lying down and leaning are seen by others, nonsense isn't"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		local character = player.Character
+		local root = character:FindFirstChild("LowerTorso"):FindFirstChild("Root")
+		local up = root.C0
+		world.ask(player, "Stance", "stand", 1)
+		assert(character:GetAttribute("Lean") == 1 and not character:GetAttribute("Crouched"))
+		world.ask(player, "Stance", "prone", 1)
+		assert(character:GetAttribute("Prone") and character:GetAttribute("Crouched"))
+		assert(character:GetAttribute("Lean") == 0 and root.C0.LookVector.Y < -0.99, "not lying down")
+		for _, bad in { { "fly", 0 }, { "stand", 5 }, { "stand", 0 / 0 }, { true }, {} } :: { any } do
+			world.ask(player, "Stance", bad[1], bad[2])
+			assert(character:GetAttribute("Prone"))
+		end
+		world.ask(player, "Stance", "stand", 0)
+		assert(root.C0 == up and not character:GetAttribute("Prone"))
 	end,
 	["looking up is checked before others see it"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
