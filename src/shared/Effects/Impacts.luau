@@ -40,7 +40,7 @@ local BY_MATERIAL: { [string]: Impact } = {
 	Rubber = CLOTH,
 	RoofShingles = CLOTH,
 	Plastic = PLASTIC,
-	SmoothPlastic = PLASTIC,
+	SmoothPlastic = METAL, -- painted steel: cars, pumps, cupboards
 	Neon = TILE,
 	Glass = TILE,
 	Water = { recipe = "hit_water", mark = nil, size = 0 },

@@ -90,21 +90,21 @@ def billows(r, thick, grain, bits):
         twist = 0.75 + 0.5 * t
         u = x + ((near(wx, 1) - 0.5) + 0.5 * (near(wx2, -1.6) - 0.5)) * twist
         v = y + ((near(wy, -1) - 0.5) + 0.5 * (near(wy2, 1.4) - 0.5)) * twist
-        spread = 0.3 + 0.32 * t
+        spread = 0.42 + 0.22 * t
         high, dense = np.zeros_like(x), np.zeros_like(x)
         for k in range(count):
-            q = ((u - bx[k] * spread) ** 2 + (v - by[k] * spread) ** 2) / (size[k] * (0.7 + 0.5 * t)) ** 2
+            q = ((u - bx[k] * spread) ** 2 + (v - by[k] * spread) ** 2) / (size[k] * (0.92 + 0.3 * t)) ** 2
             ball = np.exp(-2.2 * q)
             dense += ball * 0.5
             high = np.maximum(high, ball * size[k])
         high = gaussian_filter(high, 3) + (near(fine, 1) - 0.5) * bits
         gy, gx = np.gradient(high, 2 / CELL)
-        lit = (gy * 0.8 - gx * 0.45) / np.sqrt(1 + gx**2 + gy**2)
-        tone = np.clip(0.8 + 0.24 * lit + 0.1 * v + (near(holes, 1) - 0.5) * 0.3, 0.45, 1)
+        lit = gaussian_filter((gy * 0.8 - gx * 0.45) / np.sqrt(1 + gx**2 + gy**2), 7)
+        tone = np.clip(0.84 + 0.2 * lit + 0.09 * v + (near(holes, 1) - 0.5) * 0.16, 0.5, 1)
         body = 1 - np.exp(-1.5 * dense)
-        torn = body - (0.1 + 0.75 * t) * smooth(0.25, 0.85, 1 - near(holes, 1)) * 0.95 - (near(fine, 1) - 0.5) * bits * 2
-        alpha = smooth(0.02, 0.85, torn) * thick * smooth(1, 0.5, d) * (1 - 0.3 * t)
-        cells.append(rgba(np.dstack([gaussian_filter(tone, 0.7)] * 3), alpha))
+        torn = body - (0.1 + 0.75 * t) * smooth(0.25, 0.85, 1 - near(holes, 1)) * 0.95 - (near(fine, 1) - 0.5) * bits * 1.6
+        alpha = gaussian_filter(smooth(0.0, 1.05, torn), 2.5) * thick * smooth(1, 0.35, d) * (1 - 0.3 * t)
+        cells.append(rgba(np.dstack([tone] * 3), alpha))
     return frames(cells, 4)
 
 
@@ -147,7 +147,7 @@ def fire(r):
 
 def burning(heat):
     """White in the middle, orange at the edge."""
-    return np.dstack([np.ones_like(heat), 0.52 + 0.48 * smooth(0.1, 0.62, heat), 0.2 + 0.8 * smooth(0.28, 0.95, heat)])
+    return np.dstack([np.ones_like(heat), 0.66 + 0.34 * smooth(0.05, 0.5, heat), 0.36 + 0.64 * smooth(0.15, 0.8, heat)])
 
 
 def flash(r):
@@ -246,9 +246,9 @@ def mist(r):
     for _ in range(4):
         x, y = grid(CELL)
         cloud, d = noise(r, CELL, 1.4, 2), np.hypot(x, y)
-        haze = smooth(0.42, 0.8, cloud + 0.32 * (1 - d * 1.35)) * smooth(0.95, 0.3, d)
-        grains = np.maximum(dots(r, 130, 0.008, 0.03, 0.36), dots(r, 16, 0.02, 0.06, 0.3))
-        cells.append(rgba((1, 1, 1), haze * 0.62 + grains * 0.8 * smooth(0.98, 0.8, d)))
+        haze = smooth(0.38, 0.78, cloud + 0.32 * (1 - d * 1.35)) * smooth(0.95, 0.3, d)
+        grains = np.maximum(dots(r, 130, 0.008, 0.03, 0.36), dots(r, 16, 0.012, 0.032, 0.3))
+        cells.append(rgba((1, 1, 1), haze * 0.85 + grains * 0.8 * smooth(0.98, 0.8, d)))
     return frames(cells, 2)
 
 
@@ -425,10 +425,12 @@ def blood(alpha, r, thick=1.0):
 def splat(r, n, middle, count, reach, long):
     x, y = grid(n)
     d, fine = np.hypot(x, y), noise(r, n, 1.4, 3)
-    out = smooth(1.02, 0.92, d / (middle * ring(x, y, r, 8, 0.24, 1.0)) + (fine - 0.5) * 1.5)
-    for _ in range(count):
-        a, far = r.uniform(0, 2 * math.pi), middle * 0.7 + abs(r.normal()) * reach
-        s = 0.005 + 0.05 * r.uniform() ** 3.2
+    out = smooth(1.02, 0.92, d / (middle * ring(x, y, r, 8, 0.3, 0.8)) + (fine - 0.5) * 3.4)
+    ways = r.uniform(0, 2 * math.pi, 5)  # it bursts out in a few directions, not evenly
+    for i in range(count):
+        a = r.uniform(0, 2 * math.pi) if i % 3 == 0 else r.choice(ways) + r.normal() * 0.28
+        far = middle * 0.5 + abs(r.normal()) * reach * (0.7 if i % 3 == 0 else 1.1)
+        s = 0.004 + 0.034 * r.uniform() ** 7
         u = (x - math.cos(a) * far) * math.cos(a) + (y - math.sin(a) * far) * math.sin(a)
         v = -(x - math.cos(a) * far) * math.sin(a) + (y - math.sin(a) * far) * math.cos(a)
         out = np.maximum(out, smooth(1.1, 0.8, np.hypot(u / (s * r.uniform(1, long)), v / s)))
@@ -436,7 +438,7 @@ def splat(r, n, middle, count, reach, long):
 
 
 def blood_splash(r):
-    return splat(r, CELL * 2, r.uniform(0.1, 0.2), 330, 0.32, 3)
+    return splat(r, CELL * 2, r.uniform(0.1, 0.17), 620, 0.3, 2.2)
 
 
 def blood_drops(r):

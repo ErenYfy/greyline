@@ -492,12 +492,12 @@ def fire_drum(p):
         for k in range(7):
             a = 2 * math.pi * (k + ring / 2) / 7
             x, y = math.cos(a), math.sin(a)
-            p.add("glow", (255, 118, 40), rod((x * 0.9, y * 0.9, high), (x * 0.995, y * 0.995, high), 0.1, 8))
+            p.add("glow", (255, 118, 40), rod((x * 0.9, y * 0.9, high), (x * 0.995, y * 0.995, high), 0.1, 8), glow=True)
     for k in range(14):
         a, d = r.uniform(0, 2 * math.pi), r.uniform(0.1, 0.62)
         at = (math.cos(a) * d, math.sin(a) * d, 2.66 + r.uniform(0, 0.12))
         hot = k % 3 == 0
-        p.add("glow" if hot else "bark", (255, 104, 30) if hot else (52, 46, 42), box((r.uniform(0.2, 0.42), 0.2, 0.18), at, rot(z=r.uniform(0, 180), x=r.uniform(-25, 25)), r=0.03))
+        p.add("glow" if hot else "bark", (255, 104, 30) if hot else (52, 46, 42), box((r.uniform(0.2, 0.42), 0.2, 0.18), at, rot(z=r.uniform(0, 180), x=r.uniform(-25, 25)), r=0.03), glow=hot)
     for a, lean in ((20, 24), (150, 30), (265, 20)):  # planks that stick out
         t = rot(z=a)
         lo, hi = t @ np.array([0.1, 0, 2.65]), t @ np.array([0.98 * math.sin(math.radians(lean)) + 0.5, 0, 4.0])
