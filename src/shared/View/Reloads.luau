@@ -550,7 +550,7 @@ local slapEmpty: Timeline = {
 		"handguard"
 	),
 	carry = { 0.33, 0.64 },
-	charge = shares(0.11, 0, 0.18, 1, 0.832, 1, 0.845, 0),
+	charge = shares(0.11, 0, 0.18, 1, 0.84, 1, 0.852, 0),
 	sounds = sounds(0.12, "chamberBack", 0.33, "magOut", 0.64, "magIn", 0.84, "boltRelease"),
 	bumps = {
 		{ at = 0.18, turn = v(25, 0, 0) },
@@ -1059,6 +1059,11 @@ local boltEmpty: Timeline = {
 	lean = swap.lean,
 }
 
+-- A dud in a cylinder or a barrel is taken out the way it went in.
+local turnedOut = with(checkOpen, {
+	hand = keys(0, "handguard", 0.2, "wheel", 0.8, "wheel", 1, "handguard"),
+})
+
 local reloads: { [string]: { [Kind]: Timeline } } = {
 	catch = { loaded = swap, empty = catchEmpty, jam = jamLeft, check = checkMagazine },
 	rockCatch = {
@@ -1157,17 +1162,15 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		round = leaning(dropIn, FILLING),
 		clip = leaning(clipIn, FILLING),
 		close = cylinderClose,
-		jam = jamLeft,
-		check = with(checkOpen, {
-			hand = keys(0, "handguard", 0.2, "wheel", 0.8, "wheel", 1, "handguard"),
-		}),
+		jam = turnedOut,
+		check = turnedOut,
 	},
 	breakOpen = {
 		open = breakOpen,
 		round = leaning(dropIn, BROKEN),
 		clip = leaning(clipIn, BROKEN),
 		close = breakClose,
-		jam = jamTube,
+		jam = checkOpen,
 		check = checkOpen,
 	},
 }

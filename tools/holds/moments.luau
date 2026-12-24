@@ -101,7 +101,7 @@ local LOADED = { port = true, pushed = true, rod = true, struck = true, wheel = 
 
 local function gunFrames(gun: any)
 	local rig = gun.rig
-	local function first(name: string, input: any, on: string?, trigger: string?)
+	local function first(name: string, input: any, on: string?, trigger: string?, only: string?)
 		input.aim, input.sprint, input.wall = input.aim or 0, input.sprint or 0, input.wall or 0
 		local pose = GunPose.solve(gun, input)
 		local parts = {}
@@ -118,10 +118,11 @@ local function gunFrames(gun: any)
 		for part, cf in moved do
 			parts[part] = numbers(cf)
 		end
-		add("gun", gun.id, "first person", name, pose.gun, {
-			{ side = "right", block = fore(pose.right, pose.trigger), on = trigger },
-			{ side = "left", block = fore(pose.left, pose.support), on = on },
-		}, {
+		local hands: { Hand } = { { side = "right", block = fore(pose.right, pose.trigger), on = trigger } }
+		if only ~= "right" then
+			table.insert(hands, { side = "left", block = fore(pose.left, pose.support), on = on })
+		end
+		add("gun", gun.id, "first person", name, pose.gun, hands, {
 			parts = parts,
 			magazine = if pose.magazine
 				then numbers(pose.magazine * CFrame.new(-rig.pivots.Magazine))
@@ -155,7 +156,8 @@ local function gunFrames(gun: any)
 			elseif LOADED[place] and gun.reload == "cylinder" then
 				left = "Cylinder"
 			end
-			first(`reload {kind}: {place}`, { reload = { kind = kind, progress = p } }, left, right)
+			-- While the right hand works, the other one may be on its way.
+			first(`reload {kind}: {place}`, { reload = { kind = kind, progress = p } }, left, right, hand)
 		end
 		for hand, keys in { left = timeline.hand, right = timeline.right or {} } do
 			for i, key in keys do

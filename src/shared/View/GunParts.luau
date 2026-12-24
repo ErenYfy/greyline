@@ -108,8 +108,7 @@ function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 	elseif gun.reload == "cylinder" and cylinder then
 		-- One chamber further with every shot; a sixth of a turn looks the same again.
 		local turned = Ease.smooth(input.sinceShot / TURN) * 60 % 60
-		moved.Cylinder = GunParts.hinged(gun, open)
-			* about(cylinder, CFrame.Angles(0, 0, math.rad(turned)))
+		moved.Cylinder = GunParts.hinged(gun, open) * about(cylinder, CFrame.Angles(0, 0, math.rad(turned)))
 	elseif drill.hinge then
 		moved.Cover = GunParts.hinged(gun, open)
 	end

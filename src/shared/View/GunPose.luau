@@ -187,7 +187,7 @@ function GunPose.mouth(gun: Guns.Gun, open: number): Vector3
 	if gun.reload == "breakOpen" then
 		return GunParts.hinged(gun, open) * BREECH + MOUTH
 	elseif gun.reload == "cylinder" then
-		return GunParts.hinged(gun, open) * pivots.Cylinder + MOUTH + Vector3.new(0, 0, 0.1)
+		return GunParts.hinged(gun, open) * pivots.Cylinder + MOUTH + Vector3.new(0, 0, 0.07)
 	elseif gun.reload == "clip" then
 		return rig.points.Port + Vector3.new(-0.08, 0.06, 0.08)
 	end
@@ -225,8 +225,8 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 	elseif place == "rod" or place == "struck" or place == "wheel" then
 		local wheel = GunParts.hinged(gun, now.open) * (rig.pivots.Cylinder or rig.pivots.Magazine)
 		local from = if place == "rod"
-			then Vector3.new(-0.02, 0.02, -ROD - 0.14)
-			elseif place == "struck" then Vector3.new(-0.02, 0.02, -ROD + 0.08)
+			then Vector3.new(0, 0.04, -ROD - 0.04)
+			elseif place == "struck" then Vector3.new(0, 0.05, -ROD + 0.17)
 			else Vector3.new(-0.07, 0, 0)
 		return pose * (wheel + from), seated
 	elseif place == "port" or place == "pushed" or (place == "seated" and rig.grips.magazine == nil) then
