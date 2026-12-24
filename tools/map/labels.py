@@ -10,6 +10,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -235,6 +236,117 @@ def sheet(folder):
     (folder / "labels.json").write_text(json.dumps(s.at, indent=1))
 
 
+SIGNS = [  # name, words, ground, ink, width, height, size of the letters
+    ("hotel", "HOTEL FJELLHEIM", (92, 34, 34), (236, 214, 160), 1100, 130, 0.7),
+    ("hotel_tall", "HOTEL", (92, 34, 34), (236, 214, 160), 560, 150, 0.8),
+    ("grocer", "DAGMAR'S MARKET", (178, 52, 38), CREAM, 1000, 130, 0.7),
+    ("hardware", "BOLT & SPADE  HARDWARE", (36, 62, 92), (240, 196, 70), 1300, 130, 0.62),
+    ("police", "POLICE", (24, 44, 84), (240, 242, 244), 620, 150, 0.78),
+    ("bar", "ANCHOR BAR", (30, 38, 34), (226, 178, 84), 760, 130, 0.7),
+    ("laundry", "LAUNDRETTE", (222, 228, 230), (30, 90, 150), 760, 130, 0.66),
+    ("townhall", "HALVARD TOWN HALL", (168, 160, 142), (52, 48, 42), 1300, 110, 0.7),
+    ("kiosk", "NEWS  TOBACCO  SWEETS", (226, 190, 60), INK, 1000, 110, 0.62),
+    ("bus", "BUS", (40, 92, 160), (240, 242, 244), 240, 110, 0.72),
+    ("busname", "14  HALVARD  PLANT", INK, (238, 178, 60), 760, 100, 0.68),
+    ("phone", "TELEPHONE", (150, 32, 28), CREAM, 520, 90, 0.68),
+    ("danger", "DANGER  HIGH VOLTAGE", (238, 196, 60), INK, 760, 100, 0.6),
+    ("livery", "POLICE", (238, 238, 232), (24, 44, 84), 520, 110, 0.82),
+    ("tent", "FIELD POST 3", (92, 98, 74), (216, 214, 190), 620, 100, 0.68),
+]
+
+
+def signs(folder):
+    """The town's signs, on a sheet of their own."""
+    waiting = {}
+    s = SimpleNamespace(place=waiting.__setitem__)
+    cross = Image.new("RGB", (1200, 130), (232, 236, 230))
+    d = ImageDraw.Draw(cross)
+    d.rectangle([40, 50, 130, 80], fill=(30, 122, 70))
+    d.rectangle([70, 20, 100, 110], fill=(30, 122, 70))
+    text(d, (660, 66), "HALVARD PHARMACY", 88, (30, 100, 62), "InterDisplay-Bold")
+    s.place("pharmacy", cross)
+    for name, words, ground, ink, w, h, size in SIGNS:
+        im = Image.new("RGB", (w, h), ground)
+        d = ImageDraw.Draw(im)
+        if name in ("hotel", "bar", "phone"):
+            d.rectangle([7, 7, w - 8, h - 8], outline=ink, width=4)
+        text(d, (w / 2, h * 0.51), words, h * size, ink, "InterDisplay-Bold")
+        s.place(name, im)
+    for i, words in enumerate("ABCD"):
+        im = Image.new("RGB", (200, 200), (38, 60, 92))
+        d = ImageDraw.Draw(im)
+        text(d, (100, 78), words, 130, (238, 240, 236), "InterDisplay-Bold")
+        text(d, (100, 170), "ELM COURT", 28, (238, 240, 236), "Inter-Bold")
+        s.place(f"block{i}", im)
+    # Papers for the kiosk, notes for doors, a bus timetable and a street map.
+    for i, head in enumerate(["PLANT CLOSED", "ARMY AT BRIDGE", "WHERE ARE THEY?", "STAY HOME"]):
+        im = Image.new("RGB", (260, 340), (222, 216, 200))
+        d = ImageDraw.Draw(im)
+        text(d, (130, 26), ["HALVARD POST", "Morning Bell"][i % 2], 28, INK, "InterDisplay-Bold")
+        d.line([(10, 46), (250, 46)], fill=INK, width=2)
+        text(d, (130, 76), head, 236 / max(7, len(head)) * 1.5, INK)
+        d.rectangle([14, 100, 150, 210], fill=(120 + 14 * i, 118, 112))
+        for k in range(26):
+            x = 160 if k < 12 else 14 + (k % 2) * 120
+            y = 104 + k * 9 if k < 12 else 220 + (k // 2 - 6) * 14
+            d.rectangle([x, y, x + (86 if k < 12 else 108), y + 3], fill=(120, 116, 106))
+        s.place(f"paper{i}", im)
+    note = poster([(0.3, "CLOSED", 0.12, "Inter-ExtraBold"), (0.5, "BY ORDER OF THE", 0.05, "Inter-Bold"), (0.58, "HEALTH OFFICE", 0.06, "Inter-ExtraBold"), (0.75, "Do not break the seal", 0.045, "Inter-Medium")], (232, 226, 206), (150, 32, 26))
+    s.place("closed", note)
+    times = Image.new("RGB", (300, 420), (236, 236, 230))
+    d = ImageDraw.Draw(times)
+    d.rectangle([0, 0, 300, 60], fill=(40, 92, 160))
+    text(d, (150, 31), "TIMETABLE", 32, (240, 242, 244))
+    for i in range(14):
+        text(d, (40, 86 + i * 23), f"{6 + i:02d}", 17, INK, "Inter-Bold")
+        for k in range(4):
+            text(d, (100 + k * 48, 86 + i * 23), f"{(k * 15 + i * 7) % 60:02d}", 15, (70, 70, 70), "Inter-Medium")
+    s.place("times", times)
+    r = np.random.default_rng(77)
+    for i, (ground, words, ink) in enumerate([((186, 212, 220), "FLY SOUTH", (30, 70, 110)), ((206, 84, 48), "FJELL TEA", CREAM)]):
+        im = Image.new("RGB", (310, 600), ground)
+        d = ImageDraw.Draw(im)
+        for k in range(5):
+            x = r.uniform(0, 310)
+            d.polygon([(x - 160, 600), (x, r.uniform(240, 420)), (x + 170, 600)], fill=tuple(int(v * (0.62 + 0.06 * k)) for v in ground))
+        text(d, (155, 90), words, 54, ink, "InterDisplay-Bold")
+        s.place(f"advert{i}", im)
+    # Drum fronts and dials used on machines.
+    dial = Image.new("RGB", (240, 80), (206, 208, 206))
+    d = ImageDraw.Draw(dial)
+    for i in range(3):
+        d.ellipse([12 + i * 54, 18, 56 + i * 54, 62], fill=(70, 72, 74))
+        d.line([(34 + i * 54, 40), (34 + i * 54 + 14, 26)], fill=(230, 230, 226), width=4)
+    d.rectangle([178, 22, 230, 58], fill=(120, 40, 34))
+    s.place("dials", dial)
+    files = Image.new("RGB", (640, 150), (60, 58, 54))
+    d = ImageDraw.Draw(files)
+    x = 2
+    while x < 630:
+        w = int(r.integers(12, 30))
+        c = [(150, 60, 48), (70, 96, 120), (190, 176, 140), (84, 104, 78), (40, 42, 44), (206, 198, 176)][r.integers(6)]
+        top = int(r.integers(2, 26))
+        d.rectangle([x, top, x + w - 2, 150], fill=c)
+        d.rectangle([x + 3, top + 24, x + w - 5, top + 54], fill=(226, 222, 206))
+        x += w
+    s.place("files", files)
+    cloth = Image.new("RGB", (400, 260), (150, 60, 52))
+    d = ImageDraw.Draw(cloth)
+    for i in range(0, 400, 40):
+        d.rectangle([i, 0, i + 12, 260], fill=(196, 150, 96))
+    for i in range(0, 260, 40):
+        d.rectangle([0, i, 400, i + 6], fill=(70, 40, 44))
+    s.place("rug", cloth)
+    s = Sheet()
+    for name, picture in sorted(waiting.items(), key=lambda w: -w[1].size[1]):
+        w, h = picture.size
+        if w > 1010:  # two of the long ones go side by side
+            picture = picture.resize((1010, h * 1010 // w), Image.LANCZOS)
+        s.place(name, picture)
+    s.im.save(folder / "signs.png")
+    (folder / "signs.json").write_text(json.dumps(s.at, indent=1))
+
+
 def rgba(folder, name, rgb, alpha):
     out = np.dstack([np.broadcast_to(rgb, (*alpha.shape, 3)), alpha])
     folder.mkdir(parents=True, exist_ok=True)
@@ -427,5 +539,6 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     sheet(out)
+    signs(out)
     overlays(out / "overlays")
     leaves(out / "leaves")

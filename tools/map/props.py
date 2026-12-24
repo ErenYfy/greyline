@@ -1161,3 +1161,6 @@ if __name__ == "__main__":
     for id, p in PROPS.items():
         lo, hi = p.bounds()
         print(f"{id:22}{p.triangles():7} tris  {len(p.parts):2} parts  {np.round(hi - lo, 1)}")
+
+
+import props_town  # noqa: E402,F401  (adds its own)

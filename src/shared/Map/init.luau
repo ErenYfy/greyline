@@ -26,7 +26,7 @@ export type Area = {
 
 local Map = {}
 
-Map.areas = { GasStation } :: { Area }
+Map.areas = { GasStation, Town, Apartments } :: { Area }
 
 -- Laid out but not dressed: walls, rooms, cover and marks are final, models are
 -- still missing (Wanted.luau). The server doesn't build these. When an area is
@@ -34,8 +34,6 @@ Map.areas = { GasStation } :: { Area }
 Map.planned = {
 	Factory,
 	RailYard,
-	Town,
-	Apartments,
 	Docks,
 	Canal,
 	EastBridge,

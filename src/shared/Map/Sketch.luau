@@ -71,6 +71,15 @@ export type Sketch = {
 		turn: number?,
 		size: { number }?
 	) -> (),
+	door: (
+		self: Sketch,
+		prop: string,
+		x: number,
+		y: number,
+		z: number,
+		turn: number,
+		look: DoorLook?
+	) -> (),
 	light: (
 		self: Sketch,
 		x: number,
@@ -81,6 +90,12 @@ export type Sketch = {
 		colour: Colour,
 		cone: number?
 	) -> (),
+}
+
+export type DoorLook = {
+	key: string?, -- item id; without one it's never locked
+	ajar: number?, -- degrees it stands open at the start
+	swing: number?, -- 1 or -1: only opens that way; otherwise away from whoever opens it
 }
 
 export type Facing = "up" | "north" | "south" | "east" | "west"
@@ -260,12 +275,6 @@ end
 
 -- A door that opens (see Map/Doors). `turn` is where it stands shut, hinge at
 -- the point and leaf along +X.
-type DoorLook = {
-	key: string?, -- item id; without one it's never locked
-	ajar: number?, -- degrees it stands open at the start
-	swing: number?, -- 1 or -1: only opens that way; otherwise away from whoever opens it
-}
-
 function Sketch.door(self: any, prop: string, x: number, y: number, z: number, turn: number, look: DoorLook?)
 	local l: DoorLook = look or {}
 	Sketch.mark(

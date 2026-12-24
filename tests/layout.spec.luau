@@ -2,6 +2,9 @@
 -- Checks the areas that are laid out but not dressed yet, on every floor: can
 -- people and enemies get everywhere, is there always a second way out, is there
 -- cover, and does every system find its marks?
+-- One area only: AREA="Town centre" lune run tests/run layout
+local process = require("@lune/process")
+
 local harness = require("./harness")
 local Walk = require("./walk")
 local Ground = harness.shared("Map/Ground")
@@ -13,6 +16,32 @@ local Surfaces = harness.shared("Map/Surfaces")
 local Wanted = harness.shared("Map/Wanted")
 
 local PLAYER, ENEMY = 0.9, 1.6 -- half widths; enemies' is the pathfinder's
+
+-- The station is one floor and has its own checks (map.spec).
+local AREAS = table.clone(Map.planned)
+for _, area in Map.areas do
+	if area.zone ~= "Gas station" then
+		table.insert(AREAS, area)
+	end
+end
+
+if process.env.AREA then
+	for i = #AREAS, 1, -1 do
+		if AREAS[i].zone ~= process.env.AREA then
+			table.remove(AREAS, i)
+		end
+	end
+end
+
+local function locked(mark: any): boolean
+	return mark.tag == "DoorPoint" and mark.attributes.Key ~= nil
+end
+
+-- A door's mark is its hinge; this is the middle of the doorway.
+local function doorway(mark: any): { number }
+	local a = math.rad(mark.turn)
+	return { mark.at[1] + math.cos(a) * 2.2, mark.at[2], mark.at[3] - math.sin(a) * 2.2 }
+end
 
 local kept: { [any]: any } = {}
 local function known(area: any): any
@@ -79,7 +108,7 @@ end
 return {
 	["planned areas use surfaces that exist and models that are made or on the list"] = function()
 		local used = {}
-		each(Map.planned, function(_, about, wrong)
+		each(AREAS, function(_, about, wrong)
 			for _, piece in about.sketch.pieces do
 				if piece.kind == "box" and not Surfaces[piece.id] then
 					wrong(`no surface called {piece.id}`)
@@ -103,7 +132,7 @@ return {
 	end,
 
 	["players can reach every loot and quest spot from outside, and get back out"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(AREAS, function(area, about, wrong)
 			local g = grid(area, about, PLAYER)
 			local from = outside(area)
 			local inside, back = Walk.reach(g, from), Walk.reach(g, from, true)
@@ -112,18 +141,10 @@ return {
 			end
 			for _, mark in about.sketch.marks do
 				local y = mark.at[2]
+				local at = if locked(mark) then doorway(mark) else mark.at
 				local ok = if mark.tag == "LootPoint" or mark.tag == "QuestSpot"
 					then Walk.near(g, inside, mark.at[1], y, mark.at[3], 5, 0.6, 5)
-					elseif mark.tag == "LockedDoor" then Walk.near(
-						g,
-						inside,
-						mark.at[1],
-						y,
-						mark.at[3],
-						1,
-						1,
-						1
-					)
+					elseif locked(mark) then Walk.near(g, inside, at[1], y, at[3], 1, 1, 1)
 					else true
 				if not ok then
 					wrong(`can't reach {name(mark)}`)
@@ -133,10 +154,10 @@ return {
 	end,
 
 	["locked rooms hold loot that nobody gets without the key"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(AREAS, function(area, about, wrong)
 			local keys: { [string]: { any } } = {}
 			for _, mark in about.sketch.marks do
-				if mark.tag == "LockedDoor" then
+				if locked(mark) then
 					keys[mark.attributes.Key] = keys[mark.attributes.Key] or {}
 					table.insert(keys[mark.attributes.Key], mark)
 				end
@@ -145,7 +166,7 @@ return {
 			for key, doors in keys do
 				local shut = {}
 				for _, door in doors do
-					table.insert(shut, door.at)
+					table.insert(shut, doorway(door))
 				end
 				local seen = Walk.reach(g, outside(area), false, shut)
 				local kept = 0
@@ -165,7 +186,7 @@ return {
 	end,
 
 	["enemies can walk to every patrol point and have room to appear"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(AREAS, function(area, about, wrong)
 			local g = grid(area, about, ENEMY)
 			local from = outside(area)
 			local reached, back = Walk.reach(g, from), Walk.reach(g, from, true)
@@ -209,7 +230,7 @@ return {
 	end,
 
 	["every area can be entered from at least three sides"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(AREAS, function(area, about, wrong)
 			-- Enemies can walk between all patrol points, so one of them stands for all.
 			local goal = nil
 			for _, mark in about.sketch.marks do
@@ -236,7 +257,7 @@ return {
 	end,
 
 	["loot is of a known kind and lies on something"] = function()
-		each(Map.planned, function(_, about, wrong)
+		each(AREAS, function(_, about, wrong)
 			for _, mark in about.sketch.marks do
 				if mark.tag ~= "LootPoint" then
 					continue
@@ -260,7 +281,7 @@ return {
 	end,
 
 	["models don't stand in walls or in each other"] = function()
-		each(Map.planned, function(_, about, wrong)
+		each(AREAS, function(_, about, wrong)
 			local walls, things = {}, {}
 			for _, b in about.blocks do
 				table.insert(if Props[b.id] or Wanted[b.id] then things else walls, b)
@@ -311,7 +332,7 @@ return {
 	end,
 
 	["nobody has to cross a yard for more than 80 studs without cover"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(AREAS, function(area, about, wrong)
 			local g = grid(area, about, PLAYER)
 			local seen = Walk.reach(g, outside(area))
 			local cover = {}
@@ -353,7 +374,7 @@ return {
 				for _, mark in known(area).sketch.marks do
 					local id = if mark.tag == "QuestSpot"
 						then mark.attributes.Id
-						elseif mark.tag == "LockedDoor" then mark.attributes.Key
+						elseif locked(mark) then mark.attributes.Key
 						else nil
 					if id then
 						ids[id] = (ids[id] or 0) + 1
@@ -391,7 +412,7 @@ return {
 			assert(ids[id], `no door for {id}`)
 		end
 		-- People and pickups need level, empty ground.
-		for _, area in Map.planned do
+		for _, area in AREAS do
 			for _, extract in Plan.extracts do
 				local b = area.bounds
 				if extract.x > b.x0 and extract.x < b.x1 and extract.z > b.z0 and extract.z < b.z1 then
@@ -417,7 +438,7 @@ return {
 
 	["one foreman, in his own building, and nobody appears next to a player"] = function()
 		local bosses = 0
-		for _, area in Map.planned do
+		for _, area in AREAS do
 			for _, mark in known(area).sketch.marks do
 				if mark.tag == "EnemySpawn" then
 					if mark.attributes.Kind == "foreman" then
