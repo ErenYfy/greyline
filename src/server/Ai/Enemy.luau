@@ -126,6 +126,7 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Attachment0 = anchor
 	turn.Responsiveness = 28
 	turn.MaxTorque = 1e6
+	turn.CFrame = body.root.CFrame.Rotation
 	turn.Enabled = false
 	turn.Parent = body.root
 
