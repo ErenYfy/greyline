@@ -26,6 +26,7 @@ export type Options = {
 }
 
 export type Shell = {
+	s: Sketch.Sketch, -- what it writes into
 	outer: (self: Shell, storey: number, side: Side, holes: { Hole }?) -> (),
 	inner: (
 		self: Shell,

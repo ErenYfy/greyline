@@ -79,4 +79,5 @@ for stage, list in { finished = Map.areas, planned = Map.planned, between = Map.
 		end
 	end
 end
+fs.writeDir(folder)
 fs.writeFile(`{folder}/layout.json`, serde.encode("json", out))
