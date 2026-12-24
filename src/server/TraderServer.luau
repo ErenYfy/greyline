@@ -47,14 +47,7 @@ local actions: { [string]: Action } = {
 		then
 			return "count"
 		end
-		return Deals.buy(
-			mine,
-			trader :: string,
-			offer :: string,
-			count :: number,
-			os.time(),
-			Saves.newUid
-		)
+		return Deals.buy(mine, trader :: string, offer :: string, count :: number, os.time(), Saves.newUid)
 	end,
 	-- trader, list of item uids
 	sell = function(mine, args)

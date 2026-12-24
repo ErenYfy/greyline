@@ -13,6 +13,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local TraderScreen = require("./TraderScreen")
 
 local LobbyScreen = {}
 
@@ -52,6 +53,8 @@ function LobbyScreen.start()
 			return
 		elseif action.name == "stash" then
 			InventoryScreen.open()
+		elseif action.name == "traders" then
+			TraderScreen.open()
 		else
 			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end

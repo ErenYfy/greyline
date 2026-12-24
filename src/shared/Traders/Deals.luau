@@ -123,13 +123,7 @@ local function give(stash: Item, id: string, count: number, newUid: Inventory.Ne
 end
 
 -- Why this can't be bought now, not looking at space. Also used by the screen.
-function Deals.check(
-	stash: Item,
-	record: Record?,
-	offer: Traders.Offer,
-	count: number,
-	now: number
-): Problem?
+function Deals.check(stash: Item, record: Record?, offer: Traders.Offer, count: number, now: number): Problem?
 	if count ~= count or count % 1 ~= 0 or count < 1 or count > offer.most then
 		return "count"
 	elseif Traders.level(if record then record.rep else 0) < offer.level then

@@ -18,7 +18,11 @@ export type Element = {
 	colour: Style.Colour?,
 	align: ("left" | "right" | "middle")?,
 	bold: boolean?,
+	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
+	turned: boolean?, -- the picture stands on its side
+	pictureFade: number?,
 	action: Action?, -- what a click does
+	within: { top: number, bottom: number }?, -- clicks only count between these
 }
 
 export type Sheet = { Element }
@@ -93,7 +97,8 @@ end
 function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 	for i = #sheet, 1, -1 do
 		local e = sheet[i]
-		if e.action and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
+		local seen = e.within == nil or (y >= e.within.top and y < e.within.bottom)
+		if e.action and seen and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
 			return e.action, i
 		end
 	end

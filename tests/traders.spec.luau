@@ -182,7 +182,10 @@ return {
 		local before = count(mine.stash, "pliers")
 		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW, uid) == "space")
 		assert(count(mine.stash, "marks") == 400000 and count(mine.stash, "pliers") == before)
-		assert(mine.traders.ilse.rep == 0 and Deals.left(mine.traders.ilse, Traders.offer("ilse", "bandage"), NOW) > 0)
+		assert(
+			mine.traders.ilse.rep == 0
+				and Deals.left(mine.traders.ilse, Traders.offer("ilse", "bandage"), NOW) > 0
+		)
 	end,
 	["the last coin makes room for what it buys"] = function()
 		local mine = account({ new("marks", Traders.offer("ilse", "bandage").price) })
@@ -275,6 +278,57 @@ return {
 		local worth, why = Traders.worth(Traders.get("ilse"), bag)
 		assert(worth == nil and why == "filled")
 	end,
+	["the screen fits every window and shows the same deal the server makes"] = function()
+		local Layout = harness.shared("Traders/TraderLayout")
+		local Sheet = harness.shared("Menu/Sheet")
+		local coin = new("silver_coin")
+		local mine = account({ coin, new("marks", 9000), new("pliers") }, 300)
+		local function solve(w: number, h: number, more: any): (any, any)
+			local view: any = {
+				width = w,
+				height = h,
+				now = NOW,
+				stash = mine.stash,
+				records = mine.traders,
+				trader = "ilse",
+				count = 1,
+				table = {},
+				shelfScroll = 0,
+				stashScroll = 0,
+			}
+			for key, value in more do
+				view[key] = value
+			end
+			return Layout.solve(view)
+		end
+		local function has(sheet: any, action: string): any
+			for _, e in sheet do
+				if e.action and e.action.name == action then
+					return e
+				end
+			end
+			return nil
+		end
+		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1366, 768 }, { 2560, 1080 }, { 800, 600 } } do
+			for _, trader in Traders.list do
+				for _, offer in Traders.offers(trader.id) do
+					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
+					assert(areas.shelf.x >= 0 and areas.stash.x + areas.stash.w <= size[1])
+					local can = Deals.check(mine.stash, mine.traders[trader.id], offer, 1, NOW) == nil
+					assert((has(sheet, "buy") ~= nil) == can, `{trader.id} {offer.id}`)
+				end
+			end
+		end
+		local sheet = solve(1920, 1080, { trader = "broker", table = { coin.uid } })
+		assert(has(sheet, "sell"))
+		sheet = solve(1920, 1080, { trader = "ilse", table = { coin.uid } })
+		assert(has(sheet, "sell") == nil, "she doesn't want it")
+		-- Scrolled under the top bar, a tile can't be clicked there.
+		local tall = solve(1920, 1080, { trader = "ilse", shelfScroll = 40 })
+		local first = has(tall, "pick")
+		assert(first.y < 176 + 30 and Sheet.at(tall, first.x + 5, 170) == nil)
+		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
+	end,
 	["a deal in the lobby changes the save and the screen"] = function()
 		local world, inventory, saves, player = start()
 		inventory.lobby(player)
@@ -312,7 +366,8 @@ return {
 		local world, inventory, saves, player = start()
 		inventory.lobby(player)
 		local before = count(saves.data(player).stash, "marks")
-		local junk: { any } = { 0 / 0, -1, 0.5, "", "ilse", "bandage", {}, { 5 }, { a = "b" }, true, math.huge }
+		local junk: { any } =
+			{ 0 / 0, -1, 0.5, "", "ilse", "bandage", {}, { 5 }, { a = "b" }, true, math.huge }
 		for _, name in { "buy", "sell", "look", "nothing", 5, {} } :: { any } do
 			for _, a in junk do
 				for _, b in junk do

@@ -409,9 +409,7 @@ function Inventory.add(holder: Item, item: Item): Item?
 		for _, grid in holder.grids or {} do
 			for _, placed in grid do
 				local there = placed.item
-				local same = there.id == item.id
-					and there.found == item.found
-					and there.issued == item.issued
+				local same = there.id == item.id and there.found == item.found and there.issued == item.issued
 				local amount = math.min(Inventory.count(item), def.stack - Inventory.count(there))
 				if same and amount > 0 then
 					there.count = Inventory.count(there) + amount

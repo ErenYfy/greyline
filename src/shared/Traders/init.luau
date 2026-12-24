@@ -105,46 +105,52 @@ function Traders.offers(id: string): { Offer }
 	local trader = assert(byId[id], `no trader {id}`)
 	local list: { Offer } = {}
 	for _, def in Items.list do
-		local steps = trader.sells[Traders.kind(def)]
+		local steps: { number } = trader.sells[Traders.kind(def)] or {}
 		local level: number? = nil
-		for i, dearest in steps or {} do
+		for i, dearest in steps do
 			if level == nil and def.price > 0 and def.price <= dearest then
 				level = i
 			end
 		end
 		if level and def.id ~= "marks" then
 			local currency = if def.money then "marks" else trader.currency
-			table.insert(list, {
-				id = def.id,
-				trader = id,
-				level = level,
-				item = def.id,
-				count = 1,
-				price = price(def, currency),
-				currency = currency,
-				most = most(def),
-			} :: Offer)
+			table.insert(
+				list,
+				{
+					id = def.id,
+					trader = id,
+					level = level,
+					item = def.id,
+					count = 1,
+					price = price(def, currency),
+					currency = currency,
+					most = most(def),
+				} :: Offer
+			)
 		end
 	end
 	for _, swap in People.swaps do
 		if swap.trader == id then
-			table.insert(list, {
-				id = `swap_{swap.gives.id}`,
-				trader = id,
-				level = swap.level,
-				item = swap.gives.id,
-				count = swap.gives.count,
-				currency = trader.currency,
-				wants = swap.wants,
-				most = swap.most,
-			} :: Offer)
+			table.insert(
+				list,
+				{
+					id = `swap_{swap.gives.id}`,
+					trader = id,
+					level = swap.level,
+					item = swap.gives.id,
+					count = swap.gives.count,
+					currency = trader.currency,
+					wants = swap.wants,
+					most = swap.most,
+				} :: Offer
+			)
 		end
 	end
 	local place: { [Offer]: number } = {}
 	for i, offer in list do
 		place[offer] = i
 	end
-	table.sort(list, function(a, b)
+	table.sort(list, function(a: Offer, b: Offer): boolean
 		if a.level ~= b.level then
 			return a.level < b.level
 		elseif (a.wants == nil) ~= (b.wants == nil) then
@@ -212,7 +218,7 @@ export type No =
 -- Traders.pays turns a total into their own money.
 function Traders.worth(trader: Trader, item: Item): (number?, No?)
 	local def = Items.get(item.id)
-	if def == nil or def.id == "marks" or table.find(def.slots, "secure") then
+	if def == nil or def.id == "marks" or table.find(def.slots, "secure" :: Types.Slot) then
 		return nil, "unwanted"
 	end
 	local share = trader.buys[Traders.kind(def)] or trader.buys.any

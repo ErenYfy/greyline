@@ -2,13 +2,14 @@
 -- Draws sheets (Shared/Menu/Sheet) and keeps the instances between draws.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local SheetView = {}
 SheetView.__index = SheetView
 
-type Row = { label: TextLabel, stroke: UIStroke }
+type Row = { label: TextLabel, stroke: UIStroke, image: ImageLabel? }
 
 export type SheetView = {
 	draw: (self: SheetView, sheet: Sheet.Sheet, hover: number?) -> (),
@@ -44,6 +45,35 @@ local function newRow(parent: Instance, index: number): Row
 	return { label = label, stroke = stroke }
 end
 
+local function showPicture(row: Row, element: Sheet.Element)
+	local id = if element.picture then Pictures[element.picture] else nil
+	if id == nil then
+		if row.image then
+			row.image.Visible = false
+		end
+		return
+	end
+	local image = row.image
+	if image == nil then
+		image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.ScaleType = Enum.ScaleType.Fit
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.Parent = row.label
+		row.image = image
+	end
+	local shown = image :: ImageLabel
+	shown.Image = id
+	shown.ImageTransparency = element.pictureFade or 0
+	shown.Rotation = if element.turned then -90 else 0
+	shown.Size = if element.turned
+		then UDim2.fromOffset(element.h - 8, element.w - 8)
+		else UDim2.fromOffset(element.w - 8, element.h - 8)
+	shown.ZIndex = row.label.ZIndex
+	shown.Visible = true
+end
+
 -- `hover` is the element the mouse is on.
 function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 	for i, element in sheet do
@@ -69,6 +99,7 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 		label.TextColor3 = colour(element.colour or Style.text, 0)
 		label.TextXAlignment = ALIGN[element.align or "left"]
 		label.TextStrokeTransparency = if element.fill then 1 else 0.75
+		showPicture(row, element)
 		label.Visible = true
 	end
 	for i = #sheet + 1, #self.rows do
