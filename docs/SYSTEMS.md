@@ -16,10 +16,21 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy) | Items |
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
 | Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit` and `.damage`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy`. Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
-| AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness)`, spawn points | `Health.damage`, a gun |
+| AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
+| Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
 | Menus | `client/Menus` | inventory screen, trader screen, gunsmith screen | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |
 | Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
+
+## What enemies read from the map
+
+Parts with these CollectionService tags, invisible and without collision. Without them a raid has no enemies.
+
+- `EnemySpawn`: a group can appear here, with about 10 studs free around it. Attributes `Zone` (name), `Danger` (0 to 1: better shots and gear, 0.3 if left out), `Kind` (`foreman` for the boss, else drifters).
+- `EnemyPatrol`: a place worth walking to, with the same `Zone`. Order doesn't matter.
+- `PlayerSpawn`: the first enemies stay away from here.
+
+Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 ## Rules
 

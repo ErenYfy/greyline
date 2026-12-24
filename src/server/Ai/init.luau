@@ -1,0 +1,181 @@
+--!strict
+-- The enemies of a raid. Runs every living one, passes on noises, and leaves
+-- their belongings on the body when they die.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Director = require("@self/Director")
+local Enemy = require("@self/Enemy")
+local Eyes = require("@self/Eyes")
+local GunServer = require("./GunServer")
+local Health = require("./Health")
+local InventoryServer = require("./InventoryServer")
+local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
+
+local Ai = {}
+
+local THINK = 0.2 -- seconds between thoughts near players
+local THINK_FAR = 1
+local FAR = 480 -- studs from every player: nobody can see it closely
+local RAYS = 220 -- per frame, for all of them together
+local STEPS = 0.5
+local BULLET = 1500 -- studs a passing shot is followed
+local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
+
+local folder: Folder
+local alive: { Enemy.Enemy } = {}
+local byModel: { [Model]: Enemy.Enemy } = {}
+
+local function prey(): { Enemy.Prey }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local model = player.Character
+		if model and Health.alive(model) then
+			local head = model:FindFirstChild("Head") :: BasePart?
+			local chest = model:FindFirstChild("UpperTorso") :: BasePart?
+			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if head and chest and root then
+				table.insert(list, { model = model, head = head, chest = chest, root = root })
+			end
+		end
+	end
+	return list
+end
+
+-- A noise at `position` that carries `loudness` studs in the open. `by` is the
+-- character that made it, if any. Senses.LOUDNESS has the usual values.
+function Ai.hear(position: Vector3, loudness: number, by: Model?)
+	local maker = by and byModel[by]
+	for _, e in alive do
+		if e == maker or (maker and maker.squad == e.squad) then
+			continue
+		end
+		local ear = e.head.Position
+		local distance = (ear - position).Magnitude
+		if distance >= loudness * e.kind.eyes.ears then
+			continue
+		end
+		local walls = if Eyes.clear(position + Vector3.new(0, 2, 0), ear) then 0 else 1
+		local strength = Senses.heard(e.kind.eyes, loudness, distance, walls)
+		if strength > 0 then
+			local angle = Enemy.random() * 2 * math.pi
+			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
+			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
+			local who = if maker then nil else by
+			Mind.hear(e.mind, Enemy.world(e), who, guess, strength, e.root.Position)
+		end
+	end
+end
+
+local function onShot(by: Model, _: any, origin: Vector3, direction: Vector3)
+	Ai.hear(origin, Senses.LOUDNESS.shot, by)
+	if byModel[by] then
+		return
+	end
+	local stop = Eyes.stop(origin, origin + direction * BULLET)
+	local reach = if stop then (stop - origin).Magnitude else BULLET
+	for _, e in alive do
+		local miss = Senses.passing(origin, direction, reach, e.head.Position)
+		if miss and miss < CRACK then
+			Mind.nearMiss(e.mind, Enemy.world(e), by, origin, e.root.Position)
+		end
+	end
+end
+
+local function onDeath(model: Model)
+	local e = byModel[model]
+	if e == nil then
+		return
+	end
+	byModel[model] = nil
+	table.remove(alive, table.find(alive, e))
+	Enemy.finish(e)
+	model:SetAttribute("Root", e.person.uid)
+	model:AddTag("Body")
+	InventoryServer.open(e.person, function()
+		return if e.root.Parent then e.root.Position else nil
+	end)
+end
+
+local function footsteps(list: { Enemy.Prey })
+	for _, p in list do
+		local speed = (p.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+		local loudness = Senses.steps(speed, p.model:GetAttribute("Crouched") == true)
+		if loudness then
+			Ai.hear(p.root.Position, loudness, p.model)
+		end
+	end
+end
+
+local function nearest(e: Enemy.Enemy, list: { Enemy.Prey }): number
+	local best = math.huge
+	for _, p in list do
+		best = math.min(best, (p.root.Position - e.root.Position).Magnitude)
+	end
+	return best
+end
+
+-- Those who waited longest think first, until this frame has done enough.
+local function thinkAll(list: { Enemy.Prey }, now: number)
+	local due = {}
+	for _, e in alive do
+		if now >= e.thinkAt then
+			table.insert(due, e)
+		end
+	end
+	table.sort(due, function(a: Enemy.Enemy, b: Enemy.Enemy): boolean
+		return a.thinkAt < b.thinkAt
+	end)
+	for _, e in due do
+		if Eyes.rays >= RAYS then
+			return
+		end
+		e.far = nearest(e, list) > FAR
+		e.thinkAt = now + (if e.far then THINK_FAR else THINK)
+		Enemy.think(e, list, now)
+	end
+end
+
+function Ai.start()
+	folder = Instance.new("Folder")
+	folder.Name = "Enemies"
+	folder.Parent = workspace
+	Eyes.ignore(folder)
+	GunServer.onShot(onShot)
+	Health.onHurt(function(model, by)
+		local e = byModel[model]
+		if e then
+			-- A friend's stray bullet doesn't make them an enemy.
+			Enemy.hurt(e, if by and byModel[by] == nil then by else nil, os.clock())
+		end
+	end)
+	Health.onDeath(onDeath)
+
+	task.spawn(function()
+		while true do
+			for _, e in Director.step(os.clock(), prey(), alive, folder) do
+				table.insert(alive, e)
+				byModel[e.model] = e
+			end
+			task.wait(1)
+		end
+	end)
+	local stepAt = 0
+	RunService.Heartbeat:Connect(function(dt)
+		local now = os.clock()
+		Eyes.rays = 0
+		local list = prey()
+		if now >= stepAt then
+			stepAt = now + STEPS
+			footsteps(list)
+		end
+		thinkAll(list, now)
+		for _, e in alive do
+			Enemy.step(e, alive, dt, now)
+		end
+	end)
+end
+
+return Ai

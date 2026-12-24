@@ -42,6 +42,9 @@ function Server.new(): any
 		local stop = world.now + seconds
 		while world.now < stop - 1e-9 do
 			world.now += 1 / 60
+			if world.physics then
+				world.physics(1 / 60)
+			end
 			heartbeat.fire(1 / 60)
 			local due = {}
 			for i = #world.tasks, 1, -1 do
@@ -83,6 +86,9 @@ function Server.new(): any
 	end
 
 	local playersService: any = { PlayerAdded = signal(), PlayerRemoving = signal() }
+	function playersService.CreateHumanoidModelFromDescriptionAsync()
+		return instances.character(nil, nil)
+	end
 	function playersService.GetPlayers()
 		return table.clone(world.players)
 	end
@@ -122,6 +128,52 @@ function Server.new(): any
 				thing:Destroy()
 			end,
 		},
+		CollectionService = {
+			GetTagged = function(_, tag: string)
+				local found = {}
+				for _, thing in world.workspace:GetDescendants() do
+					if thing:HasTag(tag) then
+						table.insert(found, thing)
+					end
+				end
+				return found
+			end,
+		},
+		Lighting = { ClockTime = 12 },
+		-- Straight there, unless the spec knows the way.
+		PathfindingService = {
+			CreatePath = function()
+				local path: any = { Status = roblox.Enum.PathStatus.NoPath }
+				local points = {}
+				function path.ComputeAsync(_, from: any, to: any)
+					points = {}
+					local way = if world.path then world.path(from, to) else { to }
+					for _, point in way or {} do
+						table.insert(
+							points,
+							{ Position = point, Action = roblox.Enum.PathWaypointAction.Walk }
+						)
+					end
+					table.insert(points, 1, { Position = from, Action = roblox.Enum.PathWaypointAction.Walk })
+					path.Status = if way then roblox.Enum.PathStatus.Success else path.Status
+				end
+				function path.GetWaypoints()
+					return points
+				end
+				return path
+			end,
+		},
+		TweenService = {
+			Create = function(_, thing: any, _: any, goal: { [string]: any })
+				return {
+					Play = function()
+						for key, value in goal do
+							thing[key] = value
+						end
+					end,
+				}
+			end,
+		},
 		RunService = {
 			Heartbeat = heartbeat,
 			IsStudio = function()
@@ -134,6 +186,9 @@ function Server.new(): any
 	local function path(at: string): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
+				if name == "FindFirstChild" then
+					return function() end -- no models here
+				end
 				return path(`{at}/{name}`)
 			end,
 		})
@@ -144,8 +199,11 @@ function Server.new(): any
 	local loaded: { [string]: any } = {}
 	local load: (string) -> any
 	local space = instances.new("Workspace")
-	space.Raycast = function(_, from: any, move: any)
-		return world.wall and world.wall(from, move)
+	space.Raycast = function(_, from: any, move: any, params: any)
+		return world.wall and world.wall(from, move, params)
+	end
+	space.GetPartBoundsInBox = function(_, at: any, size: any)
+		return if world.room then world.room(at, size) else {}
 	end
 	world.workspace = space
 	local shared: { [string]: any } = {
@@ -173,28 +231,45 @@ function Server.new(): any
 		Enum = roblox.Enum,
 		RaycastParams = {
 			new = function()
+				return {
+					AddToFilter = function(self: any, thing: any)
+						self.FilterDescendantsInstances = table.clone(self.FilterDescendantsInstances)
+						table.insert(self.FilterDescendantsInstances, thing)
+					end,
+				}
+			end,
+		},
+		OverlapParams = {
+			new = function()
 				return {}
 			end,
 		},
+		TweenInfo = { new = function() end },
 		Random = {
 			new = function()
 				return {
-					NextNumber = function()
-						return world.roll or 0.5
+					NextNumber = function(_, low: number?, high: number?)
+						local share = if world.dice then world.dice() else world.roll or 0.5
+						return (low or 0) + share * ((high or 1) - (low or 0))
 					end,
 				}
 			end,
 		},
 	}
-	-- `own` is the folder of the module that requires, for "@self/x".
+	-- `own` is the module that requires, for "@self/x"; "./x" is next to it.
 	local function requireFrom(own: string): (any) -> any
+		local folder = string.match(own, "^(.*/)[^/]+$") or ""
 		return function(what: any)
 			if type(what) == "string" then
 				local inside = string.match(what, "^@self/(.+)$")
 				if inside and own == "" then
 					return assert(world.stubs[inside], `no stand-in for {inside}`)
 				end
-				return load(if inside then `{own}/{inside}` else string.match(what, "^%./(.+)$") :: string)
+				if inside then
+					return load(`{own}/{inside}`)
+				end
+				local above = string.match(what, "^%.%./(.+)$")
+				return load(above or folder .. string.match(what, "^%./(.+)$") :: string)
 			elseif string.match(what.path, "^/Common/") then
 				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then

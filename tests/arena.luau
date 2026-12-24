@@ -1,0 +1,461 @@
+--!strict
+-- A small made-up world for the enemies: boxes for walls, people who walk, see,
+-- hear, shoot and bleed. It runs the game's own Ai code, so whole fights can be
+-- checked in a second without Roblox.
+local harness = require("./harness")
+local Cover = harness.shared("Ai/Cover")
+local GunState = harness.shared("Guns/GunState")
+local Gunner = harness.shared("Ai/Gunner")
+local Guns = harness.shared("Guns")
+local Kinds = harness.shared("Ai/Kinds")
+local Memory = harness.shared("Ai/Memory")
+local Mind = harness.shared("Ai/Mind")
+local Routes = harness.shared("Ai/Routes")
+local Senses = harness.shared("Ai/Senses")
+local Squad = harness.shared("Ai/Squad")
+local Vector3 = harness.Vector3
+
+local arena = {}
+
+local THINK = 0.2
+local TICK = 1 / 20
+local CELL = 3
+local SPEED = { walk = 7, jog = 12, run = 16 }
+local EYE = Vector3.new(0, 4.6, 0)
+local CHEST = Vector3.new(0, 3.2, 0)
+
+type Box = { x0: number, x1: number, z0: number, z1: number, height: number }
+
+function arena.random(seed: number): () -> number
+	local value = seed * 7919 % 2147483647 + 1
+	return function()
+		value = value * 48271 % 2147483647
+		return value / 2147483647
+	end
+end
+
+function arena.new(boxes: { Box }, seed: number, size: number?)
+	local self = {
+		boxes = boxes,
+		half = (size or 300) / 2,
+		people = {} :: { any },
+		now = 0,
+		random = arena.random(seed),
+		log = {} :: { string },
+		blocked = {} :: { [number]: boolean },
+	}
+	return setmetatable(self, { __index = arena }) :: any
+end
+
+-- Straight line against every box.
+function arena.clear(self: any, from: any, to: any): boolean
+	local fx, fy, fz = from.X, from.Y, from.Z
+	local dx, dy, dz = to.X - fx, to.Y - fy, to.Z - fz
+	for _, box in self.boxes do
+		local t0, t1 = 0, 1
+		local open = true
+		for _, axis in { { fx, dx, box.x0, box.x1 }, { fz, dz, box.z0, box.z1 }, { fy, dy, 0, box.height } } do
+			local o, d, low, high = axis[1], axis[2], axis[3], axis[4]
+			if math.abs(d) < 1e-9 then
+				if o < low or o > high then
+					open = false
+					break
+				end
+			else
+				local a, b = (low - o) / d, (high - o) / d
+				if a > b then
+					a, b = b, a
+				end
+				t0, t1 = math.max(t0, a), math.min(t1, b)
+				if t0 > t1 then
+					open = false
+					break
+				end
+			end
+		end
+		if open then
+			return false
+		end
+	end
+	return true
+end
+
+function arena.free(self: any, x: number, z: number): boolean
+	if math.abs(x) > self.half or math.abs(z) > self.half then
+		return false
+	end
+	for _, box in self.boxes do
+		if x > box.x0 - 1.2 and x < box.x1 + 1.2 and z > box.z0 - 1.2 and z < box.z1 + 1.2 then
+			return false
+		end
+	end
+	return true
+end
+
+local function key(cx: number, cz: number): number
+	return (cx + 500) * 1000 + cz + 500
+end
+
+function arena.freeCell(self: any, cx: number, cz: number): boolean
+	local k = key(cx, cz)
+	local known = self.blocked[k]
+	if known == nil then
+		known = not arena.free(self, cx * CELL, cz * CELL)
+		self.blocked[k] = known
+	end
+	return not known
+end
+
+-- Breadth first over a grid: good enough to walk around walls.
+function arena.path(self: any, from: any, to: any): { any }?
+	local sx, sz = math.round(from.X / CELL), math.round(from.Z / CELL)
+	local gx, gz = math.round(to.X / CELL), math.round(to.Z / CELL)
+	local queue, came = { { sx, sz } }, { [key(sx, sz)] = false :: any }
+	local head = 1
+	while queue[head] do
+		local x, z = queue[head][1], queue[head][2]
+		if x == gx and z == gz then
+			local path = { to }
+			local at: any = came[key(x, z)]
+			while at do
+				table.insert(path, 1, Vector3.new(at[1] * CELL, 0, at[2] * CELL))
+				at = came[key(at[1], at[2])]
+			end
+			table.remove(path, 1)
+			return path
+		end
+		head += 1
+		for _, step in
+			{ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+		do
+			local nx, nz = x + step[1], z + step[2]
+			local k = key(nx, nz)
+			local corner = step[1] ~= 0 and step[2] ~= 0
+			if
+				came[k] == nil
+				and (arena.freeCell(self, nx, nz) or (nx == gx and nz == gz))
+				and (
+					not corner
+					or (arena.freeCell(self, x + step[1], z) and arena.freeCell(self, x, z + step[2]))
+				)
+			then
+				came[k] = { x, z }
+				table.insert(queue, { nx, nz })
+			end
+		end
+	end
+	return nil
+end
+
+function arena.squad(_self: any)
+	return Squad.new()
+end
+
+-- side: people on different sides are enemies. `brain` false makes a dummy.
+function arena.add(self: any, spec: any): any
+	local kind = Kinds.get(spec.kind or "drifter")
+	local person: any = {
+		name = spec.name or `p{#self.people + 1}`,
+		side = spec.side,
+		position = spec.at,
+		velocity = Vector3.zero,
+		look = (spec.look or Vector3.new(0, 0, -1)).Unit,
+		health = 1,
+		alive = true,
+		crouched = spec.crouched or false,
+		kind = kind,
+		skill = Kinds.skills[spec.skill or "regular"],
+		gun = Guns.get("ar556_sentry"),
+		heals = kind.heals,
+		healTill = nil,
+		steps = {},
+		shots = 0,
+		hits = 0,
+		walk = spec.walk,
+		states = {},
+		thinkAt = self.random() * THINK,
+	}
+	person.state = GunState.new(person.gun, 4)
+	person.state.mode = 3
+	if spec.brain ~= false then
+		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new())
+		person.gunner = Gunner.new(person.look, self.random() * 1000)
+		person.route = Routes.new(spec.patrol or {})
+	end
+	table.insert(self.people, person)
+	return person
+end
+
+local function eyeOf(p: any): any
+	return p.position + (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+end
+
+local function chestOf(p: any): any
+	return p.position + (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+end
+
+function arena.world(self: any, p: any): any
+	return {
+		now = self.now,
+		random = self.random,
+		clear = function(a, b)
+			return arena.clear(self, a, b)
+		end,
+		ground = function(near)
+			local at = Vector3.new(near.X, 0, near.Z)
+			return if arena.free(self, at.X, at.Z) then at else nil
+		end,
+		patrol = function()
+			return Routes.next(p.route, p.position, self.random)
+		end,
+	}
+end
+
+function arena.noise(self: any, by: any, at: any, loudness: number)
+	for _, p in self.people do
+		if p.alive and p.mind and p.side ~= by.side then
+			local distance = (p.position - at).Magnitude
+			local walls = if arena.clear(self, at + CHEST, eyeOf(p)) then 0 else 1
+			local strength = Senses.heard(p.kind.eyes, loudness, distance, walls)
+			if strength > 0 then
+				local doubt = Senses.doubt(strength, distance)
+				local angle = self.random() * 6.28
+				local guess = at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * doubt * self.random()
+				Mind.hear(p.mind, arena.world(self, p), by, guess, strength, p.position)
+			end
+		end
+	end
+end
+
+local function die(self: any, p: any, by: any)
+	p.alive = false
+	table.insert(self.log, `{math.round(self.now * 10) / 10}s {by.name} dropped {p.name}`)
+	if p.mind then
+		Mind.leave(p.mind)
+	end
+end
+
+-- One bullet, against bodies seen as upright boxes. 0.42 of health per hit.
+local function bullet(self: any, p: any, origin: any, direction: any)
+	p.shots += 1
+	local nearest, best = nil, math.huge
+	for _, other in self.people do
+		if other ~= p and other.alive then
+			local flat = (other.position - origin) * Vector3.new(1, 0, 1)
+			local level = direction * Vector3.new(1, 0, 1)
+			local along = flat:Dot(level.Unit) / level.Magnitude
+			if along > 0 and along < best then
+				local at = origin + direction * along
+				local off = ((at - other.position) * Vector3.new(1, 0, 1)).Magnitude
+				local top = if other.crouched then 3.6 else 5.2
+				if off < 0.95 and at.Y > 0 and at.Y < top and arena.clear(self, origin, at) then
+					nearest, best = other, along
+				end
+			end
+		end
+	end
+	arena.noise(self, p, p.position, Senses.LOUDNESS.shot)
+	if nearest then
+		if nearest.side == p.side then
+			self.friendly = (self.friendly or 0) + 1
+		end
+		p.hits += 1
+		nearest.health -= 0.3
+		if nearest.mind and nearest.side ~= p.side then
+			Mind.hurt(nearest.mind, arena.world(self, nearest), p, p.position, nearest.position)
+			Gunner.flinch(nearest.gunner, nearest.skill)
+		end
+		if nearest.health <= 0 then
+			die(self, nearest, p)
+		end
+	end
+end
+
+local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
+	if goal == nil then
+		p.steps, p.goal, p.velocity = {}, nil, Vector3.zero
+		return
+	end
+	if p.goal == nil or (p.goal - goal).Magnitude > 2 then
+		p.goal = goal
+		local path = arena.path(self, p.position, goal)
+		p.stuck = path == nil
+		p.steps = path or {}
+	end
+	local left = speed * dt
+	local before = p.position
+	while left > 0 and p.steps[1] do
+		local offset = (p.steps[1] - p.position) * Vector3.new(1, 0, 1)
+		if offset.Magnitude <= left then
+			p.position += offset
+			left -= offset.Magnitude
+			table.remove(p.steps, 1)
+		else
+			p.position += offset.Unit * left
+			left = 0
+		end
+	end
+	p.velocity = (p.position - before) / dt
+end
+
+local function sense(self: any, p: any, dt: number)
+	for _, other in self.people do
+		if other.side == p.side then
+			continue
+		end
+		if not other.alive then
+			Memory.forget(p.mind.memory, other)
+			continue
+		end
+		local eye = eyeOf(p)
+		local rate = 0
+		if arena.clear(self, eye, eyeOf(other)) or arena.clear(self, eye, chestOf(other)) then
+			rate = Senses.notice(p.kind.eyes, eye, p.look, {
+				position = chestOf(other),
+				speed = other.velocity.Magnitude,
+				crouched = other.crouched,
+				light = 1,
+			}) * Mind.sharpness(p.mind, self.now)
+		end
+		if rate > 0 then
+			if Memory.see(p.mind.memory, other, other.position, other.velocity, rate, dt, self.now) then
+				p.noticed = p.noticed or self.now
+			end
+		else
+			Memory.unseen(p.mind.memory, other, dt, self.now)
+		end
+	end
+end
+
+local function friends(self: any, p: any): { any }
+	local list = {}
+	for _, other in self.people do
+		if other ~= p and other.alive and other.side == p.side then
+			table.insert(list, other.position)
+		end
+	end
+	return list
+end
+
+function arena.step(self: any)
+	local dt = TICK
+	self.now += dt
+	for _, p in self.people do
+		if not p.alive then
+			continue
+		end
+		GunState.finishReload(p.state, self.now)
+		if p.healTill and self.now >= p.healTill then
+			p.healTill = nil
+			p.heals -= 1
+			p.health = math.min(1, p.health + 0.5)
+		end
+		if p.mind == nil then
+			if p.walk then
+				p.walk(self, p, dt)
+			end
+			continue
+		end
+		if self.now >= p.thinkAt then
+			p.thinkAt = self.now + THINK
+			sense(self, p, THINK)
+			p.order = Mind.think(p.mind, arena.world(self, p), {
+				position = p.position,
+				look = p.look,
+				health = p.health,
+				bleeding = false,
+				heals = p.heals,
+				rounds = GunState.rounds(p.state),
+				magSize = p.gun.magSize,
+				spares = GunState.canReload(p.state),
+				reloading = p.state.reload ~= nil,
+				healing = p.healTill ~= nil,
+				stuck = p.stuck == true,
+			})
+			p.states[p.order.state] = (p.states[p.order.state] or 0) + THINK
+			if p.lastState ~= p.order.state then
+				p.lastState = p.order.state
+				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} {p.order.state}`)
+			end
+		end
+		local order = p.order
+		if order == nil then
+			continue
+		end
+		p.crouched = order.crouch and order.move == nil
+		if order.heal and p.healTill == nil and p.heals > 0 then
+			p.healTill = self.now + 3
+		end
+		if order.reload then
+			GunState.startReload(p.gun, p.state, self.now)
+		end
+		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace], dt)
+
+		local eye = eyeOf(p)
+		local look = if order.look
+			then order.look - eye
+			elseif p.velocity.Magnitude > 0.5 then p.velocity
+			else p.look
+		local target = nil
+		if order.target and (order.target.visible or order.blind) then
+			local c = order.target
+			local who = c.who
+			local at = if c.visible then who.position else c.position
+			target = {
+				who = who,
+				point = at + (if c.visible then chestOf(who) - who.position else CHEST),
+				head = at + (if c.visible then eyeOf(who) - who.position else EYE),
+				velocity = c.velocity,
+				visible = c.visible,
+			}
+		end
+		local pull = Gunner.step(p.gunner, p.skill, {
+			eye = eye,
+			look = look,
+			target = target,
+			speed = p.velocity.Magnitude,
+			shake = 0,
+			bulletSpeed = p.gun.muzzleSpeed,
+		}, dt, self.random)
+		p.look = p.gunner.direction
+		local reach = if target then (target.point - eye).Magnitude else 0
+		if pull and Gunner.inTheWay(friends(self, p), eye, p.gunner.direction, reach + 120) then
+			pull = false
+		end
+		if pull and target and p.healTill == nil then
+			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
+				bullet(self, p, eye, p.gunner.direction)
+				Gunner.fired(p.gunner, p.skill, reach, self.random)
+			end
+		end
+	end
+	-- Footsteps, twice a second.
+	if self.now % 0.5 < dt then
+		for _, p in self.people do
+			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched) else nil
+			if loud then
+				arena.noise(self, p, p.position, loud)
+			end
+		end
+	end
+end
+
+function arena.run(self: any, seconds: number, stop: (() -> boolean)?)
+	local till = self.now + seconds
+	while self.now < till and not (stop and stop()) do
+		arena.step(self)
+	end
+end
+
+function arena.left(self: any, side: string): number
+	local count = 0
+	for _, p in self.people do
+		if p.alive and p.side == side then
+			count += 1
+		end
+	end
+	return count
+end
+
+arena.Cover = Cover
+return arena
