@@ -86,7 +86,7 @@ hud("hud-treating", {
 })
 hud("hud-died", {
 	death = { reason = "Shot in the head, VK-47 Bastion", shown = 1 },
-	result = { outcome = "died", time = 812, players = 1, enemies = 3, found = 0, backAt = 15 },
+	result = { outcome = "died", time = 812, players = 1, enemies = 3, found = 0, backAt = 15, mates = 2 },
 	gained = 640,
 })
 hud("hud-waiting", { phase = "waiting" })
@@ -122,6 +122,7 @@ hud("hud-out", {
 		enemies = 5,
 		found = 184300,
 		backAt = 12,
+		mates = 0,
 	},
 	gained = 2130,
 })
@@ -236,6 +237,20 @@ record.last = {
 }
 local me = { width = width, height = height, name = "Operator", progress = progress, marks = 61500 }
 save("player", PlayerLayout.solve(me), "#000")
+for tab, view in { awards = me, boards = me } do
+	local shown: any = table.clone(view)
+	shown.tab = tab
+	shown.boards = { level = {}, outs = {}, players = {} }
+	for i = 1, 15 do
+		local row = { name = if i == 6 then "Operator" else `Soldier_{i * 37}`, value = 0, me = i == 6 }
+		for id, start in { level = 912000, outs = 1240, players = 865 } do
+			local one = table.clone(row)
+			one.value = start // (1 + i * 0.12)
+			table.insert(shown.boards[id], one)
+		end
+	end
+	save(`player-{tab}`, PlayerLayout.solve(shown), "#000")
+end
 save("uniform", UniformLayout.solve("uniform_combat_multi", width, height, 61500), "#000")
 
 Inventory.walk(person, function(item: any)

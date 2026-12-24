@@ -1,6 +1,8 @@
 --!strict
 -- The player page of the lobby: how the raids went, what you are good at, your
 -- records and the last raids.
+local Awards = require("./Awards")
+local Boards = require("./Boards")
 local Levels = require("./Levels")
 local Page = require("../Menu/Page")
 local Quests = require("./Quests")
@@ -18,7 +20,11 @@ export type View = {
 	marks: number?,
 	notes: { [string]: string }?,
 	news: { string }?,
+	tab: Tab?,
+	boards: { [string]: { Boards.Row } }?, -- nil until the server answered
 }
+
+export type Tab = "raids" | "awards" | "boards"
 
 type Column = { x: number, y: number, w: number, bottom: number, s: number }
 
@@ -189,20 +195,112 @@ local function last(sheet: Sheet.Sheet, record: Record.State, at: Column)
 	end
 end
 
+PlayerLayout.tabs = {
+	{ id = "raids", name = "RAIDS" },
+	{ id = "awards", name = "AWARDS" },
+	{ id = "boards", name = "BOARDS" },
+} :: { { id: Tab, name: string } }
+
+local ACROSS = 3
+
+local function awards(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
+	local s = at.s
+	local got = 0
+	for _, award in Awards.list do
+		local _, done = Awards.at(award, progress)
+		got += if done then 1 else 0
+	end
+	local top = Widgets.heading(sheet, at.x, at.y, at.w, s, "AWARDS", `{got} of {#Awards.list}`) + 10 * s
+	local gap = 14 * s
+	local rows = math.ceil(#Awards.list / ACROSS)
+	local w = (at.w - gap * (ACROSS - 1)) / ACROSS
+	local h = math.min(92 * s, (at.bottom - top) / rows - gap)
+	for i, award in Awards.list do
+		local x = at.x + (i - 1) % ACROSS * (w + gap)
+		local y = top + (i - 1) // ACROSS * (h + gap)
+		local now, done = Awards.at(award, progress)
+		Widgets.panel(sheet, x, y, w, h, s)
+		local left, inner = x + 18 * s, w - 36 * s
+		Sheet.text(sheet, left, y + h * 0.1, inner, award.name, {
+			size = 17 * s,
+			bold = true,
+			colour = if done then Style.accentHigh else Style.text,
+		})
+		local count = if done then "Done" else `{Sheet.number(now)} / {Sheet.number(award.goal)}`
+		Sheet.text(sheet, left, y + h * 0.1, inner, count, {
+			size = 15 * s,
+			bold = done,
+			colour = if done then Style.accentHigh else Style.dim,
+			align = "right",
+		})
+		Sheet.text(sheet, left, y + h * 0.44, inner, award.words, { size = 14 * s, colour = Style.dim })
+		local thick = math.max(2, 3 * s)
+		Sheet.box(sheet, left, y + h - 12 * s, inner, thick, Style.line, 0.3)
+		Sheet.box(sheet, left, y + h - 12 * s, inner * now / award.goal, thick, Style.accent)
+	end
+end
+
+local function board(sheet: Sheet.Sheet, one: Boards.Board, rows: { Boards.Row }?, mine: number, at: Column)
+	local s = at.s
+	local y = Widgets.heading(sheet, at.x, at.y, at.w, s, one.name, one.words)
+	local h = math.min(38 * s, (at.bottom - y - 50 * s) / Boards.ROWS)
+	if rows == nil or #rows == 0 then
+		local words = if rows then "Nobody is on this board yet" else "Loading"
+		Sheet.text(sheet, at.x, y + 8 * s, at.w, words, { size = 16 * s, colour = Style.dim })
+	end
+	for i, row in rows or {} do
+		if i > Boards.ROWS then
+			break
+		end
+		local colour = if row.me then Style.accentHigh else Style.text
+		Sheet.text(sheet, at.x, y + h * 0.2, 44 * s, tostring(i), { size = 16 * s, colour = Style.dim })
+		Sheet.text(sheet, at.x + 44 * s, y + h * 0.2, at.w * 0.6, row.name, {
+			size = 16 * s,
+			bold = row.me,
+			colour = colour,
+		})
+		Sheet.text(sheet, at.x, y + h * 0.2, at.w, Sheet.number(row.value), {
+			size = 16 * s,
+			bold = true,
+			colour = if row.me then Style.accentHigh else Style.count,
+			align = "right",
+		})
+		Sheet.box(sheet, at.x, y + h - 1, at.w, 1, Style.line, 0.5)
+		y += h
+	end
+	line(sheet, at, at.bottom - 40 * s, 38 * s, "You", Sheet.number(mine))
+end
+
 function PlayerLayout.solve(view: View): Sheet.Sheet
 	local sheet, area = Page.start(view.width, view.height)
 	local s = area.s
 	local progress = view.progress
 	if progress then
 		local all: Column = { x = area.x, y = area.y, w = area.w, bottom = area.bottom, s = s }
+		local chips, on = {}, 1
+		for i, tab in PlayerLayout.tabs do
+			table.insert(chips, { text = tab.name, action = { name = "playerTab", arg = tab.id } })
+			on = if tab.id == view.tab then i else on
+		end
 		local y = top(sheet, view, progress, all)
+		y = Page.chips(sheet, area, area.x, y - 14 * s, math.min(area.w, 480 * s), #chips, chips, on) + 14 * s
 		local w = (area.w - GAP * s * 2) / 3
 		local function column(i: number): Column
 			return { x = area.x + (i - 1) * (w + GAP * s), y = y, w = w, bottom = area.bottom, s = s }
 		end
-		skills(sheet, progress.skills, column(1))
-		records(sheet, progress.record, column(2))
-		last(sheet, progress.record, column(3))
+		local tab = view.tab or "raids"
+		if tab == "awards" then
+			awards(sheet, progress, { x = area.x, y = y, w = area.w, bottom = area.bottom, s = s })
+		elseif tab == "boards" then
+			for i, one in Boards.list do
+				local rows = if view.boards then view.boards[one.id] or {} else nil
+				board(sheet, one, rows, one.value(progress), column(i))
+			end
+		else
+			skills(sheet, progress.skills, column(1))
+			records(sheet, progress.record, column(2))
+			last(sheet, progress.record, column(3))
+		end
 	else
 		Sheet.text(sheet, area.x, area.y, area.w, "Loading", { size = 16 * s, colour = Style.dim })
 	end

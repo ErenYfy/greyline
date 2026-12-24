@@ -1,0 +1,161 @@
+--!strict
+-- Awards for what somebody has done over time. Nothing extra is saved: each one
+-- is read off the record, the level and the quests, so a new one also counts
+-- what happened before it existed.
+local Quests = require("./Quests")
+local Record = require("./Record")
+local Skills = require("./Skills")
+
+export type Award = {
+	id: string,
+	name: string,
+	words: string, -- what has to be done
+	goal: number,
+	now: (progress: Quests.Progress) -> number,
+}
+
+local Awards = {}
+
+local function count(
+	id: string,
+	name: string,
+	words: string,
+	goal: number,
+	now: (Record.State) -> number
+): Award
+	return {
+		id = id,
+		name = name,
+		words = words,
+		goal = goal,
+		now = function(progress)
+			return now(progress.record)
+		end,
+	}
+end
+
+local function level(goal: number, name: string): Award
+	return {
+		id = `level_{goal}`,
+		name = name,
+		words = `Reach level {goal}`,
+		goal = goal,
+		now = Quests.level,
+	}
+end
+
+local function quests(goal: number, name: string): Award
+	return {
+		id = `quests_{goal}`,
+		name = name,
+		words = `Finish {goal} quests`,
+		goal = goal,
+		now = function(progress)
+			local done = 0
+			for _, quest in Quests.list do
+				done += if Quests.done(progress, quest.id) then 1 else 0
+			end
+			return done
+		end,
+	}
+end
+
+local function outs(record: Record.State): number
+	return record.outs
+end
+local function enemies(record: Record.State): number
+	return (Record.killed(record))
+end
+local function players(record: Record.State): number
+	local _, killed = Record.killed(record)
+	return killed
+end
+local function bosses(record: Record.State): number
+	local met = 0
+	for _, who in Record.BOSSES do
+		met += if (record.kills[who] or 0) > 0 then 1 else 0
+	end
+	return met
+end
+
+Awards.list = {
+	count("out_1", "Still here", "Get out of a raid alive", 1, outs),
+	count("out_25", "Knows the way", "Get out of 25 raids alive", 25, outs),
+	count("out_200", "Part of the town", "Get out of 200 raids alive", 200, outs),
+	count("streak_5", "Careful steps", "Survive 5 raids in a row", 5, function(record)
+		return record.bestStreak
+	end),
+	count("streak_15", "Can't be caught", "Survive 15 raids in a row", 15, function(record)
+		return record.bestStreak
+	end),
+	count("found_250", "Good haul", "Bring 250,000 Marks worth out of one raid", 250000, function(record)
+		return record.bestFound
+	end),
+	count(
+		"found_1000",
+		"Two hands weren't enough",
+		"Bring 1,000,000 Marks worth out of one raid",
+		1e6,
+		function(record)
+			return record.bestFound
+		end
+	),
+	count("hours_20", "Long shift", "Spend 20 hours in raids", 20, function(record)
+		return record.seconds // 3600
+	end),
+	count("enemies_50", "Clearing up", "Kill 50 enemies", 50, enemies),
+	count("enemies_500", "Quiet streets", "Kill 500 enemies", 500, enemies),
+	count("players_10", "Not alone out here", "Kill 10 players", 10, players),
+	count("players_100", "Feared", "Kill 100 players", 100, players),
+	count("heads_50", "Steady hand", "Kill 50 with a shot to the head", 50, function(record)
+		return record.heads
+	end),
+	count("far_150", "Long look", "Kill from 150 metres away", 150, function(record)
+		return record.farthest
+	end),
+	count("far_300", "Across the valley", "Kill from 300 metres away", 300, function(record)
+		return record.farthest
+	end),
+	count("raid_10", "Busy evening", "Kill 10 in one raid", 10, function(record)
+		return record.bestKills
+	end),
+	count("boss_1", "Against the big ones", "Kill a boss", 1, bosses),
+	count("boss_all", "Nobody left to fear", "Kill every boss once", #Record.BOSSES, bosses),
+	count("runs_10", "One of them", "Finish 10 drifter runs", 10, function(record)
+		return record.runs
+	end),
+	level(15, "Finding your feet"),
+	level(40, "Old hand"),
+	quests(20, "Somebody to rely on"),
+	quests(60, "The whole story"),
+	{
+		id = "skill_25",
+		name = "Practice",
+		words = "Get any skill to level 25",
+		goal = 25,
+		now = function(progress)
+			local best = 0
+			for _, def in Skills.list do
+				best = math.max(best, Skills.level(progress.skills, def.id))
+			end
+			return best
+		end,
+	},
+} :: { Award }
+
+-- How far, never over the goal, and whether it's there.
+function Awards.at(award: Award, progress: Quests.Progress): (number, boolean)
+	local now = award.now(progress)
+	return math.min(now, award.goal), now >= award.goal
+end
+
+function Awards.reached(progress: Quests.Progress): { [string]: boolean }
+	local got = {}
+	for _, award in Awards.list do
+		local _, done = Awards.at(award, progress)
+		got[award.id] = done or nil
+	end
+	return got
+end
+
+return Awards

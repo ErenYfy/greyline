@@ -2,6 +2,7 @@
 -- Turns what the player does with the mouse into one request to the server,
 -- and says beforehand whether it will work.
 local Gunsmith = require("../Gunsmith")
+local Grenades = require("../Grenades")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("./InventoryLayout")
 local Items = require("../Items")
@@ -137,6 +138,16 @@ end
 
 export type Choice = { label: string, ask: Ask }
 
+-- Nothing goes off in the lobby.
+local function atHome(roots: { [string]: Item }): boolean
+	for _, root in roots do
+		if string.sub(root.id, 1, 6) == "@stash" then
+			return true
+		end
+	end
+	return false
+end
+
 -- The right-click menu.
 function InventoryMoves.choices(
 	roots: { [string]: Item },
@@ -231,6 +242,10 @@ function InventoryMoves.choices(
 				add(`Split ({half})`, "move", { from, item.uid, from, spot, half })
 			end
 		end
+	end
+	local grenade = def.grenade and Grenades.get(def.grenade)
+	if from == mine and grenade and grenade.frag and not atHome(roots) then
+		add("Set as tripwire", "tripwire", { item.uid }) -- also by the screen
 	end
 	add("Details", "details", { from, item.uid }) -- by the screen as well
 	if from == mine then

@@ -220,12 +220,13 @@ local function onThrow(player: Player, direction: unknown, toss: unknown)
 	end)
 end
 
--- Something else that goes off like a fragmentation grenade, a mine for example.
-function Grenades.burst(position: Vector3, frag: Kinds.Frag, name: string)
+-- Something else that goes off like a fragmentation grenade: a mine, or one on a
+-- wire that somebody put there.
+function Grenades.burst(position: Vector3, frag: Kinds.Frag, name: string, by: Model?)
 	Net.event("GrenadeBang"):FireAllClients(0, "grenade_frag", position)
-	Health.blast(position, frag, nil, name)
+	Health.blast(position, frag, by, name)
 	for _, listener in listeners do
-		task.spawn(listener, "frag", position, nil)
+		task.spawn(listener, "frag", position, by)
 	end
 end
 

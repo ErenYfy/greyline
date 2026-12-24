@@ -1,6 +1,8 @@
 --!strict
 -- Headsets, looking at the magazine, crouching part of the way and a step aside.
 local harness = require("./harness")
+local Vector3 = harness.Vector3
+local Rest = harness.shared("Guns/Rest")
 local Check = harness.shared("Guns/Check")
 local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
@@ -10,6 +12,33 @@ local Movement = harness.shared("Movement")
 local WorldSounds = harness.shared("WorldSounds")
 
 return {
+	["the gun rests on a sill by itself, on the ground only with a bipod"] = function()
+		local eye, ahead = Vector3.new(0, 4, 0), Vector3.new(0, 0, -1)
+		-- A flat top at this height, from 1 to 1.5 studs ahead.
+		local function top(height: number): any
+			return function(from: any, move: any)
+				if
+					move.Y < 0
+					and from.Z < -1
+					and from.Z > -1.5
+					and from.Y >= height
+					and from.Y + move.Y <= height
+				then
+					return Vector3.new(from.X, height, from.Z)
+				end
+				local at = from + move
+				return if at.Z < -1 and at.Y < height then at else nil
+			end
+		end
+		assert(Rest.find(top(3.3), eye, ahead, 0, false) > 0.4)
+		assert(Rest.find(top(3.3), eye, ahead, 6, false) == 0, "while walking")
+		assert(Rest.find(top(5), eye, ahead, 0, false) == 0, "a wall as high as the face")
+		assert(Rest.find(top(2.5), eye, ahead, 0, false) == 0, "too low")
+		assert(Rest.find(top(2.5), eye, ahead, 0, true) > Rest.find(top(3.3), eye, ahead, 0, false))
+		assert(Rest.find(top(3.3), eye, Vector3.new(0, -0.9, -0.43), 0, false) == 0)
+		assert(Rest.kick(0) == 1 and Rest.shake(1, 0) == 1 and Rest.shake(1.8, 0) == 1.8)
+		assert(Rest.kick(0.75) < 0.3 and Rest.shake(1.8, 0.75) < 1.15 and Rest.shake(1, 0.75) > 0.85)
+	end,
 	["a headset brings steps closer and leaves shots alone"] = function()
 		local person = { uid = "me", id = "@person", parts = {} } :: any
 		assert(Hearing.of(person) == 1 and Hearing.of(nil) == 1)

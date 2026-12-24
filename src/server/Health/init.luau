@@ -237,6 +237,15 @@ local function worn(patient: Patient): { Armor.Piece }
 	return pieces
 end
 
+-- Everybody who can still walk about, players and enemies.
+function Health.living(): { Model }
+	local list = {}
+	for character in patients do
+		table.insert(list, character)
+	end
+	return list
+end
+
 function Health.alive(character: Model): boolean
 	return patients[character] ~= nil
 end

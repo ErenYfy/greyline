@@ -26,6 +26,7 @@ function Hud.start()
 	UserInputService.MouseIconEnabled = false
 	Own.hideRoblox()
 	local lastGun: string?, lastMode, changedAt = nil, 0, -10
+	local rested, restedAt = false, -10
 	RunService.Heartbeat:Connect(function()
 		shown = nil
 		local gun, state = GunController.current()
@@ -36,6 +37,9 @@ function Hud.start()
 		if gun.id ~= lastGun or state.mode ~= lastMode then
 			lastGun, lastMode, changedAt = gun.id, state.mode, os.clock()
 		end
+		if GunController.rested() ~= rested then
+			rested, restedAt = not rested, os.clock()
+		end
 		local fire = MODE_TEXT[GunState.fireMode(gun, state)]
 		if GunController.knows() then
 			local spares = if gun.inside then `{state.loose} rounds` else Check.spares(#state.spares)
@@ -43,6 +47,8 @@ function Hud.start()
 				main = Check.magazine(state.mag, gun.magSize),
 				note = `{Check.chamber(state.chambered)}  ·  {spares}  ·  {fire}`,
 			}
+		elseif rested and os.clock() - restedAt < MODE_SHOWN then
+			shown = { main = "", note = "Gun rested" }
 		elseif os.clock() - changedAt < MODE_SHOWN then
 			shown = { main = "", note = fire }
 		end

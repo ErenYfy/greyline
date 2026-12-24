@@ -33,8 +33,10 @@ export type View = {
 		enemies: number,
 		found: number,
 		backAt: number,
+		mates: number, -- of the squad, still in the raid
 		standing: number?, -- after a drifter run
 	}?,
+	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do
 	news: { string },
 	-- A quest wants something left here.
@@ -314,17 +316,35 @@ local function ended(sheet: Sheet.Sheet, view: View, s: number)
 	end
 	local left = math.max(0, math.ceil(result.backAt - view.now))
 	local foot = Widgets.foot(sheet, view.width, view.height, s, {})
-	Widgets.prompt(sheet, view.width / 2, foot + 16 * s, s, `[F]  Back to the lobby ({left})`, nil, true)
+	local back = `[F]  Back to the lobby ({left})`
+	if result.mates > 0 then
+		Widgets.prompt(sheet, view.width / 2, foot - 40 * s, s, "[R]  Watch your squad", nil, true)
+	end
+	Widgets.prompt(sheet, view.width / 2, foot + 16 * s, s, back, nil, true)
 	if result.standing == nil then
 		QuestLayout.level(sheet, 40 * s, foot + 9 * s, 300 * s, s, view.xp)
 	end
+end
+
+-- Only a line at the foot, the rest is what the mate sees.
+local function watching(sheet: Sheet.Sheet, view: View, s: number)
+	local y = view.height - 90 * s
+	Sheet.text(sheet, 0, y - 34 * s, view.width, view.watching :: string, {
+		size = 20 * s,
+		bold = true,
+		align = "middle",
+	})
+	Widgets.prompt(sheet, view.width * 0.5 - 150 * s, y, s, "[R]  Next squad mate", nil, true)
+	Widgets.prompt(sheet, view.width * 0.5 + 150 * s, y, s, "[F]  Back to the lobby", nil, true)
 end
 
 function HudLayout.solve(view: View): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	-- Small windows keep letters that can be read.
 	local s = math.max(0.6, math.min(view.width / 1920, view.height / 1080))
-	if view.result then
+	if view.watching then
+		watching(sheet, view, s)
+	elseif view.result then
 		ended(sheet, view, s)
 	elseif view.death then
 		title(sheet, view, s, "died", view.death.reason, view.death.shown)
