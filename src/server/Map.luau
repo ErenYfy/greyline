@@ -262,6 +262,7 @@ function Map.start()
 	for _, area in Layout.areas do
 		build(area.zone, area.build())
 	end
+	build("Roads", Layout.roads.build())
 	build("Edges", Layout.edges())
 	folder.Parent = workspace
 	local names = {}

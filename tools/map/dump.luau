@@ -9,6 +9,7 @@ local serde = require("@lune/serde")
 local harness = require("../../tests/harness")
 local Ground = harness.shared("Map/Ground")
 local Map = harness.shared("Map")
+local Props = harness.shared("Map/Props")
 local Scatter = harness.shared("Map/Scatter")
 local Surfaces = harness.shared("Map/Surfaces")
 
