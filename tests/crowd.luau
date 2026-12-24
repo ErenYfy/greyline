@@ -57,7 +57,7 @@ local REMOTES = {
 	"RaidLeave",
 	"QuestPlace",
 }
-local ACTIONS = { "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold" }
+local ACTIONS = { "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit" }
 
 local function walls(): { any }
 	local list = {}
@@ -431,8 +431,42 @@ local function shuffle(self: any, player: any, person: any)
 		if #mags > 0 and #ammo > 0 then
 			ask("load", from.uid, pick(self, mags).uid, pick(self, ammo).uid, 1 + self.random() * 30)
 		end
-	elseif roll < 0.94 then
+	elseif roll < 0.9 then
 		ask("unload", item.uid)
+	elseif roll < 0.96 then
+		-- A part on a gun, or off it.
+		local parts, guns = {}, {}
+		for _, inner in everything(from) do
+			local def = Items.get(inner.id)
+			if def and def.part then
+				table.insert(parts, inner)
+			end
+		end
+		for _, inner in everything(to) do
+			local def = Items.get(inner.id)
+			if def and def.partSlots and #def.partSlots > 0 and (def.part or def.gun) then
+				table.insert(guns, inner)
+			end
+		end
+		local gun = pick(self, guns)
+		if gun then
+			local slot = pick(self, Items.get(gun.id).partSlots)
+			local fitting = {}
+			for _, part in parts do
+				if table.find(Items.get(part.id).slots, slot) then
+					table.insert(fitting, part)
+				end
+			end
+			local part = pick(self, if #fitting > 0 then fitting else parts)
+			ask(
+				"fit",
+				from.uid,
+				if part and self.random() < 0.7 then part.uid else nil,
+				to.uid,
+				gun.uid,
+				slot
+			)
+		end
 	else
 		ask("hold", pick(self, SLOTS))
 	end

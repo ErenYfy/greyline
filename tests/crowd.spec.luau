@@ -109,7 +109,12 @@ return {
 				ask = { "move", a.root.uid, a.item.uid, b.root.uid, target, part }
 			elseif roll < 0.77 then
 				ask = { "merge", a.root.uid, a.item.uid, b.root.uid, b.item.uid }
-			elseif roll < 0.84 then
+			elseif roll < 0.8 then
+				local slots = (Items.get(b.item.id) or {}).partSlots or { "muzzle" }
+				local slot = slots[1 + math.floor(random() * #slots)] or "muzzle"
+				local part = if random() < 0.6 then a.item.uid else nil
+				ask = { "fit", a.root.uid, part, b.root.uid, b.item.uid, slot }
+			elseif roll < 0.86 then
 				ask = { "load", a.root.uid, a.item.uid, b.item.uid, 30 }
 			elseif roll < 0.92 then
 				ask = { "unload", a.item.uid }
