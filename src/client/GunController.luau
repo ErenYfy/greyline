@@ -12,6 +12,7 @@ local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Check = require(ReplicatedStorage.Shared.Guns.Check)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Effects = require("./Effects")
+local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
@@ -47,6 +48,7 @@ local TRACER_EVERY = 4
 local CHECK_TURN = 0.3 -- seconds to hold the gun up
 
 type Held = {
+	lamps: { GunLamps.Lamp },
 	gun: Guns.Gun,
 	whole: boolean, -- has every part it needs to fire
 	look: string, -- the parts it was drawn with
@@ -132,6 +134,16 @@ local function racked(gun: Guns.Gun): number
 	return (Reloads[gun.reload].jam.charge :: { number })[2]
 end
 
+-- What the lamps on the gun need: the gun this frame, seen from the camera. Nil
+-- when it's out of sight.
+function GunController.view(): { gun: Guns.Gun, frame: CFrame, lamps: { GunLamps.Lamp }, aimed: boolean }?
+	local h = held
+	if h == nil or stowed > 0.5 then
+		return nil
+	end
+	return { gun = h.gun, frame = gunFrame, lamps = h.lamps, aimed = aim > 0.9 }
+end
+
 -- The item in the hands, with its parts.
 local function heldItem(): Items.Item?
 	local person = InventoryClient.person()
@@ -169,6 +181,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		look = if item then Gunsmith.look(item) else id,
 		state = state,
 		model = model,
+		lamps = if item then GunLamps.of(item, gun) else {},
 		arms = arms,
 		ports = CFrame.new(gun.rig.points.Port),
 	}

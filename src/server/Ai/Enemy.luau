@@ -192,6 +192,9 @@ function Enemy.world(e: Enemy): Mind.World
 	}
 end
 
+-- A gun light gives you away in the dark, a laser a little.
+local LIT: { [any]: number } = { light = 0.9, both = 0.9, laser = 0.35 }
+
 local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
@@ -206,7 +209,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				position = p.chest.Position,
 				speed = p.root.AssemblyLinearVelocity.Magnitude,
 				crouched = p.model:GetAttribute("Crouched") == true,
-				light = light,
+				light = math.max(light, LIT[p.model:GetAttribute("Lamps")] or 0),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)

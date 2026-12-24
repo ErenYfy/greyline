@@ -120,6 +120,30 @@ return {
 		assert(kept.parts.secure == box and body.parts.secure == nil and body.parts.primary == rifle)
 		assert(kept.uid ~= body.uid)
 	end,
+	["special slots take quest tools and surgery kits, and come home too"] = function()
+		local Items = harness.shared("Items")
+		local person = soldier({ 30 })
+		local kit = Inventory.new("surgery_kit", uid())
+		local place = Inventory.quickSpot(person, kit)
+		assert(place.slot == "special1" and Inventory.put(person, kit, place) == nil)
+		local bandage = Inventory.new("bandage", uid())
+		assert(
+			Inventory.put(person, bandage, { holder = person.uid, slot = "special2" }) ~= nil,
+			"not a tool"
+		)
+		local radio = Inventory.new("field_radio", uid())
+		assert(Inventory.put(person, radio, { holder = person.uid, slot = "holster" }) ~= nil)
+		assert(Inventory.put(person, radio, { holder = person.uid, slot = "special3" }) == nil)
+		for _, loose in Inventory.repair(person) do
+			assert(loose ~= kit and loose ~= radio, "loading a save leaves them there")
+		end
+		local kept, body = Inventory.death(person, uid)
+		assert(kept.parts.special1 == kit and kept.parts.special3 == radio)
+		assert(not Inventory.contains(body, kit.uid) and not Inventory.contains(body, radio.uid))
+		for _, def in Items.list do
+			assert(not def.special or #def.slots == 0 and def.stack == 1, def.id)
+		end
+	end,
 	["a copy shares nothing with the original"] = function()
 		local person, rifle = soldier({ 30 })
 		local copy = Inventory.copy(person)

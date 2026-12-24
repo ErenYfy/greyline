@@ -166,6 +166,7 @@ local list: { Types.Def } = {
 		price = 26000,
 		stack = 1,
 		slots = {},
+		special = true,
 		medical = { time = 18, uses = 1, fixes = { "destroyed" } },
 	},
 	{
@@ -177,6 +178,7 @@ local list: { Types.Def } = {
 		price = 48000,
 		stack = 1,
 		slots = {},
+		special = true,
 		medical = { time = 14, uses = 3, fixes = { "destroyed", "fracture" } },
 	},
 }

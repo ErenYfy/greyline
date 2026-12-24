@@ -7,6 +7,7 @@
 -- gear is made up for the picture where the game doesn't have it yet.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local draw = require("./sheet")
 local harness = require("../../tests/harness")
 local Items = harness.shared("Items")
 
@@ -104,11 +105,6 @@ for id, rep in { quartermaster = 412, ilse = 236, tinker = 64, broker = 815 } do
 end
 records.quartermaster.bought.grenade_flash = 5
 
-local function css(c: any, fade: number?): string
-	return `rgba({c[1]},{c[2]},{c[3]},{1 - (fade or 0)})`
-end
-local ALIGN = { left = "left", right = "right", middle = "center" }
-
 local function save(name: string, more: any)
 	local view: any = {
 		width = width,
@@ -125,40 +121,7 @@ local function save(name: string, more: any)
 	for key, value in more do
 		view[key] = value
 	end
-	local out = {}
-	for _, e in (Layout.solve(view)) do
-		local style =
-			`left:{e.x}px;top:{e.y}px;width:{e.w}px;height:{e.h}px;line-height:{e.h}px;text-align:{ALIGN[e.align or "left"]};`
-		if e.fill then
-			style ..= `background:{css(e.fill, e.fade)};`
-		end
-		if e.line then
-			style ..= `box-shadow:0 0 0 1px {css(e.line)};`
-		end
-		if e.text then
-			style ..= `color:{css(e.colour)};font-size:{e.size * 0.88}px;font-weight:{if e.bold
-				then 700
-				else 500};`
-		end
-		local image = ""
-		if e.picture and icons and fs.isFile(`{icons}/{e.picture}.png`) then
-			local w, h = e.w - 8, e.h - 8
-			if e.turned then
-				w, h = h, w
-			end
-			image =
-				`<img src="file://{icons}/{e.picture}.png" style="position:absolute;object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.fade or 0)};{if e.turned
-					then "transform:rotate(-90deg)"
-					else ""}">`
-		end
-		table.insert(out, `<p style="{style}">{image}{e.text or ""}</p>`)
-	end
-	fs.writeFile(
-		`{folder}/{name}.html`,
-		`<!doctype html><meta charset=utf-8><style>body\{margin:0;height:{height}px;overflow:hidden;background:#000}p\{position:absolute;margin:0;font-family:Montserrat,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>{table.concat(
-			out
-		)}`
-	)
+	fs.writeFile(`{folder}/{name}.html`, draw((Layout.solve(view)), width, height, "#000", icons))
 end
 
 save("traders-buy", { trader = "quartermaster", pick = "ar556_sentry" })
