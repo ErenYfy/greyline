@@ -12,6 +12,7 @@ local MAGAZINE = "mag_ar556_30"
 local AMMO = "ammo_556_fmj"
 local SPARE_MAGAZINES = 4
 local AMMO_STACKS = 2
+local WORN = { "rig_grimwald_t56", "vest_soft", "daypack" }
 local MEDICAL = { "bandage", "tourniquet", "medkit_pocket" }
 
 local function magazine(newUid: Inventory.NewUid): Item
@@ -33,6 +34,9 @@ function Kit.give(person: Item, stash: Item, newUid: Inventory.NewUid): { Item }
 	local rifle = Inventory.new(Kit.GUN, newUid())
 	rifle.parts = { magazine = magazine(newUid) }
 	local items: { Item } = { rifle }
+	for _, id in WORN do
+		table.insert(items, Inventory.new(id, newUid()))
+	end
 	for _ = 1, SPARE_MAGAZINES do
 		table.insert(items, magazine(newUid))
 	end
