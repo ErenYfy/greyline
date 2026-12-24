@@ -26,6 +26,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Sfx = require("./Sfx")
+local Speed = require(ReplicatedStorage.Shared.Speed)
 local Using = require(ReplicatedStorage.Shared.Health.Using)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
@@ -33,7 +34,7 @@ local Acts = {}
 
 local FAR = 450 -- studs; beyond this a body stands the way the server put it
 local AGAIN = 0.5 -- seconds between looks for bodies that weren't complete
-local COARSE = 160 -- beyond this it only moves in every second frame
+local WIDER = math.rad(12) -- a body can stick into the picture from beside it
 local HEARD = 60
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
@@ -394,7 +395,7 @@ local function add(character: Model): boolean
 		turns = {},
 		motion = BodyMotion.new(),
 		last = root.CFrame,
-		waited = 0,
+		waited = math.random() * 0.08, -- not all in the same frame
 		still = true,
 		held = nil,
 		verb = nil,
@@ -471,18 +472,26 @@ function Acts.start()
 		if camera == nil then
 			return
 		end
-		local now, eye = os.clock(), camera.CFrame.Position
+		local now, eye, look = os.clock(), camera.CFrame.Position, camera.CFrame.LookVector
+		local screen = camera.ViewportSize
+		-- From the middle of the picture to its corner.
+		local corner = math.atan(
+			math.tan(math.rad(camera.FieldOfView / 2)) * math.sqrt(1 + (screen.X / math.max(screen.Y, 1)) ^ 2)
+		)
+		local edge = math.cos(math.min(corner + WIDER, math.pi))
 		for character, a in actors do
 			if character == Players.LocalPlayer.Character then
 				forget(character) -- it was tagged before it was theirs
 				continue
 			end
-			local away = (a.root.Position - eye).Magnitude
+			local way = a.root.Position - eye
+			local away = way.Magnitude
+			local pace = Speed.pace(away, camera.FieldOfView, way:Dot(look) > away * edge)
 			a.waited += dt
 			if away > FAR then
 				leave(a)
 				a.waited = 0
-			elseif away < COARSE or a.waited > dt * 1.5 then
+			elseif a.waited >= pace then
 				step(a, now, a.waited)
 				a.waited = 0
 			else

@@ -22,6 +22,11 @@ type Row = {
 	image: ImageLabel?,
 	gradient: UIGradient?,
 	label: TextLabel?,
+	-- What it shows now, so that only what changed is set again: most screens
+	-- are drawn every frame and hardly ever change.
+	shown: Sheet.Element?, -- nil while it's hidden
+	lighter: number,
+	text: string?,
 }
 
 export type SheetView = {
@@ -120,6 +125,14 @@ local function apart(text: string, size: number): string
 	return table.concat(letters, `<font size="{math.max(1, math.floor(size * 0.5))}"> </font>`)
 end
 
+local function place(row: Row, element: Sheet.Element)
+	row.box.Position = UDim2.fromOffset(element.x, element.y)
+	if row.label then
+		local inset = element.inset or 0
+		row.label.Position = UDim2.fromOffset(element.x + inset, element.y + inset / 2)
+	end
+end
+
 local function write(row: Row, element: Sheet.Element, parent: Instance)
 	local label = row.label
 	if element.text == nil or element.text == "" then
@@ -140,10 +153,9 @@ local function write(row: Row, element: Sheet.Element, parent: Instance)
 	assert(label, "no label")
 	local size = math.floor((element.size or 14) * Style.fontScale + 0.5)
 	local inset = element.inset or 0
-	label.Position = UDim2.fromOffset(element.x + inset, element.y + inset / 2)
 	label.Size = UDim2.fromOffset(element.w - inset * 2, element.h - inset)
 	label.RichText = element.spaced == true
-	local text = Input.show(element.text)
+	local text = row.text :: string
 	label.Text = if element.spaced then apart(text, size) else text
 	label.TextSize = size
 	label.FontFace = if element.bold then BOLD else NORMAL
@@ -170,7 +182,7 @@ local function newRow(parent: Instance, index: number): Row
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = box
 	box.Parent = parent
-	return { box = box, stroke = stroke }
+	return { box = box, stroke = stroke, lighter = 0 }
 end
 
 -- `hover` is the element the mouse is on.
@@ -181,19 +193,36 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 			row = newRow(self.parent, i)
 			self.rows[i] = row
 		end
-		row.box.Position = UDim2.fromOffset(element.x, element.y)
-		row.box.Size = UDim2.fromOffset(element.w, element.h)
-		row.box.Rotation = element.turn or 0
-		row.box.Visible = true
-		paint(row, element, if hover == i then 14 else 0)
-		extras(row, element)
-		write(row, element, self.parent)
+		local lighter = if hover == i then 14 else 0
+		-- The keys in it can change while the element stays the same.
+		local text = if element.text then Input.show(element.text) else nil
+		local change = if row.shown == nil
+				or row.lighter ~= lighter
+				or row.text ~= text
+			then "all"
+			else Sheet.change(row.shown, element)
+		if change == "none" then
+			continue
+		end
+		row.shown, row.lighter, row.text = table.clone(element), lighter, text
+		if change == "all" then
+			row.box.Size = UDim2.fromOffset(element.w, element.h)
+			row.box.Rotation = element.turn or 0
+			row.box.Visible = true
+			paint(row, element, lighter)
+			extras(row, element)
+			write(row, element, self.parent)
+		end
+		place(row, element)
 	end
 	for i = #sheet + 1, #self.rows do
 		local row: Row = self.rows[i]
-		row.box.Visible = false
-		if row.label then
-			row.label.Visible = false
+		if row.shown then
+			row.shown = nil
+			row.box.Visible = false
+			if row.label then
+				row.label.Visible = false
+			end
 		end
 	end
 	if hover then

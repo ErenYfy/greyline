@@ -36,6 +36,34 @@ export type Sheet = { Element }
 
 local Sheet = {}
 
+local function same(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3] -- colours
+end
+
+-- What clicks need, nobody sees.
+local UNSEEN = { action = true, cover = true, within = true }
+
+-- What has to be drawn again when `new` comes where `old` was: nothing, only
+-- its place, or everything.
+function Sheet.change(old: Element, new: Element): "none" | "place" | "all"
+	for key, value in new :: any do
+		if key ~= "x" and key ~= "y" and not UNSEEN[key] and not same((old :: any)[key], value) then
+			return "all"
+		end
+	end
+	for key in old :: any do
+		if (new :: any)[key] == nil and not UNSEEN[key] then
+			return "all"
+		end
+	end
+	return if old.x == new.x and old.y == new.y then "none" else "place"
+end
+
 function Sheet.box(
 	sheet: Sheet,
 	x: number,

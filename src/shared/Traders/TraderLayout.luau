@@ -126,10 +126,13 @@ local function pack(offers: { Traders.Offer }): ({ Packed }, number)
 	local taken: { [number]: boolean } = {}
 	local list: { Packed } = {}
 	local rows = 0
+	-- Where the last thing of this size went: nothing before that is free for
+	-- another one. Some shelves have hundreds of gun parts.
+	local from: { [number]: number } = {}
 	for _, offer in offers do
 		local def = Items.get(offer.item) :: Types.Def
 		local w, h = def.size.w, def.size.h
-		local at = 0
+		local at = from[w * 100 + h] or 0
 		while true do
 			local x, y = at % 10, at // 10
 			local free = x + w <= 10
@@ -146,12 +149,52 @@ local function pack(offers: { Traders.Offer }): ({ Packed }, number)
 				end
 				table.insert(list, { offer = offer, x = x, y = y, w = w, h = h })
 				rows = math.max(rows, y + h)
+				from[w * 100 + h] = at
 				break
 			end
 			at += 1
 		end
 	end
 	return list, rows
+end
+
+type Shelf = { kinds: { string }, levels: { { places: { Packed }, rows: number } } }
+
+-- What traders sell never changes, so each shelf is only filled once: the page
+-- is laid out in every frame.
+local filled: { [string]: Shelf } = {}
+
+local function shelfOf(trader: string, filter: string?): Shelf
+	local id = `{trader} {filter or ""}`
+	if filled[id] then
+		return filled[id]
+	end
+	local kinds: { string } = {}
+	local swaps = false
+	local levels: { { Traders.Offer } } = {}
+	for l = 1, #Traders.LEVELS do
+		levels[l] = {}
+	end
+	for _, offer in Traders.offers(trader) do
+		local kind = kindOf(offer)
+		swaps = swaps or kind == "swap"
+		if kind ~= "swap" and table.find(kinds, kind) == nil then
+			table.insert(kinds, kind)
+		end
+		if filter == nil or kind == filter then
+			table.insert(levels[offer.level], offer)
+		end
+	end
+	if swaps then
+		table.insert(kinds, "swap")
+	end
+	local shelf: Shelf = { kinds = kinds, levels = {} }
+	for l, offers in levels do
+		local places, rows = pack(offers)
+		shelf.levels[l] = { places = places, rows = rows }
+	end
+	filled[id] = shelf
+	return shelf
 end
 
 function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
@@ -165,19 +208,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local level = Traders.level(if record then record.rep else 0)
 
 	-- The filters: every kind this trader has, swaps last.
-	local offers = Traders.offers(trader.id)
-	local kinds: { string } = {}
-	local swaps = false
-	for _, offer in offers do
-		local kind = kindOf(offer)
-		swaps = swaps or kind == "swap"
-		if kind ~= "swap" and table.find(kinds, kind) == nil then
-			table.insert(kinds, kind)
-		end
-	end
-	if swaps then
-		table.insert(kinds, "swap")
-	end
+	local shelf = shelfOf(trader.id, view.filter)
+	local kinds = shelf.kinds
 	local top = area.y + px(24) + px(7) -- under a heading
 	local shelfTop = top + math.ceil((#kinds + 1) / CHIPS) * px(36) + px(6)
 
@@ -210,18 +242,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 
 	-- The shelf, one part for each level.
 	local y = shelfTop - view.shelfScroll
-	local picked: Traders.Offer? = nil
-	for l = 1, #Traders.LEVELS do
-		local here: { Traders.Offer } = {}
-		for _, offer in offers do
-			if offer.level == l and (view.filter == nil or kindOf(offer) == view.filter) then
-				table.insert(here, offer)
-			end
-			if offer.id == view.pick then
-				picked = offer
-			end
-		end
-		if #here == 0 then
+	local picked = if view.pick then Traders.offer(trader.id, view.pick) else nil
+	for l, part in shelf.levels do
+		if #part.places == 0 then
 			continue
 		end
 		if y + px(26) > shelfTop and y < bottom then
@@ -231,8 +254,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			})
 		end
 		y += px(26)
-		local packed, rows = pack(here)
-		for _, place in packed do
+		for _, place in part.places do
+			local tall = y + place.y * cell
+			if tall + place.h * cell <= shelfTop or tall >= bottom then
+				continue -- scrolled away
+			end
 			local offer = place.offer
 			local def = Items.get(offer.item) :: Types.Def
 			local out = Deals.left(record, offer, view.now) == 0
@@ -258,7 +284,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				},
 			})
 		end
-		y += rows * cell + px(18)
+		y += part.rows * cell + px(18)
 	end
 	local shelfHeight = y + view.shelfScroll - shelfTop
 

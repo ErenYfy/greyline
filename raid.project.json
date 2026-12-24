@@ -60,7 +60,8 @@
 				"SignalBehavior": "Immediate",
 				"StreamingEnabled": true,
 				"StreamingTargetRadius": 768,
-				"StreamingMinRadius": 64
+				"StreamingMinRadius": 64,
+				"StreamOutBehavior": "Opportunistic"
 			},
 			"Terrain": {
 				"$properties": {

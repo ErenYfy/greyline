@@ -161,7 +161,7 @@ Secure containers have no price, so they are never loot, for sale or insured. Ev
 
 ## Worn item models
 
-`shared/Wear/Fit` places all worn gear with one rule: every layer (uniform, armor, rig, pack) is pushed out by what is under it. The measurements in `shared/Wear/Shapes` come from the Blender files. After a worn item is added or changed, run `python tools/wear/shapes.py <folder with the items>` and then StyLua.
+`shared/Wear/Fit` places all worn gear with one rule: every layer (uniform, armor, rig, pack) is pushed out by what is under it. The measurements in `shared/Wear/Shapes` come from the Blender files. After a worn item is added or changed, run `python tools/wear/shapes.py <folder with the items>`, then `python tools/wear/far.py <folder with the items> <out of tools/upload/export.py> src/shared/Wear/Far.luau`, and then StyLua.
 
 A model goes in `ServerStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. The upload tool (below) writes exactly these pieces. In Studio the client warns about a model that is missing pieces or has the wrong size.
 
@@ -217,6 +217,11 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 
 - `Speed` has three levels of how much is drawn, from weak phones to good computers. `client/Speed` watches the frame rate and changes the level by itself; anything that can draw more or less asks `Speed.now()`.
 - Every lamp of the map is made switched off. `client/Nearby` lights the ones near the camera and gives only the nearest few shadows. It also leaves out pieces of other soldiers that are too small to see, and scopes bring them back.
+- Soldiers less than about 16 pixels tall (255 studs) wear the same gear in one colour a piece (`Wear/Far`, worked out from the pictures by `tools/wear/far.py`). `Wear.plain` takes the pictures off, so they needn't be in memory: a well dressed soldier has up to 16 MB of them. They stay on for 20 seconds after somebody was close or in a scope.
+- `Speed.pace` says how often a body is moved (`client/Acts`): in every frame close by and through a scope, less often far away, 12 times a second behind the camera.
+- Pages are laid out in every frame, but `SheetView` only sets what changed since the last one (`Sheet.change`). So a layout has to be quick: keep what never changes, like the packed shelves in `TraderLayout`.
+- Never listen to `workspace.DescendantAdded` or look through all of the world: the map streams in by the thousands. Use tags.
+- What is well beyond 768 studs is taken away again (`StreamOutBehavior`), so walking across the map doesn't fill the memory. Whatever a client changed on a part has to be undone when it goes.
 - The server only has the trunks of trees (tag `Tree`). `client/Trees` draws the tree on them: whole nearby, the light `<prop>_far` model further away. A new kind of tree needs both.
 - Guns in other hands and on the ground (`client/Lying` draws what lies about) are the light models (`GunsLite`, `GunPartsLite`), your own is the full one. `Pieces.of` takes the full one where there is no light one.
 - All models are in `ServerStorage.Assets`, because what is in ReplicatedStorage is sent to everyone before they can play. `Shelf.start(first)` puts out what every client needs at once; the rest moves to `ReplicatedStorage.Assets` when a client asks. Never look in those folders yourself: `Models.find(shelf, id)` (`shared/Models`) finds one on the server, and on a client `Models.with({ "Guns/<id>" }, act)` (`client/Models`) runs `act` when it has come. `client/Ahead` asks early for all that the player carries.

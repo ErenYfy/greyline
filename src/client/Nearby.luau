@@ -1,6 +1,7 @@
 --!strict
 -- Leaves out what nobody can see: the map's lamps that are far away, shadows of
--- all but the nearest ones, and the tiny pieces of distant soldiers.
+-- all but the nearest ones, and the tiny pieces and the pictures on the gear of
+-- distant soldiers.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,13 +9,17 @@ local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage.Shared.Speed)
 local Speed = require("./Speed")
+local Wear = require("./Wear")
 
 local Nearby = {}
 
 local EVERY = 0.3 -- seconds
+local TALL = 5.3 -- studs, a soldier
+local KEEP = 20 -- seconds the pictures stay on after they're needed, for scopes
 local HOLDERS = { "Gear", "HeldGun" }
 
 local lit: { [BasePart]: boolean } = {}
+local wanted: { [Model]: number } = {} -- when somebody was last close enough for pictures
 
 local function lamps(eye: Vector3, level: Rules.Level)
 	local near: { { part: BasePart, away: number } } = {}
@@ -50,6 +55,12 @@ end
 
 local function soldier(character: Model, eye: Vector3, view: number, level: Rules.Level)
 	local away = (character:GetPivot().Position - eye).Magnitude
+	if Rules.seen(TALL, away, view, level.pictures) then
+		wanted[character] = os.clock()
+		Wear.plain(character, false)
+	elseif os.clock() - (wanted[character] or -KEEP) >= KEEP then
+		Wear.plain(character, true)
+	end
 	for _, name in HOLDERS do
 		local holder = character:FindFirstChild(name)
 		for _, part in if holder then holder:GetChildren() else {} do
@@ -71,6 +82,17 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 end
 
 function Nearby.start()
+	Wear.isFar = function(character: Model): boolean
+		local camera = workspace.CurrentCamera
+		if camera == nil or character == Players.LocalPlayer.Character then
+			return false
+		end
+		local away = (character:GetPivot().Position - camera.CFrame.Position).Magnitude
+		return not Rules.seen(TALL, away, camera.FieldOfView, Speed.now().pictures)
+	end
+	CollectionService:GetInstanceRemovedSignal("Soldier"):Connect(function(character)
+		wanted[character :: Model] = nil
+	end)
 	local waited = EVERY
 	RunService.Heartbeat:Connect(function(dt)
 		waited += dt
