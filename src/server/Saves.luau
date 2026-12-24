@@ -14,6 +14,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
@@ -24,13 +25,24 @@ export type Data = {
 	money: number,
 	progress: Quests.Progress, -- server/Progress changes it
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
+	offers: { Market.Mine }, -- on the player market
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
-local TEMPLATE: Data =
-	{ version = 1, person = nil, stash = nil, money = 0, progress = Quests.new(), parcels = {}, lost = {} }
+local TEMPLATE: Data = {
+	version = 1,
+	person = nil,
+	stash = nil,
+	money = 0,
+	progress = Quests.new(),
+	parcels = {},
+	offers = {},
+	lost = {},
+}
 
 local Saves = {}
+
+local SAVE_WAIT = 20 -- seconds
 
 local store = (ProfileStore :: any).New("Players_1", TEMPLATE)
 -- A place that was never published has no saves, so use a pretend store there.
@@ -169,6 +181,25 @@ local function settle(player: Player, data: Data)
 	for _, callback in settled do
 		callback(player, data)
 	end
+end
+
+-- Saves now and waits for it. False when that didn't work.
+function Saves.flush(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil then
+		return false
+	end
+	local done = false
+	local connection = profile.OnAfterSave:Connect(function()
+		done = true
+	end)
+	local till = os.clock() + SAVE_WAIT
+	profile:Save()
+	while not done and profiles[player] == profile and os.clock() < till do
+		task.wait(0.1)
+	end
+	connection:Disconnect()
+	return done
 end
 
 -- Goes into a raid with a copy of the saved gear.

@@ -8,6 +8,8 @@ local HudLayout = harness.shared("Raid/HudLayout")
 local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
 local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
+local Market = harness.shared("Economy/Market")
+local MarketLayout = harness.shared("Economy/MarketLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local Vector3 = harness.Vector3
@@ -204,3 +206,44 @@ save(
 	}),
 	"#000"
 )
+
+local function found(id: string, count: number?): any
+	local item = Inventory.new(id, newUid())
+	item.count, item.found = count, true
+	return item
+end
+local shelf: { any } = {}
+for i, name in
+	{ "Lena", "Sam", "Old_Wolf_77", "Mika", "Jonas", "Tariq", "Lena", "Sam", "Mika", "Jonas", "Lena" }
+do
+	local item = found("ammo_556_fmj", 10 * i)
+	Market.put(shelf, { id = `{i}`, seller = i, name = name, price = 900 * i, till = 99999, item = item }, 0)
+end
+for _, id in { "bandage", "ar556_sentry", "splint_alu", "melee_ring7", "mag_ar556_30" } do
+	Inventory.add(stash, found(id))
+end
+local rows, page, pages = Market.page(shelf, nil, 1, 0)
+for _, tab in { "ammo", "sell" } do
+	save(
+		`market-{tab}`,
+		MarketLayout.solve({
+			width = width,
+			height = height,
+			unix = 0,
+			me = 4,
+			level = 12,
+			stash = stash,
+			tab = tab,
+			rows = rows,
+			page = page,
+			pages = pages,
+			sure = "2",
+			mine = { { id = "m", shelf = "food", price = 5200, till = 90000, item = found("melee_ring7") } },
+			pick = Market.sellable(stash)[1].uid,
+			price = 48000,
+			sellPage = 1,
+			news = { "Ferrow Ring-7 dagger was sold" },
+		}),
+		"#000"
+	)
+end
