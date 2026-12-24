@@ -1,5 +1,5 @@
 --!strict
--- The quest screen in the lobby: who has quests on the left (and your skills),
+-- The quest screen in the lobby: who has quests on the left,
 -- their quests in the middle, the chosen one on the right.
 local Daily = require("./Daily")
 local Items = require("../Items")
@@ -9,11 +9,10 @@ local LootRoll = require("../Inventory/LootRoll")
 local Money = require("../Economy/Money")
 local Quests = require("./Quests")
 local Sheet = require("../Menu/Sheet")
-local Skills = require("./Skills")
 local Style = require("../Menu/Style")
 local Widgets = require("../Menu/Widgets")
 
-export type Tab = Quests.Trader | "today" | "skills"
+export type Tab = Quests.Trader | "today"
 
 export type View = {
 	width: number,
@@ -35,7 +34,6 @@ local TABS: { { id: Tab, name: string } } = {
 	{ id = "tinker", name = "Tinker" },
 	{ id = "broker", name = "Broker" },
 	{ id = "today", name = "Today" },
-	{ id = "skills", name = "Skills" },
 }
 QuestLayout.tabs = TABS
 
@@ -62,10 +60,7 @@ end
 
 -- The quests of one tab, those that need something from you first.
 function QuestLayout.list(progress: Quests.Progress, tab: Tab, unix: number): { Quests.Quest }
-	local list: { Quests.Quest } = if tab == "today"
-		then Daily.offered(unix)
-		elseif tab == "skills" then {}
-		else Quests.offered(tab)
+	local list: { Quests.Quest } = if tab == "today" then Daily.offered(unix) else Quests.offered(tab)
 	if tab == "today" then
 		-- Yesterday's, while they can still be finished.
 		for _, quest in Quests.running(progress) do
@@ -152,13 +147,12 @@ end
 
 -- What still keeps you from a quest.
 local function missing(progress: Quests.Progress, quest: Quests.Quest): string
-	local after = quest.after and Quests.get(quest.after)
 	local needs = {}
 	if Quests.level(progress) < quest.level then
 		table.insert(needs, `level {quest.level}`)
 	end
-	if after and not Quests.done(progress, after.id) then
-		table.insert(needs, `"{after.name}" finished`)
+	for _, before in Quests.before(progress, quest) do
+		table.insert(needs, `"{before.name}" finished`)
 	end
 	return `Needs {table.concat(needs, " and ")}`
 end
@@ -168,7 +162,7 @@ local function canGive(view: View, quest: Quests.Quest): boolean
 	local taken = (view.progress :: Quests.Progress).quests[quest.id]
 	for i, task in quest.tasks do
 		if task.kind == "give" and taken and view.stash and (taken.counts[i] or 0) < Quests.needed(task) then
-			if Quests.has(view.stash, task.item, task.found) > 0 then
+			if Quests.has(view.stash, task.item, task.found, task.any) > 0 then
 				return true
 			end
 		end
@@ -197,7 +191,8 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, frame
 		align = "right",
 	})
 	y += 54 * s
-	for _, line in quest.text do
+	local over = status == "ready" or status == "done"
+	for _, line in if over and quest.thanks then { quest.thanks } else quest.text do
 		Sheet.text(sheet, x, y, w, line, { size = 16 * s, colour = Style.dim })
 		y += 27 * s
 	end
@@ -243,60 +238,6 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, frame
 	end
 end
 
--- What the multiplier means in words, such as "+12%".
-local function percent(effect: number): string
-	local change = math.floor(math.abs(effect - 1) * 100 + 0.5)
-	return `{if effect < 1 then "-" else "+"}{change}%`
-end
-
-local function skills(sheet: Sheet.Sheet, saved: Skills.Saved, at: Column)
-	local s = at.s
-	local y = Widgets.heading(sheet, at.x, at.y, at.w, s, "SKILLS", "They get better by using them")
-	local gap, h = 16 * s, 132 * s
-	local w = (at.w - gap) / 2
-	for i, def in Skills.list do
-		local level = Skills.level(saved, def.id)
-		local points = if saved[def.id] then saved[def.id].points else 0
-		local from, to = Skills.start(level), Skills.start(level + 1)
-		local share = if level < Skills.MAX then (points - from) / (to - from) else 1
-		local x = at.x + (i - 1) % 2 * (w + gap)
-		local top = y + (i - 1) // 2 * (h + gap)
-		local inset = 20 * s
-		Widgets.panel(sheet, x, top, w, h, s)
-		Sheet.text(sheet, x + inset, top + 14 * s, w - inset * 2, def.name, { size = 20 * s, bold = true })
-		Sheet.text(sheet, x + inset, top + 16 * s, w - inset * 2, percent(Skills.effect(saved, def.id)), {
-			size = 18 * s,
-			bold = true,
-			colour = Style.count,
-			align = "right",
-		})
-		Sheet.text(sheet, x + inset, top + 48 * s, w - inset * 2, def.how, {
-			size = 14 * s,
-			colour = Style.dim,
-		})
-		Sheet.text(sheet, x + inset, top + 48 * s, w - inset * 2, def.what, {
-			size = 14 * s,
-			colour = Style.dim,
-			align = "right",
-		})
-		Widgets.meter(
-			sheet,
-			x + inset,
-			top + 78 * s,
-			w - inset * 2,
-			40 * s,
-			s,
-			"LEVEL",
-			`{level} / {Skills.MAX}`,
-			share,
-			Style.accent
-		)
-	end
-	y += math.ceil(#Skills.list / 2) * (h + gap)
-	local rust = "Skills you don't use for a few days get rusty. Every tenth level stays."
-	Sheet.text(sheet, at.x, y + 6 * s, at.w, rust, { size = 14 * s, colour = Style.dim })
-end
-
 -- How many quests of a list have each status.
 local function counted(progress: Quests.Progress, list: { Quests.Quest }): { [Quests.Status]: number }
 	local counts: { [Quests.Status]: number } = {}
@@ -312,9 +253,6 @@ local function givers(sheet: Sheet.Sheet, view: View, progress: Quests.Progress,
 	local y = Widgets.heading(sheet, at.x, at.y, at.w, s, "QUESTS FROM")
 	local h = 62 * s
 	for _, tab in TABS do
-		if tab.id == "skills" then
-			y = Widgets.heading(sheet, at.x, y + 28 * s, at.w, s, "YOU")
-		end
 		local counts = counted(progress, QuestLayout.list(progress, tab.id, view.unix))
 		local note: string?, colour = nil, Style.dim
 		if counts.ready then
@@ -395,10 +333,6 @@ function QuestLayout.solve(view: View): Sheet.Sheet
 	local second = math.floor((width - edge * 2) * 0.29)
 	givers(sheet, view, progress, { x = edge, y = top, w = first, bottom = bottom, s = s })
 	local x = edge + first + gap
-	if view.tab == "skills" then
-		skills(sheet, progress.skills, { x = x, y = top, w = width - edge - x, bottom = bottom, s = s })
-		return sheet
-	end
 	local shown = quests(sheet, view, progress, { x = x, y = top, w = second, bottom = bottom, s = s })
 	if shown then
 		x += second + gap

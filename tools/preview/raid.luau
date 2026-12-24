@@ -16,7 +16,9 @@ local Kit = harness.shared("Inventory/Kit")
 local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
+local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
@@ -204,7 +206,6 @@ for name, more in
 		["quests-ready"] = { tab = "quartermaster", news = { "Make room in your stash for the reward" } },
 		["quests-new"] = { tab = "ilse" },
 		["quests-today"] = { tab = "today" },
-		["quests-skills"] = { tab = "skills" },
 	} :: { [string]: any }
 do
 	local view = table.clone(quests)
@@ -213,6 +214,27 @@ do
 	end
 	save(name, QuestLayout.solve(view), "#000")
 end
+local record = Record.new()
+progress.record = record
+for who, count in { drifter = 214, cutter = 12, player = 31, guard = 9, foreman = 2, dispatcher = 1 } do
+	record.kills[who] = count
+end
+record.raids, record.outs, record.seconds, record.heads, record.runs = 84, 47, 91200, 73, 6
+record.bestStreak, record.bestFound, record.bestKills, record.farthest = 7, 412600, 11, 183
+record.last = {
+	{ outcome = "extracted", exit = "Rail Tunnel", time = 1312, kills = 5, found = 184300 },
+	{ outcome = "extracted", exit = "South Checkpoint", time = 1544, kills = 3, found = 96200 },
+	{ outcome = "died", time = 402, kills = 1, found = 0 },
+	{ outcome = "extracted", exit = "Logging Road", time = 1090, kills = 2, found = 71800 },
+	{ outcome = "died", time = 866, kills = 4, found = 0 },
+	{ outcome = "missing", time = 2100, kills = 6, found = 0 },
+	{ outcome = "extracted", exit = "Canal Barge", time = 1721, kills = 7, found = 238900 },
+	{ outcome = "died", time = 131, kills = 0, found = 0 },
+	{ outcome = "extracted", exit = "Rail Tunnel", time = 1203, kills = 2, found = 58400 },
+	{ outcome = "extracted", exit = "Radio Mast", time = 1466, kills = 4, found = 127500 },
+}
+local me = { width = width, height = height, name = "Operator", progress = progress, marks = 61500 }
+save("player", PlayerLayout.solve(me), "#000")
 save("uniform", UniformLayout.solve("uniform_combat_multi", width, height, 61500), "#000")
 
 Inventory.walk(person, function(item: any)
@@ -343,4 +365,11 @@ save(
 	"#000"
 )
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
-save("callouts", CalloutLayout.solve(1, height), GAME)
+save(
+	"callouts",
+	CalloutLayout.solve(1, height, {
+		{ who = "Someone, NE", text = "Friendly, don't shoot", at = 0 },
+		{ who = "Mika", text = "Cover me", at = 0 },
+	}),
+	GAME
+)

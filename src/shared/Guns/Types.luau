@@ -2,6 +2,8 @@
 -- What a gun is. Everything about how it's held comes from `rig` (generated from
 -- the Blender model), never from numbers tuned for one gun. Make.luau works out the rest from the
 -- real figures.
+local Drills = require("./Drills")
+
 export type Points = {
 	points: { [string]: Vector3 },
 	pivots: { [string]: Vector3 },
@@ -27,9 +29,16 @@ export type ReloadKind =
 	| "jam"
 	-- Guns without a magazine to change: open it, put rounds in, close it.
 	| "open"
+	| "openEmpty" -- a shotgun with nothing in it: the first shell goes in at the top
+	| "first"
 	| "round"
 	| "clip" -- several at once, from a clip or speedloader
 	| "close"
+
+-- What sits on the end of the barrel, for what a shot looks like.
+export type Device = "bare" | "hider" | "comp" | "brake" | "silencer"
+
+export type Drill = Drills.Drill
 
 export type Recoil = {
 	climb: number, -- camera, degrees up per shot
@@ -45,6 +54,7 @@ export type Gun = {
 	name: string,
 	hold: string, -- key in View/Holds
 	reload: string, -- key in View/Reloads
+	drill: Drill, -- how the real one is worked
 	rig: Rig,
 	caliber: string,
 	modes: { FireMode },
@@ -64,6 +74,7 @@ export type Gun = {
 	heatUp: number?, -- share of red hot per shot
 	reliability: number?, -- 1 is normal, 2 jams half as often
 	loud: number?, -- 1 is a bare muzzle; a suppressor makes it less
+	device: Device?, -- nil is a bare muzzle
 }
 
 return nil

@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
@@ -19,7 +19,7 @@ export type Name =
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
-	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
+	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such)
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
@@ -60,7 +60,7 @@ export type Name =
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
-	| "Voice" -- client: id of what I call out, see Voices · server to those in earshot: user id, line id, position
+	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
 
 local NAMES: { Name } = {
@@ -105,7 +105,7 @@ local NAMES: { Name } = {
 	"ProgressAsk",
 	"QuestPlace",
 	"Settings",
-	"Voice",
+	"Callout",
 	"ParcelState",
 	"InsuranceAsk",
 	"HideoutState",

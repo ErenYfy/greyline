@@ -3,7 +3,6 @@
 -- for rain and wind they read the attributes Rain, Fog and Wind on Workspace.
 --
 -- For trying things out, set the attributes SkyHour or SkyKind on Workspace.
-local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,16 +28,6 @@ local function colour(shade: Sky.Shade): Color3
 	return Color3.fromRGB(math.round(shade[1]), math.round(shade[2]), math.round(shade[3]))
 end
 
--- The lamps outside. The map can add more of them at any time.
-local function lamps()
-	local on = Sky.dark(hour, weather)
-	for _, light in CollectionService:GetTagged("NightLamp") do
-		if (light :: Light).Enabled ~= on then
-			(light :: Light).Enabled = on
-		end
-	end
-end
-
 local function show()
 	local look = Sky.look(hour, weather)
 	Lighting.ClockTime = hour
@@ -58,7 +47,7 @@ local function show()
 	workspace:SetAttribute("Rain", weather.rain)
 	workspace:SetAttribute("Fog", weather.fog)
 	workspace:SetAttribute("Wind", weather.wind)
-	lamps()
+	workspace:SetAttribute("Dark", Sky.dark(hour, weather)) -- lamps outside
 end
 
 local function update()

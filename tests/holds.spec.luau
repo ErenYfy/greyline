@@ -4,6 +4,7 @@
 local harness = require("./harness")
 local moments = require("../tools/holds/moments")
 local Grenades = harness.shared("Grenades")
+local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
@@ -44,8 +45,11 @@ end
 -- The thinnest pistol grip there is, around its point.
 local GRIP = Vector3.new(0.045, 0.1, 0.1)
 
+-- What there is of a gun around the hole its rounds go in.
+local AROUND = Vector3.new(0.08, 0.14, 0.2)
+
 -- The points a hand should be at in this pose, in the gun's own space.
-local function held(gun: any, frame: any, side: string): { any }
+local function held(gun: any, frame: any, side: string, on: string?): { any }
 	local rig, name = gun.rig, frame.name
 	local grips = rig.grips
 	local function moved(part: string, points: { any }): { any }
@@ -63,14 +67,25 @@ local function held(gun: any, frame: any, side: string): { any }
 		return moved(grips.pulled, { grips.handle })
 	end
 	local grip = rig.points.PistolGrip
-	if side == "right" then
-		return if name == "bolt back" then handle() else box(grip - GRIP, grip + GRIP)
-	elseif place("charge") and grips.handle then
+	-- For a look at some guns the hand stays off the rounds.
+	local shows = gun.reload == "topMagazine" or gun.reloadTime.loaded == nil
+	local look = name == "look at magazine"
+		and not (shows and gun.reload ~= "tube" and gun.reload ~= "pumpTube")
+	if on and on == grips.pulled then
 		return handle()
+	elseif side == "right" then
+		return box(grip - GRIP, grip + GRIP)
 	elseif place("boltCatch") then
-		return { rig.pivots.BoltCatch or rig.pivots.SlideStop }
+		return { GunPose.boltCatch(rig) }
+	elseif on == "Cylinder" then
+		local wheel = rig.pivots.Cylinder
+		return moved("Cylinder", box(wheel - Vector3.new(0.1, 0.1, 0.3), wheel + Vector3.new(0.1, 0.1, 0.12)))
+	elseif gun.reload == "breakOpen" and (place("port") or place("pushed")) then
+		return moved("Barrel", box(rig.points.Port - AROUND, rig.points.Port + AROUND))
+	elseif place("cover") or place("tray") or place("release") or place("charge") then
+		return box(rig.points.Port - AROUND, rig.points.Port + AROUND)
 	elseif
-		grips.magazine and (place("magazine") or place("seated") or place("below") or place("pouch"))
+		grips.magazine and (on == "Magazine" or look or place("seated"))
 		or (frame.view == "soldier" and place("reload") and grips.magazine)
 	then
 		local foot = grips.magazine
@@ -83,12 +98,13 @@ local function held(gun: any, frame: any, side: string): { any }
 		return points
 	elseif
 		place("port")
+		or place("pushed")
 		or place("seated")
-		or place("charge")
-		or place("magazine")
+		or look
 		or place("reload") and frame.view == "soldier"
 	then
-		return { rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.points.Port, rig.pivots.Magazine }
+		local port = rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.points.Port
+		return box(port - AROUND, port + AROUND)
 	elseif gun.hold == "pistol" then
 		return box(grip - GRIP, grip + GRIP)
 	end
@@ -97,7 +113,10 @@ local function held(gun: any, frame: any, side: string): { any }
 		table.move(line(grips.under[i - 1], grips.under[i]), 1, 11, #points + 1, points)
 	end
 	points = if #points > 0 then points else grips.under
-	return if name == "pump" then moved("Pump", points) else points
+	return if name == "pump"
+		then moved("Pump", points)
+		elseif gun.reload == "breakOpen" then moved("Barrel", points)
+		else points
 end
 
 -- The same as measure() in tools/holds/touch.py: air, and how far off the middle.
@@ -115,11 +134,11 @@ local function measure(points: { any }, hand: any, view: string): (number, numbe
 	return gap, middle
 end
 
-local function check(frames: { any }, pointsOf: (frame: any, side: string) -> { any }?)
+local function check(frames: { any }, pointsOf: (frame: any, side: string, on: string?) -> { any }?)
 	local problems, count = {}, 0
 	for _, frame in frames do
 		for _, hand in frame.hands do
-			local points = pointsOf(frame, hand.side)
+			local points = pointsOf(frame, hand.side, hand.on)
 			if points then
 				local world = {}
 				for _, point in points do
@@ -171,16 +190,16 @@ end
 
 return {
 	["both hands touch every gun in every pose"] = function()
-		check(only("gun"), function(frame, side)
-			return held(assert(Guns.get(frame.id)), frame, side)
+		check(only("gun"), function(frame, side, on)
+			return held(assert(Guns.get(frame.id)), frame, side, on)
 		end)
 	end,
 	["the hands hold a grenade, and the other one takes its ring"] = function()
 		check(only("grenade"), function(frame, side)
 			local middle = assert(Grenades.get(frame.id)).middle
 			if side == "left" then
-				-- The ring hangs at the fuse, just over the body.
-				return if frame.name == "pull 0.55" then { Vector3.new(-0.05, middle * 2 + 0.03, 0) } else nil
+				-- The ring hangs in front of the fuse, just over the body.
+				return if frame.name == "pull 0.55" then { Vector3.new(-0.05, middle * 2, -0.08) } else nil
 			end
 			local half = Vector3.new(0.08, middle, 0.08)
 			return box(Vector3.new(0, middle, 0) - half, Vector3.new(0, middle, 0) + half)

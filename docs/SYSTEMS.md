@@ -10,6 +10,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - `src/shared/Net.luau`: remote names. Each system adds its own lines.
 - `src/raid/*/init.*.luau`: start-up. Each system adds one `start()` line.
 - `src/shared/Core`: small tools with specs.
+- `src/client/Own.luau`: rays that pass through the player's own body and gun (`Own.ray()`), screens (`Own.screen(name, order?)`), and what Roblox itself shows. Use it instead of putting `LocalPlayer.Character` in a filter: that is nil while waiting or dead, and a list with a hole is an error.
 
 ## Systems
 
@@ -17,9 +18,9 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | --- | --- | --- | --- |
 | Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy); `GunController.stow` (gun out of view), `.uid` and `.onHeld` (which gun is in the hands). A gun item's `durability` is its condition: 100 or none is new, 0 is scrap; `Guns/Wear` has the rules for heat, wear and jams. A part with a point `Light` or `Laser` is one (`Guns/Lamps`). `Movement.depth(character)` is how far down someone crouches | Items |
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `Inventory.SPECIAL` (slots for items with `special = true`: quest tools and surgery kits, kept after dying); `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
-| Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `server/Rig` (joints of a new body, for players and enemies), `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn`, `.onPutBack` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
-| Levels and quests | `shared/Progress`, `server/Progress`, `server/RaidProgress`, `hideout/server/QuestDesk`, `client/ProgressClient`, `client/QuestScreen` | `Quests.level`, `Quests.done` (pure, on `Saves.Data.progress`); `Progress.level`, `.addXp`, `.count` (something quests wait for), `.say`; `QuestDesk.onTrust` (a finished quest earns trust with a trader) | `Health.onDeath`, `RaidFlow.onOut`, `Hands`, parts tagged `QuestSpot` |
-| Calls to the squad | `shared/Raid/Calls`, `server/Calls`, `client/Calls` | `Calls.onCall` on the server says who called what, for a voice | `RaidFlow.sameSquad` |
+| Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `server/Rig` (joints of a new body; `Rig.new` makes one for an enemy or mannequin), `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn`, `.onPutBack` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
+| Levels and quests | `shared/Progress`, `server/Progress`, `server/RaidProgress`, `hideout/server/QuestDesk`, `client/ProgressClient`, `client/QuestScreen`, `client/PlayerScreen` | `Quests.level`, `Quests.done` (pure, on `Saves.Data.progress`); `Progress.level`, `.addXp`, `.count` (something quests wait for), `.say`; `Progress/Record` (raid stats and bests, saved in `progress.record`); `QuestDesk.onTrust` (a finished quest earns trust with a trader) | `Health.onDeath`, `RaidFlow.onOut`, `Hands`, parts tagged `QuestSpot` |
+| Calls to the squad | `shared/Raid/Calls`, `server/Calls`, `client/Calls` | `Calls.onCall` on the server says who called what | `RaidFlow.sameSquad` |
 | Insurance and parcels | `shared/Economy`, `server/Post`, `server/RaidInsurance`, `hideout/server/InsuranceDesk`, `client/InsuranceScreen` | `Post.note(userId, note)`: a parcel or note to anyone, online or not; `Saves.onEntered`, `.onSettled`, `.message` | `Saves`, Marks in the stash |
 | Player market | `shared/Economy/Market`, `hideout/server/MarketDesk`, `MarketStore`, `client/MarketScreen` | nothing; `Data.offers` keeps a copy of every offer | `Post`, `Progress`, a data store |
 | Time of day and weather | `shared/Sky`, `server/Weather`, `client/Rain` | `Weather.light()`, `.hearing()` for enemies; attributes `Rain`, `Fog`, `Wind` on Workspace; set `SkyHour` or `SkyKind` there to try things | the raid's record says which of the two times of day |
@@ -37,7 +38,8 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `CrouchDepth`, `Prone`, `Lean`, `Aside`, `Pitch`, `Low`, `Lamps` ("light", "laser" or "both"), `Reloading`, `HandsBusy` |
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
-| Voices | `shared/Voices`, `server/Callouts`, `client/Voices`, `client/Callouts`, `Menu/CalloutLayout` | nothing; enemies' lines follow from their attributes `Doing`, `Voice`, `Reloading` and `Act`, cries from `HitHeard`, words from `SquadCall` and the list on K | `Ai.hear`, `Health.alive`, sounds in `voices/<who>/<line>` |
+| Effects | `shared/Effects`, `client/Effects`, `tools/effects` | On a client: `Pool.play(name, at, scale, tint)` for any burst from `Effects/Recipes`, `Marks.add` for a flat mark on a surface, `Effects.impact`. `gun.device` says what is on the muzzle | `GunFire` with the round and the device, `HitHeard` with the way of the blow, map parts tagged `MapLamp` and `Fire` |
+| Things to say | `shared/Callouts`, `server/Callouts`, `client/Callouts`, `Menu/CalloutLayout` | the list on K; those in earshot read it. There are no voices in the game, not even cries (decided 24 Dec) | `Ai.hear`, `Health.alive` |
 | Settings and keys | `shared/Settings`, `shared/Keys`, `client/Settings`, `client/SettingsScreen`, `client/Input`, `server/Preferences`, `Menu/SettingsLayout` | `Settings.look(zoom, aim)` (whoever zooms the view), `Input.grab` (every key goes to you first). A new key: the action in `client/Input`, plus a line in `Keys.ACTIONS` with its usual key and name. Write keys on screen as `[F]`; sheets and `Interact` show the player's own | `Saves.Data.settings` |
 | Compass and introduction | `Raid/Compass`, `client/Compass`, `shared/Intro`, `client/IntroScreen` | `Intro.HINTS`: one hint at a time in the first raids, a new system adds a line at the end | `RaidState`, Settings |
 | What a raid shows | `shared/Raid/HudLayout`, `shared/Raid/StatusLayout`, `client/RaidHud`, `client/Hud` | One sheet for all of it. A system never draws its own label: it says what there is (`Hud.gun`, `Health.using`, `Health.death`, `Interact.text`, `Grenades.label`) and `RaidHud` puts it into the view. Nothing shows while nothing is wrong | `Menu/Widgets` |
@@ -55,13 +57,15 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
-When the game is published, put the ids of both places in `shared/Raid/Places.luau`, make the lobby the start place, and give them `Hideout.rbxl` and `Raid.rbxl`. Until then, and in Studio, nobody travels: the raid place gives everyone a new life instead.
+The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid (`Raid.rbxl`). They find each other by name: the raid's name has "raid" in it, the lobby's doesn't (`shared/Raid/Places`). Until both are published, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
 ## Quests
 
 Quests are data in `shared/Progress/QuestList`; three daily ones and a weekly one are worked out from the date in `Daily`. Never change the `id` of a quest: it is in people's saves. Kills, ways out and things left behind count at once, so dying doesn't undo them. Handing in and rewards happen in the lobby, from and into the stash.
 
-A `QuestSpot` part lies where something should be left, invisible and without collision; its attribute `Id` is one from `shared/Progress/Spots`. Quests for a spot are offered once it says `built = true` there.
+A `QuestSpot` part lies where something should be left, invisible and without collision; its attribute `Id` is one from `shared/Progress/Spots`. Quests for a spot are offered once it says `built = true` there. `shared/Progress/Zones` does the same for whole areas and for the enemies that live in one: a quest for a boss shows up when his area, his kind in `Ai/Kinds` and what he carries are in the game. What comes after a hidden quest is hidden too.
+
+`lune run tools/career` plays the first ten hours of three sorts of players with the real loot, prices, quests and levels, and prints how they go. Run it after changing any of those; `tests/career.spec` keeps the wide bounds.
 
 ## Pages of the lobby
 
@@ -79,7 +83,7 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 ## What enemies shout
 
-An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. Listen with `GetAttributeChangedSignal("Voice")` and play the first word. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds) and `flee` (runs away). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
+An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds) and `flee` (runs away). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
 
 Lobby pages draw `Menu/LobbyBar` on top; its tabs send the action `go`, which `client/LobbyScreen` handles for every page.
 
@@ -119,7 +123,17 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 
 Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
 
+## Effects
+
+An effect is a recipe: plain data in `Effects/Recipes`, made of a few lines of particles and maybe a light. To add one, write the recipe and call `Pool.play` with its name. How a muzzle looks follows from the powder, the barrel and the part on its end (`Effects/Muzzle`), and how a hit looks follows from the material and the energy left (`Effects/Impacts`), so a new gun or surface needs nothing. A new Roblox material needs one line in `Impacts`.
+
+Everything is drawn by each player's own device and used again: spots, marks, cases and streaks are never made per shot. How much is drawn follows `Speed` like everything else. Smoke that people hide in, flashes and fire have `vital = true` and are never thinned out, so a slow device gives no better view.
+
+`python tools/effects/pictures.py <folder>` draws every picture. After uploading, their ids go in `Effects/Ids.luau` under the names of the files. Until then particles use Roblox's own smoke and fire, and there are no marks. `tools/effects/preview.py` draws the recipes on the real map without Studio.
+
 ## Getting models ready for upload
+
+The whole way from the repository to a private place is in `docs/UPLOAD.md`.
 
 `tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. Neither uploads anything.
 
@@ -127,17 +141,35 @@ Every sound is asked for by the name of its file, such as `steps/wood` or `guns/
 
 A gun item is bare: `Inventory.new("ar556_sentry", uid)` has no barrel parts, stock or magazine and doesn't fire. Call `Gunsmith.factory(item, newUid)` for one as it leaves the shop. Never read a gun's numbers from `Guns.get` when you have the item: `Gunsmith.gun(item)` counts the parts.
 
-Files in `shared/Gunsmith/Data` are generated by `tools/gunsmith_data.py` from the part list and the `rig.json` of each model. Run it again when parts get a model; parts without one stay out of the game. What each part does is in `shared/Gunsmith/Numbers`, by hand.
+Files in `shared/Gunsmith/Data` are generated by `tools/gunsmith_data.py` from the part list and the `rig.json` of each model. When there are new models, run `tools/measure_parts.py` first (it measures rails, stock ends and scope rings) and then this one; parts without a model stay out of the game. What each part does is in `shared/Gunsmith/Numbers`, by hand.
+
+Where a part sits comes from its slot. `part.place` is only for guns it was measured on (`placeOn`): never use a spot from one gun on another. Sights share a rail through `slot.rail` and `part.foot`: `Fit` slides them along to make room and says "room" when it's full. A slot with `ring` holds a scope by its tube and leaves off the base it comes with; `instead` names the old pad a new one replaces. Points that are missing or wrong in a gun's `rig.json` go in `tools/mended_points.json`. Slings and pressure switches change numbers but aren't shown.
 
 In the lobby everything can be changed. In a raid a part takes a few seconds, and barrels, handguards and the like need the lobby.
 
 To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/preview/gunsmith.py`.
+
+## Keeping it fast
+
+- `Speed` has three levels of how much is drawn, from weak phones to good computers. `client/Speed` watches the frame rate and changes the level by itself; anything that can draw more or less asks `Speed.now()`.
+- Every lamp of the map is made switched off. `client/Nearby` lights the ones near the camera and gives only the nearest few shadows. It also leaves out pieces of other soldiers that are too small to see, and scopes bring them back.
+- The server only has the trunks of trees (tag `Tree`). `client/Trees` draws the tree on them: whole nearby, the light `<prop>_far` model further away. A new kind of tree needs both.
+- Shadows are only thrown by things at least one stud wide and high.
+- `lune run tools/speed/count.luau <out>/manifest.json` counts triangles, meshes, textures and lamps of a full raid, with the manifest of `tools/upload/export.py`. Run it after adding an area.
 
 ## Checking the hands
 
 `python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and medical item in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose` or `ActPose`.
 
 No hand is placed by eye. `Guns/Grips` has the underside, the magazine and the bolt or charging handle of every gun, measured on its model, and the poses put the hands there. After a new gun or a changed model run `python tools/holds/grips.py <claude-items>` (after `tools/gun_points.luau`). `tests/holds.spec.luau` fails when a gun isn't measured or a hand is off it in any pose.
+
+## Gun moves
+
+`Guns/Drills` says how each real gun is worked: which reload it needs, how far its action goes back, whether it stays open when empty and whether the handle goes along. A new gun needs one line there and no new moves. `View/Reloads` has the moves of each kind of reload (loaded, empty, jam, a look at the magazine, or open, round, clip and close) as shares of its time: where each hand is, what moves, what is heard. The hands go between named places, which `View/GunPose` finds on the gun; `View/GunParts` moves its bolt, slide, pump, cylinder, barrels and feed cover. A gun whose magazine would be off the screen is held out and up while it is changed.
+
+To see a gun's moves without Studio: `python tools/preview/moves.py <claude-items> <out> <gun id>:draw,fire,loaded,empty,jam,check,away` films them with the game's own code and the real model, with sound when `--sounds <guns/parts>` is given; `--every 6` writes single pictures instead. After that run `touch.py`, above.
+
+`Guns/SoundLeads` says how long into each recording its click comes, so a sound is started early enough to land on the move. Run `python tools/sounds/leads.py <guns/parts/handling>` after changing a recording. `client/RoundInHand` shows the round or clip that goes in next.
 
 ## Rules
 

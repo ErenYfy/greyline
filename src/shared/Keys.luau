@@ -36,7 +36,7 @@ Keys.ACTIONS = {
 	{ id = "point", name = "Point (twice: enemy)", keys = { "MouseButton3" } },
 	{ id = "callHelp", name = "Ask the squad for help", keys = { "Y" } },
 	{ id = "callCome", name = "Call the squad over", keys = { "U" } },
-	{ id = "voice", name = "Say something", keys = { "K" } },
+	{ id = "callout", name = "Say something", keys = { "K" } },
 	{ id = "settings", name = "Settings", keys = { "P" } },
 } :: { Action }
 

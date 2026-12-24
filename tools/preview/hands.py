@@ -91,10 +91,12 @@ for frame in data["frames"]:
     for name, ob in item.items():
         ob.matrix_world = matrix(frame["item"])
         ob.hide_render = False
-        if name == "Item_Ring" and not frame["ring"]:
-            ob.hide_render = "leftRing" not in frame
-            if not ob.hide_render:
-                ob.matrix_world = matrix(frame["leftRing"]) @ Matrix.Translation(-middles[name])
+        # An empty table is written as a list.
+        off = dict(frame["loose"] or {}).get(name)
+        if off is not None:
+            ob.hide_render = off is False
+            if off:
+                ob.matrix_world = matrix(off) @ Matrix.Translation(-middles[name])
     for i, ob in enumerate(arms):
         ob.hide_render = i >= len(frame["blocks"])
         if not ob.hide_render:

@@ -15,6 +15,7 @@ local Input = require("./Input")
 local ItemView = require("./ItemView")
 local Kinds = require(ReplicatedStorage.Shared.Grenades)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Sfx = require("./Sfx")
 
 local Grenades = {}
@@ -63,7 +64,7 @@ local function stepHand(h: Hand, now: number)
 	if h.thrownAt == nil then
 		local progress = math.min(1, (now - h.pulledAt) / Kinds.PULL)
 		local pose = HandPose.pull(progress, h.kind.middle)
-		if not pose.ring and not h.pinOut then
+		if progress >= HandPose.RING_OFF and not h.pinOut then
 			h.pinOut = true
 			Sfx.at(HandSounds.pin, workspace.CurrentCamera.CFrame.Position, 0.6, 60)
 		end
@@ -75,8 +76,7 @@ local function stepHand(h: Hand, now: number)
 		return
 	end
 	local since = now - h.thrownAt :: number
-	-- 0.36 of the move is when the hand opens.
-	local length = Kinds.RELEASE / 0.36
+	local length = Kinds.RELEASE / HandPose.RELEASE
 	if since >= Kinds.RELEASE and not h.sent then
 		h.sent = true
 		Net.event("GrenadeThrow"):FireServer(workspace.CurrentCamera.CFrame.LookVector, h.toss)
@@ -117,12 +117,7 @@ end
 
 function Grenades.start()
 	local player = Players.LocalPlayer
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Grenades"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = -1
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("Grenades", -1)
 	Ears.start()
 	Bangs.start(gui)
 
@@ -164,8 +159,9 @@ function Grenades.start()
 				return
 			end
 			local view = ItemView.world(id)
-			view:hide("Item_Ring")
-			view:hide("Item_Lever")
+			for _, piece in { "Item_Clip", "Item_Ring", "Item_Lever" } do
+				view:hide(piece)
+			end
 			Sfx.at(HandSounds.lever, position, 0.5, 80)
 			flying[number] = {
 				kind = kind,

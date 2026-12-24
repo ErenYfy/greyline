@@ -34,6 +34,21 @@ return {
 			assert(set.volume > 0 and set.carries >= 200, name)
 		end
 	end,
+	["a sound starts early enough for its click to land on the move"] = function()
+		local move, rack = { at = 0.5, name = "magIn" }, { at = 0.52, name = "chamberBack" }
+		local start = GunSounds.starts("ar556", move, 2)
+		assert(start < 1 and start > 0.5, start)
+		-- Every sound once, however the frames fall.
+		local heard, last = {}, -1
+		for i = 1, 130 do
+			for _, name in GunSounds.due("ar556", { move, rack }, 2, last, i / 60) do
+				table.insert(heard, name)
+			end
+			last = i / 60
+		end
+		table.sort(heard)
+		assert(table.concat(heard, " ") == "chamberBack magIn", table.concat(heard, " "))
+	end,
 	["a bigger gun is louder and a silenced one doesn't carry"] = function()
 		local function volume(name: string): number
 			return GunSounds.get(name).volume

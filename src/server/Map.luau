@@ -5,7 +5,6 @@
 -- Props are cloned from ReplicatedStorage.Assets.Props.<id>. A prop that isn't
 -- in the game yet is left out and named in one warning; nothing stands in.
 local MaterialService = game:GetService("MaterialService")
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
@@ -57,6 +56,13 @@ local function base(name: string, size: Vector3, at: CFrame): Part
 	return part
 end
 
+-- A shadow costs as much as drawing the thing again. Skirting boards, cables and
+-- small junk go without.
+local function shades(size: Vector3): boolean
+	local thin = math.min(size.X, size.Y, size.Z)
+	return size.X + size.Y + size.Z - thin - math.max(size.X, size.Y, size.Z) >= 1
+end
+
 local function box(piece: Sketch.Piece): Instance
 	local part = base(piece.id, Vector3.new(piece.size[1], piece.size[2], piece.size[3]), place(piece))
 	dress(part, piece.id)
@@ -64,7 +70,7 @@ local function box(piece: Sketch.Piece): Instance
 	part.Transparency = piece.clear
 	part.CanCollide = piece.solid
 	part.CanQuery = piece.solid and piece.clear < 1 -- sight and shots pass what can't be seen
-	part.CastShadow = piece.clear < 0.2
+	part.CastShadow = piece.clear < 0.2 and shades(part.Size)
 	return part
 end
 
@@ -80,7 +86,8 @@ local function asset(kind: string, id: string): Instance?
 	return found
 end
 
--- Trees: only the trunk stops people, sight and bullets, as wide as this.
+-- Trees: only the trunk stops people, sight and bullets, as wide as this. Each
+-- player's own Client/Trees draws the tree on it, whole or light.
 local TRUNKS: { [string]: number } =
 	{ spruce_tall = 1.7, spruce_mid = 1.3, spruce_small = 0.8, birch_tall = 1.4, birch_mid = 1 }
 
@@ -90,10 +97,17 @@ local function trunk(piece: Sketch.Piece): Part
 	part.Material = Enum.Material.Wood
 	part.Transparency = 1
 	part.CastShadow = false
+	part:SetAttribute("Prop", piece.id)
+	part:SetAttribute("Size", piece.size[1])
+	part:AddTag("Tree")
 	return part
 end
 
 local function prop(piece: Sketch.Piece): Instance?
+	if TRUNKS[piece.id] then
+		asset("Props", `{piece.id}_far`) -- names it in the warning when it is missing
+		return if asset("Props", piece.id) then trunk(piece) else nil
+	end
 	local source = asset("Props", piece.id)
 	if source == nil then
 		return nil
@@ -105,10 +119,11 @@ local function prop(piece: Sketch.Piece): Instance?
 			part.Anchored = true
 			part.CanTouch = false
 			part.CanCollide = collide ~= "none"
+			part.CastShadow = part.Transparency < 0.2 and shades(part.Size)
 			-- Leaves, netting and window panes let sight and bullets through.
 			local pane = collide == "window" and string.sub(part.Name, 1, 5) == "glass"
 			local thin = string.sub(part.Name, 1, 5) == "leaf_" or part.Name == "netting"
-			part.CanQuery = not thin and not pane and not TRUNKS[piece.id]
+			part.CanQuery = not thin and not pane
 			if thin then
 				part.CanCollide = part.Name == "netting"
 			end
@@ -118,9 +133,6 @@ local function prop(piece: Sketch.Piece): Instance?
 		model:ScaleTo(piece.size[1])
 	end
 	model:PivotTo(place(piece))
-	if TRUNKS[piece.id] then
-		trunk(piece).Parent = model
-	end
 	return model
 end
 
@@ -171,7 +183,7 @@ local function mark(point: Sketch.Mark, parent: Instance)
 	part.Parent = parent
 end
 
--- Lamps `outside` are only on when it is dark; Weather switches them.
+-- Lamps `outside` are only on when it is dark.
 local function lamp(light: Sketch.Light, parent: Instance, outside: boolean)
 	local part = base("Lamp", Vector3.new(0.2, 0.2, 0.2), CFrame.new(light.at[1], light.at[2], light.at[3]))
 	part.Transparency = 1
@@ -189,12 +201,13 @@ local function lamp(light: Sketch.Light, parent: Instance, outside: boolean)
 	source.Range = light.range
 	source.Brightness = light.bright
 	source.Color = colour(light.colour)
-	source.Shadows = not outside
+	-- Client/Nearby switches on what is near (and `Night` ones only in the dark), with shadows on the nearest.
+	source.Enabled, source.Shadows = false, false
 	if outside then
-		source.Enabled = false
-		CollectionService:AddTag(source, "NightLamp")
+		part:SetAttribute("Night", true)
 	end
 	source.Parent = part
+	part:AddTag("MapLamp")
 	part.Parent = parent
 end
 

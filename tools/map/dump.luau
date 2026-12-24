@@ -62,7 +62,14 @@ for _, area in all do
 			end
 		end
 	end
-	local ground = { x0 = b.x0, z0 = b.z0, step = STEP, rows = {} :: { any }, surfaces = {} :: { any } }
+	local ground = {
+		x0 = b.x0,
+		z0 = b.z0,
+		step = STEP,
+		water = Ground.WATER,
+		rows = {} :: { any },
+		surfaces = {} :: { any },
+	}
 	for z = b.z0, b.z1, STEP do
 		local heights, kinds = {}, {}
 		for x = b.x0, b.x1, STEP do
