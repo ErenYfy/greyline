@@ -59,7 +59,7 @@ export type Name =
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "MineClick" -- server, to all: where somebody stepped on a mine
-	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
+	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
 
 local NAMES: { Name } = {
 	"GunFire",

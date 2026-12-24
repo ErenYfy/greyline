@@ -55,7 +55,7 @@ local function possible(player: Player, spot: string): Quests.Step?
 	if progress and person then
 		for _, step in Quests.placing(progress, spot) do
 			local task = step.quest.tasks[step.task]
-			if task.kind == "place" and Quests.has(person, task.item) > 0 then
+			if Quests.ready(person, task) then
 				return step
 			end
 		end
@@ -94,16 +94,23 @@ local function onPlace(player: Player, spot: unknown)
 		return
 	end
 	local id, from = spot :: string, body.Position
-	if not near(id, from) or possible(player, id) == nil or not Hands.take(player, "quest", "hide") then
+	local step = if near(id, from) then possible(player, id) else nil
+	if step == nil then
 		return
 	end
+	local wanted = step.quest.tasks[step.task]
+	local act = if wanted.kind == "photo" then `treat {Quests.CAMERA}` else "hide"
+	if not Hands.take(player, "quest", act) then
+		return
+	end
+	local takes = Quests.takes(wanted)
 	jobs += 1
 	local job = jobs
 	hiding[player] = job
-	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + Spots.TIME)
+	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + takes, takes)
 	task.spawn(function()
 		local waited = 0
-		while waited < Spots.TIME do
+		while waited < takes do
 			waited += task.wait(TICK) or TICK
 			if hiding[player] ~= job then
 				return

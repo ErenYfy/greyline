@@ -8,6 +8,7 @@ export type Task =
 	| { kind: "extract", count: number, exit: string? } -- id in Raid/Extracts
 	| { kind: "give", item: string, count: number, found: boolean? } -- found: in a raid
 	| { kind: "place", item: string, spot: string }
+	| { kind: "photo", spot: string } -- with the camera from a special slot
 
 export type Reward = {
 	xp: number,

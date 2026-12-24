@@ -232,6 +232,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			return
 		end
 		t.tile.fade = if t.faded then 0.7 else nil
+		if t.faded then
+			Sheet.box(sheet, t.x + 1, t.y + 1, t.w - 1, t.h - 1, Style.back) -- hides the lines behind it
+		end
 		local first = #sheet + 1
 		Widgets.tile(sheet, t.x, t.y, t.w, t.h, s, t.tile)
 		for i = first, #sheet do
