@@ -115,7 +115,7 @@ function TraderScreen.click(action: Sheet.Action)
 	end
 end
 
-function TraderScreen.solve(width: number, height: number): Sheet.Sheet?
+function TraderScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet?
 	local root = InventoryClient.stash()
 	if root == nil then
 		return nil
@@ -124,6 +124,7 @@ function TraderScreen.solve(width: number, height: number): Sheet.Sheet?
 	sheet, areas = TraderLayout.solve({
 		width = width,
 		height = height,
+		notes = notes,
 		now = os.time() + clock,
 		stash = root,
 		records = records,

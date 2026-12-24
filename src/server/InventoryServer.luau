@@ -526,7 +526,11 @@ local actions: { [string]: Action } = {
 				return problem
 			end
 			if Inventory.stow(me.item, round) then
-				table.insert(place.item.rounds, round.id) -- no room: it goes back in
+				-- No room: it goes back in.
+				table.insert(place.item.rounds, round.id)
+				if round.issued then
+					place.item.freeRounds = Inventory.freeRounds(place.item) + 1
+				end
 				return "space"
 			end
 			changed(me)

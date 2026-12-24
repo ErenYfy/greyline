@@ -9,10 +9,12 @@ local Money = require("./Money")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
+local Widgets = require("../Menu/Widgets")
 
 export type View = {
 	width: number,
 	height: number,
+	notes: { [string]: string }?, -- for the tabs, see Menu/Page
 	unix: number,
 	me: number, -- user id
 	level: number,
@@ -32,7 +34,8 @@ export type View = {
 
 local MarketLayout = {}
 
-local ROW, GAP = 38, 5
+local ROW, GAP = 78, 9
+local LEFT, RIGHT = 1080, 1130 -- selling: how wide the left side is, where the right one starts
 local NUDGES = { -0.25, -0.05, 0.05, 0.25 }
 
 local function name(item: Items.Item): string
@@ -49,9 +52,9 @@ end
 
 local function pager(
 	sheet: Sheet.Sheet,
-	x: number,
+	area: Page.Area,
+	right: number,
 	y: number,
-	w: number,
 	page: number,
 	pages: number,
 	action: string
@@ -59,89 +62,113 @@ local function pager(
 	if pages <= 1 then
 		return
 	end
+	local s, px = area.s, area.px
 	local function go(to: number): Sheet.Action?
 		return if to >= 1 and to <= pages then { name = action, arg = to } else nil
 	end
-	Sheet.button(sheet, x + w - 250, y, 80, 30, "Before", go(page - 1), { size = 13 })
-	Sheet.text(sheet, x + w - 165, y + 6, 80, `{page} of {pages}`, { size = 13, align = "middle" })
-	Sheet.button(sheet, x + w - 80, y, 80, 30, "Next", go(page + 1), { size = 13 })
+	local w, h = px(100), px(34)
+	Sheet.button(sheet, right - w * 3, y, w, h, "Before", go(page - 1), { size = 13 * s })
+	Sheet.text(sheet, right - w * 2, y + px(7), w, `{page} of {pages}`, { size = 13 * s, align = "middle" })
+	Sheet.button(sheet, right - w, y, w, h, "Next", go(page + 1), { size = 13 * s })
 end
 
-local function buying(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number)
+-- The surface of one line in a list, with the item's picture and name on it.
+local function row(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	x: number,
+	y: number,
+	w: number,
+	item: Items.Item,
+	look: { action: Sheet.Action?, chosen: boolean? }
+)
+	local s, px = area.s, area.px
+	table.insert(
+		sheet,
+		{
+			x = x,
+			y = y,
+			w = w,
+			h = px(ROW),
+			fill = if look.chosen then Style.cell else Style.panel,
+			low = if look.chosen then Style.cellLow else Style.back,
+			line = if look.chosen then Style.accent else Style.line,
+			action = look.action,
+		} :: Sheet.Element
+	)
+	Page.thing(sheet, area, x + px(8), y + px(8), px(130), px(ROW - 16), item.id)
+	local more = state(item)
+	Sheet.text(sheet, x + px(156), y + px(if more == "" then 26 else 14), px(560), name(item), {
+		size = 16 * s,
+		bold = true,
+	})
+	if more ~= "" then
+		Sheet.text(sheet, x + px(156), y + px(41), px(560), more, { size = 13 * s, colour = Style.dim })
+	end
+end
+
+local function buying(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
+	local s, px = area.s, area.px
+	local x, w = area.x, area.w
 	local money = Money.has(view.stash :: Items.Item)
 	local rows = view.rows
-	if rows == nil then
-		Sheet.text(sheet, x, y, w, "Looking", { size = 14, colour = Style.dim })
-		return
-	elseif #rows == 0 then
-		Sheet.text(sheet, x, y, w, "Nobody sells anything here now", { size = 14, colour = Style.dim })
+	if rows == nil or #rows == 0 then
+		Sheet.text(sheet, x, y, w, if rows then "Nobody sells anything here now" else "Looking", {
+			size = 15 * s,
+			colour = Style.dim,
+		})
 		return
 	end
-	for _, row in rows do
-		local count = Inventory.count(row.item)
-		local own = row.seller == view.me
-		Sheet.box(sheet, x, y, w, ROW, Style.panel)
-		if own then
-			Sheet.box(sheet, x, y, 3, ROW, Style.accent)
-		end
-		Sheet.text(sheet, x + 14, y + 9, math.floor(w * 0.4), name(row.item), { size = 14 })
+	for _, each in rows do
+		local count = Inventory.count(each.item)
+		local own = each.seller == view.me
 		-- A click on the row shows only this kind of thing, or everything again.
-		sheet[#sheet].action = {
-			name = "only",
-			arg = if view.only then nil else row.item.id,
-		}
-		Sheet.text(
-			sheet,
-			x + math.floor(w * 0.43),
-			y + 10,
-			math.floor(w * 0.1),
-			state(row.item),
-			{ size = 13, colour = Style.dim }
-		)
-		Sheet.text(
-			sheet,
-			x + math.floor(w * 0.54),
-			y + 10,
-			math.floor(w * 0.16),
-			if own then "You" else row.name,
-			{ size = 13, colour = Style.dim }
-		)
+		row(sheet, area, x, y, w, each.item, {
+			action = { name = "only", arg = if view.only then nil else each.item.id },
+			chosen = own,
+		})
+		Sheet.text(sheet, x + px(780), y + px(28), px(330), if own then "You" else each.name, {
+			size = 14 * s,
+			colour = if own then Style.accent else Style.dim,
+		})
 		if count > 1 then
 			Sheet.text(
 				sheet,
-				x + math.floor(w * 0.7),
-				y + 10,
-				w - math.floor(w * 0.7) - 152,
-				`{Sheet.number(math.ceil(row.price / count))} each`,
-				{ size = 13, colour = Style.dim, align = "right" }
+				x + px(1130),
+				y + px(28),
+				px(420),
+				`{Sheet.number(math.ceil(each.price / count))} each`,
+				{ size = 14 * s, colour = Style.dim, align = "right" }
 			)
 		end
-		local sure = view.sure == row.id
+		local sure = view.sure == each.id
 		Sheet.button(
 			sheet,
-			x + w - 144,
-			y + 4,
-			138,
-			ROW - 8,
-			if sure then "Yes, buy it" else `{Sheet.number(row.price)} Marks`,
-			if not own and money >= row.price
-				then { name = "buy", arg = { id = row.id, price = row.price } }
+			x + w - px(254),
+			y + px(17),
+			px(240),
+			px(44),
+			if sure then "Yes, buy it" else `{Sheet.number(each.price)} Marks`,
+			if not own and money >= each.price
+				then { name = "buy", arg = { id = each.id, price = each.price } }
 				else nil,
-			{ size = 13, fill = if sure then { 58, 88, 56 } else nil }
+			{ size = 16 * s, bold = true, fill = if sure then Style.accent else nil }
 		)
-		y += ROW + GAP
+		y += px(ROW) + px(GAP)
 	end
 	if view.only then
-		Sheet.button(sheet, x, y + 4, 120, 30, "Show all", { name = "only", arg = nil }, { size = 13 })
+		Sheet.button(sheet, x, y, px(140), px(34), "Show all", { name = "only", arg = nil }, {
+			size = 13 * s,
+		})
 	end
-	pager(sheet, x, y + 4, w, view.page, view.pages, "page")
+	pager(sheet, area, x + w, y, view.page, view.pages, "page")
 end
 
-local function pick(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number)
-	local stash = view.stash :: Items.Item
-	local list = Market.sellable(stash)
-	Sheet.text(sheet, x, y, w, "Found in a raid, ready to sell", { size = 15, bold = true })
-	y += 30
+local function pick(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
+	local s, px = area.s, area.px
+	local x, w = area.x, px(LEFT)
+	local list = Market.sellable(view.stash :: Items.Item)
+	y = Widgets.heading(sheet, x, y, w, s, "READY TO SELL", "Found in a raid")
 	if #list == 0 then
 		Sheet.text(
 			sheet,
@@ -149,184 +176,163 @@ local function pick(sheet: Sheet.Sheet, view: View, x: number, y: number, w: num
 			y,
 			w,
 			"What you carry out of a raid and put in your stash shows up here.",
-			{ size = 13, colour = Style.dim }
+			{ size = 14 * s, colour = Style.dim }
 		)
 		return
 	end
-	local rows = Market.ROWS - 2
+	local rows = Market.ROWS - 1
 	local pages = math.ceil(#list / rows)
 	local page = math.clamp(view.sellPage, 1, pages)
 	for i = (page - 1) * rows + 1, math.min(#list, page * rows) do
 		local item = list[i]
-		Sheet.button(
-			sheet,
-			x,
-			y,
-			w,
-			ROW,
-			"",
-			{ name = "pick", arg = item.uid },
-			{ size = 14, fill = if view.pick == item.uid then Style.cell else Style.panel }
-		)
-		Sheet.text(sheet, x + 14, y + 9, w - 210, name(item), { size = 14 })
+		row(sheet, area, x, y, w, item, {
+			action = { name = "pick", arg = item.uid },
+			chosen = view.pick == item.uid,
+		})
 		Sheet.text(
 			sheet,
-			x + w - 190,
-			y + 10,
-			176,
+			x + w - px(280),
+			y + px(27),
+			px(262),
 			`worth {Sheet.number(Market.value(item))}`,
-			{ size = 13, colour = Style.dim, align = "right" }
+			{ size = 15 * s, colour = Style.dim, align = "right" }
 		)
-		y += ROW + GAP
+		y += px(ROW) + px(GAP)
 	end
-	pager(sheet, x, y + 4, w, page, pages, "sellPage")
+	pager(sheet, area, x + w, y, page, pages, "sellPage")
 end
 
-local function offer(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number): number
+local function offer(sheet: Sheet.Sheet, area: Page.Area, view: View, x: number, y: number, w: number): number
+	local s, px = area.s, area.px
 	local stash = view.stash :: Items.Item
 	local spot = if view.pick then Inventory.find(stash, view.pick) else nil
+	y = Widgets.heading(sheet, x, y, w, s, "YOUR PRICE")
+	local h, pad = px(262), px(16)
+	Widgets.panel(sheet, x, y, w, h, s)
 	if spot == nil then
-		Sheet.text(
-			sheet,
-			x,
-			y,
-			w,
-			"Pick something on the left to sell it.",
-			{ size = 13, colour = Style.dim }
-		)
-		return y + 34
+		Sheet.text(sheet, x, y + h // 2 - px(12), w, "Pick something on the left to sell it.", {
+			size = 14 * s,
+			colour = Style.dim,
+			align = "middle",
+		})
+		return y + h
 	end
 	local fee = Market.fee(view.price, Market.value(spot.item))
 	local full = #view.mine >= Market.places(view.level)
-	Sheet.text(sheet, x, y, w, name(spot.item), { size = 15, bold = true })
-	Sheet.text(
-		sheet,
-		x,
-		y + 28,
-		w,
-		`{Sheet.number(view.price)} Marks`,
-		{ size = 22, bold = true, colour = Style.accent }
-	)
-	local buttonW = (w - 3 * 6) // 4
+	local pictureW, inner = px(220), w - pad * 2
+	Page.thing(sheet, area, x + pad, y + pad, pictureW, px(110), spot.item.id)
+	local tx = x + pad + pictureW + px(20)
+	local tw = x + w - pad - tx
+	Sheet.text(sheet, tx, y + px(24), tw, name(spot.item), { size = 17 * s, bold = true })
+	Sheet.text(sheet, tx, y + px(56), tw, `{Sheet.number(view.price)} Marks`, {
+		size = 26 * s,
+		bold = true,
+		colour = Style.accentHigh,
+	})
+	local gap = px(8)
+	local buttonW = (inner - 3 * gap) // 4
 	for i, by in NUDGES do
 		Sheet.button(
 			sheet,
-			x + (i - 1) * (buttonW + 6),
-			y + 64,
+			x + pad + (i - 1) * (buttonW + gap),
+			y + px(140),
 			buttonW,
-			30,
+			px(36),
 			if by > 0 then `+{by * 100}%` else `{by * 100}%`,
 			{ name = "nudge", arg = by },
-			{ size = 13 }
+			{ size = 14 * s }
 		)
 	end
 	Sheet.button(
 		sheet,
-		x,
-		y + 102,
-		w,
-		42,
+		x + pad,
+		y + px(192),
+		inner,
+		px(54),
 		if full then "All your places are taken" else `Sell it  ·  fee {Sheet.number(fee)} Marks`,
 		if not full and Money.has(stash) >= fee
 			then { name = "sell", arg = { uid = spot.item.uid, price = view.price } }
 			else nil,
-		{ size = 15, bold = true, fill = { 92, 78, 46 } }
+		{ size = 17 * s, bold = true, fill = Style.accent }
 	)
-	return y + 162
+	return y + h
 end
 
-local function mine(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number, bottom: number)
-	Sheet.text(
-		sheet,
-		x,
-		y,
-		w,
-		`Your offers {#view.mine}/{Market.places(view.level)}`,
-		{ size = 15, bold = true }
-	)
-	y += 28
+local function mine(sheet: Sheet.Sheet, area: Page.Area, view: View, x: number, y: number, w: number)
+	local s, px = area.s, area.px
+	local places = Market.places(view.level)
+	y = Widgets.heading(sheet, x, y, w, s, "YOUR OFFERS", `{#view.mine} of {places}`)
+	if #view.mine == 0 then
+		Sheet.text(sheet, x, y, w, "You aren't selling anything", { size = 14 * s, colour = Style.dim })
+	end
+	-- Many offers make thinner rows.
+	local h = math.min(px(60), (area.bottom - y) // math.max(1, #view.mine) - px(6))
 	for _, own in view.mine do
-		if y + 50 > bottom then
-			break
-		end
-		Sheet.box(sheet, x, y, w, 48, Style.panel)
-		Sheet.text(sheet, x + 12, y + 5, w - 110, name(own.item), { size = 13 })
+		Widgets.panel(sheet, x, y, w, h, s)
+		Page.thing(sheet, area, x + px(6), y + px(6), px(84), h - px(12), own.item.id)
+		Sheet.text(sheet, x + px(104), y + h // 2 - px(22), w - px(250), name(own.item), { size = 14 * s })
 		Sheet.text(
 			sheet,
-			x + 12,
-			y + 26,
-			w - 110,
+			x + px(104),
+			y + h // 2 - px(1),
+			w - px(250),
 			`{Sheet.number(own.price)} Marks, {Page.time(own.till - view.unix)} left`,
-			{ size = 12, colour = Style.dim }
+			{ size = 12 * s, colour = Style.dim }
 		)
 		Sheet.button(
 			sheet,
-			x + w - 90,
-			y + 9,
-			82,
-			30,
+			x + w - px(130),
+			y + h // 2 - px(17),
+			px(118),
+			px(34),
 			"Take back",
 			{ name = "close", arg = own.id },
-			{ size = 12 }
+			{ size = 13 * s }
 		)
-		y += 52
+		y += h + px(6)
 	end
 end
 
 function MarketLayout.solve(view: View): Sheet.Sheet
-	local sheet, frame = Page.new(view.width, view.height, "MARKET", view.news)
-	local x, y, w = frame.x, frame.y, frame.w
-	if view.stash == nil then
-		Page.loading(sheet, frame)
-		return sheet
-	end
-	if view.level < Market.LEVEL then
+	local sheet, area = Page.start(view.width, view.height)
+	local s, px = area.s, area.px
+	local stash = view.stash
+	if stash == nil then
+		Page.loading(sheet, area)
+	elseif view.level < Market.LEVEL then
 		Sheet.text(
 			sheet,
-			x,
-			y,
-			w,
+			area.x,
+			area.y,
+			area.w,
 			`The market opens at level {Market.LEVEL}. You are level {view.level}.`,
-			{ size = 16 }
+			{ size = 17 * s }
 		)
-		return sheet
-	end
-	Sheet.text(
-		sheet,
-		x + 200,
-		y - 48,
-		w - 330,
-		`{Sheet.number(Money.has(view.stash))} Marks in your stash`,
-		{ size = 13, colour = Style.dim, align = "right" }
-	)
-	local tabs = table.clone(Market.SHELVES)
-	table.insert(tabs, { id = "sell", name = "Sell" })
-	local tabW = (w - (#tabs - 1) * 6) // #tabs
-	for i, tab in tabs do
-		local tx = x + (i - 1) * (tabW + 6)
-		Sheet.button(
-			sheet,
-			tx,
-			y,
-			tabW,
-			34,
-			tab.name,
-			{ name = "tab", arg = tab.id },
-			{ size = 13, bold = view.tab == tab.id }
-		)
-		if view.tab == tab.id then
-			Sheet.box(sheet, tx, y + 32, tabW, 2, Style.accent)
+	else
+		local chips, active = {}, #Market.SHELVES + 1
+		for i, shelf in Market.SHELVES do
+			chips[i] = { text = shelf.name, action = { name = "tab", arg = shelf.id } :: Sheet.Action }
+			if shelf.id == view.tab then
+				active = i
+			end
+		end
+		table.insert(chips, { text = "Sell", action = { name = "tab", arg = "sell" } })
+		local y = Page.chips(sheet, area, area.x, area.y, area.w, #chips, chips, active) + px(12)
+		if view.tab == "sell" then
+			pick(sheet, area, view, y)
+			local x = area.x + px(RIGHT)
+			local w = area.x + area.w - x
+			mine(sheet, area, view, x, offer(sheet, area, view, x, y, w) + px(22), w)
+		else
+			buying(sheet, area, view, y)
 		end
 	end
-	y += 50
-	if view.tab == "sell" then
-		local left = math.floor(w * 0.58)
-		pick(sheet, view, x, y, left)
-		local rightX, rightW = x + left + 36, w - left - 36
-		mine(sheet, view, rightX, offer(sheet, view, rightX, y, rightW), rightW, frame.bottom)
-	else
-		buying(sheet, view, x, y, w)
-	end
+	Page.finish(sheet, view.width, view.height, {
+		page = "market",
+		notes = view.notes,
+		marks = if stash then Money.has(stash) else nil,
+		news = view.news,
+	})
 	return sheet
 end
 

@@ -24,10 +24,11 @@ function InsuranceScreen.waiting(): number
 	return count
 end
 
-function InsuranceScreen.solve(width: number, height: number): Sheet.Sheet
+function InsuranceScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	return InsuranceLayout.solve({
 		width = width,
 		height = height,
+		notes = notes,
 		unix = math.floor(workspace:GetServerTimeNow()),
 		me = Players.LocalPlayer.UserId,
 		person = InventoryClient.person(),
