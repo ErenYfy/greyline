@@ -902,7 +902,7 @@ local function above(p: Part, stage: number)
 		s:box("concrete", raw, { x0, low, z0 }, { x1, TOP, z1 })
 		-- Its name over the front.
 		local x, z = Place.at(spot, 0, -0.05)
-		s:prop(`sign_{spot.id}`, x, low + 1.3, z, spot.turn, 1.6)
+		s:prop(`sign_{spot.id}`, x, low + (if spot.y == DECK then 0.4 else 1.3), z, spot.turn, 1.6)
 		if stage > 1 then
 			local gx, gz = Place.at(spot, -WIDE, 0)
 			local hx, hz = Place.at(spot, WIDE, -0.12)
