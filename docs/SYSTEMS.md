@@ -114,7 +114,7 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 
 ## Sound files
 
-Every sound is asked for by the name of its file, such as `steps/wood` or `guns/ak47/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
+Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
 
 ## Getting models ready for upload
 
