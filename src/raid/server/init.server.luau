@@ -7,6 +7,7 @@ local Common = ServerScriptService.Common
 
 local Characters = require(Common.Characters)
 local GunServer = require(Common.GunServer)
+local Health = require(Common.Health)
 local Range = require("@self/Range")
 
 local START_GUN = "ar556_sentry"
@@ -23,6 +24,12 @@ GunServer.onHit(function(hit)
 	Range.hit(hit.result)
 end)
 GunServer.start()
+Health.start()
+Health.onDeath(function(_, death)
+	if death.player then
+		GunServer.take(death.player)
+	end
+end)
 Characters.onSpawn(function(player, character)
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") then
