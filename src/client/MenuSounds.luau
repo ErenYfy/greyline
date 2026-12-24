@@ -1,12 +1,19 @@
 --!strict
--- Small sounds for menus and for handling items. It listens to every button and
--- to what the inventory says changed, so no menu has to think about sound.
+-- Small sounds for menus and for handling items. It listens to every button, to
+-- what the inventory says changed and to levels and quests, so no menu has to
+-- think about sound.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
+local Net = require(ReplicatedStorage.Shared.Net)
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local SheetView = require("./SheetView")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
@@ -15,7 +22,7 @@ local MenuSounds = {}
 local GAP = 0.06 -- seconds, so sorting a whole bag isn't a rattle
 local last: { [string]: number } = {}
 
--- Also for menus that want a sound of their own: "confirm", "tab", "raid".
+-- `name` is a file, like "menu/raid". RaidSounds uses this too.
 function MenuSounds.play(name: string, volume: number?)
 	local takes = Sounds.takes(name)
 	local now = os.clock()
@@ -44,40 +51,92 @@ local function button(thing: Instance)
 	end)
 end
 
+-- Most menus are sheets, whose buttons are only drawn.
+local function sheets()
+	local on: Sheet.Element? = nil
+	local onName = ""
+	local mouse = Vector2.zero
+	RunService.RenderStepped:Connect(function()
+		on = SheetView.hovered()
+		local action = on and on.action
+		local name = if on and action then `{action.name} {on.text or ""} {on.x} {on.y}` else ""
+		local at = UserInputService:GetMouseLocation()
+		-- Not when the page moved under a mouse that rests, or the mouse turns a gun.
+		if
+			name ~= onName
+			and name ~= ""
+			and at ~= mouse
+			and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		then
+			MenuSounds.play("menu/hover")
+		end
+		onName, mouse = name, at
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		local action = on and on.action
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and action then
+			MenuSounds.play(WorldSounds.click(action.name))
+		end
+	end)
+end
+
+-- Levels, quests and the news lines.
+local function progress()
+	local before: Quests.Progress? = nil
+	local playedAt = -math.huge
+	Net.event("ProgressState").OnClientEvent:Connect(function(new: Quests.Progress)
+		local sound = before and WorldSounds.progress(before, new)
+		before = new
+		if sound then
+			playedAt = os.clock()
+			MenuSounds.play(sound, 0.7)
+		end
+	end)
+	Net.event("ProgressNews").OnClientEvent:Connect(function()
+		-- The line usually belongs to what was just heard.
+		if os.clock() - playedAt > 0.5 then
+			MenuSounds.play("menu/notice")
+		end
+	end)
+end
+
 function MenuSounds.start()
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui.DescendantAdded:Connect(button)
 	for _, thing in gui:GetDescendants() do
 		button(thing)
 	end
-	InventoryClient.onRefused(function()
+	sheets()
+	progress()
+	local function refused()
 		MenuSounds.play("menu/error")
-	end)
+	end
+	InventoryClient.onRefused(refused)
+	Net.event("LobbyNo").OnClientEvent:Connect(refused)
 
 	local before: WorldSounds.Held? = nil
 	local owner: string? = nil
 	local open: { [string]: string } = {} -- what is being searched, and its id
 	InventoryClient.onChanged(function()
-		local person = InventoryClient.person()
+		local person, stash = InventoryClient.person(), InventoryClient.stash()
 		if person then
-			local now = WorldSounds.held(person)
-			-- Reloading moves magazines too, and has its own sounds.
-			if before and owner == person.uid and Input.inMenu() then
-				local sound = WorldSounds.change(before, now)
-				if sound then
-					MenuSounds.play(sound)
-				end
-			elseif before and owner == person.uid then
-				local sound = WorldSounds.gained(before, now)
+			local now = if stash then WorldSounds.held(person, stash) else WorldSounds.held(person)
+			local whose = if stash then `{person.uid} {stash.uid}` else person.uid
+			if before and owner == whose then
+				-- Reloading moves magazines too, and has its own sounds.
+				local sound = if stash
+					then WorldSounds.deal(before, now)
+					elseif Input.inMenu() then WorldSounds.change(before, now)
+					else WorldSounds.gained(before, now)
 				if sound then
 					MenuSounds.play(sound)
 				end
 			end
-			before, owner = now, person.uid
+			before, owner = now, whose
 		end
 		local roots = InventoryClient.roots()
 		for uid, root in roots do
-			if open[uid] == nil and uid ~= owner then
+			if open[uid] == nil and (person == nil or uid ~= person.uid) then
 				open[uid] = root.id
 				-- Things on the ground and the stash aren't opened.
 				if root.id == "@person" then

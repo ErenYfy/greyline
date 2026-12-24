@@ -23,6 +23,9 @@ export type Name =
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
+	| "Thunder" -- server: seconds between the flash and the sound
+	| "MineClick" -- server: position of a mine someone stepped on
+	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
@@ -63,6 +66,9 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
+	"Thunder",
+	"MineClick",
+	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
 	"InventoryAsk",

@@ -95,11 +95,86 @@ return {
 		assert(WorldSounds.item("ar556_sentry") == "loot/gun")
 	end,
 	["day turns into night outside, and indoors it hums"] = function()
-		local noon, midnight = WorldSounds.ambience(12, false), WorldSounds.ambience(0, false)
+		local function mix(clock: number, indoors: boolean): any
+			return WorldSounds.ambience({ clock = clock, indoors = indoors, rain = 0, wind = 0.3 })
+		end
+		local noon, midnight = mix(12, false), mix(0, false)
 		assert(noon.day > 0.5 and noon.night == 0 and midnight.night > 0.5 and midnight.day == 0)
-		local inside = WorldSounds.ambience(12, true)
+		local inside = mix(12, true)
 		assert(inside.indoors > inside.day and noon.indoors == 0)
-		local dusk = WorldSounds.ambience(20, false)
+		local dusk = mix(20, false)
 		assert(math.abs(dusk.day - dusk.night) < 0.01)
+	end,
+	["rain drums on the roof indoors and hushes the birds"] = function()
+		local function mix(indoors: boolean, rain: number, wind: number): any
+			return WorldSounds.ambience({ clock = 12, indoors = indoors, rain = rain, wind = wind })
+		end
+		local dry, wet, roof = mix(false, 0, 0.3), mix(false, 1, 0.8), mix(true, 1, 0.8)
+		assert(dry.rain == 0 and dry.roof == 0 and dry.storm == 0)
+		assert(wet.rain > 0.5 and wet.roof == 0 and wet.day < dry.day and wet.storm > 0.2)
+		assert(roof.roof > 0.4 and roof.rain == 0)
+		for _, sounds in { dry, wet, roof } do
+			for name in WorldSounds.LOOPS do
+				assert(sounds[name] >= 0 and sounds[name] <= 0.8, name)
+			end
+		end
+	end,
+	["thunder close by cracks, far away it only rolls"] = function()
+		local near, loud = WorldSounds.thunder(1, false)
+		local far, soft = WorldSounds.thunder(9, false)
+		assert(near == "weather/thunder_near" and far == "weather/thunder_far" and loud > soft)
+		local _, inside = WorldSounds.thunder(1, true)
+		assert(inside < loud)
+		assert(WorldSounds.door("metal", true) == "doors/metal_open")
+		assert(WorldSounds.door("?", false) == "doors/wood_close")
+	end,
+	["deals sound like money, gun parts like tools"] = function()
+		local function stash(...: any): any
+			local inside = {}
+			for i, item in { ... } do
+				table.insert(inside, at(i, item))
+			end
+			return { uid = "stash", id = "@stash", grids = { inside } }
+		end
+		local money: any = nil
+		for _, def in Items.list do
+			money = if def.money then def.id else money
+		end
+		local part: any = nil
+		for _, def in Items.list do
+			part = if def.part then def.id else part
+		end
+		assert(money and part)
+		local bandage = { uid = "b", id = "bandage" }
+		local rich = WorldSounds.held(person({}, {}), stash({ uid = "m", id = money, count = 500 }))
+		local bought =
+			WorldSounds.held(person({}, {}), stash({ uid = "m", id = money, count = 380 }, bandage))
+		assert(
+			WorldSounds.deal(rich, bought) == "loot/money" and WorldSounds.deal(bought, rich) == "loot/money"
+		)
+		assert(WorldSounds.deal(rich, rich) == nil)
+
+		local loose = { uid = "p", id = part }
+		local bare = { uid = "g", id = "ar556_sentry", parts = {} }
+		local built = { uid = "g", id = "ar556_sentry", parts = { x = loose } }
+		local off = WorldSounds.held(person({}, {}), stash(bare, loose))
+		local on = WorldSounds.held(person({}, {}), stash(built))
+		assert(WorldSounds.deal(off, on) == "gunsmith/fit" and WorldSounds.deal(on, off) == "gunsmith/off")
+		-- A whole gun that arrives is a gun, however many parts it has.
+		local empty = WorldSounds.held(person({}, {}), stash())
+		assert(WorldSounds.deal(empty, on) == "loot/gun")
+	end,
+	["a new level, a finished quest and a taken one each have a sound"] = function()
+		local Quests = harness.shared("Progress/Quests")
+		local before, after = Quests.new(), Quests.new()
+		assert(WorldSounds.progress(before, after) == nil)
+		after.quests.a = { counts = { 0 } }
+		assert(WorldSounds.progress(before, after) == "menu/take")
+		before.quests.a = { counts = { 0 } }
+		after.quests.a = { counts = { 1 }, done = true }
+		assert(WorldSounds.progress(before, after) == "menu/quest")
+		after.xp = 5000
+		assert(WorldSounds.progress(before, after) == "menu/level")
+		assert(WorldSounds.click("start") == "menu/raid" and WorldSounds.click("nudge") == "menu/click")
 	end,
 }
