@@ -1,0 +1,45 @@
+--!strict
+-- What a gun is. Everything about how it's held comes from `rig` (generated from
+-- the Blender model), never from numbers tuned for one gun.
+export type Rig = {
+	points: { [string]: Vector3 },
+	pivots: { [string]: Vector3 },
+	min: Vector3,
+	max: Vector3,
+}
+
+export type FireMode = "safe" | "semi" | "auto"
+
+-- Whether a round is still in the chamber when the reload starts.
+export type ReloadKind = "loaded" | "empty"
+
+export type Recoil = {
+	climb: number, -- camera, degrees up per shot
+	side: number, -- camera, degrees left or right at most
+	settle: number, -- share of the climb that comes back by itself
+	kick: number, -- gun, studs back
+	tilt: number, -- gun, degrees up
+	aimed: number, -- multiplier while aiming
+}
+
+export type Gun = {
+	id: string,
+	name: string,
+	hold: string, -- key in View/Holds
+	reload: string, -- key in View/Reloads
+	rig: Rig,
+	caliber: string,
+	modes: { FireMode },
+	rpm: number,
+	magSize: number,
+	muzzleSpeed: number, -- studs per second
+	damage: number,
+	spread: number, -- degrees, the gun's own accuracy
+	aimTime: number, -- seconds to bring the sights up
+	aimZoom: number, -- field of view multiplier while aiming
+	recoil: Recoil,
+	reloadTime: { [ReloadKind]: number }, -- seconds
+	sounds: string, -- key in Guns/Sounds
+}
+
+return nil

@@ -30,43 +30,22 @@ jobs:
           echo "/tmp/luau-lsp" >> "$GITHUB_PATH"
           curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
 
-      - name: Install Wally packages
-        run: wally install
+      - name: Unit tests (Lune)
+        run: lune run tests/run
 
       - name: Format (StyLua)
-        run: stylua --check src tests
+        run: stylua --check src tests tools
 
       - name: Lint (Selene)
         run: |
           selene generate-roblox-std
-          selene src tests
+          selene src
 
-      - name: Build places (Rojo)
-        run: |
-          rojo build hideout.project.json -o Hideout.rbxl
-          rojo build raid.project.json -o Raid.rbxl
+      - name: Build place (Rojo)
+        run: rojo build raid.project.json -o Raid.rbxl
 
       - name: Type check (luau-lsp, strict)
         run: |
-          status=0
-          for project in hideout raid; do
-            echo "::group::$project"
-            rojo sourcemap "$project.project.json" -o sourcemap.json
-            luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
-              --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc \
-              --ignore="ServerPackages/**" --ignore="Packages/**" \
-              src/shared src/server "src/$project" || status=1
-            echo "::endgroup::"
-          done
-          exit $status
-
-      - name: Unit tests (Lune)
-        run: lune run tests/run
-
-      - name: Upload place files
-        uses: actions/upload-artifact@v4
-        with:
-          name: greyline-places
-          path: |
-            Hideout.rbxl
-            Raid.rbxl
+          rojo sourcemap raid.project.json -o sourcemap.json
+          luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
+            --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src

@@ -1,0 +1,11 @@
+--!strict
+-- Starts the raid's client systems, in the order they depend on each other.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage.Client
+
+require(Client.Input).start()
+require(Client.Mover).start()
+require(Client.Effects).start()
+require(Client.GunController).start()
+require(Client.Hud).start()

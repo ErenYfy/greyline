@@ -1,0 +1,79 @@
+--!strict
+-- What an item is. Every system (inventory, guns, health, traders, loot) reads
+-- items through these types, so change them only together with docs/SYSTEMS.md.
+
+-- One kind of item. Written once in Items, the same for every player.
+export type Def = {
+	id: string,
+	name: string,
+	short: string, -- fits on an inventory tile
+	size: { w: number, h: number }, -- grid cells, not turned
+	weight: number, -- kg, empty
+	price: number, -- Marks
+	stack: number, -- 1 when it doesn't stack
+	slots: { Slot }, -- where it can be worn; empty for most items
+	grids: { { w: number, h: number } }?, -- space inside: bags, rigs, cases
+	-- What it does. One entry per thing it can do, each read by one system.
+	gun: string?, -- id in Guns
+	magazine: { caliber: string, size: number, fits: { string } }?,
+	ammo: Ammo?,
+	armor: Armor?,
+	medical: Medical?,
+	food: { energy: number, water: number, time: number }?,
+}
+
+export type Slot =
+	"primary"
+	| "secondary"
+	| "holster"
+	| "melee"
+	| "helmet"
+	| "headset"
+	| "eyes"
+	| "face"
+	| "armor"
+	| "rig"
+	| "backpack"
+	| "armband"
+	| "secure"
+
+export type Ammo = {
+	caliber: string,
+	damage: number, -- flesh damage at the muzzle
+	penetration: number, -- 0 to 100, against armor class * 10
+	armorDamage: number, -- 0 to 1, how fast it wears armor down
+	speed: number, -- multiplier on the gun's muzzle speed
+}
+
+export type Zone = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
+
+export type Armor = {
+	class: number, -- 1 to 6
+	durability: number,
+	zones: { Zone },
+}
+
+export type Medical = {
+	time: number, -- seconds to use
+	uses: number,
+	heals: number?, -- health points in the whole item
+	fixes: { "lightBleed" | "heavyBleed" | "fracture" | "pain" | "destroyed" },
+}
+
+-- One real item that somebody has. Plain data only, because it is saved.
+export type Item = {
+	uid: string, -- unique for ever; two items with one uid means a cheat or a bug
+	id: string,
+	count: number?, -- stacks
+	rounds: { string }?, -- magazines: ammo ids, the last one is fired first
+	chamber: string?, -- guns: the ammo id in the chamber
+	durability: number?,
+	uses: number?,
+	found: boolean?, -- found in this raid
+	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
+	grids: { { Placed } }?, -- what is inside, one list per grid
+}
+
+export type Placed = { x: number, y: number, turned: boolean, item: Item }
+
+return nil

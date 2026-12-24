@@ -1,62 +1,28 @@
 --!strict
--- Runs all pure-Luau specs under Lune: `lune run tests/run`
+-- Runs every spec: `lune run tests/run`, or one: `lune run tests/run view`
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 
-local specs = {
-	AILoadouts = require("./AILoadouts.spec"),
-	AimModel = require("./AimModel.spec"),
-	EquipSlots = require("./EquipSlots.spec"),
-	Arsenal = require("./Arsenal.spec"),
-	ArmorSlots = require("./ArmorSlots.spec"),
-	Ballistics = require("./Ballistics.spec"),
-	BehaviorTree = require("./BehaviorTree.spec"),
-	GearArt = require("./GearArt.spec"),
-	GearSlots = require("./GearSlots.spec"),
-	GearSources = require("./GearSources.spec"),
-	GunParts = require("./GunParts.spec"),
-	Grid = require("./Grid.spec"),
-	GunFeel = require("./GunFeel.spec"),
-	Health = require("./Health.spec"),
-	Hearing = require("./Hearing.spec"),
-	HitZones = require("./HitZones.spec"),
-	Items = require("./Items.spec"),
-	Keys = require("./Keys.spec"),
-	LootTables = require("./LootTables.spec"),
-	Magazine = require("./Magazine.spec"),
-	Melee = require("./Melee.spec"),
-	NpcLogic = require("./NpcLogic.spec"),
-	Perception = require("./Perception.spec"),
-	Projectile = require("./Projectile.spec"),
-	RateLimiter = require("./RateLimiter.spec"),
-	Recoil = require("./Recoil.spec"),
-	SearchState = require("./SearchState.spec"),
-	SoundBank = require("./SoundBank.spec"),
-	Stance = require("./Stance.spec"),
-	Trading = require("./Trading.spec"),
-	UseAnim = require("./UseAnim.spec"),
-	Validate = require("./Validate.spec"),
-	WeaponAnim = require("./WeaponAnim.spec"),
-	WeaponArt = require("./WeaponArt.spec"),
-	WeaponCondition = require("./WeaponCondition.spec"),
-	WeaponHold = require("./WeaponHold.spec"),
-	WeaponMods = require("./WeaponMods.spec"),
-	Weapons = require("./Weapons.spec"),
-	Weight = require("./Weight.spec"),
-}
-
-local passed, failed = 0, 0
-for specName, tests in specs do
-	for _, test in tests do
-		local ok, err = pcall(test.run)
-		if ok then
-			passed += 1
-			print(`  ok    {specName}: {test.name}`)
-		else
-			failed += 1
-			print(`  FAIL  {specName}: {test.name}\n        {err}`)
+local only = process.args[1]
+local passed, failures = 0, {}
+for _, file in fs.readDir("tests") do
+	local name = string.match(file, "^(.+)%.spec%.luau$")
+	if name and (only == nil or only == name) then
+		local tests = (require)(`./{name}.spec`) :: { [string]: () -> () }
+		for title, run in tests do
+			local ok, problem = pcall(run)
+			if ok then
+				passed += 1
+			else
+				table.insert(failures, `{name}: {title}\n      {problem}`)
+			end
 		end
 	end
 end
-
-print(`\n{passed} passed, {failed} failed`)
-process.exit(if failed > 0 then 1 else 0)
+for _, failure in failures do
+	print(`FAIL  {failure}`)
+end
+print(`{passed} passed, {#failures} failed`)
+if #failures > 0 or passed == 0 then
+	process.exit(1)
+end

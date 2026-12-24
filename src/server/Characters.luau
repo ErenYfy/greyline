@@ -1,0 +1,111 @@
+--!strict
+-- Spawns everyone as the same plain R15 operator (never their Roblox avatar)
+-- and keeps an eye on how fast they move.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Movement = require(ReplicatedStorage.Shared.Movement)
+local Net = require(ReplicatedStorage.Shared.Net)
+local SpeedGuard = require(ReplicatedStorage.Shared.SpeedGuard)
+
+local Characters = {}
+
+local CHECK_EVERY = 0.25
+local RESPAWN = 3
+
+local SKIN = Color3.fromRGB(201, 160, 130)
+local SHIRT = Color3.fromRGB(86, 90, 66)
+local TROUSERS = Color3.fromRGB(74, 70, 58)
+
+local guards: { [Player]: SpeedGuard.Guard } = {}
+local spawned: { (player: Player, character: Model) -> () } = {}
+
+function Characters.onSpawn(callback: (player: Player, character: Model) -> ())
+	table.insert(spawned, callback)
+end
+
+-- The server itself moved this player, so don't treat it as cheating.
+function Characters.moved(player: Player, position: Vector3)
+	local guard = guards[player]
+	if guard then
+		SpeedGuard.reset(guard, position, os.clock())
+	end
+end
+
+local function look(): HumanoidDescription
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = SKIN
+	description.TorsoColor = SHIRT
+	description.LeftArmColor = SHIRT
+	description.RightArmColor = SHIRT
+	description.LeftLegColor = TROUSERS
+	description.RightLegColor = TROUSERS
+	return description
+end
+
+local function spawnPlayer(player: Player)
+	if player.Parent == nil then
+		return
+	end
+	player:LoadCharacterWithHumanoidDescriptionAsync(look())
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character == nil or humanoid == nil then
+		return
+	end
+	humanoid.WalkSpeed = Movement.WALK
+	humanoid.BreakJointsOnDeath = false
+	character:SetAttribute("Crouched", false)
+	guards[player] = SpeedGuard.new()
+	for _, callback in spawned do
+		task.spawn(callback, player, character)
+	end
+	humanoid.Died:Once(function()
+		task.wait(RESPAWN)
+		spawnPlayer(player)
+	end)
+end
+
+local function check(player: Player, guard: SpeedGuard.Guard)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = humanoid and humanoid.RootPart
+	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
+		return
+	end
+	local back = SpeedGuard.check(guard, root.Position, os.clock(), Movement.SPRINT)
+	if back then
+		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+function Characters.start()
+	Players.CharacterAutoLoads = false
+	Net.event("Stance").OnServerEvent:Connect(function(player, crouched: unknown)
+		if type(crouched) == "boolean" and player.Character then
+			player.Character:SetAttribute("Crouched", crouched)
+		end
+	end)
+	Players.PlayerAdded:Connect(spawnPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(spawnPlayer, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		guards[player] = nil
+	end)
+	local waited = 0
+	RunService.Heartbeat:Connect(function(dt)
+		waited += dt
+		if waited < CHECK_EVERY then
+			return
+		end
+		waited = 0
+		for player, guard in guards do
+			check(player, guard)
+		end
+	end)
+end
+
+return Characters

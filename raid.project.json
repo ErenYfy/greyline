@@ -3,22 +3,34 @@
 	"tree": {
 		"$className": "DataModel",
 		"ReplicatedStorage": {
-			"Shared": { "$path": "src/shared" },
-			"Client": { "$path": "src/client" },
-			"Assets": { "$path": "assets" }
+			"Shared": {
+				"$path": "src/shared"
+			},
+			"Client": {
+				"$path": "src/client"
+			},
+			"Assets": {
+				"$path": "assets"
+			}
 		},
 		"ServerScriptService": {
-			"Common": { "$path": "src/server" },
-			"Server": { "$path": "src/raid/server" },
-			"ServerPackages": { "$path": "ServerPackages", "$ignoreUnknownInstances": true }
+			"Common": {
+				"$path": "src/server"
+			},
+			"Server": {
+				"$path": "src/raid/server"
+			}
 		},
 		"StarterPlayer": {
 			"$properties": {
 				"CameraMode": "LockFirstPerson",
-				"CharacterWalkSpeed": 12
+				"CharacterWalkSpeed": 11,
+				"LoadCharacterAppearance": false
 			},
 			"StarterPlayerScripts": {
-				"Client": { "$path": "src/raid/client" }
+				"Client": {
+					"$path": "src/raid/client"
+				}
 			}
 		},
 		"Workspace": {
@@ -29,7 +41,9 @@
 			}
 		},
 		"Players": {
-			"$properties": { "CharacterAutoLoads": false }
+			"$properties": {
+				"CharacterAutoLoads": false
+			}
 		},
 		"Lighting": {
 			"$properties": {

@@ -1,0 +1,348 @@
+--!strict
+-- The gun in the player's hands: firing, aiming, reloading, and the picture of
+-- it on screen. It predicts everything with the server's own rules and takes
+-- the server's word when the two disagree.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
+local Ease = require(ReplicatedStorage.Shared.Core.Ease)
+local Effects = require("./Effects")
+local GunModel = require(ReplicatedStorage.Shared.GunModel)
+local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
+local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
+local GunSounds = require("./GunSounds")
+local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
+local Guns = require(ReplicatedStorage.Shared.Guns)
+local Holds = require(ReplicatedStorage.Shared.View.Holds)
+local Input = require("./Input")
+local Mover = require("./Mover")
+local Net = require(ReplicatedStorage.Shared.Net)
+local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
+local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
+local Spring = require(ReplicatedStorage.Shared.Core.Spring)
+local Sway = require(ReplicatedStorage.Shared.View.Sway)
+
+local GunController = {}
+
+local FIELD_OF_VIEW = 70
+local SPRINT_TIME = 0.22
+local WALL_TIME = 0.16
+local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
+local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
+local TRACER_EVERY = 4
+
+type Held = {
+	gun: Guns.Gun,
+	state: GunState.State,
+	model: GunModel.GunModel,
+	arms: { Part }, -- left upper, left fore, right upper, right fore
+	ports: CFrame,
+}
+
+local player = Players.LocalPlayer
+local held: Held? = nil
+local rig: Model? = nil
+
+local aim, sprint, wall = 0, 0, 0
+local shots, burst = 0, 0
+local lastShot = -10
+local pressedAt = -10
+local soundsPlayed, bumpsPlayed = 0, 0
+local gunFrame = CFrame.new()
+
+local kickBack = Spring.new(0, 26, 0.62)
+local kickTurn = Spring.new(Vector3.zero, 24, 0.55)
+local sway = Sway.new()
+local pendingClimb, pendingSide, settling = 0, 0, 0
+
+local function sleeve(name: string): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Color = Color3.fromRGB(86, 90, 66)
+	part.Material = Enum.Material.Fabric
+	return part
+end
+
+function GunController.current(): (Guns.Gun?, GunState.State?)
+	if held then
+		return held.gun, held.state
+	end
+	return nil, nil
+end
+
+function GunController.drop()
+	if held then
+		held.model:destroy()
+		held = nil
+	end
+	if rig then
+		rig:Destroy()
+		rig = nil
+	end
+end
+
+function GunController.equip(id: string, state: GunState.State)
+	GunController.drop()
+	local gun = Guns.get(id)
+	if gun == nil then
+		warn(`[Guns] server gave an unknown gun: {id}`)
+		return
+	end
+	local model = GunModel.new(id, gun.rig.pivots.Magazine)
+	if model == nil then
+		return
+	end
+	local view = Instance.new("Model")
+	view.Name = "FirstPerson"
+	local arms = {}
+	for i, name in { "LeftUpper", "LeftFore", "RightUpper", "RightFore" } do
+		arms[i] = sleeve(name)
+		arms[i].Parent = view
+	end
+	model.root.Parent = view
+	view.Parent = workspace.CurrentCamera
+	rig = view
+	held = { gun = gun, state = state, model = model, arms = arms, ports = CFrame.new(gun.rig.points.Port) }
+	aim, sprint, wall = 0, 0, 0
+end
+
+-- Pulls the gun in when there's no room for the barrel.
+local function wallAhead(h: Held, camera: Camera): boolean
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { player.Character :: any, camera }
+	local reach = 0.5 - h.gun.rig.min.Z
+	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * reach, params) ~= nil
+end
+
+local function shoot(h: Held, camera: Camera, now: number)
+	shots += 1
+	burst = if now - lastShot < 0.35 then burst + 1 else 1
+	lastShot = now
+	local origin, direction = GunPose.shot(h.gun, gunFrame, aim > 0.9)
+	origin = camera.CFrame * origin
+	direction = camera.CFrame:VectorToWorldSpace(direction)
+	-- Leaning on cover can push the muzzle through it. Then the shot leaves from the eye.
+	local ignore: { Instance } = { player.Character :: any, camera }
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = ignore
+	local eye = camera.CFrame.Position
+	if workspace:Raycast(eye, origin - eye, params) then
+		origin = eye
+	end
+	Net.event("GunFire"):FireServer(origin, direction)
+	Effects.bullet(origin, direction, h.gun.muzzleSpeed, ignore, shots % TRACER_EVERY == 0)
+	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
+	Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
+	GunSounds.shot(h.gun.sounds)
+
+	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.crouched())
+	pendingClimb += kick.climb
+	pendingSide += kick.side
+	settling += kick.climb * h.gun.recoil.settle
+	kickBack:push(kick.back * 42)
+	kickTurn:push(Vector3.new(kick.tilt * 34, kick.side * 40, kick.roll * 34))
+end
+
+local function tryFire(h: Held, camera: Camera, now: number)
+	local mode = GunState.fireMode(h.gun, h.state)
+	local wants = if mode == "auto" then Input.held("fire") else now - pressedAt < PRESS_BUFFER
+	if not wants or wall > 0.5 or sprint > 0.35 then
+		return
+	end
+	local why = GunState.blocked(h.gun, h.state, now)
+	if why == "empty" or why == "safe" then
+		if now - pressedAt < PRESS_BUFFER then
+			pressedAt = -10
+			GunSounds.handling(h.gun.sounds, "dry")
+		end
+		return
+	end
+	if GunState.fire(h.gun, h.state, now) then
+		pressedAt = -10
+		shoot(h, camera, now)
+	end
+end
+
+local function startReload()
+	local h = held
+	if h == nil then
+		return
+	end
+	if GunState.startReload(h.gun, h.state, os.clock()) then
+		soundsPlayed, bumpsPlayed = 0, 0
+		Net.event("GunReload"):FireServer()
+	end
+end
+
+-- Runs the sounds and knocks of a reload and finishes it.
+local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progress: number }?
+	local reload = h.state.reload
+	if reload == nil then
+		return nil
+	end
+	local progress = (now - reload.startedAt) / (reload.endsAt - reload.startedAt)
+	local timeline = Reloads[h.gun.reload][reload.kind]
+	while timeline.sounds[soundsPlayed + 1] and progress >= timeline.sounds[soundsPlayed + 1].at do
+		soundsPlayed += 1
+		GunSounds.handling(h.gun.sounds, timeline.sounds[soundsPlayed].name :: any)
+	end
+	while timeline.bumps[bumpsPlayed + 1] and progress >= timeline.bumps[bumpsPlayed + 1].at do
+		bumpsPlayed += 1
+		local turn = timeline.bumps[bumpsPlayed].turn
+		kickTurn:push(turn * math.rad(1))
+	end
+	if GunState.finishReload(h.state, now) then
+		return nil
+	end
+	return { kind = reload.kind, progress = progress }
+end
+
+local function settleCamera(camera: Camera, dt: number)
+	local now = 1 - math.exp(-dt * 38)
+	local climb, side = pendingClimb * now, pendingSide * now
+	pendingClimb -= climb
+	pendingSide -= side
+	-- Let part of the climb come back once the shooting stops.
+	if settling > 0 and os.clock() - lastShot > 0.09 then
+		local back = settling * (1 - math.exp(-dt * 9))
+		settling -= back
+		climb -= back
+	end
+	local look = camera.CFrame
+	local pitch = math.asin(math.clamp(look.LookVector.Y, -1, 1))
+	climb = math.clamp(climb, math.rad(-79) - pitch, math.rad(79) - pitch)
+	camera.CFrame = CFrame.new(look.Position)
+		* CFrame.Angles(0, side, 0)
+		* look.Rotation
+		* CFrame.Angles(climb, 0, 0)
+end
+
+function GunController.step(dt: number)
+	local camera = workspace.CurrentCamera
+	local h = held
+	if camera == nil or h == nil then
+		return
+	end
+	local now = os.clock()
+	settleCamera(camera, dt)
+
+	local reload = stepReload(h, now)
+	local blocked = wallAhead(h, camera)
+	local aiming = Input.held("aim") and reload == nil and not blocked and not Mover.sprinting()
+	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
+	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
+	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
+	local shown = Ease.smooth(aim)
+	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown)
+	UserInputService.MouseDeltaSensitivity = 1 + (h.gun.aimZoom - 1) * shown
+
+	local back, turn = kickBack:step(dt), kickTurn:step(dt)
+	local pose = GunPose.solve(h.gun, {
+		aim = aim,
+		sprint = sprint,
+		wall = wall,
+		reload = reload,
+		sway = Sway.step(sway, camera.CFrame.Rotation, Mover.velocity, Mover.grounded, shown, sprint, dt),
+		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
+	})
+	gunFrame = pose.gun
+	tryFire(h, camera, now)
+
+	local world = camera.CFrame
+	h.model:pose(
+		world * pose.gun,
+		GunParts.solve(h.gun, {
+			sinceShot = now - lastShot,
+			boltOpen = h.state.boltOpen
+				and (
+					reload == nil
+					or not (
+						Reloads[h.gun.reload].empty.bolt
+						and reload.progress >= Reloads[h.gun.reload].empty.bolt :: number
+					)
+				),
+			trigger = if Input.held("fire") then 1 else 0,
+			mode = GunState.fireMode(h.gun, h.state),
+			boltCatch = pose.boltCatch,
+			charge = 0,
+		}),
+		if pose.magazine then world * pose.magazine else nil
+	)
+	local hold = Holds[h.gun.hold]
+	local left = ArmPose.solve(
+		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shown),
+		pose.support,
+		hold.left.pole:Lerp(hold.leftAimed.pole, shown)
+	)
+	local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+	for i, block in { left.upper, left.fore, right.upper, right.fore } do
+		h.arms[i].Size = block.size
+		h.arms[i].CFrame = world * block.cframe
+	end
+end
+
+function GunController.busy(): boolean
+	return held ~= nil and (held.state.reload ~= nil or os.clock() - lastShot < BUSY_AFTER_SHOT)
+end
+
+function GunController.aimShare(): number
+	return aim
+end
+
+function GunController.start()
+	Input.onPressed("fire", function()
+		pressedAt = os.clock()
+	end)
+	Input.onPressed("reload", startReload)
+	Input.onPressed("mode", function()
+		if held and held.state.reload == nil then
+			GunState.nextMode(held.gun, held.state)
+			GunSounds.handling(held.gun.sounds, "selector")
+			Net.event("GunMode"):FireServer()
+		end
+	end)
+	Net.event("GunState").OnClientEvent
+		:Connect(function(id: string?, state: GunState.State, reloadLeft: number?)
+			if id == nil then
+				GunController.drop()
+				return
+			end
+			-- The server's clock isn't ours: only what's left of a reload counts.
+			local now = os.clock()
+			state.nextShotAt = 0
+			if state.reload and reloadLeft then
+				local length = state.reload.endsAt - state.reload.startedAt
+				state.reload = {
+					kind = state.reload.kind,
+					startedAt = now + reloadLeft - length,
+					endsAt = now + reloadLeft,
+				}
+			end
+			if held and held.gun.id == id then
+				held.state = state
+			else
+				GunController.equip(id, state)
+			end
+		end)
+	Net.event("GunFire").OnClientEvent
+		:Connect(function(shooter: Player, id: string, origin: Vector3, direction: Vector3)
+			local gun = Guns.get(id)
+			if gun then
+				Effects.bullet(origin, direction, gun.muzzleSpeed, { shooter.Character :: any }, true)
+				GunSounds.shotAt(gun.sounds, origin)
+			end
+		end)
+	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
+		Mover.step(dt, aim, GunController.busy())
+	end)
+	RunService:BindToRenderStep("Gun", Enum.RenderPriority.Camera.Value + 1, GunController.step)
+end
+
+return GunController
