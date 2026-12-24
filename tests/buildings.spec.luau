@@ -9,6 +9,7 @@ local instances = require("./instances")
 local Walk = require("./walk")
 local Ground = harness.shared("Map/Ground")
 local Map = harness.shared("Map")
+local Waves = harness.shared("Ai/Waves")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local PLAYER, ENEMY = 0.9, 1.6 -- half widths; enemies' is the pathfinder's
@@ -116,6 +117,9 @@ local function hunt(zone: string, seed: number)
 	end
 	assert(walked > 20, `only {walked} steps`)
 end
+
+-- A single player would meet one or two, too few to try every room.
+table.clear(Waves.areas)
 
 return {
 	["enemies get into every room players can, and never need a key or a ladder on patrol"] = function()

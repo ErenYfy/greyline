@@ -39,7 +39,7 @@ export type Light = {
 export type Opening = {
 	kind: "window" | "door" | "stairs",
 	at: { number }, -- the middle of it, on the floor of the storey
-	out: { number }, -- x and z of where it leads: outside for an outer wall, away from stairs
+	out: { number }, -- x and z: across the wall, or away from the stairs
 	wide: number,
 	low: number, -- from the floor
 	high: number,
@@ -190,11 +190,39 @@ function Sketch.box(
 	return piece
 end
 
+-- The doors and windows of a wall. Ones too high or too small to shoot through
+-- don't count, nor does a gap as wide as a road.
+local function openings(self: any, wall: Wall, holes: { Hole })
+	local thick = 0
+	for _, skin in wall.skins do
+		thick += skin.thick
+	end
+	for _, hole in holes do
+		local wide, middle = hole.to - hole.from, (hole.from + hole.to) / 2
+		local low, high = math.max(hole.low - wall.low, 0), hole.high - wall.low
+		if wide < 2 or wide > 18 or low > 4 or high < 5.2 then
+			continue
+		end
+		local across = wall.at + thick / 2
+		self:opening(
+			if low < 1 then "door" else "window",
+			if wall.along == "x" then middle else across,
+			wall.low,
+			if wall.along == "x" then across else middle,
+			if wall.along == "x" then { 0, 1 } else { 1, 0 },
+			wide,
+			low,
+			high
+		)
+	end
+end
+
 function Sketch.wall(self: any, wall: Wall)
 	local holes: { Hole } = table.clone(wall.holes or {})
 	table.sort(holes, function(a: Hole, b: Hole)
 		return a.from < b.from
 	end)
+	openings(self, wall, holes)
 	local depth = wall.at
 	for _, skin in wall.skins do
 		local function add(a: number, b: number, low: number, high: number)

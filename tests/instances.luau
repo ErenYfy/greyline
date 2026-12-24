@@ -12,6 +12,8 @@ local CLASSES: { [string]: { string } } = {
 	AnimationConstraint = { "Constraint" },
 	BallSocketConstraint = { "Constraint" },
 	Model = {},
+	PointLight = { "Light" },
+	SpotLight = { "Light" },
 }
 
 function instances.signal(): any
@@ -84,6 +86,14 @@ function instances.new(class: string, name: string?, parent: any?): any
 		FindFirstChildOfClass = function(_, wanted)
 			for _, child in children do
 				if child.ClassName == wanted then
+					return child
+				end
+			end
+			return nil
+		end,
+		FindFirstChildWhichIsA = function(_, wanted)
+			for _, child in children do
+				if child:IsA(wanted) then
 					return child
 				end
 			end

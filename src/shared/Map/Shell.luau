@@ -214,28 +214,6 @@ local function lift(holes: { Hole }?, y: number, along: number, top: number): { 
 	return lifted
 end
 
--- Tells the enemies about the doors and windows of a wall. The ones too high or
--- too small to shoot through don't count.
-local function openings(self: any, y: number, along: string, at: number, holes: { Hole }, out: number)
-	for _, hole in holes do
-		local wide, middle = hole.to - hole.from, (hole.from + hole.to) / 2
-		local low, high = hole.low - y, hole.high - y
-		if wide < 2 or low > 4 or high < 5.2 then
-			continue
-		end
-		self.s:opening(
-			if low < 1 then "door" else "window",
-			if along == "x" then middle else at,
-			y,
-			if along == "x" then at else middle,
-			if along == "x" then { 0, out } else { out, 0 },
-			wide,
-			low,
-			high
-		)
-	end
-end
-
 function Shell.outer(self: any, storey: number, side: Side, holes: { Hole }?)
 	table.insert(self.outers, { storey = storey, side = side, holes = holes or {} })
 	local o: Options = self.o
@@ -263,14 +241,6 @@ function Shell.outer(self: any, storey: number, side: Side, holes: { Hole }?)
 		skins = if far then { self.lining, self.skin } else { self.skin, self.lining },
 		holes = lift(holes, low, start, high),
 	})
-	openings(
-		self,
-		low,
-		if along then "x" else "z",
-		at + thick / 2,
-		lift(holes, low, start, high),
-		if far then 1 else -1
-	)
 end
 
 function Shell.inner(
@@ -305,8 +275,6 @@ function Shell.inner(
 		skins = { self.lining, self.lining },
 		holes = lift(holes, low, start, top),
 	})
-	local middle = (if along == "x" then o.z else o.x) + at
-	openings(self, low, along, middle, lift(holes, low, start, top), 1)
 end
 
 -- Leaves a hole in the floor of a storey (or in the roof, one above the last).

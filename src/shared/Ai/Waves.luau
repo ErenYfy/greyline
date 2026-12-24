@@ -1,20 +1,63 @@
 --!strict
--- How many drifters a raid gets, when, and where they may appear.
+-- How many drifters each area has over a raid, when more come, and where they
+-- may appear.
 export type Point = { position: Vector3, zone: string, danger: number, kind: string }
+
+-- For a full raid. `most` is how many it is filled up to again, `raid` how many
+-- come in all.
+export type Crowd = { start: number, most: number, raid: number }
 
 type Choice = { point: Point, score: number }
 
 local Waves = {}
 
-Waves.TIMES = { 0, 4 * 60, 11 * 60, 19 * 60 } -- seconds into the raid
-Waves.MOST = 20 -- drifters alive at once
+Waves.MOST = 24 -- drifters alive at once
 Waves.CLEAR = 130 -- studs from any player
-Waves.QUIET_START = 170 -- studs from where players start, for the first wave
+Waves.QUIET_START = 170 -- studs from where players start, for the first ones
 
--- How many should join in this wave. `alive` counts drifters only.
-function Waves.size(wave: number, players: number, alive: number): number
-	local wanted = if wave == 1 then 6 + 2 * players else 2 + players
-	return math.clamp(wanted, 0, math.max(0, Waves.MOST - alive))
+local AGAIN = { 4 * 60, 7 * 60 } -- seconds until an area may get more
+local LAST = 28 * 60 -- nobody new so close to the end
+local ALONE = 0.5 -- share of the numbers below for a single player
+local FULL = 16
+
+-- Bosses, their men and lookouts come on top (Bosses).
+Waves.areas = {
+	["Gas station"] = { start = 2, most = 2, raid = 6 },
+	["Town centre"] = { start = 4, most = 5, raid = 14 },
+	["Apartment blocks"] = { start = 4, most = 5, raid = 13 },
+	["Rail yard"] = { start = 3, most = 4, raid = 11 },
+	["Factory"] = { start = 3, most = 4, raid = 10 },
+	["Foreman's building"] = { start = 1, most = 2, raid = 4 },
+	["Docks"] = { start = 2, most = 3, raid = 8 },
+	["Canal bridge"] = { start = 1, most = 2, raid = 4 },
+	["Sawmill"] = { start = 2, most = 3, raid = 7 },
+	["Radio hill"] = { start = 1, most = 2, raid = 4 },
+	["South checkpoint"] = { start = 1, most = 1, raid = 3 },
+} :: { [string]: Crowd }
+
+-- A place no area is named for, a test range for example.
+local ANYWHERE: Crowd = { start = 16, most = 18, raid = 50 }
+
+function Waves.crowd(zone: string, players: number): Crowd
+	local full = Waves.areas[zone] or ANYWHERE
+	local share = ALONE + (1 - ALONE) * math.clamp((players - 1) / (FULL - 1), 0, 1)
+	local function part(count: number): number
+		return math.max(1, math.floor(count * share + 0.5))
+	end
+	return { start = part(full.start), most = part(full.most), raid = part(full.raid) }
+end
+
+-- How many should join an area now. `there` are alive in it, `came` have been in
+-- it so far, `alive` are on the whole map.
+function Waves.size(crowd: Crowd, first: boolean, there: number, came: number, alive: number): number
+	local wanted = (if first then crowd.start else crowd.most) - there
+	return math.max(0, math.min(wanted, crowd.raid - came, Waves.MOST - alive))
+end
+
+-- Seconds into the raid when the area is looked at again; nil when that's it.
+function Waves.again(time: number, random: () -> number): number?
+	local at = time + AGAIN[1] + (AGAIN[2] - AGAIN[1]) * random()
+	return if at < LAST then at else nil
 end
 
 -- Splits them into groups of one to three.

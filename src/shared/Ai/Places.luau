@@ -6,7 +6,7 @@ local Sketch = require("../Map/Sketch")
 export type Place = {
 	kind: "window" | "door" | "stairs",
 	at: Vector3, -- the middle of it, on the floor
-	out: Vector3, -- flat; outside for an outer wall, away from stairs
+	out: Vector3, -- flat: across the wall, or away from the stairs
 	side: Vector3, -- flat, along the wall
 	wide: number,
 	low: number, -- from the floor

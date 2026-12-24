@@ -35,6 +35,7 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
+local Lamps = require("../Lamps")
 local Weather = require("../Weather")
 
 -- The gun in its hands. Someone with only a blade has none.
@@ -237,7 +238,11 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				position = p.chest.Position,
 				speed = p.root.AssemblyLinearVelocity.Magnitude,
 				crouched = p.model:GetAttribute("Crouched") == true,
-				light = math.max(light, LIT[p.model:GetAttribute("Lamps")] or 0),
+				light = math.max(
+					light,
+					LIT[p.model:GetAttribute("Lamps")] or 0,
+					if light < 0.8 then Lamps.light(p.root.Position) else 0
+				),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
