@@ -34,6 +34,11 @@
 				}
 			}
 		},
+		"Workspace": {
+			"$properties": {
+				"FallenPartsDestroyHeight": -6000
+			}
+		},
 		"Players": {
 			"$properties": {
 				"CharacterAutoLoads": false
