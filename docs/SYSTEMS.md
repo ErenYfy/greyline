@@ -117,6 +117,10 @@ In the lobby everything can be changed. In a raid a part takes a few seconds, an
 
 To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/preview/gunsmith.py`.
 
+## Checking the hands
+
+`python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and medical item in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose` or `ActPose`.
+
 ## Rules
 
 - Put rules and maths in `src/shared` with no Roblox services, and write specs for them. Services stay in thin files.
