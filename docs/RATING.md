@@ -15,7 +15,7 @@ Never allowed: tobacco, drugs (invented ones too, when they look or work like re
 ## What we keep to
 
 - **Blood** is a short puff and a few drops on the floor, about half a stud wide, gone after 8 seconds and never two within 3 studs. No splashes on walls, no pools, no blood on people, clothes, weapons or the screen (`client/Effects/Blood`).
-- **Wounds** are words and numbers. Bodies fall and stay whole; nothing comes off, opens or burns.
+- **Wounds** are words and numbers. Bodies fall and stay whole; nothing comes off, opens or burns. Hands that treat a wound work on a plain sleeve.
 - **Voices**: nobody screams or cries.
 - **Finishing moves, torture, prisoners, hurt animals**: none.
 - **Medicine** treats wounds. It gives no strength, speed or strange view, and has no real names.

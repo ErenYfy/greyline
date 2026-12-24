@@ -102,15 +102,15 @@ local function onPlace(player: Player, spot: unknown)
 		return
 	end
 	local wanted = step.quest.tasks[step.task]
-	local act = if wanted.kind == "photo" then `treat {Quests.CAMERA}` else "hide"
-	if not Hands.take(player, "quest", act) then
+	local item = if wanted.kind == "place" then wanted.item else Quests.CAMERA
+	if not Hands.take(player, "quest", `place {item}`) then
 		return
 	end
 	local takes = Quests.takes(wanted)
 	jobs += 1
 	local job = jobs
 	hiding[player] = job
-	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + takes, takes)
+	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + takes, takes, item)
 	task.spawn(function()
 		local waited = 0
 		while waited < takes do

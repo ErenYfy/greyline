@@ -3,14 +3,15 @@
 local harness = require("./harness")
 local Grenades = harness.shared("Grenades")
 local ActPose = harness.shared("View/ActPose")
-local HandPose = harness.shared("View/HandPose")
 local HandSounds = harness.shared("HandSounds")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
+local ReachPose = harness.shared("View/ReachPose")
+local UsePose = harness.shared("View/UsePose")
 local Using = harness.shared("Health/Using")
 local Vector3 = harness.Vector3
 
-local MOVES = { "wrap", "swallow", "inject", "kit" }
+local MOVES = { "wrap", "strap", "splint", "inject", "taste", "share", "kit", "sew", "set", "photo" }
 local SHOULDER = Vector3.new(1, 0, 0) -- from the middle between them, on the R15 body
 
 -- No hand moves faster than an arm could. `pose` gives a point or nil.
@@ -26,14 +27,15 @@ local function smooth(what: string, seconds: number, pose: (now: number) -> any,
 	end
 end
 
--- Distance from a point to an item of this size standing on its foot.
-local function gap(item: any, size: any, point: any): number
-	local at = item:PointToObjectSpace(point) - Vector3.new(0, size.Y / 2, 0)
-	return Vector3.new(
-		math.max(0, math.abs(at.X) - size.X / 2),
-		math.max(0, math.abs(at.Y) - size.Y / 2),
-		math.max(0, math.abs(at.Z) - size.Z / 2)
-	).Magnitude
+-- An item with all the meshes its move works, one above the other.
+local function shapeOf(use: any): any
+	local pieces: any = { Item_Body = { middle = Vector3.new(0, 0.2, 0), size = Vector3.new(0.3, 0.4, 0.3) } }
+	for i, name in { use.pouch or "", use.piece or "" } do
+		if name ~= "" then
+			pieces[name] = { middle = Vector3.new(0, 0.1 + 0.2 * i, 0), size = Vector3.new(0.3, 0.1, 0.2) }
+		end
+	end
+	return { size = Vector3.new(0.3, 0.5, 0.3), pieces = pieces }
 end
 
 return {
@@ -49,32 +51,51 @@ return {
 			end
 		end
 	end,
-	["the hands touch what they use"] = function()
-		-- Small, flat, tall and big, like the real models.
-		for _, size in
-			{
-				Vector3.new(0.55, 0.19, 0.58),
-				Vector3.new(0.6, 0.09, 0.23),
-				Vector3.new(0.24, 0.76, 0.24),
-				Vector3.new(1.25, 0.83, 0.7),
-			}
-		do
-			for _, move in MOVES do
-				for i = 0, 120 do
-					local pose = HandPose.use(move, i / 30, size)
-					local hand = if move == "kit" then pose.left else pose.right
-					local away = gap(pose.item, size, hand)
-					assert(away < 0.19, `{move}: {away} studs between hand and item`)
+	["the hands come from out of view and go back there, whatever they use"] = function()
+		for _, def in Items.list do
+			local seconds = if def.medical then def.medical.time elseif def.food then def.food.time else 5
+			local use = Using.get(def.id, not (def.medical or def.food))
+			local shape = shapeOf(use)
+			local function at(now: number): any
+				return UsePose.solve(use, now, seconds, shape)
+			end
+			for _, now in { 0, seconds } do
+				local pose = at(now)
+				assert(pose.item.Position.Y < -1.5, `{def.id} is in view at {now}`)
+			end
+			for _, side in { "right", "left" } do
+				smooth(`{def.id} {side}`, seconds, function(now)
+					return at(now)[side]
+				end, 21)
+			end
+			smooth(def.id, seconds, function(now)
+				return at(now).item * (shape.pieces[use.piece or ""] or shape.pieces.Item_Body).middle
+			end, 21)
+		end
+	end,
+	["an item whose model isn't there yet can still be used"] = function()
+		for _, def in Items.list do
+			local shape = { size = Vector3.one * 0.3, pieces = {} }
+			UsePose.solve(Using.get(def.id, true), 1, 3, shape)
+		end
+	end,
+	["the free hand leaves the gun and comes back to it"] = function()
+		local gun = Vector3.new(-0.1, -0.4, -1.5)
+		for kind, time in ReachPose.TIMES do
+			assert(ReachPose.DONE[kind] < time)
+			for _, spot in { Vector3.new(0.5, -1, -4), Vector3.new(-3, -3, -1), Vector3.new(0, 0, 2) } do
+				for _, from in { gun, ReachPose.AWAY } do
+					local function hand(now: number): any
+						return ReachPose.solve(kind, now, from, spot).hand
+					end
+					assert((hand(0) - from).Magnitude < 1e-3 and (hand(time) - from).Magnitude < 1e-3, kind)
+					smooth(kind, time, hand, 17)
 				end
 			end
 		end
 	end,
 	["hands move smoothly from outside and from inside"] = function()
-		local size = Vector3.new(0.5, 0.3, 0.5)
 		for _, move in MOVES do
-			smooth(move, 5, function(now)
-				return HandPose.use(move, now, size).right
-			end, 13)
 			smooth(move, 5, function(now)
 				return ActPose.use(move, now).right
 			end, 13)
