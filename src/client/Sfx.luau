@@ -11,6 +11,7 @@ function Sfx.at(takes: { string }, position: Vector3, volume: number, range: num
 	if #takes == 0 then
 		return function() end
 	end
+	volume, range = Ears.through(position, volume, range)
 	local spot = Instance.new("Attachment")
 	spot.WorldPosition = position
 	spot.Parent = workspace.Terrain

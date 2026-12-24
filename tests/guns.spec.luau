@@ -2,8 +2,10 @@
 local harness = require("./harness")
 local GunState = harness.shared("Guns/GunState")
 local Wear = harness.shared("Guns/Wear")
+local Ballistics = harness.shared("Guns/Ballistics")
 local Lamps = harness.shared("Guns/Lamps")
 local Guns = harness.shared("Guns")
+local Items = harness.shared("Items")
 local Projectile = harness.shared("Guns/Projectile")
 local Recoil = harness.shared("View/Recoil")
 local Vector3 = harness.Vector3
@@ -244,6 +246,38 @@ return {
 				up += kick.climb
 			end
 			assert(math.deg(up) < 45)
+		end
+	end,
+	["every gun with fitting data has its figures, and heavier guns kick less"] = function()
+		local Data = harness.shared("Gunsmith/Data/Guns")
+		local Figures = harness.shared("Guns/Figures")
+		local Make = harness.shared("Guns/Make")
+		local Points = harness.shared("Guns/Points")
+		local Sounds = harness.shared("Guns/Sounds")
+		for id, data in Data do
+			local figures = assert(Figures[id], `{id} has no figures`)
+			assert(Points[id] and Make.rounds[data.caliber] and Sounds.get(figures.sounds), id)
+			assert((Guns.get(id) ~= nil) == Make.ready(figures, data.caliber), id)
+		end
+		local heavy = table.clone(Figures.ar556_sentry)
+		heavy.weight *= 2
+		local slow = Make.gun("x", heavy, "556", "rifle", gun.rig)
+		assert(slow.recoil.climb < gun.recoil.climb and slow.aimTime > gun.aimTime)
+		assert(slow.heatUp < gun.heatUp, "more metal to heat up")
+	end,
+	["a slow round makes a silenced gun quieter, and only then"] = function()
+		local quiet = table.clone(gun)
+		quiet.loud = 0.3
+		assert(Ballistics.loud(gun, 1) == 1 and Ballistics.loud(gun, 0.3) == 1)
+		assert(Ballistics.loud(quiet, 1) == 0.3 and Ballistics.loud(quiet, 0.3) < 0.2)
+		-- Every SUB round is slower than sound from every gun that takes it.
+		for _, def in Items.list do
+			for _, any in Guns.list do
+				if def.ammo and string.find(def.id, "_sub") and def.ammo.caliber == any.caliber then
+					local speed = any.muzzleSpeed * def.ammo.speed / Ballistics.STUDS
+					assert(speed < 340, `{def.id} from {any.id}: {speed} m/s`)
+				end
+			end
 		end
 	end,
 }

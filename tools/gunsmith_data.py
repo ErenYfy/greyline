@@ -502,6 +502,10 @@ for file, kinds in FILES.items():
         if place and p["kind"] != "gasblock" and p["kind"] not in ("optic",):
             f.append(f"place = {vec([c * 1000 for c in place])}")
         eye = {k: r["points"][k] for k in ("EyeRear", "EyeFront", "Muzzle", "RearAperture", "FrontPost", "PistolGrip") if r and k in r["points"]}
+        # Where a light or laser shines from, for the ones that have one.
+        for name in ("Light", "Laser", "LightEmit"):
+            if r and name in r["points"]:
+                eye[name.removesuffix("Emit")] = r["points"][name]
         if eye:
             f.append("points = { " + ", ".join(f"{k} = {vec([c * 1000 for c in v])}" for k, v in eye.items()) + " }")
         if p["made"]:
@@ -515,6 +519,21 @@ for file, kinds in FILES.items():
         lines.append("\t{ " + ", ".join(f) + " },")
     lines.append("}\n\nreturn list\n")
     open(os.path.join(OUT, file + ".luau"), "w").write("\n".join(lines))
+# A factory part that can't be shown on its own yet is simply a piece of the gun:
+# it doesn't come off, and its slots are the gun's.
+for g in guns.values():
+    for path, pid in list(g["factory"].items()):
+        if parts[pid]["made"] or g["art"].get(pid):
+            continue
+        assert "/" not in path and not any(q.startswith(path + "/") for q in g["factory"]), f"{pid} has parts on it"
+        del g["factory"][path]
+        host = g["slots"].pop(path)
+        for name, s in parts[pid]["slots"].items():
+            if name in g["slots"]:
+                continue
+            at = [a + b for a, b in zip(host["at"], s["at"] or GUESS.get(name, (0, 0, 0)))]
+            more, also = (host["codes"], host["kinds"]) if name == path else ([], [])
+            g["slots"][name] = s | {"at": at, "mark": None, "must": False, "codes": list(dict.fromkeys(s["codes"] + more)), "kinds": list(dict.fromkeys(s["kinds"] + also))}
 lines = [HEAD + 'local Types = require("../Types")\n\nlocal guns: { [string]: Types.GunSlots } = {']
 for gid, g in guns.items():
     lines.append(f'\t{gid} = {{\n\t\tclass = "{g["class"]}",\n\t\tcaliber = "{g["caliber"]}",\n\t\tfamily = {strings(g["family"])},\n\t\tslots = {{')

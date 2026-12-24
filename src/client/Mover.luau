@@ -16,6 +16,9 @@ local Mover = {}
 local player = Players.LocalPlayer
 local stance: Movement.Stance = "stand"
 local eye = Spring.new(Movement.STAND_EYE, 13, 1)
+local depth = 1 -- how far down a crouch goes
+local aside = 0 -- a step to the side with the feet left where they are, -1 to 1
+local stepping = 0 -- what the keys ask for
 local leaning = 0 -- -1 left, 1 right: what the keys ask for
 local lean = 0 -- how far over they are
 local sprinting = false
@@ -32,10 +35,11 @@ local function humanoid(): Humanoid?
 	return if found and found.Health > 0 then found else nil
 end
 
-local function setStance(new: Movement.Stance, side: number)
-	if stance ~= new or leaning ~= side then
-		stance, leaning = new, side
-		Net.event("Stance"):FireServer(new, side)
+local function setStance(new: Movement.Stance, side: number, step: number?, deep: number?)
+	local to, down = step or 0, deep or depth
+	if stance ~= new or leaning ~= side or stepping ~= to or (new == "crouch" and depth ~= down) then
+		stance, leaning, stepping, depth = new, side, to, down
+		Net.event("Stance"):FireServer(new, side, down, to)
 	end
 end
 
@@ -109,10 +113,16 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 			and os.clock() - upAt > 0.4
 		then Movement.JUMP
 		else 0
-	body.WalkSpeed = Movement.speed(stance, sprinting, aim) * hurt.speed
+	body.WalkSpeed = Movement.speed(stance, sprinting, aim, depth) * hurt.speed
 	local side = (if Input.held("leanRight") then 1 else 0) - (if Input.held("leanLeft") then 1 else 0)
-	setStance(stance, if sprinting or stance == "prone" then 0 else side)
-	eye.target = Movement.eye(stance)
+	if sprinting or stance == "prone" then
+		side = 0
+	end
+	-- With Alt it's a step instead, and only while standing still.
+	local steps = Input.held("aside")
+	local still = body.MoveDirection.Magnitude < 0.1
+	setStance(stance, if steps then 0 else side, if steps and still then side else 0)
+	eye.target = Movement.eye(stance, depth)
 	local height = eye:step(dt)
 	-- Not further than the wall next to the head.
 	local space = 1
@@ -121,14 +131,32 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 		space = math.max(0, room(root, Vector3.new(0, 1.5 + height, 0), reach) - 0.3) / 0.7
 	end
 	lean = Ease.approach(lean, leaning * space, dt / Movement.LEAN_TIME)
+	local free = 1
+	if stepping ~= 0 then
+		local reach = Vector3.new(stepping * (Movement.ASIDE + 0.6), 0, 0)
+		free = math.max(0, room(root, Vector3.new(0, 0.5, 0), reach) - 0.33) / 0.67
+	end
+	aside = Ease.approach(aside, stepping * free, dt / Movement.LEAN_TIME)
+	local stepped = Ease.smooth(math.abs(aside)) * math.sign(aside) * Movement.ASIDE
 	local over = Mover.lean()
 	body.CameraOffset =
-		Vector3.new(over * Movement.LEAN_SIDE, height - math.abs(over) * Movement.LEAN_DOWN, 0)
+		Vector3.new(over * Movement.LEAN_SIDE + stepped, height - math.abs(over) * Movement.LEAN_DOWN, 0)
 end
 
 function Mover.start()
 	Input.onPressed("crouch", function()
-		setStance(if stance == "crouch" then "stand" else "crouch", leaning)
+		setStance(if stance == "crouch" then "stand" else "crouch", leaning, 0, 1)
+	end)
+	-- The wheel, while the crouch key is held, sets how far down.
+	UserInputService.InputChanged:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseWheel
+			and stance == "crouch"
+			and Input.held("crouch")
+			and not Input.inMenu()
+		then
+			setStance("crouch", leaning, stepping, Movement.deeper(depth, -math.sign(input.Position.Z)))
+		end
 	end)
 	Input.onPressed("prone", function()
 		local body = humanoid()
@@ -152,6 +180,7 @@ function Mover.start()
 	end)
 	local function added(character: Model)
 		stance, leaning, lean = "stand", 0, 0
+		depth, stepping, aside = 1, 0, 0
 		stamina = Stamina.new()
 		local body = character:WaitForChild("Humanoid") :: Humanoid
 		body.UseJumpPower = true

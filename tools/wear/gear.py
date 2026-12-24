@@ -13,6 +13,7 @@ out without being stretched and only the plain straps in between get longer.
 import json
 import os
 
+import bpy
 import numpy as np
 from io_scene_fbx import parse_fbx
 
@@ -58,28 +59,60 @@ def _per_corner(layer, width, corners):
     return values[corners] if how == b"ByVertice" else values
 
 
-def _geometry(path):
+def fbx(folder, lite=False):
+    """The model in an item's folder, or its light version, or None."""
+    files = sorted(
+        f for f in os.listdir(folder) if f.endswith(".fbx") and f.endswith("_lite.fbx") == lite
+    )
+    return f"{folder}/{files[0]}" if files else None
+
+
+def geometry(path):
+    """Every mesh in a file: its name, its data and where its object stands."""
     root = parse_fbx.parse(path)[0]
     tops = {e.id: e for e in root.elems}
     objects, links = tops[b"Objects"], tops[b"Connections"]
-    names = {
-        e.props[0]: e.props[1].split(b"\0")[0].decode() for e in objects.elems if e.id == b"Model"
-    }
-    for geometry in objects.elems:
-        if geometry.id == b"Geometry":
-            name = next(
-                names[e.props[2]]
+    models = {}
+    for model in objects.elems:
+        if model.id != b"Model":
+            continue
+        place = {"at": np.zeros(3), "scale": np.ones(3), "turn": np.zeros(3)}
+        for list_ in (e for e in model.elems if e.id == b"Properties70"):
+            for prop in list_.elems:
+                if prop.props[0] == b"Lcl Translation":
+                    place["at"] = np.array(prop.props[4:7], dtype=float)
+                elif prop.props[0] == b"Lcl Scaling":
+                    place["scale"] = np.array(prop.props[4:7], dtype=float)
+                elif prop.props[0] == b"Lcl Rotation":
+                    place["turn"] = np.array(prop.props[4:7], dtype=float)
+        models[model.props[0]] = (model.props[1].split(b"\0")[0].decode(), place)
+    for mesh in objects.elems:
+        if mesh.id == b"Geometry":
+            name, place = next(
+                models[e.props[2]]
                 for e in links.elems
-                if e.props[1] == geometry.props[0] and e.props[2] in names
+                if e.props[1] == mesh.props[0] and e.props[2] in models
             )
-            yield name, geometry
+            yield name, mesh, place
+
+
+def corners(mesh):
+    """Points, and for every corner of every triangle its point, UV and normal."""
+    arrays = {e.id: e.props[0] for e in mesh.elems if e.props}
+    points = np.array(arrays[b"Vertices"]).reshape(-1, 3)
+    index = np.array(arrays[b"PolygonVertexIndex"])
+    assert (index[2::3] < 0).all() and (index < 0).sum() * 3 == len(index), "not triangles"
+    index = np.where(index < 0, ~index, index)
+    uv = _layer(mesh, b"LayerElementUV", b"UV", b"UVIndex")
+    normal = _layer(mesh, b"LayerElementNormal", b"Normals", b"NormalsIndex")
+    return points, index, _per_corner(uv, 2, index), _per_corner(normal, 3, index)
 
 
 def boxes(path):
     """{mesh name: [lowest corner, highest corner]} as the file has them."""
     out = {}
-    for name, geometry in _geometry(path):
-        points = next(e.props[0] for e in geometry.elems if e.id == b"Vertices")
+    for name, mesh, _ in geometry(path):
+        points = next(e.props[0] for e in mesh.elems if e.id == b"Vertices")
         points = np.array(points).reshape(-1, 3)
         out[name] = np.array([points.min(0), points.max(0)])
     return out
@@ -90,12 +123,9 @@ def read(folder, item):
     rig = json.load(open(f"{folder}/{item}/rig.json"))
     turn = np.array([-1.0, 1.0, -1.0])
     meshes = {}
-    for name, geometry in _geometry(f"{folder}/{item}/{item}.fbx"):
-        arrays = {e.id: e.props[0] for e in geometry.elems if e.props}
-        points = np.array(arrays[b"Vertices"]).reshape(-1, 3) * turn
-        corners = np.array(arrays[b"PolygonVertexIndex"])
-        assert (corners[2::3] < 0).all(), f"{item} {name}: not triangles"
-        corners = np.where(corners < 0, ~corners, corners)
+    for name, mesh, _ in geometry(f"{folder}/{item}/{item}.fbx"):
+        points, index, uv, normal = corners(mesh)
+        points = points * turn
         info = rig["meshes"][name]
         box = np.array([info["min"], info["max"]]) / STUD
         # Some files keep the body part's place on the soldier, some don't.
@@ -104,13 +134,11 @@ def read(folder, item):
             points = points - centre
         off = np.abs(np.array([points.min(0), points.max(0)]) - box).max()
         assert off < 0.02, f"{item} {name}: {off:.3f} studs away from its rig.json"
-        uv = _layer(geometry, b"LayerElementUV", b"UV", b"UVIndex")
-        normal = _layer(geometry, b"LayerElementNormal", b"Normals", b"NormalsIndex")
         meshes[name] = {
             "part": info["part"],
-            "tri": points[corners].reshape(-1, 3, 3),
-            "uv": _per_corner(uv, 2, corners).reshape(-1, 3, 2),
-            "normal": (_per_corner(normal, 3, corners) * turn).reshape(-1, 3, 3),
+            "tri": points[index].reshape(-1, 3, 3),
+            "uv": uv.reshape(-1, 3, 2),
+            "normal": (normal * turn).reshape(-1, 3, 3),
         }
     assert set(meshes) == set(rig["meshes"]), f"{item}: meshes differ from its rig.json"
     return meshes, rig
@@ -160,3 +188,25 @@ def pieces(folder, item):
                     "normal": part[:, :, 5:],
                 }
     return out, rig
+
+
+def unpainted(folder, item, pieces, pictures="pbr.json"):
+    """Share of the surface that lands on empty texture: UVs from another export."""
+    files = json.load(open(f"{folder}/{item}/{pictures}"))
+    images, empty, whole = {}, 0, 0
+    for name, mesh in pieces.items():
+        path = files[mesh.get("source", name)]["BaseColor"]
+        if path not in images:
+            image = bpy.data.images.load(f"{folder}/{item}/{path}")
+            pixels = np.empty(len(image.pixels), dtype="f4")
+            image.pixels.foreach_get(pixels)
+            images[path] = pixels.reshape(image.size[1], image.size[0], -1)
+            bpy.data.images.remove(image)
+        height, width = images[path].shape[:2]
+        x, y = (mesh["uv"].mean(1) * (width, height)).astype(int).T
+        colour = images[path][np.clip(y, 0, height - 1), np.clip(x, 0, width - 1), :3]
+        a, b, c = mesh["tri"].swapaxes(0, 1)
+        area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+        empty += area[colour.max(1) < 0.004].sum()
+        whole += area.sum()
+    return empty / whole

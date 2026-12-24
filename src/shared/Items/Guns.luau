@@ -1,31 +1,48 @@
 --!strict
--- Guns without any parts on them, and their rounds. Parts and magazines are in
--- GunParts.
+-- Every gun without any parts on it, straight from its figures. Parts and
+-- magazines are in GunParts, rounds in Ammo.
+local Figures = require("../Guns/Figures")
+local Fit = require("../Gunsmith/Fit")
+local Guns = require("../Guns")
+local Numbers = require("../Gunsmith/Numbers")
 local Types = require("./Types")
 
-local list: { Types.Def } = {
-	{
-		id = "ar556_sentry",
-		name = "Vostrel AR-556 Sentry",
-		short = "AR-556",
-		size = { w = 5, h = 2 },
-		weight = 1.82,
-		price = 24500,
+local CELL = 0.61 -- studs of gun for one cell in the inventory
+local LIGHTEST = 0.25 -- kg of bare gun, whatever its parts weigh
+
+-- The figures weigh the gun with the parts it comes with.
+local function bare(id: string, weight: number): number
+	local data = Fit.data(id)
+	for _, part in if data then data.factory else {} do
+		local numbers = Numbers[part]
+		weight -= if numbers then numbers.kg else 0
+	end
+	return math.max(LIGHTEST, math.floor(weight * 100 + 0.5) / 100)
+end
+
+local LONG: { Types.Slot } = { "primary", "secondary" }
+local SHORT: { Types.Slot } = { "holster" }
+
+local list: { Types.Def } = {}
+for _, gun in Guns.list do
+	local figures = Figures[gun.id]
+	local data = Fit.data(gun.id)
+	local pistol = data ~= nil and data.class == "pistol"
+	local length = gun.rig.max.Z - gun.rig.min.Z
+	table.insert(list, {
+		id = gun.id,
+		name = figures.name,
+		short = figures.short,
+		size = {
+			w = math.clamp(math.ceil(length / CELL), 2, 7),
+			h = if pistol then 1 else 2,
+		},
+		weight = bare(gun.id, figures.weight),
+		price = figures.price,
 		stack = 1,
-		slots = { "primary", "secondary" },
-		gun = "ar556_sentry",
-	},
-	{
-		id = "ammo_556_fmj",
-		name = "5.56 FMJ",
-		short = "5.56 FMJ",
-		size = { w = 1, h = 1 },
-		weight = 0.012,
-		price = 90,
-		stack = 60,
-		slots = {},
-		ammo = { caliber = "556", damage = 42, penetration = 32, armorDamage = 0.4, speed = 1 },
-	},
-}
+		slots = if pistol then SHORT else LONG,
+		gun = gun.id,
+	})
+end
 
 return list

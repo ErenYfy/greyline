@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local Carry = require("./Carry")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
@@ -56,7 +57,8 @@ local holders: { [Player]: Holder } = {}
 local flights: { Flight } = {}
 local listeners: { (hit: Hit) -> () } = {}
 local users: { (player: Player, dropped: Items.Item?) -> () } = {}
-local shotListeners: { (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3) -> () } = {}
+local shotListeners: { (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number) -> () } =
+	{}
 local lowered: { [Player]: boolean } = {}
 -- How hot and worn each gun was when it was last held.
 local wears: { [Items.Item]: Wear.Wear } = setmetatable({}, { __mode = "k" }) :: any
@@ -249,7 +251,9 @@ local function launch(
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { by }
 	local aim = spread(direction, gun.spread * wide)
-	local speed = gun.muzzleSpeed * (if ammo.ammo then ammo.ammo.speed else 1)
+	local share = if ammo.ammo then ammo.ammo.speed else 1
+	local speed = gun.muzzleSpeed * share
+	local loud = Ballistics.loud(gun, share)
 	table.insert(flights, {
 		by = by,
 		shooter = shooter,
@@ -260,11 +264,11 @@ local function launch(
 	})
 	for _, other in Players:GetPlayers() do
 		if shooter == nil or other ~= shooter :: Player then
-			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, gun.loud)
+			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed)
 		end
 	end
 	for _, listener in shotListeners do
-		task.spawn(listener, by, gun, origin, aim)
+		task.spawn(listener, by, gun, origin, aim, loud)
 	end
 end
 
@@ -274,7 +278,13 @@ function GunServer.shoot(by: Model, gun: Guns.Gun, ammoId: string, origin: Vecto
 end
 
 -- Called after every shot, from players and enemies.
-function GunServer.onShot(listener: (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3) -> ())
+function GunServer.onShot(listener: (
+	by: Model,
+	gun: Guns.Gun,
+	origin: Vector3,
+	direction: Vector3,
+	loud: number
+) -> ())
 	table.insert(shotListeners, listener)
 end
 

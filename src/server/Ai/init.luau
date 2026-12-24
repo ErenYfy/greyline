@@ -109,8 +109,8 @@ local function onBang(kind: string, position: Vector3, by: Model?)
 	end
 end
 
-local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3)
-	Ai.hear(origin, Senses.LOUDNESS.shot * (gun.loud or 1), by)
+local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
+	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by)
 	if byModel[by] then
 		return
 	end

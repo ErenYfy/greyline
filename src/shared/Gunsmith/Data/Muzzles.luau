@@ -581,7 +581,7 @@ local list: { Types.Part } = {
 		short = "Paladin can",
 		codes = { "TPALADIN" },
 		place = Vector3.new(0, 0, -1.7979),
-		points = { Muzzle = Vector3.new(0, 0, -0.7725) },
+		points = { Muzzle = Vector3.new(0, 0, -0.7868) },
 		made = true,
 	},
 	{
@@ -602,7 +602,7 @@ local list: { Types.Part } = {
 		short = "Ploug can",
 		codes = { "vm91" },
 		place = Vector3.new(0, 0, -3.1709),
-		points = { Muzzle = Vector3.new(0, 0, -0.5348) },
+		points = { Muzzle = Vector3.new(0, 0, -0.7097) },
 		made = true,
 	},
 	{
@@ -998,6 +998,9 @@ local list: { Types.Part } = {
 		short = "Linnet comp",
 		codes = { "LINNET" },
 		blocks = { "barrel_linnet_thread", "supp_9_45", "supp_9_obs", "supp_9_slim" },
+		place = Vector3.new(0, 0, -0.4413),
+		points = { Muzzle = Vector3.new(0, 0, -0.0885) },
+		made = true,
 	},
 	{
 		id = "comp_hornet",

@@ -1,0 +1,245 @@
+"""Saves every model the way the game needs it, ready for the day uploads are
+allowed. Nothing is uploaded from here.
+
+    python tools/upload/export.py <claude-items> <out> [--ids game_ids.json] [id ...]
+
+Writes <out>/<shelf>/<id>/<id>.fbx in studs, in the space the game's code
+expects, where the shelf is its folder in ReplicatedStorage.Assets:
+
+    Wear      worn gear, with rigs and packs cut in front, middle and back pieces
+    Items     anything held or lying about, also melee weapons and grenades
+    Guns      guns, muzzle to -Z
+    GunParts  what goes on them, around the point where it mounts
+    GunsLite, GunPartsLite   light versions, for guns in other hands and on the
+              ground (<name>_lite.fbx and pbr_lite.json in the same folder)
+    Props     the map's props (made by tools/map/export.py)
+
+manifest.json next to them says how big every mesh is and which textures it
+takes, and lists the pictures once each, because many models share them. Every
+file is read back and compared before it counts as done. A model with a problem is left out and named
+at the end; the command then fails.
+
+Run tools/upload/check.luau on the manifest to compare it with the game's items.
+
+`--ids` is the list of game ids for gun parts. Without it they are left out.
+"""
+
+import hashlib
+import json
+import os
+import struct
+import subprocess
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+import bpy
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "../wear"))
+import gear  # noqa: E402
+
+TRIANGLES = 20000  # Roblox's limit for one mesh
+PIXELS = 4096  # and for a picture
+UNPAINTED = 0.1  # share of a model on empty texture that means a mix-up
+GUN_STUDS = 3.57  # studs in a metre for guns and their parts
+
+
+def gun_pieces(folder, name, lite=False):
+    """A gun or a part, turned from +X ahead to -Z ahead."""
+    rig = json.load(open(f"{folder}/{name}/rig.json"))
+    meshes = {}
+    for mesh, geometry, place in gear.geometry(gear.fbx(f"{folder}/{name}", lite)):
+        points, corners, uv, normal = gear.corners(geometry)
+        assert not place["turn"].any(), f"{mesh} is turned, apply its rotation in Blender"
+        points = (points * place["scale"] + place["at"]) / 100
+        turn = lambda v: v[..., [2, 1, 0]] * (1, 1, -1)  # noqa: E731
+        meshes[mesh] = {
+            "tri": turn(points)[corners].reshape(-1, 3, 3),
+            "uv": uv.reshape(-1, 3, 2),
+            "normal": turn(normal).reshape(-1, 3, 3),
+        }
+    a, b = (np.array(rig[k])[[1, 2, 0]] * (-1, 1, -1) * GUN_STUDS for k in ("bboxMin", "bboxMax"))
+    points = np.concatenate([m["tri"].reshape(-1, 3) for m in meshes.values()])
+    off = np.abs(np.array([points.min(0), points.max(0)]) - [np.minimum(a, b), np.maximum(a, b)]).max()
+    assert off < (0.05 if lite else 0.02), f"{off:.3f} studs away from its rig.json"
+    return meshes
+
+
+def build(name, mesh):
+    corners = mesh["tri"].reshape(-1, 3)
+    points, index = np.unique(corners.round(6), axis=0, return_inverse=True)
+    index = index.reshape(-1, 3)
+    # Cutting can leave slivers with no surface.
+    a, b, c = index.T
+    good = (a != b) & (b != c) & (a != c)
+    index = index[good]
+    assert len(index) <= TRIANGLES, f"{name} has {len(index)} triangles"
+    data = bpy.data.meshes.new(name)
+    # The exporter turns Blender's (x, y, z) into (x, z, -y).
+    data.from_pydata((points[:, [0, 2, 1]] * (1, -1, 1)).tolist(), [], index.tolist())
+    assert len(data.polygons) == len(index), name
+    data.uv_layers.new().data.foreach_set("uv", mesh["uv"][good].astype("f4").ravel())
+    normal = mesh["normal"][good].reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1)
+    length = np.linalg.norm(normal, axis=1, keepdims=True)
+    data.normals_split_custom_set((normal / np.maximum(length, 1e-9)).tolist())
+    bpy.context.collection.objects.link(bpy.data.objects.new(name, data))
+    return len(index)
+
+
+def write(path, pieces):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    triangles = {name: build(name, mesh) for name, mesh in pieces.items()}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.export_scene.fbx(
+        filepath=path, bake_space_transform=True, axis_forward="-Z", axis_up="Y",
+        apply_unit_scale=False, global_scale=0.01, use_mesh_modifiers=False,
+        mesh_smooth_type="OFF", add_leaf_bones=False, bake_anim=False,
+    )
+    saved = gear.boxes(path)
+    assert set(saved) == set(pieces), "pieces are missing from the file"
+    for name, mesh in pieces.items():
+        points = mesh["tri"].reshape(-1, 3)
+        off = np.abs(saved[name] - np.array([points.min(0), points.max(0)])).max()
+        assert off < 0.001, f"{name} is {off:.4f} studs off in the file"
+    return triangles
+
+
+def picture(path):
+    """Checks a texture and returns its fingerprint."""
+    with open(path, "rb") as file:
+        data = file.read()
+    assert data[:4] == b"\x89PNG", f"{os.path.basename(path)} is no PNG"
+    wide, high = struct.unpack(">II", data[16:24])
+    assert max(wide, high) <= PIXELS, f"{os.path.basename(path)} is {wide} x {high}"
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def export(job):
+    folder, out, shelf, id, name = job
+    lite = shelf.endswith("Lite")
+    try:
+        if shelf == "Wear":
+            pieces = gear.pieces(folder, name)[0]
+        elif shelf == "Items" and "meshes" in json.load(open(f"{folder}/{name}/rig.json")):
+            pieces = gear.read(folder, name)[0]
+        else:
+            pieces = gun_pieces(folder, name, lite)
+        if lite:
+            full = {mesh for mesh, _, _ in gear.geometry(gear.fbx(f"{folder}/{name}"))}
+            assert set(pieces) == full, f"other meshes than the full one: {sorted(full ^ set(pieces))}"
+        paint = "pbr_lite.json" if lite else "pbr.json"
+        source = json.load(open(f"{folder}/{name}/{paint}"))
+        empty = gear.unpainted(folder, name, pieces, paint)
+        assert empty < UNPAINTED, f"{empty:.0%} of it has no texture, export it again"
+        triangles = write(f"{out}/{shelf}/{id}/{id}.fbx", pieces)
+        meshes, pictures = {}, {}
+        for piece, mesh in pieces.items():
+            files = source[mesh.get("source", piece)]
+            points = mesh["tri"].reshape(-1, 3)
+            size = (points.max(0) - points.min(0)).round(4).tolist()
+            meshes[piece] = {"triangles": triangles[piece], "size": size, "textures": {}}
+            for kind, file in files.items():
+                if file:
+                    path = f"{name}/{file}"
+                    if path not in pictures:
+                        pictures[path] = picture(f"{folder}/{path}")
+                    meshes[piece]["textures"][kind] = pictures[path]
+        return job, None, meshes, {mark: path for path, mark in pictures.items()}
+    except Exception as problem:  # noqa: BLE001  (named at the end, the rest goes on)
+        return job, f"{type(problem).__name__}: {problem}", None, None
+
+
+def jobs(folder, out, ids):
+    """Which folder is which id on which shelf."""
+    found, unknown = [], []
+    names = sorted(
+        n for n in os.listdir(folder) if n[0] != "_" and os.path.isdir(f"{folder}/{n}")
+    )
+    for name in names:
+        if f"{name}_v2" in names:
+            continue  # the newer one counts
+        id = name.removesuffix("_v2")
+        if not (os.path.exists(f"{folder}/{name}/rig.json") and gear.fbx(f"{folder}/{name}")):
+            unknown.append(f"{name}: no rig.json or FBX yet")
+        elif gear.kind_of(name) in gear.KINDS:
+            found.append((folder, out, "Wear", id, name))
+        elif name in ids:
+            found.append((folder, out, "GunParts", ids[name], name))
+        elif "meshes" in json.load(open(f"{folder}/{name}/rig.json")) or name.startswith("melee_"):
+            found.append((folder, out, "Items", id, name))
+        elif os.path.exists(f"src/shared/Guns/{id}.luau") or name.endswith("_v2") or "Port" in json.load(
+            open(f"{folder}/{name}/rig.json")
+        ).get("points", {}):
+            found.append((folder, out, "Guns", id, name))
+        else:
+            unknown.append(f"{name}: not in the list of ids")
+    found += [
+        (folder, out, f"{shelf}Lite", id, name)
+        for folder, out, shelf, id, name in found
+        if shelf in ("Guns", "GunParts") and gear.fbx(f"{folder}/{name}", lite=True)
+    ]
+    return found, unknown
+
+
+def props(out):
+    """The map draws its own signs and surfaces first, then its props."""
+    pictures = f"{out}/pictures"
+    env = {**os.environ, "MAP_PICTURES": pictures}
+    for tool, to in (("labels", pictures), ("textures", f"{out}/surfaces"), ("export", out)):
+        os.makedirs(to, exist_ok=True)
+        command = [sys.executable, os.path.join(HERE, f"../map/{tool}.py"), to]
+        subprocess.run(command, env=env, check=True, capture_output=True, text=True)
+    drawn = sorted(
+        os.path.relpath(os.path.join(at, file), out)
+        for part in ("pictures", "surfaces")
+        for at, _, files in os.walk(f"{out}/{part}")
+        for file in files
+        if file.endswith((".png", ".jpg"))
+    )
+    return json.load(open(f"{out}/props.json")), drawn
+
+
+def main():
+    args = sys.argv[1:]
+    ids = {}
+    if "--ids" in args:
+        at = args.index("--ids")
+        ids = json.load(open(args[at + 1]))["ids"]
+        del args[at : at + 2]
+    folder, out, only = args[0], args[1], set(args[2:])
+    todo, unknown = jobs(folder, out, ids)
+    seen = {}
+    for job in todo:
+        assert seen.setdefault(job[2:4], job) is job, f"two models are {job[2]}/{job[3]}"
+    todo = [job for job in todo if not only or job[3] in only or job[4] in only]
+    manifest, problems = {"models": {}, "pictures": {}, "props": {}, "surfaces": []}, []
+    with ProcessPoolExecutor(os.cpu_count()) as pool:
+        for job, problem, meshes, pictures in pool.map(export, todo, chunksize=4):
+            if problem:
+                problems.append(f"{job[2]}/{job[3]}: {problem}")
+                continue
+            manifest["models"].setdefault(job[2], {})[job[3]] = meshes
+            manifest["pictures"].update(pictures)
+    if not only or "props" in only:
+        try:
+            manifest["props"], manifest["surfaces"] = props(f"{out}/Props")
+        except subprocess.CalledProcessError as problem:
+            problems.append("Props: " + problem.stderr.strip().splitlines()[-1])
+    with open(f"{out}/manifest.json", "w") as file:
+        json.dump(manifest, file, indent=1, sort_keys=True)
+    for shelf, models in manifest["models"].items():
+        meshes = [m for model in models.values() for m in model.values()]
+        print(f"{shelf}: {len(models)} models, {len(meshes)} meshes, {sum(m['triangles'] for m in meshes):,} triangles")
+    print(f"Props: {len(manifest['props'])} models")
+    print(f"{len(manifest['pictures'])} different pictures, and {len(manifest['surfaces'])} of the map")
+    if not only:
+        for line in unknown:
+            print("left out", line)
+    for line in problems:
+        print("PROBLEM", line)
+    sys.exit(1 if problems else 0)
+
+
+if __name__ == "__main__":
+    main()

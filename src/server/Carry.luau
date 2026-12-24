@@ -1,7 +1,8 @@
 --!strict
 -- What others see of a soldier, player or enemy: the gun in both hands, bent
 -- legs when crouched, the body following where they look. Reads the character's
--- attributes: Holding (item id), Crouched, Prone, Lean (-1 to 1), Pitch (degrees), Low (gun carried,
+-- attributes: Holding (item id), Crouched, CrouchDepth
+-- (0 to 1), Prone, Lean (-1 to 1), Aside (-1 to 1, a step to the side), Pitch (degrees), Low (gun carried,
 -- not aimed), HandsBusy and Reloading.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -212,7 +213,8 @@ function Carry.follow(character: Model, atOnce: boolean?)
 end
 
 local function legs(s: Soldier)
-	local down = if s.character:GetAttribute("Crouched") then -Movement.CROUCH_EYE else 0
+	local down = -Movement.CROUCH_EYE * Movement.depth(s.character)
+	local aside = Movement.ASIDE * ((s.character:GetAttribute("Aside") :: number?) or 0)
 	local hip, knee, ankle = 0, 0, 0
 	if down > 0 then
 		hip, knee, ankle = CarryPose.crouch(s.thigh, s.shin, down)
@@ -235,7 +237,7 @@ local function legs(s: Soldier)
 		end
 		return
 	end
-	TweenService:Create(root.motor, MOVE, { C0 = CFrame.new(0, -down, 0) * root.rest }):Play()
+	TweenService:Create(root.motor, MOVE, { C0 = CFrame.new(aside, -down, 0) * root.rest }):Play()
 	for _, side in { "Left", "Right" } do
 		bend(`{side}Hip`, CFrame.Angles(hip, 0, 0))
 		bend(`{side}Knee`, CFrame.Angles(knee, 0, 0))
@@ -284,7 +286,7 @@ function Carry.add(character: Model)
 	character:GetAttributeChangedSignal("Holding"):Connect(function()
 		take(s)
 	end)
-	for _, name in { "Crouched", "Prone" } do
+	for _, name in { "Crouched", "CrouchDepth", "Prone", "Aside" } do
 		character:GetAttributeChangedSignal(name):Connect(function()
 			legs(s)
 		end)
