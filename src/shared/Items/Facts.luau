@@ -2,7 +2,7 @@
 -- What there is to know about an item before taking it, in short lines.
 local Guns = require("../Guns")
 local HeadLight = require("../Wear/HeadLight")
-local Items = require(".")
+local Items = require("../Items")
 local Types = require("./Types")
 
 local ZONES: { [string]: string } = {

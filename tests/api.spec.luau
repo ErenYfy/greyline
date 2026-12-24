@@ -21,6 +21,22 @@ local function files(folder: string, into: { string })
 end
 
 return {
+	["scripts load each other by paths that Roblox takes"] = function()
+		local wrong = {}
+		for _, folder in { "src/shared", "src/server", "src/client", "src/first" } do
+			local found = {}
+			files(folder, found)
+			for _, path in found do
+				for asked in string.gmatch(fs.readFile(path), 'require%("([^"]*)"%)') do
+					-- Lune also takes "." and "..", Roblox stops the script there.
+					if not string.match(asked, "^%.%.?/.") and not string.match(asked, "^@") then
+						table.insert(wrong, `{path}: {asked}`)
+					end
+				end
+			end
+		end
+		assert(#wrong == 0, table.concat(wrong, "\n"))
+	end,
 	["scripts only set properties that scripts may set"] = function()
 		local db = roblox.getReflectionDatabase()
 		local may: { [string]: boolean } = {}
