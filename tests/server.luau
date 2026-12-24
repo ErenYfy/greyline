@@ -83,6 +83,11 @@ function Server.new(together: Shared?): any
 					FireClient = function(_, player, ...)
 						table.insert(world.sent, { to = player, name = name, args = { ... } })
 					end,
+					FireAllClients = function(_, ...)
+						for _, player in world.players do
+							table.insert(world.sent, { to = player, name = name, args = { ... } })
+						end
+					end,
 				}
 			return remotes[name]
 		end,

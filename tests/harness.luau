@@ -38,6 +38,7 @@ local function load(base: string): any
 		CFrame = roblox.CFrame,
 		Vector3 = roblox.Vector3,
 		Vector2 = roblox.Vector2,
+		Color3 = roblox.Color3,
 		require = function(path: string)
 			if string.sub(path, 1, 6) == "@self/" then
 				return load(`{base}/{string.sub(path, 7)}`)

@@ -15,6 +15,8 @@ export type Def = {
 	grids: { { w: number, h: number } }?, -- space inside: bags, rigs, cases
 	-- What it does. One entry per thing it can do, each read by one system.
 	gun: string?, -- id in Guns
+	grenade: string?, -- id in Grenades
+	melee: string?, -- id in Melee
 	magazine: { caliber: string, size: number, fits: { string } }?,
 	ammo: Ammo?,
 	armor: Armor?,

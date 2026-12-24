@@ -129,6 +129,12 @@ function Screen.using(name: string?, seconds: number?)
 	end
 end
 
+-- Knocks the view about; 1 is a rifle round in the chest.
+function Screen.jolt(strength: number)
+	local side = if math.random() < 0.5 then -1 else 1
+	flinch:push(Vector3.new(1, side * (0.4 + math.random() * 0.6), 0) * FLINCH * strength * 45)
+end
+
 function Screen.show(body: Body.Body, hit: number?)
 	local worst = 1
 	for zone in Zones.vital do
@@ -140,13 +146,13 @@ function Screen.show(body: Body.Body, hit: number?)
 	if hit and hit > 0 then
 		local strength = math.clamp(hit / 30, 0.3, 2)
 		blow:push(strength * 12)
-		local side = if math.random() < 0.5 then -1 else 1
-		flinch:push(Vector3.new(1, side * (0.4 + math.random() * 0.6), 0) * FLINCH * strength * 45)
+		Screen.jolt(strength)
 	end
 end
 
 local CAUSES: { [string]: string } = {
 	bleeding = "Bled out",
+	blast = "Killed by a blast",
 	fall = "Fell too far",
 	thirst = "Died of thirst",
 	hunger = "Starved",
@@ -157,6 +163,8 @@ function Screen.died(cause: string, zone: Zones.Zone?, weapon: string?)
 	local text = CAUSES[cause] or ""
 	if cause == "shot" and zone then
 		text = `Shot in the {string.lower(Zones.name[zone])}`
+	elseif cause == "melee" and zone then
+		text = `Struck in the {string.lower(Zones.name[zone])}`
 	end
 	reason.Text = if weapon and text ~= "" then `{text}  ·  {weapon}` else text
 	black.Visible = true

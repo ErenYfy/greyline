@@ -14,6 +14,8 @@ local files: { { Types.Def } } = {
 	require("@self/Medical"),
 	require("@self/Food"),
 	require("@self/Raid"),
+	require("@self/Grenades"),
+	require("@self/Melee"),
 }
 
 local list: { Types.Def } = {}
