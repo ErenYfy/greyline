@@ -20,8 +20,11 @@ export type Hold = {
 	-- Eye to rear sight while aiming. With a stock it's to the butt, because the
 	-- cheek is on the stock and the sight wherever the gun has it.
 	eyeRelief: number,
-	support: Vector3, -- the arm's end, measured from the point below
-	supportAt: string, -- the point of the gun the other hand holds
+	-- How far ahead of the grip the other hand goes at most, or its arm wouldn't
+	-- reach. Without one it closes around the grip too.
+	reach: number?,
+	support: Vector3, -- the arm's end, from the underside of the gun there, or from the grip
+	magazine: Vector3, -- the same, from the left side of the magazine's foot
 	right: Arm,
 	left: Arm,
 	leftAimed: Arm,
@@ -35,8 +38,9 @@ local holds: { [string]: Hold } = {
 		wall = { grip = Vector3.new(0.46, -0.92, -0.62), turn = Vector3.new(38, 14, -18) },
 		pull = 0.86,
 		eyeRelief = 0.479,
-		support = Vector3.new(-0.13, -0.10, 0.02),
-		supportAt = "Handguard",
+		reach = 0.98,
+		support = Vector3.new(-0.07, -0.02, 0.02),
+		magazine = Vector3.new(-0.05, 0.055, 0.02),
 		right = { shoulder = Vector3.new(0.95, -1.35, 0.35), pole = Vector3.new(0.7, -1, 0.2) },
 		left = { shoulder = Vector3.new(-0.55, -1.75, -0.15), pole = Vector3.new(-0.35, -1, 0.1) },
 		leftAimed = { shoulder = Vector3.new(-0.75, -1.65, -0.2), pole = Vector3.new(-0.5, -1, 0.1) },
@@ -47,12 +51,20 @@ local holds: { [string]: Hold } = {
 		reload = { grip = Vector3.new(0.30, -0.50, -1.15), turn = Vector3.new(18, 10, -18) },
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
 		eyeRelief = 1.55,
-		support = Vector3.new(-0.16, -0.06, -0.06),
-		supportAt = "PistolGrip",
+		support = Vector3.new(-0.13, -0.06, -0.06),
+		-- Most of it is in the grip: the palm pushes the foot.
+		magazine = Vector3.new(0, -0.05, -0.08),
 		right = { shoulder = Vector3.new(0.95, -1.35, 0.15), pole = Vector3.new(0.7, -1, 0.2) },
 		left = { shoulder = Vector3.new(-0.75, -1.45, 0.05), pole = Vector3.new(-0.5, -1, 0.1) },
 		leftAimed = { shoulder = Vector3.new(-0.85, -1.4, 0.05), pole = Vector3.new(-0.6, -1, 0.1) },
 	},
 }
+
+-- The hand that works a pump has to be on it, so that shoulder goes along.
+local pump = table.clone(holds.rifle)
+pump.reach = 1.8
+pump.left = { shoulder = Vector3.new(-0.45, -1.55, -0.75), pole = Vector3.new(-0.35, -1, 0.1) }
+pump.leftAimed = { shoulder = Vector3.new(-0.6, -1.45, -0.8), pole = Vector3.new(-0.5, -1, 0.1) }
+holds.pump = pump
 
 return holds

@@ -99,6 +99,10 @@ end
 -- `grip` is how far ahead of the right hand the left one holds a long tool.
 function ActPose.swing(move: string, progress: number, grip: number?): Pose
 	local right, turn = along(SWINGS[move], math.min(1, progress))
+	if grip then
+		-- Closer to the middle, where both arms reach.
+		right *= Vector3.new(0.6, 1, 1)
+	end
 	return {
 		right = right,
 		left = if grip then right + turn.LookVector * grip else nil,
@@ -134,8 +138,8 @@ function ActPose.use(move: string, now: number): Pose
 	end
 	local reach = Ease.window(now % 1.3, 0.1, 0.4, 0.65, 1)
 	return {
-		right = Vector3.new(0.9, -0.5, -1):Lerp(Vector3.new(0, -0.25, -1.3), reach),
-		left = Vector3.new(-0.25, -0.65, -1.3),
+		right = Vector3.new(0.9, -0.5, -1):Lerp(Vector3.new(0.05, -0.43, -1.2), reach),
+		left = Vector3.new(0, -0.68, -1),
 		item = CFrame.Angles(0, math.pi, 0),
 		bag = true,
 	}

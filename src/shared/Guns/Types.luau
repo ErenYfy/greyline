@@ -2,12 +2,20 @@
 -- What a gun is. Everything about how it's held comes from `rig` (generated from
 -- the Blender model), never from numbers tuned for one gun. Make.luau works out the rest from the
 -- real figures.
-export type Rig = {
+export type Points = {
 	points: { [string]: Vector3 },
 	pivots: { [string]: Vector3 },
 	min: Vector3,
 	max: Vector3,
 }
+-- Where a hand can hold it, measured on the model.
+export type Grips = {
+	under: { Vector3 }, -- its underside, from the handguard back to the magazine well
+	magazine: Vector3?, -- the magazine's left side, foot and middle; nil when it has none to take out
+	handle: Vector3?, -- what is pulled to bring up a round, nil when there is nothing to pull
+	pulled: string?, -- the part it is on
+}
+export type Rig = Points & { grips: Grips }
 
 export type FireMode = "safe" | "semi" | "auto"
 
