@@ -24,6 +24,13 @@ function Projectile.step(p: Projectile, dt: number): (Vector3, Vector3)
 	return from, move
 end
 
+-- It comes out of something it went through, with this share of its speed.
+function Projectile.leave(p: Projectile, at: Vector3, share: number)
+	p.travelled -= (p.position - at).Magnitude
+	p.position = at
+	p.velocity *= share
+end
+
 function Projectile.spent(p: Projectile): boolean
 	return p.travelled >= Projectile.MAX_RANGE
 end

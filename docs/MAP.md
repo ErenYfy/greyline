@@ -10,7 +10,8 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 - Models and pictures are not uploaded yet. Until they are, the server leaves props out and lists them in one warning.
 
 - `Shell:close` hands a finished building to `Dress.luau`, which adds what every house needs from what it already knows: a frame with glass in each window (some broken or boarded), doors that open, rubble under knocked-through walls, plinth, bands, a pitched roof if asked for, ceilings, lamps and dirt. Options are in `Shell.Options`. In an area you only add what is special: signs (`hang`), wall paint (`paint`), floor coverings (`lay`), columns, furniture.
-- A window needs a prop called `window_<style>_<width>x<height>`; the sizes are the list `WINDOWS` in `tools/map/props_town.py`. A size that isn't there stays an empty hole.
+- A window needs a prop called `window_<style>_<width>x<height>`; the sizes are the list `WINDOWS` in `tools/map/props_town.py`. A size that isn't there stays an empty hole. Every size needs its twin ending in `_broken`, which takes its place when the glass is shot.
+- Every `light` can be shot out if a model from `Fragile.LAMPS` is within 3 studs of it. Add a new kind of lamp to that list.
 - When the models go up: `exact` and `window` props need precise collision, and the trees' own meshes don't collide at all (`server/Map` puts an invisible trunk there).
 
 ## Tagged parts other systems read

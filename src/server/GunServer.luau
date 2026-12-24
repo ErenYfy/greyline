@@ -16,7 +16,9 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pierce = require(ReplicatedStorage.Shared.Guns.Pierce)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
+local Punch = require(ReplicatedStorage.Shared.Guns.Punch)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require("./Saves")
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -48,6 +50,7 @@ type Flight = {
 	ammo: Items.Def,
 	bullet: Projectile.Projectile,
 	params: RaycastParams,
+	through: number, -- things it went through so far
 }
 
 local GunServer = {}
@@ -58,6 +61,7 @@ local BESIDE = 3 -- studs the muzzle may be off the line from the head; further,
 local holders: { [Player]: Holder } = {}
 local flights: { Flight } = {}
 local listeners: { (hit: Hit) -> () } = {}
+local pathListeners: { (from: Vector3, to: Vector3) -> () } = {}
 local users: { (player: Player, dropped: Items.Item?) -> () } = {}
 local shotListeners: { (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number) -> () } =
 	{}
@@ -75,9 +79,15 @@ local limits = {
 }
 local scatter = Random.new()
 
--- Called for everything a bullet hits. Health, targets and glass all use this.
+-- Called for everything a bullet hits, the board it went through and then
+-- whoever stood behind it. Health, targets and lamps all use this.
 function GunServer.onHit(listener: (hit: Hit) -> ())
 	table.insert(listeners, listener)
+end
+
+-- Called for every piece of a bullet's way, for things rays don't hit.
+function GunServer.onPath(listener: (from: Vector3, to: Vector3) -> ())
+	table.insert(pathListeners, listener)
 end
 
 local function tell(player: Player)
@@ -276,6 +286,7 @@ local function launch(
 				drag
 			),
 			params = params,
+			through = 0,
 		})
 	end
 	for _, other in Players:GetPlayers() do
@@ -402,6 +413,34 @@ local function onLamps(player: Player, mode: unknown)
 	end
 end
 
+-- People always stop a bullet, whatever they wear or carry.
+local function someone(part: Instance): boolean
+	local model = part:FindFirstAncestorOfClass("Model")
+	while model do
+		if model:FindFirstChildOfClass("Humanoid") then
+			return true
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return false
+end
+
+-- Where it comes out of what it hit and goes on slower, if it does.
+local function pierce(flight: Flight, result: RaycastResult, direction: Vector3): boolean
+	local round, bullet = flight.ammo.ammo, flight.bullet
+	if round == nil or flight.through >= Pierce.MOST or someone(result.Instance) then
+		return false
+	end
+	local speed = math.clamp(bullet.velocity.Magnitude / (flight.gun.muzzleSpeed * round.speed), 0, 1)
+	local way = Punch.through(result, direction, round.penetration, speed)
+	if way == nil then
+		return false
+	end
+	flight.through += 1
+	Projectile.leave(bullet, way.out.Position + direction * 0.02, way.share)
+	return true
+end
+
 local function fly(flight: Flight, dt: number): boolean
 	local left = dt
 	while left > 0 do
@@ -409,6 +448,10 @@ local function fly(flight: Flight, dt: number): boolean
 		left -= step
 		local from, move = Projectile.step(flight.bullet, step)
 		local result = workspace:Raycast(from, move, flight.params)
+		local to = if result then result.Position else from + move
+		for _, listener in pathListeners do
+			listener(from, to)
+		end
 		if result then
 			local hit: Hit = {
 				by = flight.by,
@@ -422,7 +465,9 @@ local function fly(flight: Flight, dt: number): boolean
 			for _, listener in listeners do
 				task.spawn(listener, hit)
 			end
-			return false
+			if not pierce(flight, result, move.Unit) then
+				return false
+			end
 		end
 	end
 	return not Projectile.spent(flight.bullet)
