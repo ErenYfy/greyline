@@ -228,6 +228,23 @@ def splinters(r):
     return frames([shard(r, 0.98, r.uniform(0.09, 0.17), int(r.integers(4, 6))) for _ in range(4)], 2)
 
 
+def shards(r):
+    """Slivers of window glass: clear in the middle, bright along the broken edges."""
+    cells = []
+    for _ in range(4):
+        x, y = grid(CELL)
+        turn, thin = r.uniform(0, math.pi), r.uniform(0.35, 0.7)
+        u, v = (x * math.cos(turn) + y * math.sin(turn)) / 0.7, (-x * math.sin(turn) + y * math.cos(turn)) / thin
+        inside = np.full_like(x, 1.0)
+        for k in range(int(r.integers(3, 5))):
+            a = 2 * math.pi * (k + r.uniform(-0.2, 0.2)) / 3.5
+            inside = np.minimum(inside, r.uniform(0.45, 0.7) - (u * math.cos(a) + v * math.sin(a)))
+        edge = np.exp(-((inside / 0.05) ** 2))
+        glint = np.exp(-(((u - v * 0.6 - r.uniform(-0.2, 0.2)) / 0.12) ** 2))
+        cells.append(rgba(np.dstack([0.7 + 0.3 * edge] * 3), smooth(0, 0.03, inside) * np.clip(0.22 + 0.7 * edge + 0.5 * glint, 0, 1)))
+    return frames(cells, 2)
+
+
 def dots(r, count, small, big, wide, tail=0.0):
     x, y = grid(CELL)
     out = np.zeros_like(x)
@@ -458,7 +475,55 @@ def blood_pool(r):
     return blood(smooth(1.02, 0.97, d), r, 1.6)
 
 
-PUFFS = [flash, jet, glow, smoke, dust, fire, spark, chips, splinters, mist, drops, ripple, mote]
+# --- Rain on windows ---------------------------------------------------------------
+
+SHEET = 512
+
+
+def beads(r, count, small, big, long=1.0):
+    """Drops on glass that tile: `cover` and how high the water stands."""
+    y, x = np.mgrid[0:SHEET, 0:SHEET] / SHEET
+    high = np.zeros((SHEET, SHEET))
+    for _ in range(count):
+        cx, cy, s = r.uniform(), r.uniform(), small + (big - small) * r.uniform() ** 3
+        dx, dy = (x - cx + 0.5) % 1 - 0.5, (y - cy + 0.5) % 1 - 0.5
+        dx = dx + s * 0.25 * np.sin(dy / s * 1.7 + cx * 9)
+        d = np.hypot(dx, dy / np.where(dy < 0, long, 1))
+        high = np.maximum(high, np.sqrt(np.clip(1 - (d / s) ** 2, 0, 1)) * s)
+    return high
+
+
+def water(high):
+    """Water shows the world upside down: bright at the bottom of a drop, dark at the top."""
+    wrap = lambda a, s: gaussian_filter(a, s, mode="wrap")
+    slope = np.gradient(wrap(high, 1.2) * SHEET, axis=0)
+    tone = np.clip(0.62 - 0.55 * np.tanh(slope * 0.9), 0.12, 1)
+    cover = smooth(0, 0.004, wrap(high, 0.8))
+    return rgba(np.dstack([tone * 0.95, tone * 0.98, tone]), cover * np.clip(0.35 + 0.5 * np.abs(np.tanh(slope)), 0, 0.85))
+
+
+def pane_drops(r):
+    return water(np.maximum(beads(r, 330, 0.002, 0.008), beads(r, 70, 0.005, 0.016, 1.25)))
+
+
+def pane_runs(r):
+    y, x = np.mgrid[0:SHEET, 0:SHEET] / SHEET
+    high = beads(r, 14, 0.008, 0.013, 1.6)
+    for _ in range(11):  # the trail a drop leaves: thin, wavy, broken up
+        cx, start, long, s = r.uniform(), r.uniform(), r.uniform(0.3, 0.8), r.uniform(0.003, 0.006)
+        down = (y - start) % 1
+        way = cx + 0.012 * np.sin(2 * math.pi * (down * 2 + r.uniform())) * smooth(0, 0.2, down)
+        dx = (x - way + 0.5) % 1 - 0.5
+        thick = s * smooth(0, 0.35, down / long) * (down < long) * (0.65 + 0.35 * np.sin(down * r.uniform(40, 80)))
+        high = np.maximum(high, np.sqrt(np.clip(1 - (dx / np.maximum(thick, 1e-5)) ** 2, 0, 1)) * thick)
+        dy, wide = down - long, s * 2
+        head = np.hypot(dx, dy / 1.7)
+        high = np.maximum(high, np.sqrt(np.clip(1 - (head / wide) ** 2, 0, 1)) * wide)
+    return water(high)
+
+
+SHEETS = [pane_drops, pane_runs]
+PUFFS = [flash, jet, glow, smoke, dust, fire, spark, chips, splinters, shards, mist, drops, ripple, mote]
 MARKS = {
     hole_stone: 3, hole_brick: 2, hole_plaster: 2, hole_wood: 3, hole_metal: 3, hole_soil: 2,
     hole_cloth: 2, hole_tile: 2, scorch: 2, blood_splash: 4, blood_drops: 3, blood_pool: 2,
@@ -466,7 +531,7 @@ MARKS = {
 
 
 def jobs():
-    all_ = {f.__name__: f for f in PUFFS}
+    all_ = {f.__name__: f for f in PUFFS + SHEETS}
     for f, count in MARKS.items():
         all_ |= {f"{f.__name__}_{i + 1}": f for i in range(count)}
     return all_

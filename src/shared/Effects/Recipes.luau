@@ -521,6 +521,118 @@ recipes.smokeCloud = {
 	},
 }
 
+-- Things that break ------------------------------------------------------------
+
+local function shards(count: number, speed: { number }, spread: number, size: number, tint: number): Puff
+	return {
+		picture = "shards",
+		count = count,
+		life = { 0.5, 1 },
+		speed = speed,
+		spread = spread,
+		size = { { 0, size }, { 1, size } },
+		clear = { { 0, 0.15 }, { 0.8, 0.2 }, { 1, 1 } },
+		colour = { { 214, 226, 224 } },
+		drag = 0.4,
+		rise = -35,
+		spin = { -500, 500 },
+		tint = tint,
+	}
+end
+
+-- One piece of a pane, about two studs across. Most of it just drops.
+recipes.glass = {
+	puffs = {
+		shards(9, { 5, 20 }, 24, 0.22, 0),
+		shards(9, { 0.5, 4 }, 180, 0.32, 0),
+		dust({ 216, 222, 222 }, 2, 0.6, 0),
+	},
+}
+recipes.bottle = {
+	puffs = {
+		shards(12, { 3, 14 }, 70, 0.13, 0.9),
+		{
+			picture = "drops",
+			count = 6,
+			life = { 0.3, 0.6 },
+			speed = { 4, 12 },
+			spread = 60,
+			size = { { 0, 0.09 }, { 1, 0.06 } },
+			clear = { { 0, 0.3 }, { 0.8, 0.4 }, { 1, 1 } },
+			colour = { { 196, 178, 132 } },
+			drag = 0.8,
+			rise = -35,
+			spin = { -200, 200 },
+		},
+	},
+}
+-- The bulb bursts: one last spark, then thin glass and dust in the dark.
+recipes.lamp = {
+	puffs = {
+		{
+			picture = "spark",
+			count = 9,
+			life = { 0.1, 0.4 },
+			speed = { 6, 20 },
+			spread = 75,
+			size = { { 0, 0.26 }, { 1, 0.1 } },
+			clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
+			colour = { { 255, 236, 200 }, { 255, 156, 78 } },
+			light = 1,
+			bright = 3,
+			drag = 1.5,
+			rise = -35,
+			along = "flight",
+		},
+		shards(10, { 1, 9 }, 90, 0.12, 0),
+		dust({ 190, 188, 182 }, 2, 0.5, 0),
+	},
+	lamp = { colour = { 255, 236, 206 }, bright = 5, range = 22, seconds = 0.06 },
+}
+
+-- Water -----------------------------------------------------------------------
+
+local function spray(count: number, speed: { number }, spread: number, size: number, life: { number }): Puff
+	return {
+		picture = "mist",
+		count = count,
+		life = life,
+		speed = speed,
+		spread = spread,
+		size = { { 0, size * 0.3 }, { 0.4, size * 0.8 }, { 1, size * 1.3 } },
+		clear = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
+		colour = { { 204, 212, 216 } },
+		drag = 1,
+		rise = -30,
+		spin = { -60, 60 },
+	}
+end
+
+local function ring(size: number, seconds: number): Puff
+	return {
+		picture = "ripple",
+		count = 1,
+		life = { seconds, seconds * 1.2 },
+		speed = { 0.02, 0.02 },
+		spread = 0,
+		size = { { 0, size * 0.15 }, { 1, size } },
+		clear = { { 0, 0.45 }, { 1, 1 } },
+		colour = { { 220, 226, 230 } },
+		along = "ground",
+	}
+end
+
+-- A step through it, somebody falling in, a grenade going off in it.
+recipes.wade = { puffs = { spray(3, { 3, 8 }, 40, 0.5, { 0.25, 0.5 }), ring(4, 1) } }
+recipes.plunge = { puffs = { spray(14, { 7, 20 }, 38, 1.3, { 0.5, 1 }), ring(9, 1.6) } }
+recipes.plume = {
+	puffs = {
+		spray(26, { 24, 72 }, 13, 4.5, { 1, 2 }),
+		spray(12, { 10, 30 }, 60, 3.5, { 0.7, 1.3 }),
+		ring(10, 2.2),
+	},
+}
+
 -- The world -------------------------------------------------------------------
 
 recipes.raindrop = {

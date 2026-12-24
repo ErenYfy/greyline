@@ -1251,4 +1251,5 @@ import props_factory  # noqa: E402,F401  the chemical works
 import props_water  # noqa: E402,F401  the docks and the canal
 import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)
 import props_places  # noqa: E402,F401  (small places between the areas, boards, posters)
+import props_loose  # noqa: E402,F401  small things that can be kicked about
 import props_fields  # noqa: E402,F401  fields, the map's edge and the weir

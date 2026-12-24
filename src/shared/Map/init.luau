@@ -10,6 +10,7 @@ local Factory = require("@self/Areas/Factory")
 local Fields = require("@self/Areas/Fields")
 local GasStation = require("@self/Areas/GasStation")
 local Ground = require("@self/Ground")
+local Litter = require("@self/Litter")
 local Plan = require("@self/Plan")
 local Places = require("@self/Areas/Places")
 local RadioHill = require("@self/Areas/RadioHill")
@@ -29,19 +30,35 @@ export type Area = {
 
 local Map = {}
 
-Map.areas = {
-	GasStation,
-	Town,
-	Apartments,
-	RailYard,
-	Factory,
-	Docks,
-	Canal,
-	EastBridge,
-	Sawmill,
-	RadioHill,
-	Checkpoint,
-} :: { Area }
+-- The same area with small loose things lying about in it.
+local function lived(area: Area): Area
+	local copy = table.clone(area)
+	copy.build = function()
+		local sketch = area.build()
+		Litter.add(sketch)
+		return sketch
+	end
+	return copy
+end
+
+Map.areas = {} :: { Area }
+for _, area in
+	{
+		GasStation,
+		Town,
+		Apartments,
+		RailYard,
+		Factory,
+		Docks,
+		Canal,
+		EastBridge,
+		Sawmill,
+		RadioHill,
+		Checkpoint,
+	} :: { Area }
+do
+	table.insert(Map.areas, lived(area))
+end
 
 table.move(Places, 1, #Places, #Map.areas + 1, Map.areas) -- the small ones in between
 

@@ -32,6 +32,7 @@ export type Light = {
 	bright: number,
 	colour: Colour,
 	cone: number?, -- degrees, points down; none means all round
+	bulb: { number }?, -- where its lamp is, when it shines from somewhere else
 }
 
 export type Sketch = {
