@@ -4,6 +4,7 @@
 -- death or a way out, and back with what's left. All servers share saves, market
 -- and lists, like the published game.
 local arena = require("./arena")
+local cloud = require("./cloud")
 local crowd = require("./crowd")
 local harness = require("./harness")
 local screens = require("./screens")
@@ -45,9 +46,12 @@ local function everything(root: any): { any }
 	return list
 end
 
-function journey.new(count: number, seed: number): any
+-- With `stormy` the servers use the real ProfileStore, on stores that are slow
+-- and fail now and then.
+function journey.new(count: number, seed: number, stormy: boolean?): any
 	local random = arena.random(seed)
 	local shared: any = Server.shared()
+	shared.cloud = if stormy then cloud.new(seed + 1) else nil
 	shared.places, shared.now = PLACES, 100
 	local lobby = Server.new(shared)
 	lobby.boot({}, "hideout")
@@ -60,6 +64,7 @@ function journey.new(count: number, seed: number): any
 		lobby = lobby,
 		desk = { random = random, world = lobby, server = lobby.load("InventoryServer") },
 		raids = {}, -- by id
+		closing = {}, -- raids everybody has left
 		where = {}, -- by user id
 		done = {}, -- what happened how often
 		gifts = 0,
@@ -67,7 +72,7 @@ function journey.new(count: number, seed: number): any
 	setmetatable(self, { __index = journey })
 	for id = 1, count do
 		journey.enter(self, id)
-		lobby.pass(FRAME)
+		lobby.pass(if stormy then 3 else FRAME)
 		-- One in two has played for a while.
 		local data = shared.saved[`player_{id}`]
 		if id % 2 == 0 then
@@ -257,9 +262,21 @@ local function quest(self: any, player: any, data: any)
 	end
 end
 
+local function shelves(self: any): { [string]: any }
+	local sky = self.shared.cloud
+	if sky == nil then
+		return self.shared.market
+	end
+	local all = {}
+	for _, shelf in Market.SHELVES do
+		all[shelf.id] = cloud.read(sky, "Market_1", shelf.id)
+	end
+	return all
+end
+
 local function market(self: any, player: any, data: any)
 	local shelf = pick(self, Market.SHELVES).id
-	local offer = pick(self, self.shared.market[shelf] or {})
+	local offer = pick(self, shelves(self)[shelf] or {})
 	local mine = pick(self, Market.sellable(data.stash))
 	if offer and self.random() < 0.5 then
 		self.lobby.ask(player, "MarketAsk", "buy", shelf, offer.id, offer.price)
@@ -302,7 +319,7 @@ local function act(self: any, id: number, at: any)
 	if roll < 0.03 then
 		local view = self.lobby.last(player, "LobbyState")
 		local now = EPOCH + math.floor(self.lobby.now)
-		screens.all(self.random, data, id, view and view[1], self.shared.market, now)
+		screens.all(self.random, data, id, view and view[1], shelves(self), now)
 	elseif roll < 0.3 then
 		tidy(self, player, data)
 	elseif roll < 0.45 then
@@ -381,8 +398,34 @@ local function travel(self: any, world: any, raid: any?)
 	end
 end
 
+-- Every now and then the stores get worse or better.
+local function weather(self: any)
+	local sky = self.shared.cloud
+	local now = self.lobby.now
+	if sky == nil or now < (self.change or 0) then
+		return
+	end
+	self.change = now + 5 + self.random() * 20
+	local roll = self.random()
+	sky.fails, sky.lies, sky.slow, sky.down = 0, 0, 0.4, false
+	if roll < 0.3 then
+		sky.fails, sky.lies = 0.3, 0.05
+	elseif roll < 0.5 then
+		sky.slow = 5
+	elseif roll < 0.6 then
+		sky.down = true
+	end
+end
+
 function journey.step(self: any)
 	local lobby = self.lobby
+	weather(self)
+	for id, at in table.clone(self.where) do
+		if self.shared.cloud and at.player.kicked then
+			journey.note(self, `thrown out: {at.player.kicked}`)
+			journey.crash(self, id)
+		end
+	end
 	for id, at in table.clone(self.where) do
 		if at.world == lobby and lobby.now >= at.thinkAt then
 			at.thinkAt = lobby.now + 0.3 + self.random() * 0.6
@@ -402,10 +445,20 @@ function journey.step(self: any)
 				self.done[what] = (self.done[what] or 0) + times
 			end
 			self.raids[id] = nil
+			raid.world.close()
+			table.insert(self.closing, { world = raid.world, till = raid.world.now + 30 })
+		end
+	end
+	-- They still save what they have to.
+	for i = #self.closing, 1, -1 do
+		local old = self.closing[i]
+		old.world.pass(FRAME)
+		if old.world.now > old.till then
+			table.remove(self.closing, i)
 		end
 	end
 	-- While nobody is in a raid, hours can go by.
-	if next(self.raids) == nil and self.random() < 0.02 then
+	if next(self.raids) == nil and #self.closing == 0 and self.random() < 0.02 then
 		local time = 3600 * (1 + math.floor(self.random() * 12))
 		lobby.now += time
 		for _, at in self.where do
@@ -424,6 +477,17 @@ function journey.crash(self: any, id: number)
 	end
 	at.world.quit(at.player)
 	journey.enter(self, id)
+end
+
+-- When a store fails that is written to the log, and nothing else is.
+local function calm(self: any, world: any)
+	local text = world.warned
+	if text and self.shared.cloud and string.find(text, "502", 1, true) then
+		return
+	elseif text and self.shared.cloud and string.find(text, "ritical state") then
+		return
+	end
+	assert(text == nil, text)
 end
 
 -- No thing is in two places, over all saves, parcels, offers and hideouts.
@@ -477,11 +541,12 @@ function journey.check(self: any)
 	end
 	for _, raid in self.raids do
 		raid:check()
-		assert(raid.world.warned == nil, raid.world.warned)
+		calm(self, raid.world)
 	end
-	assert(self.lobby.warned == nil, self.lobby.warned)
+	calm(self, self.lobby)
 	for id, at in self.where do
-		assert(at.player.kicked == nil or at.player.Parent == nil, `{id} was thrown out: {at.player.kicked}`)
+		local fine = at.player.kicked == nil or at.player.Parent == nil or self.shared.cloud ~= nil
+		assert(fine, `{id} was thrown out: {at.player.kicked}`)
 	end
 end
 

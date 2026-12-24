@@ -82,16 +82,37 @@ return {
 	["an offer has only one end"] = function()
 		local shelf = {}
 		Market.put(shelf, offer("a", found("bandage"), 100), 0)
-		assert(Market.buy(shelf, "a", 1, 100, 0) == nil, "bought from themselves")
-		assert(Market.buy(shelf, "a", 2, 99, 0) == nil)
-		assert(Market.buy(shelf, "a", 2, 100, 1000) == nil, "too late")
-		local item, seller = Market.buy(shelf, "a", 2, 100, 5)
+		assert(Market.buy(shelf, "a", 1, 100, 0, "d1") == nil, "bought from themselves")
+		assert(Market.buy(shelf, "a", 2, 99, 0, "d1") == nil)
+		assert(Market.buy(shelf, "a", 2, 100, 1000, "d1") == nil, "too late")
+		local item, seller = Market.buy(shelf, "a", 2, 100, 5, "d1")
 		assert(item.id == "bandage" and seller == 1)
-		assert(Market.buy(shelf, "a", 3, 100, 5) == nil)
+		assert(Market.buy(shelf, "a", 3, 100, 5, "d2") == nil)
+		assert(#(Market.page(shelf, nil, 1, 5)) == 0, "sold, but still shown")
+		-- Until both know, the shelf tells everyone the same.
+		assert(Market.buy(shelf, "a", 2, 100, 5, "d1") and Market.settle(shelf, "a", "d1"))
+		assert(Market.settle(shelf, "a", "d2") == nil)
 		Market.tidy(shelf, 99999)
-		assert(Market.close(shelf, "a") and Market.close(shelf, "a"))
-		Market.forget(shelf, "a")
-		assert(#shelf == 0 and not Market.close(shelf, "a"))
+		local own = { id = "a", price = 100, till = 1000 }
+		assert(Market.close(shelf, own, 1) and Market.close(shelf, own, 1))
+		Market.finish(shelf, "a", false)
+		assert(#shelf == 1, "the buyer doesn't have it yet")
+		Market.finish(shelf, "a", true)
+		assert(#shelf == 0)
+	end,
+	["what was given up can't happen later"] = function()
+		local shelf = {}
+		Market.put(shelf, offer("a", found("bandage"), 100), 0)
+		assert(Market.settle(shelf, "a", "late") == nil)
+		assert(Market.buy(shelf, "a", 2, 100, 5, "late") == nil)
+		assert(Market.buy(shelf, "a", 2, 100, 5, "other"))
+		local own = { id = "b", price = 100, till = 1000 }
+		assert(not Market.close(shelf, own, 1))
+		assert(not Market.put(shelf, offer("b", found("bandage"), 100), 5), "it was taken back already")
+		Market.tidy(shelf, 1000)
+		assert(#shelf == 1)
+		Market.tidy(shelf, 1000 + 90 * 86400)
+		assert(#shelf == 0, "sold offers of people who never come back stay for ever")
 	end,
 	["pages: cheapest first, for one piece"] = function()
 		local shelf = {}
@@ -132,6 +153,8 @@ return {
 		assert(Money.has(theirs.stash) == 4100 and count(theirs.stash, "bandage") == theyHad + 1)
 		assert(#two.last(buyer, "MarketRows")[3] == 0)
 		assert(Money.has(mine.stash) == after + 900 and #mine.offers == 0)
+		two.pass(70)
+		one.pass(70)
 		assert(#game.market.medical == 0)
 		-- Too late the second time.
 		two.ask(buyer, "MarketAsk", "buy", "medical", rows[1].id, 900)
@@ -189,13 +212,15 @@ return {
 		world.ask(player, "MarketAsk", "look", "medical", nil, 1)
 		world.ask(player, "MarketAsk", "buy", "medical", "x", 700)
 		world.pass(2)
-		local _, before = nil, Money.has(saved.stash)
-		assert(before == 5000)
+		-- Nobody knows yet whether that went through.
+		assert(Money.has(saved.stash) == 4300 and saved.deals[1].price == 700)
 		world.ask(player, "MarketAsk", "sell", item.uid, 900)
 		world.pass(2)
 		-- The offer stays in the save until the store answers again.
 		assert(count(saved.stash, "bandage") + #saved.offers == had)
 		world.noMarket = false
+		world.pass(20)
+		assert(#saved.deals == 0)
 		world.ask(player, "MarketAsk", "close", (saved.offers[1] or { id = "x" }).id)
 		world.pass(2)
 		assert(count(saved.stash, "bandage") == had and #saved.offers == 0)

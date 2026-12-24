@@ -1,5 +1,7 @@
 --!strict
 -- Buying and selling on the player market. The rules are in Economy/Market.
+-- Before anything happens on a shelf it is written down in the player's save. So
+-- a deal that was cut off anywhere is finished when they come back.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -21,10 +23,11 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local MarketDesk = {}
 
-local OFTEN = 60 -- seconds between looks for offers that ran out
+local OFTEN = 15 -- seconds between looks for what is still open
 
 local limit = RateLimiter.new(5, 10)
 local busy: { [Player]: boolean } = {} -- one deal at a time
+local unsure: { [Player]: boolean } = {} -- the store didn't answer, so look again
 local looking: { [Player]: { shelf: string, only: string?, page: number } } = {}
 
 local function send(player: Player)
@@ -59,26 +62,59 @@ end
 -- Ends one offer: the money when it was sold, the thing when it wasn't.
 local function close(player: Player, own: Market.Mine)
 	local sold, ok = MarketStore.change(own.shelf, function(shelf)
-		return Market.close(shelf, own.id)
+		return Market.close(shelf, own, player.UserId)
 	end)
 	local data = Saves.data(player)
 	local at = if data then table.find(data.offers, own) else nil
-	if not ok or data == nil or at == nil then
-		return -- tried again next time they are here
+	if data == nil or at == nil then
+		return -- looked at again when they come back
+	elseif not ok then
+		unsure[player] = true
+		return
 	end
 	table.remove(data.offers, at)
 	if sold then
+		table.insert(data.ends, { shelf = own.shelf, offer = own.id, bought = false })
 		Progress.say(player, `{name(own.item)} was sold`)
 		deliver(player.UserId, player, Money.make(own.price, Saves.newUid))
 	else
 		deliver(player.UserId, player, { own.item })
 	end
 	send(player)
-	if sold and Saves.flush(player) then
-		MarketStore.change(own.shelf, function(shelf)
-			Market.forget(shelf, own.id)
+end
+
+-- Ends one purchase: the thing, or the Marks again.
+local function finish(player: Player, deal: Market.Deal, item: Items.Item?)
+	local data = Saves.data(player)
+	local at = if data then table.find(data.deals, deal) else nil
+	if data == nil or at == nil then
+		return -- the same here
+	end
+	table.remove(data.deals, at)
+	if item then
+		table.insert(data.ends, { shelf = deal.shelf, offer = deal.offer, bought = true })
+		Progress.say(player, `You bought {name(item)}`)
+		deliver(player.UserId, player, { Inventory.copy(item) })
+	else
+		deliver(player.UserId, player, Money.make(deal.price, Saves.newUid))
+	end
+end
+
+-- Tells the shelves what is safe in this save by now.
+local function clear(player: Player, data: Saves.Data)
+	local list = table.clone(data.ends)
+	if #list == 0 or not Saves.flush(player) then
+		return
+	end
+	for _, one in list do
+		local _, ok = MarketStore.change(one.shelf, function(shelf)
+			Market.finish(shelf, one.offer, one.bought)
 			return nil
 		end)
+		local at = table.find(data.ends, one)
+		if ok and at then
+			table.remove(data.ends, at)
+		end
 	end
 end
 
@@ -143,26 +179,29 @@ local function buy(player: Player, data: Saves.Data, shelfId: string, id: string
 	if data.stash == nil or not Money.take(data.stash, price) then
 		return "You don't have enough Marks in your stash"
 	end
+	local deal: Market.Deal = { id = Saves.newUid(), shelf = shelfId, offer = id, price = price }
+	table.insert(data.deals, deal)
 	InventoryServer.lobby(player)
 	local seller: number? = nil
 	local item: Items.Item? = nil
+	-- Saved first: the shelf must never have sold something nobody paid for.
 	if Saves.flush(player) then
-		item = MarketStore.change(shelfId, function(shelf)
+		local ok
+		item, ok = MarketStore.change(shelfId, function(shelf)
 			local found: Items.Item?
-			found, seller = Market.buy(shelf, id, userId, price, os.time())
+			found, seller = Market.buy(shelf, id, userId, price, os.time(), deal.id)
 			return found
 		end)
+		if not ok then
+			unsure[player] = true
+			return "The market doesn't answer. You will get it or your Marks in a moment"
+		end
 	end
-	if item == nil then
-		deliver(userId, player, Money.make(price, Saves.newUid))
-		return "Somebody was quicker, or it isn't for sale any more"
-	end
-	deliver(userId, player, { item })
-	Progress.say(player, `You bought {name(item)}`)
-	if seller then
+	finish(player, deal, item)
+	if item and seller then
 		Post.note(seller, { kind = "sold", offer = id })
 	end
-	return nil
+	return if item then nil else "Somebody was quicker, or it isn't for sale any more"
 end
 
 local function look(player: Player)
@@ -201,14 +240,32 @@ local function deal(player: Player, work: (data: Saves.Data) -> string?)
 	end
 end
 
--- Offers that were sold, ran out, or never reached the shelf.
+-- Purchases that were cut off, and offers that were sold, ran out, or never
+-- reached the shelf.
 local function settle(player: Player)
 	while busy[player] do
 		task.wait(0.5)
 	end
+	unsure[player] = nil
 	deal(player, function(data)
+		for _, open in table.clone(data.deals) do
+			local seller: number? = nil
+			local item, ok = MarketStore.change(open.shelf, function(shelf)
+				local found: Items.Item?
+				found, seller = Market.settle(shelf, open.offer, open.id)
+				return found
+			end)
+			if ok then
+				finish(player, open, item)
+			else
+				unsure[player] = true
+			end
+			if item and seller then
+				task.spawn(Post.note, seller, { kind = "sold", offer = open.offer })
+			end
+		end
 		for _, own in table.clone(data.offers) do
-			local shelf = MarketStore.read(own.shelf)
+			local shelf = MarketStore.read(own.shelf, true)
 			local live = false
 			for _, offer in shelf or {} do
 				live = live or offer.id == own.id and offer.buyer == nil
@@ -216,7 +273,9 @@ local function settle(player: Player)
 			if shelf and (not live or os.time() >= own.till) then
 				close(player, own)
 			end
+			unsure[player] = unsure[player] or shelf == nil or nil
 		end
+		clear(player, data)
 		return nil
 	end)
 end
@@ -290,7 +349,7 @@ function MarketDesk.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limit:forget(player)
-		busy[player] = nil
+		busy[player], unsure[player] = nil, nil
 		looking[player] = nil
 	end)
 	task.spawn(function()
@@ -298,11 +357,12 @@ function MarketDesk.start()
 			task.wait(OFTEN)
 			for _, player in Players:GetPlayers() do
 				local data = Saves.data(player)
+				local open = data ~= nil and (unsure[player] or #data.ends > 0)
 				for _, own in if data then data.offers else {} do
-					if os.time() >= own.till then
-						task.spawn(settle, player)
-						break
-					end
+					open = open or os.time() >= own.till
+				end
+				if open then
+					task.spawn(settle, player)
 				end
 			end
 		end

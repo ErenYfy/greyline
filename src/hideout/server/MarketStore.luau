@@ -28,9 +28,9 @@ local function real(): DataStore
 	return found
 end
 
--- For looking only: may be some seconds old.
-function MarketStore.read(id: string): Market.Shelf?
-	local last = seen[id]
+-- For looking only: may be some seconds old, unless it has to be `fresh`.
+function MarketStore.read(id: string, fresh: boolean?): Market.Shelf?
+	local last = if fresh then nil else seen[id]
 	if last and os.clock() - last.at < FRESH then
 		return last.shelf
 	elseif isPretend() then
