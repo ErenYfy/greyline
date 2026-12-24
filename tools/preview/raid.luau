@@ -400,7 +400,7 @@ for _, spot in Place.spots do
 	local ahead, up = 97 / far, 112 / far -- the camera looks along (0, -up, -ahead)
 	local dy, dz = spot.y - 112, z - 98
 	local deep = -dy * up - dz * ahead
-	local half = height / 2 / math.tan(math.rad(18)) / deep
+	local half = height / 2 / math.tan(math.rad(12.5)) / deep
 	spots[spot.id] = { x = width / 2 + (x - 16) * half, y = height / 2 - (dy * ahead - dz * up) * half }
 end
 hideout("hideout-above", "above", { spots = spots })
