@@ -175,6 +175,22 @@ return {
 		end
 		assert((at(a2) - at(b2)).Magnitude < 12 and (at(a2) - at(b2)).Magnitude > 4)
 		assert((at(a2) - at(c2)).Magnitude > 900, "another squad next door")
+		-- Calls reach the squad and nobody else, and only from places you could see.
+		raid.ask(a2, "SquadCall", "enemy", at(a2) + Vector3.new(100, 0, 0))
+		for _, player in { a2, b2 } do
+			local call = raid.last(player, "SquadCall")
+			assert(call[1] == "enemy" and call[2] == 1 and call[3] == at(a2) + Vector3.new(100, 0, 0))
+		end
+		raid.ask(b2, "SquadCall", "help", Vector3.new(0, 0, 0))
+		assert((raid.last(a2, "SquadCall")[3] - at(b2)).Magnitude < 5, "help is where they are")
+		raid.pass(5)
+		for _, bad in
+			{ { "wave" }, { "enemy" }, { "enemy", Vector3.new(9e9, 0, 0) }, { 5, "here" }, {} } :: { any }
+		do
+			raid.ask(a2, "SquadCall", bad[1], bad[2])
+			raid.pass(1)
+		end
+		assert(raid.last(b2, "SquadCall")[1] == "help" and raid.last(c2, "SquadCall") == nil)
 		assert(string.find(a2.Character:GetAttribute("Worn"), "uniform_field_wood", 1, true))
 		assert(string.find(b2.Character:GetAttribute("Worn"), "uniform_combat_multi", 1, true))
 		local inventory = raid.load("InventoryServer")
