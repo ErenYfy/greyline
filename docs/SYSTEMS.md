@@ -26,6 +26,8 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - Put rules and maths in `src/shared` with no Roblox services, and write specs for them. Services stay in thin files.
 - Every remote is checked with `Validate` and `RateLimiter` before it does anything.
 - No tuning per item. If an item needs a special case, a point on its model is wrong.
+- No crosshair, dot or hit marker, in any stance. The gun itself shows where it points.
+- Recordings are dry. Echo comes only from `client/Echo` (indoors) and the far-off takes.
 - No stand-in models, and no uploads to Roblox until Eren says so.
 - Server files can be tested with fake players: see `tests/server.luau`.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.

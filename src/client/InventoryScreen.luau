@@ -18,6 +18,7 @@ local InventoryClient = require("./InventoryClient")
 local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 type Drag = {
@@ -107,16 +108,28 @@ end
 local LEFT, RIGHT, MIDDLE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local UP, DOWN, CENTRE = Enum.TextYAlignment.Top, Enum.TextYAlignment.Bottom, Enum.TextYAlignment.Center
 
-local function drawTile(
-	parent: Instance,
-	tile: InventoryLayout.Tile,
-	x: number,
-	y: number,
-	scale: number
-): Frame
+local function picture(parent: Instance, item: Items.Item, w: number, h: number, turned: boolean)
+	local id = Pictures[item.id]
+	if id == nil then
+		return
+	end
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Image = id
+	image.ScaleType = Enum.ScaleType.Fit
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.fromScale(0.5, 0.5)
+	-- A turned item shows its picture turned.
+	image.Size = if turned then UDim2.fromOffset(h - 12, w - 12) else UDim2.fromOffset(w - 12, h - 12)
+	image.Rotation = if turned then -90 else 0
+	image.Parent = parent
+end
+
+local function drawTile(parent: Instance, tile: InventoryLayout.Tile, x: number, y: number): Frame
 	local frame = box(parent, x + 1, y + 1, tile.w - 2, tile.h - 2, Style.sorts[tile.sort])
 	outline(frame, Style.line)
-	local size = math.max(9, math.floor(12 * scale))
+	local size = tile.size
+	picture(frame, tile.item, tile.w, tile.h, tile.turned)
 	words(frame, tile.name, size, Style.text, LEFT, UP)
 	words(frame, tile.note, size, Style.dim, RIGHT, DOWN)
 	if tile.found then
@@ -187,7 +200,7 @@ local function draw()
 	local carried = drag
 	for _, tile in made.tiles do
 		local column = made.columns[tile.column]
-		local frame = drawTile(frames[tile.column], tile, tile.x - column.x, tile.y - column.y, made.scale)
+		local frame = drawTile(frames[tile.column], tile, tile.x - column.x, tile.y - column.y)
 		if carried and carried.moving and carried.item.uid == tile.item.uid then
 			frame.BackgroundTransparency = 0.6
 		end
@@ -258,6 +271,8 @@ local function showDrag(d: Drag)
 	ghost.Visible = true
 	ghost.Position = UDim2.fromOffset(x - w / 2, y - h / 2)
 	ghost.Size = UDim2.fromOffset(w, h)
+	ghost:ClearAllChildren()
+	picture(ghost, d.item, w, h, d.turned)
 	local ask, drop = plan(d)
 	hover.Visible = ask ~= nil and drop ~= nil
 	if ask and drop then
