@@ -1,0 +1,216 @@
+--!strict
+-- Checks the first-person picture of every gun, so a new gun with a bad point
+-- fails here and not on someone's screen.
+local harness = require("./harness")
+local ArmPose = harness.shared("View/ArmPose")
+local GunParts = harness.shared("View/GunParts")
+local GunPose = harness.shared("View/GunPose")
+local Guns = harness.shared("Guns")
+local Holds = harness.shared("View/Holds")
+local Reloads = harness.shared("View/Reloads")
+local Sounds = harness.shared("Guns/Sounds")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local STILL = { aim = 0, sprint = 0, wall = 0 }
+
+local function each(run: (gun: any) -> ())
+	for _, gun in Guns.list do
+		local ok, problem = pcall(run, gun)
+		if not ok then
+			error(`{gun.id}: {problem}`, 0)
+		end
+	end
+end
+
+-- Where a point lands on screen, as a share of half the screen's height.
+local function onScreen(p: any, fov: number): (number, number)
+	local half = math.tan(math.rad(fov / 2))
+	return p.X / -p.Z / half, p.Y / -p.Z / half
+end
+
+return {
+	["every gun has all it needs"] = function()
+		each(function(gun)
+			for _, name in
+				{ "Muzzle", "PistolGrip", "Handguard", "RearAperture", "FrontPost", "Port", "MagWell" }
+			do
+				assert(gun.rig.points[name], `no point {name}`)
+			end
+			assert(gun.rig.pivots.Magazine, "no magazine pivot")
+			assert(Holds[gun.hold], `no hold {gun.hold}`)
+			assert(Reloads[gun.reload], `no reload {gun.reload}`)
+			assert(Sounds[gun.sounds], `no sounds {gun.sounds}`)
+			assert(gun.rig.points.Muzzle.Z < gun.rig.points.PistolGrip.Z, "the muzzle points backwards")
+			assert(gun.rig.points.FrontPost.Z < gun.rig.points.RearAperture.Z, "the sights are swapped")
+		end)
+	end,
+	["aiming puts both sights on the exact middle of the screen"] = function()
+		each(function(gun)
+			local pose = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0 })
+			for _, name in { "RearAperture", "FrontPost" } do
+				local x, y = onScreen(pose.gun * gun.rig.points[name], 70)
+				harness.near(x, 0, 1e-4, name)
+				harness.near(y, 0, 1e-4, name)
+			end
+		end)
+	end,
+	["shots land on the middle of the screen, aimed and from the hip"] = function()
+		each(function(gun)
+			for _, case in { { aim = 1, at = GunPose.ZERO }, { aim = 0, at = 60 } } do
+				local pose = GunPose.solve(gun, { aim = case.aim, sprint = 0, wall = 0 })
+				local origin, direction = GunPose.shot(gun, pose.gun, case.aim == 1)
+				local reach = origin + direction * ((-case.at - origin.Z) / direction.Z)
+				harness.near(reach.X, 0, 0.05, "left or right")
+				harness.near(reach.Y, 0, 0.05, "up or down")
+			end
+		end)
+	end,
+	["the gun is upright and on the right at the hip"] = function()
+		each(function(gun)
+			local pose = GunPose.solve(gun, STILL)
+			assert(pose.gun.UpVector.Y > 0.99, "tilted")
+			local x, y = onScreen(pose.gun * gun.rig.points.Muzzle, 70)
+			assert(x > 0.05 and x < 0.4 and y < -0.05 and y > -0.5, `muzzle at {x}, {y}`)
+		end)
+	end,
+	["both arms reach the gun in every pose"] = function()
+		each(function(gun)
+			local hold = Holds[gun.hold]
+			local inputs: { any } = {
+				STILL,
+				{ aim = 1, sprint = 0, wall = 0 },
+				{ aim = 0, sprint = 1, wall = 0 },
+				{ aim = 0, sprint = 0, wall = 1 },
+			}
+			for _, kind in { "loaded", "empty" } do
+				for p = 0, 1, 0.02 do
+					table.insert(
+						inputs,
+						{ aim = 0, sprint = 0, wall = 0, reload = { kind = kind, progress = p } } :: any
+					)
+				end
+			end
+			for _, input in inputs do
+				local pose = GunPose.solve(gun, input)
+				local shoulder = hold.left.shoulder:Lerp(hold.leftAimed.shoulder, input.aim)
+				local left = ArmPose.solve(shoulder, pose.support, hold.left.pole)
+				local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+				assert(left.stretched < 0.25 and right.stretched < 0.25, "out of reach")
+				for _, arm in { { left, pose.support }, { right, pose.trigger } } do
+					local fore = arm[1].fore
+					local tip = fore.cframe * Vector3.new(0, 0, -fore.size.Z / 2)
+					harness.near((tip - arm[2]).Magnitude, 0, 1e-3, "arm end")
+				end
+			end
+		end)
+	end,
+	["the support hand touches the handguard"] = function()
+		each(function(gun)
+			local pose = GunPose.solve(gun, STILL)
+			local gap = (pose.support - pose.gun * gun.rig.points.Handguard).Magnitude
+			assert(gap < ArmPose.WIDTH / 2, `{gap} studs away`)
+		end)
+	end,
+	["a reload has no jumps"] = function()
+		each(function(gun)
+			for _, kind in { "loaded", "empty" } do
+				local last: any = nil
+				local steps = math.ceil(gun.reloadTime[kind] * 60)
+				for i = 0, steps do
+					local pose = GunPose.solve(gun, {
+						aim = 0,
+						sprint = 0,
+						wall = 0,
+						reload = { kind = kind, progress = i / steps },
+					})
+					if last then
+						local hand = (pose.support - last.support).Magnitude
+						assert(hand < 0.42, `{kind} hand jumps {hand} at {i / steps}`)
+						local grip = gun.rig.points.PistolGrip
+						assert(((pose.gun * grip) - (last.gun * grip)).Magnitude < 0.12, `{kind} gun jumps`)
+						-- The magazine may only swap or appear while it's off screen.
+						if pose.magazine and last.magazine then
+							local jump = (pose.magazine.Position - last.magazine.Position).Magnitude
+							local _, y = onScreen(pose.magazine.Position, 70)
+							assert(
+								jump < 0.42 or y < -1.2,
+								`{kind} magazine jumps {jump} at {i / steps}, y {y}`
+							)
+						end
+					end
+					last = pose
+				end
+			end
+		end)
+	end,
+	["a reload starts and ends exactly in the normal hold"] = function()
+		each(function(gun)
+			local rest = GunPose.solve(gun, STILL)
+			for _, kind in { "loaded", "empty" } do
+				for _, progress in { 0, 1 } do
+					local pose = GunPose.solve(
+						gun,
+						{ aim = 0, sprint = 0, wall = 0, reload = { kind = kind, progress = progress } }
+					)
+					harness.near((pose.gun.Position - rest.gun.Position).Magnitude, 0, 1e-3)
+					harness.near((pose.support - rest.support).Magnitude, 0, 1e-3)
+					harness.near((pose.magazine.Position - rest.magazine.Position).Magnitude, 0, 1e-3)
+				end
+			end
+		end)
+	end,
+	["reload timelines run in order"] = function()
+		for name, kinds in Reloads do
+			for kind, line in kinds do
+				for _, list in { line.hand, line.sounds, line.bumps } do
+					for i = 2, #list do
+						assert(list[i].at >= list[i - 1].at, `{name} {kind} step {i}`)
+					end
+				end
+				assert(line.poseIn < line.poseOut[1] and line.poseOut[2] <= 1)
+				assert(line.carry[1] < line.carry[2])
+			end
+		end
+	end,
+	["the bolt goes back and comes home, and stays open when empty"] = function()
+		local input =
+			{ sinceShot = 10, boltOpen = false, trigger = 0, mode = "auto", boltCatch = 0, charge = 0 }
+		assert(GunParts.boltBack(input) == 0)
+		local most = 0
+		for t = 0, 0.074, 0.001 do
+			input.sinceShot = t
+			most = math.max(most, GunParts.boltBack(input))
+		end
+		assert(most > 0.9 and GunParts.boltBack(input) == 0, "home before the next shot")
+		input.boltOpen = true
+		assert(GunParts.boltBack(input) == 1)
+	end,
+	["moving parts turn around their own pins"] = function()
+		each(function(gun)
+			local moved = GunParts.solve(
+				gun,
+				{ sinceShot = 10, boltOpen = false, trigger = 1, mode = "auto", boltCatch = 1, charge = 0 }
+			)
+			for _, name in { "Trigger", "Selector", "BoltCatch" } do
+				local pin = gun.rig.pivots[name]
+				if pin then
+					harness.near((moved[name] * pin - pin).Magnitude, 0, 1e-4, name)
+				end
+			end
+		end)
+	end,
+	["recoil and sway move the gun, never break it"] = function()
+		each(function(gun)
+			local pose = GunPose.solve(gun, {
+				aim = 1,
+				sprint = 0,
+				wall = 0,
+				sway = CFrame.new(0.01, 0, 0),
+				kick = CFrame.new(0, 0, 0.1) * CFrame.Angles(0.03, 0, 0),
+			})
+			local up = pose.gun * gun.rig.points.Muzzle
+			local rest = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0 }).gun * gun.rig.points.Muzzle
+			assert(up.Y > rest.Y and up.Z > rest.Z, "kick goes up and back")
+		end)
+	end,
+}
