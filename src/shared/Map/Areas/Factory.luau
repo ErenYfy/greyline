@@ -523,6 +523,7 @@ local function foreman(new: (Shell.Options) -> Shell.Shell)
 	b:enemy(1, 85, 110, 1, "foreman")
 	b:enemy(1, 130, 32, 0.8)
 	b:enemy(2, 30, 84, 0.8)
+	b:enemy(2, 5, 166, 0.8, "lookout") -- at a west window, over the yard
 	for _, x in { 30, 90, 150 } do
 		for _, z in { 30, 100, 160 } do
 			if x ~= 90 or z == 30 then -- the hall is open to the roof there
@@ -643,6 +644,7 @@ local function offices(new: (Shell.Options) -> Shell.Shell)
 	end
 	b:enemy(1, 140, 74, 0.5)
 	b:enemy(2, 60, 54, 0.55)
+	b:enemy(2, 175, 75, 0.8, "lookout") -- at an east window, over the gate
 	b:paint(1, { 1, 60.4, 81.6, 109 }, { 206, 214, 206 }, 4, "tiles")
 	b:paint(1, { 116.4, 60.4, 179, 109 }, { 206, 214, 206 }, 7, "tiles")
 	for storey = 1, 2 do
