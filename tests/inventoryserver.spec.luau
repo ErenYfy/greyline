@@ -29,6 +29,7 @@ local function spawnIn(world: any, id: number, at: any): (any, any)
 	local player = world.join(id, at)
 	local inventory, saves = world.load("InventoryServer"), world.load("Saves")
 	inventory.wear(player, saves.enter(player))
+	world.pass(0.3) -- the gun comes up
 	return player, inventory.person(player)
 end
 
@@ -52,6 +53,18 @@ local function first(root: any, id: string): any
 	return found
 end
 
+-- A crate stands in for a rig: the start kit has none yet.
+local function rig(world: any, player: any, person: any, magazines: number)
+	local saves, inventory = world.load("Saves"), world.load("InventoryServer")
+	person.parts.rig = Inventory.new("@crate", saves.newUid())
+	for _ = 1, magazines do
+		local mag = Inventory.new("mag_ar556_30", saves.newUid())
+		mag.rounds = table.create(30, "ammo_556_fmj")
+		assert(Inventory.add(person.parts.rig, mag) == nil)
+	end
+	inventory.touched(player)
+end
+
 local function shoot(world: any, player: any)
 	world.ask(player, "GunFire", player.humanoid.RootPart.Position, Vector3.new(0, 0, -1))
 	world.pass(0.1)
@@ -67,6 +80,58 @@ return {
 			shoot(world, player)
 		end
 		assert(rounds(person) == before - 5, `{before} to {rounds(person)}`)
+	end,
+	["others see a reload for as long as it takes"] = function()
+		local world = start()
+		local player, person = spawnIn(world, 1, HERE)
+		rig(world, player, person, 1)
+		local seen = player.Character.attributes
+		shoot(world, player)
+		assert(seen.Reloading == nil)
+		world.ask(player, "GunReload")
+		world.pass(0.2)
+		assert(seen.Reloading == true)
+		world.pass(6)
+		assert(seen.Reloading == nil)
+	end,
+	["changing guns takes a moment and keeps each gun's own rounds"] = function()
+		local world, inventory, saves, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		rig(world, player, person, 2)
+		local first = person.parts.primary
+		local second = Inventory.new("ar556_sentry", saves.newUid())
+		local mag = Inventory.new("mag_ar556_30", saves.newUid())
+		mag.rounds = table.create(10, "ammo_556_fmj")
+		second.parts = { magazine = mag }
+		person.parts.secondary = second
+		inventory.touched(player)
+		assert(guns.held(player) == first)
+		world.ask(player, "GunMode")
+		local mode = world.last(player, "GunState")[2].mode
+		world.ask(player, "GunReload")
+		world.pass(0.1)
+		world.ask(player, "InventoryAsk", "hold", "secondary")
+		assert(guns.held(player) == second and world.last(player, "GunState")[4] == second.uid)
+		shoot(world, player)
+		assert(#mag.rounds == 9 and second.chamber, "not up yet")
+		world.pass(0.3)
+		assert(player.Character.attributes.Reloading == nil)
+		shoot(world, player)
+		assert(#mag.rounds == 8)
+		-- Moving things about doesn't bring the first one back.
+		inventory.touched(player)
+		assert(guns.held(player) == second)
+		world.pass(1)
+		world.ask(player, "InventoryAsk", "hold", "primary")
+		assert(guns.held(player) == first)
+		assert(world.last(player, "GunState")[2].mode ~= mode, "the selector stays where it was left")
+		for _, bad in { "holster", "rig", "nothing", 4 } do
+			world.ask(player, "InventoryAsk", "hold", bad)
+			assert(guns.held(player) == first)
+		end
+		guns.lower(player, true)
+		world.ask(player, "InventoryAsk", "hold", "secondary")
+		assert(guns.held(player) == first, "the hands are busy")
 	end,
 	["every hit knows which round it was and who fired"] = function()
 		local world, _, _, guns = start()
