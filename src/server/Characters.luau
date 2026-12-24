@@ -40,7 +40,8 @@ function Characters.moved(player: Player, position: Vector3)
 	end
 end
 
-local function look(): HumanoidDescription
+-- The plain operator everybody is.
+function Characters.look(): HumanoidDescription
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = SKIN
 	description.TorsoColor = SHIRT
@@ -64,7 +65,7 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 	pcall(function()
 		player:RequestStreamAroundAsync(at.Position, 5)
 	end)
-	player:LoadCharacterWithHumanoidDescriptionAsync(look())
+	player:LoadCharacterWithHumanoidDescriptionAsync(Characters.look())
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if player.Parent == nil or character == nil or humanoid == nil then

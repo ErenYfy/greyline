@@ -321,4 +321,25 @@ return {
 		Wear.follow(character, { uid = "b", id = "@person", parts = {} } :: any)
 		assert(character:GetAttribute("Worn") == Uniforms.DEFAULT)
 	end,
+	["in the lobby a mannequin wears what you have on, and goes when you leave"] = function()
+		local world = Server.new()
+		local Wear = world.load("Wear")
+		local follow, model = Wear.follow, nil :: any
+		Wear.follow = function(character: any, ...)
+			model = character
+			follow(character, ...)
+		end
+		world.boot({}, "hideout")
+		local player = world.join(1)
+		world.pass(1)
+		assert(model and model.Name == "1", "no mannequin")
+		world.ask(player, "Uniform", "uniform_drifter_work")
+		world.pass(0.5)
+		assert(table.find(Worn.read(model:GetAttribute("Worn")), "uniform_drifter_work"))
+		world.saved.player_1.person.parts.rig = { uid = "r", id = "rig_split6" }
+		world.pass(0.5)
+		assert(table.find(Worn.read(model:GetAttribute("Worn")), "rig_split6"))
+		world.quit(player)
+		assert(model.Parent == nil, "it stayed")
+	end,
 }
