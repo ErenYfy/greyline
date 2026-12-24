@@ -1,0 +1,129 @@
+--!strict
+-- Plays the first-person moves with anything but a gun and writes every frame as
+-- JSON for moves.py, straight from the code the game runs.
+--
+--   lune run tools/preview/uses.luau <item id> <rig.json> <out.json> <act,act,...> <fps>
+--
+-- Acts: use, throw, toss, quick, back, heavy, and unlock or take for the free hand.
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+
+local harness = require("../../tests/harness")
+local shape = require("./shape")
+local ArmPose = harness.shared("View/ArmPose")
+local Grenades = harness.shared("Grenades")
+local HandPose = harness.shared("View/HandPose")
+local Items = harness.shared("Items")
+local Melee = harness.shared("Melee")
+local ReachPose = harness.shared("View/ReachPose")
+local Spots = harness.shared("Progress/Spots")
+local UsePose = harness.shared("View/UsePose")
+local Using = harness.shared("Health/Using")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local id, rigFile, out, acts, FPS =
+	process.args[1], process.args[2], process.args[3], process.args[4], tonumber(process.args[5]) :: number
+local form = shape(serde.decode("json", fs.readFile(rigFile)))
+local frames: { any } = {}
+local GONE = CFrame.new(0, -500, 0)
+
+local function numbers(cf: any): { number }
+	local list = { cf:GetComponents() }
+	for i, n in list do
+		list[i] = math.round(n * 1e5) / 1e5
+	end
+	return list
+end
+
+local function add(name: string, pose: any)
+	local blocks, parts = {}, {}
+	for _, side in { { pose.from or HandPose.LEFT, pose.left }, { HandPose.RIGHT, pose.right } } do
+		if side[2] then
+			local arm = ArmPose.solve(side[1].shoulder, side[2], side[1].pole)
+			for _, piece in { arm.upper, arm.fore } do
+				local size = { piece.size.X, piece.size.Y, piece.size.Z }
+				table.insert(blocks, { cframe = numbers(piece.cframe), size = size })
+			end
+		end
+	end
+	while #blocks < 4 do
+		table.insert(blocks, { cframe = numbers(GONE), size = { 1, 1, 1 } })
+	end
+	for piece, at in pose.pieces or {} do
+		parts[piece] = numbers(if at then pose.item:Inverse() * at else GONE)
+	end
+	for piece, at in pose.loose or {} do
+		-- A grenade's pieces turn around their own middle.
+		local middle = CFrame.new(form.pieces[piece].middle)
+		parts[piece] = numbers(if at then pose.item:Inverse() * at * middle:Inverse() else GONE)
+	end
+	table.insert(frames, {
+		name = name,
+		fov = 70,
+		gun = numbers(pose.item),
+		parts = parts,
+		blocks = blocks,
+		brass = {},
+		climb = 0,
+		flash = false,
+	})
+end
+
+local function play(name: string, seconds: number, at: (now: number) -> any)
+	for i = 0, math.ceil(seconds * FPS) do
+		add(name, at(i / FPS))
+	end
+end
+
+local def, grenade, weapon = Items.get(id), Grenades.get(id), Melee.get(id)
+for _, act in string.split(acts, ",") do
+	if act == "use" then
+		local use = Using.get(id, true)
+		local seconds = if def.medical
+			then def.medical.time
+			elseif def.food then def.food.time
+			elseif use.move == "photo" then Spots.PHOTO
+			else Spots.TIME
+		play(act, seconds, function(now)
+			return UsePose.solve(use, now, seconds, form)
+		end)
+	elseif ReachPose.TIMES[act] then
+		play(act, ReachPose.TIMES[act], function(now)
+			local spot = Vector3.new(0.1, if act == "take" then -2.5 else -0.8, -3)
+			local pose = ReachPose.solve(act, now, ReachPose.AWAY, spot)
+			local item = if pose.item then pose.item * ReachPose.held(act, form.size) else GONE
+			return { item = item, left = pose.hand }
+		end)
+	elseif act == "throw" or act == "toss" then
+		play("pull", Grenades.PULL, function(now)
+			return HandPose.pull(now / Grenades.PULL, grenade.middle)
+		end)
+		local length = Grenades.RELEASE / HandPose.RELEASE
+		play(act, length, function(now)
+			local pose = HandPose.throw(now / length, grenade.middle, act == "toss")
+			if now > Grenades.RELEASE then
+				local since = now - Grenades.RELEASE
+				pose.item = CFrame.new(0, 3 * since, -22 * since) * pose.item
+			end
+			return pose
+		end)
+	else
+		local attack = if act == "back" then table.clone(weapon.quick) else weapon[act]
+		attack.move = if act == "back" then "back" else attack.move
+		play(act, attack.time, function(now)
+			return HandPose.swing(attack.move, now / attack.time, weapon.points, weapon.twoHands)
+		end)
+	end
+end
+fs.writeFile(
+	out,
+	serde.encode("json", {
+		fps = FPS,
+		pivot = { 0, 0, 0 },
+		muzzle = { 0, 0, 0 },
+		sounds = {},
+		frames = frames,
+	})
+)
+print(`{id}: {#frames} frames`)

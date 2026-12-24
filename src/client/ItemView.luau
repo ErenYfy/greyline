@@ -7,12 +7,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local Sleeves = require("./Sleeves")
+local UsePose = require(ReplicatedStorage.Shared.View.UsePose)
 
 export type ItemView = {
 	place: (self: ItemView, at: CFrame) -> (),
 	hide: (self: ItemView, part: string) -> (),
 	show: (self: ItemView, pose: HandPose.Pose) -> (),
+	use: (self: ItemView, pose: UsePose.Pose) -> (),
 	size: (self: ItemView) -> Vector3,
+	shape: (self: ItemView) -> UsePose.Shape,
 	destroy: (self: ItemView) -> (),
 }
 
@@ -109,16 +112,45 @@ function ItemView.show(self: any, pose: HandPose.Pose)
 	end
 end
 
+-- The same while it's being used up, eaten or set down.
+function ItemView.use(self: any, pose: UsePose.Pose)
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local world = camera.CFrame
+	local me = self :: Hidden
+	for i, part in me.parts do
+		local own = pose.pieces[part.Name]
+		if own == false then
+			part.CFrame = AWAY
+		else
+			part.CFrame = world * (own or pose.item) * me.rest[i]
+		end
+	end
+	if me.arms then
+		arm(me.arms, "Left", pose.from or HandPose.LEFT, pose.left, world)
+		arm(me.arms, "Right", HandPose.RIGHT, pose.right, world)
+	end
+end
+
 -- How big the item is, or a hand's width when there is no model yet.
 function ItemView.size(self: any): Vector3
+	return (self :: ItemView):shape().size
+end
+
+-- The same with the size and the middle of every mesh.
+function ItemView.shape(self: any): UsePose.Shape
 	local me = self :: Hidden
 	local low, high = Vector3.one * 100, Vector3.one * -100
+	local pieces = {}
 	for i, part in me.parts do
 		local at, half = me.rest[i].Position, part.Size / 2
+		pieces[part.Name] = { middle = at, size = part.Size }
 		low = low:Min(at - half) :: Vector3
 		high = high:Max(at + half) :: Vector3
 	end
-	return if #me.parts > 0 then high - low else Vector3.one * 0.3
+	return { size = if #me.parts > 0 then high - low else Vector3.one * 0.3, pieces = pieces }
 end
 
 function ItemView.destroy(self: any)

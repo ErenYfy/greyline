@@ -23,12 +23,16 @@ local HOLD = 0.22 -- seconds of holding that make it a heavy swing
 type Swing = {
 	weapon: Weapons.Weapon,
 	attack: Weapons.Attack,
+	move: string,
 	view: ItemView.ItemView,
 	startedAt: number,
 	landed: boolean,
 }
 
+local AGAIN = 0.7 -- seconds after a slash in which the next one comes back the other way
+
 local swing: Swing? = nil
+local slashedAt = -10 -- when the last slash from the right was over
 local pressedAt: number? = nil
 
 local function putAway()
@@ -83,7 +87,7 @@ local function step()
 		putAway()
 		return
 	end
-	s.view:show(HandPose.swing(s.attack.move, progress, s.weapon.points, s.weapon.twoHands))
+	s.view:show(HandPose.swing(s.move, progress, s.weapon.points, s.weapon.twoHands))
 end
 
 function Melee.start()
@@ -96,11 +100,20 @@ function Melee.start()
 			return
 		end
 		putAway()
+		local attack = if heavy then weapon.heavy else weapon.quick
+		local now = os.clock()
+		local move: string = attack.move
+		if move == "slash" and now - slashedAt < AGAIN then
+			move, slashedAt = "back", -10
+		elseif move == "slash" then
+			slashedAt = now + attack.time
+		end
 		swing = {
 			weapon = weapon,
-			attack = if heavy then weapon.heavy else weapon.quick,
+			attack = attack,
+			move = move,
 			view = ItemView.held(id),
-			startedAt = os.clock(),
+			startedAt = now,
 			landed = false,
 		}
 		GunController.stow("melee", true)

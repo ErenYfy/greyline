@@ -1,5 +1,5 @@
 """Measures whether the hands really touch what they hold, for every gun,
-grenade, melee weapon and medical item, in first person and on the soldier.
+grenade, melee weapon and item to use, in first person and on the soldier.
 
     python tools/holds/touch.py <claude-items> <out folder> [id ...]
 
@@ -84,6 +84,9 @@ def stands(frame, piece):
             return [frame["magazine"]] if "magazine" in frame else None
         if piece in frame["parts"]:
             return [frame["parts"][piece], frame["item"]]
+    if piece in frame.get("pieces", {}):
+        # It came off, so it has a place of its own, or it's gone.
+        return [frame["pieces"][piece]] if frame["pieces"][piece] else None
     return [frame["item"]]
 
 
@@ -199,21 +202,30 @@ def main():
     os.makedirs(out, exist_ok=True)
     script = os.path.join(HERE, "frames.luau")
 
-    def frames(sizes):
-        json.dump(sizes, open(f"{out}/sizes.json", "w"))
-        subprocess.run(["lune", "run", script, f"{out}/sizes.json", f"{out}/frames.json"], check=True)
+    def frames(shapes):
+        json.dump(shapes, open(f"{out}/shapes.json", "w"))
+        subprocess.run(["lune", "run", script, f"{out}/shapes.json", f"{out}/frames.json"], check=True)
         return json.load(open(f"{out}/frames.json"))
 
     ids = {f["id"] for f in frames({})}
     ids = ids & only if only else ids
     with ProcessPoolExecutor() as pool:
         models = {i: m for i, m in pool.map(load, [(folder, i) for i in sorted(ids)]) if m}
-        sizes = {}
+        shapes = {}
         for id, pieces in models.items():
             points = np.concatenate(list(pieces.values()))
-            sizes[id] = np.ptp(points, axis=0).tolist()
+            shapes[id] = {
+                "size": np.ptp(points, axis=0).tolist(),
+                "pieces": {
+                    name: {
+                        "size": np.ptp(some, axis=0).tolist(),
+                        "middle": ((some.max(0) + some.min(0)) / 2).tolist(),
+                    }
+                    for name, some in pieces.items()
+                },
+            }
         wanted = defaultdict(list)
-        for frame in frames(sizes):
+        for frame in frames(shapes):
             if frame["id"] in models:
                 wanted[frame["id"]].append(frame)
         rows = [r for some in pool.map(check, [(models[id], f) for id, f in wanted.items()]) for r in some]
