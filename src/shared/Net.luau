@@ -19,13 +19,16 @@ export type Name =
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
-	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
+	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
+	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
+	| "WearSwing" -- client: "nightVision" or "visor", down or up again
+	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -45,10 +48,16 @@ export type Name =
 	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
 	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
+	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
+	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "DoorUse" -- client: opens, closes or unlocks this door model
+	| "DoorNo" -- server to one player: this door is locked
+	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
@@ -70,8 +79,11 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
+	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
+	"WearSwing",
+	"Uniform",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",
@@ -92,11 +104,17 @@ local NAMES: { Name } = {
 	"QuestPlace",
 	"ParcelState",
 	"InsuranceAsk",
+	"HideoutState",
+	"HideoutAsk",
 	"MarketAsk",
 	"MarketRows",
 	"MarketMine",
 	"Thunder",
 	"MineClick",
+	"KnownItems",
+	"QuickKeys",
+	"DoorUse",
+	"DoorNo",
 }
 
 local folder: Folder

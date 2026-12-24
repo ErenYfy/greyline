@@ -5,18 +5,25 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Check = require(ReplicatedStorage.Shared.Wear.Check)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
+local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Wear = {}
 
-local WATCHED = { "Worn", "NightVisionDown", "VisorDown" }
+local SWINGS = { "NightVisionDown", "VisorDown" }
+
+local SWING = TweenInfo.new(Vision.SWING, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
 type Meshes = { [string]: MeshPart }
 
+-- What each character has on now: every piece by item and name, to swing it.
+type Dressed = { worn: string, welds: { [string]: Weld }, turns: { [string]: CFrame } }
+local dressed: { [Model]: Dressed } = {}
 local models: { [string]: Meshes } = {}
 
 local function textured(mesh: MeshPart): boolean
@@ -52,6 +59,27 @@ local function load(id: string): Meshes
 	return meshes
 end
 
+local function pose(character: Model): Fit.Pose
+	return {
+		nightVisionDown = character:GetAttribute("NightVisionDown") == true,
+		visorDown = character:GetAttribute("VisorDown") == true,
+	}
+end
+
+-- Only a visor or night vision moved: swing it instead of dressing again.
+local function swing(character: Model, now: Dressed)
+	for _, piece in Fit.solve(Worn.read(now.worn), pose(character)) do
+		local key = `{piece.item}/{piece.name}`
+		local weld = now.welds[key]
+		if weld then
+			local goal = piece.offset * now.turns[key]
+			if not weld.C0:FuzzyEq(goal, 1e-3) then
+				TweenService:Create(weld, SWING, { C0 = goal }):Play()
+			end
+		end
+	end
+end
+
 local function dress(character: Model)
 	local text = character:GetAttribute("Worn")
 	if type(text) ~= "string" then
@@ -60,10 +88,8 @@ local function dress(character: Model)
 	local ids = Worn.read(text)
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
-	local placed = Fit.solve(ids, {
-		nightVisionDown = character:GetAttribute("NightVisionDown") == true,
-		visorDown = character:GetAttribute("VisorDown") == true,
-	})
+	local placed = Fit.solve(ids, pose(character))
+	local now: Dressed = { worn = text, welds = {}, turns = {} }
 	for _, piece in placed do
 		local body = character:FindFirstChild(piece.body)
 		local source = load(piece.item)[piece.name]
@@ -88,6 +114,8 @@ local function dress(character: Model)
 		local weld = Instance.new("Weld")
 		weld.Part0, weld.Part1, weld.C0 = body, mesh, offset
 		weld.Parent = mesh
+		local key = `{piece.item}/{piece.name}`
+		now.welds[key], now.turns[key] = weld, source.CFrame.Rotation
 		mesh.Parent = gear
 	end
 	for _, id in ids do
@@ -99,6 +127,7 @@ local function dress(character: Model)
 			end
 		end
 	end
+	dressed[character] = now
 	local old = character:FindFirstChild("Gear")
 	gear.Parent = character
 	if old then
@@ -136,9 +165,20 @@ local function watch(character: Instance)
 			end
 		end)
 	end
-	for _, name in WATCHED do
-		character:GetAttributeChangedSignal(name):Connect(soon)
+	character:GetAttributeChangedSignal("Worn"):Connect(soon)
+	for _, name in SWINGS do
+		character:GetAttributeChangedSignal(name):Connect(function()
+			local now = dressed[character]
+			if now and now.worn == character:GetAttribute("Worn") then
+				swing(character, now)
+			else
+				soon()
+			end
+		end)
 	end
+	character.Destroying:Once(function()
+		dressed[character] = nil
+	end)
 	character.ChildAdded:Connect(function(child)
 		if child:IsA("BasePart") then
 			soon()

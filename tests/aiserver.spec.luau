@@ -1,155 +1,12 @@
 --!strict
 -- The whole raid server with enemies in it: they appear, walk, see, shoot real
 -- bullets that hurt, die and leave their things. Only physics is made up.
-local arena = require("./arena")
+local field = require("./field")
 local harness = require("./harness")
 local instances = require("./instances")
-local Server = require("./server")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
-type Block = { low: any, high: any, thing: any }
-
-local FLAT = Vector3.new(1, 0, 1)
-
-local function block(name: string, low: any, high: any): Block
-	return { low = low, high = high, thing = instances.new("Part", name) }
-end
-
--- Share of the way at which a line enters a box, or nil.
-local function enter(from: any, move: any, low: any, high: any): number?
-	local first, last = 0, 1
-	for _, axis in { "X", "Y", "Z" } do
-		local o, d, a, b = from[axis], move[axis], low[axis], high[axis]
-		if math.abs(d) < 1e-9 then
-			if o < a or o > b then
-				return nil
-			end
-		else
-			local t0, t1 = (a - o) / d, (b - o) / d
-			first, last = math.max(first, math.min(t0, t1)), math.min(last, math.max(t0, t1))
-			if first > last then
-				return nil
-			end
-		end
-	end
-	return if first > 0 then first else nil
-end
-
-local function marker(world: any, tag: string, at: any, attributes: { [string]: any })
-	local part = instances.new("Part", tag, world.workspace)
-	part.Position = at
-	part:AddTag(tag)
-	for name, value in attributes do
-		part:SetAttribute(name, value)
-	end
-end
-
-local function characters(world: any): { any }
-	local list = {}
-	for _, thing in world.workspace:GetChildren() do
-		for _, model in if thing.ClassName == "Folder" then thing:GetChildren() else { thing } do
-			if model.ClassName == "Model" then
-				table.insert(list, model)
-			end
-		end
-	end
-	return list
-end
-
--- A flat field with walls. Characters walk at their WalkSpeed towards their goal.
-local function start(walls: { Block }, seed: number?): any
-	local world = Server.new()
-	world.dice = arena.random(seed or 5)
-	local blocks = table.clone(walls)
-	table.insert(blocks, block("Ground", Vector3.new(-900, -5, -900), Vector3.new(900, 0, 900)))
-
-	local function ignored(thing: any, params: any): boolean
-		for _, skip in params and params.FilterDescendantsInstances or {} do
-			if thing == skip or thing:IsDescendantOf(skip) then
-				return true
-			end
-		end
-		return false
-	end
-	world.wall = function(from: any, move: any, params: any)
-		local best, thing, box = 1.001, nil, nil
-		for _, b in blocks do
-			local at = enter(from, move, b.low, b.high)
-			if at and at < best then
-				best, thing, box = at, b.thing, b
-			end
-		end
-		-- Grenades and falling things go past people.
-		for _, character in if params and params.CollisionGroup == "Debris" then {} else characters(world) do
-			-- Boxes only matter when the line comes near the body.
-			local middle = character.PrimaryPart.Position
-			local along = math.clamp((middle - from):Dot(move) / math.max(move:Dot(move), 1e-6), 0, 1)
-			if (from + move * along - middle).Magnitude < 6 and not ignored(character, params) then
-				for _, part in character:GetChildren() do
-					if part.ClassName == "Part" and part.Size and part.Name ~= "HeldGun" then
-						local at =
-							enter(from, move, part.Position - part.Size / 2, part.Position + part.Size / 2)
-						if at and at < best then
-							best, thing, box = at, part, nil
-						end
-					end
-				end
-			end
-		end
-		if thing == nil then
-			return nil
-		end
-		local up = box ~= nil and box.thing.Name == "Ground"
-		return {
-			Instance = thing,
-			Position = from + move * best,
-			Normal = if up then Vector3.yAxis else Vector3.xAxis,
-			Material = nil,
-		}
-	end
-	world.room = function(at: any, size: any)
-		local low, high = at.Position - size / 2, at.Position + size / 2
-		for _, b in blocks do
-			if
-				low.X < b.high.X
-				and high.X > b.low.X
-				and low.Y < b.high.Y
-				and high.Y > b.low.Y
-				and low.Z < b.high.Z
-				and high.Z > b.low.Z
-			then
-				return { b.thing }
-			end
-		end
-		return {}
-	end
-	-- Paths come from the practice arena, which knows the way around boxes.
-	local flat = {}
-	for _, b in walls do
-		table.insert(flat, { x0 = b.low.X, x1 = b.high.X, z0 = b.low.Z, z1 = b.high.Z, height = b.high.Y })
-	end
-	local map = arena.new(flat, 1, 700)
-	world.path = function(from: any, to: any)
-		return arena.path(map, from * FLAT, to * FLAT)
-	end
-	world.physics = function(dt: number)
-		for _, character in characters(world) do
-			local humanoid = character:FindFirstChildOfClass("Humanoid")
-			local root = humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart")
-			if not root then
-				continue
-			end
-			local offset = if humanoid.goal then (humanoid.goal - root.Position) * FLAT else Vector3.zero
-			local reach = humanoid.WalkSpeed * dt
-			local move = if offset.Magnitude > reach then offset.Unit * reach else offset
-			local turn = root:FindFirstChildOfClass("AlignOrientation")
-			local facing = if turn and turn.Enabled then turn.CFrame else root.CFrame.Rotation
-			instances.move(character, CFrame.new(root.Position + move) * facing)
-			root.AssemblyLinearVelocity = move / dt
-		end
-	end
-	return world
-end
+local block, marker, start = field.block, field.marker, field.new
 
 local function boot(world: any)
 	world.boot({ Range = { build = function() end, hit = function() end } })
@@ -277,17 +134,23 @@ return {
 		assert((model.PrimaryPart.Position - at).Magnitude < 0.01, "a dead man walks")
 		-- The player can search it from next to it, and take the gun.
 		instances.move(player.Character, CFrame.new(at + Vector3.new(3, 0, 0)))
-		world.ask(
-			player,
-			"InventoryAsk",
-			"look",
-			model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
-		)
-		local seen = world.last(player, "InventoryRoot")
-		assert(
-			seen[1] == model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
-				and seen[2].parts.primary.id == "ar556_sentry"
-		)
+		world.load("Characters").moved(player, at + Vector3.new(3, 0, 0))
+		player.Character:SetAttribute("SkillSearch", 0.02)
+		local uid = model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
+		world.ask(player, "InventoryAsk", "look", uid)
+		-- A friend of the dead one may come and shoot, so look only as long as it takes.
+		local gun: any = nil
+		for _ = 1, 20 do
+			world.pass(0.05)
+			for _, message in world.sent do
+				local seen = message.name == "InventoryRoot" and message.args[1] == uid and message.args[2]
+				gun = gun or (seen and seen.parts.primary)
+			end
+			if gun then
+				break
+			end
+		end
+		assert(gun and gun.id == "ar556_sentry")
 	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {

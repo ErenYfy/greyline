@@ -6,9 +6,12 @@ local Client = ReplicatedStorage.Client
 
 require(Client.Input).start()
 require(Client.InventoryClient).start()
+require(Client.Habits).start()
 require(Client.InventoryScreen).start()
 require(Client.TraderScreen).start()
 require(Client.ProgressClient).start()
+require(Client.UniformScreen).start()
+require(Client.HideoutScreen).start()
 require(Client.InsuranceScreen).start()
 require(Client.GunsmithScreen).start()
 require(Client.MarketScreen).start()

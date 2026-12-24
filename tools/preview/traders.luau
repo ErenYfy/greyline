@@ -58,6 +58,7 @@ end
 local rifle, magazine = new("vk47_bastion_v2"), new("mag_ar556_30")
 magazine.rounds = table.create(30, "ammo_556_fmj")
 rifle.parts = { magazine = magazine }
+rifle.durability = 61
 local worn = new("carrier_drift3")
 worn.durability = 31
 local coin, chain, watch = new("silver_coin"), new("gold_chain"), new("old_watch")
@@ -129,3 +130,4 @@ save("traders-sell", { trader = "broker", table = { coin.uid, chain.uid, watch.u
 save("traders-tinker", { trader = "tinker" })
 save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
 save("traders-quest", { trader = "tinker", pick = "swap_field_radio" })
+save("traders-repair", { trader = "tinker", table = { rifle.uid, worn.uid } })

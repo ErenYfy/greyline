@@ -43,6 +43,8 @@ export type Tile = {
 	size: number, -- of the letters
 	note: string, -- count, rounds or condition
 	found: boolean,
+	hidden: boolean, -- not examined yet
+	key: string?, -- 4 to 9 when it's on a quick key
 }
 
 export type Text = {
@@ -72,6 +74,8 @@ export type Input = {
 	person: Item,
 	others: { Item }, -- what is being searched
 	scroll: { [Column]: number },
+	hidden: ((item: Item) -> boolean)?, -- not examined yet: shows as "?"
+	keyOf: ((id: string) -> string?)?, -- the quick key it's on
 }
 
 local InventoryLayout = {}
@@ -97,6 +101,9 @@ local SLOT_NAMES: { [string]: string } = {
 	backpack = "BACKPACK",
 	armband = "ARMBAND",
 	secure = "SECURE",
+	special1 = "SPECIAL",
+	special2 = "SPECIAL",
+	special3 = "SPECIAL",
 }
 
 -- Slots in the first column, as cells from its top left.
@@ -114,6 +121,9 @@ local WORN_SLOTS: { { slot: Types.Slot, x: number, y: number, w: number, h: numb
 	{ slot = "holster", x = 0, y = 9, w = 3, h = 2 },
 	{ slot = "backpack", x = 3, y = 9, w = 3, h = 2 },
 	{ slot = "secure", x = 6, y = 9, w = 2, h = 2 },
+	{ slot = "special1", x = 0, y = 11, w = 2, h = 1 },
+	{ slot = "special2", x = 2, y = 11, w = 2, h = 1 },
+	{ slot = "special3", x = 4, y = 11, w = 2, h = 1 },
 }
 
 local function title(item: Item): string
@@ -124,6 +134,12 @@ local function title(item: Item): string
 	local names: { [string]: string } =
 		{ ["@crate"] = "CRATE", ["@ground"] = "ON THE GROUND", ["@person"] = "BODY" }
 	return names[item.id] or "EVERYTHING YOU OWN"
+end
+
+local function searching(root: Item): boolean
+	return Inventory.walk(root, function(item)
+		return item.searching == true
+	end)
 end
 
 function InventoryLayout.note(item: Item): string
@@ -212,6 +228,7 @@ function InventoryLayout.solve(input: Input): Layout
 	)
 		local def = Items.get(item.id)
 		if def then
+			local hidden = input.hidden ~= nil and input.hidden(item)
 			table.insert(layout.tiles, {
 				column = column,
 				root = root.uid,
@@ -222,9 +239,11 @@ function InventoryLayout.solve(input: Input): Layout
 				w = w,
 				h = h,
 				turned = turned,
-				name = def.short,
+				hidden = hidden,
+				key = if input.keyOf and not hidden then input.keyOf(item.id) else nil,
+				name = if hidden then "?" else def.short,
 				size = math.max(8, math.floor((if w < cell * 1.5 then 10 else 12) * scale)),
-				note = InventoryLayout.note(item),
+				note = if hidden then "" else InventoryLayout.note(item),
 				found = item.found == true,
 			})
 		end
@@ -342,7 +361,7 @@ function InventoryLayout.solve(input: Input): Layout
 			math.floor(place.h * (w + 4 * scale) - gap)
 		)
 	end
-	layout.content.worn = 11 * (WORN * scale / 8 + 4 * scale)
+	layout.content.worn = 12 * (WORN * scale / 8 + 4 * scale)
 
 	-- Column two: carried.
 	local start = layout.columns.carried.y - (input.scroll.carried or 0)
@@ -353,7 +372,16 @@ function InventoryLayout.solve(input: Input): Layout
 	y = start
 	box = layout.columns.other
 	for _, root in input.others do
-		text("other", box.x, y, box.w, 13, title(root), nil, true)
+		text(
+			"other",
+			box.x,
+			y,
+			box.w,
+			13,
+			title(root) .. (if searching(root) then "  ·  SEARCHING" else ""),
+			nil,
+			true
+		)
 		y += head
 		if root.id == "@person" then
 			local w = box.w / 4

@@ -247,7 +247,7 @@ local function ask(player: Player, what: unknown, a: any, b: any, c: any)
 			look(player)
 		end
 	elseif what == "buy" then
-		if isShelf(a) and Validate.string(b, 64) and Validate.number(c, 1, Market.MOST) then
+		if isShelf(a) and Validate.string(b, 64) and Validate.integer(c, 1, Market.MOST) then
 			deal(player, function(data)
 				return buy(player, data, a, b, c)
 			end)

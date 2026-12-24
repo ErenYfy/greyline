@@ -83,6 +83,7 @@ local WHY: { [string]: string } = {
 	gone = "It's gone",
 	unwanted = "They don't buy this",
 	issued = "Free start gear can't be sold",
+	whole = "There is nothing to repair",
 	filled = "Empty it first",
 }
 
@@ -378,7 +379,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			w = w * cell,
 			h = h * cell,
 			turned = placed.turned,
-			faded = worth == nil,
+			faded = worth == nil and not (trader.repairs and Traders.repair(item)),
 			chosen = onTable[item.uid] == true,
 			note = InventoryLayout.note(item),
 			noteColour = Style.dim,
@@ -698,6 +699,20 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				{ size = size(15), align = "right", colour = Style.dim }
 			)
 			at += px(46)
+		end
+		local repair = if trader.repairs then (Deals.repairs(trader, chosen)) else nil
+		if repair then
+			local enough = Deals.has(view.stash, "marks") >= repair
+			Sheet.button(
+				sheet,
+				x,
+				buttonY - px(150),
+				inner,
+				px(44),
+				`Repair for {TraderLayout.amount(repair, "marks")}`,
+				if enough then { name = "repair", arg = nil } else nil,
+				{ size = size(16) }
+			)
 		end
 		if quote then
 			Sheet.text(sheet, x, buttonY - px(76), inner, "You get", { size = size(15), colour = Style.dim })

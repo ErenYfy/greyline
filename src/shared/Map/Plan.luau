@@ -2,8 +2,9 @@
 -- Halvard's layout, read off docs/halvard-map-plan.png (approved 2026-12-19).
 -- Studs from the middle of the map: +X east, +Z south.
 
-export type Path = { width: number, points: { { number } } }
-export type Pad = { x0: number, z0: number, x1: number, z1: number, surface: string }
+export type Path = { width: number, points: { { number } } } -- x, z and, if not 0, height
+export type Pad = { x0: number, z0: number, x1: number, z1: number, surface: string, y: number? }
+export type Mound = { x: number, z: number, reach: number, high: number }
 
 local Plan = {}
 
@@ -17,7 +18,22 @@ Plan.roads = {
 	{ width = 27, points = { { -700, 150 }, { 0, 150 }, { 450, 100 }, { 1000, 80 } } },
 	{ width = 33, points = { { 0, 450 }, { 503, 450 }, { 751, 600 }, { 875, 820 }, { 950, 1000 } } },
 	{ width = 20, points = { { -890, -941 }, { -741, -762 }, { -549, -446 }, { -301, -202 }, { 0, -182 } } },
-	{ width = 14, points = { { -700, 150 }, { -797, 2 } } },
+	{ width = 14, points = { { -700, 150 }, { -785, 20, 30 }, { -797, 2, 30 } } },
+} :: { Path }
+
+-- The rail line, from its end in the forest to the tunnel.
+Plan.rails = {
+	{
+		width = 14,
+		points = {
+			{ -750, -281 },
+			{ -390, -292 },
+			{ -102, -300 },
+			{ 50, -292 },
+			{ 421, -259 },
+			{ 1000, -242 },
+		},
+	},
 } :: { Path }
 
 Plan.canal = {
@@ -28,7 +44,41 @@ Plan.canal = {
 -- Flat ground under buildings and yards.
 Plan.pads = {
 	{ x0 = 268, z0 = 284, x1 = 444, z1 = 434, surface = "gravel" }, -- gas station
+	{ x0 = -292, z0 = -884, x1 = 332, z1 = -378, surface = "gravel" }, -- factory
+	{ x0 = 430, z0 = -462, x1 = 922, z1 = 62, surface = "gravel" }, -- rail yard
+	{ x0 = -168, z0 = -120, x1 = 240, z1 = 136, surface = "turf" }, -- town, north half
+	{ x0 = -168, z0 = 136, x1 = 204, z1 = 402, surface = "turf" }, -- town, south half
+	{ x0 = -644, z0 = 180, x1 = -262, z1 = 484, surface = "turf" }, -- apartment blocks
+	{ x0 = -550, z0 = 512, x1 = -200, z1 = 648, surface = "gravel" }, -- docks
+	{ x0 = -392, z0 = 758, x1 = -306, z1 = 806, surface = "soil" }, -- barge landing
+	{ x0 = -640, z0 = -692, x1 = -376, z1 = -478, surface = "soil" }, -- sawmill
+	{ x0 = -872, z0 = -42, x1 = -790, z1 = 40, surface = "gravel", y = 30 }, -- radio hill
+	{ x0 = 812, z0 = 778, x1 = 940, z1 = 896, surface = "gravel" }, -- south checkpoint
 } :: { Pad }
+
+-- Hills that belong to the layout. Roads, rails and yards stay level in them.
+Plan.mounds = {
+	{ x = -831, z = 0, reach = 230, high = 34 }, -- radio hill
+	{ x = 1000, z = -330, reach = 170, high = 40 }, -- both sides of the rail tunnel
+	{ x = 1000, z = -152, reach = 170, high = 40 },
+} :: { Mound }
+
+-- Forests, as corners going round. The rest of the map is fields with clumps.
+Plan.woods = {
+	{
+		{ -1000, -1000 },
+		{ -300, -1000 },
+		{ -380, -370 },
+		{ -640, -300 },
+		{ -703, -274 },
+		{ -720, -100 },
+		{ -672, 146 },
+		{ -748, 455 },
+		{ -1000, 500 },
+	},
+	{ { 500, -1000 }, { 448, -800 }, { 699, -571 }, { 1000, -579 }, { 1000, -1000 } },
+	{ { -1000, 800 }, { 1000, 820 }, { 1000, 1000 }, { -1000, 1000 } },
+} :: { { { number } } }
 
 Plan.spawns = {
 	{ -360, -943 },

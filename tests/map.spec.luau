@@ -144,14 +144,14 @@ return {
 		for _, road in Plan.roads do
 			for _, p in road.points do
 				if math.abs(p[1]) < 700 and Ground.toPath(Plan.canal, p[1], p[2]) > 70 then
-					harness.near(Ground.height(p[1], p[2]), Ground.LEVEL, 0.01, "road height")
+					harness.near(Ground.height(p[1], p[2]), Ground.LEVEL + (p[3] or 0), 0.01, "road height")
 				end
 			end
 		end
 		for _, pad in Plan.pads do
 			for x = pad.x0, pad.x1, 8 do
 				for z = pad.z0, pad.z1, 8 do
-					harness.near(Ground.height(x, z), Ground.LEVEL, 0.01, "yard height")
+					harness.near(Ground.height(x, z), Ground.LEVEL + (pad.y or 0), 0.01, "yard height")
 				end
 			end
 		end

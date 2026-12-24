@@ -28,6 +28,7 @@ export type Def = {
 	food: { energy: number, water: number, time: number }?,
 	key: { uses: number }?,
 	money: boolean?,
+	special: boolean?, -- goes in the special slots, which are kept after dying
 	goods: ("tool" | "valuable")?, -- no use of its own; which trader wants it
 }
 
@@ -45,6 +46,9 @@ export type Slot =
 	| "backpack"
 	| "armband"
 	| "secure"
+	| "special1"
+	| "special2"
+	| "special3"
 	| "magazine" -- on a gun
 	-- On a helmet, night vision on its mount.
 	| "mount"
@@ -100,6 +104,7 @@ export type Item = {
 	found: boolean?, -- found in this raid
 	issued: boolean?, -- from the free start kit; traders don't pay for it
 	insured: number?, -- user id of who paid for it
+	searching: boolean?, -- only on a client: there is more in it to find
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid
 }

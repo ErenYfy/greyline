@@ -9,6 +9,9 @@ local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local SheetView = {}
 SheetView.__index = SheetView
 
+-- What the mouse is on, in whichever sheet: MenuSounds wants to know.
+local under: { view: any, element: Sheet.Element }? = nil
+
 -- The box is behind, with fill, outline and picture; the text is in front, so
 -- a gradient doesn't colour the letters.
 type Row = {
@@ -189,6 +192,19 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 			row.label.Visible = false
 		end
 	end
+	if hover then
+		under = { view = self, element = sheet[hover] }
+	elseif under and under.view == self then
+		under = nil
+	end
+end
+
+function SheetView.hovered(): Sheet.Element?
+	if under == nil then
+		return nil
+	end
+	local gui: Instance = under.view.parent
+	return if gui:IsA("ScreenGui") and not gui.Enabled then nil else under.element
 end
 
 return SheetView

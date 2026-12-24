@@ -8,6 +8,7 @@ export type Trader = {
 	role: string,
 	line: string, -- what they say when you walk in
 	currency: "marks" | "crowns",
+	repairs: boolean?, -- guns and armor, for Marks
 	-- By kind (see Traders.kind): the dearest price on the shelf at level 1, 2,
 	-- 3 and 4. What costs more than that isn't sold, only found or swapped.
 	sells: { [string]: { number } },
@@ -31,7 +32,12 @@ People.quests = {
 	quartermaster = { grenade_frag = "qm_loud" },
 	ilse = { surgery_kit = "ilse_theatre" },
 	tinker = { field_radio = "tinker_radio" },
-	broker = { key_freight_gate = "broker_gate", field_radio = "tinker_radio" },
+	broker = {
+		key_freight_gate = "broker_gate",
+		field_radio = "tinker_radio",
+		secure_box_m = "broker_routes",
+		secure_box_l = "broker_drop",
+	},
 } :: { [string]: { [string]: string } }
 
 People.list = {
@@ -78,8 +84,9 @@ People.list = {
 	{
 		id = "tinker",
 		name = "Tinker",
-		role = "Gun parts and tools",
+		role = "Gun parts, tools and repairs",
 		line = "Don't throw that away. I can use that.",
+		repairs = true,
 		currency = "marks",
 		sells = {
 			part = { 8000, 20000, 45000, 120000 },
@@ -191,6 +198,24 @@ People.swaps = {
 			{ id = "silver_coin", count = 1 },
 			{ id = "brass_lighter", count = 1 },
 			{ id = "tobacco_tin", count = 1 },
+		},
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 2,
+		gives = { id = "secure_box_m", count = 1 },
+		wants = { { id = "data_drive", count = 1 }, { id = "gold_chain", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 3,
+		gives = { id = "secure_box_l", count = 1 },
+		wants = {
+			{ id = "grey_star_medal", count = 1 },
+			{ id = "lab_flask", count = 1 },
+			{ id = "data_drive", count = 1 },
 		},
 		most = 1,
 	},

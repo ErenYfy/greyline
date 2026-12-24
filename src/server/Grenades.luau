@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Characters = require("./Characters")
 local Cloud = require(ReplicatedStorage.Shared.Grenades.Cloud)
 local Flight = require(ReplicatedStorage.Shared.Grenades.Flight)
 local Hands = require("./Hands")
@@ -135,9 +136,13 @@ local function choose(player: Player, nextOne: boolean): (string?, { Items.Item 
 	return nil, {}
 end
 
-local function onPick(player: Player)
+local function onPick(player: Player, wanted: unknown)
 	if limit:allow(player, os.clock()) then
-		local id, items = choose(player, true)
+		local asked = type(wanted) == "string" and Kinds.get(wanted) ~= nil
+		if asked then
+			picked[player] = wanted :: string
+		end
+		local id, items = choose(player, not asked)
 		Net.event("GrenadePick"):FireClient(player, id, #items)
 	end
 end
@@ -206,6 +211,9 @@ function Grenades.start()
 	Net.event("GrenadePick").OnServerEvent:Connect(onPick)
 	Net.event("GrenadePull").OnServerEvent:Connect(onPull)
 	Net.event("GrenadeThrow").OnServerEvent:Connect(onThrow)
+	Characters.onSpawn(function(player)
+		letGo(player) -- one from the life before is gone
+	end)
 	-- The pin is out: whoever dies with it in the hand drops it at their feet.
 	Health.onDeath(function(character, death)
 		local player = death.player

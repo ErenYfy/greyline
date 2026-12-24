@@ -30,6 +30,7 @@ export type Problem =
 	| "money"
 	| "things" -- a swap: you don't have what they want
 	| "space"
+	| "whole" -- nothing to repair
 
 local Deals = {}
 
@@ -272,6 +273,54 @@ function Deals.sell(
 		end
 		local record = Deals.record(account, trader, now)
 		record.rep += Traders.repFor(marks)
+	end
+	return nil
+end
+
+-- What a trader wants for repairing these, or why they won't.
+function Deals.repairs(trader: Traders.Trader, items: { Item }): (number?, Problem?)
+	local total = 0
+	for _, item in items do
+		total += Traders.repair(item) or 0
+	end
+	if not trader.repairs or total == 0 then
+		return nil, "whole"
+	end
+	return total, nil
+end
+
+function Deals.repair(account: Account, trader: string, uids: { string }): Problem?
+	local person = Traders.get(trader)
+	if person == nil then
+		return "gone"
+	elseif #uids < 1 or #uids > Deals.MOST_SOLD then
+		return "count"
+	end
+	local items: { Item }, seen: { [string]: boolean } = {}, {}
+	for _, uid in uids do
+		local place = Inventory.find(account.stash, uid)
+		if place == nil or seen[uid] then
+			return "gone"
+		end
+		seen[uid] = true
+		table.insert(items, place.item)
+	end
+	local cost, problem = Deals.repairs(person, items)
+	if cost == nil then
+		return problem
+	elseif not Deals.pay(account.stash, "marks", cost) then
+		return "money"
+	end
+	for _, item in items do
+		Inventory.walk(item, function(inner)
+			local def = Items.get(inner.id)
+			if def and def.armor then
+				inner.durability = def.armor.durability
+			elseif def and def.gun then
+				inner.durability = nil -- new
+			end
+			return false
+		end)
 	end
 	return nil
 end

@@ -1,6 +1,7 @@
 --!strict
 -- What traders sell, what they pay, and how a trader gets to know you. Pure, so
 -- the client shows exactly the prices the server will use.
+local GunWear = require("./Guns/Wear")
 local Gunsmith = require("./Gunsmith")
 local Inventory = require("./Inventory")
 local Items = require("./Items")
@@ -33,6 +34,9 @@ Traders.LEVELS = { 0, 200, 700, 1800 } -- reputation for each level
 local REP_PER = 1000 -- Marks traded for one point of reputation
 local STAGGER = 45 * 60 -- so not everyone restocks at once
 local WORN_OUT = 0.3 -- what's left of the value when it's broken
+-- Of the new price, for something broken; less when it's less worn. More than a
+-- trader pays extra for the repaired thing, less than a new one costs.
+local REPAIR = 0.45
 
 local byId: { [string]: Trader } = {}
 local order: { [string]: number } = {}
@@ -201,6 +205,8 @@ function Traders.condition(item: Item): number
 	local full, left = 0, 0
 	if def.armor then
 		full, left = def.armor.durability, item.durability or def.armor.durability
+	elseif def.gun then
+		full, left = GunWear.NEW, item.durability or GunWear.NEW
 	elseif def.medical then
 		full = def.medical.heals or def.medical.uses
 		left = item.uses or full
@@ -228,6 +234,20 @@ function Traders.value(item: Item): number
 		total += Traders.value(part)
 	end
 	return total
+end
+
+-- What it costs to make guns and armor as good as new, with what is fitted, or
+-- nil when there is nothing to repair.
+function Traders.repair(item: Item): number?
+	local cost = 0
+	Inventory.walk(item, function(inner)
+		local def = Items.get(inner.id)
+		if def and (def.gun or def.armor) then
+			cost += def.price * REPAIR * (1 - Traders.condition(inner))
+		end
+		return false
+	end)
+	return if cost > 0 then math.max(1, math.ceil(cost)) else nil
 end
 
 export type No =
