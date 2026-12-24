@@ -5,6 +5,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
 
+local Ai = require(Common.Ai)
+local Carry = require(Common.Carry)
 local Characters = require(Common.Characters)
 local GunServer = require(Common.GunServer)
 local Health = require(Common.Health)
@@ -25,12 +27,14 @@ GunServer.onHit(function(hit)
 end)
 GunServer.start()
 Health.start()
+Carry.start()
 Characters.onSpawn(function(player, character)
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CollisionGroup = "Players"
 		end
 	end
+	task.spawn(Carry.add, character)
 	-- The body can be there before the saved gear is.
 	while player.Parent and Saves.data(player) == nil do
 		task.wait(0.1)
@@ -58,4 +62,5 @@ Loot.start()
 InventoryServer.start()
 Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on the body
 Saves.start()
+Ai.start()
 Characters.start()

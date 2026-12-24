@@ -54,7 +54,7 @@ end
 
 -- A body is searched at its own middle part. If the body goes away before its
 -- things do, a marker takes over.
-local function body(item: Items.Item, character: Model?, at: () -> Vector3?)
+function Loot.body(item: Items.Item, character: Model?, at: () -> Vector3?)
 	local middle = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if middle == nil then
 		mark(item.uid, item.id, CFrame.new(at() or Vector3.zero))
@@ -110,7 +110,7 @@ function Loot.start()
 	folder.Name = "Loot"
 	folder.Parent = workspace
 	InventoryServer.onDrop(Loot.drop)
-	InventoryServer.onBody(body)
+	InventoryServer.onBody(Loot.body)
 	InventoryServer.onClosed(function(uid)
 		local part = parts[uid]
 		if part then

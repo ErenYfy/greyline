@@ -7,6 +7,7 @@ local instances = {}
 
 local CLASSES: { [string]: { string } } = {
 	Part = { "BasePart" },
+	SpawnLocation = { "BasePart" },
 	Motor6D = {},
 	Model = {},
 }
@@ -42,6 +43,7 @@ end
 function instances.new(class: string, name: string?, parent: any?): any
 	local children: { any } = {}
 	local attributes: { [string]: any } = {}
+	local changed: { [string]: any } = {}
 	local tags: { [string]: boolean } = {}
 	local values: { [string]: any } =
 		{ Name = name or class, ClassName = class, Destroying = instances.signal() }
@@ -84,8 +86,27 @@ function instances.new(class: string, name: string?, parent: any?): any
 			end
 			return up
 		end,
+		WaitForChild = function(me, wanted)
+			return assert(me:FindFirstChild(wanted), `{me.Name} has no {wanted}`)
+		end,
+		IsDescendantOf = function(me, other)
+			local up = me.Parent
+			while up and up ~= other do
+				up = up.Parent
+			end
+			return up ~= nil
+		end,
 		SetAttribute = function(_, key, value)
-			attributes[key] = value
+			if attributes[key] ~= value then
+				attributes[key] = value
+				if changed[key] then
+					changed[key].fire()
+				end
+			end
+		end,
+		GetAttributeChangedSignal = function(_, key)
+			changed[key] = changed[key] or instances.signal()
+			return changed[key]
 		end,
 		GetAttribute = function(_, key)
 			return attributes[key]
@@ -135,8 +156,39 @@ function instances.new(class: string, name: string?, parent: any?): any
 			values[key] = value
 		end,
 	})
+	if class == "Part" then
+		self.Transparency = 0
+	end
 	self.Parent = parent
 	return self
+end
+
+-- The joints of an R15 body: where each sits in the part above and below it.
+local JOINTS: { { any } } = {
+	{ "Root", "HumanoidRootPart", "LowerTorso", { 0, -0.8, 0 }, { 0, 0, 0 } },
+	{ "Waist", "LowerTorso", "UpperTorso", { 0, 0.2, 0 }, { 0, -0.8, 0 } },
+	{ "LeftShoulder", "UpperTorso", "LeftUpperArm", { -1, 0.56, 0 }, { 0.5, 0.39, 0 } },
+	{ "RightShoulder", "UpperTorso", "RightUpperArm", { 1, 0.56, 0 }, { -0.5, 0.39, 0 } },
+	{ "RightElbow", "RightUpperArm", "RightLowerArm", { 0, -0.33, 0 }, { 0, 0.26, 0 } },
+	{ "RightWrist", "RightLowerArm", "RightHand", { 0, -0.5, 0 }, { 0, 0.12, 0 } },
+	{ "LeftHip", "LowerTorso", "LeftUpperLeg", { -0.5, -0.2, 0 }, { 0, 0.42, 0 } },
+	{ "RightHip", "LowerTorso", "RightUpperLeg", { 0.5, -0.2, 0 }, { 0, 0.42, 0 } },
+	{ "LeftKnee", "LeftUpperLeg", "LeftLowerLeg", { 0, -0.4, 0 }, { 0, 0.38, 0 } },
+	{ "RightKnee", "RightUpperLeg", "RightLowerLeg", { 0, -0.4, 0 }, { 0, 0.38, 0 } },
+	{ "LeftAnkle", "LeftLowerLeg", "LeftFoot", { 0, -0.55, 0 }, { 0, 0.1, 0 } },
+	{ "RightAnkle", "RightLowerLeg", "RightFoot", { 0, -0.55, 0 }, { 0, 0.1, 0 } },
+}
+
+-- Puts a whole character somewhere else, turned the same way or not.
+function instances.move(character: any, middle: any)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local change = middle * root.CFrame:Inverse()
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") and part.CFrame then
+			part.CFrame = change * part.CFrame
+			part.Position = part.CFrame.Position
+		end
+	end
 end
 
 -- A character looking along -Z, its middle at `at`.
@@ -151,6 +203,14 @@ function instances.character(parent: any, at: any?): any
 		LeftUpperArm = { V.new(1, 1.2, 1), C.new(-1.5, 3.4, 0) },
 		LeftLowerLeg = { V.new(1, 1.2, 1), C.new(-0.5, 0.7, 0) },
 		RightLowerLeg = { V.new(1, 1.2, 1), C.new(0.5, 0.7, 0) },
+		LeftHand = { V.new(1, 0.3, 1), C.new(-1.5, 2.1, 0) },
+		LeftUpperLeg = { V.new(1, 1.2, 1), C.new(-0.5, 1.5, 0) },
+		RightUpperLeg = { V.new(1, 1.2, 1), C.new(0.5, 1.5, 0) },
+		RightUpperArm = { V.new(1, 1.2, 1), C.new(1.5, 3.4, 0) },
+		RightLowerArm = { V.new(1, 1.1, 1), C.new(1.5, 2.7, 0) },
+		RightHand = { V.new(1, 0.3, 1), C.new(1.5, 2.1, 0) },
+		LeftFoot = { V.new(1, 0.3, 1), C.new(-0.5, 0.15, 0) },
+		RightFoot = { V.new(1, 0.3, 1), C.new(0.5, 0.15, 0) },
 	}
 	local feet = (at or V.new(0, 3, 0)) - V.new(0, 3, 0)
 	for name, box in size do
@@ -158,12 +218,31 @@ function instances.character(parent: any, at: any?): any
 		local frame = C.new(feet) * box[2]
 		part.Size, part.CFrame, part.Position = box[1], frame, frame.Position
 		part.AssemblyMass = 10
+		part.AssemblyLinearVelocity = V.zero
 	end
-	local neck = instances.new("Motor6D", "Neck", character.Head)
+	character.PrimaryPart = character:FindFirstChild("HumanoidRootPart")
+	character.PivotTo = instances.move
+	for _, joint in JOINTS do
+		local motor = instances.new("Motor6D", joint[1], character:FindFirstChild(joint[3]))
+		motor.Part0, motor.Part1 = character:FindFirstChild(joint[2]), character:FindFirstChild(joint[3])
+		motor.C0, motor.C1, motor.Enabled = C.new(table.unpack(joint[4])), C.new(table.unpack(joint[5])), true
+	end
+	local neck = instances.new("Motor6D", "Neck", character:FindFirstChild("Head"))
 	neck.Part0, neck.Part1 = character:FindFirstChild("UpperTorso"), character:FindFirstChild("Head")
 	neck.C0, neck.C1, neck.Enabled = C.new(), C.new(), true
 	local humanoid = instances.new("Humanoid", "Humanoid", character)
 	humanoid.Died = instances.signal()
+	humanoid.Running = instances.signal()
+	humanoid.HipHeight = 2
+	humanoid.WalkSpeed = 16
+	humanoid.SetStateEnabled = function() end
+	humanoid.MoveTo = function(me, goal)
+		me.goal = goal
+	end
+	local animator = instances.new("Animator", "Animator", humanoid)
+	animator.LoadAnimation = function()
+		return { Play = function() end, Stop = function() end, AdjustSpeed = function() end }
+	end
 	humanoid.Health = 100
 	humanoid.RootPart = character:FindFirstChild("HumanoidRootPart")
 	return character

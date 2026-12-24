@@ -1,0 +1,115 @@
+--!strict
+-- Finds something to hide behind, by asking what stops a bullet. Works on any
+-- map without marked cover points.
+export type Spot = {
+	position: Vector3, -- on the ground
+	low: boolean, -- hidden only when crouched; stand up to shoot
+	peek: Vector3, -- where to stand to shoot (the same place for low cover)
+}
+
+export type Map = {
+	-- True when a bullet gets from one point to the other.
+	clear: (from: Vector3, to: Vector3) -> boolean,
+	-- The ground near this point if someone fits there, else nil.
+	ground: (near: Vector3) -> Vector3?,
+}
+
+type Try = { at: Vector3, low: boolean, score: number }
+
+local Cover = {}
+
+Cover.EYE = Vector3.new(0, 4.6, 0)
+Cover.LOW = Vector3.new(0, 3.4, 0) -- top of a crouched head
+Cover.CHEST = Vector3.new(0, 3.2, 0)
+
+local RINGS = { 5, 11, 18, 27, 38 }
+local AROUND = 12
+local PEEK = 3.6 -- studs to lean out sideways
+local TOO_CLOSE = 14 -- studs from the threat
+
+function Cover.shields(map: Map, spot: Spot, threat: Vector3): boolean
+	return not map.clear(threat, spot.position + (if spot.low then Cover.LOW else Cover.EYE))
+end
+
+-- Where to shoot from, or nil if the spot is only good for hiding.
+local function peekFrom(map: Map, at: Vector3, low: boolean, threat: Vector3): Vector3?
+	if low then
+		return at
+	end
+	local toward = (threat - at) * Vector3.new(1, 0, 1)
+	if toward.Magnitude < 0.01 then
+		return nil
+	end
+	local side = toward.Unit:Cross(Vector3.yAxis)
+	for _, way in { side, -side } do
+		local out = map.ground(at + way * PEEK)
+		if out and map.clear(out + Cover.EYE, threat) and map.clear(at + Cover.CHEST, out + Cover.CHEST) then
+			return out
+		end
+	end
+	return nil
+end
+
+-- The best spot within `reach`. `threat` is the eye it must hide from. With
+-- `far`, getting away matters more than being able to shoot back.
+function Cover.find(
+	map: Map,
+	from: Vector3,
+	threat: Vector3,
+	reach: number,
+	far: boolean,
+	turn: number?,
+	taken: { Vector3 }?
+): Spot?
+	local tries: { Try } = {}
+	local fromThreat = (threat - from).Magnitude
+	for ring, radius in RINGS do
+		if radius > reach then
+			break
+		end
+		for i = 1, AROUND do
+			local angle = ((i + ring * 0.5) / AROUND + (turn or 0)) * 2 * math.pi
+			local at = from + Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
+			local distance = (threat - at).Magnitude
+			if distance < TOO_CLOSE or map.clear(threat, at + Cover.LOW) then
+				continue
+			end
+			local crowded = false
+			for _, other in taken or {} do
+				crowded = crowded or (other - at).Magnitude < 5
+			end
+			local ground = if crowded then nil else map.ground(at)
+			if ground == nil then
+				continue
+			end
+			-- On a slope the spot may stick out after all.
+			if math.abs(ground.Y - at.Y) > 0.5 and map.clear(threat, ground + Cover.LOW) then
+				continue
+			end
+			local low = map.clear(threat, ground + Cover.EYE)
+			-- Running at the threat is worse than running a bit further.
+			local score = radius + math.max(0, fromThreat - distance) * 0.8
+			if far then
+				score = radius * 0.4 - (distance - fromThreat) + (if low then 25 else 0)
+			end
+			table.insert(tries, { at = ground, low = low, score = score })
+		end
+	end
+	table.sort(tries, function(a: Try, b: Try): boolean
+		return a.score < b.score
+	end)
+	for i, try in tries do
+		if i > 8 then
+			break
+		end
+		local peek = peekFrom(map, try.at, try.low, threat)
+		if peek then
+			return { position = try.at, low = try.low, peek = peek }
+		end
+	end
+	-- Nothing to shoot from. Hiding is still better than standing there.
+	local first = tries[1]
+	return if first then { position = first.at, low = first.low, peek = first.at } else nil
+end
+
+return Cover
