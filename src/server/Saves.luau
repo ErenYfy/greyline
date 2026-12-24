@@ -15,6 +15,8 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
 export type Data = {
@@ -23,15 +25,27 @@ export type Data = {
 	stash: Items.Item?,
 	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
+	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
+	offers: { Market.Mine }, -- on the player market
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
 local START_MARKS = 60000 -- for a first look at the traders
 
-local TEMPLATE: Data =
-	{ version = 1, person = nil, stash = nil, traders = {}, progress = Quests.new(), lost = {} }
+local TEMPLATE: Data = {
+	version = 1,
+	person = nil,
+	stash = nil,
+	traders = {},
+	progress = Quests.new(),
+	parcels = {},
+	offers = {},
+	lost = {},
+}
 
 local Saves = {}
+
+local SAVE_WAIT = 20 -- seconds
 
 local store = (ProfileStore :: any).New("Players_1", TEMPLATE)
 -- A place that was never published has no saves, so use a pretend store there.
@@ -43,6 +57,9 @@ local profiles: { [Player]: any } = {}
 local raids: { [Player]: Items.Item } = {}
 local loaded: { (player: Player, data: Data) -> () } = {}
 local leaving: { (player: Player) -> () } = {}
+local entered: { (player: Player, person: Items.Item) -> () } = {}
+local settled: { (player: Player, data: Data) -> () } = {}
+local messages: { (player: Player, data: Data, message: any) -> () } = {}
 
 function Saves.newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -103,6 +120,12 @@ local function join(player: Player)
 	for _, callback in loaded do
 		task.spawn(callback, player, profile.Data)
 	end
+	profile:MessageHandler(function(message: any, processed: () -> ())
+		for _, callback in messages do
+			callback(player, profile.Data, message)
+		end
+		processed()
+	end)
 end
 
 local function leave(player: Player)
@@ -141,6 +164,52 @@ function Saves.onLeaving(callback: (player: Player) -> ())
 	table.insert(leaving, callback)
 end
 
+-- Runs with the copy that goes into a raid.
+function Saves.onEntered(callback: (player: Player, person: Items.Item) -> ())
+	table.insert(entered, callback)
+end
+
+-- Runs when a raid decided what someone has now, just before it's saved. Must
+-- not yield.
+function Saves.onSettled(callback: (player: Player, data: Data) -> ())
+	table.insert(settled, callback)
+end
+
+-- Runs once for every message, as soon as its player is here. Must not yield.
+function Saves.onMessage(callback: (player: Player, data: Data, message: any) -> ())
+	table.insert(messages, callback)
+end
+
+-- Leaves a message in someone's save, wherever they are. Yields.
+function Saves.message(userId: number, message: any): boolean
+	return store:MessageAsync(`player_{userId}`, message)
+end
+
+local function settle(player: Player, data: Data)
+	for _, callback in settled do
+		callback(player, data)
+	end
+end
+
+-- Saves now and waits for it. False when that didn't work.
+function Saves.flush(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil then
+		return false
+	end
+	local done = false
+	local connection = profile.OnAfterSave:Connect(function()
+		done = true
+	end)
+	local till = os.clock() + SAVE_WAIT
+	profile:Save()
+	while not done and profiles[player] == profile and os.clock() < till do
+		task.wait(0.1)
+	end
+	connection:Disconnect()
+	return done
+end
+
 -- Goes into a raid with a copy of the saved gear.
 function Saves.enter(player: Player): Items.Item?
 	local data = Saves.data(player)
@@ -150,6 +219,9 @@ function Saves.enter(player: Player): Items.Item?
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
 	raids[player] = person
+	for _, callback in entered do
+		callback(player, person)
+	end
 	return person
 end
 
@@ -158,6 +230,7 @@ function Saves.extract(player: Player)
 	if data and person then
 		data.person = person
 		raids[player] = nil
+		settle(player, data)
 		profiles[player]:Save()
 	end
 end
@@ -176,6 +249,7 @@ function Saves.die(player: Player): Items.Item?
 			table.insert(data.lost, item)
 		end
 	end
+	settle(player, data)
 	profiles[player]:Save()
 	return body
 end

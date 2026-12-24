@@ -185,16 +185,16 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 	end
 end
 
--- False when there is no gun to build on.
-function GunsmithScreen.open(): boolean
+-- Returns why not, or nil when it opened.
+function GunsmithScreen.open(): string?
 	gather()
 	if #guns == 0 then
-		return false
+		return "You have no gun to build on"
 	end
 	open = true
 	place, hover, scroll, look = nil, nil, 0, table.clone(START)
 	fieldBefore = workspace.CurrentCamera.FieldOfView
-	return true
+	return nil
 end
 
 function GunsmithScreen.close()

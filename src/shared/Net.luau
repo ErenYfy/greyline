@@ -42,6 +42,11 @@ export type Name =
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
+	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
+	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
+	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
+	| "MarketMine" -- server: the offers you have up
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
@@ -81,6 +86,11 @@ local NAMES: { Name } = {
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
+	"ParcelState",
+	"InsuranceAsk",
+	"MarketAsk",
+	"MarketRows",
+	"MarketMine",
 }
 
 local folder: Folder

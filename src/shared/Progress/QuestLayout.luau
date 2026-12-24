@@ -4,6 +4,7 @@
 local Daily = require("./Daily")
 local Items = require("../Items")
 local Levels = require("./Levels")
+local Page = require("../Menu/Page")
 local Quests = require("./Quests")
 local Sheet = require("../Menu/Sheet")
 local Skills = require("./Skills")
@@ -239,21 +240,15 @@ local function skills(sheet: Sheet.Sheet, saved: Skills.Saved, x: number, y: num
 end
 
 function QuestLayout.solve(view: View): Sheet.Sheet
-	local sheet: Sheet.Sheet = {}
-	local width, height = view.width, view.height
-	Sheet.box(sheet, 0, 0, width, height, Style.back)
-	local edge = math.clamp(math.floor(width * 0.06), 20, 120)
-	local top = math.clamp(math.floor(height * 0.06), 30, 70)
-	local w = math.min(1180, width - edge * 2)
-	Sheet.text(sheet, edge, top, 300, "QUESTS", { size = 30, bold = true })
-	Sheet.button(sheet, edge + w - 110, top + 2, 110, 36, "Back", { name = "back", arg = nil }, { size = 15 })
+	local sheet, frame = Page.new(view.width, view.height, "QUESTS", view.news)
+	local edge, w, height = frame.x, frame.w, view.height
 	local progress = view.progress
 	if progress == nil then
-		Sheet.text(sheet, edge, top + 60, 400, "Loading", { size = 16, colour = Style.dim })
+		Page.loading(sheet, frame)
 		return sheet
 	end
-	QuestLayout.level(sheet, edge + w - 400, top + 4, 260, progress.xp)
-	local y = top + 62
+	QuestLayout.level(sheet, edge + w - 400, frame.y - 58, 260, progress.xp)
+	local y = frame.y
 	local tabW = math.floor((w - 8 * (#TABS - 1)) / #TABS)
 	for i, tab in TABS do
 		local waiting = false
@@ -341,16 +336,6 @@ function QuestLayout.solve(view: View): Sheet.Sheet
 	end
 	if shown then
 		detail(sheet, view, shown, edge + listW + 32, y, w - listW - 32)
-	end
-	for i, line in view.news do
-		Sheet.text(
-			sheet,
-			edge,
-			height - 14 - (#view.news - i + 1) * 24,
-			w,
-			line,
-			{ size = 15, colour = Style.accent }
-		)
 	end
 	return sheet
 end

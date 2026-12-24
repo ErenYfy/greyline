@@ -1,9 +1,7 @@
 --!strict
--- Draws the traders (Traders/TraderLayout) and sends the deals. Prices shown
--- here come from the same code the server uses; the server still decides.
-local Players = game:GetService("Players")
+-- The traders page of the lobby (Traders/TraderLayout). Prices shown here come
+-- from the same code the server uses; the server still decides.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
@@ -13,7 +11,6 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
-local SheetView = require("./SheetView")
 local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
 local Traders = require(ReplicatedStorage.Shared.Traders)
 
@@ -22,9 +19,7 @@ local TraderScreen = {}
 local NOTICE = 3 -- seconds
 local SCROLL_STEP = 90
 
-local gui: ScreenGui
 local open = false
-local sheet: Sheet.Sheet = {}
 local records: { [string]: Deals.Record } = {}
 local clock = 0 -- the server's time minus ours
 local trader = Traders.list[1].id
@@ -37,50 +32,27 @@ local areas: TraderLayout.Areas? = nil
 local notice: string? = nil
 local noticeUntil = 0
 
-local function stash(): Items.Item?
-	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
-			return root
-		end
-	end
-	return nil
-end
-
 local function clear()
 	pick, count, notice = nil, 1, nil
 	table.clear(onTable)
 end
 
-function TraderScreen.open()
-	if open or stash() == nil then
-		return
+function TraderScreen.open(): string?
+	if InventoryClient.stash() == nil then
+		return "Your stash isn't here yet"
 	end
 	open = true
-	sheet = {} -- the click that opened this must not hit anything here
 	clear()
 	scroll.shelf, scroll.stash = 0, 0
-	gui.Enabled = true
-	Input.setMenu(true)
 	Net.event("TraderAsk"):FireServer("look")
-end
-
-local function hide()
-	open = false
-	gui.Enabled = false
+	return nil
 end
 
 function TraderScreen.close()
-	if open then
-		hide()
-		-- Later, so the same click doesn't also press something in the lobby.
-		task.defer(Input.setMenu, false)
-	end
+	open = false
 end
 
 local actions: { [string]: (arg: any) -> () } = {
-	close = function()
-		TraderScreen.close()
-	end,
 	trader = function(id: string)
 		trader, filter = id, nil
 		clear()
@@ -133,17 +105,39 @@ local function tidy(root: Items.Item)
 	end
 end
 
-function TraderScreen.start()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Traders"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 10
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-	gui.Enabled = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local screen = SheetView.new(gui)
+function TraderScreen.click(action: Sheet.Action)
+	local run = actions[action.name]
+	if run then
+		run(action.arg)
+	end
+end
 
+function TraderScreen.solve(width: number, height: number): Sheet.Sheet?
+	local root = InventoryClient.stash()
+	if root == nil then
+		return nil
+	end
+	local sheet
+	sheet, areas = TraderLayout.solve({
+		width = width,
+		height = height,
+		now = os.time() + clock,
+		stash = root,
+		records = records,
+		progress = ProgressClient.get(),
+		trader = trader,
+		filter = filter,
+		pick = pick,
+		count = count,
+		table = onTable,
+		shelfScroll = scroll.shelf,
+		stashScroll = scroll.stash,
+		notice = if os.clock() < noticeUntil then notice else nil,
+	})
+	return sheet
+end
+
+function TraderScreen.start()
 	Net.event("TraderState").OnClientEvent:Connect(function(new: { [string]: Deals.Record }, now: number)
 		records = new
 		clock = now - os.time()
@@ -152,28 +146,19 @@ function TraderScreen.start()
 		notice, noticeUntil = TraderLayout.why(why), os.clock() + NOTICE
 	end)
 	InventoryClient.onChanged(function()
-		local root = stash()
+		local root = InventoryClient.stash()
 		if root then
 			tidy(root)
 		end
 	end)
-	-- That key opens the gear screen, which takes over as the open menu.
-	Input.onPressed("inventory", hide)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		local press = input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		if not open or not press or processed then
-			return
-		end
-		local at = UserInputService:GetMouseLocation()
-		local action = Sheet.at(sheet, at.X, at.Y)
-		if action then
-			actions[action.name](action.arg)
-		end
-	end)
 	UserInputService.InputChanged:Connect(function(input)
 		local now = areas
-		if not open or now == nil or input.UserInputType ~= Enum.UserInputType.MouseWheel then
+		if
+			not open
+			or Input.inMenu()
+			or now == nil
+			or input.UserInputType ~= Enum.UserInputType.MouseWheel
+		then
 			return
 		end
 		local x = UserInputService:GetMouseLocation().X
@@ -183,36 +168,6 @@ function TraderScreen.start()
 		elseif x >= now.stash.x then
 			scroll.stash = math.clamp(scroll.stash + move, 0, now.stash.most)
 		end
-	end)
-	RunService.RenderStepped:Connect(function()
-		if not open then
-			return
-		end
-		local root = stash()
-		if root == nil then
-			TraderScreen.close()
-			return
-		end
-		local size = gui.AbsoluteSize
-		sheet, areas = TraderLayout.solve({
-			width = size.X,
-			height = size.Y,
-			now = os.time() + clock,
-			stash = root,
-			records = records,
-			progress = ProgressClient.get(),
-			trader = trader,
-			filter = filter,
-			pick = pick,
-			count = count,
-			table = onTable,
-			shelfScroll = scroll.shelf,
-			stashScroll = scroll.stash,
-			notice = if os.clock() < noticeUntil then notice else nil,
-		})
-		local at = UserInputService:GetMouseLocation()
-		local _, hover = Sheet.at(sheet, at.X, at.Y)
-		screen:draw(sheet, hover)
 	end)
 end
 

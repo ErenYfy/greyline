@@ -462,7 +462,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		px(130),
 		px(36),
 		"Back",
-		{ name = "close", arg = nil },
+		{ name = "back", arg = nil },
 		{ size = size(15) }
 	)
 	for i, currency in { "marks", "crowns" } :: { "marks" | "crowns" } do
