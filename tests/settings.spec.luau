@@ -61,7 +61,7 @@ return {
 	end,
 	["lines on screen name the player's own key"] = function()
 		assert(Keys.show({}, "[F]  Open") == "[F]  Open")
-		local custom = { interact = "CapsLock", sprint = "CapsLock" }
+		local custom = { interact = "I", sprint = "CapsLock" }
 		assert(Keys.show(custom, "[F]  Open [the] 100%") == "[I]  Open [the] 100%")
 		assert(Keys.show(custom, "hold [Shift]") == "hold [Caps Lock]")
 	end,
@@ -119,7 +119,11 @@ return {
 		end
 		local world, player = visit()
 		assert(world.last(player, "Settings")[1].mouse == 1)
-		world.ask(player, "Settings", { mouse = 0.5, keys = { interact = "CapsLock" }, cards = true, hints = 3 })
+		world.ask(
+			player,
+			"Settings",
+			{ mouse = 0.5, keys = { interact = "CapsLock" }, cards = true, hints = 3 }
+		)
 		world.quit(player)
 		world.pass(1)
 		world, player = visit()

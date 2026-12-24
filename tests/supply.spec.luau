@@ -9,9 +9,9 @@ local Raid = harness.shared("Raid/Rules")
 local Vector3 = harness.Vector3
 
 local function dice(seed: number): () -> number
-	local random = Random.new(seed)
 	return function()
-		return random:NextNumber()
+		seed = (seed * 48271 + 11) % 2147483647
+		return seed / 2147483647
 	end
 end
 
@@ -19,7 +19,7 @@ return {
 	["it comes in the middle of the raid, sometimes twice"] = function()
 		local two = 0
 		for seed = 1, 300 do
-			local times = Rules.times(dice(seed))
+			local times = Rules.times(dice(seed * 7919))
 			two += #times - 1
 			for _, at in times do
 				assert(at >= 300 and at + Rules.FALL < Raid.LENGTH - 8 * 60, `after {at} s`)
@@ -35,7 +35,7 @@ return {
 				local y = Ground.height(x, z)
 				return y, x > 0 and y > Ground.WATER + 2
 			end
-			local land = Rules.spot(dice(seed), top)
+			local land = Rules.spot(dice(seed * 7919), top)
 			if land then
 				found += 1
 				assert(land.X - Rules.SIZE.X / 2 > 0 and math.abs(land.Z) <= Rules.AWAY)

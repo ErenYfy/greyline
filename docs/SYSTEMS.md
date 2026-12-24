@@ -60,6 +60,10 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - A heavy wound stays fresh for three minutes after it was closed (`Body.close`). Running can open it again as a light bleed (`Health.strain`).
 - M twice drops the backpack.
 
+## The supply crate
+
+`shared/Raid/Supply` says when it comes (6 to 13 minutes into the raid, sometimes a second one), finds open, level ground and works out the way down. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke next to it and enemies who heard it. `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
+
 ## From the lobby into a raid and back
 
 1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.
