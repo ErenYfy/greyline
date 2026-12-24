@@ -48,6 +48,7 @@ local function show(self: any)
 	end
 	model.Archivable = true
 	local copy = model:Clone()
+	copy:RemoveTag("Soldier") -- only a picture: nobody to dress or to see at night
 	for _, thing in copy:GetDescendants() do
 		if thing:IsA("LuaSourceContainer") or thing:IsA("Sound") then
 			thing:Destroy()

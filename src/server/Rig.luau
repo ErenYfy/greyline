@@ -5,7 +5,11 @@
 -- whose C0 can't be set. Carry bends the waist, neck and legs through C0 and
 -- Health/Bodies cuts Motor6Ds loose, so every body gets Motor6Ds in the same
 -- places instead. They still work and Roblox leaves the ones it finds alone.
+local Players = game:GetService("Players")
+
 local Rig = {}
+
+local AGAIN = 3 -- seconds until the next try when Roblox made no body
 
 -- Name, the part above, the part below. Both have an attachment
 -- "<name>RigAttachment" where they meet.
@@ -69,6 +73,22 @@ function Rig.prepare(character: Model)
 				thing:Destroy()
 			end
 		end
+	end
+end
+
+-- A body for nobody in particular (enemies, mannequins). Yields. Asks Roblox's
+-- servers, which can fail: a little later is better than never.
+function Rig.new(description: HumanoidDescription): Model
+	while true do
+		local ok, made = pcall(function()
+			return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
+		end)
+		if ok then
+			Rig.prepare(made)
+			return made
+		end
+		warn(`[Rig] no body: {made}`)
+		task.wait(AGAIN)
 	end
 end
 
