@@ -1,6 +1,7 @@
 --!strict
 -- The south checkpoint on the quarantine line: pay the guard and walk out.
--- Layout only.
+local Dice = require("../Dice")
+local Hall = require("../Hall")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
 
@@ -22,6 +23,9 @@ function Checkpoint.build(): Sketch.Sketch
 		d = 28,
 		storeys = { 12 },
 		skin = { surface = "concrete", colour = { 196, 200, 196 }, thick = 0.6 },
+		glass = "steel",
+		front = "steel_door",
+		inside = "inner_door",
 	})
 	b:outer(1, "east", { door(20), window(3, 13) })
 	b:outer(1, "west", { door(8) })
@@ -35,6 +39,19 @@ function Checkpoint.build(): Sketch.Sketch
 	b:patrol(1, 20, 18)
 	b:light(1, 20, 14, 24)
 	b:close()
+	for _, p in
+		{
+			{ "office_chair", 20, 2.6, 10 },
+			{ "filing_cabinet", 25.4, 12, -90 },
+			{ "bin", 25.6, 25.6, 0 },
+		} :: { { any } }
+	do
+		s:prop(p[1], 816 + p[2], 0.5, 800 + p[3], p[4])
+	end
+	s:prop("wall_clock", 816 + 22, 9, 827.3, 180)
+	b:hang("east", "wall_lamp", 20, 9.2, 0.1)
+	b:hang("west", "wall_lamp", 8, 9.2, 0.1)
+	b:hang("north", "sign_quarantine", 14, 10.6, 0.1)
 
 	local y = Shell.yard(s, ZONE)
 	-- The line itself: concrete, wire and one gap for the road.
@@ -68,6 +85,53 @@ function Checkpoint.build(): Sketch.Sketch
 		{ 893, 872 },
 	})
 	y.enemy(886, 812, 0.4)
+
+	-- For looks from here on.
+	for x = 847, 879, 14 do
+		y.put("wire_coil", x, 868, 0)
+	end
+	y.put("wire_coil", 915, 868, 0)
+	y.put("wire_coil", 930, 868, 0)
+	for _, z in { 786, 800 } do
+		y.put("wire_coil", 807, z, 90)
+	end
+	s:prop("sign_quarantine", 868, 6.6, 863.4, 180)
+	s:prop("sign_restricted", 916, 6, 863.4, 180)
+	for _, p in
+		{
+			{ "stop_board", 880, 852, 180 },
+			{ "stop_board", 852, 778, 180 },
+			{ "search_light", 911, 852, 150 },
+			{ "generator", 824, 793, 0 },
+			{ "cone", 864, 792, 0 },
+			{ "cone", 884, 806, 0 },
+			{ "cone", 866, 833, 30 },
+			{ "cone", 899, 832, 0 },
+			{ "oil_drum", 857, 859, 0 },
+			{ "oil_drum", 859.8, 858.4, 40 },
+			{ "tyre_stack", 816, 836, 0 },
+			{ "pallet", 910, 788, 14 },
+			{ "cable_reel", 932, 794, 60 },
+			{ "rock", 816, 782, 40 },
+		} :: { { any } }
+	do
+		y.put(p[1], p[2], p[3], p[4])
+	end
+	for _, m in { { 848, 860, 180 }, { 910, 782, 0 } } do
+		y.put("flood_mast", m[1], m[2], m[3])
+		s:light(m[1], 39, m[2], 60, 1, { 255, 236, 204 })
+	end
+	local r = Dice(23)
+	for _, line in
+		{
+			{ 814, 780, 816, 862, 18 },
+			{ 936, 780, 939, 860, 16 },
+			{ 814, 866, 880, 872, 20 },
+			{ 908, 866, 938, 872, 12 },
+		}
+	do
+		Hall.weeds(s, r, line[1], line[2], line[3], line[4], line[5])
+	end
 	return s
 end
 
