@@ -1,6 +1,8 @@
 --!strict
 -- How badly a flash hits someone, from 0 to 1. Whether anything is in between
 -- is up to the caller.
+local Items = require("../Items")
+
 local Flash = {}
 
 Flash.BLIND = 5.5 -- seconds without sight at 1
@@ -19,6 +21,17 @@ function Flash.exposure(eye: Vector3, look: Vector3, position: Vector3): number
 	-- Full inside the view, a little from light off the walls behind it.
 	local seen = 0.12 + 0.88 * math.clamp((facing + 0.1) / 0.6, 0, 1)
 	return near(distance) ^ 1.5 * seen
+end
+
+-- How much of it gets to the eyes of someone with this on: 1 without goggles.
+function Flash.through(person: Items.Item?): number
+	local shade = 0
+	for _, slot in { "eyes", "face" } do
+		local worn = person and person.parts and person.parts[slot]
+		local def = worn and Items.get(worn.id)
+		shade = math.max(shade, def and def.shade or 0)
+	end
+	return 1 - shade
 end
 
 -- Ears don't care about looking away. `reach` is how far the bang still hurts.

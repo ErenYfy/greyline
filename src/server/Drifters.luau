@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Health = require("./Health")
+local Home = require("./Home")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
@@ -48,7 +49,7 @@ function Drifters.begin(player: Player): (Items.Item?, string)
 	local person = Kit.make(kind, Standing.gear(standing), roll, newUid)
 	Inventory.unfind(person)
 	Saves.borrow(player, person)
-	data.drifter.readyAt = os.time() + Standing.wait(standing)
+	data.drifter.readyAt = os.time() + math.floor(Standing.wait(standing) * Home.help(player, "pause"))
 	runs[player] = { standing = standing, turned = false, over = false }
 	return person, uniform
 end

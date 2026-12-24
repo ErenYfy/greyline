@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Home = require(ServerScriptService.Common.Home)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require(ServerScriptService.Common.Progress)
@@ -40,7 +41,7 @@ local actions: { [string]: (player: Player, id: string, data: Saves.Data) -> str
 		end
 		local why: string? = nil
 		Progress.changed(player, function(progress)
-			why = Quests.finish(progress, id, data.stash :: any, Saves.newUid)
+			why = Quests.finish(progress, id, data.stash :: any, Saves.newUid, Home.help(player, "reward"))
 		end)
 		if why then
 			return if why == "space"

@@ -20,7 +20,9 @@ local GunWear = require(ReplicatedStorage.Shared.Guns.Wear)
 local Gunner = require(ReplicatedStorage.Shared.Ai.Gunner)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
+local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Health = require("../Health")
+local Hearing = require(ReplicatedStorage.Shared.Hearing)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
@@ -239,7 +241,8 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				crouched = p.model:GetAttribute("Crouched") == true,
 				light = math.max(
 					Glow.on(p.model, p.chest.Position, now),
-					LIT[p.model:GetAttribute("Lamps")] or 0
+					LIT[p.model:GetAttribute("Lamps")] or 0,
+					HeadLight.seen(p.model:GetAttribute("HeadLight"))
 				),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
@@ -602,8 +605,9 @@ function Enemy.hurt(e: Enemy, by: Model?, now: number)
 	e.thinkAt = math.min(e.thinkAt, now + 0.15) -- wakes up at once
 end
 
--- A flash went off: how badly it hit the eyes and the ears, each 0 to 1.
+-- A flash went off: how badly it hits bare eyes and ears, each 0 to 1.
 function Enemy.dazzle(e: Enemy, eyes: number, ears: number, now: number)
+	eyes, ears = eyes * Flash.through(e.person), ears * Hearing.bangs(e.person)
 	e.deafTill = math.max(e.deafTill, now + Flash.DEAF * ears)
 	if eyes > 0.1 then
 		e.blindTill = math.max(e.blindTill, now + Flash.BLIND * eyes)

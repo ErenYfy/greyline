@@ -110,9 +110,12 @@ end
 -- What killed someone when no hit did.
 export type Cause = "bleeding" | "hunger" | "thirst"
 
--- Time passes. `needs` is false for bodies that never eat or drink. Returns the
--- cause if this killed them.
-function Body.tick(body: Body, dt: number, needs: boolean): Cause?
+-- How fast someone gets hungry and thirsty, 1 is normal.
+export type Needs = { hunger: number, thirst: number }
+
+-- Time passes. Bodies without `needs` never eat or drink. Returns the cause if
+-- this killed them.
+function Body.tick(body: Body, dt: number, needs: Needs?): Cause?
 	if body.dead then
 		return nil
 	end
@@ -130,8 +133,8 @@ function Body.tick(body: Body, dt: number, needs: boolean): Cause?
 		end
 	end
 	if needs then
-		body.energy = math.max(0, body.energy - Body.ENERGY_USE * dt)
-		body.water = math.max(0, body.water - Body.WATER_USE * dt)
+		body.energy = math.max(0, body.energy - Body.ENERGY_USE * needs.hunger * dt)
+		body.water = math.max(0, body.water - Body.WATER_USE * needs.thirst * dt)
 		if body.water <= 0 then
 			spread(body, PARCHED * dt)
 			if body.dead then

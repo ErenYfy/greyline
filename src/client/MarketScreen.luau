@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local HomeClient = require("./HomeClient")
 local InventoryClient = require("./InventoryClient")
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
@@ -55,6 +56,7 @@ function MarketScreen.solve(width: number, height: number, notes: { [string]: st
 		unix = math.floor(workspace:GetServerTimeNow()),
 		me = Players.LocalPlayer.UserId,
 		level = level(),
+		fee = HomeClient.help("fee"),
 		stash = InventoryClient.stash(),
 		tab = tab,
 		rows = rows,

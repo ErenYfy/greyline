@@ -3,12 +3,14 @@
 -- to every station at every level.
 local harness = require("./harness")
 
+local Extras = harness.shared("Hideout/Extras")
 local GunState = harness.shared("Guns/GunState")
 local Gunsmith = harness.shared("Gunsmith")
 local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
+local Pegs = harness.shared("Hideout/Pegs")
 local Place = harness.shared("Hideout/Place")
 local Practice = harness.shared("Hideout/Practice")
 local Props = harness.shared("Map/Props")
@@ -81,7 +83,7 @@ return {
 		end
 	end,
 	["you can walk to every station at every level, up its stairs, and to the range"] = function()
-		for level = 0, 4 do
+		for level = 0, 6 do
 			local levels = {}
 			for _, room in Hideout.list do
 				levels[room.id] = math.min(level, #room.steps)
@@ -93,7 +95,22 @@ return {
 				end
 			end
 			local seen = reach(Walk.solids(parts))
+			local near = {}
+			for key in seen do
+				local x, z = string.match(key, "^(.-),(.*)$")
+				local id = Walk.near(tonumber(x) :: number / 2, tonumber(z) :: number / 2)
+				if id then
+					near[id] = (near[id] or 0) + 1
+				end
+			end
 			for _, spot in Place.spots do
+				if spot.wide then -- a small one: you stand before it
+					local known = Place.known(spot.id, levels)
+					local places = (near[spot.id] or 0) / 4
+					assert(known == (places > 0), `{spot.id} at level {level}: known {known}, {places}`)
+					assert(not known or places > 8, `{spot.id} at level {level}: only {places} square studs`)
+					continue
+				end
 				local deep = 0
 				for key in seen do
 					local x, z = string.match(key, "^(.-),(.*)$")
@@ -103,7 +120,8 @@ return {
 				end
 				assert(deep / 4 > 70, `{spot.id} at level {level}: only {deep / 4} square studs to walk on`)
 			end
-			assert(seen["88,0"], `level {level}: no way to the range`)
+			assert(level > 0 or not seen["130,0"], "the old range is still blocked")
+			assert(seen["104,0"], `level {level}: no way to the range`)
 		end
 	end,
 	["walking stops at walls, slides along them and never goes through"] = function()
@@ -127,11 +145,32 @@ return {
 	["the room you use is the one you are in, stand before or click on"] = function()
 		assert(Walk.near(-12, -20) == "workbench" and Walk.near(12, -20) == "server")
 		assert(Walk.near(36, -11) == "generator" and Walk.near(-26, 18) == "stash")
-		assert(Walk.near(0, 10) == nil and Walk.near(60, 0) == nil)
+		assert(Walk.near(10, 10) == nil and Walk.near(60, 0) == nil)
 		assert(Walk.near(24.5, 10) == nil, "the pit from the floor above it")
-		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }) == "workbench")
-		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }) == "water")
-		assert(Walk.pointed({ 0, 90, 40 }, { 0, 1, 0 }) == nil)
+		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }, {}) == "workbench")
+		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }, {}) == "water")
+		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, {}) == nil, "nobody knows of the tunnel yet")
+		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, { wall = 6 }) == "gym")
+		assert(Walk.near(-42, 0) == "door" and Walk.near(2, 14) == "heat" and Walk.near(-34, 0) == "runner")
+		assert(Walk.pointed({ 0, 90, 40 }, { 0, 1, 0 }, {}) == nil)
+	end,
+	["there is a peg for every gun and trophy, before the wall it hangs on"] = function()
+		for level = 0, 3 do
+			local state = Hideout.new()
+			state.rooms = { guns = level, trophies = level }
+			for id, list in
+				{
+					guns = { Pegs.guns(level), Extras.pegs(state) },
+					trophies = { Pegs.trophies(level), Extras.hangs(state) },
+				}
+			do
+				assert(#list[1] == list[2], `{id} {level}: {#list[1]} pegs for {list[2]}`)
+				for _, peg in list[1] do
+					assert(Place.inside(peg.at[1], peg.at[3]) == id, `{id} {level}: a peg outside`)
+					assert(peg.at[2] > 1.5 and peg.at[2] < Place.HIGH, `{id} {level}: {peg.at[2]} high`)
+				end
+			end
+		end
 	end,
 	["on the range every gun fires for ever, and yours stays as it was"] = function()
 		local made = 0
