@@ -152,13 +152,12 @@ end
 
 -- What still keeps you from a quest.
 local function missing(progress: Quests.Progress, quest: Quests.Quest): string
-	local after = quest.after and Quests.get(quest.after)
 	local needs = {}
 	if Quests.level(progress) < quest.level then
 		table.insert(needs, `level {quest.level}`)
 	end
-	if after and not Quests.done(progress, after.id) then
-		table.insert(needs, `"{after.name}" finished`)
+	for _, before in Quests.before(progress, quest) do
+		table.insert(needs, `"{before.name}" finished`)
 	end
 	return `Needs {table.concat(needs, " and ")}`
 end
@@ -168,7 +167,7 @@ local function canGive(view: View, quest: Quests.Quest): boolean
 	local taken = (view.progress :: Quests.Progress).quests[quest.id]
 	for i, task in quest.tasks do
 		if task.kind == "give" and taken and view.stash and (taken.counts[i] or 0) < Quests.needed(task) then
-			if Quests.has(view.stash, task.item, task.found) > 0 then
+			if Quests.has(view.stash, task.item, task.found, task.any) > 0 then
 				return true
 			end
 		end
@@ -197,7 +196,8 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, frame
 		align = "right",
 	})
 	y += 54 * s
-	for _, line in quest.text do
+	local over = status == "ready" or status == "done"
+	for _, line in if over and quest.thanks then { quest.thanks } else quest.text do
 		Sheet.text(sheet, x, y, w, line, { size = 16 * s, colour = Style.dim })
 		y += 27 * s
 	end

@@ -1,0 +1,131 @@
+--!strict
+-- The first ten hours of a new player, played through many times. The bounds
+-- are wide: they are there to notice when a new price, item or quest turns the
+-- start into a wall or a gift. See what it looks like with tools/career.
+local career = require("./career")
+
+local LIVES = 12
+local HOURS = 10
+
+local lives: { [string]: { career.Life } } = {}
+for name, sort in career.sorts do
+	lives[name] = {}
+	for seed = 1, LIVES do
+		table.insert(lives[name], career.play(sort, HOURS, seed))
+	end
+end
+
+local function middle(name: string, get: (life: career.Life) -> number): number
+	return career.middle(lives[name], get)
+end
+
+local function within(what: string, value: number, low: number, high: number)
+	assert(value >= low and value <= high, `{what}: {value}, wanted {low} to {high}`)
+end
+
+return {
+	["nobody is stuck, and nobody is through after ten hours"] = function()
+		for name, bounds in { new = { 11, 20 }, usual = { 14, 24 }, good = { 16, 27 } } do
+			within(
+				`{name}, level`,
+				middle(name, function(life)
+					return life.hours[HOURS].level
+				end),
+				bounds[1],
+				bounds[2]
+			)
+		end
+		within(
+			"quests of a new player",
+			middle("new", function(life)
+				return life.hours[HOURS].quests
+			end),
+			15,
+			40
+		)
+	end,
+	["the first two hours bring a new level and some quests"] = function()
+		for name in career.sorts do
+			within(
+				`{name}, level`,
+				middle(name, function(life)
+					return life.hours[2].level
+				end),
+				4,
+				11
+			)
+			within(
+				`{name}, quests`,
+				middle(name, function(life)
+					return life.hours[2].quests
+				end),
+				3,
+				18
+			)
+		end
+	end,
+	["it never takes much more than an hour until something new"] = function()
+		for name in career.sorts do
+			within(
+				name,
+				middle(name, function(life)
+					return life.dry
+				end),
+				0,
+				80
+			)
+		end
+	end,
+	["there is always a quest to do"] = function()
+		for name in career.sorts do
+			within(
+				name,
+				middle(name, function(life)
+					return life.idle
+				end),
+				0,
+				1
+			)
+		end
+	end,
+	["losing hurts but doesn't ruin, winning doesn't make rich at once"] = function()
+		within(
+			"new",
+			middle("new", function(life)
+				return life.hours[HOURS].worth
+			end),
+			100000,
+			900000
+		)
+		within(
+			"good",
+			middle("good", function(life)
+				return life.hours[HOURS].worth
+			end),
+			600000,
+			3500000
+		)
+	end,
+	["every trader warms up to you, and no one gives all at once"] = function()
+		for name in career.sorts do
+			for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
+				within(
+					`{name}, {trader}`,
+					middle(name, function(life)
+						return life.hours[HOURS].trust[trader]
+					end),
+					2,
+					4
+				)
+				within(
+					`{name}, {trader}, early`,
+					middle(name, function(life)
+						return life.hours[3].trust[trader]
+					end),
+					1,
+					2
+				)
+			end
+		end
+	end,
+}

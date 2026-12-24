@@ -1,0 +1,628 @@
+--!strict
+-- Plays through somebody's first hours without the game itself: raid after
+-- raid, with the real loot, prices, quests, levels and insurance. How often
+-- people get out and what they hit is a guess, one for each sort of player.
+-- tools/career.luau prints it, tests/career.spec.luau keeps it in bounds.
+local harness = require("./harness")
+local Daily = harness.shared("Progress/Daily")
+local Deals = harness.shared("Traders/Deals")
+local Insurance = harness.shared("Economy/Insurance")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local Kinds = harness.shared("Ai/Kinds")
+local AiKit = harness.shared("Ai/Kit")
+local Kit = harness.shared("Inventory/Kit")
+local Levels = harness.shared("Progress/Levels")
+local LootRoll = harness.shared("Inventory/LootRoll")
+local Map = harness.shared("Map")
+local Quests = harness.shared("Progress/Quests")
+local Traders = harness.shared("Traders")
+local Zones = harness.shared("Progress/Zones")
+
+local career = {}
+
+export type Sort = {
+	out: number, -- how often they get out alive with plain gear
+	kills: number, -- enemies a raid
+	players: number, -- other players a raid
+	heads: number, -- share of kills to the head
+	quick: number, -- places searched in a minute
+	insures: boolean,
+}
+
+career.sorts = {
+	new = { out = 0.38, kills = 1.3, players = 0.1, heads = 0.15, quick = 0.8, insures = false },
+	usual = { out = 0.52, kills = 2.4, players = 0.35, heads = 0.25, quick = 1, insures = true },
+	good = { out = 0.68, kills = 4, players = 0.9, heads = 0.4, quick = 1.2, insures = true },
+} :: { [string]: Sort }
+
+-- What one hour of play looks like from outside.
+export type Hour = {
+	level: number,
+	worth: number, -- Marks and everything else in the stash and worn
+	marks: number,
+	trust: { [string]: number }, -- trader levels
+	quests: number, -- finished, without the daily ones
+	open: number, -- quests taken or waiting to be taken
+}
+export type Life = {
+	hours: { Hour },
+	raids: number,
+	outs: number,
+	broke: number, -- raids started with the free gear after the first
+	dry: number, -- the longest time without a level, a quest or a trader level, in minutes
+	idle: number, -- raids started without a single quest
+	earned: { quests: number, loot: number }, -- Marks
+	xp: { quests: number, raids: number },
+	spent: number,
+	slow: { [string]: number }, -- quests that took more than ten raids
+	took: { [string]: number }, -- raids for each finished quest
+	stuck: { [string]: number }, -- and for those still open at the end
+}
+
+local START = 60000 -- as in server/Saves
+local DAY = 86400
+local PLAY = 2 * 3600 -- seconds played on one day
+local LOBBY = 5 * 60 -- between two raids
+local HOURLY = 3600
+local MEAL = 4000 -- Marks for bandages, food and rounds
+local TRADERS = { "quartermaster", "ilse", "tinker", "broker" }
+local SLOTS = { "armor", "helmet", "rig", "backpack" }
+local HEAVIEST = 28 -- kg of finds
+
+type Area = { zone: string, points: { string }, spots: { [string]: boolean }, danger: number }
+local areas: { Area } = {}
+for _, area in Map.areas do
+	local points, spots, danger, count = {}, {}, 0, 0
+	for _, mark in area.build().marks do
+		if mark.tag == "LootPoint" then
+			table.insert(points, mark.attributes.Kind)
+		elseif mark.tag == "QuestSpot" then
+			spots[mark.attributes.Id] = true
+		elseif mark.tag == "EnemySpawn" then
+			danger, count = danger + (mark.attributes.Danger or 0), count + 1
+		end
+	end
+	table.insert(areas, {
+		zone = area.zone,
+		points = points,
+		spots = spots,
+		danger = danger / math.max(1, count),
+	})
+end
+
+local function cells(item: any): number
+	local def = Items.get(item.id)
+	return def.size.w * def.size.h
+end
+
+local function room(item: any?): number
+	local total = 0
+	for _, grid in if item then Items.get(item.id).grids or {} else {} do
+		total += grid.w * grid.h
+	end
+	return total
+end
+
+local function worthOf(item: any): number
+	return if item.id == "marks" then Inventory.count(item) else Traders.value(item) * 0.5
+end
+
+function career.play(sort: Sort, hours: number, seed: number): Life
+	local state = seed * 7919 + 17
+	local function random(): number
+		state = (state * 1103515245 + 12345) % 2147483648
+		return state / 2147483648
+	end
+	for _ = 1, 5 do
+		random()
+	end
+	local made = 0
+	local function uid(): string
+		made += 1
+		return `c{made}`
+	end
+	local function some(average: number): number
+		return math.floor(average * (0.4 + 1.2 * random()) + random())
+	end
+
+	local stash = Inventory.new("@stash_4", uid()) -- so no life ends in tidying up
+	local person = Inventory.new("@person", uid())
+	local first = Inventory.new("marks", uid())
+	first.count = START
+	Inventory.add(stash, first)
+	local progress = Quests.new()
+	local account = { stash = stash, traders = {}, progress = progress }
+	local coming: { { at: number, items: { any } } } = {}
+	local played, unix = 0, 20000 * DAY
+	local life: Life = {
+		hours = {},
+		raids = 0,
+		outs = 0,
+		broke = 0,
+		dry = 0,
+		idle = 0,
+		earned = { quests = 0, loot = 0 },
+		xp = { quests = 0, raids = 0 },
+		spent = 0,
+		slow = {},
+		took = {},
+		stuck = {},
+	}
+	local taken: { [string]: number } = {} -- raid in which a quest was taken
+	local freshAt = 0
+	local function fresh()
+		life.dry = math.max(life.dry, played - freshAt)
+		freshAt = played
+	end
+	local function trustOf(id: string): number
+		return Traders.level(if account.traders[id] then account.traders[id].rep else 0)
+	end
+	local function gain(amount: number, from: "quests" | "raids")
+		local before = Quests.level(progress)
+		progress.xp += amount
+		life.xp[from] += amount
+		if Quests.level(progress) > before then
+			fresh()
+		end
+	end
+	local function marks(): number
+		return Deals.has(stash, "marks")
+	end
+
+	-- Buys it where it's for sale. Crowns are bought for it when they're needed.
+	local function buy(id: string, most: number): boolean
+		for _, trader in TRADERS do
+			for _, offer in Traders.offers(trader) do
+				if offer.item == id and offer.price and offer.worth <= most then
+					if
+						not Deals.open(account.traders[trader], progress, offer)
+						or marks() < offer.worth * 1.1
+					then
+						continue
+					end
+					if offer.currency == "crowns" and id ~= "crowns" then
+						local missing = offer.price - Deals.has(stash, "crowns")
+						if missing > 0 and Deals.buy(account, "broker", "crowns", missing, unix, uid) then
+							continue
+						end
+					end
+					local before = trustOf(trader)
+					if Deals.buy(account, trader, offer.id, 1, unix, uid) == nil then
+						life.spent += offer.worth
+						if trustOf(trader) > before then
+							fresh()
+						end
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	-- Things quests still want, by id, and by sort for "any medicine".
+	local function wanted(): { [string]: number }
+		local wants: { [string]: number } = {}
+		local running = Quests.running(progress)
+		for _, quest in Quests.list do
+			if Quests.status(progress, quest) == "open" then
+				table.insert(running, quest)
+			end
+		end
+		for _, quest in running do
+			for _, task in quest.tasks do
+				if task.kind == "give" or task.kind == "place" then
+					local key = if task.any then `any {task.any}` else task.item
+					wants[key] = (wants[key] or 0) + (task.count or 1)
+				elseif task.kind == "photo" then
+					wants[Quests.CAMERA] = 1
+				end
+			end
+		end
+		return wants
+	end
+	local function anyOf(item: any): string
+		local def = Items.get(item.id)
+		return `any {def.goods or (if def.medical then "medical" elseif def.food then "food" else "")}`
+	end
+
+	local function sell()
+		local keep = wanted()
+		keep.marks, keep.crowns = math.huge, 0
+		local sorted: { [string]: { string } } = {}
+		for _, placed in stash.grids[1] do
+			local item = placed.item
+			local count = Inventory.count(item)
+			if (keep[item.id] or 0) >= count then
+				keep[item.id] -= count
+				continue
+			elseif item.found and (keep[anyOf(item)] or 0) >= count then
+				keep[anyOf(item)] -= count
+				continue
+			end
+			for _, grid in item.grids or {} do
+				table.clear(grid) -- empty bags only
+			end
+			local best, where = 0, nil
+			for _, trader in Traders.list do
+				local worth = Traders.worth(trader, item)
+				if worth and worth > best then
+					best, where = worth, trader.id
+				end
+			end
+			if where then
+				local list = if item.id == "crowns" then "crowns" else where
+				sorted[list] = sorted[list] or {}
+				table.insert(sorted[list], item.uid)
+			end
+		end
+		for _, list in { "quartermaster", "ilse", "tinker", "broker", "crowns" } do
+			local uids = sorted[list] or {}
+			local trader = if list == "crowns" then "broker" else list
+			local before = trustOf(trader)
+			for from = 1, #uids, Deals.MOST_SOLD do
+				Deals.sell(
+					account,
+					trader,
+					table.move(uids, from, math.min(#uids, from + Deals.MOST_SOLD - 1), 1, {}),
+					unix,
+					uid
+				)
+			end
+			if trustOf(trader) > before then
+				fresh()
+			end
+		end
+		-- Crowns from this sale.
+		local crowns = {}
+		for _, placed in stash.grids[1] do
+			if placed.item.id == "crowns" then
+				table.insert(crowns, placed.item.uid)
+			end
+		end
+		if #crowns > 0 then
+			Deals.sell(account, "broker", crowns, unix, uid)
+		end
+	end
+
+	local function quests()
+		Quests.tidy(progress, unix)
+		local again = true
+		while again do
+			again = false
+			local all = table.clone(Quests.list)
+			for _, daily in Daily.offered(unix) do
+				table.insert(all, daily)
+			end
+			for _, quest in Quests.running(progress) do
+				if Daily.get(quest.id) then
+					table.insert(all, quest)
+				end
+			end
+			for _, quest in all do
+				if Quests.take(progress, quest.id, unix) then
+					taken[quest.id] = life.raids
+				end
+				if Quests.status(progress, quest) == "active" then
+					for _, task in quest.tasks do
+						-- Things anybody can buy, when it doesn't cost the last Mark.
+						if task.kind == "give" and not task.found and not task.any then
+							local def = Items.get(task.item)
+							while
+								def.price * task.count < marks() * 0.3
+								and Quests.has(stash, task.item) < task.count
+								and buy(task.item, 1e9)
+							do
+							end
+						end
+					end
+					Quests.give(progress, quest.id, stash)
+				end
+				local xp = progress.xp
+				if Quests.finish(progress, quest.id, stash, uid) == nil then
+					progress.xp = xp
+					gain(quest.reward.xp, "quests")
+					local record = Deals.record(account, quest.trader, unix)
+					record.rep += quest.reward.trust
+					life.earned.quests += quest.reward.marks
+					life.took[quest.id] = life.raids - (taken[quest.id] or 0)
+					if life.raids - (taken[quest.id] or 0) > 10 then
+						life.slow[quest.id] = life.raids - taken[quest.id]
+					end
+					fresh()
+					again = true
+				end
+			end
+		end
+	end
+
+	-- Dresses up again with a share of the money.
+	local function gear()
+		person.parts = person.parts or {}
+		if Kit.needed(person, stash) then
+			if life.raids > 0 and marks() > 90000 and buy("ar556_sentry", 1e9) then
+				for _, id in { "mag_ar556_30", "mag_ar556_30", "mag_ar556_30", "ammo_556_fmj" } do
+					buy(id, 1e9)
+				end
+			else
+				Kit.give(person, stash, uid)
+				life.broke += if life.raids > 0 then 1 else 0
+			end
+		end
+		if person.parts.primary == nil then
+			local gun = nil
+			for _, placed in stash.grids[1] do
+				local def = Items.get(placed.item.id)
+				if def.gun and table.find(def.slots, "primary") then
+					gun = placed.item
+				end
+			end
+			if gun then
+				Inventory.remove(stash, gun.uid)
+				Inventory.put(person, gun, { holder = person.uid, slot = "primary" })
+			end
+		end
+		local purse = marks() * 0.12
+		for _, slot in SLOTS do
+			if person.parts[slot] == nil then
+				local best = nil
+				for _, trader in TRADERS do
+					for _, offer in Traders.offers(trader) do
+						local def = Items.get(offer.item)
+						if
+							offer.price
+							and table.find(def.slots, slot)
+							and offer.worth <= purse
+							and (best == nil or offer.worth > best.worth)
+							and Deals.open(account.traders[trader], progress, offer)
+						then
+							best = offer
+						end
+					end
+				end
+				if best and buy(best.item, 1e9) then
+					local bought = Inventory.first(stash, best.item)
+					Inventory.remove(stash, bought.uid)
+					Inventory.put(person, bought, { holder = person.uid, slot = slot })
+				end
+			end
+		end
+		local price = math.min(MEAL, marks())
+		Deals.pay(stash, "marks", price)
+		life.spent += price
+		if sort.insures then
+			local open, cost = Insurance.open(person, 1)
+			if cost < marks() * 0.1 and Deals.pay(stash, "marks", cost) then
+				life.spent += cost
+				for _, item in open do
+					item.insured = 1
+				end
+			end
+		end
+	end
+
+	local function raid()
+		life.raids += 1
+		local tasks: { { task: any, quest: any, index: number } } = {}
+		local running = Quests.running(progress)
+		life.idle += if #running == 0 then 1 else 0
+		for _, quest in running do
+			local counts = progress.quests[quest.id].counts
+			for i, task in quest.tasks do
+				if counts[i] < Quests.needed(task) then
+					table.insert(tasks, { task = task, quest = quest, index = i })
+				end
+			end
+		end
+		-- They go where most of their quests are.
+		local area, most = areas[math.floor(random() * #areas) + 1], 0
+		for _, one in areas do
+			local here = 0
+			for _, wants in tasks do
+				local zone = wants.task.zone and Zones.get(wants.task.zone)
+				local spot = wants.task.spot and one.spots[wants.task.spot]
+				here += if spot or (zone and zone.area == one.zone) then 1 + random() else 0
+			end
+			if here > most then
+				area, most = one, here
+			end
+		end
+		local safe = 0
+		for _, slot in { "armor", "helmet" } do
+			local def = person.parts[slot] and Items.get(person.parts[slot].id)
+			safe += if def and def.armor then def.armor.class * 0.012 else 0
+		end
+		-- People learn: a few percent over the first ten hours.
+		local alive = random() < sort.out + safe + math.min(0.08, life.raids * 0.003) - area.danger * 0.06
+		local minutes = if alive then 14 + 12 * random() else 4 + 14 * random()
+		local share = minutes / 20
+
+		for _ = 1, some(sort.kills * share) do
+			local head = random() < sort.heads
+			gain(Levels.kill("drifter", head), "raids")
+			Quests.count(
+				progress,
+				{ kind = "kill", who = "drifter", head = head, with = "gun", area = area.zone }
+			)
+		end
+		for _ = 1, some(sort.players * share) do
+			gain(Levels.kill("player", false), "raids")
+			Quests.count(
+				progress,
+				{ kind = "kill", who = "player", head = false, with = "gun", area = area.zone }
+			)
+		end
+		for _, wants in tasks do
+			local task = wants.task
+			if
+				task.kind == "kill"
+				and (task.with or Kinds.all[task.who])
+				and random() < sort.kills * 0.12
+			then
+				Quests.count(progress, {
+					kind = "kill",
+					who = if Kinds.all[task.who] then task.who else "drifter",
+					head = task.head == true,
+					with = task.with or "gun",
+					area = area.zone,
+				})
+			elseif
+				(task.kind == "place" or task.kind == "photo")
+				and area.spots[task.spot]
+				and random() < (if alive then 0.85 else 0.4)
+			then
+				local id = if task.kind == "place" then task.item else Quests.CAMERA
+				if Quests.has(stash, id) > 0 or buy(id, marks() * 0.5) then
+					if task.kind == "place" then
+						Inventory.remove(stash, Inventory.first(stash, id).uid)
+					end
+					progress.quests[wants.quest.id].counts[wants.index] = 1
+				end
+			end
+		end
+
+		local finds: { any } = {}
+		for _ = 1, math.min(#area.points, math.floor(minutes * sort.quick * (0.6 + 0.4 * random()))) do
+			local kind = area.points[math.floor(random() * #area.points) + 1]
+			local item = LootRoll.at(kind, uid, random)
+			if item and item.id == "@crate" then
+				for _, placed in item.grids[1] do
+					table.insert(finds, placed.item)
+				end
+			elseif item then
+				table.insert(finds, item)
+			end
+		end
+		for _ = 1, some(sort.kills * share * 0.7) do
+			local body, gun = AiKit.make(Kinds.get("drifter"), area.danger, random, uid)
+			table.insert(finds, gun)
+			for _, slot in SLOTS do
+				local worn = body.parts[slot]
+				for _, grid in if worn then worn.grids or {} else {} do
+					for _, placed in grid do
+						table.insert(finds, placed.item)
+					end
+					table.clear(grid)
+				end
+				if worn then
+					table.insert(finds, worn)
+				end
+			end
+		end
+
+		if alive then
+			life.outs += 1
+			local seek = wanted()
+			local rank: { [any]: number } = {}
+			for _, item in finds do
+				local worth = worthOf(item) / cells(item)
+				rank[item] = if seek[item.id] or seek[anyOf(item)] then worth + 1e6 else worth
+			end
+			table.sort(finds, function(a: any, b: any): boolean
+				return if rank[a] == rank[b] then a.uid < b.uid else rank[a] > rank[b]
+			end)
+			local free = room(person.parts.rig) + room(person.parts.backpack) + 4 - 8
+			local kilos, brought = 0, 0
+			for _, item in finds do
+				local w = Inventory.weight(item)
+				if cells(item) <= free and kilos + w <= HEAVIEST then
+					free, kilos = free - cells(item), kilos + w
+					brought += Traders.value(item)
+					Inventory.add(stash, item)
+				end
+			end
+			life.earned.loot += brought * 0.5
+			gain(Levels.out(minutes * 60, brought), "raids")
+			local exits = {}
+			for _, wants in tasks do
+				if wants.task.kind == "extract" and wants.task.exit then
+					table.insert(exits, wants.task.exit)
+				end
+			end
+			-- The way out a quest wants is often shut, or too far away.
+			local exit = if random() < 0.5 then "rail_tunnel" else "logging_road"
+			if #exits > 0 and random() < 0.6 then
+				exit = exits[math.floor(random() * #exits) + 1]
+			end
+			Quests.count(progress, { kind = "extract", exit = exit })
+		else
+			local covered = Insurance.covered(person, 1)
+			local kept = Inventory.death(person, uid)
+			local back = {}
+			for _, item in Insurance.lost(covered, kept, {}) do
+				if random() < 0.6 then -- the rest was looted
+					table.insert(back, item)
+				end
+			end
+			table.insert(coming, { at = unix + Insurance.TAKES, items = back })
+			person = kept
+		end
+		local before = played
+		local took = minutes * 60 + LOBBY
+		played += took
+		unix += took
+		if played // PLAY > before // PLAY then
+			unix += DAY - PLAY
+		end
+		for i = #coming, 1, -1 do
+			if coming[i].at <= unix then
+				for _, item in coming[i].items do
+					Inventory.add(stash, item)
+				end
+				table.remove(coming, i)
+			end
+		end
+	end
+
+	while played < hours * HOURLY do
+		quests()
+		sell()
+		gear()
+		raid()
+		quests()
+		while #life.hours < played // HOURLY and #life.hours < hours do
+			local trust, finished, open = {}, 0, 0
+			for _, id in TRADERS do
+				trust[id] = trustOf(id)
+			end
+			for _, quest in Quests.list do
+				local status = Quests.status(progress, quest)
+				finished += if status == "done" then 1 else 0
+				open += if status == "open" or status == "active" then 1 else 0
+			end
+			local worth = 0
+			for _, placed in stash.grids[1] do
+				worth += worthOf(placed.item)
+			end
+			for _, item in person.parts or {} do
+				worth += worthOf(item)
+			end
+			table.insert(life.hours, {
+				level = Quests.level(progress),
+				worth = worth,
+				marks = marks(),
+				trust = trust,
+				quests = finished,
+				open = open,
+			})
+		end
+	end
+	life.dry = math.max(life.dry, played - freshAt) / 60
+	for _, quest in Quests.running(progress) do
+		life.stuck[quest.id] = life.raids - (taken[quest.id] or 0)
+	end
+	return life
+end
+
+-- The middle of many lives, for each number in one.
+function career.middle(lives: { Life }, get: (life: Life) -> number): number
+	local all = {}
+	for _, life in lives do
+		table.insert(all, get(life))
+	end
+	table.sort(all)
+	return all[#all // 2 + 1]
+end
+
+return career

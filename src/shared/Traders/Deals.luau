@@ -211,7 +211,7 @@ function Deals.buy(
 	record.bought[offer.id] = (record.bought[offer.id] or 0) + count
 	local def = assert(Items.get(offer.item))
 	if not def.money then
-		record.rep += Traders.repFor(offer.worth * offer.count * count)
+		record.rep += Traders.repFor(trader, offer.worth * offer.count * count)
 	end
 	return nil
 end
@@ -272,7 +272,7 @@ function Deals.sell(
 			marks += Traders.worth(person, item) or 0
 		end
 		local record = Deals.record(account, trader, now)
-		record.rep += Traders.repFor(marks)
+		record.rep += Traders.repFor(trader, marks)
 	end
 	return nil
 end
