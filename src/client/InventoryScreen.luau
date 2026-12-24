@@ -580,6 +580,7 @@ function InventoryScreen.open()
 		return
 	end
 	open = true
+	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
@@ -597,6 +598,7 @@ function InventoryScreen.close()
 		return
 	end
 	open = false
+	MenuSounds.play("loot/bag_close", 0.3)
 	gui.Enabled = false
 	UserInputService.MouseIconEnabled = false
 	Input.setMenu(false)

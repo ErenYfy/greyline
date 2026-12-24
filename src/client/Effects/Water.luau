@@ -43,7 +43,7 @@ local function step(root: BasePart, dt: number)
 	wader.last = now
 	if wet and not wader.wet and -way.Y / dt > FALLING then
 		Pool.play("plunge", surface(now), 1)
-		Sfx.at(Sounds.takes("impacts/water"), now, 1.2, 180)
+		Sfx.at(Sounds.takes("water/plunge"), now, 0.9, 180)
 	elseif wet then
 		wader.moved += Vector3.new(way.X, 0, way.Z).Magnitude
 		if wader.moved > STRIDE then
@@ -60,7 +60,7 @@ function Water.blast(place: Vector3): boolean
 		return false
 	end
 	Pool.play("plume", surface(place), 1)
-	Sfx.at(Sounds.takes("impacts/water"), place, 2, 400)
+	Sfx.at(Sounds.takes("water/blast"), place, 1.6, 600)
 	return true
 end
 

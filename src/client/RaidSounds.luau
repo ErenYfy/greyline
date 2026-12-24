@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local RaidSounds = {}
 
@@ -22,7 +23,18 @@ function RaidSounds.start()
 	end)
 
 	local leaving = false
+	local asked: string? = nil -- what the way out they stand at wants
+	local at: string? = nil
 	Net.event("RaidExit").OnClientEvent:Connect(function(exit: any)
+		local wants = exit and exit.status
+		local id = exit and exit.id
+		if id ~= nil and id == at and wants ~= asked then
+			local done = WorldSounds.exit(asked)
+			if done then
+				MenuSounds.play(done, 0.7)
+			end
+		end
+		at, asked = id, wants
 		local now = exit ~= nil and exit.leaveAt ~= nil
 		if now and not leaving then
 			MenuSounds.play("menu/notice", 0.6)
