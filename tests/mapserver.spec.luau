@@ -40,7 +40,12 @@ local function start(): (any, any)
 	while #world.tasks == 0 and not done do
 		task.wait()
 	end
-	world.pass(3)
+	-- A slow computer needs more pauses for the same map.
+	local passes = 0
+	while not done and passes < 200 do
+		world.pass(1)
+		passes += 1
+	end
 	assert(done, "still starting")
 	return world, written
 end

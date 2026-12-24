@@ -19,10 +19,17 @@ type Door = { model: Model, leaf: BasePart, hinge: CFrame, middle: CFrame, swing
 local Doors = {}
 
 local ASIDE = 60 -- degrees: opened less than this, a door is still in the way
+local CELL = 16 -- studs: the squares doors are looked up by
 local PUSH = 5 -- studs at which an enemy opens a door it walks towards
 
 local doors: { [Instance]: Door } = {}
+-- By square of the map: the doors within reach of anyone in it.
+local near: { [number]: { Door } } = {}
 local limit = RateLimiter.new(4, 6)
+
+local function square(x: number, z: number): number
+	return math.floor(x / CELL) * 4096 + math.floor(z / CELL)
+end
 
 local function turnTo(door: Door, turn: number)
 	door.leaf.CFrame = Layout.at(door.hinge, turn) * door.middle
@@ -101,6 +108,15 @@ local function build(point: BasePart, folder: Instance)
 	model:AddTag("Door")
 	model.Parent = folder
 	doors[model] = door
+	-- The leaf swings around its hinge, so it is never further off than this.
+	local at, reach = door.hinge.Position, PUSH + door.middle.Position.Magnitude
+	for x = math.floor((at.X - reach) / CELL), math.floor((at.X + reach) / CELL) do
+		for z = math.floor((at.Z - reach) / CELL), math.floor((at.Z + reach) / CELL) do
+			local key = square(x * CELL, z * CELL)
+			near[key] = near[key] or {}
+			table.insert(near[key], door)
+		end
+	end
 end
 
 local function open(door: Door, from: Vector3)
@@ -144,7 +160,7 @@ end
 
 -- An enemy walks this way: opens what isn't locked.
 function Doors.push(position: Vector3, way: Vector3)
-	for _, door in doors do
+	for _, door in near[square(position.X, position.Z)] or {} do
 		local offset = door.leaf.CFrame.Position - position
 		if
 			offset.Magnitude < PUSH

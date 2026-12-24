@@ -18,6 +18,7 @@ export type Walker = {
 	checkFrom: Vector3,
 	tries: number,
 	sentAt: number,
+	doorsAt: number,
 }
 
 local Walker = {}
@@ -27,6 +28,7 @@ local REACHED = 2.2
 local EXACT = 1.3 -- on stairs, where cutting a corner ends at the wall between the flights
 local CHECK = 1.2 -- seconds
 local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
+local DOORS = 0.15 -- seconds between looks for a door in the way
 local AT_ONCE = 4 -- paths worked out at the same time
 
 local busy = 0
@@ -45,6 +47,7 @@ function Walker.new(humanoid: Humanoid, root: BasePart): Walker
 		checkFrom = root.Position,
 		tries = 0,
 		sentAt = 0,
+		doorsAt = 0,
 	}
 end
 
@@ -127,7 +130,10 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 	if point == nil then
 		return -- there
 	end
-	Doors.push(w.root.Position, point.Position - w.root.Position)
+	if now >= w.doorsAt then
+		w.doorsAt = now + DOORS
+		Doors.push(w.root.Position, point.Position - w.root.Position)
+	end
 	local after = w.points[w.index + 1]
 	local stairs = after ~= nil and math.abs(after.Position.Y - point.Position.Y) > 0.8
 	if flat(w.root.Position, point.Position) <= (if stairs then EXACT else REACHED) then

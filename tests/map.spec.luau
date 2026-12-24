@@ -266,6 +266,15 @@ return {
 		end)
 	end,
 
+	["the ground is the same asked in one go or in two"] = function()
+		for x = -1100, 1100, 110 do
+			for z = -1100, 1100, 110 do
+				local height, surface = Ground.at(x, z)
+				assert(height == Ground.height(x, z) and surface == Ground.surface(x, z))
+			end
+		end
+	end,
+
 	["the map has its 8 spawns and 7 extracts, all on dry land"] = function()
 		local count: { [string]: number } = {}
 		for _, mark in Map.edges().marks do
