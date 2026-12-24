@@ -44,6 +44,7 @@ local Surfaces: { [string]: Surface } = {
 	rubber = { base = "Rubber", tile = 6 },
 	rust = { base = "CorrodedMetal", tile = 8 },
 	signs = { base = "SmoothPlastic", tile = 1, picture = true },
+	screed = { base = "Concrete", tile = 24 },
 	slabs = { base = "Pavement", tile = 12 },
 	soil = { base = "Ground", tile = 14, terrain = "Ground" },
 	steel = { base = "Metal", tile = 6, metal = true },

@@ -39,6 +39,7 @@ local function processHall(new: (Shell.Options) -> Shell.Shell)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})
@@ -425,6 +426,7 @@ local function foreman(new: (Shell.Options) -> Shell.Shell)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 	})
 	b:outer(1, "north", holes(door(20), door(100), windows(40, 178, 7, 9)))
@@ -669,6 +671,7 @@ local function boilers(new: (Shell.Options) -> Shell.Shell)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})

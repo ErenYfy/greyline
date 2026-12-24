@@ -132,6 +132,33 @@ def concrete():
     return h, c, 0.86 - 0.1 * big
 
 
+@surface("screed", 1.5)
+def screed():
+    """Worn floor of a works hall: matt, sawn joints, trowel marks, stains and hairline cracks."""
+    joint, pick = bricks(2, 2, 0.0045, 301, offset=0, soft=0.0012)
+    fine, grit = noise(302, 330), noise(303, 120)
+    patch, stain = cloud(304, 3), cloud(305, 6)
+    # Trowel marks: short arcs that follow each other round scattered middles.
+    d, d2, k = cells(306, 150)
+    arcs = np.sin(d * 34 + rng(307).random(500)[k] * 6.3) * smooth(1.1 - d, 0, 0.7)
+    # Cracks run where two wide cells meet, but only in places.
+    a, b, _ = cells(308, 12)
+    wander = [np.arange(N)[:, None] + noise(309, 14) * 7 + noise(313, 60) * 1.6, np.arange(N)[None] + noise(314, 14) * 7 + noise(315, 60) * 1.6]
+    split = ndimage.map_coordinates(b - a, np.broadcast_arrays(*wander), order=1, mode="grid-wrap")
+    crack = (1 - smooth(split, 0.004, 0.014)) * smooth(cloud(310, 4), 0.46, 0.6) * joint
+    # Grains of the gravel worn free.
+    g, _, n = cells(311, 9000)
+    grain = np.where(rng(312).random(9400)[n] > 0.72, 1 - smooth(g, 0.12, 0.3), 0) * smooth(patch, 0.45, 0.7)
+    c = mix(colour((150, 147, 140)), colour((186, 183, 174)), patch)
+    c = c * (1 + fine * 0.03 + grit * 0.022 + arcs * 0.022)[..., None]
+    c = c * (0.93 + 0.1 * pick[..., :1])
+    c = mix(c, colour((112, 106, 96)), smooth(stain + fine * 0.02, 0.45, 0.95) * 0.35)
+    c = mix(c, colour((206, 200, 188)), grain * 0.35)
+    c = mix(c, colour((74, 71, 66)), np.clip((1 - joint) * 0.8 + crack * 0.75, 0, 1))
+    h = fine * 0.05 + grit * 0.04 + arcs * 0.03 + grain * 0.1 + joint * 0.9 - crack * 0.6
+    return h, c, 0.93 - 0.05 * patch
+
+
 @surface("slabs", 2.5)
 def slabs():
     """Cast concrete paving, 4 slabs across the tile."""

@@ -555,6 +555,8 @@ def shoot(name):
     cam.clip_end, cam.clip_start = 4000, 0.05
     scene.camera = ob
     scene.view_settings.exposure = light[0] if light else 0.5
+    # Rooms get their light from small lamps: with few samples the denoiser smears their floors.
+    scene.cycles.samples = SAMPLES * 3 if light else SAMPLES
     for node in _haze:
         node.inputs["From Min"].default_value = 420 if name.startswith("above") else 60
         node.inputs["From Max"].default_value = 2100 if name.startswith("above") else 960
@@ -586,6 +588,7 @@ if __name__ == "__main__":
     c.use_fast_gi, c.fast_gi_method = True, "ADD"
     scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05, 12
     c.sample_clamp_indirect = 4
+    c.sample_clamp_direct = 12
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     r.use_persistent_data = True
