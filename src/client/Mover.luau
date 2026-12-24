@@ -7,6 +7,7 @@ local Input = require("./Input")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
+local Stamina = require(ReplicatedStorage.Shared.Stamina)
 
 local Mover = {}
 
@@ -14,6 +15,8 @@ local player = Players.LocalPlayer
 local stance: Movement.Stance = "stand"
 local eye = Spring.new(Movement.STAND_EYE, 13, 1)
 local sprinting = false
+local stamina = Stamina.new()
+local jumped = false
 
 Mover.velocity = Vector3.zero
 Mover.grounded = true
@@ -39,6 +42,14 @@ function Mover.sprinting(): boolean
 	return sprinting
 end
 
+function Mover.stamina(): Stamina.Stamina
+	return stamina
+end
+
+local function number(character: Instance, name: string, without: number): number
+	return (character:GetAttribute(name) :: number?) or without
+end
+
 -- Runs before the camera each frame. `aim` is how far the sights are up, `busy`
 -- is true while the hands can't sprint (reloading, shooting).
 function Mover.step(dt: number, aim: number, busy: boolean)
@@ -60,7 +71,21 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 		setStance("stand")
 	end
 	local hurt = Movement.hurt(body.Parent :: Instance)
-	sprinting = wants and hurt.sprint and Movement.canSprint(stance, forward, Input.held("aim"), busy)
+	sprinting = wants
+		and hurt.sprint
+		and Stamina.canSprint(stamina)
+		and Movement.canSprint(stance, forward, Input.held("aim"), busy)
+	local character = body.Parent :: Instance
+	Stamina.step(stamina, dt, {
+		sprinting = sprinting,
+		jumped = jumped,
+		aiming = aim > 0.5,
+		load = number(character, "LoadShare", 0),
+		legs = number(character, "SkillLegs", 1),
+		slow = character:GetAttribute("HurtSlow") == true,
+	})
+	jumped = false
+	body.JumpPower = if Stamina.canJump(stamina) then Movement.JUMP else 0
 	body.WalkSpeed = Movement.speed(stance, sprinting, aim) * hurt.speed
 	eye.target = if stance == "crouch" then Movement.CROUCH_EYE else Movement.STAND_EYE
 	body.CameraOffset = Vector3.new(0, eye:step(dt), 0)
@@ -72,9 +97,13 @@ function Mover.start()
 	end)
 	local function added(character: Model)
 		stance = "stand"
+		stamina = Stamina.new()
 		local body = character:WaitForChild("Humanoid") :: Humanoid
 		body.UseJumpPower = true
 		body.JumpPower = Movement.JUMP
+		body.Jumping:Connect(function(active)
+			jumped = jumped or active
+		end)
 	end
 	player.CharacterAdded:Connect(added)
 	if player.Character then

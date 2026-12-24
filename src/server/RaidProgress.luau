@@ -1,0 +1,154 @@
+--!strict
+-- What a raid does for experience and quests: kills, getting out, and leaving
+-- things where a quest wants them. Counted at once, so dying doesn't undo it.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Hands = require("./Hands")
+local Health = require("./Health")
+local InventoryServer = require("./InventoryServer")
+local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Progress = require("./Progress")
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local RaidFlow = require("./RaidFlow")
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
+local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+
+local RaidProgress = {}
+
+local TICK = 0.25
+local STILL = 2.5 -- studs you may move while hiding something
+
+local limit = RateLimiter.new(2, 4)
+local hiding: { [Player]: number } = {} -- another number stops the old one
+local jobs = 0
+
+local function middle(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
+local function near(id: string, position: Vector3): boolean
+	for _, part in CollectionService:GetTagged("QuestSpot") do
+		if
+			part:IsA("BasePart")
+			and part:GetAttribute("Id") == id
+			and (part.Position - position).Magnitude <= Spots.REACH
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- The first task here whose item this player carries.
+local function possible(player: Player, spot: string): Quests.Step?
+	local progress, person = Progress.of(player), InventoryServer.person(player)
+	if progress and person then
+		for _, step in Quests.placing(progress, spot) do
+			local task = step.quest.tasks[step.task]
+			if task.kind == "place" and Quests.has(person, task.item) > 0 then
+				return step
+			end
+		end
+	end
+	return nil
+end
+
+local function stop(player: Player)
+	if hiding[player] then
+		hiding[player] = nil
+		Hands.free(player, "quest")
+		Net.event("QuestPlace"):FireClient(player, nil)
+	end
+end
+
+local function finish(player: Player, spot: string)
+	local step = possible(player, spot)
+	local progress, person = Progress.of(player), InventoryServer.person(player)
+	if step and progress and person and Quests.place(progress, step, person) then
+		InventoryServer.touched(player)
+		Progress.send(player)
+		step.count = 1
+		Progress.tellSteps(player, { step })
+	end
+end
+
+local function onPlace(player: Player, spot: unknown)
+	if not limit:allow(player, os.clock()) then
+		return
+	elseif spot == nil then
+		stop(player)
+		return
+	end
+	local body = middle(player)
+	if body == nil or hiding[player] or not Validate.string(spot, 40) then
+		return
+	end
+	local id, from = spot :: string, body.Position
+	if not near(id, from) or possible(player, id) == nil or not Hands.take(player, "quest", "hide") then
+		return
+	end
+	jobs += 1
+	local job = jobs
+	hiding[player] = job
+	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + Spots.TIME)
+	task.spawn(function()
+		local waited = 0
+		while waited < Spots.TIME do
+			waited += task.wait(TICK) or TICK
+			if hiding[player] ~= job then
+				return
+			end
+			local now = middle(player)
+			if now == nil or (now.Position - from).Magnitude > STILL then
+				stop(player)
+				return
+			end
+		end
+		finish(player, id)
+		stop(player)
+	end)
+end
+
+local function onDeath(character: Model, death: Health.Death)
+	local killer = death.by and Players:GetPlayerFromCharacter(death.by)
+	if death.player then
+		stop(death.player)
+	end
+	-- Shooting your own squad earns nothing.
+	if killer == nil or killer == death.player then
+		return
+	elseif death.player and RaidFlow.sameSquad(killer, death.player) then
+		return
+	end
+	local kind = character:GetAttribute("Enemy")
+	local who = if death.player then "player" elseif type(kind) == "string" then kind else "drifter"
+	local head = death.zone == "head"
+	Progress.addXp(killer, Levels.kill(who, head))
+	Progress.count(killer, { kind = "kill", who = who, head = head, with = death.cause })
+end
+
+local function onOut(player: Player, result: RaidFlow.Result)
+	stop(player)
+	if result.outcome == "extracted" and result.exitId then
+		Progress.addXp(player, Levels.out(result.time, result.found))
+		Progress.count(player, { kind = "extract", exit = result.exitId })
+	end
+end
+
+function RaidProgress.start()
+	Health.onDeath(onDeath)
+	RaidFlow.onOut(onOut)
+	Net.event("QuestPlace").OnServerEvent:Connect(onPlace)
+	Players.PlayerRemoving:Connect(function(player)
+		hiding[player] = nil
+		limit:forget(player)
+	end)
+end
+
+return RaidProgress
