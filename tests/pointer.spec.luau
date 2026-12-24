@@ -108,6 +108,7 @@ local function client(width: number, height: number): any
 			end,
 		},
 		MenuSounds = { play = nothing },
+		ProgressClient = { get = nothing },
 		InventoryClient = {
 			person = function()
 				return person

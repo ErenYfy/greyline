@@ -52,6 +52,20 @@ return {
 		Body.hurt(body, "thorax", Armor.resolve(FMJ, "thorax", "front", {}, never).wound, never)
 		assert(not body.dead and body.parts.thorax.hp == Body.MAX.thorax - 42)
 	end,
+	["a heavy wound that was just closed opens again when you run, but not after a while"] = function()
+		local body = Body.new()
+		body.parts.leftLeg.heavy = true
+		Body.close(body, "leftLeg")
+		assert(not body.parts.leftLeg.heavy and Body.strain(body, 1, never) == nil)
+		assert(Body.strain(body, 1, always) == "leftLeg" and body.parts.leftLeg.light)
+		assert(Body.strain(body, 1, always) == nil, "only once")
+		body.parts.leftLeg.light = false
+		Body.close(body, "leftLeg")
+		for _ = 1, 400 do
+			Body.tick(body, 1, false)
+		end
+		assert(Body.strain(body, 1, always) == nil, "healed")
+	end,
 	["damage a lost arm can't take reaches the rest"] = function()
 		local body = Body.new()
 		local before = Body.total(body)

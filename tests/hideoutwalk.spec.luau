@@ -201,11 +201,16 @@ return {
 		end) > 0)
 		local running = 0
 		for _, thing in world.workspace:GetDescendants() do
-			if thing:HasTag("Hum") then
-				running += if thing:GetAttribute("On") then 1 else 0
+			if thing:HasTag("Hum") and thing:GetAttribute("On") then
+				local sound = thing:GetAttribute("Sound")
+				assert(
+					sound == "heater" or sound == "fire" or sound == "still" or sound == "clock",
+					`{sound} runs without power`
+				)
+				running += 1
 			end
 		end
-		assert(running == 1, `{running} machines run, not only the stove`)
+		assert(running > 0, "the stove went out")
 		world.place.hide()
 		assert(world.lighting.Brightness == 2 and world.lighting.ClockTime == 14)
 		assert(world.lighting.Ambient == roblox.Color3.new(1, 0, 0))

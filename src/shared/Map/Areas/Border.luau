@@ -124,6 +124,9 @@ local function weir(s: Sketch.Sketch)
 			{ solid = false }
 		)
 	end
+	for _, z in { 703, 751 } do
+		s:mark("Hum", x + 6, -3, z, { Sound = "weir" })
+	end
 	local y = Shell.yard(s, "Canal weir")
 	y.put("weir_board", x + 11, 672, 30)
 	y.put("garden_shed", x + 20, 662, -20)

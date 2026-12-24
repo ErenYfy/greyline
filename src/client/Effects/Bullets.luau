@@ -34,6 +34,7 @@ local Bullets = {}
 
 local METRE = 3.57
 local HITS = 3 -- a shotgun's pellets land together, more than this only gets loud
+local PASSING = 0.05 -- seconds between two that are heard going by, or a shotgun is a hiss
 local MARKS_FAR = 260 -- studs, beyond it nobody sees a hole
 
 type Trail = { beam: Beam, tail: Attachment, head: Attachment }
@@ -43,6 +44,7 @@ type Flight = {
 	shot: Shot,
 	trail: Trail?,
 	nearest: number,
+	passed: boolean, -- it went by the player's head already
 	through: number, -- things it went through so far
 }
 
@@ -71,6 +73,7 @@ local AWAY = Vector3.new(0, -4000, 0)
 local flights: { Flight } = {}
 local spare: { Trail } = {}
 local hits, hitsSince = 0, 0
+local heardPass = 0
 
 local function takeTrail(kind: "tracer" | "faint"): Trail
 	local trail = table.remove(spare)
@@ -100,14 +103,27 @@ local function giveTrail(trail: Trail)
 	table.insert(spare, trail)
 end
 
-local function impactSound(position: Vector3, material: Enum.Material)
+local function impactSound(position: Vector3, sound: string)
 	local now = os.clock()
 	if now - hitsSince > 0.05 then
 		hits, hitsSince = 0, now
 	end
 	hits += 1
 	if hits <= HITS then
-		Sfx.at(Sounds.takes(WorldSounds.impact(material.Name)), position, 0.55, 220)
+		Sfx.at(Sounds.takes(sound), position, 0.55, 220)
+	end
+end
+
+-- A bullet went by: a snap when it is faster than sound, else only its rush.
+local function passSound(from: Vector3, path: Vector3, eye: Vector3, away: number, speed: number)
+	local now = os.clock()
+	if now - heardPass < PASSING then
+		return
+	end
+	local sound, volume = WorldSounds.pass(speed / METRE, away)
+	if sound then
+		heardPass = now
+		Sfx.at(Sounds.takes(sound), Strain.closest(from, path, eye), volume, WorldSounds.PASSES)
 	end
 end
 
@@ -122,27 +138,29 @@ local function someone(instance: Instance): boolean
 	return false
 end
 
--- Puff, hole and sound where something fast hit. `size` 1 is a rifle bullet.
-function Bullets.impact(hit: RaycastResult, direction: Vector3, size: number, hole: boolean)
+-- Puff, hole and sound where something fast hit. `size` 1 is a rifle bullet;
+-- `out` is where it comes out on the other side.
+function Bullets.impact(hit: RaycastResult, direction: Vector3, size: number, hole: boolean, out: boolean?)
 	if someone(hit.Instance) then
 		return -- the server says what it did to them, see Blood
 	end
-	impactSound(hit.Position, hit.Material)
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	impactSound(hit.Position, WorldSounds.impact(hit.Material.Name, model and model.Name, out))
 	if Pool.lost(hit.Position) then
 		return
 	end
 	local impact = Impacts.of(hit.Material.Name)
 	-- Dust comes back out of the hole, a little towards where the bullet came from.
-	local out = (hit.Normal * 1.6 - direction.Unit).Unit
+	local back = (hit.Normal * 1.6 - direction.Unit).Unit
 	if hit.Material == Enum.Material.Water then
-		out = Vector3.yAxis
+		back = Vector3.yAxis
 	end
 	local tint: Color3? = nil
 	if hit.Instance:IsA("BasePart") and not hit.Instance:IsA("Terrain") then
 		tint = hit.Instance.Color
 	end
 	local from = hit.Position + hit.Normal * 0.05
-	Pool.play(impact.recipe, CFrame.lookAt(from, from + out, Vector3.new(0.1, 1, 0.1)), size, tint)
+	Pool.play(impact.recipe, CFrame.lookAt(from, from + back, Vector3.new(0.1, 1, 0.1)), size, tint)
 	local camera = workspace.CurrentCamera
 	if hole and impact.mark and (camera.CFrame.Position - hit.Position).Magnitude < MARKS_FAR then
 		Marks.add(impact.mark, hit, impact.size * size * (0.85 + 0.3 * math.random()))
@@ -153,6 +171,7 @@ function Bullets.fire(origin: Vector3, direction: Vector3, shot: Shot)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = shot.ignore
+	local eye = workspace.CurrentCamera.CFrame.Position
 	for i = 1, shot.pellets or 1 do
 		local way = direction
 		if shot.scatter and shot.scatter > 0 then
@@ -168,6 +187,7 @@ function Bullets.fire(origin: Vector3, direction: Vector3, shot: Shot)
 			shot = shot,
 			trail = if shot.trail and i <= 3 and Speed.now().puffs > 0.5 then takeTrail(shot.trail) else nil,
 			nearest = math.huge,
+			passed = way:Dot(eye - origin) <= 0, -- fired away from them
 			through = 0,
 		})
 	end
@@ -197,13 +217,19 @@ local function fly(flight: Flight, dt: number, eye: Vector3): boolean
 		local from, move = Projectile.step(bullet, step)
 		local hit = workspace:Raycast(from, move, flight.params)
 		local power = Impacts.scale(shot.caliber, bullet.velocity.Magnitude / METRE, shot.pellets or 1)
-		if not shot.mine then
+		if not shot.mine and not flight.passed then
 			local path = if hit then hit.Position - from else move
 			flight.nearest = math.min(flight.nearest, Strain.miss(from, path, eye))
 			-- It's past, or it landed: this was as close as it came.
-			if flight.nearest < Strain.CLOSE and (hit or move:Dot(eye - bullet.position) < 0) then
-				Nerves.pass(flight.nearest, power)
-				flight.nearest = -math.huge -- only once
+			local past = hit == nil and move:Dot(eye - bullet.position) < 0
+			if past then
+				passSound(from, path, eye, flight.nearest, bullet.velocity.Magnitude)
+			end
+			if hit or past then
+				if flight.nearest < Strain.CLOSE then
+					Nerves.pass(flight.nearest, power)
+				end
+				flight.passed, flight.nearest = past, math.huge
 			end
 		end
 		if hit then
@@ -219,11 +245,16 @@ local function fly(flight: Flight, dt: number, eye: Vector3): boolean
 				)
 				else nil
 			if way == nil then
+				if
+					WorldSounds.glances(hit.Material.Name, math.abs(move.Unit:Dot(hit.Normal)), math.random())
+				then
+					Sfx.at(Sounds.takes("impacts/ricochet"), hit.Position, 0.5, 260)
+				end
 				return false
 			end
 			-- Out on the other side, with splinters and a hole of its own.
 			flight.through += 1
-			Bullets.impact(way.out, -move, power * 0.8, true)
+			Bullets.impact(way.out, -move, power * 0.8, true, true)
 			Projectile.leave(bullet, way.out.Position + move.Unit * 0.02, way.share)
 		end
 	end

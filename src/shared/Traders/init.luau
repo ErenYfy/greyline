@@ -55,6 +55,10 @@ function Traders.kind(def: Types.Def): string
 		return "quest"
 	elseif def.goods then
 		return def.goods
+	elseif def.keeps then
+		return "case"
+	elseif def.pack then
+		return "box"
 	elseif def.key then
 		return "key"
 	elseif def.grenade then
@@ -227,6 +231,9 @@ function Traders.value(item: Item): number
 		return 0
 	end
 	local total = def.price * (item.count or 1) * (WORN_OUT + (1 - WORN_OUT) * Traders.condition(item))
+	if item.tag then
+		total *= 0.5 + item.tag.level / 20
+	end
 	local rounds = item.rounds or {}
 	for i = 1, #rounds - Inventory.freeRounds(item) do
 		local round = Items.get(rounds[i])

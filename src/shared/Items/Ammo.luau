@@ -16,6 +16,30 @@ type Round = {
 }
 type Caliber = { weight: number, stack: number, rounds: { Round } }
 
+-- Closed boxes of the plain round, as many as the label says.
+local BOXES: { [string]: { id: string, count: number } } = {
+	["9x18"] = { id = "ammobox_9x18", count = 50 },
+	["9x19"] = { id = "ammobox_9mm", count = 50 },
+	["9x21"] = { id = "ammobox_9x21", count = 30 },
+	["45"] = { id = "ammobox_45", count = 50 },
+	["46"] = { id = "ammobox_46", count = 40 },
+	["57"] = { id = "ammobox_57", count = 50 },
+	["357"] = { id = "ammobox_357", count = 50 },
+	["50ae"] = { id = "ammobox_50ae", count = 20 },
+	["545"] = { id = "ammobox_545", count = 30 },
+	["556"] = { id = "ammobox_556", count = 20 },
+	["300"] = { id = "ammobox_300", count = 20 },
+	["762x39"] = { id = "ammobox_762x39", count = 20 },
+	["65"] = { id = "ammobox_65", count = 20 },
+	["762x51"] = { id = "ammobox_308", count = 20 },
+	["762x54"] = { id = "ammobox_762x54", count = 20 },
+	["9x39"] = { id = "ammobox_9x39", count = 20 },
+	["300wm"] = { id = "ammobox_300wm", count = 20 },
+	["338"] = { id = "ammobox_338", count = 10 },
+	["12"] = { id = "ammobox_12", count = 25 },
+	["50"] = { id = "ammobox_50", count = 10 },
+}
+
 -- weight is kg for one whole round.
 local calibers: { [string]: Caliber } = {
 	["9x18"] = {
@@ -267,6 +291,21 @@ for _, name in names do
 				pellets = round.pellets,
 				scatter = round.scatter,
 			},
+		})
+	end
+	local box = BOXES[name]
+	if box then
+		local plain = caliber.rounds[1]
+		table.insert(list, {
+			id = box.id,
+			name = `Box of {box.count} {plain.short}`,
+			short = plain.short,
+			size = { w = 1, h = 1 },
+			weight = caliber.weight * box.count + 0.05,
+			price = price(plain) * box.count,
+			stack = 1,
+			slots = {},
+			pack = { id = plain.id, count = box.count },
 		})
 	end
 end

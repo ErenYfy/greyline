@@ -384,7 +384,7 @@ function Server.new(together: Shared?): any
 	local load: (string) -> any
 	local space = instances.new("Workspace")
 	local floor = instances.new("Part")
-	floor.CFrame, floor.Size = roblox.CFrame.new(0, -1, 0), roblox.Vector3.new(2000, 2, 2000)
+	floor.CFrame, floor.Size = roblox.CFrame.new(0, -1, 0), roblox.Vector3.new(4000, 2, 4000)
 	space.Raycast = function(_, from: any, move: any, params: any)
 		if world.wall then
 			local hit = world.wall(from, move, params)
