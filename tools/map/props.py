@@ -1245,8 +1245,9 @@ if __name__ == "__main__":
         print(f"{id:22}{p.triangles():7} tris  {len(p.parts):2} parts  {np.round(hi - lo, 1)}")
 
 
-import props_rail  # noqa: E402,F401  the rail yard's and the factory's props, which use the ones above
 import props_town  # noqa: E402,F401  (adds its own)
+import props_rail  # noqa: E402,F401  the rail yard, which uses the props above
+import props_factory  # noqa: E402,F401  the chemical works
 import props_water  # noqa: E402,F401  the docks and the canal
 import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)
 import props_loose  # noqa: E402,F401  small things that can be kicked about

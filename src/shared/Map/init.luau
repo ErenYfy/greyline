@@ -40,7 +40,7 @@ end
 
 Map.areas = {} :: { Area }
 for _, area in
-	{ GasStation, Town, Apartments, RailYard, Docks, Canal, Sawmill, RadioHill, Checkpoint } :: { Area }
+	{ GasStation, Town, Apartments, RailYard, Factory, Docks, Canal, Sawmill, RadioHill, Checkpoint } :: { Area }
 do
 	table.insert(Map.areas, lived(area))
 end
@@ -49,7 +49,6 @@ end
 -- still missing (Wanted.luau). The server doesn't build these. When an area is
 -- finished it moves up to `areas`.
 Map.planned = {
-	Factory,
 	EastBridge,
 } :: { Area }
 
