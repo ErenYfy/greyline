@@ -14,11 +14,18 @@ local Surfaces = harness.shared("Map/Surfaces")
 local folder, name = process.args[1], process.args[2]
 local level: { [string]: number } = {}
 local off, open = false, false
-local SETS: { [string]: { [string]: number } } = {
-	start = { stash = 1 },
-	half = { stash = 2, generator = 2, workbench = 2, medical = 1, water = 1, server = 1 },
-	full = { stash = 4, generator = 3, workbench = 3, medical = 3, water = 3, server = 3 },
-}
+local SETS: { [string]: { [string]: number } } = { start = { stash = 1 }, half = {}, full = {} }
+for _, spot in Place.spots do -- all of them half way, but for what lies behind the wall
+	local most = #Place.levels[spot.id]
+	SETS.full[spot.id] = most
+	SETS.half[spot.id] = if spot.behind
+			or spot.id == "solar"
+			or spot.id == "still"
+		then 0
+		elseif spot.id == "wall" then 3
+		elseif spot.id == "medical" or spot.id == "server" or spot.id == "washroom" then 1
+		else math.ceil(most / 2)
+end
 for i = 3, #process.args do
 	local word = process.args[i]
 	local id, number = string.match(word, "^(%w+)=(%d)$")
@@ -46,7 +53,7 @@ local function add(part: any)
 end
 add(Place.shell(Place.stage(level)))
 for _, spot in Place.spots do
-	add(Place.room(spot.id, level[spot.id] or 0))
+	add(Place.room(spot.id, level[spot.id] or 0, { true, false, true }))
 end
 fs.writeFile(
 	`{folder}/{name}.json`,

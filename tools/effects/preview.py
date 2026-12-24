@@ -427,14 +427,11 @@ def blood():
     uv = world.project(floor.v, floor.f, world.SURFACES["planks"]["tile"])
     low = spot(65, 0.6, 64.4)
     show("floor", world.mesh("floor", [(world.material("planks"), (150, 134, 116), floor.v, floor.f, floor.n, uv)]), Matrix.Translation(low))
-    front = Vector((0, -1, 0))
     wall = Vector((at.x, at.y - 0.3, at.z))
-    mark("blood_splash", wall + Vector((-0.6, 0, 1.2)), front, 1.7, air.r)
     top = low + Vector((0, 0, 0.2))
-    for x, y, size in ((-1.3, 0.9, 1), (0.1, -0.4, 0.8), (-0.7, 1.9, 1.1)):
+    for x, y, size in ((-1.3, 0.9, 0.6), (1.9, -0.4, 0.6)):
         mark("blood_drops", top + Vector((x, y, 0)), Y, size, air.r)
-    mark("blood_pool", top + Vector((2.2, -0.3, 0)), Y, 2.8, air.r)
-    air.play("blood", wall + Vector((0.9, -1.6, 0.6)), Vector((0, 1, 0.05)), 0.06, 1.1)
+    air.play("blood", wall + Vector((0.9, -1.6, 0.6)), Vector((0, 1, 0.05)), 0.06, 0.7)
     air.draw()
 
 

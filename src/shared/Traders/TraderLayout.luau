@@ -36,6 +36,7 @@ export type View = {
 	shelfScroll: number,
 	stashScroll: number,
 	notice: string?,
+	repairs: Traders.Share?,
 }
 
 export type Areas = {
@@ -575,7 +576,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			)
 			at += px(46)
 		end
-		local repair = if trader.repairs then (Deals.repairs(trader, chosen)) else nil
+		local repair = if trader.repairs then (Deals.repairs(trader, chosen, view.repairs)) else nil
 		if repair then
 			local enough = Deals.has(view.stash, "marks") >= repair
 			Sheet.button(
