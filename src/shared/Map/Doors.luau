@@ -13,7 +13,13 @@ Doors.REACH = 8 -- studs from someone's middle to the middle of the leaf
 Doors.WIDE = 94 -- degrees a door swings open
 Doors.TIME = 0.55 -- seconds that takes
 
-local MATERIALS: { [string]: Material } = { glass_door = "glass", inner_door = "wood", steel_door = "metal" }
+local MATERIALS: { [string]: Material } = {
+	front_door = "wood",
+	glass_door = "glass",
+	house_door = "wood",
+	inner_door = "wood",
+	steel_door = "metal",
+}
 
 function Doors.material(prop: string): Material
 	return MATERIALS[prop] or "metal"

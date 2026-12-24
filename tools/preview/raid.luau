@@ -77,7 +77,7 @@ hud("hud-quests", {
 		{ text = "Medrow field trauma kit: leave it behind the gas station counter", count = "0/1" },
 	},
 	news = { "Clean Work  ·  Kill 5 enemies with headshots  ·  2/5", "Level 7" },
-	spot = { item = "medkit_field", has = true, doneAt = 2 },
+	spot = { item = "medkit_field", photo = false, has = true, doneAt = 2, takes = 5 },
 })
 hud("hud-pay", { has = true, exit = { id = "south_checkpoint", status = "pay" } })
 hud("hud-locked", { exit = { id = "freight_gate", status = "key" } })

@@ -42,7 +42,7 @@ type Page = {
 	grab: (() -> ())?, -- a click on nothing
 }
 
--- A button with the action "back" is taken care of here.
+-- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
@@ -83,6 +83,21 @@ local function leave()
 	end
 end
 
+local function go(to: string)
+	local next = PAGES[to]
+	local why = if next and next.open then next.open() else nil
+	if why then
+		notice, noticeUntil = why, os.clock() + NOTICE
+		return
+	end
+	leave()
+	if next then
+		page = to
+	elseif to == "stash" then
+		InventoryScreen.open()
+	end
+end
+
 function LobbyScreen.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Lobby"
@@ -116,21 +131,15 @@ function LobbyScreen.start()
 			end
 			return
 		elseif page then
-			if action.name == "back" or PAGES[page].click(action) == false then
+			if action.name == "go" then
+				go(action.arg)
+			elseif action.name == "back" or PAGES[page].click(action) == false then
 				leave()
 			end
-		elseif PAGES[action.name] then
-			local open = PAGES[action.name].open
-			local why = if open then open() else nil
-			if why then
-				notice, noticeUntil = why, os.clock() + NOTICE
-			else
-				page = action.name
-			end
+		elseif PAGES[action.name] or action.name == "stash" then
+			go(action.name)
 		elseif action.name == "late" then
 			late = action.arg
-		elseif action.name == "stash" then
-			InventoryScreen.open()
 		else
 			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end

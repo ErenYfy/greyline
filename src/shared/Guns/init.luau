@@ -1,6 +1,5 @@
 --!strict
--- Every gun in the game by id. A gun is in as soon as its figures are in
--- Figures, its points in Points and the game can load and fire its kind.
+-- Every gun in the game by id: its figures are in Figures, its points in Points.
 local Figures = require("@self/Figures")
 local GunData = require("./Gunsmith/Data/Guns")
 local Make = require("@self/Make")
@@ -16,12 +15,10 @@ local list: { Types.Gun } = {}
 local byId: { [string]: Types.Gun } = {}
 for id, figures in Figures do
 	local data = assert(GunData[id], `{id} has no gunsmith data`)
-	if Make.ready(figures, data.caliber) then
-		local rig = assert(Points[id], `{id} has no points`)
-		local gun = Make.gun(id, figures, data.caliber, data.class, rig)
-		table.insert(list, gun)
-		byId[id] = gun
-	end
+	local rig = assert(Points[id], `{id} has no points`)
+	local gun = Make.gun(id, figures, data.caliber, data.class, rig)
+	table.insert(list, gun)
+	byId[id] = gun
 end
 -- The same order everywhere, so one seed gives the same raid.
 table.sort(list, function(a: Types.Gun, b: Types.Gun)

@@ -13,7 +13,9 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local GunsmithScreen = {}
 
@@ -116,14 +118,14 @@ local function build(): Folder
 	wall.Anchored, wall.CanCollide, wall.CanQuery, wall.CanTouch = true, false, false, false
 	wall.Size = Vector3.new(120, 80, 1)
 	wall.Material = Enum.Material.SmoothPlastic
-	wall.Color = Color3.fromRGB(38, 42, 44)
+	wall.Color = Color3.fromRGB(Style.cell[1], Style.cell[2], Style.cell[3])
 	wall.CastShadow = false
 	wall.Parent = folder
 	-- One light over the camera's shoulder, a softer one from the other side.
 	for _, light in
 		{
-			{ name = "Key", bright = 3, colour = Color3.fromRGB(255, 246, 232) },
-			{ name = "Fill", bright = 1.4, colour = Color3.fromRGB(214, 230, 255) },
+			{ name = "Key", bright = 3, colour = Color3.fromRGB(255, 240, 216) },
+			{ name = "Fill", bright = 1.4, colour = Color3.fromRGB(255, 226, 186) },
 		}
 	do
 		local holder = Instance.new("Part")
@@ -256,6 +258,7 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 	)
 	if key ~= drawn then
 		drawn = key
+		local home = stash()
 		local out = GunsmithLayout.solve({
 			width = width,
 			height = height,
@@ -269,6 +272,7 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 			notice = says,
 			guns = #guns,
 			index = index,
+			money = home and Money.has(home),
 		})
 		sheet, most = out.sheet, out.most
 		show(gun, out.camera, out.field)

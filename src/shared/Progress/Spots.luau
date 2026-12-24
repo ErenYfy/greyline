@@ -25,6 +25,7 @@ local Spots = {}
 
 Spots.REACH = 7 -- studs from the body's middle
 Spots.TIME = 5 -- seconds to hide something
+Spots.PHOTO = 2 -- to take a picture
 
 Spots.list = list
 

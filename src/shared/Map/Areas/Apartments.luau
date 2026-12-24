@@ -1,7 +1,8 @@
 --!strict
 -- Four slab blocks of four floors round two courtyards. Every floor is one
 -- corridor with flats either side; some flats are open, some are bricked shut,
--- and holes knocked between flats make a second way along. Layout only.
+-- and holes knocked between flats make a second way along.
+local Dress = require("../Dress")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
 
@@ -14,27 +15,52 @@ local PANELS: { Sketch.Skin } = {
 	{ surface = "concrete", colour = { 198, 184, 170 }, thick = 0.6 },
 	{ surface = "concrete", colour = { 188, 188, 182 }, thick = 0.6 },
 }
+-- Each block has its own colour on the stair ends and in the corridors.
+local ACCENTS: { Sketch.Colour } = { { 96, 128, 118 }, { 104, 124, 150 }, { 164, 112, 82 }, { 158, 144, 92 } }
+local WALLPAPER: { Sketch.Colour } =
+	{ { 198, 182, 150 }, { 164, 182, 172 }, { 190, 158, 146 }, { 168, 176, 194 }, { 196, 194, 170 } }
 local FLAT = 38 -- how wide one flat is
 local STOREYS = { 12, 12, 12, 12 }
 
 -- What each open flat holds; they take turns.
 local FLATS = {
-	{ { "bed", 8, 9, 180, "clothes" }, { "wardrobe", 13.3, 2, 0, "clothes" }, { "sofa", 30, 4, 0 } },
+	{
+		{ "bed", 8, 9, 180, "clothes" },
+		{ "wardrobe", 13.3, 2, 0, "clothes" },
+		{ "sofa", 30, 4, 0 },
+		{ "rug", 29, 11, 0 },
+		{ "desk", 31, 20.6, 180 },
+		{ "office_chair", 31, 17, 20 },
+	},
 	{
 		{ "kitchen_range", 30, 2.4, 0, "kitchen" },
 		{ "canteen_table", 28, 13, 0 },
 		{ "bed", 8, 9, 180, "shelf" },
+		{ "carton_pile", 3, 20, 40 },
+		{ "drinks_fridge", 21, 2, 0 },
 	},
-	{ { "wall_shelf", 30, 1.6, 0, "shelf" }, { "sofa", 31, 14, 0 }, { "wardrobe", 5, 2, 0, "clothes" } },
+	{
+		{ "wall_shelf", 30, 1.6, 0, "shelf" },
+		{ "sofa", 31, 14, 0 },
+		{ "wardrobe", 5, 2, 0, "clothes" },
+		{ "rug", 30, 8, 0 },
+		{ "bed", 12, 9, 180 },
+		{ "spilled_goods", 24, 11, 70 },
+	},
 	{
 		{ "wood_crate", 6, 4, 10, "crate" },
 		{ "kitchen_range", 30, 2.4, 0, "kitchen" },
 		{ "bed", 13, 9, 180 },
+		{ "rug", 28, 13, 90 },
+		{ "sofa", 32, 20.4, 180 },
 	},
 	{
 		{ "desk", 30, 5, 0, "shelf" },
 		{ "bed", 8, 9, 180, "clothes" },
 		{ "filing_cabinet", 15, 2, 0, "shelf" },
+		{ "office_chair", 30, 9, 170 },
+		{ "sofa", 32, 20.4, 180 },
+		{ "carton_pile", 22, 3, 10 },
 	},
 }
 
@@ -59,6 +85,11 @@ local function block(new: (Shell.Options) -> Shell.Shell, index: number, plan: B
 		storeys = STOREYS,
 		base = 1.8,
 		skin = PANELS[index],
+		floor = "planks",
+		glass = "block",
+		front = "steel_door",
+		trim = { 172, 170, 164 },
+		lit = 0.22,
 	})
 	local a, c = deep / 2 - 5, deep / 2 + 5 -- corridor walls
 	-- Turns "along and across" into x and z.
@@ -74,6 +105,7 @@ local function block(new: (Shell.Options) -> Shell.Shell, index: number, plan: B
 	local wells = { 1, long - 25 } -- a stairwell at each end
 	local first = 25
 	local count = (long - 50) // FLAT
+	local papered: { any } = {}
 	for storey = 1, 4 do
 		for k, side in sides do
 			b:outer(
@@ -108,6 +140,13 @@ local function block(new: (Shell.Options) -> Shell.Shell, index: number, plan: B
 				if kind ~= "-" then
 					-- Bedroom and living room.
 					b:inner(storey, over, u + 18, near, far, { door(if k == 1 then far - 6 else near + 6) })
+					local p0, q0 = at(u + 0.4, near)
+					local p1, q1 = at(u + 17.6, far)
+					table.insert(papered, {
+						storey,
+						{ p0, q0, p1, q1 },
+						WALLPAPER[(i * 2 + storey + k * 3 + index) % #WALLPAPER + 1],
+					})
 					local set = FLATS[(i * 3 + storey * 2 + k + index) % #FLATS + 1]
 					for _, thing in set do
 						local id, du, dv = thing[1] :: string, thing[2] :: number, thing[3] :: number
@@ -158,6 +197,63 @@ local function block(new: (Shell.Options) -> Shell.Shell, index: number, plan: B
 		b:patrol(storey, x, z)
 		x, z = at(long - 13, deep / 2)
 		b:patrol(storey, x, z)
+	end
+	for _, room in papered do
+		b:paint(room[1], room[2], room[3], 10.9, "plaster")
+	end
+	local accent = ACCENTS[index]
+	for storey = 1, 4 do
+		local x0, z0 = at(1, a + 0.4)
+		local x1, z1 = at(long - 1, c - 0.4)
+		b:lay(storey, "floor", { 196, 190, 176 }, { x0, z0, x1, z1 })
+		b:paint(storey, { x0, z0, x1, z1 }, accent, 4.8)
+		-- Panel joints and balconies.
+		for k, side in sides do
+			for i = 1, count do
+				-- The living room's window is the flat's second one.
+				if storey > 1 and (i + k) % 3 ~= 0 then
+					b:hang(side, "balcony", first + (i - 1) * FLAT + 28.5, (storey - 1) * 12)
+				end
+			end
+		end
+	end
+	for k, side in sides do
+		for u = first, long - 25, FLAT / 2 do
+			b:band(side, "concrete", { 128, 126, 120 }, u - 0.12, u + 0.12, 0, 50.4, 0.03)
+		end
+		for _, u in wells do
+			-- The stair ends are painted, over a canopy above the door.
+			b:band(side, "plaster", accent, u + 3, u + 21, 10.4, 47.6, 0.06)
+			b:band(side, "concrete", { 184, 182, 176 }, u + 7, u + 17, 8.7, 9.3, 4.4)
+			b:hang(side, "wall_lamp", u + 7.6, 7.4, 0.1)
+			b:hang(side, "poster_notice", u + 17.4, 5.4, 0.04)
+		end
+		local letter = string.sub("abcd", index, index)
+		b:hang(side, `sign_block_{letter}`, if k == 1 then 13 else long - 13, 15.4, 0.07)
+		b:hang(ends[k], `sign_block_{letter}`, deep / 2 + 9, 14, 0.03)
+	end
+	-- On the roof: where the stairs end, vents and aerials.
+	for _, u in wells do
+		local x0, z0 = at(u + 3, deep / 2 - 6)
+		local x1, z1 = at(u + 19, deep / 2 + 6)
+		b.s:box(
+			"plaster",
+			PANELS[index].colour,
+			{ plan.x + x0, 49.8, plan.z + z0 },
+			{ plan.x + x1, 58, plan.z + z1 }
+		)
+		b.s:box(
+			"roofing",
+			{ 190, 190, 190 },
+			{ plan.x + x0 - 0.4, 58, plan.z + z0 - 0.4 },
+			{ plan.x + x1 + 0.4, 58.5, plan.z + z1 + 0.4 }
+		)
+	end
+	for i = 0, 4 do
+		local x, z = at(44 + i * 38, if i % 2 == 0 then 18 else deep - 18)
+		b:put(5, "roof_vent", x, z)
+		x, z = at(56 + i * 34, if i % 2 == 0 then deep - 10 else 10)
+		b:put(5, "antenna", x, z, i * 40)
 	end
 	b:close()
 	return b
@@ -226,6 +322,62 @@ local function courtyards(s: Sketch.Sketch)
 	y.put("container", -520, 478, 90)
 	y.put("dumpster", -586, 478, 0)
 	y.put("brick_wall", -440, 478, 0)
+	-- Trees, bushes and what grows in the cracks.
+	for i, at in
+		{
+			{ -600, 280 },
+			{ -556, 286 },
+			{ -440, 288 },
+			{ -392, 280 },
+			{ -470, 372 },
+			{ -606, 386 },
+			{ -398, 382 },
+			{ -640, 210 },
+			{ -640, 300 },
+			{ -640, 400 },
+			{ -470, 484 },
+			{ -540, 484 },
+			{ -268, 230 },
+			{ -262, 290 },
+			{ -266, 430 },
+		}
+	do
+		s:prop("birch_mid", at[1], -0.3, at[2], i * 67, 0.75 + 0.35 * Dress.roll(at[1], at[2], i))
+	end
+	for x = -612, -388, 13 do
+		for i, z in { 197, 263, 297, 363, 407, 473 } do
+			local r = Dress.roll(x, z, i)
+			local door = math.abs(x + 607) < 8 or math.abs(x + 393) < 8
+			if r < 0.5 and not door then
+				s:prop(if r < 0.2 then "shrub" else "weed", x, -0.25, z, 720 * r, 0.7 + 0.5 * r)
+			end
+		end
+	end
+	for _, z in { 268, 368 } do
+		for x = -596, -404, 48 do
+			y.put("street_lamp", x, z + 6, 0)
+		end
+		for x = -610, -390, 24 do
+			local r = Dress.roll(x, z, 3)
+			s:overlay(if r < 0.5 then "leaves" else "dirt", x, 0.14, z, 9, 7, "up", 360 * r)
+		end
+	end
+	for i, z in { 200, 236, 286, 330, 366, 420, 462 } do
+		s:overlay(if i % 2 == 0 then "crack0" else "crack1", -361, 0.134, z, 18, 18, "up", i * 80)
+		s:overlay(if i % 3 == 0 then "oil" else "dirt", -368 + i * 2, 0.137, z + 14, 9, 9, "up", i * 50)
+	end
+	for z = 226, 460, 60 do
+		y.put("lamp_post", -342.6, z + 20, -90)
+	end
+	for i, at in { { -588, 270 }, { -424, 268 }, { -572, 368 }, { -430, 370 }, { -344, 300 } } do
+		y.put("bin", at[1], at[2] + (if i < 5 then 5 else 0), 0)
+	end
+	y.put("tyre", -506, 392, 0)
+	y.put("tyre_stack", -416, 379, 0)
+	y.put("pallet", -404, 294, 8)
+	y.put("carton_pile", -396, 292, 30)
+	y.put("oil_drum", -500, 404, 0)
+	s:overlay("skid", -363, 0.136, 330, 7, 50, "up", 5)
 	y.patrol({
 		{ -524, 268 },
 		{ -592, 268 },
@@ -289,7 +441,7 @@ function Apartments.build(): Sketch.Sketch
 		broken = { "--x- -x--", "---x x---", "x--- ---x", "-x-- --x-" },
 	})
 	-- Flat 3B, and what somebody hauled up to the top floor.
-	middle:put(3, "gun_crate", 93, 23, 180, "gunbox")
+	middle:put(3, "gun_crate", 84.8, 3.4, 0, "gunbox")
 	middle:put(3, "safe", 104.5, 22.5, 180, "safe")
 	middle:put(3, "medical_crate", 65.4, 16, 90, "medbox")
 	middle:put(4, "gun_crate", 110, 57.4, 180, "gunbox")

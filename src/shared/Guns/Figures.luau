@@ -1,7 +1,7 @@
 --!strict
 -- The real figures behind every gun: measured or published numbers of the kind
 -- of gun it is, never tuned for how one plays. Make.luau turns them into the
--- numbers the game uses. Not every gun here is in the game yet, see init.luau.
+-- numbers the game uses.
 local Types = require("./Types")
 
 export type Figures = {

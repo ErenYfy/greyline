@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
@@ -37,6 +38,7 @@ export type Data = {
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	settings: Settings.Settings?, -- see server/Preferences
+	blame: Blame.State, -- for shooting their own squad
 	drifter: Standing.State, -- drifter runs, see server/Drifters
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
@@ -54,6 +56,7 @@ local TEMPLATE: Data = {
 	hideout = Hideout.new(),
 	known = {},
 	keys = {},
+	blame = Blame.new(),
 	drifter = Standing.new(),
 	lost = {},
 }

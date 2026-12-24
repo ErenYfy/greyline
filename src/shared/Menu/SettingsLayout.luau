@@ -100,16 +100,7 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 	y = bars(sheet, view, frame.x, y + 4, leftW, Settings.MOUSE) + 18
 	y = Widgets.heading(sheet, frame.x, y, leftW, 1, "VOLUME")
 	y = bars(sheet, view, frame.x, y + 4, leftW, Settings.VOLUME) + 18
-	Sheet.button(
-		sheet,
-		frame.x,
-		y,
-		190,
-		34,
-		"Reset everything",
-		{ name = "reset", arg = nil },
-		{ size = 14 }
-	)
+	Sheet.button(sheet, frame.x, y, 190, 34, "Reset everything", { name = "reset", arg = nil }, { size = 14 })
 	Sheet.button(
 		sheet,
 		frame.x + 200,

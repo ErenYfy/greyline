@@ -22,6 +22,8 @@ return {
 	["every gun can be carried, loaded and fired"] = function()
 		for _, gun in Guns.list do
 			local carried, loaded, fed = false, false, false
+			local own = Items.get(gun.id).holds
+			loaded = own ~= nil and own.caliber == gun.caliber and own.size == gun.inside
 			for _, def in Items.list do
 				carried = carried or def.gun == gun.id
 				local mag = def.magazine

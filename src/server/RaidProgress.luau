@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Drifters = require("./Drifters")
 local Hands = require("./Hands")
 local Health = require("./Health")
@@ -16,6 +17,7 @@ local Progress = require("./Progress")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local RaidFlow = require("./RaidFlow")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Saves = require("./Saves")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
@@ -53,7 +55,7 @@ local function possible(player: Player, spot: string): Quests.Step?
 	if progress and person then
 		for _, step in Quests.placing(progress, spot) do
 			local task = step.quest.tasks[step.task]
-			if task.kind == "place" and Quests.has(person, task.item) > 0 then
+			if Quests.ready(person, task) then
 				return step
 			end
 		end
@@ -92,16 +94,23 @@ local function onPlace(player: Player, spot: unknown)
 		return
 	end
 	local id, from = spot :: string, body.Position
-	if not near(id, from) or possible(player, id) == nil or not Hands.take(player, "quest", "hide") then
+	local step = if near(id, from) then possible(player, id) else nil
+	if step == nil then
 		return
 	end
+	local wanted = step.quest.tasks[step.task]
+	local act = if wanted.kind == "photo" then `treat {Quests.CAMERA}` else "hide"
+	if not Hands.take(player, "quest", act) then
+		return
+	end
+	local takes = Quests.takes(wanted)
 	jobs += 1
 	local job = jobs
 	hiding[player] = job
-	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + Spots.TIME)
+	Net.event("QuestPlace"):FireClient(player, workspace:GetServerTimeNow() + takes, takes)
 	task.spawn(function()
 		local waited = 0
-		while waited < Spots.TIME do
+		while waited < takes do
 			waited += task.wait(TICK) or TICK
 			if hiding[player] ~= job then
 				return
@@ -117,15 +126,33 @@ local function onPlace(player: Player, spot: unknown)
 	end)
 end
 
+-- They shot one of their own squad.
+local function blame(player: Player)
+	local data = Saves.data(player)
+	if data == nil then
+		return
+	end
+	local alone = Blame.add(data.blame, os.time())
+	Progress.changed(player, function(progress)
+		progress.xp = Blame.xp(progress.xp)
+	end)
+	Progress.say(
+		player,
+		if alone > 0
+			then `You killed your own squad mate again. No squads for {alone // 60} minutes`
+			else "You killed your own squad mate. Next time you play alone for a while"
+	)
+end
+
 local function onDeath(character: Model, death: Health.Death)
 	local killer = death.by and Players:GetPlayerFromCharacter(death.by)
 	if death.player then
 		stop(death.player)
 	end
-	-- Shooting your own squad earns nothing.
 	if killer == nil or killer == death.player or Drifters.is(killer) then
 		return
 	elseif death.player and RaidFlow.sameSquad(killer, death.player) then
+		blame(killer)
 		return
 	end
 	local kind = character:GetAttribute("Enemy")
