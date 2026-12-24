@@ -7,6 +7,7 @@ local Common = ServerScriptService.Common
 
 local Characters = require(Common.Characters)
 local GunServer = require(Common.GunServer)
+local Map = require(Common.Map)
 local Range = require("@self/Range")
 
 local START_GUN = "ar556_sentry"
@@ -18,6 +19,8 @@ PhysicsService:RegisterCollisionGroup("Players")
 PhysicsService:CollisionGroupSetCollidable("Debris", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
 
+-- The map comes first: other systems read its tagged parts when they start.
+Map.start()
 Range.build()
 GunServer.onHit(function(hit)
 	Range.hit(hit.result)

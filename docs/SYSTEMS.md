@@ -19,7 +19,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness)`, spawn points | `Health.damage`, a gun |
 | Menus | `client/Menus` | inventory screen, trader screen, gunsmith screen | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |
-| Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
+| Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
 ## Rules
 

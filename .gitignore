@@ -10,3 +10,5 @@ sourcemap.json
 !assets/**/*.rbxm
 .DS_Store
 globalTypes.d.luau
+/mapout
+__pycache__/
