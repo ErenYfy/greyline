@@ -1,0 +1,95 @@
+Building project 'Watch-raid'
+Built project to Watch-raid.rbxl
+Studio is process 14288
+    1 x Output: Loading Lua Ribbon, was enabled? true
+    4 x Warning: Warning: Failed to apply StyleRule property 'CornerRadius' from '>> .RoundedCorner8 ::UICorner': Unable to cast string to UDim
+    1 x Output: AssetQualityValidation Loaded!
+    2 x Warning: Warning: ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 49 6e 63 6f 6e 73 6f 6c 61 74 61 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 45 78 74 72 61 20 4c 69 67 68     {.."name": "Inconsolata",.."faces": [...{...."name": "Extra Ligh
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 4d 6f 6e 74 73 65 72 72 61 74 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 54 68 69 6e 22 2c 0a 09 09 09 22     {.."name": "Montserrat",.."faces": [...{...."name": "Thin",...."
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Invalid image or texture.
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Invalid image or texture.
+    1 x Output: GLWATCH play with 1
+    1 x Output: GLWATCH server is on
+    1 x Output: [ProfileStore]: Roblox API services unavailable - data will not be saved
+    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 83 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, BubbleChat 0, Chat 31, Pointer 3, Nerves 8, SquadCalls 0, Health 8, Raid 0, Compass 0, Hints 1, Grenades 1, Callouts 0, Vision 100
+    1 x Warning: Warning: [Map] 417 models or pictures are not in the game yet: Overlays/crack0, Overlays/crack1, Overlays/dirt, Overlays/leak, Overlays/leaves, Overlays/line, Overlays/oil, Overlays/skid, Overlays/splash, Overlays/yellow, Props/ac_unit, Props/air_unit, Props/anchor, Props/antenna, Props/apron_hooks, Props/archive_shelf, Props/army_tent, Props/auction_board, Props/awning, Props/balcony, Props/band_saw, Props/bar_counter, Props/barrel_pallet, Props/barrier_arm, Props/basket, Props/bay_lamp, Props/bay_lamp_dead, Props/bed, Props/bedroll, Props/beehive, Props/beer_bottle, Props/bench, Props/bin, Props/birch_mid, Props/birch_mid_far, Props/birch_tall, Props/birch_tall_far, Props/board_burial, Props/board_camp, Props/board_club, Props/board_dump, Props/board_halt, Props/board_line, Props/board_plots, Props/board_road, Props/board_soil, Props/board_sold, Props/board_special, Props/boat_stand, Props/boat_stand_open, Props/boiler, Props/border_
+    1 x Warning: Warning: [Guns] no model for ar556_sentry in ReplicatedStorage.Assets.Guns
+    1 x Warning: Warning: [Wear] no model for uniform_combat_multi in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for vest_soft in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_grimwald_t56 in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for daypack in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for eyes_ostrin_navigator in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for headset_tolvane_bastion in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for helmet_clearholt_warden in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for uniform_drifter_tracksuit in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for pack_medic_vd in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for hat_bandana in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for uniform_drifter_hoodie in ReplicatedStorage.Assets.Wear
+    2 x Warning: Warning: [Items] no model for melee_cane in ReplicatedStorage.Assets.Items
+    1 x Warning: Warning: [Wear] no model for helmet_picket in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for armor_grimwald_guardian2 in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_tactical in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_strap_cy in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for pack_assault in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for eyes_lumivane_dustround in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for helmet_varrow_mt in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_strap in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for pack_assault_rg in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for face_hollowmere_bala in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for uniform_drifter_work in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Items] no model for melee_breach2 in ReplicatedStorage.Assets.Items
+    1 x Warning: Warning: [Wear] no model for helmet_kordava_tanker in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for armor_undercover in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for helmet_ashby_cs_bk in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for carrier_drift3 in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for face_hollowmere_ski in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for hat_watchcap in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for eyes_ostrin_diffract in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_bandolier in ReplicatedStorage.Assets.Wear
+    1 x Output: GLWATCH server 15 s: 18672 parts, 4032 MB, 406 beats, the slowest 1452 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -550, 2.826171875, 957, health 100
+    1 x Warning: Warning: [Wear] no model for eyes_lumivane_gk50 in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for headset_quillmere_c3 in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for helmet_varrow_hc in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_split6_cy in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for eyes_lumivane_otw in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for face_strake_respirator in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for helmet_eldmark_lb in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for pack_medic_bk in ReplicatedStorage.Assets.Wear
+    1 x Output: GLWATCH ErenYfy loaded: 9 frames a second, the slowest 1345 ms, gets 7 KB/s, camera Custom at -556.0159301757812, 7.562386512756348, 967.4686279296875, BubbleChat 0, Chat 59, Pointer 3, SquadCalls 0, Health 8, Raid 79, Compass 22, Hints 1, Grenades 1, Callouts 0, Vision 100, Freecam 1
+    1 x Warning: Warning: [Wear] no model for helmet_wrenfold_caiman_bump in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_split6_bk in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for pack_assault_vd in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Items] no model for melee_sever1 in ReplicatedStorage.Assets.Items
+    1 x Warning: Warning: [Wear] no model for eyes_ostrin_jshield in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for headset_quillmere_c4 in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_hollowmere_mk3 in ReplicatedStorage.Assets.Wear
+    1 x Output: GLWATCH server 30 s: 18756 parts, 4017 MB, 899 beats, the slowest 52 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.74609375, 2.6953125, 957.388671875, health 100
+    1 x Output: GLWATCH server 45 s: 18756 parts, 4023 MB, 899 beats, the slowest 57 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.11328125, 2.755859375, 957.970703125, health 100
+    1 x Warning: Warning: [Wear] no model for face_hollowmere_veil in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for uniform_field_flora in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for hat_boonie_wd in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for rig_grimwald_lifchik in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for face_hollowmere_shemagh in ReplicatedStorage.Assets.Wear
+    1 x Warning: Warning: [Wear] no model for uniform_field_wood in ReplicatedStorage.Assets.Wear
+    1 x Output: GLWATCH server 60 s: 18807 parts, 4053 MB, 886 beats, the slowest 90 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.814453125, 2.69921875, 957.86328125, health 100
+    1 x Output: GLWATCH server 75 s: 18807 parts, 4058 MB, 901 beats, the slowest 24 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.0581665039062, 2.7663724422454834, 958.2647705078125, health 100
+    1 x Output: GLWATCH ErenYfy round 1: 14 frames a second, the slowest 149 ms, gets 0 KB/s, camera Custom at -557.3574829101562, 5.904027938842773, 967.6605834960938, BubbleChat 0, Chat 59, Pointer 3, SquadCalls 3, Health 8, Raid 99, Compass 22, Hints 1, Grenades 1, Callouts 53, Vision 100, Freecam 1
+    1 x Output: GLWATCH server 90 s: 18807 parts, 4072 MB, 901 beats, the slowest 24 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.390625, 2.7265625, 957.673828125, health 100
+    1 x Output: GLWATCH server 105 s: 18807 parts, 4082 MB, 901 beats, the slowest 25 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -550.939453125, 2.76171875, 957.587890625, health 100
+    1 x Error: Cache clean process failed to get available space: The system cannot find the path specified
+    1 x Output: GLWATCH server 120 s: 18807 parts, 4085 MB, 901 beats, the slowest 20 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.1171875, 2.748046875, 957.6796875, health 100
+    1 x Output: GLWATCH server 135 s: 18807 parts, 4074 MB, 901 beats, the slowest 20 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -550.205078125, 2.833984375, 958.025390625, health 100
+    1 x Output: GLWATCH server 150 s: 18807 parts, 4079 MB, 901 beats, the slowest 28 ms, 7 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -551.130859375, 2.76171875, 958.30859375, health 100
+    2 x Output: Disconnect from 127.0.0.1|60435
+    1 x Output: GLWATCH over: true, finished
