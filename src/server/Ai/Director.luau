@@ -7,12 +7,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Bosses = require(ReplicatedStorage.Shared.Ai.Bosses)
 local Enemy = require("./Enemy")
 local Eyes = require("./Eyes")
+local Rooms = require(ReplicatedStorage.Shared.Ai.Rooms)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
+local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 
 type Group = {
 	kinds: { string },
 	place: string, -- attribute Kind of the spawn points it may use
+	zone: string?, -- only there
 	from: number, -- seconds into the raid
 	first: boolean, -- there from the start, so not where players begin
 	roams: boolean,
@@ -22,24 +25,33 @@ type Group = {
 	dead: number?, -- gives up looking for a place then
 }
 
+-- `next` is when it may get more drifters, `came` how many it had.
+type Area = { next: number?, came: number }
+
 local Director = {}
 
 local WATCHED = 700 -- studs: from further away nobody can tell someone appeared
 local RETRY = 4 -- seconds
 local APART = 7
+local HOLDS = 0.45 -- how often drifters in a building stay in it
 local SETTLED = 45 -- seconds before someone with a long gun watches the map
 local ALONE = 10 -- studs around a place for one
 local HELP_FROM = 420 -- studs: help comes from somewhere in the area
 local HELP_WAITS = 40 -- seconds
+local WAITS = 90 -- seconds a group waits for a place nobody watches
+
+local MAP: Rooms.Walls = { places = Places.near, clear = Eyes.clear }
 
 local startedAt: number? = nil
-local wave = 0
+local invited = false
+local areas: { [string]: Area } = {}
 local waiting: { Group } = {}
 
 local function group(kinds: { string }, place: string): Group
 	return {
 		kinds = kinds,
 		place = place,
+		zone = nil,
 		from = 0,
 		first = false,
 		roams = false,
@@ -109,22 +121,48 @@ local function invite(places: { Waves.Point })
 end
 
 local function plan(time: number, players: number, alive: { Enemy.Enemy }, places: { Waves.Point })
-	local nextAt = Waves.TIMES[wave + 1]
-	if nextAt == nil or time < nextAt then
-		return
-	end
-	wave += 1
-	if wave == 1 then
+	if not invited then
+		invited = true
 		invite(places)
 	end
-	local drifters = 0
-	for _, e in alive do
-		drifters += if e.kind.folk == "drifter" then 1 else 0
+	local all, there = 0, {} :: { [string]: number }
+	local function count(zone: string, more: number)
+		all += more
+		there[zone] = (there[zone] or 0) + more
 	end
-	for _, size in Waves.groups(Waves.size(wave, players, drifters), Enemy.random) do
-		local new = group(Bosses.drifters(size, Enemy.random), "drifter")
-		new.from, new.first = time, wave == 1
-		table.insert(waiting, new)
+	for _, e in alive do
+		-- Lookouts come on top of the others.
+		if e.kind.folk == "drifter" and e.kind.nature ~= "post" then
+			count(e.zone, 1)
+		end
+	end
+	for _, new in waiting do
+		if new.zone then
+			count(new.zone, #new.kinds)
+		end
+	end
+	for _, point in places do
+		local zone = point.zone
+		if point.kind ~= "drifter" then
+			continue
+		end
+		local area = areas[zone] or { next = 0, came = 0 } :: Area
+		local first = areas[zone] == nil
+		areas[zone] = area
+		local at = area.next
+		if at == nil or time < at then
+			continue
+		end
+		area.next = Waves.again(time, Enemy.random)
+		local size = Waves.size(Waves.crowd(zone, players), first, there[zone] or 0, area.came, all)
+		area.came += size
+		count(zone, size)
+		for _, some in Waves.groups(size, Enemy.random) do
+			local new = group(Bosses.drifters(some, Enemy.random), "drifter")
+			new.zone, new.from, new.first = zone, time, first
+			new.dead = os.clock() + WAITS
+			table.insert(waiting, new)
+		end
 	end
 end
 
@@ -140,7 +178,16 @@ local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, 
 			end
 		end
 	end
-	local near = new.near
+	local near, zone = new.near, new.zone
+	if zone then
+		local inside = {}
+		for _, point in places do
+			if point.zone == zone then
+				table.insert(inside, point)
+			end
+		end
+		places = inside
+	end
 	if near then
 		local around = {}
 		for _, point in places do
@@ -187,6 +234,10 @@ local function nextUp(now: number, time: number): Group?
 	for i, new in waiting do
 		if new.dead and now > new.dead then
 			table.remove(waiting, i)
+			local area = if new.zone then areas[new.zone] else nil
+			if area then
+				area.came -= #new.kinds
+			end
 			return nil
 		elseif time >= new.from then
 			return table.remove(waiting, i)
@@ -223,6 +274,12 @@ function Director.step(
 		return {}
 	end
 	local squad = Squad.new(new.radio)
+	-- Some have settled in the building they were in.
+	squad.holds = new.place == "drifter"
+		and not new.roams
+		and new.to == nil
+		and Rooms.inside(MAP, spot.position)
+		and Enemy.random() < HOLDS
 	local walk = patrol(if new.roams then nil else spot.zone)
 	if #walk == 0 then
 		walk = { spot.position }

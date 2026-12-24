@@ -6,6 +6,7 @@ local Cover = require("./Cover")
 local Kinds = require("./Kinds")
 local Memory = require("./Memory")
 local Natures = require("./Natures")
+local Rooms = require("./Rooms")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
 
@@ -28,7 +29,7 @@ type Search = Thoughts.Search
 local Mind = {}
 
 local LOST = 3.5 -- seconds out of sight before it changes plan
-local SEARCH_PLACES = 4
+local SEARCH_PLACES = 5
 local NOTICE = 0.35 -- seconds until it understands what just landed there
 local DUD = 5 -- seconds it stays away from one that never goes off
 local BLAST = 48 -- studs from a grenade at which it runs
@@ -37,6 +38,9 @@ local THROW_FAR = 105
 local HANDS_UP = 45 -- studs: from further away it runs instead of giving up
 local SAFE = 70 -- studs from the last place it knows of someone
 local CLOSE = 26 -- studs: too near to bother with cover
+local TOO_NEAR = 7 -- studs between friends in a fight
+local WINDOW = 34 -- studs it goes for a window to shoot from
+local LISTEN = 45 -- seconds before it waits for a noise again
 
 function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
 	local m: Mind = {
@@ -57,8 +61,11 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
 		shouted = -math.huge,
 		patrolTo = nil,
 		restTill = 0,
+		lane = Squad.lane(squad),
 		glance = nil,
 		glanceTill = 0,
+		post = nil,
+		listened = -math.huge,
 		charge = nil,
 		slip = nil,
 		nextSlip = 0,
@@ -307,6 +314,7 @@ local function newFight(who: any, now: number): Fight
 		role = nil,
 		roleTill = 0,
 		goal = nil,
+		post = nil,
 		nextCover = 0,
 		nextBlind = 0,
 		step = nil,
@@ -376,11 +384,17 @@ local function inTheOpen(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact
 		local toward = (c.position - b.position) * Vector3.new(1, 0, 1)
 		local side = if toward.Magnitude > 0.1 then toward.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
 		local way = if w.random() < 0.5 then side else -side
+		-- Away from a friend who stands too close, so they aren't one big target.
+		local crowd = Squad.beside(m.squad, m, b.position, TOO_NEAR)
+		if crowd then
+			way = if (b.position - crowd):Dot(side) >= 0 then side else -side
+			f.step = nil
+		end
 		if m.kind.bold > w.random() and distance > 30 then
 			way += toward.Unit
 		end
 		-- Steps now and then; standing still shoots better.
-		f.step = if w.random() < 0.65 then w.ground(b.position + way * between(w, 5, 9)) else nil
+		f.step = if crowd or w.random() < 0.65 then w.ground(b.position + way * between(w, 5, 9)) else nil
 	end
 	local step = f.step
 	if step and not leashed(m, step) and flat(b.position, step) > 1.5 then
@@ -396,6 +410,7 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 	local distance = flat(c.position, b.position)
 	if f.role == nil or w.now >= f.roleTill then
 		local before = f.role
+		f.post = nil
 		Squad.stopFlanking(m.squad, m)
 		f.goal = nil
 		local holds = m.kind.nature == "hold" or m.kind.nature == "post"
@@ -433,6 +448,20 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 	order.reload = b.rounds < b.magSize * 0.6 and b.spares
 	if f.role == "hold" then
 		order.crouch = true
+		-- Indoors it waits in a corner for them to come through the door or up the
+		-- stairs.
+		if f.post == nil and w.now >= f.nextCover then
+			f.nextCover = w.now + 4
+			f.post = Rooms.ambush(w, b.position, c.position, Squad.taken(m.squad, m))
+		end
+		local post = f.post
+		if post then
+			order.look = post.look
+			if flat(b.position, post.at) > 2 and not b.stuck then
+				order.move, order.pace, order.crouch = post.at, "jog", false
+			end
+			return order
+		end
 		if w.now >= f.nextBlind and w.now - c.knownAt < 10 and Squad.busy(m.squad, m, w.now) then
 			-- Keeps their head down while a friend goes round, or straight in.
 			order.target, order.blind = c, b.rounds > b.magSize * 0.4
@@ -455,7 +484,7 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 	if distance <= 6 or b.stuck then
 		return nil
 	end
-	order.move = c.position
+	order.move = if distance > 30 then w.ground(c.position + m.lane) or c.position else c.position
 	order.pace = if distance > 60 then "run" else "jog"
 	if distance > 60 then
 		order.look = nil
@@ -505,14 +534,8 @@ end
 
 local function startSearch(m: Mind, w: World, around: Vector3, running: Vector3)
 	local places = {}
-	local from = around
-	for i = 1, SEARCH_PLACES do
-		-- First where they were heading, then wider and wider.
-		local guess = if i == 1 and running.Magnitude > 2
-			then around + running.Unit * 25
-			else about(w, from, 14 + 9 * i)
-		local place = w.ground(guess)
-		if place and not leashed(m, place) then
+	for _, place in Rooms.hiding(w, around, running, Squad.searched(m.squad, m), SEARCH_PLACES) do
+		if m.kind.nature ~= "post" and not leashed(m, place) then
 			table.insert(places, place)
 		end
 	end
@@ -529,10 +552,10 @@ local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		m.fight = f
 	end
 	assert(f, "deciding a fight without one")
-	m.search, m.patrolTo = nil, nil
+	m.search, m.patrolTo, m.post = nil, nil, nil
 	m.wary = w.now + 60
 	if c.visible then
-		f.role = nil
+		f.role, f.post = nil, nil
 		Squad.stopFlanking(m.squad, m)
 	end
 
@@ -564,7 +587,9 @@ local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		local wants = hurt or dry or (c.visible and distance > CLOSE)
 		if wants and w.now >= f.nextCover then
 			f.nextCover = w.now + between(w, 1.5, 3)
-			local found = Cover.find(w, b.position, eye, 38, false, w.random(), Squad.taken(m.squad, m))
+			local taken = Squad.taken(m.squad, m)
+			local found = Rooms.window(w, b.position, eye, WINDOW, taken)
+				or Cover.find(w, b.position, eye, 38, false, w.random(), taken)
 			if found and not leashed(m, found.position) then
 				f.spot, f.phase, f.empty = found, "go", 0
 				order = fromCover(m, w, b, f, found, c)
@@ -637,7 +662,9 @@ end
 
 local function checking(m: Mind, w: World, b: Body, lead: Memory.Lead): Order
 	local order = plain("check")
-	local distance = flat(b.position, lead.position)
+	-- Everyone from another side, or they'd all end up in one spot.
+	local goal = w.ground(lead.position + m.lane) or w.ground(lead.position) or lead.position
+	local distance = flat(b.position, goal)
 	if distance <= 8 or b.stuck or leashed(m, lead.position) then
 		m.memory.lead = nil
 		if not leashed(m, lead.position) then
@@ -657,8 +684,58 @@ local function checking(m: Mind, w: World, b: Body, lead: Memory.Lead): Order
 			return order
 		end
 	end
-	order.move = w.ground(lead.position) or lead.position
+	-- Inside, some let them come: they watch the way in for a while.
+	local post = m.post
+	if post == nil and w.now - m.listened > LISTEN then
+		m.listened = w.now
+		if w.random() > m.kind.bold and distance > 14 then
+			post = Rooms.ambush(w, b.position, lead.position, Squad.taken(m.squad, m))
+			if post then
+				post.till = w.now + between(w, 7, 15)
+			end
+			m.post = post
+		end
+	end
+	if post and w.now < post.till and not b.stuck then
+		order.state, order.look = "listen", post.look
+		if flat(b.position, post.at) > 2 then
+			order.move, order.pace = post.at, "jog"
+		else
+			order.crouch = true
+		end
+		return order
+	end
+	m.post = nil
+	order.move = goal
 	order.pace = if distance > 90 then "jog" else "walk"
+	return order
+end
+
+-- Stands somewhere sensible while nothing is going on, and looks round now and
+-- then. Nil when there is nowhere to stand.
+local function standing(m: Mind, w: World, b: Body, around: Vector3): Order?
+	local post = m.post
+	if post == nil or w.now >= post.till or (b.stuck and flat(b.position, post.at) > 2) then
+		post = Rooms.post(w, around, Squad.posts(m.squad, m))
+		m.post = post
+		if post == nil then
+			return nil
+		end
+		post.till = w.now + between(w, 25, 60)
+		m.glance = nil
+	end
+	assert(post, "nowhere to stand")
+	local order = plain("post")
+	if flat(b.position, post.at) > 2 then
+		order.move = post.at
+		return order
+	end
+	if w.now >= m.glanceTill or m.glance == nil then
+		local at = if w.random() < 0.3 then about(w, post.look, 30) else post.look
+		m.glance = at - b.position - REACH * 3
+		m.glanceTill = w.now + between(w, 2, 6)
+	end
+	order.look = b.position + REACH * 3 + (m.glance :: Vector3)
 	return order
 end
 
@@ -678,7 +755,22 @@ local function calm(m: Mind, w: World, b: Body): Order
 		return own
 	end
 	local leader = Squad.leader(m.squad)
+	if m.squad.holds then
+		local order = standing(m, w, b, m.home)
+		if order then
+			return order
+		end
+	end
 	if leader ~= m and leader ~= nil then
+		-- Whoever leads has stopped: spread out and keep watch.
+		local at = Squad.where(m.squad, leader)
+		if at and leader.patrolTo == nil and w.now < leader.restTill then
+			local order = standing(m, w, b, at)
+			if order then
+				return order
+			end
+		end
+		m.post = nil
 		local place = Squad.place(m.squad, m)
 		if place then
 			local distance = flat(b.position, place)

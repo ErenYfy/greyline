@@ -302,9 +302,11 @@ function Natures.searched(m: Mind, now: number)
 end
 
 function Natures.calm(m: Mind, w: World, b: Body): Order?
-	if m.kind.nature == "post" and flat(m.home, b.position) > 3 and not b.stuck then
-		local order = plain("patrol")
-		order.move = m.home
+	if m.kind.nature == "post" then
+		local order = plain("post")
+		if flat(m.home, b.position) > 3 and not b.stuck then
+			order.move = m.home
+		end
 		return order
 	end
 	return vigil(m, w, b) or search(m, w, b)

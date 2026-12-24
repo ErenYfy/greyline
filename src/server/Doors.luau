@@ -31,6 +31,8 @@ local function square(x: number, z: number): number
 	return math.floor(x / CELL) * 4096 + math.floor(z / CELL)
 end
 
+local listeners: { (position: Vector3, by: Model) -> () } = {}
+
 local function turnTo(door: Door, turn: number)
 	door.leaf.CFrame = Layout.at(door.hinge, turn) * door.middle
 	door.model:SetAttribute("Turn", turn)
@@ -156,6 +158,11 @@ local function onUse(player: Player, model: unknown)
 	else
 		open(door, root.Position)
 	end
+	if not door.model:GetAttribute("Locked") and character then
+		for _, listener in listeners do
+			task.spawn(listener, door.hinge.Position, character)
+		end
+	end
 end
 
 -- An enemy walks this way: opens what isn't locked.
@@ -172,6 +179,11 @@ function Doors.push(position: Vector3, way: Vector3)
 			open(door, position)
 		end
 	end
+end
+
+-- A player opened or closed one.
+function Doors.onUse(listener: (position: Vector3, by: Model) -> ())
+	table.insert(listeners, listener)
 end
 
 function Doors.start()

@@ -159,7 +159,7 @@ function Body.heal(body: Body, zone: Zone, amount: number): number
 	if part.hp <= 0 then
 		return 0
 	end
-	local healed = math.clamp(amount, 0, part.max - part.hp)
+	local healed = math.clamp(amount, 0, math.max(0, part.max - part.hp))
 	part.hp += healed
 	return healed
 end

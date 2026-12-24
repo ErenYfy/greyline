@@ -35,10 +35,22 @@ export type Light = {
 	bulb: { number }?, -- where its lamp is, when it shines from somewhere else
 }
 
+-- Where people see, shoot and walk through a wall, or go to another floor. For
+-- the enemies (Ai/Places); nothing of it is built.
+export type Opening = {
+	kind: "window" | "door" | "stairs",
+	at: { number }, -- the middle of it, on the floor of the storey
+	out: { number }, -- x and z: across the wall, or away from the stairs
+	wide: number,
+	low: number, -- from the floor
+	high: number,
+}
+
 export type Sketch = {
 	pieces: { Piece },
 	marks: { Mark },
 	lights: { Light },
+	openings: { Opening },
 	origin: { number },
 	box: (
 		self: Sketch,
@@ -71,6 +83,17 @@ export type Sketch = {
 		attributes: { [string]: string | number }?,
 		turn: number?,
 		size: { number }?
+	) -> (),
+	opening: (
+		self: Sketch,
+		kind: "window" | "door" | "stairs",
+		x: number,
+		y: number,
+		z: number,
+		out: { number },
+		wide: number,
+		low: number?,
+		high: number?
 	) -> (),
 	fire: (self: Sketch, x: number, y: number, z: number) -> (),
 	door: (
@@ -130,7 +153,10 @@ local Sketch = {}
 Sketch.__index = Sketch
 
 function Sketch.new(x: number, y: number, z: number): Sketch
-	return setmetatable({ pieces = {}, marks = {}, lights = {}, origin = { x, y, z } }, Sketch) :: any
+	return setmetatable(
+			{ pieces = {}, marks = {}, lights = {}, openings = {}, origin = { x, y, z } },
+			Sketch
+		) :: any
 end
 
 local function world(self: any, x: number, y: number, z: number): { number }
@@ -165,11 +191,39 @@ function Sketch.box(
 	return piece
 end
 
+-- The doors and windows of a wall. Ones too high or too small to shoot through
+-- don't count, nor does a gap as wide as a road.
+local function openings(self: any, wall: Wall, holes: { Hole })
+	local thick = 0
+	for _, skin in wall.skins do
+		thick += skin.thick
+	end
+	for _, hole in holes do
+		local wide, middle = hole.to - hole.from, (hole.from + hole.to) / 2
+		local low, high = math.max(hole.low - wall.low, 0), hole.high - wall.low
+		if wide < 2 or wide > 18 or low > 4 or high < 5.2 then
+			continue
+		end
+		local across = wall.at + thick / 2
+		self:opening(
+			if low < 1 then "door" else "window",
+			if wall.along == "x" then middle else across,
+			wall.low,
+			if wall.along == "x" then across else middle,
+			if wall.along == "x" then { 0, 1 } else { 1, 0 },
+			wide,
+			low,
+			high
+		)
+	end
+end
+
 function Sketch.wall(self: any, wall: Wall)
 	local holes: { Hole } = table.clone(wall.holes or {})
 	table.sort(holes, function(a: Hole, b: Hole)
 		return a.from < b.from
 	end)
+	openings(self, wall, holes)
 	local depth = wall.at
 	for _, skin in wall.skins do
 		local function add(a: number, b: number, low: number, high: number)
@@ -276,6 +330,27 @@ function Sketch.mark(
 end
 
 -- A drum with a fire in it, standing on the ground at the point.
+function Sketch.opening(
+	self: any,
+	kind: "window" | "door" | "stairs",
+	x: number,
+	y: number,
+	z: number,
+	out: { number },
+	wide: number,
+	low: number?,
+	high: number?
+)
+	table.insert(self.openings, {
+		kind = kind,
+		at = world(self, x, y, z),
+		out = out,
+		wide = wide,
+		low = low or 0,
+		high = high or 8,
+	})
+end
+
 function Sketch.fire(self: any, x: number, y: number, z: number)
 	Sketch.prop(self, "burning_drum", x, y, z, (x * 37 + z * 11) % 360)
 	Sketch.mark(self, "Fire", x, y + 2.75, z, { Size = 1 })

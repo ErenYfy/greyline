@@ -9,6 +9,7 @@ local instances = require("./instances")
 local Walk = require("./walk")
 local Ground = harness.shared("Map/Ground")
 local Map = harness.shared("Map")
+local Waves = harness.shared("Ai/Waves")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local PLAYER, ENEMY = 0.9, 1.6 -- half widths; enemies' is the pathfinder's
@@ -56,7 +57,7 @@ end
 
 -- One player who turns up all over the area and makes noise, so that enemies
 -- patrol, search and hunt on every floor.
-local function hunt(zone: string, seed: number)
+local function chase(zone: string, seed: number)
 	local area = nil
 	for _, one in areas do
 		area = if one.zone == zone then one else area
@@ -115,6 +116,16 @@ local function hunt(zone: string, seed: number)
 		end
 	end
 	assert(walked > 20, `only {walked} steps`)
+end
+
+-- A single player would meet one or two, too few to try every room, so the areas'
+-- own numbers are put aside for as long as it runs.
+local function hunt(zone: string, seed: number)
+	local numbers = Waves.areas
+	Waves.areas = {}
+	local ok, problem = pcall(chase, zone, seed)
+	Waves.areas = numbers
+	assert(ok, problem)
 end
 
 return {

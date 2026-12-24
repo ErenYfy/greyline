@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Layout = require(ReplicatedStorage.Shared.Map)
+local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Plan = require(ReplicatedStorage.Shared.Map.Plan)
+local Sketch = require(ReplicatedStorage.Shared.Map.Sketch)
 local Surfaces = require(ReplicatedStorage.Shared.Map.Surfaces)
 
 local Map = {}
@@ -82,20 +84,26 @@ local function ground()
 	end
 end
 
+-- The enemies learn where its doors, windows and stairs are.
+local function build(zone: string, sketch: Sketch.Sketch)
+	Builder.build(zone, sketch, true, rest).Parent = folder
+	Places.add(sketch.openings)
+end
+
 -- `only` leaves out everything but the ground and that one area.
 function Map.start(only: string?)
 	rested = os.clock()
 	ground()
 	for _, area in Layout.areas do
 		if only == nil or area.zone == only then
-			Builder.build(area.zone, area.build(), true, rest).Parent = folder
+			build(area.zone, area.build())
 		end
 	end
 	if only == nil then
 		for _, area in Layout.between do
-			Builder.build(area.zone, area.build(), true, rest).Parent = folder
+			build(area.zone, area.build())
 		end
-		Builder.build("Edges", Layout.edges(), true, rest).Parent = folder
+		build("Edges", Layout.edges())
 	end
 	folder.Parent = workspace
 	Builder.report("Map")

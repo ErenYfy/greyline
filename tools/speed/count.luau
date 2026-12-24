@@ -144,20 +144,18 @@ local function soldier(costs: { [string]: Cost }, kind: string, danger: number, 
 	end
 end
 
+local GUARDS = 8 -- the men of two or three bosses
 local costs = { uniforms = new(), gear = new(), guns = new(), soldiers = new() }
 for _ = 1, Rules.PLAYERS do
 	soldier(costs, "guard", 1, Uniforms.list[math.floor(random() * #Uniforms.list) + 1].id)
 end
 say("16 players", costs.soldiers)
-for i = 1, Waves.MOST + Waves.GUARDS + 1 do
-	local kind = if i <= Waves.MOST
-		then "drifter"
-		elseif i <= Waves.MOST + Waves.GUARDS then "guard"
-		else "foreman"
+for i = 1, Waves.MOST + GUARDS + 1 do
+	local kind = if i <= Waves.MOST then "drifter" elseif i <= Waves.MOST + GUARDS then "guard" else "foreman"
 	local looks = Kinds.get(kind).uniforms
 	soldier(costs, kind, random(), looks[math.floor(random() * #looks) + 1])
 end
-say(`{Rules.PLAYERS + Waves.MOST + Waves.GUARDS + 1} soldiers`, costs.soldiers)
+say(`{Rules.PLAYERS + Waves.MOST + GUARDS + 1} soldiers`, costs.soldiers)
 for _, name in { "uniforms", "gear", "guns" } do
 	say(`  their {name}`, costs[name])
 end

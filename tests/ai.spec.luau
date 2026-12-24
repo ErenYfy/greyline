@@ -11,6 +11,7 @@ local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Map = harness.shared("Map")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
 local Kit = harness.shared("Ai/Kit")
@@ -253,10 +254,62 @@ return {
 		end
 		assert(Routes.next(Routes.new({}), Vector3.zero, random) == nil)
 	end,
-	["waves grow with players but never past the limit"] = function()
-		assert(Waves.size(1, 8, 0) > Waves.size(1, 1, 0))
-		assert(Waves.size(1, 16, 0) <= Waves.MOST and Waves.size(3, 16, Waves.MOST) == 0)
+	["every area has its drifters, more with more players, never too many"] = function()
 		local random = arena.random(3)
+		local zones = {}
+		for _, area in Map.areas do
+			for _, mark in area.build().marks do
+				if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
+					zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
+				end
+			end
+		end
+		for zone, points in zones do
+			local crowd = assert(Waves.areas[zone], `no numbers for {zone} in Ai/Waves`)
+			assert(crowd.start <= crowd.most and crowd.most < crowd.raid, zone)
+			assert(crowd.start <= points * 3, `{zone} has only {points} places`)
+			local alone = Waves.crowd(zone, 1)
+			assert(alone.most >= 1 and alone.raid <= crowd.raid / 2 + 1, zone)
+		end
+		for zone in Waves.areas do
+			assert(zones[zone], `{zone} isn't on the map`)
+		end
+		-- A whole raid in which players keep killing them.
+		for _, players in { 1, 16 } do
+			local came, start, most = 0, 0, 0
+			local there: { [string]: number }, so: { [string]: number } = {}, {}
+			local nextAt: { [string]: number? } = {}
+			for zone in zones do
+				there[zone], so[zone], nextAt[zone] = 0, 0, 0
+			end
+			for time = 0, 35 * 60, 5 do
+				local all = 0
+				for _, count in there do
+					all += count
+				end
+				for zone in zones do
+					local at = nextAt[zone]
+					if at and time >= at then
+						nextAt[zone] = Waves.again(time, random)
+						local size =
+							Waves.size(Waves.crowd(zone, players), time == 0, there[zone], so[zone], all)
+						there[zone] += size
+						so[zone] += size
+						all += size
+						came += size
+						start += if time == 0 then size else 0
+					end
+					if there[zone] > 0 and random() < 0.03 then
+						there[zone] -= 1
+					end
+				end
+				most = math.max(most, all)
+			end
+			assert(most <= Waves.MOST, `{most} at once`)
+			local low, high = if players == 1 then 10 else 20, if players == 1 then 16 else 24
+			assert(start >= low and start <= high, `{start} at the start with {players} players`)
+			assert(came > start * 1.8 and came <= 92, `{came} in all with {players} players`)
+		end
 		for count = 0, 20 do
 			local sum = 0
 			for _, size in Waves.groups(count, random) do

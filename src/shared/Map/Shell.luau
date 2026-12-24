@@ -361,7 +361,10 @@ function Shell.stairs(self: any, storey: number, x: number, z: number, wide: num
 		math.max(z, fz) + side[2],
 	}
 	self:void(storey + 1, r[1], r[2], r[3], r[4])
-	local y = self:level(storey + 1)
+	local y, o = self:level(storey + 1), self.o
+	local back = { -d[1], -d[2] }
+	self.s:opening("stairs", o.x + x, self:level(storey), o.z + z, back, wide)
+	self.s:opening("stairs", o.x + fx, y, o.z + fz, d, wide)
 	railing(self, y, x - side[1], z - side[2], x + side[1], z + side[2]) -- over the foot
 	for _, k in { -1, 1 } do
 		railing(self, y, x + k * side[1], z + k * side[2], fx + k * side[1], fz + k * side[2])
@@ -423,6 +426,17 @@ function Shell.dogleg(self: any, storey: number, x: number, z: number, wide: num
 		back
 	)
 	self:void(storey + 1, x, z, x + w, z + deep)
+	-- You arrive beside where you started.
+	local away = { -d[1], -d[2] }
+	self.s:opening("stairs", o.x + foot[1], self:level(storey), o.z + foot[2], away, wide)
+	self.s:opening(
+		"stairs",
+		o.x + foot[1] + (if alongX then 0 else wide),
+		self:level(storey + 1),
+		o.z + foot[2] + (if alongX then wide else 0),
+		away,
+		wide
+	)
 end
 
 -- A floor or catwalk at any height inside the building.

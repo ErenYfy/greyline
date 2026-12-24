@@ -14,6 +14,7 @@ export type Squad = {
 	nextFlank: number,
 	nextThrow: number,
 	calls: { Call },
+	holds: boolean, -- stays in its building instead of walking about
 }
 
 local Squad = {}
@@ -23,6 +24,7 @@ local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
 local THROW_AGAIN = 13
 local SPACING = 9
+local LANE = 13
 
 function Squad.new(radio: boolean?): Squad
 	return {
@@ -34,6 +36,7 @@ function Squad.new(radio: boolean?): Squad
 		nextFlank = 0,
 		nextThrow = 0,
 		calls = {},
+		holds = false,
 	}
 end
 
@@ -99,16 +102,31 @@ function Squad.call(squad: Squad, mind: any, contact: Memory.Contact, now: numbe
 	table.insert(squad.calls, { from = mind, who = contact.who, position = contact.position, at = now })
 end
 
--- Where a follower belongs: behind the leader, alternating sides.
+-- How far back and to the side everybody walks, in steps of SPACING. Never two
+-- in line, so one burst doesn't hit them all.
+local LOOSE = { { 0.8, 0.75 }, { 1.5, -0.55 }, { 2.3, 0.95 }, { 2.9, -0.8 }, { 3.6, 0.35 } }
+
+-- The side this one keeps to when everybody goes to the same place. The first one
+-- goes straight there.
+function Squad.lane(squad: Squad): Vector3
+	local index = #squad.members
+	if index == 0 then
+		return Vector3.zero
+	end
+	local angle = index * 2.4 -- never the same side twice
+	return Vector3.new(math.cos(angle), 0, math.sin(angle)) * LANE
+end
+
+-- Where a follower belongs: loosely behind the leader.
 function Squad.place(squad: Squad, mind: any): Vector3?
 	local _, index = find(squad, mind)
 	local leader = squad.members[1]
 	if index <= 1 or leader == nil then
 		return nil
 	end
-	local row = math.ceil((index - 1) / 2)
-	local side = leader.facing:Cross(Vector3.yAxis) * (if index % 2 == 0 then 1 else -1)
-	return leader.position - leader.facing * SPACING * row + side * SPACING * 0.7
+	local loose = LOOSE[(index - 2) % #LOOSE + 1]
+	local side = leader.facing:Cross(Vector3.yAxis)
+	return leader.position - leader.facing * SPACING * loose[1] + side * SPACING * loose[2]
 end
 
 -- One at a time, and only if somebody stays behind to keep them busy.
@@ -150,6 +168,21 @@ function Squad.threw(squad: Squad, now: number)
 	squad.nextThrow = now + THROW_AGAIN
 end
 
+function Squad.where(squad: Squad, mind: any): Vector3?
+	local member = find(squad, mind)
+	return if member then member.position else nil
+end
+
+-- A friend who stands closer than this, if there is one.
+function Squad.beside(squad: Squad, mind: any, at: Vector3, apart: number): Vector3?
+	for _, member in squad.members do
+		if member.mind ~= mind and (member.position - at).Magnitude < apart then
+			return member.position
+		end
+	end
+	return nil
+end
+
 -- How close the nearest friend is to a place.
 function Squad.nearest(squad: Squad, mind: any, place: Vector3): number
 	local best = math.huge
@@ -167,7 +200,36 @@ function Squad.taken(squad: Squad, mind: any): { Vector3 }
 	for _, member in squad.members do
 		local fight = member.mind.fight
 		if member.mind ~= mind then
-			table.insert(list, if fight and fight.spot then fight.spot.position else member.position)
+			local post = fight and fight.post
+			table.insert(
+				list,
+				if fight and fight.spot then fight.spot.position elseif post then post.at else member.position
+			)
+		end
+	end
+	return list
+end
+
+-- Where friends stand and what they watch while nothing is going on.
+function Squad.posts(squad: Squad, mind: any): { any }
+	local list = {}
+	for _, member in squad.members do
+		if member.mind ~= mind and member.mind.post then
+			table.insert(list, member.mind.post)
+		end
+	end
+	return list
+end
+
+-- Places friends are searching or about to.
+function Squad.searched(squad: Squad, mind: any): { Vector3 }
+	local list = {}
+	for _, member in squad.members do
+		local search = member.mind.search
+		if member.mind ~= mind and search then
+			for _, place in search.places do
+				table.insert(list, place)
+			end
 		end
 	end
 	return list
