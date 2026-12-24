@@ -141,6 +141,16 @@ function ActPose.use(move: string, now: number): Pose
 	}
 end
 
+-- Hands in the air: up fast, then shaking a little.
+function ActPose.yield(now: number): Pose
+	local up = Ease.ramp(now, 0, 0.35)
+	local shake = 0.04 * math.sin(now * 17)
+	local function hand(side: number): Vector3
+		return Vector3.new(0.9 * side, -0.6, -1):Lerp(Vector3.new(1.25 * side, 1.15 + shake, -0.45), up)
+	end
+	return { right = hand(1), left = hand(-1), item = nil, bag = false }
+end
+
 -- Where the left hand is while changing magazines: 0 at the gun, 1 at the vest.
 -- The second answer is whether the gun has a magazine in it.
 function ActPose.reload(progress: number): (number, boolean)

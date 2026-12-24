@@ -22,6 +22,9 @@ export type View = {
 
 local InsuranceLayout = {}
 
+local FROM: { [string]: string } =
+	{ insurance = "Insurance", market = "Market", drifter = "Your drifter run" }
+
 local ROW, GAP = 38, 5
 
 local function name(id: string): string
@@ -133,14 +136,7 @@ local function parcels(sheet: Sheet.Sheet, view: View, x: number, y: number, w: 
 		end
 		Sheet.box(sheet, x, y, w, 78, Style.panel)
 		Sheet.box(sheet, x, y, 3, 78, if here then Style.good else Style.line)
-		Sheet.text(
-			sheet,
-			x + 14,
-			y + 9,
-			w - 28,
-			if parcel.from == "insurance" then "Insurance" else "Market",
-			{ size = 13, colour = Style.dim }
-		)
+		Sheet.text(sheet, x + 14, y + 9, w - 28, FROM[parcel.from], { size = 13, colour = Style.dim })
 		Sheet.text(
 			sheet,
 			x + 14,

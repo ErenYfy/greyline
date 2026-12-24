@@ -10,6 +10,8 @@ local list: { Types.Part } = {
 		name = "Post vertical grip",
 		short = "Post vert",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_angle_fin",
@@ -27,6 +29,8 @@ local list: { Types.Part } = {
 		name = "Stub short grip",
 		short = "Stub short",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_vert_long",
@@ -35,6 +39,8 @@ local list: { Types.Part } = {
 		name = "Column long grip",
 		short = "Column long",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_vert_tread",
@@ -52,6 +58,8 @@ local list: { Types.Part } = {
 		name = "Stopper handstop",
 		short = "Stopper",
 		codes = { "SLOTTED" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_angle_short",
@@ -60,6 +68,8 @@ local list: { Types.Part } = {
 		name = "Wedge short angled",
 		short = "Wedge short",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_pod",
@@ -68,6 +78,8 @@ local list: { Types.Part } = {
 		name = "Strut bipod grip",
 		short = "Strut bipod",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "bipod_strider",
@@ -226,9 +238,11 @@ local list: { Types.Part } = {
 				name = "buttpad",
 				kinds = { "buttpad" },
 				codes = { "PAD", "TUBE" },
-				at = Vector3.new(0, -0.0714, 0.5355),
+				at = Vector3.new(0, -0.1347, 0.6801),
 			},
 		},
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "stock_sentry_mod",
@@ -259,9 +273,11 @@ local list: { Types.Part } = {
 				name = "buttpad",
 				kinds = { "buttpad" },
 				codes = { "PAD", "TUBE" },
-				at = Vector3.new(0, -0.0714, 0.5355),
+				at = Vector3.new(0, -0.1298, 0.6081),
 			},
 		},
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "stock_light_wire",
@@ -275,9 +291,11 @@ local list: { Types.Part } = {
 				name = "buttpad",
 				kinds = { "buttpad" },
 				codes = { "PAD", "TUBE" },
-				at = Vector3.new(0, -0.0714, 0.5355),
+				at = Vector3.new(0, -0.1019, 0.6053),
 			},
 		},
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "stock_heavy_brace",
@@ -291,9 +309,11 @@ local list: { Types.Part } = {
 				name = "buttpad",
 				kinds = { "buttpad" },
 				codes = { "PAD", "TUBE" },
-				at = Vector3.new(0, -0.0714, 0.5355),
+				at = Vector3.new(0, -0.1628, 0.5856),
 			},
 		},
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "stock_vk_adapter",
@@ -303,8 +323,10 @@ local list: { Types.Part } = {
 		short = "TubeLink",
 		codes = { "VKSTOCK" },
 		slots = {
-			{ name = "stock", kinds = { "stock" }, codes = { "TUBE" }, at = Vector3.new(0, 0, 0.1428) },
+			{ name = "stock", kinds = { "stock" }, codes = { "TUBE" }, at = Vector3.new(0, 0.0321, 0.3748) },
 		},
+		place = Vector3.new(0, -0.0357, 0.2963),
+		made = true,
 	},
 	{
 		id = "stock_vk_poly",
@@ -351,6 +373,8 @@ local list: { Types.Part } = {
 		name = "VK triangle folder",
 		short = "VK triangle",
 		codes = { "VKSTOCK" },
+		place = Vector3.new(0, -0.0357, 0.2963),
+		made = true,
 	},
 	{
 		id = "stock_vk_crest",
@@ -359,6 +383,8 @@ local list: { Types.Part } = {
 		name = "Crest VK stock",
 		short = "Crest VK",
 		codes = { "VKSTOCK" },
+		place = Vector3.new(0, -0.0357, 0.2963),
+		made = true,
 	},
 	{
 		id = "stock_k45_fold",
@@ -417,6 +443,8 @@ local list: { Types.Part } = {
 		name = "KP-18 wire stock",
 		short = "KP-18 wire",
 		codes = { "EMBER" },
+		place = Vector3.new(0, -0.0521, 0.3213),
+		made = true,
 	},
 	{
 		id = "stock_vs9_skel",
@@ -671,6 +699,7 @@ local list: { Types.Part } = {
 				at = Vector3.new(0, 0.0357, -0.0714),
 			},
 		},
+		points = { Light = Vector3.new(0, 0.07, -0.2556) },
 		made = true,
 	},
 	{
@@ -722,6 +751,8 @@ local list: { Types.Part } = {
 		name = "Kern short grip",
 		short = "Kern short",
 		codes = { "BOTTOM", "SLOTTED" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_vert_quick",
@@ -730,6 +761,8 @@ local list: { Types.Part } = {
 		name = "Column quick-release",
 		short = "Column",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_hook_tilt",
@@ -738,6 +771,8 @@ local list: { Types.Part } = {
 		name = "Hook tilted grip",
 		short = "Hook tilted",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_hook_short",
@@ -746,6 +781,8 @@ local list: { Types.Part } = {
 		name = "Hook short grip",
 		short = "Hook short",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_barrier",
@@ -754,6 +791,8 @@ local list: { Types.Part } = {
 		name = "Barrier stop grip",
 		short = "Barrier stop",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_rake",
@@ -762,6 +801,8 @@ local list: { Types.Part } = {
 		name = "Rake thin grip",
 		short = "Rake thin",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_post_slot",
@@ -770,6 +811,8 @@ local list: { Types.Part } = {
 		name = "Post slotted grip",
 		short = "Post slotted",
 		codes = { "SLOTTED" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_vert_mlok",
@@ -795,6 +838,8 @@ local list: { Types.Part } = {
 		name = "Loop hand guard grip",
 		short = "Loop hand",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_stop_kit",
@@ -803,6 +848,8 @@ local list: { Types.Part } = {
 		name = "Stopper kit",
 		short = "Stopper kit",
 		codes = { "BOTTOM", "SLOTTED" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_flint",
@@ -959,8 +1006,8 @@ local list: { Types.Part } = {
 		id = "pg_ar_battle",
 		kind = "pistolgrip",
 		brand = "Halvik",
-		name = "Battle grip",
-		short = "Battle grip",
+		name = "Trench grip",
+		short = "Trench grip",
 		codes = { "ARGRIP" },
 	},
 	{
@@ -1085,6 +1132,8 @@ local list: { Types.Part } = {
 		name = "Linnet walnut panels",
 		short = "Walnut",
 		codes = { "LINNET" },
+		place = Vector3.new(0, -0.2713, 0.2071),
+		made = true,
 	},
 	{
 		id = "pg_linnet_rubber",
@@ -1093,6 +1142,8 @@ local list: { Types.Part } = {
 		name = "Linnet rubber wrap",
 		short = "Rubber wrap",
 		codes = { "LINNET" },
+		place = Vector3.new(0, -0.2713, 0.2071),
+		made = true,
 	},
 	{
 		id = "pg_heron_wood",
@@ -1364,8 +1415,8 @@ local list: { Types.Part } = {
 		id = "stock_ar_viper",
 		kind = "stock",
 		brand = "Ashgrave",
-		name = "Viper stock",
-		short = "Viper stock",
+		name = "Coil PDW stock",
+		short = "Coil PDW",
 		codes = { "TUBE" },
 		slots = {
 			{
@@ -1390,9 +1441,11 @@ local list: { Types.Part } = {
 				name = "buttpad",
 				kinds = { "buttpad" },
 				codes = { "VKPAD" },
-				at = Vector3.new(0, -0.0714, 0.5355),
+				at = Vector3.new(0, -0.0257, 0.8502),
 			},
 		},
+		place = Vector3.new(0, -0.0357, 0.2963),
+		made = true,
 	},
 	{
 		id = "stock_vk_tube_heavy",
@@ -1406,9 +1459,11 @@ local list: { Types.Part } = {
 				name = "buttpad",
 				kinds = { "buttpad" },
 				codes = { "VKPAD" },
-				at = Vector3.new(0, -0.0714, 0.5355),
+				at = Vector3.new(0, -0.1214, 1.035),
 			},
 		},
+		place = Vector3.new(0, -0.0357, 0.2963),
+		made = true,
 	},
 	{
 		id = "stock_vk_thumb",
@@ -1418,6 +1473,9 @@ local list: { Types.Part } = {
 		short = "VK thumbhole",
 		codes = { "VKSTOCK" },
 		closes = { "pistolgrip" },
+		place = Vector3.new(0, -0.0357, 0.2963),
+		points = { PistolGrip = Vector3.new(0, -0.2927, -0.0964) },
+		made = true,
 	},
 	{
 		id = "stock_vk_under",
@@ -1548,8 +1606,10 @@ local list: { Types.Part } = {
 		short = "Tube adapter",
 		codes = { "MERIDIAN", "STRATUS" },
 		slots = {
-			{ name = "stock", kinds = { "stock" }, codes = { "TUBE" }, at = Vector3.new(0, 0, 0.1428) },
+			{ name = "stock", kinds = { "stock" }, codes = { "TUBE" }, at = Vector3.new(0, 0.0428, 0.3145) },
 		},
+		place = Vector3.new(0, 0.0071, 0.3317),
+		made = true,
 	},
 	{
 		id = "stock_granit_std",
@@ -1985,17 +2045,19 @@ local list: { Types.Part } = {
 		short = "Carbine",
 		codes = { "EMBER" },
 		slots = {
-			{ name = "optic", kinds = { "optic" }, codes = { "RAIL" }, at = Vector3.new(0, 0.0714, 0) },
+			{ name = "optic", kinds = { "optic" }, codes = { "RAIL" }, at = Vector3.new(0, 0.1889, -0.2499) },
 			{
 				name = "side",
 				kinds = { "tactical" },
 				codes = { "RAIL", "SIDE" },
-				at = Vector3.new(0.0785, 0, -0.0714),
+				at = Vector3.new(0.0871, -0.0167, -0.5712),
 				roll = -90,
 			},
 		},
 		blocks = { "mount_ember_bridge" },
 		closes = { "tactical" },
+		place = Vector3.new(0, -0.0521, 0.3213),
+		made = true,
 	},
 	{
 		id = "stock_thorn_wire",
@@ -2187,6 +2249,7 @@ local list: { Types.Part } = {
 		short = "Obsid light",
 		codes = { "OBSIDIAN" },
 		place = Vector3.new(0, -0.1021, -0.2356),
+		points = { Light = Vector3.new(0, -0.0585, -0.1892) },
 		made = true,
 	},
 	{
@@ -2196,7 +2259,8 @@ local list: { Types.Part } = {
 		name = "Wren laser",
 		short = "Wren laser",
 		codes = { "WREN" },
-		place = Vector3.new(0, -0.0928, -0.1071),
+		place = Vector3.new(0, -0.1214, -0.0892),
+		points = { Laser = Vector3.new(0, 0, -0.1999) },
 		made = true,
 	},
 	{
@@ -2207,6 +2271,7 @@ local list: { Types.Part } = {
 		short = "Barrel light",
 		codes = { "t9" },
 		place = Vector3.new(0, 0.0892, -0.8425),
+		points = { Light = Vector3.new(0.1142, -0.0143, -0.3427) },
 		made = true,
 	},
 	{

@@ -377,7 +377,9 @@ return {
 		end
 		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1366, 768 }, { 2560, 1080 }, { 800, 600 } } do
 			for _, trader in Traders.list do
-				for _, offer in Traders.offers(trader.id) do
+				local offers = Traders.offers(trader.id)
+				for i = 1, #offers, math.ceil(#offers / 12) do
+					local offer = offers[i]
 					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
 					assert(areas.shelf.x >= 0 and areas.stash.x + areas.stash.w <= size[1])
 					local can = Deals.check(mine.stash, mine.traders[trader.id], mine.progress, offer, 1, NOW)

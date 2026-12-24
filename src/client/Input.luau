@@ -13,6 +13,11 @@ export type Action =
 	| "prone"
 	| "leanLeft"
 	| "leanRight"
+	| "aside"
+	| "point"
+	| "callHelp"
+	| "callCome"
+	| "check"
 	| "inventory"
 	| "interact"
 	| "heal"
@@ -26,6 +31,12 @@ export type Action =
 	| "nextGun"
 	| "nightVision"
 	| "visor"
+	| "quick4"
+	| "quick5"
+	| "quick6"
+	| "quick7"
+	| "quick8"
+	| "quick9"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -39,6 +50,11 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	prone = { Enum.KeyCode.Z },
 	leanLeft = { Enum.KeyCode.Q },
 	leanRight = { Enum.KeyCode.E },
+	aside = { Enum.KeyCode.LeftAlt },
+	point = { Enum.UserInputType.MouseButton3 },
+	callHelp = { Enum.KeyCode.Y },
+	callCome = { Enum.KeyCode.U },
+	check = { Enum.KeyCode.X },
 	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
 	raid = { Enum.KeyCode.O, Enum.KeyCode.DPadDown },
 	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },
@@ -50,6 +66,12 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	nightVision = { Enum.KeyCode.N },
 	visor = { Enum.KeyCode.J },
 	nextGun = { Enum.KeyCode.DPadDown },
+	quick4 = { Enum.KeyCode.Four },
+	quick5 = { Enum.KeyCode.Five },
+	quick6 = { Enum.KeyCode.Six },
+	quick7 = { Enum.KeyCode.Seven },
+	quick8 = { Enum.KeyCode.Eight },
+	quick9 = { Enum.KeyCode.Nine },
 }
 
 local Input = {}

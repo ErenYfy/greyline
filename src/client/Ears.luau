@@ -4,7 +4,11 @@
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
-local HandSounds = require(game:GetService("ReplicatedStorage").Shared.HandSounds)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
+local Hearing = require(ReplicatedStorage.Shared.Hearing)
+local InventoryClient = require("./InventoryClient")
 
 local Ears = {}
 
@@ -21,9 +25,20 @@ Ears.group = group
 local deaf, length = 0, 1 -- how bad it was, and how many seconds it lasts
 local left = 0
 local ringing: Sound? = nil
+local hearing = 1 -- more with a headset on
+
+-- How a sound at `position` comes through what's on the ears.
+function Ears.through(position: Vector3, volume: number, range: number): (number, number)
+	local camera = workspace.CurrentCamera
+	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 0
+	return Hearing.through(hearing, volume, range, distance)
+end
 
 -- `strength` 0 to 1. A weaker bang never cuts a worse one short.
 function Ears.deafen(strength: number, seconds: number)
+	if hearing > 1 then
+		strength, seconds = strength * Hearing.SPARED, seconds * Hearing.SPARED
+	end
 	if seconds <= 0 or strength * seconds <= deaf * left then
 		return
 	end
@@ -45,6 +60,9 @@ function Ears.heal()
 end
 
 function Ears.start()
+	InventoryClient.onChanged(function()
+		hearing = Hearing.of(InventoryClient.person())
+	end)
 	RunService.Heartbeat:Connect(function(dt)
 		if not muffler.Enabled then
 			return

@@ -1,10 +1,12 @@
 --!strict
 -- What a raid does for experience and quests: kills, getting out, and leaving
 -- things where a quest wants them. Counted at once, so dying doesn't undo it.
+-- A drifter run counts for none of it.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Drifters = require("./Drifters")
 local Hands = require("./Hands")
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
@@ -121,13 +123,14 @@ local function onDeath(character: Model, death: Health.Death)
 		stop(death.player)
 	end
 	-- Shooting your own squad earns nothing.
-	if killer == nil or killer == death.player then
+	if killer == nil or killer == death.player or Drifters.is(killer) then
 		return
 	elseif death.player and RaidFlow.sameSquad(killer, death.player) then
 		return
 	end
 	local kind = character:GetAttribute("Enemy")
-	local who = if death.player then "player" elseif type(kind) == "string" then kind else "drifter"
+	local soldier = death.player and not Drifters.is(death.player)
+	local who = if soldier then "player" elseif type(kind) == "string" then kind else "drifter"
 	local head = death.zone == "head"
 	Progress.addXp(killer, Levels.kill(who, head))
 	Progress.count(killer, { kind = "kill", who = who, head = head, with = death.cause })
@@ -135,7 +138,7 @@ end
 
 local function onOut(player: Player, result: RaidFlow.Result)
 	stop(player)
-	if result.outcome == "extracted" and result.exitId then
+	if result.outcome == "extracted" and result.exitId and result.standing == nil then
 		Progress.addXp(player, Levels.out(result.time, result.found))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
 	end
