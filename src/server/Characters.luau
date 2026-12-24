@@ -6,12 +6,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Guard = require("./Guard")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local SpeedGuard = require(ReplicatedStorage.Shared.SpeedGuard)
+local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+local Walls = require("./Walls")
 
 local Characters = {}
 
@@ -24,7 +27,14 @@ local SKIN = Color3.fromRGB(201, 160, 130)
 local SHIRT = Color3.fromRGB(86, 90, 66)
 local TROUSERS = Color3.fromRGB(74, 70, 58)
 
+local LIMBS = 6 -- studs the head may be from the middle; animations can throw it far away
+local FROZEN = 0.6 -- seconds without a new position: their connection hangs
+
+-- Where they were at the last check, and since when nothing new came.
+type Seen = { position: Vector3, movedAt: number }
+
 local guards: { [Player]: SpeedGuard.Guard } = {}
+local seen: { [Player]: Seen } = {}
 local limiter = RateLimiter.new(20, 12)
 local spawned: { (player: Player, character: Model) -> () } = {}
 
@@ -37,6 +47,7 @@ function Characters.moved(player: Player, position: Vector3)
 	local guard = guards[player]
 	if guard then
 		SpeedGuard.reset(guard, position, os.clock())
+		seen[player] = nil
 	end
 end
 
@@ -80,7 +91,7 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 	end
 	character:PivotTo(at * CFrame.new(0, HIP, 0))
 	local guard = SpeedGuard.new()
-	guards[player] = guard
+	guards[player], seen[player] = guard, nil
 	if humanoid.RootPart then
 		SpeedGuard.reset(guard, humanoid.RootPart.Position, os.clock())
 	end
@@ -92,7 +103,7 @@ end
 
 -- Takes a living player out of the world without a body or a death.
 function Characters.remove(player: Player)
-	guards[player] = nil
+	guards[player], seen[player] = nil, nil
 	local character = player.Character
 	player.Character = nil
 	if character then
@@ -132,6 +143,15 @@ local function grounded(position: Vector3): boolean
 	return false
 end
 
+local function putBack(player: Player, root: BasePart, back: Vector3, kind: Suspicion.Kind, share: number)
+	Guard.note(player, kind, `{math.round((root.Position - back).Magnitude)} studs`, share)
+	local character = player.Character
+	if character then
+		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
 local function check(player: Player, guard: SpeedGuard.Guard)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -143,11 +163,47 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 	local limit = Movement.limit(Movement.stance(character), hurt.sprint, Movement.depth(character))
 		* hurt.speed
 	local now = os.clock()
-	local back = SpeedGuard.check(guard, root.Position, now, limit)
-		or SpeedGuard.air(guard, root.Position, now, grounded(root.Position))
+	local position = root.Position
+	local last = seen[player] or { position = position, movedAt = now }
+	local moved = (position - last.position).Magnitude > 0.01
+	-- After a pause everything comes at once and looks worse than it is.
+	local paused = now - last.movedAt > FROZEN
+	local share = if paused then 0.2 else 1
+	local kind: Suspicion.Kind = "speed"
+	local back = SpeedGuard.check(guard, position, now, limit)
+	if back == nil then
+		kind = "air"
+		back = SpeedGuard.air(guard, position, now, grounded(position))
+	end
+	if back == nil and moved then
+		local length = limit * (now - last.movedAt) * SpeedGuard.SLACK + SpeedGuard.JITTER
+		if not Walls.passable(last.position, position, length) then
+			local from = last.position
+			if paused then
+				-- Two floors of stairs fit into a pause; that takes a longer look.
+				task.spawn(function()
+					if not Walls.walkable(from, position, length) and player.Character == character then
+						SpeedGuard.reset(guard, from, os.clock())
+						seen[player] = nil
+						putBack(player, root, from, "wall", share)
+					end
+				end)
+			else
+				kind, back = "wall", from
+				SpeedGuard.reset(guard, from, now)
+			end
+		end
+	end
+	local head = character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") and (head.Position - position).Magnitude > LIMBS then
+		Guard.note(player, "body")
+	end
+	seen[player] = {
+		position = back or position,
+		movedAt = if moved or back then now else last.movedAt,
+	}
 	if back then
-		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
-		root.AssemblyLinearVelocity = Vector3.zero
+		putBack(player, root, back, kind, share)
 	end
 end
 
@@ -183,7 +239,7 @@ function Characters.start()
 			character:SetAttribute("Aside", if stance == "prone" then 0 else aside or 0)
 		end)
 	Players.PlayerRemoving:Connect(function(player)
-		guards[player] = nil
+		guards[player], seen[player] = nil, nil
 		limiter:forget(player)
 	end)
 	local waited = 0

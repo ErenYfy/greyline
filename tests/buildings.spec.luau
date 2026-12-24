@@ -172,6 +172,37 @@ return {
 		end
 		assert(#problems == 0, table.concat(problems, "\n      "))
 	end,
+	["everything lying about can be taken by someone who stands next to it"] = function()
+		local problems = {}
+		for _, area in areas do
+			local world = buildings.new(area, 1)
+			world.load("Walls")
+			local sight = world.load("Sight")
+			for _, mark in world.sketch.marks do
+				local at = Vector3.new(mark.at[1], mark.at[2], mark.at[3])
+				local taken = mark.tag ~= "LootPoint"
+				for k = 0, 47 do
+					if taken then
+						break
+					end
+					local turn, away = k * math.pi / 8, 2 + k // 16 * 1.5
+					local x, z = at.X + math.cos(turn) * away, at.Z + math.sin(turn) * away
+					for _, below in { 0, 2, 4 } do
+						local high = world.free(x, z, at.Y - below)
+						local body = high and Vector3.new(x, high + 3, z)
+						if body and (at - body).Magnitude <= 7 and sight.reaches(body, at) then
+							taken = true
+							break
+						end
+					end
+				end
+				if not taken then
+					table.insert(problems, `{area.zone}: {at}`)
+				end
+			end
+		end
+		assert(#problems == 0, table.concat(problems, "\n      "))
+	end,
 	["nobody hangs in the flats"] = function()
 		hunt("Apartment blocks", 2)
 	end,

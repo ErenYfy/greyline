@@ -10,6 +10,7 @@ local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Sight = require(ReplicatedStorage.Shared.Sight)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local Interact = {}
@@ -36,7 +37,11 @@ function Interact.nearby(): { BasePart }
 	end
 	local found: { BasePart } = {}
 	for _, part in CollectionService:GetTagged("Loot") do
-		if part:IsA("BasePart") and (part.Position - root.Position).Magnitude <= REACH then
+		if
+			part:IsA("BasePart")
+			and (part.Position - root.Position).Magnitude <= REACH
+			and Sight.reaches(root.Position, part.Position)
+		then
 			table.insert(found, part)
 		end
 	end

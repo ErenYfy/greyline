@@ -58,6 +58,7 @@ export type Name =
 	| "DoorNo" -- server to one player: this door is locked
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
+	| "LootNear" -- server to owner: things to find that came near (uid, item id, place), and uids that are gone or far
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
 
@@ -110,11 +111,45 @@ local NAMES: { Name } = {
 	"MarketRows",
 	"MarketMine",
 	"Thunder",
+	"LootNear",
 	"MineClick",
 	"KnownItems",
 	"QuickKeys",
 	"DoorUse",
 	"DoorNo",
+}
+
+-- What a client ever sends. Anything else that comes from one was sent by a
+-- cheat; see server/Guard.
+local FROM_CLIENT: { [Name]: boolean } = {
+	GunFire = true,
+	GunReload = true,
+	GunMode = true,
+	GunLamps = true,
+	Stance = true,
+	Look = true,
+	SquadCall = true,
+	HealthUse = true,
+	HealthCancel = true,
+	GrenadePick = true,
+	GrenadePull = true,
+	GrenadeThrow = true,
+	MeleeSwing = true,
+	MeleeStrike = true,
+	WearSwing = true,
+	Uniform = true,
+	InventoryAsk = true,
+	RaidUse = true,
+	RaidLeave = true,
+	LobbyAsk = true,
+	TraderAsk = true,
+	ProgressAsk = true,
+	QuestPlace = true,
+	InsuranceAsk = true,
+	HideoutAsk = true,
+	MarketAsk = true,
+	QuickKeys = true,
+	DoorUse = true,
 }
 
 local folder: Folder
@@ -135,5 +170,8 @@ end
 function Net.event(name: Name): RemoteEvent
 	return folder:WaitForChild(name) :: RemoteEvent
 end
+
+Net.names = NAMES
+Net.fromClient = FROM_CLIENT
 
 return Net

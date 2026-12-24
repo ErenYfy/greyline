@@ -41,6 +41,27 @@ function Server.shared(): Shared
 	return { saved = {}, memory = {}, market = {}, messages = {}, handlers = {}, sessions = {} }
 end
 
+-- The names of all messages, from the real file.
+local function netNames(): any
+	local environment: any = {
+		game = {
+			GetService = function(_, name: string)
+				return if name == "RunService"
+					then {
+						IsServer = function()
+							return true
+						end,
+					}
+					else instances.new("Folder")
+			end,
+		},
+		Instance = { new = instances.new },
+	}
+	setmetatable(environment, { __index = getfenv() })
+	local file = "src/shared/Net.luau"
+	return luau.load(fs.readFile(file), { debugName = file, environment = environment })()
+end
+
 function Server.new(together: Shared?): any
 	local world: any = { now = 100, sent = {}, players = {}, tasks = {}, trips = {} }
 	local shares = together or Server.shared()
@@ -95,7 +116,10 @@ function Server.new(together: Shared?): any
 	end
 
 	local remotes: { [string]: any } = {}
+	local names = netNames()
 	local net = {
+		names = names.names,
+		fromClient = names.fromClient,
 		event = function(name: string)
 			remotes[name] = remotes[name]
 				or {
@@ -112,6 +136,7 @@ function Server.new(together: Shared?): any
 			return remotes[name]
 		end,
 	}
+	world.net = net
 	function world.ask(player: any, name: string, ...: any)
 		net.event(name).OnServerEvent.fire(player, ...)
 	end
@@ -340,6 +365,7 @@ function Server.new(together: Shared?): any
 	local loaded: { [string]: any } = {}
 	local load: (string) -> any
 	local space = instances.new("Workspace")
+	local floor = instances.new("Part")
 	space.Raycast = function(_, from: any, move: any, params: any)
 		if world.wall then
 			return world.wall(from, move, params)
@@ -347,7 +373,11 @@ function Server.new(together: Shared?): any
 		-- Flat ground at zero, for whoever asks what they stand on.
 		local down = move.X == 0 and move.Z == 0 and move.Y < 0 and from.Y >= 0
 		if down and from.Y + move.Y <= 0 then
-			return { Position = roblox.Vector3.new(from.X, 0, from.Z), Normal = roblox.Vector3.new(0, 1, 0) }
+			return {
+				Instance = floor,
+				Position = roblox.Vector3.new(from.X, 0, from.Z),
+				Normal = roblox.Vector3.new(0, 1, 0),
+			}
 		end
 		return nil
 	end
@@ -360,15 +390,23 @@ function Server.new(together: Shared?): any
 	-- Specs play on the flat test range, not on the map.
 	space:SetAttribute("TestRange", true)
 	world.workspace = space
-	services.CollectionService = {
-		GetTagged = function(_, tag)
-			local found = {}
-			for _, thing in space:GetDescendants() do
+	local storage = instances.new("Folder") -- what clients never see
+	services.ServerStorage = storage
+	-- Everything on the server with this tag, seen by clients or not.
+	function world.tagged(tag: string): { any }
+		local found = {}
+		for _, place in { space, storage } do
+			for _, thing in place:GetDescendants() do
 				if thing:HasTag(tag) then
 					table.insert(found, thing)
 				end
 			end
-			return found
+		end
+		return found
+	end
+	services.CollectionService = {
+		GetTagged = function(_, tag)
+			return world.tagged(tag)
 		end,
 	}
 	local shared: { [string]: any } = {
@@ -448,6 +486,10 @@ function Server.new(together: Shared?): any
 				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then
 				return net
+			elseif what.path == "/Shared/Sight" then
+				-- It looks around in this world.
+				loaded.Sight = loaded.Sight or run("src/shared/Sight.luau", "Sight")
+				return loaded.Sight
 			elseif what.path == "/Shared/Raid/Places" then
 				return world.places
 			elseif what.path == "/Vendor/ProfileStore" then
@@ -528,6 +570,16 @@ function Server.new(together: Shared?): any
 				return self.attributes[name]
 			end,
 		}
+	end
+	-- What a client could know: everything it was sent, by name.
+	function world.told(player: any, name: string): { any }
+		local found = {}
+		for _, message in world.sent do
+			if message.to == player and message.name == name then
+				table.insert(found, message.args)
+			end
+		end
+		return found
 	end
 	function world.quit(player: any)
 		playersService.PlayerRemoving.fire(player)

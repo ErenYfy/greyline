@@ -15,6 +15,7 @@ local SpeedGuard = {}
 SpeedGuard.WINDOW = 1.5 -- seconds
 SpeedGuard.SLACK = 1.25 -- share over the limit that's still let through
 SpeedGuard.JITTER = 6 -- studs of catching up after a lag spike
+SpeedGuard.PAUSE = 3 -- seconds without a new position that they may catch up on
 
 function SpeedGuard.new(): Guard
 	return { samples = {}, safe = nil, air = nil }
@@ -25,6 +26,12 @@ end
 -- back, or nil when all is well.
 function SpeedGuard.check(guard: Guard, position: Vector3, now: number, limit: number): Vector3?
 	local samples = guard.samples
+	-- Nothing new came: they stand still, or their connection hangs and they get
+	-- to walk that way later. So the pause counts as one long step.
+	local last = samples[#samples]
+	if last and position == last.position and limit == last.limit then
+		return nil
+	end
 	table.insert(samples, { at = now, position = position, limit = limit })
 	while #samples > 2 and now - samples[2].at >= SpeedGuard.WINDOW do
 		table.remove(samples, 1)
@@ -33,7 +40,7 @@ function SpeedGuard.check(guard: Guard, position: Vector3, now: number, limit: n
 	local allowed = 0
 	for i = 2, #samples do
 		local before, after = samples[i - 1], samples[i]
-		allowed += (after.at - before.at) * math.max(before.limit, after.limit)
+		allowed += math.min(after.at - before.at, SpeedGuard.PAUSE) * math.max(before.limit, after.limit)
 	end
 	local flat = (position - first.position) * Vector3.new(1, 0, 1)
 	if flat.Magnitude > allowed * SpeedGuard.SLACK + SpeedGuard.JITTER then

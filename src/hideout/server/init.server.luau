@@ -5,6 +5,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
 
+local Guard = require(Common.Guard)
 local HideoutDesk = require("@self/HideoutDesk")
 local Habits = require(Common.Habits)
 local InsuranceDesk = require("@self/InsuranceDesk")
@@ -35,3 +36,4 @@ HideoutDesk.start()
 InsuranceDesk.start()
 MarketDesk.start()
 Saves.start()
+Guard.start()
