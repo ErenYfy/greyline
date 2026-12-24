@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
@@ -19,7 +19,7 @@ export type Name =
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
-	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
+	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such)
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not

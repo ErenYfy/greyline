@@ -276,7 +276,7 @@ local function launch(
 		local ear = if other ~= shooter then Near.position(other) else nil
 		local from = ear and Near.shot(gun, loud, origin, aim, ear)
 		if from then
-			Net.event("GunFire"):FireClient(other, by, gun.id, from, aim, loud, speed)
+			Net.event("GunFire"):FireClient(other, by, gun.id, from, aim, loud, speed, ammo.id, gun.device)
 		end
 	end
 	for _, listener in shotListeners do
