@@ -218,6 +218,44 @@ return {
 		drifter.grenades = usual
 		assert(thrown > 0 and thrown < 30 and acted, `{thrown} thrown, {acted}`)
 	end,
+	["who gives up puts the hands in the air for everyone to see"] = function()
+		local drifter = harness.shared("Ai/Kinds").get("drifter")
+		local usual = drifter.breaks
+		drifter.breaks = 1
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		local health = world.load("Health")
+		local model = enemies(world)[1]
+		for i, other in enemies(world) do
+			if i > 1 then
+				health.damage(other, "head", { damage = 500, penetration = 60, armorDamage = 0, by = nil })
+			end
+		end
+		local ahead = model.PrimaryPart.CFrame.LookVector
+		instances.move(player.Character, CFrame.new(model.PrimaryPart.Position + ahead * 18))
+		world.load("Characters").moved(player, model.PrimaryPart.Position + ahead * 18)
+		world.pass(0.5)
+		for _, zone in { "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg" } do
+			health.damage(
+				model,
+				zone,
+				{ damage = 59.5, penetration = 60, armorDamage = 0.4, by = player.Character }
+			)
+		end
+		assert(health.alive(model))
+		world.pass(0.4)
+		drifter.breaks = usual
+		local voice = tostring(model:GetAttribute("Voice"))
+		assert(string.find(voice, "^surrender %d+$"), voice)
+		assert(model:GetAttribute("Act") == "yield" and model:GetAttribute("HandsBusy") == "yield")
+		health.damage(
+			model,
+			"leftArm",
+			{ damage = 1, penetration = 60, armorDamage = 0, by = player.Character }
+		)
+		world.pass(1)
+		assert(string.find(model:GetAttribute("Voice"), "^flee") and model:GetAttribute("Act") == nil)
+	end,
 	["they patch themselves up"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)

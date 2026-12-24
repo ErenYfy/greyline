@@ -59,6 +59,8 @@ local REMOTES = {
 	"RaidUse",
 	"RaidLeave",
 	"QuestPlace",
+	"DoorUse",
+	"WearSwing",
 }
 local ACTIONS = { "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit" }
 
@@ -162,6 +164,11 @@ function crowd.new(count: number, seed: number, together: any?): any
 	end
 	for id, at in SPOTS do
 		field.marker(world, "QuestSpot", at, { Id = id })
+	end
+	for i = 1, 8 do
+		local at = CFrame.Angles(0, i * math.pi / 4, 0):PointToWorldSpace(Vector3.new(0, 3, 100))
+		local key = if i % 2 == 0 then "key_freight_gate" else nil
+		field.marker(world, "DoorPoint", at, { Prop = "steel_door", Key = key })
 	end
 	for i, kind in { "drifter", "drifter", "drifter", "foreman" } do
 		local at = Vector3.new(if i % 2 == 0 then 35 else -35, 0, if i > 2 then 35 else -35)
@@ -513,6 +520,16 @@ local function act(self: any, player: any)
 	if not stay and (humanoid.goal == nil or ((humanoid.goal - here) * FLAT).Magnitude < 3) then
 		humanoid.goal = goal(self, player)
 	end
+	local doors = world.workspace:FindFirstChild("Doors")
+	for _, door in if doors then doors:GetChildren() else {} do
+		if (door:FindFirstChild("Leaf").Position - here).Magnitude < 9 then
+			local open = door:GetAttribute("Open")
+			world.ask(player, "DoorUse", door)
+			if door:GetAttribute("Open") ~= open then
+				crowd.note(self, "doors used")
+			end
+		end
+	end
 	humanoid.WalkSpeed = 16 * (character:GetAttribute("HurtSpeed") or 1)
 
 	local roll = self.random()
@@ -666,5 +683,6 @@ function crowd.check(self: any)
 end
 
 crowd.amount = amount
+crowd.junk = junk
 crowd.GunLoad = GunLoad
 return crowd
