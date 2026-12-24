@@ -1,121 +1,107 @@
 Building project 'Watch-raid'
 Built project to Watch-raid.rbxl
-Studio is process 38496
+Studio is process 40712
     1 x Output: Loading Lua Ribbon, was enabled? true
     4 x Warning: Warning: Failed to apply StyleRule property 'CornerRadius' from '>> .RoundedCorner8 ::UICorner': Unable to cast string to UDim
     1 x Output: AssetQualityValidation Loaded!
     2 x Warning: Warning: ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
-    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 4d 6f 6e 74 73 65 72 72 61 74 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 54 68 69 6e 22 2c 0a 09 09 09 22     {.."name": "Montserrat",.."faces": [...{...."name": "Thin",...."
     1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 49 6e 63 6f 6e 73 6f 6c 61 74 61 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 45 78 74 72 61 20 4c 69 67 68     {.."name": "Inconsolata",.."faces": [...{...."name": "Extra Ligh
-    1 x Output: GLWATCH play with 1
-    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Invalid image or texture.
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 4d 6f 6e 74 73 65 72 72 61 74 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 54 68 69 6e 22 2c 0a 09 09 09 22     {.."name": "Montserrat",.."faces": [...{...."name": "Thin",...."
     1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Invalid image or texture.
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Invalid image or texture.
+    1 x Output: GLWATCH play with 1
     1 x Output: [ProfileStore]: Roblox API services unavailable - data will not be saved
     1 x Output: GLWATCH server is on
-    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 2274 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, BubbleChat 0, Pointer 3, Nerves 8, SquadCalls 0, Health 8, Raid 0, Compass 0, Hints 1, Grenades 1, Callouts 0, Vision 100, Chat 31
+    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 2997 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, Chat 31
     1 x Warning: Warning: [Map] 10 models or pictures are not in the game yet: Overlays/crack0, Overlays/crack1, Overlays/dirt, Overlays/leak, Overlays/leaves, Overlays/line, Overlays/oil, Overlays/skid, Overlays/splash, Overlays/yellow
     5 x Output: GLWATCH ErenYfy has a body
-    1 x Output: GLWATCH server 15 s: 52258 parts, 4359 MB, 86 beats, the slowest 2400 ms, 7 things in Workspace
-    1 x Output: GLWATCH 5 enemies live. 
-    1 x Output: GLWATCH ErenYfy: at -940, 9.498046875, 448, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy loaded: 7 frames a second, the slowest 2417 ms, gets 83 KB/s, camera Custom at -940.0008544921875, 11.127448081970215, 448.4822998046875, BubbleChat 0, Pointer 3, SquadCalls 0, Health 8, Raid 90, Compass 25, Hints 1, Grenades 1, Callouts 0, Vision 100, Chat 59, Freecam 1
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 130.10791015625, 4.796858787536621, -535.7163696289062
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 130.10791015625, 4.796858787536621, -535.7163696289062
-    1 x Output: GLWATCH server 30 s: 52641 parts, 4523 MB, 812 beats, the slowest 118 ms, 7 things in Workspace
-    1 x Output: GLWATCH 19 enemies live. nobody hurt an enemy: 2
-    1 x Output: GLWATCH ErenYfy: at -950.0460815429688, 8.12370777130127, 491.22344970703125, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 28 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 3
-    3 x Output: GLWATCH death: an enemy by ErenYfy, shot Vostrel AR-556 Sentry thorax
-    1 x Output: GLWATCH ErenYfy goes to fight HumanoidRootPart at -536.9241333007812, 4.996874809265137, 581.4978637695312, is 0 studs off a second later
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 8 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 23
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 0 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 32
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 21 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 40
-    1 x Output: GLWATCH server 46 s: 52641 parts, 4595 MB, 878 beats, the slowest 206 ms, 8 things in Workspace
-    1 x Output: GLWATCH 18 enemies live. ErenYfy hurt an enemy: 9, shots of ErenYfy: 39, shots of an enemy: 4
-    1 x Output: GLWATCH ErenYfy: at -585.4702758789062, 3.5294904708862305, 507.4775085449219, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 17 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 53
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 0 left, blocked empty, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 71
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 0 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 71
-    1 x Output: GLWATCH death: ErenYfy by an enemy, shot VP-20 Shrike head
-    1 x Output: GLWATCH out: ErenYfy died nil after 43 s, 1 enemies
-    1 x Output: GLWATCH server 61 s: 52670 parts, 4673 MB, 846 beats, the slowest 104 ms, 7 things in Workspace
-    1 x Output: GLWATCH 20 enemies live. an enemy hurt ErenYfy: 3, shots of ErenYfy: 31, shots of an enemy: 4
+    1 x Output: GLWATCH server 15 s: 52537 parts, 4497 MB, 300 beats, the slowest 1223 ms, 7 things in Workspace
+    1 x Output: GLWATCH 14 enemies live. 
+    1 x Output: GLWATCH ways: 12 enemies have a goal, 0 of them stand still, 0 did so far, 0 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 349, 4.146484375, 957, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy loaded: 22 frames a second, the slowest 1221 ms, gets 1 KB/s, camera Custom at 349.1654357910156, 5.775893688201904, 957.4537353515625, Chat 59, Pointer 3, SquadCalls 0, Health 8, Raid 89, Compass 22, Hints 1, Grenades 1, Callouts 0, Vision 100, BubbleChat 0, Freecam 1
+    1 x Output: GLWATCH server 30 s: 52740 parts, 4579 MB, 873 beats, the slowest 167 ms, 7 things in Workspace
+    1 x Output: GLWATCH 22 enemies live. 
+    1 x Output: GLWATCH ways: 11 enemies have a goal, 0 of them stand still, 0 did so far, 0 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 252.4326629638672, 5.5459699630737305, 999.85498046875, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 28 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 3
+    1 x Output: GLWATCH ErenYfy goes to fight HumanoidRootPart at 99.77778625488281, 4.996874809265137, -596.1776733398438, is 0 studs off a second later
+    1 x Output: GLWATCH death: an enemy by ErenYfy, shot Vostrel AR-556 Sentry leftArm
+    1 x Output: GLWATCH death: ErenYfy by an enemy, shot Varnhold VK-47 Bastion rightArm
+    1 x Output: GLWATCH out: ErenYfy died nil after 24 s, 1 enemies
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 9 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 22
+    1 x Output: GLWATCH server 46 s: 52706 parts, 4742 MB, 829 beats, the slowest 212 ms, 7 things in Workspace
+    1 x Output: GLWATCH 21 enemies live. ErenYfy hurt an enemy: 10, an enemy hurt ErenYfy: 8, shots of ErenYfy: 21, shots of an enemy: 11
+    1 x Output: GLWATCH ways: 11 enemies have a goal, 0 of them stand still, 0 did so far, 4 paths over an edge refused
     4 x Output: GLWATCH ErenYfy: no body, 
-    1 x Output: GLWATCH ErenYfy can't go to loot: body false, place true
-    1 x Output: GLWATCH ErenYfy round 1, 27 bursts: 55 frames a second, the slowest 175 ms, gets 0 KB/s, camera Custom at -621.5269775390625, 2.542950391769409, 472.1992492675781, BubbleChat 0, Pointer 3, SquadCalls 3, Health 8, Raid 124, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
-    1 x Output: GLWATCH server 76 s: 52734 parts, 4666 MB, 792 beats, the slowest 122 ms, 8 things in Workspace
-    2 x Output: GLWATCH 21 enemies live. 
-    1 x Output: GLWATCH ErenYfy: at -944.4857177734375, 10.054916381835938, 439.5896911621094, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy goes to loot @crate at -165.42999267578125, 4.996874809265137, -535, is 1 studs off a second later
-    1 x Output: GLWATCH ErenYfy searches: it said [F]  Search, opened a crate with 2 things, menu true, takes painkiller_numbra
-    1 x Output: GLWATCH server 92 s: 52734 parts, 4797 MB, 718 beats, the slowest 169 ms, 8 things in Workspace
-    1 x Output: GLWATCH 21 enemies live. things ErenYfy found searching: 2
-    1 x Output: GLWATCH ErenYfy: at -177.35765075683594, 4.801840782165527, -529.53076171875, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 213.93899536132812, 4.796769618988037, -546.3983154296875
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 213.93899536132812, 4.796769618988037, -546.3983154296875
-    1 x Output: GLWATCH ErenYfy goes to exit rail_tunnel at 980, 5.800000190734863, -241, is 1 studs off a second later
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 260.1806335449219, 13.870694160461426, -463.59100341796875
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 260.1806335449219, 13.870694160461426, -463.59100341796875
-    1 x Output: GLWATCH out: ErenYfy extracted Rail Tunnel after 28 s, 0 enemies
+    1 x Output: GLWATCH server 61 s: 52823 parts, 4787 MB, 875 beats, the slowest 58 ms, 8 things in Workspace
+    4 x Output: GLWATCH 24 enemies live. 
+    2 x Output: GLWATCH ways: 10 enemies have a goal, 0 of them stand still, 0 did so far, 4 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 331.3679504394531, 3.7057130336761475, 899.270263671875, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to loot @crate at 227.31430053710938, 2.8199996948242188, 879.7825317382812, is 5 studs off a second later
+    1 x Output: GLWATCH ErenYfy searches: it said nil, opened nothing, menu false, takes nil
+    1 x Output: GLWATCH ErenYfy round 1, 6 bursts: 56 frames a second, the slowest 183 ms, gets 1 KB/s, camera Custom at 224.8189239501953, 3.2926101684570312, 875.9904174804688, Chat 59, Pointer 3, SquadCalls 2, Health 8, Raid 106, Compass 28, Hints 1, Grenades 1, Callouts 53, Vision 100, BubbleChat 0, Freecam 1
+    1 x Output: GLWATCH server 77 s: 52823 parts, 4797 MB, 958 beats, the slowest 71 ms, 8 things in Workspace
+    2 x Output: GLWATCH ways: 12 enemies have a goal, 0 of them stand still, 0 did so far, 4 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 225.53445434570312, 1.795952320098877, 876.4227905273438, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to loot @crate at 612, 6.5199995040893555, -25.190000534057617, is 5 studs off a second later
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 26 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 27
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 19 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 34
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 18 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 46
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 4 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 60
+    1 x Output: GLWATCH server 93 s: 52823 parts, 4832 MB, 887 beats, the slowest 107 ms, 8 things in Workspace
+    1 x Output: GLWATCH 24 enemies live. shots of ErenYfy: 47
+    1 x Output: GLWATCH ways: 15 enemies have a goal, 0 of them stand still, 0 did so far, 4 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 617.990234375, 4.771484375, -94.939453125, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 20 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 70
+    1 x Output: GLWATCH ErenYfy goes to exit logging_road at -890, 5.800000190734863, -941, is 4 studs off a second later
+    1 x Output: GLWATCH out: ErenYfy extracted Logging Road after 51 s, 0 enemies
     1 x Error: Cache clean process failed to get available space: The system cannot find the path specified
-    1 x Output: GLWATCH server 108 s: 52700 parts, 4863 MB, 801 beats, the slowest 215 ms, 7 things in Workspace
-    1 x Output: GLWATCH 21 enemies live. nobody hurt an enemy: 4
-    1 x Output: GLWATCH server 123 s: 52734 parts, 4882 MB, 747 beats, the slowest 111 ms, 8 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -910.5164184570312, 11.264625549316406, 403.7187805175781, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy round 2, 27 bursts: 49 frames a second, the slowest 136 ms, gets 4 KB/s, camera Custom at -899.33837890625, 13.098797798156738, 403.3045959472656, BubbleChat 0, Pointer 3, SquadCalls 3, Health 8, Raid 136, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
-    1 x Output: GLWATCH server 138 s: 52734 parts, 4890 MB, 824 beats, the slowest 91 ms, 8 things in Workspace
-    1 x Output: GLWATCH 21 enemies live. shots of ErenYfy: 1
-    1 x Output: GLWATCH ErenYfy: at -905.838623046875, 12.63585376739502, 371.17047119140625, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy goes to fight HumanoidRootPart at 271.86724853515625, 4.996874809265137, -830.657958984375, is 4 studs off a second later
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 28 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 74
-    1 x Output: GLWATCH death: ErenYfy by an enemy, shot Varnhold VK-47 Bastion head
-    1 x Output: GLWATCH out: ErenYfy died nil after 27 s, 1 enemies
-    1 x Output: GLWATCH server 154 s: 52700 parts, 4880 MB, 864 beats, the slowest 95 ms, 7 things in Workspace
-    1 x Output: GLWATCH 20 enemies live. ErenYfy hurt an enemy: 4, an enemy hurt ErenYfy: 3, shots of ErenYfy: 4, shots of an enemy: 3
+    1 x Output: GLWATCH server 109 s: 52789 parts, 4863 MB, 858 beats, the slowest 118 ms, 7 things in Workspace
+    1 x Output: GLWATCH server 124 s: 52823 parts, 4889 MB, 809 beats, the slowest 210 ms, 8 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at 379.8463439941406, 7.320749759674072, 916.2969970703125, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy round 2, 25 bursts: 54 frames a second, the slowest 143 ms, gets 4 KB/s, camera Custom at 392.4244689941406, 9.462860107421875, 919.13916015625, Chat 59, Pointer 3, SquadCalls 2, Health 8, Raid 114, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, BubbleChat 0, Freecam 1
+    1 x Output: GLWATCH server 139 s: 52823 parts, 4901 MB, 885 beats, the slowest 46 ms, 8 things in Workspace
+    1 x Output: GLWATCH 24 enemies live. shots of ErenYfy: 1
+    1 x Output: GLWATCH ways: 11 enemies have a goal, 0 of them stand still, 0 did so far, 6 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 382.4936828613281, 6.340554714202881, 935.428466796875, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to fight HumanoidRootPart at -541.147705078125, 4.996874809265137, -620.1607055664062, is 2 studs off a second later
+    1 x Output: GLWATCH death: an enemy by ErenYfy, shot Vostrel AR-556 Sentry rightArm
+    1 x Output: GLWATCH death: ErenYfy by an enemy, shot Varnhold VM-91 Ploughman thorax
+    1 x Output: GLWATCH out: ErenYfy died nil after 25 s, 1 enemies
+    1 x Output: GLWATCH server 155 s: 52789 parts, 4913 MB, 844 beats, the slowest 117 ms, 7 things in Workspace
+    1 x Output: GLWATCH 23 enemies live. ErenYfy hurt an enemy: 9, an enemy hurt ErenYfy: 1, shots of ErenYfy: 9, shots of an enemy: 1
+    1 x Output: GLWATCH ways: 13 enemies have a goal, 0 of them stand still, 0 did so far, 7 paths over an edge refused
     1 x Output: GLWATCH ErenYfy can't go to fight: body false, place true
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 29 left, blocked nil, whole true, stowed 0.13 by , wall 0, checking 0, sprint 0, shots 76
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 26 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 79
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 29 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 80
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 26 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 84
-    1 x Output: GLWATCH server 169 s: 52734 parts, 4904 MB, 788 beats, the slowest 124 ms, 8 things in Workspace
-    1 x Output: GLWATCH 20 enemies live. ErenYfy hurt an enemy: 6, shots of ErenYfy: 10, shots of an enemy: 39
-    1 x Output: GLWATCH ErenYfy: at -876.373779296875, 11.493042945861816, 413.78466796875, health 100%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 23 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 87
-    2 x Output: GLWATCH death: an enemy by ErenYfy, shot Vostrel AR-556 Sentry leftArm
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 29 left, blocked nil, whole true, stowed 0.59 by , wall 0, checking 0, sprint 0, shots 88
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 25 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 92
-    1 x Output: GLWATCH ErenYfy trigger held false, menu true: ar556_sentry semi, 23 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 94
-    1 x Output: GLWATCH ErenYfy round 3, 63 bursts: 52 frames a second, the slowest 131 ms, gets 6 KB/s, camera Custom at -844.2356567382812, 12.995697021484375, 381.9352722167969, BubbleChat 0, Pointer 3, Nerves 8, SquadCalls 3, Health 8, Raid 187, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 19 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 98
-    1 x Output: GLWATCH server 184 s: 52734 parts, 4909 MB, 711 beats, the slowest 134 ms, 8 things in Workspace
-    1 x Output: GLWATCH 19 enemies live. ErenYfy hurt an enemy: 5, an enemy hurt ErenYfy: 5, shots of ErenYfy: 12, shots of an enemy: 56
-    1 x Output: GLWATCH ErenYfy: at -843.9296875, 12.958984375, 381.548828125, health 69%, bleeding true, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 28 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 100
-    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 22 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 106
-    1 x Output: GLWATCH server 199 s: 52734 parts, 4906 MB, 516 beats, the slowest 151 ms, 8 things in Workspace
-    1 x Output: GLWATCH 17 enemies live. ErenYfy hurt an enemy: 7, shots of ErenYfy: 18
-    1 x Output: GLWATCH ErenYfy: at -855.5006103515625, 12.889406204223633, 376.0428161621094, health 67%, bleeding true, holds ar556_sentry
-    1 x Output: GLWATCH server 214 s: 52734 parts, 4921 MB, 754 beats, the slowest 97 ms, 8 things in Workspace
-    2 x Output: GLWATCH 17 enemies live. 
-    1 x Output: GLWATCH ErenYfy: at -834.9611206054688, 13.430766105651855, 393.4627380371094, health 64%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy goes to loot @crate at 912, 5.819999694824219, -411.19000244140625, is 1 studs off a second later
-    1 x Output: GLWATCH ErenYfy searches: it said [F]  Search, opened a crate with 3 things, menu true, takes trail_camera
-    1 x Output: GLWATCH ErenYfy round 4, 76 bursts: 44 frames a second, the slowest 151 ms, gets 1 KB/s, camera Custom at 908.4688110351562, 4.746872901916504, -418.3963928222656, BubbleChat 0, Pointer 3, Inventory 976, SquadCalls 3, Health 8, Raid 190, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
-    1 x Output: GLWATCH server 230 s: 52734 parts, 4924 MB, 850 beats, the slowest 106 ms, 8 things in Workspace
-    1 x Output: GLWATCH 17 enemies live. things ErenYfy found searching: 3
-    1 x Output: GLWATCH ErenYfy: at 913.5100708007812, 4.796875, -425.40887451171875, health 64%, bleeding false, holds ar556_sentry
-    1 x Output: GLWATCH ErenYfy goes to exit rail_tunnel at 980, 5.800000190734863, -241, is 2 studs off a second later
-    1 x Output: GLWATCH out: ErenYfy extracted Rail Tunnel after 81 s, 3 enemies
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 182.0124053955078, 4.796794891357422, -549.5576171875
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 182.0124053955078, 4.796794891357422, -549.5576171875
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 190.978759765625, 11.773241996765137, -549.0426635742188
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 190.978759765625, 11.773241996765137, -549.0426635742188
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 200.48150634765625, 4.796868324279785, -547.151123046875
-    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 200.48150634765625, 4.796868324279785, -547.151123046875
-    1 x Output: GLWATCH server 246 s: 52700 parts, 4923 MB, 923 beats, the slowest 103 ms, 7 things in Workspace
-    1 x Output: GLWATCH 17 enemies live. nobody hurt an enemy: 6
-    1 x Output: GLWATCH server 261 s: 52734 parts, 4943 MB, 771 beats, the slowest 100 ms, 8 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -957.188232421875, 8.766469955444336, 468.32177734375, health 100%, bleeding false, holds ar556_sentry
-    2 x Output: Disconnect from 127.0.0.1|50241
+    1 x Output: GLWATCH server 170 s: 52823 parts, 4914 MB, 826 beats, the slowest 126 ms, 8 things in Workspace
+    5 x Output: GLWATCH 23 enemies live. 
+    1 x Output: GLWATCH ways: 14 enemies have a goal, 0 of them stand still, 0 did so far, 8 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 372.5467224121094, 6.832322597503662, 903.8778076171875, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy round 3, 28 bursts: 54 frames a second, the slowest 123 ms, gets 1 KB/s, camera Custom at 390.08624267578125, 6.928900718688965, 947.0729370117188, Chat 59, Pointer 3, SquadCalls 3, Health 8, Raid 136, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, BubbleChat 0, Freecam 1
+    1 x Output: GLWATCH server 185 s: 52823 parts, 4914 MB, 836 beats, the slowest 98 ms, 8 things in Workspace
+    1 x Output: GLWATCH 23 enemies live. shots of ErenYfy: 1
+    1 x Output: GLWATCH ways: 13 enemies have a goal, 0 of them stand still, 0 did so far, 9 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 374.225830078125, 4.397439002990723, 969.5661010742188, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH server 200 s: 52823 parts, 4912 MB, 794 beats, the slowest 85 ms, 8 things in Workspace
+    1 x Output: GLWATCH ways: 11 enemies have a goal, 0 of them stand still, 0 did so far, 13 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 375.516357421875, 5.509796619415283, 986.417724609375, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH server 215 s: 52823 parts, 4922 MB, 736 beats, the slowest 119 ms, 8 things in Workspace
+    1 x Output: GLWATCH ways: 9 enemies have a goal, 0 of them stand still, 0 did so far, 13 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 394.31439208984375, 4.845959186553955, 970.6635131835938, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy round 4, 28 bursts: 51 frames a second, the slowest 116 ms, gets 4 KB/s, camera Custom at 130.34637451171875, 7.268885612487793, 92.68486785888672, Chat 59, Pointer 3, SquadCalls 3, Health 8, Raid 136, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, BubbleChat 0, Freecam 1
+    1 x Output: GLWATCH ErenYfy goes to loot @crate at 129.87867736816406, 4.996874809265137, 93.30867767333984, is 0 studs off a second later
+    1 x Output: GLWATCH ErenYfy searches: it said [F]  Search, opened a crate with 1 things, menu true, takes bandage_elastic
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry safe, 30 left, blocked safe, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 93
+    1 x Output: GLWATCH server 231 s: 52823 parts, 4938 MB, 850 beats, the slowest 102 ms, 8 things in Workspace
+    1 x Output: GLWATCH 23 enemies live. shots of ErenYfy: 12, things ErenYfy found searching: 1
+    2 x Output: GLWATCH ways: 10 enemies have a goal, 0 of them stand still, 0 did so far, 13 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 118.39443969726562, 4.796875, 154.08238220214844, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to exit logging_road at -890, 5.800000190734863, -941, is 2 studs off a second later
+    1 x Output: GLWATCH out: ErenYfy extracted Logging Road after 82 s, 0 enemies
+    1 x Output: GLWATCH server 247 s: 52786 parts, 4946 MB, 862 beats, the slowest 91 ms, 7 things in Workspace
+    1 x Output: GLWATCH server 262 s: 52820 parts, 4951 MB, 780 beats, the slowest 104 ms, 8 things in Workspace
+    1 x Output: GLWATCH ways: 12 enemies have a goal, 0 of them stand still, 0 did so far, 14 paths over an edge refused
+    1 x Output: GLWATCH ErenYfy: at 366.341064453125, 4.806729793548584, 975.1058959960938, health 100%, bleeding false, holds ar556_sentry
+    2 x Output: Disconnect from 127.0.0.1|62162
     1 x Output: GLWATCH over: true, finished
-  281 x [Wear] ... has no texture
+  313 x [Wear] ... has no texture

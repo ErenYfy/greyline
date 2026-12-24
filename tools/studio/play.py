@@ -62,6 +62,25 @@ end
 
 return GunController
 """
+# Every enemy's way, so the test can see who stands still, and paths refused
+# because they go over a railing.
+WALK = """local walkers = setmetatable({}, { __mode = "k" })
+local make, falls = Walker.new, Walker.falls
+local counts = { falls = 0 }
+Walker.new = function(humanoid: Humanoid, root: BasePart): Walker
+	local w = make(humanoid, root)
+	walkers[w :: any] = true
+	return w
+end
+Walker.falls = function(points: { PathWaypoint }): boolean
+	local yes = falls(points)
+	counts.falls += if yes then 1 else 0
+	return yes
+end
+_G.WatchWalkers, _G.WatchPaths = walkers, counts
+
+return Walker
+"""
 LOBBY = """	_G.WatchLobby = {
 		go = go,
 		sheet = function()
@@ -123,6 +142,7 @@ def build(place, out, players, seconds, assets):
     shutil.copy(f"{HERE}/client.luau", f"{copy}/watch/client.client.luau")
     replace(f"{copy}/src/client/Input.luau", "return Input\n", KEYS)
     replace(f"{copy}/src/client/GunController.luau", "return GunController\n", GUN)
+    replace(f"{copy}/src/server/Ai/Walker.luau", "return Walker\n", WALK)
     replace(f"{copy}/src/client/LobbyScreen.luau", "end\n\nreturn LobbyScreen\n", LOBBY)
     # Into the game's own tree: next to a "$path" to its project Rojo would make a
     # second StarterPlayer and Workspace, without the settings of the first.
@@ -147,13 +167,16 @@ def studio():
     return max(found, key=os.path.getmtime)
 
 
+LOG = "==== "  # before the name of each log
+
+
 def logs(since):
     """What every log written since then says, without the time in front."""
     lines = []
     for path in glob.glob(f"{ROBLOX}/logs/*.log"):
         if os.path.getmtime(path) >= since and "Studio" in os.path.basename(path):
             with open(path, encoding="utf-8", errors="replace") as file:
-                lines += file.read().splitlines()
+                lines += [f"{LOG}{os.path.basename(path)}", *file.read().splitlines()]
     return lines
 
 
@@ -183,7 +206,15 @@ def play(built, seconds):
 
 
 def tell(lines):
-    """Prints what scripts said and what the engine calls an error, each once."""
+    """Prints what scripts said and what the engine calls an error, each once.
+
+    With several players the server and each client have a log of their own."""
+    starts = [i for i, line in enumerate(lines) if line.startswith(LOG)]
+    if len(starts) > 1:
+        for start, end in zip(starts, [*starts[1:], len(lines)]):
+            print(lines[start])
+            tell(lines[start + 1 : end])
+        return
     said, kind, bare = [], None, 0
     for line in lines:
         if re.match(r"(\d{4}-\d\d-\d\dT|\[FLog::)", line):
