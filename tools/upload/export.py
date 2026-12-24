@@ -106,13 +106,13 @@ def write(path, pieces):
 
 
 def picture(path):
-    """Checks a texture and returns its fingerprint."""
+    """Checks a texture and returns its fingerprint and its size."""
     with open(path, "rb") as file:
         data = file.read()
     assert data[:4] == b"\x89PNG", f"{os.path.basename(path)} is no PNG"
     wide, high = struct.unpack(">II", data[16:24])
     assert max(wide, high) <= PIXELS, f"{os.path.basename(path)} is {wide} x {high}"
-    return hashlib.sha256(data).hexdigest()[:16]
+    return hashlib.sha256(data).hexdigest()[:16], max(wide, high)
 
 
 def export(job):
@@ -144,8 +144,8 @@ def export(job):
                     path = f"{name}/{file}"
                     if path not in pictures:
                         pictures[path] = picture(f"{folder}/{path}")
-                    meshes[piece]["textures"][kind] = pictures[path]
-        return job, None, meshes, {mark: path for path, mark in pictures.items()}
+                    meshes[piece]["textures"][kind] = pictures[path][0]
+        return job, None, meshes, {mark: {"path": path, "pixels": pixels} for path, (mark, pixels) in pictures.items()}
     except Exception as problem:  # noqa: BLE001  (named at the end, the rest goes on)
         return job, f"{type(problem).__name__}: {problem}", None, None
 

@@ -1048,7 +1048,7 @@ def frond(w, h, at, out, up, bend=0.0, centre=None, cut=2):
     return c
 
 
-def bough(w, h, at, a, slope, fold, centre):
+def bough(w, h, at, a, slope, fold, centre, cut=2):
     """A drooping branch, folded along its stem so it has body from every side."""
     out = np.array((math.cos(a), math.sin(a), 0.0))
     up = unit(out + (0, 0, slope))
@@ -1056,12 +1056,12 @@ def bough(w, h, at, a, slope, fold, centre):
     over = np.cross(up, side)
     over = over if over[2] > 0 else -over
     verts, uvs = [], []
-    for t in (0, 0.5, 1):
+    for t in np.linspace(0, 1, cut + 1):
         root = at + up * h * t - (0, 0, 0.2 * h * t * t)
         for k in (-1, 0, 1):
             verts.append(root + side * k * w / 2 * math.cos(fold) - over * abs(k) * w / 2 * math.sin(fold))
             uvs.append((0.5 + 0.49 * k, 0.995 * t))
-    faces = [[3 * j + i, 3 * j + i + 1, 3 * j + i + 4, 3 * j + i + 3] for j in (0, 1) for i in (0, 1)]
+    faces = [[3 * j + i, 3 * j + i + 1, 3 * j + i + 4, 3 * j + i + 3] for j in range(cut) for i in (0, 1)]
     verts, uvs = np.array(verts), np.array(uvs)
     s = Shape(verts, [], [])
     for f in faces:
@@ -1090,6 +1090,36 @@ def spruce(p, tall, seed):
     p.add("leaf_spruce", NONE, *[frond(1.7, 3.6, (0, 0, tall - 3.2), np.array((math.cos(a), math.sin(a), 0)), (0, 0, 1), centre=np.array((0, 0, tall - 6))) for a in (0.2, 1.8)])
 
 
+def far_spruce(p, tall, seed):
+    """What a spruce looks like from far away: the same shape with a few big branches."""
+    r = rng(seed)
+    p.add("bark", (200, 186, 172), rod((0, 0, -1), (0, 0, tall * 0.9), 0.022 * tall + 0.2, 4, end=0.08))
+    levels = max(8, int(tall / 3.4))
+    for k in range(levels):
+        t = k / levels
+        z, reach = tall * (0.07 + 0.9 * t), (tall * 0.2 + 0.8) * (1 - t) ** 0.8 + 1.1
+        n = 5 if t < 0.6 else 4
+        for i in range(n):
+            a = k * 2.1 + 2 * math.pi * i / n + r.normal(0, 0.12)
+            p.add("leaf_spruce", NONE, bough(reach * 1.4, reach * 1.05, np.array((0, 0, z)), a, -0.62 + 0.8 * t, math.radians(50), np.array((0, 0, z - reach * 0.5)), cut=1))
+    p.add("leaf_spruce", NONE, *[frond(1.9, tall * 0.13, (0, 0, tall * 0.9), np.array((math.cos(a), math.sin(a), 0)), (0, 0, 1), centre=np.array((0, 0, tall - 6)), cut=1) for a in (0.2, 1.8)])
+
+
+@prop("spruce_tall_far", "none")
+def spruce_tall_far(p):
+    far_spruce(p, 44, 51)
+
+
+@prop("spruce_mid_far", "none")
+def spruce_mid_far(p):
+    far_spruce(p, 32, 52)
+
+
+@prop("spruce_small_far", "none")
+def spruce_small_far(p):
+    far_spruce(p, 16, 53)
+
+
 @prop("spruce_tall", "none")
 def spruce_tall(p):
     spruce(p, 44, 51)
@@ -1105,13 +1135,13 @@ def spruce_small(p):
     spruce(p, 16, 53)
 
 
-def birch(p, tall, seed):
+def birch(p, tall, seed, far=False):
     r = rng(seed)
     sway = r.uniform(-1, 1, 2) * tall * 0.035
-    trunk = curve([(0, 0, -1), (sway[0] * 0.4, sway[1] * 0.4, tall * 0.3), (*sway, tall * 0.65), (*(sway * 1.8), tall * 0.96)], 5)
+    trunk = curve([(0, 0, -1), (sway[0] * 0.4, sway[1] * 0.4, tall * 0.3), (*sway, tall * 0.65), (*(sway * 1.8), tall * 0.96)], 1 if far else 5)
     for a, b, t in zip(trunk, trunk[1:], np.linspace(0, 1, len(trunk) - 1)):
         w = (0.017 * tall + 0.16) * (1 - 0.82 * t)
-        p.add("birch", NONE, rod(a, b + unit(b - a) * 0.05, w, 10, end=w * 0.95))
+        p.add("birch", NONE, rod(a, b + unit(b - a) * 0.05, w, 4 if far else 10, end=w * 0.95))
     centre = np.array((*(sway * 1.1), tall * 0.62))
     for i in range(17):
         t = r.uniform(0.36, 0.95)
@@ -1120,12 +1150,13 @@ def birch(p, tall, seed):
         reach = tall * 0.26 * math.sin(math.pi * min(1, (1.12 - t) * 1.05)) + 1.5
         out = np.array((math.cos(a), math.sin(a), 0))
         tip = root + out * reach * 0.75 + (0, 0, reach * 0.62)
-        p.add("birch", (120, 108, 100), rod(root, tip, 0.13, 6, end=0.04))
-        for k in range(3):
+        if not far:
+            p.add("birch", (120, 108, 100), rod(root, tip, 0.13, 6, end=0.04))
+        for k in range(2 if far else 3):
             at = root + (tip - root) * r.uniform(0.25, 0.85)
             d = out * r.uniform(0.5, 1.1) + (r.normal(0, 0.45), r.normal(0, 0.45), r.uniform(-0.1, 0.8))
-            s = reach * r.uniform(0.75, 1.1) + 1.4
-            p.add("leaf_birch", NONE, frond(s, s, at, unit((r.normal(), r.normal(), 1.2)), d, -0.1 * s, centre))
+            s = (reach * r.uniform(0.75, 1.1) + 1.4) * (1.15 if far else 1)
+            p.add("leaf_birch", NONE, frond(s, s, at, unit((r.normal(), r.normal(), 1.2)), d, -0.1 * s, centre, cut=1 if far else 2))
 
 
 @prop("birch_tall", "none")
@@ -1136,6 +1167,16 @@ def birch_tall(p):
 @prop("birch_mid", "none")
 def birch_mid(p):
     birch(p, 22, 62)
+
+
+@prop("birch_tall_far", "none")
+def birch_tall_far(p):
+    birch(p, 30, 61, far=True)
+
+
+@prop("birch_mid_far", "none")
+def birch_mid_far(p):
+    birch(p, 22, 62, far=True)
 
 
 @prop("shrub", "none")

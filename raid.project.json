@@ -43,7 +43,7 @@
 			"$properties": {
 				"StreamingEnabled": true,
 				"StreamingTargetRadius": 768,
-				"StreamingMinRadius": 128
+				"StreamingMinRadius": 64
 			},
 			"Terrain": {
 				"$properties": {
