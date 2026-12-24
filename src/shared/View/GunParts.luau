@@ -69,11 +69,12 @@ end
 -- The part of a gun that opens for loading: barrels, cylinder or feed cover.
 function GunParts.hinged(gun: Guns.Gun, open: number): CFrame
 	local pivots = gun.rig.pivots
+	local cylinder: Vector3? = pivots.Cylinder
 	if gun.reload == "breakOpen" then
 		return about(gun.drill.hinge or pivots.Magazine, CFrame.Angles(math.rad(-TIP * open), 0, 0))
-	elseif gun.reload == "cylinder" and pivots.Cylinder then
+	elseif gun.reload == "cylinder" and cylinder then
 		-- The crane's pin is low on the left of the frame.
-		local pin = pivots.Cylinder + Vector3.new(-0.03, -0.085, 0)
+		local pin = cylinder + Vector3.new(-0.03, -0.085, 0)
 		return about(pin, CFrame.Angles(0, 0, math.rad(SWING * open)))
 	elseif gun.drill.hinge then
 		return about(gun.drill.hinge, CFrame.Angles(math.rad(COVER * open), 0, 0))

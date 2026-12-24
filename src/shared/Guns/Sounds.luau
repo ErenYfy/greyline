@@ -270,10 +270,11 @@ end
 -- began. `at` is when the click itself is to be heard, as a share of `length`;
 -- the recordings start up to a third of a second before it.
 function GunSounds.due(set: string, sounds: { Timed }, length: number, from: number, to: number): { Handling }
-	local leads = Leads[GunSounds.get(set).handling] or {}
+	local leads: { [string]: number } = Leads[GunSounds.get(set).handling] or {}
 	local found: { Handling } = {}
 	for _, sound in sounds do
-		local start = math.max(0, sound.at * length - (leads[sound.name] or 0))
+		local lead: number = leads[sound.name] or 0
+		local start = math.max(0, sound.at * length - lead)
 		if start > from and start <= to then
 			table.insert(found, sound.name :: any)
 		end
