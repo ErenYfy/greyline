@@ -36,6 +36,7 @@ local Surfaces: { [string]: Surface } = {
 	planks = { base = "WoodPlanks", tile = 5 },
 	plaster = { base = "Plaster", tile = 14 },
 	plastic = { base = "Plastic", tile = 8 },
+	prints = { base = "SmoothPlastic", tile = 1, picture = true },
 	ribbed = { base = "Metal", tile = 8 },
 	roofing = { base = "RoofShingles", tile = 14 },
 	rubber = { base = "Rubber", tile = 6 },

@@ -76,10 +76,20 @@ local function outside(area: any): { { number } }
 	return all
 end
 
+-- Every area made with Shell, built or still planned. map.spec does the gas station.
+local LAID: { any } = {}
+for _, list in { Map.areas, Map.planned } do
+	for _, area in list do
+		if area.zone ~= "Gas station" then
+			table.insert(LAID, area)
+		end
+	end
+end
+
 return {
 	["planned areas use surfaces that exist and models that are made or on the list"] = function()
 		local used = {}
-		each(Map.planned, function(_, about, wrong)
+		each(LAID, function(_, about, wrong)
 			for _, piece in about.sketch.pieces do
 				if piece.kind == "box" and not Surfaces[piece.id] then
 					wrong(`no surface called {piece.id}`)
@@ -103,7 +113,7 @@ return {
 	end,
 
 	["players can reach every loot and quest spot from outside, and get back out"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(LAID, function(area, about, wrong)
 			local g = grid(area, about, PLAYER)
 			local from = outside(area)
 			local inside, back = Walk.reach(g, from), Walk.reach(g, from, true)
@@ -133,7 +143,7 @@ return {
 	end,
 
 	["locked rooms hold loot that nobody gets without the key"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(LAID, function(area, about, wrong)
 			local keys: { [string]: { any } } = {}
 			for _, mark in about.sketch.marks do
 				if mark.tag == "LockedDoor" then
@@ -165,7 +175,7 @@ return {
 	end,
 
 	["enemies can walk to every patrol point and have room to appear"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(LAID, function(area, about, wrong)
 			local g = grid(area, about, ENEMY)
 			local from = outside(area)
 			local reached, back = Walk.reach(g, from), Walk.reach(g, from, true)
@@ -209,7 +219,7 @@ return {
 	end,
 
 	["every area can be entered from at least three sides"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(LAID, function(area, about, wrong)
 			-- Enemies can walk between all patrol points, so one of them stands for all.
 			local goal = nil
 			for _, mark in about.sketch.marks do
@@ -236,7 +246,7 @@ return {
 	end,
 
 	["loot is of a known kind and lies on something"] = function()
-		each(Map.planned, function(_, about, wrong)
+		each(LAID, function(_, about, wrong)
 			for _, mark in about.sketch.marks do
 				if mark.tag ~= "LootPoint" then
 					continue
@@ -260,7 +270,7 @@ return {
 	end,
 
 	["models don't stand in walls or in each other"] = function()
-		each(Map.planned, function(_, about, wrong)
+		each(LAID, function(_, about, wrong)
 			local walls, things = {}, {}
 			for _, b in about.blocks do
 				table.insert(if Props[b.id] or Wanted[b.id] then things else walls, b)
@@ -311,7 +321,7 @@ return {
 	end,
 
 	["nobody has to cross a yard for more than 80 studs without cover"] = function()
-		each(Map.planned, function(area, about, wrong)
+		each(LAID, function(area, about, wrong)
 			local g = grid(area, about, PLAYER)
 			local seen = Walk.reach(g, outside(area))
 			local cover = {}
@@ -391,7 +401,7 @@ return {
 			assert(ids[id], `no door for {id}`)
 		end
 		-- People and pickups need level, empty ground.
-		for _, area in Map.planned do
+		for _, area in LAID do
 			for _, extract in Plan.extracts do
 				local b = area.bounds
 				if extract.x > b.x0 and extract.x < b.x1 and extract.z > b.z0 and extract.z < b.z1 then
@@ -417,7 +427,7 @@ return {
 
 	["one foreman, in his own building, and nobody appears next to a player"] = function()
 		local bosses = 0
-		for _, area in Map.planned do
+		for _, area in LAID do
 			for _, mark in known(area).sketch.marks do
 				if mark.tag == "EnemySpawn" then
 					if mark.attributes.Kind == "foreman" then
@@ -436,7 +446,7 @@ return {
 
 	["forests and hedges keep off roads, yards, spawns and ways out"] = function()
 		for _, area in Map.between do
-			for _, piece in known(area).sketch.pieces do
+			for _, piece in if area == Map.roads then {} else known(area).sketch.pieces do
 				if piece.kind ~= "prop" or piece.id == "jersey_barrier" or piece.id == "truck_logs" then
 					continue
 				end

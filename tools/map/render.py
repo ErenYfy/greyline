@@ -136,6 +136,8 @@ def material(surface, clear=0.0, glow=False, overlay=False):
         im.interpolation = "Cubic" if folder == "leaves/" else "Linear"
         link(im.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.85 if folder else 0.45
+        if surface == "prints":  # stencils show only their letters
+            alpha = im.outputs["Alpha"]
         if folder:
             if folder == "leaves/":  # alpha cut-out as the game does it, plus light through the leaf
                 cut = n.new("ShaderNodeMath")
@@ -373,6 +375,8 @@ def grass():
 
 def distance_forest():
     """Beyond the area: hills and a tree line, so previews don't end at an edge."""
+    if AREA != "Gasstation":
+        return far_country()
     r = np.random.default_rng(3)
     for _ in range(1300):
         a, d = r.uniform(0, 2 * math.pi), r.uniform(170, 520)
@@ -395,6 +399,32 @@ def distance_forest():
         x0, x1 = (-1400, -189) if s < 0 else (152, 1400)
         b = library.box((x1 - x0, 32.2, 0.8), ((x0 + x1) / 2, -104.5, -0.3), r=0)
         show("far road", mesh("far road", [(material("asphalt"), (214, 214, 216), b.v, b.f, b.n, project(b.v, b.f, SURFACES["asphalt"]["tile"]))]))
+
+
+def far_country():
+    """The same for areas that bring their own roads and trees: only what lies past their ground."""
+    g, r = DATA["ground"], np.random.default_rng(3)
+    x0, z0 = g["x0"], g["z0"]
+    x1, z1 = x0 + (len(g["rows"][0]) - 1) * g["step"], z0 + (len(g["rows"]) - 1) * g["step"]
+    reach = 620
+    for _ in range(2600):
+        x, z = r.uniform(x0 - reach, x1 + reach), r.uniform(z0 - reach, z1 + reach)
+        away = max(x0 - x, x - x1, z0 - z, z - z1)
+        if away < 6 or r.random() > 0.35 + away / 500:
+            continue
+        kind = ["spruce_tall", "spruce_mid", "birch_tall"][int(r.choice(3, p=[0.55, 0.3, 0.15]))]
+        show("far", prop_mesh(kind), roblox((x, -1.5 + away * 0.03, z), (0, r.uniform(0, 360), 0)) @ Matrix.Scale(r.uniform(0.85, 1.4), 4))
+    m = bpy.data.materials.new("far")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.075, 0.08, 0.035, 1)
+    finish(m, m.node_tree.nodes["Principled BSDF"].outputs[0])
+    a, b, c, d, far = x0 - MX, x1 - MX, MZ - z1, MZ - z0, 2500
+    v = [(a, c, 0), (b, c, 0), (b, d, 0), (a, d, 0)]
+    v = [(x, y, -1.4) for x, y, _ in v] + [(math.copysign(far, x), math.copysign(far, y), 40) for x, y, _ in v]
+    me = bpy.data.meshes.new("far")
+    me.from_pydata(v, [], [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)])
+    me.materials.append(m)
+    show("far", me)
 
 
 def lights():
@@ -454,8 +484,8 @@ def sky(kind="day"):
     show("sun", sun).rotation_euler = SUN
 
 
-# name: (eye, look at) in the area's own space, x east, y up, z south; field of view
-SHOTS = {
+# The gas station's, in the area's own space, x east, y up, z south; field of view
+GAS_SHOTS = {
     "road": ((-92, 6.2, 112), (4, 8.5, 45), 50),
     "front": ((72, 6.0, 92), (4, 8.5, 28), 54),
     "pumps": ((-30, 5.8, 63), (14, 5.4, 46), 54),
@@ -471,6 +501,27 @@ SHOTS = {
 }
 
 
+RAIL_SHOTS = {
+    "yard": ((452, 7, -272), (620, 9, -248), 62),
+    "tunnel": ((872, 6.5, -262), (960, 9, -246), 56),
+    "dock": ((664, 6, -300), (560, 10, -345), 62),
+    "depot": ((458, 8.8, -350), (560, 9, -392), 68),
+    "cold": ((790, 6.4, -368), (720, 7, -400), 68),
+    "hall": ((553, 6.4, -28), (520, 10, -120), 70),
+    "crates": ((458, 20.4, -76), (560, 6, -130), 70),
+    "shed": ((672, 6.4, -138), (780, 9, -172), 66),
+    "sorting": ((668, 6.2, -26), (760, 6, -40), 68),
+    "row": ((446, 6.4, 54), (560, 9, 40), 58),
+    "above": ((330, 210, 240), (680, -30, -200), 46),
+}
+INDOOR = {"shop", "till", "workshop", "office", "stock", "bay", "depot", "cold", "hall", "crates", "shed", "sorting"}
+# Rail yard and later areas give their places on the map itself, not from the area's middle.
+SHOTS = GAS_SHOTS if AREA == "Gasstation" else {
+    name: (*(tuple(p - q for p, q in zip(place, (MX, 0, MZ))) for place in shot[:2]), shot[2])
+    for name, shot in {"Railyard": RAIL_SHOTS}[AREA].items()
+}
+
+
 def shoot(name):
     eye, at, fov = SHOTS[name]
     cam = bpy.data.cameras.new("cam")
@@ -483,11 +534,12 @@ def shoot(name):
     cam.angle = math.radians(fov)
     cam.clip_end, cam.clip_start = 4000, 0.05
     scene.camera = ob
-    indoor = name in ("shop", "till", "workshop", "office", "stock", "bay")
-    scene.view_settings.exposure = {"bay": 0.6}.get(name, 1.35 if indoor else 0.5)
+    indoor = name in INDOOR
+    scene.view_settings.exposure = {"bay": 0.6, "depot": 1.9, "hall": 1.9, "crates": 1.9, "shed": 1.9, "sorting": 1.9, "cold": 1.9}.get(name, 1.35 if indoor else 0.5)
     for node in _haze:
-        node.inputs["From Min"].default_value = 230 if name == "above" else 60
-        node.inputs["From Max"].default_value = 1130 if name == "above" else 960
+        start = 230 if name == "above" and AREA == "Gasstation" else 420 if name == "above" else 60
+        node.inputs["From Min"].default_value = start
+        node.inputs["From Max"].default_value = start + (900 if start < 400 else 1500)
     scene.render.filepath = str(OUT / f"shots/{name}.png")
     t = time.time()
     bpy.ops.render.render(write_still=True)
