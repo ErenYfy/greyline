@@ -33,6 +33,13 @@ for _, thing in game:GetDescendants() do
 	pcall(silence, thing)
 end
 
+-- What the server wants done, until it is done or a new life begins. Clearing the
+-- attribute here would hide it when the server asks for the same thing again.
+local idle = true
+local function order()
+	return if idle then nil else Players.LocalPlayer:GetAttribute("WatchDo")
+end
+
 local PAGES = {
 	"traders",
 	"guns",
@@ -171,7 +178,43 @@ pcall(function()
 	require(me.PlayerScripts:WaitForChild("PlayerModule", 10)):GetControls():Disable()
 end)
 
+-- The other players as this one sees them.
+local function others()
+	local root = me.Character and me.Character.PrimaryPart
+	local best, far = nil, math.huge
+	local said = {}
+	for _, player in Players:GetPlayers() do
+		if player == me then
+			continue
+		end
+		local body = player.Character
+		local chest = body and body:FindFirstChild("UpperTorso")
+		local humanoid = body and body:FindFirstChildOfClass("Humanoid")
+		if root and chest and humanoid then
+			local away = (chest.Position - root.Position).Magnitude
+			local params = RaycastParams.new()
+			params.FilterDescendantsInstances = { me.Character }
+			local from = workspace.CurrentCamera.CFrame.Position
+			local hit = workspace:Raycast(from, (chest.Position - from) * 1.05, params)
+			local clear = hit ~= nil and hit.Instance:IsDescendantOf(body)
+			table.insert(
+				said,
+				`{player.Name} {math.floor(away)} studs away, in view {clear}, {#body:GetDescendants()} things, health {humanoid.Health}`
+			)
+			if humanoid.Health > 0 and away < far then
+				best, far = chest, away
+			end
+		else
+			table.insert(said, `{player.Name} without a body here`)
+		end
+	end
+	return best, far, table.concat(said, ", ")
+end
+
 local function nearest()
+	if order() == "duel" then
+		return others()
+	end
 	local root = me.Character and me.Character.PrimaryPart
 	local best, far = nil, 250
 	for _, soldier in root and CollectionService:GetTagged("Soldier") or {} do
@@ -192,7 +235,7 @@ RunService:BindToRenderStep("WatchLook", Enum.RenderPriority.Camera.Value - 1, f
 	local body = me.Character
 	local humanoid = body and body:FindFirstChildOfClass("Humanoid")
 	local from = camera.CFrame.Position
-	local job = me:GetAttribute("WatchDo")
+	local job = order()
 	if job == "loot" then
 		camera.CFrame = CFrame.lookAt(from, me:GetAttribute("WatchAt"))
 	elseif target and target.Parent then
@@ -243,7 +286,8 @@ local function search()
 	end
 end
 me:GetAttributeChangedSignal("WatchAt"):Connect(function()
-	if me:GetAttribute("WatchDo") ~= "loot" then
+	idle = false
+	if order() ~= "loot" then
 		return
 	end
 	task.wait(3)
@@ -251,10 +295,10 @@ me:GetAttributeChangedSignal("WatchAt"):Connect(function()
 	if not ok then
 		warn(`GLWATCH search: {problem}`)
 	end
-	me:SetAttribute("WatchDo", nil)
+	idle = true
 end)
 me.CharacterAdded:Connect(function()
-	me:SetAttribute("WatchDo", nil)
+	idle = true
 end)
 -- Gets the gun ready like a player would.
 local GunController = require(Client.GunController)
@@ -276,12 +320,19 @@ end
 -- After being sent to a fight, nothing but fighting for a while.
 local fightsTill = 0
 me:GetAttributeChangedSignal("WatchAt"):Connect(function()
-	if me:GetAttribute("WatchDo") == "fight" then
+	idle = false
+	local job = order()
+	if job == "fight" or job == "duel" then
 		fightsTill = os.clock() + 14
+	end
+	if job == "duel" then
+		task.wait(3)
+		local _, _, seen = others()
+		print(`GLWATCH {me.Name} sees: {seen}`)
 	end
 end)
 local function still()
-	local job = me:GetAttribute("WatchDo")
+	local job = order()
 	return job == "loot" or job == "exit"
 end
 

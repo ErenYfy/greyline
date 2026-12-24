@@ -68,6 +68,35 @@ if raid then
 	end
 end
 
+-- Enemies that have somewhere to go and stay where they are.
+local STILL, FAR_OFF = 10, 6 -- seconds, studs to the goal
+local still = {}
+local stood = 0
+if raid then
+	task.spawn(function()
+		while task.wait(1) do
+			for w in _G.WatchWalkers or {} do
+				local at = w.root.Position
+				local was = still[w]
+				local done = w.root.Parent == nil or w.humanoid.Health <= 0
+				if done or w.goal == nil or (w.goal - at).Magnitude < FAR_OFF then
+					still[w] = nil
+				elseif was == nil or (was.at - at).Magnitude > 2 or (was.goal - w.goal).Magnitude > 2.5 then
+					still[w] = { at = at, goal = w.goal, since = os.clock(), told = false }
+				elseif not was.told and os.clock() - was.since > STILL then
+					was.told = true
+					stood += 1
+					local why = if w.stuck
+						then (if #w.points == 0 then "no way there" else "gave up")
+						elseif w.waiting then "waits for a path"
+						else `on the way, try {w.tries}, point {w.index} of {#w.points}`
+					print(`GLWATCH stands still: {w.root.Parent.Name} at {at}, wants {w.goal}, {why}`)
+				end
+			end
+		end
+	end)
+end
+
 local function living()
 	local list = {}
 	for _, soldier in CollectionService:GetTagged("Soldier") do
@@ -104,6 +133,16 @@ local function report()
 		table.sort(said)
 		table.clear(counts)
 		print(`GLWATCH {#living()} enemies live. {table.concat(said, ", ")}`)
+		local going, now = 0, 0
+		for w in _G.WatchWalkers or {} do
+			going += if w.goal and w.humanoid.Health > 0 then 1 else 0
+			now += if still[w] and still[w].told then 1 else 0
+		end
+		print(
+			`GLWATCH ways: {going} enemies have a goal, {now} of them stand still, {stood} did so far, {(
+				_G.WatchPaths or {}
+			).falls} paths over an edge refused`
+		)
 	end
 	for _, player in Players:GetPlayers() do
 		local body = player.Character
@@ -125,7 +164,10 @@ local FREE = { rail_tunnel = true, logging_road = true }
 
 local function spot(kind)
 	local list = {}
-	if kind == "fight" then
+	if kind == "duel" then
+		local first = Players:GetPlayers()[1]
+		return first and first.Character and first.Character.PrimaryPart
+	elseif kind == "fight" then
 		for _, soldier in living() do
 			table.insert(list, soldier.PrimaryPart)
 		end
@@ -164,9 +206,15 @@ end
 
 -- Puts everybody where something happens. The client reads what to do there.
 local function send(kind)
-	for _, player in Players:GetPlayers() do
+	for i, player in Players:GetPlayers() do
 		local body = player.Character
 		local place = spot(kind)
+		if kind == "duel" and i == 1 then
+			-- Stays, and the others come.
+			player:SetAttribute("WatchDo", kind)
+			player:SetAttribute("WatchAt", place and place.Position + Vector3.new(0, 0.1, 0))
+			continue
+		end
 		if kind == "die" then
 			if body and not deaths[player] then
 				print(`GLWATCH the test kills {player.Name}, nobody else did`)
@@ -175,7 +223,7 @@ local function send(kind)
 		elseif body and place then
 			local at = if kind == "exit"
 				then place.Position
-				else beside(place, if kind == "fight" then 20 else 3)
+				else beside(place, if kind == "loot" then 3 else 20)
 			player:SetAttribute("WatchDo", kind)
 			player:SetAttribute("WatchAt", place.Position)
 			pcall(function()
@@ -212,6 +260,18 @@ local PLAN = {
 	[14] = "loot",
 	[15] = "exit",
 }
+if workspace:GetAttribute("WatchPlayers") > 1 then
+	PLAN = {
+		[2] = "duel",
+		[4] = "duel",
+		[6] = "fight",
+		[8] = "loot",
+		[9] = "exit",
+		[12] = "duel",
+		[14] = "fight",
+		[16] = "exit",
+	}
+end
 local round = 0
 while os.clock() - began < seconds do
 	task.wait(15)
