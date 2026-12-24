@@ -71,10 +71,10 @@ function HandPose.pull(progress: number, middle: number): Pose
 	local fist = along(PULL, progress)
 	local item = fist * CFrame.new(STANDS - Vector3.new(0, middle, 0))
 	-- The left hand comes up to the ring and pulls it away to the side.
-	local ring = item * Vector3.new(-0.12, middle * 2, 0)
+	local ring = item * Vector3.new(-0.05, middle * 2 + 0.03, 0)
 	local reach = Ease.ramp(progress, 0.15, 0.5)
 	local away = Ease.ramp(progress, RING_OFF - 0.04, 1.05)
-	local left = Vector3.new(-0.7, -2, -0.6):Lerp(ring + Vector3.new(-0.16, -0.08, 0.04), reach)
+	local left = Vector3.new(-0.7, -2, -0.6):Lerp(ring + Vector3.new(-0.07, -0.02, 0.02), reach)
 	left = left:Lerp(Vector3.new(-0.95, -1.9, -0.7), away)
 	local off = progress >= RING_OFF
 	return {
@@ -82,7 +82,7 @@ function HandPose.pull(progress: number, middle: number): Pose
 		right = fist.Position,
 		left = if progress < 1 then left else nil,
 		ring = not off,
-		leftRing = if off and progress < 1 then CFrame.new(left + Vector3.new(0.18, 0.1, -0.02)) else nil,
+		leftRing = if off and progress < 1 then CFrame.new(left + Vector3.new(0.12, 0.06, -0.04)) else nil,
 	}
 end
 
@@ -123,7 +123,7 @@ local SWINGS: { [string]: { Key } } = {
 	},
 }
 -- The handle sits at the front edge of the fist, so the arm doesn't cover it.
-local FRONT = Vector3.new(0, 0.1, -0.14)
+local FRONT = Vector3.new(0, 0.07, -0.06)
 -- A long tool is held lower and further out, or it fills the view.
 local LONG = Vector3.new(0.08, -0.32, -0.2)
 
@@ -182,8 +182,8 @@ function HandPose.use(move: string, now: number, size: Vector3): Pose
 	-- The bag stands on the left hand while the right one keeps reaching in.
 	local reach = Ease.window(now % 1.3, 0.1, 0.4, 0.65, 1)
 	local left = Vector3.new(-0.2, -0.85, -1.35) + low
-	local bag = left + Vector3.new(0.02, 0.12, -0.12)
-	local right = Vector3.new(0.75, -0.8, -1):Lerp(bag + Vector3.new(0.3, 0.12 + size.Y * 0.4, 0.14), reach)
+	local bag = left + Vector3.new(0.02, 0.06, 0)
+	local right = Vector3.new(0.75, -0.8, -1):Lerp(bag + Vector3.new(0.16, 0.08 + size.Y * 0.4, 0.06), reach)
 		+ low * 0.5
 	return {
 		item = CFrame.new(bag) * CFrame.Angles(math.rad(-8), math.rad(180), 0),

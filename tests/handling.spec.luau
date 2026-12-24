@@ -58,7 +58,9 @@ return {
 				end
 				local before, during = pose(0), pose(1)
 				assert(before.gun ~= during.gun, gun.id)
-				local near = (during.support - during.magazine.Position).Magnitude
+				local magazine = gun.rig.pivots.Magazine
+				local foot = (gun.rig.grips.magazine or magazine) - magazine
+				local near = (during.support - during.magazine * foot).Magnitude
 				assert(near < 0.45, `{gun.id}: the hand is {near} from the magazine`)
 				local hold = Holds[gun.hold]
 				local arm = ArmPose.solve(hold.left.shoulder, during.support, hold.left.pole)

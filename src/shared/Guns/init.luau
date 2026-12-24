@@ -1,6 +1,8 @@
 --!strict
--- Every gun in the game by id: its figures are in Figures, its points in Points.
+-- Every gun in the game by id: its figures are in Figures, its points in Points
+-- and where hands hold it in Grips.
 local Figures = require("@self/Figures")
+local Grips = require("@self/Grips")
 local GunData = require("./Gunsmith/Data/Guns")
 local Make = require("@self/Make")
 local Points = require("@self/Points")
@@ -15,7 +17,14 @@ local list: { Types.Gun } = {}
 local byId: { [string]: Types.Gun } = {}
 for id, figures in Figures do
 	local data = assert(GunData[id], `{id} has no gunsmith data`)
-	local rig = assert(Points[id], `{id} has no points`)
+	local at = assert(Points[id], `{id} has no points`)
+	local rig = {
+		points = at.points,
+		pivots = at.pivots,
+		min = at.min,
+		max = at.max,
+		grips = assert(Grips[id], `{id} isn't measured, run tools/holds/grips.py`),
+	}
 	local gun = Make.gun(id, figures, data.caliber, data.class, rig)
 	table.insert(list, gun)
 	byId[id] = gun

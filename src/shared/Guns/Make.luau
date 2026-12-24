@@ -147,7 +147,7 @@ function Make.gun(
 	return {
 		id = id,
 		name = figures.name,
-		hold = if pistol then "pistol" else "rifle",
+		hold = if pistol then "pistol" elseif figures.action == "pump" then "pump" else "rifle",
 		reload = reload.reload,
 		rig = rig,
 		caliber = caliber,

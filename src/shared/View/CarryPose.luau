@@ -2,6 +2,7 @@
 -- How someone looks from outside with a gun: side on, stock at the shoulder,
 -- both hands on it. Measured from the body's own joints and the gun's own
 -- points, so it works for any gun. Everything is in upper torso space.
+local Grip = require("./Grip")
 local GunTypes = require("../Guns/Types")
 
 export type Body = {
@@ -21,8 +22,8 @@ local PRONE_BUTT = Vector3.new(-0.5, -0.15, 0.05)
 local BUTT = Vector3.new(-0.2, 0.32, -0.12) -- end of the stock, from the right shoulder joint
 
 -- The arm's end is a big block, so it goes under the gun, which lies on top.
-local UNDER = Vector3.new(0, -0.38, 0)
-local MAGAZINE_HAND = Vector3.new(0, -0.45, 0)
+local UNDER = Vector3.new(0, -0.36, 0)
+local MAGAZINE_HAND = Vector3.new(0, -0.04, 0) -- from the foot of the magazine
 local BEHIND = Vector3.new(0.12, -0.22, 0.16)
 
 -- Where someone lying down looks, seen from their chest. The arms and the neck
@@ -66,16 +67,23 @@ end
 
 -- Where the left hand is while loading: at the magazine, or where the rounds go in.
 local function loading(rig: GunTypes.Rig): Vector3
-	local hatch: Vector3? = rig.pivots.LoadingPort or rig.pivots.Cylinder
-	return if hatch then hatch + UNDER / 2 else rig.pivots.Magazine + MAGAZINE_HAND
+	local magazine = rig.grips.magazine
+	if magazine then
+		return Vector3.new(0, magazine.Y, magazine.Z) + MAGAZINE_HAND
+	end
+	return (rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.pivots.Magazine) + UNDER / 2
+end
+
+-- Along the underside: 0 is the front of the handguard, 1 the magazine well.
+local function below(rig: GunTypes.Rig, share: number): Vector3
+	local line = rig.grips.under
+	local front, back = line[1].Z, line[#line].Z
+	return Grip.under(rig, front + (back - front) * share) + UNDER
 end
 
 -- A big gun comes closer, or the left hand wouldn't reach it.
 local function near(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): CFrame
-	local points = rig.points
-	local places = if how == "reload"
-		then { loading(rig) }
-		else { points.Handguard + UNDER, points.MagWell + UNDER }
+	local places = if how == "reload" then { loading(rig) } else { below(rig, 0), below(rig, 1) }
 	local away = gun * places[1] - body.leftShoulder
 	for _, place in places do
 		local other = gun * place - body.leftShoulder
@@ -132,14 +140,13 @@ function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: stri
 	if short(rig) then
 		return rig.points.PistolGrip + UNDER / 2 + Vector3.new(-0.1, 0, 0)
 	end
-	local front, back = rig.points.Handguard + UNDER, rig.points.MagWell + UNDER
 	for step = 0, 10 do
-		local point = front:Lerp(back, step / 10)
+		local point = below(rig, step / 10)
 		if (gun * point - body.leftShoulder).Magnitude <= body.arm * 0.98 then
 			return point
 		end
 	end
-	return back
+	return below(rig, 1)
 end
 
 -- Leg angles in radians that lower the hips by `drop` with the feet flat.

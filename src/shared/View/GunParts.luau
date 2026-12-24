@@ -52,6 +52,11 @@ local function about(pivot: Vector3, rotation: CFrame): CFrame
 	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
 end
 
+-- A bolt `back` and turned up by `lift`, 0 to 1 each.
+function GunParts.bolt(back: number, lift: number): CFrame
+	return CFrame.new(0, 0, GunParts.BOLT_TRAVEL * back) * CFrame.Angles(0, 0, math.rad(LIFT * lift))
+end
+
 function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 	local rig = gun.rig
 	local pivots = rig.pivots
@@ -62,10 +67,10 @@ function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 		then GunParts.boltBack(input)
 		else input.charge
 	local moved: { [string]: CFrame } = {
-		Bolt = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * back)
-			* CFrame.Angles(0, 0, math.rad(LIFT * (input.lift or 0))),
+		Bolt = GunParts.bolt(back, input.lift or 0),
 		Slide = CFrame.new(0, 0, SLIDE_TRAVEL * back),
 	}
+	moved.BoltHandle = moved.Bolt -- some models have it on its own
 	if gun.action == "pump" then
 		moved.Pump = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * input.charge)
 	end
