@@ -1,17 +1,13 @@
 --!strict
 -- Builds the map when the raid server starts: ground, then every area's pieces
 -- from src/shared/Map, then the invisible tagged parts other systems read.
---
--- Props are cloned from ReplicatedStorage.Assets.Props.<id>. A prop that isn't
--- in the game yet is left out and named in one warning; nothing stands in.
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Layout = require(ReplicatedStorage.Shared.Map)
 local Plan = require(ReplicatedStorage.Shared.Map.Plan)
-local Props = require(ReplicatedStorage.Shared.Map.Props)
-local Sketch = require(ReplicatedStorage.Shared.Map.Sketch)
 local Surfaces = require(ReplicatedStorage.Shared.Map.Surfaces)
 
 local Map = {}
@@ -23,191 +19,6 @@ local HIGH = 60
 
 local folder = Instance.new("Folder")
 folder.Name = "Map"
-
-local function colour(c: { number }): Color3
-	return Color3.fromRGB(c[1], c[2], c[3])
-end
-
-local function place(piece: Sketch.Piece): CFrame
-	return CFrame.new(piece.at[1], piece.at[2], piece.at[3])
-		* CFrame.fromOrientation(math.rad(piece.turn[1]), math.rad(piece.turn[2]), math.rad(piece.turn[3]))
-end
-
--- Our own surface pictures live in MaterialService under the surface's name.
--- Until they are there, the built-in material shows.
-local function dress(part: BasePart, surface: string)
-	local info = Surfaces[surface]
-	part.Material = (Enum.Material :: any)[info.base]
-	if MaterialService:FindFirstChild(surface) then
-		part.MaterialVariant = surface
-	end
-end
-
-local function base(name: string, size: Vector3, at: CFrame): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanTouch = false
-	part.Size = size
-	part.CFrame = at
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	return part
-end
-
-local function box(piece: Sketch.Piece): Instance
-	local part = base(piece.id, Vector3.new(piece.size[1], piece.size[2], piece.size[3]), place(piece))
-	dress(part, piece.id)
-	part.Color = colour(piece.colour)
-	part.Transparency = piece.clear
-	part.CanCollide = piece.solid
-	part.CanQuery = piece.solid and piece.clear < 1 -- sight and shots pass what can't be seen
-	part.CastShadow = piece.clear < 0.2
-	return part
-end
-
-local missing: { [string]: boolean } = {}
-
-local function asset(kind: string, id: string): Instance?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local shelf = assets and assets:FindFirstChild(kind)
-	local found = shelf and shelf:FindFirstChild(id)
-	if found == nil then
-		missing[`{kind}/{id}`] = true
-	end
-	return found
-end
-
--- Trees: only the trunk stops people, sight and bullets, as wide as this.
-local TRUNKS: { [string]: number } =
-	{ spruce_tall = 1.7, spruce_mid = 1.3, spruce_small = 0.8, birch_tall = 1.4, birch_mid = 1 }
-
-local function trunk(piece: Sketch.Piece): Part
-	local wide, high = TRUNKS[piece.id] * piece.size[1], 14 * piece.size[1]
-	local part = base("Trunk", Vector3.new(wide, high, wide), place(piece) * CFrame.new(0, high / 2, 0))
-	part.Material = Enum.Material.Wood
-	part.Transparency = 1
-	part.CastShadow = false
-	return part
-end
-
-local function prop(piece: Sketch.Piece): Instance?
-	local source = asset("Props", piece.id)
-	if source == nil then
-		return nil
-	end
-	local model = source:Clone() :: Model
-	local collide = Props[piece.id].collide
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-			part.CanTouch = false
-			part.CanCollide = collide ~= "none"
-			-- Leaves, netting and window panes let sight and bullets through.
-			local pane = collide == "window" and string.sub(part.Name, 1, 5) == "glass"
-			local thin = string.sub(part.Name, 1, 5) == "leaf_" or part.Name == "netting"
-			part.CanQuery = not thin and not pane and not TRUNKS[piece.id]
-			if thin then
-				part.CanCollide = part.Name == "netting"
-			end
-		end
-	end
-	if piece.size[1] ~= 1 then
-		model:ScaleTo(piece.size[1])
-	end
-	model:PivotTo(place(piece))
-	if TRUNKS[piece.id] then
-		trunk(piece).Parent = model
-	end
-	return model
-end
-
-local function overlay(piece: Sketch.Piece): Instance?
-	local source = asset("Overlays", piece.id)
-	if source == nil then
-		return nil
-	end
-	local part = base(piece.id, Vector3.new(piece.size[1], piece.size[2], 0.05), place(piece))
-	part.Transparency = 1
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CastShadow = false
-	local picture = source:Clone() :: Decal
-	-- A piece's front is +Z, which Roblox calls the back.
-	picture.Face = Enum.NormalId.Back
-	picture.Parent = part
-	return part
-end
-
-local function climb(piece: Sketch.Piece): Instance
-	local truss = Instance.new("TrussPart")
-	truss.Name = "Ladder"
-	truss.Anchored = true
-	truss.Size = Vector3.new(2, piece.size[2], 2)
-	truss.CFrame = place(piece)
-	truss.Transparency = 1
-	truss.CanQuery = false
-	truss.CastShadow = false
-	truss:AddTag("Ladder")
-	return truss
-end
-
-local BUILD: { [string]: (Sketch.Piece) -> Instance? } =
-	{ box = box, prop = prop, overlay = overlay, climb = climb }
-
-local function mark(point: Sketch.Mark, parent: Instance)
-	local at = CFrame.new(point.at[1], point.at[2], point.at[3]) * CFrame.Angles(0, math.rad(point.turn), 0)
-	local part = base(point.tag, Vector3.new(point.size[1], point.size[2], point.size[3]), at)
-	part.Transparency = 1
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CastShadow = false
-	for name, value in point.attributes do
-		part:SetAttribute(name, value)
-	end
-	part:AddTag(point.tag)
-	part.Parent = parent
-end
-
-local function lamp(light: Sketch.Light, parent: Instance)
-	local part = base("Lamp", Vector3.new(0.2, 0.2, 0.2), CFrame.new(light.at[1], light.at[2], light.at[3]))
-	part.Transparency = 1
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CastShadow = false
-	local source: any
-	if light.cone then
-		source = Instance.new("SpotLight")
-		source.Face = Enum.NormalId.Bottom
-		source.Angle = light.cone
-	else
-		source = Instance.new("PointLight")
-	end
-	source.Range = light.range
-	source.Brightness = light.bright
-	source.Color = colour(light.colour)
-	source.Shadows = true
-	source.Parent = part
-	part.Parent = parent
-end
-
-local function build(name: string, sketch: Sketch.Sketch)
-	local area = Instance.new("Folder")
-	area.Name = name
-	for _, piece in sketch.pieces do
-		local made = BUILD[piece.kind](piece)
-		if made then
-			made.Parent = area
-		end
-	end
-	for _, light in sketch.lights do
-		lamp(light, area)
-	end
-	for _, point in sketch.marks do
-		mark(point, area)
-	end
-	area.Parent = folder
-end
 
 local function ground()
 	local terrain = workspace.Terrain
@@ -260,18 +71,12 @@ end
 function Map.start()
 	ground()
 	for _, area in Layout.areas do
-		build(area.zone, area.build())
+		Builder.build(area.zone, area.build()).Parent = folder
 	end
-	build("Edges", Layout.edges())
+	Builder.build("Roads", Layout.roads.build()).Parent = folder
+	Builder.build("Edges", Layout.edges()).Parent = folder
 	folder.Parent = workspace
-	local names = {}
-	for name in missing do
-		table.insert(names, name)
-	end
-	if #names > 0 then
-		table.sort(names)
-		warn(`[Map] {#names} models or pictures are not in the game yet: {table.concat(names, ", ")}`)
-	end
+	Builder.report("Map")
 end
 
 return Map

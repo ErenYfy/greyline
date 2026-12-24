@@ -15,6 +15,7 @@ local DROP = 9 -- jumped down without thinking
 
 -- Open in the middle, so their box would lie: only what stands on the floor counts.
 local OPEN = {
+	tunnel_portal = true,
 	car_lift = true,
 	price_sign = true,
 	guard_tower = true,
