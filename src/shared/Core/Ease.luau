@@ -32,6 +32,18 @@ function Ease.window(t: number, a: number, b: number, c: number, d: number): num
 	return Ease.ramp(t, a, b) * (1 - Ease.ramp(t, c, d))
 end
 
+-- Follows a list of points in time, smoothly in between.
+function Ease.along(t: number, points: { { at: number, share: number } }): number
+	local last = points[1]
+	for _, point in points do
+		if t < point.at then
+			return last.share + (point.share - last.share) * Ease.ramp(t, last.at, point.at)
+		end
+		last = point
+	end
+	return last.share
+end
+
 function Ease.lerp(a: number, b: number, t: number): number
 	return a + (b - a) * t
 end

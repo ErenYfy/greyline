@@ -79,18 +79,18 @@ local function leave()
 	end
 end
 
-local function go(id: string)
+local function go(to: string)
+	local next = PAGES[to]
+	local why = if next and next.open then next.open() else nil
+	if why then
+		notice, noticeUntil = why, os.clock() + NOTICE
+		return
+	end
 	leave()
-	if id == "stash" then
+	if next then
+		page = to
+	elseif to == "stash" then
 		InventoryScreen.open()
-	elseif PAGES[id] then
-		local open = PAGES[id].open
-		local why = if open then open() else nil
-		if why then
-			notice, noticeUntil = why, os.clock() + NOTICE
-		else
-			page = id
-		end
 	end
 end
 
@@ -132,6 +132,8 @@ function LobbyScreen.start()
 			elseif action.name == "back" or PAGES[page].click(action) == false then
 				leave()
 			end
+		elseif action.name == "go" then
+			go(action.arg)
 		elseif PAGES[action.name] or action.name == "stash" then
 			go(action.name)
 		elseif action.name == "late" then

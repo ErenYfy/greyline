@@ -2,6 +2,7 @@
 -- What every page of the lobby has in common: the bar with all pages along the
 -- top, the foot, news, and small pieces that several pages use.
 local Items = require("../Items")
+local LobbyBar = require("./LobbyBar")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
@@ -23,19 +24,6 @@ local Page = {}
 
 Page.WIDTH = 1840 -- of the area, at 1920 x 1080
 local HEAD, FOOT = 34, 26 -- free space under the bar and above the foot
-
--- Every page, in the order of the tabs. The ids are those of client/LobbyScreen.
-local TABS: { { id: string, name: string } } = {
-	{ id = "raid", name = "RAID" },
-	{ id = "stash", name = "STASH" },
-	{ id = "traders", name = "TRADERS" },
-	{ id = "hideout", name = "HIDEOUT" },
-	{ id = "guns", name = "GUNSMITH" },
-	{ id = "quests", name = "QUESTS" },
-	{ id = "market", name = "MARKET" },
-	{ id = "insurance", name = "INSURANCE" },
-	{ id = "uniform", name = "UNIFORM" },
-}
 
 local MOST_NEWS = 3
 local LINE = 24
@@ -92,22 +80,7 @@ export type Finish = {
 
 function Page.finish(sheet: Sheet.Sheet, width: number, height: number, look: Finish)
 	local s = math.min(width / 1920, height / 1080)
-	local tabs: { Widgets.Tab } = {}
-	local active = 0
-	for i, tab in TABS do
-		local action: Sheet.Action = if tab.id == "raid"
-			then { name = "back", arg = nil }
-			else { name = "go", arg = tab.id }
-		tabs[i] = {
-			text = tab.name,
-			action = if tab.id == look.page then nil else action,
-			note = if look.notes then look.notes[tab.id] else nil,
-		}
-		if tab.id == look.page then
-			active = i
-		end
-	end
-	Widgets.bar(sheet, width, s, tabs, active, if look.marks then Sheet.number(look.marks) else nil)
+	LobbyBar.draw(sheet, width, s, look.page, look.marks, look.notes)
 	local top = Widgets.foot(sheet, width, height, s, look.keys or {})
 	local news = look.news or {}
 	local first = math.max(1, #news - 1) -- the last two

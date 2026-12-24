@@ -192,7 +192,7 @@ function GunServer.lower(player: Player, down: boolean)
 end
 
 local function finishReload(player: Player, holder: Holder, now: number, early: number?)
-	local kind = GunState.finishReload(holder.state, now, early)
+	local kind = GunState.finishReload(holder.gun, holder.state, now, early)
 	if kind then
 		local dropped: Items.Item?
 		if kind == "jam" then
@@ -202,7 +202,7 @@ local function finishReload(player: Player, holder: Holder, now: number, early: 
 				dropped.issued = true
 			end
 		else
-			dropped = GunLoad.swap(holder.person, holder.item)
+			dropped = GunLoad.finish(kind, holder.person, holder.item)
 		end
 		holder.state = GunLoad.state(holder.gun, holder.person, holder.item, holder.state)
 		used(player, dropped)
@@ -253,18 +253,22 @@ local function launch(
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { by }
+	local pellets = if ammo.ammo then ammo.ammo.pellets or 1 else 1
+	local scatters = gun.spread * wide + (if ammo.ammo then ammo.ammo.scatter or 0 else 0)
 	local aim = spread(direction, gun.spread * wide)
 	local share = if ammo.ammo then ammo.ammo.speed else 1
 	local speed = gun.muzzleSpeed * share
 	local loud = Ballistics.loud(gun, share)
-	table.insert(flights, {
-		by = by,
-		shooter = shooter,
-		gun = gun,
-		ammo = ammo,
-		bullet = Projectile.new(origin, aim, speed),
-		params = params,
-	})
+	for _ = 1, pellets do
+		table.insert(flights, {
+			by = by,
+			shooter = shooter,
+			gun = gun,
+			ammo = ammo,
+			bullet = Projectile.new(origin, if pellets == 1 then aim else spread(direction, scatters), speed),
+			params = params,
+		})
+	end
 	for _, other in Players:GetPlayers() do
 		if shooter == nil or other ~= shooter :: Player then
 			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed)
@@ -336,11 +340,17 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 	)
 end
 
--- `jammed` is what the player saw: racking a gun and reloading it aren't the same.
+-- `jammed` is what the player saw: racking a gun and reloading it aren't the
+-- same. "stop" closes a gun that is being loaded round by round.
 local function onReload(player: Player, jammed: unknown)
 	local now = os.clock()
 	local holder = holders[player]
 	if holder == nil or head(player) == nil or lowered[player] or not limits.other:allow(player, now) then
+		return
+	end
+	if jammed == "stop" then
+		GunState.stop(holder.gun, holder.state, now)
+		tell(player)
 		return
 	end
 	if

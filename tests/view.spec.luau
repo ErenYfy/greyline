@@ -86,7 +86,7 @@ return {
 				{ aim = 0, sprint = 1, wall = 0 },
 				{ aim = 0, sprint = 0, wall = 1 },
 			}
-			for _, kind in { "loaded", "empty" } do
+			for kind in gun.reloadTime do
 				for p = 0, 1, 0.02 do
 					table.insert(
 						inputs,
@@ -111,6 +111,38 @@ return {
 			end
 		end)
 	end,
+	["a gun is loaded round by round without a jump, and the hand works the action"] = function()
+		each(function(gun)
+			if gun.inside then
+				local last: any = nil
+				for _, kind in { "open", "round", "round", "clip", "close" } do
+					local steps = math.ceil(gun.reloadTime[kind] * 60)
+					for i = 0, steps do
+						local pose = GunPose.solve(
+							gun,
+							{ aim = 0, sprint = 0, wall = 0, reload = { kind = kind, progress = i / steps } }
+						)
+						if last then
+							assert((pose.support - last.support).Magnitude < 0.42, `{kind} hand jumps`)
+							assert(math.abs(pose.open - last.open) < 0.25, `{kind} snaps open`)
+						end
+						last = pose
+					end
+				end
+			end
+			if gun.action ~= "self" then
+				local rest, most = GunPose.solve(gun, STILL), 0
+				for p = 0, 0.999, 0.01 do
+					local pose = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, cycle = p })
+					most = math.max(most, pose.charge)
+					local hold = Holds[gun.hold]
+					local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+					assert(right.stretched < 0.25, "the bolt is out of reach")
+				end
+				assert(most > 0.95 and rest.charge == 0 and rest.lift == 0)
+			end
+		end)
+	end,
 	["the support hand touches the handguard"] = function()
 		each(function(gun)
 			local pose = GunPose.solve(gun, STILL)
@@ -120,7 +152,7 @@ return {
 	end,
 	["a reload has no jumps"] = function()
 		each(function(gun)
-			for _, kind in { "loaded", "empty" } do
+			for kind in gun.reloadTime do
 				local last: any = nil
 				local steps = math.ceil(gun.reloadTime[kind] * 60)
 				for i = 0, steps do
@@ -153,8 +185,14 @@ return {
 	["a reload starts and ends exactly in the normal hold"] = function()
 		each(function(gun)
 			local rest = GunPose.solve(gun, STILL)
-			for _, kind in { "loaded", "empty" } do
-				for _, progress in { 0, 1 } do
+			for kind in gun.reloadTime do
+				-- Round by round, only opening starts there and only closing ends there.
+				local ends = if kind == "open"
+					then { 0 }
+					elseif kind == "close" then { 1 }
+					elseif kind == "round" or kind == "clip" then {}
+					else { 0, 1 }
+				for _, progress in ends do
 					local pose = GunPose.solve(
 						gun,
 						{ aim = 0, sprint = 0, wall = 0, reload = { kind = kind, progress = progress } }

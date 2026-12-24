@@ -67,7 +67,7 @@ function Inventory.new(id: string, uid: string): Item
 		if def.stack > 1 then
 			item.count = 1
 		end
-		if def.magazine then
+		if def.magazine or def.holds then
 			item.rounds = {}
 		end
 		if def.armor then
@@ -558,10 +558,11 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 		return "gone"
 	end
 	local magDef, ammoDef = Items.get(mag.item.id), Items.get(stack.item.id)
-	if magDef == nil or ammoDef == nil or magDef.magazine == nil or ammoDef.ammo == nil then
+	local takes = magDef and (magDef.magazine or magDef.holds)
+	if takes == nil or ammoDef == nil or ammoDef.ammo == nil then
 		return "caliber"
 	end
-	if magDef.magazine.caliber ~= ammoDef.ammo.caliber then
+	if takes.caliber ~= ammoDef.ammo.caliber then
 		return "caliber"
 	end
 	local have = Inventory.count(stack.item)
@@ -569,7 +570,7 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 		return "count"
 	end
 	local rounds: { string } = mag.item.rounds or {}
-	if #rounds + count > magDef.magazine.size then
+	if #rounds + count > takes.size then
 		return "full"
 	end
 	setFree(mag.item, Inventory.freeRounds(mag.item) + (if stack.item.issued then count else 0))

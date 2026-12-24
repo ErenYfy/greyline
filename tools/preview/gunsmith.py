@@ -81,13 +81,13 @@ def light(direction, strength, angle, colour=(1, 1, 1)):
     scene.collection.objects.link(sun)
 
 
-light((-0.6, 1.2, 0.9), 4.2, 20, (1, 0.97, 0.92))
-light((1, 0.4, 0.5), 1.6, 40, (0.85, 0.92, 1))
-light((0.2, 0.6, -1), 3, 20)
+light((-0.6, 1.2, 0.9), 5.5, 20, (1, 0.95, 0.86))
+light((1, 0.4, 0.5), 1.6, 40, (1, 0.9, 0.74))
+light((0.2, 0.6, -1), 6, 20, (1, 0.88, 0.7))
 world = bpy.data.worlds.new("World")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.54, 0.58, 1)
-world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
+world.node_tree.nodes["Background"].inputs[0].default_value = (0.56, 0.54, 0.5, 1)
+world.node_tree.nodes["Background"].inputs[1].default_value = 0.85
 scene.world = world
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 40
