@@ -85,8 +85,14 @@ end
 
 local function send(root: Root)
 	stale[root] = nil
-	for viewer in root.viewers do
-		show(viewer, root)
+	for viewer in table.clone(root.viewers) do
+		if reach(viewer, root.item.uid) then
+			show(viewer, root)
+		else
+			-- Walked away: what others do with it is no longer theirs to see.
+			root.viewers[viewer] = nil
+			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, nil)
+		end
 	end
 end
 
