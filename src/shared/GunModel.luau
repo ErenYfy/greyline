@@ -1,7 +1,11 @@
 --!strict
 -- A gun made of its real Blender parts, ready to be posed. Models live in
--- ReplicatedStorage.Assets.Guns.<id>, laid out in the gun's own space.
+-- ReplicatedStorage.Assets.Guns.<id>, laid out in the gun's own space, and in
+-- Assets.GunParts.<id> for parts, around the point where they mount.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require("./Items")
+local Pieces = require("./Gunsmith/Pieces")
 
 export type GunModel = {
 	root: Model,
@@ -26,13 +30,13 @@ end
 
 -- Returns nil if the model isn't in the game. There are no stand-ins on purpose:
 -- a missing gun should be obvious, not a grey block.
-function GunModel.new(id: string, magazinePivot: Vector3): GunModel?
+function GunModel.new(id: string, magazinePivot: Vector3, item: Items.Item?): GunModel?
 	if not GunModel.exists(id) then
 		warn(`[Guns] no model for {id} in ReplicatedStorage.Assets.Guns`)
 		return nil
 	end
-	local source = (ReplicatedStorage :: any).Assets.Guns[id] :: Model
-	local root = source:Clone()
+	local root = Instance.new("Model")
+	root.Name = id
 	local self: any = setmetatable({
 		root = root,
 		parts = {},
@@ -40,16 +44,16 @@ function GunModel.new(id: string, magazinePivot: Vector3): GunModel?
 		names = {},
 		magazinePivot = CFrame.new(magazinePivot),
 	}, GunModel)
-	for _, part in root:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			table.insert(self.parts, part)
-			table.insert(self.rest, part.CFrame)
-			table.insert(self.names, part.Name)
-		end
+	for _, piece in Pieces.of((ReplicatedStorage :: any).Assets, id, item) do
+		local part = piece.part:Clone()
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Parent = root
+		table.insert(self.parts, part)
+		table.insert(self.rest, piece.rest)
+		table.insert(self.names, piece.name)
 	end
 	return self
 end

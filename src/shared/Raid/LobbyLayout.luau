@@ -34,9 +34,11 @@ local LobbyLayout = {}
 -- Everything there is besides the raid. client/LobbyScreen opens them.
 local PAGES: { { id: string, name: string } } = {
 	{ id = "stash", name = "Stash and gear [Tab]" },
+	{ id = "guns", name = "Build your gun" },
 	{ id = "quests", name = "Quests and skills" },
 	{ id = "insurance", name = "Insurance" },
 }
+local IN_ROW = 5 -- page buttons
 
 local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, y: number, w: number)
 	local mine: Member? = nil
@@ -271,13 +273,14 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	local rightW = math.clamp(math.floor(width * 0.24), 250, 340)
 	local leftW = math.min(620, width - edge * 2 - gap - rightW)
 	local rightX = width - edge - rightW
-	local buttonW = math.floor((width - edge * 2 - 8 * (#PAGES - 1)) / #PAGES)
+	local inRow = math.min(#PAGES, IN_ROW)
+	local buttonW = math.floor((width - edge * 2 - 8 * (inRow - 1)) / inRow)
 	for i, page in PAGES do
 		local note = screen.notes[page.id]
 		Sheet.button(
 			sheet,
-			edge + (i - 1) * (buttonW + 8),
-			top + 58,
+			edge + (i - 1) % inRow * (buttonW + 8),
+			top + 58 + (i - 1) // inRow * 46,
 			buttonW,
 			40,
 			if note then `{page.name}  ·  {note}` else page.name,
@@ -288,7 +291,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	if screen.xp then
 		QuestLayout.level(sheet, width - edge - 260, top + 8, 260, screen.xp)
 	end
-	local y = top + 122
+	local y = top + 76 + math.ceil(#PAGES / inRow) * 46
 	Sheet.box(sheet, edge, y, leftW, 64, Style.panel)
 	Sheet.text(sheet, edge + 16, y + 9, leftW - 32, "HALVARD", { size = 20, bold = true })
 	Sheet.text(

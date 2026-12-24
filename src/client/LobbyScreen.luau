@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local GunsmithScreen = require("./GunsmithScreen")
 local Input = require("./Input")
 local InsuranceScreen = require("./InsuranceScreen")
 local InventoryClient = require("./InventoryClient")
@@ -26,9 +27,17 @@ local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
 
-type Page = { solve: (width: number, height: number) -> Sheet.Sheet, click: (action: Sheet.Action) -> () }
+type Page = {
+	solve: (width: number, height: number) -> Sheet.Sheet?, -- nil closes it
+	click: (action: Sheet.Action) -> boolean?, -- false closes it
+	open: (() -> string?)?, -- why it can't open now
+	close: (() -> ())?,
+	grab: (() -> ())?, -- a click on nothing
+}
 
-local PAGES: { [string]: Page } = { quests = QuestScreen, insurance = InsuranceScreen }
+-- A button with the action "back" is taken care of here.
+local PAGES: { [string]: Page } =
+	{ quests = QuestScreen, insurance = InsuranceScreen, guns = GunsmithScreen } :: any
 local page: string? = nil
 
 local function questsReady(): number
@@ -47,6 +56,14 @@ local function notes(): { [string]: string }
 		quests = if done > 0 then `{done} done` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
 	} :: any
+end
+
+local function leave()
+	local close = if page then PAGES[page].close else nil
+	page = nil
+	if close then
+		close()
+	end
 end
 
 function LobbyScreen.start()
@@ -76,15 +93,23 @@ function LobbyScreen.start()
 		local at = UserInputService:GetMouseLocation()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
+			local grab = if page then PAGES[page].grab else nil
+			if grab then
+				grab()
+			end
 			return
 		elseif page then
-			if action.name == "back" then
-				page = nil
-			else
-				PAGES[page].click(action)
+			if action.name == "back" or PAGES[page].click(action) == false then
+				leave()
 			end
 		elseif PAGES[action.name] then
-			page = action.name
+			local open = PAGES[action.name].open
+			local why = if open then open() else nil
+			if why then
+				notice, noticeUntil = why, os.clock() + NOTICE
+			else
+				page = action.name
+			end
 		elseif action.name == "stash" then
 			InventoryScreen.open()
 		else
@@ -98,11 +123,15 @@ function LobbyScreen.start()
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
-			page = nil
+			leave()
+		end
+		local shown = if page then PAGES[page].solve(size.X, size.Y) else nil
+		if shown == nil then
+			leave()
 		end
 		local progress = ProgressClient.get()
-		sheet = if page
-			then PAGES[page].solve(size.X, size.Y)
+		sheet = if shown
+			then shown
 			else LobbyLayout.solve(view, {
 				width = size.X,
 				height = size.Y,

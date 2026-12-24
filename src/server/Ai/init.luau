@@ -11,6 +11,7 @@ local Eyes = require("@self/Eyes")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
+local Guns = require(ReplicatedStorage.Shared.Guns)
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Loot = require("./Loot")
@@ -107,8 +108,8 @@ local function onBang(kind: string, position: Vector3, by: Model?)
 	end
 end
 
-local function onShot(by: Model, _: any, origin: Vector3, direction: Vector3)
-	Ai.hear(origin, Senses.LOUDNESS.shot, by)
+local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3)
+	Ai.hear(origin, Senses.LOUDNESS.shot * (gun.loud or 1), by)
 	if byModel[by] then
 		return
 	end

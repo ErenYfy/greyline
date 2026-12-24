@@ -11,6 +11,7 @@ export type Ammo = Types.Ammo
 
 local files: { { Types.Def } } = {
 	require("@self/Guns"),
+	require("@self/GunParts"),
 	require("@self/Medical"),
 	require("@self/Food"),
 	require("@self/Raid"),

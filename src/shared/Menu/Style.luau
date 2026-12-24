@@ -22,6 +22,7 @@ Style.bad = { 170, 66, 56 } :: Colour
 Style.sorts = {
 	gun = { 62, 66, 62 },
 	magazine = { 74, 68, 50 },
+	part = { 58, 62, 68 },
 	ammo = { 88, 76, 46 },
 	armor = { 56, 66, 74 },
 	worn = { 60, 66, 60 },
