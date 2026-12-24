@@ -136,9 +136,13 @@ local function choose(player: Player, nextOne: boolean): (string?, { Items.Item 
 	return nil, {}
 end
 
-local function onPick(player: Player)
+local function onPick(player: Player, wanted: unknown)
 	if limit:allow(player, os.clock()) then
-		local id, items = choose(player, true)
+		local asked = type(wanted) == "string" and Kinds.get(wanted) ~= nil
+		if asked then
+			picked[player] = wanted :: string
+		end
+		local id, items = choose(player, not asked)
 		Net.event("GrenadePick"):FireClient(player, id, #items)
 	end
 end

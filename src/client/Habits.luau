@@ -1,0 +1,75 @@
+--!strict
+-- What this player has examined, and their keys 4 to 9.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
+local Health = require("./Health")
+local Input = require("./Input")
+local InventoryClient = require("./InventoryClient")
+local Items = require(ReplicatedStorage.Shared.Items)
+local Net = require(ReplicatedStorage.Shared.Net)
+local ProgressClient = require("./ProgressClient")
+local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+
+local Habits = {}
+
+local known: Examine.Known = {}
+local keys: Quick.Keys = {}
+local listeners: { () -> () } = {}
+
+-- True while it shows as "?".
+function Habits.hidden(item: Items.Item): boolean
+	return Examine.hidden(known, item, InventoryClient.stash() ~= nil)
+end
+
+function Habits.keyOf(id: string): string?
+	return Quick.keyOf(keys, id)
+end
+
+-- Puts this kind of item on a key, or takes it off again.
+function Habits.setKey(key: string, id: string)
+	Net.event("QuickKeys"):FireServer(key, id)
+end
+
+function Habits.onChanged(listener: () -> ())
+	table.insert(listeners, listener)
+end
+
+local function use(key: string)
+	local id, person = keys[key], InventoryClient.person()
+	local def = id and Items.get(id)
+	if def == nil or person == nil then
+		return
+	end
+	local item = Quick.find(person, def.id)
+	if item == nil then
+		ProgressClient.say(`No {def.name} in your rig or pockets`)
+	elseif def.grenade then
+		Net.event("GrenadePick"):FireServer(def.id)
+	else
+		Health.use(item.uid)
+	end
+end
+
+function Habits.start()
+	local function changed()
+		for _, listener in listeners do
+			listener()
+		end
+	end
+	Net.event("KnownItems").OnClientEvent:Connect(function(new: Examine.Known)
+		known = new
+		changed()
+	end)
+	Net.event("QuickKeys").OnClientEvent:Connect(function(new: Quick.Keys)
+		keys = new
+		changed()
+	end)
+	for _, key in Quick.KEYS do
+		Input.onPressed(`quick{key}` :: any, function()
+			use(key)
+		end)
+	end
+end
+
+return Habits
