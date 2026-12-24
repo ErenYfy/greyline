@@ -18,6 +18,9 @@ export type Element = {
 	colour: Style.Colour?,
 	align: ("left" | "right" | "middle")?,
 	bold: boolean?,
+	round: number?, -- radius of the corners
+	turn: number?, -- degrees, around the middle
+	picture: string?, -- item id
 	action: Action?, -- what a click does
 }
 
