@@ -5,13 +5,19 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
 
+local Ai = require(Common.Ai)
+local Carry = require(Common.Carry)
 local Characters = require(Common.Characters)
+local Grenades = require(Common.Grenades)
 local GunServer = require(Common.GunServer)
+local Health = require(Common.Health)
+local InventoryServer = require(Common.InventoryServer)
+local Loot = require(Common.Loot)
 local Map = require(Common.Map)
+local Melee = require(Common.Melee)
+local RaidFlow = require(Common.RaidFlow)
+local Saves = require(Common.Saves)
 local Range = require("@self/Range")
-
-local START_GUN = "ar556_sentry"
-local START_MAGS = 6
 
 -- Brass and other loose bits touch the ground but never a player.
 PhysicsService:RegisterCollisionGroup("Debris")
@@ -20,18 +26,27 @@ PhysicsService:CollisionGroupSetCollidable("Debris", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
 
 -- The map comes first: other systems read its tagged parts when they start.
-Map.start()
-Range.build()
+-- Set the attribute TestRange on Workspace to get the shooting range instead.
+if workspace:GetAttribute("TestRange") then
+	Range.build()
+else
+	Map.start()
+end
 GunServer.onHit(function(hit)
 	Range.hit(hit.result)
 end)
 GunServer.start()
-Characters.onSpawn(function(player, character)
-	for _, part in character:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CollisionGroup = "Players"
-		end
-	end
-	GunServer.give(player, START_GUN, START_MAGS)
+Health.start()
+Grenades.start()
+Melee.start()
+Carry.start()
+Characters.onSpawn(function(_, character)
+	Carry.add(character)
 end)
+Loot.start()
+InventoryServer.start()
+Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on the body
+Saves.start()
+Ai.start()
 Characters.start()
+RaidFlow.start()

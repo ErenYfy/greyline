@@ -3,7 +3,24 @@
 -- call back once. Keys typed into a text box or used by a menu are ignored.
 local UserInputService = game:GetService("UserInputService")
 
-export type Action = "fire" | "aim" | "reload" | "mode" | "sprint" | "crouch"
+export type Action =
+	"fire"
+	| "aim"
+	| "reload"
+	| "mode"
+	| "sprint"
+	| "crouch"
+	| "inventory"
+	| "interact"
+	| "heal"
+	| "raid"
+	| "grenade"
+	| "nextGrenade"
+	| "melee"
+	| "primary"
+	| "secondary"
+	| "holster"
+	| "nextGun"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -11,13 +28,36 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	reload = { Enum.KeyCode.R, Enum.KeyCode.ButtonX },
 	mode = { Enum.KeyCode.B, Enum.KeyCode.DPadLeft },
 	sprint = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 },
+	inventory = { Enum.KeyCode.Tab, Enum.KeyCode.ButtonSelect },
+	interact = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
 	crouch = { Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB },
+	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
+	raid = { Enum.KeyCode.O, Enum.KeyCode.DPadDown },
+	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },
+	nextGrenade = { Enum.KeyCode.T, Enum.KeyCode.DPadRight },
+	melee = { Enum.KeyCode.V, Enum.KeyCode.ButtonR3 },
+	primary = { Enum.KeyCode.One },
+	secondary = { Enum.KeyCode.Two },
+	holster = { Enum.KeyCode.Three },
+	nextGun = { Enum.KeyCode.DPadDown },
 }
 
 local Input = {}
 
 local held: { [Action]: boolean } = {}
 local pressed: { [Action]: { () -> () } } = {}
+
+local menuOpen = false
+
+-- While a menu is open only the key that closes it still works.
+function Input.setMenu(open: boolean)
+	menuOpen = open
+	table.clear(held)
+end
+
+function Input.inMenu(): boolean
+	return menuOpen
+end
 
 local function actionOf(input: InputObject): Action?
 	for action, keys in BINDINGS do
@@ -42,7 +82,7 @@ end
 function Input.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local action = actionOf(input)
-		if action == nil or processed then
+		if action == nil or processed or (menuOpen and action ~= "inventory") then
 			return
 		end
 		held[action] = true

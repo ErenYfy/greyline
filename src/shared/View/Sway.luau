@@ -38,9 +38,11 @@ function Sway.step(
 	grounded: boolean,
 	aim: number,
 	sprint: number,
-	dt: number
+	dt: number,
+	shake: number? -- 1 for steady hands, more with wounded arms
 ): CFrame
 	dt = math.clamp(dt, 1e-4, 0.1)
+	local unsteady = shake or 1
 	self.clock += dt
 	local pitch, yaw = 0, 0
 	if self.last then
@@ -71,10 +73,10 @@ function Sway.step(
 	local breath = math.sin(self.clock * 1.5)
 	local drift = math.sin(self.clock * 0.83 + 1)
 	local steady = 1 - 0.86 * aim
-	local offset = Vector3.new(side + drift * 0.004, up + breath * 0.006, 0) * steady
+	local offset = Vector3.new(side + drift * 0.004 * unsteady, up + breath * 0.006 * unsteady, 0) * steady
 		+ carry * (1 - 0.8 * aim)
 	-- Aimed, the drift is a tiny wander of the sights instead of the whole gun.
-	local wander = aim * 0.0011
+	local wander = aim * (0.0011 + 0.007 * (unsteady - 1))
 	return CFrame.new(offset)
 		* CFrame.Angles(
 			turn.X * steady + breath * wander,

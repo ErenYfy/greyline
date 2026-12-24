@@ -1,0 +1,19 @@
+--!strict
+-- The numbers of a raid, in one place.
+return {
+	LENGTH = 35 * 60, -- seconds
+	WARN = { 10 * 60, 5 * 60, 60 }, -- seconds left when the clock shows itself
+
+	SQUAD = 4, -- players in one squad
+	PLAYERS = 16, -- players in one raid
+	SQUADS = 8, -- the map has eight places to start
+
+	GATHER = 60, -- seconds a raid waits for more squads before it leaves
+	LOCK = 3, -- seconds before leaving when nobody gets in or out any more
+	TICKET = 15 * 60, -- seconds a place in a raid stays good
+	ARRIVE = 45, -- seconds the raid waits for slow connections
+	LATE = 3 * 60, -- seconds after the start that someone still loading may enter
+
+	RESULT = 15, -- seconds the result stays before going back by itself
+	RESULT_LEAST = 2, -- a body needs a moment to come loose from its player
+}

@@ -1,0 +1,143 @@
+--!strict
+-- What an enemy carries: its gun and magazines, and gear and belongings picked
+-- from every item in the game by price. New items show up on enemies by
+-- themselves, better ones in more dangerous places.
+local GunLoad = require("../Inventory/GunLoad")
+local Inventory = require("../Inventory")
+local Items = require("../Items")
+local Kinds = require("./Kinds")
+
+local Kit = {}
+
+-- How often each thing is worn, for a drifter at the quiet edge and in the middle.
+local WORN: { { slot: Items.Slot, low: number, high: number } } = {
+	{ slot = "rig", low = 0.75, high = 1 },
+	{ slot = "backpack", low = 0.35, high = 0.7 },
+	{ slot = "armor", low = 0.2, high = 0.9 },
+	{ slot = "helmet", low = 0.25, high = 0.9 },
+	{ slot = "headset", low = 0.05, high = 0.4 },
+	{ slot = "eyes", low = 0.15, high = 0.4 },
+	{ slot = "face", low = 0.3, high = 0.5 },
+}
+local BELONGINGS = 3
+
+-- Something around this price. Cheaper is common, dearer is rare.
+local function byPrice(choices: { Items.Def }, price: number, random: () -> number): Items.Def?
+	local total, weights = 0, {}
+	for i, def in choices do
+		local ratio = math.max(def.price, 1) / price
+		weights[i] = if ratio > 1 then ratio ^ -3 else 0.3 + 0.7 * ratio
+		total += weights[i]
+	end
+	local roll = random() * total
+	for i, def in choices do
+		roll -= weights[i]
+		if roll <= 0 then
+			return def
+		end
+	end
+	return choices[#choices]
+end
+
+local function magazineFor(gun: string): (Items.Def?, Items.Def?)
+	for _, def in Items.list do
+		if def.magazine and table.find(def.magazine.fits, gun) then
+			for _, ammo in Items.list do
+				if ammo.ammo and ammo.ammo.caliber == def.magazine.caliber then
+					return def, ammo
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Returns the person and the gun item they hold.
+function Kit.make(
+	kind: Kinds.Kind,
+	danger: number,
+	random: () -> number,
+	newUid: Inventory.NewUid
+): (Items.Item, Items.Item)
+	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
+	local boss = if kind.id == "drifter" then danger else 1
+	local person = Inventory.new("@person", newUid())
+	local parts: { [string]: Items.Item } = {}
+	person.parts = parts
+
+	local gunId = kind.guns[math.floor(random() * #kind.guns) + 1]
+	local gun = Inventory.new(gunId, newUid())
+	local magDef, ammoDef = magazineFor(gunId)
+	local size = if magDef and magDef.magazine then magDef.magazine.size else 0
+	local ammo = if ammoDef then ammoDef.id else ""
+	local function magazine(share: number): Items.Item?
+		if magDef == nil or size == 0 or ammoDef == nil then
+			return nil
+		end
+		local mag = Inventory.new(magDef.id, newUid())
+		mag.rounds = table.create(math.ceil(size * share), ammo)
+		return mag
+	end
+	local first = magazine(0.6 + 0.4 * random())
+	if first then
+		gun.parts = { magazine = first }
+	end
+	parts.primary = gun
+
+	for _, worn in WORN do
+		if random() < worn.low + (worn.high - worn.low) * boss then
+			local choices: { Items.Def } = {}
+			for _, def in Items.list do
+				if table.find(def.slots, worn.slot) then
+					table.insert(choices, def)
+				end
+			end
+			local def = byPrice(choices, price, random)
+			if def then
+				-- Some things don't go together; then it goes without.
+				Inventory.put(person, Inventory.new(def.id, newUid()), {
+					holder = person.uid,
+					slot = worn.slot,
+				})
+			end
+		end
+	end
+	for _ = 1, 2 + math.floor(random() * 2) do
+		local spare = magazine(1)
+		if spare then
+			Inventory.stow(person, spare)
+		end
+	end
+	local small: { Items.Def } = {}
+	for _, def in Items.list do
+		if #def.slots == 0 and def.magazine == nil and def.size.w * def.size.h <= 2 then
+			table.insert(small, def)
+		end
+	end
+	for _ = 1, math.floor(random() * (BELONGINGS + 1)) do
+		local def = byPrice(small, price * 0.15, random)
+		if def then
+			local item = Inventory.new(def.id, newUid())
+			if def.stack > 1 then
+				item.count = 1 + math.floor(random() * def.stack * 0.5)
+			end
+			Inventory.stow(person, item)
+		end
+	end
+	Inventory.walk(person, function(item)
+		item.found = true
+		return false
+	end)
+	return person, gun
+end
+
+-- Fills the gun's own magazine again, for enemies with nowhere to keep spares.
+function Kit.refill(gun: Items.Item)
+	local magDef, ammoDef = magazineFor(gun.id)
+	local mag = GunLoad.magazine(gun)
+	if mag and magDef and magDef.magazine and ammoDef then
+		mag.rounds = table.create(magDef.magazine.size, ammoDef.id)
+	end
+end
+
+return Kit

@@ -7,13 +7,65 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: shot number, muzzle, direction · server to others: shooter, muzzle, direction, gun id
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: crouched
+	| "Look" -- client: degrees up or down, so others see it
+	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
+	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
+	| "HealthCancel" -- client: stop using it
+	| "HealthDied" -- server to owner: cause, zone, weapon
+	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
+	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
+	| "GrenadeThrow" -- client: direction, a short toss or not
+	| "GrenadeFly" -- server: number, item id, position, velocity
+	| "GrenadeBang" -- server: number, item id, position
+	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
+	| "MeleeStrike" -- client: direction, when the swing lands
+	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
+	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
+	| "InventoryNo" -- server to owner: action name, why it didn't work
+	| "RaidState" -- server to everyone in the raid: see RaidFlow.State
+	| "RaidExit" -- server to owner: the extract they stand in and what it says, nil when outside
+	| "RaidUse" -- client: open, pay or call at the extract I stand in
+	| "RaidResult" -- server to owner: how it ended, see RaidFlow.Result
+	| "RaidLeave" -- client: done with the result, back to the lobby
+	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
+	| "LobbyAsk" -- client: action name and one argument (see Lobby)
+	| "LobbyNo" -- server to owner: why it didn't work, ready to show
 
-local NAMES: { Name } = { "GunFire", "GunReload", "GunMode", "GunState", "Stance" }
+local NAMES: { Name } = {
+	"GunFire",
+	"GunReload",
+	"GunMode",
+	"GunState",
+	"Stance",
+	"Look",
+	"HealthState",
+	"HealthUse",
+	"HealthCancel",
+	"HealthDied",
+	"GrenadePick",
+	"GrenadePull",
+	"GrenadeThrow",
+	"GrenadeFly",
+	"GrenadeBang",
+	"MeleeSwing",
+	"MeleeStrike",
+	"InventoryAsk",
+	"InventoryRoot",
+	"InventoryNo",
+	"RaidState",
+	"RaidExit",
+	"RaidUse",
+	"RaidResult",
+	"RaidLeave",
+	"LobbyState",
+	"LobbyAsk",
+	"LobbyNo",
+}
 
 local folder: Folder
 

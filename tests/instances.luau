@@ -1,0 +1,268 @@
+--!strict
+-- Pretend instances for specs: enough of a character to shoot at, drop and
+-- search. Nothing here moves by itself or renders.
+local harness = require("./harness")
+
+local instances = {}
+
+local CLASSES: { [string]: { string } } = {
+	Part = { "BasePart" },
+	SpawnLocation = { "BasePart" },
+	Motor6D = {},
+	Model = {},
+}
+
+function instances.signal(): any
+	local self = { listeners = {} :: { any } }
+	function self.Connect(_, listener)
+		table.insert(self.listeners, listener)
+	end
+	function self.Once(_, listener)
+		local done = false
+		table.insert(self.listeners, function(...)
+			if not done then
+				done = true
+				listener(...)
+			end
+		end)
+	end
+	function self.fire(...)
+		-- Each listener has its own thread, so it can wait.
+		for _, listener in table.clone(self.listeners) do
+			local thread = coroutine.create(listener)
+			local ok, problem = coroutine.resume(thread, ...)
+			if not ok then
+				error(`{problem}\n{debug.traceback(thread)}`, 0)
+			end
+		end
+	end
+	return self
+end
+
+-- An instance with a parent, children, attributes and whatever else is set on it.
+function instances.new(class: string, name: string?, parent: any?): any
+	local children: { any } = {}
+	local attributes: { [string]: any } = {}
+	local changed: { [string]: any } = {}
+	local tags: { [string]: boolean } = {}
+	local values: { [string]: any } =
+		{ Name = name or class, ClassName = class, Destroying = instances.signal() }
+	local self: any = {}
+	local methods: { [string]: any } = {
+		IsA = function(_, other)
+			return class == other or table.find(CLASSES[class] or {}, other) ~= nil
+		end,
+		GetChildren = function()
+			return table.clone(children)
+		end,
+		GetDescendants = function()
+			local all = {}
+			for _, child in children do
+				table.insert(all, child)
+				table.move(child:GetDescendants(), 1, #child:GetDescendants(), #all + 1, all)
+			end
+			return all
+		end,
+		FindFirstChild = function(_, wanted)
+			for _, child in children do
+				if child.Name == wanted then
+					return child
+				end
+			end
+			return nil
+		end,
+		FindFirstChildOfClass = function(_, wanted)
+			for _, child in children do
+				if child.ClassName == wanted then
+					return child
+				end
+			end
+			return nil
+		end,
+		FindFirstAncestorOfClass = function(me, wanted)
+			local up = me.Parent
+			while up and up.ClassName ~= wanted do
+				up = up.Parent
+			end
+			return up
+		end,
+		WaitForChild = function(me, wanted)
+			return assert(me:FindFirstChild(wanted), `{me.Name} has no {wanted}`)
+		end,
+		IsDescendantOf = function(me, other)
+			local up = me.Parent
+			while up and up ~= other do
+				up = up.Parent
+			end
+			return up ~= nil
+		end,
+		SetAttribute = function(_, key, value)
+			if attributes[key] ~= value then
+				attributes[key] = value
+				if changed[key] then
+					changed[key].fire()
+				end
+			end
+		end,
+		GetAttributeChangedSignal = function(_, key)
+			changed[key] = changed[key] or instances.signal()
+			return changed[key]
+		end,
+		GetAttribute = function(_, key)
+			return attributes[key]
+		end,
+		CanSetNetworkOwnership = function()
+			return true
+		end,
+		SetNetworkOwner = function() end,
+		AddTag = function(_, tag)
+			tags[tag] = true
+		end,
+		RemoveTag = function(_, tag)
+			tags[tag] = nil
+		end,
+		HasTag = function(_, tag)
+			return tags[tag] == true
+		end,
+		ApplyImpulse = function() end,
+		SetTeleportData = function(me, data)
+			me.data = data
+		end,
+		-- Moves a character by its middle part.
+		PivotTo = function(me, to)
+			local root = me:FindFirstChild("HumanoidRootPart")
+			local from = root.CFrame:Inverse()
+			for _, part in me:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.CFrame = to * (from * part.CFrame)
+					part.Position = part.CFrame.Position
+				end
+			end
+		end,
+		Destroy = function(me)
+			for _, child in table.clone(children) do
+				child:Destroy()
+			end
+			me.Destroying.fire()
+			me.Parent = nil
+		end,
+		children = children,
+	}
+	setmetatable(self, {
+		__index = function(_, key)
+			local value = values[key]
+			return if value ~= nil then value else methods[key]
+		end,
+		__newindex = function(me, key, value)
+			if key == "Parent" then
+				local old = values.Parent
+				if old then
+					table.remove(old.children, table.find(old.children, me) :: number)
+				end
+				if value then
+					table.insert(value.children, me)
+				end
+			elseif key == "Health" and value <= 0 and values.Health > 0 then
+				values.Health = 0
+				values.Died.fire()
+				return
+			end
+			values[key] = value
+			if key == "CFrame" and value then
+				values.Position = value.Position
+			end
+		end,
+	})
+	if class == "Part" then
+		self.Transparency = 0
+	end
+	self.Parent = parent
+	return self
+end
+
+-- The joints of an R15 body: where each sits in the part above and below it.
+local JOINTS: { { any } } = {
+	{ "Root", "HumanoidRootPart", "LowerTorso", { 0, -0.8, 0 }, { 0, 0, 0 } },
+	{ "Waist", "LowerTorso", "UpperTorso", { 0, 0.2, 0 }, { 0, -0.8, 0 } },
+	{ "LeftShoulder", "UpperTorso", "LeftUpperArm", { -1, 0.56, 0 }, { 0.5, 0.39, 0 } },
+	{ "RightShoulder", "UpperTorso", "RightUpperArm", { 1, 0.56, 0 }, { -0.5, 0.39, 0 } },
+	{ "RightElbow", "RightUpperArm", "RightLowerArm", { 0, -0.33, 0 }, { 0, 0.26, 0 } },
+	{ "RightWrist", "RightLowerArm", "RightHand", { 0, -0.5, 0 }, { 0, 0.12, 0 } },
+	{ "LeftHip", "LowerTorso", "LeftUpperLeg", { -0.5, -0.2, 0 }, { 0, 0.42, 0 } },
+	{ "RightHip", "LowerTorso", "RightUpperLeg", { 0.5, -0.2, 0 }, { 0, 0.42, 0 } },
+	{ "LeftKnee", "LeftUpperLeg", "LeftLowerLeg", { 0, -0.4, 0 }, { 0, 0.38, 0 } },
+	{ "RightKnee", "RightUpperLeg", "RightLowerLeg", { 0, -0.4, 0 }, { 0, 0.38, 0 } },
+	{ "LeftAnkle", "LeftLowerLeg", "LeftFoot", { 0, -0.55, 0 }, { 0, 0.1, 0 } },
+	{ "RightAnkle", "RightLowerLeg", "RightFoot", { 0, -0.55, 0 }, { 0, 0.1, 0 } },
+}
+
+-- Puts a whole character somewhere else, turned the same way or not.
+function instances.move(character: any, middle: any)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local change = middle * root.CFrame:Inverse()
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") and part.CFrame then
+			part.CFrame = change * part.CFrame
+			part.Position = part.CFrame.Position
+		end
+	end
+end
+
+-- A character looking along -Z, its middle at `at`.
+function instances.character(parent: any, at: any?): any
+	local character = instances.new("Model", "Soldier", parent)
+	local V, C = harness.Vector3, harness.CFrame
+	local size: { [string]: { any } } = {
+		HumanoidRootPart = { V.new(2, 2, 1), C.new(0, 3, 0) },
+		Head = { V.new(1.2, 1.2, 1.2), C.new(0, 4.6, 0) },
+		UpperTorso = { V.new(2, 1.6, 1), C.new(0, 3.2, 0) },
+		LowerTorso = { V.new(2, 0.4, 1), C.new(0, 2.2, 0) },
+		LeftUpperArm = { V.new(1, 1.2, 1), C.new(-1.5, 3.4, 0) },
+		LeftLowerLeg = { V.new(1, 1.2, 1), C.new(-0.5, 0.7, 0) },
+		RightLowerLeg = { V.new(1, 1.2, 1), C.new(0.5, 0.7, 0) },
+		LeftHand = { V.new(1, 0.3, 1), C.new(-1.5, 2.1, 0) },
+		LeftUpperLeg = { V.new(1, 1.2, 1), C.new(-0.5, 1.5, 0) },
+		RightUpperLeg = { V.new(1, 1.2, 1), C.new(0.5, 1.5, 0) },
+		RightUpperArm = { V.new(1, 1.2, 1), C.new(1.5, 3.4, 0) },
+		RightLowerArm = { V.new(1, 1.1, 1), C.new(1.5, 2.7, 0) },
+		RightHand = { V.new(1, 0.3, 1), C.new(1.5, 2.1, 0) },
+		LeftFoot = { V.new(1, 0.3, 1), C.new(-0.5, 0.15, 0) },
+		RightFoot = { V.new(1, 0.3, 1), C.new(0.5, 0.15, 0) },
+	}
+	local feet = (at or V.new(0, 3, 0)) - V.new(0, 3, 0)
+	for name, box in size do
+		local part = instances.new("Part", name, character)
+		local frame = C.new(feet) * box[2]
+		part.Size, part.CFrame, part.Position = box[1], frame, frame.Position
+		part.AssemblyMass = 10
+		part.AssemblyLinearVelocity = V.zero
+	end
+	character.PrimaryPart = character:FindFirstChild("HumanoidRootPart")
+	character.PivotTo = instances.move
+	for _, joint in JOINTS do
+		local motor = instances.new("Motor6D", joint[1], character:FindFirstChild(joint[3]))
+		motor.Part0, motor.Part1 = character:FindFirstChild(joint[2]), character:FindFirstChild(joint[3])
+		motor.C0, motor.C1, motor.Enabled = C.new(table.unpack(joint[4])), C.new(table.unpack(joint[5])), true
+	end
+	local neck = instances.new("Motor6D", "Neck", character:FindFirstChild("Head"))
+	neck.Part0, neck.Part1 = character:FindFirstChild("UpperTorso"), character:FindFirstChild("Head")
+	neck.C0, neck.C1, neck.Enabled = C.new(), C.new(), true
+	local humanoid = instances.new("Humanoid", "Humanoid", character)
+	humanoid.Died = instances.signal()
+	humanoid.Running = instances.signal()
+	humanoid.HipHeight = 2
+	humanoid.WalkSpeed = 16
+	humanoid.SetStateEnabled = function() end
+	humanoid.MoveTo = function(me, goal)
+		me.goal = goal
+	end
+	local animator = instances.new("Animator", "Animator", humanoid)
+	animator.LoadAnimation = function()
+		return { Play = function() end, Stop = function() end, AdjustSpeed = function() end }
+	end
+	humanoid.Health = 100
+	humanoid.RootPart = character:FindFirstChild("HumanoidRootPart")
+	return character
+end
+
+return instances

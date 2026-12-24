@@ -6,9 +6,16 @@ export type Def = Types.Def
 export type Item = Types.Item
 export type Slot = Types.Slot
 export type Zone = Types.Zone
+export type Area = Types.Area
+export type Ammo = Types.Ammo
 
 local files: { { Types.Def } } = {
 	require("@self/Guns"),
+	require("@self/Medical"),
+	require("@self/Food"),
+	require("@self/Raid"),
+	require("@self/Grenades"),
+	require("@self/Melee"),
 }
 
 local list: { Types.Def } = {}

@@ -17,7 +17,7 @@ local Surfaces: { [string]: Surface } = {
 	birch = { base = "Wood", tile = 5 },
 	brick = { base = "Brick", tile = 6 },
 	card = { base = "Cardboard", tile = 6 },
-	ceiling = { base = "CeilingTiles", tile = 8 },
+	ceiling = { base = "Plaster", tile = 8 },
 	cloth = { base = "Fabric", tile = 3 },
 	concrete = { base = "Concrete", tile = 16 },
 	floor = { base = "CeramicTiles", tile = 8 },

@@ -15,11 +15,15 @@ export type Def = {
 	grids: { { w: number, h: number } }?, -- space inside: bags, rigs, cases
 	-- What it does. One entry per thing it can do, each read by one system.
 	gun: string?, -- id in Guns
+	grenade: string?, -- id in Grenades
+	melee: string?, -- id in Melee
 	magazine: { caliber: string, size: number, fits: { string } }?,
 	ammo: Ammo?,
 	armor: Armor?,
 	medical: Medical?,
 	food: { energy: number, water: number, time: number }?,
+	key: { uses: number }?,
+	money: boolean?,
 }
 
 export type Slot =
@@ -36,6 +40,7 @@ export type Slot =
 	| "backpack"
 	| "armband"
 	| "secure"
+	| "magazine" -- on a gun
 
 export type Ammo = {
 	caliber: string,
@@ -47,18 +52,27 @@ export type Ammo = {
 
 export type Zone = "head" | "thorax" | "stomach" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
 
+-- One side of the head or torso. The head has all but "side", the torso only
+-- front, back and side.
+export type Area = "front" | "back" | "side" | "top" | "ears" | "face" | "jaw"
+
 export type Armor = {
 	class: number, -- 1 to 6
 	durability: number,
 	zones: { Zone },
+	covers: { Area }?, -- which sides of the head or torso; nothing means all
+	ricochet: number?, -- 0 to 1, chance a weak round glances off a helmet
 }
 
 export type Medical = {
 	time: number, -- seconds to use
-	uses: number,
-	heals: number?, -- health points in the whole item
-	fixes: { "lightBleed" | "heavyBleed" | "fracture" | "pain" | "destroyed" },
+	uses: number, -- counted down only when it has no `heals`
+	heals: number?, -- health points in the whole item, counted down as they're used
+	fixes: { Trouble },
+	relief: number?, -- painkillers: seconds without pain
 }
+
+export type Trouble = "lightBleed" | "heavyBleed" | "fracture" | "pain" | "destroyed"
 
 -- One real item that somebody has. Plain data only, because it is saved.
 export type Item = {
@@ -68,7 +82,7 @@ export type Item = {
 	rounds: { string }?, -- magazines: ammo ids, the last one is fired first
 	chamber: string?, -- guns: the ammo id in the chamber
 	durability: number?,
-	uses: number?,
+	uses: number?, -- what's left of a medical item (uses, or health points) or a key
 	found: boolean?, -- found in this raid
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid

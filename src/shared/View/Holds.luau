@@ -6,7 +6,7 @@ export type Arm = { shoulder: Vector3, pole: Vector3 }
 
 export type Pose = {
 	grip: Vector3, -- where the pistol grip sits
-	turn: Vector3, -- pitch, yaw, roll in degrees, on top of pointing at the crosshair
+	turn: Vector3, -- pitch, yaw, roll in degrees, on top of pointing at the middle of the view
 }
 
 export type Hold = {

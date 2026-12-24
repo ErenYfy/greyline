@@ -1,0 +1,451 @@
+--!strict
+-- A pretend Roblox server for specs: enough of the engine to run the real
+-- server files with fake players, a fake clock and remotes that record what
+-- was sent. Each `new()` is a fresh server. Servers made with the same `shared`
+-- table are one published game: they share saves and memory.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local harness = require("./harness")
+local instances = require("./instances")
+
+local signal = instances.signal
+
+local Server = {}
+
+local EPOCH = 1_800_000_000
+local servers = 0
+
+type Shared = { saved: { [string]: any }, memory: { [string]: any } }
+
+function Server.shared(): Shared
+	return { saved = {}, memory = {} }
+end
+
+function Server.new(together: Shared?): any
+	local world: any = { now = 100, sent = {}, players = {}, tasks = {}, trips = {} }
+	local shares = together or Server.shared()
+	world.saved = shares.saved
+	-- Nobody can travel until a spec fills these in.
+	world.places = { lobby = 0, raid = 0 }
+	servers += 1
+	world.job = `job{servers}`
+
+	-- task.wait and task.delay on a clock the spec moves.
+	local function resume(thread: thread, ...: any)
+		local ok, problem = coroutine.resume(thread, ...)
+		if not ok then
+			error(`{problem}\n{debug.traceback(thread)}`, 0)
+		end
+	end
+	local fakeTask = {
+		spawn = function(f: any, ...: any)
+			local thread = if type(f) == "thread" then f else coroutine.create(f)
+			resume(thread, ...)
+			return thread
+		end,
+		wait = function(seconds: number?)
+			table.insert(world.tasks, { at = world.now + (seconds or 0), thread = coroutine.running() })
+			return coroutine.yield()
+		end,
+		delay = function(seconds: number, f: () -> ())
+			table.insert(world.tasks, { at = world.now + seconds, thread = coroutine.create(f) })
+		end,
+	}
+
+	local heartbeat = signal()
+	function world.pass(seconds: number)
+		local stop = world.now + seconds
+		while world.now < stop - 1e-9 do
+			world.now += 1 / 60
+			if world.physics then
+				world.physics(1 / 60)
+			end
+			heartbeat.fire(1 / 60)
+			local due = {}
+			for i = #world.tasks, 1, -1 do
+				if world.tasks[i].at <= world.now then
+					table.insert(due, 1, table.remove(world.tasks, i))
+				end
+			end
+			for _, job in due do
+				resume(job.thread)
+			end
+		end
+	end
+
+	local remotes: { [string]: any } = {}
+	local net = {
+		event = function(name: string)
+			remotes[name] = remotes[name]
+				or {
+					OnServerEvent = signal(),
+					FireClient = function(_, player, ...)
+						table.insert(world.sent, { to = player, name = name, args = { ... } })
+					end,
+					FireAllClients = function(_, ...)
+						for _, player in world.players do
+							table.insert(world.sent, { to = player, name = name, args = { ... } })
+						end
+					end,
+				}
+			return remotes[name]
+		end,
+	}
+	function world.ask(player: any, name: string, ...: any)
+		net.event(name).OnServerEvent.fire(player, ...)
+	end
+	-- The last message of one kind a player got.
+	function world.last(player: any, name: string): any
+		for i = #world.sent, 1, -1 do
+			local message = world.sent[i]
+			if message.to == player and message.name == name then
+				return message.args
+			end
+		end
+		return nil
+	end
+
+	local playersService: any = { PlayerAdded = signal(), PlayerRemoving = signal() }
+	function playersService.CreateHumanoidModelFromDescriptionAsync()
+		return instances.character(nil, nil)
+	end
+	function playersService.GetPlayers()
+		return table.clone(world.players)
+	end
+	local function playerBy(test: (any) -> boolean): any
+		for _, player in world.players do
+			if test(player) then
+				return player
+			end
+		end
+		return nil
+	end
+	function playersService.GetPlayerByUserId(_, id)
+		return playerBy(function(player)
+			return player.UserId == id
+		end)
+	end
+	function playersService.GetPlayerFromCharacter(_, character)
+		return playerBy(function(player)
+			return player.Character == character
+		end)
+	end
+
+	-- Teleports only get written down; `world.stuck` makes them fail.
+	local teleport: any = { TeleportInitFailed = signal() }
+	function teleport.TeleportAsync(_, place, players, options)
+		assert(not world.stuck, "teleport failed")
+		for _, player in players do
+			table.insert(world.trips, { player = player, place = place, options = options })
+		end
+	end
+	world.teleport = teleport
+	local memory: any = {}
+	function memory.UpdateAsync(_, key, change, expires)
+		assert(not world.noMemory and expires, "memory store failed")
+		local new = change(shares.memory[key])
+		if new ~= nil then
+			shares.memory[key] = new
+		end
+		return new
+	end
+	function memory.GetAsync(_, key)
+		assert(not world.noMemory, "memory store failed")
+		return shares.memory[key]
+	end
+
+	local profileStore: any = { IsClosing = false }
+	function profileStore.New(_: string, template: any)
+		return {
+			StartSessionAsync = function(_, key: string)
+				local profile: any = { Data = world.saved[key] or table.clone(template) }
+				profile.Data.lost = profile.Data.lost or {}
+				world.saved[key] = profile.Data
+				profile.OnSessionEnd = signal()
+				for _, name in { "AddUserId", "Reconcile", "Save", "EndSession" } do
+					profile[name] = function() end
+				end
+				return profile
+			end,
+		}
+	end
+	world.profileStore = profileStore
+
+	local lighting = instances.new("Lighting")
+	lighting.ClockTime = 12
+	local uids = 0
+	local services: { [string]: any } = {
+		Players = playersService,
+		TeleportService = teleport,
+		MemoryStoreService = {
+			GetHashMap = function()
+				return memory
+			end,
+		},
+		HttpService = {
+			GenerateGUID = function()
+				uids += 1
+				return `{world.job}_{uids}`
+			end,
+		},
+		PhysicsService = {
+			RegisterCollisionGroup = function() end,
+			CollisionGroupSetCollidable = function() end,
+		},
+		Debris = {
+			AddItem = function(_, thing)
+				thing:Destroy()
+			end,
+		},
+		Lighting = lighting,
+		MaterialService = {
+			FindFirstChild = function() end, -- no surface pictures here
+		},
+		-- Straight there, unless the spec knows the way.
+		PathfindingService = {
+			CreatePath = function()
+				local path: any = { Status = roblox.Enum.PathStatus.NoPath }
+				local points = {}
+				function path.ComputeAsync(_, from: any, to: any)
+					points = {}
+					local way = if world.path then world.path(from, to) else { to }
+					for _, point in way or {} do
+						table.insert(
+							points,
+							{ Position = point, Action = roblox.Enum.PathWaypointAction.Walk }
+						)
+					end
+					table.insert(points, 1, { Position = from, Action = roblox.Enum.PathWaypointAction.Walk })
+					path.Status = if way then roblox.Enum.PathStatus.Success else path.Status
+				end
+				function path.GetWaypoints()
+					return points
+				end
+				return path
+			end,
+		},
+		TweenService = {
+			Create = function(_, thing: any, _: any, goal: { [string]: any })
+				return {
+					Play = function()
+						for key, value in goal do
+							thing[key] = value
+						end
+					end,
+				}
+			end,
+		},
+		RunService = {
+			Heartbeat = heartbeat,
+			IsStudio = function()
+				return false
+			end,
+		},
+	}
+
+	-- `ReplicatedStorage.Shared.Guns` turns into the path "Shared/Guns".
+	local function path(at: string): any
+		return setmetatable({ path = at }, {
+			__index = function(_, name)
+				if name == "FindFirstChild" then
+					return function() end -- no models here
+				end
+				return path(`{at}/{name}`)
+			end,
+		})
+	end
+	services.ReplicatedStorage = path("")
+	services.ServerScriptService = path("")
+
+	local loaded: { [string]: any } = {}
+	local load: (string) -> any
+	local space = instances.new("Workspace")
+	space.Raycast = function(_, from: any, move: any, params: any)
+		return world.wall and world.wall(from, move, params)
+	end
+	space.GetPartBoundsInBox = function(_, at: any, size: any)
+		return if world.room then world.room(at, size) else {}
+	end
+	space.GetServerTimeNow = function()
+		return EPOCH + world.now
+	end
+	-- Specs play on the flat test range, not on the map.
+	space:SetAttribute("TestRange", true)
+	world.workspace = space
+	services.CollectionService = {
+		GetTagged = function(_, tag)
+			local found = {}
+			for _, thing in space:GetDescendants() do
+				if thing:HasTag(tag) then
+					table.insert(found, thing)
+				end
+			end
+			return found
+		end,
+	}
+	local shared: { [string]: any } = {
+		game = {
+			PlaceId = 1,
+			JobId = world.job,
+			GetService = function(_, name: string)
+				return assert(services[name], `no fake {name}`)
+			end,
+		},
+		workspace = space,
+		Instance = { new = instances.new },
+		task = fakeTask,
+		os = setmetatable({
+			clock = function()
+				return world.now
+			end,
+			time = function()
+				return math.floor(EPOCH + world.now)
+			end,
+		}, { __index = os }),
+		warn = function(text: string)
+			world.warned = text
+		end,
+		CFrame = roblox.CFrame,
+		Color3 = roblox.Color3,
+		Vector2 = roblox.Vector2,
+		Vector3 = roblox.Vector3,
+		Enum = roblox.Enum,
+		Region3 = roblox.Region3,
+		RaycastParams = {
+			new = function()
+				return {
+					AddToFilter = function(self: any, thing: any)
+						self.FilterDescendantsInstances = table.clone(self.FilterDescendantsInstances)
+						table.insert(self.FilterDescendantsInstances, thing)
+					end,
+				}
+			end,
+		},
+		OverlapParams = {
+			new = function()
+				return {}
+			end,
+		},
+		TweenInfo = { new = function() end },
+		Random = {
+			new = function()
+				return {
+					NextNumber = function(_, low: number?, high: number?)
+						local share = if world.dice then world.dice() else world.roll or 0.5
+						return (low or 0) + share * ((high or 1) - (low or 0))
+					end,
+				}
+			end,
+		},
+	}
+	local run: (file: string, own: string) -> any
+	-- `own` is the module that requires, for "@self/x"; "./x" is next to it.
+	local function requireFrom(own: string): (any) -> any
+		local folder = string.match(own, "^(.*/)[^/]+$") or ""
+		return function(what: any)
+			if type(what) == "string" then
+				local inside = string.match(what, "^@self/(.+)$")
+				if inside and own == "" then
+					if world.stubs[inside] == nil then
+						world.stubs[inside] = run(`src/{world.place}/server/{inside}.luau`, inside)
+					end
+					return world.stubs[inside]
+				end
+				if inside then
+					return load(`{own}/{inside}`)
+				end
+				local above = string.match(what, "^%.%./(.+)$")
+				return load(above or folder .. string.match(what, "^%./(.+)$") :: string)
+			elseif string.match(what.path, "^/Common/") then
+				return load(string.match(what.path, "^/Common/(.+)$") :: string)
+			elseif what.path == "/Shared/Net" then
+				return net
+			elseif what.path == "/Shared/Raid/Places" then
+				return world.places
+			elseif what.path == "/Vendor/ProfileStore" then
+				return profileStore
+			end
+			return harness.shared(string.match(what.path, "^/Shared/(.+)$") :: string)
+		end
+	end
+	local base = getfenv()
+	function run(file: string, own: string): any
+		local environment = table.clone(shared)
+		environment.require = requireFrom(own)
+		setmetatable(environment, { __index = base })
+		return luau.load(fs.readFile(file), { debugName = file, environment = environment :: any })()
+	end
+	function load(name: string): any
+		if loaded[name] == nil then
+			local file = `src/server/{name}.luau`
+			loaded[name] = run(if fs.isFile(file) then file else `src/server/{name}/init.luau`, name)
+		end
+		return loaded[name]
+	end
+	world.load = load
+	-- Starts the raid server the way the game does, or the lobby's with "hideout".
+	-- `stubs` stands in for modules that sit next to its start-up script.
+	function world.boot(stubs: { [string]: any }, place: string?)
+		world.stubs, world.place = stubs, place or "raid"
+		run(`src/{world.place}/server/init.server.luau`, "")
+	end
+
+	-- With `at` they always spawn right there, wherever the raid wants them.
+	-- `ticket` is the data their teleport brought along.
+	function world.join(id: number, at: any?, ticket: any?): any
+		local player: any = { UserId = id, Parent = playersService, DisplayName = `Player{id}` }
+		player.GetJoinData = function()
+			return { TeleportData = ticket }
+		end
+		player.RequestStreamAroundAsync = function() end
+		player.Kick = function(_, why)
+			player.kicked = why
+		end
+		player.LoadCharacterWithHumanoidDescriptionAsync = function()
+			if player.Character then
+				player.Character:Destroy()
+			end
+			player.Character = instances.character(space, at)
+			if at then
+				player.Character.PivotTo = function() end
+			end
+			player.humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+		end
+		if world.stubs == nil then
+			world.stand(player, at)
+		end
+		table.insert(world.players, player)
+		playersService.PlayerAdded.fire(player)
+		return player
+	end
+	-- A fresh body for this player.
+	function world.stand(player: any, at: any)
+		local middle = { Position = at, CFrame = roblox.CFrame.new(at) }
+		local humanoid = { Health = 100, RootPart = middle }
+		player.humanoid = humanoid
+		player.Character = {
+			attributes = {},
+			FindFirstChildOfClass = function()
+				return humanoid
+			end,
+			FindFirstChild = function()
+				return middle
+			end,
+			SetAttribute = function(self: any, name, value)
+				self.attributes[name] = value
+			end,
+		}
+	end
+	function world.quit(player: any)
+		playersService.PlayerRemoving.fire(player)
+		if player.Character and player.Character.Destroy then
+			player.Character:Destroy()
+		end
+		table.remove(world.players, table.find(world.players, player))
+		player.Parent = nil
+	end
+	return world
+end
+
+return Server

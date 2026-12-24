@@ -1,6 +1,6 @@
 --!strict
--- Spawns everyone as the same plain R15 operator (never their Roblox avatar)
--- and keeps an eye on how fast they move.
+-- Puts players in the world as the same plain R15 operator (never their Roblox
+-- avatar) and keeps an eye on how fast they move. RaidFlow decides who and when.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,7 +12,7 @@ local SpeedGuard = require(ReplicatedStorage.Shared.SpeedGuard)
 local Characters = {}
 
 local CHECK_EVERY = 0.25
-local RESPAWN = 3
+local HIP = 3 -- studs from the ground to the middle of a standing body
 
 local SKIN = Color3.fromRGB(201, 160, 130)
 local SHIRT = Color3.fromRGB(86, 90, 66)
@@ -44,27 +44,46 @@ local function look(): HumanoidDescription
 	return description
 end
 
-local function spawnPlayer(player: Player)
+-- A new body for this player, standing at `at` (on the ground). Yields. Returns
+-- nil when they left in the meantime.
+function Characters.spawn(player: Player, at: CFrame): Model?
 	if player.Parent == nil then
-		return
+		return nil
 	end
+	-- So the ground is there before they are.
+	pcall(function()
+		player:RequestStreamAroundAsync(at.Position, 5)
+	end)
 	player:LoadCharacterWithHumanoidDescriptionAsync(look())
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if character == nil or humanoid == nil then
-		return
+	if player.Parent == nil or character == nil or humanoid == nil then
+		return nil
 	end
 	humanoid.WalkSpeed = Movement.WALK
 	humanoid.BreakJointsOnDeath = false
 	character:SetAttribute("Crouched", false)
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "Players"
+		end
+	end
+	character:PivotTo(at * CFrame.new(0, HIP, 0))
 	guards[player] = SpeedGuard.new()
 	for _, callback in spawned do
 		task.spawn(callback, player, character)
 	end
-	humanoid.Died:Once(function()
-		task.wait(RESPAWN)
-		spawnPlayer(player)
-	end)
+	return character
+end
+
+-- Takes a living player out of the world without a body or a death.
+function Characters.remove(player: Player)
+	guards[player] = nil
+	local character = player.Character
+	player.Character = nil
+	if character then
+		character:Destroy()
+	end
 end
 
 local function check(player: Player, guard: SpeedGuard.Guard)
@@ -74,7 +93,9 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 		return
 	end
-	local back = SpeedGuard.check(guard, root.Position, os.clock(), Movement.SPRINT)
+	local hurt = Movement.hurt(character)
+	local limit = (if hurt.sprint then Movement.SPRINT else Movement.WALK) * hurt.speed
+	local back = SpeedGuard.check(guard, root.Position, os.clock(), limit)
 	if back then
 		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
 		root.AssemblyLinearVelocity = Vector3.zero
@@ -88,10 +109,6 @@ function Characters.start()
 			player.Character:SetAttribute("Crouched", crouched)
 		end
 	end)
-	Players.PlayerAdded:Connect(spawnPlayer)
-	for _, player in Players:GetPlayers() do
-		task.spawn(spawnPlayer, player)
-	end
 	Players.PlayerRemoving:Connect(function(player)
 		guards[player] = nil
 	end)
