@@ -349,4 +349,61 @@ return {
 		end
 		assert(worked > 500, `only {worked} actions did anything`)
 	end,
+	["helmet parts go only on helmets that take them, and come off with a mouse move"] = function()
+		local me, helmet = new("@person"), new("helmet_varrow_hc")
+		ok(Inventory.put(me, helmet, { holder = me.uid, slot = "helmet" }))
+		local part, wrong = nil, nil
+		for _, def in Items.list do
+			local id = def.id
+			if def.fits and #def.slots > 0 then
+				if table.find(def.fits, helmet.id) then
+					part = part or id
+				elseif def.slots[1] ~= "nightVision" then
+					wrong = wrong or id
+				end
+			end
+		end
+		assert(part and wrong, "no parts to try")
+		local slot = realGet(part).slots[1]
+		refused(
+			Inventory.put(me, new(wrong), { holder = helmet.uid, slot = realGet(wrong).slots[1] }),
+			"slot"
+		)
+		local fitted = new(part)
+		local spot = Inventory.quickSpot(me, fitted)
+		assert(spot.holder == helmet.uid and spot.slot == slot)
+		ok(Inventory.put(me, fitted, spot))
+		assert(#Inventory.repair(me) == 0 and helmet.parts[slot] == fitted)
+		ok(Inventory.move(me, fitted.uid, me, at(me, 0, 0), nil, uid))
+	end,
+	["what can't be worn together is refused, but fine in a bag"] = function()
+		local Rules = harness.shared("Wear/Rules")
+		local headset, helmet = nil, nil
+		for _, first in Items.list do
+			for _, second in Items.list do
+				local a, b = first.id, second.id
+				if first.slots[1] == "headset" and second.slots[1] == "helmet" and Rules.clash({ a }, b) then
+					headset, helmet = a, b
+				end
+			end
+		end
+		assert(headset, "nothing clashes")
+		local me, bag = new("@person"), new("@crate")
+		local worn, second = new(headset), new(helmet)
+		ok(Inventory.put(me, worn, { holder = me.uid, slot = "headset" }))
+		refused(Inventory.put(me, second, { holder = me.uid, slot = "helmet" }), "clash")
+		ok(Inventory.put(bag, second, at(bag, 0, 0)))
+		ok(Inventory.move(me, worn.uid, bag, at(bag, 2, 0), nil, uid))
+		ok(Inventory.move(bag, second.uid, me, { holder = me.uid, slot = "helmet" }, nil, uid))
+	end,
+	["a new player starts with a rig full of magazines"] = function()
+		local Kit = harness.shared("Inventory/Kit")
+		local me, stash = new("@person"), new("@stash")
+		assert(#Kit.give(me, stash, uid) == 0)
+		local parts = me.parts
+		assert(parts.primary and parts.armor and parts.backpack and parts.rig)
+		local GunLoad = harness.shared("Inventory/GunLoad")
+		assert(#GunLoad.spares(me, parts.primary) >= 3)
+		assert(#Inventory.repair(me) == 0)
+	end,
 }

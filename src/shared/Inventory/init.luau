@@ -9,6 +9,7 @@ local Gunsmith = require("./Gunsmith")
 local Items = require("./Items")
 local Roots = require("@self/Roots")
 local Types = require("./Items/Types")
+local WearRules = require("./Wear/Rules")
 
 type Item = Types.Item
 type Placed = Types.Placed
@@ -19,6 +20,7 @@ export type Problem =
 	| "slot" -- can't be worn there
 	| "inside" -- a bag can't go inside itself
 	| "armor" -- an armored rig and body armor don't go together
+	| "clash" -- two worn things are in each other's way
 	| "count"
 	| "caliber"
 	| "full"
@@ -47,7 +49,7 @@ local function space(item: Item): Roots.Space
 		return root
 	end
 	local def = Items.get(item.id)
-	return { slots = {}, grids = def and def.grids or {} }
+	return { slots = def and def.partSlots or {}, grids = def and def.grids or {} }
 end
 
 function Inventory.new(id: string, uid: string): Item
@@ -228,6 +230,29 @@ local function gunWith(root: Item, holder: string): Item?
 	return found
 end
 
+-- Ids of everything worn on the body and fitted to it, leaving out one item.
+local function wornIds(worn: { [string]: Item }, skip: string, into: { string })
+	for _, item in worn do
+		if item.uid ~= skip then
+			table.insert(into, item.id)
+			wornIds(item.parts or {}, skip, into)
+		end
+	end
+end
+
+local function clashes(person: Item, item: Item): boolean
+	local worn, new = {}, { item.id }
+	wornIds(person.parts or {}, item.uid, worn)
+	wornIds(item.parts or {}, item.uid, new)
+	for _, id in new do
+		if WearRules.clash(worn, id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- `root` is the whole inventory the holder is in.
 local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item, skip: string?): Problem?
 	local def = Items.get(item.id)
 	if def == nil then
@@ -245,6 +270,8 @@ local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item,
 		end
 	elseif table.find(def.slots, slot) == nil or table.find(space(holder).slots, slot) == nil then
 		return "slot"
+	elseif def.fits and table.find(def.fits, holder.id) == nil then
+		return "slot"
 	end
 	local worn: { [string]: Item } = holder.parts or {}
 	if worn[slot] and worn[slot].uid ~= skip then
@@ -258,7 +285,7 @@ local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item,
 			return "armor"
 		end
 	end
-	return nil
+	return if root.id == "@person" and clashes(root, item) then "clash" else nil
 end
 
 -- Whether this can come out of where it is. Things on a gun may hold up others.
@@ -420,7 +447,7 @@ function Inventory.spot(holder: Item, item: Item, skip: string?): Target?
 end
 
 -- Where a person would put something without thinking: worn if that slot is
--- free, then rig, pockets, backpack.
+-- free, on the helmet if it is a part for it, then rig, pockets, backpack.
 function Inventory.quickSpot(person: Item, item: Item): Target?
 	local def = Items.get(item.id)
 	for _, slot in if def then def.slots else {} do
@@ -429,6 +456,21 @@ function Inventory.quickSpot(person: Item, item: Item): Target?
 		end
 	end
 	local worn: { [string]: Item } = person.parts or {}
+	local helmet: Item? = worn.helmet
+	if def and def.fits and helmet then
+		local spot: Target? = nil
+		Inventory.walk(helmet, function(host)
+			for _, slot in def.slots do
+				if checkSlot(person, host, slot, item, item.uid) == nil then
+					spot = { holder = host.uid, slot = slot } :: Target
+				end
+			end
+			return spot ~= nil
+		end)
+		if spot then
+			return spot
+		end
+	end
 	for _, holder in { worn.rig or person, person, worn.backpack or person } do
 		if not Inventory.contains(item, holder.uid) then
 			local found = Inventory.spot(holder, item, item.uid)
@@ -673,8 +715,10 @@ function Inventory.repair(root: Item): { Item }
 				if known then
 					clean(part)
 				end
-				local checked = Roots[holder.id] ~= nil
-				local fits = not checked or checkSlot(holder, holder, slot :: any, part, part.uid) == nil
+				local def = Items.get(holder.id)
+				-- Guns and what is on them are seen to below.
+				local checked = def == nil or (def.gun == nil and def.part == nil)
+				local fits = not checked or checkSlot(root, holder, slot :: any, part, part.uid) == nil
 				if not known or not fits then
 					parts[slot] = nil
 					table.insert(loose, part)
