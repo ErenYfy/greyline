@@ -93,6 +93,8 @@ end
 -- Out of sight from the bridge, steps at both ends. Somebody has slept here.
 local function ledge(s: Sketch.Sketch, y: Shell.Yard)
 	s:box("concrete", GREY, { -36, -18, 672 }, { 36, LEDGE, 684 })
+	s:box("concrete", GREY, { -45, -18, 672.6 }, { -36, LEDGE - 0.1, 683.4 })
+	s:box("concrete", GREY, { 36, -18, 672.6 }, { 45, LEDGE - 0.1, 683.4 })
 	for _, side in { -1, 1 } do
 		local foot = side * 36
 		y.steps(foot, 678, 10, 7, if side < 0 then "west" else "east", LEDGE)
@@ -123,7 +125,7 @@ local function ledge(s: Sketch.Sketch, y: Shell.Yard)
 		s:prop("mooring_bollard", p[1], LEDGE, 682.7, p[2], 0.8)
 	end
 	s:box("concrete", PALE, { -36, LEDGE - 0.4, 683.6 }, { 36, LEDGE + 0.06, 684.3 }, { solid = false })
-	s:prop("sunk_boat", 66, -9.6, 685, 118)
+	s:prop("sunk_boat", 70, -9.6, 700, 118)
 end
 
 local function life(s: Sketch.Sketch, y: Shell.Yard)

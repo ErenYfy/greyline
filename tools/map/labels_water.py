@@ -76,7 +76,7 @@ def sheet(folder):
     s = Sheet()
     s.im = s.im.convert("RGBA")
     s.place("fish_hall", framed(words(1100, 170, NAVY, [("HALVARD  FISH  HALL", 0.5, 0.42, 92, CREAM), ("LANDINGS AND AUCTION DAILY FROM 5", 0.5, 0.82, 27, CREAM)]), CREAM))
-    s.place("boat_yard", words(1100, 190, None, [("HALVARD BOATYARD", 0.5, 0.4, 108, WHITE), ("REPAIRS    WINTER STORAGE    ENGINES", 0.5, 0.85, 34, WHITE)]))
+    s.place("boat_yard", words(1100, 190, None, [("HALVARD BOATYARD", 0.5, 0.4, 90, WHITE), ("REPAIRS    WINTER STORAGE    ENGINES", 0.5, 0.85, 34, WHITE)]))
     s.place("dock_board", words(760, 170, NAVY, [("HALVARD  DOCKS", 0.05, 0.34, 68, WHITE, "lm"), ("ALL GOODS TO BE WEIGHED AND ENTERED", 0.05, 0.7, 25, WHITE, "lm"), ("HARBOUR MASTER  TEL 20 17", 0.05, 0.87, 22, WHITE, "lm")]))
     for name, title, no in (("astrid", "ASTRID", "HV 207"), ("marta", "MARTA", "HV 113"), ("tern", "TERN", "HV 31"), ("hedda", "HEDDA", "HV 48")):
         s.place(name, words(420, 150, None, [(title, 0.5, 0.36, 78, WHITE), (no, 0.5, 0.82, 34, WHITE)]))
