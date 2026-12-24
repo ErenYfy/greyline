@@ -1,0 +1,569 @@
+--!strict
+-- Owns everybody's health, players and enemies alike: hits, armor, bleeding,
+-- falls, using medical items and food, and death.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Armor = require(ReplicatedStorage.Shared.Health.Armor)
+local Bodies = require("@self/Bodies")
+local Body = require(ReplicatedStorage.Shared.Health.Body)
+local Characters = require("./Characters")
+local Fall = require(ReplicatedStorage.Shared.Health.Fall)
+local GunServer = require("./GunServer")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local InventoryServer = require("./InventoryServer")
+local Items = require(ReplicatedStorage.Shared.Items)
+local Net = require(ReplicatedStorage.Shared.Net)
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Treat = require(ReplicatedStorage.Shared.Health.Treat)
+local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+local Zones = require(ReplicatedStorage.Shared.Health.Zones)
+
+type Zone = Items.Zone
+type Item = Items.Item
+
+-- The first three are the same as in an ammo item.
+export type Shot = {
+	damage: number,
+	penetration: number,
+	armorDamage: number,
+	by: Model?, -- whose bullet it was
+	weapon: string?, -- name shown to whoever dies from it
+}
+
+export type Death = {
+	player: Player?, -- who died, nil for enemies
+	by: Model?, -- who gets the kill, also when the wound killed later
+	weapon: string?,
+	zone: Zone?,
+	cause: "shot" | "fall" | "other" | Body.Cause,
+}
+
+type Using = { uid: string, zone: Zone?, endsAt: number }
+
+type Patient = {
+	character: Model,
+	humanoid: Humanoid,
+	player: Player?,
+	body: Body.Body,
+	worn: { Armor.Piece }, -- enemies only; for players it's in their inventory
+	fall: Fall.Track,
+	using: Using?,
+	-- The last one to hurt them, for wounds that kill later.
+	by: Model?,
+	weapon: string?,
+	changed: boolean,
+	leaving: boolean,
+}
+
+local Health = {}
+
+local TICK = 0.5 -- seconds between bleeding, hunger and thirst
+local FAR_DAMAGE = 0.5 -- share of the damage a round keeps when all its speed is gone
+
+local patients: { [Model]: Patient } = {}
+local hurtListeners: { (character: Model, by: Model?, zone: Zone) -> () } = {}
+local deathListeners: { (character: Model, death: Death) -> () } = {}
+local limit = RateLimiter.new(5, 5)
+local random = Random.new()
+
+local function roll(): number
+	return random:NextNumber()
+end
+
+function Health.onHurt(listener: (character: Model, by: Model?, zone: Zone) -> ())
+	table.insert(hurtListeners, listener)
+end
+
+-- Runs while the body is still in the world. It stays there, so loot can be put on it.
+function Health.onDeath(listener: (character: Model, death: Death) -> ())
+	table.insert(deathListeners, listener)
+end
+
+-- Everyone else reads these attributes: movement, sway and the enemies' aim.
+local function showEffects(patient: Patient)
+	local effects = Body.effects(patient.body)
+	patient.character:SetAttribute("HurtSpeed", effects.speed)
+	patient.character:SetAttribute("HurtNoSprint", not effects.sprint)
+	patient.character:SetAttribute("HurtShake", effects.shake)
+end
+
+-- `hit` is how much a blow just took, so the screen can flinch.
+local function tell(patient: Patient, hit: number?)
+	patient.changed = false
+	showEffects(patient)
+	if patient.player then
+		Net.event("HealthState"):FireClient(patient.player, patient.body, hit)
+	end
+end
+
+local function stopUsing(patient: Patient)
+	if patient.using == nil then
+		return
+	end
+	patient.using = nil
+	patient.character:SetAttribute("HandsBusy", nil)
+	if patient.player then
+		GunServer.lower(patient.player, false)
+		Net.event("HealthUse"):FireClient(patient.player, nil)
+	end
+end
+
+local function die(patient: Patient, death: Death, struck: BasePart?, direction: Vector3?)
+	patients[patient.character] = nil
+	patient.body.dead = true
+	stopUsing(patient)
+	if patient.player then
+		Net.event("HealthState"):FireClient(patient.player, patient.body)
+		Net.event("HealthDied"):FireClient(patient.player, death.cause, death.zone, death.weapon)
+	end
+	patient.humanoid.Health = 0
+	Bodies.drop(
+		patient.character,
+		patient.player,
+		patient.player == nil or patient.leaving,
+		struck,
+		direction
+	)
+	for _, listener in deathListeners do
+		task.spawn(listener, patient.character, death)
+	end
+end
+
+local function add(character: Model, player: Player?)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or patients[character] then
+		return
+	end
+	-- The body below decides who dies, so the humanoid stays at full health until then.
+	humanoid.BreakJointsOnDeath = false
+	local patient: Patient = {
+		character = character,
+		humanoid = humanoid,
+		player = player,
+		body = Body.new(),
+		worn = {},
+		fall = Fall.new(),
+		using = nil,
+		by = nil,
+		weapon = nil,
+		changed = false,
+		leaving = false,
+	}
+	patients[character] = patient
+	-- Anything else that kills them, like resetting or falling out of the world.
+	humanoid.Died:Once(function()
+		if patients[character] == patient then
+			die(patient, { player = player, by = patient.by, weapon = patient.weapon, cause = "other" })
+		end
+	end)
+	character.Destroying:Once(function()
+		patients[character] = nil
+	end)
+	tell(patient)
+end
+
+-- For enemies: call once when the model is in the world. Players are added by themselves.
+function Health.add(character: Model)
+	add(character, nil)
+end
+
+-- Adds a piece and what is fitted to it: a visor or plate protects as well.
+local function addArmor(pieces: { Armor.Piece }, item: Item)
+	local def = Items.get(item.id)
+	if def and def.armor then
+		table.insert(pieces, { armor = def.armor, item = item })
+	end
+	for _, part in item.parts or {} do
+		addArmor(pieces, part)
+	end
+end
+
+-- What an enemy wears, helmet too. Hits lower the durability on these same
+-- items. Players don't need this: what they wear is in their inventory.
+function Health.setArmor(character: Model, items: { Item })
+	local patient = patients[character]
+	if patient == nil then
+		return
+	end
+	patient.worn = {}
+	for _, item in items do
+		addArmor(patient.worn, item)
+	end
+end
+
+local function worn(patient: Patient): { Armor.Piece }
+	local person = patient.player and InventoryServer.person(patient.player)
+	if person == nil then
+		return patient.worn
+	end
+	local pieces: { Armor.Piece } = {}
+	for _, item in person.parts or {} do
+		addArmor(pieces, item)
+	end
+	return pieces
+end
+
+function Health.alive(character: Model): boolean
+	return patients[character] ~= nil
+end
+
+-- Someone without items patches themselves up: stops the bleeding and gives back
+-- up to `share` (0 to 1) of all their health. Lost limbs stay lost.
+function Health.patch(character: Model, share: number)
+	local patient = patients[character]
+	if patient then
+		Body.patch(patient.body, share)
+		tell(patient)
+	end
+end
+
+-- `health` is 0 to 1.
+function Health.condition(character: Model): { health: number, bleeding: boolean }
+	local patient = patients[character]
+	if patient == nil then
+		return { health = 0, bleeding = false }
+	end
+	local hp, max = Body.total(patient.body)
+	return { health = hp / max, bleeding = Body.bleeding(patient.body) }
+end
+
+local function injure(
+	patient: Patient,
+	zone: Zone,
+	wound: Body.Wound,
+	death: Death,
+	struck: BasePart?,
+	direction: Vector3?
+)
+	local before = Body.total(patient.body)
+	Body.hurt(patient.body, zone, wound, roll)
+	local hit = before - Body.total(patient.body)
+	if hit > 0 then
+		for _, listener in hurtListeners do
+			task.spawn(listener, patient.character, death.by, zone)
+		end
+	end
+	if patient.body.dead then
+		die(patient, death, struck, direction)
+	else
+		tell(patient, hit)
+	end
+end
+
+local function strike(
+	patient: Patient,
+	zone: Zone,
+	area: Items.Area?,
+	shot: Shot,
+	struck: BasePart?,
+	direction: Vector3?
+)
+	patient.by, patient.weapon = shot.by, shot.weapon
+	local round = {
+		damage = shot.damage,
+		penetration = shot.penetration,
+		armorDamage = shot.armorDamage,
+	}
+	local result = Armor.resolve(round, zone, area, worn(patient), roll)
+	if patient.player and #result.struck > 0 then
+		InventoryServer.touched(patient.player)
+	end
+	injure(patient, zone, result.wound, {
+		player = patient.player,
+		by = shot.by,
+		weapon = shot.weapon,
+		zone = zone,
+		cause = "shot",
+	}, struck, direction)
+end
+
+-- Hurts a zone of a character, through its armor. False if it has no health.
+function Health.damage(character: Model, zone: Zone, shot: Shot): boolean
+	local patient = patients[character]
+	if patient == nil then
+		return false
+	end
+	strike(patient, zone, nil, shot)
+	return true
+end
+
+local function patientOf(instance: Instance): Patient?
+	local model = instance:FindFirstAncestorOfClass("Model")
+	while model do
+		local patient = patients[model]
+		if patient then
+			return patient
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
+end
+
+-- The body part a bullet struck. Worn gear counts as the part closest behind it.
+local function partAt(character: Model, instance: Instance, position: Vector3): BasePart?
+	if instance.Parent == character and instance:IsA("BasePart") and Zones.of(instance.Name) then
+		return instance
+	end
+	local nearest: BasePart?, best = nil, math.huge
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and Zones.of(part.Name) then
+			local point, half = part.CFrame:PointToObjectSpace(position), part.Size / 2
+			local away = Vector3.new(
+				math.max(0, math.abs(point.X) - half.X),
+				math.max(0, math.abs(point.Y) - half.Y),
+				math.max(0, math.abs(point.Z) - half.Z)
+			).Magnitude
+			if away < best then
+				nearest, best = part, away
+			end
+		end
+	end
+	return nearest
+end
+
+-- A bullet struck something. False if that wasn't anyone alive.
+function Health.hit(instance: Instance, position: Vector3, direction: Vector3, shot: Shot): boolean
+	local patient = patientOf(instance)
+	local part = patient and partAt(patient.character, instance, position)
+	local zone = part and Zones.of(part.Name)
+	if patient == nil or part == nil or zone == nil then
+		return false
+	end
+	local area = Zones.area(zone, part.CFrame:PointToObjectSpace(position), part.Size)
+	strike(patient, zone, area, shot, part, direction)
+	return true
+end
+
+local function carrying(player: Player): { Item }
+	local list: { Item } = {}
+	local person = InventoryServer.person(player)
+	if person then
+		Inventory.walk(person, function(item)
+			table.insert(list, item)
+			return false
+		end)
+	end
+	return list
+end
+
+local function choices(player: Player): { Treat.Choice }
+	local list: { Treat.Choice } = {}
+	for _, item in carrying(player) do
+		local def = Items.get(item.id)
+		if def and def.medical then
+			table.insert(list, { medical = def.medical, item = item })
+		end
+	end
+	return list
+end
+
+local function carried(player: Player, uid: string): Item?
+	local person = InventoryServer.person(player)
+	local place = person and Inventory.find(person, uid)
+	return place and place.item
+end
+
+-- Starts using a carried item. Without an id it picks what's needed most.
+-- Returns false when there is nothing to use or it would be wasted.
+function Health.use(player: Player, uid: string?, zone: Zone?): boolean
+	local character = player.Character
+	local patient = character and patients[character]
+	if patient == nil or patient.using then
+		return false
+	end
+	local item: Item?
+	if uid then
+		item = carried(player, uid)
+	else
+		local choice = Treat.pick(patient.body, choices(player))
+		item = choice and choice.item
+	end
+	local def = item and Items.get(item.id)
+	if item == nil or def == nil then
+		return false
+	end
+	local time: number
+	if def.medical then
+		if Treat.plan(patient.body, def.medical, Treat.left(def.medical, item), zone) == nil then
+			return false
+		end
+		time = def.medical.time
+	elseif def.food then
+		time = def.food.time
+	else
+		return false
+	end
+	patient.using = { uid = item.uid, zone = zone, endsAt = os.clock() + time }
+	patient.character:SetAttribute("HandsBusy", true)
+	GunServer.lower(player, true)
+	Net.event("HealthUse"):FireClient(player, item.id, time)
+	return true
+end
+
+function Health.cancel(player: Player)
+	local patient = player.Character and patients[player.Character]
+	if patient then
+		stopUsing(patient)
+	end
+end
+
+local function finishUsing(patient: Patient, player: Player, using: Using)
+	stopUsing(patient)
+	-- It may have been dropped or handed over in the meantime.
+	local item = carried(player, using.uid)
+	local def = item and Items.get(item.id)
+	local person = InventoryServer.person(player)
+	if item == nil or def == nil or person == nil then
+		return
+	end
+	local empty = true
+	if def.medical then
+		local left = Treat.left(def.medical, item)
+		local plan = Treat.plan(patient.body, def.medical, left, using.zone)
+		if plan == nil then
+			return -- nothing left to treat, so nothing is used up
+		end
+		Treat.apply(patient.body, def.medical, plan)
+		item.uses = left - plan.cost
+		empty = left - plan.cost <= 0
+	elseif def.food then
+		Body.eat(patient.body, def.food.energy, def.food.water)
+	end
+	-- The next one in a stack is a fresh one.
+	local count = item.count or 1
+	if empty and count > 1 then
+		item.count = count - 1
+		item.uses = nil
+		empty = false
+	end
+	if empty then
+		Inventory.remove(person, item.uid)
+	end
+	InventoryServer.touched(player)
+	tell(patient)
+end
+
+local function onUse(player: Player, uid: unknown, zone: unknown)
+	if not limit:allow(player, os.clock()) then
+		return
+	end
+	if (uid ~= nil and not Validate.string(uid, 64)) or (zone ~= nil and not Zones.is(zone)) then
+		return
+	end
+	Health.use(player, uid :: string?, zone :: Zone?)
+end
+
+local function onBullet(hit: GunServer.Hit)
+	local ammo = hit.ammo.ammo
+	if ammo == nil then
+		return
+	end
+	-- Slower rounds hit softer and go through less.
+	local speed = math.clamp(hit.speed / (hit.gun.muzzleSpeed * ammo.speed), 0, 1)
+	Health.hit(hit.result.Instance, hit.result.Position, hit.direction, {
+		damage = ammo.damage * (FAR_DAMAGE + (1 - FAR_DAMAGE) * speed),
+		penetration = ammo.penetration * speed,
+		armorDamage = ammo.armorDamage,
+		by = hit.by,
+		weapon = hit.gun.name,
+	})
+end
+
+local function stepFall(patient: Patient, dt: number)
+	local root = patient.humanoid.RootPart
+	local height = root and Fall.step(patient.fall, root.Position.Y, dt)
+	local wound = height and Fall.wound(height)
+	if wound == nil then
+		return
+	end
+	for _, zone in { "leftLeg", "rightLeg" } :: { Zone } do
+		if patients[patient.character] == patient then
+			injure(patient, zone, wound, {
+				player = patient.player,
+				by = nil,
+				weapon = nil,
+				zone = zone,
+				cause = "fall",
+			})
+		end
+	end
+end
+
+local function stepBody(patient: Patient, dt: number)
+	local body = patient.body
+	local bled, hurt = Body.bleeding(body), Body.inPain(body)
+	local cause = Body.tick(body, dt, patient.player ~= nil)
+	if cause then
+		local bleeding = cause == "bleeding"
+		die(patient, {
+			player = patient.player,
+			by = if bleeding then patient.by else nil,
+			weapon = if bleeding then patient.weapon else nil,
+			zone = nil,
+			cause = cause,
+		})
+	elseif bled or hurt ~= Body.inPain(body) or body.water <= 0 or body.energy <= 0 then
+		patient.changed = true
+	end
+end
+
+local function every(seconds: number, run: (dt: number) -> ())
+	local waited = 0
+	RunService.Heartbeat:Connect(function(dt)
+		waited += dt
+		if waited >= seconds then
+			local passed = waited
+			waited = 0
+			run(passed)
+		end
+	end)
+end
+
+-- Quitting leaves a body behind. Someone who got out has no character by then.
+function Health.leave(player: Player)
+	local patient = player.Character and patients[player.Character]
+	if patient then
+		patient.leaving = true
+		die(patient, { player = player, by = patient.by, weapon = patient.weapon, cause = "other" })
+	end
+end
+
+function Health.start()
+	GunServer.onHit(onBullet)
+	Characters.onSpawn(function(player, character)
+		add(character, player)
+	end)
+	Net.event("HealthUse").OnServerEvent:Connect(onUse)
+	Net.event("HealthCancel").OnServerEvent:Connect(Health.cancel)
+	Players.PlayerRemoving:Connect(function(player)
+		limit:forget(player)
+	end)
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		for _, patient in table.clone(patients) do
+			if patient.using and patient.player and now >= patient.using.endsAt then
+				finishUsing(patient, patient.player, patient.using)
+			end
+		end
+	end)
+	every(Fall.EVERY, function(dt)
+		for _, patient in table.clone(patients) do
+			stepFall(patient, dt)
+		end
+	end)
+	local updates = 0
+	every(TICK, function(dt)
+		updates += 1
+		for _, patient in table.clone(patients) do
+			stepBody(patient, dt)
+			-- Hunger and thirst move slowly: every ten seconds is plenty.
+			if patients[patient.character] and (patient.changed or updates % 20 == 0) then
+				tell(patient)
+			end
+		end
+	end)
+end
+
+return Health

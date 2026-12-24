@@ -15,7 +15,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | --- | --- | --- | --- |
 | Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy) | Items |
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
-| Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.damage(character, zone, hit)`, `Health.onDeath(listener)` | `GunServer.onHit`, Items (`armor`, `medical`, `food`) |
+| Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit` and `.damage`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy`. Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness)`, spawn points | `Health.damage`, a gun |
 | Menus | `client/Menus` | inventory screen, trader screen, gunsmith screen | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |

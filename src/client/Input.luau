@@ -3,7 +3,7 @@
 -- call back once. Keys typed into a text box or used by a menu are ignored.
 local UserInputService = game:GetService("UserInputService")
 
-export type Action = "fire" | "aim" | "reload" | "mode" | "sprint" | "crouch"
+export type Action = "fire" | "aim" | "reload" | "mode" | "sprint" | "crouch" | "heal"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -12,6 +12,7 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	mode = { Enum.KeyCode.B, Enum.KeyCode.DPadLeft },
 	sprint = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 },
 	crouch = { Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB },
+	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
 }
 
 local Input = {}

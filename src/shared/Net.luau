@@ -12,6 +12,10 @@ export type Name =
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: crouched
+	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
+	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
+	| "HealthCancel" -- client: stop using it
+	| "HealthDied" -- server to owner: cause, zone, weapon
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed)
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -22,6 +26,10 @@ local NAMES: { Name } = {
 	"GunMode",
 	"GunState",
 	"Stance",
+	"HealthState",
+	"HealthUse",
+	"HealthCancel",
+	"HealthDied",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",

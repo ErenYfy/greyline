@@ -59,8 +59,9 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	if wants and forward > 0.5 and stance == "crouch" then
 		setStance("stand")
 	end
-	sprinting = wants and Movement.canSprint(stance, forward, Input.held("aim"), busy)
-	body.WalkSpeed = Movement.speed(stance, sprinting, aim)
+	local hurt = Movement.hurt(body.Parent :: Instance)
+	sprinting = wants and hurt.sprint and Movement.canSprint(stance, forward, Input.held("aim"), busy)
+	body.WalkSpeed = Movement.speed(stance, sprinting, aim) * hurt.speed
 	eye.target = if stance == "crouch" then Movement.CROUCH_EYE else Movement.STAND_EYE
 	body.CameraOffset = Vector3.new(0, eye:step(dt), 0)
 end

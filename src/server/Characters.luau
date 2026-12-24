@@ -74,7 +74,9 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 		return
 	end
-	local back = SpeedGuard.check(guard, root.Position, os.clock(), Movement.SPRINT)
+	local hurt = Movement.hurt(character)
+	local limit = (if hurt.sprint then Movement.SPRINT else Movement.WALK) * hurt.speed
+	local back = SpeedGuard.check(guard, root.Position, os.clock(), limit)
 	if back then
 		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
 		root.AssemblyLinearVelocity = Vector3.zero

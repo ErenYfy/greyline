@@ -70,7 +70,7 @@ function Inventory.new(id: string, uid: string): Item
 			item.durability = def.armor.durability
 		end
 		if def.medical then
-			item.uses = def.medical.uses
+			item.uses = def.medical.heals or def.medical.uses
 		end
 	else
 		assert(Roots[id], `no item {id}`)

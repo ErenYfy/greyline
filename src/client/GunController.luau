@@ -170,9 +170,15 @@ local function tryFire(h: Held, camera: Camera, now: number)
 	end
 end
 
+-- The hands are on a bandage instead of the gun.
+local function handsBusy(): boolean
+	local character = player.Character
+	return character ~= nil and character:GetAttribute("HandsBusy") == true
+end
+
 local function startReload()
 	local h = held
-	if h == nil then
+	if h == nil or handsBusy() then
 		return
 	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
@@ -224,6 +230,12 @@ local function settleCamera(camera: Camera, dt: number)
 		* CFrame.Angles(climb, 0, 0)
 end
 
+-- How much more the gun moves about because of wounds.
+local function shake(): number
+	local character = player.Character
+	return if character then (character:GetAttribute("HurtShake") :: number?) or 1 else 1
+end
+
 function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
@@ -234,7 +246,7 @@ function GunController.step(dt: number)
 	settleCamera(camera, dt)
 
 	local reload = stepReload(h, now)
-	local blocked = wallAhead(h, camera)
+	local blocked = handsBusy() or wallAhead(h, camera)
 	local aiming = Input.held("aim") and reload == nil and not blocked and not Mover.sprinting()
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
@@ -249,7 +261,16 @@ function GunController.step(dt: number)
 		sprint = sprint,
 		wall = wall,
 		reload = reload,
-		sway = Sway.step(sway, camera.CFrame.Rotation, Mover.velocity, Mover.grounded, shown, sprint, dt),
+		sway = Sway.step(
+			sway,
+			camera.CFrame.Rotation,
+			Mover.velocity,
+			Mover.grounded,
+			shown,
+			sprint,
+			dt,
+			shake()
+		),
 		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
 	})
 	gunFrame = pose.gun
@@ -289,7 +310,8 @@ function GunController.step(dt: number)
 end
 
 function GunController.busy(): boolean
-	return held ~= nil and (held.state.reload ~= nil or os.clock() - lastShot < BUSY_AFTER_SHOT)
+	return handsBusy()
+		or held ~= nil and (held.state.reload ~= nil or os.clock() - lastShot < BUSY_AFTER_SHOT)
 end
 
 function GunController.aimShare(): number
