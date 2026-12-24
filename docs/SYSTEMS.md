@@ -2,6 +2,8 @@
 
 Each system owns its files. Only its owner edits them. Systems meet at the types and functions listed here, so they can be built at the same time.
 
+**Right before merging a pull request:** merge the newest `main` into it and run the type check and all specs again. Two pull requests that are both green can still break `main` together.
+
 ## Shared by everyone (base thread owns it, ask before changing)
 
 - `src/shared/Items/Types.luau`: what an item is, and how a saved item looks. New items go in a new file next to it, plus one line in `Items/init.luau`.
@@ -39,7 +41,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Settings and keys | `shared/Settings`, `shared/Keys`, `client/Settings`, `client/SettingsScreen`, `client/Input`, `server/Preferences`, `Menu/SettingsLayout` | `Settings.look(zoom, aim)` (whoever zooms the view), `Input.grab` (every key goes to you first). A new key: the action in `client/Input`, plus a line in `Keys.ACTIONS` with its usual key and name. Write keys on screen as `[F]`; sheets and `Interact` show the player's own | `Saves.Data.settings` |
 | Compass and introduction | `Raid/Compass`, `client/Compass`, `shared/Intro`, `client/IntroScreen` | `Intro.HINTS`: one hint at a time in the first raids, a new system adds a line at the end | `RaidState`, Settings |
 | What a raid shows | `shared/Raid/HudLayout`, `shared/Raid/StatusLayout`, `client/RaidHud`, `client/Hud` | One sheet for all of it. A system never draws its own label: it says what there is (`Hud.gun`, `Health.using`, `Health.death`, `Interact.text`, `Grenades.label`) and `RaidHud` puts it into the view. Nothing shows while nothing is wrong | `Menu/Widgets` |
-| Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style` | Inventory |
+| Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`; colours in `Menu/Style`, ready-made pieces in `Menu/Widgets` (use them for every screen); `InventoryScreen.pages` (opens another lobby page); `client/Mirror` shows your soldier, in the lobby from `ReplicatedStorage.Mannequins.<user id>` | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
 | Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `hideout/server/Mannequins` (you, dressed, for the stash screen), `client/Wear`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |

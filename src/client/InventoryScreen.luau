@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Habits = require("./Habits")
 local Health = require("./Health")
 local Input = require("./Input")
@@ -18,9 +19,15 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
+local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
+local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Mirror = require("./Mirror")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local SheetView = require("./SheetView")
+local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 type Drag = {
@@ -35,6 +42,7 @@ type Drag = {
 
 local InventoryScreen = {}
 
+local FONT = Font.new(Style.font, Enum.FontWeight.SemiBold)
 local START_DRAG = 5 -- pixels before a press becomes a drag
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local SCROLL_STEP = 90
@@ -49,7 +57,14 @@ local QUICK: { [EnumItem]: string } = {
 }
 
 local gui: ScreenGui
-local canvas: Frame
+local fixedView: SheetView.SheetView
+local fixed: Sheet.Sheet = {}
+local over: number? = nil -- what the mouse is on, of the fixed things
+local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetView } } = {} :: any
+local mirror: Mirror.Mirror
+local dressed = "" -- what the soldier in the picture wears
+local goTo: ((page: string) -> ())? = nil
+local filter: LootRoll.Sort? = nil
 local hover: Frame
 local ghost: Frame
 local menu: Frame
@@ -92,39 +107,6 @@ local function box(parent: Instance, x: number, y: number, w: number, h: number,
 	return frame
 end
 
-local function outline(frame: Frame, c: Style.Colour)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = colour(c)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = frame
-end
-
-local function words(
-	parent: Instance,
-	text: string,
-	size: number,
-	c: Style.Colour,
-	across: Enum.TextXAlignment,
-	down: Enum.TextYAlignment
-): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.new(1, -8, 1, -4)
-	label.Position = UDim2.fromOffset(4, 2)
-	label.Font = Enum.Font.GothamMedium
-	label.Text = text
-	label.TextSize = size
-	label.TextColor3 = colour(c)
-	label.TextXAlignment = across
-	label.TextYAlignment = down
-	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.Parent = parent
-	return label
-end
-
-local LEFT, RIGHT, MIDDLE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
-local UP, DOWN, CENTRE = Enum.TextYAlignment.Top, Enum.TextYAlignment.Bottom, Enum.TextYAlignment.Center
-
 local function picture(parent: Instance, item: Items.Item, w: number, h: number, turned: boolean)
 	local id = Pictures[item.id]
 	if id == nil then
@@ -140,24 +122,6 @@ local function picture(parent: Instance, item: Items.Item, w: number, h: number,
 	image.Size = if turned then UDim2.fromOffset(h - 12, w - 12) else UDim2.fromOffset(w - 12, h - 12)
 	image.Rotation = if turned then -90 else 0
 	image.Parent = parent
-end
-
-local function drawTile(parent: Instance, tile: InventoryLayout.Tile, x: number, y: number): Frame
-	local frame = box(parent, x + 1, y + 1, tile.w - 2, tile.h - 2, Style.sorts[tile.sort])
-	outline(frame, Style.line)
-	local size = tile.size
-	if not tile.hidden then
-		picture(frame, tile.item, tile.w, tile.h, tile.turned)
-	end
-	words(frame, tile.name, size, Style.text, LEFT, UP)
-	words(frame, tile.note, size, Style.dim, RIGHT, DOWN)
-	if tile.key then
-		words(frame, tile.key, size, Style.accent, RIGHT, UP)
-	end
-	if tile.found then
-		words(frame, "✓", size, Style.accent, LEFT, DOWN)
-	end
-	return frame
 end
 
 -- What the third column shows.
@@ -178,6 +142,58 @@ local function others(): { Items.Item }
 	return list
 end
 
+-- Marks in the stash, for the bar at the top. Only the lobby shows a stash.
+local function money(): number?
+	local total: number? = nil
+	for _, root in others() do
+		if string.sub(root.id, 1, 6) == "@stash" then
+			total = total or 0
+			Inventory.walk(root, function(item)
+				if item.id == "marks" then
+					total = (total :: number) + Inventory.count(item)
+				end
+				return false
+			end)
+		end
+	end
+	return total
+end
+
+local function meters(person: Items.Item): { InventorySheet.Meter }
+	local list: { InventorySheet.Meter } = {}
+	local body = Health.body()
+	if body then
+		local hp, most = Body.total(body)
+		local function add(name: string, value: number, of: number, c: Style.Colour)
+			table.insert(
+				list,
+				{ name = name, value = tostring(math.ceil(value)), share = value / of, colour = c }
+			)
+		end
+		add("HEALTH", hp, most, Style.health)
+		add("WATER", body.water, 100, Style.water)
+		add("ENERGY", body.energy, 100, Style.energy)
+	end
+	local weight = Inventory.weight(person)
+	table.insert(list, {
+		name = "WEIGHT",
+		value = string.format("%.1f kg", weight),
+		share = weight / Stamina.FULL,
+		colour = if weight > Stamina.LIGHT then Style.accent else Style.weight,
+	})
+	return list
+end
+
+local function wornNow(person: Items.Item): string
+	local ids = {}
+	local worn: { [string]: Items.Item } = person.parts or {}
+	for slot, item in worn do
+		table.insert(ids, `{slot} {item.uid}`)
+	end
+	table.sort(ids)
+	return table.concat(ids, ",")
+end
+
 local function draw()
 	local person = InventoryClient.person()
 	if not open then
@@ -188,62 +204,41 @@ local function draw()
 		return
 	end
 	local size = gui.AbsoluteSize
+	local around = others()
 	local made = InventoryLayout.solve({
 		width = size.X,
 		height = size.Y,
 		person = person,
-		others = others(),
+		others = around,
 		scroll = scroll,
 		hidden = Habits.hidden,
 		keyOf = Habits.keyOf,
 	})
 	layout = made
-	canvas:ClearAllChildren()
-	local frames: { [string]: Frame } = {}
+	local cash = money()
+	local sheets = InventorySheet.build(made, {
+		width = size.X,
+		height = size.Y,
+		money = cash,
+		meters = meters(person),
+		filter = if cash then filter else nil,
+		dragging = if drag and drag.moving then drag.item.uid else nil,
+		scroll = scroll,
+	})
+	fixed = sheets.fixed
+	fixedView:draw(fixed, over)
 	for name, column in made.columns do
-		local frame = box(canvas, column.x, column.y, column.w, column.h, Style.back)
-		frame.BackgroundTransparency = 1
-		frame.ClipsDescendants = true
-		frames[name] = frame
+		local part = parts[name]
+		part.frame.Position = UDim2.fromOffset(column.x, column.y)
+		part.frame.Size = UDim2.fromOffset(column.w, column.h)
+		part.view:draw(sheets.columns[name])
 	end
-	for _, zone in made.zones do
-		local column = made.columns[zone.column]
-		local frame =
-			box(frames[zone.column], zone.x - column.x, zone.y - column.y, zone.w, zone.h, Style.cell)
-		outline(frame, Style.line)
-		if zone.label then
-			words(frame, zone.label, math.max(9, math.floor(11 * made.scale)), Style.dim, MIDDLE, CENTRE)
-		end
-		for i = 1, zone.cols - 1 do
-			box(frame, i * made.cell, 0, 1, zone.h, Style.line)
-		end
-		for i = 1, zone.rows - 1 do
-			box(frame, 0, i * made.cell, zone.w, 1, Style.line)
-		end
-	end
-	local carried = drag
-	for _, tile in made.tiles do
-		local column = made.columns[tile.column]
-		local frame = drawTile(frames[tile.column], tile, tile.x - column.x, tile.y - column.y)
-		if carried and carried.moving and carried.item.uid == tile.item.uid then
-			frame.BackgroundTransparency = 0.6
-		end
-	end
-	for _, text in made.texts do
-		local column = made.columns[text.column]
-		local inColumn = text.y >= column.y - text.size and text.dim
-		local parent = if inColumn then frames[text.column] else canvas
-		if text.dim and not inColumn then
-			continue -- scrolled away
-		end
-		local x = if inColumn then text.x - column.x else text.x
-		local y = if inColumn then text.y - column.y else text.y
-		local frame = box(parent, x - 4, y, text.w, text.size + 8, Style.back)
-		frame.BackgroundTransparency = 1
-		words(frame, text.text, text.size, if text.dim then Style.dim else Style.text, LEFT, UP)
-		if text.right then
-			words(frame, text.right, text.size, Style.dim, RIGHT, UP)
-		end
+	mirror.frame.Position = UDim2.fromOffset(made.soldier.x, made.soldier.y)
+	mirror.frame.Size = UDim2.fromOffset(made.soldier.w, made.soldier.h)
+	local now = wornNow(person)
+	if now ~= dressed then
+		dressed = now
+		mirror:refresh()
 	end
 end
 
@@ -341,8 +336,8 @@ local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
 		button.Size = UDim2.new(1, 0, 0, 30)
 		button.BackgroundColor3 = colour(Style.panel)
 		button.BorderSizePixel = 0
-		button.Font = Enum.Font.GothamMedium
-		button.TextSize = 14
+		button.FontFace = FONT
+		button.TextSize = math.floor(14 * Style.fontScale)
 		button.TextColor3 = colour(Style.text)
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		button.Text = `   {choice.label}`
@@ -377,6 +372,17 @@ local function press(kind: Enum.UserInputType)
 		return
 	end
 	closeMenu()
+	local action = Sheet.at(fixed, x, y)
+	if action and kind == Enum.UserInputType.MouseButton1 then
+		if action.name == "filter" then
+			filter = action.arg
+			draw()
+		elseif action.name == "go" and goTo then
+			InventoryScreen.close()
+			goTo(action.arg)
+		end
+		return
+	end
 	local tile = InventoryLayout.tileAt(made, x, y)
 	if tile == nil then
 		return
@@ -456,6 +462,7 @@ function InventoryScreen.open()
 	UserInputService.MouseIconEnabled = true
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
+	filter, dressed = nil, ""
 	lookedAt = os.clock()
 	lookAround()
 	draw()
@@ -471,6 +478,8 @@ function InventoryScreen.close()
 	Input.setMenu(false)
 	stopDrag()
 	closeMenu()
+	over = nil
+	fixedView:draw(fixed) -- the mouse is on nothing any more
 	InventoryClient.ask("stop")
 	for _, uid in looking do
 		InventoryClient.leave(uid)
@@ -497,20 +506,44 @@ local function build()
 	back.BackgroundTransparency = Style.backFade
 	back.BorderSizePixel = 0
 	back.Parent = gui
-	canvas = box(gui, 0, 0, 0, 0, Style.back)
-	canvas.Size = UDim2.fromScale(1, 1)
-	canvas.BackgroundTransparency = 1
+	mirror = Mirror.new(gui)
+	for _, name in { "worn", "carried", "other" } :: { InventoryLayout.Column } do
+		local frame = box(gui, 0, 0, 0, 0, Style.back)
+		frame.BackgroundTransparency = 1
+		frame.ClipsDescendants = true
+		frame.ZIndex = 2
+		parts[name] = { frame = frame, view = SheetView.new(frame) }
+	end
+	local front = box(gui, 0, 0, 0, 0, Style.back)
+	front.Size = UDim2.fromScale(1, 1)
+	front.BackgroundTransparency = 1
+	front.ZIndex = 3
+	fixedView = SheetView.new(front)
 	hover = box(gui, 0, 0, 0, 0, Style.good)
 	hover.BackgroundTransparency = 0.6
+	hover.ZIndex = 4
 	hover.Visible = false
 	ghost = box(gui, 0, 0, 0, 0, Style.accent)
 	ghost.BackgroundTransparency = 0.5
+	ghost.ZIndex = 5
 	ghost.Visible = false
 	menu = box(gui, 0, 0, 0, 0, Style.panel)
 	menu.Visible = false
-	menu.ZIndex = 5
-	notice = words(gui, "", 16, Style.bad, MIDDLE, DOWN)
-	notice.Size = UDim2.new(1, 0, 1, -16)
+	menu.ZIndex = 6
+	notice = Instance.new("TextLabel")
+	notice.BackgroundTransparency = 1
+	notice.FontFace = FONT
+	notice.TextSize = math.floor(16 * Style.fontScale)
+	notice.TextColor3 = colour(Style.bad)
+	notice.TextYAlignment = Enum.TextYAlignment.Bottom
+	notice.Size = UDim2.new(1, 0, 1, -72) -- above the strip at the foot
+	notice.ZIndex = 7
+	notice.Parent = gui
+end
+
+-- For the names of the lobby's pages at the top: `go` opens one.
+function InventoryScreen.pages(go: (page: string) -> ())
+	goTo = go
 end
 
 function InventoryScreen.start()
@@ -525,6 +558,7 @@ function InventoryScreen.start()
 	Interact.onSearch(InventoryScreen.open)
 	InventoryClient.onChanged(draw)
 	Habits.onChanged(draw)
+	Health.onChange(draw)
 	InventoryClient.onRefused(function(_, why)
 		if open then
 			say(why)
@@ -580,6 +614,11 @@ function InventoryScreen.start()
 			lookAround()
 		end
 		local d = drag
+		local _, now = Sheet.at(fixed, mouse())
+		if now ~= over then
+			over = now
+			fixedView:draw(fixed, over)
+		end
 		if d then
 			local x, y = mouse()
 			if not d.moving and math.abs(x - d.startX) + math.abs(y - d.startY) > START_DRAG then
