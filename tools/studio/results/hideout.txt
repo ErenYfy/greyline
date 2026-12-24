@@ -1,49 +1,42 @@
+Building project 'Watch-hideout'
+Built project to Watch-hideout.rbxl
+Studio is process 31236
     1 x Output: Loading Lua Ribbon, was enabled? true
     4 x Warning: Warning: Failed to apply StyleRule property 'CornerRadius' from '>> .RoundedCorner8 ::UICorner': Unable to cast string to UDim
     1 x Output: AssetQualityValidation Loaded!
+    2 x Warning: Warning: ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
     1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 4d 6f 6e 74 73 65 72 72 61 74 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 54 68 69 6e 22 2c 0a 09 09 09 22     {.."name": "Montserrat",.."faces": [...{...."name": "Thin",...."
     1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 49 6e 63 6f 6e 73 6f 6c 61 74 61 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 45 78 74 72 61 20 4c 69 67 68     {.."name": "Inconsolata",.."faces": [...{...."name": "Extra Ligh
     1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Invalid image or texture.
     1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Invalid image or texture.
-    2 x Warning: Warning: ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
     1 x Output: GLWATCH play with 1
-    1 x Output: GLWATCH server is on
     1 x Output: [ProfileStore]: Roblox API services unavailable - data will not be saved
-    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 43326 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, Chat 31, Pointer 3, Nerves 8, Lobby 1, BubbleChat 0
-    1 x Warning: Warning: [Wear] no model for uniform_combat_multi in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for vest_soft in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_grimwald_t56 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for daypack in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH server 15 s: 1 parts, 3553 MB, 581 beats, the slowest 2668 ms, 2 things in Workspace
-    9 x Output: GLWATCH ErenYfy: no body, health nil
-    1 x Output: GLWATCH ErenYfy loaded: 12 frames a second, the slowest 149 ms, gets 0 KB/s, camera Fixed at 0, 8.838835716247559, 3.8388357162475586, Chat 59, Pointer 3, Lobby 134, BubbleChat 0, Freecam 1
-    1 x Warning: Warning: [Hideout] 37 models or pictures are not in the game yet: Overlays/crack0, Overlays/dirt, Overlays/leak, Overlays/oil, Props/ammo_boxes, Props/blast_door, Props/bullet_trap, Props/cable_reel, Props/cable_tray, Props/carton_pile, Props/ceiling_light, Props/ceiling_light_dead, Props/ceiling_pipes, Props/cord_lamp, Props/field_cot, Props/junk_heap, Props/kit_stand, Props/lantern, Props/metal_shelf, Props/oil_drum, Props/pallet, Props/plank_loose, Props/range_bench, Props/rubble, Props/sign_generator, Props/sign_medical, Props/sign_range, Props/sign_server, Props/sign_stash, Props/sign_water, Props/sign_way_out, Props/sign_workbench, Props/target_man, Props/tyre_stack, Props/vent_duct, Props/wall_lamp, Props/wood_crate
-    1 x Output: GLWATCH ErenYfy page traders with 154 buttons: 14 frames a second, the slowest 83 ms, gets 0 KB/s, camera Custom at -0.6834938526153564, 54.47422790527344, 44.050010681152344, Chat 59, Pointer 3, Lobby 1680, BubbleChat 0, Freecam 1
-   10 x Warning: Warning: [Guns] no model for ar556_sentry in ReplicatedStorage.Assets.Guns
-    1 x Output: GLWATCH server 30 s: 1 parts, 3570 MB, 899 beats, the slowest 41 ms, 2 things in Workspace
-    1 x Output: GLWATCH ErenYfy page guns with 153 buttons: 14 frames a second, the slowest 86 ms, gets 0 KB/s, camera Custom at -31.859601974487305, 7.929208755493164, -18.85439682006836, Chat 59, Pointer 3, Inventory 951, Lobby 1759, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH ErenYfy page quests with 154 buttons: 14 frames a second, the slowest 99 ms, gets 0 KB/s, camera Scriptable at -6.277583122253418, 4000.185791015625, 1.408423900604248, Chat 59, Pointer 3, Inventory 951, Lobby 1779, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH ErenYfy page hideout with 47 buttons: 15 frames a second, the slowest 83 ms, gets 0 KB/s, camera Custom at 15.11929702758789, 47.43077850341797, 29.325149536132812, Chat 59, Pointer 3, Inventory 951, Lobby 1782, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH server 45 s: 1 parts, 3577 MB, 899 beats, the slowest 42 ms, 2 things in Workspace
-    1 x Output: GLWATCH ErenYfy page insurance with 154 buttons: 14 frames a second, the slowest 88 ms, gets 0 KB/s, camera Custom at 0, 82.29186248779297, 71.1351089477539, Chat 59, Pointer 3, Inventory 951, Lobby 1785, BubbleChat 0, Freecam 1
-    1 x Warning: Warning: [Wear] no model for uniform_drifter_work in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH ErenYfy page market with 154 buttons: 15 frames a second, the slowest 71 ms, gets 0 KB/s, camera Custom at 5.240955829620361, 58.653221130371094, 41.470603942871094, Chat 59, Pointer 3, Inventory 951, Lobby 1788, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH server 60 s: 1 parts, 3586 MB, 901 beats, the slowest 27 ms, 2 things in Workspace
-    1 x Output: GLWATCH ErenYfy page player with 64 buttons: 15 frames a second, the slowest 68 ms, gets 0 KB/s, camera Scriptable at -6.277583122253418, 4000.185791015625, 1.408423900604248, Chat 59, Pointer 3, Inventory 951, Lobby 1812, BubbleChat 0, Freecam 1
-    1 x Warning: Warning: [Wear] no model for uniform_drifter_hoodie in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_field_olive in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_field_desert in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_combat_black in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_combat_aor in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH ErenYfy page uniform with 54 buttons: 14 frames a second, the slowest 68 ms, gets 0 KB/s, camera Scriptable at -6.277583122253418, 4000.185791015625, 1.408423900604248, Chat 59, Pointer 3, Inventory 951, Lobby 1814, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH server 75 s: 1 parts, 3584 MB, 901 beats, the slowest 19 ms, 2 things in Workspace
-    1 x Output: GLWATCH ErenYfy page settings with 154 buttons: 15 frames a second, the slowest 69 ms, gets 0 KB/s, camera Custom at 0.9597682952880859, 3999.40185546875, -0.39605069160461426, Chat 59, Pointer 3, Inventory 951, Lobby 1814, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH ErenYfy page intro with 154 buttons: 15 frames a second, the slowest 68 ms, gets 0 KB/s, camera Scriptable at -6.277583122253418, 4000.185791015625, 1.408423900604248, Chat 59, Pointer 3, Inventory 951, Lobby 1814, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH ErenYfy stash: 14 frames a second, the slowest 68 ms, gets 0 KB/s, camera Scriptable at 0, 88, 76, Chat 59, Pointer 3, Inventory 951, Lobby 1814, BubbleChat 0, Freecam 1
-    1 x Output: GLWATCH server 90 s: 1 parts, 3589 MB, 901 beats, the slowest 21 ms, 2 things in Workspace
+    1 x Output: GLWATCH server is on
+    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 5076 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, Chat 31, BubbleChat 0
+    1 x Output: GLWATCH server 15 s: 1 parts, 3869 MB, 676 beats, the slowest 1571 ms, 2 things in Workspace
+    9 x Output: GLWATCH ErenYfy: no body, 
+    1 x Output: GLWATCH ErenYfy loaded: 46 frames a second, the slowest 102 ms, gets 0 KB/s, camera Fixed at 0, 8.838835716247559, 3.8388357162475586, Chat 59, BubbleChat 0, Pointer 3, Lobby 134, Freecam 1
+    1 x Warning: Warning: [Hideout] 4 models or pictures are not in the game yet: Overlays/crack0, Overlays/dirt, Overlays/leak, Overlays/oil
+    1 x Output: GLWATCH ErenYfy page traders with 154 buttons: 53 frames a second, the slowest 65 ms, gets 0 KB/s, camera Scriptable at 27.87761688232422, 43.47504425048828, 31.978099822998047, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1702, Freecam 1
+    1 x Output: GLWATCH ErenYfy page guns with 153 buttons: 55 frames a second, the slowest 49 ms, gets 0 KB/s, camera Custom at 12.162275314331055, 53.17926025390625, 41.69099807739258, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1773, Freecam 1
+    1 x Output: GLWATCH server 30 s: 1 parts, 3902 MB, 824 beats, the slowest 65 ms, 2 things in Workspace
+    1 x Output: GLWATCH ErenYfy page quests with 154 buttons: 58 frames a second, the slowest 59 ms, gets 0 KB/s, camera Scriptable at -6.277583122253418, 4000.185791015625, 1.408423900604248, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1784, Freecam 1
+    1 x Output: GLWATCH ErenYfy page hideout with 64 buttons: 56 frames a second, the slowest 74 ms, gets 0 KB/s, camera Scriptable at -6.277583122253418, 4000.185791015625, 1.408423900604248, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1812, Freecam 1
+    1 x Output: GLWATCH server 45 s: 1 parts, 3910 MB, 862 beats, the slowest 63 ms, 2 things in Workspace
+    1 x Output: GLWATCH ErenYfy page insurance with 154 buttons: 58 frames a second, the slowest 55 ms, gets 0 KB/s, camera Custom at 16, 106.3306655883789, 93.08995056152344, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1812, Freecam 1
+    1 x Output: GLWATCH ErenYfy page market with 154 buttons: 55 frames a second, the slowest 93 ms, gets 0 KB/s, camera Scriptable at -4.210422515869141, 70.798828125, 59.22758865356445, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1812, Freecam 1
+    1 x Output: GLWATCH server 60 s: 1 parts, 3917 MB, 850 beats, the slowest 79 ms, 2 things in Workspace
+    1 x Output: GLWATCH ErenYfy page player with 154 buttons: 54 frames a second, the slowest 89 ms, gets 0 KB/s, camera Custom at -7.700783729553223, 66.68193054199219, 54.020042419433594, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1813, Freecam 1
+    1 x Output: GLWATCH ErenYfy page uniform with 38 buttons: 52 frames a second, the slowest 118 ms, gets 0 KB/s, camera Scriptable at -8.195900917053223, 45.25334930419922, 32.64573669433594, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1816, Freecam 1
+    1 x Output: GLWATCH server 75 s: 1 parts, 3920 MB, 814 beats, the slowest 106 ms, 2 things in Workspace
+    1 x Output: GLWATCH ErenYfy page settings with 154 buttons: 58 frames a second, the slowest 77 ms, gets 0 KB/s, camera Custom at 75.13678741455078, 5.152379512786865, -16.35108184814453, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1816, Freecam 1
+    1 x Output: GLWATCH ErenYfy page intro with 154 buttons: 57 frames a second, the slowest 114 ms, gets 0 KB/s, camera Scriptable at 36.20527648925781, 29.18553924560547, 12.869718551635742, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1816, Freecam 1
+    1 x Output: GLWATCH ErenYfy stash: 59 frames a second, the slowest 38 ms, gets 0 KB/s, camera Scriptable at 75.2750015258789, 6.400000095367432, -22.600000381469727, Chat 59, BubbleChat 0, Pointer 3, Inventory 1015, Lobby 1816, Freecam 1
+    1 x Output: GLWATCH server 90 s: 1 parts, 3925 MB, 881 beats, the slowest 113 ms, 2 things in Workspace
+    1 x Output: GLWATCH server 105 s: 1 parts, 3930 MB, 882 beats, the slowest 54 ms, 2 things in Workspace
     1 x Error: Cache clean process failed to get available space: The system cannot find the path specified
-    1 x Output: GLWATCH server 105 s: 1 parts, 3592 MB, 901 beats, the slowest 19 ms, 2 things in Workspace
-    1 x Output: GLWATCH server 120 s: 1 parts, 3578 MB, 901 beats, the slowest 19 ms, 2 things in Workspace
-    1 x Output: GLWATCH server 135 s: 1 parts, 3577 MB, 895 beats, the slowest 45 ms, 2 things in Workspace
-    2 x Output: Disconnect from 127.0.0.1|59982
+    1 x Output: GLWATCH server 120 s: 1 parts, 3935 MB, 892 beats, the slowest 46 ms, 2 things in Workspace
+    1 x Output: GLWATCH server 135 s: 1 parts, 3916 MB, 889 beats, the slowest 38 ms, 2 things in Workspace
+    2 x Output: Disconnect from 127.0.0.1|53382
     1 x Output: GLWATCH over: true, finished
+  130 x [Wear] ... has no texture
