@@ -129,7 +129,7 @@ local function start(): any
 			warn = function() end,
 			require = function(what: any)
 				if type(what) == "string" then
-					return stubs[what] or harness.shared(`Map/{string.sub(what, 3)}`)
+					return assert(stubs[what], what)
 				elseif what.path == "Map/Builder" then
 					return load("src/shared/Map/Builder.luau")
 				end

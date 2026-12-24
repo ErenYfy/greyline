@@ -7,10 +7,10 @@
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Lamps = require("./Lamps")
-local Props = require("./Props")
-local Sketch = require("./Sketch")
-local Surfaces = require("./Surfaces")
+local Lamps = require(ReplicatedStorage.Shared.Map.Lamps)
+local Props = require(ReplicatedStorage.Shared.Map.Props)
+local Sketch = require(ReplicatedStorage.Shared.Map.Sketch)
+local Surfaces = require(ReplicatedStorage.Shared.Map.Surfaces)
 
 local Builder = {}
 
