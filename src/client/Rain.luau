@@ -1,8 +1,12 @@
 --!strict
 -- Rain around the camera. Every drop falls down to the first thing below it, so
 -- it stays dry under a roof while it pours outside the window.
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
 
 local Rain = {}
 
@@ -67,7 +71,19 @@ local function setCount(count: number, folder: Instance, camera: CFrame, params:
 	end
 end
 
+-- Lightning far away lights up the clouds twice.
+local function flash()
+	local light = Instance.new("ColorCorrectionEffect")
+	light.Parent = Lighting
+	for _, bright in { 0.22, 0.05, 0.3, 0.12, 0 } do
+		light.Brightness = bright
+		task.wait(0.05)
+	end
+	light:Destroy()
+end
+
 function Rain.start()
+	Net.event("Thunder").OnClientEvent:Connect(flash)
 	local folder = Instance.new("Folder")
 	folder.Name = "Rain"
 	folder.Parent = workspace
