@@ -627,40 +627,39 @@ function GunController.start()
 			GunController.equip(item.id, h.state, true)
 		end
 	end)
-	Net.event("GunFire").OnClientEvent:Connect(
-		function(
-			by: Model,
-			id: string,
-			origin: Vector3,
-			direction: Vector3,
-			loud: number,
-			speed: number,
-			roundId: string,
-			device: Guns.Device?
-		)
-			local base = Guns.get(id)
-			if base == nil then
-				return
-			end
-			local gun = table.clone(base)
-			gun.loud, gun.device = loud, device
-			local round = Items.get(roundId)
-			local ammo = round and round.ammo
-			theirs += 1
-			local bright = gun.reload == "beltBox" and theirs % TRACER_EVERY == 0
-			Effects.bullet(origin, direction, {
-				caliber = if ammo then ammo.caliber else gun.caliber,
-				speed = speed,
-				drag = Ballistics.drag(gun, speed),
-				pellets = ammo and ammo.pellets,
-				scatter = ammo and ammo.scatter,
-				trail = if bright then "tracer" else "faint",
-				ignore = { by },
-			})
-			Effects.shotBy(gun, by, origin, direction)
-			GunSounds.shotAt(gun.sounds, origin, loud)
-		end
+	Net.event("GunFire").OnClientEvent:Connect(function(
+		by: Model?, -- nil when their body is too far away to be here
+		id: string,
+		origin: Vector3,
+		direction: Vector3,
+		loud: number,
+		speed: number,
+		roundId: string,
+		device: Guns.Device?
 	)
+		local base = Guns.get(id)
+		if base == nil then
+			return
+		end
+		local gun = table.clone(base)
+		gun.loud, gun.device = loud, device
+		local round = Items.get(roundId)
+		local ammo = round and round.ammo
+		theirs += 1
+		local ignore: { Instance } = if by then { by } else {}
+		local bright = gun.reload == "beltBox" and theirs % TRACER_EVERY == 0
+		Effects.bullet(origin, direction, {
+			caliber = if ammo then ammo.caliber else gun.caliber,
+			speed = speed,
+			drag = Ballistics.drag(gun, speed),
+			pellets = ammo and ammo.pellets,
+			scatter = ammo and ammo.scatter,
+			trail = if bright then "tracer" else "faint",
+			ignore = ignore,
+		})
+		Effects.shotBy(gun, by, origin, direction)
+		GunSounds.shotAt(gun.sounds, origin, loud)
+	end)
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		Mover.step(dt, aim, GunController.busy())
 	end)
