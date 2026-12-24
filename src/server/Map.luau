@@ -280,7 +280,9 @@ function Map.start(only: string?)
 		end
 	end
 	if only == nil then
-		build("Roads", Layout.roads.build())
+		for _, area in Layout.between do
+			build(area.zone, area.build())
+		end
 		build("Edges", Layout.edges())
 	end
 	folder.Parent = workspace

@@ -27,6 +27,7 @@ Run tools/upload/check.luau on the manifest to compare it with the game's items.
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -195,7 +196,8 @@ def props(out):
     """The map draws its own signs and surfaces first, then its props."""
     pictures = f"{out}/pictures"
     env = {**os.environ, "MAP_PICTURES": pictures}
-    for tool, to in (("labels", pictures), ("labels_rail", pictures), ("textures", f"{out}/surfaces"), ("export", out)):
+    labels = sorted(file[:-3] for file in os.listdir(os.path.join(HERE, "../map")) if re.fullmatch(r"labels\w*\.py", file))
+    for tool, to in (*((name, pictures) for name in labels), ("textures", f"{out}/surfaces"), ("export", out)):
         os.makedirs(to, exist_ok=True)
         command = [sys.executable, os.path.join(HERE, f"../map/{tool}.py"), to]
         subprocess.run(command, env=env, check=True, capture_output=True, text=True)

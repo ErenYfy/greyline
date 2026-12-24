@@ -1,13 +1,19 @@
 --!strict
--- Things to find: loot points, and what people drop. Each has one part in the world, tagged "Loot",
--- with the attributes Root (what to ask InventoryServer for) and Item.
+-- Things to find: loot points, and what people drop. Each has one part, tagged "Loot", with the
+-- attributes Root (what to ask InventoryServer for) and Item. Clients don't see these parts; they
+-- are told what is near them and make their own (client/LootNear). Bodies are in the world anyway.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Near = require("./Near")
+local Net = require(ReplicatedStorage.Shared.Net)
 local Saves = require("./Saves")
 
 local Loot = {}
@@ -15,13 +21,16 @@ local Loot = {}
 local FALL = 60 -- studs to look down for the floor
 local LIFETIME = 60 * 30
 
+local NEAR = 100 -- studs at which clients hear about it
+local AWAY = 130 -- and at which they forget it
+local EVERY = 0.5
+
 local folder: Folder
+local known: { [Player]: { [string]: BasePart } } = {}
 local parts: { [string]: BasePart } = {}
 
 local function floor(at: CFrame): Vector3
 	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { folder }
 	params.CollisionGroup = "Debris" -- passes through people
 	local result = workspace:Raycast(at.Position, Vector3.new(0, -FALL, 0), params)
 	return if result then result.Position else at.Position
@@ -105,10 +114,35 @@ function Loot.fill()
 	end
 end
 
+local function tell(player: Player)
+	local at = Near.position(player)
+	if at == nil then
+		return
+	end
+	local knows: { [string]: BasePart } = known[player] or {}
+	known[player] = knows
+	local near: { [string]: { item: string, at: CFrame } }, gone: { string } = {}, {}
+	for uid, part in knows do
+		if parts[uid] ~= part or (part.Position - at).Magnitude > AWAY then
+			knows[uid] = nil
+			table.insert(gone, uid)
+		end
+	end
+	for uid, part in parts do
+		if knows[uid] == nil and part.Parent == folder and (part.Position - at).Magnitude <= NEAR then
+			knows[uid] = part
+			near[uid] = { item = part.Name, at = part.CFrame }
+		end
+	end
+	if next(near) or #gone > 0 then
+		Net.event("LootNear"):FireClient(player, near, gone)
+	end
+end
+
 function Loot.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Loot"
-	folder.Parent = workspace
+	folder.Parent = ServerStorage
 	InventoryServer.onDrop(Loot.drop)
 	InventoryServer.onBody(Loot.body)
 	InventoryServer.onClosed(function(uid)
@@ -119,6 +153,19 @@ function Loot.start()
 				part:Destroy()
 			else
 				part:RemoveTag("Loot")
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		known[player] = nil
+	end)
+	local waited = 0
+	RunService.Heartbeat:Connect(function(dt)
+		waited += dt
+		if waited >= EVERY then
+			waited = 0
+			for _, player in Players:GetPlayers() do
+				tell(player)
 			end
 		end
 	end)
