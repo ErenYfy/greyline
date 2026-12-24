@@ -43,6 +43,7 @@ TRIANGLES = 20000  # Roblox's limit for one mesh
 PIXELS = 4096  # and for a picture
 UNPAINTED = 0.1  # share of a model on empty texture that means a mix-up
 GUN_STUDS = 3.57  # studs in a metre for guns and their parts
+OWNER = {}  # pieces cut out of another one take its pictures: {piece: other}
 
 
 def gun_pieces(folder, name, lite=False):

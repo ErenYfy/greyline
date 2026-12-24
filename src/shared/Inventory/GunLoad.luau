@@ -215,13 +215,18 @@ end
 
 -- Whether there is something to finish this step with.
 function GunLoad.ready(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): boolean
-	return if kind == "round" then #loose(person, gunItem) > 0 else #GunLoad.spares(person, gunItem) > 0
+	if kind == "open" or kind == "openEmpty" or kind == "close" then
+		return true
+	end
+	return if kind == "round" or kind == "first"
+		then #loose(person, gunItem) > 0
+		else #GunLoad.spares(person, gunItem) > 0
 end
 
 -- Does with the real items what a finished step of a reload did. Gives back a
 -- magazine that had no place to go to.
 function GunLoad.finish(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): Item?
-	if kind == "round" then
+	if kind == "round" or kind == "first" then
 		insert(person, gunItem)
 	elseif kind == "clip" then
 		pushClip(person, gunItem)

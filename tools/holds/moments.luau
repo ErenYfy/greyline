@@ -13,7 +13,6 @@ local GunParts = harness.shared("View/GunParts")
 local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local HandPose = harness.shared("View/HandPose")
-local Holds = harness.shared("View/Holds")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
 local Reloads = harness.shared("View/Reloads")
@@ -96,16 +95,15 @@ local function lower(side: string, hand: any): Block
 	}
 end
 
+-- Places next to the gun, where a hand touches nothing unless it brings something.
+local AIR = { below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
+local LOADED = { port = true, pushed = true, rod = true, struck = true, wheel = true }
+
 local function gunFrames(gun: any)
-	local hold, rig = Holds[gun.hold], gun.rig
+	local rig = gun.rig
 	local function first(name: string, input: any, on: string?, trigger: string?)
 		input.aim, input.sprint, input.wall = input.aim or 0, input.sprint or 0, input.wall or 0
 		local pose = GunPose.solve(gun, input)
-		local a = input.aim
-		local left = {
-			shoulder = hold.left.shoulder:Lerp(hold.leftAimed.shoulder, a),
-			pole = hold.left.pole:Lerp(hold.leftAimed.pole, a),
-		}
 		local parts = {}
 		local moved = GunParts.solve(gun, {
 			sinceShot = 10,
@@ -121,8 +119,8 @@ local function gunFrames(gun: any)
 			parts[part] = numbers(cf)
 		end
 		add("gun", gun.id, "first person", name, pose.gun, {
-			{ side = "right", block = fore(hold.right, pose.trigger), on = trigger },
-			{ side = "left", block = fore(left, pose.support), on = on },
+			{ side = "right", block = fore(pose.right, pose.trigger), on = trigger },
+			{ side = "left", block = fore(pose.left, pose.support), on = on },
 		}, {
 			parts = parts,
 			magazine = if pose.magazine
@@ -143,20 +141,32 @@ local function gunFrames(gun: any)
 	end
 	for kind, timeline in Reloads[gun.reload] do
 		local done = {}
-		local function sample(p: number, place: string)
+		local function sample(p: number, hand: "left" | "right", place: string)
 			local inHand = p >= timeline.carry[1] and p < timeline.carry[2]
-			if done[place] or (not inHand and (place == "below" or place == "pouch")) then
+			if done[place] or (not inHand and AIR[place]) then
 				return -- an empty hand on its way
 			end
 			done[place] = true
-			local on = if inHand then "Magazine" elseif place == "charge" then pulled else nil
-			first(`reload {kind}: {place}`, { reload = { kind = kind, progress = p } }, on)
+			local left: string?, right: string? = if inHand then "Magazine" else nil, nil
+			if place == "charge" and hand == "right" then
+				right = pulled
+			elseif place == "charge" or place == "slap" then
+				left = pulled
+			elseif LOADED[place] and gun.reload == "cylinder" then
+				left = "Cylinder"
+			end
+			first(`reload {kind}: {place}`, { reload = { kind = kind, progress = p } }, left, right)
 		end
-		for i, key in timeline.hand do
-			local after = timeline.hand[i + 1]
-			sample(key.at, key.place)
-			if after and after.place == key.place then
-				sample((key.at + after.at) / 2, key.place)
+		for hand, keys in { left = timeline.hand, right = timeline.right or {} } do
+			for i, key in keys do
+				local after = keys[i + 1]
+				if hand == "right" and key.place == "grip" then
+					continue
+				end
+				sample(key.at, hand, key.place)
+				if after and after.place == key.place then
+					sample((key.at + after.at) / 2, hand, key.place)
+				end
 			end
 		end
 	end

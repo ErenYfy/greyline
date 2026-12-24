@@ -14,6 +14,7 @@ export type Hold = {
 	sprint: Pose,
 	reload: Pose,
 	wall: Pose, -- muzzle against something
+	away: Pose, -- just out of sight: slung, or down at the holster
 	-- With a stock: grip to butt the poses are for. A longer gun is held further
 	-- out, so the butt stays in the shoulder.
 	pull: number?,
@@ -28,6 +29,8 @@ export type Hold = {
 	right: Arm,
 	left: Arm,
 	leftAimed: Arm,
+	-- Elbows out while loading, where the arms would hide a small gun.
+	loading: { right: Arm, left: Arm }?,
 }
 
 local holds: { [string]: Hold } = {
@@ -36,6 +39,7 @@ local holds: { [string]: Hold } = {
 		sprint = { grip = Vector3.new(0.26, -1.06, -0.80), turn = Vector3.new(4, 48, -12) },
 		reload = { grip = Vector3.new(0.50, -0.64, -0.88), turn = Vector3.new(13, 12, -38) },
 		wall = { grip = Vector3.new(0.46, -0.92, -0.62), turn = Vector3.new(38, 14, -18) },
+		away = { grip = Vector3.new(0.30, -2.55, -0.35), turn = Vector3.new(-32, 30, -14) },
 		pull = 0.86,
 		eyeRelief = 0.479,
 		reach = 0.98,
@@ -48,8 +52,9 @@ local holds: { [string]: Hold } = {
 	pistol = {
 		hip = { grip = Vector3.new(0.24, -0.62, -1.35), turn = Vector3.new(0, 0, 0) },
 		sprint = { grip = Vector3.new(0.22, -0.98, -1.05), turn = Vector3.new(-18, 24, 0) },
-		reload = { grip = Vector3.new(0.30, -0.50, -1.15), turn = Vector3.new(18, 10, -18) },
+		reload = { grip = Vector3.new(0.36, -0.36, -1.05), turn = Vector3.new(24, 16, -50) },
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
+		away = { grip = Vector3.new(0.62, -2.3, -0.35), turn = Vector3.new(-62, -8, 6) },
 		eyeRelief = 1.55,
 		support = Vector3.new(-0.13, -0.06, -0.06),
 		-- Most of it is in the grip: the palm pushes the foot.
@@ -57,6 +62,10 @@ local holds: { [string]: Hold } = {
 		right = { shoulder = Vector3.new(0.95, -1.35, 0.15), pole = Vector3.new(0.7, -1, 0.2) },
 		left = { shoulder = Vector3.new(-0.75, -1.45, 0.05), pole = Vector3.new(-0.5, -1, 0.1) },
 		leftAimed = { shoulder = Vector3.new(-0.85, -1.4, 0.05), pole = Vector3.new(-0.6, -1, 0.1) },
+		loading = {
+			right = { shoulder = Vector3.new(1.75, -1.15, 0.1), pole = Vector3.new(1, -0.6, 0.2) },
+			left = { shoulder = Vector3.new(-1.35, -1.25, -0.2), pole = Vector3.new(-1, -0.6, 0.1) },
+		},
 	},
 }
 

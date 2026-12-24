@@ -1,0 +1,309 @@
+--!strict
+-- Plays a gun's moves with the game's own code and writes every frame as JSON
+-- for moves.py, which turns them into a video.
+--
+--   lune run tools/preview/moves.luau <gun id> <out.json> <act,act,...> [frames per second]
+--
+-- Acts: draw, away, idle, aim, fire (some shots), burst, last (the last round),
+-- loaded, empty, jam, check. Loading goes round by round for guns that do that.
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+
+local harness = require("../../tests/harness")
+local ArmPose = harness.shared("View/ArmPose")
+local Check = harness.shared("Guns/Check")
+local Cycles = harness.shared("View/Cycles")
+local Ease = harness.shared("Core/Ease")
+local GunParts = harness.shared("View/GunParts")
+local GunPose = harness.shared("View/GunPose")
+local GunState = harness.shared("Guns/GunState")
+local Guns = harness.shared("Guns")
+local Recoil = harness.shared("View/Recoil")
+local Reloads = harness.shared("View/Reloads")
+local Spring = harness.shared("Core/Spring")
+local Sway = harness.shared("View/Sway")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local id, out, acts = process.args[1], process.args[2], process.args[3]
+local FPS = tonumber(process.args[4] or "30") :: number
+assert(id and out and acts, "usage: moves.luau <gun id> <out.json> <act,act,...> [fps]")
+local gun = assert(Guns.get(id), `no gun {id}`)
+local STEP = 1 / 120 -- the springs run finer than the video
+
+local function numbers(cf: any): { number }
+	local list = { cf:GetComponents() }
+	for i, n in list do
+		list[i] = math.round(n * 1e5) / 1e5
+	end
+	return list
+end
+
+local frames: { any }, cases: { any }, heard: { any } = {}, {}, {}
+local state = GunState.new(gun, 1)
+state.loose = 0
+local now, lastShot, burst = 100, 0, 0
+local aim, wantsAim, away, wantsAway = 0, false, 0, false
+local checkedAt = -10
+local kickBack, kickTurn = Spring.new(0, 26, 0.62), Spring.new(Vector3.zero, 24, 0.55)
+local sway = Sway.new()
+local climb, pending, settle = 0, 0, 0
+local bumped, played, cycled, thrown = 0, 0, 0, false
+local gunFrame, nextFrame = CFrame.new(), now
+local label = ""
+
+local function brass(count: number)
+	for i = 1, count do
+		local spread = count > 1 and i / count or 0.5
+		table.insert(cases, {
+			at = gunFrame * gun.rig.points.Port,
+			v = if gun.reload == "cylinder" or gun.reload == "breakOpen"
+				then gunFrame:VectorToWorldSpace(Vector3.new(0.6 * spread - 0.5, 0, 2.5 + spread))
+				else gunFrame:VectorToWorldSpace(Vector3.new(9 + spread * 2, 5, -2)),
+			born = now,
+		})
+	end
+end
+
+local function sound(name: string)
+	table.insert(heard, { at = now - 100, name = name })
+end
+
+local function reloading(): any
+	local reload = state.reload
+	if reload == nil then
+		return nil
+	end
+	local progress = (now - reload.startedAt) / (reload.endsAt - reload.startedAt)
+	local timeline = Reloads[gun.reload][reload.kind]
+	while timeline.sounds[played + 1] and progress >= timeline.sounds[played + 1].at do
+		played += 1
+		sound(timeline.sounds[played].name)
+	end
+	while timeline.bumps[bumped + 1] and progress >= timeline.bumps[bumped + 1].at do
+		bumped += 1
+		kickTurn:push(timeline.bumps[bumped].turn * math.rad(1))
+	end
+	if timeline.eject and progress >= timeline.eject and not thrown then
+		thrown = true
+		brass(if reload.kind == "jam" then 1 else gun.magSize)
+	end
+	if GunState.finishReload(gun, state, now) then
+		played, bumped, thrown = 0, 0, false
+		local after = state.reload
+		return if after then { kind = after.kind, progress = 0 } else nil
+	end
+	return { kind = reload.kind, progress = progress }
+end
+
+local function step()
+	now += STEP
+	local reload = reloading()
+	local progress = Cycles.at(gun.rpm, now - lastShot)
+	local cycle = if progress and Cycles.get(gun.action) and state.reload == nil then progress else nil
+	if cycle then
+		local action = Cycles.get(gun.action)
+		while action.sounds[cycled + 1] and cycle >= action.sounds[cycled + 1].at do
+			cycled += 1
+			sound(action.sounds[cycled].name)
+		end
+		if cycle >= action.out and not thrown then
+			thrown = true
+			brass(1)
+		end
+	elseif state.reload == nil then
+		cycled, thrown = 0, false
+	end
+	aim = Ease.approach(aim, if wantsAim and state.reload == nil then 1 else 0, STEP / gun.aimTime)
+	away = Ease.approach(
+		away,
+		if wantsAway then 1 else 0,
+		STEP / (if wantsAway then 0.28 else gun.aimTime * 1.7)
+	)
+	local up = pending * (1 - math.exp(-STEP * 38))
+	pending -= up
+	if now - lastShot > 0.09 then
+		local down = settle * (1 - math.exp(-STEP * 9))
+		settle -= down
+		up -= down
+	end
+	climb += up
+	local back, turn = kickBack:step(STEP), kickTurn:step(STEP)
+	local checking = now - checkedAt
+	local checked = checking >= 0 and checking < Check.TIME
+	local pose = GunPose.solve(gun, {
+		aim = aim,
+		sprint = 0,
+		wall = 0,
+		check = if checked then 1 else 0,
+		checked = checking / Check.TIME,
+		away = away,
+		reload = reload,
+		cycle = cycle,
+		sway = Sway.step(sway, CFrame.new(), Vector3.zero, true, aim, 0, STEP, 1),
+		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
+	})
+	gunFrame = pose.gun
+	if now < nextFrame then
+		return
+	end
+	nextFrame += 1 / FPS
+	local kind = if reload then reload.kind else nil
+	local closes = if kind then Reloads[gun.reload][kind].bolt else nil
+	local moved = GunParts.solve(gun, {
+		sinceShot = now - lastShot,
+		boltOpen = gun.locksOpen and state.boltOpen and not (closes and reload.progress >= closes),
+		trigger = if now - lastShot < 0.12 then 1 else 0,
+		mode = GunState.fireMode(gun, state),
+		boltCatch = pose.boltCatch,
+		charge = pose.charge,
+		lift = pose.lift,
+		open = pose.open,
+		stuck = state.wear.jammed and not (reload and reload.progress > 0.55),
+	})
+	local shown = Ease.smooth(aim)
+	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
+	local parts, blocks, brassAt = {}, {}, {}
+	for name, cf in moved do
+		parts[name] = numbers(cf)
+	end
+	for _, piece in { left.upper, left.fore, right.upper, right.fore } do
+		table.insert(
+			blocks,
+			{ cframe = numbers(piece.cframe), size = { piece.size.X, piece.size.Y, piece.size.Z } }
+		)
+	end
+	for _, case in cases do
+		local t = now - case.born
+		if t < 0.7 then
+			local at = case.at + case.v * t + Vector3.new(0, -17.5 * t * t, 0)
+			table.insert(brassAt, numbers(CFrame.new(at) * CFrame.Angles(t * 22, t * 9, 0)))
+		end
+	end
+	table.insert(frames, {
+		name = label,
+		fov = 70 * (1 + (gun.aimZoom - 1) * shown),
+		gun = numbers(pose.gun),
+		magazine = if pose.magazine then numbers(pose.magazine) else nil,
+		round = if pose.round then numbers(pose.round) else nil,
+		clip = kind == "clip" or (reload ~= nil and #state.spares > 0),
+		parts = parts,
+		blocks = blocks,
+		brass = brassAt,
+		climb = climb,
+		flash = now - lastShot < 0.03 and (gun.loud or 1) > 0.5,
+	})
+end
+
+local function wait(seconds: number)
+	local till = now + seconds
+	while now < till do
+		step()
+	end
+end
+
+local function shoot(count: number, pace: number)
+	for i = 1, count do
+		state.mode = if #gun.modes > 1 then 2 else 1
+		assert(GunState.fire(gun, state, now), `can't fire: {GunState.blocked(gun, state, now)}`)
+		burst = if now - lastShot < 0.35 then burst + 1 else 1
+		lastShot = now
+		sound("shot")
+		if gun.action == "self" and gun.reload ~= "cylinder" and gun.reload ~= "breakOpen" then
+			brass(1)
+		end
+		local kick = Recoil.shot(gun.recoil, burst, aim, "stand", nil)
+		pending += kick.climb
+		settle += kick.climb * gun.recoil.settle
+		kickBack:push(kick.back * 42)
+		kickTurn:push(Vector3.new(kick.tilt * 34, kick.side * 40, kick.roll * 34))
+		wait(math.max(pace, 60 / gun.rpm + 0.01))
+	end
+end
+
+local function load()
+	wantsAim = false
+	assert(GunState.startReload(gun, state, now), "nothing to load")
+	played, bumped, thrown = 0, 0, false
+	while state.reload do
+		step()
+	end
+	wait(0.35)
+end
+
+local ACTS: { [string]: () -> () } = {
+	draw = function()
+		away = 1
+		wait(0.9)
+	end,
+	away = function()
+		wantsAway = true
+		wait(0.4)
+		wantsAway = false
+	end,
+	idle = function()
+		wait(0.5)
+	end,
+	aim = function()
+		wantsAim = true
+		wait(0.45)
+	end,
+	fire = function()
+		shoot(if gun.action == "self" then 3 else 2, 0.3)
+		wait(0.25)
+	end,
+	burst = function()
+		shoot(6, 0)
+		wait(0.35)
+	end,
+	last = function()
+		state.mag = 0
+		shoot(1, 0.4)
+	end,
+	loaded = function()
+		state.mag = math.floor(gun.magSize / 3)
+		state.spares, state.loose = if gun.inside then {} else { gun.magSize }, 2
+		load()
+	end,
+	empty = function()
+		state.mag, state.chambered, state.boltOpen = 0, false, true
+		state.spares, state.loose = if gun.inside then {} else { gun.magSize }, 3
+		load()
+	end,
+	clip = function()
+		state.mag, state.chambered, state.boltOpen = 0, false, true
+		state.spares, state.loose = { gun.magSize }, 0
+		load()
+		state.spares = {}
+	end,
+	jam = function()
+		state.wear.jammed = true
+		state.chambered, state.boltOpen, state.mag = true, false, 5
+		wait(0.3)
+		load()
+	end,
+	check = function()
+		checkedAt = now
+		wait(Check.TIME + 0.2)
+	end,
+}
+
+step()
+for _, act in string.split(acts, ",") do
+	label = act
+	assert(ACTS[act], `no act {act}`)()
+end
+fs.writeFile(
+	out,
+	serde.encode("json", {
+		gun = id,
+		caliber = gun.caliber,
+		fps = FPS,
+		pivot = { gun.rig.pivots.Magazine.X, gun.rig.pivots.Magazine.Y, gun.rig.pivots.Magazine.Z },
+		muzzle = { gun.rig.points.Muzzle.X, gun.rig.points.Muzzle.Y, gun.rig.points.Muzzle.Z },
+		sounds = heard,
+		frames = frames,
+	})
+)
+print(`{id}: {#frames} frames`)
