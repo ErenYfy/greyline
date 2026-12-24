@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Layout = require(ReplicatedStorage.Shared.Map.Doors)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 
@@ -79,9 +80,7 @@ local function build(point: BasePart, folder: Instance)
 	if key == nil then
 		letEnemies(leaf)
 	end
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local props = assets and assets:FindFirstChild("Props")
-	local source = props and props:FindFirstChild(prop :: string)
+	local source = Models.find("Props", prop :: string)
 	if source then
 		local look = source:Clone() :: Model
 		look.Name = "Look"

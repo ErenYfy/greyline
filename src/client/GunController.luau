@@ -27,9 +27,11 @@ local Input = require("./Input")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Models = require("./Models")
 local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local RoundInHand = require("./RoundInHand")
 local Own = require("./Own")
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
@@ -85,6 +87,7 @@ local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
 local cycledTo, caseOut = -1, false
 local gunFrame = CFrame.new()
+local drawing = 0 -- counts, so a gun whose model comes too late isn't drawn
 local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
 local kickBack = Spring.new(0, 26, 0.62)
@@ -117,6 +120,7 @@ function GunController.onHeld(listener: (uid: string?) -> ())
 end
 
 function GunController.drop()
+	drawing += 1
 	if held then
 		held.model:destroy()
 		RoundInHand.show(nil, nil)
@@ -170,6 +174,16 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	local gun = built or Guns.get(id)
 	if gun == nil then
 		warn(`[Guns] server gave an unknown gun: {id}`)
+		return
+	end
+	local names = Pieces.needs(id, item)
+	if not Models.here(names) then
+		local this = drawing
+		Models.with(names, function()
+			if this == drawing then
+				GunController.equip(id, state, same)
+			end
+		end)
 		return
 	end
 	local model = GunModel.new(id, gun.rig.pivots.Magazine, item)

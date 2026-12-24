@@ -18,10 +18,12 @@ local Preferences = require(Common.Preferences)
 local Progress = require(Common.Progress)
 local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
+local Shelf = require(Common.Shelf)
 local TraderServer = require(Common.TraderServer)
 local Uniforms = require(Common.Uniforms)
 
 Players.CharacterAutoLoads = false -- the lobby is a screen, nobody walks here
+Shelf.start({})
 Lobby.start()
 InventoryServer.start()
 TraderServer.start()
