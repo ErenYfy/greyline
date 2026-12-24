@@ -1,6 +1,7 @@
 --!strict
 -- Writes the map as JSON for the offline preview:
---   lune run tools/map/dump <out folder>
+--   lune run tools/map/dump <out folder> [zone name]
+-- Areas that aren't built yet are written too, with the woods and roads round them.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -12,11 +13,38 @@ local Scatter = harness.shared("Map/Scatter")
 local Surfaces = harness.shared("Map/Surfaces")
 
 local folder = process.args[1] or "mapout"
+local only = process.args[2]
 local STEP = 4
+local ROUND = 260 -- studs of the rest of the map drawn round an area
 
-for _, area in Map.areas do
+local all = table.clone(Map.areas)
+table.move(Map.planned, 1, #Map.planned, #all + 1, all)
+local nature: { any } = {}
+for _, area in Map.between do
+	table.move(area.build().pieces, 1, 100000, #nature + 1, nature)
+end
+
+for _, area in all do
+	local station = area.zone == "Gas station" -- it brings its own woods and road
+	if only and area.zone ~= only then
+		continue
+	end
 	local sketch = area.build()
-	local b = area.bounds
+	local near, b = {}, area.bounds
+	if not station then
+		b = { x0 = b.x0 - ROUND, z0 = b.z0 - ROUND, x1 = b.x1 + ROUND, z1 = b.z1 + ROUND }
+		for _, piece in nature do
+			local reach = math.max(piece.size[1], piece.size[3]) / 2
+			if
+				piece.at[1] + reach > b.x0
+				and piece.at[1] - reach < b.x1
+				and piece.at[3] + reach > b.z0
+				and piece.at[3] - reach < b.z1
+			then
+				table.insert(near, piece)
+			end
+		end
+	end
 	local ground = { x0 = b.x0, z0 = b.z0, step = STEP, rows = {} :: { any }, surfaces = {} :: { any } }
 	for z = b.z0, b.z1, STEP do
 		local heights, kinds = {}, {}
@@ -28,6 +56,7 @@ for _, area in Map.areas do
 		table.insert(ground.surfaces, kinds)
 	end
 	local grass = {}
+	b = area.bounds
 	for cx = math.floor(b.x0 / Scatter.CELL), math.floor(b.x1 / Scatter.CELL) do
 		for cz = math.floor(b.z0 / Scatter.CELL), math.floor(b.z1 / Scatter.CELL) do
 			local plant = Scatter.grass(cx, cz)
@@ -44,6 +73,8 @@ for _, area in Map.areas do
 		`{folder}/{name}.json`,
 		serde.encode("json", {
 			pieces = sketch.pieces,
+			near = near,
+			origin = sketch.origin,
 			marks = sketch.marks,
 			lights = sketch.lights,
 			ground = ground,
