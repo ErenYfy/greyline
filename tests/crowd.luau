@@ -11,6 +11,8 @@ local Insurance = harness.shared("Economy/Insurance")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Parts = harness.shared("Gunsmith/Parts")
+local Kinds = harness.shared("Ai/Kinds")
+local Kit = harness.shared("Ai/Kit")
 local LootRoll = harness.shared("Inventory/LootRoll")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -61,8 +63,10 @@ local REMOTES = {
 	"QuestPlace",
 	"DoorUse",
 	"WearSwing",
+	"QuickKeys",
 }
-local ACTIONS = { "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit" }
+local ACTIONS =
+	{ "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit", "examine" }
 
 local function walls(): { any }
 	local list = {}
@@ -253,6 +257,12 @@ function crowd.new(count: number, seed: number, together: any?): any
 		end
 		return placed
 	end
+	local guns = {}
+	for _, def in Items.list do
+		if def.gun then
+			table.insert(guns, def.id)
+		end
+	end
 	-- Everyone brings more than the start kit, picked from all there is.
 	world.load("Saves").onLoaded(function(player, data)
 		data.progress.quests.ilse_shop = { counts = { 0, 0 } }
@@ -268,6 +278,29 @@ function crowd.new(count: number, seed: number, together: any?): any
 			if def and not (data.person.parts or {})[slot] then
 				local item = Inventory.new(def.id, `{slot}_{random()}`)
 				Inventory.put(data.person, item, { holder = data.person.uid, slot = slot })
+			end
+		end
+		-- A gun of any kind on the back, loaded, and a spare magazine.
+		if random() < 0.7 then
+			local kind = table.clone(Kinds.get("drifter"))
+			kind.guns = guns
+			local other = Kit.make(kind, 1, random, function()
+				return `gun_{random()}`
+			end)
+			local gun = other.parts.primary
+			local slots = Items.get(gun.id).slots
+			local slot = slots[math.floor(random() * #slots) + 1]
+			Inventory.remove(data.person, ((data.person.parts or {})[slot] or gun).uid)
+			Inventory.put(data.person, gun, { holder = data.person.uid, slot = slot })
+			for _, item in everything(other) do
+				if
+					Items.get(item.id)
+					and Items.get(item.id).magazine
+					and not Inventory.contains(gun, item.uid)
+				then
+					Inventory.stow(data.person, Inventory.copy(item))
+					break
+				end
 			end
 		end
 		for _ = 1, 12 do
@@ -428,6 +461,10 @@ local function shuffle(self: any, player: any, person: any)
 	if from ~= person then
 		ask("look", from.uid)
 	end
+	if self.random() < 0.05 then
+		ask("examine", from.uid, item.uid)
+		return
+	end
 	if roll < 0.35 then
 		local target: any = { holder = holder.uid, slot = pick(self, SLOTS) }
 		if self.random() < 0.6 then
@@ -574,7 +611,21 @@ local function act(self: any, player: any)
 	elseif roll < 0.93 then
 		world.ask(player, "GunMode")
 	elseif roll < 0.95 then
-		world.ask(player, "Stance", pick(self, { "stand", "crouch", "prone" }), pick(self, { -1, 0, 1 }))
+		world.ask(
+			player,
+			"Stance",
+			pick(self, { "stand", "crouch", "prone" }),
+			pick(self, { -1, 0, 1 }),
+			self.random(),
+			pick(self, { -1, 0, 1 })
+		)
+	elseif roll < 0.96 then
+		world.ask(
+			player,
+			"QuickKeys",
+			tostring(math.floor(4 + self.random() * 6)),
+			pick(self, { "bandage", "coffee_can", "grenade_frag", "marks" })
+		)
 	end
 end
 
