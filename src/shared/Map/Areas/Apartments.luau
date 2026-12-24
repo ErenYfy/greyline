@@ -409,7 +409,7 @@ local Apartments = {
 function Apartments.build(): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	local new = Shell.of(s, ZONE)
-	block(new, 1, {
+	local north = block(new, 1, {
 		x = -620,
 		z = 200,
 		w = 240,
@@ -426,7 +426,7 @@ function Apartments.build(): Sketch.Sketch
 		open = { "oo--o -o-oo", "o-oo- -oo-o", "-kk-o o--oo", "ooooo ooooo" },
 		broken = { "x--- ---x", "--x- -x--", "-x-- ---x", "xx-x x-xx" },
 	})
-	block(new, 3, {
+	local south = block(new, 3, {
 		x = -620,
 		z = 410,
 		w = 240,
@@ -452,6 +452,8 @@ function Apartments.build(): Sketch.Sketch
 	middle:quest(4, "apartments", 118, 0.2, 30)
 	middle:enemy(4, 13, 47, 0.6)
 	middle:enemy(1, 13, 47, 0.4)
+	north:enemy(3, 13, 47, 0.45)
+	south:enemy(2, 13, 47, 0.45)
 	courtyards(s)
 	Stories.hang(s, ZONE)
 	return s

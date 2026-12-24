@@ -7,6 +7,7 @@ local Checkpoint = require("@self/Areas/Checkpoint")
 local Docks = require("@self/Areas/Docks")
 local EastBridge = require("@self/Areas/EastBridge")
 local Factory = require("@self/Areas/Factory")
+local Fields = require("@self/Areas/Fields")
 local GasStation = require("@self/Areas/GasStation")
 local Ground = require("@self/Ground")
 local Plan = require("@self/Plan")
@@ -49,8 +50,11 @@ table.move(Places, 1, #Places, #Map.areas + 1, Map.areas) -- the small ones in b
 -- finished it moves up to `areas`.
 Map.planned = {} :: { Area }
 
+-- Barns, ruins, boulders and trees in the open land.
+Map.fields = Fields :: Area
+
 -- Everything between the areas, over the whole map. The server builds it too.
-Map.between = { Roads, Woods, Border } :: { Area }
+Map.between = { Roads, Fields, Woods, Border } :: { Area }
 
 -- Player spawns and extracts belong to the whole map, not to one area.
 function Map.edges(): Sketch.Sketch
