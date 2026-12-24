@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the docks, the town bridge, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the factory, the docks, the town bridge, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
 
 ## How it works
 
@@ -24,6 +24,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
+| `Fire` | `Size` | a fire that burns and lights its surroundings; `Sketch:fire(x, y, z)` also puts the drum there |
 
 ## Areas that are laid out but not built
 

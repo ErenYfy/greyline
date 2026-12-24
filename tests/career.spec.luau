@@ -4,7 +4,7 @@
 -- start into a wall or a gift. See what it looks like with tools/career.
 local career = require("./career")
 
-local LIVES = 12
+local LIVES = 36 -- with 12 the middle still swings by ten minutes
 local HOURS = 10
 
 local lives: { [string]: { career.Life } } = {}
