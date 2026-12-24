@@ -13,12 +13,16 @@ local LINE = 24
 -- Returns the sheet and the room that is left for the page itself.
 function Page.new(width: number, height: number, title: string, news: { string }): (Sheet.Sheet, Frame)
 	local sheet: Sheet.Sheet = {}
-	Sheet.box(sheet, 0, 0, width, height, Style.back)
+	table.insert(
+		sheet,
+		{ x = 0, y = 0, w = width, h = height, fill = Style.panel, low = Style.back } :: Sheet.Element
+	)
 	local edge = math.clamp(math.floor(width * 0.06), 20, 120)
 	local top = math.clamp(math.floor(height * 0.06), 30, 70)
 	local w = math.min(1180, width - edge * 2)
-	Sheet.text(sheet, edge, top, 400, title, { size = 30, bold = true })
-	Sheet.button(sheet, edge + w - 110, top + 2, 110, 36, "Back", { name = "back", arg = nil }, { size = 15 })
+	Sheet.text(sheet, edge, top, 600, string.upper(title), { size = 26, bold = true, spaced = true })
+	Sheet.box(sheet, edge, top + 44, w, 1, Style.accent, 0.7)
+	Sheet.button(sheet, edge + w - 110, top + 2, 110, 34, "Back", { name = "back", arg = nil }, { size = 15 })
 	local bottom = height - 14 - MOST_NEWS * LINE
 	for i = math.max(1, #news - MOST_NEWS + 1), #news do
 		local y = height - 14 - (#news - i + 1) * LINE
