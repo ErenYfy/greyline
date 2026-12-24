@@ -290,7 +290,7 @@ local function barn(s: Sketch.Sketch, put: Put, i: number, about: Barn)
 	s:prop("pallet", about.x + x, base, about.z + z, 6)
 end
 
-local function ruin(s: Sketch.Sketch, put: Put, x: number, z: number, turn: number)
+local function ruin(s: Sketch.Sketch, put: Put, x: number, z: number, turn: number, dice: Dice.Dice)
 	local a = math.rad(turn)
 	local y = Ground.height(x, z)
 	local function wall(surface: string, u: number, v: number, w: number, d: number, high: number)
@@ -303,13 +303,27 @@ local function ruin(s: Sketch.Sketch, put: Put, x: number, z: number, turn: numb
 			{ turn = { 0, turn, 0 } }
 		)
 	end
+	-- A stretch of the old foundation, broken off at a different height every few studs.
+	local function broken(u: number, v: number, w: number, d: number, high: number)
+		local long = math.max(w, d)
+		local n = math.ceil(long / 3.4)
+		for k = 1, n do
+			local off = ((k - 0.5) / n - 0.5) * long
+			local top = high * dice.between(0.62, 1.1)
+			if w > d then
+				wall("concrete", u + off, v, w / n + 0.05, d + dice.between(-0.2, 0.2), top)
+			else
+				wall("concrete", u, v + off, w + dice.between(-0.2, 0.2), d / n + 0.05, top)
+			end
+		end
+	end
 	-- Stone foundation, 40 by 26, with gaps where walls and doors were.
-	wall("concrete", -13, -13, 14, 1.8, 3.6)
-	wall("concrete", 10, -13, 16, 1.8, 2.9)
-	wall("concrete", -19.1, -2, 1.8, 20, 3.2)
-	wall("concrete", -9, 13, 22, 1.8, 3.4)
-	wall("concrete", 19.1, 5, 1.8, 17.8, 3.9)
-	wall("concrete", 12, 13, 8, 1.8, 2.4)
+	broken(-13, -13, 14, 1.8, 3.6)
+	broken(10, -13, 16, 1.8, 2.9)
+	broken(-19.1, -2, 1.8, 20, 3.2)
+	broken(-9, 13, 22, 1.8, 3.4)
+	broken(19.1, 5, 1.8, 17.8, 3.9)
+	broken(12, 13, 8, 1.8, 2.4)
 	-- The chimney with its hearth, seen from far off.
 	wall("brick", 3, 0, 6.4, 5, 5.4)
 	wall("brick", 3.4, 0, 3.6, 3.4, 21)
@@ -447,7 +461,7 @@ function Fields.build(): Sketch.Sketch
 		barn(s, put, i, about)
 	end
 	for _, r in RUINS do
-		ruin(s, put, r[1], r[2], r[3])
+		ruin(s, put, r[1], r[2], r[3], dice)
 	end
 	for _, l in LAMPS do
 		s:prop("lamp_post", l[1], Ground.height(l[1], l[2]) - 0.2, l[2], l[3])

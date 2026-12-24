@@ -665,7 +665,7 @@ local function clutter(s: Sketch.Sketch, y: Shell.Yard)
 	for _, m in
 		{
 			{ 652, -271, 90 },
-			{ 474, -258, 90 },
+			{ 474, -271, 90 },
 			{ 645, -92, 0 },
 			{ 442, 14, 90 },
 			{ 786, 24, 0 },
