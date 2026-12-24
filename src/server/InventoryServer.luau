@@ -352,6 +352,23 @@ local actions: { [string]: Action } = {
 		end)
 		return nil
 	end,
+	-- slot: take the gun there into the hands
+	hold = function(player, args)
+		local me, slot = people[player], args[1]
+		if me == nil or me.safe or table.find(HANDS, slot) == nil then
+			return "gone"
+		end
+		local item = me.item.parts and me.item.parts[slot]
+		local def = item and Items.get(item.id)
+		if item == nil or def == nil or def.gun == nil then
+			return "gone"
+		elseif GunServer.busy(player) then
+			return "busy"
+		elseif GunServer.held(player) ~= item then
+			GunServer.hold(player, me.item, item)
+		end
+		return nil
+	end,
 	-- magazine that is on me
 	unload = function(player, args)
 		local mag = args[1]

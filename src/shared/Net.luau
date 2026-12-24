@@ -27,6 +27,14 @@ export type Name =
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
+	| "RaidState" -- server to everyone in the raid: see RaidFlow.State
+	| "RaidExit" -- server to owner: the extract they stand in and what it says, nil when outside
+	| "RaidUse" -- client: open, pay or call at the extract I stand in
+	| "RaidResult" -- server to owner: how it ended, see RaidFlow.Result
+	| "RaidLeave" -- client: done with the result, back to the lobby
+	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
+	| "LobbyAsk" -- client: action name and one argument (see Lobby)
+	| "LobbyNo" -- server to owner: why it didn't work, ready to show
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -49,6 +57,14 @@ local NAMES: { Name } = {
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",
+	"RaidState",
+	"RaidExit",
+	"RaidUse",
+	"RaidResult",
+	"RaidLeave",
+	"LobbyState",
+	"LobbyAsk",
+	"LobbyNo",
 }
 
 local folder: Folder

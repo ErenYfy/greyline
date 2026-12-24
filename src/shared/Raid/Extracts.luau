@@ -1,0 +1,185 @@
+--!strict
+-- The ways out of Halvard, what each one asks for, and whether it lets you go.
+-- Pure: the server runs it for real, the client uses it to know what to show.
+local Inventory = require("../Inventory")
+local Types = require("../Items/Types")
+
+type Item = Types.Item
+
+export type Def = {
+	id: string, -- the Id attribute on the map's Extract parts
+	name: string,
+	stay: number, -- seconds to stand there
+	chance: number?, -- open in this share of the raids; always when left out
+	key: string?, -- item that opens it, for everybody, for the rest of the raid
+	pay: number?, -- Marks, each player for themselves
+	call: { item: string, arrives: number, waits: number }?, -- a pickup that has to be called
+}
+
+export type Exit = {
+	def: Def,
+	open: boolean, -- false: not in this raid
+	unlocked: boolean,
+	paid: { [number]: boolean }, -- by user id
+	calledAt: number?,
+}
+
+export type Status =
+	"open"
+	| "closed" -- not in this raid
+	| "key"
+	| "pay"
+	| "call"
+	| "coming" -- the pickup is on its way
+
+local Extracts = {}
+
+local list: { Def } = {
+	{ id = "rail_tunnel", name = "Rail Tunnel", stay = 7 },
+	{ id = "logging_road", name = "Logging Road", stay = 7 },
+	{ id = "canal_barge", name = "Canal Barge", stay = 10, chance = 0.5 },
+	{ id = "freight_gate", name = "Freight Gate", stay = 7, key = "key_freight_gate" },
+	{ id = "south_checkpoint", name = "South Checkpoint", stay = 7, pay = 3000 },
+	{
+		id = "radio_mast",
+		name = "Radio Mast",
+		stay = 5,
+		call = { item = "field_radio", arrives = 60, waits = 45 },
+	},
+}
+Extracts.list = list
+
+function Extracts.get(id: string): Def?
+	for _, def in list do
+		if def.id == id then
+			return def
+		end
+	end
+	return nil
+end
+
+-- A fresh one for each raid.
+function Extracts.new(def: Def, random: () -> number): Exit
+	return {
+		def = def,
+		open = def.chance == nil or random() < def.chance,
+		unlocked = false,
+		paid = {},
+		calledAt = nil,
+	}
+end
+
+-- What it says to this player now. The number is when that changes: when the
+-- pickup arrives, or when it leaves again.
+function Extracts.status(exit: Exit, who: number, now: number): (Status, number?)
+	local def = exit.def
+	if not exit.open then
+		return "closed", nil
+	elseif def.key and not exit.unlocked then
+		return "key", nil
+	elseif def.pay and not exit.paid[who] then
+		return "pay", nil
+	elseif def.call then
+		local arrives = exit.calledAt and exit.calledAt + def.call.arrives
+		if arrives == nil or now >= arrives + def.call.waits then
+			return "call", nil
+		elseif now < arrives then
+			return "coming", arrives
+		end
+		return "open", arrives + def.call.waits
+	end
+	return "open", nil
+end
+
+function Extracts.money(person: Item): number
+	local total = 0
+	Inventory.walk(person, function(item)
+		if item.id == "marks" then
+			total += Inventory.count(item)
+		end
+		return false
+	end)
+	return total
+end
+
+local function first(person: Item, id: string): Item?
+	local found: Item? = nil
+	Inventory.walk(person, function(item)
+		found = if item.id == id then item else nil
+		return found ~= nil
+	end)
+	return found
+end
+
+-- Whether this person carries what it takes.
+function Extracts.has(def: Def, person: Item): boolean
+	if def.key then
+		return first(person, def.key) ~= nil
+	elseif def.pay then
+		return Extracts.money(person) >= def.pay
+	elseif def.call then
+		return first(person, def.call.item) ~= nil
+	end
+	return false
+end
+
+local function useUp(person: Item, item: Item)
+	local left = (item.uses or 1) - 1
+	if left > 0 then
+		item.uses = left
+	else
+		Inventory.remove(person, item.uid)
+	end
+end
+
+local function pay(person: Item, amount: number)
+	local stacks: { Item } = {}
+	Inventory.walk(person, function(item)
+		if item.id == "marks" then
+			table.insert(stacks, item)
+		end
+		return false
+	end)
+	for _, stack in stacks do
+		local part = math.min(amount, Inventory.count(stack))
+		amount -= part
+		if part == Inventory.count(stack) then
+			Inventory.remove(person, stack.uid)
+		else
+			stack.count = Inventory.count(stack) - part
+		end
+		if amount <= 0 then
+			return
+		end
+	end
+end
+
+-- Opens the gate, pays the guard or calls the pickup. Takes nothing and returns
+-- false when it isn't needed now or the person doesn't have it.
+function Extracts.use(exit: Exit, who: number, person: Item, now: number): boolean
+	local def = exit.def
+	local status = Extracts.status(exit, who, now)
+	if not Extracts.has(def, person) then
+		return false
+	elseif status == "key" then
+		useUp(person, first(person, def.key :: string) :: Item)
+		exit.unlocked = true
+	elseif status == "pay" then
+		pay(person, def.pay :: number)
+		exit.paid[who] = true
+	elseif status == "call" then
+		useUp(person, first(person, (def.call :: any).item) :: Item)
+		exit.calledAt = now
+	else
+		return false
+	end
+	return true
+end
+
+-- Whether a point is in a box that may be turned.
+function Extracts.inside(at: CFrame, size: Vector3, point: Vector3): boolean
+	local p = at:PointToObjectSpace(point)
+	return math.abs(p.X) <= size.X / 2 and math.abs(p.Y) <= size.Y / 2 and math.abs(p.Z) <= size.Z / 2
+end
+
+return Extracts

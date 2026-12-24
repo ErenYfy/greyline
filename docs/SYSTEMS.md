@@ -13,8 +13,9 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 | System | Owns | Gives to others | Needs |
 | --- | --- | --- | --- |
-| Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy); `GunController.stow` (gun out of view) | Items |
+| Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy); `GunController.stow` (gun out of view), `.uid` and `.onHeld` (which gun is in the hands) | Items |
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
+| Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
 | Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit`, `.damage` and `.blast`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy` (who has the hands: "health", "grenade" or "melee"). Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
 | Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx` | `Grenades.throw`, `.onBang`, `.smoked`, `.live` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
@@ -22,6 +23,17 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; trader and gunsmith screens come next | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |
 | Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
+
+## From the lobby into a raid and back
+
+1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.
+2. `Travel` sends them to the raid place with the raid's id. The raid server lets in only who is on that raid's list, once.
+3. `RaidFlow` waits for everyone (45 seconds at most), puts squads on the map and starts the 35 minutes.
+4. Out, dead or out of time: the gear is saved, the result shows, and they go back to the lobby server they came from. Their squad is still there.
+
+Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for.
+
+When the game is published, put the ids of both places in `shared/Raid/Places.luau`, make the lobby the start place, and give them `Hideout.rbxl` and `Raid.rbxl`. Until then, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
 ## What enemies read from the map
 

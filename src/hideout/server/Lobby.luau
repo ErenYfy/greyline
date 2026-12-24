@@ -1,0 +1,282 @@
+--!strict
+-- The lobby: squads, getting ready, and leaving for a raid together.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Rosters = require(ServerScriptService.Common.Rosters)
+local Saves = require(ServerScriptService.Common.Saves)
+local Squads = require(ReplicatedStorage.Shared.Raid.Squads)
+local Travel = require(ServerScriptService.Common.Travel)
+local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+
+export type View = LobbyLayout.View
+
+-- A squad that is waiting for its raid to leave.
+type Trip = { leavesAt: number, players: number, going: boolean, busy: boolean }
+
+local Lobby = {}
+
+local LOOK = 2 -- seconds between looks at how full the raid is
+
+local book: Squads.Book = Squads.new()
+local names: { [number]: string } = {} -- also of those away in a raid
+local trips: { [Squads.Squad]: Trip } = {}
+local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
+local limit = RateLimiter.new(4, 8)
+
+local function say(player: Player, why: string)
+	Net.event("LobbyNo"):FireClient(player, why)
+end
+
+local function view(player: Player): View?
+	local me = player.UserId
+	local squad = Squads.of(book, me)
+	if squad == nil then
+		return nil
+	end
+	local members: { LobbyLayout.Member } = {}
+	for _, member in squad.members do
+		table.insert(members, {
+			id = member.id,
+			name = names[member.id] or "?",
+			ready = member.ready,
+			away = member.awaySince ~= nil,
+		})
+	end
+	local invites: { LobbyLayout.Person } = {}
+	local asked: { [number]: boolean } = {}
+	for _, invite in book.invites do
+		if invite.to == me then
+			table.insert(invites, { id = invite.from, name = names[invite.from] or "?" })
+		elseif invite.from == me then
+			asked[invite.to] = true
+		end
+	end
+	local others = {}
+	for _, other in Players:GetPlayers() do
+		local id = other.UserId
+		if id ~= me and Squads.of(book, id) ~= squad and names[id] and not leaving[id] then
+			table.insert(others, { id = id, name = names[id], asked = asked[id] == true })
+		end
+	end
+	local trip = trips[squad]
+	return {
+		me = me,
+		leader = Squads.leader(squad),
+		squad = members,
+		invites = invites,
+		others = others,
+		queue = if trip
+			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going }
+			else nil,
+	}
+end
+
+local function tellAll()
+	for _, player in Players:GetPlayers() do
+		local now = view(player)
+		if now then
+			Net.event("LobbyState"):FireClient(player, now)
+		end
+	end
+end
+
+local function inSquad(squad: Squads.Squad): { Player }
+	local list = {}
+	for _, member in squad.members do
+		local player = Players:GetPlayerByUserId(member.id)
+		if player and member.awaySince == nil then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function release(squad: Squads.Squad)
+	trips[squad] = nil
+	squad.raid = nil
+	for _, member in squad.members do
+		member.ready = false
+	end
+end
+
+local function start(player: Player): string?
+	local ids, why = Squads.start(book, player.UserId)
+	local squad = Squads.of(book, player.UserId)
+	if ids == nil or squad == nil then
+		return why
+	end
+	for _, member in inSquad(squad) do
+		if Saves.data(member) == nil then
+			return `{member.DisplayName}'s gear is still loading`
+		end
+	end
+	if not Travel.possible() then
+		return "Raids open when the game is published"
+	end
+	squad.raid = "" -- nobody gets in or out while the list is being changed
+	local raid = Rosters.join({ ids = ids, home = game.JobId })
+	if raid == nil then
+		release(squad)
+		return "Couldn't find a raid. Try again"
+	end
+	squad.raid = raid.id
+	trips[squad] = { leavesAt = raid.leavesAt, players = Queue.players(raid), going = false, busy = false }
+	-- Someone may have left while the list was being changed.
+	if #inSquad(squad) < #ids and Rosters.leave(raid.id, ids[1]) then
+		release(squad)
+		return "Someone left the squad"
+	end
+	return nil
+end
+
+local function stop(player: Player): string?
+	local squad = Squads.of(book, player.UserId)
+	local trip = squad and trips[squad]
+	if squad == nil or trip == nil or trip.going or trip.busy then
+		return "Too late to stop"
+	elseif Squads.leader(squad) ~= player.UserId then
+		return "Only the leader can stop it"
+	end
+	trip.busy = true
+	local left = Rosters.leave(squad.raid :: string, player.UserId)
+	trip.busy = false
+	if not left then
+		return "Too late to stop"
+	end
+	release(squad)
+	return nil
+end
+
+-- One argument each: a user id, or true and false. Checked before it gets here.
+local withPlayer: { [string]: (player: Player, id: number) -> string? } = {
+	invite = function(player, id)
+		return Squads.invite(book, player.UserId, id, os.clock())
+	end,
+	accept = function(player, id)
+		return Squads.answer(book, player.UserId, id, true)
+	end,
+	decline = function(player, id)
+		return Squads.answer(book, player.UserId, id, false)
+	end,
+	kick = function(player, id)
+		return Squads.kick(book, player.UserId, id)
+	end,
+}
+local alone: { [string]: (player: Player) -> string? } = {
+	leave = function(player)
+		return Squads.leave(book, player.UserId)
+	end,
+	start = start,
+	stop = stop,
+}
+
+local function onAsk(player: Player, name: unknown, arg: unknown)
+	if type(name) ~= "string" or not limit:allow(player, os.clock()) or leaving[player.UserId] then
+		return
+	end
+	local why: string?
+	if withPlayer[name] and Validate.integer(arg, -2 ^ 53, 2 ^ 53) then
+		why = withPlayer[name](player, arg :: number)
+	elseif alone[name] then
+		why = alone[name](player)
+	elseif name == "ready" and type(arg) == "boolean" then
+		why = Squads.ready(book, player.UserId, arg)
+	else
+		return
+	end
+	if why then
+		say(player, why)
+	end
+	tellAll()
+end
+
+-- Looks at the raid's list, and leaves when it's time.
+local function follow(squad: Squads.Squad, trip: Trip)
+	if trip.going or trip.busy then
+		return
+	end
+	trip.busy = true
+	local raid = Rosters.read(squad.raid :: string)
+	trip.busy = false
+	if trips[squad] ~= trip then
+		return
+	end
+	-- Without an answer the time that was agreed still counts.
+	if raid then
+		trip.players = Queue.players(raid)
+	end
+	local due = if raid then Queue.leaving(raid, os.time()) else os.time() >= trip.leavesAt
+	if due then
+		trip.going = true
+		local players = inSquad(squad)
+		for _, player in players do
+			leaving[player.UserId] = true
+		end
+		tellAll()
+		Travel.toRaid(players, squad.raid :: string)
+	end
+end
+
+local function join(player: Player)
+	names[player.UserId] = player.DisplayName
+	leaving[player.UserId] = nil
+	Squads.arrive(book, player.UserId)
+	tellAll()
+end
+
+local function leave(player: Player)
+	local id = player.UserId
+	local squad = Squads.of(book, id)
+	local trip = squad and trips[squad]
+	local toRaid = leaving[id] == true
+	leaving[id] = nil
+	limit:forget(player)
+	if squad and trip and not trip.going then
+		-- They quit while waiting: the others stay and can start again.
+		local raid = squad.raid :: string
+		release(squad)
+		task.spawn(Rosters.leave, raid, id)
+	end
+	Squads.depart(book, id, toRaid, os.clock())
+	if squad and trip and trip.going and #inSquad(squad) == 0 then
+		release(squad)
+	end
+	tellAll()
+end
+
+function Lobby.start()
+	Net.event("LobbyAsk").OnServerEvent:Connect(onAsk)
+	Travel.onFailed(function(player)
+		leaving[player.UserId] = nil
+		local squad = Squads.of(book, player.UserId)
+		if squad then
+			release(squad)
+		end
+		say(player, "Couldn't get to the raid. Your gear is safe")
+		tellAll()
+	end)
+	Travel.start()
+	Players.PlayerAdded:Connect(join)
+	Players.PlayerRemoving:Connect(leave)
+	for _, player in Players:GetPlayers() do
+		join(player)
+	end
+	task.spawn(function()
+		while true do
+			task.wait(LOOK)
+			Squads.sweep(book, os.clock())
+			for squad, trip in table.clone(trips) do
+				task.spawn(follow, squad, trip)
+			end
+			tellAll()
+		end
+	end)
+end
+
+return Lobby

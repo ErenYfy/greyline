@@ -41,11 +41,15 @@ jobs:
           selene generate-roblox-std
           selene src
 
-      - name: Build place (Rojo)
-        run: rojo build raid.project.json -o Raid.rbxl
+      - name: Build both places (Rojo)
+        run: |
+          rojo build raid.project.json -o Raid.rbxl
+          rojo build hideout.project.json -o Hideout.rbxl
 
       - name: Type check (luau-lsp, strict)
         run: |
-          rojo sourcemap raid.project.json -o sourcemap.json
-          luau-lsp analyze --ignore="vendor/**" --platform=roblox --sourcemap=sourcemap.json \
-            --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src
+          for place in raid hideout; do
+            rojo sourcemap $place.project.json -o sourcemap.json
+            luau-lsp analyze --ignore="vendor/**" --platform=roblox --sourcemap=sourcemap.json \
+              --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src
+          done

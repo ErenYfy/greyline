@@ -1,0 +1,301 @@
+--!strict
+-- The lobby screen: your squad on the left, who else is here on the right, and
+-- the button that starts the raid.
+local Rules = require("./Rules")
+local Sheet = require("../Menu/Sheet")
+local Style = require("../Menu/Style")
+
+export type Person = { id: number, name: string }
+export type Member = { id: number, name: string, ready: boolean, away: boolean }
+
+-- What the server tells each player.
+export type View = {
+	me: number,
+	leader: number?,
+	squad: { Member },
+	invites: { Person }, -- squads that want you
+	others: { { id: number, name: string, asked: boolean } }, -- people here to invite
+	queue: { leavesAt: number, players: number, going: boolean }?,
+}
+
+export type Screen = {
+	width: number,
+	height: number,
+	now: number, -- Unix time
+	loaded: boolean, -- your gear is there
+	notice: string?,
+}
+
+local LobbyLayout = {}
+
+local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, y: number, w: number)
+	local mine: Member? = nil
+	local allReady = true
+	for _, member in view.squad do
+		if member.id == view.me then
+			mine = member
+		end
+		if member.away or (member.id ~= view.leader and not member.ready) then
+			allReady = false
+		end
+	end
+	local queue = view.queue
+	if queue then
+		local left = queue.leavesAt - screen.now
+		local going = queue.going or left <= Rules.LOCK
+		local text = if going then "Leaving for Halvard" else `Raid leaves in {Sheet.clock(left)}`
+		Sheet.text(sheet, x, y, w, text, { size = 22, bold = true, colour = Style.accent })
+		Sheet.text(
+			sheet,
+			x,
+			y + 32,
+			w,
+			`{queue.players} of {Rules.PLAYERS} players`,
+			{ size = 14, colour = Style.dim }
+		)
+		local share = 1 - math.clamp(left / Rules.GATHER, 0, 1)
+		Sheet.box(sheet, x, y + 60, w, 4, Style.cell)
+		Sheet.box(sheet, x, y + 60, math.floor(w * share), 4, Style.accent)
+		Sheet.button(
+			sheet,
+			x,
+			y + 80,
+			w,
+			44,
+			"Stop",
+			if view.leader == view.me and not going then { name = "stop", arg = nil } else nil,
+			{ size = 16 }
+		)
+		return
+	end
+	if view.leader == view.me then
+		local text = if not screen.loaded
+			then "Loading your gear"
+			elseif allReady then "Start raid"
+			else "Waiting for your squad"
+		Sheet.button(
+			sheet,
+			x,
+			y,
+			w,
+			58,
+			text,
+			if allReady and screen.loaded then { name = "start", arg = nil } else nil,
+			{ size = 20, bold = true, fill = { 92, 78, 46 } }
+		)
+		Sheet.text(
+			sheet,
+			x,
+			y + 70,
+			w,
+			"You take what you're wearing. Die, and it stays there.",
+			{ size = 13, colour = Style.dim }
+		)
+	else
+		local ready = mine ~= nil and mine.ready
+		Sheet.button(
+			sheet,
+			x,
+			y,
+			w,
+			58,
+			if not screen.loaded then "Loading your gear" elseif ready then "Not ready after all" else "Ready",
+			if screen.loaded then { name = "ready", arg = not ready } else nil,
+			{ size = 20, bold = true, fill = if ready then Style.cell else { 58, 88, 56 } }
+		)
+		Sheet.text(
+			sheet,
+			x,
+			y + 70,
+			w,
+			if ready then "Your leader starts the raid" else "",
+			{ size = 13, colour = Style.dim }
+		)
+	end
+end
+
+local function squad(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number): number
+	Sheet.text(
+		sheet,
+		x,
+		y,
+		w,
+		`Squad  {#view.squad}/{Rules.SQUAD}`,
+		{ size = 14, colour = Style.dim, bold = true }
+	)
+	if #view.squad > 1 and view.queue == nil then
+		Sheet.button(
+			sheet,
+			x + w - 110,
+			y - 6,
+			110,
+			28,
+			"Leave squad",
+			{ name = "leave", arg = nil },
+			{ size = 13 }
+		)
+	end
+	y += 32
+	for i = 1, Rules.SQUAD do
+		local member = view.squad[i]
+		Sheet.box(sheet, x, y, w, 46, if member then Style.panel else Style.back, if member then 0 else 0.4)
+		if member then
+			local note, colour = "Not ready", Style.dim
+			if member.away then
+				note = "In a raid"
+			elseif member.id == view.leader then
+				note, colour = "Leader", Style.accent
+			elseif member.ready then
+				note, colour = "Ready", Style.good
+			end
+			Sheet.box(sheet, x, y, 3, 46, colour)
+			Sheet.text(sheet, x + 16, y + 11, w - 200, member.name, { size = 17 })
+			local canKick = view.leader == view.me and member.id ~= view.me and view.queue == nil
+			local right = if canKick then 90 else 16
+			Sheet.text(sheet, x + w - 180 - right, y + 13, 180, note, {
+				size = 14,
+				colour = colour,
+				align = "right",
+			})
+			if canKick then
+				Sheet.button(
+					sheet,
+					x + w - 78,
+					y + 9,
+					66,
+					28,
+					"Remove",
+					{ name = "kick", arg = member.id },
+					{ size = 12 }
+				)
+			end
+		else
+			Sheet.text(sheet, x + 16, y + 13, w, "Free place", { size = 14, colour = Style.line })
+		end
+		y += 52
+	end
+	return y
+end
+
+local function people(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number, bottom: number)
+	for _, person in view.invites do
+		Sheet.box(sheet, x, y, w, 74, Style.panel)
+		Sheet.box(sheet, x, y, 3, 74, Style.accent)
+		Sheet.text(sheet, x + 16, y + 9, w - 24, `{person.name} wants you in their squad`, { size = 14 })
+		Sheet.button(
+			sheet,
+			x + 16,
+			y + 36,
+			100,
+			28,
+			"Join",
+			{ name = "accept", arg = person.id },
+			{ size = 13, fill = { 58, 88, 56 } }
+		)
+		Sheet.button(
+			sheet,
+			x + 124,
+			y + 36,
+			100,
+			28,
+			"No",
+			{ name = "decline", arg = person.id },
+			{ size = 13 }
+		)
+		y += 82
+	end
+	Sheet.text(sheet, x, y, w, "Players here", { size = 14, colour = Style.dim, bold = true })
+	y += 32
+	if #view.others == 0 then
+		Sheet.text(
+			sheet,
+			x,
+			y,
+			w,
+			"Nobody else yet. Friends can join you here.",
+			{ size = 13, colour = Style.dim }
+		)
+	end
+	local free = #view.squad < Rules.SQUAD and view.queue == nil
+	for i, person in view.others do
+		if y + 74 > bottom and i < #view.others then
+			Sheet.text(
+				sheet,
+				x,
+				y + 8,
+				w,
+				`and {#view.others - i + 1} more`,
+				{ size = 13, colour = Style.dim }
+			)
+			break
+		end
+		Sheet.box(sheet, x, y, w, 40, Style.panel)
+		Sheet.text(sheet, x + 12, y + 9, w - 110, person.name, { size = 15 })
+		Sheet.button(
+			sheet,
+			x + w - 86,
+			y + 6,
+			78,
+			28,
+			if person.asked then "Asked" else "Invite",
+			if free and not person.asked then { name = "invite", arg = person.id } else nil,
+			{ size = 13 }
+		)
+		y += 46
+	end
+end
+
+function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
+	local sheet: Sheet.Sheet = {}
+	local width, height = screen.width, screen.height
+	Sheet.box(sheet, 0, 0, width, height, Style.back)
+	local edge = math.clamp(math.floor(width * 0.06), 20, 120)
+	local top = math.clamp(math.floor(height * 0.08), 48, 90)
+	Sheet.text(sheet, edge, top, 400, "GREYLINE", { size = 34, bold = true })
+	if view == nil then
+		Sheet.text(sheet, edge, top + 60, 400, "Loading", { size = 16, colour = Style.dim })
+		return sheet
+	end
+	-- The left side is the wider one, but never so wide that it's hard to read.
+	local gap = 48
+	local rightW = math.clamp(math.floor(width * 0.24), 250, 340)
+	local leftW = math.min(620, width - edge * 2 - gap - rightW)
+	local rightX = width - edge - rightW
+	Sheet.button(
+		sheet,
+		rightX,
+		top + 2,
+		rightW,
+		40,
+		"Stash and gear  [Tab]",
+		if screen.loaded then { name = "stash", arg = nil } else nil,
+		{ size = 15 }
+	)
+	local y = top + 76
+	Sheet.box(sheet, edge, y, leftW, 64, Style.panel)
+	Sheet.text(sheet, edge + 16, y + 9, leftW - 32, "HALVARD", { size = 20, bold = true })
+	Sheet.text(
+		sheet,
+		edge + 16,
+		y + 36,
+		leftW - 32,
+		`{Rules.LENGTH // 60} minutes  ·  up to {Rules.PLAYERS} players`,
+		{ size = 13, colour = Style.dim }
+	)
+	local after = squad(sheet, view, edge, y + 92, leftW)
+	start(sheet, view, screen, edge, after + 20, leftW)
+	people(sheet, view, rightX, y, rightW, height - 40)
+	if screen.notice then
+		Sheet.text(
+			sheet,
+			edge,
+			math.min(after + 158, height - 30),
+			leftW,
+			screen.notice,
+			{ size = 15, colour = Style.bad }
+		)
+	end
+	return sheet
+end
+
+return LobbyLayout

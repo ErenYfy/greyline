@@ -1,0 +1,88 @@
+--!strict
+-- The lists of who goes into which raid, shared by all servers of the game.
+-- Lobby servers fill one raid together; the raid server reads who may come in.
+local HttpService = game:GetService("HttpService")
+local MemoryStoreService = game:GetService("MemoryStoreService")
+
+local Queue = require(game:GetService("ReplicatedStorage").Shared.Raid.Queue)
+local Rules = require(game:GetService("ReplicatedStorage").Shared.Raid.Rules)
+
+local Rosters = {}
+
+local TRIES = 6 -- how many raids may be full before giving up
+
+-- "open" points at the raid that is filling up now; every raid has its own record.
+type Pointer = { id: string, leavesAt: number }
+
+local map: MemoryStoreHashMap? = nil
+
+local function store(): MemoryStoreHashMap
+	local found = map or MemoryStoreService:GetHashMap("Raids_1")
+	map = found
+	return found
+end
+
+-- Yields. Returns the raid they are in now, or nil when it didn't work.
+function Rosters.join(squad: Queue.Squad): Queue.Raid?
+	local ok, result = pcall(function(): Queue.Raid?
+		local full: string? = nil
+		for _ = 1, TRIES do
+			local now = os.time()
+			local fresh = Queue.new(HttpService:GenerateGUID(false), now)
+			local open: Pointer = fresh
+			store():UpdateAsync("open", function(old: Pointer?)
+				if old and old.id ~= full and old.leavesAt - Rules.LOCK > now then
+					open = old
+					return nil
+				end
+				open = { id = fresh.id, leavesAt = fresh.leavesAt }
+				return open
+			end, Rules.GATHER * 2)
+			local joined: Queue.Raid? = nil
+			store():UpdateAsync(open.id, function(old: Queue.Raid?)
+				joined = Queue.add(old or { id = open.id, leavesAt = open.leavesAt, squads = {} }, squad, now)
+				return joined
+			end, Rules.TICKET)
+			if joined then
+				return joined
+			end
+			full = open.id
+		end
+		return nil
+	end)
+	if not ok then
+		warn(`[Rosters] join: {result}`)
+		return nil
+	end
+	return result
+end
+
+-- Takes the squad this player is in out again. False when it's too late.
+function Rosters.leave(raid: string, id: number): boolean
+	local done = false
+	local ok, problem = pcall(function()
+		store():UpdateAsync(raid, function(old: Queue.Raid?)
+			local new = if old then Queue.remove(old, id, os.time()) else nil
+			done = new ~= nil
+			return new
+		end, Rules.TICKET)
+	end)
+	if not ok then
+		warn(`[Rosters] leave: {problem}`)
+		return false
+	end
+	return done
+end
+
+function Rosters.read(raid: string): Queue.Raid?
+	local ok, result = pcall(function()
+		return store():GetAsync(raid)
+	end)
+	if not ok then
+		warn(`[Rosters] read: {result}`)
+		return nil
+	end
+	return result
+end
+
+return Rosters

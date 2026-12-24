@@ -1,0 +1,446 @@
+--!strict
+-- From the lobby into a raid and back, on real servers with fake players. A
+-- teleport is only written down, so the specs carry the players over by hand.
+local harness = require("./harness")
+local instances = require("./instances")
+local Server = require("./server")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local Rules = harness.shared("Raid/Rules")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local RANGE = { build = function() end, hit = function() end }
+local LOBBY, RAID = 11, 22
+local EXITS = {
+	rail_tunnel = Vector3.new(800, 5, 0),
+	logging_road = Vector3.new(-800, 5, -800),
+	canal_barge = Vector3.new(-200, 5, 800),
+	freight_gate = Vector3.new(0, 5, -900),
+	south_checkpoint = Vector3.new(850, 5, 900),
+	radio_mast = Vector3.new(-850, 5, 0),
+}
+
+local function marker(world: any, tag: string, at: any): any
+	local part = instances.new("Part", tag, world.workspace)
+	part.CFrame, part.Position, part.Size = at, at.Position, Vector3.new(20, 14, 20)
+	part:AddTag(tag)
+	return part
+end
+
+local function map(world: any)
+	for i = 1, 8 do
+		marker(world, "PlayerSpawn", CFrame.Angles(0, i * math.pi / 4, 0) * CFrame.new(0, 0, -700))
+	end
+	for id, at in EXITS do
+		marker(world, "Extract", CFrame.new(at)):SetAttribute("Id", id)
+	end
+end
+
+local function lobbyServer(game: any): any
+	local world = Server.new(game)
+	world.places = { lobby = LOBBY, raid = RAID }
+	world.boot({}, "hideout")
+	return world
+end
+
+local function raidServer(game: any, now: number): any
+	local world = Server.new(game)
+	world.places = { lobby = LOBBY, raid = RAID }
+	world.now = now
+	world.roll = 0
+	map(world)
+	world.boot({ Range = RANGE })
+	return world
+end
+
+-- A raid that nobody has to travel to, like in Studio.
+local function studio(): (any, any, any)
+	local world = Server.new()
+	world.roll = 0
+	map(world)
+	world.boot({ Range = RANGE })
+	local player = world.join(1)
+	world.pass(0.5)
+	return world, player, world.load("InventoryServer")
+end
+
+local function lobbyView(world: any, player: any): any
+	return world.last(player, "LobbyState")[1]
+end
+
+local function stand(world: any, player: any, at: any)
+	player.Character:PivotTo(CFrame.new(at))
+	world.load("Characters").moved(player, at) -- or they'd be put back as a cheater
+end
+
+-- Puts an item in a crate-sized bag on the player, whatever else they carry.
+local function carry(inventory: any, player: any, id: string, count: number?): any
+	local person = inventory.person(player)
+	table.clear(person.grids[1])
+	table.clear(person.grids[2])
+	local item = Inventory.new(id, `carried_{id}`)
+	item.count = count or item.count
+	item.found = true
+	if Items.get(id).size.h > 1 then
+		person.parts.backpack = item -- a radio is too long for a pocket
+	else
+		table.insert(person.grids[1], { x = 0, y = 0, turned = false, item = item })
+	end
+	return item
+end
+
+local function result(world: any, player: any): any
+	local message = world.last(player, "RaidResult")
+	return message and message[1]
+end
+
+local function bodies(world: any): number
+	local folder = world.workspace:FindFirstChild("Bodies")
+	return if folder then #folder:GetChildren() else 0
+end
+
+return {
+	["a squad goes from the lobby into a raid, gets out, and meets again"] = function()
+		local game = Server.shared()
+		local lobby, other = lobbyServer(game), lobbyServer(game)
+		local a, b = lobby.join(1), lobby.join(2)
+		local c = other.join(3)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "invite", 2)
+		assert(lobbyView(lobby, b).invites[1].name == "Player1")
+		lobby.ask(b, "LobbyAsk", "accept", 1)
+		assert(#lobbyView(lobby, a).squad == 2)
+		lobby.ask(a, "LobbyAsk", "start")
+		assert(lobby.last(a, "LobbyNo")[1] == "Not everyone is ready")
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		lobby.ask(a, "LobbyAsk", "start")
+		assert(lobbyView(lobby, b).queue.players == 2)
+		-- Someone in another lobby lands in the same raid.
+		other.pass(20)
+		lobby.pass(20)
+		other.ask(c, "LobbyAsk", "start")
+		lobby.pass(3)
+		assert(lobbyView(lobby, a).queue.players == 3 and #lobby.trips == 0)
+		lobby.pass(40)
+		other.pass(43)
+		assert(#lobby.trips == 2 and #other.trips == 1)
+		local ticket = lobby.trips[1].options.data
+		local id = lobby.trips[1].options.ReservedServerId
+		assert(lobby.trips[1].place == RAID and id == ticket.raid)
+		assert(other.trips[1].options.ReservedServerId == id)
+		local before = game.saved.player_1.person.parts.primary.uid
+		lobby.quit(a)
+		lobby.quit(b)
+		other.quit(c)
+
+		local raid = raidServer(game, lobby.now)
+		local a2 = raid.join(1, nil, ticket)
+		raid.pass(5)
+		local state = raid.last(a2, "RaidState")[1]
+		assert(state.phase == "waiting" and state.here == 1 and state.expected == 3)
+		assert(a2.Character == nil, "went in without the others")
+		local b2, c2 = raid.join(2, nil, ticket), raid.join(3, nil, ticket)
+		raid.pass(1)
+		state = raid.last(b2, "RaidState")[1]
+		assert(state.phase == "running" and #state.exits == 6 and #state.squad == 2)
+		local function at(player: any): any
+			return player.humanoid.RootPart.Position
+		end
+		assert((at(a2) - at(b2)).Magnitude < 12 and (at(a2) - at(b2)).Magnitude > 4)
+		assert((at(a2) - at(c2)).Magnitude > 900, "another squad next door")
+		local inventory = raid.load("InventoryServer")
+		assert(inventory.person(a2).parts.primary.uid == before)
+		carry(inventory, a2, "marks", 700)
+
+		stand(raid, a2, EXITS.rail_tunnel)
+		raid.pass(6)
+		assert(result(raid, a2) == nil and raid.last(a2, "RaidExit")[1].leaveAt)
+		raid.pass(2)
+		local out = result(raid, a2)
+		assert(out.outcome == "extracted" and out.exit == "Rail Tunnel" and out.found == 700)
+		assert(a2.Character == nil and bodies(raid) == 0)
+		raid.pass(3)
+		raid.ask(a2, "RaidLeave")
+		raid.ask(a2, "RaidLeave")
+		assert(#raid.trips == 1 and raid.trips[1].place == LOBBY)
+		assert(raid.trips[1].options.ServerInstanceId == lobby.job)
+		raid.quit(a2)
+		assert(bodies(raid) == 0 and #raid.trips == 1, "leaving after getting out dropped a body")
+
+		-- The other one dies.
+		b2.humanoid.Health = 0
+		assert(result(raid, b2).outcome == "died" and bodies(raid) == 0)
+		raid.pass(Rules.RESULT + 1)
+		assert(#raid.trips == 2 and bodies(raid) == 1)
+		raid.quit(b2)
+
+		local a3 = lobby.join(1)
+		lobby.pass(3)
+		local squad = lobbyView(lobby, a3).squad
+		assert(#squad == 2 and squad[2].away)
+		assert(Inventory.contains(game.saved.player_1.person, "carried_marks"), "lost what was brought out")
+		assert(game.saved.player_1.person.parts.primary.uid == before)
+		lobby.ask(a3, "LobbyAsk", "start")
+		assert(lobby.last(a3, "LobbyNo")[1] == "Someone is still in a raid")
+		local b3 = lobby.join(2)
+		lobby.pass(3)
+		assert(not lobbyView(lobby, b3).squad[2].away and lobbyView(lobby, b3).queue == nil)
+	end,
+	["every way out works, with what it asks for"] = function()
+		for id, item in
+			{
+				rail_tunnel = "",
+				logging_road = "",
+				canal_barge = "",
+				freight_gate = "key_freight_gate",
+				south_checkpoint = "marks",
+				radio_mast = "field_radio",
+			}
+		do
+			local world, player, inventory = studio()
+			stand(world, player, EXITS[id])
+			world.pass(0.5)
+			local said = world.last(player, "RaidExit")[1]
+			assert(said.id == id)
+			if item ~= "" then
+				-- Not without it, and not from outside.
+				world.ask(player, "RaidUse")
+				world.pass(12)
+				assert(result(world, player) == nil and said.leaveAt == nil, id)
+				carry(inventory, player, item, if item == "marks" then 5000 else nil)
+				stand(world, player, Vector3.new(0, 5, 0))
+				world.pass(0.5)
+				world.ask(player, "RaidUse")
+				assert(Inventory.contains(inventory.person(player), `carried_{item}`))
+				stand(world, player, EXITS[id])
+				world.pass(0.5)
+				world.ask(player, "RaidUse")
+				world.pass(0.5)
+				said = world.last(player, "RaidExit")[1]
+				if id == "radio_mast" then
+					assert(said.status == "coming")
+					world.pass(60)
+				end
+			end
+			world.pass(11)
+			local out = result(world, player)
+			assert(out and out.outcome == "extracted", id)
+			local kept = world.saved.player_1.person
+			local money = Inventory.find(kept, "carried_marks")
+			assert(id ~= "south_checkpoint" or (money and money.item.count == 2000))
+			assert(id ~= "freight_gate" or Inventory.find(kept, "carried_key_freight_gate").item.uses == 1)
+			assert(id ~= "radio_mast" or not Inventory.contains(kept, "carried_field_radio"))
+		end
+	end,
+	["a closed barge stays closed"] = function()
+		local world = Server.new()
+		world.roll = 0.9
+		map(world)
+		world.boot({ Range = RANGE })
+		local player = world.join(1)
+		world.pass(0.5)
+		for _, exit in world.last(player, "RaidState")[1].exits do
+			assert(exit.open == (exit.id ~= "canal_barge"), exit.id)
+		end
+		stand(world, player, EXITS.canal_barge)
+		world.pass(15)
+		assert(result(world, player) == nil and world.last(player, "RaidExit")[1].status == "closed")
+	end,
+	["stepping out starts the count again, and the dead don't get out"] = function()
+		local world, player, inventory = studio()
+		stand(world, player, EXITS.rail_tunnel)
+		world.pass(5)
+		stand(world, player, Vector3.new(0, 5, 0))
+		world.pass(0.5)
+		assert(#world.last(player, "RaidExit") == 0)
+		stand(world, player, EXITS.rail_tunnel)
+		world.pass(5)
+		assert(result(world, player) == nil)
+		player.humanoid.Health = 0
+		world.pass(5)
+		assert(result(world, player).outcome == "died" and inventory.person(player) == nil)
+	end,
+	["when the time is up everything is lost"] = function()
+		local world, player, inventory = studio()
+		local gun = inventory.person(player).parts.primary.uid
+		world.pass(Rules.LENGTH - 5)
+		assert(result(world, player) == nil)
+		world.pass(6)
+		assert(result(world, player).outcome == "missing" and player.Character == nil)
+		assert(not Inventory.contains(world.saved.player_1.person, gun))
+		-- In Studio the next raid begins by itself.
+		world.pass(Rules.RESULT + 2)
+		assert(player.Character and inventory.person(player))
+		assert(world.last(player, "RaidState")[1].phase == "running")
+	end,
+	["the result counts kills"] = function()
+		local world, player = studio()
+		local health = world.load("Health")
+		local victim = world.join(2)
+		world.pass(0.5)
+		local shot = { damage = 500, penetration = 90, armorDamage = 1, by = player.Character }
+		health.damage(victim.Character, "head", shot)
+		local enemy = instances.character(world.workspace)
+		health.add(enemy)
+		health.damage(enemy, "head", shot)
+		player.humanoid.Health = 0
+		local out = result(world, player)
+		assert(out.players == 1 and out.enemies == 1)
+	end,
+	["a dead player gets a new life in Studio, on their own place"] = function()
+		local world, player, inventory = studio()
+		local first = player.Character
+		player.humanoid.Health = 0
+		world.pass(1)
+		world.ask(player, "RaidLeave")
+		world.pass(1)
+		assert(
+			player.Character ~= first and inventory.person(player) == nil,
+			"left before the body lay still"
+		)
+		world.ask(player, "RaidLeave")
+		world.pass(0.5)
+		assert(inventory.person(player) and player.humanoid.Health == 100)
+		local at = player.humanoid.RootPart.Position
+		assert(math.abs(at.Magnitude - 700) < 40)
+	end,
+	["only who is on the list gets into a raid, and only once"] = function()
+		local game = Server.shared()
+		game.memory.r1 = {
+			id = "r1",
+			leavesAt = 1_800_000_100,
+			squads = { { ids = { 1 }, home = "home" }, { ids = { 2 }, home = "home" } },
+		}
+		local raid = raidServer(game, 100)
+		local stranger = raid.join(9, nil, { raid = "r1" })
+		local direct = raid.join(8)
+		local liar = raid.join(7, nil, { raid = { "r1" } })
+		raid.pass(1)
+		assert(#raid.trips == 3 and not (stranger.Character or direct.Character or liar.Character))
+		local player = raid.join(1, nil, { raid = "r1" })
+		raid.pass(Rules.ARRIVE + 1) -- the other one never comes
+		assert(player.Character)
+		stand(raid, player, EXITS.rail_tunnel)
+		raid.pass(8)
+		assert(result(raid, player).outcome == "extracted")
+		raid.quit(player)
+		raid.join(1, nil, { raid = "r1" })
+		raid.pass(1)
+		assert(#raid.trips == 4 and raid.trips[4].place == LOBBY)
+		-- Slow, but still in time; the next one isn't.
+		local slow = raid.join(2, nil, { raid = "r1" })
+		raid.pass(1)
+		assert(slow.Character)
+	end,
+	["too late for a raid means back to the lobby with everything"] = function()
+		local game = Server.shared()
+		game.memory.r1 = {
+			id = "r1",
+			leavesAt = 1_800_000_100,
+			squads = { { ids = { 1 }, home = "home" }, { ids = { 2 }, home = "home" } },
+		}
+		local raid = raidServer(game, 100)
+		raid.join(1, nil, { raid = "r1" })
+		raid.pass(Rules.ARRIVE + Rules.LATE + 5)
+		local late = raid.join(2, nil, { raid = "r1" })
+		raid.pass(1)
+		assert(late.Character == nil and #raid.trips == 1 and raid.trips[1].player == late)
+		local gun = game.saved.player_2.person.parts.primary
+		raid.quit(late)
+		assert(gun and game.saved.player_2.person.parts.primary == gun)
+	end,
+	["quitting in a raid leaves the body and the gear there"] = function()
+		local world, player = studio()
+		local gun = world.load("InventoryServer").person(player).parts.primary.uid
+		world.quit(player)
+		assert(bodies(world) == 1 and not Inventory.contains(world.saved.player_1.person, gun))
+	end,
+	["when Roblox can't move someone it's tried again, then they're told"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local player = lobby.join(1)
+		lobby.pass(0.2)
+		lobby.ask(player, "LobbyAsk", "start")
+		lobby.pass(Rules.GATHER + 3)
+		assert(#lobby.trips == 1 and lobbyView(lobby, player).queue.going)
+		lobby.teleport.TeleportInitFailed.fire(player, nil, "flooded")
+		lobby.pass(3)
+		assert(
+			#lobby.trips == 2
+				and lobby.trips[2].options.ReservedServerId == lobby.trips[1].options.ReservedServerId
+		)
+		lobby.stuck = true
+		lobby.teleport.TeleportInitFailed.fire(player, nil, "flooded")
+		lobby.pass(60)
+		assert(lobby.last(player, "LobbyNo")[1] == "Couldn't get to the raid. Your gear is safe")
+		assert(lobbyView(lobby, player).queue == nil)
+		lobby.stuck = false
+		lobby.ask(player, "LobbyAsk", "start")
+		assert(lobbyView(lobby, player).queue)
+	end,
+	["stopping, quitting and a broken list all let the squad try again"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local a, b = lobby.join(1), lobby.join(2)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "invite", 2)
+		lobby.ask(b, "LobbyAsk", "accept", 1)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		lobby.noMemory = true
+		lobby.ask(a, "LobbyAsk", "start")
+		assert(string.find(lobby.last(a, "LobbyNo")[1], "Try again"))
+		lobby.noMemory = false
+		lobby.pass(3)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.ask(b, "LobbyAsk", "stop")
+		assert(lobbyView(lobby, a).queue, "someone else than the leader stopped it")
+		lobby.pass(3)
+		lobby.ask(a, "LobbyAsk", "stop")
+		assert(lobbyView(lobby, a).queue == nil)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		lobby.ask(a, "LobbyAsk", "start")
+		assert(lobbyView(lobby, a).queue.players == 2, "still on the list from before")
+		lobby.quit(b)
+		local view = lobbyView(lobby, a)
+		assert(view.queue == nil and #view.squad == 1)
+		lobby.pass(Rules.GATHER * 2)
+		assert(#lobby.trips == 0)
+	end,
+	["a full raid sends the next squad to a new one"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local players = {}
+		for id = 1, 10 do
+			players[id] = lobby.join(id)
+		end
+		lobby.pass(0.2)
+		for id = 1, 10 do
+			lobby.ask(players[id], "LobbyAsk", "start")
+		end
+		lobby.pass(3)
+		assert(#lobby.trips == Rules.SQUADS, `{#lobby.trips}`)
+		assert(lobbyView(lobby, players[10]).queue.players == 2)
+		lobby.pass(Rules.GATHER)
+		assert(#lobby.trips == 10)
+		assert(lobby.trips[9].options.ReservedServerId ~= lobby.trips[1].options.ReservedServerId)
+	end,
+	["nonsense from a client changes nothing"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local player = lobby.join(1)
+		local world, runner, inventory = studio()
+		local gear = inventory.person(runner)
+		for _, bad in { 0 / 0, math.huge, 1.5, "x", {}, true, 1 } :: { any } do
+			for _, name in
+				{ "invite", "accept", "decline", "kick", "ready", "leave", "stop", "nothing", bad } :: { any }
+			do
+				lobby.pass(0.3)
+				lobby.ask(player, "LobbyAsk", name, bad)
+			end
+			world.pass(1)
+			world.ask(runner, "RaidUse", bad)
+			world.ask(runner, "RaidLeave", bad)
+		end
+		local view = lobbyView(lobby, player)
+		assert(#view.squad == 1 and view.queue == nil and #lobby.trips == 0)
+		assert(inventory.person(runner) == gear and result(world, runner) == nil)
+	end,
+}
