@@ -1,0 +1,96 @@
+--!strict
+-- Empty cases that fly out, fall and lie there until they are needed again.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Cases = require(ReplicatedStorage.Shared.Effects.Cases)
+local Sfx = require("../Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
+local Speed = require("../Speed")
+
+local Brass = {}
+
+local FALL = 0.5 -- seconds until it reaches the ground
+local DROP = 12 -- studs to look for that ground
+local STILL = 3 -- seconds, by then it has stopped rolling
+local BRASS = Color3.fromRGB(190, 150, 80)
+local STEEL = Color3.fromRGB(104, 100, 82)
+local HULL = Color3.fromRGB(150, 34, 26)
+
+type Shell = { body: Part, foot: Part, weld: Weld, turn: number }
+
+local shells: { Shell } = {}
+local turn = 0
+local folder: Instance
+
+local function piece(name: string): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = Enum.PartType.Cylinder
+	part.CanTouch, part.CanQuery, part.CastShadow = false, false, false
+	part.CollisionGroup = "Debris"
+	return part
+end
+
+local function new(): Shell
+	local body, foot = piece("Case"), piece("Foot")
+	foot.CanCollide, foot.Massless = false, true
+	foot.Color, foot.Material = BRASS, Enum.Material.Metal
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1 = body, foot
+	weld.Parent = foot
+	foot.Parent = body
+	body.Parent = folder
+	return { body = body, foot = foot, weld = weld, turn = 0 }
+end
+
+local function lands(from: Vector3, ignore: { Instance })
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = ignore
+	local ground = workspace:Raycast(from, Vector3.new(0, -DROP, 0), params)
+	if ground then
+		Sfx.at(Sounds.takes(WorldSounds.case(ground.Material.Name)), ground.Position, 0.12, 25)
+	end
+end
+
+-- Throws one out of `port`, whose right side is the way it goes. `carrier` is
+-- how fast the shooter moves.
+function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { Instance })
+	local case = Cases.of(caliber)
+	turn = turn % Speed.now().cases + 1
+	if shells[turn] == nil or shells[turn].body.Parent == nil then
+		shells[turn] = new()
+	end
+	local shell = shells[turn]
+	local body = shell.body
+	shell.turn += 1
+	body.Anchored = true
+	body.Size = Vector3.new(case.long, case.wide, case.wide)
+	body.Color = if case.hull then HULL elseif case.steel then STEEL else BRASS
+	body.Material = if case.hull then Enum.Material.Plastic else Enum.Material.Metal
+	shell.foot.Transparency = if case.hull then 0 else 1
+	shell.foot.Size = Vector3.new(case.long * 0.26, case.wide * 1.06, case.wide * 1.06)
+	shell.weld.C0 = CFrame.new(-case.long * 0.37, 0, 0)
+	-- The mouth points ahead, like it lay in the chamber.
+	body.CFrame = port * CFrame.Angles(0, math.pi / 2, 0)
+	body.Anchored = false
+	local way, spin = Cases.throw(case, math.random(), math.random(), math.random())
+	body.AssemblyLinearVelocity = carrier
+		+ port.RightVector * way.X
+		+ port.UpVector * way.Y
+		- port.LookVector * way.Z
+	body.AssemblyAngularVelocity = Vector3.new(math.random(), math.random() * 1.3, math.random()) * spin
+	task.delay(FALL, lands, port.Position + port.RightVector * 3, ignore)
+	local mine = shell.turn
+	task.delay(STILL, function()
+		if shell.turn == mine then
+			body.Anchored = true -- no more work for the physics
+		end
+	end)
+end
+
+function Brass.start(parent: Instance)
+	folder = parent
+end
+
+return Brass

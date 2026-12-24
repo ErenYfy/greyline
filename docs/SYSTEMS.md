@@ -38,6 +38,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `CrouchDepth`, `Prone`, `Lean`, `Aside`, `Pitch`, `Low`, `Lamps` ("light", "laser" or "both"), `Reloading`, `HandsBusy` |
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
+| Effects | `shared/Effects`, `client/Effects`, `tools/effects` | On a client: `Pool.play(name, at, scale, tint)` for any burst from `Effects/Recipes`, `Marks.add` for a flat mark on a surface, `Effects.impact`. `gun.device` says what is on the muzzle | `GunFire` with the round and the device, `HitHeard` with the way of the blow, map parts tagged `MapLamp` and `Fire` |
 | Things to say | `shared/Callouts`, `server/Callouts`, `client/Callouts`, `Menu/CalloutLayout` | the list on K; those in earshot read it. There are no voices in the game, not even cries (decided 24 Dec) | `Ai.hear`, `Health.alive` |
 | Settings and keys | `shared/Settings`, `shared/Keys`, `client/Settings`, `client/SettingsScreen`, `client/Input`, `server/Preferences`, `Menu/SettingsLayout` | `Settings.look(zoom, aim)` (whoever zooms the view), `Input.grab` (every key goes to you first). A new key: the action in `client/Input`, plus a line in `Keys.ACTIONS` with its usual key and name. Write keys on screen as `[F]`; sheets and `Interact` show the player's own | `Saves.Data.settings` |
 | Compass and introduction | `Raid/Compass`, `client/Compass`, `shared/Intro`, `client/IntroScreen` | `Intro.HINTS`: one hint at a time in the first raids, a new system adds a line at the end | `RaidState`, Settings |
@@ -121,6 +122,14 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 ## Sound files
 
 Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
+
+## Effects
+
+An effect is a recipe: plain data in `Effects/Recipes`, made of a few lines of particles and maybe a light. To add one, write the recipe and call `Pool.play` with its name. How a muzzle looks follows from the powder, the barrel and the part on its end (`Effects/Muzzle`), and how a hit looks follows from the material and the energy left (`Effects/Impacts`), so a new gun or surface needs nothing. A new Roblox material needs one line in `Impacts`.
+
+Everything is drawn by each player's own device and used again: spots, marks, cases and streaks are never made per shot. How much is drawn follows `Speed` like everything else. Smoke that people hide in, flashes and fire have `vital = true` and are never thinned out, so a slow device gives no better view.
+
+`python tools/effects/pictures.py <folder>` draws every picture. After uploading, their ids go in `Effects/Ids.luau` under the names of the files. Until then particles use Roblox's own smoke and fire, and there are no marks. `tools/effects/preview.py` draws the recipes on the real map without Studio.
 
 ## Getting models ready for upload
 

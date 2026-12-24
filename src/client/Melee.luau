@@ -48,7 +48,7 @@ local function land(s: Swing)
 		local model = hit.Instance:FindFirstAncestorOfClass("Model")
 		if model == nil or model:FindFirstChildOfClass("Humanoid") == nil then
 			Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
-			Effects.impact(hit.Position, hit.Normal, hit.Material)
+			Effects.impact(hit, look, 0.5, false)
 		end
 	end
 end
