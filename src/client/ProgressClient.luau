@@ -40,6 +40,11 @@ function ProgressClient.news(): { string }
 	return lines
 end
 
+-- One line on the screen for a moment.
+function ProgressClient.say(text: string)
+	table.insert(news, { text = text, till = os.clock() + SHOW })
+end
+
 function ProgressClient.start()
 	Net.event("ProgressState").OnClientEvent:Connect(function(new: Quests.Progress)
 		local first = progress == nil
@@ -48,9 +53,7 @@ function ProgressClient.start()
 			ProgressClient.mark()
 		end
 	end)
-	Net.event("ProgressNews").OnClientEvent:Connect(function(text: string)
-		table.insert(news, { text = text, till = os.clock() + SHOW })
-	end)
+	Net.event("ProgressNews").OnClientEvent:Connect(ProgressClient.say)
 end
 
 return ProgressClient

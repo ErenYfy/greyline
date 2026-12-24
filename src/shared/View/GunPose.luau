@@ -12,6 +12,7 @@ export type Input = {
 	aim: number, -- 0 hip, 1 sights up
 	sprint: number,
 	wall: number,
+	check: number?, -- 0 to 1: held up to look at the magazine
 	reload: { kind: Guns.ReloadKind, progress: number }?,
 	sway: CFrame?, -- looking around, walking and breathing
 	kick: CFrame?, -- recoil and knocks, around the shoulder
@@ -46,13 +47,33 @@ local function sightTarget(rig: Guns.Rig, distance: number): Vector3
 	return rear + (front - rear).Unit * distance
 end
 
+-- What the hand pulls to bring up the first round.
+local function handle(rig: Guns.Rig): Vector3
+	return rig.pivots.ChargingHandle or rig.pivots.Bolt or rig.points.Port
+end
+
+-- A gun with its handle far ahead comes closer to the other hand for a reload.
+local ARM = 2.1 -- studs
+
+local function withinReach(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
+	local away = gun * handle(rig) - hold.left.shoulder
+	return gun - away.Unit * math.max(0, away.Magnitude - ARM)
+end
+
+local MOVE = 0.35 -- studs a gun is held closer or further at most
+
 -- Gun placed by its grip and turned so its sights meet the middle of the screen.
-local function pointedHold(rig: Guns.Rig, pose: Holds.Pose): CFrame
+local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): CFrame
 	local grip = rig.points.PistolGrip
+	local out = if hold.pull then rig.max.Z - grip.Z - hold.pull else 0
+	if pose == hold.reload then
+		out = math.min(out, 0) -- out of the shoulder
+	end
+	local at = pose.grip - Vector3.new(0, 0, math.clamp(out, -MOVE, MOVE))
 	local target = sightTarget(rig, HIP_ZERO)
 	local rotation = CFrame.new()
 	for _ = 1, 4 do
-		local origin = pose.grip - rotation * grip
+		local origin = at - rotation * grip
 		local want = (Vector3.new(0, 0, -HIP_ZERO) - origin).Unit
 		local have = (rotation * target).Unit
 		local axis = have:Cross(want)
@@ -61,11 +82,18 @@ local function pointedHold(rig: Guns.Rig, pose: Holds.Pose): CFrame
 			rotation = CFrame.fromAxisAngle(axis.Unit, angle) * rotation
 		end
 	end
-	return CFrame.new(pose.grip) * rotation * turn(pose.turn) * CFrame.new(-grip)
+	return CFrame.new(at) * rotation * turn(pose.turn) * CFrame.new(-grip)
 end
 
-local function aimedHold(rig: Guns.Rig, eyeRelief: number): CFrame
+local CLOSEST = 0.3 -- studs from the eye to a sight
+
+local function aimedHold(rig: Guns.Rig, hold: Holds.Hold): CFrame
 	local rear, front = rig.points.RearAperture, rig.points.FrontPost
+	local eyeRelief = hold.eyeRelief
+	if hold.pull then
+		-- Never so close that the sight is in the eye.
+		eyeRelief = math.max(CLOSEST, rig.max.Z - hold.eyeRelief - rear.Z)
+	end
 	local look = CFrame.lookAt(Vector3.zero, front - rear)
 	return CFrame.new(0, 0, -eyeRelief) * look:Inverse() * CFrame.new(-rear)
 end
@@ -82,12 +110,23 @@ local function blend(rig: Guns.Rig, a: CFrame, b: CFrame, t: number): CFrame
 	return (a * grip):Lerp(b * grip, t) * grip:Inverse()
 end
 
+-- On a long handguard the other hand stays this close to the grip, or the arm
+-- wouldn't reach.
+local REACH = 0.98
+
+local function supportAt(rig: Guns.Rig, hold: Holds.Hold): Vector3
+	local at = rig.points[hold.supportAt]
+	return Vector3.new(at.X, at.Y, math.max(at.Z, rig.points.PistolGrip.Z - REACH))
+end
+GunPose.supportAt = supportAt
+
 -- The firing hand's end, from the grip point: far enough in to close around it.
 local TRIGGER_HAND = Vector3.new(-0.10, 0.02, -0.08)
 -- Where the hand holds the magazine, measured from the magazine's own pivot.
 local MAG_HAND = Vector3.new(-0.10, -0.36, 0.02)
 local CHARGE_HAND = Vector3.new(-0.12, 0.02, 0.05)
-local MAG_OUT = 0.62 -- studs pulled straight out of the well before it swings away
+-- Pulled straight out of the well before it swings away.
+local MAG_OUT = Vector3.new(-0.04, -0.62, 0.06)
 local POUCH = CFrame.new(-0.45, -1.75, -0.55) * CFrame.Angles(math.rad(-35), math.rad(20), math.rad(15))
 
 local function handPlace(
@@ -95,20 +134,22 @@ local function handPlace(
 	gun: CFrame,
 	rig: Guns.Rig,
 	hold: Holds.Hold,
-	charge: number
+	charge: number,
+	pull: Vector3?
 ): (Vector3, CFrame)
 	local seated = gun * CFrame.new(rig.pivots.Magazine)
 	if place == "handguard" then
-		return gun * (rig.points.Handguard + hold.support), seated
+		return gun * (supportAt(rig, hold) + hold.support), seated
 	elseif place == "boltCatch" then
-		return gun * (rig.pivots.BoltCatch + Vector3.new(-0.08, -0.13, 0.02)), seated
+		return gun * ((rig.pivots.BoltCatch or rig.pivots.SlideStop) + Vector3.new(-0.08, -0.13, 0.02)),
+			seated
 	elseif place == "charge" then
-		local handle = rig.pivots.ChargingHandle or rig.pivots.Bolt
-		return gun * (handle + CHARGE_HAND + Vector3.new(0, 0, GunParts.BOLT_TRAVEL * charge)), seated
+		local back = Vector3.new(0, 0, GunParts.travel(rig) * charge)
+		return gun * (handle(rig) + CHARGE_HAND + back), seated
 	elseif place == "seated" then
 		return seated * MAG_HAND, seated
 	elseif place == "below" then
-		local below = seated * CFrame.new(-0.04, -MAG_OUT, 0.06)
+		local below = seated * CFrame.new(pull or MAG_OUT)
 		return below * MAG_HAND, below
 	elseif place == "pouch" then
 		return POUCH * MAG_HAND, POUCH
@@ -122,16 +163,18 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local reload = input.reload
 	local timeline = if reload then Reloads[gun.reload][reload.kind] else nil
 
-	local pose = pointedHold(rig, hold.hip)
-	pose = blend(rig, pose, pointedHold(rig, hold.wall), Ease.smooth(input.wall))
-	pose = blend(rig, pose, pointedHold(rig, hold.sprint), Ease.smooth(input.sprint))
-	pose = blend(rig, pose, aimedHold(rig, hold.eyeRelief), Ease.smooth(input.aim))
+	local pose = pointedHold(rig, hold, hold.hip)
+	pose = blend(rig, pose, pointedHold(rig, hold, hold.wall), Ease.smooth(input.wall))
+	pose = blend(rig, pose, pointedHold(rig, hold, hold.sprint), Ease.smooth(input.sprint))
+	pose = blend(rig, pose, aimedHold(rig, hold), Ease.smooth(input.aim))
 	if reload and timeline then
 		local p = reload.progress
 		local share = Ease.ramp(p, 0, timeline.poseIn)
 			* (1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
-		pose = blend(rig, pose, pointedHold(rig, hold.reload), share)
+		pose = blend(rig, pose, withinReach(rig, hold, pointedHold(rig, hold, hold.reload)), share)
 	end
+	local check = Ease.smooth(input.check or 0)
+	pose = blend(rig, pose, withinReach(rig, hold, pointedHold(rig, hold, hold.reload)), check)
 	if input.sway then
 		pose = input.sway * pose
 	end
@@ -144,6 +187,9 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local support = handPlace("handguard", pose, rig, hold, 0)
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
 	local boltCatch, charge = 0, 0
+	if check > 0 then
+		support = support:Lerp(handPlace("seated", pose, rig, hold, 0), check)
+	end
 
 	if reload and timeline then
 		local p = reload.progress
@@ -160,8 +206,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		if pull then
 			charge = Ease.window(p, pull[1], pull[2], pull[2] + 0.01, pull[3])
 		end
-		local handA, magA = handPlace(from.place, pose, rig, hold, charge)
-		local handB, magB = handPlace(to.place, pose, rig, hold, charge)
+		local handA, magA = handPlace(from.place, pose, rig, hold, charge, timeline.pull)
+		local handB, magB = handPlace(to.place, pose, rig, hold, charge, timeline.pull)
 		support = handA:Lerp(handB, t)
 		if p >= timeline.carry[1] and p < timeline.carry[2] then
 			magazine = magA:Lerp(magB, t)

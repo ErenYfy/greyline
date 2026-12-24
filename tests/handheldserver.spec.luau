@@ -191,6 +191,17 @@ return {
 		throw(world, player, FORWARD)
 		assert(world.last(player, "GrenadeFly")[2] == first, "threw the other one")
 	end,
+	["a quick key picks one kind at once"] = function()
+		local world, player, person = start()
+		pocket(person, { "grenade_smoke", "grenade_frag" })
+		for _, id in { "grenade_frag", "grenade_smoke", "grenade_smoke" } do
+			world.ask(player, "GrenadePick", id)
+			assert(world.last(player, "GrenadePick")[1] == id)
+			world.pass(0.5)
+		end
+		world.ask(player, "GrenadePick", "nonsense")
+		assert(world.last(player, "GrenadePick")[2] == 1)
+	end,
 	["smoke hides for the server too, then lifts"] = function()
 		local world, player = start()
 		local grenades = world.load("Grenades")

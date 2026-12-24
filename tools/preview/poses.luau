@@ -28,6 +28,7 @@ local shots = {
 	{ name = "raise", aim = 0.5 },
 	{ name = "sprint", sprint = 1 },
 	{ name = "wall", wall = 1 },
+	{ name = "check", check = 1 },
 }
 for _, kind in { "loaded", "empty" } do
 	for _, p in { 0.1, 0.2, 0.26, 0.34, 0.5, 0.6, 0.66, 0.8 } do
@@ -44,6 +45,7 @@ for _, shot: any in shots do
 		aim = shot.aim or 0,
 		sprint = shot.sprint or 0,
 		wall = shot.wall or 0,
+		check = shot.check,
 		reload = shot.reload,
 	})
 	local left = ArmPose.solve(

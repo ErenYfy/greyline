@@ -183,45 +183,46 @@ local HANDLING: { [string]: { Handling } } = {
 }
 
 local SILENCED = 0.6
+local USUAL = 0.35
 local RIFLE, PISTOL, SMALL, QUIET = 3500, 2200, 2600, 260
 
 -- { handling, volume, how far it carries }
 local SETS: { [string]: { any } } = {
-	ar556 = { "ar", 1, RIFLE }, -- M4
-	rifle556 = { "ar", 1, RIFLE }, -- HK416, SCAR-L, Type 20, MCX
-	bullpup556 = { "ar", 1, RIFLE }, -- L85, AUG, FAMAS
-	short556 = { "ar", 1.05, RIFLE }, -- G36K, SG 552
-	lmg556 = { "belt", 1.05, RIFLE }, -- M249
-	ak47 = { "ak", 1.05, RIFLE }, -- AKM
-	ak74 = { "ak", 1, RIFLE }, -- AK-74M
-	ak74u = { "ak", 1.05, RIFLE }, -- AKS-74U
-	battle762 = { "battle", 1.15, RIFLE }, -- G3, FAL
-	dmr762 = { "ar", 1.15, RIFLE }, -- M110, Mk 20, G28
-	bolt308 = { "bolt", 1.15, RIFLE }, -- Tikka T3, Ultima Ratio
-	mosin = { "mosin", 1.2, RIFLE }, -- Mosin-Nagant
-	sv98 = { "bolt", 1.15, RIFLE }, -- SV-98
-	svd = { "ak", 1.15, RIFLE }, -- SVD, OTs-03
-	pkm = { "belt", 1.15, RIFLE }, -- PKM
-	magnum = { "heavybolt", 1.25, 4200 }, -- M2010, G22A2
-	lapua = { "heavybolt", 1.3, 4500 }, -- L115A3
-	fifty = { "heavybolt", 1.5, 5500 }, -- M107A1, Hecate II
-	pistol9 = { "pistol", 0.8, PISTOL }, -- M9, P226, CZ 75, Hi-Power
-	glock = { "striker", 0.8, PISTOL }, -- Glock 17 and 18, M17
-	pistol45 = { "pistol", 0.85, PISTOL }, -- M45A1, USP45
-	makarov = { "small", 0.75, PISTOL }, -- Makarov, APB
-	fiveseven = { "striker", 0.85, PISTOL }, -- Five-seveN
-	deagle = { "deagle", 1, SMALL }, -- Desert Eagle
-	revolver = { "revolver", 0.95, SMALL }, -- S&W 686
-	mp5 = { "smg", 0.8, PISTOL }, -- MP5, MP9, PP-2000
-	ump45 = { "smg", 0.85, PISTOL }, -- UMP45
-	sr2 = { "smg", 0.85, PISTOL }, -- SR-2M
-	p90 = { "pdw", 0.85, SMALL }, -- P90
-	mp7 = { "pdw", 0.85, SMALL }, -- MP7
-	pump590 = { "pump", 1.15, RIFLE }, -- M590A1
-	m1014 = { "autoshotgun", 1.15, RIFLE }, -- M1014
-	saiga = { "magshotgun", 1.15, RIFLE }, -- Saiga-12
-	coach = { "double", 1.2, RIFLE }, -- side-by-side
-	vss = { "ak", 0.45, QUIET }, -- VSS, AS Val
+	ar556 = { "ar", 1, RIFLE },
+	rifle556 = { "ar", 1, RIFLE },
+	bullpup556 = { "ar", 1, RIFLE },
+	short556 = { "ar", 1.05, RIFLE },
+	lmg556 = { "belt", 1.05, RIFLE },
+	ak47 = { "ak", 1.05, RIFLE },
+	ak74 = { "ak", 1, RIFLE },
+	ak74u = { "ak", 1.05, RIFLE },
+	battle762 = { "battle", 1.15, RIFLE },
+	dmr762 = { "ar", 1.15, RIFLE },
+	bolt308 = { "bolt", 1.15, RIFLE },
+	mosin = { "mosin", 1.2, RIFLE },
+	sv98 = { "bolt", 1.15, RIFLE },
+	svd = { "ak", 1.15, RIFLE },
+	pkm = { "belt", 1.15, RIFLE },
+	magnum = { "heavybolt", 1.25, 4200 },
+	lapua = { "heavybolt", 1.3, 4500 },
+	fifty = { "heavybolt", 1.5, 5500 },
+	pistol9 = { "pistol", 0.8, PISTOL },
+	glock = { "striker", 0.8, PISTOL },
+	pistol45 = { "pistol", 0.85, PISTOL },
+	makarov = { "small", 0.75, PISTOL },
+	fiveseven = { "striker", 0.85, PISTOL },
+	deagle = { "deagle", 1, SMALL },
+	revolver = { "revolver", 0.95, SMALL },
+	mp5 = { "smg", 0.8, PISTOL },
+	ump45 = { "smg", 0.85, PISTOL },
+	sr2 = { "smg", 0.85, PISTOL },
+	p90 = { "pdw", 0.85, SMALL },
+	mp7 = { "pdw", 0.85, SMALL },
+	pump590 = { "pump", 1.15, RIFLE },
+	m1014 = { "autoshotgun", 1.15, RIFLE },
+	saiga = { "magshotgun", 1.15, RIFLE },
+	coach = { "double", 1.2, RIFLE },
+	vss = { "ak", 0.45, QUIET },
 	quiet_rifle = { "ar", 0.45, QUIET }, -- a rifle with a silencer
 	quiet_pistol = { "striker", 0.4, QUIET }, -- a pistol or submachine gun with a silencer
 }
@@ -246,11 +247,15 @@ end
 -- (`loud` well under 1) the recording of a silenced gun takes over.
 function GunSounds.fired(set: string, loud: number): (Set, number, number)
 	local sounds = GunSounds.get(set)
-	if loud >= SILENCED or sounds.carries == QUIET then
+	if loud >= SILENCED then
 		return sounds, sounds.volume * loud, sounds.carries * loud
 	end
-	local quiet = GunSounds.get(if sounds.carries <= SMALL then "quiet_pistol" else "quiet_rifle")
-	return quiet, quiet.volume, quiet.carries
+	local quiet = if sounds.carries == QUIET
+		then sounds
+		else GunSounds.get(if sounds.carries <= SMALL then "quiet_pistol" else "quiet_rifle")
+	-- The recordings are of an ordinary silencer.
+	local share = math.clamp(loud / USUAL, 0.4, 1.6)
+	return quiet, quiet.volume * math.sqrt(share), quiet.carries * share
 end
 
 -- One part of the reload of this set, or nothing if it has no such part.

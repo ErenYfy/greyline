@@ -163,26 +163,6 @@ def tint(folder, item, pieces):
     return [f'{n} = "{found[files[n]["BaseColor"]]}"' for n in sorted(pieces)]
 
 
-def unpainted(folder, item, pieces):
-    """Share of the surface that lands on empty texture: UVs from another export."""
-    files = json.load(open(f"{folder}/{item}/pbr.json"))
-    images, empty, whole = {}, 0, 0
-    for name, mesh in pieces.items():
-        path = files[mesh.get("source", name)]["BaseColor"]
-        if path not in images:
-            image = bpy.data.images.load(f"{folder}/{item}/{path}")
-            images[path] = np.array(image.pixels, dtype="f4").reshape(image.size[1], image.size[0], -1)
-            bpy.data.images.remove(image)
-        height, width = images[path].shape[:2]
-        x, y = (mesh["uv"].mean(1) * (width, height)).astype(int).T
-        colour = images[path][np.clip(y, 0, height - 1), np.clip(x, 0, width - 1), :3]
-        a, b, c = mesh["tri"].swapaxes(0, 1)
-        area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-        empty += area[colour.max(1) < 0.004].sum()
-        whole += area.sum()
-    return empty / whole
-
-
 def number(n):
     text = f"{n:.4f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
@@ -194,7 +174,7 @@ def vector(v):
 
 def describe(folder, item):
     pieces, rig = gear.pieces(folder, item)
-    share = unpainted(folder, item, pieces)
+    share = gear.unpainted(folder, item, pieces)
     if share > 0.1:
         print(f"{item}: {share:.0%} of it has no texture, export it again")
     kind = gear.kind_of(item)

@@ -7,23 +7,23 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
-	| "Stance" -- client: "stand", "crouch" or "prone", and leaning -1, 0 or 1
+	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
+	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
-	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
+	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
-	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again
@@ -55,6 +55,8 @@ export type Name =
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model
 	| "DoorNo" -- server to one player: this door is locked
+	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
@@ -65,6 +67,7 @@ local NAMES: { Name } = {
 	"GunState",
 	"Stance",
 	"Look",
+	"SquadCall",
 	"HealthState",
 	"HealthUse",
 	"HealthCancel",
@@ -75,7 +78,6 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
-	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
 	"WearSwing",
@@ -107,6 +109,8 @@ local NAMES: { Name } = {
 	"MarketMine",
 	"Thunder",
 	"MineClick",
+	"KnownItems",
+	"QuickKeys",
 	"DoorUse",
 	"DoorNo",
 }

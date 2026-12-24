@@ -7,7 +7,9 @@ local Movement = {}
 
 Movement.WALK = 11
 Movement.SPRINT = 18
-Movement.CROUCH = 6
+Movement.CROUCH = 6 -- as low as it goes
+Movement.CROUCH_STEP = 0.25 -- a crouch can be this much of the way down, or more
+Movement.CROUCH_COUNTS = 0.5 -- from here on it is quiet and hard to see
 Movement.PRONE = 2.6
 Movement.AIM = 0.62 -- multiplier with the sights up
 Movement.JUMP = 24 -- upward speed
@@ -23,34 +25,47 @@ Movement.LEAN_SIDE = 0.8 -- studs the eyes move over
 Movement.LEAN_DOWN = 0.14
 Movement.LEAN_ROLL = 8 -- degrees the view tips
 Movement.LEAN_TIME = 0.22 -- seconds to get there
+Movement.ASIDE = 1.2 -- studs one step to the side goes, upright
 
-function Movement.speed(stance: Stance, sprinting: boolean, aimed: number): number
+-- `depth` is how far down a crouch is, 0 to 1.
+function Movement.speed(stance: Stance, sprinting: boolean, aimed: number, depth: number?): number
 	local base = if stance == "crouch"
-		then Movement.CROUCH
+		then Movement.WALK + (Movement.CROUCH - Movement.WALK) * (depth or 1)
 		elseif stance == "prone" then Movement.PRONE
 		elseif sprinting then Movement.SPRINT
 		else Movement.WALK
 	return base * (1 + (Movement.AIM - 1) * aimed)
 end
 
-function Movement.eye(stance: Stance): number
+function Movement.eye(stance: Stance, depth: number?): number
 	return if stance == "stand"
 		then Movement.STAND_EYE
-		elseif stance == "crouch" then Movement.CROUCH_EYE
+		elseif stance == "crouch" then Movement.CROUCH_EYE * (depth or 1)
 		else Movement.PRONE_EYE
 end
 
 -- The most a character may be doing, for the server's check.
-function Movement.limit(stance: Stance, sprint: boolean): number
-	return Movement.speed(stance, sprint, 0)
+function Movement.limit(stance: Stance, sprint: boolean, depth: number?): number
+	return Movement.speed(stance, sprint, 0, depth)
 end
 
 -- What the server last heard about how they stand.
 function Movement.stance(character: Instance): Stance
 	return if character:GetAttribute("Prone")
 		then "prone"
-		elseif character:GetAttribute("Crouched") then "crouch"
+		elseif Movement.depth(character) > 0 then "crouch"
 		else "stand"
+end
+
+-- How far down someone is: 0 upright, 1 in a full crouch or lying.
+function Movement.depth(character: Instance): number
+	local depth = character:GetAttribute("CrouchDepth")
+	return if type(depth) == "number" then depth elseif character:GetAttribute("Crouched") then 1 else 0
+end
+
+-- The next height when the wheel is turned: up is negative.
+function Movement.deeper(depth: number, way: number): number
+	return math.clamp(depth + way * Movement.CROUCH_STEP, Movement.CROUCH_STEP, 1)
 end
 
 -- Sprinting only works running forward.

@@ -259,7 +259,7 @@ local list: { Types.Part } = {
 				name = "bottom",
 				kinds = { "foregrip", "bipod", "tactical", "rail_seg" },
 				codes = { "SLOTTED" },
-				at = Vector3.new(0, -0.0964, -0.6105),
+				at = Vector3.new(0, -0.0964, -0.6462),
 				roll = 180,
 			},
 			{
@@ -330,6 +330,7 @@ local list: { Types.Part } = {
 		short = "Hornet light",
 		codes = { "HORNETHG" },
 		place = Vector3.new(0, 0, -0.3877),
+		points = { Light = Vector3.new(0, -0.1035, -0.8297) },
 		made = true,
 	},
 	{
@@ -1769,6 +1770,7 @@ local list: { Types.Part } = {
 		short = "M12 light",
 		codes = { "m12" },
 		place = Vector3.new(0, -0.101, -1.2995),
+		points = { Light = Vector3.new(0, -0.1203, -0.4927) },
 		made = true,
 	},
 	{
@@ -1914,7 +1916,7 @@ local list: { Types.Part } = {
 				name = "tactical",
 				kinds = { "tactical" },
 				codes = { "PRAIL" },
-				at = Vector3.new(0, -0.0371, -0.0179),
+				at = Vector3.new(0, -0.0414, -0.0286),
 				roll = 180,
 			},
 		},

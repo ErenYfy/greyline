@@ -51,6 +51,8 @@ local list: { Types.Part } = {
 		short = "Halfmile 2x",
 		codes = { "RAIL" },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1483, 0.2184), EyeFront = Vector3.new(0, 0.1483, -0.2874) },
+		made = true,
 	},
 	{
 		id = "optic_4x_tube",
@@ -122,6 +124,8 @@ local list: { Types.Part } = {
 		name = "Rook reflex",
 		short = "Rook reflex",
 		codes = { "RAIL" },
+		points = { EyeRear = Vector3.new(0, 0.1499, 0.1142), EyeFront = Vector3.new(0, 0.1499, -0.2213) },
+		made = true,
 	},
 	{
 		id = "optic_3x_prism",
@@ -131,6 +135,8 @@ local list: { Types.Part } = {
 		short = "Threefold 3x",
 		codes = { "RAIL" },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1122, 0.2214), EyeFront = Vector3.new(0, 0.1122, -0.2244) },
+		made = true,
 	},
 	{
 		id = "optic_4x_sentinel",
@@ -139,6 +145,11 @@ local list: { Types.Part } = {
 		name = "Sentinel 4x",
 		short = "Sentinel 4x",
 		codes = { "DOVE" },
+		points = {
+			EyeRear = Vector3.new(0.0857, 0.2968, 0.5413),
+			EyeFront = Vector3.new(0.0857, 0.2968, -0.4359),
+		},
+		made = true,
 	},
 	{
 		id = "optic_6x_ranger",
@@ -442,6 +453,11 @@ local list: { Types.Part } = {
 		name = "Pane reflex",
 		short = "Pane reflex",
 		codes = { "DOVE" },
+		points = {
+			EyeRear = Vector3.new(0.0857, 0.3284, 0.2142),
+			EyeFront = Vector3.new(0.0857, 0.3284, -0.1071),
+		},
+		made = true,
 	},
 	{
 		id = "optic_dot_side",
@@ -450,6 +466,11 @@ local list: { Types.Part } = {
 		name = "Rook dovetail reflex",
 		short = "Rook",
 		codes = { "DOVE" },
+		points = {
+			EyeRear = Vector3.new(0.0857, 0.3197, 0.174),
+			EyeFront = Vector3.new(0.0857, 0.3197, -0.1794),
+		},
+		made = true,
 	},
 	{
 		id = "optic_dot_sprat",
@@ -496,6 +517,8 @@ local list: { Types.Part } = {
 		codes = { "RAIL" },
 		needs = { "@dot" },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1357, 0.2178), EyeFront = Vector3.new(0, 0.1357, -0.1714) },
+		made = true,
 	},
 	{
 		id = "optic_mag_6x",
@@ -516,6 +539,8 @@ local list: { Types.Part } = {
 		codes = { "RAIL" },
 		slots = { { name = "dot", kinds = { "optic" }, codes = { "PIGGY" }, at = Vector3.new(0, 0.1606, 0) } },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1499, 0.407), EyeFront = Vector3.new(0, 0.1499, -0.4141) },
+		made = true,
 	},
 	{
 		id = "optic_prism_lantern",
@@ -524,6 +549,8 @@ local list: { Types.Part } = {
 		name = "Lantern 1.5x",
 		short = "Lantern 1.5x",
 		codes = { "RAIL" },
+		points = { EyeRear = Vector3.new(0, 0.1265, 0.2171), EyeFront = Vector3.new(0, 0.1265, -0.1239) },
+		made = true,
 	},
 	{
 		id = "optic_turnkey",
@@ -612,6 +639,11 @@ local list: { Types.Part } = {
 		name = "Bastion 2.8x",
 		short = "Bastion 2.8x",
 		codes = { "DOVE" },
+		points = {
+			EyeRear = Vector3.new(0.0857, 0.3528, 0.4491),
+			EyeFront = Vector3.new(0.0857, 0.3528, -0.245),
+		},
+		made = true,
 	},
 	{
 		id = "optic_tulip",
@@ -634,8 +666,8 @@ local list: { Types.Part } = {
 		id = "optic_hyperion",
 		kind = "optic",
 		brand = "Kaltberg",
-		name = "Hyperion 3-10x",
-		short = "Hyperion",
+		name = "Highmoor 3-10x",
+		short = "Highmoor",
 		codes = { "DOVE", "RAIL" },
 		class = "rifle",
 	},
@@ -693,6 +725,8 @@ local list: { Types.Part } = {
 		short = "Ember",
 		codes = { "RAIL" },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1571, 0.3213), EyeFront = Vector3.new(0, 0.1571, -0.3427) },
+		made = true,
 	},
 	{
 		id = "optic_nv_clip",
@@ -703,6 +737,8 @@ local list: { Types.Part } = {
 		codes = { "RAIL" },
 		needs = { "@scope" },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1433, 0.3056), EyeFront = Vector3.new(0, 0.1433, -0.4538) },
+		made = true,
 	},
 	{
 		id = "optic_nv_east",
@@ -822,10 +858,10 @@ local list: { Types.Part } = {
 		name = "Vantage open sights",
 		short = "Vantage open",
 		codes = { "VANTAGE" },
-		place = Vector3.new(0, 0.0336, -1.071),
+		place = Vector3.new(0, 0.0328, -1.1424),
 		points = {
-			RearAperture = Vector3.new(0, 0.0321, 0.2713),
-			FrontPost = Vector3.new(0, 0.0493, -1.1353),
+			RearAperture = Vector3.new(0, 0.0528, 0.0571),
+			FrontPost = Vector3.new(0, 0.0621, -1.0353),
 		},
 		made = true,
 	},
@@ -893,6 +929,8 @@ local list: { Types.Part } = {
 		slots = {
 			{ name = "dot", kinds = { "optic" }, codes = { "DOTPLATE" }, at = Vector3.new(0, 0.1606, 0) },
 		},
+		place = Vector3.new(0, 0.0286, 0.1892),
+		made = true,
 	},
 	{
 		id = "mount_57_plate",
@@ -1329,15 +1367,15 @@ local list: { Types.Part } = {
 		id = "mount_vm91_arch",
 		kind = "mount",
 		brand = "Strake",
-		name = "Ploughman bent-bolt receiver rail",
-		short = "Bent-bolt",
+		name = "Ploughman three-slot receiver mount",
+		short = "Three-slot",
 		codes = { "vm91" },
 		slots = {
 			{
 				name = "optic",
 				kinds = { "optic", "mount" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.0486, 0.2356),
+				at = Vector3.new(0, 0.0486, 0.0557),
 			},
 			{
 				name = "magnifier",

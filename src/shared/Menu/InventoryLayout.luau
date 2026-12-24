@@ -43,6 +43,8 @@ export type Tile = {
 	size: number, -- of the letters
 	note: string, -- count, rounds or condition
 	found: boolean,
+	hidden: boolean, -- not examined yet
+	key: string?, -- 4 to 9 when it's on a quick key
 }
 
 export type Text = {
@@ -72,6 +74,8 @@ export type Input = {
 	person: Item,
 	others: { Item }, -- what is being searched
 	scroll: { [Column]: number },
+	hidden: ((item: Item) -> boolean)?, -- not examined yet: shows as "?"
+	keyOf: ((id: string) -> string?)?, -- the quick key it's on
 }
 
 local InventoryLayout = {}
@@ -218,6 +222,7 @@ function InventoryLayout.solve(input: Input): Layout
 	)
 		local def = Items.get(item.id)
 		if def then
+			local hidden = input.hidden ~= nil and input.hidden(item)
 			table.insert(layout.tiles, {
 				column = column,
 				root = root.uid,
@@ -228,9 +233,11 @@ function InventoryLayout.solve(input: Input): Layout
 				w = w,
 				h = h,
 				turned = turned,
-				name = def.short,
+				hidden = hidden,
+				key = if input.keyOf and not hidden then input.keyOf(item.id) else nil,
+				name = if hidden then "?" else def.short,
 				size = math.max(8, math.floor((if w < cell * 1.5 then 10 else 12) * scale)),
-				note = InventoryLayout.note(item),
+				note = if hidden then "" else InventoryLayout.note(item),
 				found = item.found == true,
 			})
 		end
