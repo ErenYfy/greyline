@@ -207,6 +207,7 @@ return {
 		local world, player, person = start()
 		local victim = world.join(2, Vector3.new(0, 3, -2.6))
 		world.pass(0.3)
+		world.load("InventoryServer").person(victim).parts.armor = nil
 		arm(person, "melee_k4")
 		local down = Vector3.new(0, -0.45, -1).Unit
 		world.ask(player, "MeleeSwing", true)
@@ -281,6 +282,7 @@ return {
 		local victim = world.join(2, Vector3.new(0, 3, -2.6))
 		local away = world.join(3, Vector3.new(0, 3, -300))
 		world.pass(0.3)
+		world.load("InventoryServer").person(victim).parts.armor = nil
 		arm(person, "melee_k4")
 		world.ask(player, "MeleeSwing", false)
 		world.pass(0.25)

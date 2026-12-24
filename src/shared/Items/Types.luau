@@ -19,6 +19,7 @@ export type Def = {
 	gun: string?, -- id in Guns
 	grenade: string?, -- id in Grenades
 	melee: string?, -- id in Melee
+	part: string?, -- goes on a gun: id in Gunsmith
 	magazine: { caliber: string, size: number, fits: { string } }?,
 	ammo: Ammo?,
 	armor: Armor?,

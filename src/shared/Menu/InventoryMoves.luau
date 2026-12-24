@@ -1,6 +1,7 @@
 --!strict
 -- Turns what the player does with the mouse into one request to the server,
 -- and says beforehand whether it will work.
+local Gunsmith = require("../Gunsmith")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("./InventoryLayout")
 local Items = require("../Items")
@@ -14,6 +15,32 @@ local InventoryMoves = {}
 
 local function never(): string
 	return "preview"
+end
+
+-- Puts a part on a gun: on the first free place it goes, else on one that
+-- holds something else.
+function InventoryMoves.fit(from: string, item: Item, to: string, gun: Item): Ask
+	local problem: Inventory.Problem = "slot"
+	local best: Gunsmith.Spot? = nil
+	for _, spot in Gunsmith.spots(gun) do
+		if spot.closed or (best and (best.item == nil or spot.item)) then
+			continue
+		end
+		local why = Gunsmith.check(gun, spot.holder.uid, spot.slot.name, item)
+		if why == nil then
+			best = spot
+		elseif why ~= "slot" then
+			problem = why
+		end
+	end
+	if best == nil then
+		return { name = "fit", args = {}, problem = problem }
+	end
+	return {
+		name = "fit",
+		args = { from, item.uid, to, best.holder.uid, best.slot.name },
+		problem = nil,
+	}
 end
 
 -- Drops `item` (from `from`) where the mouse is. `over` is the tile under it.
@@ -46,6 +73,8 @@ function InventoryMoves.drop(
 				zone = nil :: any,
 				target = { holder = onto.uid, slot = "magazine" :: Types.Slot } :: Inventory.Target,
 			}
+		elseif ontoDef and ontoDef.gun and def.part and Gunsmith.moddable(onto.id) then
+			return InventoryMoves.fit(from, item, over.root, onto)
 		elseif onto.id == item.id and def.stack > 1 then
 			return {
 				name = "merge",
@@ -153,6 +182,18 @@ function InventoryMoves.choices(roots: { [string]: Item }, mine: string, from: s
 	local fitted = def.gun and item.parts and item.parts.magazine
 	if fitted and from == mine then
 		add("Take magazine out", "pick", { from, fitted.uid })
+	end
+	if from == mine and Gunsmith.moddable(item.id) then
+		for _, spot in Gunsmith.spots(item) do
+			local part = spot.part
+			-- What needs a bench comes off on the gun building screen.
+			if spot.item and part and part.kind ~= "magazine" and not Gunsmith.bench(part.kind) then
+				if Gunsmith.check(item, spot.holder.uid, spot.slot.name) == nil then
+					local args = { from, nil :: any, from, spot.holder.uid, spot.slot.name }
+					add(`Take off {part.name}`, "fit", args)
+				end
+			end
+		end
 	end
 	if Inventory.count(item) > 1 then
 		local place = Inventory.find(root, item.uid)

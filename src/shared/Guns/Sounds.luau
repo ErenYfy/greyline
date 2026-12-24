@@ -182,6 +182,7 @@ local HANDLING: { [string]: { Handling } } = {
 	double = { "open", "close", "round", "magOut", "dry", "selector" },
 }
 
+local SILENCED = 0.6
 local RIFLE, PISTOL, SMALL, QUIET = 3500, 2200, 2600, 260
 
 -- { handling, volume, how far it carries }
@@ -239,6 +240,17 @@ end
 
 function GunSounds.get(set: string): Set
 	return GunSounds.list[set] or error(`no gun sounds called {set}`)
+end
+
+-- What a shot sounds like, its volume and how far it carries. With a silencer
+-- (`loud` well under 1) the recording of a silenced gun takes over.
+function GunSounds.fired(set: string, loud: number): (Set, number, number)
+	local sounds = GunSounds.get(set)
+	if loud >= SILENCED or sounds.carries == QUIET then
+		return sounds, sounds.volume * loud, sounds.carries * loud
+	end
+	local quiet = GunSounds.get(if sounds.carries <= SMALL then "quiet_pistol" else "quiet_rifle")
+	return quiet, quiet.volume, quiet.carries
 end
 
 -- One part of the reload of this set, or nothing if it has no such part.

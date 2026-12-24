@@ -1,0 +1,528 @@
+"""Writes src/shared/Gunsmith/Data from the attachment list and the models' rig.json files.
+
+    python -I tools/gunsmith_data.py <attachments folder> <items folder>
+
+The list says which part has which connection. The models say where things sit.
+Both live outside this repo, with game_ids.json that gives every part its id in
+the game. What the lists can't say (which part a gun leaves the factory with,
+which slots must be filled) is in the tables below. Numbers such as weight and
+recoil are written by hand in Gunsmith/Numbers and are never touched here.
+"""
+import json, os, re, sys, collections
+
+LIST, ITEMS = sys.argv[1], sys.argv[2]
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/shared/Gunsmith/Data")
+STUDS = 3.57
+data = json.load(open(os.path.join(LIST, "attachments.json")))
+ids = json.load(open(os.path.join(LIST, "game_ids.json")))
+CLEAN, NAMES, CODES = ids["ids"], ids["names"], ids["codes"]
+missing = [p["id"] for p in data["parts"] if p["id"] not in CLEAN]
+assert not missing, f"no game id for {missing}"
+
+
+def code(c):
+    return CLEAN.get(c) or CODES.get(c, c)
+
+
+def rig(folder):
+    path = os.path.join(ITEMS, folder, "rig.json")
+    return json.load(open(path)) if os.path.exists(path) else None
+
+
+def studs(p):
+    return [-p[1] * STUDS, p[2] * STUDS, -p[0] * STUDS]
+
+
+# What a gun is: decides which sights make sense on it.
+PISTOL = "p9 p9c k45p kp18 r357 hn57 c50 cs9 vm9 dw45p hn9 k9r tn75 vm9a".split()
+MARKSMAN = "sr308 b338 vd54 hn308 vm91 dw308 bg50 hn20 hn300 dw28 ov50 ov762 vd98 b300 vd54k hn76".split()
+GUNBRAND = dict(l.split(":") for l in """ar556:Vostrel Arms;sr308:Thornfield;vk74:Varnhold;vk47:Varnhold;t9:Draxen Werk;k45:Draxen Werk
+p9:Kessmark;p9c:Tesk;m12:Harrowgate;b338:Halberg & Ness;pdw57:Halberg & Ness;vs9:Zarech;vd54:Varnhold;vs12:Varnhold;vp54:Varnhold;k45p:Brannoch
+kp18:Tesk;r357:Corvel;hn57:Halberg & Ness;pp9:Zarech;dg556:Aldritz;dw308:Draxen Werk;hn308:Halberg & Ness;vm91:Varnhold;b20:Corvel;lmg556:Halberg & Ness
+mr556:Orvenne;hn16:Halberg & Ness;dw36:Draxen Werk;tg55:Kessmark;dw7:Draxen Werk;vk74k:Varnhold;cm85:Pellbridge;va9:Zarech;bh9:Brannoch;vp20:Varnhold
+sw20:Shirakawa;c50:Kingsford;cs9:Valdorno;vm9:Sarvetz;dw45p:Draxen Werk;hn76:Halberg & Ness;cs12:Castellan;bg50:Kingsford;kx556:Kessmark;dw556:Draxen Werk
+hn20:Halberg & Ness;hn300:Corvel;dw28:Draxen Werk;hn9:Halberg & Ness;k9r:Kessmark;ov50:Delaure;ov762:Delaure;tn75:Tarnov;vd54k:Zarech;vd98:Varnhold
+vm9a:Varnhold;b300:Halberg & Ness""".replace("\n", ";").split(";"))
+
+# Parts that do another job than their list says.
+KINDS = dict(
+    mount_cant_45="offset", mount_offset_rail="offset", irons_offset="offset", optic_mag_3x="magnifier",
+    optic_mag_6x="magnifier", mount_swing="magbase", optic_nv_clip="clipon", mount_vk_leaf="leaf",
+    irons_fix_front="frontsight", hg_vm91_cut="stock", hg_meridian_ext="rail_ext", recv_meridian_long="rail_ext",
+    ch_m12_shells="extra", ch_thorn_hammer="extra", sling_strap="sling",
+)
+
+# The slots a part brings: code in the list -> slot name, kinds, codes, roll in degrees, mounting points to try.
+SIDE = ["RAIL", "SIDE"]
+UNDER = ["BOTTOM", "RAIL", "SIDE"]
+CHILD = {
+    "TOP": [("top", ["tactical", "clipon", "offset"], SIDE, 0, ["Rail_top", "Mount_optic"])],
+    "BOTTOM": [("bottom", ["foregrip", "bipod", "tactical"], UNDER, 180, ["Mount_bottom", "Rail_bottom", "Mount_rail_bottom"])],
+    "LEFT": [("left", ["tactical"], SIDE, 90, ["Mount_left", "Rail_left"])],
+    "RIGHT": [("right", ["tactical"], SIDE, -90, ["Mount_right", "Rail_right", "Mount_tactical"])],
+    "SIDE": [("side", ["tactical"], SIDE, -90, ["Mount_right", "Rail_right", "Mount_left", "Rail_left"])],
+    "SLOTTED": [
+        ("bottom", ["foregrip", "bipod", "tactical", "rail_seg"], ["SLOTTED"], 180, ["Mount_bottom", "Slots_bottom"]),
+        ("left", ["tactical", "rail_seg"], ["SLOTTED"], 90, ["Mount_left", "Slots_left"]),
+        ("right", ["tactical", "rail_seg"], ["SLOTTED"], -90, ["Mount_right", "Slots_right"]),
+    ],
+    "RAILPIECE": [("rail", ["tactical", "foregrip", "bipod"], UNDER, 0, ["Rail"])],
+    "OPTIC": [("optic", ["optic"], ["RAIL"], 0, ["Mount_optic", "Rail", "Ring"])],
+    "RAILTOP": [
+        ("optic", ["optic", "mount"], ["RAIL"], 0, ["Mount_optic", "Rail", "Ring"]),
+        ("magnifier", ["magnifier", "magbase"], ["RAIL"], 0, []),
+        ("offset", ["offset"], ["RAIL"], 0, []),
+        ("irons", ["irons", "frontsight"], ["RAIL"], 0, []),
+        ("clipon", ["clipon"], ["RAIL"], 0, []),
+    ],
+    "VANTAGERING": [("optic", ["optic"], ["VANTAGERING"], 0, ["Mount_optic", "Ring"])],
+    "RAMPARTBASE": [("optic", ["optic"], ["RAMPARTBASE"], 0, ["Mount_optic", "Rail"])],
+    "PIGGY": [("dot", ["optic"], ["PIGGY"], 0, ["Mount_dot"])],
+    "DOTPLATE": [("dot", ["optic"], ["DOTPLATE"], 0, ["Mount_dot"])],
+    "MAGNIFIER": [("magnifier", ["magnifier"], ["RAIL"], 0, ["Rail", "Mount_optic"])],
+    "GAS": [("gasblock", ["gasblock"], ["$family"], 0, ["Mount_gas"])],
+    "PAD": [("buttpad", ["buttpad"], ["PAD"], 0, ["Mount_pad", "Butt"])],
+    "VKPAD": [("buttpad", ["buttpad"], ["VKPAD"], 0, ["Mount_pad", "Butt"])],
+    "TUBE": [("stock", ["stock"], ["TUBE"], 0, ["Mount_stocktube", "Mount_stock"])],
+    "ARGRIP": [("pistolgrip", ["pistolgrip"], ["ARGRIP"], 0, ["Mount_pistolgrip", "Mount_grip"])],
+    "PRAIL": [("tactical", ["tactical"], ["PRAIL"], 180, ["Rail_bottom", "Mount_bottom"])],
+    "SHELLS": [],
+}
+SEVEN = "hg_sentry_std hg_sentry_long hg_sentry_mlok hg_sentry_tan hg_sentry_tube hg_sentry_unified hg_sentry_poly hg_sentry_round"
+HORNETHG = "hg_hornet_slim hg_hornet_rail hg_hornet_wide hg_hornet_mlok"
+PLAIN = "barrel_sentry_7 barrel_sentry_10 barrel_sentry_14 barrel_sentry_16 barrel_sentry_18 barrel_sentry_fluted"
+# What the "blocks" column says in words. Ids named in that column are read by themselves.
+BLOCKS = {
+    "barrel_sentry_7": SEVEN + " gas_sentry_post", "barrel_heavy_13": "hg_heavy_long hg_heavy_mlok",
+    "gas_sentry_post": "hg_sentry_long hg_sentry_mlok hg_sentry_tan hg_sentry_tube hg_sentry_unified",
+    "dc_vk_rail": "#DOVE", "dc_vk_hinge": "#DOVE mount_vk_leaf", "recv_hornet_rail": "#CLAW",
+    "barrel_hornet_k": HORNETHG, "barrel_hornet_sd": HORNETHG + " hg_hornetk_grip",
+    "barrel_paladin_11": "hg_paladin_wood hg_paladin_quad", "slide_ember_dot": "mount_ember_plate mount_ember_bridge",
+    "slide_ember_window": "mount_ember_plate mount_ember_bridge", "slide_thorn_dot": "mount_thorn_plate irons_glow_thorn",
+    "slide_harrier_dot": "mount_harrier_plate", "comp_linnet": "barrel_linnet_thread supp_9_slim supp_9_obs supp_9_45",
+    "stock_vm91_cut": "mount_vm91_scout bayonet_vm91", "bayonet_broad": "@suppressor", "bayonet_vk": "@suppressor",
+    "bayonet_vm91": "@suppressor brake_vm91", "stock_ember_shell": "mount_ember_bridge",
+    "barrel_m12_14": "tube_m12_9", "barrel_m12_18": "tube_m12_9",
+}
+NEEDS = {k: PLAIN for k in "hg_sentry_long hg_sentry_mlok hg_sentry_tan hg_sentry_tube hg_sentry_unified gas_sentry_low".split()}
+NEEDS |= {"optic_mag_3x": "@dot", "optic_mag_6x": "@dot", "optic_nv_clip": "@scope", "hg_hornetk_grip": "barrel_hornet_k"}
+CLOSES = {
+    "stock_vd54_fold": "pistolgrip", "stock_vs9_mod": "pistolgrip", "stock_vd54_modern": "pistolgrip",
+    "stock_boreal_alu": "pistolgrip", "stock_vk_thumb": "pistolgrip", "stock_ember_shell": "tactical",
+    "recv_sentry_carry": "optic irons magnifier offset frontsight", "mount_ember_bridge": "tactical",
+    "barrel_hornet_sd": "handguard", "barrel_paladin_11": "handguard",
+}
+HIDES = {"optic_4x_tube": "SightRear"}
+
+# --- guns -------------------------------------------------------------------
+# What leaves the factory on a gun, where the list has more than one candidate or a part sits on a part.
+FACTORY = {
+    "ar556": "irons=irons_sentry_flip muzzle=fh_cage", "sr308": "irons=irons_sentry_flip barrel/muzzle=fh_cage stock=stock_ar_fixed",
+    "vk74": "handguard=hg_vk_poly stock=stock_vk_poly", "vk47": "handguard=hg_vk_wood stock=stock_vk_wood",
+    "vs12": "stock=stock_vk_poly", "dg556": "barrel/muzzle=fh_falke", "lmg556": "barrel/muzzle=fh_cage",
+    "hn16": "stock=stock_meridian_std barrel/muzzle=fh_cage", "hn20": "stock=stock_stratus_prec barrel/muzzle=fh_stratus",
+    "dw36": "barrel/muzzle=fh_granit", "tg55": "barrel/muzzle=fh_alder", "vk74k": "muzzle=fh_thistle", "cm85": "barrel/muzzle=fh_cage",
+    "kx556": "barrel/muzzle=fh_cage", "dw556": "barrel/muzzle=fh_lancer stock=stock_ar_lancer_curve", "dw28": "stock=stock_marshal",
+    "hn76": "barrel/muzzle=fh_paladin_short", "vp54": "barrel/muzzle=fh_vp54", "bg50": "barrel/muzzle=brake_50_colossus",
+    "m12": "barrel/muzzle=", "b20": "barrel/muzzle=", "hn308": "barrel/muzzle=", "hn300": "muzzle=",
+}
+# Kinds that must be there for the gun to fire, when the gun has a slot for them.
+MUST = {"barrel", "gasblock", "gastube", "handguard", "pistolgrip"}
+WHOLE_STOCK = "vm91 hn308 b20 b338 b300 hn300 ov50 ov762 vd98 vd54 vs9 m12".split()
+# Pistols and others whose own barrel has no thread: nothing screws on until the barrel is changed.
+PLAIN_BARREL = "k45p p9 p9c hn57 cs9 hn9 k9r tn75 vm9".split()
+# Where a part's own origin goes, when it isn't the gun's Mount point (millimetres, forward/left/up).
+PLACE = {
+    ("ar556", "stock"): (-140, 0, 0), ("ar556", "pistolgrip"): (-21, 0, -47), ("ar556", "barrel"): (118.2, 0, 0),
+    ("ar556", "charging"): (0, 0, 0), ("ar556", "receiver"): (118.2, 0, 0), ("ar556", "gasblock"): (323.2, 0, 0),
+}
+POINTS = {
+    "optic": ["Mount_optic", "Mount_mount"], "muzzle": ["Mount_muzzle", "Muzzle"], "barrel": ["Mount_barrel", "Mount_handguard"],
+    "handguard": ["Mount_handguard", "Handguard"], "stock": ["Mount_stock"], "pistolgrip": ["Mount_pistolgrip", "PistolGrip"],
+    "gastube": ["Mount_gastube", "Handguard"], "dustcover": ["Mount_dustcover"], "magazine": ["MagWell"],
+    "bottom": ["Mount_rail_bottom", "Mount_grip"], "side": ["Mount_tactical", "Mount_rail_right"], "tactical": ["Mount_tactical", "Mount_grip"],
+    "foregrip": ["Mount_foregrip", "Mount_rail_bottom", "Mount_tactical", "Handguard"], "bipod": ["Mount_bipod", "Mount_grip", "Mount_handguard", "Handguard"],
+    "irons": ["RearAperture"], "frontsight": ["FrontPost"], "gasblock": ["Mount_gas", "Mount_handguard"], "bayonet": ["Mount_muzzle", "Muzzle"],
+    "slide": ["Port", "Mount_optic"], "receiver": ["Port"], "rail_ext": ["Mount_tactical", "Mount_grip", "Handguard"], "tube": ["Mount_grip", "Handguard"],
+}
+MESHES = {
+    "barrel": ["Barrel"], "charging": ["ChargingHandle"], "irons": ["SightRear", "SightFront"], "receiver": ["Receiver"], "slide": ["Slide"],
+    "magazine": ["Magazine"], "muzzle": ["Muzzle"], "stock": ["Stock_Poly", "Stock"], "pistolgrip": ["Grip_Poly", "Grip_Rubber"], "bipod": ["Bipod"],
+}
+GROUPS = {"muzzleDevice": "muzzle", "tactical": "foregrip", "rail_bottom": "foregrip", "optic": "optic"}
+ART = {  # which of the gun's own meshes are which part
+    "ar556": {"barrel": ["Barrel"], "irons_sentry_flip": ["SightRear"], "gas_sentry_post": ["SightFront"]},
+}
+
+THREAD = re.compile(r"^(T\d.*|TPALADIN|TVP54|TVD54|TWREN|TBOREAL|LUG9|QD.*|CHOKE|LANTERNT|SDCAN)$")
+raw = {CLEAN[p["id"]]: p for p in data["parts"]}
+parts, guns = {}, {}
+
+
+def clean_name(p, pid):
+    name = NAMES.get(p["id"], p["name"])
+    first = p["guns"][0].split("_") if p["guns"] else ["", ""]
+    nick = "K-9R Harrier" if first[0] == "k9r" else first[1].capitalize()
+    if p["slot"] == "barrel":
+        name = name if nick.lower() in name.lower() or re.match(r"[A-Z]", name) else f"{nick} {name}"
+        name = name if "barrel" in name or "thread" not in name and "in" not in name else name + " barrel"
+        name = name if "barrel" in name else name + " barrel"
+    if p["slot"] == "magazine":
+        name = ("AR " if "STANAG" in p["fits"] else nick + " ") + name
+    if p["only_one_gun"] and nick and re.match(r"[a-z0-9]", name) and nick.lower() not in name.lower():
+        name = f"{nick} {name}"
+    return name[0].upper() + name[1:]
+
+
+ABBREVIATE = [("round ", "rd "), ("magazine", "mag"), ("suppressor", "can"), ("handguard", "guard"), ("vertical ", "vert "), ("flash hider", "hider"),
+              ("barrel", ""), (" stock", ""), (" grip", ""), ("-round", "rd"), ("polymer ", "poly "), ("bakelite ", "plum "), ("see-through ", "clear ")]
+
+
+def short(name):
+    for a, b in ABBREVIATE:
+        if len(name) > 12:
+            name = " ".join(name.replace(a, b).split())
+    while len(name) > 12 and " " in name:
+        name = name.rsplit(" ", 1)[0]
+    return name[:12].strip()
+
+
+def shorts(named):
+    """A label of at most 12 letters for every part, no two the same where the words allow it."""
+    taken = {}
+    for pid, name in named.items():
+        words = name.split()
+        tries = [short(name)] + [short(" ".join(words[i:])) for i in range(1, len(words))]
+        tries += [f"{words[0][:5]} {' '.join(words[i:])}"[:12].strip() for i in range(1, len(words))]
+        best = next((t for t in tries if len(t) > 3 and t.lower() not in taken), tries[0])
+        best = best[0].upper() + best[1:]
+        taken[best.lower()] = pid
+        named[pid] = best
+    return named
+
+
+def point(r, names):
+    for n in names:
+        if r and n in r["points"]:
+            return [c * 1000 for c in r["points"][n]]
+    return None
+
+
+for pid, p in raw.items():
+    r = rig(p["id"])
+    kind = KINDS.get(pid, p["slot"])
+    codes = [code(c) for c in p["fits"]]
+    if pid == "adapter_wide_556":
+        codes = ["T556"]  # puts the wide thread on a 5.56 barrel, never a narrow device on a wide bore
+    if kind == "optic" and "EMBER" in codes:
+        codes.remove("EMBER")  # needs a plate or a cut slide
+    if pid == "mount_micro_tower":
+        codes = ["RAIL"]
+    adds = ["T308"] if pid == "adapter_wide_556" else [code(c) for c in p["adds"]]
+    if kind == "mount" and "OPTIC" in adds and "RAIL" not in codes:
+        adds[adds.index("OPTIC")] = "RAILTOP"  # a rail over the whole receiver
+    if kind == "stock" and "TUBE" in codes and "PAD" not in adds:
+        adds.append("PAD")
+    slots = {}
+    for a in adds:
+        made = CHILD.get(a)
+        if made is None:
+            assert THREAD.match(a), f"{pid}: no slot is made for {a}"
+            made = [("muzzle", ["muzzle"], [a, "$family", pid], 0, ["Mount_muzzle"])]
+        for name, kinds, want, roll, where in made:
+            if name in slots:
+                slots[name]["codes"] = sorted(set(slots[name]["codes"]) | set(want))
+                slots[name]["kinds"] += [k for k in kinds if k not in slots[name]["kinds"]]
+                continue
+            slots[name] = {"kinds": list(kinds), "codes": list(want), "roll": roll, "at": point(r, where), "must": name in MUST and pid != "barrel_heavy_20"}
+    if kind == "stock" and "TUBE" in codes:
+        slots["buttpad"]["codes"].append("TUBE")
+    if pid == "mount_micro_tower":
+        slots["optic"] = {"kinds": ["optic"], "codes": ["optic_dot_micro"], "roll": 0, "at": None, "must": False}
+    if pid in ("mount_cant_45", "mount_offset_rail"):
+        for s in slots.values():
+            s["kinds"] = [k for k in s["kinds"] if k in ("optic", "tactical")]
+            s["roll"] = -48 if "rail" in slots else -45
+    parts[pid] = {
+        "kind": kind, "brand": p["brand"], "name": clean_name(p, pid), "codes": codes, "slots": slots, "rig": r, "src": p,
+        "made": r is not None, "hide": HIDES.get(pid, "").split() + (["DeltaRing"] if "free-float" in (r or {}).get("note", "").lower() and kind == "handguard" else []),
+        "closes": CLOSES.get(pid, "").split(), "needs": NEEDS.get(pid, "").split(),
+    }
+    words = set(re.findall(r"[a-z0-9]+(?:_[a-z0-9]+)+", re.sub(r"needs [a-z_0-9]+", "", re.sub(r"except [a-z_0-9]+", "", p["blocks"]))))
+    parts[pid]["blocks"] = sorted(({CLEAN[w] for w in words if w in CLEAN} | set(BLOCKS.get(pid, "").split())))
+    for w in re.findall(r"hides (\w+)", p["blocks"]):
+        parts[pid]["hide"].append(w)
+
+# A part named in another part's fits gives it a place there.
+for pid, p in parts.items():
+    for c in p["codes"]:
+        host = parts.get(c)
+        if host and p["kind"] in ("cheek", "switch", "optic", "mount"):
+            slot = host["slots"].setdefault(p["kind"], {"kinds": [p["kind"]], "codes": [], "roll": 0, "at": None, "must": False})
+            if c not in slot["codes"]:
+                slot["codes"].append(c)
+
+for text in list(BLOCKS) + list(NEEDS) + list(CLOSES) + list(KINDS) + " ".join(list(BLOCKS.values()) + list(NEEDS.values())).split():
+    if text[0] not in "@#" and text not in parts:
+        print("unknown part in a table:", text)
+
+GENERIC = {"RAIL", "TUBE", "ARGRIP", "STANAG", "ARCH", "ARUP", "ARGAS", "PRAIL", "SLIDECUT", "DOVE", "CLAW", "STUD"}
+CALIBERS = {"5.56": "556", "7.62x51": "762x51", "5.45": "545", "7.62x39": "762x39", "9x19": "9x19", ".45": "45", "12 ga": "12", ".338": "338", "5.7x28": "57",
+            "9x39": "9x39", "7.62x54R": "762x54", ".357": "357", "9x21": "9x21", "4.6x30": "46", ".50 AE": "50ae", ".50 BMG": "50", "9x18": "9x18", ".300 WM": "300wm"}
+# Barrels and magazines that make another caliber of the gun.
+OTHER_CALIBER = {"barrel_vigil_300": "300", "mag_kx_300": "300", "barrel_crest_338": "338", "mag_ridge_5": "338", "mag_ridge_10": "338",
+                 "barrel_monarch_44": "44", "mag_monarch_8": "44"}
+RAILED = "ar556 sr308 k45 dw556 hn16 hn20 kx556 dw28 sw20 cm85 bh9 dw7 hn300 b300 hn76 cs12 pp9 vp20 dg556 tg55".split()
+STUDDED = "b338 hn308 vm91 m12 bg50 ov762".split()
+
+for g in data["guns"]:
+    short_id, r = g["id"].split("_")[0], rig(g["id"] + "_v2")
+    codes = [code(c) for c in g["accepts"]] + [short_id] + (["STUD"] if short_id in STUDDED else [])
+    family = [c for c in codes if c not in GENERIC and not THREAD.match(c)]
+    klass = "pistol" if short_id in PISTOL else "marksman" if short_id in MARKSMAN else "rifle"
+    by_kind = collections.defaultdict(list)
+    for pid, p in parts.items():
+        if set(p["codes"]) & set(codes):
+            by_kind[p["kind"]].append(pid)
+    given = dict(x.split("=") for x in FACTORY.get(short_id, "").split())
+    factory = {}
+    for kind, there in by_kind.items():
+        on = [i for i in there if parts[i]["src"]["art"] == "on the gun already"]
+        if "optic" not in given and kind == "mount" and on:
+            factory["optic"] = on[0]
+        elif kind not in given and on and kind not in ("mount", "muzzle", "buttpad", "irons"):
+            factory[kind] = on[0]
+        elif kind in ("muzzle", "irons") and len(on) == 1 and on[0] != "fh_cage":
+            factory[kind] = on[0]
+    if short_id in ("dw28", "sw20"):
+        factory["muzzle"] = "fh_cage"
+    for path, pid in given.items():
+        if pid:
+            factory[path] = pid
+        elif path in factory:
+            del factory[path]
+        if "/" in path and "muzzle" in factory:
+            del factory["muzzle"]
+    for path, pid in factory.items():
+        assert pid in parts, f"{g['id']}: factory part {pid}"
+    # A stock can bring the grip, and so on: then that is where the factory part sits.
+    for name in ("muzzle", "pistolgrip"):
+        host = next((q for q, i in factory.items() if "/" not in q and q != name and name in parts[i]["slots"]), None)
+        if host and name in factory:
+            factory[f"{host}/{name}"] = factory.pop(name)
+    slots = {}
+
+    def slot(name, kinds, want=None, roll=0):
+        at = PLACE.get((short_id, name)) or point(r, POINTS.get(name, []))
+        mark = point(r, POINTS.get(name, [])) or at
+        if name == "charging":
+            pivot = r["pivots"].get("ChargingHandle")
+            mark = [c * 1000 for c in pivot] if pivot else point(r, ["Port", "Trigger"])
+            at = at or [0, 0, 0]
+        own = [parts[i]["rig"] for i in parts if set(parts[i]["codes"]) & set(want or codes) and parts[i]["kind"] in kinds and parts[i]["rig"]]
+        placed = [(o.get("mount_on_gun") or o.get("gunOrigin")) for o in own if o.get("gun") in (None, g["id"])]
+        placed = [[c * 1000 for c in q] for q in placed if q]
+        if at is None and placed:
+            at = placed[0]
+        at = at or mark or point(r, ["Trigger"])
+        if name == "irons":
+            at = [at[0], at[1], (point(r, ["Mount_optic"]) or at)[2]]
+        if name == "frontsight":
+            at = [at[0], at[1], (point(r, ["Mount_optic"]) or at)[2]]
+        if name in ("magnifier", "offset", "clipon"):
+            optic = point(r, ["Mount_optic"])
+            at = [optic[0] + {"magnifier": -52, "offset": 62, "clipon": 95}[name], optic[1], optic[2]]
+            mark = at
+        if name == "sling":
+            mark = point(r, ["Mount_stock"]) or at
+        must = name in MUST and name in factory or name == "stock" and short_id in WHOLE_STOCK
+        slots[name] = {"kinds": kinds, "codes": want or codes, "roll": roll, "at": at, "mark": mark or at, "must": must}
+
+    for kind in "receiver barrel gasblock gastube dustcover handguard rail_ext tube foregrip bipod muzzle bayonet slide pistolgrip stock charging extra irons frontsight leaf sling".split():
+        there = by_kind.get(kind, []) + (["fh_cage"] if factory.get(kind) else []) + (["sling_strap"] if kind == "sling" and klass != "pistol" else [])
+        if not there:
+            continue
+        want = list(codes)
+        if kind == "muzzle":
+            if "barrel" in factory and "muzzle" in parts[factory["barrel"]]["slots"]:
+                continue  # comes with the barrel
+            if short_id in PLAIN_BARREL:
+                want = family
+                if not [i for i in by_kind["muzzle"] if set(parts[i]["codes"]) & set(want)]:
+                    continue
+        if kind == "handguard" and short_id == "t9":
+            want.append("barrel_hornet_k")
+        if kind == "sling":
+            want.append("sling_strap")
+        if kind == "bipod" and "handguard" in factory and any(k in parts[factory["handguard"]]["slots"] for k in ("bottom",)):
+            want = [c for c in family if c != "STUD"]
+            if not [i for i in by_kind["bipod"] if set(parts[i]["codes"]) & set(want)]:
+                continue
+        slot(kind, [kind], want)
+    if by_kind.get("optic") or by_kind.get("mount"):
+        want = [c for c in codes if not (c == "RAIL" and "optic" in factory)]
+        if short_id == "pdw57":
+            want = codes
+        slot("optic", ["optic", "mount"], want)
+        if "RAIL" in want and klass != "pistol":
+            slot("magnifier", ["magnifier", "magbase"], ["RAIL"])
+            slot("offset", ["offset"], ["RAIL"])
+            if not (factory.get("handguard") and "top" in parts[factory["handguard"]]["slots"]):
+                slot("clipon", ["clipon"], ["RAIL"])
+    guard = parts[factory["handguard"]]["slots"] if "handguard" in factory else parts[factory["rail_ext"]]["slots"] if short_id == "k45" else {}
+    if short_id in RAILED and "bottom" not in guard:
+        if "foregrip" not in slots:
+            slot("bottom", ["foregrip", "bipod", "tactical"], UNDER, 180)
+        slot("side", ["tactical"], SIDE + codes, -90)
+    elif any(set(parts[i]["codes"]) & (set(family) | {"PRAIL"} & set(codes)) for i in by_kind.get("tactical", [])):
+        slot("tactical", ["tactical"], family + (["PRAIL"] if "PRAIL" in codes else []), 180)
+    if by_kind.get("magazine"):
+        slot("magazine", ["magazine"])
+        seat = [parts[i]["rig"] for i in by_kind["magazine"] if parts[i]["rig"] and parts[i]["rig"].get("gun") == g["id"] and parts[i]["rig"].get("gunMount")]
+        if seat:
+            slots["magazine"]["at"] = [c * 1000 for c in seat[0]["gunMount"]]
+    # The gun's own meshes, by the part they are.
+    meshes = {k: [m for m in v if m in r["tris"]] for k, v in MESHES.items()}
+    grouped = collections.defaultdict(list)
+    for mesh, group in r["groups"].items():
+        grouped[GROUPS.get(group, group)].append(mesh)
+    for k, v in grouped.items():
+        meshes[k] = v
+    art = {}
+    for name, there in meshes.items():
+        path = next((q for q in factory if q == name or q.endswith("/" + name)), None)
+        if name == "magazine":
+            continue
+        if path:
+            art[factory[path]] = there
+        elif name in slots:
+            art[name] = there
+    if any(p.startswith("barrel/") for p in factory):
+        muzzle = art.get(factory.get("barrel/muzzle"), [])
+        art[factory["barrel"]] = [m for m in art[factory["barrel"]] if m not in muzzle] if "barrel" in factory else []
+    art |= ART.get(short_id, {})
+    # Factory parts have no model of their own: their slots sit where the gun has them.
+    points = {"right": ["Mount_tactical"], "bottom": ["Mount_grip", "Mount_rail_bottom", "Handguard"], "muzzle": ["Mount_muzzle", "Muzzle"], "optic": ["Mount_optic"], "tactical": ["Mount_tactical"], "side": ["Mount_tactical"]}
+    for path, pid in factory.items():
+        host = slots.get(path)
+        for name, s in parts[pid]["slots"].items():
+            if s["at"] is None and host:
+                q = point(r, points.get(name, []))
+                if name == "left" and point(r, ["Mount_tactical"]):
+                    q = point(r, ["Mount_tactical"])
+                    q = [q[0], abs(q[1]), q[2]]
+                if name == "right" and q:
+                    q = [q[0], -abs(q[1]), q[2]]
+                if name == "top" and point(r, ["Mount_optic", "Handguard"]):
+                    q = [point(r, ["Handguard", "Mount_optic"])[0], 0, point(r, ["Mount_optic", "Handguard"])[2]]
+                if name == "stock":
+                    q = None
+                if q:
+                    s["at"] = [a - b for a, b in zip(q, host["at"])]
+    owners = collections.defaultdict(list)
+    for name, there in art.items():
+        at = next((q for q, i in factory.items() if i == name), name)
+        for mesh in there:
+            owners[mesh].append(at)
+    for mesh, there in owners.items():
+        # A front sight that is part of the barrel goes with the barrel, and so on.
+        keep = next((k for k in ("barrel", "pistolgrip") if k in there), there[0])
+        for name in list(art):
+            at = next((q for q, i in factory.items() if i == name), name)
+            if len(set(there)) > 1 and at != keep:
+                art[name] = [m for m in art[name] if m != mesh]
+    guns[g["id"]] = {"class": klass, "caliber": CALIBERS[g["calibre"]], "family": family, "slots": slots, "factory": factory, "art": art, "min": r["bboxMin"], "max": r["bboxMax"]}
+    for i in by_kind.get("magazine", []):
+        parts[i].setdefault("guns", []).append(g["id"])
+
+# Sights too big for a pistol, and the ones only a marksman rifle takes.
+LABELS = shorts({pid: p["name"] for pid, p in parts.items()})
+
+BIG = set("""irons_fix_front irons_fix_rear irons_fold_poly irons_offset mount_offset_rail mount_micro_tower optic_8x_long optic_ridge_6x optic_10x_longwatch optic_25x_farwatch optic_20x_ridge optic_20x_marshal optic_lpvo_10
+optic_10x_short optic_6x_steeple optic_6x_ranger optic_lpvo_8 optic_6x_vault optic_4x_tube optic_turnkey optic_3x_prism
+optic_2x_prism optic_steppe optic_hunt_9 optic_thermal optic_nv_clip optic_mag_3x optic_mag_6x optic_hyperion
+mount_riser_q mount_riser_tall mount_cant_45 mount_scope_low mount_unimount_34 mount_swing mount_cantilever
+mount_micro_tower""".split())
+LONG = set("optic_8x_long optic_ridge_6x optic_10x_longwatch optic_25x_farwatch optic_20x_ridge optic_20x_marshal".split())
+# Generic heights for slots whose part has no model yet, so the click point is close.
+GUESS = {"optic": (0, 0, 20), "dot": (0, 0, 45), "magnifier": (-52, 0, 20), "muzzle": (15, 0, 0), "gasblock": (190, 0, 0), "buttpad": (-150, 0, -20), "stock": (-40, 0, 0),
+         "pistolgrip": (-20, 0, -40), "switch": (20, 0, 10), "cheek": (-80, 0, 25), "top": (110, 0, 28), "bottom": (110, 0, -28), "left": (110, 28, 0), "right": (110, -28, 0),
+         "side": (20, -22, 0), "tactical": (20, 0, -12), "rail": (0, 0, 8), "mount": (0, 0, 10)}
+
+
+def num(n):
+    text = f"{n:.4f}".rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def vec(mm):
+    return "Vector3.new(" + ", ".join(num(c) for c in studs([c / 1000 for c in mm])) + ")"
+
+
+def strings(list_):
+    return "{ " + ", ".join(f'"{x}"' for x in list_) + " }" if list_ else "{}"
+
+
+def slot_text(name, s):
+    at = s["at"] or GUESS.get(name, (0, 0, 0))
+    extra = ""
+    if s.get("mark") and s["mark"] != at:
+        extra += f", mark = {vec(s['mark'])}"
+    if s["roll"]:
+        extra += f", roll = {s['roll']}"
+    if s.get("must"):
+        extra += ", must = true"
+    return f'{{ name = "{name}", kinds = {strings(s["kinds"])}, codes = {strings(s["codes"])}, at = {vec(at)}{extra} }}'
+
+
+HEAD = "--!strict\n-- Written by tools/gunsmith_data.py. Don't edit: change the list or the tables in the tool.\n"
+FILES = {"Sights": "optic irons frontsight mount offset magnifier magbase clipon leaf", "Muzzles": "muzzle", "Core": "barrel gasblock gastube dustcover receiver slide charging extra tube bayonet",
+         "Rails": "handguard rail_ext rail_seg", "Holds": "foregrip bipod pistolgrip stock buttpad cheek tactical switch sling", "Magazines": "magazine"}
+os.makedirs(OUT, exist_ok=True)
+for file, kinds in FILES.items():
+    lines = [HEAD + 'local Types = require("../Types")\n\nlocal list: { Types.Part } = {']
+    for pid, p in parts.items():
+        if p["kind"] not in kinds.split():
+            continue
+        r, src = p["rig"] or {}, p["src"]
+        brand = p["brand"]
+        if brand == "gun maker":
+            brand = "Grimwald" if "polymer" in src["name"] or "drum" in src["name"] else GUNBRAND[src["guns"][0].split("_")[0]]
+        f = [f'id = "{pid}"', f'kind = "{p["kind"]}"', f'brand = "{brand}"', f'name = "{p["name"]}"', f'short = "{LABELS[pid]}"', f'codes = {strings(p["codes"])}']
+        if p["slots"]:
+            f.append("slots = { " + ", ".join(slot_text(n, s) for n, s in p["slots"].items()) + " }")
+        for key in ("blocks", "needs", "closes", "hide"):
+            if p[key]:
+                f.append(f"{key} = {strings(dict.fromkeys(p[key]))}")
+        if pid in LONG:
+            f.append('class = "marksman"')
+        elif pid in BIG:
+            f.append('class = "rifle"')
+        place = r.get("mount_on_gun") or r.get("gunOrigin")
+        if place and p["kind"] != "gasblock" and p["kind"] not in ("optic",):
+            f.append(f"place = {vec([c * 1000 for c in place])}")
+        eye = {k: r["points"][k] for k in ("EyeRear", "EyeFront", "Muzzle", "RearAperture", "FrontPost", "PistolGrip") if r and k in r["points"]}
+        if eye:
+            f.append("points = { " + ", ".join(f"{k} = {vec([c * 1000 for c in v])}" for k, v in eye.items()) + " }")
+        if p["made"]:
+            f.append("made = true")
+        if p["kind"] == "magazine":
+            f.append(f"guns = {strings(p.get('guns', []))}")
+            f.append(f'caliber = "{OTHER_CALIBER.get(pid) or guns[p["guns"][0]]["caliber"]}"')
+            f.append(f"rounds = {re.search(r'([0-9]+)-round', p['name'])[1]}")
+        elif pid in OTHER_CALIBER:
+            f.append(f'caliber = "{OTHER_CALIBER[pid]}"')
+        lines.append("\t{ " + ", ".join(f) + " },")
+    lines.append("}\n\nreturn list\n")
+    open(os.path.join(OUT, file + ".luau"), "w").write("\n".join(lines))
+lines = [HEAD + 'local Types = require("../Types")\n\nlocal guns: { [string]: Types.GunSlots } = {']
+for gid, g in guns.items():
+    lines.append(f'\t{gid} = {{\n\t\tclass = "{g["class"]}",\n\t\tcaliber = "{g["caliber"]}",\n\t\tfamily = {strings(g["family"])},\n\t\tslots = {{')
+    lines += [f"\t\t\t{slot_text(n, s)}," for n, s in g["slots"].items()]
+    lines.append("\t\t},\n\t\tfactory = { " + ", ".join(f'["{k}"] = "{v}"' for k, v in sorted(g["factory"].items())) + " },")
+    lines.append("\t\tart = { " + ", ".join(f"{k} = {strings(v)}" for k, v in sorted(g["art"].items()) if v) + " },\n\t},")
+lines.append("}\n\nreturn guns\n")
+open(os.path.join(OUT, "Guns.luau"), "w").write("\n".join(lines))
+# For checking: what the list says fits each gun, in game ids.
+json.dump({g["id"]: sorted(CLEAN[i] for i in g["parts"]) for g in data["guns"]}, open("/tmp/gunsmith_expected.json", "w"))
+print(len(parts), "parts,", sum(p["made"] for p in parts.values()), "with a model,", len(guns), "guns")

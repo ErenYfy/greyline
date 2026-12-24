@@ -35,10 +35,10 @@ local function play(takes: { string }, volume: number, parent: Instance, range: 
 	Debris:AddItem(sound, 6)
 end
 
--- The player's own gun.
-function GunSounds.shot(set: string)
-	local sounds = Sounds.get(set)
-	play(sounds.shot, sounds.volume, SoundService)
+-- The player's own gun. `loud` is 1, or less with a silencer.
+function GunSounds.shot(set: string, loud: number)
+	local sounds, volume = Sounds.fired(set, loud)
+	play(sounds.shot, volume, SoundService)
 end
 
 function GunSounds.handling(set: string, name: Sounds.Handling)
@@ -46,11 +46,11 @@ function GunSounds.handling(set: string, name: Sounds.Handling)
 end
 
 -- Someone else's gun, arriving as late as real sound would.
-function GunSounds.shotAt(set: string, position: Vector3)
-	local sounds = Sounds.get(set)
+function GunSounds.shotAt(set: string, position: Vector3, loud: number)
+	local sounds, volume, carries = Sounds.fired(set, loud)
 	local camera = workspace.CurrentCamera
 	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 0
-	if distance > sounds.carries then
+	if distance > carries then
 		return
 	end
 	task.delay(distance / SPEED_OF_SOUND, function()
@@ -59,9 +59,9 @@ function GunSounds.shotAt(set: string, position: Vector3)
 		spot.Parent = workspace.Terrain
 		-- A silenced gun has no far recording: nobody is meant to hear it there.
 		if distance < FAR or #sounds.far == 0 then
-			play(sounds.shot, sounds.volume, spot, math.min(1200, sounds.carries))
+			play(sounds.shot, volume, spot, math.min(1200, carries))
 		else
-			play(sounds.far, sounds.volume, spot, sounds.carries)
+			play(sounds.far, volume, spot, carries)
 		end
 		Debris:AddItem(spot, 6)
 	end)

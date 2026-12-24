@@ -36,6 +36,14 @@ return {
 		assert(volume("ar556") > volume("mp5") and volume("mp5") > volume("vss"))
 		assert(GunSounds.get("vss").carries < 300)
 	end,
+	["a silencer swaps the shot for a quiet one"] = function()
+		local plain, volume, carries = GunSounds.fired("ar556", 1)
+		local quiet, less, near = GunSounds.fired("ar556", 0.3)
+		assert(plain == GunSounds.get("ar556") and quiet == GunSounds.get("quiet_rifle"))
+		assert(less < volume and near < carries)
+		assert(GunSounds.fired("mp5", 0.3) == GunSounds.get("quiet_pistol"))
+		assert(GunSounds.fired("vss", 1) == GunSounds.get("vss"))
+	end,
 	["steps follow the ground"] = function()
 		assert(WorldSounds.ground("WoodPlanks") == "wood" and WorldSounds.ground("Asphalt") == "concrete")
 		assert(
