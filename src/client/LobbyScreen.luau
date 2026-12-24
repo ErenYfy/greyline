@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
+local GunsmithScreen = require("./GunsmithScreen")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
@@ -25,7 +26,8 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
-local page: "lobby" | "quests" = "lobby"
+type Page = "lobby" | "quests" | "guns"
+local page: Page = "lobby"
 
 local function questsReady(): number
 	local progress, ready = ProgressClient.get(), 0
@@ -64,11 +66,21 @@ function LobbyScreen.start()
 		local at = UserInputService:GetMouseLocation()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
+			if page == "guns" then
+				GunsmithScreen.grab()
+			end
 			return
+		elseif page == "guns" then
+			page = if GunsmithScreen.click(action) then "guns" else "lobby"
 		elseif page == "quests" then
 			page = if QuestScreen.click(action) then "quests" else "lobby"
 		elseif action.name == "quests" then
 			page = "quests"
+		elseif action.name == "guns" then
+			page = if GunsmithScreen.open() then "guns" else "lobby"
+			if page == "lobby" then
+				notice, noticeUntil = "You have no gun to build on", os.clock() + NOTICE
+			end
 		elseif action.name == "stash" then
 			InventoryScreen.open()
 		elseif action.name == "uniform" then
@@ -86,9 +98,17 @@ function LobbyScreen.start()
 		if leaving then
 			page = "lobby"
 		end
+		local guns = if page == "guns" then GunsmithScreen.solve(size.X, size.Y) else nil
+		if guns == nil then
+			GunsmithScreen.close()
+			if page == "guns" then
+				page = "lobby"
+			end
+		end
 		local progress = ProgressClient.get()
-		sheet = if page == "quests"
-			then QuestScreen.solve(size.X, size.Y)
+		sheet = if guns
+			then guns
+			elseif page == "quests" then QuestScreen.solve(size.X, size.Y)
 			else LobbyLayout.solve(view, {
 				width = size.X,
 				height = size.Y,

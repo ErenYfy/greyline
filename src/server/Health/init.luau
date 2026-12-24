@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Armor = require(ReplicatedStorage.Shared.Health.Armor)
 local Blast = require(ReplicatedStorage.Shared.Grenades.Blast)
 local Bodies = require("@self/Bodies")
+local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Characters = require("./Characters")
 local Fall = require(ReplicatedStorage.Shared.Health.Fall)
@@ -69,7 +70,6 @@ local Health = {}
 
 local TICK = 0.5 -- seconds between bleeding, hunger and thirst
 local LOW = 20 -- energy or water below which breath comes back slowly
-local FAR_DAMAGE = 0.5 -- share of the damage a round keeps when all its speed is gone
 local HEARD = 160 -- studs a blow on someone can be heard
 
 local patients: { [Model]: Patient } = {}
@@ -599,7 +599,7 @@ local function onBullet(hit: GunServer.Hit)
 	-- Slower rounds hit softer and go through less.
 	local speed = math.clamp(hit.speed / (hit.gun.muzzleSpeed * ammo.speed), 0, 1)
 	Health.hit(hit.result.Instance, hit.result.Position, hit.direction, {
-		damage = ammo.damage * (FAR_DAMAGE + (1 - FAR_DAMAGE) * speed),
+		damage = Ballistics.damage(ammo.damage, speed),
 		penetration = ammo.penetration * speed,
 		armorDamage = ammo.armorDamage,
 		by = hit.by,

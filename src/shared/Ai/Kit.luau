@@ -4,9 +4,11 @@
 -- themselves, better ones in more dangerous places.
 local Grenades = require("../Grenades")
 local GunLoad = require("../Inventory/GunLoad")
+local Gunsmith = require("../Gunsmith")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
+local LootRoll = require("../Inventory/LootRoll")
 local Rules = require("../Wear/Rules")
 local Worn = require("../Wear/Worn")
 
@@ -43,13 +45,10 @@ local function byPrice(choices: { Items.Def }, price: number, random: () -> numb
 end
 
 local function magazineFor(gun: string): (Items.Def?, Items.Def?)
-	for _, def in Items.list do
-		if def.magazine and table.find(def.magazine.fits, gun) then
-			for _, ammo in Items.list do
-				if ammo.ammo and ammo.ammo.caliber == def.magazine.caliber then
-					return def, ammo
-				end
-			end
+	local def = LootRoll.magazineFor(gun)
+	for _, ammo in Items.list do
+		if def and def.magazine and ammo.ammo and ammo.ammo.caliber == def.magazine.caliber then
+			return def, ammo
 		end
 	end
 	return nil, nil
@@ -85,6 +84,7 @@ function Kit.make(
 	if first then
 		gun.parts = { magazine = first }
 	end
+	Gunsmith.factory(gun, newUid)
 	parts.primary = gun
 
 	for _, worn in WORN do

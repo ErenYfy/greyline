@@ -17,6 +17,7 @@ local GunServer = require("../GunServer")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local Gunner = require(ReplicatedStorage.Shared.Ai.Gunner)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Health = require("../Health")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -116,7 +117,7 @@ function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
 	local person, gunItem = Kit.make(kind, spec.danger, Enemy.random, newUid)
 	local def = assert(Items.get(gunItem.id), "a gun that isn't an item")
-	local gun = assert(def.gun and Guns.get(def.gun), `{def.id} is no gun`)
+	local gun = assert(Gunsmith.gun(gunItem) or def.gun and Guns.get(def.gun), `{def.id} is no gun`)
 	local body = Body.make(spec.kind, spec.at, spec.parent, Enemy.random)
 
 	local anchor = Instance.new("Attachment")
@@ -171,6 +172,7 @@ function Enemy.new(spec: Spec): Enemy
 	Carry.add(body.model)
 	Wear.follow(body.model, person, kind.uniforms[math.floor(Enemy.random() * #kind.uniforms) + 1])
 	body.model:SetAttribute("Low", true)
+	Carry.arm(body.model, gunItem)
 	body.model:SetAttribute("Holding", gunItem.id)
 	return e
 end

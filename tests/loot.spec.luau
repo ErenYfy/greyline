@@ -64,6 +64,7 @@ return {
 	["a found gun has a magazine with ordinary rounds"] = function()
 		local item = LootRoll.make(Items.get("ar556_sentry"), uid, dice(3))
 		assert(item.parts.magazine.id == "mag_ar556_30")
+		assert(item.parts.handguard.found and item.parts.stock, "and the parts it was made with")
 	end,
 	["the same seed gives the same loot"] = function()
 		local function names(): string
