@@ -47,9 +47,9 @@ local function pitch(): number
 end
 
 -- The player's own gun.
-function GunSounds.shot(set: string)
+function GunSounds.shot(set: string, loud: number)
 	local sounds = Sounds[set]
-	play(take(sounds.shot), sounds.volume, pitch(), SoundService)
+	play(take(sounds.shot), sounds.volume * loud, pitch(), SoundService)
 end
 
 export type Handling = "magOut" | "magOutLoaded" | "magIn" | "boltRelease" | "dry" | "selector"
@@ -60,7 +60,7 @@ function GunSounds.handling(set: string, name: Handling)
 end
 
 -- Someone else's gun, arriving as late as real sound would.
-function GunSounds.shotAt(set: string, position: Vector3)
+function GunSounds.shotAt(set: string, position: Vector3, loud: number)
 	local sounds = Sounds[set]
 	local camera = workspace.CurrentCamera
 	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 0
@@ -69,9 +69,9 @@ function GunSounds.shotAt(set: string, position: Vector3)
 		spot.WorldPosition = position
 		spot.Parent = workspace.Terrain
 		if distance < FAR then
-			play(take(sounds.shot), sounds.volume, pitch(), spot, 1200)
+			play(take(sounds.shot), sounds.volume * loud, pitch(), spot, 1200 * loud)
 		else
-			play(take(sounds.far), sounds.volume, pitch(), spot, 3500)
+			play(take(sounds.far), sounds.volume * loud, pitch(), spot, 3500 * loud)
 		end
 		Debris:AddItem(spot, 6)
 	end)

@@ -5,9 +5,11 @@
 --
 -- Each action checks everything first and changes things only when it can finish.
 -- It returns nil when it worked, or the reason it didn't.
+local Gunsmith = require("./Gunsmith")
 local Items = require("./Items")
 local Roots = require("@self/Roots")
 local Types = require("./Items/Types")
+local WearRules = require("./Wear/Rules")
 
 type Item = Types.Item
 type Placed = Types.Placed
@@ -18,9 +20,11 @@ export type Problem =
 	| "slot" -- can't be worn there
 	| "inside" -- a bag can't go inside itself
 	| "armor" -- an armored rig and body armor don't go together
+	| "clash" -- two worn things are in each other's way
 	| "count"
 	| "caliber"
 	| "full"
+	| Gunsmith.Problem -- gun parts
 
 export type Target =
 	{ holder: string, slot: Types.Slot }
@@ -45,7 +49,7 @@ local function space(item: Item): Roots.Space
 		return root
 	end
 	local def = Items.get(item.id)
-	return { slots = {}, grids = def and def.grids or {} }
+	return { slots = def and def.partSlots or {}, grids = def and def.grids or {} }
 end
 
 function Inventory.new(id: string, uid: string): Item
@@ -213,16 +217,60 @@ local function checkGrid(
 	return if #under(inside, x, y, w, h, skip) > 0 then "space" else nil
 end
 
-local function checkSlot(holder: Item, slot: Types.Slot, item: Item, skip: string?): Problem?
+-- The gun that a part's place is on, somewhere inside root.
+local function gunWith(root: Item, holder: string): Item?
+	local found: Item? = nil
+	Inventory.walk(root, function(item)
+		if Gunsmith.moddable(item.id) and Inventory.contains(item, holder) then
+			found = item
+			return true
+		end
+		return false
+	end)
+	return found
+end
+
+-- Ids of everything worn on the body and fitted to it, leaving out one item.
+local function wornIds(worn: { [string]: Item }, skip: string, into: { string })
+	for _, item in worn do
+		if item.uid ~= skip then
+			table.insert(into, item.id)
+			wornIds(item.parts or {}, skip, into)
+		end
+	end
+end
+
+local function clashes(person: Item, item: Item): boolean
+	local worn, new = {}, { item.id }
+	wornIds(person.parts or {}, item.uid, worn)
+	wornIds(item.parts or {}, item.uid, new)
+	for _, id in new do
+		if WearRules.clash(worn, id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- `root` is the whole inventory the holder is in.
+local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item, skip: string?): Problem?
 	local def = Items.get(item.id)
 	if def == nil then
 		return "slot"
 	end
-	if slot == "magazine" then
+	local gun = if def.part then gunWith(root, holder.uid) else nil
+	if gun then
+		local problem = Gunsmith.check(gun, holder.uid, slot, item)
+		if problem then
+			return problem
+		end
+	elseif slot == "magazine" then
 		if def.magazine == nil or table.find(def.magazine.fits, holder.id) == nil then
 			return "slot"
 		end
 	elseif table.find(def.slots, slot) == nil or table.find(space(holder).slots, slot) == nil then
+		return "slot"
+	elseif def.fits and table.find(def.fits, holder.id) == nil then
 		return "slot"
 	end
 	local worn: { [string]: Item } = holder.parts or {}
@@ -237,11 +285,22 @@ local function checkSlot(holder: Item, slot: Types.Slot, item: Item, skip: strin
 			return "armor"
 		end
 	end
-	return nil
+	return if root.id == "@person" and clashes(root, item) then "clash" else nil
 end
 
-local function take(place: Place)
-	if place.slot then
+-- Whether this can come out of where it is. Things on a gun may hold up others.
+local function stuck(root: Item, place: Place): Problem?
+	local def = Items.get(place.item.id)
+	local gun = if place.slot and def and def.part then gunWith(root, place.holder.uid) else nil
+	return if gun then Gunsmith.check(gun, place.holder.uid, place.slot :: string, nil) else nil
+end
+
+local function take(root: Item, place: Place)
+	local def = Items.get(place.item.id)
+	local gun = if place.slot and def and def.part then gunWith(root, place.holder.uid) else nil
+	if gun then
+		Gunsmith.swap(gun, place.holder.uid, place.slot :: string, nil)
+	elseif place.slot then
 		(place.holder.parts :: any)[place.slot] = nil
 	else
 		table.remove((place.holder.grids :: any)[place.grid], place.index)
@@ -256,9 +315,14 @@ function Inventory.put(root: Item, item: Item, target: Target): Problem?
 	end
 	if (target :: any).slot then
 		local slot = (target :: any).slot :: Types.Slot
-		local problem = checkSlot(holder, slot, item, nil)
+		local problem = checkSlot(root, holder, slot, item, nil)
 		if problem then
 			return problem
+		end
+		local gun = gunWith(root, holder.uid)
+		if gun and gun ~= item then
+			local _, why = Gunsmith.swap(gun, holder.uid, slot, item)
+			return why
 		end
 		local parts: { [string]: Item } = holder.parts or {}
 		parts[slot] = item
@@ -303,9 +367,11 @@ function Inventory.move(
 	local split = amount < all
 	-- A split leaves the old stack where it is, so its cells stay taken.
 	local skip = if split then nil else uid
-	local problem: Problem?
-	if (target :: any).slot then
-		problem = checkSlot(holder, (target :: any).slot, item, skip)
+	local problem = stuck(from, place)
+	if problem then
+		return problem
+	elseif (target :: any).slot then
+		problem = checkSlot(to, holder, (target :: any).slot, item, skip)
 	else
 		local at = target :: { grid: number, x: number, y: number, turned: boolean }
 		problem = checkGrid(holder, at.grid, item, at.x, at.y, at.turned, skip)
@@ -320,7 +386,7 @@ function Inventory.move(
 		moving.count = amount
 		item.count = all - amount
 	else
-		take(place)
+		take(from, place)
 	end
 	assert(Inventory.put(to, moving, target) == nil, "a checked move failed")
 	return nil
@@ -354,7 +420,7 @@ function Inventory.merge(from: Item, uid: string, to: Item, ontoUid: string, cou
 	-- A mixed stack only counts as found in the raid when all of it was.
 	onto.item.found = if onto.item.found and place.item.found then true else nil
 	if amount == all then
-		take(place)
+		take(from, place)
 	else
 		place.item.count = all - amount
 	end
@@ -381,15 +447,30 @@ function Inventory.spot(holder: Item, item: Item, skip: string?): Target?
 end
 
 -- Where a person would put something without thinking: worn if that slot is
--- free, then rig, pockets, backpack.
+-- free, on the helmet if it is a part for it, then rig, pockets, backpack.
 function Inventory.quickSpot(person: Item, item: Item): Target?
 	local def = Items.get(item.id)
 	for _, slot in if def then def.slots else {} do
-		if checkSlot(person, slot, item, item.uid) == nil then
+		if checkSlot(person, person, slot, item, item.uid) == nil then
 			return { holder = person.uid, slot = slot } :: Target
 		end
 	end
 	local worn: { [string]: Item } = person.parts or {}
+	local helmet: Item? = worn.helmet
+	if def and def.fits and helmet then
+		local spot: Target? = nil
+		Inventory.walk(helmet, function(host)
+			for _, slot in def.slots do
+				if checkSlot(person, host, slot, item, item.uid) == nil then
+					spot = { holder = host.uid, slot = slot } :: Target
+				end
+			end
+			return spot ~= nil
+		end)
+		if spot then
+			return spot
+		end
+	end
 	for _, holder in { worn.rig or person, person, worn.backpack or person } do
 		if not Inventory.contains(item, holder.uid) then
 			local found = Inventory.spot(holder, item, item.uid)
@@ -443,10 +524,10 @@ end
 -- Takes an item out for good and hands it over (drop, sell, use up).
 function Inventory.remove(root: Item, uid: string): Item?
 	local place = Inventory.find(root, uid)
-	if place == nil then
+	if place == nil or stuck(root, place) then
 		return nil
 	end
-	take(place)
+	take(root, place)
 	return place.item
 end
 
@@ -476,7 +557,7 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 	end
 	mag.item.rounds = rounds
 	if count == have then
-		take(stack)
+		take(root, stack)
 	else
 		stack.item.count = have - count
 	end
@@ -509,6 +590,67 @@ function Inventory.unloadMagazine(
 	local stack = Inventory.new(id, newUid())
 	stack.count = amount
 	return stack, nil
+end
+
+-- Puts a part on a gun and the old one where the new one was, or takes a part
+-- off with no uid. `from` is where parts come from and go to: a stash or a person.
+function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot: string): Problem?
+	local function go(source: Item, target: Item): Problem?
+		local gun = gunWith(target, holder)
+		if gun == nil then
+			return "gone"
+		end
+		local place = if uid then Inventory.find(source, uid) else nil
+		local home: Types.Placed? = nil
+		if uid then
+			local def = place and Items.get(place.item.id)
+			if place == nil or Inventory.contains(place.item, holder) then
+				return "gone"
+			elseif def == nil or def.part == nil then
+				return "slot"
+			end
+			local problem: Problem? = stuck(source, place)
+			if problem == nil then
+				problem = Gunsmith.check(gun, holder, slot, place.item)
+			end
+			if problem then
+				return problem
+			end
+			if place.grid then
+				home = ((place.holder.grids :: { { Placed } })[place.grid])[place.index :: number]
+			end
+			take(source, place)
+		end
+		local old, problem = Gunsmith.swap(gun, holder, slot, place and place.item)
+		if problem then
+			return problem
+		elseif old == nil then
+			return if uid then nil else "gone"
+		end
+		if place and home and place.grid then
+			local back: Target = {
+				holder = place.holder.uid,
+				grid = place.grid,
+				x = home.x,
+				y = home.y,
+				turned = home.turned,
+			}
+			if Inventory.put(source, old, back) == nil then
+				return nil
+			end
+		end
+		local left = if source.id == "@person"
+			then Inventory.stow(source, old)
+			else Inventory.add(source, old)
+		return if left then "space" else nil
+	end
+	-- Tried on a copy first, so nothing is half done.
+	local trial = Inventory.copy(from)
+	local problem = go(trial, if from == to then trial else Inventory.copy(to))
+	if problem then
+		return problem
+	end
+	return go(from, to)
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure
@@ -573,13 +715,18 @@ function Inventory.repair(root: Item): { Item }
 				if known then
 					clean(part)
 				end
-				local checked = Roots[holder.id] ~= nil or slot == "magazine"
-				local fits = not checked or checkSlot(holder, slot :: any, part, part.uid) == nil
+				local def = Items.get(holder.id)
+				-- Guns and what is on them are seen to below.
+				local checked = def == nil or (def.gun == nil and def.part == nil)
+				local fits = not checked or checkSlot(root, holder, slot :: any, part, part.uid) == nil
 				if not known or not fits then
 					parts[slot] = nil
 					table.insert(loose, part)
 				end
 			end
+		end
+		for _, part in Gunsmith.mend(holder) do
+			table.insert(loose, part)
 		end
 		local kept: { { Placed } } = {}
 		for g = 1, #shape.grids do

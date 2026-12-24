@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GunServer = require("./GunServer")
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -28,6 +29,7 @@ local InventoryServer = {}
 
 local REACH = 9 -- studs from the body's middle
 local ROUND_TIME = 0.32 -- seconds to press one round in or out
+local FIT_TIME = 3.5 -- seconds to put a gun part on in a raid
 local SEND_SHOTS = 0.5 -- seconds between updates while shooting
 local HANDS: { Items.Slot } = { "primary", "secondary", "holster" }
 
@@ -254,7 +256,7 @@ local function readTarget(raw: unknown): Inventory.Target?
 end
 
 -- Does a job one round at a time, until it's done, stopped or not possible.
-local function byHand(player: Player, count: number, step: () -> string?)
+local function byHand(player: Player, count: number, step: () -> string?, each: number?)
 	jobs += 1
 	local job = jobs
 	working[player] = job
@@ -262,7 +264,7 @@ local function byHand(player: Player, count: number, step: () -> string?)
 		for _ = 1, count do
 			local character = player.Character
 			local skill = character and character:GetAttribute("SkillHands") :: number?
-			task.wait(ROUND_TIME * (skill or 1))
+			task.wait((each or ROUND_TIME) * (skill or 1))
 			if working[player] ~= job then
 				return
 			end
@@ -329,6 +331,45 @@ local actions: { [string]: Action } = {
 			changed(from, me)
 		end
 		return problem
+	end,
+	-- where parts come from and go to, part or nil to take one off, root, holder, slot
+	fit = function(player, args)
+		local uid, holder, slot = args[2], args[4], args[5]
+		if type(holder) ~= "string" or type(slot) ~= "string" then
+			return "gone"
+		end
+		if uid ~= nil and type(uid) ~= "string" then
+			return "gone"
+		end
+		local function step(): string?
+			local from, to = reach(player, args[1]), reach(player, args[3])
+			if from == nil or to == nil then
+				return "gone"
+			end
+			local problem = Inventory.fit(from.item, uid, to.item, holder, slot)
+			if problem == nil then
+				changed(from, to)
+			end
+			return problem
+		end
+		local me, to = people[player], reach(player, args[3])
+		if me == nil or to == nil then
+			return "gone"
+		elseif me.safe then
+			return step()
+		end
+		-- Some parts take a workbench, on as well as off.
+		local place, from = Inventory.holder(to.item, holder), reach(player, args[1])
+		local old = place and place.parts and place.parts[slot]
+		local new = if uid and from then Inventory.holder(from.item, uid) else nil
+		for _, item in { old or new, new or old } do
+			local part = Gunsmith.part(item.id)
+			if part and Gunsmith.bench(part.kind) then
+				return "bench"
+			end
+		end
+		byHand(player, 1, step, FIT_TIME)
+		return nil
 	end,
 	-- item: from me to the ground
 	drop = function(player, args)

@@ -19,6 +19,7 @@ local function start(): (any, any, any, any)
 	world.pass(0.3)
 	local health, inventory = world.load("Health"), world.load("InventoryServer")
 	assert(health.alive(player.Character) and inventory.person(player), "not in the raid")
+	inventory.person(player).parts.armor = nil -- specs dress them themselves
 	local deaths = {}
 	health.onDeath(function(character, death)
 		table.insert(deaths, { character = character, death = death })

@@ -16,8 +16,12 @@ local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
 local GunSounds = require("./GunSounds")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Holds = require(ReplicatedStorage.Shared.View.Holds)
 local Input = require("./Input")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local InventoryClient = require("./InventoryClient")
+local Items = require(ReplicatedStorage.Shared.Items)
 local Mover = require("./Mover")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
@@ -39,6 +43,8 @@ local TRACER_EVERY = 4
 
 type Held = {
 	gun: Guns.Gun,
+	whole: boolean, -- has every part it needs to fire
+	look: string, -- the parts it was drawn with
 	state: GunState.State,
 	model: GunModel.GunModel,
 	arms: { Part }, -- left upper, left fore, right upper, right fore
@@ -106,14 +112,24 @@ function GunController.drop()
 	end
 end
 
-function GunController.equip(id: string, state: GunState.State)
+-- The item in the hands, with its parts.
+local function heldItem(): Items.Item?
+	local person = InventoryClient.person()
+	local place = if person and heldUid then Inventory.find(person, heldUid) else nil
+	return place and place.item
+end
+
+-- `same` is the gun that was already in the hands, with other parts on it.
+function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	GunController.drop()
-	local gun = Guns.get(id)
+	local item = heldItem()
+	local built = if item then Gunsmith.gun(item) else nil
+	local gun = built or Guns.get(id)
 	if gun == nil then
 		warn(`[Guns] server gave an unknown gun: {id}`)
 		return
 	end
-	local model = GunModel.new(id, gun.rig.pivots.Magazine)
+	local model = GunModel.new(id, gun.rig.pivots.Magazine, item)
 	if model == nil then
 		return
 	end
@@ -127,9 +143,19 @@ function GunController.equip(id: string, state: GunState.State)
 	model.root.Parent = view
 	view.Parent = workspace.CurrentCamera
 	rig = view
-	held = { gun = gun, state = state, model = model, arms = arms, ports = CFrame.new(gun.rig.points.Port) }
-	aim, sprint, wall = 0, 0, 0
-	stowed = 1 -- it comes up from below
+	held = {
+		gun = gun,
+		whole = item == nil or built ~= nil,
+		look = if item then Gunsmith.look(item) else id,
+		state = state,
+		model = model,
+		arms = arms,
+		ports = CFrame.new(gun.rig.points.Port),
+	}
+	if not same then
+		aim, sprint, wall = 0, 0, 0
+		stowed = 1 -- it comes up from below
+	end
 end
 
 -- Takes the gun down out of view while something else is in the hands. It comes
@@ -187,7 +213,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	Effects.bullet(origin, direction, h.gun.muzzleSpeed, ignore, shots % TRACER_EVERY == 0)
 	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
 	Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
-	GunSounds.shot(h.gun.sounds)
+	GunSounds.shot(h.gun.sounds, h.gun.loud or 1)
 
 	local skill = (player.Character :: Instance):GetAttribute("SkillRecoil") :: number?
 	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.crouched(), skill)
@@ -204,7 +230,7 @@ local function tryFire(h: Held, camera: Camera, now: number)
 	if not wants or wall > 0.5 or sprint > 0.35 or stowed > 0.05 then
 		return
 	end
-	local why = GunState.blocked(h.gun, h.state, now)
+	local why = if h.whole then GunState.blocked(h.gun, h.state, now) else "empty"
 	if why == "empty" or why == "safe" then
 		if now - pressedAt < PRESS_BUFFER then
 			pressedAt = -10
@@ -414,12 +440,19 @@ function GunController.start()
 				GunController.equip(id, state)
 			end
 		end)
+	-- Other parts on the gun in the hands: draw it again.
+	InventoryClient.onChanged(function()
+		local h, item = held, heldItem()
+		if h and item and item.id == h.gun.id and Gunsmith.look(item) ~= h.look then
+			GunController.equip(item.id, h.state, true)
+		end
+	end)
 	Net.event("GunFire").OnClientEvent
-		:Connect(function(by: Model, id: string, origin: Vector3, direction: Vector3)
+		:Connect(function(by: Model, id: string, origin: Vector3, direction: Vector3, loud: number?)
 			local gun = Guns.get(id)
 			if gun then
 				Effects.bullet(origin, direction, gun.muzzleSpeed, { by }, true)
-				GunSounds.shotAt(gun.sounds, origin)
+				GunSounds.shotAt(gun.sounds, origin, loud or 1)
 			end
 		end)
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
