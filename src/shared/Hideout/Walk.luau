@@ -189,12 +189,16 @@ function Walk.near(x: number, z: number): string?
 	return if id and math.abs(Place.floor(x, z) - Place.spot(id).y) < 1 then id else nil
 end
 
--- The station a click from above lands in. `from` is the eye, `way` where it looks.
-function Walk.pointed(from: { number }, way: { number }): string?
+-- The station a click from above lands in. `from` is the eye, `way` where it
+-- looks, `levels` what is built: nobody clicks on what they don't know of.
+function Walk.pointed(from: { number }, way: { number }, levels: { [string]: number }): string?
 	if way[2] > -0.05 then
 		return nil
 	end
 	for _, spot in Place.spots do
+		if not Place.known(spot.id, levels) then
+			continue
+		end
 		local far = (spot.y - from[2]) / way[2]
 		if Place.inside(from[1] + way[1] * far, from[3] + way[3] * far) == spot.id then
 			return spot.id

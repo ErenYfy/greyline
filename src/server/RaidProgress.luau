@@ -10,6 +10,7 @@ local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Drifters = require("./Drifters")
 local Hands = require("./Hands")
 local Health = require("./Health")
+local Home = require("./Home")
 local InventoryServer = require("./InventoryServer")
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Map = require(ReplicatedStorage.Shared.Map)
@@ -172,7 +173,7 @@ local function onDeath(character: Model, death: Health.Death)
 	local soldier = death.player and not Drifters.is(death.player)
 	local who = if soldier then "player" elseif type(kind) == "string" then kind else "drifter"
 	local head = death.zone == "head"
-	Progress.addXp(killer, Levels.kill(who, head))
+	Progress.addXp(killer, Levels.kill(who, head) * Home.help(killer, "xp"))
 	local body = character:FindFirstChild("HumanoidRootPart")
 	local area = if body and body:IsA("BasePart") then areaOf(body.Position) else nil
 	local progress, from = Progress.of(killer), middle(killer)
@@ -201,7 +202,7 @@ local function onOut(player: Player, result: RaidFlow.Result)
 		})
 	end
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then
-		Progress.addXp(player, Levels.out(result.time, result.found))
+		Progress.addXp(player, Levels.out(result.time, result.found) * Home.help(player, "xp"))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
 	end
 	Progress.send(player)

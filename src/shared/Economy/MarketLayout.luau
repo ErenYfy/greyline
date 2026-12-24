@@ -18,6 +18,7 @@ export type View = {
 	unix: number,
 	me: number, -- user id
 	level: number,
+	fee: number?, -- what the hideout leaves of the fee
 	stash: Items.Item?,
 	tab: string, -- a shelf, or "sell"
 	rows: { Market.Row }?, -- nil while it loads
@@ -217,7 +218,7 @@ local function offer(sheet: Sheet.Sheet, area: Page.Area, view: View, x: number,
 		})
 		return y + h
 	end
-	local fee = Market.fee(view.price, Market.value(spot.item))
+	local fee = Market.fee(view.price, Market.value(spot.item), view.fee)
 	local full = #view.mine >= Market.places(view.level)
 	local pictureW, inner = px(220), w - pad * 2
 	Page.thing(sheet, area, x + pad, y + pad, pictureW, px(110), spot.item.id)

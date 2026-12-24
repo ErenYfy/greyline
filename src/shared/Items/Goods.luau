@@ -291,6 +291,17 @@ local list: { Types.Def } = {
 		goods = "valuable",
 	},
 	{
+		id = "spirit_bottle",
+		name = "Bottle of home-made spirit",
+		short = "Spirit",
+		size = { w = 1, h = 2 },
+		weight = 0.9,
+		price = 34000,
+		stack = 1,
+		slots = {},
+		goods = "valuable",
+	},
+	{
 		id = "tobacco_tin",
 		name = "Tin of pipe tobacco",
 		short = "Tobacco",

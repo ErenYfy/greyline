@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Home = require(ServerScriptService.Common.Home)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -94,7 +95,7 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 	elseif #data.offers >= Market.places(Progress.level(player)) then
 		return "All your places are taken"
 	end
-	local fee = Market.fee(price, Market.value(item))
+	local fee = Market.fee(price, Market.value(item), Home.help(player, "fee"))
 	if not Money.take(stash, fee) then
 		return "You can't pay the fee"
 	end

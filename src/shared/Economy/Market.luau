@@ -86,9 +86,9 @@ function Market.value(item: Item): number
 end
 
 -- Paid when the offer goes up: a twentieth of the price, and a fifth of what
--- is asked above the thing's value.
-function Market.fee(price: number, value: number): number
-	return math.max(10, math.ceil(price * 0.05 + math.max(0, price - value) * 0.2))
+-- is asked above the thing's value. `share` is what the hideout leaves of it.
+function Market.fee(price: number, value: number, share: number?): number
+	return math.max(10, math.ceil((price * 0.05 + math.max(0, price - value) * 0.2) * (share or 1)))
 end
 
 function Market.isPrice(price: number): boolean

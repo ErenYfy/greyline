@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Home = require("./Home")
 local InventoryServer = require("./InventoryServer")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -23,7 +24,12 @@ local function account(player: Player): Deals.Account?
 	if data == nil or data.stash == nil or InventoryServer.person(player) ~= data.person then
 		return nil
 	end
-	return { stash = data.stash, traders = data.traders, progress = data.progress }
+	return {
+		stash = data.stash,
+		traders = data.traders,
+		progress = data.progress,
+		repairs = { guns = Home.help(player, "fix_guns"), armor = Home.help(player, "fix_armor") },
+	}
 end
 
 local function send(player: Player)
