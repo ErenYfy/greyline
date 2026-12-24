@@ -17,10 +17,21 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
 | Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit`, `.damage` and `.blast`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy` (who has the hands: "health", "grenade" or "melee"). Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
 | Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx` | `Grenades.throw`, `.onBang`, `.smoked` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
-| AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness)`, spawn points | `Health.damage`, a gun |
+| AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
+| Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; trader and gunsmith screens come next | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |
 | Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
+
+## What enemies read from the map
+
+Parts with these CollectionService tags, invisible and without collision. Without them a raid has no enemies.
+
+- `EnemySpawn`: a group can appear here, with about 10 studs free around it. Attributes `Zone` (name), `Danger` (0 to 1: better shots and gear, 0.3 if left out), `Kind` (`foreman` for the boss, else drifters).
+- `EnemyPatrol`: a place worth walking to, with the same `Zone`. Order doesn't matter.
+- `PlayerSpawn`: the first enemies stay away from here.
+
+Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 ## Rules
 

@@ -50,7 +50,7 @@ local function rays(world: any): any
 				local character = player.Character
 				if character and character.Parent and not table.find(skip, character) then
 					for _, part in character:GetChildren() do
-						if part.ClassName == "Part" and part.Name ~= "HumanoidRootPart" then
+						if part.ClassName == "Part" and part.Position and part.Name ~= "HumanoidRootPart" then
 							box(part.Position - part.Size / 2, part.Position + part.Size / 2, part)
 						end
 					end

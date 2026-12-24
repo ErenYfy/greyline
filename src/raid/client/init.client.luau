@@ -6,6 +6,7 @@ local Client = ReplicatedStorage.Client
 
 require(Client.Input).start()
 require(Client.Mover).start()
+require(Client.Look).start()
 require(Client.Echo).start()
 require(Client.Effects).start()
 require(Client.GunController).start()
