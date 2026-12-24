@@ -14,10 +14,6 @@ local Wanted: { [string]: Wanted } = {
 	-- Factory
 	-- Rail yard
 	-- Sawmill and fields
-	hedge = { w = 60, h = 6, d = 5, what = "overgrown hedge: hides you, stops nothing" },
-	round_bale = { w = 5.4, h = 4.8, d = 4.6, what = "round straw bale" },
-	stone_wall = { w = 40, h = 3.4, d = 2.4, what = "dry stone wall, part fallen" },
-	tractor = { w = 8, h = 9, d = 14, what = "rusty tractor" },
 	-- Radio hill and checkpoint
 }
 
