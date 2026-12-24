@@ -10,8 +10,11 @@ local Saves = require("./Saves")
 export type Note =
 	{ kind: "taken", uids: { string } } -- insured things somebody else carried out
 	| { kind: "parcel", parcel: Parcels.Parcel }
+	| { kind: "sold", offer: string } -- an offer on the market; the lobby looks it up
 
 local Post = {}
+
+local sold: { (player: Player, offer: string) -> () } = {}
 
 function Post.send(player: Player)
 	local data = Saves.data(player)
@@ -23,6 +26,10 @@ end
 -- Yields until it's safely stored. False when the server is closing.
 function Post.note(to: number, note: Note): boolean
 	return Saves.message(to, note)
+end
+
+function Post.onSold(callback: (player: Player, offer: string) -> ())
+	table.insert(sold, callback)
 end
 
 function Post.start()
@@ -41,6 +48,10 @@ function Post.start()
 				end
 			end
 			table.insert(data.parcels, message.parcel)
+		elseif message.kind == "sold" then
+			for _, callback in sold do
+				callback(player, message.offer)
+			end
 		end
 		Post.send(player)
 	end)

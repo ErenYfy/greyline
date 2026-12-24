@@ -12,6 +12,7 @@ local InsuranceScreen = require("./InsuranceScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local MarketScreen = require("./MarketScreen")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
@@ -36,8 +37,12 @@ type Page = {
 }
 
 -- A button with the action "back" is taken care of here.
-local PAGES: { [string]: Page } =
-	{ quests = QuestScreen, insurance = InsuranceScreen, guns = GunsmithScreen } :: any
+local PAGES: { [string]: Page } = {
+	guns = GunsmithScreen,
+	insurance = InsuranceScreen,
+	market = MarketScreen,
+	quests = QuestScreen,
+} :: any
 local page: string? = nil
 
 local function questsReady(): number

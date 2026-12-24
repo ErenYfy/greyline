@@ -5,6 +5,7 @@
 -- table are one published game: they share saves and memory.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
 local instances = require("./instances")
@@ -19,12 +20,13 @@ local servers = 0
 type Shared = {
 	saved: { [string]: any },
 	memory: { [string]: any },
+	market: { [string]: any },
 	messages: { [string]: { any } }, -- to players who aren't there
 	handlers: { [string]: any },
 }
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {}, messages = {}, handlers = {} }
+	return { saved = {}, memory = {}, market = {}, messages = {}, handlers = {} }
 end
 
 function Server.new(together: Shared?): any
@@ -160,6 +162,19 @@ function Server.new(together: Shared?): any
 		return shares.memory[key]
 	end
 
+	-- Like the real one: what is stored is a copy, and changes may run twice.
+	local market: any = {}
+	function market.GetAsync(_, key)
+		assert(not world.noMarket, "data store failed")
+		return serde.decode("json", serde.encode("json", shares.market[key] or {}))
+	end
+	function market.UpdateAsync(_, key, change)
+		assert(not world.noMarket, "data store failed")
+		change(market.GetAsync(nil, key))
+		shares.market[key] = change(market.GetAsync(nil, key))
+		return market.GetAsync(nil, key)
+	end
+
 	local profileStore: any = { IsClosing = false }
 	function profileStore.New(_: string, template: any)
 		return {
@@ -182,6 +197,9 @@ function Server.new(together: Shared?): any
 				if profile.Data.parcels == nil or profile.Data.parcels == template.parcels then
 					profile.Data.parcels = {}
 				end
+				if profile.Data.offers == nil or profile.Data.offers == template.offers then
+					profile.Data.offers = {}
+				end
 				world.saved[key] = profile.Data
 				function profile.MessageHandler(_, handler)
 					local waiting = shares.messages[key] or {}
@@ -192,8 +210,12 @@ function Server.new(together: Shared?): any
 					shares.handlers[key] = handler
 				end
 				profile.OnSessionEnd = signal()
-				for _, name in { "AddUserId", "Reconcile", "Save" } do
+				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
+				end
+				profile.OnAfterSave = signal()
+				function profile.Save()
+					profile.OnAfterSave.fire(profile.Data)
 				end
 				function profile.EndSession()
 					shares.handlers[key] = nil
@@ -213,6 +235,11 @@ function Server.new(together: Shared?): any
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
+			end,
+		},
+		DataStoreService = {
+			GetDataStore = function()
+				return market
 			end,
 		},
 		HttpService = {
@@ -411,6 +438,8 @@ function Server.new(together: Shared?): any
 	function load(name: string): any
 		if loaded[name] == nil then
 			local file = `src/server/{name}.luau`
+			local here = `src/{world.place}/server/{name}.luau`
+			file = if fs.isFile(here) then here else file
 			loaded[name] = run(if fs.isFile(file) then file else `src/server/{name}/init.luau`, name)
 		end
 		return loaded[name]

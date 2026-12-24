@@ -36,7 +36,8 @@ local PAGES: { { id: string, name: string } } = {
 	{ id = "stash", name = "Stash and gear [Tab]" },
 	{ id = "guns", name = "Build your gun" },
 	{ id = "quests", name = "Quests and skills" },
-	{ id = "insurance", name = "Insurance" },
+	{ id = "market", name = "Market" },
+	{ id = "insurance", name = "Insurance and parcels" },
 }
 local IN_ROW = 5 -- page buttons
 
