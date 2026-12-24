@@ -58,7 +58,7 @@ local list: { Party } = {
 		chance = 0.45,
 		at = START,
 		roams = false,
-		built = false,
+		built = true,
 		boss = true,
 	},
 	{
