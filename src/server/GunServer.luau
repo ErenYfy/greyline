@@ -13,6 +13,7 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -63,6 +64,8 @@ local lowered: { [Player]: boolean } = {}
 local wears: { [Items.Item]: Wear.Wear } = setmetatable({}, { __mode = "k" }) :: any
 -- Where the selector of each gun was left.
 local modes: { [Items.Item]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- The lights and lasers each gun was left with.
+local lamps: { [Items.Item]: Lamps.Mode } = setmetatable({}, { __mode = "k" }) :: any
 local limits = {
 	fire = RateLimiter.new(25, 10),
 	other = RateLimiter.new(6, 6),
@@ -108,6 +111,18 @@ local function build(item: Items.Item): (Guns.Gun, boolean)
 	return built or base, built ~= nil
 end
 
+-- Everyone sees the lamps of the gun in the hands, if it still has them.
+local function shine(player: Player, holder: Holder?)
+	if player.Character == nil then
+		return
+	end
+	local mode: Lamps.Mode? = if holder then lamps[holder.item] else nil
+	if holder and mode and table.find(Lamps.modes(Lamps.of(holder.item, holder.gun)), mode) == nil then
+		mode = nil
+	end
+	player.Character:SetAttribute("Lamps", if mode ~= "off" then mode else nil)
+end
+
 -- Puts a gun in someone's hands. The item has to be somewhere on the person.
 function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 	local gun, whole = build(item)
@@ -135,6 +150,7 @@ function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 		Carry.arm(player.Character, item)
 		player.Character:SetAttribute("Holding", item.id)
 	end
+	shine(player, holders[player])
 	tell(player)
 end
 
@@ -149,6 +165,7 @@ function GunServer.refresh(player: Player)
 			if player.Character then
 				Carry.arm(player.Character, holder.item)
 			end
+			shine(player, holder)
 		end
 		holder.state = GunLoad.state(holder.gun, holder.person, holder.item, holder.state)
 		tell(player)
@@ -194,6 +211,7 @@ function GunServer.take(player: Player)
 		holders[player] = nil
 		if player.Character then
 			player.Character:SetAttribute("Holding", nil)
+			player.Character:SetAttribute("Lamps", nil)
 			player.Character:SetAttribute("Reloading", nil)
 		end
 		tell(player)
@@ -353,6 +371,17 @@ local function onMode(player: Player)
 	modes[holder.item] = holder.state.mode
 end
 
+local function onLamps(player: Player, mode: unknown)
+	local holder = holders[player]
+	if holder == nil or head(player) == nil or not limits.other:allow(player, os.clock()) then
+		return
+	end
+	if type(mode) == "string" and #mode < 10 then
+		lamps[holder.item] = mode :: any -- one the gun hasn't got counts as off
+		shine(player, holder)
+	end
+end
+
 local function fly(flight: Flight, dt: number): boolean
 	local left = dt
 	while left > 0 do
@@ -383,6 +412,7 @@ function GunServer.start()
 	Net.event("GunFire").OnServerEvent:Connect(onFire)
 	Net.event("GunReload").OnServerEvent:Connect(onReload)
 	Net.event("GunMode").OnServerEvent:Connect(onMode)
+	Net.event("GunLamps").OnServerEvent:Connect(onLamps)
 	Players.PlayerRemoving:Connect(function(player)
 		holders[player] = nil
 		lowered[player] = nil

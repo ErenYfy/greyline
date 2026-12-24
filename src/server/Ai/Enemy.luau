@@ -57,6 +57,7 @@ export type Enemy = {
 	heals: number,
 	healTill: number?,
 	throwing: Throwing?, -- a live grenade in the hand
+	words: number, -- shouted so far
 	busyTill: number, -- hands still on their way back to the gun
 	blindTill: number,
 	deafTill: number,
@@ -83,6 +84,7 @@ local Enemy = {}
 
 local SPEED: { [string]: number } = { walk = 7.5, jog = 12, run = 16.5 }
 local CROUCH_SPEED = 5
+local UP = "yield" -- hands in the air
 local HEAL_TIME = 4
 local PATCH = "bandage" -- what it holds while it does
 local HEALS = 0.45 -- share of its health one patch gives back
@@ -151,6 +153,7 @@ function Enemy.new(spec: Spec): Enemy
 		heals = kind.heals,
 		healTill = nil,
 		throwing = nil,
+		words = 0,
 		busyTill = 0,
 		blindTill = 0,
 		deafTill = 0,
@@ -189,6 +192,9 @@ function Enemy.world(e: Enemy): Mind.World
 	}
 end
 
+-- A gun light gives you away in the dark, a laser a little.
+local LIT: { [any]: number } = { light = 0.9, both = 0.9, laser = 0.35 }
+
 local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
@@ -203,7 +209,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				position = p.chest.Position,
 				speed = p.root.AssemblyLinearVelocity.Magnitude,
 				crouched = p.model:GetAttribute("Crouched") == true,
-				light = light,
+				light = math.max(light, LIT[p.model:GetAttribute("Lamps")] or 0),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
@@ -232,7 +238,11 @@ end
 
 -- What others see its hands do: `act` is read by everyone's screen.
 local function showHands(e: Enemy, now: number, act: string?)
-	local busy = if e.healTill then "treat" elseif e.throwing or now < e.busyTill then "grenade" else nil
+	local busy = if e.healTill
+		then "treat"
+		elseif e.throwing or now < e.busyTill then "grenade"
+		elseif act == UP then UP
+		else nil
 	e.model:SetAttribute("HandsBusy", busy)
 	e.model:SetAttribute("Act", act)
 end
@@ -314,9 +324,18 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
 	e.model:SetAttribute("Crouched", order.crouch)
+	if order.say then
+		-- Client side listens to this for the voices. The number makes every shout a new one.
+		e.words += 1
+		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
+	end
 	local calm = order.state == "patrol" or order.state == "follow"
 	e.model:SetAttribute("Low", (calm or order.pace == "run" and order.move ~= nil) and order.target == nil)
 	local busy = e.throwing ~= nil or now < e.busyTill
+	local up = order.state == UP
+	if e.healTill == nil and not busy and up ~= (e.model:GetAttribute("Act") == UP) then
+		showHands(e, now, if up then UP else nil)
+	end
 	if order.throw and not busy and e.healTill == nil and e.state.reload == nil then
 		startThrow(e, order.throw, now)
 		busy = e.throwing ~= nil

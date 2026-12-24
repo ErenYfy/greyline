@@ -65,6 +65,7 @@ local function view(player: Player): View?
 		end
 	end
 	local trip = trips[squad]
+	local data = Saves.data(player)
 	return {
 		me = me,
 		leader = Squads.leader(squad),
@@ -74,6 +75,7 @@ local function view(player: Player): View?
 		queue = if trip
 			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
 			else nil,
+		drifter = data and data.drifter,
 	}
 end
 
@@ -105,7 +107,8 @@ local function release(squad: Squads.Squad)
 	end
 end
 
-local function start(player: Player, late: boolean): string?
+-- `drifter` goes alone, into a raid that is already running if there is one.
+local function start(player: Player, late: boolean, drifter: boolean): string?
 	local ids, why = Squads.start(book, player.UserId)
 	local squad = Squads.of(book, player.UserId)
 	if ids == nil or squad == nil then
@@ -116,18 +119,26 @@ local function start(player: Player, late: boolean): string?
 			return `{member.DisplayName}'s gear is still loading`
 		end
 	end
+	local data = Saves.data(player)
+	if drifter and #ids > 1 then
+		return "A drifter goes alone"
+	elseif drifter and data and data.drifter.readyAt > os.time() then
+		return "The drifters aren't ready for you yet"
+	end
 	if not Travel.possible() then
 		return "Raids open when the game is published"
 	end
 	squad.raid = "" -- nobody gets in or out while the list is being changed
-	local raid = Rosters.join({ ids = ids, home = game.JobId }, late)
+	local mine: Queue.Squad = { ids = ids, home = game.JobId, drifter = if drifter then true else nil }
+	local raid = if drifter then Rosters.drift(mine) else nil
+	raid = raid or Rosters.join(mine, late)
 	if raid == nil then
 		release(squad)
 		return "Couldn't find a raid. Try again"
 	end
 	squad.raid = raid.id
 	trips[squad] =
-		{ leavesAt = raid.leavesAt, players = Queue.players(raid), going = false, busy = false, late = late }
+		{ leavesAt = raid.leavesAt, players = Queue.soldiers(raid), going = false, busy = false, late = late }
 	-- Someone may have left while the list was being changed.
 	if #inSquad(squad) < #ids and Rosters.leave(raid.id, ids[1]) then
 		release(squad)
@@ -186,7 +197,9 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	elseif alone[name] then
 		why = alone[name](player)
 	elseif name == "start" and (arg == nil or type(arg) == "boolean") then
-		why = start(player, arg == true)
+		why = start(player, arg == true, false)
+	elseif name == "drift" and (arg == nil or type(arg) == "boolean") then
+		why = start(player, arg == true, true)
 	elseif name == "ready" and type(arg) == "boolean" then
 		why = Squads.ready(book, player.UserId, arg)
 	else
@@ -211,7 +224,7 @@ local function follow(squad: Squads.Squad, trip: Trip)
 	end
 	-- Without an answer the time that was agreed still counts.
 	if raid then
-		trip.players = Queue.players(raid)
+		trip.players = Queue.soldiers(raid)
 	end
 	local due = if raid then Queue.leaving(raid, os.time()) else os.time() >= trip.leavesAt
 	if due then

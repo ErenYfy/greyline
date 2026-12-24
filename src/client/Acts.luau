@@ -150,6 +150,8 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 			else nil
 	elseif verb == "treat" then
 		return ActPose.use(Using.get(a.id).move, since)
+	elseif verb == "yield" then
+		return ActPose.yield(since)
 	end
 	return nil
 end

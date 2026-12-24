@@ -11,6 +11,7 @@ local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
 local Kinds = harness.shared("Ai/Kinds")
+local Mind = harness.shared("Ai/Mind")
 local Kit = harness.shared("Ai/Kit")
 local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
@@ -450,6 +451,64 @@ return {
 		hidden.alive = true
 		fog:run(6)
 		assert(eye.shots == 0 and next(eye.mind.memory.contacts) == nil, "it sees through smoke")
+	end,
+	["badly hurt, some give up or run, and never shoot while they do"] = function()
+		local drifter = Kinds.get("drifter")
+		local usual = drifter.breaks
+		local function hurt(distance: number, breaks: number, shotAgain: boolean?): (any, any, { string })
+			drifter.breaks = breaks
+			local a = arena.new({ box(30, 30, 20, 4), box(-40, -60, 4, 20) }, 6, 900)
+			local e = a:add({ side = "a", at = Vector3.zero, look = Vector3.new(0, 0, -1) })
+			local foe = a:add({ side = "b", at = Vector3.new(0, 0, -distance), brain = false })
+			e.gun = table.clone(e.gun)
+			local said, before, shots = {}, "", 0
+			local furthest = 0
+			local function run(seconds: number)
+				for _ = 1, seconds * 5 do
+					a:run(0.2)
+					foe.health = 1
+					local now = e.order.state
+					if (now == "yield" or now == "flee") and now == before then
+						assert(e.shots == shots, "it shot at them")
+					end
+					before, shots = now, e.shots
+					furthest = math.max(furthest, (e.position - foe.position).Magnitude)
+					if e.order.say then
+						table.insert(said, e.order.say)
+					end
+				end
+			end
+			run(1)
+			e.health = 0.2
+			run(3)
+			if shotAgain then
+				Mind.hurt(e.mind, a:world(e), foe, foe.position, e.position)
+			end
+			run(1)
+			local state = e.order.state
+			run(40)
+			drifter.breaks = usual
+			assert(breaks == 0 or furthest > 100, "it stayed")
+			return e, state, said
+		end
+		local near, state, said = hurt(20, 1)
+		assert(
+			state == "yield" and string.find(table.concat(said, " "), "surrender flee"),
+			table.concat(said, " ")
+		)
+		assert(near.order.state ~= "flee" and near.order.state ~= "yield", `still {near.order.state}`)
+		_, state, said = hurt(20, 1, true)
+		assert(
+			state == "flee" and string.find(table.concat(said, " "), "surrender flee"),
+			"hands up while being shot"
+		)
+		_, state, said = hurt(120, 1)
+		assert(state == "flee" and table.find(said, "flee") and not table.find(said, "surrender"), state)
+		near, state = hurt(20, 0)
+		assert(near.states.yield == nil and near.states.flee == nil)
+		for _, kind in { "guard", "foreman" } do
+			assert(Kinds.get(kind).breaks == 0)
+		end
 	end,
 	["they use every sort of grenade, and hardly ever on themselves"] = function()
 		local thrown, own, blasted, open = {}, 0, 0, 0

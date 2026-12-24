@@ -5,11 +5,14 @@ local arena = require("./arena")
 local crowd = require("./crowd")
 local harness = require("./harness")
 local Server = require("./server")
+local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Levels = harness.shared("Progress/Levels")
 local Market = harness.shared("Economy/Market")
 local Money = harness.shared("Economy/Money")
+local Quests = harness.shared("Progress/Quests")
+local Traders = harness.shared("Traders")
 
 local PLAYERS, SECONDS = 8, 15
 
@@ -166,6 +169,100 @@ return {
 		local xp = data.progress.xp
 		world.ask(player, "ProgressAsk", "finish", "ilse_shop")
 		assert(data.progress.xp == xp and xp <= 1800)
+	end,
+	["nonsense at the desks of the lobby breaks nothing"] = function()
+		local world = Server.new()
+		world.boot({}, "hideout")
+		local player = world.join(1)
+		world.pass(0.5)
+		local data = world.load("Saves").data(player)
+		data.progress.xp = Levels.start(12)
+		for _, id in { "generator", "workbench", "medstation", "stash" } do
+			data.hideout.rooms[id] = 1
+		end
+		for i = 1, 3 do
+			local stack = Inventory.new("marks", `rich_{i}`)
+			stack.count, stack.found = 400000, true
+			assert(Inventory.add(data.stash, stack) == nil)
+		end
+		local random = arena.random(9)
+		local self = { random = random, world = world, server = world.load("InventoryServer") }
+		local function any(list: { any }): any
+			return list[1 + math.floor(random() * #list)]
+		end
+		local desks = {
+			TraderAsk = { "look", "buy", "sell", "repair" },
+			HideoutAsk = { "build", "finish", "make", "collect", "fuel", "switch" },
+			ProgressAsk = { "take", "give", "finish" },
+			InsuranceAsk = { "insure", "collect" },
+			MarketAsk = { "look", "buy", "sell", "close" },
+			LobbyAsk = { "invite", "accept", "leave", "start", "stop", "ready", "kick" },
+			Uniform = { "uniform_combat_multi" },
+		}
+		local names, ids = {}, {}
+		for name in desks do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		for _, trader in Traders.list do
+			table.insert(ids, trader.id)
+		end
+		for _, room in Hideout.list do
+			table.insert(ids, room.id)
+		end
+		for _, recipe in Hideout.recipes do
+			table.insert(ids, recipe.id)
+		end
+		for _, quest in Quests.offered("ilse") do
+			table.insert(ids, quest.id)
+		end
+		local bought = 0
+		for _ = 1, 1500 do
+			local desk = any(names)
+			local first = if random() < 0.9 then any(desks[desk]) else crowd.junk(self, 0)
+			local args: { any } = { first }
+			for i = 2, 4 do
+				local roll = random()
+				if roll < 0.35 then
+					args[i] = any(ids)
+				elseif roll < 0.45 then
+					args[i] = any(Items.list).id
+				elseif roll < 0.55 then
+					args[i] = 1 + math.floor(random() * 5)
+				elseif roll < 0.7 then
+					local uids = {}
+					Inventory.walk(data.stash, function(item)
+						table.insert(uids, item.uid)
+						return false
+					end)
+					args[i] = if random() < 0.5 then { any(uids) } else any(uids)
+				else
+					args[i] = crowd.junk(self, 0)
+				end
+			end
+			if desk == "TraderAsk" and first == "buy" and random() < 0.7 then
+				local trader = any(Traders.list).id
+				args = { "buy", trader, any(Traders.offers(trader)).id, 1 + math.floor(random() * 3) }
+			end
+			local before = #data.stash.grids[1]
+			world.ask(player, desk, table.unpack(args, 1, 4))
+			world.pass(0.2)
+			bought += if desk == "TraderAsk" and #data.stash.grids[1] > before then 1 else 0
+			crowd.storable(data, "save")
+			local seen: { [string]: boolean } = {}
+			for _, root in { data.person, data.stash } do
+				assert(#Inventory.repair(Inventory.copy(root)) == 0)
+				Inventory.walk(root, function(item)
+					assert(not seen[item.uid], `{item.id} is there twice after {desk} {first}`)
+					local count = Inventory.count(item)
+					assert(count >= 1 and count % 1 == 0, `{count} {item.id} after {desk} {first}`)
+					seen[item.uid] = true
+					return false
+				end)
+			end
+		end
+		assert(bought > 5, `only {bought} things bought`)
+		assert(world.warned == nil, world.warned)
 	end,
 	["trading on two servers, also while changing servers, loses and doubles nothing"] = function()
 		local random = arena.random(5)

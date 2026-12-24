@@ -10,8 +10,10 @@ export type Name =
 	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
+	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
+	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
@@ -23,7 +25,6 @@ export type Name =
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
-	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again
@@ -64,9 +65,11 @@ local NAMES: { Name } = {
 	"GunFire",
 	"GunReload",
 	"GunMode",
+	"GunLamps",
 	"GunState",
 	"Stance",
 	"Look",
+	"SquadCall",
 	"HealthState",
 	"HealthUse",
 	"HealthCancel",
@@ -77,7 +80,6 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
-	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
 	"WearSwing",

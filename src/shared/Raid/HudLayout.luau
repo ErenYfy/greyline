@@ -5,6 +5,7 @@ local Extracts = require("./Extracts")
 local Items = require("../Items")
 local Spots = require("../Progress/Spots")
 local Sheet = require("../Menu/Sheet")
+local Standing = require("./Standing")
 local Style = require("../Menu/Style")
 
 export type View = {
@@ -28,6 +29,7 @@ export type View = {
 		enemies: number,
 		found: number,
 		backAt: number,
+		standing: number?, -- after a drifter run
 	}?,
 	quests: { { text: string, count: string } }, -- what is still to do
 	news: { string },
@@ -273,7 +275,14 @@ local function ended(sheet: Sheet.Sheet, view: View)
 	if result.outcome == "extracted" then
 		table.insert(rows, { "Found and brought out", `{Sheet.number(result.found)} Marks` })
 	end
-	table.insert(rows, { "Experience", `{Sheet.number(view.gained)}  ·  level {view.level}` })
+	if result.standing then
+		table.insert(
+			rows,
+			{ "The drifters", `{Standing.word(result.standing)} ({Standing.show(result.standing)})` }
+		)
+	else
+		table.insert(rows, { "Experience", `{Sheet.number(view.gained)}  ·  level {view.level}` })
+	end
 	local w = 340
 	local x, y = (view.width - w) / 2, middle + (if died then 70 else 34)
 	for _, row in rows do
