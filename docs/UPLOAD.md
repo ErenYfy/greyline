@@ -43,6 +43,7 @@ Colours of one item share their pictures: export.py counts a drawing once, whate
 
 - No picture has a square code (they look like QR codes), a link, contact data or a real brand. `--clean` takes the pictures without codes from `art/clean` in the project's files.
 - `upload.py` sends 100 files, waits until all of them are approved, and stops for good when one is rejected or Roblox says anything about the account. Then a person looks before anyone goes on. Never go on with another account.
+- `--draft` sends models and their pictures as [drafts](https://create.roblox.com/docs/projects/assets/draft-status). Roblox's own page says consequences for small faults are lighter there, though not when many come in a short time. The owner turns "Asset Draft Status" on first (Creator Dashboard, Settings, Advanced).
 
 Good to know:
 

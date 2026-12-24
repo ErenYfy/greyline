@@ -52,6 +52,8 @@ class Pretend(BaseHTTPRequestHandler):
                 return self.answer(429, {"message": "Monthly quota exceeded"})
             site.audio -= kind == "Audio"
             site.sent.append(name)
+            if about.get("published") is False:
+                site.drafts.append(name)
             site.operations.append(name)
             self.answer(200, {"path": f"operations/{len(site.operations)}"})
 
@@ -75,7 +77,7 @@ class Uploading(unittest.TestCase):
     def setUp(self):
         self.site = ThreadingHTTPServer(("127.0.0.1", 0), Pretend)
         self.site.lock, self.site.tries = threading.Lock(), collections.Counter()
-        self.site.sent, self.site.operations = [], []
+        self.site.sent, self.site.operations, self.site.drafts = [], [], []
         self.site.busy, self.site.bad, self.site.audio, self.site.asleep = {}, set(), 100, False
         self.site.banned, self.site.states = False, {}
         threading.Thread(target=self.site.serve_forever, daemon=True).start()
@@ -154,6 +156,21 @@ class Uploading(unittest.TestCase):
         self.assertEqual(self.site.sent, ["Guns/a", "b"])
         self.assertEqual(set(full), set(upload.KINDS))
         self.assertEqual(journal.of(self.files[1])["moderation"], "Rejected")
+
+    def test_earlier_files_are_judged_first(self):
+        journal, _, _ = self.go()
+        row = journal.of(self.files[1])
+        journal.write(self.files[1], asset=row["asset"], moderation="Reviewing")
+        self.site.states = {"b": ["Rejected"]}
+        self.write({"model/Guns/a": b"new", "picture/b": b"b"})
+        site = upload.Roblox(self.address, KEY, 77, wait=0.001)
+        full, _ = upload.run(self.pack, self.files[:1], journal, site, before=[self.files[1]])
+        self.assertEqual((set(full), len(self.site.sent)), (set(upload.KINDS), 4))
+
+    def test_drafts(self):
+        site = upload.Roblox(self.address, KEY, 77, wait=0.001, draft=True)
+        upload.run(self.pack, self.files, upload.Journal(f"{self.pack}/journal.jsonl"), site)
+        self.assertEqual(sorted(self.site.drafts), ["Guns/a", "b"])
 
     def test_a_word_about_the_account_stops_everything(self):
         self.addCleanup(setattr, upload, "BATCH", upload.BATCH)

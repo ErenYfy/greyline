@@ -15,6 +15,11 @@ the other kinds go on, and the rest waits for a later run.
 Image or Audio, and --most N, send a part of it. The key is read from the
 environment variable ROBLOX_API_KEY only, and never shown or written down.
 
+--draft sends models and their pictures as drafts. Roblox is milder about faults
+in those, and publishes them together with the game. "Asset Draft Status" has to
+be on in the owner's settings, else they are published at once. Icons, effects
+and sounds are loaded by scripts, which drafts can't be.
+
 Standard library only. Ends with 0 when everything is up, 2 when something
 waits, 1 when something failed.
 """
@@ -65,7 +70,8 @@ class Halt(Exception):
 
 
 class Roblox:
-    def __init__(self, address, key, user, wait=2.0):
+    def __init__(self, address, key, user, wait=2.0, draft=False):
+        self.draft = draft
         self.address, self.key, self.user, self.wait = address, key, user, wait
         self.calm = 0.0  # nobody sends before this time
 
@@ -114,6 +120,8 @@ class Roblox:
             "description": "Game asset",
             "creationContext": {"creator": {"userId": str(self.user)}},
         }
+        if self.draft and file["key"].startswith(("model/", "picture/")):
+            about["published"] = False
         edge = uuid.uuid4().hex
         body = b"".join((
             f'--{edge}\r\nContent-Disposition: form-data; name="request"\r\n'
@@ -210,7 +218,7 @@ def check(pack, files):
     return wrong
 
 
-def run(pack, files, journal, roblox, workers=4, say=print, rounds=60):
+def run(pack, files, journal, roblox, workers=4, say=print, rounds=60, before=()):
     """Uploads what isn't up yet. Returns {kind: why it stopped} and the failures."""
     full, failed, done = {}, [], collections.Counter()
 
@@ -269,6 +277,12 @@ def run(pack, files, journal, roblox, workers=4, say=print, rounds=60):
             time.sleep(roblox.wait * 15)
         halt(f"{len(waiting)} files are still being looked at; go on later")
 
+    try:
+        reviewed(before)
+    except (Halt, Full, Refused) as problem:
+        halt(problem)
+    if full:
+        return full, failed
     with ThreadPoolExecutor(workers) as pool:
         for at in range(0, len(files), BATCH):
             batch = files[at : at + BATCH]
@@ -289,6 +303,7 @@ def main():
     args.add_argument("--dry-run", action="store_true")
     args.add_argument("--only", choices=KINDS)
     args.add_argument("--most", type=int, help="send at most this many files")
+    args.add_argument("--draft", action="store_true", help="models and their pictures as drafts")
     args.add_argument("--api", default=ROBLOX, help=argparse.SUPPRESS)
     args = args.parse_args()
     with open(f"{args.pack}/plan.json", encoding="utf-8") as file:
@@ -312,7 +327,10 @@ def main():
     key = api_key()
     if not key:
         sys.exit("ROBLOX_API_KEY is not set.")
-    full, failed = run(args.pack, todo[: args.most], journal, Roblox(args.api, key, args.user))
+    # What went up earlier has to be judged too before more goes up.
+    before = [f for f in files if "asset" in journal.of(f)]
+    roblox = Roblox(args.api, key, args.user, draft=args.draft)
+    full, failed = run(args.pack, todo[: args.most], journal, roblox, before=before)
     for kind, why in full.items():
         print(f"STOPPED {kind}: {why}")
     for line in failed[:50]:
