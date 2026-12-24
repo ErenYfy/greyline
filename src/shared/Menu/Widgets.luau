@@ -472,7 +472,8 @@ function Widgets.prompt(
 	local letter, gap = size * LETTER, px(8, s)
 	local keyW = #key * letter
 	local x = middle - (keyW + gap + #rest * letter) / 2
-	Sheet.text(sheet, x - keyW, y, keyW * 2, key, {
+	-- Room on the left: the player may have it on a key with a longer name.
+	Sheet.text(sheet, x - 160 * s, y, keyW + 160 * s, key, {
 		size = size,
 		bold = true,
 		colour = Style.accent,
