@@ -81,8 +81,6 @@ function buildings.new(area: any, seed: number): any
 
 	local solid, soil = instances.new("Part", "Wall"), instances.new("Part", "Ground")
 	solid.Transparency, soil.Transparency = 0, 0
-	local pane = instances.new("Part", "Glass")
-	pane.Transparency = 0.8
 	local cells: { [number]: { any } } = {}
 	for _, block in blocks do
 		local reach = math.sqrt(block.hx ^ 2 + block.hz ^ 2)
@@ -131,6 +129,20 @@ function buildings.new(area: any, seed: number): any
 	end
 
 	world.workspace.Terrain = soil
+	-- One part for each block, made when something first hits it.
+	local parts: { [any]: any } = {}
+	local function partOf(block: any): any
+		local part = parts[block]
+		if part == nil then
+			part = instances.new("Part", if block.solid then "Wall" else "Glass")
+			part.Transparency = if block.solid then 0 else 0.8
+			part.Size = Vector3.new(block.hx * 2, block.hy * 2, block.hz * 2)
+			part.CFrame = CFrame.new(block.x, block.y, block.z)
+				* CFrame.Angles(0, math.atan2(block.s, block.c), 0)
+			parts[block] = part
+		end
+		return part
+	end
 	world.wall = function(from: any, move: any, params: any)
 		local ox, oy, oz, dx, dy, dz = from.X, from.Y, from.Z, move.X, move.Y, move.Z
 		local best, thing, up = 1.001, nil, false
@@ -151,7 +163,7 @@ function buildings.new(area: any, seed: number): any
 						seen[block] = true
 						local at, top = enter(block, ox, oy, oz, dx, dy, dz)
 						if at and at < best then
-							local part = if block.solid then solid else pane
+							local part = partOf(block)
 							local skip = false
 							for _, one in params and params.FilterDescendantsInstances or {} do
 								skip = skip or one == part

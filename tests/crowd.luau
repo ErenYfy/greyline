@@ -455,8 +455,8 @@ end
 local function reachable(self: any, player: any, person: any): { any }
 	local list = { person, person }
 	local at = player.Character.PrimaryPart.Position
-	for _, thing in self.world.workspace:GetDescendants() do
-		if thing:HasTag("Loot") and (thing.Position - at).Magnitude < 9 then
+	for _, thing in self.world.tagged("Loot") do
+		if (thing.Position - at).Magnitude < 9 then
 			local root = self.roots[thing:GetAttribute("Root")]
 			if root then
 				table.insert(list, root)
