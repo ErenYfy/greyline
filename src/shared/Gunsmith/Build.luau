@@ -278,14 +278,15 @@ function Build.layout(gun: Item): Layout
 			fitted[uid] = one
 			table.insert(layout.parts, one)
 			if data.tube and part.kind == "stock" and table.find(part.codes, "LONGTUBE") == nil then
-				table.insert(layout.parts, {
+				local tube: Fitted = {
 					id = TUBE,
 					uid = `{uid}+tube`,
 					kind = "tube",
 					frame = spot.frame,
 					without = {},
 					stretch = 0,
-				})
+				}
+				table.insert(layout.parts, tube)
 			end
 		end
 	end
