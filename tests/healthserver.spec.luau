@@ -76,8 +76,10 @@ return {
 		assert(death.cause == "shot" and string.find(death.weapon, "AR%-556"))
 		assert(world.last(victim, "HealthDied")[1] == "shot")
 		assert(inventory.person(victim) == nil and world.last(victim, "InventoryRoot")[1] == uid)
-		-- Back on their feet, while the body stays.
-		world.pass(4)
+		-- A new life, while the body stays.
+		world.pass(3)
+		world.ask(victim, "RaidLeave")
+		world.pass(1)
 		assert(victim.Character ~= corpse and corpse.Parent.Name == "Bodies")
 		assert(world.load("Health").alive(victim.Character))
 		assert(body(world, victim).parts.thorax.hp == 90)

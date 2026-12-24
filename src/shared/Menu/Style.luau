@@ -28,6 +28,7 @@ Style.sorts = {
 	bag = { 60, 70, 52 },
 	medical = { 98, 52, 48 },
 	food = { 78, 84, 54 },
+	money = { 66, 84, 62 },
 	other = { 70, 66, 62 },
 } :: { [LootRoll.Sort]: Colour }
 

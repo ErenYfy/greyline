@@ -125,6 +125,20 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return tags[tag] == true
 		end,
 		ApplyImpulse = function() end,
+		SetTeleportData = function(me, data)
+			me.data = data
+		end,
+		-- Moves a character by its middle part.
+		PivotTo = function(me, to)
+			local root = me:FindFirstChild("HumanoidRootPart")
+			local from = root.CFrame:Inverse()
+			for _, part in me:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.CFrame = to * (from * part.CFrame)
+					part.Position = part.CFrame.Position
+				end
+			end
+		end,
 		Destroy = function(me)
 			for _, child in table.clone(children) do
 				child:Destroy()

@@ -20,6 +20,8 @@ export type Def = {
 	armor: Armor?,
 	medical: Medical?,
 	food: { energy: number, water: number, time: number }?,
+	key: { uses: number }?,
+	money: boolean?,
 }
 
 export type Slot =
@@ -78,7 +80,7 @@ export type Item = {
 	rounds: { string }?, -- magazines: ammo ids, the last one is fired first
 	chamber: string?, -- guns: the ammo id in the chamber
 	durability: number?,
-	uses: number?, -- what's left of a medical item: uses, or health points
+	uses: number?, -- what's left of a medical item (uses, or health points) or a key
 	found: boolean?, -- found in this raid
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid

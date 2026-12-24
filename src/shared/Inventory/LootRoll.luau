@@ -7,7 +7,17 @@ local Items = require("../Items")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
-export type Sort = "gun" | "magazine" | "ammo" | "armor" | "worn" | "bag" | "medical" | "food" | "other"
+export type Sort =
+	"gun"
+	| "magazine"
+	| "ammo"
+	| "armor"
+	| "worn"
+	| "bag"
+	| "medical"
+	| "food"
+	| "money"
+	| "other"
 
 export type Place = {
 	empty: number, -- chance that there's nothing
@@ -20,11 +30,15 @@ local LootRoll = {}
 
 -- LootPoint's `Kind` attribute.
 local places: { [string]: Place } = {
-	shelf = { empty = 0.45, rarity = 1, sorts = { food = 5, other = 5, ammo = 2, medical = 1, magazine = 1 } },
+	shelf = {
+		empty = 0.45,
+		rarity = 1,
+		sorts = { food = 5, other = 5, ammo = 2, medical = 1, magazine = 1, money = 1 },
+	},
 	kitchen = { empty = 0.35, rarity = 1, sorts = { food = 10, other = 2 } },
 	medical = { empty = 0.35, rarity = 0.9, sorts = { medical = 10, other = 1 } },
 	tools = { empty = 0.4, rarity = 1, sorts = { other = 9, ammo = 1 } },
-	clothes = { empty = 0.4, rarity = 1, sorts = { worn = 8, bag = 3, armor = 1 } },
+	clothes = { empty = 0.4, rarity = 1, sorts = { worn = 8, bag = 3, armor = 1, money = 2 } },
 	weapon = {
 		empty = 0.3,
 		rarity = 0.8,
@@ -34,7 +48,7 @@ local places: { [string]: Place } = {
 		empty = 0.15,
 		rolls = { 1, 4 },
 		rarity = 0.95,
-		sorts = { other = 5, ammo = 4, food = 3, magazine = 2, medical = 2, worn = 1, gun = 0.4 },
+		sorts = { other = 5, ammo = 4, food = 3, magazine = 2, medical = 2, worn = 1, money = 1, gun = 0.4 },
 	},
 	medbox = { empty = 0.1, rolls = { 1, 3 }, rarity = 0.85, sorts = { medical = 1 } },
 	gunbox = {
@@ -43,7 +57,12 @@ local places: { [string]: Place } = {
 		rarity = 0.7,
 		sorts = { ammo = 5, magazine = 5, gun = 3, armor = 2 },
 	},
-	safe = { empty = 0.2, rolls = { 1, 3 }, rarity = 0.55, sorts = { other = 8, magazine = 1, ammo = 1 } },
+	safe = {
+		empty = 0.2,
+		rolls = { 1, 3 },
+		rarity = 0.55,
+		sorts = { other = 8, money = 6, magazine = 1, ammo = 1 },
+	},
 }
 LootRoll.places = places
 
@@ -61,6 +80,8 @@ function LootRoll.sort(def: Types.Def): Sort
 		return "medical"
 	elseif def.food then
 		return "food"
+	elseif def.money then
+		return "money"
 	elseif def.armor then
 		return "armor"
 	elseif def.grids then
@@ -136,6 +157,9 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 	item.found = true
 	if def.ammo then
 		item.count = between(math.ceil(def.stack / 6), math.ceil(def.stack / 2), random)
+	elseif def.money then
+		-- Mostly pocket money, now and then a thick roll.
+		item.count = 100 * between(2, 2 + math.floor(78 * random() ^ 2), random)
 	elseif def.magazine then
 		fillMagazine(item, def, random)
 	elseif def.gun then

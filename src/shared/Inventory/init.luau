@@ -71,6 +71,8 @@ function Inventory.new(id: string, uid: string): Item
 		end
 		if def.medical then
 			item.uses = def.medical.heals or def.medical.uses
+		elseif def.key then
+			item.uses = def.key.uses
 		end
 	else
 		assert(Roots[id], `no item {id}`)

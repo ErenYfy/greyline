@@ -41,6 +41,11 @@ function Interact.nearby(): { BasePart }
 	return found
 end
 
+-- Whether the interact key is for something to take or search right now.
+function Interact.busy(): boolean
+	return current ~= nil
+end
+
 -- Called when the player wants to open a container or a body.
 function Interact.onSearch(listener: () -> ())
 	table.insert(searchListeners, listener)

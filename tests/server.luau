@@ -1,7 +1,8 @@
 --!strict
 -- A pretend Roblox server for specs: enough of the engine to run the real
 -- server files with fake players, a fake clock and remotes that record what
--- was sent. Each `new()` is a fresh server.
+-- was sent. Each `new()` is a fresh server. Servers made with the same `shared`
+-- table are one published game: they share saves and memory.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -12,8 +13,23 @@ local signal = instances.signal
 
 local Server = {}
 
-function Server.new(): any
-	local world: any = { now = 100, sent = {}, players = {}, saved = {}, tasks = {} }
+local EPOCH = 1_800_000_000
+local servers = 0
+
+type Shared = { saved: { [string]: any }, memory: { [string]: any } }
+
+function Server.shared(): Shared
+	return { saved = {}, memory = {} }
+end
+
+function Server.new(together: Shared?): any
+	local world: any = { now = 100, sent = {}, players = {}, tasks = {}, trips = {} }
+	local shares = together or Server.shared()
+	world.saved = shares.saved
+	-- Nobody can travel until a spec fills these in.
+	world.places = { lobby = 0, raid = 0 }
+	servers += 1
+	world.job = `job{servers}`
 
 	-- task.wait and task.delay on a clock the spec moves.
 	local function resume(thread: thread, ...: any)
@@ -92,6 +108,47 @@ function Server.new(): any
 	function playersService.GetPlayers()
 		return table.clone(world.players)
 	end
+	local function playerBy(test: (any) -> boolean): any
+		for _, player in world.players do
+			if test(player) then
+				return player
+			end
+		end
+		return nil
+	end
+	function playersService.GetPlayerByUserId(_, id)
+		return playerBy(function(player)
+			return player.UserId == id
+		end)
+	end
+	function playersService.GetPlayerFromCharacter(_, character)
+		return playerBy(function(player)
+			return player.Character == character
+		end)
+	end
+
+	-- Teleports only get written down; `world.stuck` makes them fail.
+	local teleport: any = { TeleportInitFailed = signal() }
+	function teleport.TeleportAsync(_, place, players, options)
+		assert(not world.stuck, "teleport failed")
+		for _, player in players do
+			table.insert(world.trips, { player = player, place = place, options = options })
+		end
+	end
+	world.teleport = teleport
+	local memory: any = {}
+	function memory.UpdateAsync(_, key, change, expires)
+		assert(not world.noMemory and expires, "memory store failed")
+		local new = change(shares.memory[key])
+		if new ~= nil then
+			shares.memory[key] = new
+		end
+		return new
+	end
+	function memory.GetAsync(_, key)
+		assert(not world.noMemory, "memory store failed")
+		return shares.memory[key]
+	end
 
 	local profileStore: any = { IsClosing = false }
 	function profileStore.New(_: string, template: any)
@@ -113,10 +170,16 @@ function Server.new(): any
 	local uids = 0
 	local services: { [string]: any } = {
 		Players = playersService,
+		TeleportService = teleport,
+		MemoryStoreService = {
+			GetHashMap = function()
+				return memory
+			end,
+		},
 		HttpService = {
 			GenerateGUID = function()
 				uids += 1
-				return `id{uids}`
+				return `{world.job}_{uids}`
 			end,
 		},
 		PhysicsService = {
@@ -194,6 +257,9 @@ function Server.new(): any
 	space.GetPartBoundsInBox = function(_, at: any, size: any)
 		return if world.room then world.room(at, size) else {}
 	end
+	space.GetServerTimeNow = function()
+		return EPOCH + world.now
+	end
 	world.workspace = space
 	services.CollectionService = {
 		GetTagged = function(_, tag)
@@ -209,6 +275,7 @@ function Server.new(): any
 	local shared: { [string]: any } = {
 		game = {
 			PlaceId = 1,
+			JobId = world.job,
 			GetService = function(_, name: string)
 				return assert(services[name], `no fake {name}`)
 			end,
@@ -219,6 +286,9 @@ function Server.new(): any
 		os = setmetatable({
 			clock = function()
 				return world.now
+			end,
+			time = function()
+				return math.floor(EPOCH + world.now)
 			end,
 		}, { __index = os }),
 		warn = function(text: string)
@@ -256,6 +326,7 @@ function Server.new(): any
 			end,
 		},
 	}
+	local run: (file: string, own: string) -> any
 	-- `own` is the module that requires, for "@self/x"; "./x" is next to it.
 	local function requireFrom(own: string): (any) -> any
 		local folder = string.match(own, "^(.*/)[^/]+$") or ""
@@ -263,7 +334,10 @@ function Server.new(): any
 			if type(what) == "string" then
 				local inside = string.match(what, "^@self/(.+)$")
 				if inside and own == "" then
-					return assert(world.stubs[inside], `no stand-in for {inside}`)
+					if world.stubs[inside] == nil then
+						world.stubs[inside] = run(`src/{world.place}/server/{inside}.luau`, inside)
+					end
+					return world.stubs[inside]
 				end
 				if inside then
 					return load(`{own}/{inside}`)
@@ -274,6 +348,8 @@ function Server.new(): any
 				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then
 				return net
+			elseif what.path == "/Shared/Raid/Places" then
+				return world.places
 			elseif what.path == "/Vendor/ProfileStore" then
 				return profileStore
 			end
@@ -281,7 +357,7 @@ function Server.new(): any
 		end
 	end
 	local base = getfenv()
-	local function run(file: string, own: string): any
+	function run(file: string, own: string): any
 		local environment = table.clone(shared)
 		environment.require = requireFrom(own)
 		setmetatable(environment, { __index = base })
@@ -295,15 +371,21 @@ function Server.new(): any
 		return loaded[name]
 	end
 	world.load = load
-	-- Starts the raid server the way the game does. `stubs` stands in for the
-	-- modules that sit next to its start-up script.
-	function world.boot(stubs: { [string]: any })
-		world.stubs = stubs
-		run("src/raid/server/init.server.luau", "")
+	-- Starts the raid server the way the game does, or the lobby's with "hideout".
+	-- `stubs` stands in for modules that sit next to its start-up script.
+	function world.boot(stubs: { [string]: any }, place: string?)
+		world.stubs, world.place = stubs, place or "raid"
+		run(`src/{world.place}/server/init.server.luau`, "")
 	end
 
-	function world.join(id: number, at: any): any
-		local player: any = { UserId = id, Parent = playersService }
+	-- With `at` they always spawn right there, wherever the raid wants them.
+	-- `ticket` is the data their teleport brought along.
+	function world.join(id: number, at: any?, ticket: any?): any
+		local player: any = { UserId = id, Parent = playersService, DisplayName = `Player{id}` }
+		player.GetJoinData = function()
+			return { TeleportData = ticket }
+		end
+		player.RequestStreamAroundAsync = function() end
 		player.Kick = function(_, why)
 			player.kicked = why
 		end
@@ -312,6 +394,9 @@ function Server.new(): any
 				player.Character:Destroy()
 			end
 			player.Character = instances.character(space, at)
+			if at then
+				player.Character.PivotTo = function() end
+			end
 			player.humanoid = player.Character:FindFirstChildOfClass("Humanoid")
 		end
 		if world.stubs == nil then
