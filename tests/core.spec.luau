@@ -94,6 +94,37 @@ return {
 		local back = SpeedGuard.check(guard, Vector3.new(300, 0, 0), 0.25, Movement.SPRINT)
 		assert(back ~= nil and back.Magnitude < 1, "teleport")
 	end,
+	["jumps and falls are fine, flying and hanging in the air aren't"] = function()
+		local function try(height: (t: number) -> number, seconds: number): any
+			local guard = SpeedGuard.new()
+			SpeedGuard.reset(guard, Vector3.new(0, 3, 0), 0)
+			for i = 1, seconds * 4 do
+				local at = Vector3.new(0, height(i * 0.25), 0)
+				local back = SpeedGuard.check(guard, at, i * 0.25, Movement.SPRINT)
+					or SpeedGuard.air(guard, at, i * 0.25, at.Y <= 3)
+				if back then
+					return back
+				end
+			end
+			return nil
+		end
+		assert(try(function(t: number): number
+			return math.max(3, 3 + Movement.JUMP * t - 98 * t * t)
+		end, 3) == nil, "a jump")
+		assert(try(function(t: number): number
+			return math.max(-500, 3.1 - 98 * t * t)
+		end, 2) == nil, "a long fall")
+		local up = try(function(t: number): number
+			return 3 + t * 16
+		end, 3)
+		assert(up and up.Y <= 3.1, "flying up")
+		assert(
+			try(function(): number
+				return 40
+			end, 3),
+			"hanging in the air"
+		)
+	end,
 	["being moved by the server isn't cheating"] = function()
 		local guard = SpeedGuard.new()
 		SpeedGuard.check(guard, Vector3.zero, 0, Movement.SPRINT)

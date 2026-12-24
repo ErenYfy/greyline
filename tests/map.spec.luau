@@ -31,6 +31,9 @@ local FRONT = { crate = true, medbox = true, gunbox = true, safe = true }
 local built: { [any]: any } = {}
 local function each(run: (area: any, sketch: any) -> ())
 	for _, area in Map.areas do
+		if area.zone ~= "Gas station" then
+			continue -- buildings with stairs are checked floor by floor in layout.spec
+		end
 		built[area] = built[area] or area.build()
 		local ok, problem = pcall(run, area, built[area])
 		if not ok then
@@ -198,6 +201,7 @@ return {
 			for _, mark in sketch.marks do
 				local reach = if mark.tag == "LootPoint" or mark.tag == "QuestSpot"
 					then 5
+					elseif mark.tag == "DoorPoint" then 3 -- the mark is the hinge
 					elseif mark.tag == "EnemyPatrol" then 1
 					else 0
 				local onRoof = mark.at[2] > 10

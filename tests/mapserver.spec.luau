@@ -60,7 +60,7 @@ return {
 		assert(written.calls > 0 and written.ground > 0 and written.water > 0, "no ground")
 		assert(#tagged(world, "PlayerSpawn") == 8)
 		assert(#tagged(world, "Extract") == 6)
-		assert(#tagged(world, "QuestSpot") == 2)
+		assert(#tagged(world, "QuestSpot") == 5)
 		assert(#tagged(world, "LootPoint") > 0 and #tagged(world, "EnemyPatrol") > 0)
 		-- The models aren't uploaded yet, and it says so instead of failing.
 		assert(world.warned and string.find(world.warned, "[Map]", 1, true), "no warning")

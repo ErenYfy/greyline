@@ -2,6 +2,9 @@
 
     python tools/map/render.py <mapout folder> <area> <shot,shot,...|all> [width] [samples]
 
+A shot is a name from SHOTS or its own numbers: name=x,y,z:x,y,z:angle, eye first,
+with :in after them for a dark room.
+
 Boxes and props get the tiling surfaces the way Roblox lays them on: projected
 from the sides in each part's own space. The light is Blender's, so the game
 will look close to this but not the same.
@@ -278,8 +281,10 @@ def build():
     from kit import box as shape
 
     netting()
-    walls = []
-    for i, p in enumerate(DATA["pieces"]):
+    walls, missing = [], set()
+    for p in DATA["pieces"] + (DATA.get("near") or []):
+        if p["clear"] == 1:
+            continue
         if p["kind"] == "box":
             w, h, d = p["size"]
             b = shape((w, d, h), r=0)
@@ -290,6 +295,9 @@ def build():
             v = b.v @ r.T + np.array(m.translation)
             walls.append((material(p["id"], p["clear"], p["id"] == "glow"), p["colour"], v, b.f, [n @ r.T for n in b.n], uv))
         elif p["kind"] == "prop":
+            if p["id"] not in library.PROPS:
+                missing.add(p["id"])
+                continue
             m = roblox(p["at"], p["turn"]) @ Matrix.Scale(p["size"][0], 4)
             show(p["id"], prop_mesh(p["id"]), m)
         elif p["kind"] == "overlay":
@@ -303,6 +311,8 @@ def build():
             ob = show("overlay", me, roblox(p["at"], p["turn"]))
             ob.visible_shadow = False
     show("walls", mesh("walls", walls))
+    if missing:
+        print("not made yet:", ", ".join(sorted(missing)))
 
 
 def ground():
@@ -366,22 +376,33 @@ def ground():
     show("ground", me)
 
 
+def doors():
+    for k in DATA["marks"]:
+        if k["tag"] == "DoorPoint":
+            a = k["attributes"]
+            show("door", prop_mesh(a["Prop"]), roblox(k["at"], (0, k["turn"] + a.get("Ajar", 0), 0)))
+
+
 def grass():
     for id, x, y, z, turn, s in DATA["grass"]:
         show("grass", prop_mesh(id), roblox((x, y, z), (0, turn, 0)) @ Matrix.Scale(s, 4))
 
 
-def distance_forest():
+def distance():
     """Beyond the area: hills and a tree line, so previews don't end at an edge."""
     r = np.random.default_rng(3)
-    for _ in range(1300):
-        a, d = r.uniform(0, 2 * math.pi), r.uniform(170, 520)
+    station = AREA == "Gasstation"  # it is dumped without the land round it
+    g = DATA["ground"]
+    x0, x1 = g["x0"] - MX, g["x0"] - MX + len(g["rows"][0]) * g["step"]
+    y1, y0 = MZ - g["z0"], MZ - g["z0"] - len(g["rows"]) * g["step"]
+    wide = max(x1 - x0, y1 - y0) / 2
+    for _ in range(1300 if station else 2400):
+        a, d = r.uniform(0, 2 * math.pi), r.uniform(170, 520) if station else wide * r.uniform(0.9, 2.2)
         x, y = d * math.cos(a) - 20, d * math.sin(a) - 40
-        g = DATA["ground"]
-        inside = g["x0"] - 5 < x + MX < g["x0"] + len(g["rows"][0]) * g["step"] + 5 and g["z0"] - 5 < MZ - y < g["z0"] + len(g["rows"]) * g["step"] + 5
-        if inside or abs(y + 104) < 34:
+        if x0 - 5 < x < x1 + 5 and y0 - 5 < y < y1 + 5 or station and abs(y + 104) < 34:
             continue
-        m = Matrix.Translation((x, y, max(0, d - 250) * 0.03 - 1.6)) @ Matrix.Rotation(r.uniform(0, 6), 4, "Z") @ Matrix.Scale(r.uniform(0.85, 1.4), 4)
+        up = max(0, d - (250 if station else wide)) * 0.03 - 1.6
+        m = Matrix.Translation((x, y, up)) @ Matrix.Rotation(r.uniform(0, 6), 4, "Z") @ Matrix.Scale(r.uniform(0.85, 1.4), 4)
         show("far", prop_mesh(["spruce_tall", "spruce_mid", "birch_tall"][int(r.choice(3, p=[0.55, 0.3, 0.15]))]), m)
     me = bpy.data.meshes.new("far")
     me.from_pydata([(-2500, -2500, -1.6), (2500, -2500, -1.6), (2500, 2500, -1.6), (-2500, 2500, -1.6)], [], [(0, 1, 2, 3)])
@@ -391,8 +412,7 @@ def distance_forest():
     finish(m, m.node_tree.nodes["Principled BSDF"].outputs[0])
     me.materials.append(m)
     show("far", me)
-    for s in (-1, 1):
-        x0, x1 = (-1400, -189) if s < 0 else (152, 1400)
+    for x0, x1 in ((-1400, -189), (152, 1400)) if station else ():
         b = library.box((x1 - x0, 32.2, 0.8), ((x0 + x1) / 2, -104.5, -0.3), r=0)
         show("far road", mesh("far road", [(material("asphalt"), (214, 214, 216), b.v, b.f, b.n, project(b.v, b.f, SURFACES["asphalt"]["tile"]))]))
 
@@ -454,28 +474,53 @@ def sky(kind="day"):
     show("sun", sun).rotation_euler = SUN
 
 
-# name: (eye, look at) in the area's own space, x east, y up, z south; field of view
-SHOTS = {
+# name: (eye, look at) in the area's own space, x east, y up, z south; field of
+# view; exposure when it isn't the outdoor one
+IN = 1.35
+SHOTS = {"Gasstation": {
     "road": ((-92, 6.2, 112), (4, 8.5, 45), 50),
     "front": ((72, 6.0, 92), (4, 8.5, 28), 54),
     "pumps": ((-30, 5.8, 63), (14, 5.4, 46), 54),
-    "shop": ((14.6, 5.8, 15.2), (-9, 4.0, 0), 64),
-    "till": ((5, 5.8, 6), (46, 4.2, 5), 62),
-    "workshop": ((-18.6, 6, -10.5), (-44, 4, 9), 70),
-    "bay": ((-37, 5.6, 33), (-41, 5.2, -6), 66),
-    "office": ((29.4, 6.9, -9.0), (18.5, 2.6, -17.6), 78),
-    "stock": ((-14.6, 6, -7.4), (8, 3.4, -16.4), 70),
+    "shop": ((14.6, 5.8, 15.2), (-9, 4.0, 0), 64, IN),
+    "till": ((5, 5.8, 6), (46, 4.2, 5), 62, IN),
+    "workshop": ((-18.6, 6, -10.5), (-44, 4, 9), 70, IN),
+    "bay": ((-37, 5.6, 33), (-41, 5.2, -6), 66, 0.6),
+    "office": ((29.4, 6.9, -9.0), (18.5, 2.6, -17.6), 78, IN),
+    "stock": ((-14.6, 6, -7.4), (8, 3.4, -16.4), 70, IN),
     "yard": ((70, 6.2, -40), (0, 6, -25), 60),
     "forest": ((-112, 11.5, 62), (0, 8, 34), 50),
     "above": ((150, 128, 176), (6, -6, 24), 46),
-}
+}, "Towncentre": {
+    "crossing": ((6, 6, 196), (-10, 13, 60), 60),
+    "square": ((72, 6, 122), (92, 12, 84), 62),
+    "pharmacy": ((8, 6, 22), (-42, 9, -6), 64),
+    "hotel": ((6, 6, 222), (-44, 14, 246), 66),
+    "police": ((4, 6, 300), (50, 9, 326), 66),
+    "medicine": ((-34, 5.5, -4), (-90, 3, 8), 70, IN),
+    "lobby": ((-34, 5.5, 252), (-95, 4, 222), 72, IN),
+    "tools": ((36, 5.5, 206), (100, 3, 232), 70, IN),
+    "above_town": ((230, 150, 330), (-10, 0, 110), 50),
+}, "Apartmentblocks": {
+    "path": ((-405, 6, 276), (-560, 16, 262), 62),
+    "lane": ((-350, 6, 200), (-400, 18, 320), 66),
+    "playground": ((-440, 6, 276), (-560, 12, 290), 64),
+    "corridor": ((-512, 7, 230), (-400, 5.6, 230), 72, IN),
+    "flat": ((-406.6, 7.4, 323), (-423, 3.6, 305), 78, IN),
+    "above_blocks": ((-250, 130, 560), (-480, 0, 310), 50),
+}}
 
 
 def shoot(name):
-    eye, at, fov = SHOTS[name]
+    if "=" in name:
+        name, eye, at, fov, *room = name.replace("=", ":").split(":")
+        eye, at, fov = [float(v) for v in eye.split(",")], [float(v) for v in at.split(",")], float(fov)
+        light = [IN] if room else []
+    else:
+        eye, at, fov, *light = SHOTS[AREA][name]
+    ox, oy, oz = DATA["origin"]
     cam = bpy.data.cameras.new("cam")
     ob = show("cam", cam)
-    e, a = Vector((eye[0], -eye[2], eye[1])), Vector((at[0], -at[2], at[1]))
+    e, a = (Vector((p[0] + ox - MX, -(p[2] + oz - MZ), p[1] + oy)) for p in (eye, at))
     ob.location = e
     ob.rotation_euler = (a - e).to_track_quat("-Z", "Y").to_euler()
     cam.lens_unit = "FOV"
@@ -483,11 +528,10 @@ def shoot(name):
     cam.angle = math.radians(fov)
     cam.clip_end, cam.clip_start = 4000, 0.05
     scene.camera = ob
-    indoor = name in ("shop", "till", "workshop", "office", "stock", "bay")
-    scene.view_settings.exposure = {"bay": 0.6}.get(name, 1.35 if indoor else 0.5)
+    scene.view_settings.exposure = light[0] if light else 0.5
     for node in _haze:
-        node.inputs["From Min"].default_value = 230 if name == "above" else 60
-        node.inputs["From Max"].default_value = 1130 if name == "above" else 960
+        node.inputs["From Min"].default_value = 230 if name.startswith("above") else 60
+        node.inputs["From Max"].default_value = 1130 if name.startswith("above") else 960
     scene.render.filepath = str(OUT / f"shots/{name}.png")
     t = time.time()
     bpy.ops.render.render(write_still=True)
@@ -499,8 +543,9 @@ if __name__ == "__main__":
     (OUT / "shots").mkdir(exist_ok=True)
     build()
     ground()
+    doors()
     grass()
-    distance_forest()
+    distance()
     lights()
     sky()
     r = scene.render
@@ -511,6 +556,9 @@ if __name__ == "__main__":
     c.adaptive_threshold = 0.03
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 6, 3, 2
     c.transparent_max_bounces = 24
+    # The game's Ambient: no room is ever fully black.
+    c.use_fast_gi, c.fast_gi_method = True, "ADD"
+    scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05, 12
     c.sample_clamp_indirect = 4
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
@@ -520,5 +568,5 @@ if __name__ == "__main__":
         r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = map(float, os.environ["CROP"].split(","))
     tris = sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in scene.objects if ob.type == "MESH" and not ob.name.startswith("far"))
     print(f"built in {time.time() - t:.0f} s, {tris:,} triangles", flush=True)
-    for name in SHOTS if WANT == "all" else WANT.split(","):
+    for name in SHOTS[AREA] if WANT == "all" else WANT.split(";" if "=" in WANT else ","):
         shoot(name)

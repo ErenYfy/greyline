@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Drifters = require("./Drifters")
 local Hands = require("./Hands")
 local Health = require("./Health")
@@ -16,6 +17,7 @@ local Progress = require("./Progress")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local RaidFlow = require("./RaidFlow")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Saves = require("./Saves")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
@@ -117,15 +119,33 @@ local function onPlace(player: Player, spot: unknown)
 	end)
 end
 
+-- They shot one of their own squad.
+local function blame(player: Player)
+	local data = Saves.data(player)
+	if data == nil then
+		return
+	end
+	local alone = Blame.add(data.blame, os.time())
+	Progress.changed(player, function(progress)
+		progress.xp = Blame.xp(progress.xp)
+	end)
+	Progress.say(
+		player,
+		if alone > 0
+			then `You killed your own squad mate again. No squads for {alone // 60} minutes`
+			else "You killed your own squad mate. Next time you play alone for a while"
+	)
+end
+
 local function onDeath(character: Model, death: Health.Death)
 	local killer = death.by and Players:GetPlayerFromCharacter(death.by)
 	if death.player then
 		stop(death.player)
 	end
-	-- Shooting your own squad earns nothing.
 	if killer == nil or killer == death.player or Drifters.is(killer) then
 		return
 	elseif death.player and RaidFlow.sameSquad(killer, death.player) then
+		blame(killer)
 		return
 	end
 	local kind = character:GetAttribute("Enemy")
