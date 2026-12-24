@@ -1,7 +1,5 @@
 --!strict
 -- Makes an enemy's body: the same plain R15 soldier the players have.
-local Players = game:GetService("Players")
-
 local Rig = require("../Rig")
 
 local Body = {}
@@ -19,7 +17,6 @@ local ANIMATIONS: { [string]: string } = {
 	run = "rbxassetid://507767714",
 }
 local RUNNING = 12.5 -- studs per second
-local AGAIN = 3 -- seconds until the next try when Roblox made no body
 
 export type Body = { model: Model, humanoid: Humanoid, root: BasePart, head: BasePart }
 
@@ -63,22 +60,6 @@ local function animate(humanoid: Humanoid)
 	end)
 end
 
--- Asks Roblox's servers, so it can fail. No enemies at all would be worse than
--- some a little later.
-local function blank(description: HumanoidDescription): Model
-	while true do
-		local ok, made = pcall(function()
-			return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
-		end)
-		if ok then
-			Rig.prepare(made)
-			return made
-		end
-		warn(`[Ai] no body: {made}`)
-		task.wait(AGAIN)
-	end
-end
-
 function Body.make(kind: string, at: Vector3, parent: Instance, random: () -> number): Body
 	local skin = SKIN[math.floor(random() * #SKIN) + 1]
 	local description = Instance.new("HumanoidDescription")
@@ -86,7 +67,7 @@ function Body.make(kind: string, at: Vector3, parent: Instance, random: () -> nu
 	-- The plain blocks all gear is made for (Shared/Wear/Soldier).
 	description.BodyTypeScale = 0
 	description.ProportionScale = 0
-	local model = blank(description)
+	local model = Rig.new(description)
 	model.Name = kind
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("Enemy", kind)
