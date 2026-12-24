@@ -262,6 +262,29 @@ function InventoryServer.close(uid: string)
 	end
 end
 
+-- For enemies: moves up to `most` things from something open to a person that
+-- isn't a player. `order` says which are worth it, best first. What doesn't fit stays.
+function InventoryServer.collect(uid: string, person: Item, order: (from: Item) -> { string }, most: number)
+	local root = roots[uid]
+	if root == nil or root.owner then
+		return
+	end
+	local taken = 0
+	for _, wanted in order(root.item) do
+		local place = Inventory.find(root.item, wanted)
+		local spot = if place then Inventory.quickSpot(person, place.item) else nil
+		if spot and Inventory.move(root.item, wanted, person, spot, nil, Saves.newUid) == nil then
+			taken += 1
+			if taken >= most then
+				break
+			end
+		end
+	end
+	if taken > 0 then
+		changed(root)
+	end
+end
+
 function InventoryServer.onClosed(listener: (uid: string) -> ())
 	table.insert(emptyListeners, listener)
 end

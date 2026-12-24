@@ -58,6 +58,17 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 	},
+	hat_railway = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hat",
+				body = "Head",
+				centre = Vector3.new(0.0041, 0.3385, -0.0834),
+				size = Vector3.new(1.5719, 0.6792, 1.7381),
+			},
+		},
+	},
 	hat_ushanka = {
 		kind = "hat",
 		pieces = {
@@ -77,6 +88,17 @@ local shapes: { [string]: Types.Shape | string } = {
 				body = "Head",
 				centre = Vector3.new(-0.0017, 0.4132, 0.0005),
 				size = Vector3.new(1.3925, 0.7025, 1.3925),
+			},
+		},
+	},
+	hat_widebrim = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hat",
+				body = "Head",
+				centre = Vector3.new(0.0101, 0.5107, -0.0035),
+				size = Vector3.new(2.2007, 0.6845, 2.2081),
 			},
 		},
 	},

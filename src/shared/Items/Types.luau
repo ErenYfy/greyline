@@ -31,6 +31,7 @@ export type Def = {
 	key: { uses: number }?,
 	money: boolean?,
 	special: boolean?, -- goes in the special slots, which are kept after dying
+	trophy: boolean?, -- only bosses have one: never loot, in no shop
 	goods: ("tool" | "valuable")?, -- no use of its own; which trader wants it
 }
 

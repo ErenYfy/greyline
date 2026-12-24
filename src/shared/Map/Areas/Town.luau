@@ -618,6 +618,7 @@ local function police(new: New)
 		b:patrol(2, p[1], p[2])
 	end
 	b:enemy(1, 62, 39, 0.5)
+	b:enemy(2, 3.5, 13, 0.5, "lookout")
 	b:light(1, 18, 40, 30)
 	b:light(1, 80, 39, 40)
 	b:light(2, 30, 39, 40)

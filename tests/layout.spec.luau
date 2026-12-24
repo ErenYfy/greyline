@@ -208,6 +208,9 @@ return {
 					zone.patrols += 1
 				elseif mark.tag == "EnemySpawn" then
 					zone.spawns += 1
+					if not Walk.near(g, reached, mark.at[1], mark.at[2], mark.at[3], 0, 1, 1) then
+						wrong(`something stands on {name(mark)}`)
+					end
 					-- A group stands 7 studs round the point.
 					local free = 0
 					for k = 1, 8 do

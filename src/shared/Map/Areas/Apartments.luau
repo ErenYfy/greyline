@@ -395,7 +395,7 @@ local function courtyards(s: Sketch.Sketch)
 		{ -470, 480 },
 	})
 	y.enemy(-520, 270, 0.4)
-	y.enemy(-540, 374, 0.4)
+	y.enemy(-534, 367, 0.4)
 	y.enemy(-362, 330, 0.35)
 	y.enemy(-632, 380, 0.3)
 end
@@ -434,7 +434,7 @@ function Apartments.build(): Sketch.Sketch
 		open = { "-oo-o o-o--", "oo-o- --ooo", "o-o-o -o--o", "--oo- o-oo-" },
 		broken = { "-x-- xx--", "x--- --xx", "xx-- ----", "--x- --x-" },
 	})
-	block(new, 4, {
+	local across = block(new, 4, {
 		x = -340,
 		z = 210,
 		w = 60,
@@ -442,6 +442,8 @@ function Apartments.build(): Sketch.Sketch
 		open = { "o-oo- -oo-o", "-o-oo oo-o-", "oo--o -o-oo", "-oo-o o-oo-" },
 		broken = { "--x- -x--", "---x x---", "x--- ---x", "-x-- --x-" },
 	})
+	-- Looks up the road from the end of the corridor.
+	across:enemy(4, 30, 3.5, 0.5, "lookout")
 	-- Flat 3B, and what somebody hauled up to the top floor.
 	middle:put(3, "gun_crate", 84.8, 3.4, 0, "gunbox")
 	middle:put(3, "safe", 104.5, 22.5, 180, "safe")
@@ -452,6 +454,7 @@ function Apartments.build(): Sketch.Sketch
 	middle:quest(4, "apartments", 118, 0.2, 30)
 	middle:enemy(4, 13, 47, 0.6)
 	middle:enemy(1, 13, 47, 0.4)
+	middle:enemy(4, 227, 13, 1, "brandt")
 	north:enemy(3, 13, 47, 0.45)
 	south:enemy(2, 13, 47, 0.45)
 	courtyards(s)

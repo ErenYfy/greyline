@@ -1,5 +1,5 @@
 --!strict
--- How many enemies a raid gets, when, and where they may appear.
+-- How many drifters a raid gets, when, and where they may appear.
 export type Point = { position: Vector3, zone: string, danger: number, kind: string }
 
 type Choice = { point: Point, score: number }
@@ -7,13 +7,11 @@ type Choice = { point: Point, score: number }
 local Waves = {}
 
 Waves.TIMES = { 0, 4 * 60, 11 * 60, 19 * 60 } -- seconds into the raid
-Waves.MOST = 20 -- Drifters alive at once
-Waves.BOSS = 0.75 -- how often the Foreman is in
-Waves.GUARDS = 3
+Waves.MOST = 20 -- drifters alive at once
 Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first wave
 
--- How many should join in this wave.
+-- How many should join in this wave. `alive` counts drifters only.
 function Waves.size(wave: number, players: number, alive: number): number
 	local wanted = if wave == 1 then 6 + 2 * players else 2 + players
 	return math.clamp(wanted, 0, math.max(0, Waves.MOST - alive))
