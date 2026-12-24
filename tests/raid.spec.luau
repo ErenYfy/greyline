@@ -12,6 +12,7 @@ local Rules = harness.shared("Raid/Rules")
 local Sheet = harness.shared("Menu/Sheet")
 local Spawns = harness.shared("Raid/Spawns")
 local Body = harness.shared("Health/Body")
+local Injuries = harness.shared("Health/Injuries")
 local Cause = harness.shared("Health/Cause")
 local Blame = harness.shared("Raid/Blame")
 local Standing = harness.shared("Raid/Standing")
@@ -409,6 +410,8 @@ return {
 				xp = 500,
 				late = false,
 				notes = { quests = "1 done" },
+				money = 9000,
+				injuries = { state = Injuries.after(nil, 20, 0), speed = 1 },
 			}
 			local sheet = LobbyLayout.solve(view, screen)
 			local names: { [string]: boolean } = {}
@@ -429,6 +432,7 @@ return {
 					"decline",
 					"invite",
 					"go",
+					"treat",
 				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)

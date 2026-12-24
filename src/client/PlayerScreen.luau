@@ -14,8 +14,14 @@ local PlayerScreen = {}
 
 local tab: PlayerLayout.Tab = "raids"
 local boards: any = nil
+local askedAt = -math.huge
+local AGAIN = 30 -- seconds until the boards are asked for once more
 
 function PlayerScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet
+	if tab == "boards" and os.clock() - askedAt > AGAIN then
+		askedAt = os.clock()
+		Net.event("Boards"):FireServer()
+	end
 	local stash = InventoryClient.stash()
 	return PlayerLayout.solve({
 		width = width,
@@ -34,7 +40,7 @@ function PlayerScreen.click(action: Sheet.Action)
 	if action.name == "playerTab" then
 		tab = action.arg
 		if tab == "boards" then
-			Net.event("Boards"):FireServer()
+			askedAt = -math.huge
 		end
 	end
 end
