@@ -21,7 +21,7 @@ local list: { Spot } = {
 	{ id = "town_hall", name = "on the mayor's desk in the town hall", built = true },
 	{ id = "police", name = "on the chief's desk upstairs at the police station", built = true },
 	{ id = "hotel", name = "at the hotel reception", built = true },
-	{ id = "factory_office", name = "in the Foreman's office", built = false },
+	{ id = "factory_office", name = "in the Foreman's office", built = true },
 	{ id = "radio_hill", name = "in the hut on Radio Hill", built = true },
 	{ id = "canal_bridge", name = "under the canal bridge", built = true },
 }

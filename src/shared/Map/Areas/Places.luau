@@ -431,7 +431,7 @@ local function reception(s: Sketch.Sketch, y: Shell.Yard, r: Dice.Dice)
 		{ "pram", 9, 16, 220 },
 		{ "field_fence_down", 32, 27, 0 },
 	})
-	s:prop("poster_missing", 12.6, 9.4, 24.9, 0, 0.6)
+	s:prop("poster_missing", 35.06, 4.6, 2, -90, 0.9)
 	s:light(-10, 7, -18, 22, 0.8, { 255, 226, 180 })
 	y.patrol({
 		{ -20, 2 },

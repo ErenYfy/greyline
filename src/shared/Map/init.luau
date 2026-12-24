@@ -1,6 +1,7 @@
 --!strict
 -- The map as plain data: the whole layout, plus every area built so far.
 local Apartments = require("@self/Areas/Apartments")
+local Border = require("@self/Areas/Border")
 local Canal = require("@self/Areas/Canal")
 local Checkpoint = require("@self/Areas/Checkpoint")
 local Docks = require("@self/Areas/Docks")
@@ -27,24 +28,29 @@ export type Area = {
 
 local Map = {}
 
-Map.areas =
-	{ GasStation, Town, Apartments, RailYard, Docks, Canal, Sawmill, RadioHill, Checkpoint } :: { Area }
+Map.areas = {
+	GasStation,
+	Town,
+	Apartments,
+	RailYard,
+	Factory,
+	Docks,
+	Canal,
+	EastBridge,
+	Sawmill,
+	RadioHill,
+	Checkpoint,
+} :: { Area }
 
 table.move(Places, 1, #Places, #Map.areas + 1, Map.areas) -- the small ones in between
 
 -- Laid out but not dressed: walls, rooms, cover and marks are final, models are
 -- still missing (Wanted.luau). The server doesn't build these. When an area is
 -- finished it moves up to `areas`.
-Map.planned = {
-	Factory,
-	EastBridge,
-} :: { Area }
+Map.planned = {} :: { Area }
 
--- The roads and the railway, for the whole map. The server builds them.
-Map.roads = Roads :: Area
-
--- Everything between the areas.
-Map.between = { Roads, Woods } :: { Area }
+-- Everything between the areas, over the whole map. The server builds it too.
+Map.between = { Roads, Woods, Border } :: { Area }
 
 -- Player spawns and extracts belong to the whole map, not to one area.
 function Map.edges(): Sketch.Sketch

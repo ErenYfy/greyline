@@ -499,7 +499,7 @@ def sky(kind="day"):
 
 # name: (eye, look at) in the area's own space, x east, y up, z south; field of
 # view; exposure when it isn't the outdoor one
-IN, HALL = 1.35, 1.9
+IN, HALL = 1.35, 1.6
 SHOTS = {"Gasstation": {
     "road": ((-92, 6.2, 112), (4, 8.5, 45), 50),
     "front": ((72, 6.0, 92), (4, 8.5, 28), 54),
@@ -530,6 +530,18 @@ SHOTS = {"Gasstation": {
     "corridor": ((-512, 7, 230), (-400, 5.6, 230), 72, IN),
     "flat": ((-406.6, 7.4, 323), (-423, 3.6, 305), 78, IN),
     "above_blocks": ((-250, 130, 560), (-480, 0, 310), 50),
+}, "Factory": {
+    "gate": ((4, 6, -346), (-20, 14, -470), 60),
+    "reactors": ((-172, 6.2, -604), (-90, 14, -720), 72, HALL),
+    "catwalk": ((-74, 21, -688), (-180, 16, -700), 72, HALL),
+    "packing": ((48, 6.2, -632), (-30, 8, -740), 70, HALL),
+    "lab": ((139, 6.2, -760), (165, 3.5, -812), 72, IN),
+    "cold_lab": ((210, 20, -760), (150, 17.5, -812), 72, IN),
+    "presses": ((112, 6.4, -470), (180, 8, -560), 72, HALL),
+    "boilers": ((36, 6.2, -490), (0, 6, -535), 76, HALL),
+    "north": ((-14, 6, -806), (-190, 22, -842), 66),
+    "alley": ((74, 6, -420), (74, 12, -640), 62),
+    "above_works": ((330, 200, -210), (10, -20, -640), 50),
 }, "Docks": {
     "quay": ((-560, 6.4, 657), (-430, 10, 632), 60),
     "waterside": ((-399, -4, 717), (-452, 9, 640), 74),
@@ -582,9 +594,11 @@ def shoot(name):
     cam.clip_end, cam.clip_start = 4000, 0.05
     scene.camera = ob
     scene.view_settings.exposure = light[0] if light else 0.5
+    # Rooms get their light from small lamps: with few samples the denoiser smears their floors.
+    scene.cycles.samples = SAMPLES * 3 if light else SAMPLES
     for node in _haze:
-        node.inputs["From Min"].default_value = 230 if name.startswith("above") else 60
-        node.inputs["From Max"].default_value = 1130 if name.startswith("above") else 960
+        node.inputs["From Min"].default_value = 420 if name.startswith("above") else 60
+        node.inputs["From Max"].default_value = 2100 if name.startswith("above") else 960
     scene.render.filepath = str(OUT / f"shots/{name}.png")
     t = time.time()
     bpy.ops.render.render(write_still=True)
@@ -614,6 +628,7 @@ if __name__ == "__main__":
     c.use_fast_gi, c.fast_gi_method = True, "ADD"
     scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05, 12
     c.sample_clamp_indirect = 4
+    c.sample_clamp_direct = 12
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     r.use_persistent_data = True

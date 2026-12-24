@@ -36,6 +36,7 @@ local function depot(new: New, yard: Shell.Yard)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})
@@ -120,6 +121,7 @@ local function coldStore(new: New)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})
@@ -196,6 +198,7 @@ local function hall(new: New)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})
@@ -281,6 +284,7 @@ local function engineShed(new: New)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})
@@ -341,6 +345,7 @@ local function sorting(new: New)
 		glass = "steel",
 		front = "steel_door",
 		inside = "steel_door",
+		floor = "screed",
 		ceiling = false,
 		bands = false,
 	})

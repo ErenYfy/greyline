@@ -54,6 +54,8 @@ Plan.pads = {
 	{ x0 = -640, z0 = -692, x1 = -376, z1 = -478, surface = "soil" }, -- sawmill
 	{ x0 = -872, z0 = -42, x1 = -790, z1 = 40, surface = "gravel", y = 30 }, -- radio hill
 	{ x0 = 812, z0 = 778, x1 = 940, z1 = 896, surface = "gravel" }, -- south checkpoint
+	{ x0 = -994, z0 = 658, x1 = -946, z1 = 674, surface = "gravel" }, -- canal weir, north bank
+	{ x0 = -990, z0 = 778, x1 = -954, z1 = 794, surface = "soil" }, -- and south bank
 } :: { Pad }
 
 -- Small places in between, by their middle, with a level pad under each. `y` is

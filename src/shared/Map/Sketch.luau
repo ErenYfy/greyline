@@ -71,6 +71,7 @@ export type Sketch = {
 		turn: number?,
 		size: { number }?
 	) -> (),
+	fire: (self: Sketch, x: number, y: number, z: number) -> (),
 	door: (
 		self: Sketch,
 		prop: string,
@@ -271,6 +272,12 @@ function Sketch.mark(
 		attributes = attributes or {},
 		size = size or { 1, 1, 1 },
 	})
+end
+
+-- A drum with a fire in it, standing on the ground at the point.
+function Sketch.fire(self: any, x: number, y: number, z: number)
+	Sketch.prop(self, "burning_drum", x, y, z, (x * 37 + z * 11) % 360)
+	Sketch.mark(self, "Fire", x, y + 2.75, z, { Size = 1 })
 end
 
 -- A door that opens (see Map/Doors). `turn` is where it stands shut, hinge at

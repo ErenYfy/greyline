@@ -523,7 +523,7 @@ return {
 
 	["forests and hedges keep off roads, yards, spawns and ways out"] = function()
 		for _, area in Map.between do
-			for _, piece in if area == Map.roads then {} else known(area).sketch.pieces do
+			for _, piece in if area.zone ~= "Woods and fields" then {} else known(area).sketch.pieces do
 				if piece.kind ~= "prop" or piece.id == "jersey_barrier" or piece.id == "truck_logs" then
 					continue
 				end

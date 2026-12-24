@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
@@ -19,7 +19,7 @@ export type Name =
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
-	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
+	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such)
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
@@ -57,6 +57,7 @@ export type Name =
 	| "DoorUse" -- client: opens, closes or unlocks this door model
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
+	| "LootNear" -- server to owner: things to find that came near (uid, item id, place), and uids that are gone or far
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
@@ -114,11 +115,47 @@ local NAMES: { Name } = {
 	"MarketRows",
 	"MarketMine",
 	"Thunder",
+	"LootNear",
 	"DoorNo",
 	"MineClick",
 	"KnownItems",
 	"QuickKeys",
 	"DoorUse",
+}
+
+-- What a client ever sends. Anything else that comes from one was sent by a
+-- cheat; see server/Guard.
+local FROM_CLIENT: { [Name]: boolean } = {
+	GunFire = true,
+	GunReload = true,
+	GunMode = true,
+	GunLamps = true,
+	Stance = true,
+	Look = true,
+	SquadCall = true,
+	HealthUse = true,
+	HealthCancel = true,
+	GrenadePick = true,
+	GrenadePull = true,
+	GrenadeThrow = true,
+	MeleeSwing = true,
+	MeleeStrike = true,
+	WearSwing = true,
+	Uniform = true,
+	InventoryAsk = true,
+	RaidUse = true,
+	RaidLeave = true,
+	LobbyAsk = true,
+	TraderAsk = true,
+	ProgressAsk = true,
+	QuestPlace = true,
+	InsuranceAsk = true,
+	HideoutAsk = true,
+	MarketAsk = true,
+	QuickKeys = true,
+	DoorUse = true,
+	Settings = true,
+	Callout = true,
 }
 
 local folder: Folder
@@ -139,5 +176,8 @@ end
 function Net.event(name: Name): RemoteEvent
 	return folder:WaitForChild(name) :: RemoteEvent
 end
+
+Net.names = NAMES
+Net.fromClient = FROM_CLIENT
 
 return Net
