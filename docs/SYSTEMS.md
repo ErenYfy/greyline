@@ -67,6 +67,12 @@ Parts with these CollectionService tags, invisible and without collision. Withou
 
 Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
+## Guns and rounds
+
+A gun's numbers aren't tuned. `Guns/Figures` has the real figures (weight, fire rate, bullet speed, accuracy, magazine), `Guns/Points` where its parts are, and `Guns/Make` turns them into recoil, handling, heat and reload with the same rules for every gun. To change how a gun plays, fix its figure or the rule. The item in `Items/Guns` comes from the same table, so a gun with figures, points and fitting data is in the game as soon as `Make.ready` says it can be loaded and fired. How it's held and reloaded is per kind (`View/Holds`, `View/Reloads`), never per gun.
+
+`Items/Ammo` has every round. Its price follows from what it does. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
+
 ## How traders pick their stock
 
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.

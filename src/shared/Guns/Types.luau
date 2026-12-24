@@ -1,6 +1,7 @@
 --!strict
 -- What a gun is. Everything about how it's held comes from `rig` (generated from
--- the Blender model), never from numbers tuned for one gun.
+-- the Blender model), never from numbers tuned for one gun. Make.luau works out the rest from the
+-- real figures.
 export type Rig = {
 	points: { [string]: Vector3 },
 	pivots: { [string]: Vector3 },
@@ -34,13 +35,13 @@ export type Gun = {
 	rpm: number,
 	magSize: number,
 	muzzleSpeed: number, -- studs per second
-	damage: number,
 	spread: number, -- degrees, the gun's own accuracy
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds
 	sounds: string, -- key in Guns/Sounds
+	locksOpen: boolean, -- the bolt stays back after the last round
 	heatUp: number?, -- share of red hot per shot
 	reliability: number?, -- 1 is normal, 2 jams half as often
 	loud: number?, -- 1 is a bare muzzle; a suppressor makes it less

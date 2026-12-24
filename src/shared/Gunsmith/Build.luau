@@ -6,6 +6,7 @@ local Fit = require("./Fit")
 local Guns = require("../Guns")
 local ItemTypes = require("../Items/Types")
 local Numbers = require("./Numbers")
+local Types = require("./Types")
 
 type Item = ItemTypes.Item
 
@@ -92,21 +93,26 @@ local function factor(change: number, least: number): number
 end
 
 -- Where the bullet comes out, with this barrel and whatever is screwed on it.
-local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig): Vector3
+local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig, data: Types.GunSlots): Vector3
 	local at = base.points.Muzzle
 	local own = base.points.Mount_muzzle or at
 	for _, spot in spots do
 		if spot.closed then
 			continue
 		end
-		local point = spot.part and spot.part.points and spot.part.points.Muzzle
+		local part = spot.part
+		local point = part and part.points and part.points.Muzzle
 		if spot.slot.name == "barrel" and point then
 			at = spot.frame * point
 		elseif spot.slot.name == "muzzle" then
-			if point then
-				at = spot.frame * point
-			elseif spot.part then
+			local bare = part == nil
+				and data.factory[spot.path] == nil
+				and spot.holder.id == spots[1].holder.id
+			if bare or (part and (data.art[part.id] or point == nil)) then
+				-- What the gun's own model has there.
 				at = spot.frame.Position + (base.points.Muzzle - own)
+			elseif point then
+				at = spot.frame * point
 			else
 				at = spot.frame.Position
 			end
@@ -118,13 +124,14 @@ end
 -- The gun to shoot with. Nil when a part it can't do without is missing.
 function Build.gun(item: Item): Guns.Gun?
 	local base = Guns.get(item.id)
-	if base == nil or #Fit.missing(item) > 0 then
+	local data = Fit.data(item.id)
+	if base == nil or data == nil or #Fit.missing(item) > 0 then
 		return nil
 	end
 	local spots = Fit.spots(item)
 	local c = Build.change(item)
 	local points = table.clone(base.rig.points)
-	points.Muzzle = muzzleAt(spots, base.rig)
+	points.Muzzle = muzzleAt(spots, base.rig, data)
 	local zoom, sighted = 1, false
 	local caliber = base.caliber
 	for _, spot in spots do
@@ -161,7 +168,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.caliber = caliber
 	gun.muzzleSpeed = base.muzzleSpeed * factor(c.speed, 0.5)
 	gun.spread = base.spread * factor(c.spread, 0.3)
-	gun.loud = factor(c.loud, 0.15)
+	gun.loud = math.max(0.15, (base.loud or 1) * factor(c.loud, 0.15))
 	gun.aimZoom = base.aimZoom / zoom
 	gun.aimTime = base.aimTime
 		* factor(c.aim, 0.5)

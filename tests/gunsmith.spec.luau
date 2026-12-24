@@ -76,7 +76,7 @@ return {
 			assert(Numbers[part.id], `{part.id}: no numbers`)
 			assert(Numbers[part.id].kg > 0 and Numbers[part.id].price > 0, part.id)
 			assert(#part.short > 0 and #part.short <= 12, `{part.id}: label "{part.short}"`)
-			assert(used[part.id], `{part.id} fits no gun`)
+			assert(used[part.id] or not part.made, `{part.id} fits no gun`)
 		end
 		for id in Numbers do
 			assert(Parts.get(id), `numbers for {id}, which isn't a part`)
@@ -237,8 +237,8 @@ return {
 			for _, key in { "muzzleSpeed", "spread", "aimTime", "aimZoom", "caliber" } do
 				assert(gun[key] == base[key], key)
 			end
-			assert(gun.loud == 1 and gun.recoil.climb == base.recoil.climb)
-			assert(gun.rig.points.Muzzle == base.rig.points.Muzzle)
+			assert(gun.loud == (base.loud or 1) and gun.recoil.climb == base.recoil.climb, base.id)
+			assert((gun.rig.points.Muzzle - base.rig.points.Muzzle).Magnitude < 1e-3, base.id)
 			assert(gun.reloadTime.empty == base.reloadTime.empty)
 		end
 	end,

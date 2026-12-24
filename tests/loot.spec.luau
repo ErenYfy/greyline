@@ -37,7 +37,8 @@ return {
 						return false
 					end)
 					if item.id == "@crate" then
-						assert(#Inventory.repair(item) == 0, `{kind}: broken container`)
+						local broken = Inventory.repair(item)
+						assert(#broken == 0, `{kind}: broken container, {broken[1] and broken[1].id}`)
 					end
 				end
 			end
@@ -50,7 +51,13 @@ return {
 		end
 	end,
 	["cheap things are common and dear things are rare"] = function()
-		local random, count = dice(9), {}
+		local random, count = dice(9), { cheap = 0, dear = 0 }
+		local kinds = { cheap = 0, dear = 0 }
+		for _, def in Items.list do
+			if def.gun then
+				kinds[if def.price < 25000 then "cheap" else "dear"] += 1
+			end
+		end
 		for _ = 1, 4000 do
 			local item = LootRoll.one(
 				{ empty = 0, rarity = 1, sorts = { gun = 1, magazine = 1, ammo = 1 } },
@@ -58,8 +65,13 @@ return {
 				random
 			)
 			count[item.id] = (count[item.id] or 0) + 1
+			local def = Items.get(item.id)
+			if def.gun then
+				count[if def.price < 25000 then "cheap" else "dear"] += 1
+			end
 		end
-		assert(count.ammo_556_fmj and count.ar556_sentry and count.mag_ar556_30)
+		assert(count.ammo_556_fmj, "no common rounds")
+		assert(count.cheap / kinds.cheap > 1.5 * count.dear / kinds.dear, "dear guns are too common")
 	end,
 	["a found gun has a magazine with ordinary rounds"] = function()
 		local item = LootRoll.make(Items.get("ar556_sentry"), uid, dice(3))
