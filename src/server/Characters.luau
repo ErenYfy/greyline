@@ -10,6 +10,7 @@ local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Rig = require("./Rig")
 local SpeedGuard = require(ReplicatedStorage.Shared.SpeedGuard)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
@@ -27,9 +28,15 @@ local TROUSERS = Color3.fromRGB(74, 70, 58)
 local guards: { [Player]: SpeedGuard.Guard } = {}
 local limiter = RateLimiter.new(20, 12)
 local spawned: { (player: Player, character: Model) -> () } = {}
+local putBack: { (character: Model) -> () } = {}
 
 function Characters.onSpawn(callback: (player: Player, character: Model) -> ())
 	table.insert(spawned, callback)
+end
+
+-- Someone who was too fast or in the air is somewhere else at once, not by falling.
+function Characters.onPutBack(callback: (character: Model) -> ())
+	table.insert(putBack, callback)
 end
 
 -- The server itself moved this player, so don't treat it as cheating.
@@ -56,7 +63,7 @@ function Characters.look(): HumanoidDescription
 end
 
 -- A new body for this player, standing at `at` (on the ground). Yields. Returns
--- nil when they left in the meantime.
+-- nil when they left in the meantime or Roblox couldn't make one: try again.
 function Characters.spawn(player: Player, at: CFrame): Model?
 	if player.Parent == nil then
 		return nil
@@ -65,12 +72,19 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 	pcall(function()
 		player:RequestStreamAroundAsync(at.Position, 5)
 	end)
-	player:LoadCharacterWithHumanoidDescriptionAsync(Characters.look())
+	local made, problem = pcall(function()
+		player:LoadCharacterWithHumanoidDescriptionAsync(Characters.look())
+	end)
+	if not made then
+		warn(`[Characters] no body for {player.UserId}: {problem}`)
+		return nil
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if player.Parent == nil or character == nil or humanoid == nil then
 		return nil
 	end
+	Rig.prepare(character)
 	humanoid.WalkSpeed = Movement.WALK
 	humanoid.BreakJointsOnDeath = false
 	character:SetAttribute("Crouched", false)
@@ -149,6 +163,9 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 	if back then
 		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
 		root.AssemblyLinearVelocity = Vector3.zero
+		for _, callback in putBack do
+			callback(character)
+		end
 	end
 end
 

@@ -128,7 +128,8 @@ function Server.new(together: Shared?): any
 
 	local playersService: any = { PlayerAdded = signal(), PlayerRemoving = signal() }
 	function playersService.CreateHumanoidModelFromDescriptionAsync()
-		return instances.character(nil, nil)
+		assert(not world.noBodies, "no body")
+		return instances.fresh(nil, nil)
 	end
 	function playersService.GetPlayers()
 		return table.clone(world.players)
@@ -495,7 +496,8 @@ function Server.new(together: Shared?): any
 			if player.Character then
 				player.Character:Destroy()
 			end
-			player.Character = instances.character(space, at)
+			assert(not world.noBodies, "no body")
+			player.Character = instances.fresh(space, at)
 			if at then
 				player.Character.PivotTo = function() end
 			end
