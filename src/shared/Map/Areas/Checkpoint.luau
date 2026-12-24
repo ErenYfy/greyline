@@ -4,6 +4,7 @@ local Dice = require("../Dice")
 local Hall = require("../Hall")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
+local Stories = require("../Stories")
 
 local ZONE = "South checkpoint"
 local door, window = Shell.door, Shell.window
@@ -131,6 +132,7 @@ function Checkpoint.build(): Sketch.Sketch
 	do
 		Hall.weeds(s, r, line[1], line[2], line[3], line[4], line[5])
 	end
+	Stories.hang(s, ZONE)
 	return s
 end
 

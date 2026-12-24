@@ -14,6 +14,9 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 - Every `light` can be shot out if a model from `Fragile.LAMPS` is within 3 studs of it. Add a new kind of lamp to that list.
 - When the models go up: `exact` and `window` props need precise collision, and the trees' own meshes don't collide at all (`server/Map` puts an invisible trunk there).
 
+- `Areas/Places.luau` holds the sixteen small places between the areas (a wreck, a barn, a burial ground), each its own small area. Where they lie and how high is in `Plan.places`, which also levels the ground there and keeps trees off. To move one, change its numbers there.
+- `Stories.luau` lists the posters, notes and painted words on the walls of the finished areas. They tell the story of the traders' quests (`Progress/QuestList`), so keep the two in step.
+
 ## Tagged parts other systems read
 
 | Tag | Attributes | Where |
@@ -55,6 +58,7 @@ python tools/map/textures.py mapout/tex
 python tools/map/labels.py mapout/pic
 python tools/map/labels_rail.py mapout/pic
 python tools/map/labels_water.py mapout/pic
+python tools/map/labels_story.py mapout/pic
 lune run tools/map/dump mapout
 python tools/map/render.py mapout Gasstation all
 ```
@@ -63,7 +67,7 @@ python tools/map/render.py mapout Gasstation all
 
 A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:in` after it for a room).
 
-New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`), `props_water.py` for boats, the docks and the bridge (signs: `labels_water.py`); run `catalogue.py` after. `export.py` saves them all as FBX.
+New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`), `props_water.py` for boats, the docks and the bridge (signs: `labels_water.py`), `props_places.py` for the small places, boards, posters and painted words (pictures: `labels_story.py`); run `catalogue.py` after. `export.py` saves them all as FBX.
 
 ## The open land, light, and measuring a fight
 
