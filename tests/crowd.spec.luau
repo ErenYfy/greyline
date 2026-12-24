@@ -65,7 +65,9 @@ return {
 				Inventory.walk(root, function(item)
 					assert(where[item.uid] == nil, `{item.id} is in {where[item.uid]} and in {name}`)
 					where[item.uid] = name
-					table.insert(list, { root = root, item = item })
+					local def = Items.get(item.id)
+					local gun = def and (def.gun or def.part) and def.partSlots or {}
+					table.insert(list, { root = root, item = item, gun = gun })
 					return false
 				end)
 				assert(#Inventory.repair(Inventory.copy(root)) == 0)
@@ -83,7 +85,13 @@ return {
 			end
 		end
 		local before, _, list = count()
-		local moved = 0
+		local moved, fitted = 0, 0
+		local fit = Inventory.fit
+		function Inventory.fit(...: any): any
+			local problem = fit(...)
+			fitted += if problem then 0 else 1
+			return problem
+		end
 		for _ = 1, 1000 do
 			local a, b = some(list, false), some(list, random() < 0.8)
 			local slots = { "rig", "backpack", "primary", "holster", "magazine", "helmet" }
@@ -107,14 +115,26 @@ return {
 					then math.floor(random() * 20)
 					else nil
 				ask = { "move", a.root.uid, a.item.uid, b.root.uid, target, part }
-			elseif roll < 0.77 then
+			elseif roll < 0.74 then
 				ask = { "merge", a.root.uid, a.item.uid, b.root.uid, b.item.uid }
-			elseif roll < 0.8 then
-				local slots = (Items.get(b.item.id) or {}).partSlots or { "muzzle" }
-				local slot = slots[1 + math.floor(random() * #slots)] or "muzzle"
-				local part = if random() < 0.6 then a.item.uid else nil
-				ask = { "fit", a.root.uid, part, b.root.uid, b.item.uid, slot }
-			elseif roll < 0.86 then
+			elseif roll < 0.84 then
+				-- A part on a gun, or off it.
+				local fits = {}
+				for _, one in list do
+					for _, slot in one.gun do
+						table.insert(fits, { on = one, slot = slot })
+						for _, other in list do
+							local def = Items.get(other.item.id)
+							if def and def.part and table.find(def.slots, slot) then
+								table.insert(fits, { on = one, slot = slot, part = other })
+							end
+						end
+					end
+				end
+				local fit = fits[1 + math.floor(random() * #fits)]
+				local part = fit.part or { root = b.root, item = {} }
+				ask = { "fit", part.root.uid, part.item.uid, fit.on.root.uid, fit.on.item.uid, fit.slot }
+			elseif roll < 0.88 then
 				ask = { "load", a.root.uid, a.item.uid, b.item.uid, 30 }
 			elseif roll < 0.92 then
 				ask = { "unload", a.item.uid }
@@ -135,6 +155,8 @@ return {
 			list = now
 		end
 		assert(moved > 20, `only {moved} things moved`)
+		assert(fitted > 10, `only {fitted} gun parts changed`)
+		Inventory.fit = fit
 		crowd.storable(data, "save")
 		-- A reward comes once, however often it is asked for.
 		for _ = 1, 5 do
