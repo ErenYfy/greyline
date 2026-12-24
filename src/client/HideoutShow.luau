@@ -16,6 +16,7 @@ local HideoutShow = {}
 local LONG = 1.15 -- studs of a trophy's longest side: small things are shown bigger
 local MOST = 3 -- times bigger
 
+local seen: { Items.Item }? = nil -- the server sends a new list each time
 local shown = ""
 local folder: Folder? = nil
 
@@ -54,8 +55,12 @@ local function trophy(id: string, peg: Pegs.Peg): Model
 	return root
 end
 
--- Hangs up what changed since the last time.
+-- Hangs up what changed since the last time. Cheap to call every frame.
 function HideoutShow.refresh(state: Hideout.State, root: Instance)
+	if state.guns == seen then
+		return
+	end
+	seen = state.guns
 	local words = { `{Hideout.level(state, "guns")} {Hideout.level(state, "trophies")}` }
 	for _, item in state.guns do
 		table.insert(words, item.uid)
