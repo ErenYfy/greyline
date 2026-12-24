@@ -1,7 +1,6 @@
 --!strict
 -- The player's own health on their screen, and the keys to treat it. Menus use
 -- `use` for a chosen item and zone.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
@@ -10,6 +9,7 @@ local GunController = require("./GunController")
 local Input = require("./Input")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Screen = require("@self/Screen")
 local Treating = require("@self/Treating")
 
@@ -54,13 +54,7 @@ function Health.cancel()
 end
 
 function Health.start()
-	local player = Players.LocalPlayer
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Health"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = -1 -- behind the menus
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("Health", -1) -- behind the menus
 	Screen.start(gui)
 	Treating.start()
 

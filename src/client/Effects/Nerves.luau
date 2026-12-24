@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Mover = require("../Mover")
+local Own = require("../Own")
 local Pool = require("./Pool")
 local Screen = require("../Health/Screen")
 local Strain = require(ReplicatedStorage.Shared.Effects.Strain)
@@ -68,12 +69,7 @@ end
 
 function Nerves.start()
 	local player = Players.LocalPlayer
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Nerves"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = -2 -- behind everything there is to read
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("Nerves", -2) -- behind everything there is to read
 	local edges = shades(gui)
 	local grey = Instance.new("ColorCorrectionEffect")
 	grey.Name = "Nerves"

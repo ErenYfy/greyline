@@ -2,12 +2,12 @@
 -- Rain around the camera. Every drop falls down to the first thing below it, so
 -- it stays dry under a roof while it pours outside the window.
 local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Level = require("./Effects/Level")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Pool = require("./Effects/Pool")
 
 local Rain = {}
@@ -105,7 +105,7 @@ function Rain.start()
 			return
 		end
 		local camera = view.CFrame
-		params.FilterDescendantsInstances = { Players.LocalPlayer.Character :: any, folder }
+		params.FilterDescendantsInstances = Own.ignored(folder)
 		setCount(count, folder, camera, params)
 		local wind = workspace.GlobalWind
 		local fall = Vector3.new(wind.X, -FALL, wind.Z)

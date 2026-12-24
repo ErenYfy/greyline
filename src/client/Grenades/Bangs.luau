@@ -2,7 +2,6 @@
 -- What a grenade going off looks like: fire and dust, a blinding flash, or a
 -- growing cloud. The server decides who gets hurt.
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -14,6 +13,7 @@ local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local Effects = require("../Effects")
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local Marks = require("../Effects/Marks")
+local Own = require("../Own")
 local Pool = require("../Effects/Pool")
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
 local Screen = require("../Health/Screen")
@@ -106,12 +106,9 @@ local function flash(position: Vector3, distance: number)
 	if camera == nil then
 		return
 	end
-	local sight = RaycastParams.new()
-	sight.FilterType = Enum.RaycastFilterType.Exclude
-	sight.FilterDescendantsInstances = { camera, Players.LocalPlayer.Character :: any }
 	local eye = camera.CFrame.Position
 	local lamp = position + Vector3.new(0, 0.4, 0)
-	if workspace:Raycast(eye, lamp - eye, sight) then
+	if workspace:Raycast(eye, lamp - eye, Own.ray()) then
 		return -- something is in between
 	end
 	local seconds = Flash.exposure(eye, camera.CFrame.LookVector, position) * Flash.BLIND

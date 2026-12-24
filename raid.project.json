@@ -28,7 +28,7 @@
 			"$properties": {
 				"CameraMode": "LockFirstPerson",
 				"CharacterWalkSpeed": 11,
-				"LoadCharacterAppearance": false
+				"EnableMouseLockOption": false
 			},
 			"StarterPlayerScripts": {
 				"Client": {
@@ -41,6 +41,11 @@
 				"StreamingEnabled": true,
 				"StreamingTargetRadius": 768,
 				"StreamingMinRadius": 128
+			},
+			"Terrain": {
+				"$properties": {
+					"Decoration": false
+				}
 			}
 		},
 		"Players": {

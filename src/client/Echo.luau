@@ -1,9 +1,9 @@
 --!strict
 -- Adds echo to every sound while the player is indoors, and none outside.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local Own = require("./Own")
 local Surroundings = require(ReplicatedStorage.Shared.Surroundings)
 
 local Echo = {}
@@ -19,9 +19,7 @@ local REVERB: { [Surroundings.Place]: Enum.ReverbType } = {
 }
 
 local function look(from: Vector3): Surroundings.Place
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { Players.LocalPlayer.Character :: any, workspace.CurrentCamera }
+	local params = Own.ray()
 	local distances: { number | false } = {}
 	for i, way in Surroundings.LOOKS do
 		local result =

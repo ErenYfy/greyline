@@ -12,6 +12,7 @@ local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local Input = require("./Input")
 local ItemView = require("./ItemView")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Sfx = require("./Sfx")
 local Weapons = require(ReplicatedStorage.Shared.Melee)
 
@@ -42,9 +43,7 @@ local function land(s: Swing)
 	local camera = workspace.CurrentCamera
 	local from, look = camera.CFrame.Position, camera.CFrame.LookVector
 	Net.event("MeleeStrike"):FireServer(look)
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { camera, Players.LocalPlayer.Character :: any }
-	local hit = workspace:Raycast(from, look * s.weapon.reach, params)
+	local hit = workspace:Raycast(from, look * s.weapon.reach, Own.ray())
 	if hit then
 		local model = hit.Instance:FindFirstAncestorOfClass("Model")
 		if model == nil or model:FindFirstChildOfClass("Humanoid") == nil then

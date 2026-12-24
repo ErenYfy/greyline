@@ -28,6 +28,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
@@ -123,6 +124,9 @@ end
 function GunController.drop()
 	if held then
 		held.model:destroy()
+		-- They may have been aiming.
+		workspace.CurrentCamera.FieldOfView = FIELD_OF_VIEW
+		Settings.look(1, 0)
 		Effects.barrel(nil, 0)
 		held = nil
 	end
@@ -230,10 +234,8 @@ end
 
 -- Pulls the gun in when there's no room for the barrel.
 local function wallAhead(h: Held, camera: Camera): boolean
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { player.Character :: any, camera }
 	local reach = 0.5 - h.gun.rig.min.Z
-	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * reach, params) ~= nil
+	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * reach, Own.ray()) ~= nil
 end
 
 -- Everything thrown out of the gun starts here, facing ahead.
@@ -243,7 +245,7 @@ end
 
 local function throwCase(h: Held)
 	local camera = workspace.CurrentCamera
-	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, { player.Character :: any, camera })
+	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, Own.ignored())
 end
 
 local function shoot(h: Held, camera: Camera, now: number)
@@ -254,11 +256,8 @@ local function shoot(h: Held, camera: Camera, now: number)
 	origin = camera.CFrame * origin
 	direction = camera.CFrame:VectorToWorldSpace(direction)
 	-- Leaning on cover can push the muzzle through it. Then the shot leaves from the eye.
-	local ignore: { Instance } = { player.Character :: any, camera }
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = ignore
 	local eye = camera.CFrame.Position
-	if workspace:Raycast(eye, origin - eye, params) then
+	if workspace:Raycast(eye, origin - eye, Own.ray()) then
 		origin = eye
 	end
 	Net.event("GunFire"):FireServer(origin, direction)
@@ -275,20 +274,21 @@ local function shoot(h: Held, camera: Camera, now: number)
 		scatter = ammo and ammo.scatter,
 		trail = if belt and shots % TRACER_EVERY == 0 then "tracer" else nil,
 		mine = true,
-		ignore = ignore,
+		ignore = Own.ignored(),
 	})
 	Effects.shot(
 		h.gun,
 		camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle),
 		ejectionPort(h, camera),
-		ignore
+		Own.ignored()
 	)
 	if h.gun.action == "self" and h.gun.reload ~= "cylinder" and h.gun.reload ~= "breakOpen" then
 		throwCase(h)
 	end
 	GunSounds.shot(h.gun.sounds, Ballistics.loud(h.gun, share))
 
-	local skill = (player.Character :: Instance):GetAttribute("SkillRecoil") :: number?
+	local character = player.Character
+	local skill = character and character:GetAttribute("SkillRecoil") :: number?
 	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), skill)
 	pendingClimb += kick.climb
 	pendingSide += kick.side
