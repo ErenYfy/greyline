@@ -18,6 +18,7 @@ export type Drill = {
 	hinge: Vector3?,
 	latch: Vector3?, -- where a hand lifts the feed cover, at its back
 	sight: boolean?, -- the rear sight stands on the cover
+	rail: boolean?, -- and so does the rail for optics
 }
 
 local AR: Drill = { reload = "catch", back = 90, locks = true }
@@ -70,8 +71,23 @@ local drills: { [string]: Drill } = {
 	vd98_boreal = { reload = "boltMagazine", back = 90, lift = 90, shroud = "slides" },
 	vm91_ploughman = { reload = "clip", back = 95, lift = 90 },
 	-- Belts, and an open bolt: the handle only cocks it.
-	lmg556_anvil = { reload = "beltBox", back = 100, still = true },
-	vp54_thresher = { reload = "beltBox", back = 105, still = true, sight = true },
+	lmg556_anvil = {
+		reload = "beltBox",
+		back = 100,
+		still = true,
+		sight = true,
+		rail = true,
+		hinge = Vector3.new(0, 0.112, -0.492),
+		latch = Vector3.new(0, 0.119, 0.462),
+	},
+	vp54_thresher = {
+		reload = "beltBox",
+		back = 105,
+		still = true,
+		sight = true,
+		hinge = Vector3.new(0, 0.091, -0.77),
+		latch = Vector3.new(0, 0.045, 0.368),
+	},
 	-- Shells one at a time.
 	m12_harrow = { reload = "pumpTube", back = 95 },
 	cs12_marl = { reload = "tube", back = 70, locks = true, along = true },

@@ -8,8 +8,10 @@ local RunService = game:GetService("RunService")
 local Impacts = require(ReplicatedStorage.Shared.Effects.Impacts)
 local Marks = require("./Marks")
 local Nerves = require("./Nerves")
+local Pierce = require(ReplicatedStorage.Shared.Guns.Pierce)
 local Pool = require("./Pool")
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
+local Punch = require(ReplicatedStorage.Shared.Guns.Punch)
 local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Strain = require(ReplicatedStorage.Shared.Effects.Strain)
@@ -19,6 +21,7 @@ local Speed = require("../Speed")
 export type Shot = {
 	caliber: string,
 	speed: number, -- studs per second
+	penetration: number?, -- of the round; without it nothing is gone through
 	drag: number, -- share of it lost each second
 	pellets: number?,
 	scatter: number?, -- degrees
@@ -40,6 +43,7 @@ type Flight = {
 	shot: Shot,
 	trail: Trail?,
 	nearest: number,
+	through: number, -- things it went through so far
 }
 
 local TRAILS = {
@@ -164,6 +168,7 @@ function Bullets.fire(origin: Vector3, direction: Vector3, shot: Shot)
 			shot = shot,
 			trail = if shot.trail and i <= 3 and Speed.now().puffs > 0.5 then takeTrail(shot.trail) else nil,
 			nearest = math.huge,
+			through = 0,
 		})
 	end
 end
@@ -203,7 +208,23 @@ local function fly(flight: Flight, dt: number, eye: Vector3): boolean
 		end
 		if hit then
 			Bullets.impact(hit, move, power, true)
-			return false
+			local way = if shot.penetration
+					and flight.through < Pierce.MOST
+					and not someone(hit.Instance)
+				then Punch.through(
+					hit,
+					move.Unit,
+					shot.penetration,
+					math.clamp(bullet.velocity.Magnitude / shot.speed, 0, 1)
+				)
+				else nil
+			if way == nil then
+				return false
+			end
+			-- Out on the other side, with splinters and a hole of its own.
+			flight.through += 1
+			Bullets.impact(way.out, -move, power * 0.8, true)
+			Projectile.leave(bullet, way.out.Position + move.Unit * 0.02, way.share)
 		end
 	end
 	if flight.trail then

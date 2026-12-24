@@ -7,6 +7,7 @@
 local harness = require("../../tests/harness")
 local ActPose = harness.shared("View/ActPose")
 local ArmPose = harness.shared("View/ArmPose")
+local BodyPose = harness.shared("View/BodyPose")
 local CarryPose = harness.shared("View/CarryPose")
 local Grenades = harness.shared("Grenades")
 local GunParts = harness.shared("View/GunParts")
@@ -62,35 +63,17 @@ local function fore(arm: any, hand: any): Block
 	return ArmPose.solve(arm.shoulder, hand, arm.pole).fore
 end
 
--- The soldier's arm in chest space, the way IKControl bends it: shoulder, elbow
--- and hand in one plane with the elbow down and out. The block is the lower arm
--- and the hand together.
-local at, size = Soldier.STANDING, Soldier.SIZES
-local SHOULDER_Y = at.RightUpperArm.Y + 0.391
-local UPPER = Vector3.new(0.5, at.RightUpperArm.Y - 0.334 - SHOULDER_Y, 0).Magnitude
-local ELBOW = at.RightUpperArm.Y - 0.334
-local FORE = ELBOW - at.RightHand.Y -- to the middle of the hand
-local TIP = FORE + size.RightHand.Y / 2
-local body = {
-	leftShoulder = Vector3.new(-1, SHOULDER_Y, 0),
-	rightShoulder = Vector3.new(1, SHOULDER_Y, 0),
-	arm = UPPER + FORE,
-}
+-- The soldier's arm in chest space. The block is the lower arm and the hand together.
+local body = BodyPose.BODY
+local SHOULDER_Y = body.rightShoulder.Y
+local size = Soldier.SIZES
+local ELBOW = Soldier.STANDING.RightUpperArm.Y - 0.334
+local TIP = ELBOW - Soldier.STANDING.RightHand.Y + size.RightHand.Y / 2
 
 local function lower(side: string, hand: any): Block
-	local right = side == "right"
-	local shoulder = if right then body.rightShoulder else body.leftShoulder
-	hand = ActPose.within(shoulder, body.arm, hand)
-	local reach = hand - shoulder
-	local far = math.max(reach.Magnitude, math.abs(UPPER - FORE) + 0.01)
-	local along = (UPPER * UPPER - FORE * FORE + far * far) / (2 * far)
-	local pole = Vector3.new(if right then 0.5 else -0.5, -1, 0)
-	local bend = (pole - reach.Unit * pole:Dot(reach.Unit)).Unit
-	local elbow = shoulder + reach.Unit * along + bend * math.sqrt(math.max(0, UPPER * UPPER - along * along))
-	local forward = (hand - elbow).Unit
-	local x = forward:Cross(Vector3.new(0, 1, 0.3)).Unit
+	local placed = BodyPose.fore(side == "right", hand)
 	return {
-		cframe = CFrame.fromMatrix(elbow + forward * (TIP / 2), x, x:Cross(forward).Unit, -forward),
+		cframe = placed * CFrame.new(0, -TIP / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0),
 		size = Vector3.new(size.RightHand.X, size.RightHand.Z, TIP),
 	}
 end
@@ -264,7 +247,7 @@ return function(of: Sizes): { any }
 				local title = `{name} {attack.move} {p}`
 				local pose = HandPose.swing(attack.move, p, weapon.points, weapon.twoHands)
 				add("melee", weapon.id, "first person", title, pose.item, handsOf(pose, "any"))
-				local seen = ActPose.swing(attack.move, p, if weapon.twoHands then 0.55 else nil)
+				local seen = ActPose.swing(attack.move, p, if weapon.twoHands then 0.5 else nil)
 				act("melee", weapon.id, title, seen, weapon.points.grip, weapon.twoHands)
 			end
 		end

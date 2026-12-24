@@ -1,0 +1,149 @@
+--!strict
+-- The player's own arms in front of the camera: the plain R15 arm blocks with
+-- the meshes of the uniform they wear on them, gloves too. Where each mesh goes
+-- is worked out in Shared/View/Sleeve; the models are the soldier's own, in
+-- ReplicatedStorage.Assets.Wear.<uniform id>.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
+local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
+local Sleeve = require(ReplicatedStorage.Shared.View.Sleeve)
+local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
+
+type Side = "Left" | "Right"
+type Cloth = { part: MeshPart, turn: CFrame }
+type Hidden = {
+	parent: Instance,
+	blocks: { [string]: { [string]: Part } }, -- by side, then "upper" or "fore"
+	cloth: { [string]: Cloth },
+	worn: string?, -- what the character had on when the cloth was made
+	uniform: string,
+}
+
+export type Sleeves = {
+	show: (self: Sleeves, side: Side, arm: ArmPose.Arm?, world: CFrame) -> (),
+	destroy: (self: Sleeves) -> (),
+}
+
+local Sleeves = {}
+Sleeves.__index = Sleeves
+
+local AWAY = CFrame.new(0, -5000, 0)
+local BARE = Color3.fromRGB(86, 90, 66)
+
+local function still(part: BasePart, parent: Instance)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = AWAY
+	part.Parent = parent
+end
+
+local function block(name: string, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Material = Enum.Material.Fabric
+	still(part, parent)
+	return part
+end
+
+function Sleeves.new(parent: Instance): Sleeves
+	local self: Hidden = {
+		parent = parent,
+		blocks = {
+			Left = { upper = block("LeftUpper", parent), fore = block("LeftFore", parent) },
+			Right = { upper = block("RightUpper", parent), fore = block("RightFore", parent) },
+		},
+		cloth = {},
+		worn = nil,
+		uniform = "",
+	}
+	return (setmetatable(self, Sleeves) :: any) :: Sleeves
+end
+
+local function uniformOf(worn: string): string
+	for _, id in Worn.read(worn) do
+		local shape = Shapes.get(id)
+		if shape and shape.kind == "uniform" then
+			return id
+		end
+	end
+	return ""
+end
+
+-- Puts on what the character wears now.
+local function dress(me: Hidden, character: Model?, worn: string)
+	me.worn, me.uniform = worn, uniformOf(worn)
+	for _, cloth in me.cloth do
+		cloth.part:Destroy()
+	end
+	me.cloth = {}
+	for side, blocks in me.blocks do
+		-- Under the cloth and between its pieces the arm has the soldier's colour.
+		for which, part in blocks do
+			local name = if which == "upper" then "UpperArm" else "LowerArm"
+			local real = character and character:FindFirstChild(side .. name)
+			part.Color = if real and real:IsA("BasePart") then real.Color else BARE
+		end
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local wear = assets and assets:FindFirstChild("Wear")
+	local source = wear and wear:FindFirstChild(me.uniform)
+	-- Without the model the arms stay plain; Wear says which one is missing.
+	for _, mesh in if source then source:GetDescendants() else {} do
+		if mesh:IsA("MeshPart") then
+			local part = mesh:Clone()
+			part.CastShadow = false -- the block already does
+			me.cloth[mesh.Name] = { part = part, turn = mesh.CFrame.Rotation }
+			still(part, me.parent)
+		end
+	end
+end
+
+-- An arm keeps its length but for rounding, and a new size is work for Roblox.
+local function put(part: BasePart, size: Vector3, at: CFrame)
+	if not part.Size:FuzzyEq(size, 1e-3) then
+		part.Size = size
+	end
+	part.CFrame = at
+end
+
+-- Draws one arm this frame. No arm puts it out of sight.
+function Sleeves.show(self: any, side: Side, arm: ArmPose.Arm?, world: CFrame)
+	local me = self :: Hidden
+	local character = Players.LocalPlayer.Character
+	local worn = character and character:GetAttribute("Worn")
+	if me.worn == nil or type(worn) == "string" and worn ~= me.worn then
+		dress(me, character, if type(worn) == "string" then worn else "")
+	end
+	for _, which: "upper" | "fore" in { "upper" :: "upper", "fore" :: "fore" } do
+		local at: ArmPose.Block = { cframe = CFrame.identity, size = Vector3.one }
+		if arm then
+			at = if which == "upper" then arm.upper else arm.fore
+		end
+		local base = if arm then world else AWAY
+		put(me.blocks[side][which], at.size, base * at.cframe)
+		for _, piece in Sleeve.solve(me.uniform, side, which, at) do
+			local cloth = me.cloth[piece.name]
+			if cloth then
+				put(cloth.part, piece.size, base * piece.cframe * cloth.turn)
+			end
+		end
+	end
+end
+
+function Sleeves.destroy(self: any)
+	local me = self :: Hidden
+	for _, blocks in me.blocks do
+		for _, part in blocks do
+			part:Destroy()
+		end
+	end
+	for _, cloth in me.cloth do
+		cloth.part:Destroy()
+	end
+end
+
+return Sleeves

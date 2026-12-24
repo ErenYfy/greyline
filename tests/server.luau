@@ -384,7 +384,12 @@ function Server.new(together: Shared?): any
 	local floor = instances.new("Part")
 	space.Raycast = function(_, from: any, move: any, params: any)
 		if world.wall then
-			return world.wall(from, move, params)
+			local hit = world.wall(from, move, params)
+			if hit then
+				hit.Instance = hit.Instance or floor
+				hit.Material = hit.Material or roblox.Enum.Material.Concrete
+			end
+			return hit
 		end
 		-- Flat ground at zero, for whoever asks what they stand on.
 		local down = move.X == 0 and move.Z == 0 and move.Y < 0 and from.Y >= 0
@@ -423,6 +428,16 @@ function Server.new(together: Shared?): any
 	services.CollectionService = {
 		GetTagged = function(_, tag)
 			return world.tagged(tag)
+		end,
+		GetInstanceAddedSignal = signal,
+		GetInstanceRemovedSignal = function(_, tag)
+			local removed = signal()
+			instances.untagged:Connect(function(thing, lost)
+				if lost == tag then
+					removed.fire(thing)
+				end
+			end)
+			return removed
 		end,
 	}
 	local shared: { [string]: any } = {
@@ -479,6 +494,9 @@ function Server.new(together: Shared?): any
 						local share = if world.dice then world.dice() else world.roll or 0.5
 						return (low or 0) + share * ((high or 1) - (low or 0))
 					end,
+					NextUnitVector = function()
+						return roblox.Vector3.new(0, 1, 0)
+					end,
 				}
 			end,
 		},
@@ -499,6 +517,9 @@ function Server.new(together: Shared?): any
 				if inside then
 					return load(`{own}/{inside}`)
 				end
+				if own == "Punch" then
+					return harness.shared(`Guns/{string.sub(what, 3)}`)
+				end
 				local above = string.match(what, "^%.%./(.+)$")
 				return load(above or folder .. string.match(what, "^%./(.+)$") :: string)
 			elseif string.match(what.path, "^/Common/") then
@@ -509,6 +530,9 @@ function Server.new(together: Shared?): any
 				-- It looks around in this world.
 				loaded.Sight = loaded.Sight or run("src/shared/Sight.luau", "Sight")
 				return loaded.Sight
+			elseif what.path == "/Shared/Guns/Punch" then
+				loaded.Punch = loaded.Punch or run("src/shared/Guns/Punch.luau", "Punch")
+				return loaded.Punch
 			elseif what.path == "/Vendor/ProfileStore" then
 				return profileStore
 			end

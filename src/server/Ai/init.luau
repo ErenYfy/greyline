@@ -14,7 +14,6 @@ local Drifters = require("./Drifters")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
-local Lamps = require("./Lamps")
 local Weather = require("./Weather")
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Health = require("./Health")
@@ -127,11 +126,10 @@ end
 
 local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
 	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by)
-	local stop = Eyes.stop(origin, origin + direction * BULLET)
-	Lamps.pass(origin, stop or origin + direction * BULLET, by)
 	if byModel[by] then
 		return
 	end
+	local stop = Eyes.stop(origin, origin + direction * BULLET)
 	local reach = if stop then (stop - origin).Magnitude else BULLET
 	for _, e in alive do
 		local miss = Senses.passing(origin, direction, reach, e.head.Position)
@@ -286,12 +284,6 @@ function Ai.start()
 	Grenades.onBang(onBang)
 	Doors.onUse(function(position, by)
 		Ai.hear(position, Senses.LOUDNESS.door, by)
-	end)
-	-- It tells them that somebody is about, not where from.
-	Lamps.onOut(function(position, by)
-		if byModel[by] == nil then
-			noise(position, Senses.LOUDNESS.lamp, nil, nil)
-		end
 	end)
 	InventoryServer.onBody(function(body, _, at)
 		Bodies.add(body.uid, at)

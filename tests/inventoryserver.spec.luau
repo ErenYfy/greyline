@@ -91,7 +91,7 @@ return {
 		assert(seen.Reloading == nil)
 		world.ask(player, "GunReload")
 		world.pass(0.2)
-		assert(seen.Reloading == true)
+		assert(type(seen.Reloading) == "string")
 		world.pass(6)
 		assert(seen.Reloading == nil)
 	end,

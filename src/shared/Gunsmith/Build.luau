@@ -31,6 +31,7 @@ export type Layout = {
 export type Fitted = {
 	id: string,
 	uid: string,
+	path: string, -- where on the gun, "handguard/left"
 	kind: string,
 	frame: CFrame,
 	without: { [string]: boolean }, -- meshes of the model that are off
@@ -267,6 +268,7 @@ function Build.layout(gun: Item): Layout
 			local one: Fitted = {
 				id = part.id,
 				uid = uid,
+				path = spot.path,
 				kind = part.kind,
 				frame = spot.frame,
 				without = {},
@@ -281,6 +283,7 @@ function Build.layout(gun: Item): Layout
 				local tube: Fitted = {
 					id = TUBE,
 					uid = `{uid}+tube`,
+					path = spot.path,
 					kind = "tube",
 					frame = spot.frame,
 					without = {},

@@ -72,7 +72,7 @@ end
 
 -- Studs from one footfall to the next at this speed.
 function WorldSounds.stride(speed: number): number
-	return 2 + 0.2 * speed
+	return 1.4 + 0.2 * speed
 end
 
 -- Volume of a footfall and how far it carries, or nil when it is silent.

@@ -149,7 +149,7 @@ def material(surface, clear=0.0, glow=False, overlay=False):
         im.interpolation = "Cubic" if folder == "leaves/" else "Linear"
         link(im.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.85 if folder else 0.45
-        if surface in ("prints", "notices"):  # stencils show only their letters
+        if surface in ("prints", "notices", "stories"):  # stencils show only their letters
             alpha = im.outputs["Alpha"]
         if folder:
             if folder == "leaves/":  # alpha cut-out as the game does it, plus light through the leaf
@@ -612,9 +612,10 @@ def shoot(name):
     scene.view_settings.exposure = light[0] if light else 0.5
     # Rooms get their light from small lamps: with few samples the denoiser smears their floors.
     scene.cycles.samples = SAMPLES * 3 if light else SAMPLES
+    # The whole map is seen from so high that haze would hide it.
+    clear, thick = (1500, 9000) if AREA == "Whole" else (NEAR + 360, FAR + 1140) if name.startswith("above") else (NEAR, FAR)
     for node in _haze:
-        node.inputs["From Min"].default_value = NEAR + 360 if name.startswith("above") else NEAR
-        node.inputs["From Max"].default_value = FAR + 1140 if name.startswith("above") else FAR
+        node.inputs["From Min"].default_value, node.inputs["From Max"].default_value = clear, thick
     scene.render.filepath = str(OUT / f"shots/{name if LIGHT == 'day' else name + '_' + LIGHT}.png")
     t = time.time()
     bpy.ops.render.render(write_still=True)

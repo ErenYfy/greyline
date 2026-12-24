@@ -11,6 +11,7 @@ local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
 local Eyes = require("./Eyes")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local GrenadeKinds = require(ReplicatedStorage.Shared.Grenades)
+local Glow = require("./Glow")
 local Grenades = require("../Grenades")
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunServer = require("../GunServer")
@@ -35,8 +36,6 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
-local Lamps = require("../Lamps")
-local Weather = require("../Weather")
 
 -- The gun in its hands. Someone with only a blade has none.
 type Arms = { item: Items.Item, gun: Guns.Gun, state: GunState.State, refills: number }
@@ -228,7 +227,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
 	local blind = now < e.blindTill
-	local light, sharp = Weather.light(), Mind.sharpness(e.mind, now)
+	local sharp = Mind.sharpness(e.mind, now)
 	local there: { [any]: boolean } = {}
 	for _, p in prey do
 		there[p.model] = true
@@ -239,9 +238,8 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				speed = p.root.AssemblyLinearVelocity.Magnitude,
 				crouched = p.model:GetAttribute("Crouched") == true,
 				light = math.max(
-					light,
-					LIT[p.model:GetAttribute("Lamps")] or 0,
-					if light < 0.8 then Lamps.light(p.root.Position) else 0
+					Glow.on(p.model, p.chest.Position, now),
+					LIT[p.model:GetAttribute("Lamps")] or 0
 				),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
@@ -267,6 +265,11 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 			Memory.forget(memory, who)
 		end
 	end
+end
+
+local function showLoading(e: Enemy, arms: Arms)
+	local reload = arms.state.reload
+	e.model:SetAttribute("Reloading", if reload then reload.kind else nil)
 end
 
 -- What others see its hands do: `act` is read by everyone's screen.
@@ -419,7 +422,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	end
 	if arms and (order.reload or arms.state.wear.jammed) and e.healTill == nil and not busy then
 		GunState.startReload(arms.gun, arms.state, now)
-		e.model:SetAttribute("Reloading", arms.state.reload ~= nil)
+		showLoading(e, arms)
 	end
 	search(e, if e.healTill == nil and not busy then order.loot else nil, now)
 end
@@ -462,7 +465,7 @@ local function finishJobs(e: Enemy, now: number)
 			Kit.refill(arms.item, e.kind)
 		end
 		countRounds(e, arms)
-		e.model:SetAttribute("Reloading", if arms.state.reload then true else nil)
+		showLoading(e, arms)
 	end
 end
 

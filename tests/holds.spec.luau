@@ -4,6 +4,7 @@
 local harness = require("./harness")
 local moments = require("../tools/holds/moments")
 local Grenades = harness.shared("Grenades")
+local GunParts = harness.shared("View/GunParts")
 local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local Items = harness.shared("Items")
@@ -82,6 +83,13 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 		return moved("Cylinder", box(wheel - Vector3.new(0.1, 0.1, 0.3), wheel + Vector3.new(0.1, 0.1, 0.12)))
 	elseif gun.reload == "breakOpen" and (place("port") or place("pushed")) then
 		return moved("Barrel", box(rig.points.Port - AROUND, rig.points.Port + AROUND))
+	elseif place("cover") and gun.drill.latch then
+		-- Thrown open, it swings on without the hand.
+		local points = {}
+		for i = 0, 6 do
+			table.insert(points, GunParts.hinged(gun, i * 0.05) * gun.drill.latch)
+		end
+		return points
 	elseif place("cover") or place("tray") or place("release") or place("charge") then
 		return box(rig.points.Port - AROUND, rig.points.Port + AROUND)
 	elseif

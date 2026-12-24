@@ -1,10 +1,11 @@
-// Draws the frames of moves.py. Usage: node moves.js <folder> <width>x<height> <every>
+// Draws the frames of moves.py and soldiers.py.
+// Usage: node moves.js <folder> <width>x<height> <every> [scene file]
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { chromium } = require("playwright");
 
-const [folder, size, every] = process.argv.slice(2);
+const [folder, size, every, scene] = process.argv.slice(2);
 const [width, height] = size.split("x").map(Number);
 const three = process.env.THREE || process.cwd();
 const page_ = `<!doctype html><body style="margin:0;background:#000"><script type="importmap">
@@ -15,11 +16,10 @@ const types = { ".js": "text/javascript", ".json": "application/json", ".png": "
 const server = http.createServer((ask, answer) => {
   const url = decodeURIComponent(ask.url.split("?")[0]);
   if (url === "/") return answer.setHeader("content-type", "text/html"), answer.end(page_);
+  const own = { "/scene.js": scene || "moves_scene.js", "/stage.js": "stage.js" }[url];
   const file = url.startsWith("/three/")
     ? path.join(three, "node_modules", url)
-    : url === "/scene.js"
-      ? path.join(__dirname, "moves_scene.js")
-      : path.join(folder, url);
+    : own ? path.join(__dirname, own) : path.join(folder, url);
   answer.setHeader("content-type", types[path.extname(file)] || "application/octet-stream");
   fs.createReadStream(file).on("error", () => (answer.statusCode = 404, answer.end())).pipe(answer);
 });

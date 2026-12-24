@@ -269,7 +269,7 @@ return {
 			assert(crowd.start <= crowd.most and crowd.most < crowd.raid, zone)
 			assert(crowd.start <= points * 3, `{zone} has only {points} places`)
 			local alone = Waves.crowd(zone, 1)
-			assert(alone.start >= 1 and alone.raid <= crowd.raid / 2 + 1, zone)
+			assert(alone.most >= 1 and alone.raid <= crowd.raid / 2 + 1, zone)
 		end
 		for zone in Waves.areas do
 			assert(zones[zone], `{zone} isn't on the map`)
@@ -308,7 +308,7 @@ return {
 			assert(most <= Waves.MOST, `{most} at once`)
 			local low, high = if players == 1 then 10 else 20, if players == 1 then 16 else 24
 			assert(start >= low and start <= high, `{start} at the start with {players} players`)
-			assert(came > start * 1.8 and came <= 82, `{came} in all with {players} players`)
+			assert(came > start * 1.8 and came <= 92, `{came} in all with {players} players`)
 		end
 		for count = 0, 20 do
 			local sum = 0

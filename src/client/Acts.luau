@@ -1,79 +1,76 @@
 --!strict
--- Moves the arms of everybody else: throwing, swinging, treating wounds and
--- changing magazines. The server only says what is going on, in the character's
--- `Act` and `Reloading` attributes; the motion itself is made on each screen.
+-- Moves the bodies of everybody else: walking, lying down, aiming, loading,
+-- throwing, treating wounds. The server only says what is going on, in the
+-- character's attributes; the motion itself is made on each screen, on top of
+-- the pose the server gave the body to be hit in (Server/Carry).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
-local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
+local BodyMotion = require(ReplicatedStorage.Shared.View.BodyMotion)
+local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
+local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local ItemView = require("./ItemView")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Melee = require(ReplicatedStorage.Shared.Melee)
+local Movement = require(ReplicatedStorage.Shared.Movement)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Sfx = require("./Sfx")
 local Using = require(ReplicatedStorage.Shared.Health.Using)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Acts = {}
 
-local BLEND = 0.15 -- seconds for the hands to leave the gun or come back
-local FAR = 400 -- studs; nobody sees arms move beyond this
+local FAR = 450 -- studs; beyond this a body stands the way the server put it
+local AGAIN = 0.5 -- seconds between looks for bodies that weren't complete
+local COARSE = 160 -- beyond this it only moves in every second frame
 local HEARD = 60
+local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
--- Where two parts meet, in the space of `part`. Read from the attachments, as
--- the joints themselves can be exchanged while a body is new (server/Rig).
-local function place(character: Model, part: string, joint: string): Vector3
-	local body = character:WaitForChild(part) :: Instance
-	return (body:WaitForChild(`{joint}RigAttachment`) :: Attachment).Position
-end
+-- What a leader's hand does while calling something (`Voice` says what).
+local SIGNALS: { [string]: "wave" | "radio" } = { charge = "wave", call = "radio" }
 
-type Side = { shoulder: Vector3, target: Attachment, control: IKControl, hand: BasePart, weight: number }
+type Joint = { motor: Motor6D, rest: CFrame }
+type Held = {
+	mount: BasePart,
+	gun: Guns.Gun,
+	pieces: { { weld: Weld, part: BasePart, rest: CFrame } },
+	moved: boolean,
+}
 type Actor = {
 	character: Model,
+	root: BasePart,
 	chest: BasePart,
-	middle: Vector3, -- between the shoulders, in chest space
-	arm: number,
-	left: Side,
-	right: Side,
+	joints: { [string]: Joint },
+	motion: BodyMotion.Motion,
+	last: CFrame,
+	waited: number,
+	still: boolean, -- out of sight, so just as the server put it
+	held: Held?,
 	verb: string?,
 	id: string,
 	since: number,
+	signal: ("wave" | "radio")?,
+	signalAt: number,
 	item: ItemView.ItemView?,
-	reloadAt: number?,
-	reloadTime: number,
+	reloadAt: number,
 	quiet: (() -> ())?,
-	hidden: BasePart?,
+	connections: { RBXScriptConnection },
 }
 
+local waiting: { [Model]: boolean } = {}
 local actors: { [Model]: Actor } = {}
-
-local function side(character: Model, name: string, chest: BasePart): Side
-	local upper = character:WaitForChild(`{name}UpperArm`) :: BasePart
-	local hand = character:WaitForChild(`{name}Hand`) :: BasePart
-	local target = Instance.new("Attachment")
-	target.Name = `{name}Act`
-	target.Parent = chest
-	local control = Instance.new("IKControl")
-	control.Name = `{name}Act`
-	control.Type = Enum.IKControlType.Position
-	control.ChainRoot = upper
-	control.EndEffector = hand
-	control.Target = target
-	control.Priority = 10 -- over the hands on the gun
-	control.SmoothTime = 0.03
-	control.Weight = 0
-	control.Enabled = false
-	control.Parent = character:WaitForChild("Humanoid")
-	local shoulder = place(character, "UpperTorso", `{name}Shoulder`)
-	return { shoulder = shoulder, target = target, control = control, hand = hand, weight = 0 }
-end
 
 local function putAway(a: Actor)
 	if a.item then
@@ -90,7 +87,7 @@ local function begin(a: Actor)
 	local act = a.character:GetAttribute("Act")
 	local words = if type(act) == "string" then string.split(act, " ") else {}
 	local verb, id = words[1], words[2]
-	local at = a.right.hand.Position
+	local at = a.chest.Position
 	a.since = os.clock()
 	if verb == "throw" or verb == "toss" then
 		a.verb = verb -- the grenade is still in the hand
@@ -113,35 +110,70 @@ local function begin(a: Actor)
 	elseif verb == "pull" then
 		task.delay(RING_OFF, function()
 			if a.verb == "pull" and actors[a.character] == a then
-				Sfx.at(HandSounds.pin, a.right.hand.Position, 0.6, HEARD)
+				Sfx.at(HandSounds.pin, a.chest.Position, 0.6, HEARD)
 			end
 		end)
 	end
 end
 
-local function reloads(a: Actor)
-	local on = a.character:GetAttribute("Reloading") == true
-	a.reloadAt = if on then os.clock() else nil
-	local id = a.character:GetAttribute("Holding")
+-- The gun in their hands and its pieces, once the server has put it there.
+local function gunOf(a: Actor): Held?
+	local mount = a.character:FindFirstChild("HeldGun")
+	local held = a.held
+	if held and held.mount == mount then
+		return held
+	end
+	a.held = nil
+	if mount == nil or not mount:IsA("BasePart") or mount:FindFirstChild("GunMount") == nil then
+		return nil
+	end
+	local id, build = a.character:GetAttribute("Holding"), mount:GetAttribute("Build")
 	local def = if type(id) == "string" then Items.get(id) else nil
-	local gun = if def and def.gun then Guns.get(def.gun) else nil
-	a.reloadTime = if gun then gun.reloadTime.loaded or gun.reloadTime.round else 2
-	if not on or gun == nil then
+	local gun = if type(build) == "string" then Gunsmith.gun(Written.read(build)) else nil
+	gun = gun or if def and def.gun then Guns.get(def.gun) else nil
+	if gun == nil then
+		return nil
+	end
+	local new: Held = { mount = mount, gun = gun, pieces = {}, moved = false }
+	for _, part in mount:GetChildren() do
+		local weld = part:FindFirstChildOfClass("Weld")
+		if weld and part:IsA("BasePart") then
+			table.insert(new.pieces, { weld = weld, part = part, rest = weld.C0 })
+		end
+	end
+	a.held = new
+	return new
+end
+
+local function reloads(a: Actor)
+	local kind = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?
+	local started = os.clock()
+	a.reloadAt = started
+	local held = gunOf(a)
+	local timeline = if kind and held then Reloads[held.gun.reload][kind] else nil
+	if kind == nil or held == nil or timeline == nil then
 		return
 	end
-	local started = a.reloadAt
-	-- Of a gun loaded one at a time they hear the first round go in.
-	local kind: Guns.ReloadKind = if gun.reloadTime.loaded then "loaded" else "round"
-	local length = gun.reloadTime[kind]
-	for _, sound in Reloads[gun.reload][kind].sounds do
-		task.delay(GunSoundList.starts(gun.sounds, sound, length), function()
-			-- Not when it was cut short, or they fell.
-			if a.reloadAt == started and actors[a.character] == a then
-				local takes = GunSoundList.part(gun.sounds, sound.name :: any)
-				Sfx.at(takes, a.chest.Position, 0.5, HEARD)
-			end
-		end)
+	local gun = held.gun
+	local length = gun.reloadTime[kind] or 1
+	local function round()
+		-- Not when it was cut short, or they fell.
+		if a.reloadAt ~= started or actors[a.character] ~= a then
+			return
+		end
+		for _, sound in timeline.sounds do
+			task.delay(GunSoundList.starts(gun.sounds, sound, length), function()
+				if a.reloadAt == started and actors[a.character] == a then
+					local takes = GunSoundList.part(gun.sounds, sound.name :: any)
+					Sfx.at(takes, a.chest.Position, 0.5, HEARD)
+				end
+			end)
+		end
+		if kind == "round" then
+			task.delay(length, round) -- the next one goes in the same way
+		end
 	end
+	round()
 end
 
 -- The pose for right now, and nil once there is nothing to do.
@@ -162,12 +194,12 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 		end
 		local attack = if verb == "heavy" then weapon.heavy else weapon.quick
 		return if since < attack.time
-			then ActPose.swing(attack.move, since / attack.time, if weapon.twoHands then 0.55 else nil)
+			then ActPose.swing(attack.move, since / attack.time, if weapon.twoHands then 0.5 else nil)
 			else nil
 	elseif verb == "ready" then
 		local weapon = Melee.get(a.id)
 		return if weapon
-			then ActPose.swing(weapon.quick.move, 0, if weapon.twoHands then 0.55 else nil)
+			then ActPose.swing(weapon.quick.move, 0, if weapon.twoHands then 0.5 else nil)
 			else nil
 	elseif verb == "treat" then
 		return ActPose.use(Using.get(a.id).move, since)
@@ -177,36 +209,16 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 	return nil
 end
 
--- Moves one hand, or lets go of it bit by bit.
-local function reach(s: Side, arm: number, point: Vector3?, dt: number)
-	if point then
-		s.target.Position = ActPose.within(s.shoulder, arm, point)
-	end
-	s.weight = math.clamp(s.weight + (if point then dt else -dt) / BLEND, 0, 1)
-	s.control.Enabled = s.weight > 0
-	s.control.Weight = s.weight
-end
-
--- The magazine leaves the gun together with the hand.
-local function magazine(a: Actor, gun: Instance?, inGun: boolean)
-	local part = gun and gun:FindFirstChild("Magazine", true)
-	if part and part:IsA("BasePart") then
-		part.LocalTransparencyModifier = if inGun then 0 else 1
-		a.hidden = part
-	elseif a.hidden then
-		a.hidden = nil
-	end
-end
-
 -- Puts the item into the real hand, so it can't come loose from it.
-local function carry(a: Actor, item: ItemView.ItemView, pose: ActPose.Pose, look: CFrame)
+local function carry(a: Actor, item: ItemView.ItemView, pose: ActPose.Pose, solved: BodyPose.Output)
 	local turn = pose.item
 	if turn == nil then
 		item:place(CFrame.new(0, -5000, 0))
 		return
 	end
-	local hand = if pose.bag then a.left.hand else a.right.hand
-	local palm = hand.CFrame * Vector3.new(0, -hand.Size.Y / 2, 0)
+	local parts = BodyPose.parts(solved)
+	local hand = a.root.CFrame * (if pose.bag then parts.LeftHand else parts.RightHand)
+	local look = a.root.CFrame * parts.UpperTorso * solved.look
 	local size = item:size()
 	local weapon, grenade = Melee.get(a.id), Grenades.get(a.id)
 	local held = Vector3.new(0, size.Y / 2, 0)
@@ -217,132 +229,250 @@ local function carry(a: Actor, item: ItemView.ItemView, pose: ActPose.Pose, look
 	elseif pose.bag then
 		held = Vector3.zero
 	end
-	item:place(CFrame.new(palm) * look.Rotation * turn * CFrame.new(-held))
+	item:place(CFrame.new(hand * PALM) * look.Rotation * turn * CFrame.new(-held))
+end
+
+-- The magazine goes with the hand, and the bolt goes back and forth.
+local function pieces(held: Held, solved: BodyPose.Output, sinceShot: number)
+	local moves = solved.held
+	if moves == nil and sinceShot > 0.2 and not held.moved then
+		return
+	end
+	held.moved = moves ~= nil or sinceShot <= 0.2
+	local gun = held.gun
+	local moved = GunParts.solve(gun, {
+		sinceShot = sinceShot,
+		boltOpen = false,
+		trigger = 0,
+		mode = gun.modes[1],
+		boltCatch = if moves then moves.boltCatch else 0,
+		charge = if moves then moves.charge else 0,
+		lift = if moves then moves.lift else 0,
+		open = if moves then moves.open else 0,
+	})
+	local magazine: CFrame? = CFrame.new()
+	if moves then
+		local at = moves.magazine
+		magazine = if at then moves.gun:Inverse() * at * CFrame.new(-gun.rig.pivots.Magazine) else nil
+	end
+	for _, piece in held.pieces do
+		if piece.part.Name == "Magazine" then
+			piece.part.LocalTransparencyModifier = if magazine then 0 else 1
+			piece.weld.C0 = (magazine or CFrame.new()) * piece.rest
+		elseif moved[piece.part.Name] then
+			piece.weld.C0 = moved[piece.part.Name] * piece.rest
+		end
+	end
+end
+
+-- Puts a body back to how the server has it.
+local function leave(a: Actor)
+	if a.still then
+		return
+	end
+	a.still = true
+	for _, joint in a.joints do
+		joint.motor.Transform = CFrame.new()
+	end
+	local held = a.held
+	local mount = held and held.mount:FindFirstChild("GunMount") :: Motor6D?
+	if mount then
+		mount.Transform = CFrame.new()
+	end
+end
+
+local function number(a: Actor, name: string): number
+	local value = a.character:GetAttribute(name)
+	return if type(value) == "number" then value else 0
 end
 
 local function step(a: Actor, now: number, dt: number)
-	local gun = a.character:FindFirstChild("HeldGun") :: BasePart?
-	-- With a gun the chest is turned side on, so the arms work turned back.
-	local look = CFrame.new(a.middle) * CFrame.Angles(0, if gun then math.rad(CarryPose.TURN) else 0, 0)
+	local at = a.root.CFrame
+	if a.still then
+		a.still, a.last = false, at
+	end
+	local held = gunOf(a)
 	local pose = poseOf(a, now)
-	local right: Vector3?, left: Vector3? = nil, nil
-	if pose then
-		right = if pose.right then look * pose.right else nil
-		left = if pose.left then look * pose.left else nil
-		if a.item then
-			carry(a, a.item, pose, a.chest.CFrame * look)
-		end
-	elseif a.item then
+	local stow = pose ~= nil
+	if pose == nil and a.item then
 		putAway(a)
 	end
-	local reloadAt = a.reloadAt
-	if pose == nil and reloadAt and gun then
-		local progress = math.min(1, (now - reloadAt) / a.reloadTime)
-		local away, inGun = ActPose.reload(progress)
-		local support = gun:FindFirstChild("SupportHand") :: Attachment?
-		if support then
-			local onGun = a.chest.CFrame:PointToObjectSpace(support.WorldPosition)
-			left = onGun:Lerp(look * ActPose.VEST, away)
-		end
-		magazine(a, gun, inGun)
-	elseif a.hidden then
-		magazine(a, gun, true)
-		a.hidden = nil
+	if pose == nil and a.signal then
+		pose = ActPose.signal(a.signal, now - a.signalAt)
 	end
-	reach(a.right, a.arm, right, dt)
-	reach(a.left, a.arm, left, dt)
+	local turned = a.last.LookVector:Cross(at.LookVector).Y
+	local moved = at:VectorToObjectSpace(at.Position - a.last.Position) / dt
+	a.last = at
+	local motion = a.motion
+	local solved = BodyMotion.step(motion, {
+		velocity = moved,
+		turned = math.asin(math.clamp(turned, -1, 1)),
+		crouch = Movement.depth(a.character),
+		prone = a.character:GetAttribute("Prone") == true,
+		lean = number(a, "Lean"),
+		aside = number(a, "Aside"),
+		pitch = math.rad(number(a, "Pitch")),
+		gun = held and held.gun,
+		low = (a.character:GetAttribute("Low") or a.character:GetAttribute("HandsBusy")) ~= nil,
+		reload = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?,
+		act = pose,
+		stow = stow,
+	}, dt)
+	for name, turn in solved.joints do
+		-- On top of wherever the server's own pose is right now.
+		local joint = a.joints[name]
+		joint.motor.Transform = joint.motor.C0:Inverse() * joint.rest * turn
+	end
+	if held and solved.gun then
+		local mount = held.mount:FindFirstChild("GunMount") :: Motor6D?
+		if mount then
+			mount.Transform = mount.C0:Inverse() * solved.gun
+		end
+		pieces(held, solved, motion.now - motion.shotAt)
+	end
+	if a.item and pose and stow then
+		carry(a, a.item, pose, solved)
+	end
 end
 
-local function add(character: Model)
-	if actors[character] or character == Players.LocalPlayer.Character then
-		return
+-- Footfalls so far of someone whose legs move here, or nil.
+function Acts.steps(character: Model): number?
+	local a = actors[character]
+	return if a and not a.still then a.motion.steps else nil
+end
+
+local function forget(character: Model)
+	waiting[character] = nil
+	local a = actors[character]
+	if a then
+		actors[character] = nil
+		putAway(a)
+		for _, connection in a.connections do
+			connection:Disconnect()
+		end
 	end
-	local chest = character:WaitForChild("UpperTorso", 10)
-	if chest == nil or not chest:IsA("BasePart") or character.Parent == nil then
-		return
+end
+
+-- False while parts of the body are still on their way.
+local function add(character: Model): boolean
+	if character == Players.LocalPlayer.Character or actors[character] then
+		return true
 	end
-	local function long(part: string, from: string, to: string): number
-		return (place(character, part, to) - place(character, part, from)).Magnitude
+	local chest = character:FindFirstChild("UpperTorso")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local body = Posture.measure(character)
+	if not (chest and chest:IsA("BasePart") and root and root:IsA("BasePart") and humanoid and body) then
+		return false
 	end
-	local arm = long("RightUpperArm", "RightShoulder", "RightElbow")
-		+ long("RightLowerArm", "RightElbow", "RightWrist")
-		+ place(character, "RightHand", "RightWrist").Magnitude
-	local left, right = side(character, "Left", chest), side(character, "Right", chest)
+	local joints: { [string]: Joint } = {}
+	for name, part in Posture.JOINTS do
+		local holder = character:FindFirstChild(part)
+		local motor = holder and holder:FindFirstChild(name)
+		if motor == nil or not motor:IsA("Motor6D") then
+			return false -- also the constraint of the same name, before server/Rig
+		end
+		joints[name] = { motor = motor, rest = body.rest[name] }
+	end
 	local a: Actor = {
 		character = character,
+		root = root,
 		chest = chest,
-		middle = (left.shoulder + right.shoulder) / 2,
-		arm = arm,
-		left = left,
-		right = right,
+		joints = joints,
+		motion = BodyMotion.new(),
+		last = root.CFrame,
+		waited = 0,
+		still = true,
+		held = nil,
 		verb = nil,
 		id = "",
 		since = 0,
+		signal = nil,
+		signalAt = 0,
 		item = nil,
-		reloadAt = nil,
-		reloadTime = 2,
+		reloadAt = 0,
 		quiet = nil,
-		hidden = nil,
+		connections = {},
 	}
 	actors[character] = a
-	character:GetAttributeChangedSignal("Act"):Connect(function()
+	local function on(name: string, call: () -> ())
+		table.insert(a.connections, character:GetAttributeChangedSignal(name):Connect(call))
+	end
+	on("Act", function()
 		begin(a)
 	end)
-	character:GetAttributeChangedSignal("Reloading"):Connect(function()
+	on("Reloading", function()
 		reloads(a)
 	end)
-	local function gone()
-		if actors[character] == a then
-			actors[character] = nil
-			putAway(a)
-			for _, s in { a.left, a.right } do
-				s.control:Destroy()
-				s.target:Destroy()
-			end
+	on("Voice", function()
+		local words = character:GetAttribute("Voice")
+		local said = if type(words) == "string" then SIGNALS[string.split(words, " ")[1]] else nil
+		if said then
+			a.signal, a.signalAt = said, os.clock()
 		end
-	end
-	character.Destroying:Once(gone)
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.Died:Once(gone)
-	end
+	end)
+	table.insert(
+		a.connections,
+		humanoid.Died:Connect(function()
+			leave(a)
+			forget(character) -- the body falls by itself
+		end)
+	)
 	begin(a)
 	reloads(a)
+	return true
 end
 
 function Acts.start()
-	local function watch(player: Player)
-		if player == Players.LocalPlayer then
-			return
-		end
-		player.CharacterAdded:Connect(add)
-		if player.Character then
-			task.spawn(add, player.Character)
+	local function come(thing: Instance)
+		if thing:IsA("Model") then
+			waiting[thing] = true
 		end
 	end
-	Players.PlayerAdded:Connect(watch)
-	for _, player in Players:GetPlayers() do
-		watch(player)
+	CollectionService:GetInstanceAddedSignal("Soldier"):Connect(come)
+	-- Also when they walk out of what this player is sent.
+	CollectionService:GetInstanceRemovedSignal("Soldier"):Connect(function(thing)
+		forget(thing :: Model)
+	end)
+	for _, thing in CollectionService:GetTagged("Soldier") do
+		come(thing)
 	end
-	-- Enemies are plain models in the world.
-	local function enemy(thing: Instance)
-		if thing:IsA("Model") and thing:GetAttribute("Enemy") then
-			task.spawn(add, thing)
+	Net.event("GunFire").OnClientEvent:Connect(function(by: Model)
+		local a = actors[by]
+		if a then
+			BodyMotion.shot(a.motion)
 		end
-	end
-	workspace.DescendantAdded:Connect(enemy)
-	for _, thing in workspace:GetDescendants() do
-		enemy(thing)
-	end
-	RunService.PreAnimation:Connect(function(dt)
+	end)
+	-- After Roblox's own animations, which would undo it.
+	local waited = AGAIN
+	RunService.PreSimulation:Connect(function(dt)
+		waited += dt
+		if waited >= AGAIN then
+			waited = 0
+			for character in waiting do
+				if add(character) then
+					waiting[character] = nil
+				end
+			end
+		end
 		local camera = workspace.CurrentCamera
 		if camera == nil then
 			return
 		end
 		local now, eye = os.clock(), camera.CFrame.Position
-		for _, a in actors do
-			if (a.chest.Position - eye).Magnitude < FAR then
-				step(a, now, dt)
+		for character, a in actors do
+			if character == Players.LocalPlayer.Character then
+				forget(character) -- it was tagged before it was theirs
+				continue
+			end
+			local away = (a.root.Position - eye).Magnitude
+			a.waited += dt
+			if away > FAR then
+				leave(a)
+				a.waited = 0
+			elseif away < COARSE or a.waited > dt * 1.5 then
+				step(a, now, a.waited)
+				a.waited = 0
 			end
 		end
 	end)

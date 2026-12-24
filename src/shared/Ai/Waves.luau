@@ -11,7 +11,7 @@ type Choice = { point: Point, score: number }
 
 local Waves = {}
 
-Waves.MOST = 24 -- drifters alive at once
+Waves.MOST = 26 -- drifters alive at once
 Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
 
@@ -33,6 +33,11 @@ Waves.areas = {
 	["Sawmill"] = { start = 2, most = 3, raid = 7 },
 	["Radio hill"] = { start = 1, most = 2, raid = 4 },
 	["South checkpoint"] = { start = 1, most = 1, raid = 3 },
+	-- Small places: empty at first, somebody passes by later.
+	["Hunters' camp"] = { start = 0, most = 1, raid = 2 },
+	["Field farm"] = { start = 0, most = 1, raid = 2 },
+	["Reception camp"] = { start = 0, most = 1, raid = 2 },
+	["South line"] = { start = 0, most = 1, raid = 2 },
 } :: { [string]: Crowd }
 
 -- A place no area is named for, a test range for example.
@@ -42,7 +47,7 @@ function Waves.crowd(zone: string, players: number): Crowd
 	local full = Waves.areas[zone] or ANYWHERE
 	local share = ALONE + (1 - ALONE) * math.clamp((players - 1) / (FULL - 1), 0, 1)
 	local function part(count: number): number
-		return math.max(1, math.floor(count * share + 0.5))
+		return if count == 0 then 0 else math.max(1, math.floor(count * share + 0.5))
 	end
 	return { start = part(full.start), most = part(full.most), raid = part(full.raid) }
 end

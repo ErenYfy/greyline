@@ -1,6 +1,7 @@
 // The scene moves.js films: the gun, the plain arms and an empty field.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { build, matrix } from "/stage.js";
 
 const ask = new URLSearchParams(location.search);
 const W = Number(ask.get("w")), H = Number(ask.get("h"));
@@ -41,53 +42,7 @@ for (const [x, z, w, h] of [[-26, -70, 14, 9], [20, -95, 22, 12], [4, -140, 9, 2
 scene.add(view);
 const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 2000);
 
-const floats = (text) => new Float32Array(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
-const loader = new THREE.TextureLoader();
-const pictures = {}, looks = {};
-async function picture(file, colour) {
-  const key = file + colour;
-  pictures[key] ??= loader.loadAsync(file).then((t) => {
-    t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = 4;
-    return t;
-  });
-  return pictures[key];
-}
-async function material(look) {
-  const key = JSON.stringify(look);
-  looks[key] ??= (async () => {
-    const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
-    if (look.BaseColor) m.map = await picture(look.BaseColor, true);
-    if (look.Normal) m.normalMap = await picture(look.Normal, false);
-    if (look.Roughness) (m.roughnessMap = await picture(look.Roughness, false)), (m.roughness = 1);
-    if (look.Metalness) (m.metalnessMap = await picture(look.Metalness, false)), (m.metalness = 1);
-    m.onBeforeCompile = (s) => {
-      // Separate grey pictures instead of one packed one.
-      s.fragmentShader = s.fragmentShader
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\nroughnessFactor *= texture2D(roughnessMap, vRoughnessMapUv).r;\n#endif")
-        .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\nmetalnessFactor *= texture2D(metalnessMap, vMetalnessMapUv).r;\n#endif");
-    };
-    return m;
-  })();
-  return looks[key];
-}
-async function build(meshes) {
-  const parts = {};
-  for (const mesh of meshes) {
-    const shape = new THREE.BufferGeometry();
-    shape.setAttribute("position", new THREE.BufferAttribute(floats(mesh.points), 3));
-    shape.setAttribute("normal", new THREE.BufferAttribute(floats(mesh.normals), 3));
-    shape.setAttribute("uv", new THREE.BufferAttribute(floats(mesh.uv), 2));
-    const ob = new THREE.Mesh(shape, await material(mesh.look));
-    ob.castShadow = ob.receiveShadow = true;
-    ob.matrixAutoUpdate = false;
-    ob.frustumCulled = false;
-    scene.add(ob);
-    parts[mesh.name] = ob;
-  }
-  return parts;
-}
-const gun = await build(models.gun), round = await build(models.round), clip = await build(models.clip);
+const gun = await build(scene, models.gun), round = await build(scene, models.round), clip = await build(scene, models.clip);
 const sleeve = new THREE.MeshStandardMaterial({ color: 0x474f38, roughness: 0.95 });
 const block = () => {
   const ob = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sleeve);
@@ -104,7 +59,6 @@ const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.M
 const flashLight = new THREE.PointLight(0xffc070, 0, 12);
 scene.add(flash, flashLight);
 
-const matrix = (c) => new THREE.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1);
 const pivot = new THREE.Matrix4().makeTranslation(...data.pivot).invert();
 // A round lies along the barrel; its model stands on its base.
 const lying = new THREE.Matrix4().makeRotationX(-Math.PI / 2);

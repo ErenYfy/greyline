@@ -16,6 +16,9 @@ local CLASSES: { [string]: { string } } = {
 	SpotLight = { "Light" },
 }
 
+-- Fires with a thing and a tag whenever one loses it.
+instances.untagged = nil :: any
+
 function instances.signal(): any
 	local self = { listeners = {} :: { any } }
 	function self.Connect(_, listener)
@@ -50,6 +53,8 @@ function instances.signal(): any
 	end
 	return self
 end
+
+instances.untagged = instances.signal()
 
 -- An instance with a parent, children, attributes and whatever else is set on it.
 function instances.new(class: string, name: string?, parent: any?): any
@@ -138,8 +143,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 		AddTag = function(_, tag)
 			tags[tag] = true
 		end,
-		RemoveTag = function(_, tag)
+		RemoveTag = function(me, tag)
 			tags[tag] = nil
+			instances.untagged.fire(me, tag)
 		end,
 		HasTag = function(_, tag)
 			return tags[tag] == true
@@ -211,6 +217,8 @@ local JOINTS: { { any } } = {
 	{ "Waist", "LowerTorso", "UpperTorso", { 0, 0.2, 0 }, { 0, -0.8, 0 } },
 	{ "LeftShoulder", "UpperTorso", "LeftUpperArm", { -1, 0.56, 0 }, { 0.5, 0.39, 0 } },
 	{ "RightShoulder", "UpperTorso", "RightUpperArm", { 1, 0.56, 0 }, { -0.5, 0.39, 0 } },
+	{ "LeftElbow", "LeftUpperArm", "LeftLowerArm", { 0, -0.33, 0 }, { 0, 0.26, 0 } },
+	{ "LeftWrist", "LeftLowerArm", "LeftHand", { 0, -0.5, 0 }, { 0, 0.12, 0 } },
 	{ "RightElbow", "RightUpperArm", "RightLowerArm", { 0, -0.33, 0 }, { 0, 0.26, 0 } },
 	{ "RightWrist", "RightLowerArm", "RightHand", { 0, -0.5, 0 }, { 0, 0.12, 0 } },
 	{ "LeftHip", "LowerTorso", "LeftUpperLeg", { -0.5, -0.2, 0 }, { 0, 0.42, 0 } },
@@ -249,6 +257,7 @@ function instances.character(parent: any, at: any?): any
 		LeftUpperLeg = { V.new(1, 1.2, 1), C.new(-0.5, 1.5, 0) },
 		RightUpperLeg = { V.new(1, 1.2, 1), C.new(0.5, 1.5, 0) },
 		RightUpperArm = { V.new(1, 1.2, 1), C.new(1.5, 3.4, 0) },
+		LeftLowerArm = { V.new(1, 1.1, 1), C.new(-1.5, 2.7, 0) },
 		RightLowerArm = { V.new(1, 1.1, 1), C.new(1.5, 2.7, 0) },
 		RightHand = { V.new(1, 0.3, 1), C.new(1.5, 2.1, 0) },
 		LeftFoot = { V.new(1, 0.3, 1), C.new(-0.5, 0.15, 0) },

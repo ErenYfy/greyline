@@ -1,10 +1,8 @@
 --!strict
--- How enemies use rooms, how hard they are, and what lamps and noises do.
+-- How enemies use rooms, how hard they are, and whether gear counts.
 local arena = require("./arena")
-local field = require("./field")
 local fights = require("./fights")
 local harness = require("./harness")
-local instances = require("./instances")
 local Cover = harness.shared("Ai/Cover")
 local Kinds = harness.shared("Ai/Kinds")
 local Places = harness.shared("Ai/Places")
@@ -147,29 +145,5 @@ return {
 		local boss = won(fights.party("foreman"), 1, "start", 1, 5) + won({ "undertaker" }, 1, "start", 1, 5)
 		assert(boss <= 0.6, `a free kit beats {boss * 5} of 10 bosses`)
 		assert(won(fights.party("brandt"), 3, "top", 1, 6) >= 0.5, "a well armed squad can't win")
-	end,
-	["a lamp that is shot goes out, is heard, and leaves the dark"] = function()
-		local world = field.new({}, 4)
-		local at = Vector3.new(60, 12, 0)
-		field.marker(world, "MapLamp", at, { Night = true })
-		local part = world.workspace:FindFirstChild("MapLamp")
-		local light = instances.new("PointLight", "Light", part)
-		light.Range = 40
-		world.boot({ Range = { build = function() end, hit = function() end } })
-		local lamps = world.load("Lamps")
-		world.workspace:SetAttribute("Dark", false)
-		assert(lamps.light(Vector3.new(60, 0, 0)) == 0, "on by day")
-		world.workspace:SetAttribute("Dark", true)
-		assert(lamps.light(Vector3.new(60, 0, 0)) > 0.7 and lamps.light(Vector3.new(60, 0, 60)) == 0)
-		local out = 0
-		lamps.onOut(function(position)
-			assert((position - at).Magnitude < 0.1)
-			out += 1
-		end)
-		lamps.pass(Vector3.new(0, 5, 0), Vector3.new(120, 5, 0), {})
-		assert(out == 0 and part:HasTag("MapLamp"), "missed it, and still broke it")
-		lamps.pass(Vector3.new(0, 12, 0), Vector3.new(59, 12, 0), {})
-		assert(out == 1 and not part:HasTag("MapLamp") and part:GetAttribute("Broken"))
-		assert(lamps.light(Vector3.new(60, 0, 0)) == 0, "still bright")
 	end,
 }

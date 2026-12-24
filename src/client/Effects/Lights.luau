@@ -8,8 +8,6 @@ local Echo = require("../Echo")
 local Flicker = require(ReplicatedStorage.Shared.Effects.Flicker)
 local Pool = require("./Pool")
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
-local Sfx = require("../Sfx")
-local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Rules = require(ReplicatedStorage.Shared.Speed)
 local Speed = require("../Speed")
 
@@ -44,10 +42,6 @@ function Lights.start()
 		end)
 	end)
 	CollectionService:GetInstanceRemovedSignal("MapLamp"):Connect(function(thing)
-		if thing:GetAttribute("Broken") and thing:IsA("BasePart") then
-			Pool.play("hit_metal", CFrame.new(thing.Position))
-			Sfx.at(Sounds.takes("impacts/glass"), thing.Position, 0.8, 160)
-		end
 		-- The same lamp may come back when the player does.
 		local lamp = bad[thing]
 		if lamp then

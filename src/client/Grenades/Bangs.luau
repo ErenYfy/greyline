@@ -18,6 +18,7 @@ local Pool = require("../Effects/Pool")
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
 local Screen = require("../Health/Screen")
 local Sfx = require("../Sfx")
+local Water = require("../Effects/Water")
 
 local Bangs = {}
 
@@ -71,8 +72,10 @@ end
 
 local function frag(position: Vector3, distance: number)
 	local floor, params, at, tint = ground(position)
-	Pool.play("frag", at, 1, tint)
-	Pool.play("haze", at, 1)
+	if not Water.blast(position) then
+		Pool.play("frag", at, 1, tint)
+		Pool.play("haze", at, 1)
+	end
 	if floor then
 		Marks.add("scorch", floor, 5.5, params)
 	end
