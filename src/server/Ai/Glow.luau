@@ -43,7 +43,11 @@ local function work(chest: Vector3): number
 	local day = Weather.light()
 	local sky = Rules.sky(day, day > 0.05 and not Eyes.clear(chest, chest + ROOF))
 	local near: { { at: Vector3, light: number } } = {}
+	local dark = workspace:GetAttribute("Dark") == true
 	for _, part: BasePart in cells:near(chest, REACH) do
+		if part:GetAttribute("Night") and not dark then
+			continue -- lamps outside are off by day
+		end
 		local light: any = part:FindFirstChildWhichIsA("Light")
 		if light then
 			local cone = if light:IsA("SpotLight") then light.Angle else nil

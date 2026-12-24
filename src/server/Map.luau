@@ -225,6 +225,9 @@ local function lamp(light: Sketch.Light, parent: Instance, outside: boolean)
 	source.Color = colour(light.colour)
 	-- Client/Nearby switches on what is near (and `Night` ones only in the dark), with shadows on the nearest.
 	source.Enabled, source.Shadows = false, false
+	if light.bulb then
+		part:SetAttribute("Bulb", Vector3.new(light.bulb[1], light.bulb[2], light.bulb[3]))
+	end
 	if outside then
 		part:SetAttribute("Night", true)
 	end

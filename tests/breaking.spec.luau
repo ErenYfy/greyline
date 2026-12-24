@@ -3,6 +3,7 @@
 local harness = require("./harness")
 local Cells = harness.shared("Core/Cells")
 local Fragile = harness.shared("Map/Fragile")
+local Lamps = harness.shared("Map/Lamps")
 local Glow = harness.shared("Ai/Glow")
 local Items = harness.shared("Items")
 local Loose = harness.shared("Map/Loose")
@@ -107,10 +108,13 @@ return {
 					table.insert(models, { id = piece.id, at = at })
 				end
 			end
-			for _, light in sketch.lights do
+			local all = Lamps.of(sketch)
+			table.move(sketch.lights, 1, #sketch.lights, #all + 1, all)
+			for _, light in all do
 				lights += 1
+				local bulb = light.bulb or light.at
 				for _, model in models do
-					local at = Vector3.new(light.at[1], light.at[2], light.at[3])
+					local at = Vector3.new(bulb[1], bulb[2], bulb[3])
 					if Fragile.housed(model.id, model.at, at) then
 						housed += 1
 						break

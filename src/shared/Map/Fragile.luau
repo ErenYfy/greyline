@@ -17,6 +17,7 @@ Fragile.LAMPS = {
 	ceiling_light = true,
 	flood_mast = true,
 	lamp_post = true,
+	search_light = true,
 	street_lamp = true,
 	wall_lamp = true,
 } :: { [string]: boolean }

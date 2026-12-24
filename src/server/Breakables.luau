@@ -16,7 +16,7 @@ local Map = require("./Map")
 local Melee = require("./Melee")
 
 type Window = { model: Instance, pane: Fragile.Pane, middle: Vector3 }
-type Lamp = { part: BasePart, model: Model }
+type Lamp = { part: BasePart, model: Model, bulb: Vector3 } -- `part` is where it shines from
 
 local Breakables = {}
 
@@ -97,7 +97,7 @@ local function douse(lamp: Lamp, blow: Vector3)
 			end
 		end
 	end
-	Breakables.burst("lamp", CFrame.new(part.Position), Vector3.one * 0.5, blow)
+	Breakables.burst("lamp", CFrame.new(lamp.bulb), Vector3.one * 0.5, blow)
 end
 
 -- Something flew from here to there: every pane in between breaks.
@@ -117,7 +117,7 @@ local function struck(result: RaycastResult, blow: Vector3)
 	local list = lamps[model]
 	if list then
 		for _, lamp in table.clone(list) do
-			if (lamp.part.Position - result.Position).Magnitude < Fragile.SHOT then
+			if (lamp.bulb - result.Position).Magnitude < Fragile.SHOT then
 				douse(lamp, blow)
 			end
 		end
@@ -160,8 +160,8 @@ local function blast(kind: string, position: Vector3)
 	end
 	for model, list in table.clone(lamps) do
 		for _, lamp in table.clone(list) do
-			local way = lamp.part.Position - from
-			if way.Magnitude < reach.lamps and open(lamp.part.Position, model) then
+			local way = lamp.bulb - from
+			if way.Magnitude < reach.lamps and open(lamp.bulb, model) then
 				douse(lamp, way.Unit)
 			end
 		end
@@ -188,16 +188,17 @@ function Breakables.start()
 		if not part:IsA("BasePart") then
 			continue
 		end
+		local bulb = (part:GetAttribute("Bulb") :: Vector3?) or part.Position
 		local house: Model?, nearest = nil, math.huge
-		for _, model: Model in models:near(part.Position, CELL / 2) do
-			local away = Fragile.housed(model.Name, model:GetPivot(), part.Position)
+		for _, model: Model in models:near(bulb, CELL / 2) do
+			local away = Fragile.housed(model.Name, model:GetPivot(), bulb)
 			if away and away < nearest then
 				house, nearest = model, away
 			end
 		end
 		if house then
 			lamps[house] = lamps[house] or {}
-			table.insert(lamps[house], { part = part, model = house })
+			table.insert(lamps[house], { part = part, model = house, bulb = bulb })
 		end
 	end
 	GunServer.onPath(path)
