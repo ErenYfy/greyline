@@ -34,7 +34,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style` | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
-| Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `client/Wear`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
+| Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `client/Wear`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
 ## From the lobby into a raid and back
@@ -92,7 +92,7 @@ Secure containers have no price, so they are never loot, for sale or insured. Ev
 
 `shared/Wear/Fit` places all worn gear with one rule: every layer (uniform, armor, rig, pack) is pushed out by what is under it. The measurements in `shared/Wear/Shapes` come from the Blender files. After a worn item is added or changed, run `python tools/wear/shapes.py <folder with the items>` and then StyLua.
 
-A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. `tools/wear/export.py` writes files ready for upload with exactly these pieces, and which textures each piece takes. In Studio the client warns about a model that is missing pieces or has the wrong size.
+A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. The upload tool (below) writes exactly these pieces. In Studio the client warns about a model that is missing pieces or has the wrong size.
 
 To see gear on the soldier without Studio: `tools/preview/soldier.luau`, then `tools/preview/soldier.py`.
 
@@ -101,6 +101,10 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 ## Sound files
 
 Every sound is asked for by the name of its file, such as `steps/wood` or `guns/ak47/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
+
+## Getting models ready for upload
+
+`tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. Neither uploads anything.
 
 ## Guns and their parts
 
