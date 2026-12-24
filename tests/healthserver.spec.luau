@@ -161,10 +161,10 @@ return {
 		body(world, player).parts.leftArm.light = true
 		carry(inventory, player, "bandage")
 		local guns, shots = world.load("GunServer"), 0
-		world.pass(1) -- until the gun is drawn
 		guns.onShot(function()
 			shots += 1
 		end)
+		world.pass(0.3) -- the gun comes up
 		world.ask(player, "HealthUse")
 		world.ask(player, "GunFire", HERE, Vector3.new(0, 0, -1))
 		assert(shots == 0)
