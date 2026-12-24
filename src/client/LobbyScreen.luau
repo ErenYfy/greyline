@@ -1,9 +1,7 @@
 --!strict
 -- Draws the lobby (Raid/LobbyLayout) and sends what is clicked.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local GunsmithScreen = require("./GunsmithScreen")
@@ -17,6 +15,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local MarketScreen = require("./MarketScreen")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -104,14 +103,8 @@ end
 
 function LobbyScreen.start()
 	InventoryScreen.pages(go)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Lobby"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	for _, kind in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu } do
-		StarterGui:SetCoreGuiEnabled(kind, false)
-	end
+	local gui = Own.screen("Lobby")
+	Own.hideRoblox()
 	local screen = SheetView.new(gui)
 	local sheet: Sheet.Sheet = {}
 

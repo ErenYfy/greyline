@@ -46,4 +46,18 @@ return {
 		end
 		assert(#wrong == 0, table.concat(wrong, "\n"))
 	end,
+	["screens and rays of the player come from client/Own"] = function()
+		local paths, wrong = {}, {}
+		files("src/client", paths)
+		for _, path in paths do
+			local text = fs.readFile(path)
+			local screen = string.find(text, 'Instance.new("ScreenGui")', 1, true)
+			if
+				path ~= "src/client/Own.luau" and (screen or string.find(text, "Character :: any", 1, true))
+			then
+				table.insert(wrong, path)
+			end
+		end
+		assert(#wrong == 0, table.concat(wrong, ", "))
+	end,
 }

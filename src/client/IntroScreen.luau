@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Input = require("./Input")
 local Intro = require(ReplicatedStorage.Shared.Intro)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Settings = require("./Settings")
 
 local IntroScreen = {}
@@ -27,11 +28,7 @@ end
 
 -- The hints of a raid.
 function IntroScreen.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Hints"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Own.screen("Hints")
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.fromScale(0.5, 0.86)

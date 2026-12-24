@@ -18,6 +18,7 @@ local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Mover = require("./Mover")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
@@ -195,12 +196,7 @@ local function death(): { reason: string, shown: number }?
 end
 
 function RaidHud.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Raid"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 20 -- the result covers an open inventory
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("Raid", 20) -- the result covers an open inventory
 	local view = SheetView.new(gui)
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
