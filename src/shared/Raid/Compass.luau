@@ -37,7 +37,7 @@ function Compass.solve(view: View): Sheet.Sheet
 		return if math.abs(off) <= SPAN / 2 then middle + off / SPAN * WIDE else nil
 	end
 	-- Soft to both sides, so it doesn't cover the view.
-	Sheet.box(sheet, middle - WIDE / 2, TOP, WIDE, 30, { 0, 0, 0 }, 0.72)
+	Sheet.box(sheet, middle - WIDE / 2, TOP, WIDE, 30, Style.back, 0.45)
 	for bearing = 0, 360 - TICK, TICK do
 		local x = at(bearing)
 		if x then
@@ -51,7 +51,7 @@ function Compass.solve(view: View): Sheet.Sheet
 					colour = Style.text,
 				})
 			else
-				Sheet.box(sheet, x, TOP + 9, 1, 8, Style.text, 0.4)
+				Sheet.box(sheet, x, TOP + 9, 1, 8, Style.text)
 			end
 		end
 	end
