@@ -35,6 +35,8 @@ local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Sleeves = require("./Sleeves")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
@@ -70,6 +72,7 @@ local heldUid: string? = nil -- the item, as the server names it
 local heldListeners: { (uid: string?) -> () } = {}
 
 local aim, sprint, wall = 0, 0, 0
+local raised = false -- the sights are coming up
 local stowed = 0
 local stowing: { [string]: boolean } = {} -- who wants the gun away
 local waiting: { () -> () } = {} -- to call when it is
@@ -495,6 +498,10 @@ function GunController.step(dt: number)
 		and checking < 0.1
 		and not blocked
 		and not Mover.sprinting()
+	if aiming and not raised and aim < 0.3 then
+		Sfx.at(Sounds.takes("gear/raise"), camera.CFrame.Position, 0.14, 30) -- sleeve and sling
+	end
+	raised = aiming
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)

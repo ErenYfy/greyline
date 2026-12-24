@@ -27,11 +27,15 @@ function Strain.new(): Strain & { hold: number }
 	return { fear = 0, breath = 0, at = 0, hold = 0 }
 end
 
--- How close a bullet came to the head on this piece of its way.
-function Strain.miss(from: Vector3, move: Vector3, head: Vector3): number
+-- Where on this piece of its way a bullet is closest to the head.
+function Strain.closest(from: Vector3, move: Vector3, head: Vector3): Vector3
 	local length = move:Dot(move)
 	local share = if length > 0 then math.clamp((head - from):Dot(move) / length, 0, 1) else 0
-	return (from + move * share - head).Magnitude
+	return from + move * share
+end
+
+function Strain.miss(from: Vector3, move: Vector3, head: Vector3): number
+	return (Strain.closest(from, move, head) - head).Magnitude
 end
 
 -- `size` is the energy of the bullet next to the usual one (Impacts.scale).

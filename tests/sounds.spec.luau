@@ -2,6 +2,8 @@
 -- What the world sounds like: grounds, steps, hits and items in hand.
 local harness = require("./harness")
 local GunSounds = harness.shared("Guns/Sounds")
+local Heard = harness.shared("Hideout/Heard")
+local Hideout = harness.shared("Hideout")
 local Items = harness.shared("Items")
 local Guns = harness.shared("Guns")
 local Reloads = harness.shared("View/Reloads")
@@ -94,8 +96,8 @@ return {
 		local one = WorldSounds.held(person({}, { at(1, bandage) }))
 		local moved = WorldSounds.held(person({}, { at(2, bandage) }))
 		local both = WorldSounds.held(person({}, { at(1, bandage), at(3, rounds) }))
-		assert(WorldSounds.change(empty, one) == "loot/take")
-		assert(WorldSounds.change(one, moved) == "loot/put")
+		assert(WorldSounds.change(empty, one) == "loot/medical")
+		assert(WorldSounds.change(one, moved) == "loot/medical")
 		assert(WorldSounds.change(one, both) == "loot/ammo")
 		assert(WorldSounds.change(one, empty) == "loot/put")
 		assert(WorldSounds.change(one, one) == nil)
@@ -107,7 +109,7 @@ return {
 		local bag = { uid = "bag", id = "daypack", grids = { { at(1, { uid = "b", id = "bandage" }) } } }
 		local worn = WorldSounds.held(person({ backpack = bag }, {}))
 		local off = WorldSounds.held(person({}, { at(1, bag) }))
-		assert(worn.b.place == off.b.place and WorldSounds.change(worn, off) == "loot/put")
+		assert(worn.b.place == off.b.place and WorldSounds.change(worn, off) == "loot/cloth")
 	end,
 	["every item has a sound for the hand"] = function()
 		for _, def in Items.list do
@@ -197,5 +199,78 @@ return {
 		after.xp = 5000
 		assert(WorldSounds.progress(before, after) == "menu/level")
 		assert(WorldSounds.click("start") == "menu/raid" and WorldSounds.click("nudge") == "menu/click")
+	end,
+	["a bullet snaps past, a slow one only rushes by, a far one isn't heard"] = function()
+		local snap, close = WorldSounds.pass(850, 2)
+		local _, far = WorldSounds.pass(850, 50)
+		assert(snap == "passes/crack" and close > far and far > 0)
+		assert(WorldSounds.pass(850, WorldSounds.PASSES + 1) == nil)
+		assert(WorldSounds.pass(300, 3) == "passes/whizz" and WorldSounds.pass(300, 30) == nil)
+	end,
+	["boards splinter and sheets ring where a bullet comes out"] = function()
+		assert(WorldSounds.impact("WoodPlanks", nil, true) == "impacts/splinter")
+		assert(WorldSounds.impact("CorrodedMetal", "door_metal", true) == "impacts/sheet")
+		assert(WorldSounds.impact("Brick", nil, true) == "impacts/concrete")
+		assert(WorldSounds.impact("Metal", "mesh_fence") == "impacts/fence")
+	end,
+	["only flat hits on something hard whine away"] = function()
+		assert(WorldSounds.glances("Concrete", 0.05, 0.3) and WorldSounds.glances("Metal", 0.1, 0.2))
+		assert(not WorldSounds.glances("Concrete", 0.9, 0) and not WorldSounds.glances("Grass", 0.05, 0))
+		assert(not WorldSounds.glances("Concrete", 0.05, 0.95), "not every time")
+	end,
+	["tins, pills, tools and vests feel different in the hand"] = function()
+		for id, sound in
+			{
+				stew_can = "tin",
+				water_bottle = "bottle",
+				chocolate_bar = "wrapper",
+				painkillers = "medical",
+				multitool = "tool",
+				old_watch = "small",
+				burial_ledger = "paper",
+				daypack = "cloth",
+			}
+		do
+			assert(WorldSounds.item(id) == `loot/{sound}`, `{id}: {WorldSounds.item(id)}`)
+		end
+	end,
+	["work in the hideout is heard once it is done"] = function()
+		local function state(change: (any) -> ()?): any
+			local new = Hideout.new()
+			new.rooms.generator, new.power.left, new.made.water = 1, 5000, 2.4
+			if change then
+				change(new)
+			end
+			return new
+		end
+		local before = state()
+		for sound, change in
+			{
+				["work/done"] = function(s)
+					s.rooms.generator = 2
+				end,
+				["work/build"] = function(s)
+					s.work.medical = 100
+				end,
+				["work/make"] = function(s)
+					s.jobs.medical = { recipe = "x", ready = 100 }
+				end,
+				["work/fuel"] = function(s)
+					s.power.left = 9000
+				end,
+				["work/switch"] = function(s)
+					s.power.on = true
+				end,
+				["work/collect"] = function(s)
+					s.made.water = 0.4
+				end,
+			} :: { [string]: (any) -> () }
+		do
+			assert(Heard.changed(before, state(change)) == sound, sound)
+		end
+		local later = state(function(s)
+			s.power.left, s.made.water = 4000, 3.1
+		end)
+		assert(Heard.changed(before, later) == nil, "time that passes makes no noise")
 	end,
 }

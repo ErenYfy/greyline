@@ -4,6 +4,7 @@
 local Items = require("./Items")
 local Quests = require("./Progress/Quests")
 local Senses = require("./Ai/Senses")
+local Using = require("./Health/Using")
 
 local WorldSounds = {}
 
@@ -58,9 +59,43 @@ local HIT: { [Ground]: string } = {
 	carpet = "cloth",
 }
 
--- What a bullet sounds like landing in this material.
-function WorldSounds.impact(material: string): string
-	return `impacts/{if material == "Glass" then "glass" else HIT[WorldSounds.ground(material)]}`
+-- Coming out of the back of it.
+local OUT: { [string]: string } = { wood = "splinter", metal = "sheet" }
+
+-- What a bullet sounds like landing in this material, or leaving it. `model` is
+-- the name of what it belongs to.
+function WorldSounds.impact(material: string, model: string?, out: boolean?): string
+	if model and string.find(model, "fence", 1, true) then
+		return "impacts/fence"
+	end
+	local hit = if material == "Glass" then "glass" else HIT[WorldSounds.ground(material)]
+	return `impacts/{if out then OUT[hit] or hit else hit}`
+end
+
+local FLAT = 0.34 -- hits flatter than about twenty degrees
+local OFTEN = 0.7 -- the flattest ones whine away this often
+
+-- Whether a bullet that stopped here is heard whining off. `steep` is 0 along
+-- the surface and 1 straight into it, `luck` 0 to 1.
+function WorldSounds.glances(material: string, steep: number, luck: number): boolean
+	local ground = WorldSounds.ground(material)
+	local hard = ground == "concrete" or ground == "metal" or ground == "gravel"
+	return hard and material ~= "Glass" and luck < OFTEN * (1 - steep / FLAT)
+end
+
+local SOUND = 343 -- metres per second
+WorldSounds.PASSES = 90 -- studs a bullet going by can be heard over
+local RUSH = 14 -- studs from the head within which a slow one is heard
+
+-- A bullet going by at this many metres per second and studs from the head:
+-- the sound and its volume, or nil when nothing is heard.
+function WorldSounds.pass(speed: number, away: number): (string?, number)
+	if speed > SOUND then
+		local near = 1 - away / WorldSounds.PASSES
+		return if near > 0 then "passes/crack" else nil, 0.85 * math.max(0, near) ^ 2
+	end
+	local near = 1 - away / RUSH
+	return if near > 0 then "passes/whizz" else nil, 0.6 * math.max(0, near)
 end
 
 -- An empty case dropping on it.
@@ -85,6 +120,10 @@ function WorldSounds.step(speed: number, crouched: boolean): (number?, number)
 	return if crouched then 0.12 elseif speed > 13 then 0.6 else 0.32, reach * 2
 end
 
+-- What food and drink come in, by the sound of eating it.
+local FOOD: { [string]: string } = { tin = "tin", can = "tin", bottle = "bottle", carton = "bottle" }
+local PAPER: { [string]: boolean } = { dispatcher_log = true, burial_ledger = true }
+
 -- What a hand does with an item: pick it up, or put it down.
 function WorldSounds.item(id: string): string
 	local def = Items.get(id)
@@ -98,6 +137,18 @@ function WorldSounds.item(id: string): string
 		return "loot/money"
 	elseif def.magazine or def.melee or def.grenade then
 		return "loot/metal"
+	elseif def.medical then
+		return "loot/medical"
+	elseif def.food then
+		return `loot/{FOOD[Using.get(id).sound] or "wrapper"}`
+	elseif def.key then
+		return "loot/key"
+	elseif def.goods then
+		return if PAPER[id] then "loot/paper" elseif def.goods == "tool" then "loot/tool" else "loot/small"
+	elseif def.armor then
+		return "loot/plate"
+	elseif def.grids then
+		return "loot/cloth"
 	end
 	return "loot/take"
 end
@@ -244,6 +295,15 @@ function WorldSounds.deal(before: Held, after: Held): string?
 	return if marks(before) ~= marks(after) then "loot/money" else WorldSounds.change(before, after)
 end
 
+-- What it sounds like when a way out got what it asked for (Extracts.Status).
+function WorldSounds.exit(asked: string?): string?
+	return if asked == "key"
+		then "raid/unlock"
+		elseif asked == "pay" then "raid/pay"
+		elseif asked == "call" then "raid/radio"
+		else nil
+end
+
 -- What a click in a menu does, by the name of its action.
 local CLICKS: { [string]: string } = {
 	back = "menu/back",
@@ -263,6 +323,7 @@ local CLICKS: { [string]: string } = {
 	ready = "menu/confirm",
 	accept = "menu/confirm",
 	insure = "menu/confirm",
+	repair = "work/repair",
 }
 
 function WorldSounds.click(action: string): string

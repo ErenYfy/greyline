@@ -14,7 +14,7 @@ local OLD = 1.5 -- seconds after which it's too late to show it
 local PIECE = 7 -- square studs of glass that burst together
 local PIECES = 7
 local DROP = 14 -- studs the shards fall at most
-local GLASS, TINKLE = "impacts/glass", "impacts/case_hard"
+local TINKLE = "breaks/shards"
 local BOTTLE = Color3.fromRGB(70, 92, 52)
 
 local function facing(at: Vector3, way: Vector3): CFrame
@@ -36,10 +36,7 @@ local function tinkle(at: Vector3, volume: number)
 end
 
 local function window(at: CFrame, size: Vector3, blow: Vector3)
-	Sfx.at(Sounds.takes(GLASS), at.Position, 1.3, 320)
-	task.delay(0.05, function()
-		Sfx.at(Sounds.takes(GLASS), at.Position - Vector3.new(0, size.Y / 2, 0), 0.7, 160)
-	end)
+	Sfx.at(Sounds.takes("breaks/window"), at.Position, 1.3, 320)
 	tinkle(at.Position, 0.25)
 	if Pool.lost(at.Position) then
 		return
@@ -62,7 +59,13 @@ local function add(part: Instance)
 		window(part.CFrame, part.Size, blow)
 		return
 	end
-	Sfx.at(Sounds.takes(GLASS), part.Position, if kind == "lamp" then 0.6 else 0.9, 170)
+	local lamp = kind == "lamp"
+	Sfx.at(
+		Sounds.takes(if lamp then "breaks/lamp" else "breaks/bottle"),
+		part.Position,
+		if lamp then 0.6 else 0.9,
+		170
+	)
 	tinkle(part.Position, 0.15)
 	if not Pool.lost(part.Position) then
 		if kind == "lamp" then
