@@ -282,7 +282,7 @@ local function search(m: Mind, w: World, b: Body): Order?
 		body = { at = at, since = w.now }
 		m.body = body
 	end
-	assert(body)
+	assert(body, "no body to search")
 	if b.stuck or w.now - body.since > 45 then
 		m.body, m.nextBody = nil, w.now + 40
 		return nil

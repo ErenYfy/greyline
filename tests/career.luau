@@ -224,7 +224,11 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 	end
 	local function anyOf(item: any): string
 		local def = Items.get(item.id)
-		return `any {def.goods or (if def.medical then "medical" elseif def.food then "food" else "")}`
+		return `any {def.goods or (if def.medical
+			then "medical"
+			elseif def.food then "food"
+			elseif def.magazine then "magazine"
+			else "")}`
 	end
 
 	local function sell()
