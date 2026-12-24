@@ -184,6 +184,7 @@ export type Slot = {
 	name: string?,
 	note: string?,
 	ghost: string?, -- empty: a picture of what could be here
+	key: string?, -- the quick key it is on
 	action: Action?,
 	problem: boolean?, -- something has to go in here
 }
@@ -207,7 +208,7 @@ function Widgets.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: nu
 		w = w,
 		h = h,
 		picture = slot.picture or slot.ghost,
-		pad = if full then 0.24 else 0.4,
+		pad = (if w > h * 2.4 then 0.1 else 0.24) + (if full then 0 else 0.16),
 		fade = if full then 0 else 0.88,
 	})
 	tick(sheet, x, y, s, if full then 0.1 else 0.65)
@@ -231,15 +232,17 @@ function Widgets.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: nu
 	word(slot.label, 10.5, Style.dim, "left", "top")
 	word(slot.name, 13, Style.text, "left", "bottom")
 	word(slot.note, 13, Style.count, "right", "bottom")
+	word(slot.key, 13, Style.accent, "right", "top")
 end
 
 export type Tile = {
-	picture: string, -- item id
+	picture: string?, -- item id
 	sort: LootRoll.Sort,
 	name: string,
 	note: string?, -- rounds, count or condition
 	turned: boolean?,
 	found: boolean?, -- found in this raid
+	key: string?, -- the quick key it is on
 	chosen: boolean?,
 	fade: number?,
 	action: Action?,
@@ -285,6 +288,20 @@ function Widgets.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: nu
 			colour = Style.count,
 			align = "right",
 			down = "bottom",
+			bold = true,
+			inset = px(4, s),
+		})
+	end
+	if tile.key then
+		add(sheet, {
+			x = x,
+			y = y,
+			w = w,
+			h = h,
+			text = tile.key,
+			size = TILE_NOTE * s,
+			colour = Style.accent,
+			down = "top",
 			bold = true,
 			inset = px(4, s),
 		})
