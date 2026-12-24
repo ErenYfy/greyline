@@ -5,6 +5,11 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local harness = require("../../tests/harness")
 local HudLayout = harness.shared("Raid/HudLayout")
+local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
+local Inventory = harness.shared("Inventory")
+local Kit = harness.shared("Inventory/Kit")
+local Market = harness.shared("Economy/Market")
+local MarketLayout = harness.shared("Economy/MarketLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local Vector3 = harness.Vector3
@@ -124,7 +129,8 @@ local lobby: any = {
 		{ id = 7, name = "Old_Wolf_77", asked = false },
 	},
 }
-local screen: any = { width = width, height = height, now = 0, loaded = true, xp = 9400, questsReady = 1 }
+local screen: any =
+	{ width = width, height = height, now = 0, loaded = true, xp = 9400, notes = { quests = "1 done" } }
 save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
@@ -162,4 +168,82 @@ do
 		view[key] = value
 	end
 	save(name, QuestLayout.solve(view), "#000")
+end
+
+local uids = 0
+local function newUid(): string
+	uids += 1
+	return `u{uids}`
+end
+local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
+Kit.give(person, stash, newUid)
+person.parts.primary.insured = 1
+local money = Inventory.new("marks", newUid())
+money.count = 61500
+Inventory.add(stash, money)
+local pay = Inventory.new("marks", newUid())
+pay.count = 38000
+save(
+	"insurance",
+	InsuranceLayout.solve({
+		width = width,
+		height = height,
+		unix = 0,
+		me = 1,
+		person = person,
+		stash = stash,
+		parcels = {
+			{ id = "a", from = "market", at = 0, till = 200000, items = { pay } },
+			{
+				id = "b",
+				from = "insurance",
+				at = 7800,
+				till = 300000,
+				items = { Inventory.new("melee_ring7", "x"), Inventory.new("mag_ar556_30", "y") },
+			},
+		},
+		news = {},
+	}),
+	"#000"
+)
+
+local function found(id: string, count: number?): any
+	local item = Inventory.new(id, newUid())
+	item.count, item.found = count, true
+	return item
+end
+local shelf: { any } = {}
+for i, name in
+	{ "Lena", "Sam", "Old_Wolf_77", "Mika", "Jonas", "Tariq", "Lena", "Sam", "Mika", "Jonas", "Lena" }
+do
+	local item = found("ammo_556_fmj", 10 * i)
+	Market.put(shelf, { id = `{i}`, seller = i, name = name, price = 900 * i, till = 99999, item = item }, 0)
+end
+for _, id in { "bandage", "ar556_sentry", "splint_alu", "melee_ring7", "mag_ar556_30" } do
+	Inventory.add(stash, found(id))
+end
+local rows, page, pages = Market.page(shelf, nil, 1, 0)
+for _, tab in { "ammo", "sell" } do
+	save(
+		`market-{tab}`,
+		MarketLayout.solve({
+			width = width,
+			height = height,
+			unix = 0,
+			me = 4,
+			level = 12,
+			stash = stash,
+			tab = tab,
+			rows = rows,
+			page = page,
+			pages = pages,
+			sure = "2",
+			mine = { { id = "m", shelf = "food", price = 5200, till = 90000, item = found("melee_ring7") } },
+			pick = Market.sellable(stash)[1].uid,
+			price = 48000,
+			sellPage = 1,
+			news = { "Ferrow Ring-7 dagger was sold" },
+		}),
+		"#000"
+	)
 end
