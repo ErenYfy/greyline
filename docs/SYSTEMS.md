@@ -59,7 +59,7 @@ A `QuestSpot` part lies where something should be left, invisible and without co
 
 ## Pages of the lobby
 
-A page is a module with `solve(width, height)` (a sheet, started with `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its name to `PAGES` in `Raid/LobbyLayout`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The button "back" is taken care of.
+A page is a module with `solve(width, height, notes)` (a sheet, from `Page.start` and `Page.finish` in `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its tab to `Menu/LobbyBar`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The action "back" is taken care of.
 
 ## What enemies read from the map
 
