@@ -19,6 +19,8 @@ export type Walker = {
 	tries: number,
 	sentAt: number,
 	doorsAt: number,
+	failed: number, -- paths in a row that didn't exist
+	restTill: number, -- no new path before this
 }
 
 local Walker = {}
@@ -31,6 +33,9 @@ local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
 local DOORS = 0.15 -- seconds between looks for a door in the way
 local FALL = 7 -- studs down from one point of a path to the next; stairs go down 5
 local AT_ONCE = 4 -- paths worked out at the same time
+-- Finding out that there is no way takes the longest, and somebody on top of a
+-- truck moves all the time. So they ask less often each time it failed.
+local REST, MOST_REST = 0.5, 2 -- seconds
 
 local busy = 0
 
@@ -49,6 +54,8 @@ function Walker.new(humanoid: Humanoid, root: BasePart): Walker
 		tries = 0,
 		sentAt = 0,
 		doorsAt = 0,
+		failed = 0,
+		restTill = 0,
 	}
 end
 
@@ -111,9 +118,12 @@ local function ask(w: Walker, goal: Vector3)
 		if points then
 			w.points, w.index = points, 2 -- the first one is where it stands
 			w.checkAt, w.checkFrom = os.clock() + CHECK, w.root.Position
+			w.failed = 0
 			send(w, os.clock())
 		else
 			w.stuck = true
+			w.failed += 1
+			w.restTill = os.clock() + math.min(REST * w.failed, MOST_REST)
 		end
 	end)
 end
@@ -144,7 +154,7 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 		return
 	end
 	if #w.points == 0 then
-		if busy < AT_ONCE then
+		if busy < AT_ONCE and now >= w.restTill then
 			ask(w, w.goal :: Vector3)
 		end
 		return

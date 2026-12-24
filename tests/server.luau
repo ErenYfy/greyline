@@ -35,6 +35,8 @@ type Shared = {
 	messages: { [string]: { any } }, -- to players who aren't there
 	handlers: { [string]: any },
 	sessions: { [string]: any }, -- who has whose save open
+	places: { lobby: number, raid: number }?, -- published, so people can travel
+	now: number?, -- the clock of the next server
 }
 
 function Server.shared(): Shared
@@ -63,11 +65,11 @@ local function netNames(): any
 end
 
 function Server.new(together: Shared?): any
-	local world: any = { now = 100, sent = {}, players = {}, tasks = {}, trips = {} }
 	local shares = together or Server.shared()
+	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
 	world.saved = shares.saved
 	-- Nobody can travel until a spec fills these in.
-	world.places = { lobby = 0, raid = 0 }
+	world.places = shares.places or { lobby = 0, raid = 0 }
 	servers += 1
 	world.job = `job{servers}`
 

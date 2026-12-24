@@ -5,6 +5,7 @@ local fights = require("./fights")
 local harness = require("./harness")
 local Cover = harness.shared("Ai/Cover")
 local Kinds = harness.shared("Ai/Kinds")
+local Memory = harness.shared("Ai/Memory")
 local Places = harness.shared("Ai/Places")
 local Rooms = harness.shared("Ai/Rooms")
 local Squad = harness.shared("Ai/Squad")
@@ -91,6 +92,41 @@ return {
 				assert((other - place).Magnitude >= 10, "searches where a friend does")
 			end
 		end
+	end,
+	["on the way to someone they don't turn round halfway"] = function()
+		local a = arena.new({}, 4, 400)
+		local e = a:add({ side = "a", at = Vector3.zero })
+		local m, w, who = e.mind, arena.world(a, e), {}
+		m.lane = Vector3.new(7, 0, 0)
+		local at = Vector3.new(0, 0, -40)
+		local body = {
+			position = Vector3.zero,
+			look = Vector3.new(0, 0, -1),
+			health = 1,
+			bleeding = false,
+			heals = 0,
+			rounds = 30,
+			magSize = 30,
+			spares = true,
+			reloading = false,
+			healing = false,
+			blind = false,
+			grenades = {},
+			stuck = false,
+			armed = true,
+		}
+		w.now = 100
+		Memory.told(m.memory, who, at, w.now)
+		Mind.think(m, w, body)
+		local ways = {}
+		for _, z in { -5, -9, -11, -9, -11 } do
+			m.fight.role, m.fight.roleTill, m.fight.spot = "push", w.now + 25, nil
+			body.position = Vector3.new(0, 0, z)
+			local order = Mind.think(m, w, body)
+			table.insert(ways, order.move and order.move.X)
+		end
+		assert(#ways == 5 and ways[1] == 7, "left its lane at once")
+		assert(ways[3] == 0 and ways[4] == 0 and ways[5] == 0, table.concat(ways, " "))
 	end,
 	["friends walk and stand apart, never in a row"] = function()
 		local a, w = room()
