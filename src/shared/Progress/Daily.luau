@@ -16,10 +16,7 @@ local DAY = 86400
 local MONDAY = 3
 local PER_DAY = 3
 
-local FOOD = { "ration_can", "stew_can", "water_bottle", "juice_carton", "crackers", "energy_bar" }
-local MEDICINE = { "bandage", "tourniquet", "splint", "painkillers", "medkit_pocket" }
-
--- `size` is 1 for a day and 4 for a week.
+-- `size` is 1 for a day and 3 for a week.
 local function hunt(size: number): any
 	return {
 		trader = "quartermaster",
@@ -60,27 +57,32 @@ local function out(size: number): any
 	}
 end
 
-local function goods(item: string, trader: Types.Trader, name: string, text: string): Make
+local function goods(item: string, any: Types.Sort?, trader: Types.Trader, name: string, text: string): Make
 	return function(size)
 		return {
 			trader = trader,
 			name = name,
 			text = text,
-			task = { kind = "give", item = item, count = 2 * size, found = true },
+			task = {
+				kind = "give",
+				item = item,
+				count = (if any then 3 else 2) * size,
+				found = true,
+				any = any,
+			},
 			worth = 1,
 		}
 	end
 end
 
 local fights: { Make } = { hunt, heads, rivals }
-local supplies: { Make } = {}
-for _, item in FOOD do
-	table.insert(supplies, goods(item, "ilse", "Kitchen Duty", "The pot is empty again."))
-end
-for _, item in MEDICINE do
-	table.insert(supplies, goods(item, "ilse", "Morning Rounds", "Full beds, empty cupboard."))
-end
-local parts = goods("mag_ar556_30", "tinker", "Spare Springs", "I ran out of parts. Again.")
+local supplies: { Make } = {
+	goods("ration_can", "food", "ilse", "Kitchen Duty", "The pot is empty again."),
+	goods("pliers", "tool", "tinker", "Odds and Ends", "Whatever you have. I'll find a use."),
+	goods("bandage", "medical", "ilse", "Morning Rounds", "Full beds, empty cupboard."),
+	goods("brass_lighter", "valuable", "broker", "Small Treasures", "My shelf looks poor today."),
+}
+local parts = goods("mag_ar556_30", nil, "tinker", "Spare Springs", "I ran out of parts. Again.")
 
 -- Always the same answer for the same day, and different from the day before.
 local function pick(from: { Make }, day: number): Make
@@ -129,7 +131,7 @@ end
 
 local function ofWeek(number: number): Quest
 	local all: { Make } = { hunt, out, heads, pick(supplies, number * 5), rivals, parts }
-	return build(`week{number}`, pick(all, number), 4, "You have until Monday.")
+	return build(`week{number}`, pick(all, number), 3, "You have until Monday.")
 end
 
 function Daily.offered(unix: number): { Quest }
