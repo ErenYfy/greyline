@@ -1,27 +1,24 @@
 --!strict
--- The lamps of the map: only the nearest ones are lit and fewer still throw
--- shadows, a few flicker, and dust floats in the air of rooms.
+-- A few lamps of the map flicker, and dust floats in the air of rooms.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Echo = require("../Echo")
 local Flicker = require(ReplicatedStorage.Shared.Effects.Flicker)
-local Level = require("./Level")
 local Pool = require("./Pool")
-local Quality = require(ReplicatedStorage.Shared.Effects.Quality)
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
+local Rules = require(ReplicatedStorage.Shared.Speed)
+local Speed = require("../Speed")
 
-type Lamp = { part: BasePart, light: Light, bright: number, bad: boolean, seed: number, far: number }
+type Lamp = { light: Light, bright: number, seed: number }
 
 local Lights = {}
 
-local EVERY = 0.4 -- seconds between looks at which are near
-local FAR = 420 -- studs, no lamp's light can be seen from further
+local EVERY = 0.4 -- seconds between looks at the room
 local MOTES_WIDE = 26
 
-local lamps: { [Instance]: Lamp } = {}
-local near: { Lamp } = {}
+local bad: { [Instance]: Lamp } = {}
 
 local function add(thing: Instance)
 	local light = thing:FindFirstChildWhichIsA("Light")
@@ -30,41 +27,15 @@ local function add(thing: Instance)
 	end
 	local at = thing.Position
 	local seed = Flicker.seed(at.X, at.Y, at.Z)
-	lamps[thing] = {
-		part = thing,
-		light = light,
-		bright = light.Brightness,
-		bad = Flicker.bad(seed),
-		seed = seed,
-		far = math.huge,
-	}
-	light.Enabled = false
-end
-
-local function choose(eye: Vector3)
-	local list = {}
-	for _, lamp in lamps do
-		lamp.far = (lamp.part.Position - eye).Magnitude
-		if lamp.far < FAR then
-			table.insert(list, lamp)
-		else
-			lamp.light.Enabled = false
-		end
+	if Flicker.bad(seed) then
+		bad[thing] = { light = light, bright = light.Brightness, seed = seed }
 	end
-	table.sort(list, function(a: Lamp, b: Lamp)
-		return a.far < b.far
-	end)
-	for i, lamp in list do
-		lamp.light.Enabled = i <= Level.now.lamps
-		lamp.light.Shadows = i <= Level.now.shadows
-	end
-	near = list
 end
 
 function Lights.start()
 	CollectionService:GetInstanceAddedSignal("MapLamp"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("MapLamp"):Connect(function(thing)
-		lamps[thing] = nil
+		bad[thing] = nil
 	end)
 	for _, thing in CollectionService:GetTagged("MapLamp") do
 		add(thing)
@@ -92,16 +63,13 @@ function Lights.start()
 		since += dt
 		if since >= EVERY then
 			since = 0
-			choose(camera.CFrame.Position)
 			box.CFrame = CFrame.new(camera.CFrame * Vector3.new(0, 0, -MOTES_WIDE * 0.4))
 			motes.Enabled = Echo.place ~= "open"
-			motes.Rate = Quality.count(puff.count, Level.now.puffs)
+			motes.Rate = Rules.count(puff.count, Speed.now().puffs)
 		end
 		local now = workspace:GetServerTimeNow() -- the same for everyone
-		for i, lamp in near do
-			if i > Level.now.lamps then
-				break
-			elseif lamp.bad then
+		for _, lamp in bad do
+			if lamp.light.Enabled then -- Client/Nearby says which are
 				lamp.light.Brightness = lamp.bright * Flicker.lamp(now, lamp.seed)
 			end
 		end

@@ -8,7 +8,6 @@ local Guns = harness.shared("Guns")
 local Impacts = harness.shared("Effects/Impacts")
 local Muzzle = harness.shared("Effects/Muzzle")
 local Pictures = harness.shared("Effects/Pictures")
-local Quality = harness.shared("Effects/Quality")
 local Recipes = harness.shared("Effects/Recipes")
 local Soak = harness.shared("Effects/Soak")
 local Strain = harness.shared("Effects/Strain")
@@ -101,34 +100,6 @@ return {
 		assert(math.abs(Impacts.scale("556", 880, 1) - 1) < 0.1)
 		assert(Impacts.scale("50", 850, 1) > 1.5 and Impacts.scale("9x19", 360, 1) < 0.8)
 		assert(Impacts.scale("12", 400, 8) < Impacts.scale("12", 400, 1))
-	end,
-	["a slow device draws less, a quick one gets it back later"] = function()
-		local state = Quality.new(3)
-		local function run(dt: number, seconds: number)
-			for _ = 1, seconds / dt do
-				Quality.step(state, dt)
-			end
-		end
-		run(1 / 60, 30)
-		assert(state.level == 3)
-		Quality.step(state, 1)
-		assert(state.level == 3, "one long frame changed it")
-		run(1 / 20, 3)
-		assert(state.level == 2)
-		run(1 / 20, 10)
-		assert(state.level == 1)
-		run(1 / 60, 10)
-		assert(state.level == 1, "it came back too soon")
-		run(1 / 60, 40)
-		assert(state.level == 3)
-		assert(
-			Quality.count(10, 0.3) == 3 and Quality.count(1, 0.3) == 1 and Quality.count(10, 0.3, true) == 10
-		)
-		for i = 2, #Quality.levels do
-			for key, value in Quality.levels[i] do
-				assert(value >= Quality.levels[i - 1][key], key)
-			end
-		end
 	end,
 	["bullets close by blur the view, and it clears again"] = function()
 		local head = Vector3.new(0, 5, 0)

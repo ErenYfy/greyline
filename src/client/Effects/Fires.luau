@@ -6,9 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Flicker = require(ReplicatedStorage.Shared.Effects.Flicker)
-local Level = require("./Level")
 local Pool = require("./Pool")
-local Quality = require(ReplicatedStorage.Shared.Effects.Quality)
+local Rules = require(ReplicatedStorage.Shared.Speed)
+local Speed = require("../Speed")
 
 type Fire = { part: BasePart, spot: Pool.Spot, light: PointLight, size: number, seed: number, on: boolean }
 
@@ -64,12 +64,12 @@ function Fires.start()
 			for i, puff in fire.spot.recipe.puffs do
 				local emitter = fire.spot.emitters[i]
 				if on then
-					emitter.Rate = Quality.count(puff.count, Level.now.puffs, puff.vital)
+					emitter.Rate = Rules.count(puff.count, Speed.now().puffs, puff.vital)
 				end
 				emitter.Enabled = on
 			end
 			fire.light.Enabled = on
-			fire.light.Shadows = Level.now.shadows > 0
+			fire.light.Shadows = Speed.now().shadows > 0
 			fire.light.Brightness = 1.7 * Flicker.fire(now, fire.seed)
 		end
 	end)

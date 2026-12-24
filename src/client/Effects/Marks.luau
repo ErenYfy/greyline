@@ -4,8 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Level = require("./Level")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
+local Speed = require("../Speed")
 
 type Mark = { part: Part, picture: Decal, on: Instance?, weld: WeldConstraint, name: string }
 
@@ -95,7 +95,7 @@ function Marks.add(name: string, hit: RaycastResult, size: number, params: Rayca
 			end
 		end
 	end
-	turn = turn % Level.now.marks + 1
+	turn = turn % Speed.now().marks + 1
 	marks[turn] = marks[turn] or new()
 	local mark = marks[turn]
 	clear(mark)
@@ -133,7 +133,7 @@ function Marks.start(parent: Instance)
 		since = 0
 		for i = #marks, 1, -1 do
 			local mark = marks[i]
-			if i > Level.now.marks or mark.part.Parent == nil then
+			if i > Speed.now().marks or mark.part.Parent == nil then
 				mark.part:Destroy()
 				table.remove(marks, i)
 			elseif mark.on and mark.on.Parent == nil then

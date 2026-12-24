@@ -1,0 +1,120 @@
+--!strict
+-- How much is drawn. Three levels, from weak phones (1) to good computers (3).
+-- A slow screen goes down a level by itself, and back up when it has room.
+export type Level = {
+	grass: number, -- studs it grows around the camera
+	trees: number, -- studs up to which trees are drawn whole
+	lamps: number, -- studs up to which the map's lamps shine
+	shadows: number, -- how many of the nearest lamps throw shadows
+	gearShadows: number, -- studs up to which worn gear and guns throw shadows
+	pixels: number, -- pieces of a soldier smaller than this on a 1080 screen are left out
+	puffs: number, -- share of the particles
+	marks: number, -- on walls and floors at once
+	cases: number, -- lying about
+	rain: number, -- share of the drops
+	hits: number, -- studs up to which hits and shots of others are drawn
+}
+
+export type Meter = {
+	level: number,
+	time: number,
+	frames: number,
+	slow: number, -- windows in a row that were too slow
+	fast: number,
+	wait: number, -- windows until it may go up again
+}
+
+local Speed = {}
+
+Speed.LEVELS = {
+	{
+		grass = 45,
+		trees = 60,
+		lamps = 90,
+		shadows = 0,
+		gearShadows = 0,
+		pixels = 4,
+		puffs = 0.3,
+		marks = 25,
+		cases = 10,
+		rain = 0.35,
+		hits = 160,
+	},
+	{
+		grass = 95,
+		trees = 100,
+		lamps = 180,
+		shadows = 3,
+		gearShadows = 40,
+		pixels = 3,
+		puffs = 0.6,
+		marks = 60,
+		cases = 24,
+		rain = 0.65,
+		hits = 320,
+	},
+	{
+		grass = 150,
+		trees = 160,
+		lamps = 320,
+		shadows = 8,
+		gearShadows = 90,
+		pixels = 2,
+		puffs = 1,
+		marks = 140,
+		cases = 48,
+		rain = 1,
+		hits = 600,
+	},
+} :: { Level }
+
+local WINDOW = 2 -- seconds that are looked at together
+local SLOW, FAST = 40, 56 -- frames per second
+local DOWN, UP = 2, 10 -- windows in a row before something changes
+local PATIENCE = 60 -- windows before trying a level again that was too much
+local PAUSE = 0.5 -- a frame this long is loading or another window, not drawing
+
+function Speed.meter(level: number): Meter
+	return { level = level, time = 0, frames = 0, slow = 0, fast = 0, wait = 0 }
+end
+
+-- Call every frame. Returns true when the level changed.
+function Speed.step(m: Meter, dt: number): boolean
+	if dt > PAUSE then
+		return false
+	end
+	m.time += dt
+	m.frames += 1
+	if m.time < WINDOW then
+		return false
+	end
+	local rate = m.frames / m.time
+	m.time, m.frames = 0, 0
+	m.slow = if rate < SLOW then m.slow + 1 else 0
+	m.fast = if rate > FAST then m.fast + 1 else 0
+	m.wait = math.max(0, m.wait - 1)
+	if m.slow >= DOWN and m.level > 1 then
+		m.level -= 1
+		m.slow, m.fast, m.wait = 0, 0, PATIENCE
+		return true
+	elseif m.fast >= UP and m.level < #Speed.LEVELS and m.wait == 0 then
+		m.level += 1
+		m.slow, m.fast = 0, 0
+		return true
+	end
+	return false
+end
+
+-- How many of `count` particles to draw: at least one, so nothing goes missing.
+-- Vital ones, like smoke that hides people, are never thinned out.
+function Speed.count(count: number, share: number, vital: boolean?): number
+	return if vital then count else math.max(1, math.floor(count * share + 0.5))
+end
+
+-- Whether a piece `size` studs big can be seen at all from `away` studs. `view` is
+-- the camera's angle in degrees, so a scope brings small pieces back.
+function Speed.seen(size: number, away: number, view: number, pixels: number): boolean
+	return size * 540 >= pixels * away * math.tan(math.rad(view / 2))
+end
+
+return Speed

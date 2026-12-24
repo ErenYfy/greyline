@@ -3,10 +3,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cases = require(ReplicatedStorage.Shared.Effects.Cases)
-local Level = require("./Level")
 local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
+local Speed = require("../Speed")
 
 local Brass = {}
 
@@ -57,7 +57,7 @@ end
 -- how fast the shooter moves.
 function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { Instance })
 	local case = Cases.of(caliber)
-	turn = turn % Level.now.cases + 1
+	turn = turn % Speed.now().cases + 1
 	if shells[turn] == nil or shells[turn].body.Parent == nil then
 		shells[turn] = new()
 	end

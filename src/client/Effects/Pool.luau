@@ -4,10 +4,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Level = require("./Level")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
-local Quality = require(ReplicatedStorage.Shared.Effects.Quality)
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
+local Rules = require(ReplicatedStorage.Shared.Speed)
+local Speed = require("../Speed")
 
 export type Spot = {
 	at: Attachment,
@@ -152,7 +152,7 @@ function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
 	spot.used = os.clock()
 	for i, puff in spot.recipe.puffs do
 		if spot.emitters[i].Texture ~= "" then
-			spot.emitters[i]:Emit(Quality.count(puff.count, Level.now.puffs, puff.vital))
+			spot.emitters[i]:Emit(Rules.count(puff.count, Speed.now().puffs, puff.vital))
 		end
 	end
 	local light, from = spot.lamp, spot.recipe.lamp
@@ -160,7 +160,7 @@ function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
 		local strong = lamp or 1
 		light.Range = math.min(60, from.range * strong ^ 0.5)
 		light.Brightness = from.bright * strong
-		light.Shadows = Level.now.shadows > 0
+		light.Shadows = Speed.now().shadows > 0
 		light.Enabled = strong > 0
 		lit[light] = spot.used + from.seconds
 	end
@@ -186,7 +186,7 @@ end
 -- Far enough away that nobody sees it.
 function Pool.lost(position: Vector3): boolean
 	local camera = workspace.CurrentCamera
-	return camera == nil or (camera.CFrame.Position - position).Magnitude > Level.now.far
+	return camera == nil or (camera.CFrame.Position - position).Magnitude > Speed.now().hits
 end
 
 -- Plays an effect once. It flies towards the front of `at`.

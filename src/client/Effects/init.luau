@@ -6,7 +6,6 @@ local Blood = require("@self/Blood")
 local Brass = require("@self/Brass")
 local Bullets = require("@self/Bullets")
 local Fires = require("@self/Fires")
-local Level = require("@self/Level")
 local Lights = require("@self/Lights")
 local Marks = require("@self/Marks")
 local Nerves = require("@self/Nerves")
@@ -32,7 +31,6 @@ local Effects = {
 }
 
 function Effects.start()
-	Level.start()
 	Pool.start()
 	Marks.start(folder)
 	Brass.start(folder)

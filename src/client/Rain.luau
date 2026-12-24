@@ -5,10 +5,10 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Level = require("./Effects/Level")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pool = require("./Effects/Pool")
+local Speed = require("./Speed")
 
 local Rain = {}
 
@@ -99,7 +99,7 @@ function Rain.start()
 	local splashes = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local rain = workspace:GetAttribute("Rain")
-		local count = math.floor((if type(rain) == "number" then rain else 0) * MOST * Level.now.rain)
+		local count = math.floor((if type(rain) == "number" then rain else 0) * MOST * Speed.now().rain)
 		local view = workspace.CurrentCamera
 		if view == nil or (count == 0 and #parts == 0) then
 			return
@@ -110,7 +110,7 @@ function Rain.start()
 		local wind = workspace.GlobalWind
 		local fall = Vector3.new(wind.X, -FALL, wind.Z)
 		local turn = CFrame.lookAt(Vector3.zero, fall) * CFrame.Angles(math.pi / 2, 0, 0)
-		splashes = math.min(4, splashes + SPLASHES * Level.now.rain * dt * count / MOST)
+		splashes = math.min(4, splashes + SPLASHES * Speed.now().rain * dt * count / MOST)
 		for i, drop in drops do
 			drop.at += fall * dt
 			local lies = drop.lies

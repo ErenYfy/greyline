@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Impacts = require(ReplicatedStorage.Shared.Effects.Impacts)
-local Level = require("./Level")
 local Marks = require("./Marks")
 local Nerves = require("./Nerves")
 local Pool = require("./Pool")
@@ -15,6 +14,7 @@ local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Strain = require(ReplicatedStorage.Shared.Effects.Strain)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
+local Speed = require("../Speed")
 
 export type Shot = {
 	caliber: string,
@@ -161,7 +161,7 @@ function Bullets.fire(origin: Vector3, direction: Vector3, shot: Shot)
 			bullet = Projectile.new(origin, way, shot.speed),
 			params = params,
 			shot = shot,
-			trail = if shot.trail and i <= 3 and Level.now.puffs > 0.5 then takeTrail(shot.trail) else nil,
+			trail = if shot.trail and i <= 3 and Speed.now().puffs > 0.5 then takeTrail(shot.trail) else nil,
 			nearest = math.huge,
 		})
 	end
