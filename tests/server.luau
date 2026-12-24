@@ -9,6 +9,7 @@ local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
 local instances = require("./instances")
+local wire = require("./wire")
 
 local signal = instances.signal
 
@@ -128,9 +129,15 @@ function Server.new(together: Shared?): any
 				or {
 					OnServerEvent = signal(),
 					FireClient = function(_, player, ...)
+						for i = 1, select("#", ...) do
+							wire.check((select(i, ...)), `{name}({i})`)
+						end
 						table.insert(world.sent, { to = player, name = name, args = { ... } })
 					end,
 					FireAllClients = function(_, ...)
+						for i = 1, select("#", ...) do
+							wire.check((select(i, ...)), `{name}({i})`)
+						end
 						for _, player in world.players do
 							table.insert(world.sent, { to = player, name = name, args = { ... } })
 						end
@@ -260,10 +267,12 @@ function Server.new(together: Shared?): any
 				end
 				profile.OnAfterSave = signal()
 				function profile.Save()
+					wire.check(profile.Data, "save", true)
 					profile.OnAfterSave.fire(profile.Data)
 				end
 				function profile.EndSession()
 					if shares.sessions[key] == profile then
+						wire.check(profile.Data, "save", true)
 						shares.sessions[key], shares.handlers[key] = nil, nil
 						profile.OnSessionEnd.fire()
 					end

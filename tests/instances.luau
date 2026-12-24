@@ -122,6 +122,11 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return up ~= nil
 		end,
 		SetAttribute = function(_, key, value)
+			assert(
+				not (type(value) == "table" or type(value) == "function"),
+				`{key} can't be a {type(value)}`
+			)
+			assert(#key <= 100 and string.match(key, "^[%w_%.%-/]+$"), `an attribute can't be called {key}`)
 			if attributes[key] ~= value then
 				attributes[key] = value
 				if changed[key] then

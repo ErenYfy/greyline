@@ -101,6 +101,7 @@ local feet = Place.floor(x, z) -- follows the floor, so stairs are smooth
 local function build(name: string, look: string, make: () -> { Place.Part })
 	local old = built[name]
 	if old and old.look == look then
+		coming[name] = nil -- it may have been asked to look otherwise in between
 		return
 	end
 	local wait = coming[name]

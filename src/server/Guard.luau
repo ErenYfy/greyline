@@ -19,7 +19,8 @@ local Guard = {}
 local PER_SECOND, BURST = 80, 800
 local FLOOD = 2000 -- more than that on top within a minute
 local LONGEST = 200 -- letters; nothing we send is longer
-local DEEP, WIDE = 4, 40 -- tables in tables, and things in one
+local DEEP, WIDE = 4, 100 -- tables in tables, and things in one (a sale has up to 60)
+local BIGGEST = 2 ^ 53 -- the ids of players have ten digits and more
 local REPEAT = 1 -- seconds between two notes of the same kind
 
 local limit = RateLimiter.new(PER_SECOND, BURST)
@@ -54,7 +55,7 @@ end
 local function sane(value: unknown, depth: number): boolean
 	local kind = typeof(value)
 	if kind == "number" then
-		return math.abs(value :: number) < 1e9 -- also false for NaN
+		return math.abs(value :: number) <= BIGGEST -- also false for NaN
 	elseif kind == "string" then
 		return #(value :: string) <= LONGEST
 	elseif kind == "Vector3" then

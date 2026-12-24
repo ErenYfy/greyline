@@ -19,6 +19,7 @@ local CONE = math.cos(math.rad(32))
 local REACH = Layout.REACH - 1
 
 local shown: { [Model]: number } = {} -- degrees each one stands at now
+local NEW = math.huge -- one that just arrived, standing who knows how
 
 local function step(dt: number)
 	local most = Layout.WIDE / Layout.TIME * dt
@@ -26,7 +27,7 @@ local function step(dt: number)
 		local goal, hinge = model:GetAttribute("Turn"), model:GetAttribute("Hinge")
 		local look = model:FindFirstChild("Look")
 		if type(goal) == "number" and typeof(hinge) == "CFrame" and goal ~= turn and look then
-			local now = turn + math.clamp(goal - turn, -most, most)
+			local now = if turn == NEW then goal else turn + math.clamp(goal - turn, -most, most)
 			shown[model] = now;
 			(look :: Model):PivotTo(Layout.at(hinge, now))
 		end
@@ -35,7 +36,7 @@ end
 
 local function add(thing: Instance)
 	if thing:IsA("Model") then
-		shown[thing] = 0 -- the model arrives shut
+		shown[thing] = NEW
 	end
 end
 

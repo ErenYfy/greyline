@@ -17,7 +17,7 @@ type Reach = {
 	spot: Vector3, -- in the world
 	since: number,
 	item: ItemView.ItemView?,
-	held: CFrame, -- puts the item's middle at 0 and its front ahead
+	held: CFrame?, -- puts the item's middle at 0 and its front ahead, once its model is here
 	sleeves: Sleeves.Sleeves?, -- when there's no gun whose arm could do it
 	done: (() -> ())?,
 }
@@ -46,28 +46,30 @@ end
 -- also when something else comes in between.
 function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3, id: string?, done: (() -> ())?)
 	clear()
-	local item: ItemView.ItemView?, held = nil, CFrame.identity
 	local def = if id then Items.get(id) else nil
-	if id and def and def.gun == nil then
-		item = ItemView.world(id)
-		local shape = (item :: ItemView.ItemView):shape()
-		local size = shape.size
-		if math.max(size.X, size.Y, size.Z) > BIGGEST then
-			(item :: ItemView.ItemView):destroy()
-			item = nil
-		else
-			held = ReachPose.held(kind, size)
-		end
-	end
 	reach = {
 		kind = kind,
 		spot = spot,
 		since = os.clock(),
-		item = item,
-		held = held,
+		item = if id and def and def.gun == nil then ItemView.world(id) else nil,
+		held = nil,
 		sleeves = nil,
 		done = done,
 	}
+end
+
+-- How the hand holds it. The model may come after the hand has set off.
+local function fit(now: Reach, item: ItemView.ItemView): CFrame?
+	local shape = item:shape()
+	local size = shape.size
+	if next(shape.pieces) == nil then
+		return nil
+	elseif math.max(size.X, size.Y, size.Z) > BIGGEST then
+		item:destroy()
+		now.item = nil
+		return nil
+	end
+	return ReachPose.held(now.kind, size)
 end
 
 -- What it's doing right now.
@@ -90,7 +92,11 @@ function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean): Vector3?
 	end
 	local pose = ReachPose.solve(now.kind, t, from or ReachPose.AWAY, world:PointToObjectSpace(now.spot))
 	if now.item then
-		now.item:place(if pose.item then world * pose.item * now.held else CFrame.new(0, -5000, 0))
+		now.held = now.held or fit(now, now.item)
+	end
+	if now.item then
+		local held = now.held
+		now.item:place(if pose.item and held then world * pose.item * held else CFrame.new(0, -5000, 0))
 	end
 	if from == nil then
 		local sleeves = now.sleeves or Sleeves.new(workspace.CurrentCamera)
