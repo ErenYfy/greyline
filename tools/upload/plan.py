@@ -1,6 +1,6 @@
 """Packs everything the game needs from Roblox into one folder to upload from.
 
-    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons>
+    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons> --effects <pictures>
 
 <export> is what tools/upload/export.py wrote. Nothing is uploaded from here.
 Writes <out>/plan.json and <out>/parts/*.zip, small enough to move one by one.
@@ -114,7 +114,7 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument("export")
     args.add_argument("out")
-    for name in ("items", "sounds", "icons"):
+    for name in ("items", "sounds", "icons", "effects"):
         args.add_argument(f"--{name}", required=True)
     args = args.parse_args()
     manifest = json.load(open(f"{args.export}/manifest.json"))
@@ -174,6 +174,11 @@ def main():
         if file.endswith(".png"):
             icons[file[:-4]] = plan.add(f"icon/{file[:-4]}", f"{args.icons}/{file}")
 
+    effects = {}
+    for file in sorted(os.listdir(args.effects)):
+        if file.endswith(".png"):
+            effects[file[:-4]] = plan.add(f"effect/{file[:-4]}", f"{args.effects}/{file}")
+
     sounds = {}
     for folder, start in SOUNDS.items():
         parts = f"{args.sounds}/{folder}/parts"
@@ -194,7 +199,7 @@ def main():
     parts = plan.pack(args.out)
     with open(f"{args.out}/plan.json", "w") as file:
         json.dump({"files": plan.files, "models": wanted, "surfaces": surfaces, "overlays": overlays,
-                   "icons": icons, "sounds": {n: f"sound/{n}" for n in sorted(sounds)}}, file, indent=1)
+                   "icons": icons, "effects": effects, "sounds": {n: f"sound/{n}" for n in sorted(sounds)}}, file, indent=1)
     count = {kind: sum(f["kind"] == kind for f in plan.files) for kind in ("Model", "Image", "Audio")}
     print(f"{count['Model']} models, {count['Image']} pictures, {count['Audio']} sounds in {parts} parts")
     print(f"{len(dull)} pictures left out because there is no metal on them")
