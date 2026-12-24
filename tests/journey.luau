@@ -8,6 +8,7 @@ local crowd = require("./crowd")
 local harness = require("./harness")
 local screens = require("./screens")
 local Server = require("./server")
+local Boards = harness.shared("Progress/Boards")
 local Extras = harness.shared("Hideout/Extras")
 local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
@@ -21,6 +22,10 @@ local journey = {}
 
 local EPOCH = 1_800_000_000 -- the fake clock starts there, see server.luau
 local FRAME = 0.05
+local boards: { [string]: any } = {}
+for _, board in Boards.list do
+	boards[board.id] = board
+end
 local PLACES = { lobby = 1, raid = 2 }
 local POOR = 5 -- things in the stash; below that somebody gives them Marks
 
@@ -315,6 +320,8 @@ local function act(self: any, id: number, at: any)
 		quest(self, player, data)
 	elseif roll < 0.86 then
 		market(self, player, data)
+	elseif roll < 0.88 then
+		self.lobby.ask(player, "Boards")
 	else
 		squad(self, player)
 	end
@@ -448,6 +455,19 @@ function journey.check(self: any)
 		for _, parcel in data.parcels do
 			for _, item in parcel.items do
 				look(item, `parcel from {parcel.from}`)
+			end
+		end
+	end
+	-- The boards show nobody with more than they have, the best one first.
+	for _, at in self.where do
+		local sent = self.lobby.last(at.player, "Boards")
+		for id, rows in if sent then sent[1] else {} do
+			local board = boards[id]
+			for i, row in rows do
+				local data = self.shared.saved[string.gsub(row.name, "player", "player_")]
+				assert(data and row.value <= board.value(data.progress), `{row.name} has {row.value} on {id}`)
+				assert(i == 1 or rows[i - 1].value >= row.value, `the board {id} isn't sorted`)
+				self.done["rows on boards"] = math.max(self.done["rows on boards"] or 0, #rows)
 			end
 		end
 	end

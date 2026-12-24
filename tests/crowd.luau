@@ -5,6 +5,7 @@
 local arena = require("./arena")
 local field = require("./field")
 local harness = require("./harness")
+local instances = require("./instances")
 local Fit = harness.shared("Gunsmith/Fit")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local Insurance = harness.shared("Economy/Insurance")
@@ -69,6 +70,9 @@ local REMOTES = {
 	"SquadCall",
 	"Settings",
 	"Callout",
+	"Tripwire",
+	"RaidWatch",
+	"Models",
 }
 local ACTIONS =
 	{ "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit", "examine" }
@@ -84,6 +88,15 @@ local function walls(): { any }
 					field.block("Wall", at + Vector3.new(-12, 0, -4), at + Vector3.new(12, 14, 4))
 				)
 			end
+		end
+	end
+	-- A narrow way at each quest spot, for tripwires.
+	for _, at in SPOTS do
+		for _, side in { -6, 6 } do
+			table.insert(
+				list,
+				field.block("Wall", Vector3.new(side - 1, 0, at.Z - 12), Vector3.new(side + 1, 12, at.Z + 12))
+			)
 		end
 	end
 	-- A yard in the middle for the enemies.
@@ -216,10 +229,21 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		done = {}, -- what happened how often
 		mine = {}, -- uids of players' persons
 		cheats = 0.15,
+		quests = 0.3, -- how often they walk to a quest spot, else anywhere
 		leave = 0.35, -- how often they walk to a way out
 		anger = 0.25, -- how often they shoot
 	}
 	setmetatable(self, { __index = crowd })
+	-- Grenades that hang on wires are nowhere else.
+	self.wires = function(): { any }
+		local found = {}
+		for _, thing in world.workspace:GetChildren() do
+			if thing:HasTag("Tripwire") then
+				table.insert(found, thing)
+			end
+		end
+		return found
+	end
 
 	local server = world.load("InventoryServer")
 	self.server = server
@@ -329,16 +353,10 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 				end
 			end
 		end
-		for _ = 1, 12 do
-			local def = Items.list[math.floor(random() * #Items.list) + 1]
-			local item = Inventory.new(def.id, `extra_{random()}`)
-			if def.stack > 1 then
-				item.count = 1 + math.floor(random() * math.min(def.stack, 9000))
-			end
-			Inventory.stow(data.person, item)
-		end
 		for _, id in
 			{
+				"grenade_frag",
+				"grenade_frag",
 				"grenade_frag",
 				"key_freight_gate",
 				"field_radio",
@@ -350,6 +368,14 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		do
 			local item = Inventory.new(id, `extra_{random()}`)
 			item.count = if id == "marks" then 7000 else item.count
+			Inventory.stow(data.person, item)
+		end
+		for _ = 1, 12 do
+			local def = Items.list[math.floor(random() * #Items.list) + 1]
+			local item = Inventory.new(def.id, `extra_{random()}`)
+			if def.stack > 1 then
+				item.count = 1 + math.floor(random() * math.min(def.stack, 9000))
+			end
 			Inventory.stow(data.person, item)
 		end
 		if random() < 0.7 then
@@ -547,7 +573,7 @@ end
 local function goal(self: any, player: any): any
 	if self.random() < self.leave then
 		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
-	elseif self.random() < 0.3 then
+	elseif self.random() < self.quests then
 		return pick(self, { SPOTS.gas_shop, SPOTS.gas_garage })
 	end
 	return Vector3.new((self.random() - 0.5) * 400, 3, (self.random() - 0.5) * 400)
@@ -562,7 +588,7 @@ local function act(self: any, player: any)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local person = self.server.person(player)
 	if humanoid == nil or humanoid.Health <= 0 or person == nil then
-		world.ask(player, "RaidLeave")
+		world.ask(player, if self.random() < 0.3 then "RaidLeave" else "RaidWatch")
 		return
 	end
 	local here = character.PrimaryPart.Position
@@ -578,7 +604,9 @@ local function act(self: any, player: any)
 		player.way = nil
 		world.ask(player, "RaidUse")
 	end
+	local narrow = false
 	for id, at in SPOTS do
+		narrow = narrow or ((at - here) * FLAT).Magnitude < 10
 		if ((at - here) * FLAT).Magnitude < 6 then
 			world.ask(player, "QuestPlace", id)
 			stay = stay or player.Character:GetAttribute("HandsBusy") ~= nil
@@ -601,7 +629,7 @@ local function act(self: any, player: any)
 	humanoid.WalkSpeed = Movement.limit(Movement.stance(character), hurt.sprint, Movement.depth(character))
 		* hurt.speed
 
-	local roll = self.random()
+	local roll = if narrow and self.random() < 0.6 then 0.97 else self.random()
 	if roll < 0.35 then
 		crowd.shuffle(self, player, person, reachable(self, player, person))
 	elseif roll < 0.6 then
@@ -651,7 +679,28 @@ local function act(self: any, player: any)
 			self.random(),
 			pick(self, { -1, 0, 1 })
 		)
-	elseif roll < 0.96 then
+	elseif roll < 0.98 then
+		-- Sets up a tripwire, or takes one down that is close.
+		local wire = pick(self, self.wires())
+		if wire and (wire.Position - here).Magnitude < 5 then
+			player.way = {}
+			world.ask(player, "Tripwire", wire)
+			crowd.note(self, "at a tripwire")
+			return
+		end
+		for _, item in everything(person) do
+			if item.id == "grenade_frag" then
+				instances.move(character, CFrame.new(character.PrimaryPart.Position)) -- looks north
+				world.ask(player, "Tripwire", item.uid)
+				if character:GetAttribute("HandsBusy") == "tripwire" then
+					player.way, humanoid.goal = nil, here
+					player.thinkAt = world.now + 6
+					crowd.note(self, "setting a tripwire")
+				end
+				break
+			end
+		end
+	elseif roll < 0.99 then
 		world.ask(
 			player,
 			"QuickKeys",
@@ -742,14 +791,24 @@ function crowd.check(self: any)
 	for uid, root in self.roots do
 		look(root, `{root.id} {uid}`)
 	end
+	-- The save of somebody in the raid still has what they carried in, also what
+	-- others took from them. That is only for when the server goes down.
+	local inside: { [string]: boolean } = {}
+	for _, player in world.players do
+		inside[`player_{player.UserId}`] = self.server.person(player) ~= nil
+	end
 	local saved: { [string]: boolean } = {}
+	local home: { [string]: string } = {}
 	for key, data in world.saved do
 		crowd.storable(data, key)
-		local inside: { [string]: boolean } = {}
+		local once: { [string]: boolean } = {}
 		for _, root in { data.person, data.stash, table.unpack(data.lost) } do
 			Inventory.walk(root, function(item)
-				assert(not inside[item.uid], `{item.id} is twice in the save of {key}`)
-				inside[item.uid], saved[item.uid] = true, true
+				assert(not once[item.uid], `{item.id} is twice in the save of {key}`)
+				once[item.uid], saved[item.uid] = true, true
+				if not (inside[key] and root == data.person) then
+					home[item.uid] = key
+				end
 				return false
 			end)
 		end
@@ -760,10 +819,10 @@ function crowd.check(self: any)
 			for _, sent in if parcel.from == "drifter" then parcel.items else {} do
 				Inventory.walk(sent, function(item)
 					assert(
-						not saved[item.uid] and not now[item.uid],
-						`{item.id} for {key} is somewhere else too`
+						not home[item.uid] and not now[item.uid],
+						`{item.id} for {key} is also {home[item.uid] or now[item.uid]}`
 					)
-					saved[item.uid] = true
+					saved[item.uid], home[item.uid] = true, `with {key}`
 					return false
 				end)
 			end
