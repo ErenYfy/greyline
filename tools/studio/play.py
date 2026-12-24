@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import time
 
+from quiet import Quiet
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "../..")
 ROBLOX = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox")
@@ -119,25 +121,38 @@ def play(built, seconds):
     since, plugins = time.time(), f"{ROBLOX}/Plugins"
     os.makedirs(plugins, exist_ok=True)
     shutil.copy(f"{HERE}/run.luau", f"{plugins}/{PLUGIN}")
-    quiet = subprocess.STARTUPINFO()
-    quiet.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    quiet.wShowWindow = 7  # minimized, and what is on the screen stays in front
-    ours = subprocess.Popen([studio(), built], startupinfo=quiet)
-    print(f"Studio is process {ours.pid}")
+    ours = None
     try:
+        ours = Quiet([studio(), built])
+        print(f"Studio is process {ours.pid}", flush=True)
         last = time.time() + seconds + 240
-        while time.time() < last and ours.poll() is None:
+        while time.time() < last and ours.running():
             time.sleep(5)
             if any("GLWATCH over" in line for line in logs(since)):
                 break
         else:
-            print("Studio never said it was over")
+            print(f"Studio never said it was over. Running: {ours.running()}, windows: {ours.windows()}")
         time.sleep(3)
     finally:
-        if ours.poll() is None:
-            subprocess.run(["taskkill", "/PID", str(ours.pid), "/T", "/F"], capture_output=True, check=False)
+        if ours:
+            ours.close()
         os.remove(f"{plugins}/{PLUGIN}")
     return logs(since)
+
+
+def tell(lines):
+    """Prints what scripts said and what the engine calls an error, each once."""
+    said, kind = [], None
+    for line in lines:
+        if re.match(r"(\d{4}-\d\d-\d\dT|\[FLog::)", line):
+            found = re.search(r"\[FLog::(Creator\w+|Error)\] ?(.*)", line)
+            kind = found and found.group(1).removeprefix("Creator")
+            if found and "Redundant Flag ID" not in line:
+                said.append(f"{kind}: {found.group(2)}")
+        elif kind and line.strip() and said:
+            said[-1] += "\n        " + line  # the rest of a message or a stack
+    for text, times in collections.Counter(said).items():
+        print(f"{times:5} x {text}")
 
 
 def main():
@@ -147,7 +162,12 @@ def main():
     args.add_argument("--players", type=int, default=1)
     args.add_argument("--seconds", type=int, default=120)
     args.add_argument("--only-build", action="store_true")
+    args.add_argument("--read", action="store_true", help="tell again what the last log says")
     args = args.parse_args()
+    if args.read:
+        with open(f"{args.out}/{args.place}.log", encoding="utf-8") as file:
+            tell(file.read().splitlines())
+        return
     os.makedirs(args.out, exist_ok=True)
     built = build(args.place, args.out, args.players, args.seconds)
     if args.only_build:
@@ -155,13 +175,7 @@ def main():
     lines = play(built, args.seconds)
     with open(f"{args.out}/{args.place}.log", "w", encoding="utf-8") as file:
         file.write("\n".join(lines))
-    said = collections.Counter()
-    for line in lines:
-        found = re.search(r"\[FLog::(Output|Warning|Error)\w*\] ?(.*)", line)
-        if found:
-            said[found.group(2)] += 1
-    for text, times in said.items():
-        print(f"{times:5} x {text}")
+    tell(lines)
 
 
 if __name__ == "__main__":

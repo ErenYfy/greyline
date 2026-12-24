@@ -4,7 +4,33 @@
 -- opens every page and clicks around.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local Stats = game:GetService("Stats")
+
+-- Somebody may be using the computer: everything plays, but at volume 0.
+local mute = Instance.new("SoundGroup")
+mute.Name = "WatchMute"
+mute.Volume = 0
+mute.Parent = SoundService
+local function silence(thing)
+	if thing:IsA("Sound") and thing.SoundGroup == nil then
+		thing.SoundGroup = mute
+	elseif thing:IsA("SoundGroup") and thing ~= mute and not thing:IsDescendantOf(mute) then
+		thing.Parent = mute
+	end
+end
+game.DescendantAdded:Connect(function(thing)
+	-- Studio's own things may not be looked at.
+	local ok, group = pcall(thing.IsA, thing, "SoundGroup")
+	if ok and group then
+		task.defer(pcall, silence, thing)
+	elseif ok then
+		pcall(silence, thing)
+	end
+end)
+for _, thing in game:GetDescendants() do
+	pcall(silence, thing)
+end
 
 local PAGES = {
 	"traders",
