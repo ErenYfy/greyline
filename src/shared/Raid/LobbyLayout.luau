@@ -334,7 +334,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	local s = math.min(width / 1920, height / 1080)
 	Sheet.box(sheet, 0, 0, width, height, Style.back)
 	LobbyBar.draw(sheet, width, s, "raid", screen.money, screen.notes)
-	local foot = Widgets.foot(sheet, width, height, s, { { key = "TAB", text = "Stash and gear" } })
+	local foot = Widgets.foot(sheet, width, height, s, { { key = "[Tab]", text = "Stash and gear" } })
 	if screen.xp then
 		QuestLayout.level(sheet, 40 * s, foot + 9 * s, 300 * s, s, screen.xp)
 	end

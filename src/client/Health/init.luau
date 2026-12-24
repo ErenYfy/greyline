@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
-local Figure = require("@self/Figure")
+local Cause = require(ReplicatedStorage.Shared.Health.Cause)
 local GunController = require("./GunController")
 local Input = require("./Input")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -16,7 +16,8 @@ local Treating = require("@self/Treating")
 local Health = {}
 
 local body: Body.Body? = nil
-local using = false
+local using: { name: string, from: number, seconds: number }? = nil
+local death: { reason: string, at: number }? = nil
 local listeners: { (body: Body.Body) -> () } = {}
 
 function Health.body(): Body.Body?
@@ -25,6 +26,16 @@ end
 
 function Health.onChange(listener: (body: Body.Body) -> ())
 	table.insert(listeners, listener)
+end
+
+-- What is being used right now, and how much of it is done.
+function Health.using(): { name: string, share: number }?
+	return using and { name = using.name, share = (os.clock() - using.from) / using.seconds }
+end
+
+-- How it ended, and when.
+function Health.death(): { reason: string, at: number }?
+	return death
 end
 
 -- Uses a carried item. No id picks what's needed most, no zone the worst one.
@@ -52,34 +63,32 @@ function Health.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	Screen.start(gui)
 	Treating.start()
-	local figure = Figure.new(gui)
 
 	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?)
 		if body == nil or (body.dead and not new.dead) then
 			Screen.reset()
+			death = nil
 		end
 		body = new
 		Screen.show(new, hit)
-		if new.dead then
-			figure:hide()
-		else
-			figure:show(new)
-		end
 		for _, listener in listeners do
 			task.spawn(listener, new)
 		end
 	end)
 	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?)
-		using = id ~= nil
+		local def = id and Items.get(id)
+		using = if id
+			then { name = if def then def.name else "", from = os.clock(), seconds = seconds or 1 }
+			else nil
 		if id then
 			Treating.begin(id)
 		else
 			Treating.stop()
 		end
-		local def = id and Items.get(id)
-		Screen.using(if def then def.name else nil, seconds)
 	end)
-	Net.event("HealthDied").OnClientEvent:Connect(Screen.died)
+	Net.event("HealthDied").OnClientEvent:Connect(function(cause: string, zone: Items.Zone?, weapon: string?)
+		death = { reason = Cause.words(cause, zone, weapon), at = os.clock() }
+	end)
 
 	Input.onPressed("heal", function()
 		if using then

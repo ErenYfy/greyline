@@ -1,10 +1,9 @@
 --!strict
 -- What being hurt looks like: dark edges, washed-out colours, a flinch when a
--- bullet lands, the bar while treating a wound, and the end.
+-- bullet lands. What there is to read is in Raid/HudLayout.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
@@ -18,13 +17,6 @@ local FLINCH = math.rad(1.1) -- for a blow of 30 damage
 local edges: { Frame } = {}
 local colours: ColorCorrectionEffect
 local blur: BlurEffect
-local bar: Frame
-local fill: Frame
-local barText: TextLabel
-local filling: Tween? = nil
-local black: Frame
-local title: TextLabel
-local reason: TextLabel
 
 local health, pain = 1, false
 local edge, washed = 0, 0
@@ -32,20 +24,6 @@ local blow = Spring.new(0, 9, 1)
 local flinch = Spring.new(Vector3.zero, 16, 0.7)
 local flinched = Vector3.zero
 local clock = 0
-
-local function label(parent: Instance, at: UDim2, size: number): TextLabel
-	local text = Instance.new("TextLabel")
-	text.AnchorPoint = Vector2.new(0.5, 0.5)
-	text.Position = at
-	text.Size = UDim2.new(0.9, 0, 0, size + 10)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.GothamMedium
-	text.TextSize = size
-	text.TextColor3 = Color3.fromRGB(226, 224, 214)
-	text.Text = ""
-	text.Parent = parent
-	return text
-end
 
 local function build(gui: ScreenGui)
 	-- Four strips that fade inwards make a vignette without any image.
@@ -78,55 +56,6 @@ local function build(gui: ScreenGui)
 	blur.Name = "Hurt"
 	blur.Size = 0
 	blur.Parent = Lighting
-
-	bar = Instance.new("Frame")
-	bar.Name = "Using"
-	bar.AnchorPoint = Vector2.new(0.5, 0.5)
-	bar.Position = UDim2.fromScale(0.5, 0.78)
-	bar.Size = UDim2.fromOffset(220, 4)
-	bar.BackgroundColor3 = Color3.new(0, 0, 0)
-	bar.BackgroundTransparency = 0.5
-	bar.BorderSizePixel = 0
-	bar.Visible = false
-	bar.Parent = gui
-	fill = Instance.new("Frame")
-	fill.BackgroundColor3 = Color3.fromRGB(226, 224, 214)
-	fill.BorderSizePixel = 0
-	fill.Parent = bar
-	barText = label(bar, UDim2.new(0.5, 0, 0, -14), 14)
-	barText.Size = UDim2.fromOffset(400, 20)
-
-	black = Instance.new("Frame")
-	black.Name = "Death"
-	black.Size = UDim2.fromScale(1, 1)
-	black.BackgroundColor3 = Color3.new(0, 0, 0)
-	black.BackgroundTransparency = 1
-	black.BorderSizePixel = 0
-	black.ZIndex = 10
-	black.Visible = false
-	black.Parent = gui
-	title = label(black, UDim2.fromScale(0.5, 0.46), 34)
-	title.Text = "YOU DIED"
-	reason = label(black, UDim2.fromScale(0.5, 0.52), 16)
-	title.ZIndex, reason.ZIndex = 11, 11
-end
-
-function Screen.using(name: string?, seconds: number?)
-	if filling then
-		filling:Cancel()
-		filling = nil
-	end
-	bar.Visible = name ~= nil
-	if name and seconds then
-		barText.Text = name
-		fill.Size = UDim2.fromScale(0, 1)
-		filling = TweenService:Create(
-			fill,
-			TweenInfo.new(seconds, Enum.EasingStyle.Linear),
-			{ Size = UDim2.fromScale(1, 1) }
-		);
-		(filling :: Tween):Play()
-	end
 end
 
 -- Knocks the view about; 1 is a rifle round in the chest.
@@ -150,42 +79,10 @@ function Screen.show(body: Body.Body, hit: number?)
 	end
 end
 
-local CAUSES: { [string]: string } = {
-	bleeding = "Bled out",
-	blast = "Killed by a blast",
-	fall = "Fell too far",
-	thirst = "Died of thirst",
-	hunger = "Starved",
-	other = "",
-}
-
-function Screen.died(cause: string, zone: Zones.Zone?, weapon: string?)
-	local text = CAUSES[cause] or ""
-	if cause == "shot" and zone then
-		text = `Shot in the {string.lower(Zones.name[zone])}`
-	elseif cause == "melee" and zone then
-		text = `Struck in the {string.lower(Zones.name[zone])}`
-	end
-	reason.Text = if weapon and text ~= "" then `{text}  ·  {weapon}` else text
-	black.Visible = true
-	title.TextTransparency, reason.TextTransparency = 1, 1
-	TweenService:Create(black, TweenInfo.new(0.9), { BackgroundTransparency = 0.08 }):Play()
-	for _, line in { title, reason } do
-		TweenService:Create(
-			line,
-			TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.6),
-			{ TextTransparency = 0 }
-		):Play()
-	end
-end
-
 -- A new life: nothing hurts.
 function Screen.reset()
 	health, pain = 1, false
 	edge, washed = 0, 0
-	Screen.using(nil)
-	black.Visible = false
-	black.BackgroundTransparency = 1
 end
 
 local function step(dt: number)

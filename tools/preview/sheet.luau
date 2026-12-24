@@ -71,7 +71,8 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 			table.insert(
 				out,
 				`<p class="{if e.fill and not e.picture then "flat" else ""}" style="{place}padding:{inset / 2}px {inset}px;justify-content:{ALIGN[e.align or "left"]};align-items:{DOWN[e.down or "middle"]};color:{css(
-					e.colour or Style.text
+					e.colour or Style.text,
+					if e.fill or e.picture then 0 else e.fade
 				)};font-size:{size}px;font-weight:{if e.bold then 700 else 400};{if e.spaced
 					then `letter-spacing:{size * 0.14}px;`
 					else ""}">{escape(e.text)}</p>`
