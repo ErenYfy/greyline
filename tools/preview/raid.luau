@@ -1,6 +1,6 @@
 --!strict
 -- Draws the raid and lobby screens without Studio, from the same layouts the
--- game uses: lune run tools/preview/raid <folder> [width] [height]
+-- game uses: lune run tools/preview/raid <folder> [width] [height] [folder with icons]
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local harness = require("../../tests/harness")
@@ -16,6 +16,8 @@ local Vector3 = harness.Vector3
 
 local folder = process.args[1]
 local width, height = tonumber(process.args[2]) or 1920, tonumber(process.args[3]) or 1080
+
+local icons = process.args[4] -- <item id>.png, from icon.py
 
 local function css(c: any, fade: number?): string
 	return `rgba({c[1]},{c[2]},{c[3]},{1 - (fade or 0)})`
@@ -39,7 +41,12 @@ local function save(name: string, sheet: any, back: string)
 				then 700
 				else 500};`
 		end
-		table.insert(out, `<p style="{style}">{e.text or ""}</p>`)
+		local image = ""
+		if e.picture and icons and fs.isFile(`{icons}/{e.picture}.png`) then
+			image =
+				`<img src="file://{icons}/{e.picture}.png" style="position:absolute;inset:3px;width:{e.w - 6}px;height:{e.h - 6}px;object-fit:contain">`
+		end
+		table.insert(out, `<p style="{style}">{image}{e.text or ""}</p>`)
 	end
 	fs.writeFile(
 		`{folder}/{name}.html`,
@@ -129,8 +136,14 @@ local lobby: any = {
 		{ id = 7, name = "Old_Wolf_77", asked = false },
 	},
 }
-local screen: any =
-	{ width = width, height = height, now = 0, loaded = true, xp = 9400, notes = { quests = "1 done" } }
+local screen: any = {
+	width = width,
+	height = height,
+	now = 0,
+	loaded = true,
+	xp = 9400,
+	notes = { quests = "1 done", hideout = "2 ready" },
+}
 save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
@@ -243,6 +256,36 @@ for _, tab in { "ammo", "sell" } do
 			price = 48000,
 			sellPage = 1,
 			news = { "Ferrow Ring-7 dagger was sold" },
+		}),
+		"#000"
+	)
+end
+
+local Hideout = harness.shared("Hideout")
+local HideoutLayout = harness.shared("Hideout/HideoutLayout")
+local rooms = Hideout.new()
+rooms.rooms = { generator = 1, workbench = 2, medical = 1, water = 1 }
+rooms.work = { stash = 5000, generator = -1 }
+rooms.jobs = { workbench = { recipe = "frag", ready = 2400 }, medical = { recipe = "bandages", ready = 0 } }
+rooms.power = { on = true, left = 51000, at = 0 }
+rooms.made = { water = 2.4 }
+for id, count in { bolts_box = 2, capacitors = 1, copper_wire = 2, fuel_canister = 1, soldering_iron = 1 } do
+	for _ = 1, count do
+		Inventory.add(stash, found(id))
+	end
+end
+Inventory.add(stash, found("marks", 240000))
+for _, room in { "workbench", "generator", "water", "stash", "server" } do
+	save(
+		`hideout-{room}`,
+		HideoutLayout.solve({
+			width = width,
+			height = height,
+			now = 0,
+			state = rooms,
+			stash = stash,
+			room = room,
+			news = {},
 		}),
 		"#000"
 	)

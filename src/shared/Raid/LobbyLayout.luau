@@ -37,12 +37,13 @@ local LobbyLayout = {}
 local PAGES: { { id: string, name: string } } = {
 	{ id = "stash", name = "Stash and gear [Tab]" },
 	{ id = "traders", name = "Traders" },
+	{ id = "hideout", name = "Hideout" },
 	{ id = "guns", name = "Build your gun" },
 	{ id = "quests", name = "Quests and skills" },
 	{ id = "market", name = "Market" },
 	{ id = "insurance", name = "Insurance and parcels" },
 }
-local IN_ROW = 5 -- page buttons
+local IN_ROW = 4 -- page buttons
 
 local WEATHER: { [string]: string } = {
 	clear = "clear sky",
