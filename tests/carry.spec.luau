@@ -13,8 +13,8 @@ local Vector3 = harness.Vector3
 local FRAME = 1 / 60
 
 -- Runs the real client/Acts with these soldiers around.
-local function screen(soldiers: { any }): ((seconds: number) -> (), any)
-	local frame, fired = instances.signal(), instances.signal()
+local function screen(soldiers: { any }): ((seconds: number) -> (), any, any)
+	local frame, fired, gone = instances.signal(), instances.signal(), instances.signal()
 	local function shared(path: string): any
 		return setmetatable({ path = path }, {
 			__index = function(_, name)
@@ -29,7 +29,9 @@ local function screen(soldiers: { any }): ((seconds: number) -> (), any)
 		Players = { LocalPlayer = {} },
 		CollectionService = {
 			GetInstanceAddedSignal = instances.signal,
-			GetInstanceRemovedSignal = instances.signal,
+			GetInstanceRemovedSignal = function()
+				return gone
+			end,
 			GetTagged = function()
 				return soldiers
 			end,
@@ -86,7 +88,8 @@ local function screen(soldiers: { any }): ((seconds: number) -> (), any)
 			frame.fire(FRAME)
 		end
 	end,
-		fired
+		fired,
+		gone
 end
 
 local function soldier(): (any, any)
@@ -232,5 +235,38 @@ return {
 		root.Transform = nil
 		pass(1)
 		assert(root.Transform == nil, "moves a dead body")
+	end,
+	["whoever leaves this screen while loading comes back whole"] = function()
+		local world = Server.new()
+		local body, root = soldier()
+		world.load("Carry").add(body)
+		body:SetAttribute("Holding", "ar556_sentry")
+		local magazine, weld = instances.new("Part"), instances.new("Weld")
+		magazine.Name = "Magazine"
+		weld.C0 = roblox.CFrame.new(0, -0.5, 0)
+		weld.Parent = magazine
+		magazine.Parent = body:FindFirstChild("HeldGun")
+		local rest = weld.C0
+		local pass, _, gone = screen({ body })
+		pass(0.6)
+		body:SetAttribute("Reloading", "empty")
+		pass(1)
+		assert(weld.C0 ~= rest, "the magazine stays in the gun")
+		gone.fire(body)
+		assert(weld.C0 == rest, "the magazine floats next to the gun")
+		assert(magazine.LocalTransparencyModifier == 0, "the magazine is gone")
+		assert(shown(root) == root.C0, "stands wrong")
+	end,
+	["far away, the frames in between keep the pose"] = function()
+		local body, root = instances.character(nil, Vector3.new(200, 3, 0)), nil
+		root = body:FindFirstChild("LowerTorso"):FindFirstChild("Root")
+		local pass = screen({ body })
+		body:SetAttribute("Crouched", true)
+		pass(1)
+		for _ = 1, 4 do
+			root.Transform = roblox.CFrame.new() -- what Roblox does before every frame
+			pass(FRAME)
+			assert(shown(root).Y < -1.5, "stands up for a frame")
+		end
 	end,
 }
