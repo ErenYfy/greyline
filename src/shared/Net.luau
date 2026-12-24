@@ -23,6 +23,7 @@ export type Name =
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
+	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
@@ -50,6 +51,8 @@ export type Name =
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "DoorUse" -- client: opens, closes or unlocks this door model
+	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
@@ -70,6 +73,7 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
+	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
 	"InventoryAsk",
@@ -99,6 +103,8 @@ local NAMES: { Name } = {
 	"MarketMine",
 	"Thunder",
 	"MineClick",
+	"DoorUse",
+	"DoorNo",
 }
 
 local folder: Folder

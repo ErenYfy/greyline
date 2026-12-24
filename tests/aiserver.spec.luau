@@ -134,17 +134,23 @@ return {
 		assert((model.PrimaryPart.Position - at).Magnitude < 0.01, "a dead man walks")
 		-- The player can search it from next to it, and take the gun.
 		instances.move(player.Character, CFrame.new(at + Vector3.new(3, 0, 0)))
-		world.ask(
-			player,
-			"InventoryAsk",
-			"look",
-			model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
-		)
-		local seen = world.last(player, "InventoryRoot")
-		assert(
-			seen[1] == model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
-				and seen[2].parts.primary.id == "ar556_sentry"
-		)
+		world.load("Characters").moved(player, at + Vector3.new(3, 0, 0))
+		player.Character:SetAttribute("SkillSearch", 0.02)
+		local uid = model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
+		world.ask(player, "InventoryAsk", "look", uid)
+		-- A friend of the dead one may come and shoot, so look only as long as it takes.
+		local gun: any = nil
+		for _ = 1, 20 do
+			world.pass(0.05)
+			for _, message in world.sent do
+				local seen = message.name == "InventoryRoot" and message.args[1] == uid and message.args[2]
+				gun = gun or (seen and seen.parts.primary)
+			end
+			if gun then
+				break
+			end
+		end
+		assert(gun and gun.id == "ar556_sentry")
 	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {

@@ -102,34 +102,16 @@ function Extracts.money(person: Item): number
 	return total
 end
 
-local function first(person: Item, id: string): Item?
-	local found: Item? = nil
-	Inventory.walk(person, function(item)
-		found = if item.id == id then item else nil
-		return found ~= nil
-	end)
-	return found
-end
-
 -- Whether this person carries what it takes.
 function Extracts.has(def: Def, person: Item): boolean
 	if def.key then
-		return first(person, def.key) ~= nil
+		return Inventory.first(person, def.key) ~= nil
 	elseif def.pay then
 		return Extracts.money(person) >= def.pay
 	elseif def.call then
-		return first(person, def.call.item) ~= nil
+		return Inventory.first(person, def.call.item) ~= nil
 	end
 	return false
-end
-
-local function useUp(person: Item, item: Item)
-	local left = (item.uses or 1) - 1
-	if left > 0 then
-		item.uses = left
-	else
-		Inventory.remove(person, item.uid)
-	end
 end
 
 local function pay(person: Item, amount: number)
@@ -162,13 +144,13 @@ function Extracts.use(exit: Exit, who: number, person: Item, now: number): boole
 	if not Extracts.has(def, person) then
 		return false
 	elseif status == "key" then
-		useUp(person, first(person, def.key :: string) :: Item)
+		Inventory.useUp(person, Inventory.first(person, def.key :: string) :: Item)
 		exit.unlocked = true
 	elseif status == "pay" then
 		pay(person, def.pay :: number)
 		exit.paid[who] = true
 	elseif status == "call" then
-		useUp(person, first(person, (def.call :: any).item) :: Item)
+		Inventory.useUp(person, Inventory.first(person, (def.call :: any).item) :: Item)
 		exit.calledAt = now
 	else
 		return false

@@ -155,7 +155,7 @@ return {
 			return HERE
 		end)
 		world.ask(a, "InventoryAsk", "look", "crate")
-		assert(world.last(a, "InventoryRoot")[2] == crate)
+		assert(world.last(a, "InventoryRoot")[2].uid == "crate")
 		instances.move(a.Character, CFrame.new(60, 3, 0))
 		world.load("Characters").moved(a, Vector3.new(60, 3, 0))
 		local spot = { holder = "crate", grid = 1, x = 3, y = 3, turned = false }

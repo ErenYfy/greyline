@@ -12,6 +12,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Saves = require("./Saves")
 
 type Item = Items.Item
@@ -22,6 +23,8 @@ type Root = {
 	owner: Player?,
 	at: (() -> Vector3?)?,
 	viewers: { [Player]: boolean },
+	seen: { [Player]: Search.Seen }, -- what each one found in it so far
+	searching: { [Player]: boolean },
 	safe: boolean?, -- in the lobby: no gun in the hands, nothing on the ground
 }
 
@@ -42,7 +45,68 @@ local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local roundListeners: { (player: Player) -> () } = {}
+local foundListeners: { (player: Player) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
+
+local reach: (player: Player, uid: unknown) -> Root?
+
+-- What a player sees of something. Their own things and single things on the
+-- ground at once; anything else turns up bit by bit.
+local function show(player: Player, root: Root)
+	if root.owner or root.item.id == "@ground" then
+		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item, people[player] == root)
+		return
+	end
+	local seen = root.seen[player] or {}
+	root.seen[player] = seen
+	Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
+	if root.searching[player] or Search.next(root.item, seen) == nil then
+		return
+	end
+	root.searching[player] = true
+	task.spawn(function()
+		while true do
+			local character = player.Character
+			local skill = character and character:GetAttribute("SkillSearch") :: number?
+			task.wait(Search.TIME * (skill or 1))
+			local thing = Search.next(root.item, seen)
+			if thing == nil or not root.viewers[player] or reach(player, root.item.uid) ~= root then
+				break
+			end
+			seen[thing.uid] = true
+			for _, listener in foundListeners do
+				task.spawn(listener, player)
+			end
+			Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
+		end
+		root.searching[player] = nil
+	end)
+end
+
+local function send(root: Root)
+	stale[root] = nil
+	for viewer in table.clone(root.viewers) do
+		if reach(viewer, root.item.uid) then
+			show(viewer, root)
+		else
+			-- Walked away: what others do with it is no longer theirs to see.
+			root.viewers[viewer] = nil
+			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, nil)
+		end
+	end
+end
+
+-- Whoever put something there knows it's there.
+local function know(player: Player, root: Root, uid: string)
+	local seen = root.seen[player]
+	local place = Inventory.find(root.item, uid)
+	if seen and place then
+		Inventory.walk(place.item, function(inner)
+			seen[inner.uid] = true
+			return false
+		end)
+	end
+end
 
 local function middle(player: Player): BasePart?
 	local character = player.Character
@@ -51,7 +115,7 @@ local function middle(player: Player): BasePart?
 end
 
 -- The root this player may use right now, or nil.
-local function reach(player: Player, uid: unknown): Root?
+function reach(player: Player, uid: unknown): Root?
 	local root = if type(uid) == "string" then roots[uid] else nil
 	if root == nil then
 		return nil
@@ -64,19 +128,6 @@ local function reach(player: Player, uid: unknown): Root?
 	end
 	local at = root.at and root.at()
 	return if at and (at - body.Position).Magnitude <= REACH then root else nil
-end
-
-local function send(root: Root)
-	stale[root] = nil
-	for viewer in table.clone(root.viewers) do
-		if reach(viewer, root.item.uid) then
-			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item, people[viewer] == root)
-		else
-			-- Walked away: what others do with it is no longer theirs to see.
-			root.viewers[viewer] = nil
-			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, nil)
-		end
-	end
 end
 
 -- Something in these roots changed.
@@ -125,7 +176,8 @@ function InventoryServer.wear(player: Player, person: Item)
 	if old then
 		roots[old.item.uid] = nil
 	end
-	local root: Root = { item = person, owner = player, viewers = { [player] = true } }
+	local root: Root =
+		{ item = person, owner = player, viewers = { [player] = true }, seen = {}, searching = {} }
 	roots[person.uid], people[player] = root, root
 	send(root)
 	InventoryServer.checkHands(player)
@@ -139,7 +191,14 @@ function InventoryServer.lobby(player: Player)
 		return
 	end
 	for _, item in { data.person, data.stash } do
-		local root: Root = { item = item, owner = player, viewers = { [player] = true }, safe = true }
+		local root: Root = {
+			item = item,
+			owner = player,
+			viewers = { [player] = true },
+			seen = {},
+			searching = {},
+			safe = true,
+		}
 		roots[item.uid] = root
 		if item == data.person then
 			people[player] = root
@@ -171,7 +230,7 @@ end
 -- Puts something in the world that can be searched: a crate, a body, a drop.
 function InventoryServer.open(item: Item, at: () -> Vector3?)
 	assert(roots[item.uid] == nil, "already open")
-	roots[item.uid] = { item = item, at = at, viewers = {} }
+	roots[item.uid] = { item = item, at = at, viewers = {}, seen = {}, searching = {} }
 end
 
 function InventoryServer.close(uid: string)
@@ -200,6 +259,11 @@ end
 -- Called for every round pressed into a magazine.
 function InventoryServer.onRound(listener: (player: Player) -> ())
 	table.insert(roundListeners, listener)
+end
+
+-- Called for every thing someone finds in a crate or on a body.
+function InventoryServer.onFound(listener: (player: Player) -> ())
+	table.insert(foundListeners, listener)
 end
 
 -- Called when someone's body can be searched.
@@ -300,6 +364,7 @@ local actions: { [string]: Action } = {
 		end
 		local problem = Inventory.move(from.item, args[2], to.item, target, count, Saves.newUid)
 		if problem == nil then
+			know(player, to, args[2])
 			changed(from, to)
 		end
 		return problem
@@ -473,7 +538,7 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		root.viewers[player] = true
-		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item, people[player] == root)
+		show(player, root)
 		return nil
 	end,
 	leave = function(player, args)
@@ -520,7 +585,7 @@ function InventoryServer.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		for _, root in roots do
-			root.viewers[player] = nil
+			root.viewers[player], root.seen[player] = nil, nil
 		end
 		working[player] = nil
 		limiter:forget(player)
