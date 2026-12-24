@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
@@ -28,6 +29,7 @@ export type Data = {
 	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
+	hideout: Hideout.State,
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -41,6 +43,7 @@ local TEMPLATE: Data = {
 	progress = Quests.new(),
 	parcels = {},
 	offers = {},
+	hideout = Hideout.new(),
 	lost = {},
 }
 
@@ -78,6 +81,18 @@ local function prepare(player: Player, data: Data)
 	local loose = Inventory.repair(person)
 	for _, item in Inventory.repair(stash) do
 		table.insert(loose, item)
+	end
+	-- Everyone has a secure container. The first one is free.
+	local function secure(item: Items.Item): boolean
+		local def = Items.get(item.id)
+		return def ~= nil and table.find(def.slots, "secure" :: Items.Slot) ~= nil
+	end
+	if not Inventory.walk(person, secure) and not Inventory.walk(stash, secure) then
+		local box = Inventory.new("secure_box_s", Saves.newUid())
+		box.issued = true
+		if Inventory.put(person, box, { holder = person.uid, slot = "secure" }) then
+			table.insert(loose, box)
+		end
 	end
 	if Kit.needed(person, stash) then
 		for _, item in Kit.give(person, stash, Saves.newUid) do

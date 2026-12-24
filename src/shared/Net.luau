@@ -23,6 +23,7 @@ export type Name =
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
+	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again
@@ -46,6 +47,8 @@ export type Name =
 	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
 	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
+	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
+	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
@@ -70,6 +73,7 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
+	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
 	"WearSwing",
@@ -94,6 +98,8 @@ local NAMES: { Name } = {
 	"QuestPlace",
 	"ParcelState",
 	"InsuranceAsk",
+	"HideoutState",
+	"HideoutAsk",
 	"MarketAsk",
 	"MarketRows",
 	"MarketMine",

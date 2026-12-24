@@ -7,6 +7,7 @@ local Guns = require("../Guns")
 export type Input = {
 	sinceShot: number, -- seconds since the last shot
 	boltOpen: boolean,
+	stuck: boolean?, -- on a jammed round, half open
 	trigger: number, -- 0..1
 	mode: Guns.FireMode,
 	boltCatch: number,
@@ -15,7 +16,9 @@ export type Input = {
 
 local GunParts = {}
 
-local BOLT_TRAVEL = 0.26 -- studs, 73 mm
+GunParts.BOLT_TRAVEL = 0.26 -- studs, 73 mm
+
+local STUCK = 0.45
 local BOLT_BACK, BOLT_HOME = 0.022, 0.058 -- seconds after the shot
 
 local SELECTOR: { [Guns.FireMode]: number } = { safe = 0, semi = -90, auto = -180 }
@@ -26,6 +29,8 @@ function GunParts.boltBack(input: Input): number
 		cycle = input.sinceShot / BOLT_BACK
 	elseif input.boltOpen then
 		cycle = 1
+	elseif input.stuck then
+		cycle = STUCK
 	elseif input.sinceShot < BOLT_HOME then
 		cycle = 1 - (input.sinceShot - BOLT_BACK) / (BOLT_HOME - BOLT_BACK)
 	end
@@ -39,10 +44,10 @@ end
 function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 	local pivots = gun.rig.pivots
 	local moved: { [string]: CFrame } = {
-		Bolt = CFrame.new(0, 0, BOLT_TRAVEL * GunParts.boltBack(input)),
+		Bolt = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * GunParts.boltBack(input)),
 	}
 	if pivots.ChargingHandle then
-		moved.ChargingHandle = CFrame.new(0, 0, BOLT_TRAVEL * input.charge)
+		moved.ChargingHandle = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * input.charge)
 	end
 	if pivots.Trigger then
 		moved.Trigger =

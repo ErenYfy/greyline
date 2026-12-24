@@ -10,11 +10,14 @@ local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Saves = require("./Saves")
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
 
 export type Hit = {
 	by: Model, -- the character that fired, player or enemy
@@ -54,6 +57,8 @@ local listeners: { (hit: Hit) -> () } = {}
 local users: { (player: Player, dropped: Items.Item?) -> () } = {}
 local shotListeners: { (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3) -> () } = {}
 local lowered: { [Player]: boolean } = {}
+-- How hot and worn each gun was when it was last held.
+local wears: { [Items.Item]: Wear.Wear } = setmetatable({}, { __mode = "k" }) :: any
 -- Where the selector of each gun was left.
 local modes: { [Items.Item]: number } = setmetatable({}, { __mode = "k" }) :: any
 local limits = {
@@ -74,9 +79,11 @@ local function tell(player: Player)
 		return
 	end
 	local reload = holder.state.reload
-	local left = if reload then math.max(0, reload.endsAt - os.clock()) else nil
-	Net.event("GunState")
-		:FireClient(player, holder.gun.id, GunState.copy(holder.state), left, holder.item.uid)
+	local now = os.clock()
+	local left = if reload then math.max(0, reload.endsAt - now) else nil
+	local state = GunState.copy(holder.state)
+	state.wear.heat = Wear.heat(state.wear, now) -- their clock isn't ours
+	Net.event("GunState"):FireClient(player, holder.gun.id, state, left, holder.item.uid)
 end
 
 -- Called when shooting or reloading changed what someone carries. `dropped` is
@@ -105,6 +112,15 @@ function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 	local state = GunLoad.state(gun, person, item, nil)
 	state.mode = modes[item] or state.mode
 	state.nextShotAt = os.clock() + DRAW_TIME
+	local wear = wears[item]
+	if wear then
+		wear.condition = state.wear.condition
+		wear.jammed = wear.jammed and state.chambered
+		state.wear = wear
+	else
+		Wear.roll(state.wear, scatter:NextNumber())
+		wears[item] = state.wear
+	end
 	holders[player] = {
 		gun = gun,
 		whole = whole,
@@ -157,8 +173,15 @@ function GunServer.lower(player: Player, down: boolean)
 end
 
 local function finishReload(player: Player, holder: Holder, now: number, early: number?)
-	if GunState.finishReload(holder.state, now, early) then
-		local dropped = GunLoad.swap(holder.person, holder.item)
+	local kind = GunState.finishReload(holder.state, now, early)
+	if kind then
+		local dropped: Items.Item?
+		if kind == "jam" then
+			local round = GunLoad.clear(holder.item)
+			dropped = if round and Items.get(round) then Inventory.new(round, Saves.newUid()) else nil
+		else
+			dropped = GunLoad.swap(holder.person, holder.item)
+		end
 		holder.state = GunLoad.state(holder.gun, holder.person, holder.item, holder.state)
 		used(player, dropped)
 	end
@@ -201,12 +224,13 @@ local function launch(
 	gun: Guns.Gun,
 	ammo: Items.Def,
 	origin: Vector3,
-	direction: Vector3
+	direction: Vector3,
+	wide: number
 )
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { by }
-	local aim = spread(direction, gun.spread)
+	local aim = spread(direction, gun.spread * wide)
 	local speed = gun.muzzleSpeed * (if ammo.ammo then ammo.ammo.speed else 1)
 	table.insert(flights, {
 		by = by,
@@ -228,7 +252,7 @@ end
 
 -- One shot from someone who isn't a player.
 function GunServer.shoot(by: Model, gun: Guns.Gun, ammoId: string, origin: Vector3, direction: Vector3)
-	launch(by, nil, gun, assert(Items.get(ammoId), `no ammo {ammoId}`), origin, direction)
+	launch(by, nil, gun, assert(Items.get(ammoId), `no ammo {ammoId}`), origin, direction, 1)
 end
 
 -- Called after every shot, from players and enemies.
@@ -255,6 +279,12 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 		return
 	end
 	local ammo = assert(GunLoad.fire(holder.item), "the gun and its item don't agree")
+	holder.item.durability = holder.state.wear.condition
+	if holder.state.wear.jammed then
+		-- Tells them when the next one comes, too.
+		Wear.roll(holder.state.wear, scatter:NextNumber())
+		tell(player)
+	end
 	used(player, nil)
 	local character = player.Character :: Model
 	local start = origin :: Vector3
@@ -264,16 +294,28 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 	if workspace:Raycast(from.Position, start - from.Position, params) then
 		return -- the muzzle is on the other side of a wall
 	end
-	launch(character, player, holder.gun, ammo, start, direction :: Vector3)
+	launch(
+		character,
+		player,
+		holder.gun,
+		ammo,
+		start,
+		direction :: Vector3,
+		Wear.spread(holder.state.wear, now)
+	)
 end
 
-local function onReload(player: Player)
+-- `jammed` is what the player saw: racking a gun and reloading it aren't the same.
+local function onReload(player: Player, jammed: unknown)
 	local now = os.clock()
 	local holder = holders[player]
 	if holder == nil or head(player) == nil or lowered[player] or not limits.other:allow(player, now) then
 		return
 	end
-	if GunState.startReload(holder.gun, holder.state, now) == nil then
+	if
+		holder.state.wear.jammed ~= (jammed == true)
+		or GunState.startReload(holder.gun, holder.state, now) == nil
+	then
 		tell(player)
 	end
 end
