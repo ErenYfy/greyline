@@ -18,7 +18,12 @@ local REACH = 7 -- a little less than the server allows
 local CONE = math.cos(math.rad(24))
 local NEAR_FEET = 3.5 -- this close, looking at it isn't needed
 
+-- Something else to do here, like a door. Things to take come first.
+export type Offer = { text: string, use: () -> () }
+
 local label: TextLabel
+local offers: { () -> Offer? } = {}
+local offered: Offer? = nil
 local current: BasePart? = nil
 local searchListeners: { () -> () } = {}
 
@@ -43,7 +48,12 @@ end
 
 -- Whether the interact key is for something to take or search right now.
 function Interact.busy(): boolean
-	return current ~= nil
+	return current ~= nil or offered ~= nil
+end
+
+-- Asked all the time while there is nothing to take.
+function Interact.onOffer(offer: () -> Offer?)
+	table.insert(offers, offer)
 end
 
 -- Called when the player wants to open a container or a body.
@@ -78,6 +88,10 @@ end
 local function use()
 	local part = current
 	local uid = part and part:GetAttribute("Root")
+	if part == nil and offered then
+		offered.use()
+		return
+	end
 	if part == nil or type(uid) ~= "string" then
 		return
 	end
@@ -127,9 +141,15 @@ function Interact.start()
 	Input.onPressed("interact", use)
 	RunService.Heartbeat:Connect(function()
 		current = if Input.inMenu() then nil else aimed()
-		label.Visible = current ~= nil
+		offered = nil
+		for _, offer in offers do
+			offered = offered or (if current or Input.inMenu() then nil else offer())
+		end
+		label.Visible = current ~= nil or offered ~= nil
 		if current then
 			label.Text = words(current)
+		elseif offered then
+			label.Text = offered.text
 		end
 	end)
 end

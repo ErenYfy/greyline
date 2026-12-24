@@ -9,6 +9,9 @@ local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local SheetView = {}
 SheetView.__index = SheetView
 
+-- What the mouse is on, in whichever sheet: MenuSounds wants to know.
+local under: { view: any, element: Sheet.Element }? = nil
+
 type Row = { label: TextLabel, stroke: UIStroke, corner: UICorner?, image: ImageLabel? }
 
 export type SheetView = {
@@ -45,8 +48,9 @@ local function extras(row: Row, element: Sheet.Element)
 	if id and image == nil then
 		image = Instance.new("ImageLabel")
 		image.BackgroundTransparency = 1
-		image.Size = UDim2.fromScale(1, 1)
 		image.ScaleType = Enum.ScaleType.Fit
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
 		image.Parent = row.label
 		row.image = image
 	end
@@ -54,6 +58,10 @@ local function extras(row: Row, element: Sheet.Element)
 		image.Visible = id ~= nil
 		image.Image = id or ""
 		image.ImageTransparency = element.fade or 0
+		image.Rotation = if element.turned then -90 else 0
+		image.Size = if element.turned
+			then UDim2.fromOffset(element.h, element.w)
+			else UDim2.fromOffset(element.w, element.h)
 		image.ZIndex = row.label.ZIndex
 	end
 end
@@ -106,6 +114,19 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 	for i = #sheet + 1, #self.rows do
 		self.rows[i].label.Visible = false
 	end
+	if hover then
+		under = { view = self, element = sheet[hover] }
+	elseif under and under.view == self then
+		under = nil
+	end
+end
+
+function SheetView.hovered(): Sheet.Element?
+	if under == nil then
+		return nil
+	end
+	local gui: Instance = under.view.parent
+	return if gui:IsA("ScreenGui") and not gui.Enabled then nil else under.element
 end
 
 return SheetView

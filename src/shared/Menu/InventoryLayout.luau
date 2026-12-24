@@ -126,6 +126,12 @@ local function title(item: Item): string
 	return names[item.id] or "EVERYTHING YOU OWN"
 end
 
+local function searching(root: Item): boolean
+	return Inventory.walk(root, function(item)
+		return item.searching == true
+	end)
+end
+
 function InventoryLayout.note(item: Item): string
 	local def = Items.get(item.id)
 	if def == nil then
@@ -136,7 +142,11 @@ function InventoryLayout.note(item: Item): string
 	elseif def.gun then
 		local mag = item.parts and item.parts.magazine
 		local rounds = (if mag then #(mag.rounds or {}) else 0) + (if item.chamber then 1 else 0)
-		return if mag then tostring(rounds) else "NO MAG"
+		-- Only a worn gun says so.
+		local worn = if (item.durability or 100) < 90
+			then ` · {math.floor(item.durability :: number)}%`
+			else ""
+		return (if mag then tostring(rounds) else "NO MAG") .. worn
 	elseif def.stack > 1 then
 		return tostring(Inventory.count(item))
 	elseif def.armor and item.durability then
@@ -349,7 +359,16 @@ function InventoryLayout.solve(input: Input): Layout
 	y = start
 	box = layout.columns.other
 	for _, root in input.others do
-		text("other", box.x, y, box.w, 13, title(root), nil, true)
+		text(
+			"other",
+			box.x,
+			y,
+			box.w,
+			13,
+			title(root) .. (if searching(root) then "  ·  SEARCHING" else ""),
+			nil,
+			true
+		)
 		y += head
 		if root.id == "@person" then
 			local w = box.w / 4

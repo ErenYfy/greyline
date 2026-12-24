@@ -11,7 +11,7 @@ export type Name =
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
-	| "Stance" -- client: crouched
+	| "Stance" -- client: "stand", "crouch" or "prone", and leaning -1, 0 or 1
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
@@ -23,6 +23,7 @@ export type Name =
 	| "GrenadeThrow" -- client: direction, a short toss or not
 	| "GrenadeFly" -- server: number, item id, position, velocity
 	| "GrenadeBang" -- server: number, item id, position
+	| "DoorNo" -- server to owner: the model of a door that is locked
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
@@ -36,14 +37,23 @@ export type Name =
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
+	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
+	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
+	| "TraderNo" -- server to owner: why it didn't work
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
 	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
+	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
+	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
+	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "DoorUse" -- client: opens, closes or unlocks this door model
+	| "DoorNo" -- server to one player: this door is locked
+	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
@@ -63,6 +73,7 @@ local NAMES: { Name } = {
 	"GrenadeThrow",
 	"GrenadeFly",
 	"GrenadeBang",
+	"DoorNo",
 	"MeleeSwing",
 	"MeleeStrike",
 	"InventoryAsk",
@@ -76,15 +87,24 @@ local NAMES: { Name } = {
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
+	"TraderAsk",
+	"TraderState",
+	"TraderNo",
 	"ProgressState",
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
 	"ParcelState",
 	"InsuranceAsk",
+	"HideoutState",
+	"HideoutAsk",
 	"MarketAsk",
 	"MarketRows",
 	"MarketMine",
+	"Thunder",
+	"MineClick",
+	"DoorUse",
+	"DoorNo",
 }
 
 local folder: Folder

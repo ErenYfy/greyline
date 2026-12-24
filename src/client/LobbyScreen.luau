@@ -7,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local GunsmithScreen = require("./GunsmithScreen")
+local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
 local InsuranceScreen = require("./InsuranceScreen")
 local InventoryClient = require("./InventoryClient")
@@ -19,6 +20,7 @@ local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local TraderScreen = require("./TraderScreen")
 
 local LobbyScreen = {}
 
@@ -40,9 +42,11 @@ type Page = {
 -- A button with the action "back" is taken care of here.
 local PAGES: { [string]: Page } = {
 	guns = GunsmithScreen,
+	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
 	market = MarketScreen,
 	quests = QuestScreen,
+	traders = TraderScreen,
 } :: any
 local page: string? = nil
 
@@ -57,9 +61,10 @@ local function questsReady(): number
 end
 
 local function notes(): { [string]: string }
-	local done, waiting = questsReady(), InsuranceScreen.waiting()
+	local done, waiting, rooms = questsReady(), InsuranceScreen.waiting(), HideoutScreen.waiting()
 	return {
 		quests = if done > 0 then `{done} done` else nil,
+		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
 	} :: any
 end

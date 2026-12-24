@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
@@ -22,21 +24,25 @@ export type Data = {
 	version: number,
 	person: Items.Item?,
 	stash: Items.Item?,
-	money: number,
+	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
+	hideout: Hideout.State,
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
+
+local START_MARKS = 60000 -- for a first look at the traders
 
 local TEMPLATE: Data = {
 	version = 1,
 	person = nil,
 	stash = nil,
-	money = 0,
+	traders = {},
 	progress = Quests.new(),
 	parcels = {},
 	offers = {},
+	hideout = Hideout.new(),
 	lost = {},
 }
 
@@ -65,10 +71,27 @@ end
 local function prepare(player: Player, data: Data)
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
+	if data.person == nil then
+		local marks = Inventory.new("marks", Saves.newUid())
+		marks.count = START_MARKS
+		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
+	end
 	data.person, data.stash = person, stash
 	local loose = Inventory.repair(person)
 	for _, item in Inventory.repair(stash) do
 		table.insert(loose, item)
+	end
+	-- Everyone has a secure container. The first one is free.
+	local function secure(item: Items.Item): boolean
+		local def = Items.get(item.id)
+		return def ~= nil and table.find(def.slots, "secure" :: Items.Slot) ~= nil
+	end
+	if not Inventory.walk(person, secure) and not Inventory.walk(stash, secure) then
+		local box = Inventory.new("secure_box_s", Saves.newUid())
+		box.issued = true
+		if Inventory.put(person, box, { holder = person.uid, slot = "secure" }) then
+			table.insert(loose, box)
+		end
 	end
 	if Kit.needed(person, stash) then
 		for _, item in Kit.give(person, stash, Saves.newUid) do

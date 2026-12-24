@@ -6,8 +6,10 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Common = ServerScriptService.Common
 
 local Ai = require(Common.Ai)
+local Border = require(Common.Border)
 local Carry = require(Common.Carry)
 local Characters = require(Common.Characters)
+local Doors = require(Common.Doors)
 local Fitness = require(Common.Fitness)
 local Grenades = require(Common.Grenades)
 local GunServer = require(Common.GunServer)
@@ -40,6 +42,7 @@ if workspace:GetAttribute("TestRange") then
 	Range.build()
 else
 	Map.start()
+	Border.start()
 end
 GunServer.onHit(function(hit)
 	Range.hit(hit.result)
@@ -55,6 +58,7 @@ Characters.onSpawn(function(_, character)
 end)
 Loot.start()
 InventoryServer.start()
+Doors.start()
 Wear.start()
 Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on the body
 Saves.start()

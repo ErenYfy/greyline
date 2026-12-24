@@ -1,7 +1,7 @@
 --!strict
 -- What a player's load and skills do to them in a raid, and how skills are
 -- trained. Others read the results as attributes on the character: LoadSpeed,
--- LoadNoSprint, LoadShare, SkillLegs, SkillRecoil, SkillTreat, SkillHands.
+-- LoadNoSprint, LoadShare, SkillLegs, SkillRecoil, SkillTreat, SkillHands, SkillSearch.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,7 +23,7 @@ local KIND = 0.6 -- the server's own count tires this much slower than the playe
 local RUN_STUDS = 40 -- sprinted for one point of Endurance
 local HAUL_STUDS = 40 -- walked with a full load for one point of Strength
 local FAR = 40 -- studs in one tick: that was no walking
-local POINTS = { hit = 4, treated = 12, round = 0.5, upClose = 12 }
+local POINTS = { found = 1.5, hit = 4, treated = 12, round = 0.5, upClose = 12 }
 
 type Runner = {
 	character: Model,
@@ -42,6 +42,7 @@ local function show(player: Player, character: Model)
 		character:SetAttribute("SkillRecoil", Skills.effect(saved, "recoil"))
 		character:SetAttribute("SkillTreat", Skills.effect(saved, "medic"))
 		character:SetAttribute("SkillHands", Skills.effect(saved, "hands"))
+		character:SetAttribute("SkillSearch", Skills.effect(saved, "search"))
 	end
 end
 
@@ -129,6 +130,9 @@ function Fitness.start()
 	end)
 	InventoryServer.onRound(function(player)
 		Fitness.train(player, "hands", POINTS.round)
+	end)
+	InventoryServer.onFound(function(player)
+		Fitness.train(player, "search", POINTS.found)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		runners[player] = nil

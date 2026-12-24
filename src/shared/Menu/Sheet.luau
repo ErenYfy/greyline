@@ -20,9 +20,11 @@ export type Element = {
 	bold: boolean?,
 	round: number?, -- radius of the corners
 	turn: number?, -- degrees, around the middle
-	picture: string?, -- item id
+	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
+	turned: boolean?, -- the picture stands on its side
 	action: Action?, -- what a click does
 	cover: boolean?, -- nothing under it can be clicked
+	within: { top: number, bottom: number }?, -- clicks only count between these
 }
 
 export type Sheet = { Element }
@@ -97,7 +99,9 @@ end
 function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 	for i = #sheet, 1, -1 do
 		local e = sheet[i]
-		if (e.action or e.cover) and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
+		local seen = e.within == nil or (y >= e.within.top and y < e.within.bottom)
+		local on = seen and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h
+		if on and (e.action or e.cover) then
 			return e.action, if e.action then i else nil
 		end
 	end

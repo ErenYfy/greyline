@@ -41,6 +41,7 @@ local function trader(world: any, id: number, money: number): (any, any)
 	local player = world.join(id)
 	local saved = world.saved[`player_{id}`]
 	saved.progress.xp = Levels.start(10)
+	Money.take(saved.stash, Money.has(saved.stash))
 	pay(saved.stash, money)
 	return player, saved
 end

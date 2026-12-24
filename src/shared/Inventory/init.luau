@@ -394,7 +394,7 @@ end
 
 local function mergeable(a: Item, b: Item): boolean
 	local def = Items.get(a.id)
-	return def ~= nil and def.stack > 1 and a.id == b.id and a.uid ~= b.uid
+	return def ~= nil and def.stack > 1 and a.id == b.id and a.uid ~= b.uid and a.issued == b.issued
 end
 
 -- Tops up one stack from another, as far as it goes.
@@ -490,7 +490,7 @@ function Inventory.add(holder: Item, item: Item): Item?
 		for _, grid in holder.grids or {} do
 			for _, placed in grid do
 				local there = placed.item
-				local same = there.id == item.id and there.found == item.found
+				local same = there.id == item.id and there.found == item.found and there.issued == item.issued
 				local amount = math.min(Inventory.count(item), def.stack - Inventory.count(there))
 				if same and amount > 0 then
 					there.count = Inventory.count(there) + amount
@@ -589,6 +589,7 @@ function Inventory.unloadMagazine(
 	end
 	local stack = Inventory.new(id, newUid())
 	stack.count = amount
+	stack.issued = (mag :: Place).item.issued
 	return stack, nil
 end
 
@@ -666,6 +667,26 @@ function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
 end
 
 -- Things carried into a raid don't count as found there.
+-- One item of this kind, wherever it is.
+function Inventory.first(root: Item, id: string): Item?
+	local found: Item? = nil
+	Inventory.walk(root, function(item)
+		found = if item.id == id then item else nil
+		return found ~= nil
+	end)
+	return found
+end
+
+-- Uses it once; something used up is gone.
+function Inventory.useUp(root: Item, item: Item)
+	local left = (item.uses or 1) - 1
+	if left > 0 then
+		item.uses = left
+	else
+		Inventory.remove(root, item.uid)
+	end
+end
+
 function Inventory.unfind(root: Item)
 	Inventory.walk(root, function(item)
 		item.found = nil

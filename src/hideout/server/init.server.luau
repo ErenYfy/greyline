@@ -5,6 +5,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
 
+local HideoutDesk = require("@self/HideoutDesk")
 local InsuranceDesk = require("@self/InsuranceDesk")
 local InventoryServer = require(Common.InventoryServer)
 local Lobby = require("@self/Lobby")
@@ -13,16 +14,20 @@ local Post = require(Common.Post)
 local Progress = require(Common.Progress)
 local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
+local TraderServer = require(Common.TraderServer)
 
 Players.CharacterAutoLoads = false -- the lobby is a screen, nobody walks here
 Lobby.start()
 InventoryServer.start()
+TraderServer.start()
 Saves.onLoaded(function(player)
 	InventoryServer.lobby(player)
 end)
 Progress.start()
+QuestDesk.onTrust(TraderServer.trust)
 QuestDesk.start()
 Post.start()
+HideoutDesk.start()
 InsuranceDesk.start()
 MarketDesk.start()
 Saves.start()

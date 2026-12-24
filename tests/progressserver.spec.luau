@@ -183,6 +183,7 @@ return {
 			table.insert(trusted, `{trader} {amount}`)
 		end)
 		local saved = world.saved.player_1
+		local before = Quests.has(saved.stash, "marks")
 		world.ask(player, "ProgressAsk", "take", "ilse_bandages")
 		assert(world.last(player, "ProgressState")[1].quests.ilse_bandages)
 		world.ask(player, "ProgressAsk", "give", "ilse_bandages")
@@ -200,7 +201,9 @@ return {
 		world.ask(player, "ProgressAsk", "finish", "ilse_bandages")
 		world.ask(player, "ProgressAsk", "finish", "ilse_bandages")
 		assert(Quests.done(saved.progress, "ilse_bandages"))
-		assert(Quests.has(saved.stash, "marks") == 12000 and Quests.has(saved.stash, "medkit_car") == 1)
+		assert(
+			Quests.has(saved.stash, "marks") == before + 12000 and Quests.has(saved.stash, "medkit_car") == 1
+		)
 		assert(#trusted == 1 and trusted[1] == "ilse 40")
 		-- What the player sees is the stash as it is saved.
 		local shown = nil

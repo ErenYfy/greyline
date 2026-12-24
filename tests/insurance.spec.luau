@@ -20,13 +20,24 @@ local function newUid(): string
 	return `n{uids}`
 end
 
+-- As if they had paid for it: the free start gear can't be insured.
+local function bought(person: any)
+	Inventory.walk(person, function(item: any)
+		item.issued = nil
+		return false
+	end)
+end
+
 local function dressed(): (any, any)
 	local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
 	Kit.give(person, stash, newUid)
+	assert(#(Insurance.open(person, ME)) == 0, "free gear is insured")
+	bought(person)
 	return person, stash
 end
 
 local function insureAll(person: any, owner: number)
+	bought(person)
 	for _, item in Insurance.open(person, owner) do
 		item.insured = owner
 	end
@@ -211,6 +222,8 @@ return {
 		local player = world.join(1)
 		world.pass(0.5)
 		local saved = world.saved.player_1
+		bought(saved.person)
+		Money.take(saved.stash, Money.has(saved.stash))
 		pay(saved.stash, 1000)
 		local _, all = Insurance.open(saved.person, 1)
 		world.ask(player, "InsuranceAsk", "insure")

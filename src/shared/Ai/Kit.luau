@@ -25,6 +25,7 @@ local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 	{ slot = "face", low = 0.3, high = 0.5 },
 }
 local BELONGINGS = 3
+local WORST_GUN = 55 -- condition
 
 -- Something around this price. Cheaper is common, dearer is rare.
 local function byPrice(choices: { Items.Def }, price: number, random: () -> number): Items.Def?
@@ -85,6 +86,7 @@ function Kit.make(
 		gun.parts = { magazine = first }
 	end
 	Gunsmith.factory(gun, newUid)
+	gun.durability = WORST_GUN + math.floor((100 - WORST_GUN) * random())
 	parts.primary = gun
 
 	for _, worn in WORN do

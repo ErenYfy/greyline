@@ -10,8 +10,9 @@ export type Rig = {
 
 export type FireMode = "safe" | "semi" | "auto"
 
--- Whether a round is still in the chamber when the reload starts.
-export type ReloadKind = "loaded" | "empty"
+-- Whether a round is still in the chamber when the reload starts. "jam" isn't a
+-- reload: it racks the stuck round out.
+export type ReloadKind = "loaded" | "empty" | "jam"
 
 export type Recoil = {
 	climb: number, -- camera, degrees up per shot
@@ -40,6 +41,8 @@ export type Gun = {
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds
 	sounds: string, -- key in Guns/Sounds
+	heatUp: number?, -- share of red hot per shot
+	reliability: number?, -- 1 is normal, 2 jams half as often
 	loud: number?, -- 1 is a bare muzzle; a suppressor makes it less
 }
 

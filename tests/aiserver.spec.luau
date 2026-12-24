@@ -277,17 +277,23 @@ return {
 		assert((model.PrimaryPart.Position - at).Magnitude < 0.01, "a dead man walks")
 		-- The player can search it from next to it, and take the gun.
 		instances.move(player.Character, CFrame.new(at + Vector3.new(3, 0, 0)))
-		world.ask(
-			player,
-			"InventoryAsk",
-			"look",
-			model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
-		)
-		local seen = world.last(player, "InventoryRoot")
-		assert(
-			seen[1] == model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
-				and seen[2].parts.primary.id == "ar556_sentry"
-		)
+		world.load("Characters").moved(player, at + Vector3.new(3, 0, 0))
+		player.Character:SetAttribute("SkillSearch", 0.02)
+		local uid = model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
+		world.ask(player, "InventoryAsk", "look", uid)
+		-- A friend of the dead one may come and shoot, so look only as long as it takes.
+		local gun: any = nil
+		for _ = 1, 20 do
+			world.pass(0.05)
+			for _, message in world.sent do
+				local seen = message.name == "InventoryRoot" and message.args[1] == uid and message.args[2]
+				gun = gun or (seen and seen.parts.primary)
+			end
+			if gun then
+				break
+			end
+		end
+		assert(gun and gun.id == "ar556_sentry")
 	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {
@@ -375,10 +381,27 @@ return {
 		local root = character:FindFirstChild("LowerTorso"):FindFirstChild("Root")
 		local knee = character:FindFirstChild("LeftLowerLeg"):FindFirstChild("LeftKnee")
 		local up, straight = root.C0, knee.C0
-		world.ask(player, "Stance", true)
+		world.ask(player, "Stance", "crouch", 0)
 		assert(up.Y - root.C0.Y > 1 and knee.C0 ~= straight)
-		world.ask(player, "Stance", false)
+		world.ask(player, "Stance", "stand", 0)
 		assert(root.C0 == up and knee.C0 == straight)
+	end,
+	["lying down and leaning are seen by others, nonsense isn't"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		local character = player.Character
+		local root = character:FindFirstChild("LowerTorso"):FindFirstChild("Root")
+		local up = root.C0
+		world.ask(player, "Stance", "stand", 1)
+		assert(character:GetAttribute("Lean") == 1 and not character:GetAttribute("Crouched"))
+		world.ask(player, "Stance", "prone", 1)
+		assert(character:GetAttribute("Prone") and character:GetAttribute("Crouched"))
+		assert(character:GetAttribute("Lean") == 0 and root.C0.LookVector.Y < -0.99, "not lying down")
+		for _, bad in { { "fly", 0 }, { "stand", 5 }, { "stand", 0 / 0 }, { true }, {} } :: { any } do
+			world.ask(player, "Stance", bad[1], bad[2])
+			assert(character:GetAttribute("Prone"))
+		end
+		world.ask(player, "Stance", "stand", 0)
+		assert(root.C0 == up and not character:GetAttribute("Prone"))
 	end,
 	["looking up is checked before others see it"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
