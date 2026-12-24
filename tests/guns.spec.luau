@@ -1,6 +1,7 @@
 --!strict
 local harness = require("./harness")
 local GunState = harness.shared("Guns/GunState")
+local Wear = harness.shared("Guns/Wear")
 local Guns = harness.shared("Guns")
 local Projectile = harness.shared("Guns/Projectile")
 local Recoil = harness.shared("View/Recoil")
@@ -107,6 +108,62 @@ return {
 		end
 		assert(fired == start, "every round can be used")
 		assert(not GunState.canReload(state))
+	end,
+	["a new gun doesn't jam unless it's red hot, a worn one does"] = function()
+		assert(Wear.chance(100, 0) == 0 and Wear.chance(100, 0.6) == 0 and Wear.chance(100, 1) > 0.01)
+		local before = 0
+		for condition = 90, 0, -10 do
+			local chance = Wear.chance(condition, 0)
+			assert(chance > before and chance < 0.1, `{condition}: {chance}`)
+			before = chance
+		end
+		assert(Wear.chance(50, 0, 2) == Wear.chance(50, 0) / 2)
+	end,
+	["it takes about four magazines without a break to get red hot"] = function()
+		local wear = Wear.new()
+		for i = 1, 30 do
+			Wear.fired(wear, gun, i * 0.075)
+		end
+		harness.near(Wear.heat(wear, 2.25), 0.27, 0.03)
+		harness.near(Wear.heat(wear, 60), 0.06, 0.02)
+		assert(Wear.spread(wear, 60) < 1.01)
+		for i = 31, 140 do
+			Wear.fired(wear, gun, i * 0.075)
+		end
+		assert(Wear.heat(wear, 10.5) > 0.95 and Wear.spread(wear, 10.5) > 1.5)
+		assert(wear.condition < 97 and wear.condition > 90, `{wear.condition}`)
+	end,
+	["a jam stops the gun until it's racked, and only the stuck round is gone"] = function()
+		local state = auto()
+		Wear.roll(state.wear, 0)
+		assert(GunState.fire(gun, state, 1) and state.wear.jammed)
+		Wear.roll(state.wear, 0.999999)
+		assert(GunState.blocked(gun, state, 5) == "jam" and not GunState.fire(gun, state, 5))
+		local mag, spares = state.mag, #state.spares
+		local reload = GunState.startReload(gun, state, 5)
+		assert(reload.kind == "jam" and GunState.finishReload(state, reload.endsAt) == "jam")
+		assert(state.mag == mag - 1 and state.chambered and #state.spares == spares)
+		assert(GunState.fire(gun, state, 9))
+	end,
+	["the last round can't get stuck"] = function()
+		local state = auto()
+		state.mag = 0
+		Wear.roll(state.wear, 0)
+		assert(GunState.fire(gun, state, 1) and not state.wear.jammed)
+	end,
+	["both sides jam on the same shot"] = function()
+		local server, client = GunState.new(gun, 0), nil
+		server.mode = table.find(gun.modes, "auto")
+		server.mag, server.wear.condition = 10000, 40
+		Wear.roll(server.wear, 0.9)
+		client = GunState.copy(server)
+		local now = 0
+		repeat
+			now += 0.08
+			GunState.fire(gun, server, now)
+			GunState.fire(gun, client, now + 500 + (now * 1000 % 7) / 1000, 0.12)
+			assert(server.wear.jammed == client.wear.jammed, `{now}`)
+		until server.wear.jammed
 	end,
 	["a full gun doesn't reload"] = function()
 		local state = GunState.new(gun, 3)
