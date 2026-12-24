@@ -61,4 +61,21 @@ return {
 		world.pass(5)
 		assert(player.Character and inventory.person(player), "never got in")
 	end,
+	["the mannequin in the lobby comes later when Roblox makes no body"] = function()
+		local world = Server.new()
+		world.boot({}, "hideout")
+		world.noBodies = true
+		world.join(1, HERE)
+		world.pass(2)
+		assert(world.lastBody == nil)
+		world.noBodies = false
+		world.pass(5)
+		local model = world.lastBody
+		assert(model and model.Parent.Name == "Mannequins", "nobody there")
+		assert(model.Name == "1" and model:GetAttribute("Worn"), "not dressed")
+		assert(kinds(model).Motor6D == kinds(instances.character(nil, HERE)).Motor6D)
+		for _, thing in model:GetDescendants() do
+			assert(not thing:IsA("BasePart") or thing.Anchored, thing.Name)
+		end
+	end,
 }
