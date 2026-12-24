@@ -12,10 +12,7 @@ local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 
 local HideoutRange = {}
 
-local HOLES = 80 -- the oldest goes first
-
 local index = 0 -- which gun is in the hands, 0 for none
-local holes: { Part } = {}
 
 local owned: { Items.Item }? = nil -- until something changes
 
@@ -75,38 +72,8 @@ function HideoutRange.frame(dt: number)
 	end
 end
 
-local function hole(at: Vector3, normal: Vector3)
-	if index == 0 then
-		return
-	end
-	local part = Instance.new("Part")
-	part.Name = "Hole"
-	part.Shape = Enum.PartType.Cylinder
-	part.Anchored = true
-	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
-	part.Material = Enum.Material.SmoothPlastic
-	part.Color = Color3.fromRGB(18, 17, 16)
-	part.Size = Vector3.new(0.02, 0.09, 0.09)
-	part.CFrame = CFrame.lookAt(at, at + normal) * CFrame.Angles(0, math.rad(90), 0)
-	part.Parent = workspace
-	table.insert(holes, part)
-	if #holes > HOLES then
-		holes[1]:Destroy()
-		table.remove(holes, 1)
-	end
-end
-
--- Clean paper for the next time.
-function HideoutRange.clear()
-	for _, part in holes do
-		part:Destroy()
-	end
-	table.clear(holes)
-end
-
 function HideoutRange.start()
 	Effects.start()
-	Effects.onImpact(hole)
 	GunController.keys()
 	InventoryClient.onChanged(function()
 		owned = nil

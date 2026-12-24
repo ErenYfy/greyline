@@ -229,7 +229,6 @@ function HideoutPlace.hide()
 	end
 	before = nil
 	HideoutRange.putDown()
-	HideoutRange.clear()
 	for name, value in old do
 		(Lighting :: any)[name] = value
 	end

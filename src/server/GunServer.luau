@@ -14,6 +14,7 @@ local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -53,12 +54,14 @@ local GunServer = {}
 
 local DRAW_TIME = 0.25 -- seconds before a gun that was just taken up can fire
 local MUZZLE_REACH = 6 -- studs from the head, more than any gun plus a laggy step
+local BESIDE = 3 -- studs the muzzle may be off the line from the head; further, it shoots from the head
 local holders: { [Player]: Holder } = {}
 local flights: { Flight } = {}
 local listeners: { (hit: Hit) -> () } = {}
 local users: { (player: Player, dropped: Items.Item?) -> () } = {}
 local shotListeners: { (by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number) -> () } =
 	{}
+local askListeners: { (player: Player, direction: Vector3) -> () } = {}
 local lowered: { [Player]: boolean } = {}
 -- How hot and worn each gun was when it was last held.
 local wears: { [Items.Item]: Wear.Wear } = setmetatable({}, { __mode = "k" }) :: any
@@ -258,6 +261,7 @@ local function launch(
 	local aim = spread(direction, gun.spread * wide)
 	local share = if ammo.ammo then ammo.ammo.speed else 1
 	local speed = gun.muzzleSpeed * share
+	local drag = Ballistics.drag(gun, speed)
 	local loud = Ballistics.loud(gun, share)
 	for _ = 1, pellets do
 		table.insert(flights, {
@@ -265,13 +269,20 @@ local function launch(
 			shooter = shooter,
 			gun = gun,
 			ammo = ammo,
-			bullet = Projectile.new(origin, if pellets == 1 then aim else spread(direction, scatters), speed),
+			bullet = Projectile.new(
+				origin,
+				if pellets == 1 then aim else spread(direction, scatters),
+				speed,
+				drag
+			),
 			params = params,
 		})
 	end
 	for _, other in Players:GetPlayers() do
-		if shooter == nil or other ~= shooter :: Player then
-			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed)
+		local ear = if other ~= shooter then Near.position(other) else nil
+		local from = ear and Near.shot(gun, loud, origin, aim, ear)
+		if from then
+			Net.event("GunFire"):FireClient(other, by, gun.id, from, aim, loud, speed, ammo.id, gun.device)
 		end
 	end
 	for _, listener in shotListeners do
@@ -293,6 +304,11 @@ function GunServer.onShot(listener: (
 	loud: number
 ) -> ())
 	table.insert(shotListeners, listener)
+end
+
+-- Called with every shot a player fires, as their client aimed it.
+function GunServer.onAsk(listener: (player: Player, direction: Vector3) -> ())
+	table.insert(askListeners, listener)
 end
 
 local function onFire(player: Player, origin: unknown, direction: unknown)
@@ -329,15 +345,16 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 	if workspace:Raycast(from.Position, start - from.Position, params) then
 		return -- the muzzle is on the other side of a wall
 	end
-	launch(
-		character,
-		player,
-		holder.gun,
-		ammo,
-		start,
-		direction :: Vector3,
-		Wear.spread(holder.state.wear, now)
-	)
+	local aim = direction :: Vector3
+	-- Nobody shoots round a corner they stand behind.
+	local out = start - from.Position
+	if (out - aim * out:Dot(aim)).Magnitude > BESIDE then
+		start = from.Position
+	end
+	for _, listener in askListeners do
+		task.spawn(listener, player, aim)
+	end
+	launch(character, player, holder.gun, ammo, start, aim, Wear.spread(holder.state.wear, now))
 end
 
 -- `jammed` is what the player saw: racking a gun and reloading it aren't the

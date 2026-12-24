@@ -99,7 +99,6 @@ local function start(): any
 				return false
 			end,
 			putDown = function() end,
-			clear = function() end,
 		},
 		["./Mover"] = {},
 		["./Sfx"] = {

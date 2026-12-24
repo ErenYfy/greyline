@@ -280,8 +280,8 @@ local function injure(
 	end
 end
 
--- Lets everyone close by hear what a blow landed on.
-local function heard(position: Vector3, zone: Zone, armored: boolean, blade: boolean)
+-- Lets everyone close by hear and see what a blow landed on.
+local function heard(position: Vector3, way: Vector3?, zone: Zone, armored: boolean, blade: boolean)
 	local what = if armored and zone == "head"
 		then "helmet"
 		elseif armored then "plate"
@@ -290,7 +290,7 @@ local function heard(position: Vector3, zone: Zone, armored: boolean, blade: boo
 	for _, player in Players:GetPlayers() do
 		local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
 		if head and (head.Position - position).Magnitude < HEARD then
-			Net.event("HitHeard"):FireClient(player, what, position)
+			Net.event("HitHeard"):FireClient(player, what, position, way)
 		end
 	end
 end
@@ -301,7 +301,8 @@ local function strike(
 	area: Items.Area?,
 	shot: Shot,
 	struck: BasePart?,
-	direction: Vector3?
+	direction: Vector3?,
+	at: Vector3? -- where on it
 )
 	patient.by, patient.weapon = shot.by, shot.weapon
 	local round = {
@@ -318,7 +319,7 @@ local function strike(
 		end
 	end
 	if struck and patient.blow == nil then
-		heard(struck.Position, zone, #result.struck > 0, shot.cause == "melee")
+		heard(at or struck.Position, direction, zone, #result.struck > 0, shot.cause == "melee")
 	end
 	result.wound.light *= shot.bleed or 1
 	result.wound.heavy *= shot.bleed or 1
@@ -384,7 +385,7 @@ function Health.hit(instance: Instance, position: Vector3, direction: Vector3, s
 		return false
 	end
 	local area = Zones.area(zone, part.CFrame:PointToObjectSpace(position), part.Size)
-	strike(patient, zone, area, shot, part, direction)
+	strike(patient, zone, area, shot, part, direction, position)
 	return true
 end
 

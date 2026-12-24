@@ -211,7 +211,7 @@ return {
 		assert(GunState.startReload(gun, state, 0) == nil)
 	end,
 	["bullets drop like real ones"] = function()
-		local bullet = Projectile.new(Vector3.zero, Vector3.new(0, 0, -1), gun.muzzleSpeed)
+		local bullet = Projectile.new(Vector3.zero, Vector3.new(0, 0, -1), gun.muzzleSpeed, gun.drag)
 		while bullet.position.Z > -300 * 3.57 do
 			Projectile.step(bullet, Projectile.STEP)
 		end
@@ -219,9 +219,27 @@ return {
 		local drop = -bullet.position.Y / 3.57
 		assert(drop > 0.5 and drop < 1, `{drop} m`)
 	end,
+	["small rounds lose their force soonest, and slow ones meet less air"] = function()
+		local pdw, sniper = Guns.get("pdw57_gale"), Guns.get("b338_ridge")
+		assert(Ballistics.speedAt(pdw, 1, 200) < Ballistics.speedAt(gun, 1, 200))
+		assert(Ballistics.speedAt(gun, 1, 200) < Ballistics.speedAt(sniper, 1, 200))
+		assert(Ballistics.drag(gun, 300 * 3.57) < Ballistics.drag(gun, 400 * 3.57))
+	end,
+	["one hit from a big sniper round is enough on a chest without armor"] = function()
+		local chest = harness.shared("Health/Body").MAX.thorax
+		for _, id in { "ammo_300wm_fmj", "ammo_300wm_ap", "ammo_338_fmj", "ammo_338_ap" } do
+			local ammo = Items.get(id).ammo
+			for _, any in Guns.list do
+				if any.caliber == ammo.caliber then
+					local left = Ballistics.damage(ammo.damage, Ballistics.speedAt(any, ammo.speed, 100))
+					assert(left >= chest, `{id} from {any.id}: {left}`)
+				end
+			end
+		end
+	end,
 	["a bullet flies the same whatever the server's frame rate"] = function()
-		local a = Projectile.new(Vector3.zero, Vector3.new(0, 0, -1), 3000)
-		local b = Projectile.new(Vector3.zero, Vector3.new(0, 0, -1), 3000)
+		local a = Projectile.new(Vector3.zero, Vector3.new(0, 0, -1), 3000, gun.drag)
+		local b = Projectile.new(Vector3.zero, Vector3.new(0, 0, -1), 3000, gun.drag)
 		for _ = 1, 60 do
 			Projectile.step(a, 1 / 60)
 		end

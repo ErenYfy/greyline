@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the docks, the town bridge, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the factory, the docks, the town bridge, the east bridge, the sawmill, the radio hill and the south checkpoint are built, and so is what lies between them: roads, woods and fields, the border fence with its signs, and the canal weir (`Map.between`).
 
 ## How it works
 
@@ -24,10 +24,11 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
+| `Fire` | `Size` | a fire that burns and lights its surroundings; `Sketch:fire(x, y, z)` also puts the drum there |
 
 ## Areas that are laid out but not built
 
-- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.roads` (road markings and the railway track over the whole map) is built too; `Map.between` also holds `Woods`, not built yet.
+- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.between` holds what lies between the areas and is built too: `Roads` (markings and railway track), `Woods` (forest, hedges, field walls) and `Border` (the fence and signs at the edge, the canal weir).
 - `Shell.luau` writes a building with several floors: outer and inner walls with doors and windows, stairs, and holes in the floor. `Shell.yard` does the open ground.
 - `Wanted.luau` lists models that a layout uses but nobody has made yet, with their size in studs. When you make one, add it to the props and take it off this list.
 - `tests/layout.spec.luau` walks every planned area on foot, floor by floor: loot, quests and patrols are reachable, locked rooms stay shut without the key, yards have cover, nothing stands in a wall.

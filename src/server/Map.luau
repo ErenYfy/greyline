@@ -72,7 +72,9 @@ function Map.start()
 	for _, area in Layout.areas do
 		Builder.build(area.zone, area.build(), true).Parent = folder
 	end
-	Builder.build("Roads", Layout.roads.build(), true).Parent = folder
+	for _, area in Layout.between do
+		Builder.build(area.zone, area.build(), true).Parent = folder
+	end
 	Builder.build("Edges", Layout.edges(), true).Parent = folder
 	folder.Parent = workspace
 	Builder.report("Map")

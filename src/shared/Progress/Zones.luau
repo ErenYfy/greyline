@@ -15,7 +15,7 @@ local list: { Zone } = {
 	{ id = "yard", area = "Rail yard", name = "in the rail yard", built = true },
 	{ id = "sawmill", area = "Sawmill", name = "at the sawmill", built = true },
 	{ id = "radio", area = "Radio hill", name = "on Radio Hill", built = true },
-	{ id = "factory", area = "Factory", name = "in the factory", built = false },
+	{ id = "factory", area = "Factory", name = "in the factory", built = true },
 	{ id = "docks", area = "Docks", name = "at the docks", built = true },
 }
 

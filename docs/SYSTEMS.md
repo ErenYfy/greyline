@@ -36,8 +36,10 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Traders | `shared/Traders`, `shared/Items/Goods`, `server/TraderServer`, `client/TraderScreen` | `TraderServer.trust` (quests), `Traders.value` (what an item is worth); money is the items `marks` and `crowns` in the stash (`Deals.has`) | `Saves.data`, `InventoryServer.touched`, `LootRoll.sort`, item prices |
 | Hideout | `shared/Hideout`, `shared/Items/Cases`, `hideout/server/HideoutDesk`, `client/HideoutScreen`, `client/HideoutPlace` | `Hideout.level(state, room)` on `Saves.Data.hideout`; rooms, costs and recipes are data in `Hideout/Rooms`; the place itself is data in `Hideout/Place` | `Deals.pay` and `.receive`, `Inventory/Roots` (stash sizes), `InventoryServer.lobby` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
-| Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `CrouchDepth`, `Prone`, `Lean`, `Aside`, `Pitch`, `Low`, `Lamps` ("light", "laser" or "both"), `Reloading`, `HandsBusy` |
+| Soldiers from outside | `server/Carry` (rough poses, for hits), `client/Carry` (the same poses, smooth), `shared/View/Posture` (what the pose is), `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `CrouchDepth`, `Prone`, `Lean`, `Aside`, `Pitch`, `Low`, `Lamps` ("light", "laser" or "both"), `Reloading`, `HandsBusy` |
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
+| Sounds of places | `shared/AreaSounds`, `shared/Machines`, `client/Ambience`, `client/Hums` | Give a pad in `Map/Plan` a `sound` and that area has its background. Tag a part or model `Hum` with the attribute `Sound` ("generator", "water", "server", "vent", "heater", "lamp", "workbench") and it runs until `On` is false | `Sfx`, `Ears`, files in `ambience/` and `hideout/` |
+| Effects | `shared/Effects`, `client/Effects`, `tools/effects` | On a client: `Pool.play(name, at, scale, tint)` for any burst from `Effects/Recipes`, `Marks.add` for a flat mark on a surface, `Effects.impact`. `gun.device` says what is on the muzzle | `GunFire` with the round and the device, `HitHeard` with the way of the blow, map parts tagged `MapLamp` and `Fire` |
 | Things to say | `shared/Callouts`, `server/Callouts`, `client/Callouts`, `Menu/CalloutLayout` | the list on K; those in earshot read it. There are no voices in the game, not even cries (decided 24 Dec) | `Ai.hear`, `Health.alive` |
 | Settings and keys | `shared/Settings`, `shared/Keys`, `client/Settings`, `client/SettingsScreen`, `client/Input`, `server/Preferences`, `Menu/SettingsLayout` | `Settings.look(zoom, aim)` (whoever zooms the view), `Input.grab` (every key goes to you first). A new key: the action in `client/Input`, plus a line in `Keys.ACTIONS` with its usual key and name. Write keys on screen as `[F]`; sheets and `Interact` show the player's own | `Saves.Data.settings` |
 | Compass and introduction | `Raid/Compass`, `client/Compass`, `shared/Intro`, `client/IntroScreen` | `Intro.HINTS`: one hint at a time in the first raids, a new system adds a line at the end | `RaidState`, Settings |
@@ -45,6 +47,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`; colours in `Menu/Style`, ready-made pieces in `Menu/Widgets` (use them for every screen); `InventoryScreen.pages` (opens another lobby page); `client/Mirror` shows your soldier, in the lobby from `ReplicatedStorage.Mannequins.<user id>` | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
 | Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `hideout/server/Mannequins` (you, dressed, for the stash screen), `client/Wear`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
+| Anti-cheat | `server/Guard`, `server/Aim`, `server/Walls`, `server/Near`, `shared/Suspicion`, `shared/SpeedGuard`, `shared/Sight`, `client/LootNear` | `Guard.note(player, kind, detail, share)` for anything odd; `Near.players(at, radius)` for who may hear about something; `Sight.reaches(from, at)` | `Saves.Data.watch`, `GunServer.onAsk` |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
 ## From the lobby into a raid and back
@@ -94,6 +97,8 @@ Guns without a magazine (shotguns, the revolver, the coach gun, the clip-loaded 
 
 `Items/Ammo` has every round. Its price follows from what it does. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
 
+How fast a bullet slows down belongs to its caliber (`Make.rounds`, `gun.drag`): small light ones lose their force soonest, and below the speed of sound there is much less to lose. A round's damage and penetration both follow its speed.
+
 ## How traders pick their stock
 
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
@@ -123,6 +128,14 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 ## Sound files
 
 Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
+
+## Effects
+
+An effect is a recipe: plain data in `Effects/Recipes`, made of a few lines of particles and maybe a light. To add one, write the recipe and call `Pool.play` with its name. How a muzzle looks follows from the powder, the barrel and the part on its end (`Effects/Muzzle`), and how a hit looks follows from the material and the energy left (`Effects/Impacts`), so a new gun or surface needs nothing. A new Roblox material needs one line in `Impacts`.
+
+Everything is drawn by each player's own device and used again: spots, marks, cases and streaks are never made per shot. How much is drawn follows `Speed` like everything else. Smoke that people hide in, flashes and fire have `vital = true` and are never thinned out, so a slow device gives no better view.
+
+`python tools/effects/pictures.py <folder>` draws every picture. After uploading, their ids go in `Effects/Ids.luau` under the names of the files. Until then particles use Roblox's own smoke and fire, and there are no marks. `tools/effects/preview.py` draws the recipes on the real map without Studio.
 
 ## Getting models ready for upload
 
@@ -155,6 +168,19 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 `python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and medical item in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose` or `ActPose`.
 
 No hand is placed by eye. `Guns/Grips` has the underside, the magazine and the bolt or charging handle of every gun, measured on its model, and the poses put the hands there. After a new gun or a changed model run `python tools/holds/grips.py <claude-items>` (after `tools/gun_points.luau`). `tests/holds.spec.luau` fails when a gun isn't measured or a hand is off it in any pose.
+
+## Cheats
+
+The server decides everything. What can't be is refused or undone on the spot, and told to `Guard`, which adds it to a score that halves every ten minutes. Score, counts and the last 20 notes stay in the save (`Data.watch`), and passing 10, 30 and 100 puts a line starting with `[Guard]` in the server log.
+
+- **Put back:** too fast, in the air, through walls (`Characters`). After a pause in the connection people may catch up on 3 seconds of walking, and the way is looked at with pathfinding.
+- **Refused:** things further than 9 studs away or behind a wall; shots faster than the gun, without rounds, or with the muzzle behind a wall. A muzzle far beside the line of fire shoots from the head.
+- **Only written down:** hits on someone they weren't looking at, bursts without recoil, nearly only heads from afar, values our client never sends.
+- **Kicked:** a message only the server sends, or thousands of messages at once. Nothing else, because a bad connection can look like anything above. Nobody is banned.
+
+A new message goes in `NAMES` in `Net`, and in `FROM_CLIENT` if clients send it; without that the sender gets kicked. Don't use `FireAllClients` for something that happens in one place: a cheat shows everything a client is told. `Near` says who is close.
+
+What stays possible: Roblox sends every body within streaming distance, so a cheat can show people through walls, and careful help with aiming looks like a good player.
 
 ## Gun moves
 

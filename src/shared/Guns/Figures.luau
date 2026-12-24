@@ -93,7 +93,7 @@ local figures: { [string]: Figures } = {
 		weight = 2.5,
 		moa = 4,
 		rounds = 30,
-		price = 17500,
+		price = 20500,
 		sounds = "thistle",
 	},
 	t9_hornet = {
@@ -107,7 +107,7 @@ local figures: { [string]: Figures } = {
 		weight = 2.54,
 		moa = 3,
 		rounds = 30,
-		price = 19000,
+		price = 16500,
 		sounds = "hornet",
 	},
 	k45_bramble = {
@@ -121,7 +121,7 @@ local figures: { [string]: Figures } = {
 		weight = 2.1,
 		moa = 3.5,
 		rounds = 25,
-		price = 18000,
+		price = 14500,
 		sounds = "bramble",
 	},
 	p9_warden = {
@@ -163,7 +163,7 @@ local figures: { [string]: Figures } = {
 		weight = 0.62,
 		moa = 6,
 		rounds = 20,
-		price = 15500,
+		price = 18500,
 		sounds = "warden",
 	},
 	k45p_thorn = {
@@ -303,7 +303,7 @@ local figures: { [string]: Figures } = {
 		weight = 1.99,
 		moa = 4.5,
 		rounds = 7,
-		price = 18500,
+		price = 13500,
 		sounds = "monarch",
 	},
 	r357_lantern = {
@@ -401,7 +401,7 @@ local figures: { [string]: Figures } = {
 		weight = 6.5,
 		moa = 0.7,
 		rounds = 5,
-		price = 86000,
+		price = 72000,
 		sounds = "magnum",
 	},
 	hn300_sable = {
@@ -415,7 +415,7 @@ local figures: { [string]: Figures } = {
 		weight = 5.5,
 		moa = 0.7,
 		rounds = 5,
-		price = 82000,
+		price = 72000,
 		sounds = "magnum",
 	},
 	hn308_vantage = {
@@ -429,7 +429,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.0,
 		moa = 0.8,
 		rounds = 5,
-		price = 31000,
+		price = 19000,
 		sounds = "bolt308",
 	},
 	ov762_verdict = {
@@ -443,7 +443,7 @@ local figures: { [string]: Figures } = {
 		weight = 6.1,
 		moa = 0.7,
 		rounds = 10,
-		price = 64000,
+		price = 28000,
 		sounds = "bolt308",
 	},
 	ov50_menhir = {
@@ -457,7 +457,7 @@ local figures: { [string]: Figures } = {
 		weight = 13.8,
 		moa = 0.8,
 		rounds = 7,
-		price = 185000,
+		price = 115000,
 		sounds = "fifty",
 	},
 	vd98_boreal = {
@@ -471,7 +471,7 @@ local figures: { [string]: Figures } = {
 		weight = 5.8,
 		moa = 0.9,
 		rounds = 10,
-		price = 58000,
+		price = 24000,
 		sounds = "boreal",
 	},
 	vm91_ploughman = {
@@ -555,7 +555,7 @@ local figures: { [string]: Figures } = {
 		weight = 5.6,
 		moa = 0.9,
 		rounds = 10,
-		price = 69000,
+		price = 46000,
 		sounds = "dmr762",
 	},
 	dw308_talon = {
@@ -667,7 +667,7 @@ local figures: { [string]: Figures } = {
 		weight = 2.6,
 		moa = 2,
 		rounds = 10,
-		price = 37000,
+		price = 31000,
 		sounds = "hush",
 		loud = 0.35,
 	},
@@ -711,7 +711,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.61,
 		moa = 2.5,
 		rounds = 25,
-		price = 25000,
+		price = 43000,
 		sounds = "bullpup556",
 	},
 	cm85_rampart = {
@@ -739,7 +739,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.04,
 		moa = 2,
 		rounds = 30,
-		price = 41000,
+		price = 34500,
 		sounds = "rifle556",
 	},
 	dw36_granit = {
