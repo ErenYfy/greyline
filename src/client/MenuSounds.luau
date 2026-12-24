@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
+local Pointer = require("./Pointer")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -65,7 +66,7 @@ local function sheets()
 		on = SheetView.hovered()
 		local action = on and on.action
 		local name = if on and action then `{action.name} {on.text or ""} {on.x} {on.y}` else ""
-		local at = UserInputService:GetMouseLocation()
+		local at = Pointer.at()
 		-- Not when the page moved under a mouse that rests, or the mouse turns a gun.
 		if
 			name ~= onName
@@ -77,9 +78,9 @@ local function sheets()
 		end
 		onName, mouse = name, at
 	end)
-	UserInputService.InputBegan:Connect(function(input)
+	Pointer.onPressed(function(more, how)
 		local action = on and on.action
-		if input.UserInputType == Enum.UserInputType.MouseButton1 and action then
+		if action and not more and how ~= "hold" then
 			MenuSounds.play(WorldSounds.click(action.name))
 		end
 	end)
