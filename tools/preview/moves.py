@@ -1,10 +1,10 @@
 """Films a gun's moves with the real model, without Studio.
 
-    python tools/preview/moves.py <claude-items> <out folder> <gun id>:<act,act,...> ...
+    python tools/preview/moves.py <claude-items> <out folder> <gun or item id>:<act,act,...> ...
         [--fps 30] [--size 960x540] [--every n]
         [--sounds <guns/parts>]
 
-Runs moves.luau for the frames (lune must be on the PATH) and draws them with
+Runs moves.luau for the frames, or uses.luau for anything but a gun (lune must be on the PATH) and draws them with
 three.js in Chromium (set THREE to a folder with three installed). Writes
 <gun id>.mp4, with the sounds when their folder is given, or with --every a sheet <gun id>.jpg with every n-th frame.
 Needs the bpy package, playwright for node, and ffmpeg.
@@ -71,15 +71,19 @@ def film(job):
     folder, out, id, acts, fps, size, every, sounds = job
     here = f"{out}/{id}"
     os.makedirs(here, exist_ok=True)
-    script = os.path.join(HERE, "moves.luau")
-    frames = f"{here}/frames.json"
-    subprocess.run(["lune", "run", script, id, frames, acts, str(fps)], check=True)
-    data = json.load(open(frames))
     name = f"{id}_v2" if os.path.isdir(f"{folder}/{id}_v2") else id
+    frames = f"{here}/frames.json"
+    if "meshes" in json.load(open(f"{folder}/{name}/rig.json")) or id.startswith("melee_"):
+        # Not a gun: something for the bare hands.
+        command = [os.path.join(HERE, "uses.luau"), id, f"{folder}/{name}/rig.json"]
+    else:
+        command = [os.path.join(HERE, "moves.luau"), id]
+    subprocess.run(["lune", "run", *command, frames, acts, str(fps)], check=True)
+    data = json.load(open(frames))
     if not os.path.exists(f"{here}/model.json"):
         rounds = {"357": "ammo_357_fmj", "12": "ammo_12_buck", "762x54": "ammo_762x54_fmj"}
         clips = {"r357_lantern": "loader_r357", "vm91_ploughman": "clip_mosin"}
-        round, clip = rounds.get(data["caliber"]), clips.get(id)
+        round, clip = rounds.get(data.get("caliber")), clips.get(id)
         everything = {
             "gun": model(folder, name, here),
             "round": model(folder, round, here) if round else [],

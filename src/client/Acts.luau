@@ -102,8 +102,8 @@ local function begin(a: Actor)
 	end
 	a.id = id
 	a.item = ItemView.world(id)
-	if verb == "treat" then
-		a.quiet = Sfx.at((HandSounds :: any)[Using.get(id).sound], at, 0.6, HEARD)
+	if verb == "treat" or verb == "place" then
+		a.quiet = Sfx.at((HandSounds :: any)[Using.get(id, verb == "place").sound], at, 0.6, HEARD)
 	elseif verb == "swing" then
 		Sfx.at(HandSounds.swing_light, at, 0.5, HEARD)
 	elseif verb == "heavy" then
@@ -202,8 +202,8 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 		return if weapon
 			then ActPose.swing(weapon.quick.move, 0, if weapon.twoHands then 0.5 else nil)
 			else nil
-	elseif verb == "treat" then
-		return ActPose.use(Using.get(a.id).move, since)
+	elseif verb == "treat" or verb == "place" then
+		return ActPose.use(Using.get(a.id, verb == "place").move, since)
 	elseif verb == "yield" then
 		return ActPose.yield(since)
 	end
