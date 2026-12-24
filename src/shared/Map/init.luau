@@ -45,25 +45,6 @@ Map.planned = {
 -- Everything between the areas.
 Map.between = { Roads, Woods } :: { Area }
 
--- Laid out but not dressed: walls, rooms, cover and marks are final, models are
--- still missing (Wanted.luau). The server doesn't build these. When an area is
--- finished it moves up to `areas`.
-Map.planned = {
-	Factory,
-	RailYard,
-	Town,
-	Apartments,
-	Docks,
-	Canal,
-	EastBridge,
-	Sawmill,
-	RadioHill,
-	Checkpoint,
-} :: { Area }
-
--- Everything between the areas.
-Map.between = { Roads, Woods } :: { Area }
-
 -- Player spawns and extracts belong to the whole map, not to one area.
 function Map.edges(): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)

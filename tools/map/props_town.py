@@ -5,13 +5,22 @@ import math
 
 import numpy as np
 
-from kit import Prop, beam, box, card, curve, lathe, loft, rod, rot, slab, tube
+from kit import Shape, beam, box, card, curve, lathe, loft, rod, rot, slab, tube
 from props import (
-    BLACK, BLUE, CHROME, CREAM, DARK, GREEN, GREY, NONE, ORANGE, PICTURES, RED, WHITE, YELLOW, car, goods, prop, rng, wheel,
+    BLACK, BLUE, LABEL, CHROME, CREAM, DARK, GREEN, GREY, NONE, ORANGE, PICTURES, RED, WHITE, YELLOW, car, goods, prop, rng, wheel,
 )
 
 SIGN = json.loads((PICTURES / "signs.json").read_text())
 OAK, PINE, IRON = (157, 130, 104), (180, 158, 127), (44, 50, 48)
+
+
+def disc(r, uv, sides=28):
+    """A round picture facing -Y, cut from the middle of a square one."""
+    u0, v0, u1, v1 = uv
+    a = np.linspace(0, 2 * math.pi, sides, endpoint=False)
+    ring = [(r * math.cos(t), -0.32, r * math.sin(t)) for t in a]
+    around = np.array([((u0 + u1) / 2 + 0.49 * (u1 - u0) * math.cos(t), (v0 + v1) / 2 + 0.49 * (v1 - v0) * math.sin(t)) for t in a])
+    return Shape(ring, [list(range(sides))], [np.tile((0.0, -1.0, 0.0), (sides, 1))], [around])
 
 
 def sign(name, w, h, at, turn=None):
@@ -180,6 +189,21 @@ def rug(p):
     p.add("signs", NONE, card(7.2, 4.6, SIGN["rug"], (0, 0, 0.07), rot(x=-90)))
 
 
+@prop("spire", "none")
+def spire(p):  # copper roof for a tower 17 wide
+    c = (118, 150, 132)
+    ring = lambda k, z: [(x * k, y * k, z) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    p.add("ribbed", c, loft([ring(9.4, 0), ring(9.6, 0.5), ring(7.2, 3.2), ring(4.6, 8), ring(1.2, 15), ring(0.3, 19)], angle=20))
+    p.add("steel", (182, 154, 92), rod((0, 0, 18.6), (0, 0, 25), 0.12, 6), lathe([(0, 0), (0.5, 0.2), (0.6, 0.6), (0.5, 1.0), (0, 1.2)], 12, (0, 0, 20.4)), slab([(0, 0), (2.4, 0.4), (2.4, 1.1), (0, 1.5)], 0.06, (0, 0, 23)))
+
+
+@prop("tower_clock", "none")
+def tower_clock(p):  # on a wall at +Y, origin at its middle
+    p.add("paint", (60, 58, 52), lathe([(0, 0), (3.5, 0), (3.5, 0.4), (3.1, 0.4), (3.1, 0.3), (0, 0.3)], 32, (0, 0, 0), rot(x=90)))
+    s = disc(3.1, LABEL["clock"])
+    p.add("labels", NONE, s)
+
+
 # --- Homes ----------------------------------------------------------------------
 
 
@@ -322,7 +346,6 @@ def sand_pit(p):
     h = 0.42 + r.normal(0, 0.09, (n, n))
     v = [(x, y, h[i, j]) for i, x in enumerate(g) for j, y in enumerate(g)] + [(x, y, -0.1) for x in (-5.4, 5.4) for y in (-5.4, 5.4)]
     f = [[i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1] for i in range(n - 1) for j in range(n - 1)]
-    from kit import Shape
     s = Shape(v[: n * n], f, angle=80)
     if sum(m.sum(0)[2] for m in s.n) < 0:
         s.f, s.n = [q[::-1] for q in s.f], [-m[::-1] for m in s.n]

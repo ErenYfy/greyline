@@ -283,6 +283,8 @@ def build():
     netting()
     walls, missing = [], set()
     for p in DATA["pieces"] + (DATA.get("near") or []):
+        if p["clear"] == 1:
+            continue
         if p["kind"] == "box":
             w, h, d = p["size"]
             b = shape((w, d, h), r=0)
@@ -488,6 +490,23 @@ SHOTS = {"Gasstation": {
     "yard": ((70, 6.2, -40), (0, 6, -25), 60),
     "forest": ((-112, 11.5, 62), (0, 8, 34), 50),
     "above": ((150, 128, 176), (6, -6, 24), 46),
+}, "Towncentre": {
+    "crossing": ((6, 6, 196), (-10, 13, 60), 60),
+    "square": ((72, 6, 122), (92, 12, 84), 62),
+    "pharmacy": ((8, 6, 22), (-42, 9, -6), 64),
+    "hotel": ((6, 6, 222), (-44, 14, 246), 66),
+    "police": ((4, 6, 300), (50, 9, 326), 66),
+    "medicine": ((-34, 5.5, -4), (-90, 3, 8), 70, IN),
+    "lobby": ((-34, 5.5, 252), (-95, 4, 222), 72, IN),
+    "tools": ((36, 5.5, 206), (100, 3, 232), 70, IN),
+    "above_town": ((230, 150, 330), (-10, 0, 110), 50),
+}, "Apartmentblocks": {
+    "path": ((-405, 6, 276), (-560, 16, 262), 62),
+    "lane": ((-350, 6, 200), (-400, 18, 320), 66),
+    "playground": ((-440, 6, 276), (-560, 12, 290), 64),
+    "corridor": ((-512, 7, 230), (-400, 5.6, 230), 72, IN),
+    "flat": ((-406.6, 7.4, 323), (-423, 3.6, 305), 78, IN),
+    "above_blocks": ((-250, 130, 560), (-480, 0, 310), 50),
 }}
 
 
@@ -537,6 +556,9 @@ if __name__ == "__main__":
     c.adaptive_threshold = 0.03
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 6, 3, 2
     c.transparent_max_bounces = 24
+    # The game's Ambient: no room is ever fully black.
+    c.use_fast_gi, c.fast_gi_method = True, "ADD"
+    scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05, 12
     c.sample_clamp_indirect = 4
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"

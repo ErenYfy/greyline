@@ -33,6 +33,7 @@ export type Options = {
 	trim: Sketch.Colour?, -- bands and caps
 	bands: boolean?,
 	ceiling: (Sketch.Colour | false)?,
+	lit: number?, -- share of the extra ceiling lamps that still work, 0 to 1
 	gable: { rise: number, surface: string?, colour: Sketch.Colour? }?, -- pitched roof, stepped ends
 }
 
@@ -79,7 +80,19 @@ export type Shell = {
 	locked: (self: Shell, storey: number, key: string, x: number, z: number, turn: number?) -> (),
 	light: (self: Shell, storey: number, x: number, z: number, range: number) -> (),
 	ladder: (self: Shell, x: number, z: number, from: number, to: number) -> (),
+	band: (
+		self: Shell,
+		side: Side,
+		surface: string,
+		colour: Sketch.Colour,
+		from: number,
+		to: number,
+		low: number,
+		high: number,
+		out: number
+	) -> (),
 	hang: (self: Shell, side: Side, id: string, along: number, y: number, out: number?) -> (),
+	columns: (self: Shell, storey: number, rect: Rect, xs: { number }, zs: { number }) -> (),
 	paint: (
 		self: Shell,
 		storey: number,
@@ -267,15 +280,34 @@ function Shell.void(self: any, storey: number, x0: number, z0: number, x1: numbe
 	table.insert(self.voids[storey], { x0, z0, x1, z1 })
 end
 
+-- Bars you can see and shoot through, inside a box that nobody falls through.
 local function railing(self: any, y: number, x0: number, z0: number, x1: number, z1: number)
 	local o: Options = self.o
-	self.s:box(
-		"steel",
-		RAIL,
-		{ o.x + math.min(x0, x1) - 0.1, y, o.z + math.min(z0, z1) - 0.1 },
-		{ o.x + math.max(x0, x1) + 0.1, y + 3.2, o.z + math.max(z0, z1) + 0.1 },
-		{ clear = 0.3 }
-	)
+	x0, x1 = o.x + math.min(x0, x1), o.x + math.max(x0, x1)
+	z0, z1 = o.z + math.min(z0, z1), o.z + math.max(z0, z1)
+	self.s:box("steel", RAIL, { x0 - 0.1, y, z0 - 0.1 }, { x1 + 0.1, y + 3.2, z1 + 0.1 }, { clear = 1 })
+	for _, high in { 0.5, 1.8, 3.1 } do
+		local thick = if high > 3 then 0.12 else 0.06
+		self.s:box(
+			"steel",
+			RAIL,
+			{ x0 - thick, y + high - thick, z0 - thick },
+			{ x1 + thick, y + high + thick, z1 + thick },
+			{ solid = false }
+		)
+	end
+	local long = math.max(x1 - x0, z1 - z0)
+	local count = math.max(1, math.round(long / 3))
+	for i = 0, count do
+		local x, z = x0 + (x1 - x0) * i / count, z0 + (z1 - z0) * i / count
+		self.s:box(
+			"steel",
+			RAIL,
+			{ x - 0.09, y, z - 0.09 },
+			{ x + 0.09, y + 3.1, z + 0.09 },
+			{ solid = false }
+		)
+	end
 end
 
 local HEADING: { [string]: { number } } =
@@ -487,7 +519,7 @@ function Shell.light(self: any, storey: number, x: number, z: number, range: num
 	local o: Options = self.o
 	local y = self:level(storey) + o.storeys[storey] - SLAB - 1
 	table.insert(self.lamps, { storey = storey, x = x, z = z })
-	self.s:light(o.x + x, y, o.z + z, range, 1.2, { 232, 240, 255 }, 150)
+	self.s:light(o.x + x, y - 0.6, o.z + z, range, 1.2, { 236, 238, 236 })
 end
 
 -- Hangs a sign or an awning on an outer wall; `y` counts from the ground floor.
@@ -498,6 +530,51 @@ function Shell.hang(self: any, side: Side, id: string, along: number, y: number,
 	local z = if side == "north" then -off elseif side == "south" then o.d + off else along
 	local turn = ({ north = 180, south = 0, east = 90, west = -90 } :: any)[side]
 	self.s:prop(id, o.x + x, self.base + y, o.z + z, turn)
+end
+
+-- A flat piece on the outside of a wall, sticking out this far.
+function Shell.band(
+	self: any,
+	side: Side,
+	surface: string,
+	colour: Sketch.Colour,
+	from: number,
+	to: number,
+	low: number,
+	high: number,
+	out: number
+)
+	Dress.strip(self, side, surface, colour, from, to, self.base + low, self.base + high, -0.1, out)
+end
+
+-- Columns under beams in a big room; the beams run along x from wall to wall.
+function Shell.columns(self: any, storey: number, rect: Rect, xs: { number }, zs: { number })
+	local o: Options = self.o
+	local y = self:level(storey)
+	local top = y + o.storeys[storey] - SLAB
+	local colour: Sketch.Colour = { 214, 212, 204 }
+	for _, z in zs do
+		self.s:box(
+			"plaster",
+			colour,
+			{ o.x + rect[1], top - 1.1, o.z + z - 0.7 },
+			{ o.x + rect[3], top, o.z + z + 0.7 }
+		)
+		for _, x in xs do
+			self.s:box(
+				"plaster",
+				colour,
+				{ o.x + x - 0.8, y, o.z + z - 0.8 },
+				{ o.x + x + 0.8, top - 1.1, o.z + z + 0.8 }
+			)
+			self.s:box(
+				"planks",
+				{ 128, 108, 92 },
+				{ o.x + x - 0.9, y, o.z + z - 0.9 },
+				{ o.x + x + 0.9, y + 0.7, o.z + z + 0.9 }
+			)
+		end
+	end
 end
 
 -- Paints the lower part of the walls round a room, up to `high`. The rectangle

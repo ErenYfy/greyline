@@ -71,6 +71,8 @@ local function strip(
 	)
 end
 
+Dress.strip = strip
+
 -- Windows ------------------------------------------------------------------------
 
 local function windowProp(style: string, wide: number, high: number): string?
@@ -423,7 +425,16 @@ local function gable(self: any)
 		for i = 0, steps - 1 do
 			local v, y = i * deep / 2 / steps, low + look.rise * i / steps
 			local up = y + look.rise / steps
-			box(self.skin.surface, self.skin.colour, u, u + 1, v, deep - v, y, up + 0.8)
+			box(
+				self.skin.surface,
+				self.skin.colour,
+				u,
+				u + 1,
+				v,
+				deep - v,
+				y + (if i > 0 then 0.8 else 0),
+				up + 0.8
+			)
 			local next = v + deep / 2 / steps
 			for _, side in { { v - 0.2, next + 0.1 }, { deep - next - 0.1, deep - v + 0.2 } } do
 				box("concrete", o.trim or CONCRETE, u - 0.2, u + 1.2, side[1], side[2], up + 0.8, up + 1.15)
@@ -535,6 +546,59 @@ local function inside(self: any, cut: (Rect, { Rect }) -> { Rect })
 					"up",
 					360 * roll(i, u, v)
 				)
+			end
+		end
+	end
+	-- More ceiling lamps between the ones the layout asked for; most are dead.
+	local function clear(storey: number, x: number, z: number): boolean
+		for _, lamp in self.lamps do
+			if lamp.storey == storey and (lamp.x - x) ^ 2 + (lamp.z - z) ^ 2 < 17 ^ 2 then
+				return false
+			end
+		end
+		for _, r in self.voids[storey + 1] or {} do
+			if x > r[1] - 3 and x < r[3] + 3 and z > r[2] - 3 and z < r[4] + 3 then
+				return false
+			end
+		end
+		for _, wall in self.inners do
+			local across, along = z, x
+			if wall.along == "z" then
+				across, along = x, z
+			end
+			if
+				wall.storey == storey
+				and math.abs(wall.at - across) < 2.6
+				and along > wall.from - 2
+				and along < wall.to + 2
+			then
+				return false
+			end
+		end
+		return true
+	end
+	if o.ceiling ~= false then
+		local nx, nz = math.max(1, math.round(o.w / 27)), math.max(1, math.round(o.d / 24))
+		for storey = 1, #o.storeys do
+			local y = self:level(storey + 1) - 1.06
+			for i = 1, nx do
+				for k = 1, nz do
+					local u, v = (i - 0.5) * o.w / nx, (k - 0.5) * o.d / nz
+					if clear(storey, u, v) then
+						local r = roll(o.x + u, y, o.z + v)
+						local lit = r < (o.lit or 0.5)
+						self.s:prop(
+							if lit or r > 0.85 then "ceiling_light" else "ceiling_light_dead",
+							o.x + u,
+							y,
+							o.z + v,
+							if o.w >= o.d then 0 else 90
+						)
+						if lit then
+							self.s:light(o.x + u, y - 1, o.z + v, 32, 1, { 236, 238, 236 })
+						end
+					end
+				end
 			end
 		end
 	end

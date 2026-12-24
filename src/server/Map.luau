@@ -61,7 +61,7 @@ local function box(piece: Sketch.Piece): Instance
 	part.Color = colour(piece.colour)
 	part.Transparency = piece.clear
 	part.CanCollide = piece.solid
-	part.CanQuery = piece.solid
+	part.CanQuery = piece.solid and piece.clear < 1 -- sight and shots pass what can't be seen
 	part.CastShadow = piece.clear < 0.2
 	return part
 end
@@ -76,6 +76,19 @@ local function asset(kind: string, id: string): Instance?
 		missing[`{kind}/{id}`] = true
 	end
 	return found
+end
+
+-- Trees: only the trunk stops people, sight and bullets, as wide as this.
+local TRUNKS: { [string]: number } =
+	{ spruce_tall = 1.7, spruce_mid = 1.3, spruce_small = 0.8, birch_tall = 1.4, birch_mid = 1 }
+
+local function trunk(piece: Sketch.Piece): Part
+	local wide, high = TRUNKS[piece.id] * piece.size[1], 14 * piece.size[1]
+	local part = base("Trunk", Vector3.new(wide, high, wide), place(piece) * CFrame.new(0, high / 2, 0))
+	part.Material = Enum.Material.Wood
+	part.Transparency = 1
+	part.CastShadow = false
+	return part
 end
 
 local function prop(piece: Sketch.Piece): Instance?
@@ -93,7 +106,7 @@ local function prop(piece: Sketch.Piece): Instance?
 			-- Leaves, netting and window panes let sight and bullets through.
 			local pane = collide == "window" and string.sub(part.Name, 1, 5) == "glass"
 			local thin = string.sub(part.Name, 1, 5) == "leaf_" or part.Name == "netting"
-			part.CanQuery = not thin and not pane
+			part.CanQuery = not thin and not pane and not TRUNKS[piece.id]
 			if thin then
 				part.CanCollide = part.Name == "netting"
 			end
@@ -103,6 +116,9 @@ local function prop(piece: Sketch.Piece): Instance?
 		model:ScaleTo(piece.size[1])
 	end
 	model:PivotTo(place(piece))
+	if TRUNKS[piece.id] then
+		trunk(piece).Parent = model
+	end
 	return model
 end
 

@@ -2,6 +2,9 @@
 -- Checks the areas that are laid out but not dressed yet, on every floor: can
 -- people and enemies get everywhere, is there always a second way out, is there
 -- cover, and does every system find its marks?
+-- One area only: AREA="Town centre" lune run tests/run layout
+local process = require("@lune/process")
+
 local harness = require("./harness")
 local Walk = require("./walk")
 local Ground = harness.shared("Map/Ground")
@@ -19,6 +22,14 @@ local AREAS = table.clone(Map.planned)
 for _, area in Map.areas do
 	if area.zone ~= "Gas station" then
 		table.insert(AREAS, area)
+	end
+end
+
+if process.env.AREA then
+	for i = #AREAS, 1, -1 do
+		if AREAS[i].zone ~= process.env.AREA then
+			table.remove(AREAS, i)
+		end
 	end
 end
 
