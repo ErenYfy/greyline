@@ -28,7 +28,7 @@
 			"$properties": {
 				"CameraMode": "LockFirstPerson",
 				"CharacterWalkSpeed": 11,
-				"LoadCharacterAppearance": false
+				"EnableMouseLockOption": false
 			},
 			"StarterPlayerScripts": {
 				"Client": {

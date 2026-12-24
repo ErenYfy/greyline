@@ -5,7 +5,6 @@
 --
 -- Drag to move · R turns · Shift-drag takes half · Ctrl-click moves quickly ·
 -- right click for more · 4 to 9 put what is under the mouse on that key.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -23,6 +22,7 @@ local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local Mirror = require("./Mirror")
+local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -488,14 +488,8 @@ function InventoryScreen.close()
 end
 
 local function build()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Inventory"
-	gui.IgnoreGuiInset = true
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 10
+	gui = Own.screen("Inventory", 10)
 	gui.Enabled = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	-- A first-person camera holds the mouse unless a modal button is showing.
 	local back = Instance.new("TextButton")
 	back.Modal = true

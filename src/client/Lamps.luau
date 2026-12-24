@@ -11,6 +11,7 @@ local GunSounds = require("./GunSounds")
 local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 
 local Lamps = {}
 
@@ -109,9 +110,7 @@ local function draw(kind: string, at: CFrame, ignore: Instance?, own: boolean, e
 		end
 		return
 	end
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { ignore :: any, workspace.CurrentCamera }
-	local hit = workspace:Raycast(at.Position, at.LookVector * LASER_REACH, params)
+	local hit = workspace:Raycast(at.Position, at.LookVector * LASER_REACH, Own.ray(ignore))
 	if hit then
 		-- Grows with distance, so it stays a dot of the same size to the eye.
 		local size = math.clamp((hit.Position - eye).Magnitude * 0.0035, 0.03, 0.6)
