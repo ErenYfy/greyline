@@ -90,6 +90,7 @@ local PATCH = "bandage" -- what it holds while it does
 local HEALS = 0.45 -- share of its health one patch gives back
 local REFILLS = 3
 local PITCH_STEP = 2
+local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to everybody
 local WILD = 3 -- degrees a throw is off at most
 local OUT = 1.2 -- studs in front of the head where a grenade leaves the hand
 local ARM = 14 -- studs at which it notices a grenade without seeing it
@@ -125,6 +126,7 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Attachment0 = anchor
 	turn.Responsiveness = 28
 	turn.MaxTorque = 1e6
+	turn.CFrame = body.root.CFrame.Rotation
 	turn.Enabled = false
 	turn.Parent = body.root
 
@@ -482,7 +484,10 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	local level = direction * Vector3.new(1, 0, 1)
 	if level.Magnitude > 0.05 then
 		e.humanoid.AutoRotate, e.turn.Enabled = false, true
-		e.turn.CFrame = CFrame.lookAt(Vector3.zero, level)
+		local facing = level.Unit
+		if facing:Dot(e.turn.CFrame.LookVector) < TURN_STEP then
+			e.turn.CFrame = CFrame.lookAt(Vector3.zero, facing)
+		end
 	end
 	local pitch = math.deg(math.asin(math.clamp(direction.Y, -1, 1)))
 	if math.abs(pitch - attribute(e, "Pitch", 0)) >= PITCH_STEP then
