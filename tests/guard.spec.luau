@@ -78,9 +78,12 @@ return {
 		local used = {}
 		for _, path in list do
 			local text = fs.readFile(path)
-			for name in string.gmatch(text, 'Net%.event%("(%w+)"%)%s*:FireServer') do
-				assert(names[name], `{name} in {path} isn't in FROM_CLIENT`)
-				used[name] = true
+			-- GunController sends through `tell`, which is quiet on the hideout's range.
+			for _, way in { 'Net%.event%("(%w+)"%)%s*:FireServer', '%f[%w]tell%("(%w+)"' } do
+				for name in string.gmatch(text, way) do
+					assert(names[name], `{name} in {path} isn't in FROM_CLIENT`)
+					used[name] = true
+				end
 			end
 		end
 		for name in names do
