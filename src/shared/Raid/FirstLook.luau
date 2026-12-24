@@ -26,7 +26,8 @@ local HELMET = "helmet_varrow_hc"
 function FirstLook.soldier(newUid: Inventory.NewUid): Items.Item
 	local person = Inventory.new("@person", newUid())
 	Kit.give(person, Inventory.new("@stash", newUid()), newUid)
-	assert(Inventory.put(person, FirstLook.helmet(newUid), { holder = person.uid, slot = "helmet" }) == nil)
+	local problem = Inventory.put(person, FirstLook.helmet(newUid), { holder = person.uid, slot = "helmet" })
+	assert(problem == nil, "the helmet doesn't go on")
 	return person
 end
 

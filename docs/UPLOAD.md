@@ -21,7 +21,7 @@ Our models have never been through Roblox. So a small set goes first, about 310 
 
 1. After step 1, `lune run tools/upload/first.luau first.json`, and step 2 with `--first first.json` into a folder of its own.
 2. Steps 3 to 7 as above. When both packs come from the same step 1, nothing is sent twice: copy this pack's `journal.jsonl` into the full pack before step 5.
-3. `rojo build look.project.json -o FirstLook.rbxl`, step 9, then press Play in Studio. Nothing has to be published.
+3. `rojo build look.project.json -o FirstLook.rbxl`, step 9, then press Play in Studio. Nothing has to be published. This is a check of our own: Eren plays the big test only.
 
 You stand on the forecourt with the first rifle in your hands, in front of a soldier in the same gear with a helmet. Another helmet lies on the ground to pick up. There are no enemies. Look at: does the soldier's gear sit right, does the rifle look and reload right, do doors, pumps and walls stop you and your shots, and do ground and walls have our own surfaces.
 
