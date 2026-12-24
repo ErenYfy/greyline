@@ -20,7 +20,6 @@ local Props: { [string]: Prop } = {
 	awning = { low = { -5, -0.1, 0 }, high = { 5, 2.4, 4.04 }, collide = "none" },
 	balcony = { low = { -6.03, -0.6, 0 }, high = { 6.03, 3.33, 3.64 }, collide = "exact" },
 	band_saw = { low = { -10, -0.06, -4.24 }, high = { 10, 10.65, 2.9 }, collide = "exact" },
-	bar_counter = { low = { -10, 0, -1.65 }, high = { 10, 6.3, 1.81 }, collide = "exact" },
 	barbell_bench = { low = { -3.7, 0, -2.4 }, high = { 3.7, 4.7, 2.66 }, collide = "exact" },
 	barrel_pallet = { low = { -2.3, 0, -2.3 }, high = { 2.3, 4.2, 2.3 }, collide = "hull" },
 	barrier_arm = { low = { -11.4, -0.05, -1.2 }, high = { 10.6, 6.41, 1.2 }, collide = "exact" },
