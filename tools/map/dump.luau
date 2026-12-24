@@ -2,6 +2,7 @@
 -- Writes the map as JSON for the offline preview:
 --   lune run tools/map/dump <out folder> [zone name]
 --   lune run tools/map/dump <out folder> Open x0,z0,x1,z1   (a piece of the open land)
+--   lune run tools/map/dump <out folder> Whole             (everything, for pictures from above)
 -- Areas that aren't built yet are written too, with the woods and roads round them.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -10,6 +11,7 @@ local serde = require("@lune/serde")
 local harness = require("../../tests/harness")
 local Ground = harness.shared("Map/Ground")
 local Map = harness.shared("Map")
+local Plan = harness.shared("Map/Plan")
 local Props = harness.shared("Map/Props")
 local Scatter = harness.shared("Map/Scatter")
 local Sketch = harness.shared("Map/Sketch")
@@ -27,13 +29,19 @@ for _, area in Map.between do
 	table.move(area.build().pieces, 1, 100000, #nature + 1, nature)
 end
 
-if only == "Open" then
-	local v = string.split(process.args[3], ",")
+if only == "Whole" then
+	for _, area in Map.areas do
+		table.move(area.build().pieces, 1, 100000, #nature + 1, nature)
+	end
+end
+if only == "Open" or only == "Whole" then
+	local half = Plan.HALF
+	local v = string.split(process.args[3] or `{-half},{-half},{half},{half}`, ",")
 	local x0, z0, x1, z1 =
 		tonumber(v[1]) :: number, tonumber(v[2]) :: number, tonumber(v[3]) :: number, tonumber(v[4]) :: number
 	all = {
 		{
-			zone = "Open",
+			zone = only,
 			bounds = { x0 = x0, z0 = z0, x1 = x1, z1 = z1 },
 			middle = { (x0 + x1) / 2, (z0 + z1) / 2 },
 			build = function()
@@ -47,6 +55,7 @@ if only == "Open" then
 	}
 end
 
+local open = only == "Open" or only == "Whole"
 for _, area in all do
 	local station = area.zone == "Gas station" -- it brings its own woods and road
 	if only and area.zone ~= only then
@@ -102,8 +111,8 @@ for _, area in all do
 	fs.writeFile(
 		`{folder}/{name}.json`,
 		serde.encode("json", {
-			pieces = if only == "Open" then near else sketch.pieces,
-			near = if only == "Open" then {} else near,
+			pieces = if open then near else sketch.pieces,
+			near = if open then {} else near,
 			origin = sketch.origin,
 			marks = sketch.marks,
 			lights = sketch.lights,

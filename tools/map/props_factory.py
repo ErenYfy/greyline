@@ -410,7 +410,7 @@ def bunk_bed(p):  # along Y, head at +Y
 
 def bag(at, turn, r, size=(2.3, 1.1, 0.66)):
     """One filled sandbag: a flattened pillow with a tied end."""
-    n, m, rings = 12, 7, []
+    n, m, rings = 8, 6, []
     bulge = r.uniform(0.94, 1.06, 2)
     for t in np.linspace(-1, 1, m):
         w = (1 - abs(t) ** 3.2) ** 0.45 if abs(t) < 1 else 0.0
