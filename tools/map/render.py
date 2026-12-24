@@ -61,7 +61,17 @@ def picture(path, data=False):
     return im
 
 
-HAZE = (0.6, 0.645, 0.67, 1)
+# LIGHT=night, fog, rain or nightfog draws an area as Sky has it then: colour of
+# the air, where it starts, where it is thickest and how thick, sky, sun, tint.
+LIGHTS = {
+    "day": ((0.6, 0.645, 0.67, 1), 60, 960, 0.72, 1.0, 4.5, (1, 1, 1)),
+    "fog": ((0.52, 0.555, 0.575, 1), 0, 420, 0.97, 0.85, 0.9, (1, 1, 1)),
+    "rain": ((0.42, 0.45, 0.47, 1), 20, 700, 0.88, 0.62, 0.0, (0.9, 0.95, 1)),
+    "night": ((0.012, 0.017, 0.03, 1), 60, 960, 0.72, 0.05, 0.12, (0.62, 0.78, 1.15)),
+    "nightfog": ((0.012, 0.017, 0.03, 1), 0, 420, 0.97, 0.045, 0.04, (0.62, 0.78, 1.15)),
+}
+LIGHT = os.environ.get("LIGHT", "day")
+HAZE, NEAR, FAR, THICK, SKY, SUNNY, TINT = LIGHTS[LIGHT]
 _haze = []
 
 
@@ -71,8 +81,8 @@ def finish(m, shader, alpha=None):
     far, start, path, near, air, mix = (
         n.new(f"ShaderNode{k}") for k in ("CameraData", "MapRange", "LightPath", "Math", "Emission", "MixShader")
     )
-    start.inputs["From Min"].default_value, start.inputs["From Max"].default_value = 60, 960
-    start.inputs["To Max"].default_value = 0.72
+    start.inputs["From Min"].default_value, start.inputs["From Max"].default_value = NEAR, FAR
+    start.inputs["To Max"].default_value = THICK
     _haze.append(start)
     link(far.outputs["View Distance"], start.inputs["Value"])
     near.operation = "MULTIPLY"
@@ -284,7 +294,7 @@ def build():
 
     netting()
     walls, missing = [], set()
-    for p in DATA["pieces"] + (DATA.get("near") or []):
+    for p in list(DATA["pieces"]) + (DATA.get("near") or []):
         if p["clear"] == 1:
             continue
         if p["kind"] == "box":
@@ -407,7 +417,8 @@ def distance():
         m = Matrix.Translation((x, y, up)) @ Matrix.Rotation(r.uniform(0, 6), 4, "Z") @ Matrix.Scale(r.uniform(0.85, 1.4), 4)
         show("far", prop_mesh(["spruce_tall", "spruce_mid", "birch_tall"][int(r.choice(3, p=[0.55, 0.3, 0.15]))]), m)
     me = bpy.data.meshes.new("far")
-    me.from_pydata([(-2500, -2500, -1.6), (2500, -2500, -1.6), (2500, 2500, -1.6), (-2500, 2500, -1.6)], [], [(0, 1, 2, 3)])
+    low = -1.6 if station else -10  # under the hollows of the open land
+    me.from_pydata([(-2500, -2500, low), (2500, -2500, low), (2500, 2500, low), (-2500, 2500, low)], [], [(0, 1, 2, 3)])
     m = bpy.data.materials.new("far")
     m.use_nodes = True
     m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.075, 0.08, 0.035, 1)
@@ -420,7 +431,7 @@ def distance():
 
 
 def lights():
-    for k in DATA["lights"]:
+    for k in list(DATA["lights"]) + (list(DATA["lamps"]) if LIGHT not in ("day", "rain") else []):
         x, y, z = k["at"]
         cone = k.get("cone")
         lamp = bpy.data.lights.new("lamp", "SPOT" if cone else "POINT")
@@ -469,10 +480,16 @@ def sky(kind="day"):
     link(puff.outputs["Color"], mix.inputs["Factor"])
     link(ramp.outputs["Color"], mix.inputs[6])
     mix.inputs[7].default_value = (0.78, 0.79, 0.79, 1)
-    link(mix.outputs[2], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = 1.0
+    tint = n.new("ShaderNodeMix")
+    tint.data_type, tint.blend_type = "RGBA", "MULTIPLY"
+    tint.inputs["Factor"].default_value = 1
+    link(mix.outputs[2], tint.inputs[6])
+    tint.inputs[7].default_value = (*TINT, 1)
+    link(tint.outputs[2], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = SKY
     sun = bpy.data.lights.new("sun", "SUN")
-    sun.energy, sun.angle, sun.color = 4.5, math.radians(1.5), (1.0, 0.88, 0.7)
+    sun.energy, sun.angle = SUNNY, math.radians(1.5)
+    sun.color = TINT if "night" in LIGHT else (1.0, 0.88, 0.7)
     show("sun", sun).rotation_euler = SUN
 
 
@@ -544,9 +561,9 @@ def shoot(name):
     scene.camera = ob
     scene.view_settings.exposure = light[0] if light else 0.5
     for node in _haze:
-        node.inputs["From Min"].default_value = 230 if name.startswith("above") else 60
-        node.inputs["From Max"].default_value = 1130 if name.startswith("above") else 960
-    scene.render.filepath = str(OUT / f"shots/{name}.png")
+        node.inputs["From Min"].default_value = NEAR + 170 if name.startswith("above") else NEAR
+        node.inputs["From Max"].default_value = FAR + 170 if name.startswith("above") else FAR
+    scene.render.filepath = str(OUT / f"shots/{name if LIGHT == 'day' else name + '_' + LIGHT}.png")
     t = time.time()
     bpy.ops.render.render(write_still=True)
     print(f"{name}: {time.time() - t:.0f} s", flush=True)
@@ -572,7 +589,7 @@ if __name__ == "__main__":
     c.transparent_max_bounces = 24
     # The game's Ambient: no room is ever fully black.
     c.use_fast_gi, c.fast_gi_method = True, "ADD"
-    scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05, 12
+    scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05 if "night" not in LIGHT else 0.004, 12
     c.sample_clamp_indirect = 4
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"

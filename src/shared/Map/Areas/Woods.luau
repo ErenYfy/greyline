@@ -1,6 +1,7 @@
 --!strict
 -- Forests, and the cover that makes open fields crossable: hedges, bales,
 -- ditches' edges, wrecks. Layout only.
+local Fields = require("./Fields")
 local Ground = require("../Ground")
 local Plan = require("../Plan")
 local Scatter = require("../Scatter")
@@ -112,6 +113,7 @@ function Woods.build(): Sketch.Sketch
 	for _, p in Plan.extracts do
 		table.insert(clear, { p.x, p.z })
 	end
+	local clearings = Fields.clearings()
 	local half = Plan.HALF
 	local plants = Scatter.trees(-half, -half, half, half, function(x: number, z: number): number
 		if x > GAS.x0 and x < GAS.x1 and z > GAS.z0 and z < GAS.z1 then
@@ -122,6 +124,11 @@ function Woods.build(): Sketch.Sketch
 		end
 		for _, p in clear do
 			if (x - p[1]) ^ 2 + (z - p[2]) ^ 2 < KEEP * KEEP then
+				return 0
+			end
+		end
+		for _, c in clearings do
+			if (x - c[1]) ^ 2 + (z - c[2]) ^ 2 < c[3] * c[3] then
 				return 0
 			end
 		end

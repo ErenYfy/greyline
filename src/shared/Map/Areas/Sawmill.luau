@@ -215,7 +215,6 @@ local function clutter(s: Sketch.Sketch, y: Shell.Yard)
 	end
 	for _, m in { { -612, -566, 90 }, { -426, -580, 0 }, { -414, -470, 180 } } do
 		y.put("flood_mast", m[1], m[2], m[3])
-		s:light(m[1], 39, m[2], 60, 1, { 255, 236, 204 })
 	end
 	-- What is left of the fence along the back.
 	for x = -636, -376, 10 do

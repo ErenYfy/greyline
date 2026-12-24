@@ -356,7 +356,18 @@ local function outside(self: any)
 		table.insert(gaps, { length + 0.15, length + 0.15 })
 		local from = -0.15
 		for _, gap in gaps do
-			strip(self, side, "concrete", { 158, 156, 150 }, from, gap[1], -0.7, self.base + 1.3, -0.1, 0.15)
+			strip(
+				self,
+				side,
+				"concrete",
+				{ 158, 156, 150 },
+				from,
+				gap[1],
+				math.min(-0.7, self.base - 1.1),
+				self.base + 1.3,
+				-0.1,
+				0.15
+			)
 			from = gap[2]
 		end
 		if o.bands ~= false then

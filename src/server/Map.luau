@@ -5,9 +5,11 @@
 -- Props are cloned from ReplicatedStorage.Assets.Props.<id>. A prop that isn't
 -- in the game yet is left out and named in one warning; nothing stands in.
 local MaterialService = game:GetService("MaterialService")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Lamps = require(ReplicatedStorage.Shared.Map.Lamps)
 local Layout = require(ReplicatedStorage.Shared.Map)
 local Plan = require(ReplicatedStorage.Shared.Map.Plan)
 local Props = require(ReplicatedStorage.Shared.Map.Props)
@@ -169,7 +171,8 @@ local function mark(point: Sketch.Mark, parent: Instance)
 	part.Parent = parent
 end
 
-local function lamp(light: Sketch.Light, parent: Instance)
+-- Lamps `outside` are only on when it is dark; Weather switches them.
+local function lamp(light: Sketch.Light, parent: Instance, outside: boolean)
 	local part = base("Lamp", Vector3.new(0.2, 0.2, 0.2), CFrame.new(light.at[1], light.at[2], light.at[3]))
 	part.Transparency = 1
 	part.CanCollide = false
@@ -186,7 +189,11 @@ local function lamp(light: Sketch.Light, parent: Instance)
 	source.Range = light.range
 	source.Brightness = light.bright
 	source.Color = colour(light.colour)
-	source.Shadows = true
+	source.Shadows = not outside
+	if outside then
+		source.Enabled = false
+		CollectionService:AddTag(source, "NightLamp")
+	end
 	source.Parent = part
 	part.Parent = parent
 end
@@ -201,7 +208,10 @@ local function build(name: string, sketch: Sketch.Sketch)
 		end
 	end
 	for _, light in sketch.lights do
-		lamp(light, area)
+		lamp(light, area, false)
+	end
+	for _, light in Lamps.of(sketch) do
+		lamp(light, area, true)
 	end
 	for _, point in sketch.marks do
 		mark(point, area)
@@ -262,6 +272,7 @@ function Map.start()
 		build(area.zone, area.build())
 	end
 	build("Roads", Layout.roads.build())
+	build("Fields", Layout.fields.build())
 	build("Edges", Layout.edges())
 	folder.Parent = workspace
 	local names = {}
