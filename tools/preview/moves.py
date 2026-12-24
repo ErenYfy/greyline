@@ -2,14 +2,16 @@
 
     python tools/preview/moves.py <claude-items> <out folder> <gun id>:<act,act,...> ...
         [--fps 30] [--size 960x540] [--every n]
+        [--sounds <guns/parts>]
 
 Runs moves.luau for the frames (lune must be on the PATH) and draws them with
 three.js in Chromium (set THREE to a folder with three installed). Writes
-<gun id>.mp4, or with --every a sheet <gun id>.jpg with every n-th frame.
+<gun id>.mp4, with the sounds when their folder is given, or with --every a sheet <gun id>.jpg with every n-th frame.
 Needs the bpy package, playwright for node, and ffmpeg.
 """
 
 import base64
+import glob
 import json
 import os
 import subprocess
@@ -66,7 +68,7 @@ def model(folder, name, out):
 
 
 def film(job):
-    folder, out, id, acts, fps, size, every = job
+    folder, out, id, acts, fps, size, every, sounds = job
     here = f"{out}/{id}"
     os.makedirs(here, exist_ok=True)
     script = os.path.join(HERE, "moves.luau")
@@ -89,16 +91,35 @@ def film(job):
     )
     if every:
         return
-    subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", f"{here}/%05d.jpg",
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", f"{out}/{id}.mp4"],
-        check=True,
-    )
+    command = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", f"{here}/%05d.jpg"]
+    if sounds:
+        command += track(data, sounds)
+    command += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", f"{out}/{id}.mp4"]
+    subprocess.run(command, check=True)
+
+
+def track(data, folder):
+    """What ffmpeg needs to put every sound where it starts."""
+    files, mixed, length = [], [], len(data["frames"]) / data["fps"]
+    for i, sound in enumerate(data["sounds"]):
+        found = sorted(glob.glob(f"{folder}/{sound['file']}.wav") + glob.glob(f"{folder}/{sound['file']}_*.wav"))
+        if found:
+            files += ["-i", found[i % len(found)]]
+            wait = round(sound["at"] * 1000)
+            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
+        else:
+            print(f"no sound {sound['file']}")
+    if not mixed:
+        return []
+    names = "".join(f"[s{i}]" for i in range(len(mixed)))
+    mix = f"{names}amix=inputs={len(mixed)}:normalize=0,alimiter=limit=0.9,apad=whole_dur={length}[mix]"
+    chain = ";".join([*mixed, mix])
+    return [*files, "-filter_complex", chain, "-map", "0:v", "-map", "[mix]", "-t", str(length), "-ac", "2"]
 
 
 def main():
     args = sys.argv[1:]
-    options = {"--fps": "30", "--size": "960x540", "--every": "0"}
+    options = {"--fps": "30", "--size": "960x540", "--every": "0", "--sounds": ""}
     for key in options:
         if key in args:
             at = args.index(key)
@@ -106,7 +127,7 @@ def main():
             del args[at : at + 2]
     folder, out = args[:2]
     jobs = [
-        (folder, os.path.abspath(out), *job.split(":"), int(options["--fps"]), options["--size"], int(options["--every"]))
+        (folder, os.path.abspath(out), *job.split(":"), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"])
         for job in args[2:]
     ]
     with ThreadPoolExecutor(2) as pool:

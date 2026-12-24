@@ -17,10 +17,12 @@ local Cycles = harness.shared("View/Cycles")
 local Ease = harness.shared("Core/Ease")
 local GunParts = harness.shared("View/GunParts")
 local GunPose = harness.shared("View/GunPose")
+local GunSounds = harness.shared("Guns/Sounds")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Recoil = harness.shared("View/Recoil")
 local Reloads = harness.shared("View/Reloads")
+local SoundLeads = harness.shared("Guns/SoundLeads")
 local Spring = harness.shared("Core/Spring")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -65,8 +67,12 @@ local function brass(count: number)
 	end
 end
 
+-- `at` is where the recording starts, so that its click falls on this moment.
 local function sound(name: string)
-	table.insert(heard, { at = now - 100, name = name })
+	local handling = GunSounds.get(gun.sounds).handling
+	local lead = if name == "shot" then 0 else (SoundLeads[handling] or {})[name] or 0
+	local file = if name == "shot" then `{gun.sounds}/shot` else `handling/{handling}/{name}`
+	table.insert(heard, { at = math.max(0, now - 100 - lead), file = file })
 end
 
 local function reloading(): any
