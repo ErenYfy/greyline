@@ -20,17 +20,21 @@ function RaidInsurance.start()
 		covered[player] = Insurance.covered(person, player.UserId)
 	end)
 	-- Runs just before the save, so gear and parcel are saved together.
-	Saves.onSettled(function(player, data)
+	Saves.onSettled(function(player, data, out)
 		local before = covered[player] or {}
 		covered[player] = nil
-		local kept = data.person :: Items.Item
-		for owner, uids in Insurance.takeOver(kept, player.UserId) do
-			for _, uid in uids do
-				carriedOut[uid] = true
+		for _, item in out do
+			for owner, uids in Insurance.takeOver(item, player.UserId) do
+				for _, uid in uids do
+					carriedOut[uid] = true
+				end
+				task.spawn(Post.note, owner, { kind = "taken", uids = uids })
 			end
-			task.spawn(Post.note, owner, { kind = "taken", uids = uids })
 		end
-		local lost = Insurance.lost(before, kept, carriedOut)
+		if #before == 0 then
+			return
+		end
+		local lost = Insurance.lost(before, data.person :: Items.Item, carriedOut)
 		if #lost > 0 then
 			table.insert(
 				data.parcels,
