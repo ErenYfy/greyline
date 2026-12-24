@@ -35,6 +35,8 @@ export type View = {
 	spot: { item: string, has: boolean, doneAt: number? }?,
 	gained: number, -- experience in this raid
 	level: number,
+	legs: number, -- breath left, 0 to 100
+	arms: number,
 }
 
 local HudLayout = {}
@@ -128,6 +130,18 @@ local function spot(sheet: Sheet.Sheet, view: View)
 		local share = 1 - math.clamp((here.doneAt - view.now) / Spots.TIME, 0, 1)
 		Sheet.box(sheet, (view.width - w) / 2, y + 28, w, 3, Style.cell)
 		Sheet.box(sheet, (view.width - w) / 2, y + 28, w * share, 3, GOOD)
+	end
+end
+
+-- Two thin lines, legs and arms, in the middle at the bottom, only while something is missing.
+local function breath(sheet: Sheet.Sheet, view: View)
+	local x, y = math.floor(view.width / 2) - 75, view.height - 40
+	for _, left in { view.legs, view.arms } do
+		if left < 99 then
+			Sheet.box(sheet, x, y, 150, 3, BLACK, 0.6)
+			Sheet.box(sheet, x, y, 150 * left / 100, 3, if left < 25 then BAD else Style.text, 0.2)
+		end
+		y += 8
 	end
 end
 
@@ -294,6 +308,7 @@ function HudLayout.solve(view: View): Sheet.Sheet
 			spot(sheet, view)
 		end
 		news(sheet, view)
+		breath(sheet, view)
 	end
 	return sheet
 end

@@ -3,10 +3,12 @@
 -- happened, saves it and tells the player. The rules are in Shared/Progress.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Saves = require("./Saves")
+local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 
 local Progress = {}
 
@@ -82,6 +84,7 @@ end
 function Progress.start()
 	Saves.onLoaded(function(player, data)
 		Quests.tidy(data.progress, os.time())
+		Skills.rust(data.progress.skills, Daily.day(os.time()))
 		Progress.send(player)
 	end)
 end

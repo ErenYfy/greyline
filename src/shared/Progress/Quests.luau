@@ -6,6 +6,7 @@ local Extracts = require("../Raid/Extracts")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Levels = require("./Levels")
+local Skills = require("./Skills")
 local Spots = require("./Spots")
 local Types = require("./QuestTypes")
 local list = require("./QuestList")
@@ -21,6 +22,7 @@ export type Progress = {
 	xp: number,
 	-- Taken quests by id: how far each task is, and whether it's all over.
 	quests: { [string]: { counts: { number }, done: boolean? } },
+	skills: Skills.Saved,
 }
 
 export type Status =
@@ -45,7 +47,7 @@ end
 Quests.list = list
 
 function Quests.new(): Progress
-	return { xp = 0, quests = {} }
+	return { xp = 0, quests = {}, skills = {} }
 end
 
 function Quests.get(id: string): Quest?

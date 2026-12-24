@@ -12,6 +12,7 @@ local Input = require("./Input")
 local Interact = require("./Interact")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
+local Mover = require("./Mover")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -232,6 +233,8 @@ function RaidHud.start()
 			news = ProgressClient.news(),
 			spot = if Input.inMenu() then nil else questSpot(),
 			gained = ProgressClient.gained(),
+			legs = Mover.stamina().legs,
+			arms = Mover.stamina().arms,
 			level = if progress then Quests.level(progress) else 1,
 		}))
 		waited += dt

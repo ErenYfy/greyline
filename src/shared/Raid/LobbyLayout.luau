@@ -281,7 +281,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		top + 50,
 		rightW,
 		40,
-		if ready > 0 then `Quests  ·  {ready} done` else "Quests",
+		if ready > 0 then `Quests  ·  {ready} done` else "Quests and skills",
 		if screen.xp then { name = "quests", arg = nil } else nil,
 		{ size = 15, colour = if ready > 0 then Style.good else nil }
 	)

@@ -162,7 +162,7 @@ function Server.new(together: Shared?): any
 				local profile: any = { Data = world.saved[key] or table.clone(template) }
 				profile.Data.lost = profile.Data.lost or {}
 				if profile.Data.progress == nil or profile.Data.progress == template.progress then
-					profile.Data.progress = { xp = 0, quests = {} } -- the real one copies the template
+					profile.Data.progress = { xp = 0, quests = {}, skills = {} } -- the real one copies the template
 				end
 				world.saved[key] = profile.Data
 				profile.OnSessionEnd = signal()
@@ -429,6 +429,9 @@ function Server.new(together: Shared?): any
 			end,
 			SetAttribute = function(self: any, name, value)
 				self.attributes[name] = value
+			end,
+			GetAttribute = function(self: any, name)
+				return self.attributes[name]
 			end,
 		}
 	end

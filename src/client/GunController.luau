@@ -21,6 +21,7 @@ local Input = require("./Input")
 local Mover = require("./Mover")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
+local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
@@ -188,7 +189,8 @@ local function shoot(h: Held, camera: Camera, now: number)
 	Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
 	GunSounds.shot(h.gun.sounds)
 
-	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.crouched())
+	local skill = (player.Character :: Instance):GetAttribute("SkillRecoil") :: number?
+	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.crouched(), skill)
 	pendingClimb += kick.climb
 	pendingSide += kick.side
 	settling += kick.climb * h.gun.recoil.settle
@@ -276,10 +278,11 @@ local function settleCamera(camera: Camera, dt: number)
 		* CFrame.Angles(climb, 0, 0)
 end
 
--- How much more the gun moves about because of wounds.
+-- How much more the gun moves about because of wounds and tired arms.
 local function shake(): number
 	local character = player.Character
-	return if character then (character:GetAttribute("HurtShake") :: number?) or 1 else 1
+	local wounds = character and character:GetAttribute("HurtShake") :: number?
+	return (wounds or 1) + Stamina.shake(Mover.stamina())
 end
 
 function GunController.step(dt: number)

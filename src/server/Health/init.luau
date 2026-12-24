@@ -67,11 +67,13 @@ type Patient = {
 local Health = {}
 
 local TICK = 0.5 -- seconds between bleeding, hunger and thirst
+local LOW = 20 -- energy or water below which breath comes back slowly
 local FAR_DAMAGE = 0.5 -- share of the damage a round keeps when all its speed is gone
 
 local patients: { [Model]: Patient } = {}
 local hurtListeners: { (character: Model, by: Model?, zone: Zone) -> () } = {}
 local deathListeners: { (character: Model, death: Death) -> () } = {}
+local treatedListeners: { (player: Player) -> () } = {}
 local limit = RateLimiter.new(5, 5)
 local random = Random.new()
 
@@ -84,8 +86,17 @@ function Health.onHurt(listener: (character: Model, by: Model?, zone: Zone) -> (
 end
 
 -- Runs while the body is still in the world. It stays there, so loot can be put on it.
+-- Runs when a player finished treating a wound.
+function Health.onTreated(listener: (player: Player) -> ())
+	table.insert(treatedListeners, listener)
+end
+
 function Health.onDeath(listener: (character: Model, death: Death) -> ())
 	table.insert(deathListeners, listener)
+end
+
+local function isSlow(body: Body.Body): boolean
+	return body.energy < LOW or body.water < LOW
 end
 
 -- Everyone else reads these attributes: movement, sway and the enemies' aim.
@@ -94,6 +105,8 @@ local function showEffects(patient: Patient)
 	patient.character:SetAttribute("HurtSpeed", effects.speed)
 	patient.character:SetAttribute("HurtNoSprint", not effects.sprint)
 	patient.character:SetAttribute("HurtShake", effects.shake)
+	-- Read by the legs: hungry or thirsty people get their breath back slowly.
+	patient.character:SetAttribute("HurtSlow", isSlow(patient.body))
 end
 
 -- `hit` is how much a blow just took, so the screen can flinch.
@@ -485,7 +498,7 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 		if Treat.plan(patient.body, def.medical, Treat.left(def.medical, item), zone) == nil then
 			return false
 		end
-		time = def.medical.time
+		time = def.medical.time * ((character:GetAttribute("SkillTreat") :: number?) or 1)
 	elseif def.food then
 		time = def.food.time
 	else
@@ -525,6 +538,9 @@ local function finishUsing(patient: Patient, player: Player, using: Using)
 		Treat.apply(patient.body, def.medical, plan)
 		item.uses = left - plan.cost
 		empty = left - plan.cost <= 0
+		for _, listener in treatedListeners do
+			task.spawn(listener, player)
+		end
 	elseif def.food then
 		Body.eat(patient.body, def.food.energy, def.food.water)
 	end
@@ -601,6 +617,8 @@ local function stepBody(patient: Patient, dt: number)
 			zone = nil,
 			cause = cause,
 		})
+	elseif isSlow(body) ~= (patient.character:GetAttribute("HurtSlow") == true) then
+		patient.changed = true
 	elseif bled or hurt ~= Body.inPain(body) or body.water <= 0 or body.energy <= 0 then
 		patient.changed = true
 	end

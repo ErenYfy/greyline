@@ -62,6 +62,8 @@ local function hud(name: string, more: { [string]: any })
 		news = {},
 		gained = 0,
 		level = 7,
+		legs = 100,
+		arms = 100,
 		exits = {
 			{ id = "rail_tunnel", position = Vector3.new(960, 0, -240), open = true },
 			{ id = "logging_road", position = Vector3.new(-860, 0, -940), open = true },
@@ -80,6 +82,8 @@ end
 hud("hud-waiting", { phase = "waiting" })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
+	legs = 60,
+	arms = 20,
 	showing = true,
 	quests = {
 		{ text = "Kill 5 enemies with headshots", count = "2/5" },
@@ -130,6 +134,10 @@ screen.notice = "Too late to stop"
 save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")
 
 local progress: any = {
+	skills = {
+		endurance = { points = 700, day = 0 },
+		recoil = { points = 2100, day = 0 },
+	},
 	xp = 9400,
 	quests = {
 		qm_first = { counts = { 3 }, done = true },
@@ -146,6 +154,7 @@ for name, more in
 		["quests-ready"] = { tab = "quartermaster", news = { "Make room in your stash for the reward" } },
 		["quests-new"] = { tab = "ilse" },
 		["quests-today"] = { tab = "today" },
+		["quests-skills"] = { tab = "skills" },
 	} :: { [string]: any }
 do
 	local view = table.clone(quests)

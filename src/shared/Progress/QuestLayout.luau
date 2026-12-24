@@ -1,14 +1,15 @@
 --!strict
--- The quest screen in the lobby: a tab for each trader and one for today's
--- quests, the list on the left, the chosen quest on the right.
+-- The quest screen in the lobby: a tab for each trader, one for today's quests
+-- and one for skills; the list on the left, the chosen quest on the right.
 local Daily = require("./Daily")
 local Items = require("../Items")
 local Levels = require("./Levels")
 local Quests = require("./Quests")
 local Sheet = require("../Menu/Sheet")
+local Skills = require("./Skills")
 local Style = require("../Menu/Style")
 
-export type Tab = Quests.Trader | "today"
+export type Tab = Quests.Trader | "today" | "skills"
 
 export type View = {
 	width: number,
@@ -29,6 +30,7 @@ local TABS: { { id: Tab, name: string } } = {
 	{ id = "tinker", name = "Tinker" },
 	{ id = "broker", name = "Broker" },
 	{ id = "today", name = "Today" },
+	{ id = "skills", name = "Skills" },
 }
 QuestLayout.tabs = TABS
 
@@ -55,7 +57,10 @@ end
 
 -- The quests of one tab, those that need something from you first.
 function QuestLayout.list(progress: Quests.Progress, tab: Tab, unix: number): { Quests.Quest }
-	local list: { Quests.Quest } = if tab == "today" then Daily.offered(unix) else Quests.offered(tab)
+	local list: { Quests.Quest } = if tab == "today"
+		then Daily.offered(unix)
+		elseif tab == "skills" then {}
+		else Quests.offered(tab)
 	if tab == "today" then
 		-- Yesterday's, while they can still be finished.
 		for _, quest in Quests.running(progress) do
@@ -188,6 +193,51 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, x: nu
 	end
 end
 
+-- What the multiplier means in words, such as "+12%".
+local function percent(effect: number): string
+	local change = math.floor(math.abs(effect - 1) * 100 + 0.5)
+	return `{if effect < 1 then "-" else "+"}{change}%`
+end
+
+local function skills(sheet: Sheet.Sheet, saved: Skills.Saved, x: number, y: number, w: number)
+	for _, def in Skills.list do
+		local level = Skills.level(saved, def.id)
+		local points = if saved[def.id] then saved[def.id].points else 0
+		local from, to = Skills.start(level), Skills.start(level + 1)
+		local share = if level < Skills.MAX then (points - from) / (to - from) else 1
+		Sheet.box(sheet, x, y, w, 74, Style.panel)
+		Sheet.text(sheet, x + 16, y + 10, 220, def.name, { size = 17, bold = true })
+		Sheet.text(sheet, x + 16, y + 38, w * 0.45, def.how, { size = 13, colour = Style.dim })
+		Sheet.text(
+			sheet,
+			x + w * 0.5,
+			y + 12,
+			w * 0.5 - 16,
+			`Level {level} of {Skills.MAX}`,
+			{ size = 14, align = "right" }
+		)
+		Sheet.text(
+			sheet,
+			x + w * 0.5,
+			y + 38,
+			w * 0.5 - 16,
+			`{def.what}  {percent(Skills.effect(saved, def.id))}`,
+			{ size = 13, align = "right", colour = Style.dim }
+		)
+		Sheet.box(sheet, x, y + 71, w, 3, Style.cell)
+		Sheet.box(sheet, x, y + 71, math.floor(w * share), 3, Style.accent)
+		y += 82
+	end
+	Sheet.text(
+		sheet,
+		x,
+		y + 6,
+		w,
+		"Skills you don't use for a few days get rusty. Every tenth level stays.",
+		{ size = 13, colour = Style.dim }
+	)
+end
+
 function QuestLayout.solve(view: View): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local width, height = view.width, view.height
@@ -227,6 +277,9 @@ function QuestLayout.solve(view: View): Sheet.Sheet
 		end
 	end
 	y += 52
+	if view.tab == "skills" then
+		skills(sheet, progress.skills, edge, y, w)
+	end
 	if view.tab == "today" then
 		local day, week = Daily.left(view.unix)
 		local days = week // 86400
