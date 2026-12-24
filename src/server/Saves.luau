@@ -24,6 +24,7 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
+local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
 
 export type Data = {
 	version: number,
@@ -40,6 +41,7 @@ export type Data = {
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
 	drifter: Standing.State, -- drifter runs, see server/Drifters
+	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -58,6 +60,7 @@ local TEMPLATE: Data = {
 	keys = {},
 	blame = Blame.new(),
 	drifter = Standing.new(),
+	watch = Suspicion.new(),
 	lost = {},
 }
 

@@ -50,6 +50,8 @@ local list: { Types.Part } = {
 		name = "Cage flash hider",
 		short = "Cage hider",
 		codes = { "T556", "T308" },
+		points = { Muzzle = Vector3.new(0, 0, -0.1656) },
+		made = true,
 	},
 	{
 		id = "brake_ridge",
@@ -84,6 +86,8 @@ local list: { Types.Part } = {
 		name = "VK-74 brake",
 		short = "VK-74 brake",
 		codes = { "T545" },
+		points = { Muzzle = Vector3.new(0, 0, -0.2842) },
+		made = true,
 	},
 	{
 		id = "fh_vk47_slant",

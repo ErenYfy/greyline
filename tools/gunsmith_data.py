@@ -166,9 +166,9 @@ PLACE = {
 ORIGIN = {"mount_murmur_top": (0, 0, 0), "mount_ember_bridge": (72.5, 0, -26), "gas_vk_combo": (440, 0, 0), "tac_barrel_ring": (560, 0, 0)}
 # Their grip is one piece with the receiver, so another one doesn't go on.
 FIXED_GRIP = {"hn16", "sw20"}
-# This gun's model has no tube of its own: only stocks that reach the receiver fit.
-NO_TUBE = {"sr308"}
-LONG_STOCKS = "stock_longrun_prec stock_heavy_brace stock_ar_fixed stock_ar_rod stock_ar_viper stock_sentry_std stock_ar_lancer_curve stock_marshal".split()
+# These models have no tube of their own: a stock that doesn't reach the receiver brings one.
+NO_TUBE = {"sr308", "dw28"}
+LONG_STOCKS = "stock_longrun_prec stock_heavy_brace stock_ar_fixed stock_ar_rod stock_ar_viper".split()
 # Where a foregrip goes under a stock that reaches under the barrel (forward, left, up).
 UNDER_STOCK = {"stock_vm91_chassis": [280, 0, -24], "stock_vantage_chassis": [280, 0, -22.5], "stock_boreal_alu": [520, 0, 14]}
 POINTS = {
@@ -401,7 +401,7 @@ for g in data["guns"]:
     if short_id in FIXED_GRIP:
         codes.remove("ARGRIP")
     if short_id in NO_TUBE:
-        codes[codes.index("TUBE")] = "LONGTUBE"
+        codes.append("LONGTUBE")
     family = [c for c in codes if c not in GENERIC and not THREAD.match(c)]
     klass = "pistol" if short_id in PISTOL else "marksman" if short_id in MARKSMAN else "rifle"
     by_kind = collections.defaultdict(list)
@@ -568,7 +568,7 @@ for g in data["guns"]:
             at = next((q for q, i in factory.items() if i == name), name)
             if len(set(there)) > 1 and at != keep:
                 art[name] = [m for m in art[name] if m != mesh]
-    guns[g["id"]] = {"class": klass, "caliber": CALIBERS[g["calibre"]], "family": family, "slots": slots, "factory": factory, "art": art, "min": r["bboxMin"], "max": r["bboxMax"]}
+    guns[g["id"]] = {"class": klass, "caliber": CALIBERS[g["calibre"]], "family": family, "slots": slots, "factory": factory, "art": art, "tube": short_id in NO_TUBE, "min": r["bboxMin"], "max": r["bboxMax"]}
     for i in by_kind.get("magazine", []):
         parts[i].setdefault("guns", []).append(g["id"])
 
@@ -700,6 +700,8 @@ for gid, g in guns.items():
     lines.append(f'\t{gid} = {{\n\t\tclass = "{g["class"]}",\n\t\tcaliber = "{g["caliber"]}",\n\t\tfamily = {strings(g["family"])},\n\t\tslots = {{')
     lines += [f"\t\t\t{slot_text(n, s)}," for n, s in g["slots"].items()]
     lines.append("\t\t},\n\t\tfactory = { " + ", ".join(f'["{k}"] = "{v}"' for k, v in sorted(g["factory"].items())) + " },")
+    if g["tube"]:
+        lines.append("\t\ttube = true,")
     lines.append("\t\tart = { " + ", ".join(f"{k} = {strings(v)}" for k, v in sorted(g["art"].items()) if v) + " },\n\t},")
 lines.append("}\n\nreturn guns\n")
 open(os.path.join(OUT, "Guns.luau"), "w").write("\n".join(lines))

@@ -1,21 +1,22 @@
 --!strict
 -- What others see of a soldier, player or enemy: the gun in both hands, bent
--- legs when crouched, the body following where they look. Reads the character's
+-- legs when crouched, the body following where they look (View/Posture). Here
+-- they go from pose to pose at once, which is enough for hits: every step would
+-- be sent to everybody. Client/Carry makes it smooth. Reads the character's
 -- attributes: Holding (item id), Crouched, CrouchDepth
 -- (0 to 1), Prone, Lean (-1 to 1), Aside (-1 to 1, a step to the side), Pitch (degrees), Low (gun carried,
 -- not aimed), HandsBusy and Reloading.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
-local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
@@ -27,35 +28,19 @@ type Held = {
 	controls: { IKControl },
 }
 
-type Joint = { motor: Motor6D, rest: CFrame }
-
 type Soldier = {
 	character: Model,
 	humanoid: Humanoid,
 	chest: BasePart,
-	body: CarryPose.Body,
-	joints: { [string]: Joint },
-	thigh: number,
-	shin: number,
+	body: Posture.Body,
+	joints: { [string]: Motor6D },
+	pitch: number, -- what it is posed for now
 	held: Held?,
 }
 
 local Carry = {}
 
-local MOVE = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local LIE = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-local FOLLOW = TweenInfo.new(0.12, Enum.EasingStyle.Linear)
-local JOINTS: { [string]: string } = {
-	Root = "LowerTorso",
-	Waist = "UpperTorso",
-	Neck = "Head",
-	LeftHip = "LeftUpperLeg",
-	RightHip = "RightUpperLeg",
-	LeftKnee = "LeftLowerLeg",
-	RightKnee = "RightLowerLeg",
-	LeftAnkle = "LeftFoot",
-	RightAnkle = "RightFoot",
-}
+local COARSE = 10 -- degrees they look up or down before the pose follows
 
 local soldiers: { [Model]: Soldier } = {}
 -- The gun as an item, with its parts. Set before Holding.
@@ -95,13 +80,6 @@ local function letGo(s: Soldier)
 	end
 end
 
-local function how(s: Soldier): "aimed" | "low" | "reload"
-	if s.character:GetAttribute("Reloading") then
-		return "reload"
-	end
-	return if s.character:GetAttribute("Low") or s.character:GetAttribute("HandsBusy") then "low" else "aimed"
-end
-
 local function hand(s: Soldier, side: string, target: Attachment): IKControl
 	local control = Instance.new("IKControl")
 	control.Name = `{side}HandOnGun`
@@ -112,6 +90,18 @@ local function hand(s: Soldier, side: string, target: Attachment): IKControl
 	control.SmoothTime = 0.05
 	control.Parent = s.humanoid
 	return control
+end
+
+local function pose(s: Soldier)
+	local held = s.held
+	local to = Posture.solve(s.character, s.body, if held then held.gun.rig else nil)
+	for name, joint in s.joints do
+		joint.C0 = to.joints[name]
+	end
+	if held and to.gun and to.support then
+		held.weld.C0, held.left.Position = to.gun, to.support
+	end
+	s.pitch = (s.character:GetAttribute("Pitch") :: number?) or 0
 end
 
 local function take(s: Soldier)
@@ -161,7 +151,7 @@ local function take(s: Soldier)
 	weld.Parent = mount
 	local held: Held = { gun = gun, mount = mount, weld = weld, left = left, controls = {} }
 	s.held = held
-	Carry.follow(s.character, true)
+	pose(s)
 	mount.Parent = s.character
 	held.controls = { hand(s, "Right", right), hand(s, "Left", left) }
 end
@@ -173,75 +163,6 @@ function Carry.arm(character: Model, item: Items.Item)
 	local s = soldiers[character]
 	if s and s.held and character:GetAttribute("Holding") == item.id then
 		take(s)
-	end
-end
-
--- Turns chest, head and gun to where the soldier is looking.
-function Carry.follow(character: Model, atOnce: boolean?)
-	local s = soldiers[character]
-	if s == nil then
-		return
-	end
-	local degrees = character:GetAttribute("Pitch")
-	local pitch = math.rad(if type(degrees) == "number" then degrees else 0)
-	local held = s.held
-	local function set(joint: Motor6D | Weld, to: CFrame)
-		if atOnce then
-			joint.C0 = to
-		else
-			TweenService:Create(joint, FOLLOW, { C0 = to }):Play()
-		end
-	end
-	local waist, neck = s.joints.Waist, s.joints.Neck
-	local prone = character:GetAttribute("Prone") == true
-	local lean = math.rad(Movement.LEAN) * ((character:GetAttribute("Lean") :: number?) or 0)
-	if held == nil then
-		local bare = if prone then CarryPose.waist(pitch, 0, true) else CFrame.Angles(0, 0, -lean)
-		set(waist.motor, waist.rest * bare)
-		set(
-			neck.motor,
-			neck.rest * (if prone then CarryPose.neck(pitch, 0, true) else CFrame.Angles(pitch, 0, 0))
-		)
-		return
-	end
-	local pose = how(s)
-	local gun = CarryPose.gun(held.gun.rig, s.body, pitch, pose, prone)
-	held.left.Position = CarryPose.support(held.gun.rig, s.body, gun, pose)
-	set(waist.motor, waist.rest * CarryPose.waist(pitch, lean, prone))
-	set(neck.motor, neck.rest * CarryPose.neck(pitch, lean, prone))
-	set(held.weld, gun)
-end
-
-local function legs(s: Soldier)
-	local down = -Movement.CROUCH_EYE * Movement.depth(s.character)
-	local aside = Movement.ASIDE * ((s.character:GetAttribute("Aside") :: number?) or 0)
-	local hip, knee, ankle = 0, 0, 0
-	if down > 0 then
-		hip, knee, ankle = CarryPose.crouch(s.thigh, s.shin, down)
-	end
-	local function bend(name: string, turn: CFrame)
-		local joint = s.joints[name]
-		TweenService:Create(joint.motor, MOVE, { C0 = joint.rest * turn }):Play()
-	end
-	local root = s.joints.Root
-	if s.character:GetAttribute("Prone") then
-		local body = s.humanoid.RootPart
-		local height = s.humanoid.HipHeight + (if body then body.Size.Y / 2 else 1)
-		local hips = CarryPose.hips(height) * root.rest.Rotation
-		TweenService:Create(root.motor, LIE, { C0 = hips }):Play()
-		for _, side in { "Left", "Right" } do
-			local out = math.rad(if side == "Left" then -9 else 9)
-			bend(`{side}Hip`, CFrame.Angles(0, 0, out))
-			bend(`{side}Knee`, CFrame.new())
-			bend(`{side}Ankle`, CFrame.Angles(math.rad(-65), 0, 0))
-		end
-		return
-	end
-	TweenService:Create(root.motor, MOVE, { C0 = CFrame.new(aside, -down, 0) * root.rest }):Play()
-	for _, side in { "Left", "Right" } do
-		bend(`{side}Hip`, CFrame.Angles(hip, 0, 0))
-		bend(`{side}Knee`, CFrame.Angles(knee, 0, 0))
-		bend(`{side}Ankle`, CFrame.Angles(ankle, 0, 0))
 	end
 end
 
@@ -257,43 +178,29 @@ end
 
 -- Call once for every new R15 body.
 function Carry.add(character: Model)
-	local joints: { [string]: Joint } = {}
-	for name, part in JOINTS do
-		local m = motor(character, name, part)
-		joints[name] = { motor = m, rest = m.C0 }
+	local joints: { [string]: Motor6D } = {}
+	for name, part in Posture.JOINTS do
+		joints[name] = motor(character, name, part)
 	end
-	local left, right =
-		motor(character, "LeftShoulder", "LeftUpperArm"), motor(character, "RightShoulder", "RightUpperArm")
-	local elbow, wrist =
-		motor(character, "RightElbow", "RightLowerArm"), motor(character, "RightWrist", "RightHand")
 	local s: Soldier = {
 		character = character,
 		humanoid = character:WaitForChild("Humanoid") :: Humanoid,
 		chest = character:WaitForChild("UpperTorso") :: BasePart,
-		body = {
-			leftShoulder = left.C0.Position,
-			rightShoulder = right.C0.Position,
-			arm = (elbow.C0.Position - right.C1.Position).Magnitude
-				+ (wrist.C0.Position - elbow.C1.Position).Magnitude
-				+ wrist.C1.Position.Magnitude,
-		},
+		body = assert(Posture.measure(character), "not an R15 body"),
 		joints = joints,
-		thigh = (joints.RightKnee.rest.Position - joints.RightHip.motor.C1.Position).Magnitude,
-		shin = (joints.RightAnkle.rest.Position - joints.RightKnee.motor.C1.Position).Magnitude,
+		pitch = 0,
 		held = nil,
 	}
 	soldiers[character] = s
 	character:GetAttributeChangedSignal("Holding"):Connect(function()
 		take(s)
 	end)
-	for _, name in { "Crouched", "CrouchDepth", "Prone", "Aside" } do
+	for _, name in Posture.READS do
 		character:GetAttributeChangedSignal(name):Connect(function()
-			legs(s)
-		end)
-	end
-	for _, name in { "Pitch", "Prone", "Lean", "Low", "Reloading", "HandsBusy" } do
-		character:GetAttributeChangedSignal(name):Connect(function()
-			Carry.follow(character)
+			local pitch = (character:GetAttribute("Pitch") :: number?) or 0
+			if name ~= "Pitch" or math.abs(pitch - s.pitch) >= COARSE then
+				pose(s)
+			end
 		end)
 	end
 	character.Destroying:Connect(function()
@@ -304,13 +211,13 @@ function Carry.add(character: Model)
 		soldiers[character] = nil
 	end)
 	take(s)
-	Carry.follow(character, true)
+	pose(s)
 end
 
 function Carry.start()
 	Net.event("Look").OnServerEvent:Connect(function(player: Player, pitch: unknown)
 		if limiter:allow(player, os.clock()) and Validate.number(pitch, -90, 90) and player.Character then
-			player.Character:SetAttribute("Pitch", pitch)
+			player.Character:SetAttribute("Pitch", math.round(pitch :: number))
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

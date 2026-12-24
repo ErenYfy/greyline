@@ -1,6 +1,7 @@
 --!strict
 -- Writes the map as JSON for the offline preview:
 --   lune run tools/map/dump <out folder> [zone name]
+--   lune run tools/map/dump <out folder> Open x0,z0,x1,z1   (a piece of the open land)
 -- Areas that aren't built yet are written too, with the woods and roads round them.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -11,6 +12,7 @@ local Ground = harness.shared("Map/Ground")
 local Map = harness.shared("Map")
 local Props = harness.shared("Map/Props")
 local Scatter = harness.shared("Map/Scatter")
+local Sketch = harness.shared("Map/Sketch")
 local Surfaces = harness.shared("Map/Surfaces")
 
 local folder = process.args[1] or "mapout"
@@ -23,6 +25,26 @@ table.move(Map.planned, 1, #Map.planned, #all + 1, all)
 local nature: { any } = {}
 for _, area in Map.between do
 	table.move(area.build().pieces, 1, 100000, #nature + 1, nature)
+end
+
+if only == "Open" then
+	local v = string.split(process.args[3], ",")
+	local x0, z0, x1, z1 =
+		tonumber(v[1]) :: number, tonumber(v[2]) :: number, tonumber(v[3]) :: number, tonumber(v[4]) :: number
+	all = {
+		{
+			zone = "Open",
+			bounds = { x0 = x0, z0 = z0, x1 = x1, z1 = z1 },
+			middle = { (x0 + x1) / 2, (z0 + z1) / 2 },
+			build = function()
+				local s = Sketch.new(0, 0, 0)
+				for _, area in Map.between do
+					table.move(area.build().lights, 1, 100, #s.lights + 1, s.lights)
+				end
+				return s
+			end,
+		},
+	}
 end
 
 for _, area in all do
@@ -80,8 +102,8 @@ for _, area in all do
 	fs.writeFile(
 		`{folder}/{name}.json`,
 		serde.encode("json", {
-			pieces = sketch.pieces,
-			near = near,
+			pieces = if only == "Open" then near else sketch.pieces,
+			near = if only == "Open" then {} else near,
 			origin = sketch.origin,
 			marks = sketch.marks,
 			lights = sketch.lights,

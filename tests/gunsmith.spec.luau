@@ -379,6 +379,23 @@ return {
 		end
 		assert(table.find(grip.placeOn, "kx556_vigil") == nil)
 	end,
+	["a gun without a stock tube gets one with a stock that needs it"] = function()
+		local function tube(id: string, stock: string?): boolean
+			local gun = new(id)
+			if stock then
+				must(gun, "stock", stock)
+			end
+			for _, part in Build.layout(gun).parts do
+				if part.kind == "tube" then
+					return part.frame == Fit.spot(gun, gun.uid, "stock").frame
+				end
+			end
+			return false
+		end
+		assert(tube("sr308_longrun", "stock_ar_lite") and tube("dw28_marshal", "stock_ar_lite"))
+		assert(not tube("sr308_longrun") and not tube("dw28_marshal"), "their own stocks reach the receiver")
+		assert(not tube("sr308_longrun", "stock_ar_fixed") and not tube("ar556_sentry", "stock_ar_lite"))
+	end,
 	["a part without a model only goes on guns that show it"] = function()
 		for _, part in Parts.list do
 			for id, data in Data do

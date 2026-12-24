@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
+local Guard = require("./Guard")
 local GunServer = require("./GunServer")
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -15,6 +16,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Saves = require("./Saves")
+local Sight = require(ReplicatedStorage.Shared.Sight)
 
 type Item = Items.Item
 
@@ -32,6 +34,7 @@ type Root = {
 local InventoryServer = {}
 
 local REACH = 9 -- studs from the body's middle
+local FAR = 40 -- studs; asking for things this far away is no late message
 local ROUND_TIME = 0.32 -- seconds to press one round in or out
 local FIT_TIME = 3.5 -- seconds to put a gun part on in a raid
 local SEND_SHOTS = 0.5 -- seconds between updates while shooting
@@ -129,7 +132,17 @@ function reach(player: Player, uid: unknown): Root?
 		return nil
 	end
 	local at = root.at and root.at()
-	return if at and (at - body.Position).Magnitude <= REACH then root else nil
+	if at == nil then
+		return nil
+	end
+	local away = (at - body.Position).Magnitude
+	if away > REACH then
+		if away > FAR then
+			Guard.note(player, "reach", `{math.round(away)} studs`)
+		end
+		return nil
+	end
+	return if Sight.reaches(body.Position, at) then root else nil
 end
 
 -- Something in these roots changed.

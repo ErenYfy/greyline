@@ -249,10 +249,12 @@ local function shoot(h: Held, camera: Camera, now: number)
 	local round = if item and item.chamber then Items.get(item.chamber) else nil
 	local ammo = round and round.ammo
 	local share = if ammo then ammo.speed else 1
+	local speed = h.gun.muzzleSpeed * share
 	local belt = h.gun.reload == "beltBox"
 	Effects.bullet(origin, direction, {
 		caliber = h.gun.caliber,
-		speed = h.gun.muzzleSpeed * share,
+		speed = speed,
+		drag = Ballistics.drag(h.gun, speed),
 		pellets = ammo and ammo.pellets,
 		scatter = ammo and ammo.scatter,
 		trail = if belt and shots % TRACER_EVERY == 0 then "tracer" else nil,
@@ -624,6 +626,7 @@ function GunController.start()
 			Effects.bullet(origin, direction, {
 				caliber = if ammo then ammo.caliber else gun.caliber,
 				speed = speed,
+				drag = Ballistics.drag(gun, speed),
 				pellets = ammo and ammo.pellets,
 				scatter = ammo and ammo.scatter,
 				trail = if bright then "tracer" else "faint",

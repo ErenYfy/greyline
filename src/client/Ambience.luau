@@ -1,21 +1,24 @@
 --!strict
 -- Wind, birds or crickets and rain outside, a low hum and rain on the roof
 -- indoors, and thunder. The loops fade into each other as the player walks in
--- and out, it gets dark or the weather turns.
+-- and out, it gets dark or the weather turns. Every part of the map adds its own.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
+local AreaSounds = require(ReplicatedStorage.Shared.AreaSounds)
 local Ears = require("./Ears")
 local Echo = require("./Echo")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Ambience = {}
 
 local FADE = 1.2 -- share of the way per second
+local SINGLE, CARRIES = 0.5, 260 -- volume of the single sounds, and studs
 
 local function weather(name: string): number
 	local value = workspace:GetAttribute(name)
@@ -42,35 +45,76 @@ local function thunder(delay: number)
 	sound:Play()
 end
 
+local function loop(name: string, file: string): Sound?
+	local takes = Sounds.takes(file)
+	if #takes == 0 then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = takes[1]
+	sound.Looped = true
+	sound.Volume = 0
+	sound.SoundGroup = Ears.group
+	sound.Parent = SoundService
+	sound:Play()
+	return sound
+end
+
+local function ears(): Vector3
+	local camera = workspace.CurrentCamera
+	return if camera then camera.CFrame.Position else Vector3.zero
+end
+
+-- A gull, a creaking beam or a loose shutter, somewhere around.
+local function singles()
+	while true do
+		task.wait(AreaSounds.pause(math.random()))
+		local at = ears()
+		local area = AreaSounds.main(at.X, at.Z)
+		local name = if area
+			then AreaSounds.single(area, Lighting.ClockTime, weather("Rain"), math.random())
+			else nil
+		if name then
+			local spot = at + AreaSounds.away(math.random(), math.random())
+			Sfx.at(Sounds.takes(name), spot, SINGLE, CARRIES)
+		end
+	end
+end
+
 function Ambience.start()
 	Net.event("Thunder").OnClientEvent:Connect(thunder)
+	task.spawn(singles)
+	local places: { [AreaSounds.Area]: Sound } = {}
+	for area, file in AreaSounds.LOOPS do
+		local sound = loop(area, file)
+		if sound then
+			places[area] = sound
+		end
+	end
 	local loops: { [WorldSounds.Loop]: Sound } = {}
 	for name, file in WorldSounds.LOOPS do
-		local takes = Sounds.takes(file)
-		if #takes > 0 then
-			local sound = Instance.new("Sound")
-			sound.Name = name
-			sound.SoundId = takes[1]
-			sound.Looped = true
-			sound.Volume = 0
-			sound.SoundGroup = Ears.group
-			sound.Parent = SoundService
-			sound:Play()
+		local sound = loop(name, file)
+		if sound then
 			loops[name] = sound
 		end
 	end
-	if next(loops) == nil then
-		return
-	end
 	RunService.Heartbeat:Connect(function(dt)
+		local indoors = Echo.place ~= "open"
 		local wanted = WorldSounds.ambience({
 			clock = Lighting.ClockTime,
-			indoors = Echo.place ~= "open",
+			indoors = indoors,
 			rain = weather("Rain"),
 			wind = weather("Wind"),
 		})
 		for name, sound in loops do
 			sound.Volume += (wanted[name] - sound.Volume) * math.min(1, dt * FADE)
+		end
+		local at = ears()
+		local shares = AreaSounds.at(at.X, at.Z)
+		for area, sound in places do
+			local volume = AreaSounds.volume(area, shares[area] or 0, indoors)
+			sound.Volume += (volume - sound.Volume) * math.min(1, dt * FADE)
 		end
 	end)
 end
