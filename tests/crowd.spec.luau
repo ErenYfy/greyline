@@ -7,6 +7,9 @@ local harness = require("./harness")
 local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Levels = harness.shared("Progress/Levels")
+local Market = harness.shared("Economy/Market")
+local Money = harness.shared("Economy/Money")
 
 local PLAYERS, SECONDS = 8, 15
 
@@ -65,9 +68,7 @@ return {
 				Inventory.walk(root, function(item)
 					assert(where[item.uid] == nil, `{item.id} is in {where[item.uid]} and in {name}`)
 					where[item.uid] = name
-					local def = Items.get(item.id)
-					local gun = def and (def.gun or def.part) and def.partSlots or {}
-					table.insert(list, { root = root, item = item, gun = gun })
+					table.insert(list, { root = root, item = item })
 					return false
 				end)
 				assert(#Inventory.repair(Inventory.copy(root)) == 0)
@@ -119,21 +120,20 @@ return {
 				ask = { "merge", a.root.uid, a.item.uid, b.root.uid, b.item.uid }
 			elseif roll < 0.84 then
 				-- A part on a gun, or off it.
+				local loose = {}
+				for _, one in list do
+					if one.root == a.root then
+						table.insert(loose, one.item)
+					end
+				end
 				local fits = {}
 				for _, one in list do
-					for _, slot in one.gun do
-						table.insert(fits, { on = one, slot = slot })
-						for _, other in list do
-							local def = Items.get(other.item.id)
-							if def and def.part and table.find(def.slots, slot) then
-								table.insert(fits, { on = one, slot = slot, part = other })
-							end
-						end
+					for _, fit in crowd.fits(one.item, loose) do
+						table.insert(fits, { on = one, slot = fit.slot, part = fit.part or {} })
 					end
 				end
 				local fit = fits[1 + math.floor(random() * #fits)]
-				local part = fit.part or { root = b.root, item = {} }
-				ask = { "fit", part.root.uid, part.item.uid, fit.on.root.uid, fit.on.item.uid, fit.slot }
+				ask = { "fit", a.root.uid, fit.part.uid, fit.on.root.uid, fit.on.item.uid, fit.slot }
 			elseif roll < 0.88 then
 				ask = { "load", a.root.uid, a.item.uid, b.item.uid, 30 }
 			elseif roll < 0.92 then
@@ -166,5 +166,129 @@ return {
 		local xp = data.progress.xp
 		world.ask(player, "ProgressAsk", "finish", "ilse_shop")
 		assert(data.progress.xp == xp and xp <= 1800)
+	end,
+	["trading on two servers, also while changing servers, loses and doubles nothing"] = function()
+		local random = arena.random(5)
+		local shared = Server.shared()
+		local worlds = { Server.new(shared), Server.new(shared) }
+		for _, world in worlds do
+			world.boot({}, "hideout")
+		end
+		local where: { [number]: any } = {}
+		local function save(id: number): any
+			return shared.saved[`player_{id}`]
+		end
+		local function join(id: number, world: any)
+			where[id] = { world = world, player = world.join(id) }
+		end
+		for id = 1, 4 do
+			join(id, worlds[1])
+			save(id).progress.xp = Levels.start(10)
+			for i = 1, 12 do
+				local item = Inventory.new(if i > 6 then "bandage" else "marks", `mine_{id}_{i}`)
+				item.found, item.count = true, if i > 6 then item.count else 1000
+				assert(Inventory.add(save(id).stash, item) == nil)
+			end
+		end
+		local fees, asked = 0, nil :: number?
+		local fee, take = Market.fee, Money.take
+		function Market.fee(...: any): number
+			asked = fee(...)
+			return asked :: number
+		end
+		function Money.take(root: any, price: number): boolean
+			local taken = take(root, price)
+			fees += if taken and price == asked then price else 0
+			asked = nil
+			return taken
+		end
+		local function totals(): (number, number)
+			local money, things = 0, 0
+			local function look(root: any)
+				money += Money.has(root)
+				Inventory.walk(root, function(item)
+					things += if item.id == "bandage" then Inventory.count(item) else 0
+					assert(Inventory.count(item) % 1 == 0, `{item.count} {item.id}`)
+					return false
+				end)
+			end
+			for id = 1, 4 do
+				look(save(id).stash)
+				look(save(id).person)
+				for _, parcel in save(id).parcels do
+					for _, item in parcel.items do
+						look(item)
+					end
+				end
+			end
+			return money, things
+		end
+		local money, things = totals()
+		local sold = 0
+		for _ = 1, 500 do
+			local id, roll = 1 + math.floor(random() * 4), random()
+			local here = where[id]
+			for _, world in worlds do
+				world.noMarket = random() < 0.1
+			end
+			local function ask(...: any)
+				here.world.ask(here.player, "MarketAsk", ...)
+			end
+			local function any(list: { any }): any
+				return list[1 + math.floor(random() * #list)]
+			end
+			local shelf = shared.market.medical or {}
+			if here == nil or roll < 0.06 then
+				-- Sometimes without leaving the other server first.
+				if here and random() < 0.5 then
+					here.world.quit(here.player)
+					where[id] = nil
+				else
+					join(id, if here and here.world == worlds[1] then worlds[2] else worlds[1])
+				end
+			elseif roll < 0.45 then
+				local item = any(Market.sellable(save(id).stash))
+				if item then
+					ask("sell", item.uid, 100 + math.floor(random() * 5) * 10)
+				end
+			elseif roll < 0.9 and #shelf > 0 then
+				local offer = any(shelf)
+				ask("buy", "medical", offer.id, offer.price + (if random() < 0.2 then 0.5 else 0))
+			elseif #save(id).offers > 0 then
+				ask("close", any(save(id).offers).id)
+			end
+			for _, world in worlds do
+				world.pass(if random() < 0.5 then 0.1 else 1)
+			end
+			for _, offer in shared.market.medical or {} do
+				sold += if offer.buyer then 1 else 0
+			end
+		end
+		-- Everybody back, and every offer ended.
+		for _, world in worlds do
+			world.noMarket = false
+		end
+		for id = 1, 4 do
+			if where[id] then
+				where[id].world.quit(where[id].player)
+			end
+			worlds[1].pass(1)
+			join(id, worlds[1])
+			worlds[1].pass(15)
+			for _, own in table.clone(save(id).offers) do
+				worlds[1].ask(where[id].player, "MarketAsk", "close", own.id)
+				worlds[1].pass(2)
+			end
+			assert(#save(id).offers == 0, `player {id} still has offers`)
+		end
+		for id = 1, 4 do -- what the others bought meanwhile
+			worlds[1].pass(5)
+			assert(#save(id).offers == 0)
+		end
+		Market.fee, Money.take = fee, take
+		local after, left = totals()
+		assert(left == things, `{things} bandages became {left}`)
+		assert(after + fees == money, `{money} Marks became {after} and {fees} of fees`)
+		assert(fees > 0 and sold > 0)
 	end,
 }

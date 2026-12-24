@@ -16,6 +16,14 @@ function instances.signal(): any
 	local self = { listeners = {} :: { any } }
 	function self.Connect(_, listener)
 		table.insert(self.listeners, listener)
+		return {
+			Disconnect = function()
+				local at = table.find(self.listeners, listener)
+				if at then
+					table.remove(self.listeners, at)
+				end
+			end,
+		}
 	end
 	function self.Once(_, listener)
 		local done = false

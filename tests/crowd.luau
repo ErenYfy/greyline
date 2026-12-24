@@ -5,9 +5,12 @@
 local arena = require("./arena")
 local field = require("./field")
 local harness = require("./harness")
+local Fit = harness.shared("Gunsmith/Fit")
 local GunLoad = harness.shared("Inventory/GunLoad")
+local Insurance = harness.shared("Economy/Insurance")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Parts = harness.shared("Gunsmith/Parts")
 local LootRoll = harness.shared("Inventory/LootRoll")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -121,6 +124,22 @@ local function everything(root: any): { any }
 	return list
 end
 
+-- Where parts go on a gun or on another part, and what is in `list` for it.
+function crowd.fits(item: any, list: { any }): { { slot: string, part: any? } }
+	local data, part = Fit.data(item.id), Parts.get(item.id)
+	local found = {}
+	for _, slot in if data then data.slots elseif part then part.slots or {} else {} do
+		table.insert(found, { slot = slot.name })
+		for _, other in list do
+			local its = Parts.get(other.id)
+			if its and table.find(slot.kinds, its.kind) then
+				table.insert(found, { slot = slot.name, part = other })
+			end
+		end
+	end
+	return found
+end
+
 function crowd.new(count: number, seed: number, together: any?): any
 	local random = arena.random(seed)
 	local world = field.new(walls(), seed, together)
@@ -228,7 +247,7 @@ function crowd.new(count: number, seed: number, together: any?): any
 		return placed
 	end
 	-- Everyone brings more than the start kit, picked from all there is.
-	world.load("Saves").onLoaded(function(_, data)
+	world.load("Saves").onLoaded(function(player, data)
 		data.progress.quests.ilse_shop = { counts = { 0, 0 } }
 		data.progress.quests.tinker_coffee = { counts = { 0, 0 } }
 		for _, slot in { "rig", "backpack", "secure", "melee", "helmet", "armor" } do
@@ -266,6 +285,11 @@ function crowd.new(count: number, seed: number, together: any?): any
 			local item = Inventory.new(id, `extra_{random()}`)
 			item.count = if id == "marks" then 7000 else item.count
 			Inventory.stow(data.person, item)
+		end
+		if random() < 0.7 then
+			for _, item in Insurance.open(data.person, player.UserId) do
+				item.insured = player.UserId
+			end
 		end
 	end)
 	world.load("GunServer").onShot(function(by)
@@ -435,37 +459,15 @@ local function shuffle(self: any, player: any, person: any)
 		ask("unload", item.uid)
 	elseif roll < 0.96 then
 		-- A part on a gun, or off it.
-		local parts, guns = {}, {}
-		for _, inner in everything(from) do
-			local def = Items.get(inner.id)
-			if def and def.part then
-				table.insert(parts, inner)
-			end
-		end
+		local fits = {}
 		for _, inner in everything(to) do
-			local def = Items.get(inner.id)
-			if def and def.partSlots and #def.partSlots > 0 and (def.part or def.gun) then
-				table.insert(guns, inner)
+			for _, fit in crowd.fits(inner, everything(from)) do
+				table.insert(fits, { on = inner, slot = fit.slot, part = fit.part })
 			end
 		end
-		local gun = pick(self, guns)
-		if gun then
-			local slot = pick(self, Items.get(gun.id).partSlots)
-			local fitting = {}
-			for _, part in parts do
-				if table.find(Items.get(part.id).slots, slot) then
-					table.insert(fitting, part)
-				end
-			end
-			local part = pick(self, if #fitting > 0 then fitting else parts)
-			ask(
-				"fit",
-				from.uid,
-				if part and self.random() < 0.7 then part.uid else nil,
-				to.uid,
-				gun.uid,
-				slot
-			)
+		local fit = pick(self, fits)
+		if fit then
+			ask("fit", from.uid, if fit.part then fit.part.uid else nil, to.uid, fit.on.uid, fit.slot)
 		end
 	else
 		ask("hold", pick(self, SLOTS))
@@ -636,6 +638,21 @@ function crowd.check(self: any)
 				inside[item.uid], saved[item.uid] = true, true
 				return false
 			end)
+		end
+	end
+	-- What the insurance sends back isn't also with whoever carried it out.
+	for key, data in world.saved do
+		for _, parcel in data.parcels do
+			for _, sent in parcel.items do
+				Inventory.walk(sent, function(item)
+					assert(
+						not saved[item.uid],
+						`{item.id} {item.uid} comes back to {key}, and somebody has it`
+					)
+					self.done.insured = math.max(self.done.insured or 0, #parcel.items)
+					return false
+				end)
+			end
 		end
 	end
 	for uid, id in self.known do

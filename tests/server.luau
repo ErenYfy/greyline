@@ -5,6 +5,7 @@
 -- table are one published game: they share saves and memory.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
 local instances = require("./instances")
@@ -15,8 +16,6 @@ local Server = {}
 
 local EPOCH = 1_800_000_000
 local servers = 0
-
-type Shared = { saved: { [string]: any }, memory: { [string]: any }, sessions: { [string]: any } }
 
 local function copied(value: any): any
 	if type(value) ~= "table" then
@@ -29,8 +28,17 @@ local function copied(value: any): any
 	return new
 end
 
+type Shared = {
+	saved: { [string]: any },
+	memory: { [string]: any },
+	market: { [string]: any },
+	messages: { [string]: { any } }, -- to players who aren't there
+	handlers: { [string]: any },
+	sessions: { [string]: any }, -- who has whose save open
+}
+
 function Server.shared(): Shared
-	return { saved = {}, memory = {}, sessions = {} }
+	return { saved = {}, memory = {}, market = {}, messages = {}, handlers = {}, sessions = {} }
 end
 
 function Server.new(together: Shared?): any
@@ -167,9 +175,32 @@ function Server.new(together: Shared?): any
 		return shares.memory[key]
 	end
 
+	-- Like the real one: what is stored is a copy, and changes may run twice.
+	local market: any = {}
+	function market.GetAsync(_, key)
+		assert(not world.noMarket, "data store failed")
+		return serde.decode("json", serde.encode("json", shares.market[key] or {}))
+	end
+	function market.UpdateAsync(_, key, change)
+		assert(not world.noMarket, "data store failed")
+		change(market.GetAsync(nil, key))
+		shares.market[key] = change(market.GetAsync(nil, key))
+		return market.GetAsync(nil, key)
+	end
+
 	local profileStore: any = { IsClosing = false }
 	function profileStore.New(_: string, template: any)
 		return {
+			-- Straight to whoever is there, or kept until they come.
+			MessageAsync = function(_, key: string, message: any)
+				if shares.handlers[key] then
+					shares.handlers[key](message, function() end)
+				else
+					shares.messages[key] = shares.messages[key] or {}
+					table.insert(shares.messages[key], message)
+				end
+				return true
+			end,
 			StartSessionAsync = function(_, key: string)
 				-- Another server that still has it saves once more and lets go.
 				local other = shares.sessions[key]
@@ -182,14 +213,32 @@ function Server.new(together: Shared?): any
 				if profile.Data.progress == nil or profile.Data.progress == template.progress then
 					profile.Data.progress = { xp = 0, quests = {}, skills = {} } -- the real one copies the template
 				end
+				if profile.Data.parcels == nil or profile.Data.parcels == template.parcels then
+					profile.Data.parcels = {}
+				end
+				if profile.Data.offers == nil or profile.Data.offers == template.offers then
+					profile.Data.offers = {}
+				end
 				world.saved[key] = profile.Data
+				function profile.MessageHandler(_, handler)
+					local waiting = shares.messages[key] or {}
+					for i = #waiting, 1, -1 do
+						local message = table.remove(waiting, 1)
+						handler(message, function() end)
+					end
+					shares.handlers[key] = handler
+				end
 				profile.OnSessionEnd, profile.OnLastSave = signal(), signal()
-				for _, name in { "AddUserId", "Reconcile", "Save" } do
+				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
+				end
+				profile.OnAfterSave = signal()
+				function profile.Save()
+					profile.OnAfterSave.fire(profile.Data)
 				end
 				function profile.EndSession()
 					if shares.sessions[key] == profile then
-						shares.sessions[key] = nil
+						shares.sessions[key], shares.handlers[key] = nil, nil
 						profile.OnSessionEnd.fire()
 					end
 				end
@@ -209,6 +258,11 @@ function Server.new(together: Shared?): any
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
+			end,
+		},
+		DataStoreService = {
+			GetDataStore = function()
+				return market
 			end,
 		},
 		HttpService = {
@@ -407,6 +461,8 @@ function Server.new(together: Shared?): any
 	function load(name: string): any
 		if loaded[name] == nil then
 			local file = `src/server/{name}.luau`
+			local here = `src/{world.place}/server/{name}.luau`
+			file = if fs.isFile(here) then here else file
 			loaded[name] = run(if fs.isFile(file) then file else `src/server/{name}/init.luau`, name)
 		end
 		return loaded[name]

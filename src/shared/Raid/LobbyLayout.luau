@@ -26,10 +26,20 @@ export type Screen = {
 	loaded: boolean, -- your gear is there
 	notice: string?,
 	xp: number?, -- your experience, once it's loaded
-	questsReady: number, -- quests whose reward waits
+	notes: { [string]: string }, -- page id: something waits there
 }
 
 local LobbyLayout = {}
+
+-- Everything there is besides the raid. client/LobbyScreen opens them.
+local PAGES: { { id: string, name: string } } = {
+	{ id = "stash", name = "Stash and gear [Tab]" },
+	{ id = "guns", name = "Build your gun" },
+	{ id = "quests", name = "Quests and skills" },
+	{ id = "market", name = "Market" },
+	{ id = "insurance", name = "Insurance and parcels" },
+}
+local IN_ROW = 5 -- page buttons
 
 local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, y: number, w: number)
 	local mine: Member? = nil
@@ -264,41 +274,25 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	local rightW = math.clamp(math.floor(width * 0.24), 250, 340)
 	local leftW = math.min(620, width - edge * 2 - gap - rightW)
 	local rightX = width - edge - rightW
-	Sheet.button(
-		sheet,
-		rightX,
-		top + 2,
-		rightW,
-		40,
-		"Stash and gear  [Tab]",
-		if screen.loaded then { name = "stash", arg = nil } else nil,
-		{ size = 15 }
-	)
-	local ready = screen.questsReady
-	Sheet.button(
-		sheet,
-		rightX,
-		top + 50,
-		rightW,
-		40,
-		if ready > 0 then `Quests  ·  {ready} done` else "Quests and skills",
-		if screen.xp then { name = "quests", arg = nil } else nil,
-		{ size = 15, colour = if ready > 0 then Style.good else nil }
-	)
-	Sheet.button(
-		sheet,
-		rightX,
-		top + 98,
-		rightW,
-		40,
-		"Build guns",
-		if screen.loaded then { name = "guns", arg = nil } else nil,
-		{ size = 15 }
-	)
-	if screen.xp then
-		QuestLayout.level(sheet, edge + leftW - 240, top + 8, 240, screen.xp)
+	local inRow = math.min(#PAGES, IN_ROW)
+	local buttonW = math.floor((width - edge * 2 - 8 * (inRow - 1)) / inRow)
+	for i, page in PAGES do
+		local note = screen.notes[page.id]
+		Sheet.button(
+			sheet,
+			edge + (i - 1) % inRow * (buttonW + 8),
+			top + 58 + (i - 1) // inRow * 46,
+			buttonW,
+			40,
+			if note then `{page.name}  ·  {note}` else page.name,
+			if screen.loaded then { name = page.id, arg = nil } else nil,
+			{ size = 15, colour = if note then Style.good else nil }
+		)
 	end
-	local y = top + 76
+	if screen.xp then
+		QuestLayout.level(sheet, width - edge - 260, top + 8, 260, screen.xp)
+	end
+	local y = top + 76 + math.ceil(#PAGES / inRow) * 46
 	Sheet.box(sheet, edge, y, leftW, 64, Style.panel)
 	Sheet.text(sheet, edge + 16, y + 9, leftW - 32, "HALVARD", { size = 20, bold = true })
 	Sheet.text(
@@ -311,7 +305,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	)
 	local after = squad(sheet, view, edge, y + 92, leftW)
 	start(sheet, view, screen, edge, after + 20, leftW)
-	people(sheet, view, rightX, top + 162, rightW, height - 40)
+	people(sheet, view, rightX, y, rightW, height - 40)
 	if screen.notice then
 		Sheet.text(
 			sheet,

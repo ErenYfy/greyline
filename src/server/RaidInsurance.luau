@@ -1,0 +1,43 @@
+--!strict
+-- Insured gear in a raid. When it's over for someone, what they lost is put on
+-- its way back; if another player carries it out later, it's taken off again.
+-- Parcels take hours and raids minutes, so that is always in time.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Insurance = require(ReplicatedStorage.Shared.Economy.Insurance)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
+local Post = require("./Post")
+local Saves = require("./Saves")
+
+local RaidInsurance = {}
+
+local covered: { [Player]: { Items.Item } } = {}
+local carriedOut: { [string]: boolean } = {}
+
+function RaidInsurance.start()
+	Saves.onEntered(function(player, person)
+		covered[player] = Insurance.covered(person, player.UserId)
+	end)
+	-- Runs just before the save, so gear and parcel are saved together.
+	Saves.onSettled(function(player, data)
+		local before = covered[player] or {}
+		covered[player] = nil
+		local kept = data.person :: Items.Item
+		for owner, uids in Insurance.takeOver(kept, player.UserId) do
+			for _, uid in uids do
+				carriedOut[uid] = true
+			end
+			task.spawn(Post.note, owner, { kind = "taken", uids = uids })
+		end
+		local lost = Insurance.lost(before, kept, carriedOut)
+		if #lost > 0 then
+			table.insert(
+				data.parcels,
+				Parcels.new("insurance", lost, os.time() + Insurance.TAKES, Saves.newUid())
+			)
+		end
+	end)
+end
+
+return RaidInsurance
