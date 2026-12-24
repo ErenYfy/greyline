@@ -97,7 +97,11 @@ local function windows(self: any)
 			local wide, high = math.round(hole.to - hole.from), math.round(hole.high - hole.low)
 			local middle = (hole.from + hole.to) / 2
 			local x, z = on(o, wall.side, middle, -0.5)
-			local id = windowProp(if wide >= 10 and wall.storey == 1 then "shop" else style, wide, high)
+			local id = windowProp(
+				if wide >= 10 and wall.storey == 1 and style ~= "steel" then "shop" else style,
+				wide,
+				high
+			)
 			if id == nil then
 				continue
 			end
