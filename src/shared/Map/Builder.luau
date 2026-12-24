@@ -7,6 +7,7 @@
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Lamps = require("./Lamps")
 local Props = require("./Props")
 local Sketch = require("./Sketch")
 local Surfaces = require("./Surfaces")
@@ -171,7 +172,7 @@ local function mark(point: Sketch.Mark, parent: Instance)
 	part.Parent = parent
 end
 
-local function lamp(light: Sketch.Light, parent: Instance, near: boolean?)
+local function lamp(light: Sketch.Light, parent: Instance, near: "inside" | "outside" | nil)
 	local part = base("Lamp", Vector3.new(0.2, 0.2, 0.2), CFrame.new(light.at[1], light.at[2], light.at[3]))
 	part.Transparency = 1
 	part.CanCollide = false
@@ -191,8 +192,11 @@ local function lamp(light: Sketch.Light, parent: Instance, near: boolean?)
 	source.Shadows = true
 	source.Parent = part
 	if near then
-		-- Client/Nearby switches on what is near, with shadows on the nearest.
+		-- Client/Nearby switches on what is near (and `Night` ones only in the dark), with shadows on the nearest.
 		source.Enabled, source.Shadows = false, false
+		if near == "outside" then
+			part:SetAttribute("Night", true)
+		end
 		part:AddTag("MapLamp")
 	end
 	part.Parent = parent
@@ -210,7 +214,12 @@ function Builder.build(name: string, sketch: Sketch.Sketch, near: boolean?): Fol
 		end
 	end
 	for _, light in sketch.lights do
-		lamp(light, area, near)
+		lamp(light, area, if near then "inside" else nil)
+	end
+	if near then
+		for _, light in Lamps.of(sketch) do
+			lamp(light, area, "outside")
+		end
 	end
 	for _, point in sketch.marks do
 		mark(point, area)

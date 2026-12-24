@@ -14,6 +14,7 @@ local HideoutRange = require("./HideoutRange")
 local Input = require("./Input")
 local Mover = require("./Mover")
 local Place = require(ReplicatedStorage.Shared.Hideout.Place)
+local Pointer = require("./Pointer")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -361,19 +362,19 @@ end
 
 -- Where every room is on the screen: its open front, so nothing is hidden.
 function HideoutPlace.spots(): { [string]: { x: number, y: number } }
-	local spots = {}
+	local spots, pan = {}, Pointer.pan() -- the page can be bigger than the screen
 	local camera = workspace.CurrentCamera
 	for _, spot in Place.spots do
 		local sx, sz = Place.at(spot, 0, 1.5)
 		local at = camera:WorldToViewportPoint(Vector3.new(sx, spot.y, sz))
-		spots[spot.id] = { x = at.X, y = at.Y }
+		spots[spot.id] = { x = at.X + pan.X, y = at.Y + pan.Y }
 	end
 	return spots
 end
 
--- The room under the mouse, seen from above.
+-- The room under the pointer, seen from above.
 function HideoutPlace.pointed(): string?
-	local mouse = UserInputService:GetMouseLocation()
+	local mouse = Pointer.at()
 	local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
 	local at, to = ray.Origin, ray.Direction
 	return Walk.pointed({ at.X, at.Y, at.Z }, { to.X, to.Y, to.Z })

@@ -119,7 +119,6 @@ function Checkpoint.build(): Sketch.Sketch
 	end
 	for _, m in { { 848, 860, 180 }, { 910, 782, 0 } } do
 		y.put("flood_mast", m[1], m[2], m[3])
-		s:light(m[1], 39, m[2], 60, 1, { 255, 236, 204 })
 	end
 	local r = Dice(23)
 	for _, line in

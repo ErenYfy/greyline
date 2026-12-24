@@ -67,6 +67,7 @@ export type Layout = {
 export type Input = {
 	width: number,
 	height: number,
+	scale: number?, -- a small screen shows it bigger than it would fit
 	person: Item,
 	others: { Item }, -- what is being searched
 	scroll: { [Column]: number },
@@ -180,7 +181,7 @@ local function used(root: Item): string?
 end
 
 function InventoryLayout.solve(input: Input): Layout
-	local scale = math.min(input.width / 1920, input.height / 1080)
+	local scale = input.scale or math.min(input.width / 1920, input.height / 1080)
 	local function px(value: number): number
 		return math.floor(value * scale + 0.5)
 	end
@@ -201,7 +202,7 @@ function InventoryLayout.solve(input: Input): Layout
 		cell = cell,
 		columns = columns,
 		content = {} :: any,
-		soldier = { x = left + px(40), y = px(60), w = px(604), h = px(640) },
+		soldier = { x = left + px(40), y = px(60) - (input.scroll.worn or 0), w = px(604), h = px(640) },
 		zones = {},
 		tiles = {},
 		headings = {},

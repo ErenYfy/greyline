@@ -6,6 +6,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Keys = require(ReplicatedStorage.Shared.Keys)
 
+export type Device = "mouse" | "touch" | "pad"
+
 export type Action =
 	"fire"
 	| "aim"
@@ -69,7 +71,25 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	quick9 = { Enum.KeyCode.Nine },
 }
 
+-- What these buttons are called in "[F]  Open", for whoever plays with them.
+local BUTTONS: { [string]: string } = {
+	fire = "RT",
+	aim = "LT",
+	reload = "X",
+	mode = "Left",
+	sprint = "LS",
+	inventory = "View",
+	interact = "Y",
+	crouch = "B",
+	heal = "Up",
+	grenade = "RB",
+	nextGrenade = "Right",
+	melee = "RS",
+}
+
 local Input = {}
+
+local device: Device = "mouse"
 
 local held: { [Action]: boolean } = {}
 local pressed: { [Action]: { () -> () } } = {}
@@ -96,7 +116,23 @@ end
 
 -- "[F]  Open" with the key this player has it on.
 function Input.show(text: string): string
-	return Keys.show(custom, text)
+	return Keys.show(custom, text, if device == "pad" then BUTTONS else nil)
+end
+
+-- What this player used last.
+function Input.device(): Device
+	return device
+end
+
+local function deviceOf(kind: Enum.UserInputType): Device?
+	if kind == Enum.UserInputType.Touch then
+		return "touch"
+	elseif string.sub(kind.Name, 1, 7) == "Gamepad" then
+		return "pad"
+	elseif kind == Enum.UserInputType.Keyboard or string.sub(kind.Name, 1, 5) == "Mouse" then
+		return "mouse"
+	end
+	return nil
 end
 
 -- Every key goes to `listener` first, by its name. When it returns true nothing
@@ -134,6 +170,10 @@ function Input.onPressed(action: Action, callback: () -> ())
 end
 
 function Input.start()
+	device = deviceOf(UserInputService:GetLastInputType()) or device
+	UserInputService.LastInputTypeChanged:Connect(function(kind)
+		device = deviceOf(kind) or device
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local grab = grabber
 		if grab and UserInputService:GetFocusedTextBox() == nil and grab(keyOf(input)) then

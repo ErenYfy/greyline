@@ -18,6 +18,8 @@ export type View = {
 	stash: Items.Item?,
 	room: string?, -- its panel is open
 	walking: boolean?,
+	device: string?, -- "mouse", "touch" or "pad"
+	use: string?, -- the key for that, "[F]"; prompts look it up themselves
 	near: string?, -- the room you can use from where you walk
 	offer: string?, -- what the key does on the range
 	armed: boolean?, -- with a gun in the hands
@@ -447,11 +449,41 @@ local function button(sheet: Sheet.Sheet, area: Page.Area, x: number, text: stri
 	})
 end
 
+-- What the keys do while you walk. The mouse turns your head, so there are no
+-- tabs to click.
+local function walkKeys(view: View): { Widgets.Key }
+	if view.device == "pad" then
+		return if view.armed
+			then {
+				{ key = "X", text = "Reload" },
+				{ key = "LEFT", text = "Fire mode" },
+				{ key = "B", text = "Put it down" },
+			}
+			else {
+				{ key = "LS", text = "Walk, press to run" },
+				{ key = "RS", text = "Look" },
+				{ key = "B", text = "Look from above" },
+			}
+	end
+	return if view.armed
+		then {
+			{ key = "R", text = "Reload" },
+			{ key = "B", text = "Fire mode" },
+			{ key = "3", text = "Put it down" },
+			{ key = "BACKSPACE", text = "Look from above" },
+		}
+		else {
+			{ key = "W A S D", text = "Walk" },
+			{ key = "SHIFT", text = "Run" },
+			{ key = "BACKSPACE", text = "Look from above" },
+		}
+end
+
 function HideoutLayout.solve(view: View): Sheet.Sheet
 	local state, stash = view.state, view.stash
 	local loaded = state ~= nil and stash ~= nil
 	local sheet, area = Page.start(view.width, view.height, loaded)
-	local px = area.px
+	local px, use = area.px, view.use or "[F]"
 	local keys: { Widgets.Key } = {}
 	if state == nil or stash == nil then
 		Page.loading(sheet, area)
@@ -459,7 +491,9 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		panel(sheet, view, view.room, state, stash, area)
 		if view.walking then
 			button(sheet, area, area.x, "Walk on", "walk")
-			keys = { { key = "F", text = "Walk on" } }
+			if view.device == "mouse" or view.device == nil then
+				keys = { { key = string.match(use, "%[(.-)%]") or "F", text = "Walk on" } }
+			end
 		else
 			button(sheet, area, area.x, "All rooms", "above")
 		end
@@ -487,29 +521,13 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 				)
 			end
 		end
-		-- The mouse turns your head, so there are no tabs to click.
-		Widgets.foot(
-			sheet,
-			view.width,
-			view.height,
-			area.s,
-			if view.armed
-				then {
-					{ key = "R", text = "Reload" },
-					{ key = "B", text = "Fire mode" },
-					{ key = "3", text = "Put it down" },
-					{ key = "BACKSPACE", text = "Look from above" },
-				}
-				else {
-					{ key = "W A S D", text = "Walk" },
-					{ key = "SHIFT", text = "Run" },
-					{ key = "BACKSPACE", text = "Look from above" },
-				}
-		)
+		Widgets.foot(sheet, view.width, view.height, area.s, walkKeys(view))
 		return sheet
 	else
 		labels(sheet, view, state, area)
-		button(sheet, area, area.x, "Walk around", "walk")
+		if view.device ~= "touch" then -- a phone has no stick to walk with
+			button(sheet, area, area.x, "Walk around", "walk")
+		end
 	end
 	Page.finish(sheet, view.width, view.height, {
 		page = "hideout",

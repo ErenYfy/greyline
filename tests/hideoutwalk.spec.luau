@@ -101,6 +101,11 @@ local function start(): any
 			putDown = function() end,
 		},
 		["./Mover"] = {},
+		["./Pointer"] = {
+			pan = function()
+				return roblox.Vector2.new(100, 0)
+			end,
+		},
 		["./Sfx"] = {
 			at = function()
 				world.steps += 1

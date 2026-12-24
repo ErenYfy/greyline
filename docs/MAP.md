@@ -66,3 +66,10 @@ A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:i
 The hideout is drawn the same way: `lune run tools/map/hideout mapout Hideout workbench=3 server=0` (or `start`, `half`, `full` for all of them), then `render.py mapout Hideout all`. `off` shows it without power, `open` from above.
 
 New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`), `props_water.py` for boats, the docks and the bridge (signs: `labels_water.py`), `props_hideout.py` for the hideout (signs, dials and screens: `panels.py`); run `catalogue.py` after. `export.py` saves them all as FBX.
+
+## The open land, light, and measuring a fight
+
+- `Areas/Fields.luau` stands between the areas: hay barns with loot, burnt farms, camps, boulders, trees, hay racks, road lamps. `Fields.clearings()` tells the woods where not to plant.
+- `Lamps.luau` gives every outdoor lamp model its light. Place the model and nothing else. They are on while `Sky.dark` says so (night, thick fog); `Client/Nearby` lights those near the player.
+- `lune run tools/map/fight mapout && python tools/map/fight.py mapout out.png` measures the whole map: how far one is seen, distance to cover, what each start sees, loot and enemies per area, empty land. Leaves count as open.
+- `LIGHT=night|fog|rain|nightfog python tools/map/render.py …` draws an area in that light. `FIELD=x0,z0,x1,z1 lune run tools/map/dump mapout Field` writes a piece of the open land to draw.

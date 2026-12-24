@@ -11,6 +11,7 @@ local HideoutRange = require("./HideoutRange")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
@@ -53,6 +54,7 @@ local function frame(now: Hideout.State)
 		elseif room then "room"
 		else "above"
 	HideoutPlace.frame(dt, now, how, room, HideoutScreen.free())
+	Pointer.rest(HideoutScreen.free())
 	UserInputService.MouseBehavior = if HideoutScreen.free()
 		then Enum.MouseBehavior.LockCenter
 		else Enum.MouseBehavior.Default
@@ -83,6 +85,8 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		room = room,
 		walking = walking,
 		near = near,
+		device = Input.device(),
+		use = Input.show("[F]"),
 		offer = if near == "range" then HideoutRange.offer() else nil,
 		armed = HideoutRange.holding(),
 		spots = if now and not walking and room == nil then HideoutPlace.spots() else nil,
@@ -97,7 +101,18 @@ end
 
 function HideoutScreen.close()
 	open = false
+	Pointer.rest(false)
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+end
+
+-- From a room to where you came from, from walking to the look from above.
+function HideoutScreen.back(): boolean
+	local deep = room ~= nil or walking
+	if room == nil then
+		walking = false
+	end
+	room = nil
+	return deep
 end
 
 function HideoutScreen.click(action: Sheet.Action)
@@ -139,6 +154,16 @@ function HideoutScreen.start()
 	Input.onPressed("leave", function()
 		if open then
 			room, walking = nil, false
+		end
+	end)
+	-- B on a controller. With a cursor the lobby asks for `back` itself.
+	Input.onPressed("crouch", function()
+		if Input.device() ~= "pad" or not HideoutScreen.free() then
+			return
+		elseif HideoutRange.holding() then
+			HideoutRange.putDown()
+		else
+			HideoutScreen.back()
 		end
 	end)
 end
