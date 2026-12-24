@@ -46,6 +46,10 @@ function Kit.give(person: Item, stash: Item, newUid: Inventory.NewUid): { Item }
 	end
 	local left: { Item } = {}
 	for _, item in items do
+		Inventory.walk(item, function(inner)
+			inner.issued = true
+			return false
+		end)
 		local spot = Inventory.quickSpot(person, item)
 		if spot == nil or Inventory.put(person, item, spot) ~= nil then
 			local over = Inventory.add(stash, item)

@@ -328,7 +328,7 @@ end
 
 local function mergeable(a: Item, b: Item): boolean
 	local def = Items.get(a.id)
-	return def ~= nil and def.stack > 1 and a.id == b.id and a.uid ~= b.uid
+	return def ~= nil and def.stack > 1 and a.id == b.id and a.uid ~= b.uid and a.issued == b.issued
 end
 
 -- Tops up one stack from another, as far as it goes.
@@ -409,7 +409,9 @@ function Inventory.add(holder: Item, item: Item): Item?
 		for _, grid in holder.grids or {} do
 			for _, placed in grid do
 				local there = placed.item
-				local same = there.id == item.id and there.found == item.found
+				local same = there.id == item.id
+					and there.found == item.found
+					and there.issued == item.issued
 				local amount = math.min(Inventory.count(item), def.stack - Inventory.count(there))
 				if same and amount > 0 then
 					there.count = Inventory.count(there) + amount
@@ -508,6 +510,7 @@ function Inventory.unloadMagazine(
 	end
 	local stack = Inventory.new(id, newUid())
 	stack.count = amount
+	stack.issued = (mag :: Place).item.issued
 	return stack, nil
 end
 

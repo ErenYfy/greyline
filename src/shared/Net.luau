@@ -35,6 +35,9 @@ export type Name =
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
+	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
+	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
+	| "TraderNo" -- server to owner: why it didn't work
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -65,6 +68,9 @@ local NAMES: { Name } = {
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
+	"TraderAsk",
+	"TraderState",
+	"TraderNo",
 }
 
 local folder: Folder

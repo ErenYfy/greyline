@@ -159,7 +159,7 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 		item.count = between(math.ceil(def.stack / 6), math.ceil(def.stack / 2), random)
 	elseif def.money then
 		-- Mostly pocket money, now and then a thick roll.
-		item.count = 100 * between(2, 2 + math.floor(78 * random() ^ 2), random)
+		item.count = math.ceil(100 * between(2, 2 + math.floor(78 * random() ^ 2), random) / def.price)
 	elseif def.magazine then
 		fillMagazine(item, def, random)
 	elseif def.gun then

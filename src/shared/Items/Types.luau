@@ -24,6 +24,7 @@ export type Def = {
 	food: { energy: number, water: number, time: number }?,
 	key: { uses: number }?,
 	money: boolean?,
+	goods: ("tool" | "valuable")?, -- no use of its own; which trader wants it
 }
 
 export type Slot =
@@ -84,6 +85,7 @@ export type Item = {
 	durability: number?,
 	uses: number?, -- what's left of a medical item (uses, or health points) or a key
 	found: boolean?, -- found in this raid
+	issued: boolean?, -- from the free start kit; traders don't pay for it
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid
 }

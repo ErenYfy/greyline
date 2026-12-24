@@ -1,0 +1,248 @@
+--!strict
+-- Buying, swapping and selling, worked out on a copy of the stash. The stash
+-- itself changes in one step at the end, so a deal happens whole or not at all.
+--
+-- Money is a thing like any other: stacks of Marks and Crowns in the stash.
+local Inventory = require("../Inventory")
+local Items = require("../Items")
+local Traders = require("../Traders")
+local Types = require("../Items/Types")
+
+type Item = Types.Item
+
+-- What one trader remembers about one player. Saved.
+export type Record = {
+	rep: number,
+	restock: number, -- the restock that `bought` belongs to
+	bought: { [string]: number }, -- offer id, times
+}
+
+export type Account = { stash: Item, traders: { [string]: Record } }
+
+export type Problem =
+	Traders.No
+	| "gone"
+	| "count"
+	| "level"
+	| "stock"
+	| "money"
+	| "things" -- a swap: you don't have what they want
+	| "space"
+
+local Deals = {}
+
+Deals.MOST_SOLD = 60 -- things in one go
+
+function Deals.record(account: Account, trader: string, now: number): Record
+	local record = account.traders[trader]
+	if record == nil then
+		record = { rep = 0, restock = 0, bought = {} }
+		account.traders[trader] = record
+	end
+	local restock = Traders.restock(trader, now)
+	if record.restock ~= restock then
+		record.restock = restock
+		record.bought = {}
+	end
+	return record
+end
+
+-- How often it can still be bought. Doesn't change anything, so a screen can ask.
+function Deals.left(record: Record?, offer: Traders.Offer, now: number): number
+	if record == nil or record.restock ~= Traders.restock(offer.trader, now) then
+		return offer.most
+	end
+	return math.max(0, offer.most - (record.bought[offer.id] or 0))
+end
+
+-- Whether it can be handed over in a swap: whole, empty and really yours.
+local function swappable(item: Item): boolean
+	if item.issued or Traders.condition(item) < 1 or #(item.rounds or {}) > 0 or next(item.parts or {}) then
+		return false
+	end
+	for _, grid in item.grids or {} do
+		if #grid > 0 then
+			return false
+		end
+	end
+	return true
+end
+
+local function stacks(stash: Item, id: string): { Item }
+	local list: { Item } = {}
+	Inventory.walk(stash, function(item)
+		if item.id == id and swappable(item) then
+			table.insert(list, item)
+		end
+		return false
+	end)
+	return list
+end
+
+function Deals.has(stash: Item, id: string): number
+	local total = 0
+	for _, item in stacks(stash, id) do
+		total += Inventory.count(item)
+	end
+	return total
+end
+
+local function take(stash: Item, id: string, count: number): boolean
+	local left = count
+	for _, item in stacks(stash, id) do
+		if left <= 0 then
+			break
+		end
+		local all = Inventory.count(item)
+		if all <= left then
+			Inventory.remove(stash, item.uid)
+		else
+			item.count = all - left
+		end
+		left -= math.min(all, left)
+	end
+	return left <= 0
+end
+
+-- False when it doesn't fit.
+local function give(stash: Item, id: string, count: number, newUid: Inventory.NewUid): boolean
+	local def = assert(Items.get(id))
+	local left = count
+	while left > 0 do
+		local item = Inventory.new(id, newUid())
+		local amount = math.min(left, def.stack)
+		if def.stack > 1 then
+			item.count = amount
+		end
+		if Inventory.add(stash, item) then
+			return false
+		end
+		left -= amount
+	end
+	return true
+end
+
+-- Why this can't be bought now, not looking at space. Also used by the screen.
+function Deals.check(
+	stash: Item,
+	record: Record?,
+	offer: Traders.Offer,
+	count: number,
+	now: number
+): Problem?
+	if count ~= count or count % 1 ~= 0 or count < 1 or count > offer.most then
+		return "count"
+	elseif Traders.level(if record then record.rep else 0) < offer.level then
+		return "level"
+	elseif count > Deals.left(record, offer, now) then
+		return "stock"
+	end
+	if offer.price and Deals.has(stash, offer.currency) < offer.price * count then
+		return "money"
+	end
+	for _, want in offer.wants or {} do
+		if Deals.has(stash, want.id) < want.count * count then
+			return "things"
+		end
+	end
+	return nil
+end
+
+function Deals.buy(
+	account: Account,
+	trader: string,
+	offerId: string,
+	count: number,
+	now: number,
+	newUid: Inventory.NewUid
+): Problem?
+	local offer = Traders.offer(trader, offerId)
+	if offer == nil then
+		return "gone"
+	end
+	local record = Deals.record(account, trader, now)
+	local problem = Deals.check(account.stash, record, offer, count, now)
+	if problem then
+		return problem
+	end
+	local after = Inventory.copy(account.stash)
+	if offer.price then
+		assert(take(after, offer.currency, offer.price * count))
+	end
+	for _, want in offer.wants or {} do
+		assert(take(after, want.id, want.count * count))
+	end
+	if not give(after, offer.item, offer.count * count, newUid) then
+		return "space"
+	end
+	account.stash.grids = after.grids
+	record.bought[offer.id] = (record.bought[offer.id] or 0) + count
+	local def = assert(Items.get(offer.item))
+	if not def.money then
+		record.rep += Traders.repFor(def.price * offer.count * count)
+	end
+	return nil
+end
+
+export type Quote = { total: number, currency: "marks" | "crowns" }
+
+-- What a trader gives for several things together. Crowns are bought with Marks,
+-- so they can't be sold together with anything else.
+function Deals.quote(trader: Traders.Trader, items: { Item }): (Quote?, Problem?)
+	local marks, money = 0, 0
+	for _, item in items do
+		local worth, problem = Traders.worth(trader, item)
+		if worth == nil then
+			return nil, problem
+		end
+		marks += worth
+		money += if item.id == "crowns" then 1 else 0
+	end
+	if money > 0 and money < #items then
+		return nil, "unwanted"
+	end
+	local currency = if money > 0 then "marks" :: "marks" else trader.currency
+	return { total = Traders.pays(currency, marks), currency = currency }, nil
+end
+
+function Deals.sell(
+	account: Account,
+	trader: string,
+	uids: { string },
+	now: number,
+	newUid: Inventory.NewUid
+): Problem?
+	local person = Traders.get(trader)
+	if person == nil then
+		return "gone"
+	elseif #uids < 1 or #uids > Deals.MOST_SOLD then
+		return "count"
+	end
+	local after = Inventory.copy(account.stash)
+	local items: { Item } = {}
+	for _, uid in uids do
+		local item = Inventory.remove(after, uid)
+		if item == nil then
+			return "gone"
+		end
+		table.insert(items, item)
+	end
+	local quote, problem = Deals.quote(person, items)
+	if quote == nil then
+		return problem
+	elseif not give(after, quote.currency, quote.total, newUid) then
+		return "space"
+	end
+	account.stash.grids = after.grids
+	if items[1].id ~= "crowns" then
+		local marks = 0
+		for _, item in items do
+			marks += Traders.worth(person, item) or 0
+		end
+		local record = Deals.record(account, trader, now)
+		record.rep += Traders.repFor(marks)
+	end
+	return nil
+end
+
+return Deals
