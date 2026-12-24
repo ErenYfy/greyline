@@ -59,7 +59,7 @@ A `QuestSpot` part lies where something should be left, invisible and without co
 
 ## Pages of the lobby
 
-A page is a module with `solve(width, height)` (a sheet, started with `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its name to `PAGES` in `Raid/LobbyLayout`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The button "back" is taken care of.
+A page is a module with `solve(width, height, notes)` (a sheet, from `Page.start` and `Page.finish` in `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its tab to `Menu/LobbyBar`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The action "back" is taken care of.
 
 ## What enemies read from the map
 
@@ -131,6 +131,8 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 
 `python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and medical item in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose` or `ActPose`.
 
+No hand is placed by eye. `Guns/Grips` has the underside, the magazine and the bolt or charging handle of every gun, measured on its model, and the poses put the hands there. After a new gun or a changed model run `python tools/holds/grips.py <claude-items>` (after `tools/gun_points.luau`). `tests/holds.spec.luau` fails when a gun isn't measured or a hand is off it in any pose.
+
 ## Rules
 
 - Put rules and maths in `src/shared` with no Roblox services, and write specs for them. Services stay in thin files.
@@ -141,5 +143,6 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 - Recordings are dry. Echo comes only from `client/Echo` (indoors) and the far-off takes.
 - No stand-in models, and no uploads to Roblox until Eren says so.
 - Server files can be tested with fake players: see `tests/server.luau`.
+- `tests/buildings.luau` puts the raid server into a real area of the map, with its walls, stairs and doors. `tests/buildings.spec.luau` checks that enemies get into every room and never hang; a doorway they use needs 4.2 studs free of furniture.
 - `tests/crowd.luau` plays whole raids at random and counts every item. New remotes go in its `REMOTES` list, new places in its map.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.

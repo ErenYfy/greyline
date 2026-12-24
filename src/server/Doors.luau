@@ -18,6 +18,7 @@ type Door = { model: Model, leaf: BasePart, hinge: CFrame, middle: CFrame, swing
 
 local Doors = {}
 
+local ASIDE = 60 -- degrees: opened less than this, a door is still in the way
 local PUSH = 5 -- studs at which an enemy opens a door it walks towards
 
 local doors: { [Instance]: Door } = {}
@@ -28,6 +29,15 @@ local function turnTo(door: Door, turn: number)
 	door.model:SetAttribute("Turn", turn)
 	door.model:SetAttribute("Open", turn ~= 0)
 	door.usableAt = os.clock() + Layout.TIME
+end
+
+-- Enemies plan their way through the leaf and open it (see Doors.push). It
+-- never stops them, or one standing open in a small room would keep them there.
+local function letEnemies(leaf: BasePart)
+	leaf.CollisionGroup = "Doors"
+	local pass = Instance.new("PathfindingModifier")
+	pass.PassThrough = true
+	pass.Parent = leaf
 end
 
 local function build(point: BasePart, folder: Instance)
@@ -58,10 +68,7 @@ local function build(point: BasePart, folder: Instance)
 		leaf.Material = Enum.Material.Glass
 	end
 	if key == nil then
-		-- Enemies plan their way through it, see Doors.push.
-		local pass = Instance.new("PathfindingModifier")
-		pass.PassThrough = true
-		pass.Parent = leaf
+		letEnemies(leaf)
 	end
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
@@ -110,6 +117,7 @@ local function unlock(player: Player, door: Door): boolean
 	Inventory.useUp(person, key)
 	InventoryServer.touched(player)
 	door.model:SetAttribute("Locked", false)
+	letEnemies(door.leaf)
 	return true
 end
 
@@ -141,7 +149,7 @@ function Doors.push(position: Vector3, way: Vector3)
 		if
 			offset.Magnitude < PUSH
 			and offset:Dot(way) > 0
-			and not door.model:GetAttribute("Open")
+			and math.abs(door.model:GetAttribute("Turn") :: number) < ASIDE
 			and not door.model:GetAttribute("Locked")
 			and os.clock() >= door.usableAt
 		then

@@ -15,6 +15,7 @@ local DROP = 9 -- jumped down without thinking
 
 -- Open in the middle, so their box would lie: only what stands on the floor counts.
 local OPEN = {
+	tunnel_portal = true,
 	car_lift = true,
 	price_sign = true,
 	guard_tower = true,
@@ -258,6 +259,8 @@ local function open(solid: { number }, y: number, other: number): boolean
 	end
 	return true
 end
+
+Walk.open = open
 
 -- Every place that can be reached from the starting points, by number. With
 -- `back`, every place the starting points can be reached from. `shut` lists

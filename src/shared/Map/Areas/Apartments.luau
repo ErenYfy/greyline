@@ -34,7 +34,7 @@ local FLATS = {
 	},
 	{
 		{ "kitchen_range", 30, 2.4, 0, "kitchen" },
-		{ "canteen_table", 28, 13, 0 },
+		{ "canteen_table", 26, 13, 0 },
 		{ "bed", 8, 9, 180, "shelf" },
 		{ "carton_pile", 3, 20, 40 },
 		{ "drinks_fridge", 21, 2, 0 },

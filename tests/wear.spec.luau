@@ -244,13 +244,13 @@ return {
 			assert(Shapes.get(uniform.id), uniform.id)
 		end
 		for _, size in { { 1920, 1080 }, { 1024, 768 }, { 1366, 768 } } do
-			local wear, close = 0, 0
+			local wear, home = 0, 0
 			for _, e in UniformLayout.solve(Uniforms.DEFAULT, size[1], size[2]) do
 				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
 				wear += if e.action and e.action.name == "pick" then 1 else 0
-				close += if e.action and e.action.name == "back" then 1 else 0
+				home += if e.action and e.action.arg == "raid" then 1 else 0
 			end
-			assert(wear == #Uniforms.list - 1 and close == 1)
+			assert(wear == #Uniforms.list - 1 and home == 1)
 		end
 	end,
 	["a player swings what they have, and a new item starts up"] = function()

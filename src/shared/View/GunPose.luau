@@ -4,6 +4,7 @@
 -- offline preview pictures use exactly what the game shows.
 local Cycles = require("./Cycles")
 local Ease = require("../Core/Ease")
+local Grip = require("./Grip")
 local GunParts = require("./GunParts")
 local Guns = require("../Guns")
 local Holds = require("./Holds")
@@ -56,8 +57,13 @@ local function handle(rig: Guns.Rig): Vector3
 	return rig.pivots.ChargingHandle or rig.pivots.Bolt or rig.points.Port
 end
 
+-- The end of it, where the hand is.
+local function knob(rig: Guns.Rig): Vector3
+	return rig.grips.handle or handle(rig)
+end
+
 -- A gun with its handle far ahead comes closer to the other hand for a reload.
-local ARM = 2.1 -- studs
+local ARM = 2.08 -- studs
 
 local function withinReach(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
 	local away = gun * handle(rig) - hold.left.shoulder
@@ -114,27 +120,30 @@ local function blend(rig: Guns.Rig, a: CFrame, b: CFrame, t: number): CFrame
 	return (a * grip):Lerp(b * grip, t) * grip:Inverse()
 end
 
--- On a long handguard the other hand stays this close to the grip, or the arm
--- wouldn't reach.
-local REACH = 0.98
-
+-- What the other hand holds: the underside of the gun, or the grip.
 local function supportAt(rig: Guns.Rig, hold: Holds.Hold): Vector3
-	local at = rig.points[hold.supportAt]
-	return Vector3.new(at.X, at.Y, math.max(at.Z, rig.points.PistolGrip.Z - REACH))
+	local grip = rig.points.PistolGrip
+	if hold.reach then
+		return Grip.under(rig, math.max(rig.points.Handguard.Z, grip.Z - hold.reach))
+	end
+	return grip
 end
 GunPose.supportAt = supportAt
 
 -- The firing hand's end, from the grip point: far enough in to close around it.
 local TRIGGER_HAND = Vector3.new(-0.10, 0.02, -0.08)
--- Where the hand holds the magazine, measured from the magazine's own pivot.
-local MAG_HAND = Vector3.new(-0.10, -0.36, 0.02)
-local PORT_HAND = Vector3.new(-0.1, -0.12, 0.05) -- pushing a round in
+local PORT_HAND = Vector3.new(-0.05, -0.07, -0.06) -- pushing a round in
 -- The firing hand on a bolt handle, which is on the right.
-local BOLT_HAND = Vector3.new(0.14, -0.04, 0.1)
-local CHARGE_HAND = Vector3.new(-0.12, 0.02, 0.05)
+local BOLT_HAND = Vector3.new(0.02, -0.02, 0.04)
+local CHARGE_HAND = Vector3.new(-0.03, 0.02, 0.05)
 -- Pulled straight out of the well before it swings away.
 local MAG_OUT = Vector3.new(-0.04, -0.62, 0.06)
 local POUCH = CFrame.new(-0.45, -1.75, -0.55) * CFrame.Angles(math.rad(-35), math.rad(20), math.rad(15))
+
+-- The hand on the magazine, from the magazine's own pivot.
+local function magazineHand(rig: Guns.Rig, hold: Holds.Hold): Vector3
+	return (rig.grips.magazine or rig.pivots.Magazine) - rig.pivots.Magazine + hold.magazine
+end
 
 local function handPlace(
 	place: string,
@@ -142,27 +151,29 @@ local function handPlace(
 	rig: Guns.Rig,
 	hold: Holds.Hold,
 	charge: number,
-	pull: Vector3?
+	pull: Vector3?,
+	lift: number?
 ): (Vector3, CFrame)
 	local seated = gun * CFrame.new(rig.pivots.Magazine)
+	local onMagazine = magazineHand(rig, hold)
 	if place == "handguard" then
 		return gun * (supportAt(rig, hold) + hold.support), seated
 	elseif place == "boltCatch" then
-		return gun * ((rig.pivots.BoltCatch or rig.pivots.SlideStop) + Vector3.new(-0.08, -0.13, 0.02)),
+		return gun * ((rig.pivots.BoltCatch or rig.pivots.SlideStop) + Vector3.new(-0.05, -0.08, -0.06)),
 			seated
 	elseif place == "charge" then
 		local back = Vector3.new(0, 0, GunParts.travel(rig) * charge)
-		return gun * (handle(rig) + CHARGE_HAND + back), seated
-	elseif place == "port" then
+		return gun * (GunParts.bolt(0, lift or 0) * knob(rig) + CHARGE_HAND + back), seated
+	elseif place == "port" or (place == "seated" and rig.grips.magazine == nil) then
 		local port = rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.points.Port
 		return gun * (port + PORT_HAND), seated
 	elseif place == "seated" then
-		return seated * MAG_HAND, seated
+		return seated * onMagazine, seated
 	elseif place == "below" then
 		local below = seated * CFrame.new(pull or MAG_OUT)
-		return below * MAG_HAND, below
+		return below * onMagazine, below
 	elseif place == "pouch" then
-		return POUCH * MAG_HAND, POUCH
+		return POUCH * onMagazine, POUCH
 	end
 	error(`unknown hand place {place}`)
 end
@@ -232,12 +243,12 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		if part then
 			cycle = if p >= part[1] and p < part[2] then (p - part[1]) / (part[2] - part[1]) else nil
 		end
-		local handA, magA = handPlace(from.place, pose, rig, hold, charge, timeline.pull)
-		local handB, magB = handPlace(to.place, pose, rig, hold, charge, timeline.pull)
+		local handA, magA = handPlace(from.place, pose, rig, hold, charge, timeline.pull, lift)
+		local handB, magB = handPlace(to.place, pose, rig, hold, charge, timeline.pull, lift)
 		support = handA:Lerp(handB, t)
 		if p >= timeline.carry[1] and p < timeline.carry[2] then
 			magazine = magA:Lerp(magB, t)
-			support = (magazine :: CFrame) * MAG_HAND
+			support = (magazine :: CFrame) * magazineHand(rig, hold)
 		elseif timeline.drop and p >= timeline.drop and p < timeline.carry[1] then
 			local seconds = (p - timeline.drop) * gun.reloadTime[reload.kind]
 			local fall = 0.5 * GRAVITY * seconds * seconds
@@ -267,8 +278,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		local back = Vector3.new(0, 0, GunParts.travel(rig) * charge)
 		if up then
 			lift = Ease.window(cycle, up[1], up[2], up[3], up[4])
-			local knob = pose * (handle(rig) + BOLT_HAND + back)
-			trigger = trigger:Lerp(knob, Ease.window(cycle, 0, up[1], up[4], 1))
+			local onBolt = pose * (GunParts.bolt(charge, lift) * knob(rig) + BOLT_HAND)
+			trigger = trigger:Lerp(onBolt, Ease.window(cycle, 0, up[1], up[4], 1))
 		elseif reload == nil then
 			support += pose:VectorToWorldSpace(back)
 		end

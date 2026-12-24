@@ -343,7 +343,7 @@ return {
 					end
 				end
 			end
-			assert(names.take and names.tab and names.choose and names.back)
+			assert(names.take and names.tab and names.choose and names.go)
 		end
 		local loading = QuestLayout.solve({
 			width = 1366,
