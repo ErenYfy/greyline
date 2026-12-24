@@ -252,21 +252,28 @@ for name, maps in plan.surfaces do
 		table.insert(problems, `the game has no surface {name}`)
 		continue
 	end
-	local variant, whole = make("MaterialVariant", name), true
-	variant.BaseMaterial = (Enum :: any).Material[surface.base]
-	variant.StudsPerTile = surface.tile
-	for kind, key in maps do
-		local picture = uri(key)
-		whole = whole and picture ~= nil
-		if picture then
-			variant[MAPS[if kind == "Color" then "BaseColor" else kind]] = picture
-		end
+	local whole = true
+	for _, key in maps do
+		whole = whole and uri(key) ~= nil
 	end
-	if whole then
-		save(`surfaces/{name}.rbxm`, variant)
-		made.Surfaces = (made.Surfaces or 0) + 1
-	else
+	if not whole then
 		waiting += 1
+		continue
+	end
+	local function variant(file: string, base: string)
+		local made = make("MaterialVariant", file)
+		made.BaseMaterial = (Enum :: any).Material[base]
+		made.StudsPerTile = surface.tile
+		for kind, key in maps do
+			made[MAPS[if kind == "Color" then "BaseColor" else kind]] = uri(key)
+		end
+		save(`surfaces/{file}.rbxm`, made)
+	end
+	variant(name, surface.base)
+	made.Surfaces = (made.Surfaces or 0) + 1
+	-- The ground only takes variants of its own material (server/Map).
+	if surface.terrain then
+		variant(`ground_{name}`, surface.terrain)
 	end
 end
 
@@ -282,7 +289,8 @@ local function fill(path: string, keys: { [string]: string })
 		end
 	end
 	table.sort(rows)
-	if #rows == 0 and not fs.isFile(path) then
+	if not fs.isFile(path) then
+		print(`{path} isn't in the game yet, so {#rows} ids have no place`)
 		return
 	end
 	local source = fs.readFile(path)

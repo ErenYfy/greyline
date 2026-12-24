@@ -271,13 +271,18 @@ local function ground()
 	end
 end
 
-function Map.start()
+-- `only` leaves out everything but the ground and that one area.
+function Map.start(only: string?)
 	ground()
 	for _, area in Layout.areas do
-		build(area.zone, area.build())
+		if only == nil or area.zone == only then
+			build(area.zone, area.build())
+		end
 	end
-	build("Roads", Layout.roads.build())
-	build("Edges", Layout.edges())
+	if only == nil then
+		build("Roads", Layout.roads.build())
+		build("Edges", Layout.edges())
+	end
 	folder.Parent = workspace
 	local names = {}
 	for name in missing do

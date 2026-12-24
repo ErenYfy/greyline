@@ -1,6 +1,6 @@
 """Packs everything the game needs from Roblox into one folder to upload from.
 
-    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons> [--effects <pictures>]
+    python tools/upload/plan.py <export> <out> --items <claude-items> --sounds <sounds> --icons <icons> [--effects <pictures>] [--first <list>]
 
 <export> is what tools/upload/export.py wrote. Nothing is uploaded from here.
 Writes <out>/plan.json and <out>/parts/*.zip, small enough to move one by one.
@@ -11,6 +11,9 @@ plan.json holds
     models   what each uploaded model must turn into: size, place and look of
              every mesh. tools/upload/assemble.luau builds them from it
     surfaces the map's tiling surfaces, and `overlays` its see-through pictures
+
+With --first only what tools/upload/first.luau lists is packed: the smallest
+thing worth looking at, to go up before everything else.
 
 A picture that is all black where metal would be is not uploaded: Roblox takes
 no picture as "no metal".
@@ -117,16 +120,28 @@ def main():
     for name in ("items", "sounds", "icons"):
         args.add_argument(f"--{name}", required=True)
     args.add_argument("--effects")
+    args.add_argument("--first")
     args = args.parse_args()
+    first = json.load(open(args.first)) if args.first else None
+
+    def packed(what, name):
+        """Everything is, unless there is a list."""
+        return first is None or (name.startswith(tuple(first[what])) if what == "sounds" else name in first[what])
+
     manifest = json.load(open(f"{args.export}/manifest.json"))
     props = f"{args.export}/Props"
     models = {**manifest["models"], "Props": manifest["props"]}
     plan, wanted = Plan(), {}
 
-    jobs = [(shelf, id) for shelf in SHELVES for id in sorted(models.get(shelf, {}))]
+    jobs = [(shelf, id) for shelf in SHELVES for id in sorted(models.get(shelf, {}))
+            if packed("props" if shelf == "Props" else "items", id)]
+    if first:
+        # The props need surfaces too.
+        first["surfaces"] += [part["surface"] for id in first["props"] if id in models["Props"] for part in models["Props"][id]["parts"]]
+        print("no model for", ", ".join(sorted({*first["items"], *first["props"]} - {id for _, id in jobs})))
     path = {job: f"{props}/{job[1]}.fbx" if job[0] == "Props" else "/".join((args.export, *job, job[1])) + ".fbx" for job in jobs}
-    marks = {kind: sorted({m["textures"][kind] for s in manifest["models"].values() for i in s.values()
-                           for m in i.values() if kind in m["textures"]}) for kind in ("Metalness", "BaseColor")}
+    marks = {kind: sorted({m["textures"][kind] for shelf, id in jobs if shelf != "Props"
+                           for m in models[shelf][id].values() if kind in m["textures"]}) for kind in ("Metalness", "BaseColor")}
     tiled = {os.path.basename(f).rsplit("_", 1)[0] for f in manifest["surfaces"] if f.startswith("surfaces/")}
     with ProcessPoolExecutor() as pool:
         found = dict(zip(jobs, pool.map(boxes, [path[job] for job in jobs], chunksize=16)))
@@ -167,12 +182,15 @@ def main():
         name = name.removesuffix(".png")
         if folder == "surfaces":
             surface, kind = name.rsplit("_", 1)
+            if not packed("surfaces", surface):
+                continue
             surfaces.setdefault(surface, {})[kind] = plan.add(f"map/{name}", f"{props}/{file}")
-        elif folder == "pictures/overlays":
+        elif folder == "pictures/overlays" and packed("overlays", name):
             overlays[name] = plan.add(f"map/overlay_{name}", f"{props}/{file}")
 
     def pictures(folder, start):
         names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".png")] if folder else []
+        names = [name for name in names if packed("items", name)]
         return {name: plan.add(f"{start}/{name}", f"{folder}/{name}.png") for name in names}
 
     icons, effects = pictures(args.icons, "icon"), pictures(args.effects, "effect")
@@ -183,7 +201,7 @@ def main():
         for at, _, files in os.walk(parts):
             for file in files:
                 name, ending = os.path.splitext(os.path.relpath(os.path.join(at, file), parts))
-                if KINDS.get(ending) == "Audio":
+                if KINDS.get(ending) == "Audio" and packed("sounds", start + name):
                     assert start + name not in sounds, f"two files for the sound {start + name}"
                     sounds[start + name] = os.path.join(at, file)
     rank = lambda name: next((i for i, s in enumerate(FIRST_SOUNDS) if name.startswith(s)), len(FIRST_SOUNDS))  # noqa: E731

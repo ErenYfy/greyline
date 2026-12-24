@@ -112,7 +112,15 @@ def picture(path):
     assert data[:4] == b"\x89PNG", f"{os.path.basename(path)} is no PNG"
     wide, high = struct.unpack(">II", data[16:24])
     assert max(wide, high) <= PIXELS, f"{os.path.basename(path)} is {wide} x {high}"
-    return hashlib.sha256(data).hexdigest()[:16], max(wide, high)
+    # Colours of one item share most of their pictures, saved at another time.
+    # Only the drawing counts, not the date in the file.
+    drawing, at = hashlib.sha256(), 8
+    while at < len(data):
+        length, chunk = struct.unpack(">I4s", data[at : at + 8])
+        if chunk in (b"IHDR", b"PLTE", b"tRNS", b"IDAT"):
+            drawing.update(data[at + 8 : at + 8 + length])
+        at += 12 + length
+    return drawing.hexdigest()[:16], max(wide, high)
 
 
 def export(job):
