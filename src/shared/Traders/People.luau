@@ -8,6 +8,7 @@ export type Trader = {
 	role: string,
 	line: string, -- what they say when you walk in
 	currency: "marks" | "crowns",
+	repairs: boolean?, -- guns and armor, for Marks
 	-- By kind (see Traders.kind): the dearest price on the shelf at level 1, 2,
 	-- 3 and 4. What costs more than that isn't sold, only found or swapped.
 	sells: { [string]: { number } },
@@ -83,8 +84,9 @@ People.list = {
 	{
 		id = "tinker",
 		name = "Tinker",
-		role = "Gun parts and tools",
+		role = "Gun parts, tools and repairs",
 		line = "Don't throw that away. I can use that.",
+		repairs = true,
 		currency = "marks",
 		sells = {
 			part = { 8000, 20000, 45000, 120000 },
