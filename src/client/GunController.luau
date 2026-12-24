@@ -74,6 +74,13 @@ local kickTurn = Spring.new(Vector3.zero, 24, 0.55)
 local sway = Sway.new()
 local pendingClimb, pendingSide, settling = 0, 0, 0
 
+-- The colour the character's own arms have: that of the uniform.
+local function sleeveColour(side: string): Color3
+	local character = Players.LocalPlayer.Character
+	local arm = character and character:FindFirstChild(`{side}UpperArm`)
+	return if arm and arm:IsA("BasePart") then arm.Color else Color3.fromRGB(86, 90, 66)
+end
+
 local function sleeve(name: string): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -81,7 +88,6 @@ local function sleeve(name: string): Part
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.Color = Color3.fromRGB(86, 90, 66)
 	part.Material = Enum.Material.Fabric
 	return part
 end
@@ -399,6 +405,7 @@ function GunController.step(dt: number)
 	for i, block in { left.upper, left.fore, right.upper, right.fore } do
 		h.arms[i].Size = block.size
 		h.arms[i].CFrame = world * block.cframe
+		h.arms[i].Color = sleeveColour(if i <= 2 then "Left" else "Right")
 	end
 end
 

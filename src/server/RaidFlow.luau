@@ -24,6 +24,7 @@ local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Saves = require("./Saves")
 local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
 local Travel = require("./Travel")
+local Uniforms = require("./Uniforms")
 local Wear = require("./Wear")
 local Weather = require("./Weather")
 
@@ -300,12 +301,19 @@ function deploy(player: Player, runner: Runner)
 	placed[place] = (placed[place] or 0) + 1
 	local at = onGround(Spawns.spot(places[place], (placed[place] - 1) % 16 + 1))
 	local character = Characters.spawn(player, at)
+	if runners[player] ~= runner then
+		return
+	elseif runner.state ~= "in" then
+		Characters.remove(player) -- the time ran out before they were there
+		return
+	end
 	local person = character and Saves.enter(player)
-	if character == nil or person == nil or runners[player] ~= runner then
+	if character == nil or person == nil then
+		runner.state = "waiting" -- the clock tries again
 		return
 	end
 	InventoryServer.wear(player, person)
-	Wear.follow(character, person)
+	Wear.follow(character, person, Uniforms.of(player))
 	tell(player, runner)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart

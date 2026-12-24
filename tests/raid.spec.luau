@@ -288,7 +288,18 @@ return {
 				end
 			end
 			for _, name in
-				{ "start", "leave", "kick", "accept", "decline", "invite", "stash", "quests", "insurance" }
+				{
+					"start",
+					"leave",
+					"kick",
+					"accept",
+					"decline",
+					"invite",
+					"stash",
+					"quests",
+					"insurance",
+					"uniform",
+				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)
 			end

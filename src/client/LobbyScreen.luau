@@ -21,6 +21,7 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
+local UniformScreen = require("./UniformScreen")
 
 local LobbyScreen = {}
 
@@ -47,6 +48,7 @@ local PAGES: { [string]: Page } = {
 	market = MarketScreen,
 	quests = QuestScreen,
 	traders = TraderScreen,
+	uniform = UniformScreen,
 } :: any
 local page: string? = nil
 

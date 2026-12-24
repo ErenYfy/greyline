@@ -26,6 +26,7 @@ export type Shape = {
 	lens: { name: string, alpha: number }?,
 	-- Pieces that swing up out of the way. Models are made in the up position.
 	hinge: { pivot: Vector3, up: number, moving: { string } }?,
+	window: number?, -- degrees one sees through a visor that is down, top to bottom
 	slides: { string }?,
 	mount: string?, -- sits on this helmet part instead of on the helmet
 	-- What is in the way of what on a head (see Rules).

@@ -26,6 +26,7 @@ export type Data = {
 	stash: Items.Item?,
 	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
+	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
 	hideout: Hideout.State,
@@ -59,6 +60,7 @@ end
 local profiles: { [Player]: any } = {}
 local raids: { [Player]: Items.Item } = {}
 local loaded: { (player: Player, data: Data) -> () } = {}
+local ending: { [Player]: boolean } = {} -- their last save is being made, no need for another
 local leaving: { (player: Player) -> () } = {}
 local entered: { (player: Player, person: Items.Item) -> () } = {}
 local settled: { (player: Player, data: Data) -> () } = {}
@@ -109,6 +111,22 @@ local function prepare(player: Player, data: Data)
 	end
 end
 
+-- Whoever goes in the middle of a raid dies in it.
+local function abandon(player: Player)
+	ending[player] = true
+	for _, callback in leaving do
+		callback(player)
+	end
+	Saves.die(player)
+	ending[player] = nil
+end
+
+local function save(player: Player)
+	if not ending[player] then
+		profiles[player]:Save()
+	end
+end
+
 local function join(player: Player)
 	local profile = store:StartSessionAsync(`player_{player.UserId}`, {
 		Cancel = function()
@@ -121,6 +139,13 @@ local function join(player: Player)
 	end
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	profile.OnLastSave:Connect(function(reason: string)
+		-- Someone joined another server with the same account. Without this they'd
+		-- keep what they had, and so would whoever they gave it to in the raid.
+		if reason == "External" and profiles[player] == profile then
+			abandon(player)
+		end
+	end)
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		raids[player] = nil
@@ -150,10 +175,7 @@ local function leave(player: Player)
 	end
 	-- Quitting in a raid is dying in it, unless it was the server that quit.
 	if not ProfileStore.IsClosing then
-		for _, callback in leaving do
-			callback(player)
-		end
-		Saves.die(player)
+		abandon(player)
 	end
 	raids[player] = nil
 	profiles[player] = nil
@@ -246,7 +268,7 @@ function Saves.extract(player: Player)
 		data.person = person
 		raids[player] = nil
 		settle(player, data)
-		profiles[player]:Save()
+		save(player)
 	end
 end
 
@@ -265,7 +287,7 @@ function Saves.die(player: Player): Items.Item?
 		end
 	end
 	settle(player, data)
-	profiles[player]:Save()
+	save(player)
 	return body
 end
 

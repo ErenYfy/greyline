@@ -268,6 +268,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		face = true,
 		lens = { name = "Head_Lens", alpha = 0.3 },
 		hinge = { pivot = Vector3.new(0, 0.18, -0.06), up = 50, moving = { "Head_Frame", "Head_Lens" } },
+		window = 61,
 		fits = {
 			helmet_hc4_shield = { move = Vector3.new(0, 0, 0) },
 		},
@@ -301,6 +302,7 @@ local shapes: { [string]: Types.Shape | string } = {
 			up = 47,
 			moving = { "Head_Plate", "Head_Lens", "Head_Arms" },
 		},
+		window = 21,
 		fits = {
 			helmet_kordava_k63 = { move = Vector3.new(0, 0, 0) },
 		},
@@ -424,6 +426,7 @@ local shapes: { [string]: Types.Shape | string } = {
 			up = 64,
 			moving = { "Head_Plate", "Head_Lens", "Head_Arms" },
 		},
+		window = 29,
 		fits = {
 			helmet_kordava_lynx = { move = Vector3.new(0, 0, 0) },
 		},
@@ -522,6 +525,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 		face = true,
 		hinge = { pivot = Vector3.new(0, 0.17, -0.03), up = 50, moving = { "Head_Plate" } },
+		window = 19,
 		fits = {
 			helmet_anvil = { move = Vector3.new(0, 0, 0) },
 		},
@@ -674,6 +678,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		clashes = { "hp_strake_g24" },
 		lens = { name = "Head_Lens", alpha = 0.1 },
 		hinge = { pivot = Vector3.new(0, 0.262, -0.1), up = 86, moving = { "Head_Frame", "Head_Lens" } },
+		window = 78,
 		fits = {
 			helmet_bump_tn = { move = Vector3.new(0, -0.002, 0), scale = Vector3.new(1.015, 1, 1) },
 			helmet_calder_cb = { move = Vector3.new(0, -0.103, 0), scale = Vector3.new(1.012, 1, 1) },

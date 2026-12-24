@@ -130,6 +130,9 @@ return {
 		local a, b = lobby.join(1), lobby.join(2)
 		local c = other.join(3)
 		lobby.pass(0.2)
+		lobby.ask(a, "Uniform", "uniform_field_wood")
+		lobby.ask(a, "Uniform", "uniform_of_a_cheater")
+		assert(lobby.last(a, "Uniform")[1] == "uniform_field_wood")
 		lobby.ask(a, "LobbyAsk", "invite", 2)
 		assert(lobbyView(lobby, b).invites[1].name == "Player1")
 		lobby.ask(b, "LobbyAsk", "accept", 1)
@@ -172,6 +175,8 @@ return {
 		end
 		assert((at(a2) - at(b2)).Magnitude < 12 and (at(a2) - at(b2)).Magnitude > 4)
 		assert((at(a2) - at(c2)).Magnitude > 900, "another squad next door")
+		assert(string.find(a2.Character:GetAttribute("Worn"), "uniform_field_wood", 1, true))
+		assert(string.find(b2.Character:GetAttribute("Worn"), "uniform_combat_multi", 1, true))
 		local inventory = raid.load("InventoryServer")
 		assert(inventory.person(a2).parts.primary.uid == before)
 		carry(inventory, a2, "marks", 700)

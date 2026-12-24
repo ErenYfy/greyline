@@ -22,6 +22,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+local WearRules = require(ReplicatedStorage.Shared.Wear.Rules)
 local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 
 type Zone = Items.Zone
@@ -191,14 +192,16 @@ function Health.add(character: Model)
 	add(character, nil)
 end
 
--- Adds a piece and what is fitted to it: a visor or plate protects as well.
-local function addArmor(pieces: { Armor.Piece }, item: Item)
+-- Adds a piece and what is fitted to it: a plate protects as well, and a visor
+-- when it is down.
+local function addArmor(pieces: { Armor.Piece }, item: Item, visorDown: boolean)
 	local def = Items.get(item.id)
-	if def and def.armor then
-		table.insert(pieces, { armor = def.armor, item = item })
+	local armor = def and WearRules.armor(def, visorDown)
+	if armor then
+		table.insert(pieces, { armor = armor, item = item })
 	end
 	for _, part in item.parts or {} do
-		addArmor(pieces, part)
+		addArmor(pieces, part, visorDown)
 	end
 end
 
@@ -211,7 +214,7 @@ function Health.setArmor(character: Model, items: { Item })
 	end
 	patient.worn = {}
 	for _, item in items do
-		addArmor(patient.worn, item)
+		addArmor(patient.worn, item, true)
 	end
 end
 
@@ -221,8 +224,9 @@ local function worn(patient: Patient): { Armor.Piece }
 		return patient.worn
 	end
 	local pieces: { Armor.Piece } = {}
+	local visorDown = patient.character:GetAttribute("VisorDown") == true
 	for _, item in person.parts or {} do
-		addArmor(pieces, item)
+		addArmor(pieces, item, visorDown)
 	end
 	return pieces
 end

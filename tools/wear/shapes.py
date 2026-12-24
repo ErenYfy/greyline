@@ -133,6 +133,23 @@ def head_facts(kind, pieces, rig):
     return lines
 
 
+EYE = (0, 0, -0.35)  # studs, from the centre of the head
+
+
+def window(pieces, hinge):
+    """How many degrees up and down one sees through a visor that is down."""
+    pivot = np.array([v / gear.STUD for v in hinge["pivot"]])
+    turn = np.radians(-hinge["upDegrees"])
+    c, s = np.cos(turn), np.sin(turn)
+    down = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+    solid = [pieces[n]["tri"] for n in hinge["moving"] if n != "Head_Lens" and n in pieces]
+    points = sample((np.concatenate(solid) - pivot) @ down.T + pivot, 0.02) - EYE
+    ahead = points[(np.abs(points[:, 0]) < 0.12) & (points[:, 2] < 0)]
+    angles = np.sort(np.degrees(np.arctan2(ahead[:, 1], -ahead[:, 2])))
+    angles = np.concatenate([[-60], angles[np.abs(angles) < 60], [60]])
+    return np.diff(angles).max()
+
+
 def tint(folder, item, pieces):
     """Main colour of the cloth on each body part, for the body underneath."""
     files = json.load(open(f"{folder}/{item}/pbr.json"))
@@ -216,6 +233,8 @@ def describe(folder, item):
             f"\t\thinge = {{ pivot = {vector([v / gear.STUD for v in hinge['pivot']])}, "
             f"up = {number(hinge['upDegrees'])}, moving = {{ {moving} }} }},"
         )
+        if "attachTo" not in rig and "slides" not in rig:
+            lines.append(f"\t\twindow = {window(pieces, hinge):.0f},")
     if "slides" in rig:
         lines.append("\t\tslides = { " + ", ".join(f'"{n}"' for n in rig["slides"]) + " },")
     if "attachTo" in rig:
