@@ -106,7 +106,7 @@ function RadioHill.build(): Sketch.Sketch
 			{ "oil_drum", -863.4, 24, 40 },
 			{ "pallet", -806, -36, 10 },
 			{ "tyre_stack", -858, 36, 0 },
-			{ "rock", -794, 6, 30 },
+			{ "rock", -783, 3, 30 },
 			{ "rock", -868, -40, 100 },
 			{ "rock", -796, 36, 210 },
 		} :: { { any } }

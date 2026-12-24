@@ -939,9 +939,9 @@ local function streets(s: Sketch.Sketch)
 		end
 	end
 	-- Power line down the back lane, and what belongs on a pavement.
-	for z = -100, 380, 60 do
+	for z = -70, 350, 60 do
 		s:prop("power_pole", -166, -0.6, z, 0)
-		if z < 380 then
+		if z < 350 then
 			s:prop("wire_60", -166, -0.6, z + 30, 0)
 		end
 	end
