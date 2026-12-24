@@ -18,7 +18,6 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import render as r  # noqa: E402
 
-r.netting()
 cols = math.ceil(math.sqrt(len(NAMES)))
 rows = math.ceil(len(NAMES) / cols)
 s = r.scene
