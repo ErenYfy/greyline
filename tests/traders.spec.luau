@@ -420,7 +420,7 @@ return {
 		-- Scrolled under the top bar, a tile can't be clicked there.
 		local tall = solve(1920, 1080, { trader = "ilse", shelfScroll = 40 })
 		local first = has(tall, "pick")
-		assert(Sheet.at(tall, first.x + 5, 110) == nil and Sheet.at(tall, first.x + 5, 180).name == "filter")
+		assert(Sheet.at(tall, first.x + 5, 110) == nil and Sheet.at(tall, first.x + 5, 135).name == "filter")
 		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
 	end,
 	["a deal in the lobby changes the save and the screen"] = function()
