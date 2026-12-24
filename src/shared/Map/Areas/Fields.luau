@@ -40,6 +40,17 @@ local CAMPS = {
 	{ -842, 916, 150 }, -- south-west
 }
 
+-- Lamps along the roads, so that at night and in fog there is always a next
+-- light to walk to: x, z, turn (towards the road).
+local LAMPS = {
+	{ -22, -230, 90 },
+	{ -22, 560, 90 },
+	{ 330, 94, 0 },
+	{ 700, 71, 0 },
+	{ -240, 130, 0 },
+	{ -690, 131, 0 },
+}
+
 -- Smaller cover: what, where, turned how far.
 local COVER: { { any } } = {
 	{ "rocks", -940, 652, 20 }, -- both sides of the squad's way out
@@ -437,6 +448,9 @@ function Fields.build(): Sketch.Sketch
 	end
 	for _, r in RUINS do
 		ruin(s, put, r[1], r[2], r[3])
+	end
+	for _, l in LAMPS do
+		s:prop("lamp_post", l[1], Ground.height(l[1], l[2]) - 0.2, l[2], l[3])
 	end
 	for i, c in CAMPS do
 		camp(s, put, i, c[1], c[2], c[3])
