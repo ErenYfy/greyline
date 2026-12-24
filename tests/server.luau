@@ -16,10 +16,15 @@ local Server = {}
 local EPOCH = 1_800_000_000
 local servers = 0
 
-type Shared = { saved: { [string]: any }, memory: { [string]: any } }
+type Shared = {
+	saved: { [string]: any },
+	memory: { [string]: any },
+	messages: { [string]: { any } }, -- to players who aren't there
+	handlers: { [string]: any },
+}
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {} }
+	return { saved = {}, memory = {}, messages = {}, handlers = {} }
 end
 
 function Server.new(together: Shared?): any
@@ -158,16 +163,40 @@ function Server.new(together: Shared?): any
 	local profileStore: any = { IsClosing = false }
 	function profileStore.New(_: string, template: any)
 		return {
+			-- Straight to whoever is there, or kept until they come.
+			MessageAsync = function(_, key: string, message: any)
+				if shares.handlers[key] then
+					shares.handlers[key](message, function() end)
+				else
+					shares.messages[key] = shares.messages[key] or {}
+					table.insert(shares.messages[key], message)
+				end
+				return true
+			end,
 			StartSessionAsync = function(_, key: string)
 				local profile: any = { Data = world.saved[key] or table.clone(template) }
 				profile.Data.lost = profile.Data.lost or {}
 				if profile.Data.progress == nil or profile.Data.progress == template.progress then
 					profile.Data.progress = { xp = 0, quests = {}, skills = {} } -- the real one copies the template
 				end
+				if profile.Data.parcels == nil or profile.Data.parcels == template.parcels then
+					profile.Data.parcels = {}
+				end
 				world.saved[key] = profile.Data
+				function profile.MessageHandler(_, handler)
+					local waiting = shares.messages[key] or {}
+					for i = #waiting, 1, -1 do
+						local message = table.remove(waiting, 1)
+						handler(message, function() end)
+					end
+					shares.handlers[key] = handler
+				end
 				profile.OnSessionEnd = signal()
-				for _, name in { "AddUserId", "Reconcile", "Save", "EndSession" } do
+				for _, name in { "AddUserId", "Reconcile", "Save" } do
 					profile[name] = function() end
+				end
+				function profile.EndSession()
+					shares.handlers[key] = nil
 				end
 				return profile
 			end,

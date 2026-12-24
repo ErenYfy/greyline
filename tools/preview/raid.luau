@@ -5,6 +5,9 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local harness = require("../../tests/harness")
 local HudLayout = harness.shared("Raid/HudLayout")
+local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
+local Inventory = harness.shared("Inventory")
+local Kit = harness.shared("Inventory/Kit")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local Vector3 = harness.Vector3
@@ -124,7 +127,8 @@ local lobby: any = {
 		{ id = 7, name = "Old_Wolf_77", asked = false },
 	},
 }
-local screen: any = { width = width, height = height, now = 0, loaded = true, xp = 9400, questsReady = 1 }
+local screen: any =
+	{ width = width, height = height, now = 0, loaded = true, xp = 9400, notes = { quests = "1 done" } }
 save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
@@ -163,3 +167,40 @@ do
 	end
 	save(name, QuestLayout.solve(view), "#000")
 end
+
+local uids = 0
+local function newUid(): string
+	uids += 1
+	return `u{uids}`
+end
+local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
+Kit.give(person, stash, newUid)
+person.parts.primary.insured = 1
+local money = Inventory.new("marks", newUid())
+money.count = 61500
+Inventory.add(stash, money)
+local pay = Inventory.new("marks", newUid())
+pay.count = 38000
+save(
+	"insurance",
+	InsuranceLayout.solve({
+		width = width,
+		height = height,
+		unix = 0,
+		me = 1,
+		person = person,
+		stash = stash,
+		parcels = {
+			{ id = "a", from = "market", at = 0, till = 200000, items = { pay } },
+			{
+				id = "b",
+				from = "insurance",
+				at = 7800,
+				till = 300000,
+				items = { Inventory.new("melee_ring7", "x"), Inventory.new("mag_ar556_30", "y") },
+			},
+		},
+		news = {},
+	}),
+	"#000"
+)
