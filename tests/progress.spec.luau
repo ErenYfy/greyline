@@ -6,8 +6,10 @@ local Extracts = harness.shared("Raid/Extracts")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Levels = harness.shared("Progress/Levels")
+local Awards = harness.shared("Progress/Awards")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Needs = harness.shared("Progress/Needs")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
 local Record = harness.shared("Progress/Record")
@@ -144,6 +146,29 @@ return {
 		assert(not Quests.take(progress, "qm_return", NOW), "twice")
 		assert(not Quests.take(progress, "qm_first", NOW), "again")
 		assert(not Quests.take(at(60), "ilse_pharmacy", NOW), "the map has no pharmacy yet")
+	end,
+	["things for a running quest are marked until there are enough"] = function()
+		for _, quest in Quests.list do
+			for i, task in quest.tasks do
+				if task.kind == "give" and task.item then
+					local progress = Quests.new()
+					local item = { uid = "x", id = task.item, found = true }
+					assert(not Needs.marked(progress, item), "not taken yet")
+					progress.quests[quest.id] = { counts = table.create(#quest.tasks, 0) }
+					assert(Needs.marked(progress, item), quest.id)
+					assert(string.find(Needs.lines(progress, item)[1], quest.name, 1, true))
+					item.found = nil
+					assert(Needs.marked(progress, item) == not task.found)
+					progress.quests[quest.id].counts[i] = Quests.needed(task)
+					item.found = true
+					local more = false
+					for j, other in quest.tasks do
+						more = more or (j ~= i and Quests.wants(other, item))
+					end
+					assert(Needs.marked(progress, item) == more)
+				end
+			end
+		end
 	end,
 	["only the right kills count"] = function()
 		local progress = at(20)
@@ -418,11 +443,37 @@ return {
 				local view: any =
 					{ width = size[1], height = size[2], name = "Longest_Name_Of_All", marks = 5 }
 				view.progress = progress
-				for _, e in PlayerLayout.solve(view) do
-					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1, e.text)
-					assert(e.y + e.h <= size[2] + 1, `{e.text} at {size[1]}`)
+				view.boards = { level = {} }
+				for i = 1, 15 do
+					view.boards.level[i] = { name = "Longest_Name_Of_All", value = 12345678, me = i == 3 }
+				end
+				for _, tab in PlayerLayout.tabs do
+					view.tab = tab.id
+					for _, e in PlayerLayout.solve(view) do
+						assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1, e.text)
+						assert(e.y + e.h <= size[2] + 1, `{e.text} at {size[1]}`)
+					end
 				end
 			end
+		end
+	end,
+	["awards are read off what somebody has done"] = function()
+		local new = Quests.new()
+		assert(next(Awards.reached(new)) == nil)
+		local raid: any = { outcome = "extracted", time = 600, kills = 10, found = 250000 }
+		Record.raid(new.record, raid)
+		Record.kill(new.record, "foreman", true, 160 * Record.STUDS)
+		local got = Awards.reached(new)
+		for _, id in { "out_1", "found_250", "raid_10", "boss_1", "far_150" } do
+			assert(got[id], id)
+		end
+		assert(not got.out_25 and not got.boss_all and not got.far_300)
+		local ids = {}
+		for _, award in Awards.list do
+			assert(not ids[award.id], award.id)
+			ids[award.id] = true
+			local now = Awards.at(award, new)
+			assert(now <= award.goal)
 		end
 	end,
 	["the quest screen fits on every window and its buttons work"] = function()

@@ -107,6 +107,18 @@ local function bang(live: Live)
 	end
 end
 
+-- One that nobody threw goes off right here: the smoke beside a supply crate.
+function Grenades.flare(id: string, position: Vector3)
+	numbers += 1
+	bang({
+		number = numbers,
+		kind = assert(Kinds.get(id), `no grenade {id}`),
+		flight = Flight.new(position, Vector3.zero),
+		bangAt = 0,
+		by = nil,
+	})
+end
+
 -- Everything they carry, counted by kind.
 local function carried(player: Player): { [string]: { Items.Item } }
 	local found: { [string]: { Items.Item } } = {}
@@ -208,12 +220,13 @@ local function onThrow(player: Player, direction: unknown, toss: unknown)
 	end)
 end
 
--- Something else that goes off like a fragmentation grenade, a mine for example.
-function Grenades.burst(position: Vector3, frag: Kinds.Frag, name: string)
+-- Something else that goes off like a fragmentation grenade: a mine, or one on a
+-- wire that somebody put there.
+function Grenades.burst(position: Vector3, frag: Kinds.Frag, name: string, by: Model?)
 	Net.event("GrenadeBang"):FireAllClients(0, "grenade_frag", position)
-	Health.blast(position, frag, nil, name)
+	Health.blast(position, frag, by, name)
 	for _, listener in listeners do
-		task.spawn(listener, "frag", position, nil)
+		task.spawn(listener, "frag", position, by)
 	end
 end
 

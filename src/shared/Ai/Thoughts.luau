@@ -72,6 +72,7 @@ export type Fight = {
 	till: number, -- when the phase ends
 	empty: number, -- peeks in a row without seeing anyone
 	role: ("hold" | "flank" | "push")?,
+	straight: boolean, -- close enough to leave its lane and go right at them
 	roleTill: number,
 	goal: Vector3?,
 	post: Post?, -- where it waits for them

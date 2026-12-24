@@ -1,6 +1,6 @@
 --!strict
 -- Main street: pharmacy, town hall, grocer, hotel, hardware shop, police station
--- and bar, with yards behind and the water tower over them.
+-- and café, with yards behind and the water tower over them.
 local Dress = require("../Dress")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
@@ -12,7 +12,7 @@ local door, gate, window, windows, holes = Shell.door, Shell.gate, Shell.window,
 local TILES = { 226, 214, 206 }
 local WHITE, SAGE, MINT: Sketch.Colour = { 226, 224, 214 }, { 134, 154, 138 }, { 168, 194, 184 }
 local OCHRE, BROWN, BLUE: Sketch.Colour = { 188, 158, 104 }, { 128, 98, 76 }, { 112, 134, 156 }
-local OAK, WINE: Sketch.Colour = { 214, 196, 172 }, { 132, 66, 60 }
+local OAK, MAROON: Sketch.Colour = { 214, 196, 172 }, { 132, 66, 60 }
 
 local function skin(surface: string, r: number, g: number, b: number): Sketch.Skin
 	return { surface = surface, colour = { r, g, b }, thick = 0.6 }
@@ -155,7 +155,7 @@ local function hotel(new: New)
 		b:outer(storey, "east", windows(3, 97, 5, 6))
 		b:outer(storey, "west", windows(3, 97, 5, 6))
 	end
-	-- Lobby and bar in front, kitchen and store behind.
+	-- Lobby and coffee counter in front, kitchen and store behind.
 	b:inner(1, "z", 48, 1, 99, { door(20), gate(46, 56, 9), door(93) })
 	b:inner(1, "x", 36, 1, 47.6, { door(36) })
 	b:inner(1, "x", 70, 1, 47.6, { door(12) })
@@ -179,7 +179,7 @@ local function hotel(new: New)
 	b:quest(1, "hotel", 60, 3.9, 28)
 	b:put(1, "sofa", 90, 8, 0)
 	b:put(1, "sofa", 104, 30, -90)
-	b:put(1, "bar_counter", 60, 86, 90, "kitchen")
+	b:put(1, "cafe_counter", 60, 86, 90, "kitchen")
 	b:put(1, "canteen_table", 84, 84, 0, "kitchen")
 	b:put(1, "canteen_table", 100, 92, 90)
 	b:put(1, "kitchen_range", 18, 97, 180, "kitchen")
@@ -212,7 +212,7 @@ local function hotel(new: New)
 	b:ladder(-1.6, 88, 0, 42)
 	b:loot(3, "weapon", 60, 12.1, 40, 30) -- on the roof
 	b:lay(1, "planks", OAK, { 48.4, 1, 109, 69.6 })
-	b:paint(1, { 48.4, 1, 109, 69.6 }, WINE, 4.2, "planks")
+	b:paint(1, { 48.4, 1, 109, 69.6 }, MAROON, 4.2, "planks")
 	b:paint(1, { 48.4, 70.4, 109, 99 }, BROWN, 5, "planks")
 	b:paint(1, { 1, 70.4, 47.6, 99 }, WHITE, 7, "tiles")
 	b:hang("east", "sign_hotel", 50, 13.2)
@@ -230,7 +230,7 @@ local function hotel(new: New)
 	b:put(1, "drinks_fridge", 55, 72.4, 0)
 	for storey = 2, 3 do
 		-- The corridor: red paint, a runner and posters. Rooms: one colour each.
-		b:paint(storey, { 24.4, 42.4, 109, 57.6 }, if storey == 2 then WINE else BLUE, 4.2)
+		b:paint(storey, { 24.4, 42.4, 109, 57.6 }, if storey == 2 then MAROON else BLUE, 4.2)
 		b:lay(
 			storey,
 			"cloth",
@@ -668,7 +668,7 @@ local function police(new: New)
 	b:close()
 end
 
-local function bar(new: New)
+local function cafe(new: New)
 	local b = new({
 		x = -140,
 		z = 310,
@@ -689,14 +689,14 @@ local function bar(new: New)
 	b:outer(2, "west", windows(2, 68, 4, 6))
 	b:outer(2, "north", windows(2, 108, 6, 6))
 	b:outer(2, "south", windows(2, 108, 6, 6))
-	-- Bar in the north, laundrette in the south-east, kitchen behind.
+	-- Café in the north, laundrette in the south-east, kitchen behind.
 	b:inner(1, "z", 44, 1, 69, { door(16), door(56) })
 	b:inner(1, "x", 40, 44.4, 109, { door(60) })
 	b:dogleg(1, 8, 40, 5.4, "east")
 	b:inner(2, "x", 38, 1, 109, { door(34), door(80) })
 	b:inner(2, "z", 58, 1, 37.6, { door(20) })
 	b:inner(2, "z", 58, 38.4, 69, { door(56) })
-	b:put(1, "bar_counter", 76, 6, 0, "kitchen")
+	b:put(1, "cafe_counter", 76, 6, 0, "kitchen")
 	b:put(1, "canteen_table", 64, 26, 0)
 	b:put(1, "canteen_table", 90, 28, 0, "kitchen")
 	b:put(1, "washing_machines", 80, 66.8, 180, "clothes")
@@ -726,7 +726,7 @@ local function bar(new: New)
 	b:paint(1, { 1, 1, 43.6, 69 }, WHITE, 5, "tiles")
 	b:paint(2, { 1, 1, 57.6, 37.6 }, OCHRE, 11, "plaster")
 	b:paint(2, { 58.4, 1, 109, 37.6 }, { 176, 184, 196 }, 11, "plaster")
-	b:hang("east", "sign_bar", 20, 12)
+	b:hang("east", "sign_cafe", 20, 12)
 	b:hang("east", "sign_laundry", 57, 12)
 	b:hang("east", "wall_lamp", 13.4, 9.4, 0.1)
 	b:hang("east", "poster_coffee", 25.4, 5.6, 0.04)
@@ -1004,7 +1004,7 @@ function Town.build(): Sketch.Sketch
 	hotel(new)
 	hardware(new)
 	police(new)
-	bar(new)
+	cafe(new)
 	streets(s)
 	Stories.hang(s, ZONE)
 	return s

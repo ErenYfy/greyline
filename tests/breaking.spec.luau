@@ -152,8 +152,19 @@ return {
 			assert(Tumble.kick(kind, Vector3.new(2, 0, 0)) == nil, "tiptoeing knocks things over")
 		end
 		assert(Tumble.shot(Loose.tin_can, 4, 2500) > Tumble.shot(Loose.office_chair, 4, 2500))
-		assert(Tumble.kick(Loose.beer_bottle, Vector3.new(16, 0, 0)).X > 8)
+		assert(Tumble.kick(Loose.soda_bottle, Vector3.new(16, 0, 0)).X > 8)
 		assert(Tumble.kick(Loose.office_chair, Vector3.new(16, 0, 0)) == nil)
+	end,
+	["loose things clatter when they land, not while they fall"] = function()
+		local frame = 1 / 60
+		local falling = Vector3.new(3, -20, 0)
+		assert(Tumble.knock(falling, falling - Vector3.new(0, 196.2 * frame, 0), frame) == nil)
+		assert(Tumble.knock(falling, falling - Vector3.new(0, 196.2 / 20, 0), 1 / 20) == nil)
+		local hard = Tumble.knock(falling, Vector3.new(3, 6, 0), frame)
+		local soft = Tumble.knock(Vector3.new(3, -5, 0), Vector3.new(3, 1, 0), frame)
+		assert(hard and soft and hard > soft and hard <= 1)
+		assert(Tumble.roll(Vector3.new(6, 0, 0)) > Tumble.roll(Vector3.new(2, 0, 0)))
+		assert(Tumble.roll(Vector3.new(6, -10, 0)) == 0 and Tumble.roll(Vector3.zero) == 0)
 	end,
 	["loose things lie about the map, always the same ones"] = function()
 		local count = 0

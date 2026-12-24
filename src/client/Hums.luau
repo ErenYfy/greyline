@@ -31,7 +31,7 @@ local function add(thing: Instance)
 	if part == nil or machine == nil or cleanups[thing] then
 		return
 	end
-	local takes = Sounds.takes(`hideout/{kind}`)
+	local takes = Sounds.takes(machine.file or `hideout/{kind}`)
 	if #takes == 0 then
 		return
 	end
@@ -41,7 +41,7 @@ local function add(thing: Instance)
 	sound.Looped = true
 	sound.Volume = 0
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 4
+	sound.RollOffMinDistance = machine.near or 4
 	sound.RollOffMaxDistance = machine.carries
 	sound.SoundGroup = Ears.group
 	sound.Parent = part

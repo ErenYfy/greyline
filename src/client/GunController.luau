@@ -27,15 +27,21 @@ local Input = require("./Input")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Models = require("./Models")
 local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local RoundInHand = require("./RoundInHand")
 local Own = require("./Own")
+local Parts = require(ReplicatedStorage.Shared.Gunsmith.Parts)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
+local Rest = require(ReplicatedStorage.Shared.Guns.Rest)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Sleeves = require("./Sleeves")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
@@ -47,6 +53,7 @@ local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
 local STOW_TIME = 0.28
+local REST_EVERY = 0.1 -- seconds between looks for something to rest the gun on
 local DRAW = 1.7 -- times as long as bringing the sights up, so a heavy gun takes longer
 local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
 local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
@@ -71,6 +78,7 @@ local heldUid: string? = nil -- the item, as the server names it
 local heldListeners: { (uid: string?) -> () } = {}
 
 local aim, sprint, wall = 0, 0, 0
+local raised = false -- the sights are coming up
 local stowed = 0
 local stowing: { [string]: boolean } = {} -- who wants the gun away
 local waiting: { () -> () } = {} -- to call when it is
@@ -85,6 +93,8 @@ local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
 local cycledTo, caseOut = -1, false
 local gunFrame = CFrame.new()
+local rest, restLookedAt = 0, 0 -- how firmly the gun lies on something
+local drawing = 0 -- counts, so a gun whose model comes too late isn't drawn
 local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
 local kickBack = Spring.new(0, 26, 0.62)
@@ -117,6 +127,7 @@ function GunController.onHeld(listener: (uid: string?) -> ())
 end
 
 function GunController.drop()
+	drawing += 1
 	if held then
 		held.model:destroy()
 		RoundInHand.show(nil, nil)
@@ -170,6 +181,16 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	local gun = built or Guns.get(id)
 	if gun == nil then
 		warn(`[Guns] server gave an unknown gun: {id}`)
+		return
+	end
+	local names = Pieces.needs(id, item)
+	if not Models.here(names) then
+		local this = drawing
+		Models.with(names, function()
+			if this == drawing then
+				GunController.equip(id, state, same)
+			end
+		end)
 		return
 	end
 	local model = GunModel.new(id, gun.rig.pivots.Magazine, item)
@@ -300,9 +321,10 @@ local function shoot(h: Held, camera: Camera, now: number)
 	local character = player.Character
 	local skill = character and character:GetAttribute("SkillRecoil") :: number?
 	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), skill)
-	pendingClimb += kick.climb
-	pendingSide += kick.side
-	settling += kick.climb * h.gun.recoil.settle
+	local left = Rest.kick(rest)
+	pendingClimb += kick.climb * left
+	pendingSide += kick.side * left
+	settling += kick.climb * left * h.gun.recoil.settle
 	kickBack:push(kick.back * 42)
 	kickTurn:push(Vector3.new(kick.tilt * 34, kick.side * 40, kick.roll * 34))
 end
@@ -474,7 +496,45 @@ end
 local function shake(): number
 	local character = player.Character
 	local wounds = character and character:GetAttribute("HurtShake") :: number?
-	return (wounds or 1) + Stamina.shake(Mover.stamina())
+	return Rest.shake((wounds or 1) + Stamina.shake(Mover.stamina()), rest)
+end
+
+local function solid(from: Vector3, move: Vector3): Vector3?
+	local hit = workspace:Raycast(from, move, Own.ray())
+	return hit and hit.Position
+end
+
+local function hasBipod(item: Items.Item?): boolean
+	return item ~= nil
+		and Inventory.walk(item, function(inner)
+			local part = Parts.get(inner.id)
+			return part ~= nil and part.kind == "bipod"
+		end)
+end
+
+-- Looks now and then whether there is something to rest the gun on.
+local function stepRest(camera: Camera, now: number)
+	if aim < 0.6 then
+		rest = 0
+	elseif now - restLookedAt > REST_EVERY then
+		restLookedAt = now
+		local bipod = hasBipod(heldItem())
+		local flat = Mover.velocity * Vector3.new(1, 0, 1)
+		rest = if Mover.stance() == "prone" and not bipod
+			then 0
+			else Rest.find(
+				solid,
+				camera.CFrame.Position,
+				camera.CFrame.LookVector,
+				flat.Magnitude,
+				bipod
+			)
+	end
+end
+
+-- Whether the gun lies on something.
+function GunController.rested(): boolean
+	return held ~= nil and rest > 0
 end
 
 function GunController.step(dt: number)
@@ -501,9 +561,14 @@ function GunController.step(dt: number)
 		and checking < 0.1
 		and not blocked
 		and not Mover.sprinting()
+	if aiming and not raised and aim < 0.3 then
+		Sfx.at(Sounds.takes("gear/raise"), camera.CFrame.Position, 0.14, 30) -- sleeve and sling
+	end
+	raised = aiming
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
+	stepRest(camera, now)
 	local shown = Ease.smooth(aim)
 	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown)
 	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
@@ -676,7 +741,10 @@ function GunController.start()
 		GunSounds.shotAt(gun.sounds, origin, loud)
 	end)
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
+		GunController.stow("climb", false)
+		Mover.handsFull = next(stowing) ~= nil
 		Mover.step(dt, aim, GunController.busy())
+		GunController.stow("climb", Mover.climbing())
 	end)
 	RunService:BindToRenderStep("Gun", Enum.RenderPriority.Camera.Value + 1, GunController.step)
 end

@@ -24,6 +24,8 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local SheetView = require("./SheetView")
 local Treating = require("./Health/Treating")
+local Tripwires = require("./Tripwires")
+local Watching = require("./Watching")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local StatusLayout = require(ReplicatedStorage.Shared.Raid.StatusLayout)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -185,7 +187,7 @@ local function status(): StatusLayout.Status
 		gun = Hud.gun(),
 		grenade = Grenades.label(),
 		prompt = Interact.text(),
-		using = Health.using(),
+		using = Health.using() or Tripwires.using(),
 	}
 end
 
@@ -194,6 +196,11 @@ local function death(): { reason: string, shown: number }?
 	local at = if how then how.at elseif result and result.outcome == "died" then resultAt else nil
 	return at
 		and { reason = if how then how.reason else "", shown = math.clamp((os.clock() - at) / DYING, 0, 1) }
+end
+
+-- Whether the raid still waits for others to arrive.
+function RaidHud.waiting(): boolean
+	return state.phase == "waiting"
 end
 
 function RaidHud.start()
@@ -208,6 +215,7 @@ function RaidHud.start()
 			ProgressClient.mark()
 		end
 		state, result = new, nil
+		Watching.stop()
 	end)
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
 		exit = new
@@ -230,6 +238,11 @@ function RaidHud.start()
 			showUntil = 0
 		else
 			showFor(SHOW)
+		end
+	end)
+	Input.onPressed("reload", function()
+		if result and (Watching.name() or result.mates > 0) then
+			Watching.next()
 		end
 	end)
 	Input.onPressed("interact", function()
@@ -274,6 +287,7 @@ function RaidHud.start()
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,
+			watching = Watching.name(),
 			quests = if os.clock() < showUntil then questRows() else {},
 			news = ProgressClient.news(),
 			spot = if Input.inMenu() then nil else questSpot(),

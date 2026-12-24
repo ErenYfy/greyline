@@ -1,6 +1,7 @@
 --!strict
 -- Starts the raid server's systems, in the order they depend on each other.
 local PhysicsService = game:GetService("PhysicsService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
@@ -9,6 +10,7 @@ local Ai = require(Common.Ai)
 local Aim = require(Common.Aim)
 local Border = require(Common.Border)
 local Breakables = require(Common.Breakables)
+local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Calls = require(Common.Calls)
 local Callouts = require(Common.Callouts)
 local Carry = require(Common.Carry)
@@ -34,10 +36,15 @@ local RaidFlow = require(Common.RaidFlow)
 local RaidInsurance = require(Common.RaidInsurance)
 local RaidProgress = require(Common.RaidProgress)
 local Saves = require(Common.Saves)
+local Shelf = require(Common.Shelf)
+local Supply = require(Common.Supply)
+local Tripwires = require(Common.Tripwires)
 local Wear = require(Common.Wear)
 local Weather = require(Common.Weather)
 local FirstLook = require("@self/FirstLook")
 local Range = require("@self/Range")
+
+Shelf.start(Builder.grown)
 
 -- Brass and other loose bits touch the ground but never a player.
 PhysicsService:RegisterCollisionGroup("Debris")
@@ -92,6 +99,8 @@ Fitness.start()
 Ai.start()
 Callouts.start()
 Characters.start()
+Supply.start()
+Tripwires.start()
 RaidFlow.start()
 Calls.start()
 Guard.start()

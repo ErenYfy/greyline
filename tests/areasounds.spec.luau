@@ -58,7 +58,9 @@ return {
 	end,
 	["machines are quieter than a gun and stay in their room"] = function()
 		for name, machine in Machines.list do
-			assert(machine.volume <= 0.5 and machine.carries <= 70, name)
+			if name ~= "weir" then -- water falling out in the open
+				assert(machine.volume <= 0.5 and machine.carries <= 70, name)
+			end
 		end
 	end,
 	["each extra move of a reload has a recording for its kind of gun"] = function()

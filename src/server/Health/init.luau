@@ -237,6 +237,15 @@ local function worn(patient: Patient): { Armor.Piece }
 	return pieces
 end
 
+-- Everybody who can still walk about, players and enemies.
+function Health.living(): { Model }
+	local list = {}
+	for character in patients do
+		table.insert(list, character)
+	end
+	return list
+end
+
 function Health.alive(character: Model): boolean
 	return patients[character] ~= nil
 end
@@ -540,6 +549,14 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 	patient.using = { uid = item.uid, zone = zone, endsAt = os.clock() + time }
 	Net.event("HealthUse"):FireClient(player, item.id, time)
 	return true
+end
+
+-- Somebody ran for this long: a fresh wound may open again.
+function Health.strain(character: Model, seconds: number)
+	local patient = patients[character]
+	if patient and Body.strain(patient.body, seconds, roll) then
+		tell(patient)
+	end
 end
 
 function Health.cancel(player: Player)

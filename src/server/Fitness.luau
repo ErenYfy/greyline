@@ -106,6 +106,7 @@ local function step(player: Player, runner: Runner, dt: number)
 	character:SetAttribute("LoadNoSprint", not load.sprint or not Stamina.canSprint(runner.stamina))
 	if ran then
 		Fitness.train(player, "endurance", moved / RUN_STUDS)
+		Health.strain(character, dt)
 	end
 	if moved < FAR and moved > 0.5 and load.share > 0 then
 		Fitness.train(player, "strength", moved / HAUL_STUDS * load.share)

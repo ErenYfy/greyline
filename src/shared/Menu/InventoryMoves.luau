@@ -2,6 +2,7 @@
 -- Turns what the player does with the mouse into one request to the server,
 -- and says beforehand whether it will work.
 local Gunsmith = require("../Gunsmith")
+local Grenades = require("../Grenades")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("./InventoryLayout")
 local Items = require("../Items")
@@ -88,9 +89,13 @@ function InventoryMoves.drop(
 			if Inventory.contains(item, onto.uid) then
 				return { name = "move", args = {}, problem = "inside" }
 			elseif spot == nil then
-				return { name = "move", args = {}, problem = "space" }
+				local wrong = not Inventory.kept(onto, item)
+				return { name = "move", args = {}, problem = if wrong then "kind" else "space" }
 			end
-			return { name = "move", args = { from, item.uid, over.root, spot, count }, problem = nil }
+			local problem: Inventory.Problem? = if Inventory.leavesHome(roots[over.root], onto, item)
+				then "home"
+				else nil
+			return { name = "move", args = { from, item.uid, over.root, spot, count }, problem = problem }
 		end
 	end
 	if drop == nil then
@@ -133,6 +138,16 @@ end
 
 export type Choice = { label: string, ask: Ask }
 
+-- Nothing goes off in the lobby.
+local function atHome(roots: { [string]: Item }): boolean
+	for _, root in roots do
+		if string.sub(root.id, 1, 6) == "@stash" then
+			return true
+		end
+	end
+	return false
+end
+
 -- The right-click menu.
 function InventoryMoves.choices(
 	roots: { [string]: Item },
@@ -152,12 +167,20 @@ function InventoryMoves.choices(
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid })
 	end
+	-- Worn things show what is in them anyway.
+	local lies = Inventory.find(root, item.uid)
+	if not hidden and def.grids and lies and lies.grid then
+		add("Open", "open", { from, item.uid }) -- the screen does this by itself
+	end
 	if hidden then
 		add("Examine", "examine", { from, item.uid })
 		if from == mine then
 			add("Drop", "drop", { item.uid })
 		end
 		return list
+	end
+	if def.pack then
+		add("Unpack", "unpack", { from, item.uid })
 	end
 	if from == mine and (def.medical or def.food) then
 		add("Use", "use", { item.uid })
@@ -220,6 +243,11 @@ function InventoryMoves.choices(
 			end
 		end
 	end
+	local grenade = def.grenade and Grenades.get(def.grenade)
+	if from == mine and grenade and grenade.frag and not atHome(roots) then
+		add("Set as tripwire", "tripwire", { item.uid }) -- also by the screen
+	end
+	add("Details", "details", { from, item.uid }) -- by the screen as well
 	if from == mine then
 		add("Drop", "drop", { item.uid })
 	end

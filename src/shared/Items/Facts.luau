@@ -1,6 +1,8 @@
 --!strict
 -- What there is to know about an item before taking it, in short lines.
+local Guns = require("../Guns")
 local HeadLight = require("../Wear/HeadLight")
+local Items = require(".")
 local Types = require("./Types")
 
 local ZONES: { [string]: string } = {
@@ -10,6 +12,27 @@ local ZONES: { [string]: string } = {
 	leftLeg = "legs",
 }
 local ALL_ZONES = { "thorax", "stomach", "leftArm", "leftLeg" }
+
+local TROUBLES: { [string]: string } = {
+	lightBleed = "light bleeding",
+	heavyBleed = "heavy bleeding",
+	fracture = "broken bones",
+	destroyed = "destroyed limbs",
+	pain = "pain",
+}
+local KEEPS: { [string]: string } = {
+	ammo = "ammunition",
+	magazine = "magazines",
+	grenade = "grenades",
+	medical = "medicine",
+	key = "keys",
+	money = "money",
+	valuable = "valuables",
+	gun = "guns",
+	any = "anything but other cases",
+}
+
+local ACTIONS = { bolt = "Bolt action", pump = "Pump action" } :: { [string]: string }
 
 local function percent(share: number): string
 	return `{math.floor(share * 100 + 0.5)}%`
@@ -48,9 +71,21 @@ return function(def: Types.Def): { string }
 		table.insert(facts, text)
 	end
 	if def.ammo then
-		add(`Damage {def.ammo.damage}  ·  Penetration {def.ammo.penetration}`)
+		local pellets = def.ammo.pellets
+		add(
+			`Damage {if pellets then `{pellets} x ` else ""}{def.ammo.damage}  ·  Penetration {def.ammo.penetration}`
+		)
+		-- Penetration is measured against ten times the class.
+		local class = math.clamp(def.ammo.penetration // 10, 0, 6)
+		add(if class > 0 then `Goes through armor up to class {class}` else "Stopped by any armor")
 	end
-	if def.gun then
+	if def.pack then
+		local inside = Items.get(def.pack.id)
+		add(`{def.pack.count} rounds of {if inside then inside.name else def.pack.id}`)
+	end
+	local gun = if def.gun then Guns.get(def.gun) else nil
+	if gun then
+		add(`Fires {gun.caliber}  ·  {ACTIONS[gun.action] or `{gun.rpm} rounds a minute`}`)
 		add("Comes without a magazine")
 	end
 	if def.magazine then
@@ -84,6 +119,13 @@ return function(def: Types.Def): { string }
 	end
 	if def.medical then
 		local medical = def.medical
+		if #medical.fixes > 0 then
+			local fixes = {}
+			for _, trouble in medical.fixes do
+				table.insert(fixes, TROUBLES[trouble])
+			end
+			add(`Treats {list(fixes)}`)
+		end
 		if medical.heals then
 			add(`Heals {medical.heals} in all, {medical.time} s to use`)
 		else
@@ -98,6 +140,19 @@ return function(def: Types.Def): { string }
 	end
 	if def.key then
 		add(`Opens its door {def.key.uses} times`)
+	end
+	if def.keeps then
+		local keeps = {}
+		for _, kind in def.keeps do
+			if KEEPS[kind] then
+				table.insert(keeps, KEEPS[kind])
+			end
+		end
+		add(`Takes {list(keeps)}`)
+		add(if def.carry then "Can be filled in a raid too" else "Stays in the stash once something is in it")
+	end
+	if def.special then
+		add("Fits in the special slots, which you keep")
 	end
 	if not def.money then
 		add(string.format("%.2f kg", def.weight))

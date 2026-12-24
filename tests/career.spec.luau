@@ -44,6 +44,17 @@ return {
 			40
 		)
 	end,
+	["the hideout grows from the first hours on, and is far from done after ten"] = function()
+		for name, most in { new = 28, usual = 34, good = 40 } do
+			local function rooms(hour: number): number
+				return middle(name, function(life)
+					return life.hours[hour].rooms
+				end)
+			end
+			within(`{name}, levels after two hours`, rooms(2), 1, 12)
+			within(`{name}, levels after ten hours`, rooms(HOURS), 12, most)
+		end
+	end,
 	["the first two hours bring a new level and some quests"] = function()
 		for name in career.sorts do
 			within(

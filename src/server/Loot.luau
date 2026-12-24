@@ -15,6 +15,7 @@ local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Saves = require("./Saves")
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Loot = {}
 
@@ -37,7 +38,8 @@ local function floor(at: CFrame): Vector3
 end
 
 -- The part that marks something to search, for the client to find.
-local function mark(uid: string, name: string, at: CFrame)
+-- `look` is for guns: the parts they have on (Gunsmith/Written).
+local function mark(uid: string, name: string, at: CFrame, look: string?)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = Vector3.new(1, 0.4, 1)
@@ -49,16 +51,24 @@ local function mark(uid: string, name: string, at: CFrame)
 	part.Transparency = 1
 	part:SetAttribute("Root", uid)
 	part:SetAttribute("Item", name)
+	part:SetAttribute("Look", look)
 	part:AddTag("Loot")
 	part.Parent = folder
 	parts[uid] = part
 end
 
 local function open(root: Items.Item, name: string, at: CFrame)
-	mark(root.uid, name, at)
+	local inside = root.id == "@ground" and root.grids and root.grids[1][1]
+	local def = if inside then Items.get(inside.item.id) else nil
+	mark(root.uid, name, at, if inside and def and def.gun then Written.write(inside.item) else nil)
 	InventoryServer.open(root, function()
 		return at.Position
 	end)
+end
+
+-- A box with things in it, for everyone.
+function Loot.put(root: Items.Item, at: CFrame)
+	open(root, root.id, at)
 end
 
 -- A body is searched at its own middle part. If the body goes away before its
@@ -121,7 +131,7 @@ local function tell(player: Player)
 	end
 	local knows: { [string]: BasePart } = known[player] or {}
 	known[player] = knows
-	local near: { [string]: { item: string, at: CFrame } }, gone: { string } = {}, {}
+	local near: { [string]: { item: string, at: CFrame, look: string? } }, gone: { string } = {}, {}
 	for uid, part in knows do
 		if parts[uid] ~= part or (part.Position - at).Magnitude > AWAY then
 			knows[uid] = nil
@@ -131,7 +141,11 @@ local function tell(player: Player)
 	for uid, part in parts do
 		if knows[uid] == nil and part.Parent == folder and (part.Position - at).Magnitude <= NEAR then
 			knows[uid] = part
-			near[uid] = { item = part.Name, at = part.CFrame }
+			near[uid] = {
+				item = part.Name,
+				at = part.CFrame,
+				look = part:GetAttribute("Look") :: string?,
+			}
 		end
 	end
 	if next(near) or #gone > 0 then

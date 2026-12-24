@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
+local DetailsLayout = require(ReplicatedStorage.Shared.Menu.DetailsLayout)
 local Habits = require("./Habits")
 local Health = require("./Health")
 local Input = require("./Input")
@@ -23,14 +24,17 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
+local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Pointer = require("./Pointer")
+local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local Tripwires = require("./Tripwires")
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 type Drag = {
@@ -48,6 +52,7 @@ local InventoryScreen = {}
 
 local FONT = Font.new(Style.font, Enum.FontWeight.SemiBold)
 local START_DRAG = 5 -- pixels before a press becomes a drag
+local TWICE = 0.6 -- seconds between two presses that count as one
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local PULL = 700 -- pixels per second a page moves with something carried to its edge
 local ROW = 30 -- height of a line of the menu, at the full size
@@ -81,6 +86,9 @@ local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
 local drag: Drag? = nil
 local looking: { string } = {}
+local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
+local closer: { root: string, uid: string }? = nil -- the item whose details are open
+local closerView: SheetView.SheetView
 local lookedAt = 0
 local noticeUntil = 0
 local open = false
@@ -89,6 +97,8 @@ local WHY: { [string]: string } = {
 	space = "No room there",
 	clash = "Something you wear is in the way",
 	slot = "Doesn't go there",
+	kind = "This case is for other things",
+	home = "A case with something in it stays in the stash",
 	inside = "A bag can't go inside itself",
 	armor = "Doesn't fit over the armor you're wearing",
 	caliber = "Wrong caliber",
@@ -203,6 +213,50 @@ local function wornNow(person: Items.Item): string
 	return table.concat(ids, ",")
 end
 
+-- Those that are still there.
+local function openedNow(): { { root: Items.Item, bag: Items.Item } }
+	local list = {}
+	for i = #opened, 1, -1 do
+		local root = InventoryClient.roots()[opened[i].root]
+		local place = root and Inventory.find(root, opened[i].bag)
+		if root and place and place.grid then
+			table.insert(list, { root = root, bag = place.item })
+		else
+			table.remove(opened, i)
+		end
+	end
+	return list
+end
+
+local function shut(bag: string)
+	for i = #opened, 1, -1 do
+		if opened[i].bag == bag then
+			table.remove(opened, i)
+		end
+	end
+end
+
+-- The closer look at one item, over everything else.
+local function drawCloser()
+	local size = gui.AbsoluteSize
+	local root = closer and InventoryClient.roots()[closer.root]
+	local place = closer and root and Inventory.find(root, closer.uid)
+	local progress = ProgressClient.get()
+	if place == nil then
+		closer = nil
+	end
+	closerView:draw(if place
+		then DetailsLayout.solve({
+			width = size.X,
+			height = size.Y,
+			scale = Zoom.scale(size.X, size.Y),
+			id = place.item.id,
+			facts = DetailsLayout.facts(place.item),
+			needs = if progress then Needs.lines(progress, place.item) else {},
+		})
+		else {})
+end
+
 local function draw()
 	local person = InventoryClient.person()
 	if not open then
@@ -225,9 +279,11 @@ local function draw()
 		scale = scale,
 		person = person,
 		others = around,
+		opened = openedNow(),
 		scroll = scroll,
 		hidden = Habits.hidden,
 		keyOf = Habits.keyOf,
+		needed = Needs.marker(ProgressClient.get()),
 	})
 	layout = made
 	local cash = money()
@@ -256,6 +312,7 @@ local function draw()
 		dressed = now
 		mirror:refresh()
 	end
+	drawCloser()
 end
 
 function InventoryScreen.why(why: string): string
@@ -272,9 +329,21 @@ local function send(ask: InventoryMoves.Ask?)
 		return
 	elseif ask.problem then
 		say(ask.problem)
+	elseif ask.name == "open" then
+		-- The newest stands on top.
+		shut(ask.args[2])
+		table.insert(opened, { root = ask.args[1], bag = ask.args[2] })
+		scroll.other = 0
+		draw()
+	elseif ask.name == "details" then
+		closer = { root = ask.args[1], uid = ask.args[2] }
+		draw()
 	elseif ask.name == "use" then
 		Health.use(ask.args[1])
 		InventoryScreen.close() -- it takes both hands and your eyes
+	elseif ask.name == "tripwire" then
+		Tripwires.set(ask.args[1])
+		InventoryScreen.close()
 	else
 		InventoryClient.ask(ask.name, table.unpack(ask.args, 1, 5))
 	end
@@ -404,6 +473,11 @@ local function press(more: boolean, how: Pointer.Press)
 	if made == nil or person == nil then
 		return
 	end
+	if closer then
+		closer = nil
+		draw()
+		return
+	end
 	local x, y = mouse()
 	local line = chosen(x, y)
 	local picked = line and choices[line]
@@ -422,6 +496,13 @@ local function press(more: boolean, how: Pointer.Press)
 			InventoryScreen.close()
 			goTo(action.arg)
 		end
+		return
+	end
+	local closing = InventoryLayout.closerAt(made, x, y)
+	if closing then
+		MenuSounds.play("menu/click")
+		shut(closing)
+		draw()
 		return
 	end
 	local tile = InventoryLayout.tileAt(made, x, y)
@@ -503,11 +584,13 @@ function InventoryScreen.open()
 		return
 	end
 	open = true
+	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
 	filter, dressed = nil, ""
+	table.clear(opened)
 	pan = math.huge -- on a phone first what you carry and what lies next to it
 	lookedAt = os.clock()
 	lookAround()
@@ -519,12 +602,14 @@ function InventoryScreen.close()
 		return
 	end
 	open = false
+	MenuSounds.play("loot/bag_close", 0.3)
 	gui.Enabled = false
 	UserInputService.MouseIconEnabled = false
 	Input.setMenu(false)
 	stopDrag()
 	closeMenu()
-	over = nil
+	over, closer = nil, nil
+	drawCloser()
 	fixedView:draw(fixed) -- the mouse is on nothing any more
 	InventoryClient.ask("stop")
 	for _, uid in looking do
@@ -575,6 +660,12 @@ local function build()
 	menu = box(page, 0, 0, 0, 0, Style.panel)
 	menu.Visible = false
 	menu.ZIndex = 6
+	local top = Instance.new("Frame")
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.fromScale(1, 1)
+	top.ZIndex = 7
+	top.Parent = gui
+	closerView = SheetView.new(top)
 	notice = Instance.new("TextLabel")
 	notice.BackgroundTransparency = 1
 	notice.FontFace = FONT
@@ -598,6 +689,20 @@ function InventoryScreen.start()
 			InventoryScreen.close()
 		else
 			InventoryScreen.open()
+		end
+	end)
+	-- Off with the backpack before a fight. Twice, so nobody loses it by mistake.
+	local dropAsked = 0
+	Input.onPressed("dropPack", function()
+		local person = InventoryClient.person()
+		local pack = person and person.parts and person.parts.backpack
+		if pack == nil then
+			return
+		elseif os.clock() - dropAsked < TWICE then
+			dropAsked = 0
+			InventoryClient.ask("drop", pack.uid)
+		else
+			dropAsked = os.clock()
 		end
 	end)
 	Interact.onSearch(InventoryScreen.open)

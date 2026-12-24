@@ -69,6 +69,8 @@ local KINDS: { [string]: string } = {
 	medical = "Medicine",
 	food = "Food",
 	key = "Keys",
+	case = "Cases",
+	box = "Ammo boxes",
 	money = "Money",
 	other = "Other",
 	swap = "Swaps",
@@ -152,7 +154,6 @@ local function pack(offers: { Traders.Offer }): ({ Packed }, number)
 	return list, rows
 end
 
--- What an item does, in one line each.
 function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local sheet, area = Page.start(view.width, view.height)
 	local s, px = area.s, area.px

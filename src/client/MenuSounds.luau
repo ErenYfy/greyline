@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
+local Heard = require(ReplicatedStorage.Shared.Hideout.Heard)
+local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Pointer = require("./Pointer")
@@ -106,6 +108,18 @@ local function progress()
 	end)
 end
 
+-- Work in the hideout, once the server did it.
+local function hideout()
+	local before: Hideout.State? = nil
+	Net.event("HideoutState").OnClientEvent:Connect(function(new: Hideout.State)
+		local sound = before and Heard.changed(before, new)
+		before = new
+		if sound then
+			MenuSounds.play(sound, 0.6)
+		end
+	end)
+end
+
 function MenuSounds.start()
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui.DescendantAdded:Connect(button)
@@ -114,6 +128,7 @@ function MenuSounds.start()
 	end
 	sheets()
 	progress()
+	hideout()
 	local function refused()
 		MenuSounds.play("menu/error")
 	end

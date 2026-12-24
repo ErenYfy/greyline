@@ -359,7 +359,7 @@ return {
 			using = { name = "Bandage", share = 0.5 },
 		}
 		local result = { outcome = "extracted", exit = "Rail Tunnel", time = 900, players = 1, enemies = 2 }
-		result.found, result.backAt = 100, 12
+		result.found, result.backAt, result.mates = 100, 12, 3
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } } do
 			view.width, view.height = size[1], size[2]
 			for _, ended in { false, true } do
@@ -370,7 +370,14 @@ return {
 				end
 			end
 		end
-		view.result = nil
+		view.watching = "Somebody"
+		local said = {}
+		for _, e in HudLayout.solve(view) do
+			assert(e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
+			table.insert(said, e.text or "")
+		end
+		assert(string.find(table.concat(said, " "), "Somebody", 1, true) and #said < 14)
+		view.result, view.watching = nil, nil
 		view.death = { reason = Cause.words("shot", "head", "VK-47"), shown = 0.5 }
 		local words = {}
 		for _, e in HudLayout.solve(view) do

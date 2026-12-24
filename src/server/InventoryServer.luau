@@ -49,6 +49,7 @@ local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local roundListeners: { (player: Player) -> () } = {}
+local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
 local examinedListeners: { (player: Player, item: Item) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
@@ -248,12 +249,17 @@ function InventoryServer.open(item: Item, at: () -> Vector3?)
 	roots[item.uid] = { item = item, at = at, viewers = {}, seen = {}, searching = {} }
 end
 
+-- Runs once, when the first player looks into it.
+function InventoryServer.onLook(uid: string, listener: () -> ())
+	firstLooks[uid] = listener
+end
+
 function InventoryServer.close(uid: string)
 	local root = roots[uid]
 	if root == nil then
 		return
 	end
-	roots[uid] = nil
+	roots[uid], firstLooks[uid] = nil, nil
 	for viewer in root.viewers do
 		Net.event("InventoryRoot"):FireClient(viewer, uid, nil)
 	end
@@ -318,6 +324,11 @@ local function dropAt(item: Item, at: CFrame)
 	for _, listener in dropListeners do
 		task.spawn(listener, item, at)
 	end
+end
+
+-- Puts something down in front of them, like dropping it.
+function InventoryServer.lay(item: Item, at: CFrame)
+	dropAt(item, at * CFrame.new(0, 0, -2))
 end
 
 -- Ends this life. What was on them can be searched where the body lies.
@@ -574,6 +585,22 @@ local actions: { [string]: Action } = {
 		end)
 		return nil
 	end,
+	-- root, closed box
+	unpack = function(player, args)
+		local root = reach(player, args[1])
+		if root == nil or type(args[2]) ~= "string" then
+			return "gone"
+		end
+		local seen = root.seen[player]
+		if seen and not seen[args[2]] then
+			return "gone"
+		end
+		local problem = Inventory.unpack(root.item, args[2], Saves.newUid)
+		if problem == nil then
+			changed(root)
+		end
+		return problem
+	end,
 	-- root, item: take a good look at it
 	examine = function(player, args)
 		local uid = args[2]
@@ -606,6 +633,11 @@ local actions: { [string]: Action } = {
 		end
 		root.viewers[player] = true
 		show(player, root)
+		local first = firstLooks[root.item.uid]
+		if first then
+			firstLooks[root.item.uid] = nil
+			first()
+		end
 		return nil
 	end,
 	leave = function(player, args)

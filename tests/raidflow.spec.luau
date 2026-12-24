@@ -232,6 +232,57 @@ return {
 		lobby.pass(3)
 		assert(not lobbyView(lobby, b3).squad[2].away and lobbyView(lobby, b3).queue == nil)
 	end,
+	["the dead can watch their squad, and nobody else, until it is over for all"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local players = {}
+		for id = 1, 4 do
+			players[id] = lobby.join(id)
+		end
+		lobby.pass(0.2)
+		for id = 2, 3 do
+			lobby.ask(players[1], "LobbyAsk", "invite", id)
+			lobby.ask(players[id], "LobbyAsk", "accept", 1)
+			lobby.ask(players[id], "LobbyAsk", "ready", true)
+			lobby.pass(1)
+		end
+		lobby.ask(players[1], "LobbyAsk", "start")
+		lobby.ask(players[4], "LobbyAsk", "start")
+		lobby.pass(63)
+		assert(#lobby.trips == 4, `{#lobby.trips}`)
+		local ticket = lobby.trips[1].options.data
+		local raid = raidServer(game, lobby.now)
+		for id = 1, 4 do
+			lobby.quit(players[id])
+			players[id] = raid.join(id, nil, ticket)
+		end
+		raid.pass(2)
+		local dead, second, third, other = players[1], players[2], players[3], players[4]
+		raid.ask(dead, "RaidWatch")
+		assert(raid.last(dead, "RaidWatch") == nil, "watched while alive")
+		dead.humanoid.Health = 0
+		assert(result(raid, dead).mates == 2)
+		raid.pass(3)
+		raid.ask(dead, "RaidWatch")
+		assert(raid.last(dead, "RaidWatch")[1] == 2)
+		assert(dead.ReplicationFocus == second.humanoid.RootPart)
+		raid.pass(1)
+		raid.ask(dead, "RaidWatch")
+		assert(raid.last(dead, "RaidWatch")[1] == 3)
+		raid.pass(1)
+		raid.ask(dead, "RaidWatch")
+		assert(raid.last(dead, "RaidWatch")[1] == 2, "round again, never the other squad")
+		raid.pass(Rules.RESULT + 5)
+		assert(#raid.trips == 0, "sent home while watching")
+		second.humanoid.Health = 0
+		raid.pass(1)
+		assert(raid.last(dead, "RaidWatch")[1] == 3, "on to the next one")
+		third.humanoid.Health = 0
+		raid.pass(1)
+		assert(raid.last(dead, "RaidWatch")[1] == nil and other.humanoid.Health > 0)
+		raid.pass(6)
+		assert(#raid.trips == 1 and raid.trips[1].player == dead and dead.ReplicationFocus == nil)
+	end,
 	["a drifter joins a raid that is running, with borrowed things, and gets a parcel"] = function()
 		local game = Server.shared()
 		local lobby = lobbyServer(game)

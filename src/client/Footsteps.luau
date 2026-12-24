@@ -1,6 +1,7 @@
 --!strict
 -- Boots and gear of everyone nearby, the player too. Each screen works the
 -- steps out from how far someone moved, so nothing is sent for them.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +18,8 @@ local UNDER = 4.2 -- studs from the middle of the body to just under the soles
 local OWN = 0.55 -- one's own steps are quieter than they'd be to others
 local FALLING = 0.3 -- seconds in the air before coming down makes a thump
 local JUMPED = 12 -- studs per second upwards
+local RUNG = 2.1 -- studs climbed from one rung to the next
+local THUD = 0.45 -- seconds a body takes to reach the ground
 local GEAR = 60 -- studs that cloth and buckles carry
 
 type Walker = {
@@ -26,6 +29,7 @@ type Walker = {
 	last: Vector3,
 	moved: number, -- studs since the last footfall
 	air: number, -- seconds off the ground
+	climbed: number, -- studs since the last rung
 	steps: number,
 	seen: number?, -- footfalls of the legs on the screen
 }
@@ -40,6 +44,18 @@ local function ground(w: Walker): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { w.character, workspace.CurrentCamera }
 	return workspace:Raycast(w.root.Position, Vector3.new(0, -UNDER, 0), params)
+end
+
+local function onLadder(at: Vector3): boolean
+	for _, ladder in CollectionService:GetTagged("Ladder") do
+		if ladder:IsA("BasePart") then
+			local way = at - ladder.Position
+			if math.abs(way.Y) < ladder.Size.Y / 2 + 4 and Vector3.new(way.X, 0, way.Z).Magnitude < 3.2 then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function footfall(w: Walker, under: RaycastResult, speed: number)
@@ -70,11 +86,24 @@ local function step(w: Walker, dt: number)
 	local due = if seen then w.seen ~= nil and seen ~= w.seen else w.moved >= WorldSounds.stride(speed)
 	w.seen = seen
 	-- Looking for the ground is only needed for a step or around a jump.
-	if not due and w.air == 0 and math.abs(way.Y / dt) < 5 then
+	if not due and w.air == 0 and math.abs(way.Y / dt) < 3 then
 		return
 	end
 	local under = ground(w)
-	if under == nil then
+	if under == nil and onLadder(now) then
+		w.climbed += math.abs(way.Y)
+		w.air, w.moved = 0, 0
+		if w.climbed > RUNG then
+			w.climbed = 0
+			Sfx.at(
+				Sounds.takes("steps/ladder"),
+				now - Vector3.new(0, 2, 0),
+				0.35 * (if w.own then OWN else 1),
+				60
+			)
+		end
+		return
+	elseif under == nil then
 		if w.air == 0 and way.Y / dt > JUMPED then
 			gear(w, "jump", 0.35)
 		end
@@ -108,6 +137,7 @@ local function add(character: Model)
 		last = root.Position,
 		moved = 0,
 		air = 0,
+		climbed = 0,
 		steps = 0,
 	}
 	walkers[character] = w
@@ -131,7 +161,12 @@ local function add(character: Model)
 	character.Destroying:Once(gone)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.Died:Once(gone)
+		humanoid.Died:Once(function()
+			gone()
+			task.delay(THUD, function()
+				Sfx.at(Sounds.takes("gear/fall"), root.Position, 0.7, 90)
+			end)
+		end)
 	end
 	-- Roblox's own running and jumping sounds.
 	for _, thing in root:GetChildren() do

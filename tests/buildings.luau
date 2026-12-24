@@ -259,7 +259,12 @@ function buildings.new(area: any, seed: number): any
 		local best, off = nil, math.huge
 		for id = g.first[i], g.first[i + 1] - 1 do
 			local rise = g.high[id] - y
-			if rise <= up and rise >= -down and math.abs(rise) < off then
+			if
+				rise <= up
+				and rise >= -down
+				and math.abs(rise) < off
+				and (rise >= -STEP or Walk.open(g.solid[i], g.high[id], y))
+			then
 				best, off = id, math.abs(rise)
 			end
 		end

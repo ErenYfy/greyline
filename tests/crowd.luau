@@ -14,6 +14,7 @@ local Parts = harness.shared("Gunsmith/Parts")
 local Kinds = harness.shared("Ai/Kinds")
 local Kit = harness.shared("Ai/Kit")
 local LootRoll = harness.shared("Inventory/LootRoll")
+local Movement = harness.shared("Movement")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local crowd = {}
@@ -150,7 +151,8 @@ function crowd.fits(item: any, list: { any }): { { slot: string, part: any? } }
 	return found
 end
 
-function crowd.new(count: number, seed: number, together: any?): any
+-- With `plain` they come with nothing but what is in their save.
+function crowd.new(count: number, seed: number, together: any?, plain: boolean?): any
 	local random = arena.random(seed)
 	local world = field.new(walls(), seed, together)
 	world.frame = FRAME
@@ -214,6 +216,7 @@ function crowd.new(count: number, seed: number, together: any?): any
 		done = {}, -- what happened how often
 		mine = {}, -- uids of players' persons
 		cheats = 0.15,
+		leave = 0.35, -- how often they walk to a way out
 		anger = 0.25, -- how often they shoot
 	}
 	setmetatable(self, { __index = crowd })
@@ -286,6 +289,9 @@ function crowd.new(count: number, seed: number, together: any?): any
 	end
 	-- Everyone brings more than the start kit, picked from all there is.
 	world.load("Saves").onLoaded(function(player, data)
+		if plain then
+			return
+		end
 		data.progress.quests.ilse_shop = { counts = { 0, 0 } }
 		data.progress.quests.tinker_coffee = { counts = { 0, 0 } }
 		for _, slot in { "rig", "backpack", "secure", "melee", "helmet", "armor" } do
@@ -470,9 +476,8 @@ local function reachable(self: any, player: any, person: any): { any }
 	return list
 end
 
-local function shuffle(self: any, player: any, person: any)
+function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 	local world = self.world
-	local roots = reachable(self, player, person)
 	local from, to = pick(self, roots), pick(self, roots)
 	local item, holder = pick(self, everything(from)), pick(self, everything(to))
 	local roll = self.random()
@@ -540,7 +545,7 @@ local function shuffle(self: any, player: any, person: any)
 end
 
 local function goal(self: any, player: any): any
-	if self.random() < 0.35 then
+	if self.random() < self.leave then
 		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
 	elseif self.random() < 0.3 then
 		return pick(self, { SPOTS.gas_shop, SPOTS.gas_garage })
@@ -566,7 +571,11 @@ local function act(self: any, player: any)
 	for _, exit in EXITS do
 		stay = stay or ((exit - here) * FLAT).Magnitude < 12
 	end
+	-- Some ways out stay closed; nobody waits there for ever.
+	player.waited = if stay then (player.waited or 0) + 1 else 0
+	stay = stay and player.waited % 60 < 50
 	if stay then
+		player.way = nil
 		world.ask(player, "RaidUse")
 	end
 	for id, at in SPOTS do
@@ -575,8 +584,8 @@ local function act(self: any, player: any)
 			stay = stay or player.Character:GetAttribute("HandsBusy") ~= nil
 		end
 	end
-	if not stay and (humanoid.goal == nil or ((humanoid.goal - here) * FLAT).Magnitude < 3) then
-		humanoid.goal = goal(self, player)
+	if not stay and #(player.way or {}) == 0 then
+		player.way = world.path(here, goal(self, player)) or {}
 	end
 	local doors = world.workspace:FindFirstChild("Doors")
 	for _, door in if doors then doors:GetChildren() else {} do
@@ -588,11 +597,13 @@ local function act(self: any, player: any)
 			end
 		end
 	end
-	humanoid.WalkSpeed = 16 * (character:GetAttribute("HurtSpeed") or 1)
+	local hurt = Movement.hurt(character)
+	humanoid.WalkSpeed = Movement.limit(Movement.stance(character), hurt.sprint, Movement.depth(character))
+		* hurt.speed
 
 	local roll = self.random()
 	if roll < 0.35 then
-		shuffle(self, player, person)
+		crowd.shuffle(self, player, person, reachable(self, player, person))
 	elseif roll < 0.6 then
 		if self.random() > self.anger * 4 then
 			return
@@ -658,10 +669,24 @@ function crowd.step(self: any)
 			act(self, player)
 		end
 	end
+	for _, player in self.players do
+		local character, way = player.Character, player.way or {}
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if player.body ~= character then
+			player.body, player.way = character, nil
+		elseif humanoid and way[1] then
+			if ((way[1] - character.PrimaryPart.Position) * FLAT).Magnitude < 1 then
+				table.remove(way, 1)
+			end
+			humanoid.goal = way[1]
+		end
+	end
 	world.pass(FRAME)
 	for _, message in world.sent do
 		self.tally[message.name] = (self.tally[message.name] or 0) + 1
-		if message.name == "InventoryNo" then
+		if message.name == "RaidResult" then
+			crowd.note(self, `out: {message.args[1].outcome}`)
+		elseif message.name == "InventoryNo" then
 			local k = `{message.args[1]} {message.args[2]}`
 			self.why[k] = (self.why[k] or 0) + 1
 		end

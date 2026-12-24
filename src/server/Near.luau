@@ -16,7 +16,12 @@ local BLUR = 0.05 -- share of the distance a far shot is off by
 
 local random = Random.new()
 
+-- Whoever watches a squad mate is where that mate is (RaidFlow).
 function Near.position(player: Player): Vector3?
+	local focus = player.ReplicationFocus
+	if focus and focus:IsA("BasePart") then
+		return focus.Position
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	return root and root.Position

@@ -28,6 +28,7 @@ Keys.ACTIONS = {
 	{ id = "aside", name = "Step aside", keys = { "LeftAlt" } },
 	{ id = "interact", name = "Take, open, search", keys = { "F" } },
 	{ id = "inventory", name = "Gear", keys = { "Tab" } },
+	{ id = "dropPack", name = "Drop the backpack (twice)", keys = { "M" } },
 	{ id = "heal", name = "Treat wounds", keys = { "H" } },
 	{ id = "lamps", name = "Gun lights", keys = { "L" } },
 	{ id = "headLight", name = "Helmet light", keys = { "I" } },

@@ -1,0 +1,108 @@
+--!strict
+-- Drops the supply crate: picks open ground, tells everyone, and once it has
+-- landed there is a solid box to search, with red smoke next to it. What it
+-- looks like on the way down is up to client/Supply.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ai = require("./Ai")
+local Grenades = require("./Grenades")
+local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local InventoryServer = require("./InventoryServer")
+local Loot = require("./Loot")
+local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Map = require(ReplicatedStorage.Shared.Map)
+local Players = game:GetService("Players")
+local Progress = require("./Progress")
+local RaidFlow = require("./RaidFlow")
+local Rules = require(ReplicatedStorage.Shared.Raid.Supply)
+local Saves = require("./Saves")
+
+local Supply = {}
+
+local LOUD = 420 -- studs at which enemies hear it land
+local SMOKE = "grenade_smoke_red"
+local ABOVE = 260 -- studs over the ground from where to look down
+
+local random = Random.new()
+
+local function roll(): number
+	return random:NextNumber()
+end
+
+local function top(x: number, z: number): (number, boolean)
+	local ground = Ground.height(x, z)
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris" -- passes through people
+	local hit = workspace:Raycast(Vector3.new(x, ground + ABOVE, z), Vector3.new(0, -ABOVE - 20, 0), params)
+	if hit == nil or ground < Ground.WATER + 2 then
+		return ground, false
+	end
+	return hit.Position.Y, math.abs(hit.Position.Y - ground) < 1.5
+end
+
+-- The box everybody bumps into, and which clients see as the crate.
+local function crate(land: Vector3, turn: number): Part
+	local model = Instance.new("Model")
+	model.Name = "Supply"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- the chute is seen from far away
+	local box = Instance.new("Part")
+	box.Name = "Crate"
+	box.Size = Rules.SIZE
+	box.CFrame = CFrame.new(land + Vector3.new(0, Rules.SIZE.Y / 2, 0)) * CFrame.Angles(0, turn, 0)
+	box.Anchored = true
+	box.CanCollide, box.CanQuery, box.CanTouch = false, false, false
+	box.Transparency = 1
+	box.Material = Enum.Material.WoodPlanks
+	box:SetAttribute("Land", land)
+	box:SetAttribute("Turn", turn)
+	box:SetAttribute("Began", workspace:GetServerTimeNow())
+	box:AddTag("SupplyCrate")
+	box.Parent = model
+	model.Parent = workspace
+	return box
+end
+
+-- One crate, now. Returns where it will land.
+function Supply.drop(): Vector3?
+	local land = Rules.spot(roll, top)
+	if land == nil then
+		return nil
+	end
+	local box = crate(land, roll() * math.pi * 2)
+	local sides = {}
+	for _, area in Map.areas do
+		table.insert(sides, { x = area.middle[1], z = area.middle[2], name = area.zone })
+	end
+	local words = Rules.words(land, sides)
+	for _, player in Players:GetPlayers() do
+		Progress.say(player, words)
+	end
+	task.delay(Rules.FALL, function()
+		box.CanCollide, box.CanQuery = true, true
+		local found = LootRoll.at("supply", Saves.newUid, roll)
+		if found then
+			Loot.put(found, box.CFrame)
+			InventoryServer.onLook(found.uid, function()
+				box:SetAttribute("Open", true)
+			end)
+		end
+		Grenades.flare(
+			SMOKE,
+			land + (box.CFrame.RightVector * (Rules.SIZE.X / 2 + 2)) + Vector3.new(0, 0.3, 0)
+		)
+		Ai.hear(land, LOUD, nil)
+	end)
+	return land
+end
+
+function Supply.start()
+	RaidFlow.onStart(function()
+		for _, seconds in Rules.times(roll) do
+			task.delay(seconds, function()
+				Supply.drop()
+			end)
+		end
+	end)
+end
+
+return Supply
