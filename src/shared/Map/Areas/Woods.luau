@@ -1,6 +1,6 @@
 --!strict
 -- Forests, and the cover that makes open fields crossable: hedges, bales,
--- ditches' edges, wrecks. Layout only.
+-- ditches' edges, wrecks.
 local Fields = require("./Fields")
 local Ground = require("../Ground")
 local Plan = require("../Plan")
@@ -85,7 +85,7 @@ local FIELD: { { any } } = {
 	{ "stone_wall", 280, -160, 90 },
 	{ "round_bale", 340, -60, 0 },
 	{ "hedge", 340, 40, 10 },
-	{ "stone_wall", -120, -220, 90 },
+	{ "stone_wall", -122, -224, 90 },
 	{ "hedge", -200, -360, 5 },
 	-- South-west, between the blocks, the docks and the forest.
 	{ "hedge", -720, 540, 80 },
@@ -102,6 +102,12 @@ local FIELD: { { any } } = {
 	{ "hedge", 640, 790, 5 },
 	{ "stone_wall", -600, 780, 80 },
 	{ "hedge", -800, 790, 5 },
+}
+
+-- Hedges and walls come in short pieces: how long one is, and how many make a run.
+local RUNS: { [string]: { long: number, count: number } } = {
+	hedge = { long = 11.4, count = 5 },
+	stone_wall = { long = 8, count = 5 },
 }
 
 function Woods.build(): Sketch.Sketch
@@ -143,8 +149,26 @@ function Woods.build(): Sketch.Sketch
 		s:prop(plant.id, plant.x, Ground.height(plant.x, plant.z), plant.z, plant.turn, plant.scale)
 	end
 	for _, thing in FIELD do
-		local x, z = thing[2] :: number, thing[3] :: number
-		s:prop(thing[1], x, Ground.height(x, z) - 0.4, z, thing[4])
+		local id, x, z, turn = thing[1], thing[2] :: number, thing[3] :: number, thing[4] :: number
+		local run = RUNS[id]
+		if run == nil then
+			s:prop(id, x, Ground.height(x, z) - 0.2, z, turn)
+			continue
+		end
+		-- Laid piece by piece, so that it follows the ground.
+		local a = math.rad(turn)
+		for i = 1, run.count do
+			local off = (i - (run.count + 1) / 2) * run.long
+			local px, pz = x + math.cos(a) * off, z - math.sin(a) * off
+			local roll = math.noise(px / 7, pz / 7, 4.4)
+			s:prop(
+				if id == "stone_wall" and roll > 0.16 then "stone_wall_fallen" else id,
+				px,
+				Ground.height(px, pz) - 0.2,
+				pz,
+				turn + roll * 8
+			)
+		end
 	end
 	-- The end of the logging road.
 	local yard = Shell.yard(s, "Logging road")

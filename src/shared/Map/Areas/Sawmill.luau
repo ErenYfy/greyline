@@ -36,7 +36,7 @@ local function sawHall(new: New)
 		storeys = { 24 },
 		skin = BOARDS,
 		lining = INSIDE,
-		floor = "concrete",
+		floor = "screed",
 		glass = "steel",
 		broken = 0.45,
 		front = "house_door",
@@ -62,6 +62,9 @@ local function sawHall(new: New)
 	-- A catwalk from the store's roof to the high south windows, over the log yard.
 	b:deck(1, 11.4, 123.4, 40.4, 129.2, 89.2)
 	b:deck(1, 11.4, 71, 83.4, 123.4, 89.2)
+	b:rail(1, 11.4, 123.6, 40.8, 123.6, 83.4)
+	b:rail(1, 11.4, 71.2, 83.6, 123.4, 83.6)
+	b:rail(1, 11.4, 71.2, 83.6, 71.2, 89)
 	for _, x in { 74, 90, 106, 122 } do
 		b.s:box(
 			"steel",
@@ -145,7 +148,7 @@ local function shed(new: New)
 		storeys = { 15 },
 		skin = BOARDS,
 		lining = INSIDE,
-		floor = "concrete",
+		floor = "screed",
 		glass = "steel",
 		front = "house_door",
 		inside = "house_door",

@@ -149,7 +149,7 @@ local calibers: { [string]: Caliber } = {
 		stack = 40,
 		rounds = {
 			{ id = "ammo_308_fmj", short = "7.62x51 FMJ", damage = 68, penetration = 44 },
-			{ id = "ammo_308_sp", short = "7.62x51 SP", damage = 84, penetration = 24 },
+			{ id = "ammo_308_sp", short = "7.62x51 SP", damage = 98, penetration = 24 },
 			{ id = "ammo_308_sub", short = "7.62x51 SUB", damage = 64, penetration = 26, speed = 0.38 },
 			{ id = "ammo_308_ap", short = "7.62x51 AP", damage = 62, penetration = 60 },
 		},
@@ -159,7 +159,7 @@ local calibers: { [string]: Caliber } = {
 		stack = 40,
 		rounds = {
 			{ id = "ammo_762x54_fmj", short = "7.62x54 FMJ", damage = 70, penetration = 44 },
-			{ id = "ammo_762x54_sp", short = "7.62x54 SP", damage = 86, penetration = 26 },
+			{ id = "ammo_762x54_sp", short = "7.62x54 SP", damage = 98, penetration = 26 },
 			{ id = "ammo_762x54_ap", short = "7.62x54 AP", damage = 64, penetration = 60 },
 		},
 	},
@@ -175,16 +175,16 @@ local calibers: { [string]: Caliber } = {
 		weight = 0.030,
 		stack = 20,
 		rounds = {
-			{ id = "ammo_300wm_fmj", short = ".300L FMJ", damage = 84, penetration = 52 },
-			{ id = "ammo_300wm_ap", short = ".300L AP", damage = 76, penetration = 68 },
+			{ id = "ammo_300wm_fmj", short = ".300L FMJ", damage = 102, penetration = 52 },
+			{ id = "ammo_300wm_ap", short = ".300L AP", damage = 96, penetration = 68 },
 		},
 	},
 	["338"] = {
 		weight = 0.043,
 		stack = 20,
 		rounds = {
-			{ id = "ammo_338_fmj", short = ".338 FMJ", damage = 104, penetration = 62 },
-			{ id = "ammo_338_ap", short = ".338 AP", damage = 94, penetration = 80 },
+			{ id = "ammo_338_fmj", short = ".338 FMJ", damage = 120, penetration = 62 },
+			{ id = "ammo_338_ap", short = ".338 AP", damage = 114, penetration = 80 },
 		},
 	},
 	["12"] = {
@@ -223,8 +223,9 @@ local calibers: { [string]: Caliber } = {
 
 -- What goes through armor is dear, what only hurts is cheap.
 local function price(round: Round): number
-	return math.floor((0.0017 * round.penetration ^ 3 + 0.8 * round.damage * (round.pellets or 1)) / 5 + 0.5)
-		* 5
+	local pellets = round.pellets or 1
+	local through = 0.0017 * round.penetration ^ 3 * math.sqrt(pellets)
+	return math.floor((through + 0.8 * round.damage * pellets) / 5 + 0.5) * 5
 end
 
 local used: { [string]: boolean } = {}

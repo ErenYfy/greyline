@@ -137,10 +137,7 @@ return {
 		assert(player.kicked)
 		local data = elsewhere.load("Saves").data(again)
 		assert(not Inventory.contains(data.person, rifle) and not Inventory.contains(data.stash, rifle))
-		local middle = nil
-		for _, thing in world.workspace:GetDescendants() do
-			middle = if thing:HasTag("Loot") then thing else middle
-		end
+		local middle = world.tagged("Loot")[1]
 		assert(middle, "the gear should lie where they stood")
 	end,
 	["whoever walks away from a body stops seeing what's in it"] = function()

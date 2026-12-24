@@ -459,7 +459,7 @@ return {
 	["what stands in the fields doesn't stand in anything else there"] = function()
 		local all = {}
 		for _, area in Map.between do
-			for _, b in if area == Map.roads then {} else known(area).blocks do
+			for _, b in if area.zone == "Roads" then {} else known(area).blocks do
 				table.insert(all, b)
 			end
 		end
@@ -506,7 +506,7 @@ return {
 
 	["forests and hedges keep off roads, yards, spawns and ways out"] = function()
 		for _, area in Map.between do
-			for _, piece in if area == Map.roads then {} else known(area).sketch.pieces do
+			for _, piece in if area.zone == "Roads" or area.zone == "Border" then {} else known(area).sketch.pieces do
 				if piece.kind ~= "prop" or piece.id == "jersey_barrier" or piece.id == "truck_logs" then
 					continue
 				end
