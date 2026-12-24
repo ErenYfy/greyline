@@ -1,6 +1,7 @@
 --!strict
 -- What one shot does to the camera and the gun. The random part comes from the
 -- shot's number, so the same burst always climbs the same way.
+local Movement = require("../Movement")
 local Types = require("../Guns/Types")
 
 export type Kick = {
@@ -13,6 +14,8 @@ export type Kick = {
 
 local Recoil = {}
 
+local STEADY: { [Movement.Stance]: number } = { stand = 1, crouch = 0.85, prone = 0.62 }
+
 -- Repeatable noise in -1..1.
 local function noise(n: number): number
 	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -23,10 +26,10 @@ function Recoil.shot(
 	recoil: Types.Recoil,
 	shotInBurst: number,
 	aimed: number,
-	crouched: boolean,
+	stance: Movement.Stance,
 	skill: number?
 ): Kick
-	local steady = (1 + (recoil.aimed - 1) * aimed) * (if crouched then 0.85 else 1) * (skill or 1)
+	local steady = (1 + (recoil.aimed - 1) * aimed) * STEADY[stance] * (skill or 1)
 	-- The first shots jump the most, then the shooter leans into it.
 	local lean = 0.62 + 0.55 * math.exp(-(shotInBurst - 1) / 3)
 	local drift = math.sin(shotInBurst * 0.45) * 0.5 + noise(shotInBurst) * 0.5

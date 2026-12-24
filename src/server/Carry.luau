@@ -1,7 +1,7 @@
 --!strict
 -- What others see of a soldier, player or enemy: the gun in both hands, bent
 -- legs when crouched, the body following where they look. Reads the character's
--- attributes: Holding (item id), Crouched, Pitch (degrees), Low (gun carried,
+-- attributes: Holding (item id), Crouched, Prone, Lean (-1 to 1), Pitch (degrees), Low (gun carried,
 -- not aimed), HandsBusy and Reloading.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +39,7 @@ type Soldier = {
 local Carry = {}
 
 local MOVE = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local LIE = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 local FOLLOW = TweenInfo.new(0.12, Enum.EasingStyle.Linear)
 local JOINTS: { [string]: string } = {
 	Root = "LowerTorso",
@@ -169,20 +170,26 @@ function Carry.follow(character: Model, atOnce: boolean?)
 		end
 	end
 	local waist, neck = s.joints.Waist, s.joints.Neck
+	local prone = character:GetAttribute("Prone") == true
+	local lean = math.rad(Movement.LEAN) * ((character:GetAttribute("Lean") :: number?) or 0)
 	if held == nil then
-		set(waist.motor, waist.rest)
-		set(neck.motor, neck.rest * CFrame.Angles(pitch, 0, 0))
+		local bare = if prone then CarryPose.waist(pitch, 0, true) else CFrame.Angles(0, 0, -lean)
+		set(waist.motor, waist.rest * bare)
+		set(
+			neck.motor,
+			neck.rest * (if prone then CarryPose.neck(pitch, 0, true) else CFrame.Angles(pitch, 0, 0))
+		)
 		return
 	end
 	local pose = how(s)
-	local gun = CarryPose.gun(held.gun.rig, s.body, pitch, pose)
+	local gun = CarryPose.gun(held.gun.rig, s.body, pitch, pose, prone)
 	held.left.Position = CarryPose.support(held.gun.rig, s.body, gun, pose)
-	set(waist.motor, waist.rest * CarryPose.waist(pitch))
-	set(neck.motor, neck.rest * CarryPose.neck(pitch))
+	set(waist.motor, waist.rest * CarryPose.waist(pitch, lean, prone))
+	set(neck.motor, neck.rest * CarryPose.neck(pitch, lean, prone))
 	set(held.weld, gun)
 end
 
-local function crouch(s: Soldier)
+local function legs(s: Soldier)
 	local down = if s.character:GetAttribute("Crouched") then -Movement.CROUCH_EYE else 0
 	local hip, knee, ankle = 0, 0, 0
 	if down > 0 then
@@ -193,6 +200,19 @@ local function crouch(s: Soldier)
 		TweenService:Create(joint.motor, MOVE, { C0 = joint.rest * turn }):Play()
 	end
 	local root = s.joints.Root
+	if s.character:GetAttribute("Prone") then
+		local body = s.humanoid.RootPart
+		local height = s.humanoid.HipHeight + (if body then body.Size.Y / 2 else 1)
+		local hips = CarryPose.hips(height) * root.rest.Rotation
+		TweenService:Create(root.motor, LIE, { C0 = hips }):Play()
+		for _, side in { "Left", "Right" } do
+			local out = math.rad(if side == "Left" then -9 else 9)
+			bend(`{side}Hip`, CFrame.Angles(0, 0, out))
+			bend(`{side}Knee`, CFrame.new())
+			bend(`{side}Ankle`, CFrame.Angles(math.rad(-65), 0, 0))
+		end
+		return
+	end
 	TweenService:Create(root.motor, MOVE, { C0 = CFrame.new(0, -down, 0) * root.rest }):Play()
 	for _, side in { "Left", "Right" } do
 		bend(`{side}Hip`, CFrame.Angles(hip, 0, 0))
@@ -242,10 +262,12 @@ function Carry.add(character: Model)
 	character:GetAttributeChangedSignal("Holding"):Connect(function()
 		take(s)
 	end)
-	character:GetAttributeChangedSignal("Crouched"):Connect(function()
-		crouch(s)
-	end)
-	for _, name in { "Pitch", "Low", "Reloading", "HandsBusy" } do
+	for _, name in { "Crouched", "Prone" } do
+		character:GetAttributeChangedSignal(name):Connect(function()
+			legs(s)
+		end)
+	end
+	for _, name in { "Pitch", "Prone", "Lean", "Low", "Reloading", "HandsBusy" } do
 		character:GetAttributeChangedSignal(name):Connect(function()
 			Carry.follow(character)
 		end)
