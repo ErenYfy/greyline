@@ -628,11 +628,12 @@ def shoot(name):
     scene.view_settings.exposure = light[0] if light else 0.5
     # Rooms get their light from small lamps: with few samples the denoiser smears their floors.
     scene.cycles.samples = SAMPLES * 3 if light else SAMPLES
+    # The whole map is seen from so high that haze would hide it.
+    clear, thick = (1500, 9000) if AREA == "Whole" else (NEAR + 360, FAR + 1140) if name.startswith("above") else (NEAR, FAR)
     for node in _haze:
         if INSIDE:
             node.inputs["To Max"].default_value = 0
-        node.inputs["From Min"].default_value = NEAR + 360 if name.startswith("above") else NEAR
-        node.inputs["From Max"].default_value = FAR + 1140 if name.startswith("above") else FAR
+        node.inputs["From Min"].default_value, node.inputs["From Max"].default_value = clear, thick
     scene.render.filepath = str(OUT / f"shots/{name if LIGHT == 'day' else name + '_' + LIGHT}.png")
     t = time.time()
     bpy.ops.render.render(write_still=True)

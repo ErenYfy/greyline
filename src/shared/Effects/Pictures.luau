@@ -21,6 +21,7 @@ Pictures.puffs = {
 	spark = { spare = FIRE },
 	chips = { grid = 2, spare = SMOKE },
 	splinters = { grid = 2, spare = SMOKE },
+	shards = { grid = 2, spare = SMOKE },
 	mist = { grid = 2, spare = SMOKE },
 	drops = { grid = 2, spare = SMOKE },
 	ripple = { grid = 4, how = "play" },
@@ -43,12 +44,22 @@ Pictures.marks = {
 	blood_pool = 2,
 } :: { [string]: number }
 
+-- Pictures laid over a whole surface that repeat after so many studs.
+Pictures.sheets = {
+	pane_drops = 3, -- drops standing on a window
+	pane_runs = 4, -- drops running down it
+} :: { [string]: number }
+
 -- The id to draw with and whether it's our own picture. Nil when there is none.
 function Pictures.puff(name: string): (string?, boolean)
 	if Ids[name] then
 		return Ids[name], true
 	end
 	return Pictures.puffs[name].spare, false
+end
+
+function Pictures.sheet(name: string): string?
+	return Ids[name]
 end
 
 -- `pick` is 0 to 1 and chooses one of them.

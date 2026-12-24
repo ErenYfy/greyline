@@ -16,6 +16,9 @@ local CLASSES: { [string]: { string } } = {
 	SpotLight = { "Light" },
 }
 
+-- Fires with a thing and a tag whenever one loses it.
+instances.untagged = nil :: any
+
 function instances.signal(): any
 	local self = { listeners = {} :: { any } }
 	function self.Connect(_, listener)
@@ -50,6 +53,8 @@ function instances.signal(): any
 	end
 	return self
 end
+
+instances.untagged = instances.signal()
 
 -- An instance with a parent, children, attributes and whatever else is set on it.
 function instances.new(class: string, name: string?, parent: any?): any
@@ -86,6 +91,14 @@ function instances.new(class: string, name: string?, parent: any?): any
 		FindFirstChildOfClass = function(_, wanted)
 			for _, child in children do
 				if child.ClassName == wanted then
+					return child
+				end
+			end
+			return nil
+		end,
+		FindFirstChildWhichIsA = function(_, wanted)
+			for _, child in children do
+				if child:IsA(wanted) then
 					return child
 				end
 			end
@@ -130,8 +143,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 		AddTag = function(_, tag)
 			tags[tag] = true
 		end,
-		RemoveTag = function(_, tag)
+		RemoveTag = function(me, tag)
 			tags[tag] = nil
+			instances.untagged.fire(me, tag)
 		end,
 		HasTag = function(_, tag)
 			return tags[tag] == true

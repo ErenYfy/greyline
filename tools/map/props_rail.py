@@ -694,9 +694,9 @@ def pallet_shape(p, at, w=4.6, d=4.6, seed=0):
     x, y, z = at
     c = (174, 154, 124)
     for k in (-1, 0, 1):
-        p.add("planks", c, box((0.4, d, 0.12), (x + k * (w / 2 - 0.2), y, z + 0.06), r=0.01), box((0.5, d, 0.36), (x + k * (w / 2 - 0.25), y, z + 0.3), r=0.01))
+        p.add("planks", c, box((0.4, d, 0.12), (x + k * (w / 2 - 0.2), y, z + 0.06), r=0), box((0.5, d, 0.36), (x + k * (w / 2 - 0.25), y, z + 0.3), r=0))
     for i in range(7):
-        p.add("planks", c, box((w, 0.5, 0.12), (x, y - d / 2 + 0.25 + i * (d - 0.5) / 6, z + 0.54), r=0.01))
+        p.add("planks", c, box((w, 0.5, 0.12), (x, y - d / 2 + 0.25 + i * (d - 0.5) / 6, z + 0.54), r=0))
 
 
 def drum(p, at, colour, mark=None, turn=0):
@@ -782,7 +782,7 @@ def pallet_rack(p):  # 24 wide, two bays, floor and two levels of beams
                 for j in range(2):
                     if k == rows - 1 and r.random() < 0.35:
                         continue
-                    p.add("card", tone, box((2.05, 1.95, 1.4), (x - 1.05 + i * 2.1 + r.normal(0, 0.03), -1 + j * 2, z + 1.32 + k * 1.42), rot(z=r.normal(0, 1.5)), r=0.02))
+                    p.add("card", tone, box((2.05, 1.95, 1.4), (x - 1.05 + i * 2.1 + r.normal(0, 0.03), -1 + j * 2, z + 1.32 + k * 1.42), rot(z=r.normal(0, 1.5)), r=0))
         p.add("prints", NONE, sign("parcel", 0.75, 0.5, (x - 1, -1.99 - 0.02, z + 1.5)))
     cartons(-8.6, 0, 4, 2, (184, 152, 110))
     cartons(3.2, 5.7, 4, 2, (176, 146, 108))

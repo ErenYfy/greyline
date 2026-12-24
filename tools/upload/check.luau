@@ -1,10 +1,11 @@
 --!strict
 -- Compares what tools/upload/export.py made with what the game asks for:
 --
---   lune run tools/upload/check.luau <out>/manifest.json
+--   lune run tools/upload/check.luau <out>/manifest.json [<icons>]
 --
 -- Names every item, gun part, uniform and prop without a model, every gun and
--- worn model with the wrong pieces or sizes, and every model nothing uses.
+-- worn model with the wrong pieces or sizes, and every model nothing uses. With
+-- the folder of inventory pictures also every item without one.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -17,7 +18,7 @@ local Props = harness.shared("Map/Props")
 local Shapes = harness.shared("Wear/Shapes")
 local Vector3 = harness.Vector3
 
-assert(process.args[1], "usage: lune run tools/upload/check.luau <manifest.json>")
+assert(process.args[1], "usage: lune run tools/upload/check.luau <manifest.json> [<icons>]")
 local manifest = serde.decode("json", fs.readFile(process.args[1]))
 
 local missing: { string }, odd: { string }, used = {}, {}, {}
@@ -91,7 +92,17 @@ for shelf, models in manifest.models do
 		end
 	end
 end
-for title, list in { ["No model"] = missing, ["Wrong"] = odd, ["Not in the game yet"] = spare } do
+local lists = { ["No model"] = missing, ["Wrong"] = odd, ["Not in the game yet"] = spare }
+if process.args[2] then
+	local bare = {}
+	for _, def in Items.list do
+		if string.sub(def.id, 1, 1) ~= "@" and not fs.isFile(`{process.args[2]}/{def.id}.png`) then
+			table.insert(bare, def.id)
+		end
+	end
+	lists["No inventory picture"] = bare
+end
+for title, list in lists do
 	table.sort(list)
 	print(`{title}: {#list}`)
 	if #list > 0 then

@@ -41,8 +41,8 @@ def stones(p, seed, top):
             mid = x + w / 2
             if z + high * 0.6 < top(mid):
                 tone = int(r.integers(-2, 3)) * 9
-                for s in (-1, 1):
-                    p.add("concrete", (146 + tone, 142 + tone, 132 + tone), box((w * 0.97, thick, high * 0.97), (mid, s * thick / 2 + r.normal(0, 0.05), z + high / 2), rot(z=r.normal(0, 2.4), y=r.normal(0, 2)), r=0.13))
+                # One stone right through: nobody sees the joint in the middle.
+                p.add("concrete", (146 + tone, 142 + tone, 132 + tone), box((w * 0.97, 2 * thick * r.uniform(0.95, 1.06), high * 0.97), (mid, r.normal(0, 0.05), z + high / 2), rot(z=r.normal(0, 2.4), y=r.normal(0, 2)), r=0.13))
             x += w
         z += high
         row += 1
@@ -124,11 +124,11 @@ def border_fence(p):  # 14 along X: two leaning posts and slack barbed wire
     for i, z in enumerate((1.0, 2.0, 3.0, 4.0, 4.9)):
         for a, b in ((-7, 0), (0, 7)):
             sag = r.uniform(0.05, 0.4) if (i, a) != (1, 0) else 1.0
-            path = [(a + (b - a) * t, -0.25, z - sag * 4 * t * (1 - t)) for t in np.linspace(0, 1, 6)]
+            path = [(a + (b - a) * t, -0.25, z - sag * 4 * t * (1 - t)) for t in np.linspace(0, 1, 5)]
             p.add("rust", (120, 100, 88), tube(path, 0.035, 3))
-            for t in np.linspace(0.08, 0.92, 7):
+            for t in np.linspace(0.1, 0.9, 5):
                 x, zz = a + (b - a) * t, z - sag * 4 * t * (1 - t)
-                p.add("rust", (120, 100, 88), beam((x - 0.1, -0.35, zz - 0.1), (x + 0.1, -0.15, zz + 0.1), 0.03, 0.03, r=0), beam((x + 0.1, -0.35, zz - 0.1), (x - 0.1, -0.15, zz + 0.1), 0.03, 0.03, r=0))
+                p.add("rust", (120, 100, 88), beam((x - 0.1, -0.33, zz - 0.12), (x + 0.1, -0.17, zz + 0.12), 0.035, 0.035, r=0))
 
 
 def warning(id, picture, frame):

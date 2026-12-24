@@ -7,7 +7,9 @@
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Fragile = require(ReplicatedStorage.Shared.Map.Fragile)
 local Lamps = require(ReplicatedStorage.Shared.Map.Lamps)
+local Loose = require(ReplicatedStorage.Shared.Map.Loose)
 local Props = require(ReplicatedStorage.Shared.Map.Props)
 local Sketch = require(ReplicatedStorage.Shared.Map.Sketch)
 local Surfaces = require(ReplicatedStorage.Shared.Map.Surfaces)
@@ -62,6 +64,10 @@ local function box(piece: Sketch.Piece): Instance
 	part.CanCollide = piece.solid
 	part.CanQuery = piece.solid and piece.clear < 1 -- sight and shots pass what can't be seen
 	part.CastShadow = piece.clear < 0.2 and shades(part.Size)
+	if piece.id == "glass" and piece.solid then
+		part.CanQuery = false -- like the panes of window models
+		part:AddTag("Window")
+	end
 	return part
 end
 
@@ -92,17 +98,14 @@ local function trunk(piece: Sketch.Piece): Part
 	return part
 end
 
-local function prop(piece: Sketch.Piece): Instance?
-	if TRUNKS[piece.id] then
-		asset("Props", `{piece.id}_far`) -- names it in the warning when it is missing
-		return if asset("Props", piece.id) then trunk(piece) else nil
-	end
-	local source = asset("Props", piece.id)
+-- One model of the map, ready to be put into it. Nil when it isn't in the game yet.
+function Builder.model(id: string, at: CFrame, scale: number): Model?
+	local source = asset("Props", id)
 	if source == nil then
 		return nil
 	end
 	local model = source:Clone() :: Model
-	local collide = Props[piece.id].collide
+	local collide = Props[id].collide
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
@@ -118,10 +121,29 @@ local function prop(piece: Sketch.Piece): Instance?
 			end
 		end
 	end
-	if piece.size[1] ~= 1 then
-		model:ScaleTo(piece.size[1])
+	if scale ~= 1 then
+		model:ScaleTo(scale)
 	end
-	model:PivotTo(place(piece))
+	model:PivotTo(at)
+	return model
+end
+
+local function prop(piece: Sketch.Piece): Instance?
+	if TRUNKS[piece.id] then
+		asset("Props", `{piece.id}_far`) -- names it in the warning when it is missing
+		return if asset("Props", piece.id) then trunk(piece) else nil
+	end
+	local model = Builder.model(piece.id, place(piece), piece.size[1])
+	if model then
+		-- What reacts to being shot is found by its tag, see server/Breakables.
+		if Fragile.window(piece.id) then
+			model:AddTag("Window")
+		elseif Fragile.LAMPS[piece.id] then
+			model:AddTag("LampModel")
+		elseif Loose[piece.id] then
+			model:AddTag("Loose")
+		end
+	end
 	return model
 end
 
@@ -191,6 +213,9 @@ local function lamp(light: Sketch.Light, parent: Instance, near: "inside" | "out
 	source.Color = colour(light.colour)
 	source.Shadows = false -- expensive: whoever shows them gives a few of the nearest shadows
 	source.Parent = part
+	if light.bulb then
+		part:SetAttribute("Bulb", Vector3.new(light.bulb[1], light.bulb[2], light.bulb[3]))
+	end
 	if near then
 		-- Client/Nearby switches on what is near (and `Night` ones only in the dark), with shadows on the nearest.
 		source.Enabled = false

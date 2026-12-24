@@ -35,6 +35,7 @@ local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
+local Sleeves = require("./Sleeves")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
@@ -58,7 +59,7 @@ type Held = {
 	look: string, -- the parts it was drawn with
 	state: GunState.State,
 	model: GunModel.GunModel,
-	arms: { Part }, -- left upper, left fore, right upper, right fore
+	arms: Sleeves.Sleeves,
 	ports: CFrame,
 }
 
@@ -95,24 +96,6 @@ local function tell(name: "GunFire" | "GunReload" | "GunMode", ...: any)
 	if practice == nil then
 		Net.event(name):FireServer(...)
 	end
-end
-
--- The colour the character's own arms have: that of the uniform.
-local function sleeveColour(side: string): Color3
-	local character = Players.LocalPlayer.Character
-	local arm = character and character:FindFirstChild(`{side}UpperArm`)
-	return if arm and arm:IsA("BasePart") then arm.Color else Color3.fromRGB(86, 90, 66)
-end
-
-local function sleeve(name: string): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Material = Enum.Material.Fabric
-	return part
 end
 
 function GunController.current(): (Guns.Gun?, GunState.State?)
@@ -194,11 +177,6 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	end
 	local view = Instance.new("Model")
 	view.Name = "FirstPerson"
-	local arms = {}
-	for i, name in { "LeftUpper", "LeftFore", "RightUpper", "RightFore" } do
-		arms[i] = sleeve(name)
-		arms[i].Parent = view
-	end
 	model.root.Parent = view
 	view.Parent = workspace.CurrentCamera
 	rig = view
@@ -209,7 +187,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		state = state,
 		model = model,
 		lamps = if item then GunLamps.of(item, gun) else {},
-		arms = arms,
+		arms = Sleeves.new(view),
 		ports = CFrame.new(gun.rig.points.Port),
 	}
 	if not same then
@@ -300,6 +278,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 		caliber = h.gun.caliber,
 		speed = speed,
 		drag = Ballistics.drag(h.gun, speed),
+		penetration = ammo and ammo.penetration,
 		pellets = ammo and ammo.pellets,
 		scatter = ammo and ammo.scatter,
 		trail = if belt and shots % TRACER_EVERY == 0 then "tracer" else nil,
@@ -575,11 +554,8 @@ function GunController.step(dt: number)
 	Effects.barrel(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
 	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
 	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
-	for i, block in { left.upper, left.fore, right.upper, right.fore } do
-		h.arms[i].Size = block.size
-		h.arms[i].CFrame = world * block.cframe
-		h.arms[i].Color = sleeveColour(if i <= 2 then "Left" else "Right")
-	end
+	h.arms:show("Left", left, world)
+	h.arms:show("Right", right, world)
 end
 
 function GunController.busy(): boolean
@@ -680,6 +656,7 @@ function GunController.start()
 			caliber = if ammo then ammo.caliber else gun.caliber,
 			speed = speed,
 			drag = Ballistics.drag(gun, speed),
+			penetration = ammo and ammo.penetration,
 			pellets = ammo and ammo.pellets,
 			scatter = ammo and ammo.scatter,
 			trail = if bright then "tracer" else "faint",

@@ -12,6 +12,8 @@ local Surfaces = require(ReplicatedStorage.Shared.Map.Surfaces)
 
 local Map = {}
 
+Map.model = Builder.model
+
 local CELL = 4 -- terrain voxel size
 local CHUNK = 64 -- voxels along one side of a terrain write
 local DEEP = -28
