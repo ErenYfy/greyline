@@ -11,7 +11,6 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Rosters = require(ServerScriptService.Common.Rosters)
 local Saves = require(ServerScriptService.Common.Saves)
 local Squads = require(ReplicatedStorage.Shared.Raid.Squads)
-local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Travel = require(ServerScriptService.Common.Travel)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
