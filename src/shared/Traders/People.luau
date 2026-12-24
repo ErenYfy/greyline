@@ -203,7 +203,7 @@ People.swaps = {
 		wants = {
 			{ id = "silver_coin", count = 1 },
 			{ id = "brass_lighter", count = 1 },
-			{ id = "tobacco_tin", count = 1 },
+			{ id = "tea_tin", count = 1 },
 		},
 		most = 1,
 	},
@@ -229,7 +229,7 @@ People.swaps = {
 		trader = "broker",
 		level = 3,
 		gives = { id = "grenade_frag", count = 4 },
-		wants = { { id = "old_watch", count = 1 }, { id = "tobacco_tin", count = 1 } },
+		wants = { { id = "old_watch", count = 1 }, { id = "tea_tin", count = 1 } },
 		most = 2,
 	},
 } :: { Swap }

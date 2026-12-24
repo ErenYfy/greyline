@@ -219,12 +219,12 @@ local recipes: { Recipe } = {
 		gives = { id = "pack_assault", count = 1 },
 	},
 	{
-		id = "spirit",
+		id = "lamp_fuel",
 		room = "still",
 		level = 1,
 		time = 3 * HOUR,
-		needs = { { id = "water_bottle", count = 2 }, { id = "juice_carton", count = 1 } },
-		gives = { id = "spirit_bottle", count = 1 },
+		needs = { { id = "fuel_canister", count = 1 } },
+		gives = { id = "lamp_fuel", count = 2 },
 	},
 	{
 		id = "beacon",

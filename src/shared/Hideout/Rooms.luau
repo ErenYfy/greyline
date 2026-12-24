@@ -448,7 +448,7 @@ Rooms.list = {
 				marks = 170000,
 				goods = {
 					{ id = "coffee_can", count = 6 },
-					{ id = "tobacco_tin", count = 3 },
+					{ id = "tea_tin", count = 3 },
 					{ id = "old_watch", count = 1 },
 				},
 				gives = "Run 12% longer",
@@ -534,7 +534,7 @@ Rooms.list = {
 				goods = {
 					{ id = "data_drive", count = 1 },
 					{ id = "old_watch", count = 1 },
-					{ id = "tobacco_tin", count = 4 },
+					{ id = "tea_tin", count = 4 },
 				},
 				rooms = { rest = 3 },
 				skills = { search = 5 },
@@ -563,8 +563,8 @@ Rooms.list = {
 	},
 	{
 		id = "still",
-		name = "Still",
-		about = "Smells of apples. Drifters do a lot for a bottle.",
+		name = "Fuel still",
+		about = "Makes old fuel clean enough for lamps. Drifters sit in the dark and do a lot for a bottle.",
 		steps = {
 			{
 				time = 8 * HOUR,
@@ -575,7 +575,7 @@ Rooms.list = {
 					{ id = "lab_flask", count = 1 },
 				},
 				rooms = { water = 3, kitchen = 3 },
-				gives = "Home-made spirit",
+				gives = "Clean lamp fuel",
 			},
 		},
 	},
@@ -769,7 +769,7 @@ Rooms.list = {
 			{
 				time = HOUR,
 				marks = 45000,
-				goods = { { id = "brass_lighter", count = 1 }, { id = "tobacco_tin", count = 1 } },
+				goods = { { id = "brass_lighter", count = 1 }, { id = "tea_tin", count = 1 } },
 				rooms = { door = 1 },
 				gives = "Leave up to five things",
 			},

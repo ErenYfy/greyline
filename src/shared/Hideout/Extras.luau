@@ -82,8 +82,8 @@ Extras.errands = {
 	{
 		id = "friends",
 		name = "To his friends",
-		needs = { id = "spirit_bottle", count = 1 },
-		worth = 52000,
+		needs = { id = "lamp_fuel", count = 2 },
+		worth = 64000,
 		time = 6 * HOUR,
 	},
 } :: { Errand }
@@ -211,7 +211,7 @@ Extras.trophies = {
 	"pocket_compass",
 	"silver_coin",
 	"brass_lighter",
-	"tobacco_tin",
+	"tea_tin",
 }
 
 function Extras.hangs(state: State): number
