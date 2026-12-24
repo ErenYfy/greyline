@@ -99,7 +99,7 @@ function Lying.put(spot: BasePart, id: string, look: string?)
 		local at = floor(spot.CFrame) * Pose.solve(boxes, stands)
 		local model = Instance.new("Model")
 		model.Name = id
-		for i, bit in bits do
+		for _, bit in bits do
 			local part = bit.part:Clone()
 			part.Anchored = true
 			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
