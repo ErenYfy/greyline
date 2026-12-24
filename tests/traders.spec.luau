@@ -403,6 +403,11 @@ return {
 					local offer = offers[i]
 					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
 					assert(areas.shelf.x >= 0 and areas.stash.x + areas.stash.w <= size[1])
+					local go = has(sheet, "go")
+					assert(
+						go.action.arg == "stash" and has(sheet, "back"),
+						"the tabs lead to the other pages"
+					)
 					local can = Deals.check(mine.stash, mine.traders[trader.id], mine.progress, offer, 1, NOW)
 						== nil
 					assert((has(sheet, "buy") ~= nil) == can, `{trader.id} {offer.id}`)
@@ -418,7 +423,7 @@ return {
 		-- Scrolled under the top bar, a tile can't be clicked there.
 		local tall = solve(1920, 1080, { trader = "ilse", shelfScroll = 40 })
 		local first = has(tall, "pick")
-		assert(Sheet.at(tall, first.x + 5, 170) == nil and Sheet.at(tall, first.x + 5, 180).name == "filter")
+		assert(Sheet.at(tall, first.x + 5, 110) == nil and Sheet.at(tall, first.x + 5, 180).name == "filter")
 		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
 	end,
 	["a deal in the lobby changes the save and the screen"] = function()

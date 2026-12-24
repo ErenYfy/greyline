@@ -33,14 +33,14 @@ local noticeUntil = 0
 local late = false -- which of the two times of day the leader picked
 
 type Page = {
-	solve: (width: number, height: number) -> Sheet.Sheet?, -- nil closes it
+	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
 	click: (action: Sheet.Action) -> boolean?, -- false closes it
 	open: (() -> string?)?, -- why it can't open now
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
 }
 
--- A button with the action "back" is taken care of here.
+-- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
@@ -79,6 +79,21 @@ local function leave()
 	end
 end
 
+local function go(id: string)
+	leave()
+	if id == "stash" then
+		InventoryScreen.open()
+	elseif PAGES[id] then
+		local open = PAGES[id].open
+		local why = if open then open() else nil
+		if why then
+			notice, noticeUntil = why, os.clock() + NOTICE
+		else
+			page = id
+		end
+	end
+end
+
 function LobbyScreen.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Lobby"
@@ -112,21 +127,15 @@ function LobbyScreen.start()
 			end
 			return
 		elseif page then
-			if action.name == "back" or PAGES[page].click(action) == false then
+			if action.name == "go" then
+				go(action.arg)
+			elseif action.name == "back" or PAGES[page].click(action) == false then
 				leave()
 			end
-		elseif PAGES[action.name] then
-			local open = PAGES[action.name].open
-			local why = if open then open() else nil
-			if why then
-				notice, noticeUntil = why, os.clock() + NOTICE
-			else
-				page = action.name
-			end
+		elseif PAGES[action.name] or action.name == "stash" then
+			go(action.name)
 		elseif action.name == "late" then
 			late = action.arg
-		elseif action.name == "stash" then
-			InventoryScreen.open()
 		else
 			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end
@@ -140,7 +149,7 @@ function LobbyScreen.start()
 		if leaving then
 			leave()
 		end
-		local shown = if page then PAGES[page].solve(size.X, size.Y) else nil
+		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()
 		end
