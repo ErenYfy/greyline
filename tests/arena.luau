@@ -466,7 +466,7 @@ function arena.step(self: any)
 		if not p.alive then
 			continue
 		end
-		GunState.finishReload(p.state, self.now)
+		GunState.finishReload(p.gun, p.state, self.now)
 		if p.healTill and self.now >= p.healTill then
 			p.healTill = nil
 			p.heals -= 1
@@ -497,7 +497,7 @@ function arena.step(self: any)
 				heals = p.heals,
 				rounds = GunState.rounds(p.state),
 				magSize = p.gun.magSize,
-				spares = GunState.canReload(p.state),
+				spares = GunState.canReload(p.gun, p.state),
 				reloading = p.state.reload ~= nil,
 				healing = p.healTill ~= nil,
 				blind = self.now < p.blindTill,

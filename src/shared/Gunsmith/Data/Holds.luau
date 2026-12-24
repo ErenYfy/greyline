@@ -88,6 +88,7 @@ local list: { Types.Part } = {
 		name = "Strider bipod",
 		short = "Strider",
 		codes = { "BOTTOM", "STUD" },
+		made = true,
 	},
 	{
 		id = "bipod_anvil",
@@ -120,6 +121,8 @@ local list: { Types.Part } = {
 		name = "Palm ergo",
 		short = "Palm ergo",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_sentry_vert",
@@ -128,6 +131,8 @@ local list: { Types.Part } = {
 		name = "Upright",
 		short = "Upright",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_sentry_skel",
@@ -136,6 +141,8 @@ local list: { Types.Part } = {
 		name = "Lattice skeleton",
 		short = "Lattice",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_vk_std",
@@ -152,14 +159,18 @@ local list: { Types.Part } = {
 		name = "Palm VK",
 		short = "Palm VK",
 		codes = { "VKGRIP" },
+		place = Vector3.new(0, -0.1014, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_vk_rubber",
 		kind = "pistolgrip",
-		brand = "Grimwald",
+		brand = "Corrowind",
 		name = "Hold rubber VK",
 		short = "Hold rubber",
 		codes = { "VKGRIP" },
+		place = Vector3.new(0, -0.1014, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_talon_std",
@@ -667,6 +678,8 @@ local list: { Types.Part } = {
 		name = "Cushion gel pad",
 		short = "Cushion gel",
 		codes = { "PAD", "TUBE" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "pad_slim",
@@ -675,6 +688,8 @@ local list: { Types.Part } = {
 		name = "Slimline pad",
 		short = "Slimline pad",
 		codes = { "PAD" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "pad_recoil_pro",
@@ -683,6 +698,8 @@ local list: { Types.Part } = {
 		name = "Absorb pad",
 		short = "Absorb pad",
 		codes = { "PAD" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "tac_light",
@@ -830,6 +847,8 @@ local list: { Types.Part } = {
 		name = "Fin long",
 		short = "Fin long",
 		codes = { "BOTTOM" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "grip_loop",
@@ -898,6 +917,7 @@ local list: { Types.Part } = {
 		name = "Fern bipod",
 		short = "Fern bipod",
 		codes = { "BOTTOM", "STUD" },
+		made = true,
 	},
 	{
 		id = "bipod_fern_rail",
@@ -906,6 +926,7 @@ local list: { Types.Part } = {
 		name = "Fern rail bipod",
 		short = "Fern rail",
 		codes = { "BOTTOM", "SLOTTED" },
+		made = true,
 	},
 	{
 		id = "bipod_ridge",
@@ -914,6 +935,7 @@ local list: { Types.Part } = {
 		name = "Ridge bipod",
 		short = "Ridge bipod",
 		codes = { "b338", "b300" },
+		made = true,
 	},
 	{
 		id = "bipod_carillon",
@@ -993,6 +1015,8 @@ local list: { Types.Part } = {
 		name = "Palm modular",
 		short = "Palm modular",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_ar_short",
@@ -1001,6 +1025,8 @@ local list: { Types.Part } = {
 		name = "Palm short",
 		short = "Palm short",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_ar_battle",
@@ -1009,6 +1035,8 @@ local list: { Types.Part } = {
 		name = "Trench grip",
 		short = "Trench grip",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_ar_ergo",
@@ -1017,6 +1045,8 @@ local list: { Types.Part } = {
 		name = "Rubber ergo grip",
 		short = "Rubber ergo",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_ar_tread",
@@ -1034,6 +1064,8 @@ local list: { Types.Part } = {
 		name = "Lancer grip",
 		short = "Lancer grip",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_ar_wood",
@@ -1042,6 +1074,8 @@ local list: { Types.Part } = {
 		name = "Walnut grip",
 		short = "Walnut grip",
 		codes = { "ARGRIP" },
+		place = Vector3.new(0, -0.1678, 0.075),
+		made = true,
 	},
 	{
 		id = "pg_vk_hook",
@@ -1050,6 +1084,8 @@ local list: { Types.Part } = {
 		name = "Hook VK grip",
 		short = "Hook VK grip",
 		codes = { "VKGRIP" },
+		place = Vector3.new(0, -0.1014, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_vk_lite",
@@ -1058,6 +1094,8 @@ local list: { Types.Part } = {
 		name = "Palm lite VK",
 		short = "Palm lite VK",
 		codes = { "VKGRIP" },
+		place = Vector3.new(0, -0.1014, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_vk_plum",
@@ -1066,6 +1104,8 @@ local list: { Types.Part } = {
 		name = "Plum grip",
 		short = "Plum grip",
 		codes = { "VKGRIP" },
+		place = Vector3.new(0, -0.1014, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_vk_saw",
@@ -1074,6 +1114,8 @@ local list: { Types.Part } = {
 		name = "Saw-style VK grip",
 		short = "Saw-style VK",
 		codes = { "VKGRIP" },
+		place = Vector3.new(0, -0.1014, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_talon_navy",
@@ -1082,6 +1124,8 @@ local list: { Types.Part } = {
 		name = "Talon navy grip",
 		short = "Talon navy",
 		codes = { "dw308" },
+		place = Vector3.new(0, -0.2213, 0.1499),
+		made = true,
 	},
 	{
 		id = "pg_hornet_navy",
@@ -1091,6 +1135,8 @@ local list: { Types.Part } = {
 		short = "Hornet navy",
 		codes = { "t9" },
 		hide = { "Lower_Poly" },
+		place = Vector3.new(0, -0.0714, 0.05),
+		made = true,
 	},
 	{
 		id = "pg_thorn_wood",
@@ -1246,6 +1292,8 @@ local list: { Types.Part } = {
 		name = "Ember rubber sleeve",
 		short = "Ember rubber",
 		codes = { "EMBER" },
+		place = Vector3.new(0, -0.2213, 0.2142),
+		made = true,
 	},
 	{
 		id = "pg_m12_hook",
@@ -2086,6 +2134,8 @@ local list: { Types.Part } = {
 		name = "VK launcher pad",
 		short = "VK launcher",
 		codes = { "VKPAD" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "pad_ar_lock",
@@ -2094,6 +2144,8 @@ local list: { Types.Part } = {
 		name = "Rubber stock pad",
 		short = "Rubber pad",
 		codes = { "PAD", "stock_ar_lock", "stock_ar_lite", "stock_ar_storage", "stock_longrun_prec" },
+		place = Vector3.new(0, 0, 0),
+		made = true,
 	},
 	{
 		id = "cheek_riser",

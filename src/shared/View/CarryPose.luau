@@ -64,11 +64,17 @@ function CarryPose.hips(height: number): CFrame
 	return CFrame.new(0, 0.55 - height, 0) * turn * CFrame.new(0, 0, 2) * CFrame.Angles(-math.pi / 2, 0, 0)
 end
 
+-- Where the left hand is while loading: at the magazine, or where the rounds go in.
+local function loading(rig: GunTypes.Rig): Vector3
+	local hatch: Vector3? = rig.pivots.LoadingPort or rig.pivots.Cylinder
+	return if hatch then hatch + UNDER / 2 else rig.pivots.Magazine + MAGAZINE_HAND
+end
+
 -- A big gun comes closer, or the left hand wouldn't reach it.
 local function near(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): CFrame
 	local points = rig.points
 	local places = if how == "reload"
-		then { rig.pivots.Magazine + MAGAZINE_HAND }
+		then { loading(rig) }
 		else { points.Handguard + UNDER, points.MagWell + UNDER }
 	local away = gun * places[1] - body.leftShoulder
 	for _, place in places do
@@ -107,7 +113,8 @@ function CarryPose.gun(
 	end
 	if short(rig) then
 		local out = turn * Vector3.new(-0.55, 0.2, -body.arm * 0.8)
-		return CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
+		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
+		return if how == "reload" then near(rig, body, gun, how) else gun
 	end
 	return near(rig, body, CFrame.new(body.rightShoulder + BUTT) * turn * CFrame.new(0, 0, -rig.max.Z), how)
 end
@@ -117,10 +124,10 @@ function CarryPose.trigger(rig: GunTypes.Rig): Vector3
 end
 
 -- Where the left hand goes, in the gun's own space: as far forward on the
--- handguard as the arm reaches, or on the magazine while reloading.
+-- handguard as the arm reaches, or where it loads the gun.
 function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): Vector3
 	if how == "reload" then
-		return rig.pivots.Magazine + MAGAZINE_HAND
+		return loading(rig)
 	end
 	if short(rig) then
 		return rig.points.PistolGrip + UNDER / 2 + Vector3.new(-0.1, 0, 0)

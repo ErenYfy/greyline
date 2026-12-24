@@ -62,6 +62,7 @@ local out = GunsmithLayout.solve({
 	hover = "optic_4x_tube",
 	all = true,
 	scroll = 0,
+	money = 60000,
 	guns = 3,
 	index = 1,
 	look = { yaw = 14, pitch = -6, near = 1 },
@@ -73,7 +74,7 @@ for _, e in out.sheet do
 		pictures[e.picture] = true
 	end
 end
-local BACK = `url(gun.png) 0 0/{width}px {height}px,radial-gradient(circle at 42% 38%,#34383a,#141616 75%)`
+local BACK = `url(gun.png) 0 0/{width}px {height}px,radial-gradient(circle at 42% 38%,#2b261d,#100e0b 75%)`
 fs.writeFile(`{folder}/screen.html`, draw(out.sheet, width, height, BACK, folder))
 
 local function numbers(frame: any): { number }

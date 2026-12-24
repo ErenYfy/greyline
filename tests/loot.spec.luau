@@ -32,7 +32,7 @@ return {
 						if def then
 							assert(inner.found, `{inner.id} isn't marked as found`)
 							assert((inner.count or 1) <= def.stack and (inner.count or 1) >= 1)
-							assert(#(inner.rounds or {}) <= (def.magazine and def.magazine.size or 0))
+							assert(#(inner.rounds or {}) <= (def.magazine or def.holds or { size = 0 }).size)
 						end
 						return false
 					end)

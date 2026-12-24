@@ -13,7 +13,15 @@ export type FireMode = "safe" | "semi" | "auto"
 
 -- Whether a round is still in the chamber when the reload starts. "jam" isn't a
 -- reload: it racks the stuck round out.
-export type ReloadKind = "loaded" | "empty" | "jam"
+export type ReloadKind =
+	"loaded"
+	| "empty"
+	| "jam"
+	-- Guns without a magazine to change: open it, put rounds in, close it.
+	| "open"
+	| "round"
+	| "clip" -- several at once, from a clip or speedloader
+	| "close"
 
 export type Recoil = {
 	climb: number, -- camera, degrees up per shot
@@ -33,7 +41,10 @@ export type Gun = {
 	caliber: string,
 	modes: { FireMode },
 	rpm: number,
-	magSize: number,
+	magSize: number, -- as its maker counts them
+	-- Loaded round by round: how many it holds besides the one that's fired next.
+	inside: number?,
+	action: "self" | "bolt" | "pump", -- what brings up the next round
 	muzzleSpeed: number, -- studs per second
 	spread: number, -- degrees, the gun's own accuracy
 	aimTime: number, -- seconds to bring the sights up

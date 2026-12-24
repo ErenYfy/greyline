@@ -1,6 +1,7 @@
 --!strict
 -- Which models make up a gun with its parts, and where each one goes.
 local Build = require("./Build")
+local Guns = require("../Guns")
 local ItemTypes = require("../Items/Types")
 
 export type Piece = { part: BasePart, name: string, rest: CFrame }
@@ -25,6 +26,7 @@ function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?): { Piece
 	local models = assets:FindFirstChild("GunParts")
 	local layout = if item then Build.layout(item) else nil
 	local pieces: { Piece } = {}
+	local gun = Guns.get(id)
 	local ownMagazine = true
 	for _, fitted in if layout then layout.parts else {} do
 		local model = models and models:FindFirstChild(fitted.id)
@@ -35,6 +37,8 @@ function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?): { Piece
 				name = "Magazine"
 			elseif fitted.kind == "charging" then
 				name = "ChargingHandle"
+			elseif fitted.kind == "handguard" and gun and gun.action == "pump" then
+				name = "Pump"
 			end
 			basePart(model, function(part)
 				table.insert(pieces, { part = part, name = name, rest = fitted.frame * part.CFrame })

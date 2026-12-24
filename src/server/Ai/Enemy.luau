@@ -282,12 +282,17 @@ local function letGo(e: Enemy, throwing: Throwing, now: number)
 end
 
 local function canReload(e: Enemy): boolean
-	return GunState.canReload(e.state)
+	return GunState.canReload(e.gun, e.state)
 end
 
 local function countRounds(e: Enemy)
 	e.state = GunLoad.state(e.gun, e.person, e.gunItem, e.state)
-	if #e.state.spares == 0 and e.refills > 0 then
+	if e.gun.inside then
+		-- Nothing left in the pockets: it fills up in one go from what it hides.
+		if e.state.loose == 0 and #e.state.spares == 0 and e.refills > 0 then
+			e.state.loose = 1
+		end
+	elseif #e.state.spares == 0 and e.refills > 0 then
 		e.state.spares = { e.gun.magSize }
 	end
 end
@@ -359,19 +364,19 @@ local function finishJobs(e: Enemy, now: number)
 		e.busyTill = 0
 		showHands(e, now, nil)
 	end
-	local done = GunState.finishReload(e.state, now)
+	local done = GunState.finishReload(e.gun, e.state, now)
 	if done then
 		if done == "jam" then
 			GunLoad.clear(e.gunItem)
 			GunWear.roll(e.state.wear, Enemy.random())
-		elseif #GunLoad.spares(e.person, e.gunItem) > 0 then
-			GunLoad.swap(e.person, e.gunItem)
+		elseif done == "open" or done == "close" or GunLoad.ready(done, e.person, e.gunItem) then
+			GunLoad.finish(done, e.person, e.gunItem)
 		else
 			e.refills -= 1
 			Kit.refill(e.gunItem)
 		end
 		countRounds(e)
-		e.model:SetAttribute("Reloading", nil)
+		e.model:SetAttribute("Reloading", if e.state.reload then true else nil)
 	end
 end
 

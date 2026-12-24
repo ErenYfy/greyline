@@ -22,6 +22,18 @@ for _, gun in Guns.list do
 	end
 end
 
+-- Clips and speedloaders don't stay on the gun, so no place on it takes them.
+for _, part in Parts.list do
+	for _, id in if part.kind == "magazine" then part.guns or {} else {} do
+		local known = Guns.get(id)
+		if part.made and known and known.inside then
+			wanted[part.id] = true
+			fits[part.id] = fits[part.id] or {}
+			table.insert(fits[part.id], id)
+		end
+	end
+end
+
 local list: { Types.Def } = {}
 for _, part in Parts.list do
 	local numbers = Numbers[part.id]
