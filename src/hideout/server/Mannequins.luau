@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Characters = require(ServerScriptService.Common.Characters)
+local Rig = require(ServerScriptService.Common.Rig)
 local Saves = require(ServerScriptService.Common.Saves)
 local Uniforms = require(ServerScriptService.Common.Uniforms)
 local Wear = require(ServerScriptService.Common.Wear)
@@ -32,21 +33,23 @@ local function make(player: Player)
 	if models[player] then
 		return
 	end
-	local model = Players:CreateHumanoidModelFromDescriptionAsync(Characters.look(), Enum.HumanoidRigType.R15)
+	local model = Rig.new(Characters.look())
 	if player.Parent == nil or models[player] then
 		model:Destroy()
 		return
 	end
 	model.Name = tostring(player.UserId)
+	-- Joints only put a body together in the world, and only parts that are free.
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	root.Anchored = true
+	model:PivotTo(AWAY)
+	model.Parent = workspace
+	task.wait()
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
 		end
 	end
-	-- Joints only put a body together in the world.
-	model:PivotTo(AWAY)
-	model.Parent = workspace
-	task.wait()
 	if player.Parent == nil then
 		model:Destroy()
 		return

@@ -8,6 +8,7 @@ sourcemap.json
 *.rbxlx.lock
 *.rbxm
 !assets/**/*.rbxm
+!surfaces/*.rbxm
 .DS_Store
 globalTypes.d.luau
 /mapout
