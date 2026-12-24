@@ -22,7 +22,7 @@ local bad: { [Instance]: Lamp } = {}
 
 local function add(thing: Instance)
 	local light = thing:FindFirstChildWhichIsA("Light")
-	if not thing:IsA("BasePart") or light == nil then
+	if not thing:IsA("BasePart") or light == nil or bad[thing] then
 		return
 	end
 	local at = thing.Position
@@ -33,9 +33,21 @@ local function add(thing: Instance)
 end
 
 function Lights.start()
-	CollectionService:GetInstanceAddedSignal("MapLamp"):Connect(add)
+	CollectionService:GetInstanceAddedSignal("MapLamp"):Connect(function(thing)
+		-- The light may arrive after its part.
+		task.delay(1, function()
+			if thing:IsDescendantOf(workspace) then
+				add(thing)
+			end
+		end)
+	end)
 	CollectionService:GetInstanceRemovedSignal("MapLamp"):Connect(function(thing)
-		bad[thing] = nil
+		-- The same lamp may come back when the player does.
+		local lamp = bad[thing]
+		if lamp then
+			lamp.light.Brightness = lamp.bright
+			bad[thing] = nil
+		end
 	end)
 	for _, thing in CollectionService:GetTagged("MapLamp") do
 		add(thing)

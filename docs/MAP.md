@@ -20,7 +20,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | --- | --- | --- |
 | `PlayerSpawn` | | on the ground, facing the middle of the map |
 | `Extract` | `Id` | the part's box is the zone |
-| `EnemySpawn` | `Zone`, `Danger`, optional `Kind` | on the ground |
+| `EnemySpawn` | `Zone`, `Danger`, optional `Kind` (a boss's place or `lookout`, see SYSTEMS.md) | on the ground |
 | `EnemyPatrol` | `Zone` | doorways, rooms, yards |
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
 | `QuestSpot` | `Id` | where something can be left |

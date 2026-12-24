@@ -1,6 +1,6 @@
 """Draws the poses from poses.luau with the real Blender gun, without Studio.
 
-    python render.py <gun.blend> <poses.json> <out folder> [names,comma,separated] [width]
+    python render.py <gun.blend> <poses.json> <out folder> [names,comma,separated] [width] [uniform.blend]
 
 Needs the bpy package. The camera is at the origin looking down -Z with +Y up,
 which is Roblox camera space, so nothing has to be converted but the gun.
@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 blend, poses, out = sys.argv[1:4]
 only = set(sys.argv[4].split(",")) if len(sys.argv) > 4 and sys.argv[4] else None
 width = int(sys.argv[5]) if len(sys.argv) > 5 else 640
+cloth = sys.argv[6] if len(sys.argv) > 6 else None
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 with bpy.data.libraries.load(blend) as (src, dst):
@@ -63,6 +64,33 @@ for i in range(4):
     ob.data.materials.append(sleeve)
     arms.append(ob)
 
+# The uniform's own arm meshes, each in a box of one stud: a size is a scale.
+sleeves = {}
+if cloth:
+    with bpy.data.libraries.load(cloth) as (src, dst):
+        dst.objects = src.objects
+    names = {piece["name"] for frame in data["frames"] for piece in frame["sleeves"]}
+    for ob in dst.objects:
+        name = ob.name.split(".")[0] if ob else None
+        if name not in names:
+            continue
+        scene.collection.objects.link(ob)
+        bpy.context.view_layer.update()
+        ob.data = ob.data.copy()
+        ob.data.transform(
+            Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1))) @ ob.matrix_world
+        )
+        corners = [v.co for v in ob.data.vertices]
+        low = Vector([min(c[i] for c in corners) for i in range(3)])
+        high = Vector([max(c[i] for c in corners) for i in range(3)])
+        ob.data.transform(
+            Matrix.Diagonal((*(1 / v for v in high - low), 1))
+            @ Matrix.Translation(-(low + high) / 2)
+        )
+        ob.parent = None
+        sleeves[name] = ob
+    print("sleeves", sorted(sleeves))
+
 bpy.ops.mesh.primitive_plane_add(size=2000)
 ground = bpy.context.active_object
 ground.matrix_world = Matrix.Translation((0, -4.6, 0)) @ Matrix.Rotation(-1.5708, 4, "X")
@@ -108,6 +136,11 @@ for frame in data["frames"]:
                 ob.matrix_world = matrix(frame["magazine"]) @ pivot.inverted()
     for ob, piece in zip(arms, frame["blocks"]):
         ob.matrix_world = matrix(piece["cframe"]) @ Matrix.Diagonal((*piece["size"], 1))
+        ob.hide_render = cloth is not None
+    for piece in frame["sleeves"] if cloth else []:
+        sleeves[piece["name"]].matrix_world = matrix(piece["cframe"]) @ Matrix.Diagonal(
+            (*piece["size"], 1)
+        )
     cam.data.angle_y = frame["fov"] * 3.14159265 / 180
     scene.render.filepath = os.path.join(out, frame["name"] + ".jpg")
     bpy.ops.render.render(write_still=True)

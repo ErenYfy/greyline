@@ -132,7 +132,7 @@ function Traders.offers(id: string): { Offer }
 				level = i
 			end
 		end
-		if level and def.id ~= "marks" then
+		if level and def.id ~= "marks" and not def.trophy then
 			local currency = if def.money then "marks" else trader.currency
 			table.insert(
 				list,

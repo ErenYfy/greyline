@@ -178,7 +178,9 @@ function crowd.new(count: number, seed: number, together: any?): any
 		local key = if i % 2 == 0 then "key_freight_gate" else nil
 		field.marker(world, "DoorPoint", at, { Prop = "steel_door", Key = key })
 	end
-	for i, kind in { "drifter", "drifter", "drifter", "foreman" } do
+	local boss = ({ "foreman", "dispatcher", "brandt", "ferryman" })[seed % 4 + 1]
+	field.marker(world, "EnemySpawn", Vector3.new(0, 0, 0), { Zone = "z1", Danger = 1, Kind = "lookout" })
+	for i, kind in { "drifter", "drifter", "drifter", boss } do
 		local at = Vector3.new(if i % 2 == 0 then 35 else -35, 0, if i > 2 then 35 else -35)
 		field.marker(world, "EnemySpawn", at, { Zone = `z{i}`, Danger = 1, Kind = kind })
 		field.marker(world, "EnemyPatrol", at * 3, { Zone = `z{i}` })
@@ -237,6 +239,20 @@ function crowd.new(count: number, seed: number, together: any?): any
 		crowd.note(self, if world.load("Drifters").is(player) then "lives as a drifter" else "lives")
 		return wear(player, person)
 	end
+	-- What a living enemy takes is out of the count until its own body is there.
+	local collect = server.collect
+	function server.collect(uid: string, person: any, order: any, most: number)
+		local root = self.roots[uid]
+		local before, rounds = everything(root), amount(root)
+		collect(uid, person, order, most)
+		self.entered -= rounds - amount(root)
+		for _, item in before do
+			if not Inventory.contains(root, item.uid) then
+				self.known[item.uid] = nil
+				crowd.note(self, "taken by enemies")
+			end
+		end
+	end
 	function server.extract(player: any)
 		local person = server.person(player)
 		if person then
@@ -289,10 +305,9 @@ function crowd.new(count: number, seed: number, together: any?): any
 		if random() < 0.7 then
 			local kind = table.clone(Kinds.get("drifter"))
 			kind.guns = guns
-			local other = Kit.make(kind, 1, random, function()
+			local other, gun = Kit.make(kind, 1, random, function()
 				return `gun_{random()}`
 			end)
-			local gun = other.parts.primary
 			local slots = Items.get(gun.id).slots
 			local slot = slots[math.floor(random() * #slots) + 1]
 			Inventory.remove(data.person, ((data.person.parts or {})[slot] or gun).uid)

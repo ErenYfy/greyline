@@ -19,17 +19,24 @@ local function basePart(root: Instance, visit: (part: BasePart) -> ())
 	end
 end
 
+-- A model, or its light version when that is wanted and there is one.
+local function find(assets: Instance, shelf: string, id: string, light: boolean?): Instance?
+	local lite = if light then assets:FindFirstChild(`{shelf}Lite`) else nil
+	local full = assets:FindFirstChild(shelf)
+	return lite and lite:FindFirstChild(id) or full and full:FindFirstChild(id)
+end
+
 -- Every piece of the gun with the parts that are on the item, in the gun's own
 -- space. Pieces of the magazine are called "Magazine". The parts returned are
--- the originals: clone them.
-function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?): { Piece }
-	local models = assets:FindFirstChild("GunParts")
+-- the originals: clone them. `light` is for guns that nobody looks at up close,
+-- in other hands and on the ground.
+function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?, light: boolean?): { Piece }
 	local layout = if item then Build.layout(item) else nil
 	local pieces: { Piece } = {}
 	local gun = Guns.get(id)
 	local ownMagazine = true
 	for _, fitted in if layout then layout.parts else {} do
-		local model = models and models:FindFirstChild(fitted.id)
+		local model = find(assets, "GunParts", fitted.id, light)
 		if model then
 			local name = fitted.id
 			if fitted.kind == "magazine" then
@@ -54,8 +61,7 @@ function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?): { Piece
 			warn(`[Guns] no model for {fitted.id} in ReplicatedStorage.Assets.GunParts`)
 		end
 	end
-	local guns = assets:FindFirstChild("Guns")
-	local source = guns and guns:FindFirstChild(id)
+	local source = find(assets, "Guns", id, light)
 	if source == nil then
 		return {}
 	end

@@ -136,7 +136,7 @@ function Marks.start(parent: Instance)
 			if i > Speed.now().marks or mark.part.Parent == nil then
 				mark.part:Destroy()
 				table.remove(marks, i)
-			elseif mark.on and mark.on.Parent == nil then
+			elseif mark.on and not mark.on:IsDescendantOf(workspace) then
 				clear(mark)
 			end
 		end

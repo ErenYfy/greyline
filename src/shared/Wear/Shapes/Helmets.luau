@@ -174,6 +174,23 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 	},
+	helmet_foreman = {
+		kind = "helmet",
+		pieces = {
+			{
+				name = "Head_Harness",
+				body = "Head",
+				centre = Vector3.new(-0.0054, -0.2075, 0),
+				size = Vector3.new(1.3212, 0.865, 1.3),
+			},
+			{
+				name = "Head_Shell",
+				body = "Head",
+				centre = Vector3.new(0, 0.5262, -0.0675),
+				size = Vector3.new(1.588, 0.7435, 1.72),
+			},
+		},
+	},
 	helmet_ashby_cs = {
 		kind = "helmet",
 		pieces = {

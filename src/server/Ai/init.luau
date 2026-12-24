@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Bodies = require("@self/Bodies")
 local Director = require("@self/Director")
 local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
@@ -28,12 +29,16 @@ local FAR = 480 -- studs from every player: nobody can see it closely
 local RAYS = 220 -- per frame, for all of them together
 local STEPS = 0.5
 local BULLET = 1500 -- studs a passing shot is followed
+local FEW = 6 -- foes looked at in one thought
 local DEAFENS = 45 -- studs at which a flash still rings in the ears
+local FOES = 300 -- studs at which the two sides start on each other
+local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
 
 local folder: Folder
 local alive: { Enemy.Enemy } = {}
 local byModel: { [Model]: Enemy.Enemy } = {}
+local lastDeath: { at: Vector3, when: number }? = nil
 
 local function prey(): { Enemy.Prey }
 	local list = {}
@@ -133,7 +138,23 @@ local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vec
 	end
 end
 
-local function onDeath(model: Model)
+-- Where a player died or killed someone, others come and have a look.
+local function toll(model: Model, death: Health.Death)
+	local killer = death.by and Players:GetPlayerFromCharacter(death.by)
+	local root = model.PrimaryPart
+	if root == nil or (death.player == nil and killer == nil) then
+		return
+	end
+	lastDeath = { at = root.Position, when = os.clock() }
+	for _, e in alive do
+		if e.model ~= model then
+			Mind.toll(e.mind, root.Position)
+		end
+	end
+end
+
+local function onDeath(model: Model, death: Health.Death)
+	toll(model, death)
 	local e = byModel[model]
 	if e == nil then
 		return
@@ -151,6 +172,7 @@ local function onDeath(model: Model)
 	end
 	InventoryServer.open(e.person, at)
 	Loot.body(e.person, model, at)
+	Bodies.add(e.person.uid, at)
 end
 
 local function footsteps(list: { Enemy.Prey })
@@ -171,6 +193,24 @@ local function nearest(e: Enemy.Enemy, list: { Enemy.Prey }): number
 	return best
 end
 
+-- The other side's people close by, for this one to shoot at.
+local function foes(e: Enemy.Enemy): { Enemy.Prey }
+	local list = {}
+	for _, other in alive do
+		if other.kind.side ~= e.kind.side then
+			local away = (other.root.Position - e.root.Position).Magnitude
+			local chest = other.model:FindFirstChild("UpperTorso")
+			if away < FOES and chest and chest:IsA("BasePart") then
+				table.insert(
+					list,
+					{ model = other.model, head = other.head, chest = chest, root = other.root }
+				)
+			end
+		end
+	end
+	return list
+end
+
 -- Everyone but the drifter players this one lets be.
 local function strangers(e: Enemy.Enemy, list: { Enemy.Prey }): { Enemy.Prey }
 	local left = {}
@@ -186,10 +226,12 @@ end
 local function thinkAll(list: { Enemy.Prey }, now: number)
 	local due = {}
 	local friends = false
+	local sides: { [string]: boolean } = {}
 	for _, p in list do
 		friends = friends or Drifters.friend(p.model, "drifter")
 	end
 	for _, e in alive do
+		sides[e.kind.side] = true
 		if now >= e.thinkAt then
 			table.insert(due, e)
 		end
@@ -203,10 +245,15 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 		end
 		e.far = nearest(e, list) > FAR
 		e.thinkAt = now + (if e.far then THINK_FAR else THINK)
-		if friends then
-			Enemy.think(e, strangers(e, list), now)
-		else
-			Enemy.think(e, list, now)
+		local prey = if friends then strangers(e, list) else list
+		if sides.cordon and sides.halvard and not e.far then
+			prey = table.clone(prey)
+			table.move(foes(e), 1, FEW, #prey + 1, prey)
+		end
+		Enemy.think(e, prey, now)
+		local order = e.order
+		if order and order.say == "call" and order.look then
+			Director.help(e, order.look)
 		end
 	end
 end
@@ -224,17 +271,26 @@ function Ai.start()
 				Drifters.turn(by)
 			end
 			-- A friend's stray bullet doesn't make them an enemy.
-			Enemy.hurt(e, if by and byModel[by] == nil then by else nil, os.clock())
+			local shooter = if by then byModel[by] else nil
+			local friend = shooter ~= nil and shooter.kind.side == e.kind.side
+			Enemy.hurt(e, if friend then nil else by, os.clock())
 		end
 	end)
 	Health.onDeath(onDeath)
 	Grenades.onBang(onBang)
+	InventoryServer.onBody(function(body, _, at)
+		Bodies.add(body.uid, at)
+	end)
 
 	task.spawn(function()
 		while true do
 			for _, e in Director.step(os.clock(), prey(), alive, folder) do
 				table.insert(alive, e)
 				byModel[e.model] = e
+				local news = lastDeath
+				if news and os.clock() - news.when < NEWS then
+					Mind.toll(e.mind, news.at)
+				end
 			end
 			task.wait(1)
 		end

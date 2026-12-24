@@ -46,7 +46,13 @@ function Wet.start()
 	local function watch(map: Instance)
 		map.DescendantAdded:Connect(add)
 		map.DescendantRemoving:Connect(function(thing)
-			known[thing] = nil -- the list is cleaned on the way through
+			-- The list is cleaned on the way through. The same floor may come back
+			-- when the player does, so it leaves dry.
+			local floor = known[thing]
+			if floor then
+				floor.part.Color, floor.part.Reflectance = floor.colour, floor.shine
+				known[thing] = nil
+			end
 		end)
 		for _, thing in map:GetDescendants() do
 			add(thing)

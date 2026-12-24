@@ -10,7 +10,15 @@ local Pool = require("./Pool")
 local Rules = require(ReplicatedStorage.Shared.Speed)
 local Speed = require("../Speed")
 
-type Fire = { part: BasePart, spot: Pool.Spot, light: PointLight, size: number, seed: number, on: boolean }
+type Fire = {
+	part: BasePart,
+	spot: Pool.Spot,
+	above: Attachment,
+	light: PointLight,
+	size: number,
+	seed: number,
+	on: boolean,
+}
 
 local Fires = {}
 
@@ -38,6 +46,7 @@ local function add(part: Instance)
 	fires[part] = {
 		part = part,
 		spot = spot,
+		above = above,
 		light = light,
 		size = size,
 		seed = Flicker.seed(part.Position.X, part.Position.Y, part.Position.Z),
@@ -48,7 +57,13 @@ end
 function Fires.start()
 	CollectionService:GetInstanceAddedSignal("Fire"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("Fire"):Connect(function(part)
-		fires[part] = nil
+		-- The same part may come back when the player does, and gets new flames.
+		local fire = fires[part]
+		if fire then
+			fire.spot.at:Destroy()
+			fire.above:Destroy()
+			fires[part] = nil
+		end
 	end)
 	for _, part in CollectionService:GetTagged("Fire") do
 		add(part)
