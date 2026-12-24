@@ -657,6 +657,13 @@ def lifebuoy_post(p):
     p.add("paint", WHITE, box((1.8, 0.1, 2.42), (0, 0.05, 2.2), r=0.02))
 
 
+@prop("life_ring", "none")
+def life_ring(p):  # on a wall at +Y, origin at its middle
+    for i in range(8):
+        p.add("plastic", ORANGE if i % 2 else WHITE, ring((0, -0.3, 0), 1.0, 0.25, rot(x=90), 4, 8, i * math.pi / 4, math.pi / 4))
+    p.add("cloth", ROPE, ring((0, -0.36, 0), 1.34, 0.05, rot(x=90), 16, 5))
+
+
 @prop("deep_water_sign", "hull")
 def deep_water_sign(p):
     p.add("steel", GREY, rod((0, 0.12, 0), (0, 0.12, 7.4), 0.13, 9))

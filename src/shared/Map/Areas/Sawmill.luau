@@ -1,23 +1,58 @@
 --!strict
 -- The sawmill on the logging road: saw hall, office, locked tool shed and the
--- log yard. Layout only.
+-- log yard.
+local Dice = require("../Dice")
+local Hall = require("../Hall")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
 
 local ZONE = "Sawmill"
 local door, gate, windows, holes = Shell.door, Shell.gate, Shell.windows, Shell.holes
 
-local BOARDS: Sketch.Skin = { surface = "planks", colour = { 168, 142, 110 }, thick = 0.6 }
-local INSIDE: Sketch.Skin = { surface = "planks", colour = { 186, 164, 134 }, thick = 0.4 }
+local BOARDS: Sketch.Skin = { surface = "planks", colour = { 168, 160, 148 }, thick = 0.6 }
+local INSIDE: Sketch.Skin = { surface = "planks", colour = { 224, 214, 198 }, thick = 0.4 }
+
+local HALL: Hall.Roof = { x = -600, z = -670, w = 130, d = 90, high = 24 }
+local SHEET: Sketch.Colour = { 132, 74, 58 } -- red tin roofs
+local COOL: Sketch.Colour = { 236, 238, 236 }
 
 type New = (Shell.Options) -> Shell.Shell
 
+-- Adds windows high up in the wall, between the lower ones.
+local function twoRows(low: { Sketch.Hole }, middles: { number }): { Sketch.Hole }
+	local all = table.clone(low)
+	for _, u in middles do
+		table.insert(all, Shell.window(u - 5, u + 5, 15, 21))
+	end
+	return all
+end
+
 local function sawHall(new: New)
-	local b = new({ x = -600, z = -670, w = 130, d = 90, storeys = { 24 }, skin = BOARDS, lining = INSIDE })
+	local b = new({
+		x = -600,
+		z = -670,
+		w = 130,
+		d = 90,
+		storeys = { 24 },
+		skin = BOARDS,
+		lining = INSIDE,
+		floor = "concrete",
+		glass = "steel",
+		broken = 0.45,
+		front = "house_door",
+		inside = "house_door",
+		ceiling = false,
+		bands = false,
+		gable = { rise = 17, surface = "ribbed", colour = SHEET, plain = true },
+	})
 	b:outer(1, "west", holes(gate(48, 64, 14), windows(4, 40, 2, 9)))
-	b:outer(1, "south", holes(gate(50, 66, 14), door(110), windows(4, 126, 5, 9, 4, 10)))
+	b:outer(
+		1,
+		"south",
+		twoRows(holes(gate(50, 66, 14), door(110), windows(4, 126, 5, 9, 4, 10)), { 28.4, 77, 100 })
+	)
 	b:outer(1, "east", holes(gate(50, 64), door(14), windows(4, 46, 2, 9)))
-	b:outer(1, "north", holes(door(70), windows(4, 126, 5, 9, 4, 10)))
+	b:outer(1, "north", twoRows(holes(door(70), windows(4, 126, 5, 9, 4, 10)), { 28.4, 53, 79 }))
 	-- Office in the north-east corner with a store on top, reached by stairs.
 	b:inner(1, "z", 92, 1, 40, { door(30) }, 11)
 	b:inner(1, "x", 40, 91.6, 129, nil, 11)
@@ -44,13 +79,68 @@ local function sawHall(new: New)
 		b:patrol(1, p[1], p[2])
 	end
 	b:enemy(1, 74, 66, 0.4)
-	b:light(1, 40, 40, 50)
-	b:light(1, 100, 66, 40)
 	b:close()
+	Hall.trusses(b.s, HALL, "z", { 16, 32, 48, 64, 80, 96, 112 })
+	Hall.lamps(b.s, HALL, 18, 46, {
+		{ 24, 24 },
+		{ 24, 64 },
+		{ 56, 24 },
+		{ 56, 64 },
+		{ 88, 64, "dead" },
+		{ 116, 64 },
+	})
+	-- The office has its own ceiling.
+	for _, x in { 104, 120 } do
+		b.s:prop(if x == 120 then "ceiling_light" else "ceiling_light_dead", -600 + x, 11.3, -650)
+	end
+	b.s:light(-480, 9.8, -650, 24, 1.2, COOL)
+	for _, p in
+		{
+			{ "office_chair", 112, 14.6, 170 },
+			{ "sawdust", 37.6, 20, 80 },
+			{ "sawdust", 69.6, 19, 95 },
+			{ "plank_loose", 70, 46, 70 },
+			{ "plank_loose", 30, 68, 100 },
+			{ "oil_drum", 4, 38 },
+			{ "oil_drum", 4, 34.6, 40 },
+			{ "compressor", 78, 4, 0 },
+			{ "pallet", 98, 80, 4 },
+			{ "coat_rack", 95, 36, 90 },
+			{ "bin", 126, 24, -90 },
+		} :: { { any } }
+	do
+		b.s:prop(p[1], -600 + p[2], 0.5, -670 + p[3], p[4])
+	end
+	b.s:prop("tool_board", -600 + 48, 7.4, -670 + 0.7, 0)
+	b.s:prop("fire_extinguisher", -600 + 0.7, 5, -670 + 44, 90)
+	b.s:prop("wall_clock", -600 + 104, 8.4, -670 + 39.4, 180)
+	b:hang("south", "sign_timber", 58, 17.4, 0.1)
+	b:hang("south", "wall_lamp", 58, 15, 0.1)
+	b:hang("east", "wall_lamp", 57, 13.4, 0.1)
+	b:hang("west", "wall_lamp", 56, 15, 0.1)
+	-- Dust is blown out through the north wall into a heap.
+	b.s:prop("chip_blower", -560, -0.2, -679.6, 0)
+	local r = Dice(31)
+	Hall.strew(b.s, r, { "dirt", "dirt", "oil" }, -598, -668, -512, -584, 16, 0.52)
 end
 
 local function shed(new: New)
-	local b = new({ x = -442, z = -650, w = 50, d = 64, storeys = { 15 }, skin = BOARDS, lining = INSIDE })
+	local b = new({
+		x = -442,
+		z = -650,
+		w = 50,
+		d = 64,
+		storeys = { 15 },
+		skin = BOARDS,
+		lining = INSIDE,
+		floor = "concrete",
+		glass = "steel",
+		front = "house_door",
+		inside = "house_door",
+		bands = false,
+		ceiling = { 186, 164, 134 },
+		gable = { rise = 10, surface = "ribbed", colour = SHEET, plain = true },
+	})
 	b:outer(1, "west", holes(door(14), gate(36, 48, 11)))
 	b:outer(1, "south", { door(38) })
 	b:outer(1, "north", { Shell.window(20, 28, 9.5, 12) })
@@ -68,10 +158,80 @@ local function shed(new: New)
 	b:light(1, 26, 16, 24)
 	b:light(1, 26, 46, 24)
 	b:close()
+	for _, p in
+		{
+			{ "oil_drum", 4, 5 },
+			{ "tyre_stack", 5, 32 },
+			{ "metal_shelf", 34, 61.6, 180 },
+			{ "plank_loose", 34, 46, 60 },
+		} :: { { any } }
+	do
+		b.s:prop(p[1], -442 + p[2], 0.5, -650 + p[3], p[4])
+	end
+	b.s:prop("tool_board", -442 + 25, 7.2, -650 + 0.7, 0)
+	b:hang("west", "sign_restricted", 14, 10, 0.1)
+	b:hang("west", "wall_lamp", 42, 12.4, 0.1)
+end
+
+-- For looks: nothing here blocks a way.
+local function clutter(s: Sketch.Sketch, y: Shell.Yard)
+	for _, p in
+		{
+			{ "log_deck", -545, -481.6, 84 },
+			{ "log_deck", -412, -508, 100 },
+			{ "sawdust", -596, -574, 20 },
+			{ "sawdust", -462, -590, 70 },
+			{ "plank_loose", -494, -578, 70 },
+			{ "plank_loose", -430, -574, 20 },
+			{ "plank_loose", -396, -606, 100 },
+			{ "pallet", -474, -574, 10 },
+			{ "pallet", -464, -604, 0 },
+			{ "oil_drum", -530, -683, 0 },
+			{ "oil_drum", -527.4, -682, 50 },
+			{ "tyre_stack", -450, -578, 0 },
+			{ "tyre", -447, -575, 0 },
+			{ "cable_reel", -606, -640, 30 },
+			{ "cone", -604, -606, 0 },
+			{ "stop_board", -632, -560, 60 },
+			{ "ac_unit", -484, -672.4, 180 },
+			{ "rock", -636, -690, 30 },
+			{ "rock", -372, -690, 100 },
+			{ "rock", -640, -480, 200 },
+		} :: { { any } }
+	do
+		y.put(p[1], p[2], p[3], p[4])
+	end
+	for _, m in { { -612, -566, 90 }, { -426, -580, 0 }, { -414, -470, 180 } } do
+		y.put("flood_mast", m[1], m[2], m[3])
+		s:light(m[1], 39, m[2], 60, 1, { 255, 236, 204 })
+	end
+	-- What is left of the fence along the back.
+	for x = -636, -376, 10 do
+		if (x < -580 or x > -520) and not (x > -470 and x < -440) then
+			y.put("mesh_fence", x, -698, 0)
+		end
+	end
+	local r = Dice(57)
+	-- Bark and sawdust trodden into the ground, and ruts from the loader.
+	Hall.strew(s, r, { "dirt", "dirt", "leaves" }, -598, -579, -470, -563, 8, 0.14)
+	s:overlay("oil", -520, 0.145, -571, 8, 8, "up", 40)
+	s:overlay("skid", -548, 0.15, -571, 6.6, 34, "up", 82)
+	for _, line in
+		{
+			{ -638, -694, -602, -676, 16 },
+			{ -470, -690, -380, -654, 26 },
+			{ -390, -648, -378, -590, 12 },
+			{ -638, -486, -380, -478, 34 },
+			{ -640, -640, -628, -500, 14 },
+		}
+	do
+		Hall.weeds(s, r, line[1], line[2], line[3], line[4], line[5])
+	end
 end
 
 local function logYard(s: Sketch.Sketch)
 	local y = Shell.yard(s, ZONE)
+	y.pave("concrete", -600, -580, -468, -562) -- in front of the saw hall
 	-- Log piles in rows: long lanes, short gaps.
 	for i, x in { -560, -530, -500, -470, -440 } do
 		y.put("log_stack", x, -536, 0)
@@ -111,6 +271,7 @@ local function logYard(s: Sketch.Sketch)
 	y.enemy(-428, -508, 0.35)
 	y.enemy(-460, -682, 0.35)
 	y.enemy(-544, -562, 0.4)
+	clutter(s, y)
 end
 
 local Sawmill = {

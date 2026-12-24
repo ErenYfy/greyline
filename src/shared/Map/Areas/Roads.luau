@@ -26,7 +26,8 @@ local function lay(s: Sketch.Sketch, path: Plan.Path, surface: string, thick: nu
 		local long = math.sqrt(flat * flat + dy * dy)
 		local turn = math.deg(math.atan2(dx, dz))
 		local x, z = (ax + bx) / 2, (az + bz) / 2
-		local y = ((a[3] or 0) + (b[3] or 0)) / 2 + lift
+		-- Pieces overlap at a bend; at the very same height they would flicker.
+		local y = ((a[3] or 0) + (b[3] or 0)) / 2 + lift - i % 2 * 0.006
 		-- Each piece runs on a little, so bends have no gap.
 		local half = long / 2 + (if i < #path.points - 1 then path.width / 4 else 0)
 		s:box(

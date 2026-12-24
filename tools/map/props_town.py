@@ -882,6 +882,7 @@ def water_tower(p):
 HOUSE_SIGNS = {
     "pharmacy": (18, 1.95), "hotel": (17, 2.0), "grocer": (15.6, 2.0), "hardware": (20, 2.0), "police": (8.3, 2.0),
     "bar": (11.7, 2.0), "laundry": (11.7, 2.0), "townhall": (19, 1.6),
+    "timber": (22, 2.7), "quarantine": (16, 1.96), "restricted": (7.6, 1.0),
 }
 for _name, (_w, _h) in HOUSE_SIGNS.items():
 

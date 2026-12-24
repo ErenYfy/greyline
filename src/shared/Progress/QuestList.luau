@@ -137,6 +137,40 @@ local list: { Types.Quest } = {
 		reward = { xp = 6000, marks = 150000, trust = 200, items = { { id = "ar556_sentry", count = 1 } } },
 	},
 
+	{
+		id = "qm_station",
+		trader = "quartermaster",
+		name = "Lost Property",
+		text = {
+			"The police left in a hurry. Their armory didn't.",
+			"Show me the chief's desk. I want to know who still sits there.",
+		},
+		level = 8,
+		after = "qm_clean",
+		tasks = {
+			{ kind = "photo", spot = "police" },
+			{ kind = "kill", who = "enemy", count = 4 },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 2400, marks = 50000, trust = 90, items = { { id = "grenade_flash", count = 2 } } },
+	},
+	{
+		id = "qm_yard",
+		trader = "quartermaster",
+		name = "Night Shift",
+		text = {
+			"Somebody unloads wagons in the rail yard, and it isn't me.",
+			"Two cameras. The engine shed and the dispatch office.",
+		},
+		level = 11,
+		after = "qm_station",
+		tasks = {
+			{ kind = "place", item = "trail_camera", spot = "engine_shed" },
+			{ kind = "place", item = "trail_camera", spot = "depot" },
+		},
+		reward = { xp = 3600, marks = 76000, trust = 120 },
+	},
+
 	-- Doc Ilse: medicine and food
 	{
 		id = "ilse_bandages",
@@ -250,6 +284,39 @@ local list: { Types.Quest } = {
 		reward = { xp = 5000, marks = 140000, trust = 160 },
 	},
 
+	{
+		id = "ilse_rooms",
+		trader = "ilse",
+		name = "Room Service",
+		text = {
+			"The hotel is full again. Nobody there pays, and nobody sleeps.",
+			"Leave bandages and something for the pain at the reception.",
+		},
+		level = 6,
+		after = "ilse_shop",
+		tasks = {
+			{ kind = "place", item = "bandage", spot = "hotel" },
+			{ kind = "place", item = "painkillers", spot = "hotel" },
+		},
+		reward = { xp = 1900, marks = 36000, trust = 80 },
+	},
+	{
+		id = "ilse_flats",
+		trader = "ilse",
+		name = "Top Floor",
+		text = {
+			"Your pictures of the apartments. I counted the beds.",
+			"Bring a real kit up there. The lift won't help you.",
+		},
+		level = 11,
+		after = "ilse_proof",
+		tasks = {
+			{ kind = "place", item = "medkit_field", spot = "apartments" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 3700, marks = 95000, trust = 130 },
+	},
+
 	-- Tinker: tools and parts
 	{
 		id = "tinker_magazines",
@@ -328,6 +395,39 @@ local list: { Types.Quest } = {
 			{ kind = "place", item = "field_radio", spot = "radio_hill" },
 		},
 		reward = { xp = 4500, marks = 120000, trust = 160 },
+	},
+
+	{
+		id = "tinker_engine",
+		trader = "tinker",
+		name = "Still Warm",
+		text = {
+			"There is a locomotive in the engine shed. People say it runs.",
+			"A picture of the workbench next to it, and I will know who is right.",
+		},
+		level = 6,
+		after = "tinker_signal",
+		tasks = {
+			{ kind = "photo", spot = "engine_shed" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 1900, marks = 40000, trust = 80, items = { { id = "signal_beacon", count = 2 } } },
+	},
+	{
+		id = "tinker_yard",
+		trader = "tinker",
+		name = "Party Line",
+		text = {
+			"The gas station was easy. A yard full of steel is not.",
+			"One beacon in the warehouse, one in the dispatch office.",
+		},
+		level = 10,
+		after = "tinker_engine",
+		tasks = {
+			{ kind = "place", item = "signal_beacon", spot = "warehouse" },
+			{ kind = "place", item = "signal_beacon", spot = "depot" },
+		},
+		reward = { xp = 3300, marks = 70000, trust = 120 },
 	},
 
 	-- Broker: money, keys, ways in and out
@@ -449,6 +549,39 @@ local list: { Types.Quest } = {
 			{ kind = "photo", spot = "docks" },
 		},
 		reward = { xp = 5400, marks = 180000, trust = 180 },
+	},
+	{
+		id = "broker_mayor",
+		trader = "broker",
+		name = "Signed and Sealed",
+		text = {
+			"The mayor sold half this town, then ran. I want to know which half.",
+			"Everything on his desk, in one picture.",
+		},
+		level = 5,
+		after = "broker_deposit",
+		tasks = {
+			{ kind = "photo", spot = "town_hall" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 1600, marks = 36000, trust = 80 },
+	},
+	{
+		id = "broker_freight",
+		trader = "broker",
+		name = "Paper Trail",
+		text = {
+			"Dispatch wrote down every wagon. The warehouse has what fell off.",
+			"Pictures of both. Then leave the way the wagons did.",
+		},
+		level = 10,
+		after = "broker_mayor",
+		tasks = {
+			{ kind = "photo", spot = "depot" },
+			{ kind = "photo", spot = "warehouse" },
+			{ kind = "extract", count = 1, exit = "rail_tunnel" },
+		},
+		reward = { xp = 3500, marks = 82000, trust = 130 },
 	},
 }
 
