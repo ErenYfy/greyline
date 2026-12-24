@@ -212,13 +212,11 @@ return {
 		world.pass(4)
 		assert(model:GetAttribute("Doing") ~= "dodge" and world.load("Health").alive(model))
 		local head = model:FindFirstChild("Head").Position
-		-- Without a throw, or it runs from these as well. On all sides, because it looks about.
-		for _, side in
-			{ Vector3.new(6, 0, 0), Vector3.new(-6, 0, 0), Vector3.new(0, 0, 6), Vector3.new(0, 0, -6) }
-		do
-			grenades.flare("grenade_flash", head + side)
+		-- From all sides: it walks on until the bang, and may look anywhere.
+		for _, side in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			grenades.throw(player.Character, "grenade_flash", head + side * 20, Vector3.zero)
 		end
-		world.pass(0.4)
+		world.pass(2.2)
 		assert(model:GetAttribute("Doing") == "blind", model:GetAttribute("Doing"))
 	end,
 	["they throw the grenades they carry, one at a time"] = function()

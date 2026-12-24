@@ -394,27 +394,31 @@ def reception_desk(p):  # visitors at -Y, a curved front
     p.add("steel", (182, 154, 92), lathe([(0, 0), (0.3, 0), (0.28, 0.08), (0.1, 0.24), (0, 0.28)], 14, (0.4, -2.0, 4.1)))
 
 
-@prop("bar_counter", "exact")
-def bar_counter(p):  # guests at -Y, stools in front
+@prop("cafe_counter", "exact")
+def cafe_counter(p):  # guests at -Y, stools in front
     w = (136, 109, 91)
     p.add("planks", w, box((19.6, 1.8, 3.7), (0, 0.55, 1.9), r=0.03))
     for i in range(7):
         p.add("planks", tuple(int(v * 1.14) for v in w), box((2.4, 0.1, 2.6), (-8.4 + i * 2.8, -0.38, 2.0), r=0.08))
     p.add("planks", (149, 120, 98), box((20, 2.5, 0.26), (0, 0.4, 3.88), r=0.06))
     p.add("steel", (182, 154, 92), rod((-9.6, -0.7, 0.7), (9.6, -0.7, 0.7), 0.09, 10))
-    for i in range(3):
-        x = -1.4 + i * 1.4
-        p.add("steel", CHROME, lathe([(0, 0), (0.26, 0), (0.14, 0.2), (0.12, 1.3), (0.2, 1.4), (0, 1.5)], 12, (x, 0.5, 4.0)), rod((x, 0.5, 5.1), (x, 0.0, 5.0), 0.06, 8))
-        p.add("plastic", [BLACK, RED, (180, 150, 70)][i], lathe([(0, 0), (0.1, 0), (0.16, 0.7), (0, 0.8)], 10, (x, 0.5, 5.5)))
-    r = rng(31)
-    for i in range(9):
-        x = r.uniform(-9, 9)
-        if abs(x) > 2.4:
-            at = (x, r.uniform(0.2, 1.2), 4.01)
-            if r.random() < 0.5:
-                p.add("glass", (170, 190, 186), lathe([(0, 0), (0.17, 0), (0.22, 0.7), (0.19, 0.7), (0.15, 0.06), (0, 0.06)], 10, at), clear=0.5)
-            else:
-                p.add("plastic", [(60, 84, 58), (92, 60, 36), (70, 40, 36)][i % 3], lathe([(0, 0), (0.17, 0), (0.18, 0.75), (0.07, 1.0), (0.07, 1.25), (0, 1.25)], 10, at, rot(x=90) if i == 4 else None))
+    # Coffee machine, its back to the guests, with cups warming on top.
+    p.add("steel", CHROME, box((3.4, 1.4, 0.24), (0, 0.55, 4.16), r=0.05), box((3.4, 0.8, 1.0), (0, 0.25, 4.75), r=0.1), box((3.5, 1.5, 0.3), (0, 0.6, 5.35), r=0.08))
+    p.add("paint", (150, 44, 36), box((3.0, 0.06, 0.7), (0, -0.17, 4.75), r=0.02))
+    for x in (-0.8, 0.8):
+        p.add("steel", GREY, rod((x, 0.95, 4.9), (x, 0.95, 5.2), 0.26, 14))
+        p.add("plastic", BLACK, rod((x, 0.95, 4.96), (x, 1.75, 4.9), 0.09, 8))
+    china = [(0, 0), (0.14, 0), (0.22, 0.3), (0.19, 0.3), (0.12, 0.05), (0, 0.05)]
+    p.add("glaze", (228, 224, 212), *[lathe(china, 12, (-1.3 + i * 0.52, 0.35 + (i % 2) * 0.45, 5.5)) for i in range(6)])
+    # Grinder with beans.
+    p.add("plastic", BLACK, box((0.8, 0.9, 1.0), (2.6, 0.6, 4.51), r=0.08))
+    p.add("glass", (74, 46, 30), lathe([(0, 0), (0.22, 0), (0.4, 0.7), (0, 0.7)], 14, (2.6, 0.6, 5.0)), clear=0.2)
+    # Buns under glass, cups and saucers waiting on the wood.
+    p.add("steel", CHROME, box((3.6, 1.3, 0.1), (-4.6, 0.4, 4.06), r=0.02), box((3.6, 1.3, 0.06), (-4.6, 0.4, 5.2), r=0.02))
+    p.add("glass", (190, 208, 208), box((3.5, 0.05, 1.1), (-4.6, -0.2, 4.65), r=0), *[box((0.05, 1.2, 1.1), (x, 0.4, 4.65), r=0) for x in (-6.35, -2.85)], clear=0.75)
+    p.add("card", (188, 128, 68), *[lathe([(0.3, 0), (0.34, 0.12), (0.2, 0.3), (0, 0.34)], 12, (-5.9 + i * 0.66, 0.15 + (i % 2) * 0.5, 4.11)) for i in range(5)])
+    for x, y in ((-8.6, 0.2), (-7.4, 0.7), (4.6, 0.1), (6.0, 0.6), (7.7, 0.0), (8.8, 0.7)):
+        p.add("glaze", (228, 224, 212), lathe([(0, 0), (0.2, 0), (0.36, 0.06), (0, 0.04)], 14, (x, y, 4.01)), lathe(china, 12, (x, y, 4.06)))
     for i in range(5):
         x, y = -8 + i * 3.9, -1.15
         turn = None
@@ -881,7 +885,7 @@ def water_tower(p):
 
 HOUSE_SIGNS = {
     "pharmacy": (18, 1.95), "hotel": (17, 2.0), "grocer": (15.6, 2.0), "hardware": (20, 2.0), "police": (8.3, 2.0),
-    "bar": (11.7, 2.0), "laundry": (11.7, 2.0), "townhall": (19, 1.6),
+    "cafe": (11.7, 2.0), "laundry": (11.7, 2.0), "townhall": (19, 1.6),
     "timber": (22, 2.7), "quarantine": (16, 1.96), "restricted": (7.6, 1.0),
 }
 for _name, (_w, _h) in HOUSE_SIGNS.items():

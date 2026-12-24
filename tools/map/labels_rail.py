@@ -206,7 +206,7 @@ def sheet(folder):
     s.place("works_board", words(900, 150, (36, 74, 62), [("KESTNER CHEMICAL WORKS", 0.5, 0.36, 62, WHITE), ("HALVARD PLANT   ALL DELIVERIES REPORT TO THE GATE", 0.5, 0.78, 26, WHITE)]))
     for id, name in (("process", "PROCESS HALL"), ("laboratory", "LABORATORY"), ("offices", "WORKS OFFICE"), ("workshop", "PRESS SHOP"), ("boilers", "BOILER HOUSE")):
         s.place(f"name_{id}", words(500, 84, (36, 74, 62), [(name, 0.5, 0.52, 50, WHITE)]))
-    s.place("no_smoking", words(300, 110, (188, 40, 34), [("NO SMOKING", 0.5, 0.36, 42, WHITE), ("NO MATCHES  NO LIGHTERS", 0.5, 0.76, 20, WHITE)]))
+    s.place("no_flame", words(300, 110, (188, 40, 34), [("NO OPEN FLAME", 0.5, 0.36, 34, WHITE), ("NO SPARKS  NO WELDING", 0.5, 0.76, 20, WHITE)]))
     s.place("hard_hats", words(300, 110, BLUE, [("HELMET AND GOGGLES", 0.5, 0.36, 25, WHITE), ("BEYOND THIS DOOR", 0.5, 0.7, 25, WHITE)]))
     s.place("edge_mines", words(250, 158, (222, 214, 196), [("DANGER", 0.5, 0.26, 50, RED), ("MINES", 0.5, 0.58, 50, RED), ("END OF THE CLEARED AREA", 0.5, 0.87, 15, INK)]))
     s.place("edge_snipers", words(250, 158, (214, 172, 44), [("STOP", 0.5, 0.27, 56, INK), ("BORDER ZONE", 0.5, 0.58, 29, INK), ("YOU WILL BE SHOT AT", 0.5, 0.84, 20, INK)]))
