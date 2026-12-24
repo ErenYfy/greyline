@@ -2,9 +2,11 @@
 -- The rules of the player market. Offers lie on shelves, one shelf for each
 -- sort of thing, shared by all servers. The seller's own save keeps a copy of
 -- every offer, so nothing gets lost with a shelf:
--- * buying marks the offer as sold and hands out the thing,
+-- * buying marks the offer as sold,
 -- * closing takes an unsold offer off, or says that it was sold.
--- Both happen on the shelf in one step, so an offer has only one end.
+-- Both happen on the shelf in one step, so an offer has only one end. A sold one
+-- stays there until the buyer has the thing and the seller the money, both in
+-- their saves: whatever breaks in between, the shelf still knows.
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
@@ -17,13 +19,22 @@ export type Offer = {
 	name: string, -- of the seller
 	price: number, -- for all of it
 	till: number, -- Unix time
-	item: Item?, -- gone once it's sold
+	item: Item?, -- gone once the buyer has it
 	buyer: number?,
+	deal: string?, -- the purchase it went to
+	never: { string }?, -- purchases that were given up, should they still arrive
+	paid: boolean?, -- the seller has the money
 }
 export type Shelf = { Offer }
 
 -- What the seller's save keeps.
 export type Mine = { id: string, shelf: string, price: number, till: number, item: Item }
+
+-- A purchase whose end the buyer's save doesn't know yet. The Marks are paid.
+export type Deal = { id: string, shelf: string, offer: string, price: number }
+
+-- The end of an offer that is in somebody's save, but not on the shelf yet.
+export type End = { shelf: string, offer: string, bought: boolean }
 
 -- What the page shows of an offer.
 export type Row = { id: string, seller: number, name: string, price: number, item: Item }
@@ -35,6 +46,8 @@ Market.LASTS = 48 * 3600
 Market.ROWS = 9 -- on one page
 Market.MOST = 10_000_000 -- Marks for one offer
 local SHELF_ROOM = 1500 -- offers; keeps a shelf well under the store's limit
+local SOLD_ROOM = 5000 -- with the sold ones, which are small
+local SOLD_LASTS = 60 * 86400 -- seconds a seller has to come and get the money
 
 local PLACES = { { level = 40, places = 8 }, { level = 20, places = 5 }, { level = 0, places = 3 } }
 
@@ -134,22 +147,15 @@ function Market.sellable(stash: Item): { Item }
 	return list
 end
 
--- Sold offers stay until the seller has the money.
+-- Sold offers stay until both have what is theirs.
 function Market.tidy(shelf: Shelf, now: number)
 	for i = #shelf, 1, -1 do
-		if shelf[i].buyer == nil and now >= shelf[i].till then
+		local offer = shelf[i]
+		local lasts = if offer.buyer then SOLD_LASTS else 0
+		if now >= offer.till + lasts then
 			table.remove(shelf, i)
 		end
 	end
-end
-
-function Market.put(shelf: Shelf, offer: Offer, now: number): boolean
-	Market.tidy(shelf, now)
-	if #shelf >= SHELF_ROOM then
-		return false
-	end
-	table.insert(shelf, offer)
-	return true
 end
 
 local function find(shelf: Shelf, id: string): number?
@@ -161,33 +167,86 @@ local function find(shelf: Shelf, id: string): number?
 	return nil
 end
 
--- Returns the thing, or nil when it isn't there for this price any more.
-function Market.buy(shelf: Shelf, id: string, buyer: number, price: number, now: number): (Item?, number?)
-	local at = find(shelf, id)
-	local offer = if at then shelf[at] else nil
-	if offer == nil or offer.buyer or offer.seller == buyer then
-		return nil, nil
-	elseif offer.price ~= price or now >= offer.till then
-		return nil, nil
+function Market.put(shelf: Shelf, offer: Offer, now: number): boolean
+	Market.tidy(shelf, now)
+	local open = 0
+	for _, other in shelf do
+		open += if other.item and other.buyer == nil then 1 else 0
 	end
-	local item = offer.item
-	offer.item, offer.buyer = nil, buyer
-	return item, offer.seller
-end
-
--- Ends an offer. True when it was sold; that note stays until `forget`.
-function Market.close(shelf: Shelf, id: string): boolean
-	local at = find(shelf, id)
-	if at and shelf[at].buyer == nil then
-		table.remove(shelf, at)
+	if open >= SHELF_ROOM or #shelf >= SOLD_ROOM or find(shelf, offer.id) then
 		return false
 	end
-	return at ~= nil
+	table.insert(shelf, offer)
+	return true
 end
 
-function Market.forget(shelf: Shelf, id: string)
+-- For the purchase `deal`. Returns the thing, or nil when it isn't there for
+-- this price any more. Asked again for the same purchase it says the same.
+function Market.buy(
+	shelf: Shelf,
+	id: string,
+	buyer: number,
+	price: number,
+	now: number,
+	deal: string
+): (Item?, number?)
 	local at = find(shelf, id)
-	if at and shelf[at].buyer then
+	local offer = if at then shelf[at] else nil
+	if offer == nil or offer.item == nil or offer.seller == buyer then
+		return nil, nil
+	elseif offer.buyer then
+		return if offer.deal == deal then offer.item else nil, offer.seller
+	elseif offer.price ~= price or now >= offer.till or table.find(offer.never or {}, deal) then
+		return nil, nil
+	end
+	offer.buyer, offer.deal, offer.never = buyer, deal, nil
+	return offer.item, offer.seller
+end
+
+-- The end of a purchase nobody heard of again: the thing if it went through.
+-- If not, it never will.
+function Market.settle(shelf: Shelf, id: string, deal: string): (Item?, number?)
+	local at = find(shelf, id)
+	local offer = if at then shelf[at] else nil
+	if offer and offer.deal == deal then
+		return offer.item, offer.seller
+	elseif offer and offer.buyer == nil then
+		local never = offer.never or {}
+		if not table.find(never, deal) then
+			table.insert(never, deal)
+		end
+		offer.never = never
+	end
+	return nil, nil
+end
+
+-- Ends the seller's offer. True when it was sold. One that never got to the shelf
+-- leaves a note, so that it can't get there later.
+function Market.close(shelf: Shelf, own: Mine, seller: number): boolean
+	local at = find(shelf, own.id)
+	local offer = if at then shelf[at] else nil
+	if offer and offer.buyer then
+		return true
+	elseif at and offer and offer.item then
+		table.remove(shelf, at)
+	elseif offer == nil then
+		table.insert(shelf, { id = own.id, seller = seller, name = "", price = own.price, till = own.till })
+	end
+	return false
+end
+
+-- The buyer has the thing, or the seller the money. The last one clears it away.
+function Market.finish(shelf: Shelf, id: string, bought: boolean)
+	local at = find(shelf, id)
+	local offer = if at then shelf[at] else nil
+	if at == nil or offer == nil or offer.buyer == nil then
+		return
+	elseif bought then
+		offer.item = nil
+	else
+		offer.paid = true
+	end
+	if offer.item == nil and offer.paid then
 		table.remove(shelf, at)
 	end
 end
@@ -198,7 +257,7 @@ function Market.page(shelf: Shelf, only: string?, page: number, now: number): ({
 	local rows: { Row } = {}
 	for _, offer in shelf do
 		local item = offer.item
-		if item and now < offer.till and (only == nil or item.id == only) then
+		if item and offer.buyer == nil and now < offer.till and (only == nil or item.id == only) then
 			table.insert(
 				rows,
 				{ id = offer.id, seller = offer.seller, name = offer.name, price = offer.price, item = item }

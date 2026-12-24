@@ -36,6 +36,8 @@ export type Data = {
 	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
+	deals: { Market.Deal }, -- bought there, and not here yet
+	ends: { Market.End }, -- what the market has still to be told
 	hideout: Hideout.State,
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
@@ -43,6 +45,7 @@ export type Data = {
 	blame: Blame.State, -- for shooting their own squad
 	drifter: Standing.State, -- drifter runs, see server/Drifters
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
+	stamp: number, -- goes up when a save is waited for
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -56,18 +59,22 @@ local TEMPLATE: Data = {
 	progress = Quests.new(),
 	parcels = {},
 	offers = {},
+	deals = {},
+	ends = {},
 	hideout = Hideout.new(),
 	known = {},
 	keys = {},
 	blame = Blame.new(),
 	drifter = Standing.new(),
 	watch = Suspicion.new(),
+	stamp = 0,
 	lost = {},
 }
 
 local Saves = {}
 
 local SAVE_WAIT = 20 -- seconds
+local TRIES = 5 -- to load a save
 
 local store = (ProfileStore :: any).New("Players_1", TEMPLATE)
 -- A place that was never published has no saves, so use a pretend store there.
@@ -152,11 +159,19 @@ local function save(player: Player)
 end
 
 local function join(player: Player)
-	local profile = store:StartSessionAsync(`player_{player.UserId}`, {
-		Cancel = function()
-			return player.Parent ~= Players
-		end,
-	})
+	local profile: any = nil
+	for try = 1, TRIES do
+		profile = store:StartSessionAsync(`player_{player.UserId}`, {
+			Cancel = function()
+				return player.Parent ~= Players
+			end,
+		})
+		-- Whoever quits and comes right back can get caught in their own leaving.
+		if profile or player.Parent ~= Players or ProfileStore.IsClosing then
+			break
+		end
+		task.wait(try)
+	end
 	if profile == nil then
 		player:Kick("Your gear couldn't be loaded. Please join again.")
 		return
@@ -252,15 +267,18 @@ local function settle(player: Player, data: Data, out: { Items.Item })
 	end
 end
 
--- Saves now and waits for it. False when that didn't work.
+-- Saves now and waits for it. False when that didn't work. A save that was on its
+-- way before doesn't count: it may not have what changed just now.
 function Saves.flush(player: Player): boolean
 	local profile = profiles[player]
 	if profile == nil then
 		return false
 	end
 	local done = false
-	local connection = profile.OnAfterSave:Connect(function()
-		done = true
+	profile.Data.stamp += 1
+	local stamp = profile.Data.stamp
+	local connection = profile.OnAfterSave:Connect(function(saved: Data)
+		done = done or saved.stamp >= stamp
 	end)
 	local till = os.clock() + SAVE_WAIT
 	profile:Save()

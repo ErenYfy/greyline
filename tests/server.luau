@@ -8,6 +8,7 @@ local luau = require("@lune/luau")
 local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
+local cloud = require("./cloud")
 local instances = require("./instances")
 
 local signal = instances.signal
@@ -38,6 +39,7 @@ type Shared = {
 	sessions: { [string]: any }, -- who has whose save open
 	places: { lobby: number, raid: number }?, -- published, so people can travel
 	now: number?, -- the clock of the next server
+	cloud: cloud.Cloud?, -- stores that take time and fail, and the real ProfileStore on them
 }
 
 function Server.shared(): Shared
@@ -395,6 +397,20 @@ function Server.new(together: Shared?): any
 		},
 	}
 
+	-- Everything the stores do goes through the cloud, on this server's clock.
+	local closing: { () -> () } = {}
+	if shares.cloud then
+		local stores, messaging = cloud.services(shares.cloud, fakeTask)
+		stores.GetOrderedDataStore = services.DataStoreService.GetOrderedDataStore
+		services.DataStoreService, services.MessagingService = stores, messaging
+	end
+	-- The server shuts down in good order. Everyone in it is thrown out.
+	function world.close()
+		for _, callback in closing do
+			fakeTask.spawn(callback)
+		end
+	end
+
 	-- `ReplicatedStorage.Shared.Guns` turns into the path "Shared/Guns".
 	local function path(at: string): any
 		return setmetatable({ path = at }, {
@@ -475,6 +491,9 @@ function Server.new(together: Shared?): any
 	local shared: { [string]: any } = {
 		game = setmetatable({
 			JobId = world.job,
+			BindToClose = function(_, callback: () -> ())
+				table.insert(closing, callback)
+			end,
 			GetService = function(_, name: string)
 				return assert(services[name], `no fake {name}`)
 			end,
@@ -484,7 +503,15 @@ function Server.new(together: Shared?): any
 			end,
 		}),
 		workspace = space,
-		Instance = { new = instances.new },
+		Instance = {
+			new = function(class: string, ...: any)
+				if class == "DataStoreOptions" then
+					return { SetExperimentalFeatures = function() end }
+				end
+				return instances.new(class, ...)
+			end,
+		},
+		script = { Name = "server" },
 		task = fakeTask,
 		os = setmetatable({
 			clock = function()
@@ -534,6 +561,24 @@ function Server.new(together: Shared?): any
 		},
 	}
 	local run: (file: string, own: string) -> any
+	-- The real one. What it has open can be looked at in `saved`, as always.
+	local function realStore(): any
+		local real = run("vendor/ProfileStore.luau", "ProfileStore")
+		local new = real.New
+		real.New = function(name: string, template: any)
+			local store = new(name, template)
+			local start = store.StartSessionAsync
+			store.StartSessionAsync = function(self: any, key: string, options: any)
+				local profile = start(self, key, options)
+				if profile then
+					world.saved[key] = profile.Data
+				end
+				return profile
+			end
+			return store
+		end
+		return real
+	end
 	-- `own` is the module that requires, for "@self/x"; "./x" is next to it.
 	local function requireFrom(own: string): (any) -> any
 		local folder = string.match(own, "^(.*/)[^/]+$") or ""
@@ -572,7 +617,10 @@ function Server.new(together: Shared?): any
 				loaded.Punch = loaded.Punch or run("src/shared/Guns/Punch.luau", "Punch")
 				return loaded.Punch
 			elseif what.path == "/Vendor/ProfileStore" then
-				return profileStore
+				if shares.cloud and loaded.ProfileStore == nil then
+					loaded.ProfileStore = realStore()
+				end
+				return loaded.ProfileStore or profileStore
 			end
 			return harness.shared(string.match(what.path, "^/Shared/(.+)$") :: string)
 		end
