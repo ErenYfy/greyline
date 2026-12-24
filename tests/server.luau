@@ -32,6 +32,7 @@ type Shared = {
 	saved: { [string]: any },
 	memory: { [string]: any },
 	market: { [string]: any },
+	boards: { [string]: { [string]: number } }, -- the ordered stores, by name
 	messages: { [string]: { any } }, -- to players who aren't there
 	handlers: { [string]: any },
 	sessions: { [string]: any }, -- who has whose save open
@@ -40,7 +41,7 @@ type Shared = {
 }
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {}, market = {}, messages = {}, handlers = {}, sessions = {} }
+	return { saved = {}, memory = {}, market = {}, boards = {}, messages = {}, handlers = {}, sessions = {} }
 end
 
 -- The names of all messages, from the real file.
@@ -289,6 +290,34 @@ function Server.new(together: Shared?): any
 		DataStoreService = {
 			GetDataStore = function()
 				return market
+			end,
+			-- Like the real one: whole numbers only, the pages come sorted.
+			GetOrderedDataStore = function(_, name: string)
+				local store: any = {}
+				function store.SetAsync(_, key: string, value: number)
+					assert(type(value) == "number" and value % 1 == 0, `{value} on the board {name}`)
+					shares.boards[name] = shares.boards[name] or {}
+					shares.boards[name][key] = value
+				end
+				function store.GetSortedAsync(_, up: boolean, size: number)
+					assert(size >= 1 and size <= 100 and size % 1 == 0, "page size")
+					local rows = {}
+					for key, value in shares.boards[name] or {} do
+						table.insert(rows, { key = key, value = value })
+					end
+					table.sort(rows, function(a, b)
+						if a.value == b.value then
+							return a.key < b.key
+						end
+						return (a.value < b.value) == up
+					end)
+					return {
+						GetCurrentPage = function()
+							return table.move(rows, 1, math.min(size, #rows), 1, {})
+						end,
+					}
+				end
+				return store
 			end,
 		},
 		HttpService = {
@@ -575,7 +604,8 @@ function Server.new(together: Shared?): any
 	-- With `at` they always spawn right there, wherever the raid wants them.
 	-- `ticket` is the data their teleport brought along.
 	function world.join(id: number, at: any?, ticket: any?): any
-		local player: any = { UserId = id, Parent = playersService, DisplayName = `Player{id}` }
+		local player: any =
+			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
 		end
