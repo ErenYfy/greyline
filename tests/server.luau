@@ -6,23 +6,9 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
+local instances = require("./instances")
 
-local function signal(): any
-	local listeners: { (...any) -> () } = {}
-	return {
-		Connect = function(_, callback)
-			table.insert(listeners, callback)
-		end,
-		Once = function(_, callback)
-			table.insert(listeners, callback)
-		end,
-		fire = function(...)
-			for _, callback in listeners do
-				callback(...)
-			end
-		end,
-	}
-end
+local signal = instances.signal
 
 local Server = {}
 
@@ -127,6 +113,15 @@ function Server.new(): any
 				return `id{uids}`
 			end,
 		},
+		PhysicsService = {
+			RegisterCollisionGroup = function() end,
+			CollisionGroupSetCollidable = function() end,
+		},
+		Debris = {
+			AddItem = function(_, thing)
+				thing:Destroy()
+			end,
+		},
 		RunService = {
 			Heartbeat = heartbeat,
 			IsStudio = function()
@@ -148,18 +143,31 @@ function Server.new(): any
 
 	local loaded: { [string]: any } = {}
 	local load: (string) -> any
-	local environment = setmetatable({
+	local space = instances.new("Workspace")
+	space.Raycast = function(_, from: any, move: any)
+		return world.wall and world.wall(from, move)
+	end
+	world.workspace = space
+	services.CollectionService = {
+		GetTagged = function(_, tag)
+			local found = {}
+			for _, thing in space:GetDescendants() do
+				if thing:HasTag(tag) then
+					table.insert(found, thing)
+				end
+			end
+			return found
+		end,
+	}
+	local shared: { [string]: any } = {
 		game = {
 			PlaceId = 1,
 			GetService = function(_, name: string)
 				return assert(services[name], `no fake {name}`)
 			end,
 		},
-		workspace = {
-			Raycast = function(_, from: any, move: any)
-				return world.wall and world.wall(from, move)
-			end,
-		},
+		workspace = space,
+		Instance = { new = instances.new },
 		task = fakeTask,
 		os = setmetatable({
 			clock = function()
@@ -170,6 +178,8 @@ function Server.new(): any
 			world.warned = text
 		end,
 		CFrame = roblox.CFrame,
+		Color3 = roblox.Color3,
+		Vector2 = roblox.Vector2,
 		Vector3 = roblox.Vector3,
 		Enum = roblox.Enum,
 		RaycastParams = {
@@ -181,38 +191,68 @@ function Server.new(): any
 			new = function()
 				return {
 					NextNumber = function()
-						return 0.5
+						return world.roll or 0.5
 					end,
 				}
 			end,
 		},
-		require = function(what: any)
+	}
+	-- `own` is the folder of the module that requires, for "@self/x".
+	local function requireFrom(own: string): (any) -> any
+		return function(what: any)
 			if type(what) == "string" then
-				return load(string.match(what, "^%./(.+)$") :: string)
+				local inside = string.match(what, "^@self/(.+)$")
+				if inside and own == "" then
+					return assert(world.stubs[inside], `no stand-in for {inside}`)
+				end
+				return load(if inside then `{own}/{inside}` else string.match(what, "^%./(.+)$") :: string)
+			elseif string.match(what.path, "^/Common/") then
+				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then
 				return net
 			elseif what.path == "/Vendor/ProfileStore" then
 				return profileStore
 			end
 			return harness.shared(string.match(what.path, "^/Shared/(.+)$") :: string)
-		end,
-	}, { __index = getfenv() })
+		end
+	end
+	local base = getfenv()
+	local function run(file: string, own: string): any
+		local environment = table.clone(shared)
+		environment.require = requireFrom(own)
+		setmetatable(environment, { __index = base })
+		return luau.load(fs.readFile(file), { debugName = file, environment = environment :: any })()
+	end
 	function load(name: string): any
 		if loaded[name] == nil then
 			local file = `src/server/{name}.luau`
-			loaded[name] =
-				luau.load(fs.readFile(file), { debugName = file, environment = environment :: any })()
+			loaded[name] = run(if fs.isFile(file) then file else `src/server/{name}/init.luau`, name)
 		end
 		return loaded[name]
 	end
 	world.load = load
+	-- Starts the raid server the way the game does. `stubs` stands in for the
+	-- modules that sit next to its start-up script.
+	function world.boot(stubs: { [string]: any })
+		world.stubs = stubs
+		run("src/raid/server/init.server.luau", "")
+	end
 
 	function world.join(id: number, at: any): any
 		local player: any = { UserId = id, Parent = playersService }
 		player.Kick = function(_, why)
 			player.kicked = why
 		end
-		world.stand(player, at)
+		player.LoadCharacterWithHumanoidDescriptionAsync = function()
+			if player.Character then
+				player.Character:Destroy()
+			end
+			player.Character = instances.character(space, at)
+			player.humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+		end
+		if world.stubs == nil then
+			world.stand(player, at)
+		end
 		table.insert(world.players, player)
 		playersService.PlayerAdded.fire(player)
 		return player
@@ -237,6 +277,9 @@ function Server.new(): any
 	end
 	function world.quit(player: any)
 		playersService.PlayerRemoving.fire(player)
+		if player.Character and player.Character.Destroy then
+			player.Character:Destroy()
+		end
 		table.remove(world.players, table.find(world.players, player))
 		player.Parent = nil
 	end

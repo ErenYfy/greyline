@@ -7,6 +7,7 @@ local Common = ServerScriptService.Common
 
 local Characters = require(Common.Characters)
 local GunServer = require(Common.GunServer)
+local Health = require(Common.Health)
 local InventoryServer = require(Common.InventoryServer)
 local Loot = require(Common.Loot)
 local Saves = require(Common.Saves)
@@ -23,6 +24,7 @@ GunServer.onHit(function(hit)
 	Range.hit(hit.result)
 end)
 GunServer.start()
+Health.start()
 Characters.onSpawn(function(player, character)
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -54,5 +56,6 @@ Characters.onSpawn(function(player, character)
 end)
 Loot.start()
 InventoryServer.start()
+Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on the body
 Saves.start()
 Characters.start()

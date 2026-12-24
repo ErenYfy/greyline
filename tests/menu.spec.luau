@@ -165,6 +165,13 @@ return {
 		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25)")
 		assert(labels(me, me.grids[1][1].item) == "Split (20), Drop", labels(me, me.grids[1][1].item))
 	end,
+	["medicine and food can be used, but only your own"] = function()
+		local me, crate, roots = scene()
+		local bandage = new("bandage")
+		Inventory.add(me, bandage)
+		assert(Moves.choices(roots, me.uid, me.uid, bandage)[1].ask.name == "use")
+		assert(Moves.choices(roots, me.uid, crate.uid, bandage)[1].ask.name == "pick")
+	end,
 	["a quick move goes to the other side"] = function()
 		local me, crate, roots = scene()
 		local ammo = me.grids[1][1].item

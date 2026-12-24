@@ -27,4 +27,12 @@ function Movement.canSprint(stance: Stance, forward: number, aiming: boolean, bu
 	return stance == "stand" and forward > 0.5 and not aiming and not busy
 end
 
+-- What the server's health system says about this character's legs.
+function Movement.hurt(character: Instance): { speed: number, sprint: boolean }
+	return {
+		speed = (character:GetAttribute("HurtSpeed") :: number?) or 1,
+		sprint = character:GetAttribute("HurtNoSprint") ~= true,
+	}
+end
+
 return Movement

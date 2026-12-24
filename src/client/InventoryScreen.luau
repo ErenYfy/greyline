@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Health = require("./Health")
 local Input = require("./Input")
 local Interact = require("./Interact")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -212,6 +213,9 @@ local function send(ask: InventoryMoves.Ask?)
 		return
 	elseif ask.problem then
 		say(ask.problem)
+	elseif ask.name == "use" then
+		Health.use(ask.args[1])
+		InventoryScreen.close() -- it takes both hands and your eyes
 	else
 		InventoryClient.ask(ask.name, table.unpack(ask.args, 1, 5))
 	end

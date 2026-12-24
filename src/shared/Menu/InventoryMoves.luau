@@ -116,6 +116,9 @@ function InventoryMoves.choices(roots: { [string]: Item }, mine: string, from: s
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid })
 	end
+	if from == mine and (def.medical or def.food) then
+		add("Use", "use", { item.uid })
+	end
 	local magazine = def.magazine
 	if magazine then
 		local room = magazine.size - #(item.rounds or {})
