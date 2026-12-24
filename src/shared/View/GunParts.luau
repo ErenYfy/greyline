@@ -101,14 +101,15 @@ function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 		moved.Pump = CFrame.new(0, 0, travel * input.charge)
 	end
 	local open = input.open or 0
+	local cylinder: Vector3? = pivots.Cylinder
 	if gun.reload == "breakOpen" then
 		local tip = GunParts.hinged(gun, open)
 		moved.Barrel, moved.Muzzle, moved.Receiver_Wood = tip, tip, tip
-	elseif gun.reload == "cylinder" and pivots.Cylinder then
+	elseif gun.reload == "cylinder" and cylinder then
 		-- One chamber further with every shot; a sixth of a turn looks the same again.
 		local turned = Ease.smooth(input.sinceShot / TURN) * 60 % 60
 		moved.Cylinder = GunParts.hinged(gun, open)
-			* about(pivots.Cylinder, CFrame.Angles(0, 0, math.rad(turned)))
+			* about(cylinder, CFrame.Angles(0, 0, math.rad(turned)))
 	elseif drill.hinge then
 		moved.Cover = GunParts.hinged(gun, open)
 	end

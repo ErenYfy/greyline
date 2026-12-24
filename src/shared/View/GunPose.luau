@@ -286,7 +286,9 @@ end
 function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local rig = gun.rig
 	local hold = Holds[gun.hold]
-	local reload: { kind: Reloads.Kind, progress: number }? = input.reload
+	local reload: { kind: Reloads.Kind, progress: number }? = if input.reload
+		then { kind = input.reload.kind :: Reloads.Kind, progress = input.reload.progress }
+		else nil
 	local look = Ease.smooth(input.check or 0)
 	if reload == nil and look > 0 then
 		reload = { kind = "check", progress = input.checked or 0.5 }
@@ -363,10 +365,10 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	end
 
 	local rest = handPlace("handguard", now)
-	local support = rest
+	local support: Vector3 = rest
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
-	local onGrip = pose * (rig.points.PistolGrip + TRIGGER_HAND)
-	local trigger = onGrip
+	local onGrip: Vector3 = pose * (rig.points.PistolGrip + TRIGGER_HAND)
+	local trigger: Vector3 = onGrip
 	local function onBolt(): Vector3
 		return pose * (GunParts.bolt(gun, now.charge, now.lift) * knob(rig) + BOLT_HAND)
 	end
