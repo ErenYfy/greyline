@@ -12,7 +12,7 @@ export type Element = {
 	h: number,
 	fill: Style.Colour?,
 	low: Style.Colour?, -- what the fill turns into at the bottom
-	fade: number?, -- transparency of the fill and the picture
+	fade: number?, -- transparency of the fill and the picture, or of text without a fill
 	line: Style.Colour?, -- outline
 	text: string?,
 	size: number?,
@@ -54,6 +54,7 @@ type Words = {
 	align: ("left" | "right" | "middle")?,
 	bold: boolean?,
 	spaced: boolean?,
+	fade: number?,
 }
 
 -- One line of text; `y` is its top.
@@ -71,6 +72,7 @@ function Sheet.text(sheet: Sheet, x: number, y: number, w: number, text: string,
 			align = words.align or "left",
 			bold = words.bold,
 			spaced = words.spaced,
+			fade = words.fade,
 		} :: Element
 	)
 end

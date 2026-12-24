@@ -55,10 +55,12 @@ export type Name =
 	| "MarketMine" -- server: the offers you have up
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model
-	| "DoorNo" -- server to one player: this door is locked
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
+	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
+	| "Settings" -- client: all my settings · server to owner: what was saved
+	| "Voice" -- client: id of what I call out, see Voices · server to those in earshot: user id, line id, position
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
 
 local NAMES: { Name } = {
@@ -102,6 +104,8 @@ local NAMES: { Name } = {
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
+	"Settings",
+	"Voice",
 	"ParcelState",
 	"InsuranceAsk",
 	"HideoutState",
@@ -110,11 +114,11 @@ local NAMES: { Name } = {
 	"MarketRows",
 	"MarketMine",
 	"Thunder",
+	"DoorNo",
 	"MineClick",
 	"KnownItems",
 	"QuickKeys",
 	"DoorUse",
-	"DoorNo",
 }
 
 local folder: Folder

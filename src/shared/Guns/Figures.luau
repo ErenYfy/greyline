@@ -66,7 +66,7 @@ local figures: { [string]: Figures } = {
 		moa = 2.5,
 		rounds = 30,
 		price = 21500,
-		sounds = "ak74",
+		sounds = "stray",
 	},
 	vk47_bastion = {
 		name = "Varnhold VK-47 Bastion",
@@ -80,7 +80,7 @@ local figures: { [string]: Figures } = {
 		moa = 3,
 		rounds = 30,
 		price = 20500,
-		sounds = "ak47",
+		sounds = "bastion",
 	},
 	vk74k_thistle = {
 		name = "Varnhold VK-74K Thistle",
@@ -94,7 +94,7 @@ local figures: { [string]: Figures } = {
 		moa = 4,
 		rounds = 30,
 		price = 17500,
-		sounds = "ak74u",
+		sounds = "thistle",
 	},
 	t9_hornet = {
 		name = "T9 Hornet",
@@ -108,7 +108,7 @@ local figures: { [string]: Figures } = {
 		moa = 3,
 		rounds = 30,
 		price = 19000,
-		sounds = "mp5",
+		sounds = "hornet",
 	},
 	k45_bramble = {
 		name = "Brannoch K-45 Bramble",
@@ -122,7 +122,7 @@ local figures: { [string]: Figures } = {
 		moa = 3.5,
 		rounds = 25,
 		price = 18000,
-		sounds = "ump45",
+		sounds = "bramble",
 	},
 	p9_warden = {
 		name = "P9 Warden",
@@ -136,7 +136,7 @@ local figures: { [string]: Figures } = {
 		moa = 5,
 		rounds = 15,
 		price = 8200,
-		sounds = "glock",
+		sounds = "warden",
 	},
 	p9c_ember = {
 		name = "P9C Ember",
@@ -150,7 +150,7 @@ local figures: { [string]: Figures } = {
 		moa = 5,
 		rounds = 12,
 		price = 7600,
-		sounds = "glock",
+		sounds = "warden",
 	},
 	kp18_kestrel = {
 		name = "Kessmark KP-18 Kestrel",
@@ -164,7 +164,7 @@ local figures: { [string]: Figures } = {
 		moa = 6,
 		rounds = 20,
 		price = 15500,
-		sounds = "glock",
+		sounds = "warden",
 	},
 	k45p_thorn = {
 		name = "Brannoch K-45P Thorn",
@@ -206,7 +206,7 @@ local figures: { [string]: Figures } = {
 		moa = 4.5,
 		rounds = 20,
 		price = 14000,
-		sounds = "fiveseven",
+		sounds = "wisp",
 	},
 	cs9_linnet = {
 		name = "CS-9 Linnet",
@@ -234,7 +234,7 @@ local figures: { [string]: Figures } = {
 		moa = 7,
 		rounds = 8,
 		price = 3900,
-		sounds = "makarov",
+		sounds = "wren",
 	},
 	vm9a_nightjar = {
 		name = "Varnhold VM-9A Nightjar",
@@ -248,7 +248,7 @@ local figures: { [string]: Figures } = {
 		moa = 6,
 		rounds = 20,
 		price = 13500,
-		sounds = "makarov",
+		sounds = "wren",
 	},
 	hn9_regent = {
 		name = "Halberg & Ness HN-9 Regent",
@@ -304,7 +304,7 @@ local figures: { [string]: Figures } = {
 		moa = 4.5,
 		rounds = 7,
 		price = 18500,
-		sounds = "deagle",
+		sounds = "monarch",
 	},
 	r357_lantern = {
 		name = "Corvel R357 Lantern",
@@ -332,7 +332,7 @@ local figures: { [string]: Figures } = {
 		moa = 8,
 		rounds = 8,
 		price = 13000,
-		sounds = "pump590",
+		sounds = "harrow",
 	},
 	cs12_marl = {
 		name = "Castrano CS-12 Marl",
@@ -346,7 +346,7 @@ local figures: { [string]: Figures } = {
 		moa = 8,
 		rounds = 7,
 		price = 24000,
-		sounds = "m1014",
+		sounds = "marl",
 	},
 	vs12_brute = {
 		name = "Varnhold VS-12 Brute",
@@ -360,7 +360,7 @@ local figures: { [string]: Figures } = {
 		moa = 8,
 		rounds = 5,
 		price = 22000,
-		sounds = "saiga",
+		sounds = "brute",
 	},
 	b20_coach = {
 		name = "Corvel B20 Coach",
@@ -388,7 +388,7 @@ local figures: { [string]: Figures } = {
 		moa = 0.7,
 		rounds = 5,
 		price = 98000,
-		sounds = "lapua",
+		sounds = "ridge",
 	},
 	b300_crest = {
 		name = "Halberg & Ness B-300 Crest",
@@ -472,7 +472,7 @@ local figures: { [string]: Figures } = {
 		moa = 0.9,
 		rounds = 10,
 		price = 58000,
-		sounds = "sv98",
+		sounds = "boreal",
 	},
 	vm91_ploughman = {
 		name = "Varnhold VM-91 Ploughman",
@@ -486,7 +486,7 @@ local figures: { [string]: Figures } = {
 		moa = 2.5,
 		rounds = 5,
 		price = 11500,
-		sounds = "mosin",
+		sounds = "ploughman",
 	},
 	bg50_colossus = {
 		name = "Barrowgate BG-50 Colossus",
@@ -514,7 +514,7 @@ local figures: { [string]: Figures } = {
 		moa = 1.5,
 		rounds = 10,
 		price = 46000,
-		sounds = "svd",
+		sounds = "steppe",
 	},
 	vd54k_tundra = {
 		name = "Varnhold VD-54K Tundra",
@@ -528,7 +528,7 @@ local figures: { [string]: Figures } = {
 		moa = 1.7,
 		rounds = 10,
 		price = 44000,
-		sounds = "svd",
+		sounds = "steppe",
 	},
 	hn20_stratus = {
 		name = "Halberg & Ness HN-20 Stratus",
@@ -598,7 +598,7 @@ local figures: { [string]: Figures } = {
 		moa = 3.5,
 		rounds = 50,
 		price = 36000,
-		sounds = "p90",
+		sounds = "gale",
 	},
 	dw7_flint = {
 		name = "Draxen DW-7 Flint",
@@ -612,7 +612,7 @@ local figures: { [string]: Figures } = {
 		moa = 3.5,
 		rounds = 40,
 		price = 34000,
-		sounds = "mp7",
+		sounds = "flint",
 	},
 	pp9_sable = {
 		name = "PP-9 Sable",
@@ -626,7 +626,7 @@ local figures: { [string]: Figures } = {
 		moa = 4,
 		rounds = 30,
 		price = 23500,
-		sounds = "sr2",
+		sounds = "sable9",
 	},
 	bh9_cicada = {
 		name = "Brennhaus BH-9 Cicada",
@@ -640,7 +640,7 @@ local figures: { [string]: Figures } = {
 		moa = 4,
 		rounds = 30,
 		price = 22500,
-		sounds = "mp5",
+		sounds = "hornet",
 	},
 	vp20_shrike = {
 		name = "VP-20 Shrike",
@@ -654,7 +654,7 @@ local figures: { [string]: Figures } = {
 		moa = 4.5,
 		rounds = 20,
 		price = 15500,
-		sounds = "mp5",
+		sounds = "hornet",
 	},
 	vs9_hush = {
 		name = "Varnhold VS-9 Hush",
@@ -668,7 +668,7 @@ local figures: { [string]: Figures } = {
 		moa = 2,
 		rounds = 10,
 		price = 37000,
-		sounds = "vss",
+		sounds = "hush",
 		loud = 0.35,
 	},
 	va9_murmur = {
@@ -683,7 +683,7 @@ local figures: { [string]: Figures } = {
 		moa = 2.5,
 		rounds = 20,
 		price = 39000,
-		sounds = "vss",
+		sounds = "hush",
 		loud = 0.35,
 	},
 	dg556_falke = {
@@ -838,7 +838,7 @@ local figures: { [string]: Figures } = {
 		moa = 3.5,
 		rounds = 100,
 		price = 68000,
-		sounds = "pkm",
+		sounds = "thresher",
 	},
 }
 
