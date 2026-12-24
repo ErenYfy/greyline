@@ -1,0 +1,612 @@
+--!strict
+-- Every inventory rule: where things fit, and what happens when they move.
+-- Pure: no Roblox services. The server runs it for real and the client runs it
+-- to show what is possible before asking.
+--
+-- Each action checks everything first and changes things only when it can finish.
+-- It returns nil when it worked, or the reason it didn't.
+local Items = require("./Items")
+local Roots = require("@self/Roots")
+local Types = require("./Items/Types")
+
+type Item = Types.Item
+type Placed = Types.Placed
+
+export type Problem =
+	"gone" -- the item or bag isn't there any more
+	| "space"
+	| "slot" -- can't be worn there
+	| "inside" -- a bag can't go inside itself
+	| "armor" -- an armored rig and body armor don't go together
+	| "count"
+	| "caliber"
+	| "full"
+
+export type Target =
+	{ holder: string, slot: Types.Slot }
+	| { holder: string, grid: number, x: number, y: number, turned: boolean }
+
+-- Where an item is right now.
+export type Place = {
+	item: Item,
+	holder: Item,
+	slot: string?,
+	grid: number?,
+	index: number?, -- in the grid's list
+}
+
+export type NewUid = () -> string
+
+local Inventory = {}
+
+local function space(item: Item): Roots.Space
+	local root = Roots[item.id]
+	if root then
+		return root
+	end
+	local def = Items.get(item.id)
+	return { slots = {}, grids = def and def.grids or {} }
+end
+
+function Inventory.new(id: string, uid: string): Item
+	local item: Item = { uid = uid, id = id }
+	local grids = space(item).grids
+	if #grids > 0 then
+		local inside: { { Placed } } = {}
+		for i = 1, #grids do
+			inside[i] = {}
+		end
+		item.grids = inside
+	end
+	local def = Items.get(id)
+	if def then
+		if def.stack > 1 then
+			item.count = 1
+		end
+		if def.magazine then
+			item.rounds = {}
+		end
+		if def.armor then
+			item.durability = def.armor.durability
+		end
+		if def.medical then
+			item.uses = def.medical.heals or def.medical.uses
+		end
+	else
+		assert(Roots[id], `no item {id}`)
+	end
+	return item
+end
+
+-- Calls visit for the item and everything inside it. Return true to stop.
+function Inventory.walk(item: Item, visit: (item: Item) -> boolean?): boolean
+	if visit(item) then
+		return true
+	end
+	for _, part in item.parts or {} do
+		if Inventory.walk(part, visit) then
+			return true
+		end
+	end
+	for _, grid in item.grids or {} do
+		for _, placed in grid do
+			if Inventory.walk(placed.item, visit) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function Inventory.contains(item: Item, uid: string): boolean
+	return Inventory.walk(item, function(inner)
+		return inner.uid == uid
+	end)
+end
+
+function Inventory.find(root: Item, uid: string): Place?
+	local found: Place? = nil
+	Inventory.walk(root, function(holder)
+		local parts: { [string]: Item } = holder.parts or {}
+		for slot, part in parts do
+			if part.uid == uid then
+				found = { item = part, holder = holder, slot = slot } :: Place
+				return true
+			end
+		end
+		local grids: { { Placed } } = holder.grids or {}
+		for g, grid in grids do
+			for i, placed in grid do
+				if placed.item.uid == uid then
+					found = { item = placed.item, holder = holder, grid = g, index = i } :: Place
+					return true
+				end
+			end
+		end
+		return false
+	end)
+	return found
+end
+
+-- The holder itself may be the root.
+function Inventory.holder(root: Item, uid: string): Item?
+	if root.uid == uid then
+		return root
+	end
+	local place = Inventory.find(root, uid)
+	return place and place.item
+end
+
+function Inventory.size(item: Item, turned: boolean): (number, number)
+	local def = assert(Items.get(item.id), `no item {item.id}`)
+	if turned then
+		return def.size.h, def.size.w
+	end
+	return def.size.w, def.size.h
+end
+
+function Inventory.count(item: Item): number
+	return item.count or 1
+end
+
+-- kg, with everything inside.
+function Inventory.weight(item: Item): number
+	local total = 0
+	Inventory.walk(item, function(inner)
+		local def = Items.get(inner.id)
+		if def then
+			total += def.weight * Inventory.count(inner)
+		end
+		local rounds = inner.rounds or {}
+		for _, id in rounds do
+			local round = Items.get(id)
+			total += if round then round.weight else 0
+		end
+		if inner.chamber then
+			local round = Items.get(inner.chamber)
+			total += if round then round.weight else 0
+		end
+		return false
+	end)
+	return total
+end
+
+-- What lies under a rectangle, leaving out one item (the one being moved).
+local function under(grid: { Placed }, x: number, y: number, w: number, h: number, skip: string?): { Placed }
+	local found = {}
+	for _, placed in grid do
+		if placed.item.uid ~= skip then
+			local pw, ph = Inventory.size(placed.item, placed.turned)
+			if x < placed.x + pw and placed.x < x + w and y < placed.y + ph and placed.y < y + h then
+				table.insert(found, placed)
+			end
+		end
+	end
+	return found
+end
+
+local function whole(n: number): boolean
+	return n == n and n % 1 == 0 and math.abs(n) < 1000
+end
+
+local function checkGrid(
+	holder: Item,
+	grid: number,
+	item: Item,
+	x: number,
+	y: number,
+	turned: boolean,
+	skip: string?
+): Problem?
+	local shape = space(holder).grids[grid]
+	local inside = holder.grids and holder.grids[grid]
+	if shape == nil or inside == nil then
+		return "gone"
+	end
+	local w, h = Inventory.size(item, turned)
+	-- Cells count from 0.
+	if not whole(x) or not whole(y) or x < 0 or y < 0 or x + w > shape.w or y + h > shape.h then
+		return "space"
+	end
+	return if #under(inside, x, y, w, h, skip) > 0 then "space" else nil
+end
+
+local function checkSlot(holder: Item, slot: Types.Slot, item: Item, skip: string?): Problem?
+	local def = Items.get(item.id)
+	if def == nil then
+		return "slot"
+	end
+	if slot == "magazine" then
+		if def.magazine == nil or table.find(def.magazine.fits, holder.id) == nil then
+			return "slot"
+		end
+	elseif table.find(def.slots, slot) == nil or table.find(space(holder).slots, slot) == nil then
+		return "slot"
+	end
+	local worn: { [string]: Item } = holder.parts or {}
+	if worn[slot] and worn[slot].uid ~= skip then
+		return "space"
+	end
+	-- A plate carrier is a rig with armor in it.
+	if def.armor and (slot == "rig" or slot == "armor") then
+		local other = worn[if slot == "rig" then "armor" else "rig"]
+		local otherDef = other and other.uid ~= skip and Items.get(other.id)
+		if otherDef and otherDef.armor then
+			return "armor"
+		end
+	end
+	return nil
+end
+
+local function take(place: Place)
+	if place.slot then
+		(place.holder.parts :: any)[place.slot] = nil
+	else
+		table.remove((place.holder.grids :: any)[place.grid], place.index)
+	end
+end
+
+-- Puts a loose item somewhere. Not for items that are already in an inventory.
+function Inventory.put(root: Item, item: Item, target: Target): Problem?
+	local holder = Inventory.holder(root, target.holder)
+	if holder == nil then
+		return "gone"
+	end
+	if (target :: any).slot then
+		local slot = (target :: any).slot :: Types.Slot
+		local problem = checkSlot(holder, slot, item, nil)
+		if problem then
+			return problem
+		end
+		local parts: { [string]: Item } = holder.parts or {}
+		parts[slot] = item
+		holder.parts = parts
+		return nil
+	end
+	local at = target :: { grid: number, x: number, y: number, turned: boolean }
+	local problem = checkGrid(holder, at.grid, item, at.x, at.y, at.turned, nil)
+	if problem then
+		return problem
+	end
+	table.insert(
+		(holder.grids :: { { Placed } })[at.grid],
+		{ x = at.x, y = at.y, turned = at.turned, item = item }
+	)
+	return nil
+end
+
+-- Moves an item, or part of a stack. `from` and `to` may be the same root.
+function Inventory.move(
+	from: Item,
+	uid: string,
+	to: Item,
+	target: Target,
+	count: number?,
+	newUid: NewUid
+): Problem?
+	local place = Inventory.find(from, uid)
+	local holder = Inventory.holder(to, target.holder)
+	if place == nil or holder == nil then
+		return "gone"
+	end
+	local item = place.item
+	if Inventory.contains(item, target.holder) then
+		return "inside"
+	end
+	local all = Inventory.count(item)
+	local amount = count or all
+	if not whole(amount) or amount < 1 or amount > all then
+		return "count"
+	end
+	local split = amount < all
+	-- A split leaves the old stack where it is, so its cells stay taken.
+	local skip = if split then nil else uid
+	local problem: Problem?
+	if (target :: any).slot then
+		problem = checkSlot(holder, (target :: any).slot, item, skip)
+	else
+		local at = target :: { grid: number, x: number, y: number, turned: boolean }
+		problem = checkGrid(holder, at.grid, item, at.x, at.y, at.turned, skip)
+	end
+	if problem then
+		return problem
+	end
+	local moving = item
+	if split then
+		moving = table.clone(item)
+		moving.uid = newUid()
+		moving.count = amount
+		item.count = all - amount
+	else
+		take(place)
+	end
+	assert(Inventory.put(to, moving, target) == nil, "a checked move failed")
+	return nil
+end
+
+local function mergeable(a: Item, b: Item): boolean
+	local def = Items.get(a.id)
+	return def ~= nil and def.stack > 1 and a.id == b.id and a.uid ~= b.uid
+end
+
+-- Tops up one stack from another, as far as it goes.
+function Inventory.merge(from: Item, uid: string, to: Item, ontoUid: string, count: number?): Problem?
+	local place, onto = Inventory.find(from, uid), Inventory.find(to, ontoUid)
+	if place == nil or onto == nil then
+		return "gone"
+	end
+	if not mergeable(place.item, onto.item) then
+		return "space"
+	end
+	local all = Inventory.count(place.item)
+	local wanted = count or all
+	if not whole(wanted) or wanted < 1 or wanted > all then
+		return "count"
+	end
+	local def = Items.get(place.item.id) :: Types.Def
+	local amount = math.min(wanted, def.stack - Inventory.count(onto.item))
+	if amount <= 0 then
+		return "full"
+	end
+	onto.item.count = Inventory.count(onto.item) + amount
+	-- A mixed stack only counts as found in the raid when all of it was.
+	onto.item.found = if onto.item.found and place.item.found then true else nil
+	if amount == all then
+		take(place)
+	else
+		place.item.count = all - amount
+	end
+	return nil
+end
+
+-- The first free place inside a holder, or nil when it's full.
+function Inventory.spot(holder: Item, item: Item, skip: string?): Target?
+	for g, shape in space(holder).grids do
+		for _, turned in { false, true } do
+			local w, h = Inventory.size(item, turned)
+			if not (turned and w == h) then
+				for y = 0, shape.h - h do
+					for x = 0, shape.w - w do
+						if checkGrid(holder, g, item, x, y, turned, skip) == nil then
+							return { holder = holder.uid, grid = g, x = x, y = y, turned = turned }
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Where a person would put something without thinking: worn if that slot is
+-- free, then rig, pockets, backpack.
+function Inventory.quickSpot(person: Item, item: Item): Target?
+	local def = Items.get(item.id)
+	for _, slot in if def then def.slots else {} do
+		if checkSlot(person, slot, item, item.uid) == nil then
+			return { holder = person.uid, slot = slot } :: Target
+		end
+	end
+	local worn: { [string]: Item } = person.parts or {}
+	for _, holder in { worn.rig or person, person, worn.backpack or person } do
+		if not Inventory.contains(item, holder.uid) then
+			local found = Inventory.spot(holder, item, item.uid)
+			if found then
+				return found
+			end
+		end
+	end
+	return nil
+end
+
+-- Puts a new item into a holder, filling stacks first. What doesn't fit comes
+-- back, so the caller has to decide about it. Nothing disappears.
+function Inventory.add(holder: Item, item: Item): Item?
+	local def = Items.get(item.id)
+	if def and def.stack > 1 then
+		for _, grid in holder.grids or {} do
+			for _, placed in grid do
+				local there = placed.item
+				local same = there.id == item.id and there.found == item.found
+				local amount = math.min(Inventory.count(item), def.stack - Inventory.count(there))
+				if same and amount > 0 then
+					there.count = Inventory.count(there) + amount
+					item.count = Inventory.count(item) - amount
+					if item.count == 0 then
+						return nil
+					end
+				end
+			end
+		end
+	end
+	local spot = Inventory.spot(holder, item)
+	if spot == nil or Inventory.put(holder, item, spot) ~= nil then
+		return item
+	end
+	return nil
+end
+
+-- Puts a new item on a person: rig, pockets, then backpack.
+function Inventory.stow(person: Item, item: Item): Item?
+	local worn: { [string]: Item } = person.parts or {}
+	local left: Item? = item
+	for _, holder in { worn.rig or person, person, worn.backpack or person } do
+		if left then
+			left = Inventory.add(holder, left)
+		end
+	end
+	return left
+end
+
+-- Takes an item out for good and hands it over (drop, sell, use up).
+function Inventory.remove(root: Item, uid: string): Item?
+	local place = Inventory.find(root, uid)
+	if place == nil then
+		return nil
+	end
+	take(place)
+	return place.item
+end
+
+-- Presses rounds from a stack into a magazine.
+function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, count: number): Problem?
+	local mag, stack = Inventory.find(root, magazine), Inventory.find(root, ammo)
+	if mag == nil or stack == nil then
+		return "gone"
+	end
+	local magDef, ammoDef = Items.get(mag.item.id), Items.get(stack.item.id)
+	if magDef == nil or ammoDef == nil or magDef.magazine == nil or ammoDef.ammo == nil then
+		return "caliber"
+	end
+	if magDef.magazine.caliber ~= ammoDef.ammo.caliber then
+		return "caliber"
+	end
+	local have = Inventory.count(stack.item)
+	if not whole(count) or count < 1 or count > have then
+		return "count"
+	end
+	local rounds: { string } = mag.item.rounds or {}
+	if #rounds + count > magDef.magazine.size then
+		return "full"
+	end
+	for _ = 1, count do
+		table.insert(rounds, stack.item.id)
+	end
+	mag.item.rounds = rounds
+	if count == have then
+		take(stack)
+	else
+		stack.item.count = have - count
+	end
+	return nil
+end
+
+-- Takes the top rounds of one kind out of a magazine and gives them back as a
+-- loose stack that still has to be put somewhere.
+function Inventory.unloadMagazine(
+	root: Item,
+	magazine: string,
+	newUid: NewUid,
+	most: number?
+): (Item?, Problem?)
+	local mag = Inventory.find(root, magazine)
+	local rounds = mag and mag.item.rounds
+	if rounds == nil or #rounds == 0 then
+		return nil, "gone"
+	end
+	local id = rounds[#rounds]
+	local def = Items.get(id)
+	if def == nil then
+		return nil, "gone"
+	end
+	local amount = 0
+	while rounds[#rounds] == id and amount < math.min(def.stack, most or math.huge) do
+		table.remove(rounds)
+		amount += 1
+	end
+	local stack = Inventory.new(id, newUid())
+	stack.count = amount
+	return stack, nil
+end
+
+-- What a dead player keeps, and what lies on the body. Only the secure
+-- container goes home.
+function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
+	local kept = Inventory.new("@person", newUid())
+	local secure = person.parts and person.parts.secure
+	if secure then
+		(person.parts :: { [string]: Item }).secure = nil
+		kept.parts = { secure = secure }
+	end
+	return kept, person
+end
+
+-- Things carried into a raid don't count as found there.
+function Inventory.unfind(root: Item)
+	Inventory.walk(root, function(item)
+		item.found = nil
+		return false
+	end)
+end
+
+function Inventory.copy(item: Item): Item
+	local copy: Item = table.clone(item)
+	copy.rounds = if item.rounds then table.clone(item.rounds) else nil
+	if item.parts then
+		local parts: { [string]: Item } = {}
+		for slot, part in item.parts do
+			parts[slot] = Inventory.copy(part)
+		end
+		copy.parts = parts
+	end
+	if item.grids then
+		local grids: { { Placed } } = {}
+		for g, grid in item.grids do
+			grids[g] = {}
+			for i, placed in grid do
+				grids[g][i] =
+					{ x = placed.x, y = placed.y, turned = placed.turned, item = Inventory.copy(placed.item) }
+			end
+		end
+		copy.grids = grids
+	end
+	return copy
+end
+
+-- Reads a saved inventory. Anything broken is taken out and handed back, never
+-- silently deleted: two items with one uid, unknown ids, or items on top of
+-- each other.
+function Inventory.repair(root: Item): { Item }
+	local loose: { Item } = {}
+	local seen: { [string]: boolean } = {}
+
+	-- Read before a parent is judged, so good items inside a bad one survive.
+	local function clean(holder: Item)
+		seen[holder.uid] = true
+		local shape = space(holder)
+		local parts, grids = holder.parts, holder.grids
+		if parts then
+			for slot, part in table.clone(parts) do
+				local known = Items.get(part.id) ~= nil and not seen[part.uid]
+				if known then
+					clean(part)
+				end
+				local checked = Roots[holder.id] ~= nil or slot == "magazine"
+				local fits = not checked or checkSlot(holder, slot :: any, part, part.uid) == nil
+				if not known or not fits then
+					parts[slot] = nil
+					table.insert(loose, part)
+				end
+			end
+		end
+		local kept: { { Placed } } = {}
+		for g = 1, #shape.grids do
+			kept[g] = {}
+		end
+		for g, grid in grids or {} do
+			for _, placed in grid do
+				local item = placed.item
+				local known = Items.get(item.id) ~= nil and not seen[item.uid]
+				if known then
+					clean(item)
+				end
+				local probe: Item = { uid = holder.uid, id = holder.id, grids = kept }
+				if known and checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
+					table.insert(kept[g], placed)
+				else
+					table.insert(loose, item)
+				end
+			end
+		end
+		holder.grids = if #shape.grids > 0 then kept else nil
+		if holder.count then
+			local def = Items.get(holder.id)
+			holder.count = math.clamp(holder.count, 1, if def then def.stack else 1)
+		end
+	end
+
+	clean(root)
+	return loose
+end
+
+return Inventory

@@ -36,6 +36,7 @@ export type Slot =
 	| "backpack"
 	| "armband"
 	| "secure"
+	| "magazine" -- on a gun
 
 export type Ammo = {
 	caliber: string,

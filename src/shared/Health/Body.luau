@@ -170,6 +170,17 @@ function Body.restore(body: Body, zone: Zone)
 	part.light, part.heavy, part.broken = false, false, false
 end
 
+-- Stops all bleeding and heals up to a share of the whole body, vital zones first.
+function Body.patch(body: Body, share: number)
+	local _, max = Body.total(body)
+	local left = max * share
+	for _, zone in Zones.list do
+		local part = body.parts[zone]
+		part.light, part.heavy = false, false
+		left -= Body.heal(body, zone, left)
+	end
+end
+
 function Body.lost(body: Body, zone: Zone): boolean
 	return body.parts[zone].hp <= 0
 end

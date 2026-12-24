@@ -1,0 +1,131 @@
+--!strict
+local harness = require("./harness")
+local GunLoad = harness.shared("Inventory/GunLoad")
+local GunState = harness.shared("Guns/GunState")
+local Guns = harness.shared("Guns")
+local Inventory = harness.shared("Inventory")
+
+local gun = Guns.get("ar556_sentry")
+local made = 0
+local function uid(): string
+	made += 1
+	return `g{made}`
+end
+
+local function magazine(rounds: number): any
+	local mag = Inventory.new("mag_ar556_30", uid())
+	mag.rounds = table.create(rounds, "ammo_556_fmj")
+	return mag
+end
+
+-- A crate stands in for a rig: any holder with room works the same.
+local function soldier(mags: { number }): (any, any)
+	local person, rifle = Inventory.new("@person", uid()), Inventory.new("ar556_sentry", uid())
+	rifle.parts = { magazine = magazine(30) }
+	local rig = Inventory.new("@crate", uid())
+	person.parts = { primary = rifle, rig = rig }
+	for _, rounds in mags do
+		assert(Inventory.add(rig, magazine(rounds)) == nil)
+	end
+	return person, rifle
+end
+
+local function total(root: any): number
+	local n = 0
+	Inventory.walk(root, function(item: any)
+		n += #(item.rounds or {}) + (if item.chamber then 1 else 0)
+		return false
+	end)
+	return n
+end
+
+local function same(a: any, b: any, when: string)
+	assert(a.mag == b.mag and a.chambered == b.chambered, `{when}: {a.mag}/{b.mag}`)
+	local x, y = table.clone(a.spares), table.clone(b.spares)
+	table.sort(x)
+	table.sort(y)
+	assert(
+		table.concat(x, ",") == table.concat(y, ","),
+		`{when}: {table.concat(x, ",")} / {table.concat(y, ",")}`
+	)
+end
+
+return {
+	["what the screen counts and what the items say never drift apart"] = function()
+		local person, rifle = soldier({ 30, 12, 30, 5 })
+		local state = GunLoad.state(gun, person, rifle, nil)
+		state.mode = table.find(gun.modes, "auto")
+		local start, fired, now, random = total(person), 0, 0, 3
+		for step = 1, 4000 do
+			now += 0.1
+			random = (random * 1103515245 + 12345) % 2147483648
+			if math.floor(random / 65536) % 12 == 0 then
+				GunState.startReload(gun, state, now)
+			elseif GunState.fire(gun, state, now) then
+				assert(GunLoad.fire(rifle).id == "ammo_556_fmj")
+				fired += 1
+			end
+			if GunState.finishReload(state, now) then
+				assert(GunLoad.swap(person, rifle) == nil, "the old magazine goes back")
+			end
+			same(state, GunLoad.state(gun, person, rifle, state), `step {step}`)
+			assert(total(person) + fired == start, `step {step}: rounds lost`)
+		end
+		assert(fired == start, "every round got used")
+	end,
+	["mixed rounds come out in the order they went in, last one first"] = function()
+		local person, rifle = soldier({})
+		rifle.parts.magazine.rounds = { "ammo_556_fmj", "gone_ammo", "ammo_556_fmj" }
+		GunLoad.state(gun, person, rifle, nil)
+		assert(rifle.chamber == "ammo_556_fmj" and #rifle.parts.magazine.rounds == 2)
+		GunLoad.fire(rifle)
+		assert(rifle.chamber == "gone_ammo")
+	end,
+	["taking the last magazine out of the rig stops the reload"] = function()
+		local person, rifle = soldier({ 30 })
+		local state = GunLoad.state(gun, person, rifle, nil)
+		GunState.fire(gun, state, 1)
+		GunLoad.fire(rifle)
+		state = GunLoad.state(gun, person, rifle, state)
+		assert(GunState.startReload(gun, state, 2))
+		assert(GunLoad.state(gun, person, rifle, state).reload ~= nil, "goes on")
+		person.parts.rig.grids[1] = {}
+		assert(GunLoad.state(gun, person, rifle, state).reload == nil, "stops")
+	end,
+	["a gun without a magazine fires what's in the chamber and stops"] = function()
+		local person, rifle = soldier({})
+		GunLoad.state(gun, person, rifle, nil)
+		rifle.parts.magazine = nil
+		local state = GunLoad.state(gun, person, rifle, nil)
+		assert(state.chambered and state.mag == 0 and GunLoad.fire(rifle) ~= nil)
+		state = GunLoad.state(gun, person, rifle, state)
+		assert(GunState.blocked(gun, state, 10) == "empty")
+	end,
+	["only magazines for this gun go in it"] = function()
+		local person, rifle = soldier({ 30 })
+		local rig = person.parts.rig
+		local spare = rig.grids[1][1].item
+		local slot = { holder = rifle.uid, slot = "magazine" }
+		assert(Inventory.move(person, spare.uid, person, slot, nil, uid) == "space")
+		assert(Inventory.move(person, rifle.uid, person, slot, nil, uid) == "inside")
+		local out = Inventory.quickSpot(person, rifle.parts.magazine)
+		assert(Inventory.move(person, rifle.parts.magazine.uid, person, out, nil, uid) == nil)
+		assert(Inventory.move(person, spare.uid, person, slot, nil, uid) == nil)
+	end,
+	["dying leaves everything on the body but the secure container"] = function()
+		local person, rifle = soldier({ 30 })
+		local box = Inventory.new("@crate", uid())
+		person.parts.secure = box
+		local kept, body = Inventory.death(person, uid)
+		assert(kept.parts.secure == box and body.parts.secure == nil and body.parts.primary == rifle)
+		assert(kept.uid ~= body.uid)
+	end,
+	["a copy shares nothing with the original"] = function()
+		local person, rifle = soldier({ 30 })
+		local copy = Inventory.copy(person)
+		GunLoad.state(gun, person, rifle, nil)
+		GunLoad.fire(rifle)
+		person.parts.rig.grids[1] = {}
+		assert(#copy.parts.primary.parts.magazine.rounds == 30 and #copy.parts.rig.grids[1] == 1)
+	end,
+}

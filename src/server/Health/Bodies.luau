@@ -4,7 +4,7 @@ local Debris = game:GetService("Debris")
 
 local Bodies = {}
 
-local MOST = 40 -- bodies in the world; the oldest go first
+local MOST = 80 -- bodies in the world; the oldest go first
 local LEAVE = 1 -- seconds before the body stops being its player's character
 local PUSH = 9 -- studs per second the last hit gives the part it struck
 
@@ -29,8 +29,9 @@ local function loosen(motor: Motor6D)
 	motor.Enabled = false
 end
 
--- Drops the character. `struck` is the part the last bullet hit.
-function Bodies.drop(character: Model, player: Player?, struck: BasePart?, direction: Vector3?)
+-- Drops the character. `struck` is the part the last bullet hit. With `now` the
+-- body is cut loose at once, before Roblox clears up after a leaving player.
+function Bodies.drop(character: Model, player: Player?, now: boolean, struck: BasePart?, direction: Vector3?)
 	for _, thing in character:GetDescendants() do
 		if thing:IsA("Motor6D") and thing.Name ~= "Root" then
 			loosen(thing)
@@ -47,7 +48,7 @@ function Bodies.drop(character: Model, player: Player?, struck: BasePart?, direc
 		struck:ApplyImpulse(direction * PUSH * struck.AssemblyMass)
 	end
 	-- A new character replaces the old one, unless the player let go of it first.
-	task.delay(if player then LEAVE else 0, function()
+	local function letGo()
 		if character.Parent == nil then
 			return
 		end
@@ -66,7 +67,12 @@ function Bodies.drop(character: Model, player: Player?, struck: BasePart?, direc
 		if #lying > MOST then
 			Debris:AddItem(table.remove(lying, 1) :: Model, 0)
 		end
-	end)
+	end
+	if now then
+		letGo()
+	else
+		task.delay(LEAVE, letGo)
+	end
 end
 
 return Bodies
