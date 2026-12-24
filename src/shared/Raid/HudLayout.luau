@@ -237,7 +237,7 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 		bold = true,
 		spaced = true,
 	})
-	Widgets.prompt(sheet, view.width / 2, y + 40 * s, s, text, colour)
+	Widgets.prompt(sheet, view.width / 2, y + 40 * s, s, text, colour, true)
 	if exit.status == "open" and exit.leaveAt then
 		bar(sheet, x, y + h - math.max(2, 3 * s), w, s, 1 - (exit.leaveAt - view.now) / def.stay)
 	end
@@ -314,7 +314,7 @@ local function ended(sheet: Sheet.Sheet, view: View, s: number)
 	end
 	local left = math.max(0, math.ceil(result.backAt - view.now))
 	local foot = Widgets.foot(sheet, view.width, view.height, s, {})
-	Widgets.prompt(sheet, view.width / 2, foot + 16 * s, s, `[F]  Back to the lobby ({left})`)
+	Widgets.prompt(sheet, view.width / 2, foot + 16 * s, s, `[F]  Back to the lobby ({left})`, nil, true)
 	if result.standing == nil then
 		QuestLayout.level(sheet, 40 * s, foot + 9 * s, 300 * s, s, view.xp)
 	end

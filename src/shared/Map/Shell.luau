@@ -34,7 +34,8 @@ export type Options = {
 	bands: boolean?,
 	ceiling: (Sketch.Colour | false)?,
 	lit: number?, -- share of the extra ceiling lamps that still work, 0 to 1
-	gable: { rise: number, surface: string?, colour: Sketch.Colour? }?, -- pitched roof, stepped ends
+	-- Pitched roof, with stepped brick ends, or `plain` ones under a barge board and no chimneys
+	gable: { rise: number, surface: string?, colour: Sketch.Colour?, plain: boolean? }?,
 }
 
 export type Shell = {
