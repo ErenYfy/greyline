@@ -260,6 +260,24 @@ return {
 		world.ask(player, "Stance", "stand", 0)
 		assert(root.C0 == up and not character:GetAttribute("Prone"))
 	end,
+	["others see how deep a crouch is and a step to the side"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		local character = player.Character
+		local root = character:FindFirstChild("LowerTorso"):FindFirstChild("Root")
+		local up = root.C0
+		world.ask(player, "Stance", "crouch", 0, 1, 0)
+		local low = root.C0.Y
+		world.ask(player, "Stance", "crouch", 0, 0.25, 0)
+		assert(root.C0.Y < up.Y and root.C0.Y > low and not character:GetAttribute("Crouched"))
+		for _, bad in { { 0, 0 }, { 2, 0 }, { 0 / 0, 0 }, { "deep", 0 }, { 1, 3 }, { 1, "left" } } :: { any } do
+			world.ask(player, "Stance", "crouch", 0, bad[1], bad[2])
+			assert(character:GetAttribute("CrouchDepth") == 0.25)
+		end
+		world.ask(player, "Stance", "stand", 0, 1, 1)
+		assert(root.C0.X - up.X > 1 and root.C0.Y == up.Y, "no step to the right")
+		world.ask(player, "Stance", "stand", 0, 1, 0)
+		assert(root.C0 == up)
+	end,
 	["looking up is checked before others see it"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		for _, nonsense in { 0 / 0, 1e9, "up", {} } :: { any } do

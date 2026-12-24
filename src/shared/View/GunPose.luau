@@ -12,6 +12,7 @@ export type Input = {
 	aim: number, -- 0 hip, 1 sights up
 	sprint: number,
 	wall: number,
+	check: number?, -- 0 to 1: held up to look at the magazine
 	reload: { kind: Guns.ReloadKind, progress: number }?,
 	sway: CFrame?, -- looking around, walking and breathing
 	kick: CFrame?, -- recoil and knocks, around the shoulder
@@ -172,6 +173,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			* (1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
 		pose = blend(rig, pose, withinReach(rig, hold, pointedHold(rig, hold, hold.reload)), share)
 	end
+	local check = Ease.smooth(input.check or 0)
+	pose = blend(rig, pose, pointedHold(rig, hold.reload), check)
 	if input.sway then
 		pose = input.sway * pose
 	end
@@ -184,6 +187,9 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local support = handPlace("handguard", pose, rig, hold, 0)
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
 	local boltCatch, charge = 0, 0
+	if check > 0 then
+		support = support:Lerp(handPlace("seated", pose, rig, hold, 0), check)
+	end
 
 	if reload and timeline then
 		local p = reload.progress
