@@ -55,6 +55,7 @@ export type Shell = {
 	stairs: (self: Shell, storey: number, x: number, z: number, wide: number, towards: Side) -> (),
 	dogleg: (self: Shell, storey: number, x: number, z: number, wide: number, towards: Side) -> (),
 	deck: (self: Shell, storey: number, y: number, x0: number, z0: number, x1: number, z1: number) -> (),
+	rail: (self: Shell, storey: number, y: number, x0: number, z0: number, x1: number, z1: number) -> (),
 	flight: (
 		self: Shell,
 		storey: number,
@@ -429,6 +430,11 @@ function Shell.deck(self: any, storey: number, y: number, x0: number, z0: number
 	local o: Options = self.o
 	local top = self:level(storey) + y
 	self.s:box("steel", { 126, 130, 132 }, { o.x + x0, top - 0.4, o.z + z0 }, { o.x + x1, top, o.z + z1 })
+end
+
+-- A railing at any height, along x or z.
+function Shell.rail(self: any, storey: number, y: number, x0: number, z0: number, x1: number, z1: number)
+	railing(self, self:level(storey) + y, x0, z0, x1, z1)
 end
 
 -- Where a thing lies when it lies on a prop: how high, and how far to the front.
