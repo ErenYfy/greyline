@@ -42,6 +42,7 @@ end
 function instances.new(class: string, name: string?, parent: any?): any
 	local children: { any } = {}
 	local attributes: { [string]: any } = {}
+	local tags: { [string]: boolean } = {}
 	local values: { [string]: any } =
 		{ Name = name or class, ClassName = class, Destroying = instances.signal() }
 	local self: any = {}
@@ -93,7 +94,15 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return true
 		end,
 		SetNetworkOwner = function() end,
-		AddTag = function() end,
+		AddTag = function(_, tag)
+			tags[tag] = true
+		end,
+		RemoveTag = function(_, tag)
+			tags[tag] = nil
+		end,
+		HasTag = function(_, tag)
+			return tags[tag] == true
+		end,
 		ApplyImpulse = function() end,
 		Destroy = function(me)
 			for _, child in table.clone(children) do

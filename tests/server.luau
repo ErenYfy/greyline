@@ -148,6 +148,17 @@ function Server.new(): any
 		return world.wall and world.wall(from, move)
 	end
 	world.workspace = space
+	services.CollectionService = {
+		GetTagged = function(_, tag)
+			local found = {}
+			for _, thing in space:GetDescendants() do
+				if thing:HasTag(tag) then
+					table.insert(found, thing)
+				end
+			end
+			return found
+		end,
+	}
 	local shared: { [string]: any } = {
 		game = {
 			PlaceId = 1,
