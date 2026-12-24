@@ -14,7 +14,9 @@ export type Block = { low: any, high: any, thing: any }
 local FLAT = Vector3.new(1, 0, 1)
 
 function field.block(name: string, low: any, high: any): Block
-	return { low = low, high = high, thing = instances.new("Part", name) }
+	local thing = instances.new("Part", name)
+	thing.CFrame, thing.Size = CFrame.new((low + high) / 2), high - low
+	return { low = low, high = high, thing = thing }
 end
 
 -- Share of the way at which a line enters a box, or nil.
