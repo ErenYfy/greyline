@@ -27,6 +27,7 @@ local roots: { [string]: Space } = {
 			"special1",
 			"special2",
 			"special3",
+			"tag",
 		},
 		grids = { POCKET, POCKET, POCKET, POCKET },
 	},

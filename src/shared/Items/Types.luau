@@ -13,6 +13,11 @@ export type Def = {
 	stack: number, -- 1 when it doesn't stack
 	slots: { Slot }, -- where it can be worn; empty for most items
 	grids: { { w: number, h: number } }?, -- space inside: bags, rigs, cases
+	-- Storage cases: which things go in, by what they do ("ammo", "magazine",
+	-- "key"), or "any". They only hold something while they lie in the stash.
+	keeps: { string }?,
+	carry: boolean?, -- this one also works in a raid
+	pack: { id: string, count: number }?, -- a closed box; opening it gives these
 	partSlots: { Slot }?, -- helmets and mounts: what can be fitted
 	fits: { string }?, -- fitted parts: the ids they go on
 	-- What it does. One entry per thing it can do, each read by one system.
@@ -51,6 +56,7 @@ export type Slot =
 	| "backpack"
 	| "armband"
 	| "secure"
+	| "tag" -- on bodies: who it was
 	| "special1"
 	| "special2"
 	| "special3"
@@ -112,6 +118,7 @@ export type Item = {
 	found: boolean?, -- found in this raid
 	issued: boolean?, -- from the free start kit; traders don't pay for it
 	insured: number?, -- user id of who paid for it
+	tag: { name: string, level: number }?, -- a soldier's tag: who they were
 	searching: boolean?, -- only on a client: there is more in it to find
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid

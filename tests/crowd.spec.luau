@@ -97,7 +97,11 @@ return {
 			fitted += if problem then 0 else 1
 			return problem
 		end
-		for _ = 1, 1000 do
+		-- Longer when chance didn't bring enough of everything.
+		for step = 1, 5000 do
+			if step > 1000 and moved > 20 and fitted > 10 then
+				break
+			end
 			local a, b = some(list, false), some(list, random() < 0.8)
 			local slots = { "rig", "backpack", "primary", "holster", "magazine", "helmet" }
 			local holder = if random() < 0.6 then b.root else b.item

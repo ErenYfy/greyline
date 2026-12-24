@@ -542,6 +542,14 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 	return true
 end
 
+-- Somebody ran for this long: a fresh wound may open again.
+function Health.strain(character: Model, seconds: number)
+	local patient = patients[character]
+	if patient and Body.strain(patient.body, seconds, roll) then
+		tell(patient)
+	end
+end
+
 function Health.cancel(player: Player)
 	local patient = player.Character and patients[player.Character]
 	if patient then

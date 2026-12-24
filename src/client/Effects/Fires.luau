@@ -52,6 +52,8 @@ local function add(part: Instance)
 		seed = Flicker.seed(part.Position.X, part.Position.Y, part.Position.Z),
 		on = false,
 	}
+	part:SetAttribute("Sound", "fire")
+	part:AddTag("Hum")
 end
 
 function Fires.start()

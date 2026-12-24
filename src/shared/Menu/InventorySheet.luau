@@ -215,6 +215,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			note = tile.note,
 			turned = tile.turned,
 			found = tile.found,
+			needed = tile.needed,
 			key = tile.key,
 			fade = if look.dragging == tile.item.uid then ON_THE_MOUSE elseif away then STEPPED_BACK else nil,
 		})

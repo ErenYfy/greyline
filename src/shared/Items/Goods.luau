@@ -373,6 +373,19 @@ local list: { Types.Def } = {
 		trophy = true,
 		goods = "valuable",
 	},
+	-- Every soldier who falls leaves one, with their name and level (Saves.die).
+	{
+		id = "soldier_tag",
+		name = "Soldier's tag",
+		short = "Tag",
+		size = { w = 1, h = 1 },
+		weight = 0.03,
+		price = 4000, -- more for a higher level, see Traders.value
+		stack = 1,
+		slots = { "tag" },
+		trophy = true,
+		goods = "valuable",
+	},
 	{
 		id = "crowns",
 		name = "Crowns",

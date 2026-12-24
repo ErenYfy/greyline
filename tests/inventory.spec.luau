@@ -406,4 +406,85 @@ return {
 		assert(#GunLoad.spares(me, parts.primary) >= 3)
 		assert(#Inventory.repair(me) == 0)
 	end,
+	["a storage case only takes its own sort, and only at home when it is full"] = function()
+		local stash, person = new("@stash"), new("@person")
+		local ammo, keys, all = new("case_ammo"), new("case_keys"), new("case_items")
+		local rounds, key, pills = new("ammo_556_fmj", 40), new("key_freight_gate"), new("painkillers")
+		for _, thing in { ammo, keys, all, rounds, key, pills } do
+			assert(Inventory.add(stash, thing) == nil)
+		end
+		refused(Inventory.move(stash, pills.uid, stash, at(ammo, 0, 0), nil, uid), "kind")
+		refused(Inventory.move(stash, ammo.uid, stash, at(all, 0, 0), nil, uid), "kind")
+		ok(
+			Inventory.move(
+				stash,
+				ammo.uid,
+				person,
+				{ holder = person.uid, slot = "backpack" } :: any,
+				nil,
+				uid
+			)
+					== "slot"
+				and nil
+		)
+		local pack = new("daypack")
+		ok(Inventory.put(person, pack, { holder = person.uid, slot = "backpack" } :: any))
+		-- Empty it may go anywhere, also out of a raid.
+		ok(Inventory.move(stash, ammo.uid, person, at(pack, 0, 0), nil, uid))
+		refused(Inventory.move(stash, rounds.uid, person, at(ammo, 0, 0), nil, uid), "home")
+		ok(Inventory.move(person, ammo.uid, stash, Inventory.spot(stash, ammo), nil, uid))
+		ok(Inventory.move(stash, rounds.uid, stash, at(ammo, 0, 0), nil, uid))
+		refused(Inventory.move(stash, ammo.uid, person, at(pack, 0, 0), nil, uid), "home")
+		-- Not inside a bag either.
+		local bag = new("daypack")
+		ok(Inventory.put(stash, bag, Inventory.spot(stash, bag)))
+		ok(Inventory.move(stash, ammo.uid, stash, at(bag, 0, 0), nil, uid))
+		local worn = Inventory.remove(person, pack.uid)
+		assert(worn)
+		refused(
+			Inventory.move(
+				stash,
+				bag.uid,
+				person,
+				{ holder = person.uid, slot = "backpack" } :: any,
+				nil,
+				uid
+			),
+			"home"
+		)
+		-- The key case comes along with everything in it.
+		ok(Inventory.move(stash, key.uid, stash, at(keys, 0, 0), nil, uid))
+		ok(Inventory.move(stash, keys.uid, person, at(person, 0, 0), nil, uid))
+		assert(#Inventory.repair(stash) == 0 and #Inventory.repair(person) == 0)
+	end,
+	["a closed box opens where it lies, or stays closed"] = function()
+		local stash = new("@stash")
+		local box = new("ammobox_12")
+		box.found = true
+		assert(Inventory.add(stash, box) == nil)
+		ok(Inventory.unpack(stash, box.uid, uid))
+		assert(audit({ stash }).ammo_12_buck == 25 and audit({ stash }).ammobox_12 == nil)
+		for _, placed in stash.grids[1] do
+			assert(placed.item.found)
+		end
+		local person = new("@person")
+		for x = 1, 4 do
+			local other = new("ammobox_12")
+			ok(Inventory.put(person, other, at(person, 0, 0, false, x)))
+		end
+		local first = person.grids[1][1].item
+		refused(Inventory.unpack(person, first.uid, uid), "space")
+		assert(audit({ person }).ammobox_12 == 4 and audit({ person }).ammo_12_buck == nil)
+	end,
+	["every box holds rounds of its own caliber"] = function()
+		local boxes = 0
+		for _, def in Items.list do
+			if def.pack then
+				local inside = Items.get(def.pack.id)
+				assert(inside.ammo and def.pack.count >= 10, def.id)
+				boxes += 1
+			end
+		end
+		assert(boxes >= 15, boxes) -- one for nearly every caliber some gun takes
+	end,
 }

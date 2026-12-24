@@ -8,6 +8,7 @@ local Items = harness.shared("Items")
 local Levels = harness.shared("Progress/Levels")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Needs = harness.shared("Progress/Needs")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
 local Record = harness.shared("Progress/Record")
@@ -144,6 +145,29 @@ return {
 		assert(not Quests.take(progress, "qm_return", NOW), "twice")
 		assert(not Quests.take(progress, "qm_first", NOW), "again")
 		assert(not Quests.take(at(60), "ilse_pharmacy", NOW), "the map has no pharmacy yet")
+	end,
+	["things for a running quest are marked until there are enough"] = function()
+		for _, quest in Quests.list do
+			for i, task in quest.tasks do
+				if task.kind == "give" and task.item then
+					local progress = Quests.new()
+					local item = { uid = "x", id = task.item, found = true }
+					assert(not Needs.marked(progress, item), "not taken yet")
+					progress.quests[quest.id] = { counts = table.create(#quest.tasks, 0) }
+					assert(Needs.marked(progress, item), quest.id)
+					assert(string.find(Needs.lines(progress, item)[1], quest.name, 1, true))
+					item.found = nil
+					assert(Needs.marked(progress, item) == not task.found)
+					progress.quests[quest.id].counts[i] = Quests.needed(task)
+					item.found = true
+					local more = false
+					for j, other in quest.tasks do
+						more = more or (j ~= i and Quests.wants(other, item))
+					end
+					assert(Needs.marked(progress, item) == more)
+				end
+			end
+		end
 	end,
 	["only the right kills count"] = function()
 		local progress = at(20)

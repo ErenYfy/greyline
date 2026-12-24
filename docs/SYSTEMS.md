@@ -37,8 +37,8 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Hideout | `shared/Hideout`, `shared/Items/Cases`, `hideout/server/HideoutDesk`, `client/HideoutScreen`, `client/HideoutPlace` | `Hideout.level(state, room)` on `Saves.Data.hideout`; rooms, costs and recipes are data in `Hideout/Rooms`; the place itself is data in `Hideout/Place` | `Deals.pay` and `.receive`, `Inventory/Roots` (stash sizes), `InventoryServer.lobby` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones); who there is, with guns, gear and nature, is data in `Ai/Kinds`, who comes together, how often and where in `Ai/Bosses`, what makes each boss different in `Ai/Natures`, how many drifters each area gets over a raid in `Ai/Waves`. How they use a building is `Ai/Rooms`, with the doors, windows and stairs in `Ai/Places` | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry` (rough poses, for hits), `shared/View/Posture` (what those are), `client/Acts` (every move, on each screen), `shared/View/BodyPose`, `BodyMotion`, `CarryPose`, `shared/Gunsmith/Written`, `client/Look` | all moves of players and enemies; `Acts.steps(character)` counts the footfalls (`client/Footsteps`) | Character attributes `Holding`, `Crouched`, `CrouchDepth`, `Prone`, `Lean`, `Aside`, `Pitch`, `Low`, `Lamps` ("light", "laser" or "both"), `Reloading` (the kind of reload), `HandsBusy` |
-| Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
-| Sounds of places | `shared/AreaSounds`, `shared/Machines`, `client/Ambience`, `client/Hums` | Give a pad in `Map/Plan` a `sound` and that area has its background. Tag a part or model `Hum` with the attribute `Sound` ("generator", "water", "server", "vent", "heater", "lamp", "workbench") and it runs until `On` is false | `Sfx`, `Ears`, files in `ambience/` and `hideout/` |
+| Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds`, `client/LooseSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
+| Sounds of places | `shared/AreaSounds`, `shared/Machines`, `client/Ambience`, `client/Hums` | Give a pad in `Map/Plan` a `sound` and that area has its background. Tag a part or model `Hum` with the attribute `Sound` ("generator", "water", "server", "vent", "heater", "lamp", "workbench") and it runs until `On` is false. `fan`, `scrubber`, `battery`, `still`, `washer`, `fridge`, `clock`, `fire` and `weir` work the same way; a part tagged `Fire` gets its sound by itself | `Sfx`, `Ears`, files in `ambience/` and `hideout/` |
 | Effects | `shared/Effects`, `client/Effects`, `tools/effects` | On a client: `Pool.play(name, at, scale, tint)` for any burst from `Effects/Recipes`, `Marks.add` for a flat mark on a surface, `Effects.impact`. `gun.device` says what is on the muzzle | `GunFire` with the round and the device, `HitHeard` with the way of the blow, map parts tagged `MapLamp` and `Fire` |
 | Things that react | `server/Breakables`, `server/Loose`, `shared/Map/Fragile`, `Loose`, `Tumble`, `Litter`, `shared/Guns/Pierce`, `Punch` | `GunServer.onHit` runs for everything a bullet touches, the board first and then whoever is behind it; `GunServer.onPath`, `Grenades.onPath` and `Melee.onMiss` give the way, for things rays don't hit. `Breakables.burst` shows and sounds something breaking | Map models tagged `Window`, `LampModel` and `Loose`, lights tagged `MapLamp` (one that is out loses the tag), short-lived parts tagged `Burst` |
 | Things to say | `shared/Callouts`, `server/Callouts`, `client/Callouts`, `Menu/CalloutLayout` | the list on K; those in earshot read it. There are no voices in the game, not even cries (decided 24 Dec) | `Ai.hear`, `Health.alive` |
@@ -51,6 +51,18 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `hideout/server/Mannequins` (you, dressed, for the stash screen), `client/Wear`, `client/Sleeves`, `shared/View/Sleeve`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `shared/Wear/HeadLight` (helmet lights, attribute `HeadLight` is the id of the one that is on; enemies notice it), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ServerStorage.Assets.Wear` (below) |
 | Anti-cheat | `server/Guard`, `server/Aim`, `server/Walls`, `server/Near`, `shared/Suspicion`, `shared/SpeedGuard`, `shared/Sight`, `client/LootNear` | `Guard.note(player, kind, detail, share)` for anything odd; `Near.players(at, radius)` for who may hear about something; `Sight.reaches(from, at)` | `Saves.Data.watch`, `GunServer.onAsk` |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
+
+## Small things about items and wounds
+
+- `Items/Facts` says in plain lines what an item does; the traders' shelf and "Details" in the right-click menu (`Menu/DetailsLayout`) show the same.
+- `Progress/Needs` knows what the running quests still want. Those tiles have a gold left edge, and the details say which quest.
+- Every fallen player leaves a `soldier_tag` with their name and level in the slot `tag` of the body (`Saves.die`). It can only be taken; a higher level is worth more.
+- A heavy wound stays fresh for three minutes after it was closed (`Body.close`). Running can open it again as a light bleed (`Health.strain`).
+- M twice drops the backpack.
+
+## The supply crate
+
+`shared/Raid/Supply` says when it comes (6 to 13 minutes into the raid, sometimes a second one), finds open, level ground and works out the way down. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke next to it and enemies who heard it. `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
 
 ## From the lobby into a raid and back
 
@@ -93,6 +105,10 @@ Cover needs no marks. Neither do doors, windows and stairs: `Sketch.wall` and `S
 ## How hard enemies are
 
 `lune run tools/fights [times] [new|usual|good] [row]` plays fights with the real rules and prints how often the players win: one player and a squad of three, each with starting, middle and top gear (in brackets: how many of them live). Run it after changing `Ai/Kinds`, armor, rounds or health. The aim: starting gear beats a lone Drifter most times and a boss almost never; a squad of three with middle gear beats most bosses about every second time.
+
+## Storage cases and boxes
+
+An item with `keeps` is a storage case: it only takes what has one of those fields, and holds things only while it lies in the stash (`carry = true` is the exception). An item with `pack` is a closed box; the request `unpack` puts what is in it in its place. On the inventory screen any bag or case that isn't worn opens with "Open" in its menu; that is only on the screen, nothing is asked from the server.
 
 ## Trophies
 
@@ -149,6 +165,8 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 ## Sound files
 
 Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
+
+A kind in `Map/Loose` names what it sounds like (`sound`) and how it rolls (`rolls`). `Health/Using` names the sound of eating or using something, and `WorldSounds.item` picks what an item sounds like in the hand from what it is, so new ones only need those. Changes in the hideout are heard through `Hideout/Heard`, whoever makes them.
 
 ## Effects
 
