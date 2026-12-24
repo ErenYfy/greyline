@@ -50,7 +50,7 @@ def fuel_pump(p):
     p.add("paint", CREAM, box((3.3, 1.7, 3.1), (0, 0, 2.05), r=0.1))
     p.add("paint", TEAL, box((3.5, 1.84, 0.5), (0, 0, 0.75), r=0.05), box((3.5, 1.84, 0.62), (0, 0, 5.95), r=0.1))
     p.add("paint", DARK, box((3.1, 1.5, 2.2), (0, 0, 4.6), r=0.06))
-    p.add("steel", GREY, box((0.18, 1.72, 2.1), (-1.6, 0, 4.6)), box((0.18, 1.72, 2.1), (1.6, 0, 4.6)))
+    p.add("paint", GREY, box((0.18, 1.72, 2.1), (-1.6, 0, 4.6)), box((0.18, 1.72, 2.1), (1.6, 0, 4.6)))
     for s in (-1, 1):
         turn = rot(z=0 if s < 0 else 180)
         p.add("labels", NONE, label("pump", 1.5, 2.1, (0, s * 0.765, 4.6), turn))
