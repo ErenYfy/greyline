@@ -332,10 +332,10 @@ function GunController.start()
 			end
 		end)
 	Net.event("GunFire").OnClientEvent
-		:Connect(function(shooter: Player, id: string, origin: Vector3, direction: Vector3)
+		:Connect(function(by: Model, id: string, origin: Vector3, direction: Vector3)
 			local gun = Guns.get(id)
 			if gun then
-				Effects.bullet(origin, direction, gun.muzzleSpeed, { shooter.Character :: any }, true)
+				Effects.bullet(origin, direction, gun.muzzleSpeed, { by }, true)
 				GunSounds.shotAt(gun.sounds, origin)
 			end
 		end)

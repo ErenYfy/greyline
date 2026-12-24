@@ -47,5 +47,5 @@ jobs:
       - name: Type check (luau-lsp, strict)
         run: |
           rojo sourcemap raid.project.json -o sourcemap.json
-          luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
+          luau-lsp analyze --ignore="vendor/**" --platform=roblox --sourcemap=sourcemap.json \
             --definitions=@roblox=globalTypes.d.luau --base-luaurc=.luaurc src

@@ -7,13 +7,25 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: shot number, muzzle, direction · server to others: shooter, muzzle, direction, gun id
+	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: crouched
+	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
+	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed)
+	| "InventoryNo" -- server to owner: action name, why it didn't work
 
-local NAMES: { Name } = { "GunFire", "GunReload", "GunMode", "GunState", "Stance" }
+local NAMES: { Name } = {
+	"GunFire",
+	"GunReload",
+	"GunMode",
+	"GunState",
+	"Stance",
+	"InventoryAsk",
+	"InventoryRoot",
+	"InventoryNo",
+}
 
 local folder: Folder
 

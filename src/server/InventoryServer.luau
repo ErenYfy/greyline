@@ -1,0 +1,421 @@
+--!strict
+-- Owns every inventory in the raid: people, bodies, crates and things on the
+-- ground. Clients ask for one action at a time. The rules are in
+-- Shared/Inventory; this file decides who may touch what, and tells everyone
+-- who is looking.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GunServer = require("./GunServer")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Net = require(ReplicatedStorage.Shared.Net)
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Saves = require("./Saves")
+
+type Item = Items.Item
+
+-- `at` is where it is in the world. Your own things have no place.
+type Root = { item: Item, owner: Player?, at: (() -> Vector3?)?, viewers: { [Player]: boolean } }
+
+local InventoryServer = {}
+
+local REACH = 9 -- studs from the body's middle
+local ROUND_TIME = 0.32 -- seconds to press one round in or out
+local SEND_SHOTS = 0.5 -- seconds between updates while shooting
+local HANDS: { Items.Slot } = { "primary", "secondary", "holster" }
+
+local roots: { [string]: Root } = {}
+local people: { [Player]: Root } = {}
+local working: { [Player]: number } = {} -- loading a magazine; another number stops the old job
+local jobs = 0
+local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a while
+local limiter = RateLimiter.new(12, 20)
+local dropListeners: { (item: Item, at: CFrame) -> () } = {}
+local emptyListeners: { (uid: string) -> () } = {}
+
+local function send(root: Root)
+	stale[root] = nil
+	for viewer in root.viewers do
+		Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item)
+	end
+end
+
+local function middle(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
+-- The root this player may use right now, or nil.
+local function reach(player: Player, uid: unknown): Root?
+	local root = if type(uid) == "string" then roots[uid] else nil
+	local body = middle(player)
+	if root == nil or body == nil then
+		return nil
+	end
+	if root.owner then
+		return if root.owner == player then root else nil
+	end
+	local at = root.at and root.at()
+	return if at and (at - body.Position).Magnitude <= REACH then root else nil
+end
+
+-- Something in these roots changed.
+local function changed(...: Root)
+	local done: { [Root]: boolean } = {}
+	for _, root in { ... } do
+		if not done[root] then
+			done[root] = true
+			send(root)
+			if root.owner then
+				InventoryServer.checkHands(root.owner)
+			elseif root.item.id == "@ground" and #(root.item.grids :: any)[1] == 0 then
+				InventoryServer.close(root.item.uid)
+			end
+		end
+	end
+end
+
+-- Keeps the gun in the hands matched to what is worn.
+function InventoryServer.checkHands(player: Player)
+	local root = people[player]
+	if root == nil then
+		return
+	end
+	local worn: { [string]: Item } = root.item.parts or {}
+	local held = GunServer.held(player)
+	for _, slot in HANDS do
+		if held and worn[slot] == held then
+			GunServer.refresh(player)
+			return
+		end
+	end
+	for _, slot in HANDS do
+		local def = worn[slot] and Items.get(worn[slot].id)
+		if def and def.gun then
+			GunServer.hold(player, root.item, worn[slot])
+			return
+		end
+	end
+	GunServer.take(player)
+end
+
+-- Gives a player their gear for this life.
+function InventoryServer.wear(player: Player, person: Item)
+	local old = people[player]
+	if old then
+		roots[old.item.uid] = nil
+	end
+	local root: Root = { item = person, owner = player, viewers = { [player] = true } }
+	roots[person.uid], people[player] = root, root
+	send(root)
+	InventoryServer.checkHands(player)
+end
+
+function InventoryServer.person(player: Player): Item?
+	local root = people[player]
+	return root and root.item
+end
+
+-- Tells the owner and refreshes their gun after another system changed an item.
+function InventoryServer.touched(player: Player)
+	local root = people[player]
+	if root then
+		changed(root)
+	end
+end
+
+-- Puts something in the world that can be searched: a crate, a body, a drop.
+function InventoryServer.open(item: Item, at: () -> Vector3?)
+	assert(roots[item.uid] == nil, "already open")
+	roots[item.uid] = { item = item, at = at, viewers = {} }
+end
+
+function InventoryServer.close(uid: string)
+	local root = roots[uid]
+	if root == nil then
+		return
+	end
+	roots[uid] = nil
+	for viewer in root.viewers do
+		Net.event("InventoryRoot"):FireClient(viewer, uid, nil)
+	end
+	for _, listener in emptyListeners do
+		task.spawn(listener, uid)
+	end
+end
+
+function InventoryServer.onClosed(listener: (uid: string) -> ())
+	table.insert(emptyListeners, listener)
+end
+
+-- Called with an item that should appear on the ground.
+function InventoryServer.onDrop(listener: (item: Item, at: CFrame) -> ())
+	table.insert(dropListeners, listener)
+end
+
+local function dropAt(item: Item, at: CFrame)
+	for _, listener in dropListeners do
+		task.spawn(listener, item, at)
+	end
+end
+
+-- Ends this life. What was on them can be searched where the body lies.
+function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
+	working[player] = nil
+	GunServer.take(player)
+	local root = people[player]
+	if root == nil then
+		return nil
+	end
+	people[player], roots[root.item.uid] = nil, nil
+	Net.event("InventoryRoot"):FireClient(player, root.item.uid, nil)
+	local body = Saves.die(player)
+	if body then
+		InventoryServer.open(body, at)
+	end
+	return body
+end
+
+-- Out of the raid alive, with everything.
+function InventoryServer.extract(player: Player)
+	working[player] = nil
+	GunServer.take(player)
+	local root = people[player]
+	if root then
+		people[player], roots[root.item.uid] = nil, nil
+		Saves.extract(player)
+	end
+end
+
+-- Rebuilds the target from parts, so nothing else a client sends gets through.
+local function readTarget(raw: unknown): Inventory.Target?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local t = raw :: { [string]: unknown }
+	if type(t.holder) ~= "string" then
+		return nil
+	end
+	if type(t.slot) == "string" then
+		return { holder = t.holder, slot = t.slot :: Items.Slot }
+	end
+	if type(t.grid) == "number" and type(t.x) == "number" and type(t.y) == "number" then
+		return { holder = t.holder, grid = t.grid, x = t.x, y = t.y, turned = t.turned == true }
+	end
+	return nil
+end
+
+-- Does a job one round at a time, until it's done, stopped or not possible.
+local function byHand(player: Player, count: number, step: () -> string?)
+	jobs += 1
+	local job = jobs
+	working[player] = job
+	task.spawn(function()
+		for _ = 1, count do
+			task.wait(ROUND_TIME)
+			if working[player] ~= job then
+				return
+			end
+			local problem = step()
+			if problem then
+				Net.event("InventoryNo"):FireClient(player, "hand", problem)
+				return
+			end
+		end
+	end)
+end
+
+-- The arguments come from a client: check the type of each before using it.
+type Action = (player: Player, args: { any }) -> string?
+
+local actions: { [string]: Action } = {
+	-- from root, item, to root, target, count or nil
+	move = function(player, args)
+		local from, to = reach(player, args[1]), reach(player, args[3])
+		local target, count = readTarget(args[4]), args[5]
+		if from == nil or to == nil or target == nil or type(args[2]) ~= "string" then
+			return "gone"
+		end
+		if count ~= nil and type(count) ~= "number" then
+			return "count"
+		end
+		local problem = Inventory.move(from.item, args[2], to.item, target, count, Saves.newUid)
+		if problem == nil then
+			changed(from, to)
+		end
+		return problem
+	end,
+	-- from root, item, to root, onto item, count or nil
+	merge = function(player, args)
+		local from, to, count = reach(player, args[1]), reach(player, args[3]), args[5]
+		if from == nil or to == nil or type(args[2]) ~= "string" or type(args[4]) ~= "string" then
+			return "gone"
+		end
+		if count ~= nil and type(count) ~= "number" then
+			return "count"
+		end
+		local problem = Inventory.merge(from.item, args[2], to.item, args[4], count)
+		if problem == nil then
+			changed(from, to)
+		end
+		return problem
+	end,
+	-- from root, item: to wherever it fits on me
+	pick = function(player, args)
+		local from, me = reach(player, args[1]), people[player]
+		if from == nil or me == nil or type(args[2]) ~= "string" then
+			return "gone"
+		end
+		local place = Inventory.find(from.item, args[2])
+		if place == nil then
+			return "gone"
+		end
+		local spot = Inventory.quickSpot(me.item, place.item)
+		if spot == nil then
+			return "space"
+		end
+		local problem = Inventory.move(from.item, args[2], me.item, spot, nil, Saves.newUid)
+		if problem == nil then
+			changed(from, me)
+		end
+		return problem
+	end,
+	-- item: from me to the ground
+	drop = function(player, args)
+		local me, body = people[player], middle(player)
+		if me == nil or body == nil or type(args[1]) ~= "string" then
+			return "gone"
+		end
+		local item = Inventory.remove(me.item, args[1])
+		if item == nil then
+			return "gone"
+		end
+		changed(me)
+		dropAt(item, body.CFrame * CFrame.new(0, 0, -2))
+		return nil
+	end,
+	-- root, magazine, ammo stack, count
+	load = function(player, args)
+		local root, mag, ammo, count = args[1], args[2], args[3], args[4]
+		if type(mag) ~= "string" or type(ammo) ~= "string" or type(count) ~= "number" then
+			return "gone"
+		end
+		if count ~= count or count < 1 or count > 200 then
+			return "count"
+		end
+		byHand(player, math.floor(count), function()
+			local now = reach(player, root)
+			if now == nil then
+				return "gone"
+			end
+			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1)
+			if problem == nil then
+				changed(now)
+			end
+			return problem
+		end)
+		return nil
+	end,
+	-- magazine that is on me
+	unload = function(player, args)
+		local mag = args[1]
+		if type(mag) ~= "string" then
+			return "gone"
+		end
+		byHand(player, 200, function()
+			local me = people[player]
+			if me == nil then
+				return "gone"
+			end
+			local place = Inventory.find(me.item, mag)
+			if place == nil or place.item.rounds == nil then
+				return "gone"
+			end
+			local round, problem = Inventory.unloadMagazine(me.item, mag, Saves.newUid, 1)
+			if round == nil then
+				return problem
+			end
+			if Inventory.stow(me.item, round) then
+				table.insert(place.item.rounds, round.id) -- no room: it goes back in
+				return "space"
+			end
+			changed(me)
+			return nil
+		end)
+		return nil
+	end,
+	stop = function(player)
+		working[player] = nil
+		return nil
+	end,
+	-- root: start looking into it
+	look = function(player, args)
+		local root = reach(player, args[1])
+		if root == nil then
+			return "gone"
+		end
+		root.viewers[player] = true
+		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item)
+		return nil
+	end,
+	leave = function(player, args)
+		local root = if type(args[1]) == "string" then roots[args[1]] else nil
+		if root and root.owner == nil then
+			root.viewers[player] = nil
+		end
+		return nil
+	end,
+}
+
+function InventoryServer.start()
+	Net.event("InventoryAsk").OnServerEvent:Connect(function(player: Player, name: unknown, ...: unknown)
+		local action = if type(name) == "string" then actions[name] else nil
+		if action == nil or not limiter:allow(player, os.clock()) or middle(player) == nil then
+			return
+		end
+		local problem = action(player, { ... })
+		if problem then
+			Net.event("InventoryNo"):FireClient(player, name, problem)
+		end
+	end)
+	GunServer.onUse(function(player, dropped)
+		local root, body = people[player], middle(player)
+		if root then
+			stale[root] = true
+		end
+		if dropped and body then
+			dropAt(dropped, body.CFrame)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(SEND_SHOTS)
+			for root in table.clone(stale) do
+				send(root)
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		for _, root in roots do
+			root.viewers[player] = nil
+		end
+		working[player] = nil
+		limiter:forget(player)
+	end)
+	-- Runs before the profile is let go, so a quitter still leaves a body.
+	Saves.onLeaving(function(player)
+		local root, body = people[player], middle(player)
+		if root and body then
+			local at = body.Position
+			InventoryServer.die(player, function()
+				return at
+			end)
+		elseif root then
+			people[player], roots[root.item.uid] = nil, nil
+		end
+	end)
+end
+
+return InventoryServer

@@ -1,0 +1,180 @@
+--!strict
+-- Loads and saves each player's profile. Only this file touches the saved data.
+--
+-- A raid works on a copy. The saved gear changes once, when the raid is over:
+-- extracting saves the copy, dying or leaving saves only the secure container.
+-- If the whole server goes down, everyone has what they had before the raid.
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
+local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+
+export type Data = {
+	version: number,
+	person: Items.Item?,
+	stash: Items.Item?,
+	money: number,
+	lost: { Items.Item }, -- things a repair couldn't place; kept for support
+}
+
+local TEMPLATE: Data = { version = 1, person = nil, stash = nil, money = 0, lost = {} }
+
+local Saves = {}
+
+local store = (ProfileStore :: any).New("Players_1", TEMPLATE)
+-- A place that was never published has no saves, so use a pretend store there.
+if RunService:IsStudio() and game.PlaceId == 0 then
+	store = store.Mock
+end
+
+local profiles: { [Player]: any } = {}
+local raids: { [Player]: Items.Item } = {}
+local loaded: { (player: Player, data: Data) -> () } = {}
+local leaving: { (player: Player) -> () } = {}
+
+function Saves.newUid(): string
+	return HttpService:GenerateGUID(false)
+end
+
+local function prepare(player: Player, data: Data)
+	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
+	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
+	data.person, data.stash = person, stash
+	local loose = Inventory.repair(person)
+	for _, item in Inventory.repair(stash) do
+		table.insert(loose, item)
+	end
+	if Kit.needed(person, stash) then
+		for _, item in Kit.give(person, stash, Saves.newUid) do
+			table.insert(loose, item)
+		end
+	end
+	for _, item in loose do
+		-- A copied uid would be cut again next time, so it stays out for good.
+		local copied = Inventory.contains(person, item.uid) or Inventory.contains(stash, item.uid)
+		local over = if copied or Items.get(item.id) == nil then item else Inventory.add(stash, item)
+		if over then
+			table.insert(data.lost, over)
+			warn(`[Saves] {player.UserId}: {over.id} had no place, kept aside`)
+		end
+	end
+end
+
+local function join(player: Player)
+	local profile = store:StartSessionAsync(`player_{player.UserId}`, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if profile == nil then
+		player:Kick("Your gear couldn't be loaded. Please join again.")
+		return
+	end
+	profile:AddUserId(player.UserId)
+	profile:Reconcile()
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		raids[player] = nil
+		player:Kick("You joined from somewhere else.")
+	end)
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+	prepare(player, profile.Data)
+	profiles[player] = profile
+	for _, callback in loaded do
+		task.spawn(callback, player, profile.Data)
+	end
+end
+
+local function leave(player: Player)
+	local profile = profiles[player]
+	if profile == nil then
+		return
+	end
+	-- Quitting in a raid is dying in it, unless it was the server that quit.
+	if not ProfileStore.IsClosing then
+		for _, callback in leaving do
+			callback(player)
+		end
+		Saves.die(player)
+	end
+	raids[player] = nil
+	profiles[player] = nil
+	profile:EndSession()
+end
+
+function Saves.data(player: Player): Data?
+	local profile = profiles[player]
+	return profile and profile.Data
+end
+
+-- Runs once a player's gear is there, also for players who already have it.
+function Saves.onLoaded(callback: (player: Player, data: Data) -> ())
+	table.insert(loaded, callback)
+	for player, profile in profiles do
+		task.spawn(callback, player, profile.Data)
+	end
+end
+
+-- Runs before a leaving player is saved, but not when the server shuts down.
+-- Must not yield.
+function Saves.onLeaving(callback: (player: Player) -> ())
+	table.insert(leaving, callback)
+end
+
+-- Goes into a raid with a copy of the saved gear.
+function Saves.enter(player: Player): Items.Item?
+	local data = Saves.data(player)
+	if data == nil or data.person == nil then
+		return nil
+	end
+	local person = Inventory.copy(data.person)
+	Inventory.unfind(person)
+	raids[player] = person
+	return person
+end
+
+function Saves.extract(player: Player)
+	local data, person = Saves.data(player), raids[player]
+	if data and person then
+		data.person = person
+		raids[player] = nil
+		profiles[player]:Save()
+	end
+end
+
+-- Returns what stays on the body.
+function Saves.die(player: Player): Items.Item?
+	local data, person = Saves.data(player), raids[player]
+	if data == nil or person == nil then
+		return nil
+	end
+	local kept, body = Inventory.death(person, Saves.newUid)
+	data.person = kept
+	raids[player] = nil
+	if data.stash and Kit.needed(kept, data.stash) then
+		for _, item in Kit.give(kept, data.stash, Saves.newUid) do
+			table.insert(data.lost, item)
+		end
+	end
+	profiles[player]:Save()
+	return body
+end
+
+function Saves.start()
+	Players.PlayerAdded:Connect(join)
+	Players.PlayerRemoving:Connect(leave)
+	for _, player in Players:GetPlayers() do
+		task.spawn(join, player)
+	end
+end
+
+return Saves
