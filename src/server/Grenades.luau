@@ -14,6 +14,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Grenades)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -26,6 +27,7 @@ local Grenades = {}
 
 local EARLY = 0.12 -- seconds a throw may come early because of the network
 local OUT = 1.2 -- studs in front of the eyes where it leaves the hand
+local SEEN = 500 -- studs from where on nobody notices a grenade in the air
 
 local numbers = 0
 local flying: { [number]: Live } = {}
@@ -86,7 +88,9 @@ function Grenades.throw(by: Model, id: string, origin: Vector3, velocity: Vector
 		bangAt = os.clock() + kind.fuse,
 		by = by,
 	}
-	Net.event("GrenadeFly"):FireAllClients(numbers, id, origin, velocity)
+	for _, player in Near.players(origin, SEEN) do
+		Net.event("GrenadeFly"):FireClient(player, numbers, id, origin, velocity)
+	end
 end
 
 local function bang(live: Live)

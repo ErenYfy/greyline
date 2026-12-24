@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the factory, the docks, the town bridge, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the factory, the docks, the town bridge, the east bridge, the sawmill, the radio hill and the south checkpoint are built, and so is what lies between them: roads, woods and fields, the border fence with its signs, and the canal weir (`Map.between`).
 
 ## How it works
 
@@ -10,7 +10,8 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 - Models and pictures are not uploaded yet. Until they are, the server leaves props out and lists them in one warning.
 
 - `Shell:close` hands a finished building to `Dress.luau`, which adds what every house needs from what it already knows: a frame with glass in each window (some broken or boarded), doors that open, rubble under knocked-through walls, plinth, bands, a pitched roof if asked for, ceilings, lamps and dirt. Options are in `Shell.Options`. In an area you only add what is special: signs (`hang`), wall paint (`paint`), floor coverings (`lay`), columns, furniture.
-- A window needs a prop called `window_<style>_<width>x<height>`; the sizes are the list `WINDOWS` in `tools/map/props_town.py`. A size that isn't there stays an empty hole.
+- A window needs a prop called `window_<style>_<width>x<height>`; the sizes are the list `WINDOWS` in `tools/map/props_town.py`. A size that isn't there stays an empty hole. Every size needs its twin ending in `_broken`, which takes its place when the glass is shot.
+- Every `light` can be shot out if a model from `Fragile.LAMPS` is within 3 studs of it. Add a new kind of lamp to that list.
 - When the models go up: `exact` and `window` props need precise collision, and the trees' own meshes don't collide at all (`server/Map` puts an invisible trunk there).
 
 ## Tagged parts other systems read
@@ -28,7 +29,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 
 ## Areas that are laid out but not built
 
-- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.roads` (road markings and the railway track over the whole map) is built too; `Map.between` also holds `Woods`, not built yet.
+- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.between` holds what lies between the areas and is built too: `Roads` (markings and railway track), `Woods` (forest, hedges, field walls) and `Border` (the fence and signs at the edge, the canal weir).
 - `Shell.luau` writes a building with several floors: outer and inner walls with doors and windows, stairs, and holes in the floor. `Shell.yard` does the open ground.
 - `Wanted.luau` lists models that a layout uses but nobody has made yet, with their size in studs. When you make one, add it to the props and take it off this list.
 - `tests/layout.spec.luau` walks every planned area on foot, floor by floor: loot, quests and patrols are reachable, locked rooms stay shut without the key, yards have cover, nothing stands in a wall.

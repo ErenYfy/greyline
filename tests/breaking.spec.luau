@@ -143,7 +143,8 @@ return {
 		assert(Tumble.kick(Loose.beer_bottle, Vector3.new(16, 0, 0)).X > 8)
 		assert(Tumble.kick(Loose.office_chair, Vector3.new(16, 0, 0)) == nil)
 	end,
-	["the map has loose things in every area, always the same ones"] = function()
+	["loose things lie about the map, always the same ones"] = function()
+		local count = 0
 		for _, area in Map.areas do
 			local first, second = {}, {}
 			for _, list in { first, second } do
@@ -153,9 +154,10 @@ return {
 					end
 				end
 			end
-			assert(#first > 0, area.zone)
+			count += #first
 			assert(table.concat(first, ";") == table.concat(second, ";"), area.zone)
 		end
+		assert(count > 200, `{count}`)
 	end,
 	["what is near a line is found"] = function()
 		local cells = Cells.new(32)

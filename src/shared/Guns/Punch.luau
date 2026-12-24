@@ -16,7 +16,7 @@ local BEHIND = { 0.12, 0.35, 0.8, Pierce.DEEP + 0.1 }
 
 -- Nil when the bullet stays in there. `speed` is the share of its muzzle speed.
 function Punch.through(hit: RaycastResult, direction: Vector3, penetration: number, speed: number): Way?
-	if hit.Instance == workspace.Terrain or Pierce.left(hit.Material.Name, 0, penetration, speed) == nil then
+	if Pierce.left(hit.Material.Name, 0, penetration, speed) == nil then
 		return nil
 	end
 	local params = RaycastParams.new()

@@ -24,13 +24,7 @@ local function start(kinds: { string }?): (any, any, any)
 end
 
 local function tagged(world: any): { any }
-	local found = {}
-	for _, thing in world.workspace:GetDescendants() do
-		if thing:HasTag("Loot") then
-			table.insert(found, thing)
-		end
-	end
-	return found
+	return world.tagged("Loot")
 end
 
 return {
@@ -58,8 +52,9 @@ return {
 	end,
 	["a dropped gun lies on the floor and can be taken back"] = function()
 		local world, inventory, player = start()
-		world.wall = function(from: any)
-			return { Position = Vector3.new(from.X, 0, from.Z) }
+		world.wall = function(from: any, move: any)
+			local down = math.abs(move.X) + math.abs(move.Z) < 0.01 and move.Y < 0
+			return if down then { Instance = {}, Position = Vector3.new(from.X, 0, from.Z) } else nil
 		end
 		local person = inventory.person(player)
 		local gun = person.parts.primary
