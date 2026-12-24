@@ -33,7 +33,7 @@ local noticeUntil = 0
 local late = false -- which of the two times of day the leader picked
 
 type Page = {
-	solve: (width: number, height: number) -> Sheet.Sheet?, -- nil closes it
+	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
 	click: (action: Sheet.Action) -> boolean?, -- false closes it
 	open: (() -> string?)?, -- why it can't open now
 	close: (() -> ())?,
@@ -133,6 +133,8 @@ function LobbyScreen.start()
 			elseif action.name == "back" or PAGES[page].click(action) == false then
 				leave()
 			end
+		elseif action.name == "go" then
+			go(action.arg)
 		elseif PAGES[action.name] or action.name == "stash" then
 			go(action.name)
 		elseif action.name == "late" then
@@ -150,7 +152,7 @@ function LobbyScreen.start()
 		if leaving then
 			leave()
 		end
-		local shown = if page then PAGES[page].solve(size.X, size.Y) else nil
+		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()
 		end

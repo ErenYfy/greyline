@@ -161,6 +161,10 @@ local function newUid(): string
 end
 local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
 Kit.give(person, stash, newUid)
+Inventory.walk(person, function(item: any)
+	item.issued = nil -- as if it was all bought
+	return false
+end)
 person.parts.primary.insured = 1
 local money = Inventory.new("marks", newUid())
 money.count = 61500
@@ -170,6 +174,7 @@ pay.count = 38000
 save(
 	"insurance",
 	InsuranceLayout.solve({
+		notes = screen.notes,
 		width = width,
 		height = height,
 		unix = 0,
@@ -211,6 +216,7 @@ for _, tab in { "ammo", "sell" } do
 	save(
 		`market-{tab}`,
 		MarketLayout.solve({
+			notes = screen.notes,
 			width = width,
 			height = height,
 			unix = 0,
@@ -250,6 +256,7 @@ for _, room in { "workbench", "generator", "water", "stash", "server" } do
 	save(
 		`hideout-{room}`,
 		HideoutLayout.solve({
+			notes = screen.notes,
 			width = width,
 			height = height,
 			now = 0,

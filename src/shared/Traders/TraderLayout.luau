@@ -1,6 +1,6 @@
 --!strict
--- The trader screen: who you talk to along the top, what they sell on the left,
--- the deal in the middle, your stash on the right.
+-- The trader screen: from left to right who you talk to, what they sell, the
+-- deal, and your stash.
 --
 -- A click on the shelf picks something to buy. Clicks on the stash put things
 -- on the table to sell.
@@ -10,17 +10,20 @@ local InventoryLayout = require("../Menu/InventoryLayout")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
 local Quests = require("../Progress/Quests")
+local Page = require("../Menu/Page")
 local Roots = require("../Inventory/Roots")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
+local Widgets = require("../Menu/Widgets")
 
 type Item = Types.Item
 
 export type View = {
 	width: number,
 	height: number,
+	notes: { [string]: string }?, -- for the tabs, see Menu/Page
 	now: number, -- Unix time
 	stash: Item,
 	records: { [string]: Deals.Record },
@@ -43,11 +46,10 @@ export type Areas = {
 local TraderLayout = {}
 
 local CELL = 52
-local SIDE = CELL * 10
-local MIDDLE = 560
-local BETWEEN = 56
-local TABS, TOP = 84, 176 -- the row of traders, and where the columns start
-local BOTTOM = 40
+local PEOPLE = 210 -- how wide the traders' cards are
+local SHELF, MIDDLE, STASH = 250, 826, 1308 -- where the other columns start
+local DEAL = 430 -- how wide the middle is
+local PAD = 18
 local ROWS = 7 -- things on the table that are listed one by one
 
 local CHIPS = 5 -- filters in one row
@@ -190,25 +192,14 @@ local function facts(def: Types.Def): { string }
 end
 
 function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
-	local sheet: Sheet.Sheet = {}
-	local scale = math.min(view.width / 1920, view.height / 1080)
-	local function px(n: number): number
-		return math.floor(n * scale + 0.5)
-	end
-	local function size(n: number): number
-		return math.max(9, math.floor(n * scale))
-	end
-	local cell = px(CELL)
-	local left = math.floor((view.width - px(SIDE * 2 + MIDDLE + BETWEEN * 2)) / 2)
-	local middle = left + px(SIDE + BETWEEN)
-	local right = middle + px(MIDDLE + BETWEEN)
-	local top, bottom = px(TOP), view.height - px(BOTTOM)
-	local within = { top = top, bottom = bottom }
+	local sheet, area = Page.start(view.width, view.height)
+	local s, px = area.s, area.px
+	local cell, side = px(CELL), px(CELL) * 10
+	local left, middle, right = area.x + px(SHELF), area.x + px(MIDDLE), area.x + px(STASH)
+	local bottom = area.bottom
 	local trader = Traders.get(view.trader) or Traders.list[1]
 	local record = view.records[trader.id]
 	local level = Traders.level(if record then record.rep else 0)
-
-	Sheet.box(sheet, 0, 0, view.width, view.height, Style.back)
 
 	-- The filters: every kind this trader has, swaps last.
 	local offers = Traders.offers(trader.id)
@@ -224,65 +215,37 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	if swaps then
 		table.insert(kinds, "swap")
 	end
-	local chipRow = px(34)
-	local shelfTop = top + math.ceil((#kinds + 1) / CHIPS) * chipRow + px(6)
-	local shelfWithin = { top = shelfTop, bottom = bottom }
-
-	local function shows(y: number, h: number): boolean
-		return y + h > top and y < bottom
-	end
+	local top = area.y + px(24) + px(7) -- under a heading
+	local shelfTop = top + math.ceil((#kinds + 1) / CHIPS) * px(36) + px(6)
 
 	type Tile = {
-		def: Types.Def,
 		x: number,
 		y: number,
 		w: number,
 		h: number,
-		turned: boolean?,
 		faded: boolean,
-		chosen: boolean,
-		note: string,
-		noteColour: Style.Colour,
-		action: Sheet.Action?,
-		within: { top: number, bottom: number },
+		top: number, -- what is above this is hidden
+		tile: Widgets.Tile,
 	}
 	local function tile(t: Tile)
-		if not shows(t.y, t.h) then
+		if t.y + t.h <= t.top or t.y >= bottom then
 			return
 		end
-		local fade = if t.faded then 0.72 else 0
-		table.insert(
-			sheet,
-			{
-				x = t.x + 1,
-				y = t.y + 1,
-				w = t.w - 2,
-				h = t.h - 2,
-				fill = Style.sorts[LootRoll.sort(t.def)],
-				fade = fade,
-				line = if t.chosen then Style.accent else Style.line,
-				picture = t.def.id,
-				turned = t.turned,
-				action = t.action,
-				within = t.within,
-			} :: Sheet.Element
-		)
-		local letters = size(if t.w < cell * 1.5 then 10 else 12)
-		local colour = if t.faded then Style.dim else Style.text
-		Sheet.text(sheet, t.x + 4, t.y + 1, t.w - 8, t.def.short, { size = letters, colour = colour })
-		if t.note ~= "" then
-			Sheet.text(
-				sheet,
-				t.x + 4,
-				t.y + t.h - letters - 8,
-				t.w - 8,
-				t.note,
-				{ size = letters, colour = t.noteColour, align = "right" }
-			)
+		t.tile.fade = if t.faded then 0.7 else nil
+		if t.faded then
+			Sheet.box(sheet, t.x + 1, t.y + 1, t.w - 1, t.h - 1, Style.back) -- hides the lines behind it
+		end
+		local first = #sheet + 1
+		Widgets.tile(sheet, t.x, t.y, t.w, t.h, s, t.tile)
+		for i = first, #sheet do
+			sheet[i].within = { top = t.top, bottom = bottom }
+			if t.faded and sheet[i].text then
+				sheet[i].colour = Style.dim
+			end
 		end
 	end
 
-	-- Left: the shelf, one part for each level.
+	-- The shelf, one part for each level.
 	local y = shelfTop - view.shelfScroll
 	local picked: Traders.Offer? = nil
 	for l = 1, #Traders.LEVELS do
@@ -298,16 +261,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		if #here == 0 then
 			continue
 		end
-		local open = l <= level
-		if shows(y, px(26)) then
-			Sheet.text(
-				sheet,
-				left,
-				y,
-				px(SIDE),
-				if open then `Level {l}` else `Level {l}, not yet`,
-				{ size = size(13), colour = Style.dim }
-			)
+		if y + px(26) > shelfTop and y < bottom then
+			Sheet.text(sheet, left, y, side, if l <= level then `Level {l}` else `Level {l}, not yet`, {
+				size = 13 * s,
+				colour = Style.dim,
+			})
 		end
 		y += px(26)
 		local packed, rows = pack(here)
@@ -316,30 +274,32 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local def = Items.get(offer.item) :: Types.Def
 			local out = Deals.left(record, offer, view.now) == 0
 			local mine = Deals.open(record, view.progress, offer)
-			local note = if open and not mine
-				then "Quest"
-				elseif out then "Sold out"
-				elseif offer.price then Sheet.number(offer.price)
-				else "Swap"
 			tile({
-				def = def,
 				x = left + place.x * cell,
 				y = y + place.y * cell,
 				w = place.w * cell,
 				h = place.h * cell,
 				faded = not mine or out,
-				chosen = offer.id == view.pick,
-				note = note,
-				noteColour = if offer.wants and mine and not out then Style.accent else Style.text,
-				action = { name = "pick", arg = offer.id },
-				within = shelfWithin,
+				top = shelfTop,
+				tile = {
+					picture = def.id,
+					sort = LootRoll.sort(def),
+					name = def.short,
+					note = if l <= level and not mine
+						then "Quest"
+						elseif out then "Sold out"
+						elseif offer.price then Sheet.number(offer.price)
+						else "Swap",
+					chosen = offer.id == view.pick,
+					action = { name = "pick", arg = offer.id },
+				},
 			})
 		end
 		y += rows * cell + px(18)
 	end
 	local shelfHeight = y + view.shelfScroll - shelfTop
 
-	-- Right: the stash as it is.
+	-- The stash as it is.
 	local onTable: { [string]: boolean } = {}
 	for _, uid in view.table do
 		onTable[uid] = true
@@ -347,207 +307,149 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local chosen: { Item } = {}
 	local shape = Roots[view.stash.id].grids[1]
 	local stashTop = top - view.stashScroll
-	for row = 0, shape.h - 1 do
-		if shows(stashTop + row * cell, cell) then
-			for col = 0, shape.w - 1 do
-				table.insert(
-					sheet,
-					{
-						x = right + col * cell,
-						y = stashTop + row * cell,
-						w = cell,
-						h = cell,
-						fill = Style.cell,
-						line = Style.line,
-					} :: Sheet.Element
-				)
-			end
-		end
+	local firstRow = math.max(0, view.stashScroll // cell)
+	local rows = math.min(shape.h - firstRow, (bottom - top) // cell + 2)
+	if rows > 0 then
+		Widgets.grid(sheet, right, stashTop + firstRow * cell, shape.w, rows, cell)
 	end
 	local grids: { { Types.Placed } } = view.stash.grids or {}
 	for _, placed in grids[1] or {} do
 		local item = placed.item
+		local def = Items.get(item.id) :: Types.Def
 		local w, h = Inventory.size(item, placed.turned)
-		local worth = Traders.worth(trader, item)
 		if onTable[item.uid] then
 			table.insert(chosen, item)
 		end
 		tile({
-			def = Items.get(item.id) :: Types.Def,
 			x = right + placed.x * cell,
 			y = stashTop + placed.y * cell,
 			w = w * cell,
 			h = h * cell,
-			turned = placed.turned,
-			faded = worth == nil and not (trader.repairs and Traders.repair(item)),
-			chosen = onTable[item.uid] == true,
-			note = InventoryLayout.note(item),
-			noteColour = Style.dim,
-			action = { name = "table", arg = item.uid },
-			within = within,
+			faded = Traders.worth(trader, item) == nil and not (trader.repairs and Traders.repair(item)),
+			top = top,
+			tile = {
+				picture = def.id,
+				sort = LootRoll.sort(def),
+				name = def.short,
+				note = InventoryLayout.note(item),
+				turned = placed.turned,
+				found = item.found,
+				chosen = onTable[item.uid],
+				action = { name = "table", arg = item.uid },
+			},
 		})
 	end
 
 	-- Hides what scrolled out of the columns.
-	Sheet.box(sheet, 0, 0, view.width, top - 2, Style.back)
+	Sheet.box(sheet, left, 0, side + 2, shelfTop - 1, Style.back)
+	Sheet.box(sheet, right, 0, side + 2, top - 1, Style.back)
 	Sheet.box(sheet, 0, bottom, view.width, view.height - bottom, Style.back)
+	Widgets.scroll(sheet, left + side + px(8), shelfTop, bottom - shelfTop, s, shelfHeight, view.shelfScroll)
+	Widgets.scroll(sheet, right + side + px(8), top, bottom - top, s, shape.h * cell, view.stashScroll)
 
-	Sheet.box(sheet, left, 0, px(SIDE) + 2, shelfTop - 2, Style.back)
-	local chipW = math.floor((px(SIDE) - (CHIPS - 1) * px(6)) / CHIPS)
-	for chip = 1, #kinds + 1 do
-		local i = chip - 1
-		local kind: string? = kinds[i] -- nil is the first one: everything
-		Sheet.button(
-			sheet,
-			left + i % CHIPS * (chipW + px(6)),
-			top + i // CHIPS * chipRow,
-			chipW,
-			chipRow - px(6),
-			if kind then KINDS[kind] or kind else "All",
-			{ name = "filter", arg = kind },
-			{
-				size = size(13),
-				fill = if view.filter == kind then { 92, 78, 46 } else Style.panel,
-				colour = if view.filter == kind then Style.text else Style.dim,
-			}
-		)
+	local _, wait = Traders.restock(trader.id, view.now)
+	Widgets.heading(sheet, left, area.y, side, s, "FOR SALE", `New delivery in {duration(wait)}`)
+	local chips = { { text = "All", action = { name = "filter", arg = nil } :: Sheet.Action } }
+	local active = 1
+	for i, kind in kinds do
+		table.insert(chips, { text = KINDS[kind] or kind, action = { name = "filter", arg = kind } })
+		if view.filter == kind then
+			active = i + 1
+		end
 	end
+	Page.chips(sheet, area, left, top, side, CHIPS, chips, active)
+	Widgets.heading(
+		sheet,
+		right,
+		area.y,
+		side,
+		s,
+		"YOUR STASH",
+		TraderLayout.amount(Deals.has(view.stash, "crowns"), "crowns")
+	)
 
-	-- Along the top: the traders and your money.
-	local tabW = px(270)
+	-- Far left: the traders.
+	local gap = px(12)
+	local cardW, cardH = px(PEOPLE), (bottom - area.y - (#Traders.list - 1) * gap) // #Traders.list
 	for i, other in Traders.list do
-		local x = left + (i - 1) * (tabW + px(10))
 		local mine = other.id == trader.id
 		local theirs = view.records[other.id]
+		local cardY = area.y + (i - 1) * (cardH + gap)
+		Widgets.slot(sheet, area.x, cardY, cardW, cardH, s, {
+			label = "",
+			action = { name = "trader", arg = other.id },
+		})
+		if mine then
+			sheet[#sheet - 3].line = Style.accent
+		end
+		local face = math.min(cardW, cardH - px(52))
 		table.insert(
 			sheet,
 			{
-				x = x,
-				y = px(36),
-				w = tabW,
-				h = px(TABS),
-				fill = if mine then Style.cell else Style.panel,
-				line = if mine then Style.accent else Style.line,
-				action = { name = "trader", arg = other.id },
-			} :: Sheet.Element
-		)
-		table.insert(
-			sheet,
-			{
-				x = x,
-				y = px(36),
-				w = px(TABS),
-				h = px(TABS),
+				x = area.x + (cardW - face) // 2,
+				y = cardY + px(6),
+				w = face,
+				h = face,
 				picture = `trader_{other.id}`,
+				fade = if mine then 0 else 0.35,
 			} :: Sheet.Element
 		)
-		Sheet.text(sheet, x + px(TABS + 8), px(54), tabW - px(TABS + 12), other.name, {
-			size = size(17),
+		Sheet.text(sheet, area.x + px(10), cardY + cardH - px(46), cardW, other.name, {
+			size = 16 * s,
 			bold = true,
 			colour = if mine then Style.text else Style.dim,
 		})
 		Sheet.text(
 			sheet,
-			x + px(TABS + 8),
-			px(80),
-			tabW - px(TABS + 12),
+			area.x + px(10),
+			cardY + cardH - px(24),
+			cardW,
 			`Level {Traders.level(if theirs then theirs.rep else 0)}`,
-			{ size = size(13), colour = Style.dim }
+			{ size = 12 * s, colour = if mine then Style.accent else Style.dim }
 		)
 	end
-	local edge = right + px(SIDE)
-	Sheet.button(
-		sheet,
-		edge - px(130),
-		px(36),
-		px(130),
-		px(36),
-		"Back",
-		{ name = "back", arg = nil },
-		{ size = size(15) }
-	)
-	for i, currency in { "marks", "crowns" } :: { "marks" | "crowns" } do
-		Sheet.text(
-			sheet,
-			edge - px(300),
-			px(62 + i * 24),
-			px(300),
-			TraderLayout.amount(Deals.has(view.stash, currency), currency),
-			{ size = size(17), align = "right", colour = if i == 1 then Style.text else Style.dim }
-		)
-	end
-	local heads = px(140)
-	Sheet.text(sheet, left, heads, px(SIDE), "For sale", { size = size(20) })
-	local _, wait = Traders.restock(trader.id, view.now)
-	Sheet.text(sheet, left, heads + px(5), px(SIDE), `New delivery in {duration(wait)}`, {
-		size = size(13),
-		align = "right",
-		colour = Style.dim,
-	})
-	Sheet.text(sheet, right, heads, px(SIDE), "Your stash", { size = size(20) })
 
 	-- Middle: the person.
-	local w = px(MIDDLE)
-	local face = px(200)
-	table.insert(
-		sheet,
-		{
-			x = middle,
-			y = heads,
-			w = face,
-			h = face,
-			fill = Style.panel,
-			line = Style.line,
-			picture = `trader_{trader.id}`,
-		} :: Sheet.Element
-	)
-	local tx, tw = middle + face + px(20), w - face - px(20)
-	Sheet.text(sheet, tx, heads, tw, trader.name, { size = size(26), bold = true })
-	Sheet.text(sheet, tx, heads + px(38), tw, trader.role, { size = size(14), colour = Style.dim })
-	Sheet.text(sheet, tx, heads + px(66), tw, trader.line, { size = size(14) })
-	local rep = if record then record.rep else 0
-	local from, to = Traders.LEVELS[level], Traders.LEVELS[level + 1]
-	Sheet.text(sheet, tx, heads + px(122), tw, `Level {level}`, { size = size(17), bold = true })
-	Sheet.text(
-		sheet,
-		tx,
-		heads + px(125),
-		tw,
-		if to then `{math.floor(rep)} of {to} trust` else "Highest level",
-		{ size = size(13), align = "right", colour = Style.dim }
-	)
-	Sheet.box(sheet, tx, heads + px(152), tw, px(6), Style.cell)
-	Sheet.box(
-		sheet,
-		tx,
-		heads + px(152),
-		math.floor(tw * (if to then math.clamp((rep - from) / (to - from), 0, 1) else 1)),
-		px(6),
-		Style.accent
-	)
-	Sheet.text(sheet, tx, heads + px(168), tw, `Pays in {MONEY[trader.currency]}`, {
-		size = size(13),
+	local w = px(DEAL)
+	y = Widgets.heading(sheet, middle, area.y, w, s, string.upper(trader.name), trader.role)
+	Sheet.text(sheet, middle, y, w, trader.line, { size = 13 * s, colour = Style.dim })
+	Sheet.text(sheet, middle, y + px(22), w, `Pays in {MONEY[trader.currency]}`, {
+		size = 13 * s,
 		colour = Style.dim,
 	})
+	local rep = if record then record.rep else 0
+	local from, to = Traders.LEVELS[level], Traders.LEVELS[level + 1]
+	Widgets.meter(
+		sheet,
+		middle,
+		y + px(50),
+		w,
+		px(48),
+		s,
+		`LEVEL {level}`,
+		if to then `{math.floor(rep)} of {to} trust` else "Highest level",
+		if to then (rep - from) / (to - from) else 1,
+		Style.accent
+	)
 
 	-- Middle: the deal.
-	local dealY = heads + face + px(28)
+	local dealY = y + px(110)
 	local dealH = bottom - dealY
-	local pad = px(20)
+	local pad = px(PAD)
 	local x, inner = middle + pad, w - pad * 2
-	Sheet.box(sheet, middle, dealY, w, dealH, Style.panel)
+	Widgets.panel(sheet, middle, dealY, w, dealH, s)
 	local buttonY = bottom - pad - px(54)
 
 	local function finish(text: string, action: Sheet.Action?, problem: string?)
 		Sheet.button(sheet, x, buttonY, inner, px(54), text, action, {
-			size = size(19),
+			size = 18 * s,
 			bold = true,
-			fill = { 92, 78, 46 },
+			fill = Style.accent,
 		})
 		local words = view.notice or problem
 		if words then
 			Sheet.text(sheet, x, buttonY - px(30), inner, words, {
-				size = size(14),
+				size = 14 * s,
 				colour = Style.bad,
 				align = "middle",
 			})
@@ -557,54 +459,33 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	if picked then
 		local offer = picked :: Traders.Offer
 		local def = Items.get(offer.item) :: Types.Def
-		local pictureH = px(190)
-		table.insert(
-			sheet,
-			{
-				x = x,
-				y = dealY + pad,
-				w = inner,
-				h = pictureH,
-				fill = Style.sorts[LootRoll.sort(def)],
-				picture = def.id,
-			} :: Sheet.Element
-		)
-		local at = dealY + pad + pictureH + px(14)
+		local pictureH = px(180)
+		Page.thing(sheet, area, x, dealY + pad, inner, pictureH, def.id)
+		local at = dealY + pad + pictureH + px(12)
 		local name = if offer.count > 1 then `{Sheet.number(offer.count)} x {def.name}` else def.name
-		Sheet.text(sheet, x, at, inner, name, { size = size(20), bold = true })
+		Sheet.text(sheet, x, at, inner, name, { size = 18 * s, bold = true })
 		at += px(32)
-		Sheet.text(sheet, x, at, inner, table.concat(facts(def), "  ·  "), {
-			size = size(14),
-			colour = Style.dim,
-		})
-		at += px(40)
+		for _, fact in facts(def) do
+			Sheet.text(sheet, x, at, inner, fact, { size = 13 * s, colour = Style.dim })
+			at += px(22)
+		end
+		at += px(14)
 		for _, want in offer.wants or {} do
 			local thing = Items.get(want.id) :: Types.Def
 			local have, need = Deals.has(view.stash, want.id), want.count * view.count
-			table.insert(
-				sheet,
-				{
-					x = x,
-					y = at,
-					w = px(52),
-					h = px(52),
-					fill = Style.sorts[LootRoll.sort(thing)],
-					line = Style.line,
-					picture = thing.id,
-				} :: Sheet.Element
-			)
-			Sheet.text(sheet, x + px(66), at + px(15), inner - px(180), thing.name, { size = size(15) })
-			Sheet.text(sheet, x, at + px(15), inner, `{have} of {need}`, {
-				size = size(15),
+			Page.thing(sheet, area, x, at, px(48), px(48), thing.id)
+			Sheet.text(sheet, x + px(60), at + px(13), inner - px(150), thing.name, { size = 14 * s })
+			Sheet.text(sheet, x, at + px(13), inner, `{have}/{need}`, {
+				size = 14 * s,
 				align = "right",
+				bold = true,
 				colour = if have >= need then Style.good else Style.bad,
 			})
-			at += px(60)
+			at += px(54)
 		end
 		local stock = Deals.left(record, offer, view.now)
 		local _, step = TraderLayout.steps(offer)
-		local stepY = buttonY - px(84)
-		local small = px(40)
+		local stepY, small, count = buttonY - px(84), px(36), px(70)
 		Sheet.button(
 			sheet,
 			x,
@@ -613,34 +494,39 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			small,
 			"-",
 			if view.count > step then { name = "count", arg = view.count - step } else nil,
-			{ size = size(20) }
+			{ size = 18 * s }
 		)
-		Sheet.text(sheet, x + small, stepY + px(9), px(90), Sheet.number(view.count), {
-			size = size(18),
+		Sheet.text(sheet, x + small, stepY + px(6), count, Sheet.number(view.count), {
+			size = 17 * s,
 			align = "middle",
+			bold = true,
 		})
 		Sheet.button(
 			sheet,
-			x + small + px(90),
+			x + small + count,
 			stepY,
 			small,
 			small,
 			"+",
 			if view.count + step <= stock then { name = "count", arg = view.count + step } else nil,
-			{ size = size(20) }
+			{ size = 18 * s }
 		)
-		Sheet.text(sheet, x + small * 2 + px(104), stepY + px(12), inner, `{Sheet.number(stock)} left`, {
-			size = size(13),
-			colour = Style.dim,
-		})
+		Sheet.text(
+			sheet,
+			x + small * 2 + count + px(12),
+			stepY + px(9),
+			px(90),
+			`{Sheet.number(stock)} left`,
+			{ size = 13 * s, colour = Style.dim }
+		)
 		if offer.price then
 			Sheet.text(
 				sheet,
 				x,
-				stepY + px(8),
+				stepY + px(4),
 				inner,
 				TraderLayout.amount(offer.price * view.count, offer.currency),
-				{ size = size(20), align = "right", bold = true }
+				{ size = 19 * s, align = "right", bold = true }
 			)
 		end
 		local quest = if offer.quest then Quests.get(offer.quest) else nil
@@ -656,12 +542,12 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		)
 	elseif #chosen > 0 then
 		local quote, problem = Deals.quote(trader, chosen)
-		Sheet.text(sheet, x, dealY + pad, inner, "On the table", { size = size(20), bold = true })
-		local at = dealY + pad + px(40)
+		Sheet.text(sheet, x, dealY + pad, inner, "On the table", { size = 18 * s, bold = true })
+		local at = dealY + pad + px(38)
 		for i, item in chosen do
 			if i > ROWS then
-				Sheet.text(sheet, x, at + px(6), inner, `and {#chosen - ROWS} more`, {
-					size = size(14),
+				Sheet.text(sheet, x, at + px(4), inner, `and {#chosen - ROWS} more`, {
+					size = 14 * s,
 					colour = Style.dim,
 				})
 				break
@@ -670,33 +556,22 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local many = Inventory.count(item)
 			local worth = Traders.worth(trader, item)
 			local currency = if item.id == "crowns" then "marks" :: "marks" else trader.currency
-			table.insert(
-				sheet,
-				{
-					x = x,
-					y = at,
-					w = px(40),
-					h = px(40),
-					fill = Style.sorts[LootRoll.sort(def)],
-					line = Style.line,
-					picture = def.id,
-				} :: Sheet.Element
-			)
+			Page.thing(sheet, area, x, at, px(42), px(42), def.id)
 			Sheet.text(
 				sheet,
 				x + px(54),
-				at + px(9),
-				inner - px(190),
+				at + px(10),
+				inner - px(140),
 				if many > 1 then `{Sheet.number(many)} x {def.name}` else def.name,
-				{ size = size(15) }
+				{ size = 14 * s }
 			)
 			Sheet.text(
 				sheet,
 				x,
-				at + px(9),
+				at + px(10),
 				inner,
 				if worth then Sheet.number(Traders.pays(currency, worth)) else "-",
-				{ size = size(15), align = "right", colour = Style.dim }
+				{ size = 14 * s, align = "right", colour = Style.count }
 			)
 			at += px(46)
 		end
@@ -711,18 +586,18 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				px(44),
 				`Repair for {TraderLayout.amount(repair, "marks")}`,
 				if enough then { name = "repair", arg = nil } else nil,
-				{ size = size(16) }
+				{ size = 15 * s }
 			)
 		end
 		if quote then
-			Sheet.text(sheet, x, buttonY - px(76), inner, "You get", { size = size(15), colour = Style.dim })
+			Sheet.text(sheet, x, buttonY - px(72), inner, "You get", { size = 14 * s, colour = Style.dim })
 			Sheet.text(
 				sheet,
 				x,
-				buttonY - px(80),
+				buttonY - px(78),
 				inner,
 				TraderLayout.amount(quote.total, quote.currency),
-				{ size = size(22), align = "right", bold = true }
+				{ size = 21 * s, align = "right", bold = true }
 			)
 		end
 		finish(
@@ -731,19 +606,29 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			if problem then TraderLayout.why(problem) else nil
 		)
 	else
-		local words = view.notice or "Pick something to buy, or click things in your stash to sell them."
-		Sheet.text(sheet, x, dealY + dealH // 2 - px(12), inner, words, {
-			size = size(15),
-			align = "middle",
-			colour = if view.notice then Style.bad else Style.dim,
-		})
+		-- Two short lines: the middle is narrow.
+		local lines = if view.notice
+			then { view.notice }
+			else { "Pick something to buy,", "or click things in your stash to sell them." }
+		for i, words in lines do
+			Sheet.text(sheet, x, dealY + dealH // 2 + px(24 * (i - 2)), inner, words, {
+				size = 14 * s,
+				align = "middle",
+				colour = if view.notice then Style.bad else Style.dim,
+			})
+		end
 	end
 
-	local height = bottom - top
+	Page.finish(sheet, view.width, view.height, {
+		page = "traders",
+		notes = view.notes,
+		marks = Deals.has(view.stash, "marks"),
+		keys = { { key = "LMB", text = "Pick" }, { key = "WHEEL", text = "Scroll" } },
+	})
 	return sheet,
 		{
-			shelf = { x = left, w = px(SIDE), most = math.max(0, shelfHeight - (bottom - shelfTop)) },
-			stash = { x = right, w = px(SIDE), most = math.max(0, shape.h * cell - height) },
+			shelf = { x = left, w = side, most = math.max(0, shelfHeight - (bottom - shelfTop)) },
+			stash = { x = right, w = side, most = math.max(0, shape.h * cell - (bottom - top)) },
 		}
 end
 

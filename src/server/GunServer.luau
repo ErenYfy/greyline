@@ -198,6 +198,9 @@ local function finishReload(player: Player, holder: Holder, now: number, early: 
 		if kind == "jam" then
 			local round = GunLoad.clear(holder.item)
 			dropped = if round and Items.get(round) then Inventory.new(round, Saves.newUid()) else nil
+			if dropped and holder.item.issued then
+				dropped.issued = true
+			end
 		else
 			dropped = GunLoad.finish(kind, holder.person, holder.item)
 		end
