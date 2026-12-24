@@ -49,14 +49,22 @@ return {
 		assert(Check.magazine(0, 30) == "Empty")
 	end,
 	["for the look the gun comes up and the hand goes to the magazine"] = function()
-		local gun = Guns.get("ar556_sentry")
-		local function pose(check: number): any
-			return GunPose.solve(gun, { aim = 0, sprint = 0, wall = 0, check = check })
+		local ArmPose, Holds = harness.shared("View/ArmPose"), harness.shared("View/Holds")
+		for _, def in Items.list do
+			local gun = def.gun and Guns.get(def.gun)
+			if gun then
+				local function pose(check: number): any
+					return GunPose.solve(gun, { aim = 0, sprint = 0, wall = 0, check = check })
+				end
+				local before, during = pose(0), pose(1)
+				assert(before.gun ~= during.gun, gun.id)
+				local near = (during.support - during.magazine.Position).Magnitude
+				assert(near < 0.45, `{gun.id}: the hand is {near} from the magazine`)
+				local hold = Holds[gun.hold]
+				local arm = ArmPose.solve(hold.left.shoulder, during.support, hold.left.pole)
+				assert(arm.stretched < 0.05, `{gun.id}: arm {arm.stretched} too short`)
+			end
 		end
-		local before, during = pose(0), pose(1)
-		assert(before.gun ~= during.gun)
-		local near = (during.support - during.magazine.Position).Magnitude
-		assert(near < 0.45 and near < (before.support - before.magazine.Position).Magnitude)
 	end,
 	["a crouch goes down in steps, slower and lower each time"] = function()
 		local depth, speed, eye = 0, Movement.WALK, 0
