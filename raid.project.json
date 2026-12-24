@@ -13,6 +13,9 @@
 				"$path": "assets"
 			}
 		},
+		"MaterialService": {
+			"$path": "surfaces"
+		},
 		"ServerScriptService": {
 			"Common": {
 				"$path": "src/server"

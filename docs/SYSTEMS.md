@@ -56,7 +56,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
-When the game is published, put the ids of both places in `shared/Raid/Places.luau`, make the lobby the start place, and give them `Hideout.rbxl` and `Raid.rbxl`. Until then, and in Studio, nobody travels: the raid place gives everyone a new life instead.
+The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid (`Raid.rbxl`). They find each other by name: the raid's name has "raid" in it, the lobby's doesn't (`shared/Raid/Places`). Until both are published, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
 ## Quests
 
@@ -123,6 +123,8 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
 
 ## Getting models ready for upload
+
+The whole way from the repository to a private place is in `docs/UPLOAD.md`.
 
 `tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. Neither uploads anything.
 

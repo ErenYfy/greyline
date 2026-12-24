@@ -186,7 +186,7 @@ def props(out):
     """The map draws its own signs and surfaces first, then its props."""
     pictures = f"{out}/pictures"
     env = {**os.environ, "MAP_PICTURES": pictures}
-    for tool, to in (("labels", pictures), ("textures", f"{out}/surfaces"), ("export", out)):
+    for tool, to in (("labels", pictures), ("labels_rail", pictures), ("textures", f"{out}/surfaces"), ("export", out)):
         os.makedirs(to, exist_ok=True)
         command = [sys.executable, os.path.join(HERE, f"../map/{tool}.py"), to]
         subprocess.run(command, env=env, check=True, capture_output=True, text=True)

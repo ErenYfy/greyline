@@ -538,10 +538,22 @@ def leaves(folder):
         spread(im.resize((1024, 1024), Image.LANCZOS)).save(folder / f"{name}.png")
 
 
+def netting(folder):
+    """The wire netting, 0.62 stud diamonds; one picture covers one stud square."""
+    n = 512
+    im = Image.new("RGBA", (n, n), (255, 255, 255, 0))
+    d = ImageDraw.Draw(im)
+    for i in range(-n, 2 * n, n // 2):
+        d.line([(i, 0), (i + n, n)], fill=(255, 255, 255, 255), width=26)
+        d.line([(i + n, 0), (i, n)], fill=(255, 255, 255, 255), width=26)
+    im.save(folder / "netting.png")
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     sheet(out)
     signs(out)
+    netting(out)
     overlays(out / "overlays")
     leaves(out / "leaves")
