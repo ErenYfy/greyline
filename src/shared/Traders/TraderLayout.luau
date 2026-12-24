@@ -24,6 +24,7 @@ export type View = {
 	stash: Item,
 	records: { [string]: Deals.Record },
 	trader: string,
+	filter: string?, -- only this kind on the shelf
 	pick: string?, -- offer id
 	count: number,
 	table: { string }, -- uids to sell
@@ -46,6 +47,26 @@ local BETWEEN = 56
 local TABS, TOP = 84, 176 -- the row of traders, and where the columns start
 local BOTTOM = 40
 local ROWS = 7 -- things on the table that are listed one by one
+
+local CHIPS = 5 -- filters in one row
+local KINDS: { [string]: string } = {
+	gun = "Guns",
+	magazine = "Magazines",
+	ammo = "Ammo",
+	armor = "Armor",
+	worn = "Clothing",
+	bag = "Rigs, bags",
+	grenade = "Grenades",
+	melee = "Melee",
+	part = "Gun parts",
+	tool = "Tools",
+	medical = "Medicine",
+	food = "Food",
+	key = "Keys",
+	money = "Money",
+	other = "Other",
+	swap = "Swaps",
+}
 
 local MONEY = { marks = "Marks", crowns = "Crowns" }
 
@@ -82,6 +103,10 @@ end
 local function duration(seconds: number): string
 	local minutes = math.ceil(seconds / 60)
 	return if minutes >= 60 then `{minutes // 60} h {minutes % 60} min` else `{minutes} min`
+end
+
+local function kindOf(offer: Traders.Offer): string
+	return if offer.wants then "swap" else Traders.kind(Items.get(offer.item) :: Types.Def)
 end
 
 type Packed = { offer: Traders.Offer, x: number, y: number, w: number, h: number }
@@ -181,6 +206,24 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 
 	Sheet.box(sheet, 0, 0, view.width, view.height, Style.back)
 
+	-- The filters: every kind this trader has, swaps last.
+	local offers = Traders.offers(trader.id)
+	local kinds: { string } = {}
+	local swaps = false
+	for _, offer in offers do
+		local kind = kindOf(offer)
+		swaps = swaps or kind == "swap"
+		if kind ~= "swap" and table.find(kinds, kind) == nil then
+			table.insert(kinds, kind)
+		end
+	end
+	if swaps then
+		table.insert(kinds, "swap")
+	end
+	local chipRow = px(34)
+	local shelfTop = top + math.ceil((#kinds + 1) / CHIPS) * chipRow + px(6)
+	local shelfWithin = { top = shelfTop, bottom = bottom }
+
 	local function shows(y: number, h: number): boolean
 		return y + h > top and y < bottom
 	end
@@ -197,6 +240,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		note: string,
 		noteColour: Style.Colour,
 		action: Sheet.Action?,
+		within: { top: number, bottom: number },
 	}
 	local function tile(t: Tile)
 		if not shows(t.y, t.h) then
@@ -217,7 +261,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				pictureFade = fade,
 				turned = t.turned,
 				action = t.action,
-				within = within,
+				within = t.within,
 			} :: Sheet.Element
 		)
 		local letters = size(if t.w < cell * 1.5 then 10 else 12)
@@ -236,13 +280,12 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	end
 
 	-- Left: the shelf, one part for each level.
-	local y = top - view.shelfScroll
-	local offers = Traders.offers(trader.id)
+	local y = shelfTop - view.shelfScroll
 	local picked: Traders.Offer? = nil
 	for l = 1, #Traders.LEVELS do
 		local here: { Traders.Offer } = {}
 		for _, offer in offers do
-			if offer.level == l then
+			if offer.level == l and (view.filter == nil or kindOf(offer) == view.filter) then
 				table.insert(here, offer)
 			end
 			if offer.id == view.pick then
@@ -281,11 +324,12 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				note = note,
 				noteColour = if offer.wants and not out then Style.accent else Style.text,
 				action = { name = "pick", arg = offer.id },
+				within = shelfWithin,
 			})
 		end
 		y += rows * cell + px(18)
 	end
-	local shelfHeight = y + view.shelfScroll - top
+	local shelfHeight = y + view.shelfScroll - shelfTop
 
 	-- Right: the stash as it is.
 	local onTable: { [string]: boolean } = {}
@@ -332,12 +376,33 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			note = InventoryLayout.note(item),
 			noteColour = Style.dim,
 			action = { name = "table", arg = item.uid },
+			within = within,
 		})
 	end
 
 	-- Hides what scrolled out of the columns.
 	Sheet.box(sheet, 0, 0, view.width, top - 2, Style.back)
 	Sheet.box(sheet, 0, bottom, view.width, view.height - bottom, Style.back)
+
+	Sheet.box(sheet, left, 0, px(SIDE) + 2, shelfTop - 2, Style.back)
+	local chipW = math.floor((px(SIDE) - (CHIPS - 1) * px(6)) / CHIPS)
+	for i = 0, #kinds do
+		local kind: string? = kinds[i]
+		Sheet.button(
+			sheet,
+			left + i % CHIPS * (chipW + px(6)),
+			top + i // CHIPS * chipRow,
+			chipW,
+			chipRow - px(6),
+			if kind then KINDS[kind] or kind else "All",
+			{ name = "filter", arg = kind },
+			{
+				size = size(13),
+				fill = if view.filter == kind then { 92, 78, 46 } else Style.panel,
+				colour = if view.filter == kind then Style.text else Style.dim,
+			}
+		)
+	end
 
 	-- Along the top: the traders and your money.
 	local tabW = px(270)
@@ -652,7 +717,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local height = bottom - top
 	return sheet,
 		{
-			shelf = { x = left, w = px(SIDE), most = math.max(0, shelfHeight - height) },
+			shelf = { x = left, w = px(SIDE), most = math.max(0, shelfHeight - (bottom - shelfTop)) },
 			stash = { x = right, w = px(SIDE), most = math.max(0, shape.h * cell - height) },
 		}
 end

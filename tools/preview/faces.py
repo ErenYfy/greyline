@@ -9,8 +9,8 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
+import bmesh  # only there once bpy is
 from mathutils import Vector
 
 art, out = sys.argv[1:3]

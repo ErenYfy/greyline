@@ -323,10 +323,12 @@ return {
 		assert(has(sheet, "sell"))
 		sheet = solve(1920, 1080, { trader = "ilse", table = { coin.uid } })
 		assert(has(sheet, "sell") == nil, "she doesn't want it")
+		local all, food = solve(1920, 1080, {}), solve(1920, 1080, { filter = "food" })
+		assert(#food < #all and has(food, "pick").action.arg == "ration_can")
 		-- Scrolled under the top bar, a tile can't be clicked there.
 		local tall = solve(1920, 1080, { trader = "ilse", shelfScroll = 40 })
 		local first = has(tall, "pick")
-		assert(first.y < 176 + 30 and Sheet.at(tall, first.x + 5, 170) == nil)
+		assert(Sheet.at(tall, first.x + 5, 170) == nil and Sheet.at(tall, first.x + 5, 180).name == "filter")
 		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
 	end,
 	["a deal in the lobby changes the save and the screen"] = function()

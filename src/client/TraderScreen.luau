@@ -27,6 +27,7 @@ local sheet: Sheet.Sheet = {}
 local records: { [string]: Deals.Record } = {}
 local clock = 0 -- the server's time minus ours
 local trader = Traders.list[1].id
+local filter: string? = nil
 local pick: string? = nil
 local count = 1
 local onTable: { string } = {}
@@ -80,8 +81,12 @@ local actions: { [string]: (arg: any) -> () } = {
 		TraderScreen.close()
 	end,
 	trader = function(id: string)
-		trader = id
+		trader, filter = id, nil
 		clear()
+		scroll.shelf = 0
+	end,
+	filter = function(kind: string?)
+		filter = kind
 		scroll.shelf = 0
 	end,
 	pick = function(id: string)
@@ -195,6 +200,7 @@ function TraderScreen.start()
 			stash = root,
 			records = records,
 			trader = trader,
+			filter = filter,
 			pick = pick,
 			count = count,
 			table = onTable,

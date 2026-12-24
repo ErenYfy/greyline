@@ -17,12 +17,12 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
 | Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
 | Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit`, `.damage` and `.blast`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy` (who has the hands: "health", "grenade" or "melee"). Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
-| Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx` | `Grenades.throw`, `.onBang`, `.smoked` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
+| Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx` | `Grenades.throw`, `.onBang`, `.smoked`, `.live` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
 | Traders | `shared/Traders`, `shared/Items/Goods`, `server/TraderServer`, `client/TraderScreen` | `TraderServer.trust` (quests), `Traders.value` (what an item is worth); money is the items `marks` and `crowns` in the stash (`Deals.has`) | `Saves.data`, `InventoryServer.touched`, `LootRoll.sort`, item prices |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; the gunsmith screen comes next | Inventory |
-| Wearing gear | `shared/Wear`, `server/Wear` | puts any item model on a soldier from points on the model | `Characters`, item models |
+| Wearing gear | `shared/Wear`, `server/Wear`, `client/Wear`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together) | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
 | Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
 
 ## From the lobby into a raid and back
@@ -51,6 +51,14 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
 
 Gear from the free start kit has `issued` set. Traders don't take it, so nobody can earn by dying.
+
+## Worn item models
+
+`shared/Wear/Fit` places all worn gear with one rule: every layer (uniform, armor, rig, pack) is pushed out by what is under it. The measurements in `shared/Wear/Shapes` come from the Blender files. After a worn item is added or changed, run `python tools/wear/shapes.py <folder with the items>` and then StyLua.
+
+A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. In Studio the client warns about a model that is missing pieces or has the wrong size.
+
+To see gear on the soldier without Studio: `tools/preview/soldier.luau`, then `tools/preview/soldier.py`.
 
 ## Rules
 

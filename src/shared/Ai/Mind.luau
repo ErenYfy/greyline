@@ -26,10 +26,15 @@ export type Body = {
 	spares: boolean, -- has another magazine
 	reloading: boolean,
 	healing: boolean,
+	blind: boolean, -- by a flash
+	grenades: { [string]: boolean }, -- which sorts it has: frag, flash, smoke
 	stuck: boolean, -- can't get where it was told to go
 }
 
 export type Pace = "walk" | "jog" | "run"
+
+-- `sort` is frag, flash or smoke. The server finds out whether it can get there.
+export type Throw = { sort: string, at: Vector3 }
 
 export type Order = {
 	state: string,
@@ -41,6 +46,7 @@ export type Order = {
 	blind: boolean, -- shoot where it thinks they are, to keep their head down
 	reload: boolean,
 	heal: boolean,
+	throw: Throw?,
 	shout: boolean, -- tells friends (and gives itself away)
 }
 
@@ -59,6 +65,8 @@ type Fight = {
 	stepTill: number,
 }
 
+type Bomb = { position: Vector3, since: number, to: Vector3? }
+
 type Search = { around: Vector3, places: { Vector3 }, waitTill: number, turn: number }
 
 export type Mind = {
@@ -70,6 +78,8 @@ export type Mind = {
 	search: Search?,
 	running: Cover.Spot?, -- breaking off to patch up
 	runTill: number,
+	bomb: Bomb?, -- a live grenade it knows of
+	flashedFor: any?, -- someone it already threw a flash at
 	hurtAt: number,
 	wary: number, -- until when it's on edge
 	shouted: number,
@@ -86,6 +96,11 @@ local ARRIVE = 3.5
 local HURT = 2.5 -- seconds a hit keeps it wanting cover
 local LOST = 3.5 -- seconds out of sight before it changes plan
 local SEARCH_PLACES = 4
+local NOTICE = 0.35 -- seconds until it understands what just landed there
+local DUD = 5 -- seconds it stays away from one that never goes off
+local BLAST = 48 -- studs from a grenade at which it runs
+local OWN_BLAST = 42 -- never throws one closer than this to itself or a friend
+local THROW_FAR = 105
 local CLOSE = 26 -- studs: too near to bother with cover
 
 function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
@@ -98,6 +113,8 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
 		search = nil,
 		running = nil,
 		runTill = 0,
+		bomb = nil,
+		flashedFor = nil,
 		hurtAt = -math.huge,
 		wary = 0,
 		shouted = -math.huge,
@@ -125,6 +142,7 @@ local function plain(state: string): Order
 		blind = false,
 		reload = false,
 		heal = false,
+		throw = nil,
 		shout = false,
 	}
 end
@@ -162,8 +180,73 @@ function Mind.nearMiss(m: Mind, w: World, who: any?, from: Vector3, at: Vector3)
 	Memory.hear(m.memory, who, about(w, from, 4 + 0.2 * flat(from, at)), 1, w.now)
 end
 
+-- A live grenade it can see, on every look. A new one takes a moment to sink in.
+function Mind.grenade(m: Mind, w: World, position: Vector3, at: Vector3)
+	if flat(position, at) > BLAST then
+		return
+	end
+	local bomb = m.bomb
+	if bomb == nil then
+		m.bomb = { position = position, since = w.now, to = nil }
+		m.wary = w.now + 60
+		return
+	end
+	if flat(bomb.position, position) > 6 then
+		bomb.to = nil -- it rolled on
+	end
+	bomb.position = position
+end
+
+-- It went off. Whatever it was running from is over.
+function Mind.bang(m: Mind)
+	m.bomb = nil
+end
+
 ---------------------------------------------------------------------------
 -- Getting away
+
+-- Behind something the blast can't get through, or simply as far as it can.
+local function dodge(w: World, b: Body, bomb: Bomb): Order
+	local order = plain("dodge")
+	order.pace = "run"
+	if bomb.to == nil then
+		local heart = bomb.position + Vector3.new(0, 1.5, 0)
+		local spot = Cover.find(w, b.position, heart, 27, false, w.random(), nil)
+		if spot then
+			bomb.to = spot.position
+		else
+			local away = (b.position - bomb.position) * Vector3.new(1, 0, 1)
+			away = if away.Magnitude > 0.5 then away.Unit else about(w, Vector3.zero, 1)
+			local side = away:Cross(Vector3.yAxis)
+			for _, way in { away, away + side * 0.8, away - side * 0.8, side, -side } do
+				bomb.to = if way.Magnitude > 0.1 then w.ground(b.position + way.Unit * 32) else nil
+				if bomb.to then
+					break
+				end
+			end
+		end
+	end
+	local to = bomb.to
+	if to and flat(b.position, to) > 1.5 and not b.stuck then
+		order.move = to
+	else
+		order.crouch = true -- as small as it gets
+	end
+	return order
+end
+
+-- Can't see a thing. Bold ones shoot at where someone just was.
+local function blinded(m: Mind, w: World, b: Body, threat: Memory.Contact?): Order
+	local order = plain("blind")
+	order.crouch = true
+	if threat then
+		order.look = threat.position + REACH
+		if m.kind.bold > 0.38 and w.now - threat.seenAt < 2 and flat(threat.position, b.position) < 80 then
+			order.target, order.blind = threat, true
+		end
+	end
+	return order
+end
 
 local function wantsOut(m: Mind, b: Body, threat: Memory.Contact?): boolean
 	if b.healing then
@@ -188,6 +271,12 @@ local function getAway(m: Mind, w: World, b: Body, threat: Memory.Contact?): Ord
 		spot = Cover.find(w, b.position, eye, 40, true, w.random(), Squad.taken(m.squad, m))
 		m.running = spot
 		m.runTill = w.now + 3
+	end
+	local distance = flat(threat.position, b.position)
+	if b.grenades.smoke and threat.visible and distance > 22 and Squad.mayThrow(m.squad, w.now) then
+		-- Puts smoke between them.
+		local toward = (threat.position - b.position) * Vector3.new(1, 0, 1)
+		order.throw = { sort = "smoke", at = b.position + toward.Unit * math.min(18, distance * 0.5) }
 	end
 	if spot and flat(b.position, spot.position) > ARRIVE and not b.stuck and not b.healing then
 		order.move, order.pace = spot.position, "run"
@@ -368,6 +457,46 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 	return order
 end
 
+-- Someone it can't see is sitting behind something: get them out with a grenade.
+local function throwing(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Throw?
+	local unseen = w.now - c.seenAt
+	if c.visible or unseen < 1.2 or w.now - c.knownAt > 9 or b.healing or b.reloading then
+		return nil
+	end
+	-- Only while it stands behind something or keeps watch anyway.
+	if not (f.role == "hold" or f.role == "push" or (f.spot ~= nil and f.phase == "hide")) then
+		return nil
+	end
+	if not Squad.mayThrow(m.squad, w.now) then
+		return nil
+	end
+	local distance = flat(c.position, b.position)
+	local friend = Squad.nearest(m.squad, m, c.position)
+	if b.grenades.frag and distance > OWN_BLAST and distance < THROW_FAR and friend > OWN_BLAST then
+		return { sort = "frag", at = c.position }
+	end
+	if b.grenades.flash and f.role == "push" and m.flashedFor ~= c.who then
+		if distance > 22 and distance < THROW_FAR then
+			return { sort = "flash", at = c.position }
+		end
+	end
+	return nil
+end
+
+-- What came of an order to throw. `bang` is where it will go off, nil when there
+-- was no way to get it there.
+function Mind.threw(m: Mind, w: World, throw: Throw, bang: Vector3?)
+	if bang == nil then
+		m.squad.nextThrow = math.max(m.squad.nextThrow, w.now + 3)
+		return
+	end
+	Squad.threw(m.squad, w.now)
+	local f = m.fight
+	if throw.sort == "flash" and f then
+		m.flashedFor = f.who
+	end
+end
+
 local function startSearch(m: Mind, w: World, around: Vector3, running: Vector3)
 	local places = {}
 	local from = around
@@ -451,6 +580,7 @@ local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		end
 	end
 	assert(order, "no decision")
+	order.throw = throwing(m, w, b, f, c)
 	if b.rounds <= 0 and b.spares then
 		order.reload = true
 	end
@@ -567,6 +697,18 @@ end
 function Mind.think(m: Mind, w: World, b: Body): Order
 	Squad.update(m.squad, m, b.position, w.now)
 	local threat = Memory.worst(m.memory, b.position)
+	local bomb = m.bomb
+	if bomb and w.now - bomb.since > DUD then
+		m.bomb, bomb = nil, nil
+	end
+	if bomb and w.now - bomb.since >= NOTICE then
+		m.fight = nil
+		Squad.stopFlanking(m.squad, m)
+		return dodge(w, b, bomb)
+	end
+	if b.blind then
+		return blinded(m, w, b, threat)
+	end
 	if wantsOut(m, b, threat) then
 		m.fight = nil
 		Squad.stopFlanking(m.squad, m)

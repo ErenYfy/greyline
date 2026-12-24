@@ -16,6 +16,9 @@ Items.get = function(id: string)
 	return realGet(id) or extra[id]
 end
 local function gear(id: string, short: string, w: number, h: number, price: number, more: any)
+	if realGet(id) then
+		return
+	end
 	more.id, more.name, more.short, more.size, more.price = id, short, short, { w = w, h = h }, price
 	more.stack, more.weight, more.slots = 1, 1.5, more.slots or {}
 	extra[id] = more
@@ -159,3 +162,4 @@ save("traders-buy", { trader = "quartermaster", pick = "ar556_sentry" })
 save("traders-swap", { trader = "ilse", pick = "swap_medkit_field" })
 save("traders-sell", { trader = "broker", table = { coin.uid, chain.uid, watch.uid } })
 save("traders-tinker", { trader = "tinker" })
+save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
