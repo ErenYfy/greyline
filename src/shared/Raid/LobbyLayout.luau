@@ -37,7 +37,10 @@ export type Screen = {
 	xp: number?, -- your experience, once it's loaded
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
+	clear: boolean?, -- the hideout stands behind the page
 }
+
+local CLEAR = 0.22 -- how much of the hideout comes through
 
 local LobbyLayout = {}
 
@@ -332,7 +335,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local width, height = screen.width, screen.height
 	local s = math.min(width / 1920, height / 1080)
-	Sheet.box(sheet, 0, 0, width, height, Style.back)
+	Sheet.box(sheet, 0, 0, width, height, Style.back, if screen.clear then CLEAR else 0)
 	LobbyBar.draw(sheet, width, s, "raid", screen.money, screen.notes)
 	local foot = Widgets.foot(sheet, width, height, s, { { key = "[Tab]", text = "Stash and gear" } })
 	if screen.xp then

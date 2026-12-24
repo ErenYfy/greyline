@@ -24,10 +24,13 @@ Page.WIDTH = 1840 -- of the area, at 1920 x 1080
 local HEAD, FOOT = 34, 26 -- free space under the bar and above the foot
 
 -- An empty page with the bar and the foot still missing: `finish` draws them
--- last, so they lie over anything that scrolls.
-function Page.start(width: number, height: number): (Sheet.Sheet, Area)
+-- last, so they lie over anything that scrolls. `clear` leaves the world behind
+-- the page to be seen.
+function Page.start(width: number, height: number, clear: boolean?): (Sheet.Sheet, Area)
 	local sheet: Sheet.Sheet = {}
-	Sheet.box(sheet, 0, 0, width, height, Style.back)
+	if not clear then
+		Sheet.box(sheet, 0, 0, width, height, Style.back)
+	end
 	local s = math.min(width / 1920, height / 1080)
 	local function px(length: number): number
 		return math.floor(length * s + 0.5)

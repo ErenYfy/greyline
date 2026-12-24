@@ -84,11 +84,19 @@ local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
 local cycledTo, caseOut = -1, false
 local gunFrame = CFrame.new()
+local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
 local kickBack = Spring.new(0, 26, 0.62)
 local kickTurn = Spring.new(Vector3.zero, 24, 0.55)
 local sway = Sway.new()
 local pendingClimb, pendingSide, settling = 0, 0, 0
+
+-- Asks the server, which has the last word everywhere but on the range.
+local function tell(name: "GunFire" | "GunReload" | "GunMode", ...: any)
+	if practice == nil then
+		Net.event(name):FireServer(...)
+	end
+end
 
 function GunController.current(): (Guns.Gun?, GunState.State?)
 	if held then
@@ -145,6 +153,9 @@ end
 
 -- The item in the hands, with its parts.
 local function heldItem(): Items.Item?
+	if practice then
+		return practice
+	end
 	local person = InventoryClient.person()
 	local place = if person and heldUid then Inventory.find(person, heldUid) else nil
 	return place and place.item
@@ -184,6 +195,18 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		checkedAt, seenAt = -10, -10
 		stowed = 1 -- it comes up from below
 	end
+end
+
+-- A gun to try on the range, or nil to put it away. `step` is then up to the
+-- caller, once a frame after it has set the camera.
+function GunController.practise(item: Items.Item?)
+	GunController.drop()
+	practice = item
+	local gun = item and Gunsmith.gun(item)
+	if item and gun then
+		GunController.equip(item.id, GunState.new(gun, 0))
+	end
+	Settings.look(1, 0)
 end
 
 -- Takes the gun down out of view while something else is in the hands. It comes
@@ -243,7 +266,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	if workspace:Raycast(eye, origin - eye, Own.ray()) then
 		origin = eye
 	end
-	Net.event("GunFire"):FireServer(origin, direction)
+	tell("GunFire", origin, direction)
 	-- The round that just left, which the server hasn't taken out yet.
 	local item = heldItem()
 	local round = if item and item.chamber then Items.get(item.chamber) else nil
@@ -318,13 +341,13 @@ local function startReload()
 	end
 	if GunState.stop(h.gun, h.state, os.clock()) then
 		resetMove()
-		Net.event("GunReload"):FireServer("stop")
+		tell("GunReload", "stop")
 		return
 	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
 		checkedAt = -10
 		resetMove()
-		Net.event("GunReload"):FireServer(h.state.wear.jammed)
+		tell("GunReload", h.state.wear.jammed)
 	end
 end
 
@@ -544,7 +567,8 @@ function GunController.aimShare(): number
 	return aim
 end
 
-function GunController.start()
+-- The keys that work a gun.
+function GunController.keys()
 	Input.onPressed("fire", function()
 		pressedAt = os.clock()
 		-- Shooting comes first: no more rounds go in.
@@ -564,9 +588,13 @@ function GunController.start()
 		if held and held.state.reload == nil then
 			GunState.nextMode(held.gun, held.state)
 			GunSounds.handling(held.gun.sounds, "selector")
-			Net.event("GunMode"):FireServer()
+			tell("GunMode")
 		end
 	end)
+end
+
+function GunController.start()
+	GunController.keys()
 	Net.event("GunState").OnClientEvent
 		:Connect(function(id: string?, state: GunState.State, reloadLeft: number?, uid: string?)
 			local same = uid == heldUid

@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local GunsmithScreen = require("./GunsmithScreen")
+local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
 local InsuranceScreen = require("./InsuranceScreen")
@@ -43,6 +44,7 @@ type Page = {
 	open: (() -> string?)?, -- why it can't open now
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
+	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
 	turn: ((by: Vector2) -> ())?, -- a swipe; such a page always fits the screen
 }
 
@@ -137,7 +139,8 @@ function LobbyScreen.start()
 		end
 	end)
 	Pointer.onBack(function()
-		if not Input.inMenu() then
+		local back = if page then PAGES[page].back else nil
+		if not Input.inMenu() and not (back and back()) then
 			leave()
 		end
 	end)
@@ -149,7 +152,8 @@ function LobbyScreen.start()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
 			local grab = if page then PAGES[page].grab else nil
-			if grab and how ~= "tap" then
+			-- A finger that turns something sends taps too.
+			if grab and (how ~= "tap" or PAGES[page :: string].turn == nil) then
 				grab()
 			end
 			return
@@ -169,7 +173,7 @@ function LobbyScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function()
 		-- The gear screen hides the mouse for the raid; here it always stays.
-		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
+		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse" and not HideoutScreen.free()
 		local fits = page ~= nil and PAGES[page].turn ~= nil
 		local whole = gui.AbsoluteSize
 		local size = if fits then whole else Vector2.new(Zoom.page(whole.X, whole.Y))
@@ -181,10 +185,14 @@ function LobbyScreen.start()
 		if page == nil and not leaving and view and IntroScreen.wanted() then
 			page = "intro"
 		end
+		if page and page ~= "hideout" then
+			HideoutPlace.hide() -- before the page sets its own camera
+		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()
 		end
+		local behind = page == nil and HideoutScreen.behind()
 		local progress, stash = ProgressClient.get(), InventoryClient.stash()
 		sheet = if shown
 			then shown
@@ -199,6 +207,7 @@ function LobbyScreen.start()
 				xp = progress and progress.xp,
 				notes = notes(),
 				late = late,
+				clear = behind,
 			})
 		if fresh then
 			-- The lobby itself opens at its start button, the others at their top.
