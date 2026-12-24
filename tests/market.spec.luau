@@ -199,6 +199,7 @@ return {
 		world.ask(player, "MarketAsk", "close", (saved.offers[1] or { id = "x" }).id)
 		world.pass(2)
 		assert(count(saved.stash, "bandage") == had and #saved.offers == 0)
+		assert(Money.has(saved.stash) == 5000, "the fee is gone")
 	end,
 	["nonsense changes nothing"] = function()
 		local world = lobby()
