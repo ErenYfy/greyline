@@ -1,0 +1,249 @@
+--!strict
+-- Runs the real server files with fake players, honest ones and cheaters.
+local harness = require("./harness")
+local Server = require("./server")
+local Inventory = harness.shared("Inventory")
+local Vector3 = harness.Vector3
+
+local HERE = Vector3.new(0, 3, 0)
+
+local function start(): (any, any, any, any)
+	local world = Server.new()
+	local guns, inventory, saves = world.load("GunServer"), world.load("InventoryServer"), world.load("Saves")
+	guns.start()
+	inventory.start()
+	saves.start()
+	world.drops = {}
+	inventory.onDrop(function(item: any, at: any)
+		local root = Inventory.new("@ground", saves.newUid())
+		assert(Inventory.add(root, item) == nil)
+		inventory.open(root, function()
+			return at.Position
+		end)
+		table.insert(world.drops, root)
+	end)
+	return world, inventory, saves, guns
+end
+
+local function spawnIn(world: any, id: number, at: any): (any, any)
+	local player = world.join(id, at)
+	local inventory, saves = world.load("InventoryServer"), world.load("Saves")
+	inventory.wear(player, saves.enter(player))
+	return player, inventory.person(player)
+end
+
+local function rounds(root: any): number
+	local n = 0
+	Inventory.walk(root, function(item: any)
+		n += #(item.rounds or {}) + (if item.chamber then 1 else 0) + (if item.id == "ammo_556_fmj"
+			then item.count
+			else 0)
+		return false
+	end)
+	return n
+end
+
+local function first(root: any, id: string): any
+	local found: any = nil
+	Inventory.walk(root, function(item: any)
+		found = found or (if item.id == id then item else nil)
+		return found ~= nil
+	end)
+	return found
+end
+
+local function shoot(world: any, player: any)
+	world.ask(player, "GunFire", player.humanoid.RootPart.Position, Vector3.new(0, 0, -1))
+	world.pass(0.1)
+end
+
+return {
+	["a new player gets a loaded gun and it uses real rounds"] = function()
+		local world = start()
+		local player, person = spawnIn(world, 1, HERE)
+		assert(player.Character.attributes.Holding == "ar556_sentry")
+		local before = rounds(person)
+		for _ = 1, 5 do
+			shoot(world, player)
+		end
+		assert(rounds(person) == before - 5, `{before} to {rounds(person)}`)
+	end,
+	["every hit knows which round it was and who fired"] = function()
+		local world, _, _, guns = start()
+		local player = spawnIn(world, 1, HERE)
+		local hit: any = nil
+		guns.onHit(function(got: any)
+			hit = got
+		end)
+		world.wall = function(from: any, move: any)
+			return if from.Z + move.Z < -100 then { Position = from } else nil
+		end
+		shoot(world, player)
+		world.pass(0.2)
+		assert(hit and hit.ammo.id == "ammo_556_fmj" and hit.shooter == player and hit.by == player.Character)
+		hit = nil
+		guns.shoot(
+			{ enemy = true },
+			harness.shared("Guns").get("ar556_sentry"),
+			"ammo_556_fmj",
+			HERE,
+			Vector3.new(0, 0, -1)
+		)
+		world.pass(0.2)
+		assert(hit and hit.by.enemy and hit.shooter == nil)
+	end,
+	["you can't touch another player's things or anything far away"] = function()
+		local world, inventory = start()
+		local thief = spawnIn(world, 1, HERE)
+		local _, owned = spawnIn(world, 2, Vector3.new(3, 3, 0))
+		local mine = inventory.person(thief)
+		local gun = owned.parts.primary
+		local pocket = { holder = mine.uid, slot = "secondary" }
+		world.ask(thief, "InventoryAsk", "move", owned.uid, gun.uid, mine.uid, pocket)
+		assert(owned.parts.primary == gun and mine.parts.secondary == nil)
+		local crate = Inventory.new("@crate", "far")
+		local rifle = Inventory.new("ar556_sentry", "far_gun")
+		Inventory.add(crate, rifle)
+		inventory.open(crate, function()
+			return Vector3.new(60, 0, 0)
+		end)
+		world.ask(thief, "InventoryAsk", "look", "far")
+		world.ask(thief, "InventoryAsk", "pick", "far", "far_gun")
+		assert(mine.parts.secondary == nil and world.last(thief, "InventoryNo")[2] == "gone")
+		world.stand(thief, Vector3.new(58, 3, 0))
+		world.ask(thief, "InventoryAsk", "pick", "far", "far_gun")
+		assert(mine.parts.secondary == rifle)
+	end,
+	["nonsense messages do nothing and break nothing"] = function()
+		local world, inventory = start()
+		local player, person = spawnIn(world, 1, HERE)
+		local before = rounds(person)
+		local junk: { any } =
+			{ 0 / 0, -1, "", "x", {}, { holder = 5 }, { holder = person.uid }, true, math.huge }
+		for _, name in
+			{ "move", "merge", "pick", "drop", "load", "unload", "look", "leave", "nothing", 5 } :: { any }
+		do
+			for _, a in junk do
+				for _, b in junk do
+					world.pass(0.1)
+					world.ask(player, "InventoryAsk", name, a, b, a, b, a)
+					world.ask(
+						player,
+						"InventoryAsk",
+						name,
+						person.uid,
+						person.parts.primary.uid,
+						person.uid,
+						a,
+						b
+					)
+				end
+			end
+		end
+		world.pass(20)
+		local now = rounds(inventory.person(player))
+		for _, root in world.drops do
+			now += rounds(root)
+		end
+		assert(now == before, `{before} to {now}`)
+	end,
+	["loading by hand takes time and stops when told"] = function()
+		local world = start()
+		local player, person = spawnIn(world, 1, HERE)
+		local mag = Inventory.new("mag_ar556_30", "mag")
+		-- No rig in the start kit yet, so put it on the ground next to them.
+		world.load("InventoryServer").open(
+			(function()
+				local crate = Inventory.new("@crate", "crate")
+				Inventory.add(crate, mag)
+				local ammo = Inventory.new("ammo_556_fmj", "ammo")
+				ammo.count = 30
+				Inventory.add(crate, ammo)
+				return crate
+			end)(),
+			function()
+				return HERE
+			end
+		)
+		assert(person)
+		world.ask(player, "InventoryAsk", "load", "crate", "mag", "ammo", 30)
+		assert(#mag.rounds == 0)
+		world.pass(3.3)
+		local loaded = #mag.rounds
+		assert(loaded == 9 or loaded == 10, `{loaded}`)
+		world.ask(player, "InventoryAsk", "stop")
+		world.pass(3)
+		assert(#mag.rounds == loaded)
+		-- Asking twice at once doesn't load twice as fast.
+		world.ask(player, "InventoryAsk", "load", "crate", "mag", "ammo", 20)
+		world.ask(player, "InventoryAsk", "load", "crate", "mag", "ammo", 20)
+		world.pass(3.3)
+		assert(#mag.rounds <= loaded + 10, `{#mag.rounds}`)
+	end,
+	["a dropped gun leaves the hands and can be picked up by someone else"] = function()
+		local world, inventory = start()
+		local a, mine = spawnIn(world, 1, HERE)
+		local b = spawnIn(world, 2, Vector3.new(4, 3, 0))
+		local gun = mine.parts.primary
+		world.ask(a, "InventoryAsk", "drop", gun.uid)
+		assert(mine.parts.primary == nil and a.Character.attributes.Holding == nil)
+		local before = rounds(gun)
+		shoot(world, a)
+		assert(rounds(gun) == before, "a gun on the ground doesn't fire")
+		world.ask(b, "InventoryAsk", "pick", world.drops[1].uid, gun.uid)
+		world.ask(a, "InventoryAsk", "pick", world.drops[1].uid, gun.uid)
+		assert(inventory.person(b).parts.secondary == gun and mine.parts.primary == nil)
+	end,
+	["dying leaves a body to loot, and a fresh kit only when there is no gun left"] = function()
+		local world, inventory, saves = start()
+		local a, mine = spawnIn(world, 1, HERE)
+		local b = spawnIn(world, 2, Vector3.new(4, 3, 0))
+		local gun = mine.parts.primary
+		local body = inventory.die(a, function()
+			return HERE
+		end)
+		assert(body == mine and inventory.person(a) == nil and saves.enter(a).parts.primary.uid ~= gun.uid)
+		world.ask(b, "InventoryAsk", "look", body.uid)
+		assert(world.last(b, "InventoryRoot")[2] == body)
+		world.ask(b, "InventoryAsk", "pick", body.uid, gun.uid)
+		assert(inventory.person(b).parts.secondary == gun)
+	end,
+	["extracting saves the raid, a crash keeps what you had before"] = function()
+		local world, inventory, saves = start()
+		local a, mine = spawnIn(world, 1, HERE)
+		local before = rounds(saves.data(a).person)
+		shoot(world, a)
+		assert(rounds(saves.data(a).person) == before, "the save doesn't change during a raid")
+		inventory.extract(a)
+		assert(saves.data(a).person == mine and rounds(mine) == before - 1)
+		world.stand(a, HERE)
+		inventory.wear(a, saves.enter(a))
+		shoot(world, a)
+		world.profileStore.IsClosing = true
+		world.quit(a)
+		assert(rounds(world.saved.player_1.person) == before - 1)
+	end,
+	["quitting in a raid leaves the body behind"] = function()
+		local world, inventory = start()
+		local a, mine = spawnIn(world, 1, HERE)
+		local b = spawnIn(world, 2, Vector3.new(4, 3, 0))
+		local gun = mine.parts.primary
+		world.quit(a)
+		assert(not Inventory.contains(world.saved.player_1.person, gun.uid))
+		world.ask(b, "InventoryAsk", "pick", mine.uid, gun.uid)
+		assert(inventory.person(b).parts.secondary == gun)
+		local again = world.join(1, HERE)
+		assert(again.kicked == nil and world.load("Saves").data(again).person.parts.primary)
+	end,
+	["busy hands can't shoot"] = function()
+		local world, _, _, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		local before = rounds(person)
+		guns.lower(player, true)
+		shoot(world, player)
+		assert(rounds(person) == before)
+		guns.lower(player, false)
+		shoot(world, player)
+		assert(rounds(person) == before - 1)
+	end,
+}

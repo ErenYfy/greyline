@@ -1,0 +1,39 @@
+--!strict
+-- Things that hold items but aren't items themselves: a person, a stash, a
+-- crate. They are saved and handled exactly like a bag, so there is one set of
+-- rules for everything that has space inside.
+local Types = require("../Items/Types")
+
+export type Space = { slots: { Types.Slot }, grids: { { w: number, h: number } } }
+
+local POCKET = { w = 1, h = 1 }
+
+local roots: { [string]: Space } = {
+	["@person"] = {
+		slots = {
+			"primary",
+			"secondary",
+			"holster",
+			"melee",
+			"helmet",
+			"headset",
+			"eyes",
+			"face",
+			"armor",
+			"rig",
+			"backpack",
+			"armband",
+			"secure",
+		},
+		grids = { POCKET, POCKET, POCKET, POCKET },
+	},
+	["@stash"] = { slots = {}, grids = { { w = 10, h = 30 } } },
+	["@stash_2"] = { slots = {}, grids = { { w = 10, h = 44 } } },
+	["@stash_3"] = { slots = {}, grids = { { w = 10, h = 56 } } },
+	["@stash_4"] = { slots = {}, grids = { { w = 10, h = 70 } } },
+	["@crate"] = { slots = {}, grids = { { w = 5, h = 5 } } },
+	-- One item lying on the ground. Big enough for anything.
+	["@ground"] = { slots = {}, grids = { { w = 8, h = 8 } } },
+}
+
+return roots

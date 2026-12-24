@@ -13,8 +13,8 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 | System | Owns | Gives to others | Needs |
 | --- | --- | --- | --- |
-| Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit(listener)`, `GunServer.give`, `GunServer.take` | Items |
-| Inventory and saves | `shared/Inventory`, `server/Inventory`, `server/Saves` | move, split, merge, drop, fill, take one item out of a bag inside a body; load and save a profile | Items |
+| Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy) | Items |
+| Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
 | Health and damage | `shared/Health`, `server/Health`, `client/Health` | `Health.damage(character, zone, hit)`, `Health.onDeath(listener)` | `GunServer.onHit`, Items (`armor`, `medical`, `food`) |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness)`, spawn points | `Health.damage`, a gun |
 | Menus | `client/Menus` | inventory screen, trader screen, gunsmith screen | Inventory |
@@ -27,4 +27,5 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - Every remote is checked with `Validate` and `RateLimiter` before it does anything.
 - No tuning per item. If an item needs a special case, a point on its model is wrong.
 - No stand-in models, and no uploads to Roblox until Eren says so.
+- Server files can be tested with fake players: see `tests/server.luau`.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.

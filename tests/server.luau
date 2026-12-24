@@ -1,0 +1,246 @@
+--!strict
+-- A pretend Roblox server for specs: enough of the engine to run the real
+-- server files with fake players, a fake clock and remotes that record what
+-- was sent. Each `new()` is a fresh server.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local harness = require("./harness")
+
+local function signal(): any
+	local listeners: { (...any) -> () } = {}
+	return {
+		Connect = function(_, callback)
+			table.insert(listeners, callback)
+		end,
+		Once = function(_, callback)
+			table.insert(listeners, callback)
+		end,
+		fire = function(...)
+			for _, callback in listeners do
+				callback(...)
+			end
+		end,
+	}
+end
+
+local Server = {}
+
+function Server.new(): any
+	local world: any = { now = 100, sent = {}, players = {}, saved = {}, tasks = {} }
+
+	-- task.wait and task.delay on a clock the spec moves.
+	local function resume(thread: thread, ...: any)
+		local ok, problem = coroutine.resume(thread, ...)
+		if not ok then
+			error(`{problem}\n{debug.traceback(thread)}`, 0)
+		end
+	end
+	local fakeTask = {
+		spawn = function(f: any, ...: any)
+			local thread = if type(f) == "thread" then f else coroutine.create(f)
+			resume(thread, ...)
+			return thread
+		end,
+		wait = function(seconds: number?)
+			table.insert(world.tasks, { at = world.now + (seconds or 0), thread = coroutine.running() })
+			return coroutine.yield()
+		end,
+		delay = function(seconds: number, f: () -> ())
+			table.insert(world.tasks, { at = world.now + seconds, thread = coroutine.create(f) })
+		end,
+	}
+
+	local heartbeat = signal()
+	function world.pass(seconds: number)
+		local stop = world.now + seconds
+		while world.now < stop - 1e-9 do
+			world.now += 1 / 60
+			heartbeat.fire(1 / 60)
+			local due = {}
+			for i = #world.tasks, 1, -1 do
+				if world.tasks[i].at <= world.now then
+					table.insert(due, 1, table.remove(world.tasks, i))
+				end
+			end
+			for _, job in due do
+				resume(job.thread)
+			end
+		end
+	end
+
+	local remotes: { [string]: any } = {}
+	local net = {
+		event = function(name: string)
+			remotes[name] = remotes[name]
+				or {
+					OnServerEvent = signal(),
+					FireClient = function(_, player, ...)
+						table.insert(world.sent, { to = player, name = name, args = { ... } })
+					end,
+				}
+			return remotes[name]
+		end,
+	}
+	function world.ask(player: any, name: string, ...: any)
+		net.event(name).OnServerEvent.fire(player, ...)
+	end
+	-- The last message of one kind a player got.
+	function world.last(player: any, name: string): any
+		for i = #world.sent, 1, -1 do
+			local message = world.sent[i]
+			if message.to == player and message.name == name then
+				return message.args
+			end
+		end
+		return nil
+	end
+
+	local playersService: any = { PlayerAdded = signal(), PlayerRemoving = signal() }
+	function playersService.GetPlayers()
+		return table.clone(world.players)
+	end
+
+	local profileStore: any = { IsClosing = false }
+	function profileStore.New(_: string, template: any)
+		return {
+			StartSessionAsync = function(_, key: string)
+				local profile: any = { Data = world.saved[key] or table.clone(template) }
+				profile.Data.lost = profile.Data.lost or {}
+				world.saved[key] = profile.Data
+				profile.OnSessionEnd = signal()
+				for _, name in { "AddUserId", "Reconcile", "Save", "EndSession" } do
+					profile[name] = function() end
+				end
+				return profile
+			end,
+		}
+	end
+	world.profileStore = profileStore
+
+	local uids = 0
+	local services: { [string]: any } = {
+		Players = playersService,
+		HttpService = {
+			GenerateGUID = function()
+				uids += 1
+				return `id{uids}`
+			end,
+		},
+		RunService = {
+			Heartbeat = heartbeat,
+			IsStudio = function()
+				return false
+			end,
+		},
+	}
+
+	-- `ReplicatedStorage.Shared.Guns` turns into the path "Shared/Guns".
+	local function path(at: string): any
+		return setmetatable({ path = at }, {
+			__index = function(_, name)
+				return path(`{at}/{name}`)
+			end,
+		})
+	end
+	services.ReplicatedStorage = path("")
+	services.ServerScriptService = path("")
+
+	local loaded: { [string]: any } = {}
+	local load: (string) -> any
+	local environment = setmetatable({
+		game = {
+			PlaceId = 1,
+			GetService = function(_, name: string)
+				return assert(services[name], `no fake {name}`)
+			end,
+		},
+		workspace = {
+			Raycast = function(_, from: any, move: any)
+				return world.wall and world.wall(from, move)
+			end,
+		},
+		task = fakeTask,
+		os = setmetatable({
+			clock = function()
+				return world.now
+			end,
+		}, { __index = os }),
+		warn = function(text: string)
+			world.warned = text
+		end,
+		CFrame = roblox.CFrame,
+		Vector3 = roblox.Vector3,
+		Enum = roblox.Enum,
+		RaycastParams = {
+			new = function()
+				return {}
+			end,
+		},
+		Random = {
+			new = function()
+				return {
+					NextNumber = function()
+						return 0.5
+					end,
+				}
+			end,
+		},
+		require = function(what: any)
+			if type(what) == "string" then
+				return load(string.match(what, "^%./(.+)$") :: string)
+			elseif what.path == "/Shared/Net" then
+				return net
+			elseif what.path == "/Vendor/ProfileStore" then
+				return profileStore
+			end
+			return harness.shared(string.match(what.path, "^/Shared/(.+)$") :: string)
+		end,
+	}, { __index = getfenv() })
+	function load(name: string): any
+		if loaded[name] == nil then
+			local file = `src/server/{name}.luau`
+			loaded[name] =
+				luau.load(fs.readFile(file), { debugName = file, environment = environment :: any })()
+		end
+		return loaded[name]
+	end
+	world.load = load
+
+	function world.join(id: number, at: any): any
+		local player: any = { UserId = id, Parent = playersService }
+		player.Kick = function(_, why)
+			player.kicked = why
+		end
+		world.stand(player, at)
+		table.insert(world.players, player)
+		playersService.PlayerAdded.fire(player)
+		return player
+	end
+	-- A fresh body for this player.
+	function world.stand(player: any, at: any)
+		local middle = { Position = at, CFrame = roblox.CFrame.new(at) }
+		local humanoid = { Health = 100, RootPart = middle }
+		player.humanoid = humanoid
+		player.Character = {
+			attributes = {},
+			FindFirstChildOfClass = function()
+				return humanoid
+			end,
+			FindFirstChild = function()
+				return middle
+			end,
+			SetAttribute = function(self: any, name, value)
+				self.attributes[name] = value
+			end,
+		}
+	end
+	function world.quit(player: any)
+		playersService.PlayerRemoving.fire(player)
+		table.remove(world.players, table.find(world.players, player))
+		player.Parent = nil
+	end
+	return world
+end
+
+return Server

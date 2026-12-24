@@ -7,10 +7,10 @@ local Common = ServerScriptService.Common
 
 local Characters = require(Common.Characters)
 local GunServer = require(Common.GunServer)
+local InventoryServer = require(Common.InventoryServer)
+local Loot = require(Common.Loot)
+local Saves = require(Common.Saves)
 local Range = require("@self/Range")
-
-local START_GUN = "ar556_sentry"
-local START_MAGS = 6
 
 -- Brass and other loose bits touch the ground but never a player.
 PhysicsService:RegisterCollisionGroup("Debris")
@@ -29,6 +29,30 @@ Characters.onSpawn(function(player, character)
 			part.CollisionGroup = "Players"
 		end
 	end
-	GunServer.give(player, START_GUN, START_MAGS)
+	-- The body can be there before the saved gear is.
+	while player.Parent and Saves.data(player) == nil do
+		task.wait(0.1)
+	end
+	local person = Saves.enter(player)
+	if person == nil or player.Character ~= character then
+		return
+	end
+	InventoryServer.wear(player, person)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if humanoid and root then
+		humanoid.Died:Once(function()
+			local at = root.Position
+			InventoryServer.die(player, function()
+				if root.Parent then
+					at = root.Position
+				end
+				return at
+			end)
+		end)
+	end
 end)
+Loot.start()
+InventoryServer.start()
+Saves.start()
 Characters.start()
