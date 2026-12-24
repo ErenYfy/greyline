@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Characters = require("./Characters")
+local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Health = require("./Health")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -23,6 +24,7 @@ local Rosters = require("./Rosters")
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Saves = require("./Saves")
 local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
+local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Travel = require("./Travel")
 local Uniforms = require("./Uniforms")
 local Wear = require("./Wear")
@@ -56,6 +58,7 @@ export type Result = {
 	enemies: number,
 	found: number, -- Marks worth of things found and brought out
 	backAt: number,
+	standing: number?, -- after a drifter run: what the drifters think of you
 }
 
 type Runner = {
@@ -64,6 +67,7 @@ type Runner = {
 	state: "waiting" | "in" | "out" | "gone",
 	squad: number,
 	home: string,
+	drifter: boolean,
 	startedAt: number,
 	outAt: number,
 	players: number,
@@ -264,6 +268,7 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Ex
 		enemies = runner.enemies,
 		found = worth,
 		backAt = time + Rules.RESULT,
+		standing = Drifters.finish(player, outcome == "extracted"),
 	}
 	Net.event("RaidResult"):FireClient(player, result)
 	for _, listener in outListeners do
@@ -287,13 +292,34 @@ local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	finish(player, runner, "extracted", exit.def, worth)
 end
 
+-- The place to start that is furthest from everybody.
+local function quietPlace(): number
+	local best, room = 1, -1
+	for i, place in places do
+		local nearest = math.huge
+		for player, runner in runners do
+			local character = if runner.state == "in" then player.Character else nil
+			local root = character and character.PrimaryPart
+			if root then
+				nearest = math.min(nearest, (root.Position - place[1].Position).Magnitude)
+			end
+		end
+		if nearest > room then
+			best, room = i, nearest
+		end
+	end
+	return best
+end
+
 function deploy(player: Player, runner: Runner)
 	runner.state = "in"
 	runner.startedAt = now()
 	runner.players, runner.enemies = 0, 0
 	runner.exit, runner.since, runner.told = nil, nil, nil
 	local place = starts[runner.squad]
-	if place == nil then
+	if runner.drifter then
+		place = quietPlace()
+	elseif place == nil then
 		-- Only where people join as they like: the next place in turn.
 		place = (runner.squad - 1) % #places + 1
 		starts[runner.squad] = place
@@ -307,13 +333,20 @@ function deploy(player: Player, runner: Runner)
 		Characters.remove(player) -- the time ran out before they were there
 		return
 	end
-	local person = character and Saves.enter(player)
+	local person: Items.Item?, uniform: string? = nil, nil
+	if character and runner.drifter then
+		person, uniform = Drifters.begin(player)
+	elseif character then
+		Drifters.stop(player)
+		person, uniform = Saves.enter(player), Uniforms.of(player)
+	end
 	if character == nil or person == nil then
 		runner.state = "waiting" -- the clock tries again
 		return
 	end
-	InventoryServer.wear(player, person)
-	Wear.follow(character, person, Uniforms.of(player))
+	local gear = person :: Items.Item
+	InventoryServer.wear(player, gear)
+	Wear.follow(character, gear, uniform)
 	tell(player, runner)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -343,6 +376,9 @@ local function begin()
 	starts = Spawns.assign(places, math.max(1, squads), roll)
 	for _, listener in startListeners do
 		task.spawn(listener)
+	end
+	if roster then
+		task.spawn(Rosters.running, roster.id, os.time() + Rules.LENGTH)
 	end
 	tellAll()
 	for player, runner in table.clone(runners) do
@@ -466,12 +502,15 @@ local function step()
 			runOut()
 		end
 	end
-	local late = phase == "over" or (Travel.possible() and time - startedAt > Rules.LATE)
+	local over = phase == "over"
+	local late = over or (Travel.possible() and time - startedAt > Rules.LATE)
+	local tooLate = over or endsAt - time < Standing.LEAST
 	local busy = false
 	for player, runner in table.clone(runners) do
-		if runner.state == "waiting" and late and Travel.possible() then
+		local missed = if runner.drifter then tooLate else late
+		if runner.state == "waiting" and missed and Travel.possible() then
 			goBack(player, runner)
-		elseif runner.state == "waiting" and not late and isReady(player) then
+		elseif runner.state == "waiting" and not missed and isReady(player) then
 			task.spawn(deploy, player, runner)
 		end
 		busy = busy or runner.state ~= "waiting"
@@ -502,34 +541,42 @@ local function onLeave(player: Player)
 end
 
 -- Which squad this player belongs to, or nil when they have no place here.
-local function admit(player: Player): (number?, string)
+local function admit(player: Player): (number?, string, boolean)
 	if not Travel.possible() then
 		localSquads += 1
-		return localSquads, ""
+		return localSquads, "", workspace:GetAttribute("TestDrifter") == true
 	end
 	local ticket = Travel.ticket(player)
 	if ticket == nil or finished[player.UserId] then
-		return nil, ""
+		return nil, "", false
 	end
 	-- The first one with a real place decides which raid this server is.
 	local raid = roster or Rosters.read(ticket)
 	raid = roster or raid -- someone else may have been faster
-	if raid == nil or raid.id ~= ticket or os.time() > raid.leavesAt + Rules.TICKET then
-		return nil, ""
+	if raid and roster and Queue.squadOf(raid, player.UserId) == nil then
+		-- Drifters are added to the list while the raid runs.
+		raid = Rosters.read(ticket)
+	end
+	if raid == nil or raid.id ~= ticket then
+		return nil, "", false
 	end
 	local squad = Queue.squadOf(raid, player.UserId)
+	local drifter = squad ~= nil and raid.squads[squad].drifter == true
+	if not drifter and os.time() > raid.leavesAt + Rules.TICKET then
+		return nil, "", false
+	end
 	if squad then
 		if roster == nil then
 			Weather.setLate(raid.late == true)
 		end
 		roster = raid
-		return squad, raid.squads[squad].home
+		return squad, raid.squads[squad].home, drifter
 	end
-	return nil, ""
+	return nil, "", false
 end
 
 local function join(player: Player)
-	local squad, home = admit(player)
+	local squad, home, drifter = admit(player)
 	if player.Parent == nil then
 		return
 	end
@@ -541,6 +588,7 @@ local function join(player: Player)
 		state = "waiting",
 		squad = squad,
 		home = home,
+		drifter = drifter,
 		startedAt = 0,
 		outAt = 0,
 		players = 0,

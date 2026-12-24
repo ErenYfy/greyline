@@ -148,6 +148,7 @@ local screen: any = {
 save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
+lobby.drifter = { standing = 1.4, readyAt = 0 }
 save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
 lobby.queue = { leavesAt = 37, players = 6, going = false, late = false }
 screen.notice = "Too late to stop"

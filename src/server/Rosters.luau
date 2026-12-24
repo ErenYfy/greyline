@@ -7,9 +7,12 @@ local MemoryStoreService = game:GetService("MemoryStoreService")
 local Queue = require(game:GetService("ReplicatedStorage").Shared.Raid.Queue)
 local Rules = require(game:GetService("ReplicatedStorage").Shared.Raid.Rules)
 
+local Standing = require(game:GetService("ReplicatedStorage").Shared.Raid.Standing)
+
 local Rosters = {}
 
 local TRIES = 6 -- how many raids may be full before giving up
+local RUNNING = 60 -- raids remembered for drifters; the record must stay small
 
 -- "open" points at the raid that is filling up now, "open_late" at the one at
 -- the other time of day; every raid has its own record.
@@ -57,6 +60,60 @@ function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
 	end)
 	if not ok then
 		warn(`[Rosters] join: {result}`)
+		return nil
+	end
+	return result
+end
+
+type Began = { id: string, endsAt: number }
+type Running = { Began }
+
+-- The raid has begun: from now on drifters can be sent into it.
+function Rosters.running(raid: string, endsAt: number)
+	local ok, problem = pcall(function()
+		store():UpdateAsync(raid, function(old: Queue.Raid?)
+			if old then
+				old.endsAt = endsAt
+			end
+			return old
+		end, Rules.LENGTH + Rules.TICKET)
+		store():UpdateAsync("running", function(old: Running?)
+			local list: Running = { { id = raid, endsAt = endsAt } }
+			for _, other in old or {} do
+				if other.endsAt - Standing.LEFT > os.time() and #list < RUNNING then
+					table.insert(list, other)
+				end
+			end
+			return list
+		end, Rules.LENGTH)
+	end)
+	if not ok then
+		warn(`[Rosters] running: {problem}`)
+	end
+end
+
+-- Sends a drifter into a raid that is already going on, the youngest first.
+-- Yields. Returns nil when there is none with room.
+function Rosters.drift(squad: Queue.Squad): Queue.Raid?
+	local ok, result = pcall(function(): Queue.Raid?
+		local list: Running = store():GetAsync("running") or {}
+		table.sort(list, function(a: Began, b: Began): boolean
+			return a.endsAt > b.endsAt
+		end)
+		for i = 1, math.min(TRIES, #list) do
+			local joined: Queue.Raid? = nil
+			store():UpdateAsync(list[i].id, function(old: Queue.Raid?)
+				joined = if old then Queue.drift(old, squad, os.time()) else nil
+				return joined
+			end, Rules.LENGTH + Rules.TICKET)
+			if joined then
+				return joined
+			end
+		end
+		return nil
+	end)
+	if not ok then
+		warn(`[Rosters] drift: {result}`)
 		return nil
 	end
 	return result

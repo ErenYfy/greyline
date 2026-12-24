@@ -232,6 +232,96 @@ return {
 		lobby.pass(3)
 		assert(not lobbyView(lobby, b3).squad[2].away and lobbyView(lobby, b3).queue == nil)
 	end,
+	["a drifter joins a raid that is running, with borrowed things, and gets a parcel"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a, d = lobby.join(1), lobby.join(4)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.pass(63)
+		assert(#lobby.trips == 1)
+		local raid = raidServer(game, lobby.now)
+		local a2 = raid.join(1, nil, lobby.trips[1].options.data)
+		raid.pass(5 * 60)
+		assert(a2.Character)
+		-- Five minutes in, somebody asks for a drifter run.
+		lobby.pass(raid.now - lobby.now)
+		assert(lobbyView(lobby, d).drifter.standing == 0)
+		lobby.ask(d, "LobbyAsk", "drift")
+		lobby.pass(3)
+		assert(#lobby.trips == 2, "sent there at once")
+		assert(lobby.trips[2].options.data.raid == lobby.trips[1].options.data.raid)
+		local own = game.saved.player_4.person.parts.primary.uid
+		lobby.quit(d)
+		local d2 = raid.join(4, nil, lobby.trips[2].options.data)
+		raid.pass(1)
+		local inventory, drifters = raid.load("InventoryServer"), raid.load("Drifters")
+		local person = inventory.person(d2)
+		assert(person and person.parts.primary.uid ~= own and drifters.is(d2) and not drifters.is(a2))
+		assert(raid.last(d2, "RaidState")[1].phase == "running" and #raid.last(d2, "RaidState")[1].squad == 1)
+		local a3, d3 = a2.humanoid.RootPart.Position, d2.humanoid.RootPart.Position
+		assert((a3 - d3).Magnitude > 900, "next to somebody")
+		assert(drifters.friend(d2.Character, "drifter") and not drifters.friend(d2.Character, "guard"))
+		assert(not drifters.friend(a2.Character, "drifter"))
+		assert(game.saved.player_4.drifter.readyAt > 1_800_000_000 + raid.now + 1100)
+		local borrowed = person.parts.primary.id
+		stand(raid, d2, EXITS.rail_tunnel)
+		raid.pass(9)
+		local out = result(raid, d2)
+		assert(out.outcome == "extracted" and out.standing == 0.2)
+		local saved = game.saved.player_4
+		assert(saved.person.parts.primary.uid == own, "their own gear changed")
+		assert(#saved.parcels == 1 and saved.parcels[1].from == "drifter")
+		local gun = false
+		for _, item in saved.parcels[1].items do
+			gun = gun or item.id == borrowed
+		end
+		assert(gun and saved.progress.xp == 0)
+		raid.quit(d2)
+		-- Not again so soon.
+		local d4 = lobby.join(4)
+		lobby.pass(1)
+		lobby.ask(d4, "LobbyAsk", "drift")
+		assert(lobby.last(d4, "LobbyNo")[1] == "The drifters aren't ready for you yet")
+	end,
+	["without a raid that runs a drifter goes along with the next one"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local d = lobby.join(4)
+		lobby.pass(0.2)
+		lobby.ask(d, "LobbyAsk", "drift")
+		assert(lobbyView(lobby, d).queue.players == 0, "nobody is told about a drifter")
+		lobby.pass(63)
+		local raid = raidServer(game, lobby.now)
+		local d2 = raid.join(4, nil, lobby.trips[1].options.data)
+		raid.pass(2)
+		assert(raid.load("Drifters").is(d2) and d2.Character)
+	end,
+	["a drifter who dies or shoots their own loses only standing"] = function()
+		local world = Server.new()
+		world.roll = 0
+		map(world)
+		world.workspace:SetAttribute("TestDrifter", true)
+		world.boot({ Range = RANGE })
+		local one, two = world.join(1), world.join(2)
+		world.pass(0.5)
+		local health, drifters = world.load("Health"), world.load("Drifters")
+		local own = world.saved.player_1.person.parts.primary.uid
+		local shot = { damage = 500, penetration = 90, armorDamage = 1, by = one.Character }
+		health.damage(two.Character, "head", shot)
+		assert(world.saved.player_1.drifter.standing == -1 and not drifters.friend(one.Character, "drifter"))
+		assert(result(world, two).standing == 0 and world.saved.player_2.drifter.standing == 0)
+		local enemy = instances.character(world.workspace)
+		enemy:SetAttribute("Enemy", "drifter")
+		health.add(enemy)
+		health.damage(enemy, "head", shot)
+		assert(world.saved.player_1.drifter.standing == -1.6)
+		world.pass(1)
+		one.humanoid.Health = 0
+		world.pass(1)
+		assert(world.saved.player_1.person.parts.primary.uid == own and #world.saved.player_1.parcels == 0)
+		assert(world.saved.player_1.progress.xp == 0)
+	end,
 	["every way out works, with what it asks for"] = function()
 		for id, item in
 			{

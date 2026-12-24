@@ -36,6 +36,9 @@ export type Pace = "walk" | "jog" | "run"
 -- `sort` is frag, flash or smoke. The server finds out whether it can get there.
 export type Throw = { sort: string, at: Vector3 }
 
+-- "contact" tells friends where someone is.
+export type Words = "contact" | "surrender" | "flee"
+
 export type Order = {
 	state: string,
 	move: Vector3?,
@@ -47,7 +50,7 @@ export type Order = {
 	reload: boolean,
 	heal: boolean,
 	throw: Throw?,
-	shout: boolean, -- tells friends (and gives itself away)
+	say: Words?, -- shouts this
 }
 
 type Fight = {
@@ -67,6 +70,9 @@ type Fight = {
 
 type Bomb = { position: Vector3, since: number, to: Vector3? }
 
+-- Lost its courage: hands up, or as far away as it can get.
+type Broken = { up: boolean, till: number, hurtAt: number, to: Vector3?, tries: number }
+
 type Search = { around: Vector3, places: { Vector3 }, waitTill: number, turn: number }
 
 export type Mind = {
@@ -78,6 +84,8 @@ export type Mind = {
 	search: Search?,
 	running: Cover.Spot?, -- breaking off to patch up
 	runTill: number,
+	broken: Broken?,
+	tested: boolean, -- its courage, once in its life
 	bomb: Bomb?, -- a live grenade it knows of
 	flashedFor: any?, -- someone it already threw a flash at
 	hurtAt: number,
@@ -101,6 +109,8 @@ local DUD = 5 -- seconds it stays away from one that never goes off
 local BLAST = 48 -- studs from a grenade at which it runs
 local OWN_BLAST = 42 -- never throws one closer than this to itself or a friend
 local THROW_FAR = 105
+local HANDS_UP = 45 -- studs: from further away it runs instead of giving up
+local SAFE = 70 -- studs from the last place it knows of someone
 local CLOSE = 26 -- studs: too near to bother with cover
 
 function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
@@ -113,6 +123,8 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
 		search = nil,
 		running = nil,
 		runTill = 0,
+		broken = nil,
+		tested = false,
 		bomb = nil,
 		flashedFor = nil,
 		hurtAt = -math.huge,
@@ -143,7 +155,7 @@ local function plain(state: string): Order
 		reload = false,
 		heal = false,
 		throw = nil,
-		shout = false,
+		say = nil,
 	}
 end
 
@@ -244,6 +256,90 @@ local function blinded(m: Mind, w: World, b: Body, threat: Memory.Contact?): Ord
 		if m.kind.bold > 0.38 and w.now - threat.seenAt < 2 and flat(threat.position, b.position) < 80 then
 			order.target, order.blind = threat, true
 		end
+	end
+	return order
+end
+
+-- Runs until nobody is near, never shooting back.
+local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.Contact?): Order?
+	local quiet = w.now - m.hurtAt > 6
+	if
+		threat == nil or (quiet and w.now - threat.seenAt > 8 and flat(threat.position, b.position) > SAFE)
+	then
+		if threat then
+			Memory.forget(m.memory, threat.who)
+		end
+		m.broken = nil
+		m.patrolTo, m.restTill = nil, w.now + 10
+		return nil
+	end
+	local order = plain("flee")
+	order.pace = "run"
+	local to = broken.to
+	if to == nil or flat(b.position, to) <= ARRIVE or b.stuck then
+		broken.to = nil
+		local away = (b.position - threat.position) * Vector3.new(1, 0, 1)
+		away = if away.Magnitude > 0.5 then away.Unit else about(w, Vector3.zero, 1)
+		local side = away:Cross(Vector3.yAxis) * (if w.random() < 0.5 then 1 else -1)
+		-- Another way each time, so it doesn't run into the same wall again.
+		local ways = { away, away + side * 0.6, away - side * 0.6, side, -side }
+		for i = 0, #ways - 1 do
+			local way = ways[(broken.tries + i) % #ways + 1]
+			if way.Magnitude > 0.1 then
+				broken.to = w.ground(b.position + way.Unit * between(w, 35, 55))
+			end
+			if broken.to then
+				broken.tries += i + (if b.stuck then 1 else 0)
+				break
+			end
+		end
+	end
+	order.move = broken.to
+	order.crouch = broken.to == nil -- cornered
+	return order
+end
+
+-- Badly hurt, some of them have had enough. Nil when this one fights on.
+local function losingIt(m: Mind, w: World, b: Body, threat: Memory.Contact?): Order?
+	local broken = m.broken
+	if broken == nil then
+		if m.tested or threat == nil or b.health >= m.kind.nerve then
+			return nil
+		end
+		m.tested = true
+		if w.random() >= m.kind.breaks then
+			return nil
+		end
+		local up = threat.visible and flat(threat.position, b.position) < HANDS_UP
+		local new: Broken =
+			{ up = up, till = w.now + between(w, 5, 9), hurtAt = m.hurtAt, to = nil, tries = 0 }
+		m.broken = new
+		m.fight, m.search, m.running = nil, nil, nil
+		Squad.stopFlanking(m.squad, m)
+		if not up then
+			local order = flee(m, w, b, new, threat)
+			if order then
+				order.say = "flee"
+			end
+			return order
+		end
+		local order = plain("yield")
+		order.look, order.crouch, order.say = threat.position + REACH, true, "surrender"
+		return order
+	end
+	if not broken.up then
+		return flee(m, w, b, broken, threat)
+	end
+	-- Runs when they shoot anyway, look away, or let it be.
+	if threat and w.now < broken.till and m.hurtAt <= broken.hurtAt and w.now - threat.seenAt < 1.5 then
+		local order = plain("yield")
+		order.look, order.crouch = threat.position + REACH, true
+		return order
+	end
+	broken.up = false
+	local order = flee(m, w, b, broken, threat)
+	if order then
+		order.say = "flee"
 	end
 	return order
 end
@@ -586,7 +682,7 @@ local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 	if c.visible and w.now - m.shouted > 6 then
 		m.shouted = w.now
-		order.shout = true
+		order.say = "contact"
 		Squad.call(m.squad, m, c, w.now)
 	end
 	return order
@@ -708,6 +804,10 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	end
 	if b.blind then
 		return blinded(m, w, b, threat)
+	end
+	local lost = losingIt(m, w, b, threat)
+	if lost then
+		return lost
 	end
 	if wantsOut(m, b, threat) then
 		m.fight = nil

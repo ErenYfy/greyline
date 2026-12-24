@@ -21,6 +21,7 @@ local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 
 export type Data = {
 	version: number,
@@ -34,6 +35,7 @@ export type Data = {
 	hideout: Hideout.State,
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	drifter: Standing.State, -- drifter runs, see server/Drifters
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -50,6 +52,7 @@ local TEMPLATE: Data = {
 	hideout = Hideout.new(),
 	known = {},
 	keys = {},
+	drifter = Standing.new(),
 	lost = {},
 }
 
@@ -65,11 +68,12 @@ end
 
 local profiles: { [Player]: any } = {}
 local raids: { [Player]: Items.Item } = {}
+local borrowed: { [Player]: boolean } = {} -- in there with things that aren't theirs
 local loaded: { (player: Player, data: Data) -> () } = {}
 local ending: { [Player]: boolean } = {} -- their last save is being made, no need for another
 local leaving: { (player: Player) -> () } = {}
 local entered: { (player: Player, person: Items.Item) -> () } = {}
-local settled: { (player: Player, data: Data) -> () } = {}
+local settled: { (player: Player, data: Data, out: { Items.Item }) -> () } = {}
 local messages: { (player: Player, data: Data, message: any) -> () } = {}
 
 function Saves.newUid(): string
@@ -154,7 +158,7 @@ local function join(player: Player)
 	end)
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
-		raids[player] = nil
+		raids[player], borrowed[player] = nil, nil
 		player:Kick("You joined from somewhere else.")
 	end)
 	if player.Parent ~= Players then
@@ -183,7 +187,7 @@ local function leave(player: Player)
 	if not ProfileStore.IsClosing then
 		abandon(player)
 	end
-	raids[player] = nil
+	raids[player], borrowed[player] = nil, nil
 	profiles[player] = nil
 	profile:EndSession()
 end
@@ -212,9 +216,9 @@ function Saves.onEntered(callback: (player: Player, person: Items.Item) -> ())
 	table.insert(entered, callback)
 end
 
--- Runs when a raid decided what someone has now, just before it's saved. Must
--- not yield.
-function Saves.onSettled(callback: (player: Player, data: Data) -> ())
+-- Runs when a raid decided what someone has now, just before it's saved, with
+-- what they brought out. Must not yield.
+function Saves.onSettled(callback: (player: Player, data: Data, out: { Items.Item }) -> ())
 	table.insert(settled, callback)
 end
 
@@ -228,9 +232,9 @@ function Saves.message(userId: number, message: any): boolean
 	return store:MessageAsync(`player_{userId}`, message)
 end
 
-local function settle(player: Player, data: Data)
+local function settle(player: Player, data: Data, out: { Items.Item })
 	for _, callback in settled do
-		callback(player, data)
+		callback(player, data, out)
 	end
 end
 
@@ -261,19 +265,44 @@ function Saves.enter(player: Player): Items.Item?
 	end
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
-	raids[player] = person
+	raids[player], borrowed[player] = person, nil
 	for _, callback in entered do
 		callback(player, person)
 	end
 	return person
 end
 
+-- Goes into a raid with things that aren't theirs. Their own gear stays home.
+-- What they bring out comes in a parcel.
+function Saves.borrow(player: Player, person: Items.Item)
+	raids[player], borrowed[player] = person, true
+end
+
+local function everything(person: Items.Item): { Items.Item }
+	local list: { Items.Item } = {}
+	for _, item in person.parts or {} do
+		table.insert(list, item)
+	end
+	for _, grid in person.grids or {} do
+		for _, placed in grid do
+			table.insert(list, placed.item)
+		end
+	end
+	return list
+end
+
 function Saves.extract(player: Player)
 	local data, person = Saves.data(player), raids[player]
 	if data and person then
-		data.person = person
-		raids[player] = nil
-		settle(player, data)
+		if borrowed[player] then
+			local out = everything(person)
+			settle(player, data, out)
+			table.insert(data.parcels, Parcels.new("drifter", out, os.time(), Saves.newUid()))
+		else
+			data.person = person
+			settle(player, data, { person })
+		end
+		raids[player], borrowed[player] = nil, nil
 		save(player)
 	end
 end
@@ -283,6 +312,10 @@ function Saves.die(player: Player): Items.Item?
 	local data, person = Saves.data(player), raids[player]
 	if data == nil or person == nil then
 		return nil
+	elseif borrowed[player] then
+		raids[player], borrowed[player] = nil, nil
+		save(player)
+		return person
 	end
 	local kept, body = Inventory.death(person, Saves.newUid)
 	data.person = kept
@@ -292,7 +325,7 @@ function Saves.die(player: Player): Items.Item?
 			table.insert(data.lost, item)
 		end
 	end
-	settle(player, data)
+	settle(player, data, { kept })
 	save(player)
 	return body
 end

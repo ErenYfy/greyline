@@ -17,7 +17,7 @@ local SPRINT = (Movement.WALK + Movement.SPRINT) / 2 -- studs per second
 local EVERY = 0.2
 
 -- What others see these hands do: "pull <item>", "throw", "toss", "swing
--- <weapon>", "heavy <weapon>" or "treat <item>", nil when done. Enemies too.
+-- <weapon>", "heavy <weapon>", "treat <item>" or "yield", nil when done. Enemies too.
 function Hands.act(character: Model, act: string?)
 	character:SetAttribute("Act", act)
 end
