@@ -285,6 +285,16 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		if screen.xp then { name = "quests", arg = nil } else nil,
 		{ size = 15, colour = if ready > 0 then Style.good else nil }
 	)
+	Sheet.button(
+		sheet,
+		rightX,
+		top + 98,
+		rightW,
+		40,
+		"Build guns",
+		if screen.loaded then { name = "guns", arg = nil } else nil,
+		{ size = 15 }
+	)
 	if screen.xp then
 		QuestLayout.level(sheet, edge + leftW - 240, top + 8, 240, screen.xp)
 	end
@@ -301,7 +311,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	)
 	local after = squad(sheet, view, edge, y + 92, leftW)
 	start(sheet, view, screen, edge, after + 20, leftW)
-	people(sheet, view, rightX, top + 114, rightW, height - 40)
+	people(sheet, view, rightX, top + 162, rightW, height - 40)
 	if screen.notice then
 		Sheet.text(
 			sheet,

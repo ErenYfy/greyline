@@ -1,5 +1,6 @@
 --!strict
 local harness = require("./harness")
+local Gunsmith = harness.shared("Gunsmith")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 
@@ -213,11 +214,64 @@ return {
 		local out = Inventory.unloadMagazine(stash, mag.uid, uid)
 		assert(out.id == "ammo_556_t" and out.count == 5 and #mag.rounds == 25)
 	end,
+	["parts swap places with the ones on the gun"] = function()
+		local stash, gun = new("@stash"), new("ar556_sentry")
+		Gunsmith.factory(gun, uid)
+		ok(Inventory.put(stash, gun, at(stash, 0, 0)))
+		local grip, guard = new("grip_vert_tread"), gun.parts.handguard
+		ok(Inventory.put(stash, grip, at(stash, 7, 3)))
+		ok(Inventory.fit(stash, grip.uid, stash, guard.uid, "bottom"))
+		assert(guard.parts.bottom == grip and Inventory.find(stash, grip.uid).holder == guard)
+		-- The old one lands where the new one lay.
+		local stub = new("grip_angle_fin")
+		ok(Inventory.put(stash, stub, at(stash, 9, 9)))
+		ok(Inventory.fit(stash, stub.uid, stash, guard.uid, "bottom"))
+		local lies = Inventory.find(stash, grip.uid)
+		assert(lies.holder == stash and stash.grids[1][lies.index].x == 9)
+		-- Refusals change nothing.
+		local before = audit({ stash })
+		refused(Inventory.fit(stash, grip.uid, stash, gun.uid, "stock"), "slot")
+		refused(Inventory.fit(stash, "nothing", stash, gun.uid, "stock"), "gone")
+		refused(Inventory.fit(stash, guard.uid, stash, guard.uid, "bottom"), "gone")
+		refused(
+			Inventory.move(stash, grip.uid, stash, { holder = guard.uid, slot = "bottom" }, nil, uid),
+			"space"
+		)
+		for id, count in audit({ stash }) do
+			assert(before[id] == count, id)
+		end
+		-- Dragging works as well, both ways.
+		ok(Inventory.move(stash, stub.uid, stash, at(stash, 0, 12), nil, uid))
+		assert(guard.parts.bottom == nil)
+		ok(Inventory.move(stash, grip.uid, stash, { holder = guard.uid, slot = "bottom" }, nil, uid))
+		assert(guard.parts.bottom == grip)
+	end,
+	["a part with no room to go back stays where it is"] = function()
+		local crate, stash, gun = new("t_rig"), new("@stash"), new("ar556_sentry")
+		Gunsmith.factory(gun, uid)
+		ok(Inventory.put(stash, gun, at(stash, 0, 0)))
+		local pad = new("grip_vert_tread")
+		ok(Inventory.put(crate, pad, at(crate, 0, 0)))
+		ok(Inventory.put(crate, new("mag_ar556_30"), at(crate, 0, 0, false, 2)))
+		refused(Inventory.fit(crate, nil, stash, gun.uid, "handguard"), "space")
+		assert(gun.parts.handguard and #crate.grids[1] == 1)
+	end,
+	["a saved gun with impossible parts loses only those"] = function()
+		local stash, gun = new("@stash"), new("ar556_sentry")
+		Gunsmith.factory(gun, uid)
+		gun.parts.optic = new("grip_vert_tread")
+		gun.parts.magnifier = new("optic_dot_tube")
+		gun.parts.magazine = new("mag_ar556_30")
+		ok(Inventory.put(stash, gun, at(stash, 0, 0)))
+		local loose = Inventory.repair(stash)
+		assert(#loose == 2 and gun.parts.optic == nil and gun.parts.magnifier == nil)
+		assert(gun.parts.magazine and gun.parts.handguard and gun.parts.stock)
+	end,
 	["weight counts everything inside"] = function()
 		local bag, mag = new("t_bag"), new("mag_ar556_30")
 		mag.rounds = { "ammo_556_fmj", "ammo_556_fmj" }
 		ok(Inventory.put(bag, mag, at(bag, 0, 0)))
-		harness.near(Inventory.weight(bag), 1 + 0.12 + 2 * 0.012, 1e-9)
+		harness.near(Inventory.weight(bag), 1 + Items.get("mag_ar556_30").weight + 2 * 0.012, 1e-9)
 	end,
 	["a damaged save is repaired and nothing is thrown away"] = function()
 		local stash = new("@stash")
