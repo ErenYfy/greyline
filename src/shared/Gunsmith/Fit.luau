@@ -155,7 +155,7 @@ end
 function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 	local data = GunData[gun.id]
 	if data == nil then
-		return nil
+		return nil, nil, nil
 	end
 	local spots = Fit.spots(gun)
 	local on: { Part } = {}
@@ -173,17 +173,17 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 		local part = spot.part
 		if part == nil then
 			if spot.item then
-				return "slot"
+				return "slot", nil, nil
 			end
 			continue
 		end
 		local problem = Fit.suits(data, spot.slot, part)
 		if problem then
-			return problem, part
+			return problem, part, nil
 		elseif spot.closed then
-			return "covered", part
+			return "covered", part, nil
 		elseif part.kind == "magazine" and part.caliber ~= caliber then
-			return "caliber", part
+			return "caliber", part, nil
 		end
 		for _, rule in part.blocks or {} do
 			for _, other in on do
@@ -204,7 +204,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 			end
 		end
 	end
-	return nil
+	return nil, nil, nil
 end
 
 -- A copy that can be changed without touching the real gun. The magazine's
@@ -289,7 +289,7 @@ end
 function Fit.swap(gun: Item, holder: string, slot: string, new: Item?): (Item?, Problem?, Part?, Part?)
 	local data = GunData[gun.id]
 	if data == nil then
-		return nil, "slot"
+		return nil, "slot", nil, nil
 	end
 	local function change(target: Item, item: Item?): Item?
 		local at = holderIn(target, holder) :: Item
@@ -306,30 +306,30 @@ function Fit.swap(gun: Item, holder: string, slot: string, new: Item?): (Item?, 
 		return old
 	end
 	if holderIn(gun, holder) == nil then
-		return nil, "slot"
+		return nil, "slot", nil, nil
 	end
 	local trial = copy(gun, new and new.uid)
 	if holderIn(trial, holder) == nil then
-		return nil, "slot" -- onto itself
+		return nil, "slot", nil, nil -- onto itself
 	end
 	local known = false
 	for _, spot in Fit.spots(trial) do
 		if spot.holder.uid == holder and spot.slot.name == slot then
 			known = true
 			if spot.closed and new then
-				return nil, "covered"
+				return nil, "covered", nil, nil
 			end
 		end
 	end
 	if not known then
-		return nil, "slot"
+		return nil, "slot", nil, nil
 	end
 	change(trial, if new then copy(new) else nil)
 	local problem, part, other = Fit.fault(trial)
 	if problem then
 		return nil, problem, part, other
 	end
-	return change(gun, new), nil
+	return change(gun, new), nil, nil, nil
 end
 
 -- Whether a part could go there, or with nil whether it could come out.
@@ -371,6 +371,17 @@ function Fit.choices(gun: Item, holder: string, slot: string): { Choice }
 		end
 	end
 	return found
+end
+
+-- The same text for two guns that look and shoot the same.
+function Fit.look(gun: Item): string
+	local words = { gun.id }
+	for _, spot in Fit.spots(gun) do
+		if spot.item then
+			table.insert(words, `{spot.path}={spot.item.id}`)
+		end
+	end
+	return table.concat(words, " ")
 end
 
 -- Takes off whatever makes a saved gun impossible, and hands it back.

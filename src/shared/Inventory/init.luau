@@ -567,7 +567,10 @@ function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot:
 			elseif def == nil or def.part == nil then
 				return "slot"
 			end
-			local problem = stuck(source, place) or Gunsmith.check(gun, holder, slot, place.item)
+			local problem: Problem? = stuck(source, place)
+			if problem == nil then
+				problem = Gunsmith.check(gun, holder, slot, place.item)
+			end
 			if problem then
 				return problem
 			end
@@ -602,7 +605,10 @@ function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot:
 	-- Tried on a copy first, so nothing is half done.
 	local trial = Inventory.copy(from)
 	local problem = go(trial, if from == to then trial else Inventory.copy(to))
-	return problem or go(from, to)
+	if problem then
+		return problem
+	end
+	return go(from, to)
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure

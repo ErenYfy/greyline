@@ -59,6 +59,11 @@ local WHY: { [string]: string } = {
 	caliber = "Wrong caliber",
 	full = "Already full",
 	gone = "It's gone",
+	class = "Too big for this gun",
+	covered = "Another part covers that place",
+	blocked = "Another part is in the way",
+	needs = "Needs another part first",
+	bench = "Only at the workbench in the hideout",
 }
 
 local function colour(c: Style.Colour): Color3

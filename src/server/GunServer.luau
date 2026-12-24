@@ -5,9 +5,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Carry = require("./Carry")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
@@ -25,7 +27,14 @@ export type Hit = {
 }
 
 -- The state counts rounds; the item says which rounds they are.
-type Holder = { gun: Guns.Gun, state: GunState.State, item: Items.Item, person: Items.Item }
+type Holder = {
+	gun: Guns.Gun,
+	whole: boolean, -- has every part it needs to fire
+	look: string,
+	state: GunState.State,
+	item: Items.Item,
+	person: Items.Item,
+}
 type Flight = {
 	by: Model,
 	shooter: Player?,
@@ -82,15 +91,30 @@ local function used(player: Player, dropped: Items.Item?)
 	end
 end
 
+-- The gun with what its parts do, and whether it can fire.
+local function build(item: Items.Item): (Guns.Gun, boolean)
+	local def = Items.get(item.id)
+	local base = assert(def and def.gun and Guns.get(def.gun), `{item.id} is no gun`)
+	local built = Gunsmith.gun(item)
+	return built or base, built ~= nil
+end
+
 -- Puts a gun in someone's hands. The item has to be somewhere on the person.
 function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
-	local def = Items.get(item.id)
-	local gun = assert(def and def.gun and Guns.get(def.gun), `{item.id} is no gun`)
+	local gun, whole = build(item)
 	local state = GunLoad.state(gun, person, item, nil)
 	state.mode = modes[item] or state.mode
 	state.nextShotAt = os.clock() + DRAW_TIME
-	holders[player] = { gun = gun, item = item, person = person, state = state }
+	holders[player] = {
+		gun = gun,
+		whole = whole,
+		look = Gunsmith.look(item),
+		item = item,
+		person = person,
+		state = state,
+	}
 	if player.Character then
+		Carry.arm(player.Character, item)
 		player.Character:SetAttribute("Holding", item.id)
 	end
 	tell(player)
@@ -100,6 +124,14 @@ end
 function GunServer.refresh(player: Player)
 	local holder = holders[player]
 	if holder then
+		local look = Gunsmith.look(holder.item)
+		if look ~= holder.look then
+			holder.look = look
+			holder.gun, holder.whole = build(holder.item)
+			if player.Character then
+				Carry.arm(player.Character, holder.item)
+			end
+		end
 		holder.state = GunLoad.state(holder.gun, holder.person, holder.item, holder.state)
 		tell(player)
 	end
@@ -186,7 +218,7 @@ local function launch(
 	})
 	for _, other in Players:GetPlayers() do
 		if shooter == nil or other ~= shooter :: Player then
-			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim)
+			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, gun.loud)
 		end
 	end
 	for _, listener in shotListeners do
@@ -210,7 +242,7 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 		return
 	end
 	local holder, from = holders[player], head(player)
-	if holder == nil or from == nil or lowered[player] then
+	if holder == nil or from == nil or lowered[player] or not holder.whole then
 		return
 	end
 	if not Validate.position(origin, from.Position, MUZZLE_REACH) or not Validate.direction(direction) then

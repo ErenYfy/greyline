@@ -32,6 +32,7 @@ return {
 	end,
 	reach = Fit.reach,
 	mend = Fit.mend,
+	look = Fit.look,
 	spots = Fit.spots,
 	choices = Fit.choices,
 	check = Fit.check,

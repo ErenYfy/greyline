@@ -2,6 +2,7 @@
 -- Runs the real server files with fake players, honest ones and cheaters.
 local harness = require("./harness")
 local Server = require("./server")
+local Gunsmith = harness.shared("Gunsmith")
 local Inventory = harness.shared("Inventory")
 local Vector3 = harness.Vector3
 
@@ -103,6 +104,7 @@ return {
 		local mag = Inventory.new("mag_ar556_30", saves.newUid())
 		mag.rounds = table.create(10, "ammo_556_fmj")
 		second.parts = { magazine = mag }
+		Gunsmith.factory(second, saves.newUid)
 		person.parts.secondary = second
 		inventory.touched(player)
 		assert(guns.held(player) == first)
@@ -324,6 +326,68 @@ return {
 		-- And straight into a raid with it.
 		local again, person = spawnIn(world, 1, HERE)
 		assert(person.parts.primary.uid == gun.uid and person ~= world.saved.player_1.person and again)
+	end,
+	["parts go on in the lobby at once, and the gun in a raid shoots with them"] = function()
+		local world, inventory, saves, guns = start()
+		local player = world.join(1, HERE)
+		player.Character = nil
+		inventory.lobby(player)
+		local data = saves.data(player)
+		local person, stash = data.person, data.stash
+		local gun = person.parts.primary
+		local function give(id: string): string
+			local item = Inventory.new(id, saves.newUid())
+			assert(Inventory.add(stash, item) == nil)
+			return item.uid
+		end
+		local can = give("supp_556")
+		local old = gun.parts.muzzle.uid
+		world.ask(player, "InventoryAsk", "fit", stash.uid, can, person.uid, gun.uid, "muzzle")
+		assert(gun.parts.muzzle.uid == can and Inventory.contains(stash, old))
+		world.ask(player, "InventoryAsk", "fit", stash.uid, nil, person.uid, gun.uid, "stock")
+		assert(gun.parts.stock == nil, "nil takes it off")
+		local wrong = give("grip_vert_tread")
+		world.ask(player, "InventoryAsk", "fit", stash.uid, wrong, person.uid, gun.uid, "stock")
+		assert(gun.parts.stock == nil and world.last(player, "InventoryNo")[2] == "slot")
+		for _, junk in { 5, {}, "x", 0 / 0 } do
+			world.ask(player, "InventoryAsk", "fit", junk, junk, junk, junk, junk)
+			world.ask(player, "InventoryAsk", "fit", stash.uid, junk, person.uid, gun.uid, "stock")
+		end
+		assert(gun.parts.stock == nil)
+		world.quit(player)
+
+		local again, inRaid = spawnIn(world, 1, HERE)
+		local rifle = inRaid.parts.primary
+		assert(rifle.parts.muzzle.id == "supp_556")
+		local loud
+		guns.onShot(function(_, fired)
+			loud = fired.loud
+		end)
+		world.pass(0.5)
+		shoot(world, again)
+		assert(loud and loud < 0.5, "enemies hear less of it")
+		-- In a raid it takes time, and some things need a bench.
+		local stock = Inventory.new("stock_ar_defender", "a_stock")
+		inRaid.parts.rig = nil
+		table.clear(inRaid.grids[1])
+		table.clear(inRaid.grids[2])
+		inRaid.parts.backpack = Inventory.new("@crate", "a_bag")
+		assert(Inventory.stow(inRaid, stock) == nil)
+		world.ask(again, "InventoryAsk", "fit", inRaid.uid, "a_stock", inRaid.uid, rifle.uid, "stock")
+		assert(rifle.parts.stock == nil)
+		world.pass(4)
+		assert(rifle.parts.stock.uid == "a_stock")
+		world.ask(again, "InventoryAsk", "fit", inRaid.uid, nil, inRaid.uid, rifle.uid, "handguard")
+		assert(world.last(again, "InventoryNo")[2] == "bench")
+		world.pass(4)
+		assert(rifle.parts.handguard)
+		-- Without a grip it won't fire.
+		world.ask(again, "InventoryAsk", "fit", inRaid.uid, nil, inRaid.uid, rifle.uid, "pistolgrip")
+		world.pass(4)
+		assert(rifle.parts.pistolgrip == nil)
+		loud = nil
+		shoot(world, again)
+		assert(loud == nil)
 	end,
 	["busy hands can't shoot"] = function()
 		local world, _, _, guns = start()

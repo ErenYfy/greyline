@@ -132,18 +132,19 @@ function Build.gun(item: Item): Guns.Gun?
 		if part == nil then
 			continue
 		end
-		local has = part.points or {}
+		local has: { [string]: Vector3? } = (part.points or {}) :: any
 		-- The top sight is the one to look through, not the small one next to it.
 		local main = string.find(spot.path, "offset", 1, true) == nil
 			and string.find(spot.path, "/dot", 1, true) == nil
-		if part.kind == "optic" and main and not sighted and has.EyeRear and has.EyeFront then
+		local rear, front = has.EyeRear or has.RearAperture, has.EyeFront or has.FrontPost
+		if part.kind == "optic" and main and not sighted and rear and front then
 			sighted = true
 			zoom *= Fit.zoom(part.id)
-			points.RearAperture, points.FrontPost = spot.frame * has.EyeRear, spot.frame * has.EyeFront
+			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
 		elseif part.kind == "magnifier" then
 			zoom *= Fit.zoom(part.id)
-		elseif part.kind == "irons" and not sighted and has.RearAperture and has.FrontPost then
-			points.RearAperture, points.FrontPost = spot.frame * has.RearAperture, spot.frame * has.FrontPost
+		elseif part.kind == "irons" and not sighted and rear and front then
+			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
 		elseif part.kind == "foregrip" then
 			local upright = string.find(part.id, "vert", 1, true) or string.find(part.id, "pod", 1, true)
 			local hand = points.Handguard

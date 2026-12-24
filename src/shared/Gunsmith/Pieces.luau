@@ -1,0 +1,61 @@
+--!strict
+-- Which models make up a gun with its parts, and where each one goes.
+local Build = require("./Build")
+local ItemTypes = require("../Items/Types")
+
+export type Piece = { part: BasePart, name: string, rest: CFrame }
+
+local Pieces = {}
+
+local function basePart(root: Instance, visit: (part: BasePart) -> ())
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") then
+			visit(part)
+		end
+	end
+	if root:IsA("BasePart") then
+		visit(root)
+	end
+end
+
+-- Every piece of the gun with the parts that are on the item, in the gun's own
+-- space. Pieces of the magazine are called "Magazine". The parts returned are
+-- the originals: clone them.
+function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?): { Piece }
+	local models = assets:FindFirstChild("GunParts")
+	local layout = if item then Build.layout(item) else nil
+	local pieces: { Piece } = {}
+	local ownMagazine = true
+	for _, fitted in if layout then layout.parts else {} do
+		local model = models and models:FindFirstChild(fitted.id)
+		if model then
+			local name = fitted.id
+			if fitted.kind == "magazine" then
+				ownMagazine = false
+				name = "Magazine"
+			elseif fitted.kind == "charging" then
+				name = "ChargingHandle"
+			end
+			basePart(model, function(part)
+				table.insert(pieces, { part = part, name = name, rest = fitted.frame * part.CFrame })
+			end)
+		elseif fitted.kind ~= "magazine" then
+			warn(`[Guns] no model for {fitted.id} in ReplicatedStorage.Assets.GunParts`)
+		end
+	end
+	local guns = assets:FindFirstChild("Guns")
+	local source = guns and guns:FindFirstChild(id)
+	if source == nil then
+		return {}
+	end
+	basePart(source, function(part)
+		local moved = if layout then layout.own[part.Name] else nil
+		if moved ~= false and (ownMagazine or part.Name ~= "Magazine") then
+			local rest = if moved then (moved :: CFrame) * part.CFrame else part.CFrame
+			table.insert(pieces, { part = part, name = part.Name, rest = rest })
+		end
+	end)
+	return pieces
+end
+
+return Pieces
