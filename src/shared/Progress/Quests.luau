@@ -45,6 +45,7 @@ for _, quest in list do
 end
 
 Quests.list = list
+Quests.CAMERA = "field_camera"
 
 function Quests.new(): Progress
 	return { xp = 0, quests = {}, skills = {} }
@@ -66,7 +67,7 @@ end
 -- Whether the map has what the quest needs.
 local function possible(quest: Quest): boolean
 	for _, task in quest.tasks do
-		if task.kind == "place" then
+		if task.kind == "place" or task.kind == "photo" then
 			local spot = Spots.get(task.spot)
 			if spot == nil or not spot.built then
 				return false
@@ -87,7 +88,7 @@ function Quests.offered(trader: Trader): { Quest }
 end
 
 function Quests.needed(task: Task): number
-	return if task.kind == "place" then 1 else task.count
+	return if task.kind == "place" or task.kind == "photo" then 1 else task.count
 end
 
 function Quests.status(progress: Progress, quest: Quest): Status
@@ -165,13 +166,13 @@ function Quests.count(progress: Progress, event: Event): { Step }
 	return steps
 end
 
--- Tasks that want something left at this spot.
+-- Tasks that want something left or photographed at this spot.
 function Quests.placing(progress: Progress, spot: string): { Step }
 	local steps: { Step } = {}
 	for _, quest in Quests.running(progress) do
 		for i, task in quest.tasks do
 			local count = progress.quests[quest.id].counts[i] or 0
-			if task.kind == "place" and task.spot == spot and count < 1 then
+			if (task.kind == "place" or task.kind == "photo") and task.spot == spot and count < 1 then
 				table.insert(steps, { quest = quest, task = i, count = count })
 			end
 		end
@@ -184,8 +185,13 @@ local function whole(item: Item): boolean
 	return item.uses == nil or item.uses == Inventory.new(item.id, "").uses
 end
 
+local function special(slot: string): boolean
+	return string.sub(slot, 1, 7) == "special"
+end
+
 -- What could be handed in for a task, things not found in a raid first. Only
--- loose things, also in a worn bag: nothing is taken off a person or a gun.
+-- loose things, also in a worn bag, and what is in the special slots: nothing
+-- else is taken off a person or a gun.
 local function fitting(root: Item, id: string, found: boolean): { Item }
 	local fits: { Item } = {}
 	local function search(holder: Item)
@@ -199,7 +205,10 @@ local function fitting(root: Item, id: string, found: boolean): { Item }
 			end
 		end
 		local worn: { [string]: Item } = holder.parts or {}
-		for _, item in worn do
+		for slot, item in worn do
+			if special(slot) and item.id == id and whole(item) and (item.found or not found) then
+				table.insert(fits, item)
+			end
 			search(item)
 		end
 	end
@@ -209,6 +218,25 @@ local function fitting(root: Item, id: string, found: boolean): { Item }
 		return if one == two then a.uid < b.uid else one < two
 	end)
 	return fits
+end
+
+-- Whether they can do this step now: carrying the thing to leave, or the
+-- camera in a special slot, where a hand finds it.
+function Quests.ready(person: Item, task: Task): boolean
+	if task.kind == "place" then
+		return Quests.has(person, task.item) > 0
+	end
+	for slot, item in person.parts or {} do
+		if special(slot) and item.id == Quests.CAMERA then
+			return true
+		end
+	end
+	return false
+end
+
+-- Seconds it takes to leave something or to take a picture.
+function Quests.takes(task: Task): number
+	return if task.kind == "photo" then Spots.PHOTO else Spots.TIME
 end
 
 function Quests.has(root: Item, id: string, found: boolean?): number
@@ -258,11 +286,18 @@ function Quests.give(progress: Progress, id: string, stash: Item): number
 	return total
 end
 
--- Leaves the item at the spot. False when the person doesn't have it.
+-- Leaves the item at the spot, or takes the picture. False when the person
+-- doesn't have what it needs.
 function Quests.place(progress: Progress, step: Step, person: Item): boolean
 	local task = step.quest.tasks[step.task]
 	local taken = progress.quests[step.quest.id]
-	if task.kind ~= "place" or taken == nil or takeAway(person, task.item, 1, false) == 0 then
+	if taken == nil then
+		return false
+	elseif task.kind == "place" then
+		if takeAway(person, task.item, 1, false) == 0 then
+			return false
+		end
+	elseif task.kind ~= "photo" or not Quests.ready(person, task) then
 		return false
 	end
 	taken.counts[step.task] = 1
@@ -357,6 +392,10 @@ function Quests.words(task: Task): string
 			then way
 			elseif task.count == 2 then `{way} twice`
 			else `{way} {task.count} times`
+	end
+	if task.kind == "photo" then
+		local spot = Spots.get(task.spot)
+		return `Take a picture {if spot then spot.name else ""}`
 	end
 	local def = Items.get(task.item)
 	local name = if def then def.name else task.item

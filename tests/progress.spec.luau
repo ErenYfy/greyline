@@ -93,6 +93,8 @@ return {
 					assert(task.who == "enemy" or task.who == "player" or Kinds.all[task.who], quest.id)
 				elseif task.kind == "extract" then
 					assert(task.exit == nil or Extracts.get(task.exit), quest.id)
+				elseif task.kind == "photo" then
+					assert(Spots.get(task.spot), quest.id)
 				else
 					assert(Items.get(task.item), `{quest.id}: no item {task.item}`)
 					assert(task.kind ~= "place" or Spots.get(task.spot), quest.id)
@@ -223,6 +225,47 @@ return {
 		assert(Quests.has(box, "marks") == reward.marks and Quests.has(box, "ammo_556_fmj") == 60)
 		assert(progress.xp == before + reward.xp and Quests.done(progress, "qm_first"))
 		assert(Quests.finish(progress, "qm_first", box, newUid) == "not done")
+	end,
+	["a picture takes the camera in a special slot, and keeps it"] = function()
+		local progress = Quests.new()
+		progress.quests.broker_pictures = { counts = { 0, 0, 0 } }
+		local steps = Quests.placing(progress, "water_tower")
+		assert(
+			#steps == 1
+				and Quests.words(steps[1].quest.tasks[1])
+					== "Take a picture at the foot of the water tower"
+		)
+		local person, camera = Inventory.new("@person", "me"), Inventory.new("field_camera", "camera")
+		assert(Inventory.add(person, camera) == nil)
+		assert(not Quests.place(progress, steps[1], person), "it's only in a pocket")
+		assert(Inventory.remove(person, "camera"))
+		person.parts = { special2 = camera }
+		assert(Quests.place(progress, steps[1], person) and person.parts.special2 == camera)
+		assert(
+			progress.quests.broker_pictures.counts[1] == 1 and #Quests.placing(progress, "water_tower") == 0
+		)
+	end,
+	["a beacon goes from a special slot to its place"] = function()
+		local progress = Quests.new()
+		progress.quests.tinker_signal = { counts = { 0, 0 } }
+		local person = Inventory.new("@person", "me")
+		person.parts = { special1 = Inventory.new("signal_beacon", "beacon") }
+		local step = Quests.placing(progress, "gas_garage")[1]
+		assert(Quests.ready(person, step.quest.tasks[1]) and Quests.place(progress, step, person))
+		assert(person.parts.special1 == nil and not Quests.ready(person, step.quest.tasks[1]))
+	end,
+	["a spot counts as built when the map has it"] = function()
+		local there: { [string]: boolean } = {}
+		for _, area in harness.shared("Map").areas do
+			for _, mark in area.build().marks do
+				if mark.tag == "QuestSpot" then
+					there[mark.attributes.Id] = true
+				end
+			end
+		end
+		for _, spot in Spots.list do
+			assert(spot.built == (there[spot.id] == true), `set built for {spot.id} in Progress/Spots`)
+		end
 	end,
 	["leaving something needs the thing and the place"] = function()
 		local progress = at(5)

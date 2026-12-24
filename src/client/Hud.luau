@@ -52,8 +52,9 @@ function Hud.start()
 			end
 			local fire = MODE_TEXT[GunState.fireMode(gun, state)]
 			if GunController.knows() then
+				local spares = if gun.inside then `{state.loose} rounds` else Check.spares(#state.spares)
 				rounds.Text = Check.magazine(state.mag, gun.magSize)
-				mode.Text = `{Check.chamber(state.chambered)}  ·  {Check.spares(#state.spares)}  ·  {fire}`
+				mode.Text = `{Check.chamber(state.chambered)}  ·  {spares}  ·  {fire}`
 			else
 				rounds.Text = ""
 				mode.Text = if os.clock() - changedAt < MODE_SHOWN then fire else ""

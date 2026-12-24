@@ -1,10 +1,12 @@
 --!strict
 -- Puts players in the world as the same plain R15 operator (never their Roblox
 -- avatar) and keeps an eye on how fast they move. RaidFlow decides who and when.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -15,6 +17,8 @@ local Characters = {}
 
 local CHECK_EVERY = 0.25
 local HIP = 3 -- studs from the ground to the middle of a standing body
+local FEET = 6 -- studs under that middle where there must be something to stand on
+local LADDER = 4 -- studs from its middle
 
 local SKIN = Color3.fromRGB(201, 160, 130)
 local SHIRT = Color3.fromRGB(86, 90, 66)
@@ -96,6 +100,38 @@ function Characters.remove(player: Player)
 	end
 end
 
+-- On the edge of a roof there is nothing right below them, so look around too.
+local AROUND = {
+	Vector3.zero,
+	Vector3.new(1.6, 0, 0),
+	Vector3.new(-1.6, 0, 0),
+	Vector3.new(0, 0, 1.6),
+	Vector3.new(0, 0, -1.6),
+}
+
+local function grounded(position: Vector3): boolean
+	if position.Y < Ground.WATER + HIP then
+		return true -- swimming in the canal
+	end
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris" -- passes through people
+	for _, side in AROUND do
+		if workspace:Raycast(position + side, Vector3.new(0, -FEET, 0), params) then
+			return true
+		end
+	end
+	for _, ladder in CollectionService:GetTagged("Ladder") do
+		local away = (ladder :: BasePart).Position - position
+		if
+			(away * Vector3.new(1, 0, 1)).Magnitude < LADDER
+			and math.abs(away.Y) < (ladder :: BasePart).Size.Y / 2 + FEET
+		then
+			return true
+		end
+	end
+	return false
+end
+
 local function check(player: Player, guard: SpeedGuard.Guard)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -106,7 +142,9 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 	local hurt = Movement.hurt(character)
 	local limit = Movement.limit(Movement.stance(character), hurt.sprint, Movement.depth(character))
 		* hurt.speed
-	local back = SpeedGuard.check(guard, root.Position, os.clock(), limit)
+	local now = os.clock()
+	local back = SpeedGuard.check(guard, root.Position, now, limit)
+		or SpeedGuard.air(guard, root.Position, now, grounded(root.Position))
 	if back then
 		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
 		root.AssemblyLinearVelocity = Vector3.zero

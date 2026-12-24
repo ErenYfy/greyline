@@ -72,6 +72,23 @@ local list: { Types.Quest } = {
 		reward = { xp = 2200, marks = 35000, trust = 90, items = { { id = "grenade_frag", count = 3 } } },
 	},
 	{
+		id = "qm_eyes",
+		trader = "quartermaster",
+		name = "Eyes on the Road",
+		text = {
+			"I can't have people everywhere. Cameras don't eat.",
+			"Two of them, where everybody comes past sooner or later.",
+		},
+		level = 7,
+		after = "qm_clean",
+		tasks = {
+			{ kind = "place", item = "trail_camera", spot = "gas_shop" },
+			{ kind = "place", item = "trail_camera", spot = "canal_bridge" },
+		},
+		reward = { xp = 2300, marks = 52000, trust = 90, items = { { id = "field_camera", count = 1 } } },
+	},
+
+	{
 		id = "qm_guards",
 		trader = "quartermaster",
 		name = "The Foreman's Men",
@@ -81,6 +98,24 @@ local list: { Types.Quest } = {
 		tasks = { { kind = "kill", who = "guard", count = 6 } },
 		reward = { xp = 3500, marks = 60000, trust = 120, items = { { id = "medkit_field", count = 1 } } },
 	},
+	{
+		id = "qm_layout",
+		trader = "quartermaster",
+		name = "Know the Room",
+		text = {
+			"Before you visit the Foreman, I want to see where he sits.",
+			"One picture. And a camera that keeps looking after you left.",
+		},
+		level = 13,
+		after = "qm_guards",
+		tasks = {
+			{ kind = "photo", spot = "factory_office" },
+			{ kind = "place", item = "trail_camera", spot = "factory_office" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 4800, marks = 110000, trust = 150 },
+	},
+
 	{
 		id = "qm_rivals",
 		trader = "quartermaster",
@@ -163,6 +198,24 @@ local list: { Types.Quest } = {
 		},
 	},
 	{
+		id = "ilse_proof",
+		trader = "ilse",
+		name = "Who Still Lives There",
+		text = {
+			"People say the apartments are empty. My bandages say otherwise.",
+			"Take a camera. Pictures of beds, not of people.",
+		},
+		level = 9,
+		after = "ilse_pain",
+		tasks = {
+			{ kind = "photo", spot = "apartments" },
+			{ kind = "photo", spot = "pharmacy" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 2900, marks = 62000, trust = 110, items = { { id = "medkit_field", count = 1 } } },
+	},
+
+	{
 		id = "ilse_theatre",
 		trader = "ilse",
 		name = "Operating Theatre",
@@ -223,6 +276,23 @@ local list: { Types.Quest } = {
 		},
 		reward = { xp = 1500, marks = 30000, trust = 80, items = { { id = "melee_ram30", count = 1 } } },
 	},
+	{
+		id = "tinker_signal",
+		trader = "tinker",
+		name = "Hot and Cold",
+		text = {
+			"I built a beacon. Now I need to know how far it reaches.",
+			"Garage and shop at the gas station. If they talk, I'm a genius.",
+		},
+		level = 5,
+		after = "tinker_coffee",
+		tasks = {
+			{ kind = "place", item = "signal_beacon", spot = "gas_garage" },
+			{ kind = "place", item = "signal_beacon", spot = "gas_shop" },
+		},
+		reward = { xp = 1800, marks = 38000, trust = 80, items = { { id = "trail_camera", count = 2 } } },
+	},
+
 	{
 		id = "tinker_doors",
 		trader = "tinker",
@@ -297,6 +367,24 @@ local list: { Types.Quest } = {
 		reward = { xp = 1900, marks = 38000, trust = 90 },
 	},
 	{
+		id = "broker_pictures",
+		trader = "broker",
+		name = "Before You Buy",
+		text = {
+			"A client wants to see the property first. All of it.",
+			"The water tower, and under the bridge. Good light, please.",
+		},
+		level = 7,
+		after = "broker_toll",
+		tasks = {
+			{ kind = "photo", spot = "water_tower" },
+			{ kind = "photo", spot = "canal_bridge" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 2200, marks = 58000, trust = 90 },
+	},
+
+	{
 		id = "broker_gate",
 		trader = "broker",
 		name = "Locked for a Reason",
@@ -344,6 +432,23 @@ local list: { Types.Quest } = {
 			{ kind = "place", item = "field_radio", spot = "canal_bridge" },
 		},
 		reward = { xp = 5000, marks = 170000, trust = 180 },
+	},
+	{
+		id = "broker_cargo",
+		trader = "broker",
+		name = "Lost in Transit",
+		text = {
+			"Three shipments, three excuses. Now I'll ask the cargo itself.",
+			"Beacons. In the yard, and at the docks.",
+		},
+		level = 14,
+		after = "broker_drop",
+		tasks = {
+			{ kind = "place", item = "signal_beacon", spot = "warehouse" },
+			{ kind = "place", item = "signal_beacon", spot = "docks" },
+			{ kind = "photo", spot = "docks" },
+		},
+		reward = { xp = 5400, marks = 180000, trust = 180 },
 	},
 }
 

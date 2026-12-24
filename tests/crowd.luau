@@ -230,14 +230,15 @@ function crowd.new(count: number, seed: number, together: any?): any
 	function server.wear(player: any, person: any)
 		self.mine[person.uid] = true
 		self.entered += amount(person)
-		crowd.note(self, "lives")
+		crowd.note(self, if world.load("Drifters").is(player) then "lives as a drifter" else "lives")
 		return wear(player, person)
 	end
 	function server.extract(player: any)
 		local person = server.person(player)
 		if person then
 			self.out += amount(person)
-			crowd.note(self, "extracted")
+			local drifter = world.load("Drifters").is(player)
+			crowd.note(self, if drifter then "extracted as a drifter" else "extracted")
 		end
 		return extract(player)
 	end
@@ -355,6 +356,7 @@ function crowd.note(self: any, what: string)
 end
 
 function crowd.join(self: any, id: number)
+	self.world.workspace:SetAttribute("TestDrifter", self.random() < 0.3)
 	local player = self.world.join(id)
 	player.thinkAt = self.world.now + self.random() * ACT
 	self.players[id] = player
@@ -708,10 +710,25 @@ function crowd.check(self: any)
 			end)
 		end
 	end
+	-- What a drifter brought out is on its way, and nowhere else.
+	for key, data in world.saved do
+		for _, parcel in data.parcels do
+			for _, sent in if parcel.from == "drifter" then parcel.items else {} do
+				Inventory.walk(sent, function(item)
+					assert(
+						not saved[item.uid] and not now[item.uid],
+						`{item.id} for {key} is somewhere else too`
+					)
+					saved[item.uid] = true
+					return false
+				end)
+			end
+		end
+	end
 	-- What the insurance sends back isn't also with whoever carried it out.
 	for key, data in world.saved do
 		for _, parcel in data.parcels do
-			for _, sent in parcel.items do
+			for _, sent in if parcel.from == "insurance" then parcel.items else {} do
 				Inventory.walk(sent, function(item)
 					assert(
 						not saved[item.uid],

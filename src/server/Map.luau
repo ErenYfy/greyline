@@ -148,6 +148,7 @@ local function climb(piece: Sketch.Piece): Instance
 	truss.Transparency = 1
 	truss.CanQuery = false
 	truss.CastShadow = false
+	truss:AddTag("Ladder")
 	return truss
 end
 

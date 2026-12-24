@@ -1,60 +1,48 @@
 --!strict
--- The list of uniforms in the lobby. Kept plain: it gets its look together with
--- the other screens.
+-- The uniform page of the lobby: every uniform as a tall tile, in groups.
+local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
-local Style = require("../Menu/Style")
 local Uniforms = require("./Uniforms")
+local Widgets = require("../Menu/Widgets")
 
 local UniformLayout = {}
 
-local ROW, GAP, HEAD = 36, 4, 64
-
-local function rgb(hex: string): Style.Colour
-	local n = tonumber(hex, 16) :: number
-	return { n // 65536, n // 256 % 256, n % 256 }
-end
+local GAP, BETWEEN = 8, 14 -- pixels between tiles, and between groups
+local HEADING = 31 -- what Widgets.heading takes at scale 1
 
 function UniformLayout.solve(picked: string, width: number, height: number): Sheet.Sheet
-	local sheet: Sheet.Sheet = {}
-	Sheet.box(sheet, 0, 0, width, height, Style.back, Style.backFade)
-	local w = math.min(420, width - 40)
-	local h = HEAD + #Uniforms.list * (ROW + GAP) + 16
-	local x, y = (width - w) // 2, math.max(0, (height - h) // 2)
-	Sheet.box(sheet, x, y, w, h, Style.panel)
-	Sheet.text(sheet, x + 20, y + 20, 200, "UNIFORM", { size = 18, bold = true })
-	Sheet.button(sheet, x + w - 96, y + 16, 80, 30, "Back", { name = "back", arg = nil }, { size = 13 })
-	for i, uniform in Uniforms.list do
-		local top = y + HEAD + (i - 1) * (ROW + GAP)
-		local mine = uniform.id == picked
-		Sheet.box(sheet, x + 16, top, w - 32, ROW, Style.cell)
-		if mine then
-			Sheet.box(sheet, x + 16, top, 3, ROW, Style.accent)
+	local sheet, frame = Page.new(width, height, "UNIFORM", {})
+	local s = math.clamp(math.min(width / 1920, height / 1080), 0.75, 1.5)
+	local groups: { { name: string, list: { Uniforms.Uniform } } } = {}
+	local most = 0
+	for _, uniform in Uniforms.list do
+		local last = groups[#groups]
+		if last == nil or last.name ~= uniform.group then
+			last = { name = uniform.group, list = {} }
+			table.insert(groups, last)
 		end
-		local jacket, trousers = Uniforms.colours(uniform.id)
-		Sheet.box(sheet, x + 28, top + 7, 14, ROW - 14, rgb(jacket))
-		Sheet.box(sheet, x + 42, top + 7, 14, ROW - 14, rgb(trousers))
-		Sheet.text(sheet, x + 70, top + 8, w - 190, uniform.name, { size = 15 })
-		if mine then
-			Sheet.text(
-				sheet,
-				x + w - 116,
-				top + 9,
-				88,
-				"Wearing",
-				{ size = 13, colour = Style.accent, align = "right" }
-			)
-		else
-			Sheet.button(
-				sheet,
-				x + w - 92,
-				top + 4,
-				72,
-				ROW - 8,
-				"Wear",
-				{ name = "pick", arg = uniform.id },
-				{ size = 13 }
-			)
+		table.insert(last.list, uniform)
+		most = math.max(most, #last.list)
+	end
+	-- As big as fits, and never wider than a person is.
+	local room = (frame.bottom - frame.y) / #groups - HEADING * s - BETWEEN
+	local w = math.floor((frame.w - GAP * (most - 1)) / most)
+	local h = math.floor(math.min(room, w * 1.5))
+	local y = frame.y
+	for _, group in groups do
+		y = Widgets.heading(sheet, frame.x, y, frame.w, s, string.upper(group.name))
+		for i, uniform in group.list do
+			local mine = uniform.id == picked
+			Widgets.tile(sheet, frame.x + (i - 1) * (w + GAP), y, w, h, s, {
+				picture = uniform.id,
+				sort = "worn",
+				name = uniform.name,
+				note = if mine then "Wearing" else nil,
+				chosen = mine,
+				action = if mine then nil else { name = "pick", arg = uniform.id },
+			})
 		end
+		y += h + BETWEEN
 	end
 	return sheet
 end

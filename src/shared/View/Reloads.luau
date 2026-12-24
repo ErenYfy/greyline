@@ -10,11 +10,15 @@ export type Timeline = {
 	poseOut: { number }, -- from, to: gun back on target
 	hand: { Key }, -- where the support hand is; it glides in between
 	drop: number?, -- the old magazine falls free here
-	carry: { number }, -- magazine rides in the hand from, to
+	carry: { number }, -- magazine rides in the hand from, to; past the end when it stays in
 	bolt: number?, -- the bolt goes home
 	charge: { number }?, -- charging handle: taken, all the way back, let go
 	sounds: { { at: number, name: string } },
 	bumps: { { at: number, turn: Vector3 } }, -- small knocks on the gun, degrees per second
+	enter: boolean?, -- false: the gun is tipped over already
+	leave: boolean?, -- false: it stays tipped over
+	open: { { at: number, share: number } }?, -- how far the action, cylinder or barrels are open
+	cycle: { number }?, -- the bolt is worked by hand from, to
 	pull: Vector3?, -- which way the magazine comes out, when that isn't down
 }
 
@@ -31,7 +35,7 @@ local jam: Timeline = {
 		{ at = 0.70, place = "charge" },
 		{ at = 0.92, place = "handguard" },
 	},
-	carry = { 1, 1.1 },
+	carry = { 2, 3 },
 	charge = { 0.48, 0.59, 0.64 },
 	sounds = {
 		{ at = 0.23, name = "magIn" },
@@ -43,6 +47,22 @@ local jam: Timeline = {
 		{ at = 0.59, turn = Vector3.new(35, 0, 0) },
 		{ at = 0.65, turn = Vector3.new(-35, 10, 0) },
 	},
+}
+
+-- The same for a bolt worked by hand.
+local boltJam: Timeline = {
+	poseIn = 0.16,
+	poseOut = { 0.74, 0.97 },
+	hand = { { at = 0, place = "handguard" }, { at = 1, place = "handguard" } },
+	carry = { 2, 3 },
+	cycle = { 0.1, 0.95 },
+	sounds = {
+		{ at = 0.28, name = "boltUp" },
+		{ at = 0.4, name = "chamberBack" },
+		{ at = 0.6, name = "chamberForward" },
+		{ at = 0.73, name = "boltDown" },
+	},
+	bumps = { { at = 0.42, turn = Vector3.new(25, 0, 0) }, { at = 0.62, turn = Vector3.new(-25, 0, 0) } },
 }
 
 local reloads: { [string]: { [Types.ReloadKind]: Timeline } } = {
@@ -350,6 +370,315 @@ local reloads: { [string]: { [Types.ReloadKind]: Timeline } } = {
 			},
 		},
 		jam = jam,
+	},
+	-- Shells pushed into a tube under the barrel, one at a time.
+	tube = {
+		open = {
+			poseIn = 0.6,
+			poseOut = { 0.9, 1 },
+			leave = false,
+			hand = {
+				{ at = 0, place = "handguard" },
+				{ at = 0.1, place = "handguard" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = {},
+			bumps = {},
+		},
+		round = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.42, place = "port" },
+				{ at = 0.58, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.48, name = "round" } },
+			bumps = { { at = 0.5, turn = Vector3.new(14, 0, -6) } },
+		},
+		clip = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.4, place = "port" },
+				{ at = 0.7, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.5, name = "round" } },
+			bumps = { { at = 0.52, turn = Vector3.new(30, 0, -10) } },
+		},
+		close = {
+			poseIn = 0.1,
+			poseOut = { 0.35, 0.95 },
+			enter = false,
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.8, place = "handguard" },
+			},
+			carry = { 2, 3 },
+			sounds = {},
+			bumps = {},
+		},
+		jam = jam,
+	},
+	-- The bolt stays open while rounds go in from above.
+	clip = {
+		open = {
+			poseIn = 0.6,
+			poseOut = { 0.9, 1 },
+			leave = false,
+			open = { { at = 0.35, share = 0 }, { at = 0.62, share = 1 } },
+			hand = {
+				{ at = 0, place = "handguard" },
+				{ at = 0.35, place = "charge" },
+				{ at = 0.65, place = "charge" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.36, name = "boltUp" }, { at = 0.45, name = "chamberBack" } },
+			bumps = { { at = 0.62, turn = Vector3.new(20, 0, 10) } },
+		},
+		round = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			open = { { at = 0, share = 1 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.42, place = "port" },
+				{ at = 0.58, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.48, name = "round" } },
+			bumps = { { at = 0.5, turn = Vector3.new(14, 0, -6) } },
+		},
+		clip = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			open = { { at = 0, share = 1 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.4, place = "port" },
+				{ at = 0.7, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.5, name = "round" } },
+			bumps = { { at = 0.52, turn = Vector3.new(30, 0, -10) } },
+		},
+		close = {
+			poseIn = 0.1,
+			poseOut = { 0.35, 0.95 },
+			enter = false,
+			open = { { at = 0.36, share = 1 }, { at = 0.66, share = 0 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.35, place = "charge" },
+				{ at = 0.68, place = "charge" },
+				{ at = 1, place = "handguard" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.4, name = "chamberForward" }, { at = 0.62, name = "boltDown" } },
+			bumps = { { at = 0.66, turn = Vector3.new(-25, 0, 10) } },
+		},
+		jam = boltJam,
+	},
+	-- The cylinder swings out and the empty cases drop.
+	cylinder = {
+		open = {
+			poseIn = 0.6,
+			poseOut = { 0.9, 1 },
+			leave = false,
+			open = { { at = 0.15, share = 0 }, { at = 0.4, share = 1 } },
+			hand = {
+				{ at = 0, place = "handguard" },
+				{ at = 0.45, place = "handguard" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.2, name = "open" }, { at = 0.5, name = "magOut" } },
+			bumps = { { at = 0.4, turn = Vector3.new(20, 0, 10) } },
+		},
+		round = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			open = { { at = 0, share = 1 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.42, place = "port" },
+				{ at = 0.58, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.48, name = "round" } },
+			bumps = { { at = 0.5, turn = Vector3.new(14, 0, -6) } },
+		},
+		clip = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			open = { { at = 0, share = 1 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.4, place = "port" },
+				{ at = 0.7, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.5, name = "round" } },
+			bumps = { { at = 0.52, turn = Vector3.new(30, 0, -10) } },
+		},
+		close = {
+			poseIn = 0.1,
+			poseOut = { 0.35, 0.95 },
+			enter = false,
+			open = { { at = 0.45, share = 1 }, { at = 0.65, share = 0 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.45, place = "handguard" },
+				{ at = 1, place = "handguard" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.6, name = "close" } },
+			bumps = { { at = 0.65, turn = Vector3.new(-25, 0, 10) } },
+		},
+		jam = jam,
+	},
+	-- The barrels tip down.
+	breakOpen = {
+		open = {
+			poseIn = 0.6,
+			poseOut = { 0.9, 1 },
+			leave = false,
+			open = { { at = 0.15, share = 0 }, { at = 0.45, share = 1 } },
+			hand = {
+				{ at = 0, place = "handguard" },
+				{ at = 0.45, place = "handguard" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.2, name = "open" }, { at = 0.5, name = "magOut" } },
+			bumps = { { at = 0.45, turn = Vector3.new(20, 0, 10) } },
+		},
+		round = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			open = { { at = 0, share = 1 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.42, place = "port" },
+				{ at = 0.58, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.48, name = "round" } },
+			bumps = { { at = 0.5, turn = Vector3.new(14, 0, -6) } },
+		},
+		clip = {
+			poseIn = 0.1,
+			poseOut = { 0.9, 1 },
+			enter = false,
+			leave = false,
+			open = { { at = 0, share = 1 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.4, place = "port" },
+				{ at = 0.7, place = "port" },
+				{ at = 1, place = "pouch" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.5, name = "round" } },
+			bumps = { { at = 0.52, turn = Vector3.new(30, 0, -10) } },
+		},
+		close = {
+			poseIn = 0.1,
+			poseOut = { 0.35, 0.95 },
+			enter = false,
+			open = { { at = 0.45, share = 1 }, { at = 0.7, share = 0 } },
+			hand = {
+				{ at = 0, place = "pouch" },
+				{ at = 0.45, place = "handguard" },
+				{ at = 1, place = "handguard" },
+			},
+			carry = { 2, 3 },
+			sounds = { { at = 0.65, name = "close" } },
+			bumps = { { at = 0.7, turn = Vector3.new(-25, 0, 10) } },
+		},
+		jam = jam,
+	},
+	-- A box magazine, and the bolt worked by hand after an empty one.
+	boltMagazine = {
+		loaded = {
+			poseIn = 0.13,
+			poseOut = { 0.72, 0.97 },
+			hand = {
+				{ at = 0, place = "handguard" },
+				{ at = 0.19, place = "seated" },
+				{ at = 0.22, place = "seated" },
+				{ at = 0.29, place = "below" },
+				{ at = 0.42, place = "pouch" },
+				{ at = 0.45, place = "pouch" },
+				{ at = 0.59, place = "below" },
+				{ at = 0.645, place = "seated" },
+				{ at = 0.7, place = "seated" },
+				{ at = 0.9, place = "handguard" },
+			},
+			carry = { 0.22, 0.645 },
+			sounds = { { at = 0.21, name = "magOutLoaded" }, { at = 0.635, name = "magIn" } },
+			bumps = {
+				{ at = 0.22, turn = Vector3.new(-25, 0, 10) },
+				{ at = 0.645, turn = Vector3.new(55, 0, -25) },
+			},
+		},
+		empty = {
+			poseIn = 0.13,
+			poseOut = { 0.52, 0.7 },
+			cycle = { 0.68, 0.98 },
+			hand = {
+				{ at = 0.0, place = "handguard" },
+				{ at = 0.137, place = "seated" },
+				{ at = 0.158, place = "seated" },
+				{ at = 0.209, place = "below" },
+				{ at = 0.302, place = "pouch" },
+				{ at = 0.324, place = "pouch" },
+				{ at = 0.425, place = "below" },
+				{ at = 0.464, place = "seated" },
+				{ at = 0.504, place = "seated" },
+				{ at = 0.68, place = "handguard" },
+			},
+			carry = { 0.158, 0.464 },
+			sounds = {
+				{ at = 0.151, name = "magOut" },
+				{ at = 0.457, name = "magIn" },
+				{ at = 0.74, name = "boltUp" },
+				{ at = 0.79, name = "chamberBack" },
+				{ at = 0.86, name = "chamberForward" },
+				{ at = 0.91, name = "boltDown" },
+			},
+			bumps = {
+				{ at = 0.158, turn = Vector3.new(-25, 0, 10) },
+				{ at = 0.464, turn = Vector3.new(55, 0, -25) },
+			},
+		},
+		jam = boltJam,
 	},
 }
 

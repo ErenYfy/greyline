@@ -1721,6 +1721,7 @@ local list: { Types.Part } = {
 		name = "VK handle sleeve",
 		short = "VK handle",
 		codes = { "VKCH" },
+		made = true,
 	},
 	{
 		id = "ch_vk_ext",
@@ -1729,6 +1730,7 @@ local list: { Types.Part } = {
 		name = "VK ball handle",
 		short = "VK ball",
 		codes = { "VKCH" },
+		made = true,
 	},
 	{
 		id = "ch_hornet_big",
@@ -1747,6 +1749,7 @@ local list: { Types.Part } = {
 		name = "Meridian angled handle",
 		short = "Angled",
 		codes = { "MERIDIAN", "STRATUS" },
+		made = true,
 	},
 	{
 		id = "ch_m12_shells",

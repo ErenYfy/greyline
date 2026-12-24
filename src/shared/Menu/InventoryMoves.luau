@@ -59,16 +59,17 @@ function InventoryMoves.drop(
 	if over and over.item.uid ~= item.uid then
 		local onto = over.item
 		local ontoDef = Items.get(onto.id)
-		if ontoDef and ontoDef.magazine and def.ammo and from == over.root then
-			local room = ontoDef.magazine.size - #(onto.rounds or {})
+		local takes = ontoDef and (ontoDef.magazine or ontoDef.holds)
+		if takes and def.ammo and from == over.root then
+			local room = takes.size - #(onto.rounds or {})
 			local amount = math.min(count or Inventory.count(item), room)
-			local problem: Inventory.Problem? = if ontoDef.magazine.caliber ~= def.ammo.caliber
+			local problem: Inventory.Problem? = if takes.caliber ~= def.ammo.caliber
 				then "caliber"
 				elseif amount < 1 then "full"
 				else nil
 			return { name = "load", args = { from, onto.uid, item.uid, amount }, problem = problem }
 		end
-		if ontoDef and ontoDef.gun and def.magazine then
+		if ontoDef and ontoDef.gun and ontoDef.holds == nil and def.magazine then
 			drop = {
 				zone = nil :: any,
 				target = { holder = onto.uid, slot = "magazine" :: Types.Slot } :: Inventory.Target,
@@ -161,7 +162,7 @@ function InventoryMoves.choices(
 	if from == mine and (def.medical or def.food) then
 		add("Use", "use", { item.uid })
 	end
-	local magazine = def.magazine
+	local magazine: { caliber: string, size: number }? = def.magazine or def.holds
 	if magazine then
 		local room = magazine.size - #(item.rounds or {})
 		if room > 0 then
