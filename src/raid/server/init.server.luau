@@ -6,6 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Common = ServerScriptService.Common
 
 local Ai = require(Common.Ai)
+local Border = require(Common.Border)
 local Carry = require(Common.Carry)
 local Characters = require(Common.Characters)
 local Fitness = require(Common.Fitness)
@@ -40,6 +41,7 @@ if workspace:GetAttribute("TestRange") then
 	Range.build()
 else
 	Map.start()
+	Border.start()
 end
 GunServer.onHit(function(hit)
 	Range.hit(hit.result)

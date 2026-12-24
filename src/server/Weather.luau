@@ -6,6 +6,7 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Net = require(ReplicatedStorage.Shared.Net)
 local Sky = require(ReplicatedStorage.Shared.Sky)
 
 local Weather = {}
@@ -13,6 +14,9 @@ local Weather = {}
 local EVERY = 1 -- seconds; the sun moves a thirtieth of a degree in that time
 local GUST = Vector3.new(14, 0, 9) -- studs per second in the strongest wind
 
+local STORM = 0.8 -- rain with thunder in it
+
+local random = Random.new()
 local late = false
 local hour = 12
 local weather: Sky.Weather = assert(Sky.kind("cloudy"))
@@ -81,6 +85,14 @@ function Weather.start()
 	grade.Saturation = -0.12
 	grade.Parent = Lighting
 	update()
+	task.spawn(function()
+		while true do
+			task.wait(random:NextNumber(20, 70))
+			if weather.rain > STORM then
+				Net.event("Thunder"):FireAllClients(random:NextNumber(0.6, 7))
+			end
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(EVERY)

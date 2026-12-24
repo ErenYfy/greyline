@@ -44,6 +44,8 @@ export type Name =
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
+	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
@@ -85,6 +87,8 @@ local NAMES: { Name } = {
 	"MarketAsk",
 	"MarketRows",
 	"MarketMine",
+	"Thunder",
+	"MineClick",
 }
 
 local folder: Folder
