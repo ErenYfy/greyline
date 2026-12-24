@@ -24,6 +24,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Health and damage | `shared/Health` (a new medical or food item needs a line in `Health/Using`), `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit`, `.damage` and `.blast`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy` (who has the hands: "health", "grenade" or "melee"). Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
 | Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx`, `client/HitSounds`, `client/Acts`, `shared/View/ActPose` | `Grenades.throw`, `.onBang`, `.smoked`, `.live` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Hands.act(character, act)` for what others see an enemy's hands do ("pull <item>", "throw", "toss", "swing <weapon>", "heavy <weapon>", "treat <item>", nil when done); `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
 | Traders | `shared/Traders`, `shared/Items/Goods`, `server/TraderServer`, `client/TraderScreen` | `TraderServer.trust` (quests), `Traders.value` (what an item is worth); money is the items `marks` and `crowns` in the stash (`Deals.has`) | `Saves.data`, `InventoryServer.touched`, `LootRoll.sort`, item prices |
+| Hideout | `shared/Hideout`, `shared/Items/Cases`, `hideout/server/HideoutDesk`, `client/HideoutScreen` | `Hideout.level(state, room)` on `Saves.Data.hideout`; rooms, costs and recipes are data in `Hideout/Rooms` | `Deals.pay` and `.receive`, `Inventory/Roots` (stash sizes), `InventoryServer.lobby` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Prone`, `Lean`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/MenuSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world (doors, weather and mines have files, but no code yet), `MenuSounds.play("menu/confirm")` for menus. Buttons click by themselves | `Echo.place`, attributes `Crouched` and `Holding`, `InventoryClient` |
@@ -68,6 +69,12 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
 
 Gear from the free start kit has `issued` set. Traders don't take it, so nobody can earn by dying.
+
+## The hideout
+
+Nothing runs in the background: `Hideout.pass` works out fuel, water and Crowns from the clock when somebody looks, so it goes on during raids and while the player is away. A finished stash level gives the stash another id (`@stash_2` and so on), with everything still in it. `tests/hideout.spec` fails if anything can be made for less than a trader pays for it, also through swaps.
+
+Secure containers have no price, so they are never loot, for sale or insured. Everyone gets the small one; the Broker swaps the bigger ones after a quest.
 
 ## Worn item models
 
