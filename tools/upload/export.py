@@ -27,6 +27,7 @@ Run tools/upload/check.luau on the manifest to compare it with the game's items.
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -113,7 +114,15 @@ def picture(path):
     assert data[:4] == b"\x89PNG", f"{os.path.basename(path)} is no PNG"
     wide, high = struct.unpack(">II", data[16:24])
     assert max(wide, high) <= PIXELS, f"{os.path.basename(path)} is {wide} x {high}"
-    return hashlib.sha256(data).hexdigest()[:16], max(wide, high)
+    # Colours of one item share most of their pictures, saved at another time.
+    # Only the drawing counts, not the date in the file.
+    drawing, at = hashlib.sha256(), 8
+    while at < len(data):
+        length, chunk = struct.unpack(">I4s", data[at : at + 8])
+        if chunk in (b"IHDR", b"PLTE", b"tRNS", b"IDAT"):
+            drawing.update(data[at + 8 : at + 8 + length])
+        at += 12 + length
+    return drawing.hexdigest()[:16], max(wide, high)
 
 
 def export(job):
@@ -187,7 +196,8 @@ def props(out):
     """The map draws its own signs and surfaces first, then its props."""
     pictures = f"{out}/pictures"
     env = {**os.environ, "MAP_PICTURES": pictures}
-    for tool, to in (("labels", pictures), ("labels_rail", pictures), ("textures", f"{out}/surfaces"), ("export", out)):
+    labels = sorted(file[:-3] for file in os.listdir(os.path.join(HERE, "../map")) if re.fullmatch(r"labels\w*\.py", file))
+    for tool, to in (*((name, pictures) for name in labels), ("textures", f"{out}/surfaces"), ("export", out)):
         os.makedirs(to, exist_ok=True)
         command = [sys.executable, os.path.join(HERE, f"../map/{tool}.py"), to]
         subprocess.run(command, env=env, check=True, capture_output=True, text=True)
