@@ -2,7 +2,7 @@
 -- What a quest is. The quests themselves are in QuestList and Daily.
 export type Trader = "quartermaster" | "ilse" | "tinker" | "broker"
 
-export type Sort = "medical" | "food" | "tool" | "valuable" | "key" | "melee"
+export type Sort = "medical" | "food" | "tool" | "valuable" | "key" | "melee" | "magazine"
 
 export type Task =
 	-- who: "enemy", "player", or one kind of enemy

@@ -152,7 +152,7 @@ local function die(patient: Patient, death: Death, struck: BasePart?, direction:
 	end
 end
 
-local function add(character: Model, player: Player?)
+local function add(character: Model, player: Player?, tough: number?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or patients[character] then
 		return
@@ -163,7 +163,7 @@ local function add(character: Model, player: Player?)
 		character = character,
 		humanoid = humanoid,
 		player = player,
-		body = Body.new(),
+		body = Body.new(tough),
 		worn = {},
 		fall = Fall.new(),
 		using = nil,
@@ -188,8 +188,9 @@ local function add(character: Model, player: Player?)
 end
 
 -- For enemies: call once when the model is in the world. Players are added by themselves.
-function Health.add(character: Model)
-	add(character, nil)
+-- `tough` is how much more than a soldier they take.
+function Health.add(character: Model, tough: number?)
+	add(character, nil, tough)
 end
 
 -- Adds a piece and what is fitted to it: a plate protects as well, and a visor

@@ -18,6 +18,7 @@ local Pointer = require("./Pointer")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Speed = require("./Speed")
 local Walk = require(ReplicatedStorage.Shared.Hideout.Walk)
 
 export type Way = "above" | "room" | "walk"
@@ -30,6 +31,7 @@ local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
 local STEP = 5.2 -- studs between footfalls
+local SHADE = 0.4 -- seconds between looks at which lamps are near
 
 -- What belongs to the look down here; the rest of the lobby has its own.
 local AIR: { [string]: any } = {
@@ -68,6 +70,8 @@ local built: { [string]: Built } = {} -- "shell" and every room
 local solids: { Walk.Solid } = {}
 local lit: boolean? = nil
 local glows: { { part: BasePart, material: Enum.Material, colour: Color3 } } = {}
+local lamps: { { light: Light, at: Vector3 } } = {}
+local shadedAt = -SHADE
 local before: { [string]: any }? = nil -- the Lighting from outside
 
 local way: Way = "above"
@@ -148,10 +152,13 @@ local function refresh(state: Hideout.State)
 		x, z = Walk.START.x, Walk.START.z
 	end
 	lit = nil
-	glows = {}
+	glows, lamps, shadedAt = {}, {}, -SHADE
 	for _, each in built do
 		for _, layer in each.layers do -- the ceiling's may be put away
 			for _, part in layer:GetDescendants() do
+				if part:IsA("Light") and part.Parent and part.Parent:IsA("BasePart") then
+					table.insert(lamps, { light = part, at = part.Parent.Position })
+				end
 				-- A lamp's own light, a screen, a dial. `flame` needs no power.
 				if not part:IsA("BasePart") or part.Material ~= Enum.Material.Neon then
 					continue
@@ -310,6 +317,21 @@ local function goal(room: string?): (CFrame, number)
 	return ABOVE, ABOVE_FIELD
 end
 
+-- Shadows cost the most of all: only the lamps nearest to the eyes throw them, as
+-- many as this machine can take.
+local function shade(eye: Vector3)
+	if os.clock() - shadedAt < SHADE then
+		return
+	end
+	shadedAt = os.clock()
+	table.sort(lamps, function(a: { light: Light, at: Vector3 }, b: { light: Light, at: Vector3 })
+		return (a.at - eye).Magnitude < (b.at - eye).Magnitude
+	end)
+	for i, lamp in lamps do
+		lamp.light.Shadows = i <= Speed.now().shadows
+	end
+end
+
 -- One frame. `free` is whether keys and mouse walk now.
 function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: string?, free: boolean)
 	refresh(state)
@@ -336,6 +358,7 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = from:Lerp(at, share)
 	camera.FieldOfView = Ease.lerp(fromField, field, share)
+	shade(camera.CFrame.Position)
 	if how ~= "walk" or not Practice.at(x, z) then
 		HideoutRange.putDown()
 	elseif free and flown >= 1 and HideoutRange.holding() then

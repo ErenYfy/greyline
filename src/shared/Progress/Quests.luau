@@ -254,6 +254,7 @@ local function sortOf(id: string): Types.Sort?
 		elseif def.food then "food"
 		elseif def.key then "key"
 		elseif def.melee then "melee"
+		elseif def.magazine then "magazine"
 		else nil
 end
 
@@ -465,6 +466,7 @@ local SORTS: { [Types.Sort]: string } = {
 	valuable = "any valuables",
 	key = "any key",
 	melee = "any melee weapon",
+	magazine = "any magazines",
 }
 
 -- A task in words, without how far it is.

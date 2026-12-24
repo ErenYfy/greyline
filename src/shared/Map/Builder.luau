@@ -189,11 +189,11 @@ local function lamp(light: Sketch.Light, parent: Instance, near: "inside" | "out
 	source.Range = light.range
 	source.Brightness = light.bright
 	source.Color = colour(light.colour)
-	source.Shadows = true
+	source.Shadows = false -- expensive: whoever shows them gives a few of the nearest shadows
 	source.Parent = part
 	if near then
 		-- Client/Nearby switches on what is near (and `Night` ones only in the dark), with shadows on the nearest.
-		source.Enabled, source.Shadows = false, false
+		source.Enabled = false
 		if near == "outside" then
 			part:SetAttribute("Night", true)
 		end
@@ -203,14 +203,18 @@ local function lamp(light: Sketch.Light, parent: Instance, near: "inside" | "out
 end
 
 -- A folder with everything in the sketch. With `near`, the lamps wait for
--- Client/Nearby: on the map there are far too many to burn at once.
-function Builder.build(name: string, sketch: Sketch.Sketch, near: boolean?): Folder
+-- Client/Nearby: on the map there are far too many to burn at once. `rest`
+-- runs after every piece, for pauses.
+function Builder.build(name: string, sketch: Sketch.Sketch, near: boolean?, rest: (() -> ())?): Folder
 	local area = Instance.new("Folder")
 	area.Name = name
 	for _, piece in sketch.pieces do
 		local made = BUILD[piece.kind](piece)
 		if made then
 			made.Parent = area
+		end
+		if rest then
+			rest()
 		end
 	end
 	for _, light in sketch.lights do

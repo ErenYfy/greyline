@@ -106,6 +106,11 @@ local function start(): any
 				return roblox.Vector2.new(100, 0)
 			end,
 		},
+		["./Speed"] = {
+			now = function()
+				return { shadows = 2 }
+			end,
+		},
 		["./Sfx"] = {
 			at = function()
 				world.steps += 1
@@ -166,6 +171,10 @@ return {
 		world.place.frame(0.02, state, "walk", nil, true)
 		local all = lights()
 		assert(all > 15, `{all} lights`)
+		local function throws(light: any): boolean
+			return light.Shadows
+		end
+		assert(count(world, "PointLight", throws) + count(world, "SpotLight", throws) == 2, "only the nearest")
 		state.power.on = false
 		world.place.frame(0.02, state, "walk", nil, true)
 		assert(lights() > 2 and lights() < all / 2, `{lights()} of {all} still burn`)

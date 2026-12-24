@@ -8,6 +8,9 @@ type Call = { from: any, who: any, position: Vector3, at: number }
 export type Squad = {
 	members: { Member }, -- the first one leads
 	flanker: any?,
+	pusher: any?, -- goes straight in
+	pushTill: number,
+	radio: boolean, -- everyone hears everyone, however far away
 	nextFlank: number,
 	nextThrow: number,
 	calls: { Call },
@@ -21,8 +24,17 @@ local FLANK_AGAIN = 14
 local THROW_AGAIN = 13
 local SPACING = 9
 
-function Squad.new(): Squad
-	return { members = {}, flanker = nil, nextFlank = 0, nextThrow = 0, calls = {} }
+function Squad.new(radio: boolean?): Squad
+	return {
+		members = {},
+		flanker = nil,
+		pusher = nil,
+		pushTill = 0,
+		radio = radio == true,
+		nextFlank = 0,
+		nextThrow = 0,
+		calls = {},
+	}
 end
 
 local function find(squad: Squad, mind: any): (Member?, number)
@@ -46,6 +58,9 @@ function Squad.leave(squad: Squad, mind: any)
 	end
 	if squad.flanker == mind then
 		squad.flanker = nil
+	end
+	if squad.pusher == mind then
+		squad.pusher = nil
 	end
 end
 
@@ -73,7 +88,7 @@ function Squad.update(squad: Squad, mind: any, position: Vector3, now: number)
 	for _, call in squad.calls do
 		local from = find(squad, call.from)
 		if call.from ~= mind and now - call.at >= PASS_ON and from then
-			if (from.position - position).Magnitude <= Squad.EARSHOT then
+			if squad.radio or (from.position - position).Magnitude <= Squad.EARSHOT then
 				Memory.told(mind.memory, call.who, call.position, call.at)
 			end
 		end
@@ -115,8 +130,15 @@ function Squad.stopFlanking(squad: Squad, mind: any)
 	end
 end
 
-function Squad.flanking(squad: Squad): boolean
-	return squad.flanker ~= nil
+-- Somebody goes straight at them until then.
+function Squad.push(squad: Squad, mind: any, till: number)
+	squad.pusher, squad.pushTill = mind, till
+end
+
+-- Whether a friend is out there and needs their heads kept down.
+function Squad.busy(squad: Squad, mind: any, now: number): boolean
+	return (squad.flanker ~= nil and squad.flanker ~= mind)
+		or (squad.pusher ~= nil and squad.pusher ~= mind and now < squad.pushTill)
 end
 
 -- One grenade at a time.
