@@ -50,7 +50,7 @@ local function characters(world: any): { any }
 	local list = {}
 	for _, thing in world.workspace:GetChildren() do
 		for _, model in if thing.ClassName == "Folder" then thing:GetChildren() else { thing } do
-			if model.ClassName == "Model" then
+			if model.ClassName == "Model" and model:FindFirstChildOfClass("Humanoid") then
 				table.insert(list, model)
 			end
 		end

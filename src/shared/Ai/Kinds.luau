@@ -20,6 +20,7 @@ export type Kind = {
 	eyes: Senses.Eyes,
 	bold: number, -- 0 stays back, 1 keeps coming
 	nerve: number, -- share of health at which it breaks off
+	breaks: number, -- how often that is the end of its courage: it gives up or runs, 0 to 1
 	curious: number, -- studs it will go to look at a noise
 	leash: number?, -- never further than this from home
 	heals: number, -- times it can patch itself up
@@ -72,6 +73,7 @@ local kinds: { [string]: Kind } = {
 		eyes = { range = 360, angle = 120, close = 7, ears = 1 },
 		bold = 0.4,
 		nerve = 0.35,
+		breaks = 0.5,
 		curious = 320,
 		heals = 1,
 		guns = { "ar556_sentry" },
@@ -85,6 +87,7 @@ local kinds: { [string]: Kind } = {
 		eyes = { range = 420, angle = 130, close = 9, ears = 1.1 },
 		bold = 0.35,
 		nerve = 0.2,
+		breaks = 0,
 		curious = 160,
 		leash = 170,
 		heals = 1,
@@ -99,6 +102,7 @@ local kinds: { [string]: Kind } = {
 		eyes = { range = 420, angle = 130, close = 11, ears = 1.2 },
 		bold = 1,
 		nerve = 0.15,
+		breaks = 0,
 		curious = 160,
 		leash = 230,
 		heals = 3,
