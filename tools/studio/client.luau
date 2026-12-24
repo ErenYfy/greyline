@@ -39,9 +39,6 @@ local idle = true
 local function order()
 	return if idle then nil else Players.LocalPlayer:GetAttribute("WatchDo")
 end
-Players.LocalPlayer:GetAttributeChangedSignal("WatchAt"):Connect(function()
-	idle = false
-end)
 
 local PAGES = {
 	"traders",
@@ -289,6 +286,7 @@ local function search()
 	end
 end
 me:GetAttributeChangedSignal("WatchAt"):Connect(function()
+	idle = false
 	if order() ~= "loot" then
 		return
 	end
@@ -322,6 +320,7 @@ end
 -- After being sent to a fight, nothing but fighting for a while.
 local fightsTill = 0
 me:GetAttributeChangedSignal("WatchAt"):Connect(function()
+	idle = false
 	local job = order()
 	if job == "fight" or job == "duel" then
 		fightsTill = os.clock() + 14
