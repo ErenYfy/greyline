@@ -70,7 +70,9 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 ## Guns and rounds
 
-A gun's numbers aren't tuned. `Guns/Figures` has the real figures (weight, fire rate, bullet speed, accuracy, magazine), `Guns/Points` where its parts are, and `Guns/Make` turns them into recoil, handling, heat and reload with the same rules for every gun. To change how a gun plays, fix its figure or the rule. The item in `Items/Guns` comes from the same table, so a gun with figures, points and fitting data is in the game as soon as `Make.ready` says it can be loaded and fired. How it's held and reloaded is per kind (`View/Holds`, `View/Reloads`), never per gun.
+A gun's numbers aren't tuned. `Guns/Figures` has the real figures (weight, fire rate, bullet speed, accuracy, magazine), `Guns/Points` where its parts are, and `Guns/Make` turns them into recoil, handling, heat and reload with the same rules for every gun. To change how a gun plays, fix its figure or the rule. The item in `Items/Guns` comes from the same table, so a gun with figures, points and fitting data is in the game once `Guns/init` lists it. How it's held and reloaded is per kind (`View/Holds`, `View/Reloads`), never per gun.
+
+Guns without a magazine (shotguns, the revolver, the coach gun, the clip-loaded rifle) keep their rounds in the gun item itself: `gun.inside` and the item's `holds`. A reload is then a chain of steps, open, round or clip, close, and `GunState.finishReload` starts the next one; `GunState.stop` closes the gun early, which firing does too. `Inventory/GunLoad.finish` moves the real rounds for each step. Bolt and pump guns set `gun.action`; `View/Cycles` says when the hand works it after a shot, inside the time the fire rate allows. A shell with `pellets` sends off that many bullets.
 
 `Items/Ammo` has every round. Its price follows from what it does. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
 

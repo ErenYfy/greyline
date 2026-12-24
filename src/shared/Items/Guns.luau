@@ -42,6 +42,7 @@ for _, gun in Guns.list do
 		stack = 1,
 		slots = if pistol then SHORT else LONG,
 		gun = gun.id,
+		holds = if gun.inside then { caliber = gun.caliber, size = gun.inside } else nil,
 	})
 end
 

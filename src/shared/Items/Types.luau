@@ -21,6 +21,8 @@ export type Def = {
 	melee: string?, -- id in Melee
 	part: string?, -- goes on a gun: id in Gunsmith
 	magazine: { caliber: string, size: number, fits: { string } }?,
+	-- Guns loaded round by round: what goes in, besides the one in the chamber.
+	holds: { caliber: string, size: number }?,
 	ammo: Ammo?,
 	armor: Armor?,
 	medical: Medical?,
@@ -61,6 +63,8 @@ export type Ammo = {
 	damage: number, -- flesh damage at the muzzle
 	penetration: number, -- 0 to 100, against armor class * 10
 	armorDamage: number, -- 0 to 1, how fast it wears armor down
+	pellets: number?, -- how many fly out of one shell; damage is for each
+	scatter: number?, -- degrees they spread, on top of the gun's own
 	speed: number, -- multiplier on the gun's muzzle speed
 }
 
@@ -93,7 +97,7 @@ export type Item = {
 	uid: string, -- unique for ever; two items with one uid means a cheat or a bug
 	id: string,
 	count: number?, -- stacks
-	rounds: { string }?, -- magazines: ammo ids, the last one is fired first
+	rounds: { string }?, -- magazines and guns loaded round by round: ammo ids, the last one is fired first
 	chamber: string?, -- guns: the ammo id in the chamber
 	durability: number?,
 	uses: number?, -- what's left of a medical item (uses, or health points) or a key

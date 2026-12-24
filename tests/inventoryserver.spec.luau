@@ -189,6 +189,56 @@ return {
 		world.pass(0.2)
 		assert(hit and hit.by.enemy and hit.shooter == nil)
 	end,
+	["a shotgun sends off its pellets and is loaded shell by shell"] = function()
+		local world, inventory, saves, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		local function shells(): number
+			local n = 0
+			Inventory.walk(person, function(item: any)
+				n += if item.id == "ammo_12_buck" then item.count else 0
+				for _, id in item.rounds or {} do
+					n += if id == "ammo_12_buck" then 1 else 0
+				end
+				n += if item.chamber == "ammo_12_buck" then 1 else 0
+				return false
+			end)
+			return n
+		end
+		local gun = Inventory.new("m12_harrow", saves.newUid())
+		Gunsmith.factory(gun, saves.newUid)
+		person.parts.primary = gun
+		rig(world, player, person, 0)
+		local stack = Inventory.new("ammo_12_buck", saves.newUid())
+		stack.count = 12
+		assert(Inventory.add(person.parts.rig, stack) == nil)
+		inventory.touched(player)
+		world.pass(3)
+		assert(guns.held(player) == gun)
+		world.ask(player, "GunReload")
+		world.pass(1.8)
+		world.ask(player, "GunReload", "stop")
+		world.pass(1.5)
+		local loaded = #(gun.rounds or {}) + (if gun.chamber then 1 else 0)
+		assert(loaded >= 1 and loaded <= 4 and shells() == 12, `{loaded} loaded, {shells()} left`)
+		local hits: { any } = {}
+		guns.onHit(function(got: any)
+			table.insert(hits, got.result)
+		end)
+		world.wall = function(from: any, move: any)
+			return if from.Z + move.Z < -60 then { Position = from } else nil
+		end
+		shoot(world, player)
+		world.pass(0.4)
+		local pellets = harness.shared("Items").get("ammo_12_buck").ammo.pellets
+		assert(#hits == pellets and shells() == 11, `{#hits} hits, {shells()} shells`)
+		shoot(world, player)
+		world.pass(0.1)
+		assert(shells() == 11 or loaded > 1)
+		world.pass(1)
+		world.ask(player, "GunReload")
+		world.pass(20)
+		assert(#gun.rounds + 1 == math.min(9, shells()) and gun.chamber, `{#gun.rounds} in the tube`)
+	end,
 	["you can't touch another player's things or anything far away"] = function()
 		local world, inventory = start()
 		local thief = spawnIn(world, 1, HERE)

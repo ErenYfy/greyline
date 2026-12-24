@@ -160,7 +160,8 @@ end
 local function round(item: Item): ItemTypes.Ammo?
 	local gun = Gunsmith.gun(item) or Guns.get(item.id)
 	local magazine = item.parts and item.parts.magazine
-	local first = magazine and magazine.rounds and magazine.rounds[#magazine.rounds]
+	local rounds = if magazine then magazine.rounds else item.rounds
+	local first = rounds and rounds[#rounds]
 	local def = Items.get(item.chamber or first or "")
 	if def and def.ammo then
 		return def.ammo
@@ -296,7 +297,8 @@ local function graph(
 	local top, bottom, left = y + 30 * scale, y + h - 24 * scale, x + 34 * scale
 	local right = x + w
 	local most, far = 60, 500
-	while ammo.damage > most do
+	local full = ammo.damage * (ammo.pellets or 1)
+	while full > most do
 		most += 30
 	end
 	for i = 0, 3 do
@@ -330,7 +332,7 @@ local function graph(
 	end
 	local lastX, lastY = 0, 0
 	for i = 0, 20 do
-		local damage = Ballistics.damage(ammo.damage, Ballistics.speedAt(gun, ammo.speed, far * i / 20))
+		local damage = Ballistics.damage(full, Ballistics.speedAt(gun, ammo.speed, far * i / 20))
 		local px = left + (right - left) * i / 20
 		local py = bottom - (bottom - top) * damage / most
 		if i > 0 then

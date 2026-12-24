@@ -2,6 +2,7 @@
 -- Works out the whole first-person picture for one frame: where the gun, its
 -- magazine and both hands are. Pure maths in camera space, so tests and the
 -- offline preview pictures use exactly what the game shows.
+local Cycles = require("./Cycles")
 local Ease = require("../Core/Ease")
 local GunParts = require("./GunParts")
 local Guns = require("../Guns")
@@ -14,6 +15,7 @@ export type Input = {
 	wall: number,
 	check: number?, -- 0 to 1: held up to look at the magazine
 	reload: { kind: Guns.ReloadKind, progress: number }?,
+	cycle: number?, -- working the bolt or pump after a shot, 0..1
 	sway: CFrame?, -- looking around, walking and breathing
 	kick: CFrame?, -- recoil and knocks, around the shoulder
 }
@@ -27,6 +29,8 @@ export type Output = {
 	trigger: Vector3, -- end of the right arm
 	boltCatch: number, -- how far it's pressed, 0..1
 	charge: number, -- how far the charging handle is back, 0..1
+	lift: number, -- how far a bolt handle is turned up
+	open: number, -- how far the cylinder or the barrels are open
 }
 
 local GunPose = {}
@@ -124,6 +128,9 @@ GunPose.supportAt = supportAt
 local TRIGGER_HAND = Vector3.new(-0.10, 0.02, -0.08)
 -- Where the hand holds the magazine, measured from the magazine's own pivot.
 local MAG_HAND = Vector3.new(-0.10, -0.36, 0.02)
+local PORT_HAND = Vector3.new(-0.1, -0.12, 0.05) -- pushing a round in
+-- The firing hand on a bolt handle, which is on the right.
+local BOLT_HAND = Vector3.new(0.14, -0.04, 0.1)
 local CHARGE_HAND = Vector3.new(-0.12, 0.02, 0.05)
 -- Pulled straight out of the well before it swings away.
 local MAG_OUT = Vector3.new(-0.04, -0.62, 0.06)
@@ -146,6 +153,9 @@ local function handPlace(
 	elseif place == "charge" then
 		local back = Vector3.new(0, 0, GunParts.travel(rig) * charge)
 		return gun * (handle(rig) + CHARGE_HAND + back), seated
+	elseif place == "port" then
+		local port = rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.points.Port
+		return gun * (port + PORT_HAND), seated
 	elseif place == "seated" then
 		return seated * MAG_HAND, seated
 	elseif place == "below" then
@@ -169,12 +179,16 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	pose = blend(rig, pose, aimedHold(rig, hold), Ease.smooth(input.aim))
 	if reload and timeline then
 		local p = reload.progress
-		local share = Ease.ramp(p, 0, timeline.poseIn)
-			* (1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
+		local share = (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
+			* (
+				if timeline.leave == false
+					then 1
+					else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2])
+			)
 		pose = blend(rig, pose, withinReach(rig, hold, pointedHold(rig, hold, hold.reload)), share)
 	end
 	local check = Ease.smooth(input.check or 0)
-	pose = blend(rig, pose, pointedHold(rig, hold.reload), check)
+	pose = blend(rig, pose, withinReach(rig, hold, pointedHold(rig, hold, hold.reload)), check)
 	if input.sway then
 		pose = input.sway * pose
 	end
@@ -186,10 +200,12 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 
 	local support = handPlace("handguard", pose, rig, hold, 0)
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
-	local boltCatch, charge = 0, 0
+	local boltCatch, charge, lift, open = 0, 0, 0, 0
 	if check > 0 then
 		support = support:Lerp(handPlace("seated", pose, rig, hold, 0), check)
 	end
+	local trigger = pose * (rig.points.PistolGrip + TRIGGER_HAND)
+	local cycle = input.cycle
 
 	if reload and timeline then
 		local p = reload.progress
@@ -205,6 +221,16 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		local pull = timeline.charge
 		if pull then
 			charge = Ease.window(p, pull[1], pull[2], pull[2] + 0.01, pull[3])
+		end
+		if timeline.open then
+			open = Ease.along(p, timeline.open)
+			if gun.reload == "clip" then
+				charge, lift = open, open
+			end
+		end
+		local part = timeline.cycle
+		if part then
+			cycle = if p >= part[1] and p < part[2] then (p - part[1]) / (part[2] - part[1]) else nil
 		end
 		local handA, magA = handPlace(from.place, pose, rig, hold, charge, timeline.pull)
 		local handB, magB = handPlace(to.place, pose, rig, hold, charge, timeline.pull)
@@ -234,13 +260,29 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		end
 	end
 
+	local action = if cycle then Cycles.get(gun.action) else nil
+	if cycle and action then
+		local rack, up = action.rack, action.lift
+		charge = Ease.window(cycle, rack[1], rack[2], rack[3], rack[4])
+		local back = Vector3.new(0, 0, GunParts.travel(rig) * charge)
+		if up then
+			lift = Ease.window(cycle, up[1], up[2], up[3], up[4])
+			local knob = pose * (handle(rig) + BOLT_HAND + back)
+			trigger = trigger:Lerp(knob, Ease.window(cycle, 0, up[1], up[4], 1))
+		elseif reload == nil then
+			support += pose:VectorToWorldSpace(back)
+		end
+	end
+
 	return {
 		gun = pose,
 		magazine = magazine,
 		support = support,
-		trigger = pose * (rig.points.PistolGrip + TRIGGER_HAND),
+		trigger = trigger,
 		boltCatch = boltCatch,
 		charge = charge,
+		lift = lift,
+		open = open,
 	}
 end
 

@@ -71,8 +71,8 @@ return {
 		local before = GunState.rounds(state)
 		local reload = GunState.startReload(gun, state, 20)
 		assert(reload.kind == "loaded" and not GunState.fire(gun, state, 20.5))
-		assert(not GunState.finishReload(state, 21))
-		assert(GunState.finishReload(state, reload.endsAt))
+		assert(not GunState.finishReload(gun, state, 21))
+		assert(GunState.finishReload(gun, state, reload.endsAt))
 		assert(GunState.rounds(state) == gun.magSize + 1)
 		assert(#state.spares == 3 and table.find(state.spares, before - 1) ~= nil, "half-full magazine kept")
 	end,
@@ -82,7 +82,7 @@ return {
 			GunState.fire(gun, state, i)
 		end
 		local reload = GunState.startReload(gun, state, 50)
-		assert(reload.kind == "empty" and GunState.finishReload(state, reload.endsAt))
+		assert(reload.kind == "empty" and GunState.finishReload(gun, state, reload.endsAt))
 		assert(GunState.rounds(state) == gun.magSize and state.chambered and not state.boltOpen)
 		assert(#state.spares == 2)
 	end,
@@ -105,11 +105,11 @@ return {
 			elseif GunState.fire(gun, state, now) then
 				fired += 1
 			end
-			GunState.finishReload(state, now)
+			GunState.finishReload(gun, state, now)
 			assert(total() + fired == start, `{total()} + {fired} at {now}`)
 		end
 		assert(fired == start, "every round can be used")
-		assert(not GunState.canReload(state))
+		assert(not GunState.canReload(gun, state))
 	end,
 	["a new gun doesn't jam unless it's red hot, a worn one does"] = function()
 		assert(Wear.chance(100, 0) == 0 and Wear.chance(100, 0.6) == 0 and Wear.chance(100, 1) > 0.01)
@@ -143,7 +143,7 @@ return {
 		assert(GunState.blocked(gun, state, 5) == "jam" and not GunState.fire(gun, state, 5))
 		local mag, spares = state.mag, #state.spares
 		local reload = GunState.startReload(gun, state, 5)
-		assert(reload.kind == "jam" and GunState.finishReload(state, reload.endsAt) == "jam")
+		assert(reload.kind == "jam" and GunState.finishReload(gun, state, reload.endsAt) == "jam")
 		assert(state.mag == mag - 1 and state.chambered and #state.spares == spares)
 		assert(GunState.fire(gun, state, 9))
 	end,
@@ -218,7 +218,7 @@ return {
 		for id, data in Data do
 			local figures = assert(Figures[id], `{id} has no figures`)
 			assert(Points[id] and Make.rounds[data.caliber] and Sounds.get(figures.sounds), id)
-			assert((Guns.get(id) ~= nil) == Make.ready(figures, data.caliber), id)
+			assert(Guns.get(id), id)
 		end
 		local heavy = table.clone(Figures.ar556_sentry)
 		heavy.weight *= 2
@@ -239,6 +239,46 @@ return {
 					assert(speed < 340, `{def.id} from {any.id}: {speed} m/s`)
 				end
 			end
+		end
+	end,
+	["shells go in one at a time, and firing stops it"] = function()
+		local pump = Guns.get("m12_harrow")
+		local state = GunState.new(pump, 0)
+		state.mag, state.chambered, state.loose = 0, false, 20
+		local now = 100
+		assert(GunState.startReload(pump, state, now).kind == "open")
+		local function done(): string
+			now = state.reload.endsAt
+			return GunState.finishReload(pump, state, now)
+		end
+		assert(done() == "open" and done() == "round")
+		assert(state.chambered and state.mag == 0 and state.loose == 19, "the first one is ready to fire")
+		assert(done() == "round" and state.mag == 1)
+		assert(GunState.stop(pump, state, now) and state.reload.kind == "close")
+		assert(not GunState.stop(pump, state, now) and done() == "close" and state.reload == nil)
+		assert(GunState.fire(pump, state, now))
+		assert(GunState.blocked(pump, state, now + 0.3) == "cycling", "it has to be pumped first")
+		GunState.startReload(pump, state, now + 5)
+		while state.reload do
+			done()
+		end
+		assert(state.mag == pump.inside and GunState.rounds(state) == 9 and state.loose == 10)
+	end,
+	["a speedloader fills an empty revolver at once, and no gun holds too much"] = function()
+		local revolver = Guns.get("r357_lantern")
+		local state = GunState.new(revolver, 0)
+		assert(GunState.rounds(state) == 6 and not GunState.canReload(revolver, state))
+		state.mag, state.chambered, state.loose, state.spares = 0, false, 3, { 6 }
+		GunState.startReload(revolver, state, 0)
+		local kinds = {}
+		while state.reload do
+			table.insert(kinds, GunState.finishReload(revolver, state, state.reload.endsAt))
+		end
+		assert(table.concat(kinds, " ") == "open clip close", table.concat(kinds, " "))
+		assert(GunState.rounds(state) == 6 and state.loose == 3 and #state.spares == 0)
+		for _, any in Guns.list do
+			local full = GunState.rounds(GunState.new(any, 0))
+			assert(full == any.magSize or full == any.magSize + 1, any.id)
 		end
 	end,
 }

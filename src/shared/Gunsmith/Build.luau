@@ -107,7 +107,7 @@ local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig, data: Types.GunSlot
 		elseif spot.slot.name == "muzzle" then
 			local bare = part == nil
 				and data.factory[spot.path] == nil
-				and spot.holder.id == spots[1].holder.id
+				and (spot.holder.id == spots[1].holder.id or data.art[spot.holder.id] ~= nil)
 			if bare or (part and (data.art[part.id] or point == nil)) then
 				-- What the gun's own model has there.
 				at = spot.frame.Position + (base.points.Muzzle - own)

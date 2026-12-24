@@ -12,6 +12,8 @@ export type Input = {
 	mode: Guns.FireMode,
 	boltCatch: number,
 	charge: number, -- charging handle, 0..1
+	lift: number?, -- a bolt handle turned up, 0..1
+	open: number?, -- cylinder or barrels, 0..1
 }
 
 local GunParts = {}
@@ -20,6 +22,9 @@ GunParts.BOLT_TRAVEL = 0.26 -- studs, 73 mm
 local SLIDE_TRAVEL = 0.15
 
 local STUCK = 0.45
+local LIFT = 60 -- degrees
+local TIP = 35 -- degrees
+local SWING = 0.13 -- studs
 local BOLT_BACK, BOLT_HOME = 0.022, 0.058 -- seconds after the shot
 
 local SELECTOR: { [Guns.FireMode]: number } = { safe = 0, semi = -90, auto = -180 }
@@ -48,12 +53,29 @@ local function about(pivot: Vector3, rotation: CFrame): CFrame
 end
 
 function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
-	local pivots = gun.rig.pivots
-	local back = GunParts.boltBack(input)
+	local rig = gun.rig
+	local pivots = rig.pivots
+	-- Only a gun that loads itself throws its bolt back.
+	local back = if gun.action == "self"
+			and gun.reload ~= "cylinder"
+			and gun.reload ~= "breakOpen"
+		then GunParts.boltBack(input)
+		else input.charge
 	local moved: { [string]: CFrame } = {
-		Bolt = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * back),
+		Bolt = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * back)
+			* CFrame.Angles(0, 0, math.rad(LIFT * (input.lift or 0))),
 		Slide = CFrame.new(0, 0, SLIDE_TRAVEL * back),
 	}
+	if gun.action == "pump" then
+		moved.Pump = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * input.charge)
+	end
+	local open = input.open or 0
+	if gun.reload == "breakOpen" then
+		local tip = about(rig.pivots.Magazine, CFrame.Angles(math.rad(-TIP * open), 0, 0))
+		moved.Barrel, moved.Muzzle, moved.Receiver_Wood = tip, tip, tip
+	elseif gun.reload == "cylinder" and pivots.Cylinder then
+		moved.Cylinder = CFrame.new(-SWING * open, -SWING * 0.6 * open, 0)
+	end
 	if pivots.ChargingHandle then
 		moved.ChargingHandle = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * input.charge)
 	end
