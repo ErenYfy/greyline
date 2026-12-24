@@ -235,6 +235,31 @@ return {
 		local again = world.join(1, HERE)
 		assert(again.kicked == nil and world.load("Saves").data(again).person.parts.primary)
 	end,
+	["in the lobby you sort your real gear and stash"] = function()
+		local world, inventory, saves = start()
+		local player = world.join(1, HERE)
+		player.Character = nil -- nobody has a body in the lobby
+		inventory.lobby(player)
+		local data = saves.data(player)
+		local gun = data.person.parts.primary
+		local spot = { holder = data.stash.uid, grid = 1, x = 0, y = 20, turned = false }
+		world.ask(player, "InventoryAsk", "move", data.person.uid, gun.uid, data.stash.uid, spot)
+		assert(data.person.parts.primary == nil and Inventory.contains(data.stash, gun.uid))
+		assert(world.last(player, "GunState") == nil, "no gun in the hands")
+		world.ask(player, "InventoryAsk", "pick", data.stash.uid, gun.uid)
+		assert(data.person.parts.primary == gun)
+		world.ask(player, "InventoryAsk", "drop", gun.uid)
+		assert(data.person.parts.primary == gun and #world.drops == 0, "nothing gets thrown away")
+		local thief = world.join(2, HERE)
+		inventory.lobby(thief)
+		world.ask(thief, "InventoryAsk", "pick", data.person.uid, gun.uid)
+		assert(data.person.parts.primary == gun)
+		world.quit(player)
+		assert(world.saved.player_1.person.parts.primary == gun)
+		-- And straight into a raid with it.
+		local again, person = spawnIn(world, 1, HERE)
+		assert(person.parts.primary.uid == gun.uid and person ~= world.saved.player_1.person and again)
+	end,
 	["busy hands can't shoot"] = function()
 		local world, _, _, guns = start()
 		local player, person = spawnIn(world, 1, HERE)

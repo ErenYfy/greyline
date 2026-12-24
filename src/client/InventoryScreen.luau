@@ -125,8 +125,15 @@ local function drawTile(
 	return frame
 end
 
+-- What the third column shows.
 local function others(): { Items.Item }
 	local list = {}
+	-- In the lobby the stash is always there.
+	for _, root in InventoryClient.roots() do
+		if string.sub(root.id, 1, 6) == "@stash" then
+			table.insert(list, root)
+		end
+	end
 	for _, uid in looking do
 		local root = InventoryClient.roots()[uid]
 		if root then
@@ -333,7 +340,8 @@ local function press(kind: Enum.UserInputType)
 	if kind == Enum.UserInputType.MouseButton2 then
 		openMenu(tile, x, y)
 	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
-		local other = looking[1]
+		local first = others()[1]
+		local other = first and first.uid
 		send(InventoryMoves.quick(InventoryClient.roots(), person.uid, tile.root, tile.item, other))
 	else
 		drag = {
