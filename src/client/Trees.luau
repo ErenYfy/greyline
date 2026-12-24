@@ -6,6 +6,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Builder = require(ReplicatedStorage.Shared.Map.Builder)
+local Models = require("./Models")
 local Speed = require("./Speed")
 
 local Trees = {}
@@ -23,12 +25,12 @@ local spare: { [string]: { Model } } = {}
 local folder = Instance.new("Folder")
 folder.Name = "Trees"
 
-local function take(props: Instance, id: string): Model?
+local function take(id: string): Model?
 	local old = spare[id] and table.remove(spare[id])
 	if old then
 		return old
 	end
-	local source = props:FindFirstChild(id)
+	local source = Models.find("Props", id)
 	if source == nil then
 		return nil
 	end
@@ -54,7 +56,7 @@ local function give(tree: Tree)
 	end
 end
 
-local function draw(props: Instance, tree: Tree, eye: Vector3)
+local function draw(tree: Tree, eye: Vector3)
 	local away = ((tree.trunk.Position - eye) * Vector3.new(1, 0, 1)).Magnitude
 	local whole = away < Speed.now().trees + (if tree.whole then SLACK else 0)
 	if tree.model and tree.whole == whole then
@@ -62,7 +64,7 @@ local function draw(props: Instance, tree: Tree, eye: Vector3)
 	end
 	give(tree)
 	tree.whole = whole
-	local model = take(props, if whole then tree.id else tree.id .. FAR)
+	local model = take(if whole then tree.id else tree.id .. FAR)
 	if model then
 		local size = (tree.trunk:GetAttribute("Size") or 1) :: number
 		if math.abs(model:GetScale() - size) > 1e-3 then
@@ -74,11 +76,9 @@ local function draw(props: Instance, tree: Tree, eye: Vector3)
 	end
 end
 
-function Trees.start()
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local props = assets and assets:FindFirstChild("Props")
-	if props == nil then
-		return -- the server has already named what is missing
+local function grow()
+	if Models.count(Builder.grown) == 0 then
+		return
 	end
 	folder.Parent = workspace
 	-- Trunks come and go with what the server streams.
@@ -115,12 +115,16 @@ function Trees.start()
 		local eye, stop = camera.CFrame.Position, os.clock() + BUDGET
 		for _ = 1, #trees do
 			next = if next >= #trees then 1 else next + 1
-			draw(props, trees[next], eye)
+			draw(trees[next], eye)
 			if os.clock() > stop then
 				break
 			end
 		end
 	end)
+end
+
+function Trees.start()
+	Models.with(Builder.grown, grow)
 end
 
 return Trees

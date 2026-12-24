@@ -12,7 +12,9 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Models = require("./Models")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pointer = require("./Pointer")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -157,9 +159,19 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 		shown = now
 		if model then
 			model:destroy()
+			model = nil
+		end
+		local names = Pieces.needs(gun.id, gun)
+		local here = Models.here(names)
+		if not here then
+			Models.with(names, function()
+				if shown == now then
+					shown = "" -- drawn on the next frame
+				end
+			end)
 		end
 		local pivot = def.rig.pivots.Magazine
-		local made = GunModel.new(gun.id, pivot, gun)
+		local made = if here then GunModel.new(gun.id, pivot, gun) else nil
 		model = made
 		if made then
 			made.root.Parent = folder

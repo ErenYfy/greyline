@@ -57,6 +57,7 @@ export type Name =
 	| "DoorUse" -- client: opens, closes or unlocks this door model
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
+	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
 	| "LootNear" -- server to owner: things to find that came near (uid, item id, place), and uids that are gone or far
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
@@ -115,6 +116,7 @@ local NAMES: { Name } = {
 	"MarketRows",
 	"MarketMine",
 	"Thunder",
+	"Models",
 	"LootNear",
 	"DoorNo",
 	"MineClick",
@@ -156,6 +158,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	DoorUse = true,
 	Settings = true,
 	Callout = true,
+	Models = true,
 }
 
 local folder: Folder

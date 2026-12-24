@@ -1,12 +1,14 @@
 --!strict
 -- Puts the real models on every soldier this client can see. Where each mesh
--- goes is worked out in Shared/Wear/Fit; the models are in
--- ReplicatedStorage.Assets.Wear.<item id>, one MeshPart per piece.
+-- goes is worked out in Shared/Wear/Fit; the models are on
+-- the shelf Wear (client/Models), one MeshPart per piece.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Models = require("./Models")
 local Check = require(ReplicatedStorage.Shared.Wear.Check)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
@@ -37,14 +39,9 @@ local function load(id: string): Meshes
 	if models[id] then
 		return models[id]
 	end
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local wear = assets and assets:FindFirstChild("Wear")
-	local source = wear and wear:FindFirstChild(id)
+	local source = Models.find("Wear", id)
 	local meshes: Meshes = {}
-	-- There are no stand-ins on purpose: missing gear should be obvious.
-	if source == nil then
-		warn(`[Wear] no model for {id} in ReplicatedStorage.Assets.Wear`)
-	else
+	if source then
 		local found: { [string]: Check.Found } = {}
 		for _, mesh in source:GetDescendants() do
 			if mesh:IsA("MeshPart") then
@@ -84,11 +81,29 @@ local function swing(character: Model, now: Dressed)
 end
 
 local function dress(character: Model)
+	-- In the lobby everybody has a soldier, and only your own is ever shown.
+	local folder = character.Parent
+	if folder and folder.Name == "Mannequins" and character.Name ~= tostring(Players.LocalPlayer.UserId) then
+		return
+	end
 	local text = character:GetAttribute("Worn")
 	if type(text) ~= "string" then
 		return
 	end
 	local ids = Worn.read(text)
+	local names = {}
+	for _, id in ids do
+		table.insert(names, `Wear/{id}`)
+	end
+	if not Models.here(names) then
+		Models.with(names, function()
+			local again = watched[character]
+			if again then
+				again()
+			end
+		end)
+		return
+	end
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
 	local placed = Fit.solve(ids, pose(character))

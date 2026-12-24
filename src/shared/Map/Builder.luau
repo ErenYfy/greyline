@@ -2,7 +2,7 @@
 -- Turns a sketch (Map/Sketch) into parts. The raid's server builds the map with
 -- it, and a player's own screen in the lobby builds their hideout.
 --
--- Props are cloned from ReplicatedStorage.Assets.Props.<id>. A prop that isn't
+-- Props are cloned from the shelf Props (shared/Models). A prop that isn't
 -- in the game yet is left out and named in `missing`; nothing stands in.
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Fragile = require(ReplicatedStorage.Shared.Map.Fragile)
 local Lamps = require(ReplicatedStorage.Shared.Map.Lamps)
 local Loose = require(ReplicatedStorage.Shared.Map.Loose)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Props = require(ReplicatedStorage.Shared.Map.Props)
 local Sketch = require(ReplicatedStorage.Shared.Map.Sketch)
 local Surfaces = require(ReplicatedStorage.Shared.Map.Surfaces)
@@ -72,9 +73,7 @@ local function box(piece: Sketch.Piece): Instance
 end
 
 local function asset(kind: string, id: string): Instance?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local shelf = assets and assets:FindFirstChild(kind)
-	local found = shelf and shelf:FindFirstChild(id)
+	local found = Models.find(kind, id)
 	if found == nil then
 		Builder.missing[`{kind}/{id}`] = true
 	end
@@ -85,6 +84,32 @@ end
 -- player's own Client/Trees draws the tree on it, whole or light.
 local TRUNKS: { [string]: number } =
 	{ spruce_tall = 1.7, spruce_mid = 1.3, spruce_small = 0.8, birch_tall = 1.4, birch_mid = 1 }
+
+-- What each player's own screen puts on the map, so everyone needs it at once.
+Builder.grown = { "Props/grass_a", "Props/grass_b" }
+for id in TRUNKS do
+	table.insert(Builder.grown, `Props/{id}`)
+	table.insert(Builder.grown, `Props/{id}_far`)
+end
+
+-- Every model and picture the sketches take, as "shelf/id".
+function Builder.needs(sketches: { Sketch.Sketch }): { string }
+	local seen: { [string]: boolean }, names: { string } = {}, {}
+	for _, sketch in sketches do
+		for _, piece in sketch.pieces do
+			local shelf = if piece.kind == "prop"
+				then "Props"
+				elseif piece.kind == "overlay" then "Overlays"
+				else nil
+			local name = `{shelf}/{piece.id}`
+			if shelf and not seen[name] then
+				seen[name] = true
+				table.insert(names, name)
+			end
+		end
+	end
+	return names
+end
 
 local function trunk(piece: Sketch.Piece): Part
 	local wide, high = TRUNKS[piece.id] * piece.size[1], 14 * piece.size[1]

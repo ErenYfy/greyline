@@ -9,7 +9,9 @@ local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local ItemView = require("./ItemView")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Models = require("./Models")
 local Pegs = require(ReplicatedStorage.Shared.Hideout.Pegs)
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 
 local HideoutShow = {}
 
@@ -73,6 +75,22 @@ function HideoutShow.refresh(state: Hideout.State, root: Instance)
 	end
 	local now = table.concat(words, " ")
 	if now == shown then
+		return
+	end
+	-- All of them at once, when the last one has come.
+	local names: { string } = {}
+	for _, item in state.guns do
+		for _, name in Pieces.needs(item.id, item) do
+			table.insert(names, name)
+		end
+	end
+	for _, id in state.shown do
+		table.insert(names, `{Models.shelf(id)}/{id}`)
+	end
+	if not Models.here(names) then
+		Models.with(names, function()
+			seen = nil -- look again
+		end)
 		return
 	end
 	shown = now

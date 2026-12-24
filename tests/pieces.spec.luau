@@ -17,6 +17,13 @@ local function shelf(assets: any, name: string, ids: { string })
 	end
 end
 
+local function finder(assets: any): (shelf: string, id: string) -> any
+	return function(name, id)
+		local models = assets:FindFirstChild(name)
+		return models and models:FindFirstChild(id)
+	end
+end
+
 local function from(pieces: { any }): { [string]: number }
 	local count = {}
 	for _, piece in pieces do
@@ -39,17 +46,19 @@ return {
 		local assets = instances.new("Model", "Assets")
 		shelf(assets, "Guns", { ID })
 		shelf(assets, "GunParts", { "mount_riser_tall", "optic_dot_micro" })
-		local plain = from(Pieces.of(assets, ID, item, true))
+		local plain = from(Pieces.of(finder(assets), ID, item, true))
 		assert(
 			plain.Guns == 1 and plain.GunParts == 2 and not plain.GunsLite,
 			"a gun without a light version is gone"
 		)
+		local needs = Pieces.needs(ID, item, true)
+		assert(needs[1] == `GunsLite/{ID}` and table.find(needs, "GunPartsLite/optic_dot_micro"))
 		shelf(assets, "GunsLite", { ID })
 		shelf(assets, "GunPartsLite", { "optic_dot_micro" })
-		local light = from(Pieces.of(assets, ID, item, true))
+		local light = from(Pieces.of(finder(assets), ID, item, true))
 		assert(light.GunsLite == 1 and light.Guns == nil)
 		assert(light.GunPartsLite == 1 and light.GunParts == 1)
-		local own = from(Pieces.of(assets, ID, item))
+		local own = from(Pieces.of(finder(assets), ID, item))
 		assert(own.Guns == 1 and own.GunParts == 2 and own.GunsLite == nil and own.GunPartsLite == nil)
 	end,
 }

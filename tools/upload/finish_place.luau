@@ -6,12 +6,12 @@
 --
 -- tools/upload/ids.py finish puts it into the plugins folder.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local SLICE = 0.03 -- seconds of work between two frames, so Studio stays usable
 
-local shelf = ReplicatedStorage:FindFirstChild("Assets")
+local shelf = ServerStorage:FindFirstChild("Assets")
 if shelf == nil or not RunService:IsEdit() then
 	return
 end
