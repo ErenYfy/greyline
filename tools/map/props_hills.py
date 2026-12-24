@@ -431,9 +431,9 @@ def search_light(p):  # on a tripod, shines to -Y
 # --- Fields between the areas ---------------------------------------------------
 
 
-def boulder(seed, size, at, turn=0):
+def boulder(seed, size, at, turn=0, n=20, m=12):
     """One ice-age boulder, sunk a little into the ground."""
-    r, n, m = rng(seed), 20, 12
+    r = rng(seed)
     k = r.uniform(0, 6, 6)
     c, s, rings = math.cos(math.radians(turn)), math.sin(math.radians(turn)), []
     for j in range(m):
@@ -475,7 +475,7 @@ def stone_heap(p):  # what generations of farmers carried off the field
         s = r.uniform(0.45, 0.95) * (1.15 - 0.4 * (1 - t))
         at = (5.0 * t * math.cos(a), 3.4 * t * math.sin(a), 3.5 * (1 - t ** 2.1) + 0.05)
         tone = int(r.uniform(-16, 16))
-        p.add("concrete", tuple(c + tone // 8 * 8 for c in STONE), boulder(100 + i % 9, (s * 1.25, s, s * 0.8), at, r.uniform(0, 360)))
+        p.add("concrete", tuple(c + tone // 8 * 8 for c in STONE), boulder(100 + i % 9, (s * 1.25, s, s * 0.8), at, r.uniform(0, 360), 11, 7))
 
 
 @prop("hay_rack", "box")
