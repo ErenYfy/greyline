@@ -34,10 +34,11 @@ type Shared = {
 	market: { [string]: any },
 	messages: { [string]: { any } }, -- to players who aren't there
 	handlers: { [string]: any },
+	sessions: { [string]: any }, -- who has whose save open
 }
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {}, market = {}, messages = {}, handlers = {} }
+	return { saved = {}, memory = {}, market = {}, messages = {}, handlers = {}, sessions = {} }
 end
 
 function Server.new(together: Shared?): any
@@ -75,11 +76,12 @@ function Server.new(together: Shared?): any
 	function world.pass(seconds: number)
 		local stop = world.now + seconds
 		while world.now < stop - 1e-9 do
-			world.now += 1 / 60
+			local dt = world.frame or 1 / 60
+			world.now += dt
 			if world.physics then
-				world.physics(1 / 60)
+				world.physics(dt)
 			end
-			heartbeat.fire(1 / 60)
+			heartbeat.fire(dt)
 			local due = {}
 			for i = #world.tasks, 1, -1 do
 				if world.tasks[i].at <= world.now then
@@ -200,8 +202,14 @@ function Server.new(together: Shared?): any
 				return true
 			end,
 			StartSessionAsync = function(_, key: string)
+				-- Another server that still has it saves once more and lets go.
+				local other = shares.sessions[key]
+				if other then
+					other.OnLastSave.fire("External")
+					other.EndSession()
+				end
 				-- Like the real one's Reconcile: what is missing comes from a copy of the template.
-				local profile: any = { Data = world.saved[key] or {} }
+				local profile: any = { Data = deepCopy(world.saved[key] or {}) }
 				for name, value in template do
 					if profile.Data[name] == nil then
 						profile.Data[name] = deepCopy(value)
@@ -216,7 +224,7 @@ function Server.new(together: Shared?): any
 					end
 					shares.handlers[key] = handler
 				end
-				profile.OnSessionEnd = signal()
+				profile.OnSessionEnd, profile.OnLastSave = signal(), signal()
 				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
 				end
@@ -225,8 +233,12 @@ function Server.new(together: Shared?): any
 					profile.OnAfterSave.fire(profile.Data)
 				end
 				function profile.EndSession()
-					shares.handlers[key] = nil
+					if shares.sessions[key] == profile then
+						shares.sessions[key], shares.handlers[key] = nil, nil
+						profile.OnSessionEnd.fire()
+					end
 				end
+				shares.sessions[key] = profile
 				return profile
 			end,
 		}

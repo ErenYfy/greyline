@@ -156,6 +156,7 @@ return {
 		local three = lobby(game)
 		three.join(1)
 		three.pass(2)
+		mine = game.saved.player_1
 		assert(Money.has(mine.stash) == after + 900 and #mine.offers == 0)
 	end,
 	["taking it back, and offers that run out"] = function()

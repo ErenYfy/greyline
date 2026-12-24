@@ -16,33 +16,44 @@ local function ease(t: number): number
 	return c * c * (3 - 2 * c)
 end
 
--- Distance from a point to the nearest part of a path's middle line.
-function Ground.toPath(path: Plan.Path, x: number, z: number): number
-	local best = math.huge
+-- Distance from a point to the nearest part of a path's middle line, and how
+-- high the path is there.
+function Ground.toPath(path: Plan.Path, x: number, z: number): (number, number)
+	local best, high = math.huge, 0
 	for i = 1, #path.points - 1 do
 		local a, b = path.points[i], path.points[i + 1]
 		local dx, dz = b[1] - a[1], b[2] - a[2]
 		local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
-		best = math.min(best, math.sqrt((x - a[1] - dx * t) ^ 2 + (z - a[2] - dz * t) ^ 2))
+		local away = math.sqrt((x - a[1] - dx * t) ^ 2 + (z - a[2] - dz * t) ^ 2)
+		if away < best then
+			local from, to = a[3] or 0, b[3] or 0
+			best, high = away, from + (to - from) * t
+		end
+	end
+	return best, high
+end
+
+-- Studs outside the edge of the nearest road or rail line; below 0 on it.
+function Ground.offRoad(x: number, z: number): number
+	local best = math.huge
+	for _, kind in { Plan.roads, Plan.rails } do
+		for _, path in kind do
+			best = math.min(best, (Ground.toPath(path, x, z)) - path.width / 2)
+		end
 	end
 	return best
 end
 
--- Studs outside the edge of the nearest road; below 0 on the road.
-function Ground.offRoad(x: number, z: number): number
-	local best = math.huge
-	for _, road in Plan.roads do
-		best = math.min(best, Ground.toPath(road, x, z) - road.width / 2)
-	end
-	return best
+local function toPad(pad: Plan.Pad, x: number, z: number): number
+	local dx = math.max(pad.x0 - x, x - pad.x1)
+	local dz = math.max(pad.z0 - z, z - pad.z1)
+	return if dx > 0 and dz > 0 then math.sqrt(dx * dx + dz * dz) else math.max(dx, dz)
 end
 
 function Ground.offPad(x: number, z: number): (number, Plan.Pad?)
 	local best, which = math.huge, nil :: Plan.Pad?
 	for _, pad in Plan.pads do
-		local dx = math.max(pad.x0 - x, x - pad.x1)
-		local dz = math.max(pad.z0 - z, z - pad.z1)
-		local d = if dx > 0 and dz > 0 then math.sqrt(dx * dx + dz * dz) else math.max(dx, dz)
+		local d = toPad(pad, x, z)
 		if d < best then
 			best, which = d, pad
 		end
@@ -50,13 +61,46 @@ function Ground.offPad(x: number, z: number): (number, Plan.Pad?)
 	return best, which
 end
 
-function Ground.height(x: number, z: number): number
-	local road, pad = Ground.offRoad(x, z), Ground.offPad(x, z)
+-- How far the nearest road and yard are, and how high the level places near a
+-- point lie, the nearest counting most.
+local function flats(x: number, z: number): (number, number, number)
+	local road, pad = math.huge, math.huge
+	local sum, weight = 0, 0
+	for _, kind in { Plan.roads, Plan.rails } do
+		for _, path in kind do
+			local away, y = Ground.toPath(path, x, z)
+			away -= path.width / 2
+			road = math.min(road, away)
+			local near = math.max(away, 0) + 0.4
+			local w = 1 / (near * near * near * near)
+			sum += y * w
+			weight += w
+		end
+	end
+	for _, spot in Plan.pads do
+		local away = toPad(spot, x, z)
+		pad = math.min(pad, away)
+		local near = math.max(away, 0) + 0.4
+		local w = 1 / (near * near * near * near)
+		sum += (spot.y or 0) * w
+		weight += w
+	end
+	return road, pad, sum / weight
+end
+
+local function hill(x: number, z: number): number
 	local hills = math.noise(x / 210, z / 210, 3.7) * 13 + math.noise(x / 62, z / 62, 9.1) * 3.2 + 2.2
 	hills = math.max(hills, -3.5) -- hollows stay above the canal's water
-	hills += 34 * ease(1 - math.sqrt((x + 831) ^ 2 + z * z) / 230) -- radio hill
-	local small = math.noise(x / 17, z / 17, 1.3) * 0.7
-	local height = (hills + small) * ease((math.min(road, pad) - 4) / EASE)
+	for _, mound in Plan.mounds do
+		hills += mound.high * ease(1 - math.sqrt((x - mound.x) ^ 2 + (z - mound.z) ^ 2) / mound.reach)
+	end
+	return hills + math.noise(x / 17, z / 17, 1.3) * 0.7
+end
+
+function Ground.height(x: number, z: number): number
+	local road, pad, flat = flats(x, z)
+	local rise = ease((math.min(road, pad) - 4) / EASE)
+	local height = if rise > 0 then flat + (hill(x, z) - flat) * rise else flat
 	-- A shallow ditch both sides of the road, but not across a yard's entrance.
 	if road > 0 then
 		local dip = math.exp(-((road - DITCH) / 3.6) ^ 2) * 1.9
