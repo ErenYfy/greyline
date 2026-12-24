@@ -24,6 +24,7 @@ local RaidInsurance = require(Common.RaidInsurance)
 local RaidProgress = require(Common.RaidProgress)
 local Saves = require(Common.Saves)
 local Wear = require(Common.Wear)
+local Weather = require(Common.Weather)
 local Range = require("@self/Range")
 
 -- Brass and other loose bits touch the ground but never a player.
@@ -32,6 +33,7 @@ PhysicsService:RegisterCollisionGroup("Players")
 PhysicsService:CollisionGroupSetCollidable("Debris", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
 
+Weather.start()
 -- The map comes first: other systems read its tagged parts when they start.
 -- Set the attribute TestRange on Workspace to get the shooting range instead.
 if workspace:GetAttribute("TestRange") then

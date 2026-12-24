@@ -100,6 +100,30 @@ local function bodies(world: any): number
 end
 
 return {
+	["day and night are different raids"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a, b = lobby.join(1), lobby.join(2)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "start", false)
+		lobby.ask(b, "LobbyAsk", "start", true)
+		assert(not lobbyView(lobby, a).queue.late and lobbyView(lobby, b).queue.late)
+		lobby.pass(63)
+		assert(#lobby.trips == 2)
+		local hours = {}
+		for i, trip in lobby.trips do
+			assert(
+				trip.options.data.raid
+					~= (lobby.trips[i - 1] or { options = { data = {} } }).options.data.raid
+			)
+			local raid = raidServer(game, lobby.now)
+			lobby.quit(trip.player)
+			raid.join(trip.player.UserId, nil, trip.options.data)
+			raid.pass(2)
+			hours[i] = raid.lighting.ClockTime
+		end
+		assert(math.abs(math.abs(hours[1] - hours[2]) - 12) < 0.1)
+	end,
 	["a squad goes from the lobby into a raid, gets out, and meets again"] = function()
 		local game = Server.shared()
 		local lobby, other = lobbyServer(game), lobbyServer(game)
