@@ -18,6 +18,7 @@ local Progress = require("./Progress")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local RaidFlow = require("./RaidFlow")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Record = require(ReplicatedStorage.Shared.Progress.Record)
 local Saves = require("./Saves")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -174,15 +175,36 @@ local function onDeath(character: Model, death: Health.Death)
 	Progress.addXp(killer, Levels.kill(who, head))
 	local body = character:FindFirstChild("HumanoidRootPart")
 	local area = if body and body:IsA("BasePart") then areaOf(body.Position) else nil
+	local progress, from = Progress.of(killer), middle(killer)
+	if progress then
+		local far: number? = nil
+		if death.cause == "shot" and from and body and body:IsA("BasePart") then
+			far = (body.Position - from.Position).Magnitude
+		end
+		Record.kill(progress.record, who, head, far)
+	end
 	Progress.count(killer, { kind = "kill", who = who, head = head, with = death.cause, area = area })
 end
 
 local function onOut(player: Player, result: RaidFlow.Result)
 	stop(player)
+	local progress = Progress.of(player)
+	if progress and result.standing then
+		progress.record.runs += 1
+	elseif progress then
+		Record.raid(progress.record, {
+			outcome = result.outcome,
+			exit = result.exit,
+			time = result.time,
+			kills = result.players + result.enemies,
+			found = result.found,
+		})
+	end
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then
 		Progress.addXp(player, Levels.out(result.time, result.found))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
 	end
+	Progress.send(player)
 end
 
 function RaidProgress.start()

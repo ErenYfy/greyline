@@ -201,7 +201,7 @@ return {
 			for _, mark in sketch.marks do
 				local reach = if mark.tag == "LootPoint" or mark.tag == "QuestSpot"
 					then 5
-					elseif mark.tag == "DoorPoint" then 3 -- the mark is the hinge
+					elseif mark.tag == "DoorPoint" or mark.tag == "Fire" then 3 -- the hinge; the drum itself
 					elseif mark.tag == "EnemyPatrol" then 1
 					else 0
 				local onRoof = mark.at[2] > 10

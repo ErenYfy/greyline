@@ -11,7 +11,6 @@ local Guns = harness.shared("Guns")
 local GunPose = harness.shared("View/GunPose")
 local GunParts = harness.shared("View/GunParts")
 local ArmPose = harness.shared("View/ArmPose")
-local Holds = harness.shared("View/Holds")
 
 local Sleeve = harness.shared("View/Sleeve")
 local Uniforms = harness.shared("Wear/Uniforms")
@@ -20,7 +19,6 @@ local id, out = process.args[1], process.args[2]
 local uniform = process.args[3] or Uniforms.DEFAULT
 assert(id and out, "usage: lune run tools/preview/poses.luau <gun id> <out.json>")
 local gun = assert(Guns.get(id), `no gun {id}`)
-local hold = Holds[gun.hold]
 
 local function numbers(cf: any): { number }
 	return { cf:GetComponents() }
@@ -52,19 +50,17 @@ for _, shot: any in shots do
 		check = shot.check,
 		reload = shot.reload,
 	})
-	local left = ArmPose.solve(
-		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shot.aim or 0),
-		pose.support,
-		hold.left.pole:Lerp(hold.leftAimed.pole, shot.aim or 0)
-	)
-	local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
 	local moved = GunParts.solve(gun, {
 		sinceShot = 10,
 		boltOpen = shot.reload ~= nil and shot.reload.kind == "empty" and shot.reload.progress < 0.635,
 		trigger = 0,
 		mode = "auto",
 		boltCatch = pose.boltCatch,
-		charge = 0,
+		charge = pose.charge,
+		lift = pose.lift,
+		open = pose.open,
 	})
 	local parts = {}
 	for name, cf in moved do

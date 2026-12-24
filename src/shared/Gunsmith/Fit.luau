@@ -19,6 +19,7 @@ export type Problem =
 	| "blocked" -- doesn't go together with another part
 	| "needs" -- needs another part first
 	| "caliber"
+	| "room" -- the rail is too short for all the sights on it
 
 -- One place on the gun as it is now, with or without a part in it.
 export type Spot = {
@@ -28,6 +29,8 @@ export type Spot = {
 	item: Item?,
 	part: Part?,
 	closed: boolean, -- covered by another part
+	crowded: boolean, -- no room for it on the rail
+	stretch: number, -- how much further forward the front one of two sights sits
 	frame: CFrame, -- in the gun's space
 }
 
@@ -56,6 +59,8 @@ end
 function Fit.suits(data: Types.GunSlots, slot: Slot, part: Part): Problem?
 	if not has(slot.kinds, part.kind) then
 		return "slot"
+	elseif not part.made and data.art[part.id] == nil then
+		return "slot" -- nothing to show for it on this gun
 	end
 	local connects = has(slot.codes, part.id)
 	for _, code in part.codes do
@@ -77,6 +82,61 @@ local function roll(slot: Slot): CFrame
 	return CFrame.Angles(0, 0, math.rad(slot.roll or 0))
 end
 
+-- Back to front, how sights line up on one rail.
+local ROW = { "magnifier", "optic", "offset", "clipon" }
+local OVERHANG = 0.04 -- studs a foot can stick out over the end of a rail
+local PAIR_FOOT = 0.05 -- half of what one folding sight takes up
+
+type Row = { [string]: { shift: number, crowded: boolean, stretch: number } }
+
+-- Slides the sights on a rail along until none stands in another. The first
+-- choice is where each slot is.
+local function lineUp(slots: { Slot }, fitted: { [string]: Item }): Row
+	local row: Row = {}
+	local at: { [string]: Slot } = {}
+	for _, slot in slots do
+		at[slot.name] = slot
+	end
+	local rail = at.optic and at.optic.rail
+	if rail == nil then
+		return row
+	end
+	local back, front = rail[1] + OVERHANG, rail[2] - OVERHANG
+	local irons = fitted.irons and Parts.get(fitted.irons.id)
+	if at.irons and irons and irons.apart then
+		row.irons = { shift = 0, crowded = false, stretch = rail[1] - rail[2] - 2 * PAIR_FOOT - irons.apart }
+		back = rail[1] - 2 * PAIR_FOOT
+		front = rail[2] + 2 * PAIR_FOOT
+	end
+	local on: { { name: string, z: number, foot: { number } } } = {}
+	for _, name in ROW do
+		local part = fitted[name] and Parts.get(fitted[name].id)
+		if at[name] and part and part.foot then
+			table.insert(on, { name = name, z = at[name].at.Z, foot = part.foot })
+		end
+	end
+	if #on == 0 or (#on == 1 and row.irons == nil) then
+		return row
+	end
+	-- Forward is -Z. First everything out of the way of what's behind it, then
+	-- back again as far as the end of the rail asks.
+	local edge = back
+	for _, sight in on do
+		sight.z = math.min(sight.z, edge - sight.foot[1])
+		edge = sight.z + sight.foot[2]
+	end
+	edge = front
+	for i = #on, 1, -1 do
+		local sight = on[i]
+		sight.z = math.max(sight.z, edge - sight.foot[2])
+		edge = sight.z + sight.foot[1]
+	end
+	for _, sight in on do
+		row[sight.name] = { shift = sight.z - at[sight.name].at.Z, crowded = edge > back + 1e-3, stretch = 0 }
+	end
+	return row
+end
+
 -- Every place on the gun, parents before children.
 function Fit.spots(gun: Item): { Spot }
 	local data = GunData[gun.id]
@@ -87,15 +147,30 @@ function Fit.spots(gun: Item): { Spot }
 	local covered: { [string]: boolean } = {}
 	local function visit(holder: Item, slots: { Slot }, frame: CFrame, before: string)
 		local fitted: { [string]: Item } = holder.parts or {}
+		local row = lineUp(slots, fitted)
 		for _, slot in slots do
+			local moved = row[slot.name]
 			local item = fitted[slot.name]
 			local part = item and Parts.get(item.id)
 			local path = before .. slot.name
 			local at = frame * CFrame.new(slot.at) * roll(slot)
-			if part and part.place and before == "" then
+			if moved then
+				at = frame * CFrame.new(slot.at + Vector3.new(0, 0, moved.shift)) * roll(slot)
+			end
+			local eye = part and part.points and part.points.EyeRear
+			if
+				part
+				and part.place
+				and before == ""
+				and (part.placeOn == nil or has(part.placeOn, gun.id))
+			then
 				at = CFrame.new(part.place)
+			elseif slot.ring and eye then
+				at *= CFrame.new(0, -eye.Y, 0)
 			elseif part and UPRIGHT[part.kind] then
 				at = CFrame.new(at.Position)
+			elseif part and part.hangs then
+				at *= CFrame.Angles(0, 0, math.pi)
 			end
 			table.insert(spots, {
 				path = path,
@@ -104,6 +179,8 @@ function Fit.spots(gun: Item): { Spot }
 				item = item,
 				part = part,
 				closed = false,
+				crowded = moved ~= nil and moved.crowded,
+				stretch = if moved then moved.stretch else 0,
 				frame = at,
 			})
 			if item and part then
@@ -182,6 +259,8 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 			return problem, part, nil
 		elseif spot.closed then
 			return "covered", part, nil
+		elseif spot.crowded then
+			return "room", part, nil
 		elseif part.kind == "magazine" and part.caliber ~= caliber then
 			return "caliber", part, nil
 		end

@@ -15,6 +15,7 @@ local TABS: { { page: string, text: string } } = {
 	{ page = "hideout", text = "HIDEOUT" },
 	{ page = "market", text = "MARKET" },
 	{ page = "quests", text = "QUESTS" },
+	{ page = "player", text = "PLAYER" },
 	{ page = "insurance", text = "INSURANCE" },
 	{ page = "uniform", text = "UNIFORM" },
 	{ page = "settings", text = "SETTINGS" },

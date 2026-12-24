@@ -129,7 +129,8 @@ function Server.new(together: Shared?): any
 	local playersService: any = { PlayerAdded = signal(), PlayerRemoving = signal() }
 	function playersService.CreateHumanoidModelFromDescriptionAsync()
 		assert(not world.noBodies, "no body")
-		return instances.fresh(nil, nil)
+		world.lastBody = instances.fresh(nil, nil) -- an enemy's or a mannequin's
+		return world.lastBody
 	end
 	function playersService.GetPlayers()
 		return table.clone(world.players)

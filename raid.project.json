@@ -41,6 +41,7 @@
 		},
 		"Workspace": {
 			"$properties": {
+				"FallenPartsDestroyHeight": -6000,
 				"StreamingEnabled": true,
 				"StreamingTargetRadius": 768,
 				"StreamingMinRadius": 64

@@ -8,6 +8,7 @@ return {
 		Mount_barrel = Vector3.new(0.0000, 0.0000, -0.5503),
 		Mount_bipod = Vector3.new(0.0000, -0.1082, -1.3486),
 		Mount_handguard = Vector3.new(0.0000, -0.1009, -0.5503),
+		Mount_muzzle = Vector3.new(0.0000, 0.0000, -2.0760),
 		Mount_optic = Vector3.new(0.0000, 0.1757, -0.0734),
 		Mount_stock = Vector3.new(0.0000, -0.0422, 0.5136),
 		Muzzle = Vector3.new(0.0000, 0.0000, -2.2672),

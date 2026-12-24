@@ -139,7 +139,7 @@ def material(surface, clear=0.0, glow=False, overlay=False):
         im.interpolation = "Cubic" if folder == "leaves/" else "Linear"
         link(im.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.85 if folder else 0.45
-        if surface == "prints":  # stencils show only their letters
+        if surface in ("prints", "notices"):  # stencils show only their letters
             alpha = im.outputs["Alpha"]
         if folder:
             if folder == "leaves/":  # alpha cut-out as the game does it, plus light through the leaf
@@ -364,6 +364,36 @@ def ground():
     show("ground", me)
 
 
+def water():
+    """The canal: dark, a little green, with small ripples."""
+    g = DATA["ground"]
+    level = g.get("water")
+    if level is None or min(map(min, g["rows"])) > level:
+        return
+    x0, y1 = g["x0"] - MX, MZ - g["z0"]
+    x1, y0 = x0 + (len(g["rows"][0]) - 1) * g["step"], y1 - (len(g["rows"]) - 1) * g["step"]
+    me = bpy.data.meshes.new("water")
+    me.from_pydata([(x0, y0, level), (x1, y0, level), (x1, y1, level), (x0, y1, level)], [], [(0, 1, 2, 3)])
+    m = bpy.data.materials.new("water")
+    m.use_nodes = True
+    n, link = m.node_tree.nodes, m.node_tree.links.new
+    bsdf = n["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0.022, 0.034, 0.028, 1)
+    bsdf.inputs["Roughness"].default_value = 0.07
+    geo, wide, bump = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeMapping"), n.new("ShaderNodeBump")
+    wide.inputs["Scale"].default_value = (0.16, 0.34, 1)
+    noise = n.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 1.0, 5
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.22, 1
+    link(geo.outputs["Position"], wide.inputs[0])
+    link(wide.outputs[0], noise.inputs["Vector"])
+    link(noise.outputs[0], bump.inputs["Height"])
+    link(bump.outputs[0], bsdf.inputs["Normal"])
+    finish(m, bsdf.outputs[0])
+    me.materials.append(m)
+    show("water", me)
+
+
 def doors():
     for k in DATA["marks"]:
         if k["tag"] == "DoorPoint":
@@ -393,7 +423,12 @@ def distance():
         m = Matrix.Translation((x, y, up)) @ Matrix.Rotation(r.uniform(0, 6), 4, "Z") @ Matrix.Scale(r.uniform(0.85, 1.4), 4)
         show("far", prop_mesh(["spruce_tall", "spruce_mid", "birch_tall"][int(r.choice(3, p=[0.55, 0.3, 0.15]))]), m)
     me = bpy.data.meshes.new("far")
-    me.from_pydata([(-2500, -2500, -1.6), (2500, -2500, -1.6), (2500, 2500, -1.6), (-2500, 2500, -1.6)], [], [(0, 1, 2, 3)])
+    # Flat land all round, with the area itself left out: a canal is deeper than this.
+    a, b, c, d = (0, 0, 0, 0) if station else (x0, y0, x1, y1)
+    out, sheets = 2500, []
+    for p, q, r1, s in ((-out, -out, out, b), (-out, d, out, out), (-out, b, a, d), (c, b, out, d)):
+        sheets += [(p, q, -1.6), (r1, q, -1.6), (r1, s, -1.6), (p, s, -1.6)]
+    me.from_pydata(sheets, [], [tuple(range(i, i + 4)) for i in range(0, 16, 4)])
     m = bpy.data.materials.new("far")
     m.use_nodes = True
     m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.075, 0.08, 0.035, 1)
@@ -495,6 +530,24 @@ SHOTS = {"Gasstation": {
     "corridor": ((-512, 7, 230), (-400, 5.6, 230), 72, IN),
     "flat": ((-406.6, 7.4, 323), (-423, 3.6, 305), 78, IN),
     "above_blocks": ((-250, 130, 560), (-480, 0, 310), 50),
+}, "Docks": {
+    "quay": ((-560, 6.4, 657), (-430, 10, 632), 60),
+    "waterside": ((-399, -4, 717), (-452, 9, 640), 74),
+    "piers": ((-440, 6.4, 686), (-340, 0, 694), 60),
+    "crossing": ((-381, 6.4, 757), (-384, 9, 640), 60),
+    "fish": ((-452, 6.2, 574), (-385, 4.5, 538), 72, HALL),
+    "boats": ((-400, 6.2, 643), (-440, 6, 604), 74, HALL),
+    "gallery": ((-446, 18.4, 643), (-385, 4, 616), 72, HALL),
+    "cage": ((-318, 6.2, 643), (-258, 4, 604), 70, HALL),
+    "road": ((-212, 6.2, 508), (-330, 12, 548), 60),
+    "above_docks": ((-560, 120, 860), (-370, 0, 630), 48),
+}, "Canalbridge": {
+    "deck": ((-5, 6, 634), (2, 6, 730), 62),
+    "side": ((-104, 9, 688), (0, -1, 706), 52),
+    "under": ((-33.5, -1.8, 681.5), (20, -4.5, 676), 70),
+    "water_level": ((74, -5, 716), (0, -2, 700), 60),
+    "far_end": ((13, 6, 806), (-3, 5, 700), 62),
+    "above_bridge": ((-150, 95, 590), (0, -4, 716), 48),
 }, "Railyard": {
     "yard": ((452, 7, -272), (620, 9, -248), 62),
     "tunnel": ((872, 6.5, -262), (960, 9, -246), 56),
@@ -543,6 +596,7 @@ if __name__ == "__main__":
     (OUT / "shots").mkdir(exist_ok=True)
     build()
     ground()
+    water()
     doors()
     grass()
     distance()

@@ -241,7 +241,7 @@ return {
 		world.pass(3)
 		assert(guns.held(player) == gun)
 		world.ask(player, "GunReload")
-		world.pass(1.8)
+		world.pass(2.3) -- the first goes straight into the chamber
 		world.ask(player, "GunReload", "stop")
 		world.pass(1.5)
 		local loaded = #(gun.rounds or {}) + (if gun.chamber then 1 else 0)

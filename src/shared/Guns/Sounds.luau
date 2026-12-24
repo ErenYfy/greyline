@@ -2,7 +2,10 @@
 -- What each gun sounds like. A gun names its set; guns that sound the same in
 -- real life share one. The names are the files in sounds/guns/parts (project
 -- folder), all cut from recordings of the real gun or its closest relative.
+local Leads = require("./SoundLeads")
 local Sounds = require("../Sounds")
+
+export type Timed = { at: number, name: string }
 
 export type Set = {
 	shot: { string }, -- several takes, so automatic fire isn't a loop
@@ -261,6 +264,27 @@ end
 -- One part of the reload of this set, or nothing if it has no such part.
 function GunSounds.part(set: string, name: Handling): { string }
 	return Sounds.takes(`guns/handling/{GunSounds.get(set).handling}/{name}`)
+end
+
+-- When a sound of a move that takes `length` seconds has to be started, so that
+-- the click itself is heard on time: the recordings begin up to a third of a
+-- second before it.
+function GunSounds.starts(set: string, sound: Timed, length: number): number
+	local leads: { [string]: number } = Leads[GunSounds.get(set).handling] or {}
+	local lead: number = leads[sound.name] or 0
+	return math.max(0, sound.at * length - lead)
+end
+
+-- What should be started between two moments of a move, in seconds since it began.
+function GunSounds.due(set: string, sounds: { Timed }, length: number, from: number, to: number): { Handling }
+	local found: { Handling } = {}
+	for _, sound in sounds do
+		local start = GunSounds.starts(set, sound, length)
+		if start > from and start <= to then
+			table.insert(found, sound.name :: any)
+		end
+	end
+	return found
 end
 
 return GunSounds

@@ -55,6 +55,11 @@ for ob in load(os.path.join(items, gun + "_v2", gun + ".blend")):
         place(ob, own)
 for part in scene_file["parts"]:
     for ob in load(os.path.join(items, part["id"], part["id"] + ".blend")):
+        name = ob.name.split(".")[0]
+        if name in part["without"]:
+            ob.hide_render = True
+        elif name == "SightFront":
+            ob.matrix_world = Matrix.Translation((part["stretch"], 0, 0)) @ ob.matrix_world
         place(ob, part["frame"])
 
 seen = TO_BLENDER @ matrix(scene_file["camera"])

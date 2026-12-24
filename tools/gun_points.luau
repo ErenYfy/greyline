@@ -24,9 +24,16 @@ type Rig = {
 	bboxMax: { number },
 }
 
+-- Points a model lacks or has in the wrong place.
+local mended: { [string]: { [string]: { number } } } =
+	serde.decode("json", fs.readFile("tools/mended_points.json"))
+
 -- Older models leave out a point that follows from the others.
-local function complete(rig: Rig)
+local function complete(rig: Rig, id: string)
 	local points, pivots = rig.points, rig.pivots
+	for name, point in mended[id] or {} do
+		points[name] = point
+	end
 	local trigger = points.Trigger or pivots.Trigger
 	points.PistolGrip = points.PistolGrip or { trigger[1] - 0.06, 0, trigger[3] - 0.03 }
 	points.Handguard = points.Handguard or { trigger[1] + 0.03, 0, trigger[3] }
@@ -67,7 +74,7 @@ end
 
 local function write(from: string, id: string)
 	local rig: Rig = serde.decode("json", fs.readFile(`{from}/rig.json`))
-	complete(rig)
+	complete(rig, id)
 	local a, b = rig.bboxMin, rig.bboxMax
 	local lines = {
 		"--!strict",

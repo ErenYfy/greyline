@@ -86,7 +86,17 @@ for mesh, frame in layout.own do
 	own[mesh] = if frame then numbers(frame) else false
 end
 for _, part in layout.parts do
-	table.insert(parts, { id = part.id, kind = part.kind, frame = numbers(part.frame) })
+	local without = {}
+	for mesh in part.without do
+		table.insert(without, mesh)
+	end
+	table.insert(parts, {
+		id = part.id,
+		kind = part.kind,
+		frame = numbers(part.frame),
+		without = without,
+		stretch = part.stretch,
+	})
 end
 for id in pictures do
 	table.insert(wanted, id)

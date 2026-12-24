@@ -52,6 +52,7 @@ SHARP_UNIFORM = 500  # also on the player's own arms
 SOFT = {"Roughness", "Metalness"}  # half of that does for how it shines
 SMALLEST = 64
 GUN_STUDS = 3.57  # studs in a metre for guns and their parts
+OWNER = {}  # pieces cut out of another one take its pictures: {piece: other}
 
 
 def gun_pieces(folder, name, lite=False):
