@@ -33,6 +33,7 @@ local Surfaces: { [string]: Surface } = {
 	leaf_spruce = { base = "SmoothPlastic", tile = 1, picture = true },
 	leaf_weed = { base = "SmoothPlastic", tile = 1, picture = true },
 	netting = { base = "SmoothPlastic", tile = 1, picture = true },
+	notices = { base = "SmoothPlastic", tile = 1, picture = true },
 	paint = { base = "SmoothPlastic", tile = 10 },
 	planks = { base = "WoodPlanks", tile = 5 },
 	plaster = { base = "Plaster", tile = 14 },

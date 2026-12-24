@@ -325,7 +325,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.model:SetAttribute("Doing", order.state)
 	e.model:SetAttribute("Crouched", order.crouch)
 	if order.say then
-		-- Client side listens to this for the voices. The number makes every shout a new one.
+		-- What it shouts, without a sound. The number makes every shout a new one.
 		e.words += 1
 		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
 	end

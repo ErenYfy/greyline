@@ -41,7 +41,14 @@ function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?): { Piece
 				name = "Pump"
 			end
 			basePart(model, function(part)
-				table.insert(pieces, { part = part, name = name, rest = fitted.frame * part.CFrame })
+				if fitted.without[part.Name] then
+					return
+				end
+				local rest = fitted.frame * part.CFrame
+				if part.Name == "SightFront" then
+					rest = fitted.frame * CFrame.new(0, 0, -fitted.stretch) * part.CFrame
+				end
+				table.insert(pieces, { part = part, name = name, rest = rest })
 			end)
 		elseif fitted.kind ~= "magazine" then
 			warn(`[Guns] no model for {fitted.id} in ReplicatedStorage.Assets.GunParts`)
