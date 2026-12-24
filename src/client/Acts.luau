@@ -53,6 +53,7 @@ type Actor = {
 	root: BasePart,
 	chest: BasePart,
 	joints: { [string]: Joint },
+	turns: { [Motor6D]: CFrame }, -- as they were set last
 	motion: BodyMotion.Motion,
 	last: CFrame,
 	waited: number,
@@ -271,14 +272,23 @@ local function leave(a: Actor)
 		return
 	end
 	a.still = true
-	for _, joint in a.joints do
-		joint.motor.Transform = CFrame.new()
+	for motor in a.turns do
+		motor.Transform = CFrame.new()
 	end
+	table.clear(a.turns)
 	local held = a.held
-	local mount = held and held.mount:FindFirstChild("GunMount") :: Motor6D?
-	if mount then
-		mount.Transform = CFrame.new()
+	if held and held.moved then
+		held.moved = false
+		for _, piece in held.pieces do
+			piece.part.LocalTransparencyModifier = 0
+			piece.weld.C0 = piece.rest
+		end
 	end
+end
+
+local function turn(a: Actor, motor: Motor6D, to: CFrame)
+	a.turns[motor] = to
+	motor.Transform = to
 end
 
 local function number(a: Actor, name: string): number
@@ -318,15 +328,16 @@ local function step(a: Actor, now: number, dt: number)
 		act = pose,
 		stow = stow,
 	}, dt)
-	for name, turn in solved.joints do
+	table.clear(a.turns)
+	for name, by in solved.joints do
 		-- On top of wherever the server's own pose is right now.
 		local joint = a.joints[name]
-		joint.motor.Transform = joint.motor.C0:Inverse() * joint.rest * turn
+		turn(a, joint.motor, joint.motor.C0:Inverse() * joint.rest * by)
 	end
 	if held and solved.gun then
 		local mount = held.mount:FindFirstChild("GunMount") :: Motor6D?
 		if mount then
-			mount.Transform = mount.C0:Inverse() * solved.gun
+			turn(a, mount, mount.C0:Inverse() * solved.gun)
 		end
 		pieces(held, solved, motion.now - motion.shotAt)
 	end
@@ -346,6 +357,7 @@ local function forget(character: Model)
 	local a = actors[character]
 	if a then
 		actors[character] = nil
+		leave(a) -- the same body may come back later
 		putAway(a)
 		for _, connection in a.connections do
 			connection:Disconnect()
@@ -379,6 +391,7 @@ local function add(character: Model): boolean
 		root = root,
 		chest = chest,
 		joints = joints,
+		turns = {},
 		motion = BodyMotion.new(),
 		last = root.CFrame,
 		waited = 0,
@@ -414,7 +427,6 @@ local function add(character: Model): boolean
 	table.insert(
 		a.connections,
 		humanoid.Died:Connect(function()
-			leave(a)
 			forget(character) -- the body falls by itself
 		end)
 	)
@@ -473,6 +485,11 @@ function Acts.start()
 			elseif away < COARSE or a.waited > dt * 1.5 then
 				step(a, now, a.waited)
 				a.waited = 0
+			else
+				-- Roblox may have put the joints back to rest for this frame.
+				for motor, to in a.turns do
+					motor.Transform = to
+				end
 			end
 		end
 	end)
