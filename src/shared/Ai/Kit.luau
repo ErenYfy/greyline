@@ -184,7 +184,7 @@ function Kit.make(
 			local choices: { Items.Def } = {}
 			local on = Worn.list(person)
 			for _, def in Items.list do
-				if table.find(def.slots, worn.slot) and Rules.clash(on, def.id) == nil then
+				if table.find(def.slots, worn.slot) and not def.trophy and Rules.clash(on, def.id) == nil then
 					table.insert(choices, def)
 				end
 			end
