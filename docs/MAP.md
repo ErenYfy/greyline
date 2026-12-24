@@ -79,6 +79,10 @@ New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `p
 - `lune run tools/map/fight mapout && python tools/map/fight.py mapout out.png` measures the whole map: how far one is seen, distance to cover, what each start sees, loot and enemies per area, empty land. Leaves count as open.
 - `LIGHT=night|fog|rain|nightfog python tools/map/render.py …` draws an area in that light. `FIELD=x0,z0,x1,z1 lune run tools/map/dump mapout Field` writes a piece of the open land to draw.
 
+## Keeping models light
+
+`kit.py` gives a round thing only the sides it needs (`MISS`) and leaves the rounding off thin bars. Before placing a model dozens of times, check its triangles times its count: `look.py` prints them. Roblox draws distant models with less detail by itself. Leaving out furniture deep inside buildings isn't worth it, because the windows show nearly all of it.
+
 ## Looking at the whole map
 
 `lune run tools/map/whole` takes about a minute. It walks the whole map on foot from every spawn and names ground nobody reaches, places nobody gets out of (at the canal that only means swimming), things of two areas that stand in each other, and faces at the same height that would flicker. Run it after changing where areas meet. `tools/map/dump <out> Whole` writes everything for a picture from above.
