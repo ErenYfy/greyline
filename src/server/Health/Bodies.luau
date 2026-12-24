@@ -11,20 +11,44 @@ local PUSH = 9 -- studs per second the last hit gives the part it struck
 local folder: Folder? = nil
 local lying: { Model } = {}
 
+-- How far each joint of a limp body goes. `middle` is halfway through what it can
+-- bend, in degrees forward; `cone` is how far it goes from there to every side
+-- and `twist` around itself. So knees fold back and elbows fold forward only.
+type Limits = { middle: number, cone: number, twist: number, up: boolean? }
+local LIMITS: { [string]: Limits } = {
+	Waist = { middle = -10, cone = 25, twist = 45, up = true },
+	Neck = { middle = -5, cone = 35, twist = 50, up = true },
+	Shoulder = { middle = 50, cone = 85, twist = 45 },
+	Elbow = { middle = 65, cone = 65, twist = 25 },
+	Wrist = { middle = 0, cone = 20, twist = 15 },
+	Hip = { middle = 40, cone = 55, twist = 25 },
+	Knee = { middle = -62, cone = 62, twist = 12 },
+	Ankle = { middle = 0, cone = 30, twist = 12 },
+}
+local STIFF = 30 -- a body isn't a rope
+
 local function loosen(motor: Motor6D)
 	local upper, lower = motor.Part0, motor.Part1
-	if upper == nil or lower == nil then
+	local limits = LIMITS[(string.gsub(string.gsub(motor.Name, "Left", ""), "Right", ""))]
+	if upper == nil or lower == nil or limits == nil then
 		return
 	end
+	-- Where the joint is at rest, however the soldier stood.
+	local place = upper:FindFirstChild(`{motor.Name}RigAttachment`)
+	local rest = if place and place:IsA("Attachment") then place.CFrame else motor.C0
+	-- The cone is around the attachment's X, which goes along the limb.
+	local along = CFrame.Angles(0, 0, math.rad(if limits.up then 90 else -90))
 	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
-	from.CFrame, to.CFrame = motor.C0, motor.C1
+	from.CFrame = rest * CFrame.Angles(math.rad(limits.middle), 0, 0) * along
+	to.CFrame = motor.C1 * along
 	from.Parent, to.Parent = upper, lower
 	local joint = Instance.new("BallSocketConstraint")
 	joint.Attachment0, joint.Attachment1 = from, to
 	joint.LimitsEnabled = true
-	joint.UpperAngle = if motor.Name == "Neck" or motor.Name == "Waist" then 25 else 65
+	joint.UpperAngle = limits.cone
 	joint.TwistLimitsEnabled = true
-	joint.TwistLowerAngle, joint.TwistUpperAngle = -30, 30
+	joint.TwistLowerAngle, joint.TwistUpperAngle = -limits.twist, limits.twist
+	joint.MaxFrictionTorque = STIFF
 	joint.Parent = lower
 	motor.Enabled = false
 end

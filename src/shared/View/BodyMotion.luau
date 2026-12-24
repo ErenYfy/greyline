@@ -1,0 +1,236 @@
+--!strict
+-- Carries a soldier's body from one moment to the next: steps that follow the
+-- distance walked, going down and getting up, a gun taken up and put away. Give
+-- it what somebody is doing right now, and it answers with BodyPose's pose.
+local ActPose = require("./ActPose")
+local BodyPose = require("./BodyPose")
+local Cycles = require("./Cycles")
+local Ease = require("../Core/Ease")
+local GunTypes = require("../Guns/Types")
+local WorldSounds = require("../WorldSounds")
+
+export type Wants = {
+	velocity: Vector3, -- studs a second, seen from the body
+	turned: number, -- radians to the left since the last time
+	crouch: number,
+	prone: boolean,
+	lean: number,
+	aside: number,
+	pitch: number, -- radians
+	gun: GunTypes.Gun?,
+	low: boolean, -- carried, not aimed
+	reload: GunTypes.ReloadKind?,
+	act: ActPose.Pose?,
+	stow: boolean, -- both hands are needed for the act
+}
+
+export type Motion = {
+	now: number,
+	phase: number,
+	steps: number, -- footfalls so far
+	velocity: Vector3,
+	moving: number,
+	crouch: number,
+	prone: number,
+	lean: number,
+	aside: number,
+	pitch: number,
+	air: number,
+	low: number,
+	armed: number,
+	away: number,
+	doing: number,
+	gun: GunTypes.Gun?,
+	act: ActPose.Pose?,
+	reload: GunTypes.ReloadKind?,
+	reloadAt: number,
+	shotAt: number,
+	planted: { [string]: BodyPose.Foot },
+	left: Vector3, -- the hands a moment ago
+	right: Vector3,
+	shift: { left: Vector3, right: Vector3 }?, -- what they still have to go to a new gun
+	shuffle: number?, -- 0 to 1 while the feet step around to where the body looks
+}
+
+local BodyMotion = {}
+
+local TELEPORT = 60 -- studs a second; nobody is that fast
+local FALLING = 9 -- studs a second up or down that no stairs give
+local CATCH = 10 -- how quickly the legs notice a change of pace
+local TIMES = {
+	moving = 0.2,
+	crouch = 0.25,
+	prone = 0.6,
+	lean = 0.22,
+	aside = 0.22,
+	air = 0.12,
+	low = 0.25,
+	act = 0.15,
+}
+local STOW, DRAW = 0.3, 0.4 -- seconds
+local TWIST = math.rad(35) -- how far the body turns before the feet follow
+local SHUFFLE = 0.4 -- seconds for both of them
+local KICK = 0.12 -- seconds until the gun is back after a shot
+
+function BodyMotion.new(): Motion
+	return {
+		now = 0,
+		phase = 0,
+		steps = 0,
+		velocity = Vector3.zero,
+		moving = 0,
+		crouch = 0,
+		prone = 0,
+		lean = 0,
+		aside = 0,
+		pitch = 0,
+		air = 0,
+		low = 0,
+		armed = 0,
+		away = 0,
+		doing = 0,
+		gun = nil,
+		act = nil,
+		reload = nil,
+		reloadAt = 0,
+		shotAt = -100,
+		planted = { Left = { turn = 0, up = 0 }, Right = { turn = 0, up = 0 } },
+		left = Vector3.zero,
+		right = Vector3.zero,
+		shift = nil,
+		shuffle = nil,
+	}
+end
+
+function BodyMotion.shot(m: Motion)
+	m.shotAt = m.now
+end
+
+-- The feet stay where they are until the body has turned too far; then one goes
+-- after the other.
+local function plant(m: Motion, turned: number, dt: number)
+	local still = m.velocity.Magnitude < 1 and m.prone == 0
+	local furthest = 0
+	for _, foot in m.planted do
+		foot.turn = if still then foot.turn - turned else Ease.approach(foot.turn, 0, dt * 6)
+		foot.up = 0
+		furthest = math.max(furthest, math.abs(foot.turn))
+	end
+	if m.shuffle == nil and still and furthest > TWIST then
+		m.shuffle = 0
+	end
+	local before = m.shuffle
+	if before == nil then
+		return
+	end
+	local now = math.min(1, before + dt / SHUFFLE)
+	m.shuffle = if now < 1 and still then now else nil
+	for name, foot in m.planted do
+		local from = if name == "Left" then 0 else 0.5
+		local a, b = Ease.clamp01((before - from) * 2), Ease.clamp01((now - from) * 2)
+		if b > a then
+			-- What is left of the way gets shorter until it's there.
+			local left = 1 - Ease.smooth(a)
+			foot.turn *= if b < 1 and left > 0 then (1 - Ease.smooth(b)) / left else 0
+			foot.up = 0.22 * math.sin(math.pi * b)
+		end
+	end
+end
+
+function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
+	m.now += dt
+	local flat = Vector3.new(wants.velocity.X, 0, wants.velocity.Z)
+	if flat.Magnitude > TELEPORT then
+		flat = Vector3.zero -- put somewhere else, not walked there
+	end
+	m.velocity = m.velocity:Lerp(flat, 1 - math.exp(-dt * CATCH))
+	local before = m.phase
+	m.phase += flat.Magnitude * dt / (2 * WorldSounds.stride(m.velocity.Magnitude))
+	if math.floor(before * 2) ~= math.floor(m.phase * 2) then
+		m.steps += 1
+	end
+
+	plant(m, wants.turned, dt)
+
+	local function toward(value: number, goal: number, time: number): number
+		return Ease.approach(value, goal, dt / time)
+	end
+	m.moving = toward(m.moving, if m.velocity.Magnitude > 1 then 1 else 0, TIMES.moving)
+	m.crouch = toward(m.crouch, if wants.prone then 1 else wants.crouch, TIMES.crouch)
+	m.prone = toward(m.prone, if wants.prone then 1 else 0, TIMES.prone)
+	m.lean = toward(m.lean, wants.lean, TIMES.lean)
+	m.aside = toward(m.aside, wants.aside, TIMES.aside)
+	m.air = toward(m.air, if math.abs(wants.velocity.Y) > FALLING then 1 else 0, TIMES.air)
+	m.pitch += (wants.pitch - m.pitch) * (1 - math.exp(-dt * CATCH))
+	m.low = toward(m.low, if wants.low then 1 else 0, TIMES.low)
+	m.doing = toward(m.doing, if wants.act then 1 else 0, TIMES.act)
+	m.act = wants.act or m.act
+
+	local swapped = false
+	if wants.gun and m.gun == nil or wants.gun and m.gun and wants.gun.id ~= m.gun.id then
+		m.away = 1 -- a new one is taken up
+		swapped = m.gun ~= nil
+	end
+	m.gun = wants.gun
+	m.away = toward(m.away, if wants.stow then 1 else 0, if wants.stow then STOW else DRAW)
+
+	m.armed =
+		toward(m.armed, if wants.gun and not wants.stow then 1 else 0, if wants.stow then STOW else DRAW)
+
+	local gun = m.gun
+	if wants.reload ~= m.reload then
+		m.reload, m.reloadAt = wants.reload, m.now
+	end
+	local reload: { kind: GunTypes.ReloadKind, progress: number }? = nil
+	local cycle: number? = nil
+	if gun then
+		local kind = m.reload
+		local length = if kind then gun.reloadTime[kind] else nil
+		if kind and length then
+			-- Rounds put in one after the other are the same move again.
+			if kind == "round" and m.now - m.reloadAt >= length then
+				m.reloadAt += length
+			end
+			reload = { kind = kind, progress = math.min(1, (m.now - m.reloadAt) / length) }
+		elseif Cycles.get(gun.action) then
+			cycle = Cycles.at(gun.rpm, m.now - m.shotAt)
+		end
+	end
+	if m.shift then
+		local rest = math.exp(-dt * 12)
+		m.shift = { left = m.shift.left * rest, right = m.shift.right * rest }
+	end
+	local input: BodyPose.Input = {
+		velocity = m.velocity,
+		moving = m.moving,
+		phase = m.phase % 1,
+		crouch = Ease.smooth(m.crouch),
+		prone = m.prone,
+		lean = Ease.smooth(math.abs(m.lean)) * math.sign(m.lean),
+		aside = Ease.smooth(math.abs(m.aside)) * math.sign(m.aside),
+		air = m.air,
+		pitch = m.pitch,
+		gun = gun,
+		low = m.low,
+		armed = m.armed,
+		away = m.away,
+		reload = reload,
+		cycle = cycle,
+		kick = math.max(0, 1 - (m.now - m.shotAt) / KICK),
+		act = m.act,
+		doing = m.doing,
+		breath = m.now,
+		planted = m.planted,
+		shift = m.shift,
+	}
+	local pose = BodyPose.solve(input)
+	if swapped then
+		m.shift = { left = m.left - pose.left, right = m.right - pose.right }
+		input.shift = m.shift
+		pose = BodyPose.solve(input)
+	end
+	m.left, m.right = pose.left, pose.right
+	return pose
+end
+
+return BodyMotion

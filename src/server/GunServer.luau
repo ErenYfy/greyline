@@ -490,7 +490,8 @@ function GunServer.start()
 			finishReload(player, holder, now)
 			if player.Character then
 				-- Carry shows it to everyone else.
-				player.Character:SetAttribute("Reloading", if holder.state.reload then true else nil)
+				local reload = holder.state.reload
+				player.Character:SetAttribute("Reloading", if reload then reload.kind else nil)
 			end
 		end
 		for i = #flights, 1, -1 do

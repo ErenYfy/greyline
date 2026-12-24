@@ -9,7 +9,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -18,14 +17,13 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 type Held = {
 	gun: Guns.Gun,
 	mount: Part, -- the gun's own origin; its parts are welded to this
-	weld: Weld,
-	left: Attachment,
-	controls: { IKControl },
+	weld: Motor6D,
 }
 
 type Soldier = {
@@ -56,9 +54,6 @@ local function drop(s: Soldier)
 	if held then
 		s.held = nil
 		held.mount:Destroy()
-		for _, control in held.controls do
-			control:Destroy()
-		end
 	end
 end
 
@@ -67,9 +62,6 @@ local function letGo(s: Soldier)
 	local held = s.held
 	if held == nil then
 		return
-	end
-	for _, control in held.controls do
-		control:Destroy()
 	end
 	held.weld:Destroy()
 	for _, part in held.mount:GetChildren() do
@@ -80,26 +72,14 @@ local function letGo(s: Soldier)
 	end
 end
 
-local function hand(s: Soldier, side: string, target: Attachment): IKControl
-	local control = Instance.new("IKControl")
-	control.Name = `{side}HandOnGun`
-	control.Type = Enum.IKControlType.Position
-	control.ChainRoot = s.character:FindFirstChild(`{side}UpperArm`) :: Instance
-	control.EndEffector = s.character:FindFirstChild(`{side}Hand`) :: Instance
-	control.Target = target
-	control.SmoothTime = 0.05
-	control.Parent = s.humanoid
-	return control
-end
-
 local function pose(s: Soldier)
 	local held = s.held
 	local to = Posture.solve(s.character, s.body, if held then held.gun.rig else nil)
 	for name, joint in s.joints do
 		joint.C0 = to.joints[name]
 	end
-	if held and to.gun and to.support then
-		held.weld.C0, held.left.Position = to.gun, to.support
+	if held and to.gun then
+		held.weld.C0 = to.gun
 	end
 	s.pitch = (s.character:GetAttribute("Pitch") :: number?) or 0
 end
@@ -125,6 +105,7 @@ local function take(s: Soldier)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	for _, piece in if assets then Pieces.of(assets, gun.id, item, true) else {} do
 		local part = piece.part:Clone()
+		part.Name = piece.name -- their screens move the magazine and the bolt
 		part.Anchored = false
 		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
 		local grip = Instance.new("Weld")
@@ -133,10 +114,9 @@ local function take(s: Soldier)
 		grip.Parent = part
 		part.Parent = mount
 	end
-	local right, left = Instance.new("Attachment"), Instance.new("Attachment")
-	right.Name, left.Name = "TriggerHand", "SupportHand"
-	right.Position = CarryPose.trigger(gun.rig)
-	right.Parent, left.Parent = mount, mount
+	if item then
+		mount:SetAttribute("Build", Written.write(item))
+	end
 	-- Their screens draw the beams from these.
 	for _, lamp in if item then Lamps.of(item, gun) else {} do
 		local point = Instance.new("Attachment")
@@ -145,15 +125,14 @@ local function take(s: Soldier)
 		point.CFrame = lamp.frame
 		point.Parent = mount
 	end
-	local weld = Instance.new("Weld")
+	local weld = Instance.new("Motor6D")
 	weld.Name = "GunMount"
 	weld.Part0, weld.Part1 = s.chest, mount
 	weld.Parent = mount
-	local held: Held = { gun = gun, mount = mount, weld = weld, left = left, controls = {} }
+	local held: Held = { gun = gun, mount = mount, weld = weld }
 	s.held = held
 	pose(s)
 	mount.Parent = s.character
-	held.controls = { hand(s, "Right", right), hand(s, "Left", left) }
 end
 
 -- Which gun item is in the hands, so the others see its parts. Call it before

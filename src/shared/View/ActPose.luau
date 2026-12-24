@@ -101,7 +101,7 @@ function ActPose.swing(move: string, progress: number, grip: number?): Pose
 	local right, turn = along(SWINGS[move], math.min(1, progress))
 	if grip then
 		-- Closer to the middle, where both arms reach.
-		right *= Vector3.new(0.6, 1, 1)
+		right *= Vector3.new(0.5, 0.85, 1)
 	end
 	return {
 		right = right,
@@ -155,12 +155,23 @@ function ActPose.yield(now: number): Pose
 	return { right = hand(1), left = hand(-1), item = nil, bag = false }
 end
 
--- Where the left hand is while changing magazines: 0 at the gun, 1 at the vest.
--- The second answer is whether the gun has a magazine in it.
-function ActPose.reload(progress: number): (number, boolean)
-	return Ease.window(progress, 0.14, 0.32, 0.42, 0.6), progress < 0.14 or progress > 0.62
+ActPose.SIGNAL = 1.8 -- seconds
+
+-- The free hand waves the others on, or holds the radio on the shoulder.
+function ActPose.signal(what: "wave" | "radio", now: number): Pose?
+	if now >= ActPose.SIGNAL then
+		return nil
+	end
+	local left = Vector3.new(-0.75, 0.05, -0.75)
+	if what == "wave" then
+		-- From behind the head to far ahead, twice.
+		local swing = 0.5 - 0.5 * math.cos(now / ActPose.SIGNAL * 4 * math.pi)
+		left = Vector3.new(-1.35, 1.35, 0.1):Lerp(Vector3.new(-0.9, 0.75, -1.5), swing)
+	end
+	return { right = nil, left = left, item = nil, bag = false }
 end
 
+-- Where magazines come from.
 ActPose.VEST = Vector3.new(-0.35, -0.75, -0.75)
 
 -- Pulls a point in until the arm reaches it.

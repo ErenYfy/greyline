@@ -16,7 +16,8 @@ local CarryPose = {}
 CarryPose.PRONE_TURN = 26 -- the same lying down
 local BACK = math.rad(18) -- how far up the chest is propped lying down
 CarryPose.TURN = 42 -- degrees the chest is turned away from where the gun points
-local LOW = CFrame.Angles(math.rad(-34), math.rad(22), 0) -- carried, not aimed
+local LOW = CFrame.Angles(math.rad(-34), math.rad(8), 0) -- carried, not aimed
+local LOW_BUTT = Vector3.new(0, -0.05, -0.2) -- further out, or the hands would be in the chest
 local RELOAD = CFrame.Angles(math.rad(16), math.rad(-8), math.rad(-22))
 local PRONE_BUTT = Vector3.new(-0.5, -0.15, 0.05)
 local BUTT = Vector3.new(-0.2, 0.32, -0.12) -- end of the stock, from the right shoulder joint
@@ -121,10 +122,14 @@ function CarryPose.gun(
 	end
 	if short(rig) then
 		local out = turn * Vector3.new(-0.55, 0.2, -body.arm * 0.8)
+		if how == "low" then
+			out = turn * LOW:Inverse() * Vector3.new(-0.3, -0.45, -body.arm * 0.85)
+		end
 		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
 		return if how == "reload" then near(rig, body, gun, how) else gun
 	end
-	return near(rig, body, CFrame.new(body.rightShoulder + BUTT) * turn * CFrame.new(0, 0, -rig.max.Z), how)
+	local butt = body.rightShoulder + BUTT + (if how == "low" then LOW_BUTT else Vector3.zero)
+	return near(rig, body, CFrame.new(butt) * turn * CFrame.new(0, 0, -rig.max.Z), how)
 end
 
 function CarryPose.trigger(rig: GunTypes.Rig): Vector3

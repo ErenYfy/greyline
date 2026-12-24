@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Acts = require("./Acts")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
@@ -26,6 +27,7 @@ type Walker = {
 	moved: number, -- studs since the last footfall
 	air: number, -- seconds off the ground
 	steps: number,
+	seen: number?, -- footfalls of the legs on the screen
 }
 
 local walkers: { [Model]: Walker } = {}
@@ -63,7 +65,10 @@ local function step(w: Walker, dt: number)
 		return -- put somewhere else, not walked there
 	end
 	w.moved += flat
-	local due = w.moved >= WorldSounds.stride(speed)
+	-- With the feet everybody can see, or by the distance.
+	local seen = Acts.steps(w.character)
+	local due = if seen then w.seen ~= nil and seen ~= w.seen else w.moved >= WorldSounds.stride(speed)
+	w.seen = seen
 	-- Looking for the ground is only needed for a step or around a jump.
 	if not due and w.air == 0 and math.abs(way.Y / dt) < 5 then
 		return

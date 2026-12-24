@@ -7,13 +7,14 @@ local instances = require("./instances")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Server = require("./server")
+local Posture = harness.shared("View/Posture")
 local Vector3 = harness.Vector3
 
 local FRAME = 1 / 60
 
--- Runs the real client/Carry with these soldiers around.
-local function screen(soldiers: { any }): (seconds: number) -> ()
-	local frame = instances.signal()
+-- Runs the real client/Acts with these soldiers around.
+local function screen(soldiers: { any }): ((seconds: number) -> (), any)
+	local frame, fired = instances.signal(), instances.signal()
 	local function shared(path: string): any
 		return setmetatable({ path = path }, {
 			__index = function(_, name)
@@ -21,9 +22,11 @@ local function screen(soldiers: { any }): (seconds: number) -> ()
 			end,
 		})
 	end
+	local clock = 100
 	local services: { [string]: any } = {
 		ReplicatedStorage = { Shared = shared("") },
-		RunService = { PreAnimation = frame },
+		RunService = { PreSimulation = frame },
+		Players = { LocalPlayer = {} },
 		CollectionService = {
 			GetInstanceAddedSignal = instances.signal,
 			GetInstanceRemovedSignal = instances.signal,
@@ -32,9 +35,38 @@ local function screen(soldiers: { any }): (seconds: number) -> ()
 			end,
 		},
 	}
+	local fakes: { [string]: any } = {
+		["./Sfx"] = { at = function() end },
+		["./ItemView"] = {
+			world = function(id)
+				local item = { id = id, at = nil }
+				item.place = function(_, at)
+					item.at = at
+				end
+				item.size = function()
+					return Vector3.one * 0.3
+				end
+				item.hide = function() end
+				item.destroy = function() end
+				return item
+			end,
+		},
+		Net = {
+			event = function()
+				return { OnClientEvent = fired }
+			end,
+		},
+	}
 	local environment = setmetatable({
 		CFrame = roblox.CFrame,
 		Vector3 = Vector3,
+		Enum = roblox.Enum,
+		os = {
+			clock = function()
+				return clock
+			end,
+		},
+		task = { delay = function() end },
 		workspace = { CurrentCamera = { CFrame = roblox.CFrame.new(0, 5, 20) } },
 		game = {
 			GetService = function(_, name)
@@ -42,24 +74,29 @@ local function screen(soldiers: { any }): (seconds: number) -> ()
 			end,
 		},
 		require = function(what: any)
-			return harness.shared(what.path)
+			local path = if type(what) == "string" then what else what.path
+			return fakes[path] or harness.shared(path)
 		end,
 	}, { __index = getfenv() })
-	local source = fs.readFile("src/client/Carry.luau")
-	luau.load(source, { debugName = "client/Carry", environment = environment :: any })().start()
+	local source = fs.readFile("src/client/Acts.luau")
+	luau.load(source, { debugName = "client/Acts", environment = environment :: any })().start()
 	return function(seconds)
 		for _ = 1, math.round(seconds / FRAME) do
+			clock += FRAME
 			frame.fire(FRAME)
 		end
-	end
+	end,
+		fired
 end
 
 local function soldier(): (any, any)
 	local body = instances.character(nil, Vector3.new(0, 3, 0))
-	body.GetPivot = function()
-		return body:FindFirstChild("HumanoidRootPart").CFrame
-	end
 	return body, body:FindFirstChild("LowerTorso"):FindFirstChild("Root")
+end
+
+-- Where a joint is on the screen.
+local function shown(motor: any): any
+	return motor.C0 * (motor.Transform or roblox.CFrame.new())
 end
 
 return {
@@ -75,33 +112,97 @@ return {
 		body:SetAttribute("Pitch", 12)
 		assert(neck.C0 ~= before, "hits would miss")
 	end,
-	["a screen moves a soldier smoothly to where the server puts them"] = function()
+	["a screen moves a soldier smoothly, and ends about where the server puts them"] = function()
 		local body, root = soldier()
 		local up = root.C0.Y
 		local pass = screen({ body })
 		pass(0.1)
 		body:SetAttribute("Crouched", true)
-		local last, steps = root.C0.Y, 0
+		local last, steps = shown(root).Y, 0
 		for _ = 1, 40 do
 			pass(FRAME)
-			local now = root.C0.Y
-			assert(now <= last and last - now < 0.5, "jumps")
+			local now = shown(root).Y
+			assert(now <= last + 0.02 and last - now < 0.3, "jumps")
 			steps += if now < last then 1 else 0
 			last = now
 		end
 		assert(steps > 8 and up - last > 1, `{steps} steps, {up - last} studs`)
-		-- The same place the server would have put them.
-		local world = Server.new()
-		local other = instances.character(nil, Vector3.new(0, 3, 0))
-		world.load("Carry").add(other)
-		other:SetAttribute("Crouched", true)
-		pass(1)
-		for _, thing in other:GetDescendants() do
-			if thing:IsA("Motor6D") then
-				local here = body:FindFirstChild(thing.Part1.Name):FindFirstChild(thing.Name)
-				assert(here.C0:FuzzyEq(thing.C0, 1e-3), `{thing.Name} is somewhere else`)
+	end,
+	["the head and the gun are where the server has them for hits"] = function()
+		for _, how in
+			{
+				{},
+				{ Low = true },
+				{ Crouched = true },
+				{ Prone = true, Crouched = true },
+				{ Pitch = 30 },
+				{ Lean = 1, Aside = 1 },
+			} :: { any }
+		do
+			local world = Server.new()
+			local carry = world.load("Carry")
+			local body = instances.character(nil, Vector3.new(0, 3, 0))
+			carry.add(body)
+			body:SetAttribute("Holding", "ar556_sentry")
+			for name, value in how do
+				body:SetAttribute(name, value)
 			end
+			local pass = screen({ body })
+			pass(1.5)
+			-- Both ways from the middle of the body up to a part.
+			local function place(names: { string }, seen: boolean): any
+				local at = roblox.CFrame.new()
+				for _, name in names do
+					local part = body:FindFirstChild(Posture.JOINTS[name])
+					local motor = part:FindFirstChild(name)
+					at = at * (if seen then shown(motor) else motor.C0) * motor.C1:Inverse()
+				end
+				return at
+			end
+			local head = { "Root", "Waist", "Neck" }
+			local off = (place(head, true).Position - place(head, false).Position).Magnitude
+			assert(off < 0.5, `the head is {off} studs from where it is hit`)
+			local mount = body:FindFirstChild("HeldGun"):FindFirstChild("GunMount")
+			local chest = { "Root", "Waist" }
+			local seen, real = place(chest, true) * shown(mount), place(chest, false) * mount.C0
+			assert((seen.Position - real.Position).Magnitude < 0.5, "the gun is somewhere else")
+			assert(seen.LookVector:Dot(real.LookVector) > 0.99, "the gun points somewhere else")
 		end
+	end,
+	["everything they can do runs on a screen"] = function()
+		local world = Server.new()
+		local body = instances.character(nil, Vector3.new(0, 3, 0))
+		world.load("Carry").add(body)
+		body:SetAttribute("Holding", "ar556_sentry")
+		local pass, fired = screen({ body })
+		for _, act in
+			{
+				"pull grenade_frag",
+				"throw grenade_frag",
+				"swing melee_ram30",
+				"heavy melee_ram30",
+				"treat bandage",
+				"ready melee_ram30",
+				"yield",
+			}
+		do
+			body:SetAttribute("HandsBusy", "x")
+			body:SetAttribute("Act", act)
+			pass(1)
+		end
+		body:SetAttribute("HandsBusy", nil)
+		body:SetAttribute("Act", nil)
+		body:SetAttribute("Voice", "charge 1")
+		pass(0.5)
+		for _, kind in { "loaded", "empty", "jam" } do
+			body:SetAttribute("Reloading", kind)
+			pass(1)
+		end
+		body:SetAttribute("Reloading", nil)
+		fired.fire(body, "ar556_sentry")
+		pass(0.5)
+		body:SetAttribute("Holding", nil)
+		pass(0.5)
 	end,
 	["a rough step of the server in between doesn't show"] = function()
 		local body, root = soldier()
@@ -109,10 +210,10 @@ return {
 		pass(0.1)
 		body:SetAttribute("Crouched", true)
 		pass(FRAME)
-		local here = root.C0.Y
+		local here = shown(root).Y
 		root.C0 = roblox.CFrame.new(0, -2.2, 0) -- arrives a moment later
 		pass(FRAME)
-		assert(here - root.C0.Y < 0.5, "jumped to it")
+		assert(math.abs(here - shown(root).Y) < 0.5, "jumped to it")
 	end,
 	["a dead soldier is left alone, and one still arriving comes later"] = function()
 		local body, root = soldier()
@@ -120,15 +221,16 @@ return {
 		head.Parent = nil
 		local pass = screen({ body })
 		pass(1)
+		assert(root.Transform == nil, "moves half a body")
 		head.Parent = body
 		pass(1)
 		body:SetAttribute("Crouched", true)
 		pass(1)
-		assert(root.C0.Y < -1.5, "never came")
-		body:FindFirstChildOfClass("Humanoid").Health = 0
-		pass(FRAME)
-		root.C0 = roblox.CFrame.new()
+		assert(shown(root).Y < -1.5, "never came")
+		body:FindFirstChildOfClass("Humanoid").Died.fire()
+		assert(shown(root) == root.C0, "not back where the server has it")
+		root.Transform = nil
 		pass(1)
-		assert(root.C0 == roblox.CFrame.new(), "moves a dead body")
+		assert(root.Transform == nil, "moves a dead body")
 	end,
 }

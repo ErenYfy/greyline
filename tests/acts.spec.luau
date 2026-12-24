@@ -102,10 +102,4 @@ return {
 		local close = Vector3.new(0.5, -0.5, -1)
 		assert(ActPose.within(SHOULDER, 2, close) == close)
 	end,
-	["a reload goes to the vest and back with the magazine out"] = function()
-		local start, inGun = ActPose.reload(0)
-		local middle, out = ActPose.reload(0.37)
-		local last, back = ActPose.reload(1)
-		assert(start == 0 and inGun and middle == 1 and not out and last == 0 and back)
-	end,
 }

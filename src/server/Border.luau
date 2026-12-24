@@ -68,16 +68,17 @@ local function step(root: BasePart)
 end
 
 local function shoot(character: Model, warn: boolean)
-	local chest = character:FindFirstChild("UpperTorso") :: BasePart?
-	if chest == nil then
+	-- From the side an arm would be in front of the chest.
+	local head = character:FindFirstChild("Head") :: BasePart?
+	if head == nil then
 		return
 	end
-	local at = chest.Position
+	local at = head.Position
 	-- From outside the map, on the side they went over.
 	local out = Vector3.new(at.X, 0, at.Z).Unit
 	local from = at + out * FAR + Vector3.new(0, HIGH, 0)
 	local time = (at - from).Magnitude / rifle.muzzleSpeed
-	local aim = at + chest.AssemblyLinearVelocity * time - Projectile.GRAVITY * (time * time / 2)
+	local aim = at + head.AssemblyLinearVelocity * time - Projectile.GRAVITY * (time * time / 2)
 	if warn then
 		aim += out:Cross(Vector3.yAxis) * WARNING
 	end

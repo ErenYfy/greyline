@@ -21,6 +21,8 @@ export type Input = {
 	cycle: number?, -- working the bolt or pump after a shot, 0..1
 	sway: CFrame?, -- looking around, walking and breathing
 	kick: CFrame?, -- recoil and knocks, around the shoulder
+	at: CFrame?, -- the gun is held here, by a soldier seen from outside
+	pouch: CFrame?, -- where that soldier keeps magazines
 }
 
 export type Hand = { position: Vector3, wrap: CFrame }
@@ -37,6 +39,8 @@ export type Output = {
 	lift: number, -- how far a bolt handle is turned up
 	open: number, -- how far the cylinder, the barrels or the feed cover are open
 	round: CFrame?, -- the round or clip in the hand: its end, pointing forward
+	leftOff: number, -- how far each hand is from its place on the gun, 0..1
+	rightOff: number,
 }
 
 local GunPose = {}
@@ -168,6 +172,7 @@ local UNDER_PORT = Vector3.new(0.05, -0.1, 0.02)
 local RELEASE = Vector3.new(0.04, -0.13, 0.06) -- the bolt button under the port
 local ROD = 0.3 -- studs from a cylinder to the end of its rod
 local BREECH = Vector3.new(0, 0, -0.18) -- where the barrels end
+local FLICK = 0.3 -- a cover is thrown open this far and swings on by itself
 local MOUTH = Vector3.new(-0.04, 0.02, 0.12) -- a hand at the mouth of what is open
 
 -- The hand on the magazine, from the magazine's own pivot.
@@ -194,6 +199,7 @@ type Now = {
 	open: number,
 	pull: Vector3?,
 	rock: number?,
+	pouch: CFrame,
 }
 
 -- Where rounds go in, in the gun's own space.
@@ -235,7 +241,8 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 		return pose * (rig.points.Port + RELEASE), seated
 	elseif place == "cover" then
 		local cover = gun.drill.latch or rig.points.Port
-		return pose * (GunParts.hinged(gun, now.open) * cover + Vector3.new(-0.06, 0.02, 0)), seated
+		return pose * (GunParts.hinged(gun, math.min(now.open, FLICK)) * cover + Vector3.new(-0.06, 0.02, 0)),
+			seated
 	elseif place == "tray" then
 		return pose * (rig.points.Port + Vector3.new(-0.16, 0.06, 0.02)), seated
 	elseif place == "rod" or place == "struck" or place == "wheel" then
@@ -264,7 +271,7 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 		local at = seated * CFrame.new(out * share) * tilt
 		return at * onMagazine, at
 	elseif place == "pouch" then
-		return POUCH * onMagazine, POUCH
+		return now.pouch * onMagazine, now.pouch
 	end
 	error(`unknown hand place {place}`)
 end
@@ -302,6 +309,13 @@ local function armBetween(a: Holds.Arm, b: Holds.Arm, t: number): Holds.Arm
 	return { shoulder = a.shoulder:Lerp(b.shoulder, t), pole = a.pole:Lerp(b.pole, t) }
 end
 
+-- How much of the pose for loading there is at this moment.
+function GunPose.tipped(gun: Guns.Gun, kind: Reloads.Kind, p: number): number
+	local timeline = Reloads[gun.reload][kind]
+	return (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
+		* (if timeline.leave == false then 1 else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
+end
+
 function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local rig = gun.rig
 	local hold = Holds[gun.hold]
@@ -323,23 +337,20 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.sprint), Ease.smooth(input.sprint))
 	pose = blend(rig, pose, aimedHold(rig, hold), Ease.smooth(input.aim))
 	if timeline then
-		local share = (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
-			* (
-				if timeline.leave == false
-					then 1
-					else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2])
-			)
-		tippedBy = share * look
+		tippedBy = GunPose.tipped(gun, (reload :: any).kind, p) * look
 		local tipped = pointedHold(rig, hold, hold.reload)
 		local from, to, t = between(timeline.hand, p)
 		local out = (if CHANGING[from] then 1 - t else 0) + (if CHANGING[to] then t else 0)
 		tipped = blend(rig, withinReach(rig, hold, tipped), inSight(rig, hold, tipped), out)
-		pose = blend(rig, pose, tipped, tippedBy)
+		pose = input.at or blend(rig, pose, tipped, tippedBy)
 		if timeline.lean then
 			local grip = CFrame.new(rig.points.PistolGrip)
 			local lean = CFrame.new():Lerp(leaning(timeline.lean, p), look)
 			pose = pose * grip * lean * grip:Inverse()
 		end
+	end
+	if input.at and timeline == nil then
+		pose = input.at
 	end
 	local away = Ease.smooth(input.away or 0)
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.away), away)
@@ -352,8 +363,10 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		pose = pose * shoulder * input.kick * shoulder:Inverse()
 	end
 
-	local now: Now = { gun = gun, hold = hold, pose = pose, charge = 0, lift = 0, open = 0 }
+	local now: Now =
+		{ gun = gun, hold = hold, pose = pose, charge = 0, lift = 0, open = 0, pouch = input.pouch or POUCH }
 	local boltCatch = 0
+	local leftOff, rightOff = 0, 0
 	local cycle = input.cycle
 	if timeline then
 		now.pull, now.rock = timeline.pull, timeline.rock
@@ -396,7 +409,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	end
 	if cycle and action and action.lift then
 		local up = action.lift
-		trigger = trigger:Lerp(onBolt(), Ease.window(cycle, 0, up[1], up[4], 1))
+		rightOff = Ease.window(cycle, 0, up[1], up[4], 1)
+		trigger = trigger:Lerp(onBolt(), rightOff)
 	end
 
 	local round: CFrame? = nil
@@ -405,6 +419,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		local handA, magA = handPlace(from, now)
 		local handB, magB = handPlace(to, now)
 		support = handA:Lerp(handB, t)
+		leftOff = (if from == "handguard" then 0 else 1 - t) + (if to == "handguard" then 0 else t)
 		if p >= timeline.carry[1] and p < timeline.carry[2] then
 			local carried = magA:Lerp(magB, t)
 			support = carried * magazineHand(rig, hold)
@@ -434,6 +449,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			local a, b, s = between(timeline.right, p)
 			local bolt = onBolt()
 			trigger = (if a == "charge" then bolt else onGrip):Lerp(if b == "charge" then bolt else onGrip, s)
+			rightOff = (if a == "charge" then 1 - s else 0) + (if b == "charge" then s else 0)
 		end
 		if look < 1 then
 			support, trigger = rest:Lerp(support, look), onGrip:Lerp(trigger, look)
@@ -464,6 +480,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		lift = now.lift * look,
 		open = now.open * look,
 		round = round,
+		leftOff = leftOff,
+		rightOff = rightOff,
 	}
 end
 
