@@ -164,6 +164,18 @@ class Uploading(unittest.TestCase):
         self.assertTrue(ids.read(self.pack, self.pack, self.pack))
         self.assertFalse(os.path.exists(f"{self.pack}/{ids.NAME}"))
 
+    def test_a_model_told_in_pieces(self):
+        self.go()
+        row = {"key": "model/Guns/a", "asset": ids.uploaded(self.pack)["model/Guns/a"], "of": 2}
+        with open(f"{self.pack}/studio.log", "w") as file:
+            file.write(f"GLMESH {json.dumps({**row, 'piece': 2, 'meshes': [{'name': 'Bolt'}]})}\n")
+        self.assertFalse(ids.read(self.pack, self.pack, self.pack))
+        with open(f"{self.pack}/studio.log", "a") as file:
+            file.write(f"GLMESH {json.dumps({**row, 'piece': 1, 'meshes': [{'name': 'Barrel'}]})}\n")
+        self.assertTrue(ids.read(self.pack, self.pack, self.pack))
+        names = [mesh["name"] for mesh in ids.known(self.pack)["model/Guns/a"]["meshes"]]
+        self.assertEqual(names, ["Barrel", "Bolt"])
+
 
 if __name__ == "__main__":
     unittest.main()

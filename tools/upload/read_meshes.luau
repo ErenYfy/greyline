@@ -9,6 +9,8 @@ local MODELS = {} --[[MODELS]]
 
 local HttpService = game:GetService("HttpService")
 
+local LONGEST = 750 -- characters of meshes in one line
+
 local waiting = {}
 for key, asset in MODELS do
 	table.insert(waiting, { key = key, asset = asset })
@@ -50,7 +52,20 @@ local function read(key: string, asset: number)
 		end
 		root:Destroy()
 	end
-	say({ key = key, asset = asset, meshes = meshes })
+	-- Studio cuts a line of its log off after 1,024 characters, so a model with
+	-- many meshes is told in pieces.
+	local pieces = { {} }
+	for _, mesh in meshes do
+		local piece = pieces[#pieces]
+		table.insert(piece, mesh)
+		if #piece > 1 and #HttpService:JSONEncode(piece) > LONGEST then
+			table.remove(piece)
+			table.insert(pieces, { mesh })
+		end
+	end
+	for i, piece in pieces do
+		say({ key = key, asset = asset, meshes = piece, piece = i, of = #pieces })
+	end
 end
 
 local running = 0

@@ -289,7 +289,8 @@ local function fill(path: string, keys: { [string]: string })
 		end
 	end
 	table.sort(rows)
-	local source = fs.readFile(path)
+	-- Git on Windows writes its own line ends.
+	local source = string.gsub(fs.readFile(path), "\r\n", "\n")
 	local head, tail = string.match(source, "^(.-: { %[string%]: string } = ){.-}(\n\nreturn .+)$")
 	if head == nil then
 		head, tail = string.match(source, "^(.-\nreturn ){.-}( :: { %[string%]: string }\n)$")
