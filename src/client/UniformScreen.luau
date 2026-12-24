@@ -2,6 +2,8 @@
 -- The uniform page of the lobby. Wear/UniformLayout decides what it looks like.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local InventoryClient = require("./InventoryClient")
+local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local UniformLayout = require(ReplicatedStorage.Shared.Wear.UniformLayout)
@@ -11,8 +13,9 @@ local UniformScreen = {}
 
 local picked = Uniforms.DEFAULT
 
-function UniformScreen.solve(width: number, height: number): Sheet.Sheet
-	return UniformLayout.solve(picked, width, height)
+function UniformScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet
+	local stash = InventoryClient.stash()
+	return UniformLayout.solve(picked, width, height, stash and Money.has(stash), notes)
 end
 
 function UniformScreen.click(action: Sheet.Action)

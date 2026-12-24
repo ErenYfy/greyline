@@ -75,7 +75,7 @@ function Sheet.text(sheet: Sheet, x: number, y: number, w: number, text: string,
 	)
 end
 
-type Look = { size: number, fill: Style.Colour?, colour: Style.Colour?, bold: boolean? }
+export type Look = { size: number, fill: Style.Colour?, colour: Style.Colour?, bold: boolean? }
 
 -- Without an action it is drawn as something that can't be clicked now. A fill
 -- of Style.accent makes it the gold one: at most one of those on a screen.
