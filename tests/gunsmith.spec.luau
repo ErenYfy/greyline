@@ -313,4 +313,81 @@ return {
 		assert(shown.barrel_sentry_16 and shown.stock_sentry_mod)
 		assert(near(shown.stock_sentry_mod.Position.X, 0) and shown.stock_sentry_mod.Position.Z > 0.4)
 	end,
+	["a scope sits in rings by its tube, without its own base"] = function()
+		local gun = new("sr308_longrun")
+		must(gun, "optic", "mount_cantilever")
+		must(gun, "optic/optic", "optic_lpvo_8")
+		local ring, scope
+		for _, spot in Fit.spots(gun) do
+			if spot.path == "optic/optic" then
+				ring, scope = spot.slot, spot
+			end
+		end
+		local eye = Parts.get("optic_lpvo_8").points.EyeRear
+		local mount = Fit.spot(gun, gun.uid, "optic").frame
+		assert(math.abs((scope.frame * eye).Y - (mount * ring.at).Y) < 1e-4)
+		for _, part in Build.layout(gun).parts do
+			assert(part.without.Mount_Rail == (if part.id == "optic_lpvo_8" then true else nil), part.id)
+		end
+		-- Without a tube it doesn't go in.
+		local _, problem = put(gun, "optic/optic", "optic_dot_micro")
+		assert(problem == "slot", problem)
+	end,
+	["sights on one rail make room for each other"] = function()
+		local gun = new("sr308_longrun")
+		must(gun, "optic", "optic_holo_box")
+		local before = Fit.spot(gun, gun.uid, "optic").frame.Position.Z
+		must(gun, "magnifier", "optic_mag_3x")
+		local optic, magnifier = Fit.spot(gun, gun.uid, "optic"), Fit.spot(gun, gun.uid, "magnifier")
+		assert(optic.frame.Position.Z < before, "the sight moved forward")
+		local back = optic.frame.Position.Z + optic.part.foot[1]
+		assert(magnifier.frame.Position.Z + magnifier.part.foot[2] >= back - 1e-4, "they don't touch")
+		-- With folding sights at both ends it gets too tight.
+		local _, problem = put(gun, "irons", "irons_fold_poly")
+		assert(problem == "room", problem)
+	end,
+	["folding sights stand at the ends of the rail"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "irons", "irons_fold_poly")
+		local spot = Fit.spot(gun, gun.uid, "irons")
+		local points = Build.gun(gun).rig.points
+		local rail = Fit.spot(gun, gun.uid, "optic").slot.rail
+		local apart = points.RearAperture.Z - points.FrontPost.Z
+		assert(spot.stretch > 0 and apart > 0.4 and apart < rail[1] - rail[2], `{apart}`)
+	end,
+	["a new pad takes the place of the old one"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "stock/buttpad", "pad_slim")
+		assert(Build.layout(gun).own.Pad_Rubber == false)
+		must(gun, "stock/buttpad", nil)
+		must(gun, "stock", "stock_ar_lite")
+		must(gun, "stock/buttpad", "pad_slim")
+		local without
+		for _, part in Build.layout(gun).parts do
+			without = if part.id == "stock_ar_lite" then part.without else without
+		end
+		assert(without.Pad_Rubber)
+	end,
+	["a spot measured on one gun isn't used on another"] = function()
+		local grip = Parts.get("pg_sentry_ergo")
+		for _, id in { "ar556_sentry", "kx556_vigil" } do
+			local gun = new(id)
+			must(gun, "pistolgrip", grip.id)
+			local spot = Fit.spot(gun, gun.uid, "pistolgrip")
+			local there = table.find(grip.placeOn, id) and grip.place or spot.slot.at
+			assert((spot.frame.Position - there).Magnitude < 1e-6, id)
+		end
+		assert(table.find(grip.placeOn, "kx556_vigil") == nil)
+	end,
+	["a part without a model only goes on guns that show it"] = function()
+		for _, part in Parts.list do
+			for id, data in Data do
+				for _, slot in data.slots do
+					if not part.made and data.art[part.id] == nil then
+						assert(Fit.suits(data, slot, part) ~= nil, `{part.id} on {id}`)
+					end
+				end
+			end
+		end
+	end,
 }

@@ -7,6 +7,7 @@ local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("../Ai/Kinds")
 local Levels = require("./Levels")
+local Record = require("./Record")
 local Skills = require("./Skills")
 local Spots = require("./Spots")
 local Types = require("./QuestTypes")
@@ -25,6 +26,7 @@ export type Progress = {
 	-- Taken quests by id: how far each task is, and whether it's all over.
 	quests: { [string]: { counts: { number }, done: boolean? } },
 	skills: Skills.Saved,
+	record: Record.State,
 }
 
 export type Status =
@@ -50,7 +52,7 @@ Quests.list = list
 Quests.CAMERA = "field_camera"
 
 function Quests.new(): Progress
-	return { xp = 0, quests = {}, skills = {} }
+	return { xp = 0, quests = {}, skills = {}, record = Record.new() }
 end
 
 function Quests.get(id: string): Quest?
