@@ -1,0 +1,202 @@
+--!strict
+-- The one rule that puts gear on a soldier. There are no numbers per item here:
+-- everything comes from the models through Shapes/.
+--
+--  * Every model is made around the centre of the body part it is worn on, so
+--    on a bare body it simply goes there.
+--  * On the torso, gear is worn in layers: uniform, armor, rig, pack. Each layer
+--    moves out until it lies on the ones below. Front and back pieces only move,
+--    the straps between them get longer.
+--  * Helmet parts sit where their own model says for that helmet, and hinged
+--    ones swing around their own hinge.
+local Shapes = require("./Shapes")
+local Surface = require("./Surface")
+local Types = require("./Types")
+
+type Shape = Types.Shape
+type Placed = Types.Placed
+
+export type Pose = {
+	visorDown: boolean?,
+	nightVisionDown: boolean?,
+}
+
+local Fit = {}
+
+-- Pieces between these planes are straps that stretch (CUT in tools/wear/gear.py).
+local MIDDLE = 0.36
+-- How far an armband stands off an arm guard.
+local BAND = 0.02
+local LAYERS: { [string]: number } = { uniform = 0, armor = 1, carrier = 1, rig = 2, pack = 3 }
+
+local function layer(id: string): number?
+	local shape = Shapes.get(id)
+	return if shape then LAYERS[shape.kind] else nil
+end
+
+local function place(list: { Placed }, id: string, shape: Shape, move: (Types.Piece) -> (CFrame, Vector3))
+	for _, piece in shape.pieces do
+		local offset, size = move(piece)
+		table.insert(list, { item = id, name = piece.name, body = piece.body, offset = offset, size = size })
+	end
+end
+
+local function torso(list: { Placed }, ids: { string })
+	local worn: { [Surface.Face]: Surface.Map } = { front = {}, back = {}, top = {} }
+	table.sort(ids, function(a, b)
+		return (layer(a) :: number) < (layer(b) :: number)
+	end)
+	for _, id in ids do
+		local shape = Shapes.get(id) :: Shape
+		local surface: { [string]: string } = shape.surface or {}
+		local function push(face: Surface.Face, up: number): number
+			local inside = surface[face .. "In"]
+			return if inside then Surface.push(face, worn[face], Surface.read(inside), up) else 0
+		end
+		local up = push("top", 0)
+		local front, back = push("front", up), push("back", up)
+		local function depth(z: number): number
+			local share = math.clamp((z + MIDDLE) / (2 * MIDDLE), 0, 1)
+			return z - front + share * (front + back)
+		end
+		place(list, id, shape, function(piece)
+			local centre, size = piece.centre, piece.size
+			if piece.body ~= "UpperTorso" then
+				return CFrame.new(centre), size
+			end
+			local near, far = depth(centre.Z - size.Z / 2), depth(centre.Z + size.Z / 2)
+			return CFrame.new(centre.X, centre.Y + up, (near + far) / 2),
+				Vector3.new(size.X, size.Y, far - near)
+		end)
+		local function add(face: Surface.Face, out: number)
+			local outside = surface[face .. "Out"]
+			if outside then
+				Surface.add(face, worn[face], Surface.read(outside), out, up)
+			end
+		end
+		add("front", front)
+		add("back", back)
+		add("top", up)
+	end
+end
+
+-- The box around some pieces.
+local function box(pieces: { Types.Piece }): (Vector3, Vector3)
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, piece in pieces do
+		low = low:Min(piece.centre - piece.size / 2)
+		high = high:Max(piece.centre + piece.size / 2)
+	end
+	return low, high
+end
+
+-- An armband goes around the arm, and around an arm guard if there is one.
+local function band(list: { Placed }, id: string, shape: Shape, layers: { string })
+	local guards: { Types.Piece } = {}
+	for _, other in layers do
+		local over = Shapes.get(other) :: Shape
+		if over.kind ~= "uniform" then
+			for _, piece in over.pieces do
+				if piece.body == shape.pieces[1].body then
+					table.insert(guards, piece)
+				end
+			end
+		end
+	end
+	-- The strap itself must clear the guard, not only the tab on it.
+	local strap = shape.pieces[1]
+	for _, piece in shape.pieces do
+		if piece.size.Magnitude > strap.size.Magnitude then
+			strap = piece
+		end
+	end
+	local low, high = box({ strap })
+	local margin = Vector3.new(BAND, 0, BAND)
+	local guardLow, guardHigh = box(guards)
+	local newLow, newHigh = low:Min(guardLow - margin), high:Max(guardHigh + margin)
+	local wider = (newHigh - newLow) / (high - low)
+	local scale = Vector3.new(wider.X, 1, wider.Z)
+	local shift = Vector3.new((newLow + newHigh).X - (low + high).X, 0, (newLow + newHigh).Z - (low + high).Z)
+		/ 2
+	local middle = (low + high) / 2
+	place(list, id, shape, function(piece)
+		return CFrame.new(middle + shift + (piece.centre - middle) * scale), piece.size * scale
+	end)
+end
+
+-- Things on the head: helmet parts on their seat, and anything with a hinge.
+local function head(
+	list: { Placed },
+	id: string,
+	shape: Shape,
+	seat: Types.Seat?,
+	down: boolean,
+	slide: number
+)
+	local move = if seat then CFrame.new(seat.move) else CFrame.identity
+	local scale = seat and seat.scale or Vector3.one
+	local hinge = shape.hinge
+	place(list, id, shape, function(piece)
+		local offset = CFrame.new(piece.centre * scale)
+		if hinge and table.find(hinge.moving, piece.name) then
+			local up = CFrame.Angles(math.rad(hinge.up), 0, 0)
+			-- Slides along the arm, which points up with the rest of the mount.
+			if shape.mount or (shape.slides and table.find(shape.slides, piece.name)) then
+				offset += up:VectorToWorldSpace(Vector3.new(0, 0, -slide))
+			end
+			if down then
+				local pivot = CFrame.new(hinge.pivot * scale)
+				offset = pivot * up:Inverse() * pivot:Inverse() * offset
+			end
+		end
+		return move * offset, piece.size * scale
+	end)
+end
+
+-- Where every mesh of the worn items goes. Items with no model are left out.
+function Fit.solve(worn: { string }, posed: Pose?): { Placed }
+	local pose: Pose = posed or {}
+	local list: { Placed } = {}
+	local layers: { string } = {}
+	local bands: { string } = {}
+	local helmet: string? = nil
+	local slide = 0
+	for _, id in worn do
+		local shape = Shapes.get(id)
+		if shape and shape.kind == "helmet" then
+			helmet = id
+		end
+	end
+	for _, id in worn do
+		local shape = Shapes.get(id)
+		if helmet and shape and shape.mount then
+			local seat = Shapes.seat(helmet, id)
+			slide = (seat and seat.slide) or 0
+		end
+	end
+	for _, id in worn do
+		local shape = Shapes.get(id)
+		if shape == nil then
+			continue
+		elseif LAYERS[shape.kind] then
+			table.insert(layers, id)
+			continue
+		elseif shape.kind == "armband" then
+			table.insert(bands, id)
+			continue
+		end
+		local seat = if helmet then Shapes.seat(helmet, id) else nil
+		if seat or shape.fits == nil then
+			local nightVision = shape.mount ~= nil or shape.slides ~= nil
+			local down = if nightVision then pose.nightVisionDown else pose.visorDown
+			head(list, id, shape, seat, down == true, slide)
+		end
+	end
+	torso(list, layers)
+	for _, id in bands do
+		band(list, id, Shapes.get(id) :: Shape, layers)
+	end
+	return list
+end
+
+return Fit

@@ -13,6 +13,8 @@ local files: { { Types.Def } } = {
 	require("@self/Guns"),
 	require("@self/Medical"),
 	require("@self/Food"),
+	require("@self/Headwear"),
+	require("@self/Bodywear"),
 }
 
 local list: { Types.Def } = {}

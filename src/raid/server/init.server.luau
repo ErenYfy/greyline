@@ -13,6 +13,7 @@ local Health = require(Common.Health)
 local InventoryServer = require(Common.InventoryServer)
 local Loot = require(Common.Loot)
 local Saves = require(Common.Saves)
+local Wear = require(Common.Wear)
 local Range = require("@self/Range")
 
 -- Brass and other loose bits touch the ground but never a player.
@@ -44,22 +45,27 @@ Characters.onSpawn(function(player, character)
 		return
 	end
 	InventoryServer.wear(player, person)
+	Wear.follow(character, person)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if humanoid and root then
 		humanoid.Died:Once(function()
 			local at = root.Position
-			InventoryServer.die(player, function()
+			local body = InventoryServer.die(player, function()
 				if root.Parent then
 					at = root.Position
 				end
 				return at
 			end)
+			if body then
+				Wear.follow(character, body)
+			end
 		end)
 	end
 end)
 Loot.start()
 InventoryServer.start()
+Wear.start()
 Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on the body
 Saves.start()
 Ai.start()

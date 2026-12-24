@@ -41,6 +41,9 @@ local function look(): HumanoidDescription
 	description.RightArmColor = SHIRT
 	description.LeftLegColor = TROUSERS
 	description.RightLegColor = TROUSERS
+	-- The plain blocks all gear is made for (Shared/Wear/Soldier).
+	description.BodyTypeScale = 0
+	description.ProportionScale = 0
 	return description
 end
 
