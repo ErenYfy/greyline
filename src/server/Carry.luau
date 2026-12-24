@@ -123,7 +123,7 @@ local function take(s: Soldier)
 	mount.Transparency = 1
 	mount.CanCollide, mount.CanQuery, mount.CanTouch, mount.Massless = false, false, false, true
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	for _, piece in if assets then Pieces.of(assets, gun.id, item) else {} do
+	for _, piece in if assets then Pieces.of(assets, gun.id, item, true) else {} do
 		local part = piece.part:Clone()
 		part.Anchored = false
 		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true

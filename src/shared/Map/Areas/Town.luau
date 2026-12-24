@@ -617,6 +617,7 @@ local function police(new: New)
 		b:patrol(2, p[1], p[2])
 	end
 	b:enemy(1, 62, 39, 0.5)
+	b:enemy(2, 3.5, 13, 0.5, "lookout")
 	b:light(1, 18, 40, 30)
 	b:light(1, 80, 39, 40)
 	b:light(2, 30, 39, 40)
@@ -771,6 +772,8 @@ local function streets(s: Sketch.Sketch)
 	y.put("police_car", 10, 348, 60)
 	y.put("car_estate", -7, 384, 14)
 	y.row("street_lamp", -20, -90, -20, 110, 4, 90)
+	y.put("street_lamp", 66, 106, 45)
+	y.put("street_lamp", 122, 62, 45)
 	y.row("street_lamp", 20, 190, 20, 390, 4, -90)
 	y.row("bench", 24, -30, 24, 40, 2, -90)
 	y.put("kiosk", 26, 92, -90, "kitchen")
@@ -936,9 +939,9 @@ local function streets(s: Sketch.Sketch)
 		end
 	end
 	-- Power line down the back lane, and what belongs on a pavement.
-	for z = -100, 380, 60 do
+	for z = -70, 350, 60 do
 		s:prop("power_pole", -166, -0.6, z, 0)
-		if z < 380 then
+		if z < 350 then
 			s:prop("wire_60", -166, -0.6, z + 30, 0)
 		end
 	end

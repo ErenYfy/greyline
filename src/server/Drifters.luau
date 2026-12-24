@@ -100,7 +100,10 @@ local function onDeath(character: Model, death: Health.Death)
 	if victim and not victim.turned then
 		run.turned = true
 		Standing.change(data.drifter, Standing.KILL_FRIEND)
-	elseif death.player == nil and character:GetAttribute("Enemy") == "drifter" then
+		return
+	end
+	local kind = character:GetAttribute("Enemy")
+	if type(kind) == "string" and Kinds.get(kind).folk == "drifter" then
 		Standing.change(data.drifter, Standing.KILL_DRIFTER)
 	end
 end

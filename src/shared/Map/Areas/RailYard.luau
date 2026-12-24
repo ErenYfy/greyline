@@ -315,6 +315,7 @@ local function engineShed(new: New)
 		b:patrol(1, p[1], p[2])
 	end
 	b:enemy(1, 112, 32, 0.4)
+	b:enemy(1, 22, 34, 1, "dispatcher")
 	Hall.trusses(b.s, ENGINES, "z", Hall.steps(24, 216, 24))
 	Hall.skylights(b, ENGINES, 0, { { 60, 34 }, { 132, 34 }, { 204, 34 } })
 	Hall.lamps(b.s, ENGINES, 20.6, 60, {
@@ -418,6 +419,7 @@ local function signalBox(new: New)
 	b:put(2, "safe", 2.6, 8, 90, "safe")
 	b:put(2, "wall_shelf", 5, 44, 180, "tools")
 	b:patrol(1, 7, 14)
+	b:enemy(2, 2.6, 17, 0.5, "lookout")
 	b:light(1, 8, 22, 24)
 	b:light(2, 8, 22, 24)
 	b:close()
@@ -667,9 +669,17 @@ end
 
 local function clutter(s: Sketch.Sketch, y: Shell.Yard)
 	y.put("yard_board", 436, 68, 0)
-	for _, m in { { 652, -271, 90 }, { 645, -92, 0 }, { 442, 14, 90 }, { 786, 24, 0 }, { 660, -448, 0 } } do
+	for _, m in
+		{
+			{ 652, -271, 90 },
+			{ 474, -271, 90 },
+			{ 645, -92, 0 },
+			{ 442, 14, 90 },
+			{ 786, 24, 0 },
+			{ 660, -448, 0 },
+		}
+	do
 		y.put("flood_mast", m[1], m[2], m[3])
-		s:light(m[1], 39, m[2], 60, 1, { 255, 236, 204 })
 	end
 	for _, p in
 		{

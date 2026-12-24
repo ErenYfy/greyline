@@ -1,0 +1,157 @@
+--!strict
+-- What goes on in an enemy's head, as plain data, and the small tools that Mind
+-- and Natures both use.
+local Cover = require("./Cover")
+local Kinds = require("./Kinds")
+local Memory = require("./Memory")
+local Squad = require("./Squad")
+
+export type World = Cover.Map & {
+	now: number,
+	random: () -> number,
+	-- A place to walk to while nothing is going on.
+	patrol: () -> Vector3?,
+	-- A body close by that nobody is busy with and this one hasn't searched yet.
+	body: () -> Vector3?,
+}
+
+-- How the enemy itself is doing.
+export type Body = {
+	position: Vector3, -- feet
+	look: Vector3,
+	health: number, -- 0 to 1
+	bleeding: boolean,
+	heals: number, -- patches left
+	rounds: number, -- in the gun
+	magSize: number,
+	spares: boolean, -- has another magazine
+	reloading: boolean,
+	healing: boolean,
+	blind: boolean, -- by a flash
+	grenades: { [string]: boolean }, -- which sorts it has: frag, flash, smoke
+	stuck: boolean, -- can't get where it was told to go
+	armed: boolean, -- has a gun; a blade is all the others have
+}
+
+export type Pace = "walk" | "jog" | "run"
+
+-- `sort` is frag, flash or smoke. The server finds out whether it can get there.
+export type Throw = { sort: string, at: Vector3 }
+
+-- "contact" tells friends where someone is, "call" asks for help on the radio,
+-- "charge" sends one forward, "rage" is for a dead brother.
+export type Words = "contact" | "surrender" | "flee" | "call" | "charge" | "rage"
+
+export type Order = {
+	state: string,
+	move: Vector3?,
+	pace: Pace,
+	look: Vector3?, -- nil looks where it walks
+	crouch: boolean,
+	target: Memory.Contact?, -- shoot at this one
+	blind: boolean, -- shoot where it thinks they are, to keep their head down
+	reload: boolean,
+	heal: boolean,
+	throw: Throw?,
+	say: Words?, -- shouts this
+	strike: boolean, -- swings its blade
+	loot: Vector3?, -- searches the body lying here
+}
+
+export type Fight = {
+	who: any,
+	since: number,
+	spot: Cover.Spot?,
+	phase: "go" | "hide" | "peek",
+	till: number, -- when the phase ends
+	empty: number, -- peeks in a row without seeing anyone
+	role: ("hold" | "flank" | "push")?,
+	roleTill: number,
+	goal: Vector3?,
+	nextCover: number,
+	nextBlind: number,
+	step: Vector3?, -- side-step in the open
+	stepTill: number,
+}
+
+export type Bomb = { position: Vector3, since: number, to: Vector3? }
+
+-- Lost its courage: hands up, or as far away as it can get.
+export type Broken = { up: boolean, till: number, hurtAt: number, to: Vector3?, tries: number }
+
+export type Search = { around: Vector3, places: { Vector3 }, waitTill: number, turn: number }
+
+export type Mind = {
+	kind: Kinds.Kind,
+	home: Vector3,
+	memory: Memory.Memory,
+	squad: Squad.Squad,
+	fight: Fight?,
+	search: Search?,
+	running: Cover.Spot?, -- breaking off to patch up
+	runTill: number,
+	broken: Broken?,
+	tested: boolean, -- its courage, once in its life
+	bomb: Bomb?, -- a live grenade it knows of
+	flashedFor: any?, -- someone it already threw a flash at
+	hurtAt: number,
+	wary: number, -- until when it's on edge
+	shouted: number,
+	patrolTo: Vector3?,
+	restTill: number,
+	glance: Vector3?,
+	glanceTill: number,
+	-- What only some natures use (Natures).
+	charge: { till: number, on: boolean }?,
+	slip: { spot: Vector3, till: number, there: boolean }?,
+	nextSlip: number,
+	calls: number, -- for help, left
+	nextCall: number,
+	rage: boolean,
+	toll: { at: Vector3, watch: Vector3?, tries: number, till: number? }?, -- where someone died
+	body: { at: Vector3, since: number }?, -- one it goes to search
+	nextBody: number,
+}
+
+local Thoughts = {}
+
+Thoughts.REACH = Vector3.new(0, 1.2, 0) -- a chest seen from the feet up, for looking
+Thoughts.ARRIVE = 3.5
+Thoughts.HURT = 2.5 -- seconds a hit keeps it wanting cover
+
+function Thoughts.flat(a: Vector3, b: Vector3): number
+	return ((a - b) * Vector3.new(1, 0, 1)).Magnitude
+end
+
+function Thoughts.plain(state: string): Order
+	return {
+		state = state,
+		move = nil,
+		pace = "walk",
+		look = nil,
+		crouch = false,
+		target = nil,
+		blind = false,
+		reload = false,
+		heal = false,
+		throw = nil,
+		say = nil,
+		strike = false,
+		loot = nil,
+	}
+end
+
+function Thoughts.about(w: World, at: Vector3, far: number): Vector3
+	local angle, distance = w.random() * 2 * math.pi, math.sqrt(w.random()) * far
+	return at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+end
+
+function Thoughts.between(w: World, low: number, high: number): number
+	return low + (high - low) * w.random()
+end
+
+function Thoughts.leashed(m: Mind, to: Vector3): boolean
+	return m.kind.leash ~= nil and Thoughts.flat(to, m.home) > m.kind.leash :: number
+end
+
+return Thoughts

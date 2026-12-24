@@ -1,9 +1,10 @@
 --!strict
 -- One living enemy: looks around, lets its Mind decide, and carries the orders
--- out with a real body, a real gun and real magazines.
+-- out with a real body, a real gun and real magazines, or a real blade.
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bodies = require("./Bodies")
 local Body = require("./Body")
 local Carry = require("../Carry")
 local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
@@ -23,8 +24,10 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
 local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
+local Melee = require(ReplicatedStorage.Shared.Melee)
 local Memory = require(ReplicatedStorage.Shared.Ai.Memory)
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
+local MeleeServer = require("../Melee")
 local Routes = require(ReplicatedStorage.Shared.Ai.Routes)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
@@ -33,6 +36,8 @@ local Walker = require("./Walker")
 local Wear = require("../Wear")
 local Weather = require("../Weather")
 
+-- The gun in its hands. Someone with only a blade has none.
+type Arms = { item: Items.Item, gun: Guns.Gun, state: GunState.State, refills: number }
 type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number }
 
 export type Enemy = {
@@ -50,10 +55,10 @@ export type Enemy = {
 	route: Routes.Route,
 	turn: AlignOrientation,
 	person: Items.Item,
-	gunItem: Items.Item,
-	gun: Guns.Gun,
-	state: GunState.State,
-	refills: number,
+	arms: Arms?,
+	blade: Melee.Weapon?,
+	swingTill: number,
+	lootTill: number?, -- when it's done searching a body
 	heals: number,
 	healTill: number?,
 	throwing: Throwing?, -- a live grenade in the hand
@@ -78,6 +83,7 @@ export type Spec = {
 	squad: Squad.Squad,
 	patrol: { Vector3 },
 	parent: Instance,
+	to: Vector3?, -- where it was called to
 }
 
 local Enemy = {}
@@ -94,6 +100,9 @@ local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to ev
 local WILD = 3 -- degrees a throw is off at most
 local OUT = 1.2 -- studs in front of the head where a grenade leaves the hand
 local ARM = 14 -- studs at which it notices a grenade without seeing it
+local READY = "ready" -- a blade held up, between swings
+local SWING_PAUSE = 0.35
+local SEARCH = 5 -- seconds bent over a body
 local BEYOND = 120 -- studs behind the target where a miss could still hit a friend
 
 local dice = Random.new()
@@ -111,11 +120,21 @@ local function attribute(e: Enemy, name: string, fallback: number): number
 	return if type(value) == "number" then value else fallback
 end
 
+local function armed(person: Items.Item, item: Items.Item): Arms
+	local def = assert(Items.get(item.id), "a gun that isn't an item")
+	local gun = assert(Gunsmith.gun(item) or def.gun and Guns.get(def.gun), `{def.id} is no gun`)
+	local state = GunLoad.state(gun, person, item, nil)
+	GunWear.roll(state.wear, Enemy.random())
+	state.mode = table.find(gun.modes, "auto" :: Guns.FireMode) or state.mode
+	return { item = item, gun = gun, state = state, refills = REFILLS }
+end
+
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
 	local person, gunItem = Kit.make(kind, spec.danger, Enemy.random, newUid)
-	local def = assert(Items.get(gunItem.id), "a gun that isn't an item")
-	local gun = assert(Gunsmith.gun(gunItem) or def.gun and Guns.get(def.gun), `{def.id} is no gun`)
+	local parts: { [string]: Items.Item } = person.parts or {}
+	local bladeItem = parts.melee :: Items.Item?
+	local bladeDef = if bladeItem then Items.get(bladeItem.id) else nil
 	local body = Body.make(spec.kind, spec.at, spec.parent, Enemy.random)
 
 	local anchor = Instance.new("Attachment")
@@ -130,9 +149,6 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Enabled = false
 	turn.Parent = body.root
 
-	local state = GunLoad.state(gun, person, gunItem, nil)
-	GunWear.roll(state.wear, Enemy.random())
-	state.mode = table.find(gun.modes, "auto" :: Guns.FireMode) or state.mode
 	local e: Enemy = {
 		model = body.model,
 		humanoid = body.humanoid,
@@ -148,10 +164,10 @@ function Enemy.new(spec: Spec): Enemy
 		route = Routes.new(spec.patrol),
 		turn = turn,
 		person = person,
-		gunItem = gunItem,
-		gun = gun,
-		state = state,
-		refills = REFILLS,
+		arms = if gunItem then armed(person, gunItem) else nil,
+		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
+		swingTill = 0,
+		lootTill = nil,
 		heals = kind.heals,
 		healTill = nil,
 		throwing = nil,
@@ -165,16 +181,21 @@ function Enemy.new(spec: Spec): Enemy
 		far = false,
 	}
 	local worn: { Items.Item } = {}
-	for _, item in person.parts or {} do
+	for _, item in parts do
 		table.insert(worn, item)
 	end
-	Health.add(body.model)
+	Health.add(body.model, kind.tough)
 	Health.setArmor(body.model, worn)
 	Carry.add(body.model)
 	Wear.follow(body.model, person, kind.uniforms[math.floor(Enemy.random() * #kind.uniforms) + 1])
 	body.model:SetAttribute("Low", true)
-	Carry.arm(body.model, gunItem)
-	body.model:SetAttribute("Holding", gunItem.id)
+	if gunItem then
+		Carry.arm(body.model, gunItem)
+		body.model:SetAttribute("Holding", gunItem.id)
+	end
+	if spec.to then
+		Mind.sent(e.mind, Enemy.world(e), spec.to)
+	end
 	return e
 end
 
@@ -190,6 +211,9 @@ function Enemy.world(e: Enemy): Mind.World
 		ground = Eyes.ground,
 		patrol = function()
 			return Routes.next(e.route, feet(e), Enemy.random)
+		end,
+		body = function()
+			return Bodies.near(e.model, e.head.Position)
 		end,
 	}
 end
@@ -243,6 +267,7 @@ local function showHands(e: Enemy, now: number, act: string?)
 	local busy = if e.healTill
 		then "treat"
 		elseif e.throwing or now < e.busyTill then "grenade"
+		elseif now < e.swingTill then "melee"
 		elseif act == UP then UP
 		else nil
 	e.model:SetAttribute("HandsBusy", busy)
@@ -283,19 +308,56 @@ local function letGo(e: Enemy, throwing: Throwing, now: number)
 	Grenades.throw(e.model, throwing.kind.id, if Eyes.clear(head, out) then out else head, velocity)
 end
 
-local function canReload(e: Enemy): boolean
-	return GunState.canReload(e.gun, e.state)
+local function countRounds(e: Enemy, arms: Arms)
+	arms.state = GunLoad.state(arms.gun, e.person, arms.item, arms.state)
+	local state = arms.state
+	if arms.gun.inside then
+		-- Nothing left in the pockets: it fills up in one go from what it hides.
+		if state.loose == 0 and #state.spares == 0 and arms.refills > 0 then
+			state.loose = 1
+		end
+	elseif #state.spares == 0 and arms.refills > 0 then
+		state.spares = { arms.gun.magSize }
+	end
 end
 
-local function countRounds(e: Enemy)
-	e.state = GunLoad.state(e.gun, e.person, e.gunItem, e.state)
-	if e.gun.inside then
-		-- Nothing left in the pockets: it fills up in one go from what it hides.
-		if e.state.loose == 0 and #e.state.spares == 0 and e.refills > 0 then
-			e.state.loose = 1
+-- Swings at whoever stands right in front of it.
+local function swing(e: Enemy, now: number)
+	local blade = e.blade
+	if blade == nil or now < e.swingTill + SWING_PAUSE then
+		return
+	end
+	local heavy = Enemy.random() < 0.3
+	local attack = if heavy then blade.heavy else blade.quick
+	e.swingTill = now + attack.time
+	showHands(e, now, `{if heavy then "heavy" else "swing"} {blade.id}`)
+	task.delay(attack.time * Melee.IMPACT, function()
+		if Health.alive(e.model) then
+			MeleeServer.strike(e.model, blade, attack, e.gunner.direction)
 		end
-	elseif #e.state.spares == 0 and e.refills > 0 then
-		e.state.spares = { e.gun.magSize }
+	end)
+end
+
+-- Bent over a body: after a while the best things on it are its own.
+local function search(e: Enemy, at: Vector3?, now: number)
+	if at == nil then
+		if e.lootTill then
+			e.lootTill = nil
+			Bodies.leave(e.model)
+		end
+	elseif e.lootTill == nil then
+		e.lootTill = now + SEARCH
+		if not Bodies.take(e.model, at) then
+			e.lootTill = nil
+			Mind.searched(e.mind, now)
+		end
+	elseif now >= e.lootTill then
+		e.lootTill = nil
+		Bodies.empty(e.model, e.person)
+		Mind.searched(e.mind, now)
+		if e.arms then
+			countRounds(e, e.arms)
+		end
 	end
 end
 
@@ -304,16 +366,17 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.thoughtAt = now
 	look(e, prey, dt, now)
 	local condition = Health.condition(e.model)
+	local arms = e.arms
 	local order = Mind.think(e.mind, Enemy.world(e), {
 		position = feet(e),
 		look = e.gunner.direction,
 		health = condition.health,
 		bleeding = condition.bleeding,
 		heals = e.heals,
-		rounds = GunState.rounds(e.state),
-		magSize = e.gun.magSize,
-		spares = canReload(e),
-		reloading = e.state.reload ~= nil,
+		rounds = if arms then GunState.rounds(arms.state) else 0,
+		magSize = if arms then arms.gun.magSize else 0,
+		spares = arms ~= nil and GunState.canReload(arms.gun, arms.state),
+		reloading = arms ~= nil and arms.state.reload ~= nil,
 		healing = e.healTill ~= nil,
 		blind = now < e.blindTill,
 		grenades = {
@@ -322,6 +385,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 			smoke = Kit.grenade(e.person, "smoke") ~= nil,
 		},
 		stuck = e.walker.stuck,
+		armed = arms ~= nil,
 	})
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
@@ -338,7 +402,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	if e.healTill == nil and not busy and up ~= (e.model:GetAttribute("Act") == UP) then
 		showHands(e, now, if up then UP else nil)
 	end
-	if order.throw and not busy and e.healTill == nil and e.state.reload == nil then
+	if order.throw and not busy and e.healTill == nil and not (arms and arms.state.reload) then
 		startThrow(e, order.throw, now)
 		busy = e.throwing ~= nil
 	end
@@ -346,10 +410,11 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.healTill = now + HEAL_TIME
 		showHands(e, now, `treat {PATCH}`)
 	end
-	if (order.reload or e.state.wear.jammed) and e.healTill == nil and not busy then
-		GunState.startReload(e.gun, e.state, now)
-		e.model:SetAttribute("Reloading", e.state.reload ~= nil)
+	if arms and (order.reload or arms.state.wear.jammed) and e.healTill == nil and not busy then
+		GunState.startReload(arms.gun, arms.state, now)
+		e.model:SetAttribute("Reloading", arms.state.reload ~= nil)
 	end
+	search(e, if e.healTill == nil and not busy then order.loot else nil, now)
 end
 
 local function finishJobs(e: Enemy, now: number)
@@ -366,19 +431,31 @@ local function finishJobs(e: Enemy, now: number)
 		e.busyTill = 0
 		showHands(e, now, nil)
 	end
-	local done = GunState.finishReload(e.gun, e.state, now)
+	if e.blade and e.arms == nil and e.healTill == nil and now >= e.swingTill then
+		-- No gun in the hands, so everybody sees the blade.
+		local order = e.order
+		local shown = if order and order.state == UP then UP else `{READY} {e.blade.id}`
+		if e.model:GetAttribute("Act") ~= shown then
+			showHands(e, now, shown)
+		end
+	end
+	local arms = e.arms
+	if arms == nil then
+		return
+	end
+	local done = GunState.finishReload(arms.gun, arms.state, now)
 	if done then
 		if done == "jam" then
-			GunLoad.clear(e.gunItem)
-			GunWear.roll(e.state.wear, Enemy.random())
-		elseif done == "open" or done == "close" or GunLoad.ready(done, e.person, e.gunItem) then
-			GunLoad.finish(done, e.person, e.gunItem)
+			GunLoad.clear(arms.item)
+			GunWear.roll(arms.state.wear, Enemy.random())
+		elseif done == "open" or done == "close" or GunLoad.ready(done, e.person, arms.item) then
+			GunLoad.finish(done, e.person, arms.item)
 		else
-			e.refills -= 1
-			Kit.refill(e.gunItem)
+			arms.refills -= 1
+			Kit.refill(arms.item, e.kind)
 		end
-		countRounds(e)
-		e.model:SetAttribute("Reloading", if e.state.reload then true else nil)
+		countRounds(e, arms)
+		e.model:SetAttribute("Reloading", if arms.state.reload then true else nil)
 	end
 end
 
@@ -408,12 +485,19 @@ local function aimAt(order: Mind.Order): Gunner.Target?
 	}
 end
 
-local function shoot(e: Enemy, muzzle: Vector3, target: Gunner.Target, others: { Enemy }, now: number)
+local function shoot(
+	e: Enemy,
+	arms: Arms,
+	muzzle: Vector3,
+	target: Gunner.Target,
+	others: { Enemy },
+	now: number
+)
 	local direction = e.gunner.direction
 	local distance = (target.point - muzzle).Magnitude
 	local friends = {}
 	for _, other in others do
-		if other ~= e then
+		if other ~= e and other.kind.side == e.kind.side then
 			table.insert(friends, other.root.Position)
 		end
 	end
@@ -430,11 +514,11 @@ local function shoot(e: Enemy, muzzle: Vector3, target: Gunner.Target, others: {
 		end
 		e.gunner.aimHead = true
 	end
-	while Gunner.ready(e.gunner) and GunState.fire(e.gun, e.state, now) do
-		local ammo = GunLoad.fire(e.gunItem)
-		e.gunItem.durability = e.state.wear.condition
+	while Gunner.ready(e.gunner) and GunState.fire(arms.gun, arms.state, now) do
+		local ammo = GunLoad.fire(arms.item)
+		arms.item.durability = arms.state.wear.condition
 		if ammo then
-			GunServer.shoot(e.model, e.gun, ammo.id, muzzle, direction)
+			GunServer.shoot(e.model, arms.gun, ammo.id, muzzle, direction)
 		end
 		Gunner.fired(e.gunner, e.skill, distance, Enemy.random)
 	end
@@ -460,6 +544,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 
 	local velocity = e.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local muzzle = Carry.muzzle(e.model) or e.head.Position
+	local arms = e.arms
 	local busy = e.healTill ~= nil or e.throwing ~= nil or now < e.busyTill
 	local target = if busy then nil else aimAt(order)
 	local toward = if e.throwing
@@ -476,7 +561,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		target = target,
 		speed = velocity.Magnitude,
 		shake = attribute(e, "HurtShake", 1) - 1,
-		bulletSpeed = e.gun.muzzleSpeed,
+		bulletSpeed = if arms then arms.gun.muzzleSpeed else 1000,
 	}, dt, Enemy.random)
 
 	-- The body turns with the gun.
@@ -493,8 +578,10 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	if math.abs(pitch - attribute(e, "Pitch", 0)) >= PITCH_STEP then
 		e.model:SetAttribute("Pitch", pitch)
 	end
-	if pull and target then
-		shoot(e, muzzle, target, others, now)
+	if arms and pull and target then
+		shoot(e, arms, muzzle, target, others, now)
+	elseif order.strike and not busy then
+		swing(e, now)
 	end
 end
 
@@ -519,6 +606,7 @@ end
 function Enemy.finish(e: Enemy)
 	Mind.leave(e.mind)
 	Walker.stop(e.walker)
+	Bodies.leave(e.model)
 	e.turn:Destroy()
 	e.model:SetAttribute("Doing", nil)
 end

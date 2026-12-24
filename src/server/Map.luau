@@ -8,6 +8,7 @@ local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Lamps = require(ReplicatedStorage.Shared.Map.Lamps)
 local Layout = require(ReplicatedStorage.Shared.Map)
 local Plan = require(ReplicatedStorage.Shared.Map.Plan)
 local Props = require(ReplicatedStorage.Shared.Map.Props)
@@ -20,9 +21,21 @@ local CELL = 4 -- terrain voxel size
 local CHUNK = 64 -- voxels along one side of a terrain write
 local DEEP = -28
 local HIGH = 60
+local WORK = 0.1 -- seconds of building between pauses
 
 local folder = Instance.new("Folder")
 folder.Name = "Map"
+
+local rested = 0
+
+-- Without pauses the whole server stands still until the map is built, and Studio
+-- stops a script that works too long.
+local function rest()
+	if os.clock() - rested > WORK then
+		task.wait()
+		rested = os.clock()
+	end
+end
 
 local function colour(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -182,7 +195,8 @@ local function mark(point: Sketch.Mark, parent: Instance)
 	part.Parent = parent
 end
 
-local function lamp(light: Sketch.Light, parent: Instance)
+-- Lamps `outside` are only on when it is dark.
+local function lamp(light: Sketch.Light, parent: Instance, outside: boolean)
 	local part = base("Lamp", Vector3.new(0.2, 0.2, 0.2), CFrame.new(light.at[1], light.at[2], light.at[3]))
 	part.Transparency = 1
 	part.CanCollide = false
@@ -199,8 +213,11 @@ local function lamp(light: Sketch.Light, parent: Instance)
 	source.Range = light.range
 	source.Brightness = light.bright
 	source.Color = colour(light.colour)
-	-- Client/Nearby switches on what is near, with shadows on the nearest.
+	-- Client/Nearby switches on what is near (and `Night` ones only in the dark), with shadows on the nearest.
 	source.Enabled, source.Shadows = false, false
+	if outside then
+		part:SetAttribute("Night", true)
+	end
 	source.Parent = part
 	part:AddTag("MapLamp")
 	part.Parent = parent
@@ -214,9 +231,13 @@ local function build(name: string, sketch: Sketch.Sketch)
 		if made then
 			made.Parent = area
 		end
+		rest()
 	end
 	for _, light in sketch.lights do
-		lamp(light, area)
+		lamp(light, area, false)
+	end
+	for _, light in Lamps.of(sketch) do
+		lamp(light, area, true)
 	end
 	for _, point in sketch.marks do
 		mark(point, area)
@@ -252,7 +273,8 @@ local function ground()
 			for i = 1, CHUNK do
 				for k = 1, CHUNK do
 					local x, z = x0 + (i - 0.5) * CELL, z0 + (k - 0.5) * CELL
-					local height, kind = Ground.height(x, z), kinds[Ground.surface(x, z)]
+					local height, surface = Ground.at(x, z)
+					local kind = kinds[surface]
 					for j = 1, rows do
 						local low = DEEP + (j - 1) * CELL
 						local full = math.clamp((height - low) / CELL, 0, 1)
@@ -266,13 +288,14 @@ local function ground()
 			end
 			local region = Region3.new(Vector3.new(x0, DEEP, z0), Vector3.new(x0 + side, HIGH, z0 + side))
 			terrain:WriteVoxels(region, CELL, materials, fill)
+			rest()
 		end
-		task.wait() -- keep the server answering while it builds
 	end
 end
 
 -- `only` leaves out everything but the ground and that one area.
 function Map.start(only: string?)
+	rested = os.clock()
 	ground()
 	for _, area in Layout.areas do
 		if only == nil or area.zone == only then

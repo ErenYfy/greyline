@@ -142,7 +142,11 @@ def main():
         return first is None or (name.startswith(tuple(first[what])) if what == "sounds" else name in first[what])
 
     manifest = json.load(open(f"{args.export}/manifest.json"))
-    drawn = {mark: f"{args.items}/{picture['path']}" for mark, picture in manifest["pictures"].items()}
+    # Where each texture is: made smaller by export.py, or as it was drawn.
+    drawn = {
+        mark: f"{args.export if picture.get('made') else args.items}/{picture['path']}"
+        for mark, picture in manifest["pictures"].items()
+    }
     props = f"{args.export}/Props"
     models = {**manifest["models"], "Props": manifest["props"]}
     plan, wanted = Plan(), {}

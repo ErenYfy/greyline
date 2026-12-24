@@ -524,7 +524,7 @@ local list: { Types.Quest } = {
 		name = "Springs and Followers",
 		text = { "I pay for magazines people leave lying around.", "Bent is fine. I need what's inside." },
 		level = 2,
-		tasks = { { kind = "give", item = "mag_ar556_30", count = 4, found = true } },
+		tasks = { { kind = "give", item = "mag_ar556_30", count = 4, found = true, any = "magazine" } },
 		reward = { xp = 750, marks = 16000, trust = 45 },
 	},
 	{

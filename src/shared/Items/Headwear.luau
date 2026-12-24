@@ -64,6 +64,7 @@ local helmets: { Helmet } = {
 	{ "ashby_cs_bk", "Black Ashby Combat Shell", "CmbSh BK", 1.5, 46000, 3, 40, 0.25, LOW },
 	{ "ashby_cs_od", "Olive Ashby Combat Shell", "CmbSh OD", 1.5, 46000, 3, 40, 0.25, LOW },
 	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
+	{ "foreman", "Foreman's Hard Hat", "Hard hat", 2.2, 88000, 4, 50, 0.4, LOW },
 	{ "steelpot", "Kordava Pot Steel Helmet", "Steelpot", 1.5, 14000, 2, 30, 0.25, LOW },
 	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 96000, 4, 54, 0.4, LOW },
 	{ "kordava_k28", "Olive Kordava K-28", "K-28 OD", 2, 16000, 2, 34, 0.3, LOW },
@@ -82,6 +83,7 @@ local helmets: { Helmet } = {
 }
 for _, h in helmets do
 	local def = add(`helmet_{h[1]}`, h[2], h[3], "helmet", BIG, h[4], h[5])
+	def.trophy = if h[1] == "foreman" then true else nil
 	def.armor = { class = h[6], durability = h[7], zones = { "head" }, ricochet = h[8], covers = h[9] }
 end
 
@@ -92,9 +94,11 @@ add("hat_boonie", "Veldt Boonie Hat", "Boon VD", "helmet", WIDE, 0.12, 2600)
 add("hat_boonie_tn", "Tan Boonie Hat", "Boon TN", "helmet", WIDE, 0.12, 2400)
 add("hat_boonie_wd", "Woodland Boonie Hat", "Boon WL", "helmet", WIDE, 0.12, 2600)
 add("hat_patrol", "Patrol Cap", "PatrlCap", "helmet", WIDE, 0.1, 2000)
+add("hat_railway", "Railway Cap", "Rail cap", "helmet", WIDE, 0.25, 24000).trophy = true
 add("hat_shemagh_wrap", "Shemagh Headwrap", "Headwrap", "helmet", SMALL, 0.15, 2400)
 add("hat_ushanka", "Fur Hat", "Fur hat", "helmet", BIG, 0.35, 5200)
 add("hat_watchcap", "Coyote Watch Cap", "WatchCap", "helmet", SMALL, 0.08, 1500)
+add("hat_widebrim", "Undertaker's Hat", "Undertkr", "helmet", WIDE, 0.3, 32000).trophy = true
 
 -- `hearing` is how much louder quiet sounds get.
 local function headset(
