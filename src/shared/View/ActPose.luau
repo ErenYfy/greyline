@@ -111,36 +111,80 @@ function ActPose.swing(move: string, progress: number, grip: number?): Pose
 	}
 end
 
-function ActPose.use(move: string, now: number): Pose
-	if move == "wrap" then
+-- The left forearm in front of the chest while the right hand works on it.
+local ARM = Vector3.new(0.45, -0.4, -1.3)
+local MOUTH = Vector3.new(0.12, 0.62, -0.95)
+
+-- What the right hand does there, by the kind of move.
+local WORK: { [string]: (now: number) -> Vector3 } = {
+	wrap = function(now)
 		local around = now * 2 * math.pi / 1.1
+		return Vector3.new(0.15, -0.35 + 0.28 * math.sin(around), -1.25 + 0.25 * math.cos(around))
+	end,
+	strap = function(now)
+		local around = now * 2 * math.pi / 0.9
+		return Vector3.new(0.12 + 0.08 * math.cos(around), -0.12, -1.25 + 0.08 * math.sin(around))
+	end,
+	splint = function(now)
+		return Vector3.new(0.2 + 0.2 * math.sin(now * 4), -0.14 + 0.06 * math.cos(now * 8), -1.25)
+	end,
+	sew = function(now)
+		local up = 0.5 - 0.5 * math.cos(now * 2 * math.pi / 1.15)
+		return Vector3.new(0.15 + 0.1 * up, -0.14 + 0.25 * up, -1.22)
+	end,
+	inject = function(now)
+		return Vector3.new(0.8, 0, -1.1):Lerp(Vector3.new(0.2, -0.2, -1.3), Ease.ramp(now, 0.4, 0.6))
+	end,
+}
+
+function ActPose.use(move: string, now: number): Pose
+	local work = WORK[move]
+	if work then
+		local around = if move == "wrap" then now * 2 * math.pi / 1.1 else 0
 		return {
-			right = Vector3.new(0.15, -0.35 + 0.28 * math.sin(around), -1.25 + 0.25 * math.cos(around)),
-			left = Vector3.new(0.45, -0.4, -1.3),
-			item = CFrame.Angles(around, 0, math.rad(90)),
+			right = work(now),
+			left = ARM,
+			item = CFrame.Angles(around, 0, math.rad(if move == "inject" then 60 else 90)),
 			bag = false,
 		}
-	elseif move == "swallow" then
-		local bite = Ease.window(now % 1.5, 0.45, 0.8, 1, 1.35)
+	elseif move == "taste" then
+		-- The other hand opens it first.
+		local bite = Ease.window((now - 0.9) % 1.5, 0.15, 0.5, 0.9, 1.3) * Ease.ramp(now, 0.9, 1)
+		local right = Vector3.new(0.4, -0.35, -1.2)
+		local open = 1 - Ease.ramp(now, 0.8, 1.2)
 		return {
-			right = Vector3.new(0.7, -0.45, -1.2):Lerp(Vector3.new(0.12, 0.62, -0.95), bite),
-			left = nil,
-			item = CFrame.Angles(math.rad(12 + 55 * bite), 0, 0),
+			right = right:Lerp(MOUTH, bite),
+			left = Vector3.new(-0.7, -1, -0.8):Lerp(right + Vector3.new(-0.3, 0.2, 0), open),
+			item = CFrame.Angles(math.rad(8 + 60 * bite), 0, 0),
 			bag = false,
 		}
-	elseif move == "inject" then
+	elseif move == "set" then
+		-- Held low in front with both hands, then worked on.
+		local press = 0.06 * math.sin(now * 8) * Ease.ramp(now, 1.4, 1.7)
+		local down = Vector3.new(0, 0.35 * (1 - Ease.ramp(now, 0.3, 0.9)), 0)
 		return {
-			right = Vector3.new(0.8, 0, -1.1):Lerp(Vector3.new(0.2, -0.2, -1.3), Ease.ramp(now, 0.4, 0.6)),
-			left = Vector3.new(0.35, -0.5, -1.35),
-			item = CFrame.Angles(0, 0, math.rad(60)),
+			right = Vector3.new(0.35, -0.85 + press, -1.15) + down,
+			left = Vector3.new(-0.05, -0.95, -1.2) + down,
+			item = CFrame.identity,
+			bag = true,
+		}
+	elseif move == "photo" then
+		local up = Ease.ramp(now, 0, 0.5)
+		return {
+			right = Vector3.new(0.5, -0.5, -1):Lerp(Vector3.new(0.22, 0.6, -1.05), up),
+			left = Vector3.new(-0.5, -0.5, -1):Lerp(Vector3.new(-0.2, 0.58, -1.05), up),
+			item = CFrame.identity,
 			bag = false,
 		}
 	end
-	local reach = Ease.window(now % 1.3, 0.1, 0.4, 0.65, 1)
+	-- Out of the bag or the pack on the left hand, and to the wound or the mouth.
+	local round = if move == "share" then 1.5 else 1.3
+	local reach = Ease.window(now % round, 0.1, 0.4, 0.5, 0.8)
+	local eat = if move == "share" then Ease.window(now % round, 0.6, 0.95, 1.05, 1.4) else 0
 	return {
-		right = Vector3.new(0.9, -0.5, -1):Lerp(Vector3.new(0.05, -0.43, -1.2), reach),
+		right = Vector3.new(0.9, -0.5, -1):Lerp(Vector3.new(0.05, -0.43, -1.2), reach):Lerp(MOUTH, eat),
 		left = Vector3.new(0, -0.68, -1),
-		item = CFrame.Angles(0, math.pi, 0),
+		item = CFrame.Angles(0, if move == "share" then 0 else math.pi, 0),
 		bag = true,
 	}
 end

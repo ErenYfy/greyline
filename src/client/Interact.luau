@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FreeHand = require("./FreeHand")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -115,6 +116,7 @@ local function use()
 			connection:Disconnect()
 			local placed = root and root.grids and root.grids[1][1]
 			if placed then
+				FreeHand.reach("take", part.Position, id)
 				InventoryClient.ask("pick", uid, placed.item.uid)
 				InventoryClient.leave(uid)
 			end
@@ -125,6 +127,7 @@ local function use()
 		InventoryClient.ask("look", uid)
 		return
 	end
+	FreeHand.reach("search", part.Position)
 	for _, listener in searchListeners do
 		listener()
 	end
