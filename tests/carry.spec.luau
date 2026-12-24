@@ -69,7 +69,13 @@ local function screen(soldiers: { any }): ((seconds: number) -> (), any, any)
 			end,
 		},
 		task = { delay = function() end },
-		workspace = { CurrentCamera = { CFrame = roblox.CFrame.new(0, 5, 20) } },
+		workspace = {
+			CurrentCamera = {
+				CFrame = roblox.CFrame.new(0, 5, 20),
+				FieldOfView = 70,
+				ViewportSize = roblox.Vector2.new(1920, 1080),
+			},
+		},
 		game = {
 			GetService = function(_, name)
 				return services[name]

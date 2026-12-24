@@ -19,10 +19,14 @@ local function at(door: PVInstance, name: string, volume: number, far: number)
 	Sfx.at(Sounds.takes(name), door:GetPivot().Position, volume, far)
 end
 
+-- A door that leaves and comes back can be the same one, still being listened to.
+local known: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function watch(door: Instance)
-	if not door:IsA("PVInstance") then
+	if not door:IsA("PVInstance") or known[door] then
 		return
 	end
+	known[door] = true
 	door:GetAttributeChangedSignal("Open"):Connect(function()
 		local material = door:GetAttribute("Material")
 		local open = door:GetAttribute("Open") == true

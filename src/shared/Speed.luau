@@ -7,6 +7,7 @@ export type Level = {
 	lamps: number, -- studs up to which the map's lamps shine
 	shadows: number, -- how many of the nearest lamps throw shadows
 	gearShadows: number, -- studs up to which worn gear and guns throw shadows
+	pictures: number, -- soldiers smaller than this on a 1080 screen wear plain colours
 	pixels: number, -- pieces of a soldier smaller than this on a 1080 screen are left out
 	puffs: number, -- share of the particles
 	marks: number, -- on walls and floors at once
@@ -33,6 +34,7 @@ Speed.LEVELS = {
 		lamps = 90,
 		shadows = 0,
 		gearShadows = 0,
+		pictures = 28,
 		pixels = 4,
 		puffs = 0.3,
 		marks = 25,
@@ -46,6 +48,7 @@ Speed.LEVELS = {
 		lamps = 180,
 		shadows = 3,
 		gearShadows = 40,
+		pictures = 20,
 		pixels = 3,
 		puffs = 0.6,
 		marks = 60,
@@ -59,6 +62,7 @@ Speed.LEVELS = {
 		lamps = 320,
 		shadows = 8,
 		gearShadows = 90,
+		pictures = 16,
 		pixels = 2,
 		puffs = 1,
 		marks = 140,
@@ -115,6 +119,17 @@ end
 -- the camera's angle in degrees, so a scope brings small pieces back.
 function Speed.seen(size: number, away: number, view: number, pixels: number): boolean
 	return size * 540 >= pixels * away * math.tan(math.rad(view / 2))
+end
+
+-- How long a soldier may stand in one pose before the next: every frame close
+-- by, less often the smaller they are, and hardly ever behind the camera, where
+-- only their steps are heard. `sees` is whether the camera points their way.
+function Speed.pace(away: number, view: number, sees: boolean): number
+	if not sees then
+		return if away < 12 then 0 else 1 / 12 -- a shadow or an elbow may still be in the picture
+	end
+	local looks = away * math.tan(math.rad(view / 2)) / math.tan(math.rad(35))
+	return if looks < 160 then 0 elseif looks < 300 then 1 / 32 else 1 / 20
 end
 
 return Speed

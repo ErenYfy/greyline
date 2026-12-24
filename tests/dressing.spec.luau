@@ -1,0 +1,176 @@
+--!strict
+-- The real client/Wear and client/Nearby: soldiers wear pictures up close and
+-- plain colours far away.
+local fs = require("@lune/fs")
+local harness = require("./harness")
+local instances = require("./instances")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local Fit = harness.shared("Wear/Fit")
+local Speed = harness.shared("Speed")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local WORN = { "uniform_field_wood", "armor_beat2", "helmet_anvil" }
+
+local function piece(name: string, size: any): any
+	local mesh = instances.new("MeshPart", name)
+	mesh.Size, mesh.CFrame, mesh.TextureID = size, CFrame.new(), ""
+	mesh.Transparency, mesh.LocalTransparencyModifier, mesh.CastShadow = 0, 0, true
+	instances.new("SurfaceAppearance", "Look", mesh)
+	mesh.Clone = function()
+		return piece(name, size)
+	end
+	return mesh
+end
+
+local function screen(soldiers: { any }): (any, (seconds: number) -> ())
+	local frame, clock = instances.signal(), 1000
+	local function shared(path: string): any
+		return setmetatable({ path = path }, {
+			__index = function(_, name)
+				return shared(if path == "" then name else `{path}/{name}`)
+			end,
+		})
+	end
+	local camera = { CFrame = CFrame.new(), FieldOfView = 70 }
+	local services: { [string]: any } = {
+		ReplicatedStorage = { Shared = shared("") },
+		RunService = {
+			Heartbeat = frame,
+			IsStudio = function()
+				return false
+			end,
+		},
+		Players = { LocalPlayer = { UserId = 1 } },
+		TweenService = {},
+		CollectionService = {
+			GetInstanceAddedSignal = instances.signal,
+			GetInstanceRemovedSignal = instances.signal,
+			GetTagged = function(_, tag)
+				return if tag == "Soldier" then soldiers else {}
+			end,
+		},
+	}
+	local fakes: { [string]: any } = {
+		["./Speed"] = {
+			now = function()
+				return Speed.LEVELS[3]
+			end,
+		},
+		["./Models"] = {
+			here = function()
+				return true
+			end,
+			find = function(_, id)
+				local model = instances.new("Model", id)
+				for _, placed in Fit.solve({ id }, { nightVisionDown = false, visorDown = false }) do
+					piece(placed.name, placed.size).Parent = model
+				end
+				return model
+			end,
+		},
+	}
+	local function load(name: string): any
+		local environment = setmetatable({
+			CFrame = CFrame,
+			Vector3 = Vector3,
+			Color3 = roblox.Color3,
+			Enum = roblox.Enum,
+			TweenInfo = { new = function() end },
+			Instance = { new = instances.new },
+			os = {
+				clock = function()
+					return clock
+				end,
+			},
+			task = {
+				defer = function(act)
+					act()
+				end,
+			},
+			workspace = { CurrentCamera = camera, GetAttribute = function() end },
+			game = {
+				GetService = function(_, service)
+					return services[service]
+				end,
+			},
+			require = function(what: any)
+				local path = if type(what) == "string" then what else what.path
+				return fakes[path] or harness.shared(path)
+			end,
+		}, { __index = getfenv() })
+		local source = fs.readFile(`src/client/{name}.luau`)
+		return luau.load(source, { debugName = `client/{name}`, environment = environment :: any })()
+	end
+	fakes["./Wear"] = load("Wear")
+	-- In this order, as in src/raid/client.
+	load("Nearby").start()
+	fakes["./Wear"].start()
+	return camera,
+		function(seconds)
+			for _ = 1, math.ceil(seconds / 0.35) do
+				clock += 0.35
+				frame.fire(0.35)
+			end
+		end
+end
+
+local function soldier(away: number): any
+	local body = instances.character(nil, Vector3.new(0, 3, -away))
+	body.Parent = instances.new("Folder", "World")
+	body.ChildAdded = instances.signal()
+	body.GetPivot = function(me)
+		return me:FindFirstChild("HumanoidRootPart").CFrame
+	end
+	body:SetAttribute("Worn", table.concat(WORN, ","))
+	return body
+end
+
+-- How many pieces have their pictures, and how many there are.
+local function pictures(body: any): (number, number)
+	local with, all = 0, 0
+	for _, mesh in body:FindFirstChild("Gear"):GetChildren() do
+		all += 1
+		if mesh:FindFirstChildOfClass("SurfaceAppearance") then
+			with += 1
+		else
+			assert(mesh.Color and mesh.Material == roblox.Enum.Material.Fabric, `{mesh.Name} has no colour`)
+		end
+	end
+	return with, all
+end
+
+return {
+	["gear keeps its pictures close by and has none far away"] = function()
+		local near, far = soldier(30), soldier(500)
+		local camera, pass = screen({ near, far })
+		local with, all = pictures(near)
+		assert(all > 10 and with == all, "plain up close")
+		assert(pictures(far) == 0, "pictures from the start")
+		pass(2)
+		assert(pictures(near) == all and pictures(far) == 0)
+
+		-- Through a scope everything is there, and stays a while.
+		camera.FieldOfView = 10
+		pass(0.4)
+		assert(pictures(far) == all, "plain in a scope")
+		camera.FieldOfView = 70
+		pass(5)
+		assert(pictures(far) == all, "gone with every look")
+		pass(20)
+		assert(pictures(far) == 0, "never let go of")
+
+		-- They come closer, and change clothes far away.
+		far:PivotTo(CFrame.new(0, 3, -100))
+		pass(0.4)
+		assert(pictures(far) == all)
+		far:PivotTo(CFrame.new(0, 3, -600))
+		pass(25)
+		far:SetAttribute("Worn", WORN[1])
+		local still, left = pictures(far)
+		assert(still == 0 and left < all, "new clothes come with pictures")
+		far:PivotTo(CFrame.new(0, 3, -50))
+		pass(0.4)
+		assert(pictures(far) == left)
+	end,
+}

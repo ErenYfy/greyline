@@ -192,14 +192,15 @@ function Footsteps.start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	-- Enemies are plain models in the world.
+	-- Enemies are plain models in the world. Listening for everything that comes
+	-- into the world would cost a lot while the map streams in.
 	local function enemy(thing: Instance)
 		if thing:IsA("Model") and thing:GetAttribute("Enemy") then
 			task.spawn(add, thing)
 		end
 	end
-	workspace.DescendantAdded:Connect(enemy)
-	for _, thing in workspace:GetDescendants() do
+	CollectionService:GetInstanceAddedSignal("Soldier"):Connect(enemy)
+	for _, thing in CollectionService:GetTagged("Soldier") do
 		enemy(thing)
 	end
 	RunService.Heartbeat:Connect(function(dt)
