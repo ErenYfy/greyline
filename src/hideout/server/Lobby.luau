@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
@@ -165,13 +166,19 @@ local function stop(player: Player): string?
 	return nil
 end
 
+-- Why this player can't be in a squad with others.
+local function shunned(player: Player): string?
+	local data = Saves.data(player)
+	return data and Blame.why(data.blame, os.time())
+end
+
 -- One argument each: a user id, or true and false. Checked before it gets here.
 local withPlayer: { [string]: (player: Player, id: number) -> string? } = {
 	invite = function(player, id)
-		return Squads.invite(book, player.UserId, id, os.clock())
+		return shunned(player) or Squads.invite(book, player.UserId, id, os.clock())
 	end,
 	accept = function(player, id)
-		return Squads.answer(book, player.UserId, id, true)
+		return shunned(player) or Squads.answer(book, player.UserId, id, true)
 	end,
 	decline = function(player, id)
 		return Squads.answer(book, player.UserId, id, false)
