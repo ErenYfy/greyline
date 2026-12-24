@@ -22,7 +22,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; trader and gunsmith screens come next | Inventory |
 | Wearing gear | `shared/Wear`, `server/Wear`, `client/Wear`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together) | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
-| Map | `raid` place, `docs/halvard-map-plan.png` | spawn points, extracts, loot points as tagged parts | nothing |
+| Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
 ## From the lobby into a raid and back
 
