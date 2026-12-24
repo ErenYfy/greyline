@@ -1,6 +1,7 @@
 --!strict
--- Every round, by caliber. Only the calibers some magazine in the game takes.
+-- Every round, by caliber. Only the calibers some gun in the game takes.
 -- The first one of a caliber is the plain one that found and carried guns use.
+local Guns = require("../Guns")
 local GunParts = require("./GunParts")
 local Types = require("./Types")
 
@@ -9,6 +10,8 @@ type Round = {
 	short: string,
 	damage: number, -- at the muzzle
 	penetration: number, -- 0 to 100, against armor class * 10
+	pellets: number?,
+	scatter: number?, -- degrees
 	speed: number?, -- share of the gun's usual muzzle speed; SUB stays under the speed of sound
 }
 type Caliber = { weight: number, stack: number, rounds: { Round } }
@@ -184,6 +187,30 @@ local calibers: { [string]: Caliber } = {
 			{ id = "ammo_338_ap", short = ".338 AP", damage = 94, penetration = 80 },
 		},
 	},
+	["12"] = {
+		weight = 0.045,
+		stack = 20,
+		rounds = {
+			{
+				id = "ammo_12_buck",
+				short = "12 ga buck",
+				damage = 34,
+				penetration = 8,
+				pellets = 8,
+				scatter = 1,
+				speed = 0.85,
+			},
+			{ id = "ammo_12_slug", short = "12 ga slug", damage = 120, penetration = 20 },
+			{
+				id = "ammo_12_flech",
+				short = "12 ga dart",
+				damage = 20,
+				penetration = 32,
+				pellets = 8,
+				scatter = 0.8,
+			},
+		},
+	},
 	["50"] = {
 		weight = 0.117,
 		stack = 10,
@@ -196,10 +223,14 @@ local calibers: { [string]: Caliber } = {
 
 -- What goes through armor is dear, what only hurts is cheap.
 local function price(round: Round): number
-	return math.floor((0.0017 * round.penetration ^ 3 + 0.8 * round.damage) / 5 + 0.5) * 5
+	return math.floor((0.0017 * round.penetration ^ 3 + 0.8 * round.damage * (round.pellets or 1)) / 5 + 0.5)
+		* 5
 end
 
 local used: { [string]: boolean } = {}
+for _, gun in Guns.list do
+	used[gun.caliber] = true
+end
 for _, def in GunParts do
 	if def.magazine then
 		used[def.magazine.caliber] = true
@@ -232,6 +263,8 @@ for _, name in names do
 				penetration = round.penetration,
 				armorDamage = 0.24 + 0.005 * round.penetration,
 				speed = round.speed or 1,
+				pellets = round.pellets,
+				scatter = round.scatter,
 			},
 		})
 	end

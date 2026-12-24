@@ -10,6 +10,7 @@ recoil are written by hand in Gunsmith/Numbers and are never touched here.
 """
 import json, os, re, sys, collections
 
+LOADERS = {"r357", "vm91"}  # their "magazine" is a speedloader or clip, which never stays on the gun
 LIST, ITEMS = sys.argv[1], sys.argv[2]
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/shared/Gunsmith/Data")
 STUDS = 3.57
@@ -376,7 +377,7 @@ for g in data["guns"]:
         slot("side", ["tactical"], SIDE + codes, -90)
     elif any(set(parts[i]["codes"]) & (set(family) | {"PRAIL"} & set(codes)) for i in by_kind.get("tactical", [])):
         slot("tactical", ["tactical"], family + (["PRAIL"] if "PRAIL" in codes else []), 180)
-    if by_kind.get("magazine"):
+    if by_kind.get("magazine") and short_id not in LOADERS:
         slot("magazine", ["magazine"])
         seat = [parts[i]["rig"] for i in by_kind["magazine"] if parts[i]["rig"] and parts[i]["rig"].get("gun") == g["id"] and parts[i]["rig"].get("gunMount")]
         if seat:

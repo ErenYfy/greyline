@@ -479,6 +479,8 @@ local list: { Types.Part } = {
 		name = "Sprat mini reflex",
 		short = "Sprat mini",
 		codes = { "RAIL", "PIGGY" },
+		points = { EyeRear = Vector3.new(0, 0.0928, 0.0357), EyeFront = Vector3.new(0, 0.0928, -0.1071) },
+		made = true,
 	},
 	{
 		id = "optic_dot_drum",
@@ -487,6 +489,8 @@ local list: { Types.Part } = {
 		name = "Drum sealed dot",
 		short = "Drum sealed",
 		codes = { "RAIL" },
+		points = { EyeRear = Vector3.new(0, 0.1428, 0.1785), EyeFront = Vector3.new(0, 0.1428, -0.1499) },
+		made = true,
 	},
 	{
 		id = "optic_holo_short",
@@ -495,6 +499,8 @@ local list: { Types.Part } = {
 		name = "Wick short holo",
 		short = "Wick short",
 		codes = { "RAIL" },
+		points = { EyeRear = Vector3.new(0, 0.1517, 0.0286), EyeFront = Vector3.new(0, 0.1517, 0.0214) },
+		made = true,
 	},
 	{
 		id = "optic_6x_vault",
@@ -529,6 +535,8 @@ local list: { Types.Part } = {
 		codes = { "RAIL" },
 		needs = { "@dot" },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1392, 0.2285), EyeFront = Vector3.new(0, 0.1392, -0.2142) },
+		made = true,
 	},
 	{
 		id = "optic_6x_steeple",
@@ -561,6 +569,8 @@ local list: { Types.Part } = {
 		codes = { "RAIL" },
 		slots = { { name = "dot", kinds = { "optic" }, codes = { "PIGGY" }, at = Vector3.new(0, 0.1606, 0) } },
 		class = "rifle",
+		points = { EyeRear = Vector3.new(0, 0.1322, 0.2351), EyeFront = Vector3.new(0, 0.1322, -0.289) },
+		made = true,
 	},
 	{
 		id = "optic_4x_rampart",
@@ -652,6 +662,8 @@ local list: { Types.Part } = {
 		name = "Tulip 4x",
 		short = "Tulip 4x",
 		codes = { "DOVE" },
+		points = { EyeRear = Vector3.new(0.0857, 0.3502, 0.5012), EyeFront = Vector3.new(0.0857, 0.3502, 0) },
+		made = true,
 	},
 	{
 		id = "optic_ploughman",
@@ -670,6 +682,11 @@ local list: { Types.Part } = {
 		short = "Highmoor",
 		codes = { "DOVE", "RAIL" },
 		class = "rifle",
+		points = {
+			EyeRear = Vector3.new(0.0857, 0.2999, 0.6997),
+			EyeFront = Vector3.new(0.0857, 0.2999, -0.5998),
+		},
+		made = true,
 	},
 	{
 		id = "optic_steppe",
@@ -747,6 +764,11 @@ local list: { Types.Part } = {
 		name = "Mole night scope",
 		short = "Mole night",
 		codes = { "DOVE" },
+		points = {
+			EyeRear = Vector3.new(0.0857, 0.3996, 0.4259),
+			EyeFront = Vector3.new(0.0857, 0.3996, -0.5072),
+		},
+		made = true,
 	},
 	{
 		id = "irons_fold_poly",
@@ -756,6 +778,8 @@ local list: { Types.Part } = {
 		short = "Folding poly",
 		codes = { "RAIL" },
 		class = "rifle",
+		points = { RearAperture = Vector3.new(0, 0.1464, 0), FrontPost = Vector3.new(0, 0.1557, -0.2499) },
+		made = true,
 	},
 	{
 		id = "irons_fix_rear",
@@ -785,6 +809,11 @@ local list: { Types.Part } = {
 		short = "45 offset",
 		codes = { "RAIL" },
 		class = "rifle",
+		points = {
+			RearAperture = Vector3.new(0.1705, 0.0955, 0),
+			FrontPost = Vector3.new(0.1705, 0.0955, -0.2856),
+		},
+		made = true,
 	},
 	{
 		id = "irons_glow_g",

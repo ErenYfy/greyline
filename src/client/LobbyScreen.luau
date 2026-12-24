@@ -22,7 +22,6 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
 local UniformScreen = require("./UniformScreen")
-local Widgets = require(ReplicatedStorage.Shared.Menu.Widgets)
 
 local LobbyScreen = {}
 
@@ -41,7 +40,7 @@ type Page = {
 	grab: (() -> ())?, -- a click on nothing
 }
 
--- A button with the action "back" is taken care of here.
+-- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
@@ -80,33 +79,23 @@ local function leave()
 	end
 end
 
-local function visit(name: string)
-	local open = PAGES[name].open
-	local why = if open then open() else nil
+local function go(to: string)
+	local next = PAGES[to]
+	local why = if next and next.open then next.open() else nil
 	if why then
 		notice, noticeUntil = why, os.clock() + NOTICE
-	else
-		page = name
+		return
+	end
+	leave()
+	if next then
+		page = to
+	elseif to == "stash" then
+		InventoryScreen.open()
 	end
 end
 
--- The names at the top of the stash. "raid" is the lobby itself.
-local TABS: { Widgets.Tab } = {
-	{ text = "RAID", action = { name = "tab", arg = "raid" } },
-	{ text = "STASH" },
-	{ text = "TRADERS", action = { name = "tab", arg = "traders" } },
-	{ text = "GUNSMITH", action = { name = "tab", arg = "guns" } },
-	{ text = "QUESTS", action = { name = "tab", arg = "quests" } },
-	{ text = "HIDEOUT", action = { name = "tab", arg = "hideout" } },
-}
-
 function LobbyScreen.start()
-	InventoryScreen.pages(TABS, 2, function(name)
-		leave()
-		if PAGES[name] then
-			visit(name)
-		end
-	end)
+	InventoryScreen.pages(go)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Lobby"
 	gui.IgnoreGuiInset = true
@@ -139,15 +128,15 @@ function LobbyScreen.start()
 			end
 			return
 		elseif page then
-			if action.name == "back" or PAGES[page].click(action) == false then
+			if action.name == "go" then
+				go(action.arg)
+			elseif action.name == "back" or PAGES[page].click(action) == false then
 				leave()
 			end
-		elseif PAGES[action.name] then
-			visit(action.name)
+		elseif PAGES[action.name] or action.name == "stash" then
+			go(action.name)
 		elseif action.name == "late" then
 			late = action.arg
-		elseif action.name == "stash" then
-			InventoryScreen.open()
 		else
 			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end

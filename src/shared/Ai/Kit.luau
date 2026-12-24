@@ -45,12 +45,20 @@ local function byPrice(choices: { Items.Def }, price: number, random: () -> numb
 	return choices[#choices]
 end
 
+local function roundFor(caliber: string): Items.Def?
+	for _, ammo in Items.list do
+		if ammo.ammo and ammo.ammo.caliber == caliber then
+			return ammo
+		end
+	end
+	return nil
+end
+
 local function magazineFor(gun: string): (Items.Def?, Items.Def?)
 	local def = LootRoll.magazineFor(gun)
-	for _, ammo in Items.list do
-		if def and def.magazine and ammo.ammo and ammo.ammo.caliber == def.magazine.caliber then
-			return def, ammo
-		end
+	local ammo = if def and def.magazine then roundFor(def.magazine.caliber) else nil
+	if ammo then
+		return def, ammo
 	end
 	return nil, nil
 end
@@ -81,8 +89,13 @@ function Kit.make(
 		mag.rounds = table.create(math.ceil(size * share), ammo)
 		return mag
 	end
-	local first = magazine(0.6 + 0.4 * random())
-	if first then
+	local holds = Items.get(gunId) and (Items.get(gunId) :: Items.Def).holds
+	local shell = if holds then roundFor(holds.caliber) else nil
+	local share = 0.6 + 0.4 * random()
+	local first = magazine(share)
+	if shell then
+		GunLoad.fill(gun, shell.id, share)
+	elseif first then
 		gun.parts = { magazine = first }
 	end
 	Gunsmith.factory(gun, newUid)
@@ -109,7 +122,10 @@ function Kit.make(
 		end
 	end
 	for _ = 1, 2 + math.floor(random() * 2) do
-		local spare = magazine(1)
+		local spare = if shell then Inventory.new(shell.id, newUid()) else magazine(1)
+		if shell and spare then
+			spare.count = math.ceil(shell.stack / 2)
+		end
 		if spare then
 			Inventory.stow(person, spare)
 		end
@@ -148,6 +164,12 @@ end
 
 -- Fills the gun's own magazine again, for enemies with nowhere to keep spares.
 function Kit.refill(gun: Items.Item)
+	local def = Items.get(gun.id)
+	local shell = if def and def.holds then roundFor(def.holds.caliber) else nil
+	if shell then
+		GunLoad.fill(gun, shell.id, 1)
+		return
+	end
 	local magDef, ammoDef = magazineFor(gun.id)
 	local mag = GunLoad.magazine(gun)
 	if mag and magDef and magDef.magazine and ammoDef then

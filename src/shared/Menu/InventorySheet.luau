@@ -2,6 +2,7 @@
 -- The inventory screen as sheets to draw: one for everything that stays put and
 -- one for each column, which scrolls and is cut off at its edges.
 local InventoryLayout = require("./InventoryLayout")
+local LobbyBar = require("./LobbyBar")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
@@ -14,12 +15,9 @@ export type Meter = { name: string, value: string, share: number, colour: Style.
 export type Look = {
 	width: number,
 	height: number,
-	tabs: { Widgets.Tab },
-	active: number,
-	money: string?, -- what the stash holds, in the lobby
+	money: number?, -- what the stash holds; only the lobby has it, and its bar at the top
 	meters: { Meter },
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
-	filters: boolean?, -- show the buttons for it
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
 }
@@ -70,7 +68,11 @@ local STEPPED_BACK, ON_THE_MOUSE = 0.8, 0.6
 local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = layout.scale
-	Widgets.bar(sheet, look.width, s, look.tabs, look.active, look.money)
+	if look.money then
+		LobbyBar.draw(sheet, look.width, s, "stash", look.money)
+	else
+		Widgets.bar(sheet, look.width, s, { { text = "GEAR" } }, 1)
+	end
 	for name, column in layout.columns do
 		local more = layout.content[name]
 		Widgets.scroll(
@@ -83,7 +85,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			look.scroll[name] or 0
 		)
 	end
-	if look.filters then
+	if look.money then
 		local column = layout.columns.other
 		local size, step = math.floor(42 * s), math.floor(46 * s)
 		local x, y = column.x - size - math.floor(8 * s), column.y + math.floor(34 * s)

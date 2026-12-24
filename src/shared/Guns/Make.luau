@@ -52,25 +52,73 @@ local function charge(caliber: string): number
 	return ROUNDS[caliber].powder
 end
 
--- Guns with a handle on the bolt have loose, hard hitting actions; belts pull
--- crooked now and then.
-local RELIABILITY: { [string]: number } = { magazine = 1, charge = 1.4, pistol = 1.1, top = 0.9, belt = 0.8 }
-
-local RELOADS: { [string]: { reload: string, loaded: number, empty: number } } = {
-	magazine = { reload = "boxMagazine", loaded = 2.15, empty = 2.7 },
-	charge = { reload = "chargedMagazine", loaded = 2.25, empty = 3.1 },
-	pistol = { reload = "pistolMagazine", loaded = 1.65, empty = 2 },
-	top = { reload = "topMagazine", loaded = 2.9, empty = 3.7 },
-	belt = { reload = "beltBox", loaded = 6.2, empty = 7 },
+-- One for each way of loading. Reliability: guns with a handle on the bolt have
+-- loose, hard hitting actions, belts pull crooked now and then, and what has no
+-- action at all can't jam.
+type Feed = { reload: string, reliability: number, times: { [Types.ReloadKind]: number } }
+local FEEDS: { [string]: Feed } = {
+	magazine = {
+		reload = "boxMagazine",
+		reliability = 1,
+		times = { loaded = 2.15, empty = 2.7, jam = 1.7 },
+	},
+	charge = {
+		reload = "chargedMagazine",
+		reliability = 1.4,
+		times = { loaded = 2.25, empty = 3.1, jam = 1.8 },
+	},
+	bolt = {
+		reload = "boltMagazine",
+		reliability = 3,
+		times = { loaded = 2.4, empty = 3.2, jam = 1.8 },
+	},
+	pistol = {
+		reload = "pistolMagazine",
+		reliability = 1.1,
+		times = { loaded = 1.65, empty = 2, jam = 1.4 },
+	},
+	top = {
+		reload = "topMagazine",
+		reliability = 0.9,
+		times = { loaded = 2.9, empty = 3.7, jam = 1.9 },
+	},
+	belt = {
+		reload = "beltBox",
+		reliability = 0.8,
+		times = { loaded = 6.2, empty = 7, jam = 3 },
+	},
+	tube = {
+		reload = "tube",
+		reliability = 1.5,
+		times = { open = 0.45, round = 0.6, clip = 1, close = 0.45, jam = 1.7 },
+	},
+	clip = {
+		reload = "clip",
+		reliability = 3,
+		times = { open = 0.75, round = 0.75, clip = 1.5, close = 0.95, jam = 1.8 },
+	},
+	cylinder = {
+		reload = "cylinder",
+		reliability = 100,
+		times = { open = 0.9, round = 0.6, clip = 1.2, close = 0.55, jam = 1.5 },
+	},
+	["break"] = {
+		reload = "breakOpen",
+		reliability = 100,
+		times = { open = 0.75, round = 0.55, clip = 1, close = 0.8, jam = 1.5 },
+	},
 }
 
--- Can the game load and fire this gun already?
-function Make.ready(figures: Figures.Figures, caliber: string): boolean
-	return figures.action == "self" and RELOADS[figures.feed] ~= nil and caliber ~= "12"
+-- How many it holds besides the one that's fired next. The round in a cylinder
+-- or a barrel is one of the rounds it's said to hold.
+local function inside(figures: Figures.Figures): number?
+	if figures.feed == "tube" then
+		return figures.rounds
+	elseif figures.feed == "clip" or figures.feed == "cylinder" or figures.feed == "break" then
+		return figures.rounds - 1
+	end
+	return nil
 end
-
--- Racking a stuck round out.
-local JAM: { [string]: number } = { magazine = 1.7, charge = 1.8, pistol = 1.4, top = 1.9, belt = 3 }
 
 local function places(value: number, count: number): number
 	local scale = 10 ^ count
@@ -88,10 +136,12 @@ function Make.gun(
 	local pivots = rig.pivots
 	local feed: string = figures.feed
 	local catch = pivots.BoltCatch or pivots.SlideStop
-	if feed == "magazine" and catch == nil then
+	if feed == "magazine" and figures.action == "bolt" then
+		feed = "bolt"
+	elseif feed == "magazine" and catch == nil then
 		feed = "charge" -- nothing to press, so the handle it is
 	end
-	local reload = RELOADS[feed]
+	local reload = FEEDS[feed]
 	local push = kick(caliber, figures.speed, figures.weight)
 	local length = (rig.max.Z - rig.min.Z) / STUDS
 	return {
@@ -104,6 +154,8 @@ function Make.gun(
 		modes = figures.modes,
 		rpm = figures.rpm,
 		magSize = figures.rounds,
+		inside = inside(figures),
+		action = figures.action,
 		muzzleSpeed = math.floor(figures.speed * STUDS + 0.5),
 		spread = places(figures.moa * 0.0175, 4),
 		aimTime = places(0.14 + 0.028 * figures.weight + 0.025 * length, 3),
@@ -117,12 +169,12 @@ function Make.gun(
 			aimed = if pistol then 0.8 else 0.62,
 		},
 		heatUp = places(HEAT * charge(caliber) / figures.weight, 4),
-		reliability = RELIABILITY[feed],
-		reloadTime = { loaded = reload.loaded, empty = reload.empty, jam = JAM[feed] },
+		reliability = reload.reliability,
+		reloadTime = table.clone(reload.times),
 		sounds = figures.sounds,
 		loud = figures.loud,
 		-- Guns loaded by the handle close on an empty chamber.
-		locksOpen = feed ~= "charge" and feed ~= "top" and feed ~= "belt",
+		locksOpen = reload.reload == "boxMagazine" or reload.reload == "pistolMagazine",
 	}
 end
 

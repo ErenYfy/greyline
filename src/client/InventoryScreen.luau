@@ -29,7 +29,6 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
-local Widgets = require(ReplicatedStorage.Shared.Menu.Widgets)
 
 type Drag = {
 	root: string,
@@ -64,8 +63,6 @@ local over: number? = nil -- what the mouse is on, of the fixed things
 local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetView } } = {} :: any
 local mirror: Mirror.Mirror
 local dressed = "" -- what the soldier in the picture wears
-local tabs: { Widgets.Tab } = { { text = "GEAR" } }
-local active = 1
 local goTo: ((page: string) -> ())? = nil
 local filter: LootRoll.Sort? = nil
 local hover: Frame
@@ -146,7 +143,7 @@ local function others(): { Items.Item }
 end
 
 -- Marks in the stash, for the bar at the top. Only the lobby shows a stash.
-local function money(): string?
+local function money(): number?
 	local total: number? = nil
 	for _, root in others() do
 		if string.sub(root.id, 1, 6) == "@stash" then
@@ -159,7 +156,7 @@ local function money(): string?
 			end)
 		end
 	end
-	return if total then Sheet.number(total) else nil
+	return total
 end
 
 local function meters(person: Items.Item): { InventorySheet.Meter }
@@ -222,12 +219,9 @@ local function draw()
 	local sheets = InventorySheet.build(made, {
 		width = size.X,
 		height = size.Y,
-		tabs = tabs,
-		active = active,
 		money = cash,
 		meters = meters(person),
 		filter = if cash then filter else nil,
-		filters = cash ~= nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
 	})
@@ -383,7 +377,7 @@ local function press(kind: Enum.UserInputType)
 		if action.name == "filter" then
 			filter = action.arg
 			draw()
-		elseif action.name == "tab" and goTo then
+		elseif action.name == "go" and goTo then
 			InventoryScreen.close()
 			goTo(action.arg)
 		end
@@ -547,9 +541,9 @@ local function build()
 	notice.Parent = gui
 end
 
--- The lobby shows the names of its pages at the top; `go` opens one.
-function InventoryScreen.pages(list: { Widgets.Tab }, here: number, go: (page: string) -> ())
-	tabs, active, goTo = list, here, go
+-- For the names of the lobby's pages at the top: `go` opens one.
+function InventoryScreen.pages(go: (page: string) -> ())
+	goTo = go
 end
 
 function InventoryScreen.start()

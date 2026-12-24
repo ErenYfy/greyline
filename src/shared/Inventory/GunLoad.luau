@@ -33,11 +33,47 @@ function GunLoad.magazine(gunItem: Item): Item?
 	return gunItem.parts and gunItem.parts.magazine
 end
 
+-- Where the next round comes from: the magazine, or the gun itself.
+local function source(gunItem: Item): { string }?
+	local mag = GunLoad.magazine(gunItem)
+	return if mag then mag.rounds else gunItem.rounds
+end
+
 -- Pulls the next round into an empty chamber.
 local function chamber(gunItem: Item)
-	local mag = GunLoad.magazine(gunItem)
-	if gunItem.chamber == nil and mag and mag.rounds then
-		gunItem.chamber = table.remove(mag.rounds)
+	local rounds = source(gunItem)
+	if gunItem.chamber == nil and rounds then
+		gunItem.chamber = table.remove(rounds)
+	end
+end
+
+-- Loose rounds you can reach in a hurry, for a gun loaded round by round.
+local function loose(person: Item, gunItem: Item): { Item }
+	local def = Items.get(gunItem.id)
+	local holds = def and def.holds
+	local found: { Item } = {}
+	for _, holder in { person.parts and person.parts.rig or person, person } do
+		for _, grid in holder.grids or {} do
+			for _, placed in grid do
+				local ammo = Items.get(placed.item.id)
+				local fits = holds and ammo and ammo.ammo and ammo.ammo.caliber == holds.caliber
+				if fits and table.find(found, placed.item) == nil then
+					table.insert(found, placed.item)
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- Loads a gun the way it's found: `share` of what goes in it.
+function GunLoad.fill(gunItem: Item, ammoId: string, share: number)
+	local def = Items.get(gunItem.id)
+	local holds = def and def.holds
+	if holds then
+		gunItem.rounds = table.create(math.ceil((holds.size + 1) * share), ammoId) -- one is for the chamber
+		gunItem.chamber = nil
+		chamber(gunItem)
 	end
 end
 
@@ -57,8 +93,7 @@ function GunLoad.state(
 	if before == nil or before.reload == nil then
 		chamber(gunItem)
 	end
-	local mag = GunLoad.magazine(gunItem)
-	state.mag = if mag then #(mag.rounds or {}) else 0
+	state.mag = #(source(gunItem) or {})
 	state.chambered = gunItem.chamber ~= nil
 	state.boltOpen = not state.chambered
 	state.wear.condition = gunItem.durability or Wear.NEW
@@ -68,8 +103,11 @@ function GunLoad.state(
 	for _, spare in GunLoad.spares(person, gunItem) do
 		table.insert(state.spares, #(spare.rounds :: { string }))
 	end
+	for _, stack in loose(person, gunItem) do
+		state.loose += Inventory.count(stack)
+	end
 	-- Moving things in your bag doesn't stop a reload, unless it took the magazines.
-	if before and before.reload and GunState.canReload(state) then
+	if before and before.reload and (gun.inside or GunState.canReload(gun, state)) then
 		state.reload = before.reload
 	end
 	return state
@@ -93,7 +131,7 @@ end
 
 -- Puts in the fullest spare. The old magazine goes where the new one was; if it
 -- doesn't fit there or anywhere else it's handed back to be dropped.
-function GunLoad.swap(person: Item, gunItem: Item): Item?
+local function swap(person: Item, gunItem: Item): Item?
 	local best: Item? = nil
 	for _, spare in GunLoad.spares(person, gunItem) do
 		if best == nil or #(spare.rounds :: { string }) > #(best.rounds :: { string }) then
@@ -125,6 +163,72 @@ function GunLoad.swap(person: Item, gunItem: Item): Item?
 		return nil
 	end
 	return Inventory.stow(person, old)
+end
+
+-- Puts one loose round in, of the kind that is in there already if there is one.
+local function insert(person: Item, gunItem: Item)
+	local rounds: { string } = gunItem.rounds or {}
+	local same = rounds[#rounds] or gunItem.chamber
+	local pick: Item? = nil
+	for _, stack in loose(person, gunItem) do
+		if pick == nil or (stack.id == same and pick.id ~= same) then
+			pick = stack
+		end
+	end
+	if pick == nil then
+		return
+	end
+	local left = Inventory.count(pick) - 1
+	if left > 0 then
+		pick.count = left
+	else
+		Inventory.remove(person, pick.uid)
+	end
+	table.insert(rounds, pick.id)
+	gunItem.rounds = rounds
+	chamber(gunItem)
+end
+
+-- Pushes everything from the fullest clip that goes in. The empty clip stays
+-- where it was.
+local function pushClip(person: Item, gunItem: Item)
+	local def = Items.get(gunItem.id)
+	local rounds: { string } = gunItem.rounds or {}
+	local size = if def and def.holds then def.holds.size else 0
+	local room = size - #rounds + (if gunItem.chamber then 0 else 1)
+	local best: Item? = nil
+	for _, clip in GunLoad.spares(person, gunItem) do
+		local many = #(clip.rounds :: { string })
+		if many <= room and (best == nil or many > #(best.rounds :: { string })) then
+			best = clip
+		end
+	end
+	if best then
+		for _, id in best.rounds :: { string } do
+			table.insert(rounds, id)
+		end
+		best.rounds = {}
+		gunItem.rounds = rounds
+		chamber(gunItem)
+	end
+end
+
+-- Whether there is something to finish this step with.
+function GunLoad.ready(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): boolean
+	return if kind == "round" then #loose(person, gunItem) > 0 else #GunLoad.spares(person, gunItem) > 0
+end
+
+-- Does with the real items what a finished step of a reload did. Gives back a
+-- magazine that had no place to go to.
+function GunLoad.finish(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): Item?
+	if kind == "round" then
+		insert(person, gunItem)
+	elseif kind == "clip" then
+		pushClip(person, gunItem)
+	elseif kind == "loaded" or kind == "empty" then
+		return swap(person, gunItem)
+	end
+	return nil
 end
 
 return GunLoad

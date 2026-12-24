@@ -107,8 +107,7 @@ return {
 			local sheets = InventorySheet.build(layout, {
 				width = size[1],
 				height = size[2],
-				tabs = { { text = "GEAR" } },
-				active = 1,
+				money = if size[1] == 1920 then 500 else nil,
 				meters = {},
 				scroll = {},
 			})

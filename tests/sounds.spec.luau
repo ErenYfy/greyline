@@ -3,6 +3,7 @@
 local harness = require("./harness")
 local GunSounds = harness.shared("Guns/Sounds")
 local Items = harness.shared("Items")
+local Guns = harness.shared("Guns")
 local Reloads = harness.shared("View/Reloads")
 local WorldSounds = harness.shared("WorldSounds")
 
@@ -16,11 +17,16 @@ end
 
 return {
 	["every gun set has the parts its reload plays"] = function()
-		for _, kind in { "ar", "ak", "battle", "smg" } do
-			for _, timeline in Reloads.boxMagazine do
-				for _, sound in timeline.sounds do
-					assert(table.find(GunSounds.handling[kind], sound.name), `{kind} has no {sound.name}`)
+		for _, gun in Guns.list do
+			local kind = GunSounds.get(gun.sounds).handling
+			for name in gun.reloadTime do
+				-- What a gun has no recording for stays quiet; the main ones must be there.
+				local heard = 0
+				for _, sound in Reloads[gun.reload][name].sounds do
+					heard += if table.find(GunSounds.handling[kind], sound.name) then 1 else 0
 				end
+				local all = #Reloads[gun.reload][name].sounds
+				assert(heard == all or name == "jam" and gun.inside, `{gun.id} {name}: {heard} of {all}`)
 			end
 		end
 		for name, set in GunSounds.list do

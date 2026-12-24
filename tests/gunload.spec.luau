@@ -3,6 +3,7 @@ local harness = require("./harness")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
+local Items = harness.shared("Items")
 local Inventory = harness.shared("Inventory")
 
 local gun = Guns.get("ar556_sentry")
@@ -65,8 +66,9 @@ return {
 				assert(GunLoad.fire(rifle).id == "ammo_556_fmj")
 				fired += 1
 			end
-			if GunState.finishReload(state, now) then
-				assert(GunLoad.swap(person, rifle) == nil, "the old magazine goes back")
+			local kind = GunState.finishReload(gun, state, now)
+			if kind then
+				assert(GunLoad.finish(kind, person, rifle) == nil, "the old magazine goes back")
 			end
 			same(state, GunLoad.state(gun, person, rifle, state), `step {step}`)
 			assert(total(person) + fired == start, `step {step}: rounds lost`)
@@ -151,5 +153,63 @@ return {
 		GunLoad.fire(rifle)
 		person.parts.rig.grids[1] = {}
 		assert(#copy.parts.primary.parts.magazine.rounds == 30 and #copy.parts.rig.grids[1] == 1)
+	end,
+	["a gun loaded round by round never loses or makes one either"] = function()
+		for _, id in { "m12_harrow", "b20_coach", "r357_lantern", "vm91_ploughman" } do
+			local any = Guns.get(id)
+			local round, clip: any = nil, nil
+			for _, def in Items.list do
+				round = round or (def.ammo and def.ammo.caliber == any.caliber and def)
+				clip = clip or (def.magazine and table.find(def.magazine.fits, id) and def)
+			end
+			local person, item = soldier({}), Inventory.new(id, uid())
+			person.parts.primary = item
+			for _ = 1, 2 do
+				local stack = Inventory.new(round.id, uid())
+				stack.count = round.stack
+				assert(Inventory.add(person.parts.rig, stack) == nil, id)
+			end
+			if clip then
+				local full = Inventory.new(clip.id, uid())
+				full.rounds = table.create(clip.magazine.size, round.id)
+				assert(Inventory.add(person.parts.rig, full) == nil, id)
+			end
+			local function all(): number
+				local n = 0
+				Inventory.walk(person, function(inner: any)
+					n += (if inner.id == round.id then inner.count or 1 else 0) + #(inner.rounds or {})
+					n += if inner.chamber then 1 else 0
+					return false
+				end)
+				return n
+			end
+			local start, fired, now = all(), 0, 0
+			local state = GunLoad.state(any, person, item, nil)
+			for step = 1, 6000 do
+				now += 0.1
+				if step % 90 == 0 then
+					GunState.stop(any, state, now)
+				elseif not state.chambered or step % 170 == 0 then
+					GunState.startReload(any, state, now)
+				elseif GunState.fire(any, state, now) then
+					assert(GunLoad.fire(item).id == round.id)
+					fired += 1
+				end
+				local kind = GunState.finishReload(any, state, now)
+				if kind then
+					assert(GunLoad.finish(kind, person, item) == nil)
+				end
+				local counted = GunLoad.state(any, person, item, state)
+				assert(
+					counted.mag == state.mag
+						and counted.chambered == state.chambered
+						and counted.loose == state.loose,
+					`{id} step {step}: {counted.mag} and {state.mag}`
+				)
+				assert(all() + fired == start, `{id} step {step}: rounds lost`)
+				state = counted
+			end
+			assert(all() == 0, `{id}: {all()} left`)
+		end
 	end,
 }

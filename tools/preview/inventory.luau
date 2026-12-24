@@ -124,19 +124,7 @@ local weight = Inventory.weight(me)
 local sheets = InventorySheet.build(layout, {
 	width = width,
 	height = height,
-	tabs = if scene == "stash"
-		then {
-			{ text = "RAID" },
-			{ text = "STASH" },
-			{ text = "TRADERS" },
-			{ text = "GUNSMITH" },
-			{ text = "QUESTS" },
-			{ text = "HIDEOUT" },
-		}
-		else { { text = "GEAR" } },
-	active = if scene == "stash" then 2 else 1,
-	money = if scene == "stash" then "60,000" else nil,
-	filters = scene == "stash",
+	money = if scene == "stash" then 60000 else nil,
 	meters = {
 		{ name = "HEALTH", value = "440", share = 1, colour = Style.health },
 		{ name = "WATER", value = "84", share = 0.84, colour = Style.water },

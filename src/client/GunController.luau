@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Check = require(ReplicatedStorage.Shared.Guns.Check)
+local Cycles = require(ReplicatedStorage.Shared.View.Cycles)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Effects = require("./Effects")
 local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
@@ -75,6 +76,7 @@ local seenAt = -10 -- when they last saw how full it is
 local checking = 0
 local pressedAt = -10
 local soundsPlayed, bumpsPlayed = 0, 0
+local cyclePlayed, caseOut = 0, false
 local gunFrame = CFrame.new()
 
 local kickBack = Spring.new(0, 26, 0.62)
@@ -131,7 +133,12 @@ end
 
 -- When the stuck round is out.
 local function racked(gun: Guns.Gun): number
-	return (Reloads[gun.reload].jam.charge :: { number })[2]
+	local line = Reloads[gun.reload].jam
+	local cycle, action = line.cycle, Cycles.get(gun.action)
+	if cycle and action then
+		return cycle[1] + (cycle[2] - cycle[1]) * action.out
+	end
+	return (line.charge :: { number })[2]
 end
 
 -- What the lamps on the gun need: the gun this frame, seen from the camera. Nil
@@ -250,7 +257,9 @@ local function shoot(h: Held, camera: Camera, now: number)
 	local share = if round and round.ammo then round.ammo.speed else 1
 	Effects.bullet(origin, direction, h.gun.muzzleSpeed * share, ignore, shots % TRACER_EVERY == 0)
 	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
-	Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
+	if h.gun.action == "self" and h.gun.reload ~= "cylinder" and h.gun.reload ~= "breakOpen" then
+		Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
+	end
 	GunSounds.shot(h.gun.sounds, Ballistics.loud(h.gun, share))
 
 	local skill = (player.Character :: Instance):GetAttribute("SkillRecoil") :: number?
@@ -293,6 +302,11 @@ local function startReload()
 	if h == nil or GunController.handsBusy() or next(stowing) ~= nil then
 		return
 	end
+	if GunState.stop(h.gun, h.state, os.clock()) then
+		soundsPlayed, bumpsPlayed = 0, 0
+		Net.event("GunReload"):FireServer("stop")
+		return
+	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
 		checkedAt = -10
 		soundsPlayed, bumpsPlayed = 0, 0
@@ -312,7 +326,7 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 		soundsPlayed += 1
 		local name = timeline.sounds[soundsPlayed].name
 		GunSounds.handling(h.gun.sounds, name :: any)
-		if reload.kind == "jam" and name == "chamberBack" then
+		if (reload.kind == "jam" and name == "chamberBack") or name == "magOut" and h.gun.inside then
 			Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
 		end
 	end
@@ -321,9 +335,11 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 		local turn = timeline.bumps[bumpsPlayed].turn
 		kickTurn:push(turn * math.rad(1))
 	end
-	if GunState.finishReload(h.state, now) then
-		seenAt = now -- the new magazine was just in the hand
-		return nil
+	if GunState.finishReload(h.gun, h.state, now) then
+		seenAt = now -- they just had the rounds in their hand
+		soundsPlayed, bumpsPlayed = 0, 0
+		local after = h.state.reload -- the next round, or closing it
+		return if after then { kind = after.kind, progress = 0 } else nil
 	end
 	return { kind = reload.kind, progress = progress }
 end
@@ -356,6 +372,25 @@ local function stepCheck(now: number, dt: number)
 		seenAt = now
 	end
 	checking = Ease.approach(checking, if now - checkedAt < Check.TIME then 1 else 0, dt / CHECK_TURN)
+end
+
+-- Sounds and the empty case while the bolt or pump is worked.
+local function stepCycle(h: Held, now: number): number?
+	local cycle = Cycles.get(h.gun.action)
+	local progress = Cycles.at(h.gun.rpm, now - lastShot)
+	if cycle == nil or progress == nil or h.state.reload then
+		cyclePlayed, caseOut = 0, false
+		return nil
+	end
+	while cycle.sounds[cyclePlayed + 1] and progress >= cycle.sounds[cyclePlayed + 1].at do
+		cyclePlayed += 1
+		GunSounds.handling(h.gun.sounds, cycle.sounds[cyclePlayed].name :: any)
+	end
+	if progress >= cycle.out and not caseOut then
+		caseOut = true
+		Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
+	end
+	return progress
 end
 
 local function settleCamera(camera: Camera, dt: number)
@@ -397,6 +432,7 @@ function GunController.step(dt: number)
 
 	local reload = stepReload(h, now)
 	stepCheck(now, dt)
+	local cycle = stepCycle(h, now)
 	local blocked = GunController.handsBusy() or next(stowing) ~= nil or wallAhead(h, camera)
 	local aiming = Input.held("aim")
 		and reload == nil
@@ -417,6 +453,7 @@ function GunController.step(dt: number)
 		wall = wall,
 		check = checking,
 		reload = reload,
+		cycle = cycle,
 		sway = Sway.step(
 			sway,
 			camera.CFrame.Rotation,
@@ -456,6 +493,8 @@ function GunController.step(dt: number)
 			mode = GunState.fireMode(h.gun, h.state),
 			boltCatch = pose.boltCatch,
 			charge = pose.charge,
+			lift = pose.lift,
+			open = pose.open,
 			stuck = h.state.wear.jammed and (reload == nil or reload.progress < racked(h.gun)),
 		}),
 		if pose.magazine then world * pose.magazine else nil
@@ -487,6 +526,16 @@ end
 function GunController.start()
 	Input.onPressed("fire", function()
 		pressedAt = os.clock()
+		-- Shooting comes first: no more rounds go in.
+		local loading = held and held.gun.inside and held.state.reload
+		if
+			loading
+			and loading.kind ~= "close"
+			and loading.kind ~= "jam"
+			and (held :: Held).state.chambered
+		then
+			startReload()
+		end
 	end)
 	Input.onPressed("reload", startReload)
 	Input.onPressed("check", startCheck)

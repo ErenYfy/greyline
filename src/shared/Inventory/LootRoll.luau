@@ -2,6 +2,7 @@
 -- Decides what lies where. There is no list to keep up to date: every item with
 -- a price can be found. The place decides which sort of thing (a medical shelf
 -- has medicine), the price decides how rare it is.
+local GunLoad = require("./GunLoad")
 local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
 local Inventory = require("../Inventory")
@@ -196,7 +197,10 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 		item.durability = math.ceil(100 * (0.4 + 0.6 * random()))
 		Gunsmith.factory(item, newUid)
 		local other = LootRoll.magazineFor(def.id)
-		if other then
+		local round = if def.holds then roundFor(def.holds.caliber) else nil
+		if round then
+			GunLoad.fill(item, round.id, random())
+		elseif other then
 			local mag = Inventory.new(other.id, newUid())
 			fillMagazine(mag, other, random)
 			local parts: { [string]: Item } = item.parts or {}
