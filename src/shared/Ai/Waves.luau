@@ -36,7 +36,7 @@ Waves.areas = {
 	-- Small places: empty at first, somebody passes by later.
 	["Hunters' camp"] = { start = 0, most = 1, raid = 2 },
 	["Field farm"] = { start = 0, most = 1, raid = 2 },
-	["Reception camp"] = { start = 0, most = 1, raid = 2 },
+	["Evacuation point"] = { start = 0, most = 1, raid = 2 },
 	["South line"] = { start = 0, most = 1, raid = 2 },
 } :: { [string]: Crowd }
 

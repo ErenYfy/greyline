@@ -10,9 +10,9 @@ local Litter = {}
 
 type Spot = { x: number, y: number, z: number, ids: { string } }
 
-local DRINKS = { "beer_bottle", "water_bottle", "beer_bottle", "tin_can" }
+local DRINKS = { "soda_bottle", "water_bottle", "soda_bottle", "tin_can" }
 local BOXES = { "small_box", "small_box", "bucket" }
-local TRASH = { "beer_bottle", "tin_can", "water_bottle", "small_box" }
+local TRASH = { "soda_bottle", "tin_can", "water_bottle", "small_box" }
 
 -- Free places on and around a model, from its own origin.
 local SPOTS: { [string]: { Spot } } = {

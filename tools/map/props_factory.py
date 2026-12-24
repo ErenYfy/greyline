@@ -523,6 +523,6 @@ def wall_sign(id, picture, w, h, frame):
 wall_sign("works_board", "works_board", 22, 3.67, (36, 74, 62))
 for _id in ("process", "laboratory", "offices", "workshop", "boilers"):
     wall_sign(f"name_{_id}", f"name_{_id}", 11.9, 2.0, (36, 74, 62))
-wall_sign("sign_no_smoking", "no_smoking", 3.0, 1.1, WHITE)
+wall_sign("sign_no_flame", "no_flame", 3.0, 1.1, WHITE)
 wall_sign("sign_hard_hats", "hard_hats", 3.0, 1.1, WHITE)
 wall_sign("sign_acid", "acid", 3.4, 0.9, WHITE)
