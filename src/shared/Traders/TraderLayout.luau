@@ -9,6 +9,7 @@ local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
+local Quests = require("../Progress/Quests")
 local Roots = require("../Inventory/Roots")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
@@ -23,6 +24,7 @@ export type View = {
 	now: number, -- Unix time
 	stash: Item,
 	records: { [string]: Deals.Record },
+	progress: Quests.Progress?,
 	trader: string,
 	filter: string?, -- only this kind on the shelf
 	pick: string?, -- offer id
@@ -72,6 +74,7 @@ local MONEY = { marks = "Marks", crowns = "Crowns" }
 
 local WHY: { [string]: string } = {
 	level = "They don't know you well enough",
+	quest = "Finish their quest first",
 	stock = "Sold out until the next delivery",
 	money = "You can't afford this",
 	things = "You don't have what they want",
@@ -312,17 +315,22 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local offer = place.offer
 			local def = Items.get(offer.item) :: Types.Def
 			local out = Deals.left(record, offer, view.now) == 0
-			local note = if out then "Sold out" elseif offer.price then Sheet.number(offer.price) else "Swap"
+			local mine = Deals.open(record, view.progress, offer)
+			local note = if open and not mine
+				then "Quest"
+				elseif out then "Sold out"
+				elseif offer.price then Sheet.number(offer.price)
+				else "Swap"
 			tile({
 				def = def,
 				x = left + place.x * cell,
 				y = y + place.y * cell,
 				w = place.w * cell,
 				h = place.h * cell,
-				faded = not open or out,
+				faded = not mine or out,
 				chosen = offer.id == view.pick,
 				note = note,
-				noteColour = if offer.wants and not out then Style.accent else Style.text,
+				noteColour = if offer.wants and mine and not out then Style.accent else Style.text,
 				action = { name = "pick", arg = offer.id },
 				within = shelfWithin,
 			})
@@ -386,8 +394,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 
 	Sheet.box(sheet, left, 0, px(SIDE) + 2, shelfTop - 2, Style.back)
 	local chipW = math.floor((px(SIDE) - (CHIPS - 1) * px(6)) / CHIPS)
-	for i = 0, #kinds do
-		local kind: string? = kinds[i]
+	for chip = 1, #kinds + 1 do
+		local i = chip - 1
+		local kind: string? = kinds[i] -- nil is the first one: everything
 		Sheet.button(
 			sheet,
 			left + i % CHIPS * (chipW + px(6)),
@@ -634,12 +643,14 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				{ size = size(20), align = "right", bold = true }
 			)
 		end
-		local problem = Deals.check(view.stash, record, offer, view.count, view.now)
+		local quest = if offer.quest then Quests.get(offer.quest) else nil
+		local problem = Deals.check(view.stash, record, view.progress, offer, view.count, view.now)
 		finish(
 			if offer.wants then "Swap" else "Buy",
 			if problem then nil else { name = "buy", arg = nil },
 			if problem == "level"
 				then `You need level {offer.level} with this trader`
+				elseif problem == "quest" and quest then `Finish the quest "{quest.name}" first`
 				elseif problem then TraderLayout.why(problem)
 				else nil
 		)

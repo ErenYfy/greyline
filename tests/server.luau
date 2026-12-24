@@ -161,6 +161,9 @@ function Server.new(together: Shared?): any
 			StartSessionAsync = function(_, key: string)
 				local profile: any = { Data = world.saved[key] or table.clone(template) }
 				profile.Data.lost = profile.Data.lost or {}
+				if profile.Data.progress == nil or profile.Data.progress == template.progress then
+					profile.Data.progress = { xp = 0, quests = {}, skills = {} } -- the real one copies the template
+				end
 				world.saved[key] = profile.Data
 				profile.OnSessionEnd = signal()
 				for _, name in { "AddUserId", "Reconcile", "Save", "EndSession" } do
@@ -172,6 +175,8 @@ function Server.new(together: Shared?): any
 	end
 	world.profileStore = profileStore
 
+	local lighting = instances.new("Lighting")
+	lighting.ClockTime = 12
 	local uids = 0
 	local services: { [string]: any } = {
 		Players = playersService,
@@ -196,7 +201,10 @@ function Server.new(together: Shared?): any
 				thing:Destroy()
 			end,
 		},
-		Lighting = { ClockTime = 12 },
+		Lighting = lighting,
+		MaterialService = {
+			FindFirstChild = function() end, -- no surface pictures here
+		},
 		-- Straight there, unless the spec knows the way.
 		PathfindingService = {
 			CreatePath = function()
@@ -265,6 +273,8 @@ function Server.new(together: Shared?): any
 	space.GetServerTimeNow = function()
 		return EPOCH + world.now
 	end
+	-- Specs play on the flat test range, not on the map.
+	space:SetAttribute("TestRange", true)
 	world.workspace = space
 	services.CollectionService = {
 		GetTagged = function(_, tag)
@@ -304,6 +314,7 @@ function Server.new(together: Shared?): any
 		Vector2 = roblox.Vector2,
 		Vector3 = roblox.Vector3,
 		Enum = roblox.Enum,
+		Region3 = roblox.Region3,
 		RaycastParams = {
 			new = function()
 				return {
@@ -426,6 +437,9 @@ function Server.new(together: Shared?): any
 			end,
 			SetAttribute = function(self: any, name, value)
 				self.attributes[name] = value
+			end,
+			GetAttribute = function(self: any, name)
+				return self.attributes[name]
 			end,
 		}
 	end

@@ -17,6 +17,7 @@ export type Name =
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
+	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
 	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
@@ -38,6 +39,10 @@ export type Name =
 	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
 	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
 	| "TraderNo" -- server to owner: why it didn't work
+	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
+	| "ProgressNews" -- server to owner: one line to show for a moment
+	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -50,6 +55,7 @@ local NAMES: { Name } = {
 	"HealthUse",
 	"HealthCancel",
 	"HealthDied",
+	"HitHeard",
 	"GrenadePick",
 	"GrenadePull",
 	"GrenadeThrow",
@@ -71,6 +77,10 @@ local NAMES: { Name } = {
 	"TraderAsk",
 	"TraderState",
 	"TraderNo",
+	"ProgressState",
+	"ProgressNews",
+	"ProgressAsk",
+	"QuestPlace",
 }
 
 local folder: Folder

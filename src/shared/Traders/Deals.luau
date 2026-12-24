@@ -5,6 +5,7 @@
 -- Money is a thing like any other: stacks of Marks and Crowns in the stash.
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Quests = require("../Progress/Quests")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
 
@@ -17,13 +18,14 @@ export type Record = {
 	bought: { [string]: number }, -- offer id, times
 }
 
-export type Account = { stash: Item, traders: { [string]: Record } }
+export type Account = { stash: Item, traders: { [string]: Record }, progress: Quests.Progress }
 
 export type Problem =
 	Traders.No
 	| "gone"
 	| "count"
 	| "level"
+	| "quest"
 	| "stock"
 	| "money"
 	| "things" -- a swap: you don't have what they want
@@ -122,12 +124,47 @@ local function give(stash: Item, id: string, count: number, newUid: Inventory.Ne
 	return true
 end
 
+-- Takes money (or anything else) for something that isn't a trader's offer.
+-- False, with nothing changed, when there isn't enough.
+function Deals.pay(stash: Item, id: string, amount: number): boolean
+	if amount % 1 ~= 0 or amount < 0 or Deals.has(stash, id) < amount then
+		return false
+	end
+	return take(stash, id, amount)
+end
+
+-- The other way round. False, with nothing changed, when there is no room.
+function Deals.receive(stash: Item, id: string, amount: number, newUid: Inventory.NewUid): boolean
+	if amount % 1 ~= 0 or amount < 0 then
+		return false
+	end
+	local after = Inventory.copy(stash)
+	if not give(after, id, amount, newUid) then
+		return false
+	end
+	stash.grids = after.grids
+	return true
+end
+
+-- Whether the trader sells it to you at all, however much money you have.
+function Deals.open(record: Record?, progress: Quests.Progress?, offer: Traders.Offer): boolean
+	return Traders.level(if record then record.rep else 0) >= offer.level
+		and (offer.quest == nil or (progress ~= nil and Quests.done(progress, offer.quest)))
+end
+
 -- Why this can't be bought now, not looking at space. Also used by the screen.
-function Deals.check(stash: Item, record: Record?, offer: Traders.Offer, count: number, now: number): Problem?
+function Deals.check(
+	stash: Item,
+	record: Record?,
+	progress: Quests.Progress?,
+	offer: Traders.Offer,
+	count: number,
+	now: number
+): Problem?
 	if count ~= count or count % 1 ~= 0 or count < 1 or count > offer.most then
 		return "count"
-	elseif Traders.level(if record then record.rep else 0) < offer.level then
-		return "level"
+	elseif not Deals.open(record, progress, offer) then
+		return if Traders.level(if record then record.rep else 0) < offer.level then "level" else "quest"
 	elseif count > Deals.left(record, offer, now) then
 		return "stock"
 	end
@@ -155,7 +192,7 @@ function Deals.buy(
 		return "gone"
 	end
 	local record = Deals.record(account, trader, now)
-	local problem = Deals.check(account.stash, record, offer, count, now)
+	local problem = Deals.check(account.stash, record, account.progress, offer, count, now)
 	if problem then
 		return problem
 	end

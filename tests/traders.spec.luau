@@ -5,6 +5,7 @@ local Server = require("./server")
 local Deals = harness.shared("Traders/Deals")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Quests = harness.shared("Progress/Quests")
 local People = harness.shared("Traders/People")
 local Traders = harness.shared("Traders")
 local Vector3 = harness.Vector3
@@ -24,7 +25,7 @@ local function new(id: string, count: number?): any
 end
 
 local function account(things: { any }, rep: number?): any
-	local mine: any = { stash = new("@stash"), traders = {} }
+	local mine: any = { stash = new("@stash"), traders = {}, progress = Quests.new() }
 	for _, item in things do
 		assert(Inventory.add(mine.stash, item) == nil)
 	end
@@ -153,6 +154,38 @@ return {
 		mine.traders.ilse.rep = Traders.LEVELS[4]
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)
 		assert(Traders.level(0) == 1 and Traders.level(199.9) == 1 and Traders.level(200) == 2)
+	end,
+	["some things need a finished quest, and it exists and can be finished"] = function()
+		for trader, quests in People.quests do
+			local mine = account({}, Traders.LEVELS[4])
+			for item, id in quests do
+				local quest = assert(Quests.get(id), id)
+				assert(quest.trader == trader and table.find(Quests.offered(trader), quest), id)
+				local found = 0
+				for _, offer in Traders.offers(trader) do
+					if offer.item == item then
+						found += 1
+						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) == "quest", offer.id)
+						mine.progress.quests[id] = { counts = {}, done = true }
+						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) ~= "quest", offer.id)
+						mine.progress.quests[id] = nil
+					end
+				end
+				assert(found > 0, `{trader} never has {item}`)
+			end
+		end
+	end,
+	["money moves whole or not at all"] = function()
+		local stash = account({ new("marks", 500000), new("marks", 300) }).stash
+		assert(not Deals.pay(stash, "marks", 500301) and count(stash, "marks") == 500300)
+		for _, bad in { -5, 0.5, 0 / 0, math.huge } do
+			assert(not Deals.pay(stash, "marks", bad) and not Deals.receive(stash, "marks", bad, uid))
+		end
+		assert(Deals.pay(stash, "marks", 500100) and count(stash, "marks") == 200)
+		assert(Deals.receive(stash, "marks", 600000, uid) and count(stash, "marks") == 600200)
+		while Inventory.add(stash, new("pliers")) == nil do
+		end
+		assert(not Deals.receive(stash, "marks", 1000000, uid) and count(stash, "marks") == 600200)
 	end,
 	["the shelf runs out and fills up again"] = function()
 		local mine = account({ new("marks", 400000) })
@@ -290,6 +323,7 @@ return {
 				now = NOW,
 				stash = mine.stash,
 				records = mine.traders,
+				progress = mine.progress,
 				trader = "ilse",
 				count = 1,
 				table = {},
@@ -314,7 +348,8 @@ return {
 				for _, offer in Traders.offers(trader.id) do
 					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
 					assert(areas.shelf.x >= 0 and areas.stash.x + areas.stash.w <= size[1])
-					local can = Deals.check(mine.stash, mine.traders[trader.id], offer, 1, NOW) == nil
+					local can = Deals.check(mine.stash, mine.traders[trader.id], mine.progress, offer, 1, NOW)
+						== nil
 					assert((has(sheet, "buy") ~= nil) == can, `{trader.id} {offer.id}`)
 				end
 			end

@@ -3,6 +3,7 @@
 -- the ways out, what the extract you stand in says, and how it ended.
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local Spots = require("../Progress/Spots")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
 
@@ -28,6 +29,14 @@ export type View = {
 		found: number,
 		backAt: number,
 	}?,
+	quests: { { text: string, count: string } }, -- what is still to do
+	news: { string },
+	-- A quest wants something left here.
+	spot: { item: string, has: boolean, doneAt: number? }?,
+	gained: number, -- experience in this raid
+	level: number,
+	legs: number, -- breath left, 0 to 100
+	arms: number,
 }
 
 local HudLayout = {}
@@ -36,6 +45,7 @@ local BLACK = { 0, 0, 0 }
 -- Lighter than in the menus, because the game shows through behind it.
 local GOOD, BAD = { 132, 190, 126 }, { 222, 104, 90 }
 local FADE = 0.2
+local QUESTS = 8 -- at most this many lines
 local METRE = 3.57 -- studs
 local WINDS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
 
@@ -70,6 +80,69 @@ local function waiting(sheet: Sheet.Sheet, view: View)
 		then "Going in"
 		else `Waiting for the others  ·  {view.here} of {view.expected}`
 	Sheet.text(sheet, 0, middle + 10, view.width, text, { size = 16, colour = Style.dim, align = "middle" })
+end
+
+-- The quests you have taken, under the ways out.
+local function quests(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number)
+	local rows = math.min(#view.quests, QUESTS)
+	if rows == 0 then
+		return
+	end
+	Sheet.box(sheet, x - 14, y, w + 28, 34 + rows * 22, Style.back, FADE)
+	Sheet.text(sheet, x, y + 8, w, "Quests", { size = 14, colour = Style.dim })
+	for i = 1, rows do
+		local row = view.quests[i]
+		Sheet.text(sheet, x, y + 8 + i * 22, w - 50, row.text, { size = 13 })
+		Sheet.text(sheet, x, y + 8 + i * 22, w, row.count, { size = 13, align = "right" })
+	end
+end
+
+local function news(sheet: Sheet.Sheet, view: View)
+	for i, line in view.news do
+		Sheet.text(
+			sheet,
+			0,
+			math.floor(view.height * 0.7) + i * 24,
+			view.width,
+			line,
+			{ size = 15, align = "middle", colour = Style.accent }
+		)
+	end
+end
+
+local function spot(sheet: Sheet.Sheet, view: View)
+	local here = view.spot :: any
+	local text = if here.doneAt
+		then `Hiding it  ·  stay close`
+		elseif here.has then `[F]  Leave it here: {itemName(here.item)}`
+		else `Something should be left here: {itemName(here.item)}`
+	local y = math.floor(view.height * 0.6) + 26
+	Sheet.text(
+		sheet,
+		0,
+		y,
+		view.width,
+		text,
+		{ size = 16, align = "middle", colour = if here.has then Style.text else Style.dim }
+	)
+	if here.doneAt then
+		local w = 240
+		local share = 1 - math.clamp((here.doneAt - view.now) / Spots.TIME, 0, 1)
+		Sheet.box(sheet, (view.width - w) / 2, y + 28, w, 3, Style.cell)
+		Sheet.box(sheet, (view.width - w) / 2, y + 28, w * share, 3, GOOD)
+	end
+end
+
+-- Two thin lines, legs and arms, in the middle at the bottom, only while something is missing.
+local function breath(sheet: Sheet.Sheet, view: View)
+	local x, y = math.floor(view.width / 2) - 75, view.height - 40
+	for _, left in { view.legs, view.arms } do
+		if left < 99 then
+			Sheet.box(sheet, x, y, 150, 3, BLACK, 0.6)
+			Sheet.box(sheet, x, y, 150 * left / 100, 3, if left < 25 then BAD else Style.text, 0.2)
+		end
+		y += 8
+	end
 end
 
 local function clock(sheet: Sheet.Sheet, view: View)
@@ -111,6 +184,7 @@ local function clock(sheet: Sheet.Sheet, view: View)
 		end
 		y += 24
 	end
+	quests(sheet, view, x, y + 14, w)
 end
 
 -- The line under the name of the extract, and whether it's good news.
@@ -199,6 +273,7 @@ local function ended(sheet: Sheet.Sheet, view: View)
 	if result.outcome == "extracted" then
 		table.insert(rows, { "Found and brought out", `{Sheet.number(result.found)} Marks` })
 	end
+	table.insert(rows, { "Experience", `{Sheet.number(view.gained)}  ·  level {view.level}` })
 	local w = 340
 	local x, y = (view.width - w) / 2, middle + (if died then 70 else 34)
 	for _, row in rows do
@@ -229,6 +304,11 @@ function HudLayout.solve(view: View): Sheet.Sheet
 		if view.exit then
 			standing(sheet, view)
 		end
+		if view.spot then
+			spot(sheet, view)
+		end
+		news(sheet, view)
+		breath(sheet, view)
 	end
 	return sheet
 end

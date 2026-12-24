@@ -13,6 +13,7 @@ export type Offer = {
 	id: string,
 	trader: string,
 	level: number, -- needed to buy it
+	quest: string?, -- has to be finished first
 	item: string,
 	count: number, -- how many you get for the price
 	price: number?, -- in `currency`
@@ -103,6 +104,7 @@ function Traders.offers(id: string): { Offer }
 		return shelves[id]
 	end
 	local trader = assert(byId[id], `no trader {id}`)
+	local quests = People.quests[id] or {}
 	local list: { Offer } = {}
 	for _, def in Items.list do
 		local steps: { number } = trader.sells[Traders.kind(def)] or {}
@@ -120,6 +122,7 @@ function Traders.offers(id: string): { Offer }
 					id = def.id,
 					trader = id,
 					level = level,
+					quest = quests[def.id],
 					item = def.id,
 					count = 1,
 					price = price(def, currency),
@@ -137,6 +140,7 @@ function Traders.offers(id: string): { Offer }
 					id = `swap_{swap.gives.id}`,
 					trader = id,
 					level = swap.level,
+					quest = quests[swap.gives.id],
 					item = swap.gives.id,
 					count = swap.gives.count,
 					currency = trader.currency,

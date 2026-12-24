@@ -23,7 +23,7 @@ local function account(player: Player): Deals.Account?
 	if data == nil or data.stash == nil or InventoryServer.person(player) ~= data.person then
 		return nil
 	end
-	return { stash = data.stash, traders = data.traders }
+	return { stash = data.stash, traders = data.traders, progress = data.progress }
 end
 
 local function send(player: Player)

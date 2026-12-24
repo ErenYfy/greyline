@@ -168,6 +168,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 				return
 			end
 			values[key] = value
+			if key == "CFrame" and value then
+				values.Position = value.Position
+			end
 		end,
 	})
 	if class == "Part" then

@@ -1,0 +1,40 @@
+--!strict
+-- Places on the map where a quest wants something left. The map marks each one
+-- with an invisible part tagged QuestSpot whose attribute Id is one of these.
+export type Spot = {
+	id: string,
+	name: string, -- as in "Leave it in the pharmacy"
+	built: boolean, -- false until the map has it; its quests aren't offered yet
+}
+
+local list: { Spot } = {
+	{ id = "gas_shop", name = "behind the gas station counter", built = true },
+	{ id = "gas_garage", name = "on the workbench in the gas station garage", built = true },
+	{ id = "pharmacy", name = "in the pharmacy in the town centre", built = false },
+	{ id = "water_tower", name = "at the foot of the water tower", built = false },
+	{ id = "sawmill", name = "in the sawmill office", built = false },
+	{ id = "docks", name = "in the boat shed at the docks", built = false },
+	{ id = "apartments", name = "on the top floor of the apartment blocks", built = false },
+	{ id = "warehouse", name = "in the warehouse yard", built = false },
+	{ id = "factory_office", name = "in the Foreman's office", built = false },
+	{ id = "radio_hill", name = "in the hut on Radio Hill", built = false },
+	{ id = "canal_bridge", name = "under the canal bridge", built = false },
+}
+
+local Spots = {}
+
+Spots.REACH = 7 -- studs from the body's middle
+Spots.TIME = 5 -- seconds to hide something
+
+Spots.list = list
+
+function Spots.get(id: string): Spot?
+	for _, spot in list do
+		if spot.id == id then
+			return spot
+		end
+	end
+	return nil
+end
+
+return Spots

@@ -7,6 +7,8 @@ local Common = ServerScriptService.Common
 
 local InventoryServer = require(Common.InventoryServer)
 local Lobby = require("@self/Lobby")
+local Progress = require(Common.Progress)
+local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
 local TraderServer = require(Common.TraderServer)
 
@@ -17,4 +19,7 @@ TraderServer.start()
 Saves.onLoaded(function(player)
 	InventoryServer.lobby(player)
 end)
+Progress.start()
+QuestDesk.onTrust(TraderServer.trust)
+QuestDesk.start()
 Saves.start()

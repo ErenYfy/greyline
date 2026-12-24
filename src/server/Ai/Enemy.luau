@@ -29,6 +29,7 @@ local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
+local Wear = require("../Wear")
 
 type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number }
 
@@ -168,6 +169,7 @@ function Enemy.new(spec: Spec): Enemy
 	Health.add(body.model)
 	Health.setArmor(body.model, worn)
 	Carry.add(body.model)
+	Wear.follow(body.model, person, kind.uniforms[math.floor(Enemy.random() * #kind.uniforms) + 1])
 	body.model:SetAttribute("Low", true)
 	body.model:SetAttribute("Holding", gunItem.id)
 	return e

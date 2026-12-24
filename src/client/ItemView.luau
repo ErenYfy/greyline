@@ -12,6 +12,7 @@ export type ItemView = {
 	place: (self: ItemView, at: CFrame) -> (),
 	hide: (self: ItemView, part: string) -> (),
 	show: (self: ItemView, pose: HandPose.Pose) -> (),
+	size: (self: ItemView) -> Vector3,
 	destroy: (self: ItemView) -> (),
 }
 
@@ -127,6 +128,18 @@ function ItemView.show(self: any, pose: HandPose.Pose)
 	end
 	arm(me.arms, 1, HandPose.LEFT, pose.left, world)
 	arm(me.arms, 3, HandPose.RIGHT, pose.right, world)
+end
+
+-- How big the item is, or a hand's width when there is no model yet.
+function ItemView.size(self: any): Vector3
+	local me = self :: Hidden
+	local low, high = Vector3.one * 100, Vector3.one * -100
+	for i, part in me.parts do
+		local at, half = me.rest[i].Position, part.Size / 2
+		low = low:Min(at - half) :: Vector3
+		high = high:Max(at + half) :: Vector3
+	end
+	return if #me.parts > 0 then high - low else Vector3.one * 0.3
 end
 
 function ItemView.destroy(self: any)

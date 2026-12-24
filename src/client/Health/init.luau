@@ -11,6 +11,7 @@ local Input = require("./Input")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Screen = require("@self/Screen")
+local Treating = require("@self/Treating")
 
 local Health = {}
 
@@ -50,6 +51,7 @@ function Health.start()
 	gui.DisplayOrder = -1 -- behind the menus
 	gui.Parent = player:WaitForChild("PlayerGui")
 	Screen.start(gui)
+	Treating.start()
 	local figure = Figure.new(gui)
 
 	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?)
@@ -69,6 +71,11 @@ function Health.start()
 	end)
 	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?)
 		using = id ~= nil
+		if id then
+			Treating.begin(id)
+		else
+			Treating.stop()
+		end
 		local def = id and Items.get(id)
 		Screen.using(if def then def.name else nil, seconds)
 	end)

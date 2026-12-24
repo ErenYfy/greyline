@@ -46,9 +46,9 @@ local function land(s: Swing)
 	params.FilterDescendantsInstances = { camera, Players.LocalPlayer.Character :: any }
 	local hit = workspace:Raycast(from, look * s.weapon.reach, params)
 	if hit then
-		Sfx.at(HandSounds.strike, hit.Position, 0.8, 90)
 		local model = hit.Instance:FindFirstAncestorOfClass("Model")
 		if model == nil or model:FindFirstChildOfClass("Humanoid") == nil then
+			Sfx.at(HandSounds.clang, hit.Position, 0.8, 90)
 			Effects.impact(hit.Position, hit.Normal, hit.Material)
 		end
 	end
@@ -105,7 +105,12 @@ function Melee.start()
 			landed = false,
 		}
 		GunController.stow("melee", true)
-		Sfx.at(HandSounds.swing, workspace.CurrentCamera.CFrame.Position, 0.5, 60)
+		Sfx.at(
+			if heavy then HandSounds.swing_heavy else HandSounds.swing_light,
+			workspace.CurrentCamera.CFrame.Position,
+			0.5,
+			60
+		)
 	end)
 	Players.LocalPlayer.CharacterAdded:Connect(putAway)
 	RunService:BindToRenderStep("Melee", Enum.RenderPriority.Camera.Value + 2, step)

@@ -26,6 +26,14 @@ export type Swap = {
 
 local People = {}
 
+-- What a trader only sells (or swaps) once their quest is finished: item, quest.
+People.quests = {
+	quartermaster = { grenade_frag = "qm_loud" },
+	ilse = { surgery_kit = "ilse_theatre" },
+	tinker = { field_radio = "tinker_radio" },
+	broker = { key_freight_gate = "broker_gate" },
+} :: { [string]: { [string]: string } }
+
 People.list = {
 	{
 		id = "quartermaster",

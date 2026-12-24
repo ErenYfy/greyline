@@ -1,0 +1,177 @@
+--!strict
+-- Small quests that change: three every day and one every week, the same for
+-- everyone. They are worked out from the date, so nothing has to be stored.
+local Types = require("./QuestTypes")
+
+type Quest = Types.Quest
+type Make = (
+	size: number
+) -> { trader: Types.Trader, name: string, text: string, task: Types.Task, worth: number }
+
+local Daily = {}
+
+Daily.LEVEL = 3 -- player level it takes
+local DAY = 86400
+-- Days are counted from 1 January 1970, a Thursday, so weeks start on Monday.
+local MONDAY = 3
+local PER_DAY = 3
+
+local FOOD = { "ration_can", "stew_can", "water_bottle", "juice_carton", "crackers", "energy_bar" }
+local MEDICINE = { "bandage", "tourniquet", "splint", "painkillers", "medkit_pocket" }
+
+-- `size` is 1 for a day and 4 for a week.
+local function hunt(size: number): any
+	return {
+		trader = "quartermaster",
+		name = "Hunting Season",
+		text = "Too many drifters about. Fewer would be better.",
+		task = { kind = "kill", who = "enemy", count = 5 * size },
+		worth = 1,
+	}
+end
+
+local function heads(size: number): any
+	return {
+		trader = "quartermaster",
+		name = "Above the Collar",
+		text = "Vests are getting better. Heads aren't.",
+		task = { kind = "kill", who = "enemy", count = 3 * size, head = true },
+		worth = 1.1,
+	}
+end
+
+local function rivals(size: number): any
+	return {
+		trader = "quartermaster",
+		name = "Thin the Field",
+		text = "Someone else is after the same crates as you.",
+		task = { kind = "kill", who = "player", count = 1 * size },
+		worth = 1.2,
+	}
+end
+
+local function out(size: number): any
+	return {
+		trader = "broker",
+		name = "Still Breathing",
+		text = "I have money on you coming back.",
+		task = { kind = "extract", count = 2 * size },
+		worth = 1,
+	}
+end
+
+local function goods(item: string, trader: Types.Trader, name: string, text: string): Make
+	return function(size)
+		return {
+			trader = trader,
+			name = name,
+			text = text,
+			task = { kind = "give", item = item, count = 2 * size, found = true },
+			worth = 1,
+		}
+	end
+end
+
+local fights: { Make } = { hunt, heads, rivals }
+local supplies: { Make } = {}
+for _, item in FOOD do
+	table.insert(supplies, goods(item, "ilse", "Kitchen Duty", "The pot is empty again."))
+end
+for _, item in MEDICINE do
+	table.insert(supplies, goods(item, "ilse", "Morning Rounds", "Full beds, empty cupboard."))
+end
+local parts = goods("mag_ar556_30", "tinker", "Spare Springs", "I ran out of parts. Again.")
+
+-- Always the same answer for the same day, and different from the day before.
+local function pick(from: { Make }, day: number): Make
+	return from[day % #from + 1]
+end
+
+local function build(id: string, make: Make, size: number, about: string): Quest
+	local made = make(size)
+	return {
+		id = id,
+		trader = made.trader,
+		name = made.name,
+		text = { made.text, about },
+		level = Daily.LEVEL,
+		tasks = { made.task },
+		reward = {
+			xp = math.floor(500 * size * made.worth),
+			marks = math.floor(14000 * size * made.worth),
+			trust = 15 * size,
+		},
+	}
+end
+
+function Daily.day(unix: number): number
+	return unix // DAY
+end
+
+local function week(day: number): number
+	return (day + MONDAY) // 7
+end
+
+-- Seconds until the daily ones and the weekly one change.
+function Daily.left(unix: number): (number, number)
+	local day = Daily.day(unix)
+	local nextWeek = (week(day) + 1) * 7 - MONDAY
+	return (day + 1) * DAY - unix, nextWeek * DAY - unix
+end
+
+local function ofDay(day: number, index: number): Quest
+	local make = if index == 1
+		then pick(fights, day)
+		elseif index == 2 then pick(supplies, day)
+		else (if day % 3 == 0 then parts else out)
+	return build(`day{day}_{index}`, make, 1, "Today only.")
+end
+
+local function ofWeek(number: number): Quest
+	local all: { Make } = { hunt, out, heads, pick(supplies, number * 5), rivals, parts }
+	return build(`week{number}`, pick(all, number), 4, "You have until Monday.")
+end
+
+function Daily.offered(unix: number): { Quest }
+	local day = Daily.day(unix)
+	local list = {}
+	for index = 1, PER_DAY do
+		table.insert(list, ofDay(day, index))
+	end
+	table.insert(list, ofWeek(week(day)))
+	return list
+end
+
+local function read(id: string): (string?, number?, number?)
+	local day, index = string.match(id, "^day(%d+)_(%d)$")
+	if day then
+		return "day", tonumber(day), tonumber(index)
+	end
+	local number = string.match(id, "^week(%d+)$")
+	return if number then "week" else nil, tonumber(number or ""), nil
+end
+
+-- Any daily or weekly quest by its id, however old.
+function Daily.get(id: string): Quest?
+	local kind, number, index = read(id)
+	if kind == "day" and number and index and index >= 1 and index <= PER_DAY then
+		return ofDay(number, index)
+	elseif kind == "week" and number then
+		return ofWeek(number)
+	end
+	return nil
+end
+
+-- Yesterday's can still be finished, for raids that go past midnight.
+function Daily.expired(id: string, unix: number): boolean
+	local kind, number = read(id)
+	local day = Daily.day(unix)
+	if kind == "day" and number then
+		return number < day - 1
+	elseif kind == "week" and number then
+		return number < week(day - 1)
+	end
+	return false
+end
+
+return Daily

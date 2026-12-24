@@ -11,6 +11,7 @@ local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
@@ -199,6 +200,7 @@ function TraderScreen.start()
 			now = os.time() + clock,
 			stash = root,
 			records = records,
+			progress = ProgressClient.get(),
 			trader = trader,
 			filter = filter,
 			pick = pick,

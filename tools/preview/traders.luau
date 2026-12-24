@@ -38,6 +38,7 @@ gear("helmet_clearholt_warden", "Warden", 2, 2, 28000, { slots = { "helmet" }, a
 gear("helmet_varrow_hc", "Varrow HC", 2, 2, 52000, { slots = { "helmet" }, armor = plate(4) })
 gear("carrier_drift3", "Drift 3", 3, 3, 66000, { slots = { "armor" }, armor = plate(4) })
 
+local Quests = harness.shared("Progress/Quests")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Traders/TraderLayout")
 local Traders = harness.shared("Traders")
@@ -114,6 +115,7 @@ local function save(name: string, more: any)
 		now = NOW,
 		stash = stash,
 		records = records,
+		progress = Quests.new(),
 		count = 1,
 		table = {},
 		shelfScroll = 0,
@@ -163,3 +165,4 @@ save("traders-swap", { trader = "ilse", pick = "swap_medkit_field" })
 save("traders-sell", { trader = "broker", table = { coin.uid, chain.uid, watch.uid } })
 save("traders-tinker", { trader = "tinker" })
 save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
+save("traders-quest", { trader = "tinker", pick = "swap_field_radio" })
