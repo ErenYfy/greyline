@@ -51,6 +51,8 @@ export type Name =
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "DoorUse" -- client: opens, closes or unlocks this door model
+	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
@@ -101,6 +103,8 @@ local NAMES: { Name } = {
 	"MarketMine",
 	"Thunder",
 	"MineClick",
+	"DoorUse",
+	"DoorNo",
 }
 
 local folder: Folder

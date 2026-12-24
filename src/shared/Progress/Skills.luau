@@ -1,7 +1,7 @@
 --!strict
 -- Skills get better by using them, slowly get rusty, and make a small
 -- difference each. What counts as use is in server/Fitness.
-export type Id = "endurance" | "strength" | "recoil" | "medic" | "hands"
+export type Id = "endurance" | "strength" | "recoil" | "medic" | "hands" | "search"
 
 -- Saved: points so far, and the last day it was used (days since 1970).
 export type Skill = { points: number, day: number }
@@ -62,6 +62,13 @@ local list: { Def } = {
 		how = "Load magazines in a raid",
 		what = "Load magazines faster",
 		best = 0.65,
+	},
+	{
+		id = "search",
+		name = "Searching",
+		how = "Search crates and bodies",
+		what = "Find things faster",
+		best = 0.5,
 	},
 }
 Skills.list = list

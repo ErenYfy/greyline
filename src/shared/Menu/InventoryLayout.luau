@@ -126,6 +126,12 @@ local function title(item: Item): string
 	return names[item.id] or "EVERYTHING YOU OWN"
 end
 
+local function searching(root: Item): boolean
+	return Inventory.walk(root, function(item)
+		return item.searching == true
+	end)
+end
+
 function InventoryLayout.note(item: Item): string
 	local def = Items.get(item.id)
 	if def == nil then
@@ -353,7 +359,16 @@ function InventoryLayout.solve(input: Input): Layout
 	y = start
 	box = layout.columns.other
 	for _, root in input.others do
-		text("other", box.x, y, box.w, 13, title(root), nil, true)
+		text(
+			"other",
+			box.x,
+			y,
+			box.w,
+			13,
+			title(root) .. (if searching(root) then "  ·  SEARCHING" else ""),
+			nil,
+			true
+		)
 		y += head
 		if root.id == "@person" then
 			local w = box.w / 4

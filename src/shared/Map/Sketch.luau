@@ -258,6 +258,27 @@ function Sketch.mark(
 	})
 end
 
+-- A door that opens (see Map/Doors). `turn` is where it stands shut, hinge at
+-- the point and leaf along +X.
+type DoorLook = {
+	key: string?, -- item id; without one it's never locked
+	ajar: number?, -- degrees it stands open at the start
+	swing: number?, -- 1 or -1: only opens that way; otherwise away from whoever opens it
+}
+
+function Sketch.door(self: any, prop: string, x: number, y: number, z: number, turn: number, look: DoorLook?)
+	local l: DoorLook = look or {}
+	Sketch.mark(
+		self,
+		"DoorPoint",
+		x,
+		y,
+		z,
+		{ Prop = prop, Key = l.key, Ajar = l.ajar, Swing = l.swing },
+		turn
+	)
+end
+
 function Sketch.light(
 	self: any,
 	x: number,
