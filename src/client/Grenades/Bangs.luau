@@ -10,50 +10,52 @@ local Cloud = require(ReplicatedStorage.Shared.Grenades.Cloud)
 local Ears = require("../Ears")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
+local Effects = require("../Effects")
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
+local Marks = require("../Effects/Marks")
 local Own = require("../Own")
+local Pool = require("../Effects/Pool")
+local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
 local Screen = require("../Health/Screen")
 local Sfx = require("../Sfx")
 
 local Bangs = {}
 
-local SMOKE_PICTURE = "rbxasset://textures/particles/smoke_main.dds" -- comes with Roblox
-local FIRE_PICTURE = "rbxasset://textures/particles/fire_main.dds"
 local FRAG_DEAF_REACH = 45 -- studs
 local FLASH_DEAF_REACH = 70
 local FAR = 300
 local SPEED_OF_SOUND = 1225 -- studs per second
-local PUFFS = 26 -- per second at full size
+local FRAGMENTS = 16 -- of the many, the ones that are seen to hit something
+local FRAGMENT_REACH = 42 -- studs
+local JET = 0.55 -- share of the time in which the can still blows
 
-type Burning = { smoke: Grenades.Smoke, position: Vector3, at: number, box: Part, puffs: ParticleEmitter }
+type Burning = {
+	smoke: Grenades.Smoke,
+	position: Vector3,
+	at: number,
+	box: Part,
+	puffs: ParticleEmitter,
+	jet: Pool.Spot,
+}
 
 local clouds: { Burning } = {}
 local white: Frame
 local blind, blindFor = 0, 1 -- seconds left, and how many there were
 
-local function spotAt(position: Vector3): Attachment
-	local spot = Instance.new("Attachment")
-	spot.WorldPosition = position
-	spot.Parent = workspace.Terrain
-	Debris:AddItem(spot, 8)
-	return spot
-end
-
-local function light(spot: Attachment, colour: Color3, brightness: number, range: number, seconds: number)
-	local lamp = Instance.new("PointLight")
-	lamp.Color, lamp.Brightness, lamp.Range = colour, brightness, range
-	lamp.Shadows = true
-	lamp.Parent = spot
-	Debris:AddItem(lamp, seconds)
-end
-
-local function burst(spot: Attachment, count: number, set: (emitter: ParticleEmitter) -> ())
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	set(emitter)
-	emitter.Parent = spot
-	emitter:Emit(count)
+-- What it lies on: the way up from it, and its colour.
+local function ground(position: Vector3): (RaycastResult?, RaycastParams, CFrame, Color3?)
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris"
+	params.RespectCanCollide = true
+	local hit = workspace:Raycast(position + Vector3.new(0, 0.5, 0), Vector3.new(0, -3, 0), params)
+	local up = if hit then hit.Normal else Vector3.yAxis
+	local from = position + up * 0.3
+	local tint = if hit
+			and hit.Instance:IsA("BasePart")
+			and not hit.Instance:IsA("Terrain")
+		then hit.Instance.Color
+		else nil
+	return hit, params, CFrame.lookAt(from, from + up, Vector3.new(1, 0, 0.1)), tint
 end
 
 -- Close by the sharp recording, far off the dull one, as late as real sound.
@@ -68,35 +70,20 @@ local function bang(near: { string }, far: { string }, position: Vector3, distan
 end
 
 local function frag(position: Vector3, distance: number)
-	local spot = spotAt(position + Vector3.new(0, 0.3, 0))
-	light(spot, Color3.fromRGB(255, 190, 120), 14, 45, 0.07)
-	burst(spot, 14, function(fire)
-		fire.Texture = FIRE_PICTURE
-		fire.LightEmission = 1
-		fire.Color = ColorSequence.new(Color3.fromRGB(255, 200, 130), Color3.fromRGB(120, 60, 30))
-		fire.Lifetime = NumberRange.new(0.05, 0.12)
-		fire.Speed = NumberRange.new(14, 30)
-		fire.Size = NumberSequence.new(1.6, 3.2)
-		fire.Transparency = NumberSequence.new(0.1, 1)
-	end)
-	burst(spot, 34, function(dust)
-		dust.Texture = SMOKE_PICTURE
-		dust.Color = ColorSequence.new(Color3.fromRGB(92, 84, 74), Color3.fromRGB(140, 134, 124))
-		dust.Lifetime = NumberRange.new(1.2, 3)
-		dust.Speed = NumberRange.new(6, 32)
-		dust.Drag = 5
-		dust.Rotation = NumberRange.new(0, 360)
-		dust.Size = NumberSequence.new(2, 8)
-		dust.Transparency = NumberSequence.new(0.25, 1)
-	end)
-	burst(spot, 40, function(dirt)
-		dirt.Texture = SMOKE_PICTURE
-		dirt.Color = ColorSequence.new(Color3.fromRGB(58, 50, 42))
-		dirt.Lifetime = NumberRange.new(0.5, 1.1)
-		dirt.Speed = NumberRange.new(30, 70)
-		dirt.Acceleration = Vector3.new(0, -70, 0)
-		dirt.Size = NumberSequence.new(0.16, 0.08)
-	end)
+	local floor, params, at, tint = ground(position)
+	Pool.play("frag", at, 1, tint)
+	Pool.play("haze", at, 1)
+	if floor then
+		Marks.add("scorch", floor, 5.5, params)
+	end
+	for _ = 1, FRAGMENTS do
+		local way = Vector3.new(math.random() - 0.5, math.random() * 0.55 - 0.12, math.random() - 0.5).Unit
+		local hit = workspace:Raycast(at.Position, way * FRAGMENT_REACH, params)
+		if hit then
+			-- They fly at twice the speed of sound, so this is close enough to at once.
+			Effects.impact(hit, way, 0.6, true)
+		end
+	end
 	bang(HandSounds.frag, HandSounds.frag_far, position, distance)
 	local near = math.clamp(1 - distance / 90, 0, 1)
 	if near > 0 then
@@ -108,16 +95,11 @@ end
 
 local function flash(position: Vector3, distance: number)
 	local camera = workspace.CurrentCamera
-	local spot = spotAt(position + Vector3.new(0, 0.3, 0))
-	light(spot, Color3.new(1, 1, 1), 40, 60, 0.09)
-	burst(spot, 10, function(puff)
-		puff.Texture = SMOKE_PICTURE
-		puff.Color = ColorSequence.new(Color3.fromRGB(220, 220, 216))
-		puff.Lifetime = NumberRange.new(0.8, 1.8)
-		puff.Speed = NumberRange.new(2, 8)
-		puff.Size = NumberSequence.new(1, 4)
-		puff.Transparency = NumberSequence.new(0.5, 1)
-	end)
+	local floor, params, at = ground(position)
+	Pool.play("stun", at, 1)
+	if floor then
+		Marks.add("scorch", floor, 1.6, params)
+	end
 	bang(HandSounds.flash, HandSounds.frag_far, position, distance)
 	local deaf = Flash.deafness(distance, FLASH_DEAF_REACH)
 	Ears.deafen(deaf, deaf * Flash.DEAF)
@@ -144,25 +126,23 @@ local function smoke(kind: Grenades.Smoke, position: Vector3)
 	box.Transparency = 1
 	box.Size = Vector3.one
 	box.Position = position
-	local puffs = Instance.new("ParticleEmitter")
-	puffs.Texture = SMOKE_PICTURE
+	local puffs = Pool.emitter(Recipes.smokeCloud.puffs[1], 0.1, kind.colour)
 	puffs.Shape = Enum.ParticleEmitterShape.Sphere
 	puffs.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	puffs.Color = ColorSequence.new(kind.colour)
-	puffs.LightInfluence = 1
-	puffs.Lifetime = NumberRange.new(3.5, 5.5)
-	puffs.Speed = NumberRange.new(0.3, 1.2)
-	puffs.Rotation = NumberRange.new(0, 360)
-	puffs.RotSpeed = NumberRange.new(-8, 8)
-	puffs.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.12, 0.12),
-		NumberSequenceKeypoint.new(0.7, 0.2),
-		NumberSequenceKeypoint.new(1, 1),
-	})
+	puffs.Enabled = true
 	puffs.Parent = box
+	-- It lies on its side and blows along the ground, a little upwards.
+	local jet = Pool.spot("smokeJet", box)
+	local side = CFrame.Angles(0, position.X * 7 + position.Z * 3, 0).LookVector -- the same for everyone
+	jet.at.CFrame = CFrame.lookAt(Vector3.zero, side + Vector3.new(0, 0.7, 0))
+	Pool.dress(jet, 1, kind.colour)
+	jet.emitters[1].Rate = Recipes.smokeJet.puffs[1].count
+	jet.emitters[1].Enabled = true
 	box.Parent = workspace
-	table.insert(clouds, { smoke = kind, position = position, at = os.clock(), box = box, puffs = puffs })
+	table.insert(
+		clouds,
+		{ smoke = kind, position = position, at = os.clock(), box = box, puffs = puffs, jet = jet }
+	)
 	Sfx.at(HandSounds.smoke_pop, position, 1, 220)
 	if #HandSounds.smoke_hiss > 0 then
 		local hiss = Instance.new("Sound")
@@ -214,13 +194,22 @@ local function step(dt: number)
 		local radius = Cloud.radius(cloud.smoke, age)
 		if age >= cloud.smoke.seconds then
 			cloud.puffs.Enabled = false
-			Debris:AddItem(cloud.box, 6)
+			Debris:AddItem(cloud.box, 7)
 			table.remove(clouds, i)
+		elseif age >= cloud.smoke.seconds * JET and cloud.jet.emitters[1].Enabled then
+			cloud.jet.emitters[1].Enabled = false
 		elseif radius > 0.5 then
 			cloud.box.Size = Vector3.one * radius * 1.5
 			cloud.box.Position = Cloud.middle(cloud.position, radius)
-			cloud.puffs.Size = NumberSequence.new(math.min(radius * 0.45, 10), math.min(radius * 0.75, 10))
-			cloud.puffs.Rate = PUFFS * (0.4 + 0.6 * radius / cloud.smoke.radius)
+			local full = Recipes.smokeCloud.puffs[1]
+			local points = {}
+			for n, key in full.size do
+				points[n] = NumberSequenceKeypoint.new(key[1], math.min(10, key[2] * radius * 0.8))
+			end
+			cloud.puffs.Size = NumberSequence.new(points)
+			cloud.puffs.Rate = full.count * (0.4 + 0.6 * radius / cloud.smoke.radius)
+			-- The jet stays where the can lies while the cloud rises around it.
+			cloud.jet.at.WorldPosition = cloud.position + Vector3.new(0, 0.3, 0)
 		end
 	end
 end

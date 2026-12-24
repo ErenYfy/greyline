@@ -40,6 +40,7 @@ local Props: { [string]: Prop } = {
 	bridge_plate = { low = { -1.31, 0, -0.25 }, high = { 1.31, 9, 0.06 }, collide = "none" },
 	buffer_stop = { low = { -4.5, 0, -5.5 }, high = { 4.5, 4.6, 2.2 }, collide = "hull" },
 	buoys = { low = { -2.25, 0, -1.57 }, high = { 3.54, 2.36, 1.89 }, collide = "hull" },
+	burning_drum = { low = { -1.04, 0, -1.04 }, high = { 1.04, 4.05, 1.04 }, collide = "hull" },
 	bus_stop = { low = { -6.1, 0, -2.6 }, high = { 6.1, 9.08, 2.44 }, collide = "exact" },
 	bus_wreck = { low = { -4.48, 0, -20.05 }, high = { 4.45, 11, 20.05 }, collide = "exact" },
 	cable_reel = { low = { -1.9, -0.06, -2.9 }, high = { 2.27, 5.8, 4 }, collide = "hull" },

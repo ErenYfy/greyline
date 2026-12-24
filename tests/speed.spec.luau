@@ -42,6 +42,9 @@ return {
 			end
 		end
 	end,
+	["particles get fewer, but never none, and smoke to hide in stays"] = function()
+		assert(Speed.count(10, 0.3) == 3 and Speed.count(1, 0.3) == 1 and Speed.count(10, 0.3, true) == 10)
+	end,
 	["a scope brings small pieces back"] = function()
 		assert(Speed.seen(0.2, 10, 70, 2.5))
 		assert(not Speed.seen(0.2, 200, 70, 2.5))

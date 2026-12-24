@@ -277,7 +277,7 @@ local function launch(
 	end
 	for _, other in Players:GetPlayers() do
 		if shooter == nil or other ~= shooter :: Player then
-			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed)
+			Net.event("GunFire"):FireClient(other, by, gun.id, origin, aim, loud, speed, ammo.id, gun.device)
 		end
 	end
 	for _, listener in shotListeners do

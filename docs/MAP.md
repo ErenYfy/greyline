@@ -24,6 +24,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
+| `Fire` | `Size` | a fire that burns and lights its surroundings; `Sketch:fire(x, y, z)` also puts the drum there |
 
 ## Areas that are laid out but not built
 

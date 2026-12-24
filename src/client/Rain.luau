@@ -7,6 +7,8 @@ local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Pool = require("./Effects/Pool")
+local Speed = require("./Speed")
 
 local Rain = {}
 
@@ -17,8 +19,10 @@ local LOW = 70 -- studs below it, where they end over nothing
 local FALL = 105 -- studs per second
 local AHEAD = 0.45 -- share of the drops that is only in front of the camera
 local HIDDEN = CFrame.new(0, -2000, 0)
+local SPLASHES = 130 -- a second, in the heaviest rain on a good device
+local SPLASH_FAR = 26 -- studs
 
-type Drop = { at: Vector3, floor: number }
+type Drop = { at: Vector3, floor: number, lies: CFrame? }
 
 local parts: { BasePart } = {}
 local drops: { Drop } = {}
@@ -51,6 +55,9 @@ local function again(drop: Drop, camera: CFrame, params: RaycastParams, first: b
 	local top = camera.Position + offset + Vector3.new(0, HIGH, 0)
 	local hit = workspace:Raycast(top, Vector3.new(0, -HIGH - LOW, 0), params)
 	drop.floor = if hit then hit.Position.Y else top.Y - HIGH - LOW
+	drop.lies = if hit and hit.Normal.Y > 0.5
+		then CFrame.lookAt(hit.Position + hit.Normal * 0.02, hit.Position + hit.Normal, Vector3.xAxis)
+		else nil
 	drop.at = top - Vector3.new(0, random:NextNumber(0, if first then HIGH else 6), 0)
 end
 
@@ -58,7 +65,7 @@ local function setCount(count: number, folder: Instance, camera: CFrame, params:
 	while #parts < count do
 		local part = streak()
 		part.Parent = folder
-		local drop = { at = Vector3.zero, floor = 0 }
+		local drop: Drop = { at = Vector3.zero, floor = 0 }
 		again(drop, camera, params, true)
 		table.insert(parts, part)
 		table.insert(drops, drop)
@@ -89,9 +96,10 @@ function Rain.start()
 	folder.Parent = workspace
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	local splashes = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local rain = workspace:GetAttribute("Rain")
-		local count = math.floor((if type(rain) == "number" then rain else 0) * MOST)
+		local count = math.floor((if type(rain) == "number" then rain else 0) * MOST * Speed.now().rain)
 		local view = workspace.CurrentCamera
 		if view == nil or (count == 0 and #parts == 0) then
 			return
@@ -102,8 +110,17 @@ function Rain.start()
 		local wind = workspace.GlobalWind
 		local fall = Vector3.new(wind.X, -FALL, wind.Z)
 		local turn = CFrame.lookAt(Vector3.zero, fall) * CFrame.Angles(math.pi / 2, 0, 0)
+		splashes = math.min(4, splashes + SPLASHES * Speed.now().rain * dt * count / MOST)
 		for i, drop in drops do
 			drop.at += fall * dt
+			local lies = drop.lies
+			if lies and drop.at.Y < drop.floor and splashes >= 1 then
+				local far = (lies.Position - camera.Position).Magnitude
+				if far < SPLASH_FAR then
+					splashes -= 1
+					Pool.play("raindrop", lies)
+				end
+			end
 			local offset = drop.at - camera.Position
 			if drop.at.Y < drop.floor or math.max(math.abs(offset.X), math.abs(offset.Z)) > WIDE * 1.4 then
 				again(drop, camera, params, false)
