@@ -31,7 +31,6 @@ local Traders = {}
 Traders.list = People.list
 Traders.RESTOCK = 3 * 60 * 60 -- seconds
 Traders.LEVELS = { 0, 200, 700, 1800 } -- reputation for each level
-local REP_PER = 1000 -- Marks traded for one point of reputation
 local STAGGER = 45 * 60 -- so not everyone restocks at once
 local WORN_OUT = 0.3 -- what's left of the value when it's broken
 -- Of the new price, for something broken; less when it's less worn. More than a
@@ -50,7 +49,9 @@ end
 
 -- A little finer than the sort on an inventory tile.
 function Traders.kind(def: Types.Def): string
-	if def.goods then
+	if def.special and def.goods then
+		return "quest"
+	elseif def.goods then
 		return def.goods
 	elseif def.key then
 		return "key"
@@ -72,8 +73,8 @@ function Traders.level(rep: number): number
 	return level
 end
 
-function Traders.repFor(marks: number): number
-	return marks / REP_PER
+function Traders.repFor(id: string, marks: number): number
+	return marks / (byId[id] :: Trader).per
 end
 
 -- Which restock it is now, and when the next one comes.

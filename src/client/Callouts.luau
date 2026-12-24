@@ -1,13 +1,13 @@
 --!strict
 -- The short list of things to call out: one key opens it, 1 to 8 say it, the
 -- same key again shows the next page. Walking and looking go on as usual.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local SheetView = require("./SheetView")
 local Voices = require(ReplicatedStorage.Shared.Voices)
 
@@ -38,11 +38,7 @@ local function pick(key: string): boolean
 end
 
 function Callouts.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Callouts"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Own.screen("Callouts")
 	local view = SheetView.new(gui)
 	Input.onPressed("voice", function()
 		page = if Voices.PAGES[page + 1] then page + 1 else 0

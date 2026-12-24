@@ -11,10 +11,25 @@ export type Level = {
 Levels.MAX = 60
 
 local FIRST = 800 -- from level 1 to 2
-local MORE = 400 -- each level takes this much more than the one before
+local MORE = 500 -- each level takes this much more than the one before
 
 -- Kills. Anyone not listed counts as a drifter.
-Levels.KILLS = { drifter = 100, guard = 180, foreman = 700, player = 300 } :: { [string]: number }
+Levels.KILLS = {
+	drifter = 100,
+	cutter = 90,
+	lookout = 200,
+	cordon = 260,
+	guard = 180,
+	signalman = 170,
+	deckhand = 170,
+	foreman = 700,
+	dispatcher = 650,
+	nils = 450,
+	arvid = 450,
+	ferryman = 650,
+	undertaker = 800,
+	player = 300,
+} :: { [string]: number }
 Levels.HEAD = 40 -- on top, for a kill to the head
 
 -- Getting out alive. A quick run to the nearest exit gives less.

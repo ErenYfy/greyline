@@ -4,12 +4,12 @@
 -- RaidHud shows it. Also puts away what Roblox itself shows.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Check = require(ReplicatedStorage.Shared.Guns.Check)
 local GunController = require("./GunController")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
+local Own = require("./Own")
 
 local Hud = {}
 
@@ -24,9 +24,7 @@ end
 
 function Hud.start()
 	UserInputService.MouseIconEnabled = false
-	for _, kind in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu } do
-		StarterGui:SetCoreGuiEnabled(kind, false)
-	end
+	Own.hideRoblox()
 	local lastGun: string?, lastMode, changedAt = nil, 0, -10
 	RunService.Heartbeat:Connect(function()
 		shown = nil

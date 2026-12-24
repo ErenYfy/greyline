@@ -13,6 +13,9 @@
 				"$path": "assets"
 			}
 		},
+		"MaterialService": {
+			"$path": "surfaces"
+		},
 		"ServerScriptService": {
 			"Common": {
 				"$path": "src/server"
@@ -29,6 +32,11 @@
 				"Client": {
 					"$path": "src/hideout/client"
 				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"FallenPartsDestroyHeight": -6000
 			}
 		},
 		"Players": {

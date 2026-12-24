@@ -13,6 +13,9 @@
 				"$path": "assets"
 			}
 		},
+		"MaterialService": {
+			"$path": "surfaces"
+		},
 		"ServerScriptService": {
 			"Common": {
 				"$path": "src/server"
@@ -28,7 +31,7 @@
 			"$properties": {
 				"CameraMode": "LockFirstPerson",
 				"CharacterWalkSpeed": 11,
-				"LoadCharacterAppearance": false
+				"EnableMouseLockOption": false
 			},
 			"StarterPlayerScripts": {
 				"Client": {
@@ -38,9 +41,10 @@
 		},
 		"Workspace": {
 			"$properties": {
+				"FallenPartsDestroyHeight": -6000,
 				"StreamingEnabled": true,
 				"StreamingTargetRadius": 768,
-				"StreamingMinRadius": 128
+				"StreamingMinRadius": 64
 			},
 			"Terrain": {
 				"$properties": {

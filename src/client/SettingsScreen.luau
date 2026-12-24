@@ -1,7 +1,6 @@
 --!strict
 -- The settings page. In the lobby it is a page like the others, in a raid it
 -- opens over the game. Menu/SettingsLayout decides what it looks like.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -11,6 +10,7 @@ local InventoryClient = require("./InventoryClient")
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Settings = require("./Settings")
 local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -85,13 +85,8 @@ SettingsScreen.close = stopWaiting
 
 -- In a raid: the settings key opens and closes it over the game.
 function SettingsScreen.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Settings"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 15
+	local gui = Own.screen("Settings", 15)
 	gui.Enabled = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	-- A first-person camera holds the mouse unless a modal button is showing.
 	local back = Instance.new("TextButton")
 	back.Modal = true
