@@ -1,18 +1,22 @@
 --!strict
 -- An item other than a gun in the first-person hands, or lying about in the
--- world. Models are at ReplicatedStorage.Assets.Items.<id>, laid out in the
--- item's own space. A missing model is a warning, never a stand-in.
+-- world. Models are on the shelf Items, laid out in the item's own
+-- space. It shows as soon as its model is here (client/Models).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
+local Models = require("./Models")
 local Sleeves = require("./Sleeves")
+local UsePose = require(ReplicatedStorage.Shared.View.UsePose)
 
 export type ItemView = {
 	place: (self: ItemView, at: CFrame) -> (),
 	hide: (self: ItemView, part: string) -> (),
 	show: (self: ItemView, pose: HandPose.Pose) -> (),
+	use: (self: ItemView, pose: UsePose.Pose) -> (),
 	size: (self: ItemView) -> Vector3,
+	shape: (self: ItemView) -> UsePose.Shape,
 	destroy: (self: ItemView) -> (),
 }
 
@@ -21,6 +25,9 @@ type Hidden = {
 	parts: { BasePart },
 	rest: { CFrame },
 	arms: Sleeves.Sleeves?, -- only in the hands
+	at: CFrame?, -- where it was put last
+	off: { [string]: boolean }, -- pieces out of sight
+	gone: boolean,
 }
 
 local ItemView = {}
@@ -29,27 +36,39 @@ ItemView.__index = ItemView
 local AWAY = CFrame.new(0, -5000, 0)
 
 local function make(id: string): Hidden
-	local self: Hidden = { root = Instance.new("Model"), parts = {}, rest = {}, arms = nil }
+	local self: Hidden = {
+		root = Instance.new("Model"),
+		parts = {},
+		rest = {},
+		arms = nil,
+		at = nil,
+		off = {},
+		gone = false,
+	}
 	self.root.Name = id
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local items = assets and assets:FindFirstChild("Items")
-	local source = items and items:FindFirstChild(id)
-	if source == nil then
-		warn(`[Items] no model for {id} in ReplicatedStorage.Assets.Items`)
-		return self
-	end
-	local copy = source:Clone()
-	for _, part in copy:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			table.insert(self.parts, part)
-			table.insert(self.rest, part.CFrame)
+	local shelf = Models.shelf(id)
+	Models.with({ `{shelf}/{id}` }, function()
+		local source = Models.find(shelf, id)
+		if source == nil or self.gone then
+			return
 		end
-	end
-	copy.Parent = self.root
+		local copy = source:Clone()
+		for _, part in copy:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+				table.insert(self.parts, part)
+				table.insert(self.rest, part.CFrame)
+				part.CFrame = if self.at then self.at * part.CFrame else AWAY
+				if self.off[part.Name] then
+					part.Transparency = 1
+				end
+			end
+		end
+		copy.Parent = self.root
+	end)
 	return self
 end
 
@@ -69,12 +88,14 @@ function ItemView.held(id: string): ItemView
 end
 
 function ItemView.place(self: any, at: CFrame)
+	self.at = at
 	for i, part in (self :: Hidden).parts do
 		part.CFrame = at * self.rest[i]
 	end
 end
 
 function ItemView.hide(self: any, name: string)
+	self.off[name] = true
 	for _, part in (self :: Hidden).parts do
 		if part.Name == name then
 			part.Transparency = 1
@@ -109,19 +130,49 @@ function ItemView.show(self: any, pose: HandPose.Pose)
 	end
 end
 
+-- The same while it's being used up, eaten or set down.
+function ItemView.use(self: any, pose: UsePose.Pose)
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local world = camera.CFrame
+	local me = self :: Hidden
+	for i, part in me.parts do
+		local own = pose.pieces[part.Name]
+		if own == false then
+			part.CFrame = AWAY
+		else
+			part.CFrame = world * (own or pose.item) * me.rest[i]
+		end
+	end
+	if me.arms then
+		arm(me.arms, "Left", pose.from or HandPose.LEFT, pose.left, world)
+		arm(me.arms, "Right", HandPose.RIGHT, pose.right, world)
+	end
+end
+
 -- How big the item is, or a hand's width when there is no model yet.
 function ItemView.size(self: any): Vector3
+	return (self :: ItemView):shape().size
+end
+
+-- The same with the size and the middle of every mesh.
+function ItemView.shape(self: any): UsePose.Shape
 	local me = self :: Hidden
 	local low, high = Vector3.one * 100, Vector3.one * -100
+	local pieces = {}
 	for i, part in me.parts do
 		local at, half = me.rest[i].Position, part.Size / 2
+		pieces[part.Name] = { middle = at, size = part.Size }
 		low = low:Min(at - half) :: Vector3
 		high = high:Max(at + half) :: Vector3
 	end
-	return if #me.parts > 0 then high - low else Vector3.one * 0.3
+	return { size = if #me.parts > 0 then high - low else Vector3.one * 0.3, pieces = pieces }
 end
 
 function ItemView.destroy(self: any)
+	self.gone = true
 	self.root:Destroy()
 end
 

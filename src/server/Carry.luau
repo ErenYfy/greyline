@@ -13,6 +13,7 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
@@ -102,8 +103,7 @@ local function take(s: Soldier)
 	mount.Size = Vector3.one * 0.1
 	mount.Transparency = 1
 	mount.CanCollide, mount.CanQuery, mount.CanTouch, mount.Massless = false, false, false, true
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	for _, piece in if assets then Pieces.of(assets, gun.id, item, true) else {} do
+	for _, piece in Pieces.of(Models.find, gun.id, item, true) do
 		local part = piece.part:Clone()
 		part.Name = piece.name -- their screens move the magazine and the bolt
 		part.Anchored = false

@@ -548,7 +548,7 @@ local LIST: { { any } } = {
 	{ "queue", "Cars on the south road", queue },
 	{ "graves", "Burial ground", graves },
 	{ "fishers", "Fishing hut", fishers },
-	{ "reception", "Reception camp", reception },
+	{ "reception", "Evacuation point", reception },
 	{ "cache", "Smugglers' cache", cache },
 	{ "line", "South line", line },
 	{ "siren", "Siren", siren },

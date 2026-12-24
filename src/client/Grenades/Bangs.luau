@@ -11,6 +11,7 @@ local Ears = require("../Ears")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local Effects = require("../Effects")
+local InventoryClient = require("../InventoryClient")
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local Marks = require("../Effects/Marks")
 local Own = require("../Own")
@@ -114,7 +115,8 @@ local function flash(position: Vector3, distance: number)
 	if workspace:Raycast(eye, lamp - eye, Own.ray()) then
 		return -- something is in between
 	end
-	local seconds = Flash.exposure(eye, camera.CFrame.LookVector, position) * Flash.BLIND
+	local seen = Flash.exposure(eye, camera.CFrame.LookVector, position)
+	local seconds = seen * Flash.through(InventoryClient.person()) * Flash.BLIND
 	if seconds > blind then
 		blind, blindFor = seconds, seconds
 	end

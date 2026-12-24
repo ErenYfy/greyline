@@ -27,7 +27,7 @@ export type Name =
 	| "GrenadeBang" -- server: number, item id, position
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
-	| "WearSwing" -- client: "nightVision" or "visor", down or up again
+	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
@@ -57,12 +57,13 @@ export type Name =
 	| "DoorUse" -- client: opens, closes or unlocks this door model
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
+	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
 	| "LootNear" -- server to owner: things to find that came near (uid, item id, place), and uids that are gone or far
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
-	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
+	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -115,6 +116,7 @@ local NAMES: { Name } = {
 	"MarketRows",
 	"MarketMine",
 	"Thunder",
+	"Models",
 	"LootNear",
 	"DoorNo",
 	"MineClick",
@@ -156,6 +158,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	DoorUse = true,
 	Settings = true,
 	Callout = true,
+	Models = true,
 }
 
 local folder: Folder

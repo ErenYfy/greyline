@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Models = require("./Models")
 local Scatter = require(ReplicatedStorage.Shared.Map.Scatter)
 
 local Rules = require(ReplicatedStorage.Shared.Speed)
@@ -44,11 +45,11 @@ local function rings(): { { number } }
 	return found
 end
 
-function Grass.start()
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local props = assets and assets:FindFirstChild("Props")
-	if props == nil or props:FindFirstChild("grass_a") == nil or props:FindFirstChild("grass_b") == nil then
-		return -- the server has already named what is missing
+local function grow()
+	local models: { [string]: Instance? } =
+		{ grass_a = Models.find("Props", "grass_a"), grass_b = Models.find("Props", "grass_b") }
+	if models.grass_a == nil or models.grass_b == nil then
+		return
 	end
 
 	local folder = Instance.new("Folder")
@@ -66,7 +67,7 @@ function Grass.start()
 		if old then
 			return old
 		end
-		local model = ((props :: any)[id] :: PVInstance):Clone()
+		local model = (models[id] :: PVInstance):Clone()
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.Anchored = true
@@ -135,6 +136,10 @@ function Grass.start()
 			growing[key] = { model = model, id = plant.id }
 		end
 	end)
+end
+
+function Grass.start()
+	Models.with({ "Props/grass_a", "Props/grass_b" }, grow)
 end
 
 return Grass

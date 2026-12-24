@@ -2,13 +2,23 @@
 	"name": "Greyline-Hideout",
 	"tree": {
 		"$className": "DataModel",
+		"ReplicatedFirst": {
+			"$attributes": {
+				"Place": "hideout"
+			},
+			"First": {
+				"$path": "src/first"
+			}
+		},
 		"ReplicatedStorage": {
 			"Shared": {
 				"$path": "src/shared"
 			},
 			"Client": {
 				"$path": "src/client"
-			},
+			}
+		},
+		"ServerStorage": {
 			"Assets": {
 				"$path": "assets"
 			}

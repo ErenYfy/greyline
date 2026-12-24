@@ -529,6 +529,9 @@ function Server.new(together: Shared?): any
 				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then
 				return net
+			elseif what.path == "/Shared/Models" then
+				loaded.Models = loaded.Models or run("src/shared/Models.luau", "Models")
+				return loaded.Models
 			elseif what.path == "/Shared/Sight" then
 				-- It looks around in this world.
 				loaded.Sight = loaded.Sight or run("src/shared/Sight.luau", "Sight")
