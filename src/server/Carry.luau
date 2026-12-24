@@ -11,6 +11,7 @@ local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
@@ -145,6 +146,14 @@ local function take(s: Soldier)
 	right.Name, left.Name = "TriggerHand", "SupportHand"
 	right.Position = CarryPose.trigger(gun.rig)
 	right.Parent, left.Parent = mount, mount
+	-- Their screens draw the beams from these.
+	for _, lamp in if item then Lamps.of(item, gun) else {} do
+		local point = Instance.new("Attachment")
+		point.Name = "Lamp"
+		point:SetAttribute("Lamp", lamp.kind)
+		point.CFrame = lamp.frame
+		point.Parent = mount
+	end
 	local weld = Instance.new("Weld")
 	weld.Name = "GunMount"
 	weld.Part0, weld.Part1 = s.chest, mount

@@ -125,6 +125,32 @@ return {
 		shoot(world, player)
 		assert(rounds(person) == before - shots - 2, "shoots again")
 	end,
+	["only lamps that are on the gun can be switched on"] = function()
+		local world, inventory = start()
+		local player, person = spawnIn(world, 1, HERE)
+		local seen = player.Character.attributes
+		world.ask(player, "GunLamps", "light")
+		assert(seen.Lamps == nil, "a bare gun")
+		local part = Gunsmith.part("tac_combo")
+		local before = part.points
+		part.points = { Light = Vector3.new(0, 0, -0.1) }
+		for _, spot in Gunsmith.spots(person.parts.primary) do
+			if spot.item == nil and table.find(spot.slot.kinds, "tactical") then
+				spot.holder.parts = spot.holder.parts or {}
+				spot.holder.parts[spot.slot.name] = { uid = "lamp", id = "tac_combo" }
+				break
+			end
+		end
+		inventory.touched(player)
+		world.pass(1)
+		for _, step in
+			{ { "light", "light" }, { "both", nil }, { "light", "light" }, { "off", nil }, { 4, nil } }
+		do
+			world.ask(player, "GunLamps", step[1])
+			assert(seen.Lamps == step[2], `{step[1]}: {seen.Lamps}`)
+		end
+		part.points = before
+	end,
 	["changing guns takes a moment and keeps each gun's own rounds"] = function()
 		local world, inventory, saves, guns = start()
 		local player, person = spawnIn(world, 1, HERE)
