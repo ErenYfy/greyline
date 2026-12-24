@@ -152,7 +152,7 @@ return {
 			assert(Tumble.kick(kind, Vector3.new(2, 0, 0)) == nil, "tiptoeing knocks things over")
 		end
 		assert(Tumble.shot(Loose.tin_can, 4, 2500) > Tumble.shot(Loose.office_chair, 4, 2500))
-		assert(Tumble.kick(Loose.beer_bottle, Vector3.new(16, 0, 0)).X > 8)
+		assert(Tumble.kick(Loose.soda_bottle, Vector3.new(16, 0, 0)).X > 8)
 		assert(Tumble.kick(Loose.office_chair, Vector3.new(16, 0, 0)) == nil)
 	end,
 	["loose things clatter when they land, not while they fall"] = function()

@@ -12,6 +12,7 @@ local Check = require(ReplicatedStorage.Shared.Guns.Check)
 local Cycles = require(ReplicatedStorage.Shared.View.Cycles)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Effects = require("./Effects")
+local FreeHand = require("./FreeHand")
 local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
@@ -483,7 +484,12 @@ function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
 	stepStow(dt)
-	if camera == nil or h == nil then
+	if camera == nil then
+		return
+	elseif h == nil or stowed >= 1 then
+		FreeHand.step(camera.CFrame, nil, GunController.handsBusy())
+	end
+	if h == nil then
 		return
 	end
 	local now = os.clock()
@@ -559,7 +565,11 @@ function GunController.step(dt: number)
 	end
 	RoundInHand.show(loads and loads.id, if pose.round then world * pose.round else nil)
 	Effects.barrel(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
-	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
+	local support = pose.support
+	if stowed < 1 then
+		support = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy()) or support
+	end
+	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole)
 	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
 	h.arms:show("Left", left, world)
 	h.arms:show("Right", right, world)

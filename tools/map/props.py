@@ -129,7 +129,7 @@ def gas_cage(p):
                 p.add("paint", DARK, rod(np.add(at, (0, 0, 0)), np.add(at, (0, 0, 0.15)), 0.42, 12))
                 p.add("paint", GREY, *[beam(np.add(at, (0.3 * math.cos(a), 0.3 * math.sin(a), 1.5)), np.add(at, (0.32 * math.cos(a), 0.32 * math.sin(a), 1.98)), 0.1, 0.06) for a in (0, 2.1, 4.2)])
                 p.add("steel", (170, 144, 80), rod(np.add(at, (0, 0, 1.6)), np.add(at, (0, 0, 1.85)), 0.09, 8))
-    p.add("labels", NONE, label("flammable", 1.1, 1.1, (-1.65, -d / 2 - 0.05, 4.1)), label("nosmoking", 1.1, 1.1, (1.65, -d / 2 - 0.05, 4.1)))
+    p.add("labels", NONE, label("flammable", 1.1, 1.1, (-1.65, -d / 2 - 0.05, 4.1)), label("noflame", 1.1, 1.1, (1.65, -d / 2 - 0.05, 4.1)))
 
 
 @prop("ice_chest")

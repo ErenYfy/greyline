@@ -4,11 +4,12 @@ from kit import box, curve, lathe, rod, rot, tube
 from props import CHROME, GREY, WHITE, prop
 
 
-@prop("beer_bottle", "none")
-def beer_bottle(p):
-    p.add("glass", (66, 88, 48), lathe([(0, 0), (0.115, 0), (0.12, 0.03), (0.12, 0.47), (0.05, 0.62), (0.045, 0.8), (0, 0.8)], 14), clear=0.25)
-    p.add("card", (206, 190, 148), lathe([(0.123, 0.14), (0.123, 0.36)], 14))
-    p.add("steel", CHROME, rod((0, 0, 0.78), (0, 0, 0.83), 0.055, 10))
+@prop("soda_bottle", "none")
+def soda_bottle(p):  # orange lemonade in clear glass, with a waist
+    p.add("glass", (232, 138, 62), lathe([(0, 0), (0.115, 0), (0.125, 0.04), (0.125, 0.2), (0.1, 0.3), (0.122, 0.44), (0.1, 0.56), (0.05, 0.7), (0.045, 0.8), (0, 0.8)], 14), clear=0.35)
+    p.add("plastic", (232, 122, 40), lathe([(0, 0.02), (0.1, 0.02), (0.11, 0.2), (0.088, 0.3), (0.105, 0.42), (0, 0.42)], 12))
+    p.add("card", (44, 112, 150), lathe([(0.128, 0.05), (0.128, 0.19)], 14))
+    p.add("paint", (214, 60, 44), rod((0, 0, 0.78), (0, 0, 0.83), 0.055, 10))
 
 
 @prop("water_bottle", "none")

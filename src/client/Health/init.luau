@@ -75,7 +75,7 @@ function Health.start()
 			then { name = if def then def.name else "", from = os.clock(), seconds = seconds or 1 }
 			else nil
 		if id then
-			Treating.begin(id)
+			Treating.begin(id, seconds or 1)
 		else
 			Treating.stop()
 		end

@@ -33,6 +33,7 @@ local sounds = {
 	tin = combat("tin"), -- opened and emptied
 	can = combat("can"), -- a drink
 	carton = combat("carton"),
+	device = combat("device"), -- a camera or beacon
 	pills = combat("pills"),
 	injector = combat("injector"),
 	kit = combat("kit"),

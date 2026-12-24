@@ -10,7 +10,7 @@ export type Kind = {
 }
 
 local Loose: { [string]: Kind } = {
-	beer_bottle = { kilos = 0.5, kicked = true, breaks = "bottle", sound = "bottle", rolls = "glass" },
+	soda_bottle = { kilos = 0.5, kicked = true, breaks = "bottle", sound = "bottle", rolls = "glass" },
 	water_bottle = { kilos = 0.7, kicked = true, sound = "plastic", rolls = "soft" },
 	tin_can = { kilos = 0.2, kicked = true, sound = "can", rolls = "can" },
 	small_box = { kilos = 1.2, kicked = true, sound = "box" },

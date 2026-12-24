@@ -38,7 +38,7 @@ ZONES = {
         "cuts": [("Ground floor", 6.2), ("First floor", 20.0), ("Second floor", 32.5)],
         "names": [
             (-85, -48, "PHARMACY", 0), (-85, 126, "GROCER", 0), (90, -48, "TOWN HALL", 0), (-85, 184, "HOTEL", 0),
-            (85, 184, "HARDWARE", 0), (95, 367, "POLICE STATION", 0), (-85, 387, "BAR + LAUNDRETTE", 0),
+            (85, 184, "HARDWARE", 0), (95, 367, "POLICE STATION", 0), (-85, 387, "CAFE + LAUNDRETTE", 0),
             (190, -106, "WATER TOWER", 0), (-85, -48, "DOCTOR", 1), (-85, 126, "FLATS", 1), (90, -48, "ARCHIVE (key)", 1),
             (-85, 184, "HOTEL ROOMS", 1), (95, 367, "ARMORY", 1), (-85, 387, "FLATS", 1), (-85, 184, "HOTEL ROOMS", 2),
         ],

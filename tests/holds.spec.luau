@@ -180,15 +180,15 @@ end
 -- Kits of the usual shapes: a pouch, a flat case and a big bag.
 local SHAPES = { { 0.48, 0.35, 0.18 }, { 1, 0.05, 0.6 }, { 1.2, 0.8, 0.7 } }
 
-local function only(kind: string, size: { number }?): { any }
-	local sizes = {}
-	if size then
+local function only(kind: string, shape: any?): { any }
+	local shapes = {}
+	if shape then
 		for _, def in Items.list do
-			sizes[def.id] = size
+			shapes[def.id] = shape
 		end
 	end
 	local list = {}
-	for _, frame in moments(sizes) do
+	for _, frame in moments(shapes) do
 		if frame.kind == kind then
 			table.insert(list, frame)
 		end
@@ -222,8 +222,8 @@ return {
 	end,
 	["a kit stands on the hand"] = function()
 		for _, size in SHAPES do
-			check(only("medical", size), function(frame, side)
-				if side == "right" or string.sub(frame.name, 1, 3) ~= "kit" then
+			check(only("item", { size = size, pieces = {} }), function(frame, side)
+				if side == "right" or string.sub(frame.name, 1, 4) ~= "kit " then
 					return nil
 				end
 				return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))

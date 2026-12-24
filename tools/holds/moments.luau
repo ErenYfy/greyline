@@ -3,7 +3,8 @@
 -- code the game runs. touch.py measures them against the real models, and
 -- tests/holds.spec.luau against what was measured of them (Guns/Grips).
 --
--- Call it with { item id: { x, y, z } }, how big the models are.
+-- Call it with { item id: { size, pieces: { name: { middle, size } } } }, how
+-- big the models and their meshes are.
 local harness = require("../../tests/harness")
 local ActPose = harness.shared("View/ActPose")
 local ArmPose = harness.shared("View/ArmPose")
@@ -18,15 +19,17 @@ local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
 local Reloads = harness.shared("View/Reloads")
 local Soldier = harness.shared("Wear/Soldier")
+local Spots = harness.shared("Progress/Spots")
+local UsePose = harness.shared("View/UsePose")
 local Using = harness.shared("Health/Using")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
-type Sizes = { [string]: { number } }
+type Shapes =
+	{ [string]: { size: { number }, pieces: { [string]: { middle: { number }, size: { number } } } } }
 type Block = { cframe: any, size: any }
 type Hand = { side: string, block: Block, on: string? }
 
 local frames: { any } = {}
-local sizes: Sizes = {}
 
 local function numbers(cf: any): { number }
 	return { cf:GetComponents() }
@@ -215,11 +218,56 @@ local function act(kind: string, id: string, name: string, pose: any, held: any,
 	add(kind, id, "soldier", name, item, hands)
 end
 
--- Moments after the hands came up in which the item is held, by move.
-local MOMENTS = { wrap = { 1, 1.3, 1.6, 1.9 }, swallow = { 1.5, 2.4 }, inject = { 0.7 }, kit = { 1.83 } }
+-- When the hands hold something for sure, by move: seconds in, and which hand has
+-- hold of what ("any" piece, or the one it works).
+local MOMENTS: { [string]: { { at: number, right: string?, left: string? } } } = {
+	taste = {
+		{ at = 0.6, right = "any", left = "piece" },
+		{ at = 1.9, right = "any" },
+		{ at = 2.3, right = "any" },
+	},
+	share = { { at = 0.63, right = "any", left = "any" }, { at = 1.6, left = "any" } },
+	wrap = { { at = 1.5, right = "any" }, { at = 1.8, right = "any" }, { at = 2.1, right = "any" } },
+	strap = { { at = 0.75, right = "any" }, { at = 1.5, right = "piece" } },
+	splint = { { at = 1.2, right = "any" }, { at = 1.9, right = "any" } },
+	inject = { { at = 0.45, right = "any" }, { at = 0.7, right = "any" } },
+	kit = { { at = 1.2, right = "any", left = "any" }, { at = 1.8, left = "any" } },
+	sew = { { at = 0.56, right = "any" } },
+	set = { { at = 0.7, right = "any", left = "any" }, { at = 1.1, right = "any", left = "any" } },
+	photo = { { at = 0.9, right = "any", left = "any" } },
+}
 
-return function(of: Sizes): { any }
-	frames, sizes = {}, of
+local function useFrames(id: string, seconds: number, shape: any)
+	local use = Using.get(id)
+	for _, moment in MOMENTS[use.move] do
+		local pose = UsePose.solve(use, moment.at, seconds, shape)
+		local pieces = {}
+		for piece, at in pose.pieces do
+			pieces[piece] = if at then numbers(at) else false
+		end
+		local right, left = moment.right, moment.left
+		if use.opens == "opener" then
+			right, left = left, right -- the tin is in the other hand
+		end
+		local hands: { Hand } = {}
+		for side, on in { right = right, left = left } do
+			local arm = if side == "right" then HandPose.RIGHT else pose.from or HandPose.LEFT
+			table.insert(hands, {
+				side = side,
+				block = fore(arm, (pose :: any)[side]),
+				on = if on == "piece" then use.piece else nil,
+			})
+		end
+		local title = `{use.move} {moment.at}`
+		add("item", id, "first person", title, pose.item, hands, { pieces = pieces })
+		local seen = ActPose.use(use.move, moment.at)
+		local held = if seen.bag then Vector3.zero else Vector3.new(0, shape.size.Y / 2, 0)
+		act("item", id, title, seen, held, false)
+	end
+end
+
+return function(shapes: Shapes): { any }
+	frames = {}
 	for _, gun in Guns.list do
 		gunFrames(gun)
 	end
@@ -253,20 +301,21 @@ return function(of: Sizes): { any }
 		end
 	end
 	for _, def in Items.list do
-		if def.medical or def.food then
-			local use = Using.get(def.id)
-			local s = sizes[def.id]
-			local box = if s then Vector3.new(s[1], s[2], s[3]) else Vector3.one * 0.3
-			for _, now in MOMENTS[use.move] do
-				-- The bandage goes round the left arm; only a bag stands on that hand.
-				local pose = HandPose.use(use.move, now, box)
-				local title = `{use.move} {now}`
-				local left = if use.move == "kit" then "any" else nil
-				add("medical", def.id, "first person", title, pose.item, handsOf(pose, left))
-				local seen = ActPose.use(use.move, now)
-				local held = if seen.bag then Vector3.zero else Vector3.new(0, box.Y / 2, 0)
-				act("medical", def.id, title, seen, held, seen.bag)
+		local seconds = if def.medical
+			then def.medical.time
+			elseif def.food then def.food.time
+			elseif Using.known(def.id) then Spots.TIME
+			else nil
+		if seconds then
+			local pieces = {}
+			local of = shapes[def.id] or { size = { 0.3, 0.3, 0.3 }, pieces = {} }
+			for name, piece in of.pieces do
+				pieces[name] = {
+					middle = Vector3.new(table.unpack(piece.middle)),
+					size = Vector3.new(table.unpack(piece.size)),
+				}
 			end
+			useFrames(def.id, seconds, { size = Vector3.new(table.unpack(of.size)), pieces = pieces })
 		end
 	end
 	return frames
