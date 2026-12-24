@@ -100,6 +100,7 @@ export type Item = {
 	found: boolean?, -- found in this raid
 	issued: boolean?, -- from the free start kit; traders don't pay for it
 	insured: number?, -- user id of who paid for it
+	searching: boolean?, -- only on a client: there is more in it to find
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid
 }

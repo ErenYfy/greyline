@@ -3,6 +3,8 @@
 -- where it says so, and notices when it's going nowhere.
 local PathfindingService = game:GetService("PathfindingService")
 
+local Doors = require("../Doors")
+
 export type Walker = {
 	humanoid: Humanoid,
 	root: BasePart,
@@ -124,6 +126,7 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 	if point == nil then
 		return -- there
 	end
+	Doors.push(w.root.Position, point.Position - w.root.Position)
 	if flat(w.root.Position, point.Position) <= REACHED then
 		w.index += 1
 		w.checkAt, w.checkFrom = now + CHECK, w.root.Position

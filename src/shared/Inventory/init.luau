@@ -667,6 +667,26 @@ function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
 end
 
 -- Things carried into a raid don't count as found there.
+-- One item of this kind, wherever it is.
+function Inventory.first(root: Item, id: string): Item?
+	local found: Item? = nil
+	Inventory.walk(root, function(item)
+		found = if item.id == id then item else nil
+		return found ~= nil
+	end)
+	return found
+end
+
+-- Uses it once; something used up is gone.
+function Inventory.useUp(root: Item, item: Item)
+	local left = (item.uses or 1) - 1
+	if left > 0 then
+		item.uses = left
+	else
+		Inventory.remove(root, item.uid)
+	end
+end
+
 function Inventory.unfind(root: Item)
 	Inventory.walk(root, function(item)
 		item.found = nil

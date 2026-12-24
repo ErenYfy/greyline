@@ -271,7 +271,13 @@ return {
 		end)
 		assert(body == mine and inventory.person(a) == nil and saves.enter(a).parts.primary.uid ~= gun.uid)
 		world.ask(b, "InventoryAsk", "look", body.uid)
-		assert(world.last(b, "InventoryRoot")[2] == body)
+		local first = world.last(b, "InventoryRoot")[2]
+		assert(first.uid == body.uid and first.searching and next(first.parts) == nil)
+		world.pass(1)
+		assert(next(world.last(b, "InventoryRoot")[2].parts), "nothing turned up")
+		world.pass(30)
+		local all = world.last(b, "InventoryRoot")[2]
+		assert(not all.searching and all.parts.primary.uid == gun.uid)
 		world.ask(b, "InventoryAsk", "pick", body.uid, gun.uid)
 		assert(inventory.person(b).parts.secondary == gun)
 	end,
