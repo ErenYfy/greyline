@@ -12,6 +12,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
+local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
@@ -19,6 +20,7 @@ local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 
 export type Data = {
 	version: number,
@@ -30,6 +32,8 @@ export type Data = {
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
 	hideout: Hideout.State,
+	known: Examine.Known, -- kinds of items they have examined, see server/Habits
+	keys: Quick.Keys, -- what is on the keys 4 to 9
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -44,6 +48,8 @@ local TEMPLATE: Data = {
 	parcels = {},
 	offers = {},
 	hideout = Hideout.new(),
+	known = {},
+	keys = {},
 	lost = {},
 }
 

@@ -4,12 +4,13 @@
 -- listens to the mouse.
 --
 -- Drag to move · R turns · Shift-drag takes half · Ctrl-click moves quickly ·
--- right click for more.
+-- right click for more · 4 to 9 put what is under the mouse on that key.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Habits = require("./Habits")
 local Health = require("./Health")
 local Input = require("./Input")
 local Interact = require("./Interact")
@@ -19,6 +20,7 @@ local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 type Drag = {
@@ -36,6 +38,15 @@ local InventoryScreen = {}
 local START_DRAG = 5 -- pixels before a press becomes a drag
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local SCROLL_STEP = 90
+
+local QUICK: { [EnumItem]: string } = {
+	[Enum.KeyCode.Four] = "4",
+	[Enum.KeyCode.Five] = "5",
+	[Enum.KeyCode.Six] = "6",
+	[Enum.KeyCode.Seven] = "7",
+	[Enum.KeyCode.Eight] = "8",
+	[Enum.KeyCode.Nine] = "9",
+}
 
 local gui: ScreenGui
 local canvas: Frame
@@ -135,9 +146,14 @@ local function drawTile(parent: Instance, tile: InventoryLayout.Tile, x: number,
 	local frame = box(parent, x + 1, y + 1, tile.w - 2, tile.h - 2, Style.sorts[tile.sort])
 	outline(frame, Style.line)
 	local size = tile.size
-	picture(frame, tile.item, tile.w, tile.h, tile.turned)
+	if not tile.hidden then
+		picture(frame, tile.item, tile.w, tile.h, tile.turned)
+	end
 	words(frame, tile.name, size, Style.text, LEFT, UP)
 	words(frame, tile.note, size, Style.dim, RIGHT, DOWN)
+	if tile.key then
+		words(frame, tile.key, size, Style.accent, RIGHT, UP)
+	end
 	if tile.found then
 		words(frame, "✓", size, Style.accent, LEFT, DOWN)
 	end
@@ -178,6 +194,8 @@ local function draw()
 		person = person,
 		others = others(),
 		scroll = scroll,
+		hidden = Habits.hidden,
+		keyOf = Habits.keyOf,
 	})
 	layout = made
 	canvas:ClearAllChildren()
@@ -315,7 +333,8 @@ local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
 	if person == nil then
 		return
 	end
-	local list = InventoryMoves.choices(InventoryClient.roots(), person.uid, tile.root, tile.item)
+	local list =
+		InventoryMoves.choices(InventoryClient.roots(), person.uid, tile.root, tile.item, tile.hidden)
 	for i, choice in list do
 		local button = Instance.new("TextButton")
 		button.Position = UDim2.fromOffset(0, (i - 1) * 30)
@@ -505,6 +524,7 @@ function InventoryScreen.start()
 	end)
 	Interact.onSearch(InventoryScreen.open)
 	InventoryClient.onChanged(draw)
+	Habits.onChanged(draw)
 	InventoryClient.onRefused(function(_, why)
 		if open then
 			say(why)
@@ -522,6 +542,12 @@ function InventoryScreen.start()
 			press(input.UserInputType)
 		elseif input.KeyCode == Enum.KeyCode.R and drag then
 			drag.turned = not drag.turned
+		elseif layout then
+			local key = QUICK[input.KeyCode]
+			local tile = key and InventoryLayout.tileAt(layout, mouse())
+			if key and tile and not tile.hidden and Quick.can(tile.item.id) then
+				Habits.setKey(key, tile.item.id)
+			end
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
