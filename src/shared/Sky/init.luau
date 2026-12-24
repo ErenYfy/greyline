@@ -176,6 +176,11 @@ function Sky.daylight(hour: number): number
 	return math.clamp(1 - (math.abs(hour - 12) - 5.5) / 2, 0.25, 1)
 end
 
+-- Whether the lamps outside are on: at night, and in thick fog.
+function Sky.dark(hour: number, weather: Weather): boolean
+	return hour < 6.6 or hour > 17.6 or weather.fog > 0.7
+end
+
 -- Always the same throw of the dice for the same spell, 0 to 1.
 local function dice(spell: number): number
 	local wild = math.sin(spell * 12.9898 + 78.233) * 43758.5453

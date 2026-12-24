@@ -207,8 +207,8 @@ function SheetView.hovered(): Sheet.Element?
 	if under == nil then
 		return nil
 	end
-	local gui: Instance = under.view.parent
-	return if gui:IsA("ScreenGui") and not gui.Enabled then nil else under.element
+	local gui = (under.view.parent :: Instance):FindFirstAncestorOfClass("ScreenGui")
+	return if gui and not gui.Enabled then nil else under.element
 end
 
 return SheetView

@@ -2,13 +2,13 @@
 -- The traders page of the lobby (Traders/TraderLayout). Prices shown here come
 -- from the same code the server uses; the server still decides.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
@@ -17,7 +17,6 @@ local Traders = require(ReplicatedStorage.Shared.Traders)
 local TraderScreen = {}
 
 local NOTICE = 3 -- seconds
-local SCROLL_STEP = 90
 
 local open = false
 local records: { [string]: Deals.Record } = {}
@@ -155,23 +154,19 @@ function TraderScreen.start()
 			tidy(root)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
+	Pointer.onScrolled(function(pixels)
 		local now = areas
-		if
-			not open
-			or Input.inMenu()
-			or now == nil
-			or input.UserInputType ~= Enum.UserInputType.MouseWheel
-		then
-			return
+		if not open or Input.inMenu() or now == nil then
+			return false
 		end
-		local x = UserInputService:GetMouseLocation().X
-		local move = -input.Position.Z * SCROLL_STEP
+		local x = Pointer.onPage().X
+		local before = scroll.shelf + scroll.stash
 		if x < now.shelf.x + now.shelf.w then
-			scroll.shelf = math.clamp(scroll.shelf + move, 0, now.shelf.most)
+			scroll.shelf = math.clamp(scroll.shelf + pixels, 0, now.shelf.most)
 		elseif x >= now.stash.x then
-			scroll.stash = math.clamp(scroll.stash + move, 0, now.stash.most)
+			scroll.stash = math.clamp(scroll.stash + pixels, 0, now.stash.most)
 		end
+		return scroll.shelf + scroll.stash ~= before
 	end)
 end
 

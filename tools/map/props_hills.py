@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from kit import beam, box, curve, lathe, loft, rod, rot, slab, tube
-from props import BLACK, CHROME, CREAM, DARK, GREY, ORANGE, RED, WHITE, YELLOW, prop, rng
+from props import BLACK, CHROME, CREAM, DARK, GREY, ORANGE, RED, WHITE, YELLOW, frond, prop, rng
 from props_rail import big_wheel, lorry
 
 IRON, OLIVE, MILL = (74, 74, 72), (78, 86, 62), (58, 92, 74)
@@ -426,3 +426,114 @@ def search_light(p):  # on a tripod, shines to -Y
     p.add("glow", (255, 246, 224), rod((0, -0.88, 5.0), (0, -0.98, 4.99), 1.0, 24), glow=True)
     p.add("paint", IRON, *(box((0.16, 0.4, 2.0), (x, 0, 4.7), r=0.03) for x in (-1.26, 1.26)), box((2.7, 0.4, 0.2), (0, 0, 3.8), r=0.03))
     p.add("rubber", BLACK, tube(curve([(0.4, 1.2, 5), (0.9, 1.9, 2), (1.6, 2.4, 0.15), (3.0, 2.6, 0.12)], 5), 0.08, 6))
+
+
+# --- Fields between the areas ---------------------------------------------------
+
+
+def boulder(seed, size, at, turn=0):
+    """One ice-age boulder, sunk a little into the ground."""
+    r, n, m = rng(seed), 20, 12
+    k = r.uniform(0, 6, 6)
+    c, s, rings = math.cos(math.radians(turn)), math.sin(math.radians(turn)), []
+    for j in range(m):
+        t, ring = math.pi * (j + 0.35) / (m - 0.3), []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            d = np.array((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)))
+            out = 1 + 0.13 * math.sin(2.6 * d[0] + k[0]) * math.cos(2.2 * d[1] + k[1]) + 0.07 * math.sin(5 * d[2] + 4 * d[0] + k[2]) + r.normal(0, 0.014)
+            # Flat faces where it broke
+            for f in range(3):
+                face = np.array((math.cos(k[3 + f]), math.sin(k[3 + f]), 0.35))
+                out = min(out, 0.86 / max(0.2, float(d @ face) / 1.06))
+            q = d * out * size
+            ring.append((q[0] * c - q[1] * s + at[0], q[0] * s + q[1] * c + at[1], q[2] + at[2]))
+        rings.append(np.array(ring))
+    return loft(rings, angle=34)
+
+
+STONE, MOSS = (142, 140, 132), (112, 120, 84)
+
+
+@prop("boulders", "hull")
+def boulders(p):  # three together, the big one as high as a man
+    p.add("concrete", STONE, boulder(4, (4.2, 3.1, 3.7), (-1.6, 0, 2.0), 20))
+    p.add("concrete", (128, 126, 120), boulder(9, (2.7, 2.2, 2.0), (3.6, -0.9, 1.0), 70), boulder(12, (1.5, 1.2, 1.0), (2.2, -3.2, 0.5)))
+
+
+@prop("boulder", "hull")
+def one_boulder(p):  # enough to kneel behind
+    p.add("concrete", STONE, boulder(17, (3.8, 2.5, 2.5), (0, 0, 1.2), 10))
+
+
+@prop("stone_heap", "hull")
+def stone_heap(p):  # what generations of farmers carried off the field
+    r = rng(23)
+    p.add("concrete", (120, 118, 110), heap(5, 10.4, 7.2, 3.4))
+    for i in range(74):
+        t, a = r.uniform(0, 1) ** 0.6, r.uniform(0, 2 * math.pi)
+        s = r.uniform(0.45, 0.95) * (1.15 - 0.4 * (1 - t))
+        at = (5.0 * t * math.cos(a), 3.4 * t * math.sin(a), 3.5 * (1 - t ** 2.1) + 0.05)
+        tone = int(r.uniform(-16, 16))
+        p.add("concrete", tuple(c + tone // 8 * 8 for c in STONE), boulder(100 + i % 9, (s * 1.25, s, s * 0.8), at, r.uniform(0, 360)))
+
+
+@prop("hay_rack", "box")
+def hay_rack(p):  # hay hung on wires to dry, long along X
+    r = rng(31)
+    for x in np.linspace(-9, 9, 7):
+        lean = r.uniform(-0.12, 0.12)
+        p.add("planks", (150, 136, 116), rod((x, 0, -0.6), (x + lean, lean, 6.6), 0.15, 8))
+    for x, q in ((-9, -12.2), (9, 12.2)):
+        p.add("planks", (140, 126, 106), rod((q, 0, -0.3), (x, 0, 5.6), 0.13, 8))
+    for z in (1.6, 3.1, 4.6, 6.0):
+        p.add("steel", (110, 108, 104), rod((-9, 0, z), (9, 0, z), 0.03, 5))
+    # One ragged curtain, wider under every wire, with loose hay hanging off it
+    n, rings = 64, []
+    for z in np.linspace(0.75, 6.35, 24):
+        fat = 0.28 + 0.22 * ((6.2 - z) / 1.5 % 1)
+        u = np.linspace(-9.2, 9.2, n // 2)
+        out = fat + 0.1 * np.sin(u * 2.1 + z * 3) + r.normal(0, 0.07, n // 2)
+        if z > 6.2:
+            out = out * 0.4
+        front = np.stack([u, -out, np.full(n // 2, z) + r.normal(0, 0.05, n // 2)], 1)
+        back = np.stack([u[::-1], out, np.full(n // 2, z) + r.normal(0, 0.05, n // 2)], 1)
+        rings.append(np.concatenate([front, back]))
+    p.add("cloth", (112, 98, 58), loft(rings, angle=80))
+    for z in (1.9, 2.7, 3.4, 4.2, 4.9, 5.7, 6.5):
+        for x in np.arange(-9.0, 9.1, 1.5):
+            for side in (-1, 1):
+                w = r.uniform(2.0, 2.8)
+                p.add("leaf_grass", (255, 188, 122), frond(w, r.uniform(1.7, 2.3), (x + r.uniform(-0.4, 0.4), side * 0.62, z), np.array((0, side, 0.0)), np.array((r.uniform(-0.15, 0.15), side * 0.22, -1.0)), 0, np.array((x, 0, 3))))
+
+
+@prop("fallen_spruce", "exact")
+def fallen_spruce(p):  # blown over, its root plate stands up; 26 long along X
+    r = rng(41)
+    a, b = np.array((-10.5, 0, 1.7)), np.array((15.5, 0.6, 0.9))
+    p.add("bark", BARK, rod(a, b, 1.05, 14, end=0.45))
+    p.add("planks", CUT, rod(b - (0.02, 0, 0), b + (0.05, 0, 0), 0.4, 12))
+    plate = []
+    for t in (0.0, 0.5, 1.0):
+        n = 22
+        ang = np.linspace(0, 2 * math.pi, n, endpoint=False)
+        size = (3.9 - 1.6 * t) * (1 + 0.1 * np.sin(3 * ang + t) + r.normal(0, 0.05, n))
+        plate.append(np.stack([np.full(n, -12.2 + 1.7 * t) + r.normal(0, 0.1, n), size * np.cos(ang), 2.7 + size * 0.92 * np.sin(ang)], 1))
+    p.add("soil", (124, 104, 84), loft(plate, angle=60))
+    for i in range(17):
+        t = 2 * math.pi * i / 17 + r.normal(0, 0.1)
+        d = np.array((-r.uniform(0.2, 1.0), math.cos(t), math.sin(t)))
+        root = np.array((-11.8, 0, 2.7)) + d * (0, 2.6, 2.4)
+        tip = root + d * r.uniform(1.4, 2.6)
+        tip[2] = max(tip[2], 0.1)
+        p.add("bark", (170, 150, 132), rod(root, tip, 0.22, 7, end=0.05))
+    for i in range(20):  # snapped branches
+        t = r.uniform(0.2, 0.97)
+        at, an = a + (b - a) * t, r.uniform(-0.3, math.pi + 0.3)
+        d = np.array((0.5, math.cos(an), math.sin(an)))
+        p.add("bark", (150, 136, 124), rod(at, at + d * r.uniform(1.2, 3.2), 0.13, 6, end=0.04))
+    for i in range(9):  # what is left of its needles
+        t = 0.45 + 0.06 * i
+        at = a + (b - a) * t
+        for side in (-1, 1):
+            p.add("leaf_spruce", (150, 120, 84), frond(2.4, 4.6 - 0.3 * i, at, np.array((0, 0, 1.0)), np.array((0.8, side * 1.0, 0.25 + 0.1 * (i % 3))), -0.2, at - (0, 0, 4)))

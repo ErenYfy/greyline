@@ -15,6 +15,26 @@ Nothing here runs before Eren says yes to uploading. The key stays in the enviro
 | 9. Get them ready | that computer | `python tools/upload/ids.py finish`, open each file in Studio, wait for the small window to say "Ready" | minutes |
 | 10. Publish | Eren, in Studio | `Hideout.rbxl` as a new private game, `Raid.rbxl` as a second place in it with "raid" in its name | minutes |
 
+## First: one gun, one soldier, the petrol station
+
+Our models have never been through Roblox. So a small set goes first, about 310 models and pictures and 29 sounds instead of thousands, and everything that is wrong with sizes, turns or pictures shows there.
+
+1. After step 1, `lune run tools/upload/first.luau first.json`, and step 2 with `--first first.json` into a folder of its own.
+2. Steps 3 to 7 as above. When both packs come from the same step 1, nothing is sent twice: copy this pack's `journal.jsonl` into the full pack before step 5.
+3. `rojo build look.project.json -o FirstLook.rbxl`, step 9, then press Play in Studio. Nothing has to be published. This is a check of our own: Eren plays the big test only.
+
+You stand on the forecourt with the first rifle in your hands, in front of a soldier in the same gear with a helmet. Another helmet lies on the ground to pick up. There are no enemies. Look at: does the soldier's gear sit right, does the rifle look and reload right, do doors, pumps and walls stop you and your shots, and do ground and walls have our own surfaces.
+
+## What Roblox allows (looked up on 24 December 2026)
+
+| | Limit | We need |
+|---|---|---|
+| Uploads | 120 a minute | about 6,700, so about an hour |
+| Pictures and models | no monthly limit is written down; 20 MB a file | about 5,000 and 1,250 |
+| Sounds | 2,000 in 30 days with an ID check, 100 without (the older guide says 100 and 10) | about 500 |
+
+Colours of one item share their pictures: export.py counts a drawing once, whatever date is in its file.
+
 Good to know:
 
 - Every step can be stopped and run again. Step 5 continues from `journal.jsonl`, and never sends a file twice that Roblox has confirmed. Send three small files first (`--most 3`) and look at them.
@@ -22,4 +42,5 @@ Good to know:
 - Publishing from Studio is on purpose: Roblox warns that its publishing interface leaves out `SurfaceAppearance`, which all our models use.
 - Step 9 is needed because only Studio can work out the shapes that models block people and shots with. Without it every prop blocks in Studio's rough default shape.
 - The two places find each other by name (`shared/Raid/Places`), so no ids are typed in. Saves turn on by themselves in a published game.
+- The game settings must have the avatar type R15, which new games do.
 - Tests: `python tools/upload/test_upload.py` uploads to a pretend Roblox with limits, broken files and stops halfway.

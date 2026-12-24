@@ -47,6 +47,7 @@ local function show()
 	workspace:SetAttribute("Rain", weather.rain)
 	workspace:SetAttribute("Fog", weather.fog)
 	workspace:SetAttribute("Wind", weather.wind)
+	workspace:SetAttribute("Dark", Sky.dark(hour, weather)) -- lamps outside
 end
 
 local function update()
