@@ -5,7 +5,7 @@ Nothing here runs before Eren says yes to uploading. The key stays in the enviro
 | Step | Where | Command | Time |
 |---|---|---|---|
 | 1. Save every model as the game needs it | cloud (needs `bpy numpy scipy pillow`) | `python tools/upload/export.py <claude-items> <out> --ids <game_ids.json>`, then `lune run tools/upload/check.luau <out>/manifest.json <icons>` | 8 min |
-| 2. Pack models, pictures and sounds | cloud, right after step 1 | `python tools/upload/plan.py <out> <pack> --items <claude-items> --sounds <sounds> --icons <icons> --effects <effect pictures>` | 4 min |
+| 2. Pack models, pictures and sounds | cloud, right after step 1 | `python tools/upload/plan.py <out> <pack> --items <claude-items> --sounds <sounds> --icons <icons> --effects <effect pictures> --clean <cleaned pictures>` | 4 min |
 | 3. Rehearse with made-up ids | cloud | `lune run tools/upload/assemble.luau <pack> <somewhere else> --pretend` | seconds |
 | 4. Copy the pack to the computer with the key and look it over | that computer | `python tools/upload/upload.py <pack> --user <id> --dry-run` | 1 min |
 | 5. Upload | that computer | the same without `--dry-run` | two to three hours |
@@ -38,6 +38,12 @@ You stand on the forecourt with the first rifle in your hands, in front of a sol
 | Sounds | 2,000 in 30 days with an ID check, 100 without (the older guide says 100 and 10) | about 710 |
 
 Colours of one item share their pictures: export.py counts a drawing once, whatever date is in its file.
+
+**Moderation.** On 24 December 2026 a scope's texture with a made-up square code was blocked in the middle of the upload, and Roblox put a moderation action on the account. So:
+
+- No picture has a square code (they look like QR codes), a link, contact data or a real brand. `--clean` takes the pictures without codes from `art/clean` in the project's files.
+- `upload.py` sends 100 files, waits until all of them are approved, and stops for good when one is rejected or Roblox says anything about the account. Then a person looks before anyone goes on. Never go on with another account.
+- `--draft` sends models and their pictures as [drafts](https://create.roblox.com/docs/projects/assets/draft-status). Roblox's own page says consequences for small faults are lighter there, though not when many come in a short time. The owner turns "Asset Draft Status" on first (Creator Dashboard, Settings, Advanced).
 
 Good to know:
 
