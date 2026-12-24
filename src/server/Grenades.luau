@@ -107,6 +107,18 @@ local function bang(live: Live)
 	end
 end
 
+-- One that nobody threw goes off right here: the smoke beside a supply crate.
+function Grenades.flare(id: string, position: Vector3)
+	numbers += 1
+	bang({
+		number = numbers,
+		kind = assert(Kinds.get(id), `no grenade {id}`),
+		flight = Flight.new(position, Vector3.zero),
+		bangAt = 0,
+		by = nil,
+	})
+end
+
 -- Everything they carry, counted by kind.
 local function carried(player: Player): { [string]: { Items.Item } }
 	local found: { [string]: { Items.Item } } = {}

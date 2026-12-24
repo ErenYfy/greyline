@@ -49,6 +49,7 @@ local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local roundListeners: { (player: Player) -> () } = {}
+local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
 local examinedListeners: { (player: Player, item: Item) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
@@ -248,12 +249,17 @@ function InventoryServer.open(item: Item, at: () -> Vector3?)
 	roots[item.uid] = { item = item, at = at, viewers = {}, seen = {}, searching = {} }
 end
 
+-- Runs once, when the first player looks into it.
+function InventoryServer.onLook(uid: string, listener: () -> ())
+	firstLooks[uid] = listener
+end
+
 function InventoryServer.close(uid: string)
 	local root = roots[uid]
 	if root == nil then
 		return
 	end
-	roots[uid] = nil
+	roots[uid], firstLooks[uid] = nil, nil
 	for viewer in root.viewers do
 		Net.event("InventoryRoot"):FireClient(viewer, uid, nil)
 	end
@@ -622,6 +628,11 @@ local actions: { [string]: Action } = {
 		end
 		root.viewers[player] = true
 		show(player, root)
+		local first = firstLooks[root.item.uid]
+		if first then
+			firstLooks[root.item.uid] = nil
+			first()
+		end
 		return nil
 	end,
 	leave = function(player, args)

@@ -61,6 +61,11 @@ local function open(root: Items.Item, name: string, at: CFrame)
 	end)
 end
 
+-- A box with things in it, for everyone.
+function Loot.put(root: Items.Item, at: CFrame)
+	open(root, root.id, at)
+end
+
 -- A body is searched at its own middle part. If the body goes away before its
 -- things do, a marker takes over.
 function Loot.body(item: Items.Item, character: Model?, at: () -> Vector3?)

@@ -71,6 +71,13 @@ local places: { [string]: Place } = {
 		rarity = 0.7,
 		sorts = { ammo = 5, magazine = 5, part = 6, gun = 3, armor = 2 },
 	},
+	-- The crate from the plane (Raid/Supply).
+	supply = {
+		empty = 0,
+		rolls = { 5, 8 },
+		rarity = 0.5,
+		sorts = { ammo = 5, magazine = 2, part = 3, gun = 3, armor = 3, bag = 1, medical = 4, other = 3 },
+	},
 	safe = {
 		empty = 0.2,
 		rolls = { 1, 3 },
