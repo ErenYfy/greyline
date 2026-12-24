@@ -2,6 +2,7 @@
 -- What can't be worn together, worked out from the models. That an armored rig
 -- fills the armor slot is an inventory rule and lives there.
 local Shapes = require("./Shapes")
+local ItemTypes = require("../Items/Types")
 local Types = require("./Types")
 
 local Rules = {}
@@ -36,6 +37,27 @@ function Rules.clash(worn: { string }, id: string): string?
 		end
 	end
 	return nil
+end
+
+-- The armor an item gives now. A visor that is up covers nothing; a helmet with
+-- its own visor still covers the rest of the head.
+function Rules.armor(def: ItemTypes.Def, visorDown: boolean): ItemTypes.Armor?
+	local shape = Shapes.get(def.id)
+	local armor = def.armor
+	if armor == nil or visorDown or shape == nil or shape.window == nil then
+		return armor
+	elseif shape.kind ~= "helmet" then
+		return nil
+	end
+	local open = table.clone(armor)
+	local covers: { ItemTypes.Area } = {}
+	for _, area in armor.covers or {} do
+		if area ~= "face" and area ~= "jaw" then
+			table.insert(covers, area)
+		end
+	end
+	open.covers = covers
+	return open
 end
 
 return Rules

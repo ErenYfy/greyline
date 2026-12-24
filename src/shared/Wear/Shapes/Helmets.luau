@@ -107,6 +107,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		face = true,
 		lens = { name = "Head_Lens", alpha = 0.22 },
 		hinge = { pivot = Vector3.new(0, 0.24, -0.02), up = 58, moving = { "Head_Lens", "Head_Visor" } },
+		window = 69,
 	},
 	helmet_sphere = {
 		kind = "helmet",

@@ -26,6 +26,7 @@ export type Data = {
 	stash: Items.Item?,
 	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
+	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
 	hideout: Hideout.State,

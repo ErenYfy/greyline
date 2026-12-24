@@ -12,6 +12,7 @@ local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local UniformLayout = harness.shared("Wear/UniformLayout")
 local Vector3 = harness.Vector3
 
 local folder = process.args[1]
@@ -182,6 +183,7 @@ do
 	end
 	save(name, QuestLayout.solve(view), "#000")
 end
+save("uniform", UniformLayout.solve("uniform_combat_multi", width, height), "#000")
 
 local uids = 0
 local function newUid(): string

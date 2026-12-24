@@ -42,6 +42,7 @@ local PAGES: { { id: string, name: string } } = {
 	{ id = "quests", name = "Quests and skills" },
 	{ id = "market", name = "Market" },
 	{ id = "insurance", name = "Insurance and parcels" },
+	{ id = "uniform", name = "Uniform" },
 }
 local IN_ROW = 4 -- page buttons
 
