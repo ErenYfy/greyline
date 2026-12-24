@@ -25,7 +25,8 @@ local root = process.args[1]
 assert(root, "usage: lune run tools/melee_points.luau <claude-items folder>")
 
 local function vector(p: { number }): string
-	return string.format("Vector3.new(%.4f, %.4f, %.4f)", 0 - p[2] * STUDS, p[3] * STUDS, 0 - p[1] * STUDS)
+	return string
+		.format("Vector3.new(%.4f, %.4f, %.4f)", 0 - p[2] * STUDS, p[3] * STUDS, 0 - p[1] * STUDS)
 		:gsub("%-0%.0000", "0.0000")
 end
 

@@ -13,6 +13,9 @@ export type Action =
 	| "inventory"
 	| "interact"
 	| "heal"
+	| "grenade"
+	| "nextGrenade"
+	| "melee"
 
 local BINDINGS: { [Action]: { EnumItem } } = {
 	fire = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 },
@@ -24,6 +27,9 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	interact = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
 	crouch = { Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB },
 	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
+	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },
+	nextGrenade = { Enum.KeyCode.T, Enum.KeyCode.DPadRight },
+	melee = { Enum.KeyCode.V, Enum.KeyCode.ButtonR3 },
 }
 
 local Input = {}

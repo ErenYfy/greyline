@@ -6,10 +6,12 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Common = ServerScriptService.Common
 
 local Characters = require(Common.Characters)
+local Grenades = require(Common.Grenades)
 local GunServer = require(Common.GunServer)
 local Health = require(Common.Health)
 local InventoryServer = require(Common.InventoryServer)
 local Loot = require(Common.Loot)
+local Melee = require(Common.Melee)
 local Saves = require(Common.Saves)
 local Range = require("@self/Range")
 
@@ -25,6 +27,8 @@ GunServer.onHit(function(hit)
 end)
 GunServer.start()
 Health.start()
+Grenades.start()
+Melee.start()
 Characters.onSpawn(function(player, character)
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") then
