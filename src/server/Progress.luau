@@ -1,8 +1,10 @@
 --!strict
 -- Each player's experience and quests, in the lobby and in raids. Counts what
 -- happened, saves it and tells the player. The rules are in Shared/Progress.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Awards = require(ReplicatedStorage.Shared.Progress.Awards)
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -11,6 +13,8 @@ local Saves = require("./Saves")
 local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 
 local Progress = {}
+
+local earned: { [Player]: { [string]: boolean } } = {} -- awards they have
 
 local function dataOf(player: Player): Quests.Progress?
 	local data = Saves.data(player)
@@ -26,7 +30,23 @@ function Progress.level(player: Player): number
 	return if progress then Quests.level(progress) else 1
 end
 
+-- Says so when something they did earned an award.
+function Progress.awards(player: Player)
+	local progress, had = dataOf(player), earned[player]
+	if progress == nil then
+		return
+	end
+	local now = Awards.reached(progress)
+	for _, award in Awards.list do
+		if had and now[award.id] and not had[award.id] then
+			Progress.say(player, `Award  ·  {award.name}`)
+		end
+	end
+	earned[player] = now
+end
+
 function Progress.send(player: Player)
+	Progress.awards(player)
 	local progress = dataOf(player)
 	if progress then
 		Net.event("ProgressState"):FireClient(player, progress)
@@ -86,6 +106,9 @@ function Progress.start()
 		Quests.tidy(data.progress, os.time())
 		Skills.rust(data.progress.skills, Daily.day(os.time()))
 		Progress.send(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		earned[player] = nil
 	end)
 end
 

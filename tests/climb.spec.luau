@@ -69,6 +69,13 @@ return {
 		assert(find(box(1.4, 0, -5, 2, 3, 10), box(3.4, 0, -5, 1, 12, 10)) == nil, "wall behind")
 		assert(find(box(1.4, 0, -5, 1, 3, 10), box(-1, 6, -5, 1.5, 1, 10)) == nil, "ceiling")
 	end,
+	["not over a rail with a deep drop behind it"] = function()
+		local roof, rail = box(-50, -1, -5, 51.8, 1, 10), box(1.4, 0, -5, 0.4, 3.5, 10)
+		for depth, ok in { [6] = true, [30] = false } do
+			local ground = box(-50, -depth - 1, -50, 100, 1, 100)
+			assert((Climb.find(caster({ roof, rail, ground }), FEET, LOOK) ~= nil) == ok, tostring(depth))
+		end
+	end,
 	["through a window, but not a narrow one"] = function()
 		local sill = box(1.4, 0, -5, 0.6, 3, 10)
 		assert(find(sill, box(1.4, 6.5, -5, 0.6, 6, 10)), "open")

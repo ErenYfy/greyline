@@ -1,6 +1,7 @@
 --!strict
 -- The lobby screen: your squad on the left, the raid and what you take into it
 -- in the middle, who else is here on the right.
+local Injuries = require("../Health/Injuries")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local Items = require("../Items")
 local LobbyBar = require("../Menu/LobbyBar")
@@ -37,6 +38,7 @@ export type Screen = {
 	xp: number?, -- your experience, once it's loaded
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
+	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
 	clear: boolean?, -- the hideout stands behind the page
 }
 
@@ -278,6 +280,45 @@ local function drifterRun(sheet: Sheet.Sheet, state: Standing.State, screen: Scr
 	)
 end
 
+local HEALTH = 196 -- as tall as the block for drifters across the screen
+local SHOWN = 3 -- injuries in words, the worst
+
+local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
+	local hurt = screen.injuries
+	if hurt == nil then
+		return false
+	end
+	local state = Injuries.now(hurt.state, screen.now, hurt.speed)
+	local words = Injuries.words(state)
+	if #words == 0 then
+		return false
+	end
+	local s = at.s
+	local minutes = math.ceil(Injuries.left(hurt.state, screen.now, hurt.speed) / 60)
+	local y = at.bottom - HEALTH * s
+	y = Widgets.heading(sheet, at.x, y, at.w, s, "INJURED", `Heals in {minutes} min`)
+	local line = table.concat(words, "  ·  ", 1, math.min(SHOWN, #words))
+	Sheet.text(sheet, at.x, y + 4 * s, at.w, line, { size = 15 * s, colour = Style.bad })
+	local more = #words - SHOWN
+	local rest = if more > 0
+		then `and {more} more. You go into the raid like this.`
+		else "You go into the raid like this."
+	Sheet.text(sheet, at.x, y + 32 * s, at.w, rest, { size = 15 * s, colour = Style.dim })
+	local price = Injuries.price(state)
+	local can = screen.money ~= nil and screen.money >= price
+	Sheet.button(
+		sheet,
+		at.x,
+		at.bottom - 58 * s,
+		at.w,
+		58 * s,
+		`Treat everything  ·  {Sheet.number(price)} Marks`,
+		if can then { name = "treat", arg = nil } else nil,
+		{ size = 17 * s, bold = true }
+	)
+	return true
+end
+
 local function people(sheet: Sheet.Sheet, view: View, at: Column)
 	local s = at.s
 	local x, y, w = at.x, at.y, at.w
@@ -357,6 +398,9 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	-- A drifter goes alone.
 	if view.drifter and #view.squad == 1 and view.queue == nil then
 		drifterRun(sheet, view.drifter, screen, left)
+	end
+	if health(sheet, screen, right) then
+		right.bottom -= (HEALTH + 28) * s
 	end
 	people(sheet, view, right)
 

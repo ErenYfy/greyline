@@ -107,6 +107,7 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 			xp = data.progress.xp,
 			late = false,
 			notes = {},
+			injuries = { state = data.injuries, speed = 1 },
 		}),
 		"lobby"
 	)

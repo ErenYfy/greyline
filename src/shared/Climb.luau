@@ -21,6 +21,7 @@ local ROOM = 2.9 -- studs free above it, enough to duck through a window
 local BODY = 1 -- half as thick as a body, with some air
 local THICK = 1.6 -- anything thicker is stood on, not gone over
 local FLAT = 0.7 -- steeper than that nobody stands on
+local DROP = 12 -- studs the ground behind it may lie lower; more would hurt
 local LIFT = 0.15 -- studs the feet clear the edge by
 
 local function up(y: number): Vector3
@@ -65,6 +66,9 @@ function Climb.find(cast: Cast, feet: Vector3, look: Vector3): Way?
 	local under = cast(far, up(-1))
 	local to = far - up(0.4 - LIFT)
 	if under == nil then
+		if cast(far, up(-height - 0.4 - DROP)) == nil then
+			return nil
+		end
 		-- Thin, with air behind it: they drop down on the other side.
 		to -= look * 0.4
 	end
