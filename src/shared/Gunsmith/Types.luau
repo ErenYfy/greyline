@@ -12,6 +12,11 @@ export type Slot = {
 	mark: Vector3?, -- where to click, when that's another place
 	roll: number?, -- degrees around the barrel: 90 is the left side, 180 is below
 	must: boolean?, -- without a part here the gun doesn't fire
+	ring: boolean?, -- rings around a scope's tube: `at` is the middle of the tube
+	without: { string }?, -- meshes that whatever goes in here leaves off
+	instead: { string }?, -- meshes of what this is on that make room for the part
+	-- The rail this and the sights next to it stand on: back and front end, Z.
+	rail: { number }?,
 }
 
 export type Part = {
@@ -29,7 +34,11 @@ export type Part = {
 	hide: { string }?, -- meshes of the gun that come off
 	class: string?, -- "rifle": not on pistols. "marksman": only on marksman rifles
 	place: Vector3?, -- where it sits on the gun, when that isn't the slot itself
+	placeOn: { string }?, -- only on these guns, on others the slot is right
+	foot: { number }?, -- how much of a rail it takes up: back and front end, Z
+	apart: number?, -- two folding sights: how far apart the model has them
 	points: { [string]: Vector3 }?,
+	hangs: boolean?, -- its model is under the rail, not on top
 	made: boolean?, -- it has a model of its own
 	caliber: string?, -- magazines, and barrels that change it
 	guns: { string }?, -- magazines

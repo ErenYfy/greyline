@@ -7,7 +7,7 @@ return {
 		MagWell = Vector3.new(0.0000, -0.1999, -0.2856),
 		Mount_handguard = Vector3.new(0.0000, 0.0000, -0.3877),
 		Mount_mount = Vector3.new(0.0000, 0.1271, -0.0857),
-		Mount_muzzle = Vector3.new(0.0000, 0.0000, -1.0924),
+		Mount_muzzle = Vector3.new(0.0000, 0.0000, -1.0571),
 		Mount_stock = Vector3.new(0.0000, 0.0000, 0.3070),
 		Muzzle = Vector3.new(0.0000, 0.0000, -1.1652),
 		PistolGrip = Vector3.new(0.0000, -0.3927, 0.2071),

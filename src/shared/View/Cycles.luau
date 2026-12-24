@@ -39,9 +39,13 @@ function Cycles.get(action: string): Cycle?
 	return cycles[action]
 end
 
+function Cycles.length(rpm: number): number
+	return 60 / rpm * SHARE
+end
+
 -- How far along it is this long after a shot, or nil when it's done.
 function Cycles.at(rpm: number, sinceShot: number): number?
-	local progress = (sinceShot - DELAY) / (60 / rpm * SHARE)
+	local progress = (sinceShot - DELAY) / Cycles.length(rpm)
 	return if progress >= 0 and progress < 1 then progress else nil
 end
 

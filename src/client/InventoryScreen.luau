@@ -89,6 +89,7 @@ local WHY: { [string]: string } = {
 	class = "Too big for this gun",
 	covered = "Another part covers that place",
 	blocked = "Another part is in the way",
+	room = "No room left on that rail",
 	needs = "Needs another part first",
 	bench = "Only at the workbench in the hideout",
 }

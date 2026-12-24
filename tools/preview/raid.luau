@@ -343,4 +343,11 @@ save(
 	"#000"
 )
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
-save("callouts", CalloutLayout.solve(1, height), GAME)
+save(
+	"callouts",
+	CalloutLayout.solve(1, height, {
+		{ who = "Someone, NE", text = "Friendly, don't shoot", at = 0 },
+		{ who = "Mika", text = "Cover me", at = 0 },
+	}),
+	GAME
+)
