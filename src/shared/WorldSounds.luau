@@ -2,6 +2,7 @@
 -- Which sound belongs to what: the ground under a boot, the wall a bullet
 -- hits, the item a hand picks up. The names are files in sounds/world/parts.
 local Items = require("./Items")
+local Quests = require("./Progress/Quests")
 local Senses = require("./Ai/Senses")
 
 local WorldSounds = {}
@@ -101,47 +102,93 @@ function WorldSounds.item(id: string): string
 	return "loot/take"
 end
 
-export type Loop = "day" | "night" | "gusty" | "indoors"
-WorldSounds.LOOPS = { "day", "night", "gusty", "indoors" } :: { Loop }
+export type Loop = "day" | "night" | "gusty" | "storm" | "rain" | "roof" | "indoors"
+WorldSounds.LOOPS = {
+	day = "ambience/day",
+	night = "ambience/night",
+	gusty = "ambience/gusty",
+	storm = "weather/wind_strong",
+	rain = "weather/rain_out",
+	roof = "weather/rain_roof", -- rain as heard from inside
+	indoors = "ambience/indoors",
+} :: { [Loop]: string }
 
--- How loud each outdoor loop should be. It gets dark between 19 and 21 and
--- light between 5 and 7; indoors the wind only comes through the walls.
-function WorldSounds.ambience(clock: number, indoors: boolean): { [Loop]: number }
-	local light = math.clamp((clock - 5) / 2, 0, 1) * math.clamp((21 - clock) / 2, 0, 1)
-	local outside = if indoors then 0.12 else 0.6
+export type Outside = {
+	clock: number, -- hour of the day
+	indoors: boolean,
+	rain: number, -- 0 to 1, like the wind
+	wind: number,
+}
+
+-- How loud each loop should be. It gets dark between 19 and 21 and light
+-- between 5 and 7; indoors the wind only comes through the walls. Birds and
+-- crickets keep quiet in the rain.
+function WorldSounds.ambience(now: Outside): { [Loop]: number }
+	local light = math.clamp((now.clock - 5) / 2, 0, 1) * math.clamp((21 - now.clock) / 2, 0, 1)
+	local outside = if now.indoors then 0.12 else 0.6
+	local calm = outside * (1 - 0.7 * now.rain)
+	local storm = math.clamp((now.wind - 0.5) / 0.5, 0, 1)
 	return {
-		day = outside * light,
-		night = outside * (1 - light),
-		gusty = outside * 0.3,
-		indoors = if indoors then 0.5 else 0,
+		day = calm * light,
+		night = calm * (1 - light),
+		gusty = outside * 0.8 * now.wind * (1 - storm),
+		storm = outside * 0.9 * storm,
+		rain = if now.indoors then 0 else 0.7 * now.rain,
+		roof = if now.indoors then 0.6 * now.rain else 0,
+		indoors = if now.indoors then 0.5 else 0,
 	}
 end
 
-export type Held = { [string]: { id: string, place: string, count: number } } -- by uid
+local NEAR_THUNDER = 3 -- seconds after the flash
 
--- Everything someone carries, and where, to see what a move changed.
-function WorldSounds.held(person: Items.Item): Held
+-- Thunder that comes this many seconds after its flash, and its volume.
+function WorldSounds.thunder(delay: number, indoors: boolean): (string, number)
+	local volume = math.clamp(1.1 - delay * 0.06, 0.25, 1) * (if indoors then 0.55 else 1)
+	return if delay < NEAR_THUNDER then "weather/thunder_near" else "weather/thunder_far", volume
+end
+
+-- A door by its material ("wood", "metal", "glass") as it opens or closes.
+function WorldSounds.door(material: string, open: boolean): string
+	local known = if material == "metal" or material == "glass" then material else "wood"
+	return `doors/{known}_{if open then "open" else "close"}`
+end
+
+-- by uid; `fitted` when it is worn or built onto something, not lying in a grid
+export type Held = { [string]: { id: string, place: string, count: number, holder: string, fitted: boolean } }
+
+-- Everything in these, and where, to see what a move changed.
+function WorldSounds.held(...: Items.Item): Held
 	local held: Held = {}
-	local function look(item: Items.Item, place: string)
-		held[item.uid] = { id = item.id, place = place, count = item.count or 1 }
+	local function look(item: Items.Item, holder: string, place: string, fitted: boolean)
+		held[item.uid] = {
+			id = item.id,
+			place = place,
+			count = item.count or 1,
+			holder = holder,
+			fitted = fitted,
+		}
 		for slot, worn in item.parts or {} do
-			look(worn, `{item.uid} {slot}`)
+			look(worn, item.uid, `{item.uid} {slot}`, true)
 		end
 		for g, grid in item.grids or {} do
 			for _, placed in grid do
-				look(placed.item, `{item.uid} {g} {placed.x} {placed.y}`)
+				look(placed.item, item.uid, `{item.uid} {g} {placed.x} {placed.y}`, false)
 			end
 		end
 	end
-	look(person, "")
+	for _, root in { ... } do
+		look(root, "", "", false)
+	end
 	return held
 end
 
--- The sound of something new, or nil when nothing was picked up.
+-- The sound of something new, or nil when nothing was picked up. A new gun
+-- sounds like a gun, not like the parts on it.
 function WorldSounds.gained(before: Held, after: Held): string?
 	for uid, now in after do
 		local was = before[uid]
-		if was == nil or now.count > was.count then
+		local withHolder = after[now.holder] ~= nil and before[now.holder] == nil
+		if (was == nil and not withHolder) or (was and now.count > was.count) then
 			return WorldSounds.item(now.id)
 		end
 	end
@@ -155,10 +202,21 @@ function WorldSounds.change(before: Held, after: Held): string?
 		return new
 	end
 	local moved: string? = nil
+	local loosened = false
 	for uid, now in after do
-		if before[uid].place ~= now.place then
+		local was = before[uid]
+		if was.place ~= now.place then
 			moved = now.id
+			local def = Items.get(now.id)
+			if def and def.part and now.fitted then
+				return "gunsmith/fit"
+			elseif def and def.part and was.fitted then
+				loosened = true
+			end
 		end
+	end
+	if loosened then
+		return "gunsmith/off"
 	end
 	for uid in before do
 		if after[uid] == nil then
@@ -170,6 +228,61 @@ function WorldSounds.change(before: Held, after: Held): string?
 		return if sound == "loot/take" then "loot/put" else sound
 	end
 	return nil
+end
+
+local function marks(held: Held): number
+	local sum = 0
+	for _, now in held do
+		local def = Items.get(now.id)
+		sum += if def and def.money then now.count else 0
+	end
+	return sum
+end
+
+-- In the lobby: buying and selling sound like money, the rest like `change`.
+function WorldSounds.deal(before: Held, after: Held): string?
+	return if marks(before) ~= marks(after) then "loot/money" else WorldSounds.change(before, after)
+end
+
+-- What a click in a menu does, by the name of its action.
+local CLICKS: { [string]: string } = {
+	back = "menu/back",
+	close = "menu/back",
+	leave = "menu/back",
+	stop = "menu/back",
+	decline = "menu/back",
+	tab = "menu/tab",
+	trader = "menu/tab",
+	filter = "menu/tab",
+	page = "menu/tab",
+	sellPage = "menu/tab",
+	only = "menu/tab",
+	late = "menu/tab",
+	next = "menu/tab",
+	start = "menu/raid",
+	ready = "menu/confirm",
+	accept = "menu/confirm",
+	insure = "menu/confirm",
+}
+
+function WorldSounds.click(action: string): string
+	return CLICKS[action] or "menu/click"
+end
+
+-- What changed in someone's levels and quests, or nil when there's nothing to celebrate.
+function WorldSounds.progress(before: Quests.Progress, after: Quests.Progress): string?
+	if Quests.level(after) > Quests.level(before) then
+		return "menu/level"
+	end
+	local taken = false
+	for id, quest in after.quests do
+		local was = before.quests[id]
+		if quest.done and not (was and was.done) then
+			return "menu/quest"
+		end
+		taken = taken or was == nil
+	end
+	return if taken then "menu/take" else nil
 end
 
 return WorldSounds
