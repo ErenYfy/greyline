@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks and the rail yard are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard and the factory are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
 
 ## How it works
 

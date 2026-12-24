@@ -8,28 +8,10 @@ export type Wanted = { w: number, h: number, d: number, lift: number?, what: str
 
 local Wanted: { [string]: Wanted } = {
 	-- Streets and yards
-	sandbags = { w = 12, h = 3.4, d = 3, what = "sandbag wall" },
 	-- Apartment blocks
 	-- Shops, offices, public rooms
-	bunk_bed = { w = 4, h = 6.4, d = 8, what = "steel bunk bed" },
 	-- Containers with loot
-	weapon_rack = { w = 8, h = 6, d = 1.6, what = "wall rack for rifles" },
 	-- Factory
-	boiler = { w = 14, h = 13, d = 24, what = "horizontal boiler with pipes" },
-	filling_machine = { w = 9, h = 10, d = 9, what = "drum filling station" },
-	fume_hood = { w = 8, h = 8.6, d = 3.4, what = "lab fume hood" },
-	guard_tower = { w = 8, h = 20, d = 8, what = "steel watch tower, platform at 13, open below" },
-	lab_bench = { w = 12, h = 3.6, d = 5, what = "lab bench with glassware" },
-	pipe_manifold = { w = 10, h = 7, d = 8, what = "valves and thick pipes" },
-	pipe_stack = { w = 12, h = 6, d = 36, what = "pipes stacked on beams" },
-	press_machine = { w = 10, h = 13, d = 9, what = "hydraulic press" },
-	pump_set = { w = 12, h = 5, d = 6, what = "two pumps on a base" },
-	smokestack = { w = 28, h = 170, d = 28, what = "brick chimney; landmark" },
-	specimen_fridge = { w = 5, h = 7.6, d = 3, what = "lab fridge with glass door" },
-	steel_stack = { w = 14, h = 4, d = 6, what = "steel bars and sheets on bearers" },
-	storage_tank = { w = 26, h = 30, d = 26, what = "round steel tank with ladder" },
-	switch_cabinet = { w = 8, h = 8, d = 3, what = "electrical cabinets" },
-	vat = { w = 16, h = 26, d = 16, what = "steel reactor on short legs" },
 	-- Rail yard
 	-- Docks
 	boat_stand = { w = 9, h = 9, d = 28, what = "small boat on a cradle, hull open" },

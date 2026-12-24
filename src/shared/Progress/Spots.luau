@@ -16,7 +16,7 @@ local list: { Spot } = {
 	{ id = "docks", name = "in the boat shed at the docks", built = false },
 	{ id = "apartments", name = "on the top floor of the apartment blocks", built = true },
 	{ id = "warehouse", name = "in the warehouse at the rail yard", built = true },
-	{ id = "factory_office", name = "in the Foreman's office", built = false },
+	{ id = "factory_office", name = "in the Foreman's office", built = true },
 	{ id = "radio_hill", name = "in the hut on Radio Hill", built = false },
 	{ id = "canal_bridge", name = "under the canal bridge", built = false },
 }
