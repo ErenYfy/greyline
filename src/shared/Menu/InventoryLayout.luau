@@ -44,6 +44,7 @@ export type Tile = {
 	note: string, -- count, rounds or condition
 	found: boolean,
 	hidden: boolean, -- not examined yet
+	needed: boolean, -- for a quest
 	key: string?, -- 4 to 9 when it's on a quick key
 	slot: boolean, -- worn: it fills a slot instead of cells
 }
@@ -62,6 +63,7 @@ export type Layout = {
 	zones: { Zone },
 	tiles: { Tile },
 	headings: { Heading },
+	closers: { { column: Column, uid: string, x: number, y: number, w: number, h: number } }, -- shuts an opened bag
 }
 
 export type Input = {
@@ -70,8 +72,10 @@ export type Input = {
 	scale: number?, -- a small screen shows it bigger than it would fit
 	person: Item,
 	others: { Item }, -- what is being searched
+	opened: { { root: Item, bag: Item } }?, -- bags and cases that are looked into
 	scroll: { [Column]: number },
 	hidden: ((item: Item) -> boolean)?, -- not examined yet: shows as "?"
+	needed: ((item: Item) -> boolean)?, -- for a quest: gets a mark
 	keyOf: ((id: string) -> string?)?, -- the quick key it's on
 }
 
@@ -102,6 +106,7 @@ local SLOT_NAMES: { [string]: string } = {
 	face = "FACE",
 	armor = "ARMOR",
 	armband = "ARMBAND",
+	tag = "TAG",
 }
 
 -- Slots in the first column, from its top left.
@@ -140,7 +145,9 @@ function InventoryLayout.note(item: Item): string
 	if def == nil then
 		return ""
 	end
-	if def.magazine then
+	if item.tag then
+		return `Lv {item.tag.level}`
+	elseif def.magazine then
 		return `{#(item.rounds or {})}/{def.magazine.size}`
 	elseif def.gun then
 		local mag = item.parts and item.parts.magazine
@@ -206,6 +213,7 @@ function InventoryLayout.solve(input: Input): Layout
 		zones = {},
 		tiles = {},
 		headings = {},
+		closers = {},
 	}
 
 	local function heading(
@@ -245,6 +253,7 @@ function InventoryLayout.solve(input: Input): Layout
 				h = h,
 				turned = turned,
 				hidden = hidden,
+				needed = not hidden and input.needed ~= nil and input.needed(item),
 				key = if input.keyOf and not hidden then input.keyOf(item.id) else nil,
 				name = if hidden then "?" else def.short,
 				slot = inSlot == true,
@@ -371,6 +380,12 @@ function InventoryLayout.solve(input: Input): Layout
 				slot(column, root, root, name, at + (i - 1) * (cell + gap), below, cell, cell)
 			end
 		end
+		-- Everyone who fell has one, and only a body shows it.
+		if not own and worn.tag then
+			local at = x + px(280)
+			heading(column, at, y, px(240), "TAG")
+			slot(column, root, root, "tag", at, below, cell, cell)
+		end
 		y = grids(column, root, root, x, below) + px(SPACE)
 		if own or worn.backpack then
 			y = holder(column, root, "backpack", "BACKPACK", nil, y)
@@ -407,7 +422,17 @@ function InventoryLayout.solve(input: Input): Layout
 	y = start
 	box = layout.columns.other
 	local x, wide = box.x + EDGE, box.w - EDGE * 2
-	if #input.others == 0 then
+	local column: Column = "other"
+	local opened = input.opened or {}
+	for _, open in opened do
+		table.insert(
+			layout.closers,
+			{ column = column, uid = open.bag.uid, x = x, y = y, w = wide, h = px(HEAD) }
+		)
+		y = heading("other", x, y, wide, title(open.bag), "CLOSE")
+		y = grids("other", open.root, open.bag, x, y) + px(SPACE)
+	end
+	if #input.others == 0 and #opened == 0 then
 		heading("other", x, y, wide, "NOTHING NEARBY")
 	end
 	for _, root in input.others do
@@ -465,6 +490,16 @@ function InventoryLayout.tileAt(layout: Layout, x: number, y: number): Tile?
 	for i = #layout.tiles, 1, -1 do
 		if reachable(layout, layout.tiles[i], x, y) then
 			return layout.tiles[i]
+		end
+	end
+	return nil
+end
+
+-- The opened bag whose name is at a point: a click there shuts it.
+function InventoryLayout.closerAt(layout: Layout, x: number, y: number): string?
+	for _, closer in layout.closers do
+		if reachable(layout, closer, x, y) then
+			return closer.uid
 		end
 	end
 	return nil

@@ -574,6 +574,22 @@ local actions: { [string]: Action } = {
 		end)
 		return nil
 	end,
+	-- root, closed box
+	unpack = function(player, args)
+		local root = reach(player, args[1])
+		if root == nil or type(args[2]) ~= "string" then
+			return "gone"
+		end
+		local seen = root.seen[player]
+		if seen and not seen[args[2]] then
+			return "gone"
+		end
+		local problem = Inventory.unpack(root.item, args[2], Saves.newUid)
+		if problem == nil then
+			changed(root)
+		end
+		return problem
+	end,
 	-- root, item: take a good look at it
 	examine = function(player, args)
 		local uid = args[2]

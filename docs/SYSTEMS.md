@@ -52,6 +52,14 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Anti-cheat | `server/Guard`, `server/Aim`, `server/Walls`, `server/Near`, `shared/Suspicion`, `shared/SpeedGuard`, `shared/Sight`, `client/LootNear` | `Guard.note(player, kind, detail, share)` for anything odd; `Near.players(at, radius)` for who may hear about something; `Sight.reaches(from, at)` | `Saves.Data.watch`, `GunServer.onAsk` |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
+## Small things about items and wounds
+
+- `Items/Facts` says in plain lines what an item does; the traders' shelf and "Details" in the right-click menu (`Menu/DetailsLayout`) show the same.
+- `Progress/Needs` knows what the running quests still want. Those tiles have a gold left edge, and the details say which quest.
+- Every fallen player leaves a `soldier_tag` with their name and level in the slot `tag` of the body (`Saves.die`). It can only be taken; a higher level is worth more.
+- A heavy wound stays fresh for three minutes after it was closed (`Body.close`). Running can open it again as a light bleed (`Health.strain`).
+- M twice drops the backpack.
+
 ## From the lobby into a raid and back
 
 1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.
@@ -93,6 +101,10 @@ Cover needs no marks. Neither do doors, windows and stairs: `Sketch.wall` and `S
 ## How hard enemies are
 
 `lune run tools/fights [times] [new|usual|good] [row]` plays fights with the real rules and prints how often the players win: one player and a squad of three, each with starting, middle and top gear (in brackets: how many of them live). Run it after changing `Ai/Kinds`, armor, rounds or health. The aim: starting gear beats a lone Drifter most times and a boss almost never; a squad of three with middle gear beats most bosses about every second time.
+
+## Storage cases and boxes
+
+An item with `keeps` is a storage case: it only takes what has one of those fields, and holds things only while it lies in the stash (`carry = true` is the exception). An item with `pack` is a closed box; the request `unpack` puts what is in it in its place. On the inventory screen any bag or case that isn't worn opens with "Open" in its menu; that is only on the screen, nothing is asked from the server.
 
 ## Trophies
 

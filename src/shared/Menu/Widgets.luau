@@ -287,6 +287,7 @@ export type Tile = {
 	note: string?, -- rounds, count or condition
 	turned: boolean?,
 	found: boolean?, -- found in this raid
+	needed: boolean?, -- for a quest
 	key: string?, -- the quick key it is on
 	chosen: boolean?,
 	fade: number?,
@@ -354,6 +355,10 @@ function Widgets.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: nu
 	if tile.found then
 		local dot = math.max(3, px(7, s))
 		add(sheet, { x = x, y = y + h - dot, w = dot, h = dot, fill = Style.accent })
+	end
+	-- A gold edge on the left: you're looking for this.
+	if tile.needed then
+		add(sheet, { x = x, y = y, w = math.max(2, px(3, s)), h = h, fill = Style.accentHigh })
 	end
 end
 

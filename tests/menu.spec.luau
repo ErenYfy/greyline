@@ -196,9 +196,12 @@ return {
 			end
 			return table.concat(list, ", ")
 		end
-		assert(labels(me, me.parts.primary) == "Take magazine out, Drop")
-		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25)")
-		assert(labels(me, me.grids[1][1].item) == "Split (20), Drop", labels(me, me.grids[1][1].item))
+		assert(labels(me, me.parts.primary) == "Take magazine out, Details, Drop")
+		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25), Details")
+		assert(
+			labels(me, me.grids[1][1].item) == "Split (20), Details, Drop",
+			labels(me, me.grids[1][1].item)
+		)
 	end,
 	["medicine and food can be used, but only your own"] = function()
 		local me, crate, roots = scene()
@@ -207,6 +210,48 @@ return {
 		assert(Moves.choices(roots, me.uid, me.uid, bandage)[1].ask.name == "use")
 		assert(Moves.choices(roots, me.uid, crate.uid, bandage)[1].ask.name == "pick")
 	end,
+	["a closer look says what an item does and stays on the screen"] = function()
+		local Details = harness.shared("Menu/DetailsLayout")
+		local all = table.concat(Details.facts(new("ammo_556_fmj", 30)), "\n")
+		assert(string.find(all, "Damage") and string.find(all, "Worth about"), all)
+		for _, def in harness.shared("Items").list do
+			local facts = Details.facts(new(def.id))
+			for _, line in facts do
+				assert(not string.find(line, "nil") and not string.find(line, "table"), `{def.id}: {line}`)
+				assert(#line < 72, `{def.id}: {line}`)
+			end
+			local sheet = Details.solve({
+				width = 1280,
+				height = 720,
+				scale = 0.7,
+				id = def.id,
+				facts = facts,
+				needs = { "For the quest Cold Hands: 3 more" },
+			})
+			for _, element in sheet do
+				assert(element.y >= 0 and element.y + element.h <= 720, def.id)
+			end
+		end
+	end,
+	["a fallen soldier's tag shows on the body and can only be taken"] = function()
+		local body, me = new("@person"), new("@person")
+		local tag = new("soldier_tag")
+		tag.tag = { name = "Somebody", level = 12 }
+		body.parts = { tag = tag }
+		assert(#Inventory.repair(body) == 0)
+		local layout =
+			Layout.solve({ width = 1920, height = 1080, person = me, others = { body }, scroll = {} })
+		local seen = false
+		for _, tile in layout.tiles do
+			seen = seen or (tile.item == tag and tile.note == "Lv 12")
+		end
+		assert(seen)
+		local spot = Inventory.quickSpot(me, tag)
+		assert(spot and spot.slot == nil, "not worn")
+		assert(Inventory.move(body, tag.uid, me, { holder = me.uid, slot = "tag" }, nil, uid) == "slot")
+		assert(Inventory.move(body, tag.uid, me, spot, nil, uid) == nil)
+		assert(string.find(harness.shared("Menu/DetailsLayout").facts(tag)[1], "Somebody, level 12"))
+	end,
 	["a quick move goes to the other side"] = function()
 		local me, crate, roots = scene()
 		local ammo = me.grids[1][1].item
@@ -214,5 +259,38 @@ return {
 		assert(ask.name == "move" and Inventory.move(me, ammo.uid, crate, ask.args[4], nil, uid) == nil)
 		assert(Moves.quick(roots, me.uid, crate.uid, ammo, crate.uid).name == "pick")
 		assert(Moves.quick(roots, me.uid, me.uid, me.parts.primary, nil) == nil)
+	end,
+	["a case in the stash opens above it, and its name closes it"] = function()
+		local me, stash = new("@person"), new("@stash")
+		local case, rounds = new("case_ammo"), new("ammo_556_fmj", 40)
+		Inventory.add(stash, case)
+		Inventory.add(case, rounds)
+		local roots = { [me.uid] = me, [stash.uid] = stash }
+		local names = {}
+		for _, choice in Moves.choices(roots, me.uid, stash.uid, case) do
+			names[choice.label] = choice.ask
+		end
+		assert(names.Open and names.Open.name == "open" and names.Open.args[2] == case.uid)
+		local layout = Layout.solve({
+			width = 1920,
+			height = 1080,
+			person = me,
+			others = { stash },
+			opened = { { root = stash, bag = case } },
+			scroll = {},
+		})
+		local tile = tileOf(layout, rounds)
+		assert(tile.root == stash.uid and tile.y < tileOf(layout, case).y)
+		local closer = layout.closers[1]
+		assert(Layout.closerAt(layout, middle(closer)) == case.uid)
+		assert(Layout.closerAt(layout, middle(tile)) == nil)
+		-- From there to the rest of the stash and to yourself.
+		local quick = Moves.quick(roots, me.uid, stash.uid, rounds, stash.uid)
+		assert(quick.name == "pick" and quick.problem == nil)
+		local wrong = new("painkillers")
+		Inventory.add(stash, wrong)
+		local x, y = middle(tileOf(layout, case))
+		local ask = Moves.drop(roots, stash.uid, wrong, Layout.tileAt(layout, x, y), nil)
+		assert(ask.problem == "kind", ask.problem)
 	end,
 }

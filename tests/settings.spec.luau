@@ -61,8 +61,8 @@ return {
 	end,
 	["lines on screen name the player's own key"] = function()
 		assert(Keys.show({}, "[F]  Open") == "[F]  Open")
-		local custom = { interact = "M", sprint = "CapsLock" }
-		assert(Keys.show(custom, "[F]  Open [the] 100%") == "[M]  Open [the] 100%")
+		local custom = { interact = "CapsLock", sprint = "CapsLock" }
+		assert(Keys.show(custom, "[F]  Open [the] 100%") == "[I]  Open [the] 100%")
 		assert(Keys.show(custom, "hold [Shift]") == "hold [Caps Lock]")
 	end,
 	["whatever is sent, only sensible settings are kept"] = function()
@@ -119,12 +119,12 @@ return {
 		end
 		local world, player = visit()
 		assert(world.last(player, "Settings")[1].mouse == 1)
-		world.ask(player, "Settings", { mouse = 0.5, keys = { interact = "M" }, cards = true, hints = 3 })
+		world.ask(player, "Settings", { mouse = 0.5, keys = { interact = "CapsLock" }, cards = true, hints = 3 })
 		world.quit(player)
 		world.pass(1)
 		world, player = visit()
 		local got = world.last(player, "Settings")[1]
-		assert(got.mouse == 0.5 and got.keys.interact == "M" and got.cards and got.hints == 3)
+		assert(got.mouse == 0.5 and got.keys.interact == "CapsLock" and got.cards and got.hints == 3)
 	end,
 	["the compass points north along -Z and turns the right way"] = function()
 		assert(

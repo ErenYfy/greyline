@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|details] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -12,10 +12,10 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local harness = require("../../tests/harness")
 local Inventory = harness.shared("Inventory")
-local Items = harness.shared("Items")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Style = harness.shared("Menu/Style")
+local Details = harness.shared("Menu/DetailsLayout")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
 
@@ -49,6 +49,7 @@ end
 local scene = process.args[2] or "raid"
 local icons = process.args[3]
 local me, others = new("@person"), {}
+local opened: { any } = {}
 me.parts = {
 	primary = gun("ar556_sentry", 29),
 	holster = gun("k45p_thorn", 7),
@@ -105,6 +106,31 @@ if scene == "stash" then
 		new("car_battery"),
 	})
 	others = { stash }
+elseif scene == "cases" then
+	local stash, case = new("@stash"), new("case_ammo")
+	fill(stash, {
+		new("case_items"),
+		new("case_weapons"),
+		new("case_medical"),
+		new("case_mags"),
+		case,
+		new("case_money"),
+		new("case_grenades"),
+		new("case_keys"),
+		new("ammobox_9mm"),
+		new("ammobox_556"),
+		new("ammobox_12"),
+	})
+	fill(case, {
+		new("ammobox_545"),
+		new("ammobox_308"),
+		new("ammobox_338"),
+		new("ammo_556_ap", 60),
+		new("ammo_556_ap", 60),
+		new("ammo_9mm_hp", 50),
+		new("ammo_12_slug", 12),
+	})
+	others, opened = { stash }, { { root = stash, bag = case } }
 else
 	local body, crate = new("@person"), new("@crate")
 	body.parts = {
@@ -112,6 +138,8 @@ else
 		rig = new("rig_grimwald_t56"),
 		helmet = new("helmet_varrow_hc"),
 	}
+	body.parts.tag = new("soldier_tag")
+	body.parts.tag.tag = { name = "Somebody", level = 17 }
 	fill(body, { found(new("ammo_556_fmj", 34)) })
 	fill(
 		crate,
@@ -130,14 +158,18 @@ local layout = Layout.solve({
 	scale = scale,
 	person = me,
 	others = others,
+	opened = opened,
 	scroll = {},
+	needed = function(item)
+		return item.id == "car_battery" or item.id == "data_drive"
+	end,
 })
 
 local weight = Inventory.weight(me)
 local sheets = InventorySheet.build(layout, {
 	width = width,
 	height = height,
-	money = if scene == "stash" then 60000 else nil,
+	money = if scene ~= "raid" then 60000 else nil,
 	meters = {
 		{ name = "HEALTH", value = "440", share = 1, colour = Style.health },
 		{ name = "WATER", value = "84", share = 0.84, colour = Style.water },
@@ -167,5 +199,19 @@ for _, element in sheets.fixed do
 end
 for _, element in all do
 	element.x -= pan
+end
+if scene == "details" then
+	local item = me.parts.backpack.grids[1][1].item
+	local sheet = Details.solve({
+		width = screen,
+		height = height,
+		scale = scale,
+		id = item.id,
+		facts = Details.facts(item),
+		needs = { "For the quest Cold Start: 2 more" },
+	})
+	for _, element in sheet do
+		table.insert(all, element)
+	end
 end
 fs.writeFile(process.args[1], draw(all, screen, height, `rgb({table.concat(Style.back, ",")})`, icons))

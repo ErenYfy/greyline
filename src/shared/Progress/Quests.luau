@@ -258,6 +258,16 @@ local function sortOf(id: string): Types.Sort?
 		else nil
 end
 
+-- Whether this item would do for a task. What it was found in isn't looked at.
+function Quests.wants(task: Task, item: Item): boolean
+	if task.kind == "give" then
+		local same = if task.any then sortOf(item.id) == task.any else item.id == task.item
+		return same and whole(item)
+	end
+	return (task.kind == "place" and item.id == task.item)
+		or (task.kind == "photo" and item.id == Quests.CAMERA)
+end
+
 -- What could be handed in for a task, things not found in a raid first. Only
 -- loose things, also in a worn bag, and what is in the special slots: nothing
 -- else is taken off a person or a gun.

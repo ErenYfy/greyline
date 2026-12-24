@@ -88,9 +88,13 @@ function InventoryMoves.drop(
 			if Inventory.contains(item, onto.uid) then
 				return { name = "move", args = {}, problem = "inside" }
 			elseif spot == nil then
-				return { name = "move", args = {}, problem = "space" }
+				local wrong = not Inventory.kept(onto, item)
+				return { name = "move", args = {}, problem = if wrong then "kind" else "space" }
 			end
-			return { name = "move", args = { from, item.uid, over.root, spot, count }, problem = nil }
+			local problem: Inventory.Problem? = if Inventory.leavesHome(roots[over.root], onto, item)
+				then "home"
+				else nil
+			return { name = "move", args = { from, item.uid, over.root, spot, count }, problem = problem }
 		end
 	end
 	if drop == nil then
@@ -152,12 +156,20 @@ function InventoryMoves.choices(
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid })
 	end
+	-- Worn things show what is in them anyway.
+	local lies = Inventory.find(root, item.uid)
+	if not hidden and def.grids and lies and lies.grid then
+		add("Open", "open", { from, item.uid }) -- the screen does this by itself
+	end
 	if hidden then
 		add("Examine", "examine", { from, item.uid })
 		if from == mine then
 			add("Drop", "drop", { item.uid })
 		end
 		return list
+	end
+	if def.pack then
+		add("Unpack", "unpack", { from, item.uid })
 	end
 	if from == mine and (def.medical or def.food) then
 		add("Use", "use", { item.uid })
@@ -220,6 +232,7 @@ function InventoryMoves.choices(
 			end
 		end
 	end
+	add("Details", "details", { from, item.uid }) -- by the screen as well
 	if from == mine then
 		add("Drop", "drop", { item.uid })
 	end

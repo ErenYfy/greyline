@@ -109,7 +109,7 @@ function Treat.apply(body: Body.Body, medical: Types.Medical, plan: Plan)
 	elseif plan.action == "lightBleed" then
 		body.parts[zone].light = false
 	elseif plan.action == "heavyBleed" then
-		body.parts[zone].heavy = false
+		Body.close(body, zone)
 	elseif plan.action == "fracture" then
 		body.parts[zone].broken = false
 	end

@@ -90,7 +90,7 @@ function LootRoll.sort(def: Types.Def): Sort
 		return "magazine"
 	elseif def.part then
 		return "part"
-	elseif def.ammo then
+	elseif def.ammo or def.pack then
 		return "ammo"
 	elseif def.medical then
 		return "medical"
@@ -117,7 +117,8 @@ local function sorted(): { [Sort]: { Types.Def } }
 	local made: { [Sort]: { Types.Def } } = {}
 	for _, def in Items.list do
 		if def.price > 0 and not def.trophy then
-			local sort = LootRoll.sort(def)
+			-- Storage cases lie among tools and valuables, not with the backpacks.
+			local sort: Sort = if def.keeps then "other" else LootRoll.sort(def)
 			made[sort] = made[sort] or {}
 			table.insert(made[sort], def)
 		end

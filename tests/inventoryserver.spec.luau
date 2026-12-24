@@ -384,6 +384,7 @@ return {
 		world.pass(30)
 		local all = world.last(b, "InventoryRoot")[2]
 		assert(not all.searching and all.parts.primary.uid == gun.uid)
+		assert(all.parts.tag.tag.level == 1 and inventory.person(b).parts.tag == nil)
 		world.ask(b, "InventoryAsk", "pick", body.uid, gun.uid)
 		assert(inventory.person(b).parts.secondary == gun)
 	end,

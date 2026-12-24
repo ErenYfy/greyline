@@ -332,6 +332,11 @@ function Saves.die(player: Player): Items.Item?
 		return person
 	end
 	local kept, body = Inventory.death(person, Saves.newUid)
+	local tag = Inventory.new("soldier_tag", Saves.newUid())
+	tag.found, tag.tag = true, { name = player.DisplayName, level = Quests.level(data.progress) }
+	local worn: { [string]: Items.Item } = body.parts or {}
+	worn.tag = tag
+	body.parts = worn
 	data.person = kept
 	raids[player] = nil
 	if data.stash and Kit.needed(kept, data.stash) then
