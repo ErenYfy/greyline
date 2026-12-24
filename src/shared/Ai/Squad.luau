@@ -9,6 +9,7 @@ export type Squad = {
 	members: { Member }, -- the first one leads
 	flanker: any?,
 	nextFlank: number,
+	nextThrow: number,
 	calls: { Call },
 }
 
@@ -17,10 +18,11 @@ local Squad = {}
 Squad.EARSHOT = 95 -- studs a shout carries between friends
 local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
+local THROW_AGAIN = 13
 local SPACING = 9
 
 function Squad.new(): Squad
-	return { members = {}, flanker = nil, nextFlank = 0, calls = {} }
+	return { members = {}, flanker = nil, nextFlank = 0, nextThrow = 0, calls = {} }
 end
 
 local function find(squad: Squad, mind: any): (Member?, number)
@@ -115,6 +117,26 @@ end
 
 function Squad.flanking(squad: Squad): boolean
 	return squad.flanker ~= nil
+end
+
+-- One grenade at a time.
+function Squad.mayThrow(squad: Squad, now: number): boolean
+	return now >= squad.nextThrow
+end
+
+function Squad.threw(squad: Squad, now: number)
+	squad.nextThrow = now + THROW_AGAIN
+end
+
+-- How close the nearest friend is to a place.
+function Squad.nearest(squad: Squad, mind: any, place: Vector3): number
+	local best = math.huge
+	for _, member in squad.members do
+		if member.mind ~= mind then
+			best = math.min(best, (member.position - place).Magnitude)
+		end
+	end
+	return best
 end
 
 -- Cover others are using or running to.

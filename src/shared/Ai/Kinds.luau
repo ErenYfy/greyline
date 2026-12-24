@@ -24,6 +24,8 @@ export type Kind = {
 	leash: number?, -- never further than this from home
 	heals: number, -- times it can patch itself up
 	guns: { string },
+	uniforms: { string },
+	grenades: { number }, -- how many it carries on average, quiet to dangerous
 	price: { number }, -- what its gear is worth, quiet to dangerous
 }
 
@@ -73,6 +75,8 @@ local kinds: { [string]: Kind } = {
 		curious = 320,
 		heals = 1,
 		guns = { "ar556_sentry" },
+		uniforms = { "uniform_drifter_hoodie", "uniform_drifter_tracksuit", "uniform_drifter_work" },
+		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
 	},
 	guard = {
@@ -85,6 +89,8 @@ local kinds: { [string]: Kind } = {
 		leash = 170,
 		heals = 1,
 		guns = { "ar556_sentry" },
+		uniforms = { "uniform_drifter_work" },
+		grenades = { 0.8, 1.2 },
 		price = { 60000, 90000 },
 	},
 	foreman = {
@@ -97,6 +103,8 @@ local kinds: { [string]: Kind } = {
 		leash = 230,
 		heals = 3,
 		guns = { "ar556_sentry" },
+		uniforms = { "uniform_combat_black" },
+		grenades = { 3, 3 },
 		price = { 160000, 160000 },
 	},
 }

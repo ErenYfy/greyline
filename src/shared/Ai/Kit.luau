@@ -2,10 +2,13 @@
 -- What an enemy carries: its gun and magazines, and gear and belongings picked
 -- from every item in the game by price. New items show up on enemies by
 -- themselves, better ones in more dangerous places.
+local Grenades = require("../Grenades")
 local GunLoad = require("../Inventory/GunLoad")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
+local Rules = require("../Wear/Rules")
+local Worn = require("../Wear/Worn")
 
 local Kit = {}
 
@@ -87,8 +90,9 @@ function Kit.make(
 	for _, worn in WORN do
 		if random() < worn.low + (worn.high - worn.low) * boss then
 			local choices: { Items.Def } = {}
+			local on = Worn.list(person)
 			for _, def in Items.list do
-				if table.find(def.slots, worn.slot) then
+				if table.find(def.slots, worn.slot) and Rules.clash(on, def.id) == nil then
 					table.insert(choices, def)
 				end
 			end
@@ -108,10 +112,19 @@ function Kit.make(
 			Inventory.stow(person, spare)
 		end
 	end
-	local small: { Items.Def } = {}
+	local small: { Items.Def }, thrown: { Items.Def } = {}, {}
 	for _, def in Items.list do
-		if #def.slots == 0 and def.magazine == nil and def.size.w * def.size.h <= 2 then
+		if def.grenade then
+			table.insert(thrown, def)
+		elseif #def.slots == 0 and def.magazine == nil and def.size.w * def.size.h <= 2 then
 			table.insert(small, def)
+		end
+	end
+	local many = kind.grenades[1] + (kind.grenades[2] - kind.grenades[1]) * danger
+	for _ = 1, math.floor(many + random()) do
+		local def = byPrice(thrown, math.max(price * 0.3, 10000), random)
+		if def then
+			Inventory.stow(person, Inventory.new(def.id, newUid()))
 		end
 	end
 	for _ = 1, math.floor(random() * (BELONGINGS + 1)) do
@@ -138,6 +151,20 @@ function Kit.refill(gun: Items.Item)
 	if mag and magDef and magDef.magazine and ammoDef then
 		mag.rounds = table.create(magDef.magazine.size, ammoDef.id)
 	end
+end
+
+-- A grenade of this sort ("frag", "flash" or "smoke") in someone's pockets.
+function Kit.grenade(person: Items.Item, sort: string): Items.Item?
+	local found: Items.Item? = nil
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		local grenade = def and def.grenade and Grenades.get(def.grenade)
+		if grenade and grenade.kind == sort then
+			found = item
+		end
+		return found ~= nil
+	end)
+	return found
 end
 
 return Kit

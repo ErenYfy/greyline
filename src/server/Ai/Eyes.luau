@@ -3,6 +3,8 @@
 -- stand here. People and things on the ground never count as walls.
 local Players = game:GetService("Players")
 
+local Grenades = require("../Grenades")
+
 local Eyes = {}
 
 local SEE_THROUGH = 0.2 -- glass and mesh fences above this transparency
@@ -68,6 +70,11 @@ end
 
 function Eyes.clear(from: Vector3, to: Vector3): boolean
 	return Eyes.stop(from, to) == nil
+end
+
+-- Smoke hides people but stops nothing.
+function Eyes.sees(from: Vector3, to: Vector3): boolean
+	return not Grenades.smoked(from, to) and Eyes.clear(from, to)
 end
 
 -- The ground at this spot if a person fits there, else nil.

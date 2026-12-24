@@ -29,9 +29,9 @@ function Ears.deafen(strength: number, seconds: number)
 	end
 	deaf, length, left = strength, seconds, seconds
 	muffler.Enabled = true
-	if ringing == nil and HandSounds.ringing ~= "" then
+	if ringing == nil and #HandSounds.ringing > 0 then
 		local tone = Instance.new("Sound")
-		tone.SoundId = HandSounds.ringing
+		tone.SoundId = HandSounds.ringing[1]
 		tone.Looped = true
 		tone.Volume = 0
 		tone.Parent = SoundService

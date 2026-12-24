@@ -64,7 +64,7 @@ local function start(walls: { Block }, seed: number?): any
 	table.insert(blocks, block("Ground", Vector3.new(-900, -5, -900), Vector3.new(900, 0, 900)))
 
 	local function ignored(thing: any, params: any): boolean
-		for _, skip in params.FilterDescendantsInstances do
+		for _, skip in params and params.FilterDescendantsInstances or {} do
 			if thing == skip or thing:IsDescendantOf(skip) then
 				return true
 			end
@@ -79,7 +79,8 @@ local function start(walls: { Block }, seed: number?): any
 				best, thing, box = at, b.thing, b
 			end
 		end
-		for _, character in characters(world) do
+		-- Grenades and falling things go past people.
+		for _, character in if params and params.CollisionGroup == "Debris" then {} else characters(world) do
 			-- Boxes only matter when the line comes near the body.
 			local middle = character.PrimaryPart.Position
 			local along = math.clamp((middle - from):Dot(move) / math.max(move:Dot(move), 1e-6), 0, 1)
@@ -179,6 +180,11 @@ local function wound(world: any, model: any, by: any, times: number)
 	end
 end
 
+local function put(world: any, player: any, at: any)
+	instances.move(player.Character, CFrame.new(at))
+	world.load("Characters").moved(player, at)
+end
+
 -- One spawn point, one player far enough away, and time for the first wave.
 local function raid(playerAt: any, enemyAt: any, walls: { Block }?, seed: number?): (any, any)
 	local world = start(walls or {}, seed)
@@ -207,6 +213,7 @@ return {
 		for i, model in all do
 			assert(model:GetAttribute("Holding") == "ar556_sentry" and model:GetAttribute("Low"))
 			assert(model:FindFirstChild("HeldGun"), "no gun in its hands")
+			assert(string.find(model:GetAttribute("Worn"), "uniform_drifter"), "no clothes")
 			before[i] = model.PrimaryPart.Position
 		end
 		world.pass(15)
@@ -236,7 +243,7 @@ return {
 		-- Steps out right in front of them.
 		local first = enemies(world)[1]
 		local corpse = player.Character
-		instances.move(corpse, CFrame.new(first.PrimaryPart.Position + Vector3.new(0, 0, 60)))
+		put(world, player, first.PrimaryPart.Position + Vector3.new(0, 0, 60))
 		local killer: any = nil
 		world.load("Health").onDeath(function(character, death)
 			if character == corpse then
@@ -292,6 +299,61 @@ return {
 		world.pass(1.5)
 		local doing = hit:GetAttribute("Doing")
 		assert(doing ~= "patrol" and doing ~= "follow", `it just goes on: {doing}`)
+	end,
+	["they run from grenades and are blinded by flashes"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		put(world, player, Vector3.new(-150, 3, 0)) -- near enough for them to think quickly
+		world.pass(1.2)
+		local model = enemies(world)[1]
+		local grenades = world.load("Grenades")
+		local at = model.PrimaryPart.Position
+		grenades.throw(model, "grenade_frag", at + Vector3.new(4, 0, 0), Vector3.zero)
+		world.pass(2)
+		assert(model:GetAttribute("Doing") == "dodge", model:GetAttribute("Doing"))
+		assert((model.PrimaryPart.Position - at).Magnitude > 12)
+		world.pass(4)
+		assert(model:GetAttribute("Doing") ~= "dodge" and world.load("Health").alive(model))
+		local head = model:FindFirstChild("Head").Position
+		grenades.throw(player.Character, "grenade_flash", head + Vector3.new(6, 0, 0), Vector3.zero)
+		grenades.throw(player.Character, "grenade_flash", head - Vector3.new(6, 0, 0), Vector3.zero)
+		world.pass(2.2)
+		assert(model:GetAttribute("Doing") == "blind", model:GetAttribute("Doing"))
+	end,
+	["they throw the grenades they carry, one at a time"] = function()
+		local drifter = harness.shared("Ai/Kinds").get("drifter")
+		local usual = drifter.grenades
+		drifter.grenades = { 3, 3 }
+		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
+		local thrown, acted = 0, false
+		for seed = 1, 3 do
+			local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall }, seed)
+			world.pass(6)
+			local first = enemies(world)[1]
+			-- Shot at from behind the wall, then nobody to be seen.
+			put(world, player, Vector3.new(140, 3, 0))
+			for _, model in enemies(world) do
+				world
+					.load("Health")
+					.damage(
+						model,
+						"leftArm",
+						{ damage = 5, penetration = 60, armorDamage = 0, by = player.Character }
+					)
+			end
+			for _ = 1, 150 do
+				world.pass(0.2)
+				for _, model in enemies(world) do
+					acted = acted or string.find(model:GetAttribute("Act") or "", "^pull grenade") ~= nil
+				end
+			end
+			assert(first)
+			for _, message in world.sent do
+				thrown += if message.name == "GrenadeFly" then 1 else 0
+			end
+		end
+		drifter.grenades = usual
+		assert(thrown > 0 and thrown < 30 and acted, `{thrown} thrown, {acted}`)
 	end,
 	["they patch themselves up"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
