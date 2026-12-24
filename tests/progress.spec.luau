@@ -1,0 +1,317 @@
+--!strict
+-- Player levels, the quests and their rules, and the quest screen.
+local harness = require("./harness")
+local Daily = harness.shared("Progress/Daily")
+local Extracts = harness.shared("Raid/Extracts")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local Kinds = harness.shared("Ai/Kinds")
+local Levels = harness.shared("Progress/Levels")
+local QuestLayout = harness.shared("Progress/QuestLayout")
+local Quests = harness.shared("Progress/Quests")
+local Sheet = harness.shared("Menu/Sheet")
+local Spots = harness.shared("Progress/Spots")
+
+local NOW = 1_800_000_000
+local DAY = 86400
+
+local uids = 0
+local function newUid(): string
+	uids += 1
+	return `u{uids}`
+end
+
+local function stash(items: { { id: string, count: number?, found: boolean? } }?): any
+	local root = Inventory.new("@stash", "stash")
+	for _, wanted in items or {} do
+		local item = Inventory.new(wanted.id, newUid())
+		item.count = wanted.count or item.count
+		item.found = wanted.found
+		assert(Inventory.add(root, item) == nil, wanted.id)
+	end
+	return root
+end
+
+local function at(level: number): any
+	local progress = Quests.new()
+	progress.xp = Levels.start(level)
+	return progress
+end
+
+local function finished(progress: any, id: string)
+	progress.quests[id] = { counts = {}, done = true }
+end
+
+local function kill(who: string, head: boolean?, with: string?): any
+	return { kind = "kill", who = who, head = head == true, with = with or "shot" }
+end
+
+local function all(): { any }
+	local list = table.clone(Quests.list)
+	for day = 0, 60 do
+		for _, quest in Daily.offered(NOW + day * DAY) do
+			table.insert(list, quest)
+		end
+	end
+	return list
+end
+
+return {
+	["levels take more and more, and stop at the top"] = function()
+		assert(Levels.of(0).level == 1)
+		local before = 0
+		for level = 1, Levels.MAX - 1 do
+			local now = Levels.of(Levels.start(level))
+			assert(now.level == level and now.into == 0 and now.needed > before)
+			assert(Levels.of(Levels.start(level + 1) - 1).level == level)
+			before = now.needed
+		end
+		local top = Levels.of(1e9)
+		assert(top.level == Levels.MAX and top.needed == 0)
+	end,
+	["running to the nearest exit pays less than a real raid"] = function()
+		assert(Levels.out(60, 0) < Levels.out(600, 0))
+		assert(Levels.out(600, 50000) > Levels.out(600, 0))
+		assert(Levels.out(600, 1e9) == Levels.out(600, 1e8), "one rich raid gives no end of experience")
+		assert(Levels.kill("foreman", false) > Levels.kill("player", false))
+		assert(Levels.kill("player", true) > Levels.kill("player", false))
+	end,
+	["every quest can be done and says something"] = function()
+		for _, quest in all() do
+			assert(Quests.get(quest.id), quest.id)
+			assert(#quest.tasks > 0 and #quest.text > 0 and quest.reward.xp > 0, quest.id)
+			for _, line in quest.text do
+				assert(#line <= 70, `{quest.id}: too long for the screen`)
+			end
+			if quest.after then
+				local after = Quests.get(quest.after)
+				assert(after and after.trader == quest.trader and after.level <= quest.level, quest.id)
+			end
+			for _, task in quest.tasks do
+				assert(not string.find(Quests.words(task), "nil") and Quests.needed(task) >= 1)
+				if task.kind == "kill" then
+					assert(task.who == "enemy" or task.who == "player" or Kinds.all[task.who], quest.id)
+				elseif task.kind == "extract" then
+					assert(task.exit == nil or Extracts.get(task.exit), quest.id)
+				else
+					assert(Items.get(task.item), `{quest.id}: no item {task.item}`)
+					assert(task.kind ~= "place" or Spots.get(task.spot), quest.id)
+				end
+			end
+			for _, line in quest.reward.items or {} do
+				assert(Items.get(line.id), `{quest.id}: no item {line.id}`)
+			end
+		end
+	end,
+	["every quest of the list can be reached by finishing the others"] = function()
+		local progress = at(Levels.MAX)
+		local left = 0
+		for _ = 1, #Quests.list do
+			left = 0
+			for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
+				for _, quest in Quests.offered(trader) do
+					if Quests.status(progress, quest) == "open" then
+						finished(progress, quest.id)
+					elseif Quests.status(progress, quest) == "locked" then
+						left += 1
+					end
+				end
+			end
+		end
+		assert(left == 0)
+	end,
+	["a quest waits for its level and for the one before"] = function()
+		local progress = at(1)
+		assert(not Quests.take(progress, "qm_return", NOW), "without the first one")
+		finished(progress, "qm_first")
+		assert(not Quests.take(progress, "qm_clean", NOW), "at level 1")
+		assert(Quests.take(progress, "qm_return", NOW))
+		assert(not Quests.take(progress, "qm_return", NOW), "twice")
+		assert(not Quests.take(progress, "qm_first", NOW), "again")
+		assert(not Quests.take(at(60), "ilse_pharmacy", NOW), "the map has no pharmacy yet")
+	end,
+	["only the right kills count"] = function()
+		local progress = at(20)
+		for _, id in { "qm_first", "qm_clean", "qm_guards" } do
+			finished(progress, id)
+		end
+		progress.quests.qm_clean = nil
+		assert(Quests.take(progress, "qm_clean", NOW))
+		assert(#Quests.count(progress, kill("drifter")) == 0)
+		assert(#Quests.count(progress, kill("player", true)) == 0)
+		assert(Quests.count(progress, kill("guard", true))[1].count == 1)
+		finished(progress, "qm_clean")
+		progress.quests.qm_quiet = nil
+		assert(Quests.take(progress, "qm_quiet", NOW))
+		assert(#Quests.count(progress, kill("drifter", true)) == 0)
+		assert(#Quests.count(progress, kill("drifter", false, "melee")) == 1)
+		assert(#Quests.count(progress, kill("drifter", false, "melee")) == 1)
+		assert(#Quests.count(progress, kill("drifter", false, "melee")) == 0, "more than needed")
+		assert(Quests.status(progress, Quests.get("qm_quiet")) == "ready")
+	end,
+	["ways out count, any or a certain one"] = function()
+		local progress = at(20)
+		finished(progress, "qm_first")
+		finished(progress, "broker_deposit")
+		Quests.take(progress, "qm_return", NOW)
+		Quests.take(progress, "broker_toll", NOW)
+		assert(#Quests.count(progress, { kind = "extract", exit = "rail_tunnel" }) == 1)
+		assert(#Quests.count(progress, { kind = "extract", exit = "south_checkpoint" }) == 2)
+		assert(#Quests.running(progress) == 2)
+	end,
+	["handing in takes only what fits, and a part is fine"] = function()
+		local progress = at(1)
+		Quests.take(progress, "ilse_bandages", NOW)
+		local used = Inventory.new("bandage", "used")
+		used.uses, used.found = 0.5, true
+		local box = stash({
+			{ id = "bandage", found = true },
+			{ id = "bandage", found = true },
+			{ id = "bandage" },
+			{ id = "tourniquet" },
+		})
+		Inventory.add(box, used)
+		assert(Quests.give(progress, "ilse_bandages", box) == 2)
+		assert(Quests.give(progress, "ilse_bandages", box) == 0)
+		assert(Quests.has(box, "bandage") == 1 and Inventory.contains(box, "used"))
+		assert(Quests.finish(progress, "ilse_bandages", box, newUid) == "not done")
+		assert(Quests.give(progress, "nothing", box) == 0)
+	end,
+	["things not found in a raid go first, and stacks are split"] = function()
+		local progress = at(4)
+		finished(progress, "qm_first")
+		finished(progress, "qm_return")
+		Quests.take(progress, "qm_restock", NOW)
+		local box = stash({
+			{ id = "ammo_556_fmj", count = 60, found = true },
+			{ id = "ammo_556_fmj", count = 60 },
+			{ id = "ammo_556_fmj", count = 60 },
+			{ id = "ammo_556_fmj", count = 40, found = true },
+		})
+		assert(Quests.has(box, "ammo_556_fmj") == 220 and Quests.has(box, "ammo_556_fmj", true) == 100)
+		assert(Quests.give(progress, "qm_restock", box) == 180)
+		assert(Quests.has(box, "ammo_556_fmj") == 40 and Quests.has(box, "ammo_556_fmj", true) == 40)
+	end,
+	["nothing is taken off a gun"] = function()
+		local progress = at(2)
+		Quests.take(progress, "tinker_magazines", NOW)
+		local box = stash()
+		local rifle = Inventory.new("ar556_sentry", "rifle")
+		local mag = Inventory.new("mag_ar556_30", "mag")
+		mag.found = true
+		rifle.parts = { magazine = mag }
+		Inventory.add(box, rifle)
+		assert(Quests.give(progress, "tinker_magazines", box) == 0 and rifle.parts.magazine == mag)
+	end,
+	["the reward comes once, all of it or nothing"] = function()
+		local progress = at(1)
+		Quests.take(progress, "qm_first", NOW)
+		for _ = 1, 3 do
+			Quests.count(progress, kill("drifter"))
+		end
+		local full = stash()
+		while Inventory.add(full, Inventory.new("splint_alu", newUid())) == nil do
+		end
+		while Inventory.add(full, Inventory.new("bandage", newUid())) == nil do
+		end
+		local before = progress.xp
+		assert(Quests.finish(progress, "qm_first", full, newUid) == "space")
+		assert(progress.xp == before and Quests.has(full, "marks") == 0)
+		local box = stash()
+		assert(Quests.finish(progress, "qm_first", box, newUid) == nil)
+		local reward = Quests.get("qm_first").reward
+		assert(Quests.has(box, "marks") == reward.marks and Quests.has(box, "ammo_556_fmj") == 60)
+		assert(progress.xp == before + reward.xp and Quests.done(progress, "qm_first"))
+		assert(Quests.finish(progress, "qm_first", box, newUid) == "not done")
+	end,
+	["leaving something needs the thing and the place"] = function()
+		local progress = at(5)
+		finished(progress, "ilse_bandages")
+		finished(progress, "ilse_meals")
+		Quests.take(progress, "ilse_shop", NOW)
+		assert(#Quests.placing(progress, "gas_garage") == 0)
+		local step = Quests.placing(progress, "gas_shop")[1]
+		assert(not Quests.place(progress, step, stash()))
+		local person = stash({ { id = "medkit_field" } })
+		assert(Quests.place(progress, step, person) and Quests.has(person, "medkit_field") == 0)
+		assert(#Quests.placing(progress, "gas_shop") == 0)
+	end,
+	["daily quests change every day and end the day after"] = function()
+		local today, tomorrow = Daily.offered(NOW), Daily.offered(NOW + DAY)
+		assert(#today == 4 and today[1].id ~= tomorrow[1].id)
+		assert(#today[2].id > 0 and today[2].tasks[1].item ~= tomorrow[2].tasks[1].item)
+		local progress = at(Daily.LEVEL)
+		assert(not Quests.take(at(1), today[1].id, NOW))
+		assert(Quests.take(progress, today[1].id, NOW) and Quests.take(progress, today[4].id, NOW))
+		assert(not Quests.take(progress, tomorrow[1].id, NOW), "tomorrow's")
+		assert(not Quests.take(progress, today[2].id, NOW + DAY), "yesterday's")
+		Quests.tidy(progress, NOW + DAY)
+		assert(progress.quests[today[1].id], "gone too early")
+		assert(#QuestLayout.list(progress, "today", NOW + DAY) >= 5)
+		Quests.tidy(progress, NOW + 2 * DAY)
+		assert(progress.quests[today[1].id] == nil)
+		Quests.tidy(progress, NOW + 9 * DAY)
+		assert(next(progress.quests) == nil)
+	end,
+	["the weekly quest changes on Monday"] = function()
+		for day = 0, 13 do
+			local unix = NOW + day * DAY
+			local changed = Daily.offered(unix)[4].id ~= Daily.offered(unix + DAY)[4].id
+			-- 1 January 1970 was a Thursday; Lua counts Sunday as 1.
+			local monday = os.date("!*t", unix + DAY).wday == 2
+			assert(changed == monday)
+		end
+		local day, week = Daily.left(NOW)
+		assert(day > 0 and day <= DAY and week >= day and week <= 7 * DAY)
+	end,
+	["old and broken quests are forgotten"] = function()
+		local progress = at(1)
+		finished(progress, "a_quest_we_removed")
+		finished(progress, "day99999999_9")
+		finished(progress, "qm_first")
+		Quests.tidy(progress, NOW)
+		assert(progress.quests.qm_first and next(progress.quests, "qm_first") == nil)
+	end,
+	["the quest screen fits on every window and its buttons work"] = function()
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
+			local progress = at(20)
+			local names: { [string]: boolean } = {}
+			for _, tab in QuestLayout.tabs do
+				for _, quest in QuestLayout.list(progress, tab.id, NOW) do
+					local view = {
+						width = size[1],
+						height = size[2],
+						unix = NOW,
+						progress = progress,
+						stash = stash({ { id = "bandage", found = true } }),
+						tab = tab.id,
+						chosen = quest.id,
+						news = { "Level 21" },
+					}
+					for _, e in QuestLayout.solve(view) do
+						assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1], e.text)
+						assert(e.y + e.h <= size[2], `{quest.id}: {e.text} is {e.y + e.h}`)
+						if e.action then
+							names[e.action.name] = true
+						end
+					end
+					if Quests.status(progress, quest) == "open" then
+						Quests.take(progress, quest.id, NOW)
+					end
+				end
+			end
+			assert(names.take and names.tab and names.choose and names.back)
+		end
+		local loading = QuestLayout.solve({
+			width = 1366,
+			height = 768,
+			unix = NOW,
+			progress = nil,
+			stash = nil,
+			tab = "ilse",
+			chosen = nil,
+			news = {},
+		})
+		assert(Sheet.at(loading, 0, 0) == nil)
+	end,
+}

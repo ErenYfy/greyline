@@ -1,0 +1,368 @@
+--!strict
+-- The rules of quests: which are offered, what counts, handing things in.
+-- Pure, so the server decides with them and the client shows the same.
+local Daily = require("./Daily")
+local Extracts = require("../Raid/Extracts")
+local Inventory = require("../Inventory")
+local Items = require("../Items")
+local Levels = require("./Levels")
+local Spots = require("./Spots")
+local Types = require("./QuestTypes")
+local list = require("./QuestList")
+
+export type Quest = Types.Quest
+export type Task = Types.Task
+export type Trader = Types.Trader
+
+type Item = Items.Item
+
+-- Saved with the player.
+export type Progress = {
+	xp: number,
+	-- Taken quests by id: how far each task is, and whether it's all over.
+	quests: { [string]: { counts: { number }, done: boolean? } },
+}
+
+export type Status =
+	"locked" -- the level or another quest is missing
+	| "open" -- can be taken
+	| "active"
+	| "ready" -- everything is done, the reward waits
+	| "done"
+
+export type Event =
+	{ kind: "kill", who: string, head: boolean, with: string }
+	| { kind: "extract", exit: string }
+
+local Quests = {}
+
+local byId: { [string]: Quest } = {}
+for _, quest in list do
+	assert(byId[quest.id] == nil, `quest {quest.id} is listed twice`)
+	byId[quest.id] = quest
+end
+
+Quests.list = list
+
+function Quests.new(): Progress
+	return { xp = 0, quests = {} }
+end
+
+function Quests.get(id: string): Quest?
+	return byId[id] or Daily.get(id)
+end
+
+function Quests.done(progress: Progress, id: string): boolean
+	local taken = progress.quests[id]
+	return taken ~= nil and taken.done == true
+end
+
+function Quests.level(progress: Progress): number
+	return Levels.of(progress.xp).level
+end
+
+-- Whether the map has what the quest needs.
+local function possible(quest: Quest): boolean
+	for _, task in quest.tasks do
+		if task.kind == "place" then
+			local spot = Spots.get(task.spot)
+			if spot == nil or not spot.built then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+function Quests.offered(trader: Trader): { Quest }
+	local offered = {}
+	for _, quest in list do
+		if quest.trader == trader and possible(quest) then
+			table.insert(offered, quest)
+		end
+	end
+	return offered
+end
+
+function Quests.needed(task: Task): number
+	return if task.kind == "place" then 1 else task.count
+end
+
+function Quests.status(progress: Progress, quest: Quest): Status
+	local taken = progress.quests[quest.id]
+	if taken == nil then
+		local early = Quests.level(progress) < quest.level
+		local missing = quest.after ~= nil and not Quests.done(progress, quest.after)
+		return if early or missing or not possible(quest) then "locked" else "open"
+	elseif taken.done then
+		return "done"
+	end
+	for i, task in quest.tasks do
+		if (taken.counts[i] or 0) < Quests.needed(task) then
+			return "active"
+		end
+	end
+	return "ready"
+end
+
+-- Every taken quest that isn't over, in a fixed order.
+function Quests.running(progress: Progress): { Quest }
+	local running = {}
+	for id, taken in progress.quests do
+		local quest = Quests.get(id)
+		if quest and not taken.done then
+			table.insert(running, quest)
+		end
+	end
+	table.sort(running, function(a: Quest, b: Quest): boolean
+		return if a.level == b.level then a.id < b.id else a.level < b.level
+	end)
+	return running
+end
+
+-- Takes a quest on. Only today's daily quests can be taken.
+function Quests.take(progress: Progress, id: string, unix: number): boolean
+	local quest = byId[id]
+	if quest == nil then
+		for _, daily in Daily.offered(unix) do
+			quest = if daily.id == id then daily else quest
+		end
+	end
+	if quest == nil or Quests.status(progress, quest) ~= "open" then
+		return false
+	end
+	progress.quests[id] = { counts = table.create(#quest.tasks, 0) }
+	return true
+end
+
+local function counts(task: Task, event: Event): boolean
+	if task.kind == "kill" and event.kind == "kill" then
+		local who = task.who == event.who or (task.who == "enemy" and event.who ~= "player")
+		return who and (event.head or not task.head) and (task.with == nil or task.with == event.with)
+	elseif task.kind == "extract" and event.kind == "extract" then
+		return task.exit == nil or task.exit == event.exit
+	end
+	return false
+end
+
+export type Step = { quest: Quest, task: number, count: number }
+
+-- Something happened in a raid. Returns the tasks it moved on.
+function Quests.count(progress: Progress, event: Event): { Step }
+	local steps: { Step } = {}
+	for _, quest in Quests.running(progress) do
+		local taken = progress.quests[quest.id]
+		for i, task in quest.tasks do
+			local count = taken.counts[i] or 0
+			if count < Quests.needed(task) and counts(task, event) then
+				taken.counts[i] = count + 1
+				table.insert(steps, { quest = quest, task = i, count = count + 1 })
+			end
+		end
+	end
+	return steps
+end
+
+-- Tasks that want something left at this spot.
+function Quests.placing(progress: Progress, spot: string): { Step }
+	local steps: { Step } = {}
+	for _, quest in Quests.running(progress) do
+		for i, task in quest.tasks do
+			local count = progress.quests[quest.id].counts[i] or 0
+			if task.kind == "place" and task.spot == spot and count < 1 then
+				table.insert(steps, { quest = quest, task = i, count = count })
+			end
+		end
+	end
+	return steps
+end
+
+-- Half-used things don't count.
+local function whole(item: Item): boolean
+	return item.uses == nil or item.uses == Inventory.new(item.id, "").uses
+end
+
+-- What could be handed in for a task, things not found in a raid first. Only
+-- loose things, also in a worn bag: nothing is taken off a person or a gun.
+local function fitting(root: Item, id: string, found: boolean): { Item }
+	local fits: { Item } = {}
+	local function search(holder: Item)
+		for _, grid in holder.grids or {} do
+			for _, placed in grid do
+				local item = placed.item
+				if item.id == id and whole(item) and (item.found or not found) then
+					table.insert(fits, item)
+				end
+				search(item)
+			end
+		end
+		local worn: { [string]: Item } = holder.parts or {}
+		for _, item in worn do
+			search(item)
+		end
+	end
+	search(root)
+	table.sort(fits, function(a: Item, b: Item): boolean
+		local one, two = if a.found then 1 else 0, if b.found then 1 else 0
+		return if one == two then a.uid < b.uid else one < two
+	end)
+	return fits
+end
+
+function Quests.has(root: Item, id: string, found: boolean?): number
+	local total = 0
+	for _, item in fitting(root, id, found == true) do
+		total += Inventory.count(item)
+	end
+	return total
+end
+
+local function takeAway(root: Item, id: string, count: number, found: boolean): number
+	local taken = 0
+	for _, item in fitting(root, id, found) do
+		local part = math.min(count - taken, Inventory.count(item))
+		if part == Inventory.count(item) then
+			Inventory.remove(root, item.uid)
+		else
+			item.count = Inventory.count(item) - part
+		end
+		taken += part
+		if taken >= count then
+			break
+		end
+	end
+	return taken
+end
+
+-- Hands in whatever the stash has for this quest, also only a part of it.
+-- Returns how many things went.
+function Quests.give(progress: Progress, id: string, stash: Item): number
+	local quest, taken = Quests.get(id), progress.quests[id]
+	if quest == nil or taken == nil or taken.done then
+		return 0
+	end
+	local total = 0
+	for i, task in quest.tasks do
+		if task.kind == "give" then
+			local count = taken.counts[i] or 0
+			local part = 0
+			if count < task.count then
+				part = takeAway(stash, task.item, task.count - count, task.found == true)
+			end
+			taken.counts[i] = count + part
+			total += part
+		end
+	end
+	return total
+end
+
+-- Leaves the item at the spot. False when the person doesn't have it.
+function Quests.place(progress: Progress, step: Step, person: Item): boolean
+	local task = step.quest.tasks[step.task]
+	local taken = progress.quests[step.quest.id]
+	if task.kind ~= "place" or taken == nil or takeAway(person, task.item, 1, false) == 0 then
+		return false
+	end
+	taken.counts[step.task] = 1
+	return true
+end
+
+local function rewardItems(quest: Quest, newUid: () -> string): { Item }
+	local made: { Item } = {}
+	local wanted = table.clone(quest.reward.items or {})
+	if quest.reward.marks > 0 then
+		table.insert(wanted, { id = "marks", count = quest.reward.marks })
+	end
+	for _, line in wanted do
+		local def = Items.get(line.id)
+		local stack = if def then def.stack else 1
+		local left = line.count
+		while left > 0 do
+			local item = Inventory.new(line.id, newUid())
+			if stack > 1 then
+				item.count = math.min(left, stack)
+			end
+			left -= Inventory.count(item)
+			table.insert(made, item)
+		end
+	end
+	return made
+end
+
+-- Ends a quest and puts the reward in the stash. Everything or nothing.
+function Quests.finish(
+	progress: Progress,
+	id: string,
+	stash: Item,
+	newUid: () -> string
+): ("not done" | "space")?
+	local quest = Quests.get(id)
+	if quest == nil or Quests.status(progress, quest) ~= "ready" then
+		return "not done"
+	end
+	-- Adding is worked out the same way each time, so what fits in a copy fits.
+	local try = Inventory.copy(stash)
+	for _, item in rewardItems(quest, newUid) do
+		if Inventory.add(try, item) then
+			return "space"
+		end
+	end
+	for _, item in rewardItems(quest, newUid) do
+		Inventory.add(stash, item)
+	end
+	progress.quests[id].done = true
+	progress.xp += quest.reward.xp
+	return nil
+end
+
+-- Forgets daily quests that are over, and quests that no longer exist.
+function Quests.tidy(progress: Progress, unix: number)
+	for id in table.clone(progress.quests) do
+		if Quests.get(id) == nil or Daily.expired(id, unix) then
+			progress.quests[id] = nil
+		end
+	end
+end
+
+local WHO = {
+	enemy = { "enemy", "enemies" },
+	player = { "player", "players" },
+	drifter = { "drifter", "drifters" },
+	guard = { "guard of the Foreman", "guards of the Foreman" },
+	foreman = { "Foreman", "Foremen" },
+} :: { [string]: { string } }
+
+-- A task in words, without how far it is.
+function Quests.words(task: Task): string
+	if task.kind == "kill" then
+		local names = WHO[task.who]
+		local text = if task.who == "foreman" and task.count == 1
+			then "Kill the Foreman"
+			else `Kill {task.count} {names[if task.count == 1 then 1 else 2]}`
+		if task.head then
+			text ..= if task.count == 1 then " with a headshot" else " with headshots"
+		end
+		if task.with == "melee" then
+			text ..= " with a melee weapon"
+		elseif task.with == "blast" then
+			text ..= " with grenades"
+		end
+		return text
+	elseif task.kind == "extract" then
+		local exit = task.exit and Extracts.get(task.exit)
+		local way = if exit then `Get out through the {exit.name}` else "Get out alive"
+		return if task.count == 1
+			then way
+			elseif task.count == 2 then `{way} twice`
+			else `{way} {task.count} times`
+	end
+	local def = Items.get(task.item)
+	local name = if def then def.name else task.item
+	if task.kind == "place" then
+		local spot = Spots.get(task.spot)
+		return `{name}: leave it {if spot then spot.name else ""}`
+	end
+	return `Hand in: {name}{if task.found then ", found in a raid" else ""}`
+end
+
+return Quests

@@ -6,6 +6,7 @@ local process = require("@lune/process")
 local harness = require("../../tests/harness")
 local HudLayout = harness.shared("Raid/HudLayout")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
+local QuestLayout = harness.shared("Progress/QuestLayout")
 local Vector3 = harness.Vector3
 
 local folder = process.args[1]
@@ -57,6 +58,10 @@ local function hud(name: string, more: { [string]: any })
 		showing = false,
 		has = false,
 		me = Vector3.new(0, 0, 0),
+		quests = {},
+		news = {},
+		gained = 0,
+		level = 7,
 		exits = {
 			{ id = "rail_tunnel", position = Vector3.new(960, 0, -240), open = true },
 			{ id = "logging_road", position = Vector3.new(-860, 0, -940), open = true },
@@ -74,6 +79,16 @@ end
 
 hud("hud-waiting", { phase = "waiting" })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
+hud("hud-quests", {
+	showing = true,
+	quests = {
+		{ text = "Kill 5 enemies with headshots", count = "2/5" },
+		{ text = "Get out through the Canal Barge", count = "0/1" },
+		{ text = "Medrow field trauma kit: leave it behind the gas station counter", count = "0/1" },
+	},
+	news = { "Clean Work  ·  Kill 5 enemies with headshots  ·  2/5", "Level 7" },
+	spot = { item = "medkit_field", has = true, doneAt = 2 },
+})
 hud("hud-pay", { has = true, exit = { id = "south_checkpoint", status = "pay" } })
 hud("hud-locked", { exit = { id = "freight_gate", status = "key" } })
 hud("hud-pickup", { exit = { id = "radio_mast", status = "coming", changesAt = 42 } })
@@ -87,6 +102,7 @@ hud("hud-out", {
 		found = 184300,
 		backAt = 12,
 	},
+	gained = 2130,
 })
 
 local lobby: any = {
@@ -104,7 +120,7 @@ local lobby: any = {
 		{ id = 7, name = "Old_Wolf_77", asked = false },
 	},
 }
-local screen: any = { width = width, height = height, now = 0, loaded = true }
+local screen: any = { width = width, height = height, now = 0, loaded = true, xp = 9400, questsReady = 1 }
 save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
@@ -112,3 +128,29 @@ save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
 lobby.queue = { leavesAt = 37, players = 6, going = false }
 screen.notice = "Too late to stop"
 save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")
+
+local progress: any = {
+	xp = 9400,
+	quests = {
+		qm_first = { counts = { 3 }, done = true },
+		qm_return = { counts = { 2 }, done = true },
+		qm_clean = { counts = { 5 } },
+		qm_restock = { counts = { 120, 1 } },
+		ilse_bandages = { counts = { 3, 1 }, done = true },
+	},
+}
+local quests: any = { width = width, height = height, unix = 1_798_113_600, progress = progress, news = {} }
+for name, more in
+	{
+		["quests-active"] = { tab = "quartermaster", chosen = "qm_restock" },
+		["quests-ready"] = { tab = "quartermaster", news = { "Make room in your stash for the reward" } },
+		["quests-new"] = { tab = "ilse" },
+		["quests-today"] = { tab = "today" },
+	} :: { [string]: any }
+do
+	local view = table.clone(quests)
+	for key, value in more do
+		view[key] = value
+	end
+	save(name, QuestLayout.solve(view), "#000")
+end

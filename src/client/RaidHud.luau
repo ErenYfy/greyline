@@ -1,6 +1,7 @@
 --!strict
 -- Shows the raid's clock, ways out and result, and names above squad mates.
 -- Raid/HudLayout decides what it looks like.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,8 +13,11 @@ local Interact = require("./Interact")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Net = require(ReplicatedStorage.Shared.Net)
+local ProgressClient = require("./ProgressClient")
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local SheetView = require("./SheetView")
+local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 
 local RaidHud = {}
 
@@ -34,6 +38,7 @@ local state: State = { phase = "waiting", here = 0, expected = 1, endsAt = nil, 
 local exit: any = nil
 local result: any = nil
 local showUntil = 0
+local hidingTill: number? = nil -- while leaving something for a quest
 local tags: { [Player]: BillboardGui } = {}
 
 local function now(): number
@@ -49,6 +54,48 @@ local function carries(): boolean
 	local def = exit and Extracts.get(exit.id)
 	local person = InventoryClient.person()
 	return def ~= nil and person ~= nil and Extracts.has(def, person)
+end
+
+type Spot = { id: string, item: string, has: boolean, doneAt: number? }
+
+-- What a quest wants left where the player stands, things they carry first.
+local function questSpot(): Spot?
+	local root, progress, person = middle(), ProgressClient.get(), InventoryClient.person()
+	if root == nil or progress == nil or person == nil then
+		return nil
+	end
+	local best: Spot? = nil
+	for _, part in CollectionService:GetTagged("QuestSpot") do
+		local id = part:GetAttribute("Id")
+		local close = part:IsA("BasePart") and (part.Position - root.Position).Magnitude <= Spots.REACH
+		for _, step in if close and type(id) == "string" then Quests.placing(progress, id) else {} do
+			local task = step.quest.tasks[step.task]
+			if task.kind == "place" and (best == nil or not best.has) then
+				best = {
+					id = id :: string,
+					item = task.item,
+					has = Quests.has(person, task.item) > 0,
+					doneAt = hidingTill,
+				}
+			end
+		end
+	end
+	return best
+end
+
+local function questRows(): { { text: string, count: string } }
+	local rows = {}
+	local progress = ProgressClient.get()
+	for _, quest in if progress then Quests.running(progress) else {} do
+		local taken = (progress :: Quests.Progress).quests[quest.id]
+		for i, task in quest.tasks do
+			local count, needed = taken.counts[i] or 0, Quests.needed(task)
+			if count < needed then
+				table.insert(rows, { text = Quests.words(task), count = `{count}/{needed}` })
+			end
+		end
+	end
+	return rows
 end
 
 local function tag(mate: Player, head: BasePart): BillboardGui
@@ -116,10 +163,16 @@ function RaidHud.start()
 		if new.phase == "running" and #new.exits > 0 and (state.phase ~= "running" or result) then
 			showFor(START_SHOW)
 		end
+		if new.phase == "running" and (state.phase ~= "running" or result) then
+			ProgressClient.mark()
+		end
 		state, result = new, nil
 	end)
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
 		exit = new
+	end)
+	Net.event("QuestPlace").OnClientEvent:Connect(function(till: number?)
+		hidingTill = till
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result = nil, new
@@ -138,6 +191,13 @@ function RaidHud.start()
 			Net.event("RaidLeave"):FireServer()
 		elseif exit and not Interact.busy() and carries() then
 			Net.event("RaidUse"):FireServer()
+		elseif hidingTill then
+			Net.event("QuestPlace"):FireServer(nil)
+		elseif not Interact.busy() then
+			local spot = questSpot()
+			if spot and spot.has then
+				Net.event("QuestPlace"):FireServer(spot.id)
+			end
 		end
 	end)
 
@@ -153,6 +213,7 @@ function RaidHud.start()
 		before = left
 		local root = middle()
 		local size = gui.AbsoluteSize
+		local progress = ProgressClient.get()
 		view:draw(HudLayout.solve({
 			width = size.X,
 			height = size.Y,
@@ -167,6 +228,11 @@ function RaidHud.start()
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,
+			quests = if os.clock() < showUntil then questRows() else {},
+			news = ProgressClient.news(),
+			spot = if Input.inMenu() then nil else questSpot(),
+			gained = ProgressClient.gained(),
+			level = if progress then Quests.level(progress) else 1,
 		}))
 		waited += dt
 		if waited >= 0.5 then

@@ -7,6 +7,8 @@ local Common = ServerScriptService.Common
 
 local InventoryServer = require(Common.InventoryServer)
 local Lobby = require("@self/Lobby")
+local Progress = require(Common.Progress)
+local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
 
 Players.CharacterAutoLoads = false -- the lobby is a screen, nobody walks here
@@ -15,4 +17,6 @@ InventoryServer.start()
 Saves.onLoaded(function(player)
 	InventoryServer.lobby(player)
 end)
+Progress.start()
+QuestDesk.start()
 Saves.start()

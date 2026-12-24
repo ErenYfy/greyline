@@ -47,6 +47,7 @@ export type Outcome = "extracted" | "died" | "missing"
 export type Result = {
 	outcome: Outcome,
 	exit: string?, -- name of the way out
+	exitId: string?,
 	time: number, -- seconds in the raid
 	players: number, -- kills
 	enemies: number,
@@ -244,7 +245,7 @@ local function found(person: Items.Item): number
 	return math.floor(worth)
 end
 
-local function finish(player: Player, runner: Runner, outcome: Outcome, exit: string?, worth: number)
+local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Extracts.Def?, worth: number)
 	if runner.state ~= "in" then
 		return
 	end
@@ -253,7 +254,8 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: st
 	finished[player.UserId] = true
 	local result: Result = {
 		outcome = outcome,
-		exit = exit,
+		exit = exit and exit.name,
+		exitId = exit and exit.id,
 		time = time - runner.startedAt,
 		players = runner.players,
 		enemies = runner.enemies,
@@ -279,7 +281,7 @@ local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	InventoryServer.extract(player)
 	-- Nothing of them may stay behind, or a body would drop when they leave.
 	Characters.remove(player)
-	finish(player, runner, "extracted", exit.def.name, worth)
+	finish(player, runner, "extracted", exit.def, worth)
 end
 
 function deploy(player: Player, runner: Runner)

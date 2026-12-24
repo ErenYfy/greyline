@@ -35,6 +35,10 @@ export type Name =
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
+	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
+	| "ProgressNews" -- server to owner: one line to show for a moment
+	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -65,6 +69,10 @@ local NAMES: { Name } = {
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
+	"ProgressState",
+	"ProgressNews",
+	"ProgressAsk",
+	"QuestPlace",
 }
 
 local folder: Folder

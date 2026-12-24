@@ -1,6 +1,7 @@
 --!strict
 -- The lobby screen: your squad on the left, who else is here on the right, and
 -- the button that starts the raid.
+local QuestLayout = require("../Progress/QuestLayout")
 local Rules = require("./Rules")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
@@ -24,6 +25,8 @@ export type Screen = {
 	now: number, -- Unix time
 	loaded: boolean, -- your gear is there
 	notice: string?,
+	xp: number?, -- your experience, once it's loaded
+	questsReady: number, -- quests whose reward waits
 }
 
 local LobbyLayout = {}
@@ -271,6 +274,20 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		if screen.loaded then { name = "stash", arg = nil } else nil,
 		{ size = 15 }
 	)
+	local ready = screen.questsReady
+	Sheet.button(
+		sheet,
+		rightX,
+		top + 50,
+		rightW,
+		40,
+		if ready > 0 then `Quests  ·  {ready} done` else "Quests",
+		if screen.xp then { name = "quests", arg = nil } else nil,
+		{ size = 15, colour = if ready > 0 then Style.good else nil }
+	)
+	if screen.xp then
+		QuestLayout.level(sheet, edge + leftW - 240, top + 8, 240, screen.xp)
+	end
 	local y = top + 76
 	Sheet.box(sheet, edge, y, leftW, 64, Style.panel)
 	Sheet.text(sheet, edge + 16, y + 9, leftW - 32, "HALVARD", { size = 20, bold = true })
@@ -284,7 +301,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	)
 	local after = squad(sheet, view, edge, y + 92, leftW)
 	start(sheet, view, screen, edge, after + 20, leftW)
-	people(sheet, view, rightX, y, rightW, height - 40)
+	people(sheet, view, rightX, top + 114, rightW, height - 40)
 	if screen.notice then
 		Sheet.text(
 			sheet,
