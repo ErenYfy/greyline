@@ -26,6 +26,13 @@ local FAR = 400 -- studs; nobody sees arms move beyond this
 local HEARD = 60
 local RING_OFF = 0.3 -- seconds into pulling the pin
 
+-- Where two parts meet, in the space of `part`. Read from the attachments, as
+-- the joints themselves can be exchanged while a body is new (server/Rig).
+local function place(character: Model, part: string, joint: string): Vector3
+	local body = character:WaitForChild(part) :: Instance
+	return (body:WaitForChild(`{joint}RigAttachment`) :: Attachment).Position
+end
+
 type Side = { shoulder: Vector3, target: Attachment, control: IKControl, hand: BasePart, weight: number }
 type Actor = {
 	character: Model,
@@ -49,7 +56,6 @@ local actors: { [Model]: Actor } = {}
 local function side(character: Model, name: string, chest: BasePart): Side
 	local upper = character:WaitForChild(`{name}UpperArm`) :: BasePart
 	local hand = character:WaitForChild(`{name}Hand`) :: BasePart
-	local shoulder = upper:WaitForChild(`{name}Shoulder`) :: Motor6D
 	local target = Instance.new("Attachment")
 	target.Name = `{name}Act`
 	target.Parent = chest
@@ -64,7 +70,8 @@ local function side(character: Model, name: string, chest: BasePart): Side
 	control.Weight = 0
 	control.Enabled = false
 	control.Parent = character:WaitForChild("Humanoid")
-	return { shoulder = shoulder.C0.Position, target = target, control = control, hand = hand, weight = 0 }
+	local shoulder = place(character, "UpperTorso", `{name}Shoulder`)
+	return { shoulder = shoulder, target = target, control = control, hand = hand, weight = 0 }
 end
 
 local function putAway(a: Actor)
@@ -240,21 +247,18 @@ local function add(character: Model)
 	if chest == nil or not chest:IsA("BasePart") or character.Parent == nil then
 		return
 	end
-	local function joint(part: string, name: string): Motor6D
-		return (character:WaitForChild(part) :: Instance):WaitForChild(name) :: Motor6D
+	local function long(part: string, from: string, to: string): number
+		return (place(character, part, to) - place(character, part, from)).Magnitude
 	end
-	local shoulder, elbow, wrist =
-		joint("RightUpperArm", "RightShoulder"),
-		joint("RightLowerArm", "RightElbow"),
-		joint("RightHand", "RightWrist")
+	local arm = long("RightUpperArm", "RightShoulder", "RightElbow")
+		+ long("RightLowerArm", "RightElbow", "RightWrist")
+		+ place(character, "RightHand", "RightWrist").Magnitude
 	local left, right = side(character, "Left", chest), side(character, "Right", chest)
 	local a: Actor = {
 		character = character,
 		chest = chest,
 		middle = (left.shoulder + right.shoulder) / 2,
-		arm = (elbow.C0.Position - shoulder.C1.Position).Magnitude
-			+ (wrist.C0.Position - elbow.C1.Position).Magnitude
-			+ wrist.C1.Position.Magnitude,
+		arm = arm,
 		left = left,
 		right = right,
 		verb = nil,

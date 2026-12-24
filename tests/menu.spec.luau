@@ -2,6 +2,7 @@
 local harness = require("./harness")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
+local InventorySheet = harness.shared("Menu/InventorySheet")
 local Moves = harness.shared("Menu/InventoryMoves")
 
 local made = 0
@@ -94,6 +95,40 @@ return {
 				assert(drop.target.x == placed.x and drop.target.y == placed.y)
 			else
 				assert(drop.target.slot == place.slot)
+			end
+		end
+	end,
+	["everything you have is drawn once, at any screen size"] = function()
+		local me, crate = scene()
+		local kit = new("surgery_kit")
+		assert(Inventory.put(me, kit, { holder = me.uid, slot = "special1" }) == nil)
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1280, 1024 }, { 2560, 1080 } } do
+			local layout = solve(me, { crate }, size[1], size[2])
+			local sheets = InventorySheet.build(layout, {
+				width = size[1],
+				height = size[2],
+				money = if size[1] == 1920 then 500 else nil,
+				meters = {},
+				scroll = {},
+			})
+			for name, column in layout.columns do
+				assert(column.x >= 0 and column.x + column.w <= size[1], `{name} is off the screen`)
+				local pictures = {}
+				for _, e in sheets.columns[name] do
+					if e.picture and (e.fade or 0) == 0 then
+						pictures[e.picture] = (pictures[e.picture] or 0) + 1
+					end
+				end
+				for _, tile in layout.tiles do
+					if tile.column == name and tile.y < column.y + column.h then
+						local id = tile.item.id
+						assert((pictures[id] or 0) > 0, `{id} is missing`)
+						pictures[id] -= 1
+					end
+				end
+				for id, left in pictures do
+					assert(left == 0, `{id} is drawn too often`)
+				end
 			end
 		end
 	end,
