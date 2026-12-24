@@ -7,10 +7,10 @@ local Surroundings = {}
 
 Surroundings.REACH = 60 -- studs to look for a roof or wall
 
--- Which way to look: straight up counts double, then four ways up and out, then
+-- Which way to look: straight up counts most, then four ways up and out, then
 -- four ways level.
 Surroundings.LOOKS = {
-	{ x = 0, y = 1, z = 0, weight = 2 },
+	{ x = 0, y = 1, z = 0, weight = 3 },
 	{ x = 0.6, y = 0.8, z = 0, weight = 1 },
 	{ x = -0.6, y = 0.8, z = 0, weight = 1 },
 	{ x = 0, y = 0.8, z = 0.6, weight = 1 },
