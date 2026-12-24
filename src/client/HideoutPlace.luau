@@ -27,7 +27,7 @@ export type Way = "above" | "room" | "walk"
 local HideoutPlace = {}
 
 local ABOVE = CFrame.lookAt(Vector3.new(16, 112, 98), Vector3.new(16, 0, 1))
-local ABOVE_FIELD, FIELD = 25, 66
+local ABOVE_FIELD, FIELD = 36, 66
 local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
