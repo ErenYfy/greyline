@@ -83,8 +83,9 @@ function Shots.own(gun: Guns.Gun, muzzle: CFrame, port: CFrame, ignore: { Instan
 	gases(blast, muzzle, port, ignore)
 end
 
--- A shot from someone else's gun, as the server told it. `by` holds the gun.
-function Shots.other(gun: Guns.Gun, by: Model, origin: Vector3, direction: Vector3)
+-- A shot from someone else's gun, as the server told it. `by` holds the gun; nil
+-- when their body isn't on this client.
+function Shots.other(gun: Guns.Gun, by: Model?, origin: Vector3, direction: Vector3)
 	if Pool.lost(origin) then
 		return
 	end
@@ -98,8 +99,8 @@ function Shots.other(gun: Guns.Gun, by: Model, origin: Vector3, direction: Vecto
 			Pool.play("jet", CFrame.lookAt(origin, muzzle * way), blast.jets)
 		end
 	end
-	local camera, mount = workspace.CurrentCamera, by:FindFirstChild("HeldGun") :: BasePart?
-	if mount == nil or (camera.CFrame.Position - origin).Magnitude > NEAR then
+	local camera, mount = workspace.CurrentCamera, by and by:FindFirstChild("HeldGun") :: BasePart?
+	if by == nil or mount == nil or (camera.CFrame.Position - origin).Magnitude > NEAR then
 		return
 	end
 	local port = mount.CFrame * CFrame.new(gun.rig.points.Port)

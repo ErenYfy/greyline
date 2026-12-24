@@ -106,6 +106,18 @@ return {
 		world.ask(player, "DoorUse", door)
 		assert(key.uses == 1, "it stays unlocked")
 	end,
+	["an enemy finds a door from every side, wherever it stands on the map"] = function()
+		for turn = 0, 330, 30 do
+			-- Doors at 100, 200 and 300 studs lie differently in the squares.
+			local world, _, doors = raid({ {}, {}, {} })
+			local push = world.load("Doors").push
+			for _, door in doors do
+				local way = CFrame.Angles(0, math.rad(turn), 0).LookVector
+				push(leaf(door).Position - way * 4.8, way)
+				assert(door:GetAttribute("Open"), `not found from {turn} degrees`)
+			end
+		end
+	end,
 	["enemies open doors on their way, and nonsense does nothing"] = function()
 		local world, player, doors = raid({ {} })
 		local door = doors[1]
