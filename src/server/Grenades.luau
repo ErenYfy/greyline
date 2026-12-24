@@ -39,6 +39,15 @@ function Grenades.onBang(listener: (kind: string, position: Vector3, by: Model?)
 	table.insert(listeners, listener)
 end
 
+-- Every grenade that hasn't gone off yet, for eyes of enemies.
+function Grenades.live(): { { kind: string, position: Vector3 } }
+	local list = {}
+	for _, live in flying do
+		table.insert(list, { kind = live.kind.kind, position = live.flight.position })
+	end
+	return list
+end
+
 -- True when smoke hides one place from another.
 function Grenades.smoked(from: Vector3, to: Vector3): boolean
 	local now = os.clock()
