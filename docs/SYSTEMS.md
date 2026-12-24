@@ -2,6 +2,8 @@
 
 Each system owns its files. Only its owner edits them. Systems meet at the types and functions listed here, so they can be built at the same time.
 
+**Right before merging a pull request:** merge the newest `main` into it and run the type check and all specs again. Two pull requests that are both green can still break `main` together.
+
 ## Shared by everyone (base thread owns it, ask before changing)
 
 - `src/shared/Items/Types.luau`: what an item is, and how a saved item looks. New items go in a new file next to it, plus one line in `Items/init.luau`.
