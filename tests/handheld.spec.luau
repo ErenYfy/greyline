@@ -148,14 +148,29 @@ return {
 	end,
 	["the pin comes out with the other hand, and the throw follows on"] = function()
 		for _, kind in Grenades.list do
-			local start, ready = HandPose.pull(0, kind.middle), HandPose.pull(1, kind.middle)
-			assert(start.ring and start.right.Y < -1.5 and start.left)
-			assert(not ready.ring and ready.left == nil)
-			local out = HandPose.pull(0.7, kind.middle)
-			assert(out.leftRing and (out.leftRing.Position - out.left).Magnitude < 0.3)
+			local function pull(progress: number): any
+				return HandPose.pull(progress, kind.middle)
+			end
+			local start, ready = pull(0), pull(1)
+			assert(next(start.loose) == nil and start.right.Y < -1.5 and start.left)
+			assert(
+				ready.loose.Item_Ring == false and ready.loose.Item_Clip == false,
+				"pin or clip still there"
+			)
+			assert(ready.loose.Item_Lever == nil, "nobody holds the lever")
+			assert(ready.left == nil)
+			-- The clip goes first, or it looks as if the pin is still in.
+			local first = pull(0.5)
+			assert(first.loose.Item_Clip and first.loose.Item_Ring == nil)
+			local before, after = pull(HandPose.RING_OFF - 0.001), pull(HandPose.RING_OFF)
+			assert((before.left - after.left).Magnitude < 0.02, "the hand jumps with the ring")
+			local out = pull(0.75)
+			assert(out.loose.Item_Ring and (out.loose.Item_Ring.Position - out.left).Magnitude < 0.2)
 			for _, toss in { false, true } do
 				local first = HandPose.throw(0, kind.middle, toss)
 				assert((first.right - ready.right).Magnitude < 0.01, "jumps into the throw")
+				assert(first.loose.Item_Lever == nil, "the lever flies too early")
+				assert(HandPose.throw(0.4, kind.middle, toss).loose.Item_Lever, "the lever stays on")
 				assert(HandPose.throw(1, kind.middle, toss).right.Y < -1.5, "stays in view")
 			end
 		end

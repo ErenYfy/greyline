@@ -691,6 +691,12 @@ function Health.start()
 			end
 		end
 	end)
+	Characters.onPutBack(function(character)
+		local patient = patients[character]
+		if patient then
+			patient.fall = Fall.new()
+		end
+	end)
 	every(Fall.EVERY, function(dt)
 		for _, patient in table.clone(patients) do
 			stepFall(patient, dt)

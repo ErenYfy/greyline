@@ -16,7 +16,7 @@ export type Pose = {
 
 local ActPose = {}
 
-ActPose.PULL = 0.5
+ActPose.PULL = 1.1 -- the same as Grenades.PULL
 ActPose.THROW = 0.36 -- the same as Grenades.RELEASE / the share at which it leaves
 
 local function along(keys: { Key }, at: number): (Vector3, CFrame)

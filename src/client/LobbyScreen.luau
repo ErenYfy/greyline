@@ -103,6 +103,7 @@ local function go(to: string)
 end
 
 function LobbyScreen.start()
+	InventoryScreen.pages(go)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Lobby"
 	gui.IgnoreGuiInset = true

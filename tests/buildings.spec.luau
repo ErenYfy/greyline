@@ -140,10 +140,14 @@ return {
 				if mark.attributes.Key and (mark.tag == "DoorPoint" or mark.tag == "LockedDoor") then
 					-- A real door's mark is at its hinge.
 					local out, turn = if mark.tag == "DoorPoint" then 2 else 0, math.rad(mark.turn)
-					table.insert(
-						shut,
-						{ mark.at[1] + math.cos(turn) * out, mark.at[2], mark.at[3] - math.sin(turn) * out }
-					)
+					local along, across = math.abs(math.cos(turn)), math.abs(math.sin(turn))
+					table.insert(shut, {
+						mark.at[1] + math.cos(turn) * out,
+						mark.at[2],
+						mark.at[3] - math.sin(turn) * out,
+						1.5 + along * 2,
+						1.5 + across * 2,
+					})
 				end
 			end
 			local players = Walk.grid(bounds, sketch, blocks, floor, PLAYER)
