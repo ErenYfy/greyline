@@ -77,7 +77,7 @@ function GunParts.hinged(gun: Guns.Gun, open: number): CFrame
 		local pin = cylinder + Vector3.new(-0.03, -0.085, 0)
 		return about(pin, CFrame.Angles(0, 0, math.rad(SWING * open)))
 	elseif gun.drill.hinge then
-		return about(gun.drill.hinge, CFrame.Angles(math.rad(COVER * open), 0, 0))
+		return about(gun.drill.hinge, CFrame.Angles(math.rad(-COVER * open), 0, 0))
 	end
 	return CFrame.new()
 end
@@ -110,7 +110,11 @@ function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 		local turned = Ease.smooth(input.sinceShot / TURN) * 60 % 60
 		moved.Cylinder = GunParts.hinged(gun, open) * about(cylinder, CFrame.Angles(0, 0, math.rad(turned)))
 	elseif drill.hinge then
-		moved.Cover = GunParts.hinged(gun, open)
+		local lifted = GunParts.hinged(gun, open)
+		moved.Cover = lifted
+		if drill.sight then
+			moved.SightRear = lifted
+		end
 	end
 	if pivots.Hammer then
 		-- The slide pushes it back; a revolver's falls with the shot.

@@ -14,8 +14,10 @@ export type Drill = {
 	still: boolean?,
 	-- The safety is on the end of the bolt: "slides" back with it, or "turns" as well.
 	shroud: ("slides" | "turns")?,
-	hinge: Vector3?, -- the pin of the barrels or of the feed cover, in the gun's own space
-	latch: Vector3?, -- where a hand lifts the feed cover
+	-- The pin of the barrels, or of a feed cover (at its front), in the gun's own space.
+	hinge: Vector3?,
+	latch: Vector3?, -- where a hand lifts the feed cover, at its back
+	sight: boolean?, -- the rear sight stands on the cover
 }
 
 local AR: Drill = { reload = "catch", back = 90, locks = true }
@@ -69,7 +71,7 @@ local drills: { [string]: Drill } = {
 	vm91_ploughman = { reload = "clip", back = 95, lift = 90 },
 	-- Belts, and an open bolt: the handle only cocks it.
 	lmg556_anvil = { reload = "beltBox", back = 100, still = true },
-	vp54_thresher = { reload = "beltBox", back = 105, still = true },
+	vp54_thresher = { reload = "beltBox", back = 105, still = true, sight = true },
 	-- Shells one at a time.
 	m12_harrow = { reload = "pumpTube", back = 95 },
 	cs12_marl = { reload = "tube", back = 70, locks = true, along = true },

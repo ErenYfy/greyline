@@ -2,10 +2,10 @@
 -- Muzzle flash, tracers, brass and bullet impacts. Looks only; the server
 -- decides what was really hit.
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Own = require("./Own")
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -90,10 +90,7 @@ local FALL = 0.5 -- seconds until an empty case reaches the ground
 local CASE_DROP = 12 -- studs to look for that ground
 
 local function caseLands(from: Vector3)
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances =
-		{ folder, workspace.CurrentCamera, Players.LocalPlayer.Character :: any }
-	local ground = workspace:Raycast(from, Vector3.new(0, -CASE_DROP, 0), params)
+	local ground = workspace:Raycast(from, Vector3.new(0, -CASE_DROP, 0), Own.ray(folder))
 	if ground then
 		Sfx.at(Sounds.takes(WorldSounds.case(ground.Material.Name)), ground.Position, 0.12, 25)
 	end

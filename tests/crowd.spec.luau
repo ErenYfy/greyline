@@ -288,7 +288,7 @@ return {
 			end
 		end
 		local fees, asked = 0, nil :: number?
-		local fee, take = Market.fee, Money.take
+		local fee, take, make = Market.fee, Money.take, Money.make
 		function Market.fee(...: any): number
 			asked = fee(...)
 			return asked :: number
@@ -298,6 +298,11 @@ return {
 			fees += if taken and price == asked then price else 0
 			asked = nil
 			return taken
+		end
+		-- Every price here is 100 or more, so less is a fee that comes back.
+		function Money.make(amount: number, newUid: () -> string): { any }
+			fees -= if amount < 100 then amount else 0
+			return make(amount, newUid)
 		end
 		local function totals(): (number, number)
 			local money, things = 0, 0
@@ -382,7 +387,7 @@ return {
 			worlds[1].pass(5)
 			assert(#save(id).offers == 0)
 		end
-		Market.fee, Money.take = fee, take
+		Market.fee, Money.take, Money.make = fee, take, make
 		local after, left = totals()
 		assert(left == things, `{things} bandages became {left}`)
 		assert(after + fees == money, `{money} Marks became {after} and {fees} of fees`)
