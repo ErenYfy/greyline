@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. Areas are built one at a time; the gas station is the first.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. Areas are built one at a time; the gas station is the first. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
 
 ## How it works
 
@@ -19,6 +19,22 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `EnemyPatrol` | `Zone` | doorways, rooms, yards |
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
 | `QuestSpot` | `Id` | where something can be left |
+| `LockedDoor` | `Key` | the doorway a key opens |
+
+## Areas that are laid out but not built
+
+- `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.between` holds what lies between the areas (`Roads`, `Woods`).
+- `Shell.luau` writes a building with several floors: outer and inner walls with doors and windows, stairs, and holes in the floor. `Shell.yard` does the open ground.
+- `Wanted.luau` lists models that a layout uses but nobody has made yet, with their size in studs. When you make one, add it to the props and take it off this list.
+- `tests/layout.spec.luau` walks every planned area on foot, floor by floor: loot, quests and patrols are reachable, locked rooms stay shut without the key, yards have cover, nothing stands in a wall.
+- To draw the floor plans and print the models each area needs:
+
+```
+lune run tools/map/layout mapout
+python3 tools/map/floorplan.py mapout
+```
+
+To build one: make its missing models, dress it, then move it from `Map.planned` to `Map.areas`.
 
 ## Adding an area
 

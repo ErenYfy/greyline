@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Characters = require("./Characters")
 local GunServer = require("./GunServer")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 
@@ -47,6 +48,16 @@ end
 
 -- Whoever sprints carries the gun low, for everyone to see.
 function Hands.start()
+	-- Getting out with full hands doesn't end what they were doing; a new life does.
+	Characters.onSpawn(function(player)
+		local now = busy[player]
+		if now then
+			Hands.free(player, now.owner)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		busy[player] = nil
+	end)
 	local waited = 0
 	RunService.Heartbeat:Connect(function(dt)
 		waited += dt

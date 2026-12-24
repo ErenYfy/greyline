@@ -301,8 +301,15 @@ function deploy(player: Player, runner: Runner)
 	placed[place] = (placed[place] or 0) + 1
 	local at = onGround(Spawns.spot(places[place], (placed[place] - 1) % 16 + 1))
 	local character = Characters.spawn(player, at)
+	if runners[player] ~= runner then
+		return
+	elseif runner.state ~= "in" then
+		Characters.remove(player) -- the time ran out before they were there
+		return
+	end
 	local person = character and Saves.enter(player)
-	if character == nil or person == nil or runners[player] ~= runner then
+	if character == nil or person == nil then
+		runner.state = "waiting" -- the clock tries again
 		return
 	end
 	InventoryServer.wear(player, person)
