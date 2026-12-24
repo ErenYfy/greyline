@@ -10,6 +10,7 @@ local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
 local Compass = require(ReplicatedStorage.Shared.Raid.Compass)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Callouts)
 local SheetView = require("./SheetView")
 
@@ -57,11 +58,7 @@ local function who(userId: number, position: Vector3): string
 end
 
 function Callouts.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Callouts"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Own.screen("Callouts")
 	local view = SheetView.new(gui)
 	Input.onPressed("callout", function()
 		page = if Rules.PAGES[page + 1] then page + 1 else 0

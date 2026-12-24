@@ -10,6 +10,7 @@ local Calls = require(ReplicatedStorage.Shared.Raid.Calls)
 local Input = require("./Input")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local SquadCalls = {}
@@ -28,10 +29,8 @@ local function pointed(): Vector3?
 	if camera == nil then
 		return nil
 	end
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { player.Character :: any, camera }
 	local look = camera.CFrame.LookVector * (Calls.REACH - 20)
-	local result = workspace:Raycast(camera.CFrame.Position, look, params)
+	local result = workspace:Raycast(camera.CFrame.Position, look, Own.ray())
 	return result and result.Position
 end
 
@@ -111,11 +110,7 @@ local function draw(gui: ScreenGui)
 end
 
 function SquadCalls.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SquadCalls"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("SquadCalls")
 	Input.onPressed("point", point)
 	Input.onPressed("callHelp", function()
 		send("help")

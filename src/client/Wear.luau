@@ -24,6 +24,9 @@ type Meshes = { [string]: MeshPart }
 -- What each character has on now: every piece by item and name, to swing it.
 type Dressed = { worn: string, welds: { [string]: Weld }, turns: { [string]: CFrame } }
 local dressed: { [Model]: Dressed } = {}
+-- By character: dress it again soon. Someone who walks out of sight and back
+-- comes up as new each time, with everything connected before still in place.
+local watched: { [Model]: () -> () } = {}
 local models: { [string]: Meshes } = {}
 
 local function textured(mesh: MeshPart): boolean
@@ -151,6 +154,11 @@ local function watch(character: Instance)
 	if not character:IsA("Model") then
 		return
 	end
+	local again = watched[character]
+	if again then
+		again()
+		return
+	end
 	-- Several things often change at once, and body parts arrive one by one.
 	local waiting = false
 	local function soon()
@@ -165,6 +173,7 @@ local function watch(character: Instance)
 			end
 		end)
 	end
+	watched[character] = soon
 	character:GetAttributeChangedSignal("Worn"):Connect(soon)
 	for _, name in SWINGS do
 		character:GetAttributeChangedSignal(name):Connect(function()
@@ -177,7 +186,7 @@ local function watch(character: Instance)
 		end)
 	end
 	character.Destroying:Once(function()
-		dressed[character] = nil
+		dressed[character], watched[character] = nil, nil
 	end)
 	character.ChildAdded:Connect(function(child)
 		if child:IsA("BasePart") then

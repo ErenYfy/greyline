@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Raid.Compass)
 local SheetView = require("./SheetView")
 
@@ -19,11 +20,7 @@ local function middleOf(player: Player?): Vector3?
 end
 
 function Compass.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Compass"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = Own.screen("Compass")
 	local view = SheetView.new(gui)
 	local running = false
 	local squad: { number } = {}

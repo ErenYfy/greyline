@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Wear.Vision)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
@@ -57,11 +58,7 @@ local function place(what: Frame, x: number, y: number, w: number, h: number)
 end
 
 local function build(): ScreenGui
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Vision"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = -10 -- under everything there is to read
+	local gui = Own.screen("Vision", -10) -- under everything there is to read
 	colours = Instance.new("ColorCorrectionEffect")
 	colours.Name = "Vision"
 	colours.Enabled = false
@@ -83,7 +80,6 @@ local function build(): ScreenGui
 	end
 	blink = frame(gui, "Blink")
 	blink.Size = UDim2.fromScale(1, 1)
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	return gui
 end
 
