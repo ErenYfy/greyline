@@ -95,6 +95,17 @@ hud("hud-out", {
 	gained = 2130,
 })
 
+local uids = 0
+local function newUid(): string
+	uids += 1
+	return `u{uids}`
+end
+local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
+Kit.give(person, stash, newUid)
+for slot, id in { holster = "k45p_thorn", helmet = "helmet_varrow_hc" } do
+	person.parts[slot] = Inventory.new(id, newUid())
+end
+
 local lobby: any = {
 	me = 1,
 	leader = 1,
@@ -113,9 +124,12 @@ local lobby: any = {
 local screen: any = {
 	width = width,
 	height = height,
-	now = 0,
+	now = 7200,
 	loaded = true,
 	xp = 9400,
+	person = person,
+	money = 61500,
+	late = false,
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
 save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
@@ -123,7 +137,7 @@ lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
 lobby.drifter = { standing = 1.4, readyAt = 0 }
 save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
-lobby.queue = { leavesAt = 37, players = 6, going = false, late = false }
+lobby.queue = { leavesAt = 7237, players = 6, going = false, late = false }
 screen.notice = "Too late to stop"
 save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")
 
@@ -141,7 +155,20 @@ local progress: any = {
 		ilse_bandages = { counts = { 3, 1 }, done = true },
 	},
 }
-local quests: any = { width = width, height = height, unix = 1_798_113_600, progress = progress, news = {} }
+local savings = Inventory.new("@stash", newUid())
+for id, count in { marks = 61500, ammo_556_fmj = 60 } do
+	local item = Inventory.new(id, newUid())
+	item.count = count
+	Inventory.add(savings, item)
+end
+local quests: any = {
+	width = width,
+	height = height,
+	unix = 1_798_113_600,
+	progress = progress,
+	stash = savings,
+	news = {},
+}
 for name, more in
 	{
 		["quests-active"] = { tab = "quartermaster", chosen = "qm_restock" },
@@ -157,15 +184,12 @@ do
 	end
 	save(name, QuestLayout.solve(view), "#000")
 end
-save("uniform", UniformLayout.solve("uniform_combat_multi", width, height), "#000")
+save("uniform", UniformLayout.solve("uniform_combat_multi", width, height, 61500), "#000")
 
-local uids = 0
-local function newUid(): string
-	uids += 1
-	return `u{uids}`
-end
-local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
-Kit.give(person, stash, newUid)
+Inventory.walk(person, function(item: any)
+	item.issued = nil -- as if it was all bought
+	return false
+end)
 person.parts.primary.insured = 1
 local money = Inventory.new("marks", newUid())
 money.count = 61500
@@ -175,6 +199,7 @@ pay.count = 38000
 save(
 	"insurance",
 	InsuranceLayout.solve({
+		notes = screen.notes,
 		width = width,
 		height = height,
 		unix = 0,
@@ -216,6 +241,7 @@ for _, tab in { "ammo", "sell" } do
 	save(
 		`market-{tab}`,
 		MarketLayout.solve({
+			notes = screen.notes,
 			width = width,
 			height = height,
 			unix = 0,
@@ -255,6 +281,7 @@ for _, room in { "workbench", "generator", "water", "stash", "server" } do
 	save(
 		`hideout-{room}`,
 		HideoutLayout.solve({
+			notes = screen.notes,
 			width = width,
 			height = height,
 			now = 0,
@@ -272,7 +299,18 @@ local settings =
 	Settings.clean({ mouse = 0.7, world = 0.8, hints = 4, keys = { interact = "X", check = "F" } })
 save(
 	"settings",
-	SettingsLayout.solve({ width = width, height = height, settings = settings, waiting = "melee" }),
+	SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = settings,
+		waiting = "melee",
+		marks = 61500,
+	}),
+	"#000"
+)
+save(
+	"settings-raid",
+	SettingsLayout.solve({ width = width, height = height, settings = settings, raid = true }),
 	"#000"
 )
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)

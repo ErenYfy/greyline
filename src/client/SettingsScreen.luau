@@ -7,7 +7,9 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Input = require("./Input")
+local InventoryClient = require("./InventoryClient")
 local Keys = require(ReplicatedStorage.Shared.Keys)
+local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Settings = require("./Settings")
 local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
@@ -46,14 +48,22 @@ local function ask(id: string)
 	end)
 end
 
-function SettingsScreen.solve(width: number, height: number): Sheet.Sheet
+local function solve(width: number, height: number, raid: boolean, notes: { [string]: string }?): Sheet.Sheet
+	local stash = InventoryClient.stash()
 	return SettingsLayout.solve({
 		width = width,
 		height = height,
 		settings = Settings.get(),
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
+		raid = raid,
+		marks = if stash then Money.has(stash) else nil,
+		notes = notes,
 	})
+end
+
+function SettingsScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
+	return solve(width, height, false, notes)
 end
 
 function SettingsScreen.click(action: Sheet.Action)
@@ -130,7 +140,7 @@ function SettingsScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function()
 		if gui.Enabled then
-			sheet = SettingsScreen.solve(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
+			sheet = solve(gui.AbsoluteSize.X, gui.AbsoluteSize.Y, true)
 			local at = UserInputService:GetMouseLocation()
 			local _, hover = Sheet.at(sheet, at.X, at.Y)
 			view:draw(sheet, hover)

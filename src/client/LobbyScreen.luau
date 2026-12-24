@@ -15,6 +15,7 @@ local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local MarketScreen = require("./MarketScreen")
+local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
@@ -35,7 +36,7 @@ local noticeUntil = 0
 local late = false -- which of the two times of day the leader picked
 
 type Page = {
-	solve: (width: number, height: number) -> Sheet.Sheet?, -- nil closes it
+	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
 	click: (action: Sheet.Action) -> boolean?, -- false closes it
 	open: (() -> string?)?, -- why it can't open now
 	close: (() -> ())?,
@@ -85,12 +86,15 @@ end
 
 local function go(to: string)
 	local next = PAGES[to]
-	local why = if next and next.open then next.open() else nil
+	local why = if InventoryClient.person() == nil
+		then "Loading your gear"
+		elseif next and next.open then next.open()
+		else nil
+	leave() -- the lobby is where the reason is shown
 	if why then
 		notice, noticeUntil = why, os.clock() + NOTICE
 		return
 	end
-	leave()
 	if next then
 		page = to
 	elseif to == "stash" then
@@ -136,8 +140,8 @@ function LobbyScreen.start()
 			elseif action.name == "back" or PAGES[page].click(action) == false then
 				leave()
 			end
-		elseif PAGES[action.name] or action.name == "stash" then
-			go(action.name)
+		elseif action.name == "go" then
+			go(action.arg)
 		elseif action.name == "late" then
 			late = action.arg
 		else
@@ -156,11 +160,11 @@ function LobbyScreen.start()
 		if page == nil and not leaving and view and IntroScreen.wanted() then
 			page = "intro"
 		end
-		local shown = if page then PAGES[page].solve(size.X, size.Y) else nil
+		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()
 		end
-		local progress = ProgressClient.get()
+		local progress, stash = ProgressClient.get(), InventoryClient.stash()
 		sheet = if shown
 			then shown
 			else LobbyLayout.solve(view, {
@@ -168,7 +172,9 @@ function LobbyScreen.start()
 				height = size.Y,
 				now = workspace:GetServerTimeNow(),
 				loaded = InventoryClient.person() ~= nil,
+				person = InventoryClient.person(),
 				notice = if os.clock() < noticeUntil then notice else nil,
+				money = stash and Money.has(stash),
 				xp = progress and progress.xp,
 				notes = notes(),
 				late = late,

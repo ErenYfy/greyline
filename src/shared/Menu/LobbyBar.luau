@@ -15,9 +15,20 @@ local TABS: { { page: string, text: string } } = {
 	{ page = "hideout", text = "HIDEOUT" },
 	{ page = "market", text = "MARKET" },
 	{ page = "quests", text = "QUESTS" },
+	{ page = "insurance", text = "INSURANCE" },
+	{ page = "uniform", text = "UNIFORM" },
+	{ page = "settings", text = "SETTINGS" },
 }
 
-function LobbyBar.draw(sheet: Sheet.Sheet, width: number, s: number, page: string, money: number?)
+-- `notes`, by page, are small words for what waits there, such as "2 ready".
+function LobbyBar.draw(
+	sheet: Sheet.Sheet,
+	width: number,
+	s: number,
+	page: string,
+	money: number?,
+	notes: { [string]: string }?
+)
 	local tabs: { Widgets.Tab } = {}
 	local active = 0
 	for i, tab in TABS do
@@ -27,6 +38,7 @@ function LobbyBar.draw(sheet: Sheet.Sheet, width: number, s: number, page: strin
 		table.insert(tabs, {
 			text = tab.text,
 			action = if tab.page == page then nil else { name = "go", arg = tab.page },
+			note = if notes then notes[tab.page] else nil,
 		})
 	end
 	Widgets.bar(sheet, width, s, tabs, active, if money then Sheet.number(money) else nil)

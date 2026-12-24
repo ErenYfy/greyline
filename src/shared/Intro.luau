@@ -96,31 +96,34 @@ end
 
 -- The page in the lobby.
 function Intro.solve(width: number, height: number): Sheet.Sheet
-	local sheet, frame = Page.new(width, height, "Welcome to Halvard", {})
-	local columns = if frame.w >= 1100 then 4 else 2
-	local gap = 16
-	local w = (frame.w - gap * (columns - 1)) // columns
-	local h = 170
+	local sheet, area = Page.start(width, height)
+	local s, px = area.s, area.px
+	local gap = px(20)
+	local w = (area.w - gap * (#CARDS - 1)) // #CARDS
+	local h = px(210)
+	local y = Widgets.heading(sheet, area.x, area.y + px(150), area.w, s, "WELCOME TO HALVARD") + px(18)
 	for i, card in CARDS do
-		local x = frame.x + (i - 1) % columns * (w + gap)
-		local y = frame.y + 20 + (i - 1) // columns * (h + gap)
-		Widgets.panel(sheet, x, y, w, h, 1)
-		Sheet.text(sheet, x + 18, y + 22, w - 30, card.title, { size = 20, bold = true })
+		local x = area.x + (i - 1) * (w + gap)
+		Widgets.panel(sheet, x, y, w, h, s)
+		Sheet.text(sheet, x + px(24), y + px(24), w - px(30), card.title, { size = 22 * s, bold = true })
 		for line, text in card.lines do
-			Sheet.text(sheet, x + 18, y + 38 + line * 26, w - 24, text, { size = 14, colour = Style.dim })
+			Sheet.text(sheet, x + px(24), y + px(46 + line * 32), w - px(30), text, {
+				size = 16 * s,
+				colour = Style.dim,
+			})
 		end
 	end
-	local y = frame.y + 20 + math.ceil(#CARDS / columns) * (h + gap) + 12
 	Sheet.button(
 		sheet,
-		frame.x,
-		y,
-		220,
-		46,
+		(width - px(320)) // 2,
+		y + h + px(40),
+		px(320),
+		px(60),
 		"Got it",
 		{ name = "back", arg = nil },
-		{ size = 18, bold = true, fill = Style.accent }
+		{ size = 20 * s, fill = Style.accent }
 	)
+	Page.finish(sheet, width, height, { page = "intro" })
 	return sheet
 end
 

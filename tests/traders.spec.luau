@@ -294,6 +294,27 @@ return {
 		assert(Inventory.add(box, bought) == nil and free.count == 10)
 		assert(Inventory.merge(box, bought.uid, box, free.uid) == "space")
 	end,
+	["free rounds stay free in and out of any magazine, and bought ones stay bought"] = function()
+		local trader = Traders.get("quartermaster")
+		local free, bought = new("ammo_556_fmj", 20), new("ammo_556_fmj", 5)
+		free.issued = true
+		local mag = new("mag_ar556_30")
+		local box = new("@stash")
+		for _, item in { free, bought, mag } do
+			Inventory.add(box, item)
+		end
+		local empty = Traders.value(mag)
+		assert(Inventory.loadMagazine(box, mag.uid, free.uid, 20) == nil)
+		harness.near(Traders.value(mag), empty, 1e-6)
+		assert(Inventory.loadMagazine(box, mag.uid, bought.uid, 5) == nil)
+		harness.near(Traders.value(mag), empty + 5 * 90, 1e-6)
+		local one = Inventory.unloadMagazine(box, mag.uid, uid, 1)
+		assert(one.issued and Traders.worth(trader, one) == nil)
+		local rest = Inventory.unloadMagazine(box, mag.uid, uid)
+		assert(rest.issued and rest.count == 19)
+		local own = Inventory.unloadMagazine(box, mag.uid, uid)
+		assert(not own.issued and own.count == 5 and mag.freeRounds == nil)
+	end,
 	["the Broker trades in Crowns and changes money"] = function()
 		local coin = new("silver_coin")
 		local mine = account({ coin, new("marks", 1350) })
@@ -382,6 +403,8 @@ return {
 					local offer = offers[i]
 					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
 					assert(areas.shelf.x >= 0 and areas.stash.x + areas.stash.w <= size[1])
+					local go = has(sheet, "go")
+					assert(go.action.arg == "raid", "the tabs lead to the other pages")
 					local can = Deals.check(mine.stash, mine.traders[trader.id], mine.progress, offer, 1, NOW)
 						== nil
 					assert((has(sheet, "buy") ~= nil) == can, `{trader.id} {offer.id}`)
@@ -397,7 +420,7 @@ return {
 		-- Scrolled under the top bar, a tile can't be clicked there.
 		local tall = solve(1920, 1080, { trader = "ilse", shelfScroll = 40 })
 		local first = has(tall, "pick")
-		assert(Sheet.at(tall, first.x + 5, 170) == nil and Sheet.at(tall, first.x + 5, 180).name == "filter")
+		assert(Sheet.at(tall, first.x + 5, 110) == nil and Sheet.at(tall, first.x + 5, 135).name == "filter")
 		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
 	end,
 	["a deal in the lobby changes the save and the screen"] = function()

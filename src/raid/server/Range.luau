@@ -168,7 +168,7 @@ function Range.build()
 
 	-- All the ways out behind the pad, and what they ask for next to them.
 	for i, def in Extracts.list do
-		local x = (i - 3.5) * 26
+		local x = (i - 4) * 26
 		local pad = part(
 			"Extract",
 			Vector3.new(16, 12, 16),

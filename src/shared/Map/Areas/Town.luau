@@ -188,7 +188,7 @@ local function hotel(new: New)
 	for storey = 2, 3 do
 		for i, x in { 32, 51, 73, 98 } do
 			b:put(storey, "bed", x, 8, 0, if (i + storey) % 2 == 0 then "clothes" else nil)
-			b:put(storey, "wardrobe", x + 4, 40, 180, if (i + storey) % 2 == 1 then "clothes" else nil)
+			b:put(storey, "wardrobe", x + 5.1, 40, 180, if (i + storey) % 2 == 1 then "clothes" else nil)
 		end
 		b:put(storey, "bed", 34, 92, 180, "clothes")
 		b:put(storey, "bed", 66, 92, 180, "shelf")
@@ -749,7 +749,6 @@ local function streets(s: Sketch.Sketch)
 		y.pave("slabs", x, -110, x + 12.8, 134)
 		y.pave("slabs", x, 166, x + 12.8, 400)
 	end
-	y.pave("slabs", -29.8, 120, -17, 134)
 	y.pave("asphalt", -141, 40.2, -30, 59.8)
 	y.pave("asphalt", 30.2, 261, 161, 279)
 	y.pave("asphalt", 161.2, 280, 200, 360)
@@ -773,7 +772,7 @@ local function streets(s: Sketch.Sketch)
 	y.row("bench", 24, -30, 24, 40, 2, -90)
 	y.put("kiosk", 26, 92, -90, "kitchen")
 	y.put("phone_box", 26, 174, -90)
-	y.put("bus_stop", -25, 146, 90)
+	y.put("bus_stop", -25.5, 178, 90)
 	-- The square south of the town hall.
 	y.pave("cobble", 30, 60, 150, 130)
 	y.put("monument", 90, 92, 0)

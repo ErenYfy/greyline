@@ -99,6 +99,7 @@ return {
 		world.pass(1)
 		world.ask(player, "DoorUse", door)
 		assert(door:GetAttribute("Open") and not door:GetAttribute("Locked") and key.uses == 1)
+		assert(door:FindFirstChild("Leaf").CollisionGroup == "Doors", "enemies can follow now")
 		world.pass(1)
 		world.ask(player, "DoorUse", door)
 		world.pass(1)

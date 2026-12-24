@@ -30,10 +30,11 @@ function HideoutScreen.waiting(): number
 	return count
 end
 
-function HideoutScreen.solve(width: number, height: number): Sheet.Sheet
+function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	return HideoutLayout.solve({
 		width = width,
 		height = height,
+		notes = notes,
 		now = workspace:GetServerTimeNow(),
 		state = current(),
 		stash = InventoryClient.stash(),

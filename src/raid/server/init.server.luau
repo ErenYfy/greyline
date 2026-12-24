@@ -37,8 +37,12 @@ local Range = require("@self/Range")
 -- Brass and other loose bits touch the ground but never a player.
 PhysicsService:RegisterCollisionGroup("Debris")
 PhysicsService:RegisterCollisionGroup("Players")
+PhysicsService:RegisterCollisionGroup("Enemies")
+PhysicsService:RegisterCollisionGroup("Doors")
 PhysicsService:CollisionGroupSetCollidable("Debris", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
+PhysicsService:CollisionGroupSetCollidable("Debris", "Enemies", false)
+PhysicsService:CollisionGroupSetCollidable("Doors", "Enemies", false)
 
 Weather.start()
 -- The map comes first: other systems read its tagged parts when they start.

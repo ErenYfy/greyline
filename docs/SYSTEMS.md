@@ -50,7 +50,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 3. `RaidFlow` waits for everyone (45 seconds at most), puts squads on the map and starts the 35 minutes.
 4. Out, dead or out of time: the gear is saved, the result shows, and they go back to the lobby server they came from. Their squad is still there.
 
-Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for.
+Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
 When the game is published, put the ids of both places in `shared/Raid/Places.luau`, make the lobby the start place, and give them `Hideout.rbxl` and `Raid.rbxl`. Until then, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
@@ -62,7 +62,7 @@ A `QuestSpot` part lies where something should be left, invisible and without co
 
 ## Pages of the lobby
 
-A page is a module with `solve(width, height)` (a sheet, started with `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its name to `PAGES` in `Raid/LobbyLayout`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The button "back" is taken care of.
+A page is a module with `solve(width, height, notes)` (a sheet, from `Page.start` and `Page.finish` in `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its tab to `Menu/LobbyBar`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The action "back" is taken care of.
 
 ## What enemies read from the map
 
@@ -144,5 +144,6 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 - Recordings are dry. Echo comes only from `client/Echo` (indoors) and the far-off takes.
 - No stand-in models, and no uploads to Roblox until Eren says so.
 - Server files can be tested with fake players: see `tests/server.luau`.
+- `tests/buildings.luau` puts the raid server into a real area of the map, with its walls, stairs and doors. `tests/buildings.spec.luau` checks that enemies get into every room and never hang; a doorway they use needs 4.2 studs free of furniture.
 - `tests/crowd.luau` plays whole raids at random and counts every item. New remotes go in its `REMOTES` list, new places in its map.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.

@@ -103,7 +103,7 @@ return {
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.back == 1)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 10)
 		end
 	end,
 	["settings are saved and come back in the next raid"] = function()

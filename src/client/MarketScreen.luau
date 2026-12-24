@@ -44,13 +44,14 @@ local function level(): number
 	return if progress then Levels.of(progress.xp).level else 1
 end
 
-function MarketScreen.solve(width: number, height: number): Sheet.Sheet
+function MarketScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	if os.clock() - askedAt > AGAIN and level() >= Market.LEVEL then
 		look()
 	end
 	return MarketLayout.solve({
 		width = width,
 		height = height,
+		notes = notes,
 		unix = math.floor(workspace:GetServerTimeNow()),
 		me = Players.LocalPlayer.UserId,
 		level = level(),

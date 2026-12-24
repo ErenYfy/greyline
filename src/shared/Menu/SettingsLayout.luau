@@ -13,31 +13,34 @@ export type View = {
 	settings: Settings.Settings,
 	waiting: string?, -- the action whose new key is asked for
 	notice: string?,
+	raid: boolean?, -- open over a raid, where there are no other pages
+	marks: number?,
+	notes: { [string]: string }?,
 }
 
 local SettingsLayout = {}
 
-local ROW = 44
-local LABEL = 130
-local NUMBER = 60
+local ROW, LABEL, NUMBER = 46, 150, 64
+local COLUMNS = 2
 
-local function bars(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number, list: any): number
+local function bars(sheet: Sheet.Sheet, view: View, area: Page.Area, y: number, w: number, list: any): number
+	local s, px = area.s, area.px
 	for _, range in list do
 		local value = (view.settings :: any)[range.id]
 		local count = math.round((range.to - range.from) / range.step) + 1
-		local barX, barW = x + LABEL, w - LABEL - NUMBER
+		local barX, barW = area.x + px(LABEL), w - px(LABEL + NUMBER)
 		local each = barW / count
-		Sheet.text(sheet, x, y + 8, LABEL, range.name, { size = 15 })
-		Sheet.box(sheet, barX, y + 14, barW, 8, Style.cell)
 		local at = math.round((value - range.from) / range.step) + 1
-		Sheet.box(sheet, barX, y + 14, each * at, 8, Style.accent)
+		Sheet.text(sheet, area.x, y + px(8), px(LABEL), range.name, { size = 15 * s })
+		Sheet.box(sheet, barX, y + px(16), barW, px(8), Style.cell)
+		Sheet.box(sheet, barX, y + px(16), each * at, px(8), Style.accent)
 		Sheet.text(
 			sheet,
-			x + w - NUMBER,
-			y + 8,
-			NUMBER,
+			area.x + w - px(NUMBER),
+			y + px(8),
+			px(NUMBER),
 			if range.to == 1 then `{math.round(value * 100)}%` else string.format("%.1f", value),
-			{ size = 15, align = "right" }
+			{ size = 15 * s, align = "right" }
 		)
 		-- One place to click for every value there is.
 		for i = 1, count do
@@ -47,7 +50,7 @@ local function bars(sheet: Sheet.Sheet, view: View, x: number, y: number, w: num
 					x = barX + (i - 1) * each,
 					y = y,
 					w = each,
-					h = ROW - 8,
+					h = px(ROW - 6),
 					action = {
 						name = "set",
 						arg = { id = range.id, value = range.from + (i - 1) * range.step },
@@ -55,33 +58,34 @@ local function bars(sheet: Sheet.Sheet, view: View, x: number, y: number, w: num
 				} :: Sheet.Element
 			)
 		end
-		y += ROW
+		y += px(ROW)
 	end
 	return y
 end
 
-local function keys(sheet: Sheet.Sheet, view: View, x: number, y: number, w: number, bottom: number)
-	local columns = 2
-	local rows = math.ceil(#Keys.ACTIONS / columns)
-	local step = math.clamp((bottom - y) // rows, 24, 38)
-	local columnW = (w - 28) // columns
+local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, y: number, w: number)
+	local s, px = area.s, area.px
+	local rows = math.ceil(#Keys.ACTIONS / COLUMNS)
+	local step = math.min((area.bottom - y) // rows, px(46))
+	local gap, button = px(48), px(140)
+	local columnW = (w - gap * (COLUMNS - 1)) // COLUMNS
 	for i, action in Keys.ACTIONS do
 		local column, row = (i - 1) // rows, (i - 1) % rows
-		local left, top = x + column * (columnW + 28), y + row * step
+		local left, top = x + column * (columnW + gap), y + row * step
 		local on = view.waiting == action.id
 		local key = Keys.of(view.settings.keys, action.id)
 		local changed = view.settings.keys[action.id] ~= nil
-		Sheet.text(sheet, left, top + (step - 24) // 2, columnW - 120, action.name, { size = 14 })
+		Sheet.text(sheet, left, top + px(9), columnW - button, action.name, { size = 15 * s })
 		Sheet.button(
 			sheet,
-			left + columnW - 116,
+			left + columnW - button,
 			top,
-			116,
-			step - 5,
+			button,
+			step - px(6),
 			if on then "Press a key" else Keys.name(key),
 			{ name = "key", arg = action.id },
 			{
-				size = 14,
+				size = 14 * s,
 				bold = on,
 				fill = if on then Style.accent else nil,
 				colour = if changed then Style.accent else nil,
@@ -91,29 +95,57 @@ local function keys(sheet: Sheet.Sheet, view: View, x: number, y: number, w: num
 end
 
 function SettingsLayout.solve(view: View): Sheet.Sheet
-	local sheet, frame = Page.new(view.width, view.height, "Settings", { view.notice } :: { string })
-	local gap = 56
-	local leftW = math.floor((frame.w - gap) * 0.42)
-	local rightX, rightW = frame.x + leftW + gap, frame.w - gap - leftW
-	local y = frame.y
-	y = Widgets.heading(sheet, frame.x, y, leftW, 1, "MOUSE")
-	y = bars(sheet, view, frame.x, y + 4, leftW, Settings.MOUSE) + 18
-	y = Widgets.heading(sheet, frame.x, y, leftW, 1, "VOLUME")
-	y = bars(sheet, view, frame.x, y + 4, leftW, Settings.VOLUME) + 18
-	Sheet.button(sheet, frame.x, y, 190, 34, "Reset everything", { name = "reset", arg = nil }, { size = 14 })
-	Sheet.button(
-		sheet,
-		frame.x + 200,
-		y,
-		190,
-		34,
-		"Show the hints again",
-		if view.settings.hints > 0 then { name = "hints", arg = nil } else nil,
-		{ size = 14 }
-	)
-	local keysY =
-		Widgets.heading(sheet, rightX, frame.y, rightW, 1, "KEYS", "Click one, then press the new key")
-	keys(sheet, view, rightX, keysY + 4, rightW, frame.bottom)
+	local sheet, area = Page.start(view.width, view.height)
+	local s, px = area.s, area.px
+	local gap = px(64)
+	local leftW = math.floor((area.w - gap) * 0.36)
+	local rightX, rightW = area.x + leftW + gap, area.w - gap - leftW
+	local y = Widgets.heading(sheet, area.x, area.y, leftW, s, "MOUSE")
+	y = bars(sheet, view, area, y + px(4), leftW, Settings.MOUSE) + px(22)
+	y = Widgets.heading(sheet, area.x, y, leftW, s, "VOLUME")
+	y = bars(sheet, view, area, y + px(4), leftW, Settings.VOLUME) + px(26)
+	local half = (leftW - px(12)) // 2
+	local function button(place: number, text: string, action: Sheet.Action?, fill: Style.Colour?)
+		local x = area.x + (place % 2) * (half + px(12))
+		Sheet.button(
+			sheet,
+			x,
+			y + place // 2 * px(48),
+			half,
+			px(38),
+			text,
+			action,
+			{ size = 14 * s, fill = fill }
+		)
+	end
+	button(0, "Reset everything", { name = "reset", arg = nil })
+	button(1, "Show the hints again", if view.settings.hints > 0 then { name = "hints", arg = nil } else nil)
+	if view.raid then
+		button(2, "Back to the raid", { name = "back", arg = nil }, Style.accent)
+	else
+		button(2, "How it works", { name = "go", arg = "intro" })
+	end
+	y = Widgets.heading(sheet, rightX, area.y, rightW, s, "KEYS", "Click one, then press the new key")
+	keys(sheet, view, area, rightX, y + px(4), rightW)
+	if view.raid then
+		Widgets.bar(sheet, view.width, s, { { text = "SETTINGS" } }, 1)
+		local foot = Widgets.foot(sheet, view.width, view.height, s, {})
+		Sheet.text(
+			sheet,
+			px(40),
+			foot + px(18),
+			area.w,
+			view.notice or "",
+			{ size = 14 * s, colour = Style.accent }
+		)
+	else
+		Page.finish(sheet, view.width, view.height, {
+			page = "settings",
+			marks = view.marks,
+			notes = view.notes,
+			news = { view.notice } :: { string },
+		})
+	end
 	return sheet
 end
 
