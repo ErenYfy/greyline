@@ -30,6 +30,8 @@ local GunController = {}
 local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
+local STOW_TIME = 0.25
+local STOW = Vector3.new(0.1, -1.9, 0.35) -- studs down out of view
 local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
 local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
 local TRACER_EVERY = 4
@@ -47,6 +49,9 @@ local held: Held? = nil
 local rig: Model? = nil
 
 local aim, sprint, wall = 0, 0, 0
+local stowed = 0
+local stowing: { [string]: boolean } = {} -- who wants the gun away
+local waiting: { () -> () } = {} -- to call when it is
 local shots, burst = 0, 0
 local lastShot = -10
 local pressedAt = -10
@@ -113,6 +118,34 @@ function GunController.equip(id: string, state: GunState.State)
 	aim, sprint, wall = 0, 0, 0
 end
 
+-- Takes the gun down out of view while something else is in the hands. It comes
+-- back once everyone who wanted it away is done. `done` runs when it's down.
+function GunController.stow(who: string, away: boolean, done: (() -> ())?)
+	stowing[who] = if away then true else nil
+	if away and done then
+		table.insert(waiting, done)
+	end
+end
+
+-- 0 in the hands, 1 fully away.
+function GunController.stowed(): number
+	return if held then stowed else 1
+end
+
+local function stepStow(dt: number)
+	local away = next(stowing) ~= nil
+	stowed = Ease.approach(stowed, if away then 1 else 0, dt / STOW_TIME)
+	if not away then
+		table.clear(waiting)
+	elseif stowed >= 1 or held == nil then
+		local ready = waiting
+		waiting = {}
+		for _, done in ready do
+			task.spawn(done)
+		end
+	end
+end
+
 -- Pulls the gun in when there's no room for the barrel.
 local function wallAhead(h: Held, camera: Camera): boolean
 	local params = RaycastParams.new()
@@ -153,7 +186,7 @@ end
 local function tryFire(h: Held, camera: Camera, now: number)
 	local mode = GunState.fireMode(h.gun, h.state)
 	local wants = if mode == "auto" then Input.held("fire") else now - pressedAt < PRESS_BUFFER
-	if not wants or wall > 0.5 or sprint > 0.35 then
+	if not wants or wall > 0.5 or sprint > 0.35 or stowed > 0.05 then
 		return
 	end
 	local why = GunState.blocked(h.gun, h.state, now)
@@ -173,12 +206,12 @@ end
 -- The hands are on a bandage instead of the gun.
 local function handsBusy(): boolean
 	local character = player.Character
-	return character ~= nil and character:GetAttribute("HandsBusy") == true
+	return character ~= nil and character:GetAttribute("HandsBusy") ~= nil
 end
 
 local function startReload()
 	local h = held
-	if h == nil or handsBusy() then
+	if h == nil or handsBusy() or next(stowing) ~= nil then
 		return
 	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
@@ -239,6 +272,7 @@ end
 function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
+	stepStow(dt)
 	if camera == nil or h == nil then
 		return
 	end
@@ -246,7 +280,7 @@ function GunController.step(dt: number)
 	settleCamera(camera, dt)
 
 	local reload = stepReload(h, now)
-	local blocked = handsBusy() or wallAhead(h, camera)
+	local blocked = handsBusy() or next(stowing) ~= nil or wallAhead(h, camera)
 	local aiming = Input.held("aim") and reload == nil and not blocked and not Mover.sprinting()
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
@@ -273,6 +307,12 @@ function GunController.step(dt: number)
 		),
 		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
 	})
+	-- The arms go down with it.
+	local down = STOW * Ease.smooth(stowed)
+	pose.gun = CFrame.new(down) * pose.gun
+	pose.magazine = if pose.magazine then CFrame.new(down) * pose.magazine else nil
+	pose.support += down
+	pose.trigger += down
 	gunFrame = pose.gun
 	tryFire(h, camera, now)
 
@@ -298,11 +338,11 @@ function GunController.step(dt: number)
 	)
 	local hold = Holds[h.gun.hold]
 	local left = ArmPose.solve(
-		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shown),
+		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shown) + down,
 		pose.support,
 		hold.left.pole:Lerp(hold.leftAimed.pole, shown)
 	)
-	local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+	local right = ArmPose.solve(hold.right.shoulder + down, pose.trigger, hold.right.pole)
 	for i, block in { left.upper, left.fore, right.upper, right.fore } do
 		h.arms[i].Size = block.size
 		h.arms[i].CFrame = world * block.cframe

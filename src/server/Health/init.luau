@@ -6,11 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Armor = require(ReplicatedStorage.Shared.Health.Armor)
+local Blast = require(ReplicatedStorage.Shared.Grenades.Blast)
 local Bodies = require("@self/Bodies")
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Characters = require("./Characters")
 local Fall = require(ReplicatedStorage.Shared.Health.Fall)
+local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local GunServer = require("./GunServer")
+local Hands = require("./Hands")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -30,6 +33,8 @@ export type Shot = {
 	armorDamage: number,
 	by: Model?, -- whose bullet it was
 	weapon: string?, -- name shown to whoever dies from it
+	bleed: number?, -- 1 for a bullet; blades cut more, fragments too
+	cause: ("shot" | "melee" | "blast")?, -- a shot when left out
 }
 
 export type Death = {
@@ -37,7 +42,7 @@ export type Death = {
 	by: Model?, -- who gets the kill, also when the wound killed later
 	weapon: string?,
 	zone: Zone?,
-	cause: "shot" | "fall" | "other" | Body.Cause,
+	cause: "shot" | "melee" | "blast" | "fall" | "other" | Body.Cause,
 }
 
 type Using = { uid: string, zone: Zone?, endsAt: number }
@@ -54,6 +59,8 @@ type Patient = {
 	by: Model?,
 	weapon: string?,
 	changed: boolean,
+	blow: number?, -- while many hits land at once: their damage so far, told in one go
+	wornOut: boolean, -- armor changed during those hits
 	leaving: boolean,
 }
 
@@ -103,9 +110,8 @@ local function stopUsing(patient: Patient)
 		return
 	end
 	patient.using = nil
-	patient.character:SetAttribute("HandsBusy", nil)
 	if patient.player then
-		GunServer.lower(patient.player, false)
+		Hands.free(patient.player, "health")
 		Net.event("HealthUse"):FireClient(patient.player, nil)
 	end
 end
@@ -149,6 +155,8 @@ local function add(character: Model, player: Player?)
 		by = nil,
 		weapon = nil,
 		changed = false,
+		blow = nil,
+		wornOut = false,
 		leaving = false,
 	}
 	patients[character] = patient
@@ -247,6 +255,8 @@ local function injure(
 	end
 	if patient.body.dead then
 		die(patient, death, struck, direction)
+	elseif patient.blow then
+		patient.blow += hit
 	else
 		tell(patient, hit)
 	end
@@ -268,14 +278,20 @@ local function strike(
 	}
 	local result = Armor.resolve(round, zone, area, worn(patient), roll)
 	if patient.player and #result.struck > 0 then
-		InventoryServer.touched(patient.player)
+		if patient.blow then
+			patient.wornOut = true
+		else
+			InventoryServer.touched(patient.player)
+		end
 	end
+	result.wound.light *= shot.bleed or 1
+	result.wound.heavy *= shot.bleed or 1
 	injure(patient, zone, result.wound, {
 		player = patient.player,
 		by = shot.by,
 		weapon = shot.weapon,
 		zone = zone,
-		cause = "shot",
+		cause = shot.cause or "shot",
 	}, struck, direction)
 end
 
@@ -336,6 +352,86 @@ function Health.hit(instance: Instance, position: Vector3, direction: Vector3, s
 	return true
 end
 
+-- The part of the body a fragment meets first, or nil behind cover.
+local function reached(patient: Patient, from: Vector3, part: BasePart): RaycastResult?
+	local way = part.Position - from
+	local result = workspace:Raycast(from, way * 1.05)
+	return if result and patientOf(result.Instance) == patient then result else nil
+end
+
+local function blastOne(patient: Patient, from: Vector3, frag: Grenades.Frag, by: Model?, weapon: string)
+	local alive = function(): boolean
+		return patients[patient.character] == patient
+	end
+	patient.blow = 0
+	for _, part in patient.character:GetChildren() do
+		local zone = part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and Zones.of(part.Name)
+		if not zone or not alive() then
+			continue
+		end
+		local body = part :: BasePart
+		local result = reached(patient, from, body)
+		if result == nil then
+			continue
+		end
+		local way = body.Position - from
+		local distance = way.Magnitude
+		local direction = if distance > 0.1 then way.Unit else Vector3.yAxis
+		if zone == "thorax" or zone == "stomach" then
+			local pressure = Blast.pressure(frag, distance)
+			if pressure > 0 then
+				patient.by, patient.weapon = by, weapon
+				injure(patient, zone, { damage = pressure, light = 0, heavy = 0, broken = 0 }, {
+					player = patient.player,
+					by = by,
+					weapon = weapon,
+					zone = zone,
+					cause = "blast",
+				}, body, direction)
+			end
+		end
+		local face = body.Size.Y * (body.Size.X + body.Size.Z) / 2
+		local force = Blast.force(frag, distance)
+		for _ = 1, Blast.hits(frag, face, distance, roll) do
+			if alive() then
+				local area = Zones.area(zone, body.CFrame:PointToObjectSpace(result.Position), body.Size)
+				strike(patient, zone, area, {
+					damage = frag.damage * force,
+					penetration = frag.penetration * force,
+					armorDamage = frag.armorDamage,
+					bleed = 1.5,
+					by = by,
+					weapon = weapon,
+					cause = "blast",
+				}, body, direction)
+			end
+		end
+	end
+	local blow = patient.blow or 0
+	patient.blow = nil
+	if patient.wornOut then
+		patient.wornOut = false
+		if patient.player and alive() then
+			InventoryServer.touched(patient.player)
+		end
+	end
+	if blow > 0 and alive() then
+		tell(patient, blow)
+	end
+end
+
+-- Fragments and pressure on everyone the blast can see.
+function Health.blast(position: Vector3, frag: Grenades.Frag, by: Model?, weapon: string)
+	-- From a little above, or the ground it lies on would shield everybody.
+	local from = position + Vector3.new(0, 0.4, 0)
+	for _, patient in table.clone(patients) do
+		local root = patient.humanoid.RootPart
+		if root and (root.Position - from).Magnitude < frag.reach + 4 then
+			blastOne(patient, from, frag, by, weapon)
+		end
+	end
+end
+
 local function carrying(player: Player): { Item }
 	local list: { Item } = {}
 	local person = InventoryServer.person(player)
@@ -370,7 +466,7 @@ end
 function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 	local character = player.Character
 	local patient = character and patients[character]
-	if patient == nil or patient.using then
+	if character == nil or patient == nil or patient.using or character:GetAttribute("HandsBusy") then
 		return false
 	end
 	local item: Item?
@@ -395,9 +491,10 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 	else
 		return false
 	end
+	if not Hands.take(player, "health") then
+		return false
+	end
 	patient.using = { uid = item.uid, zone = zone, endsAt = os.clock() + time }
-	patient.character:SetAttribute("HandsBusy", true)
-	GunServer.lower(player, true)
 	Net.event("HealthUse"):FireClient(player, item.id, time)
 	return true
 end
