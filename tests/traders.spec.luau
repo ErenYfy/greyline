@@ -44,6 +44,10 @@ local function count(root: any, id: string): number
 	return n
 end
 
+local function whole(id: string): number
+	return Traders.value(Traders.make(id, uid))
+end
+
 -- The least Marks it takes to get one from a trader, or its value if nobody sells it.
 local function cost(id: string): number
 	local least = math.huge
@@ -55,14 +59,14 @@ local function cost(id: string): number
 			end
 		end
 	end
-	return if least == math.huge then Items.get(id).price else least
+	return if least == math.huge then whole(id) else least
 end
 
 -- The most Marks anyone pays for a new one.
 local function resale(id: string, many: number): number
 	local best = 0
 	for _, trader in Traders.list do
-		local item = new(id)
+		local item = Traders.make(id, uid)
 		item.count = if Items.get(id).stack > 1 then many else nil
 		local quote = Deals.quote(trader, { item })
 		if quote then
@@ -119,9 +123,9 @@ return {
 		for _, swap in People.swaps do
 			local paid = 0
 			for _, want in swap.wants do
-				paid += assert(Items.get(want.id), want.id).price * want.count
+				paid += whole(want.id) * want.count
 			end
-			local worth = Items.get(swap.gives.id).price * swap.gives.count
+			local worth = whole(swap.gives.id) * swap.gives.count
 			-- Crowns for a thing: worth less than its price, but more than a sale pays.
 			if swap.gives.id == "crowns" then
 				assert(worth > resale(swap.wants[1].id, 1), swap.gives.id)
@@ -249,7 +253,7 @@ return {
 		local bare = Traders.worth(tinker, rifle)
 		mag.rounds = table.create(30, "ammo_556_fmj")
 		rifle.parts = { magazine = mag }
-		harness.near(Traders.worth(tinker, rifle) - bare, (1800 + 30 * 90) * 0.5, 1e-6)
+		harness.near(Traders.worth(tinker, rifle) - bare, (whole("mag_ar556_30") + 30 * 90) * 0.5, 1e-6)
 		mag.issued = true
 		harness.near(Traders.worth(tinker, rifle), bare, 1e-6)
 		local kit = new("medkit_field")

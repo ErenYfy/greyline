@@ -9,9 +9,11 @@ local TweenService = game:GetService("TweenService")
 
 local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
@@ -53,6 +55,8 @@ local JOINTS: { [string]: string } = {
 }
 
 local soldiers: { [Model]: Soldier } = {}
+-- The gun as an item, with its parts. Set before Holding.
+local arms: { [Model]: Items.Item } = setmetatable({}, { __mode = "k" }) :: any
 local limiter = RateLimiter.new(12, 6)
 
 local function motor(character: Model, name: string, part: string): Motor6D
@@ -111,7 +115,12 @@ local function take(s: Soldier)
 	drop(s)
 	local id = s.character:GetAttribute("Holding")
 	local def = if type(id) == "string" then Items.get(id) else nil
-	local gun = if def and def.gun then Guns.get(def.gun) else nil
+	local item = arms[s.character]
+	if item and item.id ~= id then
+		item = nil
+	end
+	local built = if item then Gunsmith.gun(item) else nil
+	local gun = built or if def and def.gun then Guns.get(def.gun) else nil
 	if gun == nil then
 		return
 	end
@@ -121,21 +130,15 @@ local function take(s: Soldier)
 	mount.Transparency = 1
 	mount.CanCollide, mount.CanQuery, mount.CanTouch, mount.Massless = false, false, false, true
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local models = assets and assets:FindFirstChild("Guns")
-	local source = models and models:FindFirstChild(gun.id)
-	if source then
-		for _, original in source:GetDescendants() do
-			if original:IsA("BasePart") then
-				local part = original:Clone()
-				part.Anchored = false
-				part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
-				local weld = Instance.new("Weld")
-				weld.Part0, weld.Part1 = mount, part
-				weld.C0 = original.CFrame
-				weld.Parent = part
-				part.Parent = mount
-			end
-		end
+	for _, piece in if assets then Pieces.of(assets, gun.id, item) else {} do
+		local part = piece.part:Clone()
+		part.Anchored = false
+		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+		local grip = Instance.new("Weld")
+		grip.Part0, grip.Part1 = mount, part
+		grip.C0 = piece.rest
+		grip.Parent = part
+		part.Parent = mount
 	end
 	local right, left = Instance.new("Attachment"), Instance.new("Attachment")
 	right.Name, left.Name = "TriggerHand", "SupportHand"
@@ -150,6 +153,16 @@ local function take(s: Soldier)
 	Carry.follow(s.character, true)
 	mount.Parent = s.character
 	held.controls = { hand(s, "Right", right), hand(s, "Left", left) }
+end
+
+-- Which gun item is in the hands, so the others see its parts. Call it before
+-- setting Holding, and again when the parts changed.
+function Carry.arm(character: Model, item: Items.Item)
+	arms[character] = item
+	local s = soldiers[character]
+	if s and s.held and character:GetAttribute("Holding") == item.id then
+		take(s)
+	end
 end
 
 -- Turns chest, head and gun to where the soldier is looking.

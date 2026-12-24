@@ -1,0 +1,315 @@
+--!strict
+local harness = require("./harness")
+local Build = harness.shared("Gunsmith/Build")
+local Data = harness.shared("Gunsmith/Data/Guns")
+local Fit = harness.shared("Gunsmith/Fit")
+local Guns = harness.shared("Guns")
+local Numbers = harness.shared("Gunsmith/Numbers")
+local Parts = harness.shared("Gunsmith/Parts")
+
+local count = 0
+local function uid(): string
+	count += 1
+	return `u{count}`
+end
+
+local function new(id: string, factory: boolean?): any
+	local gun = { uid = uid(), id = id }
+	if factory ~= false then
+		Fit.factory(gun, uid)
+	end
+	return gun
+end
+
+local function holder(gun: any, path: string): (any, string)
+	local names = string.split(path, "/")
+	local at = gun
+	for i = 1, #names - 1 do
+		at = at.parts[names[i]]
+	end
+	return at, names[#names]
+end
+
+-- Puts a part on by path; returns the old part and the problem.
+local function put(gun: any, path: string, id: string?): (any, string?, any, any)
+	local at, slot = holder(gun, path)
+	return Fit.swap(gun, at.uid, slot, if id then { uid = uid(), id = id } else nil)
+end
+
+local function must(gun: any, path: string, id: string?): any
+	local old, problem, about, other = put(gun, path, id)
+	assert(
+		problem == nil,
+		`{path} {id}: {problem} ({if about then about.id else ""}, {if other then other.id else ""})`
+	)
+	return old
+end
+
+local function on(gun: any, path: string): string?
+	local at, slot = holder(gun, path)
+	return at.parts and at.parts[slot] and at.parts[slot].id
+end
+
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-6
+end
+
+return {
+	["every part has numbers, a name and a place on some gun"] = function()
+		local used: { [string]: boolean } = {}
+		for _, data in Data do
+			local queue = table.clone(data.slots)
+			local seen: { [string]: boolean } = {}
+			while #queue > 0 do
+				local slot = table.remove(queue)
+				for _, part in Parts.list do
+					if not seen[part.id] and Fit.suits(data, slot, part) == nil then
+						seen[part.id], used[part.id] = true, true
+						for _, child in part.slots or {} do
+							table.insert(queue, child)
+						end
+					end
+				end
+			end
+		end
+		for _, part in Parts.list do
+			assert(Numbers[part.id], `{part.id}: no numbers`)
+			assert(Numbers[part.id].kg > 0 and Numbers[part.id].price > 0, part.id)
+			assert(#part.short > 0 and #part.short <= 12, `{part.id}: label "{part.short}"`)
+			assert(used[part.id], `{part.id} fits no gun`)
+		end
+		for id in Numbers do
+			assert(Parts.get(id), `numbers for {id}, which isn't a part`)
+		end
+	end,
+	["rules only talk about parts that exist"] = function()
+		for _, part in Parts.list do
+			for _, list in { part.blocks or {}, part.needs or {} } do
+				for _, rule in list do
+					assert(string.match(rule, "^[@#]") or Parts.get(rule), `{part.id}: {rule}`)
+				end
+			end
+		end
+	end,
+	["every gun leaves the factory whole"] = function()
+		for id, data in Data do
+			local gun = new(id)
+			local problem, part, other = Fit.fault(gun)
+			assert(
+				problem == nil,
+				`{id}: {problem} {if part then part.id else ""} {if other then other.id else ""}`
+			)
+			assert(#Fit.missing(gun) == 0, `{id}: misses {#Fit.missing(gun)}`)
+			for path, part in data.factory do
+				assert(on(gun, path) == part, `{id}: {path}`)
+			end
+			-- And then it is exactly the gun it was.
+			for key, value in Build.change(gun) do
+				assert(value == 0, `{id}: {key} {value}`)
+			end
+			for mesh, frame in Build.layout(gun).own do
+				assert(frame ~= false and frame.Position.Magnitude < 1e-4, `{id}: {mesh} isn't at home`)
+			end
+			assert(#Build.layout(gun).parts == 0, id)
+		end
+	end,
+	["a part only goes where it belongs"] = function()
+		local gun = new("ar556_sentry")
+		local _, problem = put(gun, "stock", "stock_vk_wood")
+		assert(problem == "slot", problem)
+		_, problem = put(gun, "stock", "grip_vert_post")
+		assert(problem == "slot", problem)
+		_, problem = put(gun, "nowhere", "stock_ar_lock")
+		assert(problem == "slot", problem)
+		_, problem = put(gun, "handguard/left", "grip_vert_post")
+		assert(problem == "slot", "no foregrip on the side")
+		assert(on(gun, "stock") == "stock_sentry_std" and on(gun, "handguard/left") == nil)
+		local old = must(gun, "stock", "stock_ar_lock")
+		assert(old.id == "stock_sentry_std" and on(gun, "stock") == "stock_ar_lock")
+	end,
+	["big scopes stay off pistols"] = function()
+		local pistol = Data.p9c_ember
+		local slot = { name = "x", kinds = { "optic" }, codes = { "RAIL" }, at = nil }
+		assert(Fit.suits(pistol, slot, Parts.get("optic_lpvo_8")) == "class")
+		assert(Fit.suits(Data.ar556_sentry, slot, Parts.get("optic_lpvo_8")) == nil)
+		assert(Fit.suits(Data.ar556_sentry, slot, Parts.get("optic_25x_farwatch")) == "class")
+		assert(Fit.suits(Data.sr308_longrun, slot, Parts.get("optic_25x_farwatch")) == nil)
+	end,
+	["parts bring places of their own, as deep as you like"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "barrel", "barrel_sentry_16")
+		must(gun, "barrel/gasblock", "gas_sentry_low")
+		must(gun, "handguard", "hg_sentry_mlok")
+		must(gun, "handguard/bottom", "rail_seg_short")
+		must(gun, "handguard/bottom/rail", "grip_vert_post")
+		must(gun, "stock/buttpad", nil)
+		must(gun, "optic", "mount_riser_tall")
+		must(gun, "optic/optic", "optic_dot_micro")
+		assert(Fit.fault(gun) == nil)
+		-- The rail comes off with everything on it.
+		local old = must(gun, "handguard/bottom", nil)
+		assert(old.parts.rail.id == "grip_vert_post")
+	end,
+	["parts in each other's way are refused, and it says which"] = function()
+		local gun = new("ar556_sentry")
+		local _, problem, about, other = put(gun, "barrel", "barrel_sentry_7")
+		assert(problem == "blocked" and about.id == "barrel_sentry_7", problem)
+		assert(other.id == "gas_sentry_post" or other.id == "hg_sentry_std", other.id)
+		_, problem, about, other = put(gun, "handguard", "hg_sentry_mlok")
+		assert(problem == "blocked" or problem == "needs", problem)
+		assert(about.id == "hg_sentry_mlok" or other.id == "hg_sentry_mlok")
+		assert(on(gun, "handguard") == "hg_sentry_std" and on(gun, "barrel") == nil)
+	end,
+	["a part that others need can't just come off"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "optic", "optic_dot_tube")
+		must(gun, "magnifier", "optic_mag_3x")
+		local _, problem, about = put(gun, "optic", nil)
+		assert(problem == "needs" and about.id == "optic_mag_3x", problem)
+		must(gun, "magnifier", nil)
+		must(gun, "optic", nil)
+		_, problem = put(gun, "magnifier", "optic_mag_3x")
+		assert(problem == "needs", problem)
+	end,
+	["what is on a part moves to the new one where it fits"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "handguard/bottom", "grip_vert_post")
+		must(gun, "handguard/left", "tac_laser")
+		local old = must(gun, "handguard", "hg_sentry_round")
+		assert(old.id == "hg_sentry_std")
+		local moved = on(gun, "handguard/bottom")
+		assert(moved == nil or moved == "grip_vert_post")
+		local kept = 0
+		for _, item in { old, gun.parts.handguard } do
+			for _ in item.parts or {} do
+				kept += 1
+			end
+		end
+		assert(kept == 2, "nothing gets lost")
+	end,
+	["a new barrel brings its own muzzle"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "barrel", "barrel_sentry_16")
+		assert(on(gun, "barrel/muzzle") == "fh_cage" and on(gun, "muzzle") == nil, "the old hider moves over")
+		local _, problem = put(gun, "muzzle", "fh_cage")
+		assert(problem == "covered", problem)
+		must(gun, "barrel/muzzle", "supp_556")
+		local old = must(gun, "barrel", nil)
+		assert(on(gun, "muzzle") == "supp_556" and old.parts.muzzle == nil, "and back")
+	end,
+	["a gun without a part it needs doesn't fire"] = function()
+		local gun = new("ar556_sentry")
+		assert(Build.gun(gun) ~= nil)
+		must(gun, "pistolgrip", nil)
+		assert(Fit.missing(gun)[1].name == "pistolgrip")
+		assert(Build.gun(gun) == nil)
+		must(gun, "pistolgrip", "pg_sentry_ergo")
+		must(gun, "stock", nil)
+		assert(Build.gun(gun) ~= nil, "it fires without a stock, only worse")
+	end,
+	["parts can't be put on themselves"] = function()
+		local gun = new("ar556_sentry")
+		local guard = gun.parts.handguard
+		local _, problem = Fit.swap(gun, guard.uid, "bottom", guard)
+		assert(problem == "slot", problem)
+		assert(gun.parts.handguard == guard)
+	end,
+	["choices are the parts that go there, with the reason when not yet"] = function()
+		local gun = new("ar556_sentry")
+		local stocks = Fit.choices(gun, gun.uid, "stock")
+		assert(#stocks > 10, `{#stocks}`)
+		for _, choice in stocks do
+			assert(choice.part.kind == "stock" and choice.problem == nil, choice.part.id)
+		end
+		local later = 0
+		for _, choice in Fit.choices(gun, gun.uid, "handguard") do
+			if choice.problem then
+				later += 1
+				assert(choice.other, choice.part.id)
+			end
+		end
+		assert(later > 0)
+		assert(on(gun, "stock") == "stock_sentry_std", "looking changes nothing")
+	end,
+	["the factory gun shoots like the gun in the list"] = function()
+		for _, base in Guns.list do
+			local gun = Build.gun(new(base.id))
+			for _, key in { "muzzleSpeed", "spread", "aimTime", "aimZoom", "caliber" } do
+				assert(gun[key] == base[key], key)
+			end
+			assert(gun.loud == 1 and gun.recoil.climb == base.recoil.climb)
+			assert(gun.rig.points.Muzzle == base.rig.points.Muzzle)
+			assert(gun.reloadTime.empty == base.reloadTime.empty)
+		end
+	end,
+	["parts change the gun the way they should"] = function()
+		local plain = Build.gun(new("ar556_sentry"))
+		local gun = new("ar556_sentry")
+		must(gun, "muzzle", "supp_556")
+		local quiet = Build.gun(gun)
+		assert(quiet.loud < 0.5 and quiet.recoil.climb < plain.recoil.climb)
+		assert(quiet.aimTime > plain.aimTime, "it's longer and heavier")
+		assert(quiet.rig.points.Muzzle.Z < plain.rig.points.Muzzle.Z - 0.1, "the muzzle is further out")
+		assert(plain.loud == 1, "the gun in the list isn't touched")
+		must(gun, "muzzle", nil)
+		must(gun, "barrel", "barrel_sentry_16")
+		must(gun, "barrel", "barrel_sentry_18")
+		local long = Build.gun(gun)
+		assert(long.muzzleSpeed > plain.muzzleSpeed and long.spread < plain.spread)
+		assert(long.rig.points.Muzzle.Z < plain.rig.points.Mount_muzzle.Z)
+		must(gun, "handguard/bottom", "grip_vert_post")
+		local held = Build.gun(gun)
+		assert(held.recoil.climb < long.recoil.climb)
+		assert(not near(held.rig.points.Handguard.Z, long.rig.points.Handguard.Z))
+		must(gun, "optic", "optic_4x_tube")
+		local scoped = Build.gun(gun)
+		assert(near(scoped.aimZoom * 4, plain.aimZoom) and scoped.aimTime > held.aimTime)
+		assert(scoped.rig.points.RearAperture.Y > plain.rig.points.RearAperture.Y - 0.05)
+		must(gun, "stock", nil)
+		assert(Build.gun(gun).recoil.climb > scoped.recoil.climb * 1.2)
+	end,
+	["no mix of parts makes nonsense numbers"] = function()
+		local seed = 7
+		local function random(n: number): number
+			seed = (seed * 48271) % 2147483647
+			return seed % n + 1
+		end
+		for _ = 1, 25 do
+			local gun = new("ar556_sentry")
+			for _ = 1, 25 do
+				local spots = Fit.spots(gun)
+				local spot = spots[random(#spots)]
+				local choices = Fit.choices(gun, spot.holder.uid, spot.slot.name)
+				if #choices > 0 then
+					local choice = choices[random(#choices)]
+					local _, problem =
+						Fit.swap(gun, spot.holder.uid, spot.slot.name, { uid = uid(), id = choice.part.id })
+					assert(problem == choice.problem, `{choice.part.id}: {problem} but said {choice.problem}`)
+				end
+				assert(Fit.fault(gun) == nil)
+			end
+			local built = Build.gun(gun)
+			if built then
+				assert(built.aimTime > 0.1 and built.aimTime < 1.2, `{built.aimTime}`)
+				assert(built.recoil.climb > 0.1 and built.recoil.climb < 1, `{built.recoil.climb}`)
+				assert(built.muzzleSpeed > 2000 and built.muzzleSpeed < 4000, `{built.muzzleSpeed}`)
+				assert(built.loud >= 0.15 and built.loud < 1.6 and built.spread > 0.005)
+			end
+		end
+	end,
+	["pieces sit where the parts are"] = function()
+		local gun = new("ar556_sentry")
+		must(gun, "barrel", "barrel_sentry_16")
+		must(gun, "stock", "stock_sentry_mod")
+		local layout = Build.layout(gun)
+		assert(layout.own.Barrel == false and layout.own.Stock_Poly == false)
+		assert(layout.own.Muzzle.Position.Z < -0.05, "the flash hider moved out with the longer barrel")
+		assert(layout.own.Handguard.Position.Magnitude < 1e-6)
+		local shown: { [string]: any } = {}
+		for _, part in layout.parts do
+			shown[part.id] = part.frame
+		end
+		assert(shown.barrel_sentry_16 and shown.stock_sentry_mod)
+		assert(near(shown.stock_sentry_mod.Position.X, 0) and shown.stock_sentry_mod.Position.Z > 0.4)
+	end,
+}

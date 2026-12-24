@@ -40,6 +40,7 @@ export type Gun = {
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds
 	sounds: string, -- key in Guns/Sounds
+	loud: number?, -- 1 is a bare muzzle; a suppressor makes it less
 }
 
 return nil

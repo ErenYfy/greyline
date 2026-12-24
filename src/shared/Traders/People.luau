@@ -43,7 +43,7 @@ People.list = {
 		currency = "marks",
 		sells = {
 			gun = { 45000, 75000, 120000, 200000 },
-			magazine = { 2500, 5000, 9000, 20000 },
+			magazine = { 3500, 5000, 9000, 20000 },
 			ammo = { 120, 250, 500, 900 },
 			armor = { 30000, 70000, 130000, 220000 },
 			worn = { 15000, 40000, 80000, 150000 },
@@ -108,7 +108,7 @@ People.swaps = {
 	{
 		trader = "quartermaster",
 		level = 1,
-		gives = { id = "mag_ar556_30", count = 5 },
+		gives = { id = "mag_ar556_30", count = 3 },
 		wants = { { id = "cable_ties", count = 2 } },
 		most = 2,
 	},

@@ -1,5 +1,6 @@
 --!strict
 -- What a player with no gun at all gets, so nobody is ever stuck with nothing.
+local Gunsmith = require("../Gunsmith")
 local Inventory = require("../Inventory")
 local Types = require("../Items/Types")
 
@@ -33,6 +34,7 @@ end
 function Kit.give(person: Item, stash: Item, newUid: Inventory.NewUid): { Item }
 	local rifle = Inventory.new(Kit.GUN, newUid())
 	rifle.parts = { magazine = magazine(newUid) }
+	Gunsmith.factory(rifle, newUid)
 	local items: { Item } = { rifle }
 	for _, id in WORN do
 		table.insert(items, Inventory.new(id, newUid()))

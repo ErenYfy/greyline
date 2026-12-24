@@ -1,6 +1,8 @@
 --!strict
 -- What traders sell, what they pay, and how a trader gets to know you. Pure, so
 -- the client shows exactly the prices the server will use.
+local Gunsmith = require("./Gunsmith")
+local Inventory = require("./Inventory")
 local Items = require("./Items")
 local LootRoll = require("./Inventory/LootRoll")
 local People = require("@self/People")
@@ -16,6 +18,7 @@ export type Offer = {
 	quest: string?, -- has to be finished first
 	item: string,
 	count: number, -- how many you get for the price
+	worth: number, -- of one, in Marks
 	price: number?, -- in `currency`
 	currency: "marks" | "crowns",
 	wants: { { id: string, count: number } }?, -- a swap: these instead of money
@@ -76,24 +79,31 @@ function Traders.restock(id: string, now: number): (number, number)
 	return number, (number + 1) * Traders.RESTOCK - shifted
 end
 
-local function price(def: Types.Def, currency: string): number
+-- One as it comes off the shelf: a gun has its factory parts, but no magazine.
+function Traders.make(id: string, newUid: Inventory.NewUid): Item
+	local item = Inventory.new(id, newUid())
+	Gunsmith.factory(item, newUid)
+	return item
+end
+
+local function price(marks: number, def: Types.Def, currency: string): number
 	local crowns = assert(Items.get("crowns"))
 	if def.id == "crowns" then
-		return math.ceil(def.price * 1.04)
+		return math.ceil(marks * 1.04)
 	end
-	return if currency == "crowns" then math.ceil(def.price / crowns.price) else def.price
+	return if currency == "crowns" then math.ceil(marks / crowns.price) else marks
 end
 
 -- How often one player can buy it before the next restock.
-local function most(def: Types.Def): number
+local function most(def: Types.Def, marks: number): number
 	if def.stack > 1 then
 		return if def.money then 5000 else def.stack * 6
-	elseif def.price <= 5000 then
+	elseif marks <= 5000 then
 		return 10
-	elseif def.price <= 20000 then
+	elseif marks <= 20000 then
 		return 5
 	end
-	return if def.price <= 50000 then 3 else 1
+	return if marks <= 50000 then 3 else 1
 end
 
 local shelves: { [string]: { Offer } } = {}
@@ -108,9 +118,12 @@ function Traders.offers(id: string): { Offer }
 	local list: { Offer } = {}
 	for _, def in Items.list do
 		local steps: { number } = trader.sells[Traders.kind(def)] or {}
+		local marks = Traders.value(Traders.make(def.id, function()
+			return ""
+		end))
 		local level: number? = nil
 		for i, dearest in steps do
-			if level == nil and def.price > 0 and def.price <= dearest then
+			if level == nil and marks > 0 and marks <= dearest then
 				level = i
 			end
 		end
@@ -123,11 +136,12 @@ function Traders.offers(id: string): { Offer }
 					trader = id,
 					level = level,
 					quest = quests[def.id],
+					worth = marks,
 					item = def.id,
 					count = 1,
-					price = price(def, currency),
+					price = price(marks, def, currency),
 					currency = currency,
-					most = most(def),
+					most = most(def, marks),
 				} :: Offer
 			)
 		end
@@ -141,6 +155,9 @@ function Traders.offers(id: string): { Offer }
 					trader = id,
 					level = swap.level,
 					quest = quests[swap.gives.id],
+					worth = Traders.value(Traders.make(swap.gives.id, function()
+						return ""
+					end)),
 					item = swap.gives.id,
 					count = swap.gives.count,
 					currency = trader.currency,

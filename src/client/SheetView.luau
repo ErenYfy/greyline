@@ -9,7 +9,7 @@ local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local SheetView = {}
 SheetView.__index = SheetView
 
-type Row = { label: TextLabel, stroke: UIStroke, image: ImageLabel? }
+type Row = { label: TextLabel, stroke: UIStroke, corner: UICorner?, image: ImageLabel? }
 
 export type SheetView = {
 	draw: (self: SheetView, sheet: Sheet.Sheet, hover: number?) -> (),
@@ -29,6 +29,40 @@ local function colour(c: Style.Colour, lighter: number): Color3
 	)
 end
 
+-- Few elements have these, so they're made when first needed.
+local function extras(row: Row, element: Sheet.Element)
+	local corner = row.corner
+	if element.round and corner == nil then
+		corner = Instance.new("UICorner")
+		corner.Parent = row.label
+		row.corner = corner
+	end
+	if corner then
+		corner.CornerRadius = UDim.new(0, element.round or 0)
+	end
+	local id = if element.picture then Pictures[element.picture] else nil
+	local image = row.image
+	if id and image == nil then
+		image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.ScaleType = Enum.ScaleType.Fit
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.Parent = row.label
+		row.image = image
+	end
+	if image then
+		image.Visible = id ~= nil
+		image.Image = id or ""
+		image.ImageTransparency = element.fade or 0
+		image.Rotation = if element.turned then -90 else 0
+		image.Size = if element.turned
+			then UDim2.fromOffset(element.h, element.w)
+			else UDim2.fromOffset(element.w, element.h)
+		image.ZIndex = row.label.ZIndex
+	end
+end
+
 function SheetView.new(parent: Instance): SheetView
 	return setmetatable({ parent = parent, rows = {} :: { Row } }, SheetView) :: any
 end
@@ -42,36 +76,7 @@ local function newRow(parent: Instance, index: number): Row
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = label
 	label.Parent = parent
-	return { label = label, stroke = stroke }
-end
-
-local function showPicture(row: Row, element: Sheet.Element)
-	local id = if element.picture then Pictures[element.picture] else nil
-	if id == nil then
-		if row.image then
-			row.image.Visible = false
-		end
-		return
-	end
-	local image = row.image
-	if image == nil then
-		image = Instance.new("ImageLabel")
-		image.BackgroundTransparency = 1
-		image.ScaleType = Enum.ScaleType.Fit
-		image.AnchorPoint = Vector2.new(0.5, 0.5)
-		image.Position = UDim2.fromScale(0.5, 0.5)
-		image.Parent = row.label
-		row.image = image
-	end
-	local shown = image :: ImageLabel
-	shown.Image = id
-	shown.ImageTransparency = element.pictureFade or 0
-	shown.Rotation = if element.turned then -90 else 0
-	shown.Size = if element.turned
-		then UDim2.fromOffset(element.h - 8, element.w - 8)
-		else UDim2.fromOffset(element.w - 8, element.h - 8)
-	shown.ZIndex = row.label.ZIndex
-	shown.Visible = true
+	return { label = label, stroke = stroke, corner = nil, image = nil }
 end
 
 -- `hover` is the element the mouse is on.
@@ -99,7 +104,8 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 		label.TextColor3 = colour(element.colour or Style.text, 0)
 		label.TextXAlignment = ALIGN[element.align or "left"]
 		label.TextStrokeTransparency = if element.fill then 1 else 0.75
-		showPicture(row, element)
+		label.Rotation = element.turn or 0
+		extras(row, element)
 		label.Visible = true
 	end
 	for i = #sheet + 1, #self.rows do

@@ -261,7 +261,6 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				fade = fade,
 				line = if t.chosen then Style.accent else Style.line,
 				picture = t.def.id,
-				pictureFade = fade,
 				turned = t.turned,
 				action = t.action,
 				within = t.within,

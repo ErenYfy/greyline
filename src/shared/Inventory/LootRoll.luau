@@ -2,6 +2,8 @@
 -- Decides what lies where. There is no list to keep up to date: every item with
 -- a price can be found. The place decides which sort of thing (a medical shelf
 -- has medicine), the price decides how rare it is.
+local Gunsmith = require("../Gunsmith")
+local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Types = require("../Items/Types")
@@ -10,6 +12,7 @@ type Item = Types.Item
 export type Sort =
 	"gun"
 	| "magazine"
+	| "part"
 	| "ammo"
 	| "armor"
 	| "worn"
@@ -37,25 +40,35 @@ local places: { [string]: Place } = {
 	},
 	kitchen = { empty = 0.35, rarity = 1, sorts = { food = 10, other = 2 } },
 	medical = { empty = 0.35, rarity = 0.9, sorts = { medical = 10, other = 1 } },
-	tools = { empty = 0.4, rarity = 1, sorts = { other = 9, ammo = 1 } },
+	tools = { empty = 0.4, rarity = 1, sorts = { other = 9, ammo = 1, part = 1 } },
 	clothes = { empty = 0.4, rarity = 1, sorts = { worn = 8, bag = 3, armor = 1, money = 2 } },
 	weapon = {
 		empty = 0.3,
 		rarity = 0.8,
-		sorts = { ammo = 5, magazine = 4, gun = 2, armor = 1, bag = 1 },
+		sorts = { ammo = 5, magazine = 4, part = 4, gun = 2, armor = 1, bag = 1 },
 	},
 	crate = {
 		empty = 0.15,
 		rolls = { 1, 4 },
 		rarity = 0.95,
-		sorts = { other = 5, ammo = 4, food = 3, magazine = 2, medical = 2, worn = 1, money = 1, gun = 0.4 },
+		sorts = {
+			other = 5,
+			ammo = 4,
+			food = 3,
+			magazine = 2,
+			medical = 2,
+			worn = 1,
+			money = 1,
+			part = 1,
+			gun = 0.4,
+		},
 	},
 	medbox = { empty = 0.1, rolls = { 1, 3 }, rarity = 0.85, sorts = { medical = 1 } },
 	gunbox = {
 		empty = 0.05,
 		rolls = { 2, 4 },
 		rarity = 0.7,
-		sorts = { ammo = 5, magazine = 5, gun = 3, armor = 2 },
+		sorts = { ammo = 5, magazine = 5, part = 6, gun = 3, armor = 2 },
 	},
 	safe = {
 		empty = 0.2,
@@ -74,6 +87,8 @@ function LootRoll.sort(def: Types.Def): Sort
 		return "gun"
 	elseif def.magazine then
 		return "magazine"
+	elseif def.part then
+		return "part"
 	elseif def.ammo then
 		return "ammo"
 	elseif def.medical then
@@ -143,6 +158,21 @@ local function roundFor(caliber: string): Types.Def?
 	return cheapest
 end
 
+-- The cheapest magazine of the size a gun comes with.
+function LootRoll.magazineFor(gunId: string): Types.Def?
+	local gun = Guns.get(gunId)
+	local best: Types.Def? = nil
+	for _, def in Items.list do
+		local mag = def.magazine
+		if gun and mag and mag.size == gun.magSize and table.find(mag.fits, gunId) then
+			if best == nil or def.price < best.price then
+				best = def
+			end
+		end
+	end
+	return best
+end
+
 local function fillMagazine(item: Item, def: Types.Def, random: Random)
 	local magazine = def.magazine :: { caliber: string, size: number, fits: { string } }
 	local round = roundFor(magazine.caliber)
@@ -163,15 +193,19 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 	elseif def.magazine then
 		fillMagazine(item, def, random)
 	elseif def.gun then
-		for _, other in Items.list do
-			if other.magazine and table.find(other.magazine.fits, def.id) then
-				local mag = Inventory.new(other.id, newUid())
-				mag.found = true
-				fillMagazine(mag, other, random)
-				item.parts = { magazine = mag }
-				break
-			end
+		Gunsmith.factory(item, newUid)
+		local other = LootRoll.magazineFor(def.id)
+		if other then
+			local mag = Inventory.new(other.id, newUid())
+			fillMagazine(mag, other, random)
+			local parts: { [string]: Item } = item.parts or {}
+			parts.magazine = mag
+			item.parts = parts
 		end
+		Inventory.walk(item, function(part)
+			part.found = true
+			return false
+		end)
 	end
 	if def.armor then
 		item.durability = math.ceil(def.armor.durability * (0.45 + 0.55 * random()))

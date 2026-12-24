@@ -146,7 +146,7 @@ local function save(name: string, more: any)
 				w, h = h, w
 			end
 			image =
-				`<img src="file://{icons}/{e.picture}.png" style="position:absolute;object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.pictureFade or 0)};{if e.turned
+				`<img src="file://{icons}/{e.picture}.png" style="position:absolute;object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.fade or 0)};{if e.turned
 					then "transform:rotate(-90deg)"
 					else ""}">`
 		end

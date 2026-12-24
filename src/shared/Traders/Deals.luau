@@ -111,7 +111,7 @@ local function give(stash: Item, id: string, count: number, newUid: Inventory.Ne
 	local def = assert(Items.get(id))
 	local left = count
 	while left > 0 do
-		local item = Inventory.new(id, newUid())
+		local item = Traders.make(id, newUid)
 		local amount = math.min(left, def.stack)
 		if def.stack > 1 then
 			item.count = amount
@@ -210,7 +210,7 @@ function Deals.buy(
 	record.bought[offer.id] = (record.bought[offer.id] or 0) + count
 	local def = assert(Items.get(offer.item))
 	if not def.money then
-		record.rep += Traders.repFor(def.price * offer.count * count)
+		record.rep += Traders.repFor(offer.worth * offer.count * count)
 	end
 	return nil
 end

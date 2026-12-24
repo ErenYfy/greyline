@@ -18,10 +18,12 @@ export type Element = {
 	colour: Style.Colour?,
 	align: ("left" | "right" | "middle")?,
 	bold: boolean?,
+	round: number?, -- radius of the corners
+	turn: number?, -- degrees, around the middle
 	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
 	turned: boolean?, -- the picture stands on its side
-	pictureFade: number?,
 	action: Action?, -- what a click does
+	cover: boolean?, -- nothing under it can be clicked
 	within: { top: number, bottom: number }?, -- clicks only count between these
 }
 
@@ -98,8 +100,9 @@ function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 	for i = #sheet, 1, -1 do
 		local e = sheet[i]
 		local seen = e.within == nil or (y >= e.within.top and y < e.within.bottom)
-		if e.action and seen and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h then
-			return e.action, i
+		local on = seen and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h
+		if on and (e.action or e.cover) then
+			return e.action, if e.action then i else nil
 		end
 	end
 	return nil, nil
