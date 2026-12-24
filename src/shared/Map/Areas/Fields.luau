@@ -194,7 +194,7 @@ local OUT: { [string]: { number } } =
 	{ south = { 0, 1 }, north = { 0, -1 }, east = { 1, 0 }, west = { -1, 0 } }
 local LOOT = { "tools", "crate", "clothes", "weapon" }
 
-local function barn(s: Sketch.Sketch, put: Put, i: number, about: Barn)
+local function barn(s: Sketch.Sketch, i: number, about: Barn)
 	local w, d = 32, 22
 	if about.long == "z" then
 		w, d = d, w
@@ -458,7 +458,7 @@ function Fields.build(): Sketch.Sketch
 		s:prop(id, x, Ground.height(x, z) - (sink or 0.3), z, turn or 0, scale)
 	end
 	for i, about in Fields.barns do
-		barn(s, put, i, about)
+		barn(s, i, about)
 	end
 	for _, r in RUINS do
 		ruin(s, put, r[1], r[2], r[3], dice)
