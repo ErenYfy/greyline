@@ -530,6 +530,9 @@ function Server.new(together: Shared?): any
 				-- It looks around in this world.
 				loaded.Sight = loaded.Sight or run("src/shared/Sight.luau", "Sight")
 				return loaded.Sight
+			elseif what.path == "/Shared/Map/Builder" then
+				loaded.Builder = loaded.Builder or run("src/shared/Map/Builder.luau", "Builder")
+				return loaded.Builder
 			elseif what.path == "/Shared/Guns/Punch" then
 				loaded.Punch = loaded.Punch or run("src/shared/Guns/Punch.luau", "Punch")
 				return loaded.Punch

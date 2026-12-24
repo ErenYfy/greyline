@@ -25,6 +25,7 @@ export type Action =
 	| "check"
 	| "inventory"
 	| "interact"
+	| "leave"
 	| "heal"
 	| "raid"
 	| "grenade"
@@ -60,6 +61,7 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	grenade = { Enum.KeyCode.ButtonR1 },
 	nextGrenade = { Enum.KeyCode.DPadRight },
 	melee = { Enum.KeyCode.ButtonR3 },
+	leave = { Enum.KeyCode.Backspace }, -- walking in the hideout
 	nextGun = { Enum.KeyCode.DPadDown },
 	quick4 = { Enum.KeyCode.Four },
 	quick5 = { Enum.KeyCode.Five },

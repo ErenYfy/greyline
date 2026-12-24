@@ -34,6 +34,7 @@ local NOWHERE = Vector2.new(-1e4, -1e4)
 local gui: ScreenGui
 local cursor: Frame
 local always = false -- the lobby is all menu
+local resting = false -- a controller walks now, there is nothing to point at
 local active = false -- the controller moves the cursor now
 local at = Vector2.zero -- of the cursor or the finger
 local pan = Vector2.zero
@@ -80,6 +81,10 @@ function Pointer.stay()
 	always = true
 end
 
+function Pointer.rest(on: boolean)
+	resting = on
+end
+
 function Pointer.kind(): Kind
 	return Input.device()
 end
@@ -98,6 +103,11 @@ end
 -- Where it is on the lobby's page, which may be bigger than the screen.
 function Pointer.onPage(): Vector2
 	return Pointer.at() + pan
+end
+
+-- How far the page is moved on the screen.
+function Pointer.pan(): Vector2
+	return pan
 end
 
 function Pointer.setPan(by: Vector2)
@@ -261,7 +271,7 @@ local function step(dt: number)
 	if now then
 		act(Touch.step(now, os.clock()))
 	end
-	local wanted = Input.device() == "pad" and (always or Input.inMenu())
+	local wanted = Input.device() == "pad" and not resting and (always or Input.inMenu())
 	if wanted ~= active then
 		wake(wanted)
 	end
