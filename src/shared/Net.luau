@@ -17,6 +17,7 @@ export type Name =
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
+	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position
 	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
@@ -51,6 +52,7 @@ local NAMES: { Name } = {
 	"HealthUse",
 	"HealthCancel",
 	"HealthDied",
+	"HitHeard",
 	"GrenadePick",
 	"GrenadePull",
 	"GrenadeThrow",

@@ -1,0 +1,159 @@
+--!strict
+-- What others see of someone's arms while they throw, swing, treat a wound or
+-- change magazines. Pure maths from the middle between the shoulders, looking
+-- along -Z, in studs. The body turns it to where its own chest is.
+local Ease = require("../Core/Ease")
+
+type Key = { at: number, hand: Vector3, turn: Vector3 }
+
+-- A hand is nil when it stays where it is, on the gun or at the side.
+export type Pose = {
+	right: Vector3?,
+	left: Vector3?,
+	item: CFrame?, -- which way the item in the right hand is turned
+	bag: boolean, -- the item stands on the left hand instead
+}
+
+local ActPose = {}
+
+ActPose.PULL = 0.5
+ActPose.THROW = 0.36 -- the same as Grenades.RELEASE / the share at which it leaves
+
+local function along(keys: { Key }, at: number): (Vector3, CFrame)
+	local from, to = keys[#keys], keys[#keys]
+	for i = 2, #keys do
+		if at < keys[i].at then
+			from, to = keys[i - 1], keys[i]
+			break
+		end
+	end
+	local t = if to.at > from.at then Ease.ramp(at, from.at, to.at) else 1
+	local turn = from.turn:Lerp(to.turn, t)
+	return from.hand:Lerp(to.hand, t),
+		CFrame.Angles(0, math.rad(turn.Y), 0) * CFrame.Angles(math.rad(turn.X), 0, 0) * CFrame.Angles(
+			0,
+			0,
+			math.rad(turn.Z)
+		)
+end
+
+local PULL: { Key } = {
+	{ at = 0, hand = Vector3.new(0.9, -1.2, -0.6), turn = Vector3.zero },
+	{ at = 0.45, hand = Vector3.new(0.3, -0.35, -1.2), turn = Vector3.zero },
+	{ at = 0.7, hand = Vector3.new(0.35, -0.35, -1.2), turn = Vector3.zero },
+	{ at = 1, hand = Vector3.new(1.5, 0.55, 0.35), turn = Vector3.new(30, 0, 0) },
+}
+local THROW: { Key } = {
+	{ at = 0, hand = Vector3.new(1.5, 0.55, 0.35), turn = Vector3.new(30, 0, 0) },
+	{ at = 0.16, hand = Vector3.new(1.35, 1, 0.45), turn = Vector3.new(50, 0, 0) },
+	{ at = 0.36, hand = Vector3.new(0.75, 0.75, -1.5), turn = Vector3.new(-20, 0, 0) },
+	{ at = 0.7, hand = Vector3.new(0.2, -0.5, -1.4), turn = Vector3.new(-60, 0, 0) },
+	{ at = 1, hand = Vector3.new(0.7, -0.9, -1), turn = Vector3.new(-60, 0, 0) },
+}
+local TOSS: { Key } = {
+	{ at = 0, hand = Vector3.new(1.5, 0.55, 0.35), turn = Vector3.zero },
+	{ at = 0.16, hand = Vector3.new(1.3, -1.2, 0.5), turn = Vector3.zero },
+	{ at = 0.36, hand = Vector3.new(0.9, -0.3, -1.5), turn = Vector3.zero },
+	{ at = 1, hand = Vector3.new(0.8, -0.9, -1), turn = Vector3.zero },
+}
+-- They land at 0.42, the same as in first person.
+local SWINGS: { [string]: { Key } } = {
+	slash = {
+		{ at = 0, hand = Vector3.new(1.2, -1, -0.5), turn = Vector3.new(20, 0, 0) },
+		{ at = 0.22, hand = Vector3.new(1.7, 0.65, -0.35), turn = Vector3.new(60, -40, -30) },
+		{ at = 0.42, hand = Vector3.new(0.6, 0.15, -1.6), turn = Vector3.new(15, 30, -60) },
+		{ at = 0.6, hand = Vector3.new(-0.5, -0.45, -1.2), turn = Vector3.new(0, 85, -75) },
+		{ at = 1, hand = Vector3.new(0.8, -1, -0.8), turn = Vector3.new(10, 20, 0) },
+	},
+	stab = {
+		{ at = 0, hand = Vector3.new(1.2, -1, -0.5), turn = Vector3.new(10, 0, 0) },
+		{ at = 0.28, hand = Vector3.new(1.3, -0.2, 0.2), turn = Vector3.new(5, 0, 0) },
+		{ at = 0.42, hand = Vector3.new(0.4, 0.1, -1.7), turn = Vector3.new(0, 0, 0) },
+		{ at = 0.56, hand = Vector3.new(0.45, 0.05, -1.6), turn = Vector3.new(0, 0, 0) },
+		{ at = 1, hand = Vector3.new(1, -1, -0.7), turn = Vector3.new(0, 0, 0) },
+	},
+	chop = {
+		{ at = 0, hand = Vector3.new(1.2, -1, -0.5), turn = Vector3.new(30, 0, 0) },
+		{ at = 0.28, hand = Vector3.new(0.95, 1.4, 0), turn = Vector3.new(110, 0, 0) },
+		{ at = 0.42, hand = Vector3.new(0.5, 0.2, -1.6), turn = Vector3.new(5, 0, 0) },
+		{ at = 0.6, hand = Vector3.new(0.4, -0.7, -1.3), turn = Vector3.new(-35, 0, 0) },
+		{ at = 1, hand = Vector3.new(1, -1, -0.7), turn = Vector3.new(0, 0, 0) },
+	},
+}
+
+-- From the pocket to behind the shoulder. Stays there until it's thrown.
+function ActPose.pull(now: number): Pose
+	local t = math.min(1, now / ActPose.PULL)
+	local right, turn = along(PULL, t)
+	local left = if t < 0.75 then along(PULL, math.min(t, 0.5)) + Vector3.new(-0.35, 0, 0) else nil
+	return { right = right, left = left, item = turn, bag = false }
+end
+
+function ActPose.throw(now: number, toss: boolean): Pose
+	local t = math.min(1, now / ActPose.THROW)
+	local right, turn = along(if toss then TOSS else THROW, t)
+	-- Out of the hand after the release.
+	return { right = right, left = nil, item = if t < 0.36 then turn else nil, bag = false }
+end
+
+-- `grip` is how far ahead of the right hand the left one holds a long tool.
+function ActPose.swing(move: string, progress: number, grip: number?): Pose
+	local right, turn = along(SWINGS[move], math.min(1, progress))
+	return {
+		right = right,
+		left = if grip then right + turn.LookVector * grip else nil,
+		item = turn,
+		bag = false,
+	}
+end
+
+function ActPose.use(move: string, now: number): Pose
+	if move == "wrap" then
+		local around = now * 2 * math.pi / 1.1
+		return {
+			right = Vector3.new(0.15, -0.35 + 0.28 * math.sin(around), -1.25 + 0.25 * math.cos(around)),
+			left = Vector3.new(0.45, -0.4, -1.3),
+			item = CFrame.Angles(around, 0, math.rad(90)),
+			bag = false,
+		}
+	elseif move == "swallow" then
+		local bite = Ease.window(now % 1.5, 0.45, 0.8, 1, 1.35)
+		return {
+			right = Vector3.new(0.7, -0.45, -1.2):Lerp(Vector3.new(0.12, 0.62, -0.95), bite),
+			left = nil,
+			item = CFrame.Angles(math.rad(12 + 55 * bite), 0, 0),
+			bag = false,
+		}
+	elseif move == "inject" then
+		return {
+			right = Vector3.new(0.8, 0, -1.1):Lerp(Vector3.new(0.2, -0.2, -1.3), Ease.ramp(now, 0.4, 0.6)),
+			left = Vector3.new(0.35, -0.5, -1.35),
+			item = CFrame.Angles(0, 0, math.rad(60)),
+			bag = false,
+		}
+	end
+	local reach = Ease.window(now % 1.3, 0.1, 0.4, 0.65, 1)
+	return {
+		right = Vector3.new(0.9, -0.5, -1):Lerp(Vector3.new(0, -0.25, -1.3), reach),
+		left = Vector3.new(-0.25, -0.65, -1.3),
+		item = CFrame.Angles(0, math.pi, 0),
+		bag = true,
+	}
+end
+
+-- Where the left hand is while changing magazines: 0 at the gun, 1 at the vest.
+-- The second answer is whether the gun has a magazine in it.
+function ActPose.reload(progress: number): (number, boolean)
+	return Ease.window(progress, 0.14, 0.32, 0.42, 0.6), progress < 0.14 or progress > 0.62
+end
+
+ActPose.VEST = Vector3.new(-0.35, -0.75, -0.75)
+
+-- Pulls a point in until the arm reaches it.
+function ActPose.within(shoulder: Vector3, arm: number, point: Vector3): Vector3
+	local away = point - shoulder
+	local far = arm * 0.98
+	return if away.Magnitude > far then shoulder + away.Unit * far else point
+end
+
+return ActPose

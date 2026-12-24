@@ -152,7 +152,7 @@ local function onPull(player: Player)
 		Net.event("GrenadePick"):FireClient(player, nil, 0)
 		return
 	end
-	if not Health.alive(character) or not Hands.take(player, "grenade") then
+	if not Health.alive(character) or not Hands.take(player, "grenade", `pull {id}`) then
 		return
 	end
 	Inventory.remove(person, items[1].uid)
@@ -182,6 +182,7 @@ local function onThrow(player: Player, direction: unknown, toss: unknown)
 		return
 	end
 	letGo(player)
+	Hands.act(hold.character, if toss == true then "toss" else "throw")
 	local aim = (direction :: Vector3).Unit
 	-- Right in front of a wall it leaves from the eyes, never from behind the wall.
 	local from = head.Position

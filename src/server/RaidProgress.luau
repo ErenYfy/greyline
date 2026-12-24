@@ -90,7 +90,7 @@ local function onPlace(player: Player, spot: unknown)
 		return
 	end
 	local id, from = spot :: string, body.Position
-	if not near(id, from) or possible(player, id) == nil or not Hands.take(player, "quest") then
+	if not near(id, from) or possible(player, id) == nil or not Hands.take(player, "quest", "hide") then
 		return
 	end
 	jobs += 1

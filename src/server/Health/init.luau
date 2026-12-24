@@ -69,6 +69,7 @@ local Health = {}
 local TICK = 0.5 -- seconds between bleeding, hunger and thirst
 local LOW = 20 -- energy or water below which breath comes back slowly
 local FAR_DAMAGE = 0.5 -- share of the damage a round keeps when all its speed is gone
+local HEARD = 160 -- studs a blow on someone can be heard
 
 local patients: { [Model]: Patient } = {}
 local hurtListeners: { (character: Model, by: Model?, zone: Zone) -> () } = {}
@@ -275,6 +276,21 @@ local function injure(
 	end
 end
 
+-- Lets everyone close by hear what a blow landed on.
+local function heard(position: Vector3, zone: Zone, armored: boolean, blade: boolean)
+	local what = if armored and zone == "head"
+		then "helmet"
+		elseif armored then "plate"
+		elseif blade then "stab"
+		else "flesh"
+	for _, player in Players:GetPlayers() do
+		local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
+		if head and (head.Position - position).Magnitude < HEARD then
+			Net.event("HitHeard"):FireClient(player, what, position)
+		end
+	end
+end
+
 local function strike(
 	patient: Patient,
 	zone: Zone,
@@ -296,6 +312,9 @@ local function strike(
 		else
 			InventoryServer.touched(patient.player)
 		end
+	end
+	if struck and patient.blow == nil then
+		heard(struck.Position, zone, #result.struck > 0, shot.cause == "melee")
 	end
 	result.wound.light *= shot.bleed or 1
 	result.wound.heavy *= shot.bleed or 1
@@ -504,7 +523,7 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 	else
 		return false
 	end
-	if not Hands.take(player, "health") then
+	if not Hands.take(player, "health", `treat {item.id}`) then
 		return false
 	end
 	patient.using = { uid = item.uid, zone = zone, endsAt = os.clock() + time }

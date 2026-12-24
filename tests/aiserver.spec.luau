@@ -213,6 +213,7 @@ return {
 		for i, model in all do
 			assert(model:GetAttribute("Holding") == "ar556_sentry" and model:GetAttribute("Low"))
 			assert(model:FindFirstChild("HeldGun"), "no gun in its hands")
+			assert(string.find(model:GetAttribute("Worn"), "uniform_drifter"), "no clothes")
 			before[i] = model.PrimaryPart.Position
 		end
 		world.pass(15)

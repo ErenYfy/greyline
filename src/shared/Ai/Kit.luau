@@ -7,6 +7,8 @@ local GunLoad = require("../Inventory/GunLoad")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
+local Rules = require("../Wear/Rules")
+local Worn = require("../Wear/Worn")
 
 local Kit = {}
 
@@ -88,8 +90,9 @@ function Kit.make(
 	for _, worn in WORN do
 		if random() < worn.low + (worn.high - worn.low) * boss then
 			local choices: { Items.Def } = {}
+			local on = Worn.list(person)
 			for _, def in Items.list do
-				if table.find(def.slots, worn.slot) then
+				if table.find(def.slots, worn.slot) and Rules.clash(on, def.id) == nil then
 					table.insert(choices, def)
 				end
 			end
