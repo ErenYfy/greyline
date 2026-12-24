@@ -60,7 +60,8 @@ end
 
 -- What the interact key would do, ready to show.
 function Interact.text(): string?
-	return if current then words(current) else offered and offered.text
+	local text = if current then words(current) else offered and offered.text
+	return if text then Input.show(text) else nil
 end
 
 -- Asked all the time while there is nothing to take.

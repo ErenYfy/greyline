@@ -418,6 +418,7 @@ end
 export type Key = { key: string, text: string }
 
 local LETTER = 0.5 -- how wide a letter is on average, for its size
+local SHADE = 0.47 -- a little less, or long lines get a patch much too wide
 
 -- A faint dark patch under letters that stand on the game itself, so they can
 -- be read on snow and on tiles too. `text` is only for its length; `side` is
@@ -432,7 +433,7 @@ function Widgets.shade(
 	side: number,
 	fade: number?
 )
-	local w, pad = #text * size * LETTER + 24 * s, 12 * s
+	local w, pad = #text * size * SHADE + 24 * s, 12 * s
 	add(sheet, {
 		x = x - w * side + pad * (side * 2 - 1),
 		y = y - 2 * s,
@@ -452,11 +453,14 @@ function Widgets.prompt(
 	y: number,
 	s: number,
 	text: string,
-	colour: Style.Colour?
+	colour: Style.Colour?,
+	plain: boolean? -- stands on a panel, so it needs no dark patch
 )
 	local key, rest = string.match(text, "^(%[.-%])%s*(.*)$")
 	local size, room = 17 * s, 900 * s
-	Widgets.shade(sheet, middle, y, s, text, size, 0.5)
+	if not plain then
+		Widgets.shade(sheet, middle, y, s, text, size, 0.5)
+	end
 	if key == nil or rest == nil then
 		Sheet.text(sheet, middle - room / 2, y, room, text, {
 			size = size,
@@ -468,7 +472,8 @@ function Widgets.prompt(
 	local letter, gap = size * LETTER, px(8, s)
 	local keyW = #key * letter
 	local x = middle - (keyW + gap + #rest * letter) / 2
-	Sheet.text(sheet, x - keyW, y, keyW * 2, key, {
+	-- Room on the left: the player may have it on a key with a longer name.
+	Sheet.text(sheet, x - 160 * s, y, keyW + 160 * s, key, {
 		size = size,
 		bold = true,
 		colour = Style.accent,

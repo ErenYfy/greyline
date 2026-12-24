@@ -1,0 +1,151 @@
+--!strict
+-- The settings page. In the lobby it is a page like the others, in a raid it
+-- opens over the game. Menu/SettingsLayout decides what it looks like.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Input = require("./Input")
+local InventoryClient = require("./InventoryClient")
+local Keys = require(ReplicatedStorage.Shared.Keys)
+local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Settings = require("./Settings")
+local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
+local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local SheetView = require("./SheetView")
+
+local SettingsScreen = {}
+
+local NOTICE = 4 -- seconds
+
+local waiting: string? = nil
+local notice: string? = nil
+local noticeUntil = 0
+
+local function stopWaiting()
+	waiting = nil
+	Input.grab(nil)
+end
+
+local function ask(id: string)
+	waiting = id
+	Input.grab(function(key)
+		if key == "Escape" then
+			stopWaiting()
+			return true
+		end
+		local new = Keys.set(Settings.get().keys, id, key)
+		if new then
+			Settings.change("keys", new)
+			-- Let go a moment later, or the same click also counts for the page.
+			task.defer(stopWaiting)
+		elseif key ~= "MouseMovement" and key ~= "MouseWheel" then
+			notice, noticeUntil = `{Keys.name(key)} can't be used for this`, os.clock() + NOTICE
+		end
+		return true
+	end)
+end
+
+local function solve(width: number, height: number, raid: boolean, notes: { [string]: string }?): Sheet.Sheet
+	local stash = InventoryClient.stash()
+	return SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = Settings.get(),
+		waiting = waiting,
+		notice = if os.clock() < noticeUntil then notice else nil,
+		raid = raid,
+		marks = if stash then Money.has(stash) else nil,
+		notes = notes,
+	})
+end
+
+function SettingsScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
+	return solve(width, height, false, notes)
+end
+
+function SettingsScreen.click(action: Sheet.Action)
+	if waiting then
+		return -- this click is the new key
+	elseif action.name == "set" then
+		Settings.change(action.arg.id, action.arg.value)
+	elseif action.name == "key" then
+		ask(action.arg)
+	elseif action.name == "hints" then
+		Settings.change("hints", 0)
+		notice, noticeUntil = "You get the hints again in your next raid", os.clock() + NOTICE
+	elseif action.name == "reset" then
+		Settings.reset()
+	end
+end
+
+SettingsScreen.close = stopWaiting
+
+-- In a raid: the settings key opens and closes it over the game.
+function SettingsScreen.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Settings"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 15
+	gui.Enabled = false
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- A first-person camera holds the mouse unless a modal button is showing.
+	local back = Instance.new("TextButton")
+	back.Modal = true
+	back.Text = ""
+	back.BackgroundTransparency = 1
+	back.Size = UDim2.fromScale(1, 1)
+	back.ZIndex = 0
+	back.Parent = gui
+	local view = SheetView.new(gui)
+	local sheet: Sheet.Sheet = {}
+
+	local function show(open: boolean)
+		if gui.Enabled == open then
+			return
+		end
+		stopWaiting()
+		gui.Enabled = open
+		UserInputService.MouseIconEnabled = open
+		Input.setMenu(open, "settings")
+	end
+	Input.onPressed("settings", function()
+		if gui.Enabled then
+			show(false)
+		elseif not Input.inMenu() then
+			show(true)
+		end
+	end)
+	for _, over in { "HealthDied", "RaidResult" } :: { Net.Name } do
+		Net.event(over).OnClientEvent:Connect(function()
+			show(false)
+		end)
+	end
+	UserInputService.InputBegan:Connect(function(input)
+		if not gui.Enabled or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+			return
+		end
+		local at = UserInputService:GetMouseLocation()
+		local action = Sheet.at(sheet, at.X, at.Y)
+		if action == nil then
+			return
+		elseif action.name == "back" and waiting == nil then
+			show(false)
+		else
+			SettingsScreen.click(action)
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		if gui.Enabled then
+			sheet = solve(gui.AbsoluteSize.X, gui.AbsoluteSize.Y, true)
+			local at = UserInputService:GetMouseLocation()
+			local _, hover = Sheet.at(sheet, at.X, at.Y)
+			view:draw(sheet, hover)
+		end
+	end)
+end
+
+return SettingsScreen

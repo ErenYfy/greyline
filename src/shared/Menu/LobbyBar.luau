@@ -17,6 +17,7 @@ local TABS: { { page: string, text: string } } = {
 	{ page = "quests", text = "QUESTS" },
 	{ page = "insurance", text = "INSURANCE" },
 	{ page = "uniform", text = "UNIFORM" },
+	{ page = "settings", text = "SETTINGS" },
 }
 
 -- `notes`, by page, are small words for what waits there, such as "2 ready".
