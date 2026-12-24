@@ -46,6 +46,7 @@ local WITHOUT: { [string]: { [string]: number } } = {
 }
 local SHOULDER_KG = 0.03 -- less recoil for every extra kilo
 local SLOW_KG = 0.04 -- slower to the eye for every extra kilo
+local TUBE = "tube_rifle_std" -- a model without an item, for guns that have no tube
 local HANDLING = 150 -- this many points would halve the time twice over
 local GRIP_DROP = 0.12 -- studs the hand sits lower on an upright grip
 
@@ -276,6 +277,16 @@ function Build.layout(gun: Item): Layout
 			end
 			fitted[uid] = one
 			table.insert(layout.parts, one)
+			if data.tube and part.kind == "stock" and table.find(part.codes, "LONGTUBE") == nil then
+				table.insert(layout.parts, {
+					id = TUBE,
+					uid = `{uid}+tube`,
+					kind = "tube",
+					frame = spot.frame,
+					without = {},
+					stretch = 0,
+				})
+			end
 		end
 	end
 	-- The gun's own sights fold away under another one.

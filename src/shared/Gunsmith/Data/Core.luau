@@ -375,6 +375,7 @@ local list: { Types.Part } = {
 		name = "Charging handle",
 		short = "Charging",
 		codes = { "ARCH" },
+		made = true,
 	},
 	{
 		id = "ch_sentry_ext",
