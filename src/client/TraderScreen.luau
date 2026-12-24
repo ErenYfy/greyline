@@ -86,6 +86,9 @@ local actions: { [string]: (arg: any) -> () } = {
 	buy = function()
 		Net.event("TraderAsk"):FireServer("buy", trader, pick, count)
 	end,
+	repair = function()
+		Net.event("TraderAsk"):FireServer("repair", trader, onTable)
+	end,
 	sell = function()
 		Net.event("TraderAsk"):FireServer("sell", trader, onTable)
 	end,

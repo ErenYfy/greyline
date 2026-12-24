@@ -312,6 +312,32 @@ return {
 		assert(Deals.sell(mine, "broker", { crowns.uid }, NOW, uid) == nil)
 		assert(count(mine.stash, "marks") == marks + math.floor(amount * 130 * 0.92 + 1e-6))
 	end,
+	["the Tinker makes guns and armor new again, and nobody earns by it"] = function()
+		local rifle, vest, bandage = Traders.make("ar556_sentry", uid), new("vest_soft"), new("bandage")
+		rifle.durability, vest.durability = 40, 3
+		local mine = account({ rifle, vest, bandage, new("marks", 200000) })
+		local cost = Deals.repairs(Traders.get("tinker"), { rifle, vest, bandage })
+		for _, item in { rifle, vest } do
+			local whole = Inventory.copy(item)
+			whole.durability = nil
+			assert(Traders.repair(item) < Traders.value(whole) and Traders.repair(whole) == nil)
+			for _, trader in Traders.list do
+				local before, after = Traders.worth(trader, item), Traders.worth(trader, whole)
+				assert(before == nil or after - before < Traders.repair(item), trader.id)
+			end
+		end
+		assert(Deals.repair(mine, "quartermaster", { rifle.uid }) == "whole")
+		assert(Deals.repair(mine, "tinker", { bandage.uid }) == "whole")
+		assert(Deals.repair(mine, "tinker", { rifle.uid, rifle.uid }) == "gone")
+		assert(Deals.repair(mine, "tinker", { rifle.uid, vest.uid, bandage.uid }) == nil)
+		assert(count(mine.stash, "marks") == 200000 - cost)
+		local there = Inventory.find(mine.stash, vest.uid).item
+		assert(there.durability == Items.get("vest_soft").armor.durability)
+		assert(Traders.condition(Inventory.find(mine.stash, rifle.uid).item) == 1)
+		there.durability = 1
+		Deals.pay(mine.stash, "marks", count(mine.stash, "marks"))
+		assert(Deals.repair(mine, "tinker", { vest.uid }) == "money" and there.durability == 1)
+	end,
 	["a bag with something in it isn't bought"] = function()
 		local bag: any = { uid = "bag", id = "bandage", uses = 1, grids = { { { item = new("pliers") } } } }
 		local worth, why = Traders.worth(Traders.get("ilse"), bag)
@@ -411,7 +437,7 @@ return {
 		local before = count(saves.data(player).stash, "marks")
 		local junk: { any } =
 			{ 0 / 0, -1, 0.5, "", "ilse", "bandage", {}, { 5 }, { a = "b" }, true, math.huge }
-		for _, name in { "buy", "sell", "look", "nothing", 5, {} } :: { any } do
+		for _, name in { "buy", "sell", "repair", "look", "nothing", 5, {} } :: { any } do
 			for _, a in junk do
 				for _, b in junk do
 					world.pass(0.25)

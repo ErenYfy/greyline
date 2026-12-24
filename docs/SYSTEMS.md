@@ -71,6 +71,8 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
 
+The Tinker repairs guns and armor for Marks (`Traders.repair`). Prices, loot, quests and trust are held together by `tests/economy.spec`: when it fails after a new item, look at the price first.
+
 Gear from the free start kit has `issued` set. Traders don't take it, so nobody can earn by dying.
 
 ## The hideout

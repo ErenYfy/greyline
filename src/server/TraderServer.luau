@@ -36,6 +36,20 @@ end
 -- The arguments come from a client: check the type of each before using it.
 type Action = (mine: Deals.Account, args: { unknown }) -> string?
 
+local function readUids(sent: unknown): { string }?
+	if type(sent) ~= "table" then
+		return nil
+	end
+	local uids: { string } = {}
+	for _, uid in sent :: { unknown } do
+		if not Validate.string(uid, 80) or #uids >= Deals.MOST_SOLD then
+			return nil
+		end
+		table.insert(uids, uid :: string)
+	end
+	return uids
+end
+
 local actions: { [string]: Action } = {
 	-- trader, offer, how often
 	buy = function(mine, args)
@@ -51,18 +65,18 @@ local actions: { [string]: Action } = {
 	end,
 	-- trader, list of item uids
 	sell = function(mine, args)
-		local trader, sent = args[1], args[2]
-		if not Validate.string(trader, 40) or type(sent) ~= "table" then
+		local uids = readUids(args[2])
+		if not Validate.string(args[1], 40) or uids == nil then
 			return "gone"
 		end
-		local uids: { string } = {}
-		for _, uid in sent :: { unknown } do
-			if not Validate.string(uid, 80) or #uids >= Deals.MOST_SOLD then
-				return "count"
-			end
-			table.insert(uids, uid :: string)
+		return Deals.sell(mine, args[1] :: string, uids, os.time(), Saves.newUid)
+	end,
+	repair = function(mine, args)
+		local uids = readUids(args[2])
+		if not Validate.string(args[1], 40) or uids == nil then
+			return "gone"
 		end
-		return Deals.sell(mine, trader :: string, uids, os.time(), Saves.newUid)
+		return Deals.repair(mine, args[1] :: string, uids)
 	end,
 }
 
