@@ -24,7 +24,16 @@ export type Totals = {
 export type Layout = {
 	-- The gun's own meshes: how far one moved with its part, or false when it's off.
 	own: { [string]: CFrame | false },
-	parts: { { id: string, uid: string, kind: string, frame: CFrame } }, -- models of their own
+	parts: { Fitted }, -- models of their own
+}
+
+export type Fitted = {
+	id: string,
+	uid: string,
+	kind: string,
+	frame: CFrame,
+	without: { [string]: boolean }, -- meshes of the model that are off
+	stretch: number, -- how much further forward its SightFront is
 }
 
 local Build = {}
@@ -121,6 +130,11 @@ local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig, data: Types.GunSlot
 	return at
 end
 
+-- The top sight is the one to look through, not the small one next to it.
+local function main(spot: Fit.Spot): boolean
+	return string.find(spot.path, "offset", 1, true) == nil and string.find(spot.path, "/dot", 1, true) == nil
+end
+
 -- The gun to shoot with. Nil when a part it can't do without is missing.
 function Build.gun(item: Item): Guns.Gun?
 	local base = Guns.get(item.id)
@@ -140,18 +154,16 @@ function Build.gun(item: Item): Guns.Gun?
 			continue
 		end
 		local has: { [string]: Vector3? } = (part.points or {}) :: any
-		-- The top sight is the one to look through, not the small one next to it.
-		local main = string.find(spot.path, "offset", 1, true) == nil
-			and string.find(spot.path, "/dot", 1, true) == nil
 		local rear, front = has.EyeRear or has.RearAperture, has.EyeFront or has.FrontPost
-		if part.kind == "optic" and main and not sighted and rear and front then
+		if part.kind == "optic" and main(spot) and not sighted and rear and front then
 			sighted = true
 			zoom *= Fit.zoom(part.id)
 			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
 		elseif part.kind == "magnifier" then
 			zoom *= Fit.zoom(part.id)
-		elseif part.kind == "irons" and not sighted and rear and front then
-			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
+		elseif part.kind == "irons" and not sighted and rear and front and math.abs(rear.X) < 0.02 then
+			points.RearAperture = spot.frame * rear
+			points.FrontPost = spot.frame * (front - Vector3.new(0, 0, spot.stretch))
 		elseif part.kind == "foregrip" then
 			local upright = string.find(part.id, "vert", 1, true) or string.find(part.id, "pod", 1, true)
 			local hand = points.Handguard
@@ -209,6 +221,7 @@ function Build.layout(gun: Item): Layout
 	end
 	local scoped = false
 	local hidden: { string } = {}
+	local fitted: { [string]: Fitted } = {} -- by the item's uid
 	for _, spot in Fit.spots(gun) do
 		local meshes = data.art[if spot.part then spot.part.id else spot.slot.name]
 		if spot.closed then
@@ -222,26 +235,45 @@ function Build.layout(gun: Item): Layout
 			end
 			continue
 		end
-		if part.kind == "optic" and Fit.zoom(part.id) > 1 then
+		if part.kind == "optic" and main(spot) or part.kind == "magnifier" then
 			scoped = true
 		end
 		for _, mesh in part.hide or {} do
 			table.insert(hidden, mesh)
+		end
+		local host = fitted[spot.holder.uid]
+		for _, mesh in spot.slot.instead or {} do
+			if host then
+				host.without[mesh] = true
+			else
+				table.insert(hidden, mesh)
+			end
+		end
+		if part.kind == "sling" or part.kind == "switch" then
+			continue -- a strap and a cable: they'd have to bend to fit each gun
 		end
 		if meshes and before[part.id] then
 			for _, mesh in meshes do
 				layout.own[mesh] = spot.frame * before[part.id]:Inverse()
 			end
 		elseif part.made then
-			table.insert(layout.parts, {
+			local uid = (spot.item :: Item).uid
+			local one: Fitted = {
 				id = part.id,
-				uid = (spot.item :: Item).uid,
+				uid = uid,
 				kind = part.kind,
 				frame = spot.frame,
-			})
+				without = {},
+				stretch = spot.stretch,
+			}
+			for _, mesh in spot.slot.without or {} do
+				one.without[mesh] = true
+			end
+			fitted[uid] = one
+			table.insert(layout.parts, one)
 		end
 	end
-	-- Open sights fold away under a scope.
+	-- The gun's own sights fold away under another one.
 	if scoped then
 		for name, meshes in data.art do
 			if name == "irons" or string.sub(name, 1, 6) == "irons_" then
