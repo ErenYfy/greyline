@@ -2,13 +2,14 @@
 -- Draws sheets (Shared/Menu/Sheet) and keeps the instances between draws.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local SheetView = {}
 SheetView.__index = SheetView
 
-type Row = { label: TextLabel, stroke: UIStroke }
+type Row = { label: TextLabel, stroke: UIStroke, corner: UICorner?, image: ImageLabel? }
 
 export type SheetView = {
 	draw: (self: SheetView, sheet: Sheet.Sheet, hover: number?) -> (),
@@ -28,6 +29,35 @@ local function colour(c: Style.Colour, lighter: number): Color3
 	)
 end
 
+-- Few elements have these, so they're made when first needed.
+local function extras(row: Row, element: Sheet.Element)
+	local corner = row.corner
+	if element.round and corner == nil then
+		corner = Instance.new("UICorner")
+		corner.Parent = row.label
+		row.corner = corner
+	end
+	if corner then
+		corner.CornerRadius = UDim.new(0, element.round or 0)
+	end
+	local id = if element.picture then Pictures[element.picture] else nil
+	local image = row.image
+	if id and image == nil then
+		image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.fromScale(1, 1)
+		image.ScaleType = Enum.ScaleType.Fit
+		image.Parent = row.label
+		row.image = image
+	end
+	if image then
+		image.Visible = id ~= nil
+		image.Image = id or ""
+		image.ImageTransparency = element.fade or 0
+		image.ZIndex = row.label.ZIndex
+	end
+end
+
 function SheetView.new(parent: Instance): SheetView
 	return setmetatable({ parent = parent, rows = {} :: { Row } }, SheetView) :: any
 end
@@ -41,7 +71,7 @@ local function newRow(parent: Instance, index: number): Row
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = label
 	label.Parent = parent
-	return { label = label, stroke = stroke }
+	return { label = label, stroke = stroke, corner = nil, image = nil }
 end
 
 -- `hover` is the element the mouse is on.
@@ -69,6 +99,8 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 		label.TextColor3 = colour(element.colour or Style.text, 0)
 		label.TextXAlignment = ALIGN[element.align or "left"]
 		label.TextStrokeTransparency = if element.fill then 1 else 0.75
+		label.Rotation = element.turn or 0
+		extras(row, element)
 		label.Visible = true
 	end
 	for i = #sheet + 1, #self.rows do
