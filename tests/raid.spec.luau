@@ -10,9 +10,12 @@ local Queue = harness.shared("Raid/Queue")
 local Rules = harness.shared("Raid/Rules")
 local Sheet = harness.shared("Menu/Sheet")
 local Spawns = harness.shared("Raid/Spawns")
+local Body = harness.shared("Health/Body")
+local Cause = harness.shared("Health/Cause")
 local Blame = harness.shared("Raid/Blame")
 local Standing = harness.shared("Raid/Standing")
 local Squads = harness.shared("Raid/Squads")
+local StatusLayout = harness.shared("Raid/StatusLayout")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local ME, MATE = 1, 2
@@ -300,6 +303,72 @@ return {
 		assert(Sheet.clock(125) == "2:05" and Sheet.clock(-3) == "0:00" and Sheet.clock(2100) == "35:00")
 		assert(Sheet.number(3000) == "3,000" and Sheet.number(150) == "150")
 		assert(Sheet.number(1234567) == "1,234,567" and Sheet.number(123456) == "123,456")
+	end,
+	["what a raid shows fits on every window, and stays away while nothing is wrong"] = function()
+		local body = Body.new()
+		assert(not StatusLayout.hurt(body))
+		local view: any = {
+			now = 0,
+			phase = "running",
+			here = 1,
+			expected = 1,
+			endsAt = 900,
+			showing = false,
+			has = false,
+			quests = {},
+			news = {},
+			exits = {},
+			gained = 0,
+			xp = 0,
+			status = { body = body, bodyFade = 1, stance = "stand", legs = 100, arms = 100 },
+		}
+		view.width, view.height = 1920, 1080
+		assert(#HudLayout.solve(view) == 0, "a healthy soldier sees only the game")
+		for _, part in body.parts do
+			part.hp, part.heavy, part.broken = 1, true, true
+		end
+		body.water, body.energy = 0, 0
+		assert(StatusLayout.hurt(body))
+		view.showing, view.me = true, Vector3.new()
+		view.news = { "Level 2", "Level 3", "Level 4" }
+		view.exit = { id = "south_checkpoint", status = "pay" }
+		view.spot = { item = "field_camera", photo = true, has = false, takes = 2 }
+		for _, def in Extracts.list do
+			table.insert(view.exits, { id = def.id, position = Vector3.new(900, 0, 900), open = true })
+		end
+		for i = 1, 12 do
+			table.insert(view.quests, { text = `Quest {i}`, count = "0/1" })
+		end
+		view.status = {
+			body = body,
+			bodyFade = 0,
+			stance = "prone",
+			legs = 10,
+			arms = 10,
+			gun = { main = "Full", note = "Semi" },
+			grenade = { text = "Frag, 2", fade = 0.5 },
+			prompt = "[F]  Search body",
+			using = { name = "Bandage", share = 0.5 },
+		}
+		local result = { outcome = "extracted", exit = "Rail Tunnel", time = 900, players = 1, enemies = 2 }
+		result.found, result.backAt = 100, 12
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } } do
+			view.width, view.height = size[1], size[2]
+			for _, ended in { false, true } do
+				view.result = if ended then result else nil
+				for _, e in HudLayout.solve(view) do
+					local fits = e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					assert(fits, `{e.text} at {size[1]}`)
+				end
+			end
+		end
+		view.result = nil
+		view.death = { reason = Cause.words("shot", "head", "VK-47"), shown = 0.5 }
+		local words = {}
+		for _, e in HudLayout.solve(view) do
+			table.insert(words, e.text or "")
+		end
+		assert(table.concat(words, " ") == " YOU DIED Shot in the head, VK-47")
 	end,
 	["the lobby screen fits on every window and its buttons do what they say"] = function()
 		local view = {

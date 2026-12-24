@@ -434,6 +434,66 @@ end
 
 export type Key = { key: string, text: string }
 
+local LETTER = 0.5 -- how wide a letter is on average, for its size
+
+-- A faint dark patch under letters that stand on the game itself, so they can
+-- be read on snow and on tiles too. `text` is only for its length; `side` is
+-- where the letters start: 0 left, 0.5 middle, 1 right of x.
+function Widgets.shade(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	s: number,
+	text: string,
+	size: number,
+	side: number,
+	fade: number?
+)
+	local w, pad = #text * size * LETTER + 24 * s, 12 * s
+	add(sheet, {
+		x = x - w * side + pad * (side * 2 - 1),
+		y = y - 2 * s,
+		w = w,
+		h = size * Style.fontScale + 7 * s,
+		fill = Style.back,
+		fade = 0.5 + 0.5 * (fade or 0),
+		round = px(4, s),
+	})
+end
+
+-- What a key does here, in the middle of the game itself. The key in "[F]  Open"
+-- is gold; without a key the line is quieter.
+function Widgets.prompt(
+	sheet: Sheet.Sheet,
+	middle: number,
+	y: number,
+	s: number,
+	text: string,
+	colour: Style.Colour?
+)
+	local key, rest = string.match(text, "^(%[.-%])%s*(.*)$")
+	local size, room = 17 * s, 900 * s
+	Widgets.shade(sheet, middle, y, s, text, size, 0.5)
+	if key == nil or rest == nil then
+		Sheet.text(sheet, middle - room / 2, y, room, text, {
+			size = size,
+			colour = colour or Style.weight,
+			align = "middle",
+		})
+		return
+	end
+	local letter, gap = size * LETTER, px(8, s)
+	local keyW = #key * letter
+	local x = middle - (keyW + gap + #rest * letter) / 2
+	Sheet.text(sheet, x - keyW, y, keyW * 2, key, {
+		size = size,
+		bold = true,
+		colour = Style.accent,
+		align = "right",
+	})
+	Sheet.text(sheet, x + keyW + gap, y, #rest * size * 0.8, rest, { size = size, colour = colour })
+end
+
 -- The dark strip along the bottom, with what the keys do on the right.
 function Widgets.foot(sheet: Sheet.Sheet, width: number, height: number, s: number, keys: { Key }): number
 	local h = px(Widgets.BAR, s)
