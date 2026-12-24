@@ -58,7 +58,7 @@ Intro.HINTS = {
 	{ text = "[H] to treat your wounds", by = { "heal" } },
 	{ text = "[O] shows the time left and the ways out", by = { "raid" } },
 	{ text = "[Middle mouse] shows your squad what you look at", by = { "point" } },
-	{ text = "[K] to say something. Enemies hear it too", by = { "voice" } },
+	{ text = "[K] to say something. Enemies hear it too", by = { "callout" } },
 	{ text = "[P] for the settings: mouse, volume and keys", by = { "settings" } },
 } :: { { text: string, by: { string } } }
 
