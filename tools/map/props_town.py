@@ -7,7 +7,7 @@ import numpy as np
 
 from kit import Shape, beam, box, card, curve, lathe, loft, rod, rot, slab, tube
 from props import (
-    BLACK, BLUE, LABEL, CHROME, CREAM, DARK, GREEN, GREY, NONE, ORANGE, PICTURES, RED, WHITE, YELLOW, car, goods, prop, rng, wheel,
+    BLACK, LABEL, CHROME, CREAM, DARK, GREY, NONE, PICTURES, RED, YELLOW, car, goods, prop, rng,
 )
 
 SIGN = json.loads((PICTURES / "signs.json").read_text())

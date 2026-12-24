@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. Areas are built one at a time; the gas station is the first. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town and the apartment blocks are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
 
 ## How it works
 
@@ -8,6 +8,10 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 - Walls, floors and roads are parts with tiling surfaces (`Surfaces.luau`). Everything else is a prop, one Blender model used many times.
 - `server/Map` makes the ground and the areas when the server starts. `client/Grass` grows grass near the camera only, so it costs no network traffic.
 - Models and pictures are not uploaded yet. Until they are, the server leaves props out and lists them in one warning.
+
+- `Shell:close` hands a finished building to `Dress.luau`, which adds what every house needs from what it already knows: a frame with glass in each window (some broken or boarded), doors that open, rubble under knocked-through walls, plinth, bands, a pitched roof if asked for, ceilings, lamps and dirt. Options are in `Shell.Options`. In an area you only add what is special: signs (`hang`), wall paint (`paint`), floor coverings (`lay`), columns, furniture.
+- A window needs a prop called `window_<style>_<width>x<height>`; the sizes are the list `WINDOWS` in `tools/map/props_town.py`. A size that isn't there stays an empty hole.
+- When the models go up: `exact` and `window` props need precise collision, and the trees' own meshes don't collide at all (`server/Map` puts an invisible trunk there).
 
 ## Tagged parts other systems read
 
@@ -39,7 +43,7 @@ To build one: make its missing models, dress it, then move it from `Map.planned`
 ## Adding an area
 
 1. Add its yard to `Plan.pads`, write `Areas/<Name>.luau`, and add it to the list in `Map/init.luau`.
-2. `lune run tests/run map` walks through it: every room, patrol point and loot spot must be reachable on foot, and loot must lie on something.
+2. `lune run tests/run map` walks through the station, `lune run tests/run layout` through all areas with several floors: every room, patrol point and loot spot must be reachable on foot, and loot must lie on something.
 3. Look at it without Studio (needs Python 3.11 with `bpy numpy scipy pillow`):
 
 ```
@@ -49,4 +53,6 @@ lune run tools/map/dump mapout
 python tools/map/render.py mapout Gasstation all
 ```
 
-New props go in `tools/map/props.py`; run `catalogue.py` after. `export.py` saves them all as FBX.
+A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:in` after it for a room).
+
+New props go in `tools/map/props.py`, or `props_town.py` for houses and streets; run `catalogue.py` after. `export.py` saves them all as FBX.
