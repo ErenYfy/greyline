@@ -70,3 +70,7 @@ New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `p
 - `Lamps.luau` gives every outdoor lamp model its light. Place the model and nothing else. They are on while `Sky.dark` says so (night, thick fog); `Client/Nearby` lights those near the player.
 - `lune run tools/map/fight mapout && python tools/map/fight.py mapout out.png` measures the whole map: how far one is seen, distance to cover, what each start sees, loot and enemies per area, empty land. Leaves count as open.
 - `LIGHT=night|fog|rain|nightfog python tools/map/render.py …` draws an area in that light. `FIELD=x0,z0,x1,z1 lune run tools/map/dump mapout Field` writes a piece of the open land to draw.
+
+## Looking at the whole map
+
+`lune run tools/map/whole` takes about a minute. It walks the whole map on foot from every spawn and names ground nobody reaches, places nobody gets out of (at the canal that only means swimming), things of two areas that stand in each other, and faces at the same height that would flicker. Run it after changing where areas meet. `tools/map/dump <out> Whole` writes everything for a picture from above.
