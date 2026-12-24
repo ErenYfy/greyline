@@ -95,6 +95,36 @@ return {
 		world.pass(6)
 		assert(seen.Reloading == nil)
 	end,
+	["a worn gun jams, and racking it drops the stuck round"] = function()
+		local world, inventory, _, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		local gun = person.parts.primary
+		gun.durability = 0
+		inventory.touched(player)
+		local before, shots = rounds(person), 0
+		local function state()
+			return world.last(player, "GunState")[2]
+		end
+		while not state().wear.jammed do
+			table.insert(gun.parts.magazine.rounds, "ammo_556_fmj")
+			before += 1
+			inventory.touched(player)
+			shoot(world, player)
+			shots += 1
+			assert(shots < 1000, "never jams")
+		end
+		assert(rounds(person) == before - shots)
+		shoot(world, player)
+		assert(rounds(person) == before - shots, "still stuck")
+		world.ask(player, "GunReload", false)
+		assert(player.Character.attributes.Reloading == nil and state().wear.jammed)
+		world.ask(player, "GunReload", true)
+		world.pass(3)
+		assert(not state().wear.jammed or guns.held(player) == gun)
+		assert(rounds(person) == before - shots - 1, `{rounds(person)}`)
+		shoot(world, player)
+		assert(rounds(person) == before - shots - 2, "shoots again")
+	end,
 	["changing guns takes a moment and keeps each gun's own rounds"] = function()
 		local world, inventory, saves, guns = start()
 		local player, person = spawnIn(world, 1, HERE)

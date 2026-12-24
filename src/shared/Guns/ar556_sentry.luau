@@ -17,7 +17,7 @@ local gun: Types.Gun = {
 	aimTime = 0.24,
 	aimZoom = 0.82,
 	recoil = { climb = 0.42, side = 0.16, settle = 0.55, kick = 0.085, tilt = 1.5, aimed = 0.62 },
-	reloadTime = { loaded = 2.15, empty = 2.7 },
+	reloadTime = { loaded = 2.15, empty = 2.7, jam = 1.7 },
 	sounds = "ar556",
 }
 

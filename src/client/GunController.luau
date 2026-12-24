@@ -30,6 +30,7 @@ local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
+local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
 
 local GunController = {}
 
@@ -105,6 +106,7 @@ end
 function GunController.drop()
 	if held then
 		held.model:destroy()
+		Effects.barrelSmoke(nil, 0)
 		held = nil
 	end
 	if rig then
@@ -112,6 +114,8 @@ function GunController.drop()
 		rig = nil
 	end
 end
+
+local RACKED = (Reloads.boxMagazine.jam.charge :: { number })[2] -- the stuck round is out
 
 -- The item in the hands, with its parts.
 local function heldItem(): Items.Item?
@@ -232,7 +236,7 @@ local function tryFire(h: Held, camera: Camera, now: number)
 		return
 	end
 	local why = if h.whole then GunState.blocked(h.gun, h.state, now) else "empty"
-	if why == "empty" or why == "safe" then
+	if why == "empty" or why == "safe" or why == "jam" then
 		if now - pressedAt < PRESS_BUFFER then
 			pressedAt = -10
 			GunSounds.handling(h.gun.sounds, "dry")
@@ -258,7 +262,7 @@ local function startReload()
 	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
 		soundsPlayed, bumpsPlayed = 0, 0
-		Net.event("GunReload"):FireServer()
+		Net.event("GunReload"):FireServer(h.state.wear.jammed)
 	end
 end
 
@@ -272,7 +276,11 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	local timeline = Reloads[h.gun.reload][reload.kind]
 	while timeline.sounds[soundsPlayed + 1] and progress >= timeline.sounds[soundsPlayed + 1].at do
 		soundsPlayed += 1
-		GunSounds.handling(h.gun.sounds, timeline.sounds[soundsPlayed].name :: any)
+		local name = timeline.sounds[soundsPlayed].name
+		GunSounds.handling(h.gun.sounds, name :: any)
+		if reload.kind == "jam" and name == "chamberBack" then
+			Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
+		end
 	end
 	while timeline.bumps[bumpsPlayed + 1] and progress >= timeline.bumps[bumpsPlayed + 1].at do
 		bumpsPlayed += 1
@@ -375,10 +383,12 @@ function GunController.step(dt: number)
 			trigger = if Input.held("fire") then 1 else 0,
 			mode = GunState.fireMode(h.gun, h.state),
 			boltCatch = pose.boltCatch,
-			charge = 0,
+			charge = pose.charge,
+			stuck = h.state.wear.jammed and (reload == nil or reload.progress < RACKED),
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
+	Effects.barrelSmoke(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
 	local hold = Holds[h.gun.hold]
 	local left = ArmPose.solve(
 		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shown) + down,
@@ -427,6 +437,7 @@ function GunController.start()
 			-- The server's clock isn't ours: only what's left of a reload counts.
 			local now = os.clock()
 			state.nextShotAt = 0
+			state.wear.at = now
 			if state.reload and reloadLeft then
 				local length = state.reload.endsAt - state.reload.startedAt
 				state.reload = {

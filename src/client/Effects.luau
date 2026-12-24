@@ -21,6 +21,7 @@ type Flight = { bullet: Projectile.Projectile, beam: BasePart?, params: RaycastP
 
 local flights: { Flight } = {}
 local TRACER_LENGTH = 9
+local SMOKE_FROM, SMOKE_RATE = 0.3, 30
 
 local function plainPart(size: Vector3, colour: Color3, material: Enum.Material): Part
 	local part = Instance.new("Part")
@@ -96,6 +97,39 @@ local function caseLands(from: Vector3)
 	if ground then
 		Sfx.at(Sounds.takes(WorldSounds.case(ground.Material.Name)), ground.Position, 0.12, 25)
 	end
+end
+
+local barrel: Part? = nil
+
+-- Thin smoke off a hot barrel, thicker the hotter it is. Nil when there's no gun.
+function Effects.barrelSmoke(at: CFrame?, heat: number)
+	local part = barrel
+	local rate = math.max(0, heat - SMOKE_FROM) * SMOKE_RATE
+	if part == nil or part.Parent == nil then
+		if at == nil or rate == 0 then
+			return
+		end
+		part = plainPart(Vector3.one * 0.05, Color3.new(), Enum.Material.SmoothPlastic)
+		part.Transparency = 1
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Name = "Smoke"
+		smoke.Lifetime = NumberRange.new(0.6, 1.3)
+		smoke.Speed = NumberRange.new(0.3, 0.7)
+		smoke.Acceleration = Vector3.new(0, 1.6, 0)
+		smoke.SpreadAngle = Vector2.new(12, 12)
+		smoke.Size = NumberSequence.new(0.05, 0.45)
+		smoke.Transparency = NumberSequence.new(0.8, 1)
+		smoke.Color = ColorSequence.new(Color3.fromRGB(200, 200, 200))
+		smoke.EmissionDirection = Enum.NormalId.Top
+		smoke.Parent = part
+		part.Parent = folder
+		barrel = part
+	end
+	assert(part, "no part to draw with")
+	if at then
+		part.CFrame = CFrame.new(at.Position)
+	end
+	(part:FindFirstChild("Smoke") :: ParticleEmitter).Rate = if at then rate else 0
 end
 
 -- An empty case thrown out of the ejection port.
