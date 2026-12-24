@@ -136,7 +136,11 @@ function InventoryLayout.note(item: Item): string
 	elseif def.gun then
 		local mag = item.parts and item.parts.magazine
 		local rounds = (if mag then #(mag.rounds or {}) else 0) + (if item.chamber then 1 else 0)
-		return if mag then tostring(rounds) else "NO MAG"
+		-- Only a worn gun says so.
+		local worn = if (item.durability or 100) < 90
+			then ` · {math.floor(item.durability :: number)}%`
+			else ""
+		return (if mag then tostring(rounds) else "NO MAG") .. worn
 	elseif def.stack > 1 then
 		return tostring(Inventory.count(item))
 	elseif def.armor and item.durability then

@@ -193,6 +193,7 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 	elseif def.magazine then
 		fillMagazine(item, def, random)
 	elseif def.gun then
+		item.durability = math.ceil(100 * (0.4 + 0.6 * random()))
 		Gunsmith.factory(item, newUid)
 		local other = LootRoll.magazineFor(def.id)
 		if other then
