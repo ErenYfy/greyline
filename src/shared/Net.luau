@@ -17,6 +17,13 @@ export type Name =
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
+	| "GrenadePick" -- client: next kind · server to owner: item id and how many are left
+	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
+	| "GrenadeThrow" -- client: direction, a short toss or not
+	| "GrenadeFly" -- server: number, item id, position, velocity
+	| "GrenadeBang" -- server: number, item id, position
+	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
+	| "MeleeStrike" -- client: direction, when the swing lands
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -32,6 +39,13 @@ local NAMES: { Name } = {
 	"HealthUse",
 	"HealthCancel",
 	"HealthDied",
+	"GrenadePick",
+	"GrenadePull",
+	"GrenadeThrow",
+	"GrenadeFly",
+	"GrenadeBang",
+	"MeleeSwing",
+	"MeleeStrike",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",

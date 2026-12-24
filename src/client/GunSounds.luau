@@ -5,6 +5,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local Ears = require("./Ears")
 local Sounds = require(ReplicatedStorage.Shared.Guns.Sounds)
 
 local GunSounds = {}
@@ -27,6 +28,7 @@ local function play(id: string, volume: number, pitch: number, parent: Instance,
 		sound.RollOffMinDistance = 12
 		sound.RollOffMaxDistance = range
 	end
+	sound.SoundGroup = Ears.group
 	sound.Parent = parent
 	sound:Play()
 	Debris:AddItem(sound, 6)
