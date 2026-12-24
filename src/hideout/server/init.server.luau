@@ -5,8 +5,10 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
 
+local InsuranceDesk = require("@self/InsuranceDesk")
 local InventoryServer = require(Common.InventoryServer)
 local Lobby = require("@self/Lobby")
+local Post = require(Common.Post)
 local Progress = require(Common.Progress)
 local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
@@ -19,4 +21,6 @@ Saves.onLoaded(function(player)
 end)
 Progress.start()
 QuestDesk.start()
+Post.start()
+InsuranceDesk.start()
 Saves.start()

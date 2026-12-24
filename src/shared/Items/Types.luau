@@ -96,6 +96,7 @@ export type Item = {
 	durability: number?,
 	uses: number?, -- what's left of a medical item (uses, or health points) or a key
 	found: boolean?, -- found in this raid
+	insured: number?, -- user id of who paid for it
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid
 }

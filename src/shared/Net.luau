@@ -39,6 +39,8 @@ export type Name =
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
+	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
@@ -75,6 +77,8 @@ local NAMES: { Name } = {
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
+	"ParcelState",
+	"InsuranceAsk",
 }
 
 local folder: Folder

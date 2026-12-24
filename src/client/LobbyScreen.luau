@@ -7,6 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Input = require("./Input")
+local InsuranceScreen = require("./InsuranceScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
@@ -24,7 +25,11 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
-local page: "lobby" | "quests" = "lobby"
+
+type Page = { solve: (width: number, height: number) -> Sheet.Sheet, click: (action: Sheet.Action) -> () }
+
+local PAGES: { [string]: Page } = { quests = QuestScreen, insurance = InsuranceScreen }
+local page: string? = nil
 
 local function questsReady(): number
 	local progress, ready = ProgressClient.get(), 0
@@ -34,6 +39,14 @@ local function questsReady(): number
 		end
 	end
 	return ready
+end
+
+local function notes(): { [string]: string }
+	local done, waiting = questsReady(), InsuranceScreen.waiting()
+	return {
+		quests = if done > 0 then `{done} done` else nil,
+		insurance = if waiting > 0 then `{waiting} here` else nil,
+	} :: any
 end
 
 function LobbyScreen.start()
@@ -64,10 +77,14 @@ function LobbyScreen.start()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
 			return
-		elseif page == "quests" then
-			page = if QuestScreen.click(action) then "quests" else "lobby"
-		elseif action.name == "quests" then
-			page = "quests"
+		elseif page then
+			if action.name == "back" then
+				page = nil
+			else
+				PAGES[page].click(action)
+			end
+		elseif PAGES[action.name] then
+			page = action.name
 		elseif action.name == "stash" then
 			InventoryScreen.open()
 		else
@@ -81,11 +98,11 @@ function LobbyScreen.start()
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
-			page = "lobby"
+			page = nil
 		end
 		local progress = ProgressClient.get()
-		sheet = if page == "quests"
-			then QuestScreen.solve(size.X, size.Y)
+		sheet = if page
+			then PAGES[page].solve(size.X, size.Y)
 			else LobbyLayout.solve(view, {
 				width = size.X,
 				height = size.Y,
@@ -93,7 +110,7 @@ function LobbyScreen.start()
 				loaded = InventoryClient.person() ~= nil,
 				notice = if os.clock() < noticeUntil then notice else nil,
 				xp = progress and progress.xp,
-				questsReady = questsReady(),
+				notes = notes(),
 			})
 		local at = UserInputService:GetMouseLocation()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
