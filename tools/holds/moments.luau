@@ -119,6 +119,9 @@ local function gunFrames(gun: any)
 			parts[part] = numbers(cf)
 		end
 		local hands: { Hand } = { { side = "right", block = fore(pose.right, pose.trigger), on = trigger } }
+		if only == "left" then
+			table.clear(hands)
+		end
 		if only ~= "right" then
 			table.insert(hands, { side = "left", block = fore(pose.left, pose.support), on = on })
 		end
@@ -134,7 +137,8 @@ local function gunFrames(gun: any)
 	first("aim", { aim = 1 })
 	first("sprint", { sprint = 1 })
 	first("wall", { wall = 1 })
-	first("look at magazine", { check = 1 })
+	local looking = Reloads[gun.reload].check
+	first("look at magazine", { check = 1 }, nil, nil, if looking.right then "left" else nil)
 	if gun.action == "pump" then
 		first("pump", { cycle = 0.44 }, "Pump")
 	elseif gun.action == "bolt" then
@@ -156,8 +160,9 @@ local function gunFrames(gun: any)
 			elseif LOADED[place] and gun.reload == "cylinder" then
 				left = "Cylinder"
 			end
-			-- While the right hand works, the other one may be on its way.
-			first(`reload {kind}: {place}`, { reload = { kind = kind, progress = p } }, left, right, hand)
+			-- While one hand works, the other one may be on its way.
+			local alone = if timeline.right then hand else nil
+			first(`reload {kind}: {place}`, { reload = { kind = kind, progress = p } }, left, right, alone)
 		end
 		for hand, keys in { left = timeline.hand, right = timeline.right or {} } do
 			for i, key in keys do

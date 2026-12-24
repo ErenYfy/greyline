@@ -75,6 +75,22 @@ local function withinReach(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
 	return gun - away.Unit * math.max(0, away.Magnitude - ARM)
 end
 
+-- A magazine far back or a long one would be off the screen while it is changed,
+-- so such a gun is held out further and higher.
+local NEAREST, LOWEST = 1.2, 0.52 -- studs ahead, and share of that below the middle
+local OUT, UP = 0.75, 0.6 -- studs at most
+
+local function inSight(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
+	local foot = rig.grips.magazine
+	if foot == nil or hold.reach == nil then
+		return gun
+	end
+	local at = gun * foot
+	local out = math.clamp(NEAREST + at.Z, 0, OUT)
+	local up = math.clamp((at.Z - out) * LOWEST - at.Y, 0, UP)
+	return gun + Vector3.new(0, up, -out)
+end
+
 local MOVE = 0.35 -- studs a gun is held closer or further at most
 
 -- Gun placed by its grip and turned so its sights meet the middle of the screen.
@@ -265,6 +281,9 @@ local function between(keys: { Reloads.Key }, p: number): (string, string, numbe
 	return from.place, to.place, if to.at > from.at then Ease.ramp(p, from.at, to.at) else 1
 end
 
+-- Where the hand is while it changes a magazine.
+local CHANGING = { seated = true, rocked = true, peek = true, below = true, pouch = true }
+
 -- How the gun is turned on top of its reload pose, around the grip.
 local function leaning(line: { Reloads.Lean }, p: number): CFrame
 	local from, to = line[#line], line[#line]
@@ -297,7 +316,6 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	end
 	local timeline = if reload then Reloads[gun.reload][reload.kind] else nil
 	local p = if reload then reload.progress else 0
-	local tipped = pointedHold(rig, hold, hold.reload)
 
 	local tippedBy = 0
 	local pose = pointedHold(rig, hold, hold.hip)
@@ -312,7 +330,11 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 					else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2])
 			)
 		tippedBy = share * look
-		pose = blend(rig, pose, withinReach(rig, hold, tipped), tippedBy)
+		local tipped = pointedHold(rig, hold, hold.reload)
+		local from, to, t = between(timeline.hand, p)
+		local out = (if CHANGING[from] then 1 - t else 0) + (if CHANGING[to] then t else 0)
+		tipped = blend(rig, withinReach(rig, hold, tipped), inSight(rig, hold, tipped), out)
+		pose = blend(rig, pose, tipped, tippedBy)
 		if timeline.lean then
 			local grip = CFrame.new(rig.points.PistolGrip)
 			local lean = CFrame.new():Lerp(leaning(timeline.lean, p), look)
