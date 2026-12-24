@@ -1,95 +1,121 @@
 Building project 'Watch-raid'
 Built project to Watch-raid.rbxl
-Studio is process 14288
+Studio is process 38496
     1 x Output: Loading Lua Ribbon, was enabled? true
     4 x Warning: Warning: Failed to apply StyleRule property 'CornerRadius' from '>> .RoundedCorner8 ::UICorner': Unable to cast string to UDim
     1 x Output: AssetQualityValidation Loaded!
     2 x Warning: Warning: ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
-    1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 49 6e 63 6f 6e 73 6f 6c 61 74 61 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 45 78 74 72 61 20 4c 69 67 68     {.."name": "Inconsolata",.."faces": [...{...."name": "Extra Ligh
     1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 4d 6f 6e 74 73 65 72 72 61 74 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 54 68 69 6e 22 2c 0a 09 09 09 22     {.."name": "Montserrat",.."faces": [...{...."name": "Thin",...."
-    1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Invalid image or texture.
-    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Invalid image or texture.
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Failed to resolve texture format | 7b 0a 09 22 6e 61 6d 65 22 3a 20 22 49 6e 63 6f 6e 73 6f 6c 61 74 61 22 2c 0a 09 22 66 61 63 65 73 22 3a 20 5b 0a 09 09 7b 0a 09 09 09 22 6e 61 6d 65 22 3a 20 22 45 78 74 72 61 20 4c 69 67 68     {.."name": "Inconsolata",.."faces": [...{...."name": "Extra Ligh
     1 x Output: GLWATCH play with 1
-    1 x Output: GLWATCH server is on
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Montserrat.json" load failed: Invalid image or texture.
+    1 x Error: Asset (Image) "rbxasset://fonts/families/Inconsolata.json" load failed: Invalid image or texture.
     1 x Output: [ProfileStore]: Roblox API services unavailable - data will not be saved
-    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 83 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, BubbleChat 0, Chat 31, Pointer 3, Nerves 8, SquadCalls 0, Health 8, Raid 0, Compass 0, Hints 1, Grenades 1, Callouts 0, Vision 100
-    1 x Warning: Warning: [Map] 417 models or pictures are not in the game yet: Overlays/crack0, Overlays/crack1, Overlays/dirt, Overlays/leak, Overlays/leaves, Overlays/line, Overlays/oil, Overlays/skid, Overlays/splash, Overlays/yellow, Props/ac_unit, Props/air_unit, Props/anchor, Props/antenna, Props/apron_hooks, Props/archive_shelf, Props/army_tent, Props/auction_board, Props/awning, Props/balcony, Props/band_saw, Props/bar_counter, Props/barrel_pallet, Props/barrier_arm, Props/basket, Props/bay_lamp, Props/bay_lamp_dead, Props/bed, Props/bedroll, Props/beehive, Props/beer_bottle, Props/bench, Props/bin, Props/birch_mid, Props/birch_mid_far, Props/birch_tall, Props/birch_tall_far, Props/board_burial, Props/board_camp, Props/board_club, Props/board_dump, Props/board_halt, Props/board_line, Props/board_plots, Props/board_road, Props/board_soil, Props/board_sold, Props/board_special, Props/boat_stand, Props/boat_stand_open, Props/boiler, Props/border_
-    1 x Warning: Warning: [Guns] no model for ar556_sentry in ReplicatedStorage.Assets.Guns
-    1 x Warning: Warning: [Wear] no model for uniform_combat_multi in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for vest_soft in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_grimwald_t56 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for daypack in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for eyes_ostrin_navigator in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for headset_tolvane_bastion in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for helmet_clearholt_warden in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_drifter_tracksuit in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for pack_medic_vd in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for hat_bandana in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_drifter_hoodie in ReplicatedStorage.Assets.Wear
-    2 x Warning: Warning: [Items] no model for melee_cane in ReplicatedStorage.Assets.Items
-    1 x Warning: Warning: [Wear] no model for helmet_picket in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for armor_grimwald_guardian2 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_tactical in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_strap_cy in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for pack_assault in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for eyes_lumivane_dustround in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for helmet_varrow_mt in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_strap in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for pack_assault_rg in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for face_hollowmere_bala in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_drifter_work in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Items] no model for melee_breach2 in ReplicatedStorage.Assets.Items
-    1 x Warning: Warning: [Wear] no model for helmet_kordava_tanker in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for armor_undercover in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for helmet_ashby_cs_bk in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for carrier_drift3 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for face_hollowmere_ski in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for hat_watchcap in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for eyes_ostrin_diffract in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_bandolier in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH server 15 s: 18672 parts, 4032 MB, 406 beats, the slowest 1452 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -550, 2.826171875, 957, health 100
-    1 x Warning: Warning: [Wear] no model for eyes_lumivane_gk50 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for headset_quillmere_c3 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for helmet_varrow_hc in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_split6_cy in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for eyes_lumivane_otw in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for face_strake_respirator in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for helmet_eldmark_lb in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for pack_medic_bk in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH ErenYfy loaded: 9 frames a second, the slowest 1345 ms, gets 7 KB/s, camera Custom at -556.0159301757812, 7.562386512756348, 967.4686279296875, BubbleChat 0, Chat 59, Pointer 3, SquadCalls 0, Health 8, Raid 79, Compass 22, Hints 1, Grenades 1, Callouts 0, Vision 100, Freecam 1
-    1 x Warning: Warning: [Wear] no model for helmet_wrenfold_caiman_bump in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_split6_bk in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for pack_assault_vd in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Items] no model for melee_sever1 in ReplicatedStorage.Assets.Items
-    1 x Warning: Warning: [Wear] no model for eyes_ostrin_jshield in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for headset_quillmere_c4 in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_hollowmere_mk3 in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH server 30 s: 18756 parts, 4017 MB, 899 beats, the slowest 52 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.74609375, 2.6953125, 957.388671875, health 100
-    1 x Output: GLWATCH server 45 s: 18756 parts, 4023 MB, 899 beats, the slowest 57 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.11328125, 2.755859375, 957.970703125, health 100
-    1 x Warning: Warning: [Wear] no model for face_hollowmere_veil in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_field_flora in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for hat_boonie_wd in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for rig_grimwald_lifchik in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for face_hollowmere_shemagh in ReplicatedStorage.Assets.Wear
-    1 x Warning: Warning: [Wear] no model for uniform_field_wood in ReplicatedStorage.Assets.Wear
-    1 x Output: GLWATCH server 60 s: 18807 parts, 4053 MB, 886 beats, the slowest 90 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.814453125, 2.69921875, 957.86328125, health 100
-    1 x Output: GLWATCH server 75 s: 18807 parts, 4058 MB, 901 beats, the slowest 24 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.0581665039062, 2.7663724422454834, 958.2647705078125, health 100
-    1 x Output: GLWATCH ErenYfy round 1: 14 frames a second, the slowest 149 ms, gets 0 KB/s, camera Custom at -557.3574829101562, 5.904027938842773, 967.6605834960938, BubbleChat 0, Chat 59, Pointer 3, SquadCalls 3, Health 8, Raid 99, Compass 22, Hints 1, Grenades 1, Callouts 53, Vision 100, Freecam 1
-    1 x Output: GLWATCH server 90 s: 18807 parts, 4072 MB, 901 beats, the slowest 24 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.390625, 2.7265625, 957.673828125, health 100
-    1 x Output: GLWATCH server 105 s: 18807 parts, 4082 MB, 901 beats, the slowest 25 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -550.939453125, 2.76171875, 957.587890625, health 100
+    1 x Output: GLWATCH server is on
+    1 x Output: GLWATCH ErenYfy is on: 0 frames a second, the slowest 0 ms, gets 2274 KB/s, camera Fixed at 0, 0.3904344439506531, -4.511957168579102, BubbleChat 0, Pointer 3, Nerves 8, SquadCalls 0, Health 8, Raid 0, Compass 0, Hints 1, Grenades 1, Callouts 0, Vision 100, Chat 31
+    1 x Warning: Warning: [Map] 10 models or pictures are not in the game yet: Overlays/crack0, Overlays/crack1, Overlays/dirt, Overlays/leak, Overlays/leaves, Overlays/line, Overlays/oil, Overlays/skid, Overlays/splash, Overlays/yellow
+    5 x Output: GLWATCH ErenYfy has a body
+    1 x Output: GLWATCH server 15 s: 52258 parts, 4359 MB, 86 beats, the slowest 2400 ms, 7 things in Workspace
+    1 x Output: GLWATCH 5 enemies live. 
+    1 x Output: GLWATCH ErenYfy: at -940, 9.498046875, 448, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy loaded: 7 frames a second, the slowest 2417 ms, gets 83 KB/s, camera Custom at -940.0008544921875, 11.127448081970215, 448.4822998046875, BubbleChat 0, Pointer 3, SquadCalls 0, Health 8, Raid 90, Compass 25, Hints 1, Grenades 1, Callouts 0, Vision 100, Chat 59, Freecam 1
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 130.10791015625, 4.796858787536621, -535.7163696289062
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 130.10791015625, 4.796858787536621, -535.7163696289062
+    1 x Output: GLWATCH server 30 s: 52641 parts, 4523 MB, 812 beats, the slowest 118 ms, 7 things in Workspace
+    1 x Output: GLWATCH 19 enemies live. nobody hurt an enemy: 2
+    1 x Output: GLWATCH ErenYfy: at -950.0460815429688, 8.12370777130127, 491.22344970703125, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 28 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 3
+    3 x Output: GLWATCH death: an enemy by ErenYfy, shot Vostrel AR-556 Sentry thorax
+    1 x Output: GLWATCH ErenYfy goes to fight HumanoidRootPart at -536.9241333007812, 4.996874809265137, 581.4978637695312, is 0 studs off a second later
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 8 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 23
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 0 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 32
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 21 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 40
+    1 x Output: GLWATCH server 46 s: 52641 parts, 4595 MB, 878 beats, the slowest 206 ms, 8 things in Workspace
+    1 x Output: GLWATCH 18 enemies live. ErenYfy hurt an enemy: 9, shots of ErenYfy: 39, shots of an enemy: 4
+    1 x Output: GLWATCH ErenYfy: at -585.4702758789062, 3.5294904708862305, 507.4775085449219, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 17 left, blocked cycling, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 53
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 0 left, blocked empty, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 71
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 0 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 71
+    1 x Output: GLWATCH death: ErenYfy by an enemy, shot VP-20 Shrike head
+    1 x Output: GLWATCH out: ErenYfy died nil after 43 s, 1 enemies
+    1 x Output: GLWATCH server 61 s: 52670 parts, 4673 MB, 846 beats, the slowest 104 ms, 7 things in Workspace
+    1 x Output: GLWATCH 20 enemies live. an enemy hurt ErenYfy: 3, shots of ErenYfy: 31, shots of an enemy: 4
+    4 x Output: GLWATCH ErenYfy: no body, 
+    1 x Output: GLWATCH ErenYfy can't go to loot: body false, place true
+    1 x Output: GLWATCH ErenYfy round 1, 27 bursts: 55 frames a second, the slowest 175 ms, gets 0 KB/s, camera Custom at -621.5269775390625, 2.542950391769409, 472.1992492675781, BubbleChat 0, Pointer 3, SquadCalls 3, Health 8, Raid 124, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
+    1 x Output: GLWATCH server 76 s: 52734 parts, 4666 MB, 792 beats, the slowest 122 ms, 8 things in Workspace
+    2 x Output: GLWATCH 21 enemies live. 
+    1 x Output: GLWATCH ErenYfy: at -944.4857177734375, 10.054916381835938, 439.5896911621094, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to loot @crate at -165.42999267578125, 4.996874809265137, -535, is 1 studs off a second later
+    1 x Output: GLWATCH ErenYfy searches: it said [F]  Search, opened a crate with 2 things, menu true, takes painkiller_numbra
+    1 x Output: GLWATCH server 92 s: 52734 parts, 4797 MB, 718 beats, the slowest 169 ms, 8 things in Workspace
+    1 x Output: GLWATCH 21 enemies live. things ErenYfy found searching: 2
+    1 x Output: GLWATCH ErenYfy: at -177.35765075683594, 4.801840782165527, -529.53076171875, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 213.93899536132812, 4.796769618988037, -546.3983154296875
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 213.93899536132812, 4.796769618988037, -546.3983154296875
+    1 x Output: GLWATCH ErenYfy goes to exit rail_tunnel at 980, 5.800000190734863, -241, is 1 studs off a second later
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 260.1806335449219, 13.870694160461426, -463.59100341796875
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 260.1806335449219, 13.870694160461426, -463.59100341796875
+    1 x Output: GLWATCH out: ErenYfy extracted Rail Tunnel after 28 s, 0 enemies
     1 x Error: Cache clean process failed to get available space: The system cannot find the path specified
-    1 x Output: GLWATCH server 120 s: 18807 parts, 4085 MB, 901 beats, the slowest 20 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.1171875, 2.748046875, 957.6796875, health 100
-    1 x Output: GLWATCH server 135 s: 18807 parts, 4074 MB, 901 beats, the slowest 20 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -550.205078125, 2.833984375, 958.025390625, health 100
-    1 x Output: GLWATCH server 150 s: 18807 parts, 4079 MB, 901 beats, the slowest 28 ms, 7 things in Workspace
-    1 x Output: GLWATCH ErenYfy: at -551.130859375, 2.76171875, 958.30859375, health 100
-    2 x Output: Disconnect from 127.0.0.1|60435
+    1 x Output: GLWATCH server 108 s: 52700 parts, 4863 MB, 801 beats, the slowest 215 ms, 7 things in Workspace
+    1 x Output: GLWATCH 21 enemies live. nobody hurt an enemy: 4
+    1 x Output: GLWATCH server 123 s: 52734 parts, 4882 MB, 747 beats, the slowest 111 ms, 8 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -910.5164184570312, 11.264625549316406, 403.7187805175781, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy round 2, 27 bursts: 49 frames a second, the slowest 136 ms, gets 4 KB/s, camera Custom at -899.33837890625, 13.098797798156738, 403.3045959472656, BubbleChat 0, Pointer 3, SquadCalls 3, Health 8, Raid 136, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
+    1 x Output: GLWATCH server 138 s: 52734 parts, 4890 MB, 824 beats, the slowest 91 ms, 8 things in Workspace
+    1 x Output: GLWATCH 21 enemies live. shots of ErenYfy: 1
+    1 x Output: GLWATCH ErenYfy: at -905.838623046875, 12.63585376739502, 371.17047119140625, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to fight HumanoidRootPart at 271.86724853515625, 4.996874809265137, -830.657958984375, is 4 studs off a second later
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 28 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 74
+    1 x Output: GLWATCH death: ErenYfy by an enemy, shot Varnhold VK-47 Bastion head
+    1 x Output: GLWATCH out: ErenYfy died nil after 27 s, 1 enemies
+    1 x Output: GLWATCH server 154 s: 52700 parts, 4880 MB, 864 beats, the slowest 95 ms, 7 things in Workspace
+    1 x Output: GLWATCH 20 enemies live. ErenYfy hurt an enemy: 4, an enemy hurt ErenYfy: 3, shots of ErenYfy: 4, shots of an enemy: 3
+    1 x Output: GLWATCH ErenYfy can't go to fight: body false, place true
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 29 left, blocked nil, whole true, stowed 0.13 by , wall 0, checking 0, sprint 0, shots 76
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 26 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 79
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 29 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 80
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 26 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 84
+    1 x Output: GLWATCH server 169 s: 52734 parts, 4904 MB, 788 beats, the slowest 124 ms, 8 things in Workspace
+    1 x Output: GLWATCH 20 enemies live. ErenYfy hurt an enemy: 6, shots of ErenYfy: 10, shots of an enemy: 39
+    1 x Output: GLWATCH ErenYfy: at -876.373779296875, 11.493042945861816, 413.78466796875, health 100%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 23 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 87
+    2 x Output: GLWATCH death: an enemy by ErenYfy, shot Vostrel AR-556 Sentry leftArm
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 29 left, blocked nil, whole true, stowed 0.59 by , wall 0, checking 0, sprint 0, shots 88
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 25 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 92
+    1 x Output: GLWATCH ErenYfy trigger held false, menu true: ar556_sentry semi, 23 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 94
+    1 x Output: GLWATCH ErenYfy round 3, 63 bursts: 52 frames a second, the slowest 131 ms, gets 6 KB/s, camera Custom at -844.2356567382812, 12.995697021484375, 381.9352722167969, BubbleChat 0, Pointer 3, Nerves 8, SquadCalls 3, Health 8, Raid 187, Compass 30, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 19 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 98
+    1 x Output: GLWATCH server 184 s: 52734 parts, 4909 MB, 711 beats, the slowest 134 ms, 8 things in Workspace
+    1 x Output: GLWATCH 19 enemies live. ErenYfy hurt an enemy: 5, an enemy hurt ErenYfy: 5, shots of ErenYfy: 12, shots of an enemy: 56
+    1 x Output: GLWATCH ErenYfy: at -843.9296875, 12.958984375, 381.548828125, health 69%, bleeding true, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry semi, 28 left, blocked nil, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 100
+    1 x Output: GLWATCH ErenYfy trigger held true, menu false: ar556_sentry auto, 22 left, blocked reloading, whole true, stowed 0 by , wall 0, checking 0, sprint 0, shots 106
+    1 x Output: GLWATCH server 199 s: 52734 parts, 4906 MB, 516 beats, the slowest 151 ms, 8 things in Workspace
+    1 x Output: GLWATCH 17 enemies live. ErenYfy hurt an enemy: 7, shots of ErenYfy: 18
+    1 x Output: GLWATCH ErenYfy: at -855.5006103515625, 12.889406204223633, 376.0428161621094, health 67%, bleeding true, holds ar556_sentry
+    1 x Output: GLWATCH server 214 s: 52734 parts, 4921 MB, 754 beats, the slowest 97 ms, 8 things in Workspace
+    2 x Output: GLWATCH 17 enemies live. 
+    1 x Output: GLWATCH ErenYfy: at -834.9611206054688, 13.430766105651855, 393.4627380371094, health 64%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to loot @crate at 912, 5.819999694824219, -411.19000244140625, is 1 studs off a second later
+    1 x Output: GLWATCH ErenYfy searches: it said [F]  Search, opened a crate with 3 things, menu true, takes trail_camera
+    1 x Output: GLWATCH ErenYfy round 4, 76 bursts: 44 frames a second, the slowest 151 ms, gets 1 KB/s, camera Custom at 908.4688110351562, 4.746872901916504, -418.3963928222656, BubbleChat 0, Pointer 3, Inventory 976, SquadCalls 3, Health 8, Raid 190, Hints 1, Grenades 1, Callouts 53, Vision 100, Chat 59, Freecam 1
+    1 x Output: GLWATCH server 230 s: 52734 parts, 4924 MB, 850 beats, the slowest 106 ms, 8 things in Workspace
+    1 x Output: GLWATCH 17 enemies live. things ErenYfy found searching: 3
+    1 x Output: GLWATCH ErenYfy: at 913.5100708007812, 4.796875, -425.40887451171875, health 64%, bleeding false, holds ar556_sentry
+    1 x Output: GLWATCH ErenYfy goes to exit rail_tunnel at 980, 5.800000190734863, -241, is 2 studs off a second later
+    1 x Output: GLWATCH out: ErenYfy extracted Rail Tunnel after 81 s, 3 enemies
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 182.0124053955078, 4.796794891357422, -549.5576171875
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 182.0124053955078, 4.796794891357422, -549.5576171875
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 190.978759765625, 11.773241996765137, -549.0426635742188
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 190.978759765625, 11.773241996765137, -549.0426635742188
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, leftLeg, at 200.48150634765625, 4.796868324279785, -547.151123046875
+    1 x Output: GLWATCH hurt by nobody (a fall or a mine): an enemy, rightLeg, at 200.48150634765625, 4.796868324279785, -547.151123046875
+    1 x Output: GLWATCH server 246 s: 52700 parts, 4923 MB, 923 beats, the slowest 103 ms, 7 things in Workspace
+    1 x Output: GLWATCH 17 enemies live. nobody hurt an enemy: 6
+    1 x Output: GLWATCH server 261 s: 52734 parts, 4943 MB, 771 beats, the slowest 100 ms, 8 things in Workspace
+    1 x Output: GLWATCH ErenYfy: at -957.188232421875, 8.766469955444336, 468.32177734375, health 100%, bleeding false, holds ar556_sentry
+    2 x Output: Disconnect from 127.0.0.1|50241
     1 x Output: GLWATCH over: true, finished
+  281 x [Wear] ... has no texture
