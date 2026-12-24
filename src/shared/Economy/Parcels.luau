@@ -1,14 +1,17 @@
 --!strict
--- Things on their way to a player: insured gear, money from the market. They
+-- Things on their way to a player: insured gear, money from the market, what a
+-- drifter run brought. They
 -- wait to be collected into the stash, and are thrown away after a while.
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 
 type Item = Items.Item
 
+export type From = "insurance" | "market" | "drifter"
+
 export type Parcel = {
 	id: string,
-	from: "insurance" | "market",
+	from: From,
 	at: number, -- Unix time it arrives
 	till: number, -- and is gone again
 	items: { Item },
@@ -18,7 +21,7 @@ local Parcels = {}
 
 local WAITS = 3 * 86400 -- seconds a parcel can be collected
 
-function Parcels.new(from: "insurance" | "market", items: { Item }, at: number, uid: string): Parcel
+function Parcels.new(from: From, items: { Item }, at: number, uid: string): Parcel
 	return { id = uid, from = from, at = at, till = at + WAITS, items = items }
 end
 

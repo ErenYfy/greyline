@@ -2,10 +2,12 @@
 -- The list of who goes into a raid. Lobby servers share these records, so every
 -- change is a plain function from the old record to the new one.
 local Rules = require("./Rules")
+local Standing = require("./Standing")
 
 export type Squad = {
 	ids: { number }, -- user ids, the leader first
 	home: string, -- the lobby server they came from, to go back to together
+	drifter: boolean?, -- one player on a drifter run; takes no squad's place
 }
 
 export type Raid = {
@@ -13,6 +15,7 @@ export type Raid = {
 	leavesAt: number, -- Unix time
 	squads: { Squad },
 	late: boolean?, -- the other time of day, see Sky
+	endsAt: number?, -- once it runs: Unix time
 }
 
 local Queue = {}
@@ -29,8 +32,40 @@ function Queue.players(raid: Raid): number
 	return n
 end
 
+-- Players and squads that aren't on a drifter run.
+function Queue.soldiers(raid: Raid): (number, number)
+	local players, squads = 0, 0
+	for _, squad in raid.squads do
+		if not squad.drifter then
+			players += #squad.ids
+			squads += 1
+		end
+	end
+	return players, squads
+end
+
 function Queue.full(raid: Raid): boolean
-	return Queue.players(raid) >= Rules.PLAYERS or #raid.squads >= Rules.SQUADS
+	local players, squads = Queue.soldiers(raid)
+	return players >= Rules.PLAYERS or squads >= Rules.SQUADS
+end
+
+local function with(raid: Raid, squad: Squad): Raid?
+	local drifters = 0
+	for _, other in raid.squads do
+		drifters += if other.drifter then 1 else 0
+	end
+	if squad.drifter and drifters >= Standing.PLAYERS then
+		return nil
+	end
+	for _, id in squad.ids do
+		if Queue.squadOf(raid, id) then
+			return nil
+		end
+	end
+	local new = table.clone(raid)
+	new.squads = table.clone(raid.squads)
+	table.insert(new.squads, squad)
+	return new
 end
 
 -- From here on the list doesn't change any more.
@@ -54,17 +89,20 @@ end
 
 -- The raid with this squad in it, or nil when they can't get in.
 function Queue.add(raid: Raid, squad: Squad, now: number): Raid?
-	if Queue.locked(raid, now) or Queue.players(raid) + #squad.ids > Rules.PLAYERS then
+	if Queue.locked(raid, now) then
+		return nil
+	elseif not squad.drifter and Queue.soldiers(raid) + #squad.ids > Rules.PLAYERS then
 		return nil
 	end
-	for _, id in squad.ids do
-		if Queue.squadOf(raid, id) then
-			return nil
-		end
+	return with(raid, squad)
+end
+
+-- A drifter run into a raid that is already going on.
+function Queue.drift(raid: Raid, squad: Squad, now: number): Raid?
+	if raid.endsAt == nil or raid.endsAt - now < Standing.LEFT then
+		return nil
 	end
-	local squads = table.clone(raid.squads)
-	table.insert(squads, squad)
-	return { id = raid.id, leavesAt = raid.leavesAt, squads = squads, late = raid.late }
+	return with(raid, squad)
 end
 
 -- The raid without the squad this player is in, or nil when it's too late.

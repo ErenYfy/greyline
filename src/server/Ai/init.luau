@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Director = require("@self/Director")
 local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
+local Drifters = require("./Drifters")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
@@ -57,6 +58,14 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 		if e == maker or (maker and maker.squad == e.squad) or now < e.deafTill then
 			continue
 		end
+		-- Friends may make noise. Shots they go and look at, knowing nobody's name.
+		local whom = who
+		if who and Drifters.friend(who, e.kind.id) then
+			if loudness < Senses.LOUDNESS.shot * 0.2 then
+				continue
+			end
+			whom = nil
+		end
 		local ear = e.head.Position
 		local distance = (ear - position).Magnitude
 		if distance >= loudness * e.kind.eyes.ears then
@@ -68,7 +77,7 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 			local angle = Enemy.random() * 2 * math.pi
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
-			Mind.hear(e.mind, Enemy.world(e), who, guess, strength, e.root.Position)
+			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position)
 		end
 	end
 end
@@ -118,7 +127,7 @@ local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vec
 	local reach = if stop then (stop - origin).Magnitude else BULLET
 	for _, e in alive do
 		local miss = Senses.passing(origin, direction, reach, e.head.Position)
-		if miss and miss < CRACK then
+		if miss and miss < CRACK and not Drifters.friend(by, e.kind.id) then
 			Mind.nearMiss(e.mind, Enemy.world(e), by, origin, e.root.Position)
 		end
 	end
@@ -162,9 +171,24 @@ local function nearest(e: Enemy.Enemy, list: { Enemy.Prey }): number
 	return best
 end
 
+-- Everyone but the drifter players this one lets be.
+local function strangers(e: Enemy.Enemy, list: { Enemy.Prey }): { Enemy.Prey }
+	local left = {}
+	for _, p in list do
+		if not Drifters.friend(p.model, e.kind.id) then
+			table.insert(left, p)
+		end
+	end
+	return left
+end
+
 -- Those who waited longest think first, until this frame has done enough.
 local function thinkAll(list: { Enemy.Prey }, now: number)
 	local due = {}
+	local friends = false
+	for _, p in list do
+		friends = friends or Drifters.friend(p.model, "drifter")
+	end
 	for _, e in alive do
 		if now >= e.thinkAt then
 			table.insert(due, e)
@@ -179,7 +203,11 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 		end
 		e.far = nearest(e, list) > FAR
 		e.thinkAt = now + (if e.far then THINK_FAR else THINK)
-		Enemy.think(e, list, now)
+		if friends then
+			Enemy.think(e, strangers(e, list), now)
+		else
+			Enemy.think(e, list, now)
+		end
 	end
 end
 
@@ -192,6 +220,9 @@ function Ai.start()
 	Health.onHurt(function(model, by)
 		local e = byModel[model]
 		if e then
+			if by then
+				Drifters.turn(by)
+			end
 			-- A friend's stray bullet doesn't make them an enemy.
 			Enemy.hurt(e, if by and byModel[by] == nil then by else nil, os.clock())
 		end

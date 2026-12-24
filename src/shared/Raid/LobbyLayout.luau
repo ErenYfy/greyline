@@ -5,6 +5,7 @@ local QuestLayout = require("../Progress/QuestLayout")
 local Rules = require("./Rules")
 local Sheet = require("../Menu/Sheet")
 local Sky = require("../Sky")
+local Standing = require("./Standing")
 local Style = require("../Menu/Style")
 
 export type Person = { id: number, name: string }
@@ -18,6 +19,7 @@ export type View = {
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean } }, -- people here to invite
 	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
+	drifter: Standing.State?, -- once your save is there
 }
 
 export type Screen = {
@@ -295,6 +297,43 @@ local function people(sheet: Sheet.Sheet, view: View, x: number, y: number, w: n
 	end
 end
 
+local DRIFTER = 118 -- how tall it is
+
+local function drifterRun(
+	sheet: Sheet.Sheet,
+	state: Standing.State,
+	screen: Screen,
+	x: number,
+	y: number,
+	w: number
+)
+	local left = state.readyAt - screen.now
+	Sheet.text(sheet, x, y, w, "Drifter run", { size = 14, colour = Style.dim, bold = true })
+	Sheet.text(sheet, x, y, w, Standing.show(state.standing), {
+		size = 14,
+		colour = if state.standing < 0 then Style.bad else Style.good,
+		align = "right",
+	})
+	Sheet.text(sheet, x, y + 24, w, "Their gear, not yours. Keep what you bring out.", {
+		size = 13,
+		colour = Style.dim,
+	})
+	Sheet.text(sheet, x, y + 44, w, `The drifters: {Standing.word(state.standing)}`, {
+		size = 13,
+		colour = Style.dim,
+	})
+	Sheet.button(
+		sheet,
+		x,
+		y + 70,
+		w,
+		42,
+		if left > 0 then `Ready in {Sheet.clock(math.ceil(left))}` else "Go as a drifter",
+		if left <= 0 and screen.loaded then { name = "drift", arg = screen.late } else nil,
+		{ size = 15 }
+	)
+end
+
 function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local width, height = screen.width, screen.height
@@ -342,7 +381,13 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	)
 	local after = squad(sheet, view, edge, y + 92, leftW)
 	start(sheet, view, screen, edge, after + 20, leftW)
-	people(sheet, view, rightX, y, rightW, height - 40)
+	-- A drifter goes alone.
+	local bottom = height - 40
+	if view.drifter and #view.squad == 1 and view.queue == nil then
+		bottom -= DRIFTER
+		drifterRun(sheet, view.drifter, screen, rightX, bottom, rightW)
+	end
+	people(sheet, view, rightX, y, rightW, bottom)
 	if screen.notice then
 		Sheet.text(
 			sheet,

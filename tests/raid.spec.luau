@@ -10,6 +10,7 @@ local Queue = harness.shared("Raid/Queue")
 local Rules = harness.shared("Raid/Rules")
 local Sheet = harness.shared("Menu/Sheet")
 local Spawns = harness.shared("Raid/Spawns")
+local Standing = harness.shared("Raid/Standing")
 local Squads = harness.shared("Raid/Squads")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -174,6 +175,35 @@ return {
 		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
 	end,
 
+	["drifters take no squad's place, and only four fit"] = function()
+		local function drifter(id: number): any
+			return { ids = { id }, home = "h", drifter = true }
+		end
+		local raid = Queue.new("r", 1000)
+		for i = 1, 4 do
+			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
+			raid = Queue.add(raid, drifter(i), 1001)
+		end
+		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 16)
+		assert(Queue.soldiers(raid) == 12 and not Queue.full(raid))
+		local running = Queue.add(Queue.new("r", 1000), squad(1), 1001)
+		assert(Queue.drift(running, drifter(5), 1100) == nil, "it hasn't begun")
+		running.endsAt = 3000
+		assert(#Queue.drift(running, drifter(5), 1100).squads == 2 and #running.squads == 1)
+		assert(Queue.drift(running, drifter(1), 1100) == nil, "someone is in twice")
+		assert(Queue.drift(running, drifter(5), 2500) == nil, "it's nearly over")
+	end,
+	["friends of the drifters wait less and get better things"] = function()
+		local state = Standing.new()
+		assert(Standing.friend(0, "drifter") and not Standing.friend(0, "foreman"))
+		assert(Standing.friend(3, "foreman") and not Standing.friend(-2, "drifter"))
+		assert(Standing.wait(7) == 720 and Standing.wait(0) == 1200 and Standing.wait(-7) == 1680)
+		assert(Standing.gear(-7) > 0 and Standing.gear(7) == 1)
+		for _ = 1, 50 do
+			Standing.change(state, -1)
+		end
+		assert(state.standing == -7 and Standing.show(state.standing) == "-7.0")
+	end,
 	["asking, joining, leaving and being removed"] = function()
 		local book = Squads.new()
 		for id = 1, 6 do

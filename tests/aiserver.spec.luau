@@ -120,6 +120,34 @@ return {
 		end
 		assert(shots >= 2 and shots < 400, `{shots} shots`)
 	end,
+	["drifters leave one of their own alone, until they are shot at"] = function()
+		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
+		local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall })
+		local drifters = world.load("Drifters")
+		local turned = false
+		drifters.friend = function(model: any, kind: string): boolean
+			return model == player.Character and kind == "drifter" and not turned
+		end
+		drifters.turn = function(model: any)
+			turned = turned or model == player.Character
+		end
+		world.pass(6)
+		local first = enemies(world)[1]
+		put(world, player, first.PrimaryPart.Position + Vector3.new(0, 0, 60))
+		local function shots(): number
+			local count = 0
+			for _, message in world.sent do
+				count += if message.name == "GunFire" then 1 else 0
+			end
+			return count
+		end
+		world.pass(15)
+		assert(player.humanoid.Health == 100 and shots() == 0, "shot a friend")
+		wound(world, first, player.Character, 1)
+		assert(turned)
+		world.pass(12)
+		assert(shots() > 0, "nobody minded")
+	end,
 	["a dead enemy leaves its things and stops thinking"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)
