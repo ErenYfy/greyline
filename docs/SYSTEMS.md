@@ -166,7 +166,7 @@ The server decides what is broken and changes the map itself, so everyone sees t
 
 ## Getting models ready for upload
 
-The whole way from the repository to a private place is in `docs/UPLOAD.md`.
+The whole way from the repository to a private place is in `docs/UPLOAD.md`. What keeps the age rating down is in `docs/RATING.md`; read it before adding blood, items, signs or texts.
 
 `tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. A texture sharper than anyone can see is saved at half, a quarter and so on (`SHARP` says how many pixels a stud is worth on each shelf). Neither uploads anything.
 

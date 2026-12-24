@@ -39,9 +39,7 @@ Pictures.marks = {
 	hole_cloth = 2,
 	hole_tile = 2,
 	scorch = 2,
-	blood_splash = 4,
 	blood_drops = 3,
-	blood_pool = 2,
 } :: { [string]: number }
 
 -- Pictures laid over a whole surface that repeat after so many studs.
