@@ -17,6 +17,7 @@ local Interact = {}
 
 local REACH = 7 -- a little less than the server allows
 local CONE = math.cos(math.rad(24))
+local EVERY = 0.08 -- seconds between two looks around
 local NEAR_FEET = 3.5 -- this close, looking at it isn't needed
 
 -- Something else to do here, like a door. Things to take come first.
@@ -133,13 +134,25 @@ local function use()
 	end
 end
 
+local function look()
+	current = if Input.inMenu() then nil else aimed()
+	offered = nil
+	for _, offer in offers do
+		offered = offered or (if current or Input.inMenu() then nil else offer())
+	end
+end
+
 function Interact.start()
-	Input.onPressed("interact", use)
-	RunService.Heartbeat:Connect(function()
-		current = if Input.inMenu() then nil else aimed()
-		offered = nil
-		for _, offer in offers do
-			offered = offered or (if current or Input.inMenu() then nil else offer())
+	Input.onPressed("interact", function()
+		look() -- what they look at now, not a moment ago
+		use()
+	end)
+	local waited = 0
+	RunService.Heartbeat:Connect(function(dt)
+		waited += dt
+		if waited >= EVERY then
+			waited = 0
+			look()
 		end
 	end)
 end

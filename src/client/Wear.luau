@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Models = require("./Models")
 local Check = require(ReplicatedStorage.Shared.Wear.Check)
+local Far = require(ReplicatedStorage.Shared.Wear.Far)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
@@ -24,7 +25,13 @@ local SWING = TweenInfo.new(Vision.SWING, Enum.EasingStyle.Quad, Enum.EasingDire
 type Meshes = { [string]: MeshPart }
 
 -- What each character has on now: every piece by item and name, to swing it.
-type Dressed = { worn: string, welds: { [string]: Weld }, turns: { [string]: CFrame } }
+type Dressed = {
+	worn: string,
+	welds: { [string]: Weld },
+	turns: { [string]: CFrame },
+	looks: { { mesh: MeshPart, look: SurfaceAppearance, far: Color3 } },
+	plain: boolean, -- in plain colours, its pictures not in memory
+}
 local dressed: { [Model]: Dressed } = {}
 -- By character: dress it again soon. Someone who walks out of sight and back
 -- comes up as new each time, with everything connected before still in place.
@@ -57,6 +64,31 @@ local function load(id: string): Meshes
 	end
 	models[id] = meshes
 	return meshes
+end
+
+-- Whether someone comes into view so far away that pictures would be wasted on
+-- them. Client/Nearby knows; in the hideout everybody is close.
+Wear.isFar = nil :: ((character: Model) -> boolean)?
+
+local function paint(now: Dressed, plain: boolean)
+	now.plain = plain
+	for _, piece in now.looks do
+		if plain then
+			piece.mesh.Color = piece.far
+			piece.mesh.Material = Enum.Material.Fabric
+			piece.look.Parent = nil
+		else
+			piece.look.Parent = piece.mesh
+		end
+	end
+end
+
+-- Takes the pictures off somebody's gear, or puts them back.
+function Wear.plain(character: Model, plain: boolean)
+	local now = dressed[character]
+	if now and now.plain ~= plain then
+		paint(now, plain)
+	end
 end
 
 local function pose(character: Model): Fit.Pose
@@ -107,7 +139,7 @@ local function dress(character: Model)
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
 	local placed = Fit.solve(ids, pose(character))
-	local now: Dressed = { worn = text, welds = {}, turns = {} }
+	local now: Dressed = { worn = text, welds = {}, turns = {}, looks = {}, plain = false }
 	for _, piece in placed do
 		local body = character:FindFirstChild(piece.body)
 		local source = load(piece.item)[piece.name]
@@ -125,6 +157,11 @@ local function dress(character: Model)
 		if lens and lens.name == piece.name then
 			mesh.Transparency = 1 - lens.alpha
 			mesh.CastShadow = false
+		end
+		local look = mesh:FindFirstChildOfClass("SurfaceAppearance")
+		local far = Far[piece.item] and Far[piece.item][piece.name]
+		if look and far and mesh.Transparency == 0 then
+			table.insert(now.looks, { mesh = mesh, look = look, far = Color3.fromHex(far) })
 		end
 		-- The model is laid out facing -Z; the mesh inside may be turned.
 		local offset = piece.offset * source.CFrame.Rotation
@@ -144,6 +181,12 @@ local function dress(character: Model)
 				body.Color = Color3.fromHex(hex)
 			end
 		end
+	end
+	local before = dressed[character]
+	if before then
+		paint(now, before.plain)
+	elseif Wear.isFar and Wear.isFar(character) then
+		paint(now, true)
 	end
 	dressed[character] = now
 	local old = character:FindFirstChild("Gear")

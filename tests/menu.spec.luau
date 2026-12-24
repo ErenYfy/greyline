@@ -51,6 +51,24 @@ local function middle(box: any): (number, number)
 end
 
 return {
+	["only what changed on a screen is drawn again"] = function()
+		local Sheet = harness.shared("Menu/Sheet")
+		local function element(more: { [string]: any }?): any
+			local e: any =
+				{ x = 1, y = 2, w = 30, h = 4, fill = { 1, 2, 3 }, text = "a", action = { name = "go" } }
+			for key, value in more or {} do
+				e[key] = value
+			end
+			return e
+		end
+		assert(Sheet.change(element(), element()) == "none", "the same, in new tables")
+		assert(Sheet.change(element(), element({ action = {}, cover = true })) == "none", "nobody sees that")
+		assert(Sheet.change(element(), element({ x = 5 })) == "place")
+		for key, value in { w = 31, text = "b", fill = { 1, 2, 4 }, fade = 0.5, bold = true } :: any do
+			assert(Sheet.change(element(), element({ [key] = value })) == "all", key)
+			assert(Sheet.change(element({ [key] = value }), element()) == "all", `{key} gone`)
+		end
+	end,
 	["everything fits the screen at every size, and nothing overlaps"] = function()
 		local me, crate = scene()
 		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 2560, 1440 }, { 3440, 1440 }, { 1366, 768 } } do
