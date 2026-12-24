@@ -10,55 +10,8 @@ local SKIN = {
 	Color3.fromRGB(150, 106, 78),
 	Color3.fromRGB(104, 72, 54),
 }
--- Roblox's own walking animations, the ones every player has.
-local ANIMATIONS: { [string]: string } = {
-	idle = "rbxassetid://507766388",
-	walk = "rbxassetid://507777826",
-	run = "rbxassetid://507767714",
-}
-local RUNNING = 12.5 -- studs per second
 
 export type Body = { model: Model, humanoid: Humanoid, root: BasePart, head: BasePart }
-
-local function animate(humanoid: Humanoid)
-	local animator = humanoid:FindFirstChildOfClass("Animator")
-	if animator == nil then
-		animator = Instance.new("Animator")
-		animator.Parent = humanoid
-	end
-	local tracks: { [string]: AnimationTrack } = {}
-	for name, id in ANIMATIONS do
-		local animation = Instance.new("Animation")
-		animation.AnimationId = id
-		local track = (animator :: Animator):LoadAnimation(animation)
-		track.Priority = if name == "idle"
-			then Enum.AnimationPriority.Idle
-			else Enum.AnimationPriority.Movement
-		track.Looped = true
-		tracks[name] = track
-	end
-	local playing: string? = nil
-	local function show(name: string, speed: number)
-		if playing ~= name then
-			if playing then
-				tracks[playing]:Stop(0.2)
-			end
-			playing = name
-			tracks[name]:Play(0.2)
-		end
-		tracks[name]:AdjustSpeed(speed)
-	end
-	show("idle", 1)
-	humanoid.Running:Connect(function(speed)
-		if speed < 0.75 then
-			show("idle", 1)
-		elseif speed < RUNNING then
-			show("walk", speed / 11)
-		else
-			show("run", speed / 16)
-		end
-	end)
-end
 
 function Body.make(kind: string, at: Vector3, parent: Instance, random: () -> number): Body
 	local skin = SKIN[math.floor(random() * #SKIN) + 1]
@@ -96,7 +49,6 @@ function Body.make(kind: string, at: Vector3, parent: Instance, random: () -> nu
 	model:PivotTo(CFrame.new(at + Vector3.new(0, height, 0)) * CFrame.Angles(0, random() * 6.28, 0))
 	model.Parent = parent
 	root:SetNetworkOwner(nil)
-	animate(humanoid)
 	return {
 		model = model,
 		humanoid = humanoid,

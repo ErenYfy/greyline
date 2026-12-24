@@ -26,7 +26,7 @@ local function raid(): (any, any)
 		if move.X == 0 and move.Z == 0 and move.Y < 0 then
 			return { Position = Vector3.new(from.X, 0, from.Z), Distance = from.Y, Normal = Vector3.yAxis }
 		end
-		for _, part in player.Character:GetChildren() do
+		for _, part in if player.Character then player.Character:GetChildren() else {} do
 			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Position then
 				local along = math.clamp((part.Position - from):Dot(move) / move:Dot(move), 0, 1)
 				local point = from + move * along
@@ -104,12 +104,14 @@ return {
 	end,
 	["the sniper warns once, then hits"] = function()
 		local world, player = raid()
+		local body = player.Character
 		stand(world, player, HALF + 30, 0)
 		world.pass(3)
 		assert(world.last(player, "GunFire") and alive(world, player), "the first one should miss")
 		local shots = #world.sent
 		world.pass(40)
-		assert(not alive(world, player), "still alive")
+		-- The test range has given them a new body by now.
+		assert(not world.load("Health").alive(body), "still alive")
 		assert(#world.sent > shots)
 		-- Back on the map nobody shoots.
 		local other = world.join(2)

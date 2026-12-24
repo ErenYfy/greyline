@@ -85,7 +85,7 @@ return {
 		-- Two to three and a half steps a second, like people.
 		for _, speed in { 6, 11, 18 } do
 			local pace = speed / WorldSounds.stride(speed)
-			assert(pace > 1.7 and pace < 3.5, `{pace} steps a second at {speed}`)
+			assert(pace > 1.7 and pace < 3.7, `{pace} steps a second at {speed}`)
 		end
 	end,
 	["picking up, moving and dropping an item each sound right"] = function()

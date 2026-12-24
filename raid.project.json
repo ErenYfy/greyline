@@ -33,6 +33,11 @@
 				"CharacterWalkSpeed": 11,
 				"EnableMouseLockOption": false
 			},
+			"StarterCharacterScripts": {
+				"Animate": {
+					"$className": "LocalScript"
+				}
+			},
 			"StarterPlayerScripts": {
 				"Client": {
 					"$path": "src/raid/client"

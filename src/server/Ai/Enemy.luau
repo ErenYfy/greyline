@@ -265,6 +265,11 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	end
 end
 
+local function showLoading(e: Enemy, arms: Arms)
+	local reload = arms.state.reload
+	e.model:SetAttribute("Reloading", if reload then reload.kind else nil)
+end
+
 -- What others see its hands do: `act` is read by everyone's screen.
 local function showHands(e: Enemy, now: number, act: string?)
 	local busy = if e.healTill
@@ -415,7 +420,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	end
 	if arms and (order.reload or arms.state.wear.jammed) and e.healTill == nil and not busy then
 		GunState.startReload(arms.gun, arms.state, now)
-		e.model:SetAttribute("Reloading", arms.state.reload ~= nil)
+		showLoading(e, arms)
 	end
 	search(e, if e.healTill == nil and not busy then order.loot else nil, now)
 end
@@ -458,7 +463,7 @@ local function finishJobs(e: Enemy, now: number)
 			Kit.refill(arms.item, e.kind)
 		end
 		countRounds(e, arms)
-		e.model:SetAttribute("Reloading", if arms.state.reload then true else nil)
+		showLoading(e, arms)
 	end
 end
 

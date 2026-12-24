@@ -1,0 +1,471 @@
+--!strict
+-- How a whole soldier looks from outside at one moment: legs that step without
+-- sliding, the chest behind the gun, both arms where the hands have to be.
+-- Pure maths on the one body everybody has (Wear/Soldier), in studs. The answer
+-- is one turn for every joint, on top of how it is at rest. The server poses
+-- its bodies with it, and every screen draws the moves in between.
+local ActPose = require("./ActPose")
+local CarryPose = require("./CarryPose")
+local Ease = require("../Core/Ease")
+local GunParts = require("./GunParts")
+local GunPose = require("./GunPose")
+local GunTypes = require("../Guns/Types")
+local Movement = require("../Movement")
+local WorldSounds = require("../WorldSounds")
+
+-- How far a foot is turned from where it belongs, in radians, and how high it is.
+export type Foot = { turn: number, up: number }
+
+export type Input = {
+	velocity: Vector3?, -- studs a second, seen from the body
+	moving: number?, -- 0 standing to 1 on the way, while that changes
+	phase: number?, -- 0 to 1 over two steps; the left foot lands at 0, the right at 0.5
+	crouch: number?, -- 0 upright, 1 all the way down
+	prone: number?, -- 0 to 1
+	lean: number?, -- -1 to 1
+	aside: number?, -- -1 to 1
+	air: number?, -- 1 off the ground
+	pitch: number?, -- radians up
+	gun: GunTypes.Gun?,
+	low: number?, -- 1 carried, 0 aimed
+	armed: number?, -- 0 empty hands at the side, 1 ready for the gun
+	away: number?, -- 1 hanging from its sling, or in the holster
+	reload: { kind: GunTypes.ReloadKind, progress: number }?,
+	cycle: number?, -- 0 to 1 while the bolt or pump is worked
+	kick: number?, -- 0 to 1 right after a shot
+	act: ActPose.Pose?,
+	doing: number?, -- how much of the act the arms do, 0 to 1
+	breath: number?, -- seconds, for standing still
+	shift: { left: Vector3, right: Vector3 }?, -- hands on their way from another gun
+	planted: { [string]: Foot }?, -- feet that stay where they are while the body turns
+}
+
+export type Output = {
+	joints: { [string]: CFrame },
+	chest: CFrame, -- the upper torso, from the middle of the body
+	gun: CFrame?, -- in the upper torso's space
+	held: GunPose.Output?, -- while its parts move: where the magazine and the rest are
+	left: Vector3, -- the middle of each hand, in the upper torso's space
+	right: Vector3,
+	look: CFrame, -- between the shoulders and facing ahead: what ActPose is made in
+}
+
+local BodyPose = {}
+
+local SIDES: { [string]: number } = { Left = -1, Right = 1 }
+
+-- Where the parts meet: in the part above, and in the part below.
+BodyPose.JOINTS = {
+	Root = { "HumanoidRootPart", "LowerTorso", Vector3.new(0, -1, 0), Vector3.new(0, -0.2, 0) },
+	Waist = { "LowerTorso", "UpperTorso", Vector3.new(0, 0.2, 0), Vector3.new(0, -0.8, 0) },
+	Neck = { "UpperTorso", "Head", Vector3.new(0, 0.8, 0), Vector3.new(0, -0.6, 0) },
+	LeftShoulder = { "UpperTorso", "LeftUpperArm", Vector3.new(-1, 0.563, 0), Vector3.new(0.5, 0.394, 0) },
+	LeftElbow = { "LeftUpperArm", "LeftLowerArm", Vector3.new(0, -0.334, 0), Vector3.new(0, 0.259, 0) },
+	LeftWrist = { "LeftLowerArm", "LeftHand", Vector3.new(0, -0.501, 0), Vector3.new(0, 0.125, 0) },
+	RightShoulder = { "UpperTorso", "RightUpperArm", Vector3.new(1, 0.563, 0), Vector3.new(-0.5, 0.394, 0) },
+	RightElbow = { "RightUpperArm", "RightLowerArm", Vector3.new(0, -0.334, 0), Vector3.new(0, 0.259, 0) },
+	RightWrist = { "RightLowerArm", "RightHand", Vector3.new(0, -0.501, 0), Vector3.new(0, 0.125, 0) },
+	LeftHip = { "LowerTorso", "LeftUpperLeg", Vector3.new(-0.5, -0.2, 0), Vector3.new(0, 0.421, 0) },
+	LeftKnee = { "LeftUpperLeg", "LeftLowerLeg", Vector3.new(0, -0.401, 0), Vector3.new(0, 0.379, 0) },
+	LeftAnkle = { "LeftLowerLeg", "LeftFoot", Vector3.new(0, -0.547, 0), Vector3.new(0, 0.102, 0) },
+	RightHip = { "LowerTorso", "RightUpperLeg", Vector3.new(0.5, -0.2, 0), Vector3.new(0, 0.421, 0) },
+	RightKnee = { "RightUpperLeg", "RightLowerLeg", Vector3.new(0, -0.401, 0), Vector3.new(0, 0.379, 0) },
+	RightAnkle = { "RightLowerLeg", "RightFoot", Vector3.new(0, -0.547, 0), Vector3.new(0, 0.102, 0) },
+} :: { [string]: { any } }
+
+-- From the top down, so a part's place is known before the next one's.
+BodyPose.ORDER = {
+	"Root",
+	"Waist",
+	"Neck",
+	"LeftShoulder",
+	"LeftElbow",
+	"LeftWrist",
+	"RightShoulder",
+	"RightElbow",
+	"RightWrist",
+	"LeftHip",
+	"LeftKnee",
+	"LeftAnkle",
+	"RightHip",
+	"RightKnee",
+	"RightAnkle",
+}
+
+BodyPose.HEIGHT = 3 -- from the ground to the middle of the body
+local THIGH, SHIN = 0.822, 0.926
+local LEG = THIGH + SHIN
+local SOLE = 0.252 -- from the ankle down
+local TOE = 0.42 -- from the ankle to where the foot rolls off
+local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
+local SQUAT = 0.35 -- the chest sinks between the thighs this far in a full crouch
+local BEHIND = 0.2 -- a step reaches this share further back than ahead
+local BESIDE = 0.5 -- the arm hangs this far beside its shoulder joint
+local UPPER = 0.728 -- shoulder to elbow
+local FORE = 0.76 + 0.125 -- elbow to the middle of the hand
+local HAND = 0.17 -- and from there to its end
+
+BodyPose.BODY = {
+	leftShoulder = Vector3.new(-1, 0.563, 0),
+	rightShoulder = Vector3.new(1, 0.563, 0),
+	arm = math.sqrt((UPPER + FORE) ^ 2 + BESIDE ^ 2), -- shoulder to the middle of the hand
+} :: CarryPose.Body
+
+local HIP_TURN = math.rad(42) -- how far the hips turn to where the feet go
+local SIDE_ON = math.rad(28) -- how far they are turned along with the chest
+
+-- Walking -------------------------------------------------------------------
+
+-- Half of how far a foot goes back while it is on the ground, and for which share
+-- of two steps it is there. At more than a walk both feet leave the ground.
+local function reaching(speed: number): (number, number)
+	local reach = math.min(0.45 + speed * 0.055, 1.2)
+	local stride = WorldSounds.stride(speed)
+	local down = math.min(0.64, reach / stride)
+	return down * stride, down
+end
+
+-- How a foot moves in one cycle of two steps: how far ahead of the hip it is
+-- along the way, how high, and how far the heel is up. On the ground it goes
+-- back exactly as fast as the body goes ahead, so it stays where it was put.
+function BodyPose.foot(phase: number, speed: number): (number, number, number)
+	local reach, down = reaching(speed)
+	local p = phase % 1
+	local middle = -BEHIND * reach
+	if p < down then
+		local t = p / down
+		return middle + reach * (1 - 2 * t), 0, Ease.ramp(t, 0.45, 1) * HEEL
+	end
+	local t = (p - down) / (1 - down)
+	-- It leaves and lands nearly at the speed of the ground.
+	local slope = -0.9 * reach / down * (1 - down)
+	local ahead = middle + reach * (-4 * t ^ 3 + 6 * t ^ 2 - 1) + slope * (2 * t ^ 3 - 3 * t ^ 2 + t)
+	local quick = Ease.clamp01(speed / Movement.SPRINT)
+	local high = (0.12 + 0.5 * quick) * math.sin(math.pi * t) ^ 1.4
+	return ahead, high, HEEL * (1 - Ease.smooth(t * 1.5))
+end
+
+-- Limbs ---------------------------------------------------------------------
+
+-- Turns -Y to `along`, keeping X as close to `side` as it can be.
+local function hanging(along: Vector3, side: Vector3): CFrame
+	local y = -along.Unit
+	local x = (side - y * side:Dot(y)).Unit
+	return CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
+end
+
+-- Two bones from a joint to a point. The knee goes to the front.
+local function leg(hip: Vector3, ankle: Vector3, side: Vector3): (CFrame, CFrame)
+	local away = ankle - hip
+	local far = math.clamp(away.Magnitude, math.abs(THIGH - SHIN) + 0.05, LEG * 0.999)
+	local above = math.acos(math.clamp((THIGH ^ 2 + far ^ 2 - SHIN ^ 2) / (2 * THIGH * far), -1, 1))
+	local below = math.acos(math.clamp((SHIN ^ 2 + far ^ 2 - THIGH ^ 2) / (2 * SHIN * far), -1, 1))
+	local line = hanging(away, side)
+	return line * CFrame.Angles(above, 0, 0), line * CFrame.Angles(-below, 0, 0)
+end
+
+-- The arm to a hand. An elbow is a hinge, so the whole arm works in one plane,
+-- which starts beside the shoulder joint and holds the hand. Which way the upper
+-- arm and the lower arm are turned, in the upper torso's space.
+function BodyPose.arm(right: boolean, hand: Vector3): (CFrame, CFrame)
+	local out = if right then BESIDE else -BESIDE
+	local shoulder = if right then BodyPose.BODY.rightShoulder else BodyPose.BODY.leftShoulder
+	local reach = ActPose.within(shoulder, BodyPose.BODY.arm, hand) - shoulder
+	local long = math.max(reach.Magnitude, BESIDE + 0.2)
+	local way = reach.Unit
+	local side = Vector3.new(1, 0, 0) - way * way.X
+	local share = out / long
+	local hinge = way * share + side.Unit * math.sqrt(1 - share * share)
+	local along = way * long - hinge * out
+	local far = math.clamp(along.Magnitude, FORE - UPPER + 0.05, (UPPER + FORE) * 0.999)
+	local above = math.acos(math.clamp((UPPER ^ 2 + far ^ 2 - FORE ^ 2) / (2 * UPPER * far), -1, 1))
+	local below = math.acos(math.clamp((FORE ^ 2 + far ^ 2 - UPPER ^ 2) / (2 * FORE * far), -1, 1))
+	local line = hanging(along, hinge)
+	return line * CFrame.Angles(-above, 0, 0), line * CFrame.Angles(below, 0, 0)
+end
+
+-- Where the elbow is and which way the lower arm hangs from it.
+function BodyPose.fore(right: boolean, hand: Vector3): CFrame
+	local upper, lower = BodyPose.arm(right, hand)
+	local shoulder = if right then BodyPose.BODY.rightShoulder else BodyPose.BODY.leftShoulder
+	local elbow = shoulder + upper * Vector3.new(if right then BESIDE else -BESIDE, -UPPER, 0)
+	return CFrame.new(elbow) * lower
+end
+
+-- The gun -------------------------------------------------------------------
+
+local SLUNG = CFrame.new(0.05, -0.2, -0.78)
+	* CFrame.Angles(0, 0, math.rad(38))
+	* CFrame.Angles(math.rad(-90), 0, 0)
+	* CFrame.Angles(0, 0, math.rad(90))
+local HOLSTER = CFrame.new(1.12, -1.35, 0.1) * CFrame.Angles(math.rad(-90), 0, 0)
+
+local function stored(gun: GunTypes.Gun): CFrame
+	if gun.hold == "pistol" then
+		return HOLSTER * CFrame.new(-gun.rig.points.PistolGrip)
+	end
+	local rig = gun.rig
+	return SLUNG * CFrame.new(-(rig.min + rig.max) / 2)
+end
+
+-- Around the grip, so it swings in the hand.
+local function between(gun: GunTypes.Gun, a: CFrame, b: CFrame, t: number): CFrame
+	local grip = CFrame.new(gun.rig.points.PistolGrip)
+	return (a * grip):Lerp(b * grip, t) * grip:Inverse()
+end
+
+-- The whole body --------------------------------------------------------------
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function solve(input: Input, prone: boolean): Output
+	local joints: { [string]: CFrame } = {}
+	local pitch, lean = input.pitch or 0, math.rad(Movement.LEAN) * (input.lean or 0)
+	local gun, away = input.gun, input.away or 0
+	local armed = if gun then Ease.smooth(input.armed or 1) else 0
+	local velocity = flat(input.velocity or Vector3.zero)
+	local speed, phase = velocity.Magnitude, input.phase or 0
+	local moving = Ease.smooth(input.moving or 1) * Ease.smooth(speed / 2.5)
+	local fast = Ease.clamp01((speed - Movement.WALK) / (Movement.SPRINT - Movement.WALK))
+	local crouch, air = Ease.clamp01(input.crouch or 0), Ease.smooth(input.air or 0)
+	local still = 1 - moving
+	local breath = math.sin((input.breath or 0) * 1.7) * still
+
+	-- Chest and head, seen from the middle of the body.
+	local bareWaist = if prone
+		then CarryPose.waist(pitch, 0, true)
+		else CFrame.Angles(0, 0, -lean) * CFrame.Angles(pitch * 0.35, 0, 0)
+	local waist = bareWaist:Lerp(CarryPose.waist(pitch, lean, prone), armed)
+	local bareNeck = if prone then CarryPose.neck(pitch, 0, true) else CFrame.Angles(pitch * 0.65, 0, 0)
+	local neck = bareNeck:Lerp(CarryPose.neck(pitch, lean, prone), armed)
+
+	local hips: CFrame
+	if prone then
+		local root = CFrame.new(0, -1, 0):Inverse() * CarryPose.hips(BodyPose.HEIGHT)
+		local crawl = math.sin(phase * 2 * math.pi) * moving
+		root *= CFrame.Angles(0, 0, math.rad(4) * crawl)
+		joints.Root = root
+		hips = CFrame.new(0, -1, 0) * root * CFrame.new(0, 0.2, 0)
+		for name, side in SIDES do
+			local pull = Ease.smooth(Ease.clamp01(0.5 - 0.5 * side * crawl)) * moving
+			joints[`{name}Hip`] = CFrame.Angles(0, 0, math.rad(9 + 32 * pull) * side)
+				* CFrame.Angles(0, side * -0.4 * pull, 0)
+			joints[`{name}Knee`] = CFrame.Angles(0, 0, math.rad(-38 * pull) * side)
+			joints[`{name}Ankle`] = CFrame.Angles(math.rad(-65), 0, 0)
+		end
+	else
+		-- The hips turn to where the feet go; straight sideways they stay.
+		local angle = math.atan2(velocity.X, -velocity.Z)
+		local base = -SIDE_ON * math.max(armed, math.abs(math.sin(angle)) * moving)
+		local yaw = base - HIP_TURN * math.sin(2 * (angle + base)) * moving
+		local tilt = CFrame.Angles(-0.05 * moving - 0.16 * fast, 0, 0)
+		local turn = tilt * CFrame.Angles(0, yaw, 0)
+		local reach, down = reaching(speed)
+		reach *= moving * (1 - BEHIND)
+		-- Low enough for the leg that is furthest out, and up and down with the steps.
+		local need = LEG - math.sqrt((LEG * 0.985) ^ 2 - reach ^ 2)
+		local bob = (0.03 + 0.05 * fast) * math.cos((phase - down / 2) * 4 * math.pi) * -moving
+		local drop = math.max((-Movement.CROUCH_EYE - SQUAT) * crouch, need + 0.05 * moving)
+			- bob
+			+ 0.012 * breath
+			+ 0.015
+		local sway = math.sin(phase * 2 * math.pi) * 0.05 * moving
+		local middle = Vector3.new(Movement.ASIDE * (input.aside or 0) + sway, -1 - drop, 0)
+		joints.Root = CFrame.new(middle - Vector3.new(0, -1, 0)) * turn
+		hips = CFrame.new(middle) * turn * CFrame.new(0, 0.2, 0)
+		local way = if speed > 0.05 then velocity.Unit else Vector3.new(0, 0, -1)
+		local ahead = CFrame.Angles(0, yaw, 0)
+		local backward = Ease.smooth(0.5 - 2.5 * way:Dot(ahead.LookVector))
+		-- One foot ahead while standing behind a gun or crouching.
+		local apart = (0.2 * armed + 0.12 * crouch) * still
+		for name, side in SIDES do
+			local planted = input.planted and input.planted[name]
+			local feet = ahead * CFrame.Angles(0, if planted then planted.turn * still else 0, 0)
+			local own = phase + (if side == 1 then 0.5 else 0)
+			local far, high, heel = BodyPose.foot(own, speed)
+			if backward > 0 then
+				-- The same steps the other way round.
+				local a, h, up = BodyPose.foot(down - own, speed)
+				far += (-a - far) * backward
+				high += (h - high) * backward
+				heel += (up - heel) * backward
+			end
+			far, high, heel = far * moving, high * moving, heel * moving
+			high *= 1 - 0.4 * crouch
+			high += if planted then planted.up * still else 0
+			heel += math.rad(24) * crouch * still * (if side == 1 then 1 else 0)
+			local stand = feet * Vector3.new((0.5 + 0.06 * still + 0.32 * crouch) * side, 0, apart * side)
+			local sole = Vector3.new(0, -BodyPose.HEIGHT, 0) + stand + way * far + Vector3.new(0, high, 0)
+			-- Off the ground the legs hang, one a bit higher.
+			local hang = Vector3.new(
+				0.5 * side,
+				middle.Y - LEG * (if side == 1 then 0.8 else 0.93) - SOLE,
+				0.25 * side
+			)
+			sole = sole:Lerp(hang, air)
+			heel += math.rad(20) * air
+			-- The heel comes up around the toes.
+			local foot = feet * CFrame.Angles(-heel, 0, 0)
+			local toe = feet * Vector3.new(0, 0, -TOE)
+			local ankle = sole + toe + foot * Vector3.new(0, SOLE, TOE)
+			local hip = hips * Vector3.new(0.5 * side, -0.2, 0)
+			local thigh, shin = leg(hip, ankle, feet.RightVector)
+			joints[`{name}Hip`] = hips.Rotation:Inverse() * thigh
+			joints[`{name}Knee`] = thigh:Inverse() * shin
+			joints[`{name}Ankle`] = shin:Inverse() * foot
+		end
+		waist = CFrame.Angles(-0.03 * moving - 0.1 * fast, 0, 0) * waist
+		-- The chest stays behind the gun, or swings against the hips.
+		local swing = math.sin(phase * 2 * math.pi) * math.rad(7) * moving * (1 - armed)
+		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
+		neck = CFrame.Angles(0.12 * fast, 0, 0) * neck
+	end
+	if not prone then
+		waist = CFrame.new(0, -SQUAT * crouch, 0) * waist
+	end
+	joints.Waist, joints.Neck = waist, neck
+	local chest = hips * CFrame.new(0, 0.2, 0) * waist * CFrame.new(0, 0.8, 0)
+
+	-- Arms at the side, swinging against the legs.
+	local look = CFrame.new(0, 0.563, 0)
+		* CFrame.Angles(0, math.rad(if prone then CarryPose.PRONE_TURN else CarryPose.TURN) * armed, 0)
+	local function loose(side: number): Vector3
+		local swing = math.sin(phase * 2 * math.pi) * side * (0.35 + 0.55 * fast) * moving
+		local bent = 0.08 + 0.55 * fast + 0.12 * moving
+		local at = Vector3.new(1.54 * side, -1.06 + bent, -0.1 - bent)
+		if prone then
+			at = Vector3.new(0.75 * side, 0.75 + 0.25 * swing, -0.95)
+		end
+		return at + Vector3.new(-0.1 * side * fast, math.abs(swing) * 0.25, -swing)
+	end
+	local right: Vector3, left: Vector3 = loose(1), loose(-1)
+
+	local held: GunPose.Output? = nil
+	local frame: CFrame? = nil
+	if gun then
+		local rig, body = gun.rig, BodyPose.BODY
+		local low = if prone then 0 else Ease.smooth(input.low or 0)
+		local how = if low > 0.5 then "low" else "aimed"
+		local at = CarryPose.gun(rig, body, pitch, "aimed", prone)
+		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone), low)
+		local reload = input.reload
+		if reload then
+			local tipped = GunPose.tipped(gun, reload.kind, reload.progress)
+			at = between(gun, at, CarryPose.gun(rig, body, pitch, "reload", prone), tipped)
+		end
+		-- It moves a little with every step, and back with every shot.
+		local step, kick = phase * 2 * math.pi, input.kick or 0
+		at = CFrame.new(math.sin(step) * 0.05 * moving, math.cos(step * 2) * 0.03 * moving + 0.01 * breath, 0)
+			* at
+			* CFrame.new(0, 0, 0.13 * kick)
+			* CFrame.Angles(0.05 * kick, 0, 0)
+		if reload or input.cycle then
+			local moves = GunPose.solve(gun, {
+				aim = 0,
+				sprint = 0,
+				wall = 0,
+				reload = reload,
+				cycle = input.cycle,
+				at = at,
+				pouch = look * CFrame.new(ActPose.VEST) * CFrame.Angles(math.rad(-20), 0, 0),
+			})
+			held, at = moves, moves.gun
+		end
+		local trigger = at * CarryPose.trigger(rig)
+		local support = at * CarryPose.support(rig, body, at, how)
+		if held then
+			-- There the ends of the arms are meant, here the middles of the hands.
+			local function inside(shoulder: Vector3, point: Vector3): Vector3
+				return point - (point - shoulder).Unit * HAND
+			end
+			if gun.action == "pump" then
+				support += -at.LookVector * GunParts.travel(gun) * held.charge
+			end
+			support = support:Lerp(inside(body.leftShoulder, held.support), held.leftOff)
+			trigger = trigger:Lerp(inside(body.rightShoulder, held.trigger), held.rightOff)
+		end
+		if away > 0 then
+			at = between(gun, at, stored(gun), Ease.smooth(away))
+		end
+		frame = at
+		right, left = right:Lerp(trigger, armed), left:Lerp(support, armed)
+	end
+
+	if input.shift then
+		right, left = right + input.shift.right, left + input.shift.left
+	end
+	local act, doing = input.act, Ease.smooth(input.doing or 0)
+	if act then
+		local toRight, toLeft = act.right, act.left
+		if toRight then
+			right = right:Lerp(look * toRight, doing)
+		end
+		if toLeft then
+			left = left:Lerp(look * toLeft, doing)
+		end
+	end
+	right = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
+	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
+	for name, side in SIDES do
+		local upper, lower = BodyPose.arm(side == 1, if side == 1 then right else left)
+		joints[`{name}Shoulder`], joints[`{name}Elbow`] = upper, upper:Inverse() * lower
+		joints[`{name}Wrist`] = CFrame.new()
+	end
+	return {
+		joints = joints,
+		chest = chest,
+		gun = frame,
+		held = held,
+		left = left,
+		right = right,
+		look = look,
+	}
+end
+
+-- On the way to the ground legs go by here, or a folded one could turn either way.
+local KNEELING: { [string]: CFrame } = {
+	LeftHip = CFrame.Angles(math.rad(55), 0, 0),
+	RightHip = CFrame.Angles(math.rad(55), 0, 0),
+	LeftKnee = CFrame.Angles(math.rad(-95), 0, 0),
+	RightKnee = CFrame.Angles(math.rad(-95), 0, 0),
+}
+
+function BodyPose.solve(input: Input): Output
+	local prone = Ease.smooth(input.prone or 0)
+	if prone <= 0 then
+		return solve(input, false)
+	end
+	local lying = solve(input, true)
+	if prone >= 1 then
+		return lying
+	end
+	-- Going down or getting up: every joint on its way at once.
+	local up = solve(input, false)
+	for name, turn in up.joints do
+		local down, knees = lying.joints[name], KNEELING[name]
+		lying.joints[name] = if knees
+			then turn:Lerp(knees, prone):Lerp(knees:Lerp(down, prone), prone)
+			else turn:Lerp(down, prone)
+	end
+	lying.chest = up.chest:Lerp(lying.chest, prone)
+	lying.look = up.look:Lerp(lying.look, prone)
+	lying.left, lying.right = up.left:Lerp(lying.left, prone), up.right:Lerp(lying.right, prone)
+	if up.gun and lying.gun then
+		lying.gun = up.gun:Lerp(lying.gun, prone)
+	end
+	return lying
+end
+
+-- Where every part is, seen from the middle of the body.
+function BodyPose.parts(pose: Output): { [string]: CFrame }
+	local parts: { [string]: CFrame } = { HumanoidRootPart = CFrame.new() }
+	for _, name in BodyPose.ORDER do
+		local joint = BodyPose.JOINTS[name]
+		parts[joint[2]] = parts[joint[1]] * CFrame.new(joint[3]) * pose.joints[name] * CFrame.new(-joint[4])
+	end
+	return parts
+end
+
+return BodyPose

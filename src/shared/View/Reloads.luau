@@ -100,7 +100,7 @@ local jamLeft: Timeline = {
 	carry = NEVER,
 	charge = shares(0.48, 0, 0.59, 1, 0.63, 1, 0.65, 0),
 	eject = 0.58,
-	sounds = sounds(0.23, "magIn", 0.5, "chamberBack", 0.65, "boltRelease"),
+	sounds = sounds(0.23, "tap", 0.5, "chamberBack", 0.62, "eject", 0.65, "boltRelease"),
 	bumps = {
 		{ at = 0.23, turn = v(60, 0, -20) },
 		{ at = 0.59, turn = v(35, 0, 0) },
@@ -551,7 +551,7 @@ local slapEmpty: Timeline = {
 	),
 	carry = { 0.33, 0.64 },
 	charge = shares(0.11, 0, 0.18, 1, 0.84, 1, 0.852, 0),
-	sounds = sounds(0.12, "chamberBack", 0.33, "magOut", 0.64, "magIn", 0.84, "boltRelease"),
+	sounds = sounds(0.12, "chamberBack", 0.33, "magOut", 0.64, "magIn", 0.84, "slap"),
 	bumps = {
 		{ at = 0.18, turn = v(25, 0, 0) },
 		{ at = 0.33, turn = v(-25, 0, 10) },
@@ -626,6 +626,8 @@ local beltEmpty: Timeline = {
 		"magOut",
 		0.67,
 		"magIn",
+		0.75,
+		"belt",
 		0.845,
 		"close"
 	),
@@ -690,7 +692,7 @@ local beltLoaded = with(beltEmpty, {
 	),
 	open = shares(0.13, 0, 0.2, 1, 0.79, 1, 0.84, 0),
 	carry = { 0.33, 0.62 },
-	sounds = sounds(0.14, "open", 0.33, "magOutLoaded", 0.62, "magIn", 0.84, "close"),
+	sounds = sounds(0.14, "open", 0.33, "magOutLoaded", 0.62, "magIn", 0.72, "belt", 0.84, "close"),
 	bumps = {
 		{ at = 0.2, turn = v(12, 0, 0) },
 		{ at = 0.33, turn = v(-15, 0, 6) },
@@ -935,7 +937,7 @@ local dropIn = with(tubeRound, { open = shares(0, 1) })
 local clipIn: Timeline = with(dropIn, {
 	hand = keys(0, "pouch", 0.36, "port", 0.44, "port", 0.62, "pushed", 0.7, "pushed", 1, "pouch"),
 	round = { 0, 0.6 },
-	sounds = sounds(0.6, "round"),
+	sounds = sounds(0.6, "clip"),
 	bumps = { { at = 0.6, turn = v(30, 0, -10) } },
 })
 
@@ -982,7 +984,7 @@ local cylinderOpen: Timeline = {
 	carry = NEVER,
 	eject = 0.46,
 	round = { 0.92, 2 },
-	sounds = sounds(0.16, "open", 0.46, "magOut"),
+	sounds = sounds(0.16, "open", 0.46, "eject"),
 	bumps = { { at = 0.3, turn = v(20, 0, 10) }, { at = 0.46, turn = v(-25, 0, 0) } },
 	lean = {
 		{ at = 0, turn = STILL },
@@ -1013,7 +1015,7 @@ local breakOpen: Timeline = {
 	carry = NEVER,
 	eject = 0.44,
 	round = { 0.92, 2 },
-	sounds = sounds(0.17, "open", 0.46, "magOut"),
+	sounds = sounds(0.17, "open", 0.46, "eject"),
 	bumps = { { at = 0.45, turn = v(20, 0, 10) } },
 	lean = { { at = 0, turn = STILL }, { at = 0.5, turn = BROKEN } },
 }
@@ -1115,7 +1117,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		check = with(checkSeated, { hand = keys(0, "handguard", 1, "handguard") }),
 	},
 	boltMagazine = { loaded = swap, empty = boltEmpty, jam = jamBolt, check = checkMagazine },
-	beltBox = { loaded = beltLoaded, empty = beltEmpty, jam = jamRight, check = checkSeated },
+	beltBox = { loaded = beltLoaded, empty = beltEmpty, jam = jamTube, check = checkSeated },
 	pistolMagazine = { loaded = swap, empty = pistolEmpty, jam = jamLeft, check = checkMagazine },
 	pistolRack = { loaded = swap, empty = pistolRackEmpty, jam = jamLeft, check = checkMagazine },
 	pistolPull = { loaded = swap, empty = pistolPullEmpty, jam = jamLeft, check = checkMagazine },
@@ -1205,7 +1207,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 	breakOpen = {
 		open = breakOpen,
 		round = leaning(dropIn, BROKEN),
-		clip = leaning(clipIn, BROKEN),
+		clip = leaning(with(clipIn, { sounds = sounds(0.6, "round") }), BROKEN), -- both by hand
 		close = breakClose,
 		jam = checkOpen,
 		check = checkOpen,

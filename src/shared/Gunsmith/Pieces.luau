@@ -8,6 +8,9 @@ export type Piece = { part: BasePart, name: string, rest: CFrame }
 
 local Pieces = {}
 
+-- Places on the rail over a feed cover.
+local ON_COVER = { optic = true, magnifier = true, offset = true, clipon = true, irons = true }
+
 local function basePart(root: Instance, visit: (part: BasePart) -> ())
 	for _, part in root:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -46,6 +49,8 @@ function Pieces.of(assets: Instance, id: string, item: ItemTypes.Item?, light: b
 				name = "ChargingHandle"
 			elseif fitted.kind == "handguard" and gun and gun.action == "pump" then
 				name = "Pump"
+			elseif gun and gun.drill.rail and ON_COVER[string.split(fitted.path, "/")[1]] then
+				name = "Cover" -- goes up with it
 			end
 			basePart(model, function(part)
 				if fitted.without[part.Name] then
