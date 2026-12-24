@@ -416,7 +416,7 @@ def walls(kinds):
 
 
 def blood():
-    camera = look(spot(60, 5.4, 68), spot(65.2, 3.9, 61), 46)
+    camera = look(spot(62, 5.2, 67.2), spot(65.4, 3.5, 60.5), 50)
     air = Air(33, camera, 1.0)
     b = shape((12, 0.6, 9), r=0)
     colour = (196, 190, 176)
@@ -440,7 +440,7 @@ def blood():
 
 def grenade(t):
     def panel():
-        camera = look(spot(74, 5.8, 96), spot(50, 5.2, 58), 58)
+        camera = look(spot(68, 5.6, 91), spot(55.5, 5.6, 66), 52)
         at = spot(57, 0.1, 68)
         air = Air(8, camera, 1.0)
         mark("scorch", at + Y * 0.1, Y, 5.5, air.r)
@@ -452,7 +452,7 @@ def grenade(t):
 
 
 def smoke():
-    camera = look(spot(74, 5.8, 96), spot(44, 5.8, 50), 58)
+    camera = look(spot(70, 5.6, 92), spot(50, 6.6, 60), 56)
     air = Air(5, camera, 0.8)
     at, dye = spot(52, 0.4, 60), (206, 208, 204)
     air.burn("smokeCloud", at + Y * 4, Y, 9, dye, 6.5, 8)
@@ -467,11 +467,11 @@ def night():
             ob.hide_render = True
     for m in bpy.data.materials:  # the far haze is dark as well
         for n in m.node_tree.nodes if m.node_tree else ():
-            if n.type == "EMISSION" and tuple(round(v, 2) for v in n.inputs[0].default_value[:3]) == (0.6, 0.65, 0.67):
+            if n.type == "EMISSION" and abs(n.inputs[0].default_value[1] - world.HAZE[1]) < 0.001:
                 n.inputs[0].default_value = (0.012, 0.014, 0.017, 1)
     fire = next(m for m in world.DATA["marks"] if m["tag"] == "Fire")
     at = Vector((fire["at"][0] - world.MX, -(fire["at"][2] - world.MZ), fire["at"][1]))
-    camera = look(at + Vector((-9, 8, 5.4)), at + Vector((1.5, -2.5, 2.6)), 58, 1.6)
+    camera = look(at + Vector((-7, 5, 3.6)), at + Vector((1.5, -1.5, 1.6)), 58, 1.6)
     air = Air(3, camera, 0.05)
     air.burn("fire", at, Y)
     bulb(at + Y * 1.4, (255, 150, 72), 1.7, 26)
