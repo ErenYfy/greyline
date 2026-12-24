@@ -89,8 +89,8 @@ local function draw(gui: ScreenGui)
 				label.AnchorPoint = Vector2.new(0.5, 0.5)
 				label.Size = UDim2.fromOffset(200, 34)
 				label.BackgroundTransparency = 1
-				label.Font = Enum.Font.GothamMedium
-				label.TextSize = 13
+				label.FontFace = Font.new(Style.font, Enum.FontWeight.Bold)
+				label.TextSize = 16
 				label.TextStrokeTransparency = 0.5
 				label.Parent = gui
 				labels[i] = label

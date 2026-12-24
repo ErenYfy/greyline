@@ -251,6 +251,9 @@ SIGNS = [  # name, words, ground, ink, width, height, size of the letters
     ("phone", "TELEPHONE", (150, 32, 28), CREAM, 520, 90, 0.68),
     ("danger", "DANGER  HIGH VOLTAGE", (238, 196, 60), INK, 760, 100, 0.6),
     ("livery", "POLICE", (238, 238, 232), (24, 44, 84), 520, 110, 0.82),
+    ("timber", "HALVARD TIMBER", (40, 74, 58), (232, 222, 190), 680, 84, 0.7),
+    ("quarantine", "QUARANTINE LINE", (196, 48, 38), (240, 240, 234), 560, 69, 0.66),
+    ("restricted", "NO ENTRY  ARMY AREA", (236, 232, 218), (150, 32, 26), 500, 66, 0.56),
     ("tent", "FIELD POST 3", (92, 98, 74), (216, 214, 190), 620, 100, 0.68),
 ]
 
