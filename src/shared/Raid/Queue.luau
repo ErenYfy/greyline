@@ -12,12 +12,13 @@ export type Raid = {
 	id: string,
 	leavesAt: number, -- Unix time
 	squads: { Squad },
+	late: boolean?, -- the other time of day, see Sky
 }
 
 local Queue = {}
 
-function Queue.new(id: string, now: number): Raid
-	return { id = id, leavesAt = now + Rules.GATHER, squads = {} }
+function Queue.new(id: string, now: number, late: boolean?): Raid
+	return { id = id, leavesAt = now + Rules.GATHER, squads = {}, late = late }
 end
 
 function Queue.players(raid: Raid): number
@@ -63,7 +64,7 @@ function Queue.add(raid: Raid, squad: Squad, now: number): Raid?
 	end
 	local squads = table.clone(raid.squads)
 	table.insert(squads, squad)
-	return { id = raid.id, leavesAt = raid.leavesAt, squads = squads }
+	return { id = raid.id, leavesAt = raid.leavesAt, squads = squads, late = raid.late }
 end
 
 -- The raid without the squad this player is in, or nil when it's too late.
@@ -74,7 +75,7 @@ function Queue.remove(raid: Raid, id: number, now: number): Raid?
 	end
 	local squads = table.clone(raid.squads)
 	table.remove(squads, index)
-	return { id = raid.id, leavesAt = raid.leavesAt, squads = squads }
+	return { id = raid.id, leavesAt = raid.leavesAt, squads = squads, late = raid.late }
 end
 
 return Queue

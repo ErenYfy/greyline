@@ -136,7 +136,7 @@ save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
 save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
-lobby.queue = { leavesAt = 37, players = 6, going = false }
+lobby.queue = { leavesAt = 37, players = 6, going = false, late = false }
 screen.notice = "Too late to stop"
 save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")
 

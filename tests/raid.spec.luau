@@ -274,6 +274,7 @@ return {
 				now = 0,
 				loaded = true,
 				xp = 500,
+				late = false,
 				notes = { quests = "1 done" },
 			}
 			local sheet = LobbyLayout.solve(view, screen)

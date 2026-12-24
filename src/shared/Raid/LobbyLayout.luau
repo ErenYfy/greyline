@@ -4,6 +4,7 @@
 local QuestLayout = require("../Progress/QuestLayout")
 local Rules = require("./Rules")
 local Sheet = require("../Menu/Sheet")
+local Sky = require("../Sky")
 local Style = require("../Menu/Style")
 
 export type Person = { id: number, name: string }
@@ -16,7 +17,7 @@ export type View = {
 	squad: { Member },
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean } }, -- people here to invite
-	queue: { leavesAt: number, players: number, going: boolean }?,
+	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
 }
 
 export type Screen = {
@@ -26,6 +27,7 @@ export type Screen = {
 	loaded: boolean, -- your gear is there
 	notice: string?,
 	xp: number?, -- your experience, once it's loaded
+	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
 }
 
@@ -34,13 +36,27 @@ local LobbyLayout = {}
 -- Everything there is besides the raid. client/LobbyScreen opens them.
 local PAGES: { { id: string, name: string } } = {
 	{ id = "stash", name = "Stash and gear [Tab]" },
+	{ id = "traders", name = "Traders" },
 	{ id = "guns", name = "Build your gun" },
 	{ id = "quests", name = "Quests and skills" },
 	{ id = "market", name = "Market" },
 	{ id = "insurance", name = "Insurance and parcels" },
 	{ id = "uniform", name = "Uniform" },
 }
-local IN_ROW = 3 -- page buttons
+local IN_ROW = 4 -- page buttons
+
+local WEATHER: { [string]: string } = {
+	clear = "clear sky",
+	cloudy = "light cloud",
+	overcast = "dark clouds",
+	rain = "rain",
+	fog = "fog",
+}
+
+-- "14:20, rain" for a raid that starts then.
+local function outside(unix: number, late: boolean): string
+	return `{Sky.clock(Sky.hour(unix, late))}, {WEATHER[Sky.weather(unix).kind]}`
+end
 
 local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, y: number, w: number)
 	local mine: Member? = nil
@@ -64,7 +80,7 @@ local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, 
 			x,
 			y + 32,
 			w,
-			`{queue.players} of {Rules.PLAYERS} players`,
+			`{queue.players} of {Rules.PLAYERS} players  ·  {outside(queue.leavesAt, queue.late)}`,
 			{ size = 14, colour = Style.dim }
 		)
 		local share = 1 - math.clamp(left / Rules.GATHER, 0, 1)
@@ -83,6 +99,25 @@ local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, 
 		return
 	end
 	if view.leader == view.me then
+		local half = (w - 8) // 2
+		for i, late in { false, true } do
+			local at = x + (i - 1) * (half + 8)
+			local on = screen.late == late
+			Sheet.button(
+				sheet,
+				at,
+				y,
+				half,
+				36,
+				outside(screen.now + Rules.GATHER, late),
+				{ name = "late", arg = late },
+				{ size = 14, bold = on, colour = if on then nil else Style.dim }
+			)
+			if on then
+				Sheet.box(sheet, at, y + 34, half, 2, Style.accent)
+			end
+		end
+		y += 46
 		local text = if not screen.loaded
 			then "Loading your gear"
 			elseif allReady then "Start raid"
@@ -94,7 +129,7 @@ local function start(sheet: Sheet.Sheet, view: View, screen: Screen, x: number, 
 			w,
 			58,
 			text,
-			if allReady and screen.loaded then { name = "start", arg = nil } else nil,
+			if allReady and screen.loaded then { name = "start", arg = screen.late } else nil,
 			{ size = 20, bold = true, fill = { 92, 78, 46 } }
 		)
 		Sheet.text(
@@ -311,7 +346,7 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		Sheet.text(
 			sheet,
 			edge,
-			math.min(after + 158, height - 30),
+			math.min(after + 204, height - 30),
 			leftW,
 			screen.notice,
 			{ size = 15, colour = Style.bad }

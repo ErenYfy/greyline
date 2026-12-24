@@ -11,7 +11,8 @@ local Rosters = {}
 
 local TRIES = 6 -- how many raids may be full before giving up
 
--- "open" points at the raid that is filling up now; every raid has its own record.
+-- "open" points at the raid that is filling up now, "open_late" at the one at
+-- the other time of day; every raid has its own record.
 type Pointer = { id: string, leavesAt: number }
 
 local map: MemoryStoreHashMap? = nil
@@ -23,14 +24,14 @@ local function store(): MemoryStoreHashMap
 end
 
 -- Yields. Returns the raid they are in now, or nil when it didn't work.
-function Rosters.join(squad: Queue.Squad): Queue.Raid?
+function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
 	local ok, result = pcall(function(): Queue.Raid?
 		local full: string? = nil
 		for _ = 1, TRIES do
 			local now = os.time()
-			local fresh = Queue.new(HttpService:GenerateGUID(false), now)
+			local fresh = Queue.new(HttpService:GenerateGUID(false), now, late)
 			local open: Pointer = fresh
-			store():UpdateAsync("open", function(old: Pointer?)
+			store():UpdateAsync(if late then "open_late" else "open", function(old: Pointer?)
 				if old and old.id ~= full and old.leavesAt - Rules.LOCK > now then
 					open = old
 					return nil
@@ -40,7 +41,11 @@ function Rosters.join(squad: Queue.Squad): Queue.Raid?
 			end, Rules.GATHER * 2)
 			local joined: Queue.Raid? = nil
 			store():UpdateAsync(open.id, function(old: Queue.Raid?)
-				joined = Queue.add(old or { id = open.id, leavesAt = open.leavesAt, squads = {} }, squad, now)
+				joined = Queue.add(
+					old or { id = open.id, leavesAt = open.leavesAt, squads = {}, late = late },
+					squad,
+					now
+				)
 				return joined
 			end, Rules.TICKET)
 			if joined then

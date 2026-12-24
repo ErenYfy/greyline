@@ -10,6 +10,9 @@ export type Action =
 	| "mode"
 	| "sprint"
 	| "crouch"
+	| "prone"
+	| "leanLeft"
+	| "leanRight"
 	| "inventory"
 	| "interact"
 	| "heal"
@@ -33,6 +36,9 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	inventory = { Enum.KeyCode.Tab, Enum.KeyCode.ButtonSelect },
 	interact = { Enum.KeyCode.F, Enum.KeyCode.ButtonY },
 	crouch = { Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB },
+	prone = { Enum.KeyCode.Z },
+	leanLeft = { Enum.KeyCode.Q },
+	leanRight = { Enum.KeyCode.E },
 	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
 	raid = { Enum.KeyCode.O, Enum.KeyCode.DPadDown },
 	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },

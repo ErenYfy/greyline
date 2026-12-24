@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
@@ -22,7 +23,7 @@ export type Data = {
 	version: number,
 	person: Items.Item?,
 	stash: Items.Item?,
-	money: number,
+	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
 	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
@@ -30,11 +31,13 @@ export type Data = {
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
+local START_MARKS = 60000 -- for a first look at the traders
+
 local TEMPLATE: Data = {
 	version = 1,
 	person = nil,
 	stash = nil,
-	money = 0,
+	traders = {},
 	progress = Quests.new(),
 	parcels = {},
 	offers = {},
@@ -66,6 +69,11 @@ end
 local function prepare(player: Player, data: Data)
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
+	if data.person == nil then
+		local marks = Inventory.new("marks", Saves.newUid())
+		marks.count = START_MARKS
+		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
+	end
 	data.person, data.stash = person, stash
 	local loose = Inventory.repair(person)
 	for _, item in Inventory.repair(stash) do

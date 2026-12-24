@@ -2,7 +2,6 @@
 -- One living enemy: looks around, lets its Mind decide, and carries the orders
 -- out with a real body, a real gun and real magazines.
 local HttpService = game:GetService("HttpService")
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require("./Body")
@@ -31,6 +30,7 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
+local Weather = require("../Weather")
 
 type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number }
 
@@ -100,12 +100,6 @@ end
 
 local function newUid(): string
 	return HttpService:GenerateGUID(false)
-end
-
--- 1 by day, down to 0.25 in the night.
-local function daylight(): number
-	local fromNoon = math.abs(Lighting.ClockTime - 12)
-	return math.clamp(1 - (fromNoon - 5.5) / 2, 0.25, 1)
 end
 
 local function attribute(e: Enemy, name: string, fallback: number): number
@@ -197,7 +191,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
 	local blind = now < e.blindTill
-	local light, sharp = daylight(), Mind.sharpness(e.mind, now)
+	local light, sharp = Weather.light(), Mind.sharpness(e.mind, now)
 	local there: { [any]: boolean } = {}
 	for _, p in prey do
 		there[p.model] = true

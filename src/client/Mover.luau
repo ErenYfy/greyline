@@ -1,8 +1,10 @@
 --!strict
--- Walking, sprinting, crouching and the camera height that goes with them.
+-- Walking, sprinting, crouching, lying down, leaning and the camera height that goes with them.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
+local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Input = require("./Input")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -14,9 +16,12 @@ local Mover = {}
 local player = Players.LocalPlayer
 local stance: Movement.Stance = "stand"
 local eye = Spring.new(Movement.STAND_EYE, 13, 1)
+local leaning = 0 -- -1 left, 1 right: what the keys ask for
+local lean = 0 -- how far over they are
 local sprinting = false
 local stamina = Stamina.new()
 local jumped = false
+local upAt = -1 -- when a jump key press got them up
 
 Mover.velocity = Vector3.zero
 Mover.grounded = true
@@ -27,15 +32,29 @@ local function humanoid(): Humanoid?
 	return if found and found.Health > 0 then found else nil
 end
 
-local function setStance(new: Movement.Stance)
-	if stance ~= new then
-		stance = new
-		Net.event("Stance"):FireServer(new == "crouch")
+local function setStance(new: Movement.Stance, side: number)
+	if stance ~= new or leaning ~= side then
+		stance, leaning = new, side
+		Net.event("Stance"):FireServer(new, side)
 	end
 end
 
-function Mover.crouched(): boolean
-	return stance == "crouch"
+function Mover.stance(): Movement.Stance
+	return stance
+end
+
+-- How far over to the side, -1 to 1.
+function Mover.lean(): number
+	return Ease.smooth(math.abs(lean)) * math.sign(lean)
+end
+
+-- Is there room from the body in this direction?
+local function room(root: BasePart, from: Vector3, way: Vector3): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { root.Parent :: Instance, workspace.CurrentCamera :: Instance }
+	local hit = workspace:Raycast(root.CFrame * from, root.CFrame:VectorToWorldSpace(way), params)
+	return if hit then hit.Distance / way.Magnitude else 1
 end
 
 function Mover.sprinting(): boolean
@@ -67,8 +86,8 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	local look = (camera.CFrame.LookVector * Vector3.new(1, 0, 1))
 	local forward = if look.Magnitude > 0.01 then body.MoveDirection:Dot(look.Unit) else 0
 	local wants = Input.held("sprint")
-	if wants and forward > 0.5 and stance == "crouch" then
-		setStance("stand")
+	if wants and forward > 0.5 and stance ~= "stand" then
+		setStance("stand", leaning)
 	end
 	local hurt = Movement.hurt(body.Parent :: Instance)
 	sprinting = wants
@@ -85,18 +104,54 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 		slow = character:GetAttribute("HurtSlow") == true,
 	})
 	jumped = false
-	body.JumpPower = if Stamina.canJump(stamina) then Movement.JUMP else 0
+	body.JumpPower = if Stamina.canJump(stamina)
+			and stance == "stand"
+			and os.clock() - upAt > 0.4
+		then Movement.JUMP
+		else 0
 	body.WalkSpeed = Movement.speed(stance, sprinting, aim) * hurt.speed
-	eye.target = if stance == "crouch" then Movement.CROUCH_EYE else Movement.STAND_EYE
-	body.CameraOffset = Vector3.new(0, eye:step(dt), 0)
+	local side = (if Input.held("leanRight") then 1 else 0) - (if Input.held("leanLeft") then 1 else 0)
+	setStance(stance, if sprinting or stance == "prone" then 0 else side)
+	eye.target = Movement.eye(stance)
+	local height = eye:step(dt)
+	-- Not further than the wall next to the head.
+	local space = 1
+	if leaning ~= 0 then
+		local reach = Vector3.new(leaning * (Movement.LEAN_SIDE + 0.4), 0, 0)
+		space = math.max(0, room(root, Vector3.new(0, 1.5 + height, 0), reach) - 0.3) / 0.7
+	end
+	lean = Ease.approach(lean, leaning * space, dt / Movement.LEAN_TIME)
+	local over = Mover.lean()
+	body.CameraOffset =
+		Vector3.new(over * Movement.LEAN_SIDE, height - math.abs(over) * Movement.LEAN_DOWN, 0)
 end
 
 function Mover.start()
 	Input.onPressed("crouch", function()
-		setStance(if stance == "crouch" then "stand" else "crouch")
+		setStance(if stance == "crouch" then "stand" else "crouch", leaning)
+	end)
+	Input.onPressed("prone", function()
+		local body = humanoid()
+		local root = body and body.RootPart
+		if stance == "prone" then
+			setStance("crouch", 0)
+		elseif
+			root
+			and Mover.grounded
+			and room(root, Vector3.new(0, -2, 0), Vector3.new(0, 0, Movement.PRONE_LENGTH)) == 1
+		then
+			setStance("prone", 0)
+		end
+	end)
+	-- Jumping gets you up first.
+	UserInputService.JumpRequest:Connect(function()
+		if stance ~= "stand" and not Input.inMenu() then
+			setStance("stand", leaning)
+			upAt = os.clock()
+		end
 	end)
 	local function added(character: Model)
-		stance = "stand"
+		stance, leaning, lean = "stand", 0, 0
 		stamina = Stamina.new()
 		local body = character:WaitForChild("Humanoid") :: Humanoid
 		body.UseJumpPower = true

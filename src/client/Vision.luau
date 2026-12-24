@@ -36,6 +36,7 @@ local blink: Frame
 local deviceIn, visorIn = 0, 0 -- 0 up, 1 down in front of the eyes
 local shown: Rules.Device? = nil
 local usual: Light? = nil -- the light without the device, to put back
+local lit: Light? = nil -- the light with it, as set here
 local glows: { [Model]: Highlight } = {}
 local diedAt: { [Model]: number } = {}
 local heatAt, specksAt = 0, 0
@@ -91,6 +92,34 @@ local function brighter(colour: Color3, least: number): Color3
 	return Color3.new(math.max(colour.R, low), math.max(colour.G, low), math.max(colour.B, low))
 end
 
+local function readLight(): Light
+	return {
+		ambient = Lighting.Ambient,
+		outdoor = Lighting.OutdoorAmbient,
+		exposure = Lighting.ExposureCompensation,
+	}
+end
+
+-- The server moves the sun all the time (Weather). Whatever isn't as it was
+-- left here is new from there, and counts as the usual light from now on.
+local function light(device: Rules.Device)
+	local now = readLight()
+	local base, was = usual or now, lit or now
+	base = {
+		ambient = if now.ambient == was.ambient then base.ambient else now.ambient,
+		outdoor = if now.outdoor == was.outdoor then base.outdoor else now.outdoor,
+		exposure = if now.exposure == was.exposure then base.exposure else now.exposure,
+	}
+	usual = base
+	local look = Rules.look(device, Rules.daylight(Lighting.ClockTime))
+	Lighting.Ambient = brighter(base.ambient, look.lift)
+	Lighting.OutdoorAmbient = brighter(base.outdoor, look.lift)
+	Lighting.ExposureCompensation = base.exposure + look.exposure
+	lit = readLight()
+	colours.Brightness = look.brightness
+	colours.Contrast = look.contrast
+end
+
 local function clearHeat()
 	for _, glow in glows do
 		glow:Destroy()
@@ -106,7 +135,7 @@ local function switchOff()
 	if usual then
 		Lighting.Ambient, Lighting.OutdoorAmbient = usual.ambient, usual.outdoor
 		Lighting.ExposureCompensation = usual.exposure
-		usual = nil
+		usual, lit = nil, nil
 	end
 	colours.Enabled = false
 	picture.Visible = false
@@ -120,20 +149,8 @@ end
 
 local function switchOn(device: Rules.Device)
 	shown = device
-	local light: Light = {
-		ambient = Lighting.Ambient,
-		outdoor = Lighting.OutdoorAmbient,
-		exposure = Lighting.ExposureCompensation,
-	}
-	usual = light
-	local look = Rules.look(device, Rules.daylight(Lighting.ClockTime))
-	Lighting.Ambient = brighter(light.ambient, look.lift)
-	Lighting.OutdoorAmbient = brighter(light.outdoor, look.lift)
-	Lighting.ExposureCompensation = light.exposure + look.exposure
-	colours.Brightness = look.brightness
-	colours.Contrast = look.contrast
 	colours.Saturation = -1
-	colours.TintColor = Color3.fromRGB(look.tint[1], look.tint[2], look.tint[3])
+	colours.TintColor = Color3.fromRGB(device.tint[1], device.tint[2], device.tint[3])
 	colours.Enabled = true
 	picture.Visible = true
 	for _, side in sides do
@@ -259,6 +276,7 @@ local function step(gui: ScreenGui, dt: number)
 		if shown == nil then
 			switchOn(device)
 		end
+		light(device)
 		frameIt(device, size.X, size.Y)
 		local now = os.clock()
 		if now >= specksAt then

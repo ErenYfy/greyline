@@ -18,7 +18,6 @@ export type Look = {
 	lift: number, -- 0 to 255, least light in any shadow
 	brightness: number,
 	contrast: number,
-	tint: Colour,
 }
 
 export type Mask = { x: number, y: number, w: number, h: number, corner: number, stroke: number }
@@ -78,7 +77,6 @@ function Vision.look(device: Device, daylight: number): Look
 			lift = 150,
 			brightness = -0.22,
 			contrast = -0.25,
-			tint = device.tint,
 		}
 	end
 	-- By day a tube drowns in light.
@@ -87,7 +85,6 @@ function Vision.look(device: Device, daylight: number): Look
 		lift = 110,
 		brightness = 0.1 + 0.06 * daylight,
 		contrast = 0.2 - 0.3 * daylight,
-		tint = device.tint,
 	}
 end
 

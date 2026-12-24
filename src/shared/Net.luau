@@ -11,7 +11,7 @@ export type Name =
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
-	| "Stance" -- client: crouched
+	| "Stance" -- client: "stand", "crouch" or "prone", and leaning -1, 0 or 1
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
@@ -38,6 +38,9 @@ export type Name =
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
+	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
+	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
+	| "TraderNo" -- server to owner: why it didn't work
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
@@ -46,6 +49,8 @@ export type Name =
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
+	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
 
 local NAMES: { Name } = {
@@ -80,6 +85,9 @@ local NAMES: { Name } = {
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
+	"TraderAsk",
+	"TraderState",
+	"TraderNo",
 	"ProgressState",
 	"ProgressNews",
 	"ProgressAsk",
@@ -89,6 +97,8 @@ local NAMES: { Name } = {
 	"MarketAsk",
 	"MarketRows",
 	"MarketMine",
+	"Thunder",
+	"MineClick",
 }
 
 local folder: Folder
