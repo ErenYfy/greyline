@@ -8,12 +8,16 @@ Nothing here runs before Eren says yes to uploading. The key stays in the enviro
 | 2. Pack models, pictures and sounds | cloud, right after step 1 | `python tools/upload/plan.py <out> <pack> --items <claude-items> --sounds <sounds> --icons <icons> --effects <effect pictures>` | 4 min |
 | 3. Rehearse with made-up ids | cloud | `lune run tools/upload/assemble.luau <pack> <somewhere else> --pretend` | seconds |
 | 4. Copy the pack to the computer with the key and look it over | that computer | `python tools/upload/upload.py <pack> --user <id> --dry-run` | 1 min |
-| 5. Upload | that computer | the same without `--dry-run` | hours |
+| 5. Upload | that computer | the same without `--dry-run` | two to three hours |
 | 6. Read the mesh ids | that computer | `python tools/upload/ids.py plugin <pack>`, start Studio until its log says `GLMESH done`, then `ids.py read <pack>` | minutes |
 | 7. Build the game's files | anywhere, with `journal.jsonl` and `meshes.json` from the pack | `lune run tools/upload/assemble.luau <pack>`, then a pull request with `assets`, `surfaces`, both `Ids.luau` and `Pictures.luau` | seconds |
 | 8. Build the places | that computer | `rojo build hideout.project.json -o Hideout.rbxl`, `rojo build raid.project.json -o Raid.rbxl` | seconds |
 | 9. Get them ready | that computer | `python tools/upload/ids.py finish`, open each file in Studio, wait for the small window to say "Ready" | minutes |
 | 10. Publish | Eren, in Studio | `Hideout.rbxl` as a new private game, `Raid.rbxl` as a second place in it with "raid" in its name | minutes |
+
+## Before any upload: does the code run in real Roblox?
+
+`tools/studio/play.py` builds a test place, opens it in Studio on a desktop nobody sees, lets one or more pretend players play by themselves, and lists every error Studio wrote. It needs the computer with Studio, but uploads and publishes nothing. For models that aren't uploaded yet, `tools/studio/blank.luau` makes stand-ins from the rehearsal in step 3: every mesh in its place and size, with nothing to see.
 
 ## First: one gun, one soldier, the petrol station
 
@@ -29,9 +33,9 @@ You stand on the forecourt with the first rifle in your hands, in front of a sol
 
 | | Limit | We need |
 |---|---|---|
-| Uploads | 120 a minute | about 6,700, so about an hour |
-| Pictures and models | no monthly limit is written down; 20 MB a file | about 5,000 and 1,250 |
-| Sounds | 2,000 in 30 days with an ID check, 100 without (the older guide says 100 and 10) | about 500 |
+| Uploads | 120 a minute | about 12,000, so nearly two hours |
+| Pictures and models | no monthly limit is written down; 20 MB a file | about 9,000 and 2,200 |
+| Sounds | 2,000 in 30 days with an ID check, 100 without (the older guide says 100 and 10) | about 710 |
 
 Colours of one item share their pictures: export.py counts a drawing once, whatever date is in its file.
 

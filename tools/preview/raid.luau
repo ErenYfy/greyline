@@ -319,7 +319,32 @@ local Hideout = harness.shared("Hideout")
 local Place = harness.shared("Hideout/Place")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local rooms = Hideout.new()
-rooms.rooms = { stash = 3, generator = 2, workbench = 3, medical = 2, water = 2 }
+rooms.rooms = {
+	stash = 3,
+	generator = 2,
+	workbench = 3,
+	medical = 2,
+	water = 2,
+	door = 2,
+	light = 2,
+	vents = 2,
+	heat = 2,
+	washroom = 1,
+	kitchen = 1,
+	range = 1,
+	rest = 1,
+	wall = 6,
+	gym = 1,
+	hatch = 1,
+	runner = 1,
+	trophies = 2,
+	guns = 1,
+	gear = 2,
+}
+rooms.shown = { "old_watch", "silver_coin", "foreman_watch", "gold_chain" }
+rooms.guns = { found("ar556_sentry"), found("vk74_stray") }
+rooms.stands =
+	{ { helmet = found("helmet_anvil"), rig = found("rig_recce"), backpack = found("pack_patrol") } }
 rooms.work = { stash = 5000, generator = -1 }
 rooms.jobs = { workbench = { recipe = "frag", ready = 2400 }, medical = { recipe = "bandages", ready = 0 } }
 rooms.power = { on = true, left = 51000, at = 0 }
@@ -332,7 +357,19 @@ end
 Inventory.add(stash, found("marks", 240000))
 -- Behind these stand pictures of the place itself, if there are any in <folder>:
 -- tools/map/hideout.luau and render.py draw them.
-local ROOMS = { "stash", "workbench", "generator", "medical", "water", "server" }
+local ROOMS = {
+	"stash",
+	"workbench",
+	"generator",
+	"kitchen",
+	"gym",
+	"runner",
+	"hatch",
+	"trophies",
+	"guns",
+	"gear",
+	"intel",
+}
 local function hideout(name: string, picture: string, more: { [string]: any })
 	local view: any = {
 		notes = screen.notes,
@@ -341,6 +378,13 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 		now = 0,
 		state = rooms,
 		stash = stash,
+		person = person,
+		who = {
+			skills = {},
+			trust = function()
+				return 2
+			end,
+		},
 		news = {},
 	}
 	for key, value in more do
@@ -348,16 +392,16 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	end
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
--- Where the game's camera (0, 88, 76, looking at 0, 0, 1) sees them from above.
+-- Where the game's camera (16, 112, 98, looking at 16, 0, 1) sees them from above.
 local spots = {}
 for _, spot in Place.spots do
 	local x, z = Place.at(spot, 0, 1.5)
-	local far = math.sqrt(88 ^ 2 + 75 ^ 2)
-	local ahead, up = 75 / far, 88 / far -- the camera looks along (0, -up, -ahead)
-	local dy, dz = spot.y - 88, z - 76
+	local far = math.sqrt(112 ^ 2 + 97 ^ 2)
+	local ahead, up = 97 / far, 112 / far -- the camera looks along (0, -up, -ahead)
+	local dy, dz = spot.y - 112, z - 98
 	local deep = -dy * up - dz * ahead
 	local half = height / 2 / math.tan(math.rad(18)) / deep
-	spots[spot.id] = { x = width / 2 + x * half, y = height / 2 - (dy * ahead - dz * up) * half }
+	spots[spot.id] = { x = width / 2 + (x - 16) * half, y = height / 2 - (dy * ahead - dz * up) * half }
 end
 hideout("hideout-above", "above", { spots = spots })
 hideout("hideout-walk", "walk", { walking = true, near = "workbench" })

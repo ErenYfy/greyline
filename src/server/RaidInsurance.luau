@@ -4,6 +4,7 @@
 -- Parcels take hours and raids minutes, so that is always in time.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Home = require("./Home")
 local Insurance = require(ReplicatedStorage.Shared.Economy.Insurance)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
@@ -36,10 +37,8 @@ function RaidInsurance.start()
 		end
 		local lost = Insurance.lost(before, data.person :: Items.Item, carriedOut)
 		if #lost > 0 then
-			table.insert(
-				data.parcels,
-				Parcels.new("insurance", lost, os.time() + Insurance.TAKES, Saves.newUid())
-			)
+			local back = os.time() + math.floor(Insurance.TAKES * Home.help(player, "insurance"))
+			table.insert(data.parcels, Parcels.new("insurance", lost, back, Saves.newUid()))
 		end
 	end)
 end

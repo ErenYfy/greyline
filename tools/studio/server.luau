@@ -7,6 +7,9 @@ local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local StudioTestService = game:GetService("StudioTestService")
 
+local Common = game:GetService("ServerScriptService").Common
+local Characters = if workspace:GetAttribute("WatchRaid") then require(Common.Characters) else nil
+
 local began = os.clock()
 local slowest, frames = 0, 0
 RunService.Heartbeat:Connect(function(took)
@@ -46,8 +49,14 @@ local function send(tag)
 		local body = player.Character
 		local place = #places > 0 and places[math.random(#places)]
 		if body and place and place:IsA("BasePart") then
-			local aside = CFrame.new(if tag == "EnemySpawn" then 15 else 2, 3, 0)
-			body:PivotTo(CFrame.new(place.Position) * aside)
+			local aside = Vector3.new(if tag == "EnemySpawn" then 15 else 2, 4, 0)
+			local at = place.Position + aside
+			pcall(function()
+				player:RequestStreamAroundAsync(at, 5)
+			end)
+			body:PivotTo(CFrame.new(at))
+			-- Without this the anti-cheat puts them back, as it should.
+			Characters.moved(player, at)
 			print(`GLWATCH {player.Name} goes to {tag} {place.Name} at {place.Position}`)
 		end
 	end
@@ -59,7 +68,7 @@ while os.clock() - began < seconds do
 	report()
 	round += 1
 	local late = os.clock() - began > seconds * 0.8
-	if not workspace:GetAttribute("WatchStay") and (late or round % 2 == 0) then
+	if Characters and (late or round % 2 == 0) then
 		send(if late then "Extract" elseif round % 4 == 0 then "Loot" else "EnemySpawn")
 	end
 end

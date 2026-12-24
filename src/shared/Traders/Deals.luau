@@ -18,7 +18,12 @@ export type Record = {
 	bought: { [string]: number }, -- offer id, times
 }
 
-export type Account = { stash: Item, traders: { [string]: Record }, progress: Quests.Progress }
+export type Account = {
+	stash: Item,
+	traders: { [string]: Record },
+	progress: Quests.Progress,
+	repairs: Traders.Share?, -- cheaper with a good hideout
+}
 
 export type Problem =
 	Traders.No
@@ -278,10 +283,10 @@ function Deals.sell(
 end
 
 -- What a trader wants for repairing these, or why they won't.
-function Deals.repairs(trader: Traders.Trader, items: { Item }): (number?, Problem?)
+function Deals.repairs(trader: Traders.Trader, items: { Item }, share: Traders.Share?): (number?, Problem?)
 	local total = 0
 	for _, item in items do
-		total += Traders.repair(item) or 0
+		total += Traders.repair(item, share) or 0
 	end
 	if not trader.repairs or total == 0 then
 		return nil, "whole"
@@ -305,7 +310,7 @@ function Deals.repair(account: Account, trader: string, uids: { string }): Probl
 		seen[uid] = true
 		table.insert(items, place.item)
 	end
-	local cost, problem = Deals.repairs(person, items)
+	local cost, problem = Deals.repairs(person, items, account.repairs)
 	if cost == nil then
 		return problem
 	elseif not Deals.pay(account.stash, "marks", cost) then

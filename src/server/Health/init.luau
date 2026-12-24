@@ -15,6 +15,7 @@ local Fall = require(ReplicatedStorage.Shared.Health.Fall)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local GunServer = require("./GunServer")
 local Hands = require("./Hands")
+local Home = require("./Home")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -54,6 +55,7 @@ type Patient = {
 	humanoid: Humanoid,
 	player: Player?,
 	body: Body.Body,
+	needs: Body.Needs?, -- enemies never eat
 	worn: { Armor.Piece }, -- enemies only; for players it's in their inventory
 	fall: Fall.Track,
 	using: Using?,
@@ -164,6 +166,9 @@ local function add(character: Model, player: Player?, tough: number?)
 		humanoid = humanoid,
 		player = player,
 		body = Body.new(tough),
+		needs = if player
+			then { hunger = Home.help(player, "hunger"), thirst = Home.help(player, "thirst") }
+			else nil,
 		worn = {},
 		fall = Fall.new(),
 		using = nil,
@@ -632,7 +637,7 @@ end
 local function stepBody(patient: Patient, dt: number)
 	local body = patient.body
 	local bled, hurt = Body.bleeding(body), Body.inPain(body)
-	local cause = Body.tick(body, dt, patient.player ~= nil)
+	local cause = Body.tick(body, dt, patient.needs)
 	if cause then
 		local bleeding = cause == "bleeding"
 		die(patient, {
