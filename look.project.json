@@ -1,0 +1,11 @@
+{
+	"name": "Greyline-FirstLook",
+	"tree": {
+		"$path": "raid.project.json",
+		"Workspace": {
+			"$attributes": {
+				"FirstLook": true
+			}
+		}
+	}
+}

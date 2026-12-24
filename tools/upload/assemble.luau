@@ -9,7 +9,7 @@
 --   assets/<shelf>/<id>.rbxm     every model, with its pictures
 --   assets/Overlays/<id>.rbxm    stains and cracks on the map
 --   surfaces/<name>.rbxm         the map's tiling surfaces, for MaterialService
---   src/shared/Sounds/Ids.luau and src/shared/Items/Pictures.luau
+--   the ids in src/shared: Sounds/Ids.luau, Items/Pictures.luau and Effects/Ids.luau
 --
 -- Every mesh is compared with the size it was made in. A model that came out
 -- different, or isn't complete, is named and left out; the command then fails.
@@ -252,21 +252,28 @@ for name, maps in plan.surfaces do
 		table.insert(problems, `the game has no surface {name}`)
 		continue
 	end
-	local variant, whole = make("MaterialVariant", name), true
-	variant.BaseMaterial = (Enum :: any).Material[surface.base]
-	variant.StudsPerTile = surface.tile
-	for kind, key in maps do
-		local picture = uri(key)
-		whole = whole and picture ~= nil
-		if picture then
-			variant[MAPS[if kind == "Color" then "BaseColor" else kind]] = picture
-		end
+	local whole = true
+	for _, key in maps do
+		whole = whole and uri(key) ~= nil
 	end
-	if whole then
-		save(`surfaces/{name}.rbxm`, variant)
-		made.Surfaces = (made.Surfaces or 0) + 1
-	else
+	if not whole then
 		waiting += 1
+		continue
+	end
+	local function variant(file: string, base: string)
+		local made = make("MaterialVariant", file)
+		made.BaseMaterial = (Enum :: any).Material[base]
+		made.StudsPerTile = surface.tile
+		for kind, key in maps do
+			made[MAPS[if kind == "Color" then "BaseColor" else kind]] = uri(key)
+		end
+		save(`surfaces/{file}.rbxm`, made)
+	end
+	variant(name, surface.base)
+	made.Surfaces = (made.Surfaces or 0) + 1
+	-- The ground only takes variants of its own material (server/Map).
+	if surface.terrain then
+		variant(`ground_{name}`, surface.terrain)
 	end
 end
 
@@ -284,6 +291,9 @@ local function fill(path: string, keys: { [string]: string })
 	table.sort(rows)
 	local source = fs.readFile(path)
 	local head, tail = string.match(source, "^(.-: { %[string%]: string } = ){.-}(\n\nreturn .+)$")
+	if head == nil then
+		head, tail = string.match(source, "^(.-\nreturn ){.-}( :: { %[string%]: string }\n)$")
+	end
 	assert(head and tail, `{path} doesn't look as expected`)
 	local folder = string.match(path, "^(.+)/") :: string
 	if not fs.isDir(`{out}/{folder}`) then
@@ -296,7 +306,7 @@ end
 
 fill("src/shared/Sounds/Ids.luau", plan.sounds)
 fill("src/shared/Items/Pictures.luau", plan.icons)
-fill("src/shared/Effects/Ids.luau", plan.effects or {}) -- packs from before 24 December have none
+fill("src/shared/Effects/Ids.luau", plan.effects)
 
 for name, count in made do
 	print(`{name}: {count}`)

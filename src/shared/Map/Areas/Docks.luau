@@ -470,8 +470,6 @@ local function gates(s: Sketch.Sketch)
 		}
 	do
 		s:prop("wall_lamp", l[1], l[2], l[3], l[4])
-		local a = math.rad(l[4])
-		s:light(l[1] + math.sin(a) * 1.4, l[2] - 0.8, l[3] + math.cos(a) * 1.4, 34, 0.8, { 255, 222, 176 })
 	end
 end
 

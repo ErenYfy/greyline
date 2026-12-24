@@ -64,6 +64,10 @@ local REMOTES = {
 	"DoorUse",
 	"WearSwing",
 	"QuickKeys",
+	"GunLamps",
+	"SquadCall",
+	"Settings",
+	"Callout",
 }
 local ACTIONS =
 	{ "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit", "examine" }

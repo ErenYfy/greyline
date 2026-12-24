@@ -3,7 +3,6 @@
 -- the screen, turns it with the mouse and asks the server for each change.
 -- Menu/GunsmithLayout decides what it looks like.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
@@ -14,6 +13,7 @@ local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Pointer = require("./Pointer")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
@@ -22,7 +22,6 @@ local GunsmithScreen = {}
 local STAGE = CFrame.new(0, 4000, 0) -- far from everything else
 local START: GunsmithLayout.Look = { yaw = 14, pitch = -6, near = 1 }
 local TURN = 0.35 -- degrees per pixel
-local SCROLL = 90
 local NOTICE = 3 -- seconds
 
 local open = false
@@ -218,9 +217,19 @@ function GunsmithScreen.close()
 	workspace.CurrentCamera.FieldOfView = fieldBefore
 end
 
+local function turn(by: Vector2)
+	look.yaw -= by.X * TURN
+	look.pitch = math.clamp(look.pitch - by.Y * TURN, -80, 80)
+end
+
+-- A swipe or the right stick. They tell how the page moves, the gun goes along.
+function GunsmithScreen.turn(by: Vector2)
+	turn(-by)
+end
+
 -- The mouse went down on nothing: it turns the gun until it's let go.
 function GunsmithScreen.grab()
-	grabbed = UserInputService:GetMouseLocation()
+	grabbed = Pointer.at()
 end
 
 function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
@@ -228,11 +237,9 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 	if not open or gun == nil then
 		return nil
 	end
-	local mouse = UserInputService:GetMouseLocation()
+	local mouse = Pointer.at()
 	if grabbed then
-		local moved = mouse - grabbed
-		look.yaw -= moved.X * TURN
-		look.pitch = math.clamp(look.pitch - moved.Y * TURN, -80, 80)
+		turn(mouse - grabbed)
 		grabbed = mouse
 	end
 	local under = Sheet.at(sheet, mouse.X, mouse.Y)
@@ -343,24 +350,20 @@ function GunsmithScreen.start()
 			say(InventoryScreen.why(why))
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			grabbed = nil
-		end
+	Pointer.onReleased(function()
+		grabbed = nil
 	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if not open or input.UserInputType ~= Enum.UserInputType.MouseWheel then
-			return
+	Pointer.onScrolled(function(pixels)
+		if not open then
+			return false
 		end
-		local mouse = UserInputService:GetMouseLocation()
-		if GunsmithLayout.inList(workspace.CurrentCamera.ViewportSize, mouse) then
-			scroll = math.clamp(scroll - input.Position.Z * SCROLL, 0, most)
-		else
-			look.near = math.clamp(look.near * 1.12 ^ input.Position.Z, 0.7, 4)
+		if GunsmithLayout.inList(workspace.CurrentCamera.ViewportSize, Pointer.at()) then
+			scroll = math.clamp(scroll + pixels, 0, most)
+			return true
+		elseif Pointer.kind() == "mouse" then
+			look.near = math.clamp(look.near * 1.12 ^ (-pixels / 90), 0.7, 4)
 		end
+		return false
 	end)
 end
 

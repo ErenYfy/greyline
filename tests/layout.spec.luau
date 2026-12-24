@@ -459,9 +459,59 @@ return {
 		assert(bosses == 1, `{bosses} foremen`)
 	end,
 
+	["what stands in the fields doesn't stand in anything else there"] = function()
+		local all = {}
+		for _, area in Map.between do
+			for _, b in if area.zone == "Roads" then {} else known(area).blocks do
+				table.insert(all, b)
+			end
+		end
+		local wrong = {}
+		for i, a in all do
+			for k = i + 1, #all do
+				local b = all[k]
+				local far = a.hx + a.hz + b.hx + b.hz
+				if math.abs(a.x - b.x) > far or math.abs(a.z - b.z) > far or a.id == b.id then
+					continue
+				end
+				-- Buildings are many boxes that touch; only things made elsewhere count.
+				if (Props[a.id] or Wanted[a.id]) and Walk.over(b, a.x, a.z, math.min(a.hx, a.hz) - 0.5) then
+					if a.y - a.hy < b.y + b.hy - 0.8 and a.y + a.hy > b.y - b.hy + 0.8 then
+						table.insert(wrong, `{a.id} at {a.x // 1}, {a.z // 1} is in a {b.id}`)
+					end
+				end
+			end
+		end
+		assert(#wrong == 0, `{#wrong}: {table.concat(wrong, "\n      ")}`)
+	end,
+
+	["people can get at the loot in the barns and camps"] = function()
+		local about = known(Map.fields)
+		for _, mark in about.sketch.marks do
+			if mark.tag ~= "LootPoint" then
+				continue
+			end
+			local x, y, z = mark.at[1], mark.at[2], mark.at[3]
+			local bounds = { x0 = x // 1 - 44, z0 = z // 1 - 44, x1 = x // 1 + 44, z1 = z // 1 + 44 }
+			local near = {}
+			for _, b in about.blocks do
+				if math.abs(b.x - x) < 80 and math.abs(b.z - z) < 80 then
+					table.insert(near, b)
+				end
+			end
+			local g = Walk.grid(bounds, about.sketch, near, Walk.ground(bounds), PLAYER)
+			local from = Walk.reach(g, outside({ bounds = bounds }))
+			local back = Walk.reach(g, outside({ bounds = bounds }), true)
+			assert(Walk.near(g, from, x, y, z, 5, 0.6, 5), `can't reach {name(mark)}`)
+			assert(Walk.near(g, back, x, y, z, 5, 0.6, 5), `can't get back from {name(mark)}`)
+		end
+	end,
+
 	["forests and hedges keep off roads, yards, spawns and ways out"] = function()
 		for _, area in Map.between do
-			for _, piece in if area.zone ~= "Woods and fields" then {} else known(area).sketch.pieces do
+			for _, piece in
+				if area.zone == "Roads" or area.zone == "Border" then {} else known(area).sketch.pieces
+			do
 				if piece.kind ~= "prop" or piece.id == "jersey_barrier" or piece.id == "truck_logs" then
 					continue
 				end

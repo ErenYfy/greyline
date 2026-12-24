@@ -51,6 +51,7 @@ export type GunSlots = {
 	family: { string },
 	slots: { Slot },
 	factory: { [string]: string }, -- what it comes with, by path ("barrel/muzzle")
+	tube: boolean?, -- it has none of its own for a stock to slide on
 	art: { [string]: { string } }, -- the gun's own meshes, by part id or slot name
 }
 
