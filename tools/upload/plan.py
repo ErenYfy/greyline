@@ -129,6 +129,7 @@ def main():
         return first is None or (name.startswith(tuple(first[what])) if what == "sounds" else name in first[what])
 
     manifest = json.load(open(f"{args.export}/manifest.json"))
+    drawn = {mark: f"{args.items}/{picture['path']}" for mark, picture in manifest["pictures"].items()}
     props = f"{args.export}/Props"
     models = {**manifest["models"], "Props": manifest["props"]}
     plan, wanted = Plan(), {}
@@ -148,7 +149,7 @@ def main():
     with ThreadPoolExecutor(AT_ONCE) as pool:
 
         def those(kind, test):
-            files = [f"{args.items}/{manifest['pictures'][mark]}" for mark in marks[kind]]
+            files = [drawn[mark] for mark in marks[kind]]
             return {mark for mark, yes in zip(marks[kind], pool.map(test, files)) if yes}
 
         dull, clear = those("Metalness", black), those("BaseColor", see_through)
@@ -173,7 +174,7 @@ def main():
             mesh["see_through"] = models[shelf][id][name]["textures"].get("BaseColor") in clear
             for kind, mark in models[shelf][id][name]["textures"].items():
                 if mark not in dull:
-                    mesh["textures"][kind] = plan.add(f"picture/{mark}", f"{args.items}/{manifest['pictures'][mark]}")
+                    mesh["textures"][kind] = plan.add(f"picture/{mark}", drawn[mark])
         wanted.setdefault(shelf, {})[id] = {"meshes": meshes}
 
     surfaces, overlays = {}, {}

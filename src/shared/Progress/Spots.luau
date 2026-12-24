@@ -13,7 +13,7 @@ local list: { Spot } = {
 	{ id = "pharmacy", name = "in the pharmacy in the town centre", built = true },
 	{ id = "water_tower", name = "at the foot of the water tower", built = true },
 	{ id = "sawmill", name = "in the sawmill office", built = true },
-	{ id = "docks", name = "in the boat shed at the docks", built = false },
+	{ id = "docks", name = "in the boat shed at the docks", built = true },
 	{ id = "apartments", name = "on the top floor of the apartment blocks", built = true },
 	{ id = "warehouse", name = "in the warehouse at the rail yard", built = true },
 	{ id = "engine_shed", name = "on the workbench in the engine shed", built = true },
@@ -23,7 +23,7 @@ local list: { Spot } = {
 	{ id = "hotel", name = "at the hotel reception", built = true },
 	{ id = "factory_office", name = "in the Foreman's office", built = false },
 	{ id = "radio_hill", name = "in the hut on Radio Hill", built = true },
-	{ id = "canal_bridge", name = "under the canal bridge", built = false },
+	{ id = "canal_bridge", name = "under the canal bridge", built = true },
 }
 
 local Spots = {}

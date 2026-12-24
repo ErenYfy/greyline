@@ -197,6 +197,12 @@ return {
 				end
 				local kind = GunState.finishReload(any, state, now)
 				if kind then
+					local hand = GunLoad.inHand(kind, person, item)
+					if kind == "round" or kind == "first" then
+						assert(hand.id == round.id, "the hand shows the round that goes in")
+					elseif kind == "clip" then
+						assert(hand.id == clip.id, "the hand shows the clip")
+					end
 					assert(GunLoad.finish(kind, person, item) == nil)
 				end
 				local counted = GunLoad.state(any, person, item, state)

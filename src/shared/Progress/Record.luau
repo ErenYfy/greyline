@@ -1,0 +1,92 @@
+--!strict
+-- What somebody has done in all their raids: counts, bests and the last few.
+-- Drifter runs are only counted, because their gear and their kills aren't
+-- really theirs.
+local Record = {}
+
+export type Outcome = "extracted" | "died" | "missing"
+
+export type Raid = {
+	outcome: Outcome,
+	exit: string?, -- name of the way out
+	time: number, -- seconds
+	kills: number, -- enemies and players
+	found: number, -- Marks
+}
+
+-- Saved with the player.
+export type State = {
+	raids: number,
+	outs: number,
+	missing: number, -- ran out of time
+	seconds: number, -- in raids
+	kills: { [string]: number }, -- by who, see Quests.who
+	heads: number,
+	streak: number, -- raids survived in a row, up to now
+	runs: number, -- as a drifter
+	-- The best so far.
+	bestStreak: number,
+	bestFound: number,
+	bestKills: number,
+	farthest: number, -- metres, a kill with a gun
+	last: { Raid }, -- newest first
+}
+
+Record.LAST = 10
+Record.STUDS = 3.57 -- in a metre, as on the map
+Record.BOSSES = { "foreman", "dispatcher", "nils", "arvid", "ferryman", "undertaker" }
+
+function Record.new(): State
+	return {
+		raids = 0,
+		outs = 0,
+		missing = 0,
+		seconds = 0,
+		kills = {},
+		heads = 0,
+		streak = 0,
+		runs = 0,
+		bestStreak = 0,
+		bestFound = 0,
+		bestKills = 0,
+		farthest = 0,
+		last = {},
+	}
+end
+
+-- `studs` is how far away they stood, only for a shot.
+function Record.kill(state: State, who: string, head: boolean, studs: number?)
+	state.kills[who] = (state.kills[who] or 0) + 1
+	state.heads += if head then 1 else 0
+	if studs then
+		state.farthest = math.max(state.farthest, math.floor(studs / Record.STUDS))
+	end
+end
+
+function Record.raid(state: State, raid: Raid)
+	state.raids += 1
+	state.seconds += math.floor(raid.time)
+	state.bestKills = math.max(state.bestKills, raid.kills)
+	if raid.outcome == "extracted" then
+		state.outs += 1
+		state.streak += 1
+		state.bestStreak = math.max(state.bestStreak, state.streak)
+		state.bestFound = math.max(state.bestFound, math.floor(raid.found))
+	else
+		state.streak = 0
+		state.missing += if raid.outcome == "missing" then 1 else 0
+	end
+	table.insert(state.last, 1, raid)
+	state.last[Record.LAST + 1] = nil
+end
+
+function Record.killed(state: State): (number, number)
+	local all = 0
+	for _, count in state.kills do
+		all += count
+	end
+	local players = state.kills.player or 0
+	return all - players, players
+end
+
+return Record
