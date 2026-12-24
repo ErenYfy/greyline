@@ -1,0 +1,271 @@
+--!strict
+-- Insurance, money and parcels: the rules, then real servers with fake players.
+local harness = require("./harness")
+local instances = require("./instances")
+local Server = require("./server")
+local Insurance = harness.shared("Economy/Insurance")
+local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
+local Inventory = harness.shared("Inventory")
+local Kit = harness.shared("Inventory/Kit")
+local Money = harness.shared("Economy/Money")
+local Parcels = harness.shared("Economy/Parcels")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local ME = 1
+local EXIT = Vector3.new(800, 5, 0)
+
+local uids = 0
+local function newUid(): string
+	uids += 1
+	return `n{uids}`
+end
+
+local function dressed(): (any, any)
+	local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
+	Kit.give(person, stash, newUid)
+	return person, stash
+end
+
+local function insureAll(person: any, owner: number)
+	for _, item in Insurance.open(person, owner) do
+		item.insured = owner
+	end
+end
+
+local function pay(root: any, amount: number)
+	for _, stack in Money.make(amount, newUid) do
+		assert(Inventory.add(root, stack) == nil)
+	end
+end
+
+-- One raid server where people join as they like.
+local function raid(game: any): any
+	local world = Server.new(game)
+	local spawn = instances.new("Part", "PlayerSpawn", world.workspace)
+	spawn.CFrame, spawn.Position = CFrame.new(0, 0, -700), Vector3.new(0, 0, -700)
+	spawn:AddTag("PlayerSpawn")
+	local exit = instances.new("Part", "Extract", world.workspace)
+	exit.CFrame, exit.Position, exit.Size = CFrame.new(EXIT), EXIT, Vector3.new(20, 14, 20)
+	exit:AddTag("Extract")
+	exit:SetAttribute("Id", "rail_tunnel")
+	world.boot({ Range = { build = function() end, hit = function() end }, Map = { start = function() end } })
+	return world
+end
+
+local function getOut(world: any, player: any)
+	player.Character:PivotTo(CFrame.new(EXIT))
+	world.load("Characters").moved(player, EXIT)
+	world.pass(8)
+	assert(world.last(player, "RaidResult")[1].outcome == "extracted")
+end
+
+return {
+	["money is taken whole or not at all"] = function()
+		local stash = Inventory.new("@stash", "s")
+		pay(stash, 700000) -- more than one stack
+		assert(Money.has(stash) == 700000)
+		assert(not Money.take(stash, 700001) and Money.has(stash) == 700000)
+		assert(not Money.take(stash, -5) and not Money.take(stash, 0 / 0))
+		assert(Money.take(stash, 600000) and Money.has(stash) == 100000)
+		assert(Money.take(stash, 100000) and Money.has(stash) == 0)
+	end,
+	["what is worn can be insured, the secure container can't"] = function()
+		local person = dressed()
+		local rows = Insurance.rows(person, ME)
+		assert(rows[1].id == "ar556_sentry" and rows[1].open == 1)
+		for _, row in rows do
+			assert(row.id ~= "bandage" and row.id ~= "ammo_556_fmj")
+		end
+		insureAll(person, ME)
+		local list, price = Insurance.open(person, ME)
+		assert(#list == 0 and price == 0)
+		-- Somebody else's insurance is worth nothing to a new owner.
+		assert(#(Insurance.open(person, 2)) > 0)
+	end,
+	["lost gear comes back empty, with only the insured parts"] = function()
+		local person = dressed()
+		insureAll(person, ME)
+		local rifle = person.parts.primary
+		local mag = rifle.parts.magazine
+		local covered = Insurance.covered(person, ME)
+		local bare = Inventory.new("@person", "bare")
+		local all = Insurance.lost(covered, bare, {})
+		local gun = nil
+		for _, item in all do
+			gun = if item.id == "ar556_sentry" then item else gun
+			assert(item.uid ~= mag.uid, "the magazine came twice")
+		end
+		assert(gun and #gun.parts.magazine.rounds == 0 and #mag.rounds == 30)
+		assert(gun.insured == nil)
+		-- Somebody took the magazine; it isn't on the gun that comes back.
+		for _, item in Insurance.lost(covered, bare, { [mag.uid] = true }) do
+			assert(item.uid ~= mag.uid and (item.parts == nil or item.parts.magazine == nil))
+		end
+		-- What came home isn't lost.
+		assert(#Insurance.lost(covered, person, {}) == 0)
+	end,
+	["a parcel waits for its time and for room"] = function()
+		local parcels = {
+			Parcels.new(
+				"insurance",
+				{ Inventory.new("melee_ring7", "a"), Inventory.new("bandage", "b") },
+				100,
+				"p"
+			),
+		}
+		local stash = Inventory.new("@stash", "s")
+		assert(Parcels.collect(parcels, "p", stash, 99, newUid) == nil)
+		assert(Parcels.collect(parcels, "x", stash, 100, newUid) == nil)
+		local full = Inventory.new("@stash", "f")
+		while Inventory.add(full, Inventory.new("splint_alu", newUid())) == nil do
+		end
+		while Inventory.add(full, Inventory.new("bandage", newUid())) == nil do
+		end
+		assert(Parcels.collect(parcels, "p", full, 100, newUid) == 2 and #parcels[1].items == 2)
+		assert(Parcels.collect(parcels, "p", stash, 100, newUid) == 0 and #parcels == 0)
+		assert(not Inventory.contains(stash, "a"), "kept the old id")
+		parcels = { Parcels.new("market", { Inventory.new("bandage", "c") }, 100, "q") }
+		Parcels.tidy(parcels, 100 + 2 * 86400)
+		assert(#parcels == 1)
+		Parcels.tidy(parcels, 100 + 4 * 86400)
+		assert(#parcels == 0)
+	end,
+	["taking the gun leaves the parts that weren't on it any more"] = function()
+		local gun = Inventory.new("ar556_sentry", "gun")
+		gun.parts = { magazine = Inventory.new("mag_ar556_30", "mag") }
+		local parcels = { Parcels.new("insurance", { gun, Inventory.new("melee_ring7", "knife") }, 0, "p") }
+		Parcels.without(parcels, { gun = true })
+		assert(#parcels[1].items == 2)
+		Parcels.without(parcels, { mag = true, knife = true })
+		Parcels.tidy(parcels, 1)
+		assert(#parcels == 0)
+	end,
+	["dying brings insured gear back, unless someone carries it out"] = function()
+		local game = Server.shared()
+		local world = raid(game)
+		local victim, thief = world.join(1), world.join(2)
+		world.pass(0.5)
+		-- Nothing is insured yet, so nothing comes back.
+		victim.humanoid.Health = 0
+		world.pass(3)
+		assert(#game.saved.player_1.parcels == 0)
+		insureAll(game.saved.player_1.person, 1)
+		world.ask(victim, "RaidLeave")
+		world.pass(1)
+
+		local inventory = world.load("InventoryServer")
+		local person = inventory.person(victim)
+		local rifle = person.parts.primary
+		rifle.durability = 63
+		victim.humanoid.Health = 0
+		world.pass(1)
+		local parcels = game.saved.player_1.parcels
+		assert(#parcels == 1 and parcels[1].at > world.now + 3600)
+		local function has(uid: string): boolean
+			for _, item in if parcels[1] then parcels[1].items else {} do
+				if Inventory.contains(item, uid) then
+					return true
+				end
+			end
+			return false
+		end
+		assert(has(rifle.uid))
+		for _, item in parcels[1].items do
+			assert(item.uid ~= rifle.uid or item.durability == 63)
+		end
+		local count = #parcels[1].items
+
+		-- The thief takes the rifle. It counts once they are out.
+		local loot = inventory.person(thief)
+		loot.parts.secondary = Inventory.remove(person, rifle.uid)
+		assert(has(rifle.uid))
+		getOut(world, thief)
+		assert(not has(rifle.uid) and #parcels[1].items == count - 1)
+		assert(Inventory.find(game.saved.player_2.person, rifle.uid).item.insured == nil)
+	end,
+	["it also works when the owner is away, and when a friend gets out first"] = function()
+		local game = Server.shared()
+		local world = raid(game)
+		local owner, friend = world.join(1), world.join(2)
+		world.pass(0.5)
+		owner.humanoid.Health = 0
+		world.pass(3)
+		insureAll(game.saved.player_1.person, 1)
+		world.ask(owner, "RaidLeave")
+		world.pass(1)
+		local inventory = world.load("InventoryServer")
+		local mine, theirs = inventory.person(owner), inventory.person(friend)
+		local rifle = Inventory.remove(mine, mine.parts.primary.uid)
+		theirs.parts.secondary = rifle
+		getOut(world, friend)
+		world.quit(owner)
+		for _, parcel in game.saved.player_1.parcels do
+			for _, item in parcel.items do
+				assert(item.uid ~= rifle.uid, "the rifle is there twice")
+			end
+		end
+	end,
+	["in the lobby: pay, and collect later"] = function()
+		local world = Server.new()
+		world.boot({}, "hideout")
+		local player = world.join(1)
+		world.pass(0.5)
+		local saved = world.saved.player_1
+		pay(saved.stash, 1000)
+		local _, all = Insurance.open(saved.person, 1)
+		world.ask(player, "InsuranceAsk", "insure")
+		assert(Money.has(saved.stash) == 1000 and saved.person.parts.primary.insured == nil)
+		pay(saved.stash, all)
+		world.ask(player, "InsuranceAsk", "insure", "ar556_sentry")
+		assert(saved.person.parts.primary.insured == 1)
+		world.ask(player, "InsuranceAsk", "insure")
+		assert(Money.has(saved.stash) == 1000 and #(Insurance.open(saved.person, 1)) == 0)
+
+		local parcel =
+			Parcels.new("insurance", { Inventory.new("melee_ring7", "knife") }, 1_800_000_000 + 200, "p")
+		world.load("Post").note(1, { kind = "parcel", parcel = parcel })
+		world.load("Post").note(1, { kind = "parcel", parcel = parcel })
+		assert(#world.last(player, "ParcelState")[1] == 1, "delivered twice")
+		world.ask(player, "InsuranceAsk", "collect", "p")
+		assert(#saved.parcels == 1, "too early")
+		world.pass(120)
+		world.ask(player, "InsuranceAsk", "collect", "p")
+		assert(#saved.parcels == 0)
+		for _, bad in { 0 / 0, {}, true, "x", string.rep("a", 99) } :: { any } do
+			world.pass(1)
+			world.ask(player, "InsuranceAsk", "collect", bad)
+			world.ask(player, "InsuranceAsk", "insure", bad)
+			world.ask(player, "InsuranceAsk", bad, bad)
+		end
+		assert(Money.has(saved.stash) == 1000)
+	end,
+	["the page fits on every window"] = function()
+		local person, stash = dressed()
+		pay(stash, 100000)
+		local parcels = {}
+		for i = 1, 12 do
+			parcels[i] = Parcels.new("market", Money.make(500, newUid), if i < 4 then 0 else 5000, `p{i}`)
+		end
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
+			local names = {}
+			for _, e in
+				InsuranceLayout.solve({
+					width = size[1],
+					height = size[2],
+					unix = 100,
+					me = ME,
+					person = person,
+					stash = stash,
+					parcels = parcels,
+					news = { "a", "b", "c", "d" },
+				})
+			do
+				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
+				if e.action then
+					names[e.action.name] = true
+				end
+			end
+			assert(names.insure and names.collect and names.back)
+		end
+	end,
+}

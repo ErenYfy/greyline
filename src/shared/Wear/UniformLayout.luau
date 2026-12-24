@@ -22,7 +22,7 @@ function UniformLayout.solve(picked: string, width: number, height: number): She
 	local x, y = (width - w) // 2, math.max(0, (height - h) // 2)
 	Sheet.box(sheet, x, y, w, h, Style.panel)
 	Sheet.text(sheet, x + 20, y + 20, 200, "UNIFORM", { size = 18, bold = true })
-	Sheet.button(sheet, x + w - 96, y + 16, 80, 30, "Close", { name = "close", arg = nil }, { size = 13 })
+	Sheet.button(sheet, x + w - 96, y + 16, 80, 30, "Back", { name = "back", arg = nil }, { size = 13 })
 	for i, uniform in Uniforms.list do
 		local top = y + HEAD + (i - 1) * (ROW + GAP)
 		local mine = uniform.id == picked

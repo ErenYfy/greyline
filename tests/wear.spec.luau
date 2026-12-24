@@ -248,7 +248,7 @@ return {
 			for _, e in UniformLayout.solve(Uniforms.DEFAULT, size[1], size[2]) do
 				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
 				wear += if e.action and e.action.name == "pick" then 1 else 0
-				close += if e.action and e.action.name == "close" then 1 else 0
+				close += if e.action and e.action.name == "back" then 1 else 0
 			end
 			assert(wear == #Uniforms.list - 1 and close == 1)
 		end

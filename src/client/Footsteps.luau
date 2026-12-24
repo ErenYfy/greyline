@@ -1,0 +1,173 @@
+--!strict
+-- Boots and gear of everyone nearby, the player too. Each screen works the
+-- steps out from how far someone moved, so nothing is sent for them.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
+
+local Footsteps = {}
+
+local NEAR = 100 -- studs, further away nobody's steps can be heard
+local UNDER = 4.2 -- studs from the middle of the body to just under the soles
+local OWN = 0.55 -- one's own steps are quieter than they'd be to others
+local FALLING = 0.3 -- seconds in the air before coming down makes a thump
+local JUMPED = 12 -- studs per second upwards
+local GEAR = 60 -- studs that cloth and buckles carry
+
+type Walker = {
+	character: Model,
+	root: BasePart,
+	own: boolean,
+	last: Vector3,
+	moved: number, -- studs since the last footfall
+	air: number, -- seconds off the ground
+	steps: number,
+}
+
+local walkers: { [Model]: Walker } = {}
+
+local function gear(w: Walker, name: string, volume: number)
+	Sfx.at(Sounds.takes(`gear/{name}`), w.root.Position, volume * (if w.own then OWN else 1), GEAR)
+end
+
+local function ground(w: Walker): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { w.character, workspace.CurrentCamera }
+	return workspace:Raycast(w.root.Position, Vector3.new(0, -UNDER, 0), params)
+end
+
+local function footfall(w: Walker, under: RaycastResult, speed: number)
+	local volume, reach = WorldSounds.step(speed, w.character:GetAttribute("Crouched") == true)
+	if volume == nil then
+		return
+	end
+	w.steps += 1
+	local takes = Sounds.takes(`steps/{WorldSounds.ground(under.Material.Name)}`)
+	Sfx.at(takes, under.Position, volume * (if w.own then OWN else 1), reach)
+	if speed > 13 and w.steps % 2 == 0 then
+		gear(w, "run", 0.22)
+	end
+end
+
+local function step(w: Walker, dt: number)
+	local now = w.root.Position
+	local way = now - w.last
+	w.last = now
+	local flat = Vector3.new(way.X, 0, way.Z).Magnitude
+	local speed = flat / dt
+	if speed > 60 then
+		return -- put somewhere else, not walked there
+	end
+	w.moved += flat
+	local due = w.moved >= WorldSounds.stride(speed)
+	-- Looking for the ground is only needed for a step or around a jump.
+	if not due and w.air == 0 and math.abs(way.Y / dt) < 5 then
+		return
+	end
+	local under = ground(w)
+	if under == nil then
+		if w.air == 0 and way.Y / dt > JUMPED then
+			gear(w, "jump", 0.35)
+		end
+		w.air += dt
+		w.moved = 0
+		return
+	end
+	if w.air > FALLING then
+		gear(w, "land", 0.6)
+		footfall(w, under, 14)
+		w.moved = 0
+	elseif due then
+		footfall(w, under, speed)
+		w.moved = 0
+	end
+	w.air = 0
+end
+
+local function add(character: Model)
+	if walkers[character] then
+		return
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root == nil or not root:IsA("BasePart") or character.Parent == nil then
+		return
+	end
+	local w: Walker = {
+		character = character,
+		root = root,
+		own = character == Players.LocalPlayer.Character,
+		last = root.Position,
+		moved = 0,
+		air = 0,
+		steps = 0,
+	}
+	walkers[character] = w
+	character:GetAttributeChangedSignal("Crouched"):Connect(function()
+		gear(w, "crouch", 0.3)
+	end)
+	character:GetAttributeChangedSignal("Holding"):Connect(function()
+		gear(w, "draw", 0.4)
+	end)
+	local function gone()
+		walkers[character] = nil
+	end
+	character.Destroying:Once(gone)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Died:Once(gone)
+	end
+	-- Roblox's own running and jumping sounds.
+	for _, thing in root:GetChildren() do
+		if thing:IsA("Sound") then
+			thing.Volume = 0
+		end
+	end
+	root.ChildAdded:Connect(function(thing)
+		if thing:IsA("Sound") then
+			thing.Volume = 0
+		end
+	end)
+end
+
+function Footsteps.start()
+	local function watch(player: Player)
+		player.CharacterAdded:Connect(add)
+		if player.Character then
+			task.spawn(add, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	-- Enemies are plain models in the world.
+	local function enemy(thing: Instance)
+		if thing:IsA("Model") and thing:GetAttribute("Enemy") then
+			task.spawn(add, thing)
+		end
+	end
+	workspace.DescendantAdded:Connect(enemy)
+	for _, thing in workspace:GetDescendants() do
+		enemy(thing)
+	end
+	RunService.Heartbeat:Connect(function(dt)
+		local camera = workspace.CurrentCamera
+		if camera == nil then
+			return
+		end
+		local ear = camera.CFrame.Position
+		for _, w in walkers do
+			if (w.root.Position - ear).Magnitude < NEAR then
+				step(w, dt)
+			else
+				w.last, w.moved, w.air = w.root.Position, 0, 0
+			end
+		end
+	end)
+end
+
+return Footsteps

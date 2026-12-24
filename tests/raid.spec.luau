@@ -268,8 +268,14 @@ return {
 			table.insert(view.others, { id = 100 + i, name = `Other {i}`, asked = i == 2 })
 		end
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
-			local screen =
-				{ width = size[1], height = size[2], now = 0, loaded = true, xp = 500, questsReady = 1 }
+			local screen = {
+				width = size[1],
+				height = size[2],
+				now = 0,
+				loaded = true,
+				xp = 500,
+				notes = { quests = "1 done" },
+			}
 			local sheet = LobbyLayout.solve(view, screen)
 			local names: { [string]: boolean } = {}
 			for _, e in sheet do
@@ -281,7 +287,18 @@ return {
 				end
 			end
 			for _, name in
-				{ "start", "leave", "kick", "accept", "decline", "invite", "stash", "quests", "uniform" }
+				{
+					"start",
+					"leave",
+					"kick",
+					"accept",
+					"decline",
+					"invite",
+					"stash",
+					"quests",
+					"insurance",
+					"uniform",
+				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)
 			end
