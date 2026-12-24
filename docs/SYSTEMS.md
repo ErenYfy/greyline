@@ -141,5 +141,6 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 - Recordings are dry. Echo comes only from `client/Echo` (indoors) and the far-off takes.
 - No stand-in models, and no uploads to Roblox until Eren says so.
 - Server files can be tested with fake players: see `tests/server.luau`.
+- `tests/buildings.luau` puts the raid server into a real area of the map, with its walls, stairs and doors. `tests/buildings.spec.luau` checks that enemies get into every room and never hang; a doorway they use needs 4.2 studs free of furniture.
 - `tests/crowd.luau` plays whole raids at random and counts every item. New remotes go in its `REMOTES` list, new places in its map.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.

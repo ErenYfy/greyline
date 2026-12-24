@@ -2,14 +2,17 @@
 -- Every question the enemies ask the map: does a line get through, can someone
 -- stand here. People and things on the ground never count as walls.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grenades = require("../Grenades")
+local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 
 local Eyes = {}
 
 local SEE_THROUGH = 0.2 -- glass and mesh fences above this transparency
 local PANES = 4 -- see-through parts it will look past
 local STEP = 4.5 -- how much higher or lower the ground may be
+local ONTO = 2 -- higher than this and it is the top of a car or a crate, not the floor
 local ROOM = Vector3.new(2.4, 3.6, 2.4) -- what a person needs around them
 local REFRESH = 1
 
@@ -81,7 +84,10 @@ end
 function Eyes.ground(near: Vector3): Vector3?
 	Eyes.rays += 1
 	local hit = workspace:Raycast(near + Vector3.new(0, STEP, 0), Vector3.new(0, -STEP * 2.2, 0), params())
-	if hit == nil or hit.Normal.Y < 0.7 or hit.Material == Enum.Material.Water then
+	if hit == nil or hit.Normal.Y < 0.7 or hit.Position.Y < Ground.WATER then
+		return nil
+	end
+	if hit.Position.Y > near.Y + ONTO and hit.Instance ~= workspace.Terrain then
 		return nil
 	end
 	local overlap = OverlapParams.new()

@@ -259,6 +259,8 @@ local function open(solid: { number }, y: number, other: number): boolean
 	return true
 end
 
+Walk.open = open
+
 -- Every place that can be reached from the starting points, by number. With
 -- `back`, every place the starting points can be reached from. `shut` lists
 -- doorways nobody gets through.

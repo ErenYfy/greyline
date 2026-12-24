@@ -89,7 +89,7 @@ function Body.make(kind: string, at: Vector3, parent: Instance, random: () -> nu
 	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.CollisionGroup = "Players"
+			part.CollisionGroup = "Enemies"
 		end
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
