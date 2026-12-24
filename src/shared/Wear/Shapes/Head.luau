@@ -118,7 +118,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 		sticksOut = true,
 		clashes = { "eyes" },
-		lens = { name = "Head_Lens", alpha = 0.2 },
+		lens = { name = "Head_Lens", alpha = 0.18 },
 	},
 	face_strake_mesh = {
 		kind = "face",
@@ -190,7 +190,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 		sticksOut = true,
 		clashes = { "eyes" },
-		lens = { name = "Head_Lens", alpha = 0.2 },
+		lens = { name = "Head_Lens", alpha = 0.14 },
 	},
 	eyes_lumivane_gk50 = {
 		kind = "eyes",
