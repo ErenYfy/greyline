@@ -1,6 +1,6 @@
 --!strict
--- Finds what the player is looking at or standing next to, shows one line for
--- it, and takes or searches it on the interact key.
+-- Finds what the player is looking at or standing next to, has one line for it
+-- (RaidHud shows it), and takes or searches it on the interact key.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,7 +10,6 @@ local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
-local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local Interact = {}
 
@@ -21,7 +20,6 @@ local NEAR_FEET = 3.5 -- this close, looking at it isn't needed
 -- Something else to do here, like a door. Things to take come first.
 export type Offer = { text: string, use: () -> () }
 
-local label: TextLabel
 local offers: { () -> Offer? } = {}
 local offered: Offer? = nil
 local current: BasePart? = nil
@@ -46,9 +44,24 @@ function Interact.nearby(): { BasePart }
 	return found
 end
 
+local function words(part: BasePart): string
+	local id = part:GetAttribute("Item")
+	local def = if type(id) == "string" then Items.get(id) else nil
+	if def then
+		return `[F]  Take {def.name}`
+	end
+	return if id == "@person" then "[F]  Search body" else "[F]  Search"
+end
+
 -- Whether the interact key is for something to take or search right now.
 function Interact.busy(): boolean
 	return current ~= nil or offered ~= nil
+end
+
+-- What the interact key would do, ready to show.
+function Interact.text(): string?
+	local text = if current then words(current) else offered and offered.text
+	return if text then Input.show(text) else nil
 end
 
 -- Asked all the time while there is nothing to take.
@@ -74,15 +87,6 @@ local function aimed(): BasePart?
 		end
 	end
 	return best
-end
-
-local function words(part: BasePart): string
-	local id = part:GetAttribute("Item")
-	local def = if type(id) == "string" then Items.get(id) else nil
-	if def then
-		return `[F]  Take {def.name}`
-	end
-	return if id == "@person" then "[F]  Search body" else "[F]  Search"
 end
 
 local function use()
@@ -122,34 +126,12 @@ local function use()
 end
 
 function Interact.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Interact"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position = UDim2.fromScale(0.5, 0.6)
-	label.Size = UDim2.fromOffset(500, 24)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 16
-	label.TextColor3 = Color3.fromRGB(Style.text[1], Style.text[2], Style.text[3])
-	label.TextStrokeTransparency = 0.7
-	label.Visible = false
-	label.Parent = gui
 	Input.onPressed("interact", use)
 	RunService.Heartbeat:Connect(function()
 		current = if Input.inMenu() then nil else aimed()
 		offered = nil
 		for _, offer in offers do
 			offered = offered or (if current or Input.inMenu() then nil else offer())
-		end
-		label.Visible = current ~= nil or offered ~= nil
-		if current then
-			label.Text = Input.show(words(current))
-		elseif offered then
-			label.Text = Input.show(offered.text)
 		end
 	end)
 end

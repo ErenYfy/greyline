@@ -151,7 +151,9 @@ local function write(row: Row, element: Sheet.Element, parent: Instance)
 	label.TextXAlignment = ALIGN[element.align or "left"]
 	label.TextYAlignment = DOWN[element.down or "middle"]
 	-- Text on a picture or on the game itself needs an edge to be readable.
-	label.TextStrokeTransparency = if element.fill and element.picture == nil then 1 else 0.7
+	local fade = if element.fill or element.picture then 0 else element.fade or 0
+	label.TextTransparency = fade
+	label.TextStrokeTransparency = if element.fill and element.picture == nil then 1 else 0.7 + 0.3 * fade
 	label.Rotation = element.turn or 0
 	label.Visible = true
 end
