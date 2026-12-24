@@ -49,7 +49,7 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 `shared/Wear/Fit` places all worn gear with one rule: every layer (uniform, armor, rig, pack) is pushed out by what is under it. The measurements in `shared/Wear/Shapes` come from the Blender files. After a worn item is added or changed, run `python tools/wear/shapes.py <folder with the items>` and then StyLua.
 
-A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. In Studio the client warns about a model that is missing pieces or has the wrong size.
+A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. `tools/wear/export.py` writes files ready for upload with exactly these pieces, and which textures each piece takes. In Studio the client warns about a model that is missing pieces or has the wrong size.
 
 To see gear on the soldier without Studio: `tools/preview/soldier.luau`, then `tools/preview/soldier.py`.
 
