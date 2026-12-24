@@ -169,7 +169,10 @@ return {
 			end
 			return false
 		end
-		assert(has(rifle.uid) and parcels[1].items[1].durability == 63)
+		assert(has(rifle.uid))
+		for _, item in parcels[1].items do
+			assert(item.uid ~= rifle.uid or item.durability == 63)
+		end
 		local count = #parcels[1].items
 
 		-- The thief takes the rifle. It counts once they are out.
