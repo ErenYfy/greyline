@@ -61,9 +61,9 @@ return {
 				local magazine = gun.rig.pivots.Magazine
 				local foot = (gun.rig.grips.magazine or magazine) - magazine
 				local near = (during.support - during.magazine * foot).Magnitude
-				-- One that is loaded from above shows its rounds through the open bolt.
-				local limit = if gun.reload == "clip" then 0.6 else 0.45
-				assert(near < limit, `{gun.id}: the hand is {near} from the magazine`)
+				-- Some show their rounds by themselves, and the hand stays off them.
+				local free = gun.reload == "topMagazine" or not gun.reloadTime.loaded
+				assert(free or near < 0.45, `{gun.id}: the hand is {near} from the magazine`)
 				local hold = Holds[gun.hold]
 				local arm = ArmPose.solve(hold.left.shoulder, during.support, hold.left.pole)
 				assert(arm.stretched < 0.1, `{gun.id}: arm {arm.stretched} too short`)

@@ -67,8 +67,10 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 		return moved(grips.pulled, { grips.handle })
 	end
 	local grip = rig.points.PistolGrip
-	-- It is opened for a look, with the other hand still on the handguard.
-	local opened = gun.reload == "breakOpen" or gun.reload == "clip"
+	-- For a look at some guns the hand stays off the rounds.
+	local shows = gun.reload == "topMagazine" or gun.reloadTime.loaded == nil
+	local look = name == "look at magazine"
+		and not (shows and gun.reload ~= "tube" and gun.reload ~= "pumpTube")
 	if on and on == grips.pulled then
 		return handle()
 	elseif side == "right" then
@@ -83,7 +85,7 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 	elseif place("cover") or place("tray") or place("release") or place("charge") then
 		return box(rig.points.Port - AROUND, rig.points.Port + AROUND)
 	elseif
-		grips.magazine and (on == "Magazine" or place("magazine") or place("seated"))
+		grips.magazine and (on == "Magazine" or look or place("seated"))
 		or (frame.view == "soldier" and place("reload") and grips.magazine)
 	then
 		local foot = grips.magazine
@@ -98,7 +100,7 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 		place("port")
 		or place("pushed")
 		or place("seated")
-		or (place("magazine") and not opened)
+		or look
 		or place("reload") and frame.view == "soldier"
 	then
 		local port = rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.points.Port
