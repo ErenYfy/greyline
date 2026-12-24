@@ -1,0 +1,225 @@
+--!strict
+-- Squads in one lobby server. Everybody is always in a squad, alone at first.
+-- Players are known by user id, because a squad stays together while its
+-- players are away in a raid. Actions return why they didn't work, or nil.
+local Rules = require("./Rules")
+
+export type Member = { id: number, ready: boolean, awaySince: number? }
+export type Squad = { members: { Member }, raid: string? } -- raid: waiting for this one to leave
+
+export type Book = {
+	squads: { Squad },
+	invites: { { from: number, to: number, at: number } },
+}
+
+local Squads = {}
+
+local KEEP = Rules.LENGTH + 10 * 60 -- seconds a place in the squad is kept
+local INVITE = 60 -- seconds an invite stays
+
+function Squads.new(): Book
+	return { squads = {}, invites = {} }
+end
+
+function Squads.of(book: Book, id: number): (Squad?, Member?)
+	for _, squad in book.squads do
+		for _, member in squad.members do
+			if member.id == id then
+				return squad, member
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- The first one who is here.
+function Squads.leader(squad: Squad): number?
+	for _, member in squad.members do
+		if member.awaySince == nil then
+			return member.id
+		end
+	end
+	return nil
+end
+
+local function alone(book: Book, id: number)
+	table.insert(book.squads, { members = { { id = id, ready = false } } } :: Squad)
+end
+
+local function remove(book: Book, id: number)
+	local squad = Squads.of(book, id)
+	if squad == nil then
+		return
+	end
+	for i, member in squad.members do
+		if member.id == id then
+			table.remove(squad.members, i)
+			break
+		end
+	end
+	if #squad.members == 0 then
+		table.remove(book.squads, table.find(book.squads, squad) :: number)
+	end
+end
+
+local function forgetInvites(book: Book, gone: (from: number, to: number) -> boolean)
+	for i = #book.invites, 1, -1 do
+		if gone(book.invites[i].from, book.invites[i].to) then
+			table.remove(book.invites, i)
+		end
+	end
+end
+
+-- Someone came in, new or back from a raid.
+function Squads.arrive(book: Book, id: number)
+	local _, member = Squads.of(book, id)
+	if member then
+		member.awaySince = nil
+		member.ready = false
+	else
+		alone(book, id)
+	end
+end
+
+-- Someone left the server. In a raid their place is kept.
+function Squads.depart(book: Book, id: number, toRaid: boolean, now: number)
+	forgetInvites(book, function(from, to)
+		return from == id or to == id
+	end)
+	local _, member = Squads.of(book, id)
+	if member and toRaid then
+		member.awaySince = now
+		member.ready = false
+	else
+		remove(book, id)
+	end
+end
+
+function Squads.sweep(book: Book, now: number)
+	local late: { number } = {}
+	for _, squad in book.squads do
+		for _, member in squad.members do
+			if member.awaySince and now - member.awaySince > KEEP then
+				table.insert(late, member.id)
+			end
+		end
+	end
+	for _, id in late do
+		remove(book, id)
+	end
+	for i = #book.invites, 1, -1 do
+		if now - book.invites[i].at > INVITE then
+			table.remove(book.invites, i)
+		end
+	end
+end
+
+function Squads.invite(book: Book, from: number, to: number, now: number): string?
+	local squad = Squads.of(book, from)
+	local theirs, them = Squads.of(book, to)
+	if squad == nil or theirs == nil or them == nil or them.awaySince or from == to then
+		return "They aren't here"
+	elseif squad.raid then
+		return "You're already on your way"
+	elseif theirs == squad then
+		return "Already in your squad"
+	elseif #squad.members >= Rules.SQUAD then
+		return "Your squad is full"
+	end
+	for _, invite in book.invites do
+		if invite.from == from and invite.to == to then
+			return "Already asked"
+		end
+	end
+	table.insert(book.invites, { from = from, to = to, at = now })
+	return nil
+end
+
+function Squads.answer(book: Book, id: number, from: number, yes: boolean): string?
+	local asked = false
+	forgetInvites(book, function(a, b)
+		local this = a == from and b == id
+		asked = asked or this
+		return this
+	end)
+	if not asked then
+		return "That invite is gone"
+	elseif not yes then
+		return nil
+	end
+	local squad, mine = Squads.of(book, from), Squads.of(book, id)
+	if squad == nil or mine == nil or squad == mine then
+		return "That invite is gone"
+	elseif squad.raid or mine.raid then
+		return "Already on the way to a raid"
+	elseif #squad.members >= Rules.SQUAD then
+		return "That squad is full"
+	end
+	remove(book, id)
+	table.insert(squad.members, { id = id, ready = false })
+	return nil
+end
+
+function Squads.leave(book: Book, id: number): string?
+	local squad = Squads.of(book, id)
+	if squad == nil or #squad.members < 2 then
+		return "You're on your own"
+	elseif squad.raid then
+		return "You're already on your way"
+	end
+	remove(book, id)
+	alone(book, id)
+	return nil
+end
+
+function Squads.kick(book: Book, id: number, who: number): string?
+	local squad = Squads.of(book, id)
+	local theirs, them = Squads.of(book, who)
+	if squad == nil or squad ~= theirs or them == nil or id == who then
+		return "They aren't in your squad"
+	elseif Squads.leader(squad) ~= id then
+		return "Only the leader can do that"
+	elseif squad.raid then
+		return "You're already on your way"
+	end
+	remove(book, who)
+	if them.awaySince == nil then
+		alone(book, who)
+	end
+	return nil
+end
+
+function Squads.ready(book: Book, id: number, ready: boolean): string?
+	local squad, member = Squads.of(book, id)
+	if squad == nil or member == nil then
+		return "Not here"
+	elseif squad.raid then
+		return "You're already on your way"
+	end
+	member.ready = ready
+	return nil
+end
+
+-- The user ids that go, the leader first, or why they can't.
+function Squads.start(book: Book, id: number): ({ number }?, string?)
+	local squad = Squads.of(book, id)
+	if squad == nil or Squads.leader(squad) ~= id then
+		return nil, "Only the leader can start"
+	elseif squad.raid then
+		return nil, "You're already on your way"
+	end
+	local ids = { id }
+	for _, member in squad.members do
+		if member.awaySince then
+			return nil, "Someone is still in a raid"
+		elseif member.id ~= id then
+			if not member.ready then
+				return nil, "Not everyone is ready"
+			end
+			table.insert(ids, member.id)
+		end
+	end
+	return ids, nil
+end
+
+return Squads

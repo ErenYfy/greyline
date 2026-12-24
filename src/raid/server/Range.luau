@@ -1,7 +1,14 @@
 --!strict
 -- A plain shooting range to test guns on until the real map is built: steel
 -- targets at known distances that fall when hit and stand up again.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local TweenService = game:GetService("TweenService")
+
+local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Loot = require(ServerScriptService.Common.Loot)
+local Saves = require(ServerScriptService.Common.Saves)
 
 local Range = {}
 
@@ -148,14 +155,44 @@ function Range.build()
 		Color3.fromRGB(128, 92, 76)
 	)
 
-	local spawnPoint = Instance.new("SpawnLocation")
-	spawnPoint.Anchored = true
-	spawnPoint.Size = Vector3.new(10, 0.2, 6)
-	spawnPoint.CFrame = CFrame.new(0, 0.2, 16)
+	local spawnPoint = part(
+		"PlayerSpawn",
+		Vector3.new(10, 0.2, 6),
+		CFrame.new(0, 0.2, 16),
+		Enum.Material.Concrete,
+		Color3.new()
+	)
 	spawnPoint.Transparency = 1
 	spawnPoint.CanCollide = false
-	spawnPoint.Parent = folder
+	spawnPoint:AddTag("PlayerSpawn")
+
+	-- All the ways out behind the pad, and what they ask for next to them.
+	for i, def in Extracts.list do
+		local x = (i - 3.5) * 26
+		local pad = part(
+			"Extract",
+			Vector3.new(16, 12, 16),
+			CFrame.new(x, 6, 70),
+			Enum.Material.Concrete,
+			Color3.new()
+		)
+		pad.Transparency = 1
+		pad.CanCollide, pad.CanQuery, pad.CanTouch = false, false, false
+		pad:SetAttribute("Id", def.id)
+		pad:AddTag("Extract")
+		sign(def.name, CFrame.new(x, 2, 62) * CFrame.Angles(0, math.pi, 0))
+	end
 	folder.Parent = workspace
+	-- Once the rest of the server has started.
+	task.defer(function()
+		for i, id in { "key_freight_gate", "marks", "field_radio" } do
+			local item = Inventory.new(id, Saves.newUid())
+			if id == "marks" then
+				item.count = 5000
+			end
+			Loot.drop(item, CFrame.new((i - 2) * 4, 3, 50))
+		end
+	end)
 end
 
 return Range

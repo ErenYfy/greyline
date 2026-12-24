@@ -1,0 +1,114 @@
+--!strict
+-- Draws the raid and lobby screens without Studio, from the same layouts the
+-- game uses: lune run tools/preview/raid <folder> [width] [height]
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local harness = require("../../tests/harness")
+local HudLayout = harness.shared("Raid/HudLayout")
+local LobbyLayout = harness.shared("Raid/LobbyLayout")
+local Vector3 = harness.Vector3
+
+local folder = process.args[1]
+local width, height = tonumber(process.args[2]) or 1920, tonumber(process.args[3]) or 1080
+
+local function css(c: any, fade: number?): string
+	return `rgba({c[1]},{c[2]},{c[3]},{1 - (fade or 0)})`
+end
+
+local ALIGN = { left = "left", right = "right", middle = "center" }
+
+local function save(name: string, sheet: any, back: string)
+	local out = {}
+	for _, e in sheet do
+		local style =
+			`left:{e.x}px;top:{e.y}px;width:{e.w}px;height:{e.h}px;line-height:{e.h}px;text-align:{ALIGN[e.align or "left"]};`
+		if e.fill then
+			style ..= `background:{css(e.fill, e.fade)};`
+		end
+		if e.line then
+			style ..= `box-shadow:0 0 0 1px {css(e.line)};`
+		end
+		if e.text then
+			style ..= `color:{css(e.colour)};font-size:{e.size * 0.88}px;font-weight:{if e.bold
+				then 700
+				else 500};`
+		end
+		table.insert(out, `<p style="{style}">{e.text or ""}</p>`)
+	end
+	fs.writeFile(
+		`{folder}/{name}.html`,
+		`<!doctype html><meta charset=utf-8><style>body\{margin:0;height:{height}px;overflow:hidden;background:{back}}p\{position:absolute;margin:0;font-family:Montserrat,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>{table.concat(
+			out
+		)}`
+	)
+end
+
+local GAME = "linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
+
+local function hud(name: string, more: { [string]: any })
+	local view: any = {
+		width = width,
+		height = height,
+		now = 0,
+		phase = "running",
+		here = 5,
+		expected = 8,
+		endsAt = 1724,
+		showing = false,
+		has = false,
+		me = Vector3.new(0, 0, 0),
+		exits = {
+			{ id = "rail_tunnel", position = Vector3.new(960, 0, -240), open = true },
+			{ id = "logging_road", position = Vector3.new(-860, 0, -940), open = true },
+			{ id = "canal_barge", position = Vector3.new(-350, 0, 780), open = false },
+			{ id = "freight_gate", position = Vector3.new(0, 0, -870), open = true },
+			{ id = "south_checkpoint", position = Vector3.new(890, 0, 870), open = true },
+			{ id = "radio_mast", position = Vector3.new(-830, 0, 0), open = true },
+		},
+	}
+	for key, value in more do
+		view[key] = value
+	end
+	save(name, HudLayout.solve(view), GAME)
+end
+
+hud("hud-waiting", { phase = "waiting" })
+hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
+hud("hud-pay", { has = true, exit = { id = "south_checkpoint", status = "pay" } })
+hud("hud-locked", { exit = { id = "freight_gate", status = "key" } })
+hud("hud-pickup", { exit = { id = "radio_mast", status = "coming", changesAt = 42 } })
+hud("hud-out", {
+	result = {
+		outcome = "extracted",
+		exit = "Rail Tunnel",
+		time = 1312,
+		players = 2,
+		enemies = 5,
+		found = 184300,
+		backAt = 12,
+	},
+})
+
+local lobby: any = {
+	me = 1,
+	leader = 1,
+	squad = {
+		{ id = 1, name = "Eren", ready = false, away = false },
+		{ id = 2, name = "Mika", ready = true, away = false },
+		{ id = 3, name = "Jonas", ready = false, away = true },
+	},
+	invites = { { id = 4, name = "Tariq" } },
+	others = {
+		{ id = 5, name = "Lena", asked = true },
+		{ id = 6, name = "Sam", asked = false },
+		{ id = 7, name = "Old_Wolf_77", asked = false },
+	},
+}
+local screen: any = { width = width, height = height, now = 0, loaded = true }
+save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000")
+lobby.squad = { lobby.squad[1] }
+lobby.invites = {}
+save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
+lobby.queue = { leavesAt = 37, players = 6, going = false }
+screen.notice = "Too late to stop"
+save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")

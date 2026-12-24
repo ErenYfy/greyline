@@ -174,7 +174,8 @@ return {
 		assert(soldier:GetAttribute("HandsBusy") == nil)
 		world.pass(4.1)
 		assert(world.last(player, "GrenadeBang"))
-		-- It went off where they came back, so give them another life. That one has free hands.
+		-- The next life has free hands.
+		world.ask(player, "RaidLeave")
 		world.pass(5)
 		assert(player.Character:GetAttribute("HandsBusy") == nil)
 	end,

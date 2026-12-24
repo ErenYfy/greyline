@@ -1,0 +1,10 @@
+--!strict
+-- Starts the lobby's client systems, in the order they depend on each other.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = ReplicatedStorage.Client
+
+require(Client.Input).start()
+require(Client.InventoryClient).start()
+require(Client.InventoryScreen).start()
+require(Client.LobbyScreen).start()

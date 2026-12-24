@@ -14,6 +14,7 @@ local Health = require(Common.Health)
 local InventoryServer = require(Common.InventoryServer)
 local Loot = require(Common.Loot)
 local Melee = require(Common.Melee)
+local RaidFlow = require(Common.RaidFlow)
 local Saves = require(Common.Saves)
 local Range = require("@self/Range")
 
@@ -32,35 +33,8 @@ Health.start()
 Grenades.start()
 Melee.start()
 Carry.start()
-Characters.onSpawn(function(player, character)
-	for _, part in character:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CollisionGroup = "Players"
-		end
-	end
-	task.spawn(Carry.add, character)
-	-- The body can be there before the saved gear is.
-	while player.Parent and Saves.data(player) == nil do
-		task.wait(0.1)
-	end
-	local person = Saves.enter(player)
-	if person == nil or player.Character ~= character then
-		return
-	end
-	InventoryServer.wear(player, person)
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if humanoid and root then
-		humanoid.Died:Once(function()
-			local at = root.Position
-			InventoryServer.die(player, function()
-				if root.Parent then
-					at = root.Position
-				end
-				return at
-			end)
-		end)
-	end
+Characters.onSpawn(function(_, character)
+	Carry.add(character)
 end)
 Loot.start()
 InventoryServer.start()
@@ -68,3 +42,4 @@ Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on t
 Saves.start()
 Ai.start()
 Characters.start()
+RaidFlow.start()
