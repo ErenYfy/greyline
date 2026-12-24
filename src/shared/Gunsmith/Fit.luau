@@ -1,0 +1,440 @@
+--!strict
+-- Which part goes where. A gun is a tree: parts sit in slots of the gun, and
+-- bring slots of their own. Works on real items (`item.parts`), so the saved gun
+-- is the only truth.
+local GunData = require("./Data/Guns")
+local ItemTypes = require("../Items/Types")
+local Numbers = require("./Numbers")
+local Parts = require("./Parts")
+local Types = require("./Types")
+
+type Item = ItemTypes.Item
+type Part = Types.Part
+type Slot = Types.Slot
+
+export type Problem =
+	"slot" -- doesn't go there
+	| "class" -- too big a sight for this gun
+	| "covered" -- another part covers this place
+	| "blocked" -- doesn't go together with another part
+	| "needs" -- needs another part first
+	| "caliber"
+
+-- One place on the gun as it is now, with or without a part in it.
+export type Spot = {
+	path: string, -- "handguard/left"
+	slot: Slot,
+	holder: Item,
+	item: Item?,
+	part: Part?,
+	closed: boolean, -- covered by another part
+	frame: CFrame, -- in the gun's space
+}
+
+local Fit = {}
+
+-- A barrel or handguard brings its own of these. Then the gun's own is gone, and
+-- what was in it moves along.
+local REPLACED = { muzzle = true, gasblock = true, bottom = true, side = true, pistolgrip = true }
+-- These hang straight down, however the rail they're on is turned.
+local UPRIGHT = { foregrip = true, bipod = true }
+
+function Fit.data(gunId: string): Types.GunSlots?
+	return GunData[gunId]
+end
+
+local function has(list: { string }?, value: string): boolean
+	return list ~= nil and table.find(list, value) ~= nil
+end
+
+function Fit.zoom(id: string): number
+	local numbers = Numbers[id]
+	return numbers and numbers.zoom or 1
+end
+
+-- Whether a part's own kind and connections suit a slot, whatever else is on.
+function Fit.suits(data: Types.GunSlots, slot: Slot, part: Part): Problem?
+	if not has(slot.kinds, part.kind) then
+		return "slot"
+	end
+	local connects = has(slot.codes, part.id)
+	for _, code in part.codes do
+		if has(slot.codes, code) or (has(slot.codes, "$family") and has(data.family, code)) then
+			connects = true
+			break
+		end
+	end
+	if not connects then
+		return "slot"
+	end
+	if (part.class and data.class == "pistol") or (part.class == "marksman" and data.class ~= "marksman") then
+		return "class"
+	end
+	return nil
+end
+
+local function roll(slot: Slot): CFrame
+	return CFrame.Angles(0, 0, math.rad(slot.roll or 0))
+end
+
+-- Every place on the gun, parents before children.
+function Fit.spots(gun: Item): { Spot }
+	local data = GunData[gun.id]
+	if data == nil then
+		return {}
+	end
+	local spots: { Spot } = {}
+	local covered: { [string]: boolean } = {}
+	local function visit(holder: Item, slots: { Slot }, frame: CFrame, before: string)
+		local fitted: { [string]: Item } = holder.parts or {}
+		for _, slot in slots do
+			local item = fitted[slot.name]
+			local part = item and Parts.get(item.id)
+			local path = before .. slot.name
+			local at = frame * CFrame.new(slot.at) * roll(slot)
+			if part and part.place and before == "" then
+				at = CFrame.new(part.place)
+			elseif part and UPRIGHT[part.kind] then
+				at = CFrame.new(at.Position)
+			end
+			table.insert(spots, {
+				path = path,
+				slot = slot,
+				holder = holder,
+				item = item,
+				part = part,
+				closed = false,
+				frame = at,
+			})
+			if item and part then
+				for _, name in part.closes or {} do
+					covered[name] = true
+				end
+				for _, own in part.slots or {} do
+					if before == "" and REPLACED[own.name] and own.name ~= slot.name then
+						covered[own.name] = true
+					end
+				end
+				visit(item, part.slots or {}, at, path .. "/")
+			end
+		end
+	end
+	visit(gun, data.slots, CFrame.new(), "")
+	for _, spot in spots do
+		local root = string.match(spot.path, "^[^/]+") :: string
+		spot.closed = covered[root] == true
+	end
+	return spots
+end
+
+function Fit.spot(gun: Item, holder: string, slot: string): Spot?
+	for _, spot in Fit.spots(gun) do
+		if spot.holder.uid == holder and spot.slot.name == slot then
+			return spot
+		end
+	end
+	return nil
+end
+
+-- Whether a part is what a rule talks about.
+local function means(rule: string, part: Part): boolean
+	if rule == "@suppressor" then
+		return part.kind == "muzzle" and string.sub(part.id, 1, 5) == "supp_"
+	elseif rule == "@dot" then
+		return part.kind == "optic" and Fit.zoom(part.id) <= 1
+	elseif rule == "@scope" then
+		return part.kind == "optic" and Fit.zoom(part.id) > 1
+	elseif string.sub(rule, 1, 1) == "#" then
+		return has(part.codes, string.sub(rule, 2))
+	end
+	return rule == part.id
+end
+
+-- The first thing that's wrong with the gun as it is put together, and the
+-- part it's about. `other` is the part that is in the way.
+function Fit.fault(gun: Item): (Problem?, Part?, Part?)
+	local data = GunData[gun.id]
+	if data == nil then
+		return nil
+	end
+	local spots = Fit.spots(gun)
+	local on: { Part } = {}
+	local caliber = data.caliber
+	for _, spot in spots do
+		local part = spot.part
+		if part then
+			table.insert(on, part)
+			if part.kind == "barrel" and part.caliber then
+				caliber = part.caliber
+			end
+		end
+	end
+	for _, spot in spots do
+		local part = spot.part
+		if part == nil then
+			if spot.item then
+				return "slot"
+			end
+			continue
+		end
+		local problem = Fit.suits(data, spot.slot, part)
+		if problem then
+			return problem, part
+		elseif spot.closed then
+			return "covered", part
+		elseif part.kind == "magazine" and part.caliber ~= caliber then
+			return "caliber", part
+		end
+		for _, rule in part.blocks or {} do
+			for _, other in on do
+				if other ~= part and means(rule, other) then
+					return "blocked", part, other
+				end
+			end
+		end
+		if part.needs then
+			local met = false
+			for _, rule in part.needs do
+				for _, other in on do
+					met = met or means(rule, other)
+				end
+			end
+			if not met then
+				return "needs", part, Parts.get(part.needs[1])
+			end
+		end
+	end
+	return nil
+end
+
+-- A copy that can be changed without touching the real gun. The magazine's
+-- rounds are not copied.
+local function copy(item: Item, without: string?): Item
+	local parts: { [string]: Item }? = nil
+	if item.parts then
+		parts = {}
+		for slot, part in item.parts do
+			if part.uid ~= without then
+				(parts :: any)[slot] = copy(part, without)
+			end
+		end
+	end
+	return { uid = item.uid, id = item.id, parts = parts }
+end
+
+local function holderIn(gun: Item, uid: string): Item?
+	if gun.uid == uid then
+		return gun
+	end
+	for _, part in gun.parts or {} do
+		local found = holderIn(part, uid)
+		if found then
+			return found
+		end
+	end
+	return nil
+end
+
+-- Hands the parts on `old` over to `new` where they fit.
+local function handOver(data: Types.GunSlots, old: Item, new: Item)
+	local part = Parts.get(new.id)
+	for _, slot in part and part.slots or {} do
+		local there = old.parts and old.parts[slot.name]
+		local kind = there and Parts.get(there.id)
+		if
+			there
+			and kind
+			and Fit.suits(data, slot, kind) == nil
+			and not (new.parts and new.parts[slot.name])
+		then
+			local parts: { [string]: Item } = new.parts or {}
+			parts[slot.name] = there
+			new.parts = parts;
+			(old.parts :: any)[slot.name] = nil
+		end
+	end
+end
+
+-- The gun's own muzzle device goes on the new barrel, and back when it comes off.
+local function follow(data: Types.GunSlots, gun: Item, old: Item?, new: Item?)
+	local root: { [string]: Item } = gun.parts or {}
+	local part = new and Parts.get(new.id)
+	for _, slot in part and part.slots or {} do
+		local there = root[slot.name]
+		local kind = there and Parts.get(there.id)
+		local parts: { [string]: Item } = (new :: Item).parts or {}
+		if REPLACED[slot.name] and there and kind and there ~= new and parts[slot.name] == nil then
+			if Fit.suits(data, slot, kind) == nil then
+				parts[slot.name] = there;
+				(new :: Item).parts = parts
+				root[slot.name] = nil
+			end
+		end
+	end
+	for _, slot in data.slots do
+		local there = old and old.parts and old.parts[slot.name]
+		local kind = there and Parts.get(there.id)
+		if new == nil and REPLACED[slot.name] and there and kind and root[slot.name] == nil then
+			if Fit.suits(data, slot, kind) == nil then
+				root[slot.name] = there;
+				((old :: Item).parts :: any)[slot.name] = nil
+			end
+		end
+	end
+	gun.parts = root
+end
+
+-- Puts a part in, or takes one out with nil. What was there comes back, still
+-- holding what doesn't fit the new part. Changes nothing when there's a problem.
+function Fit.swap(gun: Item, holder: string, slot: string, new: Item?): (Item?, Problem?, Part?, Part?)
+	local data = GunData[gun.id]
+	if data == nil then
+		return nil, "slot"
+	end
+	local function change(target: Item, item: Item?): Item?
+		local at = holderIn(target, holder) :: Item
+		local parts: { [string]: Item } = at.parts or {}
+		local old = parts[slot]
+		if item and old then
+			handOver(data, old, item)
+		end
+		parts[slot] = item :: any
+		at.parts = parts
+		if at == target then
+			follow(data, target, old, item)
+		end
+		return old
+	end
+	if holderIn(gun, holder) == nil then
+		return nil, "slot"
+	end
+	local trial = copy(gun, new and new.uid)
+	if holderIn(trial, holder) == nil then
+		return nil, "slot" -- onto itself
+	end
+	local known = false
+	for _, spot in Fit.spots(trial) do
+		if spot.holder.uid == holder and spot.slot.name == slot then
+			known = true
+			if spot.closed and new then
+				return nil, "covered"
+			end
+		end
+	end
+	if not known then
+		return nil, "slot"
+	end
+	change(trial, if new then copy(new) else nil)
+	local problem, part, other = Fit.fault(trial)
+	if problem then
+		return nil, problem, part, other
+	end
+	return change(gun, new), nil
+end
+
+-- Whether a part could go there, or with nil whether it could come out.
+function Fit.check(gun: Item, holder: string, slot: string, new: Item?): Problem?
+	local trial = copy(gun)
+	local _, problem = Fit.swap(trial, holder, slot, if new then copy(new) else nil)
+	return problem
+end
+
+-- The slots that have to be filled before it fires.
+function Fit.missing(gun: Item): { Slot }
+	local found = {}
+	local data = GunData[gun.id]
+	for _, spot in Fit.spots(gun) do
+		if spot.slot.must and spot.item == nil and not spot.closed and data then
+			table.insert(found, spot.slot)
+		end
+	end
+	return found
+end
+
+-- Every part that would go in a place, as the gun is now. The ones that would
+-- need something else changed first come with the reason.
+export type Choice = { part: Part, problem: Problem?, other: Part? }
+
+function Fit.choices(gun: Item, holder: string, slot: string): { Choice }
+	local spot = Fit.spot(gun, holder, slot)
+	local data = GunData[gun.id]
+	local found: { Choice } = {}
+	if spot == nil or data == nil then
+		return found
+	end
+	for _, part in Parts.list do
+		if Fit.suits(data, spot.slot, part) == nil then
+			local trial = copy(gun)
+			local _, problem, about, other = Fit.swap(trial, holder, slot, { uid = "?", id = part.id })
+			local reason = if about and about ~= part then about else other
+			table.insert(found, { part = part, problem = problem, other = reason })
+		end
+	end
+	return found
+end
+
+-- Takes off whatever makes a saved gun impossible, and hands it back.
+function Fit.mend(gun: Item): { Item }
+	local loose: { Item } = {}
+	while true do
+		local problem, part = Fit.fault(gun)
+		if problem == nil then
+			return loose
+		end
+		local spots = Fit.spots(gun)
+		for i = #spots, 1, -1 do
+			local spot = spots[i]
+			if spot.item and (part == nil and spot.part == nil or part ~= nil and spot.part == part) then
+				table.insert(loose, spot.item);
+				(spot.holder.parts :: any)[spot.slot.name] = nil
+				break
+			end
+		end
+	end
+end
+
+-- Everything that can end up somewhere on this gun.
+function Fit.reach(gunId: string): { [string]: boolean }
+	local found: { [string]: boolean } = {}
+	local data = GunData[gunId]
+	local queue: { Slot } = if data then table.clone(data.slots) else {}
+	while #queue > 0 do
+		local slot = table.remove(queue) :: Slot
+		for _, part in Parts.list do
+			if not found[part.id] and Fit.suits(data, slot, part) == nil then
+				found[part.id] = true
+				for _, own in part.slots or {} do
+					table.insert(queue, own)
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- The gun as it leaves the factory, without a magazine.
+function Fit.factory(gun: Item, newUid: () -> string)
+	local data = GunData[gun.id]
+	if data == nil then
+		return
+	end
+	local paths = {}
+	for path in data.factory do
+		table.insert(paths, path)
+	end
+	table.sort(paths) -- parents come before their children
+	for _, path in paths do
+		local holder = gun
+		local names = string.split(path, "/")
+		for i = 1, #names - 1 do
+			holder = (holder.parts :: { [string]: Item })[names[i]]
+		end
+		local parts: { [string]: Item } = holder.parts or {}
+		if parts[names[#names]] == nil then
+			parts[names[#names]] = { uid = newUid(), id = data.factory[path] }
+		end
+		holder.parts = parts
+	end
+end
+
+return Fit

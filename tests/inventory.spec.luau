@@ -217,7 +217,7 @@ return {
 		local bag, mag = new("t_bag"), new("mag_ar556_30")
 		mag.rounds = { "ammo_556_fmj", "ammo_556_fmj" }
 		ok(Inventory.put(bag, mag, at(bag, 0, 0)))
-		harness.near(Inventory.weight(bag), 1 + 0.12 + 2 * 0.012, 1e-9)
+		harness.near(Inventory.weight(bag), 1 + Items.get("mag_ar556_30").weight + 2 * 0.012, 1e-9)
 	end,
 	["a damaged save is repaired and nothing is thrown away"] = function()
 		local stash = new("@stash")

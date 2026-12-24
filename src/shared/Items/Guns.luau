@@ -1,5 +1,6 @@
 --!strict
--- Guns, and the magazines and rounds they need.
+-- Guns without any parts on them, and their rounds. Parts and magazines are in
+-- GunParts.
 local Types = require("./Types")
 
 local list: { Types.Def } = {
@@ -8,22 +9,11 @@ local list: { Types.Def } = {
 		name = "Vostrel AR-556 Sentry",
 		short = "AR-556",
 		size = { w = 5, h = 2 },
-		weight = 2.9,
-		price = 42000,
+		weight = 1.82,
+		price = 24500,
 		stack = 1,
 		slots = { "primary", "secondary" },
 		gun = "ar556_sentry",
-	},
-	{
-		id = "mag_ar556_30",
-		name = "AR-556 30-round magazine",
-		short = "556 30rd",
-		size = { w = 1, h = 2 },
-		weight = 0.12,
-		price = 1800,
-		stack = 1,
-		slots = {},
-		magazine = { caliber = "556", size = 30, fits = { "ar556_sentry" } },
 	},
 	{
 		id = "ammo_556_fmj",
