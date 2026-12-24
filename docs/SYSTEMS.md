@@ -75,6 +75,8 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 
 An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. Listen with `GetAttributeChangedSignal("Voice")` and play the first word. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds) and `flee` (runs away). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
 
+Lobby pages draw `Menu/LobbyBar` on top; its tabs send the action `go`, which `client/LobbyScreen` handles for every page.
+
 ## Guns and rounds
 
 A gun's numbers aren't tuned. `Guns/Figures` has the real figures (weight, fire rate, bullet speed, accuracy, magazine), `Guns/Points` where its parts are, and `Guns/Make` turns them into recoil, handling, heat and reload with the same rules for every gun. To change how a gun plays, fix its figure or the rule. The item in `Items/Guns` comes from the same table, so a gun with figures, points and fitting data is in the game once `Guns/init` lists it. How it's held and reloaded is per kind (`View/Holds`, `View/Reloads`), never per gun.

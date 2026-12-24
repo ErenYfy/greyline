@@ -65,16 +65,11 @@ function Widgets.tabs(
 			action = tab.action,
 		})
 		if on then
-			-- The cut corner: a dark square on its tip.
-			local cut = px(16, s)
-			add(sheet, {
-				x = at - cut / 2,
-				y = y + h - cut / 2,
-				w = cut,
-				h = cut,
-				fill = Style.back,
-				turn = 45,
-			})
+			-- The cut corner, row by row, so nothing sticks out below the tab.
+			local cut = px(12, s)
+			for row = 1, cut do
+				add(sheet, { x = at, y = y + h - cut + row - 1, w = row, h = 1, fill = Style.back })
+			end
 		elseif tab.note then
 			Sheet.text(sheet, at, y + h - 21 * s, w, tab.note, {
 				size = 11 * s,
@@ -97,7 +92,6 @@ function Widgets.bar(
 	local h = px(Widgets.BAR, s)
 	add(sheet, { x = 0, y = 0, w = width, h = h, fill = Style.panel, low = Style.back, cover = true })
 	Widgets.tabs(sheet, px(250, s), 0, px(TAB, s), h, s, tabs, active)
-	-- The cut corner of a tab must not reach over the line.
 	add(sheet, { x = 0, y = h, w = width, h = 1, fill = Style.line })
 	add(sheet, {
 		x = px(40, s),
@@ -343,14 +337,31 @@ function Widgets.meter(
 	name: string,
 	value: string,
 	share: number,
-	colour: Style.Colour
+	colour: Style.Colour,
+	change: { share: number, colour: Style.Colour }? -- what it would become
 )
 	local thick = math.max(2, px(3, s))
 	add(sheet, { x = x, y = y, w = w, h = h, text = name, size = 11 * s, colour = Style.dim, spaced = true })
-	add(sheet, { x = x, y = y, w = w, h = h, text = value, size = 17 * s, bold = true, align = "right" })
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		text = value,
+		size = 17 * s,
+		bold = true,
+		align = "right",
+		colour = change and change.colour,
+	})
 	local at = y + h - px(12, s)
 	add(sheet, { x = x, y = at, w = w, h = thick, fill = Style.line, fade = 0.3 })
-	add(sheet, { x = x, y = at, w = w * math.clamp(share, 0, 1), h = thick, fill = colour })
+	local now = math.clamp(share, 0, 1)
+	local to = if change then math.clamp(change.share, 0, 1) else now
+	add(sheet, { x = x, y = at, w = w * math.min(now, to), h = thick, fill = colour })
+	if change then
+		local long = math.max(2, w * math.abs(to - now))
+		add(sheet, { x = x + w * math.min(now, to), y = at, w = long, h = thick, fill = change.colour })
+	end
 end
 
 export type Key = { key: string, text: string }
@@ -359,7 +370,7 @@ export type Key = { key: string, text: string }
 function Widgets.foot(sheet: Sheet.Sheet, width: number, height: number, s: number, keys: { Key }): number
 	local h = px(Widgets.BAR, s)
 	local y = height - h
-	add(sheet, { x = 0, y = y, w = width, h = h, fill = Style.panel, low = Style.back, fade = 0.04 })
+	add(sheet, { x = 0, y = y, w = width, h = h, fill = Style.panel, low = Style.back, cover = true })
 	add(sheet, { x = 0, y = y, w = width, h = 1, fill = Style.line })
 	local right = width - px(40, s)
 	for i = #keys, 1, -1 do
