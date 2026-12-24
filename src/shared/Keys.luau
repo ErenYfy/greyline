@@ -158,15 +158,17 @@ function Keys.clean(raw: unknown): Custom
 	return new
 end
 
--- Lines are written with the usual keys, "[F]  Open". This puts in the player's own.
-function Keys.show(custom: Custom, text: string): string
-	if next(custom) == nil or string.find(text, "[", 1, true) == nil then
+-- Lines are written with the usual keys, "[F]  Open". This puts in the player's own,
+-- or the button of a controller that the action is on.
+function Keys.show(custom: Custom, text: string, buttons: { [string]: string }?): string
+	if (next(custom) == nil and buttons == nil) or string.find(text, "[", 1, true) == nil then
 		return text
 	end
 	return (
 		string.gsub(text, "%[([^%]]+)%]", function(label: string): string
 			local id = byLabel[label]
-			return if id then `[{NAMES[Keys.of(custom, id)]}]` else `[{label}]`
+			local button = if id and buttons then buttons[id] else nil
+			return if button then `[{button}]` elseif id then `[{NAMES[Keys.of(custom, id)]}]` else `[{label}]`
 		end)
 	)
 end

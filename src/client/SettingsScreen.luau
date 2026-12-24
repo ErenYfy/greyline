@@ -11,10 +11,12 @@ local Keys = require(ReplicatedStorage.Shared.Keys)
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Pointer = require("./Pointer")
 local Settings = require("./Settings")
 local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 local SettingsScreen = {}
 
@@ -95,7 +97,11 @@ function SettingsScreen.start()
 	back.Size = UDim2.fromScale(1, 1)
 	back.ZIndex = 0
 	back.Parent = gui
-	local view = SheetView.new(gui)
+	local paper = Instance.new("Frame") -- bigger than the screen on a phone
+	paper.BackgroundTransparency = 1
+	paper.Parent = gui
+	local view = SheetView.new(paper)
+	local pan = Vector2.zero
 	local sheet: Sheet.Sheet = {}
 
 	local function show(open: boolean)
@@ -104,7 +110,7 @@ function SettingsScreen.start()
 		end
 		stopWaiting()
 		gui.Enabled = open
-		UserInputService.MouseIconEnabled = open
+		UserInputService.MouseIconEnabled = open and Pointer.kind() == "mouse"
 		Input.setMenu(open, "settings")
 	end
 	Input.onPressed("settings", function()
@@ -119,11 +125,19 @@ function SettingsScreen.start()
 			show(false)
 		end)
 	end
-	UserInputService.InputBegan:Connect(function(input)
-		if not gui.Enabled or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+	Pointer.onBack(function()
+		if waiting == nil then
+			show(false)
+		end
+	end)
+	Pointer.onMoved(function(by)
+		pan += by
+	end)
+	Pointer.onPressed(function(more, how)
+		if not gui.Enabled or more or how == "hold" then
 			return
 		end
-		local at = UserInputService:GetMouseLocation()
+		local at = Pointer.at() + pan
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
 			return
@@ -135,8 +149,16 @@ function SettingsScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function()
 		if gui.Enabled then
-			sheet = solve(gui.AbsoluteSize.X, gui.AbsoluteSize.Y, true)
-			local at = UserInputService:GetMouseLocation()
+			local whole = gui.AbsoluteSize
+			local width, height = Zoom.page(whole.X, whole.Y)
+			pan = Vector2.new(
+				math.floor(Zoom.keep(pan.X, width, whole.X)),
+				math.floor(Zoom.keep(pan.Y, height, whole.Y))
+			)
+			paper.Size = UDim2.fromOffset(width, height)
+			paper.Position = UDim2.fromOffset(-pan.X, -pan.Y)
+			sheet = solve(width, height, true)
+			local at = Pointer.at() + pan
 			local _, hover = Sheet.at(sheet, at.X, at.Y)
 			view:draw(sheet, hover)
 		end

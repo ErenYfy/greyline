@@ -701,7 +701,7 @@ function Shell.close(self: any)
 	self.s:box(
 		(o.floors and o.floors[1]) or o.floor or "concrete",
 		{ 190, 188, 182 },
-		{ o.x + 0.02, -0.6, o.z + 0.02 },
+		{ o.x + 0.02, math.min(-0.6, self.base - 1), o.z + 0.02 },
 		{ o.x + o.w - 0.02, self.base, o.z + o.d - 0.02 }
 	)
 	for storey = 2, #o.storeys + (if o.open then 0 else 1) do

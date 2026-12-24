@@ -17,6 +17,7 @@ local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
+local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -25,6 +26,7 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
 local UniformScreen = require("./UniformScreen")
+local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 local LobbyScreen = {}
 
@@ -41,6 +43,7 @@ type Page = {
 	open: (() -> string?)?, -- why it can't open now
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
+	turn: ((by: Vector2) -> ())?, -- a swipe; such a page always fits the screen
 }
 
 -- The actions "back" and "go" (to another page) are taken care of here.
@@ -57,6 +60,8 @@ local PAGES: { [string]: Page } = {
 	uniform = UniformScreen,
 } :: any
 local page: string? = nil
+local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
+local fresh = true -- another page was opened
 
 local function questsReady(): number
 	local progress, ready = ProgressClient.get(), 0
@@ -79,7 +84,7 @@ end
 
 local function leave()
 	local close = if page then PAGES[page].close else nil
-	page = nil
+	page, fresh = nil, true
 	if close then
 		close()
 	end
@@ -97,7 +102,7 @@ local function go(to: string)
 		return
 	end
 	if next then
-		page = to
+		page, fresh = to, true
 	elseif to == "stash" then
 		InventoryScreen.open()
 	end
@@ -107,8 +112,12 @@ function LobbyScreen.start()
 	InventoryScreen.pages(go)
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
-	local screen = SheetView.new(gui)
+	local paper = Instance.new("Frame")
+	paper.BackgroundTransparency = 1
+	paper.Parent = gui
+	local screen = SheetView.new(paper)
 	local sheet: Sheet.Sheet = {}
+	Pointer.stay()
 
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
 		view = new
@@ -116,17 +125,31 @@ function LobbyScreen.start()
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
 		notice, noticeUntil = why, os.clock() + NOTICE
 	end)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		local press = input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		if not press or processed or Input.inMenu() then
+	Pointer.onMoved(function(by)
+		if Input.inMenu() then
 			return
 		end
-		local at = UserInputService:GetMouseLocation()
+		local turn = if page then PAGES[page].turn else nil
+		if turn then
+			turn(by)
+		else
+			pan += by
+		end
+	end)
+	Pointer.onBack(function()
+		if not Input.inMenu() then
+			leave()
+		end
+	end)
+	Pointer.onPressed(function(more, how, used)
+		if more or used or how == "hold" or Input.inMenu() then
+			return
+		end
+		local at = Pointer.onPage()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
 			local grab = if page then PAGES[page].grab else nil
-			if grab then
+			if grab and how ~= "tap" then
 				grab()
 			end
 			return
@@ -146,8 +169,10 @@ function LobbyScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function()
 		-- The gear screen hides the mouse for the raid; here it always stays.
-		UserInputService.MouseIconEnabled = true
-		local size = gui.AbsoluteSize
+		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
+		local fits = page ~= nil and PAGES[page].turn ~= nil
+		local whole = gui.AbsoluteSize
+		local size = if fits then whole else Vector2.new(Zoom.page(whole.X, whole.Y))
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
@@ -175,7 +200,19 @@ function LobbyScreen.start()
 				notes = notes(),
 				late = late,
 			})
-		local at = UserInputService:GetMouseLocation()
+		if fresh then
+			-- The lobby itself opens at its start button, the others at their top.
+			pan = if page then Vector2.zero else Vector2.new((size.X - whole.X) / 2, size.Y - whole.Y)
+			fresh = false
+		end
+		pan = Vector2.new(
+			math.floor(Zoom.keep(pan.X, size.X, whole.X)),
+			math.floor(Zoom.keep(pan.Y, size.Y, whole.Y))
+		)
+		paper.Size = UDim2.fromOffset(size.X, size.Y)
+		paper.Position = UDim2.fromOffset(-pan.X, -pan.Y)
+		Pointer.setPan(pan)
+		local at = Pointer.onPage()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		screen:draw(sheet, if Input.inMenu() then nil else hover)
 	end)

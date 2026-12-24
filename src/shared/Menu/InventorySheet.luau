@@ -20,13 +20,29 @@ export type Look = {
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
+	device: ("mouse" | "touch" | "pad")?, -- whose keys stand along the bottom
 }
 
 export type Sheets = { fixed: Sheet.Sheet, columns: { [Column]: Sheet.Sheet } }
 
 local InventorySheet = {}
 
-local KEYS: { Widgets.Key } = {
+local KEYS: { [string]: { Widgets.Key } } = {
+	touch = {
+		{ key = "HOLD", text = "Move it" },
+		{ key = "2ND FINGER", text = "Turn" },
+		{ key = "TAP", text = "More" },
+		{ key = "SWIPE", text = "Look around" },
+	},
+	pad = {
+		{ key = "A", text = "Move it" },
+		{ key = "Y", text = "Turn, quick move" },
+		{ key = "LB", text = "Take half" },
+		{ key = "X", text = "More" },
+		{ key = "B", text = "Close" },
+	},
+}
+KEYS.mouse = {
 	{ key = "R", text = "Turn" },
 	{ key = "CTRL", text = "Quick move" },
 	{ key = "SHIFT", text = "Take half" },
@@ -129,7 +145,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		end
 	end
 	local h = math.floor(Widgets.BAR * s)
-	local y = Widgets.foot(sheet, look.width, look.height, s, KEYS)
+	local y = Widgets.foot(sheet, look.width, look.height, s, KEYS[look.device or "mouse"])
 	for i, meter in look.meters do
 		local x = layout.soldier.x + (i - 1) * 190 * s
 		Widgets.meter(sheet, x, y, 170 * s, h, s, meter.name, meter.value, meter.share, meter.colour)

@@ -9,6 +9,7 @@ local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
 local Ground = harness.shared("Map/Ground")
+local Lamps = harness.shared("Map/Lamps")
 local Map = harness.shared("Map")
 local Props = harness.shared("Map/Props")
 local Scatter = harness.shared("Map/Scatter")
@@ -22,6 +23,20 @@ local ROUND = 260 -- studs of the rest of the map drawn round an area
 
 local all = table.clone(Map.areas)
 table.move(Map.planned, 1, #Map.planned, #all + 1, all)
+-- FIELD=x0,z0,x1,z1 with the zone "Field" writes a piece of the open land.
+if process.env.FIELD then
+	local n = string.split(process.env.FIELD, ",")
+	local x0, z0, x1, z1 =
+		tonumber(n[1]) :: number, tonumber(n[2]) :: number, tonumber(n[3]) :: number, tonumber(n[4]) :: number
+	table.insert(all, {
+		zone = "Field",
+		bounds = { x0 = x0, z0 = z0, x1 = x1, z1 = z1 },
+		middle = { (x0 + x1) / 2, (z0 + z1) / 2 },
+		build = function()
+			return Sketch.new(0, 0, 0)
+		end,
+	})
+end
 local nature: { any } = {}
 for _, area in Map.between do
 	table.move(area.build().pieces, 1, 100000, #nature + 1, nature)
@@ -107,6 +122,7 @@ for _, area in all do
 			origin = sketch.origin,
 			marks = sketch.marks,
 			lights = sketch.lights,
+			lamps = Lamps.of(sketch),
 			ground = ground,
 			grass = grass,
 			middle = area.middle,

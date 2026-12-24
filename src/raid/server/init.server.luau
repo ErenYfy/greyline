@@ -36,6 +36,7 @@ local RaidProgress = require(Common.RaidProgress)
 local Saves = require(Common.Saves)
 local Wear = require(Common.Wear)
 local Weather = require(Common.Weather)
+local FirstLook = require("@self/FirstLook")
 local Range = require("@self/Range")
 
 -- Brass and other loose bits touch the ground but never a player.
@@ -53,6 +54,8 @@ Weather.start()
 -- Set the attribute TestRange on Workspace to get the shooting range instead.
 if workspace:GetAttribute("TestRange") then
 	Range.build()
+elseif workspace:GetAttribute("FirstLook") then
+	FirstLook.build()
 else
 	Map.start()
 	Border.start()
@@ -92,3 +95,6 @@ Characters.start()
 RaidFlow.start()
 Calls.start()
 Guard.start()
+if workspace:GetAttribute("FirstLook") then
+	FirstLook.people()
+end
