@@ -6,9 +6,12 @@ local Extracts = harness.shared("Raid/Extracts")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Levels = harness.shared("Progress/Levels")
+local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
+local Record = harness.shared("Progress/Record")
+local Skills = harness.shared("Progress/Skills")
 local Spots = harness.shared("Progress/Spots")
 local Zones = harness.shared("Progress/Zones")
 
@@ -372,6 +375,55 @@ return {
 		finished(progress, "qm_first")
 		Quests.tidy(progress, NOW)
 		assert(progress.quests.qm_first and next(progress.quests, "qm_first") == nil)
+	end,
+	["the record remembers the best raids and the last few"] = function()
+		local record = Record.new()
+		Record.kill(record, "drifter", true, 357)
+		Record.kill(record, "player", false)
+		for i = 1, Record.LAST + 2 do
+			local out = i ~= 5
+			Record.raid(record, {
+				outcome = if out then "extracted" else "died",
+				exit = if out then "Rail Tunnel" else nil,
+				time = 600,
+				kills = i,
+				found = if out then 1000 * i else 99999,
+			})
+		end
+		local enemies, players = Record.killed(record)
+		assert(enemies == 1 and players == 1 and record.heads == 1 and record.farthest == 100)
+		assert(record.raids == Record.LAST + 2 and record.outs == record.raids - 1)
+		assert(record.bestStreak == 7 and record.streak == 7 and record.bestFound == 12000)
+		assert(#record.last == Record.LAST and record.last[1].kills == record.raids)
+	end,
+	["the player page fits on every window, new and well used"] = function()
+		local old = at(Levels.MAX)
+		for _, quest in Quests.list do
+			finished(old, quest.id)
+		end
+		for _, def in Skills.list do
+			old.skills[def.id] = { points = Skills.start(Skills.MAX), day = 0 }
+		end
+		for _, who in { "player", "drifter", "nils", "undertaker" } do
+			old.record.kills[who] = 12345
+		end
+		old.record.seconds = 4e6
+		for _ = 1, Record.LAST do
+			local raid: any = { outcome = "extracted", exit = "South Checkpoint", time = 2100, kills = 30 }
+			raid.found = 1234567
+			Record.raid(old.record, raid)
+		end
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
+			for _, progress in { Quests.new(), old } do
+				local view: any =
+					{ width = size[1], height = size[2], name = "Longest_Name_Of_All", marks = 5 }
+				view.progress = progress
+				for _, e in PlayerLayout.solve(view) do
+					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1, e.text)
+					assert(e.y + e.h <= size[2] + 1, `{e.text} at {size[1]}`)
+				end
+			end
+		end
 	end,
 	["the quest screen fits on every window and its buttons work"] = function()
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
