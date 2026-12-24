@@ -73,6 +73,14 @@ return {
 			assert(Fragile.crossing(pane, line[1], line[2]) == nil)
 		end
 	end,
+	["a sheet of glass is a pane whichever way it stands"] = function()
+		local along = Fragile.sheet(Vector3.new(5, 6, 0.1), CFrame.new(0, 5, 0))
+		local across = Fragile.sheet(Vector3.new(0.1, 6, 5), CFrame.new(0, 5, 0))
+		assert(Fragile.crossing(along, Vector3.new(1, 3, 4), Vector3.new(1, 3, -4)))
+		assert(along.wide == 5 and along.high == 6 and across.wide == 5)
+		assert(Fragile.crossing(across, Vector3.new(4, 7, 2), Vector3.new(-4, 7, 2)))
+		assert(Fragile.crossing(along, Vector3.new(1, 1.5, 4), Vector3.new(1, 1.5, -4)) == nil, "below it")
+	end,
 	["every window has a broken twin of the same size"] = function()
 		local count = 0
 		for id, prop in Props do

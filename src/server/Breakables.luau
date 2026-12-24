@@ -15,7 +15,7 @@ local GunServer = require("./GunServer")
 local Map = require("./Map")
 local Melee = require("./Melee")
 
-type Window = { model: Model, pane: Fragile.Pane, middle: Vector3 }
+type Window = { model: Instance, pane: Fragile.Pane, middle: Vector3 }
 type Lamp = { part: BasePart, model: Model }
 
 local Breakables = {}
@@ -57,8 +57,10 @@ end
 local function smash(window: Window, blow: Vector3)
 	local model, pane = window.model, window.pane
 	windows:remove(window)
-	local twin = Map.model(Fragile.broken(model.Name), pane.at, 1)
-	if twin then
+	local twin = if model:IsA("Model") then Map.model(Fragile.broken(model.Name), pane.at, 1) else nil
+	if model:IsA("BasePart") then
+		model:Destroy() -- a sheet without a model leaves a hole
+	elseif twin then
 		twin.Parent = model.Parent
 		model:Destroy()
 	else
@@ -146,7 +148,7 @@ local function blast(kind: string, position: Vector3)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { folder, workspace.Terrain }
-	local function open(to: Vector3, model: Model): boolean
+	local function open(to: Vector3, model: Instance): boolean
 		local hit = workspace:Raycast(from, to - from, params)
 		return hit == nil or hit.Instance:IsDescendantOf(model)
 	end
@@ -170,14 +172,10 @@ end
 function Breakables.start()
 	folder = workspace:FindFirstChild("Map") or workspace
 	for _, model in CollectionService:GetTagged("Window") do
-		local wide, high = Fragile.window(model.Name)
-		if model:IsA("Model") and wide and high then
-			local at = model:GetPivot()
-			local middle = at * Vector3.new(0, high / 2, 0)
-			windows:put(
-				{ model = model, pane = { at = at, wide = wide, high = high }, middle = middle },
-				middle
-			)
+		local pane = Fragile.pane(model)
+		if pane then
+			local middle = pane.at * Vector3.new(0, pane.high / 2, 0)
+			windows:put({ model = model, pane = pane, middle = middle }, middle)
 		end
 	end
 	local models = Cells.new(CELL)

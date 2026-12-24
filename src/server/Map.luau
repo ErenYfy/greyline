@@ -72,6 +72,10 @@ local function box(piece: Sketch.Piece): Instance
 	part.CanCollide = piece.solid
 	part.CanQuery = piece.solid and piece.clear < 1 -- sight and shots pass what can't be seen
 	part.CastShadow = piece.clear < 0.2 and shades(part.Size)
+	if piece.id == "glass" and piece.solid then
+		part.CanQuery = false -- like the panes of window models
+		part:AddTag("Window")
+	end
 	return part
 end
 

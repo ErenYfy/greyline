@@ -18,7 +18,7 @@ local RUN = 1.1 -- studs a second that drops run down in heavy rain
 local DRY = 25 -- seconds until the drops are gone after the rain
 local THIN = 0.03
 
-type Pane = { part: Part, drops: { Texture }, runs: { Texture }, on: Model? }
+type Pane = { part: Part, drops: { Texture }, runs: { Texture }, on: Instance? }
 local panes: { Pane } = {}
 
 local function sheet(part: Part, name: string, face: Enum.NormalId): Texture
@@ -47,48 +47,47 @@ local function new(folder: Instance): Pane
 	return pane
 end
 
-local function lay(pane: Pane, model: Model?)
-	if pane.on == model then
+local function lay(pane: Pane, window: Instance?)
+	if pane.on == window then
 		return
 	end
-	pane.on = model
-	local wide, high = nil :: number?, nil :: number?
-	if model then
-		wide, high = Fragile.window(model.Name)
-	end
-	if model and wide and high then
-		pane.part.Size = Vector3.new(wide, high, THIN)
-		pane.part.CFrame = model:GetPivot() * CFrame.new(0, high / 2, 0.06)
+	pane.on = window
+	local glass = if window then Fragile.pane(window) else nil
+	if glass then
+		pane.part.Size = Vector3.new(glass.wide, glass.high, THIN)
+		pane.part.CFrame = glass.at * CFrame.new(0, glass.high / 2, 0.06)
 	else
 		pane.part.CFrame = CFrame.new(0, -4000, 0)
 	end
 end
 
-local function nearest(eye: Vector3, most: number): { Model }
-	local near: { { model: Model, away: number } } = {}
-	for _, model in CollectionService:GetTagged("Window") do
-		if model:IsA("Model") then
-			local away = (model:GetPivot().Position - eye).Magnitude
+type Near = { window: PVInstance, away: number }
+
+local function nearest(eye: Vector3, most: number): { PVInstance }
+	local near: { Near } = {}
+	for _, window in CollectionService:GetTagged("Window") do
+		if window:IsA("PVInstance") then
+			local away = (window:GetPivot().Position - eye).Magnitude
 			if away < FAR then
-				table.insert(near, { model = model, away = away })
+				table.insert(near, { window = window, away = away })
 			end
 		end
 	end
-	table.sort(near, function(a: { model: Model, away: number }, b: { model: Model, away: number })
+	table.sort(near, function(a: Near, b: Near)
 		return a.away < b.away
 	end)
 	local list = {}
 	for i = 1, math.min(most, #near) do
-		list[i] = near[i].model
+		list[i] = near[i].window
 	end
 	return list
 end
 
 -- Windows that stay among the nearest keep the pane they have.
-local function spread(models: { Model })
-	local wanted: { [Model]: boolean } = {}
-	for _, model in models do
-		wanted[model] = true
+local function spread(windows: { PVInstance })
+	local wanted: { [Instance]: boolean } = {}
+	for _, window in windows do
+		wanted[window] = true
 	end
 	local free = {}
 	for _, pane in panes do
@@ -99,11 +98,11 @@ local function spread(models: { Model })
 		end
 	end
 	for _, pane in free do
-		local model = next(wanted)
-		if model then
-			wanted[model] = nil
+		local window = next(wanted)
+		if window then
+			wanted[window] = nil
 		end
-		lay(pane, model)
+		lay(pane, window)
 	end
 end
 

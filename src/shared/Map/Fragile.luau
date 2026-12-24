@@ -31,6 +31,26 @@ function Fragile.window(id: string): (number?, number?)
 	return tonumber(wide), tonumber(high)
 end
 
+-- The pane of a sheet of glass that is a plain box, thin along X or Z.
+function Fragile.sheet(size: Vector3, at: CFrame): Pane
+	local lower = at * CFrame.new(0, -size.Y / 2, 0)
+	if size.X < size.Z then
+		return { at = lower * CFrame.Angles(0, math.pi / 2, 0), wide = size.Z, high = size.Y }
+	end
+	return { at = lower, wide = size.X, high = size.Y }
+end
+
+-- The pane of anything on the map that is tagged "Window".
+function Fragile.pane(thing: Instance): Pane?
+	if thing:IsA("BasePart") then
+		return Fragile.sheet(thing.Size, thing.CFrame)
+	elseif thing:IsA("Model") then
+		local wide, high = Fragile.window(thing.Name)
+		return if wide and high then { at = thing:GetPivot(), wide = wide, high = high } else nil
+	end
+	return nil
+end
+
 function Fragile.broken(id: string): string
 	return `{id}_broken`
 end
