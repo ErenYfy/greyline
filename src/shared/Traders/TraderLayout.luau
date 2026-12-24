@@ -74,7 +74,7 @@ local MONEY = { marks = "Marks", crowns = "Crowns" }
 
 local WHY: { [string]: string } = {
 	level = "They don't know you well enough",
-	quest = "Finish their quest first",
+	quest = "A quest has to be finished first",
 	stock = "Sold out until the next delivery",
 	money = "You can't afford this",
 	things = "You don't have what they want",

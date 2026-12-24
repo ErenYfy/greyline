@@ -160,7 +160,7 @@ return {
 			local mine = account({}, Traders.LEVELS[4])
 			for item, id in quests do
 				local quest = assert(Quests.get(id), id)
-				assert(quest.trader == trader and table.find(Quests.offered(trader), quest), id)
+				assert(table.find(Quests.offered(quest.trader), quest), id)
 				local found = 0
 				for _, offer in Traders.offers(trader) do
 					if offer.item == item then
