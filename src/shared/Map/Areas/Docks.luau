@@ -6,6 +6,7 @@ local Dice = require("../Dice")
 local Hall = require("../Hall")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
+local Stories = require("../Stories")
 
 local ZONE = "Docks"
 local door, gate, windows, holes = Shell.door, Shell.gate, Shell.windows, Shell.holes
@@ -518,6 +519,7 @@ function Docks.build(): Sketch.Sketch
 	quay(s)
 	gates(s)
 	wear(s)
+	Stories.hang(s, ZONE)
 	return s
 end
 

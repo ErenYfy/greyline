@@ -56,6 +56,38 @@ Plan.pads = {
 	{ x0 = 812, z0 = 778, x1 = 940, z1 = 896, surface = "gravel" }, -- south checkpoint
 } :: { Pad }
 
+-- Small places in between, by their middle, with a level pad under each. `y` is
+-- how high it lies, so it sits in the hills round it. Built in Areas/Places.luau.
+Plan.places = {
+	wreck = { x = -690, z = -655, w = 48, d = 40, surface = "soil" },
+	stand = { x = -820, z = -470, w = 36, d = 36, surface = "soil", y = 5 },
+	hunters = { x = -540, z = -850, w = 52, d = 44, surface = "soil", y = -3 },
+	barn = { x = -470, z = -190, w = 64, d = 52, surface = "soil", y = 4 },
+	halt = { x = -40, z = -270, w = 68, d = 34, surface = "gravel" },
+	camp = { x = 720, z = -800, w = 48, d = 44, surface = "soil" },
+	drums = { x = 600, z = -680, w = 48, d = 44, surface = "soil", y = -1 },
+	farm = { x = 690, z = 330, w = 76, d = 60, surface = "soil", y = 3 },
+	queue = { x = 590, z = 532, w = 60, d = 34, surface = "gravel" },
+	graves = { x = -790, z = 300, w = 76, d = 64, surface = "turf", y = 2 },
+	fishers = { x = -735, z = 628, w = 52, d = 40, surface = "soil", y = 6 },
+	reception = { x = -440, z = 900, w = 84, d = 60, surface = "soil", y = 3 },
+	cache = { x = 220, z = 890, w = 44, d = 40, surface = "soil", y = -3 },
+	line = { x = 620, z = 890, w = 72, d = 48, surface = "soil", y = -2 },
+	siren = { x = -245, z = 108, w = 36, d = 28, surface = "turf" },
+	gardens = { x = 900, z = 410, w = 68, d = 52, surface = "turf", y = 5 },
+} :: { [string]: { x: number, z: number, w: number, d: number, surface: string, y: number? } }
+
+for _, p in Plan.places do
+	table.insert(Plan.pads, {
+		x0 = p.x - p.w / 2,
+		z0 = p.z - p.d / 2,
+		x1 = p.x + p.w / 2,
+		z1 = p.z + p.d / 2,
+		surface = p.surface,
+		y = p.y,
+	})
+end
+
 -- Hills that belong to the layout. Roads, rails and yards stay level in them.
 Plan.mounds = {
 	{ x = -831, z = 0, reach = 230, high = 34 }, -- radio hill

@@ -4,6 +4,7 @@
 local Dress = require("../Dress")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
+local Stories = require("../Stories")
 
 local ZONE = "Town centre"
 local door, gate, window, windows, holes = Shell.door, Shell.gate, Shell.window, Shell.windows, Shell.holes
@@ -1001,6 +1002,7 @@ function Town.build(): Sketch.Sketch
 	police(new)
 	bar(new)
 	streets(s)
+	Stories.hang(s, ZONE)
 	return s
 end
 

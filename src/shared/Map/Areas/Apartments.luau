@@ -5,6 +5,7 @@
 local Dress = require("../Dress")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
+local Stories = require("../Stories")
 
 local ZONE = "Apartment blocks"
 local door, windows, holes = Shell.door, Shell.windows, Shell.holes
@@ -451,6 +452,7 @@ function Apartments.build(): Sketch.Sketch
 	middle:enemy(4, 13, 47, 0.6)
 	middle:enemy(1, 13, 47, 0.4)
 	courtyards(s)
+	Stories.hang(s, ZONE)
 	return s
 end
 

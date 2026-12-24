@@ -9,6 +9,7 @@ local Factory = require("@self/Areas/Factory")
 local GasStation = require("@self/Areas/GasStation")
 local Ground = require("@self/Ground")
 local Plan = require("@self/Plan")
+local Places = require("@self/Areas/Places")
 local RadioHill = require("@self/Areas/RadioHill")
 local RailYard = require("@self/Areas/RailYard")
 local Roads = require("@self/Areas/Roads")
@@ -28,6 +29,8 @@ local Map = {}
 
 Map.areas =
 	{ GasStation, Town, Apartments, RailYard, Docks, Canal, Sawmill, RadioHill, Checkpoint } :: { Area }
+
+table.move(Places, 1, #Places, #Map.areas + 1, Map.areas) -- the small ones in between
 
 -- Laid out but not dressed: walls, rooms, cover and marks are final, models are
 -- still missing (Wanted.luau). The server doesn't build these. When an area is

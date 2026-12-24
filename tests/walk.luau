@@ -27,6 +27,8 @@ local OPEN = {
 	army_tent = true,
 	barrier_arm = true,
 	motor_barge = true,
+	hunting_stand = true,
+	tarp_shelter = true,
 	monument = false,
 }
 

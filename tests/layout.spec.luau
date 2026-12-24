@@ -12,6 +12,7 @@ local LootRoll = harness.shared("Inventory/LootRoll")
 local Map = harness.shared("Map")
 local Plan = harness.shared("Map/Plan")
 local Props = harness.shared("Map/Props")
+local Stories = harness.shared("Map/Stories")
 local Surfaces = harness.shared("Map/Surfaces")
 local Wanted = harness.shared("Map/Wanted")
 
@@ -366,6 +367,70 @@ return {
 				end
 			end
 		end)
+	end,
+
+	["posters, notes and painted words hang on a wall, and not over a window or a lamp"] = function()
+		local problems: { [string]: boolean } = {}
+		for _, area in Map.areas do
+			if Stories.list[area.zone] == nil then
+				continue
+			end
+			local pieces = known(area).sketch.pieces
+			for _, p in Stories.list[area.zone] do
+				local prop, a = Props[p[1]], math.rad(p[5])
+				-- Whether something is there, so far along the wall and so far out from it.
+				local function at(u: number, y: number, out: number, kind: string): boolean
+					local x = p[2] + math.cos(a) * u + math.sin(a) * out
+					local z = p[4] - math.sin(a) * u + math.cos(a) * out
+					for _, piece in pieces do
+						if piece.kind ~= kind or piece.id == p[1] or math.abs(piece.at[1] - x) > 200 then
+							continue
+						end
+						local low, high
+						if kind == "prop" then
+							if Props[piece.id] == nil then
+								continue
+							end
+							low, high = Props[piece.id].low, Props[piece.id].high
+						else
+							low = { -piece.size[1] / 2, -piece.size[2] / 2, -piece.size[3] / 2 }
+							high = { piece.size[1] / 2, piece.size[2] / 2, piece.size[3] / 2 }
+						end
+						local b = math.rad(piece.turn[2])
+						local dx, dz = x - piece.at[1], z - piece.at[3]
+						local v, w, h =
+							dx * math.cos(b) - dz * math.sin(b),
+							dx * math.sin(b) + dz * math.cos(b),
+							y - piece.at[2]
+						if
+							v > low[1]
+							and v < high[1]
+							and w > low[3] - 0.1
+							and w < high[3] + 0.1
+							and h > low[2]
+							and h < high[2]
+						then
+							return true
+						end
+					end
+					return false
+				end
+				for i = 0, 4 do
+					for k = 0, 2 do
+						local u = prop.low[1] + (prop.high[1] - prop.low[1]) * i / 4
+						local y = p[3] + prop.low[2] + (prop.high[2] - prop.low[2]) * k / 2
+						if not at(u, y, -0.12, "box") or at(u, y, 0.3, "box") or at(u, y, 0.3, "prop") then
+							problems[`{area.zone}: {p[1]} at {p[2]}, {p[4]}`] = true
+						end
+					end
+				end
+			end
+		end
+		local names = {}
+		for problem in problems do
+			table.insert(names, problem)
+		end
+		assert(#names == 0, table.concat(names, "\n      "))
 	end,
 
 	["quest spots, keys and ways out are all there"] = function()

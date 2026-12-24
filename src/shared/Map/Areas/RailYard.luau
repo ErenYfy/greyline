@@ -5,6 +5,7 @@ local Dice = require("../Dice")
 local Hall = require("../Hall")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
+local Stories = require("../Stories")
 
 local ZONE = "Rail yard"
 local door, gate, windows, holes = Shell.door, Shell.gate, Shell.windows, Shell.holes
@@ -770,6 +771,7 @@ function RailYard.build(): Sketch.Sketch
 	walls(s)
 	wear(s)
 	clutter(s, yard)
+	Stories.hang(s, ZONE)
 	return s
 end
 
