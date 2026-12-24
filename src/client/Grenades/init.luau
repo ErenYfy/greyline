@@ -41,7 +41,7 @@ type Flying = {
 
 local hand: Hand? = nil
 local flying: { [number]: Flying } = {}
-local label: TextLabel
+local label = ""
 local labelUntil = 0
 
 local function cast(from: Vector3, move: Vector3): RaycastResult?
@@ -106,8 +106,13 @@ end
 
 local function showLabel(id: string?, count: number)
 	local kind = id and Kinds.get(id)
-	label.Text = if kind then `{kind.name}  ·  {count}` else "No grenades"
+	label = if kind then `{kind.name}, {count}` else "No grenades"
 	labelUntil = os.clock() + LABEL_TIME
+end
+
+-- What was just picked, for a moment; fade is 0 to 1.
+function Grenades.label(): { text: string, fade: number }
+	return { text = label, fade = math.clamp((os.clock() - labelUntil) / 0.4 + 1, 0, 1) }
 end
 
 function Grenades.start()
@@ -118,18 +123,6 @@ function Grenades.start()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = -1
 	gui.Parent = player:WaitForChild("PlayerGui")
-	label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(1, 1)
-	label.Position = UDim2.new(1, -28, 1, -78)
-	label.Size = UDim2.fromOffset(260, 20)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 14
-	label.TextColor3 = Color3.fromRGB(235, 235, 230)
-	label.TextStrokeTransparency = 0.8
-	label.TextXAlignment = Enum.TextXAlignment.Right
-	label.Text = ""
-	label.Parent = gui
 	Ears.start()
 	Bangs.start(gui)
 
@@ -212,7 +205,6 @@ function Grenades.start()
 		for _, f in flying do
 			stepFlying(f, dt)
 		end
-		label.TextTransparency = math.clamp((now - labelUntil) / 0.4 + 1, 0, 1)
 	end)
 end
 

@@ -1,12 +1,16 @@
 --!strict
--- Shows the raid's clock, ways out and result, and names above squad mates.
--- Raid/HudLayout decides what it looks like.
+-- Shows everything there is to read during a raid, and names above squad mates.
+-- Raid/HudLayout decides what it looks like. The other systems only say what
+-- there is: Hud the gun, Health the body, Interact what the key does here.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Grenades = require("./Grenades")
+local Health = require("./Health")
+local Hud = require("./Hud")
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
 local Input = require("./Input")
 local Interact = require("./Interact")
@@ -19,11 +23,15 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local SheetView = require("./SheetView")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
+local StatusLayout = require(ReplicatedStorage.Shared.Raid.StatusLayout)
+local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local RaidHud = {}
 
 local SHOW = 8 -- seconds the clock stays up
 local START_SHOW = 15 -- longer when the raid begins
+local HURT_SHOW = 5 -- the body stays this long after the last trouble is over
+local DYING = 1.2 -- seconds until the end is all there
 
 type State = {
 	phase: "waiting" | "running" | "over",
@@ -38,6 +46,8 @@ local player = Players.LocalPlayer
 local state: State = { phase = "waiting", here = 0, expected = 1, endsAt = nil, exits = {}, squad = {} }
 local exit: any = nil
 local result: any = nil
+local resultAt = 0
+local hurtAt = -math.huge
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
 local hidingTakes = Spots.TIME
@@ -112,9 +122,9 @@ local function tag(mate: Player, head: BasePart): BillboardGui
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 13
-	label.TextColor3 = Color3.fromRGB(134, 178, 128)
+	label.FontFace = Font.new(Style.font, Enum.FontWeight.Bold)
+	label.TextSize = 16
+	label.TextColor3 = Color3.fromRGB(Style.good[1], Style.good[2], Style.good[3])
 	label.TextStrokeTransparency = 0.6
 	label.Text = mate.DisplayName
 	label.Parent = gui
@@ -154,6 +164,36 @@ local function showFor(seconds: number)
 	showUntil = math.max(showUntil, os.clock() + seconds)
 end
 
+local function status(): StatusLayout.Status
+	-- An open inventory shows the body itself, and this would lie over it.
+	if Input.inMenu() then
+		return { bodyFade = 1, stance = "stand", legs = 100, arms = 100 }
+	end
+	local body = Health.body()
+	if body and not body.dead and StatusLayout.hurt(body) then
+		hurtAt = os.clock()
+	end
+	local breath = Mover.stamina()
+	return {
+		body = body,
+		bodyFade = math.clamp((os.clock() - hurtAt - HURT_SHOW) / 0.8, 0, 1),
+		stance = Mover.stance(),
+		legs = breath.legs,
+		arms = breath.arms,
+		gun = Hud.gun(),
+		grenade = Grenades.label(),
+		prompt = Interact.text(),
+		using = Health.using(),
+	}
+end
+
+local function death(): { reason: string, shown: number }?
+	local how = Health.death()
+	local at = if how then how.at elseif result and result.outcome == "died" then resultAt else nil
+	return at
+		and { reason = if how then how.reason else "", shown = math.clamp((os.clock() - at) / DYING, 0, 1) }
+end
+
 function RaidHud.start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Raid"
@@ -179,7 +219,7 @@ function RaidHud.start()
 		hidingTill, hidingTakes = till, takes or Spots.TIME
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
-		exit, result = nil, new
+		exit, result, resultAt = nil, new, os.clock()
 		InventoryScreen.close()
 	end)
 
@@ -227,7 +267,7 @@ function RaidHud.start()
 			expected = state.expected,
 			endsAt = state.endsAt,
 			exits = state.exits,
-			showing = os.clock() < showUntil,
+			showing = os.clock() < showUntil and not Input.inMenu(),
 			me = root and root.Position,
 			exit = exit,
 			has = exit ~= nil and carries(),
@@ -236,9 +276,9 @@ function RaidHud.start()
 			news = ProgressClient.news(),
 			spot = if Input.inMenu() then nil else questSpot(),
 			gained = ProgressClient.gained(),
-			legs = Mover.stamina().legs,
-			arms = Mover.stamina().arms,
-			level = if progress then Quests.level(progress) else 1,
+			xp = if progress then progress.xp else 0,
+			death = death(),
+			status = status(),
 		}))
 		waited += dt
 		if waited >= 0.5 then
