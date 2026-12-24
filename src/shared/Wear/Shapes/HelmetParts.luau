@@ -295,7 +295,7 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 		face = true,
-		lens = { name = "Head_Lens", alpha = 0.2 },
+		lens = { name = "Head_Lens", alpha = 0.22 },
 		hinge = {
 			pivot = Vector3.new(0, 0.111, -0.171),
 			up = 47,
@@ -672,7 +672,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 		face = true,
 		clashes = { "hp_strake_g24" },
-		lens = { name = "Head_Lens", alpha = 0.2 },
+		lens = { name = "Head_Lens", alpha = 0.1 },
 		hinge = { pivot = Vector3.new(0, 0.262, -0.1), up = 86, moving = { "Head_Frame", "Head_Lens" } },
 		fits = {
 			helmet_bump_tn = { move = Vector3.new(0, -0.002, 0), scale = Vector3.new(1.015, 1, 1) },

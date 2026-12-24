@@ -14,6 +14,7 @@ local Hands = require(Common.Hands)
 local Health = require(Common.Health)
 local InventoryServer = require(Common.InventoryServer)
 local Loot = require(Common.Loot)
+local Map = require(Common.Map)
 local Melee = require(Common.Melee)
 local RaidFlow = require(Common.RaidFlow)
 local Saves = require(Common.Saves)
@@ -26,7 +27,13 @@ PhysicsService:RegisterCollisionGroup("Players")
 PhysicsService:CollisionGroupSetCollidable("Debris", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
 
-Range.build()
+-- The map comes first: other systems read its tagged parts when they start.
+-- Set the attribute TestRange on Workspace to get the shooting range instead.
+if workspace:GetAttribute("TestRange") then
+	Range.build()
+else
+	Map.start()
+end
 GunServer.onHit(function(hit)
 	Range.hit(hit.result)
 end)

@@ -172,6 +172,8 @@ function Server.new(together: Shared?): any
 	end
 	world.profileStore = profileStore
 
+	local lighting = instances.new("Lighting")
+	lighting.ClockTime = 12
 	local uids = 0
 	local services: { [string]: any } = {
 		Players = playersService,
@@ -196,7 +198,10 @@ function Server.new(together: Shared?): any
 				thing:Destroy()
 			end,
 		},
-		Lighting = { ClockTime = 12 },
+		Lighting = lighting,
+		MaterialService = {
+			FindFirstChild = function() end, -- no surface pictures here
+		},
 		-- Straight there, unless the spec knows the way.
 		PathfindingService = {
 			CreatePath = function()
@@ -265,6 +270,8 @@ function Server.new(together: Shared?): any
 	space.GetServerTimeNow = function()
 		return EPOCH + world.now
 	end
+	-- Specs play on the flat test range, not on the map.
+	space:SetAttribute("TestRange", true)
 	world.workspace = space
 	services.CollectionService = {
 		GetTagged = function(_, tag)
@@ -304,6 +311,7 @@ function Server.new(together: Shared?): any
 		Vector2 = roblox.Vector2,
 		Vector3 = roblox.Vector3,
 		Enum = roblox.Enum,
+		Region3 = roblox.Region3,
 		RaycastParams = {
 			new = function()
 				return {
