@@ -18,7 +18,7 @@ export type Name =
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
-	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed)
+	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
 
 local NAMES: { Name } = {

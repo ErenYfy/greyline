@@ -11,6 +11,7 @@ local Eyes = require("@self/Eyes")
 local GunServer = require("./GunServer")
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
+local Loot = require("./Loot")
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 
@@ -92,11 +93,11 @@ local function onDeath(model: Model)
 	byModel[model] = nil
 	table.remove(alive, table.find(alive, e))
 	Enemy.finish(e)
-	model:SetAttribute("Root", e.person.uid)
-	model:AddTag("Body")
-	InventoryServer.open(e.person, function()
-		return if e.root.Parent then e.root.Position else nil
-	end)
+	local function at(): Vector3
+		return e.root.Position
+	end
+	InventoryServer.open(e.person, at)
+	Loot.body(e.person, model, at)
 end
 
 local function footsteps(list: { Enemy.Prey })

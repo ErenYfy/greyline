@@ -128,17 +128,6 @@ function Server.new(): any
 				thing:Destroy()
 			end,
 		},
-		CollectionService = {
-			GetTagged = function(_, tag: string)
-				local found = {}
-				for _, thing in world.workspace:GetDescendants() do
-					if thing:HasTag(tag) then
-						table.insert(found, thing)
-					end
-				end
-				return found
-			end,
-		},
 		Lighting = { ClockTime = 12 },
 		-- Straight there, unless the spec knows the way.
 		PathfindingService = {
@@ -206,6 +195,17 @@ function Server.new(): any
 		return if world.room then world.room(at, size) else {}
 	end
 	world.workspace = space
+	services.CollectionService = {
+		GetTagged = function(_, tag)
+			local found = {}
+			for _, thing in space:GetDescendants() do
+				if thing:HasTag(tag) then
+					table.insert(found, thing)
+				end
+			end
+			return found
+		end,
+	}
 	local shared: { [string]: any } = {
 		game = {
 			PlaceId = 1,

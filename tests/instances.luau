@@ -118,6 +118,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 		AddTag = function(_, tag)
 			tags[tag] = true
 		end,
+		RemoveTag = function(_, tag)
+			tags[tag] = nil
+		end,
 		HasTag = function(_, tag)
 			return tags[tag] == true
 		end,

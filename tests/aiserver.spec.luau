@@ -262,15 +262,25 @@ return {
 		local model = enemies(world)[1]
 		local at = model.PrimaryPart.Position
 		wound(world, model, player.Character, 4)
-		assert(not world.load("Health").alive(model) and model:HasTag("Body"))
+		assert(
+			not world.load("Health").alive(model) and model:FindFirstChild("HumanoidRootPart"):HasTag("Loot")
+		)
 		assert(model.Parent.Name == "Bodies")
 		world.pass(3)
 		assert((model.PrimaryPart.Position - at).Magnitude < 0.01, "a dead man walks")
 		-- The player can search it from next to it, and take the gun.
 		instances.move(player.Character, CFrame.new(at + Vector3.new(3, 0, 0)))
-		world.ask(player, "InventoryAsk", "look", model:GetAttribute("Root"))
+		world.ask(
+			player,
+			"InventoryAsk",
+			"look",
+			model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
+		)
 		local seen = world.last(player, "InventoryRoot")
-		assert(seen[1] == model:GetAttribute("Root") and seen[2].parts.primary.id == "ar556_sentry")
+		assert(
+			seen[1] == model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
+				and seen[2].parts.primary.id == "ar556_sentry"
+		)
 	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {
