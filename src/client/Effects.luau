@@ -204,6 +204,7 @@ function Effects.bullet(
 	origin: Vector3,
 	direction: Vector3,
 	speed: number,
+	drag: number,
 	ignore: { Instance },
 	tracer: boolean
 )
@@ -223,7 +224,7 @@ function Effects.bullet(
 		beam = part
 	end
 	table.insert(flights, {
-		bullet = Projectile.new(origin, direction, speed),
+		bullet = Projectile.new(origin, direction, speed, drag),
 		beam = beam,
 		params = params,
 	})

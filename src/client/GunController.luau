@@ -259,7 +259,15 @@ local function shoot(h: Held, camera: Camera, now: number)
 	local item = heldItem()
 	local round = if item and item.chamber then Items.get(item.chamber) else nil
 	local share = if round and round.ammo then round.ammo.speed else 1
-	Effects.bullet(origin, direction, h.gun.muzzleSpeed * share, Own.ignored(), shots % TRACER_EVERY == 0)
+	local speed = h.gun.muzzleSpeed * share
+	Effects.bullet(
+		origin,
+		direction,
+		speed,
+		Ballistics.drag(h.gun, speed),
+		Own.ignored(),
+		shots % TRACER_EVERY == 0
+	)
 	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
 	if h.gun.action == "self" and h.gun.reload ~= "cylinder" and h.gun.reload ~= "breakOpen" then
 		Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
@@ -604,7 +612,7 @@ function GunController.start()
 			function(by: Model, id: string, origin: Vector3, direction: Vector3, loud: number, speed: number)
 				local gun = Guns.get(id)
 				if gun then
-					Effects.bullet(origin, direction, speed, { by }, true)
+					Effects.bullet(origin, direction, speed, Ballistics.drag(gun, speed), { by }, true)
 					GunSounds.shotAt(gun.sounds, origin, loud)
 				end
 			end

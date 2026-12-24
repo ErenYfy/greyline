@@ -61,6 +61,7 @@ export type Gun = {
 	inside: number?,
 	action: "self" | "bolt" | "pump", -- what brings up the next round
 	muzzleSpeed: number, -- studs per second
+	drag: number, -- share of its speed a bullet loses each second, faster than sound
 	spread: number, -- degrees, the gun's own accuracy
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
