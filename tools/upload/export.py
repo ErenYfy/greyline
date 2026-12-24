@@ -53,6 +53,9 @@ SHARP_UNIFORM = 500  # also on the player's own arms
 SOFT = {"Roughness", "Metalness"}  # half of that does for how it shines
 SMALLEST = 64
 GUN_STUDS = 3.57  # studs in a metre for guns and their parts
+# Roblox turns every mesh half around when it takes an FBX (seen on the first
+# upload, 24 December 2026), so the files hold them turned the other way.
+AROUND = np.array([-1.0, 1.0, -1.0])
 OWNER = {}  # pieces cut out of another one take its pictures: {piece: other}
 
 
@@ -88,10 +91,11 @@ def build(name, mesh):
     assert len(index) <= TRIANGLES, f"{name} has {len(index)} triangles"
     data = bpy.data.meshes.new(name)
     # The exporter turns Blender's (x, y, z) into (x, z, -y).
+    points = points * AROUND
     data.from_pydata((points[:, [0, 2, 1]] * (1, -1, 1)).tolist(), [], index.tolist())
     assert len(data.polygons) == len(index), name
     data.uv_layers.new().data.foreach_set("uv", mesh["uv"][good].astype("f4").ravel())
-    normal = mesh["normal"][good].reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1)
+    normal = (mesh["normal"][good].reshape(-1, 3) * AROUND)[:, [0, 2, 1]] * (1, -1, 1)
     length = np.linalg.norm(normal, axis=1, keepdims=True)
     data.normals_split_custom_set((normal / np.maximum(length, 1e-9)).tolist())
     bpy.context.collection.objects.link(bpy.data.objects.new(name, data))
@@ -110,7 +114,7 @@ def write(path, pieces):
     saved = gear.boxes(path)
     assert set(saved) == set(pieces), "pieces are missing from the file"
     for name, mesh in pieces.items():
-        points = mesh["tri"].reshape(-1, 3)
+        points = mesh["tri"].reshape(-1, 3) * AROUND
         off = np.abs(saved[name] - np.array([points.min(0), points.max(0)])).max()
         assert off < 0.001, f"{name} is {off:.4f} studs off in the file"
     return triangles

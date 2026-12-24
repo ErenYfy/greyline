@@ -81,10 +81,11 @@ def icons_of(folder, out):
 
 
 def boxes(path):
-    """Centre and size of every mesh in a file, in studs."""
+    """Centre and size of every mesh in a file, in studs. The files hold them
+    turned half around, because Roblox turns them back (export.py)."""
     out = {}
     for name, (low, high) in gear.boxes(path).items():
-        out[name] = {"at": ((low + high) / 2).round(5).tolist(), "size": (high - low).round(5).tolist()}
+        out[name] = {"at": ((low + high) / 2 * (-1, 1, -1)).round(5).tolist(), "size": (high - low).round(5).tolist()}
     return out
 
 
