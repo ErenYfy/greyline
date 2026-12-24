@@ -17,11 +17,15 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
 | Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
 | Levels and quests | `shared/Progress`, `server/Progress`, `server/RaidProgress`, `hideout/server/QuestDesk`, `client/ProgressClient`, `client/QuestScreen` | `Quests.level`, `Quests.done` (pure, on `Saves.Data.progress`); `Progress.level`, `.addXp`, `.count` (something quests wait for), `.say`; `QuestDesk.onTrust` (a finished quest earns trust with a trader) | `Health.onDeath`, `RaidFlow.onOut`, `Hands`, parts tagged `QuestSpot` |
+| Insurance and parcels | `shared/Economy`, `server/Post`, `server/RaidInsurance`, `hideout/server/InsuranceDesk`, `client/InsuranceScreen` | `Post.note(userId, note)`: a parcel or note to anyone, online or not; `Saves.onEntered`, `.onSettled`, `.message` | `Saves`, Marks in the stash |
+| Player market | `shared/Economy/Market`, `hideout/server/MarketDesk`, `MarketStore`, `client/MarketScreen` | nothing; `Data.offers` keeps a copy of every offer | `Post`, `Progress`, a data store |
+| Time of day and weather | `shared/Sky`, `server/Weather`, `client/Rain` | `Weather.light()`, `.hearing()` for enemies; attributes `Rain`, `Fog`, `Wind` on Workspace; set `SkyHour` or `SkyKind` there to try things | the raid's record says which of the two times of day |
 | Stamina, load and skills | `shared/Stamina`, `shared/Progress/Skills`, `server/Fitness` | Character attributes `LoadSpeed`, `LoadNoSprint`, `LoadShare`, `SkillLegs`, `SkillRecoil`, `SkillTreat`, `SkillHands`; `Mover.stamina`; `Fitness.train` | `Health`, `InventoryServer.onRound`, `Characters` |
 | Health and damage | `shared/Health` (a new medical or food item needs a line in `Health/Using`), `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit`, `.damage` and `.blast`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy` (who has the hands: "health", "grenade" or "melee"). Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
 | Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx`, `client/HitSounds`, `client/Acts`, `shared/View/ActPose` | `Grenades.throw`, `.onBang`, `.smoked`, `.live` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Hands.act(character, act)` for what others see an enemy's hands do ("pull <item>", "throw", "toss", "swing <weapon>", "heavy <weapon>", "treat <item>", nil when done); `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
+| Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/MenuSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world (doors, weather and mines have files, but no code yet), `MenuSounds.play("menu/confirm")` for menus. Buttons click by themselves | `Echo.place`, attributes `Crouched` and `Holding`, `InventoryClient` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; the trader screen comes next | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
 | Wearing gear | `shared/Wear`, `server/Wear`, `client/Wear`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together) | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
@@ -44,6 +48,10 @@ Quests are data in `shared/Progress/QuestList`; three daily ones and a weekly on
 
 A `QuestSpot` part lies where something should be left, invisible and without collision; its attribute `Id` is one from `shared/Progress/Spots`. Quests for a spot are offered once it says `built = true` there.
 
+## Pages of the lobby
+
+A page is a module with `solve(width, height)` (a sheet, started with `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its name to `PAGES` in `Raid/LobbyLayout`. It can also have `open` (returns why it can't open now), `close` and `grab` (a click on nothing). The button "back" is taken care of.
+
 ## What enemies read from the map
 
 Parts with these CollectionService tags, invisible and without collision. Without them a raid has no enemies.
@@ -61,6 +69,10 @@ Cover needs no marks. Enemies see through parts with a transparency above 0.2.
 A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. `tools/wear/export.py` writes files ready for upload with exactly these pieces, and which textures each piece takes. In Studio the client warns about a model that is missing pieces or has the wrong size.
 
 To see gear on the soldier without Studio: `tools/preview/soldier.luau`, then `tools/preview/soldier.py`.
+
+## Sound files
+
+Every sound is asked for by the name of its file, such as `steps/wood` or `guns/ak47/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
 
 ## Guns and their parts
 

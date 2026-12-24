@@ -8,9 +8,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local GunsmithScreen = require("./GunsmithScreen")
 local Input = require("./Input")
+local InsuranceScreen = require("./InsuranceScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local MarketScreen = require("./MarketScreen")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
@@ -25,8 +27,24 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
-type Page = "lobby" | "quests" | "guns"
-local page: Page = "lobby"
+local late = false -- which of the two times of day the leader picked
+
+type Page = {
+	solve: (width: number, height: number) -> Sheet.Sheet?, -- nil closes it
+	click: (action: Sheet.Action) -> boolean?, -- false closes it
+	open: (() -> string?)?, -- why it can't open now
+	close: (() -> ())?,
+	grab: (() -> ())?, -- a click on nothing
+}
+
+-- A button with the action "back" is taken care of here.
+local PAGES: { [string]: Page } = {
+	guns = GunsmithScreen,
+	insurance = InsuranceScreen,
+	market = MarketScreen,
+	quests = QuestScreen,
+} :: any
+local page: string? = nil
 
 local function questsReady(): number
 	local progress, ready = ProgressClient.get(), 0
@@ -36,6 +54,22 @@ local function questsReady(): number
 		end
 	end
 	return ready
+end
+
+local function notes(): { [string]: string }
+	local done, waiting = questsReady(), InsuranceScreen.waiting()
+	return {
+		quests = if done > 0 then `{done} done` else nil,
+		insurance = if waiting > 0 then `{waiting} here` else nil,
+	} :: any
+end
+
+local function leave()
+	local close = if page then PAGES[page].close else nil
+	page = nil
+	if close then
+		close()
+	end
 end
 
 function LobbyScreen.start()
@@ -65,21 +99,25 @@ function LobbyScreen.start()
 		local at = UserInputService:GetMouseLocation()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
-			if page == "guns" then
-				GunsmithScreen.grab()
+			local grab = if page then PAGES[page].grab else nil
+			if grab then
+				grab()
 			end
 			return
-		elseif page == "guns" then
-			page = if GunsmithScreen.click(action) then "guns" else "lobby"
-		elseif page == "quests" then
-			page = if QuestScreen.click(action) then "quests" else "lobby"
-		elseif action.name == "quests" then
-			page = "quests"
-		elseif action.name == "guns" then
-			page = if GunsmithScreen.open() then "guns" else "lobby"
-			if page == "lobby" then
-				notice, noticeUntil = "You have no gun to build on", os.clock() + NOTICE
+		elseif page then
+			if action.name == "back" or PAGES[page].click(action) == false then
+				leave()
 			end
+		elseif PAGES[action.name] then
+			local open = PAGES[action.name].open
+			local why = if open then open() else nil
+			if why then
+				notice, noticeUntil = why, os.clock() + NOTICE
+			else
+				page = action.name
+			end
+		elseif action.name == "late" then
+			late = action.arg
 		elseif action.name == "stash" then
 			InventoryScreen.open()
 		else
@@ -93,19 +131,15 @@ function LobbyScreen.start()
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
-			page = "lobby"
+			leave()
 		end
-		local guns = if page == "guns" then GunsmithScreen.solve(size.X, size.Y) else nil
-		if guns == nil then
-			GunsmithScreen.close()
-			if page == "guns" then
-				page = "lobby"
-			end
+		local shown = if page then PAGES[page].solve(size.X, size.Y) else nil
+		if shown == nil then
+			leave()
 		end
 		local progress = ProgressClient.get()
-		sheet = if guns
-			then guns
-			elseif page == "quests" then QuestScreen.solve(size.X, size.Y)
+		sheet = if shown
+			then shown
 			else LobbyLayout.solve(view, {
 				width = size.X,
 				height = size.Y,
@@ -113,7 +147,8 @@ function LobbyScreen.start()
 				loaded = InventoryClient.person() ~= nil,
 				notice = if os.clock() < noticeUntil then notice else nil,
 				xp = progress and progress.xp,
-				questsReady = questsReady(),
+				notes = notes(),
+				late = late,
 			})
 		local at = UserInputService:GetMouseLocation()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)

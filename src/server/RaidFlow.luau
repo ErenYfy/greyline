@@ -25,6 +25,7 @@ local Saves = require("./Saves")
 local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
 local Travel = require("./Travel")
 local Wear = require("./Wear")
+local Weather = require("./Weather")
 
 -- What everyone in the raid gets to know. Times are the server's clock.
 export type State = {
@@ -488,6 +489,9 @@ local function admit(player: Player): (number?, string)
 	end
 	local squad = Queue.squadOf(raid, player.UserId)
 	if squad then
+		if roster == nil then
+			Weather.setLate(raid.late == true)
+		end
 		roster = raid
 		return squad, raid.squads[squad].home
 	end

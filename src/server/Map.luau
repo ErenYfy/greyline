@@ -4,7 +4,6 @@
 --
 -- Props are cloned from ReplicatedStorage.Assets.Props.<id>. A prop that isn't
 -- in the game yet is left out and named in one warning; nothing stands in.
-local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -240,35 +239,7 @@ local function ground()
 	end
 end
 
--- Late autumn, just after rain: a low warm sun through thin cloud.
-local function sky()
-	Lighting.ClockTime = 15.6
-	Lighting.GeographicLatitude = 58
-	Lighting.Brightness = 2.4
-	Lighting.Ambient = Color3.fromRGB(44, 47, 52)
-	Lighting.OutdoorAmbient = Color3.fromRGB(104, 112, 122)
-	Lighting.ExposureCompensation = 0.1
-	local air = Instance.new("Atmosphere")
-	air.Density = 0.36
-	air.Offset = 0.1
-	air.Color = Color3.fromRGB(186, 194, 200)
-	air.Decay = Color3.fromRGB(122, 126, 130)
-	air.Haze = 2.1
-	air.Parent = Lighting
-	local clouds = Instance.new("Clouds")
-	clouds.Cover = 0.78
-	clouds.Density = 0.62
-	clouds.Color = Color3.fromRGB(214, 217, 220)
-	clouds.Parent = workspace.Terrain
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Contrast = 0.08
-	grade.Saturation = -0.12
-	grade.TintColor = Color3.fromRGB(255, 250, 242)
-	grade.Parent = Lighting
-end
-
 function Map.start()
-	sky()
 	ground()
 	for _, area in Layout.areas do
 		build(area.zone, area.build())

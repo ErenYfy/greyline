@@ -21,6 +21,16 @@ function InventoryClient.person(): Items.Item?
 	return if mine then roots[mine] else nil
 end
 
+-- Only in the lobby.
+function InventoryClient.stash(): Items.Item?
+	for _, root in roots do
+		if string.sub(root.id, 1, 6) == "@stash" then
+			return root
+		end
+	end
+	return nil
+end
+
 function InventoryClient.ask(name: string, ...: any)
 	Net.event("InventoryAsk"):FireServer(name, ...)
 end
