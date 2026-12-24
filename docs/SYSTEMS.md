@@ -10,6 +10,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - `src/shared/Net.luau`: remote names. Each system adds its own lines.
 - `src/raid/*/init.*.luau`: start-up. Each system adds one `start()` line.
 - `src/shared/Core`: small tools with specs.
+- `src/client/Own.luau`: rays that pass through the player's own body and gun (`Own.ray()`), and what Roblox itself shows. Use it instead of putting `LocalPlayer.Character` in a filter: that is nil while waiting or dead, and a list with a hole is an error.
 
 ## Systems
 
