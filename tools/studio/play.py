@@ -1,12 +1,13 @@
 """Runs a place in Studio without anybody at the keyboard and reads what went wrong.
 
-    python tools/studio/play.py raid|hideout|look <out> [--players 2] [--seconds 120]
+    python tools/studio/play.py raid|hideout|look <out> [--players 2] [--seconds 120] [--assets <folder>]
     python tools/studio/play.py raid <out> --only-build
 
 Builds the place from a copy of the game with a player in it that plays by itself
 (client.luau, server.luau), opens it in Studio, presses Play through a temporary
 plugin (run.luau) and collects Studio's log. Nothing is uploaded or published,
 nothing in this repository changes, and only the Studio it started is closed.
+--assets takes the stand-ins of blank.luau instead of the models in assets.
 
 Needs Rojo, and Windows with Studio signed in. Standard library only.
 """
@@ -20,8 +21,6 @@ import re
 import shutil
 import subprocess
 import time
-
-from quiet import Quiet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "../..")
@@ -72,12 +71,15 @@ def replace(path, old, new):
         file.write(text[: -len(old)] + new)
 
 
-def build(place, out, players, seconds):
+def build(place, out, players, seconds, assets):
     copy = os.path.abspath(f"{out}/{place}")
     shutil.rmtree(copy, ignore_errors=True)
     for name in ("src", "vendor", "assets", "surfaces"):
         if os.path.isdir(f"{ROOT}/{name}"):
             shutil.copytree(f"{ROOT}/{name}", f"{copy}/{name}")
+    if assets:
+        shutil.rmtree(f"{copy}/assets", ignore_errors=True)
+        shutil.copytree(assets, f"{copy}/assets")
     for path in glob.glob(f"{ROOT}/*.project.json"):
         shutil.copy(path, copy)
     os.makedirs(f"{copy}/watch")
@@ -118,6 +120,8 @@ def logs(since):
 
 
 def play(built, seconds):
+    from quiet import Quiet  # Windows only
+
     since, plugins = time.time(), f"{ROBLOX}/Plugins"
     os.makedirs(plugins, exist_ok=True)
     shutil.copy(f"{HERE}/run.luau", f"{plugins}/{PLUGIN}")
@@ -161,6 +165,7 @@ def main():
     args.add_argument("out")
     args.add_argument("--players", type=int, default=1)
     args.add_argument("--seconds", type=int, default=120)
+    args.add_argument("--assets")
     args.add_argument("--only-build", action="store_true")
     args.add_argument("--read", action="store_true", help="tell again what the last log says")
     args = args.parse_args()
@@ -169,7 +174,7 @@ def main():
             tell(file.read().splitlines())
         return
     os.makedirs(args.out, exist_ok=True)
-    built = build(args.place, args.out, args.players, args.seconds)
+    built = build(args.place, args.out, args.players, args.seconds, args.assets)
     if args.only_build:
         return
     lines = play(built, args.seconds)

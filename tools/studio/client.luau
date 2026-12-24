@@ -2,6 +2,7 @@
 -- Only in places made by tools/studio/play.py: plays by itself, so that errors
 -- show up in Studio's log. In the raid it uses every key once, in the lobby it
 -- opens every page and clicks around.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -162,6 +163,70 @@ local KEYS = {
 	"settings",
 	{ "sprint", 1 },
 }
+local target: BasePart? = nil
+local way = Vector3.zero -- where to walk
+
+-- The one Roblox gives everybody would stand still without a keyboard.
+pcall(function()
+	require(me.PlayerScripts:WaitForChild("PlayerModule", 10)):GetControls():Disable()
+end)
+
+local function nearest()
+	local root = me.Character and me.Character.PrimaryPart
+	local best, far = nil, 250
+	for _, soldier in root and CollectionService:GetTagged("Soldier") or {} do
+		local humanoid = soldier:FindFirstChildOfClass("Humanoid")
+		local head = soldier:FindFirstChild("UpperTorso")
+		if soldier ~= me.Character and humanoid and humanoid.Health > 0 and head then
+			local away = (head.Position - root.Position).Magnitude
+			if away < far then
+				best, far = head, away
+			end
+		end
+	end
+	return best, far
+end
+
+RunService:BindToRenderStep("WatchLook", Enum.RenderPriority.Camera.Value - 1, function()
+	local camera = workspace.CurrentCamera
+	local body = me.Character
+	local humanoid = body and body:FindFirstChildOfClass("Humanoid")
+	local from = camera.CFrame.Position
+	if target and target.Parent then
+		camera.CFrame = CFrame.lookAt(from, target.Position)
+	elseif way.Magnitude > 0 then
+		camera.CFrame = CFrame.lookAt(from, from + way)
+	end
+	if humanoid and humanoid.Health > 0 then
+		humanoid:Move(way)
+	end
+end)
+
+local shots = 0
+task.spawn(function()
+	while true do
+		local away
+		target, away = nearest()
+		local root = me.Character and me.Character.PrimaryPart
+		if target and root then
+			local to = (target.Position - root.Position) * Vector3.new(1, 0, 1)
+			way = if away > 25 then to.Unit else Vector3.zero
+		elseif math.random() < 0.3 then
+			way = CFrame.Angles(0, math.random() * 6.28, 0).LookVector
+		end
+		if target and away < 150 then
+			press("fire")
+			task.wait(0.4)
+			hold("fire", false)
+			shots += 1
+			if shots % 12 == 0 then
+				press("reload")
+			end
+		end
+		task.wait(0.4)
+	end
+end)
+
 local humanoid = nil
 for round = 1, 20 do
 	local body = me.Character
@@ -172,13 +237,9 @@ for round = 1, 20 do
 		if not ok then
 			warn(`GLWATCH key {name}: {problem}`)
 		end
-		if humanoid and humanoid.Health > 0 then
-			local turn = CFrame.Angles(0, round + os.clock() / 5, 0)
-			humanoid:Move(turn.LookVector)
-		end
-		wait(if type(key) == "table" then key[2] else 0.7)
+		wait(if type(key) == "table" then key[2] else 0.4)
 		hold(name, false)
-		wait(1)
+		wait(0.4)
 	end
-	say(`round {round}`)
+	say(`round {round}, {shots} bursts, health {humanoid and humanoid.Health}`)
 end

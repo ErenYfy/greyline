@@ -1,6 +1,7 @@
 --!nocheck
 -- Only in places made by tools/studio/play.py: says how the server is doing and
 -- ends the test.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
@@ -36,8 +37,30 @@ end
 
 print("GLWATCH server is on")
 local seconds = workspace:GetAttribute("WatchSeconds")
+
+-- Puts everybody where something happens: at enemies, at loot, and in the end at
+-- a way out.
+local function send(tag)
+	local places = CollectionService:GetTagged(tag)
+	for _, player in Players:GetPlayers() do
+		local body = player.Character
+		local place = #places > 0 and places[math.random(#places)]
+		if body and place and place:IsA("BasePart") then
+			local aside = CFrame.new(if tag == "EnemySpawn" then 15 else 2, 3, 0)
+			body:PivotTo(CFrame.new(place.Position) * aside)
+			print(`GLWATCH {player.Name} goes to {tag} {place.Name} at {place.Position}`)
+		end
+	end
+end
+
+local round = 0
 while os.clock() - began < seconds do
 	task.wait(15)
 	report()
+	round += 1
+	local late = os.clock() - began > seconds * 0.8
+	if not workspace:GetAttribute("WatchStay") and (late or round % 2 == 0) then
+		send(if late then "Extract" elseif round % 4 == 0 then "Loot" else "EnemySpawn")
+	end
 end
 StudioTestService:EndTest("finished")
