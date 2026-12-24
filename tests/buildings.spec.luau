@@ -57,7 +57,7 @@ end
 
 -- One player who turns up all over the area and makes noise, so that enemies
 -- patrol, search and hunt on every floor.
-local function hunt(zone: string, seed: number)
+local function chase(zone: string, seed: number)
 	local area = nil
 	for _, one in areas do
 		area = if one.zone == zone then one else area
@@ -118,8 +118,15 @@ local function hunt(zone: string, seed: number)
 	assert(walked > 20, `only {walked} steps`)
 end
 
--- A single player would meet one or two, too few to try every room.
-table.clear(Waves.areas)
+-- A single player would meet one or two, too few to try every room, so the areas'
+-- own numbers are put aside for as long as it runs.
+local function hunt(zone: string, seed: number)
+	local numbers = Waves.areas
+	Waves.areas = {}
+	local ok, problem = pcall(chase, zone, seed)
+	Waves.areas = numbers
+	assert(ok, problem)
+end
 
 return {
 	["enemies get into every room players can, and never need a key or a ladder on patrol"] = function()
