@@ -33,11 +33,17 @@ local held: { [Player]: Held } = {}
 local picked: { [Player]: string } = {}
 local clouds: { Smoke } = {}
 local listeners: { (kind: string, position: Vector3, by: Model?) -> () } = {}
+local pathListeners: { (from: Vector3, to: Vector3) -> () } = {}
 local limit = RateLimiter.new(6, 6)
 
 -- Runs for every grenade that goes off, for ears and eyes of enemies.
 function Grenades.onBang(listener: (kind: string, position: Vector3, by: Model?) -> ())
 	table.insert(listeners, listener)
+end
+
+-- Called for every piece of a grenade's way, for things it breaks on the way.
+function Grenades.onPath(listener: (from: Vector3, to: Vector3) -> ())
+	table.insert(pathListeners, listener)
 end
 
 -- Every grenade that hasn't gone off yet, for eyes of enemies.
@@ -233,7 +239,11 @@ function Grenades.start()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for _, live in table.clone(flying) do
+			local from = live.flight.position
 			Flight.step(live.flight, dt, cast)
+			for _, listener in pathListeners do
+				listener(from, live.flight.position)
+			end
 			if now >= live.bangAt then
 				bang(live)
 			end

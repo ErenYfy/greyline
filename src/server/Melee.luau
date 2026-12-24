@@ -19,6 +19,13 @@ local Melee = {}
 
 local swings: { [Player]: Swing } = {}
 local limit = RateLimiter.new(6, 4)
+local listeners: { (from: Vector3, to: Vector3, result: RaycastResult?) -> () } = {}
+
+-- Called for the way of every blow that didn't land on a person, and with what
+-- it hit, if anything.
+function Melee.onMiss(listener: (from: Vector3, to: Vector3, result: RaycastResult?) -> ())
+	table.insert(listeners, listener)
+end
 
 local function worn(player: Player): Weapons.Weapon?
 	local person = InventoryServer.person(player)
@@ -54,6 +61,11 @@ function Melee.strike(by: Model, weapon: Weapons.Weapon, attack: Weapons.Attack,
 		then
 			return true
 		end
+	end
+	local reach = direction.Unit * weapon.reach
+	local wall = workspace:Raycast(head.Position, reach, params)
+	for _, listener in listeners do
+		listener(head.Position, if wall then wall.Position else head.Position + reach, wall)
 	end
 	return false
 end

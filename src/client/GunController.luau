@@ -275,6 +275,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	Effects.bullet(origin, direction, {
 		caliber = h.gun.caliber,
 		speed = h.gun.muzzleSpeed * share,
+		penetration = ammo and ammo.penetration,
 		pellets = ammo and ammo.pellets,
 		scatter = ammo and ammo.scatter,
 		trail = if belt and shots % TRACER_EVERY == 0 then "tracer" else nil,
@@ -649,6 +650,7 @@ function GunController.start()
 			Effects.bullet(origin, direction, {
 				caliber = if ammo then ammo.caliber else gun.caliber,
 				speed = speed,
+				penetration = ammo and ammo.penetration,
 				pellets = ammo and ammo.pellets,
 				scatter = ammo and ammo.scatter,
 				trail = if bright then "tracer" else "faint",

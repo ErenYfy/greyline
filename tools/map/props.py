@@ -1249,3 +1249,4 @@ import props_rail  # noqa: E402,F401  the rail yard's and the factory's props, w
 import props_town  # noqa: E402,F401  (adds its own)
 import props_water  # noqa: E402,F401  the docks and the canal
 import props_hills  # noqa: E402,F401  (sawmill, radio hill and checkpoint)
+import props_loose  # noqa: E402,F401  small things that can be kicked about

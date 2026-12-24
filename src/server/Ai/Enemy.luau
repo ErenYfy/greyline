@@ -10,6 +10,7 @@ local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
 local Eyes = require("./Eyes")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local GrenadeKinds = require(ReplicatedStorage.Shared.Grenades)
+local Glow = require("./Glow")
 local Grenades = require("../Grenades")
 local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunServer = require("../GunServer")
@@ -31,7 +32,6 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
-local Weather = require("../Weather")
 
 type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number }
 
@@ -199,7 +199,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
 	local blind = now < e.blindTill
-	local light, sharp = Weather.light(), Mind.sharpness(e.mind, now)
+	local sharp = Mind.sharpness(e.mind, now)
 	local there: { [any]: boolean } = {}
 	for _, p in prey do
 		there[p.model] = true
@@ -209,7 +209,10 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				position = p.chest.Position,
 				speed = p.root.AssemblyLinearVelocity.Magnitude,
 				crouched = p.model:GetAttribute("Crouched") == true,
-				light = math.max(light, LIT[p.model:GetAttribute("Lamps")] or 0),
+				light = math.max(
+					Glow.on(p.model, p.chest.Position, now),
+					LIT[p.model:GetAttribute("Lamps")] or 0
+				),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
