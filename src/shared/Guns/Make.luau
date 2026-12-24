@@ -11,28 +11,29 @@ local Make = {}
 local STUDS = 3.57 -- per metre
 local GAS = 1350 -- metres per second the powder gas leaves with
 
--- Usual bullet and powder charge in grams.
-local ROUNDS: { [string]: { bullet: number, powder: number } } = {
-	["9x18"] = { bullet = 6, powder = 0.25 },
-	["9x19"] = { bullet = 8, powder = 0.4 },
-	["9x21"] = { bullet = 6.7, powder = 0.55 },
-	["45"] = { bullet = 14.9, powder = 0.4 },
-	["46"] = { bullet = 2, powder = 0.45 },
-	["57"] = { bullet = 2, powder = 0.4 },
-	["357"] = { bullet = 10.2, powder = 1 },
-	["50ae"] = { bullet = 19.4, powder = 1.9 },
-	["545"] = { bullet = 3.4, powder = 1.45 },
-	["556"] = { bullet = 4, powder = 1.7 },
-	["300"] = { bullet = 8, powder = 1.2 },
-	["762x39"] = { bullet = 7.9, powder = 1.6 },
-	["65"] = { bullet = 9.1, powder = 2.7 },
-	["762x51"] = { bullet = 9.5, powder = 2.9 },
-	["762x54"] = { bullet = 9.6, powder = 3.1 },
-	["9x39"] = { bullet = 16.2, powder = 0.6 },
-	["300wm"] = { bullet = 12.3, powder = 4.7 },
-	["338"] = { bullet = 16.2, powder = 6.2 },
-	["50"] = { bullet = 42, powder = 15 },
-	["12"] = { bullet = 32, powder = 2.3 },
+-- Usual bullet and powder charge in grams, and the share of its speed the bullet
+-- loses each second. Small light bullets slow down soonest.
+local ROUNDS: { [string]: { bullet: number, powder: number, drag: number } } = {
+	["9x18"] = { bullet = 6, powder = 0.25, drag = 0.5 },
+	["9x19"] = { bullet = 8, powder = 0.4, drag = 0.55 },
+	["9x21"] = { bullet = 6.7, powder = 0.55, drag = 0.6 },
+	["45"] = { bullet = 14.9, powder = 0.4, drag = 0.4 },
+	["46"] = { bullet = 2, powder = 0.45, drag = 1.2 },
+	["57"] = { bullet = 2, powder = 0.4, drag = 1.2 },
+	["357"] = { bullet = 10.2, powder = 1, drag = 0.75 },
+	["50ae"] = { bullet = 19.4, powder = 1.9, drag = 0.7 },
+	["545"] = { bullet = 3.4, powder = 1.45, drag = 0.9 },
+	["556"] = { bullet = 4, powder = 1.7, drag = 0.93 },
+	["300"] = { bullet = 8, powder = 1.2, drag = 0.7 },
+	["762x39"] = { bullet = 7.9, powder = 1.6, drag = 0.85 },
+	["65"] = { bullet = 9.1, powder = 2.7, drag = 0.55 },
+	["762x51"] = { bullet = 9.5, powder = 2.9, drag = 0.68 },
+	["762x54"] = { bullet = 9.6, powder = 3.1, drag = 0.7 },
+	["9x39"] = { bullet = 16.2, powder = 0.6, drag = 0.4 },
+	["300wm"] = { bullet = 12.3, powder = 4.7, drag = 0.63 },
+	["338"] = { bullet = 16.2, powder = 6.2, drag = 0.5 },
+	["50"] = { bullet = 42, powder = 15, drag = 0.43 },
+	["12"] = { bullet = 32, powder = 2.3, drag = 1.2 },
 }
 Make.rounds = ROUNDS
 
@@ -150,6 +151,7 @@ function Make.gun(
 		inside = inside(figures),
 		action = figures.action,
 		muzzleSpeed = math.floor(figures.speed * STUDS + 0.5),
+		drag = ROUNDS[caliber].drag,
 		spread = places(figures.moa * 0.0175, 4),
 		aimTime = places(0.14 + 0.028 * figures.weight + 0.025 * length, 3),
 		aimZoom = if pistol then 0.88 else 0.82,

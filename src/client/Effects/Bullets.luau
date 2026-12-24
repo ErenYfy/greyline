@@ -19,6 +19,7 @@ local Speed = require("../Speed")
 export type Shot = {
 	caliber: string,
 	speed: number, -- studs per second
+	drag: number, -- share of it lost each second
 	pellets: number?,
 	scatter: number?, -- degrees
 	trail: "tracer" | "faint" | nil,
@@ -158,7 +159,7 @@ function Bullets.fire(origin: Vector3, direction: Vector3, shot: Shot)
 			).LookVector
 		end
 		table.insert(flights, {
-			bullet = Projectile.new(origin, way, shot.speed),
+			bullet = Projectile.new(origin, way, shot.speed, shot.drag),
 			params = params,
 			shot = shot,
 			trail = if shot.trail and i <= 3 and Speed.now().puffs > 0.5 then takeTrail(shot.trail) else nil,
