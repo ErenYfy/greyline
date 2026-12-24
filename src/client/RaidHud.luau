@@ -40,6 +40,7 @@ local exit: any = nil
 local result: any = nil
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
+local hidingTakes = Spots.TIME
 local tags: { [Player]: BillboardGui } = {}
 
 local function now(): number
@@ -57,7 +58,7 @@ local function carries(): boolean
 	return def ~= nil and person ~= nil and Extracts.has(def, person)
 end
 
-type Spot = { id: string, item: string, has: boolean, doneAt: number? }
+type Spot = { id: string, item: string, photo: boolean, has: boolean, doneAt: number?, takes: number }
 
 -- What a quest wants left where the player stands, things they carry first.
 local function questSpot(): Spot?
@@ -71,12 +72,14 @@ local function questSpot(): Spot?
 		local close = part:IsA("BasePart") and (part.Position - root.Position).Magnitude <= Spots.REACH
 		for _, step in if close and type(id) == "string" then Quests.placing(progress, id) else {} do
 			local task = step.quest.tasks[step.task]
-			if task.kind == "place" and (best == nil or not best.has) then
+			if best == nil or not best.has then
 				best = {
 					id = id :: string,
-					item = task.item,
-					has = Quests.has(person, task.item) > 0,
+					item = if task.kind == "place" then task.item else Quests.CAMERA,
+					photo = task.kind == "photo",
+					has = Quests.ready(person, task),
 					doneAt = hidingTill,
+					takes = hidingTakes,
 				}
 			end
 		end
@@ -172,8 +175,8 @@ function RaidHud.start()
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
 		exit = new
 	end)
-	Net.event("QuestPlace").OnClientEvent:Connect(function(till: number?)
-		hidingTill = till
+	Net.event("QuestPlace").OnClientEvent:Connect(function(till: number?, takes: number?)
+		hidingTill, hidingTakes = till, takes or Spots.TIME
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result = nil, new

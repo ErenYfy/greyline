@@ -3,7 +3,6 @@
 -- the ways out, what the extract you stand in says, and how it ended.
 local Extracts = require("./Extracts")
 local Items = require("../Items")
-local Spots = require("../Progress/Spots")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
 local Style = require("../Menu/Style")
@@ -34,7 +33,7 @@ export type View = {
 	quests: { { text: string, count: string } }, -- what is still to do
 	news: { string },
 	-- A quest wants something left here.
-	spot: { item: string, has: boolean, doneAt: number? }?,
+	spot: { item: string, photo: boolean, has: boolean, doneAt: number?, takes: number }?,
 	gained: number, -- experience in this raid
 	level: number,
 	legs: number, -- breath left, 0 to 100
@@ -115,8 +114,11 @@ end
 local function spot(sheet: Sheet.Sheet, view: View)
 	local here = view.spot :: any
 	local text = if here.doneAt
-		then `Hiding it  ·  stay close`
-		elseif here.has then `[F]  Leave it here: {itemName(here.item)}`
+		then if here.photo then "Taking the picture  ·  stand still" else "Hiding it  ·  stay close"
+		elseif here.has then if here.photo
+			then "[F]  Take a picture"
+			else `[F]  Leave it here: {itemName(here.item)}`
+		elseif here.photo then `A picture is wanted from here: put a {itemName(here.item)} in a special slot`
 		else `Something should be left here: {itemName(here.item)}`
 	local y = math.floor(view.height * 0.6) + 26
 	Sheet.text(
@@ -129,7 +131,7 @@ local function spot(sheet: Sheet.Sheet, view: View)
 	)
 	if here.doneAt then
 		local w = 240
-		local share = 1 - math.clamp((here.doneAt - view.now) / Spots.TIME, 0, 1)
+		local share = 1 - math.clamp((here.doneAt - view.now) / here.takes, 0, 1)
 		Sheet.box(sheet, (view.width - w) / 2, y + 28, w, 3, Style.cell)
 		Sheet.box(sheet, (view.width - w) / 2, y + 28, w * share, 3, GOOD)
 	end
