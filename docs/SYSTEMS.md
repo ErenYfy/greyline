@@ -152,6 +152,14 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 
 No hand is placed by eye. `Guns/Grips` has the underside, the magazine and the bolt or charging handle of every gun, measured on its model, and the poses put the hands there. After a new gun or a changed model run `python tools/holds/grips.py <claude-items>` (after `tools/gun_points.luau`). `tests/holds.spec.luau` fails when a gun isn't measured or a hand is off it in any pose.
 
+## Gun moves
+
+`Guns/Drills` says how each real gun is worked: which reload it needs, how far its action goes back, whether it stays open when empty and whether the handle goes along. A new gun needs one line there and no new moves. `View/Reloads` has the moves of each kind of reload (loaded, empty, jam, a look at the magazine, or open, round, clip and close) as shares of its time: where each hand is, what moves, what is heard. The hands go between named places, which `View/GunPose` finds on the gun; `View/GunParts` moves its bolt, slide, pump, cylinder, barrels and feed cover. A gun whose magazine would be off the screen is held out and up while it is changed.
+
+To see a gun's moves without Studio: `python tools/preview/moves.py <claude-items> <out> <gun id>:draw,fire,loaded,empty,jam,check,away` films them with the game's own code and the real model, with sound when `--sounds <guns/parts>` is given; `--every 6` writes single pictures instead. After that run `touch.py`, above.
+
+`Guns/SoundLeads` says how long into each recording its click comes, so a sound is started early enough to land on the move. Run `python tools/sounds/leads.py <guns/parts/handling>` after changing a recording. `client/RoundInHand` shows the round or clip that goes in next.
+
 ## Rules
 
 - Put rules and maths in `src/shared` with no Roblox services, and write specs for them. Services stay in thin files.

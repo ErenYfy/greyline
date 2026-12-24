@@ -261,7 +261,7 @@ return {
 		end
 		local heavy = table.clone(Figures.ar556_sentry)
 		heavy.weight *= 2
-		local slow = Make.gun("x", heavy, "556", "rifle", gun.rig)
+		local slow = Make.gun(gun.id, heavy, "556", "rifle", gun.rig)
 		assert(slow.recoil.climb < gun.recoil.climb and slow.aimTime > gun.aimTime)
 		assert(slow.heatUp < gun.heatUp, "more metal to heat up")
 	end,
@@ -285,12 +285,14 @@ return {
 		local state = GunState.new(pump, 0)
 		state.mag, state.chambered, state.loose = 0, false, 20
 		local now = 100
-		assert(GunState.startReload(pump, state, now).kind == "open")
+		assert(GunState.startReload(pump, state, now).kind == "openEmpty")
 		local function done(): string
 			now = state.reload.endsAt
 			return GunState.finishReload(pump, state, now)
 		end
-		assert(done() == "open" and done() == "round")
+		assert(done() == "openEmpty" and state.reload.kind == "first")
+		assert(not GunState.stop(pump, state, now), "the action is open")
+		assert(done() == "first")
 		assert(state.chambered and state.mag == 0 and state.loose == 19, "the first one is ready to fire")
 		assert(done() == "round" and state.mag == 1)
 		assert(GunState.stop(pump, state, now) and state.reload.kind == "close")
