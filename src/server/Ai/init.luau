@@ -11,6 +11,7 @@ local Eyes = require("@self/Eyes")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
+local Weather = require("./Weather")
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
@@ -62,7 +63,7 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 			continue
 		end
 		local walls = if Eyes.clear(position + Vector3.new(0, 2, 0), ear) then 0 else 1
-		local strength = Senses.heard(e.kind.eyes, loudness, distance, walls)
+		local strength = Senses.heard(e.kind.eyes, loudness * Weather.hearing(), distance, walls)
 		if strength > 0 then
 			local angle = Enemy.random() * 2 * math.pi
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())

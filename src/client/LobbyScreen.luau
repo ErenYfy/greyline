@@ -27,6 +27,7 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
+local late = false -- which of the two times of day the leader picked
 
 type Page = {
 	solve: (width: number, height: number) -> Sheet.Sheet?, -- nil closes it
@@ -115,6 +116,8 @@ function LobbyScreen.start()
 			else
 				page = action.name
 			end
+		elseif action.name == "late" then
+			late = action.arg
 		elseif action.name == "stash" then
 			InventoryScreen.open()
 		else
@@ -145,6 +148,7 @@ function LobbyScreen.start()
 				notice = if os.clock() < noticeUntil then notice else nil,
 				xp = progress and progress.xp,
 				notes = notes(),
+				late = late,
 			})
 		local at = UserInputService:GetMouseLocation()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
