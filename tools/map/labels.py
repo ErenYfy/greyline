@@ -96,7 +96,7 @@ def pump_face():
         d.rounded_rectangle([x, 250, x + 76, 322], 8, fill=c)
         text(d, (x + 38, 286), name, 40, CREAM)
     text(d, (150, 350), "SWITCH ENGINE OFF", 21, INK)
-    text(d, (150, 376), "NO SMOKING  ·  NO OPEN FLAME", 14, (170, 40, 32), "Inter-Bold")
+    text(d, (150, 376), "NO OPEN FLAME  ·  NO PHONES", 14, (170, 40, 32), "Inter-Bold")
     text(d, (150, 400), "PAY INSIDE", 17, INK, "Inter-Bold")
     return im
 
@@ -195,12 +195,13 @@ def sheet(folder):
     d.polygon([(100, 44), (128, 92), (124, 122), (76, 122), (72, 92), (88, 78)], fill=CREAM)
     d.line([(70, 134), (130, 134)], fill=CREAM, width=7)
     s.place("flammable", flame)
-    smoke = Image.new("RGB", (200, 200), (238, 236, 228))
-    d = ImageDraw.Draw(smoke)
-    d.rectangle([48, 92, 152, 110], fill=INK)
+    match = Image.new("RGB", (200, 200), (238, 236, 228))
+    d = ImageDraw.Draw(match)
+    d.rectangle([94, 84, 106, 156], fill=INK)  # a burning match
+    d.polygon([(100, 34), (118, 66), (112, 86), (88, 86), (82, 66)], fill=(196, 52, 36))
     d.ellipse([16, 16, 184, 184], outline=(188, 36, 32), width=18)
     d.line([(44, 44), (156, 156)], fill=(188, 36, 32), width=18)
-    s.place("nosmoking", smoke)
+    s.place("noflame", match)
     for i, plate in enumerate(["HV 40718", "KD 22963"]):
         im = Image.new("RGB", (330, 74), (238, 238, 232))
         d = ImageDraw.Draw(im)
@@ -242,10 +243,10 @@ SIGNS = [  # name, words, ground, ink, width, height, size of the letters
     ("grocer", "DAGMAR'S MARKET", (178, 52, 38), CREAM, 1000, 130, 0.7),
     ("hardware", "BOLT & SPADE  HARDWARE", (36, 62, 92), (240, 196, 70), 1300, 130, 0.62),
     ("police", "POLICE", (24, 44, 84), (240, 242, 244), 620, 150, 0.78),
-    ("bar", "ANCHOR BAR", (30, 38, 34), (226, 178, 84), 760, 130, 0.7),
+    ("cafe", "ANCHOR CAFÉ", (30, 38, 34), (226, 178, 84), 760, 130, 0.7),
     ("laundry", "LAUNDRETTE", (222, 228, 230), (30, 90, 150), 760, 130, 0.66),
     ("townhall", "HALVARD TOWN HALL", (168, 160, 142), (52, 48, 42), 1300, 110, 0.7),
-    ("kiosk", "NEWS  TOBACCO  SWEETS", (226, 190, 60), INK, 1000, 110, 0.62),
+    ("kiosk", "NEWS  MAPS  SWEETS", (226, 190, 60), INK, 1000, 110, 0.62),
     ("bus", "BUS", (40, 92, 160), (240, 242, 244), 240, 110, 0.72),
     ("busname", "14  HALVARD  PLANT", INK, (238, 178, 60), 760, 100, 0.68),
     ("phone", "TELEPHONE", (150, 32, 28), CREAM, 520, 90, 0.68),
@@ -271,7 +272,7 @@ def signs(folder):
     for name, words, ground, ink, w, h, size in SIGNS:
         im = Image.new("RGB", (w, h), ground)
         d = ImageDraw.Draw(im)
-        if name in ("hotel", "bar", "phone"):
+        if name in ("hotel", "cafe", "phone"):
             d.rectangle([7, 7, w - 8, h - 8], outline=ink, width=4)
         text(d, (w / 2, h * 0.51), words, h * size, ink, "InterDisplay-Bold")
         s.place(name, im)

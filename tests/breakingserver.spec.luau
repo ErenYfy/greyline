@@ -39,7 +39,7 @@ local function start(): any
 	light.Range, light.Brightness = 30, 1.2
 	local housing = model("ceiling_light", map, CFrame.new(20, 11, -20), "LampModel")
 	local bulb = part("glow", housing, CFrame.new(20, 10.7, -20), Enum.Material.Neon)
-	local bottle = model("beer_bottle", map, CFrame.new(3, 0, 0), "Loose")
+	local bottle = model("soda_bottle", map, CFrame.new(3, 0, 0), "Loose")
 	part("glass", bottle, CFrame.new(3, 0.4, 0), Enum.Material.Glass)
 	local can = model("tin_can", map, CFrame.new(-3, 0, 0), "Loose")
 	local tin = part("steel", can, CFrame.new(-3, 0.2, 0), Enum.Material.Metal)

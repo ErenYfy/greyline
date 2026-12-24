@@ -17,6 +17,9 @@ thing worth looking at, to go up before everything else.
 
 A picture that is all black where metal would be is not uploaded: Roblox takes
 no picture as "no metal".
+
+Inventory pictures are made as small as the stash shows them. Roblox doesn't do
+that for pictures on a screen by itself, and a full stash shows hundreds.
 """
 
 import argparse
@@ -26,6 +29,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import wave
@@ -43,11 +47,37 @@ LARGEST = 20_000_000  # bytes Roblox takes in one file
 PART = 24_000_000  # bytes in one zip
 AT_ONCE = 24  # files read at the same time; they lie on a slow shared drive
 SHELVES = ("Guns", "GunParts", "Wear", "Items", "Props", "GunsLite", "GunPartsLite")
+# Pixels for one cell of the stash, which is 54 on a full HD screen and 108 on 4K,
+# and the least: what is worn is shown bigger than its cells.
+CELL, SMALLEST = 96, 192
 # Heard in every raid. If the month's sound uploads run out, these are in.
 FIRST_SOUNDS = ("guns/ar556/", "guns/handling/", "steps/", "impacts/", "combat/", "guns/")
 SOUNDS = {"guns": "guns/", "world": "", "combat": "combat/"}
 PLAIN = {"flame", "glass", "glow"}  # map surfaces that are only a Roblox material
 KINDS = {".fbx": "Model", ".png": "Image", ".wav": "Audio", ".ogg": "Audio", ".mp3": "Audio"}
+
+
+def shrink(job):
+    """Saves a picture with its longest side as long as it needs."""
+    source, target, longest = job
+    picture = Image.open(source).convert("RGBA")
+    share = longest / max(picture.size)
+    if share < 1:
+        size = [max(1, round(side * share)) for side in picture.size]
+        # With the colours weighed by how solid they are, no dark edge comes in.
+        picture = picture.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
+    picture.save(target)
+    return target
+
+
+def icons_of(folder, out):
+    """The inventory pictures in the size the stash shows them, by item."""
+    cells = json.loads(subprocess.run(["lune", "run", f"{HERE}/cells.luau"], capture_output=True, check=True, text=True).stdout)
+    names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".png")]
+    os.makedirs(f"{out}/icons", exist_ok=True)
+    jobs = [(f"{folder}/{n}.png", f"{out}/icons/{n}.png", max(SMALLEST, CELL * cells.get(n, 1))) for n in names]
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        return dict(zip(names, pool.map(shrink, jobs)))
 
 
 def boxes(path):
@@ -207,11 +237,8 @@ def main():
         elif folder == "pictures/overlays" and packed("overlays", name):
             overlays[name] = plan.add(f"map/overlay_{name}", f"{props}/{file}")
 
-    def pictures(folder, start):
-        names = [f[:-4] for f in sorted(os.listdir(folder)) if f.endswith(".png")]
-        return {name: plan.add(f"{start}/{name}", f"{folder}/{name}.png") for name in names if start == "effect" or packed("items", name)}
-
-    icons, effects = pictures(args.icons, "icon"), pictures(args.effects, "effect")
+    icons = {name: plan.add(f"icon/{name}", file) for name, file in icons_of(args.icons, args.out).items() if packed("items", name)}
+    effects = {f[:-4]: plan.add(f"effect/{f[:-4]}", f"{args.effects}/{f}") for f in sorted(os.listdir(args.effects)) if f.endswith(".png")}
 
     sounds = {}
     for folder, start in SOUNDS.items():

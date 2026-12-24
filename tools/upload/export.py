@@ -4,7 +4,7 @@ allowed. Nothing is uploaded from here.
     python tools/upload/export.py <claude-items> <out> [--ids game_ids.json] [id ...]
 
 Writes <out>/<shelf>/<id>/<id>.fbx in studs, in the space the game's code
-expects, where the shelf is its folder in ReplicatedStorage.Assets:
+expects, where the shelf is its folder in ServerStorage.Assets:
 
     Wear      worn gear, with rigs and packs cut in front, middle and back pieces
     Items     anything held or lying about, also melee weapons and grenades
