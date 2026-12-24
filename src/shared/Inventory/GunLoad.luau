@@ -165,8 +165,8 @@ local function swap(person: Item, gunItem: Item): Item?
 	return Inventory.stow(person, old)
 end
 
--- Puts one loose round in, of the kind that is in there already if there is one.
-local function insert(person: Item, gunItem: Item)
+-- A loose round of the kind that is in there already, if there is one.
+local function nextRound(person: Item, gunItem: Item): Item?
 	local rounds: { string } = gunItem.rounds or {}
 	local same = rounds[#rounds] or gunItem.chamber
 	local pick: Item? = nil
@@ -175,6 +175,12 @@ local function insert(person: Item, gunItem: Item)
 			pick = stack
 		end
 	end
+	return pick
+end
+
+local function insert(person: Item, gunItem: Item)
+	local rounds: { string } = gunItem.rounds or {}
+	local pick = nextRound(person, gunItem)
 	if pick == nil then
 		return
 	end
@@ -189,13 +195,11 @@ local function insert(person: Item, gunItem: Item)
 	chamber(gunItem)
 end
 
--- Pushes everything from the fullest clip that goes in. The empty clip stays
--- where it was.
-local function pushClip(person: Item, gunItem: Item)
+-- The fullest clip that goes in.
+local function nextClip(person: Item, gunItem: Item): Item?
 	local def = Items.get(gunItem.id)
-	local rounds: { string } = gunItem.rounds or {}
 	local size = if def and def.holds then def.holds.size else 0
-	local room = size - #rounds + (if gunItem.chamber then 0 else 1)
+	local room = size - #(gunItem.rounds or {}) + (if gunItem.chamber then 0 else 1)
 	local best: Item? = nil
 	for _, clip in GunLoad.spares(person, gunItem) do
 		local many = #(clip.rounds :: { string })
@@ -203,6 +207,13 @@ local function pushClip(person: Item, gunItem: Item)
 			best = clip
 		end
 	end
+	return best
+end
+
+-- Pushes everything from a clip in. The empty clip stays where it was.
+local function pushClip(person: Item, gunItem: Item)
+	local rounds: { string } = gunItem.rounds or {}
+	local best = nextClip(person, gunItem)
 	if best then
 		for _, id in best.rounds :: { string } do
 			table.insert(rounds, id)
@@ -213,15 +224,30 @@ local function pushClip(person: Item, gunItem: Item)
 	end
 end
 
+-- What the hand has in it while it loads: a loose round or a clip.
+function GunLoad.inHand(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): Item?
+	if kind == "clip" then
+		return nextClip(person, gunItem)
+	elseif kind == "open" then
+		return nextClip(person, gunItem) or nextRound(person, gunItem)
+	end
+	return nextRound(person, gunItem)
+end
+
 -- Whether there is something to finish this step with.
 function GunLoad.ready(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): boolean
-	return if kind == "round" then #loose(person, gunItem) > 0 else #GunLoad.spares(person, gunItem) > 0
+	if kind == "open" or kind == "openEmpty" or kind == "close" then
+		return true
+	end
+	return if kind == "round" or kind == "first"
+		then #loose(person, gunItem) > 0
+		else #GunLoad.spares(person, gunItem) > 0
 end
 
 -- Does with the real items what a finished step of a reload did. Gives back a
 -- magazine that had no place to go to.
 function GunLoad.finish(kind: GunTypes.ReloadKind, person: Item, gunItem: Item): Item?
-	if kind == "round" then
+	if kind == "round" or kind == "first" then
 		insert(person, gunItem)
 	elseif kind == "clip" then
 		pushClip(person, gunItem)

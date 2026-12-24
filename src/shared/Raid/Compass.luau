@@ -24,6 +24,11 @@ function Compass.bearing(way: Vector3): number
 	return math.deg(math.atan2(way.X, -way.Z)) % 360
 end
 
+-- The same in letters, like "NE".
+function Compass.wind(bearing: number): string
+	return WINDS[math.round(bearing / 45) * 45 % 360]
+end
+
 -- How far right of the middle, -180 to 180 degrees.
 function Compass.off(look: number, bearing: number): number
 	return (bearing - look + 180) % 360 - 180

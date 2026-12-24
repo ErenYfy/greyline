@@ -13,14 +13,6 @@ local Wanted: { [string]: Wanted } = {
 	-- Containers with loot
 	-- Factory
 	-- Rail yard
-	-- Docks
-	boat_stand = { w = 9, h = 9, d = 28, what = "small boat on a cradle, hull open" },
-	fish_boxes = { w = 8, h = 5, d = 5, what = "stacked plastic fish boxes" },
-	motor_barge = { w = 64, h = 16, d = 20, what = "river barge with wheelhouse; the way out" },
-	motor_boat = { w = 9, h = 10, d = 24, what = "moored work boat" },
-	net_rack = { w = 14, h = 8, d = 3, what = "nets drying on a frame" },
-	quay_crane = { w = 14, h = 46, d = 14, what = "quay crane on a portal; landmark" },
-	sorting_table = { w = 14, h = 3.6, d = 6, what = "steel sorting table" },
 	-- Sawmill and fields
 	hedge = { w = 60, h = 6, d = 5, what = "overgrown hedge: hides you, stops nothing" },
 	round_bale = { w = 5.4, h = 4.8, d = 4.6, what = "round straw bale" },

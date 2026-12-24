@@ -115,7 +115,10 @@ return {
 		each(function(gun)
 			if gun.inside then
 				local last: any = nil
-				for _, kind in { "open", "round", "round", "clip", "close" } do
+				local order = if gun.reloadTime.first
+					then { "openEmpty", "first", "round", "clip", "close" }
+					else { "open", "round", "round", "clip", "close" }
+				for _, kind in order do
 					local steps = math.ceil(gun.reloadTime[kind] * 60)
 					for i = 0, steps do
 						local pose = GunPose.solve(
@@ -187,10 +190,10 @@ return {
 			local rest = GunPose.solve(gun, STILL)
 			for kind in gun.reloadTime do
 				-- Round by round, only opening starts there and only closing ends there.
-				local ends = if kind == "open"
+				local ends = if kind == "open" or kind == "openEmpty"
 					then { 0 }
 					elseif kind == "close" then { 1 }
-					elseif kind == "round" or kind == "clip" then {}
+					elseif kind == "round" or kind == "clip" or kind == "first" then {}
 					else { 0, 1 }
 				for _, progress in ends do
 					local pose = GunPose.solve(
@@ -201,6 +204,35 @@ return {
 					harness.near((pose.support - rest.support).Magnitude, 0, 1e-3)
 					harness.near((pose.magazine.Position - rest.magazine.Position).Magnitude, 0, 1e-3)
 				end
+			end
+		end)
+	end,
+	["every gun has its own drill, and every drill a gun"] = function()
+		local Drills = harness.shared("Guns/Drills")
+		for id, drill in Drills do
+			assert(Guns.get(id), `{id} is no gun`)
+			assert(Reloads[drill.reload], `{id}: no reload {drill.reload}`)
+			for _, kind in { "jam", "check" } do
+				assert(Reloads[drill.reload][kind], `{drill.reload} has no {kind}`)
+			end
+		end
+		each(function(gun)
+			assert(gun.drill, gun.id)
+			for kind in gun.reloadTime do
+				assert(Reloads[gun.reload][kind], `{gun.id}: no moves for {kind}`)
+			end
+		end)
+	end,
+	["the magazine is on the screen while it is changed"] = function()
+		each(function(gun)
+			local foot = gun.rig.grips.magazine
+			if foot and gun.reloadTime.loaded then
+				local pose = GunPose.solve(
+					gun,
+					{ aim = 0, sprint = 0, wall = 0, reload = { kind = "loaded", progress = 0.45 } }
+				)
+				local _, y = onScreen(pose.gun * (foot + Vector3.new(0, 0.1, 0)), 70)
+				assert(y > -1, `the magazine well is at {y}`)
 			end
 		end)
 	end,

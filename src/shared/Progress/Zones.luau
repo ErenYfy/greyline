@@ -16,7 +16,7 @@ local list: { Zone } = {
 	{ id = "sawmill", area = "Sawmill", name = "at the sawmill", built = true },
 	{ id = "radio", area = "Radio hill", name = "on Radio Hill", built = true },
 	{ id = "factory", area = "Factory", name = "in the factory", built = true },
-	{ id = "docks", area = "Docks", name = "at the docks", built = false },
+	{ id = "docks", area = "Docks", name = "at the docks", built = true },
 }
 
 -- Enemies that are only met in one place.

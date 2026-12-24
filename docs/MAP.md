@@ -1,6 +1,6 @@
 # The map
 
-Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the factory, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
+Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spawns, extracts) is in `src/shared/Map/Plan.luau`. The gas station, the town, the apartment blocks, the rail yard, the factory, the docks, the town bridge, the sawmill, the radio hill and the south checkpoint are built. All other areas are laid out (walls, routes, loot, enemies, quests) but not dressed yet.
 
 ## How it works
 
@@ -38,7 +38,7 @@ lune run tools/map/layout mapout
 python3 tools/map/floorplan.py mapout
 ```
 
-- `Hall.luau` dresses big halls: roof trusses, skylights, hanging lamps, dirt, weeds. `Dice.luau` gives random numbers that are the same every time, so clutter never moves between two runs.
+- `Hall.luau` dresses big halls: roof trusses, skylights, hanging lamps, dirt, weeds. `Dice.luau` gives random numbers that are the same every time, so clutter never moves between two runs. `Bank.luau` grows reeds and weeds along the canal.
 
 To build one: make its missing models, dress it, then move it from `Map.planned` to `Map.areas`.
 
@@ -52,6 +52,7 @@ To build one: make its missing models, dress it, then move it from `Map.planned`
 python tools/map/textures.py mapout/tex
 python tools/map/labels.py mapout/pic
 python tools/map/labels_rail.py mapout/pic
+python tools/map/labels_water.py mapout/pic
 lune run tools/map/dump mapout
 python tools/map/render.py mapout Gasstation all
 ```
@@ -60,4 +61,4 @@ python tools/map/render.py mapout Gasstation all
 
 A shot can also be numbers: `"look=8,6,22:-42,9,-6:64"` (eye, target, angle; `:in` after it for a room).
 
-New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`); run `catalogue.py` after. `export.py` saves them all as FBX.
+New props go in `tools/map/props.py`, `props_town.py` for houses and streets, `props_rail.py` for the rail yard, `props_factory.py` for the works (signs for both: `labels_rail.py`), `props_water.py` for boats, the docks and the bridge (signs: `labels_water.py`); run `catalogue.py` after. `export.py` saves them all as FBX.

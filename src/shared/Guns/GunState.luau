@@ -108,7 +108,7 @@ local function step(gun: Types.Gun, state: State): Types.ReloadKind
 	if room > 0 and bestSpare(state, room) then
 		return "clip"
 	elseif room > 0 and state.loose > 0 then
-		return "round"
+		return if not state.chambered and gun.reloadTime.first then "first" else "round"
 	end
 	return "close"
 end
@@ -129,7 +129,9 @@ function GunState.startReload(gun: Types.Gun, state: State, now: number): Reload
 	end
 	local kind: Types.ReloadKind = if state.wear.jammed
 		then "jam"
-		elseif gun.inside then "open"
+		elseif gun.inside then (if not state.chambered and gun.reloadTime.openEmpty
+			then "openEmpty"
+			else "open")
 		elseif state.chambered then "loaded"
 		else "empty"
 	local reload: Reload = { kind = kind, startedAt = now, endsAt = now + gun.reloadTime[kind] }
@@ -137,11 +139,14 @@ function GunState.startReload(gun: Types.Gun, state: State, now: number): Reload
 	return reload
 end
 
+-- With the action open for the first shell there is no way back.
+local STOPS: { [Types.ReloadKind]: boolean? } = { open = true, round = true, clip = true }
+
 -- No more rounds: closes a gun that is being loaded round by round. False when
 -- there is nothing to stop.
 function GunState.stop(gun: Types.Gun, state: State, now: number): boolean
 	local reload = state.reload
-	if reload == nil or gun.inside == nil or reload.kind == "jam" or reload.kind == "close" then
+	if reload == nil or gun.inside == nil or not STOPS[reload.kind] then
 		return false
 	end
 	state.reload = { kind = "close", startedAt = now, endsAt = now + gun.reloadTime.close }
@@ -156,7 +161,7 @@ local function nextStep(gun: Types.Gun, state: State, done: Reload)
 		local room = (gun.inside or 0) - state.mag + (if state.chambered then 0 else 1)
 		local best = bestSpare(state, room)
 		state.mag += if best then table.remove(state.spares, best) :: number else 0
-	elseif done.kind == "round" and state.loose > 0 then
+	elseif (done.kind == "round" or done.kind == "first") and state.loose > 0 then
 		state.loose -= 1
 		state.mag += 1
 	end

@@ -15,7 +15,7 @@ local SquadCalls = {}
 local limiter = RateLimiter.new(1, 4)
 local listeners: { (by: Player, kind: Calls.Kind) -> () } = {}
 
--- For whoever gives the calls a voice.
+-- For whoever wants to know of the calls.
 function SquadCalls.onCall(listener: (by: Player, kind: Calls.Kind) -> ())
 	table.insert(listeners, listener)
 end

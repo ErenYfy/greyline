@@ -56,6 +56,7 @@ export type Shell = {
 	dogleg: (self: Shell, storey: number, x: number, z: number, wide: number, towards: Side) -> (),
 	rail: (self: Shell, storey: number, y: number, x0: number, z0: number, x1: number, z1: number) -> (),
 	deck: (self: Shell, storey: number, y: number, x0: number, z0: number, x1: number, z1: number) -> (),
+	rail: (self: Shell, storey: number, y: number, x0: number, z0: number, x1: number, z1: number) -> (),
 	flight: (
 		self: Shell,
 		storey: number,

@@ -1,5 +1,5 @@
 --!strict
--- Players calling something out. Everyone in earshot hears it, enemies too.
+-- Players saying something. Those in earshot read it, and enemies hear it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,7 +7,7 @@ local Ai = require("./Ai")
 local Health = require("./Health")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
-local Voices = require(ReplicatedStorage.Shared.Voices)
+local Rules = require(ReplicatedStorage.Shared.Callouts)
 
 local Callouts = {}
 
@@ -19,8 +19,8 @@ local function headOf(player: Player): BasePart?
 end
 
 function Callouts.start()
-	Net.event("Voice").OnServerEvent:Connect(function(player, id: unknown)
-		local line, character, head = Voices.line(id), player.Character, headOf(player)
+	Net.event("Callout").OnServerEvent:Connect(function(player, id: unknown)
+		local line, character, head = Rules.line(id), player.Character, headOf(player)
 		if line == nil or character == nil or head == nil or not Health.alive(character) then
 			return
 		end
@@ -28,11 +28,11 @@ function Callouts.start()
 			return
 		end
 		local position = head.Position
-		Ai.hear(position, Voices.noise(line), character)
+		Ai.hear(position, Rules.noise(line), character)
 		for _, other in Players:GetPlayers() do
 			local ear = headOf(other)
-			if ear and (ear.Position - position).Magnitude < Voices.reach(line) then
-				Net.event("Voice"):FireClient(other, player.UserId, line.id, position)
+			if ear and (ear.Position - position).Magnitude < Rules.reach(line) then
+				Net.event("Callout"):FireClient(other, player.UserId, line.id, position)
 			end
 		end
 	end)
