@@ -13,7 +13,7 @@ export type Name =
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: crouched
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
-	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed)
+	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
 
 local NAMES: { Name } = {

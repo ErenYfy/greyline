@@ -1,0 +1,200 @@
+--!strict
+-- Decides what lies where. There is no list to keep up to date: every item with
+-- a price can be found. The place decides which sort of thing (a medical shelf
+-- has medicine), the price decides how rare it is.
+local Inventory = require("../Inventory")
+local Items = require("../Items")
+local Types = require("../Items/Types")
+
+type Item = Types.Item
+export type Sort = "gun" | "magazine" | "ammo" | "armor" | "worn" | "bag" | "medical" | "food" | "other"
+
+export type Place = {
+	empty: number, -- chance that there's nothing
+	rolls: { number }?, -- containers: fewest and most things inside
+	rarity: number, -- 1 is normal; lower finds dear things more often
+	sorts: { [Sort]: number },
+}
+
+local LootRoll = {}
+
+-- LootPoint's `Kind` attribute.
+local places: { [string]: Place } = {
+	shelf = { empty = 0.45, rarity = 1, sorts = { food = 5, other = 5, ammo = 2, medical = 1, magazine = 1 } },
+	kitchen = { empty = 0.35, rarity = 1, sorts = { food = 10, other = 2 } },
+	medical = { empty = 0.35, rarity = 0.9, sorts = { medical = 10, other = 1 } },
+	tools = { empty = 0.4, rarity = 1, sorts = { other = 9, ammo = 1 } },
+	clothes = { empty = 0.4, rarity = 1, sorts = { worn = 8, bag = 3, armor = 1 } },
+	weapon = {
+		empty = 0.3,
+		rarity = 0.8,
+		sorts = { ammo = 5, magazine = 4, gun = 2, armor = 1, bag = 1 },
+	},
+	crate = {
+		empty = 0.15,
+		rolls = { 1, 4 },
+		rarity = 0.95,
+		sorts = { other = 5, ammo = 4, food = 3, magazine = 2, medical = 2, worn = 1, gun = 0.4 },
+	},
+	medbox = { empty = 0.1, rolls = { 1, 3 }, rarity = 0.85, sorts = { medical = 1 } },
+	gunbox = {
+		empty = 0.05,
+		rolls = { 2, 4 },
+		rarity = 0.7,
+		sorts = { ammo = 5, magazine = 5, gun = 3, armor = 2 },
+	},
+	safe = { empty = 0.2, rolls = { 1, 3 }, rarity = 0.55, sorts = { other = 8, magazine = 1, ammo = 1 } },
+}
+LootRoll.places = places
+
+-- How fast things get rare as they cost more.
+local STEEPNESS = 0.75
+
+function LootRoll.sort(def: Types.Def): Sort
+	if def.gun then
+		return "gun"
+	elseif def.magazine then
+		return "magazine"
+	elseif def.ammo then
+		return "ammo"
+	elseif def.medical then
+		return "medical"
+	elseif def.food then
+		return "food"
+	elseif def.armor then
+		return "armor"
+	elseif def.grids then
+		return "bag"
+	elseif #def.slots > 0 then
+		return "worn"
+	end
+	return "other"
+end
+
+local bySort: { [Sort]: { Types.Def } }? = nil
+
+local function sorted(): { [Sort]: { Types.Def } }
+	if bySort then
+		return bySort
+	end
+	local made: { [Sort]: { Types.Def } } = {}
+	for _, def in Items.list do
+		if def.price > 0 then
+			local sort = LootRoll.sort(def)
+			made[sort] = made[sort] or {}
+			table.insert(made[sort], def)
+		end
+	end
+	bySort = made
+	return made
+end
+
+export type Random = () -> number -- 0 up to 1
+
+local function pick<T>(choices: { T }, weight: (T) -> number, random: Random): T?
+	local total = 0
+	for _, choice in choices do
+		total += weight(choice)
+	end
+	local left = random() * total
+	for _, choice in choices do
+		left -= weight(choice)
+		if left < 0 then
+			return choice
+		end
+	end
+	return choices[#choices]
+end
+
+local function between(low: number, high: number, random: Random): number
+	return math.min(high, low + math.floor(random() * (high - low + 1)))
+end
+
+-- The commonest round that fits, so a found gun is never a surprise full of
+-- the best ammo.
+local function roundFor(caliber: string): Types.Def?
+	local cheapest: Types.Def? = nil
+	for _, def in Items.list do
+		if def.ammo and def.ammo.caliber == caliber and (cheapest == nil or def.price < cheapest.price) then
+			cheapest = def
+		end
+	end
+	return cheapest
+end
+
+local function fillMagazine(item: Item, def: Types.Def, random: Random)
+	local magazine = def.magazine :: { caliber: string, size: number, fits: { string } }
+	local round = roundFor(magazine.caliber)
+	if round then
+		item.rounds = table.create(between(0, magazine.size, random), round.id)
+	end
+end
+
+-- One found item of this sort.
+function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random): Item
+	local item = Inventory.new(def.id, newUid())
+	item.found = true
+	if def.ammo then
+		item.count = between(math.ceil(def.stack / 6), math.ceil(def.stack / 2), random)
+	elseif def.magazine then
+		fillMagazine(item, def, random)
+	elseif def.gun then
+		for _, other in Items.list do
+			if other.magazine and table.find(other.magazine.fits, def.id) then
+				local mag = Inventory.new(other.id, newUid())
+				mag.found = true
+				fillMagazine(mag, other, random)
+				item.parts = { magazine = mag }
+				break
+			end
+		end
+	end
+	if def.armor then
+		item.durability = math.ceil(def.armor.durability * (0.45 + 0.55 * random()))
+	end
+	return item
+end
+
+function LootRoll.one(place: Place, newUid: Inventory.NewUid, random: Random): Item?
+	local there = sorted()
+	local sorts: { Sort } = {}
+	for sort in place.sorts do
+		if there[sort] then
+			table.insert(sorts, sort)
+		end
+	end
+	table.sort(sorts) -- so one seed always gives the same loot
+	local sort = pick(sorts, function(s: Sort)
+		return place.sorts[s]
+	end, random)
+	if sort == nil then
+		return nil
+	end
+	local def = pick(there[sort], function(d: Types.Def)
+		return d.price ^ -(STEEPNESS * place.rarity)
+	end, random)
+	return if def then LootRoll.make(def, newUid, random) else nil
+end
+
+-- What is at a loot point this raid: a loose item, a container with things in
+-- it, or nothing.
+function LootRoll.at(kind: string, newUid: Inventory.NewUid, random: Random): Item?
+	local place = places[kind] or places.shelf
+	local rolls = place.rolls
+	if rolls == nil then
+		return if random() < place.empty then nil else LootRoll.one(place, newUid, random)
+	end
+	-- An empty container is still there to be searched.
+	local crate = Inventory.new("@crate", newUid())
+	if random() >= place.empty then
+		for _ = 1, between(rolls[1], rolls[2], random) do
+			local item = LootRoll.one(place, newUid, random)
+			if item then
+				Inventory.add(crate, item) -- what doesn't fit was never there
+			end
+		end
+	end
+	return crate
+end
+
+return LootRoll

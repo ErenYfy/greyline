@@ -1,0 +1,176 @@
+--!strict
+local harness = require("./harness")
+local Inventory = harness.shared("Inventory")
+local Layout = harness.shared("Menu/InventoryLayout")
+local Moves = harness.shared("Menu/InventoryMoves")
+
+local made = 0
+local function uid(): string
+	made += 1
+	return `m{made}`
+end
+local function new(id: string, count: number?): any
+	local item = Inventory.new(id, uid())
+	item.count = count or item.count
+	return item
+end
+
+local function scene(): (any, any, any)
+	local me, crate = new("@person"), new("@crate")
+	local gun = new("ar556_sentry")
+	gun.parts = { magazine = new("mag_ar556_30") }
+	me.parts = { primary = gun }
+	Inventory.add(me, new("ammo_556_fmj", 40))
+	Inventory.add(crate, new("mag_ar556_30"))
+	Inventory.add(crate, new("ammo_556_fmj", 25))
+	return me, crate, { [me.uid] = me, [crate.uid] = crate }
+end
+
+local function solve(me: any, others: any, width: number?, height: number?, scroll: any): any
+	return Layout.solve({
+		width = width or 1920,
+		height = height or 1080,
+		person = me,
+		others = others,
+		scroll = scroll or {},
+	})
+end
+
+local function tileOf(layout: any, item: any): any
+	for _, tile in layout.tiles do
+		if tile.item == item then
+			return tile
+		end
+	end
+	error("not on the screen")
+end
+
+local function middle(box: any): (number, number)
+	return box.x + box.w / 2, box.y + box.h / 2
+end
+
+return {
+	["everything fits the screen at every size, and nothing overlaps"] = function()
+		local me, crate = scene()
+		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 2560, 1440 }, { 3440, 1440 }, { 1366, 768 } } do
+			local layout = solve(me, { crate }, size[1], size[2])
+			for i, zone in layout.zones do
+				local column = layout.columns[zone.column]
+				assert(zone.x >= column.x - 1 and zone.x + zone.w <= column.x + column.w + 1, "sideways")
+				assert(zone.x >= 0 and zone.x + zone.w <= size[1], "off the screen")
+				for j = i + 1, #layout.zones do
+					local other = layout.zones[j]
+					local apart = zone.x + zone.w <= other.x
+						or other.x + other.w <= zone.x
+						or zone.y + zone.h <= other.y
+						or other.y + other.h <= zone.y
+					assert(apart, `{zone.slot or zone.grid} on {other.slot or other.grid}`)
+				end
+			end
+			assert(layout.content.worn <= layout.columns.worn.h, `gear needs scrolling at {size[1]}`)
+		end
+	end,
+	["what you click is what you see"] = function()
+		local me, crate = scene()
+		local layout = solve(me, { crate })
+		for _, tile in layout.tiles do
+			assert(Layout.tileAt(layout, middle(tile)) == tile)
+		end
+		-- Scrolled away means it can't be clicked.
+		local far = solve(me, { crate }, nil, nil, { other = 5000 })
+		for _, tile in far.tiles do
+			assert(tile.column ~= "other" or Layout.tileAt(far, middle(tile)) ~= tile)
+		end
+	end,
+	["dropping an item exactly where it is lands on the same cell"] = function()
+		local me, crate = scene()
+		local layout = solve(me, { crate })
+		for _, tile in layout.tiles do
+			local x, y = middle(tile)
+			local drop = Layout.dropAt(layout, tile.item, tile.turned, x, y)
+			local place = Inventory.find(if tile.root == me.uid then me else crate, tile.item.uid)
+			if place.grid then
+				local placed = place.holder.grids[place.grid][place.index]
+				assert(drop.target.x == placed.x and drop.target.y == placed.y)
+			else
+				assert(drop.target.slot == place.slot)
+			end
+		end
+	end,
+	["a drop says in advance what the server will say"] = function()
+		local me, crate, roots = scene()
+		local layout = solve(me, { crate })
+		local rifle = me.parts.primary
+		local function drag(from: any, item: any, x: number, y: number, count: number?): any
+			return Moves.drop(
+				roots,
+				from.uid,
+				item,
+				Layout.tileAt(layout, x, y),
+				Layout.dropAt(layout, item, false, x, y),
+				count
+			)
+		end
+		local mag, ammo = crate.grids[1][1].item, crate.grids[1][2].item
+		local mine = me.grids[1][1].item
+		-- Rounds onto a magazine: load. From another place that's not possible by hand.
+		local ask = drag(crate, ammo, middle(tileOf(layout, mag)))
+		assert(ask.name == "load" and ask.args[4] == 25 and ask.problem == nil)
+		-- The same rounds onto a stack: merge.
+		ask = drag(crate, ammo, middle(tileOf(layout, mine)))
+		assert(ask.name == "merge" and ask.problem == nil)
+		assert(Inventory.merge(crate, ask.args[2], me, ask.args[4], ask.args[5]) == nil)
+		-- A magazine onto a gun that has one.
+		ask = drag(crate, mag, middle(tileOf(layout, rifle)))
+		assert(ask.args[4].slot == "magazine" and ask.problem == "space")
+		rifle.parts.magazine = nil
+		ask = drag(crate, mag, middle(tileOf(layout, rifle)))
+		assert(ask.problem == nil and Inventory.move(crate, mag.uid, me, ask.args[4], nil, uid) == nil)
+		-- A rifle where a helmet goes.
+		for _, zone in layout.zones do
+			if zone.slot == "helmet" then
+				assert(drag(me, rifle, middle(zone)).problem == "slot")
+			end
+		end
+		assert(drag(me, rifle, 2, 2) == nil, "nowhere")
+	end,
+	["looking at a move never moves anything"] = function()
+		local me, crate, roots = scene()
+		local rifle = me.parts.primary
+		local layout = solve(me, { crate })
+		for x = 0, 1900, 60 do
+			for y = 0, 1070, 60 do
+				Moves.drop(
+					roots,
+					me.uid,
+					rifle,
+					Layout.tileAt(layout, x, y),
+					Layout.dropAt(layout, rifle, false, x, y),
+					nil
+				)
+			end
+		end
+		assert(me.parts.primary == rifle and #crate.grids[1] == 2)
+	end,
+	["the right-click menu offers what makes sense"] = function()
+		local me, crate, roots = scene()
+		local function labels(root: any, item: any): string
+			local list = {}
+			for _, choice in Moves.choices(roots, me.uid, root.uid, item) do
+				table.insert(list, choice.label)
+			end
+			return table.concat(list, ", ")
+		end
+		assert(labels(me, me.parts.primary) == "Take magazine out, Drop")
+		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25)")
+		assert(labels(me, me.grids[1][1].item) == "Split (20), Drop", labels(me, me.grids[1][1].item))
+	end,
+	["a quick move goes to the other side"] = function()
+		local me, crate, roots = scene()
+		local ammo = me.grids[1][1].item
+		local ask = Moves.quick(roots, me.uid, me.uid, ammo, crate.uid)
+		assert(ask.name == "move" and Inventory.move(me, ammo.uid, crate, ask.args[4], nil, uid) == nil)
+		assert(Moves.quick(roots, me.uid, crate.uid, ammo, crate.uid).name == "pick")
+		assert(Moves.quick(roots, me.uid, me.uid, me.parts.primary, nil) == nil)
+	end,
+}
