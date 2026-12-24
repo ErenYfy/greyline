@@ -188,7 +188,7 @@ local function hotel(new: New)
 	for storey = 2, 3 do
 		for i, x in { 32, 51, 73, 98 } do
 			b:put(storey, "bed", x, 8, 0, if (i + storey) % 2 == 0 then "clothes" else nil)
-			b:put(storey, "wardrobe", x + 4, 40, 180, if (i + storey) % 2 == 1 then "clothes" else nil)
+			b:put(storey, "wardrobe", x + 5.1, 40, 180, if (i + storey) % 2 == 1 then "clothes" else nil)
 		end
 		b:put(storey, "bed", 34, 92, 180, "clothes")
 		b:put(storey, "bed", 66, 92, 180, "shelf")
