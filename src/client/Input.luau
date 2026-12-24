@@ -13,6 +13,8 @@ export type Action =
 	| "prone"
 	| "leanLeft"
 	| "leanRight"
+	| "aside"
+	| "check"
 	| "inventory"
 	| "interact"
 	| "heal"
@@ -45,6 +47,8 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	prone = { Enum.KeyCode.Z },
 	leanLeft = { Enum.KeyCode.Q },
 	leanRight = { Enum.KeyCode.E },
+	aside = { Enum.KeyCode.LeftAlt },
+	check = { Enum.KeyCode.X },
 	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
 	raid = { Enum.KeyCode.O, Enum.KeyCode.DPadDown },
 	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },

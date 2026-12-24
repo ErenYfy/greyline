@@ -11,7 +11,7 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Footsteps = {}
 
-local NEAR = 100 -- studs, further away nobody's steps can be heard
+local NEAR = 125 -- studs, further away nobody's steps can be heard, even with a headset
 local UNDER = 4.2 -- studs from the middle of the body to just under the soles
 local OWN = 0.55 -- one's own steps are quieter than they'd be to others
 local FALLING = 0.3 -- seconds in the air before coming down makes a thump

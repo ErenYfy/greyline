@@ -17,11 +17,17 @@ export type Input = {
 local GunParts = {}
 
 GunParts.BOLT_TRAVEL = 0.26 -- studs, 73 mm
+local SLIDE_TRAVEL = 0.15
 
 local STUCK = 0.45
 local BOLT_BACK, BOLT_HOME = 0.022, 0.058 -- seconds after the shot
 
 local SELECTOR: { [Guns.FireMode]: number } = { safe = 0, semi = -90, auto = -180 }
+
+-- How far the hand pulls to rack this gun.
+function GunParts.travel(rig: Guns.Rig): number
+	return if rig.pivots.ChargingHandle or rig.pivots.Bolt then GunParts.BOLT_TRAVEL else SLIDE_TRAVEL
+end
 
 function GunParts.boltBack(input: Input): number
 	local cycle = 0
@@ -43,8 +49,10 @@ end
 
 function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 	local pivots = gun.rig.pivots
+	local back = GunParts.boltBack(input)
 	local moved: { [string]: CFrame } = {
-		Bolt = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * GunParts.boltBack(input)),
+		Bolt = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * back),
+		Slide = CFrame.new(0, 0, SLIDE_TRAVEL * back),
 	}
 	if pivots.ChargingHandle then
 		moved.ChargingHandle = CFrame.new(0, 0, GunParts.BOLT_TRAVEL * input.charge)
@@ -53,7 +61,8 @@ function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 		moved.Trigger =
 			about(pivots.Trigger, CFrame.Angles(math.rad(-14 * Ease.clamp01(input.trigger)), 0, 0))
 	end
-	if pivots.Selector then
+	-- The angles are for the rifles that have this kind of bolt catch as well.
+	if pivots.Selector and pivots.BoltCatch then
 		moved.Selector = about(pivots.Selector, CFrame.Angles(math.rad(SELECTOR[input.mode]), 0, 0))
 	end
 	if pivots.BoltCatch then
