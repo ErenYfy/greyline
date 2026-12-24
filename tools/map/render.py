@@ -30,6 +30,7 @@ import props as library  # noqa: E402
 DATA = json.loads((OUT / f"{AREA}.json").read_text())
 SURFACES = DATA["surfaces"]
 MX, MZ = DATA["middle"]
+INSIDE = DATA.get("inside")  # the hideout (tools/map/hideout.luau)
 
 
 def linear(c):
@@ -109,7 +110,8 @@ def material(surface, clear=0.0, glow=False, overlay=False):
     shader, alpha, done = bsdf.outputs[0], None, glow or bool(clear)
     if glow:
         link(tint.outputs["Color"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 5
+        off = DATA.get("dark") and surface != "flame"
+        bsdf.inputs["Emission Strength"].default_value = 0 if off else 5
     elif surface == "glass":
         link(tint.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.08
@@ -435,12 +437,16 @@ def lights():
 SUN = (math.radians(56), 0, math.radians(-32))
 
 
-def sky(kind="day"):
+def sky():
     w = bpy.data.worlds.new("sky")
     scene.world = w
     w.use_nodes = True
     n, link = w.node_tree.nodes, w.node_tree.links.new
     bg = n["Background"]
+    if INSIDE:  # under the ground: only what the game's Ambient gives
+        bg.inputs["Color"].default_value = (0.5, 0.6, 0.75, 1)
+        bg.inputs["Strength"].default_value = 0.012 if DATA["dark"] else 0.03
+        return
     # A soft overcast sky: pale at the horizon, bluer above, broken by cloud.
     co = n.new("ShaderNodeTexCoord")
     sep = n.new("ShaderNodeSeparateXYZ")
@@ -500,6 +506,16 @@ SHOTS = {"Gasstation": {
     "lobby": ((-34, 5.5, 252), (-95, 4, 222), 72, IN),
     "tools": ((36, 5.5, 206), (100, 3, 232), 70, IN),
     "above_town": ((230, 150, 330), (-10, 0, 110), 50),
+}, "Hideout": {
+    "above_all": ((4, 82, 50), (4, 0, 4), 43, 1.75),
+    "hall": ((-35, 5.6, 1.5), (10, 4.6, 0), 66, IN),
+    "stores": ((-26, 5.8, -8), (-26, 4.2, -26), 72, IN),
+    "workshop": ((3.5, 5.9, -8.6), (-1.5, 4.0, -27), 66, IN),
+    "power": ((26, 5.8, -8), (26, 4.2, -26), 72, IN),
+    "first_aid": ((-26, 5.8, 8), (-26, 4.2, 26), 72, IN),
+    "water": ((0, 5.8, 8), (0, 4.2, 26), 72, IN),
+    "signals": ((26, 5.8, 8), (26, 4.2, 26), 72, IN),
+    "range": ((41, 5.6, 1), (120, 4.6, 0), 60, IN),
 }, "Apartmentblocks": {
     "path": ((-405, 6, 276), (-560, 16, 262), 62),
     "lane": ((-350, 6, 200), (-400, 18, 320), 66),
@@ -516,7 +532,7 @@ def shoot(name):
         eye, at, fov = [float(v) for v in eye.split(",")], [float(v) for v in at.split(",")], float(fov)
         light = [IN] if room else []
     else:
-        eye, at, fov, *light = SHOTS[AREA][name]
+        eye, at, fov, *light = SHOTS["Hideout" if INSIDE else AREA][name]
     ox, oy, oz = DATA["origin"]
     cam = bpy.data.cameras.new("cam")
     ob = show("cam", cam)
@@ -530,6 +546,8 @@ def shoot(name):
     scene.camera = ob
     scene.view_settings.exposure = light[0] if light else 0.5
     for node in _haze:
+        if INSIDE:
+            node.inputs["To Max"].default_value = 0
         node.inputs["From Min"].default_value = 230 if name.startswith("above") else 60
         node.inputs["From Max"].default_value = 1130 if name.startswith("above") else 960
     scene.render.filepath = str(OUT / f"shots/{name}.png")
@@ -542,10 +560,11 @@ if __name__ == "__main__":
     t = time.time()
     (OUT / "shots").mkdir(exist_ok=True)
     build()
-    ground()
-    doors()
-    grass()
-    distance()
+    if not INSIDE:
+        ground()
+        doors()
+        grass()
+        distance()
     lights()
     sky()
     r = scene.render
@@ -568,5 +587,5 @@ if __name__ == "__main__":
         r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = map(float, os.environ["CROP"].split(","))
     tris = sum(sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in scene.objects if ob.type == "MESH" and not ob.name.startswith("far"))
     print(f"built in {time.time() - t:.0f} s, {tris:,} triangles", flush=True)
-    for name in SHOTS[AREA] if WANT == "all" else WANT.split(";" if "=" in WANT else ","):
+    for name in SHOTS["Hideout" if INSIDE else AREA] if WANT == "all" else WANT.split(";" if "=" in WANT else ","):
         shoot(name)

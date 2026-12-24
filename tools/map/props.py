@@ -1164,3 +1164,4 @@ if __name__ == "__main__":
 
 
 import props_town  # noqa: E402,F401  (adds its own)
+import props_hideout  # noqa: E402,F401

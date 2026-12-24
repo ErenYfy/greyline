@@ -21,6 +21,7 @@ local Surfaces: { [string]: Surface } = {
 	cloth = { base = "Fabric", tile = 3 },
 	cobble = { base = "Cobblestone", tile = 10 },
 	concrete = { base = "Concrete", tile = 16 },
+	flame = { base = "Neon", tile = 8 }, -- glows without power too
 	floor = { base = "CeramicTiles", tile = 8 },
 	glass = { base = "Glass", tile = 8 },
 	glaze = { base = "SmoothPlastic", tile = 8 },
@@ -34,6 +35,7 @@ local Surfaces: { [string]: Surface } = {
 	leaf_weed = { base = "SmoothPlastic", tile = 1, picture = true },
 	netting = { base = "SmoothPlastic", tile = 1, picture = true },
 	paint = { base = "SmoothPlastic", tile = 10 },
+	panels = { base = "SmoothPlastic", tile = 1, picture = true },
 	planks = { base = "WoodPlanks", tile = 5 },
 	plaster = { base = "Plaster", tile = 14 },
 	plastic = { base = "Plastic", tile = 8 },
