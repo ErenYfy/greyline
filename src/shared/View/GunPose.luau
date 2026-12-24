@@ -174,7 +174,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		pose = blend(rig, pose, withinReach(rig, hold, pointedHold(rig, hold, hold.reload)), share)
 	end
 	local check = Ease.smooth(input.check or 0)
-	pose = blend(rig, pose, pointedHold(rig, hold.reload), check)
+	pose = blend(rig, pose, pointedHold(rig, hold, hold.reload), check)
 	if input.sway then
 		pose = input.sway * pose
 	end
