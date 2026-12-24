@@ -31,6 +31,11 @@ export type Handling =
 	| "spin"
 	| "dry"
 	| "selector"
+	| "tap" -- palm against the magazine
+	| "slap" -- palm knocks the locked handle down, the bolt slams shut
+	| "eject" -- a round or empty cases drop out
+	| "clip" -- all rounds at once, from a clip or a speedloader
+	| "belt" -- belt laid into the tray
 
 local HANDLING: { [string]: { Handling } } = {
 	ar = {
@@ -42,6 +47,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	vk = {
 		"magOut",
@@ -52,6 +59,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	battle = {
 		"magOut",
@@ -62,6 +71,9 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
+		"slap",
 	},
 	belt = {
 		"magOut",
@@ -74,6 +86,7 @@ local HANDLING: { [string]: { Handling } } = {
 		"selector",
 		"open",
 		"close",
+		"belt",
 	},
 	bolt = {
 		"magOut",
@@ -96,6 +109,7 @@ local HANDLING: { [string]: { Handling } } = {
 		"selector",
 		"open",
 		"close",
+		"clip",
 	},
 	heavybolt = {
 		"magOut",
@@ -108,6 +122,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"boltRelease",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	pistol = {
 		"magOut",
@@ -118,6 +134,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	striker = {
 		"magOut",
@@ -128,6 +146,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	small = {
 		"magOut",
@@ -138,6 +158,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	monarch = {
 		"magOut",
@@ -148,8 +170,10 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
-	revolver = { "open", "close", "round", "magOut", "spin", "dry", "selector" },
+	revolver = { "open", "close", "round", "magOut", "spin", "dry", "selector", "eject", "clip" },
 	smg = {
 		"magOut",
 		"magOutLoaded",
@@ -159,6 +183,9 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
+		"slap",
 	},
 	pdw = {
 		"magOut",
@@ -169,6 +196,8 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
 	pump = { "round", "chamberBack", "chamberForward", "dry", "selector" },
 	autoshotgun = { "round", "chamberBack", "chamberForward", "boltRelease", "dry", "selector" },
@@ -181,8 +210,10 @@ local HANDLING: { [string]: { Handling } } = {
 		"chamberForward",
 		"dry",
 		"selector",
+		"tap",
+		"eject",
 	},
-	double = { "open", "close", "round", "magOut", "dry", "selector" },
+	double = { "open", "close", "round", "magOut", "dry", "selector", "eject" },
 }
 
 local SILENCED = 0.6

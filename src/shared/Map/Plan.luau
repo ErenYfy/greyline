@@ -3,7 +3,17 @@
 -- Studs from the middle of the map: +X east, +Z south.
 
 export type Path = { width: number, points: { { number } } } -- x, z and, if not 0, height
-export type Pad = { x0: number, z0: number, x1: number, z1: number, surface: string, y: number? }
+-- Whose background sound is heard there (AreaSounds).
+export type Sound = "sawmill" | "docks" | "factory" | "rails" | "town" | "radio"
+export type Pad = {
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	surface: string,
+	y: number?,
+	sound: Sound?,
+}
 export type Mound = { x: number, z: number, reach: number, high: number }
 
 local Plan = {}
@@ -44,15 +54,15 @@ Plan.canal = {
 -- Flat ground under buildings and yards.
 Plan.pads = {
 	{ x0 = 268, z0 = 284, x1 = 444, z1 = 434, surface = "gravel" }, -- gas station
-	{ x0 = -292, z0 = -884, x1 = 332, z1 = -378, surface = "gravel" }, -- factory
-	{ x0 = 430, z0 = -462, x1 = 922, z1 = 62, surface = "gravel" }, -- rail yard
-	{ x0 = -168, z0 = -120, x1 = 240, z1 = 136, surface = "turf" }, -- town, north half
-	{ x0 = -168, z0 = 136, x1 = 204, z1 = 402, surface = "turf" }, -- town, south half
-	{ x0 = -644, z0 = 180, x1 = -262, z1 = 484, surface = "turf" }, -- apartment blocks
-	{ x0 = -550, z0 = 512, x1 = -200, z1 = 648, surface = "gravel" }, -- docks
-	{ x0 = -392, z0 = 758, x1 = -306, z1 = 806, surface = "soil" }, -- barge landing
-	{ x0 = -640, z0 = -692, x1 = -376, z1 = -478, surface = "soil" }, -- sawmill
-	{ x0 = -872, z0 = -42, x1 = -790, z1 = 40, surface = "gravel", y = 30 }, -- radio hill
+	{ x0 = -292, z0 = -884, x1 = 332, z1 = -378, surface = "gravel", sound = "factory" }, -- factory
+	{ x0 = 430, z0 = -462, x1 = 922, z1 = 62, surface = "gravel", sound = "rails" }, -- rail yard
+	{ x0 = -168, z0 = -120, x1 = 240, z1 = 136, surface = "turf", sound = "town" }, -- town, north half
+	{ x0 = -168, z0 = 136, x1 = 204, z1 = 402, surface = "turf", sound = "town" }, -- town, south half
+	{ x0 = -644, z0 = 180, x1 = -262, z1 = 484, surface = "turf", sound = "town" }, -- apartment blocks
+	{ x0 = -550, z0 = 512, x1 = -200, z1 = 648, surface = "gravel", sound = "docks" }, -- docks
+	{ x0 = -392, z0 = 758, x1 = -306, z1 = 806, surface = "soil", sound = "docks" }, -- barge landing
+	{ x0 = -640, z0 = -692, x1 = -376, z1 = -478, surface = "soil", sound = "sawmill" }, -- sawmill
+	{ x0 = -872, z0 = -42, x1 = -790, z1 = 40, surface = "gravel", y = 30, sound = "radio" }, -- radio hill
 	{ x0 = 812, z0 = 778, x1 = 940, z1 = 896, surface = "gravel" }, -- south checkpoint
 	{ x0 = -994, z0 = 658, x1 = -946, z1 = 674, surface = "gravel" }, -- canal weir, north bank
 	{ x0 = -990, z0 = 778, x1 = -954, z1 = 794, surface = "soil" }, -- and south bank
