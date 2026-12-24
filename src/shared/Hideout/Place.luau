@@ -694,12 +694,12 @@ end
 -- The shelter itself -------------------------------------------------------------
 
 -- What the shared space looks like at each stage.
-local FLOORS: { [number]: Colour } = { [0] = { 128, 124, 114 }, { 146, 144, 136 }, { 176, 174, 166 } }
-local WALLS_RAW: { [number]: Colour } = { [0] = { 138, 134, 124 }, { 172, 170, 162 }, { 206, 208, 202 } }
+local FLOORS: { Colour } = { { 128, 124, 114 }, { 146, 144, 136 }, { 176, 174, 166 } }
+local WALLS_RAW: { Colour } = { { 138, 134, 124 }, { 172, 170, 162 }, { 206, 208, 202 } }
 
 local function shape(p: Part, stage: number)
 	local s = p.main
-	local ground, raw = FLOORS[stage], WALLS_RAW[stage]
+	local ground, raw = FLOORS[stage + 1], WALLS_RAW[stage + 1]
 	-- Ground cut open all round, as high as the walls.
 	local soil: Colour = { 92, 84, 72 }
 	for _, run in
@@ -722,7 +722,7 @@ local function shape(p: Part, stage: number)
 	s:box("concrete", ground, { 26, -4, 6 }, { 48, PIT, 30 })
 	s:box("concrete", raw, { -48, -4, -36 }, { 0, UP, -8 })
 	s:box("concrete", raw, { 0, -4, -36 }, { 24, DECK, -8 })
-	s:box("concrete", FLOORS[1], { 48, -1, -RANGE.z }, { RANGE.to, 0, RANGE.z })
+	s:box("concrete", FLOORS[2], { 48, -1, -RANGE.z }, { RANGE.to, 0, RANGE.z })
 	-- Stairs: walking follows Place.floors, so the steps themselves stop nobody.
 	for _, stair in Place.floors do
 		local to, axis = stair.to, stair.axis
@@ -890,7 +890,7 @@ end
 
 -- Ceilings: low over the stations, high over the middle, and what hangs there.
 local function above(p: Part, stage: number)
-	local s, raw = p.lid, WALLS_RAW[stage]
+	local s, raw = p.lid, WALLS_RAW[stage + 1]
 	s:box("concrete", raw, { -49, TOP, -37 }, { 49, TOP + 1, 31 })
 	s:box("concrete", RAW, { 49, HIGH, -RANGE.z - 1 }, { RANGE.to + 1, HIGH + 1, RANGE.z + 1 })
 	for _, spot in Place.spots do

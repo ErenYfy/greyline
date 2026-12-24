@@ -151,7 +151,7 @@ def material(surface, clear=0.0, glow=False, overlay=False):
         im.interpolation = "Cubic" if folder == "leaves/" else "Linear"
         link(im.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.85 if folder else 0.45
-        if surface in ("prints", "notices"):  # stencils show only their letters
+        if surface in ("prints", "notices", "stories"):  # stencils show only their letters
             alpha = im.outputs["Alpha"]
         if folder:
             if folder == "leaves/":  # alpha cut-out as the game does it, plus light through the leaf

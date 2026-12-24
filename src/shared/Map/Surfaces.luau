@@ -51,6 +51,7 @@ local Surfaces: { [string]: Surface } = {
 	slabs = { base = "Pavement", tile = 12 },
 	soil = { base = "Ground", tile = 14, terrain = "Ground" },
 	steel = { base = "Metal", tile = 6, metal = true },
+	stories = { base = "SmoothPlastic", tile = 1, picture = true },
 	tiles = { base = "CeramicTiles", tile = 5.6 },
 	turf = { base = "Grass", tile = 14, terrain = "Grass" },
 }
