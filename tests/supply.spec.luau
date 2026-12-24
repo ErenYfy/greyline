@@ -2,6 +2,7 @@
 -- The supply crate: when it comes, where it can land, and that there is
 -- something in it for whoever gets there first.
 local harness = require("./harness")
+local instances = require("./instances")
 local Server = require("./server")
 local Ground = harness.shared("Map/Ground")
 local Rules = harness.shared("Raid/Supply")
@@ -84,7 +85,12 @@ return {
 		assert(string.find(world.last(player, "ProgressNews")[1], "supply crate"))
 		local box = world.tagged("SupplyCrate")[1]
 		assert(box and not box.CanCollide and #world.tagged("Loot") == 0)
+		player.Character.PivotTo = instances.move
+		player.Character:PivotTo(harness.CFrame.new(land + Vector3.new(0.5, 3, 0)))
+		world.load("Characters").moved(player, land + Vector3.new(0.5, 3, 0))
 		world.pass(Rules.FALL + 0.5)
+		local away = player.Character:FindFirstChild("HumanoidRootPart").Position - land
+		assert(math.abs(away.X) > Rules.SIZE.X / 2 + 1, `still in the crate, {away}`)
 		assert(box.CanCollide)
 		local mark = world.tagged("Loot")[1]
 		assert(mark and mark:GetAttribute("Item") == "@crate")

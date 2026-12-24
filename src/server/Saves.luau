@@ -15,6 +15,7 @@ local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
+local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
@@ -37,6 +38,7 @@ export type Data = {
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
 	hideout: Hideout.State,
+	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	settings: Settings.Settings?, -- see server/Preferences
@@ -57,6 +59,7 @@ local TEMPLATE: Data = {
 	parcels = {},
 	offers = {},
 	hideout = Hideout.new(),
+	injuries = Injuries.new(),
 	known = {},
 	keys = {},
 	blame = Blame.new(),
@@ -82,7 +85,8 @@ local loaded: { (player: Player, data: Data) -> () } = {}
 local ending: { [Player]: boolean } = {} -- their last save is being made, no need for another
 local leaving: { (player: Player) -> () } = {}
 local entered: { (player: Player, person: Items.Item) -> () } = {}
-local settled: { (player: Player, data: Data, out: { Items.Item }) -> () } = {}
+type Settled = (player: Player, data: Data, out: { Items.Item }, alive: boolean) -> ()
+local settled: { Settled } = {}
 local messages: { (player: Player, data: Data, message: any) -> () } = {}
 
 function Saves.newUid(): string
@@ -231,8 +235,8 @@ function Saves.onEntered(callback: (player: Player, person: Items.Item) -> ())
 end
 
 -- Runs when a raid decided what someone has now, just before it's saved, with
--- what they brought out. Must not yield.
-function Saves.onSettled(callback: (player: Player, data: Data, out: { Items.Item }) -> ())
+-- what they brought out and whether they are alive. Must not yield.
+function Saves.onSettled(callback: Settled)
 	table.insert(settled, callback)
 end
 
@@ -246,9 +250,9 @@ function Saves.message(userId: number, message: any): boolean
 	return store:MessageAsync(`player_{userId}`, message)
 end
 
-local function settle(player: Player, data: Data, out: { Items.Item })
+local function settle(player: Player, data: Data, out: { Items.Item }, alive: boolean)
 	for _, callback in settled do
-		callback(player, data, out)
+		callback(player, data, out, alive)
 	end
 end
 
@@ -310,11 +314,11 @@ function Saves.extract(player: Player)
 	if data and person then
 		if borrowed[player] then
 			local out = everything(person)
-			settle(player, data, out)
+			settle(player, data, out, true)
 			table.insert(data.parcels, Parcels.new("drifter", out, os.time(), Saves.newUid()))
 		else
 			data.person = person
-			settle(player, data, { person })
+			settle(player, data, { person }, true)
 		end
 		raids[player], borrowed[player] = nil, nil
 		save(player)
@@ -344,7 +348,7 @@ function Saves.die(player: Player): Items.Item?
 			table.insert(data.lost, item)
 		end
 	end
-	settle(player, data, { kept })
+	settle(player, data, { kept }, false)
 	save(player)
 	return body
 end

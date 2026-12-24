@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
+local CareDesk = require("./CareDesk")
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -63,7 +64,9 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask))
 	end,
 	finish = function(ask, id)
-		return Hideout.finish(ask.state, ask.stash, id, ask.now)
+		local why = Hideout.finish(ask.state, ask.stash, id, ask.now)
+		CareDesk.send(ask.player) -- the medical room heals faster now
+		return why
 	end,
 	make = function(ask, id)
 		return Hideout.make(ask.state, ask.stash, id, ask.now)

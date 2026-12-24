@@ -293,7 +293,7 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 			awards(sheet, progress, { x = area.x, y = y, w = area.w, bottom = area.bottom, s = s })
 		elseif tab == "boards" then
 			for i, one in Boards.list do
-				local rows = if view.boards then view.boards[one.id] or {} else nil
+				local rows = if view.boards then view.boards[one.id] else nil
 				board(sheet, one, rows, one.value(progress), column(i))
 			end
 		else

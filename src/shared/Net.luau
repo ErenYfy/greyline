@@ -55,6 +55,7 @@ export type Name =
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
 	| "MarketMine" -- server: the offers you have up
+	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model
@@ -121,6 +122,7 @@ local NAMES: { Name } = {
 	"MarketRows",
 	"MarketMine",
 	"Boards",
+	"Injuries",
 	"Thunder",
 	"Models",
 	"LootNear",
@@ -156,6 +158,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	RaidLeave = true,
 	RaidWatch = true,
 	Boards = true,
+	Injuries = true,
 	LobbyAsk = true,
 	TraderAsk = true,
 	ProgressAsk = true,

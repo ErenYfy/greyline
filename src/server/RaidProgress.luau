@@ -6,7 +6,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Awards = require(ReplicatedStorage.Shared.Progress.Awards)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Drifters = require("./Drifters")
 local Hands = require("./Hands")
@@ -30,25 +29,9 @@ local RaidProgress = {}
 local TICK = 0.25
 local STILL = 2.5 -- studs you may move while hiding something
 
-local earned: { [Player]: { [string]: boolean } } = {} -- awards they have
 local limit = RateLimiter.new(2, 4)
 local hiding: { [Player]: number } = {} -- another number stops the old one
 local jobs = 0
-
--- Says so when something they did earned an award.
-local function awards(player: Player)
-	local progress, had = Progress.of(player), earned[player]
-	if progress == nil then
-		return
-	end
-	local now = Awards.reached(progress)
-	for _, award in if had then Awards.list else {} do
-		if now[award.id] and not (had :: any)[award.id] then
-			Progress.say(player, `Award  ·  {award.name}`)
-		end
-	end
-	earned[player] = now
-end
 
 local function middle(player: Player): BasePart?
 	local character = player.Character
@@ -200,7 +183,7 @@ local function onDeath(character: Model, death: Health.Death)
 			far = (body.Position - from.Position).Magnitude
 		end
 		Record.kill(progress.record, who, head, far)
-		awards(killer)
+		Progress.awards(killer)
 	end
 	Progress.count(killer, { kind = "kill", who = who, head = head, with = death.cause, area = area })
 end
@@ -223,17 +206,15 @@ local function onOut(player: Player, result: RaidFlow.Result)
 		Progress.addXp(player, Levels.out(result.time, result.found) * Home.help(player, "xp"))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
 	end
-	awards(player)
 	Progress.send(player)
 end
 
 function RaidProgress.start()
-	Saves.onLoaded(awards)
 	Health.onDeath(onDeath)
 	RaidFlow.onOut(onOut)
 	Net.event("QuestPlace").OnServerEvent:Connect(onPlace)
 	Players.PlayerRemoving:Connect(function(player)
-		hiding[player], earned[player] = nil, nil
+		hiding[player] = nil
 		limit:forget(player)
 	end)
 end

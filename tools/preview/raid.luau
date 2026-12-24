@@ -15,6 +15,7 @@ local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
 local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
+local Injuries = harness.shared("Health/Injuries")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
@@ -170,6 +171,11 @@ lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
 lobby.drifter = { standing = 1.4, readyAt = 0 }
 save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
+local hurt = Body.new()
+hurt.parts.leftLeg.hp, hurt.parts.leftLeg.broken = 21, true
+hurt.parts.thorax.hp, hurt.parts.stomach.hp, hurt.parts.rightArm.hp = 52, 48, 30
+screen.injuries = { state = Injuries.after(hurt, 20, 7000), speed = 1 }
+save("lobby-injured", LobbyLayout.solve(lobby, screen), "#000")
 lobby.queue = { leavesAt = 7237, players = 6, going = false, late = false }
 screen.notice = "Too late to stop"
 save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")
