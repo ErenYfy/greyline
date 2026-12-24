@@ -136,10 +136,15 @@ return {
 		for _, any in Guns.list do
 			local up = 0
 			for i = 1, any.magSize do
-				local kick, again = Recoil.shot(any.recoil, i, 0, false), Recoil.shot(any.recoil, i, 0, false)
+				local kick, again =
+					Recoil.shot(any.recoil, i, 0, "stand"), Recoil.shot(any.recoil, i, 0, "stand")
 				assert(kick.climb == again.climb and kick.side == again.side)
 				assert(kick.climb > 0 and math.deg(kick.climb) < 6 and math.abs(math.deg(kick.side)) < 3)
-				assert(Recoil.shot(any.recoil, i, 1, false).climb < kick.climb, "aiming steadies the gun")
+				assert(Recoil.shot(any.recoil, i, 1, "stand").climb < kick.climb, "aiming steadies the gun")
+				assert(
+					Recoil.shot(any.recoil, i, 0, "prone").climb
+						< Recoil.shot(any.recoil, i, 0, "crouch").climb
+				)
 				up += kick.climb
 			end
 			assert(math.deg(up) < 45)

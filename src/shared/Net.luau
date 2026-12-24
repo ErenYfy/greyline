@@ -11,7 +11,7 @@ export type Name =
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunState" -- server to owner: the true state after something didn't match
-	| "Stance" -- client: crouched
+	| "Stance" -- client: "stand", "crouch" or "prone", and leaning -1, 0 or 1
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
