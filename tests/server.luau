@@ -129,7 +129,8 @@ function Server.new(together: Shared?): any
 	local playersService: any = { PlayerAdded = signal(), PlayerRemoving = signal() }
 	function playersService.CreateHumanoidModelFromDescriptionAsync()
 		assert(not world.noBodies, "no body")
-		return instances.fresh(nil, nil)
+		world.lastBody = instances.fresh(nil, nil) -- an enemy's or a mannequin's
+		return world.lastBody
 	end
 	function playersService.GetPlayers()
 		return table.clone(world.players)
@@ -316,6 +317,20 @@ function Server.new(together: Shared?): any
 				}
 			end,
 		},
+		AssetService = {
+			GetGamePlacesAsync = function()
+				local all = { { Name = "Halvard", PlaceId = world.places.lobby } }
+				if world.places.raid ~= 0 then
+					table.insert(all, { Name = "Halvard Raid", PlaceId = world.places.raid })
+				end
+				return {
+					IsFinished = true,
+					GetCurrentPage = function()
+						return all
+					end,
+				}
+			end,
+		},
 		RunService = {
 			Heartbeat = heartbeat,
 			IsStudio = function()
@@ -373,13 +388,16 @@ function Server.new(together: Shared?): any
 		end,
 	}
 	local shared: { [string]: any } = {
-		game = {
-			PlaceId = 1,
+		game = setmetatable({
 			JobId = world.job,
 			GetService = function(_, name: string)
 				return assert(services[name], `no fake {name}`)
 			end,
-		},
+		}, {
+			__index = function(_, name)
+				return if name == "PlaceId" then world.places.lobby else nil
+			end,
+		}),
 		workspace = space,
 		Instance = { new = instances.new },
 		task = fakeTask,
@@ -449,8 +467,6 @@ function Server.new(together: Shared?): any
 				return load(string.match(what.path, "^/Common/(.+)$") :: string)
 			elseif what.path == "/Shared/Net" then
 				return net
-			elseif what.path == "/Shared/Raid/Places" then
-				return world.places
 			elseif what.path == "/Vendor/ProfileStore" then
 				return profileStore
 			end

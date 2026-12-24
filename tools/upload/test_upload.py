@@ -1,0 +1,169 @@
+"""Uploads a small pack to a pretend Roblox on this computer, with everything
+that can go wrong on the way: `python tools/upload/test_upload.py`"""
+
+import collections
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ids  # noqa: E402
+import upload  # noqa: E402
+
+KEY = "secret-key-for-the-test"
+
+
+class Pretend(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def answer(self, code, what, **headers):
+        body = json.dumps(what).encode()
+        self.send_response(code)
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        site, body = self.server, self.rfile.read(int(self.headers["Content-Length"]))
+        assert self.headers["x-api-key"] == KEY
+        about = json.loads(body.split(b"\r\n\r\n")[1].split(b"\r\n--")[0])
+        name, kind = about["displayName"], about["assetType"]
+        assert about["creationContext"]["creator"]["userId"] == "77"
+        with site.lock:
+            site.tries[name] += 1
+            if site.tries[name] <= site.busy.get(name, 0):
+                return self.answer(429, {"message": "Too many requests"}, Retry_After="0")
+            if name in site.bad:
+                return self.answer(400, {"message": f"bad file {KEY}"})
+            if kind == "Audio" and site.audio == 0:
+                return self.answer(429, {"message": "Monthly quota exceeded"})
+            site.audio -= kind == "Audio"
+            site.sent.append(name)
+            site.operations.append(name)
+            self.answer(200, {"path": f"operations/{len(site.operations)}"})
+
+    def do_GET(self):
+        site, number = self.server, int(self.path.rsplit("/", 1)[1])
+        with site.lock:
+            if site.asleep:
+                return self.answer(200, {"path": f"operations/{number}"})
+            state = {"moderationState": "MODERATION_STATE_APPROVED"}
+            done = {"assetId": str(1000 + number), "moderationResult": state}
+            self.answer(200, {"done": True, "response": done})
+
+
+class Uploading(unittest.TestCase):
+    def setUp(self):
+        self.site = ThreadingHTTPServer(("127.0.0.1", 0), Pretend)
+        self.site.lock, self.site.tries = threading.Lock(), collections.Counter()
+        self.site.sent, self.site.operations = [], []
+        self.site.busy, self.site.bad, self.site.audio, self.site.asleep = {}, set(), 100, False
+        threading.Thread(target=self.site.serve_forever, daemon=True).start()
+        self.address = f"http://127.0.0.1:{self.site.server_port}"
+        self.folder = tempfile.TemporaryDirectory()
+        self.pack = self.folder.name
+        self.write({"model/Guns/a": b"a", "picture/b": b"b", "sound/c": b"c", "sound/d": b"d"})
+
+    def tearDown(self):
+        self.site.shutdown()
+        self.site.server_close()
+        self.folder.cleanup()
+
+    def write(self, contents):
+        os.makedirs(f"{self.pack}/parts", exist_ok=True)
+        endings = {"model": ("Model", ".fbx"), "picture": ("Image", ".png"), "sound": ("Audio", ".wav")}
+        self.files = []
+        with zipfile.ZipFile(f"{self.pack}/parts/001.zip", "w") as part:
+            for i, (key, data) in enumerate(contents.items()):
+                kind, ending = endings[key.split("/")[0]]
+                part.writestr(f"{i}{ending}", data)
+                sha = hashlib.sha256(data).hexdigest()
+                self.files.append({"key": key, "kind": kind, "file": f"{i}{ending}", "part": "001.zip", "sha": sha})
+        with open(f"{self.pack}/plan.json", "w") as file:
+            json.dump({"files": self.files}, file)
+
+    def go(self):
+        journal = upload.Journal(f"{self.pack}/journal.jsonl")
+        site = upload.Roblox(self.address, KEY, 77, wait=0.001)
+        full, failed = upload.run(self.pack, [f for f in self.files if "asset" not in journal.of(f)], journal, site)
+        return journal, full, failed
+
+    def test_everything_once(self):
+        self.site.busy = {"Guns/a": 3}
+        journal, full, failed = self.go()
+        self.assertEqual((full, failed), ({}, []))
+        self.assertTrue(all(journal.of(f)["moderation"] == "Approved" for f in self.files))
+        self.go()
+        self.assertEqual(sorted(self.site.sent), ["Guns/a", "b", "c", "d"])
+
+    def test_stopped_while_roblox_works(self):
+        self.site.asleep = True
+        journal, _, _ = self.go()
+        self.assertTrue(all("asset" not in journal.of(f) for f in self.files))
+        with open(f"{self.pack}/journal.jsonl", "a") as file:
+            file.write('{"key": "sou')  # the power went
+        self.site.asleep = False
+        self.go()
+        journal, _, _ = self.go()
+        self.assertTrue(all("asset" in journal.of(f) for f in self.files))
+        self.assertEqual(len(self.site.sent), 4)
+
+    def test_sounds_run_out(self):
+        self.site.audio = 1
+        journal, full, failed = self.go()
+        self.assertEqual((list(full), failed), (["Audio"], []))
+        self.assertIn("asset", journal.of(self.files[1]))
+        self.site.audio = 100
+        self.go()
+        self.assertEqual(sorted(self.site.sent), ["Guns/a", "b", "c", "d"])
+
+    def test_bad_file_and_a_changed_one(self):
+        self.site.bad = {"b"}
+        _, _, failed = self.go()
+        self.assertEqual(len(failed), 1)
+        self.assertNotIn(KEY, failed[0])
+        self.site.bad = set()
+        self.write({"model/Guns/a": b"new", "picture/b": b"b", "sound/c": b"c", "sound/d": b"d"})
+        self.go()
+        self.assertEqual(sorted(self.site.sent), ["Guns/a", "Guns/a", "b", "c", "d"])
+
+    def test_dry_run_sends_nothing(self):
+        env = {**os.environ, "ROBLOX_API_KEY": KEY}
+        command = [sys.executable, f"{HERE}/upload.py", self.pack, "--user", "77", "--dry-run", "--api", self.address]
+        out = subprocess.run(command, env=env, capture_output=True, text=True, check=True).stdout
+        self.assertIn("Every file is there and whole.", out)
+        self.assertNotIn(KEY, out)
+        self.assertEqual(self.site.sent, [])
+        with zipfile.ZipFile(f"{self.pack}/parts/001.zip", "w") as part:
+            part.writestr("0.fbx", b"other")
+        self.assertEqual(subprocess.run(command, env=env, capture_output=True).returncode, 1)
+
+    def test_reading_the_meshes(self):
+        self.go()
+        asset = ids.uploaded(self.pack)["model/Guns/a"]
+        ids.plugin(self.pack, self.pack)
+        with open(f"{self.pack}/{ids.NAME}") as file:
+            self.assertIn(f'["model/Guns/a"] = {asset},', file.read())
+        row = {"key": "model/Guns/a", "asset": asset, "meshes": [{"name": "Barrel"}]}
+        with open(f"{self.pack}/studio.log", "w") as file:
+            file.write(f"2026 [print] GLMESH {json.dumps({**row, 'asset': 5})}\n")
+        self.assertFalse(ids.read(self.pack, self.pack, self.pack))
+        with open(f"{self.pack}/studio.log", "a") as file:
+            file.write(f"2026 [print] GLMESH {json.dumps(row)}\n")
+        self.assertTrue(ids.read(self.pack, self.pack, self.pack))
+        self.assertFalse(os.path.exists(f"{self.pack}/{ids.NAME}"))
+
+
+if __name__ == "__main__":
+    unittest.main()

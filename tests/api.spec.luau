@@ -4,6 +4,7 @@
 -- the code sets against Roblox's own list.
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 
 -- Names we use for something of our own.
 local OURS = { State = true, Data = true }
@@ -59,5 +60,22 @@ return {
 			end
 		end
 		assert(#wrong == 0, table.concat(wrong, ", "))
+	end,
+	["parts parked under the map lie above the height where Roblox removes them"] = function()
+		local paths = {}
+		files("src/client", paths)
+		files("src/shared", paths)
+		local lowest = 0
+		for _, path in paths do
+			for y in string.gmatch(fs.readFile(path), "CFrame%.new%(0, (%-%d+), 0%)") do
+				lowest = math.min(lowest, tonumber(y) :: number)
+			end
+		end
+		assert(lowest < -500, "nothing is parked any more")
+		for _, place in { "raid", "hideout" } do
+			local tree = serde.decode("json", fs.readFile(`{place}.project.json`)).tree
+			local limit = tree.Workspace["$properties"].FallenPartsDestroyHeight
+			assert(limit < lowest, `{place}: parts at {lowest} are removed at {limit}`)
+		end
 	end,
 }

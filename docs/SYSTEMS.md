@@ -18,7 +18,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | --- | --- | --- | --- |
 | Guns and movement | `shared/Guns`, `shared/View`, `shared/Movement`, `client/Gun*`, `client/Mover`, `server/GunServer` | `GunServer.onHit`, `.onShot`, `.shoot` (enemies), `.lower` (hands busy); `GunController.stow` (gun out of view), `.uid` and `.onHeld` (which gun is in the hands). A gun item's `durability` is its condition: 100 or none is new, 0 is scrap; `Guns/Wear` has the rules for heat, wear and jams. A part with a point `Light` or `Laser` is one (`Guns/Lamps`). `Movement.depth(character)` is how far down someone crouches | Items |
 | Inventory, loot and saves | `shared/Inventory`, `server/InventoryServer`, `server/Saves`, `server/Loot` | `Inventory.SPECIAL` (slots for items with `special = true`: quest tools and surgery kits, kept after dying); `InventoryServer.person`, `.touched` (after you change an item), `.open` (something to search), `.die`, `.extract`; `Saves.data` | Items |
-| Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `server/Rig` (joints of a new body, for players and enemies), `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn`, `.onPutBack` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
+| Raids and lobby | `shared/Raid`, `server/RaidFlow`, `server/Rosters`, `server/Travel`, `server/Characters`, `server/Rig` (joints of a new body; `Rig.new` makes one for an enemy or mannequin), `client/RaidHud`, `client/LobbyScreen`, `src/hideout`, `hideout.project.json` | `RaidFlow.onStart`, `.onOut` (how it ended for someone), `.left` (seconds), `.sameSquad`; `Characters.spawn`, `.remove`, `.moved`, `.onSpawn`, `.onPutBack` | Map parts tagged `PlayerSpawn` and `Extract`, `InventoryServer`, `Health` |
 | Levels and quests | `shared/Progress`, `server/Progress`, `server/RaidProgress`, `hideout/server/QuestDesk`, `client/ProgressClient`, `client/QuestScreen` | `Quests.level`, `Quests.done` (pure, on `Saves.Data.progress`); `Progress.level`, `.addXp`, `.count` (something quests wait for), `.say`; `QuestDesk.onTrust` (a finished quest earns trust with a trader) | `Health.onDeath`, `RaidFlow.onOut`, `Hands`, parts tagged `QuestSpot` |
 | Calls to the squad | `shared/Raid/Calls`, `server/Calls`, `client/Calls` | `Calls.onCall` on the server says who called what, for a voice | `RaidFlow.sameSquad` |
 | Insurance and parcels | `shared/Economy`, `server/Post`, `server/RaidInsurance`, `hideout/server/InsuranceDesk`, `client/InsuranceScreen` | `Post.note(userId, note)`: a parcel or note to anyone, online or not; `Saves.onEntered`, `.onSettled`, `.message` | `Saves`, Marks in the stash |
@@ -56,7 +56,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
-When the game is published, put the ids of both places in `shared/Raid/Places.luau`, make the lobby the start place, and give them `Hideout.rbxl` and `Raid.rbxl`. Until then, and in Studio, nobody travels: the raid place gives everyone a new life instead.
+The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid (`Raid.rbxl`). They find each other by name: the raid's name has "raid" in it, the lobby's doesn't (`shared/Raid/Places`). Until both are published, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
 ## Quests
 
@@ -124,6 +124,8 @@ Every sound is asked for by the name of its file, such as `steps/wood` or `guns/
 
 ## Getting models ready for upload
 
+The whole way from the repository to a private place is in `docs/UPLOAD.md`.
+
 `tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. Neither uploads anything.
 
 ## Guns and their parts
@@ -137,6 +139,14 @@ Where a part sits comes from its slot. `part.place` is only for guns it was meas
 In the lobby everything can be changed. In a raid a part takes a few seconds, and barrels, handguards and the like need the lobby.
 
 To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/preview/gunsmith.py`.
+
+## Keeping it fast
+
+- `Speed` has three levels of how much is drawn, from weak phones to good computers. `client/Speed` watches the frame rate and changes the level by itself; anything that can draw more or less asks `Speed.now()`.
+- Every lamp of the map is made switched off. `client/Nearby` lights the ones near the camera and gives only the nearest few shadows. It also leaves out pieces of other soldiers that are too small to see, and scopes bring them back.
+- The server only has the trunks of trees (tag `Tree`). `client/Trees` draws the tree on them: whole nearby, the light `<prop>_far` model further away. A new kind of tree needs both.
+- Shadows are only thrown by things at least one stud wide and high.
+- `lune run tools/speed/count.luau <out>/manifest.json` counts triangles, meshes, textures and lamps of a full raid, with the manifest of `tools/upload/export.py`. Run it after adding an area.
 
 ## Checking the hands
 
