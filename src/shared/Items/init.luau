@@ -17,6 +17,7 @@ local files: { { Types.Def } } = {
 	require("@self/Raid"),
 	require("@self/Grenades"),
 	require("@self/Melee"),
+	require("@self/Goods"),
 	require("@self/Headwear"),
 	require("@self/Bodywear"),
 }

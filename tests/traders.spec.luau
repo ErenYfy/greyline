@@ -1,0 +1,423 @@
+--!strict
+-- Prices, deals and what a trader remembers. The server part is at the end.
+local harness = require("./harness")
+local Server = require("./server")
+local Deals = harness.shared("Traders/Deals")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local Quests = harness.shared("Progress/Quests")
+local People = harness.shared("Traders/People")
+local Traders = harness.shared("Traders")
+local Vector3 = harness.Vector3
+
+local NOW = 1_800_000_000
+
+local made = 0
+local function uid(): string
+	made += 1
+	return `t{made}`
+end
+
+local function new(id: string, count: number?): any
+	local item = Inventory.new(id, uid())
+	item.count = count or item.count
+	return item
+end
+
+local function account(things: { any }, rep: number?): any
+	local mine: any = { stash = new("@stash"), traders = {}, progress = Quests.new() }
+	for _, item in things do
+		assert(Inventory.add(mine.stash, item) == nil)
+	end
+	for _, trader in Traders.list do
+		Deals.record(mine, trader.id, NOW).rep = rep or 0
+	end
+	return mine
+end
+
+local function count(root: any, id: string): number
+	local n = 0
+	Inventory.walk(root, function(item: any)
+		n += if item.id == id then item.count or 1 else 0
+		return false
+	end)
+	return n
+end
+
+local function whole(id: string): number
+	return Traders.value(Traders.make(id, uid))
+end
+
+-- The least Marks it takes to get one from a trader, or its value if nobody sells it.
+local function cost(id: string): number
+	local least = math.huge
+	for _, trader in Traders.list do
+		for _, offer in Traders.offers(trader.id) do
+			if offer.item == id and offer.price then
+				local rate = if offer.currency == "crowns" then Traders.offer("broker", "crowns").price else 1
+				least = math.min(least, offer.price * rate)
+			end
+		end
+	end
+	return if least == math.huge then whole(id) else least
+end
+
+-- The most Marks anyone pays for a new one.
+local function resale(id: string, many: number): number
+	local best = 0
+	for _, trader in Traders.list do
+		local item = Traders.make(id, uid)
+		item.count = if Items.get(id).stack > 1 then many else nil
+		local quote = Deals.quote(trader, { item })
+		if quote then
+			local rate = if quote.currency == "crowns" then Items.get("crowns").price * 0.92 else 1
+			best = math.max(best, quote.total * rate / (item.count or 1) * many)
+		end
+	end
+	return best
+end
+
+local function start(): (any, any, any, any)
+	local world = Server.new()
+	local inventory, saves, traders =
+		world.load("InventoryServer"), world.load("Saves"), world.load("TraderServer")
+	inventory.start()
+	saves.start()
+	traders.start()
+	local player = world.join(1, Vector3.new(0, 3, 0))
+	return world, inventory, saves, player
+end
+
+return {
+	["everything but marks can be sold to someone, and every trader has something at level 1"] = function()
+		for _, def in Items.list do
+			assert(def.id == "marks" or table.find(def.slots, "secure") or resale(def.id, 1) > 0, def.id)
+		end
+		for _, trader in Traders.list do
+			local offers = Traders.offers(trader.id)
+			assert(#offers > 0 and offers[1].level == 1, trader.id)
+			local seen = {}
+			for _, offer in offers do
+				assert(seen[offer.id] == nil and offer.level <= 4, offer.id)
+				seen[offer.id] = true
+			end
+		end
+	end,
+	["nobody gets rich by going from trader to trader"] = function()
+		for _, trader in Traders.list do
+			for _, offer in Traders.offers(trader.id) do
+				local paid = 0
+				if offer.price then
+					paid = offer.price
+						* (if offer.currency == "crowns" then Traders.offer("broker", "crowns").price else 1)
+				end
+				for _, want in offer.wants or {} do
+					paid += cost(want.id) * want.count
+				end
+				local back = resale(offer.item, offer.count)
+				assert(back < paid, `{trader.id} {offer.id}: pay {paid}, get {back}`)
+			end
+		end
+	end,
+	["a swap is cheaper than the shop price"] = function()
+		for _, swap in People.swaps do
+			local paid = 0
+			for _, want in swap.wants do
+				paid += whole(want.id) * want.count
+			end
+			local worth = whole(swap.gives.id) * swap.gives.count
+			-- Crowns for a thing: worth less than its price, but more than a sale pays.
+			if swap.gives.id == "crowns" then
+				assert(worth > resale(swap.wants[1].id, 1), swap.gives.id)
+			else
+				assert(paid < worth, `{swap.gives.id}: {paid} for {worth}`)
+			end
+		end
+	end,
+	["buying takes the marks and gives the item"] = function()
+		local mine = account({ new("marks", 5000), new("marks", 4000) })
+		local price = Traders.offer("ilse", "bandage").price
+		assert(Deals.buy(mine, "ilse", "bandage", 2, NOW, uid) == nil)
+		assert(count(mine.stash, "marks") == 9000 - price * 2 and count(mine.stash, "bandage") == 2)
+		assert(mine.traders.ilse.rep > 0)
+		assert(Deals.buy(mine, "ilse", "bandage", 2, NOW, uid) == "money")
+		assert(count(mine.stash, "marks") == 9000 - price * 2 and count(mine.stash, "bandage") == 2)
+	end,
+	["ammunition comes in stacks"] = function()
+		local mine = account({ new("marks", 50000) })
+		assert(Deals.buy(mine, "quartermaster", "ammo_556_fmj", 150, NOW, uid) == nil)
+		assert(count(mine.stash, "ammo_556_fmj") == 150)
+		assert(count(mine.stash, "marks") == 50000 - 150 * 90)
+		for _, placed in mine.stash.grids[1] do
+			assert(placed.item.id ~= "ammo_556_fmj" or placed.item.count <= 60)
+		end
+	end,
+	["a level has to be reached first"] = function()
+		local mine = account({ new("marks", 400000) })
+		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == "level")
+		mine.traders.ilse.rep = Traders.LEVELS[4]
+		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)
+		assert(Traders.level(0) == 1 and Traders.level(199.9) == 1 and Traders.level(200) == 2)
+	end,
+	["some things need a finished quest, and it exists and can be finished"] = function()
+		for trader, quests in People.quests do
+			local mine = account({}, Traders.LEVELS[4])
+			for item, id in quests do
+				local quest = assert(Quests.get(id), id)
+				assert(table.find(Quests.offered(quest.trader), quest), id)
+				local found = 0
+				for _, offer in Traders.offers(trader) do
+					if offer.item == item then
+						found += 1
+						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) == "quest", offer.id)
+						mine.progress.quests[id] = { counts = {}, done = true }
+						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) ~= "quest", offer.id)
+						mine.progress.quests[id] = nil
+					end
+				end
+				assert(found > 0, `{trader} never has {item}`)
+			end
+		end
+	end,
+	["money moves whole or not at all"] = function()
+		local stash = account({ new("marks", 500000), new("marks", 300) }).stash
+		assert(not Deals.pay(stash, "marks", 500301) and count(stash, "marks") == 500300)
+		for _, bad in { -5, 0.5, 0 / 0, math.huge } do
+			assert(not Deals.pay(stash, "marks", bad) and not Deals.receive(stash, "marks", bad, uid))
+		end
+		assert(Deals.pay(stash, "marks", 500100) and count(stash, "marks") == 200)
+		assert(Deals.receive(stash, "marks", 600000, uid) and count(stash, "marks") == 600200)
+		while Inventory.add(stash, new("pliers")) == nil do
+		end
+		assert(not Deals.receive(stash, "marks", 1000000, uid) and count(stash, "marks") == 600200)
+	end,
+	["the shelf runs out and fills up again"] = function()
+		local mine = account({ new("marks", 400000) })
+		local most = Traders.offer("ilse", "bandage").most
+		assert(Deals.buy(mine, "ilse", "bandage", most, NOW, uid) == nil)
+		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW, uid) == "stock")
+		local _, wait = Traders.restock("ilse", NOW)
+		assert(wait > 0 and wait <= Traders.RESTOCK)
+		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW + wait - 1, uid) == "stock")
+		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW + wait, uid) == nil)
+	end,
+	["odd counts and names get nothing"] = function()
+		local mine = account({ new("marks", 400000) })
+		for _, bad in { 0, -1, 0.5, 0 / 0, math.huge, 1e9 } do
+			assert(Deals.buy(mine, "ilse", "bandage", bad, NOW, uid) == "count", `{bad}`)
+		end
+		assert(Deals.buy(mine, "nobody", "bandage", 1, NOW, uid) == "gone")
+		assert(Deals.buy(mine, "ilse", "ar556_sentry", 1, NOW, uid) == "gone")
+		assert(Deals.sell(mine, "nobody", { "x" }, NOW, uid) == "gone")
+		assert(Deals.sell(mine, "ilse", {}, NOW, uid) == "count")
+		assert(count(mine.stash, "marks") == 400000)
+	end,
+	["a full stash changes nothing"] = function()
+		local mine = account({ new("marks", 400000) })
+		while Inventory.add(mine.stash, new("pliers")) == nil do
+		end
+		local before = count(mine.stash, "pliers")
+		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW, uid) == "space")
+		assert(count(mine.stash, "marks") == 400000 and count(mine.stash, "pliers") == before)
+		assert(
+			mine.traders.ilse.rep == 0
+				and Deals.left(mine.traders.ilse, Traders.offer("ilse", "bandage"), NOW) > 0
+		)
+	end,
+	["the last coin makes room for what it buys"] = function()
+		local mine = account({ new("marks", Traders.offer("ilse", "bandage").price) })
+		while Inventory.add(mine.stash, new("pliers")) == nil do
+		end
+		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW, uid) == nil)
+		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
+	end,
+	["a swap takes whole things, not used or free ones"] = function()
+		local mine = account({ new("coffee_can"), new("coffee_can"), new("chocolate_bar") })
+		assert(Deals.buy(mine, "ilse", "swap_medkit_field", 1, NOW, uid) == "things")
+		local free = new("chocolate_bar")
+		free.issued = true
+		Inventory.add(mine.stash, free)
+		assert(Deals.buy(mine, "ilse", "swap_medkit_field", 1, NOW, uid) == "things")
+		Inventory.add(mine.stash, new("chocolate_bar"))
+		assert(Deals.buy(mine, "ilse", "swap_medkit_field", 1, NOW, uid) == nil)
+		assert(count(mine.stash, "medkit_field") == 1 and count(mine.stash, "coffee_can") == 0)
+		assert(Inventory.contains(mine.stash, free.uid))
+		local used = new("medkit_field")
+		used.uses = 1
+		local other = account({ used })
+		assert(Deals.has(other.stash, "medkit_field") == 0)
+	end,
+	["selling pays for what is loaded and less for what is used"] = function()
+		local tinker, medic = Traders.get("quartermaster"), Traders.get("ilse")
+		local rifle, mag = new("ar556_sentry"), new("mag_ar556_30")
+		local bare = Traders.worth(tinker, rifle)
+		mag.rounds = table.create(30, "ammo_556_fmj")
+		rifle.parts = { magazine = mag }
+		harness.near(Traders.worth(tinker, rifle) - bare, (whole("mag_ar556_30") + 30 * 90) * 0.5, 1e-6)
+		mag.issued = true
+		harness.near(Traders.worth(tinker, rifle), bare, 1e-6)
+		local kit = new("medkit_field")
+		local whole = Traders.worth(medic, kit)
+		kit.uses = 30
+		assert(Traders.worth(medic, kit) < whole * 0.5)
+	end,
+	["several things sell in one go, or none do"] = function()
+		local a, b, gun = new("bandage"), new("water_bottle"), new("ar556_sentry")
+		local mine = account({ a, b, gun })
+		assert(Deals.sell(mine, "ilse", { a.uid, gun.uid }, NOW, uid) == "unwanted")
+		assert(Deals.sell(mine, "ilse", { a.uid, a.uid }, NOW, uid) == "gone")
+		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
+		assert(Deals.sell(mine, "ilse", { a.uid, b.uid }, NOW, uid) == nil)
+		assert(count(mine.stash, "marks") == (2500 + 7000) * 0.5 and count(mine.stash, "bandage") == 0)
+		harness.near(mine.traders.ilse.rep, 4.75, 1e-6)
+	end,
+	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
+		local Kit = harness.shared("Inventory/Kit")
+		local person, stash = new("@person"), new("@stash")
+		Kit.give(person, stash, uid)
+		for _, trader in Traders.list do
+			for _, root in { person, stash } do
+				Inventory.walk(root, function(item: any)
+					if item ~= root then
+						assert(item.issued and Traders.worth(trader, item) == nil, item.id)
+					end
+					return false
+				end)
+			end
+		end
+		local free, bought = new("ammo_556_fmj", 10), new("ammo_556_fmj", 10)
+		free.issued = true
+		local box = new("@stash")
+		Inventory.add(box, free)
+		assert(Inventory.add(box, bought) == nil and free.count == 10)
+		assert(Inventory.merge(box, bought.uid, box, free.uid) == "space")
+	end,
+	["the Broker trades in Crowns and changes money"] = function()
+		local coin = new("silver_coin")
+		local mine = account({ coin, new("marks", 1350) })
+		assert(Deals.buy(mine, "broker", "crowns", 9, NOW, uid) == nil)
+		assert(count(mine.stash, "crowns") == 9 and count(mine.stash, "marks") < 135)
+		assert(mine.traders.broker.rep == 0, "changing money is not trading")
+		assert(Deals.sell(mine, "broker", { coin.uid }, NOW, uid) == nil)
+		assert(count(mine.stash, "crowns") == 9 + math.floor(18000 * 0.6 / 130))
+		local crowns: any = nil
+		Inventory.walk(mine.stash, function(item: any)
+			crowns = if item.id == "crowns" then item else crowns
+			return false
+		end)
+		local amount, marks = crowns.count, count(mine.stash, "marks")
+		assert(Deals.sell(mine, "quartermaster", { crowns.uid }, NOW, uid) == "unwanted")
+		assert(Deals.sell(mine, "broker", { crowns.uid }, NOW, uid) == nil)
+		assert(count(mine.stash, "marks") == marks + math.floor(amount * 130 * 0.92 + 1e-6))
+	end,
+	["a bag with something in it isn't bought"] = function()
+		local bag: any = { uid = "bag", id = "bandage", uses = 1, grids = { { { item = new("pliers") } } } }
+		local worth, why = Traders.worth(Traders.get("ilse"), bag)
+		assert(worth == nil and why == "filled")
+	end,
+	["the screen fits every window and shows the same deal the server makes"] = function()
+		local Layout = harness.shared("Traders/TraderLayout")
+		local Sheet = harness.shared("Menu/Sheet")
+		local coin = new("silver_coin")
+		local mine = account({ coin, new("marks", 9000), new("pliers") }, 300)
+		local function solve(w: number, h: number, more: any): (any, any)
+			local view: any = {
+				width = w,
+				height = h,
+				now = NOW,
+				stash = mine.stash,
+				records = mine.traders,
+				progress = mine.progress,
+				trader = "ilse",
+				count = 1,
+				table = {},
+				shelfScroll = 0,
+				stashScroll = 0,
+			}
+			for key, value in more do
+				view[key] = value
+			end
+			return Layout.solve(view)
+		end
+		local function has(sheet: any, action: string): any
+			for _, e in sheet do
+				if e.action and e.action.name == action then
+					return e
+				end
+			end
+			return nil
+		end
+		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1366, 768 }, { 2560, 1080 }, { 800, 600 } } do
+			for _, trader in Traders.list do
+				for _, offer in Traders.offers(trader.id) do
+					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
+					assert(areas.shelf.x >= 0 and areas.stash.x + areas.stash.w <= size[1])
+					local can = Deals.check(mine.stash, mine.traders[trader.id], mine.progress, offer, 1, NOW)
+						== nil
+					assert((has(sheet, "buy") ~= nil) == can, `{trader.id} {offer.id}`)
+				end
+			end
+		end
+		local sheet = solve(1920, 1080, { trader = "broker", table = { coin.uid } })
+		assert(has(sheet, "sell"))
+		sheet = solve(1920, 1080, { trader = "ilse", table = { coin.uid } })
+		assert(has(sheet, "sell") == nil, "she doesn't want it")
+		local all, food = solve(1920, 1080, {}), solve(1920, 1080, { filter = "food" })
+		assert(#food < #all and has(food, "pick").action.arg == "ration_can")
+		-- Scrolled under the top bar, a tile can't be clicked there.
+		local tall = solve(1920, 1080, { trader = "ilse", shelfScroll = 40 })
+		local first = has(tall, "pick")
+		assert(Sheet.at(tall, first.x + 5, 170) == nil and Sheet.at(tall, first.x + 5, 180).name == "filter")
+		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
+	end,
+	["a deal in the lobby changes the save and the screen"] = function()
+		local world, inventory, saves, player = start()
+		inventory.lobby(player)
+		local data = saves.data(player)
+		local before = count(data.stash, "marks")
+		assert(before > 0, "a new player has something to spend")
+		world.ask(player, "TraderAsk", "look")
+		assert(world.last(player, "TraderState"))
+		world.ask(player, "TraderAsk", "buy", "ilse", "tourniquet", 1)
+		assert(world.last(player, "TraderNo") == nil, tostring((world.last(player, "TraderNo") or {})[1]))
+		assert(count(data.stash, "marks") == before - 4500 and count(data.stash, "tourniquet") >= 1)
+		assert(world.last(player, "TraderState")[1].ilse.bought.tourniquet == 1)
+		local told = false
+		for _, message in world.sent do
+			told = told or (message.name == "InventoryRoot" and message.args[1] == data.stash.uid)
+		end
+		assert(told and inventory.person(player) == data.person)
+	end,
+	["no deals in a raid, and none with someone else's things"] = function()
+		local world, inventory, saves, player = start()
+		inventory.wear(player, saves.enter(player))
+		local data = saves.data(player)
+		local before = count(data.stash, "marks")
+		world.ask(player, "TraderAsk", "buy", "ilse", "tourniquet", 1)
+		assert(count(data.stash, "marks") == before)
+		local a, b = world.join(2, Vector3.new(0, 3, 0)), world.join(3, Vector3.new(0, 3, 0))
+		inventory.lobby(a)
+		inventory.lobby(b)
+		local coin = new("silver_coin")
+		Inventory.add(saves.data(a).stash, coin)
+		world.ask(b, "TraderAsk", "sell", "broker", { coin.uid })
+		assert(world.last(b, "TraderNo")[1] == "gone" and count(saves.data(a).stash, "silver_coin") == 1)
+	end,
+	["nonsense asks do nothing and break nothing"] = function()
+		local world, inventory, saves, player = start()
+		inventory.lobby(player)
+		local before = count(saves.data(player).stash, "marks")
+		local junk: { any } =
+			{ 0 / 0, -1, 0.5, "", "ilse", "bandage", {}, { 5 }, { a = "b" }, true, math.huge }
+		for _, name in { "buy", "sell", "look", "nothing", 5, {} } :: { any } do
+			for _, a in junk do
+				for _, b in junk do
+					world.pass(0.25)
+					world.ask(player, "TraderAsk", name, a, b, a)
+					world.ask(player, "TraderAsk", name, "ilse", "bandage", a)
+				end
+			end
+		end
+		assert(count(saves.data(player).stash, "marks") == before)
+	end,
+}

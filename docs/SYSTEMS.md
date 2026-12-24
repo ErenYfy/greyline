@@ -23,10 +23,11 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Stamina, load and skills | `shared/Stamina`, `shared/Progress/Skills`, `server/Fitness` | Character attributes `LoadSpeed`, `LoadNoSprint`, `LoadShare`, `SkillLegs`, `SkillRecoil`, `SkillTreat`, `SkillHands`; `Mover.stamina`; `Fitness.train` | `Health`, `InventoryServer.onRound`, `Characters` |
 | Health and damage | `shared/Health` (a new medical or food item needs a line in `Health/Using`), `server/Health`, `client/Health` | `Health.add`, `.setArmor`, `.patch` (enemies), `.hit`, `.damage` and `.blast`, `.onHurt`, `.onDeath`, `.alive`, `.condition`; character attributes `HurtSpeed`, `HurtNoSprint`, `HurtShake`, `HandsBusy` (who has the hands: "health", "grenade" or "melee"). Bodies stay in `workspace.Bodies` | `GunServer.onHit`, `InventoryServer`, Items (`armor`, `medical`, `food`) |
 | Grenades and melee | `shared/Grenades`, `shared/Melee`, `shared/HandSounds`, `shared/View/HandPose`, `server/Grenades`, `server/Melee`, `server/Hands`, `client/Grenades`, `client/Melee`, `client/ItemView`, `client/Ears`, `client/Sfx`, `client/HitSounds`, `client/Acts`, `shared/View/ActPose` | `Grenades.throw`, `.onBang`, `.smoked`, `.live` and `Melee.strike` (enemies); `Flash.exposure`; `Hands.take` and `.free` for anything else that needs both hands; `Hands.act(character, act)` for what others see an enemy's hands do ("pull <item>", "throw", "toss", "swing <weapon>", "heavy <weapon>", "treat <item>", nil when done); `Ears.group` for every sound in the world; `ItemView.held` and `.world` | `Health.hit`, `Health.blast`, `InventoryServer`, `GunController.stow`, item models at `ReplicatedStorage.Assets.Items.<id>` |
+| Traders | `shared/Traders`, `shared/Items/Goods`, `server/TraderServer`, `client/TraderScreen` | `TraderServer.trust` (quests), `Traders.value` (what an item is worth); money is the items `marks` and `crowns` in the stash (`Deals.has`) | `Saves.data`, `InventoryServer.touched`, `LootRoll.sort`, item prices |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones) | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry`, `shared/View/CarryPose`, `client/Look` | gun in both hands, crouched legs, looking up and down, for players and enemies | Character attributes `Holding`, `Crouched`, `Prone`, `Lean`, `Pitch`, `Low`, `Reloading`, `HandsBusy` |
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/MenuSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world (doors, weather and mines have files, but no code yet), `MenuSounds.play("menu/confirm")` for menus. Buttons click by themselves | `Echo.place`, attributes `Crouched` and `Holding`, `InventoryClient` |
-| Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style`; the trader screen comes next | Inventory |
+| Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`, colours in `Menu/Style` | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
 | Wearing gear | `shared/Wear`, `server/Wear`, `client/Wear`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together) | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
@@ -61,6 +62,12 @@ Parts with these CollectionService tags, invisible and without collision. Withou
 - `PlayerSpawn`: the first enemies stay away from here.
 
 Cover needs no marks. Enemies see through parts with a transparency above 0.2.
+
+## How traders pick their stock
+
+There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
+
+Gear from the free start kit has `issued` set. Traders don't take it, so nobody can earn by dying.
 
 ## Worn item models
 
