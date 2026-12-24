@@ -18,6 +18,7 @@ local Progress = require(Common.Progress)
 local RaidFlow = require(Common.RaidFlow)
 local RaidProgress = require(Common.RaidProgress)
 local Saves = require(Common.Saves)
+local Wear = require(Common.Wear)
 local Range = require("@self/Range")
 
 -- Brass and other loose bits touch the ground but never a player.
@@ -40,6 +41,7 @@ Characters.onSpawn(function(_, character)
 end)
 Loot.start()
 InventoryServer.start()
+Wear.start()
 Saves.onLeaving(Health.leave) -- after the inventory, which puts their gear on the body
 Saves.start()
 Progress.start()

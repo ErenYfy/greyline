@@ -4,6 +4,10 @@
 -- checked in a second without Roblox.
 local harness = require("./harness")
 local Cover = harness.shared("Ai/Cover")
+local Cloud = harness.shared("Grenades/Cloud")
+local Flash = harness.shared("Grenades/Flash")
+local Flight = harness.shared("Grenades/Flight")
+local Grenades = harness.shared("Grenades")
 local GunState = harness.shared("Guns/GunState")
 local Gunner = harness.shared("Ai/Gunner")
 local Guns = harness.shared("Guns")
@@ -13,6 +17,7 @@ local Mind = harness.shared("Ai/Mind")
 local Routes = harness.shared("Ai/Routes")
 local Senses = harness.shared("Ai/Senses")
 local Squad = harness.shared("Ai/Squad")
+local Throws = harness.shared("Ai/Throws")
 local Vector3 = harness.Vector3
 
 local arena = {}
@@ -42,6 +47,9 @@ function arena.new(boxes: { Box }, seed: number, size: number?)
 		now = 0,
 		random = arena.random(seed),
 		log = {} :: { string },
+		bombs = {} :: { any },
+		clouds = {} :: { any },
+		thrown = {} :: { [string]: number },
 		blocked = {} :: { [number]: boolean },
 	}
 	return setmetatable(self, { __index = arena }) :: any
@@ -78,6 +86,15 @@ function arena.clear(self: any, from: any, to: any): boolean
 		end
 	end
 	return true
+end
+
+function arena.sees(self: any, from: any, to: any): boolean
+	for _, cloud in self.clouds do
+		if Cloud.hides(cloud.at, Cloud.radius(cloud.kind.smoke, self.now - cloud.since), from, to) then
+			return false
+		end
+	end
+	return arena.clear(self, from, to)
 end
 
 function arena.free(self: any, x: number, z: number): boolean
@@ -169,6 +186,9 @@ function arena.add(self: any, spec: any): any
 		heals = kind.heals,
 		healTill = nil,
 		steps = {},
+		grenades = table.clone(spec.grenades or {}), -- sort to item id
+		blindTill = 0,
+		busyTill = 0,
 		shots = 0,
 		hits = 0,
 		walk = spec.walk,
@@ -211,7 +231,7 @@ function arena.world(self: any, p: any): any
 	}
 end
 
-function arena.noise(self: any, by: any, at: any, loudness: number)
+function arena.noise(self: any, by: any, at: any, loudness: number, nameless: boolean?)
 	for _, p in self.people do
 		if p.alive and p.mind and p.side ~= by.side then
 			local distance = (p.position - at).Magnitude
@@ -221,7 +241,14 @@ function arena.noise(self: any, by: any, at: any, loudness: number)
 				local doubt = Senses.doubt(strength, distance)
 				local angle = self.random() * 6.28
 				local guess = at + Vector3.new(math.cos(angle), 0, math.sin(angle)) * doubt * self.random()
-				Mind.hear(p.mind, arena.world(self, p), by, guess, strength, p.position)
+				Mind.hear(
+					p.mind,
+					arena.world(self, p),
+					if nameless then nil else by,
+					guess,
+					strength,
+					p.position
+				)
 			end
 		end
 	end
@@ -309,7 +336,8 @@ local function sense(self: any, p: any, dt: number)
 		end
 		local eye = eyeOf(p)
 		local rate = 0
-		if arena.clear(self, eye, eyeOf(other)) or arena.clear(self, eye, chestOf(other)) then
+		local blind = self.now < p.blindTill
+		if not blind and (arena.sees(self, eye, eyeOf(other)) or arena.sees(self, eye, chestOf(other))) then
 			rate = Senses.notice(p.kind.eyes, eye, p.look, {
 				position = chestOf(other),
 				speed = other.velocity.Magnitude,
@@ -327,6 +355,99 @@ local function sense(self: any, p: any, dt: number)
 	end
 end
 
+-- A grenade in the air. Walls stop it dead, the ground lets it bounce.
+function arena.throw(self: any, by: any, id: string, from: any, velocity: any)
+	local kind = Grenades.get(id)
+	self.thrown[kind.kind] = (self.thrown[kind.kind] or 0) + 1
+	table.insert(self.log, `{math.round(self.now * 10) / 10}s {by.name} throws {id}`)
+	table.insert(self.bombs, {
+		kind = kind,
+		by = by,
+		flight = Flight.new(from, velocity),
+		till = self.now + kind.fuse,
+	})
+end
+
+local function bang(self: any, bomb: any)
+	local at = bomb.flight.position
+	arena.noise(self, bomb.by, at, Senses.LOUDNESS[bomb.kind.kind], true)
+	if bomb.kind.smoke then
+		table.insert(self.clouds, { kind = bomb.kind, at = at, since = self.now })
+		return
+	end
+	for _, p in self.people do
+		if p.mind and bomb.kind.kind == "frag" then
+			Mind.bang(p.mind)
+		end
+		local distance = (p.position - at).Magnitude
+		if not p.alive or not arena.clear(self, at + Vector3.new(0, 0.5, 0), chestOf(p)) then
+			continue
+		end
+		if bomb.kind.kind == "flash" then
+			local ready = if p.side == bomb.by.side then 0.25 else 1
+			p.blindTill = self.now + Flash.BLIND * ready * Flash.exposure(eyeOf(p), p.look, at)
+		elseif distance < 32 then
+			p.health -= 1.3 * (1 - distance / 32)
+			self.blasted = (self.blasted or 0) + (if p.side == bomb.by.side then 0 else 1)
+			self.own = (self.own or 0) + (if p.side == bomb.by.side then 1 else 0)
+			if p.health <= 0 then
+				die(self, p, bomb.by)
+			end
+		end
+	end
+end
+
+local function fly(self: any, dt: number)
+	local function cast(from: any, move: any): any
+		if from.Y >= 0 and from.Y + move.Y < 0 then
+			return { Position = from - move * (from.Y / move.Y), Normal = Vector3.yAxis }
+		elseif not arena.clear(self, from, from + move) then
+			return { Position = from, Normal = -(move * Vector3.new(1, 0, 1)).Unit }
+		end
+		return nil
+	end
+	for i = #self.bombs, 1, -1 do
+		local bomb = self.bombs[i]
+		Flight.step(bomb.flight, dt, cast)
+		if self.now >= bomb.till then
+			table.remove(self.bombs, i)
+			bang(self, bomb)
+		end
+	end
+end
+
+-- Follows an order to throw, like the server does: pin first, then the throw.
+local function throwing(self: any, p: any, order: any)
+	local function clear(a: any, b: any): boolean
+		return arena.clear(self, a, b)
+	end
+	local pulled = p.pulled
+	if pulled then
+		if self.now >= pulled.till then
+			p.pulled = nil
+			p.busyTill = self.now + Grenades.AFTER
+			local kind = Grenades.get(pulled.id)
+			local plan = Throws.plan(kind, eyeOf(p), pulled.at, clear)
+			local velocity = if plan
+				then Throws.spread(plan.velocity, 3, self.random)
+				else Grenades.velocity(((pulled.at - eyeOf(p)) * Vector3.new(1, 0, 1)).Unit, false)
+			arena.throw(self, p, pulled.id, eyeOf(p), velocity)
+		end
+		return
+	end
+	local throw = order.throw
+	if throw == nil or self.now < p.busyTill or p.healTill then
+		return
+	end
+	local id = p.grenades[throw.sort]
+	local plan = Throws.plan(Grenades.get(id), eyeOf(p), throw.at, clear)
+	Mind.threw(p.mind, arena.world(self, p), throw, plan and plan.bang)
+	if plan then
+		p.grenades[throw.sort] = nil
+		p.pulled = { id = id, at = throw.at, till = self.now + Grenades.PULL }
+	end
+end
+
 local function friends(self: any, p: any): { any }
 	local list = {}
 	for _, other in self.people do
@@ -340,6 +461,7 @@ end
 function arena.step(self: any)
 	local dt = TICK
 	self.now += dt
+	fly(self, dt)
 	for _, p in self.people do
 		if not p.alive then
 			continue
@@ -359,6 +481,14 @@ function arena.step(self: any)
 		if self.now >= p.thinkAt then
 			p.thinkAt = self.now + THINK
 			sense(self, p, THINK)
+			for _, bomb in self.bombs do
+				local at = bomb.flight.position
+				if bomb.kind.kind == "frag" and arena.sees(self, eyeOf(p), at + Vector3.new(0, 0.3, 0)) then
+					if (at - eyeOf(p)).Unit:Dot(p.look) > 0.5 or (at - eyeOf(p)).Magnitude < 14 then
+						Mind.grenade(p.mind, arena.world(self, p), at, p.position)
+					end
+				end
+			end
 			p.order = Mind.think(p.mind, arena.world(self, p), {
 				position = p.position,
 				look = p.look,
@@ -370,6 +500,12 @@ function arena.step(self: any)
 				spares = GunState.canReload(p.state),
 				reloading = p.state.reload ~= nil,
 				healing = p.healTill ~= nil,
+				blind = self.now < p.blindTill,
+				grenades = {
+					frag = p.grenades.frag ~= nil,
+					flash = p.grenades.flash ~= nil,
+					smoke = p.grenades.smoke ~= nil,
+				},
 				stuck = p.stuck == true,
 			})
 			p.states[p.order.state] = (p.states[p.order.state] or 0) + THINK
@@ -382,6 +518,7 @@ function arena.step(self: any)
 		if order == nil then
 			continue
 		end
+		throwing(self, p, order)
 		p.crouched = order.crouch and order.move == nil
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
@@ -422,7 +559,7 @@ function arena.step(self: any)
 		if pull and Gunner.inTheWay(friends(self, p), eye, p.gunner.direction, reach + 120) then
 			pull = false
 		end
-		if pull and target and p.healTill == nil then
+		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				bullet(self, p, eye, p.gunner.direction)
 				Gunner.fired(p.gunner, p.skill, reach, self.random)

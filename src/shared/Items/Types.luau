@@ -13,6 +13,8 @@ export type Def = {
 	stack: number, -- 1 when it doesn't stack
 	slots: { Slot }, -- where it can be worn; empty for most items
 	grids: { { w: number, h: number } }?, -- space inside: bags, rigs, cases
+	partSlots: { Slot }?, -- helmets and mounts: what can be fitted
+	fits: { string }?, -- fitted parts: the ids they go on
 	-- What it does. One entry per thing it can do, each read by one system.
 	gun: string?, -- id in Guns
 	grenade: string?, -- id in Grenades
@@ -21,6 +23,7 @@ export type Def = {
 	ammo: Ammo?,
 	armor: Armor?,
 	medical: Medical?,
+	hearing: number?, -- headsets: how much louder quiet sounds get
 	food: { energy: number, water: number, time: number }?,
 	key: { uses: number }?,
 	money: boolean?,
@@ -41,6 +44,15 @@ export type Slot =
 	| "armband"
 	| "secure"
 	| "magazine" -- on a gun
+	-- On a helmet, night vision on its mount.
+	| "mount"
+	| "nightVision"
+	| "light"
+	| "visor"
+	| "ears"
+	| "jaw"
+	| "plate"
+	| "cover"
 
 export type Ammo = {
 	caliber: string,
