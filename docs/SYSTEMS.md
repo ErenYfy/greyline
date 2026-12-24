@@ -156,6 +156,7 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 - `Speed` has three levels of how much is drawn, from weak phones to good computers. `client/Speed` watches the frame rate and changes the level by itself; anything that can draw more or less asks `Speed.now()`.
 - Every lamp of the map is made switched off. `client/Nearby` lights the ones near the camera and gives only the nearest few shadows. It also leaves out pieces of other soldiers that are too small to see, and scopes bring them back.
 - The server only has the trunks of trees (tag `Tree`). `client/Trees` draws the tree on them: whole nearby, the light `<prop>_far` model further away. A new kind of tree needs both.
+- Guns in other hands and on the ground are the light models (`GunsLite`, `GunPartsLite`), your own is the full one. `Pieces.of` takes the full one where there is no light one.
 - Shadows are only thrown by things at least one stud wide and high.
 - `lune run tools/speed/count.luau <out>/manifest.json` counts triangles, meshes, textures and lamps of a full raid, with the manifest of `tools/upload/export.py`. Run it after adding an area.
 
