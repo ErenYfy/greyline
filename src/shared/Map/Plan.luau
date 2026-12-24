@@ -75,7 +75,7 @@ Plan.places = {
 	stand = { x = -820, z = -470, w = 36, d = 36, surface = "soil", y = 5 },
 	hunters = { x = -540, z = -850, w = 52, d = 44, surface = "soil", y = -3 },
 	barn = { x = -470, z = -190, w = 64, d = 52, surface = "soil", y = 4 },
-	halt = { x = -40, z = -270, w = 68, d = 34, surface = "gravel" },
+	halt = { x = -44, z = -270, w = 68, d = 34, surface = "gravel" },
 	camp = { x = 720, z = -800, w = 48, d = 44, surface = "soil" },
 	drums = { x = 600, z = -680, w = 48, d = 44, surface = "soil", y = -1 },
 	farm = { x = 690, z = 330, w = 76, d = 60, surface = "soil", y = 3 },
