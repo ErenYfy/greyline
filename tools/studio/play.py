@@ -26,6 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "../..")
 ROBLOX = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox")
 PLUGIN = "GameWatch.lua"
+PLAYING = 700_000  # KB that Roblox takes only in a game
+LEAST = 1500  # MB that stay free; several players start several Studios
 # The copy gets a way in where players use keys and the mouse.
 KEYS = """_G.WatchKeys = {
 	press = function(action: any)
@@ -167,6 +169,12 @@ def studio():
     return max(found, key=os.path.getmtime)
 
 
+def free_memory():
+    from quiet import free_memory as free  # Windows only
+
+    return free()
+
+
 LOG = "==== "  # before the name of each log
 
 
@@ -180,9 +188,25 @@ def logs(since):
     return lines
 
 
-def play(built, seconds):
+def crowded():
+    """Why this must not go on: somebody plays here, or the memory runs out."""
+    # Roblox stays in the tray with little memory after a game is closed.
+    asked = ["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq RobloxPlayerBeta.exe"]
+    for line in subprocess.run(asked, capture_output=True, text=True, check=False).stdout.splitlines():
+        size = re.sub(r"\D", "", line.split('","')[-1]) if line.startswith('"') else ""
+        if size and int(size) > PLAYING:
+            return "somebody plays Roblox on this computer"
+    if free_memory() < LEAST:
+        return "too little memory left"
+    return None
+
+
+def play(built, seconds, several):
     from quiet import Quiet  # Windows only
 
+    if several and crowded():
+        print(f"Not started: {crowded()}")
+        return []
     since, plugins = time.time(), f"{ROBLOX}/Plugins"
     os.makedirs(plugins, exist_ok=True)
     shutil.copy(f"{HERE}/run.luau", f"{plugins}/{PLUGIN}")
@@ -194,6 +218,10 @@ def play(built, seconds):
         while time.time() < last and ours.running():
             time.sleep(5)
             if any("GLWATCH over" in line for line in logs(since)):
+                break
+            why = crowded() if several else None
+            if why:
+                print(f"Stopped early: {why}")
                 break
         else:
             print(f"Studio never said it was over. Running: {ours.running()}, windows: {ours.windows()}")
@@ -249,7 +277,7 @@ def main():
     built = build(args.place, args.out, args.players, args.seconds, args.assets)
     if args.only_build:
         return
-    lines = play(built, args.seconds)
+    lines = play(built, args.seconds, args.players > 1)
     with open(f"{args.out}/{args.place}.log", "w", encoding="utf-8") as file:
         file.write("\n".join(lines))
     tell(lines)

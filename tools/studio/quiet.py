@@ -60,6 +60,22 @@ kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 kernel.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
+class Memory(ctypes.Structure):
+    _fields_ = [
+        ("length", wintypes.DWORD),
+        ("load", wintypes.DWORD),
+        *[(name, ctypes.c_uint64) for name in ("total", "free", "t2", "f2", "t3", "f3", "extended")],
+    ]
+
+
+def free_memory():
+    """MB of real memory nobody uses."""
+    memory = Memory()
+    memory.length = ctypes.sizeof(memory)
+    kernel.GlobalMemoryStatusEx(ctypes.byref(memory))
+    return memory.free // 2**20
+
+
 class Quiet:
     def __init__(self, command):
         self.desktop = user.CreateDesktopW(DESKTOP, None, None, 0, ALL, None)
