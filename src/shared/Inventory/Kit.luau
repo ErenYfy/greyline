@@ -20,6 +20,7 @@ local MEDICAL = { "bandage", "tourniquet", "medkit_pocket" }
 local function magazine(newUid: Inventory.NewUid): Item
 	local mag = Inventory.new(MAGAZINE, newUid())
 	mag.rounds = table.create(30, AMMO)
+	mag.freeRounds = 30
 	return mag
 end
 

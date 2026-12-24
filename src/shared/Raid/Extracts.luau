@@ -13,6 +13,7 @@ export type Def = {
 	chance: number?, -- open in this share of the raids; always when left out
 	key: string?, -- item that opens it, for everybody, for the rest of the raid
 	pay: number?, -- Marks, each player for themselves
+	together: boolean?, -- needs everyone of the squad who is still alive, two at least
 	call: { item: string, arrives: number, waits: number }?, -- a pickup that has to be called
 }
 
@@ -30,6 +31,7 @@ export type Status =
 	| "key"
 	| "pay"
 	| "call"
+	| "squad" -- not everyone is here, or there is nobody else
 	| "coming" -- the pickup is on its way
 
 local Extracts = {}
@@ -39,6 +41,7 @@ local list: { Def } = {
 	{ id = "logging_road", name = "Logging Road", stay = 7 },
 	{ id = "canal_barge", name = "Canal Barge", stay = 10, chance = 0.5 },
 	{ id = "freight_gate", name = "Freight Gate", stay = 7, key = "key_freight_gate" },
+	{ id = "canal_weir", name = "Canal Weir", stay = 8, together = true },
 	{ id = "south_checkpoint", name = "South Checkpoint", stay = 7, pay = 3000 },
 	{
 		id = "radio_mast",
@@ -70,8 +73,14 @@ function Extracts.new(def: Def, random: () -> number): Exit
 end
 
 -- What it says to this player now. The number is when that changes: when the
--- pickup arrives, or when it leaves again.
-function Extracts.status(exit: Exit, who: number, now: number): (Status, number?)
+-- pickup arrives, or when it leaves again. `here` and `alive` count their squad.
+function Extracts.status(
+	exit: Exit,
+	who: number,
+	now: number,
+	here: number?,
+	alive: number?
+): (Status, number?)
 	local def = exit.def
 	if not exit.open then
 		return "closed", nil
@@ -79,6 +88,8 @@ function Extracts.status(exit: Exit, who: number, now: number): (Status, number?
 		return "key", nil
 	elseif def.pay and not exit.paid[who] then
 		return "pay", nil
+	elseif def.together and ((alive or 1) < 2 or (here or 1) < (alive or 1)) then
+		return "squad", nil
 	elseif def.call then
 		local arrives = exit.calledAt and exit.calledAt + def.call.arrives
 		if arrives == nil or now >= arrives + def.call.waits then

@@ -96,6 +96,14 @@ return {
 		assert(Extracts.status(mast, ME, 110) == "call")
 		assert(Extracts.use(mast, ME, person({ { id = "field_radio" } }), 200))
 	end,
+	["the weir opens for a whole squad, not for one alone"] = function()
+		local weir = exit("canal_weir")
+		assert(Extracts.status(weir, ME, 0) == "squad" and Extracts.status(weir, ME, 0, 1, 1) == "squad")
+		assert(Extracts.status(weir, ME, 0, 2, 3) == "squad")
+		assert(Extracts.status(weir, ME, 0, 2, 2) == "open" and Extracts.status(weir, ME, 0, 4, 4) == "open")
+		-- The others don't care who is there.
+		assert(Extracts.status(exit("rail_tunnel"), ME, 0, 1, 4) == "open")
+	end,
 	["a turned zone holds what's inside it"] = function()
 		local at = CFrame.new(100, 5, 0) * CFrame.Angles(0, math.rad(45), 0)
 		local size = Vector3.new(20, 10, 4)

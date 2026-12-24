@@ -16,6 +16,7 @@ local EXITS = {
 	logging_road = Vector3.new(-800, 5, -800),
 	canal_barge = Vector3.new(-200, 5, 800),
 	freight_gate = Vector3.new(0, 5, -900),
+	canal_weir = Vector3.new(-950, 5, 700),
 	south_checkpoint = Vector3.new(850, 5, 900),
 	radio_mast = Vector3.new(-850, 5, 0),
 }
@@ -169,7 +170,7 @@ return {
 		local b2, c2 = raid.join(2, nil, ticket), raid.join(3, nil, ticket)
 		raid.pass(1)
 		state = raid.last(b2, "RaidState")[1]
-		assert(state.phase == "running" and #state.exits == 6 and #state.squad == 2)
+		assert(state.phase == "running" and #state.exits == 7 and #state.squad == 2)
 		local function at(player: any): any
 			return player.humanoid.RootPart.Position
 		end
@@ -397,6 +398,33 @@ return {
 			assert(id ~= "freight_gate" or Inventory.find(kept, "carried_key_freight_gate").item.uses == 1)
 			assert(id ~= "radio_mast" or not Inventory.contains(kept, "carried_field_radio"))
 		end
+	end,
+	["the weir needs the whole squad and lets everyone out together"] = function()
+		local game = Server.shared()
+		game.memory.weir = {
+			id = "weir",
+			leavesAt = 1_800_000_100,
+			squads = { { ids = { 1, 2 }, home = "home" }, { ids = { 3 }, home = "home" } },
+		}
+		local world = raidServer(game, 100)
+		local ticket = { raid = "weir" }
+		local a, b, c = world.join(1, nil, ticket), world.join(2, nil, ticket), world.join(3, nil, ticket)
+		world.pass(2)
+		local function says(player: any): any
+			local message = world.last(player, "RaidExit")
+			return message and message[1]
+		end
+		stand(world, c, EXITS.canal_weir)
+		stand(world, a, EXITS.canal_weir)
+		world.pass(10)
+		assert(says(c).status == "squad" and says(a).status == "squad", "one was enough")
+		assert(result(world, a) == nil and result(world, c) == nil)
+		stand(world, b, EXITS.canal_weir)
+		world.pass(1)
+		assert(says(a).status == "open" and says(b).leaveAt and says(c).status == "squad")
+		world.pass(9)
+		assert(result(world, a).outcome == "extracted" and result(world, b).outcome == "extracted")
+		assert(result(world, c) == nil)
 	end,
 	["a closed barge stays closed"] = function()
 		local world = Server.new()
