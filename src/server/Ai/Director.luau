@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Bosses = require(ReplicatedStorage.Shared.Ai.Bosses)
 local Enemy = require("./Enemy")
 local Eyes = require("./Eyes")
+local Rooms = require(ReplicatedStorage.Shared.Ai.Rooms)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
+local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 
 type Group = {
@@ -27,10 +29,13 @@ local Director = {}
 local WATCHED = 700 -- studs: from further away nobody can tell someone appeared
 local RETRY = 4 -- seconds
 local APART = 7
+local HOLDS = 0.45 -- how often drifters in a building stay in it
 local SETTLED = 45 -- seconds before someone with a long gun watches the map
 local ALONE = 10 -- studs around a place for one
 local HELP_FROM = 420 -- studs: help comes from somewhere in the area
 local HELP_WAITS = 40 -- seconds
+
+local MAP: Rooms.Walls = { places = Places.near, clear = Eyes.clear }
 
 local startedAt: number? = nil
 local wave = 0
@@ -223,6 +228,12 @@ function Director.step(
 		return {}
 	end
 	local squad = Squad.new(new.radio)
+	-- Some have settled in the building they were in.
+	squad.holds = new.place == "drifter"
+		and not new.roams
+		and new.to == nil
+		and Rooms.inside(MAP, spot.position)
+		and Enemy.random() < HOLDS
 	local walk = patrol(if new.roams then nil else spot.zone)
 	if #walk == 0 then
 		walk = { spot.position }

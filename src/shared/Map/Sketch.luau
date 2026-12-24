@@ -34,10 +34,22 @@ export type Light = {
 	cone: number?, -- degrees, points down; none means all round
 }
 
+-- Where people see, shoot and walk through a wall, or go to another floor. For
+-- the enemies (Ai/Places); nothing of it is built.
+export type Opening = {
+	kind: "window" | "door" | "stairs",
+	at: { number }, -- the middle of it, on the floor of the storey
+	out: { number }, -- x and z of where it leads: outside for an outer wall, away from stairs
+	wide: number,
+	low: number, -- from the floor
+	high: number,
+}
+
 export type Sketch = {
 	pieces: { Piece },
 	marks: { Mark },
 	lights: { Light },
+	openings: { Opening },
 	origin: { number },
 	box: (
 		self: Sketch,
@@ -70,6 +82,17 @@ export type Sketch = {
 		attributes: { [string]: string | number }?,
 		turn: number?,
 		size: { number }?
+	) -> (),
+	opening: (
+		self: Sketch,
+		kind: "window" | "door" | "stairs",
+		x: number,
+		y: number,
+		z: number,
+		out: { number },
+		wide: number,
+		low: number?,
+		high: number?
 	) -> (),
 	fire: (self: Sketch, x: number, y: number, z: number) -> (),
 	door: (
@@ -129,7 +152,10 @@ local Sketch = {}
 Sketch.__index = Sketch
 
 function Sketch.new(x: number, y: number, z: number): Sketch
-	return setmetatable({ pieces = {}, marks = {}, lights = {}, origin = { x, y, z } }, Sketch) :: any
+	return setmetatable(
+			{ pieces = {}, marks = {}, lights = {}, openings = {}, origin = { x, y, z } },
+			Sketch
+		) :: any
 end
 
 local function world(self: any, x: number, y: number, z: number): { number }
@@ -275,6 +301,27 @@ function Sketch.mark(
 end
 
 -- A drum with a fire in it, standing on the ground at the point.
+function Sketch.opening(
+	self: any,
+	kind: "window" | "door" | "stairs",
+	x: number,
+	y: number,
+	z: number,
+	out: { number },
+	wide: number,
+	low: number?,
+	high: number?
+)
+	table.insert(self.openings, {
+		kind = kind,
+		at = world(self, x, y, z),
+		out = out,
+		wide = wide,
+		low = low or 0,
+		high = high or 8,
+	})
+end
+
 function Sketch.fire(self: any, x: number, y: number, z: number)
 	Sketch.prop(self, "burning_drum", x, y, z, (x * 37 + z * 11) % 360)
 	Sketch.mark(self, "Fire", x, y + 2.75, z, { Size = 1 })

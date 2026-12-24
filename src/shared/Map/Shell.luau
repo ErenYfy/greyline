@@ -214,6 +214,28 @@ local function lift(holes: { Hole }?, y: number, along: number, top: number): { 
 	return lifted
 end
 
+-- Tells the enemies about the doors and windows of a wall. The ones too high or
+-- too small to shoot through don't count.
+local function openings(self: any, y: number, along: string, at: number, holes: { Hole }, out: number)
+	for _, hole in holes do
+		local wide, middle = hole.to - hole.from, (hole.from + hole.to) / 2
+		local low, high = hole.low - y, hole.high - y
+		if wide < 2 or low > 4 or high < 5.2 then
+			continue
+		end
+		self.s:opening(
+			if low < 1 then "door" else "window",
+			if along == "x" then middle else at,
+			y,
+			if along == "x" then at else middle,
+			if along == "x" then { 0, out } else { out, 0 },
+			wide,
+			low,
+			high
+		)
+	end
+end
+
 function Shell.outer(self: any, storey: number, side: Side, holes: { Hole }?)
 	table.insert(self.outers, { storey = storey, side = side, holes = holes or {} })
 	local o: Options = self.o
@@ -241,6 +263,14 @@ function Shell.outer(self: any, storey: number, side: Side, holes: { Hole }?)
 		skins = if far then { self.lining, self.skin } else { self.skin, self.lining },
 		holes = lift(holes, low, start, high),
 	})
+	openings(
+		self,
+		low,
+		if along then "x" else "z",
+		at + thick / 2,
+		lift(holes, low, start, high),
+		if far then 1 else -1
+	)
 end
 
 function Shell.inner(
@@ -275,6 +305,8 @@ function Shell.inner(
 		skins = { self.lining, self.lining },
 		holes = lift(holes, low, start, top),
 	})
+	local middle = (if along == "x" then o.z else o.x) + at
+	openings(self, low, along, middle, lift(holes, low, start, top), 1)
 end
 
 -- Leaves a hole in the floor of a storey (or in the roof, one above the last).
@@ -361,7 +393,10 @@ function Shell.stairs(self: any, storey: number, x: number, z: number, wide: num
 		math.max(z, fz) + side[2],
 	}
 	self:void(storey + 1, r[1], r[2], r[3], r[4])
-	local y = self:level(storey + 1)
+	local y, o = self:level(storey + 1), self.o
+	local back = { -d[1], -d[2] }
+	self.s:opening("stairs", o.x + x, self:level(storey), o.z + z, back, wide)
+	self.s:opening("stairs", o.x + fx, y, o.z + fz, d, wide)
 	railing(self, y, x - side[1], z - side[2], x + side[1], z + side[2]) -- over the foot
 	for _, k in { -1, 1 } do
 		railing(self, y, x + k * side[1], z + k * side[2], fx + k * side[1], fz + k * side[2])
@@ -423,6 +458,17 @@ function Shell.dogleg(self: any, storey: number, x: number, z: number, wide: num
 		back
 	)
 	self:void(storey + 1, x, z, x + w, z + deep)
+	-- You arrive beside where you started.
+	local away = { -d[1], -d[2] }
+	self.s:opening("stairs", o.x + foot[1], self:level(storey), o.z + foot[2], away, wide)
+	self.s:opening(
+		"stairs",
+		o.x + foot[1] + (if alongX then 0 else wide),
+		self:level(storey + 1),
+		o.z + foot[2] + (if alongX then wide else 0),
+		away,
+		wide
+	)
 end
 
 -- A floor or catwalk at any height inside the building.

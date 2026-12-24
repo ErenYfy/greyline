@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Lamps = require(ReplicatedStorage.Shared.Map.Lamps)
 local Layout = require(ReplicatedStorage.Shared.Map)
+local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Plan = require(ReplicatedStorage.Shared.Map.Plan)
 local Props = require(ReplicatedStorage.Shared.Map.Props)
 local Sketch = require(ReplicatedStorage.Shared.Map.Sketch)
@@ -233,6 +234,7 @@ local function build(name: string, sketch: Sketch.Sketch)
 		end
 		rest()
 	end
+	Places.add(sketch.openings)
 	for _, light in sketch.lights do
 		lamp(light, area, false)
 	end

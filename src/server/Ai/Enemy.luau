@@ -28,6 +28,7 @@ local Melee = require(ReplicatedStorage.Shared.Melee)
 local Memory = require(ReplicatedStorage.Shared.Ai.Memory)
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local MeleeServer = require("../Melee")
+local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Routes = require(ReplicatedStorage.Shared.Ai.Routes)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
@@ -215,6 +216,7 @@ function Enemy.world(e: Enemy): Mind.World
 		body = function()
 			return Bodies.near(e.model, e.head.Position)
 		end,
+		places = Places.near,
 	}
 end
 
@@ -395,7 +397,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.words += 1
 		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
 	end
-	local calm = order.state == "patrol" or order.state == "follow"
+	local calm = order.state == "patrol" or order.state == "follow" or order.state == "post"
 	e.model:SetAttribute("Low", (calm or order.pace == "run" and order.move ~= nil) and order.target == nil)
 	local busy = e.throwing ~= nil or now < e.busyTill
 	local up = order.state == UP

@@ -89,7 +89,8 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 		g.wait = skill.reaction * (0.8 + random() * 0.5)
 		g.error = skill.wild
 		g.burst = 0
-		g.aimHead = random() < skill.head
+		-- Never the head at once: a first burst can be survived with good armor.
+		g.aimHead = false
 	end
 	g.since = 0
 

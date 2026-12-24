@@ -3,6 +3,13 @@
 -- hear, shoot and bleed. It runs the game's own Ai code, so whole fights can be
 -- checked in a second without Roblox.
 local harness = require("./harness")
+local Armor = harness.shared("Health/Armor")
+local Ballistics = harness.shared("Guns/Ballistics")
+local Flesh = harness.shared("Health/Body")
+local Gunsmith = harness.shared("Gunsmith")
+local Items = harness.shared("Items")
+local WearRules = harness.shared("Wear/Rules")
+local Zones = harness.shared("Health/Zones")
 local Cover = harness.shared("Ai/Cover")
 local Cloud = harness.shared("Grenades/Cloud")
 local Flash = harness.shared("Grenades/Flash")
@@ -55,33 +62,22 @@ function arena.new(boxes: { Box }, seed: number, size: number?)
 	return setmetatable(self, { __index = arena }) :: any
 end
 
--- Straight line against every box.
+-- Straight line against every box. By far the most asked question here, so it
+-- makes no tables.
 function arena.clear(self: any, from: any, to: any): boolean
 	local fx, fy, fz = from.X, from.Y, from.Z
 	local dx, dy, dz = to.X - fx, to.Y - fy, to.Z - fz
+	-- Never quite zero, so a line along a wall needs no special case.
+	dx = if math.abs(dx) < 1e-9 then 1e-9 else dx
+	dy = if math.abs(dy) < 1e-9 then 1e-9 else dy
+	dz = if math.abs(dz) < 1e-9 then 1e-9 else dz
 	for _, box in self.boxes do
-		local t0, t1 = 0, 1
-		local open = true
-		for _, axis in { { fx, dx, box.x0, box.x1 }, { fz, dz, box.z0, box.z1 }, { fy, dy, 0, box.height } } do
-			local o, d, low, high = axis[1], axis[2], axis[3], axis[4]
-			if math.abs(d) < 1e-9 then
-				if o < low or o > high then
-					open = false
-					break
-				end
-			else
-				local a, b = (low - o) / d, (high - o) / d
-				if a > b then
-					a, b = b, a
-				end
-				t0, t1 = math.max(t0, a), math.min(t1, b)
-				if t0 > t1 then
-					open = false
-					break
-				end
-			end
-		end
-		if open then
+		local x0, x1 = (box.x0 - fx) / dx, (box.x1 - fx) / dx
+		local z0, z1 = (box.z0 - fz) / dz, (box.z1 - fz) / dz
+		local y0, y1 = -fy / dy, (box.height - fy) / dy
+		local t0 = math.max(0, math.min(x0, x1), math.min(z0, z1), math.min(y0, y1))
+		local t1 = math.min(1, math.max(x0, x1), math.max(z0, z1), math.max(y0, y1))
+		if t0 <= t1 then
 			return false
 		end
 	end
@@ -170,7 +166,7 @@ end
 
 -- side: people on different sides are enemies. `brain` false makes a dummy.
 function arena.add(self: any, spec: any): any
-	local kind = Kinds.get(spec.kind or "drifter")
+	local kind = if type(spec.kind) == "table" then spec.kind else Kinds.get(spec.kind or "drifter")
 	local person: any = {
 		name = spec.name or `p{#self.people + 1}`,
 		side = spec.side,
@@ -181,7 +177,7 @@ function arena.add(self: any, spec: any): any
 		alive = true,
 		crouched = spec.crouched or false,
 		kind = kind,
-		skill = Kinds.skills[spec.skill or "regular"],
+		skill = if type(spec.skill) == "table" then spec.skill else Kinds.skills[spec.skill or "regular"],
 		gun = Guns.get("ar556_sentry"),
 		heals = kind.heals,
 		healTill = nil,
@@ -198,8 +194,23 @@ function arena.add(self: any, spec: any): any
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
+	local loadout = spec.loadout
+	if loadout then
+		-- Real things: the gun and round, armor that wears out, a body with zones.
+		person.flesh = Flesh.new(kind.tough)
+		person.ammo = loadout.ammo and Items.get(loadout.ammo)
+		person.gun = if loadout.gun then Gunsmith.gun(loadout.gun) else person.gun
+		person.armor = {}
+		for _, item in loadout.person.parts do
+			local def = Items.get(item.id)
+			local armor = def and WearRules.armor(def, true)
+			if armor then
+				table.insert(person.armor, { armor = armor, item = item })
+			end
+		end
+	end
 	person.state = GunState.new(person.gun, 4)
-	person.state.mode = 3
+	person.state.mode = table.find(person.gun.modes, "auto") or table.find(person.gun.modes, "semi") or 1
 	if spec.brain ~= false then
 		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new())
 		person.gunner = Gunner.new(person.look, self.random() * 1000)
@@ -268,10 +279,69 @@ local function die(self: any, p: any, by: any)
 	end
 end
 
+-- Where on a real body a bullet struck: `side` studs from the middle, `y` over
+-- the feet. The front of the body is where it looks.
+local function zoneAt(p: any, side: number, y: number, direction: any): (string?, string?)
+	local up = if p.crouched then y + 1.7 else y
+	if up > 5.2 or side > 2 then
+		return nil, nil
+	elseif up > 4 then
+		if side > 0.6 then
+			return nil, nil
+		end
+		local front = if direction:Dot(p.look) < 0 then -0.6 else 0.6
+		local size = Vector3.new(1.2, 1.2, 1.2)
+		return "head", Zones.area("head", Vector3.new(side, up - 4.6, front), size)
+	elseif up > 2 and side > 1 then
+		return "leftArm", nil
+	elseif side > 1 then
+		return nil, nil
+	elseif up > 2.4 then
+		return "thorax", nil
+	end
+	return if up > 2 then "stomach" else "leftLeg", nil
+end
+
+-- What one bullet does to somebody with a real body.
+local function wound(self: any, by: any, p: any, zone: string, area: string?, distance: number)
+	local ammo = by.ammo.ammo
+	local speed = Ballistics.speedAt(by.gun, ammo.speed, distance / Ballistics.STUDS)
+	local result = Armor.resolve({
+		damage = Ballistics.damage(ammo.damage, speed),
+		penetration = ammo.penetration * speed,
+		armorDamage = ammo.armorDamage,
+	}, zone, area, p.armor, self.random)
+	Flesh.hurt(p.flesh, zone, result.wound, self.random)
+	-- For looking into why somebody won.
+	local list = p.taken or {}
+	p.taken = list
+	table.insert(list, `{zone} {area or ""} {math.floor(result.wound.damage)}`)
+end
+
+local function condition(p: any)
+	local hp, max = Flesh.total(p.flesh)
+	p.health = if p.flesh.dead then 0 else math.max(hp / max, 1e-3)
+end
+
+-- Hurt by something that isn't a bullet: a blade or a blast. `share` of all health.
+local function batter(self: any, p: any, share: number)
+	if p.flesh then
+		local zone = Zones.list[1 + math.floor(self.random() ^ 1.5 * #Zones.list)]
+		Flesh.hurt(
+			p.flesh,
+			if zone == "head" then "thorax" else zone,
+			{ damage = share * 100, light = 0.4, heavy = 0.15, broken = 0 },
+			self.random
+		)
+		condition(p)
+	else
+		p.health -= share
+	end
+end
+
 -- One bullet, against bodies seen as upright boxes. 0.42 of health per hit.
 local function bullet(self: any, p: any, origin: any, direction: any)
-	p.shots += 1
-	local nearest, best = nil, math.huge
+	local nearest, best, struck = nil, math.huge, nil
 	for _, other in self.people do
 		if other ~= p and other.alive then
 			local flat = (other.position - origin) * Vector3.new(1, 0, 1)
@@ -281,19 +351,29 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 				local at = origin + direction * along
 				local off = ((at - other.position) * Vector3.new(1, 0, 1)).Magnitude
 				local top = if other.crouched then 3.6 else 5.2
-				if off < 0.95 and at.Y > 0 and at.Y < top and arena.clear(self, origin, at) then
-					nearest, best = other, along
+				local zone, area = nil, nil
+				if other.flesh then
+					zone, area = zoneAt(other, off, at.Y, direction)
+				elseif off < 0.95 and at.Y < top then
+					zone = "thorax"
+				end
+				if zone and at.Y > 0 and arena.clear(self, origin, at) then
+					nearest, best, struck = other, along, { zone = zone, area = area }
 				end
 			end
 		end
 	end
-	arena.noise(self, p, p.position, Senses.LOUDNESS.shot)
 	if nearest then
 		if nearest.side == p.side then
 			self.friendly = (self.friendly or 0) + 1
 		end
 		p.hits += 1
-		nearest.health -= 0.3 / nearest.kind.tough
+		if nearest.flesh and p.ammo then
+			wound(self, p, nearest, struck.zone, struck.area, best)
+			condition(nearest)
+		else
+			nearest.health -= 0.3 / nearest.kind.tough
+		end
 		if nearest.mind and nearest.side ~= p.side then
 			Mind.hurt(nearest.mind, arena.world(self, nearest), p, p.position, nearest.position)
 			Gunner.flinch(nearest.gunner, nearest.skill)
@@ -393,7 +473,7 @@ local function bang(self: any, bomb: any)
 			local ready = if p.side == bomb.by.side then 0.25 else 1
 			p.blindTill = self.now + Flash.BLIND * ready * Flash.exposure(eyeOf(p), p.look, at)
 		elseif distance < 32 then
-			p.health -= 1.3 * (1 - distance / 32)
+			batter(self, p, 1.3 * (1 - distance / 32))
 			self.blasted = (self.blasted or 0) + (if p.side == bomb.by.side then 0 else 1)
 			self.own = (self.own or 0) + (if p.side == bomb.by.side then 1 else 0)
 			if p.health <= 0 then
@@ -472,11 +552,23 @@ function arena.step(self: any)
 		if not p.alive then
 			continue
 		end
+		if p.flesh then
+			Flesh.tick(p.flesh, dt, false)
+			condition(p)
+			if p.flesh.dead then
+				die(self, p, p)
+				continue
+			end
+		end
 		GunState.finishReload(p.gun, p.state, self.now)
 		if p.healTill and self.now >= p.healTill then
 			p.healTill = nil
 			p.heals -= 1
 			p.health = math.min(1, p.health + 0.5)
+			if p.flesh then
+				Flesh.patch(p.flesh, 0.45)
+				condition(p)
+			end
 		end
 		if p.mind == nil then
 			if p.walk then
@@ -499,7 +591,7 @@ function arena.step(self: any)
 				position = p.position,
 				look = p.look,
 				health = p.health,
-				bleeding = false,
+				bleeding = p.flesh ~= nil and Flesh.bleeding(p.flesh),
 				heals = p.heals,
 				rounds = GunState.rounds(p.state),
 				magSize = p.gun.magSize,
@@ -529,6 +621,7 @@ function arena.step(self: any)
 		if order == nil then
 			continue
 		end
+		local hurt = if p.flesh then Flesh.effects(p.flesh) else { speed = 1, shake = 1 }
 		throwing(self, p, order)
 		p.crouched = order.crouch and order.move == nil
 		if order.heal and p.healTill == nil and p.heals > 0 then
@@ -537,13 +630,13 @@ function arena.step(self: any)
 		if order.reload then
 			GunState.startReload(p.gun, p.state, self.now)
 		end
-		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace], dt)
+		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace] * hurt.speed, dt)
 
 		if order.strike and self.now >= p.swingAt then
 			p.swingAt = self.now + 1
 			for _, other in self.people do
 				if other.alive and other.side ~= p.side and (other.position - p.position).Magnitude < 5 then
-					other.health -= 0.35
+					batter(self, other, 0.35)
 					p.hits += 1
 					if other.health <= 0 then
 						die(self, other, p)
@@ -574,7 +667,7 @@ function arena.step(self: any)
 			look = look,
 			target = target,
 			speed = p.velocity.Magnitude,
-			shake = 0,
+			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
 		}, dt, self.random)
 		p.look = p.gunner.direction
@@ -584,7 +677,18 @@ function arena.step(self: any)
 		end
 		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
-				bullet(self, p, eye, p.gunner.direction)
+				p.shots += 1
+				arena.noise(self, p, p.position, Senses.LOUDNESS.shot * (p.gun.loud or 1))
+				local ammo = p.ammo and p.ammo.ammo
+				local pellets = if ammo then ammo.pellets or 1 else 1
+				local wide = if ammo then p.gun.spread + (ammo.scatter or 0) else 0
+				for _ = 1, pellets do
+					if ammo then
+						bullet(self, p, eye, Throws.spread(p.gunner.direction, wide, self.random).Unit)
+					else
+						bullet(self, p, eye, p.gunner.direction)
+					end
+				end
 				Gunner.fired(p.gunner, p.skill, reach, self.random)
 			end
 		end

@@ -4,6 +4,7 @@
 local Cover = require("./Cover")
 local Kinds = require("./Kinds")
 local Memory = require("./Memory")
+local Places = require("./Places")
 local Squad = require("./Squad")
 
 export type World = Cover.Map & {
@@ -13,7 +14,12 @@ export type World = Cover.Map & {
 	patrol: () -> Vector3?,
 	-- A body close by that nobody is busy with and this one hasn't searched yet.
 	body: () -> Vector3?,
+	-- Doors, windows and stairs on this floor, nearest first.
+	places: ((at: Vector3, reach: number) -> { Places.Place })?,
 }
+
+-- Somewhere to stand and something to watch from there.
+export type Post = { at: Vector3, look: Vector3, place: Places.Place?, till: number }
 
 -- How the enemy itself is doing.
 export type Body = {
@@ -68,6 +74,7 @@ export type Fight = {
 	role: ("hold" | "flank" | "push")?,
 	roleTill: number,
 	goal: Vector3?,
+	post: Post?, -- where it waits for them
 	nextCover: number,
 	nextBlind: number,
 	step: Vector3?, -- side-step in the open
@@ -99,8 +106,11 @@ export type Mind = {
 	shouted: number,
 	patrolTo: Vector3?,
 	restTill: number,
+	lane: Vector3, -- how far beside its friends it walks when all go the same way
 	glance: Vector3?,
 	glanceTill: number,
+	post: Post?, -- while it rests or holds a room
+	listened: number, -- when it last waited for a noise to come closer
 	-- What only some natures use (Natures).
 	charge: { till: number, on: boolean }?,
 	slip: { spot: Vector3, till: number, there: boolean }?,

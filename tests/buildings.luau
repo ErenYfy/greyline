@@ -11,6 +11,7 @@ local instances = require("./instances")
 local Server = require("./server")
 local Walk = require("./walk")
 local Ground = harness.shared("Map/Ground")
+local Places = harness.shared("Ai/Places")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local buildings = {}
@@ -66,6 +67,8 @@ function buildings.new(area: any, seed: number): any
 	local world = Server.new()
 	world.dice = arena.random(seed)
 	local sketch = area.build()
+	Places.clear()
+	Places.add(sketch.openings)
 	local blocks = Walk.blocks(sketch)
 	local b = area.bounds
 	local bounds = {
