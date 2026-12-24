@@ -1,0 +1,168 @@
+"""Runs a place in Studio without anybody at the keyboard and reads what went wrong.
+
+    python tools/studio/play.py raid|hideout|look <out> [--players 2] [--seconds 120]
+    python tools/studio/play.py raid <out> --only-build
+
+Builds the place from a copy of the game with a player in it that plays by itself
+(client.luau, server.luau), opens it in Studio, presses Play through a temporary
+plugin (run.luau) and collects Studio's log. Nothing is uploaded or published,
+nothing in this repository changes, and only the Studio it started is closed.
+
+Needs Rojo, and Windows with Studio signed in. Standard library only.
+"""
+
+import argparse
+import collections
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "../..")
+ROBLOX = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox")
+PLUGIN = "GameWatch.lua"
+# The copy gets a way in where players use keys and the mouse.
+KEYS = """_G.WatchKeys = {
+	press = function(action: any)
+		if menu and action ~= menu then
+			return
+		end
+		held[action] = true
+		for _, callback in pressed[action] or {} do
+			callback()
+		end
+	end,
+	hold = function(action: any, on: boolean)
+		held[action] = on or nil
+	end,
+}
+
+return Input
+"""
+LOBBY = """	_G.WatchLobby = {
+		go = go,
+		sheet = function()
+			return sheet
+		end,
+		click = function(action: any)
+			if page == nil or action.name == "go" then
+				go(action.arg)
+			elseif PAGES[page].click(action) == false then
+				leave()
+			end
+		end,
+	}
+end
+
+return LobbyScreen
+"""
+
+
+def replace(path, old, new):
+    with open(path, encoding="utf-8") as file:
+        text = file.read()
+    assert text.endswith(old), f"{path} ends differently now"
+    with open(path, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text[: -len(old)] + new)
+
+
+def build(place, out, players, seconds):
+    copy = os.path.abspath(f"{out}/{place}")
+    shutil.rmtree(copy, ignore_errors=True)
+    for name in ("src", "vendor", "assets", "surfaces"):
+        if os.path.isdir(f"{ROOT}/{name}"):
+            shutil.copytree(f"{ROOT}/{name}", f"{copy}/{name}")
+    for path in glob.glob(f"{ROOT}/*.project.json"):
+        shutil.copy(path, copy)
+    os.makedirs(f"{copy}/watch")
+    shutil.copy(f"{HERE}/server.luau", f"{copy}/watch/server.server.luau")
+    shutil.copy(f"{HERE}/client.luau", f"{copy}/watch/client.client.luau")
+    replace(f"{copy}/src/client/Input.luau", "return Input\n", KEYS)
+    replace(f"{copy}/src/client/LobbyScreen.luau", "end\n\nreturn LobbyScreen\n", LOBBY)
+    project = {
+        "name": f"Watch-{place}",
+        "tree": {
+            "$path": f"{place}.project.json",
+            "Workspace": {"$attributes": {"WatchPlayers": players, "WatchSeconds": seconds}},
+            "ServerScriptService": {"Watch": {"$path": "watch/server.server.luau"}},
+            "StarterPlayer": {"StarterPlayerScripts": {"Watch": {"$path": "watch/client.client.luau"}}},
+        },
+    }
+    with open(f"{copy}/watch.project.json", "w", encoding="utf-8") as file:
+        json.dump(project, file)
+    built = f"{os.path.abspath(out)}/Watch-{place}.rbxl"
+    subprocess.run(["rojo", "build", f"{copy}/watch.project.json", "-o", built], check=True)
+    return built
+
+
+def studio():
+    found = glob.glob(f"{ROBLOX}/Versions/*/RobloxStudioBeta.exe")
+    assert found, "no Studio in " + ROBLOX
+    return max(found, key=os.path.getmtime)
+
+
+def logs(since):
+    """What every log written since then says, without the time in front."""
+    lines = []
+    for path in glob.glob(f"{ROBLOX}/logs/*.log"):
+        if os.path.getmtime(path) >= since and "Studio" in os.path.basename(path):
+            with open(path, encoding="utf-8", errors="replace") as file:
+                lines += file.read().splitlines()
+    return lines
+
+
+def play(built, seconds):
+    since, plugins = time.time(), f"{ROBLOX}/Plugins"
+    os.makedirs(plugins, exist_ok=True)
+    shutil.copy(f"{HERE}/run.luau", f"{plugins}/{PLUGIN}")
+    quiet = subprocess.STARTUPINFO()
+    quiet.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    quiet.wShowWindow = 7  # minimized, and what is on the screen stays in front
+    ours = subprocess.Popen([studio(), built], startupinfo=quiet)
+    print(f"Studio is process {ours.pid}")
+    try:
+        last = time.time() + seconds + 240
+        while time.time() < last and ours.poll() is None:
+            time.sleep(5)
+            if any("GLWATCH over" in line for line in logs(since)):
+                break
+        else:
+            print("Studio never said it was over")
+        time.sleep(3)
+    finally:
+        if ours.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(ours.pid), "/T", "/F"], capture_output=True, check=False)
+        os.remove(f"{plugins}/{PLUGIN}")
+    return logs(since)
+
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("place", choices=("raid", "hideout", "look"))
+    args.add_argument("out")
+    args.add_argument("--players", type=int, default=1)
+    args.add_argument("--seconds", type=int, default=120)
+    args.add_argument("--only-build", action="store_true")
+    args = args.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    built = build(args.place, args.out, args.players, args.seconds)
+    if args.only_build:
+        return
+    lines = play(built, args.seconds)
+    with open(f"{args.out}/{args.place}.log", "w", encoding="utf-8") as file:
+        file.write("\n".join(lines))
+    said = collections.Counter()
+    for line in lines:
+        found = re.search(r"\[FLog::(Output|Warning|Error)\w*\] ?(.*)", line)
+        if found:
+            said[found.group(2)] += 1
+    for text, times in said.items():
+        print(f"{times:5} x {text}")
+
+
+if __name__ == "__main__":
+    main()
