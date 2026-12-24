@@ -29,11 +29,10 @@ local LOOT = {
 local FRONT = { crate = true, medbox = true, gunbox = true, safe = true }
 
 local built: { [any]: any } = {}
--- `flat` skips areas made with Shell, whose upper floors layout.spec walks through.
-local function each(run: (area: any, sketch: any) -> (), flat: boolean?)
+local function each(run: (area: any, sketch: any) -> ())
 	for _, area in Map.areas do
-		if flat and area.zone ~= "Gas station" then
-			continue
+		if area.zone ~= "Gas station" then
+			continue -- buildings with stairs are checked floor by floor in layout.spec
 		end
 		built[area] = built[area] or area.build()
 		local ok, problem = pcall(run, area, built[area])
@@ -202,6 +201,7 @@ return {
 			for _, mark in sketch.marks do
 				local reach = if mark.tag == "LootPoint" or mark.tag == "QuestSpot"
 					then 5
+					elseif mark.tag == "DoorPoint" then 3 -- the mark is the hinge
 					elseif mark.tag == "EnemyPatrol" then 1
 					else 0
 				local onRoof = mark.at[2] > 10
@@ -213,7 +213,7 @@ return {
 				end
 			end
 			assert(#lost == 0, `can't walk to: {table.concat(lost, "; ")}`)
-		end, true)
+		end)
 	end,
 
 	["loot lies on something, not inside it or in the air"] = function()
@@ -263,7 +263,7 @@ return {
 				end
 			end
 			assert(patrols >= 8, "too few patrol points")
-		end, true)
+		end)
 	end,
 
 	["the map has its 8 spawns and 6 extracts, all on dry land"] = function()

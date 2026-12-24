@@ -1,6 +1,6 @@
 --!strict
 -- What every big hall shares: roof trusses, skylights, hanging lamps, vents,
--- downpipes, and dirt strewn over floors and paving.
+-- and dirt strewn over floors and paving.
 local Dice = require("./Dice")
 local Shell = require("./Shell")
 local Sketch = require("./Sketch")
@@ -66,12 +66,6 @@ function Hall.outside(s: Sketch.Sketch, o: Roof)
 	local top = under(o) + 1
 	for i = 1, 4 do
 		s:prop("roof_vent", o.x + o.w * i / 5, top, o.z + o.d * (if i % 2 == 0 then 0.24 else 0.76), 0, 1.6)
-	end
-	-- Downpipes near the corners, reaching up to the roof.
-	local size = (top - 0.2) / 14
-	for _, x in { o.x + 4, o.x + o.w - 4 } do
-		s:prop("downpipe", x, -0.2, o.z + o.d, 0, size)
-		s:prop("downpipe", x, -0.2, o.z, 180, size)
 	end
 end
 

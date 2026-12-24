@@ -10,6 +10,7 @@ export type Name =
 	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
+	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
@@ -58,12 +59,13 @@ export type Name =
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "MineClick" -- server, to all: where somebody stepped on a mine
-	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, nil when it stopped
+	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done and how long it takes, nil when it stopped
 
 local NAMES: { Name } = {
 	"GunFire",
 	"GunReload",
 	"GunMode",
+	"GunLamps",
 	"GunState",
 	"Stance",
 	"Look",

@@ -8,42 +8,10 @@ export type Wanted = { w: number, h: number, d: number, lift: number?, what: str
 
 local Wanted: { [string]: Wanted } = {
 	-- Streets and yards
-	army_tent = { w = 16, h = 9, d = 12, what = "olive ridge tent, one side rolled up" },
-	bench = { w = 6, h = 3, d = 2, what = "wood and iron park bench" },
-	brick_wall = { w = 24, h = 6, d = 1, what = "yard wall, coping on top, one broken end" },
-	bus_stop = { w = 12, h = 9, d = 5, what = "shelter with cracked glass" },
-	bus_wreck = { w = 9, h = 11, d = 40, what = "city bus, burnt out, doors open" },
-	garages_row = { w = 42, h = 9, d = 18, what = "three lock-up garages" },
-	garden_shed = { w = 9, h = 8, d = 8, what = "small wooden shed" },
-	kiosk = { w = 10, h = 9, d = 7, what = "newspaper kiosk, shutter half down" },
-	monument = { w = 12, h = 20, d = 12, what = "stone plinth with a worker's statue" },
-	phone_box = { w = 3.4, h = 8.4, d = 3.4, what = "phone box" },
-	police_car = { w = 7.2, h = 5.6, d = 16.4, what = "patrol car, own livery" },
 	sandbags = { w = 12, h = 3.4, d = 3, what = "sandbag wall" },
-	street_lamp = { w = 1.2, h = 22, d = 1.2, what = "town street lamp" },
-	substation = { w = 16, h = 10, d = 12, what = "transformer hut" },
-	water_tower = { w = 30, h = 120, d = 30, what = "steel water tower on six legs; landmark" },
 	-- Apartment blocks
-	bed = { w = 6, h = 2.6, d = 9, what = "single bed, mattress pulled off" },
-	play_tower = { w = 12, h = 12, d = 9, what = "rusty climbing frame with slide" },
-	sand_pit = { w = 12, h = 1, d = 12, what = "concrete-edged sand pit" },
-	sofa = { w = 8, h = 3.4, d = 3.4, what = "worn sofa" },
-	swing_set = { w = 14, h = 9, d = 5, what = "two swings, one hanging" },
-	wardrobe = { w = 5, h = 7.6, d = 2, what = "wardrobe, one door off" },
 	-- Shops, offices, public rooms
-	archive_shelf = { w = 14, h = 8, d = 3, what = "rolling archive shelf with files" },
-	bar_counter = { w = 20, h = 4, d = 3.4, what = "bar with taps and stools" },
-	boss_desk = { w = 9, h = 3.4, d = 4.4, what = "large old desk" },
 	bunk_bed = { w = 4, h = 6.4, d = 8, what = "steel bunk bed" },
-	coat_rack = { w = 6, h = 6.4, d = 1.4, what = "coat rail with jackets" },
-	hospital_bed = { w = 4, h = 4, d = 8.4, what = "clinic bed on wheels" },
-	kitchen_counter = { w = 12, h = 3.6, d = 3, what = "steel prep counter" },
-	kitchen_range = { w = 10, h = 7.4, d = 3, what = "cooker, sink and cupboards in one run" },
-	medicine_cabinet = { w = 5, h = 7.4, d = 1.8, what = "glass-fronted medicine cabinet" },
-	meeting_table = { w = 20, h = 3, d = 8, what = "long table with chairs" },
-	reception_desk = { w = 14, h = 4.2, d = 5, what = "curved front desk" },
-	shop_counter = { w = 12, h = 3.8, d = 4, what = "till counter" },
-	washing_machines = { w = 12, h = 4, d = 3.2, what = "row of laundrette machines" },
 	-- Containers with loot
 	weapon_rack = { w = 8, h = 6, d = 1.6, what = "wall rack for rifles" },
 	-- Factory

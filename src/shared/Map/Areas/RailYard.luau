@@ -32,6 +32,11 @@ local function depot(new: New, yard: Shell.Yard)
 		base = 2.8,
 		skin = BRICK,
 		lining = BARE,
+		glass = "steel",
+		front = "steel_door",
+		inside = "steel_door",
+		ceiling = false,
+		bands = false,
 	})
 	b:outer(1, "south", holes(gate(24, 38), gate(92, 106), gate(162, 176), windows(2, 198, 8, 9, 15, 21)))
 	b:outer(1, "north", holes(door(60), gate(130, 144), windows(2, 198, 8, 9, 15, 21)))
@@ -82,8 +87,9 @@ local function depot(new: New, yard: Shell.Yard)
 		{ 172, 60, "dead" },
 		{ 172, 104 },
 	})
-	b:light(1, 163, 22, 22)
-	b:light(1, 188, 22, 22)
+	for _, x in { 163, 188 } do -- lamps of the two offices, under the hall's roof
+		b.s:light(DEPOT.x + x, 14, DEPOT.z + 22, 22, 1.4, { 236, 238, 236 })
+	end
 	Hall.outside(b.s, DEPOT)
 	b:close()
 	-- The dock, with steps at both ends and in the middle.
@@ -101,7 +107,20 @@ end
 
 -- Cold store: rows of rooms, close quarters.
 local function coldStore(new: New)
-	local b = new({ x = 700, z = -440, w = 200, d = 120, storeys = { 22 }, skin = SHEET, lining = BARE })
+	local b = new({
+		x = 700,
+		z = -440,
+		w = 200,
+		d = 120,
+		storeys = { 22 },
+		skin = SHEET,
+		lining = BARE,
+		glass = "steel",
+		front = "steel_door",
+		inside = "steel_door",
+		ceiling = false,
+		bands = false,
+	})
 	b:outer(1, "south", holes(gate(30, 44), gate(150, 164), door(98)))
 	b:outer(1, "north", holes(gate(92, 106), door(20)))
 	b:outer(1, "west", holes(gate(52, 66)))
@@ -164,7 +183,20 @@ end
 
 -- The big hall by the crossing: crates stacked into lanes, an upper walkway.
 local function hall(new: New)
-	local b = new({ x = 450, z = -200, w = 170, d = 190, storeys = { 30 }, skin = SHEET, lining = BARE })
+	local b = new({
+		x = 450,
+		z = -200,
+		w = 170,
+		d = 190,
+		storeys = { 30 },
+		skin = SHEET,
+		lining = BARE,
+		glass = "steel",
+		front = "steel_door",
+		inside = "steel_door",
+		ceiling = false,
+		bands = false,
+	})
 	b:outer(1, "north", holes(gate(20, 34), gate(130, 144), windows(2, 168, 7, 9, 18, 24)))
 	b:outer(1, "south", holes(gate(76, 92), door(20), windows(2, 168, 7, 9, 18, 24)))
 	b:outer(1, "west", holes(gate(90, 104), door(20), windows(4, 186, 7, 9, 18, 24)))
@@ -236,7 +268,20 @@ end
 
 -- Engine shed: tracks run in, pits and workshops along the side.
 local function engineShed(new: New)
-	local b = new({ x = 660, z = -200, w = 240, d = 100, storeys = { 26 }, skin = BRICK, lining = BARE })
+	local b = new({
+		x = 660,
+		z = -200,
+		w = 240,
+		d = 100,
+		storeys = { 26 },
+		skin = BRICK,
+		lining = BARE,
+		glass = "steel",
+		front = "steel_door",
+		inside = "steel_door",
+		ceiling = false,
+		bands = false,
+	})
 	b:outer(1, "west", holes(gate(10, 26, 16), gate(40, 56, 16), door(84)))
 	b:outer(1, "east", holes(gate(10, 26, 16), gate(40, 56, 16)))
 	b:outer(1, "north", holes(door(60), door(180), windows(2, 238, 9, 9, 12, 20)))
@@ -282,7 +327,20 @@ local function engineShed(new: New)
 end
 
 local function sorting(new: New)
-	local b = new({ x = 660, z = -70, w = 240, d = 90, storeys = { 22 }, skin = SHEET, lining = BARE })
+	local b = new({
+		x = 660,
+		z = -70,
+		w = 240,
+		d = 90,
+		storeys = { 22 },
+		skin = SHEET,
+		lining = BARE,
+		glass = "steel",
+		front = "steel_door",
+		inside = "steel_door",
+		ceiling = false,
+		bands = false,
+	})
 	b:outer(1, "north", holes(gate(24, 38), gate(112, 126), gate(200, 214), windows(2, 238, 9, 9, 12, 18)))
 	b:outer(1, "south", holes(gate(68, 82), gate(158, 172), windows(2, 238, 9, 9, 12, 18)))
 	b:outer(1, "west", holes(door(45, 7)))
@@ -326,7 +384,16 @@ end
 
 -- Signal box: the office upstairs watches all the tracks and needs a key.
 local function signalBox(new: New)
-	local b = new({ x = 627, z = -196, w = 26, d = 46, storeys = { 13, 12 }, skin = BRICK })
+	local b = new({
+		x = 627,
+		z = -196,
+		w = 26,
+		d = 46,
+		storeys = { 13, 12 },
+		skin = BRICK,
+		glass = "steel",
+		front = "steel_door",
+	})
 	b:outer(1, "north", { door(8) })
 	b:outer(1, "south", { door(18) })
 	b:outer(1, "west", windows(4, 42, 2, 6))

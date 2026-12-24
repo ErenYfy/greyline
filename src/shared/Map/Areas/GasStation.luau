@@ -280,8 +280,8 @@ local function openings(s: Sketch.Sketch)
 	-- Shop doors: one held open, one shut. Light above.
 	s:box("steel", { 186, 190, 192 }, { 10, 8.35, 19.8 }, { 17.4, 8.6, 20.2 })
 	s:box("glass", { 186, 204, 202 }, { 10.1, 8.6, 19.96 }, { 17.3, 9.9, 20.04 }, { clear = 0.78 })
-	s:prop("glass_door", 10.1, FLOOR, 20, 78)
-	s:prop("glass_door", 17.3, FLOOR, 20, 180)
+	s:door("glass_door", 10.1, FLOOR, 20, 0, { ajar = 78 })
+	s:door("glass_door", 17.3, FLOOR, 20, 180)
 
 	-- Workshop bays: the west one is rolled up, the other is shut.
 	s:prop("roller_drum", -40.5, 12.1, 18.4)
@@ -291,13 +291,13 @@ local function openings(s: Sketch.Sketch)
 		s:box("steel", GREY, { x - 0.2, FLOOR, 19 }, { x + 0.2, 12.4, 19.5 })
 	end
 
-	-- Doors: hinge first, then how far each stands open.
-	s:prop("steel_door", -5, FLOOR, -20.1, 100) -- stock room to yard, open outwards
-	s:prop("steel_door", -49.7, FLOOR, -11, 178) -- workshop side door, folded back
-	s:prop("steel_door", 49.7, FLOOR, -14.4, 8) -- toilet
-	s:prop("inner_door", 3, FLOOR, -6, 84)
-	s:prop("inner_door", 19, FLOOR, -6, 97)
-	s:prop("inner_door", -16, FLOOR, -13, 12)
+	-- Doors: hinge first, then the way they lie when shut.
+	s:door("steel_door", -5, FLOOR, -20.1, 0, { ajar = 100 }) -- stock room to yard
+	s:door("steel_door", -49.7, FLOOR, -11, -90, { ajar = -92 }) -- workshop side door
+	s:door("steel_door", 49.7, FLOOR, -14.4, -90, { ajar = 98 }) -- toilet
+	s:door("inner_door", 3, FLOOR, -6, 0, { ajar = 84 })
+	s:door("inner_door", 19, FLOOR, -6, 0, { key = "key_garage_locker" }) -- the office with the safe
+	s:door("inner_door", -16, FLOOR, -13, -90, { ajar = 102 })
 
 	-- Barred office window and the high workshop windows.
 	s:box("glass", { 150, 168, 168 }, { 19, 4, -20.1 }, { 26, 9, -20 }, { clear = 0.7 })

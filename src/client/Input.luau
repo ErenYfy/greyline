@@ -29,6 +29,7 @@ export type Action =
 	| "secondary"
 	| "holster"
 	| "nextGun"
+	| "lamps"
 	| "nightVision"
 	| "visor"
 	| "quick4"
@@ -56,13 +57,14 @@ local BINDINGS: { [Action]: { EnumItem } } = {
 	callCome = { Enum.KeyCode.U },
 	check = { Enum.KeyCode.X },
 	heal = { Enum.KeyCode.H, Enum.KeyCode.DPadUp },
-	raid = { Enum.KeyCode.O, Enum.KeyCode.DPadDown },
+	raid = { Enum.KeyCode.O },
 	grenade = { Enum.KeyCode.G, Enum.KeyCode.ButtonR1 },
 	nextGrenade = { Enum.KeyCode.T, Enum.KeyCode.DPadRight },
 	melee = { Enum.KeyCode.V, Enum.KeyCode.ButtonR3 },
 	primary = { Enum.KeyCode.One },
 	secondary = { Enum.KeyCode.Two },
 	holster = { Enum.KeyCode.Three },
+	lamps = { Enum.KeyCode.L },
 	nightVision = { Enum.KeyCode.N },
 	visor = { Enum.KeyCode.J },
 	nextGun = { Enum.KeyCode.DPadDown },

@@ -1,29 +1,27 @@
 --!strict
 -- The clothes a player can pick. They only change how you look.
-local Shapes = require("./Shapes")
-
-export type Uniform = { id: string, name: string }
+export type Uniform = { id: string, group: string, name: string }
 
 local Uniforms = {}
 
 Uniforms.DEFAULT = "uniform_combat_multi"
 
 Uniforms.list = {
-	{ id = "uniform_combat_multi", name = "Combat, Veldt" },
-	{ id = "uniform_combat_ranger", name = "Combat, Ranger Green" },
-	{ id = "uniform_combat_tan", name = "Combat, Tan" },
-	{ id = "uniform_combat_black", name = "Combat, Black" },
-	{ id = "uniform_combat_aor", name = "Combat, Desert Digital" },
-	{ id = "uniform_field_wood", name = "Field, Woodland" },
-	{ id = "uniform_field_olive", name = "Field, Olive" },
-	{ id = "uniform_field_flora", name = "Field, Flora" },
-	{ id = "uniform_field_emr", name = "Field, Mossgrid" },
-	{ id = "uniform_field_pixel", name = "Field, Pixel" },
-	{ id = "uniform_field_ucp", name = "Field, Ashgrid" },
-	{ id = "uniform_field_desert", name = "Field, Desert" },
-	{ id = "uniform_drifter_hoodie", name = "Hoodie and Jeans" },
-	{ id = "uniform_drifter_tracksuit", name = "Tracksuit" },
-	{ id = "uniform_drifter_work", name = "Work Clothes" },
+	{ id = "uniform_combat_multi", group = "Combat", name = "Veldt" },
+	{ id = "uniform_combat_ranger", group = "Combat", name = "Ranger Green" },
+	{ id = "uniform_combat_tan", group = "Combat", name = "Tan" },
+	{ id = "uniform_combat_black", group = "Combat", name = "Black" },
+	{ id = "uniform_combat_aor", group = "Combat", name = "Desert Digital" },
+	{ id = "uniform_field_wood", group = "Field", name = "Woodland" },
+	{ id = "uniform_field_olive", group = "Field", name = "Olive" },
+	{ id = "uniform_field_flora", group = "Field", name = "Flora" },
+	{ id = "uniform_field_emr", group = "Field", name = "Mossgrid" },
+	{ id = "uniform_field_pixel", group = "Field", name = "Pixel" },
+	{ id = "uniform_field_ucp", group = "Field", name = "Ashgrid" },
+	{ id = "uniform_field_desert", group = "Field", name = "Desert" },
+	{ id = "uniform_drifter_hoodie", group = "Street", name = "Hoodie and Jeans" },
+	{ id = "uniform_drifter_tracksuit", group = "Street", name = "Tracksuit" },
+	{ id = "uniform_drifter_work", group = "Street", name = "Work Clothes" },
 } :: { Uniform }
 
 function Uniforms.has(id: unknown): boolean
@@ -38,13 +36,6 @@ end
 -- What a save says, or the usual one when that is gone or never was.
 function Uniforms.pick(saved: string?): string
 	return if saved and Uniforms.has(saved) then saved else Uniforms.DEFAULT
-end
-
--- Main colours of the jacket and the trousers, as hex.
-function Uniforms.colours(id: string): (string, string)
-	local shape = Shapes.get(id)
-	local tint: { [string]: string } = (shape and shape.tint) or {}
-	return tint.LeftUpperArm or "565a42", tint.LeftUpperLeg or "565a42"
 end
 
 return Uniforms

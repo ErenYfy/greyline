@@ -69,7 +69,7 @@ function Walk.blocks(sketch: any): { Block }
 			})
 		elseif piece.kind == "prop" and not OPEN[piece.id] then
 			local prop, wanted = Props[piece.id], Wanted[piece.id]
-			if prop and prop.collide == "none" then
+			if prop and (prop.collide == "none" or prop.collide == "window") then -- sills are too high to step on
 				continue
 			end
 			local low, high

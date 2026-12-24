@@ -1183,3 +1183,4 @@ if __name__ == "__main__":
 
 
 import props_rail  # noqa: E402,F401  the rail yard's and the factory's props, which use the ones above
+import props_town  # noqa: E402,F401  (adds its own)

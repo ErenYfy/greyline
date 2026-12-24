@@ -2,6 +2,7 @@
 -- Writes a whole building into a sketch: outer walls, rooms, floors, stairs and
 -- roof. A building has its own space: x from 0 to `w` going east, z from 0 to `d`
 -- going south, and heights count from the floor of the storey (1 is the ground).
+local Dress = require("./Dress")
 local Props = require("./Props")
 local Sketch = require("./Sketch")
 local Wanted = require("./Wanted")
@@ -23,10 +24,21 @@ export type Options = {
 	floor: string?,
 	roof: string?,
 	open: boolean?, -- no roof
+	floors: { string }?, -- surface per storey, instead of `floor`
+	-- How it is dressed, see Dress.luau
+	glass: ("house" | "shop" | "block" | "steel")?, -- window frames
+	broken: number?, -- share of the windows that are, 0 to 1
+	front: string?, -- prop for single outside doors
+	inside: string?, -- prop for doors between rooms
+	trim: Sketch.Colour?, -- bands and caps
+	bands: boolean?,
+	ceiling: (Sketch.Colour | false)?,
+	lit: number?, -- share of the extra ceiling lamps that still work, 0 to 1
+	gable: { rise: number, surface: string?, colour: Sketch.Colour? }?, -- pitched roof, stepped ends
 }
 
 export type Shell = {
-	s: Sketch.Sketch, -- what it writes into
+	s: Sketch.Sketch,
 	outer: (self: Shell, storey: number, side: Side, holes: { Hole }?) -> (),
 	inner: (
 		self: Shell,
@@ -68,6 +80,28 @@ export type Shell = {
 	locked: (self: Shell, storey: number, key: string, x: number, z: number, turn: number?) -> (),
 	light: (self: Shell, storey: number, x: number, z: number, range: number) -> (),
 	ladder: (self: Shell, x: number, z: number, from: number, to: number) -> (),
+	band: (
+		self: Shell,
+		side: Side,
+		surface: string,
+		colour: Sketch.Colour,
+		from: number,
+		to: number,
+		low: number,
+		high: number,
+		out: number
+	) -> (),
+	hang: (self: Shell, side: Side, id: string, along: number, y: number, out: number?) -> (),
+	columns: (self: Shell, storey: number, rect: Rect, xs: { number }, zs: { number }) -> (),
+	paint: (
+		self: Shell,
+		storey: number,
+		rect: Rect,
+		colour: Sketch.Colour,
+		high: number,
+		surface: string?
+	) -> (),
+	lay: (self: Shell, storey: number, surface: string, colour: Sketch.Colour, rect: Rect) -> (),
 	level: (self: Shell, storey: number) -> number,
 	close: (self: Shell) -> (),
 }
@@ -148,6 +182,12 @@ function Shell.new(s: Sketch.Sketch, options: Options): Shell
 		skin = options.skin or PLASTER,
 		lining = options.lining or LINING,
 		voids = {} :: { [number]: { Rect } },
+		-- What the dressing works from
+		outers = {} :: { any },
+		inners = {} :: { any },
+		things = {} :: { any },
+		keys = {} :: { any },
+		lamps = {} :: { any },
 	}, Shell) :: any
 end
 
@@ -173,6 +213,7 @@ local function lift(holes: { Hole }?, y: number, along: number, top: number): { 
 end
 
 function Shell.outer(self: any, storey: number, side: Side, holes: { Hole }?)
+	table.insert(self.outers, { storey = storey, side = side, holes = holes or {} })
 	local o: Options = self.o
 	local low = self:level(storey)
 	local high = low + o.storeys[storey]
@@ -213,6 +254,14 @@ function Shell.inner(
 	local o: Options = self.o
 	local low = self:level(storey)
 	local top = low + (high or (o.storeys[storey] - SLAB))
+	table.insert(self.inners, {
+		storey = storey,
+		along = along,
+		at = at,
+		from = from,
+		to = to,
+		holes = holes or {},
+	})
 	local start = if along == "x" then o.x else o.z
 	self.s:wall({
 		along = along,
@@ -232,15 +281,34 @@ function Shell.void(self: any, storey: number, x0: number, z0: number, x1: numbe
 	table.insert(self.voids[storey], { x0, z0, x1, z1 })
 end
 
+-- Bars you can see and shoot through, inside a box that nobody falls through.
 local function railing(self: any, y: number, x0: number, z0: number, x1: number, z1: number)
 	local o: Options = self.o
-	self.s:box(
-		"steel",
-		RAIL,
-		{ o.x + math.min(x0, x1) - 0.1, y, o.z + math.min(z0, z1) - 0.1 },
-		{ o.x + math.max(x0, x1) + 0.1, y + 3.2, o.z + math.max(z0, z1) + 0.1 },
-		{ clear = 0.3 }
-	)
+	x0, x1 = o.x + math.min(x0, x1), o.x + math.max(x0, x1)
+	z0, z1 = o.z + math.min(z0, z1), o.z + math.max(z0, z1)
+	self.s:box("steel", RAIL, { x0 - 0.1, y, z0 - 0.1 }, { x1 + 0.1, y + 3.2, z1 + 0.1 }, { clear = 1 })
+	for _, high in { 0.5, 1.8, 3.1 } do
+		local thick = if high > 3 then 0.12 else 0.06
+		self.s:box(
+			"steel",
+			RAIL,
+			{ x0 - thick, y + high - thick, z0 - thick },
+			{ x1 + thick, y + high + thick, z1 + thick },
+			{ solid = false }
+		)
+	end
+	local long = math.max(x1 - x0, z1 - z0)
+	local count = math.max(1, math.round(long / 3))
+	for i = 0, count do
+		local x, z = x0 + (x1 - x0) * i / count, z0 + (z1 - z0) * i / count
+		self.s:box(
+			"steel",
+			RAIL,
+			{ x - 0.09, y, z - 0.09 },
+			{ x + 0.09, y + 3.1, z + 0.09 },
+			{ solid = false }
+		)
+	end
 end
 
 local HEADING: { [string]: { number } } =
@@ -405,6 +473,7 @@ end
 function Shell.put(self: any, storey: number, id: string, x: number, z: number, turn: number?, loot: string?)
 	local o: Options = self.o
 	local y = self:level(storey)
+	table.insert(self.things, { storey = storey, id = id, x = x, z = z, turn = turn or 0 })
 	self.s:prop(id, o.x + x, y + (if Wanted[id] then Wanted[id].lift or 0 else 0), o.z + z, turn)
 	if loot then
 		Shell.lootOn(self.s, self.zone, id, o.x + x, y, o.z + z, turn or 0, loot)
@@ -444,14 +513,141 @@ end
 
 -- The middle of a doorway that needs a key.
 function Shell.locked(self: any, storey: number, key: string, x: number, z: number, turn: number?)
-	local o: Options = self.o
-	self.s:mark("LockedDoor", o.x + x, self:level(storey), o.z + z, { Key = key }, turn)
+	table.insert(self.keys, { storey = storey, key = key, x = x, z = z, turn = turn or 0 })
 end
 
 function Shell.light(self: any, storey: number, x: number, z: number, range: number)
 	local o: Options = self.o
 	local y = self:level(storey) + o.storeys[storey] - SLAB - 1
-	self.s:light(o.x + x, y, o.z + z, range, 1.2, { 232, 240, 255 }, 150)
+	table.insert(self.lamps, { storey = storey, x = x, z = z })
+	self.s:light(o.x + x, y - 0.6, o.z + z, range, 1.2, { 236, 238, 236 })
+end
+
+-- Hangs a sign or an awning on an outer wall; `y` counts from the ground floor.
+function Shell.hang(self: any, side: Side, id: string, along: number, y: number, out: number?)
+	local o: Options = self.o
+	local off = out or 0
+	local x = if side == "west" then -off elseif side == "east" then o.w + off else along
+	local z = if side == "north" then -off elseif side == "south" then o.d + off else along
+	local turn = ({ north = 180, south = 0, east = 90, west = -90 } :: any)[side]
+	self.s:prop(id, o.x + x, self.base + y, o.z + z, turn)
+end
+
+-- A flat piece on the outside of a wall, sticking out this far.
+function Shell.band(
+	self: any,
+	side: Side,
+	surface: string,
+	colour: Sketch.Colour,
+	from: number,
+	to: number,
+	low: number,
+	high: number,
+	out: number
+)
+	Dress.strip(self, side, surface, colour, from, to, self.base + low, self.base + high, -0.1, out)
+end
+
+-- Columns under beams in a big room; the beams run along x from wall to wall.
+function Shell.columns(self: any, storey: number, rect: Rect, xs: { number }, zs: { number })
+	local o: Options = self.o
+	local y = self:level(storey)
+	local top = y + o.storeys[storey] - SLAB
+	local colour: Sketch.Colour = { 214, 212, 204 }
+	for _, z in zs do
+		self.s:box(
+			"plaster",
+			colour,
+			{ o.x + rect[1], top - 1.1, o.z + z - 0.7 },
+			{ o.x + rect[3], top, o.z + z + 0.7 }
+		)
+		for _, x in xs do
+			self.s:box(
+				"plaster",
+				colour,
+				{ o.x + x - 0.8, y, o.z + z - 0.8 },
+				{ o.x + x + 0.8, top - 1.1, o.z + z + 0.8 }
+			)
+			self.s:box(
+				"planks",
+				{ 128, 108, 92 },
+				{ o.x + x - 0.9, y, o.z + z - 0.9 },
+				{ o.x + x + 0.9, y + 0.7, o.z + z + 0.9 }
+			)
+		end
+	end
+end
+
+-- Paints the lower part of the walls round a room, up to `high`. The rectangle
+-- is the room's inside, wall to wall.
+function Shell.paint(
+	self: any,
+	storey: number,
+	rect: Rect,
+	colour: Sketch.Colour,
+	high: number,
+	surface: string?
+)
+	local o: Options = self.o
+	local y = self:level(storey)
+	-- Every wall along one edge of the room, with its openings.
+	local function edge(alongX: boolean, at: number, from: number, to: number, into: number)
+		local holes: { Hole } = {}
+		for _, wall in self.inners do
+			if wall.storey == storey and (wall.along == "x") == alongX and math.abs(wall.at - at) < 1 then
+				table.move(wall.holes, 1, #wall.holes, #holes + 1, holes)
+			end
+		end
+		for _, wall in self.outers do
+			local x = wall.side == "north" or wall.side == "south"
+			local far = wall.side == "south" or wall.side == "east"
+			local where = if not far then 1 elseif x then o.d - 1 else o.w - 1
+			if wall.storey == storey and x == alongX and math.abs(where - at) < 0.5 then
+				table.move(wall.holes, 1, #wall.holes, #holes + 1, holes)
+			end
+		end
+		local function add(a: number, b: number, low: number, top: number)
+			a, b = math.max(a, from), math.min(b, to)
+			if b - a < 0.05 or top - low < 0.05 then
+				return
+			end
+			local near, off = math.min(at, at + into), math.max(at, at + into)
+			self.s:box(
+				surface or "paint",
+				colour,
+				{ o.x + (if alongX then a else near), y + low, o.z + (if alongX then near else a) },
+				{ o.x + (if alongX then b else off), y + top, o.z + (if alongX then off else b) },
+				{ solid = false }
+			)
+		end
+		table.sort(holes, function(a: Hole, b: Hole)
+			return a.from < b.from
+		end)
+		local reached = from
+		for _, hole in holes do
+			add(reached, hole.from - (if hole.high == 8 then 0.55 else 0), 0, high)
+			add(hole.from, hole.to, 0, math.min(hole.low, high))
+			reached = math.max(reached, hole.to + (if hole.high == 8 then 0.55 else 0))
+		end
+		add(reached, to, 0, high)
+	end
+	edge(true, rect[2], rect[1], rect[3], 0.03)
+	edge(true, rect[4], rect[1], rect[3], -0.03)
+	edge(false, rect[1], rect[2], rect[4], 0.03)
+	edge(false, rect[3], rect[2], rect[4], -0.03)
+end
+
+-- Another floor covering in one room.
+function Shell.lay(self: any, storey: number, surface: string, colour: Sketch.Colour, rect: Rect)
+	local o: Options = self.o
+	local y = self:level(storey)
+	self.s:box(
+		surface,
+		colour,
+		{ o.x + rect[1], y - 0.02, o.z + rect[2] },
+		{ o.x + rect[3], y + 0.02, o.z + rect[4] },
+		{ solid = false }
+	)
 end
 
 -- Heights from the ground floor.
@@ -490,28 +686,32 @@ function Shell.cut(rect: Rect, holes: { Rect }): { Rect }
 	return left
 end
 
--- Writes the floors and the roof. Call it last, when all holes are known.
+-- Writes the floors and the roof, then dresses it all. Call it last, when all
+-- openings and furniture are known.
 function Shell.close(self: any)
 	local o: Options = self.o
 	local inset = self.skin.thick
 	self.s:box(
-		o.floor or "concrete",
+		(o.floors and o.floors[1]) or o.floor or "concrete",
 		{ 190, 188, 182 },
-		{ o.x, -0.6, o.z },
-		{ o.x + o.w, self.base, o.z + o.d }
+		{ o.x + 0.02, -0.6, o.z + 0.02 },
+		{ o.x + o.w - 0.02, self.base, o.z + o.d - 0.02 }
 	)
 	for storey = 2, #o.storeys + (if o.open then 0 else 1) do
 		local top = self:level(storey)
 		local isRoof = storey > #o.storeys
 		for _, r in Shell.cut({ inset, inset, o.w - inset, o.d - inset }, self.voids[storey] or {}) do
 			self.s:box(
-				if isRoof then o.roof or "roofing" else o.floor or "concrete",
+				if isRoof
+					then o.roof or "roofing"
+					else (o.floors and o.floors[storey]) or o.floor or "concrete",
 				{ 190, 188, 182 },
 				{ o.x + r[1], top - SLAB, o.z + r[2] },
 				{ o.x + r[3], top, o.z + r[4] }
 			)
 		end
 	end
+	Dress.shell(self, Shell.cut)
 end
 
 export type Yard = {
