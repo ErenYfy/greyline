@@ -104,10 +104,8 @@ end
 
 local function prop(piece: Sketch.Piece): Instance?
 	if TRUNKS[piece.id] then
-		-- Named in the warning when one of them is missing.
-		asset("Props", piece.id)
-		asset("Props", `{piece.id}_far`)
-		return trunk(piece)
+		asset("Props", `{piece.id}_far`) -- names it in the warning when it is missing
+		return if asset("Props", piece.id) then trunk(piece) else nil
 	end
 	local source = asset("Props", piece.id)
 	if source == nil then
