@@ -4,6 +4,7 @@
 local field = require("./field")
 local harness = require("./harness")
 local instances = require("./instances")
+local Items = harness.shared("Items")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local block, marker, start = field.block, field.marker, field.new
@@ -68,8 +69,13 @@ return {
 		assert(#all == 8, `{#all} enemies for one player`)
 		local before = {}
 		for i, model in all do
-			assert(model:GetAttribute("Holding") == "ar556_sentry" and model:GetAttribute("Low"))
-			assert(model:FindFirstChild("HeldGun"), "no gun in its hands")
+			local holding = model:GetAttribute("Holding")
+			assert(model:GetAttribute("Low"))
+			if model:GetAttribute("Enemy") == "drifter" then
+				assert(Items.get(holding).gun and model:FindFirstChild("HeldGun"), "no gun in its hands")
+			else
+				assert(string.find(model:GetAttribute("Act"), "^ready melee"), "no blade in its hands")
+			end
 			assert(string.find(model:GetAttribute("Worn"), "uniform_drifter"), "no clothes")
 			before[i] = model.PrimaryPart.Position
 		end
@@ -113,7 +119,7 @@ return {
 				break
 			end
 		end
-		assert(killer and killer:GetAttribute("Enemy") == "drifter", "the player lived")
+		assert(killer and killer:GetAttribute("Enemy"), "the player lived")
 		local shots = 0
 		for _, message in world.sent do
 			shots += if message.name == "GunFire" then 1 else 0
@@ -126,7 +132,7 @@ return {
 		local drifters = world.load("Drifters")
 		local turned = false
 		drifters.friend = function(model: any, kind: string): boolean
-			return model == player.Character and kind == "drifter" and not turned
+			return model == player.Character and (kind == "drifter" or kind == "cutter") and not turned
 		end
 		drifters.turn = function(model: any)
 			turned = turned or model == player.Character
@@ -172,13 +178,13 @@ return {
 			world.pass(0.05)
 			for _, message in world.sent do
 				local seen = message.name == "InventoryRoot" and message.args[1] == uid and message.args[2]
-				gun = gun or (seen and seen.parts.primary)
+				gun = gun or (seen and (seen.parts.primary or seen.parts.secondary or seen.parts.holster))
 			end
 			if gun then
 				break
 			end
 		end
-		assert(gun and gun.id == "ar556_sentry")
+		assert(gun and Items.get(gun.id).gun)
 	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {
@@ -250,7 +256,9 @@ return {
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks
 		drifter.breaks = 1
+		harness.shared("Ai/Bosses").CUTTER = 0
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		harness.shared("Ai/Bosses").CUTTER = 0.14
 		world.pass(5)
 		local health = world.load("Health")
 		local model = enemies(world)[1]
@@ -269,6 +277,15 @@ return {
 				zone,
 				{ damage = 59.5, penetration = 60, armorDamage = 0.4, by = player.Character }
 			)
+		end
+		for _ = 1, 12 do
+			if health.condition(model).health > 0.3 then
+				health.damage(
+					model,
+					"rightLeg",
+					{ damage = 8, penetration = 60, armorDamage = 0, by = player.Character }
+				)
+			end
 		end
 		assert(health.alive(model))
 		world.pass(0.4)

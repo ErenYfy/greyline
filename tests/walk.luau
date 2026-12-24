@@ -264,15 +264,16 @@ Walk.open = open
 
 -- Every place that can be reached from the starting points, by number. With
 -- `back`, every place the starting points can be reached from. `shut` lists
--- doorways nobody gets through.
+-- doorways nobody gets through, with how far they reach along x and z.
 function Walk.reach(g: Grid, starts: { { number } }, back: boolean?, shut: { { number } }?): { boolean }
 	local first, high, square, solid = g.first, g.high, g.square, g.solid
 	local w, d = g.w, g.d
 	local seen: { boolean } = table.create(#high, false)
 	local closed: { number } = {}
 	for _, door in shut or {} do
-		for x = math.max(math.ceil(door[1] - 3.5) - g.x0, 0), math.min(math.floor(door[1] + 3.5) - g.x0, w - 1) do
-			for z = math.max(math.ceil(door[3] - 3.5) - g.z0, 0), math.min(math.floor(door[3] + 3.5) - g.z0, d - 1) do
+		local wide, deep = door[4] or 3.5, door[5] or 3.5
+		for x = math.max(math.ceil(door[1] - wide) - g.x0, 0), math.min(math.floor(door[1] + wide) - g.x0, w - 1) do
+			for z = math.max(math.ceil(door[3] - deep) - g.z0, 0), math.min(math.floor(door[3] + deep) - g.z0, d - 1) do
 				local i = z * w + x + 1
 				for id = first[i], first[i + 1] - 1 do
 					if math.abs(high[id] - door[2]) < 5 then

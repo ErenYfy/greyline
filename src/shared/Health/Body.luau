@@ -48,10 +48,11 @@ local SPILL = 0.7 -- share of the damage to a lost limb that reaches the rest
 local PAIN_AFTER_HIT = 10 -- seconds
 local SURGERY_LOSS = 0.65 -- share of the limb's health that's left for good
 
-function Body.new(): Body
+-- `tough` is how much more than a soldier someone takes.
+function Body.new(tough: number?): Body
 	local parts: { [Zone]: Part } = {}
 	for _, zone in Zones.list do
-		local max = Body.MAX[zone]
+		local max = Body.MAX[zone] * (tough or 1)
 		parts[zone] = { hp = max, max = max, light = false, heavy = false, broken = false }
 	end
 	return { parts = parts, energy = 100, water = 100, pain = 0, relief = 0, dead = false }

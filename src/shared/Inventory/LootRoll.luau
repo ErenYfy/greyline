@@ -116,7 +116,7 @@ local function sorted(): { [Sort]: { Types.Def } }
 	end
 	local made: { [Sort]: { Types.Def } } = {}
 	for _, def in Items.list do
-		if def.price > 0 then
+		if def.price > 0 and not def.trophy then
 			local sort = LootRoll.sort(def)
 			made[sort] = made[sort] or {}
 			table.insert(made[sort], def)

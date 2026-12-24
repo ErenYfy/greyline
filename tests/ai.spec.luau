@@ -10,6 +10,7 @@ local GunLoad = harness.shared("Inventory/GunLoad")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
 local Kit = harness.shared("Ai/Kit")
@@ -296,9 +297,16 @@ return {
 		for _, kind in Kinds.all do
 			for seed = 1, 25 do
 				local person, gun = Kit.make(kind, seed / 25, arena.random(seed), newUid)
-				assert(person.parts.primary == gun)
-				local state = GunLoad.state(Guns.get("ar556_sentry"), person, gun, nil)
-				assert(state.chambered and state.mag > 10)
+				if gun then
+					local real = Guns.get(gun.id)
+					assert(person.parts[Items.get(gun.id).slots[1]] == gun)
+					assert(GunState.rounds(GunLoad.state(real, person, gun, nil)) > 0, gun.id)
+					local own = Inventory.copy(gun)
+					Kit.refill(own, kind)
+					assert(GunState.rounds(GunLoad.state(real, person, own, nil)) >= real.magSize, gun.id)
+				else
+					assert(kind.guns and #kind.guns == 0 and person.parts.melee, `{kind.id} has nothing`)
+				end
 				local worn = Worn.list(person)
 				for i, id in worn do
 					local others = table.clone(worn)
@@ -309,9 +317,6 @@ return {
 					carried[sort] = carried[sort] or Kit.grenade(person, sort) ~= nil
 				end
 				assert(#Inventory.repair(Inventory.copy(person)) == 0, "something didn't fit")
-				gun.parts.magazine.rounds = {}
-				Kit.refill(gun)
-				assert(#gun.parts.magazine.rounds == 30)
 			end
 		end
 		assert(carried.frag and carried.flash and carried.smoke, "somebody should carry each sort")
@@ -328,7 +333,7 @@ return {
 			local person, item = Kit.make(kind, 0.5, arena.random(3), uid)
 			local state = GunLoad.state(gun, person, item, nil)
 			assert(GunState.rounds(state) > 0, `{gun.id} is empty`)
-			Kit.refill(item)
+			Kit.refill(item, kind)
 			assert(GunState.rounds(GunLoad.state(gun, person, item, nil)) >= gun.magSize, gun.id)
 		end
 	end,

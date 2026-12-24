@@ -1,0 +1,305 @@
+--!strict
+-- Bosses, their guards and the special enemies: how each of them fights, what
+-- they carry, where they turn up, and enemies that search the dead.
+local arena = require("./arena")
+local field = require("./field")
+local harness = require("./harness")
+local instances = require("./instances")
+local Bosses = harness.shared("Ai/Bosses")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local Kinds = harness.shared("Ai/Kinds")
+local Kit = harness.shared("Ai/Kit")
+local Map = harness.shared("Map")
+local Vector3 = harness.Vector3
+local CFrame = harness.CFrame
+
+local TROPHIES = {
+	foreman = "foreman_watch",
+	dispatcher = "dispatcher_log",
+	arvid = "brother_tags",
+	ferryman = "ferry_token",
+	undertaker = "burial_ledger",
+}
+
+local function box(x: number, z: number, w: number, d: number, height: number?): any
+	return { x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, height = height or 12 }
+end
+
+local YARD = {
+	box(0, 0, 30, 20),
+	box(-50, 20, 24, 14),
+	box(45, -25, 14, 30),
+	box(20, 40, 10, 4, 3.6),
+	box(-25, -30, 10, 4, 3.6),
+	box(-60, -40, 20, 20),
+	box(60, 35, 20, 10),
+	box(0, -55, 6, 3, 3.6),
+	box(0, 60, 12, 3, 3.6),
+	box(30, 5, 4, 10, 3.6),
+}
+
+-- A party at home, and three trained soldiers who come for it. Returns what the
+-- party did and shouted, in seconds and times.
+local function siege(id: string, seeds: number, grenades: any?): ({ [string]: number }, { [string]: number })
+	local did, said = {}, {}
+	for seed = 1, seeds do
+		local a = arena.new(YARD, seed, 260)
+		local party, raiders = a:squad(), a:squad()
+		for i, kind in Bosses.get(id).kinds do
+			a:add({
+				name = kind,
+				kind = kind,
+				side = "home",
+				at = Vector3.new(-40 + i * 8, 0, -70),
+				look = Vector3.zAxis,
+				squad = party,
+				skill = "veteran",
+				patrol = { Vector3.new(-40, 0, -70), Vector3.new(20, 0, -70) },
+				grenades = grenades,
+			})
+		end
+		for i = 1, 3 do
+			a:add({
+				side = "raiders",
+				kind = "cordon",
+				at = Vector3.new(-30 + i * 10, 0, 100),
+				squad = raiders,
+				skill = "regular",
+				patrol = { Vector3.new(0, 0, -70), Vector3.new(-30, 0, -80) },
+			})
+		end
+		a:run(150, function()
+			return a:left("home") == 0 or a:left("raiders") == 0
+		end)
+		for _, p in a.people do
+			if p.side == "home" then
+				for state, time in p.states do
+					did[state] = (did[state] or 0) + time
+				end
+				for word, times in p.said do
+					said[word] = (said[word] or 0) + times
+				end
+			end
+		end
+	end
+	return did, said
+end
+
+local function newUid(): () -> string
+	local made = 0
+	return function()
+		made += 1
+		return `b{made}`
+	end
+end
+
+local function boot(world: any)
+	world.boot({ Range = { build = function() end, hit = function() end } })
+end
+
+local function living(world: any): { [string]: { any } }
+	local folder = world.workspace:FindFirstChild("Enemies")
+	local list: { [string]: { any } } = {}
+	for _, model in if folder then folder:GetChildren() else {} do
+		if world.load("Health").alive(model) then
+			local kind = model:GetAttribute("Enemy")
+			list[kind] = list[kind] or {}
+			table.insert(list[kind], model)
+		end
+	end
+	return list
+end
+
+local function spot(world: any, at: any, kind: string?)
+	local zone = kind or "Yard"
+	field.marker(world, "EnemySpawn", at, { Zone = zone, Danger = 0.9, Kind = kind })
+	for _, off in { { 30, 0 }, { 0, 30 }, { -30, 0 }, { 0, -30 } } do
+		field.marker(world, "EnemyPatrol", at + Vector3.new(off[1], 0, off[2]), { Zone = zone })
+	end
+end
+
+-- Everyone who has a place comes for certain while `play` runs.
+local function certain(play: () -> ())
+	local chances, lookout = {}, Bosses.LOOKOUT
+	for i, party in Bosses.list do
+		chances[i] = party.chance
+		party.chance = 1
+	end
+	Bosses.LOOKOUT = 1
+	local ok, problem = pcall(play)
+	for i, party in Bosses.list do
+		party.chance = chances[i]
+	end
+	Bosses.LOOKOUT = lookout
+	assert(ok, problem)
+end
+
+return {
+	["the foreman charges and his guards hold and keep shooting"] = function()
+		local did, said = siege("foreman", 3)
+		assert((did.charge or 0) > 5 and (said.charge or 0) >= 2, "he never charged")
+		assert((did.shoot or 0) + (did.hold or 0) + (did.cover or 0) > 20, "the guards did nothing")
+	end,
+	["the dispatcher keeps away and calls for help, twice at most"] = function()
+		local _, said = siege("dispatcher", 3)
+		assert((said.call or 0) >= 2 and said.call <= 6, `{said.call} calls`)
+	end,
+	["a brother goes mad when the other one dies"] = function()
+		local did, said = siege("brandt", 4)
+		assert((said.rage or 0) >= 1 and said.rage <= 4 and (did.charge or 0) > 1, `{said.rage}`)
+	end,
+	["the ferryman slips away and shows up somewhere else"] = function()
+		local did = siege("ferryman", 3, { smoke = "grenade_smoke" })
+		assert((did.slip or 0) > 1 and (did.lurk or 0) > 1, `{did.slip} slipping, {did.lurk} lurking`)
+	end,
+	["the undertaker waits near the dead for whoever comes"] = function()
+		local a = arena.new({}, 5, 500)
+		local e = a:add({ side = "a", kind = "undertaker", at = Vector3.zero, patrol = {} })
+		a:run(1)
+		harness.shared("Ai/Mind").toll(e.mind, Vector3.new(150, 0, 0))
+		a:run(60)
+		local away = (e.position - Vector3.new(150, 0, 0)).Magnitude
+		assert(e.order.state == "vigil" and away > 20 and away < 55, `{e.order.state}, {away} studs away`)
+		a:run(120)
+		assert(e.order.state ~= "vigil", "he waits forever")
+	end,
+	["a lookout stays in its place and a cutter runs at people"] = function()
+		local a = arena.new({}, 6, 700)
+		local e =
+			a:add({ side = "a", kind = "lookout", at = Vector3.zero, patrol = { Vector3.new(80, 0, 0) } })
+		a:add({ side = "b", at = Vector3.new(0, 0, -220), brain = false })
+		a:run(40)
+		assert(e.position.Magnitude < 4 and (e.states.watch or 0) > 1, `{e.position}`)
+		local b = arena.new({}, 7, 300)
+		local cutter = b:add({ side = "a", kind = "cutter", at = Vector3.zero })
+		b:add({ side = "b", at = Vector3.new(0, 0, -45), brain = false })
+		b:run(25, function()
+			return b:left("b") == 0
+		end)
+		assert(b:left("b") == 0 and cutter.shots == 0, "the cutter didn't cut")
+	end,
+	["bosses carry their trophy, which is nowhere else"] = function()
+		for kind, trophy in TROPHIES do
+			assert(Items.get(trophy).trophy, trophy)
+			for seed = 1, 6 do
+				local person = Kit.make(Kinds.get(kind), 1, arena.random(seed), newUid())
+				local found = 0
+				Inventory.walk(person, function(item)
+					found += if item.id == trophy then 1 else 0
+					return false
+				end)
+				assert(found == 1, `{kind} has {found} of {trophy}`)
+			end
+		end
+		for _, id in { "drifter", "cordon", "lookout" } do
+			for seed = 1, 60 do
+				Inventory.walk(Kit.make(Kinds.get(id), 1, arena.random(seed), newUid()), function(item)
+					local def = Items.get(item.id)
+					assert(def == nil or not def.trophy, `{id} has {item.id}`)
+					return false
+				end)
+			end
+		end
+	end,
+	["a boss counts as built when the map has the place"] = function()
+		local there: { [string]: boolean } = {}
+		for _, area in Map.areas do
+			for _, mark in area.build().marks do
+				if mark.tag == "EnemySpawn" then
+					local kind = mark.attributes.Kind or "drifter"
+					there[kind] = true
+					local known = kind == "drifter" or kind == "lookout"
+					for _, party in Bosses.list do
+						known = known or party.place == kind
+					end
+					assert(known, `nobody comes to a place for {kind}`)
+				end
+			end
+		end
+		for _, party in Bosses.list do
+			assert(party.built == (there[party.place] == true), `set built for {party.id} in Ai/Bosses`)
+		end
+		assert(there.lookout)
+	end,
+	["parties come with everyone, only where the map wants them"] = function()
+		certain(function()
+			local world = field.new({}, 3)
+			spot(world, Vector3.new(300, 0, 0), "dispatcher")
+			spot(world, Vector3.new(300, 0, 300), "brandt")
+			spot(world, Vector3.new(0, 0, 420))
+			field.marker(world, "EnemySpawn", Vector3.new(420, 0, 150), {
+				Zone = "brandt",
+				Danger = 0.5,
+				Kind = "lookout",
+			})
+			boot(world)
+			world.join(1, Vector3.new(-520, 3, 0))
+			world.pass(20)
+			local all = living(world)
+			assert(#all.dispatcher == 1 and #all.signalman == 2 and #all.nils == 1 and #all.arvid == 1)
+			assert(all.foreman == nil and all.ferryman == nil, "they have no place here")
+			assert(all.lookout == nil, "a lookout is there too early")
+			world.pass(45)
+			assert(#living(world).lookout == 1, "no lookout")
+		end)
+	end,
+	["a call for help brings more men, who go to the fight"] = function()
+		certain(function()
+			local world =
+				field.new({ field.block("Wall", Vector3.new(148, 0, -150), Vector3.new(152, 30, 150)) }, 4)
+			spot(world, Vector3.new(300, 0, 0), "dispatcher")
+			spot(world, Vector3.new(560, 0, 60))
+			boot(world)
+			local player = world.join(1, Vector3.new(0, 3, 0))
+			world.pass(8)
+			local boss = living(world).dispatcher[1]
+			assert(#living(world).signalman == 2)
+			for _ = 1, 40 do
+				-- Stays in his sight and doesn't die.
+				player.humanoid.Health = 100
+				world.load("Health").damage(boss, "leftArm", {
+					damage = 1,
+					penetration = 60,
+					armorDamage = 0,
+					by = player.Character,
+				})
+				world.pass(0.5)
+			end
+			assert(string.find(tostring(boss:GetAttribute("Voice")), "%a") and #living(world).signalman > 2)
+		end)
+	end,
+	["enemies take the best from the dead, never next to a player"] = function()
+		local world = field.new({}, 5)
+		spot(world, Vector3.new(300, 0, 0))
+		boot(world)
+		local player = world.join(1, Vector3.new(-500, 3, 0))
+		world.pass(4)
+		local server, bodies = world.load("InventoryServer"), world.load("Ai/Bodies")
+		local taker = living(world).drifter[1]
+		local at = taker.PrimaryPart.Position
+		local dead = Inventory.new("@person", "dead")
+		dead.parts = {
+			helmet = Inventory.new("helmet_steelpot", "pot"),
+			backpack = Inventory.new("pack_hollowmere_sling", "pack"),
+		}
+		local own = Inventory.new("@person", "own")
+		server.open(dead, function()
+			return at
+		end)
+		bodies.add("dead", function()
+			return at
+		end)
+		local function put(where: any)
+			instances.move(player.Character, CFrame.new(where))
+			world.load("Characters").moved(player, where)
+		end
+		put(at + Vector3.new(20, 0, 0))
+		assert(bodies.near(taker, at) == nil and not bodies.take(taker, at), "a player stands there")
+		put(Vector3.new(-500, 3, 0))
+		assert(bodies.near(taker, at) and bodies.take(taker, at) and not bodies.take(taker, at))
+		bodies.empty(taker, own)
+		assert(Inventory.contains(own, "pot") and not Inventory.contains(dead, "pot"), "took nothing")
+		assert(bodies.near(taker, at) == nil, "searched twice")
+	end,
+}
