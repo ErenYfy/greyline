@@ -36,7 +36,8 @@
 		},
 		"Workspace": {
 			"$properties": {
-				"FallenPartsDestroyHeight": -6000
+				"FallenPartsDestroyHeight": -6000,
+				"SignalBehavior": "Immediate"
 			}
 		},
 		"Players": {
