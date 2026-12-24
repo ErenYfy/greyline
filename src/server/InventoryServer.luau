@@ -16,7 +16,13 @@ local Saves = require("./Saves")
 type Item = Items.Item
 
 -- `at` is where it is in the world. Your own things have no place.
-type Root = { item: Item, owner: Player?, at: (() -> Vector3?)?, viewers: { [Player]: boolean } }
+type Root = {
+	item: Item,
+	owner: Player?,
+	at: (() -> Vector3?)?,
+	viewers: { [Player]: boolean },
+	safe: boolean?, -- in the lobby: no gun in the hands, nothing on the ground
+}
 
 local InventoryServer = {}
 
@@ -38,7 +44,7 @@ local emptyListeners: { (uid: string) -> () } = {}
 local function send(root: Root)
 	stale[root] = nil
 	for viewer in root.viewers do
-		Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item, root.owner == viewer)
+		Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item, people[viewer] == root)
 	end
 end
 
@@ -51,12 +57,14 @@ end
 -- The root this player may use right now, or nil.
 local function reach(player: Player, uid: unknown): Root?
 	local root = if type(uid) == "string" then roots[uid] else nil
-	local body = middle(player)
-	if root == nil or body == nil then
+	if root == nil then
 		return nil
-	end
-	if root.owner then
+	elseif root.owner then
 		return if root.owner == player then root else nil
+	end
+	local body = middle(player)
+	if body == nil then
+		return nil
 	end
 	local at = root.at and root.at()
 	return if at and (at - body.Position).Magnitude <= REACH then root else nil
@@ -81,7 +89,7 @@ end
 -- Keeps the gun in the hands matched to what is worn.
 function InventoryServer.checkHands(player: Player)
 	local root = people[player]
-	if root == nil then
+	if root == nil or root.safe then
 		return
 	end
 	local worn: { [string]: Item } = root.item.parts or {}
@@ -112,6 +120,23 @@ function InventoryServer.wear(player: Player, person: Item)
 	roots[person.uid], people[player] = root, root
 	send(root)
 	InventoryServer.checkHands(player)
+end
+
+-- Opens the saved gear and the stash themselves, for the lobby. Changes are
+-- the save; there is no copy to lose.
+function InventoryServer.lobby(player: Player)
+	local data = Saves.data(player)
+	if data == nil or data.person == nil or data.stash == nil then
+		return
+	end
+	for _, item in { data.person, data.stash } do
+		local root: Root = { item = item, owner = player, viewers = { [player] = true }, safe = true }
+		roots[item.uid] = root
+		if item == data.person then
+			people[player] = root
+		end
+		send(root)
+	end
 end
 
 function InventoryServer.person(player: Player): Item?
@@ -294,7 +319,7 @@ local actions: { [string]: Action } = {
 	-- item: from me to the ground
 	drop = function(player, args)
 		local me, body = people[player], middle(player)
-		if me == nil or body == nil or type(args[1]) ~= "string" then
+		if me == nil or me.safe or body == nil or type(args[1]) ~= "string" then
 			return "gone"
 		end
 		local item = Inventory.remove(me.item, args[1])
@@ -366,7 +391,7 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		root.viewers[player] = true
-		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item, root.owner == player)
+		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item, people[player] == root)
 		return nil
 	end,
 	leave = function(player, args)
@@ -381,7 +406,12 @@ local actions: { [string]: Action } = {
 function InventoryServer.start()
 	Net.event("InventoryAsk").OnServerEvent:Connect(function(player: Player, name: unknown, ...: unknown)
 		local action = if type(name) == "string" then actions[name] else nil
-		if action == nil or not limiter:allow(player, os.clock()) or middle(player) == nil then
+		local me = people[player]
+		-- The dead can't reach for anything.
+		if me == nil or not (me.safe or middle(player)) then
+			return
+		end
+		if action == nil or not limiter:allow(player, os.clock()) then
 			return
 		end
 		local problem = action(player, { ... })
@@ -413,10 +443,20 @@ function InventoryServer.start()
 		working[player] = nil
 		limiter:forget(player)
 	end)
+	Players.PlayerRemoving:Connect(function(player)
+		for uid, root in roots do
+			if root.safe and root.owner == player then
+				roots[uid] = nil
+				people[player] = nil
+			end
+		end
+	end)
 	-- Runs before the profile is let go, so a quitter still leaves a body.
 	Saves.onLeaving(function(player)
 		local root, body = people[player], middle(player)
-		if root and body then
+		if root and root.safe then
+			return
+		elseif root and body then
 			local at = body.Position
 			InventoryServer.die(player, function()
 				return at

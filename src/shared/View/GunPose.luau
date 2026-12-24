@@ -182,7 +182,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 end
 
 -- Where a shot goes: from the muzzle to the point the sights are on. Works at
--- the hip too, because the hip hold points the same line at the crosshair.
+-- the hip too, because the hip hold points the same line at the middle of the view.
 function GunPose.shot(gun: Guns.Gun, gunFrame: CFrame, aimed: boolean): (Vector3, Vector3)
 	local rig = gun.rig
 	local muzzle = gunFrame * rig.points.Muzzle

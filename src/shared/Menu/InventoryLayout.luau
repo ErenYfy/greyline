@@ -40,6 +40,7 @@ export type Tile = {
 	h: number,
 	turned: boolean,
 	name: string,
+	size: number, -- of the letters
 	note: string, -- count, rounds or condition
 	found: boolean,
 }
@@ -122,7 +123,7 @@ local function title(item: Item): string
 	end
 	local names: { [string]: string } =
 		{ ["@crate"] = "CRATE", ["@ground"] = "ON THE GROUND", ["@person"] = "BODY" }
-	return names[item.id] or "STASH"
+	return names[item.id] or "EVERYTHING YOU OWN"
 end
 
 function InventoryLayout.note(item: Item): string
@@ -218,6 +219,7 @@ function InventoryLayout.solve(input: Input): Layout
 				h = h,
 				turned = turned,
 				name = def.short,
+				size = math.max(8, math.floor((if w < cell * 1.5 then 10 else 12) * scale)),
 				note = InventoryLayout.note(item),
 				found = item.found == true,
 			})
@@ -398,16 +400,12 @@ function InventoryLayout.solve(input: Input): Layout
 		string.format("%.1f KG", weight),
 		false
 	)
-	text(
-		"other",
-		box.x,
-		above,
-		box.w,
-		20,
-		if #input.others > 0 then "SEARCHING" else "NOTHING NEARBY",
-		nil,
-		false
-	)
+	local first = input.others[1]
+	local heading = if first == nil
+		then "NOTHING NEARBY"
+		elseif string.sub(first.id, 1, 6) == "@stash" then "STASH"
+		else "SEARCHING"
+	text("other", box.x, above, box.w, 20, heading, nil, false)
 	return layout
 end
 
