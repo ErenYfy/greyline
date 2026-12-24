@@ -174,7 +174,10 @@ return {
 		local function throws(light: any): boolean
 			return light.Shadows
 		end
-		assert(count(world, "PointLight", throws) + count(world, "SpotLight", throws) == 2, "only the nearest")
+		assert(
+			count(world, "PointLight", throws) + count(world, "SpotLight", throws) == 2,
+			"only the nearest"
+		)
 		state.power.on = false
 		world.place.frame(0.02, state, "walk", nil, true)
 		assert(lights() > 2 and lights() < all / 2, `{lights()} of {all} still burn`)
