@@ -154,7 +154,7 @@ Eren wants the full depth of the hardcore extraction genre, done our own way. Ev
 | Bullet drop and travel time, ammo speed, subsonic rounds with suppressors | 4 |
 | Flashlights and lasers, night vision and thermal optics, headsets that boost footsteps | 4 |
 | Grenades (frag, flash, smoke), tinnitus and flash blindness | 4 |
-| Contractor voice lines and friendly-fire rules for squads | 4 / 7 |
+| Written callouts (no voices) and friendly-fire rules for squads | 4 / 7 |
 | Day and night raids, weather (rain, fog) that affects sound and sight | 5 |
 | Map boundary dangers (minefields, a sniper zone at the quarantine line) | 5 |
 | Insurance: pay to get uninsured-but-not-looted gear back after a few hours | 6 |

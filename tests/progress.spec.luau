@@ -5,12 +5,24 @@ local Daily = harness.shared("Progress/Daily")
 local Extracts = harness.shared("Raid/Extracts")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
-local Kinds = harness.shared("Ai/Kinds")
 local Levels = harness.shared("Progress/Levels")
+local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
+local Record = harness.shared("Progress/Record")
+local Skills = harness.shared("Progress/Skills")
 local Spots = harness.shared("Progress/Spots")
+local Zones = harness.shared("Progress/Zones")
+
+-- What the bosses carry. Quests for one hide until it's in the game.
+local TROPHIES = {
+	foreman_watch = true,
+	dispatcher_log = true,
+	brother_tags = true,
+	ferry_token = true,
+	burial_ledger = true,
+}
 
 local NOW = 1_800_000_000
 local DAY = 86400
@@ -90,13 +102,14 @@ return {
 			for _, task in quest.tasks do
 				assert(not string.find(Quests.words(task), "nil") and Quests.needed(task) >= 1)
 				if task.kind == "kill" then
-					assert(task.who == "enemy" or task.who == "player" or Kinds.all[task.who], quest.id)
+					assert(task.who == "enemy" or Quests.who[task.who], quest.id)
+					assert(task.zone == nil or Zones.get(task.zone), quest.id)
 				elseif task.kind == "extract" then
 					assert(task.exit == nil or Extracts.get(task.exit), quest.id)
 				elseif task.kind == "photo" then
 					assert(Spots.get(task.spot), quest.id)
 				else
-					assert(Items.get(task.item), `{quest.id}: no item {task.item}`)
+					assert(Items.get(task.item) or TROPHIES[task.item], `{quest.id}: no item {task.item}`)
 					assert(task.kind ~= "place" or Spots.get(task.spot), quest.id)
 				end
 			end
@@ -168,16 +181,39 @@ return {
 		used.uses, used.found = 0.5, true
 		local box = stash({
 			{ id = "bandage", found = true },
-			{ id = "bandage", found = true },
 			{ id = "bandage" },
 			{ id = "tourniquet" },
 		})
 		Inventory.add(box, used)
-		assert(Quests.give(progress, "ilse_bandages", box) == 2)
+		assert(Quests.give(progress, "ilse_bandages", box) == 1)
 		assert(Quests.give(progress, "ilse_bandages", box) == 0)
 		assert(Quests.has(box, "bandage") == 1 and Inventory.contains(box, "used"))
 		assert(Quests.finish(progress, "ilse_bandages", box, newUid) == "not done")
 		assert(Quests.give(progress, "nothing", box) == 0)
+	end,
+	["any medicine means any, and the cheapest goes first"] = function()
+		local progress = at(1)
+		Quests.take(progress, "ilse_bandages", NOW)
+		local box = stash({
+			{ id = "surgery_kit", found = true },
+			{ id = "splint", found = true },
+			{ id = "water_bottle", found = true },
+			{ id = "tourniquet" },
+			{ id = "tourniquet", found = true },
+		})
+		assert(Quests.give(progress, "ilse_bandages", box) == 2)
+		assert(Quests.has(box, "surgery_kit") == 1 and Quests.has(box, "splint") == 0)
+		assert(Quests.has(box, "tourniquet") == 1 and Quests.has(box, "water_bottle") == 1)
+	end,
+	["the last quest needs one of every trader"] = function()
+		local progress = at(Levels.MAX)
+		local last = Quests.get("ilse_truth")
+		finished(progress, last.after)
+		assert(#Quests.before(progress, last) == 3)
+		for _, id in last.also do
+			finished(progress, id)
+		end
+		assert(#Quests.before(progress, last) == 0)
 	end,
 	["things not found in a raid go first, and stacks are split"] = function()
 		local progress = at(4)
@@ -254,14 +290,39 @@ return {
 		assert(Quests.ready(person, step.quest.tasks[1]) and Quests.place(progress, step, person))
 		assert(person.parts.special1 == nil and not Quests.ready(person, step.quest.tasks[1]))
 	end,
+	["a kill in the wrong part of the map doesn't count for one"] = function()
+		local progress = at(4)
+		finished(progress, "qm_return")
+		assert(Quests.take(progress, "qm_town", NOW))
+		local event = kill("drifter")
+		event.area = "Rail yard"
+		assert(#Quests.count(progress, event) == 0)
+		event.area = "Town centre"
+		assert(#Quests.count(progress, event) == 1)
+	end,
+	["what can't be done yet isn't offered, nor what comes after it"] = function()
+		for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
+			for _, quest in Quests.offered(trader) do
+				for _, task in quest.tasks do
+					assert(task.kind ~= "kill" or task.who ~= "ferryman" or Zones.lives("ferryman"))
+				end
+				assert(quest.after == nil or table.find(Quests.offered(trader), Quests.get(quest.after)))
+			end
+		end
+	end,
 	["a spot counts as built when the map has it"] = function()
 		local there: { [string]: boolean } = {}
+		local zones: { [string]: boolean } = {}
 		for _, area in harness.shared("Map").areas do
+			zones[area.zone] = true
 			for _, mark in area.build().marks do
 				if mark.tag == "QuestSpot" then
 					there[mark.attributes.Id] = true
 				end
 			end
+		end
+		for _, zone in Zones.list do
+			assert(zone.built == (zones[zone.area] == true), `set built for {zone.id} in Progress/Zones`)
 		end
 		for _, spot in Spots.list do
 			assert(spot.built == (there[spot.id] == true), `set built for {spot.id} in Progress/Spots`)
@@ -275,8 +336,8 @@ return {
 		assert(#Quests.placing(progress, "gas_garage") == 0)
 		local step = Quests.placing(progress, "gas_shop")[1]
 		assert(not Quests.place(progress, step, stash()))
-		local person = stash({ { id = "medkit_field" } })
-		assert(Quests.place(progress, step, person) and Quests.has(person, "medkit_field") == 0)
+		local person = stash({ { id = "medkit_pocket" } })
+		assert(Quests.place(progress, step, person) and Quests.has(person, "medkit_pocket") == 0)
 		assert(#Quests.placing(progress, "gas_shop") == 0)
 	end,
 	["daily quests change every day and end the day after"] = function()
@@ -314,6 +375,55 @@ return {
 		finished(progress, "qm_first")
 		Quests.tidy(progress, NOW)
 		assert(progress.quests.qm_first and next(progress.quests, "qm_first") == nil)
+	end,
+	["the record remembers the best raids and the last few"] = function()
+		local record = Record.new()
+		Record.kill(record, "drifter", true, 357)
+		Record.kill(record, "player", false)
+		for i = 1, Record.LAST + 2 do
+			local out = i ~= 5
+			Record.raid(record, {
+				outcome = if out then "extracted" else "died",
+				exit = if out then "Rail Tunnel" else nil,
+				time = 600,
+				kills = i,
+				found = if out then 1000 * i else 99999,
+			})
+		end
+		local enemies, players = Record.killed(record)
+		assert(enemies == 1 and players == 1 and record.heads == 1 and record.farthest == 100)
+		assert(record.raids == Record.LAST + 2 and record.outs == record.raids - 1)
+		assert(record.bestStreak == 7 and record.streak == 7 and record.bestFound == 12000)
+		assert(#record.last == Record.LAST and record.last[1].kills == record.raids)
+	end,
+	["the player page fits on every window, new and well used"] = function()
+		local old = at(Levels.MAX)
+		for _, quest in Quests.list do
+			finished(old, quest.id)
+		end
+		for _, def in Skills.list do
+			old.skills[def.id] = { points = Skills.start(Skills.MAX), day = 0 }
+		end
+		for _, who in { "player", "drifter", "nils", "undertaker" } do
+			old.record.kills[who] = 12345
+		end
+		old.record.seconds = 4e6
+		for _ = 1, Record.LAST do
+			local raid: any = { outcome = "extracted", exit = "South Checkpoint", time = 2100, kills = 30 }
+			raid.found = 1234567
+			Record.raid(old.record, raid)
+		end
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
+			for _, progress in { Quests.new(), old } do
+				local view: any =
+					{ width = size[1], height = size[2], name = "Longest_Name_Of_All", marks = 5 }
+				view.progress = progress
+				for _, e in PlayerLayout.solve(view) do
+					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1, e.text)
+					assert(e.y + e.h <= size[2] + 1, `{e.text} at {size[1]}`)
+				end
+			end
+		end
 	end,
 	["the quest screen fits on every window and its buttons work"] = function()
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do

@@ -70,10 +70,10 @@ end
 function Map.start()
 	ground()
 	for _, area in Layout.areas do
-		Builder.build(area.zone, area.build()).Parent = folder
+		Builder.build(area.zone, area.build(), true).Parent = folder
 	end
-	Builder.build("Roads", Layout.roads.build()).Parent = folder
-	Builder.build("Edges", Layout.edges()).Parent = folder
+	Builder.build("Roads", Layout.roads.build(), true).Parent = folder
+	Builder.build("Edges", Layout.edges(), true).Parent = folder
 	folder.Parent = workspace
 	Builder.report("Map")
 end

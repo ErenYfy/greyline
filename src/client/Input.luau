@@ -42,7 +42,7 @@ export type Action =
 	| "quick7"
 	| "quick8"
 	| "quick9"
-	| "voice"
+	| "callout"
 	| "settings"
 
 -- The keyboard and mouse are in Shared/Keys, because players can change them.

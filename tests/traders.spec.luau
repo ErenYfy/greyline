@@ -271,7 +271,7 @@ return {
 		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
 		assert(Deals.sell(mine, "ilse", { a.uid, b.uid }, NOW, uid) == nil)
 		assert(count(mine.stash, "marks") == (2500 + 7000) * 0.5 and count(mine.stash, "bandage") == 0)
-		harness.near(mine.traders.ilse.rep, 4.75, 1e-6)
+		harness.near(mine.traders.ilse.rep, 4750 / Traders.get("ilse").per, 1e-6)
 	end,
 	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
 		local Kit = harness.shared("Inventory/Kit")

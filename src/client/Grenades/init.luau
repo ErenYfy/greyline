@@ -15,6 +15,7 @@ local Input = require("./Input")
 local ItemView = require("./ItemView")
 local Kinds = require(ReplicatedStorage.Shared.Grenades)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Own = require("./Own")
 local Sfx = require("./Sfx")
 
 local Grenades = {}
@@ -116,12 +117,7 @@ end
 
 function Grenades.start()
 	local player = Players.LocalPlayer
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Grenades"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = -1
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Own.screen("Grenades", -1)
 	Ears.start()
 	Bangs.start(gui)
 

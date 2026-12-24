@@ -8,10 +8,13 @@ local RunService = game:GetService("RunService")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Scatter = require(ReplicatedStorage.Shared.Map.Scatter)
 
+local Rules = require(ReplicatedStorage.Shared.Speed)
+local Speed = require("./Speed")
+
 local Grass = {}
 
-local RADIUS = 150 -- studs
-local KEEP = RADIUS + Scatter.CELL * 2
+local RADIUS = Rules.LEVELS[#Rules.LEVELS].grass -- studs, at the most
+local SLACK = Scatter.CELL * 2
 local BUDGET = 0.0012 -- seconds a frame may spend on it
 local AWAY = CFrame.new(0, -5000, 0)
 
@@ -56,6 +59,7 @@ function Grass.start()
 	local growing: { [string]: Patch | false } = {}
 	local order, step = rings(), 1
 	local homeX, homeZ = math.huge, math.huge
+	local reach, last = 0, 0 -- how far it grows now, and the last cell in that circle
 
 	local function take(id: string): PVInstance
 		local old = table.remove(spare[id])
@@ -81,7 +85,7 @@ function Grass.start()
 			local x, z = string.match(key, "^(-?%d+),(-?%d+)$")
 			local dx = (tonumber(x) :: number) - homeX
 			local dz = (tonumber(z) :: number) - homeZ
-			if (dx * dx + dz * dz) * Scatter.CELL ^ 2 > KEEP ^ 2 then
+			if (dx * dx + dz * dz) * Scatter.CELL ^ 2 > (reach + SLACK) ^ 2 then
 				if patch then
 					patch.model:PivotTo(AWAY)
 					table.insert(spare[patch.id], patch.model)
@@ -97,12 +101,21 @@ function Grass.start()
 			return
 		end
 		local x, z = cell(camera.CFrame.X), cell(camera.CFrame.Z)
-		if x ~= homeX or z ~= homeZ then
+		local wanted = Speed.now().grass
+		if x ~= homeX or z ~= homeZ or wanted ~= reach then
 			homeX, homeZ, step = x, z, 1
+			if wanted ~= reach then
+				reach, last = wanted, 0
+				for i, c in order do
+					if (c[1] * c[1] + c[2] * c[2]) * Scatter.CELL ^ 2 <= reach ^ 2 then
+						last = i
+					end
+				end
+			end
 			clear()
 		end
 		local stop = os.clock() + BUDGET
-		while step <= #order and os.clock() < stop do
+		while step <= last and os.clock() < stop do
 			local cx, cz = homeX + order[step][1], homeZ + order[step][2]
 			step += 1
 			local key = `{cx},{cz}`

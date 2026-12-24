@@ -1023,7 +1023,7 @@ local function living(p: Part, stage: number)
 		s:overlay("dirt", 14, 0.03, 4, 18, 13, "up", 80)
 		for _, at in { { -34, 0 }, { -13, 4 }, { 13, 4 }, { 34, 0 }, { -13, 20 }, { 13, 20 } } do
 			p.lid:prop("cord_lamp", at[1], TOP - 1.4, at[2])
-			s:light(at[1], TOP - 5, at[2], 32, 1.4, WARM)
+			s:light(at[1], TOP - 5, at[2], 30, 0.75, WARM)
 		end
 		return
 	end

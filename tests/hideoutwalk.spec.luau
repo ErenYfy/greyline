@@ -35,6 +35,8 @@ local function start(): any
 				part.Material = if name == "paint" then Enum.Material.Plastic else Enum.Material.Neon
 				part.Color = roblox.Color3.new(1, 1, 1)
 				part.CFrame = CFrame.new()
+				part.Size = V.new(1, 1, 1)
+				part.Transparency = 0
 			end
 			model.ScaleTo = function() end
 			model.PivotTo = function() end

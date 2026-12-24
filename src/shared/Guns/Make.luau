@@ -2,6 +2,7 @@
 -- Turns a gun's real figures and its measured points into the numbers it plays
 -- with. The same rules for every gun, so a heavy rifle kicks less than a light
 -- one and a big round more than a small one, without tuning any of them.
+local Drills = require("./Drills")
 local Figures = require("./Figures")
 local Types = require("./Types")
 
@@ -55,57 +56,47 @@ end
 -- One for each way of loading. Reliability: guns with a handle on the bolt have
 -- loose, hard hitting actions, belts pull crooked now and then, and what has no
 -- action at all can't jam.
-type Feed = { reload: string, reliability: number, times: { [Types.ReloadKind]: number } }
+type Feed = { reliability: number, times: { [Types.ReloadKind]: number } }
 local FEEDS: { [string]: Feed } = {
 	magazine = {
-		reload = "boxMagazine",
 		reliability = 1,
 		times = { loaded = 2.15, empty = 2.7, jam = 1.7 },
 	},
 	charge = {
-		reload = "chargedMagazine",
 		reliability = 1.4,
 		times = { loaded = 2.25, empty = 3.1, jam = 1.8 },
 	},
 	bolt = {
-		reload = "boltMagazine",
 		reliability = 3,
 		times = { loaded = 2.4, empty = 3.2, jam = 1.8 },
 	},
 	pistol = {
-		reload = "pistolMagazine",
 		reliability = 1.1,
 		times = { loaded = 1.65, empty = 2, jam = 1.4 },
 	},
 	top = {
-		reload = "topMagazine",
 		reliability = 0.9,
 		times = { loaded = 2.9, empty = 3.7, jam = 1.9 },
 	},
 	belt = {
-		reload = "beltBox",
 		reliability = 0.8,
 		times = { loaded = 6.2, empty = 7, jam = 3 },
 	},
 	tube = {
-		reload = "tube",
 		reliability = 1.5,
-		times = { open = 0.45, round = 0.6, clip = 1, close = 0.45, jam = 1.7 },
+		times = { open = 0.45, round = 0.6, clip = 1, close = 0.45, openEmpty = 0.6, first = 1.35, jam = 1.7 },
 	},
 	clip = {
-		reload = "clip",
 		reliability = 3,
-		times = { open = 0.75, round = 0.75, clip = 1.5, close = 0.95, jam = 1.8 },
+		times = { open = 1, round = 0.75, clip = 1.5, close = 1, jam = 1.8 },
 	},
 	cylinder = {
-		reload = "cylinder",
 		reliability = 100,
-		times = { open = 0.9, round = 0.6, clip = 1.2, close = 0.55, jam = 1.5 },
+		times = { open = 1.5, round = 0.6, clip = 1.2, close = 0.7, jam = 1.5 },
 	},
 	["break"] = {
-		reload = "breakOpen",
 		reliability = 100,
-		times = { open = 0.75, round = 0.55, clip = 1, close = 0.8, jam = 1.5 },
+		times = { open = 0.95, round = 0.55, clip = 1, close = 0.8, jam = 1.5 },
 	},
 }
 
@@ -142,13 +133,15 @@ function Make.gun(
 		feed = "charge" -- nothing to press, so the handle it is
 	end
 	local reload = FEEDS[feed]
+	local drill = assert(Drills[id], `no drill for {id}`)
 	local push = kick(caliber, figures.speed, figures.weight)
 	local length = (rig.max.Z - rig.min.Z) / STUDS
 	return {
 		id = id,
 		name = figures.name,
 		hold = if pistol then "pistol" elseif figures.action == "pump" then "pump" else "rifle",
-		reload = reload.reload,
+		reload = drill.reload,
+		drill = drill,
 		rig = rig,
 		caliber = caliber,
 		modes = figures.modes,
@@ -173,8 +166,7 @@ function Make.gun(
 		reloadTime = table.clone(reload.times),
 		sounds = figures.sounds,
 		loud = figures.loud,
-		-- Guns loaded by the handle close on an empty chamber.
-		locksOpen = reload.reload == "boxMagazine" or reload.reload == "pistolMagazine",
+		locksOpen = drill.locks == true,
 	}
 end
 

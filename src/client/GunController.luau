@@ -13,14 +13,15 @@ local Cycles = require(ReplicatedStorage.Shared.View.Cycles)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Effects = require("./Effects")
 local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
+local GunLoad = require(ReplicatedStorage.Shared.Inventory.GunLoad)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
+local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
 local GunSounds = require("./GunSounds")
 local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
-local Holds = require(ReplicatedStorage.Shared.View.Holds)
 local Input = require("./Input")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
@@ -28,6 +29,8 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local RoundInHand = require("./RoundInHand")
+local Own = require("./Own")
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
@@ -41,8 +44,8 @@ local GunController = {}
 local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
-local STOW_TIME = 0.25
-local STOW = Vector3.new(0.1, -1.9, 0.35) -- studs down out of view
+local STOW_TIME = 0.28
+local DRAW = 1.7 -- times as long as bringing the sights up, so a heavy gun takes longer
 local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
 local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
 local TRACER_EVERY = 4
@@ -75,8 +78,9 @@ local checkedAt = -10 -- when they last held the gun up to look at the magazine
 local seenAt = -10 -- when they last saw how full it is
 local checking = 0
 local pressedAt = -10
-local soundsPlayed, bumpsPlayed = 0, 0
-local cyclePlayed, caseOut = 0, false
+local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
+local ejected = false
+local cycledTo, caseOut = -1, false
 local gunFrame = CFrame.new()
 local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
@@ -90,11 +94,6 @@ local function tell(name: "GunFire" | "GunReload" | "GunMode", ...: any)
 	if practice == nil then
 		Net.event(name):FireServer(...)
 	end
-end
-
--- What a look or a shot from the eye passes: the player's own body.
-local function own(camera: Camera): { Instance }
-	return if player.Character then { player.Character :: Instance, camera } else { camera }
 end
 
 -- The colour the character's own arms have: that of the uniform.
@@ -135,6 +134,10 @@ end
 function GunController.drop()
 	if held then
 		held.model:destroy()
+		RoundInHand.show(nil, nil)
+		-- They may have been aiming.
+		workspace.CurrentCamera.FieldOfView = FIELD_OF_VIEW
+		Settings.look(1, 0)
 		Effects.barrelSmoke(nil, 0)
 		held = nil
 	end
@@ -151,7 +154,7 @@ local function racked(gun: Guns.Gun): number
 	if cycle and action then
 		return cycle[1] + (cycle[2] - cycle[1]) * action.out
 	end
-	return (line.charge :: { number })[2]
+	return line.eject or 0.5
 end
 
 -- What the lamps on the gun need: the gun this frame, seen from the camera. Nil
@@ -243,7 +246,8 @@ end
 
 local function stepStow(dt: number)
 	local away = next(stowing) ~= nil
-	stowed = Ease.approach(stowed, if away then 1 else 0, dt / STOW_TIME)
+	local time = if away or held == nil then STOW_TIME else held.gun.aimTime * DRAW
+	stowed = Ease.approach(stowed, if away then 1 else 0, dt / time)
 	if not away then
 		table.clear(waiting)
 	elseif stowed >= 1 or held == nil then
@@ -257,10 +261,8 @@ end
 
 -- Pulls the gun in when there's no room for the barrel.
 local function wallAhead(h: Held, camera: Camera): boolean
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = own(camera)
 	local reach = 0.5 - h.gun.rig.min.Z
-	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * reach, params) ~= nil
+	return workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * reach, Own.ray()) ~= nil
 end
 
 local function shoot(h: Held, camera: Camera, now: number)
@@ -271,11 +273,8 @@ local function shoot(h: Held, camera: Camera, now: number)
 	origin = camera.CFrame * origin
 	direction = camera.CFrame:VectorToWorldSpace(direction)
 	-- Leaning on cover can push the muzzle through it. Then the shot leaves from the eye.
-	local ignore = own(camera)
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = ignore
 	local eye = camera.CFrame.Position
-	if workspace:Raycast(eye, origin - eye, params) then
+	if workspace:Raycast(eye, origin - eye, Own.ray()) then
 		origin = eye
 	end
 	tell("GunFire", origin, direction)
@@ -283,7 +282,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	local item = heldItem()
 	local round = if item and item.chamber then Items.get(item.chamber) else nil
 	local share = if round and round.ammo then round.ammo.speed else 1
-	Effects.bullet(origin, direction, h.gun.muzzleSpeed * share, ignore, shots % TRACER_EVERY == 0)
+	Effects.bullet(origin, direction, h.gun.muzzleSpeed * share, Own.ignored(), shots % TRACER_EVERY == 0)
 	Effects.muzzleFlash(camera.CFrame * gunFrame * CFrame.new(h.gun.rig.points.Muzzle))
 	if h.gun.action == "self" and h.gun.reload ~= "cylinder" and h.gun.reload ~= "breakOpen" then
 		Effects.brass(camera.CFrame * gunFrame * h.ports, Mover.velocity)
@@ -326,21 +325,35 @@ function GunController.handsBusy(): boolean
 	return character ~= nil and character:GetAttribute("HandsBusy") ~= nil
 end
 
+local resetMove: () -> ()
+
 local function startReload()
 	local h = held
 	if h == nil or GunController.handsBusy() or next(stowing) ~= nil then
 		return
 	end
 	if GunState.stop(h.gun, h.state, os.clock()) then
-		soundsPlayed, bumpsPlayed = 0, 0
+		resetMove()
 		tell("GunReload", "stop")
 		return
 	end
 	if GunState.startReload(h.gun, h.state, os.clock()) then
 		checkedAt = -10
-		soundsPlayed, bumpsPlayed = 0, 0
+		resetMove()
 		tell("GunReload", h.state.wear.jammed)
 	end
+end
+
+-- Plays what is due of a move's sounds, each early enough to be heard on time.
+local function moveSounds(h: Held, sounds: { GunSoundList.Timed }, length: number, progress: number)
+	for _, name in GunSoundList.due(h.gun.sounds, sounds, length, heardTo, progress * length) do
+		GunSounds.handling(h.gun.sounds, name)
+	end
+	heardTo = progress * length
+end
+
+function resetMove()
+	heardTo, bumpsPlayed, ejected = -1, 0, false
 end
 
 -- Runs the sounds and knocks of a reload and finishes it.
@@ -349,13 +362,15 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	if reload == nil then
 		return nil
 	end
-	local progress = (now - reload.startedAt) / (reload.endsAt - reload.startedAt)
+	local length = reload.endsAt - reload.startedAt
+	local progress = (now - reload.startedAt) / length
 	local timeline = Reloads[h.gun.reload][reload.kind]
-	while timeline.sounds[soundsPlayed + 1] and progress >= timeline.sounds[soundsPlayed + 1].at do
-		soundsPlayed += 1
-		local name = timeline.sounds[soundsPlayed].name
-		GunSounds.handling(h.gun.sounds, name :: any)
-		if (reload.kind == "jam" and name == "chamberBack") or name == "magOut" and h.gun.inside then
+	moveSounds(h, timeline.sounds, length, math.min(progress, 1))
+	if timeline.eject and progress >= timeline.eject and not ejected then
+		ejected = true
+		-- A jam throws out one round, an opened gun all that were fired.
+		local cases = if reload.kind == "jam" then 1 else h.gun.magSize - GunState.rounds(h.state)
+		for _ = 1, cases do
 			Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
 		end
 	end
@@ -366,7 +381,7 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	end
 	if GunState.finishReload(h.gun, h.state, now) then
 		seenAt = now -- they just had the rounds in their hand
-		soundsPlayed, bumpsPlayed = 0, 0
+		resetMove()
 		local after = h.state.reload -- the next round, or closing it
 		return if after then { kind = after.kind, progress = 0 } else nil
 	end
@@ -384,7 +399,7 @@ local function startCheck()
 		and not Mover.sprinting()
 	then
 		checkedAt = now
-		GunSounds.handling(h.gun.sounds, "selector")
+		resetMove()
 	end
 end
 
@@ -400,6 +415,10 @@ local function stepCheck(now: number, dt: number)
 	elseif since >= Check.SEEN and since < Check.TIME then
 		seenAt = now
 	end
+	local h = held
+	if h and now - checkedAt < Check.TIME then
+		moveSounds(h, Reloads[h.gun.reload].check.sounds, Check.TIME, (now - checkedAt) / Check.TIME)
+	end
 	checking = Ease.approach(checking, if now - checkedAt < Check.TIME then 1 else 0, dt / CHECK_TURN)
 end
 
@@ -408,13 +427,14 @@ local function stepCycle(h: Held, now: number): number?
 	local cycle = Cycles.get(h.gun.action)
 	local progress = Cycles.at(h.gun.rpm, now - lastShot)
 	if cycle == nil or progress == nil or h.state.reload then
-		cyclePlayed, caseOut = 0, false
+		cycledTo, caseOut = -1, false
 		return nil
 	end
-	while cycle.sounds[cyclePlayed + 1] and progress >= cycle.sounds[cyclePlayed + 1].at do
-		cyclePlayed += 1
-		GunSounds.handling(h.gun.sounds, cycle.sounds[cyclePlayed].name :: any)
+	local length = Cycles.length(h.gun.rpm)
+	for _, name in GunSoundList.due(h.gun.sounds, cycle.sounds, length, cycledTo, progress * length) do
+		GunSounds.handling(h.gun.sounds, name)
 	end
+	cycledTo = progress * length
 	if progress >= cycle.out and not caseOut then
 		caseOut = true
 		Effects.brass(workspace.CurrentCamera.CFrame * gunFrame * h.ports, Mover.velocity)
@@ -481,6 +501,8 @@ function GunController.step(dt: number)
 		sprint = sprint,
 		wall = wall,
 		check = checking,
+		checked = (now - checkedAt) / Check.TIME,
+		away = stowed,
 		reload = reload,
 		cycle = cycle,
 		sway = Sway.step(
@@ -495,29 +517,17 @@ function GunController.step(dt: number)
 		),
 		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
 	})
-	-- The arms go down with it.
-	local down = STOW * Ease.smooth(stowed)
-	pose.gun = CFrame.new(down) * pose.gun
-	pose.magazine = if pose.magazine then CFrame.new(down) * pose.magazine else nil
-	pose.support += down
-	pose.trigger += down
 	gunFrame = pose.gun
 	tryFire(h, camera, now)
 
 	local world = camera.CFrame
+	local closes = if reload then Reloads[h.gun.reload][reload.kind].bolt else nil
+	local home = reload ~= nil and closes ~= nil and reload.progress >= closes
 	h.model:pose(
 		world * pose.gun,
 		GunParts.solve(h.gun, {
 			sinceShot = now - lastShot,
-			boltOpen = h.gun.locksOpen
-				and h.state.boltOpen
-				and (
-					reload == nil
-					or not (
-						Reloads[h.gun.reload].empty.bolt
-						and reload.progress >= Reloads[h.gun.reload].empty.bolt :: number
-					)
-				),
+			boltOpen = h.gun.locksOpen and h.state.boltOpen and not home,
 			trigger = if Input.held("fire") then 1 else 0,
 			mode = GunState.fireMode(h.gun, h.state),
 			boltCatch = pose.boltCatch,
@@ -528,14 +538,15 @@ function GunController.step(dt: number)
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
+	local loads: Items.Item? = nil
+	if reload and pose.round then
+		local person, item = InventoryClient.person(), heldItem()
+		loads = if person and item then GunLoad.inHand(reload.kind, person, item) else nil
+	end
+	RoundInHand.show(loads and loads.id, if pose.round then world * pose.round else nil)
 	Effects.barrelSmoke(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
-	local hold = Holds[h.gun.hold]
-	local left = ArmPose.solve(
-		hold.left.shoulder:Lerp(hold.leftAimed.shoulder, shown) + down,
-		pose.support,
-		hold.left.pole:Lerp(hold.leftAimed.pole, shown)
-	)
-	local right = ArmPose.solve(hold.right.shoulder + down, pose.trigger, hold.right.pole)
+	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
 	for i, block in { left.upper, left.fore, right.upper, right.fore } do
 		h.arms[i].Size = block.size
 		h.arms[i].CFrame = world * block.cframe

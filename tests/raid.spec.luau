@@ -6,6 +6,7 @@ local HudLayout = harness.shared("Raid/HudLayout")
 local Inventory = harness.shared("Inventory")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local LootRoll = harness.shared("Inventory/LootRoll")
+local Places = harness.shared("Raid/Places")
 local Queue = harness.shared("Raid/Queue")
 local Rules = harness.shared("Raid/Rules")
 local Sheet = harness.shared("Menu/Sheet")
@@ -55,6 +56,13 @@ local function ring(): { any }
 end
 
 return {
+	["the raid place is found by its name"] = function()
+		local lobby, raid = { Name = "Halvard", PlaceId = 1 }, { Name = "Halvard RAID", PlaceId = 2 }
+		local found = Places.pick({ raid, lobby })
+		assert(found.lobby == 1 and found.raid == 2)
+		assert(Places.pick({ lobby }) == nil and Places.pick({ raid }) == nil)
+		assert(Places.pick({ lobby, raid, { Name = "Test", PlaceId = 3 } }) == nil)
+	end,
 	["always-open ways out are always open, the barge half of the time"] = function()
 		assert(Extracts.status(exit("rail_tunnel", 0.99), ME, 0) == "open")
 		assert(Extracts.status(exit("logging_road", 0.99), ME, 0) == "open")
