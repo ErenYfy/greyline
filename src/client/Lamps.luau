@@ -198,8 +198,11 @@ local function step()
 	local camera = workspace.CurrentCamera
 	if camera then
 		drawOwn(camera.CFrame)
-		if player.Character then
-			drawHead(player.Character, camera.CFrame, true, camera.CFrame.Position)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		-- After dying the camera may be with somebody else.
+		if character and humanoid and humanoid.Health > 0 then
+			drawHead(character, camera.CFrame, true, camera.CFrame.Position)
 		end
 		drawOthers(camera.CFrame.Position)
 	end

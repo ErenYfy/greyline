@@ -1,0 +1,148 @@
+--!strict
+-- Small things on a player's own screen that only go wrong in the real game:
+-- models that come late, and things that come back after being far away.
+local fs = require("@lune/fs")
+local harness = require("./harness")
+local instances = require("./instances")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local Vector3, CFrame = harness.Vector3, roblox.CFrame
+
+-- Runs one file of src/client with these services and other client files.
+local function load(
+	name: string,
+	services: { [string]: any },
+	fakes: { [string]: any }
+): (any, (number) -> ())
+	local clock = 100
+	local function shared(path: string): any
+		return setmetatable({ path = path }, {
+			__index = function(_, inner)
+				return shared(if path == "" then inner else `{path}/{inner}`)
+			end,
+		})
+	end
+	services.ReplicatedStorage = { Shared = shared("") }
+	local environment = setmetatable({
+		CFrame = CFrame,
+		Vector3 = Vector3,
+		os = {
+			clock = function()
+				return clock
+			end,
+		},
+		workspace = { CurrentCamera = { CFrame = CFrame.new() } },
+		game = {
+			GetService = function(_, service)
+				return services[service]
+			end,
+		},
+		require = function(what: any)
+			local path = if type(what) == "string" then what else what.path
+			return fakes[path] or harness.shared(path)
+		end,
+	}, { __index = getfenv() })
+	local source = fs.readFile(`src/client/{name}.luau`)
+	local run = luau.load(luau.compile(source), { debugName = name, environment = environment :: any })
+	return run(), function(seconds: number)
+		clock += seconds
+	end
+end
+
+return {
+	["what a hand picks up fits into it, also when its model comes late"] = function()
+		for size, seen in { [0.4] = true, [2] = false } :: { [number]: boolean } do
+			local pieces: { [string]: any } = {}
+			local at: any, gone = nil, false
+			local item = {
+				shape = function()
+					return { size = Vector3.one * (if next(pieces) then size else 0.3), pieces = pieces }
+				end,
+				place = function(_, new)
+					at = new
+				end,
+				destroy = function()
+					gone = true
+				end,
+			}
+			local FreeHand, wait = load("FreeHand", {}, {
+				["./ItemView"] = {
+					world = function()
+						return item
+					end,
+				},
+				["./Sleeves"] = {},
+			})
+			FreeHand.reach("take", Vector3.new(0, -2, -3), "bandage")
+			wait(0.3)
+			local hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false)
+			assert(at.Position.Y < -1000, "nobody knows yet how to hold it")
+			pieces.a = {}
+			wait(0.05)
+			hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false)
+			assert(gone ~= seen, `size {size}`)
+			if seen then
+				-- Its middle is in the hand: models stand on their lowest point.
+				local middle = at.Position + Vector3.new(0, size / 2, 0)
+				assert((middle - hand).Magnitude < 0.2, tostring(middle - hand))
+			end
+		end
+	end,
+	["a door that comes back stands as it does on the server"] = function()
+		local frame, came, left = instances.signal(), instances.signal(), instances.signal()
+		local attributes: { [string]: any } = { Turn = 90, Hinge = CFrame.new(5, 0, 0) }
+		local stands: any = nil
+		local look = {
+			PivotTo = function(_, at)
+				stands = at
+			end,
+		}
+		local door = {
+			IsA = function()
+				return true
+			end,
+			GetAttribute = function(_, name)
+				return attributes[name]
+			end,
+			FindFirstChild = function()
+				return look
+			end,
+		}
+		local Doors = load("Doors", {
+			Players = {},
+			RunService = { RenderStepped = frame },
+			CollectionService = {
+				GetTagged = function()
+					return {}
+				end,
+				GetInstanceAddedSignal = function()
+					return came
+				end,
+				GetInstanceRemovedSignal = function()
+					return left
+				end,
+			},
+		}, {
+			["./FreeHand"] = {},
+			["./Interact"] = { onOffer = function() end },
+			["./InventoryClient"] = {},
+			Net = {},
+		})
+		local Layout = harness.shared("Map/Doors")
+		local function at(turn: number): boolean
+			return stands ~= nil and stands:FuzzyEq(Layout.at(attributes.Hinge, turn), 1e-3)
+		end
+		Doors.start()
+		came.fire(door)
+		frame.fire(1 / 60)
+		assert(at(90), "an open one is open at once")
+		left.fire(door)
+		attributes.Turn = 0 -- somebody shut it meanwhile
+		came.fire(door)
+		frame.fire(1 / 60)
+		assert(at(0), "it still looks open")
+		attributes.Turn = 90
+		frame.fire(1 / 60)
+		assert(not at(90) and not at(0), "it swings from now on")
+	end,
+}
