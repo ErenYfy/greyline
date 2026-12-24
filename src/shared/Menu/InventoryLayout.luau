@@ -101,6 +101,9 @@ local SLOT_NAMES: { [string]: string } = {
 	backpack = "BACKPACK",
 	armband = "ARMBAND",
 	secure = "SECURE",
+	special1 = "SPECIAL",
+	special2 = "SPECIAL",
+	special3 = "SPECIAL",
 }
 
 -- Slots in the first column, as cells from its top left.
@@ -118,6 +121,9 @@ local WORN_SLOTS: { { slot: Types.Slot, x: number, y: number, w: number, h: numb
 	{ slot = "holster", x = 0, y = 9, w = 3, h = 2 },
 	{ slot = "backpack", x = 3, y = 9, w = 3, h = 2 },
 	{ slot = "secure", x = 6, y = 9, w = 2, h = 2 },
+	{ slot = "special1", x = 0, y = 11, w = 2, h = 1 },
+	{ slot = "special2", x = 2, y = 11, w = 2, h = 1 },
+	{ slot = "special3", x = 4, y = 11, w = 2, h = 1 },
 }
 
 local function title(item: Item): string
@@ -355,7 +361,7 @@ function InventoryLayout.solve(input: Input): Layout
 			math.floor(place.h * (w + 4 * scale) - gap)
 		)
 	end
-	layout.content.worn = 11 * (WORN * scale / 8 + 4 * scale)
+	layout.content.worn = 12 * (WORN * scale / 8 + 4 * scale)
 
 	-- Column two: carried.
 	local start = layout.columns.carried.y - (input.scroll.carried or 0)

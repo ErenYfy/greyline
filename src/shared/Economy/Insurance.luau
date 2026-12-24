@@ -29,16 +29,18 @@ function Insurance.price(id: string): number
 	return if def then math.max(LEAST, math.ceil(def.price * SHARE)) else 0
 end
 
--- Things in the secure container don't count, they come home anyway. Neither
+-- Things in the secure container and the special slots don't count, they come home anyway. Neither
 -- does the free start gear.
 local function each(person: Item, visit: (item: Item) -> ())
 	local safe: { [string]: boolean } = {}
-	local secure = person.parts and person.parts.secure
-	if secure then
-		Inventory.walk(secure, function(item)
-			safe[item.uid] = true
-			return false
-		end)
+	local worn: { [string]: Item } = person.parts or {}
+	for _, slot in Inventory.KEPT do
+		if worn[slot] then
+			Inventory.walk(worn[slot], function(item)
+				safe[item.uid] = true
+				return false
+			end)
+		end
 	end
 	Inventory.walk(person, function(item)
 		if not safe[item.uid] and not item.issued and Insurance.covers(item.id) then

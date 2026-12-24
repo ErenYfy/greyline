@@ -252,6 +252,14 @@ local function clashes(person: Item, item: Item): boolean
 	return false
 end
 
+-- Small places on the soldier for things that should come home whatever happens:
+-- quest tools and surgery kits. What may go in says `special` in its Def.
+local SPECIAL: { Types.Slot } = { "special1", "special2", "special3" }
+Inventory.SPECIAL = SPECIAL
+-- Never lost.
+local KEPT: { Types.Slot } = { "secure", table.unpack(SPECIAL) }
+Inventory.KEPT = KEPT
+
 -- `root` is the whole inventory the holder is in.
 local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item, skip: string?): Problem?
 	local def = Items.get(item.id)
@@ -268,7 +276,9 @@ local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item,
 		if def.magazine == nil or table.find(def.magazine.fits, holder.id) == nil then
 			return "slot"
 		end
-	elseif table.find(def.slots, slot) == nil or table.find(space(holder).slots, slot) == nil then
+	elseif table.find(space(holder).slots, slot) == nil then
+		return "slot"
+	elseif not (def.special and table.find(SPECIAL, slot)) and table.find(def.slots, slot) == nil then
 		return "slot"
 	elseif def.fits and table.find(def.fits, holder.id) == nil then
 		return "slot"
@@ -450,7 +460,7 @@ end
 -- free, on the helmet if it is a part for it, then rig, pockets, backpack.
 function Inventory.quickSpot(person: Item, item: Item): Target?
 	local def = Items.get(item.id)
-	for _, slot in if def then def.slots else {} do
+	for _, slot in if def == nil then {} elseif def.special then SPECIAL else def.slots do
 		if checkSlot(person, person, slot, item, item.uid) == nil then
 			return { holder = person.uid, slot = slot } :: Target
 		end
@@ -673,14 +683,15 @@ function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot:
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure
--- container goes home.
+-- container and the special slots go home.
 function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
 	local kept = Inventory.new("@person", newUid())
-	local secure = person.parts and person.parts.secure
-	if secure then
-		(person.parts :: { [string]: Item }).secure = nil
-		kept.parts = { secure = secure }
+	local worn: { [string]: Item } = person.parts or {}
+	local safe: { [string]: Item } = {}
+	for _, slot in KEPT do
+		safe[slot], worn[slot] = worn[slot], nil :: any
 	end
+	kept.parts = if next(safe) then safe else nil
 	return kept, person
 end
 

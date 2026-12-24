@@ -10,6 +10,7 @@ export type Name =
 	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
+	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
@@ -64,6 +65,7 @@ local NAMES: { Name } = {
 	"GunFire",
 	"GunReload",
 	"GunMode",
+	"GunLamps",
 	"GunState",
 	"Stance",
 	"Look",

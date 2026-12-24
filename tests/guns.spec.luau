@@ -3,6 +3,7 @@ local harness = require("./harness")
 local GunState = harness.shared("Guns/GunState")
 local Wear = harness.shared("Guns/Wear")
 local Ballistics = harness.shared("Guns/Ballistics")
+local Lamps = harness.shared("Guns/Lamps")
 local Guns = harness.shared("Guns")
 local Items = harness.shared("Items")
 local Projectile = harness.shared("Guns/Projectile")
@@ -166,6 +167,44 @@ return {
 			GunState.fire(gun, client, now + 500 + (now * 1000 % 7) / 1000, 0.12)
 			assert(server.wear.jammed == client.wear.jammed, `{now}`)
 		until server.wear.jammed
+	end,
+	["a gun has the lights and lasers its parts have"] = function()
+		local Gunsmith = harness.shared("Gunsmith")
+		local part = Gunsmith.part("tac_combo")
+		local n = 0
+		local rifle = { uid = "gun", id = gun.id }
+		Gunsmith.factory(rifle, function()
+			n += 1
+			return `p{n}`
+		end)
+		assert(#Lamps.modes(Lamps.of(rifle, gun)) == 1)
+		local put = false
+		for _, spot in Gunsmith.spots(rifle) do
+			if not put and table.find(spot.slot.kinds, "tactical") then
+				spot.holder.parts = spot.holder.parts or {}
+				spot.holder.parts[spot.slot.name] = { uid = "lamp", id = "tac_combo" }
+				put = true
+			end
+		end
+		assert(put, "nowhere to put a light")
+		local before = part.points
+		part.points = { Light = harness.Vector3.new(0, 0, -0.1), Laser = harness.Vector3.new(0, 0.02, -0.1) }
+		local lamps = Lamps.of(rifle, gun)
+		part.points = before
+		assert(#lamps == 2 and table.concat(Lamps.modes(lamps), " ") == "off light laser both")
+		local mode, seen = "off", {}
+		for i = 1, 4 do
+			mode = Lamps.next(lamps, mode)
+			seen[i] = mode
+		end
+		assert(table.concat(seen, " ") == "light laser both off")
+		for _, lamp in lamps do
+			assert(lamp.frame.LookVector.Z < -0.999 and lamp.frame.Position.Z < 0)
+		end
+		assert(
+			Lamps.next({}, "off") == "off" and Lamps.on("laser", "both") and not Lamps.on("light", "laser")
+		)
+		assert(Lamps.glare(0, 20) > 0.9 and Lamps.glare(40, 20) == 0 and Lamps.glare(0, 400) == 0)
 	end,
 	["a full gun doesn't reload"] = function()
 		local state = GunState.new(gun, 3)

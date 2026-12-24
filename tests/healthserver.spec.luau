@@ -157,6 +157,22 @@ return {
 		assert(not Inventory.contains(inventory.person(player), "test_bandage"))
 		assert(player.Character:GetAttribute("HandsBusy") == nil)
 	end,
+	["a surgery kit works straight from its special slot"] = function()
+		local world, _, inventory, player = start()
+		local person = inventory.person(player)
+		local kit = Inventory.new("surgery_kit", "test_kit")
+		assert(Inventory.put(person, kit, { holder = person.uid, slot = "special2" }) == nil)
+		body(world, player).parts.leftArm.hp = 0
+		world.ask(player, "HealthUse") -- the heal key finds it by itself
+		world.pass(15)
+		assert(body(world, player).parts.leftArm.hp > 0 and kit.uses == 2)
+		assert(person.parts.special2 == kit)
+		kit.uses = 1
+		body(world, player).parts.leftArm.hp = 0
+		world.ask(player, "HealthUse", "test_kit")
+		world.pass(15)
+		assert(body(world, player).parts.leftArm.hp > 0 and person.parts.special2 == nil, "used up")
+	end,
 	["no shooting with a bandage in hand"] = function()
 		local world, _, inventory, player = start()
 		body(world, player).parts.leftArm.light = true
