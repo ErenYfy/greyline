@@ -46,6 +46,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`; colours in `Menu/Style`, ready-made pieces in `Menu/Widgets` (use them for every screen); `InventoryScreen.pages` (opens another lobby page); `client/Mirror` shows your soldier, in the lobby from `ReplicatedStorage.Mannequins.<user id>` | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
 | Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `hideout/server/Mannequins` (you, dressed, for the stash screen), `client/Wear`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
+| Anti-cheat | `server/Guard`, `server/Aim`, `server/Walls`, `server/Near`, `shared/Suspicion`, `shared/SpeedGuard`, `shared/Sight`, `client/LootNear` | `Guard.note(player, kind, detail, share)` for anything odd; `Near.players(at, radius)` for who may hear about something; `Sight.reaches(from, at)` | `Saves.Data.watch`, `GunServer.onAsk` |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
 ## From the lobby into a raid and back
@@ -164,6 +165,19 @@ To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/pre
 `python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and medical item in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose` or `ActPose`.
 
 No hand is placed by eye. `Guns/Grips` has the underside, the magazine and the bolt or charging handle of every gun, measured on its model, and the poses put the hands there. After a new gun or a changed model run `python tools/holds/grips.py <claude-items>` (after `tools/gun_points.luau`). `tests/holds.spec.luau` fails when a gun isn't measured or a hand is off it in any pose.
+
+## Cheats
+
+The server decides everything. What can't be is refused or undone on the spot, and told to `Guard`, which adds it to a score that halves every ten minutes. Score, counts and the last 20 notes stay in the save (`Data.watch`), and passing 10, 30 and 100 puts a line starting with `[Guard]` in the server log.
+
+- **Put back:** too fast, in the air, through walls (`Characters`). After a pause in the connection people may catch up on 3 seconds of walking, and the way is looked at with pathfinding.
+- **Refused:** things further than 9 studs away or behind a wall; shots faster than the gun, without rounds, or with the muzzle behind a wall. A muzzle far beside the line of fire shoots from the head.
+- **Only written down:** hits on someone they weren't looking at, bursts without recoil, nearly only heads from afar, values our client never sends.
+- **Kicked:** a message only the server sends, or thousands of messages at once. Nothing else, because a bad connection can look like anything above. Nobody is banned.
+
+A new message goes in `NAMES` in `Net`, and in `FROM_CLIENT` if clients send it; without that the sender gets kicked. Don't use `FireAllClients` for something that happens in one place: a cheat shows everything a client is told. `Near` says who is close.
+
+What stays possible: Roblox sends every body within streaming distance, so a cheat can show people through walls, and careful help with aiming looks like a good player.
 
 ## Gun moves
 
