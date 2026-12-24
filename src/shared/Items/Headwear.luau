@@ -42,36 +42,36 @@ local helmets: { Helmet } = {
 	{ "varrow_hc", "Grey Varrow HC Helmet", "HC GY", 1.2, 52000, 3, 38, 0.3, HIGH },
 	{ "varrow_hc_bk", "Black Varrow HC Helmet", "HC BK", 1.2, 52000, 3, 38, 0.3, HIGH },
 	{ "varrow_hc_tn", "Tan Varrow HC Helmet", "HC TN", 1.2, 52000, 3, 38, 0.3, HIGH },
-	{ "varrow_hc_carbon", "Grey Varrow HC Carbon", "HC-C GY", 0.95, 64000, 3, 36, 0.3, HIGH },
-	{ "varrow_mt", "Grey Varrow MT Helmet", "MT GY", 1, 28000, 2, 30, 0.2, HIGH },
+	{ "varrow_hc_carbon", "Grey Varrow HC Carbon", "HC-C GY", 0.8, 62000, 3, 36, 0.3, HIGH },
+	{ "varrow_mt", "Grey Varrow MT Helmet", "MT GY", 1, 26000, 2, 30, 0.2, HIGH },
 	{ "varrow_sf", "Tan Varrow SF Helmet", "SF TN", 1.4, 82000, 4, 44, 0.35, HIGH },
 	{ "varrow_sf_rg", "Ranger Green Varrow SF Helmet", "SF RG", 1.4, 82000, 4, 44, 0.35, HIGH },
 	{ "varrow_sf_wg", "Wolf Grey Varrow SF Helmet", "SF WG", 1.4, 82000, 4, 44, 0.35, HIGH },
 	{ "wrenfold_caiman", "Tan Wrenfold Caiman", "Caimn TN", 1.1, 58000, 3, 38, 0.3, HIGH },
-	{ "wrenfold_caiman_mc", "Veldt Wrenfold Caiman", "Caimn VD", 1.1, 62000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_mc", "Veldt Wrenfold Caiman", "Caimn VD", 1.1, 58000, 3, 38, 0.3, HIGH },
 	{ "wrenfold_caiman_wg", "Wolf Grey Wrenfold Caiman", "Caimn WG", 1.1, 58000, 3, 38, 0.3, HIGH },
 	{ "wrenfold_caiman_bump", "Tan Wrenfold Caiman Bump", "CaimB TN", 0.6, 11000, 1, 16, 0.1, HIGH },
 	{ "bump_tn", "Tan Bump Helmet", "Bump TN", 0.6, 9000, 1, 15, 0.1, HIGH },
-	{ "eldmark_lb", "Desert Digital Eldmark LB Shell", "LB DD", 1.3, 50000, 3, 38, 0.3, HIGH },
-	{ "eldmark_ridgeback", "Tan Eldmark Ridgeback", "Ridgb TN", 1.3, 54000, 3, 40, 0.3, HIGH },
-	{ "eldmark_lw", "Coyote Eldmark LW Shell", "LW CY", 1.6, 18000, 2, 32, 0.2, LOW },
-	{ "eldmark_ac", "Eldmark AC Combat Helmet", "AC", 1.5, 44000, 3, 40, 0.25, LOW },
-	{ "calder_cb", "Black Calder CB Helmet", "CB BK", 1.3, 55000, 3, 40, 0.3, HIGH },
-	{ "calder_railback", "Coyote Calder Railback", "Railb CY", 1.3, 56000, 3, 40, 0.3, HIGH },
-	{ "calder_railback_bk", "Black Calder Railback", "Railb BK", 1.3, 56000, 3, 40, 0.3, HIGH },
-	{ "clearholt_warden", "Tan Clearholt Warden", "Wardn TN", 1.6, 52000, 3, 42, 0.3, LOW },
-	{ "ashby_cs", "Tan Ashby Combat Shell", "CmbSh TN", 1.5, 46000, 3, 40, 0.25, LOW },
-	{ "ashby_cs_bk", "Black Ashby Combat Shell", "CmbSh BK", 1.5, 46000, 3, 40, 0.25, LOW },
-	{ "ashby_cs_od", "Olive Ashby Combat Shell", "CmbSh OD", 1.5, 46000, 3, 40, 0.25, LOW },
+	{ "eldmark_lb", "Desert Digital Eldmark LB Shell", "LB DD", 1.4, 47000, 3, 38, 0.3, HIGH },
+	{ "eldmark_ridgeback", "Tan Eldmark Ridgeback", "Ridgb TN", 1.5, 56000, 3, 46, 0.3, HIGH },
+	{ "eldmark_lw", "Coyote Eldmark LW Shell", "LW CY", 1.2, 18000, 2, 32, 0.2, LOW },
+	{ "eldmark_ac", "Eldmark AC Combat Helmet", "AC", 1.4, 44000, 3, 40, 0.25, LOW },
+	{ "calder_cb", "Black Calder CB Helmet", "CB BK", 1.1, 55000, 3, 40, 0.35, HIGH },
+	{ "calder_railback", "Coyote Calder Railback", "Railb CY", 1.3, 50000, 3, 40, 0.3, HIGH },
+	{ "calder_railback_bk", "Black Calder Railback", "Railb BK", 1.3, 50000, 3, 40, 0.3, HIGH },
+	{ "clearholt_warden", "Tan Clearholt Warden", "Wardn TN", 1.6, 62000, 3, 42, 0.3, LOW },
+	{ "ashby_cs", "Tan Ashby Combat Shell", "CmbSh TN", 1.5, 46000, 3, 42, 0.25, LOW },
+	{ "ashby_cs_bk", "Black Ashby Combat Shell", "CmbSh BK", 1.5, 46000, 3, 42, 0.25, LOW },
+	{ "ashby_cs_od", "Olive Ashby Combat Shell", "CmbSh OD", 1.5, 46000, 3, 42, 0.25, LOW },
 	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
 	{ "foreman", "Foreman's Hard Hat", "Hard hat", 2.2, 88000, 4, 50, 0.4, LOW },
 	{ "steelpot", "Kordava Pot Steel Helmet", "Steelpot", 1.5, 14000, 2, 30, 0.25, LOW },
-	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 96000, 4, 54, 0.4, LOW },
+	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 84000, 4, 54, 0.4, LOW },
 	{ "kordava_k28", "Olive Kordava K-28", "K-28 OD", 2, 16000, 2, 34, 0.3, LOW },
 	{ "kordava_k47", "Olive Kordava K-47", "K-47 OD", 1.4, 50000, 3, 40, 0.3, LOW },
 	{ "kordava_k47_bk", "Black Kordava K-47", "K-47 BK", 1.4, 50000, 3, 40, 0.3, LOW },
-	{ "kordava_k47_px", "Mossgrid Kordava K-47", "K-47 MG", 1.4, 53000, 3, 40, 0.3, LOW },
-	{ "kordava_k63", "Kordava K-63 Assault Helmet", "K-63", 2.9, 92000, 4, 52, 0.4, LOW },
+	{ "kordava_k47_px", "Mossgrid Kordava K-47", "K-47 MG", 1.4, 50000, 3, 40, 0.3, LOW },
+	{ "kordava_k63", "Kordava K-63 Assault Helmet", "K-63", 2.9, 96000, 4, 52, 0.4, LOW },
 	{ "kordava_lynx", "Black Kordava Lynx", "Lynx BK", 3.2, 104000, 4, 56, 0.45, LOW },
 	{ "kordava_lynx_od", "Olive Kordava Lynx", "Lynx OD", 3.2, 104000, 4, 56, 0.45, LOW },
 	{ "kordava_z12", "Kordava Z-12 Titanium Helmet", "Z-12", 3.6, 128000, 5, 52, 0.45, LOW },
@@ -100,46 +100,62 @@ add("hat_ushanka", "Fur Hat", "Fur hat", "helmet", BIG, 0.35, 5200)
 add("hat_watchcap", "Coyote Watch Cap", "WatchCap", "helmet", SMALL, 0.08, 1500)
 add("hat_widebrim", "Undertaker's Hat", "Undertkr", "helmet", WIDE, 0.3, 32000).trophy = true
 
--- `hearing` is how much louder quiet sounds get.
+-- `hearing` is how much louder quiet sounds get, `bangs` how much of a bang
+-- still gets through.
 local function headset(
 	id: string,
 	name: string,
 	short: string,
 	weight: number,
 	price: number,
-	hearing: number
+	hearing: number,
+	bangs: number
 )
-	add(`headset_{id}`, name, short, "headset", BIG, weight, price).hearing = hearing
+	local def = add(`headset_{id}`, name, short, "headset", BIG, weight, price)
+	def.hearing, def.bangs = hearing, bangs
 end
-headset("quillmere_c3", "Quillmere Comline III", "Coml III", 0.4, 28000, 1.2)
-headset("quillmere_c4", "Quillmere Comline IV", "Coml IV", 0.42, 34000, 1.25)
-headset("quillmere_c5", "Quillmere Comline V", "Coml V", 0.44, 46000, 1.35)
-headset("strake_freeman", "Strake Freeman V", "Freeman", 0.43, 44000, 1.35)
-headset("strake_g1_mic", "Strake G-1 Comms", "G-1", 0.4, 30000, 1.25)
-headset("tolvane_bastion", "Tolvane Bastion", "Bastion", 0.42, 36000, 1.3)
-headset("tolvane_supra", "Tolvane Supra", "Supra", 0.38, 24000, 1.15)
+headset("quillmere_c3", "Quillmere Comline III", "Coml III", 0.4, 28000, 1.2, 0.5)
+headset("quillmere_c4", "Quillmere Comline IV", "Coml IV", 0.42, 34000, 1.25, 0.4)
+headset("quillmere_c5", "Quillmere Comline V", "Coml V", 0.44, 48000, 1.35, 0.4)
+headset("strake_freeman", "Strake Freeman V", "Freeman", 0.43, 42000, 1.35, 0.7)
+headset("strake_g1_mic", "Strake G-1 Comms", "G-1", 0.4, 30000, 1.25, 0.6)
+headset("tolvane_bastion", "Tolvane Bastion", "Bastion", 0.42, 36000, 1.2, 0.15)
+headset("tolvane_supra", "Tolvane Supra", "Supra", 0.38, 24000, 1.15, 0.35)
 
-add("eyes_lumivane_crossline", "Lumivane Crossline", "Crosslin", "eyes", SMALL, 0.05, 6000)
-add("eyes_lumivane_dustround", "Lumivane Round Dust Goggles", "Dustrnd", "eyes", SMALL, 0.12, 4200)
-add("eyes_lumivane_gk50", "Lumivane GK-50 Goggles", "GK-50", "eyes", WIDE, 0.2, 11000)
-add("eyes_lumivane_otw", "Lumivane OTW Goggles", "OTW", "eyes", WIDE, 0.18, 9800)
-add("eyes_ostrin_canister", "Ostrin Canister Sunglasses", "Canister", "eyes", SMALL, 0.04, 5200)
-add("eyes_ostrin_diffract", "Ostrin Diffract", "Diffract", "eyes", SMALL, 0.05, 5800)
-add("eyes_ostrin_jshield", "Ostrin J-Shield", "J-Shield", "eyes", SMALL, 0.05, 6400)
-add("eyes_ostrin_lowline", "Ostrin Lowline Goggles", "Lowline", "eyes", WIDE, 0.18, 10500)
-add("eyes_ostrin_navigator", "Ostrin Navigator", "Navigatr", "eyes", SMALL, 0.03, 3400)
-add("eyes_ostrin_roamer", "Ostrin Roamer", "Roamer", "eyes", SMALL, 0.04, 3200)
+-- `shade` is how much of a flash they keep out of the eyes.
+local function shaded(
+	id: string,
+	name: string,
+	short: string,
+	slot: Types.Slot,
+	size: any,
+	weight: number,
+	price: number,
+	shade: number
+)
+	add(id, name, short, slot, size, weight, price).shade = shade
+end
+shaded("eyes_ostrin_roamer", "Ostrin Roamer", "Roamer", "eyes", SMALL, 0.04, 3200, 0.15)
+shaded("eyes_ostrin_navigator", "Ostrin Navigator", "Navigatr", "eyes", SMALL, 0.03, 3800, 0.18)
+shaded("eyes_lumivane_dustround", "Lumivane Round Dust Goggles", "Dustrnd", "eyes", SMALL, 0.12, 4200, 0.22)
+shaded("eyes_ostrin_diffract", "Ostrin Diffract", "Diffract", "eyes", SMALL, 0.05, 5000, 0.22)
+shaded("eyes_ostrin_canister", "Ostrin Canister Sunglasses", "Canister", "eyes", SMALL, 0.04, 5600, 0.25)
+shaded("eyes_lumivane_crossline", "Lumivane Crossline", "Crosslin", "eyes", SMALL, 0.05, 6200, 0.28)
+shaded("eyes_ostrin_jshield", "Ostrin J-Shield", "J-Shield", "eyes", SMALL, 0.05, 7000, 0.31)
+shaded("eyes_lumivane_otw", "Lumivane OTW Goggles", "OTW", "eyes", WIDE, 0.18, 8200, 0.36)
+shaded("eyes_ostrin_lowline", "Ostrin Lowline Goggles", "Lowline", "eyes", WIDE, 0.18, 9600, 0.4)
+shaded("eyes_lumivane_gk50", "Lumivane GK-50 Goggles", "GK-50", "eyes", WIDE, 0.2, 11000, 0.45)
 
-add("face_grimwald_gp5", "Grey Grimwald GP-5 Gas Mask", "GP-5 GY", "face", BIG, 0.9, 9000)
+shaded("face_grimwald_gp5", "Grey Grimwald GP-5 Gas Mask", "GP-5 GY", "face", BIG, 0.9, 9000, 0.25)
 add("face_hollowmere_bala", "Black Hollowmere Fleece Balaclava", "Fleece", "face", SMALL, 0.1, 3400)
 add("face_hollowmere_kv_open", "Olive Hollowmere KV Hood", "KV OD", "face", SMALL, 0.08, 2800)
 add("face_hollowmere_neoprene", "Hollowmere Neoprene Half Mask", "Neoprene", "face", SMALL, 0.08, 2200)
 add("face_hollowmere_shemagh", "Olive Hollowmere Shemagh", "Shemagh", "face", SMALL, 0.15, 2600)
 add("face_hollowmere_ski", "Black Hollowmere Knit Ski Mask", "Knit BK", "face", SMALL, 0.08, 2400)
 add("face_hollowmere_veil", "Hollowmere Camouflage Veil", "Veil", "face", SMALL, 0.12, 3800)
-add("face_strake_m50", "Black Strake M-50 Gas Mask", "M-50 BK", "face", BIG, 0.8, 24000)
+shaded("face_strake_m50", "Black Strake M-50 Gas Mask", "M-50 BK", "face", BIG, 0.8, 15000, 0.4)
 add("face_strake_mesh", "Strake Steel Mesh Mask", "MeshMask", "face", SMALL, 0.2, 3600)
-add("face_strake_respirator", "Black Strake Half Respirator", "Respr BK", "face", SMALL, 0.3, 5200)
+add("face_strake_respirator", "Black Strake Half Respirator", "Respr BK", "face", SMALL, 0.3, 4200)
 
 add("hp_strake_g24", "Strake G-24 Night Vision Mount", "G-24", "mount", SMALL, 0.16, 18000)
 add("hp_nvg_m14", "Lumivane M-14 Monocular", "M-14", "nightVision", SMALL, 0.35, 78000)

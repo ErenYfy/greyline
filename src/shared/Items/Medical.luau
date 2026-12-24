@@ -12,7 +12,7 @@ local list: { Types.Def } = {
 		price = 2500,
 		stack = 1,
 		slots = {},
-		medical = { time = 3, uses = 1, fixes = { "lightBleed" } },
+		medical = { time = 2, uses = 1, fixes = { "lightBleed" } },
 	},
 	{
 		id = "bandage_elastic",
@@ -100,7 +100,7 @@ local list: { Types.Def } = {
 		price = 9000,
 		stack = 1,
 		slots = {},
-		medical = { time = 2.5, uses = 6, fixes = { "pain" }, relief = 180 },
+		medical = { time = 2.5, uses = 8, fixes = { "pain" }, relief = 180 },
 	},
 	{
 		id = "painkiller_numbra",
@@ -108,10 +108,10 @@ local list: { Types.Def } = {
 		short = "Numbra",
 		size = { w = 1, h = 1 },
 		weight = 0.03,
-		price = 12000,
+		price = 10000,
 		stack = 1,
 		slots = {},
-		medical = { time = 1.5, uses = 1, fixes = { "pain" }, relief = 420 },
+		medical = { time = 1, uses = 1, fixes = { "pain" }, relief = 600 },
 	},
 	{
 		id = "medkit_pocket",

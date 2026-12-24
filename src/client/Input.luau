@@ -36,6 +36,7 @@ export type Action =
 	| "holster"
 	| "nextGun"
 	| "lamps"
+	| "headLight"
 	| "nightVision"
 	| "visor"
 	| "quick4"

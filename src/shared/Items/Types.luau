@@ -27,6 +27,8 @@ export type Def = {
 	armor: Armor?,
 	medical: Medical?,
 	hearing: number?, -- headsets: how much louder quiet sounds get
+	bangs: number?, -- headsets: share of a bang that still deafens
+	shade: number?, -- eyewear and gas masks: share of a flash kept out of the eyes
 	food: { energy: number, water: number, time: number }?,
 	key: { uses: number }?,
 	money: boolean?,

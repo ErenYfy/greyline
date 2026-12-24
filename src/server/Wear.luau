@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -31,6 +32,9 @@ local function show(character: Model, item: Items.Item)
 	end
 	if character:GetAttribute("VisorDown") and Vision.visor(ids) == nil then
 		character:SetAttribute("VisorDown", nil)
+	end
+	if character:GetAttribute("HeadLight") ~= nil then
+		character:SetAttribute("HeadLight", HeadLight.of(ids))
 	end
 end
 
@@ -77,6 +81,9 @@ local function onSwing(player: Player, what: unknown)
 		Wear.swing(character, "NightVisionDown", not character:GetAttribute("NightVisionDown"))
 	elseif what == "visor" and Vision.visor(ids) then
 		Wear.swing(character, "VisorDown", not character:GetAttribute("VisorDown"))
+	elseif what == "headLight" then
+		local on = character:GetAttribute("HeadLight") ~= nil
+		character:SetAttribute("HeadLight", if on then nil else HeadLight.of(ids))
 	end
 end
 
