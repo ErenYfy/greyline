@@ -7,7 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 local Speed = require("../Speed")
 
-type Mark = { part: Part, picture: Decal, on: Instance?, weld: WeldConstraint, name: string }
+type Mark = { part: Part, picture: Decal, on: Instance?, weld: WeldConstraint, name: string, fade: Tween? }
 
 local Marks = {}
 
@@ -39,6 +39,10 @@ end
 
 local function clear(mark: Mark)
 	mark.on = nil
+	if mark.fade then
+		mark.fade:Cancel()
+		mark.fade = nil
+	end
 	mark.weld.Enabled = false
 	mark.part.Anchored = true
 	mark.part.CFrame = AWAY
@@ -75,9 +79,9 @@ local function fits(at: CFrame, size: number, params: RaycastParams): boolean
 	return true
 end
 
--- Leaves a mark where a ray hit. With `grow` seconds it spreads that slowly.
+-- Leaves a mark where a ray hit. With `stays` it fades away in that many seconds.
 -- Big ones look first whether there's room, smaller ones don't need to.
-function Marks.add(name: string, hit: RaycastResult, size: number, params: RaycastParams?, grow: number?)
+function Marks.add(name: string, hit: RaycastResult, size: number, params: RaycastParams?, stays: number?)
 	local id = Pictures.mark(name, math.random())
 	if id == nil then
 		return
@@ -102,20 +106,17 @@ function Marks.add(name: string, hit: RaycastResult, size: number, params: Rayca
 	mark.on, mark.name = hit.Instance, name
 	mark.picture.Texture = id
 	mark.picture.Transparency = 0
+	if stays then
+		local info = TweenInfo.new(stays, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local fade = TweenService:Create(mark.picture, info, { Transparency = 1 })
+		fade:Play()
+		mark.fade = fade
+	end
 	local part = mark.part
-	local full = Vector3.new(size, size, THICK)
-	part.Size = if grow then full * Vector3.new(0.2, 0.2, 1) else full
+	part.Size = Vector3.new(size, size, THICK)
 	-- Two in the same place don't lie at the same height, or they would flicker.
 	part.CFrame = at * CFrame.new(0, 0, THICK / 2 - 0.012 - 0.012 * (turn % 6) / 6)
-	if grow then
-		TweenService
-			:Create(
-				part,
-				TweenInfo.new(grow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Size = full }
-			)
-			:Play()
-	elseif moves(hit.Instance) then
+	if moves(hit.Instance) then
 		mark.weld.Part1 = hit.Instance :: BasePart
 		mark.weld.Enabled = true
 		part.Anchored = false

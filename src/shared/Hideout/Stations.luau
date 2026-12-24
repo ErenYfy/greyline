@@ -1,0 +1,338 @@
+--!strict
+-- The six big stations of the hideout, level by level.
+local Draw = require("./Draw")
+local Spots = require("./Spots")
+
+type Room = Draw.Room
+
+local put, slab, stain, onWall, lamp, lantern, lining, floor, painted =
+	Draw.put,
+	Draw.slab,
+	Draw.stain,
+	Draw.onWall,
+	Draw.lamp,
+	Draw.lantern,
+	Draw.lining,
+	Draw.floor,
+	Draw.painted
+local WARM, COOL = Draw.WARM, Draw.COOL
+local DEEP, HIGH = Spots.DEEP, Spots.HIGH
+
+local levels: { [string]: { (room: Room) -> () } } = {}
+
+levels.stash = {
+	function(room)
+		lining(room, "paint", { 96, 104, 98 }, 0, 4, 0.06)
+		put(room, "metal_shelf", -7.6, 20.7)
+		put(room, "metal_shelf", -0.6, 20.7)
+		put(room, "wood_crate", 8.6, 18.6, 12)
+		put(room, "wood_crate", 9.4, 14, -8)
+		put(room, "carton_pile", 6.2, 20.2, 185)
+		put(room, "pallet", -8.6, 12, 4)
+		put(room, "ammo_boxes", -8.6, 12, 80, 0.62)
+		put(room, "kit_stand", -9.6, 5.4, 90)
+		stain(room, "dirt", 0, 10, 18, 16)
+		lamp(room, "cord_lamp", 0, 11, 1.5, WARM)
+		lantern(room, 8.6, 18.4, 3)
+	end,
+	function(room)
+		painted(room, { 74, 88, 84 }, { 206, 202, 188 }, { 46, 56, 54 })
+		put(room, "store_rack", -6.6, 20.4)
+		put(room, "metal_shelf", 2, 20.7)
+		put(room, "metal_shelf", 8.6, 20.7)
+		put(room, "wood_crate", 9.3, 13.6, -84)
+		put(room, "ammo_boxes", 10, 9.4, 90)
+		put(room, "rifle_rack", -10.9, 10, 90)
+		put(room, "kit_stand", -9.8, 3.6, 60)
+		put(room, "carton_pile", 9.6, 17.4, 100)
+		stain(room, "dirt", 1, 9, 16, 14)
+		lamp(room, "ceiling_light", -4, 11, 1.4, WARM, 90)
+		lamp(room, "ceiling_light", 5, 11, 1.4, WARM, 90)
+		lantern(room, 9.3, 13.6, 3)
+	end,
+	function(room)
+		painted(room, { 74, 88, 84 }, { 214, 210, 196 }, { 206, 150, 52 })
+		floor(room, "concrete", { 128, 132, 128 })
+		put(room, "store_rack", -6.4, 20.4)
+		put(room, "store_rack", 3, 20.4)
+		put(room, "metal_shelf", 10.9, 14.6, -90)
+		put(room, "metal_shelf", 10.9, 7.6, -90)
+		put(room, "rifle_rack", -10.9, 13, 90)
+		put(room, "kit_stand", -10, 7.6, 90)
+		put(room, "kit_stand", -10, 4.2, 90)
+		put(room, "wood_crate", 9.6, 19.4, 4)
+		put(room, "ammo_boxes", 9.8, 2.8, 180)
+		lamp(room, "ceiling_light", -5, 11, 1.6, WARM, 90)
+		lamp(room, "ceiling_light", 5, 11, 1.6, WARM, 90)
+		lantern(room, 9.6, 19.2, 3)
+	end,
+	function(room)
+		painted(room, { 48, 60, 64 }, { 220, 216, 202 }, { 206, 150, 52 })
+		floor(room, "slabs", { 150, 150, 144 })
+		put(room, "store_rack", -6.6, 20.4)
+		put(room, "store_rack", 2.6, 20.4)
+		put(room, "store_rack", 10.6, 13, -90)
+		put(room, "rifle_rack", -10.9, 14.4, 90)
+		put(room, "rifle_rack", -10.9, 7, 90)
+		put(room, "kit_stand", -8.9, 2.4, 160)
+		put(room, "kit_stand", 9.7, 5.6, -90)
+		put(room, "kit_stand", 9.7, 2.4, -90)
+		put(room, "ammo_boxes", 9.6, 20.2, 0)
+		put(room, "wood_crate", 0, 11.4, 90)
+		put(room, "ammo_boxes", 0, 8, 0)
+		lamp(room, "ceiling_light", -6, 12, 1.7, WARM, 90)
+		lamp(room, "ceiling_light", 0, 12, 1.7, WARM, 90)
+		lamp(room, "ceiling_light", 6, 12, 1.7, WARM, 90)
+		lantern(room, 0, 11.4, 3)
+	end,
+}
+
+levels.generator = {
+	function(room)
+		lining(room, "paint", { 104, 98, 84 }, 0, 4, 0.06)
+		put(room, "pallet", 0, 12.6, 3)
+		put(room, "genset_small", 0, 12.6, 0, 0.62)
+		put(room, "fuel_cans", -7.6, 19.6, 12)
+		put(room, "oil_drum", 9.6, 19.4)
+		put(room, "wood_crate", 9, 14.4, 20)
+		stain(room, "oil", -1, 9, 8, 7)
+		stain(room, "dirt", 0, 10, 18, 16)
+		lamp(room, "cord_lamp", 0, 12, 1.5, WARM)
+		lantern(room, 9, 14.4, 3)
+	end,
+	function(room)
+		painted(room, { 86, 82, 66 }, { 204, 198, 180 }, { 206, 150, 52 })
+		put(room, "genset_diesel", -2, 14.6)
+		put(room, "fuel_drum_rack", 9.2, 18, -30)
+		put(room, "switch_wall", -11, 7.4, 90)
+		put(room, "fuel_cans", 9.4, 11, -80)
+		put(room, "tool_board", 11.86, 5.4, -90, 6)
+		put(room, "fire_extinguisher", -6, 21.8, 0, 3.4)
+		stain(room, "oil", -2, 11, 9, 7)
+		stain(room, "oil", 8.4, 16, 5, 5, 60)
+		lamp(room, "ceiling_light", -4, 9.4, 1.4, WARM)
+		lamp(room, "ceiling_light", 5, 9.4, 1.4, WARM)
+		lantern(room, 9.6, 6, 0)
+	end,
+	function(room)
+		painted(room, { 62, 68, 70 }, { 216, 214, 204 }, { 206, 150, 52 })
+		floor(room, "concrete", { 122, 110, 92 })
+		put(room, "genset_silent", -2.4, 14)
+		put(room, "fuel_tank_wall", -4.6, 20.1)
+		put(room, "switch_wall", -11, 5.6, 90)
+		put(room, "switch_wall", 11, 16, -90)
+		put(room, "tool_cabinet", 10.4, 9.6, -90)
+		put(room, "fuel_cans", 9.4, 4.4, -80)
+		put(room, "fire_extinguisher", 11.8, 7, -90, 3.4)
+		put(room, "fire_extinguisher", 11.8, 11.9, -90, 3.4)
+		for side = -1, 1, 2 do -- keep clear of the machine
+			slab(
+				room,
+				"paint",
+				{ 212, 164, 44 },
+				{ side * 6.6 - 2.5, 0.06, 10.6 },
+				{ side * 6.6 - 2.1, 0.09, 17.2 }
+			)
+		end
+		slab(room, "paint", { 212, 164, 44 }, { -9.1, 0.06, 10.4 }, { 4.5, 0.09, 10.8 })
+		lamp(room, "ceiling_light", -5, 8, 1.6, COOL)
+		lamp(room, "ceiling_light", 4, 8, 1.6, COOL)
+		lamp(room, "ceiling_light", 7.6, 17, 1.3, COOL)
+		lantern(room, 9.6, 1.8, 0)
+	end,
+}
+
+levels.workbench = {
+	function(room)
+		lining(room, "paint", { 98, 88, 72 }, 0, 4, 0.06)
+		put(room, "bench_rough", -2, 18.4)
+		put(room, "tool_board", -2, 21.86, 0, 6.2)
+		put(room, "stool", -1, 14.8, 20)
+		put(room, "wood_crate", 8.6, 18.4, 6)
+		put(room, "carton_pile", 9, 13.4, 110)
+		put(room, "tyre_stack", -9.8, 19.4)
+		stain(room, "dirt", 0, 10, 18, 16)
+		stain(room, "oil", -4, 14, 6, 5)
+		lamp(room, "cord_lamp", -1, 16, 1.6, WARM)
+		lantern(room, 8.6, 18.2, 3)
+	end,
+	function(room)
+		painted(room, { 82, 74, 60 }, { 208, 200, 182 }, { 48, 42, 34 })
+		put(room, "workbench", -4.4, 20)
+		put(room, "tool_board", -4.4, 21.84, 0, 6.2)
+		put(room, "tool_cabinet", 1.8, 20.6)
+		put(room, "solder_desk", 8.2, 20.2)
+		put(room, "pillar_drill", -10.4, 14, 90)
+		put(room, "metal_shelf", 10.9, 12, -90)
+		put(room, "wood_crate", -9.2, 7.6, 84)
+		put(room, "stool", 8, 16.8)
+		put(room, "stool", -3.4, 16.4)
+		stain(room, "oil", -7, 13, 6, 6)
+		lamp(room, "ceiling_light", -5, 15, 1.5, WARM)
+		lamp(room, "ceiling_light", 5, 15, 1.5, WARM)
+		lantern(room, -9.2, 7.6, 3)
+	end,
+	function(room)
+		painted(room, { 44, 56, 64 }, { 216, 212, 200 }, { 206, 150, 52 })
+		floor(room, "rubber", { 96, 98, 96 })
+		put(room, "bench_steel", -3.4, 20.2)
+		put(room, "solder_desk", 10.4, 14, -90)
+		put(room, "metal_shelf", 7.8, 20.8)
+		put(room, "pillar_drill", -10.4, 13.2, 90)
+		put(room, "tool_cabinet", -10.6, 8.6, 90)
+		put(room, "compressor", -10.4, 3.8, 90)
+		put(room, "ammo_boxes", 9.6, 7.4, -90)
+		put(room, "gas_cage", 10.2, 3, -90, 0, 0.8)
+		put(room, "stool", -2, 16.4)
+		put(room, "stool", 7, 14)
+		lamp(room, "ceiling_light", -6, 15.4, 1.6, COOL)
+		lamp(room, "ceiling_light", 1, 15.4, 1.6, COOL)
+		lamp(room, "ceiling_light", 7, 9, 1.6, COOL, 90)
+		lantern(room, 5.4, 20.6, 0)
+	end,
+}
+
+levels.medical = {
+	function(room)
+		lining(room, "paint", { 104, 118, 108 }, 0, 4, 0.06)
+		put(room, "field_cot", -6.6, 15.6)
+		put(room, "drip_stand", -9.6, 19.4)
+		put(room, "wood_crate", -1.6, 19, 4)
+		put(room, "first_aid_box", 1.6, 21.9, 0, 6)
+		put(room, "metal_shelf", 7, 20.7)
+		put(room, "bin", 10.6, 14, -90, 0, 0.8)
+		put(room, "stool", -1.8, 14)
+		stain(room, "dirt", 0, 10, 18, 16)
+		lamp(room, "cord_lamp", -3, 14, 1.6, WARM)
+		lantern(room, -1.6, 19, 3)
+	end,
+	function(room)
+		painted(room, { 92, 134, 124 }, { 218, 218, 208 }, { 60, 92, 84 })
+		put(room, "hospital_bed", -7, 17)
+		put(room, "drip_stand", -3.8, 19.6)
+		put(room, "medicine_cabinet", 2, 20.8)
+		put(room, "medicine_cabinet", 7.6, 20.8)
+		put(room, "sink", 11.2, 14.6, -90)
+		put(room, "med_trolley", -1.6, 13.4, 70)
+		put(room, "screen_cloth", -10.4, 7.6, 74)
+		put(room, "bin", 10.6, 10.8, -90, 0, 0.8)
+		put(room, "first_aid_box", -2.6, 21.88, 0, 6)
+		stain(room, "dirt", 2, 7, 14, 10)
+		lamp(room, "ceiling_light", -5, 14, 1.6, COOL)
+		lamp(room, "ceiling_light", 5, 14, 1.6, COOL)
+		lantern(room, 9.8, 5, 0)
+	end,
+	function(room)
+		floor(room, "tiles", { 196, 208, 204 })
+		lining(room, "tiles", { 206, 222, 216 }, 0, 7, 0.1)
+		lining(room, "paint", { 92, 134, 124 }, 7, 7.3, 0.12)
+		lining(room, "plaster", { 228, 228, 220 }, 7.3, HIGH, 0.08)
+		put(room, "hospital_bed", 0, 13)
+		put(room, "med_trolley", 4.4, 14, 90)
+		put(room, "drip_stand", -3.4, 16.4)
+		put(room, "medicine_cabinet", -8.8, 20.8)
+		put(room, "medicine_cabinet", -3, 20.8)
+		put(room, "medicine_cabinet", 2.8, 20.8)
+		put(room, "sink", 8.2, 21)
+		put(room, "hospital_bed", 9.4, 8, 180)
+		put(room, "screen_cloth", 7.8, 14.6, 0)
+		put(room, "field_cot", -9.8, 11, 0)
+		put(room, "first_aid_box", -11.88, 4, 90, 6)
+		put(room, "bin", 10.8, 20.4, 0, 0, 0.8)
+		lamp(room, "theatre_lamp", 0, 12.4, 1.8, COOL)
+		lamp(room, "ceiling_light", -7, 15, 1.4, COOL)
+		lamp(room, "ceiling_light", 7, 15, 1.4, COOL)
+		lantern(room, -9.8, 3, 0)
+	end,
+}
+
+levels.water = {
+	function(room)
+		lining(room, "paint", { 84, 100, 112 }, 0, 4, 0.06)
+		put(room, "pallet", -8.8, 12, 60)
+		put(room, "water_drums", -8.6, 12.2, 60, 0.62)
+		put(room, "bottle_crates", 5.6, 19.2, 4)
+		put(room, "oil_drum", 9.8, 19)
+		put(room, "wood_crate", 9, 13, 80)
+		stain(room, "oil", -5, 12, 7, 6, 40)
+		stain(room, "dirt", 0, 10, 18, 16)
+		lamp(room, "cord_lamp", -1, 15, 1.6, WARM)
+		lantern(room, 9, 13, 3)
+	end,
+	function(room)
+		painted(room, { 66, 96, 116 }, { 208, 210, 204 }, { 42, 62, 76 })
+		put(room, "filter_columns", -10.9, 10, 90)
+		put(room, "water_drums", -8, 18.6, 30)
+		put(room, "bottle_crates", 9.8, 12.6, -86)
+		put(room, "bottle_crates", 9.8, 8.8, -94)
+		put(room, "metal_shelf", 2, 20.8)
+		put(room, "sink", 8, 21)
+		stain(room, "oil", -6, 11, 7, 5, 10)
+		onWall(room, "leak", "hall", 9, DEEP - 0.12, 8, 5, 7)
+		lamp(room, "ceiling_light", -4, 14, 1.5, COOL)
+		lamp(room, "ceiling_light", 5, 14, 1.5, COOL)
+		lantern(room, 9.4, 4.6, 0)
+	end,
+	function(room)
+		floor(room, "tiles", { 150, 168, 176 })
+		lining(room, "tiles", { 176, 200, 210 }, 0, 6, 0.1)
+		lining(room, "paint", { 42, 62, 76 }, 6, 6.3, 0.12)
+		lining(room, "plaster", { 218, 220, 214 }, 6.3, HIGH, 0.08)
+		put(room, "filter_plant", -9.6, 12, 90)
+		put(room, "filter_columns", 0, 20.9)
+		put(room, "bottle_crates", 9.8, 12.8, -86)
+		put(room, "bottle_crates", 9.8, 9, -94)
+		put(room, "bottle_crates", 9.8, 5.2, -88)
+		put(room, "water_drums", 9.6, 18.4, 10)
+		lamp(room, "ceiling_light", -5, 13, 1.7, COOL)
+		lamp(room, "ceiling_light", 4, 13, 1.7, COOL)
+		lamp(room, "ceiling_light", 0, 6, 1.3, COOL)
+		lantern(room, -9.6, 3, 0)
+	end,
+}
+
+levels.server = {
+	function(room)
+		lining(room, "paint", { 78, 84, 92 }, 0, 4, 0.06)
+		put(room, "rack_open", -9.6, 8, 90)
+		put(room, "desk", 5.6, 18.6, 180)
+		put(room, "office_chair", 5.2, 15.4, 200)
+		put(room, "carton_pile", -4.4, 19.8, 20)
+		put(room, "wood_crate", -9, 13.6, 86)
+		stain(room, "dirt", 0, 10, 18, 16)
+		lamp(room, "cord_lamp", 0, 15, 1.5, WARM)
+		lantern(room, -9, 13.6, 3)
+	end,
+	function(room)
+		painted(room, { 58, 66, 78 }, { 196, 198, 198 }, { 36, 42, 50 })
+		floor(room, "floor", { 120, 126, 132 })
+		put(room, "rack_pair", -10.3, 8.4, 90)
+		put(room, "rack_open", -10.4, 13.4, 90)
+		put(room, "signal_desk", 7.4, 19.8)
+		put(room, "office_chair", 7.2, 16.6, 185)
+		put(room, "air_unit", -11.2, 17.4, 90)
+		put(room, "metal_shelf", -3, 20.8)
+		put(room, "metal_shelf", 10.9, 9.6, -90)
+		lamp(room, "ceiling_light", -4, 13, 1.3, COOL)
+		lamp(room, "ceiling_light", 5, 13, 1.3, COOL)
+		lantern(room, 9.8, 4, 0)
+	end,
+	function(room)
+		lining(room, "ribbed", { 74, 82, 92 }, 0, HIGH, 0.1)
+		lining(room, "paint", { 206, 150, 52 }, 8.6, 8.8, 0.14)
+		floor(room, "steel", { 112, 118, 124 })
+		put(room, "rack_row", -10.2, 11, 90)
+		put(room, "rack_pair", -2, 20.2)
+		put(room, "signal_desk", 9.6, 10.6, -90)
+		put(room, "office_chair", 6.4, 10.4, -84)
+		put(room, "air_unit", 7.6, 21.1)
+		put(room, "air_unit", 10, 21.1)
+		put(room, "fire_extinguisher", 11.86, 17.4, -90, 3.4)
+		lamp(room, "ceiling_light", -4, 14, 1.2, COOL)
+		lamp(room, "ceiling_light", 4, 14, 1.2, COOL)
+		lamp(room, "ceiling_light", 0, 6, 1.1, COOL)
+		lantern(room, -9.8, 3, 0)
+	end,
+}
+
+return levels

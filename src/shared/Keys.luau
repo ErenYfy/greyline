@@ -30,6 +30,7 @@ Keys.ACTIONS = {
 	{ id = "inventory", name = "Gear", keys = { "Tab" } },
 	{ id = "heal", name = "Treat wounds", keys = { "H" } },
 	{ id = "lamps", name = "Gun lights", keys = { "L" } },
+	{ id = "headLight", name = "Helmet light", keys = { "I" } },
 	{ id = "nightVision", name = "Night vision", keys = { "N" } },
 	{ id = "visor", name = "Visor", keys = { "J" } },
 	{ id = "raid", name = "Time and ways out", keys = { "O" } },

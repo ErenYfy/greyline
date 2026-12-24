@@ -76,7 +76,7 @@ return {
 		body.parts.thorax.heavy = true
 		local seconds, cause = 0, nil
 		while cause == nil and seconds < 1000 do
-			cause = Body.tick(body, 0.5, true)
+			cause = Body.tick(body, 0.5, { hunger = 1, thirst = 1 })
 			seconds += 0.5
 		end
 		assert(cause == "bleeding")
@@ -85,16 +85,16 @@ return {
 	["a raid makes hungry and thirsty but doesn't kill"] = function()
 		local body = Body.new()
 		for _ = 1, 35 * 60 do
-			assert(Body.tick(body, 1, true) == nil)
+			assert(Body.tick(body, 1, { hunger = 1, thirst = 1 }) == nil)
 		end
 		assert(body.water > 0 and body.water < 25 and body.energy < 45)
 		for _ = 1, 3600 do
-			Body.tick(body, 1, true)
+			Body.tick(body, 1, { hunger = 1, thirst = 1 })
 		end
 		assert(body.dead)
 		-- Enemies never eat.
 		body = Body.new()
-		Body.tick(body, 1e5, false)
+		Body.tick(body, 1e5)
 		assert(body.water == 100 and not body.dead)
 	end,
 	["wounds slow down, painkillers let you run on them"] = function()

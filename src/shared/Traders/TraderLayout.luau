@@ -5,6 +5,7 @@
 -- A click on the shelf picks something to buy. Clicks on the stash put things
 -- on the table to sell.
 local Deals = require("./Deals")
+local Facts = require("../Items/Facts")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local Items = require("../Items")
@@ -36,6 +37,7 @@ export type View = {
 	shelfScroll: number,
 	stashScroll: number,
 	notice: string?,
+	repairs: Traders.Share?,
 }
 
 export type Areas = {
@@ -151,46 +153,6 @@ local function pack(offers: { Traders.Offer }): ({ Packed }, number)
 end
 
 -- What an item does, in one line each.
-local function facts(def: Types.Def): { string }
-	local list = {}
-	if def.ammo then
-		table.insert(list, `Damage {def.ammo.damage}  ·  Penetration {def.ammo.penetration}`)
-	end
-	if def.gun then
-		table.insert(list, "Comes without a magazine")
-	end
-	if def.magazine then
-		table.insert(list, `Holds {def.magazine.size} rounds`)
-	end
-	if def.armor then
-		table.insert(list, `Armor class {def.armor.class}  ·  Durability {def.armor.durability}`)
-	end
-	if def.medical then
-		local medical = def.medical
-		if medical.heals then
-			table.insert(list, `Heals {medical.heals} in all, {medical.time} s to use`)
-		else
-			table.insert(
-				list,
-				`{medical.uses} {if medical.uses == 1 then "use" else "uses"}, {medical.time} s each`
-			)
-		end
-	end
-	if def.food then
-		local signed = function(n: number): string
-			return if n > 0 then `+{n}` else `{n}`
-		end
-		table.insert(list, `Energy {signed(def.food.energy)}  ·  Water {signed(def.food.water)}`)
-	end
-	if def.key then
-		table.insert(list, `Opens its door {def.key.uses} times`)
-	end
-	if not def.money then
-		table.insert(list, string.format("%.2f kg", def.weight))
-	end
-	return list
-end
-
 function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local sheet, area = Page.start(view.width, view.height)
 	local s, px = area.s, area.px
@@ -465,7 +427,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local name = if offer.count > 1 then `{Sheet.number(offer.count)} x {def.name}` else def.name
 		Sheet.text(sheet, x, at, inner, name, { size = 18 * s, bold = true })
 		at += px(32)
-		for _, fact in facts(def) do
+		for _, fact in Facts(def) do
 			Sheet.text(sheet, x, at, inner, fact, { size = 13 * s, colour = Style.dim })
 			at += px(22)
 		end
@@ -575,7 +537,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			)
 			at += px(46)
 		end
-		local repair = if trader.repairs then (Deals.repairs(trader, chosen)) else nil
+		local repair = if trader.repairs then (Deals.repairs(trader, chosen, view.repairs)) else nil
 		if repair then
 			local enough = Deals.has(view.stash, "marks") >= repair
 			Sheet.button(

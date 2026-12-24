@@ -3,6 +3,7 @@
 -- sends what is clicked. Progress/QuestLayout decides what it looks like.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local HomeClient = require("./HomeClient")
 local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
@@ -21,6 +22,7 @@ function QuestScreen.solve(width: number, height: number, notes: { [string]: str
 		unix = math.floor(workspace:GetServerTimeNow()),
 		progress = ProgressClient.get(),
 		stash = InventoryClient.stash(),
+		more = HomeClient.help("reward"),
 		tab = tab,
 		chosen = chosen,
 		notes = notes,

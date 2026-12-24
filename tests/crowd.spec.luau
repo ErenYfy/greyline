@@ -5,6 +5,7 @@ local arena = require("./arena")
 local crowd = require("./crowd")
 local harness = require("./harness")
 local Server = require("./server")
+local Extras = harness.shared("Hideout/Extras")
 local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
@@ -177,7 +178,9 @@ return {
 		world.pass(0.5)
 		local data = world.load("Saves").data(player)
 		data.progress.xp = Levels.start(12)
-		for _, id in { "generator", "workbench", "medstation", "stash" } do
+		for _, id in
+			{ "generator", "workbench", "stash", "gym", "runner", "hatch", "trophies", "guns", "gear" }
+		do
 			data.hideout.rooms[id] = 1
 		end
 		for i = 1, 3 do
@@ -192,7 +195,22 @@ return {
 		end
 		local desks = {
 			TraderAsk = { "look", "buy", "sell", "repair" },
-			HideoutAsk = { "build", "finish", "make", "collect", "fuel", "switch" },
+			HideoutAsk = {
+				"build",
+				"finish",
+				"make",
+				"collect",
+				"fuel",
+				"switch",
+				"workout",
+				"send",
+				"hang",
+				"unhang",
+				"rack",
+				"unrack",
+				"swap",
+				"leave",
+			},
 			ProgressAsk = { "take", "give", "finish" },
 			InsuranceAsk = { "insure", "collect" },
 			MarketAsk = { "look", "buy", "sell", "close" },
@@ -213,6 +231,9 @@ return {
 		for _, recipe in Hideout.recipes do
 			table.insert(ids, recipe.id)
 		end
+		for _, id in { "strength", "near", "1", "old_watch", "silver_coin" } do
+			table.insert(ids, id)
+		end
 		for _, quest in Quests.offered("ilse") do
 			table.insert(ids, quest.id)
 		end
@@ -231,10 +252,12 @@ return {
 					args[i] = 1 + math.floor(random() * 5)
 				elseif roll < 0.7 then
 					local uids = {}
-					Inventory.walk(data.stash, function(item)
-						table.insert(uids, item.uid)
-						return false
-					end)
+					for _, root in { data.stash, table.unpack(data.hideout.guns) } do
+						Inventory.walk(root, function(item)
+							table.insert(uids, item.uid)
+							return false
+						end)
+					end
 					args[i] = if random() < 0.5 then { any(uids) } else any(uids)
 				else
 					args[i] = crowd.junk(self, 0)
@@ -250,7 +273,7 @@ return {
 			bought += if desk == "TraderAsk" and #data.stash.grids[1] > before then 1 else 0
 			crowd.storable(data, "save")
 			local seen: { [string]: boolean } = {}
-			for _, root in { data.person, data.stash } do
+			for _, root in { data.person, data.stash, table.unpack(Extras.kept(data.hideout)) } do
 				assert(#Inventory.repair(Inventory.copy(root)) == 0)
 				Inventory.walk(root, function(item)
 					assert(not seen[item.uid], `{item.id} is there twice after {desk} {first}`)

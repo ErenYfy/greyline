@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -128,6 +129,7 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 		stash = root,
 		records = records,
 		progress = ProgressClient.get(),
+		repairs = { guns = HomeClient.help("fix_guns"), armor = HomeClient.help("fix_armor") },
 		trader = trader,
 		filter = filter,
 		pick = pick,

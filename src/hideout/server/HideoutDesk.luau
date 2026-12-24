@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
+local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -12,49 +14,124 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require(ServerScriptService.Common.Progress)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require(ServerScriptService.Common.Saves)
+local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
+local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
+local Traders = require(ReplicatedStorage.Shared.Traders)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local HideoutDesk = {}
 
 local limit = RateLimiter.new(4, 8)
+local random = Random.new()
 
--- `id` is a room, or a recipe for `make`.
-type Action = (state: Hideout.State, stash: Items.Item, id: string, now: number) -> string?
+type Ask = { player: Player, data: Saves.Data, state: Hideout.State, stash: Items.Item, now: number }
 
-local actions: { [string]: Action } = {
-	build = Hideout.build,
-	finish = Hideout.finish,
-	make = Hideout.make,
-	collect = function(state, stash, id, now)
-		return Hideout.collect(state, stash, id, now, Saves.newUid)
+local function who(ask: Ask): Hideout.Who
+	return {
+		skills = ask.data.progress.skills,
+		trust = function(trader)
+			local record = ask.data.traders[trader]
+			return Traders.level(if record then record.rep else 0)
+		end,
+	}
+end
+
+local function roll(): number
+	return random:NextNumber()
+end
+
+local function collect(ask: Ask, id: string): string?
+	local job = ask.state.jobs[id]
+	local why = Hideout.collect(ask.state, ask.stash, id, ask.now, Saves.newUid)
+	if why == nil and id == "gym" and job then
+		local skills, skill = ask.data.progress.skills, job.recipe :: Skills.Id
+		local before = Skills.level(skills, skill)
+		local points = Extras.POINTS * Hideout.help(ask.state, "train_body")
+		Skills.train(skills, skill, points, 0, Daily.day(ask.now))
+		Progress.send(ask.player)
+		local after = Skills.level(skills, skill)
+		if after > before then
+			Progress.say(ask.player, `You are getting fitter  ·  level {after}`)
+		end
+	end
+	return why
+end
+
+-- `id` is a station, or what the action needs.
+local actions: { [string]: (ask: Ask, id: string) -> string? } = {
+	build = function(ask, id)
+		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask))
 	end,
-	fuel = function(state, stash, _, now)
-		return Hideout.fuel(state, stash, now)
+	finish = function(ask, id)
+		return Hideout.finish(ask.state, ask.stash, id, ask.now)
 	end,
-	switch = function(state, _, _, now)
-		return Hideout.switch(state, now)
+	make = function(ask, id)
+		return Hideout.make(ask.state, ask.stash, id, ask.now)
+	end,
+	collect = collect,
+	fuel = function(ask)
+		return Hideout.fuel(ask.state, ask.stash, ask.now)
+	end,
+	switch = function(ask)
+		return Hideout.switch(ask.state, ask.now)
+	end,
+	workout = function(ask, id)
+		return Extras.workout(ask.state, id, ask.now)
+	end,
+	send = function(ask, id)
+		local pause = Standing.wait(ask.data.drifter.standing) / Standing.wait(0)
+		return Extras.send(ask.state, ask.stash, id, ask.now, roll, pause)
+	end,
+	hang = function(ask, id)
+		return Extras.hang(ask.state, ask.stash, id)
+	end,
+	unhang = function(ask, id)
+		return Extras.unhang(ask.state, ask.stash, id, Saves.newUid)
+	end,
+	rack = function(ask, uid)
+		return Extras.rack(ask.state, ask.stash, uid)
+	end,
+	unrack = function(ask, uid)
+		return Extras.unrack(ask.state, ask.stash, uid)
+	end,
+	swap = function(ask, stand)
+		local person = ask.data.person
+		return if person then Extras.swap(ask.state, person, tonumber(stand) or 0) else "Not now"
+	end,
+	leave = function(ask, uids)
+		return Extras.leave(ask.state, ask.stash, string.split(uids, " "), ask.now, roll)
 	end,
 }
 
+-- Not what the runner brings: that is a surprise.
 local function send(player: Player, data: Saves.Data)
-	Net.event("HideoutState"):FireClient(player, data.hideout)
+	local shown = table.clone(data.hideout)
+	shown.jobs = {}
+	for id, job in data.hideout.jobs do
+		local copy = table.clone(job)
+		copy.brings = nil
+		shown.jobs[id] = copy
+	end
+	Net.event("HideoutState"):FireClient(player, shown)
 end
 
 function HideoutDesk.start()
 	Net.event("HideoutAsk").OnServerEvent:Connect(function(player: Player, name: unknown, id: unknown)
 		local action = if type(name) == "string" then actions[name] else nil
 		local data = Saves.data(player)
-		if action == nil or data == nil or data.stash == nil or not Validate.string(id, 40) then
+		if action == nil or data == nil or data.stash == nil or not Validate.string(id, 240) then
 			return
 		elseif not limit:allow(player, os.clock()) then
 			return
 		end
-		local why = action(data.hideout, data.stash, id :: string, os.time())
+		local why = action(
+			{ player = player, data = data, state = data.hideout, stash = data.stash, now = os.time() },
+			id :: string
+		)
 		if why then
 			Progress.say(player, why)
-		else
-			InventoryServer.lobby(player)
 		end
+		InventoryServer.lobby(player) -- some of it may have worked
 		send(player, data)
 	end)
 	Saves.onLoaded(send)
