@@ -10,17 +10,6 @@ local SKIN = {
 	Color3.fromRGB(150, 106, 78),
 	Color3.fromRGB(104, 72, 54),
 }
--- Drifters wear whatever they found; the Yard Crew has its work clothes.
-local CLOTHES: { [string]: { { Color3 } } } = {
-	drifter = {
-		{ Color3.fromRGB(96, 88, 70), Color3.fromRGB(62, 62, 58) },
-		{ Color3.fromRGB(72, 76, 66), Color3.fromRGB(82, 74, 60) },
-		{ Color3.fromRGB(84, 72, 60), Color3.fromRGB(58, 64, 72) },
-		{ Color3.fromRGB(70, 72, 76), Color3.fromRGB(70, 66, 56) },
-	},
-	guard = { { Color3.fromRGB(58, 70, 86), Color3.fromRGB(48, 54, 62) } },
-	foreman = { { Color3.fromRGB(110, 66, 42), Color3.fromRGB(46, 46, 48) } },
-}
 -- Roblox's own walking animations, the ones every player has.
 local ANIMATIONS: { [string]: string } = {
 	idle = "rbxassetid://507766388",
@@ -72,17 +61,12 @@ local function animate(humanoid: Humanoid)
 end
 
 function Body.make(kind: string, at: Vector3, parent: Instance, random: () -> number): Body
-	local function pick<T>(list: { T }): T
-		return list[math.floor(random() * #list) + 1]
-	end
-	local skin, clothes = pick(SKIN), pick(CLOTHES[kind] or CLOTHES.drifter)
+	local skin = SKIN[math.floor(random() * #SKIN) + 1]
 	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = skin
-	description.TorsoColor = clothes[1]
-	description.LeftArmColor = clothes[1]
-	description.RightArmColor = clothes[1]
-	description.LeftLegColor = clothes[2]
-	description.RightLegColor = clothes[2]
+	description.HeadColor = skin -- clothes colour the rest (Client/Wear)
+	-- The plain blocks all gear is made for (Shared/Wear/Soldier).
+	description.BodyTypeScale = 0
+	description.ProportionScale = 0
 	local model =
 		Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15) :: Model
 	model.Name = kind

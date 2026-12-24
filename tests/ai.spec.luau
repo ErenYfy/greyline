@@ -13,9 +13,12 @@ local Kinds = harness.shared("Ai/Kinds")
 local Kit = harness.shared("Ai/Kit")
 local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
+local Rules = harness.shared("Wear/Rules")
 local Senses = harness.shared("Ai/Senses")
+local Shapes = harness.shared("Wear/Shapes")
 local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
+local Worn = harness.shared("Wear/Worn")
 local Vector3 = harness.Vector3
 
 local EYES = Kinds.get("drifter").eyes
@@ -283,11 +286,22 @@ return {
 		end
 		local carried: { [string]: boolean } = {}
 		for _, kind in Kinds.all do
+			for _, uniform in kind.uniforms do
+				assert(Shapes.get(uniform), `no clothes {uniform}`)
+			end
+		end
+		for _, kind in Kinds.all do
 			for seed = 1, 25 do
 				local person, gun = Kit.make(kind, seed / 25, arena.random(seed), newUid)
 				assert(person.parts.primary == gun)
 				local state = GunLoad.state(Guns.get("ar556_sentry"), person, gun, nil)
 				assert(state.chambered and state.mag > 10)
+				local worn = Worn.list(person)
+				for i, id in worn do
+					local others = table.clone(worn)
+					table.remove(others, i)
+					assert(Rules.clash(others, id) == nil, `{id} doesn't go with the rest`)
+				end
 				for _, sort in { "frag", "flash", "smoke" } do
 					carried[sort] = carried[sort] or Kit.grenade(person, sort) ~= nil
 				end
