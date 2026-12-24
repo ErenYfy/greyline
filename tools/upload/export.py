@@ -15,9 +15,11 @@ expects, where the shelf is its folder in ReplicatedStorage.Assets:
     Props     the map's props (made by tools/map/export.py)
 
 manifest.json next to them says how big every mesh is and which textures it
-takes, and lists the pictures once each, because many models share them. Every
-file is read back and compared before it counts as done. A model with a problem is left out and named
-at the end; the command then fails.
+takes, and lists the pictures once each, because many models share them. A
+picture sharper than anyone can see is saved smaller in <out>/pictures, the rest
+stay where they are. Every file is read back and compared before it counts as
+done. A model with a problem is left out and named at the end; the command then
+fails.
 
 Run tools/upload/check.luau on the manifest to compare it with the game's items.
 
@@ -34,6 +36,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import bpy
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../wear"))
@@ -42,6 +45,12 @@ import gear  # noqa: E402
 TRIANGLES = 20000  # Roblox's limit for one mesh
 PIXELS = 4096  # and for a picture
 UNPAINTED = 0.1  # share of a model on empty texture that means a mix-up
+# How many pixels of a picture on one stud of the model are worth having. On a
+# full HD screen a stud has 770 pixels one stud away and 250 from three studs.
+SHARP = {"Guns": 700, "GunParts": 700, "Items": 500, "Wear": 250, "GunsLite": 200, "GunPartsLite": 200}
+SHARP_UNIFORM = 500  # also on the player's own arms
+SOFT = {"Roughness", "Metalness"}  # half of that does for how it shines
+SMALLEST = 64
 GUN_STUDS = 3.57  # studs in a metre for guns and their parts
 
 
@@ -115,6 +124,39 @@ def picture(path):
     return hashlib.sha256(data).hexdigest()[:16], max(wide, high)
 
 
+def spread(mesh):
+    """How much surface a mesh has, in studs and on its picture."""
+    a, b = mesh["tri"][:, 1] - mesh["tri"][:, 0], mesh["tri"][:, 2] - mesh["tri"][:, 0]
+    c, d = mesh["uv"][:, 1] - mesh["uv"][:, 0], mesh["uv"][:, 2] - mesh["uv"][:, 0]
+    return np.array([
+        np.linalg.norm(np.cross(a, b), axis=1).sum(), np.abs(c[:, 0] * d[:, 1] - c[:, 1] * d[:, 0]).sum(),
+    ])
+
+
+def fitted(folder, path, out, sharp, surface):
+    """A texture as the game gets it: {fingerprint: where and how big}, halved for
+    as long as nobody can see that."""
+    mark, pixels = picture(f"{folder}/{path}")
+    studs, painted = surface
+    enough = sharp * (studs / max(painted, 1e-9)) ** 0.5
+    size = pixels
+    while size / 2 >= max(enough, SMALLEST):
+        size //= 2
+    if size == pixels:
+        return mark, {"path": path, "pixels": pixels}
+    mark = f"{mark}_{size}"
+    small = f"pictures/{mark}.png"
+    if not os.path.exists(f"{out}/{small}"):
+        os.makedirs(f"{out}/pictures", exist_ok=True)
+        with Image.open(f"{folder}/{path}") as image:
+            assert image.mode in ("L", "RGB", "RGBA"), f"{path} is {image.mode}"
+            # Another process may be making the same one.
+            draft = f"{out}/{small}.{os.getpid()}"
+            image.reduce(pixels // size).save(draft, "PNG")
+        os.replace(draft, f"{out}/{small}")
+    return mark, {"path": small, "pixels": size, "made": True}
+
+
 def export(job):
     folder, out, shelf, id, name = job
     lite = shelf.endswith("Lite")
@@ -133,6 +175,11 @@ def export(job):
         empty = gear.unpainted(folder, name, pieces, paint)
         assert empty < UNPAINTED, f"{empty:.0%} of it has no texture, export it again"
         triangles = write(f"{out}/{shelf}/{id}/{id}.fbx", pieces)
+        sharp = SHARP_UNIFORM if gear.kind_of(name) == "uniform" else SHARP[shelf]
+        surface = {}
+        for piece, mesh in pieces.items():
+            for file in source[mesh.get("source", piece)].values():
+                surface[file] = surface.get(file, 0) + spread(mesh)
         meshes, pictures = {}, {}
         for piece, mesh in pieces.items():
             files = source[mesh.get("source", piece)]
@@ -141,11 +188,12 @@ def export(job):
             meshes[piece] = {"triangles": triangles[piece], "size": size, "textures": {}}
             for kind, file in files.items():
                 if file:
-                    path = f"{name}/{file}"
-                    if path not in pictures:
-                        pictures[path] = picture(f"{folder}/{path}")
-                    meshes[piece]["textures"][kind] = pictures[path][0]
-        return job, None, meshes, {mark: {"path": path, "pixels": pixels} for path, (mark, pixels) in pictures.items()}
+                    if file not in pictures:
+                        pictures[file] = fitted(
+                            folder, f"{name}/{file}", out, sharp / 2 if kind in SOFT else sharp, surface[file]
+                        )
+                    meshes[piece]["textures"][kind] = pictures[file][0]
+        return job, None, meshes, dict(pictures.values())
     except Exception as problem:  # noqa: BLE001  (named at the end, the rest goes on)
         return job, f"{type(problem).__name__}: {problem}", None, None
 

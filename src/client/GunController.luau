@@ -33,6 +33,7 @@ local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
+local Sleeves = require("./Sleeves")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
@@ -56,7 +57,7 @@ type Held = {
 	look: string, -- the parts it was drawn with
 	state: GunState.State,
 	model: GunModel.GunModel,
-	arms: { Part }, -- left upper, left fore, right upper, right fore
+	arms: Sleeves.Sleeves,
 	ports: CFrame,
 }
 
@@ -84,24 +85,6 @@ local kickBack = Spring.new(0, 26, 0.62)
 local kickTurn = Spring.new(Vector3.zero, 24, 0.55)
 local sway = Sway.new()
 local pendingClimb, pendingSide, settling = 0, 0, 0
-
--- The colour the character's own arms have: that of the uniform.
-local function sleeveColour(side: string): Color3
-	local character = Players.LocalPlayer.Character
-	local arm = character and character:FindFirstChild(`{side}UpperArm`)
-	return if arm and arm:IsA("BasePart") then arm.Color else Color3.fromRGB(86, 90, 66)
-end
-
-local function sleeve(name: string): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Material = Enum.Material.Fabric
-	return part
-end
 
 function GunController.current(): (Guns.Gun?, GunState.State?)
 	if held then
@@ -178,11 +161,6 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	end
 	local view = Instance.new("Model")
 	view.Name = "FirstPerson"
-	local arms = {}
-	for i, name in { "LeftUpper", "LeftFore", "RightUpper", "RightFore" } do
-		arms[i] = sleeve(name)
-		arms[i].Parent = view
-	end
 	model.root.Parent = view
 	view.Parent = workspace.CurrentCamera
 	rig = view
@@ -193,7 +171,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		state = state,
 		model = model,
 		lamps = if item then GunLamps.of(item, gun) else {},
-		arms = arms,
+		arms = Sleeves.new(view),
 		ports = CFrame.new(gun.rig.points.Port),
 	}
 	if not same then
@@ -507,11 +485,8 @@ function GunController.step(dt: number)
 		hold.left.pole:Lerp(hold.leftAimed.pole, shown)
 	)
 	local right = ArmPose.solve(hold.right.shoulder + down, pose.trigger, hold.right.pole)
-	for i, block in { left.upper, left.fore, right.upper, right.fore } do
-		h.arms[i].Size = block.size
-		h.arms[i].CFrame = world * block.cframe
-		h.arms[i].Color = sleeveColour(if i <= 2 then "Left" else "Right")
-	end
+	h.arms:show("Left", left, world)
+	h.arms:show("Right", right, world)
 end
 
 function GunController.busy(): boolean

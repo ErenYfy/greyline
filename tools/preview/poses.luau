@@ -1,7 +1,7 @@
 --!strict
 -- Writes the first-person poses the game would show as JSON for render.py.
 --
---   lune run tools/preview/poses.luau <gun id> <out.json>
+--   lune run tools/preview/poses.luau <gun id> <out.json> [uniform id]
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -13,7 +13,11 @@ local GunParts = harness.shared("View/GunParts")
 local ArmPose = harness.shared("View/ArmPose")
 local Holds = harness.shared("View/Holds")
 
+local Sleeve = harness.shared("View/Sleeve")
+local Uniforms = harness.shared("Wear/Uniforms")
+
 local id, out = process.args[1], process.args[2]
+local uniform = process.args[3] or Uniforms.DEFAULT
 assert(id and out, "usage: lune run tools/preview/poses.luau <gun id> <out.json>")
 local gun = assert(Guns.get(id), `no gun {id}`)
 local hold = Holds[gun.hold]
@@ -66,7 +70,18 @@ for _, shot: any in shots do
 	for name, cf in moved do
 		parts[name] = numbers(cf)
 	end
-	local blocks = {}
+	local blocks, sleeves = {}, {}
+	for side, arm: any in { Left = left, Right = right } do
+		for _, which in { "upper", "fore" } do
+			for _, piece in Sleeve.solve(uniform, side, which, arm[which]) do
+				table.insert(sleeves, {
+					name = piece.name,
+					cframe = numbers(piece.cframe),
+					size = { piece.size.X, piece.size.Y, piece.size.Z },
+				})
+			end
+		end
+	end
 	for _, arm in { left, right } do
 		for _, piece in { arm.upper, arm.fore } do
 			table.insert(blocks, {
@@ -82,6 +97,7 @@ for _, shot: any in shots do
 		magazine = if pose.magazine then numbers(pose.magazine) else nil,
 		parts = parts,
 		blocks = blocks,
+		sleeves = sleeves,
 	})
 	print(
 		string.format(

@@ -44,7 +44,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | What a raid shows | `shared/Raid/HudLayout`, `shared/Raid/StatusLayout`, `client/RaidHud`, `client/Hud` | One sheet for all of it. A system never draws its own label: it says what there is (`Hud.gun`, `Health.using`, `Health.death`, `Interact.text`, `Grenades.label`) and `RaidHud` puts it into the view. Nothing shows while nothing is wrong | `Menu/Widgets` |
 | Menus | `shared/Menu`, `client/InventoryScreen`, `client/Interact` | `Interact.nearby`; colours in `Menu/Style`, ready-made pieces in `Menu/Widgets` (use them for every screen); `InventoryScreen.pages` (opens another lobby page); `client/Mirror` shows your soldier, in the lobby from `ReplicatedStorage.Mannequins.<user id>` | Inventory |
 | Gun building | `shared/Gunsmith`, `shared/Items/GunParts`, `shared/Menu/GunsmithLayout`, `client/GunsmithScreen`, `tools/gunsmith_data.py`, `tools/preview/gunsmith.*` | `Gunsmith.gun(item)` (what a gun does with its parts), `.factory(item, newUid)` (the parts it comes with), `.check`, `.swap`, `.spots`, `.choices`, `.layout`; `Inventory.fit` and the request `fit` | Items, Guns, Inventory, part models at `ReplicatedStorage.Assets.GunParts.<id>` |
-| Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `hideout/server/Mannequins` (you, dressed, for the stash screen), `client/Wear`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
+| Wearing gear | `shared/Wear`, `server/Wear`, `server/Uniforms`, `hideout/server/Mannequins` (you, dressed, for the stash screen), `client/Wear`, `client/Sleeves`, `shared/View/Sleeve`, `client/Vision`, `client/UniformScreen`, `shared/Items/Headwear`, `shared/Items/Bodywear`, `tools/wear`, `tools/upload`, `tools/preview/soldier.*` | `Wear.follow(character, person, uniform?)` dresses a player, enemy or body, `Wear.swing` (visor and night vision), `Rules.clash` (what can't be worn together), `Rules.armor` (a visor only protects when it is down), `Uniforms.of(player)`; attributes `NightVisionDown`, `VisorDown` | `Characters`, item models in `ReplicatedStorage.Assets.Wear` (below) |
 | Map | `shared/Map`, `server/Map`, `client/Grass`, `tools/map`, `docs/MAP.md`, `docs/halvard-map-plan.png` | tagged parts, listed in `docs/MAP.md`; `Map.start()` runs before anything that reads them | nothing |
 
 ## From the lobby into a raid and back
@@ -114,6 +114,8 @@ Secure containers have no price, so they are never loot, for sale or insured. Ev
 
 A model goes in `ReplicatedStorage.Assets.Wear.<item id>`, one MeshPart per piece with the names in `Shapes`, facing -Z. Rigs and packs are cut in `_Front`, `_Middle` and `_Back` pieces (`tools/wear/gear.py`), so straps can stretch while pouches keep their shape. The upload tool (below) writes exactly these pieces. In Studio the client warns about a model that is missing pieces or has the wrong size.
 
+The player's own arms wear the same meshes: `client/Sleeves` puts the uniform's arm pieces, gloves too, on the two plain blocks of each arm, where `shared/View/Sleeve` says. `tools/preview/render.py` draws them when it gets a uniform's .blend.
+
 To see gear on the soldier without Studio: `tools/preview/soldier.luau`, then `tools/preview/soldier.py`.
 
 While night vision or a thermal sight is on, `client/Vision` changes `Lighting.Ambient`, `OutdoorAmbient` and `ExposureCompensation` on that screen, on top of whatever `Weather` sets, and puts them back after. Nothing else on a client should set those.
@@ -126,7 +128,7 @@ Every sound is asked for by the name of its file, such as `steps/wood` or `guns/
 
 The whole way from the repository to a private place is in `docs/UPLOAD.md`.
 
-`tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. Neither uploads anything.
+`tools/upload/export.py` saves every model as the game needs it: worn gear, items, guns, gun parts and the map's props, each in a folder named like its place in `ReplicatedStorage.Assets`, with a `manifest.json` of meshes, sizes and textures. It reads each file back and refuses broken ones. `tools/upload/check.luau` then compares the manifest with the game's lists. A texture sharper than anyone can see is saved at half, a quarter and so on (`SHARP` says how many pixels a stud is worth on each shelf). Neither uploads anything.
 
 ## Guns and their parts
 

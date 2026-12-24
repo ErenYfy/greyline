@@ -131,8 +131,13 @@ def main():
         found = dict(zip(jobs, pool.map(boxes, [path[job] for job in jobs], chunksize=16)))
     with ThreadPoolExecutor(AT_ONCE) as pool:
 
+        def texture(mark):
+            """Where a texture is: made smaller by export.py, or as it was drawn."""
+            place = manifest["pictures"][mark]
+            return f"{args.export if place.get('made') else args.items}/{place['path']}"
+
         def those(kind, test):
-            files = [f"{args.items}/{manifest['pictures'][mark]}" for mark in marks[kind]]
+            files = [texture(mark) for mark in marks[kind]]
             return {mark for mark, yes in zip(marks[kind], pool.map(test, files)) if yes}
 
         dull, clear = those("Metalness", black), those("BaseColor", see_through)
@@ -157,7 +162,7 @@ def main():
             mesh["see_through"] = models[shelf][id][name]["textures"].get("BaseColor") in clear
             for kind, mark in models[shelf][id][name]["textures"].items():
                 if mark not in dull:
-                    mesh["textures"][kind] = plan.add(f"picture/{mark}", f"{args.items}/{manifest['pictures'][mark]}")
+                    mesh["textures"][kind] = plan.add(f"picture/{mark}", texture(mark))
         wanted.setdefault(shelf, {})[id] = {"meshes": meshes}
 
     surfaces, overlays = {}, {}
