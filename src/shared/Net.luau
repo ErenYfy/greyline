@@ -24,7 +24,7 @@ export type Name =
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
-	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed)
+	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
 
 local NAMES: { Name } = {

@@ -32,12 +32,13 @@ local jobs = 0
 local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a while
 local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
+local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
 
 local function send(root: Root)
 	stale[root] = nil
 	for viewer in root.viewers do
-		Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item)
+		Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, root.item, root.owner == viewer)
 	end
 end
 
@@ -155,6 +156,11 @@ function InventoryServer.onDrop(listener: (item: Item, at: CFrame) -> ())
 	table.insert(dropListeners, listener)
 end
 
+-- Called when someone's body can be searched.
+function InventoryServer.onBody(listener: (body: Item, character: Model?, at: () -> Vector3?) -> ())
+	table.insert(bodyListeners, listener)
+end
+
 local function dropAt(item: Item, at: CFrame)
 	for _, listener in dropListeners do
 		task.spawn(listener, item, at)
@@ -174,6 +180,9 @@ function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	local body = Saves.die(player)
 	if body then
 		InventoryServer.open(body, at)
+		for _, listener in bodyListeners do
+			listener(body, player.Character, at)
+		end
 	end
 	return body
 end
@@ -357,7 +366,7 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		root.viewers[player] = true
-		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item)
+		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item, root.owner == player)
 		return nil
 	end,
 	leave = function(player, args)

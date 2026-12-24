@@ -1,0 +1,89 @@
+--!strict
+-- Finding, dropping and searching on the whole raid server with fake players.
+local harness = require("./harness")
+local instances = require("./instances")
+local Server = require("./server")
+local Items = harness.shared("Items")
+local Vector3, CFrame = harness.Vector3, harness.CFrame
+
+local HERE = Vector3.new(0, 3, 0)
+
+local function start(kinds: { string }?): (any, any, any)
+	local world = Server.new()
+	for i, kind in kinds or {} do
+		local point = instances.new("Part", "Point", world.workspace)
+		point.CFrame = CFrame.new(0, 1, i)
+		point.Position = point.CFrame.Position
+		point:SetAttribute("Kind", kind)
+		point:AddTag("LootPoint")
+	end
+	world.boot({ Range = { build = function() end, hit = function() end } })
+	local player = world.join(1, HERE)
+	world.pass(0.3)
+	return world, world.load("InventoryServer"), player
+end
+
+local function tagged(world: any): { any }
+	local found = {}
+	for _, thing in world.workspace:GetDescendants() do
+		if thing:HasTag("Loot") then
+			table.insert(found, thing)
+		end
+	end
+	return found
+end
+
+return {
+	["loot points get filled, and what you take is gone for the next one"] = function()
+		local world, inventory, player = start({ "crate", "weapon" })
+		local marks = tagged(world)
+		assert(#marks == 2, `{#marks} things`)
+		for _, mark in marks do
+			local uid = mark:GetAttribute("Root")
+			world.ask(player, "InventoryAsk", "look", uid)
+			local root = world.last(player, "InventoryRoot")[2]
+			assert(root.uid == uid)
+			if mark:GetAttribute("Item") ~= "@crate" then
+				local item = root.grids[1][1].item
+				assert(Items.get(item.id) and item.found)
+				-- Make room, then take it.
+				local person = inventory.person(player)
+				person.parts.primary, person.grids = nil, { {}, {}, {}, {} }
+				world.ask(player, "InventoryAsk", "pick", uid, item.uid)
+				if world.last(player, "InventoryNo") == nil then
+					assert(#tagged(world) == 1, "the marker goes away")
+				end
+			end
+		end
+	end,
+	["a dropped gun lies on the floor and can be taken back"] = function()
+		local world, inventory, player = start()
+		world.wall = function(from: any)
+			return { Position = Vector3.new(from.X, 0, from.Z) }
+		end
+		local person = inventory.person(player)
+		local gun = person.parts.primary
+		world.ask(player, "InventoryAsk", "drop", gun.uid)
+		local marks = tagged(world)
+		assert(#marks == 1 and marks[1]:GetAttribute("Item") == gun.id)
+		harness.near(marks[1].CFrame.Position.Y, 0.2, 1e-4)
+		world.ask(player, "InventoryAsk", "pick", marks[1]:GetAttribute("Root"), gun.uid)
+		assert(person.parts.primary == gun and #tagged(world) == 0)
+	end,
+	["a body can still be searched after it's cleared away"] = function()
+		local world, inventory, player = start()
+		local corpse = player.Character
+		local gun = inventory.person(player).parts.primary
+		player.humanoid.Health = 0
+		local marks = tagged(world)
+		assert(#marks == 1 and marks[1] == corpse:FindFirstChild("HumanoidRootPart"))
+		local uid = marks[1]:GetAttribute("Root")
+		corpse:Destroy()
+		marks = tagged(world)
+		assert(#marks == 1 and marks[1]:GetAttribute("Root") == uid, "a marker takes over")
+		local other = world.join(2, HERE)
+		world.pass(0.3)
+		world.ask(other, "InventoryAsk", "pick", uid, gun.uid)
+		assert(inventory.person(other).parts.secondary == gun)
+	end,
+}
