@@ -736,8 +736,8 @@ local list: { Types.Quest } = {
 		trader = "broker",
 		name = "Small Vices",
 		text = {
-			"People give up food before they give up smoking.",
-			"Tobacco, and something to light it with.",
+			"People give up food before they give up the little things.",
+			"A lighter, a tin of tea, an old watch. Bring me two.",
 		},
 		level = 4,
 		after = "broker_deposit",

@@ -26,6 +26,8 @@ export type Offer = {
 	most: number, -- times per restock, for each player
 }
 
+export type Share = { guns: number, armor: number }
+
 local Traders = {}
 
 Traders.list = People.list
@@ -239,13 +241,14 @@ function Traders.value(item: Item): number
 end
 
 -- What it costs to make guns and armor as good as new, with what is fitted, or
--- nil when there is nothing to repair.
-function Traders.repair(item: Item): number?
+-- nil when there is nothing to repair. `share` is what the hideout leaves of it.
+function Traders.repair(item: Item, share: Share?): number?
 	local cost = 0
 	Inventory.walk(item, function(inner)
 		local def = Items.get(inner.id)
 		if def and (def.gun or def.armor) then
-			cost += def.price * REPAIR * (1 - Traders.condition(inner))
+			local part = if share == nil then 1 elseif def.gun then share.guns else share.armor
+			cost += def.price * REPAIR * (1 - Traders.condition(inner)) * part
 		end
 		return false
 	end)

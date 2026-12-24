@@ -4,33 +4,52 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutLayout = require(ReplicatedStorage.Shared.Hideout.HideoutLayout)
 local HideoutPlace = require("./HideoutPlace")
 local HideoutRange = require("./HideoutRange")
+local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local Traders = require(ReplicatedStorage.Shared.Traders)
 
 local HideoutScreen = {}
 
-local state: Hideout.State? = nil
+local records: { [string]: Deals.Record } = {}
+local picked: { string } = {} -- for the hatch
+local page = 0 -- of the things from the stash
 local open = false
 local room: string? = nil
 local walking = false
 local last = 0 -- when it was drawn
 
--- The state as it is now.
-local function current(): Hideout.State?
-	return if state then Hideout.at(state, workspace:GetServerTimeNow()) else nil
+local function who(): Hideout.Who?
+	local progress = ProgressClient.get()
+	if progress == nil then
+		return nil
+	end
+	return {
+		skills = progress.skills,
+		trust = function(trader: string): number
+			return Traders.level(if records[trader] then records[trader].rep else 0)
+		end,
+	}
+end
+
+local function goTo(id: string?)
+	room, page = id, 0
+	table.clear(picked)
 end
 
 -- How many rooms have something ready.
 function HideoutScreen.waiting(): number
-	local now, count = current(), 0
+	local now, count = HomeClient.state(), 0
 	if now then
 		for _, each in Hideout.list do
 			count += if Hideout.ready(now, each.id, workspace:GetServerTimeNow()) then 1 else 0
@@ -62,7 +81,7 @@ end
 
 -- The hideout behind the lobby's first page.
 function HideoutScreen.behind(): boolean
-	local now = current()
+	local now = HomeClient.state()
 	if now then
 		frame(now)
 	end
@@ -70,7 +89,7 @@ function HideoutScreen.behind(): boolean
 end
 
 function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
-	local now = current()
+	local now = HomeClient.state()
 	if now then
 		frame(now)
 	end
@@ -82,12 +101,16 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		now = workspace:GetServerTimeNow(),
 		state = now,
 		stash = InventoryClient.stash(),
+		person = InventoryClient.person(),
+		who = who(),
+		picked = picked,
+		page = page,
 		room = room,
 		walking = walking,
 		near = near,
 		device = Input.device(),
 		use = Input.show("[F]"),
-		offer = if near == "range" then HideoutRange.offer() else nil,
+		offer = if near == "bench" then HideoutRange.offer() else nil,
 		armed = HideoutRange.holding(),
 		spots = if now and not walking and room == nil then HideoutPlace.spots() else nil,
 		news = ProgressClient.news(),
@@ -95,7 +118,9 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 end
 
 function HideoutScreen.open(): string?
-	open, room, walking = true, nil, false
+	open, walking = true, false
+	goTo(nil)
+	Net.event("TraderAsk"):FireServer("look") -- some upgrades ask for trust
 	return nil
 end
 
@@ -117,12 +142,24 @@ end
 
 function HideoutScreen.click(action: Sheet.Action)
 	if action.name == "room" then
-		room = action.arg
+		goTo(action.arg)
 	elseif action.name == "above" then
 		room, walking = nil, false
 	elseif action.name == "walk" then
 		room, walking = nil, true
+	elseif action.name == "more" then
+		page += 1
+	elseif action.name == "pick" then
+		local at = table.find(picked, action.arg)
+		if at then
+			table.remove(picked, at)
+		elseif #picked < Extras.MOST_LEFT then
+			table.insert(picked, action.arg)
+		end
 	else
+		if action.name == "leave" then
+			table.clear(picked)
+		end
 		Net.event("HideoutAsk"):FireServer(action.name, action.arg)
 	end
 end
@@ -136,15 +173,15 @@ end
 
 function HideoutScreen.start()
 	HideoutRange.start()
-	Net.event("HideoutState").OnClientEvent:Connect(function(new: Hideout.State)
-		state = new
+	Net.event("TraderState").OnClientEvent:Connect(function(new: { [string]: Deals.Record })
+		records = new
 	end)
 	Input.onPressed("interact", function()
 		if not (open and walking) then
 			return
 		end
 		local near = HideoutPlace.near()
-		if near == "range" then
+		if near == "bench" then
 			HideoutRange.next()
 		else
 			room = if room then nil else near
