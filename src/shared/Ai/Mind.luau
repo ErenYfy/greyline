@@ -206,7 +206,7 @@ end
 -- Getting away
 
 -- Behind something the blast can't get through, or simply as far as it can.
-local function dodge(m: Mind, w: World, b: Body, bomb: Bomb): Order
+local function dodge(w: World, b: Body, bomb: Bomb): Order
 	local order = plain("dodge")
 	order.pace = "run"
 	if bomb.to == nil then
@@ -704,7 +704,7 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	if bomb and w.now - bomb.since >= NOTICE then
 		m.fight = nil
 		Squad.stopFlanking(m.squad, m)
-		return dodge(m, w, b, bomb)
+		return dodge(w, b, bomb)
 	end
 	if b.blind then
 		return blinded(m, w, b, threat)
