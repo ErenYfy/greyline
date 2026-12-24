@@ -4,7 +4,7 @@ Nothing here runs before Eren says yes to uploading. The key stays in the enviro
 
 | Step | Where | Command | Time |
 |---|---|---|---|
-| 1. Save every model as the game needs it | cloud (needs `bpy numpy scipy pillow`) | `python tools/upload/export.py <claude-items> <out> --ids <game_ids.json>`, then `lune run tools/upload/check.luau <out>/manifest.json` | 8 min |
+| 1. Save every model as the game needs it | cloud (needs `bpy numpy scipy pillow`) | `python tools/upload/export.py <claude-items> <out> --ids <game_ids.json>`, then `lune run tools/upload/check.luau <out>/manifest.json <icons>` | 8 min |
 | 2. Pack models, pictures and sounds | cloud, right after step 1 | `python tools/upload/plan.py <out> <pack> --items <claude-items> --sounds <sounds> --icons <icons> --effects <effect pictures>` | 4 min |
 | 3. Rehearse with made-up ids | cloud | `lune run tools/upload/assemble.luau <pack> <somewhere else> --pretend` | seconds |
 | 4. Copy the pack to the computer with the key and look it over | that computer | `python tools/upload/upload.py <pack> --user <id> --dry-run` | 1 min |

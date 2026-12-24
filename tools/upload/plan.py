@@ -20,11 +20,14 @@ no picture as "no metal".
 """
 
 import argparse
+import errno
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import time
 import wave
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -54,18 +57,29 @@ def boxes(path):
     return out
 
 
+def content(path):
+    """The shared drive refuses a read now and then, and takes it a moment later."""
+    for wait in (1, 4, 15, None):
+        try:
+            with open(path, "rb") as file:
+                return file.read()
+        except OSError as problem:
+            if wait is None or problem.errno != errno.EIO:
+                raise
+            time.sleep(wait)
+
+
+def drawing(path):
+    return Image.open(io.BytesIO(content(path)))
+
+
 def black(path):
-    return max(high for _, high in np.atleast_2d(Image.open(path).convert("RGB").getextrema())) <= 2
+    return max(high for _, high in np.atleast_2d(drawing(path).convert("RGB").getextrema())) <= 2
 
 
 def see_through(path):
-    picture = Image.open(path)
+    picture = drawing(path)
     return picture.mode in ("RGBA", "LA") and picture.getchannel("A").getextrema()[0] < 250
-
-
-def content(path):
-    with open(path, "rb") as file:
-        return file.read()
 
 
 def picture_of(surface, props):
