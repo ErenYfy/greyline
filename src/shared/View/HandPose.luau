@@ -64,7 +64,7 @@ local TOSS: { Key } = {
 -- Share of the pull when the ring comes off.
 local RING_OFF = 0.62
 -- The fist closes around the lower half; the fuse looks out on top.
-local STANDS = Vector3.new(0, 0.12, -0.1)
+local STANDS = Vector3.new(-0.03, 0.09, -0.03)
 
 -- From the pocket to pin out, `progress` 0 to 1. Stays at 1 until it's thrown.
 function HandPose.pull(progress: number, middle: number): Pose
@@ -74,7 +74,7 @@ function HandPose.pull(progress: number, middle: number): Pose
 	local ring = item * Vector3.new(-0.05, middle * 2 + 0.03, 0)
 	local reach = Ease.ramp(progress, 0.15, 0.5)
 	local away = Ease.ramp(progress, RING_OFF - 0.04, 1.05)
-	local left = Vector3.new(-0.7, -2, -0.6):Lerp(ring + Vector3.new(-0.07, -0.02, 0.02), reach)
+	local left = Vector3.new(-0.7, -2, -0.6):Lerp(ring + Vector3.new(-0.09, 0.02, -0.06), reach)
 	left = left:Lerp(Vector3.new(-0.95, -1.9, -0.7), away)
 	local off = progress >= RING_OFF
 	return {
@@ -82,7 +82,7 @@ function HandPose.pull(progress: number, middle: number): Pose
 		right = fist.Position,
 		left = if progress < 1 then left else nil,
 		ring = not off,
-		leftRing = if off and progress < 1 then CFrame.new(left + Vector3.new(0.12, 0.06, -0.04)) else nil,
+		leftRing = if off and progress < 1 then CFrame.new(left + Vector3.new(0.09, 0.02, -0.04)) else nil,
 	}
 end
 
