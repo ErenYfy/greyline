@@ -196,8 +196,8 @@ return {
 		check(only("grenade"), function(frame, side)
 			local middle = assert(Grenades.get(frame.id)).middle
 			if side == "left" then
-				-- The ring hangs at the fuse, just over the body.
-				return if frame.name == "pull 0.55" then { Vector3.new(-0.05, middle * 2 + 0.03, 0) } else nil
+				-- The ring hangs in front of the fuse, just over the body.
+				return if frame.name == "pull 0.55" then { Vector3.new(-0.05, middle * 2, -0.08) } else nil
 			end
 			local half = Vector3.new(0.08, middle, 0.08)
 			return box(Vector3.new(0, middle, 0) - half, Vector3.new(0, middle, 0) + half)

@@ -5,6 +5,8 @@ local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Vector3 = harness.Vector3
 
+local PULLED = harness.shared("Grenades").PULL + 0.1 -- seconds until the pin is out
+
 local HERE = Vector3.new(0, 3, 0)
 local FORWARD = Vector3.new(0, 0, -1)
 
@@ -88,7 +90,7 @@ end
 
 local function throw(world: any, player: any, direction: any, toss: boolean?)
 	world.ask(player, "GrenadePull")
-	world.pass(0.6)
+	world.pass(PULLED)
 	world.ask(player, "GrenadeThrow", direction, toss == true)
 end
 
@@ -154,7 +156,7 @@ return {
 		world.ask(player, "GrenadePull")
 		world.ask(player, "GrenadeThrow", FORWARD, false)
 		assert(world.last(player, "GrenadeFly") == nil, "thrown with the pin in")
-		world.pass(0.6)
+		world.pass(PULLED)
 		for _, nonsense in { "up", Vector3.zero, Vector3.new(0 / 0, 0, 0), Vector3.new(0, 900, 0) } :: { any } do
 			world.ask(player, "GrenadeThrow", nonsense, false)
 			assert(world.last(player, "GrenadeFly") == nil, "took nonsense")
@@ -272,7 +274,7 @@ return {
 		assert(soldier:GetAttribute("Act") == nil)
 		world.ask(player, "GrenadePull")
 		assert(soldier:GetAttribute("Act") == "pull grenade_frag")
-		world.pass(0.6)
+		world.pass(PULLED)
 		world.ask(player, "GrenadeThrow", FORWARD, true)
 		assert(soldier:GetAttribute("Act") == "toss")
 		world.pass(0.6)

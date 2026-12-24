@@ -24,7 +24,7 @@ export type Grenade = {
 
 local Grenades = {}
 
-Grenades.PULL = 0.5 -- seconds to get it out and pull the pin
+Grenades.PULL = 1.1 -- seconds to get it out, flick the clip off and pull the pin
 Grenades.RELEASE = 0.13 -- seconds from letting go of the key to it leaving the hand
 Grenades.AFTER = 0.4 -- seconds until the gun comes back up
 Grenades.THROW = 62 -- studs per second, about 17 metres

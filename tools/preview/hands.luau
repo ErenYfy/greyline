@@ -22,7 +22,7 @@ local function numbers(cf: any): { number }
 	return { cf:GetComponents() }
 end
 
-local function add(name: string, pose: any, lever: boolean)
+local function add(name: string, pose: any)
 	local blocks = {}
 	for _, side in { { HandPose.LEFT, pose.left }, { HandPose.RIGHT, pose.right } } do
 		if side[2] then
@@ -35,27 +35,28 @@ local function add(name: string, pose: any, lever: boolean)
 			end
 		end
 	end
+	local loose = {}
+	for piece, at in pose.loose or {} do
+		loose[piece] = if at then numbers(at) else false
+	end
 	table.insert(frames, {
 		name = name,
 		item = numbers(pose.item),
-		ring = pose.ring,
-		leftRing = if pose.leftRing then numbers(pose.leftRing) else nil,
-		lever = lever,
+		loose = loose,
 		blocks = blocks,
 	})
 end
 
 local grenade, weapon = Grenades.get(id), Melee.get(id)
 if grenade then
-	for _, p in { 0.25, 0.5, 0.7, 0.85, 1 } do
-		add(`pull_{math.round(p * 100)}`, HandPose.pull(p, grenade.middle), true)
+	for _, p in { 0.25, 0.4, 0.55, 0.64, 0.75, 0.85, 1 } do
+		add(`pull_{math.round(p * 100)}`, HandPose.pull(p, grenade.middle))
 	end
 	for _, toss in { false, true } do
 		for _, p in { 0.16, 0.3, 0.45 } do
 			add(
 				`{if toss then "toss" else "throw"}_{math.round(p * 100)}`,
-				HandPose.throw(p, grenade.middle, toss),
-				true
+				HandPose.throw(p, grenade.middle, toss)
 			)
 		end
 	end
@@ -64,8 +65,7 @@ elseif weapon then
 		for _, p in { 0.1, 0.2, 0.28, 0.36, 0.42, 0.56, 0.75 } do
 			add(
 				`{name}_{math.round(p * 100)}`,
-				HandPose.swing(attack.move, p, weapon.points, weapon.twoHands),
-				true
+				HandPose.swing(attack.move, p, weapon.points, weapon.twoHands)
 			)
 		end
 	end
