@@ -88,10 +88,23 @@ class Shape:
         return self
 
 
+# Nobody sees a round thing miss its circle by this much, in studs.
+MISS = 0.006
+
+
+def enough(radius, sides, least):
+    """No more sides than a round thing this thick needs."""
+    if radius <= MISS:
+        return min(sides, least)
+    return min(sides, max(least, math.ceil(math.pi / math.acos(1 - MISS / radius))))
+
+
 def box(size, at=(0, 0, 0), turn=None, r=0.03):
     """A box with rounded edges, centred on `at`."""
     h = np.asarray(size, float) / 2
     r = min(r, h.min() * 0.6)
+    if r <= 0.0201 and np.sort(h)[1] < 0.15:
+        r = 0  # a thin bar: its rounding is too small to see
     if r <= 0:
         verts, faces, normals = [], [], []
         for ax in range(3):
@@ -156,6 +169,7 @@ def beam(a, b, w, h=None, r=0.02, up=(0, 0, 1)):
 
 def lathe(profile, sides=16, at=(0, 0, 0), turn=None, angle=35, spin=0.0):
     """Turns (radius, height) points round Z. Ends at radius 0 close up."""
+    sides = enough(max(radius for radius, _ in profile), sides, 6)
     verts, rings = [], []
     for radius, z in profile:
         if radius < 1e-5:
@@ -194,6 +208,7 @@ def rod(a, b, radius, sides=12, r=0.0, end=None):
 
 def tube(path, radius, sides=8):
     """A bent pipe or cable through the given points."""
+    sides = enough(radius, sides, 5)
     p = np.asarray(path, float)
     t = unit(np.gradient(p, axis=0))
     side = unit(np.cross(t[0], (0, 0, 1) if abs(t[0][2]) < 0.9 else (1, 0, 0)))
