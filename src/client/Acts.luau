@@ -9,11 +9,13 @@ local RunService = game:GetService("RunService")
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
 local CarryPose = require(ReplicatedStorage.Shared.View.CarryPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
+local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local ItemView = require("./ItemView")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Melee = require(ReplicatedStorage.Shared.Melee)
+local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Sfx = require("./Sfx")
 local Using = require(ReplicatedStorage.Shared.Health.Using)
 
@@ -112,6 +114,19 @@ local function reloads(a: Actor)
 	local def = if type(id) == "string" then Items.get(id) else nil
 	local gun = if def and def.gun then Guns.get(def.gun) else nil
 	a.reloadTime = if gun then gun.reloadTime.loaded else 2
+	if not on or gun == nil then
+		return
+	end
+	local started = a.reloadAt
+	for _, sound in Reloads[gun.reload].loaded.sounds do
+		task.delay(sound.at * a.reloadTime, function()
+			-- Not when it was cut short, or they fell.
+			if a.reloadAt == started and actors[a.character] == a then
+				local takes = GunSoundList.part(gun.sounds, sound.name :: any)
+				Sfx.at(takes, a.chest.Position, 0.5, HEARD)
+			end
+		end)
+	end
 end
 
 -- The pose for right now, and nil once there is nothing to do.
