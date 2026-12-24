@@ -1,6 +1,7 @@
 --!strict
 -- What others see of someone's arms, and the player's own hands with medicine.
 local harness = require("./harness")
+local Grenades = harness.shared("Grenades")
 local ActPose = harness.shared("View/ActPose")
 local HandPose = harness.shared("View/HandPose")
 local HandSounds = harness.shared("HandSounds")
@@ -87,6 +88,7 @@ return {
 		end
 	end,
 	["a throw follows the pull, and lets go in front"] = function()
+		assert(ActPose.PULL == Grenades.PULL)
 		for _, toss in { false, true } do
 			local ready, first = ActPose.pull(5), ActPose.throw(0, toss)
 			assert((ready.right - first.right).Magnitude < 0.01, "jumps into the throw")
