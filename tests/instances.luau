@@ -169,7 +169,7 @@ function instances.new(class: string, name: string?, parent: any?): any
 			end
 			values[key] = value
 			-- Two names for where a part is.
-			if key == "CFrame" then
+			if key == "CFrame" and value then
 				values.Position = value.Position
 			elseif key == "Position" and class == "Part" then
 				local before = values.CFrame

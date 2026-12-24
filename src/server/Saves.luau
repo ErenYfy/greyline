@@ -14,16 +14,19 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
 export type Data = {
 	version: number,
 	person: Items.Item?,
 	stash: Items.Item?,
 	money: number,
+	progress: Quests.Progress, -- server/Progress changes it
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
-local TEMPLATE: Data = { version = 1, person = nil, stash = nil, money = 0, lost = {} }
+local TEMPLATE: Data =
+	{ version = 1, person = nil, stash = nil, money = 0, progress = Quests.new(), lost = {} }
 
 local Saves = {}
 

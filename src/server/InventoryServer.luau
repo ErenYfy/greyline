@@ -39,6 +39,7 @@ local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a whi
 local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
+local roundListeners: { (player: Player) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
 
 local function middle(player: Player): BasePart?
@@ -187,6 +188,11 @@ function InventoryServer.onDrop(listener: (item: Item, at: CFrame) -> ())
 	table.insert(dropListeners, listener)
 end
 
+-- Called for every round pressed into a magazine.
+function InventoryServer.onRound(listener: (player: Player) -> ())
+	table.insert(roundListeners, listener)
+end
+
 -- Called when someone's body can be searched.
 function InventoryServer.onBody(listener: (body: Item, character: Model?, at: () -> Vector3?) -> ())
 	table.insert(bodyListeners, listener)
@@ -254,7 +260,9 @@ local function byHand(player: Player, count: number, step: () -> string?)
 	working[player] = job
 	task.spawn(function()
 		for _ = 1, count do
-			task.wait(ROUND_TIME)
+			local character = player.Character
+			local skill = character and character:GetAttribute("SkillHands") :: number?
+			task.wait(ROUND_TIME * (skill or 1))
 			if working[player] ~= job then
 				return
 			end
@@ -353,6 +361,9 @@ local actions: { [string]: Action } = {
 			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1)
 			if problem == nil then
 				changed(now)
+				for _, listener in roundListeners do
+					task.spawn(listener, player)
+				end
 			end
 			return problem
 		end)

@@ -58,25 +58,39 @@ def _per_corner(layer, width, corners):
     return values[corners] if how == b"ByVertice" else values
 
 
-def read(folder, item):
-    """{mesh name: {part, tri (n,3,3), uv (n,3,2), normal (n,3,3)}} and rig.json"""
-    rig = json.load(open(f"{folder}/{item}/rig.json"))
-    root = parse_fbx.parse(f"{folder}/{item}/{item}.fbx")[0]
+def _geometry(path):
+    root = parse_fbx.parse(path)[0]
     tops = {e.id: e for e in root.elems}
     objects, links = tops[b"Objects"], tops[b"Connections"]
     names = {
         e.props[0]: e.props[1].split(b"\0")[0].decode() for e in objects.elems if e.id == b"Model"
     }
+    for geometry in objects.elems:
+        if geometry.id == b"Geometry":
+            name = next(
+                names[e.props[2]]
+                for e in links.elems
+                if e.props[1] == geometry.props[0] and e.props[2] in names
+            )
+            yield name, geometry
+
+
+def boxes(path):
+    """{mesh name: [lowest corner, highest corner]} as the file has them."""
+    out = {}
+    for name, geometry in _geometry(path):
+        points = next(e.props[0] for e in geometry.elems if e.id == b"Vertices")
+        points = np.array(points).reshape(-1, 3)
+        out[name] = np.array([points.min(0), points.max(0)])
+    return out
+
+
+def read(folder, item):
+    """{mesh name: {part, tri (n,3,3), uv (n,3,2), normal (n,3,3)}} and rig.json"""
+    rig = json.load(open(f"{folder}/{item}/rig.json"))
     turn = np.array([-1.0, 1.0, -1.0])
     meshes = {}
-    for geometry in objects.elems:
-        if geometry.id != b"Geometry":
-            continue
-        name = next(
-            names[e.props[2]]
-            for e in links.elems
-            if e.props[1] == geometry.props[0] and e.props[2] in names
-        )
+    for name, geometry in _geometry(f"{folder}/{item}/{item}.fbx"):
         arrays = {e.id: e.props[0] for e in geometry.elems if e.props}
         points = np.array(arrays[b"Vertices"]).reshape(-1, 3) * turn
         corners = np.array(arrays[b"PolygonVertexIndex"])

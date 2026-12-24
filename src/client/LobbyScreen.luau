@@ -11,6 +11,9 @@ local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ProgressClient = require("./ProgressClient")
+local QuestScreen = require("./QuestScreen")
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 
@@ -21,6 +24,17 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
+local page: "lobby" | "quests" = "lobby"
+
+local function questsReady(): number
+	local progress, ready = ProgressClient.get(), 0
+	if progress then
+		for _, quest in Quests.running(progress) do
+			ready += if Quests.status(progress, quest) == "ready" then 1 else 0
+		end
+	end
+	return ready
+end
 
 function LobbyScreen.start()
 	local gui = Instance.new("ScreenGui")
@@ -50,6 +64,10 @@ function LobbyScreen.start()
 		local action = Sheet.at(sheet, at.X, at.Y)
 		if action == nil then
 			return
+		elseif page == "quests" then
+			page = if QuestScreen.click(action) then "quests" else "lobby"
+		elseif action.name == "quests" then
+			page = "quests"
 		elseif action.name == "stash" then
 			InventoryScreen.open()
 		else
@@ -60,13 +78,23 @@ function LobbyScreen.start()
 		-- The gear screen hides the mouse for the raid; here it always stays.
 		UserInputService.MouseIconEnabled = true
 		local size = gui.AbsoluteSize
-		sheet = LobbyLayout.solve(view, {
-			width = size.X,
-			height = size.Y,
-			now = workspace:GetServerTimeNow(),
-			loaded = InventoryClient.person() ~= nil,
-			notice = if os.clock() < noticeUntil then notice else nil,
-		})
+		-- Leaving for the raid closes everything else.
+		local leaving = view and view.queue and view.queue.going
+		if leaving then
+			page = "lobby"
+		end
+		local progress = ProgressClient.get()
+		sheet = if page == "quests"
+			then QuestScreen.solve(size.X, size.Y)
+			else LobbyLayout.solve(view, {
+				width = size.X,
+				height = size.Y,
+				now = workspace:GetServerTimeNow(),
+				loaded = InventoryClient.person() ~= nil,
+				notice = if os.clock() < noticeUntil then notice else nil,
+				xp = progress and progress.xp,
+				questsReady = questsReady(),
+			})
 		local at = UserInputService:GetMouseLocation()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		screen:draw(sheet, if Input.inMenu() then nil else hover)

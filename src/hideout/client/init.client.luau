@@ -7,4 +7,5 @@ local Client = ReplicatedStorage.Client
 require(Client.Input).start()
 require(Client.InventoryClient).start()
 require(Client.InventoryScreen).start()
+require(Client.ProgressClient).start()
 require(Client.LobbyScreen).start()

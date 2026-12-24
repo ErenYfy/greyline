@@ -22,6 +22,7 @@ local EXITS = {
 	south_checkpoint = Vector3.new(0, 5, 230),
 	radio_mast = Vector3.new(0, 5, -230),
 }
+local SPOTS = { gas_shop = Vector3.new(0, 5, 120), gas_garage = Vector3.new(0, 5, -120) }
 local SLOTS = {
 	"primary",
 	"secondary",
@@ -54,6 +55,7 @@ local REMOTES = {
 	"InventoryAsk",
 	"RaidUse",
 	"RaidLeave",
+	"QuestPlace",
 }
 local ACTIONS = { "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold" }
 
@@ -110,6 +112,15 @@ local function mayVanish(id: string): boolean
 		or id == "field_radio"
 end
 
+local function everything(root: any): { any }
+	local list = {}
+	Inventory.walk(root, function(item)
+		table.insert(list, item)
+		return false
+	end)
+	return list
+end
+
 function crowd.new(count: number, seed: number, together: any?): any
 	local random = arena.random(seed)
 	local world = field.new(walls(), seed, together)
@@ -129,6 +140,9 @@ function crowd.new(count: number, seed: number, together: any?): any
 		if part:HasTag("Extract") then
 			part.Size = Vector3.new(30, 14, 30)
 		end
+	end
+	for id, at in SPOTS do
+		field.marker(world, "QuestSpot", at, { Id = id })
 	end
 	for i, kind in { "drifter", "drifter", "drifter", "foreman" } do
 		local at = Vector3.new(if i % 2 == 0 then 35 else -35, 0, if i > 2 then 35 else -35)
@@ -197,8 +211,26 @@ function crowd.new(count: number, seed: number, together: any?): any
 		end
 		return extract(player)
 	end
+	-- What is hidden for a quest is gone for good.
+	local quests = harness.shared("Progress/Quests")
+	local place = quests.place
+	function quests.place(progress: any, step: any, person: any): boolean
+		local before = everything(person)
+		local placed = place(progress, step, person)
+		if placed then
+			for _, item in before do
+				if not Inventory.contains(person, item.uid) then
+					self.known[item.uid] = nil
+				end
+			end
+			crowd.note(self, "hidden for a quest")
+		end
+		return placed
+	end
 	-- Everyone brings more than the start kit, picked from all there is.
 	world.load("Saves").onLoaded(function(_, data)
+		data.progress.quests.ilse_shop = { counts = { 0, 0 } }
+		data.progress.quests.tinker_coffee = { counts = { 0, 0 } }
 		for _, slot in { "rig", "backpack", "secure", "melee", "helmet", "armor" } do
 			local fitting = {}
 			for _, def in Items.list do
@@ -220,7 +252,17 @@ function crowd.new(count: number, seed: number, together: any?): any
 			end
 			Inventory.stow(data.person, item)
 		end
-		for _, id in { "grenade_frag", "key_freight_gate", "field_radio", "marks", "medkit_pocket" } do
+		for _, id in
+			{
+				"grenade_frag",
+				"key_freight_gate",
+				"field_radio",
+				"marks",
+				"medkit_pocket",
+				"medkit_field",
+				"coffee_can",
+			}
+		do
 			local item = Inventory.new(id, `extra_{random()}`)
 			item.count = if id == "marks" then 7000 else item.count
 			Inventory.stow(data.person, item)
@@ -263,15 +305,6 @@ end
 
 local function pick(self: any, list: { any }): any
 	return if #list == 0 then nil else list[math.floor(self.random() * #list) + 1]
-end
-
-local function everything(root: any): { any }
-	local list = {}
-	Inventory.walk(root, function(item)
-		table.insert(list, item)
-		return false
-	end)
-	return list
 end
 
 -- What a cheater or a broken client might send.
@@ -408,6 +441,8 @@ end
 local function goal(self: any, player: any): any
 	if self.random() < 0.35 then
 		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
+	elseif self.random() < 0.3 then
+		return pick(self, { SPOTS.gas_shop, SPOTS.gas_garage })
 	end
 	return Vector3.new((self.random() - 0.5) * 400, 3, (self.random() - 0.5) * 400)
 end
@@ -432,6 +467,12 @@ local function act(self: any, player: any)
 	end
 	if stay then
 		world.ask(player, "RaidUse")
+	end
+	for id, at in SPOTS do
+		if ((at - here) * FLAT).Magnitude < 6 then
+			world.ask(player, "QuestPlace", id)
+			stay = stay or player.Character:GetAttribute("HandsBusy") ~= nil
+		end
 	end
 	if not stay and (humanoid.goal == nil or ((humanoid.goal - here) * FLAT).Magnitude < 3) then
 		humanoid.goal = goal(self, player)
@@ -503,6 +544,26 @@ function crowd.step(self: any)
 	table.clear(world.sent)
 end
 
+-- Saves can only hold plain lists and named values, no half numbers of things.
+function crowd.storable(value: any, path: string)
+	local kind = type(value)
+	if kind == "number" then
+		assert(value == value and math.abs(value) < math.huge, `{path} is {value}`)
+	elseif kind == "string" then
+		assert(utf8.len(value), `{path} isn't text`)
+	elseif kind == "table" then
+		local size = 0
+		for key, inner in value do
+			size += 1
+			assert(type(key) == "string" or #value > 0, `{path} has holes`)
+			crowd.storable(inner, `{path}.{key}`)
+		end
+		assert(#value == 0 or #value == size, `{path} is half a list`)
+	else
+		assert(kind == "boolean", `{path} is a {kind}`)
+	end
+end
+
 -- Every item is in one place only, fits there, and nothing went missing.
 function crowd.check(self: any)
 	local world = self.world
@@ -533,6 +594,7 @@ function crowd.check(self: any)
 	end
 	local saved: { [string]: boolean } = {}
 	for key, data in world.saved do
+		crowd.storable(data, key)
 		local inside: { [string]: boolean } = {}
 		for _, root in { data.person, data.stash, table.unpack(data.lost) } do
 			Inventory.walk(root, function(item)
