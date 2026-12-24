@@ -3,7 +3,8 @@
     python -I tools/gunsmith_data.py <attachments folder> <items folder>
 
 The list says which part has which connection. The models say where things sit.
-Both live outside this repo, with game_ids.json that gives every part its id in
+tools/measure_parts.py measures what the points
+don't say: run it first when there are new models. All of it lives outside this repo, with game_ids.json that gives every part its id in
 the game. What the lists can't say (which part a gun leaves the factory with,
 which slots must be filled) is in the tables below. Numbers such as weight and
 recoil are written by hand in Gunsmith/Numbers and are never touched here.
@@ -17,6 +18,8 @@ STUDS = 3.57
 data = json.load(open(os.path.join(LIST, "attachments.json")))
 ids = json.load(open(os.path.join(LIST, "game_ids.json")))
 CLEAN, NAMES, CODES = ids["ids"], ids["names"], ids["codes"]
+# How big every mesh is and where the rails run (tools/measure_parts.py).
+MEASURED = json.load(open(os.path.join(LIST, "measured.json")))
 missing = [p["id"] for p in data["parts"] if p["id"] not in CLEAN]
 assert not missing, f"no game id for {missing}"
 
@@ -27,7 +30,15 @@ def code(c):
 
 def rig(folder):
     path = os.path.join(ITEMS, folder, "rig.json")
-    return json.load(open(path)) if os.path.exists(path) else None
+    if not os.path.exists(path):
+        return None
+    found = json.load(open(path))
+    found["points"] |= MENDED.get(folder.removesuffix("_v2"), {})
+    return found
+
+
+# Points a model lacks or has in the wrong place: the end of the bare barrel.
+MENDED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mended_points.json")))
 
 
 def studs(p):
@@ -47,9 +58,9 @@ vm9a:Varnhold;b300:Halberg & Ness""".replace("\n", ";").split(";"))
 
 # Parts that do another job than their list says.
 KINDS = dict(
-    mount_cant_45="offset", mount_offset_rail="offset", irons_offset="offset", optic_mag_3x="magnifier",
+    mount_cant_45="offset", mount_offset_rail="offset", optic_mag_3x="magnifier",
     optic_mag_6x="magnifier", mount_swing="magbase", optic_nv_clip="clipon", mount_vk_leaf="leaf",
-    irons_fix_front="frontsight", hg_vm91_cut="stock", hg_meridian_ext="rail_ext", recv_meridian_long="rail_ext",
+    irons_offset="irons", irons_fix_front="frontsight", hg_vm91_cut="stock", pg_m12_hook="stock", hg_meridian_ext="rail_ext", recv_meridian_long="rail_ext",
     ch_m12_shells="extra", ch_thorn_hammer="extra", sling_strap="sling",
 )
 
@@ -57,20 +68,20 @@ KINDS = dict(
 SIDE = ["RAIL", "SIDE"]
 UNDER = ["BOTTOM", "RAIL", "SIDE"]
 CHILD = {
-    "TOP": [("top", ["tactical", "clipon", "offset"], SIDE, 0, ["Rail_top", "Mount_optic"])],
-    "BOTTOM": [("bottom", ["foregrip", "bipod", "tactical"], UNDER, 180, ["Mount_bottom", "Rail_bottom", "Mount_rail_bottom"])],
-    "LEFT": [("left", ["tactical"], SIDE, 90, ["Mount_left", "Rail_left"])],
-    "RIGHT": [("right", ["tactical"], SIDE, -90, ["Mount_right", "Rail_right", "Mount_tactical"])],
+    "TOP": [("top", ["tactical", "clipon", "offset"], SIDE, 0, ["Rail_top", "Slot_top", "Mount_optic"])],
+    "BOTTOM": [("bottom", ["foregrip", "bipod", "tactical"], UNDER, 180, ["Mount_bottom", "Rail_bottom", "Mount_rail_bottom", "Slot_bottom"])],
+    "LEFT": [("left", ["tactical"], SIDE, 90, ["Mount_left", "Rail_left", "Slot_left"])],
+    "RIGHT": [("right", ["tactical"], SIDE, -90, ["Mount_right", "Rail_right", "Slot_right", "Mount_tactical"])],
     "SIDE": [("side", ["tactical"], SIDE, -90, ["Mount_right", "Rail_right", "Mount_left", "Rail_left"])],
     "SLOTTED": [
-        ("bottom", ["foregrip", "bipod", "tactical", "rail_seg"], ["SLOTTED"], 180, ["Mount_bottom", "Slots_bottom"]),
-        ("left", ["tactical", "rail_seg"], ["SLOTTED"], 90, ["Mount_left", "Slots_left"]),
-        ("right", ["tactical", "rail_seg"], ["SLOTTED"], -90, ["Mount_right", "Slots_right"]),
+        ("bottom", ["foregrip", "bipod", "tactical", "rail_seg"], ["SLOTTED"], 180, ["Mount_bottom", "Slot_bottom", "Rail_bottom"]),
+        ("left", ["tactical", "rail_seg"], ["SLOTTED"], 90, ["Mount_left", "Slot_left", "Rail_left"]),
+        ("right", ["tactical", "rail_seg"], ["SLOTTED"], -90, ["Mount_right", "Slot_right", "Rail_right"]),
     ],
     "RAILPIECE": [("rail", ["tactical", "foregrip", "bipod"], UNDER, 0, ["Rail"])],
-    "OPTIC": [("optic", ["optic"], ["RAIL"], 0, ["Mount_optic", "Rail", "Ring"])],
+    "OPTIC": [("optic", ["optic"], ["RAIL"], 0, ["Mount_optic", "Rail", "Ring", "Plate"])],
     "RAILTOP": [
-        ("optic", ["optic", "mount"], ["RAIL"], 0, ["Mount_optic", "Rail", "Ring"]),
+        ("optic", ["optic", "mount"], ["RAIL"], 0, ["Mount_optic", "Rail", "Plate", "Rail_top"]),
         ("magnifier", ["magnifier", "magbase"], ["RAIL"], 0, []),
         ("offset", ["offset"], ["RAIL"], 0, []),
         ("irons", ["irons", "frontsight"], ["RAIL"], 0, []),
@@ -78,13 +89,13 @@ CHILD = {
     ],
     "VANTAGERING": [("optic", ["optic"], ["VANTAGERING"], 0, ["Mount_optic", "Ring"])],
     "RAMPARTBASE": [("optic", ["optic"], ["RAMPARTBASE"], 0, ["Mount_optic", "Rail"])],
-    "PIGGY": [("dot", ["optic"], ["PIGGY"], 0, ["Mount_dot"])],
-    "DOTPLATE": [("dot", ["optic"], ["DOTPLATE"], 0, ["Mount_dot"])],
-    "MAGNIFIER": [("magnifier", ["magnifier"], ["RAIL"], 0, ["Rail", "Mount_optic"])],
+    "PIGGY": [("dot", ["optic"], ["PIGGY"], 0, ["Mount_dot", "Top_rail", "Plate"])],
+    "DOTPLATE": [("dot", ["optic"], ["DOTPLATE"], 0, ["Mount_dot", "Dot_plate", "Plate", "Mount_optic"])],
+    "MAGNIFIER": [("magnifier", ["magnifier"], ["RAIL"], 0, ["Rail", "Mount_optic", "Plate"])],
     "GAS": [("gasblock", ["gasblock"], ["$family"], 0, ["Mount_gas"])],
-    "PAD": [("buttpad", ["buttpad"], ["PAD"], 0, ["Mount_pad", "Butt"])],
-    "VKPAD": [("buttpad", ["buttpad"], ["VKPAD"], 0, ["Mount_pad", "Butt"])],
-    "TUBE": [("stock", ["stock"], ["TUBE"], 0, ["Mount_stocktube", "Mount_stock"])],
+    "PAD": [("buttpad", ["buttpad"], ["PAD"], 0, ["Mount_pad"])],
+    "VKPAD": [("buttpad", ["buttpad"], ["VKPAD"], 0, ["Mount_pad"])],
+    "TUBE": [("stock", ["stock"], ["TUBE"], 0, ["Mount_stocktube", "Mount_stock", "Mount_tube"])],
     "ARGRIP": [("pistolgrip", ["pistolgrip"], ["ARGRIP"], 0, ["Mount_pistolgrip", "Mount_grip"])],
     "PRAIL": [("tactical", ["tactical"], ["PRAIL"], 180, ["Rail_bottom", "Mount_bottom"])],
     "SHELLS": [],
@@ -113,7 +124,12 @@ CLOSES = {
     "recv_sentry_carry": "optic irons magnifier offset frontsight", "mount_ember_bridge": "tactical",
     "barrel_hornet_sd": "handguard", "barrel_paladin_11": "handguard",
 }
-HIDES = {"optic_4x_tube": "SightRear"}
+HIDES = {"optic_4x_tube": "SightRear", "mount_vk_leaf": "SightRear", "hg_vk_longquad": "GasTube_Poly", "dc_vk_hinge": "SightRear", "gas_vk_combo": "SightFront", "hg_meridian_ext": "SightFront"}
+# Scopes with a round tube fit in rings, without the base they come with.
+RINGS = "mount_cantilever mount_unimount_34 mount_scope_low mount_vantage_rings".split()
+TUBES = """optic_10x_longwatch optic_10x_short optic_20x_marshal optic_20x_ridge optic_25x_farwatch optic_6x_ranger optic_6x_vault
+optic_8x_long optic_hunt_9 optic_lpvo_10 optic_lpvo_8 optic_ridge_6x""".split()
+PADS = ("Pad", "Pad_Rubber", "Butt", "Buttpad_Rubber")  # what these meshes are called on a stock
 
 # --- guns -------------------------------------------------------------------
 # What leaves the factory on a gun, where the list has more than one candidate or a part sits on a part.
@@ -136,14 +152,32 @@ PLAIN_BARREL = "k45p p9 p9c hn57 cs9 hn9 k9r tn75 vm9".split()
 PLACE = {
     ("ar556", "stock"): (-140, 0, 0), ("ar556", "pistolgrip"): (-21, 0, -47), ("ar556", "barrel"): (118.2, 0, 0),
     ("ar556", "charging"): (0, 0, 0), ("ar556", "receiver"): (118.2, 0, 0), ("ar556", "gasblock"): (323.2, 0, 0),
+    # The front top corner of the grip, where the receiver ends.
+    ("sr308", "pistolgrip"): (-25, 0, -50), ("dw556", "pistolgrip"): (-19, 0, -41.5), ("dw28", "pistolgrip"): (-22, 0, -44.3),
+    ("kx556", "pistolgrip"): (-22, 0, -44.3), ("hn20", "pistolgrip"): (-17, 0, -55.5), ("hn300", "pistolgrip"): (-42, 0, -58),
+    ("p9c", "pistolgrip"): (-60, 0, -62), ("kp18", "pistolgrip"): (-60, 0, -62),
+    # A stock that slides on a tube: 57 mm behind the front of the tube.
+    ("sr308", "stock"): (-155, 0, 0), ("dw556", "stock"): (-140, 0, 0), ("dw28", "stock"): (-158, 0, 0), ("hn20", "stock"): (-117, 0, 2),
+    # The front face of the receiver.
+    ("hn16", "rail_ext"): (313, 0, 0), ("hn20", "rail_ext"): (482, 0, 0),
+    ("kp18", "slide"): (0, 0, 0), ("p9c", "slide"): (0, 0, 0),
 }
+# Parts whose origin is somewhere else on the gun than their slot.
+ORIGIN = {"mount_murmur_top": (0, 0, 0), "mount_ember_bridge": (72.5, 0, -26), "gas_vk_combo": (440, 0, 0), "tac_barrel_ring": (560, 0, 0)}
+# Their grip is one piece with the receiver, so another one doesn't go on.
+FIXED_GRIP = {"hn16", "sw20"}
+# This gun's model has no tube of its own: only stocks that reach the receiver fit.
+NO_TUBE = {"sr308"}
+LONG_STOCKS = "stock_longrun_prec stock_heavy_brace stock_ar_fixed stock_ar_rod stock_ar_viper stock_sentry_std stock_ar_lancer_curve stock_marshal".split()
+# Where a foregrip goes under a stock that reaches under the barrel (forward, left, up).
+UNDER_STOCK = {"stock_vm91_chassis": [280, 0, -24], "stock_vantage_chassis": [280, 0, -22.5], "stock_boreal_alu": [520, 0, 14]}
 POINTS = {
     "optic": ["Mount_optic", "Mount_mount"], "muzzle": ["Mount_muzzle", "Muzzle"], "barrel": ["Mount_barrel", "Mount_handguard"],
     "handguard": ["Mount_handguard", "Handguard"], "stock": ["Mount_stock"], "pistolgrip": ["Mount_pistolgrip", "PistolGrip"],
     "gastube": ["Mount_gastube", "Handguard"], "dustcover": ["Mount_dustcover"], "magazine": ["MagWell"],
     "bottom": ["Mount_rail_bottom", "Mount_grip"], "side": ["Mount_tactical", "Mount_rail_right"], "tactical": ["Mount_tactical", "Mount_grip"],
     "foregrip": ["Mount_foregrip", "Mount_rail_bottom", "Mount_tactical", "Handguard"], "bipod": ["Mount_bipod", "Mount_grip", "Mount_handguard", "Handguard"],
-    "irons": ["RearAperture"], "frontsight": ["FrontPost"], "gasblock": ["Mount_gas", "Mount_handguard"], "bayonet": ["Mount_muzzle", "Muzzle"],
+    "irons": ["RearAperture"], "leaf": ["Mount_dustcover"], "frontsight": ["FrontPost"], "gasblock": ["Mount_gas", "Mount_handguard"], "bayonet": ["Mount_muzzle", "Muzzle"],
     "slide": ["Port", "Mount_optic"], "receiver": ["Port"], "rail_ext": ["Mount_tactical", "Mount_grip", "Handguard"], "tube": ["Mount_grip", "Handguard"],
 }
 MESHES = {
@@ -202,11 +236,61 @@ def shorts(named):
     return named
 
 
+def plain(name):
+    return name.lower().replace("_", "").replace("slots", "slot")
+
+
 def point(r, names):
-    for n in names:
-        if r and n in r["points"]:
-            return [c * 1000 for c in r["points"][n]]
+    if r:
+        there = {plain(k): v for k, v in r["points"].items()}
+        for n in names:
+            if plain(n) in there:
+                return [c * 1000 for c in there[plain(n)]]
     return None
+
+
+def meshes_of(raw_id):
+    return MEASURED.get(raw_id, {}).get("meshes", {})
+
+
+def rail_at(raw_id, forward):
+    """The stretch of rail a sight at `forward` stands on: [back, front]."""
+    spans = sorted(q for name, there in MEASURED.get(raw_id, {}).get("rail", {}).items() if "Sight" not in name and "Handguard" not in name for q in there)
+    spans = spans or sorted(q for there in MEASURED.get(raw_id, {}).get("rail", {}).values() for q in there)
+    return next(([a, b] for a, b in spans if a <= forward <= b), None)
+
+
+def butt(meshes, names):
+    """Where a pad goes on the back of a stock, and the pad that makes room for it."""
+    boxes = [meshes[m] for m in names if m in meshes and m not in PADS]
+    if not boxes:
+        return None, []
+    back = min(boxes, key=lambda b: b[0][0])
+    return [back[0][0], 0, (back[0][2] + min(back[1][2], 25)) / 2], [m for m in names if m in PADS and m in meshes]
+
+
+# What goes beside a sight on one rail: how far from the sight it would like to
+# be, and how much rail there has to be behind and in front of the sight.
+BESIDE = {"magnifier": (-52, 60, 0), "offset": (62, 0, 60), "clipon": (95, 0, 110)}
+SIGHT_FOOT = 14  # half of what one folding sight takes up
+
+
+def along(slots, rail, optic, own=()):
+    """Puts the other sights on the rail the optic is on, or leaves them out where it's too short."""
+    slots["optic"]["rail"] = rail
+    for name, (off, behind, ahead) in BESIDE.items():
+        if name in slots:
+            if optic[0] - rail[0] < behind or rail[1] - optic[0] < ahead:
+                del slots[name]
+            else:
+                slots[name]["at"] = slots[name]["mark"] = [optic[0] + off, optic[1], optic[2]]
+    if "irons" in slots and "irons" in slots["irons"]["kinds"]:
+        if rail[1] - rail[0] >= 110:
+            slots["irons"]["at"] = [rail[0] + SIGHT_FOOT, optic[1], optic[2]]
+        elif own:
+            slots["irons"]["codes"] = own  # only sights made for this gun
+        else:
+            del slots["irons"]
 
 
 for pid, p in raw.items():
@@ -215,6 +299,12 @@ for pid, p in raw.items():
     codes = [code(c) for c in p["fits"]]
     if pid == "adapter_wide_556":
         codes = ["T556"]  # puts the wide thread on a 5.56 barrel, never a narrow device on a wide bore
+    if pid in TUBES:
+        codes.append("RING")
+    if pid == "tac_barrel_ring":
+        codes = ["m12"]  # made for a tube right under the barrel
+    if pid in LONG_STOCKS:
+        codes.append("LONGTUBE")
     if kind == "optic" and "EMBER" in codes:
         codes.remove("EMBER")  # needs a plate or a cut slide
     if pid == "mount_micro_tower":
@@ -224,6 +314,8 @@ for pid, p in raw.items():
         adds[adds.index("OPTIC")] = "RAILTOP"  # a rail over the whole receiver
     if kind == "stock" and "TUBE" in codes and "PAD" not in adds:
         adds.append("PAD")
+    if pid in ("stock_vm91_chassis", "stock_vantage_chassis"):
+        adds.remove("ARGRIP")  # the model has its own grip
     slots = {}
     for a in adds:
         made = CHILD.get(a)
@@ -239,7 +331,34 @@ for pid, p in raw.items():
     if kind == "stock" and "TUBE" in codes:
         slots["buttpad"]["codes"].append("TUBE")
     if pid == "mount_micro_tower":
-        slots["optic"] = {"kinds": ["optic"], "codes": ["optic_dot_micro"], "roll": 0, "at": None, "must": False}
+        slots["optic"] = {"kinds": ["optic"], "codes": ["optic_dot_micro"], "roll": 0, "at": point(r, ["Plate"]), "must": False}
+    there = meshes_of(p["id"])
+    if pid in RINGS:
+        slots["optic"] |= {"at": point(r, ["Ring", "Mount_optic"]), "codes": ["VANTAGERING" if "vantage" in pid else "RING"], "ring": True, "without": ["Mount_Rail"]}
+    elif r and "magnifier" in slots and "optic" in slots:
+        assert slots["optic"]["at"], (pid, r["points"])
+        optic = slots["optic"]["at"]
+        along(slots, rail_at(p["id"], optic[0]) or [optic[0], optic[0]], optic)
+    if r and "stock" in slots and not point(r, ["Mount_stocktube"]):
+        slots["stock"]["at"][0] -= 45  # the point is the front of the tube
+    if r and "buttpad" in slots:
+        at, instead = butt(there, there)
+        own = point(r, ["Mount_pad"])
+        slots["buttpad"] |= {"at": [at[0], 0, own[2] if own else at[2]], "instead": instead}
+    if r and "dot" in slots and slots["dot"]["at"] is None:
+        # On top of the front ring, or of the whole sight where it has no rings.
+        eye = (point(r, ["EyeRear", "Ring"]) or [0, 0, 0])[2]
+        base = next((b for b in there.values() if b[0][2] < 0 and b[1][2] > eye + 10), None) or max(there.values(), key=lambda b: b[1][2])
+        knobs = there.get("Knobs", [[0, 0, 0], [0, 0, 0]])
+        front = base[1][0] - 4 - knobs[1][0] >= knobs[0][0] - base[0][0] - 4
+        slots["dot"]["at"] = [base[1][0] - 4 if front else base[0][0] + 4, 0, base[1][2]]
+    if pid in UNDER_STOCK:
+        slots["bottom"]["at"] = UNDER_STOCK[pid]
+    if r and "bottom" in slots and slots["bottom"]["at"] is None:
+        side = point(r, ["Rail_left", "Slot_left", "Mount_left"]) or [sum(q[0] for b in there.values() for q in b) / 2 / len(there)]
+        slots["bottom"]["at"] = [side[0], 0, min(b[0][2] for b in there.values())]
+    if pid == "mount_dovetail_rail":
+        del slots["dot"]  # a small dot goes on its rail like any other sight
     if pid in ("mount_cant_45", "mount_offset_rail"):
         for s in slots.values():
             s["kinds"] = [k for k in s["kinds"] if k in ("optic", "tactical")]
@@ -267,7 +386,7 @@ for text in list(BLOCKS) + list(NEEDS) + list(CLOSES) + list(KINDS) + " ".join(l
     if text[0] not in "@#" and text not in parts:
         print("unknown part in a table:", text)
 
-GENERIC = {"RAIL", "TUBE", "ARGRIP", "STANAG", "ARCH", "ARUP", "ARGAS", "PRAIL", "SLIDECUT", "DOVE", "CLAW", "STUD"}
+GENERIC = {"RAIL", "TUBE", "LONGTUBE", "ARGRIP", "STANAG", "ARCH", "ARUP", "ARGAS", "PRAIL", "SLIDECUT", "DOVE", "CLAW", "STUD"}
 CALIBERS = {"5.56": "556", "7.62x51": "762x51", "5.45": "545", "7.62x39": "762x39", "9x19": "9x19", ".45": "45", "12 ga": "12", ".338": "338", "5.7x28": "57",
             "9x39": "9x39", "7.62x54R": "762x54", ".357": "357", "9x21": "9x21", "4.6x30": "46", ".50 AE": "50ae", ".50 BMG": "50", "9x18": "9x18", ".300 WM": "300wm"}
 # Barrels and magazines that make another caliber of the gun.
@@ -279,6 +398,10 @@ STUDDED = "b338 hn308 vm91 m12 bg50 ov762".split()
 for g in data["guns"]:
     short_id, r = g["id"].split("_")[0], rig(g["id"] + "_v2")
     codes = [code(c) for c in g["accepts"]] + [short_id] + (["STUD"] if short_id in STUDDED else [])
+    if short_id in FIXED_GRIP:
+        codes.remove("ARGRIP")
+    if short_id in NO_TUBE:
+        codes[codes.index("TUBE")] = "LONGTUBE"
     family = [c for c in codes if c not in GENERIC and not THREAD.match(c)]
     klass = "pistol" if short_id in PISTOL else "marksman" if short_id in MARKSMAN else "rifle"
     by_kind = collections.defaultdict(list)
@@ -334,6 +457,9 @@ for g in data["guns"]:
             optic = point(r, ["Mount_optic"])
             at = [optic[0] + {"magnifier": -52, "offset": 62, "clipon": 95}[name], optic[1], optic[2]]
             mark = at
+        if name == "leaf":
+            cover = meshes_of(g["id"])["DustCover"][1]
+            at = [cover[0], 0, cover[2]]
         if name == "sling":
             mark = point(r, ["Mount_stock"]) or at
         must = name in MUST and name in factory or name == "stock" and short_id in WHOLE_STOCK
@@ -370,11 +496,16 @@ for g in data["guns"]:
             slot("offset", ["offset"], ["RAIL"])
             if not (factory.get("handguard") and "top" in parts[factory["handguard"]]["slots"]):
                 slot("clipon", ["clipon"], ["RAIL"])
+    optic = point(r, ["Mount_optic"])
+    if "optic" in slots and "RAIL" in slots["optic"]["codes"] and optic and klass != "pistol":
+        along(slots, rail_at(g["id"], optic[0]) or [optic[0], optic[0]], optic, family)
     guard = parts[factory["handguard"]]["slots"] if "handguard" in factory else parts[factory["rail_ext"]]["slots"] if short_id == "k45" else {}
     if short_id in RAILED and "bottom" not in guard:
-        if "foregrip" not in slots:
+        if "foregrip" not in slots and point(r, POINTS["bottom"]):
             slot("bottom", ["foregrip", "bipod", "tactical"], UNDER, 180)
-        slot("side", ["tactical"], SIDE + codes, -90)
+        rail = point(r, POINTS["side"])
+        if rail and abs(rail[1]) > 5:
+            slot("side", ["tactical"], SIDE + codes, 90 if rail[1] > 0 else -90)
     elif any(set(parts[i]["codes"]) & (set(family) | {"PRAIL"} & set(codes)) for i in by_kind.get("tactical", [])):
         slot("tactical", ["tactical"], family + (["PRAIL"] if "PRAIL" in codes else []), 180)
     if by_kind.get("magazine") and short_id not in LOADERS:
@@ -407,8 +538,13 @@ for g in data["guns"]:
     for path, pid in factory.items():
         host = slots.get(path)
         for name, s in parts[pid]["slots"].items():
+            if name == "buttpad" and not parts[pid]["made"]:
+                q, s["instead"] = butt(meshes_of(g["id"]), art.get(pid, []))
+                if q and s["at"] is None:
+                    s["at"] = [a - b for a, b in zip(q, host["at"])]
+                continue
             if s["at"] is None and host:
-                q = point(r, points.get(name, []))
+                q = PLACE.get((short_id, name)) or point(r, points.get(name, []))
                 if name == "left" and point(r, ["Mount_tactical"]):
                     q = point(r, ["Mount_tactical"])
                     q = [q[0], abs(q[1]), q[2]]
@@ -460,6 +596,10 @@ def vec(mm):
     return "Vector3.new(" + ", ".join(num(c) for c in studs([c / 1000 for c in mm])) + ")"
 
 
+def span(mm):
+    return "{ " + ", ".join(num(-c / 1000 * STUDS) for c in mm) + " }"
+
+
 def strings(list_):
     return "{ " + ", ".join(f'"{x}"' for x in list_) + " }" if list_ else "{}"
 
@@ -473,6 +613,13 @@ def slot_text(name, s):
         extra += f", roll = {s['roll']}"
     if s.get("must"):
         extra += ", must = true"
+    if s.get("ring"):
+        extra += ", ring = true"
+    for key in ("without", "instead"):
+        if s.get(key):
+            extra += f", {key} = {strings(s[key])}"
+    if s.get("rail"):
+        extra += f", rail = {span(s['rail'])}"
     return f'{{ name = "{name}", kinds = {strings(s["kinds"])}, codes = {strings(s["codes"])}, at = {vec(at)}{extra} }}'
 
 
@@ -499,9 +646,20 @@ for file, kinds in FILES.items():
             f.append('class = "marksman"')
         elif pid in BIG:
             f.append('class = "rifle"')
-        place = r.get("mount_on_gun") or r.get("gunOrigin")
-        if place and p["kind"] != "gasblock" and p["kind"] not in ("optic",):
+        # Where it sits was measured on one gun. On another it goes in the slot.
+        if re.search("same origin as the|put it at the gun origin", r.get("note") or "", re.I):
+            ORIGIN[pid] = (0, 0, 0)
+        place = [c / 1000 for c in ORIGIN[pid]] if pid in ORIGIN else r.get("mount_on_gun") or r.get("gunOrigin")
+        if place and any(place) | (pid in ORIGIN) and p["kind"] != "optic":
+            on = {r.get("gun")} | {i for i in guns if i in (r.get("note") or "")}
             f.append(f"place = {vec([c * 1000 for c in place])}")
+            if pid not in ORIGIN and len(src["guns"]) > 1:
+                f.append(f"placeOn = {strings(sorted(i for i in on if i in guns))}")
+        if p["kind"] in "optic mount magnifier magbase offset clipon irons frontsight".split() and "foot" in MEASURED.get(src["id"], {}):
+            pair = pid in ("irons_fold_poly", "irons_offset")
+            f.append(f"foot = {span([-SIGHT_FOOT, SIGHT_FOOT] if pair else MEASURED[src['id']]['foot'])}")
+            if pair:
+                f.append(f"apart = {num(point(r, ['MountFront'])[0] / 1000 * STUDS)}")
         eye = {k: r["points"][k] for k in ("EyeRear", "EyeFront", "Muzzle", "RearAperture", "FrontPost", "PistolGrip") if r and k in r["points"]}
         # Where a light or laser shines from, for the ones that have one.
         for name in ("Light", "Laser", "LightEmit"):
@@ -511,6 +669,8 @@ for file, kinds in FILES.items():
             f.append("points = { " + ", ".join(f"{k} = {vec([c * 1000 for c in v])}" for k, v in eye.items()) + " }")
         if p["made"]:
             f.append("made = true")
+        if p["kind"] == "tactical" and "body hangs below" in (r.get("note") or ""):
+            f.append("hangs = true")
         if p["kind"] == "magazine":
             f.append(f"guns = {strings(p.get('guns', []))}")
             f.append(f'caliber = "{OTHER_CALIBER.get(pid) or guns[p["guns"][0]]["caliber"]}"')
