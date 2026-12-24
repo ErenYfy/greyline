@@ -636,9 +636,13 @@ local function stepBody(patient: Patient, dt: number)
 			zone = nil,
 			cause = cause,
 		})
-	elseif isSlow(body) ~= (patient.character:GetAttribute("HurtSlow") == true) then
-		patient.changed = true
-	elseif bled or hurt ~= Body.inPain(body) or body.water <= 0 or body.energy <= 0 then
+	elseif
+		bled
+		or isSlow(body) ~= (patient.character:GetAttribute("HurtSlow") == true)
+		or hurt ~= Body.inPain(body)
+		or body.water <= 0
+		or body.energy <= 0
+	then
 		patient.changed = true
 	end
 end
