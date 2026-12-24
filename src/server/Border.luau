@@ -127,16 +127,20 @@ end
 local function walls()
 	local folder = Instance.new("Folder")
 	folder.Name = "Border"
+	-- Each side in two halves: Roblox makes no part longer than 2048 studs.
 	for i = 0, 3 do
-		local wall = Instance.new("Part")
-		wall.Anchored = true
-		wall.Transparency = 1
-		wall.CanQuery = false -- bullets fly on
-		wall.CanTouch = false
-		wall.CastShadow = false
-		wall.Size = Vector3.new(Plan.OUTER * 2, 400, 4)
-		wall.CFrame = CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 100, Plan.OUTER)
-		wall.Parent = folder
+		for _, half in { -0.5, 0.5 } do
+			local wall = Instance.new("Part")
+			wall.Anchored = true
+			wall.Transparency = 1
+			wall.CanQuery = false -- bullets fly on
+			wall.CanTouch = false
+			wall.CastShadow = false
+			wall.Size = Vector3.new(Plan.OUTER, 400, 4)
+			wall.CFrame = CFrame.Angles(0, i * math.pi / 2, 0)
+				* CFrame.new(half * Plan.OUTER, 100, Plan.OUTER)
+			wall.Parent = folder
+		end
 	end
 	folder.Parent = workspace
 end
