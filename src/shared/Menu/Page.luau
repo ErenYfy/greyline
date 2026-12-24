@@ -135,14 +135,14 @@ function Page.loading(sheet: Sheet.Sheet, frame: { x: number, y: number, w: numb
 	Sheet.text(sheet, frame.x, frame.y, frame.w, "Loading", { size = 16, colour = Style.dim })
 end
 
--- 9000 is "2 h 30 min", 200000 is "2 days 7 h".
+-- 7200 is "2 h", 9000 is "2 h 30 min", 200000 is "2 days 7 h".
 function Page.time(seconds: number): string
 	local minutes = math.max(1, math.ceil(seconds / 60))
 	local hours, days = minutes // 60, minutes // 1440
 	if days > 0 then
 		return `{days} {if days == 1 then "day" else "days"} {hours % 24} h`
 	elseif hours > 0 then
-		return `{hours} h {minutes % 60} min`
+		return if minutes % 60 == 0 then `{hours} h` else `{hours} h {minutes % 60} min`
 	end
 	return `{minutes} min`
 end

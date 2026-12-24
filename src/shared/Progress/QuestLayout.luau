@@ -20,6 +20,7 @@ export type View = {
 	unix: number,
 	progress: Quests.Progress?,
 	stash: Items.Item?,
+	more: number?, -- what the hideout adds to the Marks
 	tab: Tab,
 	chosen: string?, -- quest id
 	news: { string },
@@ -208,7 +209,7 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, frame
 	})
 	local tileX = x + size * 1.6 + 10 * s
 	if reward.marks > 0 then
-		tile(sheet, "marks", Sheet.number(reward.marks), tileX, y, size, s)
+		tile(sheet, "marks", Sheet.number(Quests.marks(quest, view.more)), tileX, y, size, s)
 		tileX += size + 10 * s
 	end
 	for _, line in reward.items or {} do

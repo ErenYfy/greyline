@@ -292,17 +292,17 @@ recipes.hit_water = {
 
 -- People ----------------------------------------------------------------------
 
--- A dark, short mist and a few drops: what cameras show, not what films do.
+-- A short puff and two or three drops, small and soon gone (docs/RATING.md).
 recipes.blood = {
 	puffs = {
 		{
 			picture = "mist",
-			count = 4,
-			life = { 0.16, 0.38 },
-			speed = { 2, 8 },
+			count = 3,
+			life = { 0.14, 0.28 },
+			speed = { 2, 6 },
 			spread = 26,
-			size = { { 0, 0.2 }, { 0.3, 0.75 }, { 1, 1.15 } },
-			clear = { { 0, 0.1 }, { 0.4, 0.4 }, { 1, 1 } },
+			size = { { 0, 0.2 }, { 0.3, 0.55 }, { 1, 0.8 } },
+			clear = { { 0, 0.3 }, { 0.4, 0.55 }, { 1, 1 } },
 			colour = { { 92, 12, 10 }, { 70, 10, 9 } },
 			drag = 5,
 			rise = -4,
@@ -310,9 +310,9 @@ recipes.blood = {
 		},
 		{
 			picture = "drops",
-			count = 5,
-			life = { 0.35, 0.7 },
-			speed = { 5, 15 },
+			count = 2,
+			life = { 0.3, 0.5 },
+			speed = { 4, 9 },
 			spread = 30,
 			size = { { 0, 0.09 }, { 1, 0.07 } },
 			clear = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },

@@ -44,6 +44,13 @@
 			"$properties": {
 				"CharacterAutoLoads": false
 			}
+		},
+		"Lighting": {
+			"$properties": {
+				"LightingStyle": "Realistic",
+				"PrioritizeLightingQuality": true,
+				"GlobalShadows": true
+			}
 		}
 	}
 }

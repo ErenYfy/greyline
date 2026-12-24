@@ -12,6 +12,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -100,6 +101,11 @@ local function prepare(player: Player, data: Data)
 	local loose = Inventory.repair(person)
 	for _, item in Inventory.repair(stash) do
 		table.insert(loose, item)
+	end
+	for _, item in Extras.kept(data.hideout) do
+		for _, broken in Inventory.repair(item) do
+			table.insert(loose, broken)
+		end
 	end
 	-- Everyone has a secure container. The first one is free.
 	local function secure(item: Items.Item): boolean

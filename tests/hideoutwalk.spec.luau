@@ -100,6 +100,7 @@ local function start(): any
 			end,
 			putDown = function() end,
 		},
+		["./HideoutShow"] = { refresh = function() end },
 		["./Mover"] = {},
 		["./Pointer"] = {
 			pan = function()
@@ -163,7 +164,7 @@ return {
 	["the lamps go out without power, the fires stay, and the light outside comes back"] = function()
 		local world = start()
 		local state = Hideout.new()
-		state.rooms = { generator = 2, water = 1, workbench = 2 }
+		state.rooms = { generator = 2, water = 1, workbench = 2, light = 3, heat = 2, still = 1 }
 		state.power = { on = true, left = 100, at = 0 }
 		local function lights(): number
 			return count(world, "PointLight", on) + count(world, "SpotLight", on)
@@ -217,7 +218,16 @@ return {
 		harness.near(world.camera.CFrame.Position.Z, -11.6, 0.01)
 		assert(world.camera.CFrame.LookVector.Z < -0.8, "not into the room")
 		for _, spot in Place.spots do
-			assert(world.place.spots()[spot.id].x)
+			assert((world.place.spots()[spot.id] == nil) == (spot.behind ~= nil), spot.id)
+		end
+		state.rooms = { wall = 6 }
+		for _, id in { "door", "gym", "hatch", "solar" } do -- a small one from a few steps back
+			world.place.frame(2, state, "room", id, false)
+			world.place.frame(0.02, state, "room", id, false)
+			local eye, spot = world.camera.CFrame.Position, Place.spot(id)
+			local far = math.sqrt((eye.X - spot.x) ^ 2 + (eye.Z - spot.z) ^ 2)
+			assert(far > 3 and far < 12, `{id} from {far}`)
+			assert(world.place.spots()[id].x)
 		end
 	end,
 	["keys walk you down the hall and into a room, and a new level is built round you"] = function()

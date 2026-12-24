@@ -428,34 +428,15 @@ def scorch(r):
     return rgba((0.055, 0.05, 0.046), alpha)
 
 
-def blood(alpha, r, thick=1.0):
+def blood(alpha, r):
     """Dark, darker still where it is thick, with a wet edge."""
     n = alpha.shape[0]
     deep = gaussian_filter(alpha, n / 40)
     gy, gx = np.gradient(gaussian_filter(alpha, 2.2))
-    shine = np.clip((-gx * 0.6 + gy * 0.8) * 5, 0, 0.4) * thick
+    shine = np.clip((-gx * 0.6 + gy * 0.8) * 5, 0, 0.4)
     tone = 1 - 0.45 * deep + (noise(r, n, 1.4, 2) - 0.5) * 0.3
     rgb = np.dstack([0.32 * tone + shine * 0.5, 0.035 * tone + shine * 0.36, 0.03 * tone + shine * 0.34])
     return rgba(rgb, alpha * (0.72 + 0.24 * deep))
-
-
-def splat(r, n, middle, count, reach, long):
-    x, y = grid(n)
-    d, fine = np.hypot(x, y), noise(r, n, 1.4, 3)
-    out = smooth(1.02, 0.92, d / (middle * ring(x, y, r, 8, 0.3, 0.8)) + (fine - 0.5) * 3.4)
-    ways = r.uniform(0, 2 * math.pi, 5)  # it bursts out in a few directions, not evenly
-    for i in range(count):
-        a = r.uniform(0, 2 * math.pi) if i % 3 == 0 else r.choice(ways) + r.normal() * 0.28
-        far = middle * 0.5 + abs(r.normal()) * reach * (0.7 if i % 3 == 0 else 1.1)
-        s = 0.004 + 0.034 * r.uniform() ** 7
-        u = (x - math.cos(a) * far) * math.cos(a) + (y - math.sin(a) * far) * math.sin(a)
-        v = -(x - math.cos(a) * far) * math.sin(a) + (y - math.sin(a) * far) * math.cos(a)
-        out = np.maximum(out, smooth(1.1, 0.8, np.hypot(u / (s * r.uniform(1, long)), v / s)))
-    return blood(out * smooth(1, 0.93, d), r)
-
-
-def blood_splash(r):
-    return splat(r, CELL * 2, r.uniform(0.1, 0.17), 620, 0.3, 2.2)
 
 
 def blood_drops(r):
@@ -466,13 +447,6 @@ def blood_drops(r):
         dx, dy = x - cx, y - cy
         out = np.maximum(out, smooth(1.03, 0.93, np.hypot(dx, dy) / (s * ring(dx, dy, r, 7, 0.05, 0.6))))
     return blood(out, r)
-
-
-def blood_pool(r):
-    n = CELL * 2
-    x, y = grid(n)
-    d = np.hypot(x, y) / (0.66 * ring(x, y, r, 6, 0.16, 1.1)) + (noise(r, n, 2.0, 1) - 0.5) * 0.4
-    return blood(smooth(1.02, 0.97, d), r, 1.6)
 
 
 # --- Rain on windows ---------------------------------------------------------------
@@ -526,7 +500,7 @@ SHEETS = [pane_drops, pane_runs]
 PUFFS = [flash, jet, glow, smoke, dust, fire, spark, chips, splinters, shards, mist, drops, ripple, mote]
 MARKS = {
     hole_stone: 3, hole_brick: 2, hole_plaster: 2, hole_wood: 3, hole_metal: 3, hole_soil: 2,
-    hole_cloth: 2, hole_tile: 2, scorch: 2, blood_splash: 4, blood_drops: 3, blood_pool: 2,
+    hole_cloth: 2, hole_tile: 2, scorch: 2, blood_drops: 3,
 }  # fmt: skip
 
 

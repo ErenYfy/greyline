@@ -382,11 +382,16 @@ function Quests.place(progress: Progress, step: Step, person: Item): boolean
 	return true
 end
 
-local function rewardItems(quest: Quest, newUid: () -> string): { Item }
+-- The Marks for a quest. `more` is what the hideout adds.
+function Quests.marks(quest: Quest, more: number?): number
+	return math.floor(quest.reward.marks * (more or 1))
+end
+
+local function rewardItems(quest: Quest, newUid: () -> string, more: number?): { Item }
 	local made: { Item } = {}
 	local wanted = table.clone(quest.reward.items or {})
 	if quest.reward.marks > 0 then
-		table.insert(wanted, { id = "marks", count = quest.reward.marks })
+		table.insert(wanted, { id = "marks", count = Quests.marks(quest, more) })
 	end
 	for _, line in wanted do
 		local def = Items.get(line.id)
@@ -409,7 +414,8 @@ function Quests.finish(
 	progress: Progress,
 	id: string,
 	stash: Item,
-	newUid: () -> string
+	newUid: () -> string,
+	more: number?
 ): ("not done" | "space")?
 	local quest = Quests.get(id)
 	if quest == nil or Quests.status(progress, quest) ~= "ready" then
@@ -417,12 +423,12 @@ function Quests.finish(
 	end
 	-- Adding is worked out the same way each time, so what fits in a copy fits.
 	local try = Inventory.copy(stash)
-	for _, item in rewardItems(quest, newUid) do
+	for _, item in rewardItems(quest, newUid, more) do
 		if Inventory.add(try, item) then
 			return "space"
 		end
 	end
-	for _, item in rewardItems(quest, newUid) do
+	for _, item in rewardItems(quest, newUid, more) do
 		Inventory.add(stash, item)
 	end
 	progress.quests[id].done = true
