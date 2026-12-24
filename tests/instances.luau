@@ -262,6 +262,14 @@ function instances.character(parent: any, at: any?): any
 	local neck = instances.new("Motor6D", "Neck", character:FindFirstChild("Head"))
 	neck.Part0, neck.Part1 = character:FindFirstChild("UpperTorso"), character:FindFirstChild("Head")
 	neck.C0, neck.C1, neck.Enabled = C.new(), C.new(), true
+	for _, motor in character:GetDescendants() do
+		if motor:IsA("Motor6D") then
+			for i, part in { motor.Part0, motor.Part1 } do
+				local place = instances.new("Attachment", `{motor.Name}RigAttachment`, part)
+				place.CFrame = if i == 1 then motor.C0 else motor.C1
+			end
+		end
+	end
 	local humanoid = instances.new("Humanoid", "Humanoid", character)
 	humanoid.Died = instances.signal()
 	humanoid.Running = instances.signal()
@@ -288,8 +296,7 @@ function instances.fresh(parent: any, at: any?): any
 		if motor:IsA("Motor6D") then
 			local ends = {}
 			for i, part in { motor.Part0, motor.Part1 } do
-				ends[i] = instances.new("Attachment", `{motor.Name}RigAttachment`, part)
-				ends[i].CFrame = if i == 1 then motor.C0 else motor.C1
+				ends[i] = part:FindFirstChild(`{motor.Name}RigAttachment`)
 			end
 			for class, name in { AnimationConstraint = motor.Name, BallSocketConstraint = "Limits" } do
 				local joint = instances.new(class, name, motor.Part1)

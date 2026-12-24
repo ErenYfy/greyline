@@ -1,0 +1,162 @@
+--!strict
+-- How a soldier stands: every joint and the gun, worked out from the character's
+-- attributes. The server poses bodies with it for hits, and each screen moves
+-- them smoothly to the same place (client/Carry), so no movement in between has
+-- to be sent.
+local CarryPose = require("./CarryPose")
+local GunTypes = require("../Guns/Types")
+local Movement = require("../Movement")
+
+export type Body = {
+	rest: { [string]: CFrame }, -- each joint in the part above it, standing still
+	hold: CarryPose.Body,
+	thigh: number,
+	shin: number,
+	height: number, -- of the root part's middle above the ground
+}
+
+export type Pose = {
+	joints: { [string]: CFrame }, -- C0 of each joint in JOINTS
+	gun: CFrame?, -- in chest space
+	support: Vector3?, -- the left hand, in the gun's own space
+}
+
+local Posture = {}
+
+-- Joint, and the part that holds it.
+Posture.JOINTS = {
+	Root = "LowerTorso",
+	Waist = "UpperTorso",
+	Neck = "Head",
+	LeftHip = "LeftUpperLeg",
+	RightHip = "RightUpperLeg",
+	LeftKnee = "LeftLowerLeg",
+	RightKnee = "RightLowerLeg",
+	LeftAnkle = "LeftFoot",
+	RightAnkle = "RightFoot",
+} :: { [string]: string }
+
+-- What a pose is made of. A change of Pitch alone is small.
+Posture.READS =
+	{ "Crouched", "CrouchDepth", "Prone", "Aside", "Lean", "Low", "Reloading", "HandsBusy", "Pitch" }
+
+local ARM = { "LeftShoulder", "RightShoulder", "RightElbow", "RightWrist" }
+-- The part above each joint.
+local ABOVE: { [string]: string } = {
+	Root = "HumanoidRootPart",
+	Waist = "LowerTorso",
+	Neck = "UpperTorso",
+	LeftShoulder = "UpperTorso",
+	RightShoulder = "UpperTorso",
+	RightElbow = "RightUpperArm",
+	RightWrist = "RightLowerArm",
+	LeftHip = "LowerTorso",
+	RightHip = "LowerTorso",
+	LeftKnee = "LeftUpperLeg",
+	RightKnee = "RightUpperLeg",
+	LeftAnkle = "LeftLowerLeg",
+	RightAnkle = "RightLowerLeg",
+}
+
+-- Measures a body by the attachments where its parts meet: the joints
+-- themselves may be bent already. Nil while parts are still missing.
+function Posture.measure(character: Model): Body?
+	local function place(part: string, joint: string): CFrame?
+		local body = character:FindFirstChild(part)
+		local at = body and body:FindFirstChild(`{joint}RigAttachment`)
+		return if at and at:IsA("Attachment") then at.CFrame else nil
+	end
+	local rest: { [string]: CFrame } = {}
+	for joint, above in ABOVE do
+		local at = place(above, joint)
+		if at == nil then
+			return nil
+		end
+		rest[joint] = at
+	end
+	local upperArm, lowerArm = place("RightUpperArm", "RightShoulder"), place("RightLowerArm", "RightElbow")
+	local hand, thigh = place("RightHand", "RightWrist"), place("RightUpperLeg", "RightHip")
+	local shin = place("RightLowerLeg", "RightKnee")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not (upperArm and lowerArm and hand and thigh and shin and humanoid) then
+		return nil
+	end
+	local body: Body = {
+		rest = rest,
+		hold = {
+			leftShoulder = rest.LeftShoulder.Position,
+			rightShoulder = rest.RightShoulder.Position,
+			arm = (rest.RightElbow.Position - upperArm.Position).Magnitude + (
+				rest.RightWrist.Position - lowerArm.Position
+			).Magnitude + hand.Position.Magnitude,
+		},
+		thigh = (rest.RightKnee.Position - thigh.Position).Magnitude,
+		shin = (rest.RightAnkle.Position - shin.Position).Magnitude,
+		height = humanoid.HipHeight + (if root and root:IsA("BasePart") then root.Size.Y / 2 else 1),
+	}
+	for _, joint in ARM do
+		rest[joint] = nil -- the arms follow the gun by themselves
+	end
+	return body
+end
+
+local function number(character: Instance, name: string): number
+	local value = character:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+local function legs(character: Instance, body: Body, joints: { [string]: CFrame })
+	local rest = body.rest
+	if character:GetAttribute("Prone") then
+		joints.Root = CarryPose.hips(body.height) * rest.Root.Rotation
+		for _, side in { "Left", "Right" } do
+			local out = math.rad(if side == "Left" then -9 else 9)
+			joints[`{side}Hip`] = rest[`{side}Hip`] * CFrame.Angles(0, 0, out)
+			joints[`{side}Knee`] = rest[`{side}Knee`]
+			joints[`{side}Ankle`] = rest[`{side}Ankle`] * CFrame.Angles(math.rad(-65), 0, 0)
+		end
+		return
+	end
+	local down = -Movement.CROUCH_EYE * Movement.depth(character)
+	local hip, knee, ankle = 0, 0, 0
+	if down > 0 then
+		hip, knee, ankle = CarryPose.crouch(body.thigh, body.shin, down)
+	end
+	joints.Root = CFrame.new(Movement.ASIDE * number(character, "Aside"), -down, 0) * rest.Root
+	for _, side in { "Left", "Right" } do
+		joints[`{side}Hip`] = rest[`{side}Hip`] * CFrame.Angles(hip, 0, 0)
+		joints[`{side}Knee`] = rest[`{side}Knee`] * CFrame.Angles(knee, 0, 0)
+		joints[`{side}Ankle`] = rest[`{side}Ankle`] * CFrame.Angles(ankle, 0, 0)
+	end
+end
+
+-- `rig` is the gun in the hands, nil without one. Parts on a gun change nothing
+-- here, so the plain gun will do.
+function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pose
+	local joints: { [string]: CFrame } = {}
+	legs(character, body, joints)
+	local rest = body.rest
+	local pitch = math.rad(number(character, "Pitch"))
+	local prone = character:GetAttribute("Prone") == true
+	local lean = math.rad(Movement.LEAN) * number(character, "Lean")
+	if rig == nil then
+		joints.Waist = rest.Waist
+			* (if prone then CarryPose.waist(pitch, 0, true) else CFrame.Angles(0, 0, -lean))
+		joints.Neck = rest.Neck
+			* (if prone then CarryPose.neck(pitch, 0, true) else CFrame.Angles(pitch, 0, 0))
+		return { joints = joints }
+	end
+	joints.Waist = rest.Waist * CarryPose.waist(pitch, lean, prone)
+	joints.Neck = rest.Neck * CarryPose.neck(pitch, lean, prone)
+	local how: "aimed" | "low" | "reload" = "aimed"
+	if character:GetAttribute("Reloading") then
+		how = "reload"
+	elseif character:GetAttribute("Low") or character:GetAttribute("HandsBusy") then
+		how = "low"
+	end
+	local gun = CarryPose.gun(rig, body.hold, pitch, how, prone)
+	return { joints = joints, gun = gun, support = CarryPose.support(rig, body.hold, gun, how) }
+end
+
+return Posture
