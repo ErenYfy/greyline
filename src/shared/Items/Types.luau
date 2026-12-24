@@ -17,12 +17,16 @@ export type Def = {
 	fits: { string }?, -- fitted parts: the ids they go on
 	-- What it does. One entry per thing it can do, each read by one system.
 	gun: string?, -- id in Guns
+	grenade: string?, -- id in Grenades
+	melee: string?, -- id in Melee
 	magazine: { caliber: string, size: number, fits: { string } }?,
 	ammo: Ammo?,
 	armor: Armor?,
 	medical: Medical?,
 	hearing: number?, -- headsets: how much louder quiet sounds get
 	food: { energy: number, water: number, time: number }?,
+	key: { uses: number }?,
+	money: boolean?,
 }
 
 export type Slot =
@@ -90,7 +94,7 @@ export type Item = {
 	rounds: { string }?, -- magazines: ammo ids, the last one is fired first
 	chamber: string?, -- guns: the ammo id in the chamber
 	durability: number?,
-	uses: number?, -- what's left of a medical item: uses, or health points
+	uses: number?, -- what's left of a medical item (uses, or health points) or a key
 	found: boolean?, -- found in this raid
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid

@@ -1,0 +1,569 @@
+--!strict
+-- One raid from beginning to end: waits until everyone has arrived, puts the
+-- squads on the map, runs the clock and the ways out, and sends people back to
+-- the lobby when they got out, died or ran out of time.
+--
+-- Where nobody can travel (Studio, or before publishing) everyone who joins is
+-- in the raid, and going back means a new life in the same place.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Characters = require("./Characters")
+local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Health = require("./Health")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local InventoryServer = require("./InventoryServer")
+local Items = require(ReplicatedStorage.Shared.Items)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Rosters = require("./Rosters")
+local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
+local Saves = require("./Saves")
+local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
+local Travel = require("./Travel")
+local Wear = require("./Wear")
+
+-- What everyone in the raid gets to know. Times are the server's clock.
+export type State = {
+	phase: "waiting" | "running" | "over",
+	here: number,
+	expected: number,
+	endsAt: number?,
+	exits: { { id: string, position: Vector3, open: boolean } },
+	squad: { number }, -- user ids, yours included
+}
+
+export type Exit = {
+	id: string,
+	status: Extracts.Status,
+	changesAt: number?, -- when the pickup arrives, or leaves again
+	leaveAt: number?, -- when you're out, if you keep standing there
+}
+
+export type Outcome = "extracted" | "died" | "missing"
+
+export type Result = {
+	outcome: Outcome,
+	exit: string?, -- name of the way out
+	time: number, -- seconds in the raid
+	players: number, -- kills
+	enemies: number,
+	found: number, -- Marks worth of things found and brought out
+	backAt: number,
+}
+
+type Runner = {
+	-- waiting: not in the world yet · in: in the raid · out: it's over for them
+	-- · gone: on the way back
+	state: "waiting" | "in" | "out" | "gone",
+	squad: number,
+	home: string,
+	startedAt: number,
+	outAt: number,
+	players: number,
+	enemies: number,
+	exit: string?, -- the way out they stand in
+	since: number?, -- how long already
+	told: string?, -- the last RaidExit they got
+}
+
+type Zone = { id: string, at: CFrame, size: Vector3 }
+
+local RaidFlow = {}
+
+local TICK = 0.2
+
+local phase: "waiting" | "running" | "over" = "waiting"
+local startedAt, endsAt = 0, 0
+local firstAt: number? = nil -- when the first one was ready
+local roster: Queue.Raid? = nil
+local runners: { [Player]: Runner } = {}
+local finished: { [number]: boolean } = {} -- user ids whose raid is over
+local places: { Spawns.Place } = {}
+local starts: { number } = {} -- place of each squad
+local placed: { [number]: number } = {} -- how many stand at each place
+local zones: { Zone } = {}
+local exits: { [string]: Extracts.Exit } = {}
+local localSquads = 0
+local random = Random.new()
+local limit = RateLimiter.new(3, 5)
+local startListeners: { () -> () } = {}
+local outListeners: { (player: Player, result: Result) -> () } = {}
+
+local function roll(): number
+	return random:NextNumber()
+end
+
+local function now(): number
+	return workspace:GetServerTimeNow() :: number
+end
+
+-- Runs when the squads go in.
+function RaidFlow.onStart(listener: () -> ())
+	table.insert(startListeners, listener)
+end
+
+-- Runs when it's over for someone, dead or alive, before they leave.
+function RaidFlow.onOut(listener: (player: Player, result: Result) -> ())
+	table.insert(outListeners, listener)
+end
+
+-- Seconds left, or nil when no raid is running.
+function RaidFlow.left(): number?
+	return if phase == "running" then math.max(0, endsAt - now()) else nil
+end
+
+function RaidFlow.sameSquad(a: Player, b: Player): boolean
+	local one, two = runners[a], runners[b]
+	return one ~= nil and two ~= nil and one.squad == two.squad
+end
+
+local function readMap()
+	local points: { { at: CFrame, group: string? } } = {}
+	for _, part in CollectionService:GetTagged("PlayerSpawn") do
+		if part:IsA("BasePart") then
+			local group = part:GetAttribute("Group")
+			table.insert(points, { at = part.CFrame, group = if type(group) == "string" then group else nil })
+		end
+	end
+	if #points == 0 then
+		warn("[RaidFlow] the map has no PlayerSpawn, so everyone starts in the middle")
+		points[1] = { at = CFrame.new(), group = nil }
+	end
+	places = Spawns.places(points)
+	zones = {}
+	for _, part in CollectionService:GetTagged("Extract") do
+		local id = part:GetAttribute("Id")
+		if part:IsA("BasePart") and type(id) == "string" and Extracts.get(id) then
+			table.insert(zones, { id = id, at = part.CFrame, size = part.Size })
+		else
+			warn(`[RaidFlow] {part.Name} is an extract without a known Id`)
+		end
+	end
+end
+
+local function newExits()
+	exits = {}
+	for _, zone in zones do
+		if exits[zone.id] == nil then
+			exits[zone.id] = Extracts.new(Extracts.get(zone.id) :: Extracts.Def, roll)
+		end
+	end
+end
+
+local function isReady(player: Player): boolean
+	return Saves.data(player) ~= nil
+end
+
+local function counts(): (number, number)
+	local here, all = 0, 0
+	for player in runners do
+		all += 1
+		here += if isReady(player) then 1 else 0
+	end
+	return here, if roster then Queue.players(roster) else math.max(1, all)
+end
+
+local function squadIds(runner: Runner): { number }
+	if roster then
+		return roster.squads[runner.squad].ids
+	end
+	local ids = {}
+	for player, other in runners do
+		if other.squad == runner.squad then
+			table.insert(ids, player.UserId)
+		end
+	end
+	return ids
+end
+
+local function tell(player: Player, runner: Runner)
+	local here, expected = counts()
+	local list = {}
+	local listed: { [string]: boolean } = {}
+	for _, zone in zones do
+		if phase == "running" and not listed[zone.id] then
+			listed[zone.id] = true
+			table.insert(list, { id = zone.id, position = zone.at.Position, open = exits[zone.id].open })
+		end
+	end
+	local state: State = {
+		phase = phase,
+		here = here,
+		expected = expected,
+		endsAt = if phase == "running" then endsAt else nil,
+		exits = list,
+		squad = squadIds(runner),
+	}
+	Net.event("RaidState"):FireClient(player, state)
+end
+
+local function tellAll()
+	for player, runner in runners do
+		-- News of the raid would wipe the result off the screen.
+		if runner.state == "waiting" or runner.state == "in" then
+			tell(player, runner)
+		end
+	end
+end
+
+-- The ground under a point, so nobody starts inside a slope.
+local function onGround(at: CFrame): CFrame
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris" -- passes through people
+	local result = workspace:Raycast(at.Position + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), params)
+	return if result then CFrame.new(result.Position) * at.Rotation else at
+end
+
+local deploy: (player: Player, runner: Runner) -> ()
+
+local function goBack(player: Player, runner: Runner)
+	if runner.state == "gone" or runners[player] ~= runner then
+		return
+	end
+	runner.state = "gone"
+	if Travel.possible() then
+		Travel.toLobby(player, runner.home)
+		return
+	end
+	runner.state = "waiting" -- the clock below puts them back in
+	finished[player.UserId] = nil
+end
+
+local function found(person: Items.Item): number
+	local worth = 0
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		if item.found and def then
+			worth += def.price * Inventory.count(item)
+		end
+		return false
+	end)
+	return math.floor(worth)
+end
+
+local function finish(player: Player, runner: Runner, outcome: Outcome, exit: string?, worth: number)
+	if runner.state ~= "in" then
+		return
+	end
+	local time = now()
+	runner.state, runner.outAt = "out", time
+	finished[player.UserId] = true
+	local result: Result = {
+		outcome = outcome,
+		exit = exit,
+		time = time - runner.startedAt,
+		players = runner.players,
+		enemies = runner.enemies,
+		found = worth,
+		backAt = time + Rules.RESULT,
+	}
+	Net.event("RaidResult"):FireClient(player, result)
+	for _, listener in outListeners do
+		task.spawn(listener, player, result)
+	end
+	task.delay(Rules.RESULT, function()
+		-- In Studio they may be in the next raid by now.
+		local still: Runner = runner
+		if still.state == "out" and still.outAt == time then
+			goBack(player, runner)
+		end
+	end)
+end
+
+local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
+	local person = InventoryServer.person(player)
+	local worth = if person then found(person) else 0
+	InventoryServer.extract(player)
+	-- Nothing of them may stay behind, or a body would drop when they leave.
+	Characters.remove(player)
+	finish(player, runner, "extracted", exit.def.name, worth)
+end
+
+function deploy(player: Player, runner: Runner)
+	runner.state = "in"
+	runner.startedAt = now()
+	runner.players, runner.enemies = 0, 0
+	runner.exit, runner.since, runner.told = nil, nil, nil
+	local place = starts[runner.squad]
+	if place == nil then
+		-- Only where people join as they like: the next place in turn.
+		place = (runner.squad - 1) % #places + 1
+		starts[runner.squad] = place
+	end
+	placed[place] = (placed[place] or 0) + 1
+	local at = onGround(Spawns.spot(places[place], (placed[place] - 1) % 16 + 1))
+	local character = Characters.spawn(player, at)
+	local person = character and Saves.enter(player)
+	if character == nil or person == nil or runners[player] ~= runner then
+		return
+	end
+	InventoryServer.wear(player, person)
+	Wear.follow(character, person)
+	tell(player, runner)
+	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
+	humanoid.Died:Once(function()
+		local position = root.Position
+		local body = InventoryServer.die(player, function()
+			if root.Parent then
+				position = root.Position
+			end
+			return position
+		end)
+		if body then
+			Wear.follow(character, body)
+		end
+		finish(player, runner, "died", nil, 0)
+	end)
+end
+
+local function begin()
+	phase = "running"
+	startedAt = now()
+	endsAt = startedAt + Rules.LENGTH
+	newExits()
+	placed = {}
+	starts = {}
+	local squads = if roster then #roster.squads else localSquads
+	starts = Spawns.assign(places, math.max(1, squads), roll)
+	for _, listener in startListeners do
+		task.spawn(listener)
+	end
+	tellAll()
+	for player, runner in table.clone(runners) do
+		if runner.state == "waiting" and isReady(player) then
+			task.spawn(deploy, player, runner)
+		end
+	end
+end
+
+local function standingIn(position: Vector3): string?
+	for _, zone in zones do
+		if Extracts.inside(zone.at, zone.size, position) then
+			return zone.id
+		end
+	end
+	return nil
+end
+
+local function alive(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
+local function stepExit(player: Player, runner: Runner, time: number)
+	local root = alive(player)
+	local id = root and standingIn(root.Position)
+	if id ~= runner.exit then
+		runner.exit, runner.since = id, nil
+	end
+	local exit = id and exits[id]
+	if id == nil or exit == nil then
+		if runner.told then
+			runner.told = nil
+			Net.event("RaidExit"):FireClient(player, nil)
+		end
+		return
+	end
+	local status, changesAt = Extracts.status(exit, player.UserId, time)
+	if status == "open" then
+		runner.since = runner.since or time
+	else
+		runner.since = nil
+	end
+	local leaveAt = runner.since and runner.since + exit.def.stay
+	if leaveAt and time >= leaveAt then
+		extract(player, runner, exit)
+		return
+	end
+	local told = `{id} {status} {changesAt} {leaveAt}`
+	if told ~= runner.told then
+		runner.told = told
+		local message: Exit = { id = id, status = status, changesAt = changesAt, leaveAt = leaveAt }
+		Net.event("RaidExit"):FireClient(player, message)
+	end
+end
+
+-- Nobody comes to look for whoever is still out there.
+local function runOut()
+	phase = "over"
+	for player, runner in table.clone(runners) do
+		if runner.state == "in" then
+			local root = alive(player)
+			local position = if root then root.Position else Vector3.zero
+			InventoryServer.die(player, function()
+				return position
+			end)
+			Characters.remove(player)
+			finish(player, runner, "missing", nil, 0)
+		end
+	end
+	tellAll()
+end
+
+local function stepWaiting(time: number)
+	local here, expected = counts()
+	if here == 0 then
+		return
+	end
+	firstAt = firstAt or time
+	if here >= expected or time - (firstAt :: number) >= Rules.ARRIVE then
+		begin()
+	end
+end
+
+local function step()
+	local time = now()
+	if phase == "waiting" then
+		stepWaiting(time)
+		return
+	end
+	if phase == "running" then
+		for player, runner in table.clone(runners) do
+			if runner.state == "in" then
+				stepExit(player, runner, time)
+			end
+		end
+		if time >= endsAt then
+			runOut()
+		end
+	end
+	local late = phase == "over" or (Travel.possible() and time - startedAt > Rules.LATE)
+	local busy = false
+	for player, runner in table.clone(runners) do
+		if runner.state == "waiting" and late and Travel.possible() then
+			goBack(player, runner)
+		elseif runner.state == "waiting" and not late and isReady(player) then
+			task.spawn(deploy, player, runner)
+		end
+		busy = busy or runner.state ~= "waiting"
+	end
+	-- In Studio the next raid starts when everyone has seen how this one ended.
+	if phase == "over" and not busy and not Travel.possible() then
+		phase, firstAt = "waiting", nil
+		tellAll()
+	end
+end
+
+local function onUse(player: Player)
+	local runner, person = runners[player], InventoryServer.person(player)
+	local exit = runner and runner.state == "in" and runner.exit and exits[runner.exit]
+	if not exit or person == nil or alive(player) == nil or not limit:allow(player, os.clock()) then
+		return
+	end
+	if Extracts.use(exit, player.UserId, person, now()) then
+		InventoryServer.touched(player)
+	end
+end
+
+local function onLeave(player: Player)
+	local runner = runners[player]
+	if runner and runner.state == "out" and now() - runner.outAt >= Rules.RESULT_LEAST then
+		goBack(player, runner)
+	end
+end
+
+-- Which squad this player belongs to, or nil when they have no place here.
+local function admit(player: Player): (number?, string)
+	if not Travel.possible() then
+		localSquads += 1
+		return localSquads, ""
+	end
+	local ticket = Travel.ticket(player)
+	if ticket == nil or finished[player.UserId] then
+		return nil, ""
+	end
+	-- The first one with a real place decides which raid this server is.
+	local raid = roster or Rosters.read(ticket)
+	raid = roster or raid -- someone else may have been faster
+	if raid == nil or raid.id ~= ticket or os.time() > raid.leavesAt + Rules.TICKET then
+		return nil, ""
+	end
+	local squad = Queue.squadOf(raid, player.UserId)
+	if squad then
+		roster = raid
+		return squad, raid.squads[squad].home
+	end
+	return nil, ""
+end
+
+local function join(player: Player)
+	local squad, home = admit(player)
+	if player.Parent == nil then
+		return
+	end
+	if squad == nil then
+		Travel.toLobby(player)
+		return
+	end
+	runners[player] = {
+		state = "waiting",
+		squad = squad,
+		home = home,
+		startedAt = 0,
+		outAt = 0,
+		players = 0,
+		enemies = 0,
+		exit = nil,
+		since = nil,
+		told = nil,
+	}
+	tellAll()
+end
+
+-- Start this last: the map and every other system have to be there.
+function RaidFlow.start()
+	readMap()
+	Net.event("RaidUse").OnServerEvent:Connect(onUse)
+	Net.event("RaidLeave").OnServerEvent:Connect(onLeave)
+	Saves.onLoaded(function()
+		if phase == "waiting" then
+			tellAll()
+		end
+	end)
+	Health.onDeath(function(_, death)
+		local killer = death.by and Players:GetPlayerFromCharacter(death.by)
+		local runner = killer and runners[killer]
+		if runner and killer ~= death.player then
+			if death.player then
+				runner.players += 1
+			else
+				runner.enemies += 1
+			end
+		end
+	end)
+	Travel.onFailed(function(player)
+		player:Kick("Your gear is saved. Join again to get back to the lobby.")
+	end)
+	Travel.start()
+	Players.PlayerRemoving:Connect(function(player)
+		local runner = runners[player]
+		if runner and runner.state ~= "waiting" then
+			finished[player.UserId] = true -- quitting in a raid is dying in it
+		end
+		runners[player] = nil
+		limit:forget(player)
+		if phase == "waiting" then
+			tellAll()
+		end
+	end)
+	Players.PlayerAdded:Connect(join)
+	for _, player in Players:GetPlayers() do
+		task.spawn(join, player)
+	end
+	local waited = 0
+	RunService.Heartbeat:Connect(function(dt)
+		waited += dt
+		if waited >= TICK then
+			waited = 0
+			step()
+		end
+	end)
+end
+
+return RaidFlow

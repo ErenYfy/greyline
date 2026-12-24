@@ -1,0 +1,287 @@
+--!strict
+-- The rules of a raid: ways out, places to start, filling a raid, squads.
+local harness = require("./harness")
+local Extracts = harness.shared("Raid/Extracts")
+local HudLayout = harness.shared("Raid/HudLayout")
+local Inventory = harness.shared("Inventory")
+local LobbyLayout = harness.shared("Raid/LobbyLayout")
+local LootRoll = harness.shared("Inventory/LootRoll")
+local Queue = harness.shared("Raid/Queue")
+local Rules = harness.shared("Raid/Rules")
+local Sheet = harness.shared("Menu/Sheet")
+local Spawns = harness.shared("Raid/Spawns")
+local Squads = harness.shared("Raid/Squads")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local ME, MATE = 1, 2
+
+local function fixed(value: number): () -> number
+	return function()
+		return value
+	end
+end
+
+-- A crate, because pockets are too small for a radio. The rules don't mind.
+local function person(items: { { id: string, count: number? } }): any
+	local root = Inventory.new("@crate", "me")
+	for i, wanted in items do
+		local item = Inventory.new(wanted.id, `i{i}`)
+		item.count = wanted.count or item.count
+		assert(Inventory.add(root, item) == nil, wanted.id)
+	end
+	return root
+end
+
+local function exit(id: string, luck: number?): any
+	return Extracts.new(Extracts.get(id), fixed(luck or 0))
+end
+
+local function squad(...: number): any
+	return { ids = { ... }, home = "lobby" }
+end
+
+-- Eight places in a big ring, like the map.
+local function ring(): { any }
+	local places = {}
+	for i = 1, 8 do
+		places[i] = { CFrame.Angles(0, i * math.pi / 4, 0) * CFrame.new(0, 0, -900) }
+	end
+	return places
+end
+
+return {
+	["always-open ways out are always open, the barge half of the time"] = function()
+		assert(Extracts.status(exit("rail_tunnel", 0.99), ME, 0) == "open")
+		assert(Extracts.status(exit("logging_road", 0.99), ME, 0) == "open")
+		assert(Extracts.status(exit("canal_barge", 0.49), ME, 0) == "open")
+		local shut = exit("canal_barge", 0.51)
+		assert(Extracts.status(shut, ME, 0) == "closed")
+		assert(not Extracts.use(shut, ME, person({ { id = "field_radio" } }), 0))
+	end,
+	["the gate key opens it for everybody and works twice"] = function()
+		local gate, me = exit("freight_gate"), person({ { id = "key_freight_gate" } })
+		assert(Extracts.status(gate, ME, 0) == "key")
+		assert(not Extracts.use(gate, ME, person({}), 0) and Extracts.status(gate, ME, 0) == "key")
+		assert(Extracts.use(gate, ME, me, 0))
+		assert(Extracts.status(gate, ME, 0) == "open" and Extracts.status(gate, MATE, 0) == "open")
+		assert(not Extracts.use(gate, ME, me, 0), "an open gate used the key up")
+		assert(Extracts.has(gate.def, me))
+		assert(Extracts.use(exit("freight_gate"), ME, me, 0))
+		assert(not Extracts.has(gate.def, me), "the key never wears out")
+	end,
+	["the guard takes exactly what he asks, from several stacks"] = function()
+		local post = exit("south_checkpoint")
+		local poor = person({ { id = "marks", count = 2999 } })
+		assert(not Extracts.use(post, ME, poor, 0) and Extracts.money(poor) == 2999)
+		local me = Inventory.new("@person", "me")
+		for i, count in { 1000, 1500, 900 } do
+			local stack = Inventory.new("marks", `m{i}`)
+			stack.count = count
+			table.insert(me.grids[i], { x = 0, y = 0, turned = false, item = stack })
+		end
+		assert(Extracts.use(post, ME, me, 0) and Extracts.money(me) == 400)
+		assert(Extracts.status(post, ME, 0) == "open" and Extracts.status(post, MATE, 0) == "pay")
+		assert(not Extracts.use(post, ME, me, 0) and Extracts.money(me) == 400, "paid twice")
+	end,
+	["the radio brings a pickup that waits and then leaves"] = function()
+		local mast, me = exit("radio_mast"), person({ { id = "field_radio" } })
+		assert(Extracts.status(mast, ME, 5) == "call")
+		assert(Extracts.use(mast, ME, me, 5) and not Extracts.has(mast.def, me))
+		local status, at = Extracts.status(mast, MATE, 64)
+		assert(status == "coming" and at == 65)
+		status, at = Extracts.status(mast, MATE, 65)
+		assert(status == "open" and at == 110)
+		assert(Extracts.status(mast, ME, 110) == "call")
+		assert(Extracts.use(mast, ME, person({ { id = "field_radio" } }), 200))
+	end,
+	["a turned zone holds what's inside it"] = function()
+		local at = CFrame.new(100, 5, 0) * CFrame.Angles(0, math.rad(45), 0)
+		local size = Vector3.new(20, 10, 4)
+		assert(Extracts.inside(at, size, Vector3.new(106, 5, -6)))
+		assert(not Extracts.inside(at, size, Vector3.new(106, 5, 6)))
+		assert(not Extracts.inside(at, size, Vector3.new(100, 11, 0)))
+	end,
+	["money can be found, so the guard can be paid"] = function()
+		local uid, state, total = 0, 7, 0
+		local function random(): number
+			state = (state * 16807) % 2147483647
+			return state / 2147483647
+		end
+		for _ = 1, 400 do
+			local item = LootRoll.one(LootRoll.places.safe, function()
+				uid += 1
+				return `u{uid}`
+			end, random)
+			if item and item.id == "marks" then
+				assert(item.count >= 200 and item.count <= 8000 and item.count % 100 == 0, item.count)
+				total += 1
+			end
+		end
+		assert(total > 80, `{total}`)
+	end,
+
+	["squads start far apart and never on the same place while there's room"] = function()
+		for _, luck in { 0, 0.3, 0.6, 0.99 } do
+			local places = ring()
+			for squads = 1, 8 do
+				local chosen = Spawns.assign(places, squads, fixed(luck))
+				local seen: { [number]: boolean } = {}
+				for _, place in chosen do
+					assert(not seen[place], "two squads on one place")
+					seen[place] = true
+				end
+				assert(#chosen == squads)
+			end
+			local pair = Spawns.assign(places, 2, fixed(luck))
+			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 1600)
+		end
+		assert(#Spawns.assign({ { CFrame.new() } }, 5, fixed(0.5)) == 5, "a map with one place")
+	end,
+	["nobody stands inside somebody else"] = function()
+		local place = { CFrame.new(0, 0, 0), CFrame.new(10, 0, 0) }
+		for _, points in { { place[1] }, { CFrame.new(3, 0, 9) * CFrame.Angles(0, 1, 0) } } do
+			local spots = {}
+			for n = 1, 16 do
+				local spot = Spawns.spot(points, n).Position
+				for _, other in spots do
+					assert((spot - other).Magnitude > 4.9, `{n}`)
+				end
+				table.insert(spots, spot)
+			end
+		end
+		assert(Spawns.spot(place, 2).Position.X == 10)
+		local grouped = Spawns.places({
+			{ at = place[1], group = "a" },
+			{ at = CFrame.new(500, 0, 0) },
+			{ at = place[2], group = "a" },
+		})
+		assert(#grouped == 2 and #grouped[1] == 2)
+	end,
+
+	["a raid fills up, locks and leaves"] = function()
+		local raid = Queue.new("r", 1000)
+		raid = Queue.add(raid, squad(1, 2, 3, 4), 1001)
+		assert(Queue.add(raid, squad(4), 1001) == nil, "someone is in twice")
+		assert(Queue.add(raid, squad(9), raid.leavesAt - 1) == nil, "in at the last moment")
+		assert(Queue.remove(raid, 1, raid.leavesAt - 1) == nil, "out at the last moment")
+		assert(#Queue.remove(raid, 3, 1002).squads == 0 and #raid.squads == 1)
+		assert(not Queue.leaving(raid, raid.leavesAt - 1) and Queue.leaving(raid, raid.leavesAt))
+		for i = 1, 3 do
+			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2, i * 10 + 3), 1003)
+		end
+		assert(Queue.players(raid) == 16 and Queue.leaving(raid, 1003))
+		assert(Queue.add(raid, squad(99), 1003) == nil)
+		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
+	end,
+
+	["asking, joining, leaving and being removed"] = function()
+		local book = Squads.new()
+		for id = 1, 6 do
+			Squads.arrive(book, id)
+		end
+		assert(Squads.answer(book, 2, 1, true) ~= nil, "joined without being asked")
+		for id = 2, 5 do
+			assert(Squads.invite(book, 1, id, 0) == nil)
+		end
+		assert(Squads.invite(book, 1, 2, 0) ~= nil and Squads.invite(book, 1, 1, 0) ~= nil)
+		for id = 2, 4 do
+			assert(Squads.answer(book, id, 1, true) == nil)
+		end
+		assert(Squads.answer(book, 5, 1, true) == "That squad is full")
+		assert(#Squads.of(book, 3).members == 4 and #book.squads == 3)
+		assert(Squads.kick(book, 2, 3) ~= nil and Squads.kick(book, 1, 3) == nil)
+		assert(#Squads.of(book, 3).members == 1)
+		assert(Squads.leave(book, 1) == nil and Squads.leader(Squads.of(book, 2)) == 2)
+		assert(Squads.leave(book, 1) ~= nil)
+	end,
+	["a raid starts when the leader says so and all are ready"] = function()
+		local book = Squads.new()
+		Squads.arrive(book, ME)
+		Squads.arrive(book, MATE)
+		assert(Squads.start(book, ME)[1] == ME, "alone needs no one")
+		Squads.invite(book, ME, MATE, 0)
+		Squads.answer(book, MATE, ME, true)
+		assert(Squads.start(book, ME) == nil and Squads.start(book, MATE) == nil)
+		Squads.ready(book, MATE, true)
+		assert(Squads.start(book, MATE) == nil and #Squads.start(book, ME) == 2)
+		Squads.of(book, ME).raid = "r"
+		for _, why in
+			{
+				Squads.leave(book, MATE),
+				Squads.kick(book, ME, MATE),
+				Squads.ready(book, MATE, false),
+				select(2, Squads.start(book, ME)),
+			}
+		do
+			assert(type(why) == "string")
+		end
+	end,
+	["a squad is still there after the raid, but not for ever"] = function()
+		local book = Squads.new()
+		Squads.arrive(book, ME)
+		Squads.arrive(book, MATE)
+		Squads.invite(book, ME, MATE, 0)
+		Squads.answer(book, MATE, ME, true)
+		Squads.depart(book, ME, true, 100)
+		Squads.depart(book, MATE, true, 100)
+		Squads.arrive(book, MATE)
+		local mine = Squads.of(book, MATE)
+		assert(#mine.members == 2 and Squads.leader(mine) == MATE)
+		assert(Squads.start(book, MATE) == nil, "left without the one in the raid")
+		Squads.sweep(book, 100 + Rules.LENGTH)
+		assert(#mine.members == 2)
+		Squads.sweep(book, 100 + Rules.LENGTH + 3600)
+		assert(#mine.members == 1 and Squads.of(book, ME) == nil)
+		Squads.depart(book, MATE, false, 0)
+		assert(#book.squads == 0)
+	end,
+
+	["directions, clocks and numbers read right"] = function()
+		local here = Vector3.new(0, 0, 0)
+		for way, at in
+			{
+				N = Vector3.new(0, 9, -100),
+				E = Vector3.new(100, 0, 0),
+				SW = Vector3.new(-90, 0, 100),
+				NW = Vector3.new(-90, 0, -100),
+			}
+		do
+			assert(HudLayout.heading(here, at) == way, way)
+		end
+		assert(Sheet.clock(125) == "2:05" and Sheet.clock(-3) == "0:00" and Sheet.clock(2100) == "35:00")
+		assert(Sheet.number(3000) == "3,000" and Sheet.number(150) == "150")
+		assert(Sheet.number(1234567) == "1,234,567" and Sheet.number(123456) == "123,456")
+	end,
+	["the lobby screen fits on every window and its buttons do what they say"] = function()
+		local view = {
+			me = ME,
+			leader = ME,
+			squad = {
+				{ id = ME, name = "Me", ready = false, away = false },
+				{ id = MATE, name = "Mate", ready = true, away = false },
+			},
+			invites = { { id = 7, name = "Seven" } },
+			others = {},
+			queue = nil,
+		}
+		for i = 1, 20 do
+			table.insert(view.others, { id = 100 + i, name = `Other {i}`, asked = i == 2 })
+		end
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
+			local screen = { width = size[1], height = size[2], now = 0, loaded = true }
+			local sheet = LobbyLayout.solve(view, screen)
+			local names: { [string]: boolean } = {}
+			for _, e in sheet do
+				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
+				if e.action then
+					names[e.action.name] = true
+					local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
+					assert(action == e.action, `{e.text} is covered`)
+				end
+			end
+			for _, name in { "start", "leave", "kick", "accept", "decline", "invite", "stash" } do
+				assert(names[name], `no {name} at {size[1]}`)
+			end
+		end
+	end,
+}

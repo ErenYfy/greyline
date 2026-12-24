@@ -76,8 +76,10 @@ return {
 		assert(death.cause == "shot" and string.find(death.weapon, "AR%-556"))
 		assert(world.last(victim, "HealthDied")[1] == "shot")
 		assert(inventory.person(victim) == nil and world.last(victim, "InventoryRoot")[1] == uid)
-		-- Back on their feet, while the body stays.
-		world.pass(4)
+		-- A new life, while the body stays.
+		world.pass(3)
+		world.ask(victim, "RaidLeave")
+		world.pass(1)
 		assert(victim.Character ~= corpse and corpse.Parent.Name == "Bodies")
 		assert(world.load("Health").alive(victim.Character))
 		assert(body(world, victim).parts.thorax.hp == 90)
@@ -146,7 +148,7 @@ return {
 		body(world, player).parts.leftArm.light = true
 		carry(inventory, player, "bandage")
 		world.ask(player, "HealthUse", "test_bandage")
-		assert(player.Character:GetAttribute("HandsBusy") == true)
+		assert(player.Character:GetAttribute("HandsBusy") == "health")
 		world.pass(2.5)
 		assert(body(world, player).parts.leftArm.light)
 		world.pass(1)
@@ -162,6 +164,7 @@ return {
 		guns.onShot(function()
 			shots += 1
 		end)
+		world.pass(0.3) -- the gun comes up
 		world.ask(player, "HealthUse")
 		world.ask(player, "GunFire", HERE, Vector3.new(0, 0, -1))
 		assert(shots == 0)

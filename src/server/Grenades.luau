@@ -1,0 +1,222 @@
+--!strict
+-- Owns every grenade from the pocket to the bang. Clients say when they pull
+-- and where they throw; the flight and what it hits are worked out here.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Cloud = require(ReplicatedStorage.Shared.Grenades.Cloud)
+local Flight = require(ReplicatedStorage.Shared.Grenades.Flight)
+local Hands = require("./Hands")
+local Health = require("./Health")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local InventoryServer = require("./InventoryServer")
+local Items = require(ReplicatedStorage.Shared.Items)
+local Kinds = require(ReplicatedStorage.Shared.Grenades)
+local Net = require(ReplicatedStorage.Shared.Net)
+local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+
+type Live = { number: number, kind: Kinds.Grenade, flight: Flight.Flight, bangAt: number, by: Model? }
+type Held = { kind: Kinds.Grenade, character: Model, readyAt: number }
+type Smoke = { smoke: Kinds.Smoke, position: Vector3, at: number }
+
+local Grenades = {}
+
+local EARLY = 0.12 -- seconds a throw may come early because of the network
+local OUT = 1.2 -- studs in front of the eyes where it leaves the hand
+
+local numbers = 0
+local flying: { [number]: Live } = {}
+local held: { [Player]: Held } = {}
+local picked: { [Player]: string } = {}
+local clouds: { Smoke } = {}
+local listeners: { (kind: string, position: Vector3, by: Model?) -> () } = {}
+local limit = RateLimiter.new(6, 6)
+
+-- Runs for every grenade that goes off, for ears and eyes of enemies.
+function Grenades.onBang(listener: (kind: string, position: Vector3, by: Model?) -> ())
+	table.insert(listeners, listener)
+end
+
+-- True when smoke hides one place from another.
+function Grenades.smoked(from: Vector3, to: Vector3): boolean
+	local now = os.clock()
+	for _, cloud in clouds do
+		if Cloud.hides(cloud.position, Cloud.radius(cloud.smoke, now - cloud.at), from, to) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Only solid things stop a grenade; it goes past people, like on every screen.
+local function cast(from: Vector3, move: Vector3): RaycastResult?
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris"
+	params.RespectCanCollide = true
+	return workspace:Raycast(from, move, params)
+end
+
+-- A live grenade leaves somebody's hand. Players come here through their
+-- remotes, enemies directly.
+function Grenades.throw(by: Model, id: string, origin: Vector3, velocity: Vector3)
+	local kind = assert(Kinds.get(id), `no grenade {id}`)
+	numbers += 1
+	flying[numbers] = {
+		number = numbers,
+		kind = kind,
+		flight = Flight.new(origin, velocity),
+		bangAt = os.clock() + kind.fuse,
+		by = by,
+	}
+	Net.event("GrenadeFly"):FireAllClients(numbers, id, origin, velocity)
+end
+
+local function bang(live: Live)
+	flying[live.number] = nil
+	local position = live.flight.position
+	Net.event("GrenadeBang"):FireAllClients(live.number, live.kind.id, position)
+	if live.kind.frag then
+		Health.blast(position, live.kind.frag, live.by, live.kind.name)
+	elseif live.kind.smoke then
+		table.insert(clouds, { smoke = live.kind.smoke, position = position, at = os.clock() })
+	end
+	for _, listener in listeners do
+		task.spawn(listener, live.kind.kind, position, live.by)
+	end
+end
+
+-- Everything they carry, counted by kind.
+local function carried(player: Player): { [string]: { Items.Item } }
+	local found: { [string]: { Items.Item } } = {}
+	local person = InventoryServer.person(player)
+	if person then
+		Inventory.walk(person, function(item)
+			local def = Items.get(item.id)
+			if def and def.grenade then
+				found[def.grenade] = found[def.grenade] or {}
+				table.insert(found[def.grenade], item)
+			end
+			return false
+		end)
+	end
+	return found
+end
+
+-- The kind they chose while they still have one, or the next they have.
+local function choose(player: Player, nextOne: boolean): (string?, { Items.Item })
+	local have = carried(player)
+	local at = 0
+	for i, kind in Kinds.list do
+		if kind.id == picked[player] then
+			at = i
+			if have[kind.id] and not nextOne then
+				return kind.id, have[kind.id]
+			end
+		end
+	end
+	for step = 1, #Kinds.list do
+		local kind = Kinds.list[(at + step - 1) % #Kinds.list + 1]
+		if have[kind.id] then
+			picked[player] = kind.id
+			return kind.id, have[kind.id]
+		end
+	end
+	return nil, {}
+end
+
+local function onPick(player: Player)
+	if limit:allow(player, os.clock()) then
+		local id, items = choose(player, true)
+		Net.event("GrenadePick"):FireClient(player, id, #items)
+	end
+end
+
+local function onPull(player: Player)
+	local character, person = player.Character, InventoryServer.person(player)
+	if not limit:allow(player, os.clock()) or character == nil or person == nil then
+		return
+	end
+	local id, items = choose(player, false)
+	if id == nil then
+		Net.event("GrenadePick"):FireClient(player, nil, 0)
+		return
+	end
+	if not Health.alive(character) or not Hands.take(player, "grenade") then
+		return
+	end
+	Inventory.remove(person, items[1].uid)
+	InventoryServer.touched(player)
+	held[player] =
+		{ kind = Kinds.get(id) :: Kinds.Grenade, character = character, readyAt = os.clock() + Kinds.PULL }
+	Net.event("GrenadePull"):FireClient(player, id)
+	Net.event("GrenadePick"):FireClient(player, id, #items - 1)
+end
+
+local function letGo(player: Player): Held?
+	local hold = held[player]
+	held[player] = nil
+	if hold then
+		Net.event("GrenadePull"):FireClient(player, nil)
+	end
+	return hold
+end
+
+local function onThrow(player: Player, direction: unknown, toss: unknown)
+	local hold = held[player]
+	local head = hold and hold.character:FindFirstChild("Head") :: BasePart?
+	if hold == nil or head == nil or not Validate.direction(direction) then
+		return
+	end
+	if os.clock() < hold.readyAt - EARLY then
+		return
+	end
+	letGo(player)
+	local aim = (direction :: Vector3).Unit
+	-- Right in front of a wall it leaves from the eyes, never from behind the wall.
+	local from = head.Position
+	local origin = if cast(from, aim * (OUT + 0.3)) then from else from + aim * OUT
+	Grenades.throw(hold.character, hold.kind.id, origin, Kinds.velocity(aim, toss == true))
+	task.delay(Kinds.AFTER, function()
+		Hands.free(player, "grenade")
+	end)
+end
+
+function Grenades.start()
+	Net.event("GrenadePick").OnServerEvent:Connect(onPick)
+	Net.event("GrenadePull").OnServerEvent:Connect(onPull)
+	Net.event("GrenadeThrow").OnServerEvent:Connect(onThrow)
+	-- The pin is out: whoever dies with it in the hand drops it at their feet.
+	Health.onDeath(function(character, death)
+		local player = death.player
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local hold = player and letGo(player)
+		if player and hold then
+			Hands.free(player, "grenade")
+			if root then
+				Grenades.throw(character, hold.kind.id, root.Position, Vector3.zero)
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		picked[player], held[player] = nil, nil
+		limit:forget(player)
+	end)
+	RunService.Heartbeat:Connect(function(dt)
+		local now = os.clock()
+		for _, live in table.clone(flying) do
+			Flight.step(live.flight, dt, cast)
+			if now >= live.bangAt then
+				bang(live)
+			end
+		end
+		for i = #clouds, 1, -1 do
+			if now - clouds[i].at >= clouds[i].smoke.seconds then
+				table.remove(clouds, i)
+			end
+		end
+	end)
+end
+
+return Grenades
