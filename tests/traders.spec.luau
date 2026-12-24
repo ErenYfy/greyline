@@ -294,6 +294,27 @@ return {
 		assert(Inventory.add(box, bought) == nil and free.count == 10)
 		assert(Inventory.merge(box, bought.uid, box, free.uid) == "space")
 	end,
+	["free rounds stay free in and out of any magazine, and bought ones stay bought"] = function()
+		local trader = Traders.get("quartermaster")
+		local free, bought = new("ammo_556_fmj", 20), new("ammo_556_fmj", 5)
+		free.issued = true
+		local mag = new("mag_ar556_30")
+		local box = new("@stash")
+		for _, item in { free, bought, mag } do
+			Inventory.add(box, item)
+		end
+		local empty = Traders.value(mag)
+		assert(Inventory.loadMagazine(box, mag.uid, free.uid, 20) == nil)
+		harness.near(Traders.value(mag), empty, 1e-6)
+		assert(Inventory.loadMagazine(box, mag.uid, bought.uid, 5) == nil)
+		harness.near(Traders.value(mag), empty + 5 * 90, 1e-6)
+		local one = Inventory.unloadMagazine(box, mag.uid, uid, 1)
+		assert(one.issued and Traders.worth(trader, one) == nil)
+		local rest = Inventory.unloadMagazine(box, mag.uid, uid)
+		assert(rest.issued and rest.count == 19)
+		local own = Inventory.unloadMagazine(box, mag.uid, uid)
+		assert(not own.issued and own.count == 5 and mag.freeRounds == nil)
+	end,
 	["the Broker trades in Crowns and changes money"] = function()
 		local coin = new("silver_coin")
 		local mine = account({ coin, new("marks", 1350) })

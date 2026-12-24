@@ -531,6 +531,16 @@ function Inventory.remove(root: Item, uid: string): Item?
 	return place.item
 end
 
+-- Rounds of the free start kit in a magazine. Fired rounds aren't told apart, so
+-- the free ones count as the last to go.
+function Inventory.freeRounds(mag: Item): number
+	return math.min(mag.freeRounds or 0, #(mag.rounds or {}))
+end
+
+local function setFree(mag: Item, count: number)
+	mag.freeRounds = if count > 0 then count else nil
+end
+
 -- Presses rounds from a stack into a magazine.
 function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, count: number): Problem?
 	local mag, stack = Inventory.find(root, magazine), Inventory.find(root, ammo)
@@ -552,6 +562,7 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 	if #rounds + count > magDef.magazine.size then
 		return "full"
 	end
+	setFree(mag.item, Inventory.freeRounds(mag.item) + (if stack.item.issued then count else 0))
 	for _ = 1, count do
 		table.insert(rounds, stack.item.id)
 	end
@@ -565,7 +576,8 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 end
 
 -- Takes the top rounds of one kind out of a magazine and gives them back as a
--- loose stack that still has to be put somewhere.
+-- loose stack that still has to be put somewhere. Free rounds come out first, in
+-- a stack of their own.
 function Inventory.unloadMagazine(
 	root: Item,
 	magazine: string,
@@ -582,14 +594,20 @@ function Inventory.unloadMagazine(
 	if def == nil then
 		return nil, "gone"
 	end
+	local item = (mag :: Place).item
+	local free = Inventory.freeRounds(item)
+	most = math.min(def.stack, most or math.huge, if free > 0 then free else math.huge)
 	local amount = 0
-	while rounds[#rounds] == id and amount < math.min(def.stack, most or math.huge) do
+	while rounds[#rounds] == id and amount < most :: number do
 		table.remove(rounds)
 		amount += 1
 	end
 	local stack = Inventory.new(id, newUid())
 	stack.count = amount
-	stack.issued = (mag :: Place).item.issued
+	if free > 0 then
+		stack.issued = true
+	end
+	setFree(item, free - (if free > 0 then amount else 0))
 	return stack, nil
 end
 

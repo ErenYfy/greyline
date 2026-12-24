@@ -94,6 +94,7 @@ export type Item = {
 	id: string,
 	count: number?, -- stacks
 	rounds: { string }?, -- magazines: ammo ids, the last one is fired first
+	freeRounds: number?, -- magazines: how many of the rounds came with the free start kit
 	chamber: string?, -- guns: the ammo id in the chamber
 	durability: number?,
 	uses: number?, -- what's left of a medical item (uses, or health points) or a key

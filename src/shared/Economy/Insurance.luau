@@ -109,6 +109,7 @@ function Insurance.lost(covered: { Item }, kept: Item, gone: { [string]: boolean
 		local copy = Inventory.copy(item)
 		copy.insured, copy.found, copy.chamber = nil, nil, nil
 		copy.rounds = if copy.rounds then {} else nil
+		copy.freeRounds = nil
 		for i in copy.grids or {} do
 			(copy.grids :: any)[i] = {}
 		end
