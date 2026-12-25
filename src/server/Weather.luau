@@ -42,6 +42,9 @@ local function show()
 	clouds.Cover = weather.cover
 	clouds.Density = weather.thick
 	clouds.Color = colour(look.cloud)
+	local grim = weather.kind == "grim"
+	grade.Contrast = if grim then 0.14 else 0.08
+	grade.Saturation = if grim then -0.34 else -0.12
 	grade.TintColor = colour(look.tint)
 	workspace.GlobalWind = GUST * weather.wind
 	workspace:SetAttribute("Rain", weather.rain)

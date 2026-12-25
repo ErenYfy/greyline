@@ -3,6 +3,7 @@
 -- corridor with flats either side; some flats are open, some are bricked shut,
 -- and holes knocked between flats make a second way along.
 local Dress = require("../Dress")
+local Lane = require("./Lane")
 local Shell = require("../Shell")
 local Sketch = require("../Sketch")
 local Stories = require("../Stories")
@@ -201,6 +202,10 @@ local function block(new: (Shell.Options) -> Shell.Shell, index: number, plan: B
 	end
 	for _, room in papered do
 		b:paint(room[1], room[2], room[3], 10.9, "plaster")
+	end
+	if index == 2 then -- the trial flat (Lane)
+		b:paint(1, { 195.4, 1, 214.6, 24.6 }, { 172, 158, 122 }, 10.9, "plaster")
+		b:paint(1, { 195.46, 1.06, 214.54, 24.54 }, { 92, 104, 84 }, 4.6)
 	end
 	local accent = ACCENTS[index]
 	for storey = 1, 4 do
@@ -459,6 +464,7 @@ function Apartments.build(): Sketch.Sketch
 	south:enemy(2, 13, 47, 0.45)
 	courtyards(s)
 	Stories.hang(s, ZONE)
+	Lane.dress(s)
 	return s
 end
 
