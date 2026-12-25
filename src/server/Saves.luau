@@ -100,6 +100,19 @@ function Saves.newUid(): string
 	return HttpService:GenerateGUID(false)
 end
 
+local function everything(person: Items.Item): { Items.Item }
+	local list: { Items.Item } = {}
+	for _, item in person.parts or {} do
+		table.insert(list, item)
+	end
+	for _, grid in person.grids or {} do
+		for _, placed in grid do
+			table.insert(list, placed.item)
+		end
+	end
+	return list
+end
+
 local function prepare(player: Player, data: Data)
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
@@ -112,6 +125,20 @@ local function prepare(player: Player, data: Data)
 	local loose = Inventory.repair(person)
 	for _, item in Inventory.repair(stash) do
 		table.insert(loose, item)
+	end
+	-- Kinds of things that aren't in the game any more can't hang anywhere.
+	for i = #data.hideout.guns, 1, -1 do
+		if Items.get(data.hideout.guns[i].id) == nil then
+			table.insert(loose, table.remove(data.hideout.guns, i) :: Items.Item)
+		end
+	end
+	for _, set in data.hideout.stands do
+		for slot, item in table.clone(set) do
+			if Items.get(item.id) == nil then
+				table.insert(loose, item)
+				set[slot] = nil
+			end
+		end
 	end
 	for _, item in Extras.kept(data.hideout) do
 		for _, broken in Inventory.repair(item) do
@@ -135,14 +162,38 @@ local function prepare(player: Player, data: Data)
 			table.insert(loose, item)
 		end
 	end
+	-- What was in something that is gone from the game is still there.
+	local i = 1
+	while i <= #loose do
+		local item = loose[i]
+		if Items.get(item.id) == nil then
+			for _, inner in everything(item) do
+				table.insert(loose, inner)
+			end
+			item.parts, item.grids = nil, nil
+		else
+			for _, inner in Inventory.repair(item) do
+				table.insert(loose, inner)
+			end
+		end
+		i += 1
+	end
+	local waits: { Items.Item } = {}
 	for _, item in loose do
 		-- A copied uid would be cut again next time, so it stays out for good.
 		local copied = Inventory.contains(person, item.uid) or Inventory.contains(stash, item.uid)
 		local over = if copied or Items.get(item.id) == nil then item else Inventory.add(stash, item)
-		if over then
+		if over and over.issued then
+			continue -- free gear, there is always more of it
+		elseif over and not copied and Items.get(over.id) then
+			table.insert(waits, over)
+		elseif over then
 			table.insert(data.lost, over)
 			warn(`[Saves] {player.UserId}: {over.id} had no place, kept aside`)
 		end
+	end
+	if #waits > 0 then
+		table.insert(data.parcels, Parcels.new("stash", waits, os.time(), Saves.newUid()))
 	end
 end
 
@@ -314,19 +365,6 @@ function Saves.borrow(player: Player, person: Items.Item)
 	raids[player], borrowed[player] = person, true
 end
 
-local function everything(person: Items.Item): { Items.Item }
-	local list: { Items.Item } = {}
-	for _, item in person.parts or {} do
-		table.insert(list, item)
-	end
-	for _, grid in person.grids or {} do
-		for _, placed in grid do
-			table.insert(list, placed.item)
-		end
-	end
-	return list
-end
-
 function Saves.extract(player: Player)
 	local data, person = Saves.data(player), raids[player]
 	if data and person then
@@ -362,9 +400,7 @@ function Saves.die(player: Player): Items.Item?
 	data.person = kept
 	raids[player] = nil
 	if data.stash and Kit.needed(kept, data.stash) then
-		for _, item in Kit.give(kept, data.stash, Saves.newUid) do
-			table.insert(data.lost, item)
-		end
+		Kit.give(kept, data.stash, Saves.newUid) -- what finds no room is free anyway
 	end
 	settle(player, data, { kept }, false)
 	save(player)

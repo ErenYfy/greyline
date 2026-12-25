@@ -834,8 +834,8 @@ function crowd.check(self: any)
 			for _, sent in if parcel.from == "insurance" then parcel.items else {} do
 				Inventory.walk(sent, function(item)
 					assert(
-						not saved[item.uid],
-						`{item.id} {item.uid} comes back to {key}, and somebody has it`
+						not home[item.uid],
+						`{item.id} {item.uid} comes back to {key}, and {home[item.uid]} has it`
 					)
 					self.done.insured = math.max(self.done.insured or 0, #parcel.items)
 					return false
