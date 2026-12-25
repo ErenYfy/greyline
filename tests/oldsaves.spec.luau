@@ -101,4 +101,30 @@ return {
 		world.quit(player)
 		assert(world.join(1).kicked == nil)
 	end,
+	["good things from a bag that is gone wait in a parcel when the stash is full"] = function()
+		local game: any = Server.shared()
+		local world = Server.new(game)
+		world.boot({}, "hideout")
+		local first = world.join(1)
+		world.pass(1)
+		world.quit(first)
+		local data = game.saved.player_1
+		local bag = gone("bag")
+		bag.grids = { { { item = Inventory.new("tea_tin", "inside"), x = 0, y = 0 } } }
+		local n = 0
+		repeat
+			n += 1
+		until Inventory.add(data.stash, Inventory.new("bandage", `b{n}`))
+		data.person.parts = data.person.parts or {}
+		data.person.parts.backpack = bag
+		for _ = 1, 2 do
+			local player = world.join(1)
+			world.pass(1)
+			world.quit(player)
+		end
+		data = game.saved.player_1
+		assert(#data.lost == 1 and data.lost[1].uid == "bag", `{#data.lost} lost`)
+		assert(#data.parcels == 1 and #data.parcels[1].items == 1, "not one parcel")
+		assert(data.parcels[1].items[1].id == "tea_tin" and data.parcels[1].from == "stash")
+	end,
 }
