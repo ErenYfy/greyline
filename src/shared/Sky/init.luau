@@ -82,7 +82,7 @@ type Key = {
 local NIGHT: Key = {
 	hour = 0,
 	brightness = 0.45,
-	ambient = { 9, 11, 16 },
+	ambient = { 20, 24, 34 },
 	outdoor = { 24, 30, 44 },
 	exposure = 0.05,
 	air = { 34, 42, 58 },
@@ -100,7 +100,7 @@ end
 local DAY: Key = {
 	hour = 12,
 	brightness = 2.7,
-	ambient = { 50, 54, 60 },
+	ambient = { 145, 150, 157 },
 	outdoor = { 116, 124, 134 },
 	exposure = 0.08,
 	air = { 194, 203, 212 },
@@ -115,7 +115,7 @@ local keys: { Key } = {
 	{
 		hour = 6.2,
 		brightness = 1.1,
-		ambient = { 27, 29, 36 },
+		ambient = { 72, 76, 88 },
 		outdoor = { 66, 70, 86 },
 		exposure = 0.08,
 		air = { 172, 158, 158 },
@@ -128,7 +128,7 @@ local keys: { Key } = {
 	{
 		hour = 15.6,
 		brightness = 2.4,
-		ambient = { 44, 47, 52 },
+		ambient = { 130, 135, 142 },
 		outdoor = { 104, 112, 122 },
 		exposure = 0.1,
 		air = { 186, 194, 200 },
@@ -139,7 +139,7 @@ local keys: { Key } = {
 	{
 		hour = 17.8,
 		brightness = 1.3,
-		ambient = { 32, 32, 38 },
+		ambient = { 80, 80, 92 },
 		outdoor = { 74, 74, 88 },
 		exposure = 0.1,
 		air = { 178, 152, 138 },

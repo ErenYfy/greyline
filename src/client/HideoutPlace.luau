@@ -37,17 +37,17 @@ local SHADE = 0.4 -- seconds between looks at which lamps are near
 
 -- What belongs to the look down here; the rest of the lobby has its own.
 local AIR: { [string]: any } = {
-	Ambient = Color3.fromRGB(62, 62, 68),
-	OutdoorAmbient = Color3.fromRGB(62, 62, 68),
+	Ambient = Color3.fromRGB(88, 88, 94),
+	OutdoorAmbient = Color3.fromRGB(88, 88, 94),
 	Brightness = 0,
 	ClockTime = 0,
 	EnvironmentDiffuseScale = 0,
 	EnvironmentSpecularScale = 0.2,
 	ExposureCompensation = 0.4,
 }
-local DARK = Color3.fromRGB(50, 50, 58) -- Ambient without power
+local DARK = Color3.fromRGB(70, 70, 80) -- Ambient without power
 -- Roblox leaves out lamps as far away as they are from above.
-local HIGH_UP = Color3.fromRGB(128, 122, 112)
+local HIGH_UP = Color3.fromRGB(150, 144, 134)
 
 -- What makes a noise, by model: the sound system plays `Sound` for everything
 -- tagged Hum whose `On` isn't false.

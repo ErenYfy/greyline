@@ -120,6 +120,15 @@ function Woods.build(): Sketch.Sketch
 		table.insert(clear, { p.x, p.z })
 	end
 	local clearings = Fields.clearings()
+	-- Barns, ruins and camps stand here already.
+	local function taken(x: number, z: number): boolean
+		for _, c in clearings do
+			if (x - c[1]) ^ 2 + (z - c[2]) ^ 2 < c[3] * c[3] then
+				return true
+			end
+		end
+		return false
+	end
 	local half = Plan.HALF
 	local plants = Scatter.trees(-half, -half, half, half, function(x: number, z: number): number
 		if x > GAS.x0 and x < GAS.x1 and z > GAS.z0 and z < GAS.z1 then
@@ -133,10 +142,8 @@ function Woods.build(): Sketch.Sketch
 				return 0
 			end
 		end
-		for _, c in clearings do
-			if (x - c[1]) ^ 2 + (z - c[2]) ^ 2 < c[3] * c[3] then
-				return 0
-			end
+		if taken(x, z) then
+			return 0
 		end
 		local clump = math.noise(x / 40, z / 40, 6.6)
 		local depth = Woods.depth(x, z)
@@ -160,6 +167,9 @@ function Woods.build(): Sketch.Sketch
 		for i = 1, run.count do
 			local off = (i - (run.count + 1) / 2) * run.long
 			local px, pz = x + math.cos(a) * off, z - math.sin(a) * off
+			if taken(px, pz) then
+				continue
+			end
 			local roll = math.noise(px / 7, pz / 7, 4.4)
 			s:prop(
 				if id == "stone_wall" and roll > 0.16 then "stone_wall_fallen" else id,
