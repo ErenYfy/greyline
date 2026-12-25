@@ -2,6 +2,47 @@
 -- Roblox ids of the effect pictures, by file name: smoke = "rbxassetid://1".
 -- Filled in after the upload. Until then smoke and fire use the pictures that
 -- come with Roblox, and marks on walls stay away.
-local ids: { [string]: string } = {}
+local ids: { [string]: string } = {
+	["blood_drops_1"] = "rbxassetid://132903398143878",
+	["blood_drops_2"] = "rbxassetid://72940346810896",
+	["blood_drops_3"] = "rbxassetid://87256128932295",
+	["chips"] = "rbxassetid://115710114988976",
+	["drops"] = "rbxassetid://90059595715053",
+	["dust"] = "rbxassetid://89604910473960",
+	["fire"] = "rbxassetid://91020555684704",
+	["flash"] = "rbxassetid://109325490042994",
+	["glow"] = "rbxassetid://93288808084698",
+	["hole_brick_1"] = "rbxassetid://114931641571654",
+	["hole_brick_2"] = "rbxassetid://90095404427355",
+	["hole_cloth_1"] = "rbxassetid://129215295014871",
+	["hole_cloth_2"] = "rbxassetid://75388636971720",
+	["hole_metal_1"] = "rbxassetid://92362863261742",
+	["hole_metal_2"] = "rbxassetid://114570152835628",
+	["hole_metal_3"] = "rbxassetid://86059951430974",
+	["hole_plaster_1"] = "rbxassetid://113504734365907",
+	["hole_plaster_2"] = "rbxassetid://112227529565217",
+	["hole_soil_1"] = "rbxassetid://115040985639630",
+	["hole_soil_2"] = "rbxassetid://95535050202146",
+	["hole_stone_1"] = "rbxassetid://108910280403440",
+	["hole_stone_2"] = "rbxassetid://124094272439149",
+	["hole_stone_3"] = "rbxassetid://128405090147771",
+	["hole_tile_1"] = "rbxassetid://140308394486469",
+	["hole_tile_2"] = "rbxassetid://98183925545117",
+	["hole_wood_1"] = "rbxassetid://101684019242483",
+	["hole_wood_2"] = "rbxassetid://85791799293051",
+	["hole_wood_3"] = "rbxassetid://133508250801307",
+	["jet"] = "rbxassetid://123439128512229",
+	["mist"] = "rbxassetid://122334750227971",
+	["mote"] = "rbxassetid://121590212598023",
+	["pane_drops"] = "rbxassetid://138918917028408",
+	["pane_runs"] = "rbxassetid://138640908841333",
+	["ripple"] = "rbxassetid://107936603584558",
+	["scorch_1"] = "rbxassetid://134261711900131",
+	["scorch_2"] = "rbxassetid://132688696978870",
+	["shards"] = "rbxassetid://104166820796716",
+	["smoke"] = "rbxassetid://121147450150339",
+	["spark"] = "rbxassetid://103342435084390",
+	["splinters"] = "rbxassetid://104331781561155",
+}
 
 return ids
