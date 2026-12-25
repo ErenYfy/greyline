@@ -541,6 +541,8 @@ function Shell.light(self: any, storey: number, x: number, z: number, range: num
 	local o: Options = self.o
 	local y = self:level(storey) + o.storeys[storey] - SLAB - 1
 	table.insert(self.lamps, { storey = storey, x = x, z = z })
+	-- Without shadows a lamp shines through floors, so it only just reaches its own.
+	range = math.min(range, o.storeys[storey] + 7)
 	self.s:light(o.x + x, y - 0.6, o.z + z, range, 0.6, { 236, 238, 236 })
 end
 

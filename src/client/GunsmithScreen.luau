@@ -125,8 +125,8 @@ local function build(): Folder
 	-- One light over the camera's shoulder, a softer one from the other side.
 	for _, light in
 		{
-			{ name = "Key", bright = 3, colour = Color3.fromRGB(255, 240, 216) },
-			{ name = "Fill", bright = 1.4, colour = Color3.fromRGB(255, 226, 186) },
+			{ name = "Key", bright = 7, colour = Color3.fromRGB(255, 240, 216) },
+			{ name = "Fill", bright = 4, colour = Color3.fromRGB(255, 226, 186) },
 		}
 	do
 		local holder = Instance.new("Part")

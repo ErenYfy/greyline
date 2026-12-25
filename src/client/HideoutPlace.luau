@@ -46,8 +46,12 @@ local AIR: { [string]: any } = {
 	ExposureCompensation = 0.4,
 }
 local DARK = Color3.fromRGB(70, 70, 80) -- Ambient without power
--- Roblox leaves out lamps as far away as they are from above.
-local HIGH_UP = Color3.fromRGB(150, 144, 134)
+-- From above everything has to be told apart, even with a single lamp. With all
+-- of them on, white rooms would be nothing but white.
+local HIGH_UP = {
+	on = { ambient = Color3.fromRGB(110, 108, 104), exposure = -0.1 },
+	off = { ambient = Color3.fromRGB(215, 206, 190), exposure = 0.4 },
+}
 
 -- What makes a noise, by model: the sound system plays `Sound` for everything
 -- tagged Hum whose `On` isn't false.
@@ -417,9 +421,11 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	end
 	-- Ceiling and south wall are in the way from above.
 	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.TOP
-	local ambient = if open then HIGH_UP elseif lit then AIR.Ambient else DARK
+	local high = if lit then HIGH_UP.on else HIGH_UP.off
+	local ambient = if open then high.ambient elseif lit then AIR.Ambient else DARK
 	if Lighting.Ambient ~= ambient then
 		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+		Lighting.ExposureCompensation = if open then high.exposure else AIR.ExposureCompensation
 	end
 	for _, each in built do
 		for name, folder in each.layers do
