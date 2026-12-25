@@ -7,7 +7,7 @@ local Items = require("../Items")
 
 type Item = Items.Item
 
-export type From = "insurance" | "market" | "drifter"
+export type From = "insurance" | "market" | "drifter" | "stash"
 
 export type Parcel = {
 	id: string,
@@ -20,9 +20,16 @@ export type Parcel = {
 local Parcels = {}
 
 local WAITS = 3 * 86400 -- seconds a parcel can be collected
+local OWN = 30 * 86400 -- and one with things from their own stash
 
 function Parcels.new(from: From, items: { Item }, at: number, uid: string): Parcel
-	return { id = uid, from = from, at = at, till = at + WAITS, items = items }
+	return {
+		id = uid,
+		from = from,
+		at = at,
+		till = at + (if from == "stash" then OWN else WAITS),
+		items = items,
+	}
 end
 
 function Parcels.tidy(parcels: { Parcel }, now: number)

@@ -24,8 +24,12 @@ export type View = {
 
 local InsuranceLayout = {}
 
-local FROM: { [string]: string } =
-	{ insurance = "Insurance", market = "Market", drifter = "Your drifter run" }
+local FROM: { [string]: string } = {
+	insurance = "Insurance",
+	market = "Market",
+	drifter = "Your drifter run",
+	stash = "No room in your stash",
+}
 
 local ROW, GAP = 60, 8
 local PARCEL = 104
