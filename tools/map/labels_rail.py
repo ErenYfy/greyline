@@ -191,7 +191,7 @@ def sheet(folder):
     s.place("goods8", diamond("8", WHITE, INK))
     for i in range(3):
         s.place(f"paper{i}", paper(i))
-    s.place("parcel", words(150, 100, WHITE, [("HALVARD POST", 0.5, 0.2, 16, INK), ("No 4471 902", 0.5, 0.5, 18, INK), ("|||  || ||| | ||", 0.5, 0.8, 20, INK)]))
+    s.place("parcel", words(150, 100, WHITE, [("HALVARD POST", 0.5, 0.2, 16, INK), ("No 4471 902", 0.5, 0.5, 18, INK)]))
     for i in range(1, 9):
         s.place(f"no{i}", words(120, 120, WHITE, [(str(i), 0.5, 0.52, 96, INK)]))
     for i in range(1, 7):  # painted on the ends of the sheds

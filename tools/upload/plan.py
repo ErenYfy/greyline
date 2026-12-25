@@ -166,7 +166,7 @@ def main():
     for name in ("items", "sounds", "icons", "effects"):
         args.add_argument(f"--{name}", required=True)
     args.add_argument("--first")
-    args.add_argument("--clean", help="pictures to send in place of the drawn ones, <fingerprint>.png")
+    args.add_argument("--clean", help="pictures to send in place of the drawn ones, <fingerprint>.png and icons/<item>.png")
     args = args.parse_args()
     first = json.load(open(args.first)) if args.first else None
 
@@ -181,7 +181,10 @@ def main():
         for mark, picture in manifest["pictures"].items()
     }
     # Square codes look like QR codes to Roblox, which cost us a blocked picture.
-    for file in os.listdir(args.clean) if args.clean else ():
+    # Barcodes are gone too, to be safe.
+    for file in sorted(os.listdir(args.clean)) if args.clean else ():
+        if not file.endswith(".png"):
+            continue
         mark = os.path.splitext(file)[0]
         assert mark in drawn, f"{file} takes the place of no picture; was its item drawn again?"
         drawn[mark] = f"{args.clean}/{file}"
@@ -244,7 +247,14 @@ def main():
         elif folder == "pictures/overlays" and packed("overlays", name):
             overlays[name] = plan.add(f"map/overlay_{name}", f"{props}/{file}")
 
-    icons = {name: plan.add(f"icon/{name}", file) for name, file in icons_of(args.icons, args.out).items() if packed("items", name)}
+    drawings = icons_of(args.icons, args.out)
+    # The same for the inventory pictures, already in the size the stash shows.
+    tidy = f"{args.clean}/icons" if args.clean else ""
+    for file in sorted(os.listdir(tidy)) if os.path.isdir(tidy) else ():
+        name = os.path.splitext(file)[0]
+        assert name in drawings, f"{file} takes the place of no inventory picture"
+        drawings[name] = f"{tidy}/{file}"
+    icons = {name: plan.add(f"icon/{name}", file) for name, file in drawings.items() if packed("items", name)}
     effects = {f[:-4]: plan.add(f"effect/{f[:-4]}", f"{args.effects}/{f}") for f in sorted(os.listdir(args.effects)) if f.endswith(".png")}
 
     sounds = {}

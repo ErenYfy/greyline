@@ -37,6 +37,9 @@ class Pretend(BaseHTTPRequestHandler):
     def do_POST(self):
         site, body = self.server, self.rfile.read(int(self.headers["Content-Length"]))
         assert self.headers["x-api-key"] == KEY
+        if self.path.endswith(":archive"):
+            site.archived.append(self.path.split("/")[-1])
+            return self.answer(200, {"state": "Archived"})
         about = json.loads(body.split(b"\r\n\r\n")[1].split(b"\r\n--")[0])
         name, kind = about["displayName"], about["assetType"]
         assert about["creationContext"]["creator"]["userId"] == "77"
@@ -79,7 +82,7 @@ class Uploading(unittest.TestCase):
         self.site.lock, self.site.tries = threading.Lock(), collections.Counter()
         self.site.sent, self.site.operations, self.site.drafts = [], [], []
         self.site.busy, self.site.bad, self.site.audio, self.site.asleep = {}, set(), 100, False
-        self.site.banned, self.site.states = False, {}
+        self.site.banned, self.site.states, self.site.archived = False, {}, []
         threading.Thread(target=self.site.serve_forever, daemon=True).start()
         self.address = f"http://127.0.0.1:{self.site.server_port}"
         self.folder = tempfile.TemporaryDirectory()
@@ -109,6 +112,15 @@ class Uploading(unittest.TestCase):
         site = upload.Roblox(self.address, KEY, 77, wait=0.001)
         full, failed = upload.run(self.pack, [f for f in self.files if "asset" not in journal.of(f)], journal, site)
         return journal, full, failed
+
+    def test_archive_takes_one_down_and_sends_nothing(self):
+        done = subprocess.run(
+            [sys.executable, f"{HERE}/upload.py", self.pack, "--user", "77", "--api", self.address, "--archive", "1234"],
+            env={**os.environ, "ROBLOX_API_KEY": KEY}, capture_output=True, text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Archived 1234", done.stdout)
+        self.assertEqual((self.site.archived, self.site.sent), (["1234:archive"], []))
 
     def test_everything_once(self):
         self.site.busy = {"Guns/a": 3}

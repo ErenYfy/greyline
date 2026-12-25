@@ -155,6 +155,9 @@ class Roblox:
             time.sleep(min(self.wait * 1.5**attempt, 20))
         return None
 
+    def archive(self, asset):
+        """Takes an asset down. Roblox can undo it with :restore."""
+        return self.call("POST", f"/assets/v1/assets/{asset}:archive", b"{}", "application/json").get("state", "")
 
     def review(self, asset):
         """What the moderation says by now: Reviewing, Approved or Rejected."""
@@ -304,6 +307,7 @@ def main():
     args.add_argument("--only", choices=KINDS)
     args.add_argument("--most", type=int, help="send at most this many files")
     args.add_argument("--draft", action="store_true", help="models and their pictures as drafts")
+    args.add_argument("--archive", type=int, metavar="ASSET", help="only take this one asset down, it can be restored")
     args.add_argument("--api", default=ROBLOX, help=argparse.SUPPRESS)
     args = args.parse_args()
     with open(f"{args.pack}/plan.json", encoding="utf-8") as file:
@@ -327,6 +331,12 @@ def main():
     key = api_key()
     if not key:
         sys.exit("ROBLOX_API_KEY is not set.")
+    if args.archive:
+        try:
+            print(f"Archived {args.archive}. {Roblox(args.api, key, args.user).archive(args.archive)}")
+        except (Halt, Full, Refused) as problem:
+            sys.exit(f"Not archived: {problem}")
+        return
     # What went up earlier has to be judged too before more goes up.
     before = [f for f in files if "asset" in journal.of(f)]
     roblox = Roblox(args.api, key, args.user, draft=args.draft)

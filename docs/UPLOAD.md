@@ -41,7 +41,7 @@ Colours of one item share their pictures: export.py counts a drawing once, whate
 
 **Moderation.** On 24 December 2026 a scope's texture with a made-up square code was blocked in the middle of the upload, and Roblox put a moderation action on the account. So:
 
-- No picture has a square code (they look like QR codes), a link, contact data or a real brand. `--clean` takes the pictures without codes from `art/clean` in the project's files.
+- No picture has a square code (they look like QR codes), a link, contact data or a real brand. Barcodes are off too, to be safe. `--clean` takes the pictures without them from `art/clean` in the project's files (inventory pictures in `icons`). An item that is drawn again needs its clean picture made again; plan.py stops if one no longer fits.
 - `upload.py` sends 100 files, waits until all of them are approved, and stops for good when one is rejected or Roblox says anything about the account. Then a person looks before anyone goes on. Never go on with another account.
 - `--draft` sends models and their pictures as [drafts](https://create.roblox.com/docs/projects/assets/draft-status). Roblox's own page says consequences for small faults are lighter there, though not when many come in a short time. The owner turns "Asset Draft Status" on first (Creator Dashboard, Settings, Advanced).
 
