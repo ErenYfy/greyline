@@ -1,7 +1,7 @@
 --!strict
 -- Time of day and weather, worked out from the real time alone. So every
 -- server has the same sky, and the lobby can say what a raid will be like.
-export type Kind = "clear" | "cloudy" | "overcast" | "rain" | "fog" | "grim"
+export type Kind = "clear" | "cloudy" | "overcast" | "rain" | "fog"
 
 export type Weather = {
 	kind: Kind,
@@ -62,10 +62,6 @@ local kinds: { { often: number, weather: Weather } } = {
 	{
 		often = 9,
 		weather = { kind = "fog", cover = 0.9, thick = 0.5, rain = 0, fog = 1, wind = 0.05, sun = 0.55 },
-	},
-	{
-		often = 0, -- a trial, only through the attribute SkyKind
-		weather = { kind = "grim", cover = 1, thick = 1, rain = 0, fog = 0.4, wind = 0.3, sun = 0.35 },
 	},
 }
 
@@ -248,7 +244,6 @@ function Sky.look(hour: number, weather: Weather): Look
 	local sun = weather.sun
 	-- Without sun everything is greyer, but the shadows don't get much darker.
 	local dim = 1 - (1 - math.min(1, sun)) * 0.3
-	local pall = if weather.kind == "grim" then 0.8 else 1 -- how light the air and the clouds are
 	local function soft(one: Shade, two: Shade): Shade
 		local mixed = shade(one, two, share)
 		return { mixed[1] * dim, mixed[2] * dim, mixed[3] * dim }
@@ -260,9 +255,9 @@ function Sky.look(hour: number, weather: Weather): Look
 		exposure = mix(a.exposure, b.exposure, share),
 		density = 0.33 + weather.fog * 0.3,
 		haze = 1.8 + weather.fog * 3,
-		air = shade({ 0, 0, 0 }, soft(a.air, b.air), pall),
-		decay = shade({ 0, 0, 0 }, soft(a.decay, b.decay), pall),
-		cloud = shade({ 0, 0, 0 }, soft(a.cloud, b.cloud), pall),
+		air = soft(a.air, b.air),
+		decay = soft(a.decay, b.decay),
+		cloud = soft(a.cloud, b.cloud),
 		tint = shade(a.tint, b.tint, share),
 	}
 end
