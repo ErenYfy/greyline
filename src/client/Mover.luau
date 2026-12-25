@@ -30,6 +30,7 @@ local treads = false -- the steps are counted here
 local going = Vector3.zero -- studs per second across the ground
 local controls: any = nil -- of Roblox: keys, thumbstick or touch
 local jumped = false
+local leaptAt: number? = nil -- in the air since then, by their own jump
 local upAt = -1 -- when a jump key press got them up
 local climb: { way: Climb.Way, done: number, hip: number }? = nil
 
@@ -76,12 +77,18 @@ end
 
 local FEET = 5 -- studs under the body's middle where the ground is looked for
 
-local function startClimb(root: BasePart)
+-- What a body can't go through, and nothing else.
+local function solids(root: BasePart): RaycastParams
 	local params = RaycastParams.new()
-	params.CollisionGroup = "Players" -- what a body can't go through, and nothing else
+	params.CollisionGroup = "Players"
 	params.RespectCanCollide = true
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { root.Parent :: Instance, workspace.CurrentCamera :: Instance }
+	return params
+end
+
+local function startClimb(root: BasePart)
+	local params = solids(root)
 	local function cast(from: Vector3, move: Vector3): Climb.Hit?
 		local hit = workspace:Raycast(from, move, params)
 		return if hit then { at = hit.Position, normal = hit.Normal } else nil
@@ -141,6 +148,28 @@ local function asked(body: Humanoid, camera: Camera): Vector3
 	return if way.Magnitude > 1 then way.Unit else way
 end
 
+local LEAVES = 0.08 -- seconds until the feet are off the ground
+local LANDS = 3.3 -- studs from the middle of the body to the ground
+local LONGEST = 2 -- seconds; then something is wrong with the jump
+
+-- During a short jump Roblox still names the ground as the floor.
+local function standing(body: Humanoid, root: BasePart): boolean
+	local since = leaptAt and os.clock() - leaptAt
+	if since and since < LONGEST then
+		local down = root.AssemblyLinearVelocity.Y < 1
+		if
+			since < LEAVES
+			or not down
+			or workspace:Raycast(root.Position, Vector3.new(0, -LANDS, 0), solids(root)) == nil
+		then
+			return false
+		end
+	end
+	leaptAt = nil
+	return body.FloorMaterial ~= Enum.Material.Air
+end
+
+local REACH = 1.7 -- studs from the middle of the body to a wall it leans on
 local CATCH = 5 -- studs per second the wish may be ahead of the body
 
 -- Roblox starts and stops people at once. This walks them there instead.
@@ -153,6 +182,12 @@ local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3
 		going = going.Unit * (real.Magnitude + CATCH)
 	end
 	going = Movement.glide(going, wanted, Mover.grounded, number(body.Parent :: Instance, "LoadShare", 0), dt)
+	if going.Magnitude > 0.05 then
+		local wall = workspace:Raycast(root.Position, going.Unit * REACH, solids(root))
+		if wall then
+			going = Movement.along(going, wall.Normal)
+		end
+	end
 	local speed = going.Magnitude
 	body.WalkSpeed = speed
 	body:Move(if speed > 0.05 then going / speed else Vector3.zero, false)
@@ -176,7 +211,7 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	end
 	stepClimb(root, dt)
 	Mover.velocity = root.AssemblyLinearVelocity
-	Mover.grounded = body.FloorMaterial ~= Enum.Material.Air
+	Mover.grounded = standing(body, root)
 	local way = asked(body, camera)
 	local forward = -way.Z
 	local wants = Input.held("sprint")
@@ -302,12 +337,13 @@ function Mover.start()
 		stance, leaning, lean, climb = "stand", 0, 0, nil
 		depth, stepping, aside = 1, 0, 0
 		stamina = Stamina.new()
-		tread, going = Tread.new(), Vector3.zero
+		tread, going, leaptAt = Tread.new(), Vector3.zero, nil
 		local body = character:WaitForChild("Humanoid") :: Humanoid
 		body.UseJumpPower = true
 		body.JumpPower = Movement.JUMP
 		body.Jumping:Connect(function(active)
 			jumped = jumped or active
+			leaptAt = if active then os.clock() else leaptAt
 		end)
 	end
 	player.CharacterAdded:Connect(added)

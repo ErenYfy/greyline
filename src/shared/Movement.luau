@@ -75,6 +75,17 @@ function Movement.glide(now: Vector3, wanted: Vector3, grounded: boolean, load: 
 	return if step >= far then wanted else now + way * (step / far)
 end
 
+-- What is left of a velocity at a wall: along it at a slant, nothing head-on.
+function Movement.along(velocity: Vector3, normal: Vector3): Vector3
+	local flat = normal * Vector3.new(1, 0, 1)
+	local into = if flat.Magnitude > 0.7 then -velocity:Dot(flat.Unit) else 0 -- a slope isn't a wall
+	if into <= 0 then
+		return velocity
+	end
+	local share = into / velocity.Magnitude
+	return (velocity + flat.Unit * into) * math.clamp((1 - share) / 0.25, 0, 1)
+end
+
 function Movement.eye(stance: Stance, depth: number?): number
 	return if stance == "stand"
 		then Movement.STAND_EYE

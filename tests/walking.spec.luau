@@ -50,6 +50,22 @@ return {
 			assert(share <= 1 and share >= Movement.BACK - 1e-6)
 		end
 	end,
+	["head-on a wall stops, at a slant people slide along it"] = function()
+		local wall = Vector3.new(0, 0, 1)
+		local function at(degrees: number): any
+			local a = math.rad(degrees)
+			return Movement.along(Vector3.new(math.sin(a), 0, -math.cos(a)) * 11, wall)
+		end
+		assert(at(0).Magnitude < 0.01 and at(6).Magnitude < 0.1 and at(15).Magnitude < 0.5)
+		near(at(50).X, 11 * math.sin(math.rad(50)), 0.01)
+		near(at(50).Z, 0, 1e-4)
+		assert(
+			at(120) == Vector3.new(math.sin(math.rad(120)), 0, -math.cos(math.rad(120))) * 11,
+			"going away"
+		)
+		local slope = Vector3.new(0, 0.9, 0.43)
+		assert(Movement.along(AHEAD * 11, slope) == AHEAD * 11)
+	end,
 	["steps come as often as they are heard, at any frame rate"] = function()
 		for _, dt in { 1 / 30, 1 / 144 } do
 			for _, speed in { Movement.WALK, Movement.SPRINT } do
