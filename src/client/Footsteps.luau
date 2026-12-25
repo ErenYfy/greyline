@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Acts = require("./Acts")
 local Sfx = require("./Sfx")
+local Mover = require("./Mover")
 local Steps = require("./Steps")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -90,7 +91,8 @@ local function step(w: Walker, dt: number)
 	end
 	w.moved = if speed < 1 then WorldSounds.stride(WALK) * STARTS else w.moved + flat
 	-- With the feet everybody can see, or by the distance.
-	local seen = Acts.steps(w.character)
+	local tread = if w.own then Mover.tread() else nil -- the camera dips with these
+	local seen = if tread then tread.steps else Acts.steps(w.character)
 	local due = if seen then w.seen ~= nil and seen ~= w.seen else w.moved >= WorldSounds.stride(speed)
 	w.seen = seen
 	-- Looking for the ground is only needed for a step or around a jump.

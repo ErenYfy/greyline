@@ -2,14 +2,14 @@
 -- The gun's small movements: trailing behind a turn, bobbing with each step and
 -- breathing. Everything gets smaller as the sights come up.
 local Spring = require("../Core/Spring")
+local Tread = require("./Tread")
 
 export type Sway = {
 	last: CFrame?,
 	turn: Spring.Spring<Vector3>,
 	carry: Spring.Spring<Vector3>,
-	stride: number,
 	clock: number,
-	pace: number,
+	own: Tread.Tread, -- steps of its own where nobody counts them
 }
 
 local Sway = {}
@@ -21,9 +21,8 @@ function Sway.new(): Sway
 		last = nil,
 		turn = Spring.new(Vector3.zero, 13, 0.75),
 		carry = Spring.new(Vector3.zero, 10, 0.8),
-		stride = 0,
 		clock = 0,
-		pace = 0,
+		own = Tread.new(),
 	}
 end
 
@@ -39,7 +38,8 @@ function Sway.step(
 	aim: number,
 	sprint: number,
 	dt: number,
-	shake: number? -- 1 for steady hands, more with wounded arms
+	shake: number?, -- 1 for steady hands, more with wounded arms
+	tread: Tread.Tread? -- the steps the camera and the boots go by
 ): CFrame
 	dt = math.clamp(dt, 1e-4, 0.1)
 	local unsteady = shake or 1
@@ -63,12 +63,14 @@ function Sway.step(
 	)
 	local carry = self.carry:step(dt)
 
-	local flat = (velocity * Vector3.new(1, 0, 1)).Magnitude
-	local pace = if grounded then math.clamp(flat / 18, 0, 1) else 0
-	self.pace += (pace - self.pace) * (1 - math.exp(-dt * 9))
-	self.stride += dt * (5.5 + 5.5 * self.pace) * (if self.pace > 0.02 then 1 else 0)
-	local swing = self.pace * (0.045 + 0.055 * sprint)
-	local side, up = math.sin(self.stride) * swing, -math.abs(math.cos(self.stride)) * swing * 0.8
+	if tread == nil then
+		Tread.step(self.own, moving, grounded, dt)
+	end
+	local steps = tread or self.own
+	-- The gun hangs in the arms, so it follows each step a little late.
+	local swing = steps.pace * (0.05 + 0.06 * sprint)
+	local side, up = Tread.side(steps, 0.14) * swing, -Tread.weight(steps, 0.2) * swing * 0.9
+	up += math.max(steps.dip.position, -0.6) * 0.22
 
 	local breath = math.sin(self.clock * 1.5)
 	local drift = math.sin(self.clock * 0.83 + 1)

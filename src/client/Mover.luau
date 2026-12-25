@@ -11,6 +11,7 @@ local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
+local Tread = require(ReplicatedStorage.Shared.View.Tread)
 
 local Mover = {}
 
@@ -24,18 +25,27 @@ local leaning = 0 -- -1 left, 1 right: what the keys ask for
 local lean = 0 -- how far over they are
 local sprinting = false
 local stamina = Stamina.new()
+local tread = Tread.new()
+local treads = false -- the steps are counted here
+local going = Vector3.zero -- studs per second across the ground
+local controls: any = nil -- of Roblox: keys, thumbstick or touch
 local jumped = false
 local upAt = -1 -- when a jump key press got them up
 local climb: { way: Climb.Way, done: number, hip: number }? = nil
 
 Mover.velocity = Vector3.zero
 Mover.grounded = true
+Mover.steer = nil :: Vector3? -- tools/studio walks with this instead of keys: a way across the world
 Mover.handsFull = false -- treating, eating: no hand to climb with
 
 local function humanoid(): Humanoid?
 	local character = player.Character
 	local found = character and character:FindFirstChildOfClass("Humanoid")
 	return if found and found.Health > 0 then found else nil
+end
+
+local function number(character: Instance, name: string, without: number): number
+	return (character:GetAttribute(name) :: number?) or without
 end
 
 local function setStance(new: Movement.Stance, side: number, step: number?, deep: number?)
@@ -112,12 +122,44 @@ function Mover.sprinting(): boolean
 	return sprinting
 end
 
-function Mover.stamina(): Stamina.Stamina
-	return stamina
+-- The player's own steps, or nil where they walk some other way.
+function Mover.tread(): Tread.Tread?
+	return if treads then tread else nil
 end
 
-local function number(character: Instance, name: string, without: number): number
-	return (character:GetAttribute(name) :: number?) or without
+-- Which way the keys, the stick or the thumb ask for: x right, z backwards.
+local function asked(body: Humanoid, camera: Camera): Vector3
+	if Mover.steer then
+		local _, yaw = camera.CFrame:ToOrientation()
+		return (CFrame.Angles(0, yaw, 0):VectorToObjectSpace(Mover.steer))
+	elseif controls == nil then
+		-- Nothing to ask: what Roblox makes of it.
+		local way = camera.CFrame:VectorToObjectSpace(body.MoveDirection) * Vector3.new(1, 0, 1)
+		return if way.Magnitude > 1 then way.Unit else way
+	end
+	local way = controls:GetMoveVector() * Vector3.new(1, 0, 1)
+	return if way.Magnitude > 1 then way.Unit else way
+end
+
+local CATCH = 5 -- studs per second the wish may be ahead of the body
+
+-- Roblox starts and stops people at once. This walks them there instead.
+local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3, top: number, dt: number)
+	local _, yaw = camera.CFrame:ToOrientation()
+	local wanted = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(way) * top * Movement.askew(way.X, -way.Z)
+	-- Against a wall no speed builds up.
+	local real = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	if going.Magnitude > real.Magnitude + CATCH then
+		going = going.Unit * (real.Magnitude + CATCH)
+	end
+	going = Movement.glide(going, wanted, Mover.grounded, number(body.Parent :: Instance, "LoadShare", 0), dt)
+	local speed = going.Magnitude
+	body.WalkSpeed = speed
+	body:Move(if speed > 0.05 then going / speed else Vector3.zero, false)
+end
+
+function Mover.stamina(): Stamina.Stamina
+	return stamina
 end
 
 -- Runs before the camera each frame. `aim` is how far the sights are up, `busy`
@@ -135,8 +177,8 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	stepClimb(root, dt)
 	Mover.velocity = root.AssemblyLinearVelocity
 	Mover.grounded = body.FloorMaterial ~= Enum.Material.Air
-	local look = (camera.CFrame.LookVector * Vector3.new(1, 0, 1))
-	local forward = if look.Magnitude > 0.01 then body.MoveDirection:Dot(look.Unit) else 0
+	local way = asked(body, camera)
+	local forward = -way.Z
 	local wants = Input.held("sprint")
 	if wants and forward > 0.5 and stance ~= "stand" then
 		setStance("stand", leaning)
@@ -163,16 +205,19 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 			and os.clock() - upAt > 0.4
 		then Movement.JUMP
 		else 0
-	body.WalkSpeed = Movement.speed(stance, sprinting, aim, depth) * hurt.speed
+	walk(body, root, camera, way, Movement.speed(stance, sprinting, aim, depth) * hurt.speed, dt)
+	treads = true
+	Tread.step(tread, root.CFrame:VectorToObjectSpace(Mover.velocity), Mover.grounded or climb ~= nil, dt)
 	local side = (if Input.held("leanRight") then 1 else 0) - (if Input.held("leanLeft") then 1 else 0)
 	if sprinting or stance == "prone" then
 		side = 0
 	end
 	-- With Alt it's a step instead, and only while standing still.
 	local steps = Input.held("aside")
-	local still = body.MoveDirection.Magnitude < 0.1
+	local still = way.Magnitude < 0.1
 	setStance(stance, if steps then 0 else side, if steps and still then side else 0)
 	eye.target = Movement.eye(stance, depth)
+	eye.speed = if stance == "prone" or eye.position < Movement.CROUCH_EYE - 0.1 then 6.5 else 9.5
 	local height = eye:step(dt) + (if climb then Climb.duck(climb.done) else 0)
 	-- Not further than the wall next to the head.
 	local space = 1
@@ -189,11 +234,21 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	aside = Ease.approach(aside, stepping * free, dt / Movement.LEAN_TIME)
 	local stepped = Ease.smooth(math.abs(aside)) * math.sign(aside) * Movement.ASIDE
 	local over = Mover.lean()
-	body.CameraOffset =
-		Vector3.new(over * Movement.LEAN_SIDE + stepped, height - math.abs(over) * Movement.LEAN_DOWN, 0)
+	body.CameraOffset = Vector3.new(
+		over * Movement.LEAN_SIDE + stepped,
+		height - math.abs(over) * Movement.LEAN_DOWN,
+		0
+	) + Tread.head(tread, aim).offset
 end
 
 function Mover.start()
+	task.spawn(function()
+		local scripts = player:WaitForChild("PlayerScripts")
+		local module = scripts:WaitForChild("PlayerModule", 30)
+		if module then
+			controls = (require)(module):GetControls()
+		end
+	end)
 	Input.onPressed("crouch", function()
 		setStance(if stance == "crouch" then "stand" else "crouch", leaning, 0, 1)
 	end)
@@ -247,6 +302,7 @@ function Mover.start()
 		stance, leaning, lean, climb = "stand", 0, 0, nil
 		depth, stepping, aside = 1, 0, 0
 		stamina = Stamina.new()
+		tread, going = Tread.new(), Vector3.zero
 		local body = character:WaitForChild("Humanoid") :: Humanoid
 		body.UseJumpPower = true
 		body.JumpPower = Movement.JUMP
