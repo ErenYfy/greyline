@@ -1,6 +1,7 @@
 """Uploads a small pack to a pretend Roblox on this computer, with everything
 that can go wrong on the way: `python tools/upload/test_upload.py`"""
 
+import base64
 import collections
 import hashlib
 import json
@@ -112,6 +113,34 @@ class Uploading(unittest.TestCase):
         site = upload.Roblox(self.address, KEY, 77, wait=0.001)
         full, failed = upload.run(self.pack, [f for f in self.files if "asset" not in journal.of(f)], journal, site)
         return journal, full, failed
+
+    def test_texture_packs_come_out_of_the_log(self):
+        with open(f"{self.pack}/looks.json", "w") as file:
+            look = {"class": "SurfaceAppearance", "maps": {"ColorMap": "rbxassetid://5"}}
+            json.dump({"aa11": look, "bb22": {**look, "clear": True}, "cc33": look}, file)
+        ids.make_packs(self.pack, self.pack)
+        with open(f"{self.pack}/{ids.PACKS}") as file:
+            self.assertIn('["bb22"] = { class = "SurfaceAppearance", clear = true', file.read())
+        # What Studio would write, made with Lune: aa11 has a pack, bb22 has none.
+        script = f"{self.pack}/make.luau"
+        with open(script, "w") as file:
+            file.write("""local fs, roblox = require("@lune/fs"), require("@lune/roblox")
+local serde, process = require("@lune/serde"), require("@lune/process")
+local a: any, b: any = roblox.Instance.new("SurfaceAppearance"), roblox.Instance.new("SurfaceAppearance")
+a.Name, b.Name = "aa11", "bb22"
+a.TexturePack = "rbxassetid://777"
+fs.writeFile(process.args[1], roblox.serializeModel({ a, b }))
+""")
+        subprocess.run(["lune", "run", script, f"{self.pack}/looks.rbxm"], check=True)
+        with open(f"{self.pack}/looks.rbxm", "rb") as file:
+            text = base64.b64encode(file.read()).decode()
+        half = len(text) // 2
+        with open(f"{self.pack}/studio.log", "w") as log:
+            for piece, data in ((1, text[:half]), (2, text[half:])):
+                log.write(f"0.1 GLPACK {json.dumps({'go': 1, 'piece': piece, 'of': 2, 'data': data})}\n")
+        self.assertFalse(ids.read_packs(self.pack, self.pack, self.pack))
+        self.assertEqual(ids.known(self.pack, "packs.json"), {"aa11": "rbxassetid://777"})
+        self.assertEqual(sorted(ids.bare(self.pack)), ["bb22", "cc33"])
 
     def test_archive_takes_one_down_and_sends_nothing(self):
         done = subprocess.run(

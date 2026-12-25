@@ -106,6 +106,33 @@ local function uri(key: string): string?
 	return `rbxassetid://{assets[key]}`
 end
 
+-- Studio bundles the pictures of every look into one file (a texture pack) and
+-- uploads it, once for each look that has none. With thousands of looks at once
+-- Roblox refuses most of them, and looks without one are black in the game. So
+-- each different look gets its pack once (tools/upload/make_packs.luau), and
+-- every model that has this look is saved with its id.
+type Look = { class: string, maps: { [string]: string }, clear: boolean? }
+local looks: { [string]: Look } = {}
+local packs: { [string]: string } = {}
+if not pretend and fs.isFile(`{pack}/packs.json`) then
+	packs = serde.decode("json", fs.readFile(`{pack}/packs.json`))
+end
+
+local function bundle(look: any, clear: boolean?)
+	local maps, parts = {}, { look.ClassName, if clear then "clear" else "solid" }
+	for _, map in { "ColorMap", "MetalnessMap", "NormalMap", "RoughnessMap" } do
+		if look[map] ~= "" then
+			maps[map] = look[map]
+		end
+		table.insert(parts, (string.gsub(look[map], "%D", "")))
+	end
+	local key = string.sub(serde.hash("sha256", table.concat(parts, "|")), 1, 16)
+	looks[key] = { class = look.ClassName, maps = maps, clear = clear }
+	if packs[key] then
+		look.TexturePack = packs[key]
+	end
+end
+
 local function save(path: string, instance: any)
 	local folder = string.match(path, "^(.+)/") :: string
 	if not fs.isDir(`{out}/{folder}`) then
@@ -175,6 +202,7 @@ local function mesh(name: string, wanted: Mesh, found: Found, collide: string?):
 		if wanted.see_through then
 			look.AlphaMode = (Enum :: any).AlphaMode.Transparency
 		end
+		bundle(look, wanted.see_through)
 	end
 	return part, nil
 end
@@ -267,6 +295,7 @@ for name, maps in plan.surfaces do
 		for kind, key in maps do
 			made[MAPS[if kind == "Color" then "BaseColor" else kind]] = uri(key)
 		end
+		bundle(made)
 		save(`surfaces/{file}.rbxm`, made)
 	end
 	variant(name, surface.base)
@@ -313,6 +342,15 @@ for name, count in made do
 	print(`{name}: {count}`)
 end
 print(`{waiting} not uploaded or not read yet`)
+if not pretend then
+	local all, without = 0, 0
+	for key in looks do
+		all += 1
+		without += if packs[key] then 0 else 1
+	end
+	fs.writeFile(`{pack}/looks.json`, serde.encode("json", looks))
+	print(`{all} looks, {without} without a texture pack (tools/upload/ids.py packs)`)
+end
 table.sort(problems)
 for _, problem in problems do
 	print(`PROBLEM {problem}`)

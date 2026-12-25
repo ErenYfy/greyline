@@ -11,6 +11,7 @@ Nothing here runs before Eren says yes to uploading. The key stays in the enviro
 | 5. Upload | that computer | the same without `--dry-run` | two to three hours |
 | 6. Read the mesh ids | that computer | `python tools/upload/ids.py plugin <pack>`, start Studio until its log says `GLMESH done`, then `ids.py read <pack>` | minutes |
 | 7. Build the game's files | anywhere, with `journal.jsonl` and `meshes.json` from the pack | `lune run tools/upload/assemble.luau <pack>`, then a pull request with `assets`, `surfaces`, both `Ids.luau` and `Pictures.luau` | seconds |
+| 7b. Texture packs | that computer, then anywhere | copy `looks.json` (step 7 writes it) to that pack, `python tools/upload/ids.py packs <pack>`, open an **empty** place in Studio until its log says `GLPACK done`, `ids.py packs-read <pack>`, then step 7 again with its `packs.json` | about an hour |
 | 8. Build the places | that computer | `rojo build hideout.project.json -o Hideout.rbxl`, `rojo build raid.project.json -o Raid.rbxl` | seconds |
 | 9. Get them ready | that computer | `python tools/upload/ids.py finish`, open each file in Studio, wait for the small window to say "Ready" | minutes |
 | 10. Publish | Eren, in Studio | `Hideout.rbxl` as a new private game, `Raid.rbxl` as a second place in it with "raid" in its name | minutes |
@@ -44,6 +45,8 @@ Colours of one item share their pictures: export.py counts a drawing once, whate
 - No picture has a square code (they look like QR codes), a link, contact data or a real brand. Barcodes are off too, to be safe. `--clean` takes the pictures without them from `art/clean` in the project's files (inventory pictures in `icons`). An item that is drawn again needs its clean picture made again; plan.py stops if one no longer fits.
 - `upload.py` sends 100 files, waits until all of them are approved, and stops for good when one is rejected or Roblox says anything about the account. Then a person looks before anyone goes on. Never go on with another account.
 - `--draft` sends models and their pictures as [drafts](https://create.roblox.com/docs/projects/assets/draft-status). Roblox's own page says consequences for small faults are lighter there, though not when many come in a short time. The owner turns "Asset Draft Status" on first (Creator Dashboard, Settings, Advanced).
+
+**Texture packs.** For every `SurfaceAppearance` and `MaterialVariant` without one, Studio bundles its pictures into a texture pack and uploads it by itself, as soon as the place is open. We have 5,641 of them with 2,267 different looks. All at once Roblox refuses most ("429"), and a look without a pack can stay black in the live game ([forum, December 2026](https://devforum.roblox.com/t/pbr-textures-fail-to-load-in-game-and-texturepack-uploads-return-http-429/5045469)). So never open our places in Studio before step 7b: it makes each pack once, slowly, and `assemble.luau` saves the id with every model that has this look.
 
 Good to know:
 
