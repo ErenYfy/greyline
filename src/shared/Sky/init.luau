@@ -81,10 +81,10 @@ type Key = {
 
 local NIGHT: Key = {
 	hour = 0,
-	brightness = 0.45,
-	ambient = { 20, 24, 34 },
-	outdoor = { 24, 30, 44 },
-	exposure = 0.05,
+	brightness = 0.8, -- the moon
+	ambient = { 70, 78, 98 },
+	outdoor = { 98, 110, 140 },
+	exposure = 0.3,
 	air = { 34, 42, 58 },
 	decay = { 18, 22, 32 },
 	cloud = { 44, 50, 62 },

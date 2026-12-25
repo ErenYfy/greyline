@@ -644,7 +644,14 @@ local function inside(self: any, cut: (Rect, { Rect }) -> { Rect })
 							if o.w >= o.d then 0 else 90
 						)
 						if lit then
-							self.s:light(o.x + u, y - 1, o.z + v, 32, 0.7, { 236, 238, 236 })
+							self.s:light(
+								o.x + u,
+								y - 1,
+								o.z + v,
+								math.min(32, o.storeys[storey] + 7),
+								0.7,
+								{ 236, 238, 236 }
+							)
 						end
 					end
 				end

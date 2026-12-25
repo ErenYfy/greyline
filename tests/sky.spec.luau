@@ -47,7 +47,10 @@ return {
 		local made = Sky.look(15.6, cloudy)
 		assert(math.abs(made.brightness - 2.4) < 1e-6 and math.abs(made.density - 0.36) < 1e-6)
 		assert(math.abs(made.haze - 2.1) < 1e-6 and math.round(made.outdoor[2]) == 112)
-		assert(Sky.look(0, cloudy).outdoor[2] < 40, "the night isn't dark")
+		-- Seen in Studio: at 30 the night outside is pure black.
+		local night, day = Sky.look(0, cloudy), Sky.look(12, cloudy)
+		assert(night.outdoor[2] > 80 and night.outdoor[2] < day.outdoor[2], "the night is black, or no night")
+		assert(night.brightness < day.brightness / 3, "the night isn't dark")
 	end,
 	["enemies see less at night and in fog, and hear less in rain"] = function()
 		assert(Sky.daylight(12) == 1 and Sky.daylight(0) == 0.25 and Sky.daylight(23.9) == 0.25)
