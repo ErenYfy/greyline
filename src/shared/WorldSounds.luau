@@ -107,7 +107,16 @@ end
 
 -- Studs from one footfall to the next at this speed.
 function WorldSounds.stride(speed: number): number
-	return 1.4 + 0.2 * speed
+	-- Two steps a second at a walk, nearly three at a run.
+	speed = math.max(speed, 1)
+	return speed / (0.8 + speed / 9.2)
+end
+
+local RUNS = 13 -- studs per second
+
+-- Walking and running are different recordings.
+function WorldSounds.gait(speed: number): "walk" | "run"
+	return if speed > RUNS then "run" else "walk"
 end
 
 -- Volume of a footfall and how far it carries, or nil when it is silent.
@@ -117,7 +126,7 @@ function WorldSounds.step(speed: number, crouched: boolean): (number?, number)
 	if reach == nil then
 		return nil, 0
 	end
-	return if crouched then 0.12 elseif speed > 13 then 0.6 else 0.32, reach * 2
+	return if crouched then 0.12 elseif speed > RUNS then 0.6 else 0.32, reach * 2
 end
 
 -- What food and drink come in, by the sound of eating it.

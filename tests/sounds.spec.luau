@@ -84,11 +84,13 @@ return {
 		local crouch, crouchReach = WorldSounds.step(6, true)
 		assert(sprint > walk and walk > crouch and sprintReach > walkReach and walkReach > crouchReach)
 		assert(WorldSounds.step(0.5, false) == nil)
-		-- Two to three and a half steps a second, like people.
-		for _, speed in { 6, 11, 18 } do
+		-- Steps a second, like people: creeping, walking, running.
+		for speed, wanted in { [6] = 1.45, [11] = 2, [18] = 2.75 } do
 			local pace = speed / WorldSounds.stride(speed)
-			assert(pace > 1.7 and pace < 3.7, `{pace} steps a second at {speed}`)
+			assert(math.abs(pace - wanted) < 0.1, `{pace} steps a second at {speed}`)
 		end
+		assert(WorldSounds.stride(0) > 0)
+		assert(WorldSounds.gait(11) == "walk" and WorldSounds.gait(18) == "run")
 	end,
 	["picking up, moving and dropping an item each sound right"] = function()
 		local bandage, rounds = { uid = "b", id = "bandage" }, { uid = "r", id = "ammo_556_fmj", count = 10 }
