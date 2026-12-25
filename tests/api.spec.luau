@@ -94,4 +94,13 @@ return {
 			assert(limit < lowest, `{place}: parts at {lowest} are removed at {limit}`)
 		end
 	end,
+	["Studio doesn't turn the light back to the old kind"] = function()
+		-- Without this property Studio takes the place for an old one and
+		-- gives it the "Retro" colours when it opens.
+		for _, place in { "raid", "hideout", "look" } do
+			local tree = serde.decode("json", fs.readFile(`{place}.project.json`)).tree
+			local light = tree.Lighting["$properties"]
+			assert(light.Technology == "Unified", `{place}: Technology is {light.Technology}`)
+		end
+	end,
 }

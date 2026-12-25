@@ -53,7 +53,7 @@ Good to know:
 - Every step can be stopped and run again. Step 5 continues from `journal.jsonl`, and never sends a file twice that Roblox has confirmed. Send three small files first (`--most 3`) and look at them.
 - Roblox's own pages disagree on how many sounds may be uploaded in a month (100 or 2,000 with an ID check). When it says stop, models and pictures go on, and the game stays silent only where a sound is missing. The gun, step and hit sounds go first.
 - Publishing from Studio is on purpose: Roblox warns that its publishing interface leaves out `SurfaceAppearance`, which all our models use.
-- Step 9 is needed because only Studio can work out the shapes that models block people and shots with. Without it every prop blocks in Studio's rough default shape.
+- Step 9 is needed because only Studio can work out the shapes that models block people and shots with. Without it every prop blocks in Studio's rough default shape. The tool makes each mesh once with the wanted shape and puts that on all its parts, because setting `CollisionFidelity` before Studio has fetched a mesh leaves the shape of a box.
 - The two places find each other by name (`shared/Raid/Places`), so no ids are typed in. Saves turn on by themselves in a published game.
 - The game settings must have the avatar type R15, which new games do.
 - Tests: `python tools/upload/test_upload.py` uploads to a pretend Roblox with limits, broken files and stops halfway.

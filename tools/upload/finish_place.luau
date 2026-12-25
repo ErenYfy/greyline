@@ -6,10 +6,12 @@
 --
 -- tools/upload/ids.py finish puts it into the plugins folder.
 
+local AssetService = game:GetService("AssetService")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SLICE = 0.03 -- seconds of work between two frames, so Studio stays usable
+local AT_ONCE = 8 -- meshes that are fetched at the same time
+local TRIES = 4
 
 local shelf = ServerStorage:FindFirstChild("Assets")
 if shelf == nil or not RunService:IsEdit() then
@@ -33,36 +35,111 @@ local SHAPES = {
 	exact = Enum.CollisionFidelity.PreciseConvexDecomposition,
 	window = Enum.CollisionFidelity.PreciseConvexDecomposition,
 }
-local todo = {}
+local BOX = Enum.CollisionFidelity.Box
+
+-- Setting CollisionFidelity on a part whose mesh Studio hasn't fetched yet changes
+-- the setting but leaves the shape of a box. So every mesh is made once with the
+-- wanted shape and then put on all parts that use it.
+local boxes = {}
+local jobs = {}
+local byKey = {}
+local count = 0
 for _, part in shelf:GetDescendants() do
 	if part:IsA("MeshPart") then
 		local model = part:FindFirstAncestorOfClass("Model")
-		local shape = SHAPES[model and model:GetAttribute("Collide") or ""] or Enum.CollisionFidelity.Box
-		if part.CollisionFidelity ~= shape then
-			table.insert(todo, { part = part, shape = shape })
+		local shape = SHAPES[model and model:GetAttribute("Collide") or ""] or BOX
+		if shape == BOX then
+			if part.CollisionFidelity ~= BOX then
+				table.insert(boxes, part)
+				count += 1
+			end
+			continue
 		end
+		local key = `{part.MeshId} {shape.Name} {part.RenderFidelity.Name}`
+		local job = byKey[key]
+		if job == nil then
+			job = { mesh = part.MeshId, shape = shape, detail = part.RenderFidelity, parts = {} }
+			byKey[key] = job
+			table.insert(jobs, job)
+		end
+		table.insert(job.parts, part)
+		count += 1
 	end
 end
 
 local failed = 0
-local since = os.clock()
-for i, job in todo do
-	local part = job.part
-	local ok, problem = pcall(function()
-		part.CollisionFidelity = job.shape
-	end)
+local done = 0
+
+local function finished(part: MeshPart, ok: boolean, problem: any)
+	done += 1
+	label.Text = `Please wait: {done} of {count}`
 	if not ok then
 		failed += 1
 		warn(`GLPLACE {part:GetFullName()}: {problem}`)
 	end
-	if os.clock() - since > SLICE then
-		label.Text = `Please wait: {i} of {#todo}`
-		task.wait()
-		since = os.clock()
+end
+
+local function make(job): (boolean, any)
+	local ok, made
+	for try = 1, TRIES do
+		ok, made = pcall(function()
+			return AssetService:CreateMeshPartAsync(Content.fromUri(job.mesh), {
+				CollisionFidelity = job.shape,
+				RenderFidelity = job.detail,
+			})
+		end)
+		if ok then
+			break
+		end
+		task.wait(2 ^ try)
 	end
+	return ok, made
+end
+
+for _, part in boxes do
+	finished(
+		part,
+		pcall(function()
+			part.CollisionFidelity = BOX
+		end)
+	)
+end
+
+local nextJob = 0
+local working = AT_ONCE
+for _ = 1, AT_ONCE do
+	task.spawn(function()
+		while nextJob < #jobs do
+			nextJob += 1
+			local job = jobs[nextJob]
+			local ok, made = make(job)
+			for _, part in job.parts do
+				if not ok then
+					finished(part, false, made)
+					continue
+				end
+				finished(
+					part,
+					pcall(function()
+						local size = part.Size
+						part:ApplyMesh(made)
+						part.Size = size
+					end)
+				)
+			end
+			if ok then
+				made:Destroy()
+			end
+			task.wait()
+		end
+		working -= 1
+	end)
+end
+while working > 0 do
+	task.wait(0.1)
 end
 
 label.Text = if failed == 0
 	then "Ready. Now: File > Publish to Roblox As"
 	else `{failed} shapes didn't work. Please tell Claude before publishing.`
-print(`GLPLACE done, {#todo} shapes, {failed} failed`)
+print(`GLPLACE done, {count} shapes from {#jobs} meshes, {failed} failed`)
