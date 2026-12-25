@@ -73,7 +73,7 @@ recipes.flash = {
 			vital = true,
 		},
 	},
-	lamp = { colour = { 255, 188, 112 }, bright = 2.6, range = 16, seconds = 0.045 },
+	lamp = { colour = { 255, 188, 112 }, bright = 3.4, range = 20, seconds = 0.045 },
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.
@@ -97,17 +97,30 @@ recipes.jet = {
 	},
 }
 
--- Gas that comes after the bullet. Thin: it must never hide the sights.
+-- Gas that comes after the bullet: a quick thick puff, and a thin rest that
+-- hangs about. It must never hide the sights for long.
 recipes.muzzleSmoke = {
 	puffs = {
 		{
 			picture = "smoke",
+			count = 2,
+			life = { 0.09, 0.17 },
+			speed = { 9, 20 },
+			spread = 14,
+			size = { { 0, 0.18 }, { 0.5, 0.7 }, { 1, 0.95 } },
+			clear = { { 0, 0.45 }, { 0.4, 0.62 }, { 1, 1 } },
+			colour = { { 206, 200, 188 } },
+			drag = 9,
+			spin = { -90, 90 },
+		},
+		{
+			picture = "smoke",
 			count = 3,
-			life = { 0.35, 0.9 },
+			life = { 0.4, 1.1 },
 			speed = { 3, 11 },
-			spread = 9,
-			size = { { 0, 0.16 }, { 0.3, 0.7 }, { 1, 1.5 } },
-			clear = { { 0, 0.8 }, { 0.15, 0.78 }, { 1, 1 } },
+			spread = 11,
+			size = { { 0, 0.18 }, { 0.3, 0.8 }, { 1, 1.8 } },
+			clear = { { 0, 0.74 }, { 0.15, 0.76 }, { 1, 1 } },
 			colour = { GAS },
 			drag = 6,
 			rise = 0.5,
@@ -122,13 +135,13 @@ recipes.portSmoke = {
 	puffs = {
 		{
 			picture = "smoke",
-			count = 2,
-			life = { 0.16, 0.4 },
-			speed = { 4, 9 },
-			spread = 16,
-			size = { { 0, 0.07 }, { 0.4, 0.26 }, { 1, 0.5 } },
-			clear = { { 0, 0.62 }, { 0.3, 0.72 }, { 1, 1 } },
-			colour = { { 188, 180, 166 } },
+			count = 3,
+			life = { 0.16, 0.42 },
+			speed = { 5, 13 },
+			spread = 13,
+			size = { { 0, 0.07 }, { 0.4, 0.34 }, { 1, 0.62 } },
+			clear = { { 0, 0.4 }, { 0.3, 0.62 }, { 1, 1 } },
+			colour = { { 214, 200, 168 }, { 176, 172, 164 } },
 			drag = 8,
 			rise = 0.8,
 			spin = { -60, 60 },
@@ -182,11 +195,11 @@ local function dust(colour: Shade, count: number, more: number, tint: number): P
 	return {
 		picture = "dust",
 		count = count,
-		life = { 0.35, 0.95 },
-		speed = { 2, 10 },
+		life = { 0.35, 1.15 },
+		speed = { 3, 15 },
 		spread = 24,
-		size = { { 0, 0.16 }, { 0.2, 0.8 * more }, { 1, 1.7 * more } },
-		clear = { { 0, 0.15 }, { 0.3, 0.4 }, { 1, 1 } },
+		size = { { 0, 0.2 }, { 0.12, 0.8 * more }, { 1, 2.1 * more } },
+		clear = { { 0, 0.05 }, { 0.25, 0.36 }, { 1, 1 } },
 		colour = { colour },
 		drag = 5,
 		rise = -1.5,
@@ -199,9 +212,9 @@ end
 local function bits(picture: string, colour: Shade, count: number, size: number, tint: number): Puff
 	return {
 		picture = picture,
-		count = count,
-		life = { 0.35, 0.8 },
-		speed = { 7, 22 },
+		count = count + 3,
+		life = { 0.4, 0.95 },
+		speed = { 8, 26 },
 		spread = 38,
 		size = { { 0, size }, { 1, size * 0.8 } },
 		clear = { { 0, 0 }, { 0.85, 0 }, { 1, 1 } },

@@ -9,12 +9,15 @@ export type Kick = {
 	side: number, -- radians, camera left (+) or right (-)
 	back: number, -- studs, gun toward the shoulder
 	tilt: number, -- radians, gun up
+	yaw: number, -- radians, gun left (+) or right (-)
 	roll: number, -- radians
 }
 
 local Recoil = {}
 
 local STEADY: { [Movement.Stance]: number } = { stand = 1, crouch = 0.85, prone = 0.62 }
+-- The first shots jump the most, then the shooter leans into it.
+local LEANT, FIRST, OVER = 0.55, 0.65, 3 -- share left in the end, on top at first, in so many shots
 
 -- Repeatable noise in -1..1.
 local function noise(n: number): number
@@ -30,15 +33,16 @@ function Recoil.shot(
 	skill: number?
 ): Kick
 	local steady = (1 + (recoil.aimed - 1) * aimed) * STEADY[stance] * (skill or 1)
-	-- The first shots jump the most, then the shooter leans into it.
-	local lean = 0.62 + 0.55 * math.exp(-(shotInBurst - 1) / 3)
-	local drift = math.sin(shotInBurst * 0.45) * 0.5 + noise(shotInBurst) * 0.5
+	local lean = LEANT + FIRST * math.exp(-(shotInBurst - 1) / OVER)
+	-- Slowly over to one side and back, with every shot a little off that way.
+	local drift = math.sin(shotInBurst * 0.45) * 0.55 + noise(shotInBurst) * 0.45
 	return {
 		climb = math.rad(recoil.climb * steady * lean * (1 + 0.15 * noise(shotInBurst + 50))),
 		side = math.rad(recoil.side * steady * drift),
 		back = recoil.kick * steady * (1 + 0.12 * noise(shotInBurst + 90)),
-		tilt = math.rad(recoil.tilt * steady),
-		roll = math.rad(recoil.tilt * 0.6 * steady * noise(shotInBurst + 20)),
+		tilt = math.rad(recoil.tilt * steady * (0.75 + 0.25 * lean) * (1 + 0.15 * noise(shotInBurst + 7))),
+		yaw = math.rad(recoil.tilt * 0.4 * steady * noise(shotInBurst + 33)),
+		roll = math.rad(recoil.tilt * 0.9 * steady * noise(shotInBurst + 20)),
 	}
 end
 

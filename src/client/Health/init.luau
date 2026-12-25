@@ -65,6 +65,9 @@ function Health.start()
 		end
 		body = new
 		Screen.show(new, hit)
+		if hit and hit > 0 then
+			GunController.jolt(math.clamp(hit / 30, 0.3, 2))
+		end
 		for _, listener in listeners do
 			task.spawn(listener, new)
 		end

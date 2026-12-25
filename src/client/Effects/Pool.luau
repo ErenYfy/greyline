@@ -1,6 +1,7 @@
 --!strict
 -- Turns recipes into particles. Each recipe has a few spots that are moved to
 -- where it is needed next, so shooting creates nothing.
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -196,7 +197,23 @@ function Pool.play(name: string, at: CFrame, scale: number?, tint: Color3?, lamp
 	Pool.fire(spot, scale or 1, tint, lamp)
 end
 
+-- Fetches every picture once, or the first hole of its kind shows up seconds
+-- after the shot. Roblox only does that for things that wear the pictures.
+local function fetch()
+	local wearing = {}
+	for _, id in Pictures.all() do
+		local decal = Instance.new("Decal")
+		decal.Texture = id
+		table.insert(wearing, decal)
+	end
+	ContentProvider:PreloadAsync(wearing)
+	for _, decal in wearing do
+		decal:Destroy()
+	end
+end
+
 function Pool.start()
+	task.spawn(fetch)
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		for light, till in lit do

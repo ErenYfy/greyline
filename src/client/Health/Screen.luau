@@ -21,7 +21,7 @@ local blur: BlurEffect
 local health, pain = 1, false
 local edge, washed = 0, 0
 local blow = Spring.new(0, 9, 1)
-local flinch = Spring.new(Vector3.zero, 16, 0.7)
+local flinch = Spring.new(Vector3.zero, 21, 0.5) -- quick, and swings past
 local flinched = Vector3.zero
 local clock = 0
 
@@ -61,7 +61,7 @@ end
 -- Knocks the view about; 1 is a rifle round in the chest.
 function Screen.jolt(strength: number)
 	local side = if math.random() < 0.5 then -1 else 1
-	flinch:push(Vector3.new(1, side * (0.4 + math.random() * 0.6), 0) * FLINCH * strength * 45)
+	flinch:push(Vector3.new(1, side * (0.4 + math.random() * 0.6), 0) * FLINCH * strength * 80)
 end
 
 function Screen.show(body: Body.Body, hit: number?)
