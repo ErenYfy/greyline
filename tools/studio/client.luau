@@ -230,6 +230,11 @@ local function nearest()
 	return best, far
 end
 
+-- The hideout has no body to walk with.
+local Mover = if workspace:GetAttribute("WatchRaid")
+	then require(game:GetService("ReplicatedStorage").Client.Mover)
+	else nil
+
 RunService:BindToRenderStep("WatchLook", Enum.RenderPriority.Camera.Value - 1, function()
 	local camera = workspace.CurrentCamera
 	local body = me.Character
@@ -243,7 +248,9 @@ RunService:BindToRenderStep("WatchLook", Enum.RenderPriority.Camera.Value - 1, f
 	elseif way.Magnitude > 0 then
 		camera.CFrame = CFrame.lookAt(from, from + way)
 	end
-	if humanoid and humanoid.Health > 0 then
+	if Mover then
+		Mover.steer = way
+	elseif humanoid and humanoid.Health > 0 then
 		humanoid:Move(way)
 	end
 end)

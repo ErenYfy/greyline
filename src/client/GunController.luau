@@ -45,6 +45,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Sleeves = require("./Sleeves")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
+local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
 
 local GunController = {}
@@ -537,9 +538,26 @@ function GunController.rested(): boolean
 	return held ~= nil and rest > 0
 end
 
+local nodded = 0 -- radians the last frame's step tipped the view
+
+-- The head goes with every step. Roblox keeps the tilt up and down from frame
+-- to frame, so only the change goes on top; the roll it forgets.
+local function nod(camera: Camera)
+	local tread = Mover.tread()
+	if tread == nil then
+		return
+	end
+	local head = Tread.head(tread, Ease.smooth(aim))
+	camera.CFrame *= CFrame.Angles(head.pitch - nodded, 0, 0) * CFrame.Angles(0, 0, head.roll)
+	nodded = head.pitch
+end
+
 function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
+	if camera then
+		nod(camera)
+	end
 	stepStow(dt)
 	if camera == nil then
 		return
@@ -591,7 +609,8 @@ function GunController.step(dt: number)
 			shown,
 			sprint,
 			dt,
-			shake()
+			shake(),
+			Mover.tread()
 		),
 		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
 	})

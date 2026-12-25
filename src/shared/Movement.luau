@@ -13,6 +13,16 @@ Movement.CROUCH_COUNTS = 0.5 -- from here on it is quiet and hard to see
 Movement.PRONE = 2.6
 Movement.AIM = 0.62 -- multiplier with the sights up
 Movement.JUMP = 24 -- upward speed
+Movement.ASKEW = 0.86 -- multiplier straight to the side
+Movement.BACK = 0.7 -- and backwards
+
+-- Studs per second gained or lost in a second. A body has weight: a run takes a
+-- moment to build up and to stop.
+Movement.GAIN = 30
+Movement.GAIN_RUN = 9 -- from a walk on up
+Movement.LOSE = 38
+Movement.AIR = 5 -- off the ground there is nothing to push against
+Movement.LADEN = 0.4 -- how much of it a full load takes away
 
 Movement.STAND_EYE = 0
 Movement.CROUCH_EYE = -1.55
@@ -35,6 +45,45 @@ function Movement.speed(stance: Stance, sprinting: boolean, aimed: number, depth
 		elseif sprinting then Movement.SPRINT
 		else Movement.WALK
 	return base * (1 + (Movement.AIM - 1) * aimed)
+end
+
+-- Slower to the side and backwards. `right` and `ahead` are what the keys ask for.
+function Movement.askew(right: number, ahead: number): number
+	local length = math.sqrt(right * right + ahead * ahead)
+	if length < 0.01 then
+		return 1
+	end
+	local side, back = math.abs(right) / length, math.max(0, -ahead) / length
+	return 1 - (1 - Movement.ASKEW) * side * side - (1 - Movement.BACK) * back * back
+end
+
+-- The velocity a moment later, on its way to the wanted one. `load` is 0 to 1.
+function Movement.glide(now: Vector3, wanted: Vector3, grounded: boolean, load: number, dt: number): Vector3
+	local way = wanted - now
+	local far = way.Magnitude
+	if far < 1e-3 then
+		return wanted
+	end
+	local rate = if not grounded
+		then Movement.AIR
+		elseif way:Dot(now) < 0 or wanted.Magnitude < now.Magnitude - 0.1 then Movement.LOSE
+		elseif
+			now.Magnitude > Movement.WALK * 0.95 and wanted.Magnitude > now.Magnitude
+		then Movement.GAIN_RUN
+		else Movement.GAIN
+	local step = rate * (1 - Movement.LADEN * math.clamp(load, 0, 1)) * dt
+	return if step >= far then wanted else now + way * (step / far)
+end
+
+-- What is left of a velocity at a wall: along it at a slant, nothing head-on.
+function Movement.along(velocity: Vector3, normal: Vector3): Vector3
+	local flat = normal * Vector3.new(1, 0, 1)
+	local into = if flat.Magnitude > 0.7 then -velocity:Dot(flat.Unit) else 0 -- a slope isn't a wall
+	if into <= 0 then
+		return velocity
+	end
+	local share = into / velocity.Magnitude
+	return (velocity + flat.Unit * into) * math.clamp((1 - share) / 0.25, 0, 1)
 end
 
 function Movement.eye(stance: Stance, depth: number?): number
