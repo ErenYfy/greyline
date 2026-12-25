@@ -79,6 +79,7 @@
 		},
 		"Lighting": {
 			"$properties": {
+				"Technology": "Unified",
 				"LightingStyle": "Realistic",
 				"PrioritizeLightingQuality": false,
 				"Brightness": 2,
