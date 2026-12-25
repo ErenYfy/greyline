@@ -110,7 +110,11 @@ return {
 		world.quit(first)
 		local data = game.saved.player_1
 		local bag = gone("bag")
-		bag.grids = { { { item = Inventory.new("tea_tin", "inside"), x = 0, y = 0 } } }
+		local gun = Inventory.new("ar556_sentry", "gun")
+		gun.parts = { magazine = gone("magazine") }
+		bag.grids = {
+			{ { item = Inventory.new("tea_tin", "inside"), x = 0, y = 0 }, { item = gun, x = 0, y = 2 } },
+		}
 		local n = 0
 		repeat
 			n += 1
@@ -123,8 +127,10 @@ return {
 			world.quit(player)
 		end
 		data = game.saved.player_1
-		assert(#data.lost == 1 and data.lost[1].uid == "bag", `{#data.lost} lost`)
-		assert(#data.parcels == 1 and #data.parcels[1].items == 1, "not one parcel")
-		assert(data.parcels[1].items[1].id == "tea_tin" and data.parcels[1].from == "stash")
+		assert(#data.lost == 2, `{#data.lost} lost`)
+		assert(data.lost[1].uid == "bag" and data.lost[2].uid == "magazine")
+		assert(#data.parcels == 1 and data.parcels[1].from == "stash", "not one parcel")
+		local items = data.parcels[1].items
+		assert(#items == 2 and items[1].id == "tea_tin" and items[2].id == "ar556_sentry")
 	end,
 }

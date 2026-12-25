@@ -171,6 +171,10 @@ local function prepare(player: Player, data: Data)
 				table.insert(loose, inner)
 			end
 			item.parts, item.grids = nil, nil
+		else
+			for _, inner in Inventory.repair(item) do
+				table.insert(loose, inner)
+			end
 		end
 		i += 1
 	end
