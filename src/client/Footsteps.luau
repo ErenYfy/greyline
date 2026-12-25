@@ -20,7 +20,7 @@ local WALK = Movement.WALK
 local NEAR = 125 -- studs, further away nobody's steps can be heard, even with a headset
 local UNDER = 4.2 -- studs from the middle of the body to just under the soles
 local OWN = 0.5 -- one's own steps are quieter than they'd be to others
-local FALLING = 0.3 -- seconds in the air before coming down makes a thump
+local FALLING = 0.15 -- seconds in the air before coming down makes a thump
 local JUMPED = 12 -- studs per second upwards
 local RUNG = 2.1 -- studs climbed from one rung to the next
 local THUD = 0.45 -- seconds a body takes to reach the ground
@@ -99,7 +99,8 @@ local function step(w: Walker, dt: number)
 	if not due and w.air == 0 and math.abs(way.Y / dt) < 3 then
 		return
 	end
-	local under = ground(w)
+	-- A jump is so low that the ground is nearly always in reach; for oneself it is known.
+	local under = if tread and not Mover.grounded then nil else ground(w)
 	if under == nil and onLadder(now) then
 		w.climbed += math.abs(way.Y)
 		w.air, w.moved = 0, 0
