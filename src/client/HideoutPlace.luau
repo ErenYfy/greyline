@@ -19,9 +19,10 @@ local Place = require(ReplicatedStorage.Shared.Hideout.Place)
 local Pointer = require("./Pointer")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 local Sfx = require("./Sfx")
-local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Steps = require("./Steps")
 local Speed = require("./Speed")
 local Walk = require(ReplicatedStorage.Shared.Hideout.Walk)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 export type Way = "above" | "room" | "walk"
 
@@ -32,7 +33,7 @@ local ABOVE_FIELD, FIELD = 36, 66
 local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
-local STEP = 5.2 -- studs between footfalls
+local stride = 5.2 -- studs between footfalls, longer when running
 local SHADE = 0.4 -- seconds between looks at which lamps are near
 
 -- What belongs to the look down here; the rest of the lobby has its own.
@@ -343,15 +344,16 @@ local function stroll(dt: number)
 	stepped += math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
 	Mover.velocity = Vector3.new(nx - x, 0, nz - z) / dt -- the gun in the hands swings with it
 	x, z = nx, nz
-	if stepped > STEP then
+	if stepped > stride then
 		stepped = 0
-		Sfx.at(Sounds.takes("steps/concrete"), Vector3.new(x, feet, z), 0.22, 60)
+		stride = WorldSounds.stride(speed)
+		Sfx.at((Steps.take("concrete", speed)), Vector3.new(x, feet, z), if runs then 0.36 else 0.22, 60)
 	end
 end
 
 local function goal(room: string?): (CFrame, number)
 	if way == "walk" then
-		local bob = math.sin(stepped / STEP * math.pi) * 0.07
+		local bob = math.sin(stepped / stride * math.pi) * 0.07
 		return CFrame.new(x, feet + Walk.EYE + bob, z) * CFrame.fromOrientation(
 			math.rad(pitch),
 			math.rad(yaw),

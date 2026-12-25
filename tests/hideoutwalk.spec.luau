@@ -105,6 +105,11 @@ local function start(): any
 				world.steps += 1
 			end,
 		},
+		["./Steps"] = {
+			take = function()
+				return {}
+			end,
+		},
 	}
 	function load(file: string): any
 		local environment = setmetatable({

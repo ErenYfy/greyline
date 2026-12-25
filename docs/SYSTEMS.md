@@ -173,7 +173,7 @@ While night vision or a thermal sight is on, `client/Vision` changes `Lighting.A
 
 ## Sound files
 
-Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
+Footsteps have their own recordings for each pace, `steps/concrete_walk_1` and `steps/concrete_run_1` (`client/Steps`); a ground without them uses `steps/concrete_1` for both. Every sound is asked for by the name of its file, such as `steps/wood` or `guns/bastion/shot`; `_1`, `_2` at the end are takes. After uploading, the ids go in `shared/Sounds/Ids.luau` and nowhere else. A name without an id is silent. A new gun names its set from `shared/Guns/Sounds`, where each set says which real guns it is for.
 
 A kind in `Map/Loose` names what it sounds like (`sound`) and how it rolls (`rolls`). `Health/Using` names the sound of eating or using something, and `WorldSounds.item` picks what an item sounds like in the hand from what it is, so new ones only need those. Changes in the hideout are heard through `Hideout/Heard`, whoever makes them.
 

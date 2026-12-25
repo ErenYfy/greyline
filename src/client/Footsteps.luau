@@ -8,18 +8,23 @@ local RunService = game:GetService("RunService")
 
 local Acts = require("./Acts")
 local Sfx = require("./Sfx")
+local Steps = require("./Steps")
+local Movement = require(ReplicatedStorage.Shared.Movement)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Footsteps = {}
 
+local WALK = Movement.WALK
 local NEAR = 125 -- studs, further away nobody's steps can be heard, even with a headset
 local UNDER = 4.2 -- studs from the middle of the body to just under the soles
-local OWN = 0.55 -- one's own steps are quieter than they'd be to others
+local OWN = 0.7 -- one's own steps are quieter than they'd be to others
 local FALLING = 0.3 -- seconds in the air before coming down makes a thump
 local JUMPED = 12 -- studs per second upwards
 local RUNG = 2.1 -- studs climbed from one rung to the next
 local THUD = 0.45 -- seconds a body takes to reach the ground
+local APART = 0.4 -- studs each foot lands beside the middle
+local STARTS = 0.6 -- of a stride is done when somebody sets off, so the first step comes soon
 local GEAR = 60 -- studs that cloth and buckles carry
 
 type Walker = {
@@ -64,9 +69,12 @@ local function footfall(w: Walker, under: RaycastResult, speed: number)
 		return
 	end
 	w.steps += 1
-	local takes = Sounds.takes(`steps/{WorldSounds.ground(under.Material.Name)}`)
-	Sfx.at(takes, under.Position, volume * (if w.own then OWN else 1), reach)
-	if speed > 13 and w.steps % 2 == 0 then
+	local takes, paced = Steps.take(WorldSounds.ground(under.Material.Name), speed)
+	local side = w.root.CFrame.RightVector * (if w.steps % 2 == 0 then APART else -APART)
+	local weight = 0.85 + math.random() * 0.3 -- no two steps are as heavy
+	Sfx.at(takes, under.Position + side, volume * weight * (if w.own then OWN else 1), reach)
+	-- Recorded runs already have the kit moving in them.
+	if not paced and WorldSounds.gait(speed) == "run" and w.steps % 2 == 0 then
 		gear(w, "run", 0.22)
 	end
 end
@@ -80,7 +88,7 @@ local function step(w: Walker, dt: number)
 	if speed > 60 then
 		return -- put somewhere else, not walked there
 	end
-	w.moved += flat
+	w.moved = if speed < 1 then WorldSounds.stride(WALK) * STARTS else w.moved + flat
 	-- With the feet everybody can see, or by the distance.
 	local seen = Acts.steps(w.character)
 	local due = if seen then w.seen ~= nil and seen ~= w.seen else w.moved >= WorldSounds.stride(speed)
