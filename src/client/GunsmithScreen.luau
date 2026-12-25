@@ -166,7 +166,7 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 		if not here then
 			Models.with(names, function()
 				if shown == now then
-					shown = "" -- drawn on the next frame
+					shown, drawn = "", "" -- drawn on the next frame
 				end
 			end)
 		end

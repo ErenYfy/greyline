@@ -5,7 +5,7 @@ local Glow = {}
 
 local INDOORS = 0.5 -- share of the daylight that comes in through windows
 local LAMP = 0.85 -- right under one
-local FULL = 1 -- brightness of a lamp that is as good as it gets
+local FULL = 0.6 -- brightness of a lamp that is as good as it gets
 
 function Glow.sky(daylight: number, roofed: boolean): number
 	return if roofed then daylight * INDOORS else daylight
