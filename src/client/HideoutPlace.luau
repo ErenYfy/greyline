@@ -37,15 +37,17 @@ local SHADE = 0.4 -- seconds between looks at which lamps are near
 
 -- What belongs to the look down here; the rest of the lobby has its own.
 local AIR: { [string]: any } = {
-	Ambient = Color3.fromRGB(38, 38, 42),
-	OutdoorAmbient = Color3.fromRGB(38, 38, 42),
+	Ambient = Color3.fromRGB(62, 62, 68),
+	OutdoorAmbient = Color3.fromRGB(62, 62, 68),
 	Brightness = 0,
 	ClockTime = 0,
 	EnvironmentDiffuseScale = 0,
 	EnvironmentSpecularScale = 0.2,
 	ExposureCompensation = 0.4,
 }
-local DARK = Color3.fromRGB(26, 26, 32) -- Ambient without power
+local DARK = Color3.fromRGB(50, 50, 58) -- Ambient without power
+-- Roblox leaves out lamps as far away as they are from above.
+local HIGH_UP = Color3.fromRGB(128, 122, 112)
 
 -- What makes a noise, by model: the sound system plays `Sound` for everything
 -- tagged Hum whose `On` isn't false.
@@ -246,8 +248,6 @@ local function burn(on: boolean)
 		glow.part.Material = if on then glow.material else Enum.Material.SmoothPlastic
 		glow.part.Color = if on then glow.colour else glow.colour:Lerp(Color3.new(0.1, 0.1, 0.1), 0.75)
 	end
-	local ambient = if on then AIR.Ambient else DARK
-	Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
 end
 
 local function enter()
@@ -417,6 +417,10 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	end
 	-- Ceiling and south wall are in the way from above.
 	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.TOP
+	local ambient = if open then HIGH_UP elseif lit then AIR.Ambient else DARK
+	if Lighting.Ambient ~= ambient then
+		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
+	end
 	for _, each in built do
 		for name, folder in each.layers do
 			if string.sub(name, 1, 3) == "lid" or string.sub(name, 1, 4) == "near" then

@@ -51,6 +51,9 @@ local function ground()
 			local variant = `ground_{name}`
 			if MaterialService:FindFirstChild(variant) then
 				MaterialService:SetBaseMaterialOverride(kinds[name], variant)
+				-- Terrain multiplies a picture with its material's own colour,
+				-- which would make our coloured pictures nearly black.
+				terrain:SetMaterialColor(kinds[name], Color3.new(1, 1, 1))
 			end
 		end
 	end
