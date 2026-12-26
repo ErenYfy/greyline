@@ -550,7 +550,24 @@ local function startSearch(m: Mind, w: World, around: Vector3, running: Vector3)
 	m.wary = w.now + 60
 end
 
+-- Not a round left for the gun: out of here, and once nobody follows, that was it.
+local function outOfRounds(m: Mind, w: World, b: Body, c: Memory.Contact): Order
+	m.fight, m.search, m.patrolTo, m.post = nil, nil, nil, nil
+	Squad.stopFlanking(m.squad, m)
+	if not c.visible and w.now - c.seenAt > LOST * 2 then
+		Memory.forget(m.memory, c.who)
+		m.running = nil
+		return plain("patrol")
+	end
+	local order = getAway(m, w, b, c)
+	order.heal, order.target = false, nil
+	return order
+end
+
 local function fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
+	if b.armed and b.rounds <= 0 and not b.spares and not b.reloading then
+		return outOfRounds(m, w, b, c)
+	end
 	local f = m.fight
 	if f == nil or f.who ~= c.who then
 		f = newFight(c.who, w.now)
