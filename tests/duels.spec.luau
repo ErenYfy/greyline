@@ -1,6 +1,9 @@
 --!strict
 -- Being found by a drifter is bad, but there is always time to do something.
 local fights = require("./fights")
+local harness = require("./harness")
+local Gunner = harness.shared("Ai/Gunner")
+local Vector3 = harness.Vector3
 
 local TIMES = 40
 
@@ -25,5 +28,19 @@ return {
 			assert(quick <= TIMES * 0.15, `{quick} of {TIMES} within a second`)
 			assert(alive <= TIMES * 0.3, `{alive} of {TIMES} never fell`)
 		end
+	end,
+	["hardly anyone who just stands there dies of a shot in the head"] = function()
+		local heads = 0
+		for seed = 1, TIMES do
+			local taken = fights.duel("drifter", 0.5, 45, 0, seed).taken
+			heads += if string.find(taken[#taken], "head") then 1 else 0
+		end
+		assert(heads <= TIMES * 0.15, `{heads} of {TIMES}`)
+	end,
+	["a friend on another floor isn't in the line of fire"] = function()
+		local origin, ahead = Vector3.new(0, 4, 0), Vector3.new(0, 0, -1)
+		assert(Gunner.inTheWay({ Vector3.new(0, 3, -20) }, origin, ahead, 60))
+		assert(not Gunner.inTheWay({ Vector3.new(0, 17, -20) }, origin, ahead, 60))
+		assert(not Gunner.inTheWay({ Vector3.new(0, -160, -20) }, origin, ahead, 60))
 	end,
 }

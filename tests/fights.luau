@@ -208,6 +208,7 @@ export type Duel = {
 	alive: boolean, -- still, after 20 seconds
 	shots: number,
 	gun: string,
+	taken: { string }, -- every hit, where and how much
 }
 
 -- How long someone lives who never shoots back: `kind` sees a player at `away`
@@ -253,6 +254,7 @@ function fights.duel(id: string, danger: number, away: number, pace: number, see
 		alive = target.alive,
 		shots = shooter.shots,
 		gun = shooter.gun.id,
+		taken = target.taken or {},
 	}
 end
 

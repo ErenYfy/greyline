@@ -545,7 +545,11 @@ local function shoot(
 		if target.head == nil or not Eyes.clear(muzzle, target.head) then
 			return
 		end
-		e.gunner.aimHead = true
+		if not e.gunner.aimHead then
+			e.gunner.aimHead, e.gunner.peeking = true, true
+			return -- the barrel has to come up first
+		end
+		e.gunner.peeking = true
 	end
 	while Gunner.ready(e.gunner) and GunState.fire(arms.gun, arms.state, now) do
 		local ammo = GunLoad.fire(arms.item)

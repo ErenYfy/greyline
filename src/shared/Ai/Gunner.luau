@@ -14,6 +14,7 @@ export type Gunner = {
 	seed: number,
 	burst: number, -- rounds left in this burst
 	aimHead: boolean,
+	peeking: boolean, -- nothing but the head shows
 	side: number, -- where the first round goes past: -1 left, 1 right, 0 it's fired
 }
 
@@ -37,8 +38,12 @@ export type Input = {
 local Gunner = {}
 
 local TOLERANCE = 2.5 -- degrees the barrel may still trail behind
+local FLOOR = 7 -- studs above or below the line of fire where nobody is hit
 local GRAVITY = 35
 local FAR = 160 -- studs, from here on it takes single shots
+local LOW = Vector3.new(0, 0.5, 0) -- below the chest, where someone who taps aims
+local HIGH = 0.12 -- how much of the wobble goes up for them
+local SMALL = 2.5 -- how much worse they shoot at a head behind cover
 local WIDE = 2.6 -- studs the first round of someone who taps goes past
 local STALE = 2 -- seconds without the target before it starts over
 
@@ -53,6 +58,7 @@ function Gunner.new(look: Vector3, seed: number): Gunner
 		seed = seed,
 		burst = 0,
 		aimHead = false,
+		peeking = false,
 		side = 0,
 	}
 end
@@ -93,12 +99,15 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 		g.error = skill.wild
 		g.burst = 0
 		-- Never the head at once: a first burst can be survived with good armor.
-		g.aimHead = false
+		g.aimHead, g.peeking = false, false
 		g.side = if random() < 0.5 then -1 else 1
 	end
 	g.since = 0
 
 	local point = if g.aimHead and target.head then target.head else target.point
+	if skill.tap and not g.aimHead then
+		point -= LOW -- so that one that goes high is no head shot
+	end
 	local offset = point - input.eye
 	local distance = offset.Magnitude
 	local flight = distance / input.bulletSpeed
@@ -114,6 +123,7 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 		* (1 + math.min(pace, 1.5))
 		* (1 + input.shake)
 		* (if target.visible then 1 else 1.8)
+		* (if skill.tap and g.peeking then SMALL else 1)
 	-- Someone who taps only brings the gun up until the first round has left.
 	local warning = skill.tap ~= nil and g.side ~= 0
 	if not warning then
@@ -126,6 +136,9 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 	local wobble = math.rad(g.error) * 2.8
 	local x = math.noise(g.clock * 1.7, g.seed) * wobble
 	local y = math.noise(g.clock * 1.7, g.seed + 37.3) * wobble * 0.8
+	if skill.tap then
+		y = math.min(y, wobble * HIGH)
+	end
 	if warning then
 		-- Past them, close enough to hear and see it land.
 		x = g.side * (WIDE / math.max(distance, 5) + math.abs(x) * 0.5)
@@ -156,7 +169,7 @@ function Gunner.fired(g: Gunner, skill: Kinds.Skill, distance: number, random: (
 	if g.burst <= 0 then
 		local far = math.clamp(distance / FAR, 0.4, 1.3)
 		g.wait = skill.pause * far * (0.7 + random() * 0.6)
-		g.aimHead = random() < skill.head
+		g.aimHead, g.peeking = random() < skill.head, false
 	elseif skill.tap then
 		g.wait = skill.tap * (0.8 + random() * 0.5)
 	end
@@ -172,10 +185,14 @@ function Gunner.inTheWay(people: { Vector3 }, origin: Vector3, direction: Vector
 	if level.Magnitude < 0.01 then
 		return false
 	end
+	local slope = direction.Y / level.Magnitude
 	level = level.Unit
 	for _, position in people do
 		local offset = (position - origin) * Vector3.new(1, 0, 1)
 		local along = offset:Dot(level)
+		if math.abs(origin.Y + slope * along - position.Y) > FLOOR then
+			continue -- upstairs or down in the cellar
+		end
 		-- Wider further out, because the barrel wanders.
 		if along > 0 and along < reach and (offset - level * along).Magnitude < 1.8 + along * 0.04 then
 			return true
