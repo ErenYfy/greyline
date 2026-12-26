@@ -376,7 +376,8 @@ return {
 			for _, ended in { false, true } do
 				view.result = if ended then result else nil
 				for _, e in HudLayout.solve(view) do
-					local fits = e.soft or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
 				end
 			end
@@ -447,10 +448,8 @@ return {
 				end
 				local sheet = LobbyLayout.solve(view, screen)
 				for _, e in sheet do
-					local fits = e.soft or e.x >= 0
-						and e.y >= 0
-						and e.x + e.w <= size[1] + 1
-						and e.y + e.h <= size[2] + 1
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1 and e.y + e.h <= size[2] + 1
 					assert(fits, e.text)
 					if e.action then
 						names[e.action.name] = true

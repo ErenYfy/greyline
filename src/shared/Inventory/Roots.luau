@@ -61,6 +61,7 @@ local roots: { [string]: Space } = {
 	["@stove"] = { slots = {}, grids = { { w = 3, h = 2 }, { w = 3, h = 1 } }, across = 1 },
 	-- The half with the handle, and the one that falls to the front.
 	["@suitcase"] = { slots = {}, grids = { { w = 4, h = 2 }, { w = 4, h = 2 } }, across = 1 },
+	["@flatcase"] = { slots = {}, grids = { { w = 4, h = 2 } } },
 	-- One item lying on the ground. Big enough for anything.
 	["@ground"] = { slots = {}, grids = { { w = 8, h = 8 } } },
 }

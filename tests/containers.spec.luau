@@ -90,6 +90,8 @@ return {
 		local function at(kind: string, leaf: string, point: any): any
 			return Containers.moved(Containers.kinds[kind].leaves[leaf], 1) * point
 		end
+		local case = at("flatcase", "Bottom", Vector3.new(0, 0.2, 0.27))
+		assert(case.Y > 0.5 and case.Z < -0.25, tostring(case))
 		for _, kind in { "chest", "longbox" } do
 			local front = at(kind, "Lid", Vector3.new(0, 0.44, 0.2))
 			assert(front.Y > 0.6 and front.Z < -0.2, `{kind}: {front}`)
