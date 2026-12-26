@@ -36,7 +36,8 @@ end
 
 -- The place behind the menu, from tools/map/render.py.
 local TUNNEL = "#000 url(menu.png) center/100% 100%"
-local GAME = "linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
+-- A picture of the game when there is one in the folder.
+local GAME = "url(game.jpg) center/cover, linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
 
 local function hud(name: string, more: { [string]: any })
 	local view: any = {

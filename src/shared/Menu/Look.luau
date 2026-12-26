@@ -1,5 +1,6 @@
 --!strict
--- The new look, so far only of the main menu and the inventory: cold and dark,
+-- The new look, so far only of the main menu, the inventory and what stands
+-- over the game in a raid: cold and dark,
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
@@ -480,6 +481,99 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 			align = "middle",
 		})
 	end
+end
+
+local SOFT = 4
+
+-- Darkness without an edge behind letters that stand on the game itself, so they
+-- can be read on fog and snow too. It is full at x and gone `w` further on.
+function Look.shade(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	side: "left" | "right" | "middle",
+	fade: number?
+)
+	local wide = if side == "middle" then w / 2 else w
+	local function band(top: number, high: number, dark: number)
+		local thin = 1 - 0.65 * dark * (1 - (fade or 0))
+		if side ~= "right" then
+			add(
+				sheet,
+				{ x = x - wide, y = top, w = wide, h = high, fill = Look.back, fade = thin, fades = "left" }
+			)
+		end
+		if side ~= "left" then
+			add(sheet, { x = x, y = top, w = wide, h = high, fill = Look.back, fade = thin, fades = "right" })
+		end
+	end
+	-- Above and below it gets thinner in a few steps.
+	local step = math.max(1, math.floor(h * 0.05))
+	for i = 1, SOFT do
+		local dark = i / (SOFT + 1)
+		if y > 0 then
+			band(y + (i - 1) * step, step, dark)
+		end
+		band(y + h - i * step, step, dark)
+	end
+	local top = if y > 0 then y + SOFT * step else y
+	band(top, y + h - SOFT * step - top, 1)
+end
+
+Look.PROMPT = 38 -- how high a prompt is
+
+-- What a key does here, "[F]  Open", around `middle`. Without a key it is a quiet line.
+function Look.prompt(
+	sheet: Sheet.Sheet,
+	middle: number,
+	y: number,
+	s: number,
+	text: string,
+	colour: Colour?,
+	plain: boolean? -- it is dark there already
+)
+	local key, rest = string.match(text, "^%[(.-)%]%s*(.*)$")
+	local h = px(Look.PROMPT, s)
+	local words = rest or text
+	local wordsW = Look.width(words, Look.body, s)
+	local keyW = if key then math.max(h, Look.width(key, Look.body, s) + px(20, s)) else 0
+	local gap = if key then px(12, s) else 0
+	local w = keyW + gap + wordsW
+	local x = math.floor(middle - w / 2)
+	if not plain then
+		Look.shade(sheet, middle, y - px(5, s), w + px(160, s), h + px(10, s), "middle")
+	end
+	if key then
+		add(sheet, {
+			x = x,
+			y = y,
+			w = keyW,
+			h = h,
+			fill = Look.bone,
+			text = key,
+			look = true,
+			flat = true,
+			size = Look.body * s,
+			colour = Look.ink,
+			bold = true,
+			align = "middle",
+		})
+	end
+	-- A little more room than the letters should need, on both sides if they are in the middle.
+	local room = px(60, s)
+	add(sheet, {
+		x = if key then x + keyW + gap else x - room,
+		y = y,
+		w = wordsW + (if key then room else room * 2),
+		h = h,
+		text = words,
+		look = true,
+		size = Look.body * s,
+		colour = colour or (if key then Look.text else Look.dim),
+		align = if key then "left" else "middle",
+	})
 end
 
 -- The pages of the lobby. `page` is a page's name in client/LobbyScreen.

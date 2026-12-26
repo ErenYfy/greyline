@@ -1,6 +1,7 @@
 --!strict
 -- The rules of a raid: ways out, places to start, filling a raid, squads.
 local harness = require("./harness")
+local Keys = harness.shared("Keys")
 local Extracts = harness.shared("Raid/Extracts")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Inventory = harness.shared("Inventory")
@@ -348,6 +349,11 @@ return {
 		for i = 1, 12 do
 			table.insert(view.quests, { text = `Quest {i}`, count = "0/1" })
 		end
+		local wounds = 0
+		for _, e in HudLayout.solve(view) do
+			wounds += if string.find(e.text or "", "bleeding", 1, true) then 1 else 0
+		end
+		assert(wounds == 0, "a body that has faded says nothing")
 		view.status = {
 			body = body,
 			bodyFade = 0,
@@ -371,6 +377,20 @@ return {
 				end
 			end
 		end
+		view.phase, view.result = "waiting", nil
+		view.keys = function(text: string): string
+			return Keys.show({ interact = "CapsLock" }, text)
+		end
+		local own = false
+		for _, e in HudLayout.solve(view) do
+			own = own or e.text == "Caps Lock"
+			assert(e.x >= 0 and e.x + e.w <= 3840 and e.y + e.h <= 2160)
+		end
+		assert(own, "the keys are the player's own")
+		for _, line in HudLayout.KEYS do
+			assert(Keys.known(string.match(line, "^%[(.-)%]") or ""), line)
+		end
+		view.phase, view.result = "running", result
 		view.watching = "Somebody"
 		local said = {}
 		for _, e in HudLayout.solve(view) do
