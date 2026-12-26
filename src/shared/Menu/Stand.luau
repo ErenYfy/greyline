@@ -32,24 +32,33 @@ local ELBOWS = { left = math.rad(-5), right = math.rad(35) }
 -- space. They are as wide as the arms, so the grip goes into the right one and the
 -- handguard lies on the left one.
 local GRIP = Vector3.new(-0.12, -0.4, -0.1)
-local UNDER = Vector3.new(-0.1, -0.55, 0)
-local FORWARD = 0.95 -- how far ahead the left hand wants to be, as a share of the handguard
+local UNDER = Vector3.new(-0.1, -0.42, 0)
+local BEHIND = 0.25 -- how far the left hand goes behind the gun, at most
 -- A pistol: the grip again, and which way it points.
 local PISTOL = CFrame.new(1.1, -1.24, -0.95)
 	* CFrame.Angles(0, math.rad(50), 0)
 	* CFrame.Angles(math.rad(-58), 0, 0)
 local HAND = Vector3.new(1.08, -0.99, -0.5) -- low at the side; its end closes round the grip
 
--- The left hand is as far ahead as it likes to be, or as the arm reaches.
+-- The left hand is under the handguard where that is closest to the shoulder, and as far
+-- behind the gun as it takes to reach.
 local function support(rig: GunTypes.Rig, hold: CFrame): Vector3
 	local line = rig.grips.under
 	local front, back = line[1].Z, line[#line].Z
-	local at = Vector3.zero
-	for share = 1 - FORWARD, 0.99, 0.05 do
-		at = hold * (Grip.under(rig, front + (back - front) * share) * Stand.GUN + UNDER)
-		if (at - BodyPose.BODY.leftShoulder).Magnitude <= BodyPose.BODY.arm * 0.98 then
+	local shoulder = BodyPose.BODY.leftShoulder
+	local at, far = Vector3.zero, math.huge
+	for share = 0.2, 0.8, 0.1 do
+		local under = hold * (Grip.under(rig, front + (back - front) * share) * Stand.GUN + UNDER)
+		local away = (under - shoulder).Magnitude
+		if away < far then
+			at, far = under, away
+		end
+	end
+	for _ = 1, BEHIND / 0.05 do
+		if (at - shoulder).Magnitude <= BodyPose.BODY.arm then
 			break
 		end
+		at -= hold.RightVector * 0.05
 	end
 	return at
 end
