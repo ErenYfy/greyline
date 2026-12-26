@@ -238,9 +238,10 @@ return {
 	["the uniform list has every uniform there is a model for"] = function()
 		assert(Uniforms.pick("uniform_field_emr") == "uniform_field_emr")
 		assert(Uniforms.pick("nonsense") == Uniforms.DEFAULT and Uniforms.pick(nil) == Uniforms.DEFAULT)
-		local enemies = {}
+		local enemies, own = {}, 0
 		for _, uniform in Uniforms.list do
 			enemies[uniform.id] = uniform.enemy
+			own += if uniform.enemy then 0 else 1
 		end
 		for _, id in ofKind("uniform") do
 			assert(Uniforms.has(id) ~= (enemies[id] == true), id) -- nobody can pick what only enemies wear
@@ -255,7 +256,7 @@ return {
 				wear += if e.action and e.action.name == "pick" then 1 else 0
 				home += if e.action and e.action.arg == "raid" then 1 else 0
 			end
-			assert(wear == #Uniforms.list - 1 and home == 1)
+			assert(wear == own - 1 and home == 1) -- all but the one they have on
 		end
 	end,
 	["a player swings what they have, and a new item starts up"] = function()
