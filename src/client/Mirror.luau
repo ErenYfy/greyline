@@ -5,12 +5,14 @@ local Set = require(game:GetService("ReplicatedStorage").Shared.Menu.Set)
 
 export type Mirror = {
 	frame: ViewportFrame,
-	refresh: (self: Mirror) -> (), -- every frame while it is shown; it moves less often
+	refresh: (self: Mirror) -> (), -- every frame while it is shown
 }
 
--- It breathes slowly, and every move costs a whole new picture of all its gear:
--- this often is enough.
-local EVERY = 1 / 20
+-- It stands still: every move would cost a whole new picture of all its gear,
+-- and that made the frames of the raid uneven. So it's only drawn when it has
+-- something else on, and this often somebody looks whether it has.
+local EVERY = 0.15
+local STILL = 0 -- the moment of its breath it's drawn in
 
 local Mirror = {}
 Mirror.__index = Mirror
@@ -41,9 +43,13 @@ function Mirror.refresh(self: any)
 	if now - self.drawn < EVERY and size == self.size then
 		return
 	end
-	self.drawn, self.size = now, size
+	self.drawn = now
+	if size == self.size and not self.figure:changed() then
+		return
+	end
+	self.size = size
 	self.camera.CFrame = Set.camera(SHOT, size.X / math.max(1, size.Y))
-	self.figure:frame(now)
+	self.figure:frame(STILL)
 end
 
 return Mirror

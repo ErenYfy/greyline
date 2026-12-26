@@ -22,6 +22,7 @@ local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 
 export type Figure = {
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
+	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	destroy: (self: Figure) -> (),
 }
 
@@ -166,9 +167,13 @@ local function ready(self: any, gear: Instance?): boolean
 	return self.here and passed > SOON or passed > LATE
 end
 
-local function arm(self: any)
+local function needs(): ({ string }, Items.Item?, GunTypes.Gun?)
 	local item, gun = held()
-	local names = if item then Pieces.needs(item.id, item) else {}
+	return if item then Pieces.needs(item.id, item) else {}, item, gun
+end
+
+local function arm(self: any)
+	local names, item, gun = needs()
 	local now = table.concat(names, " ")
 	if now == self.gunNow then
 		return
@@ -230,6 +235,16 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 			piece.part.CFrame = turned * gun * piece.at
 		end
 	end
+end
+
+function Figure.changed(self: any): boolean
+	local from = if self.trader then Keepers.body(self.trader) else subject()
+	if from == nil then
+		return false
+	elseif self.model == nil or from ~= self.from or from:FindFirstChild("Gear") ~= self.gear then
+		return true
+	end
+	return self.trader == nil and table.concat((needs()), " ") ~= self.gunNow
 end
 
 function Figure.destroy(self: any)
