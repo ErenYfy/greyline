@@ -226,7 +226,8 @@ return {
 					xp = 5,
 				}, math.max(0.6, math.min(size[1] / 1920, size[2] / 1080)))
 				for _, e in sheet :: { any } do
-					local fits = e.soft or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
 				end
 				assert((words(sheet):find("100 metres") ~= nil) == (told ~= false))

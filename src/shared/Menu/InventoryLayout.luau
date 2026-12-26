@@ -154,6 +154,7 @@ local function title(item: Item): string
 		["@cabinet"] = "Living room cabinet",
 		["@stove"] = "Stove",
 		["@suitcase"] = "Suitcase",
+		["@flatcase"] = "Suitcase",
 		["@ground"] = "On the ground",
 		["@person"] = "Body",
 	}

@@ -389,6 +389,36 @@ local kinds: { [string]: Kind } = {
 		order = { 2, 1 },
 		loot = { "luggage", "luggage" },
 	},
+	-- One that already lies flat: only its upper half opens, like a lid.
+	flatcase = {
+		root = "@flatcase",
+		open = "Open the suitcase",
+		middle = Vector3.new(0, 0.2, 0),
+		leaves = {
+			Bottom = {
+				name = "Bottom",
+				with = {},
+				hinge = Vector3.new(0, 0.104, -0.256),
+				axis = Vector3.xAxis,
+				turn = -108,
+				time = 0.75,
+				sound = "furniture/suitcase_open",
+				handle = Vector3.new(0, 0.12, 0.3),
+			},
+		},
+		first = { { leaf = "Bottom", after = 0.3 } },
+		ready = 1.15,
+		spaces = {
+			{
+				leaf = "Bottom",
+				from = -0.29,
+				to = 0.29,
+				rows = { { y = 0.05, z = -0.11 }, { y = 0.05, z = 0.11 } },
+			},
+		},
+		order = { 1 },
+		loot = { "luggage" },
+	},
 }
 
 -- The same cupboard once more upstairs, without the china: for cloth.
