@@ -386,7 +386,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	local lines, letters = Look.name(name or "", w - px(6, s), (if small then 17 else 19) * s)
 	local top = if name
 			and name ~= ""
-			and (small or h < 70 * s)
+			and (small or h < 100 * s)
 		then px(if #lines > 1 then 20 else 15, s)
 		else 0
 	if #lines > 1 and h > 70 * s then
