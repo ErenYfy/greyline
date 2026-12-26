@@ -146,6 +146,14 @@ local function title(item: Item): string
 	local names: { [string]: string } = {
 		["@crate"] = "Crate",
 		["@cupboard"] = "Kitchen cupboard",
+		["@linen"] = "Linen cupboard",
+		["@dresser"] = "Chest of drawers",
+		["@chest"] = "Wooden chest",
+		["@longbox"] = "Long chest",
+		["@larder"] = "Larder",
+		["@cabinet"] = "Living room cabinet",
+		["@stove"] = "Stove",
+		["@suitcase"] = "Suitcase",
 		["@ground"] = "On the ground",
 		["@person"] = "Body",
 	}

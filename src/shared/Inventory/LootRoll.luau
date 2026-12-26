@@ -34,6 +34,29 @@ export type Place = {
 
 local LootRoll = {}
 
+local CLOTHES: { [string]: number } = {
+	hat_watchcap = 1.6,
+	hat_bandana = 1.4,
+	hat_ballcap = 1.2,
+	hat_shemagh_wrap = 0.8,
+	hat_beret = 0.8,
+	hat_patrol = 0.8,
+	hat_boonie = 0.6,
+	hat_ushanka = 0.5,
+	face_hollowmere_neoprene = 0.8,
+	face_hollowmere_shemagh = 0.8,
+	face_hollowmere_bala = 0.6,
+	eyes_ostrin_roamer = 0.5,
+}
+
+local LUGGAGE = table.clone(CLOTHES)
+LUGGAGE.brass_lighter = 1
+LUGGAGE.silver_coin = 0.6
+LUGGAGE.tea_tin = 0.6
+LUGGAGE.old_watch = 0.4
+LUGGAGE.pocket_compass = 0.3
+LUGGAGE.gold_chain = 0.3
+
 -- LootPoint's `Kind` attribute.
 local places: { [string]: Place } = {
 	shelf = {
@@ -105,6 +128,81 @@ local places: { [string]: Place } = {
 			old_watch = 0.3,
 			gold_chain = 0.15,
 		},
+	},
+	-- Among folded clothes.
+	linen = {
+		empty = 0.3,
+		rolls = { 1, 2 },
+		rarity = 1,
+		sorts = { money = 1.5 },
+		also = CLOTHES,
+	},
+	tools_chest = {
+		empty = 0.12,
+		rolls = { 1, 4 },
+		rarity = 0.95,
+		sorts = { ammo = 3, magazine = 1, medical = 1.5, part = 0.8, food = 1 },
+		also = {
+			duct_tape = 1.6,
+			pliers = 1.4,
+			bolts_box = 1.4,
+			wrench_adjust = 1.2,
+			cable_ties = 1,
+			copper_wire = 1,
+			spark_plugs = 1,
+			lamp_fuel = 0.6,
+			pressure_gauge = 0.5,
+			soldering_iron = 0.4,
+			multitool = 0.4,
+		},
+	},
+	-- A long chest has room for a gun or a bag.
+	trunk = {
+		empty = 0.12,
+		rolls = { 2, 4 },
+		rarity = 0.85,
+		sorts = {
+			ammo = 4,
+			magazine = 3,
+			part = 2,
+			gun = 0.8,
+			armor = 0.8,
+			bag = 1.2,
+			medical = 1.5,
+			worn = 1,
+		},
+		also = { duct_tape = 1, lamp_fuel = 0.8, fuel_canister = 0.4 },
+	},
+	parlour = {
+		empty = 0.4,
+		rolls = { 1, 2 },
+		rarity = 1,
+		sorts = { money = 2, food = 1.5 },
+		also = {
+			tea_tin = 2.2,
+			brass_lighter = 1.2,
+			silver_coin = 0.8,
+			old_watch = 0.4,
+			pocket_compass = 0.3,
+			field_camera = 0.3,
+			gold_chain = 0.2,
+			painkillers = 0.6,
+		},
+	},
+	oven = {
+		empty = 0.6,
+		rolls = { 1, 1 },
+		rarity = 1,
+		sorts = {},
+		also = { ration_can = 2, stew_can = 2, coffee_can = 1, tea_tin = 1 },
+	},
+	-- What somebody took along who had to leave.
+	luggage = {
+		empty = 0.35,
+		rolls = { 1, 2 },
+		rarity = 1,
+		sorts = { money = 3, food = 1.5, medical = 1.2 },
+		also = LUGGAGE,
 	},
 	safe = {
 		empty = 0.2,

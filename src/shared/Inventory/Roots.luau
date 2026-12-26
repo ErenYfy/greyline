@@ -11,6 +11,8 @@ export type Space = {
 }
 
 local POCKET = { w = 1, h = 1 }
+local DRAWER = { w = 2, h = 2 }
+local SHELVES = { w = 2, h = 3 } -- behind one door of the cabinet
 
 local roots: { [string]: Space } = {
 	["@person"] = {
@@ -46,6 +48,19 @@ local roots: { [string]: Space } = {
 		grids = { { w = 3, h = 1 }, { w = 3, h = 1 }, { w = 3, h = 3 }, { w = 3, h = 2 } },
 		across = 2,
 	},
+	["@linen"] = {
+		slots = {},
+		grids = { { w = 3, h = 1 }, { w = 3, h = 1 }, { w = 3, h = 3 }, { w = 3, h = 2 } },
+		across = 2,
+	},
+	["@dresser"] = { slots = {}, grids = { DRAWER, DRAWER, DRAWER }, across = 3 },
+	["@chest"] = { slots = {}, grids = { { w = 5, h = 3 } } },
+	["@longbox"] = { slots = {}, grids = { { w = 6, h = 3 } } },
+	["@larder"] = { slots = {}, grids = { { w = 4, h = 1 }, { w = 3, h = 2 } }, across = 1 },
+	["@cabinet"] = { slots = {}, grids = { SHELVES, SHELVES }, across = 2 },
+	["@stove"] = { slots = {}, grids = { { w = 3, h = 2 }, { w = 3, h = 1 } }, across = 1 },
+	-- The half with the handle, and the one that falls to the front.
+	["@suitcase"] = { slots = {}, grids = { { w = 4, h = 2 }, { w = 4, h = 2 } }, across = 1 },
 	-- One item lying on the ground. Big enough for anything.
 	["@ground"] = { slots = {}, grids = { { w = 8, h = 8 } } },
 }
