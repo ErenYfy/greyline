@@ -175,14 +175,26 @@ end
 -- Top right: letters on a soft dark edge, no box.
 local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	local left = (view.endsAt or view.now) - view.now
-	local w, row, gap = px(500, s), px(36, s), px(18, s)
+	local row, gap = px(36, s), px(18, s)
+	-- No wider than what is in it.
+	local w = px(320, s)
+	for _, exit in view.exits do
+		local def = Extracts.get(exit.id)
+		if def and (not exit.open or asks(def) ~= "") then
+			w = px(500, s)
+		end
+	end
+	for i = 1, math.min(#view.quests, QUESTS) do
+		local long = Look.width(view.quests[i].text, Look.body, s) + px(90, s)
+		w = math.clamp(long, w, px(500, s))
+	end
 	local edge = px(StatusLayout.EDGE, s)
 	local x, y = view.width - w - edge, edge - px(12, s)
 	local quests = math.min(#view.quests, QUESTS)
 	local h = px(62, s)
 		+ (if #view.exits > 0 then gap + #view.exits * row else 0)
 		+ (if quests > 0 then gap + quests * row else 0)
-	Look.shade(sheet, view.width, 0, px(960, s), y + h + px(50, s), "left")
+	Look.shade(sheet, view.width, 0, (w + edge) * 1.45, y + h + px(50, s), "left")
 	Look.words(sheet, x, y, w, s, Sheet.clock(left), {
 		size = 50,
 		bold = true,
@@ -226,29 +238,29 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	if status == "open" and exit.leaveAt then
 		return "", Look.text -- the seconds say it
 	elseif status == "coming" then
-		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Look.amber
+		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Look.text
 	elseif status == "closed" then
-		return "Not running today. Find another way out", Look.bad
+		return "Not running today. Find another way out", Look.amber
 	elseif status == "key" then
 		local name = itemName(def.key :: string)
 		if view.has then
 			return `[F]  Open with the {name}`, Look.text
 		end
-		return `Locked. Needs the {name}`, Look.bad
+		return `Locked. Needs the {name}`, Look.amber
 	elseif status == "pay" then
 		local amount = Sheet.number(def.pay :: number)
 		if view.has then
 			return `[F]  Pay the guard {amount} Marks`, Look.text
 		end
-		return `The guard wants {amount} Marks. You don't have that on you`, Look.bad
+		return `The guard wants {amount} Marks. You don't have that on you`, Look.amber
 	elseif status == "squad" then
-		return "Only with a squad mate, and everyone still alive has to be here", Look.bad
+		return "Only with a squad mate, and everyone still alive has to be here", Look.amber
 	elseif status == "call" then
 		local name = itemName((def.call :: any).item)
 		if view.has then
 			return `[F]  Call the pickup with the {name}`, Look.text
 		end
-		return `Needs a {name} to call the pickup`, Look.bad
+		return `Needs a {name} to call the pickup`, Look.amber
 	end
 	return "", Look.text
 end
@@ -264,7 +276,11 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local leaving = exit.status == "open" and exit.leaveAt ~= nil
 	local y = math.max(TOP, px(76, s))
 	local high = px(44 + (if leaving then 100 else Look.PROMPT), s)
-	Look.shade(sheet, view.width / 2, y - px(24, s), px(760, s), high + px(52, s), "middle")
+	local wide = math.max(
+		Look.width(def.name, 34, s),
+		if leaving then px(300, s) else Look.width(text, Look.body, s) + px(40, s)
+	)
+	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle")
 	y = Look.words(sheet, 0, y, view.width, s, def.name, { size = 34, bold = true, align = "middle" })
 	if leaving then
 		local left, w = math.max(0, exit.leaveAt - view.now), px(300, s)

@@ -483,7 +483,7 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 	end
 end
 
-local SOFT, CORE, DARK = 6, 0.6, 0.58
+local SOFT, CORE, DARK = 6, 0.7, 0.5
 
 -- Darkness without an edge behind letters that stand on the game itself, so they
 -- can be read on fog and snow too. It starts at x, is even for the first part of
