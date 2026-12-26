@@ -100,13 +100,10 @@ end
 
 -- It is darker in there than in the room, and nothing else would tell the light so.
 local function darken(model: Model, shade: number)
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			local c = part.Color
-			part.Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
-		elseif part:IsA("SurfaceAppearance") then
-			local c = part.Color
-			part.Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
+	for _, thing in model:GetDescendants() do
+		if thing:IsA("BasePart") or thing:IsA("SurfaceAppearance") then
+			local c = (thing :: BasePart).Color
+			(thing :: BasePart).Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
 		end
 	end
 end
