@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ending = require("./Ending")
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Grenades = require("./Grenades")
@@ -306,6 +307,8 @@ function RaidHud.start()
 			gained = ProgressClient.gained(),
 			xp = if progress then progress.xp else 0,
 			death = death(),
+			open = Ending.open(),
+			mark = Ending.mark(),
 			status = status(),
 		}))
 		waited += dt

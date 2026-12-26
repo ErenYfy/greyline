@@ -16,6 +16,8 @@ local Treating = require("@self/Treating")
 
 local Health = {}
 
+local GONE = 1.2 -- seconds until the screen is dark after dying or getting out
+
 local body: Body.Body? = nil
 local using: { name: string, from: number, seconds: number }? = nil
 local death: { reason: string, tale: Story.Tale?, at: number }? = nil
@@ -90,6 +92,14 @@ function Health.start()
 			local reason = Cause.words(cause, zone, if tale then nil else weapon)
 			death = { reason = reason, tale = tale, at = os.clock() }
 		end)
+	-- It's over: what comes now is not seen through those eyes any more.
+	Net.event("RaidResult").OnClientEvent:Connect(function()
+		task.delay(GONE, function()
+			if body == nil or body.dead or death == nil then
+				Screen.reset()
+			end
+		end)
+	end)
 
 	Input.onPressed("heal", function()
 		if using then

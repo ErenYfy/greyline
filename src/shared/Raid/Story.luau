@@ -12,6 +12,7 @@ export type Tale = {
 	weapon: string?,
 	metres: number,
 	from: string, -- "Behind you, north-east"
+	at: Vector3, -- and exactly there
 	you: Hits, -- where they hit you
 	them: Hits, -- where you hit them
 	others: number, -- hits on you by anybody else
@@ -113,6 +114,7 @@ function Story.tell(log: Log, victim: any, by: any): Tale?
 		weapon = last.weapon,
 		metres = math.floor((last.from - last.at).Magnitude / Story.METRE + 0.5),
 		from = Story.from(last.from, last.at, last.facing),
+		at = last.from,
 		you = table.clone(pair.hits),
 		them = if back then table.clone(back.hits) else {},
 		others = others,

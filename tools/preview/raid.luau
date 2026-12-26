@@ -113,6 +113,8 @@ do
 	end
 end
 hud("hud-died", {
+	open = 1,
+	mark = { x = width * 0.68, y = height * 0.36, text = "A drifter, 42 metres" },
 	death = {
 		reason = "Shot in the head",
 		shown = 1,
@@ -163,6 +165,7 @@ hud("hud-pay", { has = true, exit = { id = "south_checkpoint", status = "pay" } 
 hud("hud-locked", { exit = { id = "freight_gate", status = "key" } })
 hud("hud-pickup", { exit = { id = "radio_mast", status = "coming", changesAt = 42 } })
 hud("hud-out", {
+	open = 1,
 	result = {
 		outcome = "extracted",
 		exit = "Rail Tunnel",

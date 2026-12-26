@@ -15,6 +15,7 @@ local RIB: Sketch.Colour = { 92, 94, 94 }
 local FLOOR: Sketch.Colour = { 104, 104, 100 }
 local WARM: Sketch.Colour = { 255, 230, 200 }
 local COLD: Sketch.Colour = { 194, 207, 214 }
+local BLANKET: Sketch.Colour = { 74, 78, 58 }
 
 -- What Lighting has to be while the set is shown.
 Set.AIR = {
@@ -30,7 +31,12 @@ Set.AIR = {
 	ExposureCompensation = 0.35,
 } :: { [string]: any }
 
-function Set.sketch(): Sketch.Sketch
+-- Back from a raid: a table between the soldier and the camera, for what they
+-- brought. Its top, in studs around its middle.
+Set.TABLE = { x = 0, y = 2.82, z = 3.3, w = 6.4, d = 3.2 }
+
+-- With `home` it is where a soldier comes back to.
+function Set.sketch(home: boolean?): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	s:box("concrete", FLOOR, { WEST, -1, FAR }, { EAST, 0, NEAR })
 	s:box("concrete", RIB, { WEST, HIGH, FAR }, { EAST, HIGH + 1, NEAR })
@@ -89,6 +95,25 @@ function Set.sketch(): Sketch.Sketch
 		s:light(-1.5, HIGH - 1.6, z, 18, 0.6, WARM)
 	end
 	s:light(-0.5, 6, FAR + 10, 40, 1.6, COLD)
+	if home then
+		local t = Set.TABLE
+		s:prop("wood_crate", t.x - 1.75, 0, t.z, 1)
+		s:prop("wood_crate", t.x + 1.75, 0, t.z + 0.1, -2)
+		-- A blanket over both, hanging down a little at the front.
+		s:box(
+			"cloth",
+			BLANKET,
+			{ t.x - t.w / 2 - 0.15, t.y - 0.02, t.z - t.d / 2 - 0.1 },
+			{ t.x + t.w / 2 + 0.15, t.y + 0.06, t.z + t.d / 2 + 0.1 }
+		)
+		s:box(
+			"cloth",
+			BLANKET,
+			{ t.x - t.w / 2 - 0.15, t.y - 0.75, t.z + t.d / 2 + 0.04 },
+			{ t.x + t.w / 2 + 0.15, t.y + 0.05, t.z + t.d / 2 + 0.12 }
+		)
+		s:light(t.x + 0.4, 7.4, t.z + 0.6, 11, 1.3, WARM)
+	end
 	return s
 end
 
@@ -98,6 +123,9 @@ export type Shot = { x: number, top: number, bottom: number, field: number, turn
 
 -- The main menu: right of the middle, whole, with the tunnel behind them.
 Set.MENU = { x = 0.61, top = 0.19, bottom = 0.965, field = 32, turn = 3, tip = -4 } :: Shot
+
+-- Back home: closer and from higher up, so that the table is seen from above.
+Set.HOME = { x = 0.7, top = 0.05, bottom = 0.8, field = 34, turn = 0, tip = -24 } :: Shot
 
 local TALL = 5.5 -- feet to helmet
 

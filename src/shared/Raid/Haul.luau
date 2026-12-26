@@ -3,8 +3,14 @@
 -- what is built onto it are one thing, what lies in a bag is counted by itself.
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Written = require("../Gunsmith/Written")
 
-export type Find = { id: string, count: number, worth: number }
+export type Find = {
+	id: string,
+	count: number,
+	worth: number,
+	look: string?, -- what a gun has on it (Gunsmith/Written)
+}
 
 local Haul = {}
 
@@ -22,6 +28,9 @@ function Haul.of(person: Items.Item): { Find }
 			find = byId[item.id]
 			if find == nil then
 				local new: Find = { id = item.id, count = 0, worth = 0 }
+				if item.parts then
+					new.look = Written.write(item)
+				end
 				byId[item.id], find = new, new
 				table.insert(list, new)
 			end

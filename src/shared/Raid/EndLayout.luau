@@ -1,12 +1,11 @@
 --!strict
--- How a raid ended. After dying: who did it, with what, from where, and where
--- the two of you were hit. After getting out: what you found, laid out one by
--- one, and what it's worth.
+-- How a raid ended, in words on the left; client/Ending shows the rest behind
+-- them. After dying: who did it, with what, from where, and where the two of you
+-- were hit. After getting out: what you found and what it's worth, one by one.
 local Haul = require("./Haul")
 local Items = require("../Items")
 local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
-local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
 local StatusLayout = require("./StatusLayout")
@@ -41,6 +40,8 @@ export type View = {
 	result: Result?,
 	since: number?, -- seconds since the result; without it everything is there
 	death: Death?,
+	open: number?, -- how much of the picture behind the words is there, 0 to 1
+	mark: { x: number, y: number, text: string }?, -- where the shot came from
 	gained: number,
 	xp: number,
 }
@@ -50,12 +51,12 @@ local EndLayout = {}
 -- Seconds after getting out.
 EndLayout.LEAVE = 3.4 -- the world is still there, going dark
 local TITLE = 0.6 -- the title comes up
-local FIRST, EACH, LAND = 1.1, 0.17, 0.25 -- the first find, the next ones, and how long one takes
+local FIRST, EACH, LAND = 1.1, 0.24, 0.3 -- the first find, the next ones, and how long one takes
+EndLayout.MOST = 14 -- finds that are laid out
 
-local WIDE = 1200
-local COLUMNS, ROWS = 6, 2
-local GAP, TILE = 12, 132
-local FIGURE = 54 -- one arm's width
+local EDGE, TOP, WIDE = 84, 74, 660 -- as in the main menu
+local LINES = 8 -- of the finds
+local FIGURE = 38 -- one arm's width
 
 local TITLES: { [string]: string } =
 	{ extracted = "YOU GOT OUT", missing = "MISSING IN ACTION", died = "YOU DIED" }
@@ -69,24 +70,21 @@ local function smooth(share: number): number
 	return share * share * (3 - 2 * share)
 end
 
-local function columns(finds: number): number
-	return math.min(finds, COLUMNS * ROWS)
-end
-
--- How many finds lie there already, and how far the next one is.
+-- How many finds lie there already, and how far the last of them is. The least
+-- valuable comes first, so it gets better and better.
 function EndLayout.laid(since: number?, finds: number): (number, number)
-	local most = columns(finds)
+	local most = math.min(finds, EndLayout.MOST)
 	if since == nil then
-		return most, 0
+		return most, 1
 	end
 	local passed = (since - EndLayout.LEAVE - FIRST) / EACH
 	local laid = math.clamp(math.floor(passed) + 1, 0, most)
-	local last = (passed - (laid - 1)) * EACH / LAND
-	return laid, if laid == 0 then 0 else math.clamp(last, 0, 1)
+	return laid, if laid == 0 then 0 else math.clamp((passed - (laid - 1)) * EACH / LAND, 0, 1)
 end
 
--- The title, the same place for every way it can end and the same as on the
--- waiting screen. Returns the left edge, the width and where the rest starts.
+type Column = { x: number, w: number, y: number }
+
+-- The dark behind the words and the title. `dark` covers all of the screen.
 local function title(
 	sheet: Sheet.Sheet,
 	view: View,
@@ -95,44 +93,57 @@ local function title(
 	reason: string,
 	dark: number,
 	shown: number
-): (number, number, number)
-	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 1 - 0.95 * dark)
-	local w = px(WIDE, s)
-	local x, y = math.floor((view.width - w) / 2), math.floor(view.height * 0.2)
+): Column
+	local width, height = view.width, view.height
+	if dark > 0 then
+		Sheet.box(sheet, 0, 0, width, height, Look.back, 1 - dark)
+	end
+	local column = { x = px(EDGE, s), w = px(WIDE, s), y = px(TOP, s) }
 	if shown <= 0 then
-		return x, w, y
+		return column
+	end
+	for _, wide in { 0.64, 0.5 } do
+		table.insert(
+			sheet,
+			{
+				x = 0,
+				y = 0,
+				w = math.floor(width * wide),
+				h = height,
+				fill = Look.back,
+				fade = 1 - 0.86 * shown,
+				fades = "right",
+			} :: Sheet.Element
+		)
 	end
 	local fade = 1 - shown
-	y = Look.words(sheet, x, y, w, s, TITLES[outcome], { size = 84, bold = true, fade = fade })
-	local how: Look.Words = { size = Look.head, colour = Look.dim, fade = fade }
-	return x, w, Look.words(sheet, x, y, w, s, reason, how)
+	local y = Look.words(sheet, column.x, column.y, column.w, s, TITLES[outcome], {
+		size = 84,
+		bold = true,
+		fade = fade,
+	})
+	local how: Look.Words = { size = Look.head, colour = Look.text, fade = fade }
+	column.y = Look.words(sheet, column.x, y, column.w, s, reason, how)
+	return column
 end
 
-local function rows(
-	sheet: Sheet.Sheet,
-	x: number,
-	y: number,
-	w: number,
-	s: number,
-	list: { { string } }
-): number
-	local line = px(52, s)
+local function rows(sheet: Sheet.Sheet, at: Column, s: number, list: { { string } })
+	local line = px(50, s)
 	for _, row in list do
-		Sheet.box(sheet, x, y, w, 1, Look.line, 0.4)
-		local at = y + math.floor((line - Look.head * s * 1.2) / 2)
-		Look.words(sheet, x, at, w, s, row[1], { size = Look.head, colour = Look.dim })
-		Look.words(sheet, x, at, w, s, row[2], { size = Look.head, bold = true, align = "right" })
-		y += line
+		Sheet.box(sheet, at.x, at.y, at.w, 1, Look.line, 0.4)
+		local y = at.y + math.floor((line - Look.head * s * 1.2) / 2)
+		Look.words(sheet, at.x, y, at.w, s, row[1], { size = Look.head, colour = Look.dim })
+		Look.words(sheet, at.x, y, at.w, s, row[2], { size = Look.head, bold = true, align = "right" })
+		at.y += line
 	end
-	return y
 end
 
-local function level(sheet: Sheet.Sheet, x: number, y: number, w: number, s: number, xp: number)
+local function level(sheet: Sheet.Sheet, at: Column, s: number, xp: number)
 	local now = Levels.of(xp)
 	local most = now.needed == 0
 	local value = if most then "Highest" else `{Sheet.number(now.into)} / {Sheet.number(now.needed)}`
 	local share = if most then 1 else now.into / now.needed
-	Look.meter(sheet, x, y, w, s, `Level {now.level}`, value, share, Look.bone)
+	at.y = Look.meter(sheet, at.x, at.y, at.w, s, `Level {now.level}`, value, share, Look.bone)
 end
 
 local function numbers(view: View, result: Result): { { string } }
@@ -148,6 +159,21 @@ local function numbers(view: View, result: Result): { { string } }
 		table.insert(list, { "Experience", `+{Sheet.number(view.gained)}` })
 	end
 	return list
+end
+
+-- Beside each other, and how far to the next level under them.
+local function strip(sheet: Sheet.Sheet, view: View, at: Column, s: number, result: Result)
+	local list = numbers(view, result)
+	local wide = math.floor(at.w / #list)
+	for i, row in list do
+		local x = at.x + (i - 1) * wide
+		Look.words(sheet, x, at.y, wide, s, row[1], { size = Look.small, colour = Look.dim })
+		Look.words(sheet, x, at.y + px(26, s), wide, s, row[2], { size = 34, bold = true })
+	end
+	at.y += px(76, s)
+	if result.standing == nil then
+		level(sheet, at, s, view.xp)
+	end
 end
 
 -- A body from the front with the hits on it.
@@ -190,171 +216,172 @@ local function times(count: number): string
 end
 
 -- You and whoever did it, side by side.
-local function bodies(sheet: Sheet.Sheet, right: number, y: number, s: number, tale: Story.Tale): number
-	local w, gap = px(4 * FIGURE, s), px(56, s)
+local function bodies(sheet: Sheet.Sheet, at: Column, s: number, tale: Story.Tale)
+	local w = px(4 * FIGURE, s)
 	local tall = px(5.93 * FIGURE, s)
+	local half = math.floor(at.w / 2)
 	for i, who in
 		{
 			{ name = "You", hits = tale.you, more = tale.others },
 			{ name = tale.name, hits = tale.them, more = 0 },
 		}
 	do
-		local x = right - w - (2 - i) * (w + gap)
-		-- A long name goes over the edges of its figure, up to the next one.
-		local room = px(26, s)
-		Look.words(sheet, x - room, y, w + room * 2, s, who.name, {
-			size = Look.head,
-			bold = true,
-			align = "middle",
-		})
-		figure(sheet, x, y + px(46, s), s, who.hits)
-		local under = y + px(46 + 12, s) + tall
-		local words = times(total(who.hits))
+		local x = at.x + (i - 1) * half
+		figure(sheet, x, at.y, s, who.hits)
+		local side, room = x + w + px(20, s), half - w - px(24, s)
+		local y =
+			Look.words(sheet, side, at.y + px(44, s), room, s, who.name, { size = Look.head, bold = true })
+		local how: Look.Words = { size = Look.small, colour = Look.dim }
+		y = Look.words(sheet, side, y, room, s, times(total(who.hits)), how)
 		if who.more > 0 then
-			words = `{words}, plus {who.more} by others`
+			Look.words(sheet, side, y, room, s, `{who.more} more by others`, how)
 		end
-		Look.words(sheet, x - room, under, w + room * 2, s, words, {
-			size = Look.small,
-			colour = Look.dim,
-			align = "middle",
-		})
 	end
-	return w * 2 + gap
+	at.y += tall
+end
+
+-- A thin line up from the place, with who was there on top of it.
+local function pointer(sheet: Sheet.Sheet, view: View, s: number, open: number)
+	local mark = view.mark
+	if mark == nil or open <= 0 then
+		return
+	end
+	local w, high = px(420, s), px(46, s)
+	local x = math.clamp(mark.x, w / 2, view.width - w / 2)
+	local y = math.clamp(mark.y - px(120, s), 0, view.height - px(80, s))
+	Look.shade(
+		sheet,
+		x,
+		y - px(4, s),
+		Look.width(mark.text, Look.head, s) + px(150, s),
+		high,
+		"middle",
+		1 - open
+	)
+	Look.words(sheet, x - w / 2, y, w, s, mark.text, {
+		size = Look.head,
+		bold = true,
+		align = "middle",
+		fade = 1 - open,
+	})
+	local under = y + high
+	if mark.y - px(10, s) > under and mark.y <= view.height then
+		Sheet.box(sheet, x - 1, under, 2, mark.y - px(10, s) - under, Look.text, 1 - 0.7 * open)
+	end
 end
 
 local function died(sheet: Sheet.Sheet, view: View, s: number, result: Result?, death: Death)
-	local x, w, y = title(sheet, view, s, "died", death.reason, death.shown, death.shown)
+	-- It goes black, and then you see where you lie.
+	local open = view.open or 0
+	local dark = if death.shown < 1 then death.shown else 0.95 * (1 - open)
+	pointer(sheet, view, s, open)
+	local at = title(sheet, view, s, "died", death.reason, dark, death.shown)
 	if death.shown < 1 or result == nil then
 		return
 	end
-	y += px(44, s)
-	local list = numbers(view, result)
+	at.y += px(30, s)
 	local tale = death.tale
 	if tale then
-		w -= bodies(sheet, x + w, y, s, tale) + px(80, s)
-		local told: { { string } } = {
+		rows(sheet, at, s, {
 			{ "Killed by", tale.name },
 			{ "With", tale.weapon or "Bare hands" },
 			{ "Distance", if tale.metres == 1 then "1 metre" else `{tale.metres} metres` },
 			{ "From", tale.from },
-		}
-		table.move(list, 1, #list, #told + 1, told)
-		list = told
+		})
+		at.y += px(26, s)
+		bodies(sheet, at, s, tale)
+		at.y += px(34, s)
 	end
-	y = rows(sheet, x, y, w, s, list)
-	if result.standing == nil then
-		level(sheet, x, y + px(14, s), w, s, view.xp)
-	end
+	strip(sheet, view, at, s, result)
 end
 
--- What was found, one after the other, and the sum of what lies there already.
-local function finds(
-	sheet: Sheet.Sheet,
-	view: View,
-	x: number,
-	y: number,
-	w: number,
-	s: number,
-	result: Result
-)
+-- What was found, the best on top, and the sum of what lies there already.
+local function finds(sheet: Sheet.Sheet, view: View, at: Column, s: number, result: Result)
 	local all = result.haul
 	local laid, last = EndLayout.laid(view.since, #all)
+	local most = math.min(#all, EndLayout.MOST)
 	local worth = 0
-	for i = 1, laid do
-		worth += all[i].worth * (if i == laid and view.since then last else 1)
+	for i = most - laid + 1, most do
+		worth += all[i].worth * (if i == most - laid + 1 then last else 1)
 	end
-	if laid == columns(#all) and (view.since == nil or last >= 1) then
+	if laid == most and last >= 1 then
 		worth = result.found -- with the ones that found no room
 	end
-	Look.words(sheet, x, y, w, s, "Found and brought out", { size = 34, bold = true })
-	Look.words(sheet, x, y, w, s, `{Sheet.number(math.floor(worth))} Marks`, {
-		size = 34,
+	at.y = Look.words(
+		sheet,
+		at.x,
+		at.y,
+		at.w,
+		s,
+		"Found and brought out",
+		{ size = Look.head, colour = Look.dim }
+	)
+	at.y = Look.words(sheet, at.x, at.y, at.w, s, `{Sheet.number(math.floor(worth))} Marks`, {
+		size = 64,
 		bold = true,
-		align = "right",
 		colour = if #all > 0 then Look.good else Look.dim,
-	})
-	y += px(56, s)
+	}) + px(10, s)
 	if #all == 0 then
-		Look.words(sheet, x, y, w, s, "Nothing new this time, but what you took in is safe", {
-			size = Look.head,
-			colour = Look.dim,
-		})
+		local words = "Nothing new this time, but you're alive and so is your gear"
+		Look.words(sheet, at.x, at.y, at.w, s, words)
 		return
 	end
-	local gap = px(GAP, s)
-	local wide, high = math.floor((w - gap * (COLUMNS - 1)) / COLUMNS), px(TILE, s)
-	local more = #all - COLUMNS * ROWS
-	for i = 1, laid do
-		local find = all[i]
+	local line = px(40, s)
+	local lines = math.min(laid, LINES)
+	local more = #all - lines
+	for i = 1, lines do
+		local find = all[most - laid + i]
 		local def = Items.get(find.id)
-		local tx = x + (i - 1) % COLUMNS * (wide + gap)
-		local ty = y + (i - 1) // COLUMNS * (high + gap)
-		local fade = if i == laid and view.since then 1 - last else 0
-		if i == COLUMNS * ROWS and more > 0 then
-			local rest = `{more + 1} more things`
-			Sheet.box(sheet, tx, ty, wide, high, Look.panel, fade)
-			Look.words(sheet, tx, ty + math.floor(high / 2) - px(15, s), wide, s, rest, {
-				colour = Look.dim,
-				align = "middle",
-				fade = fade,
-			})
-		elseif def then
-			local name = if find.count > 1 then `{def.short} x{Sheet.number(find.count)}` else def.short
-			Look.tile(sheet, tx, ty, wide, high, s, {
-				picture = find.id,
-				sort = LootRoll.sort(def),
-				name = name,
-				note = Sheet.number(find.worth),
-				fade = fade,
-			})
+		local name = if def then def.name else find.id
+		if find.count > 1 then
+			name = `{name} x{Sheet.number(find.count)}`
 		end
+		local fade = if i == 1 then 1 - last else 0
+		local y = at.y + (i - 1) * line
+		Look.words(sheet, at.x, y, at.w - px(130, s), s, name, { fade = fade })
+		Look.words(sheet, at.x, y, at.w, s, Sheet.number(find.worth), {
+			bold = true,
+			align = "right",
+			fade = fade,
+		})
+	end
+	if laid == most and last >= 1 and more > 0 then
+		local words = `and {more} more {if more == 1 then "thing" else "things"}`
+		Look.words(sheet, at.x, at.y + lines * line, at.w, s, words, { colour = Look.dim })
 	end
 end
 
 local function out(sheet: Sheet.Sheet, view: View, s: number, result: Result)
+	if result.outcome ~= "extracted" then
+		local at = title(sheet, view, s, result.outcome, "Nobody got out after that", 0.95, 1)
+		at.y += px(40, s)
+		strip(sheet, view, at, s, result)
+		return
+	end
 	local since = view.since or math.huge
-	local reason = if result.outcome == "extracted" then result.exit or "" else "Nobody got out after that"
-	local shown = if result.outcome == "extracted" then smooth((since - EndLayout.LEAVE) / TITLE) else 1
-	local dark = if result.outcome == "extracted" then smooth(since / EndLayout.LEAVE) else 1
-	local x, w, y = title(sheet, view, s, result.outcome, reason, dark, shown)
+	local shown = smooth((since - EndLayout.LEAVE) / TITLE)
+	local dark = if since < EndLayout.LEAVE then smooth(since / EndLayout.LEAVE) else 1 - (view.open or 0)
+	local at = title(sheet, view, s, result.outcome, result.exit or "", dark, shown)
 	if shown < 1 then
 		return
 	end
-	y += px(40, s)
-	local list = numbers(view, result)
-	if result.outcome ~= "extracted" then
-		y = rows(sheet, x, y, w, s, list)
-		if result.standing == nil then
-			level(sheet, x, y + px(14, s), w, s, view.xp)
-		end
-		return
-	end
-	-- The numbers beside each other: what was found is what counts here.
-	local column = math.floor(w / #list)
-	for i, row in list do
-		local cx = x + (i - 1) * column
-		Look.words(sheet, cx, y, column, s, row[1], { size = Look.small, colour = Look.dim })
-		Look.words(sheet, cx, y + px(26, s), column, s, row[2], { size = 34, bold = true })
-	end
-	y += px(82, s)
-	if result.standing == nil then
-		level(sheet, x, y, w, s, view.xp)
-		y += px(62, s)
-	end
-	finds(sheet, view, x, y, w, s, result)
+	at.y += px(30, s)
+	strip(sheet, view, at, s, result)
+	at.y += px(36, s)
+	finds(sheet, view, at, s, result)
 end
 
--- What to press, where the eye ends up: the way home, and the squad beside it.
+-- What to press: the way home, and the squad beside it.
 local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local left = math.max(0, math.ceil(result.backAt - view.now))
 	local keys = { `[F]  Back to the lobby ({left})` }
 	if result.mates > 0 then
-		table.insert(keys, 1, "[R]  Watch your squad")
+		table.insert(keys, "[R]  Watch your squad")
 	end
 	for i, text in keys do
-		local middle = view.width / 2 + (i - (#keys + 1) / 2) * px(460, s)
-		local y = view.height - px(78, s)
-		Look.prompt(sheet, middle, y, s, if view.keys then view.keys(text) else text, nil, true)
+		local x = px(EDGE + 165 + (i - 1) * 360, s)
+		local y = view.height - px(74, s)
+		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true)
 	end
 end
 

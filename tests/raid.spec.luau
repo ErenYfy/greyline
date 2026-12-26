@@ -408,7 +408,7 @@ return {
 		for _, e in HudLayout.solve(view) do
 			table.insert(words, e.text or "")
 		end
-		assert(table.concat(words, " ") == " YOU DIED Shot in the head, VK-47")
+		assert(string.match(table.concat(words, " "), "^ *YOU DIED Shot in the head, VK%-47$"))
 	end,
 	["the lobby screen fits on every window and its buttons do what they say"] = function()
 		local view: any = {
