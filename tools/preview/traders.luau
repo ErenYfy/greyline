@@ -4,7 +4,8 @@
 --   lune run tools/preview/traders <folder> [folder with icons] [width] [height]
 --
 -- Icons are <item id>.png from icon.py and trader_<id>.png from faces.py. Some
--- gear is made up for the picture where the game doesn't have it yet.
+-- gear is made up for the picture where the game doesn't have it yet. Behind it
+-- stands <folder>/<trader>.png, from tools/map/set.luau.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
@@ -115,13 +116,16 @@ local function save(name: string, more: any)
 		progress = Quests.new(),
 		count = 1,
 		table = {},
-		shelfScroll = 0,
-		stashScroll = 0,
+		mode = if more.table then "sell" else "buy",
+		scroll = 0,
 	}
 	for key, value in more do
 		view[key] = value
 	end
-	fs.writeFile(`{folder}/{name}.html`, draw((Layout.solve(view)), width, height, "#000", icons))
+	fs.writeFile(
+		`{folder}/{name}.html`,
+		draw((Layout.solve(view)), width, height, `#3a4042 url({view.trader}.png) center/100% 100%`, icons)
+	)
 end
 
 save("traders-buy", { trader = "quartermaster", pick = "ar556_sentry" })
@@ -131,3 +135,5 @@ save("traders-tinker", { trader = "tinker" })
 save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
 save("traders-quest", { trader = "tinker", pick = "swap_field_radio" })
 save("traders-repair", { trader = "tinker", table = { rifle.uid, worn.uid } })
+save("traders-stash", { trader = "tinker", table = {} })
+save("traders-idle", { trader = "broker" })

@@ -33,7 +33,7 @@ Set.AIR = {
 
 -- Back from a raid: a table between the soldier and the camera, for what they
 -- brought. Its top, in studs around its middle.
-Set.TABLE = { x = 0, y = 2.82, z = 3.3, w = 6.4, d = 3.2 }
+Set.TABLE = { x = 0, y = 2.82, z = 3.3, w = 5.4, d = 3 }
 
 -- With `home` it is where a soldier comes back to.
 function Set.sketch(home: boolean?): Sketch.Sketch
@@ -97,8 +97,8 @@ function Set.sketch(home: boolean?): Sketch.Sketch
 	s:light(-0.5, 6, FAR + 10, 40, 1.6, COLD)
 	if home then
 		local t = Set.TABLE
-		s:prop("wood_crate", t.x - 1.75, 0, t.z, 1)
-		s:prop("wood_crate", t.x + 1.75, 0, t.z + 0.1, -2)
+		s:prop("wood_crate", t.x - 1.15, 0.01, t.z - 0.05, 1, 0.98)
+		s:prop("wood_crate", t.x + 1.15, 0.01, t.z - 0.05, -1, 0.98)
 		-- A blanket over both, hanging down a little at the front.
 		s:box(
 			"cloth",
@@ -112,8 +112,52 @@ function Set.sketch(home: boolean?): Sketch.Sketch
 			{ t.x - t.w / 2 - 0.15, t.y - 0.75, t.z + t.d / 2 + 0.04 },
 			{ t.x + t.w / 2 + 0.15, t.y + 0.05, t.z + t.d / 2 + 0.12 }
 		)
-		s:light(t.x + 0.4, 7.4, t.z + 0.6, 11, 1.3, WARM)
+		s:light(t.x + 0.4, 6.6, t.z + 1.8, 8, 0.9, WARM)
 	end
+	return s
+end
+
+local PLY: Sketch.Colour = { 136, 116, 88 }
+local CANVAS: { [string]: Sketch.Colour } = {
+	quartermaster = { 72, 76, 56 },
+	ilse = { 128, 134, 130 },
+	tinker = { 86, 72, 54 },
+	broker = { 52, 46, 48 },
+}
+
+-- What stands behind a trader, who is where the soldier is otherwise: a canvas
+-- hung across the tunnel, and what they live from. It goes with the `home` set.
+function Set.stall(trader: string): Sketch.Sketch
+	local s = Sketch.new(0, 0, 0)
+	local z = -5.6
+	s:box("cloth", CANVAS[trader] or BLANKET, { WEST, 0.1, z - 0.12 }, { 7.4, 9.3, z })
+	s:box("planks", PLY, { WEST, 9.2, z - 0.2 }, { 7.6, 9.5, z + 0.1 })
+	s:box("planks", PLY, { 7.3, 0, z - 0.25 }, { 7.6, 9.5, z + 0.15 })
+	-- The camera is left of them: most is seen from -3 to 6.
+	if trader == "quartermaster" then
+		s:prop("gun_wall", 1.9, 1.2, z, 0)
+		s:prop("gun_crate", -1.8, 0, z + 1.9, 3)
+		s:prop("ammo_boxes", -1.6, 2.45, z + 1.9, -8)
+		s:prop("gun_crate", 5.4, 0, z + 1.9, -5)
+		s:prop("ammo_boxes", 5.6, 2.45, z + 1.8, 10)
+	elseif trader == "ilse" then
+		s:prop("medicine_cabinet", -1.3, 0, z + 1.1, 0)
+		s:prop("medicine_cabinet", 4.6, 0, z + 1.1, 0)
+		s:prop("med_trolley", 1.6, 0, z + 1.6, 6)
+		s:prop("medical_crate", -4.8, 0, z + 1.6, 8)
+	elseif trader == "tinker" then
+		s:prop("tool_board", -1, 6, z + 0.02, 0)
+		s:prop("workbench", -0.9, 0, z + 1.6, 0)
+		s:prop("metal_shelf", 5, 0, z + 1.1, 0)
+	else
+		s:prop("filing_cabinet", -2.3, 0, z + 1.3, 0)
+		s:prop("filing_cabinet", -0.5, 0, z + 1.3, 0)
+		s:prop("safe", 4.3, 0, z + 1.8, -6)
+		s:prop("lantern", 4.2, 3, z + 1.7, 20)
+		s:prop("wood_crate", -5, 0, z + 1.9, 14)
+		s:light(4.2, 4.6, z + 2.6, 9, 0.7, { 255, 196, 130 })
+	end
+	s:light(-0.5, 8, z + 3.6, 13, 0.75, WARM)
 	return s
 end
 
@@ -131,7 +175,10 @@ Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 
 Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = -4 } :: Shot
 
 -- Back home: closer and from higher up, so that the table is seen from above.
-Set.HOME = { x = 0.7, top = 0.05, bottom = 0.8, field = 34, turn = 0, tip = -24 } :: Shot
+Set.HOME = { x = 0.67, top = 0.06, bottom = 0.76, field = 34, turn = 0, tip = -24 } :: Shot
+
+-- A trader: from the belt up over their table, right of the shelf and above the deal.
+Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot
 
 local TALL = 5.5 -- feet to helmet
 

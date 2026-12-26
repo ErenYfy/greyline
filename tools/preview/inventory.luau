@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|details] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|details|health|hurt|map] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -71,7 +71,8 @@ fill(me.parts.backpack, {
 	found(new("electric_motor")),
 	found(new("coffee_can")),
 })
-if scene == "stash" then
+local wounds = scene == "health" or scene == "hurt"
+if scene == "stash" or scene == "hurt" then
 	local stash = new("@stash")
 	fill(stash, {
 		gun("vd54_steppe", 9),
@@ -148,6 +149,7 @@ else
 	others = { crate, body }
 end
 
+local lobby = scene ~= "raid" and scene ~= "health" and scene ~= "map"
 local screen, height = tonumber(process.args[4]) or 1920, tonumber(process.args[5]) or 1080
 local pan = tonumber(process.args[6]) or 0
 local scale = Zoom.scale(screen, height)
@@ -155,9 +157,11 @@ local width = math.max(screen, math.floor(1920 * scale + 0.5))
 local layout = Layout.solve({
 	width = width,
 	height = height,
-	lobby = scene ~= "raid",
+	lobby = lobby,
 	scale = scale,
 	person = me,
+	health = wounds,
+	map = scene == "map",
 	others = others,
 	opened = opened,
 	scroll = {},
@@ -178,13 +182,61 @@ local meters: { any } = {
 		colour = Look.weight,
 	},
 }
-if scene ~= "raid" then
+if lobby then
 	meters = { meters[4] } -- nobody is hurt in the lobby
 end
+local health: any = nil
+if wounds then
+	local Body = harness.shared("Health/Body")
+	local body = Body.new()
+	local parts = body.parts
+	parts.thorax.hp, parts.thorax.light = 61, true
+	parts.leftLeg.hp, parts.leftLeg.heavy, parts.leftLeg.broken = 22, true, true
+	parts.rightArm.hp = 0
+	parts.stomach.hp = 48
+	health = {
+		w = layout.columns.worn.w,
+		h = layout.columns.worn.h,
+		s = scale,
+		now = 1000,
+		money = 60000,
+	}
+	if lobby then
+		health.injuries = {
+			speed = 1,
+			state = {
+				at = 700,
+				parts = { leftLeg = { share = 0.4, broken = true }, head = { share = 0.62 } },
+			},
+		}
+	else
+		health.body, health.best = body, "Tourniquet"
+	end
+end
+local map: any = nil
+if scene == "map" then
+	map = {
+		x = (width - 1920 * scale) / 2 + 36 * scale,
+		y = 84 * scale,
+		w = 1848 * scale,
+		h = height - 158 * scale,
+		s = scale,
+		chart = harness.shared("Map/Charts").get("station_street"),
+		ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+		quests = {
+			{ text = "Take a picture of the counter in Dagmar's Market", count = "0/1", x = 66, z = -8 },
+			{ text = "Tool set: leave it in the attic of number 9", count = "0/1", x = 20, z = -10 },
+			{ text = "Kill 10 miners", count = "4/10" },
+		},
+	}
+end
 local sheets = InventorySheet.build(layout, {
+	map = map,
+	chart = true,
+	health = health,
 	width = width,
 	height = height,
-	money = if scene ~= "raid" then 60000 else nil,
+	money = if lobby then 60000 else nil,
 	meters = meters,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",

@@ -27,6 +27,7 @@ export type Action =
 	| "interact"
 	| "leave"
 	| "dropPack"
+	| "map"
 	| "heal"
 	| "raid"
 	| "grenade"

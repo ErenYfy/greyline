@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Counter = require("./Counter")
 local CreateScreen = require("./CreateScreen")
 local GunsmithScreen = require("./GunsmithScreen")
 local HideoutPlace = require("./HideoutPlace")
@@ -166,6 +167,7 @@ function LobbyScreen.start()
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
+		InventoryScreen.hurt(state, speed)
 	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
 		notice, noticeUntil = why, os.clock() + NOTICE
@@ -235,8 +237,16 @@ function LobbyScreen.start()
 		end
 		-- The inventory lies over the same soldier.
 		local soldier = InventoryScreen.soldier()
+		local keeper = if page == "traders" then TraderScreen.keeper() else nil
+		local stall = MenuPlace.stall(keeper)
+		if stall then
+			Counter.set(TraderScreen.goods())
+			Counter.frame(dt, stall)
+		end
 		if page == "create" then
 			MenuPlace.frame(dt, Set.FACE, CreateScreen.turned())
+		elseif keeper then
+			MenuPlace.frame(dt, Set.TRADE)
 		elseif page == "intro" then
 			MenuPlace.frame(dt, Set.INTRO)
 		elseif page then

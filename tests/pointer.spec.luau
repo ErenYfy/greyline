@@ -107,6 +107,7 @@ local function client(width: number, height: number): any
 				return { frame = {}, refresh = nothing }
 			end,
 		},
+		MapPage = { chart = nothing },
 		MenuSounds = { play = nothing },
 		ProgressClient = { get = nothing },
 		Tripwires = { set = nothing },
@@ -150,6 +151,9 @@ local function client(width: number, height: number): any
 		require = function(what: any)
 			if type(what) == "string" then
 				return load(string.sub(what, 3))
+			end
+			if what.path == "/Shared/Net" then
+				return {} -- nothing is sent here
 			end
 			return harness.shared(string.match(what.path, "^/Shared/(.+)$") :: string)
 		end,

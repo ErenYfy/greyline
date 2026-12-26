@@ -13,6 +13,8 @@ local Body = require(ReplicatedStorage.Shared.Health.Body)
 local DetailsLayout = require(ReplicatedStorage.Shared.Menu.DetailsLayout)
 local Habits = require("./Habits")
 local Health = require("./Health")
+local HealthSheet = require(ReplicatedStorage.Shared.Menu.HealthSheet)
+local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local Input = require("./Input")
 local Interact = require("./Interact")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -22,10 +24,12 @@ local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local MapPage = require("./MapPage")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Pointer = require("./Pointer")
@@ -36,7 +40,9 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Tripwires = require("./Tripwires")
+local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 type Drag = {
@@ -87,6 +93,7 @@ local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
 local drag: Drag? = nil
+local aimed: Zones.Zone? = nil -- medicine is held over it
 local looking: { string } = {}
 local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
 local closer: { root: string, uid: string }? = nil -- the item whose details are open
@@ -94,6 +101,9 @@ local closerView: SheetView.SheetView
 local lookedAt = 0
 local noticeUntil = 0
 local open = false
+local tab: "Gear" | "Health" | "Map" = "Gear"
+local injuries: { state: Injuries.State, speed: number }? = nil -- in the lobby
+local ill: { input: HealthSheet.Input, sheet: Sheet.Sheet }? = nil -- what is drawn of it
 
 local WHY: { [string]: string } = {
 	space = "No room there",
@@ -111,6 +121,7 @@ local WHY: { [string]: string } = {
 	blocked = "Another part is in the way",
 	room = "No room left on that rail",
 	needs = "Needs another part first",
+	remedy = "Nothing you carry helps there",
 	bench = "Only at the workbench in the hideout",
 }
 
@@ -206,6 +217,24 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 	return list
 end
 
+-- What you carry that helps most, or helps this part of the body.
+local function remedy(zone: Zones.Zone?): Items.Item?
+	local person, body = InventoryClient.person(), Health.body()
+	if person == nil or body == nil then
+		return nil
+	end
+	local list: { Treat.Choice } = {}
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		if def and def.medical then
+			table.insert(list, { medical = def.medical, item = item })
+		end
+		return false
+	end)
+	local choice = Treat.pick(body, list, zone)
+	return if choice then choice.item else nil
+end
+
 -- Those that are still there.
 local function openedNow(): { { root: Items.Item, bag: Items.Item } }
 	local list = {}
@@ -266,11 +295,18 @@ local function draw()
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
 	local around, cash = others(), money()
+	local chart = MapPage.chart()
+	if tab == "Map" and chart == nil then
+		tab = "Gear"
+	end
+	local wounds = tab == "Health"
 	local made = InventoryLayout.solve({
+		map = tab == "Map",
 		width = wide,
 		height = size.Y,
 		scale = scale,
 		lobby = cash ~= nil,
+		health = wounds,
 		person = person,
 		others = around,
 		opened = openedNow(),
@@ -280,7 +316,26 @@ local function draw()
 		needed = Needs.marker(ProgressClient.get()),
 	})
 	layout = made
+	local health: HealthSheet.Input? = nil
+	if wounds then
+		local best = if cash then nil else remedy()
+		local def = best and Items.get(best.id)
+		health = {
+			w = made.columns.worn.w,
+			h = made.columns.worn.h,
+			s = scale,
+			body = if cash then nil else Health.body(),
+			best = if def then def.short else nil,
+			injuries = injuries,
+			now = workspace:GetServerTimeNow(),
+			money = cash,
+			over = if drag and drag.moving then aimed else nil,
+		}
+	end
 	local sheets = InventorySheet.build(made, {
+		health = health,
+		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
+		chart = chart ~= nil,
 		width = wide,
 		height = size.Y,
 		money = cash,
@@ -290,6 +345,7 @@ local function draw()
 		scroll = scroll,
 		device = Pointer.kind(),
 	})
+	ill = if health then { input = health, sheet = sheets.columns.worn } else nil
 	fixed = sheets.fixed
 	backView:draw(sheets.back)
 	fixedView:draw(fixed, over)
@@ -301,7 +357,7 @@ local function draw()
 	end
 	mirror.frame.Position = UDim2.fromOffset(made.soldier.x, made.soldier.y)
 	mirror.frame.Size = UDim2.fromOffset(made.soldier.w, made.soldier.h)
-	mirror.frame.Visible = cash == nil -- in the lobby they stand behind the screen
+	mirror.frame.Visible = cash == nil and tab ~= "Map" -- in the lobby they stand behind the screen
 	drawCloser()
 end
 
@@ -350,6 +406,19 @@ local function count(d: Drag): number?
 	return if d.half and all > 1 then all // 2 else nil
 end
 
+-- The part of the body that medicine on the mouse is held over.
+local function part(d: Drag): Zones.Zone?
+	local made, def, now = layout, Items.get(d.item.id), ill
+	local person = InventoryClient.person()
+	if made == nil or now == nil or now.input.body == nil or def == nil or def.medical == nil then
+		return nil
+	elseif person == nil or d.root ~= person.uid then
+		return nil -- only what you carry
+	end
+	local x, y = mouse()
+	return HealthSheet.at(now.input, x - made.columns.worn.x, y - made.columns.worn.y)
+end
+
 local function plan(d: Drag): (InventoryMoves.Ask?, InventoryLayout.Drop?)
 	local made = layout
 	if made == nil then
@@ -372,6 +441,11 @@ local function showDrag(d: Drag)
 	ghost.Size = UDim2.fromOffset(w, h)
 	ghost:ClearAllChildren()
 	picture(ghost, d.item, w, h, d.turned)
+	local now = part(d)
+	if now ~= aimed then
+		aimed = now
+		draw()
+	end
 	local ask, drop = plan(d)
 	hover.Visible = ask ~= nil and drop ~= nil
 	if ask and drop then
@@ -388,7 +462,7 @@ local function showDrag(d: Drag)
 end
 
 local function stopDrag()
-	drag = nil
+	drag, aimed = nil, nil
 	ghost.Visible = false
 	hover.Visible = false
 end
@@ -479,7 +553,26 @@ local function press(more: boolean, how: Pointer.Press)
 		return
 	end
 	local action = Sheet.at(fixed, x, y)
+	if action == nil and ill then
+		action = Sheet.at(ill.sheet, x - made.columns.worn.x, y - made.columns.worn.y)
+	end
 	if action and not more then
+		if action.name == "tab" then
+			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
+			tab = action.arg
+			scroll.worn = 0
+			draw()
+		elseif action.name == "treat" then
+			Net.event("Injuries"):FireServer()
+		elseif action.name == "treatBest" or action.name == "treatZone" then
+			local best = remedy(action.arg)
+			if best then
+				Health.use(best.uid, action.arg)
+				InventoryScreen.close()
+			else
+				say("remedy")
+			end
+		end
 		if action.name == "filter" then
 			filter = action.arg
 			draw()
@@ -526,10 +619,14 @@ end
 local function release()
 	local d = drag
 	if d and d.moving then
-		local ask = plan(d)
+		local ask, at = plan(d), part(d)
 		local x = mouse()
 		stopDrag()
-		if ask then
+		if at then
+			Health.use(d.item.uid, at)
+			InventoryScreen.close()
+			return
+		elseif ask then
 			send(ask)
 		elseif layout and x < layout.columns.worn.x - 20 then
 			-- Thrown off the left edge: onto the ground.
@@ -678,7 +775,7 @@ end
 -- While it is open in the lobby: where on the screen your soldier has to stand.
 function InventoryScreen.soldier(): Set.Shot?
 	local made = layout
-	if not open or made == nil or mirror.frame.Visible then
+	if not open or made == nil or mirror.frame.Visible or tab == "Map" then
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
@@ -692,6 +789,12 @@ function InventoryScreen.soldier(): Set.Shot?
 	}
 end
 
+-- In the lobby: what the last raid left, and how fast it heals.
+function InventoryScreen.hurt(state: Injuries.State, speed: number)
+	injuries = { state = state, speed = speed }
+	draw()
+end
+
 -- For the names of the lobby's pages along the bottom: `go` opens one.
 function InventoryScreen.pages(go: (page: string) -> ())
 	goTo = go
@@ -703,7 +806,19 @@ function InventoryScreen.start()
 		if open then
 			InventoryScreen.close()
 		else
+			if tab == "Map" then
+				tab = "Gear" -- the map has its own key
+			end
 			InventoryScreen.open()
+		end
+	end)
+	Input.onPressed("map", function()
+		if open and tab == "Map" then
+			InventoryScreen.close()
+		elseif MapPage.chart() then
+			InventoryScreen.open()
+			tab = "Map"
+			draw()
 		end
 	end)
 	-- Off with the backpack before a fight. Twice, so nobody loses it by mistake.

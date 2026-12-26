@@ -50,4 +50,24 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 	return { parts = parts, gun = if hold then at * pose.chest * hold else nil }
 end
 
+local STEP = 0.55 -- how much closer to the table than the soldier they stand
+
+-- A trader behind their table (Menu/Set), arms down. Now and then they look at
+-- what lies there. The camera is on their right.
+function Stand.trade(seconds: number): Pose
+	local down = math.max(0, math.sin(seconds * 0.37)) ^ 6
+	local pose = BodyPose.solve({
+		breath = seconds,
+		glance = 0.14 * math.sin(seconds * 0.23) - 0.12,
+	})
+	local at = Stand.place * CFrame.new(0, BodyPose.HEIGHT, STEP) * CFrame.Angles(0, math.pi - 0.16, 0)
+	local parts = {}
+	for name, part in BodyPose.parts(pose) do
+		parts[name] = at * part
+	end
+	local neck = CFrame.new(0, -0.6, 0)
+	parts.Head = parts.Head * neck * CFrame.Angles(-0.3 * down, 0, 0) * neck:Inverse()
+	return { parts = parts, gun = nil }
+end
+
 return Stand

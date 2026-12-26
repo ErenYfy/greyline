@@ -4,7 +4,7 @@
 -- place here, so it works in the world and in a ViewportFrame alike.
 --
 -- In the raid it copies your character. The lobby has none, so there it copies
--- ReplicatedStorage.Mannequins.<user id>.
+-- ReplicatedStorage.Mannequins.<user id>. A trader is one too (client/Keepers).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +13,7 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local Heads = require("./Heads")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Keepers = require("./Keepers")
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
@@ -49,9 +50,11 @@ local function held(): (Items.Item?, GunTypes.Gun?)
 	return nil, nil
 end
 
-function Figure.new(parent: Instance): Figure
+-- With `trader` it is one of them, who stands behind their table.
+function Figure.new(parent: Instance, trader: string?): Figure
 	local self = setmetatable({
 		parent = parent,
+		trader = trader,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
 		gear = nil :: Instance?,
@@ -138,7 +141,7 @@ local function arm(self: any)
 end
 
 function Figure.frame(self: any, seconds: number, turn: number?)
-	local from = subject()
+	local from = if self.trader then Keepers.body(self.trader) else subject()
 	if from == nil then
 		return
 	end
@@ -147,8 +150,13 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 	if self.model == nil or from ~= self.from or gear ~= self.gear then
 		dress(self, from, gear)
 	end
-	arm(self)
-	local pose = Stand.pose(self.gun, seconds)
+	local pose
+	if self.trader then
+		pose = Stand.trade(seconds)
+	else
+		arm(self)
+		pose = Stand.pose(self.gun, seconds)
+	end
 	local turned = CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
 	for name, part in self.body do
 		part.CFrame = turned * pose.parts[name]
