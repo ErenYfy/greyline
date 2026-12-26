@@ -141,7 +141,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local h = math.floor(BAR * s)
 	local edge = layout.soldier.x
 	local right = look.width - edge
-	add(sheet, { x = 0, y = 0, w = look.width, h = h, fill = Look.back, fade = 0.06, cover = true })
+	add(sheet, { x = 0, y = 0, w = look.width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = h, w = look.width, h = 1, fill = Look.line })
 	add(sheet, {
 		x = edge,
@@ -196,7 +196,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		end
 		local tall = math.floor(Look.NAV * s)
 		local y = look.height - tall
-		add(sheet, { x = 0, y = y, w = look.width, h = tall, fill = Look.back, fade = 0.06, cover = true })
+		add(sheet, { x = 0, y = y, w = look.width, h = tall, fill = Look.back, cover = true })
 		add(sheet, { x = 0, y = y, w = look.width, h = 1, fill = Look.line })
 		Look.keys(sheet, right, y, tall, s, keys)
 	end

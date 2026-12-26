@@ -447,8 +447,14 @@ function InventoryLayout.solve(input: Input): Layout
 	if #input.others == 0 and #opened == 0 then
 		heading("other", x, y, wide, "Nothing nearby")
 	end
+	local piles = 0
 	for _, root in input.others do
-		y = heading("other", x, y, wide, title(root), if searching(root) then "Searching" else used(root))
+		piles = if root.id == "@ground" then piles + 1 else 0
+		if piles > 1 then
+			y -= px(SPACE) - gap * 2 -- one heading for everything that lies around
+		else
+			y = heading("other", x, y, wide, title(root), if searching(root) then "Searching" else used(root))
+		end
 		if root.id == "@person" then
 			local w = (wide + gap) / 4
 			local i = 0

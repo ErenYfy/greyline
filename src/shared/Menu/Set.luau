@@ -13,14 +13,14 @@ local WALL: Sketch.Colour = { 112, 114, 112 }
 local LOW: Sketch.Colour = { 66, 76, 70 } -- the old paint up to the chest
 local RIB: Sketch.Colour = { 92, 94, 94 }
 local FLOOR: Sketch.Colour = { 104, 104, 100 }
-local WARM: Sketch.Colour = { 255, 206, 150 }
-local COLD: Sketch.Colour = { 176, 206, 226 }
+local WARM: Sketch.Colour = { 255, 230, 200 }
+local COLD: Sketch.Colour = { 194, 207, 214 }
 
 -- What Lighting has to be while the set is shown.
 Set.AIR = {
-	Ambient = { 58, 62, 68 },
-	OutdoorAmbient = { 58, 62, 68 },
-	FogColor = { 92, 106, 114 },
+	Ambient = { 58, 61, 64 },
+	OutdoorAmbient = { 58, 61, 64 },
+	FogColor = { 78, 84, 87 },
 	FogStart = 24,
 	FogEnd = 150,
 	Brightness = 0,
@@ -50,10 +50,10 @@ function Set.sketch(): Sketch.Sketch
 		s:box("concrete", RIB, { EAST - 1.1, 0, z - 0.7 }, { EAST, HIGH, z + 0.7 })
 		s:box("concrete", RIB, { WEST, HIGH - 1, z - 0.7 }, { EAST, HIGH, z + 0.7 })
 	end
-	-- The way out: half open doors with the day behind them.
-	s:box("rust", { 96, 88, 80 }, { WEST, 0, FAR + 2 }, { -5.4, HIGH, FAR + 2.8 })
-	s:box("rust", { 96, 88, 80 }, { 4.4, 0, FAR + 2 }, { EAST, HIGH, FAR + 2.8 })
-	s:box("glow", { 104, 120, 130 }, { WEST, 0, FAR + 0.4 }, { EAST, HIGH, FAR + 0.8 })
+	-- The way out: doors that stand open a gap, with the day behind them.
+	s:box("rust", { 96, 88, 80 }, { WEST, 0, FAR + 2 }, { -5.2, HIGH, FAR + 2.8 })
+	s:box("rust", { 96, 88, 80 }, { -2.6, 0, FAR + 2 }, { EAST, HIGH, FAR + 2.8 })
+	s:box("glow", { 122, 130, 132 }, { WEST, 0, FAR + 0.4 }, { EAST, HIGH, FAR + 0.8 })
 	-- Along the ceiling.
 	for z = 14, FAR + 12, -12 do
 		s:prop("ceiling_pipes", WEST + 3, HIGH - 1, z, 90)

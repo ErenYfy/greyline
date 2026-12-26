@@ -354,8 +354,18 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		fill = Look.sorts[tile.sort],
 		line = Look.sortsLine[tile.sort],
 		fade = tile.fade,
+	})
+	-- On a small one the picture starts under the name, or the two are hard to read.
+	local name = tile.name
+	local top = if name and name ~= "" and (small or h < 70 * s) then px(15, s) else 0
+	add(sheet, {
+		x = x,
+		y = y + top,
+		w = w,
+		h = h - top,
+		fade = tile.fade,
 		picture = tile.picture,
-		pad = if small then 0.1 else 0.14,
+		pad = if top > 0 then 0.04 else 0.14,
 		turned = tile.turned,
 	})
 	local function word(
@@ -384,7 +394,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			})
 		end
 	end
-	word(tile.name, if small then 17 else 19, Look.text, "left", "top")
+	word(name, if small then 17 else 19, Look.text, "left", "top")
 	word(tile.note, 21, Look.text, "right", "bottom", true)
 	word(tile.key, 21, Look.amber, "left", "middle", true)
 	if tile.found then
@@ -492,7 +502,7 @@ Look.NAV = 60 -- height of the strip with all pages along the bottom
 function Look.nav(sheet: Sheet.Sheet, width: number, height: number, s: number, page: string)
 	local h = px(Look.NAV, s)
 	local y = height - h
-	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, fade = 0.06, cover = true })
+	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = y, w = width, h = 1, fill = Look.line })
 	local tabs: { Page } = { { page = "raid", text = "Main menu" } }
 	table.move(Look.pages, 1, #Look.pages, 2, tabs)
