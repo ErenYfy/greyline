@@ -415,6 +415,25 @@ return {
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
 	end,
+	["who has no round left gets away instead of waiting in cover for ever"] = function()
+		for seed = 1, 6 do
+			local wall = { x0 = -3, x1 = 3, z0 = 48, z1 = 50, height = 4 }
+			local house = { x0 = -30, x1 = 30, z0 = -12, z1 = -10, height = 12 }
+			local a = arena.new({ wall, house }, seed, 260)
+			local target = a:add({ side = "b", at = Vector3.zero, brain = false })
+			local e = a:add({ side = "a", at = Vector3.new(0, 0, 60), look = -Vector3.zAxis })
+			-- Nothing kills this one, so the gun runs dry.
+			for i = 1, 160 do
+				target.health = 1
+				if i == 100 then
+					target.position = Vector3.new(0, 0, -20)
+				end
+				a:run(1)
+			end
+			local doing = e.order.state
+			assert(GunState.rounds(e.state) > 0 or doing == "patrol", `{seed}: still {doing}`)
+		end
+	end,
 	["the cordon wears coat and hood and has a light on every gun"] = function()
 		local made = 0
 		for seed = 1, 40 do
