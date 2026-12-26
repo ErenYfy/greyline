@@ -12,6 +12,7 @@ local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Rig = require("./Rig")
+local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local SpeedGuard = require(ReplicatedStorage.Shared.SpeedGuard)
 local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -24,7 +25,6 @@ local HIP = 3 -- studs from the ground to the middle of a standing body
 local FEET = 6 -- studs under that middle where there must be something to stand on
 local LADDER = 4 -- studs from its middle
 
-local SKIN = Color3.fromRGB(201, 160, 130)
 local SHIRT = Color3.fromRGB(86, 90, 66)
 local TROUSERS = Color3.fromRGB(74, 70, 58)
 
@@ -61,7 +61,7 @@ end
 -- The plain operator everybody is.
 function Characters.look(): HumanoidDescription
 	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = SKIN
+	description.HeadColor = Soldier.SKIN
 	description.TorsoColor = SHIRT
 	description.LeftArmColor = SHIRT
 	description.RightArmColor = SHIRT

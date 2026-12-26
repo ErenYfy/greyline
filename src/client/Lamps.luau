@@ -1,6 +1,7 @@
 --!strict
 -- Gun lights, lasers and helmet lights, your own and everyone else's. The
 -- switch is asked of the server; the beams and dots are only drawn here.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -169,6 +170,12 @@ local function drawOthers(eye: Vector3)
 	for _, other in Players:GetPlayers() do
 		if other ~= player and other.Character then
 			table.insert(characters, other.Character)
+		end
+	end
+	for _, soldier in CollectionService:GetTagged("Soldier") do
+		local character = soldier :: Model
+		if character:GetAttribute("Lamps") and Players:GetPlayerFromCharacter(character) == nil then
+			table.insert(characters, character)
 		end
 	end
 	for _, character in characters do

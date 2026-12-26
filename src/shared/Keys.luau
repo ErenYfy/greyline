@@ -28,7 +28,8 @@ Keys.ACTIONS = {
 	{ id = "aside", name = "Step aside", keys = { "LeftAlt" } },
 	{ id = "interact", name = "Take, open, search", keys = { "F" } },
 	{ id = "inventory", name = "Gear", keys = { "Tab" } },
-	{ id = "dropPack", name = "Drop the backpack (twice)", keys = { "M" } },
+	{ id = "map", name = "Map", keys = { "M" } },
+	{ id = "dropPack", name = "Drop the backpack (twice)", keys = { "Comma" } },
 	{ id = "heal", name = "Treat wounds", keys = { "H" } },
 	{ id = "lamps", name = "Gun lights", keys = { "L" } },
 	{ id = "headLight", name = "Helmet light", keys = { "I" } },
@@ -84,6 +85,11 @@ end
 
 function Keys.can(key: string): boolean
 	return NAMES[key] ~= nil
+end
+
+-- Whether a line may name it, as in "[F]  Open".
+function Keys.known(label: string): boolean
+	return byLabel[label] ~= nil
 end
 
 function Keys.name(key: string): string

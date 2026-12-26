@@ -11,13 +11,16 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Screen = require("@self/Screen")
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Treating = require("@self/Treating")
 
 local Health = {}
 
+local GONE = 1.2 -- seconds until the screen is dark after dying or getting out
+
 local body: Body.Body? = nil
 local using: { name: string, from: number, seconds: number }? = nil
-local death: { reason: string, at: number }? = nil
+local death: { reason: string, tale: Story.Tale?, at: number }? = nil
 local listeners: { (body: Body.Body) -> () } = {}
 
 function Health.body(): Body.Body?
@@ -34,7 +37,7 @@ function Health.using(): { name: string, share: number }?
 end
 
 -- How it ended, and when.
-function Health.death(): { reason: string, at: number }?
+function Health.death(): { reason: string, tale: Story.Tale?, at: number }?
 	return death
 end
 
@@ -83,8 +86,19 @@ function Health.start()
 			Treating.stop()
 		end
 	end)
-	Net.event("HealthDied").OnClientEvent:Connect(function(cause: string, zone: Items.Zone?, weapon: string?)
-		death = { reason = Cause.words(cause, zone, weapon), at = os.clock() }
+	Net.event("HealthDied").OnClientEvent
+		:Connect(function(cause: string, zone: Items.Zone?, weapon: string?, tale: Story.Tale?)
+			-- The story names the gun already.
+			local reason = Cause.words(cause, zone, if tale then nil else weapon)
+			death = { reason = reason, tale = tale, at = os.clock() }
+		end)
+	-- It's over: what comes now is not seen through those eyes any more.
+	Net.event("RaidResult").OnClientEvent:Connect(function()
+		task.delay(GONE, function()
+			if body == nil or body.dead or death == nil then
+				Screen.reset()
+			end
+		end)
 	end)
 
 	Input.onPressed("heal", function()

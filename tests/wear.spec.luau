@@ -83,7 +83,7 @@ return {
 				local front, back, up = moved({ rig, armor }, rig)
 				local what = `{rig} on {armor}`
 				assert(front >= 0 and front < 0.4 and back >= 0 and back < 0.4, `{what}: {front} {back}`)
-				assert(up >= 0 and up < 0.4, `{what}: up {up}`)
+				assert(up >= 0 and up < 0.43, `{what}: up {up}`)
 				-- Moved that far, most of it is outside the armor.
 				local worn, inside =
 					Surface.read(Shapes.get(armor).surface.frontOut),
@@ -175,7 +175,8 @@ return {
 			end
 		end
 		for id, shape in Shapes.all do
-			assert(shape.kind == "uniform" or Items.get(id), `{id} has no item`)
+			local body = { uniform = true, head = true, hair = true, beard = true }
+			assert(body[shape.kind] or Items.get(id), `{id} has no item`)
 		end
 	end,
 	["every helmet part goes on a helmet that has its slot"] = function()

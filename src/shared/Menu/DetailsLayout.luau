@@ -5,11 +5,10 @@ local Facts = require("../Items/Facts")
 local Gunsmith = require("../Gunsmith")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Look = require("./Look")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
-local Style = require("./Style")
 local Types = require("../Items/Types")
-local Widgets = require("./Widgets")
 
 export type View = {
 	width: number,
@@ -22,7 +21,7 @@ export type View = {
 
 local DetailsLayout = {}
 
-local WIDE, PAD, PICTURE = 560, 26, 230
+local WIDE, PAD, PICTURE, LINE = 620, 26, 240, 31
 
 function DetailsLayout.solve(view: View): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
@@ -36,34 +35,33 @@ function DetailsLayout.solve(view: View): Sheet.Sheet
 	end
 	local lines = #view.facts + #view.needs
 	local w = px(WIDE)
-	local h = px(PAD) * 2 + px(PICTURE) + px(62) + lines * px(26) + (if #view.needs > 0 then px(12) else 0)
+	local h = px(PAD) * 2 + px(PICTURE) + px(62) + lines * px(LINE) + (if #view.needs > 0 then px(12) else 0)
 	local x, y = (view.width - w) // 2, math.max(0, (view.height - h) // 2)
 	table.insert(
 		sheet,
-		{ x = 0, y = 0, w = view.width, h = view.height, fill = Style.back, fade = 0.35, cover = true } :: Sheet.Element
+		{ x = 0, y = 0, w = view.width, h = view.height, fill = Look.back, fade = 0.35, cover = true } :: Sheet.Element
 	)
-	table.insert(sheet, { x = x, y = y, w = w, h = h, fill = Style.back } :: Sheet.Element)
-	Widgets.panel(sheet, x, y, w, h, s)
+	table.insert(sheet, { x = x, y = y, w = w, h = h, fill = Look.panel, line = Look.line } :: Sheet.Element)
 	local left, inner = x + px(PAD), w - px(PAD) * 2
 	y += px(PAD)
-	Widgets.tile(sheet, left, y, inner, px(PICTURE), s, {
+	Look.tile(sheet, left, y, inner, px(PICTURE), s, {
 		picture = def.id,
 		sort = LootRoll.sort(def),
 		name = "",
 	})
-	y += px(PICTURE) + px(16)
-	Sheet.text(sheet, left, y, inner, def.name, { size = 20 * s, bold = true })
-	y += px(40)
+	y += px(PICTURE) + px(14)
+	Look.words(sheet, left, y, inner, s, def.name, { size = 32, bold = true })
+	y += px(48)
 	for _, line in view.facts do
-		Sheet.text(sheet, left, y, inner, line, { size = 15 * s, colour = Style.weight })
-		y += px(26)
+		Look.words(sheet, left, y, inner, s, line, { size = 24, colour = Look.dim })
+		y += px(LINE)
 	end
 	if #view.needs > 0 then
 		y += px(12)
 	end
 	for _, line in view.needs do
-		Sheet.text(sheet, left, y, inner, line, { size = 15 * s, colour = Style.accentHigh })
-		y += px(26)
+		Look.words(sheet, left, y, inner, s, line, { size = 24, colour = Look.amber })
+		y += px(LINE)
 	end
 	return sheet
 end

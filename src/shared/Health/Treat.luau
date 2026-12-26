@@ -118,11 +118,11 @@ end
 export type Choice = { medical: Types.Medical, item: Types.Item }
 
 -- Picks what to use next out of everything carried: the most urgent trouble
--- first, treated with the simplest item that can.
-function Treat.pick(body: Body.Body, choices: { Choice }): Choice?
+-- first, treated with the simplest item that can. With a zone, only for that one.
+function Treat.pick(body: Body.Body, choices: { Choice }, zone: Zone?): Choice?
 	local best: Choice?, bestScore = nil, math.huge
 	for _, choice in choices do
-		local plan = Treat.plan(body, choice.medical, Treat.left(choice.medical, choice.item))
+		local plan = Treat.plan(body, choice.medical, Treat.left(choice.medical, choice.item), zone)
 		if plan and (plan.action ~= "pain" or Body.inPain(body)) then
 			-- Within one urgency: keep kits for healing, then finish what's nearly empty.
 			local score = URGENCY[plan.action] * 1e6

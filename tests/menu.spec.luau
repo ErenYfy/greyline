@@ -150,6 +150,87 @@ return {
 			end
 		end
 	end,
+	["your health stands around you, and a click treats the part it is on"] = function()
+		local Body = harness.shared("Health/Body")
+		local HealthSheet = harness.shared("Menu/HealthSheet")
+		local Sheet = harness.shared("Menu/Sheet")
+		local Treat = harness.shared("Health/Treat")
+		local Zones = harness.shared("Health/Zones")
+		local me = scene()
+		local layout = Layout.solve({
+			width = 1280,
+			height = 720,
+			health = true,
+			person = me,
+			others = {},
+			scroll = {},
+		})
+		for _, zone in layout.zones do
+			assert(zone.column ~= "worn", "no slots under the cards")
+		end
+		local body = Body.new()
+		body.parts.leftLeg.heavy, body.parts.head.hp = true, 20
+		local column = layout.columns.worn
+		local input: any =
+			{ w = column.w, h = column.h, s = layout.scale, body = body, best = "Tourniquet", now = 0 }
+		local sheet = HealthSheet.build(input)
+		for _, card in HealthSheet.cards(input) do
+			assert(card.x >= 0 and card.x + card.w <= column.w and card.y + card.h <= column.h, card.zone)
+			local x, y = card.x + card.w / 2, card.y + card.h / 2
+			assert(HealthSheet.at(input, x, y) == card.zone)
+			local action = Sheet.at(sheet, x, y)
+			local hurt = card.zone == "leftLeg" or card.zone == "head"
+			assert((action ~= nil) == hurt and (not hurt or action.arg == card.zone))
+		end
+		assert(#HealthSheet.cards(input) == #Zones.list)
+		-- What closes the leg does nothing for the head.
+		local strap =
+			{ medical = harness.shared("Items").get("tourniquet").medical, item = new("tourniquet") }
+		assert(Treat.pick(body, { strap }, "leftLeg") == strap and Treat.pick(body, { strap }, "head") == nil)
+		-- At home it says what the last raid left, and what it costs.
+		input.body, input.best, input.money = nil, nil, 5000
+		input.injuries = { speed = 1, state = { at = 0, parts = { head = { share = 0.5 } } } }
+		local treat = false
+		for _, e in HealthSheet.build(input) do
+			treat = treat or (e.action ~= nil and e.action.name == "treat")
+		end
+		assert(treat)
+	end,
+	["the map shows ways out and quests on its paper, not where you are"] = function()
+		local Charts = harness.shared("Map/Charts")
+		local MapSheet = harness.shared("Menu/MapSheet")
+		local chart = Charts.get("station_street")
+		for _, house in chart.houses do
+			local a = house.at
+			assert(a[1] < a[3] and a[2] < a[4], "a house is inside out")
+			assert(a[1] >= chart.from.x and a[3] <= chart.to.x, "a house is off the paper")
+			assert(a[2] >= chart.from.z and a[4] <= chart.to.z, "a house is off the paper")
+		end
+		local input: any = {
+			x = 30,
+			y = 60,
+			w = 1200,
+			h = 600,
+			s = 2 / 3,
+			chart = chart,
+			ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+			quests = {
+				{ text = "Leave it here", count = "0/1", x = 20, z = -20 },
+				{ text = "And this too", count = "0/1", x = 20, z = -20 },
+				{ text = "Kill 10 miners", count = "4/10" },
+			},
+		}
+		local marks: { any } = {}
+		for _, e in MapSheet.build(input) do
+			assert(e.x >= 29 and e.y >= 59 and e.x + e.w <= 1236 and e.y + e.h <= 670, e.text or "a line")
+			if (e.text == "1" or e.text == "2") and e.round then
+				table.insert(marks, e)
+			end
+		end
+		-- Each quest with a place once on the paper and once in the notes, never on top of each other.
+		assert(#marks == 4 and math.abs(marks[1].x - marks[2].x) >= marks[1].w)
+		assert(Charts.get(nil) == nil and Charts.get("nowhere") == nil)
+	end,
 	["a drop says in advance what the server will say"] = function()
 		local me, crate, roots = scene()
 		local layout = solve(me, { crate })
@@ -310,5 +391,32 @@ return {
 		local x, y = middle(tileOf(layout, case))
 		local ask = Moves.drop(roots, stash.uid, wrong, Layout.tileAt(layout, x, y), nil)
 		assert(ask.problem == "kind", ask.problem)
+	end,
+	["your soldier stands where the screen has room, whole"] = function()
+		local Set, Stand = harness.shared("Menu/Set"), harness.shared("Menu/Stand")
+		local Vector3 = harness.Vector3
+		local head = Stand.pose(nil, 0).parts.Head.Position
+		assert(head.Y > 4 and head.Y < 5.2, "on their feet")
+		local gear = { x = 0.17, top = 0.09, bottom = 0.52, field = 32, turn = -8, tip = -11 }
+		for _, shot in { Set.MENU, gear } do
+			for _, aspect in { 16 / 9, 2.04, 4 / 3 } do
+				local camera = Set.camera(shot, aspect)
+				local half = math.tan(math.rad(shot.field / 2))
+				local function seen(at: any): (number, number)
+					local to = camera:PointToObjectSpace(at)
+					return 0.5 + to.X / -to.Z / half / aspect / 2, 0.5 - to.Y / -to.Z / half / 2
+				end
+				local x, top = seen(Vector3.new(0, 5.5, 0))
+				local _, bottom = seen(Vector3.new(0, 0, 0))
+				assert(math.abs(x - shot.x) < 0.02, `sideways {x}`)
+				assert(
+					math.abs(top - shot.top) < 0.04 and math.abs(bottom - shot.bottom) < 0.04,
+					`{top} {bottom}`
+				)
+				-- Inside the tunnel, or there would be a wall in between.
+				local at = camera.Position
+				assert(at.X > -11 and at.X < 8.8 and at.Y > 1 and at.Y < 10 and at.Z < 26, tostring(at))
+			end
+		end
 	end,
 }

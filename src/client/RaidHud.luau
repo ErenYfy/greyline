@@ -7,8 +7,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ending = require("./Ending")
+local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Grenades = require("./Grenades")
+local GunController = require("./GunController")
 local Health = require("./Health")
 local Hud = require("./Hud")
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
@@ -16,9 +19,13 @@ local Input = require("./Input")
 local Interact = require("./Interact")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
+local MapPage = require("./MapPage")
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Outlook = require("./Outlook")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
@@ -28,14 +35,14 @@ local Tripwires = require("./Tripwires")
 local Watching = require("./Watching")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local StatusLayout = require(ReplicatedStorage.Shared.Raid.StatusLayout)
-local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local RaidHud = {}
 
 local SHOW = 8 -- seconds the clock stays up
 local START_SHOW = 15 -- longer when the raid begins
 local HURT_SHOW = 5 -- the body stays this long after the last trouble is over
-local DYING = 1.2 -- seconds until the end is all there
+local FALLING = 0.75 -- seconds you still see yourself go down
+local DYING = 0.8 -- seconds until the end is all there
 
 type State = {
 	phase: "waiting" | "running" | "over",
@@ -48,6 +55,8 @@ type State = {
 
 local player = Players.LocalPlayer
 local state: State = { phase = "waiting", here = 0, expected = 1, endsAt = nil, exits = {}, squad = {} }
+local told = false -- the server said how it stands
+local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
 local resultAt = 0
@@ -120,17 +129,17 @@ local function tag(mate: Player, head: BasePart): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "SquadTag"
 	gui.AlwaysOnTop = true
-	gui.Size = UDim2.fromOffset(160, 18)
+	gui.Size = UDim2.fromOffset(240, 28)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
 	gui.Adornee = head
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.FontFace = Font.new(Style.font, Enum.FontWeight.Bold)
-	label.TextSize = 16
-	label.TextColor3 = Color3.fromRGB(Style.good[1], Style.good[2], Style.good[3])
+	label.FontFace = Font.new(Look.font, Enum.FontWeight.Bold)
+	label.TextSize = 23
+	label.TextColor3 = Color3.fromRGB(Look.good[1], Look.good[2], Look.good[3])
 	label.TextStrokeTransparency = 0.6
-	label.Text = mate.DisplayName
+	label.Text = Names.of(mate)
 	label.Parent = gui
 	gui.Parent = player:FindFirstChild("PlayerGui")
 	return gui
@@ -186,16 +195,21 @@ local function status(): StatusLayout.Status
 		arms = breath.arms,
 		gun = Hud.gun(),
 		grenade = Grenades.label(),
-		prompt = Interact.text(),
+		-- Nothing stands under the sight.
+		prompt = if GunController.aimShare() > 0.5 then nil else Interact.text(),
 		using = Health.using() or Tripwires.using(),
 	}
 end
 
-local function death(): { reason: string, shown: number }?
+local function death(): EndLayout.Death?
 	local how = Health.death()
 	local at = if how then how.at elseif result and result.outcome == "died" then resultAt else nil
 	return at
-		and { reason = if how then how.reason else "", shown = math.clamp((os.clock() - at) / DYING, 0, 1) }
+		and {
+			reason = if how then how.reason else "",
+			tale = if how then how.tale else nil,
+			shown = math.clamp((os.clock() - at - FALLING) / DYING, 0, 1),
+		}
 end
 
 -- Whether the raid still waits for others to arrive.
@@ -203,8 +217,14 @@ function RaidHud.waiting(): boolean
 	return state.phase == "waiting"
 end
 
+-- And whether the page about it is on the screen.
+function RaidHud.outlook(): boolean
+	return told and state.phase == "waiting" and screen ~= nil and screen.Enabled
+end
+
 function RaidHud.start()
 	local gui = Own.screen("Raid", 20) -- the result covers an open inventory
+	screen = gui
 	local view = SheetView.new(gui)
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
@@ -214,7 +234,8 @@ function RaidHud.start()
 		if new.phase == "running" and (state.phase ~= "running" or result) then
 			ProgressClient.mark()
 		end
-		state, result = new, nil
+		state, result, told = new, nil, true
+		MapPage.exits(if new.phase == "running" then new.exits else {})
 		Watching.stop()
 	end)
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
@@ -247,6 +268,9 @@ function RaidHud.start()
 	end)
 	Input.onPressed("interact", function()
 		if result then
+			if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
+				return
+			end
 			Net.event("RaidLeave"):FireServer()
 		elseif exit and not Interact.busy() and carries() then
 			Net.event("RaidUse"):FireServer()
@@ -276,10 +300,12 @@ function RaidHud.start()
 		view:draw(HudLayout.solve({
 			width = size.X,
 			height = size.Y,
+			keys = Input.show,
 			now = now(),
 			phase = state.phase,
 			here = state.here,
 			expected = state.expected,
+			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = state.exits,
 			showing = os.clock() < showUntil and not Input.inMenu(),
@@ -287,6 +313,7 @@ function RaidHud.start()
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,
+			since = os.clock() - resultAt,
 			watching = Watching.name(),
 			quests = if os.clock() < showUntil then questRows() else {},
 			news = ProgressClient.news(),
@@ -294,6 +321,9 @@ function RaidHud.start()
 			gained = ProgressClient.gained(),
 			xp = if progress then progress.xp else 0,
 			death = death(),
+			open = Ending.open(),
+			ride = Ending.ride(),
+			mark = Ending.mark(),
 			status = status(),
 		}))
 		waited += dt

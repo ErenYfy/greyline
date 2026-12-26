@@ -175,6 +175,45 @@ return {
 		end
 		assert(a ~= nil)
 	end,
+	["the cordon crosses open ground one at a time, the others cover"] = function()
+		local wall = { x0 = -30, x1 = 30, z0 = 6, z1 = 8, height = 12 }
+		local a = arena.new({ wall }, 5, 260)
+		local hidden = a:add({ side = "b", at = Vector3.zero })
+		hidden.mind = nil
+		local squad, minds = a:squad(), {}
+		for i = 1, 4 do
+			local e = a:add({
+				side = "a",
+				kind = "cordon",
+				at = Vector3.new(-15 + i * 6, 0, 120 + i * 3),
+				look = -Vector3.zAxis,
+				squad = squad,
+			})
+			Memory.told(e.mind.memory, hidden, Vector3.zero, 0)
+			table.insert(minds, e)
+		end
+		local last, turns, covered = nil, 0, 0
+		local before = minds[4].position.Z
+		for _ = 1, 100 do
+			a:run(0.1)
+			local running, watching = nil, 0
+			for _, e in minds do
+				if e.order and e.order.state == "bound" then
+					assert(running == nil, "two run at once")
+					running = e
+				elseif e.order and e.order.state == "overwatch" then
+					watching += 1
+				end
+			end
+			if running and running ~= last then
+				last, turns = running, turns + 1
+			end
+			covered += if running and watching == 3 then 1 else 0
+		end
+		assert(turns >= 4, `only {turns} runs`)
+		assert(covered > 30, "nobody covers who runs")
+		assert(before - minds[4].position.Z > 25, "no ground won")
+	end,
 	["gear counts, a Drifter is beatable and a boss is not"] = function()
 		assert(won({ "drifter" }, 1, "start", 0.2, 12) >= 0.75, "a lone drifter is too hard")
 		assert(won({ "drifter" }, 1, "start", 0.8, 14) >= 0.45, "a good drifter is too hard")

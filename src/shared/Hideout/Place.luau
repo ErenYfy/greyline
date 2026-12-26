@@ -18,6 +18,9 @@ export type Floor = Spots.Floor
 
 local Place = {}
 
+-- The look from above, with room for a list on the left (Hideout/HideoutLayout).
+Place.above = { eye = Vector3.new(-8, 124, 108), at = Vector3.new(-8, 0, 2), field = 36 }
+
 Place.HIGH, Place.TOP = Spots.HIGH, Spots.TOP
 Place.HALL, Place.RANGE = Spots.HALL, Spots.RANGE
 Place.WING, Place.BREACH = Spots.WING, Spots.BREACH

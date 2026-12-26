@@ -18,7 +18,7 @@ export type Name =
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
-	| "HealthDied" -- server to owner: cause, zone, weapon
+	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such)
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
@@ -30,6 +30,7 @@ export type Name =
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
+	| "Soldier" -- client in the lobby: the name and look I made, see Wear/Looks · server to owner: whether they have a soldier, and what is wrong with the name
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -93,6 +94,7 @@ local NAMES: { Name } = {
 	"MeleeStrike",
 	"WearSwing",
 	"Uniform",
+	"Soldier",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",
@@ -153,6 +155,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	MeleeStrike = true,
 	WearSwing = true,
 	Uniform = true,
+	Soldier = true,
 	InventoryAsk = true,
 	RaidUse = true,
 	RaidLeave = true,

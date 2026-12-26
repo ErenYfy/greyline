@@ -119,11 +119,10 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 		)
 	end
 	button(0, "Reset everything", { name = "reset", arg = nil })
-	button(1, "Show the hints again", if view.settings.hints > 0 then { name = "hints", arg = nil } else nil)
 	if view.raid then
-		button(2, "Back to the raid", { name = "back", arg = nil }, Style.accent)
+		button(1, "Back to the raid", { name = "back", arg = nil }, Style.accent)
 	else
-		button(2, "How it works", { name = "go", arg = "intro" })
+		button(1, "How it works", { name = "go", arg = "intro" })
 	end
 	y = Widgets.heading(sheet, rightX, area.y, rightW, s, "KEYS", "Click one, then press the new key")
 	keys(sheet, view, area, rightX, y + px(4), rightW)

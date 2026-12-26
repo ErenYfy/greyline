@@ -79,15 +79,6 @@ local function frame(now: Hideout.State)
 		else Enum.MouseBehavior.Default
 end
 
--- The hideout behind the lobby's first page.
-function HideoutScreen.behind(): boolean
-	local now = HomeClient.state()
-	if now then
-		frame(now)
-	end
-	return now ~= nil
-end
-
 function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	local now = HomeClient.state()
 	if now then

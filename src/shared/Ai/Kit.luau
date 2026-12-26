@@ -92,6 +92,27 @@ local function pickGun(kind: Kinds.Kind, price: number, random: () -> number): s
 	return if def then def.id else nil
 end
 
+-- Puts the first of these on the gun that goes on it somewhere, on top only if
+-- there is no other place.
+local function light(gun: Items.Item, lights: { string }, newUid: Inventory.NewUid)
+	local places = Gunsmith.spots(gun)
+	table.sort(places, function(a: Gunsmith.Spot, b: Gunsmith.Spot): boolean
+		local up, other = a.slot.name == "top", b.slot.name == "top"
+		return if up == other then a.path < b.path else other
+	end)
+	for _, id in lights do
+		for _, spot in places do
+			if spot.item == nil and not spot.closed then
+				local new = Inventory.new(id, newUid())
+				if Gunsmith.check(gun, spot.holder.uid, spot.slot.name, new) == nil then
+					Gunsmith.swap(gun, spot.holder.uid, spot.slot.name, new)
+					return
+				end
+			end
+		end
+	end
+end
+
 -- Loads the gun and puts it, with spare rounds, on the person. Bosses keep
 -- their guns in order.
 local function arm(
@@ -123,6 +144,7 @@ local function arm(
 		gun.parts = { magazine = first }
 	end
 	Gunsmith.factory(gun, newUid)
+	light(gun, kind.lights or {}, newUid)
 	local worst = if kind.wears then 80 else WORST_GUN
 	gun.durability = worst + math.floor((100 - worst) * random())
 	local parts = person.parts :: { [string]: Items.Item }
@@ -158,13 +180,29 @@ local function dress(
 	end
 end
 
--- Returns the person and the gun item they hold, nil for someone with a blade.
+local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
+	local looks = kind.looks
+	if looks == nil then
+		return nil
+	end
+	local roll = random()
+	for _, look in looks do
+		roll -= look.chance
+		if roll < 0 then
+			return look
+		end
+	end
+	return nil
+end
+
+-- Returns the person, the gun item they hold (nil for someone with a blade),
+-- their clothes, and their face if they have one of their own.
 function Kit.make(
 	kind: Kinds.Kind,
 	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid
-): (Items.Item, Items.Item?)
+): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
@@ -175,11 +213,16 @@ function Kit.make(
 	if gunId then
 		gun, spare = arm(person, kind, gunId, random, newUid)
 	end
-	if kind.wears then
-		dress(person, kind.wears, random, newUid)
+	local look = pickLook(kind, random)
+	local wears = if look then look.wears else kind.wears
+	if wears then
+		dress(person, wears, random, newUid)
 	end
 	local picked: typeof(WORN) = if kind.wears then {} else WORN
 	for _, worn in picked do
+		if look and look.wears[worn.slot] then
+			continue
+		end
 		if random() < worn.low + (worn.high - worn.low) * danger then
 			local choices: { Items.Def } = {}
 			local on = Worn.list(person)
@@ -249,7 +292,10 @@ function Kit.make(
 		item.found = true
 		return false
 	end)
-	return person, gun
+	local uniform = if look then look.uniform else kind.uniforms[math.floor(random() * #kind.uniforms) + 1]
+	local heads = if look then look.heads else nil
+	local head = if heads then heads[math.floor(random() * #heads) + 1] else nil
+	return person, gun, uniform, head
 end
 
 -- Fills the gun's own magazine again, for enemies with nowhere to keep spares.

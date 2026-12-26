@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|details] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|details|health|hurt|map] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -14,7 +14,7 @@ local harness = require("../../tests/harness")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
-local Style = harness.shared("Menu/Style")
+local Look = harness.shared("Menu/Look")
 local Details = harness.shared("Menu/DetailsLayout")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
@@ -71,7 +71,8 @@ fill(me.parts.backpack, {
 	found(new("electric_motor")),
 	found(new("coffee_can")),
 })
-if scene == "stash" then
+local wounds = scene == "health" or scene == "hurt"
+if scene == "stash" or scene == "hurt" then
 	local stash = new("@stash")
 	fill(stash, {
 		gun("vd54_steppe", 9),
@@ -148,6 +149,7 @@ else
 	others = { crate, body }
 end
 
+local lobby = scene ~= "raid" and scene ~= "health" and scene ~= "map"
 local screen, height = tonumber(process.args[4]) or 1920, tonumber(process.args[5]) or 1080
 local pan = tonumber(process.args[6]) or 0
 local scale = Zoom.scale(screen, height)
@@ -155,8 +157,11 @@ local width = math.max(screen, math.floor(1920 * scale + 0.5))
 local layout = Layout.solve({
 	width = width,
 	height = height,
+	lobby = lobby,
 	scale = scale,
 	person = me,
+	health = wounds,
+	map = scene == "map",
 	others = others,
 	opened = opened,
 	scroll = {},
@@ -166,26 +171,78 @@ local layout = Layout.solve({
 })
 
 local weight = Inventory.weight(me)
+local meters: { any } = {
+	{ name = "Health", value = "440", share = 1, colour = Look.health },
+	{ name = "Water", value = "84", share = 0.84, colour = Look.water },
+	{ name = "Energy", value = "91", share = 0.91, colour = Look.energy },
+	{
+		name = "Weight",
+		value = string.format("%.1f kg", weight),
+		share = weight / 55,
+		colour = Look.weight,
+	},
+}
+if lobby then
+	meters = { meters[4] } -- nobody is hurt in the lobby
+end
+local health: any = nil
+if wounds then
+	local Body = harness.shared("Health/Body")
+	local body = Body.new()
+	local parts = body.parts
+	parts.thorax.hp, parts.thorax.light = 61, true
+	parts.leftLeg.hp, parts.leftLeg.heavy, parts.leftLeg.broken = 22, true, true
+	parts.rightArm.hp = 0
+	parts.stomach.hp = 48
+	health = {
+		w = layout.columns.worn.w,
+		h = layout.columns.worn.h,
+		s = scale,
+		now = 1000,
+		money = 60000,
+	}
+	if lobby then
+		health.injuries = {
+			speed = 1,
+			state = {
+				at = 700,
+				parts = { leftLeg = { share = 0.4, broken = true }, head = { share = 0.62 } },
+			},
+		}
+	else
+		health.body, health.best = body, "Tourniquet"
+	end
+end
+local map: any = nil
+if scene == "map" then
+	map = {
+		x = (width - 1920 * scale) / 2 + 36 * scale,
+		y = 84 * scale,
+		w = 1848 * scale,
+		h = height - 158 * scale,
+		s = scale,
+		chart = harness.shared("Map/Charts").get("station_street"),
+		ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+		quests = {
+			{ text = "Take a picture of the counter in Dagmar's Market", count = "0/1", x = 66, z = -8 },
+			{ text = "Tool set: leave it in the attic of number 9", count = "0/1", x = 20, z = -10 },
+			{ text = "Kill 10 miners", count = "4/10" },
+		},
+	}
+end
 local sheets = InventorySheet.build(layout, {
+	map = map,
+	chart = true,
+	health = health,
 	width = width,
 	height = height,
-	money = if scene ~= "raid" then 60000 else nil,
-	meters = {
-		{ name = "HEALTH", value = "440", share = 1, colour = Style.health },
-		{ name = "WATER", value = "84", share = 0.84, colour = Style.water },
-		{ name = "ENERGY", value = "91", share = 0.91, colour = Style.energy },
-		{
-			name = "WEIGHT",
-			value = string.format("%.1f kg", weight),
-			share = weight / 55,
-			colour = Style.weight,
-		},
-	},
+	money = if lobby then 60000 else nil,
+	meters = meters,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
 })
 -- One sheet for the picture. Nothing is scrolled, so nothing is cut off.
-local all: { any } = {}
+local all: { any } = table.clone(sheets.back)
 for name, sheet in sheets.columns do
 	local column = layout.columns[name]
 	for _, element in sheet do
@@ -214,4 +271,13 @@ if scene == "details" then
 		table.insert(all, element)
 	end
 end
-fs.writeFile(process.args[1], draw(all, screen, height, `rgb({table.concat(Style.back, ",")})`, icons))
+fs.writeFile(
+	process.args[1],
+	draw(
+		all,
+		screen,
+		height,
+		if scene == "raid" then "#69706a" else "#000 url(gear.png) center/100% 100%",
+		icons
+	)
+)

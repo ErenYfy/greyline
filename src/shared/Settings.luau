@@ -10,7 +10,6 @@ export type Settings = {
 	menu: number,
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
-	hints: number, -- how many hints they have had in raids
 }
 
 type Range = { id: string, name: string, from: number, to: number, step: number, usual: number }
@@ -28,8 +27,6 @@ Settings.VOLUME = {
 	{ id = "menu", name = "Menus", from = 0, to = 1, step = 0.05, usual = 1 },
 } :: { Range }
 
-local MOST_HINTS = 100
-
 local function fit(range: Range, value: unknown): number
 	if type(value) ~= "number" or value ~= value then
 		return range.usual
@@ -45,9 +42,6 @@ function Settings.clean(raw: unknown): Settings
 	local new: any = {
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
-		hints = if type(from.hints) == "number" and from.hints == from.hints
-			then math.floor(math.clamp(from.hints, 0, MOST_HINTS))
-			else 0,
 	}
 	for _, list in { Settings.MOUSE, Settings.VOLUME } do
 		for _, range in list do

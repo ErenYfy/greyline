@@ -65,10 +65,9 @@ function Interact.busy(): boolean
 	return current ~= nil or offered ~= nil
 end
 
--- What the interact key would do, ready to show.
+-- What the interact key would do, such as "[F]  Open".
 function Interact.text(): string?
-	local text = if current then words(current) else offered and offered.text
-	return if text then Input.show(text) else nil
+	return if current then words(current) else offered and offered.text
 end
 
 -- Asked all the time while there is nothing to take.
