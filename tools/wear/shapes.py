@@ -153,14 +153,20 @@ def window(pieces, hinge):
 def tint(folder, item, pieces):
     """Main colour of the cloth on each body part, for the body underneath."""
     files = json.load(open(f"{folder}/{item}/pbr.json"))
-    found = {}
-    for path in {files[n]["BaseColor"] for n in pieces}:
-        image = bpy.data.images.load(f"{folder}/{item}/{path}")
-        image.scale(64, 64)
-        pixels = np.array(image.pixels).reshape(-1, 4)[:, :3]
-        lit = pixels[pixels.sum(1) > 0.15]
-        found[path] = "".join(f"{round(c * 255):02x}" for c in np.median(lit, axis=0))
-    return [f'{n} = "{found[files[n]["BaseColor"]]}"' for n in sorted(pieces)]
+    pictures, lines = {}, []
+    for name in sorted(pieces):
+        path = files[name]["BaseColor"]
+        if path not in pictures:
+            image = bpy.data.images.load(f"{folder}/{item}/{path}")
+            wide, high = image.size
+            pictures[path] = np.array(image.pixels).reshape(high, wide, -1)[:, :, :3]
+        pixels = pictures[path]
+        # Only where the mesh is painted: the rest of the picture is dark.
+        at = pieces[name]["uv"].mean(1) * (pixels.shape[1], pixels.shape[0])
+        x, y = at.astype(int).T
+        found = pixels[y.clip(0, pixels.shape[0] - 1), x.clip(0, pixels.shape[1] - 1)]
+        lines.append(f'{name} = "{"".join(f"{round(c * 255):02x}" for c in np.median(found, axis=0))}"')
+    return lines
 
 
 def number(n):
