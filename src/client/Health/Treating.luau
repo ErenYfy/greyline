@@ -168,6 +168,7 @@ local function step(dt: number)
 end
 
 function Treating.start()
+	Sfx.ready(Sounds.under("hands/"))
 	RunService:BindToRenderStep("Treating", Enum.RenderPriority.Camera.Value + 2, step)
 end
 

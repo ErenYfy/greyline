@@ -14,8 +14,8 @@ export type Pose = {
 local ReachPose = {}
 
 -- Seconds each one takes, and after how many the hand has done it.
-ReachPose.TIMES = { push = 0.6, try = 0.75, unlock = 1.45, take = 0.75, search = 1.1 } :: { [Kind]: number }
-ReachPose.DONE = { push = 0, try = 0, unlock = 0.8, take = 0, search = 0 } :: { [Kind]: number }
+ReachPose.TIMES = { push = 0.78, try = 0.85, unlock = 1.45, take = 0.75, search = 1.1 } :: { [Kind]: number }
+ReachPose.DONE = { push = 0.25, try = 0.2, unlock = 0.8, take = 0, search = 0 } :: { [Kind]: number }
 
 ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
@@ -60,15 +60,19 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 	local at = ReachPose.toward(spot)
 	local ahead = Vector3.new(0, 0, -0.22)
 	if kind == "push" then
-		return {
-			hand = path(t, { { 0, from }, { 0.2, at }, { 0.36, at + ahead }, { 0.6, from } }),
-			item = nil,
-		}
+		-- Onto the handle, down with it, then the weight of the arm against the door.
+		local down = Vector3.new(0, -0.05, 0) * Ease.land(t, 0.18, 0.25, 0.3)
+		local lean = ahead * 1.3 * Ease.land(t, 0.26, 0.42, 0.3)
+		local back = Ease.ramp(t, 0.5, 0.78)
+		local hand = from:Lerp(at, Ease.land(t, 0, 0.2, 0.25)) + down + lean
+		return { hand = hand:Lerp(from, back), item = nil }
 	elseif kind == "try" then
-		-- It doesn't give.
-		local nudge = ahead * 0.3 * math.abs(math.sin((t - 0.2) * 2 * math.pi / 0.32))
-		local hand = path(t, { { 0, from }, { 0.2, at }, { 0.52, at }, { 0.75, from } })
-		return { hand = hand + (if t > 0.2 and t < 0.52 then nudge else Vector3.zero), item = nil }
+		-- The handle goes down, but it doesn't give: a push, and a harder one.
+		local first = Ease.window(t, 0.22, 0.27, 0.27, 0.36)
+		local second = Ease.window(t, 0.38, 0.43, 0.43, 0.54)
+		local hand = path(t, { { 0, from }, { 0.2, at }, { 0.58, at }, { 0.85, from } })
+		local down = Vector3.new(0, -0.05, 0) * Ease.window(t, 0.18, 0.25, 0.5, 0.6)
+		return { hand = hand + down + ahead * (0.3 * first + 0.5 * second), item = nil }
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }

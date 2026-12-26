@@ -26,6 +26,7 @@ Senses.LOUDNESS = {
 	crouch = 7,
 	reload = 16,
 	door = 40,
+	doorEased = 9,
 	shout = 90,
 	frag = 900,
 	flash = 650,
