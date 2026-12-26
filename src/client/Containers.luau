@@ -18,6 +18,7 @@ local Containers = {}
 
 local FAR = 60 -- studs one hears it
 local LOUD = 0.55
+local PUSHED = 0.3 -- a drawer that goes back in
 local LATE = 0.5 -- seconds after which an opening isn't news any more
 local TURNED = 32 -- degrees a thing may stand turned away from the front
 local SHADE = 0.9 -- how much of the room's daylight gets to what stands inside
@@ -44,7 +45,8 @@ type Box = {
 	light: number,
 	rest: { [string]: { { part: BasePart, at: CFrame } } }, -- by leaf, from the model's pivot
 	since: { [string]: number }, -- server time a leaf opens
-	heard: { [string]: boolean },
+	back: { [string]: number }, -- and is pushed back
+	heard: { [string]: boolean }, -- by the name of the attribute
 	resting: boolean, -- nothing in it moves
 	things: { [string]: Thing },
 }
@@ -59,8 +61,9 @@ local function studs(box: Box, at: CFrame): CFrame
 end
 
 local function openness(box: Box, leaf: Layout.Leaf): number
-	local since = box.since[leaf.name]
-	return if since then Layout.ease(leaf, (workspace:GetServerTimeNow() - since) / leaf.time) else 0
+	local now = workspace:GetServerTimeNow()
+	local since, back = box.since[leaf.name], box.back[leaf.name]
+	return Layout.openness(leaf, since and now - since, back and now - back)
 end
 
 -- Where a leaf's things are moved to right now, in the world.
@@ -92,6 +95,16 @@ local function pose(box: Box)
 	end
 end
 
+-- Once, when it begins to move.
+local function hear(box: Box, leaf: Layout.Leaf, name: string, passed: number, loud: number)
+	if passed >= 0 and not box.heard[name] then
+		box.heard[name] = true
+		if passed < LATE then
+			Sfx.at(Sounds.takes(leaf.sound), box.model:GetPivot() * (leaf.handle * box.scale), loud, FAR)
+		end
+	end
+end
+
 local function stepGlow(dt: number)
 	local now = glow
 	if now == nil then
@@ -115,14 +128,13 @@ local function step(dt: number)
 		local moving = false
 		for name, since in box.since do
 			local leaf = box.kind.leaves[name]
-			if now >= since and not box.heard[name] then
-				box.heard[name] = true
-				if now - since < LATE then
-					local at = box.model:GetPivot() * (leaf.handle * box.scale)
-					Sfx.at(Sounds.takes(leaf.sound), at, LOUD, FAR)
-				end
-			end
+			hear(box, leaf, name, now - since, LOUD)
 			moving = moving or now - since < leaf.time * Layout.over(leaf)
+			local back = box.back[name]
+			if back then
+				hear(box, leaf, name .. Layout.BACK, now - back, PUSHED)
+				moving = moving or now - back < leaf.time
+			end
 		end
 		pose(box)
 		box.resting = not moving
@@ -214,6 +226,7 @@ local function add(model: Instance)
 		light = if type(light) == "number" then light else 1,
 		rest = {},
 		since = {},
+		back = {},
 		heard = {},
 		resting = false,
 		things = {},
@@ -231,10 +244,15 @@ local function add(model: Instance)
 		local function changed()
 			local since = model:GetAttribute(name)
 			box.since[name] = if type(since) == "number" then since else nil :: any
-			box.heard[name] = nil :: any
+			local back = model:GetAttribute(name .. Layout.BACK)
+			box.back[name] = if type(back) == "number" then back else nil :: any
+			if since == nil then
+				box.heard[name], box.heard[name .. Layout.BACK] = nil :: any, nil :: any
+			end
 			box.resting = false
 		end
 		model:GetAttributeChangedSignal(name):Connect(changed)
+		model:GetAttributeChangedSignal(name .. Layout.BACK):Connect(changed)
 		changed()
 	end
 	if early[model] then

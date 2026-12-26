@@ -19,6 +19,7 @@ export type Space = Furniture.Space
 export type Kind = Furniture.Kind
 
 Containers.TAG = "Container"
+Containers.BACK = "Back" -- after a leaf's name: the attribute that says since when it's pushed back
 Containers.LOOK = 0.35 -- seconds to see what a space holds, or that it's empty
 
 local SPREAD = 2 -- times its own cells a thing may take when nothing is beside it
@@ -64,6 +65,20 @@ end
 -- The share of its time after which nothing of a leaf moves any more.
 function Containers.over(leaf: Leaf): number
 	return if leaf.hinge then 1.9 else 1.2
+end
+
+-- How far open it is so many seconds after it was opened, and after somebody
+-- pushed it back again. Nil for what hasn't happened.
+function Containers.openness(leaf: Leaf, opened: number?, pushed: number?): number
+	if opened == nil then
+		return 0
+	end
+	local open = Containers.ease(leaf, opened / leaf.time)
+	if pushed and leaf.back then
+		local s = math.clamp(pushed / leaf.time, 0, 1)
+		open += (leaf.back - open) * s * s * (3 - 2 * s)
+	end
+	return open
 end
 
 -- What a leaf's parts are moved by when it is this far open, in metres.

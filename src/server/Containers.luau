@@ -69,9 +69,24 @@ local function tell(box: Box)
 	end
 end
 
+-- Pushes the drawers back that are done with and hide what's under them.
+local function tidy(box: Box, keep: string?)
+	for name, leaf in box.kind.leaves do
+		local attribute = name .. Layout.BACK
+		if leaf.back and name ~= keep and isOpen(box, name) and box.model:GetAttribute(attribute) == nil then
+			box.model:SetAttribute(attribute, workspace:GetServerTimeNow())
+		end
+	end
+end
+
 -- Opens what a space is behind. Returns the seconds until somebody sees in.
-local function visit(box: Box, grid: number): number
+local function visit(box: Box, grid: number?): number
+	if grid == nil then
+		tidy(box, nil)
+		return 0
+	end
 	local leaf = box.kind.spaces[grid].leaf
+	tidy(box, leaf)
 	if isOpen(box, leaf) then
 		return Layout.LOOK
 	end
@@ -116,6 +131,7 @@ function Containers.fill(roll: () -> number, put: (root: Items.Item, at: CFrame,
 		end
 		for leaf in kind.leaves do
 			model:SetAttribute(leaf, nil)
+			model:SetAttribute(leaf .. Layout.BACK, nil)
 		end
 		local box: Box = {
 			model = model,

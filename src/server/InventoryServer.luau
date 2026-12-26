@@ -22,8 +22,8 @@ local Types = require(ReplicatedStorage.Shared.Items.Types)
 type Item = Items.Item
 
 -- Furniture: somebody gets to one of its spaces. Opens it if it's shut and says
--- how many seconds pass until they see in.
-export type Visit = (grid: number) -> number
+-- how many seconds pass until they see in. Without a grid they are through.
+export type Visit = (grid: number?) -> number
 
 -- `at` is where it is in the world. Your own things have no place.
 type Root = {
@@ -132,6 +132,9 @@ local function show(player: Player, root: Root)
 			thing, grid = following()
 			if thing == nil then
 				tell() -- otherwise the next round does
+			end
+			if visit and thing == nil and grid == nil then
+				(visit :: Visit)(nil)
 			end
 		end
 		root.searching[player] = nil
