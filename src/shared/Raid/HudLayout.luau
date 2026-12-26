@@ -1,16 +1,16 @@
 --!strict
 -- Everything the raid shows on screen: waiting for the others, the clock and
--- the ways out, what the extract you stand in says, and how it ended. What is
--- about yourself (body, breath, magazine) is in Raid/StatusLayout. The top
+-- the ways out, and what the extract you stand in says. What is about yourself
+-- (body, breath, magazine) is in Raid/StatusLayout, how it ended in Raid/EndLayout. The top
 -- middle is left free for the compass, and nothing stands over the gun. Only
 -- the line while you watch a squad mate is still in the old look (Menu/Widgets).
+local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
-local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
-local Standing = require("./Standing")
 local StatusLayout = require("./StatusLayout")
+local Story = require("./Story")
 local Style = require("../Menu/Style")
 local Widgets = require("../Menu/Widgets")
 
@@ -28,17 +28,8 @@ export type View = {
 	me: Vector3?,
 	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number? }?,
 	has: boolean, -- carrying what this extract asks for
-	result: {
-		outcome: "extracted" | "died" | "missing",
-		exit: string?,
-		time: number,
-		players: number,
-		enemies: number,
-		found: number,
-		backAt: number,
-		mates: number, -- of the squad, still in the raid
-		standing: number?, -- after a drifter run
-	}?,
+	result: EndLayout.Result?,
+	since: number?, -- seconds since the result
 	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do
 	news: { string },
@@ -46,7 +37,7 @@ export type View = {
 	spot: { item: string, photo: boolean, has: boolean, doneAt: number?, takes: number }?,
 	gained: number, -- experience in this raid
 	xp: number,
-	death: { reason: string, shown: number }?, -- shown is 0 to 1
+	death: EndLayout.Death?,
 	status: StatusLayout.Status,
 }
 
@@ -70,7 +61,6 @@ HudLayout.KEYS = {
 	"[O]  Time and ways out",
 	"[P]  Settings and all keys",
 }
-local METRE = 3.57 -- studs
 local WINDS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
 
 -- North on the map is -Z.
@@ -207,7 +197,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 		if def then
 			local where = ""
 			if view.me then
-				local metres = (exit.position - view.me).Magnitude / METRE
+				local metres = (exit.position - view.me).Magnitude / Story.METRE
 				where = `{HudLayout.heading(view.me, exit.position)}  {math.floor(metres + 0.5)} m`
 			end
 			local note = if exit.open then asks(def) else "Closed today"
@@ -299,86 +289,6 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	end
 end
 
-local TITLES: { [string]: string } =
-	{ extracted = "YOU GOT OUT", missing = "MISSING IN ACTION", died = "YOU DIED" }
-
--- The title of the end, the same place for every way it can end and the same as
--- on the waiting screen. Returns the left edge, the width and where the rest starts.
-local function title(
-	sheet: Sheet.Sheet,
-	view: View,
-	s: number,
-	outcome: string,
-	reason: string,
-	shown: number
-): (number, number, number)
-	local fade = 1 - shown
-	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 1 - 0.95 * shown)
-	local w = px(1200, s)
-	local x, y = math.floor((view.width - w) / 2), math.floor(view.height * 0.2)
-	y = Look.words(sheet, x, y, w, s, TITLES[outcome], { size = 84, bold = true, fade = fade })
-	local how: Look.Words = { size = Look.head, colour = Look.dim, fade = fade }
-	return x, w, Look.words(sheet, x, y, w, s, reason, how)
-end
-
-local function ended(sheet: Sheet.Sheet, view: View, s: number)
-	local result = view.result :: any
-	local reason, shown = "Nobody got out after that", 1
-	if result.outcome == "died" then
-		local death = view.death or { reason = "", shown = 1 }
-		reason, shown = death.reason, death.shown
-	elseif result.outcome == "extracted" then
-		reason = result.exit or ""
-	end
-	local x, w, y = title(sheet, view, s, result.outcome, reason, shown)
-	if shown < 1 then
-		return
-	end
-	local rows: { { string } } = {
-		{ "Time", Sheet.clock(math.floor(result.time)) },
-		{ "Players killed", tostring(result.players) },
-		{ "Enemies killed", tostring(result.enemies) },
-	}
-	if result.outcome == "extracted" then
-		table.insert(rows, { "Found and brought out", `{Sheet.number(result.found)} Marks` })
-	end
-	if result.standing then
-		table.insert(
-			rows,
-			{ "The drifters", `{Standing.word(result.standing)} ({Standing.show(result.standing)})` }
-		)
-	else
-		table.insert(rows, { "Experience", `+{Sheet.number(view.gained)}` })
-	end
-	local line = px(52, s)
-	y += px(44, s)
-	for _, row in rows do
-		Sheet.box(sheet, x, y, w, 1, Look.line, 0.4)
-		local at = y + math.floor((line - Look.head * s * 1.2) / 2)
-		Look.words(sheet, x, at, w, s, row[1], { size = Look.head, colour = Look.dim })
-		Look.words(sheet, x, at, w, s, row[2], { size = Look.head, bold = true, align = "right" })
-		y += line
-	end
-	if result.standing == nil then
-		local now = Levels.of(view.xp)
-		local most = now.needed == 0
-		local value = if most then "Highest" else `{Sheet.number(now.into)} / {Sheet.number(now.needed)}`
-		local share = if most then 1 else now.into / now.needed
-		Look.meter(sheet, x, y + px(14, s), w, s, `Level {now.level}`, value, share, Look.bone)
-	end
-	-- What to press, where the eye ends up: the way home, and the squad beside it.
-	local left = math.max(0, math.ceil(result.backAt - view.now))
-	local keys = { `[F]  Back to the lobby ({left})` }
-	if result.mates > 0 then
-		table.insert(keys, 1, "[R]  Watch your squad")
-	end
-	local foot = view.height - px(110, s)
-	for i, text in keys do
-		local middle = view.width / 2 + (i - (#keys + 1) / 2) * px(460, s)
-		Look.prompt(sheet, middle, foot, s, if view.keys then view.keys(text) else text, nil, true)
-	end
-end
-
 -- Only a line at the foot, the rest is what the mate sees.
 local function watching(sheet: Sheet.Sheet, view: View, s: number)
 	local y = view.height - 90 * s
@@ -397,10 +307,8 @@ function HudLayout.solve(view: View): Sheet.Sheet
 	local s = math.max(0.6, math.min(view.width / 1920, view.height / 1080))
 	if view.watching then
 		watching(sheet, view, s)
-	elseif view.result then
-		ended(sheet, view, s)
-	elseif view.death then
-		title(sheet, view, s, "died", view.death.reason, view.death.shown)
+	elseif view.result or view.death then
+		EndLayout.draw(sheet, view, s)
 	elseif view.phase == "waiting" then
 		waiting(sheet, view, s)
 	else

@@ -666,6 +666,13 @@ function Server.new(together: Shared?): any
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
 		end
+		local attributes: { [string]: any } = {}
+		player.GetAttribute = function(_, name: string)
+			return attributes[name]
+		end
+		player.SetAttribute = function(_, name: string, value: any)
+			attributes[name] = value
+		end
 		player.RequestStreamAroundAsync = function() end
 		player.Kick = function(_, why)
 			player.kicked = why

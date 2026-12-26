@@ -14,6 +14,6 @@ return {
 	ARRIVE = 45, -- seconds the raid waits for slow connections
 	LATE = 3 * 60, -- seconds after the start that someone still loading may enter
 
-	RESULT = 15, -- seconds the result stays before going back by itself
+	RESULT = 45, -- seconds the result stays before going back by itself
 	RESULT_LEAST = 2, -- a body needs a moment to come loose from its player
 }
