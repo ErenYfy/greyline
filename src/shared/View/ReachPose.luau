@@ -23,7 +23,7 @@ ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
 local POCKET = Vector3.new(-0.4, -1.45, -0.6)
 local DEEP = 1.45 -- studs in front of the eyes, as far as the arm gets
-local LEANING = 2.7 -- and as far as the arm gets with the shoulder behind it
+local LEANING = 2.1 -- and as far as the arm gets with the shoulder behind it
 local PALM = Vector3.new(0, 0.15, 0) -- how far the end of the arm is over what it holds
 local FIST = Vector3.new(0.02, 0.08, -0.08) -- what it holds, from the end of the arm
 

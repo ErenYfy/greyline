@@ -5,8 +5,12 @@ local Set = require(game:GetService("ReplicatedStorage").Shared.Menu.Set)
 
 export type Mirror = {
 	frame: ViewportFrame,
-	refresh: (self: Mirror) -> (), -- every frame while it is shown
+	refresh: (self: Mirror) -> (), -- every frame while it is shown; it moves less often
 }
+
+-- It breathes slowly, and every move costs a whole new picture of all its gear:
+-- this often is enough.
+local EVERY = 1 / 20
 
 local Mirror = {}
 Mirror.__index = Mirror
@@ -26,13 +30,20 @@ function Mirror.new(parent: Instance): Mirror
 	frame.CurrentCamera = camera
 	frame.Parent = parent
 	local figure = Figure.new(frame)
-	return setmetatable({ frame = frame, camera = camera, figure = figure }, Mirror) :: any
+	return setmetatable(
+		{ frame = frame, camera = camera, figure = figure, drawn = 0, size = Vector2.zero },
+		Mirror
+	) :: any
 end
 
 function Mirror.refresh(self: any)
-	local size = self.frame.AbsoluteSize
+	local now, size = os.clock(), self.frame.AbsoluteSize
+	if now - self.drawn < EVERY and size == self.size then
+		return
+	end
+	self.drawn, self.size = now, size
 	self.camera.CFrame = Set.camera(SHOT, size.X / math.max(1, size.Y))
-	self.figure:frame(os.clock())
+	self.figure:frame(now)
 end
 
 return Mirror
