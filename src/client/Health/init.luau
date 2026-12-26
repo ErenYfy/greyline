@@ -89,7 +89,11 @@ function Health.start()
 	Net.event("HealthDied").OnClientEvent
 		:Connect(function(cause: string, zone: Items.Zone?, weapon: string?, tale: Story.Tale?)
 			-- The story names the gun already.
-			local reason = Cause.words(cause, zone, if tale then nil else weapon)
+			local hits = if tale then tale.others else 0
+			for _, count in if tale then tale.you else {} do
+				hits += count
+			end
+			local reason = Cause.words(cause, zone, if tale then nil else weapon, hits)
 			death = { reason = reason, tale = tale, at = os.clock() }
 		end)
 	-- It's over: what comes now is not seen through those eyes any more.

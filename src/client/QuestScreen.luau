@@ -3,11 +3,13 @@
 -- sends what is clicked. Progress/QuestLayout decides what it looks like.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Counter = require("./Counter")
 local HomeClient = require("./HomeClient")
 local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local QuestLayout = require(ReplicatedStorage.Shared.Progress.QuestLayout)
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local QuestScreen = {}
@@ -28,6 +30,35 @@ function QuestScreen.solve(width: number, height: number, notes: { [string]: str
 		notes = notes,
 		news = ProgressClient.news(),
 	})
+end
+
+local function shown(): Quests.Quest?
+	local progress = ProgressClient.get()
+	if progress == nil then
+		return nil
+	end
+	return (QuestLayout.shown(progress, tab, chosen, math.floor(workspace:GetServerTimeNow())))
+end
+
+-- Who stands behind the table: the one the quest is from.
+function QuestScreen.keeper(): string?
+	local quest = shown()
+	return if quest then quest.trader else nil
+end
+
+-- What lies on it: what you get for the quest.
+function QuestScreen.goods(): { Counter.Good }
+	local goods: { Counter.Good } = {}
+	local quest = shown()
+	if quest then
+		if quest.reward.marks > 0 then
+			table.insert(goods, { key = `{quest.id} marks`, id = "marks" })
+		end
+		for _, line in quest.reward.items or {} do
+			table.insert(goods, { key = `{quest.id} {line.id}`, id = line.id })
+		end
+	end
+	return goods
 end
 
 function QuestScreen.click(action: Sheet.Action)

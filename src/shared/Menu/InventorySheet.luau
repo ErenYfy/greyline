@@ -23,6 +23,7 @@ export type Look = {
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
 	chart: boolean?, -- there is a map of this place
+	inside: boolean?, -- furniture stands open behind the page: it shows through
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
@@ -37,6 +38,7 @@ export type Sheets = {
 
 local InventorySheet = {}
 
+local INSIDE = 0.3 -- how much of the drawers one sees behind the page while searching them
 local BAR = 60 -- the strip at the top
 
 local KEYS: { [string]: { Look.Key } } = {
@@ -126,7 +128,8 @@ end
 local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	if look.money == nil or look.map then
-		Sheet.box(sheet, 0, 0, look.width, look.height, Look.back, 0.07)
+		local through = if look.inside and not look.map and not look.health then INSIDE else 0.07
+		Sheet.box(sheet, 0, 0, look.width, look.height, Look.back, through)
 		return sheet
 	end
 	local from = layout.columns.carried.x - math.floor(24 * layout.scale)

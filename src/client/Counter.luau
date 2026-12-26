@@ -15,7 +15,7 @@ export type Good = { key: string, id: string, look: string? } -- look: how a gun
 local Counter = {}
 
 local MOST = 14 -- things
-local SMALL, BIGGER = 1, 2.6 -- studs a thing should be long at least, and how much it grows for that
+local SMALL, BIGGER = 0.8, 2.2 -- studs a thing should be long at least, and how much it grows for that
 local DROP, FALLS = 0.8, 0.22 -- studs above the table it starts, and seconds
 local SLIDE = 12 -- how quickly things make room
 
@@ -29,6 +29,7 @@ type Thing = {
 }
 
 local things: { Thing } = {}
+local room: Set.Room = Set.TRADE_ROOM
 
 local function arrange()
 	local here: { Thing }, sizes: { Spread.Size } = {}, {}
@@ -39,10 +40,10 @@ local function arrange()
 		end
 	end
 	local t = Set.TABLE
-	for i, spot in Spread.lay(sizes, t.w - 0.3, t.d - 0.5) do
+	for i, spot in Spread.lay(sizes, room.w, t.d - 0.5) do
 		if spot then
 			-- The front half can be seen best.
-			here[i].goal = CFrame.new(t.x + spot.x, t.y + 0.07, t.z + 0.1 + spot.z)
+			here[i].goal = CFrame.new(room.x + spot.x, t.y + 0.07, t.z + 0.1 + spot.z)
 				* CFrame.Angles(0, math.rad((i * 37 % 13) - 6), 0)
 		else
 			here[i].goal = nil
@@ -56,13 +57,14 @@ local function drop(thing: Thing)
 	end
 end
 
--- What has to lie there now.
-function Counter.set(goods: { Good })
+-- What has to lie there now, and on which part of the table.
+function Counter.set(goods: { Good }, on: Set.Room)
 	local wanted: { [string]: Good } = {}
 	for i = 1, math.min(#goods, MOST) do
 		wanted[goods[i].key] = goods[i]
 	end
-	local changed = false
+	local changed = room ~= on
+	room = on
 	for i = #things, 1, -1 do
 		local key = things[i].good.key
 		if wanted[key] then
@@ -86,7 +88,7 @@ function Counter.set(goods: { Good })
 				model:Destroy()
 				return
 			end
-			local scale = math.clamp(SMALL / math.max(size.X, size.Z), 1, BIGGER)
+			local scale = Spread.grow(size, SMALL, BIGGER, room.w - 0.05)
 			model:ScaleTo(scale)
 			thing.model, thing.size = model, size * scale
 			arrange()

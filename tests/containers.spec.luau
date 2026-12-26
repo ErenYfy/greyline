@@ -86,6 +86,32 @@ return {
 			end
 		end
 	end,
+	["whatever lies in furniture stays between its boards"] = function()
+		for name, kind in Containers.kinds do
+			assert(Containers.holds(kind.root) and not Containers.holds("@person"))
+			local grids = Roots[kind.root].grids
+			for g, space in kind.spaces do
+				local cols, rows = grids[g].w, grids[g].h
+				for i = 1, cols * rows * 3 do
+					local x, y = i % cols, i % rows
+					local w, h = math.min(cols - x, 1 + i % 3), math.min(rows - y, 1 + i % 2)
+					-- From a cartridge to a vest, some long, some tall.
+					local size =
+						Vector3.new(0.05 + i * 13 % 7 * 0.1, 0.05 + i * 5 % 6 * 0.08, 0.05 + i * 11 % 8 * 0.1)
+					local at, scale = Containers.fit(kind, g, cols, x, y, w, h, size, 0.5 - i % 5 * 0.2)
+					assert(scale > 0.1 and scale <= 1, `{name} {scale}`)
+					assert(size.Y * scale <= space.tall + 1e-6, `{name} {g}: too tall`)
+					for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1) } do
+						for _, side in { 1, -1 } do
+							local p = at * (corner * size * (scale * side / 2))
+							assert(p.X > space.from - 1e-6 and p.X < space.to + 1e-6, `{name} {g}: {p}`)
+							assert(p.Z > space.back - 1e-6 and p.Z < space.front + 1e-6, `{name} {g}: {p}`)
+						end
+					end
+				end
+			end
+		end
+	end,
 	["a lid goes up, an oven door comes down and a suitcase falls open on the ground"] = function()
 		local function at(kind: string, leaf: string, point: any): any
 			return Containers.moved(Containers.kinds[kind].leaves[leaf], 1) * point

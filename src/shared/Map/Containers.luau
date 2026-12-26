@@ -21,11 +21,23 @@ export type Kind = Furniture.Kind
 Containers.TAG = "Container"
 Containers.LOOK = 0.35 -- seconds to see what a space holds, or that it's empty
 
+local CROWDED = 2 -- times its share a thing may take: hats lie half on each other
+
 local kinds = Furniture
 Containers.kinds = kinds
 
 function Containers.get(id: unknown): Kind?
 	return if type(id) == "string" then kinds[id] else nil
+end
+
+-- Whether a container in the inventory is the inside of furniture.
+function Containers.holds(root: string): boolean
+	for _, kind in kinds do
+		if kind.root == root then
+			return true
+		end
+	end
+	return false
 end
 
 -- How far open a leaf is after this share of its time. It starts against its own
@@ -80,6 +92,62 @@ function Containers.spot(
 	-- Nobody puts things down in a straight line.
 	local askew = math.sin(x * 12.9 + y * 78.2 + grid * 37.7)
 	return Vector3.new(at + askew * 0.012, row.y, row.z + math.cos(askew * 40) * 0.015)
+end
+
+-- How a thing of this size lies in the grid's room, in metres: where its middle
+-- stands and how much smaller it has to be. A vest in a chest is folded, and
+-- nothing looks through the boards. It lies along the longer way and turned by
+-- `turn` radians, less when that would press it.
+function Containers.fit(
+	kind: Kind,
+	grid: number,
+	cols: number,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	size: Vector3,
+	turn: number
+): (CFrame, number)
+	local space = kind.spaces[grid]
+	local at = Containers.spot(kind, grid, cols, x, y, w, h)
+	-- Rows of the same height share the depth, shelves have all of it.
+	local level = space.rows[math.clamp(y + h, 1, #space.rows)].y
+	local beside, own = 0, 0
+	for i, row in space.rows do
+		if row.y == level then
+			beside += 1
+			own += if i > y and i <= y + h then 1 else 0
+		end
+	end
+	local wide = math.min(1, w / cols * CROWDED) * (space.to - space.from)
+	local deep = math.min(1, math.max(own, 1) / beside * CROWDED) * (space.front - space.back)
+	local function across(angle: number): (number, number)
+		local c, s = math.abs(math.cos(angle)), math.abs(math.sin(angle))
+		return c * size.X + s * size.Z, s * size.X + c * size.Z
+	end
+	local function room(angle: number): number
+		local ax, az = across(angle)
+		return math.min(1, wide / ax, deep / az, space.tall / size.Y)
+	end
+	local along = if room(math.pi / 2) > room(0) * 1.1 then math.pi / 2 else 0
+	local best = room(along)
+	local angle = along
+	for i = 4, 1, -1 do
+		if room(along + turn * i / 4) >= best * 0.96 then
+			angle = along + turn * i / 4
+			break
+		end
+	end
+	local scale = room(angle)
+	local ax, az = across(angle)
+	ax, az = ax * scale / 2, az * scale / 2
+	local spot = Vector3.new(
+		math.clamp(at.X, space.from + ax, math.max(space.from + ax, space.to - ax)),
+		at.Y,
+		math.clamp(at.Z, space.back + az, math.max(space.back + az, space.front - az))
+	)
+	return CFrame.new(spot) * CFrame.Angles(0, angle, 0), scale
 end
 
 return Containers

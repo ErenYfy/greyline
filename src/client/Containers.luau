@@ -20,7 +20,13 @@ local FAR = 60 -- studs one hears it
 local LOUD = 0.55
 local LATE = 0.5 -- seconds after which an opening isn't news any more
 local TURNED = 32 -- degrees a thing may stand turned away from the front
-local SHADE = 0.55 -- how much of the room's daylight gets to what stands inside
+local SHADE = 0.8 -- how much of the room's daylight gets to what stands inside
+-- Eyes that look into a dark cupboard get used to it: a weak light before what
+-- one searches, only for oneself.
+local GLOW = 0.7
+local GLOW_RANGE = 5
+local GLOW_TIME = 0.8 -- seconds until they are
+local GLOW_AT = Vector3.new(0, 0.25, 0.4) -- metres from where one looks
 
 type Shown = { id: string, grid: number, x: number, y: number, w: number, h: number }
 type Thing = { model: Model?, leaf: string, at: CFrame } -- `at` in studs, see Layout.spot
@@ -40,6 +46,7 @@ type Box = {
 local boxes: { [Instance]: Box } = {}
 local links: { [BasePart]: Model } = {}
 local early: { [Instance]: { Shown } } = {} -- news about one that isn't here yet
+local glow: { light: PointLight, spot: Attachment, share: number, most: number, on: boolean }? = nil
 
 local function studs(box: Box, at: CFrame): CFrame
 	return CFrame.new(at.Position * box.scale) * at.Rotation
@@ -79,7 +86,21 @@ local function pose(box: Box)
 	end
 end
 
-local function step()
+local function stepGlow(dt: number)
+	local now = glow
+	if now == nil then
+		return
+	end
+	now.share = math.clamp(now.share + (if now.on then dt else -dt) / GLOW_TIME, 0, 1)
+	now.light.Brightness = now.share * now.most
+	if not now.on and now.share == 0 then
+		now.spot:Destroy()
+		glow = nil
+	end
+end
+
+local function step(dt: number)
+	stepGlow(dt)
 	local now = workspace:GetServerTimeNow()
 	for _, box in boxes do
 		if box.resting then
@@ -132,20 +153,23 @@ local function show(box: Box, list: { Shown })
 		end
 		local kind, grid = box.kind, shown.grid
 		local cols = Roots[kind.root].grids[grid].w
-		local at = Layout.spot(kind, grid, cols, shown.x, shown.y, shown.w, shown.h) * box.scale
-		local turn = math.sin(shown.x * 7.3 + shown.y * 3.1 + grid * 5.7) * TURNED
+		local turn = math.rad(math.sin(shown.x * 7.3 + shown.y * 3.1 + grid * 5.7) * TURNED)
 		local thing: Thing = {
 			model = nil,
 			leaf = kind.spaces[grid].leaf,
-			at = CFrame.new(at) * CFrame.Angles(0, math.rad(turn), 0),
+			at = CFrame.identity, -- once its size is known
 		}
 		box.things[key] = thing
-		Lying.model(shown.id, nil, function(model)
+		Lying.model(shown.id, nil, function(model, size)
 			if box.things[key] ~= thing or boxes[box.model] ~= box then
 				model:Destroy()
 				return
 			end
-			darken(model, SHADE + (1 - SHADE) * box.light * 0.3)
+			darken(model, SHADE + (1 - SHADE) * box.light * 0.5)
+			local x, y, w, h = shown.x, shown.y, shown.w, shown.h
+			local at, smaller = Layout.fit(kind, grid, cols, x, y, w, h, size / box.scale, turn)
+			thing.at = studs(box, at)
+			model:ScaleTo(smaller)
 			thing.model = model
 			model:PivotTo(thingAt(box, thing))
 			model.Parent = box.model
@@ -208,6 +232,27 @@ local function boxOf(part: BasePart): Box?
 	return if model then boxes[model] else nil
 end
 
+-- Somebody here looks into this one now, or into none any more.
+function Containers.look(part: BasePart?)
+	local box = part and boxOf(part)
+	if glow then
+		glow.on = false
+	end
+	if box == nil then
+		return
+	end
+	if glow then
+		glow.spot:Destroy()
+	end
+	local spot = Instance.new("Attachment")
+	spot.Parent = workspace.Terrain
+	spot.WorldPosition = box.model:GetPivot() * ((box.kind.middle + GLOW_AT) * box.scale)
+	local light = Instance.new("PointLight")
+	light.Range, light.Shadows, light.Brightness = GLOW_RANGE, false, 0
+	light.Parent = spot
+	glow = { light = light, spot = spot, share = 0, most = GLOW * (1 - 0.7 * box.light), on = true }
+end
+
 local function isShut(box: Box): boolean
 	for _, first in box.kind.first do
 		if box.since[first.leaf] then
@@ -215,6 +260,11 @@ local function isShut(box: Box): boolean
 		end
 	end
 	return true
+end
+
+-- Whether this is the inside of a piece of furniture.
+function Containers.is(part: BasePart): boolean
+	return boxOf(part) ~= nil
 end
 
 -- What the key does with it while it's shut. Nil when it's open, or no furniture.

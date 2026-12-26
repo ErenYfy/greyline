@@ -35,6 +35,14 @@ Set.AIR = {
 -- brought. Its top, in studs around its middle.
 Set.TABLE = { x = 0, y = 2.82, z = 3.3, w = 5.4, d = 3 }
 
+local BOARDS: { { colour: Sketch.Colour, longer: number, off: number, lower: number } } = {
+	{ colour = { 104, 88, 68 }, longer = 0.05, off = -0.1, lower = 0 },
+	{ colour = { 122, 104, 80 }, longer = 0.16, off = 0.05, lower = 0.012 },
+	{ colour = { 96, 80, 62 }, longer = 0.08, off = 0.12, lower = 0 },
+	{ colour = { 116, 98, 74 }, longer = 0.2, off = -0.06, lower = 0.008 },
+	{ colour = { 108, 90, 68 }, longer = 0.1, off = 0.04, lower = 0 },
+}
+
 -- With `home` it is where a soldier comes back to.
 function Set.sketch(home: boolean?): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
@@ -99,19 +107,18 @@ function Set.sketch(home: boolean?): Sketch.Sketch
 		local t = Set.TABLE
 		s:prop("wood_crate", t.x - 1.15, 0.01, t.z - 0.05, 1, 0.98)
 		s:prop("wood_crate", t.x + 1.15, 0.01, t.z - 0.05, -1, 0.98)
-		-- A blanket over both, hanging down a little at the front.
-		s:box(
-			"cloth",
-			BLANKET,
-			{ t.x - t.w / 2 - 0.15, t.y - 0.02, t.z - t.d / 2 - 0.1 },
-			{ t.x + t.w / 2 + 0.15, t.y + 0.06, t.z + t.d / 2 + 0.1 }
-		)
-		s:box(
-			"cloth",
-			BLANKET,
-			{ t.x - t.w / 2 - 0.15, t.y - 0.75, t.z + t.d / 2 + 0.04 },
-			{ t.x + t.w / 2 + 0.15, t.y + 0.05, t.z + t.d / 2 + 0.12 }
-		)
+		-- Old planks across both, none as long or as brown as the next.
+		local deep = (t.d + 0.2) / #BOARDS
+		for i, board in BOARDS do
+			local z = t.z - (t.d + 0.2) / 2 + (i - 1) * deep
+			local half = t.w / 2 + board.longer
+			s:box(
+				"planks",
+				board.colour,
+				{ t.x - half + board.off, t.y - 0.12, z + 0.02 },
+				{ t.x + half + board.off, t.y + 0.06 - board.lower, z + deep - 0.02 }
+			)
+		end
 		s:light(t.x + 0.4, 6.6, t.z + 1.8, 8, 0.9, WARM)
 	end
 	return s
@@ -175,10 +182,18 @@ Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 
 Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = -4 } :: Shot
 
 -- Back home: closer and from higher up, so that the table is seen from above.
-Set.HOME = { x = 0.67, top = 0.06, bottom = 0.76, field = 34, turn = 0, tip = -24 } :: Shot
+Set.HOME = { x = 0.64, top = 0.06, bottom = 0.76, field = 34, turn = 0, tip = -24 } :: Shot
 
 -- A trader: from the belt up over their table, right of the shelf and above the deal.
 Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot
+
+-- A trader with a quest: between the list and what they want.
+Set.TALK = { x = 0.526, top = 0.19, bottom = 0.73, field = 34, turn = 0, tip = -14 } :: Shot
+
+-- The part of the table that is in the picture then: its middle and its width.
+export type Room = { x: number, w: number }
+Set.TRADE_ROOM = { x = -0.75, w = 3.3 } :: Room
+Set.TALK_ROOM = { x = 0, w = 2.7 } :: Room
 
 local TALL = 5.5 -- feet to helmet
 
