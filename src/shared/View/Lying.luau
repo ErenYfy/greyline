@@ -26,9 +26,10 @@ local function bounds(boxes: { Box }): (Vector3, Vector3)
 	return low, high
 end
 
--- What to put before each box, as seen from the spot it lies on. `stands` is for
+-- What to put before each box, as seen from the spot it lies on, and how big all
+-- of it is then. `stands` is for
 -- things that are made to stand.
-function Lying.solve(boxes: { Box }, stands: boolean): CFrame
+function Lying.solve(boxes: { Box }, stands: boolean): (CFrame, Vector3)
 	local low, high = bounds(boxes)
 	local size = high - low
 	local flat = math.min(size.X, size.Z)
@@ -42,7 +43,7 @@ function Lying.solve(boxes: { Box }, stands: boolean): CFrame
 	end
 	low, high = bounds(turned)
 	local middle = (low + high) / 2
-	return CFrame.new(-middle.X, -low.Y, -middle.Z) * turn
+	return CFrame.new(-middle.X, -low.Y, -middle.Z) * turn, high - low
 end
 
 return Lying

@@ -3,7 +3,6 @@
 local harness = require("./harness")
 local Server = require("./server")
 local Compass = harness.shared("Raid/Compass")
-local Intro = harness.shared("Intro")
 local Keys = harness.shared("Keys")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
@@ -67,10 +66,10 @@ return {
 	end,
 	["whatever is sent, only sensible settings are kept"] = function()
 		local usual = Settings.clean(nil)
-		assert(usual.mouse == 1 and usual.all == 1 and usual.cards == false and usual.hints == 0)
-		for _, bad in { 5, "x", { mouse = 0 / 0, all = -4, world = "loud", hints = 1e9 } } :: { any } do
+		assert(usual.mouse == 1 and usual.all == 1 and usual.cards == false)
+		for _, bad in { 5, "x", { mouse = 0 / 0, all = -4, world = "loud" } } :: { any } do
 			local new = Settings.clean(bad)
-			assert(new.mouse == 1 and new.all >= 0 and new.world == 1 and new.hints <= 100)
+			assert(new.mouse == 1 and new.all >= 0 and new.world == 1)
 		end
 		local new =
 			Settings.clean({ mouse = 99, aim = 0.34, keys = { fire = "W", aim = "R", reload = 7 }, x = 1 })
@@ -119,16 +118,12 @@ return {
 		end
 		local world, player = visit()
 		assert(world.last(player, "Settings")[1].mouse == 1)
-		world.ask(
-			player,
-			"Settings",
-			{ mouse = 0.5, keys = { interact = "CapsLock" }, cards = true, hints = 3 }
-		)
+		world.ask(player, "Settings", { mouse = 0.5, keys = { interact = "CapsLock" }, cards = true })
 		world.quit(player)
 		world.pass(1)
 		world, player = visit()
 		local got = world.last(player, "Settings")[1]
-		assert(got.mouse == 0.5 and got.keys.interact == "CapsLock" and got.cards and got.hints == 3)
+		assert(got.mouse == 0.5 and got.keys.interact == "CapsLock" and got.cards)
 	end,
 	["the compass points north along -Z and turns the right way"] = function()
 		assert(
@@ -150,35 +145,6 @@ return {
 			for _, e in Compass.solve({ width = 1920, look = look, squad = { 0, 180, 270 } }) do
 				assert(e.x > 700 and e.x + e.w < 1220)
 			end
-		end
-	end,
-	["hints go one by one, away when done or after a while, and never again"] = function()
-		local state = Intro.new(0)
-		local text, over = Intro.step(state, 0.1, {})
-		assert(text == nil and not over)
-		Intro.step(state, 10, {})
-		assert(Intro.step(state, 0.1, {}) == Intro.HINTS[1].text)
-		text, over = Intro.step(state, 0.1, { [Intro.HINTS[1].by[1]] = true })
-		assert(text == nil and over and state.at == 2)
-		local count = 1
-		for _ = 1, 10000 do
-			local _, done = Intro.step(state, 0.1, {})
-			count += if done then 1 else 0
-		end
-		assert(count == #Intro.HINTS and Intro.step(Intro.new(count), 100, {}) == nil)
-		-- Every key named in a hint is a real one, and so is every action.
-		local custom = {}
-		for _, action in Keys.ACTIONS do
-			custom[action.id] = "Comma"
-		end
-		for _, hint in Intro.HINTS do
-			for _, action in hint.by do
-				assert(custom[action], action)
-			end
-			assert(
-				not string.find(string.gsub(Keys.show(custom, hint.text), "%[,%]", ""), "[", 1, true),
-				hint.text
-			)
 		end
 	end,
 }

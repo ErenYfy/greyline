@@ -1,5 +1,6 @@
 --!strict
--- The new look, so far only of the main menu and the inventory: cold and dark,
+-- The new look, so far only of the main menu, the inventory and what stands
+-- over the game in a raid: cold and dark,
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
@@ -344,6 +345,28 @@ export type Tile = {
 	fade: number?,
 }
 
+local WIDE = 0.43 -- of its size, how wide a letter is in a name
+
+-- A name in as many lines as it takes to be read in full, and how big: two at
+-- a space in the middle, and smaller letters for one long word.
+function Look.name(text: string, room: number, size: number): ({ string }, number)
+	local function long(part: string): number
+		return (utf8.len(part) or #part) * WIDE * size
+	end
+	if long(text) <= room then
+		return { text }, size
+	end
+	local best, longest = { text }, long(text)
+	for at in string.gmatch(text, "() ") do
+		local first, second = string.sub(text, 1, at - 1), string.sub(text, at + 1)
+		local most = math.max(long(first), long(second))
+		if most < longest then
+			best, longest = { first, second }, most
+		end
+	end
+	return best, math.max(size * 0.72, math.min(size, size * room / longest))
+end
+
 -- One item. x, y, w and h are the cells it fills.
 function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, tile: Tile)
 	local small = w < 70 * s
@@ -359,7 +382,15 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	})
 	-- On a small one the picture starts under the name, or the two are hard to read.
 	local name = tile.name
-	local top = if name and name ~= "" and (small or h < 70 * s) then px(15, s) else 0
+	local lines, letters = Look.name(name or "", w - px(6, s), (if small then 17 else 19) * s)
+	local top = if name
+			and name ~= ""
+			and (small or h < 70 * s)
+		then px(if #lines > 1 then 20 else 15, s)
+		else 0
+	if #lines > 1 and h > 70 * s then
+		top += px(15, s)
+	end
 	add(sheet, {
 		x = x,
 		y = y + top,
@@ -396,7 +427,36 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			})
 		end
 	end
-	word(name, if small then 17 else 19, Look.text, "left", "top")
+	for i, line in lines do
+		if line ~= "" then
+			add(sheet, {
+				x = x,
+				y = y + (i - 1) * math.floor(letters * 0.92),
+				w = w,
+				h = math.ceil(letters * 1.3),
+				text = line,
+				look = true,
+				size = letters,
+				colour = Look.text,
+				align = "left",
+				down = "top",
+				inset = px(3, s),
+				fade = tile.fade,
+			})
+		end
+	end
+	if tile.note and tile.note ~= "" then
+		-- On a strip of its own, or the picture eats the number.
+		local wide, high = math.min(w, Look.width(tile.note, 21, s) + px(7, s)), px(22, s)
+		add(sheet, {
+			x = x + w - wide,
+			y = y + h - high,
+			w = wide,
+			h = high,
+			fill = Look.back,
+			fade = 1 - 0.62 * (1 - (tile.fade or 0)),
+		})
+	end
 	word(tile.note, 21, Look.text, "right", "bottom", true)
 	word(tile.key, 21, Look.amber, "left", "middle", true)
 	if tile.found then
@@ -480,6 +540,88 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 			align = "middle",
 		})
 	end
+end
+
+local DARK = 0.62
+local WIDER, HIGHER = 1.5, 2.1 -- a soft spot is thin at its edge, so it is bigger than the letters
+
+-- A soft dark spot behind letters that stand on the game itself, so they can be
+-- read on fog and snow too. The letters start at x and go to the "right" of it,
+-- to the "left", or stand around it in the "middle". It has no edge anywhere.
+function Look.shade(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	side: "left" | "right" | "middle",
+	fade: number?
+)
+	local middle = if side == "right" then x + w * 0.4 elseif side == "left" then x - w * 0.4 else x
+	local wide, high = math.floor(w * WIDER), math.floor(h * HIGHER)
+	add(sheet, {
+		x = math.floor(middle - wide / 2),
+		y = math.floor(y + h / 2 - high / 2),
+		w = wide,
+		h = high,
+		soft = true,
+		fill = Look.back,
+		fade = 1 - DARK * (1 - (fade or 0)),
+	})
+end
+
+Look.PROMPT = 38 -- how high a prompt is
+
+-- What a key does here, "[F]  Open", around `middle`. Without a key it is a quiet line.
+function Look.prompt(
+	sheet: Sheet.Sheet,
+	middle: number,
+	y: number,
+	s: number,
+	text: string,
+	colour: Colour?,
+	plain: boolean? -- it is dark there already
+)
+	local key, rest = string.match(text, "^%[(.-)%]%s*(.*)$")
+	local h = px(Look.PROMPT, s)
+	local words = rest or text
+	local wordsW = Look.width(words, Look.body, s)
+	local keyW = if key then math.max(h, Look.width(key, Look.body, s) + px(20, s)) else 0
+	local gap = if key then px(12, s) else 0
+	local w = keyW + gap + wordsW
+	local x = math.floor(middle - w / 2)
+	if not plain then
+		Look.shade(sheet, middle, y - px(5, s), w + px(160, s), h + px(10, s), "middle")
+	end
+	if key then
+		add(sheet, {
+			x = x,
+			y = y,
+			w = keyW,
+			h = h,
+			fill = Look.bone,
+			text = key,
+			look = true,
+			flat = true,
+			size = Look.body * s,
+			colour = Look.ink,
+			bold = true,
+			align = "middle",
+		})
+	end
+	-- A little more room than the letters should need, on both sides if they are in the middle.
+	local room = px(60, s)
+	add(sheet, {
+		x = if key then x + keyW + gap else x - room,
+		y = y,
+		w = wordsW + (if key then room else room * 2),
+		h = h,
+		text = words,
+		look = true,
+		size = Look.body * s,
+		colour = colour or (if key then Look.text else Look.dim),
+		align = if key then "left" else "middle",
+	})
 end
 
 -- The pages of the lobby. `page` is a page's name in client/LobbyScreen.

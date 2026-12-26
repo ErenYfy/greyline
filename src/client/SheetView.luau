@@ -2,6 +2,7 @@
 -- Draws sheets (Shared/Menu/Sheet) and keeps the instances between draws.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Effects = require(ReplicatedStorage.Shared.Effects.Pictures)
 local Input = require("./Input")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
@@ -71,12 +72,14 @@ local function extras(row: Row, element: Sheet.Element)
 	if corner then
 		corner.CornerRadius = UDim.new(0, element.round or 0)
 	end
-	local id = if element.picture then Pictures[element.picture] else nil
+	local id = if element.picture
+		then Pictures[element.picture]
+		elseif element.soft then (Effects.puff("glow"))
+		else nil
 	local image = row.image
 	if id and image == nil then
 		image = Instance.new("ImageLabel")
 		image.BackgroundTransparency = 1
-		image.ScaleType = Enum.ScaleType.Fit
 		image.AnchorPoint = Vector2.new(0.5, 0.5)
 		image.Position = UDim2.fromScale(0.5, 0.5)
 		image.Parent = row.box
@@ -85,6 +88,8 @@ local function extras(row: Row, element: Sheet.Element)
 	if image then
 		local share = 1 - (element.pad or 0)
 		local w, h = element.w * share, element.h * share
+		image.ScaleType = if element.soft then Enum.ScaleType.Stretch else Enum.ScaleType.Fit
+		image.ImageColor3 = if element.soft and element.fill then colour(element.fill, 0) else WHITE
 		image.Visible = id ~= nil
 		image.Image = id or ""
 		image.ImageTransparency = element.fade or 0
@@ -103,7 +108,7 @@ local function paint(row: Row, element: Sheet.Element, hover: boolean)
 	if hover and element.over then
 		fill, low = element.over, nil
 	end
-	box.BackgroundTransparency = if fill then element.fade or 0 else 1
+	box.BackgroundTransparency = if fill and not element.soft then element.fade or 0 else 1
 	if fill and low and gradient == nil then
 		gradient = Instance.new("UIGradient")
 		gradient.Rotation = 90

@@ -1,6 +1,7 @@
 --!strict
 -- The rules of a raid: ways out, places to start, filling a raid, squads.
 local harness = require("./harness")
+local Keys = harness.shared("Keys")
 local Extracts = harness.shared("Raid/Extracts")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Inventory = harness.shared("Inventory")
@@ -348,6 +349,11 @@ return {
 		for i = 1, 12 do
 			table.insert(view.quests, { text = `Quest {i}`, count = "0/1" })
 		end
+		local wounds = 0
+		for _, e in HudLayout.solve(view) do
+			wounds += if string.find(e.text or "", "bleeding", 1, true) then 1 else 0
+		end
+		assert(wounds == 0, "a body that has faded says nothing")
 		view.status = {
 			body = body,
 			bodyFade = 0,
@@ -361,21 +367,42 @@ return {
 		}
 		local result = { outcome = "extracted", exit = "Rail Tunnel", time = 900, players = 1, enemies = 2 }
 		result.found, result.backAt, result.mates = 100, 12, 3
+		result.haul = {}
+		for _ = 1, 20 do
+			table.insert(result.haul, { id = "bandage", count = 3, worth = 5 })
+		end
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } } do
 			view.width, view.height = size[1], size[2]
 			for _, ended in { false, true } do
 				view.result = if ended then result else nil
 				for _, e in HudLayout.solve(view) do
-					local fits = e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
 				end
 			end
 		end
+		view.phase, view.result = "waiting", nil
+		view.keys = function(text: string): string
+			return Keys.show({ interact = "CapsLock" }, text)
+		end
+		local own = false
+		for _, e in HudLayout.solve(view) do
+			own = own or e.text == "Caps Lock"
+			assert(e.soft or e.x >= 0 and e.x + e.w <= 3840 and e.y + e.h <= 2160)
+		end
+		assert(own, "the keys are the player's own")
+		for _, line in HudLayout.KEYS do
+			assert(Keys.known(string.match(line, "^%[(.-)%]") or ""), line)
+		end
+		view.phase, view.result = "running", result
 		view.watching = "Somebody"
 		local said = {}
 		for _, e in HudLayout.solve(view) do
-			assert(e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
-			table.insert(said, e.text or "")
+			assert(e.soft or e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
+			if e.text then
+				table.insert(said, e.text)
+			end
 		end
 		assert(string.find(table.concat(said, " "), "Somebody", 1, true) and #said < 14)
 		view.result, view.watching = nil, nil
@@ -384,7 +411,7 @@ return {
 		for _, e in HudLayout.solve(view) do
 			table.insert(words, e.text or "")
 		end
-		assert(table.concat(words, " ") == " YOU DIED Shot in the head, VK-47")
+		assert(string.match(table.concat(words, " "), "^ *YOU DIED Shot in the head, VK%-47$"))
 	end,
 	["the lobby screen fits on every window and its buttons do what they say"] = function()
 		local view: any = {
@@ -421,10 +448,8 @@ return {
 				end
 				local sheet = LobbyLayout.solve(view, screen)
 				for _, e in sheet do
-					local fits = e.x >= 0
-						and e.y >= 0
-						and e.x + e.w <= size[1] + 1
-						and e.y + e.h <= size[2] + 1
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1 and e.y + e.h <= size[2] + 1
 					assert(fits, e.text)
 					if e.action then
 						names[e.action.name] = true

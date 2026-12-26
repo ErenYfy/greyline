@@ -54,7 +54,7 @@ end
 
 -- As it was in the beginning, but nobody has to read the introduction again.
 function Settings.reset()
-	take({ cards = now.cards, hints = now.hints })
+	take({ cards = now.cards })
 end
 
 -- The gun in the hands says how far the view is zoomed in and how far it is up.

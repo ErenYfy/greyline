@@ -13,8 +13,8 @@ local RunService = game:GetService("RunService")
 local Characters = require("./Characters")
 local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
 local Health = require("./Health")
-local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Injuries = require("./Injuries")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -59,6 +59,7 @@ export type Result = {
 	players: number, -- kills
 	enemies: number,
 	found: number, -- Marks worth of things found and brought out
+	haul: { Haul.Find }, -- and what they were
 	backAt: number,
 	mates: number, -- of the squad, still in the raid: they can be watched
 	standing: number?, -- after a drifter run: what the drifters think of you
@@ -247,18 +248,6 @@ local function goBack(player: Player, runner: Runner)
 	finished[player.UserId] = nil
 end
 
-local function found(person: Items.Item): number
-	local worth = 0
-	Inventory.walk(person, function(item)
-		local def = Items.get(item.id)
-		if item.found and def then
-			worth += def.price * Inventory.count(item)
-		end
-		return false
-	end)
-	return math.floor(worth)
-end
-
 local function alive(player: Player): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -291,7 +280,13 @@ local function watchNext(player: Player, runner: Runner): boolean
 	return mate ~= nil
 end
 
-local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Extracts.Def?, worth: number)
+local function finish(
+	player: Player,
+	runner: Runner,
+	outcome: Outcome,
+	exit: Extracts.Def?,
+	haul: { Haul.Find }?
+)
 	if runner.state ~= "in" then
 		return
 	end
@@ -305,7 +300,8 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Ex
 		time = time - runner.startedAt,
 		players = runner.players,
 		enemies = runner.enemies,
-		found = worth,
+		found = if haul then Haul.worth(haul) else 0,
+		haul = haul or {},
 		backAt = time + Rules.RESULT,
 		mates = #matesOf(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
@@ -325,11 +321,11 @@ end
 
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	local person = InventoryServer.person(player)
-	local worth = if person then found(person) else 0
+	local haul = if person then Haul.of(person) else nil
 	InventoryServer.extract(player)
 	-- Nothing of them may stay behind, or a body would drop when they leave.
 	Characters.remove(player)
-	finish(player, runner, "extracted", exit.def, worth)
+	finish(player, runner, "extracted", exit.def, haul)
 end
 
 -- The place to start that is furthest from everybody.
@@ -402,7 +398,7 @@ function deploy(player: Player, runner: Runner)
 		if body then
 			Wear.follow(character, body)
 		end
-		finish(player, runner, "died", nil, 0)
+		finish(player, runner, "died")
 	end)
 end
 
@@ -504,7 +500,7 @@ local function runOut()
 				return position
 			end)
 			Characters.remove(player)
-			finish(player, runner, "missing", nil, 0)
+			finish(player, runner, "missing")
 		end
 	end
 	tellAll()

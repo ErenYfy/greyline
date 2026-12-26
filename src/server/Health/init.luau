@@ -21,6 +21,7 @@ local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 local WearRules = require(ReplicatedStorage.Shared.Wear.Rules)
@@ -80,6 +81,7 @@ local deathListeners: { (character: Model, death: Death) -> () } = {}
 local treatedListeners: { (player: Player) -> () } = {}
 local limit = RateLimiter.new(5, 5)
 local random = Random.new()
+local blows = Story.new() -- who hit whom, for whoever dies of it
 
 local function roll(): number
 	return random:NextNumber()
@@ -133,13 +135,31 @@ local function stopUsing(patient: Patient)
 	end
 end
 
+-- Only what a player did or got: nobody asks about the others.
+local function remember(patient: Patient, death: Death)
+	local by, root = death.by, patient.humanoid.RootPart
+	local from = by and by.PrimaryPart
+	local striker = by and Players:GetPlayerFromCharacter(by)
+	if by == nil or from == nil or root == nil or not (striker or patient.player) then
+		return
+	end
+	Story.note(blows, patient.character, by, death.zone or "thorax", {
+		name = if striker then Story.player(striker) else Story.enemy(by:GetAttribute("Enemy")),
+		weapon = death.weapon,
+		from = from.Position,
+		at = root.Position,
+		facing = root.CFrame.LookVector,
+	}, os.clock())
+end
+
 local function die(patient: Patient, death: Death, struck: BasePart?, direction: Vector3?)
 	patients[patient.character] = nil
 	patient.body.dead = true
 	stopUsing(patient)
 	if patient.player then
 		Net.event("HealthState"):FireClient(patient.player, patient.body)
-		Net.event("HealthDied"):FireClient(patient.player, death.cause, death.zone, death.weapon)
+		local tale = if death.by then Story.tell(blows, patient.character, death.by) else nil
+		Net.event("HealthDied"):FireClient(patient.player, death.cause, death.zone, death.weapon, tale)
 	end
 	patient.humanoid.Health = 0
 	Bodies.drop(
@@ -292,6 +312,7 @@ local function injure(
 	struck: BasePart?,
 	direction: Vector3?
 )
+	remember(patient, death)
 	local before = Body.total(patient.body)
 	Body.hurt(patient.body, zone, wound, roll)
 	local hit = before - Body.total(patient.body)

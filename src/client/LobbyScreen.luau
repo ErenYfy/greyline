@@ -237,6 +237,8 @@ function LobbyScreen.start()
 		local soldier = InventoryScreen.soldier()
 		if page == "create" then
 			MenuPlace.frame(dt, Set.FACE, CreateScreen.turned())
+		elseif page == "intro" then
+			MenuPlace.frame(dt, Set.INTRO)
 		elseif page then
 			MenuPlace.hide()
 		else
