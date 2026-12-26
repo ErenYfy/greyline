@@ -3,6 +3,7 @@
 -- switch is asked of the server; the beams and dots are only drawn here.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -15,6 +16,7 @@ local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
+local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
 
 local Lamps = {}
 
@@ -36,6 +38,10 @@ local LENS, HOT = 0.24, 0.09 -- the glass, and the small bright middle of it
 local GLASS = Color3.fromRGB(196, 166, 112)
 local NEAR, FAR = 3, 18 -- studs between which the glare grows; closer one sees the lamp itself
 local OTHERS = 0.75 -- of its brightness somebody else's light has
+local BY_DAY = 0.14 -- of that, under an open sky at noon: a lamp shows, but lights up next to nothing
+local UNDER_ROOF = 0.5 -- how much of the day comes in there
+local ROOF, LOOKS = 40, 0.5 -- studs up to look for one, and how often in seconds
+local AHEAD = 1.5 -- studs in front of the glass, or a lamp lights whoever wears it
 local CALM = math.rad(12) -- how far the beam hangs below where a calm head looks
 local FOLLOW = 9 -- how quickly it comes round to where they look
 local STRUCK = 5 -- studs from a hit at which it was theirs
@@ -43,6 +49,7 @@ local BLINK, DYING = 0.16, 1.1 -- seconds
 
 type Lit = {
 	holder: Part,
+	source: Part, -- where the light itself starts
 	wide: SpotLight,
 	narrow: SpotLight,
 	dot: Part,
@@ -80,7 +87,7 @@ local function spot(holder: Part, angle: number): SpotLight
 end
 
 local function newBeam(): Lit
-	local holder = bare(Vector3.one * 0.05)
+	local holder, source = bare(Vector3.one * 0.05), bare(Vector3.one * 0.05)
 	local dot = bare(Vector3.one * 0.05)
 	dot.Shape = Enum.PartType.Ball
 	dot.Material = Enum.Material.Neon
@@ -109,8 +116,9 @@ local function newBeam(): Lit
 	far.Parent = holder
 	return {
 		holder = holder,
-		wide = spot(holder, ON_GUN.angle),
-		narrow = spot(holder, 22),
+		source = source,
+		wide = spot(source, ON_GUN.angle),
+		narrow = spot(source, 22),
 		dot = dot,
 		glass = glass,
 		glare = glare,
@@ -133,6 +141,27 @@ local function newShaft(beam: Lit): Beam
 	shaft.LightEmission, shaft.LightInfluence = 1, 0
 	shaft.Parent = beam.holder
 	return shaft
+end
+
+type Roof = { at: number, day: number }
+local roofs: { [Instance]: Roof } = {}
+
+-- What the daylight leaves of the light of somebody else's lamp.
+local function against(owner: Instance, at: Vector3): number
+	local now, roof = os.clock(), roofs[owner]
+	if roof == nil or now - roof.at > LOOKS then
+		local inside = workspace:Raycast(at, Vector3.yAxis * ROOF, Own.ray(owner)) ~= nil
+		local day = Vision.daylight(Lighting.ClockTime) * (if inside then UNDER_ROOF else 1)
+		roof = { at = now, day = day }
+		roofs[owner] = roof
+	end
+	return 1 - (1 - BY_DAY) * (roof :: Roof).day
+end
+
+-- How far ahead of the glass there is room for the light.
+local function room(owner: Instance, at: CFrame): number
+	local hit = workspace:Raycast(at.Position, at.LookVector * (AHEAD + 0.3), Own.ray(owner))
+	return if hit then math.max(0, hit.Distance - 0.3) else AHEAD
 end
 
 local used = 0
@@ -162,8 +191,13 @@ local function draw(
 	local strength = power or 1
 	-- Several on one spot would burn it out to plain white.
 	local share = if own then strength else strength * OTHERS / math.sqrt(math.max(1, crowd))
+	beam.source.CFrame = at
 	if light and not own then
 		lit += 1
+		if ignore then
+			share *= against(ignore, at.Position)
+			beam.source.CFrame = at * CFrame.new(0, 0, -room(ignore, at))
+		end
 	end
 	beam.wide.Angle = bright.angle
 	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * share, bright.narrow * share
@@ -389,7 +423,7 @@ function Lamps.start()
 	end)
 	Net.event("HitHeard").OnClientEvent:Connect(struck)
 	CollectionService:GetInstanceRemovedSignal("Soldier"):Connect(function(soldier)
-		worn[soldier :: Model] = nil
+		worn[soldier :: Model], roofs[soldier] = nil, nil
 	end)
 	-- After the gun has been put in its place for this frame.
 	RunService:BindToRenderStep("Lamps", Enum.RenderPriority.Camera.Value + 2, step)

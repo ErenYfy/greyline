@@ -488,22 +488,14 @@ Forearm.sew = {
 		if use.piece and (count > 1 or round > 0.07) then
 			pieces[use.piece] = false -- used up
 		end
-		-- The stitches so far, and the thread that runs from the last one to the fingers.
-		-- They go into a dressing that lies on the arm.
+		-- The needle works under a small dressing; only the thread comes out.
 		local bits: { Common.Bit } = {
 			{
 				at = on * CFrame.new(0, SLEEVE + 0.004, 0),
-				size = Vector3.new(0.27, 0.008, 0.46),
+				size = Vector3.new(0.2, 0.008, 0.4),
 				kind = "gauze",
 			},
 		}
-		for i = math.max(0, number - 5), number - 1 do
-			table.insert(bits, {
-				at = on * CFrame.new(0, SLEEVE + 0.008, place(i)) * CFrame.Angles(0, math.rad(12), 0),
-				size = Vector3.new(0.06, 0.004, 0.007),
-				kind = "thread" :: Using.Cloth,
-			})
-		end
 		local seam = on * Vector3.new(0.03, SLEEVE + 0.008, along)
 		local length = (needle - seam).Magnitude
 		if length > 0.03 and fetch < 0.05 then

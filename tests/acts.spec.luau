@@ -1,6 +1,8 @@
 --!strict
 -- What others see of someone's arms, and the player's own hands with medicine.
 local harness = require("./harness")
+local ArmPose = harness.shared("View/ArmPose")
+local HandPose = harness.shared("View/HandPose")
 local Grenades = harness.shared("Grenades")
 local ActPose = harness.shared("View/ActPose")
 local HandSounds = harness.shared("HandSounds")
@@ -38,7 +40,44 @@ local function shapeOf(use: any): any
 	return { size = Vector3.new(0.3, 0.5, 0.3), pieces = pieces }
 end
 
+-- Whether a point is in a wide picture.
+local function seen(point: any): boolean
+	local deep = -point.Z
+	return deep > 0.05 and math.abs(point.X) < 1.3 * deep and math.abs(point.Y) < 0.7 * deep
+end
+
 return {
+	["the open end of a sleeve stays out of the picture"] = function()
+		local bad = {}
+		for _, def in Items.list do
+			if def.medical or def.food then
+				local seconds = if def.medical then def.medical.time else def.food.time
+				local use = Using.get(def.id)
+				local worst, when = 0, 0
+				for i = 0, math.floor(seconds * 30) do
+					local pose = UsePose.solve(use, i / 30, seconds, shapeOf(use))
+					for name, hand in { LEFT = pose.left or false, RIGHT = pose.right or false } do
+						if hand then
+							local from = (if name == "LEFT" then pose.from else pose.fromRight)
+								or HandPose[name]
+							local fore = ArmPose.solve(from.shoulder, hand, from.pole).fore
+							local ends = fore.cframe * Vector3.new(0, 0, fore.size.Z / 2)
+							if seen(ends) and fore.cframe.ZVector:Dot(ends) < 0 then
+								worst += 1
+								when = i / 30
+								bad[`{def.id} {name}`] = `{worst} at {when}: {ends}`
+							end
+						end
+					end
+				end
+			end
+		end
+		local lines = {}
+		for name, text in bad do
+			table.insert(lines, `{name}: {text}`)
+		end
+		assert(#lines == 0, table.concat(lines, "\n"))
+	end,
 	["everything to treat with, eat or drink has a move and a sound"] = function()
 		for _, def in Items.list do
 			if def.medical or def.food then
