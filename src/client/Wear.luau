@@ -20,8 +20,14 @@ local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 local Wear = {}
 
 -- The head of everybody who isn't a player. It lies over the plain one, which has
--- only a smile. Players have the one they made (Wear/Looks).
+-- only a smile. Some enemies have another one, in their attribute Head. Players
+-- have the one they made (Wear/Looks).
 local HEAD = "head_soldier"
+
+local function headOf(character: Model): string
+	local own = character:GetAttribute("Head")
+	return if type(own) == "string" and not Models.missing(`Wear/{own}`) then own else HEAD
+end
 
 local SWINGS = { "NightVisionDown", "VisorDown" }
 
@@ -121,7 +127,8 @@ end
 local function own(character: Model, ids: { string }): { [string]: Looks.Piece }
 	local look = Looks.read(character:GetAttribute("Soldier"))
 	if look == nil or Models.missing(`Wear/head_{look.face}`) then
-		return { [HEAD] = { id = HEAD, colour = { 255, 255, 255 } } }
+		local head = headOf(character)
+		return { [head] = { id = head, colour = { 255, 255, 255 } } }
 	end
 	local covered, masked = false, false
 	for _, id in ids do
@@ -147,6 +154,7 @@ local function dress(character: Model)
 		return
 	end
 	local ids = Worn.read(text)
+	local head = headOf(character)
 	local mine = own(character, ids)
 	for id in mine do
 		table.insert(ids, id)
@@ -195,7 +203,7 @@ local function dress(character: Model)
 		local look = mesh:FindFirstChildOfClass("SurfaceAppearance")
 		local far = Far[piece.item] and Far[piece.item][piece.name]
 		local isHead = part ~= nil and string.sub(piece.item, 1, 5) == "head_"
-		if part and piece.item ~= HEAD then
+		if part and piece.item ~= head then
 			local colour = Color3.fromRGB(part.colour[1], part.colour[2], part.colour[3])
 			mesh.Color = colour -- a face is clear where the skin is
 			if look and not isHead then

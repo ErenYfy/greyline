@@ -11,6 +11,7 @@ local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Lamps = harness.shared("Guns/Lamps")
 local Map = harness.shared("Map")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
@@ -393,10 +394,15 @@ return {
 	["some drifters are miners, in the whole outfit"] = function()
 		local made, miners = 0, 0
 		for seed = 1, 200 do
-			local person, _, uniform = Kit.make(Kinds.get("drifter"), 0.5, arena.random(seed), function()
-				made += 1
-				return `m{made}`
-			end)
+			local person, _, uniform, head = Kit.make(
+				Kinds.get("drifter"),
+				0.5,
+				arena.random(seed),
+				function()
+					made += 1
+					return `m{made}`
+				end
+			)
 			local worn = Worn.list(person)
 			local dressed = uniform == "uniform_miner"
 			miners += if dressed then 1 else 0
@@ -404,8 +410,21 @@ return {
 				assert(not dressed or table.find(worn, id), `a miner without {id}`)
 			end
 			assert(not dressed or person.parts.armor == nil, "armor over the jacket")
+			assert((head ~= nil) == dressed, "only miners have coal on their face")
+			assert(head == nil or Shapes.get(head), `no head {head}`)
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
+	end,
+	["the cordon wears coat and hood and has a light on every gun"] = function()
+		local made = 0
+		for seed = 1, 40 do
+			local person, item, uniform = Kit.make(Kinds.get("cordon"), 0.5, arena.random(seed), function()
+				made += 1
+				return `c{made}`
+			end)
+			assert(uniform == "uniform_cordon_coat" and table.find(Worn.list(person), "hat_cordon_hood"))
+			assert(#Lamps.of(item, Guns.get(item.id)) > 0, `{item.id} without a light`)
+		end
 	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {
@@ -418,7 +437,7 @@ return {
 				for _, pitch in { -0.9, 0, 0.9 } do
 					local frame = CarryPose.gun(gun.rig, body, pitch, how)
 					local left = frame * CarryPose.support(gun.rig, body, frame, how)
-					local right = frame * CarryPose.trigger(gun.rig)
+					local right = frame * CarryPose.trigger(gun.rig, how)
 					local far =
 						math.max((left - body.leftShoulder).Magnitude, (right - body.rightShoulder).Magnitude)
 					assert(far <= body.arm, `{gun.id} {how}: {far} studs away`)
@@ -442,7 +461,7 @@ return {
 			for _, pitch in { -0.2, 0, 0.5 } do
 				local frame = CarryPose.gun(gun.rig, body, pitch, "aimed", true)
 				local left = frame * CarryPose.support(gun.rig, body, frame, "aimed")
-				local right = frame * CarryPose.trigger(gun.rig)
+				local right = frame * CarryPose.trigger(gun.rig, "aimed")
 				assert((left - body.leftShoulder).Magnitude <= body.arm, `{gun.id}: left hand`)
 				assert((right - body.rightShoulder).Magnitude <= body.arm, `{gun.id}: right hand`)
 				local hips = CarryPose.hips(3)

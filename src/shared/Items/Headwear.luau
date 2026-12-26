@@ -95,6 +95,7 @@ add("hat_boonie", "Veldt Boonie Hat", "Boon VD", "helmet", WIDE, 0.12, 2600)
 add("hat_boonie_tn", "Tan Boonie Hat", "Boon TN", "helmet", WIDE, 0.12, 2400)
 add("hat_boonie_wd", "Woodland Boonie Hat", "Boon WL", "helmet", WIDE, 0.12, 2600)
 add("hat_patrol", "Patrol Cap", "PatrlCap", "helmet", WIDE, 0.1, 2000)
+add("hat_cordon_hood", "Hood of a Cordon Coat", "Hood", "helmet", SMALL, 0.3, 3200)
 add("hat_railway", "Railway Cap", "Rail cap", "helmet", WIDE, 0.25, 24000).trophy = true
 add("hat_shemagh_wrap", "Shemagh Headwrap", "Headwrap", "helmet", SMALL, 0.15, 2400)
 add("hat_ushanka", "Fur Hat", "Fur hat", "helmet", BIG, 0.35, 5200)
