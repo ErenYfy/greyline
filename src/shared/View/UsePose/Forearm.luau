@@ -10,7 +10,7 @@ local FIST_LEFT, HALF, LYING = Common.FIST_LEFT, Common.HALF, Common.LYING
 
 local Forearm = {}
 
-local THICK = 0.014 -- of a layer of cloth
+local THICK = 0.01 -- of a layer of cloth
 
 -- A box of cloth around the arm. `wide` is half of it.
 local function loop(axis: CFrame, wide: number, length: number, kind: Using.Cloth): { Common.Bit }
@@ -111,14 +111,14 @@ Forearm.wrap = {
 				-- Never quite straight, so each turn shows its own edge.
 				local askew = math.rad(if i % 2 == 0 then -4.5 else 5.5)
 				local at = axis * CFrame.new(0, 0, -0.09 + 0.09 * (i - 0.5)) * CFrame.Angles(0, askew, 0)
-				for _, bit in loop(at, HALF + 0.004 + 0.01 * i, length, use.cloth) do
+				for _, bit in loop(at, HALF + 0.002 + 0.005 * i, length, use.cloth) do
 					bit.shade = if i % 2 == 0 then 1 else 0.86 -- the turns tell apart
 					table.insert(bits, bit)
 				end
 			end
 			if part > 0 then
 				-- X goes down across the arm; the roll comes from there.
-				local edge = HALF + 0.012 + 0.01 * count
+				local edge = HALF + 0.007 + 0.005 * count
 				local reached = if turn < BACK - 20 then math.clamp(out.X * far * 1.4, -edge, edge) else -edge
 				if edge - reached > 0.02 then
 					table.insert(bits, {
@@ -485,11 +485,14 @@ Forearm.sew = {
 			pieces[use.piece] = false -- used up
 		end
 		-- The stitches so far, and the thread that runs from the last one to the fingers.
-		local bits: { Common.Bit } = {}
+		-- They go into a dressing that lies on the arm.
+		local bits: { Common.Bit } = {
+			{ at = on * CFrame.new(0, 0.002, 0), size = Vector3.new(0.27, 0.008, 0.46), kind = "gauze" },
+		}
 		for i = math.max(0, number - 5), number - 1 do
 			table.insert(bits, {
-				at = on * CFrame.new(0, 0.004, place(i)) * CFrame.Angles(0, math.rad(12), 0),
-				size = Vector3.new(0.13, 0.012, 0.014),
+				at = on * CFrame.new(0, 0.008, place(i)) * CFrame.Angles(0, math.rad(12), 0),
+				size = Vector3.new(0.085, 0.008, 0.009),
 				kind = "thread" :: Using.Cloth,
 			})
 		end
