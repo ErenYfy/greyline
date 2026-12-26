@@ -45,6 +45,9 @@ local AIR: { [string]: any } = {
 	EnvironmentDiffuseScale = 0,
 	EnvironmentSpecularScale = 0.2,
 	ExposureCompensation = 0.4,
+	-- From above it is 160 studs away: nothing of it may drown in mist.
+	FogStart = 400,
+	FogEnd = 4000,
 }
 local DARK = Color3.fromRGB(70, 70, 80) -- Ambient without power
 -- From above everything has to be told apart, even with a single lamp. With all

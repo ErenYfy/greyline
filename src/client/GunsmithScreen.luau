@@ -12,17 +12,17 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Models = require("./Models")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pointer = require("./Pointer")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
-local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local GunsmithScreen = {}
 
 local STAGE = CFrame.new(0, 4000, 0) -- far from everything else
-local START: GunsmithLayout.Look = { yaw = 14, pitch = -6, near = 1 }
+local START: GunsmithLayout.Turned = { yaw = 14, pitch = -6, near = 1 }
 local TURN = 0.35 -- degrees per pixel
 local NOTICE = 3 -- seconds
 
@@ -119,7 +119,7 @@ local function build(): Folder
 	wall.Anchored, wall.CanCollide, wall.CanQuery, wall.CanTouch = true, false, false, false
 	wall.Size = Vector3.new(120, 80, 1)
 	wall.Material = Enum.Material.SmoothPlastic
-	wall.Color = Color3.fromRGB(Style.cell[1], Style.cell[2], Style.cell[3])
+	wall.Color = Color3.fromRGB(Look.line[1], Look.line[2], Look.line[3])
 	wall.CastShadow = false
 	wall.Parent = folder
 	-- One light over the camera's shoulder, a softer one from the other side.
@@ -244,7 +244,7 @@ function GunsmithScreen.grab()
 	grabbed = Pointer.at()
 end
 
-function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
+function GunsmithScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet?
 	local gun, index = current()
 	if not open or gun == nil then
 		return nil
@@ -272,6 +272,9 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 			look.pitch,
 			look.near,
 			says or "",
+			notes.quests or "",
+			notes.hideout or "",
+			notes.insurance or "",
 		} :: { any },
 		"|"
 	)
@@ -292,6 +295,7 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 			guns = #guns,
 			index = index,
 			money = home and Money.has(home),
+			notes = notes,
 		})
 		sheet, most = out.sheet, out.most
 		show(gun, out.camera, out.field)

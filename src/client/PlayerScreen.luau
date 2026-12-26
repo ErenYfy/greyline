@@ -9,6 +9,7 @@ local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerLayout = require(ReplicatedStorage.Shared.Progress.PlayerLayout)
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local PlayerScreen = {}
@@ -35,6 +36,10 @@ function PlayerScreen.solve(width: number, height: number, notes: { [string]: st
 		tab = tab,
 		boards = boards,
 	})
+end
+
+function PlayerScreen.soldier(): Set.Shot?
+	return if tab == "raids" then Set.BESIDE else nil
 end
 
 function PlayerScreen.click(action: Sheet.Action)

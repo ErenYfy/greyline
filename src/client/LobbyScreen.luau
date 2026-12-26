@@ -56,6 +56,7 @@ type Page = {
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
 	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
+	soldier: (() -> Set.Shot?)?, -- your soldier stands there behind it
 	turn: ((by: Vector2) -> ())?, -- a swipe; such a page always fits the screen
 }
 
@@ -231,6 +232,9 @@ function LobbyScreen.start()
 		if page and page ~= "hideout" then
 			HideoutPlace.hide() -- before the page sets its own camera
 		end
+		if page and page ~= "traders" and page ~= "quests" and PAGES[page].soldier == nil then
+			MenuPlace.hide() -- the same the other way round
+		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()
@@ -247,12 +251,14 @@ function LobbyScreen.start()
 			Counter.set(place.goods(), if page == "traders" then Set.TRADE_ROOM else Set.TALK_ROOM)
 			Counter.frame(dt, stall)
 		end
+		local stands = if page then PAGES[page].soldier else nil
+		local beside = if stands then stands() else nil
 		if page == "create" then
 			MenuPlace.frame(dt, Set.FACE, CreateScreen.turned())
 		elseif keeper then
 			MenuPlace.frame(dt, if page == "traders" then Set.TRADE else Set.TALK)
-		elseif page == "intro" then
-			MenuPlace.frame(dt, Set.INTRO)
+		elseif beside then
+			MenuPlace.frame(dt, beside)
 		elseif page then
 			MenuPlace.hide()
 		else

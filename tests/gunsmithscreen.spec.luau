@@ -108,9 +108,9 @@ return {
 		for _, e in actions(last.sheet, "part") do
 			lowest = math.max(lowest, e.y + e.h)
 		end
-		assert(lowest <= 1080 and lowest > 1000, tostring(lowest))
+		assert(lowest <= 1080 and lowest > 990, tostring(lowest))
 		local middle = solve(item, { place = place, scroll = 60 })
-		local action = Sheet.at(middle.sheet, 1500, 155)
+		local action = Sheet.at(middle.sheet, 1500, 184)
 		assert(action == nil, "clicked through the header")
 	end,
 

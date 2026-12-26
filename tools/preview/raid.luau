@@ -306,7 +306,7 @@ record.last = {
 }
 local me = { width = width, height = height, name = "Operator", progress = progress, marks = 61500 }
 save("player", PlayerLayout.solve(me), "#000")
-for tab, view in { awards = me, boards = me } do
+for tab, view in { skills = me, awards = me, boards = me } do
 	local shown: any = table.clone(view)
 	shown.tab = tab
 	shown.boards = { level = {}, outs = {}, players = {} }

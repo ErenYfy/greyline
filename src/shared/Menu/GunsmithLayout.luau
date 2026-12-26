@@ -8,16 +8,16 @@ local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local ItemTypes = require("../Items/Types")
 local Items = require("../Items")
+local Look = require("./Look")
 local Numbers = require("../Gunsmith/Numbers")
-local LobbyBar = require("./LobbyBar")
+local Page = require("./Page")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
-local Widgets = require("./Widgets")
 
 type Item = ItemTypes.Item
 
 export type Place = { holder: string, slot: string }
-export type Look = { yaw: number, pitch: number, near: number } -- degrees; near 1 fits the whole gun
+export type Turned = { yaw: number, pitch: number, near: number } -- degrees; near 1 fits the whole gun
 
 export type Input = {
 	width: number,
@@ -28,11 +28,12 @@ export type Input = {
 	hover: string?, -- part id under the mouse
 	all: boolean, -- also show parts you don't have
 	scroll: number,
-	look: Look,
+	look: Turned,
 	notice: string?,
 	guns: number, -- how many there are to build on
 	index: number, -- which one this is
 	money: number?,
+	notes: { [string]: string }?, -- pages where something waits
 }
 
 export type Output = {
@@ -45,12 +46,12 @@ export type Output = {
 local GunsmithLayout = {}
 
 local FIELD = 24
--- What is left free around the gun: the lists on both sides, the bar above, and
--- the numbers and the foot below.
-local LEFT, RIGHT, FOOT, HEAD = 370, 520, 316, 84
-local POINT = 24
-local PAD = 40
+-- What is left free around the gun: the lists on both sides, the strip above, and
+-- the numbers and the other strip below.
+local LEFT, RIGHT, FOOT, HEAD = 416, 540, 336, 84
+local POINT = 28
 local GAP = 18
+local TILE, STRIP = 178, 58 -- a part in the list, and the words under its picture
 
 local NAMES: { [string]: string } = {
 	barrel = "Barrel",
@@ -195,7 +196,7 @@ local function effect(part: Gunsmith.Part): string
 			local sign = if share > 0 then "+" else "-"
 			table.insert(
 				words,
-				{ text = `{sign}{rounded(math.abs(share) * 100, 0)}% {what}`, size = math.abs(share) }
+				{ text = `{sign}{rounded(math.abs(share) * 100, 0)} % {what}`, size = math.abs(share) }
 			)
 		end
 	end
@@ -220,7 +221,7 @@ local function effect(part: Gunsmith.Part): string
 			table.insert(text, words[i].text)
 		end
 	end
-	return if #text > 0 then table.concat(text, "  ") else `{rounded(n.kg, 2)} kg`
+	return if #text > 0 then table.concat(text, ", ") else `{rounded(n.kg, 2)} kg`
 end
 
 local function why(choice: Gunsmith.Choice): string
@@ -259,9 +260,9 @@ end
 -- The camera that puts the whole gun in the free space in the middle.
 local function frame(input: Input, scale: number): (CFrame, { x: number, y: number, w: number, h: number })
 	local area = {
-		x = LEFT * scale,
+		x = math.floor((input.width - 1920 * scale) / 2) + LEFT * scale,
 		y = HEAD * scale,
-		w = input.width - (LEFT + RIGHT) * scale,
+		w = (1920 - LEFT - RIGHT) * scale,
 		h = input.height - (HEAD + FOOT) * scale,
 	}
 	local gun = Gunsmith.gun(input.gun) or Guns.get(input.gun.id)
@@ -290,9 +291,11 @@ local function project(input: Input, camera: CFrame, point: Vector3): (number, n
 	return input.width / 2 + seen.X * scale, input.height / 2 - seen.Y * scale
 end
 
+-- `trial` is the gun as it would be with the part under the mouse.
 local function graph(
 	sheet: Sheet.Sheet,
 	input: Input,
+	trial: Item?,
 	x: number,
 	y: number,
 	w: number,
@@ -301,56 +304,55 @@ local function graph(
 )
 	local gun, def = Gunsmith.gun(input.gun), round(input.gun)
 	local ammo = def and def.ammo
-	local small = math.floor(12 * scale)
-	local start = Widgets.heading(sheet, x, y, w, scale, "DAMAGE BY DISTANCE", if def then def.short else nil)
+	Look.words(sheet, x, y, w, scale, "Damage", { size = Look.small, colour = Look.dim })
+	Look.words(sheet, x, y, w, scale, if def then def.short else "", { size = Look.small, align = "right" })
 	if gun == nil or ammo == nil then
 		return
 	end
-	local top, bottom, left = start + 12 * scale, y + h - 24 * scale, x + 34 * scale
+	local high = math.ceil(Look.small * scale * 1.2)
+	local top, bottom, left = y + high + 14 * scale, y + h - high - 2 * scale, x + 44 * scale
 	local right = x + w
 	local most, far = 60, 500
 	local full = ammo.damage * (ammo.pellets or 1)
 	while full > most do
 		most += 30
 	end
-	for i = 0, 3 do
-		local level = most * i / 3
-		local at = bottom - (bottom - top) * i / 3
-		Sheet.box(sheet, left, at, right - left, 1, Style.line)
-		Sheet.text(
-			sheet,
-			x,
-			at - small * 0.75,
-			28 * scale,
-			tostring(math.floor(level)),
-			{ size = small, colour = Style.dim, align = "right" }
-		)
+	for i = 0, 2 do
+		local at = bottom - (bottom - top) * i / 2
+		Sheet.box(sheet, left, at, right - left, 1, Look.line)
+		Look.words(sheet, x, at - high / 2, 36 * scale, scale, tostring(most * i // 2), {
+			size = Look.small,
+			colour = Look.dim,
+			align = "right",
+		})
 	end
-	for i = 0, 5 do
-		local at = left + (right - left) * i / 5
-		local align: "left" | "right" | "middle" = if i == 0
-			then "left"
-			elseif i == 5 then "right"
-			else "middle"
-		local from = if i == 0 then at elseif i == 5 then at - 60 * scale else at - 30 * scale
-		Sheet.text(
-			sheet,
-			from,
-			bottom + 4 * scale,
-			60 * scale,
-			`{far * i // 5}{if i == 5 then " m" else ""}`,
-			{ size = small, colour = Style.dim, align = align }
-		)
+	for i, metres in { 0, far // 2, far } do
+		local wide = 90 * scale
+		local at = left + (right - left) * metres / far
+		Look.words(sheet, at - wide * (i - 1) / 2, bottom + 2 * scale, wide, scale, `{metres} m`, {
+			size = Look.small,
+			colour = Look.dim,
+			align = if i == 1 then "left" elseif i == 2 then "middle" else "right",
+		})
 	end
-	local lastX, lastY = 0, 0
-	for i = 0, 20 do
-		local damage = Ballistics.damage(full, Ballistics.speedAt(gun, ammo.speed, far * i / 20))
-		local px = left + (right - left) * i / 20
-		local py = bottom - (bottom - top) * damage / most
-		if i > 0 then
-			line(sheet, lastX, lastY, px, py, math.max(2, 2.5 * scale), Style.accent)
+	local function curve(of: any, colour: Style.Colour)
+		local lastX, lastY = 0, 0
+		for i = 0, 20 do
+			local damage = Ballistics.damage(full, Ballistics.speedAt(of, ammo.speed, far * i / 20))
+			local px = left + (right - left) * i / 20
+			local py = bottom - (bottom - top) * damage / most
+			if i > 0 then
+				line(sheet, lastX, lastY, px, py, math.max(2, 3 * scale), colour)
+			end
+			lastX, lastY = px, py
 		end
-		lastX, lastY = px, py
+	end
+	local new = if trial then Gunsmith.gun(trial) else nil
+	if new and new.muzzleSpeed ~= gun.muzzleSpeed then
+		curve(gun, Look.line)
+		curve(new, if new.muzzleSpeed > gun.muzzleSpeed then Look.good else Look.bad)
+	else
+		curve(gun, Look.bone)
 	end
 end
 
@@ -360,7 +362,8 @@ end
 
 -- Is the mouse on the list of parts?
 function GunsmithLayout.inList(size: Vector2, mouse: Vector2): boolean
-	return mouse.X > size.X - RIGHT * scaled(size.X, size.Y)
+	local scale = scaled(size.X, size.Y)
+	return mouse.X > size.X / 2 + (960 - RIGHT) * scale
 end
 
 function GunsmithLayout.solve(input: Input): Output
@@ -381,55 +384,80 @@ function GunsmithLayout.solve(input: Input): Output
 		end
 	end
 
-	local foot = input.height - s(Widgets.BAR)
-	local pad = s(PAD)
+	local foot = input.height - s(Look.NAV)
+	local bottom = foot - s(20)
+	local x0 = math.floor((input.width - 1920 * scale) / 2) + s(Look.EDGE)
 	local missing = Gunsmith.missing(gun)
 	local warning = input.notice
 	if warning == nil and #missing > 0 then
 		warning = `Won't fire without: {string.lower(name(missing[1].name))}`
 	end
-	if warning then
-		Sheet.text(
-			sheet,
-			area.x,
-			area.y + s(4),
-			area.w,
-			warning,
-			{ size = s(16), colour = Style.bad, align = "middle", bold = true }
-		)
-	end
 
 	-- Left: everything on the gun, deeper parts moved in.
-	local rowHeight = s(25)
-	local title = string.upper(if def then def.name else gun.id)
-	local y = Widgets.heading(sheet, pad, s(HEAD), s(LEFT) - pad, scale, title)
+	local soft = s(90)
+	Sheet.box(sheet, 0, 0, area.x - soft, input.height, Look.back, 0.04)
+	table.insert(
+		sheet,
+		{
+			x = area.x - soft,
+			y = 0,
+			w = soft,
+			h = input.height,
+			fill = Look.back,
+			fade = 0.04,
+			fades = "right",
+		} :: any
+	)
+	local listW = area.x - soft - x0 + s(40)
+	local y = s(HEAD)
+	local lines, letters = Look.name(if def then def.name else gun.id, listW, 34 * scale)
+	for _, text in lines do
+		y = Look.words(sheet, x0, y, listW, scale, text, { size = letters / scale, bold = true })
+	end
+	y += s(10)
+	local on: { Gunsmith.Spot } = {}
 	for _, spot in spots do
 		if spot.item and not spot.closed then
-			local deep = select(2, string.gsub(spot.path, "/", ""))
-			local x = pad + s(8) + s(14) * deep
-			local w = s(LEFT) - x
-			local on = chosen ~= nil and spot == chosen
-			local go = { name = "place", arg = { holder = spot.holder.uid, slot = spot.slot.name } }
-			table.insert(sheet, {
-				x = pad,
-				y = y,
-				w = s(LEFT) - pad,
-				h = rowHeight - 1,
-				fill = if on then Style.cell else Style.back,
-				fade = if on then 0 else 1,
-				action = go,
-			})
-			local part = spot.part
-			Sheet.text(
-				sheet,
-				x,
-				y + s(1),
-				w,
-				if part then part.name else name(spot.slot.name),
-				{ size = s(14), colour = if on then Style.accent else Style.text }
-			)
-			y += rowHeight
+			table.insert(on, spot)
 		end
+	end
+	local under = bottom - (if input.guns > 1 then s(72) else 0)
+	local rowHeight = math.min(s(38), (under - y) // math.max(1, #on))
+	for _, spot in on do
+		local deep = select(2, string.gsub(spot.path, "/", ""))
+		local chose = spot == chosen
+		local go = { name = "place", arg = { holder = spot.holder.uid, slot = spot.slot.name } }
+		table.insert(
+			sheet,
+			{
+				x = x0,
+				y = y,
+				w = listW,
+				h = rowHeight - 1,
+				fill = if chose then Look.bone else nil,
+				over = if chose then nil else Look.line,
+				action = go,
+			} :: any
+		)
+		local part = spot.part
+		local x = x0 + s(10) + s(16) * deep
+		local text = if part then part.name else name(spot.slot.name)
+		local room = x0 + listW - x - s(6)
+		local size = math.min(Look.small + 1, rowHeight / scale * 0.8)
+		size *= math.min(1, room / math.max(1, Look.width(text, size, scale)))
+		Page.word(sheet, x, y, room, rowHeight - 1, scale, text, {
+			size = size,
+			bold = chose,
+			colour = if chose then Look.ink else Look.text,
+		})
+		y += rowHeight
+	end
+	if input.guns > 1 then
+		Look.button(sheet, x0, bottom - s(56), listW, s(56), scale, {
+			text = "Next gun",
+			note = `{input.index} of {input.guns}`,
+			action = { name = "next", arg = nil },
+		})
 	end
 
 	-- Middle: a point on every place.
@@ -471,7 +499,7 @@ function GunsmithLayout.solve(input: Input): Output
 		p.x = math.clamp(p.x, area.x + size, area.x + area.w - size)
 		p.y = math.clamp(p.y, area.y + size, area.y + area.h - size)
 		if math.abs(p.x - p.tx) + math.abs(p.y - p.ty) > size * 0.8 then
-			line(sheet, p.tx, p.ty, p.x, p.y, math.max(1, s(1)), Style.dim)
+			line(sheet, p.tx, p.ty, p.x, p.y, math.max(1, s(2)), Look.dim)
 		end
 	end
 	for _, p in points do
@@ -480,17 +508,17 @@ function GunsmithLayout.solve(input: Input): Output
 		local go = { name = "place", arg = { holder = p.spot.holder.uid, slot = p.spot.slot.name } }
 		local needed = p.spot.slot.must and not filled
 		local edge = if on
-			then Style.accent
-			elseif needed then Style.bad
-			elseif filled then Style.text
-			else Style.dim
+			then Look.amber
+			elseif needed then Look.bad
+			elseif filled then Look.bone
+			else Look.dim
 		table.insert(sheet, {
 			x = p.x - size / 2,
 			y = p.y - size / 2,
 			w = size,
 			h = size,
-			fill = Style.back,
-			fade = 0.25,
+			fill = Look.back,
+			fade = 0.2,
 			line = edge,
 			round = size / 2,
 			action = go,
@@ -509,18 +537,53 @@ function GunsmithLayout.solve(input: Input): Output
 		end
 	end
 
+	-- What the chosen point is called, right at it.
+	for _, p in points do
+		if p.spot == chosen then
+			local text = name(p.spot.slot.name)
+			local w = Look.width(text, Look.body, scale) + s(28)
+			local h = s(38)
+			local x = math.clamp(p.x - w / 2, area.x, area.x + area.w - w)
+			local above = p.y - size / 2 - h - s(8)
+			table.insert(
+				sheet,
+				{
+					x = x,
+					y = if above > area.y then above else p.y + size / 2 + s(8),
+					w = w,
+					h = h,
+					fill = Look.back,
+					fade = 0.15,
+					line = Look.amber,
+					text = text,
+					look = true,
+					size = Look.body * scale,
+					bold = true,
+					colour = Look.text,
+					align = "middle",
+				} :: any
+			)
+		end
+	end
+	Look.keys(sheet, area.x + area.w - s(16), s(HEAD), s(36), scale, {
+		{ key = "Drag", text = "Turn" },
+		{ key = "Wheel", text = "Closer" },
+	})
+
 	-- Right: the parts for the chosen place.
-	local rx, rw = input.width - s(RIGHT) + s(GAP), s(RIGHT) - s(GAP) - pad
-	local listTop = s(HEAD + 84)
-	local listHeight = foot - s(12) - listTop
-	local edge = input.width - s(RIGHT)
-	Sheet.box(sheet, edge, 0, s(RIGHT), input.height, Style.back)
-	Sheet.box(sheet, edge, 0, 1, input.height, Style.line, 0.4)
+	local edge = math.floor(area.x + area.w)
+	local rx = edge + s(GAP + 6)
+	local rw = edge + s(RIGHT - Look.EDGE) - rx
+	local listTop = s(HEAD + 112)
+	local listHeight = bottom - listTop
+	Sheet.box(sheet, edge, 0, input.width - edge, input.height, Look.back)
+	Sheet.box(sheet, edge, 0, 1, input.height, Look.line, 0.4)
 	local most = 0
 	if chosen == nil or place == nil then
-		Widgets.heading(sheet, rx, s(HEAD), rw, scale, "PARTS")
-		local text = "Pick a point on the gun"
-		Sheet.text(sheet, rx, s(HEAD + 40), rw, text, { size = s(15), colour = Style.dim })
+		local below = Look.heading(sheet, rx, s(HEAD), rw, scale, "Parts")
+		for _, text in Look.lines("Click a point on the gun to see what fits there.", rw, Look.body, scale) do
+			below = Look.words(sheet, rx, below, rw, scale, text, { colour = Look.dim })
+		end
 	else
 		local fitted = if chosen.item then chosen.item.id else nil
 		local choices: { Gunsmith.Choice } = {}
@@ -550,7 +613,7 @@ function GunsmithLayout.solve(input: Input): Output
 		end)
 
 		local gap = s(8)
-		local w, h = (rw - gap) // 2, s(122)
+		local w, h, strip = (rw - gap - s(14)) // 2, s(TILE), s(STRIP)
 		most = math.max(0, math.ceil(#choices / 2) * (h + gap) - gap - listHeight)
 		local scroll = math.clamp(input.scroll, 0, most)
 		for i, choice in choices do
@@ -558,100 +621,141 @@ function GunsmithLayout.solve(input: Input): Output
 			local ty = listTop + (i - 1) // 2 * (h + gap) - scroll
 			if ty + h > listTop and ty < listTop + listHeight then
 				local part = choice.part
-				local on = part.id == fitted
+				local fits = part.id == fitted
 				local have = input.owned[part.id] or 0
-				local can = choice.problem == nil and (have > 0 or on)
-				local note = if on
+				local can = choice.problem == nil and (have > 0 or fits)
+				local note = if fits
 					then "On the gun"
-					elseif have > 1 then `{have} in stash`
-					elseif have > 0 then "In stash"
-					else Sheet.number(Numbers[part.id].price)
-				local go: Sheet.Action = if on
-					then { name = "off", arg = nil }
-					else { name = "part", arg = part.id }
-				Widgets.tile(sheet, x, ty, w, h, scale, {
+					elseif have > 1 then `{have} in your stash`
+					elseif have > 0 then "In your stash"
+					else `{Sheet.number(Numbers[part.id].price)} Marks`
+				local fade = if can then nil else 0.5
+				Look.tile(sheet, x, ty, w, h - strip, scale, {
 					picture = part.id,
 					sort = "part",
 					name = part.name,
-					note = if choice.problem then nil else note,
-					chosen = on or input.hover == part.id,
-					fade = if can then nil else 0.55,
-					action = go,
+					apart = true,
+					fade = fade,
 				})
-				Sheet.text(
+				local lit = fits or input.hover == part.id
+				table.insert(
 					sheet,
-					x + s(7),
-					ty + h - s(23),
-					w - s(14),
-					if choice.problem then why(choice) else effect(part),
 					{
-						size = s(12.5),
-						colour = if choice.problem then Style.bad else Style.dim,
-					}
+						x = x + 1,
+						y = ty + h - strip,
+						w = w - 1,
+						h = strip,
+						fill = if fits then Look.bone else Look.cell,
+						line = Look.line,
+					} :: any
+				)
+				local ink = if fits then Look.ink else nil
+				local function word(text: string, at: number, bold: boolean, colour: Style.Colour)
+					local letters = Look.small
+						* math.min(1, (w - s(14)) / Look.width(text, Look.small, scale))
+					Look.words(sheet, x + s(9), ty + h - strip + at, w - s(14), scale, text, {
+						size = letters,
+						bold = bold,
+						colour = ink or colour,
+					})
+				end
+				word(
+					if choice.problem then why(choice) else effect(part),
+					s(3),
+					true,
+					if choice.problem then Look.bad else Look.text
+				)
+				word(note, s(29), false, if have > 0 then Look.good else Look.dim)
+				-- The whole of it can be clicked, and has an edge when the mouse is on it.
+				table.insert(
+					sheet,
+					{
+						x = x + 1,
+						y = ty + 1,
+						w = w - 1,
+						h = h - 1,
+						line = if lit then Look.bone else Look.line,
+						action = (if fits then { name = "off" } else { name = "part", arg = part.id }) :: any,
+					} :: any
 				)
 			end
 		end
 		-- Drawn after the tiles, so they scroll away under it.
-		local under = s(Widgets.BAR) + 1
-		for _, strip in { { under, listTop - s(6) - under }, { foot - s(12), s(12) } } do
-			table.insert(sheet, {
-				x = rx - 1,
-				y = strip[1],
-				w = rw + 2,
-				h = strip[2],
-				fill = Style.back,
-				cover = true,
-			})
-		end
-		Widgets.scroll(sheet, rx + rw + s(8), listTop, listHeight, scale, most + listHeight, scroll)
-		local fittedName = if chosen.part then chosen.part.name else "Empty"
-		Widgets.heading(sheet, rx, s(HEAD), rw, scale, string.upper(name(place.slot)), fittedName)
-		local tabs = {
-			{ text = "IN STASH", action = { name = "all", arg = false } },
-			{ text = "ALL THAT FIT", action = { name = "all", arg = true } },
-		}
-		Widgets.tabs(sheet, rx, s(HEAD + 38), s(150), s(32), scale, tabs, if input.all then 2 else 1)
-		if chosen.item then
-			local off = { name = "off", arg = nil }
-			Sheet.button(
+		for _, cover in { { 0, listTop - s(8) }, { bottom, input.height - bottom } } do
+			table.insert(
 				sheet,
-				rx + rw - s(92),
-				s(HEAD + 38),
-				s(92),
-				s(32),
-				"Take off",
-				off,
-				{ size = s(14) }
+				{
+					x = rx - 1,
+					y = cover[1],
+					w = input.width - rx + 1,
+					h = cover[2],
+					fill = Look.back,
+					cover = true,
+				} :: any
+			)
+		end
+		Look.scroll(sheet, rx + rw - s(6), listTop, listHeight, scale, most + listHeight, scroll)
+		Look.heading(
+			sheet,
+			rx,
+			s(HEAD),
+			rw,
+			scale,
+			name(place.slot),
+			if chosen.part then chosen.part.name else "Empty"
+		)
+		local offW = if chosen.item then s(130) else 0
+		Page.tabs(sheet, rx, s(HEAD + 42), rw - offW, scale, {
+			{ text = "In stash", action = { name = "all", arg = false } },
+			{ text = "All that fit", action = { name = "all", arg = true } },
+		}, if input.all then 2 else 1)
+		if chosen.item then
+			Look.button(
+				sheet,
+				rx + rw - offW + s(8),
+				s(HEAD + 42),
+				offW - s(8),
+				math.floor(54 * scale),
+				scale,
+				{
+					text = "Take off",
+					middle = true,
+					action = { name = "off", arg = nil },
+				}
 			)
 		end
 		if #choices == 0 then
 			local text = if hidden > 0
-				then `{hidden} parts fit, none in your stash`
+				then `{hidden} parts fit, but none is in your stash`
 				else "Nothing fits here yet"
-			Sheet.text(sheet, rx, listTop + s(20), rw, text, { size = s(15), colour = Style.dim })
+			Look.words(sheet, rx, listTop, rw, scale, text, { colour = Look.dim })
 		end
 	end
 
-	-- The bar and the foot lie over the list.
-	LobbyBar.draw(sheet, input.width, scale, "guns", input.money)
-	Widgets.foot(sheet, input.width, input.height, scale, {
-		{ key = "DRAG", text = "Turn" },
-		{ key = "WHEEL", text = "Closer" },
+	-- Both strips lie over the list.
+	Page.finish(sheet, input.width, input.height, {
+		page = "guns",
+		title = "Gunsmith",
+		marks = input.money,
+		notes = input.notes,
 	})
-	if input.guns > 1 then
-		local text = `Next gun ({input.index} of {input.guns})`
-		local at = foot + s(11)
-		Sheet.button(sheet, pad, at, s(200), s(36), text, { name = "next", arg = nil }, { size = s(14) })
+	if warning then
+		Look.words(sheet, (input.width - s(760)) // 2, s(15), s(760), scale, warning, {
+			align = "middle",
+			bold = true,
+			colour = Look.bad,
+		})
 	end
 
 	-- Below: what the gun does, and what the part under the mouse would change.
-	local fx, fy = area.x + s(GAP + 18), input.height - s(FOOT) + s(16)
-	local fw, fh = area.w - s(GAP * 2 + 36), foot - fy - s(30)
-	Widgets.panel(sheet, fx - s(18), fy - s(16), fw + s(36), fh + s(32), scale)
+	local top = input.height - s(FOOT) + s(16)
+	Look.surface(sheet, area.x + s(4), top, area.w - s(20), bottom - top)
+	local fx, fy = area.x + s(4 + 20), top + s(14)
+	local fw, fh = area.w - s(20 + 40), bottom - top - s(26)
 	local now = GunsmithLayout.stats(gun)
 	local trial = if input.hover and place then with(gun, place, input.hover) else nil
 	local after = if trial then GunsmithLayout.stats(trial) else nil
-	local column = math.floor(fw * 0.29)
+	local column = math.floor(fw * 0.28)
 	local step = math.floor(fh / 4)
 	for i, stat in now do
 		local x = fx + (i - 1) // 4 * (column + s(28))
@@ -660,24 +764,23 @@ function GunsmithLayout.solve(input: Input): Output
 		local text, tone = stat.text, nil
 		if new and new.text ~= stat.text then
 			text = new.text
-			tone = if (new.value - stat.value) * stat.good > 0 then Style.good else Style.bad
+			tone = if (new.value - stat.value) * stat.good > 0 then Look.good else Look.bad
 		end
-		Widgets.meter(
+		Look.meter(
 			sheet,
 			x,
 			sy,
 			column,
-			s(42),
 			scale,
-			string.upper(stat.label),
+			stat.label,
 			text,
 			stat.share,
-			Style.text,
+			Look.bone,
 			if new and tone then { share = new.share, colour = tone } else nil
 		)
 	end
 	local gx = fx + 2 * (column + s(28)) + s(8)
-	graph(sheet, input, gx, fy, fx + fw - gx, fh, scale)
+	graph(sheet, input, trial, gx, fy, fx + fw - gx, fh, scale)
 	return { sheet = sheet, camera = camera, field = FIELD, most = most }
 end
 
