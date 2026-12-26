@@ -3,15 +3,19 @@
 -- in the game. Used by the other previews.
 --
 -- The game's font comes with Roblox; for the pictures put the npm package
--- @fontsource/titillium-web next to the pages, unpacked as "fonts". Item
--- pictures are taken from `icons`, a folder with <item id>.png.
+-- @fontsource/titillium-web next to the pages, unpacked as "fonts", and
+-- @fontsource/roboto-condensed as "fonts-look". Item pictures are taken from
+-- `icons`, a folder with <item id>.png.
 local fs = require("@lune/fs")
 local harness = require("../../tests/harness")
 local Style = harness.shared("Menu/Style")
 
 local ALIGN = { left = "flex-start", right = "flex-end", middle = "center" }
 local DOWN = { top = "flex-start", middle = "center", bottom = "flex-end" }
+local THINNER = { left = "to left", right = "to right", up = "to top", down = "to bottom" }
 local CSS = [[
+@font-face{font-family:L;font-weight:400;src:url(fonts-look/files/roboto-condensed-latin-400-normal.woff2)}
+@font-face{font-family:L;font-weight:700;src:url(fonts-look/files/roboto-condensed-latin-700-normal.woff2)}
 @font-face{font-family:T;font-weight:400;src:url(fonts/files/titillium-web-latin-400-normal.woff2)}
 @font-face{font-family:T;font-weight:700;src:url(fonts/files/titillium-web-latin-700-normal.woff2)}
 body{margin:0;overflow:hidden;font-family:T}
@@ -51,8 +55,9 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 		end
 		local box = ""
 		if e.fill then
-			box ..= if e.low
-				then `background:linear-gradient({css(e.fill, e.fade)},{css(e.low, e.fade)});`
+			box ..= if e.fades
+				then `background:linear-gradient({THINNER[e.fades]},{css(e.fill, e.fade)},{css(e.fill, 1)});`
+				elseif e.low then `background:linear-gradient({css(e.fill, e.fade)},{css(e.low, e.fade)});`
 				else `background:{css(e.fill, e.fade)};`
 		end
 		if e.line then
@@ -66,16 +71,17 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 			table.insert(out, `<i style="{place}{box}">{image}</i>`)
 		end
 		if e.text and e.text ~= "" then
-			local size = (e.size or 14) * Style.fontScale / 1.52 -- Roblox measures the whole line
+			-- Roblox measures the whole line.
+			local size = (e.size or 14) * (if e.look then 1 / 1.17 else Style.fontScale / 1.52)
 			local inset = e.inset or 0
 			table.insert(
 				out,
-				`<p class="{if e.fill and not e.picture then "flat" else ""}" style="{place}padding:{inset / 2}px {inset}px;justify-content:{ALIGN[e.align or "left"]};align-items:{DOWN[e.down or "middle"]};color:{css(
+				`<p class="{if e.flat or e.fill and not e.picture then "flat" else ""}" style="{place}padding:{inset / 2}px {inset}px;justify-content:{ALIGN[e.align or "left"]};align-items:{DOWN[e.down or "middle"]};color:{css(
 					e.colour or Style.text,
 					if e.fill or e.picture then 0 else e.fade
-				)};font-size:{size}px;font-weight:{if e.bold then 700 else 400};{if e.spaced
-					then `letter-spacing:{size * 0.14}px;`
-					else ""}">{escape(e.text)}</p>`
+				)};font-size:{size}px;{if e.look then "font-family:L;" else ""}font-weight:{if e.bold
+					then 700
+					else 400};{if e.spaced then `letter-spacing:{size * 0.14}px;` else ""}">{escape(e.text)}</p>`
 			)
 		end
 	end

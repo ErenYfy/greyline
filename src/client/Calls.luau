@@ -8,10 +8,10 @@ local RunService = game:GetService("RunService")
 
 local Calls = require(ReplicatedStorage.Shared.Raid.Calls)
 local Input = require("./Input")
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
-local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
 local SquadCalls = {}
 
@@ -69,7 +69,7 @@ local function point()
 end
 
 local function colour(kind: Calls.Kind): Color3
-	local c = if kind == "enemy" or kind == "help" then Style.bad else Style.text
+	local c = if kind == "enemy" or kind == "help" then Look.bad else Look.text
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
@@ -87,10 +87,10 @@ local function draw(gui: ScreenGui)
 			if label == nil then
 				label = Instance.new("TextLabel")
 				label.AnchorPoint = Vector2.new(0.5, 0.5)
-				label.Size = UDim2.fromOffset(200, 34)
+				label.Size = UDim2.fromOffset(280, 54)
 				label.BackgroundTransparency = 1
-				label.FontFace = Font.new(Style.font, Enum.FontWeight.Bold)
-				label.TextSize = 16
+				label.FontFace = Font.new(Look.font, Enum.FontWeight.Bold)
+				label.TextSize = 23
 				label.TextStrokeTransparency = 0.5
 				label.Parent = gui
 				labels[i] = label

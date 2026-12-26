@@ -14,7 +14,7 @@ local harness = require("../../tests/harness")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
-local Style = harness.shared("Menu/Style")
+local Look = harness.shared("Menu/Look")
 local Details = harness.shared("Menu/DetailsLayout")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
@@ -155,6 +155,7 @@ local width = math.max(screen, math.floor(1920 * scale + 0.5))
 local layout = Layout.solve({
 	width = width,
 	height = height,
+	lobby = scene ~= "raid",
 	scale = scale,
 	person = me,
 	others = others,
@@ -166,26 +167,30 @@ local layout = Layout.solve({
 })
 
 local weight = Inventory.weight(me)
+local meters: { any } = {
+	{ name = "Health", value = "440", share = 1, colour = Look.health },
+	{ name = "Water", value = "84", share = 0.84, colour = Look.water },
+	{ name = "Energy", value = "91", share = 0.91, colour = Look.energy },
+	{
+		name = "Weight",
+		value = string.format("%.1f kg", weight),
+		share = weight / 55,
+		colour = Look.weight,
+	},
+}
+if scene ~= "raid" then
+	meters = { meters[4] } -- nobody is hurt in the lobby
+end
 local sheets = InventorySheet.build(layout, {
 	width = width,
 	height = height,
 	money = if scene ~= "raid" then 60000 else nil,
-	meters = {
-		{ name = "HEALTH", value = "440", share = 1, colour = Style.health },
-		{ name = "WATER", value = "84", share = 0.84, colour = Style.water },
-		{ name = "ENERGY", value = "91", share = 0.91, colour = Style.energy },
-		{
-			name = "WEIGHT",
-			value = string.format("%.1f kg", weight),
-			share = weight / 55,
-			colour = Style.weight,
-		},
-	},
+	meters = meters,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
 })
 -- One sheet for the picture. Nothing is scrolled, so nothing is cut off.
-local all: { any } = {}
+local all: { any } = table.clone(sheets.back)
 for name, sheet in sheets.columns do
 	local column = layout.columns[name]
 	for _, element in sheet do
@@ -214,4 +219,13 @@ if scene == "details" then
 		table.insert(all, element)
 	end
 end
-fs.writeFile(process.args[1], draw(all, screen, height, `rgb({table.concat(Style.back, ",")})`, icons))
+fs.writeFile(
+	process.args[1],
+	draw(
+		all,
+		screen,
+		height,
+		if scene == "raid" then "#69706a" else "#000 url(gear.png) center/100% 100%",
+		icons
+	)
+)

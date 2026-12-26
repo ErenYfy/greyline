@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Input = require("./Input")
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -21,11 +22,12 @@ type Row = {
 	corner: UICorner?,
 	image: ImageLabel?,
 	gradient: UIGradient?,
+	thin: UIGradient?,
 	label: TextLabel?,
 	-- What it shows now, so that only what changed is set again: most screens
 	-- are drawn every frame and hardly ever change.
 	shown: Sheet.Element?, -- nil while it's hidden
-	lighter: number,
+	hover: boolean,
 	text: string?,
 }
 
@@ -35,6 +37,8 @@ export type SheetView = {
 
 local NORMAL = Font.new(Style.font, Enum.FontWeight.Regular)
 local BOLD = Font.new(Style.font, Enum.FontWeight.Bold)
+local LOOK = Font.new(Look.font, Enum.FontWeight.Regular)
+local LOOK_BOLD = Font.new(Look.font, Enum.FontWeight.Bold)
 local WHITE = Color3.new(1, 1, 1)
 local ALIGN = {
 	left = Enum.TextXAlignment.Left,
@@ -89,9 +93,16 @@ local function extras(row: Row, element: Sheet.Element)
 	end
 end
 
-local function paint(row: Row, element: Sheet.Element, lighter: number)
+-- Degrees to turn a gradient that is full at its start.
+local THINNER = { right = 0, down = 90, left = 180, up = 270 }
+
+local function paint(row: Row, element: Sheet.Element, hover: boolean)
 	local box, gradient = row.box, row.gradient
 	local fill, low = element.fill, element.low
+	local lighter = if hover and element.over == nil and element.overText == nil then 14 else 0
+	if hover and element.over then
+		fill, low = element.over, nil
+	end
 	box.BackgroundTransparency = if fill then element.fade or 0 else 1
 	if fill and low and gradient == nil then
 		gradient = Instance.new("UIGradient")
@@ -107,6 +118,17 @@ local function paint(row: Row, element: Sheet.Element, lighter: number)
 		gradient.Color = ColorSequence.new(colour(fill, lighter), colour(low, lighter))
 	elseif fill then
 		box.BackgroundColor3 = colour(fill, lighter)
+	end
+	local thin = row.thin
+	if element.fades and thin == nil then
+		thin = Instance.new("UIGradient")
+		thin.Transparency = NumberSequence.new(0, 1)
+		thin.Parent = box
+		row.thin = thin
+	end
+	if thin then
+		thin.Enabled = element.fades ~= nil
+		thin.Rotation = THINNER[element.fades or "right"]
 	end
 	row.stroke.Enabled = element.line ~= nil
 	if element.line then
@@ -133,7 +155,7 @@ local function place(row: Row, element: Sheet.Element)
 	end
 end
 
-local function write(row: Row, element: Sheet.Element, parent: Instance)
+local function write(row: Row, element: Sheet.Element, parent: Instance, hover: boolean)
 	local label = row.label
 	if element.text == nil or element.text == "" then
 		if label then
@@ -151,21 +173,25 @@ local function write(row: Row, element: Sheet.Element, parent: Instance)
 		row.label = label
 	end
 	assert(label, "no label")
-	local size = math.floor((element.size or 14) * Style.fontScale + 0.5)
+	local size = math.floor((element.size or 14) * (if element.look then 1 else Style.fontScale) + 0.5)
 	local inset = element.inset or 0
 	label.Size = UDim2.fromOffset(element.w - inset * 2, element.h - inset)
 	label.RichText = element.spaced == true
 	local text = row.text :: string
 	label.Text = if element.spaced then apart(text, size) else text
 	label.TextSize = size
-	label.FontFace = if element.bold then BOLD else NORMAL
-	label.TextColor3 = colour(element.colour or Style.text, 0)
+	label.FontFace = if element.look
+		then if element.bold then LOOK_BOLD else LOOK
+		elseif element.bold then BOLD
+		else NORMAL
+	label.TextColor3 = colour((if hover then element.overText else nil) or element.colour or Style.text, 0)
 	label.TextXAlignment = ALIGN[element.align or "left"]
 	label.TextYAlignment = DOWN[element.down or "middle"]
 	-- Text on a picture or on the game itself needs an edge to be readable.
 	local fade = if element.fill or element.picture then 0 else element.fade or 0
 	label.TextTransparency = fade
-	label.TextStrokeTransparency = if element.fill and element.picture == nil then 1 else 0.7 + 0.3 * fade
+	local flat = element.flat or element.fill and element.picture == nil
+	label.TextStrokeTransparency = if flat then 1 else 0.7 + 0.3 * fade
 	label.Rotation = element.turn or 0
 	label.Visible = true
 end
@@ -182,7 +208,7 @@ local function newRow(parent: Instance, index: number): Row
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = box
 	box.Parent = parent
-	return { box = box, stroke = stroke, lighter = 0 }
+	return { box = box, stroke = stroke, hover = false }
 end
 
 -- `hover` is the element the mouse is on.
@@ -193,25 +219,25 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 			row = newRow(self.parent, i)
 			self.rows[i] = row
 		end
-		local lighter = if hover == i then 14 else 0
+		local on = hover == i
 		-- The keys in it can change while the element stays the same.
 		local text = if element.text then Input.show(element.text) else nil
 		local change = if row.shown == nil
-				or row.lighter ~= lighter
+				or row.hover ~= on
 				or row.text ~= text
 			then "all"
 			else Sheet.change(row.shown, element)
 		if change == "none" then
 			continue
 		end
-		row.shown, row.lighter, row.text = table.clone(element), lighter, text
+		row.shown, row.hover, row.text = table.clone(element), on, text
 		if change == "all" then
 			row.box.Size = UDim2.fromOffset(element.w, element.h)
 			row.box.Rotation = element.turn or 0
 			row.box.Visible = true
-			paint(row, element, lighter)
+			paint(row, element, on)
 			extras(row, element)
-			write(row, element, self.parent)
+			write(row, element, self.parent, on)
 		end
 		place(row, element)
 	end

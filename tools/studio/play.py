@@ -86,13 +86,7 @@ LOBBY = """	_G.WatchLobby = {
 		sheet = function()
 			return sheet
 		end,
-		click = function(action: any)
-			if page == nil or action.name == "go" then
-				go(action.arg)
-			elseif PAGES[page].click(action) == false then
-				leave()
-			end
-		end,
+		click = press,
 	}
 end
 
@@ -140,6 +134,9 @@ def build(place, out, players, seconds, assets):
     os.makedirs(f"{copy}/watch")
     shutil.copy(f"{HERE}/server.luau", f"{copy}/watch/server.server.luau")
     shutil.copy(f"{HERE}/client.luau", f"{copy}/watch/client.client.luau")
+    more = os.path.isdir(f"{HERE}/more")  # what only this test needs, as ReplicatedStorage.WatchMore
+    if more:
+        shutil.copytree(f"{HERE}/more", f"{copy}/watch/more")
     replace(f"{copy}/src/client/Input.luau", "return Input\n", KEYS)
     replace(f"{copy}/src/client/GunController.luau", "return GunController\n", GUN)
     replace(f"{copy}/src/server/Ai/Walker.luau", "return Walker\n", WALK)
@@ -153,6 +150,8 @@ def build(place, out, players, seconds, assets):
         "ServerScriptService": {"Watch": {"$path": "watch/server.server.luau"}},
         "StarterPlayer": {"StarterPlayerScripts": {"Watch": {"$path": "watch/client.client.luau"}}},
     }
+    if more:
+        test["ReplicatedStorage"] = {"WatchMore": {"$path": "watch/more"}}
     project = {"name": f"Watch-{place}", "tree": merge(tree_of(copy, f"{place}.project.json"), test)}
     with open(f"{copy}/watch.project.json", "w", encoding="utf-8") as file:
         json.dump(project, file)

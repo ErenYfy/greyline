@@ -75,9 +75,6 @@ function SettingsScreen.click(action: Sheet.Action)
 		Settings.change(action.arg.id, action.arg.value)
 	elseif action.name == "key" then
 		ask(action.arg)
-	elseif action.name == "hints" then
-		Settings.change("hints", 0)
-		notice, noticeUntil = "You get the hints again in your next raid", os.clock() + NOTICE
 	elseif action.name == "reset" then
 		Settings.reset()
 	end

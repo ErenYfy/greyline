@@ -1,13 +1,14 @@
 --!strict
--- The quiet things at the foot of the screen during a raid. Each one shows only
--- while it matters: your body when something is wrong with it, how you stand
--- when it isn't upright, breath while some is missing, the magazine after a
--- look at it, and what your hands can do or are doing.
+-- The quiet things on the screen during a raid. Each one shows only while it
+-- matters. All about yourself stands bottom left, away from the gun: how you
+-- stand when it isn't upright, breath while some is missing, your body when
+-- something is wrong with it, and the magazine after a look at it. What your
+-- hands can do or are doing stands under the middle.
 local Body = require("../Health/Body")
+local Look = require("../Menu/Look")
 local Movement = require("../Movement")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
-local Widgets = require("../Menu/Widgets")
 local Zones = require("../Health/Zones")
 
 -- `fade` is how far something has faded away, 0 to 1.
@@ -19,14 +20,15 @@ export type Status = {
 	arms: number,
 	gun: { main: string, note: string }?,
 	grenade: { text: string, fade: number }?,
-	prompt: string?, -- such as "[F]  Open"
+	prompt: string?, -- such as "[F]  Open", with the player's own key
 	using: { name: string, share: number }?, -- share done, 0 to 1
 }
 
 local StatusLayout = {}
 
-local EDGE = 40 -- free space at the sides, at scale 1
-local FOOT = 40
+StatusLayout.EDGE = 48 -- free space around, at scale 1
+StatusLayout.MIDDLE = 0.56 -- share of the height where prompts stand
+local WOUNDS = 3 -- lines at most, the worst ones
 
 -- The body seen from the front like a mirror would show it: left is left.
 -- x, y, width, height in units of one arm's width.
@@ -39,7 +41,7 @@ local BLOCKS: { [Zones.Zone]: { number } } = {
 	leftLeg = { 1, 3.63, 0.96, 2.3 },
 	rightLeg = { 2.04, 3.63, 0.96, 2.3 },
 }
-local UNIT = 18 -- pixels at scale 1
+local UNIT = 15 -- pixels at scale 1
 local TALL = 5.93
 
 -- A tiny soldier for each stance but standing, in pixels at scale 1.
@@ -48,36 +50,40 @@ local STANCES: { [string]: { { number } } } = {
 	prone = { { 0, 18, 7, 7 }, { 8, 19, 12, 6 }, { 21, 21, 13, 4 } },
 }
 
--- Lighter than in the menus, because the game is behind these letters.
-local BLOOD = Style.mix(Style.bad, Style.text, 0.35)
+local function px(value: number, s: number): number
+	return math.floor(value * s + 0.5)
+end
 
 local function colour(share: number): Style.Colour
 	if share <= 0 then
-		return Style.back
+		return Look.back
 	elseif share > 0.5 then
-		return Style.mix(Style.accent, Style.weight, (share - 0.5) * 2)
+		return Style.mix(Look.amber, Look.weight, (share - 0.5) * 2)
 	end
-	return Style.mix(Style.bad, Style.accent, share * 2)
+	return Style.mix(Look.bad, Look.amber, share * 2)
 end
 
-local function trouble(part: Body.Part): (string?, Style.Colour)
-	local words, tone = {}, Style.text
-	if part.heavy then
-		table.insert(words, "heavy bleeding")
-		tone = BLOOD
-	elseif part.light then
-		table.insert(words, "bleeding")
-		tone = Style.accentHigh
+-- What is wrong with a part, and how much that matters now. Nothing is 0.
+local function trouble(part: Body.Part): (string, number)
+	local words, worst = {}, 0
+	local function add(text: string, weight: number)
+		table.insert(words, text)
+		worst = math.max(worst, weight)
 	end
-	if part.fresh and not part.heavy then
-		table.insert(words, "fresh wound")
+	if part.heavy then
+		add("heavy bleeding", 5)
+	elseif part.light then
+		add("bleeding", 3)
 	end
 	if part.hp <= 0 then
-		table.insert(words, "destroyed")
+		add("destroyed", 4)
 	elseif part.broken then
-		table.insert(words, "broken")
+		add("broken", 2)
 	end
-	return if #words > 0 then table.concat(words, ", ") else nil, tone
+	if part.fresh and #words == 0 then
+		add("fresh wound", 1)
+	end
+	return table.concat(words, ", "), worst
 end
 
 local function needs(body: Body.Body): string
@@ -93,7 +99,7 @@ local function needs(body: Body.Body): string
 	elseif Body.inPain(body) then
 		table.insert(words, "Pain")
 	end
-	return table.concat(words, "  ·  ")
+	return table.concat(words, ", ")
 end
 
 -- Whether there is anything to see on the body.
@@ -106,114 +112,144 @@ function StatusLayout.hurt(body: Body.Body): boolean
 	return needs(body) ~= ""
 end
 
-local function figure(sheet: Sheet.Sheet, body: Body.Body, fade: number, x: number, foot: number, s: number)
-	local unit = UNIT * s
-	local top = foot - TALL * unit
+type Wound = { name: string, text: string, worst: number }
+
+-- The body standing on `foot`, with its worst wounds beside it. Returns its top.
+local function figure(
+	sheet: Sheet.Sheet,
+	body: Body.Body,
+	fade: number,
+	x: number,
+	foot: number,
+	s: number
+): number
+	local lines: { Wound } = {}
+	for _, zone in Zones.list do
+		local text, worst = trouble(body.parts[zone])
+		if worst > 0 then
+			table.insert(lines, { name = Zones.name[zone], text = text, worst = worst })
+		end
+	end
+	table.sort(lines, function(a: Wound, b: Wound): boolean
+		return if a.worst == b.worst then a.name < b.name else a.worst > b.worst
+	end)
+	while #lines > WOUNDS do
+		table.remove(lines)
+	end
+	local wants = needs(body)
+	if wants ~= "" then
+		table.insert(lines, { name = "", text = wants, worst = 0 })
+	end
+
+	local unit, row = UNIT * s, px(32, s)
+	local top = foot - math.max(TALL * unit, #lines * row)
+	if #lines > 0 then
+		Look.shade(sheet, 0, top - px(12, s), px(560, s), foot - top + px(24, s), "right", fade)
+	end
 	for _, zone in Zones.list do
 		local at, part = BLOCKS[zone], body.parts[zone]
 		table.insert(
 			sheet,
 			{
 				x = x + at[1] * unit,
-				y = top + at[2] * unit,
+				y = foot - TALL * unit + at[2] * unit,
 				w = at[3] * unit - 1,
 				h = at[4] * unit - 1,
 				fill = colour(part.hp / Body.MAX[zone]),
-				fade = 0.15 + 0.85 * fade,
-				line = if part.hp <= 0 and fade < 0.5 then Style.bad else nil,
+				fade = 0.1 + 0.9 * fade,
+				line = if part.hp <= 0 and fade < 0.5 then Look.bad else nil,
 			} :: Sheet.Element
 		)
 	end
-	-- Wounds from the bottom up, so the last line is always in the same place.
-	local left, w = x + 5 * unit, 320 * s
-	local y = foot - 22 * s
-	local function line(name: string, text: string, tone: Style.Colour)
-		local size = 14 * s
-		local length = if name ~= "" then 12 + #text else #text
-		Widgets.shade(sheet, left, y, s, string.rep("x", length), size, 0, fade)
-		if name ~= "" then
-			Sheet.text(sheet, left, y, 84 * s, name, { size = size, colour = Style.weight, fade = fade })
+	local left = x + 4 * unit + px(22, s)
+	for i, line in lines do
+		local y = foot - (#lines - i + 1) * row
+		local over = 0
+		if line.name ~= "" then
+			over = px(110, s)
+			Look.words(sheet, left, y, over, s, line.name, { fade = fade })
 		end
-		local over = if name ~= "" then 84 * s else 0
-		Sheet.text(sheet, left + over, y, w - over, text, { size = size, colour = tone, fade = fade })
-		y -= 24 * s
+		Look.words(sheet, left + over, y, px(330, s), s, line.text, {
+			fade = fade,
+			bold = line.worst == 5,
+			colour = if line.worst >= 4 then Look.bad elseif line.worst > 0 then Look.amber else Look.text,
+		})
 	end
-	local wants = needs(body)
-	if wants ~= "" then
-		line("", wants, Style.text)
-	end
-	for i = #Zones.list, 1, -1 do
-		local text, tone = trouble(body.parts[Zones.list[i]])
-		if text then
-			line(Zones.name[Zones.list[i]], text, tone)
-		end
-	end
+	return top
 end
 
--- Two thin lines, legs above arms, and the stance next to them.
-local function breath(sheet: Sheet.Sheet, status: Status, x: number, foot: number, s: number): boolean
+-- Two thin lines, legs above arms, and the stance next to them. Returns their
+-- top, or `foot` when there are none.
+local function breath(sheet: Sheet.Sheet, status: Status, x: number, foot: number, s: number): number
 	local blocks = STANCES[status.stance]
 	for _, at in blocks or {} do
 		local bx, by = x + at[1] * s, foot - (27 - at[2]) * s
-		Sheet.box(sheet, bx, by, at[3] * s, at[4] * s, Style.text, 0.2)
+		Sheet.box(sheet, bx, by, at[3] * s, at[4] * s, Look.text, 0.1)
 	end
 	local short = status.legs < 99 or status.arms < 99
 	if short then
-		local lineX, w, thick = x + 4.5 * UNIT * s, 170 * s, math.max(2, 3 * s)
+		local lineX, w, thick = x + 4 * UNIT * s + px(22, s), px(200, s), math.max(2, px(4, s))
 		for i, left in { status.legs, status.arms } do
 			if left < 99 then
-				local y = foot - (if i == 1 then 16 else 6) * s
-				Sheet.box(sheet, lineX, y, w, thick, Style.back, 0.4)
-				local tone = if left < 25 then Style.bad else Style.weight
-				Sheet.box(sheet, lineX, y, w * left / 100, thick, tone, 0.1)
+				local y = foot - px(if i == 1 then 17 else 6, s)
+				Sheet.box(sheet, lineX, y, w, thick, Look.back, 0.4)
+				Sheet.box(sheet, lineX, y, w * left / 100, thick, if left < 25 then Look.bad else Look.text)
 			end
 		end
 	end
-	return blocks ~= nil or short
+	return if blocks ~= nil or short then foot - px(27, s) else foot
 end
 
-local function hands(sheet: Sheet.Sheet, status: Status, right: number, foot: number, s: number)
-	local w = 420 * s
-	local x = right - w
-	local gun = status.gun
-	if gun then
-		if gun.main ~= "" then
-			local words = { size = 24 * s, bold = true, align = "right" } :: any
-			Widgets.shade(sheet, right, foot - 58 * s, s, gun.main, 24 * s, 1)
-			Sheet.text(sheet, x, foot - 58 * s, w, gun.main, words)
-		end
-		local words = { size = 14 * s, colour = Style.weight, align = "right" } :: any
-		Widgets.shade(sheet, right, foot - 22 * s, s, gun.note, 14 * s, 1)
-		Sheet.text(sheet, x, foot - 22 * s, w, gun.note, words)
+-- A short line about the gun or a grenade, standing on `foot`. Returns its top.
+local function held(
+	sheet: Sheet.Sheet,
+	main: string,
+	note: string,
+	fade: number,
+	x: number,
+	foot: number,
+	s: number
+): number
+	local mainH = if main ~= "" then px(46, s) else 0
+	local noteH = if note ~= "" then px(30, s) else 0
+	local top = foot - mainH - noteH
+	Look.shade(sheet, 0, top - px(10, s), px(520, s), mainH + noteH + px(20, s), "right", fade)
+	if main ~= "" then
+		Look.words(sheet, x, top, px(600, s), s, main, { size = 38, bold = true, fade = fade })
 	end
-	local grenade = status.grenade
-	if grenade and grenade.fade < 1 then
-		local words = { size = 16 * s, align = "right", fade = grenade.fade } :: any
-		Widgets.shade(sheet, right, foot - 92 * s, s, grenade.text, 16 * s, 1, grenade.fade)
-		Sheet.text(sheet, x, foot - 92 * s, w, grenade.text, words)
+	if note ~= "" then
+		Look.words(sheet, x, top + mainH, px(600, s), s, note, { fade = fade })
 	end
+	return top
 end
 
 function StatusLayout.draw(sheet: Sheet.Sheet, width: number, height: number, s: number, status: Status)
-	local foot = height - FOOT * s
-	local x = EDGE * s
-	local low = breath(sheet, status, x, foot, s)
+	local x, gap = px(StatusLayout.EDGE, s), px(24, s)
+	local bottom = height - x
+	local foot = breath(sheet, status, x, bottom, s)
+	foot = if foot < bottom then foot - gap else foot
 	local body = status.body
 	if body and status.bodyFade < 1 then
-		figure(sheet, body, status.bodyFade, x, if low then foot - 44 * s else foot, s)
+		foot = figure(sheet, body, status.bodyFade, x, foot, s) - gap
 	end
-	hands(sheet, status, width - x, foot, s)
+	local gun = status.gun
+	if gun then
+		foot = held(sheet, gun.main, gun.note, 0, x, foot, s) - gap
+	end
+	local grenade = status.grenade
+	if grenade and grenade.fade < 1 then
+		held(sheet, "", grenade.text, grenade.fade, x, foot, s)
+	end
+	local y = math.floor(height * StatusLayout.MIDDLE)
 	local using = status.using
 	if using then
-		local w, y = 260 * s, height * 0.78
-		local thick = math.max(2, 3 * s)
-		Widgets.shade(sheet, width / 2, y - 30 * s, s, using.name, 16 * s, 0.5)
-		Sheet.text(sheet, 0, y - 30 * s, width, using.name, { size = 16 * s, align = "middle" })
-		Sheet.box(sheet, (width - w) / 2, y, w, thick, Style.back, 0.4)
-		Sheet.box(sheet, (width - w) / 2, y, w * math.clamp(using.share, 0, 1), thick, Style.accent)
-	end
-	if status.prompt then
-		Widgets.prompt(sheet, width / 2, height * 0.6, s, status.prompt)
+		local w, thick = px(300, s), math.max(3, px(5, s))
+		local left, under = math.floor((width - w) / 2), y + px(Look.PROMPT + 6, s)
+		Look.prompt(sheet, width / 2, y, s, using.name, Look.text)
+		Sheet.box(sheet, left, under, w, thick, Look.back, 0.4)
+		Sheet.box(sheet, left, under, w * math.clamp(using.share, 0, 1), thick, Look.bone)
+	elseif status.prompt then
+		Look.prompt(sheet, width / 2, y, s, status.prompt)
 	end
 end
 

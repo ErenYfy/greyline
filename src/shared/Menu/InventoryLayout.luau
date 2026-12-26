@@ -69,6 +69,7 @@ export type Layout = {
 export type Input = {
 	width: number,
 	height: number,
+	lobby: boolean?, -- with the stash, and buttons over it to find things
 	scale: number?, -- a small screen shows it bigger than it would fit
 	person: Item,
 	others: { Item }, -- what is being searched
@@ -82,56 +83,58 @@ export type Input = {
 local InventoryLayout = {}
 
 -- Everything below is for 1920 x 1080 and scaled from there.
-local CELL = 54
+local CELL = 60
 local GAP = 8
-local TOP, FOOT = 96, 70
-local HEAD = 30 -- a heading with the space under it
-local SPACE = 24 -- between two sections
-local HOLDER = { w = 112, h = 109 } -- a rig or bag next to what's in it
+local TOP, FOOT = 84, 72
+local HEAD = 38 -- a heading with the space under it
+local SPACE = 22 -- between two sections
+local FILTERS = 68 -- the row of buttons over the stash
+local HOLDER = { w = 112, h = 121 } -- a rig or bag next to what's in it
 local EDGE = 4 -- a column is this much wider than what's in it, for the outlines
 local PLACES: { [Column]: { x: number, w: number } } = {
-	worn = { x = 40, w = 604 },
-	carried = { x = 704, w = 520 },
-	other = { x = 1326, w = 545 },
+	worn = { x = 36, w = 578 },
+	carried = { x = 662, w = 574 },
+	other = { x = 1284, w = 601 },
 }
 
 local SLOT_NAMES: { [string]: string } = {
-	primary = "PRIMARY",
-	secondary = "SECONDARY",
-	holster = "SIDEARM",
-	melee = "MELEE",
-	helmet = "HEAD",
-	headset = "HEADSET",
-	eyes = "EYES",
-	face = "FACE",
-	armor = "ARMOR",
-	armband = "ARMBAND",
-	tag = "TAG",
+	primary = "Primary gun",
+	secondary = "Second gun",
+	holster = "Sidearm",
+	melee = "Melee",
+	helmet = "Head",
+	headset = "Headset",
+	eyes = "Eyes",
+	face = "Face",
+	armor = "Armor",
+	armband = "Armband",
+	tag = "Tag",
 }
 
 -- Slots in the first column, from its top left.
 local WORN_SLOTS: { { slot: Types.Slot, x: number, y: number, w: number, h: number } } = {
-	{ slot = "headset", x = 0, y = 0, w = 124, h = 112 },
-	{ slot = "eyes", x = 0, y = 120, w = 124, h = 88 },
-	{ slot = "armband", x = 0, y = 216, w = 124, h = 88 },
-	{ slot = "melee", x = 0, y = 312, w = 124, h = 88 },
-	{ slot = "helmet", x = 480, y = 0, w = 124, h = 112 },
-	{ slot = "face", x = 480, y = 120, w = 124, h = 88 },
-	{ slot = "armor", x = 480, y = 216, w = 124, h = 150 },
-	{ slot = "primary", x = 0, y = 608, w = 604, h = 124 },
-	{ slot = "secondary", x = 0, y = 740, w = 392, h = 124 },
-	{ slot = "holster", x = 400, y = 740, w = 204, h = 124 },
+	{ slot = "headset", x = 0, y = 0, w = 128, h = 116 },
+	{ slot = "eyes", x = 0, y = 124, w = 128, h = 116 },
+	{ slot = "armband", x = 0, y = 248, w = 128, h = 116 },
+	{ slot = "helmet", x = 450, y = 0, w = 128, h = 116 },
+	{ slot = "face", x = 450, y = 124, w = 128, h = 116 },
+	{ slot = "armor", x = 450, y = 248, w = 128, h = 164 },
+	{ slot = "primary", x = 0, y = 498, w = 578, h = 134 },
+	{ slot = "secondary", x = 0, y = 640, w = 578, h = 134 },
+	{ slot = "holster", x = 0, y = 782, w = 378, h = 134 },
+	{ slot = "melee", x = 386, y = 782, w = 192, h = 134 },
 }
-local WORN_HEIGHT = 866
+local WORN_HEIGHT = 918
+local SOLDIER = 486 -- how high the picture of you is, down to the guns
 
 local function title(item: Item): string
 	local def = Items.get(item.id)
 	if def then
-		return string.upper(def.name)
+		return def.name
 	end
 	local names: { [string]: string } =
-		{ ["@crate"] = "CRATE", ["@ground"] = "ON THE GROUND", ["@person"] = "BODY" }
-	return names[item.id] or "STASH"
+		{ ["@crate"] = "Crate", ["@ground"] = "On the ground", ["@person"] = "Body" }
+	return names[item.id] or "Stash"
 end
 
 local function searching(root: Item): boolean
@@ -184,7 +187,7 @@ local function used(root: Item): string?
 			taken += w * h
 		end
 	end
-	return `{taken} / {room}`
+	return `{taken} of {room} used`
 end
 
 function InventoryLayout.solve(input: Input): Layout
@@ -204,12 +207,21 @@ function InventoryLayout.solve(input: Input): Layout
 			h = input.height - top - px(FOOT) + EDGE,
 		}
 	end
+	if input.lobby then
+		columns.other.y += px(FILTERS)
+		columns.other.h -= px(FILTERS)
+	end
 	local layout: Layout = {
 		scale = scale,
 		cell = cell,
 		columns = columns,
 		content = {} :: any,
-		soldier = { x = left + px(40), y = px(60) - (input.scroll.worn or 0), w = px(604), h = px(640) },
+		soldier = {
+			x = left + px(PLACES.worn.x),
+			y = top - (input.scroll.worn or 0),
+			w = px(PLACES.worn.w),
+			h = px(SOLDIER),
+		},
 		zones = {},
 		tiles = {},
 		headings = {},
@@ -370,12 +382,12 @@ function InventoryLayout.solve(input: Input): Layout
 		local worn: { [string]: Item } = root.parts or {}
 		local x = layout.columns[column].x + EDGE
 		if own or worn.rig then
-			y = holder(column, root, "rig", "RIG", nil, y)
+			y = holder(column, root, "rig", "Rig", nil, y)
 		end
-		local below = heading(column, x, y, px(240), "POCKETS")
+		local below = heading(column, x, y, px(240), "Pockets")
 		if own then
 			local at = x + px(280)
-			heading(column, at, y, px(240), "SPECIAL", "Stays when you die")
+			heading(column, at, y, px(294), "Special", "Kept when you die")
 			for i, name in Inventory.SPECIAL do
 				slot(column, root, root, name, at + (i - 1) * (cell + gap), below, cell, cell)
 			end
@@ -383,15 +395,15 @@ function InventoryLayout.solve(input: Input): Layout
 		-- Everyone who fell has one, and only a body shows it.
 		if not own and worn.tag then
 			local at = x + px(280)
-			heading(column, at, y, px(240), "TAG")
+			heading(column, at, y, px(240), "Tag")
 			slot(column, root, root, "tag", at, below, cell, cell)
 		end
 		y = grids(column, root, root, x, below) + px(SPACE)
 		if own or worn.backpack then
-			y = holder(column, root, "backpack", "BACKPACK", nil, y)
+			y = holder(column, root, "backpack", "Backpack", nil, y)
 		end
 		if own then
-			y = holder(column, root, "secure", "SECURE BOX", "Stays when you die", y)
+			y = holder(column, root, "secure", "Secure box", "Kept when you die", y)
 		end
 		return y
 	end
@@ -418,9 +430,9 @@ function InventoryLayout.solve(input: Input): Layout
 	layout.content.carried = carried("carried", input.person, start, true) - start
 
 	-- Column three: what is being searched.
-	start = top - (input.scroll.other or 0)
-	y = start
 	box = layout.columns.other
+	start = box.y + EDGE - (input.scroll.other or 0)
+	y = start
 	local x, wide = box.x + EDGE, box.w - EDGE * 2
 	local column: Column = "other"
 	local opened = input.opened or {}
@@ -429,14 +441,20 @@ function InventoryLayout.solve(input: Input): Layout
 			layout.closers,
 			{ column = column, uid = open.bag.uid, x = x, y = y, w = wide, h = px(HEAD) }
 		)
-		y = heading("other", x, y, wide, title(open.bag), "CLOSE")
+		y = heading("other", x, y, wide, title(open.bag), "Close")
 		y = grids("other", open.root, open.bag, x, y) + px(SPACE)
 	end
 	if #input.others == 0 and #opened == 0 then
-		heading("other", x, y, wide, "NOTHING NEARBY")
+		heading("other", x, y, wide, "Nothing nearby")
 	end
+	local piles = 0
 	for _, root in input.others do
-		y = heading("other", x, y, wide, title(root), if searching(root) then "Searching" else used(root))
+		piles = if root.id == "@ground" then piles + 1 else 0
+		if piles > 1 then
+			y -= px(SPACE) - gap * 2 -- one heading for everything that lies around
+		else
+			y = heading("other", x, y, wide, title(root), if searching(root) then "Searching" else used(root))
+		end
 		if root.id == "@person" then
 			local w = (wide + gap) / 4
 			local i = 0
