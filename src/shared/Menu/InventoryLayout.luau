@@ -54,6 +54,16 @@ export type Heading = { column: Column, x: number, y: number, w: number, text: s
 
 export type Box = { x: number, y: number, w: number, h: number }
 
+-- Only where it is and how big, never what it is.
+export type Finding = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	time: number, -- seconds it takes
+	till: number, -- server time it turns up
+}
+
 export type Layout = {
 	scale: number,
 	cell: number,
@@ -63,6 +73,7 @@ export type Layout = {
 	zones: { Zone },
 	tiles: { Tile },
 	headings: { Heading },
+	finding: Finding?, -- in the third column: what is just being found
 	closers: { { column: Column, uid: string, x: number, y: number, w: number, h: number } }, -- shuts an opened bag
 }
 
@@ -132,8 +143,12 @@ local function title(item: Item): string
 	if def then
 		return def.name
 	end
-	local names: { [string]: string } =
-		{ ["@crate"] = "Crate", ["@ground"] = "On the ground", ["@person"] = "Body" }
+	local names: { [string]: string } = {
+		["@crate"] = "Crate",
+		["@cupboard"] = "Kitchen cupboard",
+		["@ground"] = "On the ground",
+		["@person"] = "Body",
+	}
 	return names[item.id] or "Stash"
 end
 
@@ -318,10 +333,12 @@ function InventoryLayout.solve(input: Input): Layout
 		local def = Items.get(holder.id)
 		local shapes = if Roots[holder.id] then Roots[holder.id].grids else def and def.grids or {}
 		local first, right, lowest = x, box.x + box.w, y
+		local across = if Roots[holder.id] then Roots[holder.id].across else nil
 		local filled: { { Types.Placed } } = holder.grids or {}
 		for g, shape in shapes do
 			local tall = math.min(shape.h, rows or shape.h)
-			if x > first and x + shape.w * cell > right then
+			local below = across ~= nil and (g - 1) % across == 0
+			if x > first and (below or x + shape.w * cell > right) then
 				x, y = first, lowest + gap
 			end
 			table.insert(layout.zones, {
@@ -492,6 +509,25 @@ function InventoryLayout.solve(input: Input): Layout
 		end
 	end
 	layout.content.other = y - start
+	for _, root in input.others do
+		local finding = root.finding
+		if finding == nil then
+			continue
+		end
+		for _, zone in layout.zones do
+			if zone.holder == finding.holder and zone.slot == finding.slot and zone.grid == finding.grid then
+				layout.finding = {
+					x = zone.x + finding.x * cell,
+					y = zone.y + finding.y * cell,
+					w = if finding.slot then zone.w else finding.w * cell,
+					h = if finding.slot then zone.h else finding.h * cell,
+					time = finding.time,
+					till = finding.till,
+				}
+				break
+			end
+		end
+	end
 	return layout
 end
 

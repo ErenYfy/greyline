@@ -77,6 +77,7 @@ return {
 		local data = saves.data(player)
 		assert(data.known.ar556_sentry, "the start gun is known")
 		world.ask(player, "InventoryAsk", "look", "crate")
+		world.pass(3)
 		world.ask(player, "InventoryAsk", "examine", "crate", "rare")
 		world.pass(0.3)
 		assert(not data.known[RARE])

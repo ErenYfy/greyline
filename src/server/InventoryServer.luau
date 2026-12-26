@@ -17,8 +17,13 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Saves = require("./Saves")
 local Sight = require(ReplicatedStorage.Shared.Sight)
+local Types = require(ReplicatedStorage.Shared.Items.Types)
 
 type Item = Items.Item
+
+-- Furniture: somebody gets to one of its spaces. Opens it if it's shut and says
+-- how many seconds pass until they see in.
+export type Visit = (grid: number) -> number
 
 -- `at` is where it is in the world. Your own things have no place.
 type Root = {
@@ -28,6 +33,10 @@ type Root = {
 	viewers: { [Player]: boolean },
 	seen: { [Player]: Search.Seen }, -- what each one found in it so far
 	searching: { [Player]: boolean },
+	finding: { [Player]: Types.Finding }, -- what turns up next
+	visit: Visit?,
+	order: { number }?, -- with `visit`: the grids as they get searched
+	been: { [Player]: { [number]: boolean } }, -- grids they have looked into
 	safe: boolean?, -- in the lobby: no gun in the hands, nothing on the ground
 }
 
@@ -51,6 +60,7 @@ local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> ()
 local roundListeners: { (player: Player) -> () } = {}
 local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
+local changedListeners: { (uid: string) -> () } = {}
 local examinedListeners: { (player: Player, item: Item) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
 
@@ -65,25 +75,64 @@ local function show(player: Player, root: Root)
 	end
 	local seen = root.seen[player] or {}
 	root.seen[player] = seen
-	Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
-	if root.searching[player] or Search.next(root.item, seen) == nil then
+	local order, visit = root.order, root.visit
+	local been = root.been[player] or {}
+	root.been[player] = been
+	local function tell()
+		local view = Search.view(root.item, seen, root.finding[player])
+		for _, grid in order or {} do
+			view.searching = view.searching or not been[grid]
+		end
+		Net.event("InventoryRoot"):FireClient(player, root.item.uid, view, false)
+	end
+	local function following(): (Item?, number?)
+		if order then
+			return Search.within(root.item, seen, order, been)
+		end
+		return Search.next(root.item, seen), nil
+	end
+	local thing, grid = following()
+	if root.searching[player] or (thing == nil and grid == nil) then
+		tell()
 		return
 	end
 	root.searching[player] = true
+	if thing == nil then
+		tell()
+	end
 	task.spawn(function()
-		while true do
+		while thing or grid do
 			local character = player.Character
-			local skill = character and character:GetAttribute("SkillSearch") :: number?
-			task.wait(Search.TIME * (skill or 1))
-			local thing = Search.next(root.item, seen)
-			if thing == nil or not root.viewers[player] or reach(player, root.item.uid) ~= root then
+			local skill = (character and character:GetAttribute("SkillSearch") :: number?) or 1
+			local found = thing
+			if found then
+				local worn = false
+				for _, part in root.item.parts or {} do
+					worn = worn or part == found
+				end
+				local time = Search.time(found, worn) * skill
+				root.finding[player] = Search.finding(root.item, found, time, workspace:GetServerTimeNow())
+				tell()
+				task.wait(time)
+				root.finding[player] = nil
+			elseif grid and visit then
+				task.wait((visit :: Visit)(grid :: number))
+			end
+			if not root.viewers[player] or reach(player, root.item.uid) ~= root then
 				break
 			end
-			seen[thing.uid] = true
-			for _, listener in foundListeners do
-				task.spawn(listener, player)
+			if found == nil then
+				been[grid :: number] = true
+			elseif Inventory.contains(root.item, found.uid) then -- nobody was quicker
+				seen[found.uid] = true
+				for _, listener in foundListeners do
+					task.spawn(listener, player)
+				end
 			end
-			Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
+			thing, grid = following()
+			if thing == nil then
+				tell() -- otherwise the next round does
+			end
 		end
 		root.searching[player] = nil
 	end)
@@ -153,6 +202,9 @@ local function changed(...: Root)
 		if not done[root] then
 			done[root] = true
 			send(root)
+			for _, listener in changedListeners do
+				task.spawn(listener, root.item.uid)
+			end
 			if root.owner then
 				InventoryServer.checkHands(root.owner)
 			elseif root.item.id == "@ground" and #(root.item.grids :: any)[1] == 0 then
@@ -192,8 +244,15 @@ function InventoryServer.wear(player: Player, person: Item)
 	if old then
 		roots[old.item.uid] = nil
 	end
-	local root: Root =
-		{ item = person, owner = player, viewers = { [player] = true }, seen = {}, searching = {} }
+	local root: Root = {
+		item = person,
+		owner = player,
+		viewers = { [player] = true },
+		seen = {},
+		searching = {},
+		finding = {},
+		been = {},
+	}
 	roots[person.uid], people[player] = root, root
 	send(root)
 	InventoryServer.checkHands(player)
@@ -213,6 +272,8 @@ function InventoryServer.lobby(player: Player)
 			viewers = { [player] = true },
 			seen = {},
 			searching = {},
+			finding = {},
+			been = {},
 			safe = true,
 		}
 		roots[item.uid] = root
@@ -244,9 +305,25 @@ function InventoryServer.touched(player: Player)
 end
 
 -- Puts something in the world that can be searched: a crate, a body, a drop.
-function InventoryServer.open(item: Item, at: () -> Vector3?)
+-- Furniture has spaces to open one after another, in this order.
+function InventoryServer.open(item: Item, at: () -> Vector3?, visit: Visit?, order: { number }?)
 	assert(roots[item.uid] == nil, "already open")
-	roots[item.uid] = { item = item, at = at, viewers = {}, seen = {}, searching = {} }
+	roots[item.uid] = {
+		item = item,
+		at = at,
+		viewers = {},
+		seen = {},
+		searching = {},
+		finding = {},
+		visit = visit,
+		order = order,
+		been = {},
+	}
+end
+
+-- Called after something in it was moved, taken or put there.
+function InventoryServer.onChanged(listener: (uid: string) -> ())
+	table.insert(changedListeners, listener)
 end
 
 -- Runs once, when the first player looks into it.
@@ -684,7 +761,8 @@ function InventoryServer.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		for _, root in roots do
-			root.viewers[player], root.seen[player] = nil, nil
+			root.viewers[player], root.seen[player], root.finding[player], root.been[player] =
+				nil, nil, nil, nil
 		end
 		working[player] = nil
 		limiter:forget(player)

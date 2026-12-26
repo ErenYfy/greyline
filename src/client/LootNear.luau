@@ -3,11 +3,12 @@
 -- where everything lies. This keeps a part for each, as server/Loot has them,
 -- with the thing itself on it (client/Lying).
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
+local Containers = require("./Containers")
 local Lying = require("./Lying")
 
 local LootNear = {}
 
-type Thing = { item: string, at: CFrame, look: string? }
+type Thing = { item: string, at: CFrame, look: string?, box: Model? }
 
 function LootNear.start()
 	local folder = Instance.new("Folder")
@@ -39,6 +40,9 @@ function LootNear.start()
 			part:AddTag("Loot")
 			part.Parent = folder
 			parts[uid] = part
+			if thing.box then
+				Containers.link(part, thing.box)
+			end
 			Lying.put(part, thing.item, thing.look)
 		end
 	end)

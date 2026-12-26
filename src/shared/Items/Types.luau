@@ -105,6 +105,20 @@ export type Medical = {
 
 export type Trouble = "lightBleed" | "heavyBleed" | "fracture" | "pain" | "destroyed"
 
+-- The thing somebody is just getting out of what they search: where and how big,
+-- not what.
+export type Finding = {
+	holder: string,
+	slot: Slot?,
+	grid: number?,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	time: number, -- seconds it takes
+	till: number, -- server time
+}
+
 -- One real item that somebody has. Plain data only, because it is saved.
 export type Item = {
 	uid: string, -- unique for ever; two items with one uid means a cheat or a bug
@@ -120,6 +134,7 @@ export type Item = {
 	insured: number?, -- user id of who paid for it
 	tag: { name: string, level: number }?, -- a soldier's tag: who they were
 	searching: boolean?, -- only on a client: there is more in it to find
+	finding: Finding?, -- only on a client: what turns up next in it
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid
 }

@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Containers = require("./Containers")
 local FreeHand = require("./FreeHand")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
@@ -26,6 +27,7 @@ export type Offer = { text: string, use: () -> () }
 local offers: { () -> Offer? } = {}
 local offered: Offer? = nil
 local current: BasePart? = nil
+local opening: BasePart? = nil -- furniture the hand is pulling open
 local searchListeners: { () -> () } = {}
 
 -- Every searchable thing in reach, nearest first.
@@ -56,6 +58,10 @@ local function words(part: BasePart): string
 	local def = if type(id) == "string" then Items.get(id) else nil
 	if def then
 		return `[F]  Take {def.name}`
+	end
+	local shut = Containers.shut(part)
+	if shut then
+		return `[F]  {shut}`
 	end
 	return if id == "@person" then "[F]  Search body" else "[F]  Search"
 end
@@ -127,9 +133,26 @@ local function use()
 		InventoryClient.ask("look", uid)
 		return
 	end
-	FreeHand.reach("search", part.Position)
-	for _, listener in searchListeners do
-		listener()
+	local wait = Containers.open(part)
+	if wait == nil then
+		FreeHand.reach("search", part.Position)
+		for _, listener in searchListeners do
+			listener()
+		end
+	elseif opening == nil then
+		-- The server opens it for everyone; the screen waits until they see in.
+		opening = part
+		InventoryClient.ask("look", uid)
+		task.delay(wait, function()
+			opening = nil
+			if part.Parent and table.find(Interact.nearby(), part) and not Input.inMenu() then
+				for _, listener in searchListeners do
+					listener()
+				end
+			else
+				InventoryClient.leave(uid)
+			end
+		end)
 	end
 end
 

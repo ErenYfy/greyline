@@ -62,7 +62,8 @@ export type Name =
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
-	| "LootNear" -- server to owner: things to find that came near (uid, item id, place), and uids that are gone or far
+	| "LootNear" -- server to owner: things to find that came near (uid, item id, place, its furniture), and uids that are gone or far
+	| "ContainerShows" -- server to those near: a piece of furniture that stands open, and what one sees in it
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
@@ -126,6 +127,7 @@ local NAMES: { Name } = {
 	"Thunder",
 	"Models",
 	"LootNear",
+	"ContainerShows",
 	"DoorNo",
 	"MineClick",
 	"KnownItems",

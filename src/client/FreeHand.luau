@@ -14,7 +14,7 @@ local FreeHand = {}
 
 type Reach = {
 	kind: ReachPose.Kind,
-	spot: Vector3, -- in the world
+	spot: Vector3 | (() -> Vector3), -- in the world; what moves says where it is now
 	since: number,
 	item: ItemView.ItemView?,
 	held: CFrame?, -- puts the item's middle at 0 and its front ahead, once its model is here
@@ -44,7 +44,7 @@ end
 
 -- Reaches for a place in the world. `done` runs once the hand has done it, and
 -- also when something else comes in between.
-function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3, id: string?, done: (() -> ())?)
+function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3 | (() -> Vector3), id: string?, done: (() -> ())?)
 	clear()
 	local def = if id then Items.get(id) else nil
 	reach = {
@@ -90,7 +90,9 @@ function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean): Vector3?
 		clear()
 		return from
 	end
-	local pose = ReachPose.solve(now.kind, t, from or ReachPose.AWAY, world:PointToObjectSpace(now.spot))
+	local place = now.spot
+	local spot = if type(place) == "function" then place() else place
+	local pose = ReachPose.solve(now.kind, t, from or ReachPose.AWAY, world:PointToObjectSpace(spot))
 	if now.item then
 		now.held = now.held or fit(now, now.item)
 	end

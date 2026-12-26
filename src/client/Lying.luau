@@ -86,17 +86,17 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 	end)
 end
 
--- Shows the item `id` where `spot` is, as a child of it.
-function Lying.put(spot: BasePart, id: string, look: string?)
+-- A model of the item `id` lying at the origin, once it is here.
+function Lying.make(id: string, look: string?, use: (model: Model) -> ())
 	pieces(id, look, function(bits, stands)
-		if spot.Parent == nil or #bits == 0 then
+		if #bits == 0 then
 			return
 		end
 		local boxes: { Pose.Box } = {}
 		for i, bit in bits do
 			boxes[i] = { at = bit.at, size = bit.part.Size }
 		end
-		local at = floor(spot.CFrame) * Pose.solve(boxes, stands)
+		local at = Pose.solve(boxes, stands)
 		local model = Instance.new("Model")
 		model.Name = id
 		for _, bit in bits do
@@ -107,7 +107,18 @@ function Lying.put(spot: BasePart, id: string, look: string?)
 			part.CFrame = at * bit.at
 			part.Parent = model
 		end
-		model.Parent = spot
+		model.WorldPivot = CFrame.identity
+		use(model)
+	end)
+end
+
+-- Shows the item `id` where `spot` is, as a child of it.
+function Lying.put(spot: BasePart, id: string, look: string?)
+	Lying.make(id, look, function(model)
+		if spot.Parent then
+			model:PivotTo(floor(spot.CFrame))
+			model.Parent = spot
+		end
 	end)
 end
 

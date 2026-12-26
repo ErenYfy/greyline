@@ -1,0 +1,266 @@
+--!strict
+-- Moves the doors and drawers of furniture that is searched, shows the things
+-- that stand in it, and lets the hand pull it open. Everyone near sees and hears
+-- the same; the server says what is open (server/Containers).
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local FreeHand = require("./FreeHand")
+local Layout = require(ReplicatedStorage.Shared.Map.Containers)
+local Lying = require("./Lying")
+local Net = require(ReplicatedStorage.Shared.Net)
+local Roots = require(ReplicatedStorage.Shared.Inventory.Roots)
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+
+local Containers = {}
+
+local FAR = 60 -- studs one hears it
+local LOUD = 0.55
+local LATE = 0.5 -- seconds after which an opening isn't news any more
+local TURNED = 32 -- degrees a thing may stand turned away from the front
+local SHADE = 0.55 -- how much of the room's daylight gets to what stands inside
+
+type Shown = { id: string, grid: number, x: number, y: number, w: number, h: number }
+type Thing = { model: Model?, leaf: string, at: CFrame } -- `at` in studs, with its leaf shut
+
+type Box = {
+	model: Model,
+	kind: Layout.Kind,
+	scale: number,
+	light: number,
+	rest: { [string]: { { part: BasePart, at: CFrame } } }, -- by leaf, from the model's pivot
+	since: { [string]: number }, -- server time a leaf opens
+	heard: { [string]: boolean },
+	resting: boolean, -- nothing in it moves
+	things: { [string]: Thing },
+}
+
+local boxes: { [Instance]: Box } = {}
+local links: { [BasePart]: Model } = {}
+local early: { [Instance]: { Shown } } = {} -- news about one that isn't here yet
+
+local function studs(box: Box, at: CFrame): CFrame
+	return CFrame.new(at.Position * box.scale) * at.Rotation
+end
+
+local function openness(box: Box, leaf: Layout.Leaf): number
+	local since = box.since[leaf.name]
+	return if since then Layout.ease(leaf, (workspace:GetServerTimeNow() - since) / leaf.time) else 0
+end
+
+-- Where a leaf's things are moved to right now, in the world.
+local function frame(box: Box, leaf: Layout.Leaf): CFrame
+	return box.model:GetPivot() * studs(box, Layout.moved(leaf, openness(box, leaf)))
+end
+
+-- What stands on a shelf stays when the door opens; what lies in a drawer comes along.
+local function thingAt(box: Box, thing: Thing): CFrame
+	local leaf = box.kind.leaves[thing.leaf]
+	return (if leaf.slide then frame(box, leaf) else box.model:GetPivot()) * thing.at
+end
+
+local function pose(box: Box)
+	for name, leaf in box.kind.leaves do
+		local at = frame(box, leaf)
+		for _, piece in box.rest[name] do
+			piece.part.CFrame = at * piece.at
+		end
+	end
+	for _, thing in box.things do
+		if thing.model then
+			thing.model:PivotTo(thingAt(box, thing))
+		end
+	end
+end
+
+local function step()
+	local now = workspace:GetServerTimeNow()
+	for _, box in boxes do
+		if box.resting then
+			continue
+		end
+		local moving = false
+		for name, since in box.since do
+			local leaf = box.kind.leaves[name]
+			if now >= since and not box.heard[name] then
+				box.heard[name] = true
+				if now - since < LATE then
+					local at = box.model:GetPivot() * (leaf.handle * box.scale)
+					Sfx.at(Sounds.takes(leaf.sound), at, LOUD, FAR)
+				end
+			end
+			moving = moving or now - since < leaf.time * Layout.over(leaf)
+		end
+		pose(box)
+		box.resting = not moving
+	end
+end
+
+-- It is darker in there than in the room, and nothing else would tell the light so.
+local function darken(model: Model, shade: number)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local c = part.Color
+			part.Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
+		elseif part:IsA("SurfaceAppearance") then
+			local c = part.Color
+			part.Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
+		end
+	end
+end
+
+local function show(box: Box, list: { Shown })
+	local wanted: { [string]: Shown } = {}
+	for _, thing in list do
+		wanted[`{thing.id} {thing.grid} {thing.x} {thing.y} {thing.w}`] = thing
+	end
+	for key, thing in table.clone(box.things) do
+		if wanted[key] == nil then
+			if thing.model then
+				thing.model:Destroy()
+			end
+			box.things[key] = nil
+		end
+	end
+	for key, shown in wanted do
+		if box.things[key] then
+			continue
+		end
+		local kind, grid = box.kind, shown.grid
+		local cols = Roots[kind.root].grids[grid].w
+		local at = Layout.spot(kind, grid, cols, shown.x, shown.y, shown.w, shown.h) * box.scale
+		local turn = math.sin(shown.x * 7.3 + shown.y * 3.1 + grid * 5.7) * TURNED
+		local thing: Thing = {
+			model = nil,
+			leaf = kind.spaces[grid].leaf,
+			at = CFrame.new(at) * CFrame.Angles(0, math.rad(turn), 0),
+		}
+		box.things[key] = thing
+		Lying.make(shown.id, nil, function(model)
+			if box.things[key] ~= thing or boxes[box.model] ~= box then
+				model:Destroy()
+				return
+			end
+			darken(model, SHADE + (1 - SHADE) * box.light * 0.3)
+			thing.model = model
+			model:PivotTo(thingAt(box, thing))
+			model.Parent = box.model
+		end)
+	end
+end
+
+local function add(model: Instance)
+	local kind = Layout.get(model:GetAttribute("Kind"))
+	if kind == nil or not model:IsA("Model") or boxes[model] then
+		return
+	end
+	local scale, light = model:GetAttribute("Scale"), model:GetAttribute("Light")
+	local box: Box = {
+		model = model,
+		kind = kind,
+		scale = if type(scale) == "number" then scale else 1,
+		light = if type(light) == "number" then light else 1,
+		rest = {},
+		since = {},
+		heard = {},
+		resting = false,
+		things = {},
+	}
+	boxes[model] = box
+	local pivot = model:GetPivot()
+	for name, leaf in kind.leaves do
+		local pieces = {}
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") and (part.Name == name or table.find(leaf.with, part.Name)) then
+				table.insert(pieces, { part = part, at = pivot:ToObjectSpace(part.CFrame) })
+			end
+		end
+		box.rest[name] = pieces
+		local function changed()
+			local since = model:GetAttribute(name)
+			box.since[name] = if type(since) == "number" then since else nil :: any
+			box.heard[name] = nil :: any
+			box.resting = false
+		end
+		model:GetAttributeChangedSignal(name):Connect(changed)
+		changed()
+	end
+	if early[model] then
+		show(box, early[model])
+		early[model] = nil
+	end
+end
+
+-- Says that this thing to search is the inside of a piece of furniture.
+function Containers.link(part: BasePart, model: Model)
+	links[part] = model
+	part.Destroying:Once(function()
+		links[part] = nil
+	end)
+end
+
+local function boxOf(part: BasePart): Box?
+	local model = links[part]
+	return if model then boxes[model] else nil
+end
+
+local function isShut(box: Box): boolean
+	for _, first in box.kind.first do
+		if box.since[first.leaf] then
+			return false
+		end
+	end
+	return true
+end
+
+-- What the key does with it while it's shut. Nil when it's open, or no furniture.
+function Containers.shut(part: BasePart): string?
+	local box = boxOf(part)
+	return if box and isShut(box) then box.kind.open else nil
+end
+
+-- The left hand pulls it open. Returns the seconds until one can look in, or nil
+-- when there is nothing to open.
+function Containers.open(part: BasePart): number?
+	local box = boxOf(part)
+	if box == nil or not isShut(box) then
+		return nil
+	end
+	local first, began = box.kind.first, os.clock()
+	FreeHand.reach("pull", function(): Vector3
+		-- On the first handle until the next one is due.
+		local t = os.clock() - began
+		local spot = Vector3.zero
+		for i, now in first do
+			local leaf = box.kind.leaves[now.leaf]
+			local handle = frame(box, leaf) * (leaf.handle * box.scale)
+			local share = if i == 1 then 1 else math.clamp((t - now.after + 0.2) / 0.2, 0, 1)
+			spot = spot:Lerp(handle, share * share * (3 - 2 * share))
+		end
+		return spot
+	end)
+	return box.kind.ready
+end
+
+function Containers.start()
+	Net.event("ContainerShows").OnClientEvent:Connect(function(model: Model?, list: { Shown })
+		local box = model and boxes[model]
+		if box then
+			show(box, list)
+		elseif model then
+			early[model] = list
+		end
+	end)
+	CollectionService:GetInstanceAddedSignal(Layout.TAG):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(Layout.TAG):Connect(function(model)
+		boxes[model] = nil
+	end)
+	for _, model in CollectionService:GetTagged(Layout.TAG) do
+		add(model)
+	end
+	RunService.RenderStepped:Connect(step)
+end
+
+return Containers

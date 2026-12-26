@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
+local Containers = require("./Containers")
 local DetailsLayout = require(ReplicatedStorage.Shared.Menu.DetailsLayout)
 local Habits = require("./Habits")
 local Health = require("./Health")
@@ -31,6 +32,7 @@ local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
@@ -50,11 +52,15 @@ type Drag = {
 	by: Pointer.Kind,
 }
 
+-- What moves where something is just being found.
+type Seeker = { frame: Frame, glass: Frame, dark: Frame, glint: Frame }
+
 local InventoryScreen = {}
 
 local FONT = Font.new(Look.font, Enum.FontWeight.Regular)
 local START_DRAG = 5 -- pixels before a press becomes a drag
 local TWICE = 0.6 -- seconds between two presses that count as one
+local GLINT = 0.55 -- seconds a thing just found stays lit
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local PULL = 700 -- pixels per second a page moves with something carried to its edge
 local ROW, WIDE = 42, 280 -- a line of the menu, at the full size
@@ -80,6 +86,7 @@ local mirror: Mirror.Mirror
 local goTo: ((page: string) -> ())? = nil
 local filter: LootRoll.Sort? = nil
 local hover: Frame
+local seeker: Seeker
 local ghost: Frame
 local menu: Frame
 local choices: { { choice: InventoryMoves.Choice, label: TextLabel } } = {}
@@ -87,6 +94,8 @@ local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
 local drag: Drag? = nil
+local known: { [string]: Items.Item } = {} -- what was searched, as it was before
+local found: { uid: string, at: number }? = nil -- the last thing that turned up
 local looking: { string } = {}
 local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
 local closer: { root: string, uid: string }? = nil -- the item whose details are open
@@ -250,6 +259,51 @@ local function drawCloser()
 		else {})
 end
 
+-- Puts a box over a place in a column. False when that is scrolled away.
+local function lay(frame: Frame, column: InventoryLayout.Box, at: InventoryLayout.Box): boolean
+	local top, bottom = math.max(at.y, column.y), math.min(at.y + at.h, column.y + column.h)
+	frame.Position = UDim2.fromOffset(at.x, top)
+	frame.Size = UDim2.fromOffset(at.w, math.max(0, bottom - top))
+	return bottom > top
+end
+
+-- The glass that wanders over the next thing, and the light on the last one.
+local function seek()
+	local made = layout
+	if made == nil then
+		return
+	end
+	local finding, last = made.finding, found
+	seeker.frame.Visible = finding ~= nil and lay(seeker.frame, made.columns.other, finding)
+	if finding then
+		-- The dark goes from it bit by bit.
+		local left = math.clamp((finding.till - workspace:GetServerTimeNow()) / finding.time, 0, 1)
+		seeker.dark.Size = UDim2.fromScale(1, left)
+		local size, t = math.floor(made.cell * 0.32), os.clock() * 4.2
+		seeker.glass.Size = UDim2.fromOffset(size, size)
+		seeker.glass.Position = UDim2.new(
+			0.5,
+			math.cos(t) * made.cell * 0.11 - size * 0.12,
+			0.5,
+			math.sin(t) * made.cell * 0.11 - size * 0.12
+		)
+	end
+	local lit = false
+	if last then
+		local left = 1 - (os.clock() - last.at) / GLINT
+		if left <= 0 then
+			found = nil
+		end
+		for _, tile in made.tiles do
+			if left > 0 and tile.item.uid == last.uid then
+				lit = lay(seeker.glint, made.columns[tile.column], tile)
+				seeker.glint.BackgroundTransparency = 1 - 0.5 * left * left
+			end
+		end
+	end
+	seeker.glint.Visible = lit
+end
+
 local function draw()
 	local person = InventoryClient.person()
 	if not open then
@@ -280,6 +334,13 @@ local function draw()
 		needed = Needs.marker(ProgressClient.get()),
 	})
 	layout = made
+	for _, root in around do
+		local new = known[root.uid] and Search.found(known[root.uid], root)
+		if new then
+			found = { uid = new.uid, at = os.clock() }
+		end
+		known[root.uid] = root
+	end
 	local sheets = InventorySheet.build(made, {
 		width = wide,
 		height = size.Y,
@@ -549,7 +610,9 @@ local function lookAround()
 	local now: { string } = {}
 	for _, part in Interact.nearby() do
 		local uid = part:GetAttribute("Root")
-		if type(uid) == "string" and #now < 6 then
+		-- Standing next to a cupboard doesn't open it.
+		local shut = Containers.shut(part) and InventoryClient.roots()[uid :: any] == nil
+		if type(uid) == "string" and #now < 6 and not shut then
 			table.insert(now, uid)
 		end
 	end
@@ -582,6 +645,7 @@ function InventoryScreen.open()
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
 	filter = nil
 	table.clear(opened)
+	table.clear(known)
 	pan = math.huge -- on a phone first what you carry and what lies next to it
 	lookedAt = os.clock()
 	lookAround()
@@ -648,6 +712,25 @@ local function build()
 	hover.BackgroundTransparency = 0.6
 	hover.ZIndex = 4
 	hover.Visible = false
+	local glint = box(page, 0, 0, 0, 0, Look.bone)
+	glint.ZIndex, glint.Visible = 4, false
+	local place = box(page, 0, 0, 0, 0, Look.line)
+	place.BackgroundTransparency, place.ClipsDescendants = 0.35, true
+	place.ZIndex, place.Visible = 4, false
+	local dark = box(place, 0, 0, 0, 0, Look.back)
+	dark.BackgroundTransparency = 0.25
+	local glass = box(place, 0, 0, 0, 0, Look.bone)
+	glass.AnchorPoint, glass.BackgroundTransparency, glass.ZIndex = Vector2.new(0.5, 0.5), 1, 2
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = glass
+	local rim = Instance.new("UIStroke")
+	rim.Color, rim.Thickness = colour(Look.bone), 2
+	rim.Parent = glass
+	local grip = box(glass, 0, 0, 0, 0, Look.bone)
+	grip.AnchorPoint, grip.Rotation = Vector2.new(0.5, 0.5), 45
+	grip.Position, grip.Size = UDim2.fromScale(1.08, 1.08), UDim2.new(0.62, 0, 0, 3)
+	seeker = { frame = place, glass = glass, dark = dark, glint = glint }
 	ghost = box(page, 0, 0, 0, 0, Look.bone)
 	ghost.BackgroundTransparency = 0.7
 	ghost.ZIndex = 5
@@ -792,6 +875,7 @@ function InventoryScreen.start()
 			return
 		end
 		notice.Visible = os.clock() < noticeUntil
+		seek()
 		if mirror.frame.Visible then
 			mirror:refresh()
 		end
