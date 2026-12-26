@@ -172,7 +172,7 @@ end
 
 function InsuranceLayout.solve(view: View): Sheet.Sheet
 	local loaded = view.person ~= nil and view.stash ~= nil
-	local sheet, area = Page.start(view.width, view.height, if loaded then { 850, 1226 } else nil)
+	local sheet, area = Page.start(view.width, view.height, if loaded then { 800, 1272 } else nil, Page.VEIL)
 	if loaded then
 		insure(sheet, area, view)
 		parcels(sheet, area, view)

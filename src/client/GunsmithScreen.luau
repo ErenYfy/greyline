@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
+local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -28,10 +29,15 @@ local STAGE = CFrame.new(0, 4000, 0) -- far from everything else
 local START: GunsmithLayout.Turned = { yaw = 14, pitch = -6, near = 1 }
 local TURN = 0.35 -- degrees per pixel
 local NOTICE = 3 -- seconds
+local SLIDE = 0.28 -- seconds the list takes to come in
+local NEAR, STILL = 12, 5 -- pixels: a step of the mouse, and how far a click may move
 
 local open = false
 local gunUid: string? = nil
 local place: GunsmithLayout.Place? = nil
+local listed: GunsmithLayout.Place? = nil -- the last one, while its list slides out
+local side, sideAt = 0, 0 -- how far the list is in, and when that was
+local pressedAt: Vector2? = nil -- on nothing, to turn the gun or to close the list
 local hover: string? = nil
 local all = false
 local scroll, most = 0, 0
@@ -219,6 +225,7 @@ function GunsmithScreen.open(): string?
 	end
 	open = true
 	place, hover, scroll, look = nil, nil, 0, table.clone(START)
+	listed, side = nil, 0
 	fieldBefore = workspace.CurrentCamera.FieldOfView
 	return nil
 end
@@ -260,6 +267,7 @@ end
 -- The mouse went down on nothing: it turns the gun until it's let go.
 function GunsmithScreen.grab()
 	grabbed = Pointer.at()
+	pressedAt = grabbed
 end
 
 function GunsmithScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet?
@@ -275,6 +283,16 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	end
 	local under = Sheet.at(sheet, mouse.X, mouse.Y)
 	hover = if under and under.name == "part" and grabbed == nil then under.arg else nil
+	listed = place or listed
+	local now = os.clock()
+	local step = math.min(now - sideAt, 0.1) / SLIDE
+	side = math.clamp(side + (if place then step else -step), 0, 1)
+	sideAt = now
+	-- Its place in steps, so that not every pixel is a new page.
+	local near: Vector2? = nil
+	if Pointer.kind() == "mouse" and grabbed == nil then
+		near = Vector2.new(math.round(mouse.X / NEAR) * NEAR, math.round(mouse.Y / NEAR) * NEAR)
+	end
 	local says = if os.clock() < noticeUntil then notice else nil
 	-- Working everything out takes a moment, so only when something changed.
 	local key = table.concat(
@@ -284,6 +302,8 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			height,
 			gun.uid,
 			if place then place.holder .. place.slot else "",
+			side,
+			tostring(near),
 			hover or "",
 			tostring(all),
 			scroll,
@@ -305,7 +325,9 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			height = height,
 			gun = gun,
 			owned = owned,
-			place = place,
+			place = listed,
+			side = Ease.smooth(side),
+			mouse = near,
 			hover = hover,
 			all = all,
 			scroll = scroll,
@@ -351,18 +373,27 @@ local function change(part: string?)
 	end
 end
 
+-- The list goes first, then the page.
+function GunsmithScreen.back(): boolean
+	local was = place
+	place = nil
+	return was ~= nil
+end
+
 -- False when the click leaves this page.
 function GunsmithScreen.click(action: Sheet.Action): boolean
 	if action.name == "back" then
 		return false
 	elseif action.name == "place" then
-		place, scroll = action.arg, 0
+		local to = action.arg
+		local same = place and place.holder == to.holder and place.slot == to.slot
+		place, scroll = if same then nil else to, 0
 	elseif action.name == "all" then
 		all, scroll = action.arg, 0
 	elseif action.name == "next" then
 		local _, index = current()
 		gunUid = guns[index % #guns + 1].uid
-		place, scroll, look = nil, 0, table.clone(START)
+		place, listed, side, scroll, look = nil, nil, 0, 0, table.clone(START)
 	elseif action.name == "part" then
 		change(action.arg)
 	elseif action.name == "off" then
@@ -386,13 +417,17 @@ function GunsmithScreen.start()
 		end
 	end)
 	Pointer.onReleased(function()
-		grabbed = nil
+		local from = pressedAt
+		grabbed, pressedAt = nil, nil
+		if open and from and (Pointer.at() - from).Magnitude < STILL then
+			place = nil -- a click beside everything
+		end
 	end)
 	Pointer.onScrolled(function(pixels)
 		if not open then
 			return false
 		end
-		if GunsmithLayout.inList(workspace.CurrentCamera.ViewportSize, Pointer.at()) then
+		if place and GunsmithLayout.inList(workspace.CurrentCamera.ViewportSize, Pointer.at()) then
 			scroll = math.clamp(scroll + pixels, 0, most)
 			return true
 		elseif Pointer.kind() == "mouse" then

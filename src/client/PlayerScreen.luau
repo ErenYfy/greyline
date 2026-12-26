@@ -37,8 +37,11 @@ function PlayerScreen.solve(width: number, height: number, notes: { [string]: st
 	})
 end
 
-function PlayerScreen.soldier(): Set.Shot?
-	return if tab == "raids" then Set.BESIDE else nil
+function PlayerScreen.soldier(): (Set.Shot?, boolean?)
+	if tab == "raids" then
+		return Set.BESIDE, false
+	end
+	return Set.MENU, true
 end
 
 function PlayerScreen.click(action: Sheet.Action)

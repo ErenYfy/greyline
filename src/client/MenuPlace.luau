@@ -139,8 +139,9 @@ function MenuPlace.hide()
 	end
 end
 
--- One frame. `shot` says where on the screen the soldier has to be.
-function MenuPlace.frame(dt: number, shot: Set.Shot)
+-- One frame. `shot` says where on the screen the soldier has to be; `alone` is
+-- the place without them.
+function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?)
 	if shot.x ~= goal.x or shot.top ~= goal.top or shot.bottom ~= goal.bottom then
 		from, goal, flown = now, shot, 0
 	end
@@ -173,6 +174,7 @@ function MenuPlace.frame(dt: number, shot: Set.Shot)
 	end
 	if place.figure then
 		place.figure:frame(os.clock())
+		place.figure:show(not alone)
 	end
 end
 

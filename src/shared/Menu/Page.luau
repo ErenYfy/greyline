@@ -20,13 +20,15 @@ export type Area = {
 local Page = {}
 
 Page.WIDTH = 1920 - 2 * Look.EDGE -- of the area, at 1920 x 1080
+Page.VEIL = 0.16 -- for a page in the tunnel: enough to tell where one is
 local HEAD, FOOT = 24, 20 -- free space under the top strip and above the bottom one
-local SOFT = 120 -- how wide the edge is where the dark ends
+local SOFT = 150 -- how wide the edge is where the dark ends
 
 -- An empty page with both strips still missing: `finish` draws them last, so
 -- they lie over anything that scrolls. With `clear`, two places counted from the
--- left at 1920, the world behind the page is seen between them.
-function Page.start(width: number, height: number, clear: { number }?): (Sheet.Sheet, Area)
+-- left at 1920, the world behind the page is seen between them. `veil` is how
+-- much of it is to be seen elsewhere.
+function Page.start(width: number, height: number, clear: { number }?, veil: number?): (Sheet.Sheet, Area)
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(width / 1920, height / 1080)
 	local function px(length: number): number
@@ -38,19 +40,19 @@ function Page.start(width: number, height: number, clear: { number }?): (Sheet.S
 		local function edge(x: number, fades: string)
 			table.insert(
 				sheet,
-				{ x = x, y = 0, w = soft, h = height, fill = Look.back, fade = 0.04, fades = fades } :: any
+				{ x = x, y = 0, w = soft, h = height, fill = Look.back, fade = veil or 0.04, fades = fades } :: any
 			)
 		end
 		if first > 0 then
-			Sheet.box(sheet, 0, 0, first, height, Look.back, 0.04)
+			Sheet.box(sheet, 0, 0, first, height, Look.back, veil or 0.04)
 			edge(first, "right")
 		end
 		if last < width then
-			Sheet.box(sheet, last, 0, width - last, height, Look.back, 0.04)
+			Sheet.box(sheet, last, 0, width - last, height, Look.back, veil or 0.04)
 			edge(last - soft, "left")
 		end
 	else
-		Sheet.box(sheet, 0, 0, width, height, Look.back)
+		Sheet.box(sheet, 0, 0, width, height, Look.back, veil)
 	end
 	return sheet,
 		{

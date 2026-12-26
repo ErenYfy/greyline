@@ -97,7 +97,7 @@ A `QuestSpot` part lies where something should be left, invisible and without co
 
 ## Pages of the lobby
 
-A page is a module with `solve(width, height, notes)` (a sheet, from `Page.start` and `Page.finish` in `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its tab to `Look.pages` or `Look.more`. It can also have `soldier` (the view of your soldier behind the page, a `Set.Shot`), `open` (returns why it can't open now), `close`, `grab` (a click on nothing) and `turn` (a swipe). The action "back" is taken care of.
+A page is a module with `solve(width, height, notes)` (a sheet, from `Page.start` and `Page.finish` in `Menu/Page`) and `click(action)`. Add it to `PAGES` in `client/LobbyScreen` and its tab to `Look.pages` or `Look.more`. It can also have `soldier` (the view of your soldier behind the page, a `Set.Shot`; with `true` after it the place stays empty, dim behind the page: `Page.VEIL`), `open` (returns why it can't open now), `close`, `grab` (a click on nothing) and `turn` (a swipe). The action "back" is taken care of.
 
 ## What enemies read from the map
 

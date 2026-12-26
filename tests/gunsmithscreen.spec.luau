@@ -88,6 +88,39 @@ return {
 		end
 	end,
 
+	["free places are specks until the mouse comes near, and the list slides over the room"] = function()
+		local item = gun()
+		local function points(more: any): (number, number)
+			local big, small = 0, 0
+			for _, e in actions(solve(item, more).sheet, "place") do
+				if e.round and e.w >= 20 then
+					big += 1
+				elseif e.round then
+					small += 1
+				end
+			end
+			return big, small
+		end
+		local far, specks = points({ mouse = harness.Vector2.new(5, 5) })
+		local all = points({})
+		assert(specks > 5 and far >= 5 and all > far)
+		local near = points({ mouse = harness.Vector2.new(1130, 270) })
+		assert(near > far, "nothing came up near the mouse")
+		local place = { holder = item.uid, slot = "optic" }
+		local before = 1920
+		for _, side in { 0, 0.5, 1 } do
+			local out = solve(item, { place = place, side = side })
+			assert(#actions(out.sheet, "part") > 0 == (side > 0))
+			for _, e in out.sheet do
+				if e.cover and e.y == 0 and e.h == 1080 then
+					assert(e.x < before)
+					before = e.x
+				end
+			end
+		end
+		assert(before == 1380, before)
+	end,
+
 	["parts you own come first, and the rest only shows when asked for"] = function()
 		local item = gun()
 		local place = { holder = item.uid, slot = "optic" }
