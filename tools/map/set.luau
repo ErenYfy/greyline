@@ -64,7 +64,11 @@ if home and not trader then
 	local t = Set.TABLE
 	for i, spot in Spread.lay(sizes, t.w - 0.3, t.d - 0.2) do
 		if spot then
-			local x, z, w, d = t.x + spot.x, t.z + spot.z, sizes[i].w / 2, sizes[i].d / 2
+			local x, z, w, d =
+				t.x + spot.x,
+				t.z + spot.z,
+				math.max(sizes[i].w, sizes[i].d) / 2,
+				math.min(sizes[i].w, sizes[i].d) / 2
 			sketch:box(
 				"steel",
 				{ 60 + i * 9, 80, 200 - i * 9 },

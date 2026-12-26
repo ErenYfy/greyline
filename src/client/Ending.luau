@@ -250,7 +250,7 @@ local function lay(now: Out, place: CFrame)
 		list[i].at, list[i].lies = nil, false
 		if spot then
 			-- Nobody lays things down perfectly straight.
-			local turn = math.rad((i * 37 % 13) - 6)
+			local turn = math.rad((i * 37 % 13) - 6 + (if spot.turned then 90 else 0))
 			list[i].at = place
 				* CFrame.new(t.x + spot.x, t.y + 0.07, t.z + spot.z)
 				* CFrame.Angles(0, turn, 0)
