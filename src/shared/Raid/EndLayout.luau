@@ -6,6 +6,7 @@ local Haul = require("./Haul")
 local Items = require("../Items")
 local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
+local Ride = require("../View/Ride")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
 local StatusLayout = require("./StatusLayout")
@@ -39,6 +40,7 @@ export type View = {
 	now: number,
 	result: Result?,
 	since: number?, -- seconds since the result; without it everything is there
+	ride: boolean?, -- the bus is seen leaving first (View/Ride)
 	death: Death?,
 	open: number?, -- how much of the picture behind the words is there, 0 to 1
 	mark: { x: number, y: number, text: string }?, -- where the shot came from
@@ -70,14 +72,19 @@ local function smooth(share: number): number
 	return share * share * (3 - 2 * share)
 end
 
+-- Seconds from the result until you're home.
+function EndLayout.leave(ride: boolean?): number
+	return if ride then Ride.LEAVE else EndLayout.LEAVE
+end
+
 -- How many finds lie there already, and how far the last of them is. The least
 -- valuable comes first, so it gets better and better.
-function EndLayout.laid(since: number?, finds: number): (number, number)
+function EndLayout.laid(since: number?, finds: number, ride: boolean?): (number, number)
 	local most = math.min(finds, EndLayout.MOST)
 	if since == nil then
 		return most, 1
 	end
-	local passed = (since - EndLayout.LEAVE - FIRST) / EACH
+	local passed = (since - EndLayout.leave(ride) - FIRST) / EACH
 	local laid = math.clamp(math.floor(passed) + 1, 0, most)
 	return laid, if laid == 0 then 0 else math.clamp((passed - (laid - 1)) * EACH / LAND, 0, 1)
 end
@@ -298,7 +305,7 @@ end
 -- What was found, the best on top, and the sum of what lies there already.
 local function finds(sheet: Sheet.Sheet, view: View, at: Column, s: number, result: Result)
 	local all = result.haul
-	local laid, last = EndLayout.laid(view.since, #all)
+	local laid, last = EndLayout.laid(view.since, #all, view.ride)
 	local most = math.min(#all, EndLayout.MOST)
 	local worth = 0
 	for i = most - laid + 1, most do
@@ -359,8 +366,12 @@ local function out(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 		return
 	end
 	local since = view.since or math.huge
-	local shown = smooth((since - EndLayout.LEAVE) / TITLE)
-	local dark = if since < EndLayout.LEAVE then smooth(since / EndLayout.LEAVE) else 1 - (view.open or 0)
+	local leave = EndLayout.leave(view.ride)
+	local shown = smooth((since - leave) / TITLE)
+	local dark = 1 - (view.open or 0)
+	if since < leave then
+		dark = if view.ride then Ride.dark(since) else smooth(since / leave)
+	end
 	local at = title(sheet, view, s, result.outcome, result.exit or "", dark, shown)
 	if shown < 1 then
 		return
@@ -386,8 +397,8 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 end
 
 -- Whether the page is up, so that its keys do something.
-function EndLayout.ready(result: Result, since: number): boolean
-	return result.outcome ~= "extracted" or since >= EndLayout.LEAVE + TITLE
+function EndLayout.ready(result: Result, since: number, ride: boolean?): boolean
+	return result.outcome ~= "extracted" or since >= EndLayout.leave(ride) + TITLE
 end
 
 function EndLayout.draw(sheet: Sheet.Sheet, view: View, s: number)
@@ -401,7 +412,7 @@ function EndLayout.draw(sheet: Sheet.Sheet, view: View, s: number)
 	else
 		out(sheet, view, s, result)
 	end
-	if result and (view.since == nil or EndLayout.ready(result, view.since)) then
+	if result and (view.since == nil or EndLayout.ready(result, view.since, view.ride)) then
 		foot(sheet, view, s, result)
 	end
 end

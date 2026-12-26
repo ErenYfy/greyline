@@ -255,7 +255,7 @@ function RaidHud.start()
 	end)
 	Input.onPressed("interact", function()
 		if result then
-			if not EndLayout.ready(result, os.clock() - resultAt) then
+			if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
 				return
 			end
 			Net.event("RaidLeave"):FireServer()
@@ -308,6 +308,7 @@ function RaidHud.start()
 			xp = if progress then progress.xp else 0,
 			death = death(),
 			open = Ending.open(),
+			ride = Ending.ride(),
 			mark = Ending.mark(),
 			status = status(),
 		}))

@@ -2,6 +2,9 @@
 -- What the end of a raid tells: who killed you and from where, and what you
 -- brought out.
 local harness = require("./harness")
+local Fallen = harness.shared("View/Fallen")
+local Ride = harness.shared("View/Ride")
+local Spread = harness.shared("View/Spread")
 local EndLayout = harness.shared("Raid/EndLayout")
 local Haul = harness.shared("Raid/Haul")
 local Inventory = harness.shared("Inventory")
@@ -103,6 +106,88 @@ return {
 			before = laid
 		end
 		assert(before == 3)
+		assert(
+			EndLayout.laid(EndLayout.LEAVE + 2, 3) > 0 and EndLayout.laid(EndLayout.LEAVE + 2, 3, true) == 0
+		)
+		assert(not EndLayout.ready(result, 5, true) and EndLayout.ready(result, 7, true))
+	end,
+	["the bus: comes on time, never backwards, and brakes softly"] = function()
+		for _, whole in { 1.5, 4, 6 } do
+			local before, fastest = 0, 1 / 0
+			for i = 0, 120 do
+				local gone, speed = Ride.come(i / 120 * whole, whole)
+				assert(gone >= before - 1e-9 and speed <= fastest + 1e-9)
+				before, fastest = gone, speed
+			end
+			harness.near(before, 1, 1e-6)
+			assert(Ride.come(whole + 3, whole) == 1 and Ride.come(-1, whole) == 0)
+		end
+	end,
+	["the bus leaving: dark, seen, dark, and it gets away from the camera"] = function()
+		assert(
+			Ride.dark(0) == 0
+				and Ride.dark(Ride.DOWN) == 1
+				and Ride.dark(3) == 0
+				and Ride.dark(Ride.LEAVE) == 1
+		)
+		local stood, way = Vector3.new(146, 4, 16), Vector3.new(1, 0, 0)
+		for _, across in { -15, 15, 9 } do
+			for i = 0, 40 do
+				local since = Ride.UP + 0.6 + i / 40 * (Ride.GONE - Ride.UP - 0.6)
+				local bus = stood + way * Ride.away(since)
+				local camera = Ride.camera(stood, way, across, bus)
+				assert((camera.Position - bus).Magnitude > 7, "ran over")
+				-- Some of it is in the picture.
+				local seen = false
+				for _, along in { -15, 0, 15 } do
+					local at = camera:PointToObjectSpace(bus + way * along + Vector3.new(0, 5, 0))
+					seen = seen
+						or (at.Z < -2 and math.abs(at.X / at.Z) < 0.75 and math.abs(at.Y / at.Z) < 0.45)
+				end
+				assert(seen, `{across} {since}`)
+			end
+		end
+	end,
+	["dying: the camera stays behind the body and keeps the shot in sight"] = function()
+		local body, way = Vector3.new(10, 1, 5), Vector3.new(0, 0, -1)
+		local turned, free = Fallen.choose(body, way, function(from, to)
+			return to.Magnitude
+		end)
+		assert(turned == way)
+		for _, share in { 0, 0.5, 1 } do
+			local camera = Fallen.camera(body, turned, free, share, 16 / 9)
+			local at = camera:PointToObjectSpace(body)
+			assert(at.Z < 0 and at.X > 0, "right of the words")
+			assert(camera:PointToObjectSpace(body + way * 80).Z < 0)
+		end
+		-- A wall behind the body: it goes round to where there's room.
+		local other = Fallen.choose(body, way, function(from, to)
+			return if to.Z > 1 then 1 else to.Magnitude
+		end)
+		assert(other ~= way)
+	end,
+	["the table: nothing lies on anything else or over the edge"] = function()
+		local sizes = {}
+		for i = 1, 14 do
+			table.insert(sizes, { w = 0.5 + i % 5 * 0.4, d = 0.4 + i % 3 * 0.3 })
+		end
+		local spots, count = Spread.lay(sizes, 6.1, 3), 0
+		for i, a in spots do
+			if a then
+				count += 1
+				local s = sizes[i]
+				assert(math.abs(a.x) + s.w / 2 <= 3.06 and math.abs(a.z) + s.d / 2 <= 1.51)
+				for j = i + 1, #sizes do
+					local b, o = spots[j], sizes[j]
+					assert(
+						not b
+							or math.abs(a.x - b.x) >= (s.w + o.w) / 2 - 1e-6
+							or math.abs(a.z - b.z) >= (s.d + o.d) / 2 - 1e-6
+					)
+				end
+			end
+		end
+		assert(count >= 8)
 	end,
 	["dying: the page fits, with and without somebody to blame"] = function()
 		local result: any = { outcome = "died", time = 90, players = 0, enemies = 1, found = 0, haul = {} }

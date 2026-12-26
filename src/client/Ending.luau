@@ -16,6 +16,7 @@ local Lying = require("./Lying")
 local MenuPlace = require("./MenuPlace")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Ride = require("./Ride")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Spread = require(ReplicatedStorage.Shared.View.Spread)
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
@@ -41,7 +42,14 @@ type Dead = {
 	free: number,
 	middle: Vector3,
 }
-type Out = { since: number, haul: { Haul.Find }, things: { [number]: Thing }, laid: boolean, heard: number }
+type Out = {
+	since: number,
+	ride: boolean,
+	haul: { Haul.Find },
+	things: { [number]: Thing },
+	laid: boolean,
+	heard: number,
+}
 
 local dead: Dead? = nil
 local out: Out? = nil
@@ -55,6 +63,11 @@ local air: Atmosphere? = nil -- and its haze
 -- How much of it is to be seen, 0 to 1.
 function Ending.open(): number
 	return open
+end
+
+-- Whether the bus is seen leaving before you're home.
+function Ending.ride(): boolean
+	return out ~= nil and out.ride
 end
 
 -- Where on the screen the shot came from, and whose it was.
@@ -164,13 +177,18 @@ local function lay(now: Out, place: CFrame)
 	now.laid = true
 end
 
-local function stepOut(now: Out, dt: number)
+local function stepOut(now: Out, dt: number, camera: Camera)
 	local passed = os.clock() - now.since
-	if passed < EndLayout.LEAVE then
+	local leave = EndLayout.leave(now.ride)
+	if passed < leave then
 		MenuPlace.home()
 		MenuPlace.ready()
+		if now.ride then
+			Ride.film(passed, camera)
+		end
 		return
 	end
+	Ride.clear()
 	local place = MenuPlace.home()
 	if #off == 0 then
 		for _, effect in Lighting:GetChildren() do
@@ -186,8 +204,8 @@ local function stepOut(now: Out, dt: number)
 		air = haze
 	end
 	MenuPlace.frame(dt, Set.HOME)
-	open = if MenuPlace.ready() then Ease.smooth((passed - EndLayout.LEAVE) / OPENS) else 0
-	local laid, last = EndLayout.laid(passed, #now.haul)
+	open = if MenuPlace.ready() then Ease.smooth((passed - leave) / OPENS) else 0
+	local laid, last = EndLayout.laid(passed, #now.haul, now.ride)
 	if laid == 0 then
 		return
 	end
@@ -217,6 +235,7 @@ local function clear()
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	if out then
+		Ride.clear()
 		for _, thing in out.things do
 			thing.model:Destroy()
 		end
@@ -304,7 +323,14 @@ function Ending.start()
 		clear()
 		local camera = workspace.CurrentCamera
 		field = if camera then camera.FieldOfView else nil
-		local now: Out = { since = os.clock(), haul = result.haul, things = {}, laid = false, heard = 0 }
+		local now: Out = {
+			since = os.clock(),
+			ride = Ride.leave(),
+			haul = result.haul,
+			things = {},
+			laid = false,
+			heard = 0,
+		}
 		out = now
 		load(now)
 	end)
@@ -322,7 +348,7 @@ function Ending.start()
 		elseif dead then
 			stepDead(dead, camera)
 		elseif out then
-			stepOut(out, dt)
+			stepOut(out, dt, camera)
 		end
 	end)
 end

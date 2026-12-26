@@ -38,6 +38,7 @@ export type View = {
 	gained: number, -- experience in this raid
 	xp: number,
 	death: EndLayout.Death?,
+	ride: boolean?, -- the bus is seen leaving first
 	open: number?, -- how much of client/Ending is to be seen
 	mark: { x: number, y: number, text: string }?,
 	status: StatusLayout.Status,
