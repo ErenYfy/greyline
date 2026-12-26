@@ -12,8 +12,9 @@ local Things = {}
 Things.CLICKS = { 0.45, 0.8 } -- shares of the time at which a picture is taken
 
 local WOUND = Vector3.new(0.3, -0.6, -0.85)
--- Into a bag the forearm comes level from the right, so the bag stays in sight.
-local ELBOW = Vector3.new(1.02, -0.42, 0.28) -- from the hand
+-- Into a bag the forearm comes from the right, so the bag stays in sight, and so
+-- far back that the open end of the sleeve is out of the picture.
+local ELBOW = Vector3.new(0.86, -0.32, 0.7) -- from the hand
 local LEVEL = ELBOW + Vector3.new(0.15, -0.7, 0.62) -- and the shoulder
 
 -- The mouth of the bag, dark, as far as it's unzipped.
@@ -90,11 +91,14 @@ Things.kit = {
 		local wound = Ease.land(round, 0.52, 0.68, 0.25) * (1 - Ease.ramp(round, 0.88, 1))
 		local zip = Ease.window(t, -0.2, 0, 0.44, 0.58)
 		local dig = math.sin(round * 95) * Ease.window(round, 0.14, 0.17, 0.25, 0.29)
+		-- A big bag is held lower and further off, or it fills half the picture.
+		local big = math.clamp(shape.size.X / 2 - 0.15, 0, 0.2)
 		-- The bag gives way while a hand is in it, and sinks out of the way after.
 		local left = Vector3.new(-0.2, -0.85, -1.35)
 			+ low
 			+ Vector3.new(-0.02, -0.03, 0) * dip
 			+ Vector3.new(-0.08, -0.14, 0.03) * (shown + wound)
+			+ Vector3.new(-0.3, -1.1, -1.7) * big
 		local open = Ease.ramp(t, 0.06, 0.44) * (1 - Ease.ramp(t, till - 0.3, till - 0.05))
 		local slide = Ease.land(t, 0.02, 0.44, 0.3) - 0.5
 		local item = CFrame.new(left + Vector3.new(0.02, 0.06, 0))
@@ -108,7 +112,7 @@ Things.kit = {
 		-- Opening it goes along the top, end to end.
 		local zipping = top + Vector3.new(shape.size.X * 0.75 * slide + 0.1, 0.03, 0.06)
 		-- Beside a big bag and nearer, not hidden behind it.
-		local clear = Vector3.new(1, 0, 0.9) * math.clamp(shape.size.X / 2 - 0.15, 0, 0.2)
+		local clear = Vector3.new(1, 0, 0.9) * big
 		local rub = Ease.window(round, 0.7, 0.74, 0.84, 0.88)
 		local pressing = WOUND
 			+ low
