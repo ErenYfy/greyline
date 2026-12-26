@@ -158,13 +158,29 @@ local function dress(
 	end
 end
 
--- Returns the person and the gun item they hold, nil for someone with a blade.
+local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
+	local looks = kind.looks
+	if looks == nil then
+		return nil
+	end
+	local roll = random()
+	for _, look in looks do
+		roll -= look.chance
+		if roll < 0 then
+			return look
+		end
+	end
+	return nil
+end
+
+-- Returns the person, the gun item they hold (nil for someone with a blade) and
+-- their clothes.
 function Kit.make(
 	kind: Kinds.Kind,
 	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid
-): (Items.Item, Items.Item?)
+): (Items.Item, Items.Item?, string)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
@@ -175,11 +191,16 @@ function Kit.make(
 	if gunId then
 		gun, spare = arm(person, kind, gunId, random, newUid)
 	end
-	if kind.wears then
-		dress(person, kind.wears, random, newUid)
+	local look = pickLook(kind, random)
+	local wears = if look then look.wears else kind.wears
+	if wears then
+		dress(person, wears, random, newUid)
 	end
 	local picked: typeof(WORN) = if kind.wears then {} else WORN
 	for _, worn in picked do
+		if look and look.wears[worn.slot] then
+			continue
+		end
 		if random() < worn.low + (worn.high - worn.low) * danger then
 			local choices: { Items.Def } = {}
 			local on = Worn.list(person)
@@ -249,7 +270,8 @@ function Kit.make(
 		item.found = true
 		return false
 	end)
-	return person, gun
+	local uniform = if look then look.uniform else kind.uniforms[math.floor(random() * #kind.uniforms) + 1]
+	return person, gun, uniform
 end
 
 -- Fills the gun's own magazine again, for enemies with nowhere to keep spares.

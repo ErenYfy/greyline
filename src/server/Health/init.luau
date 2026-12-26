@@ -113,12 +113,13 @@ local function showEffects(patient: Patient)
 	patient.character:SetAttribute("HurtSlow", isSlow(patient.body))
 end
 
--- `hit` is how much a blow just took, so the screen can flinch.
-local function tell(patient: Patient, hit: number?)
+-- `hit` is how much a blow just took, so the screen can flinch, and
+-- `way` which way it went, so they know where it came from.
+local function tell(patient: Patient, hit: number?, way: Vector3?)
 	patient.changed = false
 	showEffects(patient)
 	if patient.player then
-		Net.event("HealthState"):FireClient(patient.player, patient.body, hit)
+		Net.event("HealthState"):FireClient(patient.player, patient.body, hit, way)
 	end
 end
 
@@ -305,12 +306,20 @@ local function injure(
 	elseif patient.blow then
 		patient.blow += hit
 	else
-		tell(patient, hit)
+		tell(patient, hit, direction)
 	end
 end
 
 -- Lets everyone close by hear and see what a blow landed on.
-local function heard(position: Vector3, way: Vector3?, zone: Zone, armored: boolean, blade: boolean)
+-- Whoever did it always does, and hears it louder.
+local function heard(
+	position: Vector3,
+	way: Vector3?,
+	zone: Zone,
+	armored: boolean,
+	blade: boolean,
+	by: Model?
+)
 	local what = if armored and zone == "head"
 		then "helmet"
 		elseif armored then "plate"
@@ -318,8 +327,9 @@ local function heard(position: Vector3, way: Vector3?, zone: Zone, armored: bool
 		else "flesh"
 	for _, player in Players:GetPlayers() do
 		local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
-		if head and (head.Position - position).Magnitude < HEARD then
-			Net.event("HitHeard"):FireClient(player, what, position, way)
+		local own = by ~= nil and player.Character == by
+		if own or head and (head.Position - position).Magnitude < HEARD then
+			Net.event("HitHeard"):FireClient(player, what, position, way, own)
 		end
 	end
 end
@@ -348,7 +358,7 @@ local function strike(
 		end
 	end
 	if struck and patient.blow == nil then
-		heard(at or struck.Position, direction, zone, #result.struck > 0, shot.cause == "melee")
+		heard(at or struck.Position, direction, zone, #result.struck > 0, shot.cause == "melee", shot.by)
 	end
 	result.wound.light *= shot.bleed or 1
 	result.wound.heavy *= shot.bleed or 1
@@ -482,7 +492,8 @@ local function blastOne(patient: Patient, from: Vector3, frag: Grenades.Frag, by
 		end
 	end
 	if blow > 0 and alive() then
-		tell(patient, blow)
+		local root = patient.humanoid.RootPart
+		tell(patient, blow, if root then root.Position - from else nil)
 	end
 end
 

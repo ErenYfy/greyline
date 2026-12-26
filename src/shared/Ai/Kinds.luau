@@ -14,6 +14,9 @@ export type Skill = {
 	burst: number, -- most rounds in one go
 	pause: number, -- seconds between bursts
 	head: number, -- how often it goes for the head, 0 to 1
+	-- Seconds between the rounds of a burst, for someone who pulls the trigger for
+	-- each one. Whoever is shot at hears every single one and can still move.
+	tap: number?,
 }
 
 -- How someone fights when it's not like everybody else (Natures).
@@ -50,6 +53,7 @@ export type Kind = {
 	guns: { string }?,
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
+	looks: { Look }?, -- instead of the above, for some of them
 	-- What it always wears, one of each list. "none" goes without. A slot that
 	-- isn't here stays empty; without `wears` everything is picked by price.
 	wears: { [Items.Slot]: { string } }?,
@@ -59,31 +63,55 @@ export type Kind = {
 	price: { number }, -- what its gear is worth, quiet to dangerous
 }
 
+-- A whole outfit, made to be seen together. What `wears` doesn't name is picked
+-- as for everybody else of this kind.
+export type Look = {
+	chance: number, -- how many of them look like this, 0 to 1
+	uniform: string,
+	wears: { [Items.Slot]: { string } },
+}
+
 -- `chance` is 1 when left out.
 export type Belonging = { id: string, count: number?, chance: number? }
 
 local skills: { [string]: Skill } = {
+	-- Drifters give whoever they find a moment, and shoot one round at a time:
+	-- being found is bad, but it isn't the end yet (tools/duels).
 	rookie = {
-		reaction = 1,
+		reaction = 1.5,
 		wild = 7,
-		steady = 1.7,
-		settle = 1.1,
-		kick = 0.55,
+		steady = 1.45,
+		settle = 1,
+		kick = 0.5,
 		turn = 170,
 		burst = 3,
 		pause = 1.1,
 		head = 0.01,
+		tap = 0.46,
 	},
 	regular = {
-		reaction = 0.75,
-		wild = 5.5,
-		steady = 1.15,
-		settle = 0.9,
-		kick = 0.4,
+		reaction = 1.25,
+		wild = 6,
+		steady = 1.05,
+		settle = 0.85,
+		kick = 0.42,
 		turn = 220,
 		burst = 4,
-		pause = 0.85,
+		pause = 0.8,
+		head = 0.02,
+		tap = 0.38,
+	},
+	seasoned = {
+		reaction = 1.05,
+		wild = 5.2,
+		steady = 0.8,
+		settle = 0.75,
+		kick = 0.34,
+		turn = 260,
+		burst = 5,
+		pause = 0.7,
 		head = 0.03,
+		tap = 0.31,
 	},
 	veteran = {
 		reaction = 0.55,
@@ -143,7 +171,7 @@ local kinds: { [string]: Kind } = {
 		name = "drifter",
 		side = "halvard",
 		folk = "drifter",
-		skills = { "rookie", "regular", "veteran" },
+		skills = { "rookie", "regular", "seasoned" },
 		loots = true,
 		eyes = { range = 360, angle = 120, close = 7, ears = 1 },
 		bold = 0.4,
@@ -155,6 +183,21 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		ammo = 0,
 		uniforms = { "uniform_drifter_hoodie", "uniform_drifter_tracksuit", "uniform_drifter_work" },
+		looks = {
+			-- From the Halvard mine, in what they wore on the last shift.
+			{
+				chance = 0.35,
+				uniform = "uniform_miner",
+				wears = {
+					helmet = { "helmet_miner" },
+					rig = { "rig_miner" },
+					face = { "face_strake_respirator", "none" },
+					armor = { "none" },
+					headset = { "none" },
+					eyes = { "none" },
+				},
+			},
+		},
 		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
 	},

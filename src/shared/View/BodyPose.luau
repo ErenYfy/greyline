@@ -39,6 +39,7 @@ export type Input = {
 	shift: { left: Vector3, right: Vector3 }?, -- hands on their way from another gun
 	push: Vector3?, -- studs a second gained each second, seen from the body
 	glance: number?, -- radians the head is turned to the left of the chest's way
+	nod: number?, -- radians it looks further down
 	hurt: Vector3?, -- the way a hit just threw them, 0 to 1 long, seen from the body
 	limp: number?, -- 0 to 1, on the right leg
 	planted: { [string]: Foot }?, -- feet that stay where they are while the body turns
@@ -347,7 +348,8 @@ local function solve(input: Input, prone: boolean): Output
 		local swing = math.sin(cycle) * (math.rad(7) * moving * (1 - armed) + RUN_SWING * run)
 		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
 		-- The head keeps to the way they go while the shoulders swing.
-		neck = CFrame.Angles(0.2 * fast + 0.25 * hurt.Z, -swing * 0.8 + (input.glance or 0), 0) * neck
+		local nod = 0.2 * fast + 0.25 * hurt.Z - (input.nod or 0)
+		neck = CFrame.Angles(nod, -swing * 0.8 + (input.glance or 0), 0) * neck
 	end
 	if not prone then
 		waist = CFrame.new(0, -SQUAT * crouch, 0) * waist

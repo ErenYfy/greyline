@@ -22,6 +22,7 @@ Uniforms.list = {
 	{ id = "uniform_drifter_hoodie", group = "Street", name = "Hoodie and Jeans" },
 	{ id = "uniform_drifter_tracksuit", group = "Street", name = "Tracksuit" },
 	{ id = "uniform_drifter_work", group = "Street", name = "Work Clothes" },
+	{ id = "uniform_miner", group = "Street", name = "Miner" },
 } :: { Uniform }
 
 function Uniforms.has(id: unknown): boolean

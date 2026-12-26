@@ -65,6 +65,7 @@ local helmets: { Helmet } = {
 	{ "ashby_cs_od", "Olive Ashby Combat Shell", "CmbSh OD", 1.5, 46000, 3, 42, 0.25, LOW },
 	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
 	{ "foreman", "Foreman's Hard Hat", "Hard hat", 2.2, 88000, 4, 50, 0.4, LOW },
+	{ "miner", "Miner's Hard Hat", "Miner", 0.9, 7000, 1, 18, 0.1, HIGH },
 	{ "steelpot", "Kordava Pot Steel Helmet", "Steelpot", 1.5, 14000, 2, 30, 0.25, LOW },
 	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 84000, 4, 54, 0.4, LOW },
 	{ "kordava_k28", "Olive Kordava K-28", "K-28 OD", 2, 16000, 2, 34, 0.3, LOW },

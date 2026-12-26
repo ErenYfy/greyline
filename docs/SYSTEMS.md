@@ -125,6 +125,12 @@ An item with `keeps` is a storage case: it only takes what has one of those fiel
 
 An item with `trophy = true` belongs to one boss: he always has it (`carries` or `wears` in `Ai/Kinds`), it is in no crate and no shop sells it. It needs a price, because traders buy it.
 
+## How an enemy gives itself away
+
+The attribute `Mood` (`shared/Ai/Mood`) says where its eyes are: `calm` (down at the road), `wary` (heard something or lost someone: the head sweeps left and right), `on` (has seen someone and stays on them). `View/BodyMotion` turns the head. A miner's cap lamp (`helmet_miner` in `Wear/HeadLight`) is always on and follows the head, or whoever he has seen; `client/Lamps` draws it with a shaft in the mist, makes it blink when he is hit and die with him.
+
+Drifters shoot one round at a time (`tap` in `Ai/Kinds`): first they look at you for a second or more, then the first round goes past on purpose (the barrel really points there), then they correct. `lune run tools/duels` prints how long a player lives who does nothing; `tests/duels.spec` holds the limits.
+
 ## What enemies shout
 
 An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio) and `rage` (one Brandt brother saw the other die). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
