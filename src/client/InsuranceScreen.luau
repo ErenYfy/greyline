@@ -9,6 +9,7 @@ local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local InsuranceScreen = {}
@@ -36,6 +37,10 @@ function InsuranceScreen.solve(width: number, height: number, notes: { [string]:
 		parcels = parcels,
 		news = ProgressClient.news(),
 	})
+end
+
+function InsuranceScreen.soldier(): Set.Shot?
+	return Set.BESIDE
 end
 
 function InsuranceScreen.click(action: Sheet.Action)

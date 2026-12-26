@@ -3,11 +3,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Intro = require(ReplicatedStorage.Shared.Intro)
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Settings = require("./Settings")
 
 local IntroScreen = {}
 
 IntroScreen.solve = Intro.solve
+
+function IntroScreen.soldier(): Set.Shot?
+	return Set.INTRO
+end
 
 function IntroScreen.click() end
 

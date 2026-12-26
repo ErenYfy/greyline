@@ -175,6 +175,12 @@ export type Shot = { x: number, top: number, bottom: number, field: number, turn
 -- The main menu: right of the middle, whole, with the tunnel behind them.
 Set.MENU = { x = 0.61, top = 0.19, bottom = 0.965, field = 32, turn = 3, tip = -4 } :: Shot
 
+-- A page of the lobby with something on both sides of the soldier.
+Set.BESIDE = { x = 0.538, top = 0.2, bottom = 0.9, field = 32, turn = 3, tip = -4 } :: Shot
+
+-- What they wear: bigger, at the right.
+Set.WORN = { x = 0.815, top = 0.13, bottom = 0.92, field = 32, turn = 3, tip = -4 } :: Shot
+
 -- The introduction: at the right edge, the words are left of them.
 Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = -4 } :: Shot
 
