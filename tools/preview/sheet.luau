@@ -55,7 +55,9 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 		end
 		local box = ""
 		if e.fill then
-			box ..= if e.fades
+			box ..= if e.soft
+				then `background:radial-gradient(closest-side,{css(e.fill, e.fade)},{css(e.fill, 1 - (1 - e.fade) * 0.7)} 40%,{css(e.fill, 1 - (1 - e.fade) * 0.25)} 60%,{css(e.fill, 1)});`
+				elseif e.fades
 				then `background:linear-gradient({THINNER[e.fades]},{css(e.fill, e.fade)},{css(e.fill, 1)});`
 				elseif e.low then `background:linear-gradient({css(e.fill, e.fade)},{css(e.low, e.fade)});`
 				else `background:{css(e.fill, e.fade)};`

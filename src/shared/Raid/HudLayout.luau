@@ -28,6 +28,7 @@ export type View = {
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
 	since: number?, -- seconds since the result
+	outlook: number?, -- how much of the place is seen while waiting, 0 to 1
 	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do
 	news: { string },
@@ -105,7 +106,8 @@ local function prompt(sheet: Sheet.Sheet, view: View, y: number, s: number, text
 end
 
 local function waiting(sheet: Sheet.Sheet, view: View, s: number)
-	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back)
+	-- With a look at the place behind it (client/Outlook).
+	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 0.5 * (view.outlook or 0))
 	local w = px(1200, s)
 	local x, y = math.floor((view.width - w) / 2), math.floor(view.height * 0.24)
 	y = Look.words(sheet, x, y, w, s, "HALVARD", { size = 84, bold = true })

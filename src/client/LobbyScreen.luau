@@ -227,7 +227,9 @@ function LobbyScreen.start()
 		end
 		-- The inventory lies over the same soldier.
 		local soldier = InventoryScreen.soldier()
-		if page then
+		if page == "intro" then
+			MenuPlace.frame(dt, Set.INTRO)
+		elseif page then
 			MenuPlace.hide()
 		else
 			MenuPlace.frame(dt, soldier or Set.MENU)
