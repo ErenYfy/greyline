@@ -23,6 +23,7 @@ local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 export type Figure = {
 	frame: (self: Figure, seconds: number) -> (), -- as often as it should move
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
+	show: (self: Figure, on: boolean) -> (),
 	destroy: (self: Figure) -> (),
 }
 
@@ -68,6 +69,7 @@ function Figure.new(parent: Instance, trader: string?): Figure
 		next = nil :: Instance?, -- what it changes into as soon as its pictures are here
 		trial = nil :: Model?,
 		since = 0,
+		bare = nil :: number?, -- since when the one it copies has had no gear
 		here = false,
 		gun = nil :: GunTypes.Gun?,
 		gunNow = "",
@@ -157,8 +159,14 @@ end
 
 -- Whether the clothes in `gear` can be put on now.
 local function ready(self: any, gear: Instance?): boolean
-	if self.model == nil or gear == nil then
-		return true -- better white than nobody
+	if gear == nil then
+		-- A mannequin made anew stands there bare until client/Wear has dressed it.
+		self.bare = self.bare or os.clock()
+		return self.model == nil or os.clock() - self.bare > LATE
+	end
+	self.bare = nil
+	if self.model == nil or #self.worn == 0 then
+		return true -- better white than nobody, or somebody without a head
 	elseif self.next ~= gear then
 		ask(self, gear)
 		return false
@@ -243,6 +251,14 @@ function Figure.changed(self: any): boolean
 		return true
 	end
 	return self.trader == nil and table.concat((needs()), " ") ~= self.gunNow
+end
+
+function Figure.show(self: any, on: boolean)
+	local model: Model? = self.model
+	local to = if on then self.parent else nil
+	if model and model.Parent ~= to then
+		model.Parent = to
+	end
 end
 
 function Figure.destroy(self: any)

@@ -286,7 +286,7 @@ local function mine(sheet: Sheet.Sheet, area: Page.Area, view: View, x: number, 
 end
 
 function MarketLayout.solve(view: View): Sheet.Sheet
-	local sheet, area = Page.start(view.width, view.height)
+	local sheet, area = Page.start(view.width, view.height, nil, Page.VEIL)
 	local s, px = area.s, area.px
 	local stash = view.stash
 	if stash == nil then

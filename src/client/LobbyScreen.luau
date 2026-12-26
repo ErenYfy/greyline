@@ -54,7 +54,7 @@ type Page = {
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
 	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
-	soldier: (() -> Set.Shot?)?, -- your soldier stands there behind it
+	soldier: (() -> (Set.Shot?, boolean?))?, -- your soldier stands there behind it, or with true only the place
 	turn: ((by: Vector2) -> ())?, -- a swipe; such a page always fits the screen
 }
 
@@ -244,11 +244,14 @@ function LobbyScreen.start()
 			Counter.frame(dt, stall)
 		end
 		local stands = if page then PAGES[page].soldier else nil
-		local beside = if stands then stands() else nil
+		local beside: Set.Shot?, alone: boolean? = nil, nil
+		if stands then
+			beside, alone = stands()
+		end
 		if keeper then
 			MenuPlace.frame(dt, if page == "traders" then Set.TRADE else Set.TALK)
 		elseif beside then
-			MenuPlace.frame(dt, beside)
+			MenuPlace.frame(dt, beside, alone)
 		elseif page then
 			MenuPlace.hide()
 		else

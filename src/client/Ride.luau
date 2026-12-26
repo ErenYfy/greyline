@@ -33,7 +33,9 @@ local BACK = { Vector3.new(-3.5, 2.8, 15.7), Vector3.new(3.5, 2.8, 15.7) }
 type Lamp = { at: Vector3, holder: Part, glow: BillboardGui, size: number, front: boolean, light: Light }
 local GLASS = Color3.fromRGB(116, 18, 13) -- of a lamp at the back that isn't braking
 local ARCH = { x = 1.05, up = 0.7, tall = 2.9, long = 4.4 } -- the dark behind a wheel, from its middle
-local AXLE, STEP = 9, 1.3 -- studs to the wheels, and how far the road may be from where it's said to be
+local NOSE, TAIL, TRACK = 9.6, 8.4, 3.78 -- studs from the middle to the wheels: ahead, behind, across
+local LEANS = 0.05 -- radians it tips sideways at most, or a kerb would throw it over
+local STEP = 1.3 -- how far the road may be from where it's said to be
 local INSIDE = { Vector3.new(0, 8.2, -7), Vector3.new(0, 8.2, 7) } -- under its roof
 
 type Wheel = { part: BasePart, at: CFrame }
@@ -45,8 +47,10 @@ type Bus = {
 	wheels: { Wheel },
 	lamps: { Lamp },
 	shade: Part, -- its shadow on the road, or it seems to float
+	touches: { Wheel }, -- and the darker one under each wheel
 	rise: number, -- the road here, above the straight line
-	tip: number,
+	tip: number, -- nose up
+	roll: number, -- right side up
 	whole: number, -- seconds it had to come
 	stands: number, -- when it has to be there (os.clock)
 	begun: number, -- how far it was already
@@ -137,6 +141,24 @@ local function shadow(parent: Instance): Part
 	return part
 end
 
+-- Where a wheel stands on the road it is darkest.
+local function touch(wheel: CFrame, parent: Instance): Wheel
+	local part = Instance.new("Part")
+	part.Name, part.Anchored = "Touch", true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Size, part.Transparency = Vector3.new(2.6, 0.05, 4.6), 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.LightInfluence = Enum.NormalId.Top, 0
+	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 20
+	local dark = Instance.new("ImageLabel")
+	dark.Size, dark.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+	dark.Image, dark.ImageColor3 = Pictures.puff("glow") or "", Color3.new(0, 0, 0)
+	dark.Parent = gui
+	gui.Parent = part
+	part.Parent = parent
+	return { part = part, at = CFrame.new(wheel.X, 0.09, wheel.Z) }
+end
+
 -- Behind a wheel one would look right through the bus.
 local function liner(wheel: CFrame, parent: Instance): Wheel
 	local part = Instance.new("Part")
@@ -161,8 +183,10 @@ local function build(from: Vector3, to: Vector3)
 		wheels = {},
 		lamps = {},
 		shade = shadow(folder),
+		touches = {},
 		rise = 0,
 		tip = 0,
+		roll = 0,
 		whole = Pose.TIME,
 		stands = 0,
 		begun = 0,
@@ -212,6 +236,10 @@ local function build(from: Vector3, to: Vector3)
 		end
 		for _, wheel in new.wheels do
 			table.insert(new.body, liner(wheel.at, copy))
+			-- A wheel is several pieces, and one of them is its tyre.
+			if string.find(wheel.part.Name, "rubber") then
+				table.insert(new.touches, touch(wheel.at, copy))
+			end
 		end
 		copy.Name = "Bus"
 		copy.Parent = folder
@@ -235,16 +263,21 @@ end
 local function road(now: Bus, at: CFrame): CFrame
 	local params = RaycastParams.new()
 	params.CollisionGroup = "Debris"
-	local function under(ahead: number): number
-		local spot = (at * CFrame.new(0, 0, -ahead)).Position
+	local function under(right: number, ahead: number): number
+		local spot = (at * CFrame.new(right, 0, -ahead)).Position
 		local hit = workspace:Raycast(spot + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0), params)
 		local up = if hit then hit.Position.Y - spot.Y else 0
 		return if math.abs(up) < STEP then up else 0
 	end
-	local front, back = under(AXLE), under(-AXLE)
-	now.rise += ((front + back) / 2 - now.rise) * 0.2
-	now.tip += (math.atan((front - back) / (AXLE * 2)) - now.tip) * 0.2
-	return CFrame.new(0, now.rise, 0) * at * CFrame.Angles(now.tip, 0, 0)
+	local a, b = under(-TRACK, NOSE), under(TRACK, NOSE)
+	local c, d = under(-TRACK, -TAIL), under(TRACK, -TAIL)
+	local tip = math.atan((a + b - c - d) / 2 / (NOSE + TAIL))
+	local roll = math.clamp(math.atan((b + d - a - c) / (TRACK * 4)), -LEANS, LEANS)
+	local rise = ((a + b) * TAIL + (c + d) * NOSE) / 2 / (NOSE + TAIL)
+	now.rise += (rise - now.rise) * 0.2
+	now.tip += (tip - now.tip) * 0.2
+	now.roll += (roll - now.roll) * 0.2
+	return CFrame.new(0, now.rise, 0) * at * CFrame.Angles(now.tip, 0, now.roll)
 end
 
 -- Puts it at `at`, `rolled` studs after it began to roll.
@@ -258,6 +291,10 @@ local function place(now: Bus, at: CFrame, rolled: number, bright: number, brake
 	for _, bit in now.body do
 		table.insert(parts, bit.part)
 		table.insert(places, body * bit.at)
+	end
+	for _, bit in now.touches do
+		table.insert(parts, bit.part)
+		table.insert(places, at * bit.at)
 	end
 	local turn = CFrame.Angles(-rolled / RADIUS, 0, 0)
 	for _, bit in now.wheels do
@@ -292,6 +329,12 @@ local function appear(now: Bus, seen: number)
 	local under = now.shade:FindFirstChildOfClass("SurfaceGui")
 	if under then
 		under.Enabled = seen > 0.7
+	end
+	for _, bit in now.touches do
+		local gui = bit.part:FindFirstChildOfClass("SurfaceGui")
+		if gui then
+			gui.Enabled = seen > 0.7
+		end
 	end
 	for _, list in { now.body, now.wheels } do
 		for _, bit in list do
