@@ -111,42 +111,6 @@ function Sheet.text(sheet: Sheet, x: number, y: number, w: number, text: string,
 	)
 end
 
-export type Look = { size: number, fill: Style.Colour?, colour: Style.Colour?, bold: boolean? }
-
--- Without an action it is drawn as something that can't be clicked now. A fill
--- of Style.accent makes it the gold one: at most one of those on a screen.
-function Sheet.button(
-	sheet: Sheet,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-	text: string,
-	action: Action?,
-	look: Look
-)
-	local gold = action ~= nil and look.fill == Style.accent
-	local own = look.fill and not gold
-	table.insert(
-		sheet,
-		{
-			x = x,
-			y = y,
-			w = w,
-			h = h,
-			fill = if gold then Style.accentHigh elseif action then look.fill or Style.cell else Style.panel,
-			low = if gold then Style.accentLow elseif action and not own then Style.cellLow else nil,
-			line = if gold then Style.accent else Style.line,
-			text = text,
-			size = look.size,
-			colour = if gold then Style.ink elseif action then look.colour or Style.text else Style.dim,
-			align = "middle",
-			bold = look.bold or gold,
-			action = action,
-		} :: Element
-	)
-end
-
 -- The clickable thing at a point; the last one drawn is on top.
 function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 	for i = #sheet, 1, -1 do

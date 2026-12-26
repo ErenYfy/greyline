@@ -32,9 +32,10 @@ local COMES = 14 -- seconds the camera takes to come closer
 local SETTLE = 2.5 -- seconds a body rolls about
 local SMALL, MOST = 0.7, 2.2 -- studs a thing should be long at least, and how much bigger it gets for that
 local NEAR, STAYS = 8, 5 -- nobody stands closer to the camera, and seconds until that counts
+local LAND = 0.3 -- seconds something falls that came late
 local DROP = 1.1 -- studs it falls onto the table
 
-type Thing = { model: Model, size: Vector3, scale: number, at: CFrame?, lies: boolean }
+type Thing = { model: Model, size: Vector3, at: CFrame?, came: number, lies: boolean }
 type Dead = {
 	body: Model,
 	way: Vector3,
@@ -101,6 +102,19 @@ local function room(body: Model): (from: Vector3, to: Vector3) -> number
 	end
 end
 
+-- The same for something as wide as a picture: a car or a wall that covers half
+-- of it is in the way too.
+local function broad(free: (from: Vector3, to: Vector3) -> number): (from: Vector3, to: Vector3) -> number
+	return function(from, to)
+		local right = Fallen.flat(to, Vector3.zAxis):Cross(Vector3.yAxis)
+		local least = to.Magnitude
+		for _, aside in { Vector3.zero, right * 1.1, right * -1.1, Vector3.new(0, -1.2, 0) } do
+			least = math.min(least, free(from, to + aside))
+		end
+		return least
+	end
+end
+
 local hidden: { [Model]: boolean } = {}
 
 -- Whoever did it comes to have a look, and would stand in the picture.
@@ -154,7 +168,7 @@ local function stepDead(now: Dead, camera: Camera)
 	local turned = now.turned
 	appear(now.body)
 	if turned == nil then
-		local way, free = Fallen.choose(now.middle, now.way, room(now.body))
+		local way, free = Fallen.choose(now.middle, now.way, broad(room(now.body)))
 		turned, now.turned, now.free = way, way, free
 	end
 	open = Ease.smooth((passed - DARK) / OPENS)
@@ -207,12 +221,19 @@ local function load(now: Out)
 			end
 			local scale = Spread.grow(size, SMALL, MOST, Set.TABLE.w - 0.9)
 			model:ScaleTo(scale)
-			now.things[i] = { model = model, size = size * scale, scale = scale, at = nil, lies = false }
+			now.things[i] = {
+				model = model,
+				size = size * scale,
+				at = nil,
+				came = os.clock() - now.since,
+				lies = false,
+			}
+			now.laid = false -- the others make room
 		end)
 	end
 end
 
--- Places on the table for what has arrived by the time the first one lands.
+-- Places on the table for what is here by now. A model can come later.
 local function lay(now: Out, place: CFrame)
 	local list: { Thing }, sizes: { Spread.Size } = {}, {}
 	for i = 1, math.min(#now.haul, EndLayout.MOST) do
@@ -224,6 +245,7 @@ local function lay(now: Out, place: CFrame)
 	end
 	local t = Set.TABLE
 	for i, spot in Spread.lay(sizes, t.w - 0.8, t.d - 0.3) do
+		list[i].at, list[i].lies = nil, false
 		if spot then
 			-- Nobody lays things down perfectly straight.
 			local turn = math.rad((i * 37 % 13) - 6)
@@ -275,6 +297,9 @@ local function stepOut(now: Out, dt: number, camera: Camera)
 		local i = most - j + 1 -- the least valuable first
 		local thing = now.things[i]
 		local share = if j == laid then last else 1
+		if thing then
+			share = math.min(share, math.clamp((passed - thing.came) / LAND, 0, 1))
+		end
 		if thing and thing.at and not thing.lies then
 			thing.model:PivotTo(thing.at + Vector3.new(0, DROP * (1 - Ease.inQuad(share)), 0))
 			thing.model.Parent = workspace
@@ -365,7 +390,15 @@ function Ending.start()
 			local way = Fallen.flat(if tale then tale.at - torso.Position else facing, facing)
 			local free = room(character)
 			local right = Fallen.flat(eye.RightVector, Vector3.xAxis)
-			local one, other = free(eye.Position, right * 3), free(eye.Position, right * -3)
+			-- Also further down: one falls onto the bonnet of a car, not into it.
+			local function aside(to: Vector3): number
+				local least = free(eye.Position, to)
+				for _, down in { 1.4, 2.8 } do
+					least = math.min(least, free(eye.Position - Vector3.new(0, down, 0), to))
+				end
+				return least
+			end
+			local one, other = aside(right * 3), aside(right * -3)
 			dead = {
 				body = character,
 				way = way,
@@ -378,11 +411,7 @@ function Ending.start()
 				high = free(eye.Position, Vector3.new(0, -12, 0)),
 				side = if one >= other then 1 else -1,
 				push = -way,
-				room = math.clamp(
-					(math.min(math.max(one, other), free(eye.Position, way * -3)) - 0.8) / 2,
-					0,
-					1
-				),
+				room = math.clamp((math.min(math.max(one, other), aside(way * -3)) - 0.8) / 2, 0, 1),
 				landed = false,
 			}
 		end)

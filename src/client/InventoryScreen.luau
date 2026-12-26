@@ -671,7 +671,7 @@ function InventoryScreen.open()
 	if open or InventoryClient.person() == nil then
 		return
 	end
-	open = true
+	open, tab = true, "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
@@ -806,9 +806,6 @@ function InventoryScreen.start()
 		if open then
 			InventoryScreen.close()
 		else
-			if tab == "Map" then
-				tab = "Gear" -- the map has its own key
-			end
 			InventoryScreen.open()
 		end
 	end)

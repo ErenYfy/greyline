@@ -224,6 +224,9 @@ function LobbyScreen.start()
 		if page and page ~= "hideout" then
 			HideoutPlace.hide() -- before the page sets its own camera
 		end
+		if page and page ~= "traders" and page ~= "quests" and PAGES[page].soldier == nil then
+			MenuPlace.hide() -- the same the other way round
+		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if shown == nil then
 			leave()

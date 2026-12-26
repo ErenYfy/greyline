@@ -91,6 +91,7 @@ function Look.words(
 		h = h,
 		text = text,
 		look = true,
+		flat = words.colour == Look.ink, -- dark letters stand on bone
 		size = size,
 		colour = words.colour or Look.text,
 		bold = words.bold,
@@ -242,7 +243,8 @@ function Look.button(
 	end
 end
 
--- A number with a bar under it, `share` is 0 to 1.
+-- A number with a bar under it, `share` is 0 to 1. `change` is what it would
+-- become; `value` is that number then.
 function Look.meter(
 	sheet: Sheet.Sheet,
 	x: number,
@@ -252,7 +254,8 @@ function Look.meter(
 	name: string,
 	value: string,
 	share: number,
-	colour: Colour
+	colour: Colour,
+	change: { share: number, colour: Colour }?
 ): number
 	local h = px(30, s)
 	add(sheet, {
@@ -273,13 +276,24 @@ function Look.meter(
 		text = value,
 		look = true,
 		size = Look.body * s,
-		colour = Look.text,
+		colour = if change then change.colour else Look.text,
 		bold = true,
 		align = "right",
 	})
 	local thick = math.max(2, px(4, s))
 	add(sheet, { x = x, y = y + h, w = w, h = thick, fill = Look.line, fade = 0.3 })
 	add(sheet, { x = x, y = y + h, w = w * math.clamp(share, 0, 1), h = thick, fill = colour })
+	if change then
+		local from, to = math.clamp(share, 0, 1), math.clamp(change.share, 0, 1)
+		local left = math.min(from, to)
+		add(sheet, {
+			x = x + w * left,
+			y = y + h,
+			w = math.max(2, w * (math.max(from, to) - left)),
+			h = thick,
+			fill = change.colour,
+		})
+	end
 	return y + h + thick
 end
 
@@ -353,6 +367,7 @@ export type Tile = {
 	picture: string?, -- item id
 	sort: LootRoll.Sort,
 	name: string,
+	apart: boolean?, -- the picture starts under the name, also on a big one
 	note: string?, -- rounds, count or condition
 	turned: boolean?,
 	found: boolean?, -- found in this raid
@@ -401,7 +416,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	local lines, letters = Look.name(name or "", w - px(6, s), (if small then 17 else 19) * s)
 	local top = if name
 			and name ~= ""
-			and (small or h < 100 * s)
+			and (small or tile.apart or h < 100 * s)
 		then px(if #lines > 1 then 20 else 15, s)
 		else 0
 	if #lines > 1 and h > 70 * s then

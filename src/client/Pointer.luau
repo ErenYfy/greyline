@@ -312,7 +312,7 @@ function Pointer.start()
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = cursor
 	local edge = Instance.new("UIStroke")
-	edge.Color = colour(Style.ink)
+	edge.Color = colour(Style.back)
 	edge.Thickness = 2
 	edge.Parent = cursor
 	cursor.Parent = gui
