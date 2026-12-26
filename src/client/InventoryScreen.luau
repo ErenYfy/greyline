@@ -180,9 +180,10 @@ local function money(): number?
 	return total
 end
 
-local function meters(person: Items.Item): { InventorySheet.Meter }
+-- At home there is no body to look after, only the numbers of the last raid.
+local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter }
 	local list: { InventorySheet.Meter } = {}
-	local body = Health.body()
+	local body = if home then nil else Health.body()
 	if body then
 		local hp, most = Body.total(body)
 		local function add(name: string, value: number, of: number, c: Style.Colour)
@@ -283,7 +284,7 @@ local function draw()
 		width = wide,
 		height = size.Y,
 		money = cash,
-		meters = meters(person),
+		meters = meters(person, cash ~= nil),
 		filter = if cash then filter else nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
