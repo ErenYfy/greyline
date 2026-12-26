@@ -24,7 +24,7 @@ Uniforms.list = {
 	{ id = "uniform_drifter_tracksuit", group = "Street", name = "Tracksuit" },
 	{ id = "uniform_drifter_work", group = "Street", name = "Work Clothes" },
 	{ id = "uniform_miner", group = "Street", name = "Miner" },
-	{ id = "uniform_cordon_coat", group = "Street", name = "Cordon Coat" },
+	{ id = "uniform_cordon_coat", group = "Street", name = "Cordon Coat", enemy = true },
 } :: { Uniform }
 
 function Uniforms.has(id: unknown): boolean
