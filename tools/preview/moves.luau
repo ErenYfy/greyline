@@ -48,9 +48,10 @@ local now, lastShot, burst = 100, 0, 0
 local aim, wantsAim, away, wantsAway = 0, false, 0, false
 local checkedAt = -10
 local kickback = Kickback.new()
+Kickback.hold(kickback, gun.recoil)
 local sway = Sway.new()
 local climb, turnedBy, roll, zoom = 0, 0, 0, 1
-local bumped, played, cycled, thrown = 0, 0, 0, false
+local bumped, played, cycled, stops, thrown = 0, 0, 0, 0, false
 local gunFrame, nextFrame = CFrame.new(), now
 local label = ""
 
@@ -113,12 +114,17 @@ local function step()
 			cycled += 1
 			sound(action.sounds[cycled].name)
 		end
+		while action.bumps[stops + 1] and cycle >= action.bumps[stops + 1].at do
+			stops += 1
+			local bump = action.bumps[stops]
+			Kickback.knock(kickback, bump.turn * math.rad(1), bump.back)
+		end
 		if cycle >= action.out and not thrown then
 			thrown = true
 			brass(1)
 		end
 	elseif state.reload == nil then
-		cycled, thrown = 0, false
+		cycled, stops, thrown = 0, 0, false
 	end
 	aim = Ease.approach(aim, if wantsAim and state.reload == nil then 1 else 0, STEP / gun.aimTime)
 	away = Ease.approach(
@@ -141,7 +147,18 @@ local function step()
 		away = away,
 		reload = reload,
 		cycle = cycle,
-		sway = Sway.step(sway, CFrame.new(), Vector3.zero, true, aim, 0, STEP, 1),
+		sway = Sway.step(
+			sway,
+			CFrame.new(),
+			Vector3.zero,
+			true,
+			aim,
+			0,
+			STEP,
+			1,
+			nil,
+			Sway.heft(gun.aimTime)
+		),
 		kick = kick.gun,
 	})
 	gunFrame = pose.gun
@@ -208,7 +225,7 @@ end
 
 local function shoot(count: number, pace: number)
 	for i = 1, count do
-		state.mode = if #gun.modes > 1 then 2 else 1
+		state.mode = table.find(gun.modes, "auto") or table.find(gun.modes, "semi") or 1
 		assert(GunState.fire(gun, state, now), `can't fire: {GunState.blocked(gun, state, now)}`)
 		burst = if now - lastShot < 0.35 then burst + 1 else 1
 		lastShot = now

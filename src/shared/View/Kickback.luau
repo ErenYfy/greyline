@@ -5,6 +5,7 @@
 -- Client only; the game and the preview films go by the same steps.
 local Recoil = require("./Recoil")
 local Spring = require("../Core/Spring")
+local Types = require("../Guns/Types")
 
 export type Kickback = {
 	back: Spring.Spring<number>, -- where the hands bring the gun back from
@@ -18,6 +19,7 @@ export type Kickback = {
 	owed: Vector3, -- climb and side still to come: pitch, yaw
 	home: Spring.Spring<Vector3>, -- how far the view is from where it was aimed
 	quiet: number, -- seconds since the last shot
+	hit: number, -- how quickly a blow arrives, per second
 	shots: number,
 }
 
@@ -31,6 +33,7 @@ export type Step = {
 local Kickback = {}
 
 local HIT = 95 -- how quickly a blow arrives, per second: mostly within one frame
+local BACK, TURN, VIEW, HOME = 21, 20, 27, 11 -- how quickly each finds back, for the usual rifle
 local CLIMB = 60 -- the same for the view
 local REST = 0.11 -- seconds without a shot until the view finds back
 local HEAD = 0.55 -- of a shot's climb, that the head is thrown about on top
@@ -39,19 +42,28 @@ local PUNCH = 0.13 -- how much the view draws in for a stud of kick
 
 function Kickback.new(): Kickback
 	return {
-		back = Spring.new(0, 21, 0.6),
-		turn = Spring.new(Vector3.zero, 20, 0.6),
+		back = Spring.new(0, BACK, 0.6),
+		turn = Spring.new(Vector3.zero, TURN, 0.6),
 		shownBack = 0,
 		shownTurn = Vector3.zero,
 		rattle = Spring.new(Vector3.zero, 92, 0.2),
-		view = Spring.new(Vector3.zero, 27, 0.55),
+		view = Spring.new(Vector3.zero, VIEW, 0.55),
 		shownView = Vector3.zero,
 		punch = Spring.new(0, 24, 0.8),
 		owed = Vector3.zero,
-		home = Spring.new(Vector3.zero, 11, 1),
+		home = Spring.new(Vector3.zero, HOME, 1),
 		quiet = 10,
+		hit = HIT,
 		shots = 0,
 	}
+end
+
+-- Another gun in the hands. A heavy one is shoved rather than snapped, and takes
+-- longer to come back.
+function Kickback.hold(self: Kickback, recoil: Types.Recoil)
+	self.back.speed, self.turn.speed = BACK * recoil.pace, TURN * recoil.pace
+	self.view.speed, self.home.speed = VIEW * recoil.pace, HOME * recoil.home
+	self.hit = HIT * math.min(1, recoil.pace)
 end
 
 -- `left` is the share of it that isn't taken up by something the gun lies on,
@@ -89,7 +101,7 @@ end
 -- `moved` is how far the player turned the view since the last frame: pitch, yaw.
 function Kickback.step(self: Kickback, dt: number, moved: Vector3?): Step
 	self.quiet += dt
-	local hit = 1 - math.exp(-dt * HIT)
+	local hit = 1 - math.exp(-dt * self.hit)
 	local back, turn = self.back.position, self.turn.position
 	self.shownBack += (back - self.shownBack) * hit
 	self.shownTurn += (turn - self.shownTurn) * hit
