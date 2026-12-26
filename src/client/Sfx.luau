@@ -3,6 +3,7 @@
 local Debris = game:GetService("Debris")
 
 local Ears = require("./Ears")
+local Walls = require("./Walls")
 
 local Sfx = {}
 
@@ -25,6 +26,7 @@ function Sfx.at(takes: { string }, position: Vector3, volume: number, range: num
 	sound.RollOffMaxDistance = range
 	sound.PlaybackSpeed = 0.97 + math.random() * 0.06
 	sound.SoundGroup = Ears.group
+	Walls.muffle(sound, position)
 	sound.Parent = spot
 	sound:Play()
 	Debris:AddItem(spot, LAST)
