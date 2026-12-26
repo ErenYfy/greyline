@@ -2,12 +2,12 @@
 -- Everything the raid shows on screen: waiting for the others, the clock and
 -- the ways out, what the extract you stand in says, and how it ended. What is
 -- about yourself (body, breath, magazine) is in Raid/StatusLayout. The top
--- middle is left free for the compass, and nothing stands over the gun. The end
--- is still in the old look (Menu/Style).
+-- middle is left free for the compass, and nothing stands over the gun. Only
+-- the line while you watch a squad mate is still in the old look (Menu/Widgets).
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
-local QuestLayout = require("../Progress/QuestLayout")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
 local StatusLayout = require("./StatusLayout")
@@ -302,7 +302,8 @@ end
 local TITLES: { [string]: string } =
 	{ extracted = "YOU GOT OUT", missing = "MISSING IN ACTION", died = "YOU DIED" }
 
--- The title of the end, the same place for every way it can end.
+-- The title of the end, the same place for every way it can end and the same as
+-- on the waiting screen. Returns the left edge, the width and where the rest starts.
 local function title(
 	sheet: Sheet.Sheet,
 	view: View,
@@ -310,37 +311,28 @@ local function title(
 	outcome: string,
 	reason: string,
 	shown: number
-)
-	local y = view.height * 0.27
-	Sheet.box(sheet, 0, 0, view.width, view.height, Style.back, 1 - 0.95 * shown)
-	Sheet.text(sheet, 0, y, view.width, TITLES[outcome], {
-		size = 46 * s,
-		align = "middle",
-		bold = true,
-		spaced = true,
-		fade = 1 - shown,
-	})
-	Sheet.text(sheet, 0, y + 74 * s, view.width, reason, {
-		size = 18 * s,
-		align = "middle",
-		colour = if outcome == "extracted" then Style.accent else Style.dim,
-		fade = 1 - shown,
-	})
+): (number, number, number)
+	local fade = 1 - shown
+	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 1 - 0.95 * shown)
+	local w = px(1200, s)
+	local x, y = math.floor((view.width - w) / 2), math.floor(view.height * 0.2)
+	y = Look.words(sheet, x, y, w, s, TITLES[outcome], { size = 84, bold = true, fade = fade })
+	local how: Look.Words = { size = Look.head, colour = Look.dim, fade = fade }
+	return x, w, Look.words(sheet, x, y, w, s, reason, how)
 end
 
 local function ended(sheet: Sheet.Sheet, view: View, s: number)
 	local result = view.result :: any
+	local reason, shown = "Nobody got out after that", 1
 	if result.outcome == "died" then
 		local death = view.death or { reason = "", shown = 1 }
-		title(sheet, view, s, "died", death.reason, death.shown)
-		if death.shown < 1 then
-			return
-		end
-	else
-		local reason = if result.outcome == "extracted"
-			then result.exit or ""
-			else "Nobody got out after that"
-		title(sheet, view, s, result.outcome, reason, 1)
+		reason, shown = death.reason, death.shown
+	elseif result.outcome == "extracted" then
+		reason = result.exit or ""
+	end
+	local x, w, y = title(sheet, view, s, result.outcome, reason, shown)
+	if shown < 1 then
+		return
 	end
 	local rows: { { string } } = {
 		{ "Time", Sheet.clock(math.floor(result.time)) },
@@ -358,25 +350,32 @@ local function ended(sheet: Sheet.Sheet, view: View, s: number)
 	else
 		table.insert(rows, { "Experience", `+{Sheet.number(view.gained)}` })
 	end
-	local w, line = 560 * s, 34 * s
-	local x, y = (view.width - w) / 2, view.height * 0.27 + 140 * s
-	Widgets.panel(sheet, x, y, w, 60 * s + #rows * line, s)
-	x, w = x + 24 * s, w - 48 * s
-	y = Widgets.heading(sheet, x, y + 12 * s, w, s, "THIS RAID")
+	local line = px(52, s)
+	y += px(44, s)
 	for _, row in rows do
-		Sheet.text(sheet, x, y + 4 * s, w, row[1], { size = 16 * s, colour = Style.dim })
-		Sheet.text(sheet, x, y + 4 * s, w, row[2], { size = 16 * s, bold = true, align = "right" })
+		Sheet.box(sheet, x, y, w, 1, Look.line, 0.4)
+		local at = y + math.floor((line - Look.head * s * 1.2) / 2)
+		Look.words(sheet, x, at, w, s, row[1], { size = Look.head, colour = Look.dim })
+		Look.words(sheet, x, at, w, s, row[2], { size = Look.head, bold = true, align = "right" })
 		y += line
 	end
-	local left = math.max(0, math.ceil(result.backAt - view.now))
-	local foot = Widgets.foot(sheet, view.width, view.height, s, {})
-	local back = `[F]  Back to the lobby ({left})`
-	if result.mates > 0 then
-		Widgets.prompt(sheet, view.width / 2, foot - 40 * s, s, "[R]  Watch your squad", nil, true)
-	end
-	Widgets.prompt(sheet, view.width / 2, foot + 16 * s, s, back, nil, true)
 	if result.standing == nil then
-		QuestLayout.level(sheet, 40 * s, foot + 9 * s, 300 * s, s, view.xp)
+		local now = Levels.of(view.xp)
+		local most = now.needed == 0
+		local value = if most then "Highest" else `{Sheet.number(now.into)} / {Sheet.number(now.needed)}`
+		local share = if most then 1 else now.into / now.needed
+		Look.meter(sheet, x, y + px(14, s), w, s, `Level {now.level}`, value, share, Look.bone)
+	end
+	-- What to press, where the eye ends up: the way home, and the squad beside it.
+	local left = math.max(0, math.ceil(result.backAt - view.now))
+	local keys = { `[F]  Back to the lobby ({left})` }
+	if result.mates > 0 then
+		table.insert(keys, 1, "[R]  Watch your squad")
+	end
+	local foot = view.height - px(110, s)
+	for i, text in keys do
+		local middle = view.width / 2 + (i - (#keys + 1) / 2) * px(460, s)
+		Look.prompt(sheet, middle, foot, s, if view.keys then view.keys(text) else text, nil, true)
 	end
 end
 
