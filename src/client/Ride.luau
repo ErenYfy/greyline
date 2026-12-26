@@ -80,11 +80,12 @@ local function lamp(at: Vector3, front: boolean, parent: Instance): Lamp
 	local light: Light
 	if front then
 		local spot = Instance.new("SpotLight")
-		spot.Face, spot.Angle, spot.Range, spot.Color = Enum.NormalId.Front, 60, 60, WARM
+		spot.Face, spot.Angle, spot.Range, spot.Color = Enum.NormalId.Front, 50, 45, WARM
+		spot.Shadows = true -- or it shines through everything on the road
 		light = spot
 	else
 		local point = Instance.new("PointLight")
-		point.Range, point.Color = 14, RED
+		point.Range, point.Color = 7, RED
 		light = point
 	end
 	light.Parent = holder
@@ -125,7 +126,7 @@ local function build(from: Vector3, to: Vector3)
 		holder.CanCollide, holder.CanQuery, holder.CanTouch, holder.CastShadow = false, false, false, false
 		holder.Size, holder.Transparency = Vector3.one * 0.05, 1
 		local light = Instance.new("PointLight")
-		light.Range, light.Brightness, light.Color = 13, 1.3, WARM
+		light.Range, light.Brightness, light.Color = 10, 0.6, WARM
 		light.Parent = holder
 		holder.Parent = folder
 		new.body[i] = { part = holder, at = CFrame.new(at) }
@@ -197,7 +198,7 @@ local function place(now: Bus, at: CFrame, rolled: number, bright: number, brake
 		local to = eye - one.holder.Position
 		local ahead = math.max(0, one.holder.CFrame.LookVector:Dot(to.Unit))
 		local power = if one.front then bright else bright * (0.6 + brakes)
-		one.light.Brightness = power * (if one.front then 5 else 1.2)
+		one.light.Brightness = power * (if one.front then 1.1 else 0.35)
 		-- Mist makes the glow of a lamp bigger the further it is away.
 		local size = one.size * (0.6 + 0.4 * power) * (1 + math.min(to.Magnitude, 220) * 0.012)
 		one.glow.Size = UDim2.fromScale(size, size)

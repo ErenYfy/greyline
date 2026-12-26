@@ -51,9 +51,23 @@ function Intro.solve(width: number, height: number): Sheet.Sheet
 	local function px(value: number): number
 		return math.floor(value * s + 0.5)
 	end
-	Sheet.box(sheet, 0, 0, width, height, Look.back)
-	local w, gap = px(1200), px(60)
-	local x, y = math.floor((width - w) / 2), math.floor(height * 0.13)
+	-- Dark behind the words; your soldier stands right of them (Menu/Set).
+	local dark = math.floor(width * 0.52)
+	Sheet.box(sheet, 0, 0, dark, height, Look.back, 0.1)
+	table.insert(
+		sheet,
+		{
+			x = dark,
+			y = 0,
+			w = math.floor(width * 0.26),
+			h = height,
+			fill = Look.back,
+			fade = 0.1,
+			fades = "right",
+		} :: Sheet.Element
+	)
+	local w, gap = px(1060), px(60)
+	local x, y = px(110), math.floor(height * 0.13)
 	y = Look.words(sheet, x, y, w, s, "WELCOME TO HALVARD", { size = 84, bold = true }) + px(36)
 	local column, tall = (w - gap) // 2, px(250)
 	for i, card in CARDS do

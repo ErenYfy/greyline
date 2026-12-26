@@ -25,7 +25,7 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Ending = {}
 
-local DARK = 1.7 -- seconds after dying until the picture comes back
+local DARK = 1.9 -- seconds after dying until the picture comes back
 local OPENS = 1.4 -- seconds it takes
 local COMES = 14 -- seconds the camera takes to come closer
 local SETTLE = 2.5 -- seconds a body rolls about
@@ -41,7 +41,14 @@ type Dead = {
 	turned: Vector3?,
 	free: number,
 	middle: Vector3,
+	eye: CFrame,
+	high: number, -- of the eyes above the ground
+	side: number,
+	push: Vector3,
+	room: number,
+	landed: boolean,
 }
+type Lost = { eye: CFrame, top: number, since: number }
 type Out = {
 	since: number,
 	ride: boolean,
@@ -53,6 +60,7 @@ type Out = {
 
 local dead: Dead? = nil
 local out: Out? = nil
+local lost: Lost? = nil -- time ran out
 local open = 0
 local mark: { x: number, y: number, text: string }? = nil
 local field: number? = nil -- of the camera before
@@ -91,7 +99,8 @@ local function room(body: Model): (from: Vector3, to: Vector3) -> number
 	end
 end
 
--- Your own body was hidden while you looked out of it.
+-- Your own body was hidden while you looked out of it, and Roblox goes on
+-- hiding it, so this has to be said again in every frame.
 local function appear(body: Model)
 	for _, thing in body:GetDescendants() do
 		if thing:IsA("BasePart") then
@@ -103,6 +112,15 @@ end
 local function stepDead(now: Dead, camera: Camera)
 	local passed = os.clock() - now.since
 	if passed < DARK then
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = Fallen.drop(now.eye, passed, now.high, now.side, now.push, now.room)
+		local share = Ease.smooth(passed / Fallen.LANDS)
+		grade.Saturation, grade.Contrast, grade.Brightness = -0.5 * share, 0.15 * share, -0.06 * share
+		grade.Enabled = true
+		if passed >= Fallen.LANDS and not now.landed then
+			now.landed = true
+			MenuSounds.play("gear/fall", 0.7)
+		end
 		return
 	end
 	local torso = part(now.body, "UpperTorso")
@@ -110,8 +128,8 @@ local function stepDead(now: Dead, camera: Camera)
 		now.middle = torso.Position
 	end
 	local turned = now.turned
+	appear(now.body)
 	if turned == nil then
-		appear(now.body)
 		local way, free = Fallen.choose(now.middle, now.way, room(now.body))
 		turned, now.turned, now.free = way, way, free
 	end
@@ -137,6 +155,19 @@ local function stepDead(now: Dead, camera: Camera)
 			mark = { x = at.X, y = at.Y, text = `{tale.name}, {metres}` }
 		end
 	end
+end
+
+local function stepLost(now: Lost, camera: Camera)
+	local passed = os.clock() - now.since - EndLayout.LOST
+	if passed < 0 then
+		return
+	end
+	open = Ease.smooth(passed / OPENS)
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = Fallen.FIELD
+	camera.CFrame = Fallen.rise(now.eye, now.top, passed)
+	grade.Saturation, grade.Contrast, grade.Brightness = -0.55, 0.05, -0.08
+	grade.Enabled = true
 end
 
 local function load(now: Out)
@@ -231,7 +262,7 @@ end
 
 local function clear()
 	local camera = workspace.CurrentCamera
-	if (dead or out) and camera then
+	if (dead or out or lost) and camera then
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	if out then
@@ -253,7 +284,7 @@ local function clear()
 		air = nil
 	end
 	grade.Enabled = false
-	dead, out, open, mark, field = nil, nil, 0, nil, nil
+	dead, out, lost, open, mark, field = nil, nil, nil, 0, nil, nil
 end
 
 -- The menu copies you from here once your body is gone (client/Figure).
@@ -298,15 +329,30 @@ function Ending.start()
 			end
 			clear()
 			field = camera.FieldOfView
-			local facing = camera.CFrame.LookVector
+			local eye = camera.CFrame
+			local facing = eye.LookVector
+			local way = Fallen.flat(if tale then tale.at - torso.Position else facing, facing)
+			local free = room(character)
+			local right = Fallen.flat(eye.RightVector, Vector3.xAxis)
+			local one, other = free(eye.Position, right * 3), free(eye.Position, right * -3)
 			dead = {
 				body = character,
-				way = Fallen.flat(if tale then tale.at - torso.Position else facing, facing),
+				way = way,
 				tale = tale,
 				since = os.clock(),
 				turned = nil,
 				free = 0,
 				middle = torso.Position,
+				eye = eye,
+				high = free(eye.Position, Vector3.new(0, -12, 0)),
+				side = if one >= other then 1 else -1,
+				push = -way,
+				room = math.clamp(
+					(math.min(math.max(one, other), free(eye.Position, way * -3)) - 0.8) / 2,
+					0,
+					1
+				),
+				landed = false,
 			}
 		end)
 	Net.event("RaidExit").OnClientEvent:Connect(function(exit: any)
@@ -317,10 +363,20 @@ function Ending.start()
 		end
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(result: any)
-		if result.outcome ~= "extracted" then
+		if result.outcome == "died" then
 			return
 		end
 		clear()
+		if result.outcome == "missing" then
+			local eye = workspace.CurrentCamera
+			if eye then
+				field = eye.FieldOfView
+				local at = eye.CFrame.Position
+				local hit = workspace:Raycast(at + Vector3.new(0, 150, 0), Vector3.new(0, -150, 0))
+				lost = { eye = eye.CFrame, top = if hit then hit.Position.Y else at.Y, since = os.clock() }
+			end
+			return
+		end
 		local camera = workspace.CurrentCamera
 		field = if camera then camera.FieldOfView else nil
 		local now: Out = {
@@ -342,11 +398,13 @@ function Ending.start()
 		elseif Watching.name() then
 			-- Through somebody else's eyes now.
 			open, mark, grade.Enabled = 0, nil, false
-			if out then
+			if out or lost then
 				clear()
 			end
 		elseif dead then
 			stepDead(dead, camera)
+		elseif lost then
+			stepLost(lost, camera)
 		elseif out then
 			stepOut(out, dt, camera)
 		end

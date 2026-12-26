@@ -376,7 +376,8 @@ return {
 			for _, ended in { false, true } do
 				view.result = if ended then result else nil
 				for _, e in HudLayout.solve(view) do
-					local fits = e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
 				end
 			end
@@ -388,7 +389,7 @@ return {
 		local own = false
 		for _, e in HudLayout.solve(view) do
 			own = own or e.text == "Caps Lock"
-			assert(e.x >= 0 and e.x + e.w <= 3840 and e.y + e.h <= 2160)
+			assert(e.soft or e.x >= 0 and e.x + e.w <= 3840 and e.y + e.h <= 2160)
 		end
 		assert(own, "the keys are the player's own")
 		for _, line in HudLayout.KEYS do
@@ -398,8 +399,10 @@ return {
 		view.watching = "Somebody"
 		local said = {}
 		for _, e in HudLayout.solve(view) do
-			assert(e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
-			table.insert(said, e.text or "")
+			assert(e.soft or e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
+			if e.text then
+				table.insert(said, e.text)
+			end
 		end
 		assert(string.find(table.concat(said, " "), "Somebody", 1, true) and #said < 14)
 		view.result, view.watching = nil, nil
@@ -445,10 +448,8 @@ return {
 				end
 				local sheet = LobbyLayout.solve(view, screen)
 				for _, e in sheet do
-					local fits = e.x >= 0
-						and e.y >= 0
-						and e.x + e.w <= size[1] + 1
-						and e.y + e.h <= size[2] + 1
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1 and e.y + e.h <= size[2] + 1
 					assert(fits, e.text)
 					if e.action then
 						names[e.action.name] = true

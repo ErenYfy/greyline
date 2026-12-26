@@ -11,7 +11,7 @@ local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Kinds = harness.shared("Ai/Kinds")
 local Story = harness.shared("Raid/Story")
-local Vector3 = harness.Vector3
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local ORIGIN, NORTH, EAST = Vector3.new(0, 0, 0), Vector3.new(0, 0, -1), Vector3.new(1, 0, 0)
 
@@ -166,6 +166,24 @@ return {
 		end)
 		assert(other ~= way)
 	end,
+	["dying: the eyes fall to the ground once and never through it"] = function()
+		local eye = CFrame.new(3, 5, 2) * CFrame.Angles(0, 1, 0) * CFrame.Angles(-0.5, 0, 0)
+		assert((Fallen.drop(eye, 0, 4, 1, NORTH, 1).Position - eye.Position).Magnitude < 1e-6)
+		for _, side in { 1, -1 } do
+			for i = 0, 40 do
+				local now = Fallen.drop(eye, i / 20, 4, side, NORTH, i % 2)
+				assert(now.Position.Y > 1.3 and now.Position.Y < 5.01)
+			end
+			local last = Fallen.drop(eye, 2, 4, side, NORTH, 1)
+			assert(math.abs(last.RightVector.Y) > 0.9, "on its side")
+		end
+		local last = 0
+		for i = 0, 40 do
+			local y = Fallen.rise(eye, 20, i).Position.Y
+			assert(y > last and y >= 26)
+			last = y
+		end
+	end,
 	["the table: nothing lies on anything else or over the edge"] = function()
 		local sizes = {}
 		for i = 1, 14 do
@@ -208,7 +226,8 @@ return {
 					xp = 5,
 				}, math.max(0.6, math.min(size[1] / 1920, size[2] / 1080)))
 				for _, e in sheet :: { any } do
-					local fits = e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
 				end
 				assert((words(sheet):find("100 metres") ~= nil) == (told ~= false))

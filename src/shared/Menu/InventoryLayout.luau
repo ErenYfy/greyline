@@ -4,6 +4,7 @@
 --
 -- Three columns: what you wear around a picture of you, what you carry, and what
 -- you are searching. Menu/InventorySheet turns this into something to draw.
+local HealthSheet = require("./HealthSheet")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
@@ -69,6 +70,8 @@ export type Layout = {
 export type Input = {
 	width: number,
 	height: number,
+	map: boolean?, -- only the map is shown
+	health: boolean?, -- your soldier with cards on them (Menu/HealthSheet) instead of slots
 	lobby: boolean?, -- with the stash, and buttons over it to find things
 	scale: number?, -- a small screen shows it bigger than it would fit
 	person: Item,
@@ -220,7 +223,7 @@ function InventoryLayout.solve(input: Input): Layout
 			x = left + px(PLACES.worn.x),
 			y = top - (input.scroll.worn or 0),
 			w = px(PLACES.worn.w),
-			h = px(SOLDIER),
+			h = px(if input.health then HealthSheet.SOLDIER else SOLDIER),
 		},
 		zones = {},
 		tiles = {},
@@ -408,10 +411,15 @@ function InventoryLayout.solve(input: Input): Layout
 		return y
 	end
 
+	if input.map then
+		layout.content = { worn = 0, carried = 0, other = 0 }
+		return layout
+	end
+
 	-- Column one: worn.
 	local box = layout.columns.worn
 	local y = top - (input.scroll.worn or 0)
-	for _, place in WORN_SLOTS do
+	for _, place in if input.health then {} else WORN_SLOTS do
 		slot(
 			"worn",
 			input.person,
@@ -423,7 +431,7 @@ function InventoryLayout.solve(input: Input): Layout
 			px(place.h)
 		)
 	end
-	layout.content.worn = px(WORN_HEIGHT)
+	layout.content.worn = if input.health then 0 else px(WORN_HEIGHT)
 
 	-- Column two: carried.
 	local start = top - (input.scroll.carried or 0)

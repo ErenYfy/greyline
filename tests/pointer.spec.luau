@@ -107,6 +107,7 @@ local function client(width: number, height: number): any
 				return { frame = {}, refresh = nothing }
 			end,
 		},
+		MapPage = { chart = nothing },
 		MenuSounds = { play = nothing },
 		ProgressClient = { get = nothing },
 		Tripwires = { set = nothing },

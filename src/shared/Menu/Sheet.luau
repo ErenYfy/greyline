@@ -14,6 +14,7 @@ export type Element = {
 	low: Style.Colour?, -- what the fill turns into at the bottom
 	fade: number?, -- transparency of the fill and the picture, or of text without a fill
 	fades: ("left" | "right" | "up" | "down")?, -- the fill gets thinner that way, down to nothing
+	soft: boolean?, -- the fill is a round spot that is thinner towards its edge
 	line: Style.Colour?, -- outline
 	text: string?,
 	size: number?,
