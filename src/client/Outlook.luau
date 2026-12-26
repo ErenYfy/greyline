@@ -28,7 +28,7 @@ end
 local function choose(): CFrame?
 	local starts = CollectionService:GetTagged("PlayerSpawn")
 	local best: CFrame?, most = nil, LEAST
-	for i = 1, math.min(#starts, 6) do
+	for _ = 1, math.min(#starts, 6) do
 		local start = starts[math.random(#starts)]
 		if not start:IsA("BasePart") then
 			continue
