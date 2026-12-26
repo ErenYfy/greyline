@@ -73,6 +73,64 @@ return {
 			end, 21)
 		end
 	end,
+	["every sound comes at the moment the hand gets there"] = function()
+		local function moved(id: string, name: string, length: number, what: (pose: any) -> any)
+			local use = Using.get(id)
+			local shape = shapeOf(use)
+			local found = 0
+			for _, beat in UsePose.beats(use, length, shape) do
+				if beat.sound == name then
+					found += 1
+					local before = what(UsePose.solve(use, beat.at - 0.12, length, shape))
+					local after = what(UsePose.solve(use, beat.at + 0.12, length, shape))
+					assert((after - before).Magnitude > 0.02, `{id}: nothing happens at {name}`)
+				end
+			end
+			assert(found > 0, `{id} never makes {name}`)
+		end
+		-- The roll leaves its pouch, the cap turns and comes off, the needle goes in.
+		moved("bandage", "pouch_tear", 3, function(pose)
+			return pose.item.Position - pose.pieces.Item_Pouch.Position
+		end)
+		for _, name in { "cap_twist", "cap_off" } do
+			moved("water_bottle", name, 4, function(pose)
+				local cap = pose.item:Inverse() * pose.pieces.Item_Cap
+				return cap.Position + cap.LookVector
+			end)
+		end
+		moved("painkiller_numbra", "injector_hit", 2, function(pose)
+			return pose.item.Position - pose.left
+		end)
+		moved("tourniquet", "rod_twist", 4, function(pose)
+			return (pose.item:Inverse() * pose.pieces.Item_Rod).LookVector
+		end)
+	end,
+	["sounds are in order and inside the time it takes"] = function()
+		for _, def in Items.list do
+			local seconds = if def.medical then def.medical.time elseif def.food then def.food.time else 5
+			local use = Using.get(def.id, not (def.medical or def.food))
+			local last = 0
+			for _, beat in UsePose.beats(use, seconds, shapeOf(use)) do
+				assert(beat.at >= last and beat.at <= seconds, def.id)
+				last = beat.at
+			end
+			for _, other in use.gives or {} do
+				assert(Items.get(other), `{def.id} gives {other}`)
+			end
+		end
+	end,
+	["a bandage grows round the arm, a tourniquet gets tight"] = function()
+		local function widest(id: string, now: number, length: number): number
+			local use = Using.get(id)
+			local most = 0
+			for _, bit in UsePose.solve(use, now, length, shapeOf(use)).bits or {} do
+				most = math.max(most, bit.size.X)
+			end
+			return most
+		end
+		assert(widest("bandage", 0.8, 3) == 0 and widest("bandage", 2.4, 3) > 0.38)
+		assert(widest("tourniquet", 0.8, 4) > widest("tourniquet", 1.6, 4))
+	end,
 	["an item whose model isn't there yet can still be used"] = function()
 		for _, def in Items.list do
 			local shape = { size = Vector3.one * 0.3, pieces = {} }

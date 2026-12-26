@@ -59,7 +59,7 @@ export type Name =
 	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
-	| "DoorUse" -- client: opens, closes or unlocks this door model
+	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist

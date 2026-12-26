@@ -9,12 +9,14 @@ local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local Models = require("./Models")
 local Sleeves = require("./Sleeves")
 local UsePose = require(ReplicatedStorage.Shared.View.UsePose)
+local Using = require(ReplicatedStorage.Shared.Health.Using)
 
 export type ItemView = {
 	place: (self: ItemView, at: CFrame) -> (),
 	hide: (self: ItemView, part: string) -> (),
 	show: (self: ItemView, pose: HandPose.Pose) -> (),
-	use: (self: ItemView, pose: UsePose.Pose) -> (),
+	use: (self: ItemView, pose: UsePose.Pose, world: CFrame) -> (),
+	cover: (self: ItemView, bits: { UsePose.Bit }, world: CFrame) -> (),
 	size: (self: ItemView) -> Vector3,
 	shape: (self: ItemView) -> UsePose.Shape,
 	destroy: (self: ItemView) -> (),
@@ -27,6 +29,7 @@ type Hidden = {
 	arms: Sleeves.Sleeves?, -- only in the hands
 	at: CFrame?, -- where it was put last
 	off: { [string]: boolean }, -- pieces out of sight
+	bits: { Part }, -- cloth, thread and pills
 	gone: boolean,
 }
 
@@ -34,6 +37,18 @@ local ItemView = {}
 ItemView.__index = ItemView
 
 local AWAY = CFrame.new(0, -5000, 0)
+local CLOTH: { [Using.Cloth]: Color3 } = {
+	gauze = Color3.fromRGB(226, 222, 212),
+	olive = Color3.fromRGB(116, 116, 84),
+	elastic = Color3.fromRGB(196, 150, 126),
+	foam = Color3.fromRGB(206, 108, 48),
+	black = Color3.fromRGB(38, 38, 42),
+	tan = Color3.fromRGB(158, 130, 88),
+	red = Color3.fromRGB(196, 50, 40),
+	thread = Color3.fromRGB(28, 28, 34),
+	tablet = Color3.fromRGB(236, 236, 230),
+	coated = Color3.fromRGB(196, 80, 104),
+}
 
 local function make(id: string): Hidden
 	local self: Hidden = {
@@ -43,6 +58,7 @@ local function make(id: string): Hidden
 		arms = nil,
 		at = nil,
 		off = {},
+		bits = {},
 		gone = false,
 	}
 	self.root.Name = id
@@ -131,12 +147,8 @@ function ItemView.show(self: any, pose: HandPose.Pose)
 end
 
 -- The same while it's being used up, eaten or set down.
-function ItemView.use(self: any, pose: UsePose.Pose)
-	local camera = workspace.CurrentCamera
-	if camera == nil then
-		return
-	end
-	local world = camera.CFrame
+-- `world` is where the head is, with the sway of the arms.
+function ItemView.use(self: any, pose: UsePose.Pose, world: CFrame)
 	local me = self :: Hidden
 	for i, part in me.parts do
 		local own = pose.pieces[part.Name]
@@ -148,7 +160,35 @@ function ItemView.use(self: any, pose: UsePose.Pose)
 	end
 	if me.arms then
 		arm(me.arms, "Left", pose.from or HandPose.LEFT, pose.left, world)
-		arm(me.arms, "Right", HandPose.RIGHT, pose.right, world)
+		arm(me.arms, "Right", pose.fromRight or HandPose.RIGHT, pose.right, world)
+	end
+	(self :: ItemView):cover(pose.bits or {}, world)
+end
+
+-- Bits of cloth it has given up so far, in front of the camera.
+function ItemView.cover(self: any, bits: { UsePose.Bit }, world: CFrame)
+	local me = self :: Hidden
+	for i, bit in bits do
+		local part = me.bits[i]
+		if part == nil then
+			part = Instance.new("Part")
+			part.Name = "Bit"
+			part.Anchored = true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			part.CastShadow = false
+			part.Parent = me.root
+			me.bits[i] = part
+		end
+		local smooth = bit.kind == "tablet" or bit.kind == "coated"
+		part.Material = if smooth then Enum.Material.SmoothPlastic else Enum.Material.Fabric
+		part.Color = CLOTH[bit.kind]
+		if not part.Size:FuzzyEq(bit.size, 1e-3) then
+			part.Size = bit.size
+		end
+		part.CFrame = world * bit.at
+	end
+	for i = #bits + 1, #me.bits do
+		me.bits[i].CFrame = AWAY
 	end
 end
 

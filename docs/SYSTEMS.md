@@ -271,9 +271,13 @@ To see a gun's moves without Studio: `python tools/preview/moves.py <claude-item
 
 ## Hands without a gun
 
-`Health/Using` has one line per medical item, food, drink and quest tool: the kind of move, and which mesh of the model comes off, turns or is eaten. `View/UsePose` has the moves (round the forearm, tightened on it, pressed along it, into it, to the mouth, piece by piece out of a pack, out of a bag, stitching, set down, a photo) and finds the lid, roll or rod on the model itself. `client/Health/Treating` plays them for as long as the server says. What others see of it is `ActPose.use`.
+`Health/Using` has one line per medical item, food, drink and quest tool: the kind of move, which mesh of the model comes off, turns or is eaten, what cloth goes round the arm, and what comes out of a bag. `View/UsePose` has the moves (`Forearm`: round it, tightened on it, pressed along it, into it, stitching; `Mouth`: to the mouth, piece by piece out of a pack; `Things`: out of a bag, set down, a photo) and finds the lid, roll or rod on the model itself. `client/Health/Treating` plays them for as long as the server says, with the sway and steps of the gun. What others see of it is `ActPose.use`.
 
-The left hand also leaves the gun by itself: `FreeHand.reach(kind, place, item?, done?)` pushes a door, rattles a locked one, turns the real key, picks something up or searches (`View/ReachPose`). It is only for the eyes, except that a key turns before the server is asked.
+Every move first makes a plan of its times and only then poses. Its `beats` are the moments something is felt and heard: a jolt of the hands and a short sound out of `hands/`. So a sound can't drift from its move: change the plan, and both change. Weight comes from `Ease.land` (sets off slowly, arrives with speed, goes a bit too far, settles) and `Common.notches` (small moves with a stop in between). As long as not every sound of an item is uploaded, its one long recording plays instead.
+
+The left hand also leaves the gun by itself: `FreeHand.reach(kind, place, item?, done?)` pushes a door, rattles a locked one, turns the real key, picks something up or searches (`View/ReachPose`). `done` runs when the hand is there, and `FreeHand.linger` keeps it on something that moves. It is only for the eyes, except that doors and locks wait for the hand before the server is asked.
+
+A tap on F pushes a door open or shut; F held eases it at `Map/Doors.SLOW`, quietly, for as long as it's held, so it can stand open a crack or at any other angle. Meshes named `Handle...` in a door's model, with their pivot on the axis, turn down first.
 
 Film any of them with `python tools/preview/moves.py <claude-items> <out> water_bottle:use grenade_frag:throw melee_k4:quick,back,heavy key_depot_desk:unlock`.
 

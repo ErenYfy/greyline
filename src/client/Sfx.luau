@@ -1,5 +1,6 @@
 --!strict
 -- One sound at a place in the world. Without takes it is silent.
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 
 local Ears = require("./Ears")
@@ -33,6 +34,19 @@ function Sfx.at(takes: { string }, position: Vector3, volume: number, range: num
 	return function()
 		spot:Destroy()
 	end
+end
+
+-- Loads sounds ahead. One that still has to come starts too late for the hand.
+function Sfx.ready(takes: { string })
+	task.spawn(function()
+		local sounds: { Instance } = {}
+		for _, id in takes do
+			local sound = Instance.new("Sound")
+			sound.SoundId = id
+			table.insert(sounds, sound)
+		end
+		ContentProvider:PreloadAsync(sounds)
+	end)
 end
 
 return Sfx

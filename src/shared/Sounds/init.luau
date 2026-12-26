@@ -19,4 +19,15 @@ function Sounds.takes(name: string): { string }
 	return found
 end
 
+-- Every sound whose name starts like this, to have it here before it's needed.
+function Sounds.under(folder: string): { string }
+	local found: { string } = {}
+	for name, id in Ids :: { [string]: string } do
+		if string.sub(name, 1, #folder) == folder then
+			table.insert(found, id)
+		end
+	end
+	return found
+end
+
 return Sounds

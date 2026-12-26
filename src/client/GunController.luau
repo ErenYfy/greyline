@@ -578,7 +578,7 @@ function GunController.step(dt: number)
 	if camera == nil then
 		return
 	elseif h == nil or stowed >= 1 then
-		FreeHand.step(camera.CFrame, nil, GunController.handsBusy())
+		FreeHand.step(camera.CFrame, nil, GunController.handsBusy(), dt)
 	end
 	if h == nil then
 		return
@@ -668,7 +668,7 @@ function GunController.step(dt: number)
 	Effects.barrel(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
 	local support = pose.support
 	if stowed < 1 then
-		support = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy()) or support
+		support = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy(), dt) or support
 	end
 	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole)
 	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
