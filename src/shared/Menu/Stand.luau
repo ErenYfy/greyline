@@ -16,7 +16,7 @@ local Stand = {}
 
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 -- Where the grip is, seen from the upper torso, and which way the gun points.
-local LONG = CFrame.new(0.88, -1.2, -1.12)
+local LONG = CFrame.new(1.3, -0.98, -1.22)
 	* CFrame.Angles(0, math.rad(88), 0)
 	* CFrame.Angles(math.rad(-46), 0, 0)
 local PISTOL = CFrame.new(1.1, -1.24, -0.95)
