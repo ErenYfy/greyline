@@ -338,4 +338,23 @@ return {
 			end
 		end
 	end,
+	["every long gun is whole on the main menu, held upright in the hand"] = function()
+		local Set, Stand = harness.shared("Menu/Set"), harness.shared("Menu/Stand")
+		local Guns, Vector3 = harness.shared("Guns"), harness.Vector3
+		local shot, aspect = Set.MENU, 16 / 9
+		local camera, half = Set.camera(shot, aspect), math.tan(math.rad(shot.field / 2))
+		for _, gun in Guns.list do
+			if gun.hold == "pistol" then
+				continue
+			end
+			local pose = Stand.pose(gun, 0)
+			local muzzle = pose.gun * (Vector3.new(0, 0, gun.rig.min.Z) * Stand.GUN)
+			local to = camera:PointToObjectSpace(muzzle)
+			local x, y = 0.5 + to.X / -to.Z / half / aspect / 2, 0.5 - to.Y / -to.Z / half / 2
+			assert(x > 0.21 and y > 0, `{gun.id} {x} {y}`) -- right of the title
+			local grip = pose.gun * (gun.rig.points.PistolGrip * Stand.GUN)
+			local off = (pose.parts.RightHand:PointToObjectSpace(grip)).Magnitude
+			assert(off < 0.4, `{gun.id} {off}`)
+		end
+	end,
 }
