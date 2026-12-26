@@ -11,6 +11,8 @@ export type Squad = {
 	pusher: any?, -- goes straight in
 	pushTill: number,
 	radio: boolean, -- everyone hears everyone, however far away
+	runner: any?, -- whose turn it is to run while the others cover
+	runTill: number,
 	nextFlank: number,
 	nextThrow: number,
 	calls: { Call },
@@ -23,6 +25,7 @@ Squad.EARSHOT = 95 -- studs a shout carries between friends
 local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
 local THROW_AGAIN = 13
+local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next one does
 local SPACING = 9
 local LANE = 13
 
@@ -32,6 +35,8 @@ function Squad.new(radio: boolean?): Squad
 		flanker = nil,
 		pusher = nil,
 		pushTill = 0,
+		runner = nil,
+		runTill = 0,
 		radio = radio == true,
 		nextFlank = 0,
 		nextThrow = 0,
@@ -64,6 +69,9 @@ function Squad.leave(squad: Squad, mind: any)
 	end
 	if squad.pusher == mind then
 		squad.pusher = nil
+	end
+	if squad.runner == mind then
+		squad.runner = nil
 	end
 end
 
@@ -157,6 +165,29 @@ end
 function Squad.busy(squad: Squad, mind: any, now: number): boolean
 	return (squad.flanker ~= nil and squad.flanker ~= mind)
 		or (squad.pusher ~= nil and squad.pusher ~= mind and now < squad.pushTill)
+end
+
+-- Whether it is this one's turn to run at `goal`. Whoever is furthest back goes
+-- next, never the same one twice in a row.
+function Squad.runs(squad: Squad, mind: any, goal: Vector3, now: number): boolean
+	if squad.runner == nil or now >= squad.runTill then
+		local last, best, furthest = squad.runner, nil, -1
+		for _, member in squad.members do
+			local distance = ((member.position - goal) * Vector3.new(1, 0, 1)).Magnitude
+			if member.mind ~= last and distance > furthest then
+				best, furthest = member.mind, distance
+			end
+		end
+		squad.runner, squad.runTill = best, now + RUN
+	end
+	return squad.runner == mind
+end
+
+-- It is there, or can't go on. After a breath the next one runs.
+function Squad.ran(squad: Squad, mind: any, now: number)
+	if squad.runner == mind then
+		squad.runTill = math.min(squad.runTill, now + BREATH)
+	end
 end
 
 -- One grenade at a time.

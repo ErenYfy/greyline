@@ -376,7 +376,6 @@ local function solve(input: Input, prone: boolean): Output
 	if gun then
 		local rig, body = gun.rig, BodyPose.BODY
 		local low = if prone then 0 else Ease.smooth(input.low or 0)
-		local how = if low > 0.5 then "low" else "aimed"
 		local at = CarryPose.gun(rig, body, pitch, "aimed", prone)
 		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone), low)
 		if run > 0 then
@@ -411,8 +410,17 @@ local function solve(input: Input, prone: boolean): Output
 			})
 			held, at = moves, moves.gun
 		end
-		local trigger = at * CarryPose.trigger(rig)
-		local support = at * CarryPose.support(rig, body, at, how)
+		-- Where the hands are on it changes with how it's held.
+		local function on(place: (how: string) -> Vector3): Vector3
+			local point = place("aimed"):Lerp(place("low"), low)
+			return at * (if run > 0 then point:Lerp(place("run"), run) else point)
+		end
+		local trigger = on(function(how)
+			return CarryPose.trigger(rig, how)
+		end)
+		local support = on(function(how)
+			return CarryPose.support(rig, body, at, how)
+		end)
 		if held then
 			-- There the ends of the arms are meant, here the middles of the hands.
 			local function inside(shoulder: Vector3, point: Vector3): Vector3

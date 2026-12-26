@@ -28,6 +28,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
 local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
+local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local Melee = require(ReplicatedStorage.Shared.Melee)
 local Memory = require(ReplicatedStorage.Shared.Ai.Memory)
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
@@ -62,6 +63,7 @@ export type Enemy = {
 	turn: AlignOrientation,
 	person: Items.Item,
 	arms: Arms?,
+	light: boolean, -- has one on its gun
 	blade: Melee.Weapon?,
 	swingTill: number,
 	lootTill: number?, -- when it's done searching a body
@@ -150,7 +152,7 @@ end
 
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
-	local person, gunItem, uniform = Kit.make(kind, spec.danger, Enemy.random, newUid)
+	local person, gunItem, uniform, head = Kit.make(kind, spec.danger, Enemy.random, newUid)
 	local parts: { [string]: Items.Item } = person.parts or {}
 	local bladeItem = parts.melee :: Items.Item?
 	local bladeDef = if bladeItem then Items.get(bladeItem.id) else nil
@@ -169,6 +171,7 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Enabled = false
 	turn.Parent = body.root
 
+	local arms = if gunItem then armed(person, gunItem) else nil
 	local e: Enemy = {
 		model = body.model,
 		humanoid = body.humanoid,
@@ -184,7 +187,8 @@ function Enemy.new(spec: Spec): Enemy
 		route = Routes.new(spec.patrol),
 		turn = turn,
 		person = person,
-		arms = if gunItem then armed(person, gunItem) else nil,
+		arms = arms,
+		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0 and kind.lights ~= nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
 		lootTill = nil,
@@ -212,6 +216,7 @@ function Enemy.new(spec: Spec): Enemy
 	Health.add(body.model, kind.tough)
 	Health.setArmor(body.model, worn)
 	Carry.add(body.model)
+	body.model:SetAttribute("Head", head)
 	Wear.follow(body.model, person, uniform)
 	body.model:SetAttribute("Low", true)
 	local light = HeadLight.of(Worn.list(person))
@@ -247,6 +252,9 @@ function Enemy.world(e: Enemy): Mind.World
 		places = Places.near,
 	}
 end
+
+-- What it does with the light off. Seeing that light come on means it knows.
+local CALM: { [string]: boolean } = { patrol = true, follow = true, post = true, loot = true }
 
 -- A gun light gives you away in the dark, a laser a little.
 local LIT: { [any]: number } = { light = 0.9, both = 0.9, laser = 0.35 }
@@ -429,6 +437,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
 	e.model:SetAttribute("Mood", Mood.of(order))
+	if e.light then
+		e.model:SetAttribute("Lamps", if CALM[order.state] then nil else "light")
+	end
 	e.model:SetAttribute("Crouched", order.crouch)
 	if order.say then
 		-- What it shouts, without a sound. The number makes every shout a new one.
@@ -718,6 +729,7 @@ function Enemy.finish(e: Enemy)
 	e.model:SetAttribute("Mood", nil)
 	-- The lamp dies with him: from far off that is how it shows.
 	e.model:SetAttribute("HeadLight", nil)
+	e.model:SetAttribute("Lamps", nil)
 end
 
 return Enemy

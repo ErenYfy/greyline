@@ -22,6 +22,7 @@ export type Skill = {
 -- How someone fights when it's not like everybody else (Natures).
 export type Nature =
 	"hold" -- keeps an angle and keeps heads down, never goes in
+	| "drill" -- one runs while the others kneel and cover, then the next one
 	| "charge" -- walks straight at you while the others keep your head down
 	| "command" -- stays back and calls others on the radio
 	| "brother" -- loses all caution when the other one dies
@@ -51,6 +52,7 @@ export type Kind = {
 	calls: number, -- how often it can call for help
 	-- One of these, or none for someone with only a blade. Left out: any gun, by price.
 	guns: { string }?,
+	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
 	looks: { Look }?, -- instead of the above, for some of them
@@ -68,6 +70,7 @@ export type Kind = {
 export type Look = {
 	chance: number, -- how many of them look like this, 0 to 1
 	uniform: string,
+	heads: { string }?, -- faces of their own, one of these
 	wears: { [Items.Slot]: { string } },
 }
 
@@ -188,6 +191,7 @@ local kinds: { [string]: Kind } = {
 			{
 				chance = 0.35,
 				uniform = "uniform_miner",
+				heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
 				wears = {
 					helmet = { "helmet_miner" },
 					rig = { "rig_miner" },
@@ -259,14 +263,16 @@ local kinds: { [string]: Kind } = {
 		grenades = { 0, 0 },
 		price = { 20000, 50000 },
 	},
-	-- Soldiers of the quarantine line. They sweep the town now and then and shoot
-	-- at everyone who is still in it.
+	-- Soldiers of the quarantine line, in long rubber coats, hoods and gas masks.
+	-- They sweep the town now and then and shoot at everyone who is still in it.
+	-- Nothing on their heads stops a bullet.
 	cordon = {
 		id = "cordon",
 		name = "soldier of the cordon",
 		side = "cordon",
 		folk = "nobody",
 		skills = { "veteran" },
+		nature = "drill",
 		eyes = { range = 440, angle = 140, close = 10, ears = 1.3 },
 		bold = 0.6,
 		nerve = 0.3,
@@ -275,15 +281,14 @@ local kinds: { [string]: Kind } = {
 		heals = 2,
 		tough = 1.1,
 		calls = 0,
-		guns = { "ar556_sentry", "hn16_meridian", "mr556_carillon", "lmg556_anvil" },
+		guns = { "ar556_sentry", "hn16_meridian" },
+		lights = { "tac_light", "tac_scout", "tac_light_compact" },
 		ammo = 0.5,
-		uniforms = { "uniform_combat_ranger" },
+		uniforms = { "uniform_cordon_coat" },
 		wears = {
-			helmet = { "helmet_varrow_sf_rg", "helmet_calder_railback_bk" },
-			headset = { "headset_quillmere_c4", "headset_quillmere_c5" },
-			face = { "face_strake_m50", "face_hollowmere_bala" },
-			rig = { "carrier_rook_rg", "carrier_trench5_rg", "carrier_grimwald_assaulter_rg" },
-			backpack = { "pack_assault_rg", "pack_patrol_rg", "none" },
+			helmet = { "hat_cordon_hood" },
+			face = { "face_grimwald_gp5", "face_grimwald_gp5", "face_grimwald_gp5", "none" },
+			rig = { "carrier_rook_rg", "rig_grimwald_lifchik" },
 		},
 		carries = { { id = "medkit_field", chance = 0.5 }, { id = "crowns", count = 40, chance = 0.4 } },
 		grenades = { 1.5, 2 },

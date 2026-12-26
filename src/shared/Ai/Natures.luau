@@ -27,6 +27,9 @@ local CALL_AGAIN = 75
 local SHOW = 3.5 -- seconds the Ferryman stays in one place once he shoots
 local SLIP_AGAIN = 9
 local LURK = 14
+local STRIDE, STEP_ON = 24, 8 -- studs one of a drilled group runs in one go, and at least
+local NEAR = 30 -- studs at which they stop that and go in
+local COLD = 14 -- seconds without a sign of someone
 local WATCH_FROM, WATCH_TO = 26, 48 -- studs from the dead to where the Undertaker waits
 local VIGIL = 80 -- seconds
 local TOO_MANY = 12 -- tries to find a place to watch from
@@ -168,6 +171,65 @@ local function ghost(m: Mind, w: World, b: Body, c: Memory.Contact, since: numbe
 	return order
 end
 
+-- Like soldiers cross a street: one runs a short way closer, the others kneel,
+-- light on, and keep that head down. There is always one in the open and always
+-- a gun on the place where someone was last.
+local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	local f = m.fight
+	local distance = flat(c.position, b.position)
+	if
+		#m.squad.members < 2
+		or f == nil
+		or distance < NEAR
+		or w.now - c.knownAt > COLD
+		or w.now - m.hurtAt < HURT
+		or b.healing
+		or leashed(m, c.position)
+	then
+		m.slip = nil
+		Squad.ran(m.squad, m, w.now)
+		return nil
+	end
+	if Squad.runs(m.squad, m, c.position, w.now) and b.rounds > 0 and not b.reloading then
+		local slip = m.slip
+		if slip == nil then
+			local toward = ((c.position - b.position) * Vector3.new(1, 0, 1)).Unit
+			local aside = toward:Cross(Vector3.yAxis) * between(w, -10, 10)
+			local ahead = b.position + toward * math.min(STRIDE, distance - NEAR + STEP_ON) + aside
+			local taken = Squad.taken(m.squad, m)
+			local spot = Cover.find(w, ahead, c.position + Cover.EYE, 14, false, w.random(), taken)
+			local to = if spot then spot.position else w.ground(ahead)
+			if to and flat(to, c.position) > distance - STEP_ON then
+				to = w.ground(ahead) -- that would be no step forward
+			end
+			slip = { spot = to or b.position, till = 0, there = false }
+			m.slip = slip
+		end
+		assert(slip, "nowhere to run")
+		if flat(slip.spot, b.position) > ARRIVE and not b.stuck then
+			local order = plain("bound")
+			order.move, order.pace = slip.spot, "run"
+			return order
+		end
+		Squad.ran(m.squad, m, w.now)
+	else
+		m.slip = nil
+	end
+	if c.visible or f.spot then
+		return nil -- shoots like anybody, from behind something if there is anything
+	end
+	local order = plain("overwatch")
+	order.crouch, order.look = true, c.position + REACH
+	order.reload = b.rounds < b.magSize * 0.4 and b.spares
+	if w.now >= f.nextBlind and w.now - c.knownAt < 8 and b.rounds > b.magSize * 0.4 then
+		order.target, order.blind = c, true
+		if w.now > f.nextBlind + 0.8 then
+			f.nextBlind = w.now + between(w, 1.5, 3.5)
+		end
+	end
+	return order
+end
+
 -- Shoots from where it is. When it gets hit it ducks, like anybody.
 local function post(m: Mind, w: World, _b: Body, c: Memory.Contact): Order?
 	if w.now - m.hurtAt < HURT then
@@ -203,6 +265,8 @@ function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: num
 		return command(m, w, b, c, since)
 	elseif nature == "ghost" then
 		return ghost(m, w, b, c, since)
+	elseif nature == "drill" then
+		return drill(m, w, b, c)
 	elseif nature == "post" then
 		return post(m, w, b, c)
 	elseif nature == "blade" then

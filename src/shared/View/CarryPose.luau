@@ -16,12 +16,18 @@ local CarryPose = {}
 CarryPose.PRONE_TURN = 26 -- the same lying down
 local BACK = math.rad(18) -- how far up the chest is propped lying down
 CarryPose.TURN = 20 -- degrees the chest is turned away from where the gun points
--- Carried, not aimed: across the belly, tipped forward so it lies in front of the
--- hands, which are as wide as the arms and would hide it.
-local LOW = CFrame.Angles(math.rad(-22), 0, 0)
-	* CFrame.Angles(0, math.rad(45), 0)
-	* CFrame.Angles(math.rad(-24), 0, 0)
-local LOW_BUTT = Vector3.new(0.15, -0.12, -0.3) -- further out, or the hands would be in the chest
+-- Carried, not aimed: in front of the belly in both hands, the muzzle to the left
+-- and a bit down. The arms' ends are as wide as the arms, so the gun lies on the
+-- outer edge of both, or they would hide it. The elbows stay low.
+local LOW_WAY, LOW_UP = Vector3.new(-1, -0.27, -0.32).Unit, Vector3.new(-0.2, 1, -0.14)
+local LOW = CFrame.fromMatrix(
+	Vector3.zero,
+	LOW_WAY:Cross(LOW_UP).Unit,
+	LOW_WAY:Cross(LOW_UP):Cross(LOW_WAY).Unit,
+	-LOW_WAY
+)
+local LOW_GRIP = Vector3.new(-0.48, -1.02, -1.12) -- the pistol grip, from the right shoulder joint
+local LOW_HAND, LOW_UNDER = Vector3.new(-0.24, -0.3, 0.12), Vector3.new(-0.24, -0.35, 0)
 -- Running: across the chest, the muzzle up to the left. The arms carry the weight.
 local RUN = CFrame.Angles(0, math.rad(50), 0)
 	* CFrame.Angles(math.rad(24), 0, 0)
@@ -95,15 +101,15 @@ local function loading(rig: GunTypes.Rig): Vector3
 end
 
 -- Along the underside: 0 is the front of the handguard, 1 the magazine well.
-local function below(rig: GunTypes.Rig, share: number): Vector3
+local function below(rig: GunTypes.Rig, share: number, how: string): Vector3
 	local line = rig.grips.under
 	local front, back = line[1].Z, line[#line].Z
-	return Grip.under(rig, front + (back - front) * share) + UNDER
+	return Grip.under(rig, front + (back - front) * share) + (if how == "low" then LOW_UNDER else UNDER)
 end
 
 -- A big gun comes closer, or the left hand wouldn't reach it.
 local function near(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): CFrame
-	local places = if how == "reload" then { loading(rig) } else { below(rig, 0), below(rig, 1) }
+	local places = if how == "reload" then { loading(rig) } else { below(rig, 0, how), below(rig, 1, how) }
 	local away = gun * places[1] - body.leftShoulder
 	for _, place in places do
 		local other = gun * place - body.leftShoulder
@@ -155,14 +161,16 @@ function CarryPose.gun(
 		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
 		return if how == "reload" then near(rig, body, gun, how) else gun
 	end
-	local butt = body.rightShoulder
-		+ BUTT
-		+ (if how == "low" then LOW_BUTT elseif how == "run" then RUN_BUTT else Vector3.zero)
+	if how == "low" then
+		local grip = CFrame.new(body.rightShoulder + LOW_GRIP) * turn
+		return near(rig, body, grip * CFrame.new(-rig.points.PistolGrip), how)
+	end
+	local butt = body.rightShoulder + BUTT + (if how == "run" then RUN_BUTT else Vector3.zero)
 	return near(rig, body, CFrame.new(butt) * turn * CFrame.new(0, 0, -rig.max.Z), how)
 end
 
-function CarryPose.trigger(rig: GunTypes.Rig): Vector3
-	return rig.points.PistolGrip + BEHIND
+function CarryPose.trigger(rig: GunTypes.Rig, how: string): Vector3
+	return rig.points.PistolGrip + (if how == "low" and not short(rig) then LOW_HAND else BEHIND)
 end
 
 -- Where the left hand goes, in the gun's own space: on the handguard, as far
@@ -177,12 +185,12 @@ function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: stri
 	-- Aimed, the hand stays halfway back: seen from the front its block would hide
 	-- the whole gun.
 	for step = (if how == "aimed" then 6 else 0), 10 do
-		local point = below(rig, step / 10)
+		local point = below(rig, step / 10, how)
 		if (gun * point - body.leftShoulder).Magnitude <= body.arm * 0.98 then
 			return point
 		end
 	end
-	return below(rig, 1)
+	return below(rig, 1, how)
 end
 
 -- Leg angles in radians that lower the hips by `drop` with the feet flat.

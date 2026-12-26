@@ -167,7 +167,7 @@ local function gunFrames(gun: any)
 	local function third(name: string, how: string, pitch: number, prone: boolean)
 		local frame = CarryPose.gun(rig, body, math.rad(pitch), how, prone)
 		add("gun", gun.id, "soldier", name, frame, {
-			{ side = "right", block = lower("right", frame * CarryPose.trigger(rig)) },
+			{ side = "right", block = lower("right", frame * CarryPose.trigger(rig, how)) },
 			{
 				side = "left",
 				block = lower("left", frame * CarryPose.support(rig, body, frame, how)),
