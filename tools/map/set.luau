@@ -1,8 +1,8 @@
 --!strict
 -- Writes the place behind the menus (Shared/Menu/Set) for tools/map/render.py:
---   lune run tools/map/set <out folder> [figure]
--- With "figure" plain blocks stand where the soldier does. Prints the camera of
--- the main menu the way render.py takes it.
+--   lune run tools/map/set <out folder> [figure [home]]
+-- With "figure" plain blocks stand where the soldier does. "home" is
+-- the place after a raid. Prints the camera the way render.py takes it.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -14,7 +14,8 @@ local Soldier = harness.shared("Wear/Soldier")
 local Stand = harness.shared("Menu/Stand")
 local Surfaces = harness.shared("Map/Surfaces")
 
-local sketch = Set.sketch()
+local home = process.args[3] == "home"
+local sketch = Set.sketch(home)
 if process.args[2] == "figure" then
 	local pose = Stand.pose(Guns.get("ar556_sentry"), 0)
 	for name, size in Soldier.SIZES do
@@ -39,7 +40,30 @@ if process.args[2] == "figure" then
 		{ at.X + 0.2, at.Y + 0.2, at.Z + 0.2 }
 	)
 end
-local eye = Set.camera(Set.MENU, 16 / 9)
+if home then
+	-- Boxes about as big as real finds.
+	local Spread = harness.shared("View/Spread")
+	local sizes = {}
+	for _, size in
+		{ { 3.4, 1 }, { 1.4, 1.2 }, { 1, 0.8 }, { 0.9, 0.6 }, { 0.8, 0.8 }, { 0.8, 0.4 }, { 0.8, 0.5 } }
+	do
+		table.insert(sizes, { w = size[1], d = size[2] })
+		table.insert(sizes, { w = size[1] * 0.8, d = size[2] * 0.8 })
+	end
+	local t = Set.TABLE
+	for i, spot in Spread.lay(sizes, t.w - 0.3, t.d - 0.2) do
+		if spot then
+			local x, z, w, d = t.x + spot.x, t.z + spot.z, sizes[i].w / 2, sizes[i].d / 2
+			sketch:box(
+				"steel",
+				{ 60 + i * 9, 80, 200 - i * 9 },
+				{ x - w, t.y + 0.07, z - d },
+				{ x + w, t.y + 0.35, z + d }
+			)
+		end
+	end
+end
+local eye = Set.camera((if home then Set.HOME else Set.MENU), 16 / 9)
 local to = eye * harness.Vector3.new(0, 0, -10)
 print(
 	string.format(
@@ -50,7 +74,7 @@ print(
 		to.X,
 		to.Y,
 		to.Z,
-		Set.MENU.field
+		(if home then Set.HOME else Set.MENU).field
 	)
 )
 fs.writeFile(

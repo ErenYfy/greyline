@@ -19,6 +19,8 @@ local Stand = {}
 -- three times a real one, and a gun in its real size looks like a toy in them.
 Stand.GUN = 1.2
 
+Stand.place = CFrame.identity -- where the feet are; in a raid that is far from the map
+
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 local APART = math.rad(7) -- how far each leg goes out to its side
 -- A long gun: where its grip is, seen from the upper torso, and which way it points.
@@ -75,7 +77,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 		pose.joints[`{name}Hip`] = out * pose.joints[`{name}Hip`]
 		pose.joints[`{name}Ankle`] *= out:Inverse() -- the soles stay flat
 	end
-	local at = CFrame.new(0, BodyPose.HEIGHT, 0) * CFrame.Angles(0, TURN, 0)
+	local at = Stand.place * CFrame.new(0, BodyPose.HEIGHT, 0) * CFrame.Angles(0, TURN, 0)
 	local parts = {}
 	for name, part in BodyPose.parts(pose) do
 		parts[name] = at * part
