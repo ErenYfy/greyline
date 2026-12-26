@@ -1,7 +1,8 @@
 --!strict
 -- The human face of your soldier: a head made in Blender that lies over the
--- plain one, which has only a cartoon smile. It isn't uploaded yet; until then
--- `source` is only set in test places, and without it the head has no face.
+-- plain one, which has only a cartoon smile. Eren turned down the first face, so
+-- nothing sets `source`, and the head is plain, without the smile, until a new
+-- face is picked.
 local Heads = {}
 
 Heads.source = nil :: MeshPart? -- as big as the head, around its middle
