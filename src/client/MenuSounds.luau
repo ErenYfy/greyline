@@ -12,9 +12,11 @@ local Heard = require(ReplicatedStorage.Shared.Hideout.Heard)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
+local Items = require(ReplicatedStorage.Shared.Items)
 local Pointer = require("./Pointer")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -22,6 +24,7 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local MenuSounds = {}
 
+local RUMMAGE = 0.4 -- seconds: what turns up quicker needs no digging
 local GAP = 0.06 -- seconds, so sorting a whole bag isn't a rattle
 local loudness = 1 -- how loud the player wants menus
 local last: { [string]: number } = {}
@@ -138,6 +141,7 @@ function MenuSounds.start()
 
 	local before: WorldSounds.Held? = nil
 	local owner: string? = nil
+	local views: { [string]: Items.Item } = {} -- the same, as it was before
 	local open: { [string]: string } = {} -- what is being searched, and its id
 	InventoryClient.onChanged(function()
 		local person, stash = InventoryClient.person(), InventoryClient.stash()
@@ -168,8 +172,24 @@ function MenuSounds.start()
 				end
 			end
 		end
+		for uid in open do
+			local root, view = roots[uid], views[uid]
+			if root and root ~= view then
+				views[uid] = root
+				local new = view and Search.found(view, root)
+				if new then
+					MenuSounds.play(WorldSounds.item(new.id), 0.45)
+				end
+				-- Hands that move things aside, until the next one turns up.
+				local next, last = root.finding, view and view.finding
+				if next and next.time > RUMMAGE and (last == nil or last.till ~= next.till) then
+					MenuSounds.play("loot/search", 0.16)
+				end
+			end
+		end
 		for uid, id in open do
 			if roots[uid] == nil then
+				views[uid] = nil
 				open[uid] = nil
 				if id == "@crate" then
 					MenuSounds.play("loot/crate_close")

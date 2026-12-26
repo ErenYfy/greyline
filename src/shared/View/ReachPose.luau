@@ -1,9 +1,9 @@
 --!strict
 -- What the free left hand does besides holding the gun: pushing a door,
--- turning a key, picking something up, searching. Pure maths in camera space.
+-- turning a key, picking something up, searching, pulling something open. Pure maths in camera space.
 local Ease = require("../Core/Ease")
 
-export type Kind = "push" | "try" | "unlock" | "take" | "search"
+export type Kind = "push" | "try" | "unlock" | "take" | "search" | "pull"
 
 export type Pose = {
 	hand: Vector3,
@@ -14,8 +14,9 @@ export type Pose = {
 local ReachPose = {}
 
 -- Seconds each one takes, and after how many the hand has done it.
-ReachPose.TIMES = { push = 0.6, try = 0.75, unlock = 1.45, take = 0.75, search = 1.1 } :: { [Kind]: number }
-ReachPose.DONE = { push = 0, try = 0, unlock = 0.8, take = 0, search = 0 } :: { [Kind]: number }
+ReachPose.TIMES =
+	{ push = 0.6, try = 0.75, unlock = 1.45, take = 0.75, search = 1.1, pull = 1.3 } :: { [Kind]: number }
+ReachPose.DONE = { push = 0, try = 0, unlock = 0.8, take = 0, search = 0, pull = 0 } :: { [Kind]: number }
 
 ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
@@ -72,6 +73,9 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }
+	elseif kind == "pull" then
+		-- It holds on to `spot`, which moves, and lets go at the end.
+		return { hand = path(t, { { 0, from }, { 0.2, at }, { 1.02, at }, { 1.3, from } }), item = nil }
 	elseif kind == "search" then
 		local work = Ease.window(t, 0.2, 0.3, 0.75, 0.88)
 		local about = Vector3.new(0.1 * math.sin(t * 15), 0.05 * math.sin(t * 23), 0) * work

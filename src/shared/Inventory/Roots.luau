@@ -4,7 +4,11 @@
 -- rules for everything that has space inside.
 local Types = require("../Items/Types")
 
-export type Space = { slots: { Types.Slot }, grids: { { w: number, h: number } } }
+export type Space = {
+	slots: { Types.Slot },
+	grids: { { w: number, h: number } },
+	across: number?, -- grids next to each other on the screen; nil fills the row
+}
 
 local POCKET = { w = 1, h = 1 }
 
@@ -36,6 +40,12 @@ local roots: { [string]: Space } = {
 	["@stash_3"] = { slots = {}, grids = { { w = 10, h = 56 } } },
 	["@stash_4"] = { slots = {}, grids = { { w = 10, h = 70 } } },
 	["@crate"] = { slots = {}, grids = { { w = 5, h = 5 } } },
+	-- Furniture (Map/Containers): the two drawers, and below them what is behind the doors.
+	["@cupboard"] = {
+		slots = {},
+		grids = { { w = 3, h = 1 }, { w = 3, h = 1 }, { w = 3, h = 3 }, { w = 3, h = 2 } },
+		across = 2,
+	},
 	-- One item lying on the ground. Big enough for anything.
 	["@ground"] = { slots = {}, grids = { { w = 8, h = 8 } } },
 }
