@@ -31,6 +31,7 @@ local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
 local Melee = require(ReplicatedStorage.Shared.Melee)
 local Memory = require(ReplicatedStorage.Shared.Ai.Memory)
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
+local Mood = require(ReplicatedStorage.Shared.Ai.Mood)
 local MeleeServer = require("../Melee")
 local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Routes = require(ReplicatedStorage.Shared.Ai.Routes)
@@ -39,6 +40,7 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
+local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 -- The gun in its hands. Someone with only a blade has none.
 type Arms = { item: Items.Item, gun: Guns.Gun, state: GunState.State, refills: number }
@@ -76,6 +78,7 @@ export type Enemy = {
 	far: boolean,
 	pace: number, -- studs a second right now
 	fighting: boolean?,
+	reelTill: number, -- thrown off its stride by a hit
 }
 
 -- Somebody it could see: a living player.
@@ -106,6 +109,8 @@ local PATCH = "bandage" -- what it holds while it does
 local HEALS = 0.45 -- share of its health one patch gives back
 local REFILLS = 3
 local PITCH_STEP = 2
+local REEL, FOOTING = 0.4, 1.3 -- seconds a hit stops someone, and until the next one can
+local REELS = 1.2 -- toughness up to which it does
 local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to everybody
 local WILD = 3 -- degrees a throw is off at most
 local OUT = 1.2 -- studs in front of the head where a grenade leaves the hand
@@ -191,6 +196,7 @@ function Enemy.new(spec: Spec): Enemy
 		thoughtAt = os.clock(),
 		far = false,
 		pace = 0,
+		reelTill = 0,
 	}
 	local worn: { Items.Item } = {}
 	for _, item in parts do
@@ -201,6 +207,10 @@ function Enemy.new(spec: Spec): Enemy
 	Carry.add(body.model)
 	Wear.follow(body.model, person, uniform)
 	body.model:SetAttribute("Low", true)
+	local light = HeadLight.of(Worn.list(person))
+	if light and HeadLight.kinds[light].work then
+		body.model:SetAttribute("HeadLight", light)
+	end
 	if gunItem then
 		Carry.arm(body.model, gunItem)
 		body.model:SetAttribute("Holding", gunItem.id)
@@ -411,6 +421,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	})
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
+	e.model:SetAttribute("Mood", Mood.of(order))
 	e.model:SetAttribute("Crouched", order.crouch)
 	if order.say then
 		-- What it shouts, without a sound. The number makes every shout a new one.
@@ -558,6 +569,9 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		pace = math.min(pace, SPEED.jog)
 	end
 	pace *= attribute(e, "HurtSpeed", 1)
+	if now < e.reelTill then
+		pace = math.min(pace, SLOWEST)
+	end
 	local moves = order.move ~= nil and e.healTill == nil
 	local left = Walker.left(e.walker)
 	if left and moves then
@@ -628,6 +642,9 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 end
 
 function Enemy.hurt(e: Enemy, by: Model?, now: number)
+	if e.kind.tough <= REELS and now > e.reelTill + FOOTING then
+		e.reelTill = now + REEL
+	end
 	Gunner.flinch(e.gunner, e.skill)
 	local from = by and by.PrimaryPart
 	Mind.hurt(e.mind, Enemy.world(e), by, if from then from.Position else nil, feet(e))
@@ -652,6 +669,9 @@ function Enemy.finish(e: Enemy)
 	Bodies.leave(e.model)
 	e.turn:Destroy()
 	e.model:SetAttribute("Doing", nil)
+	e.model:SetAttribute("Mood", nil)
+	-- The lamp dies with him: from far off that is how it shows.
+	e.model:SetAttribute("HeadLight", nil)
 end
 
 return Enemy

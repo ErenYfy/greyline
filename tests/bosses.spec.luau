@@ -65,7 +65,7 @@ local function siege(id: string, seeds: number, grenades: any?): ({ [string]: nu
 				kind = "cordon",
 				at = Vector3.new(-30 + i * 10, 0, 100),
 				squad = raiders,
-				skill = "regular",
+				skill = "veteran",
 				patrol = { Vector3.new(0, 0, -70), Vector3.new(-30, 0, -80) },
 			})
 		end
