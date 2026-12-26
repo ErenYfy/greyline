@@ -19,7 +19,7 @@ local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 
 export type Figure = {
-	frame: (self: Figure, seconds: number) -> (), -- as often as it should move
+	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	destroy: (self: Figure) -> (),
 }
 
@@ -137,7 +137,7 @@ local function arm(self: any)
 	end
 end
 
-function Figure.frame(self: any, seconds: number)
+function Figure.frame(self: any, seconds: number, turn: number?)
 	local from = subject()
 	if from == nil then
 		return
@@ -149,16 +149,17 @@ function Figure.frame(self: any, seconds: number)
 	end
 	arm(self)
 	local pose = Stand.pose(self.gun, seconds)
+	local turned = CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
 	for name, part in self.body do
-		part.CFrame = pose.parts[name]
+		part.CFrame = turned * pose.parts[name]
 	end
 	for _, each in self.worn do
-		each.part.CFrame = pose.parts[each.body] * each.at
+		each.part.CFrame = turned * pose.parts[each.body] * each.at
 	end
 	local gun = pose.gun
 	if gun then
 		for _, piece in self.pieces do
-			piece.part.CFrame = gun * piece.at
+			piece.part.CFrame = turned * gun * piece.at
 		end
 	end
 end

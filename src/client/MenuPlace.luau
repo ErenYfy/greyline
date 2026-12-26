@@ -89,8 +89,9 @@ function MenuPlace.hide()
 	end
 end
 
--- One frame. `shot` says where on the screen the soldier has to be.
-function MenuPlace.frame(dt: number, shot: Set.Shot)
+-- One frame. `shot` says where on the screen the soldier has to be, `turn` how far
+-- they are turned on the spot.
+function MenuPlace.frame(dt: number, shot: Set.Shot, turn: number?)
 	if shot.x ~= goal.x or shot.top ~= goal.top or shot.bottom ~= goal.bottom then
 		from, goal, flown = now, shot, 0
 	end
@@ -114,7 +115,7 @@ function MenuPlace.frame(dt: number, shot: Set.Shot)
 		place.Parent = workspace
 	end
 	if figure then
-		figure:frame(os.clock())
+		figure:frame(os.clock(), turn)
 	end
 end
 

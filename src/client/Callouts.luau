@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
 local Compass = require(ReplicatedStorage.Shared.Raid.Compass)
 local Input = require("./Input")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Callouts)
@@ -50,7 +51,7 @@ local function who(userId: number, position: Vector3): string
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	if player and table.find(squad, userId) then
-		return player.DisplayName
+		return Names.of(player)
 	end
 	local camera = workspace.CurrentCamera
 	local way = if camera then position - camera.CFrame.Position else Vector3.zero

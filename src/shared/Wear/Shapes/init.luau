@@ -8,6 +8,7 @@ local files: { { [string]: Types.Shape | string } } = {
 	require("@self/Head"),
 	require("@self/HelmetParts"),
 	require("@self/Helmets"),
+	require("@self/Looks"),
 	require("@self/Packs"),
 	require("@self/Rigs"),
 	require("@self/Uniforms"),

@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
+local CreateLayout = harness.shared("Menu/CreateLayout")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
@@ -167,6 +168,12 @@ local screen: any = {
 	late = false,
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
+local Looks = harness.shared("Wear/Looks")
+save(
+	"create",
+	CreateLayout.solve({ width = width, height = height, look = Looks.DEFAULT, name = "Kessler" }),
+	"#000 url(create.png) center/100% 100%"
+)
 screen.name = "ErenYfy"
 save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
 screen.raid = true
