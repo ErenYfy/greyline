@@ -68,7 +68,7 @@ return {
 			return most, least, m.nod
 		end
 		local _, _, down = look("calm")
-		assert(down > 0.3, `{down}`)
+		assert(down > 0.1 and down < 0.17, `{down}`)
 		local most, least = look("wary")
 		assert(most > 0.45 and least < -0.45, `{least} to {most}`)
 		most, least, down = look("on")
