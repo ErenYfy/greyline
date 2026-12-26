@@ -238,8 +238,12 @@ return {
 	["the uniform list has every uniform there is a model for"] = function()
 		assert(Uniforms.pick("uniform_field_emr") == "uniform_field_emr")
 		assert(Uniforms.pick("nonsense") == Uniforms.DEFAULT and Uniforms.pick(nil) == Uniforms.DEFAULT)
+		local enemies = {}
+		for _, uniform in Uniforms.list do
+			enemies[uniform.id] = uniform.enemy
+		end
 		for _, id in ofKind("uniform") do
-			assert(Uniforms.has(id), id)
+			assert(Uniforms.has(id) ~= (enemies[id] == true), id) -- nobody can pick what only enemies wear
 		end
 		for _, uniform in Uniforms.list do
 			assert(Shapes.get(uniform.id), uniform.id)
