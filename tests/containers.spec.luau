@@ -98,7 +98,9 @@ return {
 					-- From a cartridge to a vest, some long, some tall.
 					local size =
 						Vector3.new(0.05 + i * 13 % 7 * 0.1, 0.05 + i * 5 % 6 * 0.08, 0.05 + i * 11 % 8 * 0.1)
-					local at, scale = Containers.fit(kind, g, cols, x, y, w, h, size, 0.5 - i % 5 * 0.2)
+					local at, scale = Containers.fit(kind, g, cols, { x = x, y = y, w = w, h = h }, {
+						{ x = (x + w) % cols, y = y, w = 1, h = 1 },
+					}, size, 0.5 - i % 5 * 0.2)
 					assert(scale > 0.1 and scale <= 1, `{name} {scale}`)
 					assert(size.Y * scale <= space.tall + 1e-6, `{name} {g}: too tall`)
 					for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1) } do
