@@ -236,7 +236,7 @@ function LobbyScreen.start()
 		local keeper: string? = if place then place.keeper() else nil
 		local stall = MenuPlace.stall(keeper)
 		if stall then
-			Counter.set(place.goods())
+			Counter.set(place.goods(), if page == "traders" then Set.TRADE_ROOM else Set.TALK_ROOM)
 			Counter.frame(dt, stall)
 		end
 		if keeper then

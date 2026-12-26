@@ -58,6 +58,30 @@ function Haul.of(person: Items.Item): { Find }
 	return list
 end
 
+-- For a table that would stay empty: what somebody carries in pockets, rig and
+-- bag, most valuable first, each kind once.
+function Haul.carried(person: Items.Item): { Find }
+	local list: { Find } = {}
+	local seen: { [string]: boolean } = {}
+	Inventory.walk(person, function(item)
+		for _, grid in item.grids or {} do
+			for _, placed in grid do
+				local def = Items.get(placed.item.id)
+				if def and not seen[def.id] then
+					seen[def.id] = true
+					local look = if placed.item.parts then Written.write(placed.item) else nil
+					table.insert(list, { id = def.id, count = 1, worth = def.price, look = look })
+				end
+			end
+		end
+		return false
+	end)
+	table.sort(list, function(a: Find, b: Find): boolean
+		return if a.worth == b.worth then a.id < b.id else a.worth > b.worth
+	end)
+	return list
+end
+
 function Haul.worth(list: { Find }): number
 	local worth = 0
 	for _, find in list do
