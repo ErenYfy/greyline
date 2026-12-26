@@ -28,7 +28,7 @@ local SIDE = CFrame.Angles(0, math.rad(-82), 0) * CFrame.Angles(math.rad(90), 0,
 local GRIP = Vector3.new(-0.05, -0.15, 0.05)
 -- The muzzle has to stay on the screen, this high above the middle of the upper
 -- torso. A longer gun is held lower by up to LOWER, then leans further out.
-local TOP, LOWER = 2.75, 0.9
+local TOP, LOWER = 2.7, 1.1
 -- A pistol: the grip again, and which way it points.
 local PISTOL = CFrame.new(1.1, -1.24, -0.95)
 	* CFrame.Angles(0, math.rad(50), 0)
