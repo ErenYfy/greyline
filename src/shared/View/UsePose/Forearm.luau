@@ -10,7 +10,7 @@ local FIST_LEFT, HALF, LYING = Common.FIST_LEFT, Common.HALF, Common.LYING
 
 local Forearm = {}
 
-local THICK = 0.022 -- of a layer of cloth
+local THICK = 0.014 -- of a layer of cloth
 
 -- A box of cloth around the arm. `wide` is half of it.
 local function loop(axis: CFrame, wide: number, length: number, kind: Using.Cloth): { Common.Bit }
@@ -108,8 +108,11 @@ Forearm.wrap = {
 		local length = long * 0.9
 		if use.cloth and t > plan.opened - 0.02 then
 			for i = 1, count do
-				local at = axis * CFrame.new(0, 0, -0.09 + 0.09 * (i - 0.5))
+				-- Never quite straight, so each turn shows its own edge.
+				local askew = math.rad(if i % 2 == 0 then -4.5 else 5.5)
+				local at = axis * CFrame.new(0, 0, -0.09 + 0.09 * (i - 0.5)) * CFrame.Angles(0, askew, 0)
 				for _, bit in loop(at, HALF + 0.004 + 0.01 * i, length, use.cloth) do
+					bit.shade = if i % 2 == 0 then 1 else 0.86 -- the turns tell apart
 					table.insert(bits, bit)
 				end
 			end

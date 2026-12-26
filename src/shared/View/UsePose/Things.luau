@@ -12,6 +12,38 @@ local Things = {}
 Things.CLICKS = { 0.45, 0.8 } -- shares of the time at which a picture is taken
 
 local WOUND = Vector3.new(0.3, -0.6, -0.85)
+-- Into a bag the forearm comes level from the right, so the bag stays in sight.
+local ELBOW = Vector3.new(1.02, -0.42, 0.28) -- from the hand
+local LEVEL = ELBOW + Vector3.new(0.15, -0.7, 0.62) -- and the shoulder
+
+-- The mouth of the bag, dark, as far as it's unzipped.
+local function mouth(shape: Common.Shape, item: CFrame, high: number, open: number): { Common.Bit }
+	local body: { middle: Vector3, size: Vector3 }? = nil
+	for _, piece in shape.pieces do
+		if
+			body == nil
+			or piece.size.Magnitude > body.size.Magnitude and piece.size.Y > shape.size.Y * 0.7
+		then
+			body = piece
+		end
+	end
+	local main = shape.pieces.Item_Body or body
+	if main == nil or open < 0.05 then
+		return {}
+	end
+	local long, deep = main.size.X * 0.74, main.size.Z * 0.42
+	return {
+		{
+			at = item * CFrame.new(
+				main.middle.X + long / 2 * (1 - open),
+				main.middle.Y + main.size.Y * (high - 0.5),
+				main.middle.Z
+			),
+			size = Vector3.new(long * open, 0.012, deep * math.min(1, 0.4 + 0.6 * open)),
+			kind = "black",
+		},
+	}
+end
 
 -- A bag in the left hand; the right one opens it, takes something out and
 -- presses it on the body, again and again.
@@ -63,9 +95,14 @@ Things.kit = {
 			+ low
 			+ Vector3.new(-0.02, -0.03, 0) * dip
 			+ Vector3.new(-0.08, -0.14, 0.03) * (shown + wound)
+		local open = Ease.ramp(t, 0.06, 0.44) * (1 - Ease.ramp(t, till - 0.3, till - 0.05))
 		local slide = Ease.land(t, 0.02, 0.44, 0.3) - 0.5
 		local item = CFrame.new(left + Vector3.new(0.02, 0.06, 0))
-			* CFrame.Angles(math.rad(-8 + 7 * dip), math.pi, math.rad(5 * zip * slide + 2.5 * dig))
+			* CFrame.Angles(
+				math.rad(-8 + 24 * open + 5 * dip),
+				math.pi,
+				math.rad(5 * zip * slide + 2.5 * dig)
+			)
 		local top = item * Vector3.new(0, shape.size.Y, 0)
 		local inside = top + Vector3.new(0.14 + 0.02 * dig, if shape.size.Y > 0.3 then -0.1 else -0.02, 0.06)
 		-- Opening it goes along the top, end to end.
@@ -81,20 +118,25 @@ Things.kit = {
 		local ready = Vector3.new(0.5, -0.8, -1.1) + low
 		local right = ready:Lerp(zipping, zip):Lerp(inside, dip):Lerp(showing, shown):Lerp(pressing, wound)
 		local given = nil
-		if use.gives and round > 0.2 and round < 0.92 and t > plan.opened then
+		if use.gives and round > 0.27 and round < 0.92 and t > plan.opened then
 			given = {
 				which = count,
-				at = CFrame.new(right + Vector3.new(-0.1, 0.13, -0.07))
+				at = CFrame.new(right + Vector3.new(-0.1, 0.13 - 0.2 * dip, -0.07))
 					* turned(38 - 60 * wound, 28 - 20 * wound, 10 * shown),
 			}
 		end
+		local level = math.clamp(zip + dip + shown, 0, 1) * (1 - math.clamp(wound, 0, 1))
 		return {
 			item = item,
 			right = right,
 			left = left,
 			pieces = {},
+			bits = mouth(shape, item, use.mouth or 1, open),
 			given = given,
-			fromRight = Common.CLEAR,
+			fromRight = {
+				shoulder = Common.CLEAR.shoulder:Lerp(right + LEVEL, level),
+				pole = Common.CLEAR.pole:Lerp(ELBOW, level),
+			},
 			-- A look at the wound.
 			head = Vector3.new(math.rad(-1) - math.rad(2.2) * wound, math.rad(-1.6) * wound, 0),
 		}
