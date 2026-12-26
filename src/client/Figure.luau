@@ -104,12 +104,8 @@ local function dress(self: any, from: Model, gear: Instance?)
 			table.insert(self.worn, { part = part, body = to.Name, at = weld.C0 })
 		end
 	end
-	local head = self.body.Head
-	local face = head and Heads.over(head)
-	if face then
-		still(face)
-		face.Parent = model
-		table.insert(self.worn, { part = face, body = "Head", at = CFrame.new() })
+	if self.body.Head then
+		Heads.plain(self.body.Head)
 	end
 	model.Parent = self.parent
 end
