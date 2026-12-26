@@ -37,6 +37,8 @@ local AGAIN = 0.5 -- seconds between looks for bodies that weren't complete
 local WIDER = math.rad(12) -- a body can stick into the picture from beside it
 local HEARD = 60
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
+local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
+local LIMPS = 0.85 -- of their speed: slower than this comes from a bad leg
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
@@ -297,6 +299,28 @@ local function number(a: Actor, name: string): number
 	return if type(value) == "number" then value else 0
 end
 
+local function limping(a: Actor): number
+	local speed = a.character:GetAttribute("HurtSpeed")
+	return if type(speed) == "number" then math.clamp((LIMPS - speed) / 0.35, 0, 1) else 0
+end
+
+-- Whoever was struck there gives way a little.
+local function struck(position: Vector3, way: Vector3?)
+	if way == nil or way.Magnitude < 0.1 then
+		return
+	end
+	local nearest: Actor?, least = nil, STRUCK
+	for _, a in actors do
+		local far = (a.root.Position - position).Magnitude
+		if far < least and not a.still then
+			nearest, least = a, far
+		end
+	end
+	if nearest then
+		BodyMotion.hit(nearest.motion, nearest.root.CFrame:VectorToObjectSpace(way.Unit) * 0.8)
+	end
+end
+
 local function step(a: Actor, now: number, dt: number)
 	local at = a.root.CFrame
 	if a.still then
@@ -328,6 +352,7 @@ local function step(a: Actor, now: number, dt: number)
 		reload = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?,
 		act = pose,
 		stow = stow,
+		limp = limping(a),
 	}, dt)
 	table.clear(a.turns)
 	for name, by in solved.joints do
@@ -408,6 +433,7 @@ local function add(character: Model): boolean
 		quiet = nil,
 		connections = {},
 	}
+	a.motion.seed = math.random() * 100
 	actors[character] = a
 	local function on(name: string, call: () -> ())
 		table.insert(a.connections, character:GetAttributeChangedSignal(name):Connect(call))
@@ -455,6 +481,9 @@ function Acts.start()
 		if a then
 			BodyMotion.shot(a.motion)
 		end
+	end)
+	Net.event("HitHeard").OnClientEvent:Connect(function(_: string, position: Vector3, way: Vector3?)
+		struck(position, way)
 	end)
 	-- After Roblox's own animations, which would undo it.
 	local waited = AGAIN
