@@ -102,6 +102,7 @@ local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
+local STEEP = math.rad(62) -- up or down; more would fold a body in half
 local SQUAT = 0.35 -- the chest sinks between the thighs this far in a full crouch
 local BEHIND = 0.2 -- a step reaches this share further back than ahead
 local BESIDE = 0.5 -- the arm hangs this far beside its shoulder joint
@@ -230,7 +231,8 @@ end
 
 local function solve(input: Input, prone: boolean): Output
 	local joints: { [string]: CFrame } = {}
-	local pitch, lean = input.pitch or 0, math.rad(Movement.LEAN) * (input.lean or 0)
+	local pitch = math.clamp(input.pitch or 0, -STEEP, STEEP)
+	local lean = math.rad(Movement.LEAN) * (input.lean or 0)
 	local gun, away = input.gun, input.away or 0
 	local armed = if gun then Ease.smooth(input.armed or 1) else 0
 	local velocity = flat(input.velocity or Vector3.zero)

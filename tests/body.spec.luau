@@ -138,6 +138,17 @@ return {
 		assert(furthest(true) > 0.4, "never looks around")
 		assert(furthest(false) < 0.08, "looks away from the sights")
 	end,
+	["nobody folds over backwards for a target straight above"] = function()
+		for _, pitch in { -90, 90 } do
+			for _, low in { true, false } do
+				local m = BodyMotion.new()
+				play(m, 1.5, { gun = RIFLE, low = low, pitch = math.rad(pitch) }, function(parts)
+					assert(parts.UpperTorso.UpVector.Y > math.cos(math.rad(30)), "the back bends too far")
+					assert(parts.Head.UpVector.Y > math.cos(math.rad(66)), "the neck bends too far")
+				end)
+			end
+		end
+	end,
 	["a hit throws the chest back for a moment"] = function()
 		local m = BodyMotion.new()
 		local rest: any
