@@ -80,18 +80,17 @@ local function newBeam(): Lit
 	local glare = Instance.new("BillboardGui")
 	glare.LightInfluence = 0
 	glare.AlwaysOnTop = false
-	for i, share in { 1, 0.55, 0.25 } do
-		local ring = Instance.new("Frame")
-		ring.AnchorPoint = Vector2.new(0.5, 0.5)
-		ring.Position = UDim2.fromScale(0.5, 0.5)
-		ring.Size = UDim2.fromScale(share, share)
-		ring.BackgroundColor3 = Color3.new(1, 1, 1):Lerp(WARM, 1 - share)
-		ring.BackgroundTransparency = 0.85 - i * 0.2
-		ring.BorderSizePixel = 0
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = ring
-		ring.Parent = glare
+	-- A wide faint glow and a small bright one in the middle of it.
+	for _, layer in { { size = 1, clear = 0.35 }, { size = 0.4, clear = 0 } } do
+		local glow = Instance.new("ImageLabel")
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.fromScale(layer.size, layer.size)
+		glow.BackgroundTransparency = 1
+		glow.Image = Pictures.puff("glow") or ""
+		glow.ImageColor3 = WARM
+		glow.ImageTransparency = layer.clear
+		glow.Parent = glare
 	end
 	glare.Parent = holder
 	local far = Instance.new("Attachment")
@@ -169,7 +168,8 @@ local function draw(
 			local off = math.deg(math.acos(math.clamp(at.LookVector:Dot(to.Unit), -1, 1)))
 			local strong = GunLamps.glare(off, to.Magnitude) * strength
 			if strong > 0.01 then
-				local size = 0.4 + strong * (2 + to.Magnitude * 0.06)
+				-- Wider than it looks: the picture fades out long before its edge.
+				local size = 0.6 + strong * (3.4 + to.Magnitude * 0.09)
 				beam.glare.Size = UDim2.fromScale(size, size)
 				beam.glare.Enabled = true
 			end
