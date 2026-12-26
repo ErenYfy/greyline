@@ -114,6 +114,44 @@ return {
 			end
 		end
 	end,
+	["the chest faces the target, and both hands stay in front of it"] = function()
+		local m = BodyMotion.new()
+		play(m, 1, { gun = RIFLE, low = false }, function(parts)
+			if m.now > 0.9 then
+				local ahead = parts.UpperTorso.LookVector
+				assert(-ahead.Z > math.cos(math.rad(25)), `chest turned to {ahead}`)
+				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.6)
+			end
+		end)
+	end,
+	["the head looks around while the gun is down, and holds still behind it"] = function()
+		local function furthest(low: boolean): number
+			local m, most = BodyMotion.new(), 0
+			m.seed = 7
+			play(m, 20, { gun = RIFLE, low = low }, function(parts)
+				if m.now > 1 then
+					most = math.max(most, math.abs(parts.Head.LookVector.X))
+				end
+			end)
+			return most
+		end
+		assert(furthest(true) > 0.4, "never looks around")
+		assert(furthest(false) < 0.08, "looks away from the sights")
+	end,
+	["a hit throws the chest back for a moment"] = function()
+		local m = BodyMotion.new()
+		local rest: any
+		play(m, 1, { gun = RIFLE, low = false }, function(parts)
+			rest = parts.Head.Position
+		end)
+		BodyMotion.hit(m, Vector3.new(0, 0, 1))
+		local most, last = 0, 0
+		play(m, 1, { gun = RIFLE, low = false }, function(parts)
+			last = (parts.Head.Position - rest).Magnitude
+			most = math.max(most, last)
+		end)
+		assert(most > 0.15 and last < 0.05, `{most} then {last}`)
+	end,
 	["a foot lands with every step sound"] = function()
 		local m = BodyMotion.new()
 		play(m, 1, { velocity = Vector3.new(0, 0, -11) })

@@ -15,12 +15,17 @@ local CarryPose = {}
 
 CarryPose.PRONE_TURN = 26 -- the same lying down
 local BACK = math.rad(18) -- how far up the chest is propped lying down
-CarryPose.TURN = 42 -- degrees the chest is turned away from where the gun points
-local LOW = CFrame.Angles(math.rad(-34), math.rad(8), 0) -- carried, not aimed
-local LOW_BUTT = Vector3.new(0, -0.05, -0.2) -- further out, or the hands would be in the chest
+CarryPose.TURN = 20 -- degrees the chest is turned away from where the gun points
+local LOW = CFrame.Angles(0, math.rad(26), 0) * CFrame.Angles(math.rad(-36), 0, 0) -- carried, not aimed
+local LOW_BUTT = Vector3.new(0.12, -0.45, -0.1) -- further out, or the hands would be in the chest
+-- Running: across the chest, the muzzle up to the left. The arms carry the weight.
+local RUN = CFrame.Angles(0, math.rad(50), 0)
+	* CFrame.Angles(math.rad(24), 0, 0)
+	* CFrame.Angles(0, 0, math.rad(-14))
+local RUN_BUTT = Vector3.new(0.3, -0.72, -0.2)
 local RELOAD = CFrame.Angles(math.rad(16), math.rad(-8), math.rad(-22))
 local PRONE_BUTT = Vector3.new(-0.5, -0.15, 0.05)
-local BUTT = Vector3.new(-0.2, 0.32, -0.12) -- end of the stock, from the right shoulder joint
+local BUTT = Vector3.new(-0.46, 0.2, -0.36) -- end of the stock, from the right shoulder joint
 
 -- The arm's end is a big block, so it goes under the gun, which lies on top.
 local UNDER = Vector3.new(0, -0.36, 0)
@@ -98,7 +103,7 @@ function CarryPose.gun(
 	rig: GunTypes.Rig,
 	body: Body,
 	pitch: number,
-	how: "aimed" | "low" | "reload",
+	how: "aimed" | "low" | "run" | "reload",
 	prone: boolean?
 ): CFrame
 	if prone then
@@ -117,18 +122,26 @@ function CarryPose.gun(
 	local turn = CFrame.Angles(0, math.rad(CarryPose.TURN), 0) * CFrame.Angles(pitch / 2, 0, 0)
 	if how == "low" then
 		turn *= LOW
+	elseif how == "run" then
+		turn *= RUN
 	elseif how == "reload" then
 		turn *= RELOAD
 	end
 	if short(rig) then
-		local out = turn * Vector3.new(-0.55, 0.2, -body.arm * 0.8)
-		if how == "low" then
-			out = turn * LOW:Inverse() * Vector3.new(-0.3, -0.45, -body.arm * 0.85)
+		local out = turn * Vector3.new(-0.8, 0.16, -body.arm * 0.8)
+		if how == "run" then
+			-- Up beside the chest, or it would point at the others.
+			turn *= RUN:Inverse() * CFrame.Angles(math.rad(48), 0, 0)
+			out = Vector3.new(-0.75, -0.5, -body.arm * 0.55)
+		elseif how == "low" then
+			out = turn * LOW:Inverse() * Vector3.new(-0.7, -0.5, -body.arm * 0.8)
 		end
 		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
 		return if how == "reload" then near(rig, body, gun, how) else gun
 	end
-	local butt = body.rightShoulder + BUTT + (if how == "low" then LOW_BUTT else Vector3.zero)
+	local butt = body.rightShoulder
+		+ BUTT
+		+ (if how == "low" then LOW_BUTT elseif how == "run" then RUN_BUTT else Vector3.zero)
 	return near(rig, body, CFrame.new(butt) * turn * CFrame.new(0, 0, -rig.max.Z), how)
 end
 

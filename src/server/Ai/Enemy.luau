@@ -8,6 +8,7 @@ local Bodies = require("./Bodies")
 local Body = require("./Body")
 local Carry = require("../Carry")
 local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
+local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Eyes = require("./Eyes")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local GrenadeKinds = require(ReplicatedStorage.Shared.Grenades)
@@ -73,6 +74,8 @@ export type Enemy = {
 	thinkAt: number,
 	thoughtAt: number,
 	far: boolean,
+	pace: number, -- studs a second right now
+	fighting: boolean?,
 }
 
 -- Somebody it could see: a living player.
@@ -93,6 +96,10 @@ local Enemy = {}
 
 local SPEED: { [string]: number } = { walk = 7.5, jog = 12, run = 16.5 }
 local CROUCH_SPEED = 5
+local GAIN, LOSE = 15, 32 -- studs a second they get faster and slower in a second
+local SLOWEST = 3 -- with less a body doesn't get going at all
+-- How fast the body turns: at ease, and with somebody to fight.
+local EASE, FIGHT = math.rad(170), math.rad(420)
 local UP = "yield" -- hands in the air
 local HEAL_TIME = 4
 local PATCH = "bandage" -- what it holds while it does
@@ -146,7 +153,8 @@ function Enemy.new(spec: Spec): Enemy
 	local turn = Instance.new("AlignOrientation")
 	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	turn.Attachment0 = anchor
-	turn.Responsiveness = 28
+	turn.Responsiveness = 20
+	turn.MaxAngularVelocity = EASE
 	turn.MaxTorque = 1e6
 	turn.CFrame = body.root.CFrame.Rotation
 	turn.Enabled = false
@@ -182,6 +190,7 @@ function Enemy.new(spec: Spec): Enemy
 		thinkAt = os.clock() + Enemy.random(),
 		thoughtAt = os.clock(),
 		far = false,
+		pace = 0,
 	}
 	local worn: { Items.Item } = {}
 	for _, item in parts do
@@ -548,7 +557,22 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	if e.model:GetAttribute("HurtNoSprint") then
 		pace = math.min(pace, SPEED.jog)
 	end
-	e.humanoid.WalkSpeed = pace * attribute(e, "HurtSpeed", 1)
+	pace *= attribute(e, "HurtSpeed", 1)
+	local moves = order.move ~= nil and e.healTill == nil
+	local left = Walker.left(e.walker)
+	if left and moves then
+		pace = math.min(pace, math.sqrt(2 * LOSE * 0.6 * left)) -- no dead stop at the end
+	end
+	-- Nobody has their full speed at once.
+	e.pace = Ease.approach(
+		e.pace,
+		if moves then pace else 0,
+		(if moves and pace > e.pace then GAIN else LOSE) * dt
+	)
+	local speed = math.max(e.pace, SLOWEST)
+	if math.abs(speed - e.humanoid.WalkSpeed) > 0.4 or speed == pace then
+		e.humanoid.WalkSpeed = speed
+	end
 	Walker.step(e.walker, if e.healTill then nil else order.move, now)
 	if e.far then
 		e.humanoid.AutoRotate, e.turn.Enabled = true, false
@@ -578,6 +602,11 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	}, dt, Enemy.random)
 
 	-- The body turns with the gun.
+	local fighting = target ~= nil or order.target ~= nil
+	if fighting ~= e.fighting then
+		e.fighting = fighting
+		e.turn.MaxAngularVelocity = if fighting then FIGHT else EASE
+	end
 	local direction = e.gunner.direction
 	local level = direction * Vector3.new(1, 0, 1)
 	if level.Magnitude > 0.05 then
