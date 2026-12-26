@@ -7,6 +7,7 @@ local Items = require("../Items")
 local Levels = require("./Levels")
 local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
+local Page = require("../Menu/Page")
 local Quests = require("./Quests")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
@@ -353,32 +354,17 @@ local function quests(
 end
 
 function QuestLayout.solve(view: View): Sheet.Sheet
-	local sheet: Sheet.Sheet = {}
 	local width, height = view.width, view.height
-	local s = math.min(width / 1920, height / 1080)
-	local left = math.floor((width - 1920 * s) / 2)
-	local top, bottom = px(Look.NAV + 24, s), height - px(Look.NAV + 20, s)
 	local progress = view.progress
+	-- Between the two sides the trader is seen.
+	local sheet, area = Page.start(width, height, if progress then { 812, 1208 } else nil)
 	if progress == nil then
-		Sheet.box(sheet, 0, 0, width, height, Look.back)
-		Look.words(sheet, left + px(Look.EDGE, s), top, px(400, s), s, "Loading", { colour = Look.dim })
+		Page.loading(sheet, area)
 		return sheet
 	end
-	-- Dark on both sides, and the trader between them.
-	local soft = px(120, s)
-	local first, last = left + px(812, s), left + px(1208, s)
-	Sheet.box(sheet, 0, 0, first, height, Look.back, 0.04)
-	table.insert(
-		sheet,
-		{ x = first, y = 0, w = soft, h = height, fill = Look.back, fade = 0.04, fades = "right" } :: any
-	)
-	Sheet.box(sheet, last, 0, width - last, height, Look.back, 0.04)
-	table.insert(
-		sheet,
-		{ x = last - soft, y = 0, w = soft, h = height, fill = Look.back, fade = 0.04, fades = "left" } :: any
-	)
+	local s, left = area.s, area.x - area.px(Look.EDGE)
 	local function column(x: number, w: number): Column
-		return { x = left + px(x, s), y = top, w = px(w, s), bottom = bottom, s = s }
+		return { x = left + px(x, s), y = area.y, w = px(w, s), bottom = area.bottom, s = s }
 	end
 	local shown, list = QuestLayout.shown(progress, view.tab, view.chosen, view.unix)
 	givers(sheet, view, progress, column(36, 286))
@@ -390,15 +376,13 @@ function QuestLayout.solve(view: View): Sheet.Sheet
 	local level = if now.needed > 0
 		then `Level {now.level}   ·   {Sheet.number(now.needed - now.into)} experience to the next`
 		else `Level {now.level}`
-	Look.top(sheet, width, s, "Quests", level)
-	local news = view.news[#view.news]
-	if news then
-		Look.words(sheet, width // 2 - px(380, s), px(16, s), px(760, s), s, news, {
-			align = "middle",
-			colour = Look.amber,
-		})
-	end
-	Look.nav(sheet, width, height, s, "quests", view.notes)
+	Page.finish(sheet, width, height, {
+		page = "quests",
+		title = "Quests",
+		fact = level,
+		notes = view.notes,
+		news = view.news,
+	})
 	return sheet
 end
 

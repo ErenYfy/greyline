@@ -12,9 +12,7 @@ export type Screen = {
 local Screen = {}
 Screen.__index = Screen
 
-local WHITE = Color3.new(1, 1, 1)
-
-type Row = { box: Frame, gradient: UIGradient, label: TextLabel }
+type Row = { box: Frame, label: TextLabel }
 
 local function colour(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -38,22 +36,13 @@ local function row(parent: Instance, i: number): Row
 	local box = Instance.new("Frame")
 	box.BorderSizePixel = 0
 	box.ZIndex = i
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Parent = box
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.TextYAlignment = Enum.TextYAlignment.Center
-	label.RichText = true
 	label.Parent = box
 	box.Parent = parent
-	return { box = box, gradient = gradient, label = label }
-end
-
--- Roblox has no letter spacing, so small spaces go in between.
-local function apart(text: string, size: number): string
-	return table.concat(string.split(text, ""), `<font size="{math.max(1, size // 2)}"> </font>`)
+	return { box = box, label = label }
 end
 
 function Screen.draw(self: any, view: any)
@@ -66,18 +55,13 @@ function Screen.draw(self: any, view: any)
 		r.box.Position = UDim2.fromOffset(e.x, e.y)
 		r.box.Size = UDim2.fromOffset(e.w, e.h)
 		r.box.BackgroundTransparency = if e.fill then 0 else 1
-		r.gradient.Enabled = e.low ~= nil
-		if e.low then
-			r.box.BackgroundColor3 = WHITE
-			r.gradient.Color = ColorSequence.new(colour(e.fill), colour(e.low))
-		elseif e.fill then
+		if e.fill then
 			r.box.BackgroundColor3 = colour(e.fill)
 		end
 		r.label.Visible = e.text ~= nil
 		if e.text then
-			local size = math.floor(e.size * Layout.FONT_SCALE + 0.5)
-			r.label.Text = if e.spaced then apart(e.text, size) else e.text
-			r.label.TextSize = size
+			r.label.Text = e.text
+			r.label.TextSize = math.floor(e.size + 0.5)
 			r.label.TextColor3 = colour(e.colour)
 			r.label.FontFace =
 				Font.new(Layout.FONT, if e.bold then Enum.FontWeight.Bold else Enum.FontWeight.Regular)

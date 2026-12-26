@@ -288,7 +288,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			y = y + 1,
 			w = w - 1,
 			h = h - 1,
-			over = Look.line,
+			over = Look.bone, -- only a veil, or it would hide the thing
+			fade = 0.86,
 			action = action,
 			within = { top = window.y, bottom = bottom },
 		})

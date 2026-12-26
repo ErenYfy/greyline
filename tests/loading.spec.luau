@@ -2,7 +2,7 @@
 -- The loading screen: its colours are the menus', and it fits every screen.
 local harness = require("./harness")
 local Layout = require("../src/first/Layout")
-local Style = harness.shared("Menu/Style")
+local Look = harness.shared("Menu/Look")
 
 local SIZES = { { 1920, 1080 }, { 3840, 2160 }, { 1280, 720 }, { 844, 390 }, { 1024, 768 } }
 
@@ -22,10 +22,10 @@ return {
 	["it has the colours and letters of the menus"] = function()
 		for name, colour in Layout.COLOURS do
 			for i = 1, 3 do
-				assert(colour[i] == Style[name][i], name)
+				assert(colour[i] == Look[name][i], name)
 			end
 		end
-		assert(Layout.FONT == Style.font and Layout.FONT_SCALE == Style.fontScale)
+		assert(Layout.FONT == Look.font)
 	end,
 	["everything is on the screen, and no tip is too long for its line"] = function()
 		for _, size in SIZES do
@@ -36,7 +36,7 @@ return {
 					assert(e.x + e.w <= size[1], name)
 					if e.text then
 						-- Letters are at most half as wide as they are high.
-						local wide = #e.text * e.size * 0.55 * (if e.spaced then 1.5 else 1)
+						local wide = #e.text * e.size * 0.55
 						assert(wide <= e.w, `{name}: {wide} of {e.w}`)
 					end
 				end

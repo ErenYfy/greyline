@@ -248,14 +248,16 @@ local function bodies(sheet: Sheet.Sheet, at: Column, s: number, tale: Story.Tal
 	at.y += tall
 end
 
--- A thin line up from the place, with who was there on top of it.
+-- A thin line up from the place, with who was there on top of it. Not where the
+-- words are: they say it too.
 local function pointer(sheet: Sheet.Sheet, view: View, s: number, open: number)
 	local mark = view.mark
-	if mark == nil or open <= 0 then
+	local words = px(EDGE + WIDE + 24, s)
+	if mark == nil or open <= 0 or mark.x < words then
 		return
 	end
-	local w, high = px(420, s), px(46, s)
-	local x = math.clamp(mark.x, w / 2, view.width - w / 2)
+	local w, high = math.ceil(Look.width(mark.text, Look.head, s)) + px(24, s), px(46, s)
+	local x = math.clamp(mark.x, words + w / 2, math.max(words + w / 2, view.width - w / 2))
 	local y = math.clamp(mark.y - px(120, s), 0, view.height - px(80, s))
 	Look.shade(
 		sheet,
@@ -274,7 +276,7 @@ local function pointer(sheet: Sheet.Sheet, view: View, s: number, open: number)
 	})
 	local under = y + high
 	if mark.y - px(10, s) > under and mark.y <= view.height then
-		Sheet.box(sheet, x - 1, under, 2, mark.y - px(10, s) - under, Look.text, 1 - 0.7 * open)
+		Sheet.box(sheet, mark.x - 1, under, 2, mark.y - px(10, s) - under, Look.text, 1 - 0.7 * open)
 	end
 end
 

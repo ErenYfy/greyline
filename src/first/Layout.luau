@@ -12,13 +12,12 @@ export type Element = {
 	w: number,
 	h: number,
 	fill: Colour?,
-	low: Colour?, -- what the fill turns into at the bottom
 	text: string?,
 	size: number?,
 	colour: Colour?,
 	align: ("left" | "right")?,
 	bold: boolean?,
-	spaced: boolean?,
+	look: boolean?, -- for the previews: in the letters of the menus
 }
 
 export type View = {
@@ -31,20 +30,16 @@ export type View = {
 	skip: boolean,
 }
 
-Layout.FONT = "rbxasset://fonts/families/TitilliumWeb.json"
-Layout.FONT_SCALE = 1.27
+Layout.FONT = "rbxasset://fonts/families/RobotoCondensed.json"
 Layout.COLOURS = {
-	back = { 12, 11, 9 },
-	panel = { 22, 20, 16 },
-	line = { 68, 61, 46 },
-	text = { 226, 220, 204 },
-	dim = { 152, 143, 123 },
-	accent = { 201, 165, 92 },
-	accentHigh = { 226, 197, 131 },
-	accentLow = { 184, 148, 76 },
+	back = { 9, 10, 11 },
+	line = { 66, 71, 72 },
+	text = { 224, 225, 218 },
+	dim = { 156, 161, 158 },
+	bone = { 214, 214, 203 },
 } :: { [string]: Colour }
 
-local PLACES = { raid = "HALVARD", hideout = "THE HIDEOUT", travel = "ON THE WAY" }
+local PLACES = { raid = "Halvard", hideout = "The hideout", travel = "On the way" }
 
 -- No keys in here: players can change them.
 Layout.TIPS = {
@@ -68,8 +63,8 @@ function Layout.solve(view: View): { Element }
 	local sheet: { Element } = {}
 	local function text(x: number, y: number, w: number, words: string, size: number, more: { [string]: any })
 		local high = math.max(12, size * s) -- readable on a phone too
-		local line: any = { x = x, y = y, w = w, h = math.ceil(high * Layout.FONT_SCALE) + 3 }
-		line.text, line.size, line.colour = words, high, c.text
+		local line: any = { x = x, y = y, w = w, h = math.ceil(high * 1.2) }
+		line.text, line.size, line.colour, line.look = words, high, c.text, true
 		for key, value in more do
 			line[key] = value
 		end
@@ -77,38 +72,27 @@ function Layout.solve(view: View): { Element }
 	end
 	local left, wide = px(120), width - px(240)
 
-	table.insert(sheet, { x = 0, y = 0, w = width, h = height, fill = c.panel, low = c.back })
-	-- The gold corner of the menus, big.
-	local long, thick = px(46), math.max(2, px(4))
-	local top = height // 2 - px(130)
-	table.insert(sheet, { x = left, y = top, w = long, h = thick, fill = c.accent })
-	table.insert(sheet, { x = left, y = top, w = thick, h = long, fill = c.accent })
-	text(left + px(26), top + px(20), wide, "GREYLINE", 74, { bold = true, spaced = true })
-	text(
-		left + px(30),
-		top + px(126),
-		wide,
-		PLACES[view.place] or "",
-		24,
-		{ colour = c.accent, spaced = true }
-	)
+	table.insert(sheet, { x = 0, y = 0, w = width, h = height, fill = c.back })
+	-- Where the name of the game stands in the main menu too, only bigger.
+	local top = height // 2 - px(120)
+	text(left, top, wide, "GREYLINE", 104, { bold = true })
+	text(left, top + px(128), wide, PLACES[view.place] or "", 38, { colour = c.dim })
 
-	local bar = height - px(120)
+	local bar = height - px(130)
 	local tip = Layout.TIPS[(view.tip - 1) % #Layout.TIPS + 1]
-	text(left, bar - px(112), wide, tip, 19, { colour = c.dim })
-	text(left, bar - px(44), wide * 0.7, view.step, 19, {})
+	text(left, bar - px(118), wide, tip, 28, { colour = c.dim })
+	text(left, bar - px(48), wide * 0.7, view.step, 28, {})
 	local share = math.clamp(view.share, 0, 1)
-	text(left, bar - px(44), wide, `{math.floor(share * 100 + 0.5)} %`, 19, { align = "right", bold = true })
+	text(left, bar - px(48), wide, `{math.floor(share * 100 + 0.5)} %`, 28, { align = "right", bold = true })
 	table.insert(sheet, { x = left, y = bar, w = wide, h = px(6), fill = c.line })
 	table.insert(sheet, {
 		x = left,
 		y = bar,
 		w = math.floor(wide * share + 0.5),
 		h = px(6),
-		fill = c.accentHigh,
-		low = c.accentLow,
+		fill = c.bone,
 	})
-	text(left, bar + px(22), wide, if view.skip then "Press anything to go on without waiting" else "", 17, {
+	text(left, bar + px(24), wide, if view.skip then "Press anything to go on without waiting" else "", 25, {
 		colour = c.dim,
 		align = "right",
 	})

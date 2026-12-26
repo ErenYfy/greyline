@@ -202,14 +202,17 @@ return {
 		for i = 1, 14 do
 			table.insert(sizes, { w = 0.5 + i % 5 * 0.4, d = 0.4 + i % 3 * 0.3 })
 		end
+		local function lying(size)
+			return { w = math.max(size.w, size.d), d = math.min(size.w, size.d) }
+		end
 		local spots, count = Spread.lay(sizes, 6.1, 3), 0
 		for i, a in spots do
 			if a then
 				count += 1
-				local s = sizes[i]
+				local s = lying(sizes[i])
 				assert(math.abs(a.x) + s.w / 2 <= 3.06 and math.abs(a.z) + s.d / 2 <= 1.51)
 				for j = i + 1, #sizes do
-					local b, o = spots[j], sizes[j]
+					local b, o = spots[j], lying(sizes[j])
 					assert(
 						not b
 							or math.abs(a.x - b.x) >= (s.w + o.w) / 2 - 1e-6
@@ -219,6 +222,30 @@ return {
 			end
 		end
 		assert(count >= 8)
+		-- A long gun lies across the table, not over its edge.
+		local gun = Spread.lay({ { w = 0.3, d = 3.17 } }, 4.6, 2.7)[1]
+		assert(gun and gun.turned)
+		assert(Spread.grow(Vector3.new(0.3, 0.8, 4), 0.7, 2.2, 2) == 0.5)
+	end,
+	["dying: the mark of the shot never lies on the words"] = function()
+		for x = 0, 1900, 100 do
+			local sheet: any = {}
+			EndLayout.draw(sheet, {
+				width = 1920,
+				height = 1080,
+				now = 60,
+				death = { reason = "Shot", shown = 1 },
+				open = 1,
+				mark = { x = x, y = 500, text = "A miner, 11 metres" },
+				gained = 0,
+				xp = 0,
+			}, 1)
+			for _, element in sheet do
+				if element.text == "A miner, 11 metres" then
+					assert(element.x >= 744 and element.x + element.w <= 1920)
+				end
+			end
+		end
 	end,
 	["dying: the page fits, with and without somebody to blame"] = function()
 		local result: any = { outcome = "died", time = 90, players = 0, enemies = 1, found = 0, haul = {} }
