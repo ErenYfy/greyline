@@ -21,6 +21,7 @@ Stand.GUN = 1.2
 
 Stand.place = CFrame.identity -- where the feet are; in a raid that is far from the map
 
+local SIDES: { [string]: number } = { Left = -1, Right = 1 }
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 local APART = math.rad(7) -- how far each leg goes out to its side
 -- A long gun: where its grip is, seen from the upper torso, and which way it points.
@@ -82,7 +83,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 		hold, act = at, hands
 	end
 	local pose = BodyPose.solve({ act = act, doing = 1, breath = seconds })
-	for name, side in { Left = -1, Right = 1 } do
+	for name, side in SIDES do
 		local out = CFrame.Angles(0, 0, APART * side)
 		pose.joints[`{name}Hip`] = out * pose.joints[`{name}Hip`]
 		pose.joints[`{name}Ankle`] *= out:Inverse() -- the soles stay flat
