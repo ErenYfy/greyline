@@ -5,7 +5,6 @@
 -- the camera, south.
 local ActPose = require("../View/ActPose")
 local BodyPose = require("../View/BodyPose")
-local CarryPose = require("../View/CarryPose")
 local GunTypes = require("../Guns/Types")
 
 export type Pose = {
@@ -17,26 +16,26 @@ local Stand = {}
 
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 -- Where the grip is, seen from the upper torso, and which way the gun points.
-local LONG = CFrame.new(0.88, -1.16, -1.12)
-	* CFrame.Angles(0, math.rad(82), 0)
-	* CFrame.Angles(math.rad(-42), 0, 0)
-local PISTOL = CFrame.new(1.2, -1.12, -0.85)
+local LONG = CFrame.new(0.88, -1.2, -1.12)
+	* CFrame.Angles(0, math.rad(88), 0)
+	* CFrame.Angles(math.rad(-46), 0, 0)
+local PISTOL = CFrame.new(1.1, -1.24, -0.95)
 	* CFrame.Angles(0, math.rad(50), 0)
 	* CFrame.Angles(math.rad(-58), 0, 0)
-local BESIDE = Vector3.new(0.42, 0, 0) -- the hand is on the side of the gun that is to the vest
+local HAND = Vector3.new(1.08, -0.99, -0.5) -- low at the side; its end closes round the grip
 
 function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 	local hold: CFrame? = nil
 	local act: ActPose.Pose? = nil
 	if gun then
-		local rig, body = gun.rig, BodyPose.BODY
-		local at = (if gun.hold == "pistol" then PISTOL else LONG) * CFrame.new(-rig.points.PistolGrip)
-		at += Vector3.new(0, 0.012 * math.sin(seconds * 1.7), 0)
+		local at = (if gun.hold == "pistol" then PISTOL else LONG) * CFrame.new(-gun.rig.points.PistolGrip)
+		local breath = Vector3.new(0, 0.012 * math.sin(seconds * 1.7), 0)
+		at += breath
 		-- The hands of an act are seen from between the shoulders.
-		local between = Vector3.new(0, body.rightShoulder.Y, 0)
+		local between = Vector3.new(0, BodyPose.BODY.rightShoulder.Y, 0)
 		local hands: ActPose.Pose = {
 			bag = false,
-			right = at * (CarryPose.trigger(rig) + BESIDE) - between,
+			right = HAND + breath - between,
 		}
 		hold, act = at, hands
 	end
