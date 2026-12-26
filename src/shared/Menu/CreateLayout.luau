@@ -191,9 +191,15 @@ function CreateLayout.solve(screen: Screen): Sheet.Sheet
 		middle = true,
 		action = if ready then { name = "make" } :: any else nil,
 	})
-	Look.words(sheet, screen.width * 0.5, foot - 30 * s, screen.width * 0.32, s, "Drag to turn", {
+	-- On a strip of its own: the clothes behind it have every colour.
+	local wide, high = 170 * s, 40 * s
+	local middle, top = screen.width * 0.66, foot - 40 * s
+	table.insert(
+		sheet,
+		{ x = middle - wide / 2, y = top, w = wide, h = high, fill = Look.back, fade = 0.25 } :: Sheet.Element
+	)
+	Look.words(sheet, middle - wide / 2, top + 8 * s, wide, s, "Drag to turn", {
 		size = Look.small,
-		colour = Look.dim,
 		align = "middle",
 	})
 	return sheet

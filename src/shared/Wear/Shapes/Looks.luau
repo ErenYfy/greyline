@@ -99,7 +99,7 @@ local shapes: { [string]: Types.Shape | string } = {
 				name = "Head_Hair",
 				body = "Head",
 				centre = Vector3.new(0, 0.2417, -0.005),
-				size = Vector3.new(1.2566, 1.1634, 1.3907),
+				size = Vector3.new(1.2644, 1.1634, 1.3907),
 			},
 			{
 				name = "Head_Under",
@@ -115,14 +115,14 @@ local shapes: { [string]: Types.Shape | string } = {
 			{
 				name = "Head_Hair",
 				body = "Head",
-				centre = Vector3.new(0.0004, 0.1241, 0.0983),
-				size = Vector3.new(1.3882, 1.1689, 1.4774),
+				centre = Vector3.new(-0.0026, 0.1345, 0.1006),
+				size = Vector3.new(1.4087, 1.1865, 1.4746),
 			},
 			{
 				name = "Head_Under",
 				body = "Head",
-				centre = Vector3.new(0.0004, -0.1301, 0.1035),
-				size = Vector3.new(1.3882, 0.6603, 1.467),
+				centre = Vector3.new(-0.0026, -0.1294, 0.1039),
+				size = Vector3.new(1.4087, 0.6587, 1.4678),
 			},
 		},
 	},
@@ -138,8 +138,8 @@ local shapes: { [string]: Types.Shape | string } = {
 			{
 				name = "Head_Under",
 				body = "Head",
-				centre = Vector3.new(-0.0006, -0.2189, 0.0408),
-				size = Vector3.new(1.4227, 0.8379, 1.3415),
+				centre = Vector3.new(-0.0004, -0.2189, 0.0432),
+				size = Vector3.new(1.439, 0.8379, 1.3465),
 			},
 		},
 	},

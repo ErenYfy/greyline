@@ -56,6 +56,27 @@ Looks.tones = {
 	{ 146, 142, 136 },
 } :: { Colour }
 
+-- What the skin and hair are really painted with. The game's light makes brown
+-- redder and darker, so these are greyer than the colour one clicks on; measured
+-- from pictures of the creation screen in Studio.
+local SKINS = {
+	{ 244, 203, 177 },
+	{ 209, 165, 140 },
+	{ 177, 132, 106 },
+	{ 145, 107, 85 },
+	{ 111, 81, 65 },
+	{ 82, 62, 52 },
+} :: { Colour }
+local TONES = {
+	{ 28, 28, 30 },
+	{ 57, 50, 44 },
+	{ 92, 68, 50 },
+	{ 133, 84, 56 },
+	{ 170, 137, 95 },
+	{ 209, 183, 141 },
+	{ 133, 134, 134 },
+} :: { Colour }
+
 Looks.DEFAULT = { face = "calm", skin = 2, hair = "crew", tone = 2, beard = "none" } :: Look
 
 Looks.SHORTEST, Looks.LONGEST = 3, 18 -- letters in a name
@@ -167,7 +188,7 @@ local PAINTED = { shaved = true, stubble = true } -- lies flat on the skin, so i
 -- What goes on the head. Under a hat or helmet only the hair below its edge is
 -- shown, and no beard sticks out of a mask.
 function Looks.pieces(look: Look, covered: boolean, masked: boolean): { Piece }
-	local skin, tone = Looks.skins[look.skin] or WHITE, Looks.tones[look.tone] or WHITE
+	local skin, tone = SKINS[look.skin] or WHITE, TONES[look.tone] or WHITE
 	local pieces: { Piece } = { { id = `head_{look.face}`, colour = skin } }
 	if look.hair ~= "none" then
 		local only = if PAINTED[look.hair] then nil elseif covered then "Head_Under" else "Head_Hair"
