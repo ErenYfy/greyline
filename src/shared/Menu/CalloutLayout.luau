@@ -17,10 +17,13 @@ function CalloutLayout.solve(number: number, height: number, said: { Callouts.Sa
 	local sheet: Sheet.Sheet = {}
 	local s = math.max(0.6, height / 1080)
 	local row, x, middle = math.floor(ROW * s), math.floor(LEFT * s), math.floor(height / 2)
+	if #said > 0 then
+		local h = #said * row
+		Look.shade(sheet, 0, middle - ABOVE * s - h - 14 * s, 720 * s, h + 28 * s, "right")
+	end
 	for i, line in said do
 		local y = middle - math.floor(ABOVE * s) - (#said - i + 1) * row
 		local who = Look.width(line.who, Look.body, s) + math.floor(24 * s)
-		Look.shade(sheet, 0, y, 620 * s, row, "right")
 		Look.words(sheet, x, y, who, s, line.who, { colour = Look.dim })
 		Look.words(sheet, x + who, y, 340 * s, s, line.text, { bold = true })
 	end

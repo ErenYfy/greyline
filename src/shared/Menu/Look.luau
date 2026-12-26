@@ -483,10 +483,11 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 	end
 end
 
-local SOFT = 4
+local SOFT, CORE, DARK = 6, 0.6, 0.58
 
 -- Darkness without an edge behind letters that stand on the game itself, so they
--- can be read on fog and snow too. It is full at x and gone `w` further on.
+-- can be read on fog and snow too. It starts at x, is even for the first part of
+-- `w` and gone at its end; around "middle" it does that to both sides.
 function Look.shade(
 	sheet: Sheet.Sheet,
 	x: number,
@@ -496,23 +497,43 @@ function Look.shade(
 	side: "left" | "right" | "middle",
 	fade: number?
 )
-	local wide = if side == "middle" then w / 2 else w
+	x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
+	local reach = if side == "middle" then w // 2 else w
+	local core = math.floor(reach * CORE)
+	local tail = reach - core
+	local from = if side == "right" then x else x - core
+	local wide = if side == "middle" then core * 2 else core
 	local function band(top: number, high: number, dark: number)
-		local thin = 1 - 0.65 * dark * (1 - (fade or 0))
+		local thin = 1 - DARK * dark * (1 - (fade or 0))
+		add(sheet, { x = from, y = top, w = wide, h = high, fill = Look.back, fade = thin })
 		if side ~= "right" then
-			add(
-				sheet,
-				{ x = x - wide, y = top, w = wide, h = high, fill = Look.back, fade = thin, fades = "left" }
-			)
+			add(sheet, {
+				x = from - tail,
+				y = top,
+				w = tail,
+				h = high,
+				fill = Look.back,
+				fade = thin,
+				fades = "left",
+			})
 		end
 		if side ~= "left" then
-			add(sheet, { x = x, y = top, w = wide, h = high, fill = Look.back, fade = thin, fades = "right" })
+			add(sheet, {
+				x = from + wide,
+				y = top,
+				w = tail,
+				h = high,
+				fill = Look.back,
+				fade = thin,
+				fades = "right",
+			})
 		end
 	end
-	-- Above and below it gets thinner in a few steps.
-	local step = math.max(1, math.floor(h * 0.05))
+	-- Above and below it gets thinner in small steps, but not at the edge of the screen.
+	local step = math.max(1, math.floor(h * 0.03))
 	for i = 1, SOFT do
-		local dark = i / (SOFT + 1)
+		local share = i / (SOFT + 1)
+		local dark = share * share * (3 - 2 * share)
 		if y > 0 then
 			band(y + (i - 1) * step, step, dark)
 		end

@@ -182,7 +182,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	local h = px(62, s)
 		+ (if #view.exits > 0 then gap + #view.exits * row else 0)
 		+ (if quests > 0 then gap + quests * row else 0)
-	Look.shade(sheet, view.width, 0, w + px(260, s), y + h + px(30, s), "left")
+	Look.shade(sheet, view.width, 0, px(960, s), y + h + px(50, s), "left")
 	Look.words(sheet, x, y, w, s, Sheet.clock(left), {
 		size = 50,
 		bold = true,
@@ -213,7 +213,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	y += gap
 	for i = 1, quests do
 		local quest = view.quests[i]
-		Look.words(sheet, x, y, w - px(80, s), s, quest.text, { colour = Look.dim })
+		Look.words(sheet, x, y, w - px(80, s), s, quest.text)
 		Look.words(sheet, x, y, w, s, quest.count, { align = "right" })
 		y += row
 	end
@@ -264,7 +264,7 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local leaving = exit.status == "open" and exit.leaveAt ~= nil
 	local y = math.max(TOP, px(76, s))
 	local high = px(44 + (if leaving then 100 else Look.PROMPT), s)
-	Look.shade(sheet, view.width / 2, y - px(10, s), px(900, s), high + px(24, s), "middle")
+	Look.shade(sheet, view.width / 2, y - px(24, s), px(760, s), high + px(52, s), "middle")
 	y = Look.words(sheet, 0, y, view.width, s, def.name, { size = 34, bold = true, align = "middle" })
 	if leaving then
 		local left, w = math.max(0, exit.leaveAt - view.now), px(300, s)
