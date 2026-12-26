@@ -23,7 +23,7 @@ local TURNED = 32 -- degrees a thing may stand turned away from the front
 local SHADE = 0.55 -- how much of the room's daylight gets to what stands inside
 
 type Shown = { id: string, grid: number, x: number, y: number, w: number, h: number }
-type Thing = { model: Model?, leaf: string, at: CFrame } -- `at` in studs, with its leaf shut
+type Thing = { model: Model?, leaf: string, at: CFrame } -- `at` in studs, see Layout.spot
 
 type Box = {
 	model: Model,
@@ -55,9 +55,13 @@ local function frame(box: Box, leaf: Layout.Leaf): CFrame
 	return box.model:GetPivot() * studs(box, Layout.moved(leaf, openness(box, leaf)))
 end
 
--- What stands on a shelf stays when the door opens; what lies in a drawer comes along.
+-- What stands on a shelf stays when the door opens; what lies in a drawer or in
+-- half a suitcase comes along.
 local function thingAt(box: Box, thing: Thing): CFrame
 	local leaf = box.kind.leaves[thing.leaf]
+	if leaf.carries then
+		return frame(box, leaf) * studs(box, Layout.moved(leaf, 1)):Inverse() * thing.at
+	end
 	return (if leaf.slide then frame(box, leaf) else box.model:GetPivot()) * thing.at
 end
 

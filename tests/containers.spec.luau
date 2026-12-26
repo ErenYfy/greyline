@@ -86,6 +86,56 @@ return {
 			end
 		end
 	end,
+	["a lid goes up, an oven door comes down and a suitcase falls open on the ground"] = function()
+		local function at(kind: string, leaf: string, point: any): any
+			return Containers.moved(Containers.kinds[kind].leaves[leaf], 1) * point
+		end
+		for _, kind in { "chest", "longbox" } do
+			local front = at(kind, "Lid", Vector3.new(0, 0.44, 0.2))
+			assert(front.Y > 0.6 and front.Z < -0.2, `{kind}: {front}`)
+		end
+		local top = at("stove", "Door1", Vector3.new(0, 0.7, 0.3))
+		assert(top.Y < 0.42 and top.Z > 0.6, tostring(top))
+		-- Its two outer sides are down, its two insides are up.
+		local front, back =
+			at("suitcase", "Top", Vector3.new(0, 0.3, 0.11)),
+			at("suitcase", "Bottom", Vector3.new(0, 0.3, -0.12))
+		assert(front.Z > 0.25 and back.Z < -0.25)
+		assert(math.abs(front.Y) < 0.03 and math.abs(back.Y) < 0.03, `{front} {back}`)
+		assert(at("suitcase", "Top", Vector3.new(0, 0.3, 0.02)).Y > front.Y)
+	end,
+	["every piece of furniture holds what belongs in it"] = function()
+		local random = math.random
+		local function each(kind: string, check: (def: any) -> boolean)
+			local data, found = Containers.kinds[kind], 0
+			for _ = 1, 200 do
+				local root = LootRoll.furniture(data.root, data.loot, newUid(), random)
+				for _, grid in root.grids do
+					for _, placed in grid do
+						found += 1
+						local def = Items.get(placed.item.id)
+						assert(check(def), `{def.id} in a {kind}`)
+					end
+				end
+			end
+			assert(found > 60, `{found} things in 200 of {kind}`)
+		end
+		each("stove", function(def)
+			return def.food ~= nil or def.id == "tea_tin"
+		end)
+		each("suitcase", function(def)
+			return not def.gun and not def.armor and not def.magazine
+		end)
+		each("linen", function(def)
+			return not def.food and not def.gun and not def.armor
+		end)
+		each("dresser", function(def)
+			return not def.food and not def.gun
+		end)
+		each("longbox", function(def)
+			return not def.food
+		end)
+	end,
 	["food is behind the doors and small things are in the drawers"] = function()
 		local random = harness.random and harness.random(4) or math.random
 		local food, all, empty = 0, 0, 0

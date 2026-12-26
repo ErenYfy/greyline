@@ -24,6 +24,7 @@ local Mover = require("./Mover")
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Outlook = require("./Outlook")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
@@ -39,7 +40,8 @@ local RaidHud = {}
 local SHOW = 8 -- seconds the clock stays up
 local START_SHOW = 15 -- longer when the raid begins
 local HURT_SHOW = 5 -- the body stays this long after the last trouble is over
-local DYING = 1.2 -- seconds until the end is all there
+local FALLING = 0.75 -- seconds you still see yourself go down
+local DYING = 0.8 -- seconds until the end is all there
 
 type State = {
 	phase: "waiting" | "running" | "over",
@@ -52,6 +54,8 @@ type State = {
 
 local player = Players.LocalPlayer
 local state: State = { phase = "waiting", here = 0, expected = 1, endsAt = nil, exits = {}, squad = {} }
+local told = false -- the server said how it stands
+local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
 local resultAt = 0
@@ -203,7 +207,7 @@ local function death(): EndLayout.Death?
 		and {
 			reason = if how then how.reason else "",
 			tale = if how then how.tale else nil,
-			shown = math.clamp((os.clock() - at) / DYING, 0, 1),
+			shown = math.clamp((os.clock() - at - FALLING) / DYING, 0, 1),
 		}
 end
 
@@ -212,8 +216,14 @@ function RaidHud.waiting(): boolean
 	return state.phase == "waiting"
 end
 
+-- And whether the page about it is on the screen.
+function RaidHud.outlook(): boolean
+	return told and state.phase == "waiting" and screen ~= nil and screen.Enabled
+end
+
 function RaidHud.start()
 	local gui = Own.screen("Raid", 20) -- the result covers an open inventory
+	screen = gui
 	local view = SheetView.new(gui)
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
@@ -223,7 +233,7 @@ function RaidHud.start()
 		if new.phase == "running" and (state.phase ~= "running" or result) then
 			ProgressClient.mark()
 		end
-		state, result = new, nil
+		state, result, told = new, nil, true
 		Watching.stop()
 	end)
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
@@ -293,6 +303,7 @@ function RaidHud.start()
 			phase = state.phase,
 			here = state.here,
 			expected = state.expected,
+			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = state.exits,
 			showing = os.clock() < showUntil and not Input.inMenu(),

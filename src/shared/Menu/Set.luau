@@ -87,7 +87,7 @@ function Set.sketch(home: boolean?): Sketch.Sketch
 	s:overlay("leak", WEST + 0.08, 8, -18, 4, 6, "east")
 	-- Light: a lamp from the front left on the face, daylight on the shoulders
 	-- from behind, and tired lamps all the way down.
-	s:light(-6.5, 8.6, 8.5, 22, 0.8, WARM)
+	s:light(-6.5, 8.6, 8.5, 22, 0.58, WARM)
 	s:light(5.5, 9.4, -8, 18, 1.6, COLD)
 	s:light(-7, 7.6, -7, 12, 0.35, WARM)
 	for _, z in { -24, -45 } do
@@ -126,6 +126,10 @@ Set.MENU = { x = 0.61, top = 0.19, bottom = 0.965, field = 32, turn = 3, tip = -
 
 -- Making a soldier: close to the head, right of the middle.
 Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 } :: Shot
+
+-- The introduction: at the right edge, the words are left of them.
+Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = -4 } :: Shot
+
 -- Back home: closer and from higher up, so that the table is seen from above.
 Set.HOME = { x = 0.7, top = 0.05, bottom = 0.8, field = 34, turn = 0, tip = -24 } :: Shot
 
