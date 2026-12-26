@@ -17,67 +17,110 @@ Looks.faces = {
 	{ id = "sharp", name = "Sharp" },
 	{ id = "soft", name = "Young" },
 	{ id = "old", name = "Old" },
+	{ id = "smirk", name = "Smirking" },
+	{ id = "angry", name = "Angry" },
+	{ id = "freckled", name = "Freckled" },
+	{ id = "blind", name = "Blind eye" },
+	{ id = "paint", name = "War paint" },
+	{ id = "plaster", name = "Broken nose" },
+	{ id = "cold", name = "Cold" },
+	{ id = "bright", name = "Wide awake" },
+	{ id = "heavy", name = "Grim" },
+	{ id = "steady", name = "Steady" },
+	{ id = "worn", name = "Weathered" },
+	{ id = "cut", name = "Stitched up" },
 } :: { Choice }
 
 Looks.hairs = {
 	{ id = "crew", name = "Crew cut" },
-	{ id = "parted", name = "Side part" },
-	{ id = "messy", name = "Messy" },
-	{ id = "swept", name = "Combed back" },
-	{ id = "tied", name = "Tied back" },
-	{ id = "bob", name = "Chin length" },
+	{ id = "tight", name = "High and tight" },
+	{ id = "buzz", name = "Buzz cut" },
 	{ id = "shaved", name = "Shaved" },
 	{ id = "none", name = "Bald" },
+	{ id = "receding", name = "Receding" },
+	{ id = "parted", name = "Side part" },
+	{ id = "swept", name = "Combed back" },
+	{ id = "quiff", name = "Quiff" },
+	{ id = "undercut", name = "Undercut" },
+	{ id = "messy", name = "Messy" },
+	{ id = "curly", name = "Curly" },
+	{ id = "afro", name = "Afro" },
+	{ id = "braids", name = "Braids" },
+	{ id = "dreads", name = "Dreadlocks" },
+	{ id = "mohawk", name = "Mohawk" },
+	{ id = "knot", name = "Top knot" },
+	{ id = "tied", name = "Tied back" },
+	{ id = "bob", name = "Chin length" },
+	{ id = "bangs", name = "Fringe" },
+	{ id = "long", name = "Long" },
 } :: { Choice }
 
 Looks.beards = {
 	{ id = "none", name = "None" },
+	{ id = "shadow", name = "Unshaven" },
 	{ id = "stubble", name = "Stubble" },
 	{ id = "moustache", name = "Moustache" },
+	{ id = "handlebar", name = "Handlebar" },
+	{ id = "horseshoe", name = "Horseshoe" },
+	{ id = "goatee", name = "Goatee" },
+	{ id = "chops", name = "Sideburns" },
+	{ id = "boxed", name = "Trimmed beard" },
 	{ id = "full", name = "Full beard" },
+	{ id = "grown", name = "Long beard" },
+	{ id = "braided", name = "Braided beard" },
 } :: { Choice }
 
 Looks.skins = {
+	{ 246, 218, 198 },
 	{ 240, 206, 180 },
 	{ 214, 174, 142 },
 	{ 190, 140, 105 },
 	{ 158, 110, 78 },
 	{ 120, 78, 54 },
 	{ 84, 54, 40 },
+	{ 58, 38, 30 },
 } :: { Colour }
 
 Looks.tones = {
 	{ 28, 25, 24 },
 	{ 58, 42, 32 },
 	{ 96, 62, 38 },
+	{ 122, 48, 30 },
 	{ 146, 82, 44 },
 	{ 184, 146, 92 },
 	{ 214, 190, 144 },
+	{ 232, 220, 196 },
 	{ 146, 142, 136 },
+	{ 214, 212, 206 },
 } :: { Colour }
 
 -- What the skin and hair are really painted with. The game's light makes brown
 -- redder and darker, so these are greyer than the colour one clicks on; measured
 -- from pictures of the creation screen in Studio.
 local SKINS = {
+	{ 249, 216, 196 },
 	{ 244, 203, 177 },
 	{ 209, 165, 140 },
 	{ 177, 132, 106 },
-	{ 145, 107, 85 },
-	{ 111, 81, 65 },
-	{ 82, 62, 52 },
+	{ 145, 107, 84 },
+	{ 111, 81, 64 },
+	{ 81, 61, 52 },
+	{ 56, 49, 43 },
 } :: { Colour }
 local TONES = {
 	{ 28, 28, 30 },
-	{ 57, 50, 44 },
+	{ 56, 52, 45 },
 	{ 92, 68, 50 },
+	{ 113, 57, 43 },
 	{ 133, 84, 56 },
-	{ 170, 137, 95 },
-	{ 209, 183, 141 },
+	{ 170, 137, 96 },
+	{ 209, 183, 142 },
+	{ 238, 218, 194 },
 	{ 133, 134, 134 },
+	{ 209, 210, 204 },
 } :: { Colour }
 
-Looks.DEFAULT = { face = "calm", skin = 2, hair = "crew", tone = 2, beard = "none" } :: Look
+Looks.DEFAULT = { face = "calm", skin = 3, hair = "crew", tone = 2, beard = "none" } :: Look
 
 Looks.SHORTEST, Looks.LONGEST = 3, 18 -- letters in a name
 
@@ -183,14 +226,20 @@ function Looks.random(roll: (most: number) -> number): Look
 end
 
 local WHITE: Colour = { 255, 255, 255 }
-local PAINTED = { shaved = true, stubble = true } -- lies flat on the skin, so it fits under anything
+-- Lies flat on the skin, so it fits under anything.
+local PAINTED = { shaved = true, buzz = true, stubble = true, shadow = true }
+-- Only on top; around it the head is shaved, and under a hat nothing else is seen.
+local SHAVEN = { mohawk = true, tight = true, knot = true, undercut = true }
 
 -- What goes on the head. Under a hat or helmet only the hair below its edge is
 -- shown, and no beard sticks out of a mask.
 function Looks.pieces(look: Look, covered: boolean, masked: boolean): { Piece }
 	local skin, tone = SKINS[look.skin] or WHITE, TONES[look.tone] or WHITE
 	local pieces: { Piece } = { { id = `head_{look.face}`, colour = skin } }
-	if look.hair ~= "none" then
+	if SHAVEN[look.hair] then
+		table.insert(pieces, { id = "hair_shaved", colour = tone })
+	end
+	if look.hair ~= "none" and not (SHAVEN[look.hair] and covered) then
 		local only = if PAINTED[look.hair] then nil elseif covered then "Head_Under" else "Head_Hair"
 		table.insert(pieces, { id = `hair_{look.hair}`, only = only, colour = tone })
 	end

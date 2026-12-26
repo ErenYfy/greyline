@@ -76,6 +76,9 @@ return {
 		end
 		assert(ids(false, false) == "head_calm hair_bobHead_Hair beard_full")
 		assert(ids(true, true) == "head_calm hair_bobHead_Under")
+		look = Looks.read("calm,1,mohawk,1,shadow")
+		assert(ids(false, false) == "head_calm hair_shaved hair_mohawkHead_Hair beard_shadow")
+		assert(ids(true, true) == "head_calm hair_shaved beard_shadow", "only what lies flat")
 		for id, shape in Shapes.all do
 			for _, piece in if shape.kind == "hair" then shape.pieces else {} do
 				if piece.name == "Head_Under" then

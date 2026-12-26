@@ -64,6 +64,15 @@ local function pick(
 		bold = true,
 		align = "middle",
 	})
+	for i, choice in list do
+		if choice.id == id then
+			Look.words(sheet, x + arrow, y + 17 * s, w - arrow * 2 - 12 * s, s, `{i}/{#list}`, {
+				size = Look.small,
+				colour = Look.dim,
+				align = "right",
+			})
+		end
+	end
 end
 
 local function colours(

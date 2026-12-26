@@ -19,6 +19,18 @@ local shapes: { [string]: Types.Shape | string } = {
 	head_sharp = "head_calm",
 	head_soft = "head_calm",
 	head_old = "head_calm",
+	head_smirk = "head_calm",
+	head_angry = "head_calm",
+	head_freckled = "head_calm",
+	head_blind = "head_calm",
+	head_paint = "head_calm",
+	head_plaster = "head_calm",
+	head_cold = "head_calm",
+	head_bright = "head_calm",
+	head_heavy = "head_calm",
+	head_steady = "head_calm",
+	head_worn = "head_calm",
+	head_cut = "head_calm",
 	hair_shaved = {
 		kind = "hair",
 		pieces = {
@@ -30,6 +42,7 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 	},
+	hair_buzz = "hair_shaved",
 	beard_stubble = {
 		kind = "beard",
 		pieces = {
@@ -37,10 +50,11 @@ local shapes: { [string]: Types.Shape | string } = {
 				name = "Head_Beard",
 				body = "Head",
 				centre = Vector3.new(0, 0, 0),
-				size = Vector3.new(1.216, 1.216, 1.216),
+				size = Vector3.new(1.226, 1.226, 1.226),
 			},
 		},
 	},
+	beard_shadow = "beard_stubble",
 	hair_crew = {
 		kind = "hair",
 		pieces = {
@@ -143,6 +157,186 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 	},
+	hair_tight = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0, 0.5106, -0.0725),
+				size = Vector3.new(1.1521, 0.384, 1.2969),
+			},
+		},
+	},
+	hair_mohawk = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0.0004, 0.4165, -0.011),
+				size = Vector3.new(0.2422, 0.9642, 1.6219),
+			},
+		},
+	},
+	hair_undercut = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(-0.0371, 0.5469, -0.0587),
+				size = Vector3.new(1.2436, 0.4291, 1.31),
+			},
+		},
+	},
+	hair_knot = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0.0013, 0.589, 0.0038),
+				size = Vector3.new(1.2218, 0.4612, 1.248),
+			},
+		},
+	},
+	hair_quiff = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0, 0.2563, -0.0368),
+				size = Vector3.new(1.2856, 1.1926, 1.4069),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(0, -0.07, 0),
+				size = Vector3.new(1.232, 0.54, 1.232),
+			},
+		},
+	},
+	hair_curly = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(-0.0041, 0.2021, 0.0204),
+				size = Vector3.new(1.4742, 1.0841, 1.4479),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(0, -0.07, 0),
+				size = Vector3.new(1.26, 0.54, 1.26),
+			},
+		},
+	},
+	hair_afro = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(-0.0016, 0.219, 0.0499),
+				size = Vector3.new(1.6501, 1.2501, 1.5851),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(0, -0.1009, 0),
+				size = Vector3.new(1.26, 0.6017, 1.26),
+			},
+		},
+	},
+	hair_braids = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0.0018, 0.1075, 0.0018),
+				size = Vector3.new(1.3704, 1.1565, 1.3617),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(0, -0.1009, 0),
+				size = Vector3.new(1.26, 0.6017, 1.26),
+			},
+		},
+	},
+	hair_dreads = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0.0002, 0.2027, 0.0421),
+				size = Vector3.new(1.5779, 1.21, 1.4982),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(-0.0006, -0.1012, 0.0654),
+				size = Vector3.new(1.4942, 0.6023, 1.3907),
+			},
+		},
+	},
+	hair_long = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(-0.0019, -0.1067, 0.0325),
+				size = Vector3.new(1.4706, 1.6581, 1.4135),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(-0.0051, -0.3679, 0.0411),
+				size = Vector3.new(1.4281, 1.1357, 1.3422),
+			},
+		},
+	},
+	hair_bangs = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(-0.0019, 0.0905, 0.0017),
+				size = Vector3.new(1.4706, 1.3371, 1.4751),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(0.0046, -0.2189, 0.0421),
+				size = Vector3.new(1.4205, 0.8378, 1.3441),
+			},
+		},
+	},
+	hair_receding = {
+		kind = "hair",
+		pieces = {
+			{
+				name = "Head_Hair",
+				body = "Head",
+				centre = Vector3.new(0, 0.1741, 0.0351),
+				size = Vector3.new(1.2801, 1.0283, 1.2092),
+			},
+			{
+				name = "Head_Under",
+				body = "Head",
+				centre = Vector3.new(0, -0.07, 0),
+				size = Vector3.new(1.24, 0.54, 1.24),
+			},
+		},
+	},
 	beard_full = {
 		kind = "beard",
 		pieces = {
@@ -162,6 +356,83 @@ local shapes: { [string]: Types.Shape | string } = {
 				body = "Head",
 				centre = Vector3.new(0, -0.255, -0.6189),
 				size = Vector3.new(0.383, 0.1185, 0.0469),
+			},
+		},
+	},
+	beard_goatee = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(0, -0.4205, -0.5518),
+				size = Vector3.new(0.5596, 0.4494, 0.2448),
+			},
+		},
+	},
+	beard_boxed = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(-0.0011, -0.2915, -0.4092),
+				size = Vector3.new(1.2994, 0.6231, 0.4827),
+			},
+		},
+	},
+	beard_chops = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(0, -0.2891, -0.3787),
+				size = Vector3.new(1.3599, 0.6582, 0.5652),
+			},
+		},
+	},
+	beard_handlebar = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(0, -0.2489, -0.6216),
+				size = Vector3.new(0.3935, 0.1607, 0.0522),
+			},
+		},
+	},
+	beard_horseshoe = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(0, -0.3928, -0.5572),
+				size = Vector3.new(0.4207, 0.394, 0.2291),
+			},
+		},
+	},
+	beard_grown = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(0.0009, -0.5745, -0.4114),
+				size = Vector3.new(1.3408, 1.1889, 0.6636),
+			},
+		},
+	},
+	beard_braided = {
+		kind = "beard",
+		pieces = {
+			{
+				name = "Head_Beard",
+				body = "Head",
+				centre = Vector3.new(0.0009, -0.5552, -0.3928),
+				size = Vector3.new(1.3408, 1.1505, 0.6264),
 			},
 		},
 	},
