@@ -89,6 +89,9 @@ def film(job):
             "round": model(folder, round, here) if round else [],
             "clip": model(folder, clip, here) if clip else [],
         }
+        # What comes out of a bag or a box.
+        others = sorted({f["given"]["id"] for f in data["frames"] if f.get("given")})
+        everything["given"] = {other: model(folder, other, here) for other in others}
         json.dump(everything, open(f"{here}/model.json", "w"))
     subprocess.run(
         ["node", os.path.join(HERE, "moves.js"), here, size, str(every)], check=True, cwd=HERE

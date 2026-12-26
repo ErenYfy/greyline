@@ -43,6 +43,8 @@ scene.add(view);
 const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 2000);
 
 const gun = await build(scene, models.gun), round = await build(scene, models.round), clip = await build(scene, models.clip);
+const given = {};
+for (const [id, meshes] of Object.entries(models.given || {})) given[id] = await build(scene, meshes);
 const sleeve = new THREE.MeshStandardMaterial({ color: 0x474f38, roughness: 0.95 });
 const block = () => {
   const ob = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sleeve);
@@ -52,6 +54,7 @@ const block = () => {
   return ob;
 };
 const arms = [block(), block(), block(), block()];
+const bits = [];
 const caseShape = new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8);
 const brassLook = new THREE.MeshStandardMaterial({ color: 0xc49c54, metalness: 0.9, roughness: 0.35 });
 const cases = [];
@@ -75,6 +78,17 @@ window.draw = (i, small) => {
     } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
   }
   f.blocks.forEach((b, n) => arms[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size)));
+  (f.bits || []).forEach((b, n) => {
+    if (!bits[n]) (bits[n] = block()), (bits[n].material = new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+    bits[n].material.color.setHex(b.color);
+    bits[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size));
+  });
+  bits.forEach((ob, n) => (ob.visible = n < (f.bits || []).length));
+  for (const [id, set] of Object.entries(given))
+    for (const [name, ob] of Object.entries(set)) {
+      ob.visible = !!f.given && f.given.id === id && (!f.given.core || f.given.core === name);
+      if (ob.visible) ob.matrix.copy(matrix(f.given.at));
+    }
   const useClip = f.clip && Object.keys(clip).length > 0;
   for (const [set, on] of [[round, !useClip], [clip, useClip]])
     for (const ob of Object.values(set)) {
@@ -92,7 +106,7 @@ window.draw = (i, small) => {
   flashLight.intensity = f.flash ? 14 : 0;
   flash.position.set(...data.muzzle).applyMatrix4(base);
   flashLight.position.copy(flash.position);
-  view.quaternion.setFromEuler(new THREE.Euler(f.climb, f.turned, f.roll, "YXZ")).invert();
+  view.quaternion.setFromEuler(new THREE.Euler(...(f.head || [f.climb, f.turned, f.roll]), "YXZ")).invert();
   scene.background.setHex(0x9db4cf);
   camera.fov = f.fov;
   camera.updateProjectionMatrix();

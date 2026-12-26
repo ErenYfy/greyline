@@ -1,10 +1,10 @@
 --!strict
 -- How each medical item, food, drink and quest tool is used: the move of the
--- hands (View/UsePose), the pieces of the model that come off or turn, and the
--- sound that goes with it.
+-- hands (View/UsePose), the pieces of the model that come off or turn, what is
+-- taken out of it or wound round the arm, and the sound others hear.
 export type Move =
 	"wrap" -- round the left forearm
-	| "strap" -- laid on the forearm and tightened
+	| "strap" -- a loop over the forearm, tightened
 	| "splint" -- pressed along the forearm
 	| "inject" -- into the forearm
 	| "taste" -- opened and brought to the mouth
@@ -14,6 +14,20 @@ export type Move =
 	| "set" -- put down and switched on
 	| "photo" -- held up to the eyes
 
+-- What a bit of it looks like once it's off its roll or out of its foil.
+-- Colours in client/ItemView.
+export type Cloth =
+	"gauze"
+	| "olive"
+	| "elastic"
+	| "foam"
+	| "black"
+	| "tan"
+	| "red"
+	| "thread"
+	| "tablet"
+	| "coated"
+
 export type Use = {
 	move: Move,
 	sound: string,
@@ -21,36 +35,84 @@ export type Use = {
 	piece: string?, -- the mesh the other hand works or takes
 	pouch: string?, -- the mesh that's thrown away first
 	takes: boolean?, -- `piece` is eaten
+	cloth: Cloth?, -- what goes round the arm, or the pill
+	tip: Cloth?, -- the loose end of a strap
+	flat: string?, -- the mesh of a strap that lies folded; on the arm it's a loop of cloth instead
+	gives: { string }?, -- items that come out of it, one after the other
+	feel: ("tin" | "can" | "soft" | "hard")?, -- how it opens and what a bite sounds like
 }
 
 local uses: { [string]: Use } = {
-	bandage = { move = "wrap", sound = "bandage", piece = "Item_Roll", pouch = "Item_Pouch" },
-	bandage_elastic = { move = "wrap", sound = "bandage" },
-	gauze_clotweave = { move = "wrap", sound = "bandage", piece = "Item_Gauze", pouch = "Item_Pouch" },
-	tourniquet = { move = "strap", sound = "tourniquet", opens = "rod", piece = "Item_Rod" },
-	tourniquet_ratchet = { move = "strap", sound = "tourniquet", opens = "ratchet", piece = "Item_Ratchet" },
-	splint = { move = "wrap", sound = "splint" },
+	bandage = {
+		move = "wrap",
+		sound = "bandage",
+		piece = "Item_Roll",
+		pouch = "Item_Pouch",
+		cloth = "olive",
+	},
+	bandage_elastic = { move = "wrap", sound = "bandage", cloth = "elastic" },
+	gauze_clotweave = {
+		move = "wrap",
+		sound = "bandage",
+		piece = "Item_Gauze",
+		pouch = "Item_Pouch",
+		cloth = "gauze",
+	},
+	tourniquet = {
+		move = "strap",
+		sound = "tourniquet",
+		opens = "rod",
+		piece = "Item_Rod",
+		flat = "Item_Strap",
+		cloth = "black",
+		tip = "red",
+	},
+	tourniquet_ratchet = {
+		move = "strap",
+		sound = "tourniquet",
+		opens = "ratchet",
+		piece = "Item_Ratchet",
+		flat = "Item_Strap",
+		cloth = "tan",
+		tip = "tan",
+	},
+	splint = { move = "wrap", sound = "splint", cloth = "foam" },
 	splint_alu = { move = "splint", sound = "splint" },
-	painkillers = { move = "share", sound = "pills", piece = "Item_Blister" },
-	painkiller_calmex = { move = "share", sound = "pills", piece = "Item_Blister" },
+	painkillers = { move = "share", sound = "pills", piece = "Item_Blister", cloth = "tablet" },
+	painkiller_calmex = { move = "share", sound = "pills", piece = "Item_Blister", cloth = "coated" },
 	painkiller_numbra = { move = "inject", sound = "injector" },
-	medkit_pocket = { move = "kit", sound = "medkit" },
-	medkit_car = { move = "kit", sound = "kit" },
-	medkit_field = { move = "kit", sound = "medkit" },
-	medkit_ward = { move = "kit", sound = "kit" },
+	medkit_pocket = { move = "kit", sound = "medkit", gives = { "gauze_clotweave" } },
+	medkit_car = { move = "kit", sound = "kit", gives = { "bandage_elastic", "bandage" } },
+	medkit_field = { move = "kit", sound = "medkit", gives = { "bandage", "gauze_clotweave" } },
+	medkit_ward = {
+		move = "kit",
+		sound = "kit",
+		gives = { "gauze_clotweave", "bandage_elastic", "painkiller_numbra" },
+	},
 	surgery_suture = { move = "sew", sound = "surgery", piece = "Item_Packs" },
 	surgery_kit = { move = "sew", sound = "surgery" },
-	ration_can = { move = "taste", sound = "tin", opens = "opener", piece = "Item_Opener" },
-	stew_can = { move = "taste", sound = "tin", opens = "tab", piece = "Item_Tab" },
-	sprats_tin = { move = "taste", sound = "tin", opens = "tab", piece = "Item_Tab" },
-	crackers = { move = "share", sound = "wrapper", piece = "Item_Crackers", takes = true },
-	chocolate_bar = { move = "taste", sound = "wrapper", opens = "wrap", piece = "Item_Wrap" },
-	energy_bar = { move = "taste", sound = "wrapper", opens = "wrap" },
-	ration_frp2 = { move = "share", sound = "wrapper" },
+	ration_can = { move = "taste", sound = "tin", opens = "opener", piece = "Item_Opener", feel = "tin" },
+	stew_can = { move = "taste", sound = "tin", opens = "tab", piece = "Item_Tab", feel = "tin" },
+	sprats_tin = { move = "taste", sound = "tin", opens = "tab", piece = "Item_Tab", feel = "tin" },
+	crackers = { move = "share", sound = "wrapper", piece = "Item_Crackers", takes = true, feel = "hard" },
+	chocolate_bar = {
+		move = "taste",
+		sound = "wrapper",
+		opens = "wrap",
+		piece = "Item_Wrap",
+		feel = "hard",
+	},
+	energy_bar = { move = "taste", sound = "wrapper", opens = "wrap", feel = "soft" },
+	ration_frp2 = {
+		move = "share",
+		sound = "wrapper",
+		gives = { "crackers", "chocolate_bar", "energy_bar" },
+		feel = "hard",
+	},
 	water_bottle = { move = "taste", sound = "bottle", opens = "cap", piece = "Item_Cap" },
 	juice_carton = { move = "taste", sound = "carton", opens = "cap", piece = "Item_Cap" },
-	energy_voltra = { move = "taste", sound = "can", opens = "tab", piece = "Item_Tab" },
-	coffee_can = { move = "taste", sound = "can", opens = "tab", piece = "Item_Tab" },
+	energy_voltra = { move = "taste", sound = "can", opens = "tab", piece = "Item_Tab", feel = "can" },
+	coffee_can = { move = "taste", sound = "can", opens = "tab", piece = "Item_Tab", feel = "can" },
 	-- Quest tools.
 	signal_beacon = { move = "set", sound = "device" },
 	trail_camera = { move = "set", sound = "device" },
@@ -62,6 +124,13 @@ local Using = {}
 -- What a quest wants set down may be anything; everything else is a bag.
 function Using.get(id: string, placed: boolean?): Use
 	return uses[id] or { move = if placed then "set" else "kit", sound = "kit" }
+end
+
+-- The one mesh of it that matters once it's out of its pack: the roll without
+-- its pouch, the crackers without the bag. Nil for all of it.
+function Using.core(id: string): string?
+	local use = uses[id]
+	return if use and (use.pouch or use.takes) then use.piece else nil
 end
 
 function Using.known(id: string): boolean

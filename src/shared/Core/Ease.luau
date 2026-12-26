@@ -27,6 +27,22 @@ function Ease.ramp(t: number, from: number, to: number): number
 	return Ease.smooth((t - from) / (to - from))
 end
 
+-- Like `ramp`, but with weight: it sets off slowly, arrives with speed, goes a
+-- little too far and settles. `give` is how hard it arrives; 0 stops dead.
+local BOUNCE, STILL = 24, 13 -- radians per second it swings with, and how soon that dies down
+function Ease.land(t: number, from: number, to: number, give: number?): number
+	local length = to - from
+	local speed = give or 0.7
+	local u = (t - from) / length
+	if u <= 0 then
+		return 0
+	elseif u < 1 then
+		return u * u * (3 - 2 * u) + speed * u * u * (u - 1)
+	end
+	local since = t - to
+	return 1 + speed / length / BOUNCE * math.sin(BOUNCE * since) * math.exp(-STILL * since)
+end
+
 -- 0 outside, 1 between b and c, ramps on both sides.
 function Ease.window(t: number, a: number, b: number, c: number, d: number): number
 	return Ease.ramp(t, a, b) * (1 - Ease.ramp(t, c, d))
