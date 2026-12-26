@@ -478,11 +478,12 @@ function GunsmithLayout.solve(input: Input): Output
 	end
 	-- Seen from the front or the back all of them lie on one spot: then they stand
 	-- in a row on either side of the gun, with a line to where they belong.
-	local low: number, high: number = math.huge, -math.huge
+	local leftmost, rightmost = math.huge, -math.huge
 	for _, p in points do
-		low, high = math.min(low, p.tx), math.max(high, p.tx)
+		leftmost = math.min(leftmost, p.tx)
+		rightmost = math.max(rightmost, p.tx)
 	end
-	local ended = #points > 4 and high - low < size * NARROW
+	local ended = #points > 4 and rightmost - leftmost < size * NARROW
 	if ended then
 		table.sort(points, function(a: Point, b: Point): boolean
 			return if a.ty == b.ty then a.tx < b.tx else a.ty < b.ty
@@ -497,9 +498,9 @@ function GunsmithLayout.solve(input: Input): Output
 				one, other = other, one
 			end
 			local y = middle + ((i - 1) / 2 - (rows - 1) / 2) * size * 1.5
-			one.x, one.y = low - size * BESIDE, y
+			one.x, one.y = leftmost - size * BESIDE, y
 			if other then
-				other.x, other.y = high + size * BESIDE, y
+				other.x, other.y = rightmost + size * BESIDE, y
 			end
 		end
 	end
