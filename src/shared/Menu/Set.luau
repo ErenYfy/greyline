@@ -177,6 +177,9 @@ Set.HOME = { x = 0.67, top = 0.06, bottom = 0.76, field = 34, turn = 0, tip = -2
 -- A trader: from the belt up over their table, right of the shelf and above the deal.
 Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot
 
+-- A trader with a quest: between the list and what they want.
+Set.TALK = { x = 0.526, top = 0.19, bottom = 0.73, field = 34, turn = 0, tip = -14 } :: Shot
+
 local TALL = 5.5 -- feet to helmet
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.

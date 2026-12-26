@@ -545,21 +545,6 @@ local function making(
 	end
 end
 
--- A text in as many lines as it needs.
-local function lines(text: string, w: number, size: number, s: number): { string }
-	local list, line = {}, ""
-	for word in string.gmatch(text, "%S+") do
-		local longer = if line == "" then word else `{line} {word}`
-		if Look.width(longer, size, s) > w and line ~= "" then
-			table.insert(list, line)
-			longer = word
-		end
-		line = longer
-	end
-	table.insert(list, line)
-	return list
-end
-
 -- The panel of one room, on the right.
 local function panel(
 	sheet: Sheet.Sheet,
@@ -582,7 +567,7 @@ local function panel(
 	local level = Hideout.level(state, id)
 	local note = if level > 0 then `Level {level} of {#room.steps}` else "Not built"
 	y = Look.heading(sheet, x, y, w, s, room.name, note)
-	for _, line in lines(room.about, w, Look.small, s) do
+	for _, line in Look.lines(room.about, w, Look.small, s) do
 		y = Look.words(sheet, x, y, w, s, line, { size = Look.small, colour = Look.dim })
 	end
 	y = upgrade(sheet, area, view, id, state, stash, x, y + px(10), w) + px(GAP)

@@ -274,7 +274,9 @@ do
 	for key, value in more do
 		view[key] = value
 	end
-	save(name, QuestLayout.solve(view), "#000")
+	-- Behind it the trader from tools/map/set.luau, if their picture is there.
+	local shown = QuestLayout.shown(progress, view.tab, view.chosen, view.unix)
+	save(name, QuestLayout.solve(view), `#000 url(talk-{shown.trader}.png) center/cover`)
 end
 local record = Record.new()
 progress.record = record
