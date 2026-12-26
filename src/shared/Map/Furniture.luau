@@ -14,6 +14,7 @@ export type Leaf = {
 	turn: number?, -- degrees
 	rise: number?, -- how far it's lifted by turning, like a suitcase over its edge
 	slide: number?, -- a drawer comes out this far
+	back: number?, -- how far open it stays once it's searched, where it would hide what is under it
 	carries: boolean?, -- things lie in it once it's open, and turn with it
 	time: number, -- seconds
 	sound: string,
@@ -73,6 +74,7 @@ local kinds: { [string]: Kind } = {
 				name = "Drawer1",
 				with = { "Board", "Cutlery" },
 				slide = 0.25,
+				back = 0.25,
 				time = 0.55,
 				sound = "furniture/cutlery_open",
 				handle = Vector3.new(-0.28, 1.06, 0.29),
@@ -81,6 +83,7 @@ local kinds: { [string]: Kind } = {
 				name = "Drawer2",
 				with = { "Cloth" },
 				slide = 0.21,
+				back = 0.25,
 				time = 0.55,
 				sound = "furniture/drawer_open",
 				handle = Vector3.new(0.277, 1.06, 0.29),
@@ -280,6 +283,7 @@ local kinds: { [string]: Kind } = {
 				name = "Drawer",
 				with = {},
 				slide = 0.27,
+				back = 0.25,
 				time = 0.6,
 				sound = "furniture/drawer_open",
 				handle = Vector3.new(0, 1.02, 0.35),

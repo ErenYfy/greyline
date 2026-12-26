@@ -207,6 +207,18 @@ return {
 		local told = world.told(player, "ContainerShows")
 		assert(#told[#told][2] == count(all), "what stands in it isn't what was found")
 	end,
+	["a drawer that is searched goes back in, so that the shelves can be seen"] = function()
+		local world, model, player, uid = start()
+		world.ask(player, "InventoryAsk", "look", uid)
+		world.pass(40)
+		local first, second = model:GetAttribute("Drawer1Back"), model:GetAttribute("Drawer2Back")
+		assert(first and second and second > first, "one is still out")
+		assert(first >= model:GetAttribute("Drawer1") and model:GetAttribute("Door1Back") == nil)
+		local leaf = Containers.kinds.cupboard.leaves.Drawer1
+		assert(Containers.openness(leaf, nil, nil) == 0 and Containers.openness(leaf, 9, nil) == 1)
+		harness.near(Containers.openness(leaf, 9, 0), 1, 1e-6)
+		harness.near(Containers.openness(leaf, 9, 9), leaf.back, 1e-6)
+	end,
 	["whoever goes away leaves the drawers shut"] = function()
 		local world, model, player, uid = start()
 		world.ask(player, "InventoryAsk", "look", uid)
