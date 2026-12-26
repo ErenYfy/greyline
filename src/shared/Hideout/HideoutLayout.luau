@@ -709,7 +709,7 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 			Look.prompt(sheet, width / 2, y, s, `[F]  {near.name}`)
 			local text, ready = status(state, near, view.now)
 			if text ~= "" then
-				Look.prompt(sheet, width / 2, y + px(44), s, text, if ready then Look.amber else nil)
+				Look.prompt(sheet, width / 2, y + px(44), s, text, if ready then Look.amber else Look.text)
 			end
 		end
 		local list = walkKeys(view)
