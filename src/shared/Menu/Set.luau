@@ -81,7 +81,7 @@ function Set.sketch(): Sketch.Sketch
 	s:overlay("leak", WEST + 0.08, 8, -18, 4, 6, "east")
 	-- Light: a lamp from the front left on the face, daylight on the shoulders
 	-- from behind, and tired lamps all the way down.
-	s:light(-6.5, 8.6, 8.5, 22, 1.5, WARM)
+	s:light(-6.5, 8.6, 8.5, 22, 0.8, WARM)
 	s:light(5.5, 9.4, -8, 18, 1.6, COLD)
 	s:light(-7, 7.6, -7, 12, 0.35, WARM)
 	for _, z in { -24, -45 } do
