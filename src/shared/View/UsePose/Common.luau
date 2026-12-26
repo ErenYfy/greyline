@@ -12,7 +12,7 @@ export type Shape = { size: Vector3, pieces: { [string]: { middle: Vector3, size
 export type Side = { shoulder: Vector3, pole: Vector3 }
 
 -- A flat bit of what is used up, drawn as a plain block.
-export type Bit = { at: CFrame, size: Vector3, kind: Using.Cloth }
+export type Bit = { at: CFrame, size: Vector3, kind: Using.Cloth, shade: number? }
 
 export type Pose = {
 	item: CFrame,

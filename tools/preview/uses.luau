@@ -82,7 +82,11 @@ local function add(name: string, pose: any)
 	local bits = {}
 	for _, bit in pose.bits or {} do
 		local size = { bit.size.X, bit.size.Y, bit.size.Z }
-		table.insert(bits, { cframe = numbers(bit.at), size = size, color = CLOTH[bit.kind] })
+		local color, shade = CLOTH[bit.kind], bit.shade or 1
+		color = math.floor(color / 65536) * shade // 1 * 65536
+			+ math.floor(color / 256) % 256 * shade // 1 * 256
+			+ color % 256 * shade // 1
+		table.insert(bits, { cframe = numbers(bit.at), size = size, color = color })
 	end
 	local given = nil
 	if pose.given then

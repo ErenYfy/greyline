@@ -39,6 +39,7 @@ export type Use = {
 	tip: Cloth?, -- the loose end of a strap
 	flat: string?, -- the mesh of a strap that lies folded; on the arm it's a loop of cloth instead
 	gives: { string }?, -- items that come out of it, one after the other
+	mouth: number?, -- where a bag opens, share of its height without a handle
 	feel: ("tin" | "can" | "soft" | "hard")?, -- how it opens and what a bite sounds like
 }
 
@@ -83,8 +84,9 @@ local uses: { [string]: Use } = {
 	painkiller_numbra = { move = "inject", sound = "injector" },
 	medkit_pocket = { move = "kit", sound = "medkit", gives = { "gauze_clotweave" } },
 	medkit_car = { move = "kit", sound = "kit", gives = { "bandage_elastic", "bandage" } },
-	medkit_field = { move = "kit", sound = "medkit", gives = { "bandage", "gauze_clotweave" } },
+	medkit_field = { move = "kit", sound = "medkit", mouth = 0.9, gives = { "bandage", "gauze_clotweave" } },
 	medkit_ward = {
+		mouth = 1.04,
 		move = "kit",
 		sound = "kit",
 		gives = { "gauze_clotweave", "bandage_elastic", "painkiller_numbra" },

@@ -181,7 +181,7 @@ function ItemView.cover(self: any, bits: { UsePose.Bit }, world: CFrame)
 		end
 		local smooth = bit.kind == "tablet" or bit.kind == "coated"
 		part.Material = if smooth then Enum.Material.SmoothPlastic else Enum.Material.Fabric
-		part.Color = CLOTH[bit.kind]
+		part.Color = Color3.new():Lerp(CLOTH[bit.kind], bit.shade or 1)
 		if not part.Size:FuzzyEq(bit.size, 1e-3) then
 			part.Size = bit.size
 		end
