@@ -8,6 +8,7 @@ local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local Models = require("./Models")
 local Sleeves = require("./Sleeves")
+local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 local UsePose = require(ReplicatedStorage.Shared.View.UsePose)
 local Using = require(ReplicatedStorage.Shared.Health.Using)
 
@@ -38,7 +39,7 @@ ItemView.__index = ItemView
 
 local AWAY = CFrame.new(0, -5000, 0)
 -- Things in the hands are lit from all sides, and white ones glowed.
-local DULL = Color3.fromRGB(184, 182, 178)
+local DULL = Color3.fromRGB(228, 227, 224)
 local CLOTH: { [Using.Cloth]: Color3 } = {
 	gauze = Color3.fromRGB(226, 222, 212),
 	olive = Color3.fromRGB(116, 116, 84),
@@ -51,6 +52,41 @@ local CLOTH: { [Using.Cloth]: Color3 } = {
 	tablet = Color3.fromRGB(236, 236, 230),
 	coated = Color3.fromRGB(196, 80, 104),
 }
+
+local WEAVE: { [Using.Cloth]: string } = {
+	gauze = "cloth_weave",
+	olive = "cloth_weave",
+	elastic = "cloth_weave",
+	foam = "cloth_foam",
+	black = "cloth_web",
+	tan = "cloth_web",
+	red = "cloth_web",
+}
+
+-- Its weave on the side that lies outwards, and underneath for what hangs loose.
+local function weave(part: Part, kind: Using.Cloth)
+	local name = WEAVE[kind]
+	local id = if name then Pictures.sheet(name) else nil
+	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
+		local sheet = part:FindFirstChild(face.Name) :: Texture?
+		if id == nil then
+			if sheet then
+				sheet:Destroy()
+			end
+			continue
+		end
+		if sheet == nil then
+			local new = Instance.new("Texture")
+			new.Name, new.Face = face.Name, face
+			new.Parent = part
+			sheet = new
+		end
+		local cloth = sheet :: Texture
+		cloth.Texture = id
+		cloth.StudsPerTileU = Pictures.sheets[name]
+		cloth.StudsPerTileV = part.Size.Z
+	end
+end
 
 local function make(id: string): Hidden
 	local self: Hidden = {
@@ -184,9 +220,12 @@ function ItemView.cover(self: any, bits: { UsePose.Bit }, world: CFrame)
 			part.Parent = me.root
 			me.bits[i] = part
 		end
-		part.Color = Color3.new():Lerp(CLOTH[bit.kind], 0.86 * (bit.shade or 1))
-		if not part.Size:FuzzyEq(bit.size, 1e-3) then
+		part.Color = Color3.new():Lerp(CLOTH[bit.kind], 0.92 * (bit.shade or 1))
+		local new = part:GetAttribute("Cloth") ~= bit.kind
+		if new or not part.Size:FuzzyEq(bit.size, 1e-3) then
 			part.Size = bit.size
+			part:SetAttribute("Cloth", bit.kind)
+			weave(part, bit.kind)
 		end
 		part.CFrame = world * bit.at
 	end

@@ -11,6 +11,7 @@ local FIST_LEFT, HALF, LYING = Common.FIST_LEFT, Common.HALF, Common.LYING
 local Forearm = {}
 
 local THICK = 0.01 -- of a layer of cloth
+local SLEEVE = 0.022 -- how far the folds of a sleeve stand out from the arm
 
 -- A box of cloth around the arm. `wide` is half of it.
 local function loop(axis: CFrame, wide: number, length: number, kind: Using.Cloth): { Common.Bit }
@@ -94,7 +95,10 @@ Forearm.wrap = {
 		local angle = math.rad(turn)
 		local count = math.floor(done)
 		local out = Vector3.new(math.cos(angle), math.sin(angle), 0)
-		local slide = Vector3.new(0, 0, -0.09 + 0.09 * done)
+		-- A stiff splint lies nearly turn on turn, a soft bandage walks up the arm.
+		local foam = use.cloth == "foam"
+		local step = if foam then 0.03 else 0.09
+		local slide = Vector3.new(0, 0, -0.09 + step * done)
 		-- Around a square arm the way round is nearly square too.
 		local far = (HALF / math.max(math.abs(out.X), math.abs(out.Y))) * 0.6 + HALF * 1.2 * 0.4
 		local wide = 1.06 + 0.04 * count
@@ -109,16 +113,16 @@ Forearm.wrap = {
 		if use.cloth and t > plan.opened - 0.02 then
 			for i = 1, count do
 				-- Never quite straight, so each turn shows its own edge.
-				local askew = math.rad(if i % 2 == 0 then -4.5 else 5.5)
-				local at = axis * CFrame.new(0, 0, -0.09 + 0.09 * (i - 0.5)) * CFrame.Angles(0, askew, 0)
-				for _, bit in loop(at, HALF + 0.002 + 0.005 * i, length, use.cloth) do
-					bit.shade = if i % 2 == 0 then 1 else 0.86 -- the turns tell apart
+				local askew = math.rad(if i % 2 == 0 then -4.5 else 5.5) * (if foam then 0.25 else 1)
+				local at = axis * CFrame.new(0, 0, -0.09 + step * (i - 0.5)) * CFrame.Angles(0, askew, 0)
+				for _, bit in loop(at, HALF + SLEEVE - 0.004 + 0.005 * i, length, use.cloth) do
+					bit.shade = if i % 2 == 0 then 1 elseif foam then 0.94 else 0.88 -- the turns tell apart
 					table.insert(bits, bit)
 				end
 			end
 			if part > 0 then
 				-- X goes down across the arm; the roll comes from there.
-				local edge = HALF + 0.007 + 0.005 * count
+				local edge = HALF + SLEEVE + 0.001 + 0.005 * count
 				local reached = if turn < BACK - 20 then math.clamp(out.X * far * 1.4, -edge, edge) else -edge
 				if edge - reached > 0.02 then
 					table.insert(bits, {
@@ -183,7 +187,7 @@ Forearm.wrap = {
 	end,
 } :: Common.Move
 
-local SNUG = HALF + 0.008
+local SNUG = HALF + SLEEVE - 0.006
 
 -- A loop pushed over the hand onto the arm, pulled tight, then turned tighter
 -- with its rod or its ratchet.
@@ -487,21 +491,25 @@ Forearm.sew = {
 		-- The stitches so far, and the thread that runs from the last one to the fingers.
 		-- They go into a dressing that lies on the arm.
 		local bits: { Common.Bit } = {
-			{ at = on * CFrame.new(0, 0.002, 0), size = Vector3.new(0.27, 0.008, 0.46), kind = "gauze" },
+			{
+				at = on * CFrame.new(0, SLEEVE + 0.004, 0),
+				size = Vector3.new(0.27, 0.008, 0.46),
+				kind = "gauze",
+			},
 		}
 		for i = math.max(0, number - 5), number - 1 do
 			table.insert(bits, {
-				at = on * CFrame.new(0, 0.008, place(i)) * CFrame.Angles(0, math.rad(12), 0),
-				size = Vector3.new(0.085, 0.008, 0.009),
+				at = on * CFrame.new(0, SLEEVE + 0.008, place(i)) * CFrame.Angles(0, math.rad(12), 0),
+				size = Vector3.new(0.06, 0.004, 0.007),
 				kind = "thread" :: Using.Cloth,
 			})
 		end
-		local seam = on * Vector3.new(0.05, 0.004, along)
+		local seam = on * Vector3.new(0.03, SLEEVE + 0.008, along)
 		local length = (needle - seam).Magnitude
 		if length > 0.03 and fetch < 0.05 then
 			table.insert(bits, {
 				at = CFrame.lookAt(seam:Lerp(needle, 0.5), needle),
-				size = Vector3.new(0.009, 0.009, length),
+				size = Vector3.new(0.006, 0.006, length),
 				kind = "thread" :: Using.Cloth,
 			})
 		end
