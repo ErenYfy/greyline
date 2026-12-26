@@ -30,6 +30,7 @@ local ON_GUN: HeadLight.Light = { angle = 62, wide = 1.6, narrow = 4, seen = 0.9
 local LAMP = Color3.fromRGB(255, 226, 168)
 local SHAFT, SPREAD = 18, 7 -- studs long, and wide at the end
 local LENS = 0.24
+local CALM = math.rad(12) -- how far the beam hangs below where a calm head looks
 local FOLLOW = 9 -- how quickly it comes round to where they look
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
@@ -235,8 +236,9 @@ local function drawHead(character: Model, from: CFrame, own: boolean, eye: Vecto
 	-- Whoever has seen someone keeps it on them, however the head sways.
 	local root = character.PrimaryPart
 	local pitch = character:GetAttribute("Pitch")
-	local way = at.LookVector
-	if root and character:GetAttribute("Mood") == "on" then
+	local mood = character:GetAttribute("Mood")
+	local way = if mood == "calm" then (at * CFrame.Angles(-CALM, 0, 0)).LookVector else at.LookVector
+	if root and mood == "on" then
 		way = (root.CFrame * CFrame.Angles(math.rad(if type(pitch) == "number" then pitch else 0), 0, 0)).LookVector
 	end
 	if own or gone then

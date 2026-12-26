@@ -80,8 +80,9 @@ local TWIST = math.rad(35) -- how far the body turns before the feet follow
 local SHUFFLE = 0.4 -- seconds for both of them
 local LEAD, MOST_LEAD = 0.16, math.rad(32) -- seconds the eyes are ahead of a turning body
 local GLANCE, SPELL = math.rad(48), 2.7 -- how far they look around, and for how long at a time
--- Somebody at ease looks at the road ahead; somebody who heard a noise sweeps.
-local DOWN, SWEEP, SWEEPS = math.rad(20), math.rad(38), 1.9
+-- Somebody at ease looks at the road ahead, no further down than the collar lets
+-- the chin (client/Lamps tilts a miner's beam the rest of the way); somebody who heard a noise sweeps.
+local DOWN, SWEEP, SWEEPS = math.rad(8), math.rad(38), 1.9
 local HURT = 9 -- how quickly a hit wears off
 local KICK = 0.12 -- seconds until the gun is back after a shot
 
