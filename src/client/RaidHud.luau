@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ending = require("./Ending")
+local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Grenades = require("./Grenades")
 local GunController = require("./GunController")
@@ -194,11 +196,15 @@ local function status(): StatusLayout.Status
 	}
 end
 
-local function death(): { reason: string, shown: number }?
+local function death(): EndLayout.Death?
 	local how = Health.death()
 	local at = if how then how.at elseif result and result.outcome == "died" then resultAt else nil
 	return at
-		and { reason = if how then how.reason else "", shown = math.clamp((os.clock() - at) / DYING, 0, 1) }
+		and {
+			reason = if how then how.reason else "",
+			tale = if how then how.tale else nil,
+			shown = math.clamp((os.clock() - at) / DYING, 0, 1),
+		}
 end
 
 -- Whether the raid still waits for others to arrive.
@@ -250,6 +256,9 @@ function RaidHud.start()
 	end)
 	Input.onPressed("interact", function()
 		if result then
+			if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
+				return
+			end
 			Net.event("RaidLeave"):FireServer()
 		elseif exit and not Interact.busy() and carries() then
 			Net.event("RaidUse"):FireServer()
@@ -291,6 +300,7 @@ function RaidHud.start()
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,
+			since = os.clock() - resultAt,
 			watching = Watching.name(),
 			quests = if os.clock() < showUntil then questRows() else {},
 			news = ProgressClient.news(),
@@ -298,6 +308,9 @@ function RaidHud.start()
 			gained = ProgressClient.gained(),
 			xp = if progress then progress.xp else 0,
 			death = death(),
+			open = Ending.open(),
+			ride = Ending.ride(),
+			mark = Ending.mark(),
 			status = status(),
 		}))
 		waited += dt

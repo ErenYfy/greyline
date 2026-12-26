@@ -367,6 +367,10 @@ return {
 		}
 		local result = { outcome = "extracted", exit = "Rail Tunnel", time = 900, players = 1, enemies = 2 }
 		result.found, result.backAt, result.mates = 100, 12, 3
+		result.haul = {}
+		for _ = 1, 20 do
+			table.insert(result.haul, { id = "bandage", count = 3, worth = 5 })
+		end
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } } do
 			view.width, view.height = size[1], size[2]
 			for _, ended in { false, true } do
@@ -404,7 +408,7 @@ return {
 		for _, e in HudLayout.solve(view) do
 			table.insert(words, e.text or "")
 		end
-		assert(table.concat(words, " ") == " YOU DIED Shot in the head, VK-47")
+		assert(string.match(table.concat(words, " "), "^ *YOU DIED Shot in the head, VK%-47$"))
 	end,
 	["the lobby screen fits on every window and its buttons do what they say"] = function()
 		local view: any = {

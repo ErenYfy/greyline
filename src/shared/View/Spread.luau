@@ -1,0 +1,57 @@
+--!strict
+-- Lays things out on a table in rows, the big ones at the back.
+export type Size = { w: number, d: number }
+export type Spot = { x: number, z: number } -- from the middle of the table, z to the front
+
+local Spread = {}
+
+local GAP = 0.18
+
+type Row = { list: { number }, w: number, d: number }
+
+-- A place for each, or false where no room was left.
+function Spread.lay(sizes: { Size }, wide: number, deep: number): { Spot | false }
+	local order: { number } = {}
+	local spots: { Spot | false } = {}
+	for i in sizes do
+		order[i], spots[i] = i, false
+	end
+	table.sort(order, function(a: number, b: number): boolean
+		local one, two = sizes[a], sizes[b]
+		return if one.d == two.d then a < b else one.d > two.d
+	end)
+	local rows: { Row } = {}
+	local used = 0
+	for _, i in order do
+		local size = sizes[i]
+		local home: Row? = nil
+		for _, row in rows do
+			if row.w + GAP + size.w <= wide and size.d <= row.d then
+				home = row
+				break
+			end
+		end
+		if home then
+			table.insert(home.list, i)
+			home.w += GAP + size.w
+		elseif size.w <= wide and used + size.d <= deep then
+			table.insert(rows, { list = { i }, w = size.w, d = size.d })
+			used += size.d + GAP
+		end
+	end
+	-- What is left between the rows and the things is shared out evenly.
+	local free = math.max(0, deep - (used - GAP)) / (#rows + 1)
+	local z = -deep / 2 + free
+	for _, row in rows do
+		local between = math.min(0.7, (wide - row.w) / (#row.list + 1))
+		local x = -(row.w + between * (#row.list - 1)) / 2
+		for _, i in row.list do
+			spots[i] = { x = x + sizes[i].w / 2, z = z + row.d / 2 }
+			x += sizes[i].w + GAP + between
+		end
+		z += row.d + GAP + free
+	end
+	return spots
+end
+
+return Spread
