@@ -11,8 +11,8 @@ export type Mirror = {
 local Mirror = {}
 Mirror.__index = Mirror
 
--- From a little below the eyes, whole, with room above for the gun.
-local SHOT: Set.Shot = { x = 0.52, top = 0.28, bottom = 0.98, field = 24, turn = 0, tip = -4 }
+-- From a little below the eyes, whole, with some air.
+local SHOT: Set.Shot = { x = 0.5, top = 0.1, bottom = 0.98, field = 24, turn = 0, tip = -4 }
 
 function Mirror.new(parent: Instance): Mirror
 	local frame = Instance.new("ViewportFrame")
