@@ -2,8 +2,7 @@
 -- Everything the raid shows on screen: waiting for the others, the clock and
 -- the ways out, and what the extract you stand in says. What is about yourself
 -- (body, breath, magazine) is in Raid/StatusLayout, how it ended in Raid/EndLayout. The top
--- middle is left free for the compass, and nothing stands over the gun. Only
--- the line while you watch a squad mate is still in the old look (Menu/Widgets).
+-- middle is left free for the compass, and nothing stands over the gun.
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
@@ -12,7 +11,6 @@ local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
 local Story = require("./Story")
 local Style = require("../Menu/Style")
-local Widgets = require("../Menu/Widgets")
 
 export type View = {
 	width: number,
@@ -30,6 +28,7 @@ export type View = {
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
 	since: number?, -- seconds since the result
+	outlook: number?, -- how much of the place is seen while waiting, 0 to 1
 	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do
 	news: { string },
@@ -107,7 +106,8 @@ local function prompt(sheet: Sheet.Sheet, view: View, y: number, s: number, text
 end
 
 local function waiting(sheet: Sheet.Sheet, view: View, s: number)
-	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back)
+	-- With a look at the place behind it (client/Outlook).
+	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 0.5 * (view.outlook or 0))
 	local w = px(1200, s)
 	local x, y = math.floor((view.width - w) / 2), math.floor(view.height * 0.24)
 	y = Look.words(sheet, x, y, w, s, "HALVARD", { size = 84, bold = true })
@@ -294,14 +294,19 @@ end
 
 -- Only a line at the foot, the rest is what the mate sees.
 local function watching(sheet: Sheet.Sheet, view: View, s: number)
-	local y = view.height - 90 * s
-	Sheet.text(sheet, 0, y - 34 * s, view.width, view.watching :: string, {
-		size = 20 * s,
-		bold = true,
+	local y = view.height - px(74, s)
+	local middle, name = view.width / 2, view.watching :: string
+	Look.shade(sheet, middle, y - px(84, s), px(720, s), px(156, s), "middle")
+	Look.words(sheet, 0, y - px(98, s), view.width, s, "Watching", {
+		size = Look.small,
+		colour = Look.dim,
 		align = "middle",
 	})
-	Widgets.prompt(sheet, view.width * 0.5 - 150 * s, y, s, "[R]  Next squad mate", nil, true)
-	Widgets.prompt(sheet, view.width * 0.5 + 150 * s, y, s, "[F]  Back to the lobby", nil, true)
+	Look.words(sheet, 0, y - px(76, s), view.width, s, name, { size = 34, bold = true, align = "middle" })
+	for i, text in { "[R]  Next squad mate", "[F]  Back to the lobby" } do
+		local x = middle + px(if i == 1 then -170 else 170, s)
+		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true)
+	end
 end
 
 function HudLayout.solve(view: View): Sheet.Sheet

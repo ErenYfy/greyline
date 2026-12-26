@@ -767,8 +767,8 @@ function InventoryScreen.soldier(): Set.Shot?
 	local size, at = gui.AbsoluteSize, made.soldier
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
-		top = (at.y + at.h * 0.09) / size.Y,
-		bottom = (at.y + at.h * 0.985) / size.Y,
+		top = (at.y + at.h * 0.14) / size.Y,
+		bottom = (at.y + at.h * 0.95) / size.Y,
 		field = 32,
 		turn = -8,
 		tip = -11,

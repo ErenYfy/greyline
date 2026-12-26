@@ -93,16 +93,16 @@ local function vest(
 )
 	add(id, colours, name, short, "armor", size, weight, price, stops)
 end
-vest("armor_undercover", "bk tn", "Undercover Vest", "Undcv", FLAT, 1.4, 12000, armor(1, 30, CHEST, PLATES))
+vest("armor_undercover", "bk tn", "Undercover Vest", "Hidden", FLAT, 1.4, 12000, armor(1, 30, CHEST, PLATES))
 vest("vest_soft", "", "Bastel Concealable Soft Vest", "Soft", FLAT, 2, 24000, armor(2, 40, TRUNK, PLATES))
 vest("armor_beat2", "", "Bastel Beat-2 Flak Jacket", "Beat-2", M, 3, 28000, armor(2, 48, TRUNK))
-vest("armor_flak9", "od ag mg wl", "Flak-9 Vest", "Flak9", M, 4, 34000, armor(2, 58, TRUNK))
+vest("armor_flak9", "od ag mg wl", "Flak-9 Vest", "Flak-9", M, 4, 34000, armor(2, 58, TRUNK))
 vest("armor_grimwald_ot2", "wl", "Grimwald OT-2 Vest", "OT-2", M, 5.2, 46000, armor(3, 60, TRUNK))
 vest(
 	"armor_grimwald_guardian2",
 	"",
 	"Grimwald Guardian-2 Vest",
-	"Guardn-2",
+	"Guardian-2",
 	M,
 	3.8,
 	52000,
@@ -116,7 +116,7 @@ vest(
 	"armor_featherline",
 	"tn bk",
 	"Featherline Plate Vest",
-	"Fthr",
+	"Feather",
 	M,
 	2.8,
 	70000,
@@ -144,17 +144,17 @@ local function rig(
 )
 	add(id, colours, name, short, "rig", size, weight, price, nil, pouches(space))
 end
-rig("rig_bandolier", "", "Oakhurne Crossdraw Bandolier", "Bandolr", { w = 2, h = 2 }, 0.4, 7500, "4 1x1")
+rig("rig_bandolier", "", "Oakhurne Crossdraw Bandolier", "Bandolier", { w = 2, h = 2 }, 0.4, 7500, "4 1x1")
 rig("rig_strap", "od bk cy", "Strap Chest Rig", "Strap", { w = 2, h = 2 }, 0.5, 9000, "2 1x2, 1 1x1")
-rig("rig_minnow", "bk cy rg", "Minnow Placard", "Minno", WIDE, 0.35, 11000, "3 1x2")
+rig("rig_minnow", "bk cy rg", "Minnow Placard", "Minnow", WIDE, 0.35, 11000, "3 1x2")
 rig("rig_grimwald_t56", "od", "Grimwald T-56 Chest Rig", "T-56", FLAT, 0.6, 12000, "3 1x2, 2 1x1")
 rig("rig_hollowmere_micro", "vd", "Hollowmere Micro Rig", "Micro", WIDE, 0.4, 14000, "3 1x2, 1 1x1")
 rig("rig_grimwald_lifchik", "", "Grimwald Lifchik Chest Rig", "Lifchik", FLAT, 0.7, 16000, "3 1x2, 4 1x1")
 rig("rig_recce", "tn bk vd", "Recce Chest Rig", "Recce", FLAT, 0.8, 22000, "4 1x2, 2 1x1")
 rig("rig_hollowmere_mk3", "vd", "Hollowmere MK-3 Rig", "MK-3", FLAT, 0.9, 26000, "5 1x2")
 rig("rig_hollowmere_recon4", "", "Hollowmere Recon-4 Rig", "Recon-4", FLAT, 0.9, 28000, "4 1x2, 4 1x1")
-rig("rig_fieldman", "wl bk od", "Fieldman Chest Rig", "Fldmn", M, 1, 27000, "4 1x2, 2 2x1")
-rig("rig_grimwald_harrier", "od", "Grimwald Harrier Harness", "Harri", M, 1.3, 30000, "4 1x2, 1 2x2")
+rig("rig_fieldman", "wl bk od", "Fieldman Chest Rig", "Fieldman", M, 1, 27000, "4 1x2, 2 2x1")
+rig("rig_grimwald_harrier", "od", "Grimwald Harrier Harness", "Harrier", M, 1.3, 30000, "4 1x2, 1 2x2")
 rig("rig_tactical", "", "Oakhurne Tactical Chest Rig", "Tac rig", M, 1.2, 34000, "5 1x2, 3 1x1")
 rig("rig_split6", "rg bk cy vd", "Split-6 Chest Rig", "Split", FLAT, 1.1, 36000, "6 1x2")
 rig("rig_brigand", "", "Kordava Brigand Assault Rig", "Brigand", M, 1.6, 48000, "5 1x2, 1 2x2, 1 1x1")
@@ -179,7 +179,7 @@ carrier(
 	"patrolman",
 	"",
 	"Bastel Patrolman Vest",
-	"Patrolmn",
+	"Patrolman",
 	M,
 	3.2,
 	42000,
@@ -212,7 +212,7 @@ carrier(
 	"strake_ranger",
 	"rg",
 	"Strake Ranger Carrier",
-	"Rangr",
+	"Ranger",
 	M,
 	3.8,
 	62000,
@@ -223,7 +223,7 @@ carrier(
 	"drift3",
 	"gy bk cy",
 	"Drift-3 Plate Carrier",
-	"Drft",
+	"Drift-3",
 	M,
 	4,
 	70000,
@@ -234,7 +234,7 @@ carrier(
 	"lowline4",
 	"bk cy",
 	"Lowline-4 Plate Harness",
-	"Lowl",
+	"Lowline",
 	M,
 	3.6,
 	68000,
@@ -279,7 +279,7 @@ carrier(
 	"grimwald_assaulter",
 	"vd rg",
 	"Grimwald Assaulter Carrier",
-	"Asslt",
+	"Assault",
 	M,
 	4.8,
 	96000,
@@ -301,7 +301,7 @@ carrier(
 	"phalanx",
 	"od bk cy",
 	"Phalanx Plate Carrier",
-	"Phlx",
+	"Phalanx",
 	M,
 	7,
 	128000,
@@ -312,7 +312,7 @@ carrier(
 	"trench5",
 	"wl rg vd",
 	"Trench-5 Split Carrier",
-	"Trnch",
+	"Trench",
 	M,
 	8.4,
 	168000,
@@ -323,7 +323,7 @@ carrier(
 	"breacher",
 	"bk cy vd",
 	"Breacher Assault Carrier",
-	"Brch",
+	"Breacher",
 	L,
 	9.8,
 	210000,
@@ -365,40 +365,40 @@ pack(
 	9000,
 	{ w = 4, h = 3 }
 )
-pack("daypack", "od bk vd", "Daypack", "DayPk", { w = 3, h = 4 }, 0.8, 11000, { w = 4, h = 4 })
+pack("daypack", "od bk vd", "Daypack", "Daypack", { w = 3, h = 4 }, 0.8, 11000, { w = 4, h = 4 })
 pack("pack_medic", "cy bk vd", "Medic Assault Bag", "Medic", { w = 3, h = 4 }, 1, 16000, { w = 5, h = 4 })
 pack("pack_grimwald_para", "", "Grimwald Para Pack", "Para", { w = 3, h = 4 }, 1.2, 17500, { w = 3, h = 7 })
 pack("pack_grimwald_duffel", "", "Grimwald Duffel Bag", "Duffel", XL, 1.6, 18000, { w = 6, h = 4 })
-pack("pack_grimwald_medic", "", "Grimwald Medic Pack", "Grim Med", XL, 1.1, 21000, { w = 6, h = 4 })
-pack("pack_patrol", "bk cy rg", "Patrol Pack", "PPack", XL, 1.5, 23000, { w = 5, h = 5 })
+pack("pack_grimwald_medic", "", "Grimwald Medic Pack", "Medic", XL, 1.1, 21000, { w = 6, h = 4 })
+pack("pack_patrol", "bk cy rg", "Patrol Pack", "Patrol", XL, 1.5, 23000, { w = 5, h = 5 })
 pack(
 	"pack_hollowmere_needle",
 	"vd bk rg",
 	"Hollowmere Needle Pack",
-	"Needl",
+	"Needle",
 	{ w = 3, h = 5 },
 	1.2,
 	26000,
 	{ w = 5, h = 5 }
 )
 pack("pack_grimwald_patrol3", "", "Grimwald Patrol-3 Pack", "Patrol-3", XL, 2, 27000, { w = 4, h = 7 })
-pack("pack_grimwald_trizip", "cy", "Grimwald Tri-Zip Pack", "TriZp", XL, 1.4, 30000, { w = 4, h = 7 })
+pack("pack_grimwald_trizip", "cy", "Grimwald Tri-Zip Pack", "Tri-Zip", XL, 1.4, 30000, { w = 4, h = 7 })
 pack(
 	"pack_assault",
 	"cy bk rg vd",
 	"Three-Day Assault Pack",
-	"Aslt",
+	"Assault",
 	{ w = 4, h = 5 },
 	1.6,
 	32000,
 	{ w = 5, h = 6 }
 )
-pack("pack_grimwald_tripack", "", "Grimwald Tri-Pocket Pack", "TriPockt", XL, 1.9, 35000, { w = 5, h = 6 })
+pack("pack_grimwald_tripack", "", "Grimwald Tri-Pocket Pack", "Tri-Pocket", XL, 1.9, 35000, { w = 5, h = 6 })
 pack(
 	"pack_grimwald_fieldframe",
 	"",
 	"Grimwald Field Frame",
-	"FldFrame",
+	"Field frame",
 	{ w = 4, h = 5 },
 	2.4,
 	36000,
@@ -408,7 +408,7 @@ pack(
 	"pack_strake_longgun",
 	"cy",
 	"Strake Long-Gun Pack",
-	"LGun",
+	"Long gun",
 	{ w = 4, h = 5 },
 	2.1,
 	42000,

@@ -51,6 +51,7 @@ export type View = {
 local EndLayout = {}
 
 -- Seconds after getting out.
+EndLayout.LOST = 1.5 -- seconds until it's dark when time ran out
 EndLayout.LEAVE = 3.4 -- the world is still there, going dark
 local TITLE = 0.6 -- the title comes up
 local FIRST, EACH, LAND = 1.1, 0.24, 0.3 -- the first find, the next ones, and how long one takes
@@ -360,7 +361,13 @@ end
 
 local function out(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	if result.outcome ~= "extracted" then
-		local at = title(sheet, view, s, result.outcome, "Nobody got out after that", 0.95, 1)
+		local since = view.since or math.huge
+		local dark = if since < EndLayout.LOST then smooth(since / EndLayout.LOST) else 1 - (view.open or 0)
+		local shown = smooth((since - EndLayout.LOST * 0.6) / 0.5)
+		local at = title(sheet, view, s, result.outcome, "Nobody got out after that", dark, shown)
+		if shown < 1 then
+			return
+		end
 		at.y += px(40, s)
 		strip(sheet, view, at, s, result)
 		return
