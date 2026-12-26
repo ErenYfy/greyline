@@ -144,9 +144,15 @@ local function own(character: Model, ids: { string }): { [string]: Looks.Piece }
 end
 
 local function dress(character: Model)
-	-- In the lobby everybody has a soldier, and only your own is ever shown.
+	-- In the lobby everybody has a soldier, and only your own is ever shown, and
+	-- the traders.
 	local folder = character.Parent
-	if folder and folder.Name == "Mannequins" and character.Name ~= tostring(Players.LocalPlayer.UserId) then
+	if
+		folder
+		and folder.Name == "Mannequins"
+		and character.Name ~= tostring(Players.LocalPlayer.UserId)
+		and character:GetAttribute("Trader") == nil
+	then
 		return
 	end
 	local text = character:GetAttribute("Worn")

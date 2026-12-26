@@ -59,6 +59,7 @@ HudLayout.KEYS = {
 	"[E]  Lean right",
 	"[F]  Open, search, take",
 	"[Tab]  Your gear",
+	"[M]  Map",
 	"[H]  Treat your wounds",
 	"[O]  Time and ways out",
 	"[P]  Settings and all keys",
@@ -77,7 +78,7 @@ local function itemName(id: string): string
 end
 
 -- What an extract asks for, in a few words.
-local function asks(def: Extracts.Def): string
+function HudLayout.asks(def: Extracts.Def): string
 	if def.key then
 		return "Needs a key"
 	elseif def.pay then
@@ -173,7 +174,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	local w = px(320, s)
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
-		if def and (not exit.open or asks(def) ~= "") then
+		if def and (not exit.open or HudLayout.asks(def) ~= "") then
 			w = px(500, s)
 		end
 	end
@@ -203,7 +204,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 				local metres = (exit.position - view.me).Magnitude / Story.METRE
 				where = `{HudLayout.heading(view.me, exit.position)}  {math.floor(metres + 0.5)} m`
 			end
-			local note = if exit.open then asks(def) else "Closed today"
+			local note = if exit.open then HudLayout.asks(def) else "Closed today"
 			local colour = if exit.open then Look.text else Look.dim
 			Look.words(sheet, x, y, px(205, s), s, def.name, { colour = colour })
 			Look.words(sheet, x + px(210, s), y, px(165, s), s, note, { colour = Look.dim })
