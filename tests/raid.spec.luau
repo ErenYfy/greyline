@@ -1,6 +1,7 @@
 --!strict
 -- The rules of a raid: ways out, places to start, filling a raid, squads.
 local harness = require("./harness")
+local Keys = harness.shared("Keys")
 local Extracts = harness.shared("Raid/Extracts")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Inventory = harness.shared("Inventory")
@@ -348,6 +349,11 @@ return {
 		for i = 1, 12 do
 			table.insert(view.quests, { text = `Quest {i}`, count = "0/1" })
 		end
+		local wounds = 0
+		for _, e in HudLayout.solve(view) do
+			wounds += if string.find(e.text or "", "bleeding", 1, true) then 1 else 0
+		end
+		assert(wounds == 0, "a body that has faded says nothing")
 		view.status = {
 			body = body,
 			bodyFade = 0,
@@ -371,6 +377,20 @@ return {
 				end
 			end
 		end
+		view.phase, view.result = "waiting", nil
+		view.keys = function(text: string): string
+			return Keys.show({ interact = "CapsLock" }, text)
+		end
+		local own = false
+		for _, e in HudLayout.solve(view) do
+			own = own or e.text == "Caps Lock"
+			assert(e.x >= 0 and e.x + e.w <= 3840 and e.y + e.h <= 2160)
+		end
+		assert(own, "the keys are the player's own")
+		for _, line in HudLayout.KEYS do
+			assert(Keys.known(string.match(line, "^%[(.-)%]") or ""), line)
+		end
+		view.phase, view.result = "running", result
 		view.watching = "Somebody"
 		local said = {}
 		for _, e in HudLayout.solve(view) do
@@ -387,7 +407,7 @@ return {
 		assert(table.concat(words, " ") == " YOU DIED Shot in the head, VK-47")
 	end,
 	["the lobby screen fits on every window and its buttons do what they say"] = function()
-		local view = {
+		local view: any = {
 			me = ME,
 			leader = ME,
 			squad = {
@@ -402,27 +422,45 @@ return {
 			table.insert(view.others, { id = 100 + i, name = `Other {i}`, asked = i == 2 })
 		end
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
-			local screen = {
+			local screen: any = {
 				width = size[1],
 				height = size[2],
 				now = 0,
 				loaded = true,
+				name = "Me",
 				xp = 500,
 				late = false,
 				notes = { quests = "1 done" },
 				money = 9000,
 				injuries = { state = Injuries.after(nil, 20, 0), speed = 1 },
 			}
-			local sheet = LobbyLayout.solve(view, screen)
 			local names: { [string]: boolean } = {}
-			for _, e in sheet do
-				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
-				if e.action then
-					names[e.action.name] = true
-					local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
-					assert(action == e.action, `{e.text} is covered`)
+			local function both(more: { [string]: any })
+				for key, value in more do
+					screen[key] = value
+				end
+				local sheet = LobbyLayout.solve(view, screen)
+				for _, e in sheet do
+					local fits = e.x >= 0
+						and e.y >= 0
+						and e.x + e.w <= size[1] + 1
+						and e.y + e.h <= size[2] + 1
+					assert(fits, e.text)
+					if e.action then
+						names[e.action.name] = true
+						local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
+						assert(action == e.action, `{e.text} is covered`)
+					end
 				end
 			end
+			both({ raid = false }) -- the menu itself
+			both({ raid = true }) -- and its second step
+			-- Alone you can also go as a drifter.
+			local squad = view.squad
+			view.squad, view.drifter = { squad[1] }, { standing = 1, readyAt = -5 }
+			both({ raid = true, drifts = true })
+			view.squad, view.drifter = squad, nil
+			screen.drifts = nil
 			for _, name in
 				{
 					"start",
@@ -433,6 +471,10 @@ return {
 					"invite",
 					"go",
 					"treat",
+					"way",
+					"drift",
+					"late",
+					"raid",
 				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)

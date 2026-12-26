@@ -1,11 +1,9 @@
 --!strict
--- What a new player is told: four cards in the lobby, once, and then one hint
--- at a time in their first raids. Doing what a hint says makes it go away.
-local Page = require("./Menu/Page")
+-- What a new player is told: four cards in the lobby, once. The keys stand on the
+-- screen while a raid waits to begin (Raid/HudLayout), never over the game.
+local Look = require("./Menu/Look")
 local Rules = require("./Raid/Rules")
 local Sheet = require("./Menu/Sheet")
-local Style = require("./Menu/Style")
-local Widgets = require("./Menu/Widgets")
 
 local Intro = {}
 
@@ -46,86 +44,32 @@ local CARDS: { Card } = {
 	},
 }
 
--- `by` are the actions (Keys) that show it was understood.
-Intro.HINTS = {
-	{ text = "W A S D to walk, hold [Shift] to run", by = { "sprint" } },
-	{ text = "[C] to crouch, [Z] to lie down. Slow and low is quiet", by = { "crouch", "prone" } },
-	{ text = "[Q] and [E] to lean around a corner", by = { "leanLeft", "leanRight" } },
-	{ text = "Hold [Right mouse] to aim", by = { "aim" } },
-	{ text = "[X] to see how full the magazine is, [R] to change it", by = { "check", "reload" } },
-	{ text = "[F] to open doors, search and take things", by = { "interact" } },
-	{ text = "[Tab] for your gear", by = { "inventory" } },
-	{ text = "[H] to treat your wounds", by = { "heal" } },
-	{ text = "[O] shows the time left and the ways out", by = { "raid" } },
-	{ text = "[Middle mouse] shows your squad what you look at", by = { "point" } },
-	{ text = "[K] to say something. Enemies hear it too", by = { "callout" } },
-	{ text = "Jump right in front of a low wall to climb over it", by = {} },
-	{ text = "Aim over a wall or a window sill and the gun rests on it", by = {} },
-	{ text = "[P] for the settings: mouse, volume and keys", by = { "settings" } },
-} :: { { text: string, by: { string } } }
-
-local SHOW = 14 -- seconds a hint waits to be tried
-local PAUSE = 5 -- between two hints
-
-export type State = { at: number, shown: number, pause: number }
-
--- `done` hints were had before.
-function Intro.new(done: number): State
-	return { at = done + 1, shown = 0, pause = PAUSE }
-end
-
--- One frame. Returns the text to show, and true when a hint is over.
-function Intro.step(state: State, dt: number, did: { [string]: boolean }): (string?, boolean)
-	local hint = Intro.HINTS[state.at]
-	if hint == nil then
-		return nil, false
-	elseif state.pause > 0 then
-		state.pause -= dt
-		return nil, false
-	end
-	state.shown += dt
-	local over = state.shown >= SHOW
-	for _, action in hint.by do
-		over = over or did[action] == true
-	end
-	if over then
-		state.at += 1
-		state.shown, state.pause = 0, PAUSE
-		return nil, true
-	end
-	return hint.text, false
-end
-
--- The page in the lobby.
+-- The page in the lobby: two by two, so that the letters can be big.
 function Intro.solve(width: number, height: number): Sheet.Sheet
-	local sheet, area = Page.start(width, height)
-	local s, px = area.s, area.px
-	local gap = px(20)
-	local w = (area.w - gap * (#CARDS - 1)) // #CARDS
-	local h = px(210)
-	local y = Widgets.heading(sheet, area.x, area.y + px(150), area.w, s, "WELCOME TO HALVARD") + px(18)
+	local sheet: Sheet.Sheet = {}
+	local s = math.min(width / 1920, height / 1080)
+	local function px(value: number): number
+		return math.floor(value * s + 0.5)
+	end
+	Sheet.box(sheet, 0, 0, width, height, Look.back)
+	local w, gap = px(1200), px(60)
+	local x, y = math.floor((width - w) / 2), math.floor(height * 0.13)
+	y = Look.words(sheet, x, y, w, s, "WELCOME TO HALVARD", { size = 84, bold = true }) + px(36)
+	local column, tall = (w - gap) // 2, px(250)
 	for i, card in CARDS do
-		local x = area.x + (i - 1) * (w + gap)
-		Widgets.panel(sheet, x, y, w, h, s)
-		Sheet.text(sheet, x + px(24), y + px(24), w - px(30), card.title, { size = 22 * s, bold = true })
-		for line, text in card.lines do
-			Sheet.text(sheet, x + px(24), y + px(46 + line * 32), w - px(30), text, {
-				size = 16 * s,
-				colour = Style.dim,
-			})
+		local cx, cy = x + (i - 1) % 2 * (column + gap), y + (i - 1) // 2 * tall
+		Sheet.box(sheet, cx, cy, column, 1, Look.line)
+		cy = Look.words(sheet, cx, cy + px(22), column, s, card.title, { size = 34, bold = true }) + px(8)
+		for _, text in card.lines do
+			cy = Look.words(sheet, cx, cy, column, s, text, { size = Look.head, colour = Look.dim }) + px(6)
 		end
 	end
-	Sheet.button(
-		sheet,
-		(width - px(320)) // 2,
-		y + h + px(40),
-		px(320),
-		px(60),
-		"Got it",
-		{ name = "back", arg = nil },
-		{ size = 20 * s, fill = Style.accent }
-	)
-	Page.finish(sheet, width, height, { page = "intro" })
+	Look.button(sheet, x, y + tall * 2 + px(24), px(400), px(82), s, {
+		text = "GOT IT",
+		size = 38,
+		main = true,
+		action = { name = "back", arg = nil },
+	})
 	return sheet
 end
 

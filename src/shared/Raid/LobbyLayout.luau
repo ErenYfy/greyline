@@ -1,17 +1,14 @@
 --!strict
--- The lobby screen: your squad on the left, the raid and what you take into it
--- in the middle, who else is here on the right.
+-- The main menu, on top of your soldier (Menu/Set): what you can do on the left,
+-- who you are and what waits for you on the right. "Enter the raid" opens a
+-- second step on the same screen: how you go, when, and with whom.
 local Injuries = require("../Health/Injuries")
-local InventoryLayout = require("../Menu/InventoryLayout")
-local Items = require("../Items")
-local LobbyBar = require("../Menu/LobbyBar")
-local QuestLayout = require("../Progress/QuestLayout")
+local Levels = require("../Progress/Levels")
+local Look = require("../Menu/Look")
 local Rules = require("./Rules")
 local Sheet = require("../Menu/Sheet")
 local Sky = require("../Sky")
 local Standing = require("./Standing")
-local Style = require("../Menu/Style")
-local Widgets = require("../Menu/Widgets")
 
 export type Person = { id: number, name: string }
 export type Member = { id: number, name: string, ready: boolean, away: boolean }
@@ -33,16 +30,15 @@ export type Screen = {
 	now: number, -- Unix time
 	loaded: boolean, -- your gear is there
 	notice: string?,
-	person: Items.Item?, -- you, with all you take into the raid
+	name: string?, -- yours
 	money: number?,
 	xp: number?, -- your experience, once it's loaded
+	raid: boolean?, -- the second step is open
+	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
-	clear: boolean?, -- the hideout stands behind the page
 }
-
-local CLEAR = 0.22 -- how much of the hideout comes through
 
 local LobbyLayout = {}
 
@@ -54,123 +50,242 @@ local WEATHER: { [string]: string } = {
 	fog = "Fog",
 }
 
--- What you take, in three lines; `w` is the share of the line. An empty one
--- shows the ghost of what could be there.
-local GEAR: { { { slot: string, label: string, w: number, ghost: string } } } = {
-	{ { slot = "primary", label = "PRIMARY", w = 1, ghost = "ar556_sentry" } },
-	{
-		{ slot = "secondary", label = "SECONDARY", w = 0.6, ghost = "vk47_bastion" },
-		{ slot = "holster", label = "SIDEARM", w = 0.4, ghost = "k45p_thorn" },
-	},
-	{
-		{ slot = "helmet", label = "HEAD", w = 0.2, ghost = "helmet_varrow_hc" },
-		{ slot = "armor", label = "BODY ARMOR", w = 0.2, ghost = "vest_soft" },
-		{ slot = "rig", label = "RIG", w = 0.2, ghost = "rig_grimwald_t56" },
-		{ slot = "backpack", label = "BACKPACK", w = 0.2, ghost = "daypack" },
-		{ slot = "secure", label = "SECURE", w = 0.2, ghost = "secure_box_s" },
-	},
-}
+local EDGE = 84 -- free on both sides
+local LEFT, RIGHT = 600, 440 -- how wide the two columns are
 
 -- One column of the screen, at scale `s`.
 type Column = { x: number, y: number, w: number, bottom: number, s: number }
 
-local function times(sheet: Sheet.Sheet, screen: Screen, at: Column, y: number)
+local function box(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, more: any)
+	more.x, more.y, more.w, more.h = x, y, w, h
+	table.insert(sheet, more :: Sheet.Element)
+end
+
+local function going(view: View, now: number): boolean
+	local queue = view.queue
+	return queue ~= nil and (queue.going or queue.leavesAt - now <= Rules.LOCK)
+end
+
+-- The first step: every page, big.
+local function home(sheet: Sheet.Sheet, view: View?, screen: Screen, at: Column)
 	local s = at.s
-	local gap, h = 10 * s, 104 * s
+	local x = at.x
+	Look.words(sheet, x, 74 * s, at.w, s, "GREYLINE", { size = 92, bold = true })
+	local queue = view and view.queue
+	local y, tall = 256 * s, 92 * s
+	local text, note = "ENTER THE RAID", nil :: string?
+	if queue then
+		text = if going(view :: View, screen.now)
+			then "LEAVING NOW"
+			else `RAID LEAVES IN {Sheet.clock(queue.leavesAt - screen.now)}`
+	elseif view and #view.squad > 1 then
+		note = `Squad of {#view.squad}`
+	end
+	Look.button(sheet, x, y, at.w - 60 * s, tall, s, {
+		text = text,
+		note = note,
+		noteColour = Look.ink,
+		size = 48,
+		main = true,
+		action = { name = "raid", arg = true },
+	})
+	y += tall + 22 * s
+	for _, page in Look.pages do
+		Look.button(sheet, x, y, at.w - 60 * s, 72 * s, s, {
+			text = page.text,
+			size = 44,
+			bare = true,
+			action = { name = "go", arg = page.page },
+		})
+		local waits = screen.notes[page.page]
+		if waits then
+			local after = x + 40 * s + Look.width(page.text, 44, s)
+			Look.words(sheet, after, y + 24 * s, 200 * s, s, waits, { size = 26, colour = Look.amber })
+		end
+		y += 76 * s
+	end
+	local wide = 134 * s
+	y = at.bottom - 48 * s
+	for i, page in Look.more do
+		local waits = screen.notes[page.page]
+		if waits then
+			Look.words(sheet, x + (i - 1) * wide + 18 * s, y - 24 * s, wide, s, waits, {
+				size = Look.small,
+				colour = Look.amber,
+			})
+		end
+		Look.button(sheet, x + (i - 1) * wide, y, wide - 6 * s, 48 * s, s, {
+			text = page.text,
+			size = 26,
+			bare = true,
+			quiet = true,
+			action = { name = "go", arg = page.page },
+		})
+	end
+end
+
+-- The two ways to go. A squad only goes as itself.
+local function ways(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number): number
+	local s = at.s
+	local state = view.drifter
+	if state == nil or #view.squad > 1 then
+		return y
+	end
+	local gap, h = 12 * s, 104 * s
+	local half = math.floor((at.w - gap) / 2)
+	local left = state.readyAt - screen.now
+	local lines = {
+		{ text = "Your soldier", note = "Your gear. Die and it's gone", drifts = false },
+		{
+			text = "Drifter",
+			note = if left > 0
+				then `Ready in {Sheet.clock(math.ceil(left))}`
+				else "Their gear. Keep what you find",
+			drifts = true,
+		},
+	}
+	for i, way in lines do
+		local on = (screen.drifts == true) == way.drifts
+		local x = at.x + (i - 1) * (half + gap)
+		Look.choice(sheet, x, y, half, h, s, on, { name = "way", arg = way.drifts })
+		Look.words(sheet, x + 24 * s, y + 14 * s, half - 36 * s, s, way.text, {
+			size = 34,
+			bold = true,
+			colour = if on then Look.text else Look.dim,
+		})
+		Look.words(sheet, x + 24 * s, y + 62 * s, half - 30 * s, s, way.note, {
+			size = 22,
+			colour = if on then Look.text else Look.dim,
+		})
+	end
+	y += h + 12 * s
+	if screen.drifts then
+		local words =
+			`The drifters: {Standing.word(state.standing)}. Standing {Standing.show(state.standing)}`
+		y = Look.words(sheet, at.x, y, at.w, s, words, { size = 22, colour = Look.dim }) + 8 * s
+	end
+	return y
+end
+
+local function times(sheet: Sheet.Sheet, screen: Screen, at: Column, y: number): number
+	local s = at.s
+	local gap, h = 12 * s, 104 * s
 	local half = math.floor((at.w - gap) / 2)
 	local leaves = screen.now + Rules.GATHER
 	for i, late in { false, true } do
 		local x = at.x + (i - 1) * (half + gap)
 		local on = screen.late == late
-		Widgets.row(sheet, x, y, half, h, s, {
-			text = "",
-			chosen = on,
-			quiet = not on,
-			action = { name = "late", arg = late },
-		})
-		Sheet.text(sheet, x + 18 * s, y + 16 * s, half - 36 * s, Sky.clock(Sky.hour(leaves, late)), {
-			size = 30 * s,
+		Look.choice(sheet, x, y, half, h, s, on, { name = "late", arg = late })
+		Look.words(sheet, x + 24 * s, y + 8 * s, half - 36 * s, s, Sky.clock(Sky.hour(leaves, late)), {
+			size = 44,
 			bold = true,
-			colour = if on then Style.text else Style.dim,
+			colour = if on then Look.text else Look.dim,
 		})
-		Sheet.text(sheet, x + 18 * s, y + 64 * s, half - 36 * s, WEATHER[Sky.weather(leaves).kind], {
-			size = 14 * s,
-			colour = Style.dim,
+		Look.words(sheet, x + 24 * s, y + 63 * s, half - 36 * s, s, WEATHER[Sky.weather(leaves).kind], {
+			size = 23,
+			colour = if on then Look.text else Look.dim,
 		})
 	end
+	return y + h + 26 * s
 end
 
-local function waiting(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number)
+-- What the squad waits for: its leader, or the others in the same raid.
+local function waiting(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number): number
 	local queue = view.queue
 	local s = at.s
+	local h = 126 * s
 	local x, w = at.x + 18 * s, at.w - 36 * s
-	Widgets.panel(sheet, at.x, y, at.w, 104 * s, s)
+	Look.surface(sheet, at.x, y, at.w, h)
 	if queue == nil then
-		Sheet.text(sheet, x, y + 38 * s, w, "Your leader picks the time and starts the raid", {
-			size = 15 * s,
-			colour = Style.dim,
+		Look.words(sheet, x, y + 46 * s, w, s, "Your leader picks the time and starts the raid", {
+			colour = Look.dim,
 		})
-		return
+		return y + h + 26 * s
 	end
 	local left = queue.leavesAt - screen.now
-	local going = queue.going or left <= Rules.LOCK
-	Sheet.text(sheet, x, y + 14 * s, w, if going then "Leaving for Halvard" else "The raid leaves in", {
-		size = 15 * s,
-		colour = Style.dim,
-	})
-	if not going then
-		Sheet.text(sheet, x, y + 32 * s, w, Sheet.clock(left), { size = 32 * s, bold = true })
+	local leaving = going(view, screen.now)
+	local half = w * 0.5
+	Look.words(
+		sheet,
+		x,
+		y + 12 * s,
+		half,
+		s,
+		if leaving then "Leaving for Halvard" else "The raid leaves in",
+		{
+			colour = Look.dim,
+		}
+	)
+	if not leaving then
+		Look.words(sheet, x, y + 44 * s, half, s, Sheet.clock(left), { size = 56, bold = true })
 	end
-	Sheet.text(sheet, x, y + 14 * s, w, `{queue.players} of {Rules.PLAYERS} players`, {
-		size = 15 * s,
+	Look.words(sheet, x + half, y + 12 * s, half, s, `{queue.players} of {Rules.PLAYERS} players`, {
 		align = "right",
 	})
 	local clock = Sky.clock(Sky.hour(queue.leavesAt, queue.late))
-	Sheet.text(
-		sheet,
-		x,
-		y + 44 * s,
-		w,
-		`{clock}, {string.lower(WEATHER[Sky.weather(queue.leavesAt).kind])}`,
-		{
-			size = 15 * s,
-			colour = Style.dim,
-			align = "right",
-		}
-	)
-	local share = 1 - math.clamp(left / Rules.GATHER, 0, 1)
-	Sheet.box(sheet, x, y + 88 * s, w, math.max(2, 3 * s), Style.line, 0.3)
-	Sheet.box(sheet, x, y + 88 * s, w * share, math.max(2, 3 * s), Style.accent)
+	local sky = string.lower(WEATHER[Sky.weather(queue.leavesAt).kind])
+	Look.words(sheet, x + half, y + 58 * s, half, s, `{clock}, {sky}`, { colour = Look.dim, align = "right" })
+	local share, thick = 1 - math.clamp(left / Rules.GATHER, 0, 1), math.max(3, 6 * s)
+	Sheet.box(sheet, at.x, y + h - thick, at.w, thick, Look.line, 0.3)
+	Sheet.box(sheet, at.x, y + h - thick, at.w * share, thick, Look.bone)
+	return y + h + 26 * s
 end
 
-local function gear(sheet: Sheet.Sheet, screen: Screen, at: Column, y: number, bottom: number)
+local function squad(sheet: Sheet.Sheet, view: View, at: Column, y: number): number
 	local s = at.s
-	local gap = 10 * s
-	local h = (bottom - y - gap * (#GEAR - 1)) / #GEAR
-	local worn = screen.person and screen.person.parts or {}
-	for _, line in GEAR do
-		local x = at.x
-		local room = at.w - gap * (#line - 1)
-		for _, place in line do
-			local item = worn[place.slot]
-			local def = item and Items.get(item.id)
-			Widgets.slot(sheet, x, y, room * place.w, h, s, {
-				label = place.label,
-				picture = if item then item.id else nil,
-				ghost = place.ghost,
-				name = if def then def.short else nil,
-				note = if item then InventoryLayout.note(item) else nil,
-				action = if screen.loaded then { name = "go", arg = "stash" } else nil,
+	local x, w, h = at.x, at.w, 54 * s
+	y = Look.heading(sheet, x, y, w, s, "Squad", `{#view.squad} of {Rules.SQUAD}`)
+	for i = 1, Rules.SQUAD do
+		local member = view.squad[i]
+		box(sheet, x, y, w, h, {
+			fill = Look.panel,
+			fade = if member then 0.1 else 0.5,
+			line = Look.line,
+		})
+		if member then
+			local note, colour = "Not ready", Look.dim
+			if member.away then
+				note = "In a raid"
+			elseif member.id == view.leader then
+				note, colour = "Leader", Look.text
+			elseif member.ready then
+				note, colour = "Ready", Look.good
+			end
+			local kick = view.leader == view.me and member.id ~= view.me and view.queue == nil
+			local room = if kick then 124 * s else 0
+			Look.words(sheet, x + 18 * s, y + 12 * s, w * 0.55, s, member.name, { bold = true })
+			Look.words(sheet, x + w * 0.55, y + 12 * s, w * 0.45 - room - 18 * s, s, note, {
+				size = 23,
+				colour = colour,
+				align = "right",
 			})
-			x += room * place.w + gap
+			if kick then
+				Look.button(sheet, x + w - 118 * s, y + 7 * s, 110 * s, h - 14 * s, s, {
+					text = "Remove",
+					size = 22,
+					middle = true,
+					quiet = true,
+					action = { name = "kick", arg = member.id },
+				})
+			end
+		else
+			Look.words(
+				sheet,
+				x + 18 * s,
+				y + 12 * s,
+				w - 36 * s,
+				s,
+				"Free",
+				{ size = 23, colour = Look.dim, fade = 0.3 }
+			)
 		end
-		y += h + gap
+		y += h + 6 * s
 	end
+	return y
 end
 
--- The gold button, and why it can't be pressed.
+-- The one bright button, and why it can't be pressed.
 local function start(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number, h: number)
-	local s = at.s
 	local mine: Member? = nil
 	local allReady = true
 	for _, member in view.squad do
@@ -182,105 +297,112 @@ local function start(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column,
 		end
 	end
 	local leads = view.leader == view.me
-	local text, action, gold = "", nil :: Sheet.Action?, true
-	local queue = view.queue
+	local text, action, main = "", nil :: Sheet.Action?, true
+	local queue, state = view.queue, view.drifter
 	if queue then
-		local going = queue.going or queue.leavesAt - screen.now <= Rules.LOCK
-		text, gold = "STOP", false
-		action = if leads and not going then { name = "stop", arg = nil } else nil
+		text, main = "STOP", false
+		action = if leads and not going(view, screen.now) then { name = "stop", arg = nil } else nil
 	elseif not screen.loaded then
 		text = "LOADING YOUR GEAR"
+	elseif screen.drifts and state and #view.squad == 1 then
+		text = if state.readyAt > screen.now then "NOT READY YET" else "GO AS A DRIFTER"
+		action = if state.readyAt > screen.now then nil else { name = "drift", arg = screen.late }
 	elseif leads then
-		text = if allReady then "START RAID" else "WAITING FOR YOUR SQUAD"
+		text = if allReady then "START" else "WAITING FOR YOUR SQUAD"
 		action = if allReady then { name = "start", arg = screen.late } else nil
 	else
 		local ready = mine ~= nil and mine.ready
-		text, gold = if ready then "NOT READY AFTER ALL" else "READY", not ready
+		text, main = if ready then "NOT READY AFTER ALL" else "READY", not ready
 		action = { name = "ready", arg = not ready }
 	end
-	Sheet.button(sheet, at.x, y, at.w, h, text, action, {
-		size = 22 * s,
-		bold = true,
-		fill = if gold then Style.accent else nil,
+	Look.button(sheet, at.x, y, at.w, h, at.s, {
+		text = text,
+		size = 40,
+		main = main,
+		middle = true,
+		action = action,
 	})
 end
 
-local function squad(sheet: Sheet.Sheet, view: View, at: Column)
+-- The second step.
+local function raid(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column)
 	local s = at.s
 	local x, w = at.x, at.w
-	local y = Widgets.heading(sheet, x, at.y, w, s, "SQUAD", `{#view.squad} / {Rules.SQUAD}`)
-	local h = 78 * s
-	for i = 1, Rules.SQUAD do
-		local member = view.squad[i]
-		if member then
-			local note, colour = "Not ready", Style.dim
-			if member.away then
-				note = "In a raid"
-			elseif member.id == view.leader then
-				note, colour = "Leader", Style.accent
-			elseif member.ready then
-				note, colour = "Ready", Style.good
-			end
-			Widgets.panel(sheet, x, y, w, h, s)
-			Sheet.text(
-				sheet,
-				x + 18 * s,
-				y + 14 * s,
-				w - 140 * s,
-				member.name,
-				{ size = 19 * s, bold = true }
-			)
-			Sheet.text(sheet, x + 18 * s, y + 43 * s, w - 140 * s, note, { size = 14 * s, colour = colour })
-			if view.leader == view.me and member.id ~= view.me and view.queue == nil then
-				local button = { name = "kick", arg = member.id }
-				Sheet.button(
-					sheet,
-					x + w - 112 * s,
-					y + 22 * s,
-					96 * s,
-					34 * s,
-					"Remove",
-					button,
-					{ size = 13 * s }
-				)
-			end
-		else
-			Widgets.slot(sheet, x, y, w, h, s, { label = "FREE PLACE" })
-		end
-		y += h + 10 * s
+	local y = Look.words(sheet, x, 74 * s, w, s, "HALVARD", { size = 76, bold = true })
+	local about = `{Rules.LENGTH // 60} minutes, up to {Rules.PLAYERS} players`
+	y = Look.words(sheet, x, y - 4 * s, w, s, about, { colour = Look.dim }) + 22 * s
+	if view.queue == nil then
+		y = ways(sheet, view, screen, at, y)
 	end
+	if view.leader == view.me and view.queue == nil then
+		y = times(sheet, screen, at, y)
+	else
+		y = waiting(sheet, view, screen, at, y)
+	end
+	squad(sheet, view, at, y)
+	local h = 84 * s
+	local foot = at.bottom - 48 * s
+	if screen.notice then
+		Look.words(sheet, x, foot - h - 54 * s, w, s, screen.notice, { colour = Look.bad })
+	end
+	start(sheet, view, screen, at, foot - h - 14 * s, h)
+	Look.button(sheet, x, foot, 180 * s, 48 * s, s, {
+		text = "Back",
+		size = 28,
+		bare = true,
+		action = { name = "raid", arg = false },
+	})
 	if #view.squad > 1 and view.queue == nil then
-		local button = { name = "leave", arg = nil }
-		Sheet.button(sheet, x, y + 4 * s, w, 44 * s, "Leave squad", button, { size = 15 * s })
+		Look.button(sheet, x + w - 180 * s, foot, 180 * s, 48 * s, s, {
+			text = "Leave squad",
+			size = 26,
+			bare = true,
+			quiet = true,
+			action = { name = "leave", arg = nil },
+		})
 	end
 end
 
-local DRIFTER = 196 -- how tall it is
-
-local function drifterRun(sheet: Sheet.Sheet, state: Standing.State, screen: Screen, at: Column)
+-- Who you are, top right. Returns where the next thing can start.
+local function you(sheet: Sheet.Sheet, screen: Screen, at: Column): number
 	local s = at.s
-	local left = state.readyAt - screen.now
-	local y = at.bottom - DRIFTER * s
-	y = Widgets.heading(sheet, at.x, y, at.w, s, "DRIFTER RUN", `Standing {Standing.show(state.standing)}`)
-	for _, line in
-		{ "Their gear, not yours. Keep what you bring out.", `The drifters: {Standing.word(state.standing)}` }
-	do
-		Sheet.text(sheet, at.x, y + 4 * s, at.w, line, { size = 15 * s, colour = Style.dim })
-		y += 28 * s
+	local y = 74 * s
+	if screen.name then
+		y = Look.words(sheet, at.x, y, at.w, s, screen.name, { size = 34, bold = true, align = "right" })
 	end
-	Sheet.button(
-		sheet,
-		at.x,
-		at.bottom - 58 * s,
-		at.w,
-		58 * s,
-		if left > 0 then `Ready in {Sheet.clock(math.ceil(left))}` else "Go as a drifter",
-		if left <= 0 and screen.loaded then { name = "drift", arg = screen.late } else nil,
-		{ size = 17 * s, bold = true }
-	)
+	if screen.money then
+		y = Look.words(
+			sheet,
+			at.x,
+			y,
+			at.w,
+			s,
+			`{Sheet.number(screen.money)} Marks`,
+			{ size = 28, align = "right" }
+		)
+	end
+	if screen.xp then
+		local now = Levels.of(screen.xp)
+		local value = if now.needed > 0
+			then `{Sheet.number(now.into)} / {Sheet.number(now.needed)}`
+			else "Highest"
+		local share = if now.needed > 0 then now.into / now.needed else 1
+		y = Look.meter(
+			sheet,
+			at.x + 120 * s,
+			y + 6 * s,
+			at.w - 120 * s,
+			s,
+			`Level {now.level}`,
+			value,
+			share,
+			Look.bone
+		)
+	end
+	return y + 40 * s
 end
 
-local HEALTH = 196 -- as tall as the block for drifters across the screen
+local HEALTH = 216 -- how tall the block for injuries is
 local SHOWN = 3 -- injuries in words, the worst
 
 local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
@@ -295,79 +417,90 @@ local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
 	end
 	local s = at.s
 	local minutes = math.ceil(Injuries.left(hurt.state, screen.now, hurt.speed) / 60)
-	local y = at.bottom - HEALTH * s
-	y = Widgets.heading(sheet, at.x, y, at.w, s, "INJURED", `Heals in {minutes} min`)
-	local line = table.concat(words, "  ·  ", 1, math.min(SHOWN, #words))
-	Sheet.text(sheet, at.x, y + 4 * s, at.w, line, { size = 15 * s, colour = Style.bad })
+	local x, y, w = at.x, at.bottom - HEALTH * s, at.w
+	Look.surface(sheet, x, y, w, HEALTH * s)
+	x, w = x + 18 * s, w - 36 * s
+	y = Look.heading(sheet, x, y + 12 * s, w, s, "Injured", `Heals in {minutes} min`)
+	local line = table.concat(words, ", ", 1, math.min(SHOWN, #words))
+	y = Look.words(sheet, x, y, w, s, line, { size = 23, colour = Look.bad })
 	local more = #words - SHOWN
-	local rest = if more > 0
-		then `and {more} more. You go into the raid like this.`
-		else "You go into the raid like this."
-	Sheet.text(sheet, at.x, y + 32 * s, at.w, rest, { size = 15 * s, colour = Style.dim })
+	local rest = if more > 0 then `and {more} more. You go in like this` else "You go into the raid like this"
+	Look.words(sheet, x, y + 2 * s, w, s, rest, { size = 22, colour = Look.dim })
 	local price = Injuries.price(state)
 	local can = screen.money ~= nil and screen.money >= price
-	Sheet.button(
-		sheet,
-		at.x,
-		at.bottom - 58 * s,
-		at.w,
-		58 * s,
-		`Treat everything  ·  {Sheet.number(price)} Marks`,
-		if can then { name = "treat", arg = nil } else nil,
-		{ size = 17 * s, bold = true }
-	)
+	Look.button(sheet, x, at.bottom - 74 * s, w, 56 * s, s, {
+		text = "Treat everything",
+		note = `{Sheet.number(price)} Marks`,
+		action = if can then { name = "treat", arg = nil } else nil,
+	})
 	return true
 end
 
-local function people(sheet: Sheet.Sheet, view: View, at: Column)
+-- Who wants you. Shown in both steps: it can't wait.
+local function invites(sheet: Sheet.Sheet, view: View, at: Column, y: number): number
 	local s = at.s
-	local x, y, w = at.x, at.y, at.w
-	if #view.invites > 0 then
-		y = Widgets.heading(sheet, x, y, w, s, "INVITES")
-	end
-	for _, person in view.invites do
-		Widgets.panel(sheet, x, y, w, 104 * s, s)
-		Sheet.text(sheet, x + 18 * s, y + 12 * s, w - 36 * s, `{person.name} wants you in their squad`, {
-			size = 15 * s,
+	local x, w, h = at.x, at.w, 126 * s
+	for i, person in view.invites do
+		if y + h > at.bottom then
+			break
+		end
+		Look.surface(sheet, x, y, w, h)
+		Look.words(sheet, x + 18 * s, y + 12 * s, w - 36 * s, s, `{person.name} wants you in their squad`, {
+			size = 23,
+			bold = true,
 		})
-		local half = (w - 46 * s) / 2
-		local join, no = { name = "accept", arg = person.id }, { name = "decline", arg = person.id }
-		local look: Sheet.Look = { size = 14 * s, bold = true }
-		Sheet.button(sheet, x + 18 * s, y + 50 * s, half, 38 * s, "Join", join, look)
-		Sheet.button(sheet, x + 28 * s + half, y + 50 * s, half, 38 * s, "No", no, { size = 14 * s })
-		y += 114 * s
+		local half = (w - 48 * s) / 2
+		Look.button(sheet, x + 18 * s, y + 56 * s, half, 54 * s, s, {
+			text = "Join",
+			middle = true,
+			action = { name = "accept", arg = person.id },
+		})
+		Look.button(sheet, x + 30 * s + half, y + 56 * s, half, 54 * s, s, {
+			text = "No",
+			middle = true,
+			quiet = true,
+			action = { name = "decline", arg = person.id },
+		})
+		y += h + (if i == #view.invites then 32 else 10) * s
 	end
-	if #view.invites > 0 then
-		y += 20 * s
+	return y
+end
+
+local function people(sheet: Sheet.Sheet, view: View, at: Column, y: number)
+	local s = at.s
+	local x, w, h = at.x, at.w, 54 * s
+	if y + h * 3 > at.bottom then
+		return
 	end
-	y = Widgets.heading(sheet, x, y, w, s, "PLAYERS HERE", tostring(#view.others))
+	y = Look.heading(sheet, x, y, w, s, "Players here", tostring(#view.others))
 	if #view.others == 0 then
-		Sheet.text(sheet, x, y + 4 * s, w, "Nobody else yet. Friends can join you here.", {
-			size = 15 * s,
-			colour = Style.dim,
-		})
+		Look.words(
+			sheet,
+			x,
+			y,
+			w,
+			s,
+			"Nobody else yet. Friends can join you.",
+			{ size = 23, colour = Look.dim }
+		)
 	end
 	local free = #view.squad < Rules.SQUAD and view.queue == nil
-	local h = 50 * s
 	for i, person in view.others do
 		if y + h * 2 > at.bottom and i < #view.others then
-			Sheet.text(sheet, x, y + 8 * s, w, `and {#view.others - i + 1} more`, {
-				size = 14 * s,
-				colour = Style.dim,
+			Look.words(sheet, x, y + 6 * s, w, s, `and {#view.others - i + 1} more`, {
+				size = 23,
+				colour = Look.dim,
 			})
 			break
 		end
-		Widgets.row(sheet, x, y, w, h, s, { text = person.name })
-		Sheet.button(
-			sheet,
-			x + w - 104 * s,
-			y + 8 * s,
-			96 * s,
-			h - 16 * s,
-			if person.asked then "Asked" else "Invite",
-			if free and not person.asked then { name = "invite", arg = person.id } else nil,
-			{ size = 13 * s }
-		)
+		box(sheet, x, y, w, h, { fill = Look.panel, fade = 0.1, line = Look.line })
+		Look.words(sheet, x + 18 * s, y + 12 * s, w - 150 * s, s, person.name, {})
+		Look.button(sheet, x + w - 116 * s, y + 7 * s, 108 * s, h - 14 * s, s, {
+			text = if person.asked then "Asked" else "Invite",
+			size = 22,
+			middle = true,
+			action = if free and not person.asked then { name = "invite", arg = person.id } else nil,
+		})
 		y += h + 6 * s
 	end
 end
@@ -376,53 +509,32 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local width, height = screen.width, screen.height
 	local s = math.min(width / 1920, height / 1080)
-	Sheet.box(sheet, 0, 0, width, height, Style.back, if screen.clear then CLEAR else 0)
-	LobbyBar.draw(sheet, width, s, "raid", screen.money, screen.notes)
-	local foot = Widgets.foot(sheet, width, height, s, { { key = "[Tab]", text = "Stash and gear" } })
-	if screen.xp then
-		QuestLayout.level(sheet, 40 * s, foot + 9 * s, 300 * s, s, screen.xp)
+	-- Darker where the words are; your soldier stands in the light.
+	box(sheet, 0, 0, width * 0.56, height, { fill = Look.back, fade = 0.02, fades = "right" })
+	box(sheet, 0, 0, width * 0.36, height, { fill = Look.back, fade = 0.35, fades = "right" })
+	box(sheet, width * 0.72, 0, width * 0.28, height, { fill = Look.back, fade = 0.15, fades = "left" })
+	local left: Column = { x = EDGE * s, y = 74 * s, w = LEFT * s, bottom = height - 56 * s, s = s }
+	local right: Column =
+		{ x = width - (EDGE + RIGHT) * s, y = 74 * s, w = RIGHT * s, bottom = height - 64 * s, s = s }
+	local step = screen.raid == true and view ~= nil
+	if step then
+		raid(sheet, view :: View, screen, left)
+	else
+		home(sheet, view, screen, left)
+		if screen.notice then
+			Look.words(sheet, left.x, 216 * s, left.w, s, screen.notice, { colour = Look.bad })
+		end
 	end
-	local edge, top = 40 * s, (Widgets.BAR + 40) * s
-	if view == nil then
-		Sheet.text(sheet, edge, top, 400 * s, "Loading", { size = 16 * s, colour = Style.dim })
-		return sheet
-	end
-	local bottom = foot - 32 * s
-	local gap = 56 * s
-	local side = math.floor((width - edge * 2 - gap * 2) * 0.255)
-	local left: Column = { x = edge, y = top, w = side, bottom = bottom, s = s }
-	local middle: Column =
-		{ x = edge + side + gap, y = top, w = width - (edge + side + gap) * 2, bottom = bottom, s = s }
-	local right: Column = { x = width - edge - side, y = top, w = side, bottom = bottom, s = s }
-	squad(sheet, view, left)
-	-- A drifter goes alone.
-	if view.drifter and #view.squad == 1 and view.queue == nil then
-		drifterRun(sheet, view.drifter, screen, left)
-	end
+	local y = you(sheet, screen, right)
 	if health(sheet, screen, right) then
 		right.bottom -= (HEALTH + 28) * s
 	end
-	people(sheet, view, right)
-
-	local note = `{Rules.LENGTH // 60} minutes, up to {Rules.PLAYERS} players`
-	local y = Widgets.heading(sheet, middle.x, top, middle.w, s, "HALVARD", note)
-	if view.leader == view.me and view.queue == nil then
-		times(sheet, screen, middle, y)
-	else
-		waiting(sheet, view, screen, middle, y)
+	if view then
+		y = invites(sheet, view, right, y)
+		if step then
+			people(sheet, view, right, y)
+		end
 	end
-	y += 134 * s
-	y = Widgets.heading(sheet, middle.x, y, middle.w, s, "YOU TAKE", "Die, and it stays there")
-	local button = 76 * s
-	gear(sheet, screen, middle, y, bottom - button - 40 * s)
-	if screen.notice then
-		Sheet.text(sheet, middle.x, bottom - button - 32 * s, middle.w, screen.notice, {
-			size = 15 * s,
-			colour = Style.bad,
-			align = "middle",
-		})
-	end
-	start(sheet, view, screen, middle, bottom - button, button)
 	return sheet
 end
 

@@ -86,6 +86,11 @@ function Keys.can(key: string): boolean
 	return NAMES[key] ~= nil
 end
 
+-- Whether a line may name it, as in "[F]  Open".
+function Keys.known(label: string): boolean
+	return byLabel[label] ~= nil
+end
+
 function Keys.name(key: string): string
 	return NAMES[key] or key
 end

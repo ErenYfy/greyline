@@ -22,6 +22,7 @@ local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
@@ -30,6 +31,7 @@ local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
@@ -50,12 +52,12 @@ type Drag = {
 
 local InventoryScreen = {}
 
-local FONT = Font.new(Style.font, Enum.FontWeight.SemiBold)
+local FONT = Font.new(Look.font, Enum.FontWeight.Regular)
 local START_DRAG = 5 -- pixels before a press becomes a drag
 local TWICE = 0.6 -- seconds between two presses that count as one
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local PULL = 700 -- pixels per second a page moves with something carried to its edge
-local ROW = 30 -- height of a line of the menu, at the full size
+local ROW, WIDE = 42, 280 -- a line of the menu, at the full size
 
 local QUICK: { [EnumItem]: string } = {
 	[Enum.KeyCode.Four] = "4",
@@ -69,12 +71,12 @@ local QUICK: { [EnumItem]: string } = {
 local gui: ScreenGui
 local page: Frame -- everything on the screen; on a phone it is wider than that
 local pan = 0 -- how far the page is moved to the left
+local backView: SheetView.SheetView
 local fixedView: SheetView.SheetView
 local fixed: Sheet.Sheet = {}
 local over: number? = nil -- what the mouse is on, of the fixed things
 local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetView } } = {} :: any
 local mirror: Mirror.Mirror
-local dressed = "" -- what the soldier in the picture wears
 local goTo: ((page: string) -> ())? = nil
 local filter: LootRoll.Sort? = nil
 local hover: Frame
@@ -178,9 +180,10 @@ local function money(): number?
 	return total
 end
 
-local function meters(person: Items.Item): { InventorySheet.Meter }
+-- At home there is no body to look after, only the numbers of the last raid.
+local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter }
 	local list: { InventorySheet.Meter } = {}
-	local body = Health.body()
+	local body = if home then nil else Health.body()
 	if body then
 		local hp, most = Body.total(body)
 		local function add(name: string, value: number, of: number, c: Style.Colour)
@@ -189,28 +192,18 @@ local function meters(person: Items.Item): { InventorySheet.Meter }
 				{ name = name, value = tostring(math.ceil(value)), share = value / of, colour = c }
 			)
 		end
-		add("HEALTH", hp, most, Style.health)
-		add("WATER", body.water, 100, Style.water)
-		add("ENERGY", body.energy, 100, Style.energy)
+		add("Health", hp, most, Look.health)
+		add("Water", body.water, 100, Look.water)
+		add("Energy", body.energy, 100, Look.energy)
 	end
 	local weight = Inventory.weight(person)
 	table.insert(list, {
-		name = "WEIGHT",
+		name = "Weight",
 		value = string.format("%.1f kg", weight),
 		share = weight / Stamina.FULL,
-		colour = if weight > Stamina.LIGHT then Style.accent else Style.weight,
+		colour = if weight > Stamina.LIGHT then Look.amber else Look.weight,
 	})
 	return list
-end
-
-local function wornNow(person: Items.Item): string
-	local ids = {}
-	local worn: { [string]: Items.Item } = person.parts or {}
-	for slot, item in worn do
-		table.insert(ids, `{slot} {item.uid}`)
-	end
-	table.sort(ids)
-	return table.concat(ids, ",")
 end
 
 -- Those that are still there.
@@ -272,11 +265,12 @@ local function draw()
 	pan = Zoom.keep(pan, wide, size.X)
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
-	local around = others()
+	local around, cash = others(), money()
 	local made = InventoryLayout.solve({
 		width = wide,
 		height = size.Y,
 		scale = scale,
+		lobby = cash ~= nil,
 		person = person,
 		others = around,
 		opened = openedNow(),
@@ -286,18 +280,18 @@ local function draw()
 		needed = Needs.marker(ProgressClient.get()),
 	})
 	layout = made
-	local cash = money()
 	local sheets = InventorySheet.build(made, {
 		width = wide,
 		height = size.Y,
 		money = cash,
-		meters = meters(person),
+		meters = meters(person, cash ~= nil),
 		filter = if cash then filter else nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
 		device = Pointer.kind(),
 	})
 	fixed = sheets.fixed
+	backView:draw(sheets.back)
 	fixedView:draw(fixed, over)
 	for name, column in made.columns do
 		local part = parts[name]
@@ -307,11 +301,7 @@ local function draw()
 	end
 	mirror.frame.Position = UDim2.fromOffset(made.soldier.x, made.soldier.y)
 	mirror.frame.Size = UDim2.fromOffset(made.soldier.w, made.soldier.h)
-	local now = wornNow(person)
-	if now ~= dressed then
-		dressed = now
-		mirror:refresh()
-	end
+	mirror.frame.Visible = cash == nil -- in the lobby they stand behind the screen
 	drawCloser()
 end
 
@@ -385,7 +375,7 @@ local function showDrag(d: Drag)
 	local ask, drop = plan(d)
 	hover.Visible = ask ~= nil and drop ~= nil
 	if ask and drop then
-		hover.BackgroundColor3 = colour(if ask.problem then Style.bad else Style.good)
+		hover.BackgroundColor3 = colour(if ask.problem then Look.bad else Look.good)
 		local zone, target = drop.zone, drop.target :: any
 		if zone.slot then
 			hover.Position = UDim2.fromOffset(zone.x, zone.y)
@@ -440,19 +430,20 @@ local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
 		local button = Instance.new("TextLabel")
 		button.Position = UDim2.fromOffset(0, (i - 1) * row)
 		button.Size = UDim2.new(1, 0, 0, row)
-		button.BackgroundColor3 = colour(Style.panel)
+		button.BackgroundColor3 = colour(Look.panel)
 		button.BorderSizePixel = 0
 		button.FontFace = FONT
-		button.TextSize = math.floor(14 * Style.fontScale)
-		button.TextColor3 = colour(Style.text)
+		button.TextSize = math.floor(row * 0.6)
+		button.TextColor3 = colour(Look.text)
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		button.Text = `   {choice.label}`
 		button.Parent = menu
 		table.insert(choices, { choice = choice, label = button })
 	end
-	menu.Size = UDim2.fromOffset(210, #list * row)
+	local wide = math.floor(WIDE * row / ROW)
+	menu.Size = UDim2.fromOffset(wide, #list * row)
 	menu.Position = UDim2.fromOffset(
-		math.min(x, math.floor(pan) + gui.AbsoluteSize.X - 214),
+		math.min(x, math.floor(pan) + gui.AbsoluteSize.X - wide - 4),
 		math.max(0, math.min(y, gui.AbsoluteSize.Y - #list * row - 4))
 	)
 	menu.Visible = #list > 0
@@ -589,7 +580,7 @@ function InventoryScreen.open()
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
-	filter, dressed = nil, ""
+	filter = nil
 	table.clear(opened)
 	pan = math.huge -- on a phone first what you carry and what lies next to it
 	lookedAt = os.clock()
@@ -627,8 +618,7 @@ local function build()
 	back.Text = ""
 	back.AutoButtonColor = false
 	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = colour(Style.back)
-	back.BackgroundTransparency = Style.backFade
+	back.BackgroundTransparency = 1
 	back.BorderSizePixel = 0
 	back.Parent = gui
 	page = Instance.new("Frame")
@@ -636,28 +626,36 @@ local function build()
 	page.Size = UDim2.fromScale(1, 1)
 	page.ZIndex = 2
 	page.Parent = gui
+	local behind = box(page, 0, 0, 0, 0, Look.back)
+	behind.Size = UDim2.fromScale(1, 1)
+	behind.BackgroundTransparency = 1
+	backView = SheetView.new(behind)
 	mirror = Mirror.new(page)
+	mirror.frame.ZIndex = 2
 	for _, name in { "worn", "carried", "other" } :: { InventoryLayout.Column } do
-		local frame = box(page, 0, 0, 0, 0, Style.back)
+		local frame = box(page, 0, 0, 0, 0, Look.back)
 		frame.BackgroundTransparency = 1
 		frame.ClipsDescendants = true
 		frame.ZIndex = 2
 		parts[name] = { frame = frame, view = SheetView.new(frame) }
 	end
-	local front = box(page, 0, 0, 0, 0, Style.back)
+	local front = box(page, 0, 0, 0, 0, Look.back)
 	front.Size = UDim2.fromScale(1, 1)
 	front.BackgroundTransparency = 1
 	front.ZIndex = 3
 	fixedView = SheetView.new(front)
-	hover = box(page, 0, 0, 0, 0, Style.good)
+	hover = box(page, 0, 0, 0, 0, Look.good)
 	hover.BackgroundTransparency = 0.6
 	hover.ZIndex = 4
 	hover.Visible = false
-	ghost = box(page, 0, 0, 0, 0, Style.accent)
-	ghost.BackgroundTransparency = 0.5
+	ghost = box(page, 0, 0, 0, 0, Look.bone)
+	ghost.BackgroundTransparency = 0.7
 	ghost.ZIndex = 5
 	ghost.Visible = false
-	menu = box(page, 0, 0, 0, 0, Style.panel)
+	menu = box(page, 0, 0, 0, 0, Look.panel)
+	local edge = Instance.new("UIStroke")
+	edge.Color = colour(Look.line)
+	edge.Parent = menu
 	menu.Visible = false
 	menu.ZIndex = 6
 	local top = Instance.new("Frame")
@@ -669,15 +667,32 @@ local function build()
 	notice = Instance.new("TextLabel")
 	notice.BackgroundTransparency = 1
 	notice.FontFace = FONT
-	notice.TextSize = math.floor(16 * Style.fontScale)
-	notice.TextColor3 = colour(Style.bad)
+	notice.TextSize = 26
+	notice.TextColor3 = colour(Look.bad)
 	notice.TextYAlignment = Enum.TextYAlignment.Bottom
 	notice.Size = UDim2.new(1, 0, 1, -72) -- above the strip at the foot
 	notice.ZIndex = 7
 	notice.Parent = gui
 end
 
--- For the names of the lobby's pages at the top: `go` opens one.
+-- While it is open in the lobby: where on the screen your soldier has to stand.
+function InventoryScreen.soldier(): Set.Shot?
+	local made = layout
+	if not open or made == nil or mirror.frame.Visible then
+		return nil
+	end
+	local size, at = gui.AbsoluteSize, made.soldier
+	return {
+		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
+		top = (at.y + at.h * 0.09) / size.Y,
+		bottom = (at.y + at.h * 0.985) / size.Y,
+		field = 32,
+		turn = -8,
+		tip = -11,
+	}
+end
+
+-- For the names of the lobby's pages along the bottom: `go` opens one.
 function InventoryScreen.pages(go: (page: string) -> ())
 	goTo = go
 end
@@ -777,6 +792,9 @@ function InventoryScreen.start()
 			return
 		end
 		notice.Visible = os.clock() < noticeUntil
+		if mirror.frame.Visible then
+			mirror:refresh()
+		end
 		if os.clock() - lookedAt > LOOK_AGAIN then
 			lookedAt = os.clock()
 			lookAround()
@@ -789,7 +807,8 @@ function InventoryScreen.start()
 		if #choices > 0 then
 			local line = chosen(mouse())
 			for i, row in choices do
-				row.label.BackgroundColor3 = colour(if i == line then Style.cell else Style.panel)
+				row.label.BackgroundColor3 = colour(if i == line then Look.bone else Look.panel)
+				row.label.TextColor3 = colour(if i == line then Look.ink else Look.text)
 			end
 		end
 		local _, now = Sheet.at(fixed, mouse())

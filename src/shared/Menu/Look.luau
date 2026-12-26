@@ -1,0 +1,650 @@
+--!strict
+-- The new look, so far only of the main menu, the inventory and what stands
+-- over the game in a raid: cold and dark,
+-- letters the colour of bone, big enough to read on a laptop. Where you are and
+-- what you can press is filled with bone, amber only says that something waits.
+-- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
+local LootRoll = require("../Inventory/LootRoll")
+local Sheet = require("./Sheet")
+local Style = require("./Style")
+
+type Colour = Style.Colour
+type Action = Sheet.Action
+
+local Look = {}
+
+Look.font = "rbxasset://fonts/families/RobotoCondensed.json"
+
+Look.back = { 9, 10, 11 } :: Colour
+Look.panel = { 19, 21, 22 } :: Colour
+Look.cell = { 29, 31, 33 } :: Colour
+Look.line = { 66, 71, 72 } :: Colour
+Look.text = { 224, 225, 218 } :: Colour
+Look.dim = { 156, 161, 158 } :: Colour
+Look.ink = { 14, 15, 16 } :: Colour -- letters on bone
+Look.bone = { 214, 214, 203 } :: Colour
+Look.amber = { 222, 166, 78 } :: Colour
+Look.good = { 146, 180, 128 } :: Colour
+Look.bad = { 222, 96, 80 } :: Colour
+
+Look.health = { 176, 72, 62 } :: Colour
+Look.water = { 104, 152, 184 } :: Colour
+Look.energy = { 206, 158, 76 } :: Colour
+Look.weight = { 172, 176, 172 } :: Colour
+
+-- Nothing on a screen is smaller than `small`.
+Look.small, Look.body, Look.head = 21, 25, 28
+
+local TINTS: { [LootRoll.Sort]: Colour } = {
+	gun = { 66, 74, 78 },
+	magazine = { 82, 78, 62 },
+	part = { 70, 74, 82 },
+	ammo = { 94, 82, 48 },
+	armor = { 50, 74, 94 },
+	worn = { 64, 76, 72 },
+	bag = { 66, 80, 56 },
+	medical = { 108, 50, 46 },
+	food = { 82, 84, 50 },
+	money = { 54, 92, 68 },
+	other = { 76, 70, 66 },
+}
+Look.sorts = {} :: { [LootRoll.Sort]: Colour }
+Look.sortsLine = {} :: { [LootRoll.Sort]: Colour }
+for sort, tint in TINTS do
+	Look.sorts[sort] = Style.mix(Look.panel, tint, 0.62)
+	Look.sortsLine[sort] = Style.mix(Look.panel, tint, 1)
+end
+
+local function px(value: number, s: number): number
+	return math.floor(value * s + 0.5)
+end
+
+local function add(sheet: Sheet.Sheet, element: any)
+	table.insert(sheet, element :: Sheet.Element)
+end
+
+export type Words = {
+	size: number?, -- Look.body
+	colour: Colour?,
+	bold: boolean?,
+	align: ("left" | "right" | "middle")?,
+	fade: number?,
+}
+
+-- One line of text; `y` is its top. Returns where the next line can start.
+function Look.words(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	text: string,
+	how: Words?
+): number
+	local words: Words = how or {}
+	local size = (words.size or Look.body) * s
+	local h = math.ceil(size * 1.2)
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		text = text,
+		look = true,
+		size = size,
+		colour = words.colour or Look.text,
+		bold = words.bold,
+		align = words.align or "left",
+		fade = words.fade,
+	})
+	return y + h
+end
+
+-- About how wide a line is, for what stands next to it.
+function Look.width(text: string, size: number, s: number): number
+	return px(utf8.len(text) :: number * size * 0.46, s)
+end
+
+-- A name over a part of the screen, with a quiet word on the right.
+function Look.heading(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	text: string,
+	note: string?,
+	noteColour: Colour?
+): number
+	local noteW = if note then math.min(w * 0.7, Look.width(note, Look.small, s) + px(16, s)) else 0
+	local under = Look.words(sheet, x, y, w - noteW, s, text, { size = Look.head, bold = true })
+	if note then
+		add(sheet, {
+			x = x + w - noteW,
+			y = y,
+			w = noteW,
+			h = under - y,
+			text = note,
+			look = true,
+			size = Look.small * s,
+			colour = noteColour or Look.dim,
+			align = "right",
+		})
+	end
+	return under + px(4, s)
+end
+
+-- A surface for a block of text.
+function Look.surface(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number)
+	add(sheet, { x = x, y = y, w = w, h = h, fill = Look.panel, fade = 0.12, line = Look.line })
+end
+
+-- One of two or more to pick from. What is written on it comes on top.
+function Look.choice(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number,
+	on: boolean,
+	action: Action
+)
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		fill = if on then Look.line else Look.panel,
+		fade = if on then 0.25 else 0.1,
+		line = if on then Look.bone else Look.line,
+		over = if on then nil else Look.cell,
+		action = action,
+	})
+	if on then
+		add(sheet, { x = x, y = y, w = px(7, s), h = h, fill = Look.bone })
+	end
+end
+
+export type Button = {
+	text: string,
+	note: string?, -- on the right
+	noteColour: Colour?,
+	size: number?,
+	main: boolean?, -- filled with bone: one on a screen
+	bare: boolean?, -- only letters until the mouse is on it
+	quiet: boolean?, -- in dim letters
+	middle: boolean?,
+	action: Action?, -- without one it can't be pressed now
+}
+
+function Look.button(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number,
+	button: Button
+)
+	local can = button.action ~= nil
+	local main = button.main and can
+	local size = (button.size or Look.body) * s
+	local inset = if button.middle then 0 else px(18, s)
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		fill = if main then Look.bone elseif button.bare then nil else Look.cell,
+		fade = if main or button.bare then nil else if can then 0.08 else 0.4,
+		line = if main or button.bare then nil else Look.line,
+		over = if can then (if main then { 255, 255, 248 } else Look.bone) else nil,
+		overText = if can then Look.ink else nil,
+		text = button.text,
+		look = true,
+		size = size,
+		bold = main or not button.quiet and can,
+		colour = if main then Look.ink elseif can and not button.quiet then Look.text else Look.dim,
+		align = if button.middle then "middle" else "left",
+		inset = inset,
+		action = button.action,
+	})
+	if button.note then
+		add(sheet, {
+			x = x,
+			y = y,
+			flat = main,
+			w = w - px(18, s),
+			h = h,
+			text = button.note,
+			look = true,
+			size = Look.small * s,
+			colour = button.noteColour or Look.dim,
+			align = "right",
+		})
+	end
+end
+
+-- A number with a bar under it, `share` is 0 to 1.
+function Look.meter(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	name: string,
+	value: string,
+	share: number,
+	colour: Colour
+): number
+	local h = px(30, s)
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		text = name,
+		look = true,
+		size = Look.small * s,
+		colour = Look.dim,
+	})
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		text = value,
+		look = true,
+		size = Look.body * s,
+		colour = Look.text,
+		bold = true,
+		align = "right",
+	})
+	local thick = math.max(2, px(4, s))
+	add(sheet, { x = x, y = y + h, w = w, h = thick, fill = Look.line, fade = 0.3 })
+	add(sheet, { x = x, y = y + h, w = w * math.clamp(share, 0, 1), h = thick, fill = colour })
+	return y + h + thick
+end
+
+export type Slot = {
+	label: string, -- what goes here
+	picture: string?, -- the item in it
+	name: string?,
+	note: string?,
+	key: string?, -- the quick key it is on
+}
+
+function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, slot: Slot)
+	local full = slot.name ~= nil
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		fill = if full then Look.cell else Look.panel,
+		fade = if full then 0.05 else 0.3,
+		line = Look.line,
+	})
+	local wide = w > h * 1.4
+	if slot.picture then
+		-- Room for the name under it, and for a number over it.
+		local top = if slot.note and slot.note ~= "" and not wide then px(20, s) else 0
+		add(sheet, {
+			x = x,
+			y = y + top,
+			w = w,
+			h = h - px(16, s) - top,
+			picture = slot.picture,
+			pad = if top > 0 then 0.06 elseif w > h * 2.4 then 0.12 else 0.2,
+		})
+	end
+	local function word(
+		text: string?,
+		size: number,
+		colour: Colour,
+		align: string,
+		down: string,
+		bold: boolean?
+	)
+		if text and text ~= "" then
+			add(sheet, {
+				x = x,
+				y = y,
+				w = w,
+				h = h,
+				text = text,
+				look = true,
+				size = size * s,
+				colour = colour,
+				align = align,
+				down = down,
+				inset = px(7, s),
+				bold = bold,
+			})
+		end
+	end
+	if full then
+		word(slot.name, Look.small, Look.text, "left", "bottom")
+		word(slot.note, Look.small, Look.text, "right", if wide then "bottom" else "top", true)
+		word(slot.key, Look.small, Look.amber, "left", "top", true)
+	else
+		word(slot.label, Look.small, Look.dim, "middle", "middle")
+	end
+end
+
+export type Tile = {
+	picture: string?, -- item id
+	sort: LootRoll.Sort,
+	name: string,
+	note: string?, -- rounds, count or condition
+	turned: boolean?,
+	found: boolean?, -- found in this raid
+	needed: boolean?, -- for a quest
+	key: string?, -- the quick key it is on
+	fade: number?,
+}
+
+-- One item. x, y, w and h are the cells it fills.
+function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, tile: Tile)
+	local small = w < 70 * s
+	x, y, w, h = x + 1, y + 1, w - 1, h - 1
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		fill = Look.sorts[tile.sort],
+		line = Look.sortsLine[tile.sort],
+		fade = tile.fade,
+	})
+	-- On a small one the picture starts under the name, or the two are hard to read.
+	local name = tile.name
+	local top = if name and name ~= "" and (small or h < 70 * s) then px(15, s) else 0
+	add(sheet, {
+		x = x,
+		y = y + top,
+		w = w,
+		h = h - top,
+		fade = tile.fade,
+		picture = tile.picture,
+		pad = if top > 0 then 0.04 else 0.14,
+		turned = tile.turned,
+	})
+	local function word(
+		text: string?,
+		size: number,
+		colour: Colour,
+		align: string,
+		down: string,
+		bold: boolean?
+	)
+		if text and text ~= "" then
+			add(sheet, {
+				x = x,
+				y = y,
+				w = w,
+				h = h,
+				text = text,
+				look = true,
+				size = size * s,
+				colour = colour,
+				align = align,
+				down = down,
+				inset = px(3, s),
+				bold = bold,
+				fade = tile.fade,
+			})
+		end
+	end
+	word(name, if small then 17 else 19, Look.text, "left", "top")
+	word(tile.note, 21, Look.text, "right", "bottom", true)
+	word(tile.key, 21, Look.amber, "left", "middle", true)
+	if tile.found then
+		local dot = math.max(4, px(9, s))
+		add(sheet, { x = x, y = y + h - dot, w = dot, h = dot, fill = Look.bone, fade = tile.fade })
+	end
+	-- An amber edge on the left: you're looking for this.
+	if tile.needed then
+		add(sheet, { x = x, y = y, w = math.max(3, px(4, s)), h = h, fill = Look.amber, fade = tile.fade })
+	end
+end
+
+-- Empty cells for items.
+function Look.grid(sheet: Sheet.Sheet, x: number, y: number, columns: number, rows: number, cell: number)
+	local w, h = columns * cell + 1, rows * cell + 1
+	add(sheet, { x = x, y = y, w = w, h = h, fill = Look.panel, fade = 0.12 })
+	for i = 0, columns do
+		add(sheet, { x = x + i * cell, y = y, w = 1, h = h, fill = Look.line, fade = 0.4 })
+	end
+	for i = 0, rows do
+		add(sheet, { x = x, y = y + i * cell, w = w, h = 1, fill = Look.line, fade = 0.4 })
+	end
+end
+
+-- How far a list is scrolled. Nothing when it all fits.
+function Look.scroll(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	h: number,
+	s: number,
+	content: number,
+	at: number
+)
+	if content <= h then
+		return
+	end
+	local w, long = math.max(4, px(6, s)), math.max(30, h * h / content)
+	add(sheet, { x = x, y = y, w = w, h = h, fill = Look.line, fade = 0.55 })
+	add(sheet, {
+		x = x,
+		y = y + (h - long) * math.clamp(at / (content - h), 0, 1),
+		w = w,
+		h = long,
+		fill = Look.bone,
+		fade = 0.15,
+	})
+end
+
+export type Key = { key: string, text: string }
+
+-- What the keys do, from right to left, in a strip as high as `h`.
+function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: number, keys: { Key })
+	for i = #keys, 1, -1 do
+		local textW = Look.width(keys[i].text, Look.small, s) + px(26, s)
+		right -= textW
+		add(sheet, {
+			x = right,
+			y = y,
+			w = textW,
+			h = h,
+			text = keys[i].text,
+			look = true,
+			size = Look.small * s,
+			colour = Look.dim,
+		})
+		local keyW, keyH = Look.width(keys[i].key, Look.small, s) + px(18, s), px(28, s)
+		right -= keyW + px(8, s)
+		add(sheet, {
+			x = right,
+			y = y + math.floor((h - keyH) / 2),
+			w = keyW,
+			h = keyH,
+			fill = Look.cell,
+			line = Look.line,
+			text = keys[i].key,
+			look = true,
+			size = Look.small * s,
+			colour = Look.text,
+			bold = true,
+			align = "middle",
+		})
+	end
+end
+
+local SOFT, CORE, DARK = 6, 0.7, 0.5
+
+-- Darkness without an edge behind letters that stand on the game itself, so they
+-- can be read on fog and snow too. It starts at x, is even for the first part of
+-- `w` and gone at its end; around "middle" it does that to both sides.
+function Look.shade(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	side: "left" | "right" | "middle",
+	fade: number?
+)
+	x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
+	local reach = if side == "middle" then w // 2 else w
+	local core = math.floor(reach * CORE)
+	local tail = reach - core
+	local from = if side == "right" then x else x - core
+	local wide = if side == "middle" then core * 2 else core
+	local function band(top: number, high: number, dark: number)
+		local thin = 1 - DARK * dark * (1 - (fade or 0))
+		add(sheet, { x = from, y = top, w = wide, h = high, fill = Look.back, fade = thin })
+		if side ~= "right" then
+			add(sheet, {
+				x = from - tail,
+				y = top,
+				w = tail,
+				h = high,
+				fill = Look.back,
+				fade = thin,
+				fades = "left",
+			})
+		end
+		if side ~= "left" then
+			add(sheet, {
+				x = from + wide,
+				y = top,
+				w = tail,
+				h = high,
+				fill = Look.back,
+				fade = thin,
+				fades = "right",
+			})
+		end
+	end
+	-- Above and below it gets thinner in small steps, but not at the edge of the screen.
+	local step = math.max(1, math.floor(h * 0.03))
+	for i = 1, SOFT do
+		local share = i / (SOFT + 1)
+		local dark = share * share * (3 - 2 * share)
+		if y > 0 then
+			band(y + (i - 1) * step, step, dark)
+		end
+		band(y + h - i * step, step, dark)
+	end
+	local top = if y > 0 then y + SOFT * step else y
+	band(top, y + h - SOFT * step - top, 1)
+end
+
+Look.PROMPT = 38 -- how high a prompt is
+
+-- What a key does here, "[F]  Open", around `middle`. Without a key it is a quiet line.
+function Look.prompt(
+	sheet: Sheet.Sheet,
+	middle: number,
+	y: number,
+	s: number,
+	text: string,
+	colour: Colour?,
+	plain: boolean? -- it is dark there already
+)
+	local key, rest = string.match(text, "^%[(.-)%]%s*(.*)$")
+	local h = px(Look.PROMPT, s)
+	local words = rest or text
+	local wordsW = Look.width(words, Look.body, s)
+	local keyW = if key then math.max(h, Look.width(key, Look.body, s) + px(20, s)) else 0
+	local gap = if key then px(12, s) else 0
+	local w = keyW + gap + wordsW
+	local x = math.floor(middle - w / 2)
+	if not plain then
+		Look.shade(sheet, middle, y - px(5, s), w + px(160, s), h + px(10, s), "middle")
+	end
+	if key then
+		add(sheet, {
+			x = x,
+			y = y,
+			w = keyW,
+			h = h,
+			fill = Look.bone,
+			text = key,
+			look = true,
+			flat = true,
+			size = Look.body * s,
+			colour = Look.ink,
+			bold = true,
+			align = "middle",
+		})
+	end
+	-- A little more room than the letters should need, on both sides if they are in the middle.
+	local room = px(60, s)
+	add(sheet, {
+		x = if key then x + keyW + gap else x - room,
+		y = y,
+		w = wordsW + (if key then room else room * 2),
+		h = h,
+		text = words,
+		look = true,
+		size = Look.body * s,
+		colour = colour or (if key then Look.text else Look.dim),
+		align = if key then "left" else "middle",
+	})
+end
+
+-- The pages of the lobby. `page` is a page's name in client/LobbyScreen.
+export type Page = { page: string, text: string }
+Look.pages = {
+	{ page = "stash", text = "Character" },
+	{ page = "traders", text = "Traders" },
+	{ page = "guns", text = "Gunsmith" },
+	{ page = "hideout", text = "Hideout" },
+	{ page = "quests", text = "Quests" },
+	{ page = "market", text = "Market" },
+} :: { Page }
+Look.more = {
+	{ page = "player", text = "Profile" },
+	{ page = "uniform", text = "Uniform" },
+	{ page = "insurance", text = "Insurance" },
+	{ page = "settings", text = "Settings" },
+} :: { Page }
+
+Look.NAV = 60 -- height of the strip with all pages along the bottom
+
+function Look.nav(sheet: Sheet.Sheet, width: number, height: number, s: number, page: string)
+	local h = px(Look.NAV, s)
+	local y = height - h
+	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, cover = true })
+	add(sheet, { x = 0, y = y, w = width, h = 1, fill = Look.line })
+	local tabs: { Page } = { { page = "raid", text = "Main menu" } }
+	table.move(Look.pages, 1, #Look.pages, 2, tabs)
+	table.move(Look.more, 1, #Look.more, #tabs + 1, tabs)
+	local edge = px(36, s)
+	local wide = math.floor((width - edge * 2) / #tabs)
+	for i, tab in tabs do
+		local on = tab.page == page
+		add(sheet, {
+			x = edge + (i - 1) * wide,
+			y = y + 1,
+			w = wide,
+			h = h - 1,
+			fill = if on then Look.bone else nil,
+			over = if on then nil else Look.cell,
+			overText = if on then nil else Look.text,
+			text = tab.text,
+			look = true,
+			size = Look.body * s,
+			bold = on,
+			colour = if on then Look.ink else Look.dim,
+			align = "middle",
+			action = if on then nil else { name = "go", arg = tab.page },
+		})
+	end
+end
+
+return Look

@@ -311,4 +311,31 @@ return {
 		local ask = Moves.drop(roots, stash.uid, wrong, Layout.tileAt(layout, x, y), nil)
 		assert(ask.problem == "kind", ask.problem)
 	end,
+	["your soldier stands where the screen has room, whole"] = function()
+		local Set, Stand = harness.shared("Menu/Set"), harness.shared("Menu/Stand")
+		local Vector3 = harness.Vector3
+		local head = Stand.pose(nil, 0).parts.Head.Position
+		assert(head.Y > 4 and head.Y < 5.2, "on their feet")
+		local gear = { x = 0.17, top = 0.09, bottom = 0.52, field = 32, turn = -8, tip = -11 }
+		for _, shot in { Set.MENU, gear } do
+			for _, aspect in { 16 / 9, 2.04, 4 / 3 } do
+				local camera = Set.camera(shot, aspect)
+				local half = math.tan(math.rad(shot.field / 2))
+				local function seen(at: any): (number, number)
+					local to = camera:PointToObjectSpace(at)
+					return 0.5 + to.X / -to.Z / half / aspect / 2, 0.5 - to.Y / -to.Z / half / 2
+				end
+				local x, top = seen(Vector3.new(0, 5.5, 0))
+				local _, bottom = seen(Vector3.new(0, 0, 0))
+				assert(math.abs(x - shot.x) < 0.02, `sideways {x}`)
+				assert(
+					math.abs(top - shot.top) < 0.04 and math.abs(bottom - shot.bottom) < 0.04,
+					`{top} {bottom}`
+				)
+				-- Inside the tunnel, or there would be a wall in between.
+				local at = camera.Position
+				assert(at.X > -11 and at.X < 8.8 and at.Y > 1 and at.Y < 10 and at.Z < 26, tostring(at))
+			end
+		end
+	end,
 }
