@@ -132,8 +132,9 @@ local function arm(self: any)
 	for _, piece in if item then Pieces.of(Models.find, item.id, item) else {} do
 		local part = piece.part:Clone()
 		still(part)
+		part.Size *= Stand.GUN
 		part.Parent = self.model
-		table.insert(self.pieces, { part = part, at = piece.rest })
+		table.insert(self.pieces, { part = part, at = piece.rest + piece.rest.Position * (Stand.GUN - 1) })
 	end
 end
 

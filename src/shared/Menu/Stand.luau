@@ -14,6 +14,10 @@ export type Pose = {
 
 local Stand = {}
 
+-- How much bigger than true to scale the gun is. The arms are a stud wide, about
+-- three times a real one, and a gun in its real size looks like a toy in them.
+Stand.GUN = 1.2
+
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 -- Where the grip is, seen from the upper torso, and which way the gun points.
 local LONG = CFrame.new(1.3, -0.98, -1.22)
@@ -28,7 +32,8 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 	local hold: CFrame? = nil
 	local act: ActPose.Pose? = nil
 	if gun then
-		local at = (if gun.hold == "pistol" then PISTOL else LONG) * CFrame.new(-gun.rig.points.PistolGrip)
+		local at = (if gun.hold == "pistol" then PISTOL else LONG)
+			* CFrame.new(-gun.rig.points.PistolGrip * Stand.GUN)
 		local breath = Vector3.new(0, 0.012 * math.sin(seconds * 1.7), 0)
 		at += breath
 		-- The hands of an act are seen from between the shoulders.
