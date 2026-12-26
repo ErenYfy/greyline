@@ -50,6 +50,7 @@ export type Kind = {
 	guns: { string }?,
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
+	looks: { Look }?, -- instead of the above, for some of them
 	-- What it always wears, one of each list. "none" goes without. A slot that
 	-- isn't here stays empty; without `wears` everything is picked by price.
 	wears: { [Items.Slot]: { string } }?,
@@ -57,6 +58,14 @@ export type Kind = {
 	grenades: { number }, -- how many it carries on average, quiet to dangerous
 	throws: string?, -- only this sort of grenade
 	price: { number }, -- what its gear is worth, quiet to dangerous
+}
+
+-- A whole outfit, made to be seen together. What `wears` doesn't name is picked
+-- as for everybody else of this kind.
+export type Look = {
+	chance: number, -- how many of them look like this, 0 to 1
+	uniform: string,
+	wears: { [Items.Slot]: { string } },
 }
 
 -- `chance` is 1 when left out.
@@ -155,6 +164,21 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		ammo = 0,
 		uniforms = { "uniform_drifter_hoodie", "uniform_drifter_tracksuit", "uniform_drifter_work" },
+		looks = {
+			-- From the Halvard mine, in what they wore on the last shift.
+			{
+				chance = 0.35,
+				uniform = "uniform_miner",
+				wears = {
+					helmet = { "helmet_miner" },
+					rig = { "rig_miner" },
+					face = { "face_strake_respirator", "none" },
+					armor = { "none" },
+					headset = { "none" },
+					eyes = { "none" },
+				},
+			},
+		},
 		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
 	},

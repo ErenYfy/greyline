@@ -33,6 +33,29 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 		ears = true,
 	},
+	helmet_miner = {
+		kind = "helmet",
+		pieces = {
+			{
+				name = "Head_Harness",
+				body = "Head",
+				centre = Vector3.new(0, -0.0938, 0),
+				size = Vector3.new(1.4237, 1.0924, 1.3),
+			},
+			{
+				name = "Head_Lamp",
+				body = "Head",
+				centre = Vector3.new(-0.015, 0.1662, -0.0555),
+				size = Vector3.new(0.344, 1.4587, 1.7589),
+			},
+			{
+				name = "Head_Shell",
+				body = "Head",
+				centre = Vector3.new(0, 0.5277, -0.0825),
+				size = Vector3.new(1.5569, 0.7605, 1.712),
+			},
+		},
+	},
 	helmet_pasgt = {
 		kind = "helmet",
 		pieces = {

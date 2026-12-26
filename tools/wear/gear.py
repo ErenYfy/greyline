@@ -22,7 +22,7 @@ CUT = 0.36  # studs in front of and behind the middle of the body
 CLEAR = 0.2  # how solid a Head_Lens is when its rig.json does not say
 CUT_KINDS = ("rig", "pack")
 KINDS = (
-    "helmet", "hat", "hp", "headset", "eyes", "face",
+    "helmet", "hat", "hp", "headset", "eyes", "face", "head",
     "armor", "vest", "carrier", "rig", "pack", "daypack", "uniform", "armband",
 )
 

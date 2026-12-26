@@ -1,12 +1,13 @@
 --!strict
 -- The inventory screen as sheets to draw: one for everything that stays put and
--- one for each column, which scrolls and is cut off at its edges.
+-- one for each column, which scrolls and is cut off at its edges. In the lobby
+-- your soldier stands behind it for real (Menu/Set), so the worn column has no
+-- background of its own.
 local InventoryLayout = require("./InventoryLayout")
-local LobbyBar = require("./LobbyBar")
+local Look = require("./Look")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
-local Widgets = require("./Widgets")
 
 type Column = InventoryLayout.Column
 
@@ -15,43 +16,51 @@ export type Meter = { name: string, value: string, share: number, colour: Style.
 export type Look = {
 	width: number,
 	height: number,
-	money: number?, -- what the stash holds; only the lobby has it, and its bar at the top
+	money: number?, -- what the stash holds; only the lobby has it
 	meters: { Meter },
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
-	device: ("mouse" | "touch" | "pad")?, -- whose keys stand along the bottom
+	device: ("mouse" | "touch" | "pad")?, -- whose keys are shown
 }
 
-export type Sheets = { fixed: Sheet.Sheet, columns: { [Column]: Sheet.Sheet } }
+export type Sheets = {
+	back: Sheet.Sheet, -- behind everything
+	fixed: Sheet.Sheet,
+	columns: { [Column]: Sheet.Sheet },
+}
 
 local InventorySheet = {}
 
-local KEYS: { [string]: { Widgets.Key } } = {
+local BAR = 60 -- the strip at the top
+
+local KEYS: { [string]: { Look.Key } } = {
 	touch = {
-		{ key = "HOLD", text = "Move it" },
-		{ key = "2ND FINGER", text = "Turn" },
-		{ key = "TAP", text = "More" },
-		{ key = "SWIPE", text = "Look around" },
+		{ key = "Hold", text = "Move" },
+		{ key = "2nd finger", text = "Turn" },
+		{ key = "Tap", text = "More" },
 	},
 	pad = {
-		{ key = "A", text = "Move it" },
+		{ key = "A", text = "Move" },
 		{ key = "Y", text = "Turn, quick move" },
 		{ key = "LB", text = "Take half" },
 		{ key = "X", text = "More" },
-		{ key = "B", text = "Close" },
 	},
 }
 KEYS.mouse = {
 	{ key = "R", text = "Turn" },
-	{ key = "CTRL", text = "Quick move" },
-	{ key = "SHIFT", text = "Take half" },
-	{ key = "RMB", text = "More" },
-	{ key = "TAB", text = "Close" },
+	{ key = "Ctrl", text = "Quick move" },
+	{ key = "Shift", text = "Take half" },
+	{ key = "Right click", text = "More" },
+}
+local CLOSE: { [string]: Look.Key? } = {
+	mouse = { key = "Tab", text = "Close" },
+	pad = { key = "B", text = "Close" },
 }
 
 -- A button for each, with an item everyone knows.
-local FILTERS: { { sort: LootRoll.Sort, picture: string } } = {
+local FILTERS: { { sort: LootRoll.Sort?, picture: string? } } = {
+	{ sort = nil, picture = nil },
 	{ sort = "gun", picture = "vk47_bastion" },
 	{ sort = "armor", picture = "carrier_strake_op6" },
 	{ sort = "bag", picture = "daypack" },
@@ -63,92 +72,137 @@ local FILTERS: { { sort: LootRoll.Sort, picture: string } } = {
 	{ sort = "other", picture = "electric_motor" },
 }
 
--- What could be worn there, faintly.
-local GHOSTS: { [string]: string } = {
-	primary = "ar556_sentry",
-	secondary = "vk47_bastion",
-	holster = "k45p_thorn",
-	melee = "melee_k4",
-	helmet = "helmet_clearholt_warden",
-	headset = "headset_strake_freeman",
-	eyes = "eyes_ostrin_navigator",
-	face = "face_hollowmere_neoprene",
-	armor = "carrier_strake_op6",
-	armband = "armband_blue",
-	rig = "rig_grimwald_harrier",
-	backpack = "daypack",
-}
-
 local STEPPED_BACK, ON_THE_MOUSE = 0.8, 0.6
+
+local function add(sheet: Sheet.Sheet, element: any)
+	table.insert(sheet, element :: Sheet.Element)
+end
+
+-- Looks for one kind of thing in the stash.
+local function filters(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, on: LootRoll.Sort?)
+	local s = layout.scale
+	local size, step = math.floor(54 * s), layout.cell
+	local x, y = layout.columns.other.x + 4, layout.columns.worn.y + 4
+	for i, filter in FILTERS do
+		local active = on == filter.sort
+		local box = { x = x + (i - 1) * step, y = y, w = size, h = size }
+		add(sheet, {
+			x = box.x,
+			y = box.y,
+			w = box.w,
+			h = box.h,
+			fill = if active then Look.bone else Look.panel,
+			fade = if active then 0 else 0.1,
+			line = if active then Look.bone else Look.line,
+			over = if active then nil else Look.line,
+			text = if filter.picture then nil else "All",
+			look = true,
+			size = 24 * s,
+			colour = if active then Look.ink else Look.text,
+			align = "middle",
+			bold = true,
+			action = { name = "filter", arg = filter.sort },
+		})
+		if filter.picture then
+			add(sheet, {
+				x = box.x,
+				y = box.y,
+				w = box.w,
+				h = box.h,
+				picture = filter.picture,
+				pad = 0.16,
+				fade = if active then 0 else 0.25,
+			})
+		end
+	end
+end
+
+-- In the lobby only what you wear lets the soldier behind it through.
+local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
+	local sheet: Sheet.Sheet = {}
+	if look.money == nil then
+		Sheet.box(sheet, 0, 0, look.width, look.height, Look.back, 0.07)
+		return sheet
+	end
+	local from = layout.columns.carried.x - math.floor(24 * layout.scale)
+	local soft = math.floor(170 * layout.scale)
+	add(sheet, { x = 0, y = 0, w = from, h = look.height, fill = Look.back, fade = 0.72 })
+	add(
+		sheet,
+		{ x = from - soft, y = 0, w = soft, h = look.height, fill = Look.back, fade = 0.07, fades = "left" }
+	)
+	Sheet.box(sheet, from, 0, look.width - from, look.height, Look.back, 0.07)
+	return sheet
+end
 
 local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = layout.scale
+	local h = math.floor(BAR * s)
+	local edge = layout.soldier.x
+	local right = look.width - edge
+	add(sheet, { x = 0, y = 0, w = look.width, h = h, fill = Look.back, cover = true })
+	add(sheet, { x = 0, y = h, w = look.width, h = 1, fill = Look.line })
+	add(sheet, {
+		x = edge,
+		y = 0,
+		w = math.floor(220 * s),
+		h = h,
+		text = "Character",
+		look = true,
+		size = 34 * s,
+		colour = Look.text,
+		bold = true,
+	})
+	local x = edge + math.floor(220 * s)
+	for _, meter in look.meters do
+		Look.meter(
+			sheet,
+			x,
+			math.floor(14 * s),
+			math.floor(190 * s),
+			s,
+			meter.name,
+			meter.value,
+			meter.share,
+			meter.colour
+		)
+		x += math.floor(216 * s)
+	end
+	local device = look.device or "mouse"
+	local keys = table.clone(KEYS[device])
 	if look.money then
-		LobbyBar.draw(sheet, look.width, s, "stash", look.money)
+		local text = `{Sheet.number(look.money)} Marks`
+		local w = Look.width(text, 30, s) + math.floor(30 * s)
+		add(sheet, {
+			x = right - w,
+			y = 0,
+			w = w,
+			h = h,
+			text = text,
+			look = true,
+			size = 30 * s,
+			colour = Look.text,
+			bold = true,
+			align = "right",
+		})
+		Look.keys(sheet, right - w, 0, h, s, keys)
+		filters(sheet, layout, look.filter)
+		Look.nav(sheet, look.width, look.height, s, "stash")
 	else
-		Widgets.bar(sheet, look.width, s, { { text = "GEAR" } }, 1)
+		local close = CLOSE[device]
+		if close then
+			table.insert(keys, close)
+		end
+		local tall = math.floor(Look.NAV * s)
+		local y = look.height - tall
+		add(sheet, { x = 0, y = y, w = look.width, h = tall, fill = Look.back, cover = true })
+		add(sheet, { x = 0, y = y, w = look.width, h = 1, fill = Look.line })
+		Look.keys(sheet, right, y, tall, s, keys)
 	end
 	for name, column in layout.columns do
-		local more = layout.content[name]
-		Widgets.scroll(
-			sheet,
-			column.x + column.w + 4 * s,
-			column.y,
-			column.h,
-			s,
-			more,
-			look.scroll[name] or 0
-		)
-	end
-	if look.money then
-		local column = layout.columns.other
-		local size, step = math.floor(42 * s), math.floor(46 * s)
-		local x, y = column.x - size - math.floor(8 * s), column.y + math.floor(34 * s)
-		local function button(i: number, sort: LootRoll.Sort?, picture: string?)
-			local on = look.filter == sort
-			table.insert(
-				sheet,
-				{
-					x = x,
-					y = y + i * step,
-					w = size,
-					h = size,
-					fill = if on then Style.accent else Style.panel,
-					line = if on then nil else Style.line,
-					text = if picture then nil else "ALL",
-					size = 12 * s,
-					colour = if on then Style.ink else Style.dim,
-					align = "middle",
-					bold = true,
-					action = { name = "filter", arg = sort },
-				} :: Sheet.Element
-			)
-			if picture then
-				table.insert(
-					sheet,
-					{
-						x = x,
-						y = y + i * step,
-						w = size,
-						h = size,
-						picture = picture,
-						pad = 0.2,
-						fade = if on then 0 else 0.45,
-					} :: Sheet.Element
-				)
-			end
-		end
-		button(0, nil, nil)
-		for i, filter in FILTERS do
-			button(i, filter.sort, filter.picture)
-		end
-	end
-	local h = math.floor(Widgets.BAR * s)
-	local y = Widgets.foot(sheet, look.width, look.height, s, KEYS[look.device or "mouse"])
-	for i, meter in look.meters do
-		local x = layout.soldier.x + (i - 1) * 190 * s
-		Widgets.meter(sheet, x, y, 170 * s, h, s, meter.name, meter.value, meter.share, meter.colour)
+		local at = look.scroll[name] or 0
+		Look.scroll(sheet, column.x + column.w + 5 * s, column.y, column.h, s, layout.content[name], at)
 	end
 	return sheet
 end
@@ -163,14 +217,15 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 
 	for _, heading in layout.headings do
 		local column = layout.columns[heading.column]
-		Widgets.heading(
+		Look.heading(
 			columns[heading.column],
 			heading.x - column.x,
 			heading.y - column.y,
 			heading.w,
 			s,
 			heading.text,
-			heading.note
+			heading.note,
+			if heading.note == "Close" then Look.text else nil
 		)
 	end
 
@@ -190,16 +245,15 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		if zone.slot and zone.w > layout.cell then
 			local tile = worn[`{zone.root} {zone.x} {zone.y}`]
 			local held = tile ~= nil and look.dragging == tile.item.uid
-			Widgets.slot(columns[zone.column], x, y, zone.w, zone.h, s, {
-				label = zone.label or "",
+			Look.slot(columns[zone.column], x, y, zone.w, zone.h, s, {
+				label = zone.label or "Empty",
 				picture = if tile and not held and not tile.hidden then tile.item.id else nil,
 				name = if tile and not held then tile.name else nil,
 				note = if tile and not held then tile.note else nil,
-				ghost = if tile and tile.hidden then nil else GHOSTS[zone.slot],
 				key = if tile then tile.key else nil,
 			})
 		else
-			Widgets.grid(columns[zone.column], x, y, zone.cols, zone.rows, layout.cell)
+			Look.grid(columns[zone.column], x, y, zone.cols, zone.rows, layout.cell)
 		end
 	end
 	for _, tile in layout.tiles do
@@ -208,7 +262,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		end
 		local column = layout.columns[tile.column]
 		local away = look.filter ~= nil and tile.column == "other" and tile.sort ~= look.filter
-		Widgets.tile(columns[tile.column], tile.x - column.x, tile.y - column.y, tile.w, tile.h, s, {
+		Look.tile(columns[tile.column], tile.x - column.x, tile.y - column.y, tile.w, tile.h, s, {
 			picture = if tile.hidden then nil else tile.item.id,
 			sort = tile.sort,
 			name = tile.name,
@@ -220,7 +274,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			fade = if look.dragging == tile.item.uid then ON_THE_MOUSE elseif away then STEPPED_BACK else nil,
 		})
 	end
-	return { fixed = fixed(layout, look), columns = columns }
+	return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
 end
 
 return InventorySheet

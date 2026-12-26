@@ -13,6 +13,9 @@ local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
 local Shots = {}
 
 local SMOKES = 0.3 -- heat from which a barrel smokes
+-- Someone who aims has the flash right before their face: with all of its light
+-- the face is a white patch.
+local OTHERS = 0.4
 local NEAR = 90 -- studs, how far off smoke and cases of others are drawn
 local LOW = 6 -- studs above the ground at which a blast still raises dust
 local DUSTY: { [string]: boolean } = { hit_soil = true, hit_turf = true, hit_stone = true }
@@ -94,7 +97,7 @@ function Shots.other(gun: Guns.Gun, by: Model?, origin: Vector3, direction: Vect
 	local muzzle = CFrame.lookAt(origin, origin + direction)
 	local blast = Muzzle.blast(gun, math.random())
 	if blast.flash > 0 then
-		Pool.play("flash", muzzle, blast.flash, nil, blast.lamp)
+		Pool.play("flash", muzzle, blast.flash, nil, blast.lamp * OTHERS)
 	end
 	if blast.jets > 0 then
 		for _, way in blast.ways do

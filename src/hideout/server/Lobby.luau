@@ -6,6 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -26,6 +27,7 @@ local LOOK = 2 -- seconds between looks at how full the raid is
 
 local book: Squads.Book = Squads.new()
 local names: { [number]: string } = {} -- also of those away in a raid
+local soldiers: { [number]: string } = {} -- the same, what their soldiers are called
 local trips: { [Squads.Squad]: Trip } = {}
 local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
 local limit = RateLimiter.new(4, 8)
@@ -42,9 +44,15 @@ local function view(player: Player): View?
 	end
 	local members: { LobbyLayout.Member } = {}
 	for _, member in squad.members do
+		local here = Players:GetPlayerByUserId(member.id)
+		local soldier = here and here:GetAttribute(Names.ATTRIBUTE)
+		if type(soldier) == "string" then
+			soldiers[member.id] = soldier
+		end
 		table.insert(members, {
 			id = member.id,
 			name = names[member.id] or "?",
+			soldier = soldiers[member.id],
 			ready = member.ready,
 			away = member.awaySince ~= nil,
 		})

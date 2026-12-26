@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local InventoryClient = require("./InventoryClient")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerLayout = require(ReplicatedStorage.Shared.Progress.PlayerLayout)
 local ProgressClient = require("./ProgressClient")
@@ -26,7 +27,7 @@ function PlayerScreen.solve(width: number, height: number, notes: { [string]: st
 	return PlayerLayout.solve({
 		width = width,
 		height = height,
-		name = Players.LocalPlayer.DisplayName,
+		name = Names.of(Players.LocalPlayer),
 		progress = ProgressClient.get(),
 		marks = stash and Money.has(stash),
 		notes = notes,

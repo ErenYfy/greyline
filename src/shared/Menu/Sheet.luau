@@ -13,10 +13,15 @@ export type Element = {
 	fill: Style.Colour?,
 	low: Style.Colour?, -- what the fill turns into at the bottom
 	fade: number?, -- transparency of the fill and the picture, or of text without a fill
+	fades: ("left" | "right" | "up" | "down")?, -- the fill gets thinner that way, down to nothing
 	line: Style.Colour?, -- outline
 	text: string?,
 	size: number?,
+	flat: boolean?, -- no dark edge around the letters: they stand on something light
+	look: boolean?, -- in the letters of Menu/Look; `size` is then the height of a line
 	colour: Style.Colour?,
+	over: Style.Colour?, -- the fill while the mouse is on it, instead of a lighter one
+	overText: Style.Colour?, -- and the letters
 	align: ("left" | "right" | "middle")?,
 	down: ("top" | "middle" | "bottom")?, -- where the text sits in the box
 	inset: number?, -- pixels between the text and the edges

@@ -2,9 +2,11 @@
 -- After dying: the raid through the eyes of a squad mate who is still in it.
 -- RaidFlow says whose, this moves the camera there.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
+local Net = require(ReplicatedStorage.Shared.Net)
 
 local Watching = {}
 
@@ -50,7 +52,7 @@ end
 
 -- Whose eyes, or nil.
 function Watching.name(): string?
-	return if mate then mate.DisplayName else nil
+	return if mate then Names.of(mate) else nil
 end
 
 -- The next one of the squad.

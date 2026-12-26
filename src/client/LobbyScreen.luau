@@ -1,9 +1,12 @@
 --!strict
--- Draws the lobby (Raid/LobbyLayout) and sends what is clicked.
+-- Draws the main menu (Raid/LobbyLayout) over your soldier (client/MenuPlace),
+-- opens every other page and sends what is clicked.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CreateScreen = require("./CreateScreen")
 local GunsmithScreen = require("./GunsmithScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
@@ -15,7 +18,9 @@ local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local MarketScreen = require("./MarketScreen")
+local MenuPlace = require("./MenuPlace")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
@@ -24,6 +29,7 @@ local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local SettingsScreen = require("./SettingsScreen")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
@@ -38,6 +44,9 @@ local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
 local late = false -- which of the two times of day the leader picked
+local raid = false -- the second step of the main menu is open
+local drifts = false -- as a drifter instead of the soldier
+local queued = false -- the squad waited for a raid already
 
 type Page = {
 	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
@@ -51,6 +60,7 @@ type Page = {
 
 -- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
+	create = CreateScreen,
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
@@ -101,6 +111,9 @@ local function go(to: string)
 		elseif next and next.open then next.open()
 		else nil
 	leave() -- the lobby is where the reason is shown
+	if to == "raid" then
+		raid = false -- the main menu itself
+	end
 	if why then
 		notice, noticeUntil = why, os.clock() + NOTICE
 		return
@@ -109,6 +122,26 @@ local function go(to: string)
 		page, fresh = to, true
 	elseif to == "stash" then
 		InventoryScreen.open()
+	end
+end
+
+local function press(action: Sheet.Action)
+	if action.name == "go" then
+		go(action.arg)
+	elseif page then
+		if action.name == "back" or PAGES[page].click(action) == false then
+			leave()
+		end
+	elseif action.name == "late" then
+		late = action.arg
+	elseif action.name == "raid" then
+		raid = action.arg
+	elseif action.name == "way" then
+		drifts = action.arg
+	elseif action.name == "treat" then
+		Net.event("Injuries"):FireServer()
+	else
+		Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 	end
 end
 
@@ -125,6 +158,11 @@ function LobbyScreen.start()
 
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
 		view = new
+		-- The leader started: everybody sees the clock, wherever they looked before.
+		if new.queue and not queued then
+			raid = true
+		end
+		queued = new.queue ~= nil
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
@@ -145,8 +183,12 @@ function LobbyScreen.start()
 	end)
 	Pointer.onBack(function()
 		local back = if page then PAGES[page].back else nil
-		if not Input.inMenu() and not (back and back()) then
+		if Input.inMenu() or back and back() then
+			return
+		elseif page then
 			leave()
+		else
+			raid = false
 		end
 	end)
 	Pointer.onPressed(function(more, how, used)
@@ -162,23 +204,10 @@ function LobbyScreen.start()
 				grab()
 			end
 			return
-		elseif page then
-			if action.name == "go" then
-				go(action.arg)
-			elseif action.name == "back" or PAGES[page].click(action) == false then
-				leave()
-			end
-		elseif action.name == "go" then
-			go(action.arg)
-		elseif action.name == "late" then
-			late = action.arg
-		elseif action.name == "treat" then
-			Net.event("Injuries"):FireServer()
-		else
-			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end
+		press(action)
 	end)
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		-- The gear screen hides the mouse for the raid; here it always stays.
 		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse" and not HideoutScreen.free()
 		local fits = page ~= nil and PAGES[page].turn ~= nil
@@ -188,6 +217,11 @@ function LobbyScreen.start()
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
 			leave()
+		end
+		-- First of all they make their soldier, then they read how it works.
+		if page ~= "create" and not leaving and CreateScreen.needed and InventoryClient.person() then
+			leave()
+			page = "create"
 		end
 		if page == nil and not leaving and view and IntroScreen.wanted() then
 			page = "intro"
@@ -199,23 +233,33 @@ function LobbyScreen.start()
 		if shown == nil then
 			leave()
 		end
-		local behind = page == nil and HideoutScreen.behind()
+		-- The inventory lies over the same soldier.
+		local soldier = InventoryScreen.soldier()
+		if page == "create" then
+			MenuPlace.frame(dt, Set.FACE, CreateScreen.turned())
+		elseif page then
+			MenuPlace.hide()
+		else
+			MenuPlace.frame(dt, soldier or Set.MENU)
+		end
 		local progress, stash = ProgressClient.get(), InventoryClient.stash()
 		sheet = if shown
 			then shown
+			elseif soldier then {}
 			else LobbyLayout.solve(view, {
 				width = size.X,
 				height = size.Y,
 				now = workspace:GetServerTimeNow(),
 				loaded = InventoryClient.person() ~= nil,
-				person = InventoryClient.person(),
+				name = Names.of(Players.LocalPlayer),
 				notice = if os.clock() < noticeUntil then notice else nil,
 				money = stash and Money.has(stash),
 				xp = progress and progress.xp,
 				notes = notes(),
 				late = late,
+				raid = raid,
+				drifts = drifts,
 				injuries = injuries,
-				clear = behind,
 			})
 		if fresh then
 			-- The lobby itself opens at its start button, the others at their top.
