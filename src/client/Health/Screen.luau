@@ -5,6 +5,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Blow = require(ReplicatedStorage.Shared.View.Blow)
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Zones = require(ReplicatedStorage.Shared.Health.Zones)
@@ -14,6 +15,8 @@ local Screen = {}
 local EDGE = Color3.fromRGB(14, 12, 12) -- dark, not red: it must not look like blood
 local FLINCH = math.rad(1.1) -- for a blow of 30 damage
 
+local FAINTEST = 0.8 -- even a scratch shows which side it came from
+
 local edges: { Frame } = {}
 local colours: ColorCorrectionEffect
 local blur: BlurEffect
@@ -21,7 +24,9 @@ local blur: BlurEffect
 local health, pain = 1, false
 local edge, washed = 0, 0
 local blow = Spring.new(0, 9, 1)
+local from: Blow.Sides = { left = 1, right = 1, top = 1, bottom = 1 } -- where the last blow came from
 local flinch = Spring.new(Vector3.zero, 21, 0.5) -- quick, and swings past
+local dice = Random.new()
 local flinched = Vector3.zero
 local clock = 0
 
@@ -58,13 +63,17 @@ local function build(gui: ScreenGui)
 	blur.Parent = Lighting
 end
 
--- Knocks the view about; 1 is a rifle round in the chest.
-function Screen.jolt(strength: number)
-	local side = if math.random() < 0.5 then -1 else 1
-	flinch:push(Vector3.new(1, side * (0.4 + math.random() * 0.6), 0) * FLINCH * strength * 80)
+-- Knocks the view about; 1 is a rifle round in the chest. `way` is where it was
+-- going, nil when it had no direction.
+function Screen.jolt(strength: number, way: Vector3?)
+	local camera = workspace.CurrentCamera
+	local up, left = Blow.knock(if camera then camera.CFrame else CFrame.identity, way, function()
+		return dice:NextNumber()
+	end)
+	flinch:push(Vector3.new(up, left, 0) * FLINCH * strength * 80)
 end
 
-function Screen.show(body: Body.Body, hit: number?)
+function Screen.show(body: Body.Body, hit: number?, way: Vector3?)
 	local worst = 1
 	for zone in Zones.vital do
 		worst = math.min(worst, body.parts[zone].hp / Body.MAX[zone])
@@ -74,8 +83,12 @@ function Screen.show(body: Body.Body, hit: number?)
 	pain = Body.inPain(body)
 	if hit and hit > 0 then
 		local strength = math.clamp(hit / 30, 0.3, 2)
-		blow:push(strength * 12)
-		Screen.jolt(strength)
+		blow:push(math.max(strength, FAINTEST) * 12)
+		local camera = workspace.CurrentCamera
+		if camera then
+			from = Blow.sides(camera.CFrame, way)
+		end
+		Screen.jolt(strength, way)
 	end
 end
 
@@ -93,9 +106,9 @@ local function step(dt: number)
 	washed += (low * 0.7 + (if pain then 0.12 else 0) - washed) * share
 	-- A slow throb, stronger the worse it gets.
 	local throb = 1 + 0.18 * math.sin(clock * (2.2 + low * 2.5))
-	local dark = math.clamp(edge * throb + math.max(0, blow:step(dt)), 0, 0.9)
-	for _, strip in edges do
-		strip.BackgroundTransparency = 1 - dark
+	local steady, now = edge * throb, math.max(0, blow:step(dt))
+	for i, share in { from.left, from.right, from.top, from.bottom } do
+		edges[i].BackgroundTransparency = 1 - math.clamp(steady + now * share, 0, 0.92)
 	end
 	colours.Saturation = -washed
 	colours.Brightness = -0.06 * washed
@@ -103,9 +116,9 @@ local function step(dt: number)
 
 	-- The camera keeps what's added to it, so only the change goes in.
 	local camera = workspace.CurrentCamera
-	local now = flinch:step(dt)
-	local turn = now - flinched
-	flinched = now
+	local knocked = flinch:step(dt)
+	local turn = knocked - flinched
+	flinched = knocked
 	if camera and turn.Magnitude > 1e-6 then
 		local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
 		local up = math.clamp(turn.X, math.rad(-79) - pitch, math.rad(79) - pitch)

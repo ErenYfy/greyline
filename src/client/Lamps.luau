@@ -1,6 +1,7 @@
 --!strict
 -- Gun lights, lasers and helmet lights, your own and everyone else's. The
 -- switch is asked of the server; the beams and dots are only drawn here.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +14,7 @@ local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 
 local Lamps = {}
 
@@ -24,9 +26,29 @@ local WARM = Color3.fromRGB(255, 244, 226)
 local RED = Color3.fromRGB(255, 30, 24)
 local ON_GUN: HeadLight.Light = { angle = 62, wide = 1.6, narrow = 4, seen = 0.9 }
 
-type Beam = { holder: Part, wide: SpotLight, narrow: SpotLight, dot: Part, glare: BillboardGui }
+-- A miner's lamp: the light it leaves in the mist, and the lens itself.
+local LAMP = Color3.fromRGB(255, 226, 168)
+local SHAFT, SPREAD = 18, 7 -- studs long, and wide at the end
+local LENS = 0.24
+local CALM = math.rad(12) -- how far the beam hangs below where a calm head looks
+local FOLLOW = 9 -- how quickly it comes round to where they look
+local STRUCK = 5 -- studs from a hit at which it was theirs
+local BLINK, DYING = 0.16, 1.1 -- seconds
 
-local beams: { Beam } = {}
+type Lit = {
+	holder: Part,
+	wide: SpotLight,
+	narrow: SpotLight,
+	dot: Part,
+	glare: BillboardGui,
+	shaft: Beam?,
+	far: Attachment,
+}
+-- What a worn lamp was doing a moment ago.
+type Worn = { way: Vector3, light: HeadLight.Light, hitAt: number, goneAt: number? }
+
+local beams: { Lit } = {}
+local worn: { [Model]: Worn } = {}
 local folder = Instance.new("Folder")
 folder.Name = "Lamps"
 
@@ -50,7 +72,7 @@ local function spot(holder: Part, angle: number): SpotLight
 	return light
 end
 
-local function newBeam(): Beam
+local function newBeam(): Lit
 	local holder = bare(Vector3.one * 0.05)
 	local dot = bare(Vector3.one * 0.05)
 	dot.Shape = Enum.PartType.Ball
@@ -59,33 +81,55 @@ local function newBeam(): Beam
 	local glare = Instance.new("BillboardGui")
 	glare.LightInfluence = 0
 	glare.AlwaysOnTop = false
-	for i, share in { 1, 0.55, 0.25 } do
-		local ring = Instance.new("Frame")
-		ring.AnchorPoint = Vector2.new(0.5, 0.5)
-		ring.Position = UDim2.fromScale(0.5, 0.5)
-		ring.Size = UDim2.fromScale(share, share)
-		ring.BackgroundColor3 = Color3.new(1, 1, 1):Lerp(WARM, 1 - share)
-		ring.BackgroundTransparency = 0.85 - i * 0.2
-		ring.BorderSizePixel = 0
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = ring
-		ring.Parent = glare
+	-- A wide faint glow and a small bright one in the middle of it.
+	for _, layer in { { size = 1, clear = 0.35 }, { size = 0.4, clear = 0 } } do
+		local glow = Instance.new("ImageLabel")
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.fromScale(layer.size, layer.size)
+		glow.BackgroundTransparency = 1
+		glow.Image = Pictures.puff("glow") or ""
+		glow.ImageColor3 = WARM
+		glow.ImageTransparency = layer.clear
+		glow.Parent = glare
 	end
 	glare.Parent = holder
+	local far = Instance.new("Attachment")
+	far.Position = Vector3.new(0, 0, -SHAFT)
+	far.Parent = holder
 	return {
 		holder = holder,
 		wide = spot(holder, ON_GUN.angle),
 		narrow = spot(holder, 22),
 		dot = dot,
 		glare = glare,
+		shaft = nil,
+		far = far,
 	}
+end
+
+-- Light in the mist: a soft round picture, from its bright middle outwards.
+local function newShaft(beam: Lit): Beam
+	local near = Instance.new("Attachment")
+	near.Parent = beam.holder
+	local shaft = Instance.new("Beam")
+	shaft.Attachment0, shaft.Attachment1 = near, beam.far
+	shaft.FaceCamera = true
+	shaft.Width0, shaft.Width1 = 0.5, SPREAD
+	shaft.Texture = Pictures.puff("glow") or ""
+	shaft.TextureMode = Enum.TextureMode.Stretch
+	shaft.TextureLength, shaft.TextureSpeed = 0.5, 0
+	shaft:SetTextureOffset(0.5)
+	shaft.LightEmission, shaft.LightInfluence = 1, 0
+	shaft.Color = ColorSequence.new(LAMP)
+	shaft.Parent = beam.holder
+	return shaft
 end
 
 local used = 0
 local shadowed = false -- one of them throws shadows already
 
-local function nextBeam(): Beam
+local function nextBeam(): Lit
 	used += 1
 	beams[used] = beams[used] or newBeam()
 	return beams[used]
@@ -97,14 +141,23 @@ local function draw(
 	ignore: Instance?,
 	own: boolean,
 	eye: Vector3,
-	head: HeadLight.Light?
+	head: HeadLight.Light?,
+	power: number?
 )
 	local beam = nextBeam()
 	local light = kind == "light"
 	beam.holder.CFrame = at
 	beam.wide.Enabled, beam.narrow.Enabled = light, light
 	local bright = head or ON_GUN
-	beam.wide.Angle, beam.wide.Brightness, beam.narrow.Brightness = bright.angle, bright.wide, bright.narrow
+	local strength = power or 1
+	beam.wide.Angle = bright.angle
+	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * strength, bright.narrow * strength
+	local work = bright.work == true
+	beam.wide.Color, beam.narrow.Color = if work then LAMP else WARM, if work then LAMP else WARM
+	beam.dot.Color = if work then LAMP else RED
+	if beam.shaft then
+		beam.shaft.Enabled = false
+	end
 	-- One light with shadows is all that's cheap.
 	beam.narrow.Shadows = own and light and not shadowed
 	shadowed = shadowed or beam.narrow.Shadows
@@ -114,11 +167,23 @@ local function draw(
 		if not own then
 			local to = eye - at.Position
 			local off = math.deg(math.acos(math.clamp(at.LookVector:Dot(to.Unit), -1, 1)))
-			local strong = GunLamps.glare(off, to.Magnitude)
+			local strong = GunLamps.glare(off, to.Magnitude) * strength
 			if strong > 0.01 then
-				local size = 0.4 + strong * (2 + to.Magnitude * 0.06)
+				-- Wider than it looks: the picture fades out long before its edge.
+				local size = 0.6 + strong * (3.4 + to.Magnitude * 0.09)
 				beam.glare.Size = UDim2.fromScale(size, size)
 				beam.glare.Enabled = true
+			end
+			if work then
+				beam.dot.Size = Vector3.one * LENS
+				beam.dot.CFrame = at
+				beam.dot.Transparency = 1 - strength
+				-- Straight on there is only the glare: the shaft would be a flat sheet.
+				local aside = 1 - math.abs(math.cos(math.rad(off))) ^ 6
+				local shaft = beam.shaft or newShaft(beam)
+				beam.shaft = shaft
+				shaft.Transparency = NumberSequence.new(1 - 0.55 * aside * strength, 1)
+				shaft.Enabled = true
 			end
 		end
 		return
@@ -134,11 +199,66 @@ local function draw(
 end
 
 -- One that's worn, on the helmet of whoever switched it on.
-local function drawHead(character: Model, from: CFrame, own: boolean, eye: Vector3)
+local function drawHead(character: Model, from: CFrame, own: boolean, eye: Vector3, dt: number)
 	local on = character:GetAttribute("HeadLight")
 	local light = if type(on) == "string" then HeadLight.kinds[on] else nil
-	if light then
-		draw("light", from * HeadLight.AT, character, own, eye, light)
+	if light and not light.work then
+		draw("light", from * (light.at or HeadLight.AT), character, own, eye, light)
+		return
+	end
+	local w = worn[character]
+	local now = os.clock()
+	if light == nil then
+		-- It goes out by itself only when its owner has died.
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if w == nil or humanoid == nil or humanoid.Health > 0 then
+			worn[character] = nil
+			return
+		end
+		w.goneAt = w.goneAt or now
+	elseif w == nil then
+		local new: Worn = { way = from.LookVector, light = light, hitAt = -1, goneAt = nil }
+		w = new
+		worn[character] = new
+	end
+	local at = from * (w.light.at or HeadLight.AT)
+	local gone = w.goneAt
+	local power = 1
+	if gone then
+		local left = 1 - (now - gone) / DYING
+		if left <= 0 then
+			return
+		end
+		power = if math.noise(now * 14, 3) > -0.1 then left else 0
+	elseif now - w.hitAt < BLINK then
+		power = 0.15
+	end
+	-- Whoever has seen someone keeps it on them, however the head sways.
+	local root = character.PrimaryPart
+	local pitch = character:GetAttribute("Pitch")
+	local mood = character:GetAttribute("Mood")
+	local way = if mood == "calm" then (at * CFrame.Angles(-CALM, 0, 0)).LookVector else at.LookVector
+	if root and mood == "on" then
+		way = (root.CFrame * CFrame.Angles(math.rad(if type(pitch) == "number" then pitch else 0), 0, 0)).LookVector
+	end
+	if own or gone then
+		w.way = way
+	else
+		w.way = w.way:Lerp(way, 1 - math.exp(-dt * FOLLOW))
+	end
+	local up = if math.abs(w.way.Y) > 0.99 * w.way.Magnitude then Vector3.zAxis else Vector3.yAxis
+	draw("light", CFrame.lookAlong(at.Position, w.way, up), character, own, eye, w.light, power)
+end
+
+-- A hit makes the lamp of whoever was struck blink and jump.
+local function struck(_: string, position: Vector3, way: Vector3?)
+	for character, w in worn do
+		local root = character.PrimaryPart
+		if root and (root.Position - position).Magnitude < STRUCK then
+			w.hitAt = os.clock()
+			local push = if way then way else Vector3.yAxis
+			w.way = (w.way + push * 0.3 + Vector3.new(math.random() - 0.5, 0.6, math.random() - 0.5)).Unit
+		end
 	end
 end
 
@@ -164,17 +284,27 @@ local function drawOwn(camera: CFrame)
 	end
 end
 
-local function drawOthers(eye: Vector3)
+local function drawOthers(eye: Vector3, dt: number)
 	local characters: { Model } = {}
 	for _, other in Players:GetPlayers() do
 		if other ~= player and other.Character then
 			table.insert(characters, other.Character)
 		end
 	end
+	for _, soldier in CollectionService:GetTagged("Soldier") do
+		local character = soldier :: Model
+		if
+			(character:GetAttribute("HeadLight") or worn[character])
+			and character ~= player.Character
+			and not table.find(characters, character)
+		then
+			table.insert(characters, character)
+		end
+	end
 	for _, character in characters do
 		local head = character:FindFirstChild("Head") :: BasePart?
 		if head and used < MANY and (head.Position - eye).Magnitude < SEEN then
-			drawHead(character, head.CFrame, false, eye)
+			drawHead(character, head.CFrame, false, eye, dt)
 		end
 		local mode = character:GetAttribute("Lamps")
 		local mount = character:FindFirstChild("HeldGun") :: BasePart?
@@ -193,7 +323,7 @@ local function drawOthers(eye: Vector3)
 	end
 end
 
-local function step()
+local function step(dt: number)
 	used, shadowed = 0, false
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -202,14 +332,17 @@ local function step()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		-- After dying the camera may be with somebody else.
 		if character and humanoid and humanoid.Health > 0 then
-			drawHead(character, camera.CFrame, true, camera.CFrame.Position)
+			drawHead(character, camera.CFrame, true, camera.CFrame.Position, dt)
 		end
-		drawOthers(camera.CFrame.Position)
+		drawOthers(camera.CFrame.Position, dt)
 	end
 	for i = used + 1, #beams do
 		local beam = beams[i]
 		beam.wide.Enabled, beam.narrow.Enabled, beam.glare.Enabled = false, false, false
 		beam.dot.Transparency = 1
+		if beam.shaft then
+			beam.shaft.Enabled = false
+		end
 	end
 end
 
@@ -227,6 +360,10 @@ function Lamps.start()
 	end)
 	Input.onPressed("headLight", function()
 		Net.event("WearSwing"):FireServer("headLight")
+	end)
+	Net.event("HitHeard").OnClientEvent:Connect(struck)
+	CollectionService:GetInstanceRemovedSignal("Soldier"):Connect(function(soldier)
+		worn[soldier :: Model] = nil
 	end)
 	-- After the gun has been put in its place for this frame.
 	RunService:BindToRenderStep("Lamps", Enum.RenderPriority.Camera.Value + 2, step)

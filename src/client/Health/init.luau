@@ -58,13 +58,13 @@ function Health.start()
 	Screen.start(gui)
 	Treating.start()
 
-	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?)
+	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?, way: Vector3?)
 		if body == nil or (body.dead and not new.dead) then
 			Screen.reset()
 			death = nil
 		end
 		body = new
-		Screen.show(new, hit)
+		Screen.show(new, hit, way)
 		if hit and hit > 0 then
 			GunController.jolt(math.clamp(hit / 30, 0.3, 2))
 		end

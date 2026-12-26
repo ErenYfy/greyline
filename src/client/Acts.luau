@@ -353,6 +353,7 @@ local function step(a: Actor, now: number, dt: number)
 		act = pose,
 		stow = stow,
 		limp = limping(a),
+		mood = a.character:GetAttribute("Mood") :: string?,
 	}, dt)
 	table.clear(a.turns)
 	for name, by in solved.joints do

@@ -201,6 +201,63 @@ function fights.odds(
 	return odds
 end
 
+export type Duel = {
+	warned: number, -- seconds from the first look at the player to the first shot
+	missed: number, -- from the first shot to the first hit
+	survived: number, -- from the first shot until the player is dead
+	alive: boolean, -- still, after 20 seconds
+	shots: number,
+	gun: string,
+	taken: { string }, -- every hit, where and how much
+}
+
+-- How long someone lives who never shoots back: `kind` sees a player at `away`
+-- studs who stands there, or walks across at `pace` studs a second.
+function fights.duel(id: string, danger: number, away: number, pace: number, seed: number): Duel
+	local a = arena.new({}, seed, 600)
+	local kind = Kinds.get(id)
+	local person, gun = AiKit.make(kind, danger, a.random, uid)
+	local shooter = a:add({
+		name = id,
+		side = "enemy",
+		kind = kind,
+		skill = Kinds.skill(kind, danger, a.random),
+		at = Vector3.zero,
+		look = Vector3.new(0, 0, -1),
+		loadout = loaded(person, gun),
+	})
+	local way = 1
+	local target = a:add({
+		name = "player",
+		side = "player",
+		kind = PLAYER,
+		at = Vector3.new(0, 0, -away),
+		look = Vector3.new(0, 0, 1),
+		brain = false,
+		loadout = playerKit("start"),
+		walk = function(_, p, dt)
+			if math.abs(p.position.X) > 15 then
+				way = if p.position.X > 0 then -1 else 1
+			end
+			p.velocity = Vector3.new(way * pace, 0, 0)
+			p.position += p.velocity * dt
+		end,
+	})
+	a:run(20, function()
+		return not target.alive
+	end)
+	local shot = shooter.firstShot or a.now
+	return {
+		warned = shot - (shooter.spotted or 0),
+		missed = (shooter.firstHit or a.now) - shot,
+		survived = a.now - shot,
+		alive = target.alive,
+		shots = shooter.shots,
+		gun = shooter.gun.id,
+		taken = target.taken or {},
+	}
+end
+
 -- A boss with everybody around him.
 function fights.party(id: string): { string }
 	local party = assert(Bosses.get(id), id)

@@ -368,6 +368,7 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 			self.friendly = (self.friendly or 0) + 1
 		end
 		p.hits += 1
+		p.firstHit = p.firstHit or self.now
 		if nearest.flesh and p.ammo then
 			wound(self, p, nearest, struck.zone, struck.area, best)
 			condition(nearest)
@@ -430,6 +431,9 @@ local function sense(self: any, p: any, dt: number)
 				crouched = other.crouched,
 				light = 1,
 			}) * Mind.sharpness(p.mind, self.now)
+		end
+		if rate > 0 then
+			p.spotted = p.spotted or self.now
 		end
 		if rate > 0 then
 			if Memory.see(p.mind.memory, other, other.position, other.velocity, rate, dt, self.now) then
@@ -678,6 +682,7 @@ function arena.step(self: any)
 		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
+				p.firstShot = p.firstShot or self.now
 				arena.noise(self, p, p.position, Senses.LOUDNESS.shot * (p.gun.loud or 1))
 				local ammo = p.ammo and p.ammo.ammo
 				local pellets = if ammo then ammo.pellets or 1 else 1

@@ -336,6 +336,10 @@ recipes.blood = {
 		},
 	},
 }
+-- What a bullet knocks out of a jacket. This is what shows from across a street.
+recipes.cloth = {
+	puffs = { dust({ 172, 164, 148 }, 4, 0.6, 0.2) },
+}
 -- A plate or a helmet takes the bullet: dust out of the cloth, no blood.
 recipes.armor = {
 	puffs = { dust({ 134, 128, 114 }, 4, 0.65, 0.3), bits("chips", { 96, 92, 82 }, 3, 0.05, 0.3) },
