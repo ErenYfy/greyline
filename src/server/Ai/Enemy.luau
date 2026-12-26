@@ -141,7 +141,7 @@ end
 
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
-	local person, gunItem = Kit.make(kind, spec.danger, Enemy.random, newUid)
+	local person, gunItem, uniform = Kit.make(kind, spec.danger, Enemy.random, newUid)
 	local parts: { [string]: Items.Item } = person.parts or {}
 	local bladeItem = parts.melee :: Items.Item?
 	local bladeDef = if bladeItem then Items.get(bladeItem.id) else nil
@@ -199,7 +199,7 @@ function Enemy.new(spec: Spec): Enemy
 	Health.add(body.model, kind.tough)
 	Health.setArmor(body.model, worn)
 	Carry.add(body.model)
-	Wear.follow(body.model, person, kind.uniforms[math.floor(Enemy.random() * #kind.uniforms) + 1])
+	Wear.follow(body.model, person, uniform)
 	body.model:SetAttribute("Low", true)
 	if gunItem then
 		Carry.arm(body.model, gunItem)

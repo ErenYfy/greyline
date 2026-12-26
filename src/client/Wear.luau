@@ -18,6 +18,9 @@ local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Wear = {}
 
+-- Everybody's own head. It lies over the plain one, which has only a smile.
+local HEAD = "head_soldier"
+
 local SWINGS = { "NightVisionDown", "VisorDown" }
 
 local SWING = TweenInfo.new(Vision.SWING, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
@@ -123,6 +126,7 @@ local function dress(character: Model)
 		return
 	end
 	local ids = Worn.read(text)
+	table.insert(ids, HEAD)
 	local names = {}
 	for _, id in ids do
 		table.insert(names, `Wear/{id}`)
@@ -172,6 +176,16 @@ local function dress(character: Model)
 		local key = `{piece.item}/{piece.name}`
 		now.welds[key], now.turns[key] = weld, source.CFrame.Rotation
 		mesh.Parent = gear
+		if piece.item == HEAD then
+			-- Only for this player's eyes: bullets still hit it, and on the server
+			-- it is as solid as before.
+			body.Transparency = 1
+			for _, thing in body:GetChildren() do
+				if thing:IsA("Decal") then
+					thing.Transparency = 1
+				end
+			end
+		end
 	end
 	for _, id in ids do
 		-- Cloth moves a little apart at the joints: show its colour, not the body's.

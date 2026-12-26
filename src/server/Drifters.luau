@@ -41,12 +41,11 @@ end
 function Drifters.begin(player: Player): (Items.Item?, string)
 	local data = Saves.data(player)
 	local kind = Kinds.get("drifter")
-	local uniform = kind.uniforms[math.floor(roll() * #kind.uniforms) + 1]
 	if data == nil then
-		return nil, uniform
+		return nil, kind.uniforms[1]
 	end
 	local standing = data.drifter.standing
-	local person = Kit.make(kind, Standing.gear(standing), roll, newUid)
+	local person, _, uniform = Kit.make(kind, Standing.gear(standing), roll, newUid)
 	Inventory.unfind(person)
 	Saves.borrow(player, person)
 	data.drifter.readyAt = os.time() + math.floor(Standing.wait(standing) * Home.help(player, "pause"))

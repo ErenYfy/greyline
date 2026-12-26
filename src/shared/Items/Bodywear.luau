@@ -150,6 +150,7 @@ rig("rig_minnow", "bk cy rg", "Minnow Placard", "Minno", WIDE, 0.35, 11000, "3 1
 rig("rig_grimwald_t56", "od", "Grimwald T-56 Chest Rig", "T-56", FLAT, 0.6, 12000, "3 1x2, 2 1x1")
 rig("rig_hollowmere_micro", "vd", "Hollowmere Micro Rig", "Micro", WIDE, 0.4, 14000, "3 1x2, 1 1x1")
 rig("rig_grimwald_lifchik", "", "Grimwald Lifchik Chest Rig", "Lifchik", FLAT, 0.7, 16000, "3 1x2, 4 1x1")
+rig("rig_miner", "", "Miner's Chest Rig", "Miner", FLAT, 0.7, 13500, "3 1x2, 3 1x1")
 rig("rig_recce", "tn bk vd", "Recce Chest Rig", "Recce", FLAT, 0.8, 22000, "4 1x2, 2 1x1")
 rig("rig_hollowmere_mk3", "vd", "Hollowmere MK-3 Rig", "MK-3", FLAT, 0.9, 26000, "5 1x2")
 rig("rig_hollowmere_recon4", "", "Hollowmere Recon-4 Rig", "Recon-4", FLAT, 0.9, 28000, "4 1x2, 4 1x1")

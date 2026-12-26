@@ -76,7 +76,7 @@ return {
 			else
 				assert(string.find(model:GetAttribute("Act"), "^ready melee"), "no blade in its hands")
 			end
-			assert(string.find(model:GetAttribute("Worn"), "uniform_drifter"), "no clothes")
+			assert(string.find(model:GetAttribute("Worn"), "uniform_"), "no clothes")
 			before[i] = model.PrimaryPart.Position
 		end
 		world.pass(15)

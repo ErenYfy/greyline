@@ -69,7 +69,9 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 				continue
 			end
 			local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
-			local hide = if Rules.seen(size, away, view, level.pixels) then 0 else 1
+			-- The plain head under this one is hidden (Client/Wear).
+			local vital = part.Name == "Head_Face"
+			local hide = if vital or Rules.seen(size, away, view, level.pixels) then 0 else 1
 			if part.LocalTransparencyModifier ~= hide then
 				part.LocalTransparencyModifier = hide
 			end
