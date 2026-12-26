@@ -1,6 +1,6 @@
 --!strict
 -- Writes the place behind the menus (Shared/Menu/Set) for tools/map/render.py:
---   lune run tools/map/set <out folder> [figure [home | <trader> [talk]]]
+--   lune run tools/map/set <out folder> [figure [home | gunsmith | <trader> [talk]]]
 -- With "figure" plain blocks stand where the soldier does. "home" is
 -- the place after a raid, a trader's name their stall. Prints the camera the way render.py takes it.
 local fs = require("@lune/fs")
@@ -20,8 +20,9 @@ local shot = if trader
 	then (if process.args[4] == "talk" then Set.TALK else Set.TRADE)
 	elseif home then Set.HOME
 	else Set.MENU
-local sketch = Set.sketch(home)
-if trader then
+local shop = trader == "gunsmith"
+local sketch = if shop then Set.workshop() else Set.sketch(home)
+if trader and not shop then
 	local stall = Set.stall(trader)
 	table.move(stall.pieces, 1, #stall.pieces, #sketch.pieces + 1, sketch.pieces)
 	table.move(stall.lights, 1, #stall.lights, #sketch.lights + 1, sketch.lights)
@@ -73,7 +74,7 @@ if home and not trader then
 		end
 	end
 end
-local eye = Set.camera(shot, 16 / 9)
+local eye = if shop then harness.CFrame.new() else Set.camera(shot, 16 / 9)
 local to = eye * harness.Vector3.new(0, 0, -10)
 print(
 	string.format(
@@ -84,7 +85,7 @@ print(
 		to.X,
 		to.Y,
 		to.Z,
-		shot.field
+		if shop then 24 else shot.field
 	)
 )
 fs.writeFile(

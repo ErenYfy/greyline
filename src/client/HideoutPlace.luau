@@ -49,7 +49,7 @@ local AIR: { [string]: any } = {
 	FogStart = 400,
 	FogEnd = 4000,
 }
-local DARK = Color3.fromRGB(70, 70, 80) -- Ambient without power
+local DARK = Color3.fromRGB(122, 120, 128) -- Ambient without power: gloomy, but one finds the way
 -- From above everything has to be told apart, even with a single lamp. With all
 -- of them on, white rooms would be nothing but white.
 local HIGH_UP = {

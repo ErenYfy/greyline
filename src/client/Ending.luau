@@ -138,11 +138,12 @@ local function clearView(eye: Vector3, own: Model)
 end
 
 -- Your own body was hidden while you looked out of it, and Roblox goes on
--- hiding it, so this has to be said again in every frame.
-local function appear(body: Model)
+-- hiding it, so this has to be said again in every frame. While you fall it stays
+-- hidden: the eye would lie in your own sleeve.
+local function appear(body: Model, gone: boolean?)
 	for _, thing in body:GetDescendants() do
 		if thing:IsA("BasePart") then
-			thing.LocalTransparencyModifier = 0
+			thing.LocalTransparencyModifier = if gone then 1 else 0
 		end
 	end
 end
@@ -150,6 +151,7 @@ end
 local function stepDead(now: Dead, camera: Camera)
 	local passed = os.clock() - now.since
 	if passed < DARK then
+		appear(now.body, true)
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = Fallen.drop(now.eye, passed, now.high, now.side, now.push, now.room)
 		local share = Ease.smooth(passed / Fallen.LANDS)

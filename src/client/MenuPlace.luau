@@ -1,9 +1,9 @@
 --!strict
 -- The place behind the main menu and the inventory in the lobby (Menu/Set), with
 -- your soldier in it. On the player's own screen only.
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Figure = require("./Figure")
@@ -31,15 +31,10 @@ local stalls: { [string]: Place } = {} -- by trader
 local home = false -- the one with the table is meant now
 local trader: string? = nil -- or this trader's
 local shown: Folder? = nil
-local before: { [string]: any }? = nil -- the Lighting of the rest of the game
-local ours: { [string]: any } = {} -- and what it was made
+local air = Air.new(Set.AIR)
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
-
-local function value(number: any): any
-	return if type(number) == "table" then Color3.fromRGB(number[1], number[2], number[3]) else number
-end
 
 local function meant(): Place
 	if trader == nil then
@@ -93,29 +88,14 @@ local function build(): Place
 	return place
 end
 
--- The weather on the server goes on, so this has to be said again and again.
-local function light()
-	local old = before or {}
-	for name, number in Set.AIR do
-		local is = (Lighting :: any)[name]
-		if is ~= ours[name] then
-			old[name] = is;
-			(Lighting :: any)[name] = value(number)
-			ours[name] = (Lighting :: any)[name] -- rounded the way Lighting does
-		end
-	end
-	before = old
-end
-
 local function enter()
-	if before == nil then
-		ours = {}
+	if air.before == nil then
 		now, from, flown = goal, goal, 1
 		if home then
 			Stand.place = PLACE
 		end
 	end
-	light()
+	air:put()
 end
 
 -- For the raid: from now on the place somebody comes back to, until it is hidden.
@@ -142,15 +122,11 @@ end
 
 -- Something else is shown: the light is as it was.
 function MenuPlace.hide()
-	local old = before
-	if old == nil then
+	if air.before == nil then
 		return
 	end
-	before = nil
+	air:away()
 	Stand.place = CFrame.identity
-	for name, number in old do
-		(Lighting :: any)[name] = number
-	end
 	if shown then
 		shown.Parent = nil
 		shown = nil
