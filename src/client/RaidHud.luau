@@ -38,7 +38,8 @@ local RaidHud = {}
 local SHOW = 8 -- seconds the clock stays up
 local START_SHOW = 15 -- longer when the raid begins
 local HURT_SHOW = 5 -- the body stays this long after the last trouble is over
-local DYING = 1.2 -- seconds until the end is all there
+local FALLING = 0.75 -- seconds you still see yourself go down
+local DYING = 0.8 -- seconds until the end is all there
 
 type State = {
 	phase: "waiting" | "running" | "over",
@@ -202,7 +203,7 @@ local function death(): EndLayout.Death?
 		and {
 			reason = if how then how.reason else "",
 			tale = if how then how.tale else nil,
-			shown = math.clamp((os.clock() - at) / DYING, 0, 1),
+			shown = math.clamp((os.clock() - at - FALLING) / DYING, 0, 1),
 		}
 end
 

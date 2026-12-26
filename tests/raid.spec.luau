@@ -399,7 +399,9 @@ return {
 		local said = {}
 		for _, e in HudLayout.solve(view) do
 			assert(e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
-			table.insert(said, e.text or "")
+			if e.text then
+				table.insert(said, e.text)
+			end
 		end
 		assert(string.find(table.concat(said, " "), "Somebody", 1, true) and #said < 14)
 		view.result, view.watching = nil, nil

@@ -2,8 +2,7 @@
 -- Everything the raid shows on screen: waiting for the others, the clock and
 -- the ways out, and what the extract you stand in says. What is about yourself
 -- (body, breath, magazine) is in Raid/StatusLayout, how it ended in Raid/EndLayout. The top
--- middle is left free for the compass, and nothing stands over the gun. Only
--- the line while you watch a squad mate is still in the old look (Menu/Widgets).
+-- middle is left free for the compass, and nothing stands over the gun.
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
@@ -12,7 +11,6 @@ local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
 local Story = require("./Story")
 local Style = require("../Menu/Style")
-local Widgets = require("../Menu/Widgets")
 
 export type View = {
 	width: number,
@@ -294,14 +292,19 @@ end
 
 -- Only a line at the foot, the rest is what the mate sees.
 local function watching(sheet: Sheet.Sheet, view: View, s: number)
-	local y = view.height - 90 * s
-	Sheet.text(sheet, 0, y - 34 * s, view.width, view.watching :: string, {
-		size = 20 * s,
-		bold = true,
+	local y = view.height - px(74, s)
+	local middle, name = view.width / 2, view.watching :: string
+	Look.shade(sheet, middle, y - px(84, s), px(720, s), px(156, s), "middle")
+	Look.words(sheet, 0, y - px(98, s), view.width, s, "Watching", {
+		size = Look.small,
+		colour = Look.dim,
 		align = "middle",
 	})
-	Widgets.prompt(sheet, view.width * 0.5 - 150 * s, y, s, "[R]  Next squad mate", nil, true)
-	Widgets.prompt(sheet, view.width * 0.5 + 150 * s, y, s, "[F]  Back to the lobby", nil, true)
+	Look.words(sheet, 0, y - px(76, s), view.width, s, name, { size = 34, bold = true, align = "middle" })
+	for i, text in { "[R]  Next squad mate", "[F]  Back to the lobby" } do
+		local x = middle + px(if i == 1 then -170 else 170, s)
+		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true)
+	end
 end
 
 function HudLayout.solve(view: View): Sheet.Sheet

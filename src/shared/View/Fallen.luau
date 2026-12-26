@@ -1,5 +1,6 @@
 --!strict
--- Where the camera stands after somebody died: behind the body and a little
+-- What is seen when a raid ends badly. First through your own eyes: the knees
+-- give way, you tip over and lie there. Then where the camera stands: behind the body and a little
 -- above it, looking the way the shot came from. The left side of the screen
 -- belongs to the words, so both are right of its middle.
 local Fallen = {}
@@ -12,6 +13,53 @@ local ACROSS = 0.68 -- where on the screen the shot came from
 local TIP = math.rad(-11)
 local LEAST = 5 -- studs of room it needs behind the body
 local TRY = { 0, 25, -25, 50, -50, 80, -80, 120, -120, 180 } -- degrees around the body
+
+Fallen.LANDS = 0.62 -- seconds until the head is on the ground
+local HANG = 0.08 -- seconds before the knees give way
+local LOW = 0.55 -- studs above the ground, lying
+local ASIDE, BACK = 1.7, 1.1 -- studs the head moves while it falls
+local ROLL, LOOK_UP = math.rad(72), math.rad(9)
+local BOUNCE = 0.16 -- studs, once
+
+-- Your own eyes `passed` seconds after the last hit. `high` is how far above the
+-- ground they were, `side` 1 or -1 where you tip over, `push` the way the shot
+-- went. `room` is how much space there is that way, 0 to 1.
+function Fallen.drop(
+	eye: CFrame,
+	passed: number,
+	high: number,
+	side: number,
+	push: Vector3,
+	room: number
+): CFrame
+	local share = math.clamp((passed - HANG) / (Fallen.LANDS - HANG), 0, 1)
+	local down = share * share -- as things fall
+	local after = math.max(0, passed - Fallen.LANDS)
+	local hop = if after < 0.2 then math.sin(after / 0.2 * math.pi) * BOUNCE else 0
+	local _, yaw = eye:ToOrientation()
+	local level = CFrame.Angles(0, yaw, 0)
+	local pitch = math.asin(math.clamp(eye.LookVector.Y, -1, 1))
+	local tip = share * share * (3 - 2 * share)
+	local at = eye.Position
+		+ (level.RightVector * ASIDE * side + push * BACK) * down * room
+		- Vector3.new(0, math.max(0, high - LOW) * down - hop, 0)
+	-- The head rolls on a little after it lands.
+	local roll = ROLL * down + math.rad(6) * (1 - math.exp(-after * 5))
+	return CFrame.new(at)
+		* level
+		* CFrame.Angles(pitch * (1 - tip) + LOOK_UP * tip, 0, 0)
+		* CFrame.Angles(0, 0, -roll * side)
+end
+
+-- Nobody came back for you: over the roofs, slowly higher. `top` is the height
+-- of what is above you.
+function Fallen.rise(eye: CFrame, top: number, seconds: number): CFrame
+	local _, yaw = eye:ToOrientation()
+	local high = math.max(eye.Position.Y + 9, top + 6) + 7 * (1 - math.exp(-seconds / 9))
+	return CFrame.new(eye.Position.X, high, eye.Position.Z)
+		* CFrame.Angles(0, yaw + math.rad(seconds * 0.5), 0)
+		* CFrame.Angles(math.rad(-13), 0, 0)
+end
 
 -- `room` says how far one gets from a point along a way. Returns the way it
 -- looks across the body, and how far away from it the camera can be.
