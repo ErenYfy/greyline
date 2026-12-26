@@ -11,7 +11,8 @@ local Sky = require("../Sky")
 local Standing = require("./Standing")
 
 export type Person = { id: number, name: string }
-export type Member = { id: number, name: string, ready: boolean, away: boolean }
+-- `soldier` is what their soldier is called, once they have one.
+export type Member = { id: number, name: string, soldier: string?, ready: boolean, away: boolean }
 
 -- What the server tells each player.
 export type View = {
@@ -253,7 +254,26 @@ local function squad(sheet: Sheet.Sheet, view: View, at: Column, y: number): num
 			end
 			local kick = view.leader == view.me and member.id ~= view.me and view.queue == nil
 			local room = if kick then 124 * s else 0
-			Look.words(sheet, x + 18 * s, y + 12 * s, w * 0.55, s, member.name, { bold = true })
+			-- The soldier first, and small beside it whose it is on Roblox.
+			local first = member.soldier or member.name
+			local free = w - room - 54 * s - Look.width(note, 23, s)
+			local long = math.min(free, Look.width(first, Look.body, s) * 1.05)
+			local rest = free - long - 10 * s
+			Look.words(
+				sheet,
+				x + 18 * s,
+				y + 12 * s,
+				if rest > 60 * s then long else free,
+				s,
+				first,
+				{ bold = true }
+			)
+			if member.soldier and member.soldier ~= member.name and rest > 60 * s then
+				Look.words(sheet, x + 28 * s + long, y + 16 * s, rest, s, member.name, {
+					size = 20,
+					colour = Look.dim,
+				})
+			end
 			Look.words(sheet, x + w * 0.55, y + 12 * s, w * 0.45 - room - 18 * s, s, note, {
 				size = 23,
 				colour = colour,
