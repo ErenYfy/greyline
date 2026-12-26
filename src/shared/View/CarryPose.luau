@@ -32,13 +32,15 @@ local LOW_HAND, LOW_UNDER = Vector3.new(-0.24, -0.3, 0.12), Vector3.new(-0.24, -
 local RUN = CFrame.Angles(0, math.rad(50), 0)
 	* CFrame.Angles(math.rad(24), 0, 0)
 	* CFrame.Angles(0, 0, math.rad(-14))
-local RUN_BUTT = Vector3.new(0.3, -0.72, -0.2)
+local RUN_BUTT = Vector3.new(0.2, -0.86, -0.1)
 local RELOAD = CFrame.Angles(math.rad(16), math.rad(-8), math.rad(-22))
+local RELOAD_BUTT = Vector3.new(-0.1, -0.14, 0.1) -- further down, where the left hand can load it
 local PRONE_BUTT = Vector3.new(-0.5, -0.15, 0.05)
-local BUTT = Vector3.new(-0.46, 0.2, -0.36) -- end of the stock, from the right shoulder joint
+local BUTT = Vector3.new(-0.36, 0.34, -0.46) -- end of the stock, from the right shoulder joint
 
 -- The arm's end is a big block, so it goes under the gun, which lies on top.
-local UNDER = Vector3.new(0, -0.36, 0)
+local UNDER = Vector3.new(0, -0.45, 0)
+local PALM = Vector3.new(0, -0.18, 0) -- a hand on something small
 local MAGAZINE_HAND = Vector3.new(0, -0.04, 0) -- from the foot of the magazine
 local BEHIND = Vector3.new(0.12, -0.22, 0.16)
 
@@ -97,7 +99,7 @@ local function loading(rig: GunTypes.Rig): Vector3
 	if magazine then
 		return Vector3.new(0, magazine.Y, magazine.Z) + MAGAZINE_HAND
 	end
-	return (rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.pivots.Magazine) + UNDER / 2
+	return (rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.pivots.Magazine) + PALM
 end
 
 -- Along the underside: 0 is the front of the handguard, 1 the magazine well.
@@ -165,7 +167,8 @@ function CarryPose.gun(
 		local grip = CFrame.new(body.rightShoulder + LOW_GRIP) * turn
 		return near(rig, body, grip * CFrame.new(-rig.points.PistolGrip), how)
 	end
-	local butt = body.rightShoulder + BUTT + (if how == "run" then RUN_BUTT else Vector3.zero)
+	local off = if how == "run" then RUN_BUTT elseif how == "reload" then RELOAD_BUTT else Vector3.zero
+	local butt = body.rightShoulder + BUTT + off
 	return near(rig, body, CFrame.new(butt) * turn * CFrame.new(0, 0, -rig.max.Z), how)
 end
 
@@ -180,7 +183,7 @@ function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: stri
 		return loading(rig)
 	end
 	if short(rig) then
-		return rig.points.PistolGrip + UNDER / 2 + Vector3.new(-0.1, 0, 0)
+		return rig.points.PistolGrip + PALM + Vector3.new(-0.1, 0, 0)
 	end
 	-- Aimed, the hand stays halfway back: seen from the front its block would hide
 	-- the whole gun.

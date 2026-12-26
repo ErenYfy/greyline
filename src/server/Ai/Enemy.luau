@@ -419,6 +419,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	})
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
+	if arms and CALM[order.state] and arms.refills <= 0 then
+		arms.refills = 1 -- finds something to load in a quiet moment
+	end
 	if e.light then
 		e.model:SetAttribute("Lamps", if CALM[order.state] then nil else "light")
 	end
