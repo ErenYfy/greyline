@@ -12,7 +12,7 @@ export type Pose = {
 	left: Vector3?,
 	item: CFrame?, -- which way the item in the right hand is turned
 	bag: boolean, -- the item stands on the left hand instead
-	elbows: number?, -- how far they are lifted out to the sides, in radians
+	elbows: { left: number, right: number }?, -- how far they are lifted out to the sides, in radians
 }
 
 local ActPose = {}

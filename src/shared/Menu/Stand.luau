@@ -1,8 +1,8 @@
 --!strict
 -- How your soldier stands in the menus: at ease with the chest to you, breathing.
 -- A long gun lies high across the chest in both hands, the stock at the right shoulder
--- and the muzzle down to the left, with the elbows out, so the arms cross the body and
--- don't point at you. The feet are at 0, 0, 0 and they look at the camera, south.
+-- and the muzzle down to the left, close to the body. The right elbow is out, so that
+-- arm crosses the body and doesn't point at you; the left one hangs below the gun. The feet are at 0, 0, 0 and they look at the camera, south.
 local ActPose = require("../View/ActPose")
 local BodyPose = require("../View/BodyPose")
 local Grip = require("../View/Grip")
@@ -24,15 +24,16 @@ Stand.place = CFrame.identity -- where the feet are; in a raid that is far from 
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 local APART = math.rad(7) -- how far each leg goes out to its side
 -- A long gun: where its grip is, seen from the upper torso, and which way it points.
-local LONG = CFrame.new(0.6, 0.08, -1.5)
+local LONG = CFrame.new(0.68, 0.02, -1.15)
 	* CFrame.Angles(0, math.rad(90), 0)
 	* CFrame.Angles(math.rad(-30), 0, 0)
-local ELBOWS = math.rad(42)
--- The hands are as wide as the arms, so they hold it from behind and below: from the
--- grip and from under the handguard, in the gun's own space.
-local GRIP = Vector3.new(-0.08, -0.3, 0.12)
-local UNDER = Vector3.new(-0.42, -0.35, 0)
-local FORWARD = 0.7 -- how far ahead the left hand wants to be, as a share of the handguard
+local ELBOWS = { left = math.rad(-5), right = math.rad(35) }
+-- The middle of the hands, from the grip and from under the handguard, in the gun's own
+-- space. They are as wide as the arms, so the grip goes into the right one and the
+-- handguard lies on the left one.
+local GRIP = Vector3.new(-0.12, -0.4, -0.1)
+local UNDER = Vector3.new(-0.1, -0.55, 0)
+local FORWARD = 0.95 -- how far ahead the left hand wants to be, as a share of the handguard
 -- A pistol: the grip again, and which way it points.
 local PISTOL = CFrame.new(1.1, -1.24, -0.95)
 	* CFrame.Angles(0, math.rad(50), 0)
@@ -67,7 +68,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 			bag = false,
 			right = (if pistol then HAND + breath else at * (grip + GRIP)) - between,
 			left = if pistol then nil else support(gun.rig, at) - between,
-			elbows = if pistol then 0 else ELBOWS,
+			elbows = if pistol then nil else ELBOWS,
 		}
 		hold, act = at, hands
 	end

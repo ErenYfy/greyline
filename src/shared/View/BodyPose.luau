@@ -447,9 +447,13 @@ local function solve(input: Input, prone: boolean): Output
 	end
 	right = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
-	local lifted = if act then (act.elbows or 0) * doing else 0
+	local elbows = act and act.elbows or { left = 0, right = 0 }
 	for name, side in SIDES do
-		local upper, lower = BodyPose.arm(side == 1, if side == 1 then right else left, lifted)
+		local upper, lower = BodyPose.arm(
+			side == 1,
+			if side == 1 then right else left,
+			(if side == 1 then elbows.right else elbows.left) * doing
+		)
 		joints[`{name}Shoulder`], joints[`{name}Elbow`] = upper, upper:Inverse() * lower
 		joints[`{name}Wrist`] = CFrame.new()
 	end
