@@ -88,7 +88,7 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }
 	elseif kind == "pull" then
 		-- It holds on to `spot`, which moves, and lets go at the end.
-		return { hand = path(t, { { 0, from }, { 0.2, at }, { 1.02, at }, { 1.3, from } }), item = nil }
+		return { hand = path(t, { { 0, from }, { 0.22, at }, { 1.02, at }, { 1.3, from } }), item = nil }
 	elseif kind == "search" then
 		local work = Ease.window(t, 0.2, 0.3, 0.75, 0.88)
 		local about = Vector3.new(0.1 * math.sin(t * 15), 0.05 * math.sin(t * 23), 0) * work
