@@ -22,6 +22,7 @@ export type Wants = {
 	reload: GunTypes.ReloadKind?,
 	act: ActPose.Pose?,
 	stow: boolean, -- both hands are needed for the act
+	limp: number?, -- 0 to 1
 }
 
 export type Motion = {
@@ -49,6 +50,11 @@ export type Motion = {
 	left: Vector3, -- the hands a moment ago
 	right: Vector3,
 	shift: { left: Vector3, right: Vector3 }?, -- what they still have to go to a new gun
+	push: Vector3, -- speed gained each second
+	lead: number, -- radians the head is ahead of a turning body
+	glance: number, -- and looks around by itself
+	seed: number, -- so not everybody looks around at once
+	hurt: Vector3,
 	shuffle: number?, -- 0 to 1 while the feet step around to where the body looks
 }
 
@@ -70,6 +76,9 @@ local TIMES = {
 local STOW, DRAW = 0.3, 0.4 -- seconds
 local TWIST = math.rad(35) -- how far the body turns before the feet follow
 local SHUFFLE = 0.4 -- seconds for both of them
+local LEAD, MOST_LEAD = 0.16, math.rad(32) -- seconds the eyes are ahead of a turning body
+local GLANCE, SPELL = math.rad(48), 2.7 -- how far they look around, and for how long at a time
+local HURT = 9 -- how quickly a hit wears off
 local KICK = 0.12 -- seconds until the gun is back after a shot
 
 function BodyMotion.new(): Motion
@@ -98,12 +107,31 @@ function BodyMotion.new(): Motion
 		left = Vector3.zero,
 		right = Vector3.zero,
 		shift = nil,
+		push = Vector3.zero,
+		lead = 0,
+		glance = 0,
+		seed = 0,
+		hurt = Vector3.zero,
 		shuffle = nil,
 	}
 end
 
 function BodyMotion.shot(m: Motion)
 	m.shotAt = m.now
+end
+
+-- `way` is where the hit pushes, seen from the body, about 1 long for a bad one.
+function BodyMotion.hit(m: Motion, way: Vector3)
+	local hurt = m.hurt + way
+	m.hurt = if hurt.Magnitude > 1 then hurt.Unit else hurt
+end
+
+-- Where somebody looks who watches out for others: a new way every few seconds.
+local function around(m: Motion): number
+	local spell = math.floor(m.now / SPELL + m.seed)
+	local way = math.sin(spell * 12.9898 + m.seed * 78.233) * 43758.5453
+	way = (way - math.floor(way)) * 2 - 1
+	return if math.abs(way) < 0.3 then 0 else way * GLANCE
 end
 
 -- The feet stay where they are until the body has turned too far; then one goes
@@ -143,7 +171,16 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 	if flat.Magnitude > TELEPORT then
 		flat = Vector3.zero -- put somewhere else, not walked there
 	end
+	local was = m.velocity
 	m.velocity = m.velocity:Lerp(flat, 1 - math.exp(-dt * CATCH))
+	m.push = m.push:Lerp((m.velocity - was) / math.max(dt, 1e-3), 1 - math.exp(-dt * CATCH))
+	m.hurt *= math.exp(-dt * HURT)
+	m.lead += (math.clamp(wants.turned / math.max(dt, 1e-3) * LEAD, -MOST_LEAD, MOST_LEAD) - m.lead) * (1 - math.exp(
+		-dt * 8
+	))
+	local free = wants.low and wants.act == nil and wants.reload == nil and not wants.prone
+	local looks = if free then around(m) * (if m.velocity.Magnitude > 13 then 0.25 else 1) else 0
+	m.glance += (looks - m.glance) * (1 - math.exp(-dt * (if free then 5 else 12)))
 	local before = m.phase
 	m.phase += flat.Magnitude * dt / (2 * WorldSounds.stride(m.velocity.Magnitude))
 	if math.floor(before * 2) ~= math.floor(m.phase * 2) then
@@ -221,6 +258,10 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		doing = m.doing,
 		breath = m.now,
 		planted = m.planted,
+		push = m.push,
+		glance = m.glance + m.lead,
+		hurt = m.hurt,
+		limp = wants.limp,
 		shift = m.shift,
 	}
 	local pose = BodyPose.solve(input)

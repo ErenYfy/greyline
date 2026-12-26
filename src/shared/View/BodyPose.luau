@@ -37,6 +37,10 @@ export type Input = {
 	doing: number?, -- how much of the act the arms do, 0 to 1
 	breath: number?, -- seconds, for standing still
 	shift: { left: Vector3, right: Vector3 }?, -- hands on their way from another gun
+	push: Vector3?, -- studs a second gained each second, seen from the body
+	glance: number?, -- radians the head is turned to the left of the chest's way
+	hurt: Vector3?, -- the way a hit just threw them, 0 to 1 long, seen from the body
+	limp: number?, -- 0 to 1, on the right leg
 	planted: { [string]: Foot }?, -- feet that stay where they are while the body turns
 }
 
@@ -98,6 +102,7 @@ local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
+local STEEP = math.rad(62) -- up or down; more would fold a body in half
 local SQUAT = 0.35 -- the chest sinks between the thighs this far in a full crouch
 local BEHIND = 0.2 -- a step reaches this share further back than ahead
 local BESIDE = 0.5 -- the arm hangs this far beside its shoulder joint
@@ -112,7 +117,11 @@ BodyPose.BODY = {
 } :: CarryPose.Body
 
 local HIP_TURN = math.rad(42) -- how far the hips turn to where the feet go
-local SIDE_ON = math.rad(28) -- how far they are turned along with the chest
+local SIDE_ON = math.rad(14) -- how far they are turned along with the chest
+
+local PUSH = 0.0075 -- radians they lean into each stud of gained speed
+local MOST_PUSH = 0.2
+local RUN_SWING = math.rad(13) -- how far the shoulders turn against the hips in a run
 
 -- Walking -------------------------------------------------------------------
 
@@ -222,7 +231,8 @@ end
 
 local function solve(input: Input, prone: boolean): Output
 	local joints: { [string]: CFrame } = {}
-	local pitch, lean = input.pitch or 0, math.rad(Movement.LEAN) * (input.lean or 0)
+	local pitch = math.clamp(input.pitch or 0, -STEEP, STEEP)
+	local lean = math.rad(Movement.LEAN) * (input.lean or 0)
 	local gun, away = input.gun, input.away or 0
 	local armed = if gun then Ease.smooth(input.armed or 1) else 0
 	local velocity = flat(input.velocity or Vector3.zero)
@@ -232,6 +242,11 @@ local function solve(input: Input, prone: boolean): Output
 	local crouch, air = Ease.clamp01(input.crouch or 0), Ease.smooth(input.air or 0)
 	local still = 1 - moving
 	local breath = math.sin((input.breath or 0) * 1.7) * still
+	-- A run with the gun held for running; nobody runs like that while aiming.
+	local run = Ease.smooth((speed - Movement.WALK) / 4) * moving * Ease.smooth(input.low or 0) * armed
+	local push, hurt = input.push or Vector3.zero, input.hurt or Vector3.zero
+	local limp = (input.limp or 0) * moving
+	local cycle = phase * 2 * math.pi
 
 	-- Chest and head, seen from the middle of the body.
 	local bareWaist = if prone
@@ -260,7 +275,12 @@ local function solve(input: Input, prone: boolean): Output
 		local angle = math.atan2(velocity.X, -velocity.Z)
 		local base = -SIDE_ON * math.max(armed, math.abs(math.sin(angle)) * moving)
 		local yaw = base - HIP_TURN * math.sin(2 * (angle + base)) * moving
-		local tilt = CFrame.Angles(-0.05 * moving - 0.16 * fast, 0, 0)
+		-- Into the speed they gain, back from the speed they lose.
+		local tilt = CFrame.Angles(
+			-0.05 * moving - 0.2 * fast + math.clamp(push.Z * PUSH, -MOST_PUSH, MOST_PUSH),
+			0,
+			-math.clamp(push.X * PUSH, -MOST_PUSH, MOST_PUSH)
+		)
 		local turn = tilt * CFrame.Angles(0, yaw, 0)
 		local reach, down = reaching(speed)
 		reach *= moving * (1 - BEHIND)
@@ -271,7 +291,12 @@ local function solve(input: Input, prone: boolean): Output
 			- bob
 			+ 0.012 * breath
 			+ 0.015
-		local sway = math.sin(phase * 2 * math.pi) * 0.05 * moving
+			+ 0.05 * armed * still -- nobody stands behind a gun with stiff knees
+			+ 0.08 * hurt.Magnitude
+			+ 0.13 * limp * math.max(0, -math.cos(cycle)) -- drops onto the bad leg
+		-- From one leg to the other now and then, and over the foot that carries.
+		local rest = math.sin((input.breath or 0) * 0.43) + 0.5 * math.sin((input.breath or 0) * 0.29 + 1)
+		local sway = math.sin(cycle) * 0.05 * moving + 0.05 * rest * still * (1 - crouch)
 		local middle = Vector3.new(Movement.ASIDE * (input.aside or 0) + sway, -1 - drop, 0)
 		joints.Root = CFrame.new(middle - Vector3.new(0, -1, 0)) * turn
 		hips = CFrame.new(middle) * turn * CFrame.new(0, 0.2, 0)
@@ -316,11 +341,13 @@ local function solve(input: Input, prone: boolean): Output
 			joints[`{name}Knee`] = thigh:Inverse() * shin
 			joints[`{name}Ankle`] = shin:Inverse() * foot
 		end
-		waist = CFrame.Angles(-0.03 * moving - 0.1 * fast, 0, 0) * waist
+		waist = CFrame.Angles(-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z, 0, -0.3 * hurt.X - 0.1 * limp)
+			* waist
 		-- The chest stays behind the gun, or swings against the hips.
-		local swing = math.sin(phase * 2 * math.pi) * math.rad(7) * moving * (1 - armed)
+		local swing = math.sin(cycle) * (math.rad(7) * moving * (1 - armed) + RUN_SWING * run)
 		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
-		neck = CFrame.Angles(0.12 * fast, 0, 0) * neck
+		-- The head keeps to the way they go while the shoulders swing.
+		neck = CFrame.Angles(0.2 * fast + 0.25 * hurt.Z, -swing * 0.8 + (input.glance or 0), 0) * neck
 	end
 	if not prone then
 		waist = CFrame.new(0, -SQUAT * crouch, 0) * waist
@@ -350,6 +377,15 @@ local function solve(input: Input, prone: boolean): Output
 		local how = if low > 0.5 then "low" else "aimed"
 		local at = CarryPose.gun(rig, body, pitch, "aimed", prone)
 		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone), low)
+		if run > 0 then
+			at = between(gun, at, CarryPose.gun(rig, body, pitch, "run", prone), run)
+			-- Both arms pump with the shoulders.
+			at = CFrame.new(
+				math.sin(cycle) * 0.13 * run,
+				math.cos(cycle * 2) * 0.07 * run,
+				-math.abs(math.sin(cycle)) * 0.08 * run
+			) * at * CFrame.Angles(math.sin(cycle) * 0.1 * run, 0, 0)
+		end
 		local reload = input.reload
 		if reload then
 			local tipped = GunPose.tipped(gun, reload.kind, reload.progress)

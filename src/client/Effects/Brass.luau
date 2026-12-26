@@ -13,9 +13,15 @@ local Brass = {}
 local FALL = 0.5 -- seconds until it reaches the ground
 local DROP = 12 -- studs to look for that ground
 local STILL = 3 -- seconds, by then it has stopped rolling
-local BRASS = Color3.fromRGB(190, 150, 80)
+local BRASS = Color3.fromRGB(150, 112, 56)
 local STEEL = Color3.fromRGB(104, 100, 82)
 local HULL = Color3.fromRGB(150, 34, 26)
+
+-- A bottlenecked case is narrower where the bullet sat: a slim piece out of a body
+-- that is that much shorter.
+local NECK, SLIM = 0.24, 0.66
+local LONG = 0.12 -- studs from which a case has one
+local OWN = 0.75 -- right next to the eye a real sized one hides too much
 
 type Shell = { body: Part, foot: Part, weld: Weld, turn: number }
 
@@ -53,10 +59,27 @@ local function lands(from: Vector3, ignore: { Instance })
 	end
 end
 
+-- The second piece: the brass foot of a shell, or the neck of a rifle case.
+local function shellFoot(long: number, wide: number, hull: boolean): { size: Vector3, at: CFrame }
+	if hull then
+		return {
+			size = Vector3.new(long * 0.26, wide * 1.06, wide * 1.06),
+			at = CFrame.new(-long * 0.37, 0, 0),
+		}
+	end
+	return { size = Vector3.new(long * NECK, wide * SLIM, wide * SLIM), at = CFrame.new(long / 2, 0, 0) }
+end
+
 -- Throws one out of `port`, whose right side is the way it goes. `carrier` is
 -- how fast the shooter moves.
-function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { Instance })
+function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { Instance }, mine: boolean?)
 	local case = Cases.of(caliber)
+	local long, wide = case.long, case.wide
+	if mine then
+		long, wide = long * OWN, wide * OWN
+	end
+	local necked = not case.hull and case.long > LONG
+	local foot = shellFoot(long, wide, case.hull)
 	turn = turn % Speed.now().cases + 1
 	if shells[turn] == nil or shells[turn].body.Parent == nil then
 		shells[turn] = new()
@@ -65,12 +88,12 @@ function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { 
 	local body = shell.body
 	shell.turn += 1
 	body.Anchored = true
-	body.Size = Vector3.new(case.long, case.wide, case.wide)
+	body.Size = Vector3.new(if necked then long * (1 - NECK) else long, wide, wide)
 	body.Color = if case.hull then HULL elseif case.steel then STEEL else BRASS
 	body.Material = if case.hull then Enum.Material.Plastic else Enum.Material.Metal
-	shell.foot.Transparency = if case.hull then 0 else 1
-	shell.foot.Size = Vector3.new(case.long * 0.26, case.wide * 1.06, case.wide * 1.06)
-	shell.weld.C0 = CFrame.new(-case.long * 0.37, 0, 0)
+	shell.foot.Transparency = if case.hull or necked then 0 else 1
+	shell.foot.Color = if necked then body.Color else BRASS
+	shell.foot.Size, shell.weld.C0 = foot.size, foot.at
 	-- The mouth points ahead, like it lay in the chamber.
 	body.CFrame = port * CFrame.Angles(0, math.pi / 2, 0)
 	body.Anchored = false

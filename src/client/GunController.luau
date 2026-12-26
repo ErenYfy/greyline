@@ -28,6 +28,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
+local Kickback = require(ReplicatedStorage.Shared.View.Kickback)
 local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -42,8 +43,8 @@ local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local SightGlass = require("./SightGlass")
 local Sleeves = require("./Sleeves")
-local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
@@ -60,6 +61,9 @@ local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
 local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
 local TRACER_EVERY = 4 -- rounds of a belt
 local CHECK_TURN = 0.3 -- seconds to hold the gun up
+local SEATED = Vector3.new(-0.32, 0.12, 0.5) -- radians a second, as the sights come to rest
+local SEATED_BACK = 0.35 -- studs a second
+local STRUCK = 1.6 -- radians a second a bullet knocks the gun about
 
 type Held = {
 	lamps: { GunLamps.Lamp },
@@ -69,6 +73,7 @@ type Held = {
 	state: GunState.State,
 	model: GunModel.GunModel,
 	arms: Sleeves.Sleeves,
+	glass: SightGlass.SightGlass?,
 	ports: CFrame,
 }
 
@@ -98,10 +103,9 @@ local rest, restLookedAt = 0, 0 -- how firmly the gun lies on something
 local drawing = 0 -- counts, so a gun whose model comes too late isn't drawn
 local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
-local kickBack = Spring.new(0, 26, 0.62)
-local kickTurn = Spring.new(Vector3.zero, 24, 0.55)
+local kickback = Kickback.new()
+local faced: Vector3? = nil -- where the view was when the last frame was done
 local sway = Sway.new()
-local pendingClimb, pendingSide, settling = 0, 0, 0
 
 -- Asks the server, which has the last word everywhere but on the range.
 local function tell(name: "GunFire" | "GunReload" | "GunMode", ...: any)
@@ -179,8 +183,9 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	GunController.drop()
 	local item = heldItem()
 	local built = if item then Gunsmith.gun(item) else nil
-	local gun = built or Guns.get(id)
-	if gun == nil then
+	local bare = Guns.get(id)
+	local gun = built or bare
+	if gun == nil or bare == nil then
 		warn(`[Guns] server gave an unknown gun: {id}`)
 		return
 	end
@@ -211,6 +216,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		model = model,
 		lamps = if item then GunLamps.of(item, gun) else {},
 		arms = Sleeves.new(view),
+		glass = SightGlass.new(gun, bare.aimZoom / gun.aimZoom, model),
 		ports = CFrame.new(gun.rig.points.Port),
 	}
 	if not same then
@@ -274,7 +280,7 @@ end
 
 local function throwCase(h: Held)
 	local camera = workspace.CurrentCamera
-	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, Own.ignored())
+	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, Own.ignored(), true)
 end
 
 local function shoot(h: Held, camera: Camera, now: number)
@@ -322,12 +328,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	local character = player.Character
 	local skill = character and character:GetAttribute("SkillRecoil") :: number?
 	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), skill)
-	local left = Rest.kick(rest)
-	pendingClimb += kick.climb * left
-	pendingSide += kick.side * left
-	settling += kick.climb * left * h.gun.recoil.settle
-	kickBack:push(kick.back * 42)
-	kickTurn:push(Vector3.new(kick.tilt * 34, kick.side * 40, kick.roll * 34))
+	Kickback.shot(kickback, kick, Rest.kick(rest), h.gun.recoil.settle)
 end
 
 local function tryFire(h: Held, camera: Camera, now: number)
@@ -408,7 +409,7 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	while timeline.bumps[bumpsPlayed + 1] and progress >= timeline.bumps[bumpsPlayed + 1].at do
 		bumpsPlayed += 1
 		local turn = timeline.bumps[bumpsPlayed].turn
-		kickTurn:push(turn * math.rad(1))
+		Kickback.knock(kickback, turn * math.rad(1))
 	end
 	if GunState.finishReload(h.gun, h.state, now) then
 		seenAt = now -- they just had the rounds in their hand
@@ -473,24 +474,28 @@ local function stepCycle(h: Held, now: number): number?
 	return progress
 end
 
-local function settleCamera(camera: Camera, dt: number)
-	local now = 1 - math.exp(-dt * 38)
-	local climb, side = pendingClimb * now, pendingSide * now
-	pendingClimb -= climb
-	pendingSide -= side
-	-- Let part of the climb come back once the shooting stops.
-	if settling > 0 and os.clock() - lastShot > 0.09 then
-		local back = settling * (1 - math.exp(-dt * 9))
-		settling -= back
-		climb -= back
-	end
+local function facing(camera: Camera): Vector3
+	local pitch, yaw = camera.CFrame:ToOrientation()
+	return Vector3.new(pitch, yaw, 0)
+end
+
+-- How far the player turned the view since the last frame.
+local function turned(camera: Camera): Vector3
+	local now = facing(camera)
+	local change = if faced then now - faced else Vector3.zero
+	return Vector3.new(change.X, (change.Y + math.pi) % (2 * math.pi) - math.pi, 0)
+end
+
+-- The shots' part in where the view goes. Roblox keeps the direction from frame
+-- to frame, so only the change goes in; the roll it forgets.
+local function climbCamera(camera: Camera, step: Kickback.Step)
 	local look = camera.CFrame
 	local pitch = math.asin(math.clamp(look.LookVector.Y, -1, 1))
-	climb = math.clamp(climb, math.rad(-79) - pitch, math.rad(79) - pitch)
+	local climb = math.clamp(step.look.X, math.rad(-79) - pitch, math.rad(79) - pitch)
 	camera.CFrame = CFrame.new(look.Position)
-		* CFrame.Angles(0, side, 0)
+		* CFrame.Angles(0, step.look.Y, 0)
 		* look.Rotation
-		* CFrame.Angles(climb, 0, math.rad(-Movement.LEAN_ROLL) * Mover.lean())
+		* CFrame.Angles(climb, 0, step.roll + math.rad(-Movement.LEAN_ROLL) * Mover.lean())
 end
 
 -- How much more the gun moves about because of wounds and tired arms.
@@ -552,9 +557,20 @@ local function nod(camera: Camera)
 	nodded = head.pitch
 end
 
+-- Something hit the player: the gun goes with them. 1 is a rifle round.
+function GunController.jolt(strength: number)
+	local side = if math.random() < 0.5 then -1 else 1
+	Kickback.knock(
+		kickback,
+		Vector3.new(-0.5 - math.random() * 0.5, side * (0.5 + math.random() * 0.5), side) * STRUCK * strength,
+		strength
+	)
+end
+
 function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
+	local moved = if camera then turned(camera) else Vector3.zero
 	if camera then
 		nod(camera)
 	end
@@ -568,7 +584,9 @@ function GunController.step(dt: number)
 		return
 	end
 	local now = os.clock()
-	settleCamera(camera, dt)
+	local kick = Kickback.step(kickback, dt, moved)
+	climbCamera(camera, kick)
+	faced = facing(camera)
 
 	local reload = stepReload(h, now)
 	stepCheck(now, dt)
@@ -583,15 +601,18 @@ function GunController.step(dt: number)
 		Sfx.at(Sounds.takes("gear/raise"), camera.CFrame.Position, 0.14, 30) -- sleeve and sling
 	end
 	raised = aiming
+	local before = aim
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
+	if aim == 1 and before < 1 then
+		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed, SEATED_BACK) -- the butt meets the shoulder
+	end
 	stepRest(camera, now)
 	local shown = Ease.smooth(aim)
-	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown)
+	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
 	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
 
-	local back, turn = kickBack:step(dt), kickTurn:step(dt)
 	local pose = GunPose.solve(h.gun, {
 		aim = aim,
 		sprint = sprint,
@@ -612,7 +633,7 @@ function GunController.step(dt: number)
 			shake(),
 			Mover.tread()
 		),
-		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
+		kick = kick.gun,
 	})
 	gunFrame = pose.gun
 	tryFire(h, camera, now)
@@ -635,6 +656,9 @@ function GunController.step(dt: number)
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
+	if h.glass then
+		h.glass:step(pose.gun, world * pose.gun)
+	end
 	local loads: Items.Item? = nil
 	if reload and pose.round then
 		local person, item = InventoryClient.person(), heldItem()

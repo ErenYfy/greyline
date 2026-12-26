@@ -15,6 +15,7 @@ export type Sway = {
 local Sway = {}
 
 local MAX_TURN = math.rad(5)
+local AIMED = 0.7 -- how much of it goes away with the sights up
 
 function Sway.new(): Sway
 	return {
@@ -74,11 +75,11 @@ function Sway.step(
 
 	local breath = math.sin(self.clock * 1.5)
 	local drift = math.sin(self.clock * 0.83 + 1)
-	local steady = 1 - 0.86 * aim
+	local steady = 1 - AIMED * aim
 	local offset = Vector3.new(side + drift * 0.004 * unsteady, up + breath * 0.006 * unsteady, 0) * steady
 		+ carry * (1 - 0.8 * aim)
 	-- Aimed, the drift is a tiny wander of the sights instead of the whole gun.
-	local wander = aim * (0.0011 + 0.007 * (unsteady - 1))
+	local wander = aim * (0.0019 + 0.007 * (unsteady - 1))
 	return CFrame.new(offset)
 		* CFrame.Angles(
 			turn.X * steady + breath * wander,

@@ -5,6 +5,7 @@ local harness = require("./harness")
 local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
+local CarryPose = harness.shared("View/CarryPose")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
 local Movement = harness.shared("Movement")
@@ -114,6 +115,55 @@ return {
 			end
 		end
 	end,
+	["the chest faces the target, and both hands stay in front of it"] = function()
+		local m = BodyMotion.new()
+		play(m, 1, { gun = RIFLE, low = false }, function(parts)
+			if m.now > 0.9 then
+				local ahead = parts.UpperTorso.LookVector
+				assert(-ahead.Z > math.cos(math.rad(25)), `chest turned to {ahead}`)
+				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.6)
+			end
+		end)
+	end,
+	["the head looks around while the gun is down, and holds still behind it"] = function()
+		local function furthest(low: boolean): number
+			local m, most = BodyMotion.new(), 0
+			m.seed = 7
+			play(m, 20, { gun = RIFLE, low = low }, function(parts)
+				if m.now > 1 then
+					most = math.max(most, math.abs(parts.Head.LookVector.X))
+				end
+			end)
+			return most
+		end
+		assert(furthest(true) > 0.4, "never looks around")
+		assert(furthest(false) < 0.08, "looks away from the sights")
+	end,
+	["nobody folds over backwards for a target straight above"] = function()
+		for _, pitch in { -90, 90 } do
+			for _, low in { true, false } do
+				local m = BodyMotion.new()
+				play(m, 1.5, { gun = RIFLE, low = low, pitch = math.rad(pitch) }, function(parts)
+					assert(parts.UpperTorso.UpVector.Y > math.cos(math.rad(30)), "the back bends too far")
+					assert(parts.Head.UpVector.Y > math.cos(math.rad(66)), "the neck bends too far")
+				end)
+			end
+		end
+	end,
+	["a hit throws the chest back for a moment"] = function()
+		local m = BodyMotion.new()
+		local rest: any
+		play(m, 1, { gun = RIFLE, low = false }, function(parts)
+			rest = parts.Head.Position
+		end)
+		BodyMotion.hit(m, Vector3.new(0, 0, 1))
+		local most, last = 0, 0
+		play(m, 1, { gun = RIFLE, low = false }, function(parts)
+			last = (parts.Head.Position - rest).Magnitude
+			most = math.max(most, last)
+		end)
+		assert(most > 0.15 and last < 0.05, `{most} then {last}`)
+	end,
 	["a foot lands with every step sound"] = function()
 		local m = BodyMotion.new()
 		play(m, 1, { velocity = Vector3.new(0, 0, -11) })
@@ -203,6 +253,16 @@ return {
 				assert((ends - hand).Magnitude < 0.02, `{hand} but {ends}`)
 				assert(fore.RightVector:Cross(fore.UpVector):Dot(fore.LookVector) < -0.99, "mirrored")
 			end
+		end
+	end,
+	["the hand in front doesn't hide the gun when someone aims"] = function()
+		local body = BodyPose.BODY
+		for _, id in { "vk47_bastion", "ar556_sentry" } do
+			local rig = Guns.get(id).rig
+			local aimed = CarryPose.gun(rig, body, 0, "aimed")
+			local hand = CarryPose.support(rig, body, aimed, "aimed")
+			-- The block is one stud thick, half of it in front of the hand's middle.
+			assert(rig.min.Z < hand.Z - 1, `{id}: only {hand.Z - rig.min.Z} studs in front of the hand`)
 		end
 	end,
 	["a gun with parts is the same after being written down"] = function()

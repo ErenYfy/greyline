@@ -27,6 +27,7 @@ local Walker = {}
 
 local SAME = 2.5 -- studs: this close to the old goal is the same goal
 local REACHED = 2.2
+local BRAKE = 0.18 -- seconds of their speed it still takes them to stop
 local EXACT = 1.3 -- on stairs, where cutting a corner ends at the wall between the flights
 local CHECK = 1.2 -- seconds
 local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
@@ -133,8 +134,15 @@ function Walker.stop(w: Walker)
 		w.goal = nil
 		w.asked += 1
 		w.waiting, w.stuck, w.points, w.index = false, false, {}, 0
-		w.humanoid:MoveTo(w.root.Position)
+		local going = w.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		w.humanoid:MoveTo(w.root.Position + going * BRAKE)
 	end
+end
+
+-- Studs left to the end of the way when that is near, or nil.
+function Walker.left(w: Walker): number?
+	local last = w.points[#w.points]
+	return if last and w.index >= #w.points then flat(w.root.Position, last.Position) else nil
 end
 
 -- Call often. Keeps going to the same goal until it's told another.
