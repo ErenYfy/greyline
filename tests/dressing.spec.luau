@@ -173,4 +173,21 @@ return {
 		pass(0.4)
 		assert(pictures(far) == left)
 	end,
+	["everybody has a face, and nobody loses their head far away"] = function()
+		local near, far = soldier(30), soldier(900)
+		for _, body in { near, far } do
+			instances.new("Decal", "face", body:FindFirstChild("Head"))
+		end
+		local _, pass = screen({ near, far })
+		pass(2)
+		for _, body in { near, far } do
+			local plain = body:FindFirstChild("Head")
+			assert(
+				plain.Transparency == 1 and plain:FindFirstChild("face").Transparency == 1,
+				"the smile shows"
+			)
+			local face = body:FindFirstChild("Gear"):FindFirstChild("Head_Face")
+			assert(face and face.Transparency == 0 and face.LocalTransparencyModifier == 0, "no head")
+		end
+	end,
 }
