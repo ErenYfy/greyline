@@ -209,7 +209,7 @@ local PILL = Vector3.new(0.055, 0.03, 0.035)
 Mouth.share = {
 	plan = function(use: Using.Use, till: number): Common.Plan
 		local pill = not use.takes and use.gives == nil
-		local count = Common.fit(0, till, if pill then 1.35 else 1.6)
+		local count = Common.fit(0, till, 1.35)
 		local each = till / count
 		local beats: { Common.Beat } = {}
 		for i = 0, count - 1 do

@@ -70,11 +70,14 @@ Things.kit = {
 		local inside = top + Vector3.new(0.14 + 0.02 * dig, if shape.size.Y > 0.3 then -0.1 else -0.02, 0.06)
 		-- Opening it goes along the top, end to end.
 		local zipping = top + Vector3.new(shape.size.X * 0.75 * slide + 0.1, 0.03, 0.06)
+		-- Beside a big bag and nearer, not hidden behind it.
+		local clear = Vector3.new(1, 0, 0.9) * math.clamp(shape.size.X / 2 - 0.15, 0, 0.2)
 		local rub = Ease.window(round, 0.7, 0.74, 0.84, 0.88)
 		local pressing = WOUND
 			+ low
+			+ clear * 0.6
 			+ Vector3.new(0.035 * math.sin(t * 11), 0.015 * math.cos(t * 11), 0) * rub
-		local showing = Vector3.new(0.3, -0.62, -1.15) + low
+		local showing = Vector3.new(0.3, -0.58, -1.15) + low + clear
 		local ready = Vector3.new(0.5, -0.8, -1.1) + low
 		local right = ready:Lerp(zipping, zip):Lerp(inside, dip):Lerp(showing, shown):Lerp(pressing, wound)
 		local given = nil
