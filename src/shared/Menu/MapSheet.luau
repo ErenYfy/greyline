@@ -222,8 +222,8 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	add({ x = barX, y = barY, w = metres / 2, h = px(6), fill = INK })
 	add({ x = barX + metres / 2, y = barY, w = metres / 2, h = px(6), fill = PAPER, line = INK })
 	word(barX + metres / 2, barY - px(18), metres + px(60), "10 metres", { bold = true })
-	local small = px(420)
-	word(left + w - margin - small / 2 - px(6), top + h - margin - px(20), small, chart.sheet, {})
+	local small = math.ceil(Look.width(chart.sheet, Look.small, s)) + px(8)
+	word(left + w - margin - small / 2 - px(8), top + h - margin - px(20), small, chart.sheet, {})
 
 	-- In pen: a ring with the name for a way out, a cross for a quest.
 	for _, way in input.ways do
