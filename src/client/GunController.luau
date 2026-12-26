@@ -280,7 +280,7 @@ end
 
 local function throwCase(h: Held)
 	local camera = workspace.CurrentCamera
-	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, Own.ignored())
+	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, Own.ignored(), true)
 end
 
 local function shoot(h: Held, camera: Camera, now: number)

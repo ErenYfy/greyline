@@ -44,11 +44,12 @@ function Cases.of(caliber: string): Case
 	}
 end
 
--- Studs per second out of the port: to the right, up and back. A bigger case is
+-- Studs per second out of the port: to the right, up and ahead,
+-- away from the eye. A bigger case is
 -- thrown about as far, only lazier.
 function Cases.throw(case: Case, a: number, b: number, c: number): (Vector3, number)
 	local slow = math.clamp(0.16 / case.long, 0.7, 1.25)
-	local way = Vector3.new(9 + a * 3, 5 + b * 3, 1 + c * 2) * slow
+	local way = Vector3.new(9 + a * 3, 5 + b * 3, -5 - c * 4) * slow
 	return way, 34 * slow
 end
 

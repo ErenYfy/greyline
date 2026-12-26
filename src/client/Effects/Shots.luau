@@ -72,6 +72,8 @@ function Shots.own(gun: Guns.Gun, muzzle: CFrame, port: CFrame, ignore: { Instan
 	at.part.CFrame = muzzle
 	if blast.flash > 0 then
 		Pool.fire(at.flash, blast.flash, nil, blast.lamp)
+	elseif blast.lamp > 0 then
+		Pool.light(at.flash, blast.lamp) -- no flame got out, but the gas glows
 	end
 	if blast.jets > 0 then
 		for i, way in blast.ways do

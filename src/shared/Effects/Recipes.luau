@@ -116,11 +116,11 @@ recipes.muzzleSmoke = {
 		{
 			picture = "smoke",
 			count = 3,
-			life = { 0.4, 1.1 },
+			life = { 0.35, 0.8 },
 			speed = { 3, 11 },
 			spread = 11,
 			size = { { 0, 0.18 }, { 0.3, 0.8 }, { 1, 1.8 } },
-			clear = { { 0, 0.74 }, { 0.15, 0.76 }, { 1, 1 } },
+			clear = { { 0, 0.8 }, { 0.15, 0.83 }, { 1, 1 } },
 			colour = { GAS },
 			drag = 6,
 			rise = 0.5,
@@ -135,12 +135,12 @@ recipes.portSmoke = {
 	puffs = {
 		{
 			picture = "smoke",
-			count = 3,
-			life = { 0.16, 0.42 },
-			speed = { 5, 13 },
-			spread = 13,
-			size = { { 0, 0.07 }, { 0.4, 0.34 }, { 1, 0.62 } },
-			clear = { { 0, 0.4 }, { 0.3, 0.62 }, { 1, 1 } },
+			count = 2,
+			life = { 0.08, 0.2 },
+			speed = { 5, 12 },
+			spread = 12,
+			size = { { 0, 0.05 }, { 0.4, 0.17 }, { 1, 0.3 } },
+			clear = { { 0, 0.45 }, { 0.3, 0.74 }, { 1, 1 } },
 			colour = { { 214, 200, 168 }, { 176, 172, 164 } },
 			drag = 8,
 			rise = 0.8,
@@ -243,7 +243,7 @@ local SPARKS: Puff = {
 }
 
 recipes.hit_stone = {
-	puffs = { dust({ 158, 153, 145 }, 5, 1, 0.35), bits("chips", { 140, 136, 130 }, 6, 0.06, 0.4) },
+	puffs = { dust({ 212, 204, 190 }, 6, 1.15, 0.1), bits("chips", { 92, 88, 82 }, 7, 0.08, 0.2) },
 }
 recipes.hit_brick = {
 	puffs = { dust({ 164, 122, 104 }, 5, 1, 0.45), bits("chips", { 150, 88, 68 }, 7, 0.07, 0.5) },

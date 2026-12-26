@@ -156,7 +156,7 @@ function Make.gun(
 		aimTime = places(0.14 + 0.028 * figures.weight + 0.025 * length, 3),
 		aimZoom = if pistol then 0.88 else 0.82,
 		recoil = {
-			climb = places(0.52 * push ^ 1.15, 3),
+			climb = places(0.6 * push ^ 1.15, 3),
 			side = places(0.24 * push ^ 1.15, 3),
 			settle = if pistol or push > 1.8 then 0.9 else 0.8,
 			kick = places(math.min(0.24, 0.1 * push ^ 0.7), 4),

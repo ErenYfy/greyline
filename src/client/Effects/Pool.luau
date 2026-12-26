@@ -156,14 +156,18 @@ function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
 			spot.emitters[i]:Emit(Rules.count(puff.count, Speed.now().puffs, puff.vital))
 		end
 	end
+	Pool.light(spot, lamp or 1)
+end
+
+-- Only the light of a spot, for a moment.
+function Pool.light(spot: Spot, strong: number)
 	local light, from = spot.lamp, spot.recipe.lamp
 	if light and from then
-		local strong = lamp or 1
 		light.Range = math.min(60, from.range * strong ^ 0.5)
 		light.Brightness = from.bright * strong
 		light.Shadows = Speed.now().shadows > 0
 		light.Enabled = strong > 0
-		lit[light] = spot.used + from.seconds
+		lit[light] = os.clock() + from.seconds
 	end
 end
 

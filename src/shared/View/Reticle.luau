@@ -29,19 +29,19 @@ local RED = { 255, 44, 30 }
 local DARK = { 12, 12, 12 }
 
 local RING: Mark = {
-	dot = 0.13,
-	ring = 1.2,
-	thick = 0.075,
+	dot = 0.18,
+	ring = 1.25,
+	thick = 0.12,
 	lines = {
-		{ x = 0, y = 0.7, w = 0.075, h = 0.2 },
-		{ x = 0, y = -0.7, w = 0.075, h = 0.2 },
-		{ x = 0.7, y = 0, w = 0.2, h = 0.075 },
-		{ x = -0.7, y = 0, w = 0.2, h = 0.075 },
+		{ x = 0, y = 0.74, w = 0.12, h = 0.24 },
+		{ x = 0, y = -0.74, w = 0.12, h = 0.24 },
+		{ x = 0.74, y = 0, w = 0.24, h = 0.12 },
+		{ x = -0.74, y = 0, w = 0.24, h = 0.12 },
 	},
 	colour = RED,
 	lit = true,
 }
-local DOT: Mark = { dot = 0.2, lines = {}, colour = RED, lit = true }
+local DOT: Mark = { dot = 0.24, lines = {}, colour = RED, lit = true }
 
 -- Thin lines with a gap in the middle and thick ones further out, and marks to
 -- hold over by. In a scope everything is as much larger as what is behind it.

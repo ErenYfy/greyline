@@ -99,7 +99,7 @@ function SightGlass.new(gun: Guns.Gun, zoom: number, model: GunModel.GunModel): 
 	gui.Active = false
 	local look = Reticle.mark(ids[which], zoom)
 	gui.LightInfluence = if look.lit then 0 else 1
-	gui.Brightness = if look.lit then 2.5 else 1
+	gui.Brightness = if look.lit then 4 else 1
 	gui.Parent = pane
 	local mark = Instance.new("Frame")
 	mark.BackgroundTransparency = 1
