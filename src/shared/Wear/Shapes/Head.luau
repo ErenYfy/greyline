@@ -114,6 +114,9 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 	},
 	hat_boonie_tn = "hat_boonie",
+	head_miner_1 = "head_soldier",
+	head_miner_2 = "head_soldier",
+	head_miner_3 = "head_soldier",
 	hat_boonie_wd = "hat_boonie",
 	face_strake_m50 = {
 		kind = "face",
@@ -152,6 +155,24 @@ local shapes: { [string]: Types.Shape | string } = {
 		sticksOut = true,
 		clashes = { "eyes" },
 		lens = { name = "Head_Lens", alpha = 0.18 },
+	},
+	hat_cordon_hood = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0.0059, 0.0653, 0.05),
+				size = Vector3.new(1.5299, 1.5264, 1.624),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(-0.0351, -0.0318, 0.0415),
+				size = Vector3.new(0.3719, 1.8015, 1.6531),
+			},
+		},
+		clashes = { "headset" },
 	},
 	face_strake_mesh = {
 		kind = "face",

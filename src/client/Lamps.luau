@@ -294,7 +294,7 @@ local function drawOthers(eye: Vector3, dt: number)
 	for _, soldier in CollectionService:GetTagged("Soldier") do
 		local character = soldier :: Model
 		if
-			(character:GetAttribute("HeadLight") or worn[character])
+			(character:GetAttribute("Lamps") or character:GetAttribute("HeadLight") or worn[character])
 			and character ~= player.Character
 			and not table.find(characters, character)
 		then
