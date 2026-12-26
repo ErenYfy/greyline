@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Models = require("./Models")
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
+local Far = require(ReplicatedStorage.Shared.Wear.Far) :: { [string]: { [string]: string } }
+local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Sleeve = require(ReplicatedStorage.Shared.View.Sleeve)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
@@ -46,6 +48,14 @@ local function block(name: string, parent: Instance): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Material = Enum.Material.SmoothPlastic -- Roblox's own cloth is black blotches up close
+	-- The sleeve is open at its ends, and there one sees the block.
+	local weave = Pictures.sheet("cloth_weave")
+	for _, face in if weave then { Enum.NormalId.Front, Enum.NormalId.Back } else {} do
+		local sheet = Instance.new("Texture")
+		sheet.Face, sheet.Texture = face, weave :: string
+		sheet.StudsPerTileU, sheet.StudsPerTileV = ArmPose.WIDTH, ArmPose.WIDTH
+		sheet.Parent = part
+	end
 	still(part, parent)
 	return part
 end
@@ -82,11 +92,15 @@ local function dress(me: Hidden, character: Model?, worn: string)
 	end
 	me.cloth = {}
 	for side, blocks in me.blocks do
-		-- Under the cloth and between its pieces the arm has the soldier's colour.
+		-- Under the cloth and between its pieces the arm has the cloth's colour.
 		for which, part in blocks do
 			local name = if which == "upper" then "UpperArm" else "LowerArm"
+			local cloth = if Far[me.uniform] then Far[me.uniform][side .. name] else nil
 			local real = character and character:FindFirstChild(side .. name)
-			part.Color = if real and real:IsA("BasePart") then real.Color else BARE
+			part.Color = if cloth
+				then Color3.fromHex(cloth)
+				elseif real and real:IsA("BasePart") then real.Color
+				else BARE
 		end
 	end
 	if me.uniform == "" then
