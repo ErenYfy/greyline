@@ -28,8 +28,14 @@ local ON_GUN: HeadLight.Light = { angle = 62, wide = 1.6, narrow = 4, seen = 0.9
 
 -- A miner's lamp: the light it leaves in the mist, and the lens itself.
 local LAMP = Color3.fromRGB(255, 226, 168)
-local SHAFT, SPREAD = 18, 7 -- studs long, and wide at the end
-local LENS = 0.24
+type Shaft = { long: number, wide: number, clear: number, colour: ColorSequence }
+local OF_CAP: Shaft = { long = 18, wide = 7, clear = 0.45, colour = ColorSequence.new(LAMP) }
+local OF_GUN: Shaft =
+	{ long = 24, wide = 4, clear = 0.55, colour = ColorSequence.new(Color3.fromRGB(240, 243, 246)) }
+local LENS, HOT = 0.24, 0.09 -- the glass, and the small bright middle of it
+local GLASS = Color3.fromRGB(196, 166, 112)
+local NEAR, FAR = 3, 18 -- studs between which the glare grows; closer one sees the lamp itself
+local OTHERS = 0.75 -- of its brightness somebody else's light has
 local CALM = math.rad(12) -- how far the beam hangs below where a calm head looks
 local FOLLOW = 9 -- how quickly it comes round to where they look
 local STRUCK = 5 -- studs from a hit at which it was theirs
@@ -40,6 +46,7 @@ type Lit = {
 	wide: SpotLight,
 	narrow: SpotLight,
 	dot: Part,
+	glass: Part,
 	glare: BillboardGui,
 	shaft: Beam?,
 	far: Attachment,
@@ -78,6 +85,10 @@ local function newBeam(): Lit
 	dot.Shape = Enum.PartType.Ball
 	dot.Material = Enum.Material.Neon
 	dot.Color = RED
+	local glass = bare(Vector3.new(0.05, LENS, LENS))
+	glass.Shape = Enum.PartType.Cylinder
+	glass.Material = Enum.Material.SmoothPlastic
+	glass.Color = GLASS
 	local glare = Instance.new("BillboardGui")
 	glare.LightInfluence = 0
 	glare.AlwaysOnTop = false
@@ -95,13 +106,13 @@ local function newBeam(): Lit
 	end
 	glare.Parent = holder
 	local far = Instance.new("Attachment")
-	far.Position = Vector3.new(0, 0, -SHAFT)
 	far.Parent = holder
 	return {
 		holder = holder,
 		wide = spot(holder, ON_GUN.angle),
 		narrow = spot(holder, 22),
 		dot = dot,
+		glass = glass,
 		glare = glare,
 		shaft = nil,
 		far = far,
@@ -115,19 +126,18 @@ local function newShaft(beam: Lit): Beam
 	local shaft = Instance.new("Beam")
 	shaft.Attachment0, shaft.Attachment1 = near, beam.far
 	shaft.FaceCamera = true
-	shaft.Width0, shaft.Width1 = 0.5, SPREAD
 	shaft.Texture = Pictures.puff("glow") or ""
 	shaft.TextureMode = Enum.TextureMode.Stretch
 	shaft.TextureLength, shaft.TextureSpeed = 0.5, 0
 	shaft:SetTextureOffset(0.5)
 	shaft.LightEmission, shaft.LightInfluence = 1, 0
-	shaft.Color = ColorSequence.new(LAMP)
 	shaft.Parent = beam.holder
 	return shaft
 end
 
 local used = 0
 local shadowed = false -- one of them throws shadows already
+local lit, crowd = 0, 1 -- lights of others this frame, and how many there have been lately
 
 local function nextBeam(): Lit
 	used += 1
@@ -150,8 +160,13 @@ local function draw(
 	beam.wide.Enabled, beam.narrow.Enabled = light, light
 	local bright = head or ON_GUN
 	local strength = power or 1
+	-- Several on one spot would burn it out to plain white.
+	local share = if own then strength else strength * OTHERS / math.sqrt(math.max(1, crowd))
+	if light and not own then
+		lit += 1
+	end
 	beam.wide.Angle = bright.angle
-	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * strength, bright.narrow * strength
+	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * share, bright.narrow * share
 	local work = bright.work == true
 	beam.wide.Color, beam.narrow.Color = if work then LAMP else WARM, if work then LAMP else WARM
 	beam.dot.Color = if work then LAMP else RED
@@ -162,7 +177,7 @@ local function draw(
 	beam.narrow.Shadows = own and light and not shadowed
 	shadowed = shadowed or beam.narrow.Shadows
 	beam.glare.Enabled = false
-	beam.dot.Transparency = 1
+	beam.dot.Transparency, beam.glass.Transparency = 1, 1
 	if light then
 		if not own then
 			local to = eye - at.Position
@@ -170,19 +185,28 @@ local function draw(
 			local strong = GunLamps.glare(off, to.Magnitude) * strength
 			if strong > 0.01 then
 				-- Wider than it looks: the picture fades out long before its edge.
-				local size = 0.6 + strong * (3.4 + to.Magnitude * 0.09)
+				local near = 0.12 + 0.88 * math.clamp((to.Magnitude - NEAR) / (FAR - NEAR), 0, 1)
+				local size = (0.6 + strong * (3.4 + to.Magnitude * 0.09)) * near
 				beam.glare.Size = UDim2.fromScale(size, size)
 				beam.glare.Enabled = true
 			end
 			if work then
-				beam.dot.Size = Vector3.one * LENS
-				beam.dot.CFrame = at
+				beam.dot.Size = Vector3.one * HOT
+				beam.dot.CFrame = at * CFrame.new(0, 0, -0.02)
 				beam.dot.Transparency = 1 - strength
+				beam.glass.CFrame = at * CFrame.Angles(0, math.pi / 2, 0)
+				beam.glass.Transparency = 0
+			end
+			if work or head == nil then
 				-- Straight on there is only the glare: the shaft would be a flat sheet.
+				local kindOf = if work then OF_CAP else OF_GUN
 				local aside = 1 - math.abs(math.cos(math.rad(off))) ^ 6
 				local shaft = beam.shaft or newShaft(beam)
 				beam.shaft = shaft
-				shaft.Transparency = NumberSequence.new(1 - 0.55 * aside * strength, 1)
+				beam.far.Position = Vector3.new(0, 0, -kindOf.long)
+				shaft.Width0, shaft.Width1 = 0.5, kindOf.wide
+				shaft.Color = kindOf.colour
+				shaft.Transparency = NumberSequence.new(1 - (1 - kindOf.clear) * aside * strength, 1)
 				shaft.Enabled = true
 			end
 		end
@@ -325,6 +349,8 @@ end
 
 local function step(dt: number)
 	used, shadowed = 0, false
+	crowd += (lit - crowd) * (1 - math.exp(-dt * 4)) -- slowly, or the rest would jump as one goes out
+	lit = 0
 	local camera = workspace.CurrentCamera
 	if camera then
 		drawOwn(camera.CFrame)
@@ -339,7 +365,7 @@ local function step(dt: number)
 	for i = used + 1, #beams do
 		local beam = beams[i]
 		beam.wide.Enabled, beam.narrow.Enabled, beam.glare.Enabled = false, false, false
-		beam.dot.Transparency = 1
+		beam.dot.Transparency, beam.glass.Transparency = 1, 1
 		if beam.shaft then
 			beam.shaft.Enabled = false
 		end
