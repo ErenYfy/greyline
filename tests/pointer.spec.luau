@@ -101,6 +101,7 @@ local function client(width: number, height: number): any
 				return {}
 			end,
 			onSearch = nothing,
+			stop = nothing,
 		},
 		Containers = { shut = nothing },
 		Mirror = {

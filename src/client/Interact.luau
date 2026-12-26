@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Containers = require("./Containers")
 local FreeHand = require("./FreeHand")
+local GunController = require("./GunController")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -63,6 +64,9 @@ local function words(part: BasePart): string
 	if shut then
 		return `[F]  {shut}`
 	end
+	if Containers.is(part) then
+		return "[F]  Look inside" -- it stands open
+	end
 	return if id == "@person" then "[F]  Search body" else "[F]  Search"
 end
 
@@ -73,6 +77,9 @@ end
 
 -- What the interact key would do, such as "[F]  Open".
 function Interact.text(): string?
+	if opening then
+		return nil -- the hand is at it
+	end
 	return if current then words(current) else offered and offered.text
 end
 
@@ -84,6 +91,12 @@ end
 -- Called when the player wants to open a container or a body.
 function Interact.onSearch(listener: () -> ())
 	table.insert(searchListeners, listener)
+end
+
+-- The hands are done with what they searched, and take the gun again.
+function Interact.stop()
+	GunController.stow("search", false)
+	Containers.look(nil)
 end
 
 local function aimed(): BasePart?
@@ -133,13 +146,19 @@ local function use()
 		InventoryClient.ask("look", uid)
 		return
 	end
+	if opening then
+		return
+	end
+	-- Both hands and the eyes are in there: the gun hangs down until they're done.
+	GunController.stow("search", true)
+	Containers.look(part)
 	local wait = Containers.open(part)
 	if wait == nil then
 		FreeHand.reach("search", part.Position)
 		for _, listener in searchListeners do
 			listener()
 		end
-	elseif opening == nil then
+	else
 		-- The server opens it for everyone; the screen waits until they see in.
 		opening = part
 		InventoryClient.ask("look", uid)
@@ -151,6 +170,7 @@ local function use()
 				end
 			else
 				InventoryClient.leave(uid)
+				Interact.stop()
 			end
 		end)
 	end

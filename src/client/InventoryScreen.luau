@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Containers = require("./Containers")
 local DetailsLayout = require(ReplicatedStorage.Shared.Menu.DetailsLayout)
+local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
 local Health = require("./Health")
 local HealthSheet = require(ReplicatedStorage.Shared.Menu.HealthSheet)
@@ -354,6 +355,10 @@ local function draw()
 		tab = "Gear"
 	end
 	local wounds = tab == "Health"
+	local inside = false
+	for _, root in around do
+		inside = inside or Furniture.holds(root.id)
+	end
 	local made = InventoryLayout.solve({
 		map = tab == "Map",
 		width = wide,
@@ -394,6 +399,7 @@ local function draw()
 		}
 	end
 	local sheets = InventorySheet.build(made, {
+		inside = inside,
 		health = health,
 		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
 		chart = chart ~= nil,
@@ -754,6 +760,7 @@ function InventoryScreen.close()
 		return
 	end
 	open = false
+	Interact.stop()
 	MenuSounds.play("loot/bag_close", 0.3)
 	gui.Enabled = false
 	UserInputService.MouseIconEnabled = false
