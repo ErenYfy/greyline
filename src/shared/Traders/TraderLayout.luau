@@ -126,6 +126,7 @@ local WHY: { [string]: string } = {
 	issued = "Free start gear can't be sold",
 	whole = "There is nothing to repair",
 	filled = "Empty it first",
+	mixed = "Crowns are changed on their own",
 }
 
 function TraderLayout.why(problem: string): string

@@ -12,7 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Screen = require(script:WaitForChild("Screen")) :: any
 
 local SKIP = 12 -- seconds before one can go on without waiting
-local FADE = 0.4
+local FADE = 0.7
 local TIP = 7 -- seconds
 local SPEED = 6 -- how fast the bar catches up with what is done
 

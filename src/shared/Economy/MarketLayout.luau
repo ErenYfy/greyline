@@ -97,6 +97,10 @@ local function buying(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		Look.words(sheet, x, y, w, s, if rows then "Nobody sells any of these now" else "Looking", {
 			colour = Look.dim,
 		})
+		if rows then
+			local text = "What others bring out of their raids and don't need turns up here."
+			Look.words(sheet, x, y + px(34), w, s, text, { size = Look.small, colour = Look.dim })
+		end
 		return
 	end
 	local function title(at: number, wide: number, text: string, align: "left" | "right")
