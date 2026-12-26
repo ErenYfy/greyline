@@ -9,6 +9,8 @@ export type Screen = {
 	fade: (self: Screen, share: number) -> (),
 }
 
+local WORDS = 0.4 -- share of the fading
+
 local Screen = {}
 Screen.__index = Screen
 
@@ -72,9 +74,17 @@ function Screen.draw(self: any, view: any)
 	end
 end
 
--- 0 is all there, 1 is gone.
+-- 0 is all there, 1 is gone. The words go first, or they would lie on those of
+-- the menu for a moment.
 function Screen.fade(self: any, share: number)
-	self.group.GroupTransparency = share
+	local words = math.clamp(share / WORDS, 0, 1)
+	for i, r: Row in self.rows do
+		r.label.TextTransparency = words
+		if i > 1 and r.box.BackgroundTransparency < 1 then
+			r.box.BackgroundTransparency = words
+		end
+	end
+	self.group.GroupTransparency = math.clamp((share - WORDS) / (1 - WORDS), 0, 1)
 end
 
 return Screen

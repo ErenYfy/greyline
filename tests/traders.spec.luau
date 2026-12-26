@@ -89,6 +89,23 @@ local function start(): (any, any, any, any)
 end
 
 return {
+	["nothing gets onto the table that would hold up the sale"] = function()
+		for _, trader in Traders.list do
+			local there: any = {}
+			for _, id in { "bandage", "pliers", "marks", "crowns", "mag_ar556_30", "bandage" } do
+				local item = Traders.make(id, uid)
+				if Deals.refuses(trader, there, item) == nil then
+					table.insert(there, item)
+				end
+			end
+			assert(#there > 0, trader.id)
+			assert(trader.repairs or Deals.quote(trader, there), trader.id)
+		end
+		local broker, ilse = Traders.get("broker"), Traders.get("ilse")
+		local gold, tape = Traders.make("crowns", uid), Traders.make("bandage", uid)
+		assert(Deals.refuses(broker, {}, gold) == nil and Deals.refuses(broker, { tape }, gold) == "mixed")
+		assert(Deals.refuses(ilse, {}, Traders.make("pliers", uid)) == "unwanted")
+	end,
 	["everything but marks can be sold to someone, and every trader has something at level 1"] = function()
 		for _, def in Items.list do
 			assert(def.id == "marks" or table.find(def.slots, "secure") or resale(def.id, 1) > 0, def.id)

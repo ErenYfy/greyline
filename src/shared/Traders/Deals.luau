@@ -36,6 +36,7 @@ export type Problem =
 	| "things" -- a swap: you don't have what they want
 	| "space"
 	| "whole" -- nothing to repair
+	| "mixed" -- Crowns together with something else
 
 local Deals = {}
 
@@ -225,6 +226,20 @@ export type Quote = { total: number, currency: "marks" | "crowns" }
 
 -- What a trader gives for several things together. Crowns are bought with Marks,
 -- so they can't be sold together with anything else.
+-- Why something can't join what already lies on the table, or nil. One thing
+-- nobody wants would hold up the whole sale.
+function Deals.refuses(trader: Traders.Trader, there: { Item }, item: Item): Problem?
+	if trader.repairs and Traders.repair(item) then
+		return nil
+	end
+	local worth, problem = Traders.worth(trader, item)
+	if worth == nil then
+		return problem
+	end
+	local first = there[1]
+	return if first and (first.id == "crowns") ~= (item.id == "crowns") then "mixed" else nil
+end
+
 function Deals.quote(trader: Traders.Trader, items: { Item }): (Quote?, Problem?)
 	local marks, money = 0, 0
 	for _, item in items do
