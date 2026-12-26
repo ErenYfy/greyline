@@ -34,6 +34,8 @@ local function save(name: string, sheet: any, back: string)
 	fs.writeFile(`{folder}/{name}.html`, draw(sheet, width, height, back, icons))
 end
 
+-- The place behind the menu, from tools/map/render.py.
+local TUNNEL = "#000 url(menu.png) center/100% 100%"
 local GAME = "linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
 
 local function hud(name: string, more: { [string]: any })
@@ -165,20 +167,22 @@ local screen: any = {
 	late = false,
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
-screen.clear = true -- the hideout behind it, see below
-save("lobby-squad", LobbyLayout.solve(lobby, screen), "#000 url(above.png) center/100% 100%")
+screen.name = "ErenYfy"
+save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
+screen.raid = true
+save("lobby-squad", LobbyLayout.solve(lobby, screen), TUNNEL)
 lobby.squad = { lobby.squad[1] }
 lobby.invites = {}
 lobby.drifter = { standing = 1.4, readyAt = 0 }
-save("lobby-alone", LobbyLayout.solve(lobby, screen), "#000")
+save("lobby-alone", LobbyLayout.solve(lobby, screen), TUNNEL)
 local hurt = Body.new()
 hurt.parts.leftLeg.hp, hurt.parts.leftLeg.broken = 21, true
 hurt.parts.thorax.hp, hurt.parts.stomach.hp, hurt.parts.rightArm.hp = 52, 48, 30
 screen.injuries = { state = Injuries.after(hurt, 20, 7000), speed = 1 }
-save("lobby-injured", LobbyLayout.solve(lobby, screen), "#000")
+save("lobby-injured", LobbyLayout.solve(lobby, screen), TUNNEL)
 lobby.queue = { leavesAt = 7237, players = 6, going = false, late = false }
 screen.notice = "Too late to stop"
-save("lobby-queue", LobbyLayout.solve(lobby, screen), "#000")
+save("lobby-queue", LobbyLayout.solve(lobby, screen), TUNNEL)
 
 local progress: any = {
 	skills = {

@@ -1,0 +1,177 @@
+--!strict
+-- You as a soldier for the menus: dressed as the server dressed you, posed by
+-- Menu/Stand, with your gun in the hands. Every piece is anchored and set in
+-- place here, so it works in the world and in a ViewportFrame alike.
+--
+-- In the raid it copies your character. The lobby has none, so there it copies
+-- ReplicatedStorage.Mannequins.<user id>.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GunTypes = require(ReplicatedStorage.Shared.Guns.Types)
+local Guns = require(ReplicatedStorage.Shared.Guns)
+local Heads = require("./Heads")
+local InventoryClient = require("./InventoryClient")
+local Items = require(ReplicatedStorage.Shared.Items)
+local Models = require("./Models")
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
+local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
+
+export type Figure = {
+	frame: (self: Figure, seconds: number) -> (), -- as often as it should move
+	destroy: (self: Figure) -> (),
+}
+
+local Figure = {}
+Figure.__index = Figure
+
+-- The gun in the hands is the first of these.
+local HELD = { "primary", "secondary", "holster" }
+
+local function subject(): Model?
+	local player = Players.LocalPlayer
+	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
+	local model = player.Character or (folder and folder:FindFirstChild(tostring(player.UserId)))
+	return if model and model:IsA("Model") then model else nil
+end
+
+local function held(): (Items.Item?, GunTypes.Gun?)
+	local person = InventoryClient.person()
+	local worn: { [string]: Items.Item } = person and person.parts or {}
+	for _, slot in HELD do
+		local item = worn[slot]
+		local gun = item and Guns.get(item.id)
+		if gun then
+			return item, gun
+		end
+	end
+	return nil, nil
+end
+
+function Figure.new(parent: Instance): Figure
+	local self = setmetatable({
+		parent = parent,
+		model = nil :: Model?,
+		from = nil :: Model?, -- what it was copied from, and what that had on
+		gear = nil :: Instance?,
+		body = {} :: { [string]: BasePart },
+		worn = {} :: { { part: BasePart, body: string, at: CFrame } },
+		gun = nil :: GunTypes.Gun?,
+		gunNow = "",
+		pieces = {} :: { { part: BasePart, at: CFrame } },
+	}, Figure)
+	return self :: any
+end
+
+local function still(part: BasePart)
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+	part.LocalTransparencyModifier = 0 -- first person hides your own body
+	for _, thing in part:GetChildren() do
+		if thing:IsA("JointInstance") or thing:IsA("Constraint") or thing:IsA("Sound") then
+			thing:Destroy()
+		end
+	end
+end
+
+-- The body and what it wears.
+local function dress(self: any, from: Model, gear: Instance?)
+	if self.model then
+		self.model:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = "Figure"
+	self.model, self.from, self.gear = model, from, gear
+	self.body, self.worn, self.pieces, self.gunNow = {}, {}, {}, ""
+	for name in Soldier.SIZES do
+		local source = from:FindFirstChild(name)
+		if source and source:IsA("BasePart") then
+			source.Archivable = true
+			local part = source:Clone()
+			still(part)
+			part.Parent = model
+			self.body[name] = part
+		end
+	end
+	for _, source in if gear then gear:GetChildren() else {} do
+		local weld = source:FindFirstChildOfClass("Weld")
+		local to = weld and weld.Part0
+		if weld and to and source:IsA("BasePart") then
+			local part = source:Clone()
+			still(part)
+			part.Parent = model
+			table.insert(self.worn, { part = part, body = to.Name, at = weld.C0 })
+		end
+	end
+	local head = self.body.Head
+	local face = head and Heads.over(head)
+	if face then
+		still(face)
+		face.Parent = model
+		table.insert(self.worn, { part = face, body = "Head", at = CFrame.new() })
+	end
+	model.Parent = self.parent
+end
+
+local function arm(self: any)
+	local item, gun = held()
+	local names = if item then Pieces.needs(item.id, item) else {}
+	local now = table.concat(names, " ")
+	if now == self.gunNow then
+		return
+	end
+	if not Models.here(names) then
+		if self.asked ~= now then
+			self.asked = now
+			Models.with(names, function() end) -- there on one of the next frames
+		end
+		return
+	end
+	self.gunNow, self.gun = now, gun
+	for _, piece in self.pieces do
+		piece.part:Destroy()
+	end
+	self.pieces = {}
+	for _, piece in if item then Pieces.of(Models.find, item.id, item) else {} do
+		local part = piece.part:Clone()
+		still(part)
+		part.Parent = self.model
+		table.insert(self.pieces, { part = part, at = piece.rest })
+	end
+end
+
+function Figure.frame(self: any, seconds: number)
+	local from = subject()
+	if from == nil then
+		return
+	end
+	-- New gear always comes as a new folder (client/Wear).
+	local gear = from:FindFirstChild("Gear")
+	if self.model == nil or from ~= self.from or gear ~= self.gear then
+		dress(self, from, gear)
+	end
+	arm(self)
+	local pose = Stand.pose(self.gun, seconds)
+	for name, part in self.body do
+		part.CFrame = pose.parts[name]
+	end
+	for _, each in self.worn do
+		each.part.CFrame = pose.parts[each.body] * each.at
+	end
+	local gun = pose.gun
+	if gun then
+		for _, piece in self.pieces do
+			piece.part.CFrame = gun * piece.at
+		end
+	end
+end
+
+function Figure.destroy(self: any)
+	if self.model then
+		self.model:Destroy()
+		self.model = nil
+	end
+end
+
+return Figure

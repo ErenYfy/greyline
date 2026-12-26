@@ -141,6 +141,7 @@ local function client(width: number, height: number): any
 		Vector2 = Vector2,
 		Font = roblox.Font,
 		ColorSequence = roblox.ColorSequence,
+		NumberSequence = roblox.NumberSequence,
 		os = setmetatable({
 			clock = function()
 				return world.now
@@ -187,6 +188,7 @@ local function client(width: number, height: number): any
 		width = world.wide,
 		height = height,
 		scale = scale,
+		lobby = true,
 		person = person,
 		others = { stash },
 		scroll = {},
