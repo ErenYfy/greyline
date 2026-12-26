@@ -418,7 +418,7 @@ return {
 				for _, pitch in { -0.9, 0, 0.9 } do
 					local frame = CarryPose.gun(gun.rig, body, pitch, how)
 					local left = frame * CarryPose.support(gun.rig, body, frame, how)
-					local right = frame * CarryPose.trigger(gun.rig)
+					local right = frame * CarryPose.trigger(gun.rig, how)
 					local far =
 						math.max((left - body.leftShoulder).Magnitude, (right - body.rightShoulder).Magnitude)
 					assert(far <= body.arm, `{gun.id} {how}: {far} studs away`)
@@ -442,7 +442,7 @@ return {
 			for _, pitch in { -0.2, 0, 0.5 } do
 				local frame = CarryPose.gun(gun.rig, body, pitch, "aimed", true)
 				local left = frame * CarryPose.support(gun.rig, body, frame, "aimed")
-				local right = frame * CarryPose.trigger(gun.rig)
+				local right = frame * CarryPose.trigger(gun.rig, "aimed")
 				assert((left - body.leftShoulder).Magnitude <= body.arm, `{gun.id}: left hand`)
 				assert((right - body.rightShoulder).Magnitude <= body.arm, `{gun.id}: right hand`)
 				local hips = CarryPose.hips(3)
