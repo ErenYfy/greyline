@@ -40,7 +40,7 @@ end
 
 -- Keeps a character dressed in what `item` has on: a person, or a dead one that
 -- is being searched. Call it again with another item to change over.
-function Wear.follow(character: Model, item: Items.Item, uniform: string?)
+function Wear.follow(character: Model, item: Items.Item, uniform: string?, look: string?)
 	local first = followed[character] == nil
 	if first then
 		character.Destroying:Once(function()
@@ -49,6 +49,9 @@ function Wear.follow(character: Model, item: Items.Item, uniform: string?)
 	end
 	followed[character] = item
 	uniforms[character] = uniform or uniforms[character] or Uniforms.DEFAULT
+	if look then
+		character:SetAttribute("Soldier", look) -- who they are, see Wear/Looks
+	end
 	show(character, item)
 	if first and Players:GetPlayerFromCharacter(character) == nil then
 		-- Enemies have no hands free for it, so theirs is always down.

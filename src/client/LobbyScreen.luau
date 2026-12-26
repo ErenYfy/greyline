@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CreateScreen = require("./CreateScreen")
 local GunsmithScreen = require("./GunsmithScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
@@ -19,6 +20,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
@@ -58,6 +60,7 @@ type Page = {
 
 -- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
+	create = CreateScreen,
 	guns = GunsmithScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
@@ -215,6 +218,11 @@ function LobbyScreen.start()
 		if leaving then
 			leave()
 		end
+		-- First of all they make their soldier, then they read how it works.
+		if page ~= "create" and not leaving and CreateScreen.needed and InventoryClient.person() then
+			leave()
+			page = "create"
+		end
 		if page == nil and not leaving and view and IntroScreen.wanted() then
 			page = "intro"
 		end
@@ -227,7 +235,9 @@ function LobbyScreen.start()
 		end
 		-- The inventory lies over the same soldier.
 		local soldier = InventoryScreen.soldier()
-		if page then
+		if page == "create" then
+			MenuPlace.frame(dt, Set.FACE, CreateScreen.turned())
+		elseif page then
 			MenuPlace.hide()
 		else
 			MenuPlace.frame(dt, soldier or Set.MENU)
@@ -241,7 +251,7 @@ function LobbyScreen.start()
 				height = size.Y,
 				now = workspace:GetServerTimeNow(),
 				loaded = InventoryClient.person() ~= nil,
-				name = Players.LocalPlayer.DisplayName,
+				name = Names.of(Players.LocalPlayer),
 				notice = if os.clock() < noticeUntil then notice else nil,
 				money = stash and Money.has(stash),
 				xp = progress and progress.xp,

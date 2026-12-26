@@ -20,7 +20,9 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
@@ -35,6 +37,7 @@ export type Data = {
 	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
 	uniform: string?, -- picked in the lobby, see Wear/Uniforms
+	soldier: Looks.Soldier?, -- made once in the lobby, see server/Soldiers
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
 	deals: { Market.Deal }, -- bought there, and not here yet
@@ -393,7 +396,7 @@ function Saves.die(player: Player): Items.Item?
 	end
 	local kept, body = Inventory.death(person, Saves.newUid)
 	local tag = Inventory.new("soldier_tag", Saves.newUid())
-	tag.found, tag.tag = true, { name = player.DisplayName, level = Quests.level(data.progress) }
+	tag.found, tag.tag = true, { name = Names.of(player), level = Quests.level(data.progress) }
 	local worn: { [string]: Items.Item } = body.parts or {}
 	worn.tag = tag
 	body.parts = worn

@@ -30,6 +30,7 @@ export type Name =
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
+	| "Soldier" -- client in the lobby: the name and look I made, see Wear/Looks · server to owner: whether they have a soldier, and what is wrong with the name
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -93,6 +94,7 @@ local NAMES: { Name } = {
 	"MeleeStrike",
 	"WearSwing",
 	"Uniform",
+	"Soldier",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",
@@ -153,6 +155,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	MeleeStrike = true,
 	WearSwing = true,
 	Uniform = true,
+	Soldier = true,
 	InventoryAsk = true,
 	RaidUse = true,
 	RaidLeave = true,

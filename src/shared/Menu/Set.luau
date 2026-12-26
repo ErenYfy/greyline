@@ -99,6 +99,9 @@ export type Shot = { x: number, top: number, bottom: number, field: number, turn
 -- The main menu: right of the middle, whole, with the tunnel behind them.
 Set.MENU = { x = 0.61, top = 0.19, bottom = 0.965, field = 32, turn = 3, tip = -4 } :: Shot
 
+-- Making a soldier: close to the head, right of the middle.
+Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 } :: Shot
+
 local TALL = 5.5 -- feet to helmet
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.

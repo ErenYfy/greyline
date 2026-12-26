@@ -19,6 +19,7 @@ local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local ProgressClient = require("./ProgressClient")
@@ -131,7 +132,7 @@ local function tag(mate: Player, head: BasePart): BillboardGui
 	label.TextSize = 23
 	label.TextColor3 = Color3.fromRGB(Look.good[1], Look.good[2], Look.good[3])
 	label.TextStrokeTransparency = 0.6
-	label.Text = mate.DisplayName
+	label.Text = Names.of(mate)
 	label.Parent = gui
 	gui.Parent = player:FindFirstChild("PlayerGui")
 	return gui

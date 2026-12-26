@@ -293,6 +293,17 @@ function Server.new(together: Shared?): any
 	local services: { [string]: any } = {
 		Players = playersService,
 		TeleportService = teleport,
+		-- Names with "bad" in them come back as hashes; `world.noFilter` makes it fail.
+		TextService = {
+			FilterStringAsync = function(_, text: string)
+				assert(not world.noFilter, "filter failed")
+				return {
+					GetNonChatStringForBroadcastAsync = function()
+						return (string.gsub(text, "bad", "###"))
+					end,
+				}
+			end,
+		},
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
@@ -665,6 +676,13 @@ function Server.new(together: Shared?): any
 			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
+		end
+		local attributes: { [string]: any } = {}
+		player.GetAttribute = function(_, name: string)
+			return attributes[name]
+		end
+		player.SetAttribute = function(_, name: string, value: any)
+			attributes[name] = value
 		end
 		player.RequestStreamAroundAsync = function() end
 		player.Kick = function(_, why)
