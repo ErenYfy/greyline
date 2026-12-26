@@ -100,6 +100,7 @@ BodyPose.HEIGHT = 3 -- from the ground to the middle of the body
 local THIGH, SHIN = 0.822, 0.926
 local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
+BodyPose.LEG, BodyPose.SOLE = LEG, SOLE
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half

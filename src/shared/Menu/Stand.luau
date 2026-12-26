@@ -64,6 +64,24 @@ local function support(rig: GunTypes.Rig, hold: CFrame): Vector3
 	return at
 end
 
+-- Both legs straight, so no gap opens above the knees. They lean along when the body
+-- shifts its weight, and only the chest breathes.
+local function straighten(pose: BodyPose.Output, seconds: number)
+	local root = pose.joints.Root
+	local up = (BodyPose.LEG * math.cos(APART) + BodyPose.SOLE + 1 - BodyPose.HEIGHT) - root.Y
+	local breath = 0.012 * math.sin(seconds * 1.7)
+	pose.joints.Root = CFrame.new(0, up, 0) * root
+	pose.joints.Waist = CFrame.new(0, breath, 0) * pose.joints.Waist
+	pose.chest = CFrame.new(0, up + breath, 0) * pose.chest
+	local along = math.asin(root.X / BodyPose.LEG)
+	for name, side in SIDES do
+		local out = CFrame.Angles(0, 0, APART * side - along)
+		pose.joints[`{name}Hip`] = out
+		pose.joints[`{name}Knee`] = CFrame.identity
+		pose.joints[`{name}Ankle`] = out:Inverse() -- the soles stay flat
+	end
+end
+
 function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 	local hold: CFrame? = nil
 	local act: ActPose.Pose? = nil
@@ -83,11 +101,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 		hold, act = at, hands
 	end
 	local pose = BodyPose.solve({ act = act, doing = 1, breath = seconds })
-	for name, side in SIDES do
-		local out = CFrame.Angles(0, 0, APART * side)
-		pose.joints[`{name}Hip`] = out * pose.joints[`{name}Hip`]
-		pose.joints[`{name}Ankle`] *= out:Inverse() -- the soles stay flat
-	end
+	straighten(pose, seconds)
 	local at = Stand.place * CFrame.new(0, BodyPose.HEIGHT, 0) * CFrame.Angles(0, TURN, 0)
 	local parts = {}
 	for name, part in BodyPose.parts(pose) do
