@@ -633,6 +633,36 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 		lens = { name = "Head_Lens", alpha = 0.72 },
 	},
+	face_grimwald_gp5_smoke = {
+		kind = "face",
+		pieces = {
+			{
+				name = "Head_Canister",
+				body = "Head",
+				centre = Vector3.new(0, -0.4666, -1.0756),
+				size = Vector3.new(0.5049, 0.5181, 0.4623),
+			},
+			{
+				name = "Head_Glass",
+				body = "Head",
+				centre = Vector3.new(0, 0.0468, -0.716),
+				size = Vector3.new(0.8358, 0.2978, 0.0856),
+			},
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0, 0.0245, -0.2076),
+				size = Vector3.new(1.276, 1.227, 1.7064),
+			},
+			{
+				name = "Head_Metal",
+				body = "Head",
+				centre = Vector3.new(-0.0002, -0.1528, -0.8382),
+				size = Vector3.new(0.9307, 0.7969, 0.4153),
+			},
+		},
+		sticksOut = true,
+	},
 	face_hollowmere_kv_open = {
 		kind = "face",
 		pieces = {

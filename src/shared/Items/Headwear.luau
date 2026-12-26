@@ -149,6 +149,16 @@ shaded("eyes_ostrin_lowline", "Ostrin Lowline Goggles", "Lowline", "eyes", WIDE,
 shaded("eyes_lumivane_gk50", "Lumivane GK-50 Goggles", "GK-50", "eyes", WIDE, 0.2, 11000, 0.45)
 
 shaded("face_grimwald_gp5", "Grey Grimwald GP-5 Gas Mask", "GP-5 GY", "face", BIG, 0.9, 9000, 0.25)
+shaded(
+	"face_grimwald_gp5_smoke",
+	"Grimwald GP-5 Gas Mask with Smoked Glass",
+	"GP-5 SG",
+	"face",
+	BIG,
+	0.9,
+	10500,
+	0.4
+)
 add("face_hollowmere_bala", "Black Hollowmere Fleece Balaclava", "Fleece", "face", SMALL, 0.1, 3400)
 add("face_hollowmere_kv_open", "Olive Hollowmere KV Hood", "KV OD", "face", SMALL, 0.08, 2800)
 add("face_hollowmere_neoprene", "Hollowmere Neoprene Half Mask", "Neoprene", "face", SMALL, 0.08, 2200)

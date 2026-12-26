@@ -287,7 +287,7 @@ local kinds: { [string]: Kind } = {
 		uniforms = { "uniform_cordon_coat" },
 		wears = {
 			helmet = { "hat_cordon_hood" },
-			face = { "face_grimwald_gp5", "face_grimwald_gp5", "face_grimwald_gp5", "none" },
+			face = { "face_grimwald_gp5_smoke" },
 			rig = { "carrier_rook_rg", "rig_grimwald_lifchik" },
 		},
 		carries = { { id = "medkit_field", chance = 0.5 }, { id = "crowns", count = 40, chance = 0.4 } },
