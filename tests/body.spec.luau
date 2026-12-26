@@ -5,6 +5,7 @@ local harness = require("./harness")
 local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
+local CarryPose = harness.shared("View/CarryPose")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
 local Movement = harness.shared("Movement")
@@ -252,6 +253,16 @@ return {
 				assert((ends - hand).Magnitude < 0.02, `{hand} but {ends}`)
 				assert(fore.RightVector:Cross(fore.UpVector):Dot(fore.LookVector) < -0.99, "mirrored")
 			end
+		end
+	end,
+	["the hand in front doesn't hide the gun when someone aims"] = function()
+		local body = BodyPose.BODY
+		for _, id in { "vk47_bastion", "ar556_sentry" } do
+			local rig = Guns.get(id).rig
+			local aimed = CarryPose.gun(rig, body, 0, "aimed")
+			local hand = CarryPose.support(rig, body, aimed, "aimed")
+			-- The block is one stud thick, half of it in front of the hand's middle.
+			assert(rig.min.Z < hand.Z - 1, `{id}: only {hand.Z - rig.min.Z} studs in front of the hand`)
 		end
 	end,
 	["a gun with parts is the same after being written down"] = function()
