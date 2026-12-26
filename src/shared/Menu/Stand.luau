@@ -1,7 +1,7 @@
 --!strict
 -- How your soldier stands in the menus: at ease with the chest to you, breathing.
--- Both hands hold the gun across the chest, muzzle down, and the hands stay behind
--- it, so nothing hides the face or the gun. The feet are at 0, 0, 0 and they look at
+-- Both hands hold the gun across the chest, muzzle down, and stay below it, so
+-- nothing hides the face or the gun. The feet are at 0, 0, 0 and they look at
 -- the camera, south.
 local ActPose = require("../View/ActPose")
 local BodyPose = require("../View/BodyPose")
@@ -22,18 +22,19 @@ Stand.GUN = 1.2
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 -- Where the grip is, seen from the upper torso, and which way the gun points. A long
 -- gun lies across the chest in both hands, a pistol hangs in one.
-local LONG = CFrame.new(0.45, -0.2, -1.45)
-	* CFrame.Angles(0, math.rad(86), 0)
-	* CFrame.Angles(math.rad(-28), 0, 0)
+local LONG = CFrame.new(0.5, -0.05, -1.1)
+	* CFrame.Angles(0, math.rad(70), 0)
+	* CFrame.Angles(math.rad(-22), 0, 0)
 local PISTOL = CFrame.new(1.1, -1.24, -0.95)
 	* CFrame.Angles(0, math.rad(50), 0)
 	* CFrame.Angles(math.rad(-58), 0, 0)
 local HAND = Vector3.new(1.08, -0.99, -0.5) -- low at the side; its end closes round the grip
--- The hands are as wide as the arms, so they hold a long gun from behind: from the
--- grip and from under the handguard, in the gun's own space.
-local GRIP = Vector3.new(-0.35, -0.12, 0.1)
-local UNDER = Vector3.new(-0.52, -0.05, 0)
-local FORWARD = 0.3 -- how far ahead the left hand wants to be, as a share of the handguard
+-- The hands are as wide as the arms, so they close round a long gun from below: the
+-- grip is inside the right one and the handguard lies in the left one. From the grip
+-- and from under the handguard, in the gun's own space.
+local GRIP = Vector3.new(0.08, -0.42, 0.2)
+local UNDER = Vector3.new(-0.21, -0.3, 0)
+local FORWARD = 0.4 -- how far ahead the left hand wants to be, as a share of the handguard
 
 -- The left hand is as far ahead as it likes to be, or as the arm reaches.
 local function support(rig: GunTypes.Rig, hold: CFrame): Vector3
