@@ -285,15 +285,17 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		fade = if full then 0.05 else 0.3,
 		line = Look.line,
 	})
+	local wide = w > h * 1.4
 	if slot.picture then
-		-- Room for the name under it.
+		-- Room for the name under it, and for a number over it.
+		local top = if slot.note and slot.note ~= "" and not wide then px(20, s) else 0
 		add(sheet, {
 			x = x,
-			y = y,
+			y = y + top,
 			w = w,
-			h = h - px(16, s),
+			h = h - px(16, s) - top,
 			picture = slot.picture,
-			pad = if w > h * 2.4 then 0.12 else 0.2,
+			pad = if top > 0 then 0.06 elseif w > h * 2.4 then 0.12 else 0.2,
 		})
 	end
 	local function word(
@@ -323,7 +325,7 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	end
 	if full then
 		word(slot.name, Look.small, Look.text, "left", "bottom")
-		word(slot.note, Look.small, Look.text, "right", if w > h * 1.4 then "bottom" else "top", true)
+		word(slot.note, Look.small, Look.text, "right", if wide then "bottom" else "top", true)
 		word(slot.key, Look.small, Look.amber, "left", "top", true)
 	else
 		word(slot.label, Look.small, Look.dim, "middle", "middle")
