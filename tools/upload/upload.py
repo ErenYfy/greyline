@@ -39,7 +39,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROBLOX = "https://apis.roblox.com"
-TYPES = {".fbx": "model/fbx", ".png": "image/png", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
+TYPES = {".fbx": "model/fbx", ".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
 KINDS = ("Model", "Image", "Audio")
 BATCH = 100  # files that go up before the moderation has judged all of them
 
