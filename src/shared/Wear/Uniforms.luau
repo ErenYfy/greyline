@@ -1,6 +1,7 @@
 --!strict
 -- The clothes a player can pick. They only change how you look.
-export type Uniform = { id: string, group: string, name: string }
+-- `enemy` is what only they wear: it can't be picked.
+export type Uniform = { id: string, group: string, name: string, enemy: boolean? }
 
 local Uniforms = {}
 
@@ -28,7 +29,7 @@ Uniforms.list = {
 
 function Uniforms.has(id: unknown): boolean
 	for _, uniform in Uniforms.list do
-		if uniform.id == id then
+		if uniform.id == id and not uniform.enemy then
 			return true
 		end
 	end

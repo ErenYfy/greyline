@@ -25,6 +25,9 @@ function UniformLayout.solve(
 	local groups: { { name: string, list: { Uniforms.Uniform } } } = {}
 	local most = 0
 	for _, uniform in Uniforms.list do
+		if uniform.enemy then
+			continue
+		end
 		local last = groups[#groups]
 		if last == nil or last.name ~= uniform.group then
 			last = { name = uniform.group, list = {} }

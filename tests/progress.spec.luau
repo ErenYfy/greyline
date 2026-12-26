@@ -383,6 +383,13 @@ return {
 		assert(next(progress.quests) == nil)
 	end,
 	["the weekly quest changes on Monday"] = function()
+		for day = 0, 200 do
+			local seen: { [string]: boolean } = {}
+			for _, quest in Daily.offered(NOW + day * DAY) do
+				assert(not seen[quest.name], quest.name)
+				seen[quest.name] = true
+			end
+		end
 		for day = 0, 13 do
 			local unix = NOW + day * DAY
 			local changed = Daily.offered(unix)[4].id ~= Daily.offered(unix + DAY)[4].id

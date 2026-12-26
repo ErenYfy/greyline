@@ -42,6 +42,17 @@ local function clear()
 	table.clear(onTable)
 end
 
+-- What lies in the stash itself, by uid.
+local function stashed(): { [string]: Items.Item }
+	local root = InventoryClient.stash()
+	local grids: { { Types.Placed } } = root and root.grids or {}
+	local items: { [string]: Items.Item } = {}
+	for _, placed in grids[1] or {} do
+		items[placed.item.uid] = placed.item
+	end
+	return items
+end
+
 function TraderScreen.open(): string?
 	if InventoryClient.stash() == nil then
 		return "Your stash isn't here yet"
@@ -83,7 +94,23 @@ local actions: { [string]: (arg: any) -> () } = {
 		local at = table.find(onTable, uid)
 		if at then
 			table.remove(onTable, at)
-		elseif #onTable < Deals.MOST_SOLD then
+			return
+		end
+		local items, who = stashed(), Traders.get(trader)
+		local item = items[uid]
+		if item == nil or who == nil or #onTable >= Deals.MOST_SOLD then
+			return
+		end
+		local there: { Items.Item } = {}
+		for _, other in onTable do
+			table.insert(there, items[other])
+		end
+		local problem = Deals.refuses(who, there, item)
+		if problem then
+			local def = Items.get(item.id)
+			notice = `{if def then def.name else item.id}: {TraderLayout.why(problem)}`
+			noticeUntil = os.clock() + NOTICE
+		else
 			table.insert(onTable, uid)
 		end
 	end,
@@ -164,12 +191,7 @@ function TraderScreen.goods(): { Counter.Good }
 		end
 		return goods
 	end
-	local root = InventoryClient.stash()
-	local grids: { { Types.Placed } } = root and root.grids or {}
-	local items: { [string]: Items.Item } = {}
-	for _, placed in grids[1] or {} do
-		items[placed.item.uid] = placed.item
-	end
+	local items = stashed()
 	for _, uid in onTable do
 		local item = items[uid]
 		local def = item and Items.get(item.id)

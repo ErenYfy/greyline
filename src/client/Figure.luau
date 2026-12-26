@@ -5,6 +5,7 @@
 --
 -- In the raid it copies your character. The lobby has none, so there it copies
 -- ReplicatedStorage.Mannequins.<user id>. A trader is one too (client/Keepers).
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,6 +27,9 @@ export type Figure = {
 
 local Figure = {}
 Figure.__index = Figure
+
+local TINY, CLEAR = 0.03, 0.97 -- the copies that fetch pictures: size and transparency
+local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
 
 -- The gun in the hands is the first of these.
 local HELD = { "primary", "secondary", "holster" }
@@ -60,6 +64,10 @@ function Figure.new(parent: Instance, trader: string?): Figure
 		gear = nil :: Instance?,
 		body = {} :: { [string]: BasePart },
 		worn = {} :: { { part: BasePart, body: string, at: CFrame } },
+		next = nil :: Instance?, -- what it changes into as soon as its pictures are here
+		trial = nil :: Model?,
+		since = 0,
+		here = false,
 		gun = nil :: GunTypes.Gun?,
 		gunNow = "",
 		pieces = {} :: { { part: BasePart, at: CFrame } },
@@ -113,6 +121,51 @@ local function dress(self: any, from: Model, gear: Instance?)
 	model.Parent = self.parent
 end
 
+-- Pictures of new clothes only come once something in view wears them, and until
+-- then all of it is white. So small, nearly clear copies are held in front of
+-- the old clothes for a moment.
+local function ask(self: any, gear: Instance)
+	if self.trial then
+		self.trial:Destroy()
+	end
+	local trial = Instance.new("Model")
+	trial.Name = "Trial"
+	local pictures: { Instance } = {}
+	local chest = self.body.UpperTorso
+	for _, source in gear:GetChildren() do
+		if source:IsA("BasePart") and chest then
+			local part = source:Clone()
+			still(part)
+			part.Size *= TINY
+			part.Transparency = CLEAR
+			part.CastShadow = false
+			part.CFrame = chest.CFrame * CFrame.new(0, 0, -1.6)
+			part.Parent = trial
+			table.insert(pictures, part)
+		end
+	end
+	trial.Parent = self.parent
+	self.trial, self.next, self.since, self.here = trial, gear, os.clock(), false
+	task.spawn(function()
+		ContentProvider:PreloadAsync(pictures)
+		if self.trial == trial then
+			self.here = true
+		end
+	end)
+end
+
+-- Whether the clothes in `gear` can be put on now.
+local function ready(self: any, gear: Instance?): boolean
+	if self.model == nil or gear == nil then
+		return true -- better white than nobody
+	elseif self.next ~= gear then
+		ask(self, gear)
+		return false
+	end
+	local passed = os.clock() - self.since
+	return self.here and passed > SOON or passed > LATE
+end
+
 local function arm(self: any)
 	local item, gun = held()
 	local names = if item then Pieces.needs(item.id, item) else {}
@@ -149,7 +202,13 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 	-- New gear always comes as a new folder (client/Wear).
 	local gear = from:FindFirstChild("Gear")
 	if self.model == nil or from ~= self.from or gear ~= self.gear then
-		dress(self, from, gear)
+		if ready(self, gear) then
+			dress(self, from, gear)
+			if self.trial then
+				self.trial:Destroy()
+			end
+			self.trial, self.next = nil, nil
+		end
 	end
 	local pose
 	if self.trader then
@@ -174,6 +233,10 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 end
 
 function Figure.destroy(self: any)
+	if self.trial then
+		self.trial:Destroy()
+		self.trial = nil
+	end
 	if self.model then
 		self.model:Destroy()
 		self.model = nil
