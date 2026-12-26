@@ -168,6 +168,35 @@ function Set.stall(trader: string): Sketch.Sketch
 	return s
 end
 
+-- What is seen behind the gun that is worked on, from the camera's place: a bench
+-- against a wall, far enough back to be out of focus. Dark, so the gun stands out,
+-- and lit in the middle, so that a black gun does too.
+function Set.workshop(): Sketch.Sketch
+	local s = Sketch.new(0, 0, 0)
+	local z, floor, roof = -19, -6.2, 6.4
+	s:box("concrete", WALL, { -20, floor, z - 1 }, { 20, roof, z })
+	s:box("paint", LOW, { -20, floor, z }, { 20, -1.4, z + 0.06 })
+	s:box("concrete", FLOOR, { -20, floor - 1, z }, { 20, floor, 4 })
+	s:box("concrete", RIB, { -20, roof, z }, { 20, roof + 1, 4 })
+	s:box("concrete", RIB, { -8.4, floor, z }, { -7, roof, z + 1.1 })
+	s:box("concrete", RIB, { 7.6, floor, z }, { 9, roof, z + 1.1 })
+	s:prop("workbench", -0.7, floor, z + 1.7, 0)
+	s:prop("tool_board", -1.4, 3.3, z + 0.02, 0)
+	s:prop("metal_shelf", 5.2, floor, z + 1.1, 0)
+	s:prop("gun_crate", -5.8, floor, z + 2, 6)
+	s:prop("ammo_boxes", -5.7, floor + 2.45, z + 2, -8)
+	s:light(-0.6, 4.6, z + 4, 12, 0.7, WARM)
+	return s
+end
+
+-- The lamps on that gun: over the camera's shoulder, from the other side, and
+-- from behind along its edges. They don't reach the wall.
+Set.GUN_LAMPS = {
+	{ at = { -4, 5, -1.5 }, range = 14, bright = 1.6, colour = { 255, 244, 228 } },
+	{ at = { 6, 0.5, -3 }, range = 13, bright = 0.7, colour = WARM },
+	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 1.8, colour = COLD },
+} :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
+
 -- Where the soldier has to be on the screen, as shares of it, and how they are
 -- looked at: `turn` is the camera to the left, `tip` up, in degrees.
 export type Shot = { x: number, top: number, bottom: number, field: number, turn: number, tip: number }

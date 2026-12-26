@@ -2,8 +2,11 @@
 -- The gun building page of the lobby: shows the real gun in the world behind
 -- the screen, turns it with the mouse and asks the server for each change.
 -- Menu/GunsmithLayout decides what it looks like.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Air = require("./Air")
+local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -12,11 +15,11 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local Items = require(ReplicatedStorage.Shared.Items)
-local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Models = require("./Models")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pointer = require("./Pointer")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local GunsmithScreen = {}
@@ -40,6 +43,8 @@ local grabbed: Vector2? = nil
 local model: GunModel.GunModel? = nil
 local shown = "" -- which gun with which parts the model is
 local stage: Folder? = nil
+local blur: DepthOfFieldEffect? = nil -- of what is behind the gun
+local air = Air.new(Set.AIR)
 local fieldBefore = 70
 
 -- What there is to build with, worked out again when something changes.
@@ -111,34 +116,48 @@ local function current(): (Items.Item?, number)
 	return guns[1], 1
 end
 
+-- The bench behind the gun, as soon as its models are here.
+local function furnish(folder: Folder)
+	local sketch = Set.workshop()
+	Models.with(Builder.needs({ sketch }), function()
+		if stage ~= folder then
+			return
+		end
+		local room = Builder.build("Workshop", sketch)
+		for _, thing in room:GetDescendants() do
+			if thing:IsA("BasePart") then
+				thing.CanCollide, thing.CanQuery, thing.CanTouch = false, false, false
+				thing.CFrame = STAGE * thing.CFrame
+			elseif thing:IsA("Light") then
+				thing.Shadows = false
+			end
+		end
+		room.Parent = folder
+	end)
+end
+
+-- The eye stays where it is and the gun is turned, so the room stands still.
 local function build(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "GunBuilding"
-	local wall = Instance.new("Part")
-	wall.Name = "Wall"
-	wall.Anchored, wall.CanCollide, wall.CanQuery, wall.CanTouch = true, false, false, false
-	wall.Size = Vector3.new(120, 80, 1)
-	wall.Material = Enum.Material.SmoothPlastic
-	wall.Color = Color3.fromRGB(Look.line[1], Look.line[2], Look.line[3])
-	wall.CastShadow = false
-	wall.Parent = folder
-	-- One light over the camera's shoulder, a softer one from the other side.
-	for _, light in
-		{
-			{ name = "Key", bright = 7, colour = Color3.fromRGB(255, 240, 216) },
-			{ name = "Fill", bright = 4, colour = Color3.fromRGB(255, 226, 186) },
-		}
-	do
+	for _, light in Set.GUN_LAMPS do
 		local holder = Instance.new("Part")
-		holder.Name = light.name
+		holder.Name = "Lamp"
 		holder.Anchored, holder.CanCollide, holder.CanQuery, holder.CanTouch = true, false, false, false
 		holder.Transparency = 1
 		holder.Size = Vector3.one
+		holder.CFrame = STAGE * CFrame.new(light.at[1], light.at[2], light.at[3])
 		local lamp = Instance.new("PointLight")
-		lamp.Brightness, lamp.Color, lamp.Range, lamp.Shadows = light.bright, light.colour, 26, false
+		lamp.Brightness, lamp.Range, lamp.Shadows = light.bright, light.range, false
+		lamp.Color = Color3.fromRGB(light.colour[1], light.colour[2], light.colour[3])
 		lamp.Parent = holder
 		holder.Parent = folder
 	end
+	local far = Instance.new("DepthOfFieldEffect")
+	far.Name = "Workshop"
+	far.FocusDistance, far.InFocusRadius, far.NearIntensity, far.FarIntensity = 6, 6, 0, 0.6
+	far.Parent = Lighting
+	blur = far
 	folder.Parent = workspace
 	return folder
 end
@@ -154,7 +173,10 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 	end
 	local now = table.concat(ids, " ")
 	local folder = stage or build()
-	stage = folder
+	if stage == nil then
+		stage = folder
+		furnish(folder)
+	end
 	if now ~= shown then
 		shown = now
 		if model then
@@ -170,32 +192,23 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 				end
 			end)
 		end
-		local pivot = def.rig.pivots.Magazine
-		local made = if here then GunModel.new(gun.id, pivot, gun) else nil
+		local made = if here then GunModel.new(gun.id, def.rig.pivots.Magazine, gun) else nil
 		model = made
 		if made then
 			made.root.Parent = folder
-			-- A gun without its magazine is shown without one.
-			local fitted = gun.parts and gun.parts.magazine
-			made:pose(STAGE, {}, if fitted then STAGE * CFrame.new(pivot) else nil)
 		end
 	end
-	local from = STAGE * view
+	local made = model
+	if made then
+		local pivot, turned = def.rig.pivots.Magazine, STAGE * view:Inverse()
+		-- A gun without its magazine is shown without one.
+		local fitted = gun.parts and gun.parts.magazine
+		made:pose(turned, {}, if fitted then turned * CFrame.new(pivot) else nil)
+	end
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = from
+	camera.CFrame = STAGE
 	camera.FieldOfView = field
-	local spots: { [string]: CFrame } = {
-		Wall = from * CFrame.new(0, 0, -view.Position.Magnitude - 14),
-		Key = from * CFrame.new(-5, 7, -2),
-		Fill = from * CFrame.new(8, 1, -4),
-	}
-	for name, frame in spots do
-		local part = folder:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			part.CFrame = frame
-		end
-	end
 end
 
 -- Returns why not, or nil when it opened.
@@ -225,6 +238,11 @@ function GunsmithScreen.close()
 		stage:Destroy()
 		stage = nil
 	end
+	if blur then
+		blur:Destroy()
+		blur = nil
+	end
+	air:away()
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	workspace.CurrentCamera.FieldOfView = fieldBefore
 end
@@ -249,6 +267,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	if not open or gun == nil then
 		return nil
 	end
+	air:put()
 	local mouse = Pointer.at()
 	if grabbed then
 		turn(mouse - grabbed)
