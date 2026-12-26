@@ -37,6 +37,8 @@ local ItemView = {}
 ItemView.__index = ItemView
 
 local AWAY = CFrame.new(0, -5000, 0)
+-- Things in the hands are lit from all sides, and white ones glowed.
+local DULL = Color3.fromRGB(184, 182, 178)
 local CLOTH: { [Using.Cloth]: Color3 } = {
 	gauze = Color3.fromRGB(226, 222, 212),
 	olive = Color3.fromRGB(116, 116, 84),
@@ -81,6 +83,8 @@ local function make(id: string): Hidden
 				if self.off[part.Name] then
 					part.Transparency = 1
 				end
+			elseif part:IsA("SurfaceAppearance") then
+				part.Color = DULL
 			end
 		end
 		copy.Parent = self.root
@@ -176,12 +180,11 @@ function ItemView.cover(self: any, bits: { UsePose.Bit }, world: CFrame)
 			part.Anchored = true
 			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 			part.CastShadow = false
+			part.Material = Enum.Material.SmoothPlastic -- Roblox's own cloth is dark blotches up close
 			part.Parent = me.root
 			me.bits[i] = part
 		end
-		local smooth = bit.kind == "tablet" or bit.kind == "coated"
-		part.Material = if smooth then Enum.Material.SmoothPlastic else Enum.Material.Fabric
-		part.Color = Color3.new():Lerp(CLOTH[bit.kind], bit.shade or 1)
+		part.Color = Color3.new():Lerp(CLOTH[bit.kind], 0.86 * (bit.shade or 1))
 		if not part.Size:FuzzyEq(bit.size, 1e-3) then
 			part.Size = bit.size
 		end

@@ -8,10 +8,57 @@ local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local RunService = game:GetService("RunService")
+local Using = require(ReplicatedStorage.Shared.Health.Using)
 
 local Ahead = {}
 
 local loaded: { [string]: boolean } = {}
+
+-- Roblox only fetches a surface once it's drawn, so a bag was white for its
+-- first two seconds. Each thing is drawn ahead, a pixel or two big, at the
+-- lower edge of the picture.
+local SPECK = 0.004 -- studs
+local WARM = 5 -- seconds
+local EDGE = CFrame.new(0, -0.67, -1)
+
+local function warm(models: { Instance })
+	local specks: { Model } = {}
+	for _, model in models do
+		if model:IsA("Model") then
+			local speck = model:Clone()
+			for _, part in speck:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = true
+					part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
+						false, false, false, false
+				end
+			end
+			speck:ScaleTo(SPECK / math.max(0.1, speck:GetExtentsSize().Magnitude))
+			speck.Parent = workspace.CurrentCamera
+			table.insert(specks, speck)
+		end
+	end
+	if #specks == 0 then
+		return
+	end
+	local till = os.clock() + WARM
+	local each: RBXScriptConnection
+	each = RunService.RenderStepped:Connect(function()
+		local camera = workspace.CurrentCamera
+		local over = os.clock() > till
+		for i, speck in specks do
+			if over then
+				speck:Destroy()
+			elseif camera then
+				speck:PivotTo(camera.CFrame * EDGE * CFrame.new((i - #specks / 2) * SPECK, 0, 0))
+			end
+		end
+		if over then
+			each:Disconnect()
+		end
+	end)
+end
 
 -- Everything the hands may need of this item and what is in it, as "shelf/id".
 local function collect(item: Items.Item, into: { [string]: boolean })
@@ -25,6 +72,10 @@ local function collect(item: Items.Item, into: { [string]: boolean })
 	elseif def and Models.shelf(item.id) == "Items" then
 		-- To use, to set down, a key, or the round in the fingers.
 		into[`Items/{item.id}`] = true
+		-- What a medical bag gives.
+		for _, id in if def.medical then Using.get(item.id).gives or {} else {} do
+			into[`Items/{id}`] = true
+		end
 	end
 	for _, part in if def and def.gun then {} else item.parts or {} do
 		collect(part, into)
@@ -60,15 +111,19 @@ local function get()
 		return
 	end
 	Models.with(new, function()
-		local models: { Instance } = {}
+		local models: { Instance }, things: { Instance } = {}, {}
 		for _, name in new do
 			local way = string.split(name, "/")
 			local model = Models.find(way[1], way[2])
 			if model then
 				table.insert(models, model)
+				if way[1] == "Items" then
+					table.insert(things, model)
+				end
 			end
 		end
 		ContentProvider:PreloadAsync(models) -- their shapes; surfaces come when they are drawn
+		warm(things)
 	end)
 end
 

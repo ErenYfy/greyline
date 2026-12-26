@@ -45,7 +45,7 @@ end
 local function block(name: string, parent: Instance): Part
 	local part = Instance.new("Part")
 	part.Name = name
-	part.Material = Enum.Material.Fabric
+	part.Material = Enum.Material.SmoothPlastic -- Roblox's own cloth is black blotches up close
 	still(part, parent)
 	return part
 end
