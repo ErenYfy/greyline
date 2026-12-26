@@ -11,6 +11,7 @@ local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local MarketLayout = require(ReplicatedStorage.Shared.Economy.MarketLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local MarketScreen = {}
@@ -70,6 +71,11 @@ function MarketScreen.solve(width: number, height: number, notes: { [string]: st
 		sellPage = sellPage,
 		news = ProgressClient.news(),
 	})
+end
+
+-- The tunnel without anybody in it.
+function MarketScreen.soldier(): (Set.Shot?, boolean?)
+	return Set.MENU, true
 end
 
 function MarketScreen.click(action: Sheet.Action)

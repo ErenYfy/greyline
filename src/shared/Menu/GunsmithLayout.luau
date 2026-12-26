@@ -34,6 +34,8 @@ export type Input = {
 	index: number, -- which one this is
 	money: number?,
 	notes: { [string]: string }?, -- pages where something waits
+	side: number?, -- how far the list on the right is in, 0 to 1; without it as `place` says
+	mouse: Vector2?, -- free places show near it; without a mouse all of them do
 }
 
 export type Output = {
@@ -47,10 +49,12 @@ local GunsmithLayout = {}
 
 local NARROW, BESIDE = 6, 3.2 -- in points: how narrow the gun is seen from its end, and how far beside it they stand then
 local FIELD = 24
--- What is left free around the gun: the lists on both sides, the strip above, and
+-- What is left free around the gun with a place chosen: the lists on both sides, the strip above, and
 -- the numbers and the other strip below.
 local LEFT, RIGHT, FOOT, HEAD = 416, 540, 336, 84
+local FREE = 40 -- right of the gun while no place is chosen
 local POINT = 28
+local REACH = 130 -- how near the mouse has to be to a free place to show it
 local GAP = 18
 local TILE, STRIP = 178, 58 -- a part in the list, and the words under its picture
 
@@ -259,11 +263,15 @@ local function line(
 end
 
 -- The camera that puts the whole gun in the free space in the middle.
-local function frame(input: Input, scale: number): (CFrame, { x: number, y: number, w: number, h: number })
+local function frame(
+	input: Input,
+	scale: number,
+	side: number
+): (CFrame, { x: number, y: number, w: number, h: number })
 	local area = {
 		x = math.floor((input.width - 1920 * scale) / 2) + LEFT * scale,
 		y = HEAD * scale,
-		w = (1920 - LEFT - RIGHT) * scale,
+		w = (1920 - LEFT - FREE - (RIGHT - FREE) * side) * scale,
 		h = input.height - (HEAD + FOOT) * scale,
 	}
 	local gun = Gunsmith.gun(input.gun) or Guns.get(input.gun.id)
@@ -274,7 +282,7 @@ local function frame(input: Input, scale: number): (CFrame, { x: number, y: numb
 	end
 	local middle = Vector3.new(0, (top + low) / 2, (front + back) / 2)
 	local tall = 2 * math.tan(math.rad(FIELD) / 2) -- of the picture, one stud away
-	local wide = (back - front) / (area.w / input.height) / 0.86
+	local wide = (back - front) / (area.w / input.height) / 0.9
 	local high = (top - low) / (area.h / input.height) / 0.6
 	local away = math.max(wide, high) / tall / input.look.near
 	local turn = CFrame.Angles(0, math.rad(-90 + input.look.yaw), 0)
@@ -375,7 +383,8 @@ function GunsmithLayout.solve(input: Input): Output
 	end
 	local gun = input.gun
 	local def = Items.get(gun.id)
-	local camera, area = frame(input, scale)
+	local side = input.side or (if input.place then 1 else 0)
+	local camera, area = frame(input, scale, side)
 	local spots = Gunsmith.spots(gun)
 	local place = input.place
 	local chosen: Gunsmith.Spot? = nil
@@ -504,7 +513,8 @@ function GunsmithLayout.solve(input: Input): Output
 			end
 		end
 	end
-	-- Points that would lie on top of each other make room.
+	-- Points that would lie on top of each other make room. Those with something on
+	-- them stay where they are for a free one.
 	for _ = 1, 40 do
 		for i, a in points do
 			for j = i + 1, #points do
@@ -516,19 +526,30 @@ function GunsmithLayout.solve(input: Input): Output
 					if apart < 0.01 then
 						dx, dy, apart = 0, 1, 1
 					end
-					local push = (want - apart) / 2 / apart
-					a.x -= dx * push
-					a.y -= dy * push
-					b.x += dx * push
-					b.y += dy * push
+					local push = (want - apart) / apart
+					local first, second = a.spot.item ~= nil, b.spot.item ~= nil
+					local share = if first == second then 0.5 elseif first then 0 else 1
+					a.x -= dx * push * share
+					a.y -= dy * push * share
+					b.x += dx * push * (1 - share)
+					b.y += dy * push * (1 - share)
 				end
 			end
 		end
 	end
+	local mouse = input.mouse
+	-- Free places are only specks until the mouse comes near: the gun is the page.
+	local function rests(p: Point): boolean
+		return mouse ~= nil
+			and p.spot.item == nil
+			and p.spot ~= chosen
+			and not p.spot.slot.must
+			and (mouse - Vector2.new(p.x, p.y)).Magnitude > s(REACH)
+	end
 	for _, p in points do
 		p.x = math.clamp(p.x, area.x + size, area.x + area.w - size)
 		p.y = math.clamp(p.y, area.y + size, area.y + area.h - size)
-		if math.abs(p.x - p.tx) + math.abs(p.y - p.ty) > size * 0.8 then
+		if not rests(p) and math.abs(p.x - p.tx) + math.abs(p.y - p.ty) > size * 0.8 then
 			line(sheet, p.tx, p.ty, p.x, p.y, math.max(1, s(2)), if ended then Look.line else Look.dim)
 		end
 	end
@@ -542,15 +563,16 @@ function GunsmithLayout.solve(input: Input): Output
 			elseif needed then Look.bad
 			elseif filled then Look.bone
 			else Look.dim
-		local wide = if filled or on or needed then size else size * 0.76 -- the empty ones are quieter
+		local rest = rests(p)
+		local wide = if rest then size * 0.3 elseif filled or on or needed then size else size * 0.76
 		table.insert(sheet, {
 			x = p.x - wide / 2,
 			y = p.y - wide / 2,
 			w = wide,
 			h = wide,
-			fill = Look.back,
-			fade = 0.2,
-			line = edge,
+			fill = if rest then Look.bone else Look.back,
+			fade = if rest then 0.45 else 0.2,
+			line = if rest then nil else edge,
 			round = wide / 2,
 			action = go,
 		})
@@ -600,22 +622,35 @@ function GunsmithLayout.solve(input: Input): Output
 		{ key = "Drag", text = "Turn" },
 		{ key = "Wheel", text = "Closer" },
 	})
+	if side == 0 then
+		Look.words(
+			sheet,
+			area.x + s(16),
+			s(HEAD + 5),
+			area.w / 2,
+			scale,
+			"Click a point to change the part",
+			{
+				size = Look.small,
+				fade = 0.2,
+			}
+		)
+	end
 
 	-- Right: the parts for the chosen place.
-	local edge = math.floor(area.x + area.w)
+	local open = (input.width + 1920 * scale) / 2 - RIGHT * scale
+	local edge = math.floor(input.width - (input.width - open) * side)
 	local rx = edge + s(GAP + 6)
 	local rw = edge + s(RIGHT - Look.EDGE) - rx
 	local listTop = s(HEAD + 112)
 	local listHeight = bottom - listTop
-	Sheet.box(sheet, edge, 0, input.width - edge, input.height, Look.back)
-	Sheet.box(sheet, edge, 0, 1, input.height, Look.line, 0.4)
 	local most = 0
-	if chosen == nil or place == nil then
-		local below = Look.heading(sheet, rx, s(HEAD), rw, scale, "Parts")
-		for _, text in Look.lines("Click a point on the gun to see what fits there.", rw, Look.body, scale) do
-			below = Look.words(sheet, rx, below, rw, scale, text, { colour = Look.dim })
-		end
-	else
+	if chosen and place and side > 0 then
+		table.insert(
+			sheet,
+			{ x = edge, y = 0, w = input.width - edge, h = input.height, fill = Look.back, cover = true } :: any
+		)
+		Sheet.box(sheet, edge, 0, 1, input.height, Look.line, 0.4)
 		local fitted = if chosen.item then chosen.item.id else nil
 		local choices: { Gunsmith.Choice } = {}
 		local hidden = 0
@@ -780,9 +815,11 @@ function GunsmithLayout.solve(input: Input): Output
 
 	-- Below: what the gun does, and what the part under the mouse would change.
 	local top = input.height - s(FOOT) + s(16)
-	Look.surface(sheet, area.x + s(4), top, area.w - s(20), bottom - top)
-	local fx, fy = area.x + s(4 + 20), top + s(14)
-	local fw, fh = area.w - s(20 + 40), bottom - top - s(26)
+	local panel = s(1920 - LEFT - RIGHT - 20)
+	local px = math.floor(area.x + (area.w - panel) / 2)
+	Look.surface(sheet, px, top, panel, bottom - top)
+	local fx, fy = px + s(20), top + s(14)
+	local fw, fh = panel - s(40), bottom - top - s(26)
 	local now = GunsmithLayout.stats(gun)
 	local trial = if input.hover and place then with(gun, place, input.hover) else nil
 	local after = if trial then GunsmithLayout.stats(trial) else nil

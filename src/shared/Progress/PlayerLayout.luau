@@ -322,8 +322,12 @@ end
 
 function PlayerLayout.solve(view: View): Sheet.Sheet
 	local progress, tab = view.progress, view.tab or "raids"
-	local sheet, area =
-		Page.start(view.width, view.height, if progress and tab == "raids" then { 850, 1226 } else nil)
+	local sheet, area = Page.start(
+		view.width,
+		view.height,
+		if progress and tab == "raids" then { 800, 1272 } else nil,
+		Page.VEIL
+	)
 	local s, px = area.s, area.px
 	if progress then
 		local tabs, on = {}, 1

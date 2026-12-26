@@ -96,7 +96,7 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 end
 
 function SettingsLayout.solve(view: View): Sheet.Sheet
-	local sheet, area = Page.start(view.width, view.height)
+	local sheet, area = Page.start(view.width, view.height, nil, if view.raid then nil else Page.VEIL)
 	local s, px = area.s, area.px
 	local w, rightX = px(LEFT), area.x + px(RIGHT)
 	local y = Look.heading(sheet, area.x, area.y, w, s, "Mouse")

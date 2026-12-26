@@ -180,13 +180,13 @@ function Set.workshop(): Sketch.Sketch
 	s:box("paint", low, { -20, floor, z - 1 }, { 20, -1.5, z + 0.05 })
 	s:box("concrete", low, { -20, floor - 1, z }, { 20, floor, 4 })
 	s:box("concrete", low, { -20, roof, z }, { 20, roof + 1, 4 })
-	for _, x in { -5.2, 2.7 } do
+	for _, x in { -7.2, 6 } do
 		s:box("concrete", rib, { x, floor, z }, { x + 0.8, roof, z + 0.7 })
 	end
 	s:box("steel", pipe, { -20, 3.3, z + 0.7 }, { 20, 3.42, z + 0.82 })
 	s:box("steel", pipe, { -20, 3.55, z + 0.7 }, { 20, 3.75, z + 0.9 })
 	s:overlay("leak", -3, 2.2, z + 0.02, 2.4, 5, "south")
-	s:light(-0.4, 1.4, z + 5.5, 11, 0.4, { 255, 240, 222 })
+	s:light(0.8, 1.4, z + 6.5, 14, 0.4, { 255, 240, 222 })
 	return s
 end
 

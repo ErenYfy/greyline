@@ -14,6 +14,7 @@ local Own = require("./Own")
 local Pointer = require("./Pointer")
 local Settings = require("./Settings")
 local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
@@ -66,6 +67,11 @@ end
 
 function SettingsScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	return solve(width, height, false, notes)
+end
+
+-- The tunnel without anybody in it.
+function SettingsScreen.soldier(): (Set.Shot?, boolean?)
+	return Set.MENU, true
 end
 
 function SettingsScreen.click(action: Sheet.Action)
