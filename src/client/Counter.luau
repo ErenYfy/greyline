@@ -43,8 +43,9 @@ local function arrange()
 	for i, spot in Spread.lay(sizes, room.w, t.d - 0.5) do
 		if spot then
 			-- The front half can be seen best.
+			local turn = (i * 37 % 13) - 6 + (if spot.turned then 90 else 0)
 			here[i].goal = CFrame.new(room.x + spot.x, t.y + 0.07, t.z + 0.1 + spot.z)
-				* CFrame.Angles(0, math.rad((i * 37 % 13) - 6), 0)
+				* CFrame.Angles(0, math.rad(turn), 0)
 		else
 			here[i].goal = nil
 		end

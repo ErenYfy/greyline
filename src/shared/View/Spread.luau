@@ -1,7 +1,9 @@
 --!strict
 -- Lays things out on a table in rows, the big ones at the back.
 export type Size = { w: number, d: number }
-export type Spot = { x: number, z: number } -- from the middle of the table, z to the front
+-- From the middle of the table, z to the front. What is longer than wide, like a
+-- gun, is `turned` a quarter: tables are wide.
+export type Spot = { x: number, z: number, turned: boolean }
 
 local Spread = {}
 
@@ -13,11 +15,18 @@ type Row = { list: { number }, w: number, d: number }
 -- longest side counts, or a can gets taller than a camera. A rifle longer than
 -- the `room` is shown a little smaller.
 function Spread.grow(size: Vector3, small: number, most: number, room: number): number
-	return math.min(math.clamp(small / math.max(size.X, size.Y, size.Z), 1, most), room / size.X)
+	return math.min(
+		math.clamp(small / math.max(size.X, size.Y, size.Z), 1, most),
+		room / math.max(size.X, size.Z)
+	)
 end
 
 -- A place for each, or false where no room was left.
-function Spread.lay(sizes: { Size }, wide: number, deep: number): { Spot | false }
+function Spread.lay(given: { Size }, wide: number, deep: number): { Spot | false }
+	local sizes: { Size } = {}
+	for i, size in given do
+		sizes[i] = { w = math.max(size.w, size.d), d = math.min(size.w, size.d) }
+	end
 	local order: { number } = {}
 	local spots: { Spot | false } = {}
 	for i in sizes do
@@ -53,7 +62,7 @@ function Spread.lay(sizes: { Size }, wide: number, deep: number): { Spot | false
 		local between = math.min(0.7, (wide - row.w) / (#row.list + 1))
 		local x = -(row.w + between * (#row.list - 1)) / 2
 		for _, i in row.list do
-			spots[i] = { x = x + sizes[i].w / 2, z = z + row.d / 2 }
+			spots[i] = { x = x + sizes[i].w / 2, z = z + row.d / 2, turned = given[i].d > given[i].w }
 			x += sizes[i].w + GAP + between
 		end
 		z += row.d + GAP + free
