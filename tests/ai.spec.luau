@@ -11,6 +11,7 @@ local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Lamps = harness.shared("Guns/Lamps")
 local Map = harness.shared("Map")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
@@ -413,6 +414,17 @@ return {
 			assert(head == nil or Shapes.get(head), `no head {head}`)
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
+	end,
+	["the cordon wears coat and hood and has a light on every gun"] = function()
+		local made = 0
+		for seed = 1, 40 do
+			local person, item, uniform = Kit.make(Kinds.get("cordon"), 0.5, arena.random(seed), function()
+				made += 1
+				return `c{made}`
+			end)
+			assert(uniform == "uniform_cordon_coat" and table.find(Worn.list(person), "hat_cordon_hood"))
+			assert(#Lamps.of(item, Guns.get(item.id)) > 0, `{item.id} without a light`)
+		end
 	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {

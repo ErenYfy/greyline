@@ -244,6 +244,35 @@ return {
 			assert(#living(world).lookout == 1, "no lookout")
 		end)
 	end,
+	["the cordon's gun lights come on when they know of someone, and go out with them"] = function()
+		certain(function()
+			local party = Bosses.get("cordon")
+			local at = party.at
+			party.at = { 0, 0 }
+			local world = field.new({}, 6)
+			spot(world, Vector3.new(300, 0, 0))
+			boot(world)
+			local player = world.join(1, Vector3.new(-520, 3, 0))
+			world.pass(25)
+			party.at = at
+			local group = living(world).cordon
+			assert(group and #group == 4, `{group and #group} came`)
+			for _, soldier in group do
+				assert(soldier:GetAttribute("Lamps") == nil, "a light before they know anything")
+			end
+			local hit = group[1]
+			local wound = { damage = 1, penetration = 60, armorDamage = 0, by = player.Character }
+			world.load("Health").damage(hit, "leftArm", wound)
+			world.pass(2)
+			assert(hit:GetAttribute("Lamps") == "light", `dark while {hit:GetAttribute("Doing")}`)
+			for _ = 1, 20 do
+				wound.damage = 90
+				world.load("Health").damage(hit, "thorax", wound)
+			end
+			world.pass(1)
+			assert(hit:GetAttribute("Lamps") == nil, "a dead one's light is on")
+		end)
+	end,
 	["a call for help brings more men, who go to the fight"] = function()
 		certain(function()
 			local world =

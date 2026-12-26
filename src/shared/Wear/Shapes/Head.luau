@@ -156,6 +156,24 @@ local shapes: { [string]: Types.Shape | string } = {
 		clashes = { "eyes" },
 		lens = { name = "Head_Lens", alpha = 0.18 },
 	},
+	hat_cordon_hood = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0.0059, 0.0653, 0.05),
+				size = Vector3.new(1.5299, 1.5264, 1.624),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(-0.0351, -0.0318, 0.0415),
+				size = Vector3.new(0.3719, 1.8015, 1.6531),
+			},
+		},
+		clashes = { "headset" },
+	},
 	face_strake_mesh = {
 		kind = "face",
 		pieces = {
