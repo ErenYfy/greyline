@@ -165,8 +165,8 @@ function CarryPose.trigger(rig: GunTypes.Rig): Vector3
 	return rig.points.PistolGrip + BEHIND
 end
 
--- Where the left hand goes, in the gun's own space: as far forward on the
--- handguard as the arm reaches, or where it loads the gun.
+-- Where the left hand goes, in the gun's own space: on the handguard, as far
+-- forward as the arm reaches unless it aims, or where it loads the gun.
 function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): Vector3
 	if how == "reload" then
 		return loading(rig)
@@ -174,7 +174,9 @@ function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: stri
 	if short(rig) then
 		return rig.points.PistolGrip + UNDER / 2 + Vector3.new(-0.1, 0, 0)
 	end
-	for step = 0, 10 do
+	-- Aimed, the hand stays halfway back: seen from the front its block would hide
+	-- the whole gun.
+	for step = (if how == "aimed" then 6 else 0), 10 do
 		local point = below(rig, step / 10)
 		if (gun * point - body.leftShoulder).Magnitude <= body.arm * 0.98 then
 			return point
