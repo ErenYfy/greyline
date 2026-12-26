@@ -80,6 +80,19 @@ return {
 		assert(Haul.worth(list) == math.floor(2 * price + marks) + math.floor(marks))
 		assert(list[1].worth >= list[2].worth)
 	end,
+	["with nothing found your own things lie there, each kind once"] = function()
+		local rig = Inventory.new("rig_grimwald_t56", "rig")
+		for i, id in { "bandage", "bandage", "mag_ar556_30" } do
+			assert(Inventory.add(rig, Inventory.new(id, `i{i}`)) == nil)
+		end
+		local person = Inventory.new("@person", "me")
+		person.parts = { rig = rig }
+		local list = Haul.carried(person)
+		assert(#list == 2 and list[1].worth >= list[2].worth and #Haul.of(person) == 0)
+		-- A can isn't blown up to be as tall as it could be wide.
+		assert(Spread.grow(Vector3.new(0.2, 0.5, 0.2), 0.7, 2.2, 4) == 1.4)
+		assert(Spread.grow(Vector3.new(4, 0.5, 1), 0.7, 2.2, 2) == 0.5)
+	end,
 	["getting out: the world goes dark, then the finds land one by one"] = function()
 		local haul = {}
 		for i = 1, 3 do

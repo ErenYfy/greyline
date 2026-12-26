@@ -105,6 +105,21 @@ function Look.width(text: string, size: number, s: number): number
 	return px(utf8.len(text) :: number * size * 0.46, s)
 end
 
+-- A text in as many lines as it needs.
+function Look.lines(text: string, w: number, size: number, s: number): { string }
+	local list, line = {}, ""
+	for word in string.gmatch(text, "%S+") do
+		local longer = if line == "" then word else `{line} {word}`
+		if Look.width(longer, size, s) > w and line ~= "" then
+			table.insert(list, line)
+			longer = word
+		end
+		line = longer
+	end
+	table.insert(list, line)
+	return list
+end
+
 -- A name over a part of the screen, with a quiet word on the right.
 function Look.heading(
 	sheet: Sheet.Sheet,
@@ -386,7 +401,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	local lines, letters = Look.name(name or "", w - px(6, s), (if small then 17 else 19) * s)
 	local top = if name
 			and name ~= ""
-			and (small or h < 70 * s)
+			and (small or h < 100 * s)
 		then px(if #lines > 1 then 20 else 15, s)
 		else 0
 	if #lines > 1 and h > 70 * s then

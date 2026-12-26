@@ -12,6 +12,7 @@ local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Fallen = require(ReplicatedStorage.Shared.View.Fallen)
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
+local InventoryClient = require("./InventoryClient")
 local Lying = require("./Lying")
 local MenuPlace = require("./MenuPlace")
 local MenuSounds = require("./MenuSounds")
@@ -29,7 +30,8 @@ local DARK = 1.9 -- seconds after dying until the picture comes back
 local OPENS = 1.4 -- seconds it takes
 local COMES = 14 -- seconds the camera takes to come closer
 local SETTLE = 2.5 -- seconds a body rolls about
-local SMALL, MOST = 0.8, 2.4 -- studs a thing should be long at least, and how much bigger it gets for that
+local SMALL, MOST = 0.7, 2.2 -- studs a thing should be long at least, and how much bigger it gets for that
+local NEAR, STAYS = 8, 5 -- nobody stands closer to the camera, and seconds until that counts
 local DROP = 1.1 -- studs it falls onto the table
 
 type Thing = { model: Model, size: Vector3, scale: number, at: CFrame?, lies: boolean }
@@ -99,6 +101,28 @@ local function room(body: Model): (from: Vector3, to: Vector3) -> number
 	end
 end
 
+local hidden: { [Model]: boolean } = {}
+
+-- Whoever did it comes to have a look, and would stand in the picture.
+local function clearView(eye: Vector3, own: Model)
+	for _, touched in workspace:GetPartBoundsInRadius(eye, NEAR) do
+		local model = touched:FindFirstAncestorOfClass("Model")
+		while model and model:FindFirstChildOfClass("Humanoid") == nil do
+			model = model:FindFirstAncestorOfClass("Model")
+		end
+		if model and model ~= own then
+			hidden[model] = true
+		end
+	end
+	for model in hidden do
+		for _, thing in model:GetDescendants() do
+			if thing:IsA("BasePart") then
+				thing.LocalTransparencyModifier = 1
+			end
+		end
+	end
+end
+
 -- Your own body was hidden while you looked out of it, and Roblox goes on
 -- hiding it, so this has to be said again in every frame.
 local function appear(body: Model)
@@ -146,6 +170,9 @@ local function stepDead(now: Dead, camera: Camera)
 	)
 	grade.Saturation, grade.Contrast, grade.Brightness = -0.55, 0.12, -0.04
 	grade.Enabled = true
+	if passed > DARK + STAYS then
+		clearView(camera.CFrame.Position, now.body)
+	end
 	mark = nil
 	local tale = now.tale
 	if tale then
@@ -178,7 +205,7 @@ local function load(now: Out)
 				model:Destroy()
 				return
 			end
-			local scale = math.clamp(SMALL / math.max(size.X, size.Z), 1, MOST)
+			local scale = Spread.grow(size, SMALL, MOST, Set.TABLE.w - 0.9)
 			model:ScaleTo(scale)
 			now.things[i] = { model = model, size = size * scale, scale = scale, at = nil, lies = false }
 		end)
@@ -196,7 +223,7 @@ local function lay(now: Out, place: CFrame)
 		end
 	end
 	local t = Set.TABLE
-	for i, spot in Spread.lay(sizes, t.w - 0.3, t.d - 0.2) do
+	for i, spot in Spread.lay(sizes, t.w - 0.8, t.d - 0.3) do
 		if spot then
 			-- Nobody lays things down perfectly straight.
 			local turn = math.rad((i * 37 % 13) - 6)
@@ -284,6 +311,10 @@ local function clear()
 		air = nil
 	end
 	grade.Enabled = false
+	for model in hidden do
+		appear(model)
+	end
+	table.clear(hidden)
 	dead, out, lost, open, mark, field = nil, nil, nil, 0, nil, nil
 end
 
@@ -379,10 +410,15 @@ function Ending.start()
 		end
 		local camera = workspace.CurrentCamera
 		field = if camera then camera.FieldOfView else nil
+		local haul: { Haul.Find } = result.haul
+		local person = InventoryClient.person()
+		if #haul == 0 and person then
+			haul = Haul.carried(person) -- they took that along, and it's still theirs
+		end
 		local now: Out = {
 			since = os.clock(),
 			ride = Ride.leave(),
-			haul = result.haul,
+			haul = haul,
 			things = {},
 			laid = false,
 			heard = 0,

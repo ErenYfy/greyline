@@ -9,6 +9,13 @@ local GAP = 0.18
 
 type Row = { list: { number }, w: number, d: number }
 
+-- How much bigger a thing is shown: a coin would hardly be seen from there. The
+-- longest side counts, or a can gets taller than a camera. A rifle longer than
+-- the `room` is shown a little smaller.
+function Spread.grow(size: Vector3, small: number, most: number, room: number): number
+	return math.min(math.clamp(small / math.max(size.X, size.Y, size.Z), 1, most), room / size.X)
+end
+
 -- A place for each, or false where no room was left.
 function Spread.lay(sizes: { Size }, wide: number, deep: number): { Spot | false }
 	local order: { number } = {}
