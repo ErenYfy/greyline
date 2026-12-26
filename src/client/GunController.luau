@@ -97,7 +97,7 @@ local checking = 0
 local pressedAt = -10
 local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
-local cycledTo, caseOut = -1, false
+local cycledTo, caseOut, stops = -1, false, 0
 local gunFrame = CFrame.new()
 local rest, restLookedAt = 0, 0 -- how firmly the gun lies on something
 local drawing = 0 -- counts, so a gun whose model comes too late isn't drawn
@@ -219,6 +219,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		glass = SightGlass.new(gun, bare.aimZoom / gun.aimZoom, model),
 		ports = CFrame.new(gun.rig.points.Port),
 	}
+	Kickback.hold(kickback, gun.recoil)
 	if not same then
 		aim, sprint, wall, checking = 0, 0, 0, 0
 		checkedAt, seenAt = -10, -10
@@ -459,7 +460,7 @@ local function stepCycle(h: Held, now: number): number?
 	local cycle = Cycles.get(h.gun.action)
 	local progress = Cycles.at(h.gun.rpm, now - lastShot)
 	if cycle == nil or progress == nil or h.state.reload then
-		cycledTo, caseOut = -1, false
+		cycledTo, caseOut, stops = -1, false, 0
 		return nil
 	end
 	local length = Cycles.length(h.gun.rpm)
@@ -467,6 +468,11 @@ local function stepCycle(h: Held, now: number): number?
 		GunSounds.handling(h.gun.sounds, name)
 	end
 	cycledTo = progress * length
+	while cycle.bumps[stops + 1] and progress >= cycle.bumps[stops + 1].at do
+		stops += 1
+		local bump = cycle.bumps[stops]
+		Kickback.knock(kickback, bump.turn * math.rad(1), bump.back)
+	end
 	if progress >= cycle.out and not caseOut then
 		caseOut = true
 		throwCase(h)
@@ -598,15 +604,16 @@ function GunController.step(dt: number)
 		and not blocked
 		and not Mover.sprinting()
 	if aiming and not raised and aim < 0.3 then
-		Sfx.at(Sounds.takes("gear/raise"), camera.CFrame.Position, 0.14, 30) -- sleeve and sling
+		Sfx.at(Sounds.takes("gear/raise"), camera.CFrame.Position, 0.14 * Sway.heft(h.gun.aimTime), 30) -- sleeve and sling
 	end
 	raised = aiming
 	local before = aim
+	local heft = Sway.heft(h.gun.aimTime)
 	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
 	if aim == 1 and before < 1 then
-		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed, SEATED_BACK) -- the butt meets the shoulder
+		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed * heft, SEATED_BACK * heft) -- the butt meets the shoulder
 	end
 	stepRest(camera, now)
 	local shown = Ease.smooth(aim)
@@ -631,7 +638,8 @@ function GunController.step(dt: number)
 			sprint,
 			dt,
 			shake(),
-			Mover.tread()
+			Mover.tread(),
+			heft
 		),
 		kick = kick.gun,
 	})

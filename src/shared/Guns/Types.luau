@@ -19,6 +19,9 @@ export type Grips = {
 }
 export type Rig = Points & { grips: Grips }
 
+-- How it behaves in the hands, see Feel.
+export type Kind = "rifle" | "smg" | "pistol" | "shotgun" | "marksman" | "sniper" | "machine"
+
 export type FireMode = "safe" | "semi" | "auto"
 
 -- Whether a round is still in the chamber when the reload starts. "jam" isn't a
@@ -47,11 +50,14 @@ export type Recoil = {
 	kick: number, -- gun, studs back
 	tilt: number, -- gun, degrees up
 	aimed: number, -- multiplier while aiming
+	pace: number, -- how quickly the gun comes back, 1 for the usual rifle
+	home: number, -- how quickly the view does
 }
 
 export type Gun = {
 	id: string,
 	name: string,
+	kind: Kind, -- how it behaves in the hands
 	hold: string, -- key in View/Holds
 	reload: string, -- key in View/Reloads
 	drill: Drill, -- how the real one is worked

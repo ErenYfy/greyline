@@ -16,12 +16,20 @@ local Sway = {}
 
 local MAX_TURN = math.rad(5)
 local AIMED = 0.7 -- how much of it goes away with the sights up
+local TURN, CARRY = 13, 10 -- how quickly the usual rifle follows
+
+-- How much gun there is to move, 1 for the usual rifle. What takes longer to
+-- bring up also trails further behind and is harder to hold still.
+local USUAL = 0.242 -- seconds to bring up its sights
+function Sway.heft(aimTime: number): number
+	return math.clamp(aimTime / USUAL, 0.6, 2.2)
+end
 
 function Sway.new(): Sway
 	return {
 		last = nil,
-		turn = Spring.new(Vector3.zero, 13, 0.75),
-		carry = Spring.new(Vector3.zero, 10, 0.8),
+		turn = Spring.new(Vector3.zero, TURN, 0.75),
+		carry = Spring.new(Vector3.zero, CARRY, 0.8),
 		clock = 0,
 		own = Tread.new(),
 	}
@@ -40,10 +48,13 @@ function Sway.step(
 	sprint: number,
 	dt: number,
 	shake: number?, -- 1 for steady hands, more with wounded arms
-	tread: Tread.Tread? -- the steps the camera and the boots go by
+	tread: Tread.Tread?, -- the steps the camera and the boots go by
+	heft: number? -- see above
 ): CFrame
 	dt = math.clamp(dt, 1e-4, 0.1)
 	local unsteady = shake or 1
+	local heavy = heft or 1
+	self.turn.speed, self.carry.speed = TURN / heavy ^ 0.6, CARRY / heavy ^ 0.6
 	self.clock += dt
 	local pitch, yaw = 0, 0
 	if self.last then
@@ -52,7 +63,7 @@ function Sway.step(
 	end
 	self.last = look
 	-- Trailing depends on turning speed, so it looks the same at any frame rate.
-	local rate = 0.022 / dt
+	local rate = 0.022 * heavy ^ 0.5 / dt
 	self.turn.target = Vector3.new(limit(-pitch * rate), limit(-yaw * rate), limit(-yaw * rate * 0.8))
 	local turn = self.turn:step(dt)
 
@@ -79,7 +90,7 @@ function Sway.step(
 	local offset = Vector3.new(side + drift * 0.004 * unsteady, up + breath * 0.006 * unsteady, 0) * steady
 		+ carry * (1 - 0.8 * aim)
 	-- Aimed, the drift is a tiny wander of the sights instead of the whole gun.
-	local wander = aim * (0.0019 + 0.007 * (unsteady - 1))
+	local wander = aim * (0.0019 * heavy + 0.007 * (unsteady - 1))
 	return CFrame.new(offset)
 		* CFrame.Angles(
 			turn.X * steady + breath * wander,

@@ -346,6 +346,13 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.sprint), Ease.smooth(input.sprint))
 	local aim = Ease.smooth(input.aim)
 	pose = blend(rig, pose, aimedHold(rig, hold), aim) * raising(rig, aim)
+	local worked = if input.cycle then Cycles.get(gun.action) else nil
+	if worked and timeline == nil then
+		-- With the sights up it's held firmer, but it still goes with the hand.
+		local grip = CFrame.new(rig.points.PistolGrip)
+		local lean = CFrame.new():Lerp(leaning(worked.lean, input.cycle :: number), 1 - 0.3 * aim)
+		pose = pose * grip * lean * grip:Inverse()
+	end
 	if timeline then
 		tippedBy = GunPose.tipped(gun, (reload :: any).kind, p) * look
 		local tipped = pointedHold(rig, hold, hold.reload)
@@ -368,8 +375,11 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		pose = input.sway * pose
 	end
 	if input.kick then
-		-- Recoil turns the gun around the shoulder, at the end of the stock.
-		local shoulder = CFrame.new(0, -0.1, rig.max.Z)
+		-- Recoil turns the gun around the shoulder, at the end of the stock. A gun
+		-- without one lifts both hands and turns around the wrists.
+		local shoulder = if gun.kind == "pistol"
+			then CFrame.new(0, rig.points.PistolGrip.Y - 0.1, rig.max.Z + 0.3)
+			else CFrame.new(0, -0.1, rig.max.Z)
 		pose = pose * shoulder * input.kick * shoulder:Inverse()
 	end
 

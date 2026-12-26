@@ -3,6 +3,7 @@
 -- with. The same rules for every gun, so a heavy rifle kicks less than a light
 -- one and a big round more than a small one, without tuning any of them.
 local Drills = require("./Drills")
+local Feel = require("./Feel")
 local Figures = require("./Figures")
 local Types = require("./Types")
 
@@ -136,10 +137,13 @@ function Make.gun(
 	local reload = FEEDS[feed]
 	local drill = assert(Drills[id], `no drill for {id}`)
 	local push = kick(caliber, figures.speed, figures.weight)
+	local kind = Feel.kind(figures, caliber, class)
+	local feel = Feel.of(kind)
 	local length = (rig.max.Z - rig.min.Z) / STUDS
 	return {
 		id = id,
 		name = figures.name,
+		kind = kind,
 		hold = if pistol then "pistol" elseif figures.action == "pump" then "pump" else "rifle",
 		reload = drill.reload,
 		drill = drill,
@@ -153,15 +157,17 @@ function Make.gun(
 		muzzleSpeed = math.floor(figures.speed * STUDS + 0.5),
 		drag = ROUNDS[caliber].drag,
 		spread = places(figures.moa * 0.0175, 4),
-		aimTime = places(0.14 + 0.028 * figures.weight + 0.025 * length, 3),
+		aimTime = places(0.14 + 0.028 * (figures.weight + feel.belt) + 0.025 * length, 3),
 		aimZoom = if pistol then 0.88 else 0.82,
 		recoil = {
-			climb = places(0.6 * push ^ 1.15, 3),
-			side = places(0.24 * push ^ 1.15, 3),
+			climb = places(0.6 * push ^ 1.15 * feel.climb, 3),
+			side = places(0.24 * push ^ 1.15 * feel.side, 3),
 			settle = if pistol or push > 1.8 then 0.9 else 0.8,
-			kick = places(math.min(0.24, 0.1 * push ^ 0.7), 4),
-			tilt = places(math.min(8, 1.9 * push ^ 0.8), 2),
+			kick = places(math.min(0.28, 0.1 * push ^ 0.7 * feel.kick), 4),
+			tilt = places(math.min(16, 1.9 * push ^ 0.8 * feel.tilt), 2),
 			aimed = if pistol then 0.8 else 0.62,
+			pace = feel.pace,
+			home = feel.home,
 		},
 		heatUp = places(HEAT * charge(caliber) / figures.weight, 4),
 		reliability = reload.reliability,
