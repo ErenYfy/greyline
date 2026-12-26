@@ -92,7 +92,7 @@ window.draw = (i, small) => {
   flashLight.intensity = f.flash ? 14 : 0;
   flash.position.set(...data.muzzle).applyMatrix4(base);
   flashLight.position.copy(flash.position);
-  view.rotation.x = -f.climb;
+  view.quaternion.setFromEuler(new THREE.Euler(f.climb, f.turned, f.roll, "YXZ")).invert();
   scene.background.setHex(0x9db4cf);
   camera.fov = f.fov;
   camera.updateProjectionMatrix();

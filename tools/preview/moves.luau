@@ -20,10 +20,10 @@ local GunPose = harness.shared("View/GunPose")
 local GunSounds = harness.shared("Guns/Sounds")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
+local Kickback = harness.shared("View/Kickback")
 local Recoil = harness.shared("View/Recoil")
 local Reloads = harness.shared("View/Reloads")
 local SoundLeads = harness.shared("Guns/SoundLeads")
-local Spring = harness.shared("Core/Spring")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -47,9 +47,9 @@ state.loose = 0
 local now, lastShot, burst = 100, 0, 0
 local aim, wantsAim, away, wantsAway = 0, false, 0, false
 local checkedAt = -10
-local kickBack, kickTurn = Spring.new(0, 26, 0.62), Spring.new(Vector3.zero, 24, 0.55)
+local kickback = Kickback.new()
 local sway = Sway.new()
-local climb, pending, settle = 0, 0, 0
+local climb, turnedBy, roll, zoom = 0, 0, 0, 1
 local bumped, played, cycled, thrown = 0, 0, 0, false
 local gunFrame, nextFrame = CFrame.new(), now
 local label = ""
@@ -88,7 +88,7 @@ local function reloading(): any
 	end
 	while timeline.bumps[bumped + 1] and progress >= timeline.bumps[bumped + 1].at do
 		bumped += 1
-		kickTurn:push(timeline.bumps[bumped].turn * math.rad(1))
+		Kickback.knock(kickback, timeline.bumps[bumped].turn * math.rad(1))
 	end
 	if timeline.eject and progress >= timeline.eject and not thrown then
 		thrown = true
@@ -126,15 +126,10 @@ local function step()
 		if wantsAway then 1 else 0,
 		STEP / (if wantsAway then 0.28 else gun.aimTime * 1.7)
 	)
-	local up = pending * (1 - math.exp(-STEP * 38))
-	pending -= up
-	if now - lastShot > 0.09 then
-		local down = settle * (1 - math.exp(-STEP * 9))
-		settle -= down
-		up -= down
-	end
-	climb += up
-	local back, turn = kickBack:step(STEP), kickTurn:step(STEP)
+	local kick = Kickback.step(kickback, STEP)
+	climb += kick.look.X
+	turnedBy += kick.look.Y
+	roll, zoom = kick.roll, kick.zoom
 	local checking = now - checkedAt
 	local checked = checking >= 0 and checking < Check.TIME
 	local pose = GunPose.solve(gun, {
@@ -147,7 +142,7 @@ local function step()
 		reload = reload,
 		cycle = cycle,
 		sway = Sway.step(sway, CFrame.new(), Vector3.zero, true, aim, 0, STEP, 1),
-		kick = CFrame.new(0, 0, back) * CFrame.Angles(turn.X, turn.Y, turn.Z),
+		kick = kick.gun,
 	})
 	gunFrame = pose.gun
 	if now < nextFrame then
@@ -189,7 +184,7 @@ local function step()
 	end
 	table.insert(frames, {
 		name = label,
-		fov = 70 * (1 + (gun.aimZoom - 1) * shown),
+		fov = 70 * (1 + (gun.aimZoom - 1) * shown) * zoom,
 		gun = numbers(pose.gun),
 		magazine = if pose.magazine then numbers(pose.magazine) else nil,
 		round = if pose.round then numbers(pose.round) else nil,
@@ -198,6 +193,8 @@ local function step()
 		blocks = blocks,
 		brass = brassAt,
 		climb = climb,
+		turned = turnedBy,
+		roll = roll,
 		flash = now - lastShot < 0.03 and (gun.loud or 1) > 0.5,
 	})
 end
@@ -220,10 +217,7 @@ local function shoot(count: number, pace: number)
 			brass(1)
 		end
 		local kick = Recoil.shot(gun.recoil, burst, aim, "stand", nil)
-		pending += kick.climb
-		settle += kick.climb * gun.recoil.settle
-		kickBack:push(kick.back * 42)
-		kickTurn:push(Vector3.new(kick.tilt * 34, kick.side * 40, kick.roll * 34))
+		Kickback.shot(kickback, kick, 1, gun.recoil.settle)
 		wait(math.max(pace, 60 / gun.rpm + 0.01))
 	end
 end

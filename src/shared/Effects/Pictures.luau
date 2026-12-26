@@ -48,6 +48,15 @@ Pictures.sheets = {
 	pane_runs = 4, -- drops running down it
 } :: { [string]: number }
 
+-- Every id there is.
+function Pictures.all(): { string }
+	local list = {}
+	for _, id in Ids do
+		table.insert(list, id)
+	end
+	return list
+end
+
 -- The id to draw with and whether it's our own picture. Nil when there is none.
 function Pictures.puff(name: string): (string?, boolean)
 	if Ids[name] then
