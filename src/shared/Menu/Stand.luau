@@ -14,6 +14,8 @@ export type Pose = {
 
 local Stand = {}
 
+Stand.place = CFrame.identity -- where the feet are; in a raid that is far from the map
+
 local TURN = math.rad(180 + 13) -- a little to their right, so the gun is seen from its side
 -- Where the grip is, seen from the upper torso, and which way the gun points.
 local LONG = CFrame.new(1.3, -0.98, -1.22)
@@ -40,7 +42,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 		hold, act = at, hands
 	end
 	local pose = BodyPose.solve({ act = act, doing = 1, breath = seconds })
-	local at = CFrame.new(0, BodyPose.HEIGHT, 0) * CFrame.Angles(0, TURN, 0)
+	local at = Stand.place * CFrame.new(0, BodyPose.HEIGHT, 0) * CFrame.Angles(0, TURN, 0)
 	local parts = {}
 	for name, part in BodyPose.parts(pose) do
 		parts[name] = at * part

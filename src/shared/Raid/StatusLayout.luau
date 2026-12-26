@@ -32,7 +32,7 @@ local WOUNDS = 3 -- lines at most, the worst ones
 
 -- The body seen from the front like a mirror would show it: left is left.
 -- x, y, width, height in units of one arm's width.
-local BLOCKS: { [Zones.Zone]: { number } } = {
+StatusLayout.BLOCKS = {
 	head = { 1.4, 0, 1.2, 1.2 },
 	thorax = { 1, 1.3, 2, 1.45 },
 	stomach = { 1, 2.8, 2, 0.75 },
@@ -40,7 +40,7 @@ local BLOCKS: { [Zones.Zone]: { number } } = {
 	rightArm = { 3.08, 1.3, 0.92, 2.25 },
 	leftLeg = { 1, 3.63, 0.96, 2.3 },
 	rightLeg = { 2.04, 3.63, 0.96, 2.3 },
-}
+} :: { [Zones.Zone]: { number } }
 local UNIT = 15 -- pixels at scale 1
 local TALL = 5.93
 
@@ -147,7 +147,7 @@ local function figure(
 		Look.shade(sheet, 0, top - px(12, s), px(560, s), foot - top + px(24, s), "right", fade)
 	end
 	for _, zone in Zones.list do
-		local at, part = BLOCKS[zone], body.parts[zone]
+		local at, part = StatusLayout.BLOCKS[zone], body.parts[zone]
 		table.insert(
 			sheet,
 			{

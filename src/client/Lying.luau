@@ -86,38 +86,42 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 	end)
 end
 
--- A model of the item `id` lying at the origin, once it is here.
-function Lying.make(id: string, look: string?, use: (model: Model) -> ())
-	pieces(id, look, function(bits, stands)
-		if #bits == 0 then
-			return
-		end
-		local boxes: { Pose.Box } = {}
-		for i, bit in bits do
-			boxes[i] = { at = bit.at, size = bit.part.Size }
-		end
-		local at = Pose.solve(boxes, stands)
-		local model = Instance.new("Model")
-		model.Name = id
-		for _, bit in bits do
-			local part = bit.part:Clone()
-			part.Anchored = true
-			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-			part.CastShadow = false
-			part.CFrame = at * bit.at
-			part.Parent = model
-		end
-		model.WorldPivot = CFrame.identity
-		use(model)
-	end)
+local function assemble(id: string, bits: { Bit }, stands: boolean, on: CFrame): (Model, Vector3)
+	local boxes: { Pose.Box } = {}
+	for i, bit in bits do
+		boxes[i] = { at = bit.at, size = bit.part.Size }
+	end
+	local rest, size = Pose.solve(boxes, stands)
+	local at = on * rest
+	local model = Instance.new("Model")
+	model.Name = id
+	model.WorldPivot = on
+	for _, bit in bits do
+		local part = bit.part:Clone()
+		part.Anchored = true
+		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+		part.CastShadow = false
+		part.CFrame = at * bit.at
+		part.Parent = model
+	end
+	return model, size
 end
 
 -- Shows the item `id` where `spot` is, as a child of it.
 function Lying.put(spot: BasePart, id: string, look: string?)
-	Lying.make(id, look, function(model)
-		if spot.Parent then
-			model:PivotTo(floor(spot.CFrame))
-			model.Parent = spot
+	pieces(id, look, function(bits, stands)
+		if spot.Parent and #bits > 0 then
+			assemble(id, bits, stands, floor(spot.CFrame)).Parent = spot
+		end
+	end)
+end
+
+-- The item as it lies, for somewhere else than the map: its pivot is the middle
+-- of its underside. `use` gets it once it is here, not at all without a model.
+function Lying.model(id: string, look: string?, use: (model: Model, size: Vector3) -> ())
+	pieces(id, look, function(bits, stands)
+		if #bits > 0 then
+			use(assemble(id, bits, stands, CFrame.identity))
 		end
 	end)
 end

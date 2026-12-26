@@ -10,6 +10,7 @@ local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Intro = harness.shared("Intro")
+local Items = harness.shared("Items")
 local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
 local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
@@ -88,9 +89,55 @@ hud("hud-treating", {
 		using = { name = "Medrow field trauma kit", share = 0.6 },
 	},
 })
+local haul = {}
+for i, id in
+	{
+		"gold_chain",
+		"data_drive",
+		"medkit_field",
+		"marks",
+		"surgery_kit",
+		"old_watch",
+		"car_battery",
+		"painkillers",
+		"wrench_adjust",
+		"tourniquet",
+		"duct_tape",
+		"bandage",
+		"pliers",
+		"spark_plugs",
+	}
+do
+	if Items.get(id) then
+		table.insert(haul, { id = id, count = if id == "marks" then 4200 else 1, worth = 90000 // i ^ 2 })
+	end
+end
 hud("hud-died", {
-	death = { reason = "Shot in the head, VK-47 Bastion", shown = 1 },
-	result = { outcome = "died", time = 812, players = 1, enemies = 3, found = 0, backAt = 15, mates = 2 },
+	open = 1,
+	mark = { x = width * 0.68, y = height * 0.36, text = "A drifter, 42 metres" },
+	death = {
+		reason = "Shot in the head",
+		shown = 1,
+		tale = {
+			name = "A drifter",
+			weapon = "Varnhold VK-47 Bastion",
+			metres = 42,
+			from = "Behind you, north-east, from above",
+			you = { head = 1, thorax = 2, leftArm = 1 },
+			them = { stomach = 1, rightLeg = 1 },
+			others = 1,
+		},
+	},
+	result = {
+		outcome = "died",
+		time = 812,
+		players = 1,
+		enemies = 3,
+		found = 0,
+		haul = {},
+		backAt = 15,
+		mates = 2,
+	},
 	gained = 640,
 })
 hud("hud-waiting", { phase = "waiting" })
@@ -118,6 +165,7 @@ hud("hud-pay", { has = true, exit = { id = "south_checkpoint", status = "pay" } 
 hud("hud-locked", { exit = { id = "freight_gate", status = "key" } })
 hud("hud-pickup", { exit = { id = "radio_mast", status = "coming", changesAt = 42 } })
 hud("hud-out", {
+	open = 1,
 	result = {
 		outcome = "extracted",
 		exit = "Rail Tunnel",
@@ -125,6 +173,7 @@ hud("hud-out", {
 		players = 2,
 		enemies = 5,
 		found = 184300,
+		haul = haul,
 		backAt = 12,
 		mates = 0,
 	},

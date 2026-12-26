@@ -138,7 +138,7 @@ local function show(box: Box, list: { Shown })
 			at = CFrame.new(at) * CFrame.Angles(0, math.rad(turn), 0),
 		}
 		box.things[key] = thing
-		Lying.make(shown.id, nil, function(model)
+		Lying.model(shown.id, nil, function(model)
 			if box.things[key] ~= thing or boxes[box.model] ~= box then
 				model:Destroy()
 				return
