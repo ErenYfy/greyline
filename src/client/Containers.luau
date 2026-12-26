@@ -20,16 +20,22 @@ local FAR = 60 -- studs one hears it
 local LOUD = 0.55
 local LATE = 0.5 -- seconds after which an opening isn't news any more
 local TURNED = 32 -- degrees a thing may stand turned away from the front
-local SHADE = 0.8 -- how much of the room's daylight gets to what stands inside
+local SHADE = 0.9 -- how much of the room's daylight gets to what stands inside
 -- Eyes that look into a dark cupboard get used to it: a weak light before what
 -- one searches, only for oneself.
-local GLOW = 0.7
+local GLOW = 1
 local GLOW_RANGE = 5
 local GLOW_TIME = 0.8 -- seconds until they are
 local GLOW_AT = Vector3.new(0, 0.25, 0.4) -- metres from where one looks
 
 type Shown = { id: string, grid: number, x: number, y: number, w: number, h: number }
-type Thing = { model: Model?, leaf: string, at: CFrame } -- `at` in studs, see Layout.spot
+type Thing = {
+	model: Model?,
+	size: Vector3, -- studs, as big as it really is
+	shown: Shown,
+	leaf: string,
+	at: CFrame, -- studs, see Layout.fit
+}
 
 type Box = {
 	model: Model,
@@ -134,6 +140,29 @@ local function darken(model: Model, shade: number)
 	end
 end
 
+-- Makes room for everything that lies there by now.
+local function arrange(box: Box)
+	for _, thing in box.things do
+		local model, shown = thing.model, thing.shown
+		if model == nil then
+			continue
+		end
+		local others: { Layout.Cells } = {}
+		for _, other in box.things do
+			if other ~= thing and other.shown.grid == shown.grid then
+				table.insert(others, other.shown)
+			end
+		end
+		local turn = math.rad(math.sin(shown.x * 7.3 + shown.y * 3.1 + shown.grid * 5.7) * TURNED)
+		local cols = Roots[box.kind.root].grids[shown.grid].w
+		local at, smaller =
+			Layout.fit(box.kind, shown.grid, cols, shown, others, thing.size / box.scale, turn)
+		thing.at = studs(box, at)
+		model:ScaleTo(smaller)
+		model:PivotTo(thingAt(box, thing))
+	end
+end
+
 local function show(box: Box, list: { Shown })
 	local wanted: { [string]: Shown } = {}
 	for _, thing in list do
@@ -151,13 +180,12 @@ local function show(box: Box, list: { Shown })
 		if box.things[key] then
 			continue
 		end
-		local kind, grid = box.kind, shown.grid
-		local cols = Roots[kind.root].grids[grid].w
-		local turn = math.rad(math.sin(shown.x * 7.3 + shown.y * 3.1 + grid * 5.7) * TURNED)
 		local thing: Thing = {
 			model = nil,
-			leaf = kind.spaces[grid].leaf,
-			at = CFrame.identity, -- once its size is known
+			size = Vector3.one,
+			shown = shown,
+			leaf = box.kind.spaces[shown.grid].leaf,
+			at = CFrame.identity,
 		}
 		box.things[key] = thing
 		Lying.model(shown.id, nil, function(model, size)
@@ -166,12 +194,8 @@ local function show(box: Box, list: { Shown })
 				return
 			end
 			darken(model, SHADE + (1 - SHADE) * box.light * 0.5)
-			local x, y, w, h = shown.x, shown.y, shown.w, shown.h
-			local at, smaller = Layout.fit(kind, grid, cols, x, y, w, h, size / box.scale, turn)
-			thing.at = studs(box, at)
-			model:ScaleTo(smaller)
-			thing.model = model
-			model:PivotTo(thingAt(box, thing))
+			thing.model, thing.size = model, size
+			arrange(box)
 			model.Parent = box.model
 		end)
 	end

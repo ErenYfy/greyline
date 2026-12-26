@@ -22,6 +22,8 @@ ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
 local POCKET = Vector3.new(-0.4, -1.45, -0.6)
 local DEEP = 1.45 -- studs in front of the eyes, as far as the arm gets
+local LEANING = 2.7 -- and as far as the arm gets with the shoulder behind it
+local PALM = Vector3.new(0, 0.15, 0) -- how far the end of the arm is over what it holds
 local FIST = Vector3.new(0.02, 0.08, -0.08) -- what it holds, from the end of the arm
 
 -- The place at arm's length that covers `spot` on the screen.
@@ -31,11 +33,14 @@ function ReachPose.toward(spot: Vector3, far: boolean?): Vector3
 	end
 	local scale = math.min(DEEP, -spot.Z) / -spot.Z
 	if far then
-		-- Down to a drawer or a lid, wherever its handle is.
+		-- Leaning in, down to a drawer or a lid. The palm covers the handle, and
+		-- stays in sight when that is under the edge of the view.
+		local deep = math.clamp(-spot.Z, 0.8, LEANING)
+		local there = (spot + PALM) * (deep / -spot.Z)
 		return Vector3.new(
-			math.clamp(spot.X * scale, -0.95, 0.55),
-			math.clamp(spot.Y * scale, -1.15, 0.2),
-			-math.clamp(-spot.Z, 0.8, DEEP)
+			math.clamp(there.X, -0.9 * deep, 0.6 * deep),
+			math.clamp(there.Y, -0.55 * deep, 0.3 * deep),
+			-deep
 		)
 	end
 	return Vector3.new(

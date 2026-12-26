@@ -21,7 +21,8 @@ export type Kind = Furniture.Kind
 Containers.TAG = "Container"
 Containers.LOOK = 0.35 -- seconds to see what a space holds, or that it's empty
 
-local CROWDED = 2 -- times its share a thing may take: hats lie half on each other
+local SPREAD = 2 -- times its own cells a thing may take when nothing is beside it
+local CROWDED = 1.2 -- times its share when something is: soft things touch
 
 local kinds = Furniture
 Containers.kinds = kinds
@@ -94,34 +95,52 @@ function Containers.spot(
 	return Vector3.new(at + askew * 0.012, row.y, row.z + math.cos(askew * 40) * 0.015)
 end
 
+-- Where a thing is in its grid.
+export type Cells = { x: number, y: number, w: number, h: number }
+
 -- How a thing of this size lies in the grid's room, in metres: where its middle
 -- stands and how much smaller it has to be. A vest in a chest is folded, and
--- nothing looks through the boards. It lies along the longer way and turned by
--- `turn` radians, less when that would press it.
+-- nothing looks through the boards. It takes the empty cells around it, up to
+-- the `others`. It lies along the longer way and turned by `turn` radians, less
+-- when that would press it.
 function Containers.fit(
 	kind: Kind,
 	grid: number,
 	cols: number,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
+	cells: Cells,
+	others: { Cells },
 	size: Vector3,
 	turn: number
 ): (CFrame, number)
-	local space = kind.spaces[grid]
+	local space, rows = kind.spaces[grid], kind.spaces[grid].rows
+	local x, y, w, h = cells.x, cells.y, cells.w, cells.h
 	local at = Containers.spot(kind, grid, cols, x, y, w, h)
 	-- Rows of the same height share the depth, shelves have all of it.
-	local level = space.rows[math.clamp(y + h, 1, #space.rows)].y
+	local function level(of: Cells): number
+		return rows[math.clamp(of.y + of.h, 1, #rows)].y
+	end
 	local beside, own = 0, 0
-	for i, row in space.rows do
-		if row.y == level then
+	for i, row in rows do
+		if row.y == level(cells) then
 			beside += 1
 			own += if i > y and i <= y + h then 1 else 0
 		end
 	end
-	local wide = math.min(1, w / cols * CROWDED) * (space.to - space.from)
-	local deep = math.min(1, math.max(own, 1) / beside * CROWDED) * (space.front - space.back)
+	local left, right, behind = 0, cols, false
+	for _, other in others do
+		if level(other) ~= level(cells) then
+			continue
+		elseif other.x >= x + w then
+			right = math.min(right, (other.x + x + w) / 2)
+		elseif other.x + other.w <= x then
+			left = math.max(left, (other.x + other.w + x) / 2)
+		else
+			behind = true
+		end
+	end
+	local wide = math.min(cols, w * SPREAD, (right - left) * CROWDED) / cols * (space.to - space.from)
+	local deep = math.min(1, math.max(own, 1) / beside * (if behind then CROWDED else SPREAD))
+		* (space.front - space.back)
 	local function across(angle: number): (number, number)
 		local c, s = math.abs(math.cos(angle)), math.abs(math.sin(angle))
 		return c * size.X + s * size.Z, s * size.X + c * size.Z
