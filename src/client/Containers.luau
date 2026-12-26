@@ -102,8 +102,9 @@ end
 local function darken(model: Model, shade: number)
 	for _, thing in model:GetDescendants() do
 		if thing:IsA("BasePart") or thing:IsA("SurfaceAppearance") then
-			local c = (thing :: BasePart).Color
-			(thing :: BasePart).Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
+			local tinted = thing :: BasePart
+			local c = tinted.Color
+			tinted.Color = Color3.new(c.R * shade, c.G * shade, c.B * shade)
 		end
 	end
 end
