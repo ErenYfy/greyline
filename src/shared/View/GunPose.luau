@@ -305,6 +305,15 @@ local function leaning(line: { Reloads.Lean }, p: number): CFrame
 	return CFrame.new(move) * turn(from.turn:Lerp(to.turn, t))
 end
 
+-- On its way to the eye a gun isn't slid along a rail: the butt goes into the
+-- shoulder first, so it leans over and the muzzle comes up last.
+local RAISED = CFrame.new(0.02, -0.055, 0.03) * CFrame.Angles(math.rad(-2.2), math.rad(1.4), math.rad(-7))
+
+local function raising(rig: Guns.Rig, aim: number): CFrame
+	local grip = CFrame.new(rig.points.PistolGrip)
+	return grip * CFrame.new():Lerp(RAISED, 4 * aim * (1 - aim)) * grip:Inverse()
+end
+
 local function armBetween(a: Holds.Arm, b: Holds.Arm, t: number): Holds.Arm
 	return { shoulder = a.shoulder:Lerp(b.shoulder, t), pole = a.pole:Lerp(b.pole, t) }
 end
@@ -335,7 +344,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local pose = pointedHold(rig, hold, hold.hip)
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.wall), Ease.smooth(input.wall))
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.sprint), Ease.smooth(input.sprint))
-	pose = blend(rig, pose, aimedHold(rig, hold), Ease.smooth(input.aim))
+	local aim = Ease.smooth(input.aim)
+	pose = blend(rig, pose, aimedHold(rig, hold), aim) * raising(rig, aim)
 	if timeline then
 		tippedBy = GunPose.tipped(gun, (reload :: any).kind, p) * look
 		local tipped = pointedHold(rig, hold, hold.reload)

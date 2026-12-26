@@ -35,12 +35,12 @@ local KINDS: { [string]: Kind } = {
 	bare = { flash = 1, jets = 0, ways = {}, smoke = 1, port = 1, seen = 1 },
 	-- Prongs and slots tear the flash into small tongues that burn out at once.
 	hider = {
-		flash = 0.38,
-		jets = 0.34,
+		flash = 0.48,
+		jets = 0.5,
 		ways = { AHEAD + SIDE * 0.8 + UP * 0.5, AHEAD - SIDE * 0.8 + UP * 0.5, AHEAD - UP * 0.9 },
 		smoke = 1,
 		port = 1,
-		seen = 0.6,
+		seen = 0.85,
 	},
 	comp = {
 		flash = 0.6,
@@ -101,7 +101,8 @@ function Muzzle.blast(gun: Types.Gun, chance: number): Blast
 		flash = if seen then size * kind.flash else 0,
 		jets = if seen then size * kind.jets else 0,
 		ways = kind.ways,
-		lamp = if seen then math.clamp(size * math.max(kind.flash, kind.jets), 0.25, 1.8) else 0,
+		-- The gas glows inside the prongs even when no flame gets out.
+		lamp = math.clamp(size * math.max(kind.flash, kind.jets) * (if seen then 1.5 else 0.7), 0, 1.8),
 		smoke = math.clamp((powder / USUAL) ^ 0.4 * kind.smoke, 0.3, 2.4),
 		port = math.clamp((powder / USUAL) ^ 0.25 * kind.port, 0.4, 2.2),
 		dust = if powder > 4 or (kind == KINDS.brake and powder > 2.5)

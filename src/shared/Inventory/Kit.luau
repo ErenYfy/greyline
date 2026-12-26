@@ -12,6 +12,7 @@ local Kit = {}
 Kit.GUN = "ar556_sentry"
 local MAGAZINE = "mag_ar556_30"
 local AMMO = "ammo_556_fmj"
+local SIGHT = "optic_holo_mini" -- high enough to see over the front sight
 local SPARE_MAGAZINES = 4
 local AMMO_STACKS = 2
 local WORN = { "rig_grimwald_t56", "vest_soft", "daypack" }
@@ -38,6 +39,7 @@ function Kit.give(person: Item, stash: Item, newUid: Inventory.NewUid): { Item }
 	local rifle = Inventory.new(Kit.GUN, newUid())
 	rifle.parts = { magazine = magazine(newUid) }
 	Gunsmith.factory(rifle, newUid)
+	Gunsmith.swap(rifle, rifle.uid, "optic", Inventory.new(SIGHT, newUid()))
 	local items: { Item } = { rifle }
 	for _, id in WORN do
 		table.insert(items, Inventory.new(id, newUid()))
