@@ -72,7 +72,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 		hold, act = at, hands
 	end
 	local pose = BodyPose.solve({ act = act, doing = 1, breath = seconds })
-	for name, side in { Left = -1, Right = 1 } do
+	for name, side in { Left = -1, Right = 1 } :: { [string]: number } do
 		local out = CFrame.Angles(0, 0, APART * side)
 		pose.joints[`{name}Hip`] = out * pose.joints[`{name}Hip`]
 		pose.joints[`{name}Ankle`] *= out:Inverse() -- the soles stay flat
