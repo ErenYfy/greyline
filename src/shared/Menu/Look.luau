@@ -552,7 +552,8 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 			text = keys[i].text,
 			look = true,
 			size = Look.small * s,
-			colour = Look.dim,
+			colour = Look.text,
+			fade = 0.2,
 		})
 		local keyW, keyH = Look.width(keys[i].key, Look.small, s) + px(18, s), px(28, s)
 		right -= keyW + px(8, s)
