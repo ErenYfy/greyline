@@ -144,7 +144,7 @@ local function figure(
 	local unit, row = UNIT * s, px(32, s)
 	local top = foot - math.max(TALL * unit, #lines * row)
 	if #lines > 0 then
-		Look.shade(sheet, 0, top - px(12, s), px(560, s), foot - top + px(24, s), "right", fade)
+		Look.shade(sheet, 0, top - px(20, s), px(620, s), foot - top + px(40, s), "right", fade)
 	end
 	for _, zone in Zones.list do
 		local at, part = StatusLayout.BLOCKS[zone], body.parts[zone]
