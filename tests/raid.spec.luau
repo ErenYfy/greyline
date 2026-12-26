@@ -392,7 +392,7 @@ return {
 			leader = ME,
 			squad = {
 				{ id = ME, name = "Me", ready = false, away = false },
-				{ id = MATE, name = "Mate", ready = true, away = false },
+				{ id = MATE, name = "Mate", soldier = "Old Tom", ready = true, away = false },
 			},
 			invites = { { id = 7, name = "Seven" } },
 			others = {},
@@ -435,6 +435,16 @@ return {
 			end
 			both({ raid = false }) -- the menu itself
 			both({ raid = true }) -- and its second step
+			-- Next to each other: the soldier, whose it is, and whether they're ready.
+			local at: { [string]: any } = {}
+			for _, e in LobbyLayout.solve(view, screen) do
+				if e.text then
+					at[e.text] = e
+				end
+			end
+			local soldier, owner = at["Old Tom"], at["Mate"]
+			assert(soldier.x + soldier.w <= owner.x and soldier.size > owner.size)
+			assert(owner.x + owner.w <= at["Remove"].x)
 			-- Alone you can also go as a drifter.
 			local squad = view.squad
 			view.squad, view.drifter = { squad[1] }, { standing = 1, readyAt = -5 }

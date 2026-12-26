@@ -146,8 +146,8 @@ local lobby: any = {
 	me = 1,
 	leader = 1,
 	squad = {
-		{ id = 1, name = "Eren", ready = false, away = false },
-		{ id = 2, name = "Mika", ready = true, away = false },
+		{ id = 1, name = "Player_One", soldier = "Bjorn", ready = false, away = false },
+		{ id = 2, name = "Mika_the_Long_Name99", soldier = "Mara Voss-Hollmann", ready = true, away = false },
 		{ id = 3, name = "Jonas", ready = false, away = true },
 	},
 	invites = { { id = 4, name = "Tariq" } },
