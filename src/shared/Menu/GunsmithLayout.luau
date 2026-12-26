@@ -45,6 +45,7 @@ export type Output = {
 
 local GunsmithLayout = {}
 
+local NARROW, BESIDE = 6, 3.2 -- in points: how narrow the gun is seen from its end, and how far beside it they stand then
 local FIELD = 24
 -- What is left free around the gun: the lists on both sides, the strip above, and
 -- the numbers and the other strip below.
@@ -462,7 +463,8 @@ function GunsmithLayout.solve(input: Input): Output
 
 	-- Middle: a point on every place.
 	local size = s(POINT)
-	local points: { { x: number, y: number, tx: number, ty: number, spot: Gunsmith.Spot } } = {}
+	type Point = { x: number, y: number, tx: number, ty: number, spot: Gunsmith.Spot }
+	local points: { Point } = {}
 	for _, spot in spots do
 		if not spot.closed then
 			local at = spot.frame.Position
@@ -472,6 +474,34 @@ function GunsmithLayout.solve(input: Input): Output
 			end
 			local x, py = project(input, camera, at)
 			table.insert(points, { x = x, y = py, tx = x, ty = py, spot = spot })
+		end
+	end
+	-- Seen from the front or the back all of them lie on one spot: then they stand
+	-- in a row on either side of the gun, with a line to where they belong.
+	local leftmost, rightmost = math.huge, -math.huge
+	for _, p in points do
+		leftmost = math.min(leftmost, p.tx)
+		rightmost = math.max(rightmost, p.tx)
+	end
+	local ended = #points > 4 and rightmost - leftmost < size * NARROW
+	if ended then
+		table.sort(points, function(a: Point, b: Point): boolean
+			return if a.ty == b.ty then a.tx < b.tx else a.ty < b.ty
+		end)
+		local rows, middle: number = math.ceil(#points / 2), 0
+		for _, p in points do
+			middle += p.ty / #points
+		end
+		for i = 1, #points, 2 do
+			local one, other = points[i], points[i + 1]
+			if other and other.tx < one.tx then
+				one, other = other, one
+			end
+			local y = middle + ((i - 1) / 2 - (rows - 1) / 2) * size * 1.5
+			one.x, one.y = leftmost - size * BESIDE, y
+			if other then
+				other.x, other.y = rightmost + size * BESIDE, y
+			end
 		end
 	end
 	-- Points that would lie on top of each other make room.
@@ -499,7 +529,7 @@ function GunsmithLayout.solve(input: Input): Output
 		p.x = math.clamp(p.x, area.x + size, area.x + area.w - size)
 		p.y = math.clamp(p.y, area.y + size, area.y + area.h - size)
 		if math.abs(p.x - p.tx) + math.abs(p.y - p.ty) > size * 0.8 then
-			line(sheet, p.tx, p.ty, p.x, p.y, math.max(1, s(2)), Look.dim)
+			line(sheet, p.tx, p.ty, p.x, p.y, math.max(1, s(2)), if ended then Look.line else Look.dim)
 		end
 	end
 	for _, p in points do
@@ -512,15 +542,16 @@ function GunsmithLayout.solve(input: Input): Output
 			elseif needed then Look.bad
 			elseif filled then Look.bone
 			else Look.dim
+		local wide = if filled or on or needed then size else size * 0.76 -- the empty ones are quieter
 		table.insert(sheet, {
-			x = p.x - size / 2,
-			y = p.y - size / 2,
-			w = size,
-			h = size,
+			x = p.x - wide / 2,
+			y = p.y - wide / 2,
+			w = wide,
+			h = wide,
 			fill = Look.back,
 			fade = 0.2,
 			line = edge,
-			round = size / 2,
+			round = wide / 2,
 			action = go,
 		})
 		if filled or on then
