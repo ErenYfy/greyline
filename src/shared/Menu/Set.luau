@@ -168,24 +168,25 @@ function Set.stall(trader: string): Sketch.Sketch
 	return s
 end
 
--- What is seen behind the gun that is worked on, from the camera's place: a bench
--- against a wall, far enough back to be out of focus. Dark, so the gun stands out,
--- and lit in the middle, so that a black gun does too.
+-- What is seen behind the gun that is worked on, from the camera's place: a plain
+-- dark wall with a pool of light in its middle, so that a black gun stands out and
+-- nothing else does. Tools and shelves behind it were only in the way.
 function Set.workshop(): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	local z, floor, roof = -19, -6.2, 6.4
-	s:box("concrete", WALL, { -20, floor, z - 1 }, { 20, roof, z })
-	s:box("paint", LOW, { -20, floor, z }, { 20, -1.4, z + 0.06 })
-	s:box("concrete", FLOOR, { -20, floor - 1, z }, { 20, floor, 4 })
-	s:box("concrete", RIB, { -20, roof, z }, { 20, roof + 1, 4 })
-	s:box("concrete", RIB, { -8.4, floor, z }, { -7, roof, z + 1.1 })
-	s:box("concrete", RIB, { 7.6, floor, z }, { 9, roof, z + 1.1 })
-	s:prop("workbench", -0.7, floor, z + 1.7, 0)
-	s:prop("tool_board", -1.4, 3.3, z + 0.02, 0)
-	s:prop("metal_shelf", 5.2, floor, z + 1.1, 0)
-	s:prop("gun_crate", -5.8, floor, z + 2, 6)
-	s:prop("ammo_boxes", -5.7, floor + 2.45, z + 2, -8)
-	s:light(-0.6, 4.6, z + 4, 12, 0.7, WARM)
+	local wall: Sketch.Colour, low: Sketch.Colour = { 62, 64, 64 }, { 40, 45, 43 }
+	local rib: Sketch.Colour, pipe: Sketch.Colour = { 50, 52, 52 }, { 44, 44, 42 }
+	s:box("paint", wall, { -20, -1.5, z - 1 }, { 20, roof, z })
+	s:box("paint", low, { -20, floor, z - 1 }, { 20, -1.5, z + 0.05 })
+	s:box("concrete", low, { -20, floor - 1, z }, { 20, floor, 4 })
+	s:box("concrete", low, { -20, roof, z }, { 20, roof + 1, 4 })
+	for _, x in { -5.2, 2.7 } do
+		s:box("concrete", rib, { x, floor, z }, { x + 0.8, roof, z + 0.7 })
+	end
+	s:box("steel", pipe, { -20, 3.3, z + 0.7 }, { 20, 3.42, z + 0.82 })
+	s:box("steel", pipe, { -20, 3.55, z + 0.7 }, { 20, 3.75, z + 0.9 })
+	s:overlay("leak", -3, 2.2, z + 0.02, 2.4, 5, "south")
+	s:light(-0.4, 1.4, z + 5.5, 11, 0.4, { 255, 240, 222 })
 	return s
 end
 
@@ -194,7 +195,7 @@ end
 Set.GUN_LAMPS = {
 	{ at = { -4, 5, -1.5 }, range = 14, bright = 1.6, colour = { 255, 244, 228 } },
 	{ at = { 6, 0.5, -3 }, range = 13, bright = 0.7, colour = WARM },
-	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 1.8, colour = COLD },
+	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 2.4, colour = COLD },
 } :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
 
 -- Where the soldier has to be on the screen, as shares of it, and how they are
