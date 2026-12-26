@@ -196,6 +196,41 @@ return {
 		end
 		assert(treat)
 	end,
+	["the map shows ways out and quests on its paper, not where you are"] = function()
+		local Charts = harness.shared("Map/Charts")
+		local MapSheet = harness.shared("Menu/MapSheet")
+		local chart = Charts.get("station_street")
+		for _, house in chart.houses do
+			local a = house.at
+			assert(a[1] < a[3] and a[2] < a[4], "a house is inside out")
+			assert(a[1] >= chart.from.x and a[3] <= chart.to.x, "a house is off the paper")
+			assert(a[2] >= chart.from.z and a[4] <= chart.to.z, "a house is off the paper")
+		end
+		local input: any = {
+			x = 30,
+			y = 60,
+			w = 1200,
+			h = 600,
+			s = 2 / 3,
+			chart = chart,
+			ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+			quests = {
+				{ text = "Leave it here", count = "0/1", x = 20, z = -20 },
+				{ text = "And this too", count = "0/1", x = 20, z = -20 },
+				{ text = "Kill 10 miners", count = "4/10" },
+			},
+		}
+		local marks: { any } = {}
+		for _, e in MapSheet.build(input) do
+			assert(e.x >= 29 and e.y >= 59 and e.x + e.w <= 1236 and e.y + e.h <= 670, e.text or "a line")
+			if (e.text == "1" or e.text == "2") and e.round then
+				table.insert(marks, e)
+			end
+		end
+		-- Each quest with a place once on the paper and once in the notes, never on top of each other.
+		assert(#marks == 4 and math.abs(marks[1].x - marks[2].x) >= marks[1].w)
+		assert(Charts.get(nil) == nil and Charts.get("nowhere") == nil)
+	end,
 	["a drop says in advance what the server will say"] = function()
 		local me, crate, roots = scene()
 		local layout = solve(me, { crate })

@@ -24,6 +24,7 @@ local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local MapPage = require("./MapPage")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
@@ -100,7 +101,7 @@ local closerView: SheetView.SheetView
 local lookedAt = 0
 local noticeUntil = 0
 local open = false
-local wounds = false -- your health is shown instead of your gear
+local tab: "Gear" | "Health" | "Map" = "Gear"
 local injuries: { state: Injuries.State, speed: number }? = nil -- in the lobby
 local ill: { input: HealthSheet.Input, sheet: Sheet.Sheet }? = nil -- what is drawn of it
 
@@ -294,7 +295,13 @@ local function draw()
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
 	local around, cash = others(), money()
+	local chart = MapPage.chart()
+	if tab == "Map" and chart == nil then
+		tab = "Gear"
+	end
+	local wounds = tab == "Health"
 	local made = InventoryLayout.solve({
+		map = tab == "Map",
 		width = wide,
 		height = size.Y,
 		scale = scale,
@@ -327,6 +334,8 @@ local function draw()
 	end
 	local sheets = InventorySheet.build(made, {
 		health = health,
+		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
+		chart = chart ~= nil,
 		width = wide,
 		height = size.Y,
 		money = cash,
@@ -348,7 +357,7 @@ local function draw()
 	end
 	mirror.frame.Position = UDim2.fromOffset(made.soldier.x, made.soldier.y)
 	mirror.frame.Size = UDim2.fromOffset(made.soldier.w, made.soldier.h)
-	mirror.frame.Visible = cash == nil -- in the lobby they stand behind the screen
+	mirror.frame.Visible = cash == nil and tab ~= "Map" -- in the lobby they stand behind the screen
 	drawCloser()
 end
 
@@ -549,7 +558,8 @@ local function press(more: boolean, how: Pointer.Press)
 	end
 	if action and not more then
 		if action.name == "tab" then
-			wounds = action.arg
+			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
+			tab = action.arg
 			scroll.worn = 0
 			draw()
 		elseif action.name == "treat" then
@@ -765,7 +775,7 @@ end
 -- While it is open in the lobby: where on the screen your soldier has to stand.
 function InventoryScreen.soldier(): Set.Shot?
 	local made = layout
-	if not open or made == nil or mirror.frame.Visible then
+	if not open or made == nil or mirror.frame.Visible or tab == "Map" then
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
@@ -796,7 +806,19 @@ function InventoryScreen.start()
 		if open then
 			InventoryScreen.close()
 		else
+			if tab == "Map" then
+				tab = "Gear" -- the map has its own key
+			end
 			InventoryScreen.open()
+		end
+	end)
+	Input.onPressed("map", function()
+		if open and tab == "Map" then
+			InventoryScreen.close()
+		elseif MapPage.chart() then
+			InventoryScreen.open()
+			tab = "Map"
+			draw()
 		end
 	end)
 	-- Off with the backpack before a fight. Twice, so nobody loses it by mistake.

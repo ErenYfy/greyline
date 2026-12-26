@@ -6,6 +6,7 @@
 local HealthSheet = require("./HealthSheet")
 local InventoryLayout = require("./InventoryLayout")
 local Look = require("./Look")
+local MapSheet = require("./MapSheet")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
@@ -20,6 +21,8 @@ export type Look = {
 	money: number?, -- what the stash holds; only the lobby has it
 	meters: { Meter },
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
+	map: MapSheet.Input?, -- or the map, over the whole page
+	chart: boolean?, -- there is a map of this place
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
@@ -122,7 +125,7 @@ end
 -- In the lobby only what you wear lets the soldier behind it through.
 local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
-	if look.money == nil then
+	if look.money == nil or look.map then
 		Sheet.box(sheet, 0, 0, look.width, look.height, Look.back, 0.07)
 		return sheet
 	end
@@ -158,8 +161,13 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	})
 	local x = edge + math.floor(190 * s)
 	local tabW = math.floor(112 * s)
-	for i, tab in { "Gear", "Health" } do
-		local on = (tab == "Health") == (look.health ~= nil)
+	local shown = if look.map then "Map" elseif look.health then "Health" else "Gear"
+	local tabs = { "Gear", "Health" }
+	if look.chart then
+		table.insert(tabs, "Map")
+	end
+	for i, tab in tabs do
+		local on = tab == shown
 		add(sheet, {
 			x = x + (i - 1) * tabW,
 			y = math.floor(8 * s),
@@ -174,10 +182,10 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			bold = true,
 			colour = if on then Look.ink else Look.text,
 			align = "middle",
-			action = if on then nil else { name = "tab", arg = tab == "Health" },
+			action = if on then nil else { name = "tab", arg = tab },
 		})
 	end
-	x += tabW * 2 + math.floor(24 * s)
+	x += tabW * #tabs + math.floor(24 * s)
 	for _, meter in look.meters do
 		Look.meter(
 			sheet,
@@ -193,7 +201,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		x += math.floor(216 * s)
 	end
 	local device = look.device or "mouse"
-	local keys = table.clone(KEYS[device])
+	local keys = if look.map then {} else table.clone(KEYS[device])
 	if look.money then
 		local text = `{Sheet.number(look.money)} Marks`
 		local w = Look.width(text, 30, s) + math.floor(30 * s)
@@ -210,7 +218,9 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			align = "right",
 		})
 		Look.keys(sheet, right - w, 0, h, s, keys)
-		filters(sheet, layout, look.filter)
+		if look.map == nil then
+			filters(sheet, layout, look.filter)
+		end
 		Look.nav(sheet, look.width, look.height, s, "stash")
 	else
 		local close = CLOSE[device]
@@ -223,6 +233,11 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		add(sheet, { x = 0, y = y, w = look.width, h = 1, fill = Look.line })
 		Look.keys(sheet, right, y, tall, s, keys)
 	end
+	if look.map then
+		local map = MapSheet.build(look.map)
+		table.move(map, 1, #map, #sheet + 1, sheet)
+		return sheet
+	end
 	for name, column in layout.columns do
 		local at = look.scroll[name] or 0
 		Look.scroll(sheet, column.x + column.w + 5 * s, column.y, column.h, s, layout.content[name], at)
@@ -233,6 +248,9 @@ end
 function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheets
 	local s = layout.scale
 	local columns: { [Column]: Sheet.Sheet } = { worn = {}, carried = {}, other = {} }
+	if look.map then
+		return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
+	end
 	local function seen(box: { column: Column, y: number, h: number }): boolean
 		local column = layout.columns[box.column]
 		return box.y + box.h > column.y and box.y < column.y + column.h

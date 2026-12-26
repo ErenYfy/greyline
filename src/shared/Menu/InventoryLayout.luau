@@ -70,6 +70,7 @@ export type Layout = {
 export type Input = {
 	width: number,
 	height: number,
+	map: boolean?, -- only the map is shown
 	health: boolean?, -- your soldier with cards on them (Menu/HealthSheet) instead of slots
 	lobby: boolean?, -- with the stash, and buttons over it to find things
 	scale: number?, -- a small screen shows it bigger than it would fit
@@ -408,6 +409,11 @@ function InventoryLayout.solve(input: Input): Layout
 			y = holder(column, root, "secure", "Secure box", "Kept when you die", y)
 		end
 		return y
+	end
+
+	if input.map then
+		layout.content = { worn = 0, carried = 0, other = 0 }
+		return layout
 	end
 
 	-- Column one: worn.
