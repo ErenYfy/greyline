@@ -26,7 +26,7 @@ HeadLight.kinds = {
 		wide = 0.7,
 		narrow = 3.4,
 		seen = 0.75,
-		at = CFrame.new(0, 0.42, -0.95),
+		at = CFrame.new(0, 0.56, -0.95),
 		work = true,
 	},
 } :: { [string]: Light }

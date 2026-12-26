@@ -15,6 +15,8 @@ local Screen = {}
 local EDGE = Color3.fromRGB(14, 12, 12) -- dark, not red: it must not look like blood
 local FLINCH = math.rad(1.1) -- for a blow of 30 damage
 
+local FAINTEST = 0.8 -- even a scratch shows which side it came from
+
 local edges: { Frame } = {}
 local colours: ColorCorrectionEffect
 local blur: BlurEffect
@@ -81,7 +83,7 @@ function Screen.show(body: Body.Body, hit: number?, way: Vector3?)
 	pain = Body.inPain(body)
 	if hit and hit > 0 then
 		local strength = math.clamp(hit / 30, 0.3, 2)
-		blow:push(strength * 12)
+		blow:push(math.max(strength, FAINTEST) * 12)
 		local camera = workspace.CurrentCamera
 		if camera then
 			from = Blow.sides(camera.CFrame, way)
