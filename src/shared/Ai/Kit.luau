@@ -173,14 +173,14 @@ local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
 	return nil
 end
 
--- Returns the person, the gun item they hold (nil for someone with a blade) and
--- their clothes.
+-- Returns the person, the gun item they hold (nil for someone with a blade),
+-- their clothes, and their face if they have one of their own.
 function Kit.make(
 	kind: Kinds.Kind,
 	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid
-): (Items.Item, Items.Item?, string)
+): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
@@ -271,7 +271,9 @@ function Kit.make(
 		return false
 	end)
 	local uniform = if look then look.uniform else kind.uniforms[math.floor(random() * #kind.uniforms) + 1]
-	return person, gun, uniform
+	local heads = if look then look.heads else nil
+	local head = if heads then heads[math.floor(random() * #heads) + 1] else nil
+	return person, gun, uniform, head
 end
 
 -- Fills the gun's own magazine again, for enemies with nowhere to keep spares.

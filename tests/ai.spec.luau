@@ -393,10 +393,15 @@ return {
 	["some drifters are miners, in the whole outfit"] = function()
 		local made, miners = 0, 0
 		for seed = 1, 200 do
-			local person, _, uniform = Kit.make(Kinds.get("drifter"), 0.5, arena.random(seed), function()
-				made += 1
-				return `m{made}`
-			end)
+			local person, _, uniform, head = Kit.make(
+				Kinds.get("drifter"),
+				0.5,
+				arena.random(seed),
+				function()
+					made += 1
+					return `m{made}`
+				end
+			)
 			local worn = Worn.list(person)
 			local dressed = uniform == "uniform_miner"
 			miners += if dressed then 1 else 0
@@ -404,6 +409,8 @@ return {
 				assert(not dressed or table.find(worn, id), `a miner without {id}`)
 			end
 			assert(not dressed or person.parts.armor == nil, "armor over the jacket")
+			assert((head ~= nil) == dressed, "only miners have coal on their face")
+			assert(head == nil or Shapes.get(head), `no head {head}`)
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
 	end,

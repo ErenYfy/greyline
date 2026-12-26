@@ -65,6 +65,7 @@ export type Kind = {
 export type Look = {
 	chance: number, -- how many of them look like this, 0 to 1
 	uniform: string,
+	heads: { string }?, -- faces of their own, one of these
 	wears: { [Items.Slot]: { string } },
 }
 
@@ -169,6 +170,7 @@ local kinds: { [string]: Kind } = {
 			{
 				chance = 0.35,
 				uniform = "uniform_miner",
+				heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
 				wears = {
 					helmet = { "helmet_miner" },
 					rig = { "rig_miner" },

@@ -19,7 +19,13 @@ local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 local Wear = {}
 
 -- Everybody's own head. It lies over the plain one, which has only a smile.
+-- Some enemies have another one, in their attribute Head.
 local HEAD = "head_soldier"
+
+local function headOf(character: Model): string
+	local own = character:GetAttribute("Head")
+	return if type(own) == "string" and not Models.missing(`Wear/{own}`) then own else HEAD
+end
 
 local SWINGS = { "NightVisionDown", "VisorDown" }
 
@@ -126,7 +132,8 @@ local function dress(character: Model)
 		return
 	end
 	local ids = Worn.read(text)
-	table.insert(ids, HEAD)
+	local head = headOf(character)
+	table.insert(ids, head)
 	local names = {}
 	for _, id in ids do
 		table.insert(names, `Wear/{id}`)
@@ -176,7 +183,7 @@ local function dress(character: Model)
 		local key = `{piece.item}/{piece.name}`
 		now.welds[key], now.turns[key] = weld, source.CFrame.Rotation
 		mesh.Parent = gear
-		if piece.item == HEAD then
+		if piece.item == head then
 			-- Only for this player's eyes: bullets still hit it, and on the server
 			-- it is as solid as before.
 			body.Transparency = 1
