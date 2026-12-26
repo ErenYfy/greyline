@@ -2,6 +2,7 @@
 -- Being found by a drifter is bad, but there is always time to do something.
 local fights = require("./fights")
 local harness = require("./harness")
+local Cover = harness.shared("Ai/Cover")
 local Gunner = harness.shared("Ai/Gunner")
 local Vector3 = harness.Vector3
 
@@ -42,5 +43,33 @@ return {
 		assert(Gunner.inTheWay({ Vector3.new(0, 3, -20) }, origin, ahead, 60))
 		assert(not Gunner.inTheWay({ Vector3.new(0, 17, -20) }, origin, ahead, 60))
 		assert(not Gunner.inTheWay({ Vector3.new(0, -160, -20) }, origin, ahead, 60))
+	end,
+	["someone with the gun in a wall steps back, or sideways when something is behind"] = function()
+		local ahead = Vector3.new(0, 0, -1)
+		local function out(walled: (any) -> boolean, try: number): any
+			return Cover.out({
+				clear = function(_, to)
+					return not walled(to)
+				end,
+				ground = function(at)
+					return at
+				end,
+			}, Vector3.zero, ahead, try)
+		end
+		local back = out(function(to)
+			return to.Z < -1
+		end, 0)
+		assert(back and back.Z > 4, "straight back")
+		local side = out(function(to)
+			return math.abs(to.Z) > 1
+		end, 0)
+		assert(side and math.abs(side.X) > 4, "to the side")
+		local again = out(function()
+			return false
+		end, 1)
+		assert(math.abs(again.X) > 1, "another way the next time")
+		assert(out(function()
+			return true
+		end, 0) == nil)
 	end,
 }

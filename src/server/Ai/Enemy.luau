@@ -79,6 +79,9 @@ export type Enemy = {
 	pace: number, -- studs a second right now
 	fighting: boolean?,
 	reelTill: number, -- thrown off its stride by a hit
+	jammedAt: number?, -- since when the barrel is in a wall while it wants to shoot
+	out: { to: Vector3, till: number }?, -- on its way out of there
+	outs: number, -- how often it tried
 }
 
 -- Somebody it could see: a living player.
@@ -111,6 +114,7 @@ local REFILLS = 3
 local PITCH_STEP = 2
 local REEL, FOOTING = 0.4, 1.3 -- seconds a hit stops someone, and until the next one can
 local REELS = 1.2 -- toughness up to which it does
+local JAMMED, OUT_TIME = 1.2, 0.8 -- seconds with the barrel in a wall, and to step out of there
 local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to everybody
 local WILD = 3 -- degrees a throw is off at most
 local OUT = 1.2 -- studs in front of the head where a grenade leaves the hand
@@ -197,6 +201,9 @@ function Enemy.new(spec: Spec): Enemy
 		far = false,
 		pace = 0,
 		reelTill = 0,
+		jammedAt = nil,
+		out = nil,
+		outs = 0,
 	}
 	local worn: { Items.Item } = {}
 	for _, item in parts do
@@ -538,8 +545,11 @@ local function shoot(
 		return
 	end
 	if not Eyes.clear(e.head.Position, muzzle) then
-		return -- the barrel is through a wall
+		-- The barrel is through a wall. If it stays there, step away from it.
+		e.jammedAt = e.jammedAt or now
+		return
 	end
+	e.jammedAt, e.outs = nil, 0
 	if target.visible and not Eyes.clear(muzzle, target.point) then
 		-- Only the head shows from here, or nothing does.
 		if target.head == nil or not Eyes.clear(muzzle, target.head) then
@@ -561,6 +571,32 @@ local function shoot(
 	end
 end
 
+-- Squeezed in so that the gun is in a wall: goes straight for a free place. A
+-- path is no help, there is none from in between two things.
+local function stepOut(e: Enemy, now: number)
+	local out = e.out
+	if out then
+		if now < out.till and e.healTill == nil then
+			return
+		end
+		e.out, e.jammedAt = nil, nil
+		Walker.stop(e.walker)
+	end
+	local since = e.jammedAt
+	if since == nil or now - since < JAMMED or e.healTill then
+		return
+	end
+	local to = Cover.out({ clear = Eyes.clear, ground = Eyes.ground }, feet(e), e.gunner.direction, e.outs)
+	e.outs += 1
+	e.jammedAt = nil
+	if to then
+		Walker.stop(e.walker)
+		e.out = { to = to, till = now + OUT_TIME }
+		e.humanoid:MoveTo(to)
+		e.humanoid.Jump = e.outs > 2 -- something low holds it
+	end
+end
+
 -- Every frame: walk, turn, aim, shoot. `others` are all living enemies.
 function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	local order = e.order
@@ -576,7 +612,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	if now < e.reelTill then
 		pace = math.min(pace, SLOWEST)
 	end
-	local moves = order.move ~= nil and e.healTill == nil
+	local moves = (order.move ~= nil or e.out ~= nil) and e.healTill == nil
 	local left = Walker.left(e.walker)
 	if left and moves then
 		pace = math.min(pace, math.sqrt(2 * LOSE * 0.6 * left)) -- no dead stop at the end
@@ -591,7 +627,10 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	if math.abs(speed - e.humanoid.WalkSpeed) > 0.4 or speed == pace then
 		e.humanoid.WalkSpeed = speed
 	end
-	Walker.step(e.walker, if e.healTill then nil else order.move, now)
+	stepOut(e, now)
+	if e.out == nil then
+		Walker.step(e.walker, if e.healTill then nil else order.move, now)
+	end
 	if e.far then
 		e.humanoid.AutoRotate, e.turn.Enabled = true, false
 		return
@@ -602,6 +641,9 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	local arms = e.arms
 	local busy = e.healTill ~= nil or e.throwing ~= nil or now < e.busyTill
 	local target = if busy then nil else aimAt(order)
+	if target == nil then
+		e.jammedAt = nil
+	end
 	local toward = if e.throwing
 		then e.throwing.at - e.head.Position
 		elseif order.look then order.look - e.head.Position

@@ -22,8 +22,12 @@ Cover.EYE = Vector3.new(0, 4.6, 0)
 Cover.LOW = Vector3.new(0, 3.4, 0) -- top of a crouched head
 Cover.CHEST = Vector3.new(0, 3.2, 0)
 
+local KNEE = Vector3.new(0, 1.2, 0)
+
 local RINGS = { 5, 11, 18, 27, 38 }
 local AROUND = 12
+local OUT = 5 -- studs to step away from a wall the gun is in
+local TURNS = { 180, 135, -135, 90, -90, 45, -45, 0 } -- degrees off where the gun points, best first
 local PEEK = 3.6 -- studs to lean out sideways
 local TOO_CLOSE = 14 -- studs from the threat
 
@@ -110,6 +114,21 @@ function Cover.find(
 	-- Nothing to shoot from. Hiding is still better than standing there.
 	local first = tries[1]
 	return if first then { position = first.at, low = first.low, peek = first.at } else nil
+end
+
+-- A step to get the gun out of a wall it points into: backwards when that is
+-- free, another way the next time it's tried. Nil when nothing is free.
+function Cover.out(map: Map, from: Vector3, gun: Vector3, try: number): Vector3?
+	local way = gun * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.01 then way.Unit else Vector3.zAxis
+	for i = 0, #TURNS - 1 do
+		local turn = TURNS[(try + i) % #TURNS + 1]
+		local to = from + CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(way) * OUT
+		if map.clear(from + Cover.CHEST, to + Cover.CHEST) and map.clear(from + KNEE, to + KNEE) then
+			return to
+		end
+	end
+	return nil
 end
 
 return Cover
