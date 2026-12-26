@@ -22,13 +22,13 @@ local TURN = math.rad(180 + 20) -- a little to their right, so the gun is seen f
 -- A long gun: where its grip is, seen from the upper torso, the lean of the muzzle to
 -- the outside and to the front, and the turn that shows its side to the camera.
 local UP = Vector3.new(1.7, 0.45, -0.75)
-local OUTWARDS, AHEAD = math.rad(22), math.rad(8)
+local OUTWARDS, AHEAD = math.rad(20), math.rad(-7)
 local SIDE = CFrame.Angles(0, math.rad(-82), 0) * CFrame.Angles(math.rad(90), 0, 0)
 -- The hand is as wide as the arm, so the grip is inside it, in the gun's own space.
-local GRIP = Vector3.new(-0.05, -0.15, 0.05)
+local GRIP = Vector3.new(-0.02, -0.22, 0)
 -- The muzzle has to stay on the screen, this high above the middle of the upper
 -- torso. A longer gun is held lower by up to LOWER, then leans further out.
-local TOP, LOWER = 2.7, 1.1
+local TOP, LOWER = 2.9, 1.1
 -- A pistol: the grip again, and which way it points.
 local PISTOL = CFrame.new(1.1, -1.24, -0.95)
 	* CFrame.Angles(0, math.rad(50), 0)
