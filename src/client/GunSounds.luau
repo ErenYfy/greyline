@@ -7,6 +7,7 @@ local SoundService = game:GetService("SoundService")
 
 local Ears = require("./Ears")
 local Sounds = require(ReplicatedStorage.Shared.Guns.Sounds)
+local Walls = require("./Walls")
 
 local GunSounds = {}
 
@@ -15,7 +16,7 @@ local SPEED_OF_SOUND = 1225 -- studs per second
 
 local turn = 0
 
-local function play(takes: { string }, volume: number, parent: Instance, range: number?)
+local function play(takes: { string }, volume: number, parent: Instance, range: number?, from: Vector3?)
 	if #takes == 0 then
 		return
 	end
@@ -30,6 +31,9 @@ local function play(takes: { string }, volume: number, parent: Instance, range: 
 		sound.RollOffMaxDistance = range
 	end
 	sound.SoundGroup = Ears.group
+	if from then
+		Walls.muffle(sound, from)
+	end
 	sound.Parent = parent
 	sound:Play()
 	Debris:AddItem(sound, 6)
@@ -59,9 +63,9 @@ function GunSounds.shotAt(set: string, position: Vector3, loud: number)
 		spot.Parent = workspace.Terrain
 		-- A silenced gun has no far recording: nobody is meant to hear it there.
 		if distance < FAR or #sounds.far == 0 then
-			play(sounds.shot, volume, spot, math.min(1200, carries))
+			play(sounds.shot, volume, spot, math.min(1200, carries), position)
 		else
-			play(sounds.far, volume, spot, carries)
+			play(sounds.far, volume, spot, carries, position)
 		end
 		Debris:AddItem(spot, 6)
 	end)
