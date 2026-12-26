@@ -243,7 +243,7 @@ local SPARKS: Puff = {
 }
 
 recipes.hit_stone = {
-	puffs = { dust({ 212, 204, 190 }, 6, 1.15, 0.1), bits("chips", { 92, 88, 82 }, 7, 0.08, 0.2) },
+	puffs = { dust({ 186, 180, 168 }, 5, 1.1, 0.15), bits("chips", { 92, 88, 82 }, 7, 0.08, 0.2) },
 }
 recipes.hit_brick = {
 	puffs = { dust({ 164, 122, 104 }, 5, 1, 0.45), bits("chips", { 150, 88, 68 }, 7, 0.07, 0.5) },
