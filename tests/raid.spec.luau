@@ -379,6 +379,8 @@ return {
 					local fits = e.soft
 						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
+					-- The hands with the bandage are where prompts stand.
+					assert(e.text ~= "Bandage" or ended or e.y > size[2] * 0.85, e.y)
 				end
 			end
 		end
