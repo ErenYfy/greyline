@@ -150,6 +150,52 @@ return {
 			end
 		end
 	end,
+	["your health stands around you, and a click treats the part it is on"] = function()
+		local Body = harness.shared("Health/Body")
+		local HealthSheet = harness.shared("Menu/HealthSheet")
+		local Sheet = harness.shared("Menu/Sheet")
+		local Treat = harness.shared("Health/Treat")
+		local Zones = harness.shared("Health/Zones")
+		local me = scene()
+		local layout = Layout.solve({
+			width = 1280,
+			height = 720,
+			health = true,
+			person = me,
+			others = {},
+			scroll = {},
+		})
+		for _, zone in layout.zones do
+			assert(zone.column ~= "worn", "no slots under the cards")
+		end
+		local body = Body.new()
+		body.parts.leftLeg.heavy, body.parts.head.hp = true, 20
+		local column = layout.columns.worn
+		local input: any =
+			{ w = column.w, h = column.h, s = layout.scale, body = body, best = "Tourniquet", now = 0 }
+		local sheet = HealthSheet.build(input)
+		for _, card in HealthSheet.cards(input) do
+			assert(card.x >= 0 and card.x + card.w <= column.w and card.y + card.h <= column.h, card.zone)
+			local x, y = card.x + card.w / 2, card.y + card.h / 2
+			assert(HealthSheet.at(input, x, y) == card.zone)
+			local action = Sheet.at(sheet, x, y)
+			local hurt = card.zone == "leftLeg" or card.zone == "head"
+			assert((action ~= nil) == hurt and (not hurt or action.arg == card.zone))
+		end
+		assert(#HealthSheet.cards(input) == #Zones.list)
+		-- What closes the leg does nothing for the head.
+		local strap =
+			{ medical = harness.shared("Items").get("tourniquet").medical, item = new("tourniquet") }
+		assert(Treat.pick(body, { strap }, "leftLeg") == strap and Treat.pick(body, { strap }, "head") == nil)
+		-- At home it says what the last raid left, and what it costs.
+		input.body, input.best, input.money = nil, nil, 5000
+		input.injuries = { speed = 1, state = { at = 0, parts = { head = { share = 0.5 } } } }
+		local treat = false
+		for _, e in HealthSheet.build(input) do
+			treat = treat or (e.action ~= nil and e.action.name == "treat")
+		end
+		assert(treat)
+	end,
 	["a drop says in advance what the server will say"] = function()
 		local me, crate, roots = scene()
 		local layout = solve(me, { crate })

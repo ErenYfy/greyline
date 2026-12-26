@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|details] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|details|health|hurt] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -71,7 +71,8 @@ fill(me.parts.backpack, {
 	found(new("electric_motor")),
 	found(new("coffee_can")),
 })
-if scene == "stash" then
+local wounds = scene == "health" or scene == "hurt"
+if scene == "stash" or scene == "hurt" then
 	local stash = new("@stash")
 	fill(stash, {
 		gun("vd54_steppe", 9),
@@ -148,6 +149,7 @@ else
 	others = { crate, body }
 end
 
+local lobby = scene ~= "raid" and scene ~= "health"
 local screen, height = tonumber(process.args[4]) or 1920, tonumber(process.args[5]) or 1080
 local pan = tonumber(process.args[6]) or 0
 local scale = Zoom.scale(screen, height)
@@ -155,9 +157,10 @@ local width = math.max(screen, math.floor(1920 * scale + 0.5))
 local layout = Layout.solve({
 	width = width,
 	height = height,
-	lobby = scene ~= "raid",
+	lobby = lobby,
 	scale = scale,
 	person = me,
+	health = wounds,
 	others = others,
 	opened = opened,
 	scroll = {},
@@ -178,13 +181,42 @@ local meters: { any } = {
 		colour = Look.weight,
 	},
 }
-if scene ~= "raid" then
+if lobby then
 	meters = { meters[4] } -- nobody is hurt in the lobby
 end
+local health: any = nil
+if wounds then
+	local Body = harness.shared("Health/Body")
+	local body = Body.new()
+	local parts = body.parts
+	parts.thorax.hp, parts.thorax.light = 61, true
+	parts.leftLeg.hp, parts.leftLeg.heavy, parts.leftLeg.broken = 22, true, true
+	parts.rightArm.hp = 0
+	parts.stomach.hp = 48
+	health = {
+		w = layout.columns.worn.w,
+		h = layout.columns.worn.h,
+		s = scale,
+		now = 1000,
+		money = 60000,
+	}
+	if lobby then
+		health.injuries = {
+			speed = 1,
+			state = {
+				at = 700,
+				parts = { leftLeg = { share = 0.4, broken = true }, head = { share = 0.62 } },
+			},
+		}
+	else
+		health.body, health.best = body, "Tourniquet"
+	end
+end
 local sheets = InventorySheet.build(layout, {
+	health = health,
 	width = width,
 	height = height,
-	money = if scene ~= "raid" then 60000 else nil,
+	money = if lobby then 60000 else nil,
 	meters = meters,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",

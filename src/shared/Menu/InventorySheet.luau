@@ -3,6 +3,7 @@
 -- one for each column, which scrolls and is cut off at its edges. In the lobby
 -- your soldier stands behind it for real (Menu/Set), so the worn column has no
 -- background of its own.
+local HealthSheet = require("./HealthSheet")
 local InventoryLayout = require("./InventoryLayout")
 local Look = require("./Look")
 local LootRoll = require("../Inventory/LootRoll")
@@ -18,6 +19,7 @@ export type Look = {
 	height: number,
 	money: number?, -- what the stash holds; only the lobby has it
 	meters: { Meter },
+	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
@@ -154,7 +156,28 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		colour = Look.text,
 		bold = true,
 	})
-	local x = edge + math.floor(220 * s)
+	local x = edge + math.floor(190 * s)
+	local tabW = math.floor(112 * s)
+	for i, tab in { "Gear", "Health" } do
+		local on = (tab == "Health") == (look.health ~= nil)
+		add(sheet, {
+			x = x + (i - 1) * tabW,
+			y = math.floor(8 * s),
+			w = tabW - math.floor(6 * s),
+			h = h - math.floor(16 * s),
+			fill = if on then Look.bone else Look.cell,
+			over = if on then nil else Look.line,
+			text = tab,
+			look = true,
+			flat = on,
+			size = Look.body * s,
+			bold = true,
+			colour = if on then Look.ink else Look.text,
+			align = "middle",
+			action = if on then nil else { name = "tab", arg = tab == "Health" },
+		})
+	end
+	x += tabW * 2 + math.floor(24 * s)
 	for _, meter in look.meters do
 		Look.meter(
 			sheet,
@@ -273,6 +296,9 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			key = tile.key,
 			fade = if look.dragging == tile.item.uid then ON_THE_MOUSE elseif away then STEPPED_BACK else nil,
 		})
+	end
+	if look.health then
+		columns.worn = HealthSheet.build(look.health)
 	end
 	return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
 end

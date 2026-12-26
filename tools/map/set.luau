@@ -1,8 +1,8 @@
 --!strict
 -- Writes the place behind the menus (Shared/Menu/Set) for tools/map/render.py:
---   lune run tools/map/set <out folder> [figure [home]]
+--   lune run tools/map/set <out folder> [figure [home | <trader>]]
 -- With "figure" plain blocks stand where the soldier does. "home" is
--- the place after a raid. Prints the camera the way render.py takes it.
+-- the place after a raid, a trader's name their stall. Prints the camera the way render.py takes it.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -14,10 +14,17 @@ local Soldier = harness.shared("Wear/Soldier")
 local Stand = harness.shared("Menu/Stand")
 local Surfaces = harness.shared("Map/Surfaces")
 
-local home = process.args[3] == "home"
+local trader = if process.args[3] ~= "home" then process.args[3] else nil
+local home = process.args[3] ~= nil
+local shot = if trader then Set.TRADE elseif home then Set.HOME else Set.MENU
 local sketch = Set.sketch(home)
+if trader then
+	local stall = Set.stall(trader)
+	table.move(stall.pieces, 1, #stall.pieces, #sketch.pieces + 1, sketch.pieces)
+	table.move(stall.lights, 1, #stall.lights, #sketch.lights + 1, sketch.lights)
+end
 if process.args[2] == "figure" then
-	local pose = Stand.pose(Guns.get("ar556_sentry"), 0)
+	local pose = if trader then Stand.trade(0) else Stand.pose(Guns.get("ar556_sentry"), 0)
 	for name, size in Soldier.SIZES do
 		local at = pose.parts[name]
 		local x, y, z = at:ToOrientation()
@@ -32,7 +39,7 @@ if process.args[2] == "figure" then
 			solid = true,
 		})
 	end
-	local at = assert(pose.gun, "no gun").Position
+	local at = if pose.gun then pose.gun.Position else harness.Vector3.new(0, -5, 0)
 	sketch:box(
 		"steel",
 		{ 40, 42, 44 },
@@ -40,7 +47,7 @@ if process.args[2] == "figure" then
 		{ at.X + 0.2, at.Y + 0.2, at.Z + 0.2 }
 	)
 end
-if home then
+if home and not trader then
 	-- Boxes about as big as real finds.
 	local Spread = harness.shared("View/Spread")
 	local sizes = {}
@@ -63,7 +70,7 @@ if home then
 		end
 	end
 end
-local eye = Set.camera((if home then Set.HOME else Set.MENU), 16 / 9)
+local eye = Set.camera(shot, 16 / 9)
 local to = eye * harness.Vector3.new(0, 0, -10)
 print(
 	string.format(
@@ -74,7 +81,7 @@ print(
 		to.X,
 		to.Y,
 		to.Z,
-		(if home then Set.HOME else Set.MENU).field
+		shot.field
 	)
 )
 fs.writeFile(
