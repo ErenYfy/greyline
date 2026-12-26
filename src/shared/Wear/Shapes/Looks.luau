@@ -292,14 +292,14 @@ local shapes: { [string]: Types.Shape | string } = {
 			{
 				name = "Head_Hair",
 				body = "Head",
-				centre = Vector3.new(-0.0019, -0.1067, 0.0325),
-				size = Vector3.new(1.4706, 1.6581, 1.4135),
+				centre = Vector3.new(0.0024, -0.1067, 0.046),
+				size = Vector3.new(1.5251, 1.6581, 1.4405),
 			},
 			{
 				name = "Head_Under",
 				body = "Head",
-				centre = Vector3.new(-0.0051, -0.3679, 0.0411),
-				size = Vector3.new(1.4281, 1.1357, 1.3422),
+				centre = Vector3.new(-0.0081, -0.3679, 0.065),
+				size = Vector3.new(1.4962, 1.1357, 1.3899),
 			},
 		},
 	},
