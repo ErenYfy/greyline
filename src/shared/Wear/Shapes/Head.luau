@@ -36,6 +36,17 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 	},
+	head_soldier = {
+		kind = "head",
+		pieces = {
+			{
+				name = "Head_Face",
+				body = "Head",
+				centre = Vector3.new(0, 0, 0),
+				size = Vector3.new(1.2, 1.2, 1.2),
+			},
+		},
+	},
 	hat_ballcap = {
 		kind = "hat",
 		pieces = {

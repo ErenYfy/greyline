@@ -175,7 +175,7 @@ return {
 			end
 		end
 		for id, shape in Shapes.all do
-			assert(shape.kind == "uniform" or Items.get(id), `{id} has no item`)
+			assert(shape.kind == "uniform" or shape.kind == "head" or Items.get(id), `{id} has no item`)
 		end
 	end,
 	["every helmet part goes on a helmet that has its slot"] = function()

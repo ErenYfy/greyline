@@ -393,6 +393,7 @@ return {
 	hat_ushanka = { Head_Hat = "3f434c" },
 	hat_watchcap = { Head_Hat = "68593d" },
 	hat_widebrim = { Head_Hat = "1c1a19" },
+	head_soldier = { Head_Face = "d6ae8e" },
 	headset_quillmere_c3 = {
 		Head_Band = "1f1e20",
 		Head_Cups = "6b5330",

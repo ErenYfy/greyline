@@ -22,7 +22,7 @@ OUT = "src/shared/Wear/Shapes"
 FILES = {
     "Helmets": ("helmet",),
     "HelmetParts": ("hp",),
-    "Head": ("hat", "headset", "eyes", "face"),
+    "Head": ("hat", "headset", "eyes", "face", "head"),
     "Armor": ("armor",),
     "Carriers": ("carrier",),
     "Rigs": ("rig",),
