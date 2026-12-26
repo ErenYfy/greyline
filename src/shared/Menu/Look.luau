@@ -170,6 +170,7 @@ export type Button = {
 	text: string,
 	note: string?, -- on the right
 	noteColour: Colour?,
+	noteSize: number?,
 	size: number?,
 	main: boolean?, -- filled with bone: one on a screen
 	bare: boolean?, -- only letters until the mouse is on it
@@ -219,7 +220,7 @@ function Look.button(
 			h = h,
 			text = button.note,
 			look = true,
-			size = Look.small * s,
+			size = (button.noteSize or Look.small) * s,
 			colour = button.noteColour or Look.dim,
 			align = "right",
 		})
@@ -641,9 +642,51 @@ Look.more = {
 	{ page = "settings", text = "Settings" },
 } :: { Page }
 
-Look.NAV = 60 -- height of the strip with all pages along the bottom
+Look.NAV = 60 -- height of the strip with all pages along the bottom, and of the one at the top
+Look.EDGE = 36 -- how far everything stays away from the sides
 
-function Look.nav(sheet: Sheet.Sheet, width: number, height: number, s: number, page: string)
+-- The strip along the top of a page: its name, and on the right a quiet fact.
+function Look.top(sheet: Sheet.Sheet, width: number, s: number, title: string, note: string?)
+	local h = px(Look.NAV, s)
+	local edge = math.floor((width - 1920 * s) / 2) + px(Look.EDGE, s)
+	add(sheet, { x = 0, y = 0, w = width, h = h, fill = Look.back, cover = true })
+	add(sheet, { x = 0, y = h, w = width, h = 1, fill = Look.line })
+	add(sheet, {
+		x = edge,
+		y = 0,
+		w = px(500, s),
+		h = h,
+		text = title,
+		look = true,
+		size = 34 * s,
+		colour = Look.text,
+		bold = true,
+	})
+	if note then
+		add(sheet, {
+			x = width - edge - px(900, s),
+			y = 0,
+			w = px(900, s),
+			h = h,
+			text = note,
+			look = true,
+			size = 30 * s,
+			colour = Look.text,
+			bold = true,
+			align = "right",
+		})
+	end
+end
+
+-- An amber dot on a page says that something waits there: `notes`, by page.
+function Look.nav(
+	sheet: Sheet.Sheet,
+	width: number,
+	height: number,
+	s: number,
+	page: string,
+	notes: { [string]: string }?
+)
 	local h = px(Look.NAV, s)
 	local y = height - h
 	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, cover = true })
@@ -671,6 +714,17 @@ function Look.nav(sheet: Sheet.Sheet, width: number, height: number, s: number, 
 			align = "middle",
 			action = if on then nil else { name = "go", arg = tab.page },
 		})
+		if notes and notes[tab.page] and not on then
+			local dot = math.max(5, px(9, s))
+			local after = (wide + Look.width(tab.text, Look.body, s)) // 2 + px(4, s)
+			add(sheet, {
+				x = edge + (i - 1) * wide + after,
+				y = y + px(17, s),
+				w = dot,
+				h = dot,
+				fill = Look.amber,
+			})
+		end
 	end
 end
 

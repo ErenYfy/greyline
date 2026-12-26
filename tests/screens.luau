@@ -74,11 +74,11 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 		page(TraderLayout, `trader {trader.id}`, {
 			records = data.traders,
 			trader = trader.id,
+			mode = if random() < 0.5 then "buy" else "sell",
 			pick = if random() < 0.7 then any(Traders.offers(trader.id)).id else nil,
 			count = 1,
 			table = sold,
-			shelfScroll = 0,
-			stashScroll = 0,
+			scroll = 0,
 		})
 		page(QuestLayout, `quests of {trader.id}`, { tab = trader.id })
 	end

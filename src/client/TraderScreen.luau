@@ -3,6 +3,7 @@
 -- from the same code the server uses; the server still decides.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Counter = require("./Counter")
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local HomeClient = require("./HomeClient")
 local Input = require("./Input")
@@ -14,10 +15,13 @@ local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
 local Traders = require(ReplicatedStorage.Shared.Traders)
+local Types = require(ReplicatedStorage.Shared.Items.Types)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local TraderScreen = {}
 
 local NOTICE = 3 -- seconds
+local SHOWN = 4 -- of something that comes in a pack, more are shown as one
 
 local open = false
 local records: { [string]: Deals.Record } = {}
@@ -27,7 +31,8 @@ local filter: string? = nil
 local pick: string? = nil
 local count = 1
 local onTable: { string } = {}
-local scroll = { shelf = 0, stash = 0 }
+local mode: TraderLayout.Mode = "buy"
+local scroll = 0
 local areas: TraderLayout.Areas? = nil
 local notice: string? = nil
 local noticeUntil = 0
@@ -43,7 +48,7 @@ function TraderScreen.open(): string?
 	end
 	open = true
 	clear()
-	scroll.shelf, scroll.stash = 0, 0
+	mode, filter, scroll = "buy", nil, 0
 	Net.event("TraderAsk"):FireServer("look")
 	return nil
 end
@@ -54,13 +59,15 @@ end
 
 local actions: { [string]: (arg: any) -> () } = {
 	trader = function(id: string)
-		trader, filter = id, nil
+		trader, filter, scroll = id, nil, 0
 		clear()
-		scroll.shelf = 0
+	end,
+	mode = function(new: TraderLayout.Mode)
+		mode, filter, scroll = new, nil, 0
+		clear()
 	end,
 	filter = function(kind: string?)
-		filter = kind
-		scroll.shelf = 0
+		filter, scroll = kind, 0
 	end,
 	pick = function(id: string)
 		clear()
@@ -130,16 +137,50 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 		records = records,
 		progress = ProgressClient.get(),
 		repairs = { guns = HomeClient.help("fix_guns"), armor = HomeClient.help("fix_armor") },
+		mode = mode,
 		trader = trader,
 		filter = filter,
 		pick = pick,
 		count = count,
 		table = onTable,
-		shelfScroll = scroll.shelf,
-		stashScroll = scroll.stash,
+		scroll = scroll,
 		notice = if os.clock() < noticeUntil then notice else nil,
 	})
 	return sheet
+end
+
+-- Who stands behind the table.
+function TraderScreen.keeper(): string
+	return trader
+end
+
+-- What lies on it: what you look at, or what you want to sell.
+function TraderScreen.goods(): { Counter.Good }
+	local goods: { Counter.Good } = {}
+	local offer = if pick then Traders.offer(trader, pick) else nil
+	if offer then
+		for i = 1, if offer.count > SHOWN then 1 else offer.count do
+			table.insert(goods, { key = `{trader} {offer.id} {i}`, id = offer.item })
+		end
+		return goods
+	end
+	local root = InventoryClient.stash()
+	local grids: { { Types.Placed } } = root and root.grids or {}
+	local items: { [string]: Items.Item } = {}
+	for _, placed in grids[1] or {} do
+		items[placed.item.uid] = placed.item
+	end
+	for _, uid in onTable do
+		local item = items[uid]
+		local def = item and Items.get(item.id)
+		if item and def then
+			table.insert(
+				goods,
+				{ key = uid, id = item.id, look = if def.gun then Written.write(item) else nil }
+			)
+		end
+	end
+	return goods
 end
 
 function TraderScreen.start()
@@ -161,14 +202,12 @@ function TraderScreen.start()
 		if not open or Input.inMenu() or now == nil then
 			return false
 		end
-		local x = Pointer.onPage().X
-		local before = scroll.shelf + scroll.stash
-		if x < now.shelf.x + now.shelf.w then
-			scroll.shelf = math.clamp(scroll.shelf + pixels, 0, now.shelf.most)
-		elseif x >= now.stash.x then
-			scroll.stash = math.clamp(scroll.stash + pixels, 0, now.stash.most)
+		local at, before = Pointer.onPage(), scroll
+		if at.X < now.shelf.x or at.X > now.shelf.x + now.shelf.w then
+			return false
 		end
-		return scroll.shelf + scroll.stash ~= before
+		scroll = math.clamp(scroll + pixels, 0, now.shelf.most)
+		return scroll ~= before
 	end)
 end
 

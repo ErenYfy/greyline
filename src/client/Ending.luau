@@ -99,7 +99,8 @@ local function room(body: Model): (from: Vector3, to: Vector3) -> number
 	end
 end
 
--- Your own body was hidden while you looked out of it.
+-- Your own body was hidden while you looked out of it, and Roblox goes on
+-- hiding it, so this has to be said again in every frame.
 local function appear(body: Model)
 	for _, thing in body:GetDescendants() do
 		if thing:IsA("BasePart") then
@@ -127,8 +128,8 @@ local function stepDead(now: Dead, camera: Camera)
 		now.middle = torso.Position
 	end
 	local turned = now.turned
+	appear(now.body)
 	if turned == nil then
-		appear(now.body)
 		local way, free = Fallen.choose(now.middle, now.way, room(now.body))
 		turned, now.turned, now.free = way, way, free
 	end
