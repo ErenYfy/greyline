@@ -105,6 +105,7 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 		end
 	end
 	character:PivotTo(at * CFrame.new(0, HIP, 0))
+	character:SetAttribute("Facing", at.LookVector) -- their view starts that way (Client/Look)
 	local guard = SpeedGuard.new()
 	guards[player], seen[player] = guard, nil
 	if humanoid.RootPart then
