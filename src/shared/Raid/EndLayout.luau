@@ -1,11 +1,12 @@
 --!strict
--- How a raid ended, in words on the left; client/Ending shows the rest behind
--- them. After dying: who did it, with what, from where, and where the two of you
--- were hit. After getting out: what you found and what it's worth, one by one.
+-- How a raid ended; client/Ending shows the rest behind the words. After dying:
+-- who did it, with what, from where, and where the two of you were hit, on the
+-- left. After getting out there are pages: Raid/OutLayout.
 local Haul = require("./Haul")
-local Items = require("../Items")
+local Kills = require("./Kills")
 local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
+local OutLayout = require("./OutLayout")
 local Ride = require("../View/Ride")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
@@ -20,6 +21,7 @@ export type Result = {
 	time: number,
 	players: number,
 	enemies: number,
+	kills: { Kills.Kill }?,
 	found: number,
 	haul: { Haul.Find },
 	backAt: number,
@@ -44,6 +46,9 @@ export type View = {
 	death: Death?,
 	open: number?, -- how much of the picture behind the words is there, 0 to 1
 	mark: { x: number, y: number, text: string }?, -- where the shot came from
+	name: string?, -- what your soldier is called
+	page: number?, -- after getting out: which one is open, and for how many seconds
+	turned: number?,
 	gained: number,
 	xp: number,
 }
@@ -54,15 +59,11 @@ local EndLayout = {}
 EndLayout.LOST = 1.5 -- seconds until it's dark when time ran out
 EndLayout.LEAVE = 3.4 -- the world is still there, going dark
 local TITLE = 0.6 -- the title comes up
-local FIRST, EACH, LAND = 1.1, 0.24, 0.3 -- the first find, the next ones, and how long one takes
-EndLayout.MOST = 14 -- finds that are laid out
 
 local EDGE, TOP, WIDE = 84, 74, 660 -- as in the main menu
-local LINES = 8 -- of the finds
 local FIGURE = 38 -- one arm's width
 
-local TITLES: { [string]: string } =
-	{ extracted = "YOU GOT OUT", missing = "MISSING IN ACTION", died = "YOU DIED" }
+local TITLES: { [string]: string } = { missing = "MISSING IN ACTION", died = "YOU DIED" }
 
 local function px(value: number, s: number): number
 	return math.floor(value * s + 0.5)
@@ -76,18 +77,6 @@ end
 -- Seconds from the result until you're home.
 function EndLayout.leave(ride: boolean?): number
 	return if ride then Ride.LEAVE else EndLayout.LEAVE
-end
-
--- How many finds lie there already, and how far the last of them is. The least
--- valuable comes first, so it gets better and better.
-function EndLayout.laid(since: number?, finds: number, ride: boolean?): (number, number)
-	local most = math.min(finds, EndLayout.MOST)
-	if since == nil then
-		return most, 1
-	end
-	local passed = (since - EndLayout.leave(ride) - FIRST) / EACH
-	local laid = math.clamp(math.floor(passed) + 1, 0, most)
-	return laid, if laid == 0 then 0 else math.clamp((passed - (laid - 1)) * EACH / LAND, 0, 1)
 end
 
 type Column = { x: number, w: number, y: number }
@@ -305,62 +294,6 @@ local function died(sheet: Sheet.Sheet, view: View, s: number, result: Result?, 
 	strip(sheet, view, at, s, result)
 end
 
--- What was found, the best on top, and the sum of what lies there already.
-local function finds(sheet: Sheet.Sheet, view: View, at: Column, s: number, result: Result)
-	local all = result.haul
-	local laid, last = EndLayout.laid(view.since, #all, view.ride)
-	local most = math.min(#all, EndLayout.MOST)
-	local worth = 0
-	for i = most - laid + 1, most do
-		worth += all[i].worth * (if i == most - laid + 1 then last else 1)
-	end
-	if laid == most and last >= 1 then
-		worth = result.found -- with the ones that found no room
-	end
-	at.y = Look.words(
-		sheet,
-		at.x,
-		at.y,
-		at.w,
-		s,
-		"Found and brought out",
-		{ size = Look.head, colour = Look.dim }
-	)
-	at.y = Look.words(sheet, at.x, at.y, at.w, s, `{Sheet.number(math.floor(worth))} Marks`, {
-		size = 64,
-		bold = true,
-		colour = if #all > 0 then Look.good else Look.dim,
-	}) + px(10, s)
-	if #all == 0 then
-		local words = "Nothing new this time, but you're alive and so is your gear"
-		Look.words(sheet, at.x, at.y, at.w, s, words)
-		return
-	end
-	local line = px(40, s)
-	local lines = math.min(laid, LINES)
-	local more = #all - lines
-	for i = 1, lines do
-		local find = all[most - laid + i]
-		local def = Items.get(find.id)
-		local name = if def then def.name else find.id
-		if find.count > 1 then
-			name = `{name} x{Sheet.number(find.count)}`
-		end
-		local fade = if i == 1 then 1 - last else 0
-		local y = at.y + (i - 1) * line
-		Look.words(sheet, at.x, y, at.w - px(130, s), s, name, { fade = fade })
-		Look.words(sheet, at.x, y, at.w, s, Sheet.number(find.worth), {
-			bold = true,
-			align = "right",
-			fade = fade,
-		})
-	end
-	if laid == most and last >= 1 and more > 0 then
-		local words = `and {more} more {if more == 1 then "thing" else "things"}`
-		Look.words(sheet, at.x, at.y + lines * line, at.w, s, words, { colour = Look.dim })
-	end
-end
-
 local function out(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	if result.outcome ~= "extracted" then
 		local since = view.since or math.huge
@@ -377,18 +310,14 @@ local function out(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local since = view.since or math.huge
 	local leave = EndLayout.leave(view.ride)
 	local shown = smooth((since - leave) / TITLE)
-	local dark = 1 - (view.open or 0)
+	local dark = if view.ride then Ride.dark(since) else smooth(since / leave)
 	if since < leave then
-		dark = if view.ride then Ride.dark(since) else smooth(since / leave)
-	end
-	local at = title(sheet, view, s, result.outcome, result.exit or "", dark, shown)
-	if shown < 1 then
+		if dark > 0 then
+			Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 1 - dark)
+		end
 		return
 	end
-	at.y += px(30, s)
-	strip(sheet, view, at, s, result)
-	at.y += px(36, s)
-	finds(sheet, view, at, s, result)
+	OutLayout.draw(sheet, view, s, result, view.open or 0, shown)
 end
 
 -- What to press: the way home, and the squad beside it.
@@ -421,7 +350,11 @@ function EndLayout.draw(sheet: Sheet.Sheet, view: View, s: number)
 	else
 		out(sheet, view, s, result)
 	end
-	if result and (view.since == nil or EndLayout.ready(result, view.since, view.ride)) then
+	if
+		result
+		and result.outcome ~= "extracted"
+		and (view.since == nil or EndLayout.ready(result, view.since, view.ride))
+	then
 		foot(sheet, view, s, result)
 	end
 end

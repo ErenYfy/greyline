@@ -58,54 +58,85 @@ local function actions(sheet: any, name: string): { any }
 end
 
 return {
-	["every open place has its own point that can be clicked, from any side"] = function()
+	["every open place has its own tile that stays where it is while the gun turns"] = function()
 		local item = gun()
-		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 3440, 1440 } } do
-			for _, yaw in { 14, 90, 180, -60 } do
-				local out = solve(item, {
-					width = size[1],
-					height = size[2],
-					look = { yaw = yaw, pitch = -6, near = 1 },
-				})
-				local found: { [string]: boolean } = {}
-				for _, e in actions(out.sheet, "place") do
-					if e.round then
-						local action = Sheet.at(out.sheet, e.x + e.w / 2, e.y + e.h / 2)
-						assert(action, "covered")
-						found[action.arg.holder .. action.arg.slot] = true
-						assert(
-							e.x >= 0 and e.x + e.w <= size[1] and e.y >= 0 and e.y + e.h <= size[2],
-							"off the screen"
-						)
+		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 3440, 1440 }, { 1024, 768 } } do
+			for _, side in { 0, 1 } do
+				local stood: { [string]: number } = {}
+				for _, yaw in { 14, 90, 180, -60 } do
+					local out = solve(item, {
+						width = size[1],
+						height = size[2],
+						side = side,
+						look = { yaw = yaw, pitch = -6, near = 1 },
+					})
+					local tiles, count = {}, 0
+					for _, e in actions(out.sheet, "place") do
+						if e.fill then
+							local key = e.action.arg.holder .. e.action.arg.slot
+							local hit = Sheet.at(out.sheet, e.x + e.w / 2, e.y + e.h / 2)
+							assert(hit and hit.arg.slot == e.action.arg.slot, "covered")
+							assert(e.x >= 0 and e.x + e.w <= size[1] - side * 540 * size[1] / 1920 * 0.5)
+							assert(stood[key] == nil or stood[key] == e.x, "it moved")
+							stood[key] = e.x
+							for _, other in tiles do
+								assert(e.y ~= other.y or math.abs(e.x - other.x) >= e.w, "on each other")
+							end
+							table.insert(tiles, e)
+							count += 1
+						end
 					end
-				end
-				for _, spot in Gunsmith.spots(item) do
-					if not spot.closed then
-						assert(found[spot.holder.uid .. spot.slot.name], `no point for {spot.path} at {yaw}`)
+					for _, spot in Gunsmith.spots(item) do
+						if not spot.closed then
+							assert(stood[spot.holder.uid .. spot.slot.name], `no tile for {spot.path}`)
+							count -= 1
+						end
 					end
+					assert(count == 0, "one each")
 				end
 			end
 		end
 	end,
 
-	["free places are specks until the mouse comes near, and the list slides over the room"] = function()
-		local item = gun()
-		local function points(more: any): (number, number)
-			local big, small = 0, 0
-			for _, e in actions(solve(item, more).sheet, "place") do
-				if e.round and e.w >= 20 then
-					big += 1
-				elseif e.round then
-					small += 1
-				end
-			end
-			return big, small
+	["tiles stand as near as they can to where they want to"] = function()
+		local list: { any } = {}
+		for i, want in { -50, 100, 104, 108, 400, 990, 2000 } do
+			list[i] = { want = want }
 		end
-		local far, specks = points({ mouse = harness.Vector2.new(5, 5) })
-		local all = points({})
-		assert(specks > 5 and far >= 5 and all > far)
-		local near = points({ mouse = harness.Vector2.new(1130, 270) })
-		assert(near > far, "nothing came up near the mouse")
+		Layout.spread(list, 60, 0, 1000)
+		local at = {}
+		for i, thing in list do
+			at[i] = thing.at
+		end
+		assert(at[1] == 0 and at[2] == 60 and at[4] == 180, table.concat(at, " "))
+		assert(at[5] == 400 and at[7] == 1000 and at[6] == 940)
+		for i = 2, #at do
+			assert(at[i] - at[i - 1] >= 60 - 1e-6)
+		end
+	end,
+
+	["the points on the gun can be clicked too, and the mouse on a tile says what it is"] = function()
+		local item = gun()
+		local out = solve(item, { side = 0 })
+		local points = 0
+		for _, e in actions(out.sheet, "place") do
+			local hit = Sheet.at(out.sheet, e.x + e.w / 2, e.y + e.h / 2)
+			if e.fill == nil and hit and hit.arg.slot == e.action.arg.slot then
+				points += 1
+			end
+		end
+		assert(points > 10, points)
+		for _, e in actions(out.sheet, "place") do
+			if e.fill and e.action.arg.slot == "muzzle" then
+				local mouse = harness.Vector2.new(e.x + 9, e.y + 9)
+				local name = Items.get(item.parts.muzzle.id).name
+				assert(has(solve(item, { side = 0, mouse = mouse }).sheet, name) and not has(out.sheet, name))
+			end
+		end
+	end,
+
+	["the list slides over the room"] = function()
+		local item = gun()
 		local place = { holder = item.uid, slot = "optic" }
 		local before = 1920
 		for _, side in { 0, 0.5, 1 } do

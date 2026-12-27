@@ -1,7 +1,7 @@
 --!strict
 -- Draws the gun building screen without Studio, from the layout the game uses:
 --
---     lune run tools/preview/gunsmith <folder> [width] [height]
+--     lune run tools/preview/gunsmith <folder> [width] [height] [folder with icons]
 --
 -- Writes screen.html, which shows gun.png behind it and <part id>.png on the
 -- tiles, and scene.json for tools/preview/gunsmith.py, which makes those.
@@ -75,7 +75,7 @@ for _, e in out.sheet do
 	end
 end
 local BACK = `url(gun.png) 0 0/{width}px {height}px,radial-gradient(circle at 42% 38%,#3a3e40,#1a1c1d 75%)`
-fs.writeFile(`{folder}/screen.html`, draw(out.sheet, width, height, BACK, folder))
+fs.writeFile(`{folder}/screen.html`, draw(out.sheet, width, height, BACK, process.args[4] or folder))
 
 local function numbers(frame: any): { number }
 	return { frame:GetComponents() }
