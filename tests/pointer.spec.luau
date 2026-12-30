@@ -95,7 +95,22 @@ local function client(width: number, height: number): any
 			end,
 		},
 		Health = { body = nothing, onChange = nothing },
-		Habits = { hidden = nothing, keyOf = nothing, onChanged = nothing, setKey = nothing },
+		Habits = {
+			hidden = nothing,
+			keyOf = nothing,
+			onChanged = nothing,
+			setKey = nothing,
+			wants = nothing,
+			want = nothing,
+			wantedLines = function()
+				return {}
+			end,
+			marker = function()
+				return function()
+					return false
+				end
+			end,
+		},
 		Interact = {
 			nearby = function()
 				return {}
