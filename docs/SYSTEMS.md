@@ -127,7 +127,13 @@ An item with `trophy = true` belongs to one boss: he always has it (`carries` or
 
 ## What enemies shout
 
-An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio) and `rage` (one Brandt brother saw the other die). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
+An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio), `rage` (one Brandt brother saw the other die) and `down` (a friend was shot, or lies there dead). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
+
+## What sort of people they are
+
+`Ai/Characters` has one table for each sort of person: `ordinary` drifters, `clumsy` miners, `trained` soldiers of the cordon and `firm` for everybody with a name and whoever is paid by one. It says how often somebody freezes, what a friend's death does to him, whether he changes his place behind cover, when he loads, how long he searches. A kind in `Ai/Kinds` names its `character`; a `Look` can name another one, so that whoever wears a miner's clothes fights like a miner. How well they shoot is still `skills`; a character only bends it a little.
+
+While they wait, the attribute `Idle` says what they do with themselves: `look`, `lean` (a wall is right behind them), `talk` (two face each other), `gun` (looks it over), `crouch` or `road` (watches the longest view). It is nil as soon as there is something else to do. Nothing on the client shows it yet.
 
 Lobby pages draw `Menu/LobbyBar` on top; its tabs send the action `go`, which `client/LobbyScreen` handles for every page.
 

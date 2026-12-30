@@ -15,6 +15,8 @@ local AGAINST = {
 	{ "cutter", { "cutter" }, 0.5 },
 	{ "2 drifters", { "drifter", "drifter" }, 0.5 },
 	{ "3 drifters", { "drifter", "drifter", "drifter" }, 0.5 },
+	{ "miner", { "miner" }, 0.5 },
+	{ "3 miners", { "miner", "miner", "miner" }, 0.5 },
 	{ "lookout", { "lookout" }, 0.5 },
 	{ "guard", { "guard" }, 1 },
 	{ "cordon", fights.party("cordon"), 1 },

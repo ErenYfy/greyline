@@ -148,6 +148,7 @@ function Enemy.new(spec: Spec): Enemy
 	local person, gunItem, uniform, head = Kit.make(kind, spec.danger, Enemy.random, newUid)
 	local parts: { [string]: Items.Item } = person.parts or {}
 	local bladeItem = parts.melee :: Items.Item?
+	local character = Kinds.character(kind, uniform)
 	local bladeDef = if bladeItem then Items.get(bladeItem.id) else nil
 	local body = Body.make(spec.kind, spec.at, spec.parent, Enemy.random)
 
@@ -171,9 +172,9 @@ function Enemy.new(spec: Spec): Enemy
 		root = body.root,
 		head = body.head,
 		kind = kind,
-		skill = Kinds.skill(kind, spec.danger, Enemy.random),
+		skill = Kinds.tuned(Kinds.skill(kind, spec.danger, Enemy.random), character),
 		zone = spec.zone,
-		mind = Mind.new(kind, spec.at, spec.squad),
+		mind = Mind.new(kind, spec.at, spec.squad, character),
 		squad = spec.squad,
 		walker = Walker.new(body.humanoid, body.root),
 		gunner = Gunner.new(body.root.CFrame.LookVector, dice:NextNumber(0, 1000)),
@@ -217,7 +218,7 @@ function Enemy.new(spec: Spec): Enemy
 		Carry.arm(body.model, gunItem)
 		body.model:SetAttribute("Holding", gunItem.id)
 	end
-	e.lamp = body.model:GetAttribute("HeadLight")
+	e.lamp = body.model:GetAttribute("HeadLight") :: string?
 	if spec.to then
 		Mind.sent(e.mind, Enemy.world(e), spec.to)
 	end
@@ -442,6 +443,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.words += 1
 		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
 	end
+	e.model:SetAttribute("Idle", order.idle)
 	local calm = order.state == "patrol" or order.state == "follow" or order.state == "post"
 	e.model:SetAttribute("Low", (calm or order.pace == "run" and order.move ~= nil) and order.target == nil)
 	local busy = e.throwing ~= nil or now < e.busyTill

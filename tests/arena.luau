@@ -35,6 +35,7 @@ local CELL = 3
 local SPEED = { walk = 7, jog = 12, run = 16 }
 local EYE = Vector3.new(0, 4.6, 0)
 local CHEST = Vector3.new(0, 3.2, 0)
+local BULLET, CRACK = 400, 9 -- studs, and how close a miss is noticed
 
 type Box = { x0: number, x1: number, z0: number, z1: number, height: number }
 
@@ -194,6 +195,8 @@ function arena.add(self: any, spec: any): any
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
+	local character = Kinds.character(kind, spec.uniform)
+	person.skill = Kinds.tuned(person.skill, character)
 	local loadout = spec.loadout
 	if loadout then
 		-- Real things: the gun and round, armor that wears out, a body with zones.
@@ -212,7 +215,7 @@ function arena.add(self: any, spec: any): any
 	person.state = GunState.new(person.gun, 4)
 	person.state.mode = table.find(person.gun.modes, "auto") or table.find(person.gun.modes, "semi") or 1
 	if spec.brain ~= false then
-		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new())
+		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new(), character)
 		person.gunner = Gunner.new(person.look, self.random() * 1000)
 		person.route = Routes.new(spec.patrol or {})
 	end
@@ -360,6 +363,16 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 				if zone and at.Y > 0 and arena.clear(self, origin, at) then
 					nearest, best, struck = other, along, { zone = zone, area = area }
 				end
+			end
+		end
+	end
+	-- Everybody it cracked past hears it, like on the server.
+	local reach = if nearest then best else BULLET
+	for _, other in self.people do
+		if other ~= nearest and other.alive and other.mind and other.side ~= p.side then
+			local miss = Senses.passing(origin, direction, reach, eyeOf(other))
+			if miss and miss < CRACK and arena.clear(self, origin, eyeOf(other)) then
+				Mind.nearMiss(other.mind, arena.world(self, other), p, origin, other.position)
 			end
 		end
 	end

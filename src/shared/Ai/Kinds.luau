@@ -1,8 +1,11 @@
 --!strict
 -- The sorts of enemies. Everything that makes one different from another is
 -- here; who comes with whom, where and when is in Bosses.
+local Characters = require("./Characters")
 local Items = require("../Items/Types")
 local Senses = require("./Senses")
+
+export type Character = Characters.Character
 
 export type Skill = {
 	reaction: number, -- seconds from seeing someone to the first shot
@@ -48,6 +51,7 @@ export type Kind = {
 	heals: number, -- times it can patch itself up
 	tough: number, -- how much more a body takes than a soldier's
 	calls: number, -- how often it can call for help
+	character: string?, -- what sort of person it is (Characters), "ordinary" when left out
 	-- One of these, or none for someone with only a blade. Left out: any gun, by price.
 	guns: { string }?,
 	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
@@ -72,6 +76,7 @@ export type Look = {
 	heads: { string }?, -- faces of their own, one of these
 	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
+	character: string?, -- who dresses like this is another sort of person than the rest
 }
 
 -- `chance` is 1 when left out.
@@ -186,6 +191,7 @@ local kinds: { [string]: Kind } = {
 					eyes = { "eyes_mine_goggles", "none", "none" },
 					backpack = { "pack_miner_sack", "none", "none" },
 				},
+				character = "clumsy",
 				-- What hung on the wall at home, or came cheap.
 				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
@@ -239,6 +245,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1,
 		calls = 0,
+		character = "firm",
 		guns = { "vm91_ploughman", "vd98_boreal", "vd54_steppe", "sr308_longrun" },
 		ammo = 0,
 		uniforms = { "uniform_field_wood", "uniform_field_flora", "uniform_drifter_work" },
@@ -269,6 +276,7 @@ local kinds: { [string]: Kind } = {
 		heals = 2,
 		tough = 1.1,
 		calls = 0,
+		character = "trained",
 		guns = { "ar556_sentry", "hn16_meridian" },
 		lights = { "tac_light", "tac_scout", "tac_light_compact" },
 		ammo = 0.5,
@@ -314,6 +322,7 @@ local kinds: { [string]: Kind } = {
 		heals = 3,
 		tough = 1.5,
 		calls = 0,
+		character = "firm",
 		guns = { "vs12_brute" },
 		ammo = 0.6,
 		uniforms = { "uniform_foreman" },
@@ -358,6 +367,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1.25,
 		calls = 0,
+		character = "firm",
 		guns = { "ar556_sentry", "vk47_bastion", "dg556_falke", "lmg556_anvil" },
 		ammo = 0.3,
 		uniforms = { "uniform_nightshift" },
@@ -395,6 +405,7 @@ local kinds: { [string]: Kind } = {
 		heals = 3,
 		tough = 1.4,
 		calls = 2,
+		character = "firm",
 		guns = { "kx556_vigil" },
 		ammo = 0.7,
 		uniforms = { "uniform_combat_black" },
@@ -431,6 +442,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1.05,
 		calls = 0,
+		character = "firm",
 		guns = { "vk74_stray", "vk74k_thistle", "m12_harrow", "dw36_granit" },
 		ammo = 0.2,
 		uniforms = { "uniform_drifter_work" },
@@ -462,6 +474,7 @@ local kinds: { [string]: Kind } = {
 		heals = 2,
 		tough = 1.6,
 		calls = 0,
+		character = "firm",
 		guns = { "vp54_thresher" },
 		ammo = 0.4,
 		uniforms = { "uniform_drifter_tracksuit" },
@@ -492,6 +505,7 @@ local kinds: { [string]: Kind } = {
 		heals = 2,
 		tough = 1.4,
 		calls = 0,
+		character = "firm",
 		guns = { "pp9_sable" },
 		ammo = 0.8,
 		uniforms = { "uniform_drifter_tracksuit" },
@@ -530,6 +544,7 @@ local kinds: { [string]: Kind } = {
 		heals = 3,
 		tough = 1.7,
 		calls = 0,
+		character = "firm",
 		guns = { "va9_murmur" },
 		ammo = 1,
 		uniforms = { "uniform_field_emr" },
@@ -565,6 +580,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1.05,
 		calls = 0,
+		character = "firm",
 		guns = { "t9_hornet", "k45_bramble", "m12_harrow", "vk47_bastion" },
 		ammo = 0.3,
 		uniforms = { "uniform_field_olive", "uniform_drifter_hoodie" },
@@ -596,6 +612,7 @@ local kinds: { [string]: Kind } = {
 		heals = 3,
 		tough = 2.4,
 		calls = 0,
+		character = "firm",
 		guns = { "vm91_ploughman" },
 		ammo = 0.6,
 		uniforms = { "uniform_combat_black" },
@@ -632,6 +649,26 @@ end
 function Kinds.skill(kind: Kind, danger: number, random: () -> number): Skill
 	local place = math.clamp(danger + (random() - 0.5) * 0.5, 0, 0.999)
 	return skills[kind.skills[math.floor(place * #kind.skills) + 1]]
+end
+
+-- What sort of person this is. Some show it in what they wear.
+function Kinds.character(kind: Kind, uniform: string?): Characters.Character
+	for _, look in kind.looks or {} do
+		if look.character and (look.uniform == uniform or table.find(look.others or {}, uniform or "")) then
+			return Characters.get(look.character)
+		end
+	end
+	return Characters.get(kind.character)
+end
+
+-- The same skill in the hands of somebody like that.
+function Kinds.tuned(skill: Skill, character: Characters.Character): Skill
+	local own = table.clone(skill)
+	own.reaction *= character.react
+	own.wild *= character.wild
+	own.burst = math.max(1, math.round(own.burst * character.burst))
+	own.pause *= character.pause
+	return own
 end
 
 return Kinds
