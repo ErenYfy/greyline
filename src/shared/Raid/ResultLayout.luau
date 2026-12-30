@@ -218,7 +218,15 @@ local function killer(
 		{ bold = true, fade = fade }
 	)
 	local how: Look.Words = { colour = Look.dim, fade = fade }
-	y = Look.words(sheet, x + side, y + px(6, s), w - side, s, `You hit them {theirs or "not once"}`, how)
+	y = Look.words(
+		sheet,
+		x + side,
+		y + px(6, s),
+		w - side,
+		s,
+		if theirs then `You hit them {theirs}` else "You never hit them",
+		how
+	)
 	if tale.others > 0 then
 		local others = if tale.others == 1 then "1 hit" else `{tale.others} hits`
 		Look.words(sheet, x + side, y + px(6, s), w - side, s, `{others} by others`, how)
@@ -632,10 +640,19 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, p
 	end
 	local line = y + math.floor((h - px(Look.PROMPT, s)) / 2)
 	if page > 1 then
-		Look.prompt(sheet, x - px(110, s), line, s, keyed("[Q]  Back"), nil, true)
+		Look.prompt(sheet, x - px(110, s), line, s, keyed("[Q]  Back"), nil, true, { name = "back" })
 	end
 	if result.mates > 0 then
-		Look.prompt(sheet, x + w + px(200, s), line, s, keyed("[R]  Watch your squad"), nil, true)
+		Look.prompt(
+			sheet,
+			x + w + px(200, s),
+			line,
+			s,
+			keyed("[R]  Watch your squad"),
+			nil,
+			true,
+			{ name = "watch" }
+		)
 	end
 	local left = ResultLayout.left(result.backAt - view.now)
 	if left then

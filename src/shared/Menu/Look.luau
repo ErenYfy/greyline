@@ -667,7 +667,8 @@ function Look.prompt(
 	s: number,
 	text: string,
 	colour: Colour?,
-	plain: boolean? -- it is dark there already
+	plain: boolean?, -- it is dark there already
+	action: Sheet.Action? -- what a click on it does
 )
 	local key, rest = string.match(text, "^%[(.-)%]%s*(.*)$")
 	local h = px(Look.PROMPT, s)
@@ -680,8 +681,13 @@ function Look.prompt(
 	if not plain then
 		Look.shade(sheet, middle, y - px(5, s), w + px(160, s), h + px(10, s), "middle")
 	end
+	if action then
+		Sheet.box(sheet, x - gap, y - px(6, s), w + gap * 2, h + px(12, s), Look.back, 1)
+		sheet[#sheet].action = action
+	end
 	if key then
 		add(sheet, {
+			action = action,
 			x = x,
 			y = y,
 			w = keyW,
@@ -699,6 +705,7 @@ function Look.prompt(
 	-- A little more room than the letters should need, on both sides if they are in the middle.
 	local room = px(60, s)
 	add(sheet, {
+		action = action,
 		x = if key then x + keyW + gap else x - room,
 		y = y,
 		w = wordsW + (if key then room else room * 2),

@@ -179,6 +179,24 @@ function instances.new(class: string, name: string?, parent: any?): any
 		end,
 		children = children,
 	}
+	function methods.Clone(me: any): any
+		local copy = instances.new(class, me.Name)
+		for key, value in values do
+			if key ~= "Parent" and not (type(value) == "table" and value.listeners) then
+				copy[key] = value
+			end
+		end
+		for key, value in attributes do
+			copy:SetAttribute(key, value)
+		end
+		for tag in tags do
+			copy:AddTag(tag)
+		end
+		for _, child in children do
+			child:Clone().Parent = copy
+		end
+		return copy
+	end
 	setmetatable(self, {
 		__index = function(_, key)
 			local value = values[key]
@@ -193,7 +211,7 @@ function instances.new(class: string, name: string?, parent: any?): any
 				if value then
 					table.insert(value.children, me)
 				end
-			elseif key == "Health" and value <= 0 and values.Health > 0 then
+			elseif key == "Health" and value <= 0 and (values.Health or 0) > 0 then
 				values.Health = 0
 				values.Died.fire()
 				return

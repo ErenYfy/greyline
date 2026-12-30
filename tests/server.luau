@@ -445,6 +445,7 @@ function Server.new(together: Shared?): any
 			if hit then
 				hit.Instance = hit.Instance or floor
 				hit.Material = hit.Material or roblox.Enum.Material.Concrete
+				hit.Distance = hit.Distance or if hit.Position then (hit.Position - from).Magnitude else nil
 			end
 			return hit
 		end
@@ -455,6 +456,7 @@ function Server.new(together: Shared?): any
 				Instance = floor,
 				Position = roblox.Vector3.new(from.X, 0, from.Z),
 				Normal = roblox.Vector3.new(0, 1, 0),
+				Distance = from.Y,
 			}
 		end
 		return nil
