@@ -389,7 +389,7 @@ pack(
 	"Mine sk",
 	{ w = 3, h = 4 },
 	1.9,
-	13000,
+	10000,
 	{ w = 4, h = 4 }
 )
 pack("pack_decon", "", "Cordon Spray Tank", "Spray", { w = 3, h = 4 }, 6, 7500, { w = 3, h = 2 })
