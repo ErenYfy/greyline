@@ -103,7 +103,7 @@ end
 
 function Progress.start()
 	Saves.onLoaded(function(player, data)
-		Quests.tidy(data.progress, os.time())
+		Quests.tidy(data.progress, os.time(), Saves.carried(player) ~= nil)
 		Skills.rust(data.progress.skills, Daily.day(os.time()))
 		Progress.send(player)
 	end)

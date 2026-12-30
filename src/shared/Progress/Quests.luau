@@ -581,10 +581,13 @@ function Quests.finish(
 	return nil
 end
 
--- Forgets daily quests that are over, and quests that no longer exist.
-function Quests.tidy(progress: Progress, unix: number)
+-- Forgets daily quests that are over, and quests that no longer exist. `raid`:
+-- they are back in the middle of one, with what they picked up for a quest.
+function Quests.tidy(progress: Progress, unix: number, raid: boolean?)
 	for id, taken in table.clone(progress.quests) do
-		taken.held = nil -- from a raid that never ended
+		if not raid then
+			taken.held = nil -- from a raid that never ended
+		end
 		if Quests.get(id) == nil or Daily.expired(id, unix) then
 			progress.quests[id] = nil
 		end

@@ -33,10 +33,12 @@ local LIMBS = 6 -- studs the head may be from the middle; animations can throw i
 local FROZEN = 0.6 -- seconds without a new position: their connection hangs
 
 -- Where they were at the last check, and since when nothing new came.
-type Seen = { position: Vector3, movedAt: number }
+-- `doubt`: a wall may be in between, and the longer look at it isn't done yet.
+type Seen = { position: Vector3, movedAt: number, doubt: boolean? }
 
 local guards: { [Player]: SpeedGuard.Guard } = {}
 local seen: { [Player]: Seen } = {}
+local stood: { [Player]: Vector3 } = {} -- the last place that was all right
 local limiter = RateLimiter.new(20, 12)
 local spawned: { (player: Player, character: Model) -> () } = {}
 local putBack: { (character: Model) -> () } = {}
@@ -50,12 +52,18 @@ function Characters.onPutBack(callback: (character: Model) -> ())
 	table.insert(putBack, callback)
 end
 
+-- Where they really were, whatever their own computer says now. Still there for a
+-- moment after they are gone.
+function Characters.stood(player: Player): Vector3?
+	return stood[player]
+end
+
 -- The server itself moved this player, so don't treat it as cheating.
 function Characters.moved(player: Player, position: Vector3)
 	local guard = guards[player]
 	if guard then
 		SpeedGuard.reset(guard, position, os.clock())
-		seen[player] = nil
+		seen[player], stood[player] = nil, position
 	end
 end
 
@@ -111,6 +119,7 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 	guards[player], seen[player] = guard, nil
 	if humanoid.RootPart then
 		SpeedGuard.reset(guard, humanoid.RootPart.Position, os.clock())
+		stood[player] = humanoid.RootPart.Position
 	end
 	for _, callback in spawned do
 		task.spawn(callback, player, character)
@@ -170,6 +179,11 @@ local function undo(player: Player, root: BasePart, back: Vector3, kind: Suspici
 	end
 end
 
+-- A client can send a place that isn't a number; nothing measured from it counts.
+local function real(position: Vector3): boolean
+	return position.Magnitude < math.huge
+end
+
 local function check(player: Player, guard: SpeedGuard.Guard)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -182,12 +196,23 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 		* hurt.speed
 	local now = os.clock()
 	local position = root.Position
-	local last = seen[player] or { position = position, movedAt = now }
+	if not real(position) then
+		local safe = stood[player] or Vector3.new(0, HIP, 0)
+		Guard.note(player, "speed", "nowhere")
+		root.CFrame = CFrame.new(safe)
+		character:PivotTo(root.CFrame)
+		root.AssemblyLinearVelocity = Vector3.zero
+		SpeedGuard.reset(guard, safe, os.clock())
+		seen[player] = nil
+		return
+	end
+	local last: Seen = seen[player] or { position = position, movedAt = now }
 	local moved = (position - last.position).Magnitude > 0.01
 	-- After a pause everything comes at once and looks worse than it is.
 	local paused = now - last.movedAt > FROZEN
 	local share = if paused then 0.2 else 1
 	local kind: Suspicion.Kind = "speed"
+	local doubt = last.doubt
 	local back = SpeedGuard.check(guard, position, now, limit)
 	if back == nil then
 		kind = "air"
@@ -199,8 +224,15 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 			local from = last.position
 			if paused then
 				-- Two floors of stairs fit into a pause; that takes a longer look.
+				doubt = true
 				task.spawn(function()
-					if not Walls.walkable(from, position, length) and player.Character == character then
+					local walked = Walls.walkable(from, position, length)
+					if walked then
+						local later = seen[player]
+						if later then
+							later.doubt = nil
+						end
+					elseif player.Character == character then
 						SpeedGuard.reset(guard, from, os.clock())
 						seen[player] = nil
 						undo(player, root, from, "wall", share)
@@ -219,7 +251,11 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 	seen[player] = {
 		position = back or position,
 		movedAt = if moved or back then now else last.movedAt,
+		doubt = if back then nil else doubt,
 	}
+	if back or not doubt then
+		stood[player] = back or position
+	end
 	if back then
 		undo(player, root, back, kind, share)
 	end
@@ -278,6 +314,9 @@ function Characters.start()
 	Players.PlayerRemoving:Connect(function(player)
 		guards[player], seen[player] = nil, nil
 		limiter:forget(player)
+		task.delay(1, function() -- Sleepers may ask only now
+			stood[player] = nil
+		end)
 	end)
 	local waited = 0
 	RunService.Heartbeat:Connect(function(dt)

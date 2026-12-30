@@ -116,9 +116,10 @@ function Orders.words(task: Types.Task): string
 		.. (if #limits > 0 then `: {table.concat(limits, ", ")}` else "")
 end
 
--- Whether this gun is what was ordered, and fires.
+-- Whether this gun is what was ordered, and fires. Nobody pays for the free start
+-- gear.
 function Orders.fits(task: Types.Task, item: Item): boolean
-	if task.kind ~= "build" or not right(task, item) or #Gunsmith.missing(item) > 0 then
+	if task.kind ~= "build" or item.issued or not right(task, item) or #Gunsmith.missing(item) > 0 then
 		return false
 	end
 	for _, term in Orders.terms(task, item) do

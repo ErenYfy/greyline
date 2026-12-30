@@ -88,7 +88,7 @@ end
 -- The first task here whose item this player carries.
 local function possible(player: Player, spot: string): Quests.Step?
 	local progress, person = Progress.of(player), InventoryServer.person(player)
-	if progress and person then
+	if progress and person and not Drifters.is(player) then
 		for _, step in Quests.placing(progress, spot) do
 			local task = step.quest.tasks[step.task]
 			if Quests.ready(person, task) then

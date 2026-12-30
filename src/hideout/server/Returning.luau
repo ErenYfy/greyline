@@ -14,6 +14,7 @@ local Travel = require(ServerScriptService.Common.Travel)
 
 local Returning = {}
 
+local ENDED = "The raid ended while you were gone. Your soldier didn't get out"
 local LOOK = 0.5 -- seconds between looks at the answer
 local AGAIN = 10 -- and at the raid
 
@@ -22,6 +23,9 @@ local asked: { [Player]: Saves.Away } = {}
 local going: { [Player]: Saves.Away } = {}
 
 local function lost(player: Player, away: Saves.Away): string?
+	if os.time() >= away.till then
+		return ENDED
+	end
 	local raid = Rosters.read(away.raid)
 	return if raid then Queue.lost(raid, player.UserId, away.id) else nil -- no answer: let them try
 end
@@ -38,7 +42,7 @@ local function ask(player: Player, away: Saves.Away): boolean
 		while player.Parent == Players and answers[player] == nil and why == nil do
 			task.wait(LOOK)
 			if os.time() >= away.till then
-				why = "The raid ended while you were gone. Your soldier didn't get out"
+				why = ENDED
 			elseif os.clock() - looked >= AGAIN then
 				looked = os.clock()
 				why = lost(player, away)

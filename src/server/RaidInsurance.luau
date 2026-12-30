@@ -25,6 +25,10 @@ function RaidInsurance.start()
 	Saves.onSettled(function(player, data, out)
 		local before = covered[player] or {}
 		covered[player] = nil
+		for _, uid in data.taken or {} do
+			carriedOut[uid] = true
+		end
+		data.taken = nil
 		-- What they lost earlier in this raid and fetched themselves isn't sent as well.
 		local fetched: { [string]: boolean } = {}
 		for _, item in out do

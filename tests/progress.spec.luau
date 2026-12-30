@@ -494,6 +494,10 @@ return {
 							return true
 						end)
 					), "as sold")
+					assert(Orders.fits(task, gun))
+					gun.issued = true
+					assert(not Orders.fits(task, gun), "free guns aren't paid for")
+					gun.issued = nil
 					local cost = Traders.value(gun)
 					assert(cost < quest.reward.marks, `{quest.id} costs {cost}`)
 					assert(cost > quest.reward.marks * 0.3, `{quest.id} is a present: {cost}`)

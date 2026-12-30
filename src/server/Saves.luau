@@ -37,7 +37,6 @@ export type Away = {
 	raid: string,
 	id: string, -- of this one loss, so nothing older is brought back
 	till: number, -- Unix time
-	tries: number?, -- how often they were sent back already
 	keep: Keep?,
 }
 
@@ -73,6 +72,7 @@ export type Data = {
 	drifter: Standing.State, -- drifter runs, see server/Drifters
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
+	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
@@ -127,8 +127,6 @@ local resting: { [number]: Resting } = {} -- by user id
 local woken: { (player: Player) -> () } = {}
 local gate: ((player: Player, away: Away) -> boolean)? = nil
 local returning: ((player: Player, away: Away) -> boolean)? = nil
-
-local TRIPS = 3 -- how often somebody is sent back before it is over
 
 -- What takes back a death that was only a lost connection. It is in this
 -- server's memory. The copy in the save (Keep) only counts after that is gone.
@@ -321,10 +319,8 @@ local function join(player: Player)
 	local data: Data = profile.Data
 	local away = data.away
 	if gate and away then
-		local tries = away.tries or 0
-		if tries < TRIPS and away.till > os.time() and gate(player, away) then
-			away.tries = tries + 1 -- nothing else was touched, so the raid can take it back
-			profile:EndSession()
+		if gate(player, away) then
+			profile:EndSession() -- nothing was touched, so the raid can take it back
 			for _, callback in woken do
 				callback(player)
 			end
@@ -532,6 +528,7 @@ function Saves.enter(player: Player): Items.Item?
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
 	raids[player], borrowed[player] = person, nil
+	data.taken = nil
 	for _, callback in entered do
 		callback(player, person)
 	end
