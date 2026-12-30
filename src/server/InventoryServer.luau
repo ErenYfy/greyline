@@ -66,6 +66,12 @@ local emptyListeners: { (uid: string) -> () } = {}
 
 local reach: (player: Player, uid: unknown) -> Root?
 
+-- What others do with it is no longer theirs to see.
+local function walkedAway(player: Player, root: Root)
+	root.viewers[player] = nil
+	Net.event("InventoryRoot"):FireClient(player, root.item.uid, nil)
+end
+
 -- What a player sees of something. Their own things and single things on the
 -- ground at once; anything else turns up bit by bit.
 local function show(player: Player, root: Root)
@@ -118,7 +124,10 @@ local function show(player: Player, root: Root)
 			elseif grid and visit then
 				task.wait((visit :: Visit)(grid :: number))
 			end
-			if not root.viewers[player] or reach(player, root.item.uid) ~= root then
+			if not root.viewers[player] then
+				break
+			elseif reach(player, root.item.uid) ~= root then
+				walkedAway(player, root)
 				break
 			end
 			if found == nil then
@@ -147,9 +156,7 @@ local function send(root: Root)
 		if reach(viewer, root.item.uid) then
 			show(viewer, root)
 		else
-			-- Walked away: what others do with it is no longer theirs to see.
-			root.viewers[viewer] = nil
-			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, nil)
+			walkedAway(viewer, root)
 		end
 	end
 end
@@ -196,6 +203,16 @@ function reach(player: Player, uid: unknown): Root?
 		return nil
 	end
 	return if Sight.reaches(body.Position, at) then root else nil
+end
+
+-- Whether they may touch this thing: nothing in a crate, a drawer or on a body
+-- before it turned up, whatever a client asks for.
+local function knows(player: Player, root: Root, uid: string): boolean
+	if root.owner or root.item.id == "@ground" or uid == root.item.uid then
+		return true
+	end
+	local seen = root.seen[player]
+	return seen ~= nil and Inventory.contains(Search.view(root.item, seen), uid)
 end
 
 -- Something in these roots changed.
@@ -495,6 +512,8 @@ local actions: { [string]: Action } = {
 		end
 		if count ~= nil and type(count) ~= "number" then
 			return "count"
+		elseif not (knows(player, from, args[2]) and knows(player, to, target.holder)) then
+			return "gone"
 		end
 		local problem = Inventory.move(from.item, args[2], to.item, target, count, Saves.newUid)
 		if problem == nil then
@@ -511,6 +530,8 @@ local actions: { [string]: Action } = {
 		end
 		if count ~= nil and type(count) ~= "number" then
 			return "count"
+		elseif not (knows(player, from, args[2]) and knows(player, to, args[4])) then
+			return "gone"
 		end
 		local problem = Inventory.merge(from.item, args[2], to.item, args[4], count)
 		if problem == nil then
@@ -525,7 +546,7 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		local place = Inventory.find(from.item, args[2])
-		if place == nil then
+		if place == nil or not knows(player, from, args[2]) then
 			return "gone"
 		end
 		local spot = Inventory.quickSpot(me.item, place.item)
@@ -549,7 +570,9 @@ local actions: { [string]: Action } = {
 		end
 		local function step(): string?
 			local from, to = reach(player, args[1]), reach(player, args[3])
-			if from == nil or to == nil then
+			if from == nil or to == nil or not knows(player, to, holder) then
+				return "gone"
+			elseif uid and not knows(player, from, uid) then
 				return "gone"
 			end
 			local problem = Inventory.fit(from.item, uid, to.item, holder, slot)
@@ -602,7 +625,7 @@ local actions: { [string]: Action } = {
 		end
 		byHand(player, math.floor(count), function()
 			local now = reach(player, root)
-			if now == nil then
+			if now == nil or not (knows(player, now, mag) and knows(player, now, ammo)) then
 				return "gone"
 			end
 			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1)
@@ -668,11 +691,7 @@ local actions: { [string]: Action } = {
 	-- root, closed box
 	unpack = function(player, args)
 		local root = reach(player, args[1])
-		if root == nil or type(args[2]) ~= "string" then
-			return "gone"
-		end
-		local seen = root.seen[player]
-		if seen and not seen[args[2]] then
+		if root == nil or type(args[2]) ~= "string" or not knows(player, root, args[2]) then
 			return "gone"
 		end
 		local problem = Inventory.unpack(root.item, args[2], Saves.newUid)
@@ -690,8 +709,7 @@ local actions: { [string]: Action } = {
 		byHand(player, 1, function()
 			local root = reach(player, args[1])
 			local place = root and Inventory.find(root.item, uid)
-			local seen = root and root.seen[player]
-			if root == nil or place == nil or (seen and not seen[uid]) then
+			if root == nil or place == nil or not knows(player, root, uid) then
 				return "gone"
 			end
 			for _, listener in examinedListeners do

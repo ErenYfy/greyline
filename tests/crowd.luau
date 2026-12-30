@@ -6,6 +6,7 @@ local arena = require("./arena")
 local field = require("./field")
 local harness = require("./harness")
 local instances = require("./instances")
+local rummage = require("./rummage")
 local Fit = harness.shared("Gunsmith/Fit")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local Insurance = harness.shared("Economy/Insurance")
@@ -73,9 +74,23 @@ local REMOTES = {
 	"Tripwire",
 	"RaidWatch",
 	"Models",
+	"Soldier",
 }
-local ACTIONS =
-	{ "move", "merge", "pick", "drop", "load", "unload", "stop", "look", "leave", "hold", "fit", "examine" }
+local ACTIONS = {
+	"move",
+	"merge",
+	"pick",
+	"drop",
+	"load",
+	"unload",
+	"stop",
+	"look",
+	"leave",
+	"hold",
+	"fit",
+	"examine",
+	"unpack",
+}
 
 local function walls(): { any }
 	local list = {}
@@ -195,12 +210,27 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 	end
 	local boss = ({ "foreman", "dispatcher", "brandt", "ferryman" })[seed % 4 + 1]
 	field.marker(world, "EnemySpawn", Vector3.new(0, 0, 0), { Zone = "z1", Danger = 1, Kind = "lookout" })
-	for i, kind in { "drifter", "drifter", "drifter", boss } do
+	local other = ({ "drifter", "cordon", "cutter", "cordon" })[seed // 4 % 4 + 1]
+	for i, kind in { "drifter", other, "drifter", boss } do
 		local at = Vector3.new(if i % 2 == 0 then 35 else -35, 0, if i > 2 then 35 else -35)
 		field.marker(world, "EnemySpawn", at, { Zone = `z{i}`, Danger = 1, Kind = kind })
 		field.marker(world, "EnemyPatrol", at * 3, { Zone = `z{i}` })
 		field.marker(world, "EnemyPatrol", at, { Zone = `z{i}` })
 	end
+	local blocks = walls()
+	local furniture = rummage.furnish(world, function(at: any): boolean
+		for _, block in blocks do
+			if
+				at.X > block.low.X - 4
+				and at.X < block.high.X + 4
+				and at.Z > block.low.Z - 4
+				and at.Z < block.high.Z + 4
+			then
+				return false
+			end
+		end
+		return true
+	end)
 	local n, kinds = 0, {}
 	for kind in LootRoll.places do
 		table.insert(kinds, kind)
@@ -219,6 +249,7 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		random = random,
 		count = count,
 		players = {},
+		furniture = furniture,
 		roots = {}, -- open things in the world, by uid
 		known = {}, -- uid to id of everything there was at the last check
 		entered = 0, -- rounds that came in with players and dead enemies
@@ -231,6 +262,7 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		cheats = 0.15,
 		quests = 0.3, -- how often they walk to a quest spot, else anywhere
 		leave = 0.35, -- how often they walk to a way out
+		searches = 0.4, -- how often they walk to something to search
 		anger = 0.25, -- how often they shoot
 	}
 	setmetatable(self, { __index = crowd })
@@ -505,13 +537,25 @@ end
 function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 	local world = self.world
 	local from, to = pick(self, roots), pick(self, roots)
-	local item, holder = pick(self, everything(from)), pick(self, everything(to))
+	-- Mostly what they can see, sometimes what they only heard of.
+	local function visible(root: any): { any }
+		local view = root ~= person and self.roots and rummage.client(player).views[root.uid]
+		if view and self.random() > self.cheats then
+			return everything(view)
+		end
+		return everything(root)
+	end
+	local item, holder = pick(self, visible(from)), pick(self, visible(to))
 	local roll = self.random()
 	local function ask(...: any)
-		world.ask(player, "InventoryAsk", ...)
+		if self.roots and from ~= person then
+			rummage.ask(self, player, from, item.uid, ...)
+		else
+			world.ask(player, "InventoryAsk", ...)
+		end
 	end
 	if from ~= person then
-		ask("look", from.uid)
+		world.ask(player, "InventoryAsk", "look", from.uid)
 	end
 	if self.random() < 0.05 then
 		ask("examine", from.uid, item.uid)
@@ -571,6 +615,12 @@ function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 end
 
 local function goal(self: any, player: any): any
+	if self.random() < self.searches then
+		local at = rummage.goal(self, player.Character.PrimaryPart.Position)
+		if at then
+			return at
+		end
+	end
 	if self.random() < self.leave then
 		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
 	elseif self.random() < self.quests then
@@ -592,6 +642,9 @@ local function act(self: any, player: any)
 		return
 	end
 	local here = character.PrimaryPart.Position
+	if rummage.act(self, player, person, here) then
+		return
+	end
 	-- Stays in the way out once there.
 	local stay = false
 	for _, exit in EXITS do
@@ -733,6 +786,7 @@ function crowd.step(self: any)
 	world.pass(FRAME)
 	for _, message in world.sent do
 		self.tally[message.name] = (self.tally[message.name] or 0) + 1
+		rummage.hear(self, message)
 		if message.name == "RaidResult" then
 			crowd.note(self, `out: {message.args[1].outcome}`)
 		elseif message.name == "InventoryNo" then
@@ -849,6 +903,7 @@ function crowd.check(self: any)
 		end
 	end
 	self.known = now
+	rummage.check(self)
 	local expected = self.entered - self.out - self.shots
 	assert(total == expected, `{total} rounds, there should be {expected}`)
 end

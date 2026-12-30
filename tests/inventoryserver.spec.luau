@@ -284,6 +284,8 @@ return {
 		world.ask(thief, "InventoryAsk", "pick", "far", "far_gun")
 		assert(mine.parts.secondary == nil and world.last(thief, "InventoryNo")[2] == "gone")
 		world.stand(thief, Vector3.new(58, 3, 0))
+		world.ask(thief, "InventoryAsk", "look", "far")
+		world.pass(3)
 		world.ask(thief, "InventoryAsk", "pick", "far", "far_gun")
 		assert(mine.parts.secondary == rifle)
 	end,
@@ -339,6 +341,8 @@ return {
 			end
 		)
 		assert(person)
+		world.ask(player, "InventoryAsk", "look", "crate")
+		world.pass(4)
 		world.ask(player, "InventoryAsk", "load", "crate", "mag", "ammo", 30)
 		assert(#mag.rounds == 0)
 		world.pass(3.3)
@@ -410,6 +414,8 @@ return {
 		local gun = mine.parts.primary
 		world.quit(a)
 		assert(not Inventory.contains(world.saved.player_1.person, gun.uid))
+		world.ask(b, "InventoryAsk", "look", mine.uid)
+		world.pass(3)
 		world.ask(b, "InventoryAsk", "pick", mine.uid, gun.uid)
 		assert(inventory.person(b).parts.secondary == gun)
 		local again = world.join(1, HERE)

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Home = require("./Home")
 local Insurance = require(ReplicatedStorage.Shared.Economy.Insurance)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Post = require("./Post")
@@ -24,7 +25,13 @@ function RaidInsurance.start()
 	Saves.onSettled(function(player, data, out)
 		local before = covered[player] or {}
 		covered[player] = nil
+		-- What they lost earlier in this raid and fetched themselves isn't sent as well.
+		local fetched: { [string]: boolean } = {}
 		for _, item in out do
+			Inventory.walk(item, function(inner)
+				fetched[inner.uid] = true
+				return false
+			end)
 			for owner, uids in Insurance.takeOver(item, player.UserId) do
 				for _, uid in uids do
 					carriedOut[uid] = true
@@ -32,6 +39,7 @@ function RaidInsurance.start()
 				task.spawn(Post.note, owner, { kind = "taken", uids = uids })
 			end
 		end
+		Parcels.without(data.parcels, fetched)
 		if #before == 0 then
 			return
 		end
