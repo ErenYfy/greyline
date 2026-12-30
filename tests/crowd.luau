@@ -22,6 +22,7 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 local crowd = {}
 
 local FRAME = 1 / 20
+local BUSY = 90 -- seconds; nothing in the hands takes that long
 local ACT = 0.5 -- seconds between what someone does
 local FLAT = Vector3.new(1, 0, 1)
 local EXITS = {
@@ -711,7 +712,26 @@ local function act(self: any, player: any)
 	elseif roll < 0.66 then
 		world.ask(player, "GunReload")
 	elseif roll < 0.72 then
-		world.ask(player, "HealthUse")
+		-- The best thing for it, or a certain one on a certain part; sometimes not to the end.
+		local medical = {}
+		for _, item in everything(person) do
+			local def = Items.get(item.id)
+			if def and (def.medical or def.food) then
+				table.insert(medical, item)
+			end
+		end
+		local item = if self.random() < 0.7 then pick(self, medical) else nil
+		if item then
+			world.ask(player, "HealthUse", item.uid, pick(self, { "leftLeg", "rightArm", "stomach" }))
+		else
+			world.ask(player, "HealthUse")
+		end
+		if character:GetAttribute("HandsBusy") then
+			crowd.note(self, "treated")
+			if self.random() < 0.3 then
+				player.cancels = world.now + self.random() * 4
+			end
+		end
 	elseif roll < 0.76 then
 		world.ask(player, "GrenadePull")
 	elseif roll < 0.82 then
@@ -772,6 +792,10 @@ function crowd.step(self: any)
 		end
 	end
 	for _, player in self.players do
+		if player.cancels and world.now > player.cancels then
+			player.cancels = nil
+			world.ask(player, "HealthCancel")
+		end
 		local character, way = player.Character, player.way or {}
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if player.body ~= character then
@@ -904,6 +928,18 @@ function crowd.check(self: any)
 	end
 	self.known = now
 	rummage.check(self)
+	-- Whatever hands do comes to an end.
+	for _, player in self.players do
+		local character = player.Character
+		local busy = character and character:GetAttribute("HandsBusy")
+		if busy ~= player.busy then
+			player.busy, player.busyAt = busy, world.now
+		end
+		assert(
+			busy == nil or world.now - player.busyAt < BUSY or self.server.person(player) == nil,
+			`{player.UserId} has had {busy} in the hands for {BUSY} seconds`
+		)
+	end
 	local expected = self.entered - self.out - self.shots
 	assert(total == expected, `{total} rounds, there should be {expected}`)
 end

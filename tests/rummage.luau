@@ -313,7 +313,7 @@ local function on(self: any, player: any, person: any, root: any): boolean
 	elseif roll < 0.6 then
 		self:note("walked off in the middle")
 		return false
-	elseif roll < 0.603 then
+	elseif roll < 0.603 and self.quits ~= false then
 		self:note("quit in the middle")
 		self:quit(player.UserId)
 		return true
