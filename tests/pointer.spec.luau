@@ -145,7 +145,7 @@ local function client(width: number, height: number): any
 						world.turned = by
 					end,
 					near = nothing,
-					frame = nothing,
+					follow = nothing,
 				}
 			end,
 		},
