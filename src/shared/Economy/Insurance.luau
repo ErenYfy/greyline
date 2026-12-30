@@ -74,11 +74,11 @@ function Insurance.rows(person: Item, owner: number): { Row }
 	return rows
 end
 
--- The things that would be insured: one kind, or everything without an id.
-function Insurance.open(person: Item, owner: number, id: string?): ({ Item }, number)
+-- The things that would be insured: these kinds, or everything without any.
+function Insurance.open(person: Item, owner: number, ids: { string }?): ({ Item }, number)
 	local list: { Item }, price = {}, 0
 	each(person, function(item)
-		if item.insured ~= owner and (id == nil or item.id == id) then
+		if item.insured ~= owner and (ids == nil or table.find(ids, item.id)) then
 			table.insert(list, item)
 			price += Insurance.price(item.id)
 		end
