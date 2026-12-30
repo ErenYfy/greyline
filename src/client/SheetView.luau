@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Effects = require(ReplicatedStorage.Shared.Effects.Pictures)
+local GunPicture = require("./GunPicture")
 local Input = require("./Input")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
@@ -22,6 +23,7 @@ type Row = {
 	stroke: UIStroke,
 	corner: UICorner?,
 	image: ImageLabel?,
+	gun: GunPicture.Shot?, -- instead of the image, once it is there
 	gradient: UIGradient?,
 	thin: UIGradient?,
 	label: TextLabel?,
@@ -60,6 +62,43 @@ local DOWN = {
 	middle = Enum.TextYAlignment.Center,
 	bottom = Enum.TextYAlignment.Bottom,
 }
+
+local function putAway(row: Row)
+	if row.gun then
+		GunPicture.give(row.gun)
+		row.gun = nil
+	end
+end
+
+-- A gun with other parts than on its still picture. That one stays until this
+-- one is there.
+local function gunOn(row: Row, element: Sheet.Element)
+	local share = 1 - (element.pad or 0)
+	local w, h = element.w * share, element.h * share
+	local text = element.gun
+	local shot = row.gun
+	if shot and not (text and GunPicture.suits(shot, text, w, h, element.turned)) then
+		putAway(row)
+		shot = nil
+	end
+	if text == nil then
+		return
+	end
+	local new = shot or GunPicture.take(text, w, h, element.turned)
+	row.gun = new
+	local function show()
+		GunPicture.fit(new, w, h, element.turned)
+		new.frame.Visible = new.ready
+		if row.image then
+			row.image.Visible = not new.ready
+		end
+	end
+	new.told = show
+	new.frame.ImageTransparency = element.fade or 0
+	new.frame.Position = UDim2.fromScale(0.5, 0.5)
+	new.frame.Parent = row.box
+	show()
+end
 
 -- Few elements have these, so they're made when first needed.
 local function extras(row: Row, element: Sheet.Element)
@@ -100,6 +139,7 @@ local function extras(row: Row, element: Sheet.Element)
 		image.Rotation = if element.turned then -90 else 0
 		image.Size = if element.turned then UDim2.fromOffset(h, w) else UDim2.fromOffset(w, h)
 	end
+	gunOn(row, element)
 end
 
 -- Degrees to turn a gradient that is full at its start.
@@ -163,8 +203,12 @@ local function place(row: Row, element: Sheet.Element)
 		local top = math.max(element.y, cut[1])
 		row.box.Position = UDim2.fromOffset(element.x, top)
 		row.box.Size = UDim2.fromOffset(element.w, math.min(element.y + element.h, cut[2]) - top)
+		local middle = UDim2.fromOffset(element.w / 2, element.y + element.h / 2 - top)
 		if row.image then
-			row.image.Position = UDim2.fromOffset(element.w / 2, element.y + element.h / 2 - top)
+			row.image.Position = middle
+		end
+		if row.gun then
+			row.gun.frame.Position = middle
 		end
 		if row.label then
 			row.label.Position = UDim2.fromOffset(inset, element.y + inset / 2 - top)
@@ -235,6 +279,12 @@ end
 
 -- `hover` is the element the mouse is on.
 function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
+	-- First all that is over, so that a list that moved finds its guns again.
+	for i, row: Row in self.rows do
+		if row.gun and (sheet[i] == nil or sheet[i].gun ~= row.gun.text) then
+			putAway(row)
+		end
+	end
 	for i, element in sheet do
 		local row: Row = self.rows[i]
 		if row == nil then

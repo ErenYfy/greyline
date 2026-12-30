@@ -7,6 +7,8 @@
 -- @fontsource/roboto-condensed as "fonts-look". Item pictures are taken from
 -- `icons`, a folder with <item id>.png.
 local fs = require("@lune/fs")
+
+local built = require("./built")
 local harness = require("../../tests/harness")
 local Style = harness.shared("Menu/Style")
 
@@ -33,7 +35,8 @@ local function escape(text: string): string
 end
 
 local function picture(e: any, icons: string?): string
-	if e.picture == nil or icons == nil or not fs.isFile(`{icons}/{e.picture}.png`) then
+	local name = if e.gun and icons then built(e.gun, icons) or e.picture else e.picture
+	if name == nil or icons == nil or not fs.isFile(`{icons}/{name}.png`) then
 		return ""
 	end
 	local share = 1 - (e.pad or 0)
@@ -45,7 +48,7 @@ local function picture(e: any, icons: string?): string
 	if e.shape then
 		turn ..= "filter:brightness(0);"
 	end
-	return `<img src="file://{icons}/{e.picture}.png" style="object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.fade or 0)};{turn}">`
+	return `<img src="file://{icons}/{name}.png" style="object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.fade or 0)};{turn}">`
 end
 
 -- `back` is the css background behind it all.

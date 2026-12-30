@@ -8,12 +8,14 @@
 local Deals = require("./Deals")
 local Facts = require("../Items/Facts")
 local Items = require("../Items")
+local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local LootRoll = require("../Inventory/LootRoll")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Quests = require("../Progress/Quests")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Style = require("../Menu/Style")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
@@ -37,7 +39,6 @@ export type View = {
 	mode: Mode,
 	trader: string,
 	filter: string?, -- only this kind of their goods
-	mine: string?, -- only this kind of yours stands out
 	pick: string?, -- offer id
 	count: number,
 	given: { string }, -- uids to sell
@@ -63,7 +64,7 @@ local GOODS = { x = 36, y = 294 }
 local PORTRAIT = 136
 local TABS = { x = 190, w = 250 } -- the traders, in the strip at the top
 local DEAL = { x = 680, w = 564 }
-local STASH = { x = 1284, y = 184 }
+local STASH = { x = 1284, y = 120 }
 local WIDE = ACROSS * CELL
 local GIVEN = 9 -- cells of what you sell next to each other
 local ICON = 54 -- a button that shows only one kind of thing
@@ -117,9 +118,6 @@ local KINDS: { [string]: string } = {
 	valuable = "Valuables",
 	swap = "Swaps",
 }
-
-local ORDER =
-	{ "gun", "magazine", "ammo", "part", "armor", "worn", "bag", "medical", "food", "other", "money" }
 
 local MONEY = { marks = "Marks", crowns = "Crowns" }
 
@@ -423,6 +421,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local open = Deals.open(record, view.progress, offer)
 			tile(goods.x + place.x * cell, tileY, place.w * cell, h, offer == picked, {
 				picture = def.id,
+				gun = Shown.new(def.id),
 				sort = LootRoll.sort(def),
 				name = def.short,
 				note = if l <= level and not open
@@ -509,7 +508,6 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		scroll = { other = view.scroll.stash } :: any,
 	})
 	local given: { Item } = {}
-	local kinds: { string } = {}
 	first = #sheet + 1
 	for _, zone in layout.zones do
 		cells(stash, zone.y, zone.cols, zone.rows)
@@ -520,9 +518,6 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		if chosen then
 			table.insert(given, item)
 		end
-		if table.find(kinds, thing.sort) == nil then
-			table.insert(kinds, thing.sort)
-		end
 		if thing.y + thing.h <= stash.y or thing.y >= bottom then
 			continue
 		end
@@ -530,6 +525,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local wanted = not selling or worth or trader.repairs and Traders.repair(item)
 		tile(thing.x, thing.y, thing.w, thing.h, chosen, {
 			picture = item.id,
+			gun = Shown.of(item),
 			sort = thing.sort,
 			name = thing.name,
 			-- When you sell it is what a thing brings, not how many there are.
@@ -539,15 +535,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				else thing.note,
 			turned = thing.turned,
 			found = thing.found,
-			fade = if wanted and (view.mine == nil or view.mine == thing.sort) then nil else AWAY,
+			fade = if wanted then nil else AWAY,
 		}, { name = "give", arg = item.uid })
 	end
 	close(stash, first, layout.content.other, view.scroll.stash)
-	table.sort(kinds, function(a: string, b: string): boolean
-		return (table.find(ORDER, a) or 0) < (table.find(ORDER, b) or 0)
-	end)
 	Look.heading(sheet, stash.x, top - px(2), stash.w, s, "Stash", InventoryLayout.used(view.stash))
-	filters(stash.x, stash.y - px(ICON + 10), kinds, view.mine, "mine")
 
 	-- The middle: the deal.
 	local dealX, dealW = left + px(DEAL.x), px(DEAL.w)
@@ -689,6 +681,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local at = dealY + pad
 		Look.tile(sheet, x, at, w, pictureH, s, {
 			picture = def.id,
+			gun = Shown.new(def.id),
 			sort = LootRoll.sort(def),
 			name = "",
 		})
@@ -727,7 +720,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		window.h = (payY - px(20) - window.y) // cell * cell + 1 -- with the last line
 		local sizes: { Size } = {}
 		for _, item in given do
-			table.insert(sizes, (Items.get(item.id) :: Types.Def).size)
+			local w, h = Inventory.size(item, false)
+			table.insert(sizes, { w = w, h = h })
 		end
 		local spots, rows = pack(sizes, GIVEN)
 		first = #sheet + 1
@@ -744,6 +738,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				false,
 				{
 					picture = def.id,
+					gun = Shown.of(item),
 					sort = LootRoll.sort(def),
 					name = def.short,
 					note = if worth

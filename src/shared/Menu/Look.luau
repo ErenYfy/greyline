@@ -304,6 +304,7 @@ end
 export type Slot = {
 	label: string, -- what goes here
 	picture: string?, -- the item in it
+	gun: string?, -- its parts, from Inventory/Shown
 	name: string?,
 	note: string?,
 	key: string?, -- the quick key it is on
@@ -331,6 +332,7 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			w = w,
 			h = h - px(25, s) - top,
 			picture = slot.picture,
+			gun = slot.gun,
 			pad = if top > 0 then 0.02 elseif w > h * 2.4 then 0.08 else 0.12,
 		})
 	end
@@ -382,6 +384,7 @@ end
 
 export type Tile = {
 	picture: string?, -- item id
+	gun: string?, -- its parts, from Inventory/Shown
 	sort: LootRoll.Sort,
 	name: string,
 	apart: boolean?, -- the picture starts under the name, also on a big one
@@ -453,6 +456,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		h = h - top,
 		fade = tile.fade,
 		picture = tile.picture,
+		gun = tile.gun,
 		pad = if top > 0 then 0.04 else 0.14,
 		turned = tile.turned,
 	})

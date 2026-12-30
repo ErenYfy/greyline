@@ -311,10 +311,14 @@ local function newUid(): string
 	uids += 1
 	return `u{uids}`
 end
+-- One as it comes off the shelf.
+local function whole(id: string): any
+	return harness.shared("Traders").make(id, newUid)
+end
 local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
 Kit.give(person, stash, newUid)
 for slot, id in { holster = "k45p_thorn", helmet = "helmet_varrow_hc" } do
-	person.parts[slot] = Inventory.new(id, newUid())
+	person.parts[slot] = whole(id)
 end
 
 local lobby: any = {
@@ -396,7 +400,7 @@ Inventory.walk(pack, function(item: any)
 	return false
 end)
 for slot, id in { holster = "k45p_thorn", helmet = "helmet_clearholt_warden", armor = "carrier_strake_op6" } do
-	pack.parts[slot] = Inventory.new(id, newUid())
+	pack.parts[slot] = whole(id)
 end
 local side = Inventory.new(harness.shared("Inventory/LootRoll").magazineFor("k45p_thorn").id, newUid())
 side.rounds = table.create(7, "ammo_45_fmj")
@@ -451,7 +455,7 @@ local progress: any = {
 }
 local savings = Inventory.new("@stash", newUid())
 for id, count in { marks = 61500, ammo_556_fmj = 60 } do
-	local item = Inventory.new(id, newUid())
+	local item = whole(id)
 	item.count = count
 	Inventory.add(savings, item)
 end
@@ -497,7 +501,7 @@ do
 end
 for id, count in { bandage = 2, medkit_pocket = 1, painkillers = 1 } do
 	for _ = 1, count do
-		local item = Inventory.new(id, newUid())
+		local item = whole(id)
 		item.found = true
 		Inventory.add(savings, item)
 	end
@@ -638,7 +642,7 @@ money.count = 61500
 Inventory.add(stash, money)
 
 local function found(id: string, count: number?): any
-	local item = Inventory.new(id, newUid())
+	local item = whole(id)
 	item.count, item.found = count, true
 	return item
 end

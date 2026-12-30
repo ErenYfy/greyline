@@ -126,7 +126,6 @@ return {
 			width = 1280,
 			height = 720,
 			money = 5,
-			stash = stash.uid,
 			meters = { InventorySheet.armor(me) },
 			scroll = {},
 		})
@@ -138,18 +137,12 @@ return {
 			end
 		end
 		assert(shapes == 10, `{shapes} outlines`)
-		local buttons: { any } = {}
+		-- Packing the stash is up to the player: nothing over it does that.
 		for _, e in sheets.fixed do
-			if e.action and (e.action.name == "filter" or e.action.name == "tidy") then
-				assert(e.action.name == "filter" or e.action.arg == stash.uid)
-				for _, other in buttons do
-					assert(other.x + other.w <= e.x, "one button on another")
-				end
-				table.insert(buttons, e)
-			end
+			local name = e.action and e.action.name
+			assert(name ~= "filter" and name ~= "tidy" and name ~= "search", name)
 		end
-		local last = buttons[#buttons]
-		assert(last.action.name == "tidy" and last.w > 40 and last.x + last.w <= 1280)
+		assert(layout.columns.other.y == layout.columns.carried.y, "the stash begins at the top")
 		assert(InventorySheet.armor(me).value == "None")
 		me.parts = { armor = new("carrier_strake_op6") }
 		assert(string.find(InventorySheet.armor(me).value, "^Class %d$"))
@@ -598,14 +591,6 @@ return {
 				assert(hit[i], i)
 			end
 		end
-	end,
-	["a name typed over the stash finds things, and what is in bags"] = function()
-		local Seek = harness.shared("Inventory/Seek")
-		local bag, box = new("daypack"), new("medkit_field")
-		assert(Seek.fits("MEDI", box) and not Seek.fits("medi gun", box) and not Seek.fits("medi", bag))
-		Inventory.add(bag, box)
-		assert(Seek.fits("medi", bag))
-		assert(Seek.fits("5.56", new("mag_ar556_30")) and Seek.fits("5.56 ammo", new("ammo_556_fmj")))
 	end,
 	["a closer look holds it next to what you have"] = function()
 		local Compare = harness.shared("Menu/Compare")

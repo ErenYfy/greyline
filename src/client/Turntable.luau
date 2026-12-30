@@ -7,6 +7,7 @@ local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
 
 export type Turntable = {
 	show: (self: Turntable, item: Items.Item?) -> (),
@@ -66,7 +67,11 @@ end
 local function build(self: any, item: Items.Item)
 	local model = Instance.new("Model")
 	if Gunsmith.moddable(item.id) then
+		local empty = Shown.empty(item)
 		for _, piece in Pieces.of(Models.find, item.id, item) do
+			if empty and piece.name == "Magazine" then
+				continue
+			end
 			local part = piece.part:Clone()
 			part.Anchored = true
 			part.CFrame = piece.rest
@@ -113,7 +118,7 @@ end
 -- Nil puts it away. May be called every frame.
 function Turntable.show(self: any, item: Items.Item?)
 	local need = if item then names(item) else {}
-	local key = if item then `{item.uid} {table.concat(need, " ")}` else ""
+	local key = if item then `{item.uid} {table.concat(need, " ")} {Shown.of(item) or ""}` else ""
 	if key == self.key then
 		return
 	end

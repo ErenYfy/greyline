@@ -668,21 +668,21 @@ return {
 		assert(data.person.parts.primary == gun)
 		world.ask(player, "InventoryAsk", "drop", gun.uid)
 		assert(data.person.parts.primary == gun and #world.drops == 0, "nothing gets thrown away")
-		-- In order, but only one's own stash.
-		local far = data.stash.grids[1][1]
-		far.y = 27
-		world.ask(player, "InventoryAsk", "tidy", data.person.uid)
-		world.ask(player, "InventoryAsk", "tidy", {})
-		assert(far.y == 27)
-		world.ask(player, "InventoryAsk", "tidy", data.stash.uid)
-		assert(data.stash.grids[1][1].y == 0 and Inventory.contains(data.stash, far.item.uid))
+		-- A stash is packed by hand: turned, and onto cells it has itself.
+		local x = 2
+		for i, turned in { true, false, true, true } do
+			local from = if i == 1 then data.person.uid else data.stash.uid
+			local to = { holder = data.stash.uid, grid = 1, x = x, y = 20 + i, turned = turned }
+			world.ask(player, "InventoryAsk", "move", from, gun.uid, data.stash.uid, to)
+			local at = data.stash.grids[1][#data.stash.grids[1]]
+			assert(at.item == gun and at.y == 20 + i and at.turned == turned, i)
+			assert(#Inventory.repair(data.stash) == 0, "it lies on something")
+		end
+		world.ask(player, "InventoryAsk", "pick", data.stash.uid, gun.uid)
 		local thief = world.join(2, HERE)
 		inventory.lobby(thief)
 		world.ask(thief, "InventoryAsk", "pick", data.person.uid, gun.uid)
 		assert(data.person.parts.primary == gun)
-		local before = data.stash.grids
-		world.ask(thief, "InventoryAsk", "tidy", data.stash.uid)
-		assert(data.stash.grids == before)
 		world.quit(player)
 		assert(world.saved.player_1.person.parts.primary == gun)
 		-- And straight into a raid with it.

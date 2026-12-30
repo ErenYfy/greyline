@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|find|health|hurt|map] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|health|hurt|map] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -65,6 +65,27 @@ local function gun(id: string, rounds: number): any
 	end
 	return item
 end
+-- One with these parts on it, "handguard/left" = "tac_light".
+local function build(id: string, magazine: string?, parts: { { string } }): any
+	local Gunsmith = harness.shared("Gunsmith")
+	local item = harness.shared("Traders").make(id, function()
+		made += 1
+		return `p{made}`
+	end)
+	if magazine then
+		item.parts.magazine = new(magazine)
+		item.parts.magazine.rounds = table.create(30, "ammo_556_fmj")
+	end
+	for _, part in parts do
+		local holder, way = item, string.split(part[1], "/")
+		for i = 1, #way - 1 do
+			holder = holder.parts[way[i]]
+		end
+		local _, problem = Gunsmith.swap(item, holder.uid, way[#way], new(part[2]))
+		assert(problem == nil, `{part[2]}: {problem}`)
+	end
+	return item
+end
 local function found(item: any): any
 	item.found = true
 	return item
@@ -108,7 +129,7 @@ if wounds then
 	fill(me, { new("tourniquet"), new("bandage") })
 	fill(me.parts.backpack, { kit, pills, splint, new("water_bottle"), new("stew_can") })
 end
-local OVER = { inspect = true, menu = true, split = true, why = true, find = true }
+local OVER = { inspect = true, menu = true, split = true, why = true }
 if scene == "stash" or scene == "hurt" or OVER[scene] then
 	local stash = new("@stash")
 	fill(stash, {
@@ -154,7 +175,45 @@ if scene == "stash" or scene == "hurt" or OVER[scene] then
 		found(new("wrench_adjust")),
 		new("case_ammo"),
 	})
-	assert(harness.shared("Inventory/Tidy")(stash) == nil)
+	others = { stash }
+elseif scene == "guns" then
+	-- The same gun bare, with a few parts, and with everything on it.
+	local stash = new("@stash")
+	local full = {
+		{ "optic", "optic_lpvo_8" },
+		{ "muzzle", "supp_556_long" },
+		{ "stock", "stock_sentry_mod" },
+		{ "handguard/bottom", "grip_vert_tread" },
+		{ "handguard/right", "tac_light" },
+		{ "pistolgrip", "pg_ar_ergo" },
+	}
+	fill(stash, {
+		build("ar556_sentry", nil, {}),
+		build(
+			"ar556_sentry",
+			"mag_ar556_30",
+			{ { "optic", "optic_holo_mini" }, { "handguard/bottom", "grip_vert_tread" } }
+		),
+		build("ar556_sentry", "mag_ar_drum", full),
+		build("vk47_bastion", nil, {}),
+		gun("vk47_bastion", 29),
+		build("vk47_bastion", "mag_vk47_30", { { "muzzle", "supp_762x39" } }),
+		mag(30),
+		mag(30),
+		new("ammo_556_fmj", 60),
+		new("ammo_556_fmj", 44),
+		found(new("supp_556")),
+		new("optic_holo_box"),
+		new("daypack"),
+		new("helmet_varrow_hc"),
+		new("water_bottle"),
+		new("bandage"),
+		new("bandage"),
+		new("duct_tape"),
+		new("grenade_frag"),
+		new("marks", 74370),
+	})
+	me.parts.primary = build("ar556_sentry", "mag_ar_drum", full)
 	others = { stash }
 elseif scene == "cases" then
 	local stash, case = new("@stash"), new("case_ammo")
@@ -322,8 +381,6 @@ local sheets = InventorySheet.build(layout, {
 	height = height,
 	money = if lobby then 74370 else nil,
 	meters = meters,
-	stash = if lobby then others[1].uid else nil,
-	search = if scene == "find" then "5.56" else nil,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
 })
@@ -438,21 +495,6 @@ elseif scene == "why" then
 			{ { text = Reasons("caliber", item, onto.item, me), colour = Look.bad, bold = true } }
 		)
 	)
-elseif scene == "find" then
-	local field = sheets.field
-	over({
-		{
-			x = field.x,
-			y = field.y,
-			w = field.w,
-			h = field.h,
-			text = "5.56",
-			look = true,
-			size = Look.body * scale,
-			colour = Look.text,
-			align = "left",
-		},
-	})
 end
 fs.writeFile(
 	process.args[1],

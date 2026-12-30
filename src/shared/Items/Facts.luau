@@ -2,6 +2,7 @@
 -- What there is to know about an item, one fact a line: what it is about, and
 -- how much. With `item` it is about that one, with what is left of it; without,
 -- about a new one in a shop.
+local Grown = require("../Inventory/Grown")
 local Guns = require("../Guns")
 local HeadLight = require("../Wear/HeadLight")
 local Items = require("../Items")
@@ -170,6 +171,9 @@ return function(def: Types.Def, item: Types.Item?): { Fact }
 		share("Spread", part.spread, -1)
 		share("Bullet speed", part.speed, 1)
 		share("Noise", part.loud, -1)
+		if Grown.long(def.id) then
+			add("On a gun", "It takes 1 more cell in length")
+		end
 	end
 	if def.armor then
 		local armor = def.armor
