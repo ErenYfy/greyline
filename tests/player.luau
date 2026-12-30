@@ -263,7 +263,6 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		ContentProvider = { PreloadAsync = function() end },
-		Debris = { AddItem = function() end },
 		HttpService = {
 			GenerateGUID = function()
 				return "guid"
