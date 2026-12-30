@@ -24,6 +24,11 @@ return {
 		assert(Surroundings.judge(box(400, 0, false)) == "open")
 		assert(Surroundings.judge(box(30, 25, false)) == "open")
 	end,
+	["a shot between houses comes back from them, in a field it rolls away"] = function()
+		assert(Surroundings.tail(box(30, 25, false)) == "street")
+		assert(Surroundings.tail(box(400, 0, false)) == "open")
+		assert(Surroundings.tail(box(16, 7, true)) == "room")
+	end,
 	["a room echoes a little and a factory hall more"] = function()
 		assert(Surroundings.judge(box(16, 7, true)) == "room")
 		assert(Surroundings.judge(box(90, 30, true)) == "hall")

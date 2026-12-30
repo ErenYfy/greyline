@@ -173,7 +173,7 @@ function WorldSounds.item(id: string): string
 	return "loot/take"
 end
 
-export type Loop = "day" | "night" | "gusty" | "storm" | "rain" | "roof" | "indoors"
+export type Loop = "day" | "night" | "gusty" | "storm" | "rain" | "roof" | "indoors" | "drizzle" | "gutter"
 WorldSounds.LOOPS = {
 	day = "ambience/day",
 	night = "ambience/night",
@@ -182,6 +182,8 @@ WorldSounds.LOOPS = {
 	rain = "weather/rain_out",
 	roof = "weather/rain_roof", -- rain as heard from inside
 	indoors = "ambience/indoors",
+	drizzle = "weather/drizzle", -- light rain, single drops
+	gutter = "weather/gutter", -- water running off the roofs
 } :: { [Loop]: string }
 
 export type Outside = {
@@ -207,7 +209,24 @@ function WorldSounds.ambience(now: Outside): { [Loop]: number }
 		rain = if now.indoors then 0 else 0.7 * now.rain,
 		roof = if now.indoors then 0.6 * now.rain else 0,
 		indoors = if now.indoors then 0.5 else 0,
+		drizzle = outside * 0.7 * math.clamp(now.rain * 4, 0, 1) * math.clamp(1.5 - 1.5 * now.rain, 0, 1),
+		gutter = outside * 0.4 * math.clamp((now.rain - 0.3) / 0.4, 0, 1),
 	}
+end
+
+-- The war beyond the map: guns too big for anyone in the raid, a helicopter,
+-- a siren in the next town. Never gunfire, which would send people looking.
+WorldSounds.WAR = { "far/boom", "far/boom", "far/boom", "far/truck", "far/heli", "far/siren" }
+
+-- One of them and its volume. `roll` is 0 to 1.
+function WorldSounds.war(roll: number, indoors: boolean): (string, number)
+	local name = WorldSounds.WAR[math.min(#WorldSounds.WAR, math.floor(roll * #WorldSounds.WAR) + 1)]
+	return name, if indoors then 0.12 else 0.35
+end
+
+-- Seconds until the next one.
+function WorldSounds.warPause(roll: number): number
+	return 70 + 140 * roll
 end
 
 local NEAR_THUNDER = 3 -- seconds after the flash
