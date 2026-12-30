@@ -42,6 +42,9 @@ local function picture(e: any, icons: string?): string
 		w, h = h, w
 	end
 	local turn = if e.turned then "transform:rotate(-90deg);" else ""
+	if e.shape then
+		turn ..= "filter:brightness(0);"
+	end
 	return `<img src="file://{icons}/{e.picture}.png" style="object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.fade or 0)};{turn}">`
 end
 
@@ -52,6 +55,9 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 		local place = `left:{e.x}px;top:{e.y}px;width:{e.w}px;height:{e.h}px;`
 		if e.turn then
 			place ..= `transform:rotate({e.turn}deg);`
+		end
+		if e.cut then
+			place ..= `clip-path:inset({math.max(0, e.cut[1] - e.y)}px 0 {math.max(0, e.y + e.h - e.cut[2])}px);`
 		end
 		local box = ""
 		if e.fill then

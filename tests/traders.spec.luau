@@ -3,6 +3,7 @@
 local harness = require("./harness")
 local Server = require("./server")
 local Deals = harness.shared("Traders/Deals")
+local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Quests = harness.shared("Progress/Quests")
@@ -175,26 +176,94 @@ return {
 		local mine = account({ new("marks", 400000) })
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == "level")
 		mine.traders.ilse.rep = Traders.LEVELS[4]
+		mine.progress.quests.ilse_pharmacy = { counts = {}, done = true }
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)
 		assert(Traders.level(0) == 1 and Traders.level(199.9) == 1 and Traders.level(200) == 2)
 	end,
 	["some things need a finished quest, and the quest exists"] = function()
 		for trader, quests in People.quests do
 			local mine = account({}, Traders.LEVELS[4])
-			for item, id in quests do
-				local quest = assert(Quests.get(id), id)
-				assert(table.find(Quests.list, quest), id)
+			for item, ids in quests do
 				local found = 0
 				for _, offer in Traders.offers(trader) do
 					if offer.item == item then
 						found += 1
 						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) == "quest", offer.id)
-						mine.progress.quests[id] = { counts = {}, done = true }
-						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) ~= "quest", offer.id)
-						mine.progress.quests[id] = nil
+						for _, id in ids do
+							assert(table.find(Quests.list, Quests.get(id)), id)
+							mine.progress.quests[id] = { counts = {}, done = true }
+							assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) ~= "quest", offer.id)
+							mine.progress.quests[id] = nil
+						end
 					end
 				end
 				assert(found > 0, `{trader} never has {item}`)
+				for _, id in ids do
+					local listed = false
+					for _, open in Traders.opens(id) do
+						listed = listed or (open.item == item and open.trader == trader)
+					end
+					assert(listed, `{id} doesn't say that it opens {item}`)
+				end
+			end
+		end
+	end,
+	["rounds that go through armor all wait for a quest"] = function()
+		for _, trader in Traders.list do
+			for _, offer in Traders.offers(trader.id) do
+				local def = Items.get(offer.item)
+				if def.ammo and string.find(offer.item, "_ap$") and def.ammo.penetration > 30 then
+					assert(offer.quests, `{offer.item} is for sale at {trader.id} without one`)
+				end
+			end
+		end
+	end,
+	["on every map a locked thing waits for a quest that map has"] = function()
+		for _, places in { "", "station_street", "station_street,miners_flats" } do
+			Here.set(function(name)
+				return if name == "Places" then places else nil
+			end)
+			for trader in People.quests do
+				for _, offer in Traders.offers(trader) do
+					local waits = Deals.waits(Quests.new(), offer)
+					assert(waits == nil or Quests.possible(waits))
+					local some = false
+					for _, id in offer.quests or {} do
+						some = some or Quests.possible(id)
+					end
+					-- With none of its quests it is simply sold.
+					assert((waits ~= nil) == some, offer.id)
+				end
+			end
+		end
+		Here.set(function()
+			return nil
+		end)
+	end,
+	["no quest needs what only opens after it"] = function()
+		local function before(id: string, seen: { [string]: boolean }): { [string]: boolean }
+			local quest = Quests.get(id)
+			for _, other in { quest.after, table.unpack(quest.also or {}) } :: { any } do
+				if not seen[other] then
+					seen[other] = true
+					before(other, seen)
+				end
+			end
+			return seen
+		end
+		for _, quests in People.quests do
+			for item, ids in quests do
+				for _, id in ids do
+					local earlier = before(id, { [id] = true })
+					for other in earlier do
+						for _, task in Quests.get(other).tasks do
+							assert(
+								task.kind ~= "place" or task.item ~= item,
+								`{other} needs {item}, which {id} opens`
+							)
+						end
+					end
+				end
 			end
 		end
 	end,
@@ -396,9 +465,9 @@ return {
 				progress = mine.progress,
 				trader = "ilse",
 				count = 1,
-				mode = if more.table then "sell" else "buy",
-				table = {},
-				scroll = 0,
+				mode = if more.given then "sell" else "buy",
+				given = {},
+				scroll = { goods = 0, given = 0, stash = 0 },
 			}
 			for key, value in more do
 				view[key] = value
@@ -419,7 +488,9 @@ return {
 				for i = 1, #offers, math.ceil(#offers / 12) do
 					local offer = offers[i]
 					local sheet, areas = solve(size[1], size[2], { trader = trader.id, pick = offer.id })
-					assert(areas.shelf.x >= 0 and areas.shelf.x + areas.shelf.w <= size[1])
+					for _, list in areas.lists do
+						assert(list.x >= 0 and list.x + list.w <= size[1] and list.h >= 0)
+					end
 					for _, e in sheet do
 						assert(e.soft or e.picture or e.text or e.x + e.w <= size[1] + 1, "off the screen")
 					end
@@ -431,28 +502,99 @@ return {
 				end
 			end
 		end
-		local sheet = solve(1920, 1080, { trader = "broker", table = { coin.uid } })
+		local sheet = solve(1920, 1080, { trader = "broker", given = { coin.uid } })
 		assert(has(sheet, "sell"))
-		sheet = solve(1920, 1080, { trader = "ilse", table = { coin.uid } })
+		sheet = solve(1920, 1080, { trader = "ilse", given = { coin.uid } })
 		assert(has(sheet, "sell") == nil, "she doesn't want it")
 		local all, food = solve(1920, 1080, {}), solve(1920, 1080, { filter = "food" })
 		assert(#food < #all and has(food, "pick").action.arg == "ration_can")
 		-- Scrolled under the buttons, a tile can't be clicked there.
-		local tall, areas = solve(1920, 1080, { trader = "quartermaster", scroll = 40 })
-		local first = has(tall, "pick")
-		assert(first.y < areas.shelf.y and first.y + first.h > areas.shelf.y)
-		local under = Sheet.at(tall, first.x + 5, areas.shelf.y - 20)
+		local tall, areas =
+			solve(1920, 1080, { trader = "quartermaster", scroll = { goods = 60, given = 0, stash = 0 } })
+		local first, goods = has(tall, "pick"), areas.lists.goods
+		assert(first.y < goods.y and first.y + first.h > goods.y)
+		local under = Sheet.at(tall, first.x + 5, goods.y - 20)
 		assert(under == nil or under.name == "filter")
 		assert(Sheet.at(tall, first.x + 5, first.y + first.h - 3).name == "pick")
 		-- A stash shows what a trader gives for each thing.
 		local shows = false
-		for _, e in solve(1920, 1080, { trader = "broker", table = {} }) do
+		for _, e in solve(1920, 1080, { trader = "broker", given = {} }) do
 			shows = shows
 				or (
 					e.text == Sheet.number(Traders.pays("crowns", Traders.worth(Traders.get("broker"), coin)))
 				)
 		end
 		assert(shows and has(sheet, "mode").action.arg == "buy")
+		-- What you give lies in the stash and in the middle, and can be clicked in both.
+		sheet, areas = solve(1920, 1080, { trader = "broker", given = { coin.uid } })
+		local seen = {}
+		for _, e in sheet do
+			if e.action and e.action.name == "give" and e.action.arg == coin.uid then
+				for name, list in areas.lists do
+					seen[name] = seen[name] or e.x >= list.x and e.x < list.x + list.w
+				end
+			end
+		end
+		assert(seen.stash and seen.given and not seen.goods)
+	end,
+	["the trader is seen through a hole that nothing covers, from the front"] = function()
+		local Layout = harness.shared("Traders/TraderLayout")
+		local Set, Stand = harness.shared("Menu/Set"), harness.shared("Menu/Stand")
+		local mine = account({ new("silver_coin") }, 300)
+		local head = Stand.trade(0).parts.Head.Position
+		for _, size in { { 1920, 941 }, { 1280, 720 }, { 1190, 893 }, { 2560, 1080 } } do
+			for scroll = 0, 900, 45 do
+				local sheet, areas = Layout.solve({
+					width = size[1],
+					height = size[2],
+					now = NOW,
+					stash = mine.stash,
+					records = mine.traders,
+					trader = "quartermaster",
+					mode = "buy",
+					count = 1,
+					given = {},
+					scroll = { goods = scroll, given = 0, stash = 0 },
+				})
+				local hole = areas.portrait
+				for _, e in sheet do
+					local top, bottom = e.y, e.y + e.h
+					if e.cut then
+						top, bottom = math.max(top, e.cut[1]), math.min(bottom, e.cut[2])
+					end
+					local over = e.x < hole.x + hole.w
+						and e.x + e.w > hole.x
+						and top < hole.y + hole.h
+						and bottom > hole.y
+					assert(not over or not (e.fill or e.text or e.picture), "in front of the trader")
+				end
+			end
+			local _, areas = Layout.solve({
+				width = size[1],
+				height = size[2],
+				now = NOW,
+				stash = mine.stash,
+				records = mine.traders,
+				trader = "ilse",
+				mode = "sell",
+				count = 1,
+				given = {},
+				scroll = { goods = 0, given = 0, stash = 0 },
+			})
+			local hole, aspect = areas.portrait, size[1] / size[2]
+			local x = (hole.x + hole.w / 2) / size[1]
+			local shot = Set.portrait(x, hole.y / size[2], (hole.y + hole.h) / size[2], aspect)
+			local camera = Set.camera(shot, aspect)
+			local half = math.tan(math.rad(shot.field / 2))
+			local to = camera:PointToObjectSpace(head)
+			local across = (0.5 + to.X / -to.Z / half / aspect / 2) * size[1]
+			local down = (0.5 - to.Y / -to.Z / half / 2) * size[2]
+			assert(math.abs(across - hole.x - hole.w / 2) < hole.w * 0.1, `sideways {across}`)
+			local share = (down - hole.y) / hole.h
+			assert(share > 0.25 and share < 0.55, `the head is at {share}`)
+			assert(math.abs(camera.Position.X) < 2, `from the side: {camera.Position}`)
+			assert(camera.Position.Y > 4 and camera.Position.Y < 10, `{camera.Position}`)
+		end
 	end,
 	["a deal in the lobby changes the save and the screen"] = function()
 		local world, inventory, saves, player = start()

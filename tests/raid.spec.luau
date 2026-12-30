@@ -327,6 +327,10 @@ return {
 			has = false,
 			quests = {},
 			news = {},
+			place = "Station Street",
+			when = "Evening, 17:40",
+			waited = 24,
+			mates = { { name = "Me", here = true }, { name = "Mate", here = false } },
 			exits = {},
 			gained = 0,
 			xp = 0,
@@ -398,6 +402,19 @@ return {
 			assert(Keys.known(string.match(line, "^%[(.-)%]") or ""), line)
 		end
 		view.phase, view.result = "running", result
+		view.status.prompt, view.name = nil, "Somebody else"
+		local function told(): string
+			local all = {}
+			for _, e in HudLayout.solve(view) do
+				table.insert(all, e.text or "")
+			end
+			return table.concat(all, " ")
+		end
+		view.result, view.arrived = nil, 3
+		assert(string.find(told(), "STATION STREET Evening, 17:40 1 January Somebody else", 1, true))
+		view.arrived = 30
+		assert(not string.find(told(), "STATION STREET", 1, true), "it goes away again")
+		view.result, view.arrived = result, nil
 		view.watching = "Somebody"
 		local said = {}
 		for _, e in HudLayout.solve(view) do
@@ -460,8 +477,12 @@ return {
 					end
 				end
 			end
-			both({ raid = false }) -- the menu itself
-			both({ raid = true }) -- and its second step
+			both({}) -- the menu itself
+			for _, step in { "who", "where", "ready" } do
+				both({ step = step })
+			end
+			both({ step = "where", place = "clinic" })
+			both({ step = "ready" })
 			-- Next to each other: the soldier, whose it is, and whether they're ready.
 			local at: { [string]: any } = {}
 			for _, e in LobbyLayout.solve(view, screen) do
@@ -475,7 +496,9 @@ return {
 			-- Alone you can also go as a drifter.
 			local squad = view.squad
 			view.squad, view.drifter = { squad[1] }, { standing = 1, readyAt = -5 }
-			both({ raid = true, drifts = true })
+			for _, step in { "who", "where", "ready" } do
+				both({ step = step, drifts = true })
+			end
 			view.squad, view.drifter = squad, nil
 			screen.drifts = nil
 			for _, name in
@@ -491,7 +514,8 @@ return {
 					"way",
 					"drift",
 					"late",
-					"raid",
+					"step",
+					"place",
 				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)

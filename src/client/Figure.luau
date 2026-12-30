@@ -19,8 +19,10 @@ local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 export type Figure = {
+	side: number, -- studs beside its place
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
@@ -36,16 +38,30 @@ local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
 -- The gun in the hands is the first of these.
 local HELD = { "primary", "secondary", "holster" }
 
-local function subject(): Model?
-	local player = Players.LocalPlayer
+local function mannequin(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
-	local model = player.Character or (folder and folder:FindFirstChild(tostring(player.UserId)))
+	return folder and folder:FindFirstChild(tostring(Players.LocalPlayer.UserId))
+end
+
+local function subject(): Model?
+	local model = Players.LocalPlayer.Character or mannequin()
 	return if model and model:IsA("Model") then model else nil
 end
 
-local function held(): (Items.Item?, GunTypes.Gun?)
+-- The gun they have in the hands. After dying it's the one they had (client/Ending).
+function Figure.held(trader: string?): (Items.Item?, GunTypes.Gun?)
+	if trader then
+		local item = Keepers.gun(trader)
+		return item, if item then Guns.get(item.id) else nil
+	end
 	local person = InventoryClient.person()
-	local worn: { [string]: Items.Item } = person and person.parts or {}
+	if person == nil then
+		local old = mannequin()
+		local text = old and old:GetAttribute("Gun")
+		local item = if type(text) == "string" then Written.read(text) else nil
+		return item, item and Guns.get(item.id)
+	end
+	local worn: { [string]: Items.Item } = person.parts or {}
 	for _, slot in HELD do
 		local item = worn[slot]
 		local gun = item and Guns.get(item.id)
@@ -56,11 +72,13 @@ local function held(): (Items.Item?, GunTypes.Gun?)
 	return nil, nil
 end
 
--- With `trader` it is one of them, who stands behind their table.
+-- With `trader` it is one of client/Keepers: with empty hands they stand behind
+-- their table, with a gun like a soldier.
 function Figure.new(parent: Instance, trader: string?): Figure
 	local self = setmetatable({
 		parent = parent,
 		trader = trader,
+		side = 0,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
 		gear = nil :: Instance?,
@@ -175,13 +193,13 @@ local function ready(self: any, gear: Instance?): boolean
 	return self.here and passed > SOON or passed > LATE
 end
 
-local function needs(): ({ string }, Items.Item?, GunTypes.Gun?)
-	local item, gun = held()
+local function needs(self: any): ({ string }, Items.Item?, GunTypes.Gun?)
+	local item, gun = Figure.held(self.trader)
 	return if item then Pieces.needs(item.id, item) else {}, item, gun
 end
 
 local function arm(self: any)
-	local names, item, gun = needs()
+	local names, item, gun = needs(self)
 	local now = table.concat(names, " ")
 	if now == self.gunNow then
 		return
@@ -224,23 +242,23 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 		end
 	end
 	local pose
-	if self.trader then
+	if self.trader and Keepers.gun(self.trader) == nil then
 		pose = Stand.trade(seconds)
 	else
 		arm(self)
 		pose = Stand.pose(self.gun, seconds)
 	end
-	local turned = CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
+	local aside = CFrame.new(self.side, 0, 0) * CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
 	for name, part in self.body do
-		part.CFrame = turned * pose.parts[name]
+		part.CFrame = aside * pose.parts[name]
 	end
 	for _, each in self.worn do
-		each.part.CFrame = turned * pose.parts[each.body] * each.at
+		each.part.CFrame = aside * pose.parts[each.body] * each.at
 	end
 	local gun = pose.gun
 	if gun then
 		for _, piece in self.pieces do
-			piece.part.CFrame = turned * gun * piece.at
+			piece.part.CFrame = aside * gun * piece.at
 		end
 	end
 end
@@ -252,7 +270,7 @@ function Figure.changed(self: any): boolean
 	elseif self.model == nil or from ~= self.from or from:FindFirstChild("Gear") ~= self.gear then
 		return true
 	end
-	return self.trader == nil and table.concat((needs()), " ") ~= self.gunNow
+	return self.trader == nil and table.concat((needs(self)), " ") ~= self.gunNow
 end
 
 function Figure.show(self: any, on: boolean)

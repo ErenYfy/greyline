@@ -27,7 +27,8 @@ function Kills.short(name: string): string
 end
 
 -- What `gained` is made of. What isn't from kills or from getting out is one line.
-function Kills.gains(list: { Kill }, time: number, found: number, gained: number): { Gain }
+-- Without `time` they didn't get out.
+function Kills.gains(list: { Kill }, time: number?, found: number, gained: number): { Gain }
 	local kills, heads, bodies = 0, 0, 0
 	for _, kill in list do
 		local head = if kill.zone == "head" and kill.xp > 0 then Levels.HEAD else 0
@@ -39,15 +40,15 @@ function Kills.gains(list: { Kill }, time: number, found: number, gained: number
 			heads += 1
 		end
 	end
-	local out = Levels.out(time, 0)
-	local loot = Levels.out(time, found) - out
+	local out = if time then Levels.out(time, 0) else 0
+	local loot = if time then Levels.out(time, found) - out else 0
 	local rows: { Gain } = {}
 	local function add(text: string, note: string, xp: number)
 		if xp > 0 then
 			table.insert(rows, { text = text, note = note, xp = xp })
 		end
 	end
-	add("Got out alive", if time < Levels.QUICK then "Quick run" else "", out)
+	add("Got out alive", if time and time < Levels.QUICK then "Quick run" else "", out)
 	add("Kills", tostring(bodies), kills)
 	add("Hits to the head", tostring(heads), heads * Levels.HEAD)
 	add("Things brought out", `{Sheet.number(found)} Marks`, loot)

@@ -436,10 +436,21 @@ return {
 		assert(data.person.parts.primary == gun)
 		world.ask(player, "InventoryAsk", "drop", gun.uid)
 		assert(data.person.parts.primary == gun and #world.drops == 0, "nothing gets thrown away")
+		-- In order, but only one's own stash.
+		local far = data.stash.grids[1][1]
+		far.y = 27
+		world.ask(player, "InventoryAsk", "tidy", data.person.uid)
+		world.ask(player, "InventoryAsk", "tidy", {})
+		assert(far.y == 27)
+		world.ask(player, "InventoryAsk", "tidy", data.stash.uid)
+		assert(data.stash.grids[1][1].y == 0 and Inventory.contains(data.stash, far.item.uid))
 		local thief = world.join(2, HERE)
 		inventory.lobby(thief)
 		world.ask(thief, "InventoryAsk", "pick", data.person.uid, gun.uid)
 		assert(data.person.parts.primary == gun)
+		local before = data.stash.grids
+		world.ask(thief, "InventoryAsk", "tidy", data.stash.uid)
+		assert(data.stash.grids == before)
 		world.quit(player)
 		assert(world.saved.player_1.person.parts.primary == gun)
 		-- And straight into a raid with it.

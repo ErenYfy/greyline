@@ -48,13 +48,14 @@ export type Name =
 	| "TraderNo" -- server to owner: why it didn't work
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
-	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "ProgressAsk" -- client in the lobby: take, give or finish, the quest id, and which gun goes
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
-	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
+	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
 	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
-	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
-	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
+	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id)
+	| "MarketRows" -- server, answer to look: shelf, item id or nil, Market.Found
+	| "MarketCounts" -- server: how many offers lie on each shelf
 	| "MarketMine" -- server: the offers you have up
 	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
@@ -69,6 +70,7 @@ export type Name =
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
+	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 
 local NAMES: { Name } = {
@@ -115,6 +117,7 @@ local NAMES: { Name } = {
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
+	"QuestTake",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -123,6 +126,7 @@ local NAMES: { Name } = {
 	"HideoutAsk",
 	"MarketAsk",
 	"MarketRows",
+	"MarketCounts",
 	"MarketMine",
 	"Boards",
 	"Injuries",
@@ -168,6 +172,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	TraderAsk = true,
 	ProgressAsk = true,
 	QuestPlace = true,
+	QuestTake = true,
 	InsuranceAsk = true,
 	HideoutAsk = true,
 	MarketAsk = true,

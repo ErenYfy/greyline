@@ -27,8 +27,15 @@ local SOFT = 150 -- how wide the edge is where the dark ends
 -- An empty page with both strips still missing: `finish` draws them last, so
 -- they lie over anything that scrolls. With `clear`, two places counted from the
 -- left at 1920, the world behind the page is seen between them. `veil` is how
--- much of it is to be seen elsewhere.
-function Page.start(width: number, height: number, clear: { number }?, veil: number?): (Sheet.Sheet, Area)
+-- much of it is to be seen elsewhere. Through a `hole` (x, y, width and height at
+-- 1920) it is seen as it is, and nowhere else.
+function Page.start(
+	width: number,
+	height: number,
+	clear: { number }?,
+	veil: number?,
+	hole: { number }?
+): (Sheet.Sheet, Area)
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(width / 1920, height / 1080)
 	local function px(length: number): number
@@ -51,6 +58,12 @@ function Page.start(width: number, height: number, clear: { number }?, veil: num
 			Sheet.box(sheet, last, 0, width - last, height, Look.back, veil or 0.04)
 			edge(last - soft, "left")
 		end
+	elseif hole then
+		local x, y, w, h = left + px(hole[1]), px(hole[2]), px(hole[3]), px(hole[4])
+		Sheet.box(sheet, 0, 0, width, y, Look.back, veil)
+		Sheet.box(sheet, 0, y, x, h, Look.back, veil)
+		Sheet.box(sheet, x + w, y, width - x - w, h, Look.back, veil)
+		Sheet.box(sheet, 0, y + h, width, height - y - h, Look.back, veil)
 	else
 		Sheet.box(sheet, 0, 0, width, height, Look.back, veil)
 	end
@@ -202,6 +215,123 @@ function Page.word(
 	local size = (words.size or Look.body) * s
 	local high = math.ceil(size * 1.2)
 	Look.words(sheet, x, y + (h - high) // 2, w, s, text, words)
+end
+
+-- A box to tick, `size` high and wide.
+function Page.tick(sheet: Sheet.Sheet, area: Area, x: number, y: number, size: number, on: boolean)
+	local px = area.px
+	table.insert(
+		sheet,
+		{
+			x = x,
+			y = y,
+			w = size,
+			h = size,
+			fill = if on then Look.bone else Look.back,
+			line = if on then Look.bone else Look.dim,
+		} :: Sheet.Element
+	)
+	if not on then
+		return
+	end
+	local thick = math.max(2, px(4))
+	local function bar(middleX: number, middleY: number, long: number, turn: number)
+		table.insert(
+			sheet,
+			{
+				x = math.floor(x + size * middleX - size * long / 2),
+				y = math.floor(y + size * middleY - thick / 2),
+				w = math.floor(size * long),
+				h = thick,
+				fill = Look.ink,
+				turn = turn,
+			} :: Sheet.Element
+		)
+	end
+	bar(0.33, 0.6, 0.36, 45)
+	bar(0.6, 0.5, 0.62, -50)
+end
+
+export type Title = {
+	at: number, -- from the start of the table, in pixels
+	w: number,
+	text: string,
+	align: ("left" | "right" | "middle")?,
+	action: Sheet.Action?, -- puts the table in order by it
+	order: ("up" | "down")?, -- it is in this order now
+}
+
+-- The strip over a table that says what is in its columns.
+function Page.titles(
+	sheet: Sheet.Sheet,
+	area: Area,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	titles: { Title }
+)
+	local s, px = area.s, area.px
+	table.insert(
+		sheet,
+		{ x = x, y = y, w = w, h = h, fill = Look.cell, fade = 0.1, line = Look.line } :: Sheet.Element
+	)
+	for _, title in titles do
+		local at, wide = x + title.at, title.w
+		if title.action then
+			table.insert(
+				sheet,
+				{
+					x = at,
+					y = y,
+					w = wide + px(20),
+					h = h,
+					fill = Look.cell,
+					fade = 1,
+					over = Look.line,
+					action = title.action,
+				} :: Sheet.Element
+			)
+		end
+		Page.word(sheet, at, y, wide, h, s, title.text, {
+			size = Look.small,
+			bold = title.order ~= nil,
+			colour = if title.order then Look.text else Look.dim,
+			align = title.align,
+		})
+		if title.order then
+			-- A small arrow right of it, of thin boxes.
+			local steps = math.max(4, px(8))
+			local left, top = at + wide + px(5), y + (h - steps) // 2
+			for i = 1, steps do
+				local half = if title.order == "up" then i else steps + 1 - i
+				Sheet.box(sheet, left + steps - half, top + i - 1, half * 2, 1, Look.text)
+			end
+		end
+	end
+end
+
+-- What a row of a table lies on; every other one is a little darker.
+function Page.row(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, odd: boolean)
+	Sheet.box(sheet, x, y, w, h, Look.panel, if odd then 0.1 else 0.45)
+	Sheet.box(sheet, x, y + h - 1, w, 1, Look.line, 0.5)
+end
+
+-- Letters in the middle of a line's height, smaller when they need more room.
+function Page.fit(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number,
+	text: string,
+	how: Look.Words?
+)
+	local words: Look.Words = if how then table.clone(how) else {}
+	local size = words.size or Look.body
+	words.size = math.min(size, size * w / math.max(1, Look.width(text, size, s)))
+	Page.word(sheet, x, y, w, h, s, text, words)
 end
 
 -- Which part of a long list is shown, with a step back and on. Nothing when all

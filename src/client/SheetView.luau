@@ -40,7 +40,7 @@ local NORMAL = Font.new(Style.font, Enum.FontWeight.Regular)
 local BOLD = Font.new(Style.font, Enum.FontWeight.Bold)
 local LOOK = Font.new(Look.font, Enum.FontWeight.Regular)
 local LOOK_BOLD = Font.new(Look.font, Enum.FontWeight.Bold)
-local WHITE = Color3.new(1, 1, 1)
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local ALIGN = {
 	left = Enum.TextXAlignment.Left,
 	right = Enum.TextXAlignment.Right,
@@ -89,7 +89,11 @@ local function extras(row: Row, element: Sheet.Element)
 		local share = 1 - (element.pad or 0)
 		local w, h = element.w * share, element.h * share
 		image.ScaleType = if element.soft then Enum.ScaleType.Stretch else Enum.ScaleType.Fit
-		image.ImageColor3 = if element.soft and element.fill then colour(element.fill, 0) else WHITE
+		image.ImageColor3 = if element.soft and element.fill
+			then colour(element.fill, 0)
+			elseif element.shape then BLACK
+			else WHITE
+		image.Position = UDim2.fromScale(0.5, 0.5)
 		image.Visible = id ~= nil
 		image.Image = id or ""
 		image.ImageTransparency = element.fade or 0
@@ -153,9 +157,22 @@ local function apart(text: string, size: number): string
 end
 
 local function place(row: Row, element: Sheet.Element)
+	local inset, cut = element.inset or 0, element.cut
+	if cut then
+		-- The box is only as big as what is seen, and hides the rest of what is in it.
+		local top = math.max(element.y, cut[1])
+		row.box.Position = UDim2.fromOffset(element.x, top)
+		row.box.Size = UDim2.fromOffset(element.w, math.min(element.y + element.h, cut[2]) - top)
+		if row.image then
+			row.image.Position = UDim2.fromOffset(element.w / 2, element.y + element.h / 2 - top)
+		end
+		if row.label then
+			row.label.Position = UDim2.fromOffset(inset, element.y + inset / 2 - top)
+		end
+		return
+	end
 	row.box.Position = UDim2.fromOffset(element.x, element.y)
 	if row.label then
-		local inset = element.inset or 0
 		row.label.Position = UDim2.fromOffset(element.x + inset, element.y + inset / 2)
 	end
 end
@@ -174,10 +191,10 @@ local function write(row: Row, element: Sheet.Element, parent: Instance, hover: 
 		label.BorderSizePixel = 0
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.ZIndex = row.box.ZIndex + 1
-		label.Parent = parent
 		row.label = label
 	end
 	assert(label, "no label")
+	label.Parent = if element.cut then row.box else parent
 	local size = math.floor((element.size or 14) * (if element.look then 1 else Style.fontScale) + 0.5)
 	local inset = element.inset or 0
 	label.Size = UDim2.fromOffset(element.w - inset * 2, element.h - inset)
@@ -240,6 +257,7 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 			row.box.Size = UDim2.fromOffset(element.w, element.h)
 			row.box.Rotation = element.turn or 0
 			row.box.Visible = true
+			row.box.ClipsDescendants = element.cut ~= nil
 			paint(row, element, on)
 			extras(row, element)
 			write(row, element, self.parent, on)

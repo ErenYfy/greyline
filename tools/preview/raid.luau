@@ -9,22 +9,24 @@ local CreateLayout = harness.shared("Menu/CreateLayout")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
+local Daily = harness.shared("Progress/Daily")
+local Here = harness.shared("Map/Here")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Intro = harness.shared("Intro")
 local Items = harness.shared("Items")
-local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
 local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
-local Market = harness.shared("Economy/Market")
-local MarketLayout = harness.shared("Economy/MarketLayout")
 local Injuries = harness.shared("Health/Injuries")
+local Levels = harness.shared("Progress/Levels")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Quests = harness.shared("Progress/Quests")
 local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
+local Smith = require("../../tests/smith")
 local Vector3 = harness.Vector3
 
 local folder = process.args[1]
@@ -41,7 +43,7 @@ local TUNNEL = "#000 url(menu.png) center/100% 100%"
 -- A picture of the game when there is one in the folder.
 local GAME = "url(game.jpg) center/cover, linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
 
-local function hud(name: string, more: { [string]: any })
+local function hud(name: string, more: { [string]: any }, back: string?)
 	local view: any = {
 		width = width,
 		height = height,
@@ -49,6 +51,10 @@ local function hud(name: string, more: { [string]: any })
 		phase = "running",
 		here = 5,
 		expected = 8,
+		place = "Station Street",
+		when = "Evening, 17:40",
+		waited = 24,
+		mates = {},
 		endsAt = 1724,
 		showing = false,
 		has = false,
@@ -70,7 +76,7 @@ local function hud(name: string, more: { [string]: any })
 	for key, value in more do
 		view[key] = value
 	end
-	save(name, HudLayout.solve(view), GAME)
+	save(name, HudLayout.solve(view), back or GAME)
 end
 
 local hurt = Body.new()
@@ -113,35 +119,22 @@ do
 		table.insert(haul, { id = id, count = if id == "marks" then 4200 else 1, worth = 90000 // i ^ 2 })
 	end
 end
-hud("hud-died", {
-	open = 1,
-	mark = { x = width * 0.68, y = height * 0.36, text = "A drifter, 42 metres" },
-	death = {
-		reason = "Shot in the head",
-		shown = 1,
-		tale = {
-			name = "A drifter",
-			weapon = "Varnhold VK-47 Bastion",
-			metres = 42,
-			from = "Behind you, north-east, from above",
-			you = { head = 1, thorax = 2, leftArm = 1 },
-			them = { stomach = 1, rightLeg = 1 },
-			others = 1,
-		},
+hud("hud-waiting", {
+	phase = "waiting",
+	here = 3,
+	outlook = 1,
+	mates = {
+		{ name = "ErenYfy", here = true },
+		{ name = "Mika", here = true },
+		{ name = "Jonas", here = false },
 	},
-	result = {
-		outcome = "died",
-		time = 812,
-		players = 1,
-		enemies = 3,
-		found = 0,
-		haul = {},
-		backAt = 15,
-		mates = 2,
-	},
-	gained = 640,
-})
-hud("hud-waiting", { phase = "waiting" })
+}, "#000 url(outlook.png) center/cover")
+hud("hud-arrived", {
+	arrived = 3,
+	name = "ErenYfy",
+	now = 1_798_646_000,
+	endsAt = 1_798_648_096,
+}, "#000 url(street.png) center/cover")
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
 	showing = true,
@@ -188,6 +181,113 @@ do
 		xp = harness.shared("Progress/Levels").kill(kill[2], kill[4] == "head"),
 	})
 end
+local function things(list: { any }): { any }
+	local finds = {}
+	for _, one in list do
+		local def = Items.get(one[1])
+		table.insert(finds, { id = one[1], count = one[2] or 1, worth = def.price * (one[2] or 1) })
+	end
+	table.sort(finds, function(a, b)
+		return a.worth > b.worth
+	end)
+	return finds
+end
+local death = {
+	reason = "Shot 5 times",
+	zone = "head",
+	shown = 1,
+	tale = {
+		name = "Halvorsen",
+		weapon = "Varnhold VK-47 Bastion",
+		metres = 42,
+		from = "Behind you, north-east, from above",
+		you = { head = 1, thorax = 2, leftArm = 1 },
+		them = { stomach = 1, rightLeg = 1 },
+		others = 1,
+	},
+}
+for page = 0, 4 do
+	hud(`hud-died-{page}`, {
+		open = 1,
+		page = page,
+		name = "Viktor Hale",
+		mark = { x = width * 0.674, y = height * 0.4, text = "Halvorsen" },
+		death = death,
+		result = {
+			outcome = "died",
+			time = 1187,
+			players = 2,
+			enemies = 5,
+			kills = kills,
+			found = 0,
+			haul = {},
+			place = "Rail yard",
+			loss = {
+				gone = things({
+					{ "gold_chain" },
+					{ "data_drive" },
+					{ "car_battery" },
+					{ "medkit_field" },
+					{ "old_watch" },
+					{ "marks", 4200 },
+					{ "ammo_556_fmj", 90 },
+					{ "wrench_adjust" },
+					{ "duct_tape" },
+					{ "pliers" },
+					{ "spark_plugs" },
+					{ "bandage", 2 },
+					{ "tourniquet" },
+					{ "splint_alu" },
+					{ "painkillers" },
+					{ "copper_wire" },
+				}),
+				insured = things({
+					{ "ar556_sentry" },
+					{ "k45p_thorn" },
+					{ "helmet_anvil" },
+					{ "rig_recce" },
+					{ "pack_patrol" },
+					{ "mag_ar556_30", 3 },
+				}),
+				kept = things({ { "surgery_kit" }, { "silver_coin", 2 }, { "capacitors" } }),
+			},
+			backAt = 62,
+			mates = if page < 2 then 1 else 0,
+		},
+		gained = 2380,
+	})
+end
+hud("hud-missing", {
+	open = 1,
+	result = {
+		outcome = "missing",
+		time = 2100,
+		players = 0,
+		enemies = 0,
+		found = 0,
+		haul = {},
+		backAt = 25,
+		mates = 0,
+	},
+})
+hud("hud-died-drifter", {
+	open = 1,
+	page = 1,
+	name = "Viktor Hale",
+	death = { reason = "Bled out", shown = 1 },
+	result = {
+		outcome = "died",
+		time = 312,
+		players = 0,
+		enemies = 1,
+		found = 0,
+		haul = {},
+		place = "Docks",
+		standing = 1.4,
+		backAt = 25,
+		mates = 0,
+	},
+})
 for page = 1, 4 do
 	hud(`hud-out-{page}`, {
 		open = 1,
@@ -232,7 +332,7 @@ local lobby: any = {
 	others = {
 		{ id = 5, name = "Lena", asked = true },
 		{ id = 6, name = "Sam", asked = false },
-		{ id = 7, name = "Old_Wolf_77", asked = false },
+		{ id = 7, name = "Halvorsen", asked = false },
 	},
 }
 local screen: any = {
@@ -254,20 +354,54 @@ save(
 )
 screen.name = "ErenYfy"
 save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
-screen.raid = true
-save("lobby-squad", LobbyLayout.solve(lobby, screen), TUNNEL)
-lobby.squad = { lobby.squad[1] }
-lobby.invites = {}
-lobby.drifter = { standing = 1.4, readyAt = 0 }
-save("lobby-alone", LobbyLayout.solve(lobby, screen), TUNNEL)
-local hurt = Body.new()
-hurt.parts.leftLeg.hp, hurt.parts.leftLeg.broken = 21, true
-hurt.parts.thorax.hp, hurt.parts.stomach.hp, hurt.parts.rightArm.hp = 52, 48, 30
-screen.injuries = { state = Injuries.after(hurt, 20, 7000), speed = 1 }
-save("lobby-injured", LobbyLayout.solve(lobby, screen), TUNNEL)
-lobby.queue = { leavesAt = 7237, players = 6, going = false, late = false }
-screen.notice = "Too late to stop"
-save("lobby-queue", LobbyLayout.solve(lobby, screen), TUNNEL)
+
+-- Going in, step by step. Behind it stand pictures of the tunnel, if there are any.
+local pack = Inventory.new("@person", newUid())
+local rest = Inventory.new("@stash", newUid())
+Kit.give(pack, rest, newUid)
+Inventory.walk(pack, function(item: any)
+	item.issued = nil -- as if it was all bought
+	return false
+end)
+for slot, id in { holster = "k45p_thorn", helmet = "helmet_varrow_hc", armor = "armor_citadel" } do
+	pack.parts[slot] = Inventory.new(id, newUid())
+end
+local side = Inventory.new(harness.shared("Inventory/LootRoll").magazineFor("k45p_thorn").id, newUid())
+side.rounds = table.create(7, "ammo_45_fmj")
+pack.parts.holster.parts = { magazine = side }
+screen.person = pack
+screen.now = 1_798_646_000
+screen.money, screen.place = 184300, "station_street"
+local two: any = table.clone(lobby)
+two.invites = {}
+two.squad = { { id = 1, name = "ErenYfy", ready = false, away = false } }
+two.drifter = { standing = 1.4, readyAt = 0 }
+local function go(name: string, view: any, more: { [string]: any })
+	local shown = table.clone(screen)
+	for key, value in more do
+		shown[key] = value
+	end
+	save(name, LobbyLayout.solve(view, shown), `#000 url(back-{name}.png) center/100% 100%`)
+end
+go("go-who", two, { step = "who" })
+go("go-where", two, { step = "where" })
+go("go-closed", two, { step = "where", place = "clinic", drifts = true })
+two.squad = {
+	two.squad[1],
+	{ id = 2, name = "Mika", ready = true, away = false },
+	{ id = 3, name = "Jonas", ready = true, away = false },
+}
+go("go-ready", two, { step = "ready" })
+local bare = Inventory.new("@person", newUid())
+local pain = Body.new()
+pain.parts.leftLeg.hp, pain.parts.leftLeg.broken = 21, true
+go("go-missing", lobby, {
+	step = "ready",
+	person = bare,
+	injuries = { state = Injuries.after(pain, 20, screen.now - 200), speed = 1 },
+})
+two.queue = { leavesAt = screen.now + 37, players = 6, going = false, late = false }
+go("go-waiting", two, { step = "ready" })
 
 local progress: any = {
 	skills = {
@@ -289,29 +423,119 @@ for id, count in { marks = 61500, ammo_556_fmj = 60 } do
 	item.count = count
 	Inventory.add(savings, item)
 end
+-- Somebody in the middle of it, with something from every trader.
+local busy: any = Quests.new()
+busy.xp = Levels.start(10) + 2300
+for _, id in
+	{
+		"qm_first",
+		"qm_return",
+		"qm_clean",
+		"qm_restock",
+		"qm_town",
+		"qm_truck",
+		"qm_quiet",
+		"ilse_bandages",
+		"ilse_meals",
+		"ilse_kitchen",
+		"ilse_shop",
+		"tinker_magazines",
+		"tinker_scrap",
+		"tinker_coffee",
+		"broker_deposit",
+		"broker_vices",
+	}
+do
+	busy.quests[id] = { counts = {}, done = true }
+end
+local QUESTS_AT = 1_798_113_600 + 66_000
+local today = Daily.offered(QUESTS_AT)
+for id, counts in
+	{
+		qm_station = { 1, 2, 0 },
+		qm_loud = { 3 },
+		ilse_pain = { 2, 1 },
+		tinker_signal = { 1, 0 },
+		broker_toll = { 0 },
+		[today[1].id] = { 1 },
+		[today[4].id] = { 2 },
+	} :: { [string]: { number } }
+do
+	busy.quests[id] = { counts = counts }
+end
+for id, count in { bandage = 2, medkit_pocket = 1, painkillers = 1 } do
+	for _ = 1, count do
+		local item = Inventory.new(id, newUid())
+		item.found = true
+		Inventory.add(savings, item)
+	end
+end
 local quests: any = {
 	width = width,
 	height = height,
-	unix = 1_798_113_600,
-	progress = progress,
+	unix = QUESTS_AT,
+	progress = busy,
 	stash = savings,
 	news = {},
 }
+-- The trader's face behind the hole is <folder>/face-<trader>.png, as big as the page.
 for name, more in
 	{
-		["quests-active"] = { tab = "quartermaster", chosen = "qm_restock" },
-		["quests-ready"] = { tab = "quartermaster", news = { "Make room in your stash for the reward" } },
-		["quests-new"] = { tab = "ilse" },
-		["quests-today"] = { tab = "today" },
+		["quests-active"] = { chosen = "qm_station" },
+		["quests-give"] = { chosen = "ilse_pain" },
+		["quests-ready"] = { chosen = "qm_loud", news = { "Make room in your stash for the reward" } },
+		["quests-new"] = { chosen = "tinker_radio", scroll = 352 },
+		["quests-locked"] = { chosen = "ilse_truth", scroll = 900 },
+		["quests-today"] = { filter = "open", trader = "tinker", chosen = today[4].id },
 	} :: { [string]: any }
 do
 	local view = table.clone(quests)
+	view.filter, view.scroll = "all", 0
 	for key, value in more do
 		view[key] = value
 	end
-	-- Behind it the trader from tools/map/set.luau, if their picture is there.
-	local shown = QuestLayout.shown(progress, view.tab, view.chosen, view.unix)
-	save(name, QuestLayout.solve(view), `#000 url(talk-{shown.trader}.png) center/cover`)
+	local shown = QuestLayout.shown(busy, view.filter, view.trader, view.chosen, view.unix)
+	save(name, (QuestLayout.solve(view)), `#000 url(face-{shown.trader}.png) center/100% 100%`)
+end
+-- The same page where the map is the new one, with a gun that was ordered.
+Here.set(function(attribute)
+	return if attribute == "Places" then "station_street,miners_flats" else nil
+end)
+for name, chosen in
+	{
+		tinker = "tinker_order3",
+		broker = "broker_till",
+		quartermaster = "qm_sidearm",
+		ilse = "ilse_tally",
+	}
+do
+	local view = table.clone(quests)
+	local further = Quests.new()
+	further.xp = 160000
+	for _, quest in Quests.list do
+		if Quests.possible(quest.id) and quest.level < Quests.get(chosen).level then
+			further.quests[quest.id] = { counts = {}, done = true }
+		end
+	end
+	further.quests[chosen] = { counts = { 0, 0 } }
+	view.progress, view.chosen, view.filter, view.scroll = further, chosen, "all", 0
+	if name == "tinker" then
+		local gun = Smith.build(Quests.get(chosen).tasks[1], "bh9_cicada", function()
+			return true
+		end)
+		view.stash = Inventory.copy(savings)
+		assert(Inventory.add(view.stash, gun) == nil)
+		local other = Smith.build(Quests.get(chosen).tasks[1], "pp9_sable", function()
+			return true
+		end)
+		assert(other and Inventory.add(view.stash, other) == nil)
+	end
+	if name == "tinker" then
+		view.sure = true
+		save("quests-street-sure", (QuestLayout.solve(view)))
+		view.sure = nil
+	end
+	save(`quests-street-{name}`, (QuestLayout.solve(view)), `#000 url(face-{name}.png) center/100% 100%`)
 end
 local record = Record.new()
 progress.record = record
@@ -354,77 +578,14 @@ Inventory.walk(person, function(item: any)
 	item.issued = nil -- as if it was all bought
 	return false
 end)
-person.parts.primary.insured = 1
 local money = Inventory.new("marks", newUid())
 money.count = 61500
 Inventory.add(stash, money)
-local pay = Inventory.new("marks", newUid())
-pay.count = 38000
-save(
-	"insurance",
-	InsuranceLayout.solve({
-		notes = screen.notes,
-		width = width,
-		height = height,
-		unix = 0,
-		me = 1,
-		person = person,
-		stash = stash,
-		parcels = {
-			{ id = "a", from = "market", at = 0, till = 200000, items = { pay } },
-			{
-				id = "b",
-				from = "insurance",
-				at = 7800,
-				till = 300000,
-				items = { Inventory.new("melee_ring7", "x"), Inventory.new("mag_ar556_30", "y") },
-			},
-		},
-		news = {},
-	}),
-	"#000"
-)
 
 local function found(id: string, count: number?): any
 	local item = Inventory.new(id, newUid())
 	item.count, item.found = count, true
 	return item
-end
-local shelf: { any } = {}
-for i, name in
-	{ "Lena", "Sam", "Old_Wolf_77", "Mika", "Jonas", "Tariq", "Lena", "Sam", "Mika", "Jonas", "Lena" }
-do
-	local item = found("ammo_556_fmj", 10 * i)
-	Market.put(shelf, { id = `{i}`, seller = i, name = name, price = 900 * i, till = 99999, item = item }, 0)
-end
-for _, id in { "bandage", "ar556_sentry", "splint_alu", "melee_ring7", "mag_ar556_30" } do
-	Inventory.add(stash, found(id))
-end
-local rows, page, pages = Market.page(shelf, nil, 1, 0)
-for _, tab in { "ammo", "sell" } do
-	save(
-		`market-{tab}`,
-		MarketLayout.solve({
-			notes = screen.notes,
-			width = width,
-			height = height,
-			unix = 0,
-			me = 4,
-			level = 12,
-			stash = stash,
-			tab = tab,
-			rows = rows,
-			page = page,
-			pages = pages,
-			sure = "2",
-			mine = { { id = "m", shelf = "food", price = 5200, till = 90000, item = found("melee_ring7") } },
-			pick = Market.sellable(stash)[1].uid,
-			price = 48000,
-			sellPage = 1,
-			news = { "Ferrow Ring-7 dagger was sold" },
-		}),
-		"#000"
-	)
 end
 
 local Hideout = harness.shared("Hideout")

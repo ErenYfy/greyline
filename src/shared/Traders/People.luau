@@ -28,18 +28,58 @@ export type Swap = {
 
 local People = {}
 
--- What a trader only sells (or swaps) once a quest is finished: item, quest.
+-- What a trader only sells (or swaps) once a quest is finished: item, quests.
+-- One of them is enough, for not every map has every quest. Nothing that a quest
+-- before it asks for may be here.
 People.quests = {
-	quartermaster = { grenade_frag = "qm_loud" },
-	ilse = { surgery_kit = "ilse_theatre" },
-	tinker = { field_radio = "tinker_radio" },
-	broker = {
-		key_freight_gate = "broker_gate",
-		field_radio = "tinker_radio",
-		secure_box_m = "broker_routes",
-		secure_box_l = "broker_drop",
+	quartermaster = {
+		grenade_frag = { "qm_loud" },
+		-- Rounds that go through armor, one kind of gun after the other.
+		ammo_12_flech = { "qm_pump" },
+		ammo_9mm_ap = { "qm_sidearm" },
+		ammo_45_ap = { "qm_sidearm" },
+		ammo_9x21_ap = { "qm_sidearm" },
+		ammo_357_ap = { "qm_sidearm" },
+		ammo_46_ap = { "qm_quiet" },
+		ammo_57_ap = { "qm_quiet" },
+		ammo_556_ap = { "qm_far" },
+		ammo_545_ap = { "qm_far" },
+		ammo_300_ap = { "qm_far" },
+		ammo_762x39_ap = { "qm_night" },
+		ammo_9x39_ap = { "qm_night" },
+		ammo_308_ap = { "qm_bolt" },
+		ammo_762x54_ap = { "qm_bolt" },
+		ammo_300wm_ap = { "qm_bolt" },
+		hp_nvg_m14 = { "qm_night" },
+		pack_ruck = { "qm_station", "qm_shift" },
+		vest_plate = { "qm_guards", "qm_roadblock" },
+		vest_heavy = { "qm_foreman", "qm_bolt" },
 	},
-} :: { [string]: { [string]: string } }
+	ilse = {
+		surgery_kit = { "ilse_theatre" },
+		surgery_suture = { "ilse_pain" },
+		medkit_ward = { "ilse_pharmacy", "ilse_tally" },
+		painkiller_numbra = { "ilse_pain" },
+	},
+	tinker = {
+		field_radio = { "tinker_radio", "tinker_band" },
+		-- Who builds for him gets what he keeps under the counter.
+		supp_9_slim = { "tinker_order1" },
+		supp_12 = { "tinker_order2" },
+		supp_556 = { "tinker_order3" },
+		supp_545_closed = { "tinker_order3" },
+		optic_lpvo_8 = { "tinker_order4" },
+		supp_308 = { "tinker_order5" },
+		optic_10x_longwatch = { "tinker_order5" },
+	},
+	broker = {
+		key_freight_gate = { "broker_gate" },
+		field_radio = { "tinker_radio", "tinker_band" },
+		secure_box_m = { "broker_routes", "broker_till" },
+		secure_box_l = { "broker_drop", "broker_lookout" },
+		case_weapons = { "broker_silver" },
+	},
+} :: { [string]: { [string]: { string } } }
 
 People.list = {
 	{

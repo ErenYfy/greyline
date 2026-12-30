@@ -1,11 +1,14 @@
 --!strict
 -- What a quest is. The quests themselves are in QuestList and Daily.
+local Measure = require("../Gunsmith/Measure")
+local Sorts = require("../Guns/Sorts")
+
 export type Trader = "quartermaster" | "ilse" | "tinker" | "broker"
 
 export type Sort = "medical" | "food" | "tool" | "valuable" | "key" | "melee" | "magazine"
 
 export type Task =
-	-- who: "enemy", "player", or one kind of enemy
+	-- who: "enemy", "player", "miner", or one kind of enemy
 	-- zone: only there, an id from Zones
 	{
 		kind: "kill",
@@ -13,6 +16,9 @@ export type Task =
 		count: number,
 		head: boolean?,
 		with: ("melee" | "blast")?,
+		gun: Sorts.Sort?, -- only with this sort of gun
+		far: number?, -- metres at least, with a shot
+		night: boolean?, -- only in the dark
 		zone: string?,
 	}
 	| { kind: "extract", count: number, exit: string? } -- id in Raid/Extracts
@@ -21,6 +27,20 @@ export type Task =
 	| { kind: "give", item: string, count: number, found: boolean?, any: Sort? }
 	| { kind: "place", item: string, spot: string }
 	| { kind: "photo", spot: string } -- with the camera from a special slot
+	-- A thing that lies in one spot for whoever has the quest, and for nobody
+	-- else. It takes no room, is lost with its finder and counts once it is out.
+	-- `item` is what it looks like, `name` what it is.
+	| { kind: "fetch", item: string, name: string, spot: string }
+	-- A gun built to measure, handed in from the stash. Any of the sort will do
+	-- with `sort`; then `item` is only the picture.
+	| {
+		kind: "build",
+		item: string,
+		sort: Sorts.Sort?,
+		has: { Measure.Kind }?,
+		most: { [string]: number }?, -- by name in Measure.Numbers
+		least: { [string]: number }?,
+	}
 
 export type Reward = {
 	xp: number,

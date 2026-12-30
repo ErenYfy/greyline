@@ -17,6 +17,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Saves = require("./Saves")
 local Sight = require(ReplicatedStorage.Shared.Sight)
+local Tidy = require(ReplicatedStorage.Shared.Inventory.Tidy)
 local Types = require(ReplicatedStorage.Shared.Items.Types)
 
 type Item = Items.Item
@@ -687,6 +688,18 @@ local actions: { [string]: Action } = {
 			return nil
 		end)
 		return nil
+	end,
+	-- the stash: everything in it in order, only in the lobby
+	tidy = function(player, args)
+		local root = reach(player, args[1])
+		if root == nil or not root.safe or root == people[player] then
+			return "gone"
+		end
+		local problem = Tidy(root.item)
+		if problem == nil then
+			changed(root)
+		end
+		return problem
 	end,
 	-- root, closed box
 	unpack = function(player, args)

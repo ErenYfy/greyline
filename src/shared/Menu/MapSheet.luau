@@ -41,6 +41,18 @@ local OPEN: Colour = { 168, 132, 98 }
 local PEN: Colour = { 40, 92, 58 } -- a way out
 local PENCIL: Colour = { 150, 40, 32 } -- a quest
 
+-- For other maps on the same paper (Menu/ValleySheet).
+MapSheet.INKS = {
+	paper = PAPER,
+	fold = FOLD,
+	ink = INK,
+	road = ROAD,
+	green = GREEN,
+	wood = WOOD,
+	house = HOUSE,
+	pencil = PENCIL,
+} :: { [string]: Colour }
+
 function MapSheet.build(input: Input): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s, chart = input.s, input.chart

@@ -210,6 +210,9 @@ Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 
 -- A page of the lobby with something on both sides of the soldier.
 Set.BESIDE = { x = 0.538, top = 0.2, bottom = 0.9, field = 32, turn = 3, tip = -4 } :: Shot
 
+-- The insurance: between the table and what is on its way.
+Set.INSURED = { x = 0.587, top = 0.22, bottom = 0.86, field = 32, turn = 3, tip = -4 } :: Shot
+
 -- What they wear: bigger, at the right.
 Set.WORN = { x = 0.815, top = 0.13, bottom = 0.92, field = 32, turn = 3, tip = -4 } :: Shot
 
@@ -219,18 +222,36 @@ Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = 
 -- Out of a raid: in the middle, whole, between the word over them and the button.
 Set.OUT = { x = 0.5, top = 0.235, bottom = 0.885, field = 32, turn = 3, tip = -4 } :: Shot
 
--- A trader: from the belt up over their table, right of the shelf and above the deal.
-Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot
-
--- A trader with a quest: between the list and what they want.
-Set.TALK = { x = 0.526, top = 0.19, bottom = 0.73, field = 34, turn = 0, tip = -14 } :: Shot
-
--- The part of the table that is in the picture then: its middle and its width.
-export type Room = { x: number, w: number }
-Set.TRADE_ROOM = { x = -0.75, w = 3.3 } :: Room
-Set.TALK_ROOM = { x = 0, w = 2.7 } :: Room
+-- Who goes into the raid: two of them side by side, this many studs from the middle.
+Set.WHO = { x = 0.5, top = 0.17, bottom = 0.92, field = 32, turn = 0, tip = -4 } :: Shot
+Set.APART = 2.75
 
 local TALL = 5.5 -- feet to helmet
+
+local CROWN, CHEST = 5.55, 3.05 -- how high a portrait starts and ends
+local CLOSE = 30 -- its field of view: with more, a face at the edge of the screen gets wide
+
+-- Head and shoulders of who stands there, filling a box on the screen: its
+-- middle, top and bottom as shares of it. They are looked at from the front,
+-- wherever on the screen the box is.
+function Set.portrait(x: number, top: number, bottom: number, aspect: number): Shot
+	local stud = (bottom - top) / (CROWN - CHEST)
+	local feet = bottom + CHEST * stud
+	local half = math.tan(math.rad(CLOSE / 2))
+	return {
+		x = x,
+		top = feet - TALL * stud,
+		bottom = feet,
+		field = CLOSE,
+		turn = math.deg(math.atan((2 * x - 1) * half * aspect)),
+		tip = -3 - math.deg(math.atan((1 - top - bottom) * half)),
+	}
+end
+
+-- Where somebody `studs` beside the soldier's place is on the screen, 0 to 1.
+function Set.beside(shot: Shot, aspect: number, studs: number): number
+	return shot.x + studs * (shot.bottom - shot.top) / TALL / aspect
+end
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.
 function Set.camera(shot: Shot, aspect: number): CFrame

@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage.Client
 
+require(ReplicatedStorage.Shared.Map.Here).follow(workspace)
 require(Client.Speed).start()
 require(Client.Input).start()
 require(Client.Pointer).start()
@@ -11,6 +12,7 @@ require(Client.Settings).start()
 require(Client.InventoryClient).start()
 require(Client.Habits).start()
 require(Client.InventoryScreen).start()
+require(Client.QuestScreen).start()
 require(Client.TraderScreen).start()
 require(Client.ProgressClient).start()
 require(Client.UniformScreen).start()

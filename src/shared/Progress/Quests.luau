@@ -3,12 +3,15 @@
 -- Pure, so the server decides with them and the client shows the same.
 local Daily = require("./Daily")
 local Extracts = require("../Raid/Extracts")
+local Here = require("../Map/Here")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("../Ai/Kinds")
 local Levels = require("./Levels")
+local Orders = require("./Orders")
 local Record = require("./Record")
 local Skills = require("./Skills")
+local Sorts = require("../Guns/Sorts")
 local Spots = require("./Spots")
 local Types = require("./QuestTypes")
 local Zones = require("./Zones")
@@ -23,8 +26,9 @@ type Item = Items.Item
 -- Saved with the player.
 export type Progress = {
 	xp: number,
-	-- Taken quests by id: how far each task is, and whether it's all over.
-	quests: { [string]: { counts: { number }, done: boolean? } },
+	-- Taken quests by id: how far each task is, whether it's all over, and the
+	-- tasks whose thing they have on them in this raid.
+	quests: { [string]: { counts: { number }, done: boolean?, held: { number }? } },
 	skills: Skills.Saved,
 	record: Record.State,
 }
@@ -37,7 +41,18 @@ export type Status =
 	| "done"
 
 export type Event =
-	{ kind: "kill", who: string, head: boolean, with: string, area: string? }
+	{
+		kind: "kill",
+		who: string,
+		head: boolean,
+		with: string,
+		area: string?, -- of the old town
+		at: Vector3?,
+		wearing: string?, -- its uniform
+		gun: string?, -- id of the gun it was shot with
+		far: number?, -- metres
+		night: boolean?,
+	}
 	| { kind: "extract", exit: string }
 
 local Quests = {}
@@ -50,6 +65,7 @@ end
 
 Quests.list = list
 Quests.CAMERA = "field_camera"
+Quests.MINER = "uniform_miner" -- a drifter in this is one
 
 function Quests.new(): Progress
 	return { xp = 0, quests = {}, skills = {}, record = Record.new() }
@@ -75,16 +91,22 @@ local function doable(quest: Quest): boolean
 	for _, task in quest.tasks do
 		if task.kind == "kill" then
 			local zone = task.zone and Zones.get(task.zone)
-			local there = ANYONE[task.who] or (Kinds.all[task.who] ~= nil and Zones.lives(task.who))
-			if not there or (zone and not zone.built) then
+			local known = Kinds.all[task.who] ~= nil or task.who == "miner"
+			local there = ANYONE[task.who] or (known and Zones.lives(task.who))
+			if not there or (zone and not Zones.here(zone)) then
+				return false
+			end
+		elseif task.kind == "extract" then
+			local exit = task.exit and Extracts.get(task.exit)
+			if exit and not Here.has(exit.part or Here.OLD) then
 				return false
 			end
 		elseif task.kind == "give" and Items.get(task.item) == nil then
 			return false
 		end
-		if task.kind == "place" or task.kind == "photo" then
+		if task.kind == "place" or task.kind == "photo" or task.kind == "fetch" then
 			local spot = Spots.get(task.spot)
-			if spot == nil or not spot.built then
+			if spot == nil or not Spots.here(spot) then
 				return false
 			end
 		end
@@ -94,7 +116,12 @@ end
 
 -- A quest behind one that can't be done yet isn't shown either.
 local hidden: { [string]: boolean } = {}
+local version = -1 -- of the map `hidden` was worked out for
 local function possible(quest: Quest): boolean
+	if version ~= Here.version then
+		version = Here.version
+		table.clear(hidden)
+	end
 	if hidden[quest.id] == nil then
 		local ok = doable(quest)
 		for _, id in quest.also or {} do
@@ -108,6 +135,11 @@ local function possible(quest: Quest): boolean
 	return not hidden[quest.id]
 end
 
+-- Whether the map there is now has everything for this quest and those before it.
+function Quests.possible(id: string): boolean
+	return byId[id] ~= nil and possible(byId[id])
+end
+
 function Quests.offered(trader: Trader): { Quest }
 	local offered = {}
 	for _, quest in list do
@@ -119,7 +151,45 @@ function Quests.offered(trader: Trader): { Quest }
 end
 
 function Quests.needed(task: Task): number
-	return if task.kind == "place" or task.kind == "photo" then 1 else task.count
+	return if task.kind == "kill" or task.kind == "extract" or task.kind == "give" then task.count else 1
+end
+
+-- Where a quest takes you: one place, several, or none in particular.
+function Quests.where(quest: Quest): string
+	local only: string? = nil
+	for _, task in quest.tasks do
+		local place: string? = nil
+		if task.kind == "kill" then
+			local zone = if task.zone then Zones.get(task.zone) else Zones.home(task.who)
+			place = zone and (zone.area or Here.name(zone.part))
+		elseif task.kind == "extract" then
+			local exit = task.exit and Extracts.get(task.exit)
+			place = if exit then Here.name(exit.part) or exit.name else nil
+		elseif task.kind == "place" or task.kind == "photo" or task.kind == "fetch" then
+			local spot = Spots.get(task.spot)
+			place = spot and (spot.area or Here.name(spot.part))
+		end
+		if place and only and only ~= place then
+			return "Several places"
+		end
+		only = only or place
+	end
+	return only or "Anywhere"
+end
+
+-- How much of a quest is done, 0 to 1: every task counts the same.
+function Quests.share(progress: Progress, quest: Quest): number
+	local taken = progress.quests[quest.id]
+	if taken == nil then
+		return 0
+	elseif taken.done then
+		return 1
+	end
+	local total = 0
+	for i, task in quest.tasks do
+		total += math.min(1, (taken.counts[i] or 0) / Quests.needed(task))
+	end
+	return total / #quest.tasks
 end
 
 -- The quests that still have to be finished before this one.
@@ -190,12 +260,17 @@ end
 
 local function counts(task: Task, event: Event): boolean
 	if task.kind == "kill" and event.kind == "kill" then
-		local who = task.who == event.who or (task.who == "enemy" and event.who ~= "player")
+		local who = task.who == event.who
+			or (task.who == "enemy" and event.who ~= "player")
+			or (task.who == "miner" and event.wearing == Quests.MINER)
 		local zone = task.zone and Zones.get(task.zone)
 		return who
 			and (event.head or not task.head)
 			and (task.with == nil or task.with == event.with)
-			and (zone == nil or zone.area == event.area)
+			and (task.gun == nil or (event.gun ~= nil and Sorts.of(event.gun) == task.gun))
+			and (task.far == nil or (event.far ~= nil and event.far >= task.far))
+			and (not task.night or event.night == true)
+			and (zone == nil or Zones.holds(zone, event.area, event.at))
 	elseif task.kind == "extract" and event.kind == "extract" then
 		return task.exit == nil or task.exit == event.exit
 	end
@@ -230,6 +305,56 @@ function Quests.placing(progress: Progress, spot: string): { Step }
 				table.insert(steps, { quest = quest, task = i, count = count })
 			end
 		end
+	end
+	return steps
+end
+
+-- Tasks whose thing lies at this spot and isn't picked up yet.
+function Quests.finding(progress: Progress, spot: string): { Step }
+	local steps: { Step } = {}
+	for _, quest in Quests.running(progress) do
+		for i, task in quest.tasks do
+			local taken = progress.quests[quest.id]
+			if
+				task.kind == "fetch"
+				and task.spot == spot
+				and (taken.counts[i] or 0) < 1
+				and not Quests.holds(progress, quest.id, i)
+			then
+				table.insert(steps, { quest = quest, task = i, count = 0 })
+			end
+		end
+	end
+	return steps
+end
+
+-- Whether they have the thing of this task on them.
+function Quests.holds(progress: Progress, id: string, task: number): boolean
+	local taken = progress.quests[id]
+	return taken ~= nil and taken.held ~= nil and table.find(taken.held, task) ~= nil
+end
+
+function Quests.pick(progress: Progress, step: Step)
+	local taken = progress.quests[step.quest.id]
+	if taken and not Quests.holds(progress, step.quest.id, step.task) then
+		taken.held = taken.held or {}
+		table.insert(taken.held :: { number }, step.task)
+	end
+end
+
+-- The raid is over: what they found counts once it is `out`, or is lost.
+function Quests.home(progress: Progress, out: boolean): { Step }
+	local steps: { Step } = {}
+	for _, quest in Quests.running(progress) do
+		local taken = progress.quests[quest.id]
+		for _, i in if out then taken.held or {} else {} do
+			local task = quest.tasks[i]
+			if task and task.kind == "fetch" then
+				taken.counts[i] = 1
+				table.insert(steps, { quest = quest, task = i, count = 1 })
+			end
+		end
+		taken.held = nil
 	end
 	return steps
 end
@@ -354,7 +479,7 @@ end
 
 -- Hands in whatever the stash has for this quest, also only a part of it.
 -- Returns how many things went.
-function Quests.give(progress: Progress, id: string, stash: Item): number
+function Quests.give(progress: Progress, id: string, stash: Item, gunUid: string?): number
 	local quest, taken = Quests.get(id), progress.quests[id]
 	if quest == nil or taken == nil or taken.done then
 		return 0
@@ -369,6 +494,12 @@ function Quests.give(progress: Progress, id: string, stash: Item): number
 			end
 			taken.counts[i] = count + part
 			total += part
+		elseif task.kind == "build" and (taken.counts[i] or 0) < 1 then
+			local gun = Orders.pick(task, stash, gunUid)
+			if gun and Inventory.remove(stash, gun.uid) then
+				taken.counts[i] = 1
+				total += 1
+			end
 		end
 	end
 	return total
@@ -448,7 +579,8 @@ end
 
 -- Forgets daily quests that are over, and quests that no longer exist.
 function Quests.tidy(progress: Progress, unix: number)
-	for id in table.clone(progress.quests) do
+	for id, taken in table.clone(progress.quests) do
+		taken.held = nil -- from a raid that never ended
 		if Quests.get(id) == nil or Daily.expired(id, unix) then
 			progress.quests[id] = nil
 		end
@@ -460,6 +592,7 @@ local WHO = {
 	enemy = { "enemy", "enemies" },
 	player = { "player", "players" },
 	drifter = { "drifter", "drifters" },
+	miner = { "miner", "miners" },
 	guard = { "guard of the Foreman", "guards of the Foreman" },
 	signalman = { "signalman", "signalmen" },
 	deckhand = { "deckhand of the Ferryman", "deckhands of the Ferryman" },
@@ -501,6 +634,15 @@ function Quests.words(task: Task): string
 		elseif task.with == "blast" then
 			text ..= " with grenades"
 		end
+		if task.gun then
+			text ..= ` with a {Sorts.words[task.gun][1]}`
+		end
+		if task.far then
+			text ..= ` from {task.far} metres or more`
+		end
+		if task.night then
+			text ..= " at night"
+		end
 		local zone = task.zone and Zones.get(task.zone)
 		if zone then
 			text ..= ` {zone.name}`
@@ -517,6 +659,11 @@ function Quests.words(task: Task): string
 	if task.kind == "photo" then
 		local spot = Spots.get(task.spot)
 		return `Take a picture {if spot then spot.name else ""}`
+	elseif task.kind == "fetch" then
+		local spot = Spots.get(task.spot)
+		return `Find {task.name} {if spot then spot.name else ""}, and bring it back`
+	elseif task.kind == "build" then
+		return Orders.words(task)
 	end
 	local def = Items.get(task.item)
 	local name = if def then def.name else task.item

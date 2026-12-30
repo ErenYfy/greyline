@@ -15,6 +15,7 @@ local function solve(width: number, height: number, share: number, tip: number):
 		share = share,
 		tip = tip,
 		skip = true,
+		passed = 75,
 	})
 end
 
@@ -26,6 +27,12 @@ return {
 			end
 		end
 		assert(Layout.FONT == Look.font)
+	end,
+	["it calls the places what the game calls them"] = function()
+		local Grounds = harness.shared("Raid/Grounds")
+		local now = Grounds.get(Grounds.NOW)
+		assert(Layout.PLACES.raid[1] == string.upper(now.name))
+		assert(Layout.PLACES.raid[2] == Grounds.TOWN)
 	end,
 	["everything is on the screen, and no tip is too long for its line"] = function()
 		for _, size in SIZES do
@@ -50,12 +57,12 @@ return {
 			for _, e in sheet do
 				words = if e.text and string.find(e.text, "%%") then e.text else words
 			end
-			return sheet[#sheet - 1].w, words
+			return sheet[#sheet].w, words
 		end
 		local none, zero = bar(0)
 		local half, fifty = bar(0.5)
 		local whole, hundred = bar(1)
-		assert(none == 0 and half * 2 == whole and whole == 1680)
+		assert(none == 0 and half * 2 == whole and whole == 1920)
 		assert(zero == "0 %" and fifty == "50 %" and hundred == "100 %")
 	end,
 }

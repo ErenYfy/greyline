@@ -20,6 +20,7 @@ local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kills = require(ReplicatedStorage.Shared.Raid.Kills)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
+local Map = require(ReplicatedStorage.Shared.Map)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -64,6 +65,8 @@ export type Result = {
 	kills: { Kills.Kill }, -- and who they were, in order
 	found: number, -- Marks worth of things found and brought out
 	haul: { Haul.Find }, -- and what they were
+	loss: Haul.Loss?, -- what dying cost; not on a drifter run, those things aren't theirs
+	place: string?, -- where on the map it ended, if that has a name
 	backAt: number,
 	mates: number, -- of the squad, still in the raid: they can be watched
 	standing: number?, -- after a drifter run: what the drifters think of you
@@ -290,7 +293,8 @@ local function finish(
 	runner: Runner,
 	outcome: Outcome,
 	exit: Extracts.Def?,
-	haul: { Haul.Find }?
+	haul: { Haul.Find }?,
+	fell: { loss: Haul.Loss?, at: Vector3 }?
 )
 	if runner.state ~= "in" then
 		return
@@ -308,6 +312,8 @@ local function finish(
 		kills = runner.kills,
 		found = if haul then Haul.worth(haul) else 0,
 		haul = haul or {},
+		loss = fell and fell.loss,
+		place = fell and Map.where(fell.at),
 		backAt = time + Rules.RESULT,
 		mates = #matesOf(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
@@ -323,6 +329,12 @@ local function finish(
 			goBack(player, runner)
 		end
 	end)
+end
+
+-- Before the body is made: after that nothing of it is theirs.
+local function lossOf(player: Player, runner: Runner): Haul.Loss?
+	local person = InventoryServer.person(player)
+	return if person and not runner.drifter then Haul.loss(person, player.UserId) else nil
 end
 
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
@@ -395,6 +407,7 @@ function deploy(player: Player, runner: Runner)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
 	humanoid.Died:Once(function()
 		local position = root.Position
+		local fell = { loss = lossOf(player, runner), at = position }
 		local body = InventoryServer.die(player, function()
 			if root.Parent then
 				position = root.Position
@@ -404,7 +417,7 @@ function deploy(player: Player, runner: Runner)
 		if body then
 			Wear.follow(character, body)
 		end
-		finish(player, runner, "died")
+		finish(player, runner, "died", nil, nil, fell)
 	end)
 end
 
@@ -502,11 +515,12 @@ local function runOut()
 		if runner.state == "in" then
 			local root = alive(player)
 			local position = if root then root.Position else Vector3.zero
+			local fell = { loss = lossOf(player, runner), at = position }
 			InventoryServer.die(player, function()
 				return position
 			end)
 			Characters.remove(player)
-			finish(player, runner, "missing")
+			finish(player, runner, "missing", nil, nil, fell)
 		end
 	end
 	tellAll()

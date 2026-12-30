@@ -60,6 +60,11 @@ function Wear.follow(character: Model, item: Items.Item, uniform: string?, look:
 	character:AddTag("Soldier")
 end
 
+-- What it wears under everything else.
+function Wear.uniform(character: Model): string?
+	return uniforms[character]
+end
+
 -- Swings night vision or a visor down or up. A visor only stops bullets while it
 -- is down.
 function Wear.swing(character: Model, what: "NightVisionDown" | "VisorDown", down: boolean)

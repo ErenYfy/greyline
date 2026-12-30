@@ -1,7 +1,7 @@
 --!strict
--- What lies over the 3D hideout (client/HideoutPlace): a name on every room when
--- looking in from above with a list of what goes on, a key when walking, and the
--- panel of the room you use. In the new look (Menu/Look).
+-- What lies over the 3D hideout (client/HideoutPlace), which fills the page: a
+-- row with a tile for every room along the bottom, a small mark where it is, a
+-- key when walking, and on the right the panel of the room you use.
 local Deals = require("../Traders/Deals")
 local Hideout = require("../Hideout")
 local ExtrasLayout = require("./ExtrasLayout")
@@ -9,6 +9,7 @@ local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
+local Place = require("./Place")
 local Rows = require("./Rows")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
@@ -33,16 +34,48 @@ export type View = {
 	offer: string?, -- what the key does on the range
 	armed: boolean?, -- with a gun in the hands
 	spots: { [string]: { x: number, y: number } }?, -- where rooms are on the screen
+	pointed: string?, -- the room under the mouse, or whose tile is
 	news: { string },
 }
 
 local HideoutLayout = {}
 
 local GAP, PAD = Rows.GAP, Rows.PAD
-local LABEL = 34 -- how high a station's name is
-local LIST = 400 -- how wide the list of what goes on is
-local INDEX = 240 -- the list of all stations beside the panel
-local PANEL = 820 -- how wide a room's panel is
+local CARD = 60 -- how high a thing to make is, at least
+local PANEL = 780 -- how wide a room's panel is
+local TILE = { w = 100, h = 108, gap = 6, name = 28 } -- of a room, at most
+local ABOVE = 14 -- free space over the row
+
+-- What a room is called on its tile, and a thing that says what it is.
+local TILES: { [string]: { name: string, like: string } } = {
+	stash = { name = "Stash", like = "case_items" },
+	generator = { name = "Generator", like = "electric_motor" },
+	workbench = { name = "Workbench", like = "wrench_adjust" },
+	medical = { name = "Medical", like = "medkit_field" },
+	water = { name = "Water", like = "water_bottle" },
+	server = { name = "Servers", like = "circuit_board" },
+	door = { name = "Door", like = "key_depot_desk" },
+	light = { name = "Lights", like = "hp_light_surge" },
+	vents = { name = "Air shafts", like = "gas_analyser" },
+	heat = { name = "Stove", like = "brass_lighter" },
+	washroom = { name = "Washroom", like = "gauze_clotweave" },
+	kitchen = { name = "Kitchen", like = "stew_can" },
+	rest = { name = "Bunks", like = "coffee_can" },
+	intel = { name = "Map table", like = "pocket_compass" },
+	range = { name = "Range", like = "ammobox_9mm" },
+	library = { name = "Books", like = "dispatcher_log" },
+	filter = { name = "Scrubber", like = "face_grimwald_gp5" },
+	still = { name = "Fuel still", like = "fuel_canister" },
+	runner = { name = "Runner", like = "field_radio" },
+	solar = { name = "Panels", like = "car_battery" },
+	wall = { name = "Tunnel", like = "melee_ram30" },
+	gym = { name = "Gym", like = "energy_voltra" },
+	trophies = { name = "Trophies", like = "grey_star_medal" },
+	guns = { name = "Gun wall", like = "vk47_bastion" },
+	gear = { name = "Stands", like = "helmet_varrow_hc" },
+	hatch = { name = "Hatch", like = "ferry_token" },
+}
+HideoutLayout.TILES = TILES
 
 -- What a room is doing, in a few words, and whether it needs a click.
 local function status(state: Hideout.State, room: Hideout.Room, now: number): (string, boolean)
@@ -79,30 +112,6 @@ local function progress(state: Hideout.State, id: string, now: number): number?
 	return nil
 end
 
-type Label = { room: Hideout.Room, x: number, y: number, w: number }
-
--- Moves names that lie on each other apart, up and down.
-local function part(all: { Label }, gap: number, h: number)
-	for _ = 1, 12 do
-		local moved = false
-		for i, a in all do
-			for k = i + 1, #all do
-				local b = all[k]
-				local over = h - math.abs(a.y - b.y)
-				if a.x < b.x + b.w + gap and b.x < a.x + a.w + gap and over > 0.5 then
-					local up, down = if a.y <= b.y then a else b, if a.y <= b.y then b else a
-					up.y -= over / 2
-					down.y += over / 2
-					moved = true
-				end
-			end
-		end
-		if not moved then
-			return
-		end
-	end
-end
-
 -- Whether you have all it takes for the next level.
 local function can(view: View, state: Hideout.State, id: string): boolean
 	local step, stash = Hideout.next(state, id), view.stash
@@ -131,158 +140,110 @@ end
 
 local COLOURS: { [string]: Style.Colour } = { ready = Look.amber, work = Look.bone, can = Look.good }
 
--- A name on the station itself, with its level. The colour on its edge says
--- whether something goes on there; the list says what.
-local function labels(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
+-- Whether anybody knows of a room yet: some lie behind a wall.
+local function known(state: Hideout.State, id: string): boolean
+	return Place.known(id, state.rooms)
+end
+
+-- A small mark where a room is, in the colour of what goes on there, and the
+-- name of the one the mouse is on.
+local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
 	local s, px = area.s, area.px
-	local h, pad = px(LABEL), px(10)
-	local all: { Label } = {}
-	for i, room in Hideout.list do
-		if view.spots and view.spots[room.id] == nil then
-			continue -- nobody knows of it yet
+	local spots: { [string]: { x: number, y: number } } = view.spots or {}
+	for _, room in Hideout.list do
+		local spot = spots[room.id]
+		if spot == nil or spot.y > area.bottom or spot.y < area.y then
+			continue
 		end
-		-- In rows until the camera has said where they are.
-		local spot = view.spots and view.spots[room.id]
-			or {
-				x = view.width * (0.3 + 0.13 * ((i - 1) % 6)),
-				y = view.height * (0.2 + 0.14 * ((i - 1) // 6)),
-			}
-		local w = Look.width(room.name, Look.small, s) + pad * 2 + px(22)
-		local x = math.clamp(spot.x - w / 2, 0, view.width - w)
-		table.insert(all, { room = room, x = x, y = spot.y - h / 2, w = w })
-	end
-	part(all, px(4), h + px(4))
-	for _, label in all do
-		local room, w = label.room, label.w
-		local level, what = Hideout.level(state, room.id), going(view, state, room.id)
-		local x = math.floor(label.x)
-		local y = math.floor(math.clamp(label.y, area.y, area.bottom - h))
+		local what, level = going(view, state, room.id), Hideout.level(state, room.id)
+		local size, reach = px(if what then 16 else 10), px(36)
+		local function round(d: number, fill: Style.Colour, fade: number)
+			table.insert(
+				sheet,
+				{
+					x = math.floor(spot.x - d / 2),
+					y = math.floor(spot.y - d / 2),
+					w = d,
+					h = d,
+					round = d,
+					fill = fill,
+					fade = fade,
+				} :: Sheet.Element
+			)
+		end
+		round(size + px(8), Look.back, 0.35)
+		round(size, if what then COLOURS[what] else Look.bone, if what or level > 0 then 0 else 0.5)
 		table.insert(
 			sheet,
 			{
-				x = x,
-				y = y,
+				x = math.floor(spot.x - reach / 2),
+				y = math.floor(spot.y - reach / 2),
+				w = reach,
+				h = reach,
+				action = { name = "room", arg = room.id },
+			} :: Sheet.Element
+		)
+	end
+	local room = if view.pointed then Hideout.room(view.pointed) else nil
+	local spot = room and spots[room.id]
+	if room and spot then
+		local level = Hideout.level(state, room.id)
+		local text = if level > 0 then `{room.name}, level {level}` else `{room.name}, not built`
+		local w, h = Look.width(text, Look.body, s) + px(32), px(42)
+		table.insert(
+			sheet,
+			{
+				x = math.floor(math.clamp(spot.x - w / 2, area.x, area.x + area.w - w)),
+				y = math.floor(math.max(area.y, spot.y - h - px(18))),
 				w = w,
 				h = h,
 				fill = Look.back,
-				fade = if level > 0 then 0.15 else 0.28,
-				line = if what then COLOURS[what] else Look.line,
-				over = Look.bone,
-				overText = Look.ink,
-				text = room.name,
+				fade = 0.1,
+				line = Look.bone,
+				text = text,
 				look = true,
-				size = Look.small * s,
-				inset = pad,
-				bold = level > 0,
-				colour = if level > 0 then Look.text else Look.dim,
-				action = { name = "room", arg = room.id },
+				size = Look.body * s,
+				bold = true,
+				colour = Look.text,
+				align = "middle",
 			} :: Sheet.Element
 		)
-		if what then
-			Sheet.box(sheet, x, y, px(5), h, COLOURS[what])
-		end
-		if level > 0 then
-			Look.words(sheet, x, y + px(4), w - pad, s, tostring(level), {
-				size = Look.small,
-				colour = Look.dim,
-				align = "right",
-			})
-		end
-		local share = progress(state, room.id, view.now)
-		if share then
-			Rows.foot(sheet, area, x, y + h, w, share)
-		end
 	end
 end
 
-local GROUPS: { { what: Going, title: string } } = {
-	{ what = "ready", title = "Waits for you" },
-	{ what = "work", title = "At work" },
-	{ what = "can", title = "You can build" },
-}
-
--- What goes on in the whole hideout, one click away.
-local function overview(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
+-- All rooms along the bottom, one click away. Returns where they begin.
+local function row(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area): number
 	local s, px = area.s, area.px
-	local x, w, row = area.x, px(LIST), px(42)
-	local soft = px(190)
-	Sheet.box(sheet, 0, 0, x + w, view.height, Look.back, 0.18)
+	local rooms: { Hideout.Room } = {}
+	for _, room in Hideout.list do
+		if known(state, room.id) then
+			table.insert(rooms, room)
+		end
+	end
+	local gap, h, foot = px(TILE.gap), px(TILE.h), px(TILE.name)
+	local step = math.min(px(TILE.w) + gap, (area.w + gap) / #rooms)
+	local left = area.x + (area.w + gap - step * #rooms) / 2
+	local y = area.bottom - h
+	-- The place goes on behind it, only darker.
 	table.insert(
 		sheet,
-		{ x = x + w, y = 0, w = soft, h = view.height, fill = Look.back, fade = 0.18, fades = "right" } :: any
+		{
+			x = 0,
+			y = y - px(90),
+			w = view.width,
+			h = px(90),
+			fill = Look.back,
+			fade = 0.25,
+			fades = "up",
+		} :: Sheet.Element
 	)
-	local y = area.y
-	local power, built, most = state.power, 0, 0
-	for _, room in Hideout.list do
-		built += Hideout.level(state, room.id)
-		most += #room.steps
-	end
-	Look.words(sheet, x, y, w, s, "Built", { colour = Look.dim })
-	y = Look.words(sheet, x, y, w, s, `{built} of {most} levels`, { bold = true, align = "right" }) + px(4)
-	Look.words(sheet, x, y, w, s, "Power", { colour = Look.dim })
-	local on = power.on and power.left > 0
-	y = Look.words(sheet, x, y, w, s, if on then `{Page.time(Hideout.lasts(state))} left` else "Off", {
-		bold = true,
-		align = "right",
-		colour = if on then Look.text else Look.bad,
-	}) + px(26)
-	local foot = area.bottom - px(70)
-	for _, group in GROUPS do
-		local rooms: { Hideout.Room } = {}
-		for _, room in Hideout.list do
-			local seen = view.spots == nil or (view.spots :: any)[room.id] ~= nil
-			if seen and going(view, state, room.id) == group.what then
-				table.insert(rooms, room)
-			end
-		end
-		if #rooms == 0 or y + px(40) + row > foot then
-			continue
-		end
-		y = Look.heading(sheet, x, y, w, s, group.title)
-		for i, room in rooms do
-			local fits = (foot - y) // row
-			if fits <= 1 and i < #rooms then
-				y = Look.words(sheet, x, y, w, s, `and {#rooms - i + 1} more`, { colour = Look.dim })
-				break
-			end
-			local note = if group.what == "can"
-				then (if Hideout.level(state, room.id) == 0
-					then "New"
-					else `Level {Hideout.level(state, room.id) + 1}`)
-				else (status(state, room, view.now))
-			Look.button(sheet, x, y, w, row - px(4), s, {
-				text = room.name,
-				note = note,
-				noteColour = COLOURS[group.what],
-				action = { name = "room", arg = room.id },
-			})
-			local share = progress(state, room.id, view.now)
-			if share then
-				Rows.foot(sheet, area, x, y + row - px(4), w, share)
-			end
-			y += row
-		end
-		y += px(20)
-	end
-end
-
--- All stations in a list, one click away.
-local function index(
-	sheet: Sheet.Sheet,
-	view: View,
-	state: Hideout.State,
-	area: Page.Area,
-	x: number,
-	open: string
-)
-	local s, px = area.s, area.px
-	local w, gap = px(INDEX), px(2)
-	local step = (area.bottom - area.y + gap) / #Hideout.list
-	for i, room in Hideout.list do
-		local y = area.y + math.floor((i - 1) * step)
-		local h = area.y + math.floor(i * step) - gap - y
-		local on, level = room.id == open, Hideout.level(state, room.id)
-		local what = going(view, state, room.id)
+	Sheet.box(sheet, 0, y, view.width, view.height - y, Look.back, 0.25)
+	for i, room in rooms do
+		local x = math.floor(left + (i - 1) * step)
+		local w = math.floor(left + i * step) - gap - x
+		local on, over = room.id == view.room, room.id == view.pointed
+		local level, what = Hideout.level(state, room.id), going(view, state, room.id)
+		local tile = TILES[room.id]
 		table.insert(
 			sheet,
 			{
@@ -290,39 +251,126 @@ local function index(
 				y = y,
 				w = w,
 				h = h,
-				fill = if on then Look.bone else Look.panel,
-				fade = if on then nil else 0.25,
-				over = if on then nil else Look.line,
-				text = room.name,
-				look = true,
-				flat = on,
-				inset = px(12),
-				size = Look.small * s,
-				bold = on or level > 0,
-				colour = if on then Look.ink elseif level > 0 then Look.text else Look.dim,
-				action = { name = "room", arg = room.id },
+				fill = if on or over then Look.line else Look.panel,
+				fade = if on or over then 0.2 else 0.1,
+				line = if on then Look.bone else Look.line,
+				over = Look.line,
+				action = if on then nil else { name = "room", arg = room.id },
 			} :: Sheet.Element
 		)
-		if what then
-			Sheet.box(sheet, x, y, px(5), h, COLOURS[what])
-		end
-		local size = Look.small * s
 		table.insert(
 			sheet,
 			{
 				x = x,
-				y = y,
-				w = w - px(10),
-				h = h,
-				text = `{level}/{#room.steps}`,
-				look = true,
-				flat = on,
-				size = size,
-				align = "right",
-				colour = if on then Look.ink else Look.dim,
+				y = y + px(12),
+				w = w,
+				h = h - foot - px(14),
+				picture = tile.like,
+				pad = 0.12,
+				fade = if level > 0 then 0 else 0.72,
 			} :: Sheet.Element
 		)
+		if on then
+			Sheet.box(sheet, x, y + h - foot, w, foot, Look.bone)
+		end
+		local _, letters = Look.name(string.gsub(tile.name, " ", "_"), w - px(6), 19 * s)
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = y + h - foot,
+				w = w,
+				h = foot,
+				text = tile.name,
+				look = true,
+				flat = on,
+				size = letters,
+				bold = on,
+				align = "middle",
+				colour = if on then Look.ink elseif level > 0 then Look.text else Look.dim,
+			} :: Sheet.Element
+		)
+		if level > 0 then
+			Look.words(sheet, x + px(7), y + px(3), w, s, tostring(level), { size = Look.small, bold = true })
+		end
+		if what == "ready" or what == "can" then
+			local size = px(14)
+			Sheet.box(sheet, x + w - size - px(6), y + px(7), size, size, COLOURS[what])
+		end
+		local share = progress(state, room.id, view.now)
+		if share and what == "work" then
+			Rows.foot(sheet, area, x, y + h - foot, w, share)
+		end
 	end
+	return y
+end
+
+local WORDS: { { what: Going, text: string } } = {
+	{ what = "ready", text = "ready" },
+	{ what = "work", text = "at work" },
+	{ what = "can", text = "can be built" },
+}
+
+-- What the marks mean, with how many there are, and how far all of it is.
+local function legend(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area, y: number)
+	local s, px = area.s, area.px
+	local counts, built, most = { ready = 0, work = 0, can = 0 }, 0, 0
+	for _, room in Hideout.list do
+		built += Hideout.level(state, room.id)
+		most += #room.steps
+		local what = if known(state, room.id) then going(view, state, room.id) else nil
+		if what then
+			counts[what] += 1
+		end
+	end
+	local x, dot = area.x, px(14)
+	for _, word in WORDS do
+		local count = counts[word.what]
+		if count > 0 then
+			Sheet.box(sheet, x, y + px(8), dot, dot, COLOURS[word.what])
+			local text = `{count} {word.text}`
+			local w = Look.width(text, Look.small, s) + px(20)
+			Look.words(sheet, x + dot + px(9), y + px(2), w, s, text, { size = Look.small })
+			x += dot + px(9) + w + px(14)
+		end
+	end
+	local w = px(400)
+	Look.words(sheet, area.x + area.w - w, y + px(2), w, s, `{built} of {most} levels built`, {
+		size = Look.small,
+		align = "right",
+	})
+end
+
+-- Power and fuel, in the strip at the top. A click goes to the generator.
+local function power(sheet: Sheet.Sheet, state: Hideout.State, area: Page.Area)
+	local s, px = area.s, area.px
+	local on = state.power.on and state.power.left > 0
+	local first = if on then "Power on" else "Power off"
+	local second = if state.power.left > 0
+		then `Fuel for {Page.time(Hideout.lasts(state))}`
+		elseif Hideout.level(state, "generator") > 0 then "No fuel"
+		else "No generator yet"
+	local x, h = area.x + px(170), px(Look.NAV)
+	local firstW = Look.width(first, Look.body, s) + px(16)
+	local secondW = Look.width(second, Look.small, s) + px(6)
+	local pad, dot = px(14), px(12)
+	table.insert(
+		sheet,
+		{
+			x = x,
+			y = px(8),
+			w = pad + dot + px(10) + firstW + secondW,
+			h = h - px(16),
+			fill = Look.cell,
+			fade = 0.08,
+			over = Look.line,
+			action = { name = "room", arg = "generator" },
+		} :: Sheet.Element
+	)
+	Sheet.box(sheet, x + pad, (h - dot) // 2, dot, dot, if on then Look.good else Look.bad)
+	x += pad + dot + px(10)
+	Page.word(sheet, x, 0, firstW, h, s, first, { bold = true })
+	Page.word(sheet, x + firstW, 0, secondW, h, s, second, { size = Look.small, colour = Look.dim })
 end
 
 -- The next level: what it brings, what it costs. Returns where it ends.
@@ -424,7 +472,8 @@ local function upgrade(
 		colour = Look.dim,
 	})
 	Look.button(sheet, buttonX, buttonY, buttonW, buttonH, s, {
-		text = if level == 0 then "Build" else "Upgrade",
+		-- What is being made there has to come out first.
+		text = if state.jobs[id] then "Busy" elseif level == 0 then "Build" else "Upgrade",
 		main = true,
 		middle = true,
 		action = if enough and Hideout.blocked(state, id, view.who) == nil
@@ -478,19 +527,15 @@ local function card(
 		)
 		nx += step
 	end
-	-- Under each other, or next to each other when there are many to make.
-	local tight = h < px(60)
 	local takes = Page.time(Hideout.time(state, recipe))
-	local nameW = if tight then textW - Look.width(takes, Look.small, s) - px(14) else textW
-	local _, letters = Look.name(string.gsub(Rows.name(gives.id), " ", "_"), nameW, Look.body * s)
-	Look.words(sheet, tx, middle - px(if tight then 15 else 28), nameW, s, Rows.name(gives.id), {
+	local _, letters = Look.name(string.gsub(Rows.name(gives.id), " ", "_"), textW, Look.body * s)
+	Look.words(sheet, tx, middle - px(28), textW, s, Rows.name(gives.id), {
 		size = letters / s,
 		bold = true,
 		colour = if open then Look.text else Look.dim,
 	})
-	Look.words(sheet, tx, middle + px(if tight then -13 else 1), textW, s, takes, {
+	Look.words(sheet, tx, middle + px(1), textW, s, takes, {
 		size = Look.small,
-		align = if tight then "right" else "left",
 		colour = Look.dim,
 	})
 	Look.button(sheet, bx, middle - px(22), side, px(44), s, {
@@ -523,7 +568,8 @@ local function making(
 		return
 	end
 	local px = area.px
-	y = Look.heading(sheet, x, y + px(10), w, area.s, "Make things")
+	local title = y + px(4)
+	y = Look.heading(sheet, x, title, w, area.s, "Make things")
 	local job = state.jobs[id]
 	local running = if job then Hideout.recipe(job.recipe) else nil
 	if job and running then
@@ -538,10 +584,29 @@ local function making(
 		})
 	end
 	local busy = job ~= nil or state.work[id] ~= nil
+	-- As many as can be read; a button turns to the rest.
 	local gap = px(6)
-	local h = math.min(px(74), (area.bottom - y + gap) // #recipes - gap)
-	for i, recipe in recipes do
-		card(sheet, area, state, stash, recipe, x, y + (i - 1) * (h + gap), w, h, busy)
+	local fit = math.max(1, (area.bottom - y + gap) // (px(CARD) + gap))
+	local pages = math.ceil(#recipes / fit)
+	local first = (view.page or 0) % pages * fit
+	if pages > 1 then
+		local wide = px(130)
+		Look.button(sheet, x + w - wide, title - px(4), wide, px(36), area.s, {
+			text = "More",
+			middle = true,
+			size = Look.small,
+			action = { name = "more", arg = "" },
+		})
+		local text = `{first // fit + 1} of {pages}`
+		Look.words(sheet, x, title + px(2), w - wide - px(14), area.s, text, {
+			size = Look.small,
+			align = "right",
+			colour = Look.dim,
+		})
+	end
+	local h = math.min(px(74), (area.bottom - y + gap) // math.min(fit, #recipes) - gap)
+	for i = first + 1, math.min(first + fit, #recipes) do
+		card(sheet, area, state, stash, recipes[i], x, y + (i - 1 - first) * (h + gap), w, h, busy)
 	end
 end
 
@@ -558,17 +623,25 @@ local function panel(
 	local room = assert(Hideout.room(id), id)
 	local w = px(PANEL)
 	local x = area.x + area.w - w
-	local list = x - px(INDEX + 22)
 	local pad = px(22)
-	Sheet.box(sheet, list - pad, 0, view.width - list + pad, view.height, Look.back, 0.07)
-	Sheet.box(sheet, list - pad, 0, 1, view.height, Look.line)
-	index(sheet, view, state, area, list, id)
+	Sheet.box(sheet, x - pad, 0, view.width - x + pad, area.bottom + px(ABOVE), Look.back, 0.07)
+	Sheet.box(sheet, x - pad, 0, 1, area.bottom + px(ABOVE), Look.line)
 	local y = area.y
 	local level = Hideout.level(state, id)
-	local note = if level > 0 then `Level {level} of {#room.steps}` else "Not built"
-	y = Look.heading(sheet, x, y, w, s, room.name, note)
-	for _, line in Look.lines(room.about, w, Look.small, s) do
+	Look.words(sheet, x, y, w, s, room.name, { size = 34, bold = true })
+	y = Look.words(sheet, x, y, w, s, if level > 0 then `Level {level} of {#room.steps}` else "Not built", {
+		size = 34,
+		align = "right",
+		colour = Look.dim,
+	})
+	-- Letters take less room than the guess in Look.width.
+	for _, line in Look.lines(room.about, w * 1.15, Look.small, s) do
 		y = Look.words(sheet, x, y, w, s, line, { size = Look.small, colour = Look.dim })
+	end
+	if level > 0 then
+		y += px(8)
+		Look.words(sheet, x, y, px(60), s, "Now", { bold = true })
+		y = Look.words(sheet, x + px(60), y, w - px(60), s, room.steps[level].gives)
 	end
 	y = upgrade(sheet, area, view, id, state, stash, x, y + px(10), w) + px(GAP)
 	local look: ExtrasLayout.State = {
@@ -614,9 +687,9 @@ local function panel(
 	end
 end
 
-local function button(sheet: Sheet.Sheet, area: Page.Area, x: number, text: string, action: string)
+local function button(sheet: Sheet.Sheet, area: Page.Area, text: string, action: string)
 	local px = area.px
-	Look.button(sheet, x, area.bottom - px(56), px(250), px(56), area.s, {
+	Look.button(sheet, area.x, area.y, px(220), px(54), area.s, {
 		text = text,
 		middle = true,
 		main = true,
@@ -662,10 +735,11 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 	local function px(length: number): number
 		return math.floor(length * s + 0.5)
 	end
+	-- The place fills the page, so what lies over it goes to its edges too.
 	local area: Page.Area = {
-		x = math.floor((width - 1920 * s) / 2) + px(Look.EDGE),
+		x = px(Look.EDGE),
 		y = px(Look.NAV + 22),
-		w = px(1920 - Look.EDGE * 2),
+		w = width - px(Look.EDGE) * 2,
 		bottom = height - px(Look.NAV + 20),
 		s = s,
 		px = px,
@@ -676,14 +750,15 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		Sheet.box(sheet, 0, 0, width, height, Look.back)
 		Look.words(sheet, area.x, area.y, area.w, s, "Loading", { colour = Look.dim })
 	elseif view.room then
+		area.bottom = row(sheet, view, state, area) - px(ABOVE)
 		panel(sheet, view, view.room, state, stash, area)
 		if view.walking then
-			button(sheet, area, area.x, "Walk on", "walk")
+			button(sheet, area, "Walk on", "walk")
 			if view.device == "mouse" or view.device == nil then
 				keys = { { key = string.match(use, "%[(.-)%]") or "F", text = "Walk on" } }
 			end
 		else
-			button(sheet, area, area.x, "All stations", "above")
+			button(sheet, area, "From above", "above")
 		end
 	elseif view.walking then
 		local near = if view.near then Hideout.room(view.near) else nil
@@ -707,14 +782,18 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		Look.keys(sheet, width - px(Look.EDGE), height - high - px(4), high, s, list)
 		return sheet
 	else
-		labels(sheet, view, state, area)
-		overview(sheet, view, state, area)
+		area.bottom = row(sheet, view, state, area) - px(ABOVE)
+		legend(sheet, view, state, area, area.bottom - px(22))
+		marks(sheet, view, state, area)
 		if view.device ~= "touch" then -- a phone has no stick to walk with
-			button(sheet, area, area.x, "Walk around", "walk")
+			button(sheet, area, "Walk around", "walk")
 		end
 	end
 	local marks = if stash then `{Sheet.number(Deals.has(stash, "marks"))} Marks` else nil
-	Look.top(sheet, width, s, "Hideout", marks)
+	Look.top(sheet, width, s, "Hideout", marks, area.x)
+	if state then
+		power(sheet, state, area)
+	end
 	-- News in the middle of the bar, the newest only.
 	local news = view.news[#view.news]
 	if news then

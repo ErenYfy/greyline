@@ -19,10 +19,39 @@ local LootRoll = harness.shared("Inventory/LootRoll")
 local Map = harness.shared("Map")
 local Quests = harness.shared("Progress/Quests")
 local Skills = harness.shared("Progress/Skills")
+local Smith = require("./smith")
 local Traders = harness.shared("Traders")
 local Zones = harness.shared("Progress/Zones")
 
 local career = {}
+
+-- What a gun to order costs with the parts of a second level trader, by quest.
+local costs: { [string]: number } = {}
+local cheap: { [string]: boolean } = {}
+for _, trader in Traders.list do
+	for _, offer in Traders.offers(trader.id) do
+		cheap[offer.item] = cheap[offer.item] or (offer.quests == nil and offer.level <= 3)
+	end
+end
+for _, quest in Quests.list do
+	for _, task in quest.tasks do
+		if task.kind == "build" then
+			costs[quest.id] = Traders.value(Smith.build(task, task.item, function(id)
+				return cheap[id] == true
+			end))
+		end
+	end
+end
+-- One gun of each sort, for quests that want a kill with it.
+local PICKS = {
+	pistol = "p9_warden",
+	smg = "bh9_cicada",
+	shotgun = "m12_harrow",
+	rifle = "ar556_sentry",
+	marksman = "sr308_longrun",
+	bolt = "vm91_ploughman",
+	machinegun = "lmg556_anvil",
+}
 
 export type Sort = {
 	out: number, -- how often they get out alive with plain gear
@@ -381,7 +410,17 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					taken[quest.id] = life.raids
 				end
 				if Quests.status(progress, quest) == "active" then
-					for _, task in quest.tasks do
+					for i, task in quest.tasks do
+						local cost = if task.kind == "build" then costs[quest.id] else math.huge
+						local counts = progress.quests[quest.id].counts
+						if
+							counts[i] == 0
+							and cost < marks() * 0.5
+							and Deals.pay(stash, "marks", cost // 1)
+						then
+							life.spent += cost
+							counts[i] = 1
+						end
 						-- Things anybody can buy, when it doesn't cost the last Mark.
 						if task.kind == "give" and not task.found and not task.any then
 							local def = Items.get(task.item)
@@ -533,7 +572,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			local task = wants.task
 			if
 				task.kind == "kill"
-				and (task.with or Kinds.all[task.who])
+				and (task.with or task.gun or task.far or task.night or Kinds.all[task.who])
 				and random() < sort.kills * 0.12
 			then
 				Quests.count(progress, {
@@ -542,6 +581,9 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					head = task.head == true,
 					with = task.with or "gun",
 					area = area.zone,
+					gun = PICKS[task.gun or "rifle"],
+					far = task.far,
+					night = task.night,
 				})
 			elseif
 				(task.kind == "place" or task.kind == "photo")
