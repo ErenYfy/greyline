@@ -488,6 +488,23 @@ return {
 			for _, step in { "who", "where", "ready" } do
 				both({ step = step, drifts = true })
 			end
+			-- The first time: one button that sets all of that, and only the first time.
+			screen.step = nil
+			names.first = nil
+			both({ xp = 500 })
+			assert(not names.first)
+			both({ xp = 0 })
+			assert(names.first)
+			screen.xp = 500
+			-- The same invites over another page, inside the window.
+			for _, steps in { false, true } do
+				local answers = 0
+				for _, e in LobbyLayout.invite(view, size[1], size[2], steps) do
+					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2])
+					answers += if e.action then 1 else 0
+				end
+				assert(answers == 2, answers)
+			end
 			view.squad, view.drifter = squad, nil
 			screen.drifts = nil
 			for _, name in
@@ -498,6 +515,7 @@ return {
 					"accept",
 					"decline",
 					"invite",
+					"friend",
 					"go",
 					"treat",
 					"way",

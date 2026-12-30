@@ -154,6 +154,36 @@ local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
 	return true
 end
 
+-- Somebody who has never been in a raid: the way in that costs nothing.
+local function first(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number): number
+	local ready = view.drifter ~= nil and view.drifter.readyAt <= screen.now
+	if screen.xp ~= 0 or not ready or not Going.alone(view) or view.queue then
+		return y
+	end
+	local s = at.s
+	local h = 226 * s
+	Look.surface(sheet, at.x, y, at.w, h)
+	local x, w = at.x + 18 * s, at.w - 36 * s
+	local under = Look.words(sheet, x, y + 12 * s, w, s, "Your first raid", { size = 28, bold = true })
+		+ 4 * s
+	for _, line in
+		Look.lines(
+			"Go in as a drifter. The gear is theirs, so you have nothing to lose, and what you bring out is yours.",
+			w,
+			23,
+			s
+		)
+	do
+		under = Look.words(sheet, x, under, w, s, line, { size = 23, colour = Look.dim })
+	end
+	Look.button(sheet, x, y + h - 68 * s, w, 54 * s, s, {
+		text = "Try it as a drifter",
+		middle = true,
+		action = { name = "first", arg = nil },
+	})
+	return y + h + 20 * s
+end
+
 function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	if view and screen.step then
 		return GoLayout.solve(view, screen)
@@ -183,7 +213,22 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		right.bottom -= (HEALTH + 28) * s
 	end
 	if view then
+		y = first(sheet, view, screen, right, y)
 		SquadLayout.invites(sheet, view, right.x, y, right.w, right.bottom, s)
+	end
+	return sheet
+end
+
+-- An invite over any other page: in the strip at the top, behind the tabs, or in
+-- the one at the foot where the steps of going in fill the top.
+function LobbyLayout.invite(view: View, width: number, height: number, steps: boolean?): Sheet.Sheet
+	local sheet: Sheet.Sheet = {}
+	local s = math.min(width / 1920, height / 1080)
+	local w, h = 640 * s, (Look.NAV - 8) * s
+	if steps then
+		SquadLayout.invite(sheet, view, (width - w) / 2, height - (GoLayout.FOOT * s + h) / 2, w, h, s)
+	else
+		SquadLayout.invite(sheet, view, 566 * s, 4 * s, w, h, s)
 	end
 	return sheet
 end
