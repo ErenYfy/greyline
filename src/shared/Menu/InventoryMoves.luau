@@ -164,6 +164,9 @@ function InventoryMoves.choices(
 	if def == nil or root == nil then
 		return list
 	end
+	if InventoryLayout.searching(item) then
+		add("Search", "search", { from, item.uid })
+	end
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid })
 	end
