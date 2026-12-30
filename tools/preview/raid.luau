@@ -112,34 +112,6 @@ do
 		table.insert(haul, { id = id, count = if id == "marks" then 4200 else 1, worth = 90000 // i ^ 2 })
 	end
 end
-hud("hud-died", {
-	open = 1,
-	mark = { x = width * 0.68, y = height * 0.36, text = "A drifter, 42 metres" },
-	death = {
-		reason = "Shot in the head",
-		shown = 1,
-		tale = {
-			name = "A drifter",
-			weapon = "Varnhold VK-47 Bastion",
-			metres = 42,
-			from = "Behind you, north-east, from above",
-			you = { head = 1, thorax = 2, leftArm = 1 },
-			them = { stomach = 1, rightLeg = 1 },
-			others = 1,
-		},
-	},
-	result = {
-		outcome = "died",
-		time = 812,
-		players = 1,
-		enemies = 3,
-		found = 0,
-		haul = {},
-		backAt = 15,
-		mates = 2,
-	},
-	gained = 640,
-})
 hud("hud-waiting", { phase = "waiting" })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
@@ -187,6 +159,113 @@ do
 		xp = harness.shared("Progress/Levels").kill(kill[2], kill[4] == "head"),
 	})
 end
+local function things(list: { any }): { any }
+	local finds = {}
+	for _, one in list do
+		local def = Items.get(one[1])
+		table.insert(finds, { id = one[1], count = one[2] or 1, worth = def.price * (one[2] or 1) })
+	end
+	table.sort(finds, function(a, b)
+		return a.worth > b.worth
+	end)
+	return finds
+end
+local death = {
+	reason = "Shot 5 times",
+	zone = "head",
+	shown = 1,
+	tale = {
+		name = "Halvorsen",
+		weapon = "Varnhold VK-47 Bastion",
+		metres = 42,
+		from = "Behind you, north-east, from above",
+		you = { head = 1, thorax = 2, leftArm = 1 },
+		them = { stomach = 1, rightLeg = 1 },
+		others = 1,
+	},
+}
+for page = 0, 4 do
+	hud(`hud-died-{page}`, {
+		open = 1,
+		page = page,
+		name = "Viktor Hale",
+		mark = { x = width * 0.674, y = height * 0.4, text = "Halvorsen" },
+		death = death,
+		result = {
+			outcome = "died",
+			time = 1187,
+			players = 2,
+			enemies = 5,
+			kills = kills,
+			found = 0,
+			haul = {},
+			place = "Rail yard",
+			loss = {
+				gone = things({
+					{ "gold_chain" },
+					{ "data_drive" },
+					{ "car_battery" },
+					{ "medkit_field" },
+					{ "old_watch" },
+					{ "marks", 4200 },
+					{ "ammo_556_fmj", 90 },
+					{ "wrench_adjust" },
+					{ "duct_tape" },
+					{ "pliers" },
+					{ "spark_plugs" },
+					{ "bandage", 2 },
+					{ "tourniquet" },
+					{ "splint_alu" },
+					{ "painkillers" },
+					{ "copper_wire" },
+				}),
+				insured = things({
+					{ "ar556_sentry" },
+					{ "k45p_thorn" },
+					{ "helmet_anvil" },
+					{ "rig_recce" },
+					{ "pack_patrol" },
+					{ "mag_ar556_30", 3 },
+				}),
+				kept = things({ { "surgery_kit" }, { "silver_coin", 2 }, { "capacitors" } }),
+			},
+			backAt = 62,
+			mates = if page < 2 then 1 else 0,
+		},
+		gained = 2380,
+	})
+end
+hud("hud-missing", {
+	open = 1,
+	result = {
+		outcome = "missing",
+		time = 2100,
+		players = 0,
+		enemies = 0,
+		found = 0,
+		haul = {},
+		backAt = 25,
+		mates = 0,
+	},
+})
+hud("hud-died-drifter", {
+	open = 1,
+	page = 1,
+	name = "Viktor Hale",
+	death = { reason = "Bled out", shown = 1 },
+	result = {
+		outcome = "died",
+		time = 312,
+		players = 0,
+		enemies = 1,
+		found = 0,
+		haul = {},
+		place = "Docks",
+		standing = 1.4,
+		backAt = 25,
+		mates = 0,
+	},
+})
 for page = 1, 4 do
 	hud(`hud-out-{page}`, {
 		open = 1,
@@ -231,7 +310,7 @@ local lobby: any = {
 	others = {
 		{ id = 5, name = "Lena", asked = true },
 		{ id = 6, name = "Sam", asked = false },
-		{ id = 7, name = "Old_Wolf_77", asked = false },
+		{ id = 7, name = "Halvorsen", asked = false },
 	},
 }
 local screen: any = {
@@ -385,7 +464,7 @@ local function found(id: string, count: number?): any
 end
 local shelf: { any } = {}
 for i, name in
-	{ "Lena", "Sam", "Old_Wolf_77", "Mika", "Jonas", "Tariq", "Lena", "Sam", "Mika", "Jonas", "Lena" }
+	{ "Lena", "Sam", "Halvorsen", "Mika", "Jonas", "Tariq", "Lena", "Sam", "Mika", "Jonas", "Lena" }
 do
 	local item = found("ammo_556_fmj", 10 * i)
 	Market.put(shelf, { id = `{i}`, seller = i, name = name, price = 900 * i, till = 99999, item = item }, 0)

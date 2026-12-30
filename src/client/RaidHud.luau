@@ -24,11 +24,11 @@ local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
-local OutLayout = require(ReplicatedStorage.Shared.Raid.OutLayout)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local SheetView = require("./SheetView")
 local Treating = require("./Health/Treating")
@@ -62,7 +62,7 @@ local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
 local resultAt = 0
-local page, turnedAt = 1, 0 -- of the result, after getting out
+local page, turnedAt = 1, 0 -- of the result (Raid/EndLayout)
 local hurtAt = -math.huge
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
@@ -210,6 +210,7 @@ local function death(): EndLayout.Death?
 	return at
 		and {
 			reason = if how then how.reason else "",
+			zone = if how then how.zone else nil,
 			tale = if how then how.tale else nil,
 			shown = math.clamp((os.clock() - at - FALLING) / DYING, 0, 1),
 		}
@@ -220,9 +221,7 @@ local function turn(by: number)
 	if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
 		return
 	end
-	local pages = if result.outcome == "extracted" and not Watching.name()
-		then OutLayout.pages(result)
-		else {}
+	local pages = if Watching.name() then {} else ResultLayout.pages(result)
 	if page + by > #pages or #pages == 0 then
 		if by > 0 then
 			Net.event("RaidLeave"):FireServer()
@@ -273,7 +272,7 @@ function RaidHud.start()
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result, resultAt = nil, new, os.clock()
-		page, turnedAt = 1, resultAt
+		page, turnedAt = EndLayout.first(new), resultAt
 		InventoryScreen.close()
 	end)
 
