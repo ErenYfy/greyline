@@ -48,6 +48,8 @@ end
 function Shelf.start(first: { string })
 	out = Instance.new("Folder")
 	out.Name = "Assets"
+	local library = ServerStorage:FindFirstChild("Assets")
+	out:SetAttribute(Models.SLEEVES, library ~= nil and library:FindFirstChild("Sleeves") ~= nil)
 	for _, name in first do
 		move(name)
 	end
