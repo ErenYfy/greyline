@@ -284,14 +284,19 @@ return {
 			},
 		}
 		local marks: { any } = {}
-		for _, e in MapSheet.build(input) do
+		local sheet = MapSheet.build(input)
+		assert(#sheet < 360, `{#sheet} pieces are too many for one page`)
+		-- Seen again it is the same paper, with nothing of the last time on it.
+		assert(#MapSheet.build(input) == #sheet)
+		for _, e in sheet do
 			assert(e.x >= 29 and e.y >= 59 and e.x + e.w <= 1236 and e.y + e.h <= 670, e.text or "a line")
 			if (e.text == "1" or e.text == "2") and e.round then
 				table.insert(marks, e)
 			end
 		end
-		-- Each quest with a place once on the paper and once in the notes, never on top of each other.
-		assert(#marks == 4 and math.abs(marks[1].x - marks[2].x) >= marks[1].w)
+		-- One says what the sign means. Then each quest with a place once on the paper
+		-- and once in the notes, never on top of each other.
+		assert(#marks == 5 and math.abs(marks[2].x - marks[3].x) >= marks[2].w)
 		assert(Charts.get(nil) == nil and Charts.get("nowhere") == nil)
 	end,
 	["a drop says in advance what the server will say"] = function()
