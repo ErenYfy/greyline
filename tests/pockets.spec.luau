@@ -130,6 +130,22 @@ return {
 		least = condition("foreman")
 		assert(least >= 0.8 and least < 0.9, `{least}`)
 	end,
+	["clothes from the mine come with the pockets of a miner"] = function()
+		local function tools(): number
+			return share("lookout", function(def)
+				return def.goods == "tool" or def.id == "lamp_fuel"
+			end)
+		end
+		local usual = tools()
+		for _, id in Kinds.get("lookout").wears.rig do
+			Kinds.dressed[id] = Kinds.dressed.rig_miner
+		end
+		local down = tools()
+		for _, id in Kinds.get("lookout").wears.rig do
+			Kinds.dressed[id] = nil
+		end
+		assert(down > usual + 0.15, `{down}, usually {usual}`)
+	end,
 	["what one is known for isn't there twice"] = function()
 		for _, id in { "nils", "arvid", "undertaker" } do
 			local count = {}

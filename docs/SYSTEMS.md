@@ -129,7 +129,7 @@ An item with `trophy = true` belongs to one boss: he always has it (`carries` or
 
 ## What the dead have on them
 
-What is in an enemy's pockets and backpack is `pockets` in `Ai/Kinds`: weights by sort of thing (LootRoll's sorts, with "other" split up into `key`, `tool` and `valuable`), by item id, or `round` for loose rounds of their own gun. `Ai/Pockets` picks from every item with a price, so a new one turns up by itself. Things only one kind has are `carries`. A dead player leaves everything but what is in `Inventory.KEPT` (secure box, blade, armband, special slots); the armband is still seen on the arm (`stays`).
+What is in an enemy's pockets and backpack is `pockets` in `Ai/Kinds`: weights by sort of thing (LootRoll's sorts, with "other" split up into `key`, `tool` and `valuable`), by item id, or `round` for loose rounds of their own gun. `Ai/Pockets` picks from every item with a price, so a new one turns up by itself. Things only one kind has are `carries`; `Kinds.dressed` gives somebody in certain clothes (a miner's) other pockets. A dead player leaves everything but what is in `Inventory.KEPT` (secure box, blade, armband, special slots); the armband is still seen on the arm (`stays`).
 
 ## What enemies shout
 

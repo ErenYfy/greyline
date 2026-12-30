@@ -153,6 +153,23 @@ local SCAVENGER: Pockets.Pockets = {
 	haul = { 0, 2 },
 	spoils = { tool = 4, food = 3, other = 0.5, worn = 1, ammo = 1, magazine = 0.7, part = 0.7 },
 }
+-- Came up from the mine with what was in the locker: a tin, lamp fuel, tools.
+local MINER: Pockets.Pockets = {
+	many = { 1, 3 },
+	what = {
+		food = 4,
+		tool = 3,
+		lamp_fuel = 1.2,
+		medical = 1,
+		round = 2,
+		marks = 1.5,
+		valuable = 0.5,
+		key = 0.3,
+	},
+	cash = { 100, 1500 },
+	haul = { 0, 2 },
+	spoils = { tool = 5, food = 3 },
+}
 -- Gets paid and fed by a boss.
 local HIRED: Pockets.Pockets = {
 	many = { 1, 3 },
@@ -620,6 +637,9 @@ local kinds: { [string]: Kind } = {
 }
 
 local Kinds = {}
+
+-- Who wears one of these has the pockets of somebody else than their kind.
+Kinds.dressed = { helmet_miner = MINER, rig_miner = MINER } :: { [string]: Pockets.Pockets }
 
 Kinds.skills = skills
 Kinds.all = kinds

@@ -228,8 +228,11 @@ function Kit.make(
 			Inventory.stow(person, Inventory.new(def.id, newUid()))
 		end
 	end
-	local worst = condition(kind) / 100
-	Pockets.fill(person, kind.pockets, price * POCKET_SHARE, roundOf(gun, kind), worst, random, newUid)
+	local worst, pockets = condition(kind) / 100, kind.pockets
+	for _, worn in parts do
+		pockets = Kinds.dressed[worn.id] or pockets
+	end
+	Pockets.fill(person, pockets, price * POCKET_SHARE, roundOf(gun, kind), worst, random, newUid)
 	-- Nobody's armor is new.
 	Inventory.walk(person, function(item)
 		local def = Items.get(item.id)
