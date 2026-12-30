@@ -8,6 +8,7 @@ local harness = require("../../tests/harness")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
+local Daily = harness.shared("Progress/Daily")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Intro = harness.shared("Intro")
 local Items = harness.shared("Items")
@@ -17,9 +18,11 @@ local Kit = harness.shared("Inventory/Kit")
 local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
 local Injuries = harness.shared("Health/Injuries")
+local Levels = harness.shared("Progress/Levels")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Quests = harness.shared("Progress/Quests")
 local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
@@ -282,29 +285,79 @@ for id, count in { marks = 61500, ammo_556_fmj = 60 } do
 	item.count = count
 	Inventory.add(savings, item)
 end
+-- Somebody in the middle of it, with something from every trader.
+local busy: any = Quests.new()
+busy.xp = Levels.start(10) + 2300
+for _, id in
+	{
+		"qm_first",
+		"qm_return",
+		"qm_clean",
+		"qm_restock",
+		"qm_town",
+		"qm_truck",
+		"qm_quiet",
+		"ilse_bandages",
+		"ilse_meals",
+		"ilse_kitchen",
+		"ilse_shop",
+		"tinker_magazines",
+		"tinker_scrap",
+		"tinker_coffee",
+		"broker_deposit",
+		"broker_vices",
+	}
+do
+	busy.quests[id] = { counts = {}, done = true }
+end
+local QUESTS_AT = 1_798_113_600 + 66_000
+local today = Daily.offered(QUESTS_AT)
+for id, counts in
+	{
+		qm_station = { 1, 2, 0 },
+		qm_loud = { 3 },
+		ilse_pain = { 2, 1 },
+		tinker_signal = { 1, 0 },
+		broker_toll = { 0 },
+		[today[1].id] = { 1 },
+		[today[4].id] = { 2 },
+	} :: { [string]: { number } }
+do
+	busy.quests[id] = { counts = counts }
+end
+for id, count in { bandage = 2, medkit_pocket = 1, painkillers = 1 } do
+	for _ = 1, count do
+		local item = Inventory.new(id, newUid())
+		item.found = true
+		Inventory.add(savings, item)
+	end
+end
 local quests: any = {
 	width = width,
 	height = height,
-	unix = 1_798_113_600,
-	progress = progress,
+	unix = QUESTS_AT,
+	progress = busy,
 	stash = savings,
 	news = {},
 }
+-- The trader's face behind the hole is <folder>/face-<trader>.png, as big as the page.
 for name, more in
 	{
-		["quests-active"] = { tab = "quartermaster", chosen = "qm_restock" },
-		["quests-ready"] = { tab = "quartermaster", news = { "Make room in your stash for the reward" } },
-		["quests-new"] = { tab = "ilse" },
-		["quests-today"] = { tab = "today" },
+		["quests-active"] = { chosen = "qm_station" },
+		["quests-give"] = { chosen = "ilse_pain" },
+		["quests-ready"] = { chosen = "qm_loud", news = { "Make room in your stash for the reward" } },
+		["quests-new"] = { chosen = "tinker_radio", scroll = 352 },
+		["quests-locked"] = { chosen = "ilse_truth", scroll = 900 },
+		["quests-today"] = { filter = "open", trader = "tinker", chosen = today[4].id },
 	} :: { [string]: any }
 do
 	local view = table.clone(quests)
+	view.filter, view.scroll = "all", 0
 	for key, value in more do
 		view[key] = value
 	end
-	-- Behind it the trader from tools/map/set.luau, if their picture is there.
-	local shown = QuestLayout.shown(progress, view.tab, view.chosen, view.unix)
-	save(name, QuestLayout.solve(view), `#000 url(talk-{shown.trader}.png) center/cover`)
+	local shown = QuestLayout.shown(busy, view.filter, view.trader, view.chosen, view.unix)
+	save(name, (QuestLayout.solve(view)), `#000 url(face-{shown.trader}.png) center/100% 100%`)
 end
 local record = Record.new()
 progress.record = record

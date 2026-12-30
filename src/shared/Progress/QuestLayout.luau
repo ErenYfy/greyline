@@ -1,7 +1,8 @@
 --!strict
--- The quest screen in the lobby: who has quests and their quests on the left,
--- the chosen one on the right. Between them the trader who gives it stands
--- behind their table for real (Menu/Set), with what you get for it on it.
+-- The quest page of the lobby: on the left a table of all quests with filters over
+-- it and the daily ones under it, on the right the chosen one with its goals and
+-- what it pays. The trader who gives it looks out of a small frame there: the page
+-- has a hole, and behind it they stand for real (Menu/Set).
 local Daily = require("./Daily")
 local Items = require("../Items")
 local Levels = require("./Levels")
@@ -9,10 +10,11 @@ local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
 local Page = require("../Menu/Page")
 local Quests = require("./Quests")
+local Set = require("../Menu/Set")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
 
-export type Tab = Quests.Trader | "today"
+export type Filter = "all" | "active" | "open" | "done"
 
 export type View = {
 	width: number,
@@ -21,288 +23,443 @@ export type View = {
 	progress: Quests.Progress?,
 	stash: Items.Item?,
 	more: number?, -- what the hideout adds to the Marks
-	tab: Tab,
+	filter: Filter,
+	trader: Quests.Trader?, -- only their quests are in the table
 	chosen: string?, -- quest id
+	scroll: number,
 	news: { string },
 	notes: { [string]: string }?, -- for the bar
 }
 
+-- Where the table is, and how far it can be scrolled.
+export type Table = { x: number, y: number, w: number, h: number, most: number }
+
 local QuestLayout = {}
 
-local TABS: { { id: Tab, name: string } } = {
+local FILTERS: { { id: Filter, name: string } } = {
+	{ id = "all", name = "All" },
+	{ id = "active", name = "Active" },
+	{ id = "open", name = "Available" },
+	{ id = "done", name = "Finished" },
+}
+QuestLayout.filters = FILTERS
+
+local TRADERS: { { id: Quests.Trader, name: string } } = {
 	{ id = "quartermaster", name = "Quartermaster" },
 	{ id = "ilse", name = "Doc Ilse" },
 	{ id = "tinker", name = "Tinker" },
 	{ id = "broker", name = "Broker" },
-	{ id = "today", name = "Today" },
 }
-QuestLayout.tabs = TABS
+QuestLayout.traders = TRADERS
 
 local ORDER: { [Quests.Status]: number } = { ready = 1, active = 2, open = 3, locked = 4, done = 5 }
-local NOTE: { [Quests.Status]: string } =
-	{ ready = "Done, collect", active = "Taken", open = "New", locked = "Locked", done = "Finished" }
+local STATUS: { [Quests.Status]: string } = {
+	ready = "Goals done",
+	active = "Active",
+	open = "Available",
+	locked = "Locked",
+	done = "Finished",
+}
+local EMPTY: { [Filter]: string } = {
+	all = "No quests here.",
+	active = "No active quests. Pick one under Available.",
+	open = "Nothing to take right now. New ones come with your level.",
+	done = "No finished quests yet.",
+}
 
-local function noteColour(status: Quests.Status): Style.Colour
+-- At 1920. The left part, the right one, and the frame for the trader's face.
+local LEFT, RIGHT = 1070, 740
+local PORTRAIT = { x = 1920 - Look.EDGE - RIGHT, y = 84, w = 220, h = 232 }
+local ROW = 50
+local COLUMNS = {
+	{ x = 12, w = 196, name = "Trader" },
+	{ x = 216, w = 278, name = "Quest" },
+	{ x = 504, w = 178, name = "Place" },
+	{ x = 692, w = 212, name = "Progress" },
+	{ x = 928, w = 116, name = "Status" },
+}
+
+local function statusColour(status: Quests.Status): Style.Colour
 	return if status == "ready"
 		then Look.amber
-		elseif status == "active" or status == "open" then Look.text
-		else Look.dim
+		elseif status == "done" then Look.good
+		elseif status == "locked" then Look.dim
+		else Look.text
 end
 
 local function traderName(id: Quests.Trader): string
-	for _, tab in TABS do
-		if tab.id == id then
-			return tab.name
+	for _, trader in TRADERS do
+		if trader.id == id then
+			return trader.name
 		end
 	end
 	return id
 end
 
--- The quests of one tab, those that need something from you first.
-function QuestLayout.list(progress: Quests.Progress, tab: Tab, unix: number): { Quests.Quest }
-	local list: { Quests.Quest } = if tab == "today" then Daily.offered(unix) else Quests.offered(tab)
-	if tab == "today" then
-		-- Yesterday's, while they can still be finished.
-		for _, quest in Quests.running(progress) do
-			local listed = false
-			for _, other in list do
-				listed = listed or other.id == quest.id
-			end
-			if not listed and Daily.get(quest.id) then
-				table.insert(list, quest)
+local function fits(filter: Filter, status: Quests.Status): boolean
+	return filter == "all" or status == filter or (filter == "active" and status == "ready")
+end
+
+-- What is in the table: those that need something from you first.
+function QuestLayout.list(progress: Quests.Progress, filter: Filter, trader: Quests.Trader?): { Quests.Quest }
+	local list: { Quests.Quest }, place: { [string]: number } = {}, {}
+	for _, one in TRADERS do
+		if trader == nil or trader == one.id then
+			for i, quest in Quests.offered(one.id) do
+				local status = Quests.status(progress, quest)
+				if fits(filter, status) then
+					table.insert(list, quest)
+					place[quest.id] = ORDER[status] * 1e6 + quest.level * 1e3 + i
+				end
 			end
 		end
 	end
-	local place: { [string]: number } = {}
-	for i, quest in list do
-		place[quest.id] = i + ORDER[Quests.status(progress, quest)] * 100
-	end
 	table.sort(list, function(a: Quests.Quest, b: Quests.Quest): boolean
-		return place[a.id] < place[b.id]
+		return if place[a.id] == place[b.id] then a.id < b.id else place[a.id] < place[b.id]
 	end)
 	return list
 end
 
--- The quest that is shown: the chosen one, or the first of the list.
-function QuestLayout.shown(
-	progress: Quests.Progress,
-	tab: Tab,
-	chosen: string?,
-	unix: number
-): (Quests.Quest?, { Quests.Quest })
-	local list = QuestLayout.list(progress, tab, unix)
+-- Today's and this week's, and yesterday's while they can still be finished.
+function QuestLayout.daily(progress: Quests.Progress, unix: number): { Quests.Quest }
+	local list = Daily.offered(unix)
+	local today: { [string]: boolean } = {}
 	for _, quest in list do
-		if quest.id == chosen then
-			return quest, list
+		today[quest.id] = true
+	end
+	for _, quest in Quests.running(progress) do
+		if not today[quest.id] and Daily.get(quest.id) then
+			table.insert(list, quest)
 		end
 	end
-	return list[1], list
+	return list
 end
 
--- One column of the screen, at scale `s`.
+local function ids(list: { Quests.Quest }): { string }
+	local all = {}
+	for i, quest in list do
+		all[i] = quest.id
+	end
+	return all
+end
+
+-- The quest that is shown: the chosen one, or the first of the table.
+function QuestLayout.shown(
+	progress: Quests.Progress,
+	filter: Filter,
+	trader: Quests.Trader?,
+	chosen: string?,
+	unix: number
+): Quests.Quest?
+	local quest = if chosen then Quests.get(chosen) else nil
+	if quest and Daily.get(quest.id) and not table.find(ids(QuestLayout.daily(progress, unix)), quest.id) then
+		quest = nil -- it ran out while they looked at it
+	end
+	return quest
+		or QuestLayout.list(progress, filter, trader)[1]
+		or QuestLayout.list(progress, "all", trader)[1]
+		or QuestLayout.daily(progress, unix)[1]
+end
+
+-- How the camera has to look for the trader to fill their frame. `panX` and `panY`
+-- are how far the page is moved on a screen that is smaller than it.
+function QuestLayout.shot(
+	width: number,
+	height: number,
+	pageWidth: number?,
+	pageHeight: number?,
+	panX: number?,
+	panY: number?
+): Set.Shot
+	local w, h = pageWidth or width, pageHeight or height
+	local s = math.min(w / 1920, h / 1080)
+	local x = (w - 1920 * s) / 2 + (PORTRAIT.x + PORTRAIT.w / 2) * s - (panX or 0)
+	local y = PORTRAIT.y * s - (panY or 0)
+	return Set.face(x / width, y / height, (y + PORTRAIT.h * s) / height)
+end
+
+-- One part of the page, at scale `s`.
 type Column = { x: number, y: number, w: number, bottom: number, s: number }
 
 local function px(value: number, s: number): number
 	return math.floor(value * s + 0.5)
 end
 
-local function tile(
+local function add(sheet: Sheet.Sheet, element: any)
+	table.insert(sheet, element :: Sheet.Element)
+end
+
+-- One line in the middle of a height, with smaller letters if it is too long.
+local function word(
 	sheet: Sheet.Sheet,
-	id: string,
-	note: string?,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number,
+	text: string,
+	how: Look.Words?
+)
+	local words: Look.Words = if how then table.clone(how) else {}
+	local size = words.size or Look.body
+	words.size = math.min(size, size * w / math.max(1, Look.width(text, size, s)))
+	Page.word(sheet, x, y, w, h, s, text, words)
+end
+
+local function bar(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	share: number,
+	colour: Style.Colour
+)
+	local thick = math.max(3, px(6, s))
+	Sheet.box(sheet, x, y, w, thick, Look.line, 0.3)
+	if share > 0 then
+		Sheet.box(sheet, x, y, w * math.min(1, share), thick, colour)
+	end
+end
+
+local function face(
+	sheet: Sheet.Sheet,
+	trader: Quests.Trader,
 	x: number,
 	y: number,
 	size: number,
-	s: number
+	fade: number?
 )
-	local def = Items.get(id)
-	if def then
-		Look.tile(sheet, x, y, size, size, s, {
-			picture = id,
-			sort = LootRoll.sort(def),
-			name = if note then def.short else "",
-			note = note,
-		})
+	add(sheet, { x = x, y = y, w = size, h = size, picture = `trader_{trader}`, fade = fade })
+end
+
+-- A box with a tick in it once something is done.
+local function tick(sheet: Sheet.Sheet, x: number, y: number, size: number, done: boolean)
+	add(sheet, {
+		x = x,
+		y = y,
+		w = size,
+		h = size,
+		fill = if done then Look.good else Look.panel,
+		line = if done then Look.good else Look.dim,
+	})
+	if done then
+		local thick = math.max(2, math.floor(size * 0.13))
+		local function stroke(cx: number, cy: number, long: number, turn: number)
+			add(sheet, {
+				x = x + cx * size - long * size / 2,
+				y = y + cy * size - thick / 2,
+				w = long * size,
+				h = thick,
+				fill = Look.ink,
+				turn = turn,
+			})
+		end
+		stroke(0.32, 0.6, 0.3, 45)
+		stroke(0.59, 0.5, 0.58, -50)
 	end
 end
 
-local function tasks(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column, y: number): number
-	local s = at.s
-	local taken = (view.progress :: Quests.Progress).quests[quest.id]
-	local size = px(64, s)
-	for i, task in quest.tasks do
-		local needed = Quests.needed(task)
-		local count = if taken then math.min(taken.counts[i] or 0, needed) else 0
-		local full = count >= needed
-		local x, w = at.x, at.w
-		if task.kind == "give" or task.kind == "place" then
-			tile(sheet, task.item, nil, x, y, size, s)
-			x += size + px(14, s)
-			w -= size + px(14, s)
-		end
-		local value = `{Sheet.number(count)}/{Sheet.number(needed)}`
-		local room = w - Look.width(value, Look.body, s) - px(20, s)
-		local lines, letters = Look.name(Quests.words(task), room, Look.body * s)
-		for l, line in lines do
-			local ly = y + size * 0.44 + (l - 1 - #lines / 2) * letters * 1.12
-			Look.words(sheet, x, math.floor(ly), room, s, line, { size = letters / s })
-		end
-		Look.words(sheet, x, y + px(13, s), w, s, value, {
-			bold = true,
-			align = "right",
-			colour = if full then Look.good else Look.text,
-		})
-		local thick = math.max(2, px(4, s))
-		Sheet.box(sheet, x, y + size - thick, w, thick, Look.line, 0.3)
-		Sheet.box(
-			sheet,
-			x,
-			y + size - thick,
-			w * count / needed,
-			thick,
-			if full then Look.good else Look.bone
-		)
-		y += size + px(14, s)
-	end
-	return y
+local function percent(share: number): string
+	return `{math.floor(share * 100)}%`
 end
 
--- What still keeps you from a quest.
+-- What still keeps you from a quest, short.
 local function missing(progress: Quests.Progress, quest: Quests.Quest): string
-	local needs = {}
 	if Quests.level(progress) < quest.level then
-		table.insert(needs, `level {quest.level}`)
+		return `Needs level {quest.level}`
 	end
-	for _, before in Quests.before(progress, quest) do
-		table.insert(needs, `"{before.name}" finished`)
-	end
-	return `Needs {table.concat(needs, " and ")}`
+	local before = Quests.before(progress, quest)[1]
+	return if before then `After {before.name}` else STATUS.locked
 end
 
--- Whether something in the stash can be handed in now.
-local function canGive(view: View, quest: Quests.Quest): boolean
-	local taken = (view.progress :: Quests.Progress).quests[quest.id]
-	for i, task in quest.tasks do
-		if task.kind == "give" and taken and view.stash and (taken.counts[i] or 0) < Quests.needed(task) then
-			if Quests.has(view.stash, task.item, task.found, task.any) > 0 then
-				return true
+local function filters(sheet: Sheet.Sheet, view: View, progress: Quests.Progress, at: Column): number
+	local s = at.s
+	local tabs: { Page.Tab }, active = {}, 1
+	for i, filter in FILTERS do
+		local count = #QuestLayout.list(progress, filter.id, view.trader)
+		tabs[i] = { text = `{filter.name}   {count}`, action = { name = "filter", arg = filter.id } }
+		active = if filter.id == view.filter then i else active
+	end
+	local y = Page.tabs(sheet, at.x, at.y, at.w, s, tabs, active) + px(8, s)
+	-- Whose quests: everybody's, or one of the four.
+	local gap, h = px(8, s), px(52, s)
+	local each = (at.w + gap) // (#TRADERS + 1) - gap
+	local function chip(place: number, trader: { id: Quests.Trader, name: string }?)
+		local x = at.x + place * (each + gap)
+		local on = view.trader == (trader and trader.id)
+		Look.choice(sheet, x, y, each, h, s, on, { name = "trader", arg = trader and trader.id })
+		local inset = px(18, s)
+		if trader then
+			local size = h - px(8, s)
+			face(sheet, trader.id, x + px(9, s), y + px(4, s), size)
+			inset = px(9, s) + size + px(9, s)
+			for _, quest in QuestLayout.list(progress, "active", trader.id) do
+				if Quests.status(progress, quest) == "ready" then
+					local dot = math.max(5, px(9, s))
+					Sheet.box(sheet, x + each - dot - px(7, s), y + px(7, s), dot, dot, Look.amber)
+					break
+				end
 			end
 		end
+		word(
+			sheet,
+			x + inset,
+			y,
+			each - inset - px(14, s),
+			h,
+			s,
+			if trader then trader.name else "All traders",
+			{ size = 22, bold = on }
+		)
 	end
-	return false
+	chip(0, nil)
+	for i, trader in TRADERS do
+		chip(i, trader)
+	end
+	return y + h
 end
 
-local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column)
-	local progress = view.progress :: Quests.Progress
+-- One quest across the table.
+local function row(
+	sheet: Sheet.Sheet,
+	progress: Quests.Progress,
+	quest: Quests.Quest,
+	on: boolean,
+	odd: boolean,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	within: { top: number, bottom: number }
+)
+	local h = px(ROW, s)
 	local status = Quests.status(progress, quest)
-	local s, x, y, w = at.s, at.x, at.y, at.w
-	local lines, letters = Look.name(quest.name, w, 40 * s)
-	for _, line in lines do
-		y = Look.words(sheet, x, y, w, s, line, { size = letters / s, bold = true })
+	local quiet = status == "locked" or status == "done"
+	local colour = if quiet and not on then Look.dim else Look.text
+	add(sheet, {
+		x = x,
+		y = y,
+		w = w,
+		h = h,
+		fill = if on then Look.line elseif odd then Look.panel else Look.back,
+		fade = if on then 0.25 else nil,
+		over = if on then nil else Look.cell,
+		action = { name = "choose", arg = quest.id },
+		within = within,
+	})
+	Sheet.box(sheet, x, y + h - 1, w, 1, Look.line, 0.6)
+	if on or status == "ready" then
+		Sheet.box(sheet, x, y, px(5, s), h - 1, if on then Look.bone else Look.amber)
 	end
-	y = Look.words(sheet, x, y, w, s, traderName(quest.trader), { colour = Look.dim }) + px(12, s)
-	local over = status == "ready" or status == "done"
-	for _, text in if over and quest.thanks then { quest.thanks } else quest.text do
-		for _, line in Look.lines(text, w, Look.body, s) do
-			y = Look.words(sheet, x, y, w, s, line)
-		end
+	local function cell(index: number, text: string, how: Look.Words?, from: number?, room: number?)
+		local column = COLUMNS[index]
+		local inset = from or 0
+		word(sheet, x + px(column.x + inset, s), y, px((room or column.w) - inset, s), h, s, text, how)
 	end
-	y = tasks(sheet, view, quest, at, Look.heading(sheet, x, y + px(24, s), w, s, "Tasks") + px(6, s))
-	local reward = quest.reward
-	y = Look.heading(
+	local size = ROW - 10
+	face(
 		sheet,
-		x,
-		y + px(16, s),
-		w,
-		s,
-		"Reward",
-		`{reward.trust} trust with {traderName(quest.trader)}`
+		quest.trader,
+		x + px(COLUMNS[1].x, s),
+		y + px(5, s),
+		px(size, s),
+		if quiet and not on then 0.45 else nil
 	)
-	Look.words(sheet, x, y, w, s, `{Sheet.number(reward.xp)} experience`)
-	if reward.marks > 0 then
-		Look.words(sheet, x, y, w, s, `{Sheet.number(Quests.marks(quest, view.more))} Marks`, {
-			bold = true,
-			align = "right",
-		})
+	cell(1, traderName(quest.trader), { size = Look.small, colour = colour }, size + 10)
+	cell(2, quest.name, { colour = colour, bold = not quiet })
+	cell(3, Quests.where(quest), { size = Look.small, colour = colour })
+	if status == "locked" then
+		-- What it needs stands where the bar would be, up to the end.
+		local room = COLUMNS[5].x + COLUMNS[5].w - COLUMNS[4].x
+		cell(4, missing(progress, quest), { size = Look.small, colour = Look.dim }, 0, room)
+		return
 	end
-	y += px(42, s)
-	local size, tileX = px(92, s), x
-	for _, line in reward.items or {} do
-		tile(sheet, line.id, Sheet.number(line.count), tileX, y, size, s)
-		tileX += size + px(10, s)
-	end
-	local h = px(64, s)
-	local buttonY = at.bottom - h
-	local function button(text: string, action: Sheet.Action?)
-		Look.button(sheet, x, buttonY, w, h, s, {
-			text = text,
-			size = 32,
-			main = true,
-			middle = true,
-			action = action,
-		})
-	end
-	if status == "open" then
-		button("Take the quest", { name = "take", arg = quest.id })
-	elseif status == "ready" then
-		button("Collect the reward", { name = "finish", arg = quest.id })
-	elseif status == "active" then
-		for _, task in quest.tasks do
-			if task.kind == "give" then
-				button(
-					"Hand in from your stash",
-					if canGive(view, quest) then { name = "give", arg = quest.id } else nil
-				)
-				break
-			end
-		end
-	elseif status == "locked" then
-		local why = Look.lines(missing(progress, quest), w, Look.body, s)
-		for i, line in why do
-			Look.words(sheet, x, at.bottom - (#why - i + 1) * px(30, s), w, s, line, { colour = Look.bad })
-		end
-	end
-end
-
--- How many quests of a list have each status.
-local function counted(progress: Quests.Progress, list: { Quests.Quest }): { [Quests.Status]: number }
-	local counts: { [Quests.Status]: number } = {}
-	for _, quest in list do
-		local status = Quests.status(progress, quest)
-		counts[status] = (counts[status] or 0) + 1
-	end
-	return counts
-end
-
-local function givers(sheet: Sheet.Sheet, view: View, progress: Quests.Progress, at: Column)
-	local s, y = at.s, at.y
-	local h = px(92, s)
-	for _, tab in TABS do
-		local list = QuestLayout.list(progress, tab.id, view.unix)
-		local counts = counted(progress, list)
-		local on = tab.id == view.tab
-		Look.choice(sheet, at.x, y, at.w, h, s, on, { name = "tab", arg = tab.id })
-		Look.words(sheet, at.x + px(20, s), y + px(12, s), at.w - px(30, s), s, tab.name, {
-			size = 30,
-			bold = true,
-		})
-		local note, colour = `{counts.done or 0} of {#list} done`, Look.dim
-		if counts.ready then
-			note, colour = `{counts.ready} to collect`, Look.amber
-		elseif counts.open then
-			note, colour = `{counts.open} new`, Look.text
-		elseif counts.active then
-			note = `{counts.active} taken`
-		end
-		Look.words(sheet, at.x + px(20, s), y + px(51, s), at.w - px(30, s), s, note, {
-			size = Look.small,
-			colour = colour,
-		})
-		y += h + px(10, s)
-	end
+	local share = Quests.share(progress, quest)
+	local column = COLUMNS[4]
+	local barW = column.w - 66
+	local full = share >= 1
+	bar(
+		sheet,
+		x + px(column.x, s),
+		y + (h - px(6, s)) // 2,
+		px(barW, s),
+		s,
+		share,
+		if full then Look.good else Look.bone
+	)
+	cell(4, percent(share), { size = Look.small, colour = colour, align = "right" }, barW)
+	cell(5, STATUS[status], { size = Look.small, colour = statusColour(status), bold = status == "ready" })
 end
 
 local function quests(
+	sheet: Sheet.Sheet,
+	view: View,
+	progress: Quests.Progress,
+	shown: Quests.Quest?,
+	at: Column
+): Table
+	local s = at.s
+	local list = QuestLayout.list(progress, view.filter, view.trader)
+	local head, h = px(36, s), px(ROW, s)
+	local top = at.y + head
+	local window = at.bottom - top
+	local most = math.max(0, #list * h - window)
+	local scroll = math.clamp(view.scroll, 0, most)
+	local w = at.w - px(16, s)
+	for i, quest in list do
+		local y = top + (i - 1) * h - math.floor(scroll)
+		if y + h > top and y < at.bottom then
+			local within = { top = top, bottom = at.bottom }
+			row(sheet, progress, quest, quest == shown, i % 2 == 1, at.x, y, w, s, within)
+		end
+	end
+	if #list == 0 then
+		Look.words(sheet, at.x + px(12, s), top + px(14, s), w, s, EMPTY[view.filter], { colour = Look.dim })
+	end
+	-- Hides what is scrolled out of the table; the filters and daily ones come on top.
+	Sheet.box(sheet, at.x, top - h, at.w, h, Look.back)
+	Sheet.box(sheet, at.x, at.bottom, at.w, h, Look.back)
+	for _, column in COLUMNS do
+		word(
+			sheet,
+			at.x + px(column.x, s),
+			at.y,
+			px(column.w, s),
+			head,
+			s,
+			column.name,
+			{ size = Look.small, colour = Look.dim }
+		)
+	end
+	Sheet.box(sheet, at.x, top - 1, at.w, 1, Look.line)
+	Look.scroll(sheet, at.x + at.w - px(7, s), top, window, s, #list * h, scroll)
+	return { x = at.x, y = top, w = at.w, h = window, most = most }
+end
+
+local function weekly(quest: Quests.Quest): boolean
+	return string.sub(quest.id, 1, 4) == "week"
+end
+
+-- How long a daily quest is there. Yesterday's can be finished until today's go too.
+local function left(quest: Quests.Quest, unix: number): string
+	local day, week = Daily.left(unix)
+	for _, one in Daily.offered(unix) do
+		if one.id == quest.id and weekly(one) then
+			return `{Page.time(week)} left`
+		end
+	end
+	return `{Page.time(day)} left`
+end
+
+local CARD, ACROSS = 124, 4
+
+local function dailyHeight(list: { Quests.Quest }, s: number): number
+	return px(40, s) + math.ceil(#list / ACROSS) * px(CARD + 10, s) - px(10, s)
+end
+
+-- The daily ones have a place of their own under the table.
+local function dailies(
 	sheet: Sheet.Sheet,
 	view: View,
 	progress: Quests.Progress,
@@ -311,66 +468,347 @@ local function quests(
 	at: Column
 )
 	local s = at.s
-	local y = at.y
-	if view.tab == "today" then
-		local day, week = Daily.left(view.unix)
-		local note = `New ones in {day // 3600} h, weekly in {week // 86400} d {week % 86400 // 3600} h`
-		y = Look.words(sheet, at.x, y, at.w, s, note, { size = Look.small, colour = Look.dim }) + px(10, s)
-	end
-	local gap = px(5, s)
-	local h = math.min(px(54, s), math.floor((at.bottom - y) / math.max(1, #list)) - gap)
-	for _, quest in list do
+	local day = Daily.left(view.unix)
+	Look.heading(sheet, at.x, at.y, at.w, s, "Daily quests", `New ones in {Page.time(day)}`)
+	local gap, h = px(10, s), px(CARD, s)
+	local w = (at.w + gap) // ACROSS - gap
+	for i, quest in list do
+		local x = at.x + (i - 1) % ACROSS * (w + gap)
+		local y = at.y + px(40, s) + (i - 1) // ACROSS * (h + gap)
 		local status = Quests.status(progress, quest)
-		local on = quest == shown
+		local on = shown ~= nil and shown.id == quest.id
 		local quiet = status == "locked" or status == "done"
-		local tooLow = status == "locked" and Quests.level(progress) < quest.level
-		local note = if tooLow then `Level {quest.level}` else NOTE[status]
-		local size = math.min(Look.body, h / s * 0.72)
-		Look.choice(sheet, at.x, y, at.w, h, s, on, { name = "choose", arg = quest.id })
-		local function word(text: string, align: string, letters: number, bold: boolean, colour: Style.Colour)
-			table.insert(
+		local pad = px(14, s)
+		Look.choice(sheet, x, y, w, h, s, on, { name = "choose", arg = quest.id })
+		if status == "ready" and not on then
+			Sheet.box(sheet, x, y, px(5, s), h, Look.amber)
+		end
+		local size = px(52, s)
+		face(sheet, quest.trader, x + pad, y + px(12, s), size, if quiet and not on then 0.45 else nil)
+		local textX = x + pad + size + px(10, s)
+		local room = x + w - textX - px(10, s)
+		word(sheet, textX, y + px(10, s), room, px(30, s), s, quest.name, {
+			bold = not quiet,
+			colour = if quiet and not on then Look.dim else Look.text,
+		})
+		word(sheet, textX, y + px(38, s), room, px(28, s), s, left(quest, view.unix), {
+			size = Look.small,
+			colour = Look.dim,
+		})
+		local share = Quests.share(progress, quest)
+		local text = if status == "locked" then missing(progress, quest) else STATUS[status]
+		if weekly(quest) then
+			text = `Weekly, {string.lower(text)}`
+		end
+		local under = y + px(76, s)
+		word(sheet, x + pad, under, w - pad * 2 - px(60, s), px(26, s), s, text, {
+			size = Look.small,
+			colour = statusColour(status),
+			bold = status == "ready",
+		})
+		if status ~= "locked" then
+			word(sheet, x + w - pad - px(60, s), under, px(60, s), px(26, s), s, percent(share), {
+				size = Look.small,
+				align = "right",
+				colour = if quiet then Look.dim else Look.text,
+			})
+			bar(
 				sheet,
-				{
-					x = at.x + px(20, s),
-					y = y,
-					w = at.w - px(34, s),
-					h = h,
-					text = text,
-					look = true,
-					size = letters * s,
-					bold = bold,
-					align = align,
-					colour = colour,
-				} :: any
+				x + pad,
+				y + px(106, s),
+				w - pad * 2,
+				s,
+				share,
+				if share >= 1 then Look.good else Look.bone
 			)
 		end
-		word(quest.name, "left", size, not quiet, if quiet and not on then Look.dim else Look.text)
-		word(note, "right", math.min(size, Look.small), false, noteColour(status))
-		if status == "ready" and not on then
-			Sheet.box(sheet, at.x, y, px(5, s), h, Look.amber)
-		end
-		y += h + gap
 	end
 end
 
-function QuestLayout.solve(view: View): Sheet.Sheet
+local function goals(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column, y: number): number
+	local s = at.s
+	local progress = view.progress :: Quests.Progress
+	local taken = progress.quests[quest.id]
+	local active = Quests.status(progress, quest) == "active"
+	local size, box = px(60, s), px(30, s)
+	for i, task in quest.tasks do
+		local needed = Quests.needed(task)
+		local count = if taken == nil
+			then 0
+			elseif taken.done then needed
+			else math.min(taken.counts[i] or 0, needed)
+		local full = count >= needed
+		local textH = size - px(12, s)
+		local x = at.x + box + px(16, s)
+		local tall = textH
+		if task.kind == "give" or task.kind == "place" then
+			local def = Items.get(task.item)
+			if def then
+				Look.tile(
+					sheet,
+					x,
+					y,
+					size,
+					size,
+					s,
+					{ picture = task.item, sort = LootRoll.sort(def), name = "" }
+				)
+			end
+			x += size + px(14, s)
+			tall = size
+		end
+		tick(sheet, at.x, y + (tall - box) // 2, box, full)
+		local w = at.x + at.w - x
+		local value = `{Sheet.number(count)} / {Sheet.number(needed)}`
+		local valueW = Look.width(value, Look.body, s) + px(12, s)
+		-- What you could hand in of it now.
+		local have = if active
+				and not full
+				and task.kind == "give"
+				and view.stash
+			then Quests.has(view.stash, task.item, task.found, task.any)
+			else nil
+		local room = w - valueW - px(12, s)
+		local colour = if full then Look.dim else Look.text
+		if have then
+			word(sheet, x, y, room, px(28, s), s, Quests.words(task), { colour = colour })
+			word(sheet, x, y + px(26, s), room, px(24, s), s, `{Sheet.number(have)} in your stash`, {
+				size = Look.small,
+				colour = Look.dim,
+			})
+		else
+			local lines, letters = Look.name(Quests.words(task), room, Look.body * s)
+			for l, line in lines do
+				local high = textH // #lines
+				word(
+					sheet,
+					x,
+					y + (l - 1) * high,
+					room,
+					high,
+					s,
+					line,
+					{ size = letters / s, colour = colour }
+				)
+			end
+		end
+		Page.word(sheet, x + w - valueW, y, valueW, textH, s, value, {
+			bold = true,
+			align = "right",
+			colour = if full then Look.good else Look.text,
+		})
+		bar(sheet, x, y + size - px(6, s), w, s, count / needed, if full then Look.good else Look.bone)
+		y += size + px(14, s)
+	end
+	return y
+end
+
+-- Things and Marks as tiles, then experience and trust as big numbers.
+local function rewards(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column, y: number): number
+	local s, reward = at.s, quest.reward
+	local size, gap = px(112, s), px(10, s)
+	local x = at.x
+	local function tile(id: string, count: number)
+		local def = Items.get(id)
+		if def then
+			Look.tile(sheet, x, y, size, size, s, {
+				picture = id,
+				sort = LootRoll.sort(def),
+				name = def.short,
+				note = Sheet.number(count),
+			})
+			x += size + gap
+		end
+	end
+	if reward.marks > 0 then
+		tile("marks", Quests.marks(quest, view.more))
+	end
+	for _, line in reward.items or {} do
+		tile(line.id, line.count)
+	end
+	local w = (at.x + at.w - x - gap) // 2 -- the rest of the line
+	for _, fact in
+		{
+			{ `+{Sheet.number(reward.xp)}`, "Experience" },
+			{ `+{reward.trust}`, "Trust" },
+		}
+	do
+		add(sheet, { x = x + 1, y = y + 1, w = w - 1, h = size - 1, fill = Look.panel, line = Look.line })
+		word(sheet, x, y + px(20, s), w, px(42, s), s, fact[1], { size = 36, bold = true, align = "middle" })
+		word(sheet, x, y + px(64, s), w, px(28, s), s, fact[2], {
+			size = Look.small,
+			align = "middle",
+			colour = Look.dim,
+		})
+		x += w + gap
+	end
+	return y + size
+end
+
+-- What a locked quest waits for; a quest in it can be looked at.
+local function needs(
+	sheet: Sheet.Sheet,
+	progress: Quests.Progress,
+	quest: Quests.Quest,
+	at: Column,
+	y: number
+)
+	local s = at.s
+	local h, box = px(38, s), px(26, s)
+	local function line(text: string, note: string, action: Sheet.Action?)
+		if action then
+			add(sheet, {
+				x = at.x,
+				y = y,
+				w = at.w,
+				h = h,
+				fill = Look.back,
+				over = Look.cell,
+				action = action,
+			})
+		end
+		tick(sheet, at.x + px(2, s), y + (h - box) // 2, box, false)
+		local noteW = Look.width(note, Look.small, s) + px(10, s)
+		word(sheet, at.x + px(44, s), y, at.w - noteW - px(56, s), h, s, text)
+		word(sheet, at.x + at.w - noteW, y, noteW - px(6, s), h, s, note, {
+			size = Look.small,
+			colour = Look.dim,
+			align = "right",
+		})
+		y += h
+	end
+	y = Look.heading(sheet, at.x, y, at.w, s, "Needed first")
+	local level = Quests.level(progress)
+	if level < quest.level then
+		line(`Level {quest.level}`, `You are level {level}`)
+	end
+	for _, before in Quests.before(progress, quest) do
+		line(
+			before.name,
+			`{traderName(before.trader)}, {string.lower(STATUS[Quests.status(progress, before)])}`,
+			{
+				name = "choose",
+				arg = before.id,
+			}
+		)
+	end
+end
+
+-- The one thing that can be done with a quest now: its name, and whether it works.
+local function step(view: View, quest: Quests.Quest, status: Quests.Status): (string?, Sheet.Action?)
+	if status == "open" then
+		return "Accept", { name = "take", arg = quest.id }
+	elseif status == "ready" then
+		return "Finish", { name = "finish", arg = quest.id }
+	elseif status ~= "active" then
+		return nil, nil
+	end
+	local taken = (view.progress :: Quests.Progress).quests[quest.id]
+	local wanted = false
+	for i, task in quest.tasks do
+		if task.kind == "give" and (taken.counts[i] or 0) < Quests.needed(task) then
+			wanted = true
+			if view.stash and Quests.has(view.stash, task.item, task.found, task.any) > 0 then
+				return "Hand in", { name = "give", arg = quest.id }
+			end
+		end
+	end
+	return if wanted then "Hand in" else "Finish", nil
+end
+
+local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column)
+	local progress = view.progress :: Quests.Progress
+	local status = Quests.status(progress, quest)
+	local s = at.s
+	local frameW, frameH = px(PORTRAIT.w, s), px(PORTRAIT.h, s)
+	add(sheet, { x = at.x, y = at.y, w = frameW, h = frameH, line = Look.line })
+	-- Beside the face: the name, and what they say.
+	local x = at.x + frameW + px(24, s)
+	local w = at.x + at.w - x
+	local y = at.y - px(4, s)
+	local lines, letters = Look.name(quest.name, w, 40 * s)
+	for _, line in lines do
+		y = Look.words(sheet, x, y, w, s, line, { size = letters / s, bold = true })
+	end
+	local place = if Daily.get(quest.id) then left(quest, view.unix) else Quests.where(quest)
+	word(sheet, x, y, w, px(28, s), s, `{traderName(quest.trader)}   ·   {place}`, { colour = Look.dim })
+	y += px(28 + 14, s)
+	local over = status == "ready" or status == "done"
+	local said = if over and quest.thanks then quest.thanks else table.concat(quest.text, " ")
+	for _, line in Look.lines(said, w, Look.body, s) do
+		y = Look.words(sheet, x, y, w, s, line)
+	end
+	y = math.max(y, at.y + frameH) + px(26, s)
+	local done = 0
+	for i, task in quest.tasks do
+		local taken = progress.quests[quest.id]
+		if taken and (taken.done or (taken.counts[i] or 0) >= Quests.needed(task)) then
+			done += 1
+		end
+	end
+	y = Look.heading(sheet, at.x, y, at.w, s, "Goals", `{done} of {#quest.tasks} done`)
+	y = goals(sheet, view, quest, at, y + px(6, s)) + px(16, s)
+	y = Look.heading(sheet, at.x, y, at.w, s, if status == "done" then "You got" else "Reward")
+	y = rewards(sheet, view, quest, at, y + px(6, s)) + px(24, s)
+	if status == "locked" then
+		needs(sheet, progress, quest, at, y)
+		return
+	end
+	local text, action = step(view, quest, status)
+	if text then
+		local h = px(64, s)
+		Look.button(sheet, at.x, at.bottom - h, at.w, h, s, {
+			text = text,
+			size = 32,
+			main = true,
+			middle = true,
+			action = action,
+		})
+	end
+end
+
+-- With the sheet comes where the table can be scrolled.
+function QuestLayout.solve(view: View): (Sheet.Sheet, Table?)
 	local width, height = view.width, view.height
 	local progress = view.progress
-	-- Between the two sides the trader is seen.
-	local sheet, area = Page.start(width, height, if progress then { 812, 1208 } else nil)
+	local hole = if progress then { PORTRAIT.x, PORTRAIT.y, PORTRAIT.w, PORTRAIT.h } else nil
+	local sheet, area = Page.start(width, height, nil, nil, hole)
 	if progress == nil then
 		Page.loading(sheet, area)
-		return sheet
+		return sheet, nil
 	end
-	local s, left = area.s, area.x - area.px(Look.EDGE)
-	local function column(x: number, w: number): Column
-		return { x = left + px(x, s), y = area.y, w = px(w, s), bottom = area.bottom, s = s }
-	end
-	local shown, list = QuestLayout.shown(progress, view.tab, view.chosen, view.unix)
-	givers(sheet, view, progress, column(36, 286))
-	quests(sheet, view, progress, list, shown, column(342, 464))
+	local s = area.s
+	local at: Column = { x = area.x, y = area.y, w = px(LEFT, s), bottom = area.bottom, s = s }
+	local shown = QuestLayout.shown(progress, view.filter, view.trader, view.chosen, view.unix)
+	local daily = QuestLayout.daily(progress, view.unix)
+	local dailyY = area.bottom - dailyHeight(daily, s)
+	-- The filters come after the table, which scrolls under them.
+	local under = area.y + px(54 + 8 + 52 + 10, s)
+	local window = quests(
+		sheet,
+		view,
+		progress,
+		shown,
+		{ x = at.x, y = under, w = at.w, bottom = dailyY - px(20, s), s = s }
+	)
+	filters(sheet, view, progress, at)
+	dailies(
+		sheet,
+		view,
+		progress,
+		daily,
+		shown,
+		{ x = at.x, y = dailyY, w = at.w, bottom = at.bottom, s = s }
+	)
 	if shown then
-		detail(sheet, view, shown, column(1230, 654))
+		local x = area.x - px(Look.EDGE, s) + px(PORTRAIT.x, s)
+		detail(sheet, view, shown, {
+			x = x,
+			y = px(PORTRAIT.y, s),
+			w = px(PORTRAIT.w, s) + px(RIGHT - PORTRAIT.w, s),
+			bottom = area.bottom,
+			s = s,
+		})
 	end
 	local now = Levels.of(progress.xp)
 	local level = if now.needed > 0
@@ -383,7 +821,7 @@ function QuestLayout.solve(view: View): Sheet.Sheet
 		notes = view.notes,
 		news = view.news,
 	})
-	return sheet
+	return sheet, window
 end
 
 return QuestLayout

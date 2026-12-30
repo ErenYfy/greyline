@@ -3,27 +3,43 @@
 -- with an invisible part tagged QuestSpot whose attribute Id is one of these.
 export type Spot = {
 	id: string,
+	area: string, -- the zone in Map/Areas it is in
 	name: string, -- as in "Leave it in the pharmacy"
 	built: boolean, -- false until the map has it; its quests aren't offered yet
 }
 
 local list: { Spot } = {
-	{ id = "gas_shop", name = "behind the gas station counter", built = true },
-	{ id = "gas_garage", name = "on the workbench in the gas station garage", built = true },
-	{ id = "pharmacy", name = "in the pharmacy in the town centre", built = true },
-	{ id = "water_tower", name = "at the foot of the water tower", built = true },
-	{ id = "sawmill", name = "in the sawmill office", built = true },
-	{ id = "docks", name = "in the boat shed at the docks", built = true },
-	{ id = "apartments", name = "on the top floor of the apartment blocks", built = true },
-	{ id = "warehouse", name = "in the warehouse at the rail yard", built = true },
-	{ id = "engine_shed", name = "on the workbench in the engine shed", built = true },
-	{ id = "depot", name = "in the dispatch office of the goods depot", built = true },
-	{ id = "town_hall", name = "on the mayor's desk in the town hall", built = true },
-	{ id = "police", name = "on the chief's desk upstairs at the police station", built = true },
-	{ id = "hotel", name = "at the hotel reception", built = true },
-	{ id = "factory_office", name = "in the Foreman's office", built = true },
-	{ id = "radio_hill", name = "in the hut on Radio Hill", built = true },
-	{ id = "canal_bridge", name = "under the canal bridge", built = true },
+	{ id = "gas_shop", area = "Gas station", name = "behind the gas station counter", built = true },
+	{
+		id = "gas_garage",
+		area = "Gas station",
+		name = "on the workbench in the gas station garage",
+		built = true,
+	},
+	{ id = "pharmacy", area = "Town centre", name = "in the pharmacy in the town centre", built = true },
+	{ id = "water_tower", area = "Town centre", name = "at the foot of the water tower", built = true },
+	{ id = "sawmill", area = "Sawmill", name = "in the sawmill office", built = true },
+	{ id = "docks", area = "Docks", name = "in the boat shed at the docks", built = true },
+	{
+		id = "apartments",
+		area = "Apartment blocks",
+		name = "on the top floor of the apartment blocks",
+		built = true,
+	},
+	{ id = "warehouse", area = "Rail yard", name = "in the warehouse at the rail yard", built = true },
+	{ id = "engine_shed", area = "Rail yard", name = "on the workbench in the engine shed", built = true },
+	{ id = "depot", area = "Rail yard", name = "in the dispatch office of the goods depot", built = true },
+	{ id = "town_hall", area = "Town centre", name = "on the mayor's desk in the town hall", built = true },
+	{
+		id = "police",
+		area = "Town centre",
+		name = "on the chief's desk upstairs at the police station",
+		built = true,
+	},
+	{ id = "hotel", area = "Town centre", name = "at the hotel reception", built = true },
+	{ id = "factory_office", area = "Factory", name = "in the Foreman's office", built = true },
+	{ id = "radio_hill", area = "Radio hill", name = "in the hut on Radio Hill", built = true },
+	{ id = "canal_bridge", area = "Canal bridge", name = "under the canal bridge", built = true },
 }
 
 local Spots = {}

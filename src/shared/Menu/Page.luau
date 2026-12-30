@@ -27,8 +27,15 @@ local SOFT = 150 -- how wide the edge is where the dark ends
 -- An empty page with both strips still missing: `finish` draws them last, so
 -- they lie over anything that scrolls. With `clear`, two places counted from the
 -- left at 1920, the world behind the page is seen between them. `veil` is how
--- much of it is to be seen elsewhere.
-function Page.start(width: number, height: number, clear: { number }?, veil: number?): (Sheet.Sheet, Area)
+-- much of it is to be seen elsewhere. Through a `hole` (x, y, width and height at
+-- 1920) it is seen as it is, and nowhere else.
+function Page.start(
+	width: number,
+	height: number,
+	clear: { number }?,
+	veil: number?,
+	hole: { number }?
+): (Sheet.Sheet, Area)
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(width / 1920, height / 1080)
 	local function px(length: number): number
@@ -51,6 +58,12 @@ function Page.start(width: number, height: number, clear: { number }?, veil: num
 			Sheet.box(sheet, last, 0, width - last, height, Look.back, veil or 0.04)
 			edge(last - soft, "left")
 		end
+	elseif hole then
+		local x, y, w, h = left + px(hole[1]), px(hole[2]), px(hole[3]), px(hole[4])
+		Sheet.box(sheet, 0, 0, width, y, Look.back, veil)
+		Sheet.box(sheet, 0, y, x, h, Look.back, veil)
+		Sheet.box(sheet, x + w, y, width - x - w, h, Look.back, veil)
+		Sheet.box(sheet, 0, y + h, width, height - y - h, Look.back, veil)
 	else
 		Sheet.box(sheet, 0, 0, width, height, Look.back, veil)
 	end

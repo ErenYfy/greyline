@@ -240,7 +240,7 @@ function LobbyScreen.start()
 		local keeper: string? = if place then place.keeper() else nil
 		local stall = MenuPlace.stall(keeper)
 		if stall then
-			Counter.set(place.goods(), if page == "traders" then Set.TRADE_ROOM else Set.TALK_ROOM)
+			Counter.set(if page == "traders" then TraderScreen.goods() else {}, Set.TRADE_ROOM)
 			Counter.frame(dt, stall)
 		end
 		local stands = if page then PAGES[page].soldier else nil
@@ -249,7 +249,7 @@ function LobbyScreen.start()
 			beside, alone = stands()
 		end
 		if keeper then
-			MenuPlace.frame(dt, if page == "traders" then Set.TRADE else Set.TALK)
+			MenuPlace.frame(dt, if page == "traders" then Set.TRADE else QuestScreen.shot(whole, pan))
 		elseif beside then
 			MenuPlace.frame(dt, beside, alone)
 		elseif page then

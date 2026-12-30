@@ -219,15 +219,21 @@ Set.OUT = { x = 0.5, top = 0.235, bottom = 0.885, field = 32, turn = 3, tip = -4
 -- A trader: from the belt up over their table, right of the shelf and above the deal.
 Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot
 
--- A trader with a quest: between the list and what they want.
-Set.TALK = { x = 0.526, top = 0.19, bottom = 0.73, field = 34, turn = 0, tip = -14 } :: Shot
-
 -- The part of the table that is in the picture then: its middle and its width.
 export type Room = { x: number, w: number }
 Set.TRADE_ROOM = { x = -0.75, w = 3.3 } :: Room
-Set.TALK_ROOM = { x = 0, w = 2.7 } :: Room
 
 local TALL = 5.5 -- feet to helmet
+
+local CHEST, OVER = 3.1, 5.8 -- studs: from over the table to a little air above the hair
+
+-- A trader's head and shoulders, filling a frame on the screen: `x` is its
+-- middle, `top` and `bottom` its edges, as shares of the screen.
+function Set.face(x: number, top: number, bottom: number): Shot
+	local stud = (bottom - top) / (OVER - CHEST)
+	local feet = bottom + CHEST * stud
+	return { x = x, top = feet - TALL * stud, bottom = feet, field = 40, turn = 0, tip = -12 }
+end
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.
 function Set.camera(shot: Shot, aspect: number): CFrame
