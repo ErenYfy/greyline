@@ -267,6 +267,9 @@ function Server.new(together: Shared?): any
 				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
 				end
+				function profile.IsActive()
+					return shares.sessions[key] == profile
+				end
 				profile.OnAfterSave = signal()
 				function profile.Save()
 					wire.check(profile.Data, "save", true)

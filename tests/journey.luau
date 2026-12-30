@@ -30,6 +30,7 @@ for _, board in Boards.list do
 	boards[board.id] = board
 end
 local PLACES = { lobby = 1, raid = 2 }
+local UNPLUG = 0.004 -- how likely someone in a raid loses the connection, each step
 local POOR = 5 -- things in the stash; below that somebody gives them Marks
 
 local allQuests: { any } = {}
@@ -342,6 +343,13 @@ local function act(self: any, id: number, at: any)
 	local player = at.player
 	local data = self.lobby.load("Saves").data(player)
 	if data == nil then
+		-- They lost the connection in a raid and are asked about it.
+		local asked = self.lobby.last(player, "RaidReturn")
+		if asked and asked[1] then
+			local yes = self.random() < 0.85
+			self.lobby.ask(player, "RaidReturn", yes)
+			journey.note(self, if yes then "went back in" else "gave up")
+		end
 		return
 	end
 	if #data.stash.grids[1] < POOR then
@@ -470,6 +478,14 @@ function journey.step(self: any)
 		if at.world == lobby and lobby.now >= at.thinkAt then
 			at.thinkAt = lobby.now + 0.3 + self.random() * 0.6
 			act(self, id, at)
+		end
+	end
+	for id, at in table.clone(self.where) do
+		-- Alone it would be the end: an empty server goes down.
+		local out = at.raid and at.raid.server.person(at.player) and #at.raid.world.players > 1
+		if out and self.random() < UNPLUG then
+			journey.note(self, "lost the connection")
+			journey.crash(self, id)
 		end
 	end
 	lobby.pass(FRAME)

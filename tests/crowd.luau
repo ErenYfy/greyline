@@ -323,6 +323,28 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		end
 		return extract(player)
 	end
+	-- Whoever loses the connection is out of the count until they are back, or
+	-- until their body is there.
+	local let = server.let
+	function server.let(player: any)
+		local person = server.person(player)
+		if person then
+			self.out += amount(person)
+			self.mine[person.uid] = nil
+			for _, item in everything(person) do
+				self.known[item.uid] = nil
+			end
+			crowd.note(self, "soldiers left standing")
+		end
+		return let(player)
+	end
+	local lay = server.layBody
+	function server.layBody(body: any, character: any, at: any)
+		if self.world.load("Health").alive(character) == false and self.mine[body.uid] == nil then
+			crowd.note(self, "soldiers killed without their player")
+		end
+		return lay(body, character, at)
+	end
 	-- What is hidden for a quest is gone for good.
 	local quests = harness.shared("Progress/Quests")
 	local place = quests.place

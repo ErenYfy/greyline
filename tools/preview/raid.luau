@@ -354,6 +354,19 @@ save(
 )
 screen.name = "ErenYfy"
 save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
+save(
+	"lobby-return",
+	harness.shared("Raid/ReturnLayout").solve({
+		width = width,
+		height = height,
+		scale = harness.shared("Menu/Zoom").scale(width, height),
+		left = 1127,
+		sure = false,
+		going = false,
+		place = "Halvard",
+	}),
+	TUNNEL
+)
 
 -- Going in, step by step. Behind it stand pictures of the tunnel, if there are any.
 local pack = Inventory.new("@person", newUid())

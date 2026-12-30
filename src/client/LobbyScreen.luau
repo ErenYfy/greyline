@@ -31,6 +31,7 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Returning = require("./Returning")
 local SettingsScreen = require("./SettingsScreen")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -139,7 +140,9 @@ local function go(to: string)
 end
 
 local function press(action: Sheet.Action)
-	if action.name == "go" then
+	if Returning.asked() then
+		Returning.press(action)
+	elseif action.name == "go" then
 		go(action.arg)
 	elseif page then
 		if action.name == "back" or PAGES[page].click(action) == false then
@@ -255,7 +258,7 @@ function LobbyScreen.start()
 		local size = if fits then whole else Vector2.new(Zoom.page(whole.X, whole.Y))
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
-		if leaving then
+		if leaving or (page and Returning.asked()) then
 			leave()
 			InventoryScreen.close()
 		end
@@ -309,7 +312,11 @@ function LobbyScreen.start()
 				else { shot = soldier or Set.MENU, soldier = 0, drifter = nil }
 			MenuPlace.frame(dt, stage.shot, stage.soldier == nil, stage.soldier, stage.drifter)
 		end
-		sheet = if shown then shown elseif soldier then {} else LobbyLayout.solve(view, know)
+		sheet = if shown
+			then shown
+			elseif soldier then {}
+			elseif Returning.asked() then Returning.solve(size.X, size.Y)
+			else LobbyLayout.solve(view, know)
 		if fresh then
 			-- Every page opens at its top left, only the last one before a raid at its start button.
 			pan = if step == "ready" and page == nil then size - whole else Vector2.zero

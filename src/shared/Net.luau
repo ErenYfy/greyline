@@ -43,6 +43,7 @@ export type Name =
 	| "RaidLeave" -- client: done with the result, back to the lobby
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
+	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
 	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
 	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
@@ -113,6 +114,7 @@ local NAMES: { Name } = {
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
+	"RaidReturn",
 	"TraderAsk",
 	"TraderState",
 	"TraderNo",
@@ -171,6 +173,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	RaidUse = true,
 	RaidLeave = true,
 	RaidWatch = true,
+	RaidReturn = true,
 	Boards = true,
 	Injuries = true,
 	LobbyAsk = true,
