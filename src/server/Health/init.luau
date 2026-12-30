@@ -57,6 +57,7 @@ type Patient = {
 	humanoid: Humanoid,
 	player: Player?,
 	sleeper: number?, -- whose soldier it is while their connection is gone
+	held: boolean?, -- their player is back, in a moment in a new body: nothing happens to it
 	body: Body.Body,
 	needs: Body.Needs?, -- enemies never eat
 	worn: { Armor.Piece }, -- enemies only; for players it's in their inventory
@@ -205,7 +206,7 @@ local function add(character: Model, player: Player?, tough: number?)
 	patients[character] = patient
 	-- Anything else that kills them, like resetting or falling out of the world.
 	humanoid.Died:Once(function()
-		if patients[character] == patient then
+		if patients[character] == patient and not patient.held then
 			die(
 				patient,
 				{ player = patient.player, by = patient.by, weapon = patient.weapon, cause = "other" }
@@ -315,11 +316,19 @@ function Health.sleep(character: Model, id: number, person: Item)
 	end
 end
 
+-- While `held` nothing can happen to this body.
+function Health.hold(character: Model, held: boolean)
+	local patient = patients[character]
+	if patient then
+		patient.held = held
+	end
+end
+
 -- Soldiers whose players lost the connection.
 function Health.sleepers(): { Model }
 	local list = {}
 	for character, patient in patients do
-		if patient.sleeper then
+		if patient.sleeper and not patient.held then
 			table.insert(list, character)
 		end
 	end
@@ -386,6 +395,9 @@ local function strike(
 	direction: Vector3?,
 	at: Vector3? -- where on it
 )
+	if patient.held then
+		return
+	end
 	patient.by, patient.weapon = shot.by, shot.weapon
 	local round = {
 		damage = shot.damage,
@@ -699,6 +711,9 @@ local function onBullet(hit: GunServer.Hit)
 end
 
 local function stepFall(patient: Patient, dt: number)
+	if patient.held then
+		return
+	end
 	local root = patient.humanoid.RootPart
 	local height = root and Fall.step(patient.fall, root.Position.Y, dt)
 	local wound = height and Fall.wound(height)
@@ -719,6 +734,9 @@ local function stepFall(patient: Patient, dt: number)
 end
 
 local function stepBody(patient: Patient, dt: number)
+	if patient.held then
+		return
+	end
 	local body = patient.body
 	local bled, hurt = Body.bleeding(body), Body.inPain(body)
 	local cause = Body.tick(body, dt, patient.needs)

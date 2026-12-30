@@ -24,6 +24,10 @@ function RaidInsurance.start()
 	Saves.onSettled(function(player, data, out)
 		local before = covered[player] or {}
 		covered[player] = nil
+		for _, uid in data.taken or {} do
+			carriedOut[uid] = true
+		end
+		data.taken = nil
 		for _, item in out do
 			for owner, uids in Insurance.takeOver(item, player.UserId) do
 				for _, uid in uids do

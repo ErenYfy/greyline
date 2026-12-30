@@ -10,6 +10,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
+local Characters = require("./Characters")
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -21,7 +22,7 @@ local Wear = require("./Wear")
 export type Sleeper = {
 	raid: string,
 	id: string, -- of this one loss, as in the save
-	character: Model?, -- nil once they are back, or when they left again before they stood
+	character: Model?, -- nil when it went with its server
 	at: CFrame, -- the ground they stand on
 	body: Body.Body,
 	left: Items.Item, -- what can be searched if they are killed
@@ -31,6 +32,7 @@ export type Sleeper = {
 
 local Sleepers = {}
 
+local STEP = 8 -- studs they may have gone since the last look
 local HIP = Vector3.new(0, 3, 0) -- from the ground to the middle of a body
 
 local all: { [number]: Sleeper } = {} -- by user id
@@ -52,12 +54,18 @@ function Sleepers.rest(player: Player, raid: string, till: number, runner: any, 
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local body: Body.Body?, at: CFrame? = nil, nil
 	if again then
-		character, body, at = nil, again.body, again.at
+		character, root, body, at = again.character, nil, again.body, again.at
 	elseif character and root and Health.alive(character) then
 		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
-		local feet = root.Position - HIP
+		-- Only where the server saw them get to, or pulling the plug would be a way
+		-- to be anywhere.
+		local feet = (Characters.stood(player) or root.Position) - HIP
 		body = Health.body(character)
 		at = if look.Magnitude > 0.01 then CFrame.lookAt(feet, feet + look) else CFrame.new(feet)
+		if not ((root.Position - HIP - feet).Magnitude < STEP) then
+			root.CFrame = (at :: CFrame) + HIP -- first, or nothing measured from it is a number
+			character:PivotTo(root.CFrame)
+		end
 	end
 	local place = at
 	if body == nil or place == nil or Saves.carried(player) == nil then
@@ -81,6 +89,8 @@ function Sleepers.rest(player: Player, raid: string, till: number, runner: any, 
 		end
 		Health.sleep(character, id, person)
 		Wear.follow(character, person)
+	elseif character then
+		Health.hold(character, false)
 	end
 	names[id] = Story.player(player)
 	all[id] = {
@@ -126,7 +136,11 @@ end
 
 -- They stand on their own feet again.
 function Sleepers.done(id: number)
+	local sleeper = all[id]
 	all[id] = nil
+	if sleeper and sleeper.character then
+		sleeper.character:Destroy()
+	end
 end
 
 -- The raid is over for everybody who isn't back.
@@ -161,17 +175,18 @@ local function onDeath(character: Model, death: Health.Death)
 end
 
 -- Their save is as it was. The new body comes from RaidFlow in a moment; until
--- then nobody can hurt them.
+-- then the old one stands there and nobody can hurt it. If they are gone again
+-- before that, it can be hurt again: nobody may hide by coming and going.
 local function onWoken(player: Player)
 	local sleeper = all[player.UserId]
 	if sleeper == nil then
 		return
 	end
 	local character = sleeper.character
-	sleeper.awake, sleeper.character = true, nil
+	sleeper.awake = true
 	if character then
 		sleeper.body = Health.body(character) or sleeper.body
-		character:Destroy()
+		Health.hold(character, true)
 	end
 end
 

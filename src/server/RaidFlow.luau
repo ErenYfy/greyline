@@ -108,6 +108,7 @@ local runners: { [Player]: Runner } = {}
 local continued = false -- this raid was in another server before, see Rosters.claim
 local waits: { [string]: string } = {} -- and who can still come from there, see Queue.Raid
 local claiming = false
+local closing = false -- the server goes down: nobody comes back into this one
 local refused: { [Player]: boolean } = {} -- they have no place here
 local finished: { [number]: boolean } = {} -- user ids whose raid is over
 local places: { Spawns.Place } = {}
@@ -777,6 +778,9 @@ local function returning(player: Player, away: Saves.Away): boolean
 		return false
 	end
 	local back = Sleepers.of(player.UserId)
+	if closing then
+		return false
+	end
 	if back == nil and phase == "running" and waits[tostring(player.UserId)] == away.id then
 		Sleepers.revive(player.UserId, away)
 		back = Sleepers.of(player.UserId)
@@ -884,6 +888,7 @@ function RaidFlow.start()
 		if roster == nil or phase ~= "running" then
 			return
 		end
+		closing = true
 		local left = if continued then waits else Sleepers.waiting()
 		Sleepers.over() -- first: from here on nobody can be killed any more
 		for _, runner in runners do

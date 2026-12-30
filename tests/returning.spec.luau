@@ -247,24 +247,101 @@ return {
 		t.raid.pass(2)
 		assert(again.Character == nil and times(t, "found_chain") == 0)
 	end,
-	["leaving the question open keeps the way back open, a failed trip closes it"] = function()
+	["leaving the question open keeps the way back open, and so do failed trips"] = function()
 		local t = start()
 		t.raid.quit(t.a)
 		t.lobby.quit(home(t))
 		t.lobby.pass(1)
-		assert(t.game.saved.player_1.away and not t.game.saved.player_1.away.tries)
-		for i = 1, 3 do
+		assert(t.game.saved.player_1.away)
+		for _ = 1, 4 do
 			local waiting = home(t)
 			assert(t.lobby.last(waiting, "RaidReturn")[1])
 			t.lobby.stuck = true
 			t.lobby.ask(waiting, "RaidReturn", true)
 			t.lobby.pass(60)
-			assert(waiting.kicked and t.game.saved.player_1.away.tries == i)
+			assert(waiting.kicked and t.game.saved.player_1.away)
 			t.lobby.stuck = false
 			t.lobby.quit(waiting)
 		end
+		-- Too late, and they are told.
+		t.raid.now += 40 * 60
 		local later = home(t)
 		assert(t.lobby.last(later, "InventoryRoot") and t.game.saved.player_1.away == nil)
+		assert(string.find(t.lobby.last(later, "LobbyNo")[1], "ended", 1, true))
+	end,
+	["pulling the plug is no way to be anywhere"] = function()
+		for _, there in { Vector3.new(800, 5, 0), Vector3.new(0 / 0, 0 / 0, 0 / 0) } do
+			local t = start()
+			local from = t.a.Character:FindFirstChild("HumanoidRootPart").Position
+			local body = t.a.Character
+			body:PivotTo(CFrame.new(there))
+			t.raid.quit(t.a)
+			local stands = body:FindFirstChild("HumanoidRootPart").Position
+			assert((stands - from).Magnitude < 3, `the soldier stands at {stands}`)
+			local back = again(t, 1, t.raid)
+			local place = back.Character:FindFirstChild("HumanoidRootPart").Position
+			assert((place - from).Magnitude < 3, `{place}, not {from}`)
+		end
+	end,
+	["the soldier can't be hidden by leaving again at once"] = function()
+		local t = start()
+		local body = t.a.Character
+		t.raid.quit(t.a)
+		t.raid.noBodies = true
+		local back = again(t, 1, t.raid)
+		assert(back.Character == nil and #t.health.sleepers() == 0)
+		shoot(t, body, t.b)
+		assert(t.health.alive(body), "nothing happens to it while they come back")
+		t.raid.quit(back)
+		assert(#t.health.sleepers() == 1 and body.Parent == t.raid.workspace)
+		shoot(t, body, t.b)
+		t.raid.pass(1)
+		t.raid.noBodies = false
+		assert(not t.health.alive(body))
+		local nobody, why = again(t, 1, t.raid)
+		assert(nobody == nil and string.find(why :: string, "was killed", 1, true))
+		assert(times(t, "found_chain") == 0)
+	end,
+	["what somebody else is out with isn't insured in the next server"] = function()
+		local t = start()
+		-- A's insured gun is in B's hands.
+		local a, b = t.inventory.person(t.a), t.inventory.person(t.b)
+		local gun = a.parts.primary
+		gun.insured, gun.issued = 1, nil
+		t.game.saved.player_1.person.parts.primary.insured = 1
+		t.game.saved.player_1.person.parts.primary.issued = nil
+		t.raid.load("Saves").data(t.a).person.parts.primary.insured = 1
+		t.raid.load("Saves").data(t.a).person.parts.primary.issued = nil
+		a.parts.primary, b.parts.primary = nil, gun
+		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
+		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
+		t.raid.pass(9)
+		assert(times(t, gun.uid) == 2, "with B, and in the save A came with")
+		t.raid.quit(t.b)
+		t.raid.quit(t.a)
+		down(t)
+		local back = again(t)
+		assert(back.Character)
+		back.humanoid.Health = 0
+		t.raid.pass(1)
+		local parcels = t.game.saved.player_1.parcels
+		for _, parcel in parcels do
+			for _, item in parcel.items do
+				assert(not has(item, gun.uid), "B has it")
+			end
+		end
+		assert(times(t, gun.uid) == 1 and t.game.saved.player_1.taken == nil)
+	end,
+	["what was picked up for a quest is still there"] = function()
+		local t = start()
+		local quests = t.raid.load("Progress").of(t.a).quests
+		local id = "ilse_letter"
+		quests[id] = { counts = { 0 }, held = { 1 } }
+		t.raid.quit(t.a)
+		again(t, 1, t.raid)
+		local now = t.raid.load("Progress")
+		local player = t.raid.players[#t.raid.players]
+		assert(now.of(player).quests[id].held[1] == 1)
 	end,
 	["the last one comes back into a new server, once"] = function()
 		local t = start()
