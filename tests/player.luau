@@ -254,6 +254,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
+		Debris = { AddItem = function() end },
 		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		CollectionService = {
