@@ -3,6 +3,7 @@
 local harness = require("./harness")
 local instances = require("./instances")
 local Server = require("./server")
+local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Levels = harness.shared("Progress/Levels")
 local Quests = harness.shared("Progress/Quests")
@@ -21,8 +22,17 @@ local function marker(world: any, tag: string, at: any, id: string?)
 	end
 end
 
-local function raid(): (any, any)
+-- The map as it was, for the specs after this one.
+local function away()
+	Here.set(function()
+		return nil
+	end)
+end
+
+local function raid(chart: string?): (any, any)
 	local world = Server.new()
+	world.workspace:SetAttribute("Chart", chart)
+	Here.follow(world.workspace)
 	marker(world, "PlayerSpawn", Vector3.new(0, 0, -700))
 	marker(world, "Extract", EXIT, "rail_tunnel")
 	marker(world, "QuestSpot", SPOT, "gas_shop")
@@ -215,6 +225,77 @@ return {
 		end
 		assert(shown == saved.stash)
 	end,
+	["the thing a quest wants is taken once, and counts only outside"] = function()
+		for _, way in { "out", "dead" } do
+			local world, player = raid("station_street")
+			local progress = progressOf(world, 1)
+			progress.quests.broker_till = { counts = { 0 } }
+			local spot = Spots.get("market").at
+			world.ask(player, "QuestTake", "market")
+			assert(progress.quests.broker_till.held == nil, "from far away")
+			stand(world, player, spot)
+			world.pass(1)
+			world.ask(player, "QuestTake", "bus_shelter")
+			world.pass(1)
+			world.ask(player, "QuestTake", "market")
+			assert(progress.quests.broker_till.held[1] == 1 and #progress.quests.broker_till.held == 1)
+			assert(string.find(news(world, player), "Dagmar"), news(world, player))
+			assert(progress.quests.broker_till.counts[1] == 0)
+			if way == "out" then
+				stand(world, player, EXIT)
+				world.pass(9)
+			else
+				player.humanoid.Health = 0
+				world.pass(8)
+			end
+			assert(progress.quests.broker_till.held == nil)
+			assert(progress.quests.broker_till.counts[1] == (if way == "out" then 1 else 0), way)
+		end
+		away()
+	end,
+	["a drawer has to be open before something comes out of it"] = function()
+		local world, player = raid("station_street")
+		local progress = progressOf(world, 1)
+		progress.quests.ilse_letter = { counts = { 0 } }
+		local open = false
+		world.load("Containers").opened = function()
+			return open
+		end
+		stand(world, player, Spots.get("n9_drawers").at)
+		world.pass(1)
+		world.ask(player, "QuestTake", "n9_drawers")
+		assert(progress.quests.ilse_letter.held == nil)
+		open = true
+		world.pass(1)
+		world.ask(player, "QuestTake", "n9_drawers")
+		assert(progress.quests.ilse_letter.held ~= nil)
+		away()
+	end,
+	["a kill is told with the gun, the distance and the clothes"] = function()
+		local world, player = raid("station_street")
+		local progress = progressOf(world, 1)
+		progress.quests.qm_far = { counts = { 0 } }
+		progress.quests.qm_pump = { counts = { 0 } }
+		progress.quests.qm_shift = { counts = { 0, 0 } }
+		stand(world, player, Vector3.new(0, 5, 0))
+		local shotgun = harness.shared("Guns").get("m12_harrow").name
+		for i, at in { Vector3.new(100, 5, 0), Vector3.new(150, 5, 0) } do
+			local model = enemy(world, "drifter")
+			model:PivotTo(CFrame.new(at))
+			world.load("Wear").follow(model, Inventory.new("@person", `miner{i}`), "uniform_miner")
+			world.load("Health").damage(model, "head", {
+				damage = 500,
+				penetration = 90,
+				armorDamage = 1,
+				by = player.Character,
+				weapon = if i == 1 then shotgun else "Something else",
+			})
+			assert(progress.quests.qm_pump.counts[1] == 1)
+			assert(progress.quests.qm_shift.counts[1] == i)
+			assert(progress.quests.qm_far.counts[1] == i - 1)
+		end
+		away()
+	end,
 	["nonsense from a client changes nothing"] = function()
 		local world, player = lobby()
 		local other, runner = raid()
@@ -225,6 +306,8 @@ return {
 			end
 			other.pass(0.6)
 			other.ask(runner, "QuestPlace", bad)
+			other.pass(0.6)
+			other.ask(runner, "QuestTake", bad)
 		end
 		assert(next(progressOf(world, 1).quests) == nil and progressOf(world, 1).xp == 0)
 		assert(other.last(runner, "QuestPlace") == nil)

@@ -68,6 +68,7 @@ export type Name =
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
+	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 
 local NAMES: { Name } = {
@@ -113,6 +114,7 @@ local NAMES: { Name } = {
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
+	"QuestTake",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -165,6 +167,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	TraderAsk = true,
 	ProgressAsk = true,
 	QuestPlace = true,
+	QuestTake = true,
 	InsuranceAsk = true,
 	HideoutAsk = true,
 	MarketAsk = true,

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FreeHand = require("./FreeHand")
+local Items = require(ReplicatedStorage.Shared.Items)
 local Layout = require(ReplicatedStorage.Shared.Map.Containers)
 local Lying = require("./Lying")
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -27,6 +28,7 @@ local SHADE = 0.9 -- how much of the room's daylight gets to what stands inside
 local GLOW = 1
 local GLOW_RANGE = 5
 local GLOW_TIME = 0.8 -- seconds until they are
+local EXTRA = "@extra"
 local GLOW_AT = Vector3.new(0, 0.25, 0.4) -- metres from where one looks
 
 type Shown = { id: string, grid: number, x: number, y: number, w: number, h: number }
@@ -49,6 +51,8 @@ type Box = {
 	heard: { [string]: boolean }, -- by the name of the attribute
 	resting: boolean, -- nothing in it moves
 	things: { [string]: Thing },
+	list: { Shown }, -- what the server said stands in it
+	extra: string?, -- a thing only this player sees, see Containers.extra
 }
 
 local boxes: { [Instance]: Box } = {}
@@ -175,8 +179,50 @@ local function arrange(box: Box)
 	end
 end
 
+-- Where the extra thing goes: behind what the hand opens first, beside the rest.
+local function extraAt(box: Box, id: string): Shown?
+	local def = Items.get(id)
+	if def == nil then
+		return nil
+	end
+	local g = 1
+	for i, space in box.kind.spaces do
+		if space.leaf == box.kind.first[1].leaf then
+			g = i
+			break
+		end
+	end
+	local grid = Roots[box.kind.root].grids[g]
+	local free = { id = id, grid = g, x = 1, y = 1, w = def.size.w, h = def.size.h }
+	for y = 1, grid.h - def.size.h + 1 do
+		for x = 1, grid.w - def.size.w + 1 do
+			local clear = true
+			for _, other in box.list do
+				clear = clear
+					and (
+						other.grid ~= g
+						or x >= other.x + other.w
+						or other.x >= x + def.size.w
+						or y >= other.y + other.h
+						or other.y >= y + def.size.h
+					)
+			end
+			if clear then
+				free.x, free.y = x, y
+				return free
+			end
+		end
+	end
+	return free
+end
+
 local function show(box: Box, list: { Shown })
+	box.list = list
 	local wanted: { [string]: Shown } = {}
+	local extra = box.extra and extraAt(box, box.extra)
+	if extra then
+		wanted[`{EXTRA} {extra.id} {extra.x} {extra.y}`] = extra
+	end
 	for _, thing in list do
 		wanted[`{thing.id} {thing.grid} {thing.x} {thing.y} {thing.w}`] = thing
 	end
@@ -230,6 +276,8 @@ local function add(model: Instance)
 		heard = {},
 		resting = false,
 		things = {},
+		list = {},
+		extra = nil,
 	}
 	boxes[model] = box
 	local pivot = model:GetPivot()
@@ -302,6 +350,21 @@ local function isShut(box: Box): boolean
 		end
 	end
 	return true
+end
+
+-- One more thing lies in this one, for nobody else to see. Nil takes it out.
+function Containers.extra(model: Model, id: string?)
+	local box = boxes[model]
+	if box and box.extra ~= id then
+		box.extra = id
+		show(box, box.list)
+	end
+end
+
+-- Whether somebody opened this piece of furniture.
+function Containers.isOpen(model: Model): boolean
+	local box = boxes[model]
+	return box ~= nil and not isShut(box)
 end
 
 -- Whether this is the inside of a piece of furniture.

@@ -28,6 +28,7 @@ local Injuries = require(Common.Injuries)
 local InventoryServer = require(Common.InventoryServer)
 local Loose = require(Common.Loose)
 local Loot = require(Common.Loot)
+local Here = require(ReplicatedStorage.Shared.Map.Here)
 local Map = require(Common.Map)
 local Melee = require(Common.Melee)
 local Post = require(Common.Post)
@@ -45,6 +46,7 @@ local Weather = require(Common.Weather)
 local FirstLook = require("@self/FirstLook")
 local Range = require("@self/Range")
 
+Here.follow(workspace)
 Shelf.start(Builder.grown)
 
 -- Brass and other loose bits touch the ground but never a player.

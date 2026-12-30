@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = ReplicatedStorage.Client
 
+require(ReplicatedStorage.Shared.Map.Here).follow(workspace)
 require(Client.Speed).start()
 require(Client.Input).start()
 require(Client.Pointer).start()

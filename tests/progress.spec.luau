@@ -3,12 +3,17 @@
 local harness = require("./harness")
 local Daily = harness.shared("Progress/Daily")
 local Extracts = harness.shared("Raid/Extracts")
+local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Levels = harness.shared("Progress/Levels")
 local Awards = harness.shared("Progress/Awards")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Measure = harness.shared("Gunsmith/Measure")
+local Orders = harness.shared("Progress/Orders")
+local Smith = require("./smith")
+local Traders = harness.shared("Traders")
 local Needs = harness.shared("Progress/Needs")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
@@ -54,6 +59,13 @@ end
 
 local function finished(progress: any, id: string)
 	progress.quests[id] = { counts = {}, done = true }
+end
+
+-- The parts of the map there are, as Workspace would say it.
+local function on(places: string)
+	Here.set(function(name)
+		return if name == "Places" then places else nil
+	end)
 end
 
 local function kill(who: string, head: boolean?, with: string?): any
@@ -110,6 +122,8 @@ return {
 					assert(task.exit == nil or Extracts.get(task.exit), quest.id)
 				elseif task.kind == "photo" then
 					assert(Spots.get(task.spot), quest.id)
+				elseif task.kind == "fetch" then
+					assert(Spots.get(task.spot).at and Items.get(task.item) and #task.name > 0, quest.id)
 				else
 					assert(Items.get(task.item) or TROPHIES[task.item], `{quest.id}: no item {task.item}`)
 					assert(task.kind ~= "place" or Spots.get(task.spot), quest.id)
@@ -347,11 +361,170 @@ return {
 			end
 		end
 		for _, zone in Zones.list do
-			assert(zone.built == (zones[zone.area] == true), `set built for {zone.id} in Progress/Zones`)
+			-- Newer parts of the map are made elsewhere, so their places say where they are.
+			assert((zone.part == nil) == (zone.area ~= nil) and (zone.part == nil) == (zone.box == nil))
+			assert(
+				zone.part or zone.built == (zones[zone.area] == true),
+				`set built for {zone.id} in Progress/Zones`
+			)
 		end
 		for _, spot in Spots.list do
-			assert(spot.built == (there[spot.id] == true), `set built for {spot.id} in Progress/Spots`)
+			assert((spot.part == nil) == (spot.at == nil), spot.id)
+			assert(
+				spot.part or spot.built == (there[spot.id] == true),
+				`set built for {spot.id} in Progress/Spots`
+			)
 		end
+	end,
+	["each map only has quests that can be finished there"] = function()
+		local old = 0
+		for places, least in { [""] = 60, station_street = 30, ["station_street,miners_flats"] = 36 } do
+			on(places)
+			local progress, offered = at(Levels.MAX), 0
+			for _, trader in Traders.list do
+				local open = 0
+				for _, quest in Quests.offered(trader.id) do
+					offered += 1
+					open += if quest.level <= 5 then 1 else 0
+					for _, task in quest.tasks do
+						local spot, zone =
+							task.spot and Spots.get(task.spot), task.zone and Zones.get(task.zone)
+						local exit = task.exit and Extracts.get(task.exit)
+						assert(spot == nil or Here.has(spot.part or Here.OLD), quest.id)
+						assert(zone == nil or Here.has(zone.part or Here.OLD), quest.id)
+						assert(exit == nil or Here.has(exit.part or Here.OLD), quest.id)
+					end
+				end
+				assert(open >= 3, `{trader.name} has too little to start with on "{places}"`)
+			end
+			assert(offered >= least, `{offered} quests on "{places}"`)
+			old = if places == "" then offered else old
+			-- What can't be finished can't be taken by asking for it either.
+			assert(Quests.take(progress, "qm_street", NOW) == false, "before the first one")
+			finished(progress, "qm_first")
+			assert(Quests.take(progress, "qm_street", NOW) == (places ~= ""))
+		end
+		on("station_street")
+		assert(not Zones.lives("foreman") and not Zones.lives("cordon") and Zones.lives("miner"))
+		Here.set(function(name)
+			return if name == "Chart" then "station_street" elseif name == "Foes" then "cordon" else nil
+		end)
+		assert(Here.has("station_street") and not Here.has(Here.OLD) and Zones.lives("cordon"))
+		on("")
+		assert(Zones.lives("foreman") and not Zones.lives("miner"))
+	end,
+	["a part of the map that was moved takes its places along"] = function()
+		local spot, zone = Spots.get("flat_clock"), Zones.get("miners_flats")
+		local away = harness.CFrame.new(300, 5, -100) * harness.CFrame.Angles(0, math.rad(90), 0)
+		Here.set(function(name)
+			return if name == "Places" then "miners_flats" elseif name == "At_miners_flats" then away else nil
+		end)
+		assert((Spots.at(spot) - away * spot.at).Magnitude < 1e-3)
+		assert(Zones.holds(zone, nil, Spots.at(spot)) and not Zones.holds(zone, nil, spot.at))
+		on("")
+		assert(not Zones.holds(zone, nil, spot.at), "it isn't there")
+	end,
+	["a kill has to be made the way it was asked for"] = function()
+		local progress = at(20)
+		local function count(id: string, change: { [string]: any }): number
+			progress.quests = { [id] = { counts = { 0 } } }
+			local event = kill("drifter")
+			for key, value in change do
+				event[key] = value
+			end
+			return #Quests.count(progress, event)
+		end
+		assert(count("qm_pump", { gun = "m12_harrow" }) == 1)
+		assert(count("qm_pump", { gun = "ar556_sentry" }) == 0 and count("qm_pump", {}) == 0)
+		assert(count("qm_far", { far = 40 }) == 1 and count("qm_far", { far = 39.9 }) == 0)
+		assert(count("qm_far", {}) == 0, "a grenade has no distance")
+		assert(count("qm_night", { night = true }) == 1 and count("qm_night", { night = false }) == 0)
+		assert(count("qm_bolt", { gun = "vd98_boreal", far = 60 }) == 1)
+		assert(count("qm_bolt", { gun = "vd98_boreal", far = 10 }) == 0)
+		on("station_street")
+		assert(count("qm_shift", { wearing = Quests.MINER }) == 1)
+		assert(count("qm_shift", { wearing = "uniform_drifter_work" }) == 0)
+		assert(count("qm_street", { at = harness.Vector3.new(60, 3, 15) }) == 1)
+		assert(count("qm_street", { at = harness.Vector3.new(400, 3, 15) }) == 0)
+		on("")
+	end,
+	["a thing from a room counts once it is out"] = function()
+		on("station_street")
+		local progress = at(10)
+		finished(progress, "broker_deposit")
+		assert(Quests.take(progress, "broker_till", NOW))
+		assert(#Quests.finding(progress, "bus_shelter") == 0)
+		local step = Quests.finding(progress, "market")[1]
+		Quests.pick(progress, step)
+		Quests.pick(progress, step)
+		assert(Quests.holds(progress, "broker_till", 1) and #Quests.finding(progress, "market") == 0)
+		assert(#Quests.home(progress, false) == 0 and #Quests.finding(progress, "market") == 1, "died")
+		Quests.pick(progress, step)
+		Quests.tidy(progress, NOW)
+		assert(not Quests.holds(progress, "broker_till", 1), "the server went down")
+		Quests.pick(progress, step)
+		assert(#Quests.home(progress, true) == 1)
+		assert(Quests.status(progress, Quests.get("broker_till")) == "ready")
+		assert(#Quests.finding(progress, "market") == 0 and progress.quests.broker_till.held == nil)
+		on("")
+	end,
+	["every gun a quest orders can be built from what is sold, for less than it pays"] = function()
+		local level: { [string]: number } = {}
+		for _, trader in Traders.list do
+			for _, offer in Traders.offers(trader.id) do
+				if offer.wants == nil and offer.quests == nil then
+					level[offer.item] = math.min(level[offer.item] or 9, offer.level)
+				end
+			end
+		end
+		local orders = 0
+		for _, quest in Quests.list do
+			for _, task in quest.tasks do
+				if task.kind == "build" then
+					orders += 1
+					local gun = Smith.build(task, task.item, function(id)
+						return (level[id] or 9) <= 3
+					end)
+					assert(gun, `{quest.id}: nobody can build that`)
+					assert(not Orders.fits(
+						task,
+						Smith.new(task.item, function()
+							return true
+						end)
+					), "as sold")
+					local cost = Traders.value(gun)
+					assert(cost < quest.reward.marks, `{quest.id} costs {cost}`)
+					assert(cost > quest.reward.marks * 0.3, `{quest.id} is a present: {cost}`)
+				end
+			end
+		end
+		assert(orders == 5)
+	end,
+	["the cheapest gun that will do is handed in, never one that is worn"] = function()
+		local progress = at(12)
+		finished(progress, "tinker_magazines")
+		assert(Quests.take(progress, "tinker_order1", NOW))
+		local task = Quests.get("tinker_order1").tasks[1]
+		local function sold(): boolean
+			return true
+		end
+		local good, plain = Smith.build(task, "p9_warden", sold), Smith.new("p9_warden", sold)
+		local dear = Smith.build(task, "hn57_wisp", sold)
+		local box = stash()
+		assert(Inventory.add(box, plain) == nil)
+		assert(Orders.pick(task, box) == nil and Quests.give(progress, "tinker_order1", box) == 0)
+		assert(Inventory.add(box, dear) == nil and Inventory.add(box, good) == nil)
+		assert(Orders.pick(task, box) == good)
+		assert(Quests.give(progress, "tinker_order1", box) == 1)
+		assert(not Inventory.contains(box, good.uid) and Inventory.contains(box, dear.uid))
+		assert(Quests.give(progress, "tinker_order1", box) == 0, "a second one")
+		local person = Inventory.new("@person", "me")
+		person.parts = { pistol = dear }
+		assert(Orders.pick(task, person) == nil)
+		for _, term in Orders.terms(task, dear) do
+			assert(term.met, term.text)
+		end
+		assert(Measure.kinds(dear).light)
 	end,
 	["leaving something needs the thing and the place"] = function()
 		local progress = at(5)

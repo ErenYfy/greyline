@@ -9,6 +9,7 @@ type Item = Types.Item
 export type Def = {
 	id: string, -- the Id attribute on the map's Extract parts
 	name: string,
+	part: string?, -- of the map, see Map/Here; the old town when left out
 	stay: number, -- seconds to stand there
 	chance: number?, -- open in this share of the raids; always when left out
 	key: string?, -- item that opens it, for everybody, for the rest of the raid
@@ -49,6 +50,7 @@ local list: { Def } = {
 		stay = 5,
 		call = { item = "field_radio", arrives = 60, waits = 45 },
 	},
+	{ id = "bus_stop", name = "Bus Stop", part = "station_street", stay = 7 },
 }
 Extracts.list = list
 

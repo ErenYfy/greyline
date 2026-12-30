@@ -121,7 +121,13 @@ local function questRows(): { { text: string, count: string } }
 		for i, task in quest.tasks do
 			local count, needed = taken.counts[i] or 0, Quests.needed(task)
 			if count < needed then
-				table.insert(rows, { text = Quests.words(task), count = `{count}/{needed}` })
+				local held = task.kind == "fetch" and Quests.holds(progress :: any, quest.id, i)
+				table.insert(rows, {
+					text = if held and task.kind == "fetch"
+						then `Get out with {task.name}`
+						else Quests.words(task),
+					count = `{count}/{needed}`,
+				})
 			end
 		end
 	end

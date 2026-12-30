@@ -20,6 +20,8 @@ local Models = require("./Models")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pointer = require("./Pointer")
+local ProgressClient = require("./ProgressClient")
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
@@ -297,6 +299,16 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	side = math.clamp(side + (if place or adding then step else -step), 0, 1)
 	sideAt = now
 	local says = if os.clock() < noticeUntil then notice else nil
+	local orders: { GunsmithLayout.Order }, taken = {}, {}
+	local progress = ProgressClient.get()
+	for _, quest in if progress then Quests.running(progress) else {} do
+		for _, task in quest.tasks do
+			if task.kind == "build" then
+				table.insert(orders, { task = task, name = quest.name })
+				table.insert(taken, quest.id)
+			end
+		end
+	end
 	-- Working everything out takes a moment, so only when something changed.
 	local key = table.concat(
 		{
@@ -316,6 +328,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			look.near,
 			says or "",
 			notes.quests or "",
+			table.concat(taken, " "),
 			notes.hideout or "",
 			notes.insurance or "",
 		} :: { any },
@@ -347,6 +360,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			index = index,
 			money = home and Money.has(home),
 			notes = notes,
+			orders = orders,
 		})
 		sheet, most = out.sheet, out.most
 		show(gun, out.camera, out.field)

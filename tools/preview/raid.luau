@@ -8,6 +8,7 @@ local harness = require("../../tests/harness")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
+local Here = harness.shared("Map/Here")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Intro = harness.shared("Intro")
 local Items = harness.shared("Items")
@@ -20,10 +21,12 @@ local Injuries = harness.shared("Health/Injuries")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Quests = harness.shared("Progress/Quests")
 local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
+local Smith = require("../../tests/smith")
 local Vector3 = harness.Vector3
 
 local folder = process.args[1]
@@ -305,6 +308,37 @@ do
 	-- Behind it the trader from tools/map/set.luau, if their picture is there.
 	local shown = QuestLayout.shown(progress, view.tab, view.chosen, view.unix)
 	save(name, QuestLayout.solve(view), `#000 url(talk-{shown.trader}.png) center/cover`)
+end
+-- The same page where the map is the new one, with a gun that was ordered.
+Here.set(function(attribute)
+	return if attribute == "Places" then "station_street,miners_flats" else nil
+end)
+for name, chosen in
+	{
+		tinker = "tinker_order3",
+		broker = "broker_till",
+		quartermaster = "qm_roadblock",
+		ilse = "ilse_tally",
+	}
+do
+	local view = table.clone(quests)
+	local further = Quests.new()
+	further.xp = 160000
+	for _, quest in Quests.list do
+		if Quests.possible(quest.id) and quest.level < Quests.get(chosen).level then
+			further.quests[quest.id] = { counts = {}, done = true }
+		end
+	end
+	further.quests[chosen] = { counts = { 0, 0 } }
+	view.progress, view.tab, view.chosen = further, name, chosen
+	if name == "tinker" then
+		local gun = Smith.build(Quests.get(chosen).tasks[1], "bh9_cicada", function()
+			return true
+		end)
+		view.stash = Inventory.copy(savings)
+		assert(Inventory.add(view.stash, gun) == nil)
+	end
+	save(`quests-new-{name}`, QuestLayout.solve(view), `#000 url(talk-{name}.png) center/cover`)
 end
 local record = Record.new()
 progress.record = record

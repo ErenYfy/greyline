@@ -3,6 +3,7 @@
 local harness = require("./harness")
 local Server = require("./server")
 local Deals = harness.shared("Traders/Deals")
+local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Quests = harness.shared("Progress/Quests")
@@ -175,26 +176,84 @@ return {
 		local mine = account({ new("marks", 400000) })
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == "level")
 		mine.traders.ilse.rep = Traders.LEVELS[4]
+		mine.progress.quests.ilse_pharmacy = { counts = {}, done = true }
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)
 		assert(Traders.level(0) == 1 and Traders.level(199.9) == 1 and Traders.level(200) == 2)
 	end,
 	["some things need a finished quest, and the quest exists"] = function()
 		for trader, quests in People.quests do
 			local mine = account({}, Traders.LEVELS[4])
-			for item, id in quests do
-				local quest = assert(Quests.get(id), id)
-				assert(table.find(Quests.list, quest), id)
+			for item, ids in quests do
 				local found = 0
 				for _, offer in Traders.offers(trader) do
 					if offer.item == item then
 						found += 1
 						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) == "quest", offer.id)
-						mine.progress.quests[id] = { counts = {}, done = true }
-						assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) ~= "quest", offer.id)
-						mine.progress.quests[id] = nil
+						for _, id in ids do
+							assert(table.find(Quests.list, Quests.get(id)), id)
+							mine.progress.quests[id] = { counts = {}, done = true }
+							assert(Deals.buy(mine, trader, offer.id, 1, NOW, uid) ~= "quest", offer.id)
+							mine.progress.quests[id] = nil
+						end
 					end
 				end
 				assert(found > 0, `{trader} never has {item}`)
+				for _, id in ids do
+					local listed = false
+					for _, open in Traders.opens(id) do
+						listed = listed or (open.item == item and open.trader == trader)
+					end
+					assert(listed, `{id} doesn't say that it opens {item}`)
+				end
+			end
+		end
+	end,
+	["on every map a locked thing waits for a quest that map has"] = function()
+		for _, places in { "", "station_street", "station_street,miners_flats" } do
+			Here.set(function(name)
+				return if name == "Places" then places else nil
+			end)
+			for trader in People.quests do
+				for _, offer in Traders.offers(trader) do
+					local waits = Deals.waits(Quests.new(), offer)
+					assert(waits == nil or Quests.possible(waits))
+					local some = false
+					for _, id in offer.quests or {} do
+						some = some or Quests.possible(id)
+					end
+					-- With none of its quests it is simply sold.
+					assert((waits ~= nil) == some, offer.id)
+				end
+			end
+		end
+		Here.set(function()
+			return nil
+		end)
+	end,
+	["no quest needs what only opens after it"] = function()
+		local function before(id: string, seen: { [string]: boolean }): { [string]: boolean }
+			local quest = Quests.get(id)
+			for _, other in { quest.after, table.unpack(quest.also or {}) } :: { any } do
+				if not seen[other] then
+					seen[other] = true
+					before(other, seen)
+				end
+			end
+			return seen
+		end
+		for _, quests in People.quests do
+			for item, ids in quests do
+				for _, id in ids do
+					local earlier = before(id, { [id] = true })
+					for other in earlier do
+						for _, task in Quests.get(other).tasks do
+							assert(
+								task.kind ~= "place" or task.item ~= item,
+								`{other} needs {item}, which {id} opens`
+							)
+						end
+					end
+				end
 			end
 		end
 	end,

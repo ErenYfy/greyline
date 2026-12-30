@@ -16,7 +16,7 @@ export type Offer = {
 	id: string,
 	trader: string,
 	level: number, -- needed to buy it
-	quest: string?, -- has to be finished first
+	quests: { string }?, -- one of these has to be finished first
 	item: string,
 	count: number, -- how many you get for the price
 	worth: number, -- of one, in Marks
@@ -67,6 +67,22 @@ function Traders.kind(def: Types.Def): string
 		return "melee"
 	end
 	return LootRoll.sort(def)
+end
+
+-- What finishing this quest puts on the shelves: a trader and an item each.
+function Traders.opens(quest: string): { { trader: string, item: string } }
+	local list = {}
+	for _, trader in People.list do
+		local told: { [string]: boolean } = {}
+		for _, offer in Traders.offers(trader.id) do
+			-- Some things are there for money and for a swap.
+			if offer.quests and table.find(offer.quests, quest) and not told[offer.item] then
+				told[offer.item] = true
+				table.insert(list, { trader = trader.id, item = offer.item })
+			end
+		end
+	end
+	return list
 end
 
 function Traders.level(rep: number): number
@@ -146,7 +162,7 @@ function Traders.offers(id: string): { Offer }
 					id = def.id,
 					trader = id,
 					level = level,
-					quest = quests[def.id],
+					quests = quests[def.id],
 					worth = marks,
 					item = def.id,
 					count = 1,
@@ -165,7 +181,7 @@ function Traders.offers(id: string): { Offer }
 					id = `swap_{swap.gives.id}`,
 					trader = id,
 					level = swap.level,
-					quest = quests[swap.gives.id],
+					quests = quests[swap.gives.id],
 					worth = Traders.value(Traders.make(swap.gives.id, function()
 						return ""
 					end)),

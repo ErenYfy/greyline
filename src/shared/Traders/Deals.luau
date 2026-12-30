@@ -153,10 +153,24 @@ function Deals.receive(stash: Item, id: string, amount: number, newUid: Inventor
 	return true
 end
 
+-- The quest that has to be finished before they sell it, or nil. Of several, the
+-- first that the map has. When it has none of them, nobody has to wait.
+function Deals.waits(progress: Quests.Progress?, offer: Traders.Offer): string?
+	local first: string? = nil
+	for _, id in offer.quests or {} do
+		if progress and Quests.done(progress, id) then
+			return nil
+		elseif first == nil and Quests.possible(id) then
+			first = id
+		end
+	end
+	return first
+end
+
 -- Whether the trader sells it to you at all, however much money you have.
 function Deals.open(record: Record?, progress: Quests.Progress?, offer: Traders.Offer): boolean
 	return Traders.level(if record then record.rep else 0) >= offer.level
-		and (offer.quest == nil or (progress ~= nil and Quests.done(progress, offer.quest)))
+		and Deals.waits(progress, offer) == nil
 end
 
 -- Why this can't be bought now, not looking at space. Also used by the screen.

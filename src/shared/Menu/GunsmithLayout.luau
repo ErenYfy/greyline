@@ -3,15 +3,17 @@
 -- it. The mouse on one shows what it is, a click brings the parts for it in from
 -- the right. Places with nothing on them only show after "Add a part". At the
 -- foot stands what the gun does. Pure, so previews show the same.
-local Ballistics = require("../Guns/Ballistics")
 local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local ItemTypes = require("../Items/Types")
 local Items = require("../Items")
 local Look = require("./Look")
+local Measure = require("../Gunsmith/Measure")
 local Numbers = require("../Gunsmith/Numbers")
+local Orders = require("../Progress/Orders")
 local Page = require("./Page")
+local QuestTypes = require("../Progress/QuestTypes")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
 
@@ -19,6 +21,8 @@ type Item = ItemTypes.Item
 
 export type Place = { holder: string, slot: string }
 export type Turned = { yaw: number, pitch: number, near: number } -- degrees; near 1 fits the whole gun
+
+export type Order = { task: QuestTypes.Task, name: string } -- the quest's name
 
 export type Input = {
 	width: number,
@@ -38,6 +42,7 @@ export type Input = {
 	index: number, -- which one this is
 	money: number?,
 	notes: { [string]: string }?, -- pages where something waits
+	orders: { Order }?, -- quests that ask for a gun built to measure
 	side: number?, -- how far the list on the right is in, 0 to 1; without it as `place` and `adding` say
 }
 
@@ -124,13 +129,9 @@ function GunsmithLayout.stats(item: Item): { Stat }
 	if gun == nil then
 		return {}
 	end
-	local magazine = item.parts and item.parts.magazine
-	local def = magazine and Items.get(magazine.id)
-	local rounds = if gun.inside then gun.magSize elseif def and def.magazine then def.magazine.size else 0
-	local group = math.tan(math.rad(gun.spread)) * 100 * 100
-	local speed = gun.muzzleSpeed / Ballistics.STUDS
-	local loud = (gun.loud or 1) * 100
-	local weight = Inventory.weight(item)
+	local numbers = Measure.of(item) :: Measure.Numbers
+	local rounds, group, speed = numbers.rounds, numbers.spread, numbers.speed
+	local loud, weight = numbers.noise, numbers.weight
 	local times = gun.reloadTime
 	-- From empty to full where the rounds go in one by one.
 	local reload = if gun.inside then times.open + times.round * gun.inside + times.close else times.loaded
@@ -612,6 +613,41 @@ function GunsmithLayout.solve(input: Input): Output
 			Look.bone,
 			if new and new.share and tone then { share = new.share, colour = tone } else nil
 		)
+	end
+
+	-- Over it what a quest wants of this kind of gun. A part under the mouse counts already.
+	for _, order in input.orders or {} do
+		local terms = Orders.terms(order.task, trial or gun)
+		if terms[1] == nil or not terms[1].met then
+			continue
+		end
+		local h = math.ceil(Look.small * scale * 1.2)
+		local y = fy - s(16) - h
+		local x = fx + math.ceil(Look.width(order.name, Look.small, scale)) + s(22)
+		Look.words(sheet, fx, y, x - fx, scale, order.name, { size = Look.small, bold = true })
+		for i = 2, #terms do
+			local term = terms[i]
+			local text = string.gsub(term.text, "^with ", "")
+			local w = math.ceil(Look.width(text, Look.small, scale)) + s(8)
+			local mark = s(10)
+			local my = y + math.floor((h - mark) / 2)
+			if term.met then
+				table.insert(sheet, { x = x, y = my, w = mark, h = mark, fill = Look.good } :: any)
+			else
+				Sheet.box(sheet, x, my, mark, mark, Look.dim, 0)
+			end
+			Look.words(
+				sheet,
+				x + mark + s(8),
+				y,
+				w,
+				scale,
+				text,
+				{ size = Look.small, colour = if term.met then Look.good else Look.text }
+			)
+			x += mark + s(8) + w + s(20)
+		end
+		break
 	end
 
 	-- Right: the parts for the chosen place.

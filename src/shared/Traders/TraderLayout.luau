@@ -642,7 +642,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			middle = true,
 			action = if view.count + more <= stock then { name = "count", arg = view.count + more } else nil,
 		})
-		local quest = if offer.quest then Quests.get(offer.quest) else nil
+		local waits = Deals.waits(view.progress, offer)
+		local quest = if waits then Quests.get(waits) else nil
 		local problem = Deals.check(view.stash, record, view.progress, offer, view.count, view.now)
 		finish(
 			x + buttonH * 2 + countW + px(24),

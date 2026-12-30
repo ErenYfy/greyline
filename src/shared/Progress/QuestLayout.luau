@@ -7,10 +7,12 @@ local Items = require("../Items")
 local Levels = require("./Levels")
 local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
+local Orders = require("./Orders")
 local Page = require("../Menu/Page")
 local Quests = require("./Quests")
 local Sheet = require("../Menu/Sheet")
 local Style = require("../Menu/Style")
+local Traders = require("../Traders")
 
 export type Tab = Quests.Trader | "today"
 
@@ -135,7 +137,7 @@ local function tasks(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Co
 		local count = if taken then math.min(taken.counts[i] or 0, needed) else 0
 		local full = count >= needed
 		local x, w = at.x, at.w
-		if task.kind == "give" or task.kind == "place" then
+		if task.kind == "give" or task.kind == "place" or task.kind == "fetch" or task.kind == "build" then
 			tile(sheet, task.item, nil, x, y, size, s)
 			x += size + px(14, s)
 			w -= size + px(14, s)
@@ -187,6 +189,10 @@ local function canGive(view: View, quest: Quests.Quest): boolean
 			if Quests.has(view.stash, task.item, task.found, task.any) > 0 then
 				return true
 			end
+		elseif task.kind == "build" and taken and view.stash and (taken.counts[i] or 0) < 1 then
+			if Orders.pick(task, view.stash) then
+				return true
+			end
 		end
 	end
 	return false
@@ -231,6 +237,16 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: C
 		tile(sheet, line.id, Sheet.number(line.count), tileX, y, size, s)
 		tileX += size + px(10, s)
 	end
+	local told: { [string]: boolean } = {}
+	for i, open in Traders.opens(quest.id) do
+		-- New in a shop, not a present: set apart, and it says so.
+		tileX += if i == 1 and reward.items then px(24, s) else 0
+		if not told[open.item] then -- two traders can have the same
+			told[open.item] = true
+			tile(sheet, open.item, "In the shop", tileX, y, size, s)
+			tileX += size + px(10, s)
+		end
+	end
 	local h = px(64, s)
 	local buttonY = at.bottom - h
 	local function button(text: string, action: Sheet.Action?)
@@ -248,9 +264,12 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: C
 		button("Collect the reward", { name = "finish", arg = quest.id })
 	elseif status == "active" then
 		for _, task in quest.tasks do
-			if task.kind == "give" then
+			if task.kind == "give" or task.kind == "build" then
+				-- It says which gun goes, because it doesn't come back.
+				local gun = if view.stash and task.kind == "build" then Orders.pick(task, view.stash) else nil
+				local def = gun and Items.get(gun.id)
 				button(
-					"Hand in from your stash",
+					if def then `Hand in the {def.short}` else "Hand in from your stash",
 					if canGive(view, quest) then { name = "give", arg = quest.id } else nil
 				)
 				break
