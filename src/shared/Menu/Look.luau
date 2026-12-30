@@ -36,9 +36,10 @@ Look.weight = { 172, 176, 172 } :: Colour
 Look.small, Look.body, Look.head = 21, 25, 28
 
 local TINTS: { [LootRoll.Sort]: Colour } = {
-	gun = { 104, 113, 118 },
-	magazine = { 82, 78, 62 },
-	part = { 70, 74, 82 },
+	-- Guns and their parts are black, so what lies behind them is darker still.
+	gun = { 52, 60, 66 },
+	magazine = { 62, 58, 44 },
+	part = { 50, 55, 66 },
 	ammo = { 94, 82, 48 },
 	armor = { 50, 74, 94 },
 	worn = { 64, 76, 72 },
