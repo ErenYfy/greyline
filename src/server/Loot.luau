@@ -30,6 +30,7 @@ local EVERY = 0.5
 local folder: Folder
 local known: { [Player]: { [string]: BasePart } } = {}
 local parts: { [string]: BasePart } = {}
+local filled: { Items.Item } = {} -- what was there from the start
 local furniture: { [string]: Model } = {} -- by root: what it is the inside of
 
 local function floor(at: CFrame): Vector3
@@ -115,6 +116,7 @@ function Loot.fill()
 	end
 	Containers.fill(roll, function(root, at, model)
 		furniture[root.uid] = model
+		table.insert(filled, root)
 		mark(root.uid, root.id, at)
 	end)
 	for _, point in CollectionService:GetTagged("LootPoint") do
@@ -123,11 +125,28 @@ function Loot.fill()
 			local found = LootRoll.at(if type(kind) == "string" then kind else "shelf", Saves.newUid, roll)
 			if found and found.id == "@crate" then
 				open(found, "@crate", point.CFrame)
+				table.insert(filled, found)
 			elseif found then
-				open(ground(found), found.id, point.CFrame)
+				local root = ground(found)
+				open(root, found.id, point.CFrame)
+				table.insert(filled, root)
 			end
 		end
 	end
+end
+
+-- Everything was searched already. Before anybody is there.
+function Loot.empty()
+	for _, root in filled do
+		if root.id == "@ground" then
+			InventoryServer.close(root.uid)
+		else
+			for _, grid in root.grids or {} do
+				table.clear(grid)
+			end
+		end
+	end
+	table.clear(filled)
 end
 
 local function tell(player: Player)

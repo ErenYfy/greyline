@@ -393,6 +393,11 @@ end
 local function raidOf(self: any, id: string): any
 	if self.raids[id] == nil then
 		journey.note(self, "raids")
+		self.ids = self.ids or {}
+		if self.ids[id] then
+			journey.note(self, "gone back into a raid without a server")
+		end
+		self.ids[id] = true
 		self.shared.now = self.lobby.now
 		local raid = crowd.new(0, self.seed + 10 * self.done.raids, self.shared, true)
 		raid.cheats, raid.leave, raid.quits = 0.03, 0.8, false
@@ -481,8 +486,8 @@ function journey.step(self: any)
 		end
 	end
 	for id, at in table.clone(self.where) do
-		-- Alone it would be the end: an empty server goes down.
-		local out = at.raid and at.raid.server.person(at.player) and #at.raid.world.players > 1
+		-- Alone too: then the server goes down, and a new one goes on with the raid.
+		local out = at.raid and at.raid.server.person(at.player)
 		if out and self.random() < UNPLUG then
 			journey.note(self, "lost the connection")
 			journey.crash(self, id)

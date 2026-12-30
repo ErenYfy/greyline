@@ -298,6 +298,9 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 	end
 end
 
+-- The raid goes on after its server went down, see RaidFlow.
+Ai.quiet = Director.quiet
+
 function Ai.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Enemies"

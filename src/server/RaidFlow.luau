@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ai = require("./Ai")
 local Characters = require("./Characters")
 local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
@@ -20,6 +21,7 @@ local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kills = require(ReplicatedStorage.Shared.Raid.Kills)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
+local Loot = require("./Loot")
 local Map = require(ReplicatedStorage.Shared.Map)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
@@ -104,6 +106,10 @@ local startedAt, endsAt = 0, 0
 local firstAt: number? = nil -- when the first one was ready
 local roster: Queue.Raid? = nil
 local runners: { [Player]: Runner } = {}
+local continued = false -- this raid was in another server before, see Rosters.claim
+local waits: { [string]: string } = {} -- and who can still come from there, see Queue.Raid
+local claiming = false
+local refused: { [Player]: boolean } = {} -- they have no place here
 local finished: { [number]: boolean } = {} -- user ids whose raid is over
 local places: { Spawns.Place } = {}
 local starts: { number } = {} -- place of each squad
@@ -603,8 +609,9 @@ local function step()
 		local back = runner.back
 		local missed = if runner.drifter then tooLate else late
 		if back then
-			-- Killed in the last moment: there is nobody to come back to.
 			missed = over or (isReady(player) and not back.awake)
+		elseif continued then
+			missed = over or isReady(player) -- they weren't in it
 		end
 		if runner.state == "waiting" and missed and Travel.possible() then
 			goBack(player, runner)
@@ -652,6 +659,34 @@ local function onLeave(player: Player)
 	end
 end
 
+-- Goes on with a raid that everybody had lost the connection to. The time went on,
+-- what there was to find is gone, and it works only once for each soldier: pulling
+-- the plug must never be a way to more loot or out of a fight for good.
+local function proceed(id: string): boolean
+	while claiming do
+		task.wait(TICK)
+	end
+	if roster then
+		return continued and roster.id == id
+	end
+	claiming = true
+	local raid = Rosters.claim(id)
+	claiming = false
+	local left = if raid and raid.endsAt then raid.endsAt - os.time() else 0
+	if raid == nil or left <= 0 then
+		return false
+	end
+	roster, continued, waits = raid, true, raid.waits or {}
+	Weather.setLate(raid.late == true)
+	Loot.empty()
+	Ai.quiet()
+	phase = "running"
+	endsAt = now() + left
+	startedAt = endsAt - Rules.LENGTH
+	newExits()
+	return true
+end
+
 -- Which squad this player belongs to, or nil when they have no place here.
 local function admit(player: Player): (number?, string, boolean)
 	if not Travel.possible() then
@@ -678,6 +713,13 @@ local function admit(player: Player): (number?, string, boolean)
 	end
 	local squad = Queue.squadOf(raid, player.UserId)
 	local drifter = squad ~= nil and raid.squads[squad].drifter == true
+	if squad and (continued or (roster == nil and raid.endsAt)) then
+		-- It ran already, in a server that is gone. Only for who was in it.
+		if drifter or not proceed(ticket) then
+			return nil, "", false
+		end
+		return squad, raid.squads[squad].home, false
+	end
 	if not drifter and os.time() > raid.leavesAt + Rules.TICKET then
 		return nil, "", false
 	end
@@ -697,6 +739,7 @@ local function join(player: Player)
 		return
 	end
 	if squad == nil then
+		refused[player] = true
 		Travel.toLobby(player)
 		return
 	end
@@ -722,6 +765,35 @@ local function join(player: Player)
 		told = nil,
 	}
 	tellAll()
+end
+
+-- Whether the soldier of this save waits here for its player. Yields until they
+-- are let in or not.
+local function returning(player: Player, away: Saves.Away): boolean
+	while runners[player] == nil and not refused[player] and player.Parent do
+		task.wait(TICK)
+	end
+	local runner = runners[player]
+	if runner == nil then
+		return false
+	end
+	local back = Sleepers.of(player.UserId)
+	if back == nil and phase == "running" and waits[tostring(player.UserId)] == away.id then
+		Sleepers.revive(player.UserId, away)
+		back = Sleepers.of(player.UserId)
+		if back then
+			local new: Runner = table.clone(back.runner)
+			new.state, new.back = "waiting", back
+			runners[player], runner = new, new
+		end
+	end
+	if back and back.id == away.id and runner.back == back and phase == "running" then
+		return true
+	end
+	-- Killed in the last moment: there is nobody to come back to.
+	finished[player.UserId] = true
+	goBack(player, runner)
+	return false
 end
 
 -- Their connection is gone in the middle of the raid. The soldier stays; the
@@ -805,10 +877,25 @@ function RaidFlow.start()
 	end)
 	Sleepers.start()
 	Saves.onLosing(lose)
+	Saves.setReturning(returning)
+	Saves.onWoken(function(player)
+		waits[tostring(player.UserId)] = nil
+	end)
 	game:BindToClose(function()
-		if roster and phase == "running" then
-			Rosters.over(roster.id) -- nobody can come back into a server that is gone
+		if roster == nil or phase ~= "running" then
+			return
 		end
+		local left = if continued then waits else Sleepers.waiting()
+		Sleepers.over() -- first: from here on nobody can be killed any more
+		for _, runner in runners do
+			-- Whoever is still in it gets what they came with, as the server quit. The
+			-- others can't go on then: they could have things of theirs.
+			if runner.state == "in" or (runner.back and runner.back.awake) then
+				Rosters.over(roster.id)
+				return
+			end
+		end
+		Rosters.close(roster.id, left)
 	end)
 	Travel.onFailed(function(player)
 		player:Kick("Your gear is saved. Join again to get back to the lobby.")
@@ -819,7 +906,7 @@ function RaidFlow.start()
 		if runner and runner.state ~= "waiting" then
 			finished[player.UserId] = true -- quitting in a raid is dying in it
 		end
-		runners[player] = nil
+		runners[player], refused[player] = nil, nil
 		limit:forget(player)
 		watchLimit:forget(player)
 		if phase == "waiting" then
