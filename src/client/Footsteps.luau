@@ -29,6 +29,7 @@ local THUD = 0.45 -- seconds a body takes to reach the ground
 local APART = 0.4 -- studs each foot lands beside the middle
 local STARTS = 0.6 -- of a stride is done when somebody sets off, so the first step comes soon
 local HAUL = 0.5 -- volume of getting over a wall as loud as a walk
+local DRAG = 1.3 -- seconds at least from one pull along the ground to the next
 local GEAR = 60 -- studs that cloth and buckles carry
 
 type Walker = {
@@ -41,6 +42,7 @@ type Walker = {
 	fell: number, -- studs per second downwards, the most since then
 	climbed: number, -- studs since the last rung
 	steps: number,
+	dragged: number, -- os.clock() of the last pull along the ground
 	seen: number?, -- footfalls of the legs on the screen
 	rise: Climb.Rise,
 }
@@ -78,6 +80,17 @@ local function footfall(w: Walker, under: RaycastResult, speed: number, fell: nu
 	if volume == nil then
 		return
 	end
+	local drags = if fell == nil and w.character:GetAttribute("Prone")
+		then Sounds.takes("combat/crawl")
+		else {}
+	if #drags > 0 then
+		-- The whole body over the ground, not the soles.
+		if os.clock() - w.dragged > DRAG then
+			w.dragged = os.clock()
+			Sfx.at(drags, under.Position, volume * (if w.own then OWN else 1), reach)
+		end
+		return
+	end
 	w.steps += 1
 	local takes, paced = Steps.take(WorldSounds.ground(under.Material.Name), speed)
 	local side = w.root.CFrame.RightVector * (if w.steps % 2 == 0 then APART else -APART)
@@ -103,7 +116,19 @@ local function step(w: Walker, dt: number)
 	local over = Climb.noise(w.rise, way.Y, flat, dt)
 	if over and not onLadder(now) then
 		local volume = HAUL * (over / Senses.LOUDNESS.walk) ^ 0.8 * (if w.own then OWN else 1)
-		Sfx.at(Sounds.takes("gear/rustle"), now, volume, over * 2)
+		local told = Climb.read(w.character:GetAttribute("Climb"))
+		local kind = if told then told.kind else "climb"
+		if kind ~= "vault" then
+			Sfx.at(Sounds.either("climb/grab", "gear/rustle"), now, volume, over * 2)
+		end
+		if kind ~= "climb" then
+			Sfx.at(
+				Sounds.either(`climb/{kind}`, if kind == "vault" then "gear/rustle" else ""),
+				now,
+				volume,
+				over * 2
+			)
+		end
 	end
 	-- With the feet everybody can see, or by the distance.
 	local tread = if w.own then Mover.tread() else nil -- the camera dips with these
@@ -167,6 +192,7 @@ local function add(character: Model)
 		fell = 0,
 		climbed = 0,
 		steps = 0,
+		dragged = -10,
 		rise = Climb.rise(),
 	}
 	walkers[character] = w
@@ -211,6 +237,7 @@ local function add(character: Model)
 end
 
 function Footsteps.start()
+	Sfx.ready(Sounds.under("climb/"))
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(add)
 		if player.Character then
