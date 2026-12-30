@@ -52,7 +52,8 @@ local holds: { [string]: Hold } = {
 	pistol = {
 		hip = { grip = Vector3.new(0.24, -0.62, -1.35), turn = Vector3.new(0, 0, 0) },
 		sprint = { grip = Vector3.new(0.22, -0.98, -1.05), turn = Vector3.new(-18, 24, 0) },
-		reload = { grip = Vector3.new(0.12, -0.22, -1.38), turn = Vector3.new(18, 22, -48) },
+		-- Pointing across the view: its left side shows past the hand that holds it.
+		reload = { grip = Vector3.new(0.36, -0.42, -1.25), turn = Vector3.new(26, 55, -30) },
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
 		away = { grip = Vector3.new(0.62, -2.3, -0.35), turn = Vector3.new(-62, -8, 6) },
 		eyeRelief = 1.55,
@@ -64,7 +65,7 @@ local holds: { [string]: Hold } = {
 		leftAimed = { shoulder = Vector3.new(-0.85, -1.4, 0.05), pole = Vector3.new(-0.6, -1, 0.1) },
 		loading = {
 			right = { shoulder = Vector3.new(1.1, -2, 0.1), pole = Vector3.new(0.7, -1, 0.2) },
-			left = { shoulder = Vector3.new(-1.3, -1.4, -0.1), pole = Vector3.new(-1, -0.6, 0.1) },
+			left = { shoulder = Vector3.new(-1.1, -1.9, -0.8), pole = Vector3.new(-1, -0.6, 0.1) },
 		},
 	},
 }
