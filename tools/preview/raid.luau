@@ -318,15 +318,15 @@ local lobby: any = {
 	me = 1,
 	leader = 1,
 	squad = {
-		{ id = 1, name = "Eren", ready = false, away = false },
-		{ id = 2, name = "Mika", ready = true, away = false },
-		{ id = 3, name = "Jonas", ready = false, away = true },
+		{ id = 1, name = "Eren", level = 6, ready = false, away = false },
+		{ id = 2, name = "Mika", level = 9, ready = true, away = false },
+		{ id = 3, name = "Jonas", level = 4, ready = false, away = true },
 	},
-	invites = { { id = 4, name = "Tariq" } },
+	invites = { { id = 4, name = "Tariq", level = 12 } },
 	others = {
-		{ id = 5, name = "Lena", asked = true },
-		{ id = 6, name = "Sam", asked = false },
-		{ id = 7, name = "Halvorsen", asked = false },
+		{ id = 5, name = "Lena", level = 3, asked = true },
+		{ id = 6, name = "Sam", level = 21, asked = false },
+		{ id = 7, name = "Halvorsen", level = 7, asked = false },
 	},
 }
 local screen: any = {
@@ -341,7 +341,23 @@ local screen: any = {
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
 screen.name = "ErenYfy"
-save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
+local MAIN = "#000 url(back-main.png) center/100% 100%"
+screen.name = "ErenYfy"
+save("lobby-home", LobbyLayout.solve(lobby, screen), MAIN)
+-- An invite over other pages, whose pictures are made before.
+save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../inv/stash.png) center/100% 100%")
+save(
+	"invite-steps",
+	LobbyLayout.invite(lobby, width, height, true),
+	"#000 url(go-where.png) center/100% 100%"
+)
+do
+	local new: any, shown = table.clone(lobby), table.clone(screen)
+	new.invites, new.drifter = {}, { standing = 0, readyAt = 0 }
+	new.squad = { lobby.squad[1] }
+	shown.xp, shown.notes, shown.money = 0, {}, 60000
+	save("lobby-new", LobbyLayout.solve(new, shown), MAIN)
+end
 
 -- Going in, step by step. Behind it stand pictures of the tunnel, if there are any.
 local pack = Inventory.new("@person", newUid())
@@ -362,7 +378,7 @@ screen.now = 1_798_646_000
 screen.money, screen.place = 184300, "station_street"
 local two: any = table.clone(lobby)
 two.invites = {}
-two.squad = { { id = 1, name = "ErenYfy", ready = false, away = false } }
+two.squad = { { id = 1, name = "ErenYfy", level = 6, ready = false, away = false } }
 two.drifter = { standing = 1.4, readyAt = 0 }
 local function go(name: string, view: any, more: { [string]: any })
 	local shown = table.clone(screen)
@@ -376,8 +392,8 @@ go("go-where", two, { step = "where" })
 go("go-closed", two, { step = "where", place = "clinic", drifts = true })
 two.squad = {
 	two.squad[1],
-	{ id = 2, name = "Mika", ready = true, away = false },
-	{ id = 3, name = "Jonas", ready = true, away = false },
+	{ id = 2, name = "Mika", level = 9, ready = true, away = false },
+	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
 local bare = Inventory.new("@person", newUid())
@@ -647,25 +663,23 @@ for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end
 
-save("intro", Intro.solve(width, height), "#000")
+save("intro", Intro.solve(width, height), "#000 url(back-intro.png) center/100% 100%")
 local settings =
 	Settings.clean({ mouse = 0.7, world = 0.8, hints = 4, keys = { interact = "X", check = "F" } })
-save(
-	"settings",
-	SettingsLayout.solve({
-		width = width,
-		height = height,
-		settings = settings,
-		waiting = "melee",
-		marks = 61500,
-	}),
-	"#000"
-)
-save(
-	"settings-raid",
-	SettingsLayout.solve({ width = width, height = height, settings = settings, raid = true }),
-	"#000"
-)
+for _, tab in SettingsLayout.TABS do
+	save(
+		`settings-{tab.id}`,
+		SettingsLayout.solve({
+			width = width,
+			height = height,
+			settings = settings,
+			tab = tab.id,
+			waiting = if tab.id == "keys" then "melee" else nil,
+			marks = 184300,
+		}),
+		"#000 url(back-empty.png) center/100% 100%"
+	)
+end
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
 save(
 	"callouts",

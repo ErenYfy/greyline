@@ -13,6 +13,15 @@ local SquadLayout = {}
 
 local GAP = 8
 
+-- "Mika" with how far they are in front of it. Returns where the name starts.
+local function level(sheet: Sheet.Sheet, x: number, y: number, h: number, s: number, of: number?): number
+	if of == nil then
+		return x
+	end
+	Page.word(sheet, x, y, 44 * s, h, s, tostring(of), { size = Look.small, colour = Look.dim })
+	return x + 40 * s
+end
+
 -- Returns where the next thing can start, like the others here.
 function SquadLayout.draw(
 	sheet: Sheet.Sheet,
@@ -66,9 +75,10 @@ function SquadLayout.draw(
 		if member.ready or member.id == view.leader then
 			Sheet.box(sheet, x, y, px(5), h, colour)
 		end
-		local free = w - room - px(44) - Look.width(note, Look.body, s)
+		local from = level(sheet, x + px(18), y, h, s, member.level)
+		local free = x + w - from - room - px(26) - Look.width(note, Look.body, s)
 		local long = Look.width(member.name, Look.body, s) > free
-		Page.word(sheet, x + px(18), y, free, h, s, member.name, {
+		Page.word(sheet, from, y, free, h, s, member.name, {
 			size = if long then 21 else nil,
 			bold = true,
 		})
@@ -85,6 +95,40 @@ function SquadLayout.draw(
 		y += h + px(GAP)
 	end
 	return y
+end
+
+local function asks(person: Going.Person): string
+	return `{person.name}{if person.level then `, level {person.level},` else ""} wants you in their squad`
+end
+
+-- The first of them in one row, for the pages where there's no room for more.
+function SquadLayout.invite(
+	sheet: Sheet.Sheet,
+	view: View,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number
+)
+	local person = view.invites[1]
+	if person == nil then
+		return
+	end
+	local button, gap = 96 * s, 6 * s
+	local middle, high = y + gap, h - gap * 2
+	Sheet.box(sheet, x, y, w, h, Look.back)
+	Look.surface(sheet, x, y, w, h)
+	Sheet.box(sheet, x, y, math.max(3, 5 * s), h, Look.amber)
+	Page.word(sheet, x + 18 * s, y, w - (button + gap) * 2 - 24 * s, h, s, asks(person), { bold = true })
+	for i, answer in { { text = "Join", name = "accept" }, { text = "No", name = "decline" } } do
+		Look.button(sheet, x + w - (button + gap) * (3 - i), middle, button, high, s, {
+			text = answer.text,
+			middle = true,
+			quiet = i == 2,
+			action = { name = answer.name, arg = person.id },
+		})
+	end
 end
 
 -- Who wants you in their squad. It can't wait, so the main menu shows it too.
@@ -104,7 +148,7 @@ function SquadLayout.invites(
 		end
 		Look.surface(sheet, x, y, w, h)
 		Sheet.box(sheet, x, y, math.max(3, 5 * s), h, Look.amber)
-		Look.words(sheet, x + 18 * s, y + 12 * s, w - 36 * s, s, `{person.name} wants you in their squad`, {
+		Look.words(sheet, x + 18 * s, y + 12 * s, w - 36 * s, s, asks(person), {
 			size = 24,
 			bold = true,
 		})
@@ -139,9 +183,18 @@ function SquadLayout.people(
 	if y + h * 2 > bottom then
 		return
 	end
-	y = Look.heading(sheet, x, y, w, s, "Players here", tostring(#view.others))
+	local top = y
+	y = Look.heading(sheet, x, y, w, s, `Players here  {#view.others}`)
+	-- Roblox asks them, and they land in this lobby.
+	Look.button(sheet, x + w - px(168), top - px(6), px(168), px(38), s, {
+		text = "Ask a friend",
+		size = 22,
+		middle = true,
+		action = { name = "friend", arg = nil },
+	})
+	y += px(4)
 	if #view.others == 0 then
-		Look.words(sheet, x, y, w, s, "Nobody else yet. Friends can join you.", { colour = Look.dim })
+		Look.words(sheet, x, y, w, s, "Nobody else yet", { colour = Look.dim })
 	end
 	local free = #view.squad < Rules.SQUAD and view.queue == nil
 	for i, person in view.others do
@@ -153,7 +206,8 @@ function SquadLayout.people(
 			sheet,
 			{ x = x, y = y, w = w, h = h, fill = Look.panel, fade = 0.1, line = Look.line } :: Sheet.Element
 		)
-		Page.word(sheet, x + px(18), y, w - px(150), h, s, person.name)
+		local from = level(sheet, x + px(18), y, h, s, person.level)
+		Page.word(sheet, from, y, x + w - px(124) - from, h, s, person.name)
 		Look.button(sheet, x + w - px(112), y + px(7), px(104), h - px(14), s, {
 			text = if person.asked then "Asked" else "Invite",
 			size = 22,

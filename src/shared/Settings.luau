@@ -8,24 +8,84 @@ export type Settings = {
 	all: number, -- loudness, 0 to 1
 	world: number,
 	menu: number,
+	fov: number, -- how wide the view is, in degrees
+	bob: number, -- how much the head goes with every step, 0 to 1
+	aimPress: boolean, -- one press aims and the next one stops
+	leanPress: boolean,
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
 }
 
-type Range = { id: string, name: string, from: number, to: number, step: number, usual: number }
+export type Range = {
+	id: string,
+	name: string,
+	hint: string?,
+	from: number,
+	to: number,
+	step: number,
+	usual: number,
+	unit: "%" | "°" | nil,
+}
+export type Switch = { id: string, name: string, hint: string?, off: string, on: string }
 
 local Settings = {}
 
 Settings.MOUSE = {
 	{ id = "mouse", name = "Mouse speed", from = 0.1, to = 3, step = 0.1, usual = 1 },
-	{ id = "aim", name = "While aiming", from = 0.1, to = 2, step = 0.1, usual = 1 },
+	{ id = "aim", name = "Mouse speed while aiming", from = 0.1, to = 2, step = 0.1, usual = 1 },
 } :: { Range }
 
 Settings.VOLUME = {
-	{ id = "all", name = "Everything", from = 0, to = 1, step = 0.05, usual = 1 },
-	{ id = "world", name = "The world", from = 0, to = 1, step = 0.05, usual = 1 },
-	{ id = "menu", name = "Menus", from = 0, to = 1, step = 0.05, usual = 1 },
+	{ id = "all", name = "Everything", from = 0, to = 1, step = 0.05, usual = 1, unit = "%" },
+	{
+		id = "world",
+		name = "The world",
+		hint = "Shots, steps, doors, the wind",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "menu",
+		name = "Menus",
+		hint = "Clicks, and moving things in your gear",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
 } :: { Range }
+
+Settings.VIEW = {
+	{
+		id = "fov",
+		name = "Field of view",
+		hint = "A wider view makes what is ahead of you smaller",
+		from = 60,
+		to = 90,
+		step = 1,
+		usual = 70,
+		unit = "°",
+	},
+	{
+		id = "bob",
+		name = "Head movement",
+		hint = "How much the view moves with every step",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+} :: { Range }
+
+Settings.SWITCHES = {
+	{ id = "aimPress", name = "Aim", off = "Hold", on = "Press once" },
+	{ id = "leanPress", name = "Lean", off = "Hold", on = "Press once" },
+} :: { Switch }
 
 local function fit(range: Range, value: unknown): number
 	if type(value) ~= "number" or value ~= value then
@@ -43,7 +103,10 @@ function Settings.clean(raw: unknown): Settings
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
 	}
-	for _, list in { Settings.MOUSE, Settings.VOLUME } do
+	for _, switch in Settings.SWITCHES do
+		new[switch.id] = from[switch.id] == true
+	end
+	for _, list in { Settings.MOUSE, Settings.VOLUME, Settings.VIEW } do
 		for _, range in list do
 			new[range.id] = fit(range, from[range.id])
 		end

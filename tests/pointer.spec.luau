@@ -474,4 +474,62 @@ return {
 		input.InputEnded.fire(button)
 		assert(#world.asked == 0, "it fell on the ground")
 	end,
+
+	["what lies over every page takes the press alone"] = function()
+		local world = client(1920, 1080)
+		local input = world.input
+		local button = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = "Unknown" }
+		local over, got = true, 0
+		world.load("Pointer").onCovered(function()
+			got += if over then 1 else 0
+			return over
+		end)
+		input.mouse = world.at("bandage")
+		input.down = { LeftControl = true }
+		local function click()
+			input.InputBegan.fire(button, true)
+			world.pass(0.05)
+			input.InputEnded.fire(button)
+			world.pass(0.05)
+		end
+		click()
+		assert(got == 1 and #world.asked == 0, "the page heard it too")
+		over = false
+		click()
+		assert(only(world).name == "pick")
+	end,
+
+	["pressed once it stays, until it's pressed again or you run"] = function()
+		local world = client(1920, 1080)
+		local Input = world.load("Input")
+		world.load("InventoryScreen").close()
+		local keyboard = Enum.UserInputType.Keyboard
+		local aim = { UserInputType = Enum.UserInputType.MouseButton2, KeyCode = "Unknown" }
+		local run = { UserInputType = keyboard, KeyCode = Enum.KeyCode.LeftShift }
+		local left = { UserInputType = keyboard, KeyCode = Enum.KeyCode.Q }
+		local right = { UserInputType = keyboard, KeyCode = Enum.KeyCode.E }
+		local function tap(key: any)
+			world.input.InputBegan.fire(key, false)
+			world.input.InputEnded.fire(key)
+		end
+		tap(aim)
+		assert(not Input.held("aim"), "it stays without having been asked to")
+		for _, action in { "aim", "leanLeft", "leanRight" } do
+			Input.latch(action, true)
+		end
+		tap(aim)
+		assert(Input.held("aim"))
+		tap(aim)
+		assert(not Input.held("aim"))
+		tap(aim)
+		tap(left)
+		assert(Input.held("aim") and Input.held("leanLeft"))
+		tap(right)
+		assert(Input.held("leanRight") and not Input.held("leanLeft"))
+		tap(run)
+		assert(not Input.held("aim") and not Input.held("leanRight"))
+		tap(aim)
+		Input.latch("aim", false)
+		assert(not Input.held("aim"), "it stays after switching back")
+	end,
 }
