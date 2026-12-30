@@ -15,6 +15,7 @@ local Travel = require(ServerScriptService.Common.Travel)
 local Returning = {}
 
 local ENDED = "The raid ended while you were gone. Your soldier didn't get out"
+local REFUSED = 2
 local LOOK = 0.5 -- seconds between looks at the answer
 local AGAIN = 10 -- and at the raid
 
@@ -23,7 +24,8 @@ local asked: { [Player]: Saves.Away } = {}
 local going: { [Player]: Saves.Away } = {}
 
 local function lost(player: Player, away: Saves.Away): string?
-	if os.time() >= away.till then
+	-- A server that crashed can't say that it is gone, so its raid says no each time.
+	if os.time() >= away.till or (away.refused or 0) >= REFUSED then
 		return ENDED
 	end
 	local raid = Rosters.read(away.raid)

@@ -12,7 +12,7 @@ export type Now = {
 	left: number, -- seconds until the raid is over
 	sure: boolean, -- "Give up" was pressed once
 	going: boolean, -- on the way back
-	place: string, -- the town's name
+	place: string, -- where the raid is
 }
 
 local ReturnLayout = {}
@@ -45,7 +45,7 @@ function ReturnLayout.solve(now: Now): Sheet.Sheet
 			"Go back before the raid is over, or everything on them is lost.",
 		}
 	do
-		y = Look.words(sheet, x, y, w, s, line, { size = Look.head, colour = Look.text })
+		y = Look.words(sheet, x, y, w, s, line, { size = 40, colour = Look.text })
 	end
 	y += px(34)
 	Look.words(sheet, x, y, w, s, Sheet.clock(math.max(0, math.ceil(now.left))), { size = 62, bold = true })

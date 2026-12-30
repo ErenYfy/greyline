@@ -27,7 +27,7 @@ function Returning.solve(width: number, height: number): Sheet.Sheet
 		left = (till or 0) - workspace:GetServerTimeNow(),
 		sure = sure,
 		going = going,
-		place = Grounds.TOWN,
+		place = (Grounds.get(Grounds.NOW) :: Grounds.Ground).name,
 	})
 end
 
