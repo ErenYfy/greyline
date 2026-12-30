@@ -128,14 +128,9 @@ function Characters.remove(player: Player)
 	end
 end
 
--- On the edge of a roof there is nothing right below them, so look around too.
-local AROUND = {
-	Vector3.zero,
-	Vector3.new(1.6, 0, 0),
-	Vector3.new(-1.6, 0, 0),
-	Vector3.new(0, 0, 1.6),
-	Vector3.new(0, 0, -1.6),
-}
+-- On the edge of a roof there is nothing right below them, and somebody halfway
+-- over a thin fence is beside it, so a wide slab is lowered instead of a line.
+local SLAB = Vector3.new(3.4, 0.1, 3.4)
 
 local function grounded(position: Vector3): boolean
 	if position.Y < Ground.WATER + HIP then
@@ -143,10 +138,13 @@ local function grounded(position: Vector3): boolean
 	end
 	local params = RaycastParams.new()
 	params.CollisionGroup = "Debris" -- passes through people
-	for _, side in AROUND do
-		if workspace:Raycast(position + side, Vector3.new(0, -FEET, 0), params) then
-			return true
-		end
+	local down = Vector3.new(0, -FEET, 0)
+	-- The slab doesn't see what it starts in, such as the wall next to them.
+	if
+		workspace:Raycast(position, down, params)
+		or workspace:Blockcast(CFrame.new(position), SLAB, down, params)
+	then
+		return true
 	end
 	for _, ladder in CollectionService:GetTagged("Ladder") do
 		local away = (ladder :: BasePart).Position - position
