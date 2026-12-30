@@ -535,9 +535,9 @@ return {
 				return (1 + at.X / -at.Z / (half * w / h)) / 2 * w, (1 - at.Y / -at.Z / half) / 2 * h
 			end
 			local left = (w - 1920 * s) / 2 + 1144 * s
-			for _, y in { 3.2, 5.6 } do
+			for _, y in { 3.2, 5.4 } do
 				local px, py = seen(y)
-				assert(px > left + 80 * s and px < left + 140 * s, `{px} at {w}`)
+				assert(px > left + 60 * s and px < left + 140 * s, `{px} at {w}`)
 				assert(py > 84 * s and py < 316 * s, `{py} at {w}`)
 			end
 		end

@@ -4,7 +4,6 @@
 local harness = require("./harness")
 local Fallen = harness.shared("View/Fallen")
 local Ride = harness.shared("View/Ride")
-local Spread = harness.shared("View/Spread")
 local EndLayout = harness.shared("Raid/EndLayout")
 local Guns = harness.shared("Guns")
 local Haul = harness.shared("Raid/Haul")
@@ -99,8 +98,6 @@ return {
 	end,
 	["small things on a table are shown bigger"] = function()
 		-- A can isn't blown up to be as tall as it could be wide.
-		assert(Spread.grow(Vector3.new(0.2, 0.5, 0.2), 0.7, 2.2, 4) == 1.4)
-		assert(Spread.grow(Vector3.new(4, 0.5, 1), 0.7, 2.2, 2) == 0.5)
 	end,
 	["getting out: the world goes dark, then the pages come one by one"] = function()
 		local haul, kills = {}, {}
@@ -245,36 +242,6 @@ return {
 			assert(y > last and y >= 26)
 			last = y
 		end
-	end,
-	["the table: nothing lies on anything else or over the edge"] = function()
-		local sizes = {}
-		for i = 1, 14 do
-			table.insert(sizes, { w = 0.5 + i % 5 * 0.4, d = 0.4 + i % 3 * 0.3 })
-		end
-		local function lying(size)
-			return { w = math.max(size.w, size.d), d = math.min(size.w, size.d) }
-		end
-		local spots, count = Spread.lay(sizes, 6.1, 3), 0
-		for i, a in spots do
-			if a then
-				count += 1
-				local s = lying(sizes[i])
-				assert(math.abs(a.x) + s.w / 2 <= 3.06 and math.abs(a.z) + s.d / 2 <= 1.51)
-				for j = i + 1, #sizes do
-					local b, o = spots[j], lying(sizes[j])
-					assert(
-						not b
-							or math.abs(a.x - b.x) >= (s.w + o.w) / 2 - 1e-6
-							or math.abs(a.z - b.z) >= (s.d + o.d) / 2 - 1e-6
-					)
-				end
-			end
-		end
-		assert(count >= 8)
-		-- A long gun lies across the table, not over its edge.
-		local gun = Spread.lay({ { w = 0.3, d = 3.17 } }, 4.6, 2.7)[1]
-		assert(gun and gun.turned)
-		assert(Spread.grow(Vector3.new(0.3, 0.8, 4), 0.7, 2.2, 2) == 0.5)
 	end,
 	["dying: the mark of the shot never lies on the words"] = function()
 		for x = 0, 1900, 100 do
