@@ -62,6 +62,7 @@ KEYS.mouse = {
 	{ key = "Shift", text = "Take half" },
 	{ key = "Right click", text = "More" },
 }
+local DRAG: Look.Key = { key = "Drag", text = "Medicine onto a part of the body" }
 local CLOSE: { [string]: Look.Key? } = {
 	mouse = { key = "Tab", text = "Close" },
 	pad = { key = "B", text = "Close" },
@@ -177,7 +178,8 @@ local function tools(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, look: L
 	})
 end
 
--- In the lobby only what you wear lets the soldier behind it through.
+-- In the lobby only what you wear lets the soldier behind it through, or the
+-- middle of the page with your health.
 local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	if look.money == nil or look.map then
@@ -187,6 +189,14 @@ local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	end
 	local from = layout.columns.carried.x - math.floor(24 * layout.scale)
 	local soft = math.floor(170 * layout.scale)
+	if look.health then
+		local list = layout.soldier.x - math.floor(60 * layout.scale)
+		add(sheet, { x = 0, y = 0, w = list, h = look.height, fill = Look.back, fade = 0.3 })
+		add(
+			sheet,
+			{ x = list, y = 0, w = soft, h = look.height, fill = Look.back, fade = 0.3, fades = "right" }
+		)
+	end
 	add(sheet, { x = 0, y = 0, w = from, h = look.height, fill = Look.back, fade = 0.72 })
 	add(
 		sheet,
@@ -200,7 +210,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = layout.scale
 	local h = math.floor(BAR * s)
-	local edge = layout.soldier.x
+	local edge = layout.edge
 	local right = look.width - edge
 	add(sheet, { x = 0, y = 0, w = look.width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = h, w = look.width, h = 1, fill = Look.line })
@@ -241,24 +251,11 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			action = if on then nil else { name = "tab", arg = tab },
 		})
 	end
-	x += tabW * #tabs + math.floor(24 * s)
-	-- With your wounds on the page there is no room for them at your feet.
-	for _, meter in if look.health and look.money == nil then look.meters else {} do
-		Look.meter(
-			sheet,
-			x,
-			math.floor(14 * s),
-			math.floor(190 * s),
-			s,
-			meter.name,
-			meter.value,
-			meter.share,
-			meter.colour
-		)
-		x += math.floor(216 * s)
-	end
 	local device = look.device or "mouse"
-	local keys = if look.map then {} else table.clone(KEYS[device])
+	local keys = if look.map
+		then {}
+		elseif look.health then (if look.health.body then { DRAG } else {})
+		else table.clone(KEYS[device])
 	if look.money then
 		local text = `{Sheet.number(look.money)} Marks`
 		local w = Look.width(text, 30, s) + math.floor(30 * s)
@@ -275,7 +272,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			align = "right",
 		})
 		Look.keys(sheet, right - w, 0, h, s, keys)
-		if look.map == nil then
+		if look.map == nil and look.health == nil then
 			tools(sheet, layout, look)
 		end
 		Look.nav(sheet, look.width, look.height, s, "stash")
@@ -356,7 +353,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		end
 	end
 	for _, tile in layout.tiles do
-		if not seen(tile :: any) or (tile.slot and tile.w > layout.cell) then
+		if look.health or not seen(tile :: any) or (tile.slot and tile.w > layout.cell) then
 			continue
 		end
 		local column = layout.columns[tile.column]
@@ -374,12 +371,26 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			fade = if look.dragging == tile.item.uid then ON_THE_MOUSE elseif away then STEPPED_BACK else nil,
 		})
 	end
+	local meters = look.meters
 	if look.health then
 		columns.worn = HealthSheet.build(look.health)
-	else
-		local box, column = layout.stats, layout.columns.worn
-		stats(columns.worn, box.x - column.x, box.y - column.y, box.w, box.h, s, look.meters)
+		local other = layout.columns.other
+		HealthSheet.remedies(
+			columns.other,
+			look.health,
+			layout.remedies or {},
+			other.x,
+			other.y,
+			look.dragging
+		)
+		-- Your health is over your soldier already, and big.
+		meters = table.clone(meters)
+		if meters[1] and meters[1].name == "Health" then
+			table.remove(meters, 1)
+		end
 	end
+	local box, column = layout.stats, layout.columns.worn
+	stats(columns.worn, box.x - column.x, box.y - column.y, box.w, box.h, s, meters)
 	return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
 end
 

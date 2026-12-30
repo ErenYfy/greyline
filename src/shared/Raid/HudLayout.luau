@@ -10,7 +10,6 @@ local Items = require("../Items")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
-local Story = require("./Story")
 local Style = require("../Menu/Style")
 
 export type View = {
@@ -29,7 +28,6 @@ export type View = {
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	showing: boolean, -- the clock and the ways out
-	me: Vector3?,
 	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number? }?,
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
@@ -72,14 +70,6 @@ HudLayout.KEYS = {
 	"[O]  Time and ways out",
 	"[P]  Settings and all keys",
 }
-local WINDS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
-
--- North on the map is -Z.
-function HudLayout.heading(from: Vector3, to: Vector3): string
-	local turn = math.atan2(to.X - from.X, -(to.Z - from.Z)) / (math.pi / 4)
-	return WINDS[math.floor(turn + 0.5) % 8 + 1]
-end
-
 local function itemName(id: string): string
 	local def = Items.get(id)
 	return if def then def.name else id
@@ -226,7 +216,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def and (not exit.open or HudLayout.asks(def) ~= "") then
-			w = px(500, s)
+			w = px(420, s)
 		end
 	end
 	for i = 1, math.min(#view.quests, QUESTS) do
@@ -250,20 +240,10 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def then
-			local where = ""
-			if view.me then
-				local metres = (exit.position - view.me).Magnitude / Story.METRE
-				where = `{HudLayout.heading(view.me, exit.position)}  {math.floor(metres + 0.5)} m`
-			end
 			local note = if exit.open then HudLayout.asks(def) else "Closed today"
 			local colour = if exit.open then Look.text else Look.dim
-			Look.words(sheet, x, y, px(205, s), s, def.name, { colour = colour })
-			Look.words(sheet, x + px(210, s), y, px(165, s), s, note, { colour = Look.dim })
-			Look.words(sheet, x + w - px(120, s), y, px(120, s), s, where, {
-				bold = exit.open,
-				colour = colour,
-				align = "right",
-			})
+			Look.words(sheet, x, y, w, s, def.name, { colour = colour })
+			Look.words(sheet, x, y, w, s, note, { colour = Look.dim, align = "right" })
 		end
 		y += row
 	end

@@ -1,7 +1,8 @@
 --!strict
--- The profile page of the lobby: how the raids went, your records and the last
--- raids, with your soldier between them for real (Menu/Set); and as pages of
--- their own what you are good at, awards, and how you stand among everybody.
+-- The profile page of the lobby: your soldier on the left for real (Menu/Set) with
+-- who they are, and beside them everything your raids came to; and as pages of
+-- their own what you are good at, awards, and how you stand among everybody. It
+-- uses a wide screen up to its edges.
 local Awards = require("./Awards")
 local Boards = require("./Boards")
 local Levels = require("./Levels")
@@ -9,6 +10,7 @@ local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Quests = require("./Quests")
 local Record = require("./Record")
+local Set = require("../Menu/Set")
 local Sheet = require("../Menu/Sheet")
 local Skills = require("./Skills")
 
@@ -21,6 +23,7 @@ export type View = {
 	notes: { [string]: string }?,
 	news: { string }?,
 	tab: Tab?,
+	day: number?, -- days since 1970
 	boards: { [string]: { Boards.Row } }?, -- nil until the server answered
 }
 
@@ -65,36 +68,50 @@ local function line(sheet: Sheet.Sheet, at: Column, y: number, h: number, name: 
 	Sheet.box(sheet, at.x, y + h - 1, at.w, 1, Look.line, 0.5)
 end
 
--- Who you are, and the raids in six numbers.
-local function who(sheet: Sheet.Sheet, view: View, progress: Quests.Progress, at: Column): number
-	local s, record = at.s, progress.record
+-- Under your soldier: name, level and how far it is to the next one.
+local function who(sheet: Sheet.Sheet, view: View, progress: Quests.Progress, at: Column)
+	local s = at.s
 	local now = Levels.of(progress.xp)
-	local y = Look.words(sheet, at.x, at.y, at.w * 0.72, s, view.name, { size = 44, bold = true })
-	Look.words(sheet, at.x, at.y + 12 * s, at.w, s, `Level {now.level}`, {
-		size = 34,
-		bold = true,
-		align = "right",
+	local h = at.bottom - at.y
+	Look.surface(sheet, at.x, at.y, at.w, h)
+	Sheet.box(sheet, at.x, at.y, h, h, Look.cell, 0.1)
+	Look.words(sheet, at.x, at.y + 8 * s, h, s, "Level", {
+		size = Look.small,
+		colour = Look.dim,
+		align = "middle",
 	})
-	y += 6 * s
-	bar(sheet, at.x, y, at.w, s, if now.needed > 0 then now.into / now.needed else 1)
-	y = Look.words(
+	Look.words(sheet, at.x, at.y + 34 * s, h, s, tostring(now.level), {
+		size = 66,
+		bold = true,
+		align = "middle",
+	})
+	local pad = math.floor(22 * s)
+	local x, w = at.x + h + pad, at.w - h - pad * 2
+	Page.fit(sheet, x, at.y + 10 * s, w, 50 * s, s, view.name, { size = 40, bold = true })
+	bar(sheet, x, at.y + 70 * s, w, s, if now.needed > 0 then now.into / now.needed else 1)
+	Look.words(
 		sheet,
-		at.x,
-		y + 12 * s,
-		at.w,
+		x,
+		at.y + 84 * s,
+		w,
 		s,
 		if now.needed > 0
 			then `{Sheet.number(now.needed - now.into)} experience to level {now.level + 1}`
 			else "The highest level there is",
 		{ size = Look.small, colour = Look.dim }
-	) + 20 * s
+	)
+end
+
+-- The raids in six numbers, side by side.
+local function figures(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column): number
+	local s, record = at.s, progress.record
 	local enemies, players = Record.killed(record)
 	local out = if record.raids > 0 then math.floor(record.outs / record.raids * 100 + 0.5) else 0
 	local done = 0
 	for _, quest in Quests.list do
 		done += if Quests.done(progress, quest.id) then 1 else 0
 	end
-	local figures = {
+	local list = {
 		{ Sheet.number(record.raids), "Raids" },
 		{ `{out} %`, "Got out alive" },
 		{ PlayerLayout.time(record.seconds), "In raids" },
@@ -102,138 +119,343 @@ local function who(sheet: Sheet.Sheet, view: View, progress: Quests.Progress, at
 		{ Sheet.number(players), "Players killed" },
 		{ `{done}`, "Quests finished" },
 	}
-	local gap, h = math.floor(8 * s), math.floor(96 * s)
-	local w = (at.w - gap * 2) // 3
-	for i, one in figures do
-		local x = at.x + (i - 1) % 3 * (w + gap)
-		local top = math.floor(y) + (i - 1) // 3 * (h + gap)
-		Look.surface(sheet, x, top, w, h)
-		Look.words(sheet, x + 18 * s, top + 8 * s, w - 24 * s, s, one[1], { size = 38, bold = true })
-		Look.words(sheet, x + 18 * s, top + 58 * s, w - 24 * s, s, one[2], {
+	local gap, h = math.floor(8 * s), math.floor(104 * s)
+	local w = (at.w - gap * (#list - 1)) // #list
+	for i, one in list do
+		local x = at.x + (i - 1) * (w + gap)
+		Look.surface(sheet, x, at.y, w, h)
+		Page.fit(sheet, x + 16 * s, at.y + 8 * s, w - 24 * s, 54 * s, s, one[1], { size = 40, bold = true })
+		Look.words(sheet, x + 16 * s, at.y + 66 * s, w - 20 * s, s, one[2], {
 			size = Look.small,
 			colour = Look.dim,
 		})
 	end
-	return math.floor(y) + 2 * (h + gap)
+	return at.y + h
 end
 
-local function records(sheet: Sheet.Sheet, record: Record.State, at: Column)
+type Fact = { string? }
+
+-- What came of the raids, the fights and the bosses, in three lists.
+local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): number
 	local s = at.s
-	local function some(value: number, text: string): string?
-		return if value > 0 then text else nil
+	local function some(value: number, text: string?): string?
+		return if value > 0 then text or Sheet.number(value) else nil
 	end
-	local best = {
-		{ "Raids survived in a row", some(record.bestStreak, `{record.bestStreak}`) },
-		{ "Most brought out", some(record.bestFound, `{Sheet.number(record.bestFound)}`) },
-		{ "Most kills in one raid", some(record.bestKills, `{record.bestKills}`) },
-		{ "Farthest kill", some(record.farthest, `{record.farthest} m`) },
-		{ "Kills with a headshot", some(record.heads, Sheet.number(record.heads)) },
-		{ "Drifter runs", some(record.runs, `{record.runs}`) },
-	}
-	-- Side by side: your best, and the bosses.
-	local gap = math.floor(32 * s)
-	local w = (at.w - gap) // 2
-	local left: Column = { x = at.x, y = at.y, w = w, bottom = at.bottom, s = s }
-	local right: Column = { x = at.x + w + gap, y = at.y, w = w, bottom = at.bottom, s = s }
-	local y = Look.heading(sheet, left.x, at.y, w, s, "Your best")
-	Look.heading(sheet, right.x, at.y, w, s, "Bosses killed")
-	local h = math.min(math.floor(52 * s), (at.bottom - y) // math.max(#best, #Record.BOSSES))
-	for i, one in best do
-		line(sheet, left, y + (i - 1) * h, h, one[1] :: string, one[2])
+	local enemies, players = Record.killed(record)
+	local kills, died = enemies + players, record.raids - record.outs - record.missing
+	local function share(value: number, of: number): string
+		return `{Sheet.number(value)}  ·  {math.floor(value / math.max(1, of) * 100 + 0.5)} %`
 	end
-	for i, boss in Record.BOSSES do
+	local function each(value: number, of: number): string
+		return string.format("%.1f", value / math.max(1, of))
+	end
+	local bosses: { Fact } = {}
+	for _, boss in Record.BOSSES do
 		local name = string.gsub(Quests.who[boss][1], "^the ", "The ")
-		local count = record.kills[boss] or 0
-		line(sheet, right, y + (i - 1) * h, h, name, some(count, `{count}`))
+		table.insert(bosses, { name, some(record.kills[boss] or 0) })
 	end
+	local lists: { { name: string, facts: { Fact } } } = {
+		{
+			name = "Raids",
+			facts = {
+				{ "Got out", some(record.outs) },
+				{ "Died", some(died) },
+				{ "Ran out of time", some(record.missing) },
+				{ "Most survived in a row", some(record.bestStreak) },
+				{ "Most brought out", some(record.bestFound) },
+				{ "Drifter runs", some(record.runs) },
+			},
+		},
+		{
+			name = "Fights",
+			facts = {
+				{ "Kills in a raid", some(kills, each(kills, record.raids)) },
+				{ "Kills for each death", some(kills, each(kills, died)) },
+				{ "With a headshot", some(record.heads, share(record.heads, kills)) },
+				{ "Most in one raid", some(record.bestKills) },
+				{ "Farthest kill", some(record.farthest, `{record.farthest} m`) },
+				{ "Drifters killed", some(record.kills.drifter or 0) },
+			},
+		},
+		{ name = "Bosses killed", facts = bosses },
+	}
+	local gap = math.floor(32 * s)
+	local w = (at.w - gap * 2) // 3
+	local h = math.floor(44 * s)
+	local y = at.y
+	for i, list in lists do
+		local column: Column = { x = at.x + (i - 1) * (w + gap), y = at.y, w = w, bottom = at.bottom, s = s }
+		y = Look.heading(sheet, column.x, at.y, w, s, list.name)
+		for n, fact in list.facts do
+			line(sheet, column, y + (n - 1) * h, h, fact[1] :: string, fact[2])
+		end
+	end
+	return y + 6 * h
 end
 
 local WORDS: { [Record.Outcome]: string } =
 	{ extracted = "Got out", died = "Died", missing = "Ran out of time" }
 
-local function last(sheet: Sheet.Sheet, record: Record.State, at: Column)
-	local s = at.s
-	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Last raids", "Marks brought out")
-	if #record.last == 0 then
-		Look.words(sheet, at.x, y, at.w, s, "Your raids show up here", { colour = Look.dim })
-		return
-	end
-	local gap = math.floor(6 * s)
-	local h = math.min(math.floor(76 * s), (at.bottom - y) // Record.LAST - gap)
-	for _, raid in record.last do
-		local out = raid.outcome == "extracted"
-		Look.surface(sheet, at.x, y, at.w, h)
-		Sheet.box(sheet, at.x, y, math.max(3, math.floor(5 * s)), h, if out then Look.good else Look.bad)
-		local x, w = at.x + math.floor(20 * s), at.w - math.floor(38 * s)
-		Look.words(
-			sheet,
-			x,
-			y + h // 2 - 31 * s,
-			w,
-			s,
-			if out and raid.exit then raid.exit else WORDS[raid.outcome],
+-- The last raids as a table, the newest on top.
+local function last(sheet: Sheet.Sheet, area: Page.Area, record: Record.State, at: Column)
+	local s, px = at.s, area.px
+	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Last raids")
+	local pad = px(16)
+	-- Where each column ends, in shares of the table.
+	local names = { "Result", "Way out", "Time", "Kills", "Brought out" }
+	local starts, ends = { 0, 0.25, 0.52, 0.68, 0.79 }, { 0.25, 0.52, 0.67, 0.78, 1 }
+	local titles: { Page.Title } = {}
+	for i, name in names do
+		local from = pad + (at.w - pad * 2) * starts[i]
+		table.insert(
+			titles,
 			{
-				bold = true,
-				colour = if out then Look.text else Look.dim,
-			}
+				at = from,
+				w = pad + (at.w - pad * 2) * ends[i] - from,
+				text = name,
+				align = if i > 2 then "right" else "left",
+			} :: Page.Title
 		)
-		local kills = if raid.kills == 1 then "1 kill" else `{raid.kills} kills`
-		Look.words(sheet, x, y + h // 2 + 1 * s, w, s, `{PlayerLayout.time(raid.time)}, {kills}`, {
-			size = Look.small,
-			colour = Look.dim,
-		})
-		if out then
-			Page.word(sheet, x, y, w, h, s, Sheet.number(raid.found), {
-				size = Look.head,
-				bold = true,
-				align = "right",
+	end
+	local top = px(36)
+	Page.titles(sheet, area, at.x, y, at.w, top, titles)
+	y += top
+	local h = (at.bottom - y) // Record.LAST
+	for i = 1, Record.LAST do
+		local raid = record.last[i]
+		Page.row(sheet, at.x, y, at.w, h, i % 2 == 1)
+		if raid then
+			local out = raid.outcome == "extracted"
+			Sheet.box(sheet, at.x, y, math.max(3, px(5)), h - 1, if out then Look.good else Look.bad)
+			local words = {
+				WORDS[raid.outcome],
+				if out and raid.exit then raid.exit else "",
+				PlayerLayout.time(raid.time),
+				tostring(raid.kills),
+				if out then Sheet.number(raid.found) else "Nothing",
+			}
+			for n, title in titles do
+				Page.fit(sheet, at.x + title.at, y, title.w, h, s, words[n], {
+					size = math.min(Look.body, h / s * 0.66),
+					bold = n == 1 or n == 5 and out,
+					colour = if out or n == 1 then Look.text else Look.dim,
+					align = title.align,
+				})
+			end
+		elseif i == 1 then
+			Page.word(sheet, at.x + pad, y, at.w - pad * 2, h, s, "Your raids show up here", {
+				colour = Look.dim,
 			})
 		end
-		y += h + gap
+		y += h
 	end
 end
 
-local function skills(sheet: Sheet.Sheet, saved: Skills.Saved, at: Column)
+type Near = { award: Awards.Award, now: number, place: number }
+
+-- The awards you are closest to, and the way to all of them.
+local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	local s = at.s
-	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Skills", "They get better by using them") + 6 * s
-	local gap = math.floor(14 * s)
-	local rows = math.ceil(#Skills.list / 2)
-	local w = (at.w - gap) // 2
-	local h = math.floor(math.min(200 * s, (at.bottom - y - 50 * s) / rows - gap))
+	local got = 0
+	local open: { Near } = {}
+	for i, award in Awards.list do
+		local now, done = Awards.at(award, progress)
+		if done then
+			got += 1
+		else
+			table.insert(open, { award = award, now = now, place = i })
+		end
+	end
+	table.sort(open, function(a: Near, b: Near)
+		local one, two = a.now / a.award.goal, b.now / b.award.goal
+		return if one == two then a.place < b.place else one > two
+	end)
+	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Next awards", `{got} of {#Awards.list}`)
+	local button, gap = math.floor(48 * s), math.floor(6 * s)
+	local rows = 4
+	local h = (at.bottom - button - y) // rows - gap
+	for i = 1, math.min(rows, #open) do
+		local award, now = open[i].award, open[i].now
+		Look.surface(sheet, at.x, y, at.w, h)
+		local x, w = at.x + 16 * s, at.w - 32 * s
+		local top = y + (h - 72 * s) / 2
+		local count = `{Sheet.number(now)} / {Sheet.number(award.goal)}`
+		local countW = Look.width(count, Look.small, s)
+		Page.fit(sheet, x, top, w - countW, 30 * s, s, award.name, { bold = true })
+		Page.word(
+			sheet,
+			x,
+			top,
+			w,
+			30 * s,
+			s,
+			count,
+			{ size = Look.small, colour = Look.dim, align = "right" }
+		)
+		Page.fit(sheet, x, top + 31 * s, w, 25 * s, s, award.words, { size = Look.small, colour = Look.dim })
+		bar(sheet, x, top + 65 * s, w, s, now / award.goal)
+		y += h + gap
+	end
+	Look.button(sheet, at.x, at.bottom - button, at.w, button, s, {
+		text = "All awards",
+		middle = true,
+		action = { name = "playerTab", arg = "awards" },
+	})
+end
+
+-- What of it changes, where that isn't clear from the skill's words.
+local OF: { [Skills.Id]: string } = { medic = " time", hands = " time", search = " time" }
+
+-- What everybody knows of each skill.
+local LIKE: { [Skills.Id]: string } = {
+	endurance = "energy_voltra",
+	strength = "pack_grimwald_bergen",
+	recoil = "ar556_sentry",
+	medic = "medkit_field",
+	hands = "mag_ar556_30",
+	search = "case_items",
+}
+
+-- Fifty steps in groups of ten: the end of each group is never lost again.
+local function steps(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, level: number)
+	local between = math.max(2, math.floor(8 * s))
+	local group = (w - between * (Skills.MAX // Skills.KEEP - 1)) / (Skills.MAX // Skills.KEEP)
+	local thin = math.max(1, math.floor(2 * s))
+	local each = (group + thin) / Skills.KEEP
+	for i = 0, Skills.MAX - 1 do
+		local left = x + i // Skills.KEEP * (group + between) + i % Skills.KEEP * each
+		local on = i < level
+		Sheet.box(
+			sheet,
+			math.floor(left),
+			y,
+			math.max(1, math.floor(each - thin)),
+			h,
+			if on then Look.bone else Look.line,
+			if on then nil else 0.4
+		)
+	end
+end
+
+local function skills(sheet: Sheet.Sheet, view: View, saved: Skills.Saved, at: Column)
+	local s = at.s
+	local gap, across = math.floor(14 * s), 3
+	local y = Look.heading(
+		sheet,
+		at.x,
+		at.y,
+		at.w,
+		s,
+		"Skills",
+		"They get better by using them, and rusty without. Every tenth level stays."
+	) + 4 * s
+	local rows = math.ceil(#Skills.list / across)
+	local w = (at.w - gap * (across - 1)) // across
+	local h = math.floor((at.bottom - y + gap) / rows - gap)
 	for i, def in Skills.list do
 		local level = Skills.level(saved, def.id)
 		local points = if saved[def.id] then saved[def.id].points else 0
 		local from, to = Skills.start(level), Skills.start(level + 1)
-		local share = if level < Skills.MAX then math.clamp((points - from) / (to - from), 0, 1) else 1
-		local left, top = at.x + (i - 1) % 2 * (w + gap), y + (i - 1) // 2 * (h + gap)
-		Look.surface(sheet, left, top, w, h)
-		local x, room = left + 26 * s, w - 52 * s
-		Look.words(sheet, x, top + 18 * s, room, s, def.name, { size = 34, bold = true })
-		Look.words(sheet, x, top + 10 * s, room, s, tostring(level), {
-			size = 48,
+		local top = level >= Skills.MAX
+		local left, up = at.x + (i - 1) % across * (w + gap), math.floor(y) + (i - 1) // across * (h + gap)
+		Look.surface(sheet, left, up, w, h)
+		local pad = math.floor(22 * s)
+		local x, room = left + pad, w - pad * 2
+		local picture = math.floor(112 * s)
+		Look.slot(sheet, x, up + pad, picture, picture, s, { label = "" })
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = up + pad,
+				w = picture,
+				h = picture,
+				picture = LIKE[def.id],
+				pad = 0.14,
+				fade = if level > 0 then nil else 0.5,
+			} :: Sheet.Element
+		)
+		local beside = x + picture + math.floor(20 * s)
+		local levelW = math.floor(120 * s)
+		local words = left + w - pad - levelW - beside
+		Page.fit(sheet, beside, up + pad, words, 44 * s, s, def.name, { size = 34, bold = true })
+		for n, text in Look.lines(def.what, words, Look.body, s) do
+			Look.words(sheet, beside, up + pad + (46 + (n - 1) * 29) * s, words, s, text)
+		end
+		Look.words(sheet, left + w - pad - levelW, up + pad - 10 * s, levelW, s, tostring(level), {
+			size = 72,
 			bold = true,
 			align = "right",
 			colour = if level > 0 then Look.text else Look.dim,
 		})
-		local effect = if level > 0 then `{def.what}, {percent(Skills.effect(saved, def.id))}` else def.what
-		Look.words(sheet, x, top + 70 * s, room, s, effect, {
-			colour = if level > 0 then Look.good else Look.text,
+		Look.words(sheet, left + w - pad - levelW, up + pad + 74 * s, levelW, s, `of {Skills.MAX}`, {
+			size = Look.small,
+			align = "right",
+			colour = Look.dim,
 		})
+		-- What stands under it keeps to the bottom, however high a tile is.
+		local low = up + h - pad
 		local how = string.lower(string.sub(def.how, 1, 1)) .. string.sub(def.how, 2)
-		Look.words(
+		Page.fit(sheet, x, low - 26 * s, room, 26 * s, s, `To train it: {how}`, {
+			size = Look.small,
+			colour = Look.dim,
+		})
+		local rest = if view.day then Skills.rest(saved, def.id, view.day) else nil
+		local note = if top
+			then "The highest level"
+			else `{Sheet.number(to - points)} points to level {level + 1}`
+		bar(
 			sheet,
 			x,
-			top + 106 * s,
+			low - 46 * s,
 			room,
 			s,
-			`To train it: {how}`,
-			{ size = Look.small, colour = Look.dim }
+			if top then 1 else math.clamp((points - from) / (to - from), 0, 1)
 		)
-		bar(sheet, x, top + h - 28 * s, room, s, share)
+		Look.words(sheet, x, low - 78 * s, room, s, note, { size = Look.small })
+		if rest then
+			local days = if rest == 1 then "1 day" else `{rest} days`
+			Look.words(
+				sheet,
+				x,
+				low - 78 * s,
+				room,
+				s,
+				if rest > 0 then `Rusty in {days}` else "Getting rusty",
+				{
+					size = Look.small,
+					align = "right",
+					colour = if rest > 0 then Look.dim else Look.amber,
+				}
+			)
+		end
+		steps(sheet, x, low - 112 * s, room, math.floor(18 * s), s, level)
+		-- In the middle: what it does now, and what it can do.
+		local best: Skills.Saved = { [def.id] = { points = Skills.start(Skills.MAX), day = 0 } }
+		-- The next level that is never lost again.
+		local step = math.min(Skills.MAX, (level // Skills.KEEP + 1) * Skills.KEEP)
+		local after: Skills.Saved = { [def.id] = { points = Skills.start(step), day = 0 } }
+		local of = OF[def.id] or ""
+		local values = {
+			{ "Now", if level > 0 then `{percent(Skills.effect(saved, def.id))}{of}` else "Nothing yet" },
+			{ `At level {step}`, `{percent(Skills.effect(after, def.id))}{of}` },
+			{ `At level {Skills.MAX}`, `{percent(Skills.effect(best, def.id))}{of}` },
+		}
+		local first = up + pad + picture
+		local middle = first + (low - 112 * s - first - 62 * s) / 2
+		if step == Skills.MAX then
+			table.remove(values)
+		end
+		for n, value in values do
+			local px = x + (n - 1) * room / 3
+			Look.words(sheet, px, middle, room / 3, s, value[1], { size = Look.small, colour = Look.dim })
+			Look.words(sheet, px, middle + 26 * s, room / 3, s, value[2], {
+				size = 30,
+				bold = true,
+				colour = if n > 1 then Look.dim elseif level > 0 then Look.good else Look.dim,
+			})
+		end
 	end
-	local under = y + rows * (h + gap)
-	local rust = "Skills you don't use for a few days get rusty. Every tenth level stays."
-	Look.words(sheet, at.x, under + 4 * s, at.w, s, rust, { size = Look.small, colour = Look.dim })
 end
 
 local ACROSS = 3
@@ -320,15 +542,49 @@ local function board(sheet: Sheet.Sheet, one: Boards.Board, rows: { Boards.Row }
 	Page.word(sheet, inner.x, top, inner.w, foot, s, Sheet.number(mine), { bold = true, align = "right" })
 end
 
+local WIDER = 420 -- as much as the gear page gets on a wide screen
+local TABS, GAP = 54, 36 -- the row of tabs, and free beside your soldier
+local PLATE = 124 -- your name under them
+
+-- How much wider than usual the page is, and how wide its left side with your soldier.
+local function sides(width: number, s: number): (number, number)
+	local wider = math.clamp(width / s - 1920, 0, WIDER)
+	return wider, 620 + wider * 0.3
+end
+
+-- Where on the screen your soldier stands: under the tabs, over your name.
+function PlayerLayout.soldier(width: number, height: number): Set.Shot
+	local s = math.min(width / 1920, height / 1080)
+	local wider, mine = sides(width, s)
+	local top, bottom = (Look.NAV + 24 + TABS + 24) * s, height - (Look.NAV + 20 + PLATE + 26) * s
+	-- No wider than their side: with a gun they are three quarters as wide as they are high.
+	local tall = math.min(bottom - top, mine * s / 0.8)
+	return {
+		x = (width / 2 - (Page.WIDTH + wider) / 2 * s + mine / 2 * s) / width,
+		top = (bottom - tall) / height,
+		bottom = bottom / height,
+		field = 32,
+		turn = 3,
+		tip = -4,
+	}
+end
+
 function PlayerLayout.solve(view: View): Sheet.Sheet
 	local progress, tab = view.progress, view.tab or "raids"
+	local s = math.min(view.width / 1920, view.height / 1080)
+	local wider, mine = sides(view.width, s)
 	local sheet, area = Page.start(
 		view.width,
 		view.height,
-		if progress and tab == "raids" then { 800, 1272 } else nil,
+		if progress and tab == "raids"
+			then { -wider / 2 - Look.EDGE, Look.EDGE - wider / 2 + mine + 110 }
+			else nil,
 		Page.VEIL
 	)
-	local s, px = area.s, area.px
+	local px = area.px
+	area.x -= px(wider / 2)
+	area.w += px(wider)
+	local whole = Page.WIDTH + wider
 	if progress then
 		local tabs, on = {}, 1
 		for i, one in PlayerLayout.tabs do
@@ -338,25 +594,30 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 			)
 			on = if one.id == tab then i else on
 		end
-		local y = Page.tabs(sheet, area.x, area.y, px(790), s, tabs, on) + px(24)
-		local function column(from: number, w: number, top: number?): Column
-			return { x = area.x + px(from), y = top or y, w = px(w), bottom = area.bottom, s = s }
+		local y = Page.tabs(sheet, area.x, area.y, px(mine), s, tabs, on) + px(24)
+		local function column(from: number, w: number, top: number?, bottom: number?): Column
+			return { x = area.x + px(from), y = top or y, w = px(w), bottom = bottom or area.bottom, s = s }
 		end
 		if tab == "skills" then
-			skills(sheet, progress.skills, column(0, Page.WIDTH))
+			skills(sheet, view, progress.skills, column(0, whole))
 		elseif tab == "awards" then
-			awards(sheet, progress, column(0, Page.WIDTH))
+			awards(sheet, progress, column(0, whole))
 		elseif tab == "boards" then
 			local gap = 40
-			local w = (Page.WIDTH - gap * (#Boards.list - 1)) / #Boards.list
+			local w = (whole - gap * (#Boards.list - 1)) / #Boards.list
 			for i, one in Boards.list do
 				local rows = if view.boards then view.boards[one.id] else nil
 				board(sheet, one, rows, one.value(progress), column((i - 1) * (w + gap), w))
 			end
 		else
-			local under = who(sheet, view, progress, column(0, 790))
-			records(sheet, progress.record, column(0, 790, under + px(20)))
-			last(sheet, progress.record, column(1214, 634, area.y))
+			who(sheet, view, progress, column(0, mine, area.bottom - px(PLATE)))
+			local from = mine + GAP
+			local w = whole - from
+			local under = figures(sheet, progress, column(from, w, area.y))
+			under = facts(sheet, progress.record, column(from, w, under + px(22))) + px(22)
+			local list = w * 0.64
+			last(sheet, area, progress.record, column(from, list, under))
+			nearest(sheet, progress, column(from + list + 24, w - list - 24, under))
 		end
 	else
 		Page.loading(sheet, area)
@@ -367,6 +628,7 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 		marks = view.marks,
 		notes = view.notes,
 		news = view.news,
+		side = area.x,
 	})
 	return sheet
 end

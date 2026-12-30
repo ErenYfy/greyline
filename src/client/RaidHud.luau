@@ -388,7 +388,6 @@ function RaidHud.start()
 			endsAt = state.endsAt,
 			exits = state.exits,
 			showing = os.clock() < showUntil and not Input.inMenu(),
-			me = root and root.Position,
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,
