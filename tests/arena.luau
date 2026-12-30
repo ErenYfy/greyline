@@ -6,6 +6,7 @@ local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
 local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
+local Builds = harness.shared("Ai/Builds")
 local Gunsmith = harness.shared("Gunsmith")
 local Items = harness.shared("Items")
 local WearRules = harness.shared("Wear/Rules")
@@ -203,6 +204,10 @@ function arena.add(self: any, spec: any): any
 		person.flesh = Flesh.new(kind.tough)
 		person.ammo = loadout.ammo and Items.get(loadout.ammo)
 		person.gun = if loadout.gun then Gunsmith.gun(loadout.gun) else person.gun
+		local plain = loadout.gun and Guns.get(person.gun.id)
+		if plain and spec.side ~= "player" then
+			person.skill = Builds.used(person.skill, person.gun, plain)
+		end
 		person.armor = {}
 		for _, item in loadout.person.parts do
 			local def = Items.get(item.id)

@@ -28,6 +28,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
 local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
+local Builds = require(ReplicatedStorage.Shared.Ai.Builds)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local Melee = require(ReplicatedStorage.Shared.Melee)
 local Memory = require(ReplicatedStorage.Shared.Ai.Memory)
@@ -166,13 +167,15 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Parent = body.root
 
 	local arms = if gunItem then armed(person, gunItem) else nil
+	local skill = Kinds.tuned(Kinds.skill(kind, spec.danger, Enemy.random), character)
+	local plain = if arms then Guns.get(arms.gun.id) else nil
 	local e: Enemy = {
 		model = body.model,
 		humanoid = body.humanoid,
 		root = body.root,
 		head = body.head,
 		kind = kind,
-		skill = Kinds.tuned(Kinds.skill(kind, spec.danger, Enemy.random), character),
+		skill = if arms and plain then Builds.used(skill, arms.gun, plain) else skill,
 		zone = spec.zone,
 		mind = Mind.new(kind, spec.at, spec.squad, character),
 		squad = spec.squad,
@@ -182,7 +185,7 @@ function Enemy.new(spec: Spec): Enemy
 		turn = turn,
 		person = person,
 		arms = arms,
-		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0 and kind.lights ~= nil,
+		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0,
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,

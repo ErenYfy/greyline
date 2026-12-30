@@ -78,6 +78,13 @@ function Fit.suits(data: Types.GunSlots, slot: Slot, part: Part): Problem?
 	return nil
 end
 
+-- Whether this part goes in a place like this at all, without looking at the rest
+-- of the gun. Quick.
+function Fit.fits(gunId: string, slot: Slot, id: string): boolean
+	local data, part = GunData[gunId], Parts.get(id)
+	return data ~= nil and part ~= nil and Fit.suits(data, slot, part) == nil
+end
+
 local function roll(slot: Slot): CFrame
 	return CFrame.Angles(0, 0, math.rad(slot.roll or 0))
 end
