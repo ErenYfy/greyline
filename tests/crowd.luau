@@ -66,6 +66,7 @@ local REMOTES = {
 	"DoorUse",
 	"WearSwing",
 	"QuickKeys",
+	"Wanted",
 	"GunLamps",
 	"SquadCall",
 	"Settings",
@@ -700,6 +701,8 @@ local function act(self: any, player: any)
 				break
 			end
 		end
+	elseif roll < 0.985 then
+		world.ask(player, "Wanted", pick(self, { "bandage", "multitool", "marks" }))
 	elseif roll < 0.99 then
 		world.ask(
 			player,

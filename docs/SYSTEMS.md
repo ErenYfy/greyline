@@ -28,7 +28,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Doors and keys | `shared/Map/Doors`, `server/Doors`, `client/Doors`, `Items/Keys` | `Sketch:door(prop, x, y, z, turn, { key, ajar, swing })` puts one on the map; `Doors.push` opens it for enemies; `Doors.onUse` runs when a player uses one; models tagged `Door` with `Open`, `Locked`, `Material` | `Interact.onOffer` |
 | Searching | `shared/Inventory/Search`, inside `InventoryServer` | `Search.time` (how long each thing takes), `Search.finding` and `.found` (the shape a player sees before it turns up); `InventoryServer.onFound(player)`, `.onChanged(root uid)` | the skill Searching |
 | Furniture to search | `shared/Map/Furniture`, `shared/Map/Containers`, `server/Containers`, `client/Containers` | A new kind is a block in `Map/Furniture`: doors, drawers, lids, what opens in which order, where things stand; its grids are in `Inventory/Roots`, what lies in it in `LootRoll.furniture`. `Containers.onOpen(position)` for whoever hears it | A Model tagged `Container` with the attributes `Kind`, `Scale` (studs to a metre) and `Light`, its parts named like the leaves; `InventoryServer.open` with `visit` and `order`; sounds under `furniture/` |
-| Quick keys and unknown items | `shared/Inventory/Quick`, `Examine`, `server/Habits`, `client/Habits` | `Habits.hidden(item)` (shows as "?") and `Habits.keyOf(id)` for any screen; `InventoryServer.onExamined` | `Health.use`, `GrenadePick`, `Data.known`, `Data.keys` |
+| Quick keys and unknown items | `shared/Inventory/Quick`, `Examine`, `server/Habits`, `client/Habits` | `Habits.hidden(item)` (shows as "?") and `Habits.keyOf(id)` for any screen, `Habits.marker()` (what they look for); `InventoryServer.onExamined` | `Health.use`, `GrenadePick`, `Data.known`, `Data.keys`, `Data.wanted` |
 | Shooting your own squad | `shared/Raid/Blame`, counted in `server/RaidProgress` | `Blame.why(data.blame, now)`: why someone can't be in a squad | `RaidFlow.sameSquad` |
 | Drifter runs | `shared/Raid/Standing`, `server/Drifters` | `Drifters.is(player)`, `.friend(model, kind)` (which enemies let them be), `.turn`; `Saves.borrow` (a raid with things that aren't yours); `Rosters.running`, `.drift` (into a raid that already runs). Set `TestDrifter` on Workspace to try it in Studio. The raid place needs 20 player places: 16 and 4 drifters | `RaidFlow`, `Ai/Kit`, parcels |
 | Stamina, load and skills | `shared/Stamina`, `shared/Progress/Skills`, `server/Fitness` | Character attributes `LoadSpeed`, `LoadNoSprint`, `LoadShare`, `SkillLegs`, `SkillRecoil`, `SkillTreat`, `SkillHands`; `Mover.stamina`; `Fitness.train` | `Health`, `InventoryServer.onRound`, `Characters` |
@@ -57,7 +57,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 ## Small things about items and wounds
 
 - `Items/Facts` says in plain lines what an item does; the traders' page and "Details" in the right-click menu (`Menu/DetailsLayout`) show the same.
-- `Progress/Needs` knows what the running quests still want. Those tiles have a gold left edge, and the details say which quest.
+- `Progress/Needs` knows what the running quests still want. Those tiles have a gold left edge, and the details say which quest. `Progress/Wanted` does the same with a pale edge for what the next level of every station still takes, and for kinds players put on their own list ("Look for more"). The raid server works it out when they arrive, because nobody can look at their hideout from there. `Items/Uses` says what a thing is good for at any time: swaps, recipes and stations. It reads them from the lists, so nothing has to be written twice.
 - Every fallen player leaves a `soldier_tag` with their name and level in the slot `tag` of the body (`Saves.die`). It can only be taken; a higher level is worth more.
 - A heavy wound stays fresh for three minutes after it was closed (`Body.close`). Running can open it again as a light bleed (`Health.strain`).
 - The comma twice drops the backpack.
@@ -159,7 +159,9 @@ How fast a bullet slows down belongs to its caliber (`Make.rounds`, `gun.drag`):
 
 Worn gear needs a reason to be picked: `tests/gear.spec` fails when a helmet, armor, rig, bag, headset or pair of goggles is beaten in everything (weight, size, protection, space, what fits on it) by one that costs no more. Colours of one model count as one. What the shop says about an item is in `Items/Facts`.
 
-There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
+There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another, and `tests/hideout.spec` when a swap and a recipe one after the other do.
+
+A trader's next level takes three things at once (`Traders.level`): the player's own level, trust, which only quests give, and what was traded with them (`traded` in the record: bought, sold and swapped). So nobody buys their way to the best guns.
 
 The Tinker repairs guns and armor for Marks (`Traders.repair`). Prices, loot, quests and trust are held together by `tests/economy.spec`: when it fails after a new item, look at the price first.
 

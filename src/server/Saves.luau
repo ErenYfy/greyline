@@ -27,6 +27,7 @@ local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
+local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
 export type Data = {
 	version: number,
@@ -43,6 +44,7 @@ export type Data = {
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
 	drifter: Standing.State, -- drifter runs, see server/Drifters
@@ -67,6 +69,7 @@ local TEMPLATE: Data = {
 	injuries = Injuries.new(),
 	known = {},
 	keys = {},
+	wanted = {},
 	blame = Blame.new(),
 	drifter = Standing.new(),
 	watch = Suspicion.new(),

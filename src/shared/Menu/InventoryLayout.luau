@@ -47,6 +47,7 @@ export type Tile = {
 	found: boolean,
 	hidden: boolean, -- not examined yet
 	needed: boolean, -- for a quest
+	wanted: boolean, -- for the hideout or your own list
 	key: string?, -- 4 to 9 when it's on a quick key
 	slot: boolean, -- worn: it fills a slot instead of cells
 }
@@ -93,6 +94,7 @@ export type Input = {
 	scroll: { [Column]: number },
 	hidden: ((item: Item) -> boolean)?, -- not examined yet: shows as "?"
 	needed: ((item: Item) -> boolean)?, -- for a quest: gets a mark
+	wanted: ((item: Item) -> boolean)?, -- for the hideout or your own list: a paler one
 	keyOf: ((id: string) -> string?)?, -- the quick key it's on
 	alone: Box?, -- only what is in the first of `others`, here
 }
@@ -331,6 +333,7 @@ function InventoryLayout.solve(input: Input): Layout
 				turned = turned,
 				hidden = hidden,
 				needed = not hidden and input.needed ~= nil and input.needed(item),
+				wanted = not hidden and input.wanted ~= nil and input.wanted(item),
 				key = if input.keyOf and not hidden then input.keyOf(item.id) else nil,
 				name = if hidden then "?" else def.short,
 				slot = inSlot == true,
