@@ -140,6 +140,7 @@ function GunController.drop()
 		workspace.CurrentCamera.FieldOfView = FIELD_OF_VIEW
 		Settings.look(1, 0)
 		Effects.barrel(nil, 0)
+		Effects.caught(held.gun.caliber, {})
 		held = nil
 	end
 	if rig then
@@ -148,14 +149,10 @@ function GunController.drop()
 	end
 end
 
--- When the stuck round is out.
-local function racked(gun: Guns.Gun): number
-	local line = Reloads[gun.reload].jam
-	local cycle, action = line.cycle, Cycles.get(gun.action)
-	if cycle and action then
-		return cycle[1] + (cycle[2] - cycle[1]) * action.out
-	end
-	return line.eject or 0.5
+-- What still holds the bolt, until it's cleared out.
+local function stuckBy(h: Held, reload: { kind: Guns.ReloadKind, progress: number }?): Guns.Jam?
+	local out = if reload then Reloads[h.gun.reload][reload.kind].eject else nil
+	return if reload and out and reload.progress >= out then nil else h.state.wear.jammed
 end
 
 -- What the lamps on the gun need: the gun this frame, seen from the camera. Nil
@@ -365,7 +362,10 @@ local function startReload()
 	if h == nil or GunController.handsBusy() or next(stowing) ~= nil then
 		return
 	end
-	if GunState.stop(h.gun, h.state, os.clock()) then
+	if GunState.hurry(h.gun, h.state, os.clock()) then
+		tell("GunReload", "fast")
+		return
+	elseif GunState.stop(h.gun, h.state, os.clock()) then
 		resetMove()
 		tell("GunReload", "stop")
 		return
@@ -373,7 +373,7 @@ local function startReload()
 	if GunState.startReload(h.gun, h.state, os.clock()) then
 		checkedAt = -10
 		resetMove()
-		tell("GunReload", h.state.wear.jammed)
+		tell("GunReload", h.state.wear.jammed ~= nil)
 	end
 end
 
@@ -401,8 +401,10 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	moveSounds(h, timeline.sounds, length, math.min(progress, 1))
 	if timeline.eject and progress >= timeline.eject and not ejected then
 		ejected = true
-		-- A jam throws out one round, an opened gun all that were fired.
-		local cases = if reload.kind == "jam" then 1 else h.gun.magSize - GunState.rounds(h.state)
+		-- A jam throws out what was stuck, an opened gun all that were fired.
+		local cases = if Wear.lost(reload.kind)
+			then (if reload.kind == "feed" then 2 else 1)
+			else h.gun.magSize - GunState.rounds(h.state)
 		for _ = 1, cases do
 			throwCase(h)
 		end
@@ -412,8 +414,9 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 		local turn = timeline.bumps[bumpsPlayed].turn
 		Kickback.knock(kickback, turn * math.rad(1))
 	end
+	local jam = h.state.wear.jammed
 	if GunState.finishReload(h.gun, h.state, now) then
-		seenAt = now -- they just had the rounds in their hand
+		seenAt = if jam and jam ~= "feed" then -10 else now -- they just had the rounds in their hand
 		resetMove()
 		local after = h.state.reload -- the next round, or closing it
 		return if after then { kind = after.kind, progress = 0 } else nil
@@ -441,8 +444,22 @@ function GunController.knows(): boolean
 	return os.clock() - seenAt < Check.KNOWN
 end
 
+-- A look at a jammed gun is at its port.
+local function lookAt(h: Held): Reloads.Kind
+	return if h.state.wear.jammed then "look" else "check"
+end
+
+local jammed: Guns.Jam? = nil -- as of the last frame
+
 local function stepCheck(now: number, dt: number)
 	local since = now - checkedAt
+	local jam = if held then held.state.wear.jammed else nil
+	if jam ~= jammed then
+		jammed = jam
+		if jam then
+			checkedAt, seenAt = -10, -10 -- what they knew is no longer so
+		end
+	end
 	if Mover.sprinting() or next(stowing) ~= nil then
 		checkedAt = -10
 	elseif since >= Check.SEEN and since < Check.TIME then
@@ -450,7 +467,7 @@ local function stepCheck(now: number, dt: number)
 	end
 	local h = held
 	if h and now - checkedAt < Check.TIME then
-		moveSounds(h, Reloads[h.gun.reload].check.sounds, Check.TIME, (now - checkedAt) / Check.TIME)
+		moveSounds(h, Reloads[h.gun.reload][lookAt(h)].sounds, Check.TIME, (now - checkedAt) / Check.TIME)
 	end
 	checking = Ease.approach(checking, if now - checkedAt < Check.TIME then 1 else 0, dt / CHECK_TURN)
 end
@@ -626,6 +643,7 @@ function GunController.step(dt: number)
 		wall = wall,
 		check = checking,
 		checked = (now - checkedAt) / Check.TIME,
+		looks = lookAt(h),
 		away = stowed,
 		reload = reload,
 		cycle = cycle,
@@ -649,6 +667,12 @@ function GunController.step(dt: number)
 	local world = camera.CFrame
 	local closes = if reload then Reloads[h.gun.reload][reload.kind].bolt else nil
 	local home = reload ~= nil and closes ~= nil and reload.progress >= closes
+	local stuck = stuckBy(h, reload)
+	local caught = GunParts.caught(h.gun, stuck)
+	for i, at in caught do
+		caught[i] = world * pose.gun * at
+	end
+	Effects.caught(h.gun.caliber, caught)
 	h.model:pose(
 		world * pose.gun,
 		GunParts.solve(h.gun, {
@@ -660,7 +684,7 @@ function GunController.step(dt: number)
 			charge = pose.charge,
 			lift = pose.lift,
 			open = pose.open,
-			stuck = h.state.wear.jammed and (reload == nil or reload.progress < racked(h.gun)),
+			stuck = stuck,
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
@@ -702,7 +726,7 @@ function GunController.keys()
 		if
 			loading
 			and loading.kind ~= "close"
-			and loading.kind ~= "jam"
+			and not Wear.lost(loading.kind)
 			and (held :: Held).state.chambered
 		then
 			startReload()

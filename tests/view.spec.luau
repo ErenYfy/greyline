@@ -94,6 +94,14 @@ return {
 					)
 				end
 			end
+			for p = 0, 1, 0.02 do
+				for _, looks in { "check", if gun.reloadTime.dud then "look" else nil } :: { any } do
+					table.insert(
+						inputs,
+						{ aim = 0, sprint = 0, wall = 0, check = 1, checked = p, looks = looks } :: any
+					)
+				end
+			end
 			for _, input in inputs do
 				local pose = GunPose.solve(gun, input)
 				local shoulder = hold.left.shoulder:Lerp(hold.leftAimed.shoulder, input.aim)
@@ -101,7 +109,7 @@ return {
 				local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
 				assert(
 					left.stretched < 0.25 and right.stretched < 0.25,
-					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.progress}`
+					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.kind} {input.reload and input.reload.progress}, looks {input.looks} {input.checked}`
 				)
 				for _, arm in { { left, pose.support }, { right, pose.trigger } } do
 					local fore = arm[1].fore
@@ -185,6 +193,26 @@ return {
 			end
 		end)
 	end,
+	["a second press turns one reload into the other without a jump"] = function()
+		local GunState = harness.shared("Guns/GunState")
+		each(function(gun)
+			local fast = gun.reloadTime.fast
+			if fast then
+				for seconds = 0, GunState.HURRY, 0.04 do
+					local function pose(kind: string): any
+						local progress = seconds / gun.reloadTime[kind]
+						return GunPose.solve(
+							gun,
+							{ aim = 0, sprint = 0, wall = 0, reload = { kind = kind, progress = progress } }
+						)
+					end
+					local a, b = pose("loaded"), pose("fast")
+					harness.near((a.gun.Position - b.gun.Position).Magnitude, 0, 0.01, "gun")
+					harness.near((a.support - b.support).Magnitude, 0, 0.01, "hand")
+				end
+			end
+		end)
+	end,
 	["a reload starts and ends exactly in the normal hold"] = function()
 		each(function(gun)
 			local rest = GunPose.solve(gun, STILL)
@@ -212,15 +240,14 @@ return {
 		for id, drill in Drills do
 			assert(Guns.get(id), `{id} is no gun`)
 			assert(Reloads[drill.reload], `{id}: no reload {drill.reload}`)
-			for _, kind in { "jam", "check" } do
-				assert(Reloads[drill.reload][kind], `{drill.reload} has no {kind}`)
-			end
+			assert(Reloads[drill.reload].check, `{drill.reload} has no check`)
 		end
 		each(function(gun)
 			assert(gun.drill, gun.id)
 			for kind in gun.reloadTime do
 				assert(Reloads[gun.reload][kind], `{gun.id}: no moves for {kind}`)
 			end
+			assert(gun.reloadTime.dud == nil or Reloads[gun.reload].look, "no look at the port")
 		end)
 	end,
 	["the magazine is on the screen while it is changed"] = function()

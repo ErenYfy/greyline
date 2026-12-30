@@ -52,7 +52,10 @@ Intro.HINTS = {
 	{ text = "[C] to crouch, [Z] to lie down. Slow and low is quiet", by = { "crouch", "prone" } },
 	{ text = "[Q] and [E] to lean around a corner", by = { "leanLeft", "leanRight" } },
 	{ text = "Hold [Right mouse] to aim", by = { "aim" } },
-	{ text = "[X] to see how full the magazine is, [R] to change it", by = { "check", "reload" } },
+	{
+		text = "[X] to see how full the magazine is, [R] to change it, twice to let the old one fall",
+		by = { "check", "reload" },
+	},
 	{ text = "[F] to open doors, search and take things", by = { "interact" } },
 	{ text = "[Tab] for your gear", by = { "inventory" } },
 	{ text = "[H] to treat your wounds", by = { "heal" } },

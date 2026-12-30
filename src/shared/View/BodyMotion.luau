@@ -20,6 +20,7 @@ export type Wants = {
 	gun: GunTypes.Gun?,
 	low: boolean, -- carried, not aimed
 	reload: GunTypes.ReloadKind?,
+	reloadTime: number?, -- seconds, when it isn't the gun's usual
 	act: ActPose.Pose?,
 	stow: boolean, -- both hands are needed for the act
 	limp: number?, -- 0 to 1
@@ -233,13 +234,17 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 
 	local gun = m.gun
 	if wants.reload ~= m.reload then
-		m.reload, m.reloadAt = wants.reload, m.now
+		-- Made a fast one while it runs, it goes on from where it is.
+		if not (wants.reload == "fast" and m.reload == "loaded") then
+			m.reloadAt = m.now
+		end
+		m.reload = wants.reload
 	end
 	local reload: { kind: GunTypes.ReloadKind, progress: number }? = nil
 	local cycle: number? = nil
 	if gun then
 		local kind = m.reload
-		local length = if kind then gun.reloadTime[kind] else nil
+		local length = if kind and gun.reloadTime[kind] then wants.reloadTime or gun.reloadTime[kind] else nil
 		if kind and length then
 			-- Rounds put in one after the other are the same move again.
 			if kind == "round" and m.now - m.reloadAt >= length then

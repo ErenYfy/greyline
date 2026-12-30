@@ -5,6 +5,7 @@
 local Drills = require("./Drills")
 local Feel = require("./Feel")
 local Figures = require("./Figures")
+local Loading = require("./Loading")
 local Types = require("./Types")
 
 local Make = {}
@@ -55,50 +56,71 @@ local function charge(caliber: string): number
 	return ROUNDS[caliber].powder
 end
 
--- One for each way of loading. Reliability: guns with a handle on the bolt have
--- loose, hard hitting actions, belts pull crooked now and then, and what has no
--- action at all can't jam.
-type Feed = { reliability: number, times: { [Types.ReloadKind]: number } }
+-- One for each way of loading; Loading makes the times of one gun from it. `rack`
+-- is how long a stuck round takes to get out. Reliability: guns with a handle on
+-- the bolt have loose, hard hitting actions, belts pull crooked now and then, and
+-- what has no action at all can't jam, so it has no `rack`. The times are for a
+-- magazine that weighs `usual` kg when it's full.
+type Feed = {
+	reliability: number,
+	times: { [Types.ReloadKind]: number },
+	rack: number?,
+	usual: number?,
+}
 local FEEDS: { [string]: Feed } = {
 	magazine = {
 		reliability = 1,
-		times = { loaded = 2.15, empty = 2.7, jam = 1.7 },
+		times = { loaded = 2.15, empty = 2.7 },
+		rack = 1.7,
+		usual = 0.55,
 	},
 	charge = {
 		reliability = 1.4,
-		times = { loaded = 2.25, empty = 3.1, jam = 1.8 },
+		times = { loaded = 2.25, empty = 3.1 },
+		rack = 1.8,
+		usual = 0.55,
 	},
 	bolt = {
 		reliability = 3,
-		times = { loaded = 2.4, empty = 3.2, jam = 1.8 },
+		times = { loaded = 2.4, empty = 3.2 },
+		rack = 1.8,
+		usual = 0.3,
 	},
 	pistol = {
 		reliability = 1.1,
-		times = { loaded = 1.65, empty = 2, jam = 1.4 },
+		times = { loaded = 1.65, empty = 2 },
+		rack = 1.4,
+		usual = 0.25,
 	},
 	top = {
 		reliability = 0.9,
-		times = { loaded = 2.9, empty = 3.7, jam = 1.9 },
+		times = { loaded = 2.9, empty = 3.7 },
+		rack = 1.9,
+		usual = 0.55,
 	},
 	belt = {
 		reliability = 0.8,
-		times = { loaded = 6.2, empty = 7, jam = 3 },
+		times = { loaded = 6.2, empty = 7 },
+		rack = 3,
+		usual = 3,
 	},
 	tube = {
 		reliability = 1.5,
-		times = { open = 0.45, round = 0.6, clip = 1, close = 0.45, openEmpty = 0.6, first = 1.35, jam = 1.7 },
+		times = { open = 0.45, round = 0.6, clip = 1, close = 0.45, openEmpty = 0.6, first = 1.35 },
+		rack = 1.7,
 	},
 	clip = {
 		reliability = 3,
-		times = { open = 1, round = 0.75, clip = 1.5, close = 1, jam = 1.8 },
+		times = { open = 1, round = 0.75, clip = 1.5, close = 1 },
+		rack = 1.8,
 	},
 	cylinder = {
-		reliability = 100,
-		times = { open = 1.5, round = 0.6, clip = 1.2, close = 0.7, jam = 1.5 },
+		reliability = 1,
+		times = { open = 1.5, round = 0.6, clip = 1.2, close = 0.7 },
 	},
 	["break"] = {
-		reliability = 100,
-		times = { open = 0.95, round = 0.55, clip = 1, close = 0.8, jam = 1.5 },
+		reliability = 1,
+		times = { open = 0.95, round = 0.55, clip = 1, close = 0.8 },
 	},
 }
 
@@ -171,7 +193,13 @@ function Make.gun(
 		},
 		heatUp = places(HEAT * charge(caliber) / figures.weight, 4),
 		reliability = reload.reliability,
-		reloadTime = table.clone(reload.times),
+		reloadTime = Loading.times(reload.times, reload.rack, {
+			well = Loading.well(rig, pistol, string.find(drill.reload, "^rock") ~= nil),
+			belt = feed == "belt",
+			itself = figures.action == "self",
+			inside = inside(figures) ~= nil,
+		}),
+		usualLoad = reload.usual,
 		sounds = figures.sounds,
 		loud = figures.loud,
 		locksOpen = drill.locks == true,
