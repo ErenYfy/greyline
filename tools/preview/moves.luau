@@ -26,11 +26,13 @@ local Recoil = harness.shared("View/Recoil")
 local Reloads = harness.shared("View/Reloads")
 local SoundLeads = harness.shared("Guns/SoundLeads")
 local Wear = harness.shared("Guns/Wear")
+local Sleeve = harness.shared("View/Sleeve")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local id, out, acts = process.args[1], process.args[2], process.args[3]
 local FPS = tonumber(process.args[4] or "30") :: number
+local uniform = process.args[5]
 assert(id and out and acts, "usage: moves.luau <gun id> <out.json> <act,act,...> [fps]")
 local gun = assert(Guns.get(id), `no gun {id}`)
 local STEP = 1 / 120 -- the springs run finer than the video
@@ -197,6 +199,18 @@ local function step()
 			{ cframe = numbers(piece.cframe), size = { piece.size.X, piece.size.Y, piece.size.Z } }
 		)
 	end
+	local sleeves = {}
+	for side, arm in { Left = left, Right = right } do
+		for _, which in if uniform then { "upper", "fore" } else {} do
+			for _, piece in Sleeve.solve(uniform, side, which, arm[which]) do
+				table.insert(sleeves, {
+					name = piece.name,
+					cframe = numbers(piece.cframe),
+					size = { piece.size.X, piece.size.Y, piece.size.Z },
+				})
+			end
+		end
+	end
 	for _, case in cases do
 		local t = now - case.born
 		if t < 0.7 then
@@ -216,6 +230,7 @@ local function step()
 		clip = kind == "clip" or (reload ~= nil and #state.spares > 0),
 		parts = parts,
 		blocks = blocks,
+		sleeves = sleeves,
 		brass = brassAt,
 		climb = climb,
 		turned = turnedBy,

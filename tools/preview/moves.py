@@ -33,7 +33,7 @@ def packed(array):
     return base64.b64encode(np.asarray(array, "<f4").tobytes()).decode()
 
 
-def model(folder, name, out):
+def model(folder, name, out, boxed=False):
     """The meshes and pictures of one gun or round, small enough for a browser."""
     path = f"{folder}/{name}"
     looks = json.load(open(f"{path}/pbr.json"))
@@ -54,6 +54,11 @@ def model(folder, name, out):
     else:
         pieces = export.gun_pieces(folder, name)
     for piece, mesh in pieces.items():
+        if boxed:
+            # A box of one stud: a size is a scale.
+            low, high = mesh["tri"].min((0, 1)), mesh["tri"].max((0, 1))
+            mesh["tri"] = (mesh["tri"] - (low + high) / 2) / (high - low)
+            mesh["normal"] = mesh["normal"] * (high - low)
         look = looks.get(piece) or looks.get(export.OWNER.get(piece, "")) or next(iter(looks.values()))
         meshes.append(
             {
@@ -68,7 +73,7 @@ def model(folder, name, out):
 
 
 def film(job):
-    folder, out, id, acts, fps, size, every, sounds = job
+    folder, out, id, acts, fps, size, every, sounds, uniform, behind = job
     here = f"{out}/{id}"
     os.makedirs(here, exist_ok=True)
     name = f"{id}_v2" if os.path.isdir(f"{folder}/{id}_v2") else id
@@ -78,7 +83,7 @@ def film(job):
         command = [os.path.join(HERE, "uses.luau"), id, f"{folder}/{name}/rig.json"]
     else:
         command = [os.path.join(HERE, "moves.luau"), id]
-    subprocess.run(["lune", "run", *command, frames, acts, str(fps)], check=True)
+    subprocess.run(["lune", "run", *command, frames, acts, str(fps), *([uniform] if uniform else [])], check=True)
     data = json.load(open(frames))
     if not os.path.exists(f"{here}/model.json"):
         rounds = {"357": "ammo_357_fmj", "12": "ammo_12_buck", "762x54": "ammo_762x54_fmj"}
@@ -92,7 +97,13 @@ def film(job):
         # What comes out of a bag or a box.
         others = sorted({f["given"]["id"] for f in data["frames"] if f.get("given")})
         everything["given"] = {other: model(folder, other, here) for other in others}
+        if uniform:
+            arms = model(folder, uniform, here, True)
+            everything["sleeves"] = [mesh for mesh in arms if "Arm" in mesh["name"] or "Hand" in mesh["name"]]
         json.dump(everything, open(f"{here}/model.json", "w"))
+    if behind:
+        with Image.open(behind) as image:
+            image.convert("RGB").save(f"{here}/behind.png")
     subprocess.run(
         ["node", os.path.join(HERE, "moves.js"), here, size, str(every)], check=True, cwd=HERE
     )
@@ -126,7 +137,7 @@ def track(data, folder):
 
 def main():
     args = sys.argv[1:]
-    options = {"--fps": "30", "--size": "960x540", "--every": "0", "--sounds": ""}
+    options = {"--fps": "30", "--size": "960x540", "--every": "0", "--sounds": "", "--uniform": "", "--behind": ""}
     for key in options:
         if key in args:
             at = args.index(key)
@@ -134,7 +145,7 @@ def main():
             del args[at : at + 2]
     folder, out = args[:2]
     jobs = [
-        (folder, os.path.abspath(out), *job.split(":"), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"])
+        (folder, os.path.abspath(out), *job.split(":"), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"], options["--uniform"], options["--behind"])
         for job in args[2:]
     ]
     with ThreadPoolExecutor(2) as pool:

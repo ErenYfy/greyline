@@ -40,6 +40,24 @@ for (const [x, z, w, h] of [[-26, -70, 14, 9], [20, -95, 22, 12], [4, -140, 9, 2
   view.add(wall);
 }
 scene.add(view);
+// A picture of the real street instead, far away and a bit larger than the view.
+const behind = await new THREE.TextureLoader().loadAsync("behind.png").catch(() => null);
+if (behind) {
+  view.clear();
+  behind.colorSpace = THREE.SRGBColorSpace;
+  const FAR = 100, tall = 2 * FAR * Math.tan((70 * Math.PI) / 360) * 1.2;
+  const wall = new THREE.Mesh(
+    new THREE.PlaneGeometry((tall * behind.image.width) / behind.image.height, tall),
+    new THREE.MeshBasicMaterial({ map: behind, toneMapped: false, fog: false }),
+  );
+  wall.position.z = -FAR;
+  view.add(wall);
+  // Its light: overcast, from above.
+  sun.intensity = 1.1;
+  sun.color.setHex(0xe8ead8);
+  scene.environmentIntensity = 0.42;
+  scene.add(new THREE.HemisphereLight(0xd4d8c8, 0x5a564a, 1.1));
+}
 const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 2000);
 
 const gun = await build(scene, models.gun), round = await build(scene, models.round), clip = await build(scene, models.clip);
@@ -53,12 +71,25 @@ const block = () => {
   scene.add(ob);
   return ob;
 };
+const cloth = await build(scene, models.sleeves || []);
+const dressed = Object.keys(cloth).length > 0;
 const arms = [block(), block(), block(), block()];
 const bits = [];
 const caseShape = new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8);
 const brassLook = new THREE.MeshStandardMaterial({ color: 0xc49c54, metalness: 0.9, roughness: 0.35 });
 const cases = [];
-const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.85 }));
+const glow = Object.assign(document.createElement("canvas"), { width: 128, height: 128 }).getContext("2d");
+const heat = glow.createRadialGradient(64, 64, 0, 64, 64, 64);
+[[0, "#fffbe8"], [0.15, "#ffe2a0"], [0.4, "#c8641e88"], [1, "#00000000"]].forEach(([at, tone]) => heat.addColorStop(at, tone));
+glow.fillStyle = heat;
+glow.beginPath(); // a star of gas: long and short points
+for (let i = 0; i < 20; i++) {
+  const far = i % 2 ? 14 : [64, 38, 50, 30, 58][(i / 2) % 5];
+  glow.lineTo(64 + far * Math.cos((i * Math.PI) / 10), 64 + far * Math.sin((i * Math.PI) / 10));
+}
+glow.fill();
+const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glow.canvas), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+flash.scale.setScalar(1.1);
 const flashLight = new THREE.PointLight(0xffc070, 0, 12);
 scene.add(flash, flashLight);
 
@@ -78,6 +109,11 @@ window.draw = (i, small) => {
     } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
   }
   f.blocks.forEach((b, n) => arms[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size)));
+  // Under the sleeve only its open ends show, as in the game.
+  if (dressed) arms.forEach((ob) => ob.material.color.setHex(0x3a3b30));
+  for (const ob of Object.values(cloth)) ob.visible = false;
+  for (const p of f.sleeves || [])
+    if (cloth[p.name]) (cloth[p.name].visible = true), cloth[p.name].matrix.copy(matrix(p.cframe)).scale(new THREE.Vector3(...p.size));
   (f.bits || []).forEach((b, n) => {
     if (!bits[n]) (bits[n] = block()), (bits[n].material = new THREE.MeshStandardMaterial({ roughness: 0.95 }));
     bits[n].material.color.setHex(b.color);
@@ -103,6 +139,7 @@ window.draw = (i, small) => {
   }
   cases.forEach((ob, n) => ((ob.visible = n < f.brass.length), ob.visible && ob.matrix.copy(matrix(f.brass[n]))));
   flash.visible = f.flash;
+  flash.material.rotation = i * 1.7;
   flashLight.intensity = f.flash ? 14 : 0;
   flash.position.set(...data.muzzle).applyMatrix4(base);
   flashLight.position.copy(flash.position);

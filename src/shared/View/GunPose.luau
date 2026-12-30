@@ -176,6 +176,7 @@ local UNDER_PORT = Vector3.new(0.05, -0.1, 0.02)
 local RELEASE = Vector3.new(0.04, -0.13, 0.06) -- the bolt button under the port
 local ROD = 0.3 -- studs from a cylinder to the end of its rod
 local BREECH = Vector3.new(0, 0, -0.18) -- where the barrels end
+local AHEAD = 0.6 -- of the way from its back to its pin
 local FLICK = 0.3 -- a cover is thrown open this far and swings on by itself
 local MOUTH = Vector3.new(-0.04, 0.02, 0.12) -- a hand at the mouth of what is open
 
@@ -205,6 +206,9 @@ type Now = {
 	rock: number?,
 	pouch: CFrame,
 }
+
+-- A round on its way lies in the hand: half of it shows, a little nose up.
+local RISES, HELD = 18, 0.13 -- degrees, studs
 
 -- Where rounds go in, in the gun's own space.
 function GunPose.mouth(gun: Guns.Gun, open: number): Vector3
@@ -244,8 +248,11 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 	elseif place == "release" then
 		return pose * (rig.points.Port + RELEASE), seated
 	elseif place == "cover" then
-		local cover = gun.drill.latch or rig.points.Port
-		return pose * (GunParts.hinged(gun, math.min(now.open, FLICK)) * cover + Vector3.new(-0.06, 0.02, 0)),
+		-- By its left side, well ahead of the latch: an arm to the back of it would
+		-- lie right in front of the eyes.
+		local back = gun.drill.latch or rig.points.Port
+		local cover = back:Lerp(gun.drill.hinge or back, AHEAD)
+		return pose * (GunParts.hinged(gun, math.min(now.open, FLICK)) * cover + Vector3.new(-0.12, 0.02, 0)),
 			seated
 	elseif place == "tray" then
 		return pose * (rig.points.Port + Vector3.new(-0.16, 0.06, 0.02)), seated
@@ -500,7 +507,9 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			if from == "pouch" or to == "pouch" then
 				-- Comes up nose first and is turned level on the way.
 				local level = if to == "pouch" then 1 - t else t
-				round = round * CFrame.Angles(math.rad(50 * (1 - level)), 0, 0)
+				round = round
+					* CFrame.Angles(math.rad(RISES * (1 - level)), 0, 0)
+					* CFrame.new(0, 0, HELD * (1 - level))
 			end
 		end
 		if timeline.right then
