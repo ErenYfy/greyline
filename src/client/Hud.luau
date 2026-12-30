@@ -42,13 +42,21 @@ function Hud.start()
 		end
 		local fire = MODE_TEXT[GunState.fireMode(gun, state)]
 		local jam = state.wear.jammed
-		if GunController.knows() and jam then
+		local knows = GunController.knows()
+		if knows and jam then
 			shown = Check.jam(jam)
-		elseif GunController.knows() then
+		elseif knows == "chamber" then
+			shown = {
+				main = if state.chambered then "Loaded" else "Empty chamber",
+				note = Check.chamber(state.chambered),
+			}
+		elseif knows then
 			local spares = if gun.inside then `{state.loose} rounds` else Check.spares(#state.spares)
 			shown = {
 				main = Check.magazine(state.mag, gun.magSize),
-				note = `{Check.chamber(state.chambered)}  ·  {spares}  ·  {fire}`,
+				note = if knows == "all"
+					then `{Check.chamber(state.chambered)}  ·  {spares}  ·  {fire}`
+					else `{spares}  ·  {fire}`,
 			}
 		elseif rested and os.clock() - restedAt < MODE_SHOWN then
 			shown = { main = "", note = "Gun rested" }

@@ -95,7 +95,9 @@ return {
 				end
 			end
 			for p = 0, 1, 0.02 do
-				for _, looks in { "check", if gun.reloadTime.dud then "look" else nil } :: { any } do
+				for looks in
+					{ check = true, look = gun.reloadTime.dud, chamber = Reloads[gun.reload].chamber } :: any
+				do
 					table.insert(
 						inputs,
 						{ aim = 0, sprint = 0, wall = 0, check = 1, checked = p, looks = looks } :: any
@@ -248,6 +250,10 @@ return {
 				assert(Reloads[gun.reload][kind], `{gun.id}: no moves for {kind}`)
 			end
 			assert(gun.reloadTime.dud == nil or Reloads[gun.reload].look, "no look at the port")
+			assert(
+				(gun.reloadTime.stuck == nil) == (Reloads[gun.reload].chamber == nil),
+				"no look into the chamber"
+			)
 		end)
 	end,
 	["the magazine is on the screen while it is changed"] = function()

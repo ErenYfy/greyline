@@ -298,7 +298,7 @@ Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <na
 - Every remote is checked with `Validate` and `RateLimiter` before it does anything.
 - No tuning per item. If an item needs a special case, a point on its model is wrong.
 - No crosshair, dot or hit marker, in any stance. The gun itself shows where it points.
-- No running count of rounds on screen. X takes a look at the magazine and says about how full it is (`Guns/Check`).
+- No running count of rounds on screen. X takes a look at the magazine and says about how full it is (`Guns/Check`). Held, it draws the bolt back a little and says whether there is a round in the chamber (`chamber` in `View/Reloads`); revolvers and break-open guns show both at once.
 - Recordings are dry. Echo comes only from `client/Echo` (indoors) and the far-off takes.
 - No stand-in models, and no uploads to Roblox until Eren says so.
 - Server files can be tested with fake players: see `tests/server.luau`.

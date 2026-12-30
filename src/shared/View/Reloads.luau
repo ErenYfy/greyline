@@ -38,7 +38,7 @@ export type Timeline = {
 	push: { Lean }?, -- what the hand's own pushing and pulling does to the gun, on top of `lean`
 }
 
-export type Kind = Types.ReloadKind | "check" | "look"
+export type Kind = Types.ReloadKind | "check" | "look" | "chamber"
 
 local NEVER = { 2, 3 }
 local ROCK = 32
@@ -810,6 +810,58 @@ local checkOpen: Timeline = {
 	sounds = sounds(0.25, "open", 0.8, "close"),
 	bumps = { { at = 0.8, turn = v(-20, 0, 8) } },
 }
+
+-- Looking into the chamber ---------------------------------------------------
+
+-- The bolt is drawn back only far enough to see brass, then eased home.
+local chamberLeft: Timeline = {
+	poseIn = 0.22,
+	poseOut = { 0.76, 1 },
+	hand = keys(0, "handguard", 0.3, "charge", 0.73, "charge", 0.97, "handguard"),
+	carry = NEVER,
+	charge = shares(0.33, 0, 0.42, 0.27, 0.64, 0.3, 0.7, 0),
+	sounds = sounds(0.35, "chamberBack", 0.69, "boltRelease"),
+	bumps = { { at = 0.42, turn = v(10, -2, 3) }, { at = 0.7, turn = v(-16, 4, 0) } },
+	lean = {
+		{ at = 0.1, turn = v(0, 0, 0) },
+		{ at = 0.32, turn = v(2, 8, 60) },
+		{ at = 0.45, turn = v(6, 14, 108), move = v(0, 0.03, 0.03) },
+		{ at = 0.64, turn = v(6, 14, 109), move = v(0, 0.03, 0.03) },
+		{ at = 0.73, turn = v(2, 8, 60) },
+		{ at = 0.96, turn = v(0, 0, 0) },
+	},
+}
+local chamberRight = with(chamberLeft, {
+	hand = keys(0, "handguard", 1, "handguard"),
+	right = keys(0, "grip", 0.04, "grip", 0.3, "charge", 0.73, "charge", 0.95, "grip"),
+	lean = {
+		{ at = 0.02, turn = v(0, 0, 0) },
+		{ at = 0.28, turn = v(2, -4, 26) },
+		{ at = 0.45, turn = v(8, -6, 32), move = v(0, 0.03, 0.03) },
+		{ at = 0.64, turn = v(8, -6, 33), move = v(0, 0.03, 0.03) },
+		{ at = 0.74, turn = v(2, -4, 26) },
+		{ at = 0.97, turn = v(0, 0, 0) },
+	},
+})
+local chamberPump = with(chamberLeft, {
+	hand = keys(0, "handguard", 1, "handguard"),
+	charge = shares(0.3, 0, 0.42, 0.25, 0.64, 0.27, 0.72, 0),
+	sounds = sounds(0.33, "chamberBack", 0.69, "chamberForward"),
+})
+local chamberBolt = with(chamberRight, {
+	right = keys(0, "grip", 0.03, "grip", 0.22, "charge", 0.8, "charge", 0.97, "grip"),
+	lift = shares(0.23, 0, 0.31, 1, 0.72, 1, 0.79, 0),
+	charge = shares(0.34, 0, 0.44, 0.3, 0.62, 0.32, 0.71, 0),
+	sounds = sounds(0.25, "boltUp", 0.37, "chamberBack", 0.67, "chamberForward", 0.77, "boltDown"),
+	lean = {
+		{ at = 0, turn = v(0, 0, 0) },
+		{ at = 0.21, turn = v(0, 0, 20) },
+		{ at = 0.45, turn = v(5, -2, 24), move = v(0, 0.02, 0.06) },
+		{ at = 0.62, turn = v(5, -2, 25), move = v(0, 0.02, 0.06) },
+		{ at = 0.78, turn = v(0, 0, 20) },
+		{ at = 0.98, turn = v(0, 0, 0) },
+	},
+})
 
 -- Box magazines -------------------------------------------------------------
 
@@ -1758,6 +1810,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1767,6 +1820,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedRockLeft,
 		check = with(checkMagazine, { rock = ROCK }),
 	},
@@ -1776,6 +1830,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudRight,
 		case = caseRight,
 		stuck = stuckRight,
+		chamber = chamberRight,
 		feed = feedRock,
 		check = with(checkMagazine, { rock = ROCK }),
 	},
@@ -1790,6 +1845,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudRight,
 		case = caseRight,
 		stuck = stuckRight,
+		chamber = chamberRight,
 		feed = feedRock,
 		check = with(checkMagazine, { rock = ROCK }),
 	},
@@ -1799,6 +1855,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudRight,
 		case = caseRight,
 		stuck = stuckRight,
+		chamber = chamberRight,
 		feed = feedRight,
 		check = checkMagazine,
 	},
@@ -1808,6 +1865,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1821,6 +1879,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1830,6 +1889,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1840,6 +1900,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = with(feedLeft, { pull = TOP }),
 		check = with(checkSeated, { hand = keys(0, "handguard", 1, "handguard") }),
 	},
@@ -1848,6 +1909,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		empty = boltEmpty,
 		dud = dudBolt,
 		stuck = stuckBolt,
+		chamber = chamberBolt,
 		check = checkMagazine,
 	},
 	beltBox = {
@@ -1856,6 +1918,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = plain(dudRight),
 		case = plain(caseRight),
 		stuck = plain(stuckRight),
+		chamber = plain(chamberRight),
 		feed = feedBelt,
 		check = checkSeated,
 	},
@@ -1865,6 +1928,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1874,6 +1938,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1883,6 +1948,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = dudLeft,
 		case = caseLeft,
 		stuck = stuckLeft,
+		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
 	},
@@ -1896,6 +1962,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		dud = plain(dudRight),
 		case = plain(caseRight),
 		stuck = plain(stuckRight),
+		chamber = plain(chamberRight),
 		check = checkSeated,
 	},
 	pumpTube = {
@@ -1907,6 +1974,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		close = tubeClose,
 		dud = dudPump,
 		stuck = stuckPump,
+		chamber = chamberPump,
 		check = checkSeated,
 	},
 	clip = {
@@ -1916,6 +1984,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		close = clipClose,
 		dud = dudBolt,
 		stuck = stuckBolt,
+		chamber = chamberBolt,
 		check = with(checkOpen, {
 			open = shares(0.22, 0, 0.38, 1, 0.68, 1, 0.84, 0),
 			right = keys(

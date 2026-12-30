@@ -54,7 +54,7 @@ Intro.HINTS = {
 	{ text = "[Q] and [E] to lean around a corner", by = { "leanLeft", "leanRight" } },
 	{ text = "Hold [Right mouse] to aim, and [Shift] with it to hold your breath", by = { "aim" } },
 	{
-		text = "[X] to see how full the magazine is, [R] to change it, twice to let the old one fall",
+		text = "[X] to see how full the magazine is, held to look into the chamber. [R] to load, twice in a hurry",
 		by = { "check", "reload" },
 	},
 	{ text = "[F] to open doors, search and take things", by = { "interact" } },

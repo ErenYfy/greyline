@@ -5,7 +5,7 @@
 --   lune run tools/preview/moves.luau <gun id> <out.json> <act,act,...> [frames per second]
 --
 -- Acts: draw, away, idle, aim, fire (some shots), burst, last (the last round),
--- loaded, fast, empty, dud, case, feed, stuck, check, look (a look at a jam). jam is all
+-- loaded, fast, empty, dud, case, feed, stuck, check, chamber, look (a look at a jam). jam is all
 -- the kinds this gun has. Loading goes round by round for guns that do that.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -51,6 +51,7 @@ state.loose = 0
 local now, lastShot, burst = 100, 0, 0
 local aim, wantsAim, away, wantsAway = 0, false, 0, false
 local checkedAt = -10
+local chamber = false
 local kickback = Kickback.new()
 Kickback.hold(kickback, gun.recoil)
 local sway = Sway.new()
@@ -148,7 +149,7 @@ local function step()
 		wall = 0,
 		check = if checked then 1 else 0,
 		checked = checking / Check.TIME,
-		looks = if state.wear.jammed then "look" else "check",
+		looks = if state.wear.jammed then "look" elseif chamber then "chamber" else "check",
 		away = away,
 		reload = reload,
 		cycle = cycle,
@@ -326,6 +327,11 @@ local ACTS: { [string]: () -> () } = {
 		wait(Check.TIME + 0.2)
 	end,
 }
+function ACTS.chamber()
+	chamber = true
+	ACTS.check()
+	chamber = false
+end
 
 for _, kind in { "dud", "case", "feed", "stuck" } do
 	ACTS[kind] = function()
