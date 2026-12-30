@@ -218,7 +218,7 @@ local function overwatch(w: World, b: Body, f: Thoughts.Fight, c: Memory.Contact
 end
 
 -- In front of the one it guards (`at`), on the side danger comes from.
-local function shield(m: Mind, w: World, b: Body, at: Vector3, from: Vector3, c: Memory.Contact?): Order?
+local function shield(_: Mind, w: World, b: Body, at: Vector3, from: Vector3, c: Memory.Contact?): Order?
 	if b.healing then
 		return nil
 	end

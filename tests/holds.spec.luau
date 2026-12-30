@@ -87,7 +87,11 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 		-- Thrown open, it swings on without the hand.
 		local points = {}
 		for i = 0, 6 do
-			table.insert(points, GunParts.hinged(gun, i * 0.05) * gun.drill.latch)
+			-- Anywhere along its left side.
+			for k = 0, 5 do
+				local along = gun.drill.latch:Lerp(gun.drill.hinge, k / 5) - Vector3.new(0.06, 0, 0)
+				table.insert(points, GunParts.hinged(gun, i * 0.05) * along)
+			end
 		end
 		return points
 	elseif place("cover") or place("tray") or place("release") or place("charge") then

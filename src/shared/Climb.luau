@@ -233,7 +233,7 @@ function Climb.head(way: Way, share: number): Head
 	local hangs = if way.kind == "pull" then Ease.window(k, 0.2, 0.4, 0.5, 0.85) else 0
 	return {
 		down = -0.26 * set * much - duck * legs,
-		pitch = math.rad((-(if way.kind == "vault" then 1.6 else 2.6) * set - 3 * low) * much + 2 * hangs),
+		pitch = math.rad((-(if way.kind == "vault" then 2.2 else 3.6) * set - 3 * low) * much + 2 * hangs),
 		roll = math.rad((if way.kind == "vault" then 2.6 else 1.4) * low * much - 0.8 * hangs),
 	}
 end
