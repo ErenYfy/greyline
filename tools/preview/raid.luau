@@ -356,7 +356,7 @@ save(
 		left = 1127,
 		sure = false,
 		going = false,
-		place = "Halvard",
+		place = "Station Street",
 	}),
 	TUNNEL
 )

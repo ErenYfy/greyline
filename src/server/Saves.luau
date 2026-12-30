@@ -35,6 +35,7 @@ export type Away = {
 	raid: string,
 	id: string, -- of this one loss, so nothing older is brought back
 	till: number, -- Unix time
+	refused: number?, -- how often the raid had no place for them any more
 	keep: Keep?,
 }
 
@@ -332,8 +333,12 @@ local function join(player: Player)
 		data.away = nil
 	elseif returning and away then
 		-- Whoever can't go back to their soldier here is sent away again, and
-		-- nothing in their save has changed.
-		if not returning(player, away) or player.Parent ~= Players or not profile:IsActive() then
+		-- nothing else in their save has changed.
+		local here = returning(player, away)
+		if not here or player.Parent ~= Players or not profile:IsActive() then
+			if not here and player.Parent == Players then
+				away.refused = (away.refused or 0) + 1
+			end
 			profile:EndSession()
 			return
 		end

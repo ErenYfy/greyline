@@ -424,6 +424,12 @@ return {
 			local back = again(t)
 			assert(back == nil or back.Character == nil)
 			assert(times(t, "found_chain") == 0)
+			if crash then
+				t.raid.quit(back)
+				t.raid.quit((again(t)))
+				local nobody, why = again(t)
+				assert(nobody == nil and string.find(why :: string, "ended", 1, true), "not for ever")
+			end
 		end
 	end,
 	["only one server goes on with a raid"] = function()
