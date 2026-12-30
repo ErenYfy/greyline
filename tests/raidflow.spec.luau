@@ -531,6 +531,8 @@ return {
 		player.humanoid.Health = 0
 		local out = result(world, player)
 		assert(out.players == 1 and out.enemies == 1)
+		assert(#out.kills == 2 and out.kills[1].player and out.kills[1].who == "player")
+		assert(out.kills[2].name == "A drifter" and out.kills[2].zone == "head" and out.kills[2].xp > 100)
 	end,
 	["a dead player gets a new life in Studio, on their own place"] = function()
 		local world, player, inventory = studio()

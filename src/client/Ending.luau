@@ -1,8 +1,8 @@
 --!strict
 -- What is seen while the end of a raid is told (Raid/EndLayout has the words).
 -- Dead: your body where it fell, from behind, and the way the shot came. Out:
--- you are back in the tunnel of the menu, and what you found lands on the table
--- in front of you, one thing after the other.
+-- you stand in the tunnel of the menu, and on the pages after that (Raid/OutLayout)
+-- it is only dim behind them.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,14 +12,12 @@ local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Fallen = require(ReplicatedStorage.Shared.View.Fallen)
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
-local InventoryClient = require("./InventoryClient")
-local Lying = require("./Lying")
 local MenuPlace = require("./MenuPlace")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
+local OutLayout = require(ReplicatedStorage.Shared.Raid.OutLayout)
 local Ride = require("./Ride")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
-local Spread = require(ReplicatedStorage.Shared.View.Spread)
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Watching = require("./Watching")
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
@@ -30,12 +28,8 @@ local DARK = 1.9 -- seconds after dying until the picture comes back
 local OPENS = 1.4 -- seconds it takes
 local COMES = 14 -- seconds the camera takes to come closer
 local SETTLE = 2.5 -- seconds a body rolls about
-local SMALL, MOST = 0.7, 2.2 -- studs a thing should be long at least, and how much bigger it gets for that
 local NEAR, STAYS = 8, 5 -- nobody stands closer to the camera, and seconds until that counts
-local LAND = 0.3 -- seconds something falls that came late
-local DROP = 1.1 -- studs it falls onto the table
 
-type Thing = { model: Model, size: Vector3, at: CFrame?, came: number, lies: boolean }
 type Dead = {
 	body: Model,
 	way: Vector3,
@@ -56,9 +50,9 @@ type Out = {
 	since: number,
 	ride: boolean,
 	haul: { Haul.Find },
-	things: { [number]: Thing },
-	laid: boolean,
-	heard: number,
+	kind: OutLayout.Kind, -- of the page that is open
+	turned: number, -- since when
+	heard: number, -- finds
 }
 
 local dead: Dead? = nil
@@ -79,6 +73,13 @@ end
 -- Whether the bus is seen leaving before you're home.
 function Ending.ride(): boolean
 	return out ~= nil and out.ride
+end
+
+-- Another page is open.
+function Ending.turn(kind: OutLayout.Kind)
+	if out then
+		out.kind, out.turned, out.heard = kind, os.clock(), 0
+	end
 end
 
 -- Where on the screen the shot came from, and whose it was.
@@ -213,52 +214,6 @@ local function stepLost(now: Lost, camera: Camera)
 	grade.Enabled = true
 end
 
-local function load(now: Out)
-	for i = 1, math.min(#now.haul, EndLayout.MOST) do
-		local find = now.haul[i]
-		Lying.model(find.id, find.look, function(model, size)
-			if out ~= now then
-				model:Destroy()
-				return
-			end
-			local scale = Spread.grow(size, SMALL, MOST, Set.TABLE.w - 0.9)
-			model:ScaleTo(scale)
-			now.things[i] = {
-				model = model,
-				size = size * scale,
-				at = nil,
-				came = os.clock() - now.since,
-				lies = false,
-			}
-			now.laid = false -- the others make room
-		end)
-	end
-end
-
--- Places on the table for what is here by now. A model can come later.
-local function lay(now: Out, place: CFrame)
-	local list: { Thing }, sizes: { Spread.Size } = {}, {}
-	for i = 1, math.min(#now.haul, EndLayout.MOST) do
-		local thing = now.things[i]
-		if thing then
-			table.insert(list, thing)
-			table.insert(sizes, { w = thing.size.X, d = thing.size.Z })
-		end
-	end
-	local t = Set.TABLE
-	for i, spot in Spread.lay(sizes, t.w - 0.8, t.d - 0.3) do
-		list[i].at, list[i].lies = nil, false
-		if spot then
-			-- Nobody lays things down perfectly straight.
-			local turn = math.rad((i * 37 % 13) - 6 + (if spot.turned then 90 else 0))
-			list[i].at = place
-				* CFrame.new(t.x + spot.x, t.y + 0.07, t.z + spot.z)
-				* CFrame.Angles(0, turn, 0)
-		end
-	end
-	now.laid = true
-end
-
 local function stepOut(now: Out, dt: number, camera: Camera)
 	local passed = os.clock() - now.since
 	local leave = EndLayout.leave(now.ride)
@@ -271,7 +226,7 @@ local function stepOut(now: Out, dt: number, camera: Camera)
 		return
 	end
 	Ride.clear()
-	local place = MenuPlace.home()
+	MenuPlace.home()
 	if #off == 0 then
 		for _, effect in Lighting:GetChildren() do
 			if effect:IsA("PostEffect") and effect.Enabled and effect ~= grade then
@@ -285,31 +240,13 @@ local function stepOut(now: Out, dt: number, camera: Camera)
 		haze.Parent = nil
 		air = haze
 	end
-	MenuPlace.frame(dt, Set.HOME)
+	MenuPlace.frame(dt, Set.OUT, now.kind ~= "you")
 	open = if MenuPlace.ready() then Ease.smooth((passed - leave) / OPENS) else 0
-	local laid, last = EndLayout.laid(passed, #now.haul, now.ride)
-	if laid == 0 then
-		return
-	end
-	if not now.laid then
-		lay(now, place)
-	end
-	local most = math.min(#now.haul, EndLayout.MOST)
-	for j = 1, laid do
-		local i = most - j + 1 -- the least valuable first
-		local thing = now.things[i]
-		local share = if j == laid then last else 1
-		if thing then
-			share = math.min(share, math.clamp((passed - thing.came) / LAND, 0, 1))
-		end
-		if thing and thing.at and not thing.lies then
-			thing.model:PivotTo(thing.at + Vector3.new(0, DROP * (1 - Ease.inQuad(share)), 0))
-			thing.model.Parent = workspace
-			thing.lies = share >= 1
-		end
-		if j > now.heard and share >= 0.85 then
-			now.heard = j
-			MenuSounds.play(WorldSounds.item(now.haul[i].id), 0.55)
+	if now.kind == "haul" then
+		local count = OutLayout.shown(os.clock() - now.turned, #now.haul)
+		if count > now.heard then
+			now.heard = count
+			MenuSounds.play(WorldSounds.item(now.haul[count].id), 0.45)
 		end
 	end
 end
@@ -321,9 +258,6 @@ local function clear()
 	end
 	if out then
 		Ride.clear()
-		for _, thing in out.things do
-			thing.model:Destroy()
-		end
 		MenuPlace.hide()
 	end
 	if field and camera then
@@ -441,21 +375,14 @@ function Ending.start()
 		end
 		local camera = workspace.CurrentCamera
 		field = if camera then camera.FieldOfView else nil
-		local haul: { Haul.Find } = result.haul
-		local person = InventoryClient.person()
-		if #haul == 0 and person then
-			haul = Haul.carried(person) -- they took that along, and it's still theirs
-		end
-		local now: Out = {
+		out = {
 			since = os.clock(),
 			ride = Ride.leave(),
-			haul = haul,
-			things = {},
-			laid = false,
+			haul = result.haul,
+			kind = "you",
+			turned = os.clock(),
 			heard = 0,
 		}
-		out = now
-		load(now)
 	end)
 	Net.event("RaidState").OnClientEvent:Connect(clear)
 	RunService:BindToRenderStep("Ending", Enum.RenderPriority.Camera.Value + 6, function(dt)

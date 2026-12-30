@@ -22,7 +22,9 @@ local InventoryScreen = require("./InventoryScreen")
 local MapPage = require("./MapPage")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
+local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
+local OutLayout = require(ReplicatedStorage.Shared.Raid.OutLayout)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
 local ProgressClient = require("./ProgressClient")
@@ -34,6 +36,7 @@ local Tripwires = require("./Tripwires")
 local Watching = require("./Watching")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local StatusLayout = require(ReplicatedStorage.Shared.Raid.StatusLayout)
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
 
 local RaidHud = {}
 
@@ -59,6 +62,7 @@ local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
 local resultAt = 0
+local page, turnedAt = 1, 0 -- of the result, after getting out
 local hurtAt = -math.huge
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
@@ -211,6 +215,25 @@ local function death(): EndLayout.Death?
 		}
 end
 
+-- From one page of the result to the next or back. Past the last one it goes home.
+local function turn(by: number)
+	if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
+		return
+	end
+	local pages = if result.outcome == "extracted" and not Watching.name()
+		then OutLayout.pages(result)
+		else {}
+	if page + by > #pages or #pages == 0 then
+		if by > 0 then
+			Net.event("RaidLeave"):FireServer()
+		end
+	elseif page + by >= 1 then
+		page, turnedAt = page + by, os.clock()
+		Ending.turn(pages[page])
+		MenuSounds.play("menu/click")
+	end
+end
+
 -- Whether the raid still waits for others to arrive.
 function RaidHud.waiting(): boolean
 	return state.phase == "waiting"
@@ -250,6 +273,7 @@ function RaidHud.start()
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result, resultAt = nil, new, os.clock()
+		page, turnedAt = 1, resultAt
 		InventoryScreen.close()
 	end)
 
@@ -265,12 +289,14 @@ function RaidHud.start()
 			Watching.next()
 		end
 	end)
+	Input.onPressed("leanLeft", function()
+		if result then
+			turn(-1)
+		end
+	end)
 	Input.onPressed("interact", function()
 		if result then
-			if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
-				return
-			end
-			Net.event("RaidLeave"):FireServer()
+			turn(1)
 		elseif exit and not Interact.busy() and carries() then
 			Net.event("RaidUse"):FireServer()
 		elseif hidingTill then
@@ -313,6 +339,9 @@ function RaidHud.start()
 			has = exit ~= nil and carries(),
 			result = result,
 			since = os.clock() - resultAt,
+			page = page,
+			turned = os.clock() - turnedAt,
+			name = Story.player(player),
 			watching = Watching.name(),
 			quests = if os.clock() < showUntil then questRows() else {},
 			news = ProgressClient.news(),
