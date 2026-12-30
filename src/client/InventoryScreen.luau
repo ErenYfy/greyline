@@ -171,7 +171,7 @@ local function others(): { Items.Item }
 	local list = {}
 	-- In the lobby the stash is always there.
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			table.insert(list, root)
 		end
 	end
@@ -188,7 +188,7 @@ end
 local function money(): number?
 	local total: number? = nil
 	for _, root in others() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			total = total or 0
 			Inventory.walk(root, function(item)
 				if item.id == "marks" then

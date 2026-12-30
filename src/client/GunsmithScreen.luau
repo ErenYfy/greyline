@@ -72,7 +72,7 @@ end
 
 local function stash(): Items.Item?
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return root
 		end
 	end

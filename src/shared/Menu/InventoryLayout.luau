@@ -158,11 +158,26 @@ local function title(item: Item): string
 		["@stove"] = "Stove",
 		["@suitcase"] = "Suitcase",
 		["@flatcase"] = "Suitcase",
+		["@gunbox"] = "Weapon crate",
+		["@ammobox"] = "Ammunition box",
+		["@medbox"] = "Medical box",
+		["@medbag"] = "Medical bag",
+		["@toolbox"] = "Toolbox",
+		["@toolchest"] = "Tool chest",
+		["@desk"] = "Desk",
+		["@nightstand"] = "Bedside table",
+		["@register"] = "Cash register",
+		["@bin"] = "Rubbish bin",
+		["@safe"] = "Safe",
+		["@jacket"] = "Jacket",
+		["@stash_ground"] = "Hidden stash",
 		["@ground"] = "On the ground",
 		["@person"] = "Body",
 	}
 	return names[item.id] or "Stash"
 end
+
+InventoryLayout.title = title
 
 local function searching(root: Item): boolean
 	return Inventory.walk(root, function(item)
@@ -200,7 +215,7 @@ end
 
 -- How much of a stash is in use, "152 / 300".
 local function used(root: Item): string?
-	if string.sub(root.id, 1, 6) ~= "@stash" then
+	if not Inventory.home(root) then
 		return nil
 	end
 	local taken, room = 0, 0

@@ -141,7 +141,7 @@ export type Choice = { label: string, ask: Ask }
 -- Nothing goes off in the lobby.
 local function atHome(roots: { [string]: Item }): boolean
 	for _, root in roots do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return true
 		end
 	end

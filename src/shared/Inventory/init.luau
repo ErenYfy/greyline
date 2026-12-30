@@ -210,10 +210,16 @@ function Inventory.kept(holder: Item, item: Item): boolean
 	return false
 end
 
+-- Whether this is somebody's own stash in the lobby, of whatever level. What
+-- lies hidden in a raid has a name like it, but isn't one.
+function Inventory.home(root: Item): boolean
+	return string.sub(root.id, 1, 6) == "@stash" and root.id ~= "@stash_ground"
+end
+
 -- Whether a case with something in it would leave the stash.
 function Inventory.leavesHome(root: Item, holder: Item, item: Item): boolean
 	-- A root that is a thing itself is only looked at from the inside.
-	if string.sub(root.id, 1, 6) == "@stash" or string.sub(root.id, 1, 1) ~= "@" then
+	if Inventory.home(root) or string.sub(root.id, 1, 1) ~= "@" then
 		return false
 	end
 	local function big(inner: Item): boolean
