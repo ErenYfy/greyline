@@ -1,22 +1,41 @@
 --!strict
 -- Plays gun sounds. Shots rotate through several takes with a hint of pitch
 -- change, and each plays out fully so automatic fire overlaps like it should.
+-- With a shot goes what the houses, the room or the open country throw back.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local Ears = require("./Ears")
+local Echo = require("./Echo")
 local Sounds = require(ReplicatedStorage.Shared.Guns.Sounds)
+local Takes = require(ReplicatedStorage.Shared.Sounds)
+local Surroundings = require(ReplicatedStorage.Shared.Surroundings)
 local Walls = require("./Walls")
 
 local GunSounds = {}
 
-local FAR = 260 -- studs, from here on the distant recording takes over
 local SPEED_OF_SOUND = 1225 -- studs per second
 
-local turn = 0
+local TAIL_GAP = 0.1 -- seconds; more often, automatic fire would only pile them up
+local GEAR = 0.25 -- volume of the vest moving as the hand goes for a magazine
+local LOOKED = 2 -- seconds a look around someone else's gun is good for
+local MOVED = 12 -- studs
 
-local function play(takes: { string }, volume: number, parent: Instance, range: number?, from: Vector3?)
+local turn = 0
+local ownTail = 0
+-- Where the last few shots of others were fired, so a burst looks around once.
+type Spot = { position: Vector3, place: Surroundings.Tail, looked: number, played: number }
+local spots: { Spot } = {}
+
+local function play(
+	takes: { string },
+	volume: number,
+	parent: Instance,
+	range: number?,
+	full: number?,
+	from: Vector3?
+)
 	if #takes == 0 then
 		return
 	end
@@ -27,7 +46,7 @@ local function play(takes: { string }, volume: number, parent: Instance, range: 
 	sound.PlaybackSpeed = 1 + (math.random() - 0.5) * 0.04
 	if range then
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
-		sound.RollOffMinDistance = 12
+		sound.RollOffMinDistance = full or 12
 		sound.RollOffMaxDistance = range
 	end
 	sound.SoundGroup = Ears.group
@@ -43,10 +62,38 @@ end
 function GunSounds.shot(set: string, loud: number)
 	local sounds, volume = Sounds.fired(set, loud)
 	play(sounds.shot, volume, SoundService)
+	local now = os.clock()
+	if now - ownTail >= TAIL_GAP then
+		ownTail = now
+		play(Sounds.tail(sounds, Echo.tail), volume, SoundService)
+	end
 end
 
 function GunSounds.handling(set: string, name: Sounds.Handling)
 	play(Sounds.part(set, name), 0.45, SoundService)
+	if name == "magOut" or name == "magOutLoaded" or name == "open" then
+		play(Takes.takes("guns/handling_soft/gear"), GEAR, SoundService)
+	end
+end
+
+-- What a shot fired there comes back from, or nil when the last one still rings.
+local function around(position: Vector3): Surroundings.Tail?
+	local now = os.clock()
+	for i = #spots, 1, -1 do
+		local spot = spots[i]
+		if now - spot.looked > LOOKED then
+			table.remove(spots, i)
+		elseif (spot.position - position).Magnitude < MOVED then
+			if now - spot.played < TAIL_GAP then
+				return nil
+			end
+			spot.played = now
+			return spot.place
+		end
+	end
+	local place = Echo.around(position)
+	table.insert(spots, { position = position, place = place, looked = now, played = now })
+	return place
 end
 
 -- Someone else's gun, arriving as late as real sound would.
@@ -61,11 +108,11 @@ function GunSounds.shotAt(set: string, position: Vector3, loud: number)
 		local spot = Instance.new("Attachment")
 		spot.WorldPosition = position
 		spot.Parent = workspace.Terrain
-		-- A silenced gun has no far recording: nobody is meant to hear it there.
-		if distance < FAR or #sounds.far == 0 then
-			play(sounds.shot, volume, spot, math.min(1200, carries), position)
-		else
-			play(sounds.far, volume, spot, carries, position)
+		local takes, full = Sounds.heard(sounds, distance)
+		play(takes, volume, spot, carries, full, position)
+		local place = if takes == sounds.shot then around(position) else nil
+		if place then
+			play(Sounds.tail(sounds, place), volume, spot, carries, full, position)
 		end
 		Debris:AddItem(spot, 6)
 	end)

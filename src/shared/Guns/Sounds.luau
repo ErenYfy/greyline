@@ -4,12 +4,15 @@
 -- folder), all cut from recordings of the real gun or its closest relative.
 local Leads = require("./SoundLeads")
 local Sounds = require("../Sounds")
+local Surroundings = require("../Surroundings")
 
 export type Timed = { at: number, name: string }
 
 export type Set = {
 	shot: { string }, -- several takes, so automatic fire isn't a loop
-	far: { string }, -- the same shots from a distance
+	mid: { string }, -- the same shots from down the street
+	far: { string }, -- and from far away
+	tail: string, -- what comes back after it, a kind in guns/tails
 	handling: string, -- which kind of reload, a folder in guns/handling
 	volume: number,
 	carries: number, -- studs it can be heard over
@@ -261,12 +264,32 @@ local SETS: { [string]: { any } } = {
 	quiet_pistol = { "striker", 0.4, QUIET }, -- a pistol or submachine gun with a silencer
 }
 
+-- Reloads of the kinds that aren't rifles, and what comes back after their shots.
+local TAILS: { [string]: string } = {
+	pistol = "pistol",
+	striker = "pistol",
+	small = "pistol",
+	monarch = "pistol",
+	revolver = "pistol",
+	smg = "pistol",
+	pdw = "pistol",
+	pump = "shotgun",
+	autoshotgun = "shotgun",
+	magshotgun = "shotgun",
+	double = "shotgun",
+}
+local BIG = 1.15 -- rifles at least this loud roll on for longer
+
 local GunSounds = { list = {} :: { [string]: Set }, handling = HANDLING }
 
 for name, row in SETS do
 	GunSounds.list[name] = {
 		shot = Sounds.takes(`guns/{name}/shot`),
+		mid = Sounds.takes(`guns/{name}/mid`),
 		far = Sounds.takes(`guns/{name}/far`),
+		tail = if row[3] == QUIET
+			then "quiet"
+			else TAILS[row[1]] or (if row[2] >= BIG then "big" else "rifle"),
 		handling = row[1],
 		volume = row[2],
 		carries = row[3],
@@ -290,6 +313,31 @@ function GunSounds.fired(set: string, loud: number): (Set, number, number)
 	-- The recordings are of an ordinary silencer.
 	local share = math.clamp(loud / USUAL, 0.4, 1.6)
 	return quiet, quiet.volume * math.sqrt(share), quiet.carries * share
+end
+
+-- Studs from which on each recording is used, and within which it doesn't get
+-- louder. The distant ones are recorded quieter than they are close up, so these
+-- keep a shot getting softer all the way without a jump.
+local MID, FAR = 130, 260
+local FULL = { shot = 30, mid = 60, far = 45, quiet = 12 }
+
+-- What someone hears of a shot this many studs away: the takes and the distance
+-- up to which they play at full volume. What isn't recorded falls back to the
+-- shot itself; a silenced gun has no other.
+function GunSounds.heard(sounds: Set, distance: number): ({ string }, number)
+	if sounds.tail == "quiet" then
+		return sounds.shot, FULL.quiet
+	elseif distance >= FAR and #sounds.far > 0 then
+		return sounds.far, FULL.far
+	elseif distance >= MID and #sounds.mid > 0 then
+		return sounds.mid, FULL.mid
+	end
+	return sounds.shot, FULL.shot
+end
+
+-- What comes back after the shot. The distant recordings have it in them.
+function GunSounds.tail(sounds: Set, place: Surroundings.Tail): { string }
+	return Sounds.takes(`guns/tails/{sounds.tail}_{place}`)
 end
 
 -- One part of the reload of this set, or nothing if it has no such part.

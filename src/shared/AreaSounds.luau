@@ -26,6 +26,7 @@ AreaSounds.SINGLES = {
 		{ name = "ambience/creak_wood" },
 		{ name = "ambience/chain" },
 		{ name = "ambience/crow", when = "day" },
+		{ name = "ambience/wings", when = "day" },
 	},
 	docks = {
 		{ name = "ambience/gull", when = "day" },
@@ -38,19 +39,23 @@ AreaSounds.SINGLES = {
 		{ name = "ambience/clank" },
 		{ name = "ambience/chain" },
 		{ name = "ambience/drip" },
+		{ name = "ambience/rat", when = "night" },
 	},
 	rails = {
 		{ name = "ambience/creak_metal" },
 		{ name = "ambience/clank" },
+		{ name = "ambience/wire" },
 		{ name = "ambience/crow", when = "day" },
 	},
 	town = {
 		{ name = "ambience/shutter" },
 		{ name = "ambience/dog", when = "night" },
 		{ name = "ambience/crow", when = "day" },
+		{ name = "ambience/wings", when = "day" },
 	},
 	radio = {
 		{ name = "ambience/static" },
+		{ name = "ambience/wire" },
 		{ name = "ambience/creak_metal" },
 	},
 } :: { [Area]: { Single } }
@@ -60,7 +65,12 @@ local OUTSIDE, INSIDE = 0.55, 0.3 -- volume of the loop, inside a building only 
 local HALL = 0.6 -- the factory's sound is the one of its halls
 local NEAR, FAR = 45, 130 -- studs to a single sound
 local WET = 0.4 -- so much rain keeps animals quiet
-local ANIMAL = { ["ambience/crow"] = true, ["ambience/gull"] = true, ["ambience/dog"] = true }
+local ANIMAL = {
+	["ambience/crow"] = true,
+	["ambience/gull"] = true,
+	["ambience/dog"] = true,
+	["ambience/wings"] = true,
+}
 
 -- How much of each area is heard at a place, 0 to 1. Areas not in it are silent.
 function AreaSounds.at(x: number, z: number): { [Area]: number }
