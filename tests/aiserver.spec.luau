@@ -132,10 +132,10 @@ return {
 		Wear.chance = function()
 			return 0.5
 		end
-		-- The miners' revolvers and shotguns have no bolt that jams.
-		local look = harness.shared("Ai/Kinds").get("drifter").looks[1]
-		local miners = look.chance
-		look.chance = 0
+		-- Revolvers and old shotguns have no bolt that jams.
+		local kind = harness.shared("Ai/Kinds").get("drifter")
+		local looks, guns = kind.looks, kind.guns
+		kind.looks, kind.guns = nil, { "vk47_bastion", "ar556_sentry" }
 		local cleared, shot = {}, 0
 		local ok, problem = pcall(function()
 			local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
@@ -163,7 +163,7 @@ return {
 				end
 			end
 		end)
-		Wear.chance, look.chance = chance, miners
+		Wear.chance, kind.looks, kind.guns = chance, looks, guns
 		assert(ok, problem)
 		local kinds, total = 0, 0
 		for _, count in cleared do
