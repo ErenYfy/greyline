@@ -63,6 +63,7 @@ export type Name =
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
 	| "LootNear" -- server to owner: things to find that came near (uid, item id, place, its furniture), and uids that are gone or far
@@ -140,6 +141,7 @@ local NAMES: { Name } = {
 	"MineClick",
 	"KnownItems",
 	"QuickKeys",
+	"Wanted",
 	"DoorUse",
 }
 
@@ -180,6 +182,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	HideoutAsk = true,
 	MarketAsk = true,
 	QuickKeys = true,
+	Wanted = true,
 	DoorUse = true,
 	Settings = true,
 	Callout = true,

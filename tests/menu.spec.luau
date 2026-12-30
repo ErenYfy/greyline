@@ -358,10 +358,10 @@ return {
 			end
 			return table.concat(list, ", ")
 		end
-		assert(labels(me, me.parts.primary) == "Take magazine out, Details, Drop")
-		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25), Details")
+		assert(labels(me, me.parts.primary) == "Take magazine out, Look for more, Details, Drop")
+		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25), Look for more, Details")
 		assert(
-			labels(me, me.grids[1][1].item) == "Split (20), Details, Drop",
+			labels(me, me.grids[1][1].item) == "Split (20), Look for more, Details, Drop",
 			labels(me, me.grids[1][1].item)
 		)
 	end,
@@ -388,7 +388,12 @@ return {
 				scale = 0.7,
 				id = def.id,
 				facts = facts,
-				needs = { "For the quest Cold Hands: 3 more" },
+				uses = harness.shared("Items/Uses").lines(def.id),
+				needs = {
+					"For the quest Cold Hands: 3 more",
+					"For your hideout: 1 more",
+					"On your wanted list",
+				},
 			})
 			for _, element in sheet do
 				assert(element.y >= 0 and element.y + element.h <= 720, def.id)

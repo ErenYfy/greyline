@@ -225,7 +225,7 @@ local function shelfOf(trader: string, filter: string?): Shelf
 	local kinds: { string } = {}
 	local swaps = false
 	local levels: { { Traders.Offer } } = {}
-	for l = 1, #Traders.LEVELS do
+	for l = 1, #Traders.PLAYER do
 		levels[l] = {}
 	end
 	for _, offer in Traders.offers(trader) do
@@ -261,6 +261,16 @@ local function shelfOf(trader: string, filter: string?): Shelf
 	return shelf
 end
 
+-- 1,234 in full, more as thousands or millions.
+local function short(value: number): string
+	if value < 10000 then
+		return Sheet.number(math.floor(value))
+	elseif value < 1e6 then
+		return `{math.floor(value / 1000)}k`
+	end
+	return `{math.floor(value / 1e5) / 10}m`
+end
+
 function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(view.width / 1920, view.height / 1080)
@@ -275,8 +285,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local cell = px(CELL)
 	local trader = Traders.get(view.trader) or Traders.list[1]
 	local record = view.records[trader.id]
-	local rep = if record then record.rep else 0
-	local level = Traders.level(rep)
+	local level = Deals.level(record, view.progress, trader.id)
 	local selling = view.mode == "sell"
 	local picked = if view.pick and not selling then Traders.offer(trader.id, view.pick) else nil
 
@@ -434,36 +443,52 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local _, wait = Traders.restock(trader.id, view.now)
 	Look.words(sheet, x, top - px(5), w, s, trader.name, { size = 32, bold = true })
 	Look.words(sheet, x, top + px(31), w, s, trader.role, { size = Look.small, colour = Look.dim })
-	local from, to = Traders.LEVELS[level], Traders.LEVELS[level + 1]
-	local meter = under - px(35)
-	Look.words(sheet, x, meter - px(32), w, s, `Level {level}`, { bold = true })
-	Look.words(sheet, x, meter - px(29), w, s, `{Sheet.number(rep)} trust`, {
-		size = Look.small,
-		align = "right",
-	})
-	local thick = math.max(2, px(5))
-	add({ x = x, y = meter, w = w, h = thick, fill = Look.line, fade = 0.3 })
-	add({
-		x = x,
-		y = meter,
-		w = w * (if to then math.clamp((rep - from) / (to - from), 0, 1) else 1),
-		h = thick,
-		fill = Look.bone,
-	})
-	Look.words(
-		sheet,
-		x,
-		meter + px(9),
-		w,
-		s,
-		if to then `{Sheet.number(math.ceil(to - rep))} more for level {level + 1}` else "Highest level",
-		{ size = Look.small, colour = Look.dim }
-	)
-	Look.words(sheet, x, meter + px(9), w, s, `New goods in {Page.time(wait)}`, {
+	Look.words(sheet, x, top + px(62), w, s, `Level {level}`, { bold = true })
+	Look.words(sheet, x, top + px(65), w, s, `New goods in {Page.time(wait)}`, {
 		size = Look.small,
 		colour = Look.dim,
 		align = "right",
 	})
+	-- The next level takes all three: what is reached is green.
+	local marks = trader.traded[level + 1]
+	if marks then
+		local bars = {
+			{
+				name = "Your level",
+				have = if view.progress then Quests.level(view.progress) else 1,
+				need = Traders.PLAYER[level + 1],
+			},
+			{
+				name = "Trust",
+				have = math.floor(if record then record.rep else 0),
+				need = Traders.TRUST[level + 1],
+			},
+			{ name = "Traded", have = if record then record.traded or 0 else 0, need = marks },
+		}
+		local gap = px(16)
+		local wide = (w + gap) // #bars - gap
+		for i, bar in bars do
+			local at = x + (i - 1) * (wide + gap)
+			local met = bar.have >= bar.need
+			local value = if met then "Done" else `{short(bar.have)} / {short(bar.need)}`
+			Look.meter(
+				sheet,
+				at,
+				top + px(98),
+				wide,
+				s,
+				bar.name,
+				value,
+				bar.have / bar.need,
+				if met then Look.good else Look.bone
+			)
+		end
+	else
+		Look.words(sheet, x, top + px(100), w, s, "They trust you with everything they have", {
+			size = Look.small,
+			colour = Look.dim,
+		})
+	end
 	filters(goods.x, goods.y - px(ICON + 10), shelf.kinds, view.filter, "filter")
 
 	-- Right: your stash, as the inventory page lays it out.
@@ -821,7 +846,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local colour = if on then Look.ink else Look.text
 		local x, w = tab.x + px(14), tab.w - px(28)
 		Page.word(sheet, x, tab.y, w, tab.h, s, other.name, { bold = true, colour = colour })
-		Page.word(sheet, x, tab.y, w, tab.h, s, `Level {Traders.level(if theirs then theirs.rep else 0)}`, {
+		Page.word(sheet, x, tab.y, w, tab.h, s, `Level {Deals.level(theirs, view.progress, other.id)}`, {
 			size = Look.small,
 			colour = if on then Look.ink else Look.dim,
 			align = "right",

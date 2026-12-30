@@ -154,7 +154,8 @@ function InventoryMoves.choices(
 	mine: string,
 	from: string,
 	item: Item,
-	hidden: boolean? -- not examined yet
+	hidden: boolean?, -- not examined yet
+	wanted: boolean? -- on your wanted list
 ): { Choice }
 	local list: { Choice } = {}
 	local function add(label: string, name: string, args: { any })
@@ -246,6 +247,9 @@ function InventoryMoves.choices(
 	local grenade = def.grenade and Grenades.get(def.grenade)
 	if from == mine and grenade and grenade.frag and not atHome(roots) then
 		add("Set as tripwire", "tripwire", { item.uid }) -- also by the screen
+	end
+	if not def.money then
+		add(if wanted then "Stop looking for it" else "Look for more", "want", { item.id }) -- by the screen
 	end
 	add("Details", "details", { from, item.uid }) -- by the screen as well
 	if from == mine then

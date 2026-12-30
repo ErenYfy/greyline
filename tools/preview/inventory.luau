@@ -16,6 +16,7 @@ local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Look = harness.shared("Menu/Look")
 local Details = harness.shared("Menu/DetailsLayout")
+local Uses = harness.shared("Items/Uses")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
 
@@ -184,6 +185,9 @@ local layout = Layout.solve({
 	needed = function(item)
 		return item.id == "car_battery" or item.id == "data_drive"
 	end,
+	wanted = function(item)
+		return item.id == "electric_motor" or item.id == "coffee_can"
+	end,
 })
 
 local weight = Inventory.weight(me)
@@ -283,7 +287,8 @@ if scene == "details" then
 		scale = scale,
 		id = item.id,
 		facts = Details.facts(item),
-		needs = { "For the quest Cold Start: 2 more" },
+		needs = { "For the quest Cold Start: 2 more", "For your hideout: 1 more", "On your wanted list" },
+		uses = Uses.lines(item.id),
 	})
 	for _, element in sheet do
 		table.insert(all, element)

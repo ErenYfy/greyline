@@ -16,7 +16,8 @@ export type View = {
 	scale: number,
 	id: string,
 	facts: { string },
-	needs: { string }, -- what it is needed for
+	needs: { string }, -- what it is needed for right now
+	uses: { string }, -- what it is good for at any time
 }
 
 local DetailsLayout = {}
@@ -33,9 +34,14 @@ function DetailsLayout.solve(view: View): Sheet.Sheet
 	local function px(value: number): number
 		return math.floor(value * s + 0.5)
 	end
-	local lines = #view.facts + #view.needs
+	local lines = #view.facts + #view.uses + #view.needs
 	local w = px(WIDE)
-	local h = px(PAD) * 2 + px(PICTURE) + px(62) + lines * px(LINE) + (if #view.needs > 0 then px(12) else 0)
+	local h = px(PAD) * 2
+		+ px(PICTURE)
+		+ px(62)
+		+ lines * px(LINE)
+		+ (if #view.uses > 0 then px(12) else 0)
+		+ (if #view.needs > 0 then px(12) else 0)
 	local x, y = (view.width - w) // 2, math.max(0, (view.height - h) // 2)
 	table.insert(
 		sheet,
@@ -54,6 +60,13 @@ function DetailsLayout.solve(view: View): Sheet.Sheet
 	y += px(48)
 	for _, line in view.facts do
 		Look.words(sheet, left, y, inner, s, line, { size = 24, colour = Look.dim })
+		y += px(LINE)
+	end
+	if #view.uses > 0 then
+		y += px(12)
+	end
+	for _, line in view.uses do
+		Look.words(sheet, left, y, inner, s, line, { size = 24 })
 		y += px(LINE)
 	end
 	if #view.needs > 0 then

@@ -194,7 +194,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		freshAt = played
 	end
 	local function trustOf(id: string): number
-		return Traders.level(if account.traders[id] then account.traders[id].rep else 0)
+		return Deals.level(account.traders[id], progress, id)
 	end
 	local function gain(amount: number, from: "quests" | "raids")
 		local before = Quests.level(progress)

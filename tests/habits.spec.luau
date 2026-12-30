@@ -1,11 +1,16 @@
 --!strict
--- Examining unknown things, and the keys 4 to 9.
+-- Examining unknown things, the keys 4 to 9, and what a player looks for.
 local harness = require("./harness")
 local Server = require("./server")
 local Examine = harness.shared("Inventory/Examine")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local Moves = harness.shared("Menu/InventoryMoves")
+local Hideout = harness.shared("Hideout")
+local Items = harness.shared("Items")
+local People = harness.shared("Traders/People")
+local Uses = harness.shared("Items/Uses")
+local Wanted = harness.shared("Progress/Wanted")
 local Quick = harness.shared("Inventory/Quick")
 local Vector3 = harness.Vector3
 
@@ -127,5 +132,57 @@ return {
 			world.ask(player, "QuickKeys", bad[1], bad[2])
 		end
 		assert(data.keys["5"] == nil and data.keys["3"] == nil and data.keys["4"] == "bandage")
+	end,
+	["the hideout says what it still takes, until there is enough"] = function()
+		local home, stash = Hideout.new(), Inventory.new("@stash", "stash")
+		local first = Wanted.missing(home, stash)
+		assert(next(first), "a new hideout takes a lot")
+		for id, count in first do
+			assert(count > 0 and Items.get(id) and not Items.get(id).money, id)
+		end
+		local room = Hideout.list[2]
+		local need = room.steps[1].goods[1]
+		assert(Inventory.add(stash, Inventory.new(need.id, "one")) == nil)
+		assert((Wanted.missing(home, stash)[need.id] or 0) == first[need.id] - 1)
+		home.work[room.id] = 5
+		local after = Wanted.missing(home, stash)[need.id] or 0
+		assert(after == math.max(0, first[need.id] - need.count - 1), "what is being built is paid for")
+		assert(Wanted.lines({ need.id }, first, need.id)[1] == `For your hideout: {first[need.id]} more`)
+		assert(#Wanted.lines({}, {}, need.id) == 0)
+	end,
+	["the wanted list is saved, has an end, and nonsense is refused"] = function()
+		local world, player = start()
+		local data = world.load("Saves").data(player)
+		local sent = world.last(player, "Wanted")
+		assert(#sent[1] == 0 and next(sent[2]), "told on the way in")
+		world.ask(player, "Wanted", "multitool")
+		assert(data.wanted[1] == "multitool" and world.last(player, "Wanted")[1][1] == "multitool")
+		for _, bad in { "marks", "nothing", 5, {} } :: { any } do
+			world.pass(1)
+			world.ask(player, "Wanted", bad)
+		end
+		assert(#data.wanted == 1)
+		world.ask(player, "Wanted", "multitool")
+		assert(#data.wanted == 0)
+		local list = {}
+		for _, def in Items.list do
+			Wanted.toggle(list, def.id)
+		end
+		assert(#list == Wanted.MOST)
+	end,
+	["everything a trader swaps, a station takes or a recipe needs says so"] = function()
+		for _, swap in People.swaps do
+			for _, want in swap.wants do
+				local said = table.concat(Uses.lines(want.id), " ")
+				assert(string.find(said, "swaps it for", 1, true), want.id)
+			end
+		end
+		local lines = Uses.lines("multitool")
+		assert(string.find(table.concat(lines, " "), "Builds ", 1, true))
+		for _, def in Items.list do
+			for _, line in Uses.lines(def.id) do
+				assert(#line <= 72, line)
+			end
+		end
 	end,
 }

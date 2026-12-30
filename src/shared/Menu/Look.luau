@@ -388,6 +388,7 @@ export type Tile = {
 	turned: boolean?,
 	found: boolean?, -- found in this raid
 	needed: boolean?, -- for a quest
+	wanted: boolean?, -- for the hideout or your own list
 	key: string?, -- the quick key it is on
 	fade: number?,
 }
@@ -417,6 +418,7 @@ end
 -- One item. x, y, w and h are the cells it fills.
 function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, tile: Tile)
 	local small = w < 70 * s
+	local edge = if tile.needed or tile.wanted then math.max(3, px(4, s)) else 0
 	x, y, w, h = x + 1, y + 1, w - 1, h - 1
 	add(sheet, {
 		x = x,
@@ -429,7 +431,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	})
 	-- On a small one the picture starts under the name, or the two are hard to read.
 	local name = tile.name
-	local lines, letters = Look.name(name or "", w - px(6, s), (if small then 17 else 19) * s)
+	local lines, letters = Look.name(name or "", w - edge - px(6, s), (if small then 17 else 19) * s)
 	local top = if name
 			and name ~= ""
 			and (small or tile.apart or h < 100 * s)
@@ -477,9 +479,9 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	for i, line in lines do
 		if line ~= "" then
 			add(sheet, {
-				x = x,
+				x = x + edge,
 				y = y + (i - 1) * math.floor(letters * 0.92),
-				w = w,
+				w = w - edge,
 				h = math.ceil(letters * 1.3),
 				text = line,
 				look = true,
@@ -529,9 +531,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			})
 		end
 	end
-	-- An amber edge on the left: you're looking for this.
-	if tile.needed then
-		add(sheet, { x = x, y = y, w = math.max(3, px(4, s)), h = h, fill = Look.amber, fade = tile.fade })
+	-- An edge on the left: you're looking for this. Amber for a quest.
+	if edge > 0 then
+		local colour = if tile.needed then Look.amber else Look.bone
+		add(sheet, { x = x, y = y, w = edge, h = h, fill = colour, fade = tile.fade })
 	end
 end
 

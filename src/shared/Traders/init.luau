@@ -32,7 +32,10 @@ local Traders = {}
 
 Traders.list = People.list
 Traders.RESTOCK = 3 * 60 * 60 -- seconds
-Traders.LEVELS = { 0, 200, 700, 1800 } -- reputation for each level
+-- What each level asks for, all of it: how far you are yourself, what you did for
+-- them (only quests earn trust) and what went over the table (`traded` in People).
+Traders.PLAYER = { 1, 5, 14, 24 }
+Traders.TRUST = { 0, 100, 300, 600 }
 local STAGGER = 45 * 60 -- so not everyone restocks at once
 local WORN_OUT = 0.3 -- what's left of the value when it's broken
 -- Of the new price, for something broken; less when it's less worn. More than a
@@ -85,18 +88,14 @@ function Traders.opens(quest: string): { { trader: string, item: string } }
 	return list
 end
 
-function Traders.level(rep: number): number
+function Traders.level(id: string, player: number, trust: number, traded: number): number
 	local level = 1
-	for i, needed in Traders.LEVELS do
-		if rep >= needed then
+	for i, marks in (byId[id] :: Trader).traded do
+		if player >= Traders.PLAYER[i] and trust >= Traders.TRUST[i] and traded >= marks then
 			level = i
 		end
 	end
 	return level
-end
-
-function Traders.repFor(id: string, marks: number): number
-	return marks / (byId[id] :: Trader).per
 end
 
 -- Which restock it is now, and when the next one comes.

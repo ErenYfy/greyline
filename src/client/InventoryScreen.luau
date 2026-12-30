@@ -34,6 +34,7 @@ local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Uses = require(ReplicatedStorage.Shared.Items.Uses)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
@@ -282,6 +283,10 @@ local function drawCloser()
 	if place == nil then
 		closer = nil
 	end
+	local needs = if place and progress then Needs.lines(progress, place.item) else {}
+	for _, line in if place then Habits.wantedLines(place.item.id) else {} do
+		table.insert(needs, line)
+	end
 	closerView:draw(if place
 		then DetailsLayout.solve({
 			width = size.X,
@@ -289,7 +294,8 @@ local function drawCloser()
 			scale = Zoom.scale(size.X, size.Y),
 			id = place.item.id,
 			facts = DetailsLayout.facts(place.item),
-			needs = if progress then Needs.lines(progress, place.item) else {},
+			needs = needs,
+			uses = Uses.lines(place.item.id),
 		})
 		else {})
 end
@@ -378,6 +384,7 @@ local function draw()
 		hidden = Habits.hidden,
 		keyOf = Habits.keyOf,
 		needed = Needs.marker(ProgressClient.get()),
+		wanted = Habits.marker(),
 	})
 	layout = made
 	for _, root in around do
@@ -457,6 +464,8 @@ local function send(ask: InventoryMoves.Ask?)
 	elseif ask.name == "details" then
 		closer = { root = ask.args[1], uid = ask.args[2] }
 		draw()
+	elseif ask.name == "want" then
+		Habits.want(ask.args[1])
 	elseif ask.name == "use" then
 		Health.use(ask.args[1])
 		InventoryScreen.close() -- it takes both hands and your eyes
@@ -565,8 +574,14 @@ local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
 	if person == nil or made == nil then
 		return
 	end
-	local list =
-		InventoryMoves.choices(InventoryClient.roots(), person.uid, tile.root, tile.item, tile.hidden)
+	local list = InventoryMoves.choices(
+		InventoryClient.roots(),
+		person.uid,
+		tile.root,
+		tile.item,
+		tile.hidden,
+		Habits.wants(tile.item.id)
+	)
 	-- Without a ctrl key this is the way to put something away.
 	local away = if tile.root == person.uid and not tile.hidden then quick(tile) else nil
 	if away then

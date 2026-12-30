@@ -6,6 +6,7 @@ local Deals = harness.shared("Traders/Deals")
 local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Levels = harness.shared("Progress/Levels")
 local Quests = harness.shared("Progress/Quests")
 local People = harness.shared("Traders/People")
 local Traders = harness.shared("Traders")
@@ -25,13 +26,16 @@ local function new(id: string, count: number?): any
 	return item
 end
 
-local function account(things: { any }, rep: number?): any
+-- Of somebody this level with all traders.
+local function account(things: { any }, level: number?): any
 	local mine: any = { stash = new("@stash"), traders = {}, progress = Quests.new() }
+	mine.progress.xp = Levels.start(Traders.PLAYER[level or 1])
 	for _, item in things do
 		assert(Inventory.add(mine.stash, item) == nil)
 	end
 	for _, trader in Traders.list do
-		Deals.record(mine, trader.id, NOW).rep = rep or 0
+		local record = Deals.record(mine, trader.id, NOW)
+		record.rep, record.traded = Traders.TRUST[level or 1], trader.traded[level or 1]
 	end
 	return mine
 end
@@ -159,7 +163,7 @@ return {
 		local price = Traders.offer("ilse", "bandage").price
 		assert(Deals.buy(mine, "ilse", "bandage", 2, NOW, uid) == nil)
 		assert(count(mine.stash, "marks") == 9000 - price * 2 and count(mine.stash, "bandage") == 2)
-		assert(mine.traders.ilse.rep > 0)
+		assert(mine.traders.ilse.traded > 0 and mine.traders.ilse.rep == 0, "trust can be bought")
 		assert(Deals.buy(mine, "ilse", "bandage", 2, NOW, uid) == "money")
 		assert(count(mine.stash, "marks") == 9000 - price * 2 and count(mine.stash, "bandage") == 2)
 	end,
@@ -175,14 +179,23 @@ return {
 	["a level has to be reached first"] = function()
 		local mine = account({ new("marks", 400000) })
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == "level")
-		mine.traders.ilse.rep = Traders.LEVELS[4]
+		local record = mine.traders.ilse
+		-- Each of the three alone, and any two of them, open nothing.
+		for missing = 1, 3 do
+			mine.progress.xp = Levels.start(if missing == 1 then Traders.PLAYER[2] - 1 else Traders.PLAYER[4])
+			record.rep = if missing == 2 then Traders.TRUST[2] - 1 else 9999
+			record.traded = if missing == 3 then Traders.get("ilse").traded[2] - 1 else 1e9
+			assert(Deals.level(record, mine.progress, "ilse") == 1, tostring(missing))
+		end
+		mine.progress.xp = Levels.start(Traders.PLAYER[4])
+		record.rep, record.traded = Traders.TRUST[4], 1e9
 		mine.progress.quests.ilse_pharmacy = { counts = {}, done = true }
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)
-		assert(Traders.level(0) == 1 and Traders.level(199.9) == 1 and Traders.level(200) == 2)
+		assert(Deals.level(nil, nil, "ilse") == 1)
 	end,
 	["some things need a finished quest, and the quest exists"] = function()
 		for trader, quests in People.quests do
-			local mine = account({}, Traders.LEVELS[4])
+			local mine = account({}, 4)
 			for item, ids in quests do
 				local found = 0
 				for _, offer in Traders.offers(trader) do
@@ -308,7 +321,7 @@ return {
 		assert(Deals.buy(mine, "ilse", "bandage", 1, NOW, uid) == "space")
 		assert(count(mine.stash, "marks") == 400000 and count(mine.stash, "pliers") == before)
 		assert(
-			mine.traders.ilse.rep == 0
+			mine.traders.ilse.traded == 0
 				and Deals.left(mine.traders.ilse, Traders.offer("ilse", "bandage"), NOW) > 0
 		)
 	end,
@@ -357,7 +370,7 @@ return {
 		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
 		assert(Deals.sell(mine, "ilse", { a.uid, b.uid }, NOW, uid) == nil)
 		assert(count(mine.stash, "marks") == (2500 + 7000) * 0.5 and count(mine.stash, "bandage") == 0)
-		harness.near(mine.traders.ilse.rep, 4750 / Traders.get("ilse").per, 1e-6)
+		harness.near(mine.traders.ilse.traded, 4750, 1e-6)
 	end,
 	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
 		local Kit = harness.shared("Inventory/Kit")
@@ -406,7 +419,7 @@ return {
 		local mine = account({ coin, new("marks", 1350) })
 		assert(Deals.buy(mine, "broker", "crowns", 9, NOW, uid) == nil)
 		assert(count(mine.stash, "crowns") == 9 and count(mine.stash, "marks") < 135)
-		assert(mine.traders.broker.rep == 0, "changing money is not trading")
+		assert(mine.traders.broker.traded == 0, "changing money is not trading")
 		assert(Deals.sell(mine, "broker", { coin.uid }, NOW, uid) == nil)
 		assert(count(mine.stash, "crowns") == 9 + math.floor(18000 * 0.6 / 130))
 		local crowns: any = nil
@@ -454,7 +467,7 @@ return {
 		local Layout = harness.shared("Traders/TraderLayout")
 		local Sheet = harness.shared("Menu/Sheet")
 		local coin = new("silver_coin")
-		local mine = account({ coin, new("marks", 9000), new("pliers") }, 300)
+		local mine = account({ coin, new("marks", 9000), new("pliers") }, 2)
 		local function solve(w: number, h: number, more: any): (any, any)
 			local view: any = {
 				width = w,
@@ -540,7 +553,7 @@ return {
 	["the trader is seen through a hole that nothing covers, from the front"] = function()
 		local Layout = harness.shared("Traders/TraderLayout")
 		local Set, Stand = harness.shared("Menu/Set"), harness.shared("Menu/Stand")
-		local mine = account({ new("silver_coin") }, 300)
+		local mine = account({ new("silver_coin") }, 2)
 		local head = Stand.trade(0).parts.Head.Position
 		for _, size in { { 1920, 941 }, { 1280, 720 }, { 1190, 893 }, { 2560, 1080 } } do
 			for scroll = 0, 900, 45 do
