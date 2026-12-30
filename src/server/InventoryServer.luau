@@ -631,7 +631,7 @@ local actions: { [string]: Action } = {
 		dropAt(item, body.CFrame * CFrame.new(0, 0, -2))
 		return nil
 	end,
-	-- root, magazine, ammo stack, count
+	-- root, magazine, ammo stack, count, where the ammo is if that is somewhere else
 	load = function(player, args)
 		local root, mag, ammo, count = args[1], args[2], args[3], args[4]
 		if type(mag) ~= "string" or type(ammo) ~= "string" or type(count) ~= "number" then
@@ -642,12 +642,19 @@ local actions: { [string]: Action } = {
 		end
 		byHand(player, math.floor(count), function()
 			local now = reach(player, root)
-			if now == nil or not (knows(player, now, mag) and knows(player, now, ammo)) then
+			local from = if args[5] == nil then now else reach(player, args[5])
+			if now == nil or from == nil then
+				return "gone"
+			elseif not (knows(player, now, mag) and knows(player, from, ammo)) then
 				return "gone"
 			end
-			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1)
+			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1, from.item)
 			if problem == nil then
-				changed(now)
+				if from == now then
+					changed(now)
+				else
+					changed(now, from)
+				end
 				for _, listener in roundListeners do
 					task.spawn(listener, player)
 				end

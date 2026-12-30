@@ -391,6 +391,7 @@ export type Tile = {
 	wanted: boolean?, -- for the hideout or your own list
 	key: string?, -- the quick key it is on
 	fade: number?,
+	busy: number?, -- rounds go in or out: how full it is, 0 to 1
 }
 
 local WIDE = 0.43 -- of its size, how wide a letter is in a name
@@ -534,6 +535,11 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 				fade = tile.fade,
 			})
 		end
+	end
+	if tile.busy then
+		local thick = math.max(3, px(5, s))
+		add(sheet, { x = x, y = y + h - thick, w = w, h = thick, fill = Look.back })
+		add(sheet, { x = x, y = y + h - thick, w = math.floor(w * tile.busy), h = thick, fill = Look.amber })
 	end
 	-- An edge on the left: you're looking for this. Amber for a quest.
 	if edge > 0 then

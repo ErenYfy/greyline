@@ -1,0 +1,192 @@
+--!strict
+-- One item that can be turned and looked at from close by, with everything that
+-- is fitted to it. It is there as soon as its models are (client/Models).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Models = require("./Models")
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+
+export type Turntable = {
+	show: (self: Turntable, item: Items.Item?) -> (),
+	ready: (self: Turntable) -> boolean,
+	place: (self: Turntable, x: number, y: number, w: number, h: number) -> (),
+	face: (self: Turntable) -> (),
+	turn: (self: Turntable, by: Vector2) -> (),
+	near: (self: Turntable, pixels: number) -> (),
+	frame: (self: Turntable, dt: number) -> (),
+}
+
+local Turntable = {}
+Turntable.__index = Turntable
+
+local FIELD = 24
+local TURN = 0.45 -- degrees for one pixel
+local LIMIT = 85
+local FOLLOW = 14 -- how fast it comes after the hand
+local NEAR, FAR = 0.45, 1.25
+
+function Turntable.new(parent: Instance): Turntable
+	local frame = Instance.new("ViewportFrame")
+	frame.BackgroundTransparency = 1
+	frame.Ambient = Color3.fromRGB(128, 132, 136)
+	frame.LightColor = Color3.fromRGB(255, 244, 226)
+	frame.Visible = false
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = FIELD
+	camera.Parent = frame
+	frame.CurrentCamera = camera
+	frame.Parent = parent
+	local self: any = {
+		frame = frame,
+		camera = camera,
+		key = "",
+		model = nil,
+		middle = Vector3.zero,
+		size = Vector3.one,
+		yaw = 0,
+		pitch = 0,
+		toYaw = 0,
+		toPitch = 0,
+		close = 1,
+	}
+	return (setmetatable(self, Turntable) :: any) :: Turntable
+end
+
+-- What has to be here for it, and what tells it from another.
+local function names(item: Items.Item): { string }
+	if Gunsmith.moddable(item.id) then
+		return Pieces.needs(item.id, item)
+	end
+	return { `{Models.shelf(item.id)}/{item.id}` }
+end
+
+local function build(self: any, item: Items.Item)
+	local model = Instance.new("Model")
+	if Gunsmith.moddable(item.id) then
+		for _, piece in Pieces.of(Models.find, item.id, item) do
+			local part = piece.part:Clone()
+			part.Anchored = true
+			part.CFrame = piece.rest
+			part.Parent = model
+		end
+	else
+		local source = Models.find(Models.shelf(item.id), item.id)
+		if source then
+			source:Clone().Parent = model
+		end
+	end
+	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
+	local any = false
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			any = true
+			local half = part.Size / 2
+			for _, corner in
+				{
+					Vector3.new(1, 1, 1),
+					Vector3.new(1, 1, -1),
+					Vector3.new(1, -1, 1),
+					Vector3.new(1, -1, -1),
+					Vector3.new(-1, 1, 1),
+					Vector3.new(-1, 1, -1),
+					Vector3.new(-1, -1, 1),
+					Vector3.new(-1, -1, -1),
+				}
+			do
+				local at = part.CFrame * (corner * half)
+				low, high = low:Min(at), high:Max(at)
+			end
+		end
+	end
+	if not any then
+		model:Destroy()
+		return
+	end
+	self.middle, self.size = (low + high) / 2, high - low
+	model.Parent = self.frame
+	self.model = model
+end
+
+-- Nil puts it away. May be called every frame.
+function Turntable.show(self: any, item: Items.Item?)
+	local need = if item then names(item) else {}
+	local key = if item then `{item.uid} {table.concat(need, " ")}` else ""
+	if key == self.key then
+		return
+	end
+	self.key = key
+	if self.model then
+		self.model:Destroy()
+		self.model = nil
+	end
+	self.frame.Visible = false
+	if item then
+		self.id = item.id
+		Models.with(need, function()
+			if self.key == key and self.model == nil then
+				build(self, item)
+				self:face()
+				self.frame.Visible = self.model ~= nil
+			end
+		end)
+	end
+end
+
+function Turntable.ready(self: any): boolean
+	return self.model ~= nil
+end
+
+function Turntable.place(self: any, x: number, y: number, w: number, h: number)
+	self.frame.Position = UDim2.fromOffset(x, y)
+	self.frame.Size = UDim2.fromOffset(w, h)
+end
+
+-- Back to the side it is known by: guns from the left with the muzzle to the
+-- right, what is worn from the front, the rest a little from above.
+function Turntable.face(self: any)
+	local id: string? = self.id
+	local shelf = if id then Models.shelf(id) else "Items"
+	if shelf == "Guns" or shelf == "GunParts" then
+		self.toYaw, self.toPitch = 90, 4
+	elseif shelf == "Wear" then
+		self.toYaw, self.toPitch = 160, 6
+	else
+		self.toYaw, self.toPitch = 155, 26
+	end
+	self.yaw, self.pitch, self.close = self.toYaw, self.toPitch, 1
+end
+
+function Turntable.turn(self: any, by: Vector2)
+	self.toYaw -= by.X * TURN
+	self.toPitch = math.clamp(self.toPitch + by.Y * TURN, -LIMIT, LIMIT)
+end
+
+-- One step of the wheel, away from you is closer.
+function Turntable.near(self: any, pixels: number)
+	self.close = math.clamp(self.close * (if pixels > 0 then 1.1 else 1 / 1.1), NEAR, FAR)
+end
+
+function Turntable.frame(self: any, dt: number)
+	if self.model == nil then
+		return
+	end
+	local share = 1 - math.exp(-FOLLOW * dt)
+	self.yaw += (self.toYaw - self.yaw) * share
+	self.pitch += (self.toPitch - self.pitch) * share
+	local box: Vector2 = self.frame.AbsoluteSize
+	local size: Vector3 = self.size
+	-- The camera goes around it, so its widest side has to fit from everywhere.
+	local wide = math.sqrt(size.X ^ 2 + size.Z ^ 2)
+	local tall = math.max(size.Y, wide * 0.35)
+	local slope = math.tan(math.rad(FIELD / 2))
+	local far = math.max(tall / slope, wide / (slope * box.X / math.max(1, box.Y))) / 2
+	local turned = CFrame.Angles(0, math.rad(self.yaw), 0) * CFrame.Angles(math.rad(-self.pitch), 0, 0)
+	local camera: Camera = self.camera
+	camera.CFrame = CFrame.new(self.middle) * turned * CFrame.new(0, 0, far * 1.12 * self.close + wide * 0.2)
+	-- The light stays with you: from above, over the left shoulder.
+	self.frame.LightDirection = turned:VectorToWorldSpace(Vector3.new(0.5, -0.8, -0.7))
+end
+
+return Turntable

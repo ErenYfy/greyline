@@ -304,10 +304,10 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 end
 
 -- What of it changes, where that isn't clear from the skill's words.
-local OF: { [Skills.Id]: string } = { medic = " time", hands = " time", search = " time" }
+local OF: { [string]: string } = { medic = " time", hands = " time", search = " time" }
 
 -- What everybody knows of each skill.
-local LIKE: { [Skills.Id]: string } = {
+local LIKE: { [string]: string } = {
 	endurance = "energy_voltra",
 	strength = "pack_grimwald_bergen",
 	recoil = "ar556_sentry",
