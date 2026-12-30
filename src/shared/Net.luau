@@ -47,7 +47,7 @@ export type Name =
 	| "TraderNo" -- server to owner: why it didn't work
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
-	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "ProgressAsk" -- client in the lobby: take, give or finish, the quest id, and which gun goes
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
 	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State

@@ -189,15 +189,13 @@ local function use()
 		task.delay(wait, function()
 			opening = nil
 			look()
-			if leading then
-				-- What they came for lies in there. The rest can wait.
-				InventoryClient.leave(uid)
-				Interact.stop()
-			elseif part.Parent and table.find(Interact.nearby(), part) and not Input.inMenu() then
+			local there = part.Parent and table.find(Interact.nearby(), part) and not Input.inMenu()
+			if there and not leading then
 				for _, listener in searchListeners do
 					listener()
 				end
 			else
+				-- They left, or what they came for lies in there and the rest can wait.
 				InventoryClient.leave(uid)
 				Interact.stop()
 			end

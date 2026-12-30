@@ -164,7 +164,7 @@ function Quests.where(quest: Quest): string
 			place = zone and (zone.area or Here.name(zone.part))
 		elseif task.kind == "extract" then
 			local exit = task.exit and Extracts.get(task.exit)
-			place = if exit then exit.name else nil
+			place = if exit then Here.name(exit.part) or exit.name else nil
 		elseif task.kind == "place" or task.kind == "photo" or task.kind == "fetch" then
 			local spot = Spots.get(task.spot)
 			place = spot and (spot.area or Here.name(spot.part))
@@ -479,7 +479,7 @@ end
 
 -- Hands in whatever the stash has for this quest, also only a part of it.
 -- Returns how many things went.
-function Quests.give(progress: Progress, id: string, stash: Item): number
+function Quests.give(progress: Progress, id: string, stash: Item, gunUid: string?): number
 	local quest, taken = Quests.get(id), progress.quests[id]
 	if quest == nil or taken == nil or taken.done then
 		return 0
@@ -495,7 +495,7 @@ function Quests.give(progress: Progress, id: string, stash: Item): number
 			taken.counts[i] = count + part
 			total += part
 		elseif task.kind == "build" and (taken.counts[i] or 0) < 1 then
-			local gun = Orders.pick(task, stash)
+			local gun = Orders.pick(task, stash, gunUid)
 			if gun and Inventory.remove(stash, gun.uid) then
 				taken.counts[i] = 1
 				total += 1

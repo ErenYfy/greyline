@@ -16,10 +16,15 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local QuestScreen = {}
 
+local THINK = 0.6 -- seconds
+
 local open = false
 local filter: QuestLayout.Filter = "all"
 local trader: Quests.Trader? = nil
 local chosen: string? = nil
+local gun: string? = nil -- the uid of the one picked for an order
+local sure = false -- it was asked for once, and doesn't come back
+local asked = 0 -- when that was
 local scroll = 0
 local list: QuestLayout.Table? = nil -- where the table was drawn last
 local page = Vector2.one -- how big the page was then
@@ -38,6 +43,8 @@ function QuestScreen.solve(width: number, height: number, notes: { [string]: str
 		trader = trader,
 		chosen = chosen,
 		scroll = scroll,
+		gun = gun,
+		sure = sure,
 		notes = notes,
 		news = ProgressClient.news(),
 	})
@@ -61,7 +68,7 @@ function QuestScreen.shot(screen: Vector2, pan: Vector2): Set.Shot
 end
 
 function QuestScreen.open(): string?
-	open, scroll = true, 0
+	open, scroll, gun, sure = true, 0, nil, false
 	return nil
 end
 
@@ -70,12 +77,26 @@ function QuestScreen.close()
 end
 
 function QuestScreen.click(action: Sheet.Action)
+	if action.name == "sure" then
+		sure, asked = true, os.clock()
+		return
+	elseif action.name == "hand" and os.clock() - asked < THINK then
+		return -- a double click is no answer
+	end
+	sure = false
+	if action.name == "gun" then
+		gun = action.arg
+		return
+	end
+	gun = nil
 	if action.name == "filter" then
 		filter, chosen, scroll = action.arg, nil, 0
 	elseif action.name == "trader" then
 		trader, chosen, scroll = action.arg, nil, 0
 	elseif action.name == "choose" then
 		chosen = action.arg
+	elseif action.name == "hand" then
+		Net.event("ProgressAsk"):FireServer("give", action.arg.quest, action.arg.gun)
 	else
 		chosen = action.arg -- stays in view when it leaves the filter
 		Net.event("ProgressAsk"):FireServer(action.name, action.arg)

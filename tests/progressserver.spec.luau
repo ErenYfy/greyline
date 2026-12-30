@@ -279,7 +279,7 @@ return {
 		progress.quests.qm_shift = { counts = { 0, 0 } }
 		stand(world, player, Vector3.new(0, 5, 0))
 		local shotgun = harness.shared("Guns").get("m12_harrow").name
-		for i, at in { Vector3.new(100, 5, 0), Vector3.new(150, 5, 0) } do
+		for i, at in { Vector3.new(80, 5, 0), Vector3.new(100, 5, 0) } do
 			local model = enemy(world, "drifter")
 			model:PivotTo(CFrame.new(at))
 			world.load("Wear").follow(model, Inventory.new("@person", `miner{i}`), "uniform_miner")
@@ -303,6 +303,7 @@ return {
 			for _, name in { "take", "give", "finish", bad } :: { any } do
 				world.pass(0.3)
 				world.ask(player, "ProgressAsk", name, bad)
+				world.ask(player, "ProgressAsk", name, "tinker_order1", bad)
 			end
 			other.pass(0.6)
 			other.ask(runner, "QuestPlace", bad)

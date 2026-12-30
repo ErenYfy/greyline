@@ -4,6 +4,7 @@
 -- what it pays. The trader who gives it looks out of a small frame there: the page
 -- has a hole, and behind it they stand for real (Menu/Set).
 local Daily = require("./Daily")
+local Gunsmith = require("../Gunsmith")
 local Items = require("../Items")
 local Levels = require("./Levels")
 local Look = require("../Menu/Look")
@@ -29,6 +30,8 @@ export type View = {
 	trader: Quests.Trader?, -- only their quests are in the table
 	chosen: string?, -- quest id
 	scroll: number,
+	gun: string?, -- the uid of the gun picked for an order
+	sure: boolean?, -- they were asked whether it should go
 	news: { string },
 	notes: { [string]: string }?, -- for the bar
 }
@@ -605,6 +608,78 @@ local function goals(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Co
 	return y
 end
 
+-- The gun of the stash that goes for an order: the picked one, or the cheapest.
+local function going(view: View, quest: Quests.Quest): (Items.Item?, { Items.Item })
+	local taken = (view.progress :: Quests.Progress).quests[quest.id]
+	for i, task in quest.tasks do
+		if
+			task.kind == "build"
+			and view.stash
+			and taken
+			and not taken.done
+			and (taken.counts[i] or 0) < 1
+		then
+			local list = Orders.all(task, view.stash)
+			for _, gun in list do
+				if gun.uid == view.gun then
+					return gun, list
+				end
+			end
+			return list[1], list
+		end
+	end
+	return nil, {}
+end
+
+-- What would do for an order, to pick from, and what is on the picked one.
+local GUNS = 5
+local function guns(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column, y: number): number
+	local gun, list = going(view, quest)
+	if gun == nil then
+		return y
+	end
+	local s = at.s
+	y = Look.heading(sheet, at.x, y, at.w, s, "From your stash", "It doesn't come back")
+	local gap, h = px(10, s), px(84, s)
+	local w = (at.w + gap) // GUNS - gap
+	for i = 1, math.min(#list, GUNS) do
+		local one = list[i]
+		local def = Items.get(one.id)
+		local x = at.x + (i - 1) * (w + gap)
+		if def then
+			Look.tile(sheet, x, y, w, h, s, { picture = one.id, sort = LootRoll.sort(def), name = def.short })
+		end
+		local on = one == gun
+		add(sheet, {
+			x = x,
+			y = y,
+			w = w,
+			h = h,
+			line = if on then Look.bone else nil,
+			over = Look.bone, -- only a veil, or it would hide the gun
+			fade = 0.86,
+			action = { name = "gun", arg = one.uid },
+		})
+		if on then
+			Sheet.box(sheet, x, y + h - px(5, s), w, px(5, s), Look.bone)
+		end
+	end
+	y += h + px(10, s)
+	local on: { string } = {}
+	for _, spot in Gunsmith.spots(gun) do
+		local def = spot.item and Items.get(spot.item.id)
+		if def then
+			table.insert(on, def.short)
+		end
+	end
+	for i, line in Look.lines(`With {table.concat(on, ", ")}`, at.w, Look.small, s) do
+		if i <= 2 then
+			y = Look.words(sheet, at.x, y, at.w, s, line, { size = Look.small, colour = Look.dim })
+		end
+	end
+	return y + px(16, s)
+end
+
 -- Things and Marks as tiles, then experience and trust as big numbers.
 local function rewards(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Column, y: number): number
 	local s, reward = at.s, quest.reward
@@ -633,7 +708,7 @@ local function rewards(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: 
 		end
 	end
 	for _, id in opened do
-		tile(id, "In the shop")
+		tile(id, if size < px(100, s) then "In shop" else "In the shop")
 	end
 	if reward.marks > 0 then
 		tile("marks", Sheet.number(Quests.marks(quest, view.more)))
@@ -738,10 +813,13 @@ local function step(view: View, quest: Quests.Quest, status: Quests.Status): (st
 		elseif task.kind == "build" and (taken.counts[i] or 0) < 1 then
 			wanted = true
 			-- It says which gun goes, because it doesn't come back.
-			local gun = if view.stash then Orders.pick(task, view.stash) else nil
+			local gun = going(view, quest)
 			local def = gun and Items.get(gun.id)
-			if def then
-				return `Hand in the {def.short}`, { name = "give", arg = quest.id }
+			if gun and def and view.sure then
+				return `Yes, the {def.short} can go`,
+					{ name = "hand", arg = { quest = quest.id, gun = gun.uid } }
+			elseif def then
+				return `Hand in the {def.short}`, { name = "sure" }
 			end
 		end
 	end
@@ -780,6 +858,7 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: C
 	end
 	y = Look.heading(sheet, at.x, y, at.w, s, "Goals", `{done} of {#quest.tasks} done`)
 	y = goals(sheet, view, quest, at, y + px(6, s)) + px(16, s)
+	y = guns(sheet, view, quest, at, y)
 	y = Look.heading(sheet, at.x, y, at.w, s, if status == "done" then "You got" else "Reward")
 	y = rewards(sheet, view, quest, at, y + px(6, s)) + px(24, s)
 	if status == "locked" then

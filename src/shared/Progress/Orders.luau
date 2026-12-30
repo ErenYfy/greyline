@@ -139,25 +139,36 @@ local function price(item: Item): number
 	return total
 end
 
--- The gun of a stash that would go: the cheapest that will do. Not one that is worn.
-function Orders.pick(task: Types.Task, root: Item): Item?
-	local best: Item?, least = nil, math.huge
+-- The guns of a stash that will do, the cheapest first. Not one that is worn.
+function Orders.all(task: Types.Task, root: Item): { Item }
+	local list: { Item }, cost: { [Item]: number } = {}, {}
 	local function search(holder: Item)
 		for _, grid in holder.grids or {} do
 			for _, placed in grid do
 				local item = placed.item
 				if Orders.fits(task, item) then
-					local cost = price(item)
-					if cost < least then
-						best, least = item, cost
-					end
+					table.insert(list, item)
+					cost[item] = price(item)
 				end
 				search(item)
 			end
 		end
 	end
 	search(root)
-	return best
+	table.sort(list, function(a: Item, b: Item): boolean
+		return if cost[a] == cost[b] then a.uid < b.uid else cost[a] < cost[b]
+	end)
+	return list
+end
+
+-- The one that goes: the chosen one, or without a choice the cheapest.
+function Orders.pick(task: Types.Task, root: Item, uid: string?): Item?
+	for _, item in Orders.all(task, root) do
+		if uid == nil or item.uid == uid then
+			return item
+		end
+	end
+	return nil
 end
 
 return Orders

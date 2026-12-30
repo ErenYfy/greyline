@@ -438,7 +438,7 @@ return {
 		end
 		assert(count("qm_pump", { gun = "m12_harrow" }) == 1)
 		assert(count("qm_pump", { gun = "ar556_sentry" }) == 0 and count("qm_pump", {}) == 0)
-		assert(count("qm_far", { far = 40 }) == 1 and count("qm_far", { far = 39.9 }) == 0)
+		assert(count("qm_far", { far = 25 }) == 1 and count("qm_far", { far = 24.9 }) == 0)
 		assert(count("qm_far", {}) == 0, "a grenade has no distance")
 		assert(count("qm_night", { night = true }) == 1 and count("qm_night", { night = false }) == 0)
 		assert(count("qm_bolt", { gun = "vd98_boreal", far = 60 }) == 1)
@@ -516,7 +516,10 @@ return {
 		assert(Inventory.add(box, plain) == nil)
 		assert(Orders.pick(task, box) == nil and Quests.give(progress, "tinker_order1", box) == 0)
 		assert(Inventory.add(box, dear) == nil and Inventory.add(box, good) == nil)
-		assert(Orders.pick(task, box) == good)
+		assert(Orders.pick(task, box) == good and #Orders.all(task, box) == 2)
+		-- A chosen one goes instead, but only if it will do.
+		assert(Orders.pick(task, box, dear.uid) == dear and Orders.pick(task, box, plain.uid) == nil)
+		assert(Quests.give(progress, "tinker_order1", box, plain.uid) == 0)
 		assert(Quests.give(progress, "tinker_order1", box) == 1)
 		assert(not Inventory.contains(box, good.uid) and Inventory.contains(box, dear.uid))
 		assert(Quests.give(progress, "tinker_order1", box) == 0, "a second one")
@@ -527,6 +530,46 @@ return {
 			assert(term.met, term.text)
 		end
 		assert(Measure.kinds(dear).light)
+	end,
+	["the gun for an order is picked, and asked for twice"] = function()
+		local progress, box = at(12), stash()
+		finished(progress, "tinker_magazines")
+		Quests.take(progress, "tinker_order1", NOW)
+		local task = Quests.get("tinker_order1").tasks[1]
+		local function sold(): boolean
+			return true
+		end
+		local cheap, dear = Smith.build(task, "p9_warden", sold), Smith.build(task, "hn57_wisp", sold)
+		assert(Inventory.add(box, cheap) == nil and Inventory.add(box, dear) == nil)
+		local function actions(more: any): { [string]: { any } }
+			local view: any = {
+				width = 1920,
+				height = 1080,
+				unix = NOW,
+				progress = progress,
+				stash = box,
+				filter = "all",
+				chosen = "tinker_order1",
+				scroll = 0,
+				news = {},
+			}
+			for key, value in more do
+				view[key] = value
+			end
+			local found: { [string]: { any } } = {}
+			for _, e in (QuestLayout.solve(view)) do
+				if e.action then
+					found[e.action.name] = found[e.action.name] or {}
+					table.insert(found[e.action.name], e.action.arg or true)
+				end
+			end
+			return found
+		end
+		local first = actions({})
+		assert(#first.gun == 2 and first.sure and first.hand == nil and first.give == nil)
+		assert(actions({ sure = true }).hand[1].gun == cheap.uid)
+		assert(actions({ sure = true, gun = dear.uid }).hand[1].gun == dear.uid)
+		assert(actions({ sure = true, gun = "gone" }).hand[1].gun == cheap.uid)
 	end,
 	["leaving something needs the thing and the place"] = function()
 		local progress = at(5)
@@ -669,6 +712,7 @@ return {
 		assert(Quests.where(Quests.get("tinker_dispatcher")) == "Several places")
 		assert(Quests.where(Quests.get("broker_toll")) == "South Checkpoint")
 		assert(Quests.where(Quests.get("ilse_tally")) == "Station Street")
+		assert(Quests.where(Quests.get("tinker_bus")) == "Station Street")
 		assert(Quests.where(Quests.get("ilse_clock")) == "Miners' flats")
 		local progress = at(20)
 		local quest = Quests.get("qm_station")

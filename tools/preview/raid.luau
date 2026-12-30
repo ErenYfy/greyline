@@ -498,7 +498,7 @@ for name, chosen in
 	{
 		tinker = "tinker_order3",
 		broker = "broker_till",
-		quartermaster = "qm_roadblock",
+		quartermaster = "qm_sidearm",
 		ilse = "ilse_tally",
 	}
 do
@@ -518,6 +518,15 @@ do
 		end)
 		view.stash = Inventory.copy(savings)
 		assert(Inventory.add(view.stash, gun) == nil)
+		local other = Smith.build(Quests.get(chosen).tasks[1], "pp9_sable", function()
+			return true
+		end)
+		assert(other and Inventory.add(view.stash, other) == nil)
+	end
+	if name == "tinker" then
+		view.sure = true
+		save("quests-street-sure", (QuestLayout.solve(view)))
+		view.sure = nil
 	end
 	save(`quests-street-{name}`, (QuestLayout.solve(view)), `#000 url(face-{name}.png) center/100% 100%`)
 end

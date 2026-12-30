@@ -301,7 +301,7 @@ local list: { Types.Quest } = {
 		},
 		level = 11,
 		after = "qm_clean",
-		tasks = { { kind = "kill", who = "enemy", count = 2, far = 40 } },
+		tasks = { { kind = "kill", who = "enemy", count = 2, far = 25 } },
 		reward = { xp = 2100, marks = 23000, trust = 50 },
 	},
 	{
@@ -327,7 +327,7 @@ local list: { Types.Quest } = {
 		},
 		level = 15,
 		after = "qm_far",
-		tasks = { { kind = "kill", who = "enemy", count = 3, gun = "bolt", far = 40 } },
+		tasks = { { kind = "kill", who = "enemy", count = 3, gun = "bolt", far = 30 } },
 		reward = { xp = 2700, marks = 33000, trust = 70 },
 	},
 	{
@@ -906,7 +906,7 @@ local list: { Types.Quest } = {
 		after = "tinker_scrap",
 		tasks = {
 			{ kind = "place", item = "signal_beacon", spot = "bus_shelter" },
-			{ kind = "extract", count = 1 },
+			{ kind = "extract", exit = "bus_stop", count = 1 },
 		},
 		reward = { xp = 1050, marks = 32000, trust = 50 },
 	},

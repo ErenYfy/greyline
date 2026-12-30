@@ -208,6 +208,16 @@ return {
 			end
 		end
 	end,
+	["rounds that go through armor all wait for a quest"] = function()
+		for _, trader in Traders.list do
+			for _, offer in Traders.offers(trader.id) do
+				local def = Items.get(offer.item)
+				if def.ammo and string.find(offer.item, "_ap$") and def.ammo.penetration > 30 then
+					assert(offer.quests, `{offer.item} is for sale at {trader.id} without one`)
+				end
+			end
+		end
+	end,
 	["on every map a locked thing waits for a quest that map has"] = function()
 		for _, places in { "", "station_street", "station_street,miners_flats" } do
 			Here.set(function(name)

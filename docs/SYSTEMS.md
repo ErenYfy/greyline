@@ -102,7 +102,7 @@ A quest is only offered where it can be finished. `shared/Map/Here` says which p
 
 Kills can ask for a sort of gun (`Guns/Sorts`), a distance in metres (`far`), the dark (`night`, from the raid's own hour) and who it was: miners are known by their uniform.
 
-A `build` task is a gun to measure: `Gunsmith/Measure` works out the numbers, the same ones the gunsmith's page shows, and `Progress/Orders` compares them. The cheapest gun in the stash that will do goes, never one that is worn. The gunsmith's page shows the order over the numbers while a gun of that sort is on the bench. `tests/smith.luau` proves that each order can be built from parts that are for sale.
+A `build` task is a gun to measure: `Gunsmith/Measure` works out the numbers, the same ones the gunsmith's page shows, and `Progress/Orders` compares them. The player picks which gun of the stash goes (`Orders.all`, the cheapest first) and is asked once more; one that is worn never goes. The gunsmith's page shows the order over the numbers while a gun of that sort is on the bench. `tests/smith.luau` proves that each order can be built from parts that are for sale.
 
 Shop goods that wait for a quest stand in `quests` in `Traders/People`. One of the listed quests is enough, so list one from each map.
 
