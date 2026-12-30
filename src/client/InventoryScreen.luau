@@ -1277,7 +1277,7 @@ local function overlays(dt: number)
 	end
 	if closer then
 		drawCloser()
-		table3d:frame(dt)
+		table3d:follow(dt)
 	end
 	-- A bar on a magazine goes away a moment after the last round.
 	for _, seen in rounds do

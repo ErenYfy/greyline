@@ -15,7 +15,7 @@ export type Turntable = {
 	face: (self: Turntable) -> (),
 	turn: (self: Turntable, by: Vector2) -> (),
 	near: (self: Turntable, pixels: number) -> (),
-	frame: (self: Turntable, dt: number) -> (),
+	follow: (self: Turntable, dt: number) -> (),
 }
 
 local Turntable = {}
@@ -168,7 +168,7 @@ function Turntable.near(self: any, pixels: number)
 	self.close = math.clamp(self.close * (if pixels > 0 then 1.1 else 1 / 1.1), NEAR, FAR)
 end
 
-function Turntable.frame(self: any, dt: number)
+function Turntable.follow(self: any, dt: number)
 	if self.model == nil then
 		return
 	end
