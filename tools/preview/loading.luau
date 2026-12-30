@@ -17,6 +17,7 @@ local sheet = Layout.solve({
 	place = process.args[2] or "raid",
 	step = "Unpacking",
 	share = tonumber(process.args[3]) or 0.6,
+	passed = 7,
 	tip = 1,
 	skip = false,
 })

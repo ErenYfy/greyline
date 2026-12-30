@@ -219,6 +219,10 @@ Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = 
 -- Out of a raid: in the middle, whole, between the word over them and the button.
 Set.OUT = { x = 0.5, top = 0.235, bottom = 0.885, field = 32, turn = 3, tip = -4 } :: Shot
 
+-- Who goes into the raid: two of them side by side, this many studs from the middle.
+Set.WHO = { x = 0.5, top = 0.17, bottom = 0.92, field = 32, turn = 0, tip = -4 } :: Shot
+Set.APART = 2.75
+
 local TALL = 5.5 -- feet to helmet
 
 local CROWN, CHEST = 5.55, 3.05 -- how high a portrait starts and ends
@@ -239,6 +243,11 @@ function Set.portrait(x: number, top: number, bottom: number, aspect: number): S
 		turn = math.deg(math.atan((2 * x - 1) * half * aspect)),
 		tip = -3 - math.deg(math.atan((1 - top - bottom) * half)),
 	}
+end
+
+-- Where somebody `studs` beside the soldier's place is on the screen, 0 to 1.
+function Set.beside(shot: Shot, aspect: number, studs: number): number
+	return shot.x + studs * (shot.bottom - shot.top) / TALL / aspect
 end
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.

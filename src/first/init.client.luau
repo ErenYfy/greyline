@@ -41,6 +41,7 @@ local function draw(dt: number)
 		place = ReplicatedFirst:GetAttribute("Place"),
 		step = if type(step) == "string" then step else "Connecting",
 		share = shown,
+		passed = os.clock() - since,
 		tip = tip + (os.clock() - since) // TIP,
 		skip = can(),
 	})
