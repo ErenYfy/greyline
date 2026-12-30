@@ -241,6 +241,7 @@ return {
 		shoot(health, player.Character, "LeftLowerLeg")
 		local soldier = player.Character
 		assert(soldier:GetAttribute("HurtSpeed") < 1 and soldier:GetAttribute("HurtNoSprint"))
+		assert(math.abs(soldier:GetAttribute("Limp")) > 0.5 and soldier:GetAttribute("Wound"))
 		assert(soldier:GetAttribute("HurtShake") > 1)
 	end,
 	["falling off a roof hurts the legs"] = function()

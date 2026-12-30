@@ -20,6 +20,8 @@ export type Squad = {
 	shield: any?, -- the guard who stays right in front of whoever they guard
 	alarmAt: number, -- when they last came to know of someone
 	alarmTill: number,
+	dead: { Vector3 }, -- friends nobody has found yet
+	most: number, -- how many they were
 }
 
 local Squad = {}
@@ -32,6 +34,8 @@ local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next on
 local SPACING = 9
 local LANE = 13
 local ROUND = 9 -- studs guards keep from whoever they guard
+local COVERED = 1.5 -- seconds a friend's shots keep heads down
+local PAIR = 70 -- studs to a friend it joins for a search
 local ALARM = 6 -- seconds without a word before the lamps come on again
 
 function Squad.new(radio: boolean?): Squad
@@ -50,6 +54,8 @@ function Squad.new(radio: boolean?): Squad
 		shield = nil,
 		alarmAt = -math.huge,
 		alarmTill = -math.huge,
+		dead = {},
+		most = 0,
 	}
 end
 
@@ -64,6 +70,7 @@ end
 
 function Squad.join(squad: Squad, mind: any)
 	table.insert(squad.members, { mind = mind, position = mind.home, facing = -Vector3.zAxis })
+	squad.most = math.max(squad.most, #squad.members)
 end
 
 -- When the leader dies the next one takes over.
@@ -145,7 +152,8 @@ function Squad.place(squad: Squad, mind: any): Vector3?
 	end
 	local loose = LOOSE[(index - 2) % #LOOSE + 1]
 	local side = leader.facing:Cross(Vector3.yAxis)
-	return leader.position - leader.facing * SPACING * loose[1] + side * SPACING * loose[2]
+	local apart = SPACING * mind.character.apart
+	return leader.position - leader.facing * apart * loose[1] + side * apart * loose[2]
 end
 
 -- Round the leader instead: the first two ahead of him to both sides, the third
@@ -231,8 +239,82 @@ end
 
 -- Whether a friend is out there and needs their heads kept down.
 function Squad.busy(squad: Squad, mind: any, now: number): boolean
-	return (squad.flanker ~= nil and squad.flanker ~= mind)
-		or (squad.pusher ~= nil and squad.pusher ~= mind and now < squad.pushTill)
+	if squad.flanker ~= nil and squad.flanker ~= mind then
+		return true
+	elseif squad.pusher ~= nil and squad.pusher ~= mind and now < squad.pushTill then
+		return true
+	end
+	for _, member in squad.members do
+		if member.mind ~= mind and now < member.mind.needs then
+			return true -- loading, or patching itself up
+		end
+	end
+	return false
+end
+
+-- Whether a friend is shooting at them, or just did.
+function Squad.covered(squad: Squad, mind: any, now: number): boolean
+	for _, member in squad.members do
+		if member.mind ~= mind and now - member.mind.firedAt < COVERED then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a friend is putting in a new magazine. Two at once is a bad moment.
+function Squad.loading(squad: Squad, mind: any): boolean
+	for _, member in squad.members do
+		if member.mind ~= mind and member.mind.loads then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a friend is between two places of cover. One at a time.
+function Squad.moving(squad: Squad, mind: any): boolean
+	for _, member in squad.members do
+		local fight = member.mind.fight
+		if member.mind ~= mind and fight and fight.spot and fight.phase == "go" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Somebody died. The others see it, or find them later.
+function Squad.lost(squad: Squad, at: Vector3)
+	table.insert(squad.dead, at)
+	for _, member in squad.members do
+		member.mind.fallen = at
+	end
+end
+
+-- Nobody has to find that one any more.
+function Squad.found(squad: Squad, at: Vector3)
+	local index = table.find(squad.dead, at)
+	if index then
+		table.remove(squad.dead, index)
+	end
+end
+
+-- A friend who searches and has nobody to watch their back.
+function Squad.partner(squad: Squad, mind: any, near: Vector3): any?
+	for _, member in squad.members do
+		local search = member.mind.search
+		if member.mind ~= mind and search and search.with == nil and #search.places > 0 then
+			local alone = (member.position - near).Magnitude < PAIR
+			for _, other in squad.members do
+				local own = other.mind.search
+				alone = alone and not (own and own.with == member.mind)
+			end
+			if alone then
+				return member.mind
+			end
+		end
+	end
+	return nil
 end
 
 -- Whether it is this one's turn to run at `goal`. Whoever is furthest back goes

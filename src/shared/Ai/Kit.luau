@@ -305,7 +305,7 @@ function Kit.make(
 		return false
 	end)
 	local uniform = clothes[math.floor(random() * #clothes) + 1]
-	local heads = if look then look.heads else nil
+	local heads = if look then look.heads else kind.heads
 	local head = if heads then heads[math.floor(random() * #heads) + 1] else nil
 	return person, gun, uniform, head
 end

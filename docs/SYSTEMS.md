@@ -135,7 +135,13 @@ Drifters shoot one round at a time (`tap` in `Ai/Kinds`): first they look at you
 
 ## What enemies shout
 
-An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio) and `rage` (one Brandt brother saw the other die). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
+An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio), `rage` (one Brandt brother saw the other die) and `down` (a friend was shot, or lies there dead). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
+
+## What sort of people they are
+
+`Ai/Characters` has one table for each sort of person: `ordinary` drifters, `clumsy` miners, `trained` soldiers of the cordon and `firm` for everybody with a name and whoever is paid by one. It says how often somebody freezes, what a friend's death does to him, whether he changes his place behind cover, when he loads, how long he searches. A kind in `Ai/Kinds` names its `character`; a `Look` can name another one, so that whoever wears a miner's clothes fights like a miner. How well they shoot is still `skills`; a character only bends it a little.
+
+While they wait, the attribute `Idle` says what they do with themselves: `look`, `lean` (a wall is right behind them), `talk` (two face each other), `gun` (looks it over), `crouch` or `road` (watches the longest view). It is nil as soon as there is something else to do. `View/Reflex` shows it.
 
 Lobby pages draw `Menu/LobbyBar` on top; its tabs send the action `go`, which `client/LobbyScreen` handles for every page.
 
@@ -290,7 +296,11 @@ Film any of them with `python tools/preview/moves.py <claude-items> <out> water_
 
 What others see of a player or enemy. The server only poses bodies roughly, so that hits land; nothing about moves is sent. Each screen works them out from what it sees: `View/BodyMotion` keeps the steps, the planted feet and what blends, `View/BodyPose` turns that into the joints of a plain R15 body, with the hands on the gun or item. `client/Acts` puts them on with `Motor6D.Transform` after Roblox's own animations, which are off. A foot on the ground moves back exactly as fast as the body moves on, so it doesn't slide. Reloads are the ones from `View/Reloads`, with the same timing. Items in the hands come from `View/ActPose`. Someone who calls the squad waves or talks into the radio.
 
-Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <name> ar556_sentry:helmet_pasgt+vest_plate:walk,sprint,aim,fire,empty ...`, one soldier for every line. The acts are listed in `soldiers.luau`.
+`View/Reflex` bends that pose by what a body does without being told to: a jerk where a bullet hit, a duck when one cracks past, a hunch and a hand on the wound when hurt, and small moves while nothing goes on (from one leg to the other, a tug at the strap, a look at the gun). The feet stay where they are and the hands on the gun, and the pose that is shot at knows nothing of it. How a kind stands (miners heavy, the Cordon straight) is `STYLES` there. It reads `Hurt`, `Wound` and `Limp` (below 0 the left leg) from `Health/Shown`, and `Startled` from `server/Ai`.
+
+`Health/Collapse` says how somebody goes down, by where the last hit was, which way it went, how hard, and how fast they ran: which joints hold a moment longer and how fast each part sets off. `server/Health/Bodies` hands that to the physics.
+
+Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <name> ar556_sentry:helmet_pasgt+vest_plate:walk,sprint,aim,fire,empty ...`, one soldier for every line. The acts are listed in `soldiers.luau`. `reflex.luau` writes the same frames for hits, limps and calm moves; `falls.luau` and `falls.py` let bodies fall with MuJoCo in place of Roblox's physics.
 
 ## Rules
 

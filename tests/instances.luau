@@ -211,6 +211,7 @@ function instances.new(class: string, name: string?, parent: any?): any
 	})
 	if class == "Part" then
 		self.Transparency = 0
+		self.CFrame = harness.CFrame.new()
 	end
 	self.Parent = parent
 	return self

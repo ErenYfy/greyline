@@ -24,6 +24,25 @@ local function enemies(world: any): { any }
 	return list
 end
 
+-- 60 studs from the first of them, where the others stand furthest away: close
+-- up, they would be in the way of everybody's bullets.
+local function meeting(world: any): any
+	local list = enemies(world)
+	local best, widest = nil, -1
+	for i = 0, 7 do
+		local way = Vector3.new(math.sin(i * math.pi / 4), 0, math.cos(i * math.pi / 4))
+		local at = list[1].PrimaryPart.Position + way * 60
+		local room = math.huge
+		for _, model in list do
+			room = math.min(room, (model.PrimaryPart.Position - at).Magnitude)
+		end
+		if room > widest + 1 then
+			best, widest = at, room
+		end
+	end
+	return best
+end
+
 local function patrols(world: any, zone: string, around: any)
 	for _, off in { { 30, 0 }, { 0, 30 }, { -30, 0 }, { 0, -30 } } do
 		marker(world, "EnemyPatrol", around + Vector3.new(off[1], 0, off[2]), { Zone = zone })
@@ -104,9 +123,8 @@ return {
 		world.pass(6)
 		assert(#enemies(world) > 0)
 		-- Steps out right in front of them.
-		local first = enemies(world)[1]
 		local corpse = player.Character
-		put(world, player, first.PrimaryPart.Position + Vector3.new(0, 0, 60))
+		put(world, player, meeting(world))
 		local killer: any = nil
 		world.load("Health").onDeath(function(character, death)
 			if character == corpse then

@@ -60,6 +60,13 @@ PLAYER.id, PLAYER.name = "player", "player"
 PLAYER.eyes = { range = 460, angle = 110, close = 8, ears = 1.1 }
 PLAYER.bold, PLAYER.nerve, PLAYER.breaks = 0.5, 0.25, 0
 PLAYER.heals, PLAYER.tough = 2, 1
+PLAYER.character, PLAYER.looks = "firm", nil
+
+-- A drifter who is certainly one of the miners.
+local MINER = table.clone(Kinds.get("drifter"))
+local OUTFIT = table.clone((MINER.looks :: any)[1])
+OUTFIT.chance = 1
+MINER.looks = { OUTFIT }
 
 local MIDDLE = { "helmet_eldmark_ac", "carrier_lowline4" }
 local TOP = { "helmet_kordava_z12", "armor_rampart" }
@@ -158,8 +165,8 @@ function fights.fight(
 	end
 	local group = a:squad()
 	for i, id in kinds do
-		local kind = Kinds.get(id)
-		local person, gun = AiKit.make(kind, danger, a.random, uid)
+		local kind = if id == "miner" then MINER else Kinds.get(id)
+		local person, gun, uniform = AiKit.make(kind, danger, a.random, uid)
 		a:add({
 			name = `{id}{i}`,
 			side = "enemy",
@@ -170,6 +177,7 @@ function fights.fight(
 			squad = group,
 			patrol = walk,
 			loadout = loaded(person, gun),
+			uniform = uniform,
 		})
 	end
 	a:run(240, function()

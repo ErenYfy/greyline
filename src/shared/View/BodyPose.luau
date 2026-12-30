@@ -107,6 +107,7 @@ local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half
 local SQUAT = 0.35 -- the chest sinks between the thighs this far in a full crouch
+local SHORT, DRAG = 0.5, 0.65 -- how much shorter and lower a bad leg steps
 local BEHIND = 0.2 -- a step reaches this share further back than ahead
 local BESIDE = 0.5 -- the arm hangs this far beside its shoulder joint
 local UPPER = 0.728 -- shoulder to elbow
@@ -130,8 +131,8 @@ local RUN_SWING = math.rad(13) -- how far the shoulders turn against the hips in
 
 -- Half of how far a foot goes back while it is on the ground, and for which share
 -- of two steps it is there. At more than a walk both feet leave the ground.
-local function reaching(speed: number): (number, number)
-	local reach = math.min(0.45 + speed * 0.055, 1.2)
+local function reaching(speed: number, share: number?): (number, number)
+	local reach = math.min(0.45 + speed * 0.055, 1.2) * (share or 1)
 	local stride = WorldSounds.stride(speed)
 	local down = math.min(0.64, reach / stride)
 	return down * stride, down
@@ -139,9 +140,10 @@ end
 
 -- How a foot moves in one cycle of two steps: how far ahead of the hip it is
 -- along the way, how high, and how far the heel is up. On the ground it goes
--- back exactly as fast as the body goes ahead, so it stays where it was put.
-function BodyPose.foot(phase: number, speed: number): (number, number, number)
-	local reach, down = reaching(speed)
+-- back exactly as fast as the body goes ahead, so it stays where it was put. A
+-- leg that hurts is let off sooner: `share` of the usual way.
+function BodyPose.foot(phase: number, speed: number, share: number?): (number, number, number)
+	local reach, down = reaching(speed, share)
 	local p = phase % 1
 	local middle = -BEHIND * reach
 	if p < down then
@@ -167,7 +169,7 @@ local function hanging(along: Vector3, side: Vector3): CFrame
 end
 
 -- Two bones from a joint to a point. The knee goes to the front.
-local function leg(hip: Vector3, ankle: Vector3, side: Vector3): (CFrame, CFrame)
+function BodyPose.leg(hip: Vector3, ankle: Vector3, side: Vector3): (CFrame, CFrame)
 	local away = ankle - hip
 	local far = math.clamp(away.Magnitude, math.abs(THIGH - SHIN) + 0.05, LEG * 0.999)
 	local above = math.acos(math.clamp((THIGH ^ 2 + far ^ 2 - SHIN ^ 2) / (2 * THIGH * far), -1, 1))
@@ -252,8 +254,9 @@ local function solve(input: Input, prone: boolean): Output
 	-- A run with the gun held for running; nobody runs like that while aiming.
 	local run = Ease.smooth((speed - Movement.WALK) / 4) * moving * Ease.smooth(input.low or 0) * armed
 	local push, hurt = input.push or Vector3.zero, input.hurt or Vector3.zero
-	local limp = (input.limp or 0) * moving
+	local limp = (input.limp or 0) * moving -- below 0 it's the left leg
 	local cycle = phase * 2 * math.pi
+	local dips = math.max(0, -limp * math.cos(cycle - 0.6)) -- just after the bad foot lands
 
 	-- Chest and head, seen from the middle of the body.
 	local bareWaist = if prone
@@ -300,7 +303,7 @@ local function solve(input: Input, prone: boolean): Output
 			+ 0.015
 			+ 0.05 * armed * still -- nobody stands behind a gun with stiff knees
 			+ 0.08 * hurt.Magnitude
-			+ 0.13 * limp * math.max(0, -math.cos(cycle)) -- drops onto the bad leg
+			+ 0.26 * dips -- drops onto the bad leg
 		-- From one leg to the other now and then, and over the foot that carries.
 		local rest = math.sin((input.breath or 0) * 0.43) + 0.5 * math.sin((input.breath or 0) * 0.29 + 1)
 		local sway = math.sin(cycle) * 0.05 * moving + 0.05 * rest * still * (1 - crouch)
@@ -321,16 +324,19 @@ local function solve(input: Input, prone: boolean): Output
 			local planted = input.planted and input.planted[name]
 			local feet = ahead * CFrame.Angles(0, if planted then planted.turn * still else 0, 0)
 			local own = phase + (if side == 1 then 0.5 else 0)
-			local far, high, heel = BodyPose.foot(own, speed)
+			local bad = math.max(0, limp * side)
+			local share = 1 - SHORT * bad
+			local far, high, heel = BodyPose.foot(own, speed, share)
 			if backward > 0 then
 				-- The same steps the other way round.
-				local a, h, up = BodyPose.foot(down - own, speed)
+				local a, h, up = BodyPose.foot(down - own, speed, share)
 				far += (-a - far) * backward
 				high += (h - high) * backward
 				heel += (up - heel) * backward
 			end
 			far, high, heel = far * moving, high * moving, heel * moving
-			high *= 1 - 0.4 * crouch
+			high *= (1 - 0.4 * crouch) * (1 - DRAG * bad)
+			heel *= 1 - DRAG * bad
 			high += if planted then planted.up * still else 0
 			heel += math.rad(24) * crouch * still * (if side == 1 then 1 else 0)
 			local stand = feet * Vector3.new((0.5 + 0.06 * still + 0.32 * crouch) * side, 0, apart * side)
@@ -352,13 +358,16 @@ local function solve(input: Input, prone: boolean): Output
 			local toe = feet * Vector3.new(0, 0, -TOE)
 			local ankle = sole + toe + foot * Vector3.new(0, SOLE, TOE)
 			local hip = hips * Vector3.new(0.5 * side, -0.2, 0)
-			local thigh, shin = leg(hip, ankle, feet.RightVector)
+			local thigh, shin = BodyPose.leg(hip, ankle, feet.RightVector)
 			joints[`{name}Hip`] = hips.Rotation:Inverse() * thigh
 			joints[`{name}Knee`] = thigh:Inverse() * shin
 			joints[`{name}Ankle`] = shin:Inverse() * foot
 		end
-		waist = CFrame.Angles(-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z, 0, -0.3 * hurt.X - 0.1 * limp)
-			* waist
+		waist = CFrame.Angles(
+			-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z,
+			0,
+			-0.3 * hurt.X - (0.05 + 0.16 * dips) * limp
+		) * waist
 		-- The chest stays behind the gun, or swings against the hips.
 		local swing = math.sin(cycle) * (math.rad(7) * moving * (1 - armed) + RUN_SWING * run)
 		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
