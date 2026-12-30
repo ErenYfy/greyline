@@ -1005,8 +1005,11 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			table.insert(tasks, { at = self.now + (seconds or 0), thread = coroutine.running() })
 			return coroutine.yield()
 		end,
-		delay = function(seconds: number, f: any)
-			local thread = coroutine.create(f)
+		delay = function(seconds: number, f: any, ...: any)
+			local sent = table.pack(...)
+			local thread = coroutine.create(function()
+				return f(table.unpack(sent, 1, sent.n))
+			end)
 			table.insert(tasks, { at = self.now + seconds, thread = thread })
 			return thread
 		end,
