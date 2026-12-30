@@ -459,6 +459,20 @@ function Server.new(together: Shared?): any
 		end
 		return nil
 	end
+	-- Many lines next to each other, close enough for thin walls.
+	space.Blockcast = function(_, from: any, size: any, move: any, params: any)
+		local steps = if world.wall then 8 else 1
+		for i = -steps, steps do
+			for k = -steps, steps do
+				local side = roblox.Vector3.new(i / steps * size.X / 2, 0, k / steps * size.Z / 2)
+				local hit = space:Raycast(from.Position + side, move, params)
+				if hit then
+					return hit
+				end
+			end
+		end
+		return nil
+	end
 	space.GetPartBoundsInBox = function(_, at: any, size: any)
 		return if world.room then world.room(at, size) else {}
 	end
