@@ -737,7 +737,7 @@ local function lookAround()
 end
 
 function InventoryScreen.open()
-	if open or InventoryClient.person() == nil then
+	if open or Input.over() or InventoryClient.person() == nil then
 		return
 	end
 	open, tab = true, "Gear"
@@ -885,7 +885,7 @@ function InventoryScreen.hurt(state: Injuries.State, speed: number)
 	draw()
 end
 
--- For the names of the lobby's pages along the bottom: `go` opens one.
+-- The lobby's pages, for their names along the bottom: `go` opens one, "stash" this.
 function InventoryScreen.pages(go: (page: string) -> ())
 	goTo = go
 end
@@ -895,6 +895,8 @@ function InventoryScreen.start()
 	Input.onPressed("inventory", function()
 		if open then
 			InventoryScreen.close()
+		elseif goTo then
+			goTo("stash") -- closes the page it would lie over
 		else
 			InventoryScreen.open()
 		end
@@ -1019,6 +1021,16 @@ function InventoryScreen.start()
 			over = now
 			fixedView:draw(fixed, over)
 		end
+		-- To the edge with something, or with nothing but the mouse.
+		if #choices == 0 and (if d then d.moving else Pointer.kind() == "mouse") then
+			local size = gui.AbsoluteSize
+			local pull = Zoom.pull(Pointer.at().X, size.X)
+			local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
+			if to ~= pan then
+				pan = to
+				draw()
+			end
+		end
 		if d then
 			local x, y = mouse()
 			if not d.moving and math.abs(x - d.startX) + math.abs(y - d.startY) > START_DRAG then
@@ -1026,13 +1038,6 @@ function InventoryScreen.start()
 				draw()
 			end
 			if d.moving then
-				local size = gui.AbsoluteSize
-				local pull = Zoom.pull(Pointer.at().X, size.X)
-				local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
-				if to ~= pan then
-					pan = to
-					draw()
-				end
 				showDrag(d)
 			end
 		end
