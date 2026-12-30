@@ -286,7 +286,10 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 		local mouth = GunPose.mouth(gun, now.open)
 		if gun.reload == "clip" then
 			-- Pressed down from above.
-			return pose * (if place == "port" then mouth + Vector3.new(-0.02, 0, 0) else mouth - Vector3.new(0, 0.06, 0)), seated
+			return pose * (if place == "port"
+				then mouth + Vector3.new(-0.02, 0, 0)
+				else mouth - Vector3.new(0, 0.06, 0)),
+				seated
 		end
 		return pose * (if place == "pushed" then mouth + PUSH else mouth), seated
 	elseif place == "seated" then
