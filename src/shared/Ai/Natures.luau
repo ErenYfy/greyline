@@ -217,6 +217,44 @@ local function overwatch(w: World, b: Body, f: Thoughts.Fight, c: Memory.Contact
 	return order
 end
 
+-- In front of the one it guards (`at`), on the side danger comes from.
+local function shield(m: Mind, w: World, b: Body, at: Vector3, from: Vector3, c: Memory.Contact?): Order?
+	if b.healing then
+		return nil
+	end
+	local offset = (from - at) * Vector3.new(1, 0, 1)
+	local distance = offset.Magnitude
+	local toward = if distance > 1 then offset.Unit else Vector3.xAxis
+	local side = toward:Cross(Vector3.yAxis)
+	local visible = c ~= nil and c.visible
+	-- A little to one side, or he'd stand in the way of both guns.
+	local ahead = at + toward * math.min(BEFORE, distance * 0.5)
+	local own = if (b.position - at):Dot(side) >= 0 then side else -side
+	local spot = w.ground(ahead + own * BESIDE) or w.ground(ahead - own * BESIDE) or w.ground(ahead)
+	local order = plain("shield")
+	order.look = from + REACH
+	order.target = if visible then c else nil
+	order.reload = b.rounds < b.magSize * (if visible then 0.01 else 0.4) and b.spares
+	local off = if spot then flat(spot, b.position) else 0
+	if spot and off > 2 and not b.stuck then
+		order.move, order.pace = spot, if off > 7 then "run" else "jog"
+	else
+		order.crouch = not visible
+	end
+	return order
+end
+
+-- Something is there and nobody knows what: the others go and look, he doesn't
+-- leave the one he guards.
+function Natures.stay(m: Mind, w: World, b: Body, lead: Vector3): Order?
+	local boss = if m.kind.ward then Squad.one(m.squad, m.kind.ward) else nil
+	local at = if boss then Squad.where(m.squad, boss) else nil
+	if at == nil or Squad.shieldOf(m.squad, boss) ~= m then
+		return nil
+	end
+	return shield(m, w, b, at, lead, nil)
+end
+
 -- Guards somebody. One of them is always right in front of him, the others get
 -- behind something between him and them, and shoot while he goes in.
 local function ward(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
@@ -226,30 +264,13 @@ local function ward(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	if boss == nil or at == nil or f == nil then
 		return nil
 	end
+	if Squad.shieldOf(m.squad, boss) == m then
+		return shield(m, w, b, at, c.position, c)
+	end
 	local offset = (c.position - at) * Vector3.new(1, 0, 1)
 	local distance = offset.Magnitude
 	local toward = if distance > 1 then offset.Unit else Vector3.xAxis
 	local side = toward:Cross(Vector3.yAxis)
-	if Squad.shieldOf(m.squad, boss) == m then
-		if b.healing then
-			return nil
-		end
-		-- A little to one side, or he'd stand in the way of both guns.
-		local ahead = at + toward * math.min(BEFORE, distance * 0.5)
-		local own = if (b.position - at):Dot(side) >= 0 then side else -side
-		local spot = w.ground(ahead + own * BESIDE) or w.ground(ahead - own * BESIDE) or w.ground(ahead)
-		local order = plain("shield")
-		order.look = c.position + REACH
-		order.target = if c.visible then c else nil
-		order.reload = b.rounds < b.magSize * (if c.visible then 0.01 else 0.4) and b.spares
-		local off = if spot then flat(spot, b.position) else 0
-		if spot and off > 2 and not b.stuck then
-			order.move, order.pace = spot, if off > 7 then "run" else "jog"
-		else
-			order.crouch = not c.visible
-		end
-		return order
-	end
 	if m.screened < m.squad.alarmAt then
 		m.screened = m.squad.alarmAt
 		local own = if (b.position - at):Dot(side) >= 0 then side else -side
