@@ -9,7 +9,10 @@ local EndLayout = harness.shared("Raid/EndLayout")
 local Haul = harness.shared("Raid/Haul")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Kills = harness.shared("Raid/Kills")
 local Kinds = harness.shared("Ai/Kinds")
+local Levels = harness.shared("Progress/Levels")
+local OutLayout = harness.shared("Raid/OutLayout")
 local Story = harness.shared("Raid/Story")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -80,49 +83,83 @@ return {
 		assert(Haul.worth(list) == math.floor(2 * price + marks) + math.floor(marks))
 		assert(list[1].worth >= list[2].worth)
 	end,
-	["with nothing found your own things lie there, each kind once"] = function()
-		local rig = Inventory.new("rig_grimwald_t56", "rig")
-		for i, id in { "bandage", "bandage", "mag_ar556_30" } do
-			assert(Inventory.add(rig, Inventory.new(id, `i{i}`)) == nil)
-		end
-		local person = Inventory.new("@person", "me")
-		person.parts = { rig = rig }
-		local list = Haul.carried(person)
-		assert(#list == 2 and list[1].worth >= list[2].worth and #Haul.of(person) == 0)
+	["small things on a table are shown bigger"] = function()
 		-- A can isn't blown up to be as tall as it could be wide.
 		assert(Spread.grow(Vector3.new(0.2, 0.5, 0.2), 0.7, 2.2, 4) == 1.4)
 		assert(Spread.grow(Vector3.new(4, 0.5, 1), 0.7, 2.2, 2) == 0.5)
 	end,
-	["getting out: the world goes dark, then the finds land one by one"] = function()
-		local haul = {}
-		for i = 1, 3 do
-			table.insert(haul, { id = "bandage", count = 1, worth = 100 * i })
+	["getting out: the world goes dark, then the pages come one by one"] = function()
+		local haul, kills = {}, {}
+		for i = 1, 40 do
+			table.insert(haul, { id = "bandage", count = i, worth = 100 * i })
+			table.insert(kills, {
+				name = "A drifter",
+				who = "drifter",
+				player = false,
+				at = 60 * i,
+				weapon = "Rifle",
+				zone = if i == 1 then "head" else nil,
+				metres = 7,
+				xp = Levels.kill("drifter", i == 1),
+			})
 		end
-		local result: any = { outcome = "extracted", exit = "Bus Stop", time = 90, players = 0, enemies = 1 }
-		result.found, result.haul, result.backAt, result.mates = 600, haul, 100, 0
-		local view: any = { width = 1920, height = 941, now = 60, result = result, gained = 5, xp = 5 }
-		local function at(since: number?): string
+		local result: any =
+			{ outcome = "extracted", exit = "Bus Stop", time = 900, players = 0, enemies = 40 }
+		result.found, result.haul, result.kills, result.backAt, result.mates = 600, haul, kills, 70, 1
+		local view: any = { width = 1920, height = 941, now = 60, result = result, gained = 9000, xp = 9400 }
+		view.open, view.name = 1, "Viktor Hale"
+		local function at(since: number?, page: number?): string
 			local sheet: any = {}
-			view.since = since
+			view.since, view.page = since, page
 			EndLayout.draw(sheet, view, 0.87)
 			return words(sheet)
 		end
-		assert(at(0) == "", "still in the world")
-		assert(not at(1):find("YOU GOT OUT"))
-		assert(not at(EndLayout.LEAVE):find("Back to"))
-		assert(at(EndLayout.LEAVE + 0.9):find("0 Marks") and at(EndLayout.LEAVE + 0.9):find("Back to"))
-		assert(at(30):find("600 Marks") and at(nil):find("600 Marks") and at(nil):find("Bus Stop"))
-		local before = 0
-		for i = 0, 100 do
-			local laid = EndLayout.laid(i / 10, 3)
-			assert(laid >= before and laid <= 3)
-			before = laid
+		assert(at(0) == "" and at(1) == "", "still in the world")
+		assert(not at(EndLayout.LEAVE):find("NEXT"))
+		assert(at(30):find("SURVIVED") and at(30):find("Bus Stop") and at(30):find("NEXT"))
+		assert(at(30, 2):find("KILLS") and at(30, 2):find("Drifter") and at(30, 2):find("and %d+ more"))
+		assert(at(30, 3):find("+9,000", 1, true) and at(30, 3):find("Hits to the head"))
+		assert(at(30, 4):find("600 MARKS") and at(30, 4):find("BACK TO THE LOBBY"))
+		view.turned = 0
+		assert(at(30, 4):find("| 0 MARKS"), "nothing is there yet")
+		assert(at(30, 3):find("+0", 1, true))
+		view.turned = nil
+		assert(#OutLayout.pages(result) == 4)
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } } do
+			view.width, view.height = size[1], size[2]
+			for page = 1, 4 do
+				local sheet: any = {}
+				view.page = page
+				EndLayout.draw(sheet, view, math.max(0.6, math.min(size[1] / 1920, size[2] / 1080)))
+				for _, e in sheet :: { any } do
+					local fits = e.x >= -1 and e.y >= 0 and e.x + e.w <= size[1] + 1 and e.y + e.h <= size[2]
+					assert(fits, `{e.text} on page {page} at {size[1]}`)
+				end
+			end
 		end
-		assert(before == 3)
-		assert(
-			EndLayout.laid(EndLayout.LEAVE + 2, 3) > 0 and EndLayout.laid(EndLayout.LEAVE + 2, 3, true) == 0
-		)
+		result.standing, result.haul, result.kills, result.found = 0.4, {}, {}, 0
+		assert(#OutLayout.pages(result) == 3 and at(30, 1):find("Drifter run"))
+		assert(at(30, 2):find("NOBODY") and at(30, 3):find("NOTHING"))
 		assert(not EndLayout.ready(result, 5, true) and EndLayout.ready(result, 7, true))
+	end,
+	["what the experience is made of adds up"] = function()
+		local list: { any } = {}
+		for i = 1, 3 do
+			table.insert(
+				list,
+				{ zone = if i == 1 then "head" else "thorax", xp = Levels.kill("drifter", i == 1) }
+			)
+		end
+		table.insert(list, { zone = "head", xp = 0 }) -- a squad mate
+		local gained = 3 * 100 + 40 + Levels.out(900, 40000) + 25
+		local sum, names = 0, {}
+		for _, gain in Kills.gains(list, 900, 40000, gained) do
+			sum += gain.xp
+			names[gain.text] = gain.xp
+		end
+		assert(sum == gained and names["Hits to the head"] == 40 and names["Quests and bonuses"] == 25)
+		assert(#Kills.gains({}, 60, 0, 80) == 1)
+		assert(Kills.short("An outcast") == "Outcast" and Kills.short("The Foreman") == "The Foreman")
 	end,
 	["the bus: comes on time, never backwards, and brakes softly"] = function()
 		for _, whole in { 1.5, 4, 6 } do

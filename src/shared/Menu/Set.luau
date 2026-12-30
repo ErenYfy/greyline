@@ -31,8 +31,7 @@ Set.AIR = {
 	ExposureCompensation = 0.35,
 } :: { [string]: any }
 
--- Back from a raid: a table between the soldier and the camera, for what they
--- brought. Its top, in studs around its middle.
+-- A trader's table, between them and the camera. Its top, in studs around its middle.
 Set.TABLE = { x = 0, y = 2.82, z = 3.3, w = 5.4, d = 3 }
 
 local BOARDS: { { colour: Sketch.Colour, longer: number, off: number, lower: number } } = {
@@ -43,8 +42,8 @@ local BOARDS: { { colour: Sketch.Colour, longer: number, off: number, lower: num
 	{ colour = { 108, 90, 68 }, longer = 0.1, off = 0.04, lower = 0 },
 }
 
--- With `home` it is where a soldier comes back to.
-function Set.sketch(home: boolean?): Sketch.Sketch
+-- With `stall` there is the table that a trader stands behind.
+function Set.sketch(stall: boolean?): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	s:box("concrete", FLOOR, { WEST, -1, FAR }, { EAST, 0, NEAR })
 	s:box("concrete", RIB, { WEST, HIGH, FAR }, { EAST, HIGH + 1, NEAR })
@@ -103,7 +102,7 @@ function Set.sketch(home: boolean?): Sketch.Sketch
 		s:light(-1.5, HIGH - 1.6, z, 18, 0.6, WARM)
 	end
 	s:light(-0.5, 6, FAR + 10, 40, 1.6, COLD)
-	if home then
+	if stall then
 		local t = Set.TABLE
 		s:prop("wood_crate", t.x - 1.15, 0.01, t.z - 0.05, 1, 0.98)
 		s:prop("wood_crate", t.x + 1.15, 0.01, t.z - 0.05, -1, 0.98)
@@ -133,7 +132,7 @@ local CANVAS: { [string]: Sketch.Colour } = {
 }
 
 -- What stands behind a trader, who is where the soldier is otherwise: a canvas
--- hung across the tunnel, and what they live from. It goes with the `home` set.
+-- hung across the tunnel, and what they live from. It goes with the set that has the table.
 function Set.stall(trader: string): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	local z = -5.6
@@ -186,15 +185,15 @@ function Set.workshop(): Sketch.Sketch
 	s:box("steel", pipe, { -20, 3.3, z + 0.7 }, { 20, 3.42, z + 0.82 })
 	s:box("steel", pipe, { -20, 3.55, z + 0.7 }, { 20, 3.75, z + 0.9 })
 	s:overlay("leak", -3, 2.2, z + 0.02, 2.4, 5, "south")
-	s:light(0.8, 1.4, z + 6.5, 14, 0.4, { 255, 240, 222 })
+	s:light(0.8, 1.4, z + 6.5, 13, 0.3, { 255, 240, 222 })
 	return s
 end
 
 -- The lamps on that gun: over the camera's shoulder, from the other side, and
 -- from behind along its edges. They don't reach the wall.
 Set.GUN_LAMPS = {
-	{ at = { -4, 5, -1.5 }, range = 14, bright = 1.6, colour = { 255, 244, 228 } },
-	{ at = { 6, 0.5, -3 }, range = 13, bright = 0.7, colour = WARM },
+	{ at = { -4, 5, -1.5 }, range = 14, bright = 2.3, colour = { 255, 244, 228 } },
+	{ at = { 6, 0.5, -3 }, range = 13, bright = 1.1, colour = WARM },
 	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 2.4, colour = COLD },
 } :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
 
@@ -217,8 +216,8 @@ Set.WORN = { x = 0.815, top = 0.13, bottom = 0.92, field = 32, turn = 3, tip = -
 -- The introduction: at the right edge, the words are left of them.
 Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = -4 } :: Shot
 
--- Back home: closer and from higher up, so that the table is seen from above.
-Set.HOME = { x = 0.64, top = 0.06, bottom = 0.76, field = 34, turn = 0, tip = -24 } :: Shot
+-- Out of a raid: in the middle, whole, between the word over them and the button.
+Set.OUT = { x = 0.5, top = 0.235, bottom = 0.885, field = 32, turn = 3, tip = -4 } :: Shot
 
 -- A trader: from the belt up over their table, right of the shelf and above the deal.
 Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot

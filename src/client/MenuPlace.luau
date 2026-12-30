@@ -16,7 +16,7 @@ local MenuPlace = {}
 
 local FLY = 0.55 -- seconds from one view to the next
 
--- In a raid it stands far above the map, with a table for what was brought out.
+-- In a raid it stands far above the map.
 local PLACE = CFrame.new(0, 3000, 0)
 
 type Place = { root: Folder?, asked: boolean, figure: Figure.Figure? }
@@ -26,9 +26,9 @@ local function empty(): Place
 end
 
 local lobby = empty()
-local back = empty() -- the one with the table
+local back = empty() -- the same after a raid
 local stalls: { [string]: Place } = {} -- by trader
-local home = false -- the one with the table is meant now
+local home = false -- that one is meant now
 local trader: string? = nil -- or this trader's
 local shown: Folder? = nil
 local air = Air.new(Set.AIR)
@@ -50,7 +50,7 @@ local function build(): Place
 	if place.root then
 		return place
 	end
-	local sketch = Set.sketch(home or trader ~= nil)
+	local sketch = Set.sketch(trader ~= nil)
 	local names = Builder.needs({ sketch })
 	local stall = if trader then Set.stall(trader) else nil
 	if stall then
@@ -99,10 +99,8 @@ local function enter()
 end
 
 -- For the raid: from now on the place somebody comes back to, until it is hidden.
--- Returns where its middle is.
-function MenuPlace.home(): CFrame
+function MenuPlace.home()
 	home = true
-	return PLACE
 end
 
 -- Gets everything that is needed. True once it is all there.
