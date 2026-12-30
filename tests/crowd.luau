@@ -75,6 +75,9 @@ local REMOTES = {
 	"Callout",
 	"Tripwire",
 	"RaidWatch",
+	"RaidReturn",
+	"QuestTake",
+	"Climb",
 	"Models",
 	"Soldier",
 }
