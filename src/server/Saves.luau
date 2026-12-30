@@ -29,6 +29,15 @@ local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
 local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
+-- Where their soldier still stands. The save next to it is the one of somebody
+-- who died there; only that raid can take the death back.
+export type Away = {
+	raid: string,
+	id: string, -- of this one loss, so nothing older is brought back
+	till: number, -- Unix time
+	tried: boolean?, -- on the way back already; the next time in the lobby it is over
+}
+
 export type Data = {
 	version: number,
 	person: Items.Item?,
@@ -50,6 +59,7 @@ export type Data = {
 	drifter: Standing.State, -- drifter runs, see server/Drifters
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
+	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -98,6 +108,14 @@ local entered: { (player: Player, person: Items.Item) -> () } = {}
 type Settled = (player: Player, data: Data, out: { Items.Item }, alive: boolean) -> ()
 local settled: { Settled } = {}
 local messages: { (player: Player, data: Data, message: any) -> () } = {}
+local losing: { (player: Player) -> boolean } = {}
+local resting: { [number]: Resting } = {} -- by user id
+local woken: { (player: Player) -> () } = {}
+local gate: ((player: Player, away: Away) -> boolean)? = nil
+
+-- What takes back a death that was only a lost connection. It is in this
+-- server's memory and nowhere else, so nobody can have both.
+type Resting = { id: string, data: Data, person: Items.Item }
 
 function Saves.newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -200,14 +218,53 @@ local function prepare(player: Player, data: Data)
 	end
 end
 
--- Whoever goes in the middle of a raid dies in it.
+-- Whoever goes in the middle of a raid dies in it, unless their soldier waits.
 local function abandon(player: Player)
 	ending[player] = true
+	for _, callback in losing do
+		if callback(player) then
+			ending[player] = nil
+			return
+		end
+	end
 	for _, callback in leaving do
 		callback(player)
 	end
 	Saves.die(player)
 	ending[player] = nil
+end
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepCopy(inner)
+	end
+	return copy
+end
+
+-- They are back where their soldier stands: everything is as it was.
+local function wake(player: Player, data: Data): Items.Item?
+	local rest, away = resting[player.UserId], data.away
+	data.away = nil
+	if rest == nil or away == nil or away.id ~= rest.id then
+		return nil
+	end
+	resting[player.UserId] = nil
+	local all, stamp = data :: any, data.stamp
+	for key in all do
+		all[key] = nil
+	end
+	for key, value in rest.data :: any do
+		all[key] = value
+	end
+	data.stamp = stamp
+	for _, callback in woken do
+		callback(player)
+	end
+	return rest.person
 end
 
 local function save(player: Player)
@@ -236,6 +293,25 @@ local function join(player: Player)
 	end
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	local data: Data = profile.Data
+	local away = data.away
+	if gate and away then
+		if not away.tried and away.till > os.time() and gate(player, away) then
+			away.tried = true -- nothing else was touched, so the raid can take it back
+			profile:EndSession()
+			for _, callback in woken do
+				callback(player)
+			end
+			return
+		elseif player.Parent ~= Players then
+			profile:EndSession() -- the way back stays open
+			return
+		elseif not profile:IsActive() then
+			player:Kick("You joined from somewhere else.")
+			return
+		end
+		data.away = nil
+	end
 	profile.OnLastSave:Connect(function(reason: string)
 		-- Someone joined another server with the same account. Without this they'd
 		-- keep what they had, and so would whoever they gave it to in the raid.
@@ -252,8 +328,15 @@ local function join(player: Player)
 		profile:EndSession()
 		return
 	end
+	local person = wake(player, profile.Data)
 	prepare(player, profile.Data)
 	profiles[player] = profile
+	if person then
+		raids[player] = person
+		for _, callback in entered do
+			callback(player, Inventory.copy(profile.Data.person)) -- what they went in with
+		end
+	end
 	for _, callback in loaded do
 		task.spawn(callback, player, profile.Data)
 	end
@@ -296,6 +379,48 @@ end
 -- Must not yield.
 function Saves.onLeaving(callback: (player: Player) -> ())
 	table.insert(leaving, callback)
+end
+
+-- Runs first for whoever goes in the middle of a raid. True when their soldier
+-- stays there and waits (Saves.rest), so nobody dies. Must not yield.
+function Saves.onLosing(callback: (player: Player) -> boolean)
+	table.insert(losing, callback)
+end
+
+-- Saves them as dead and keeps what takes that back. Returns their things and
+-- the body with them, in case they are killed before they come back.
+function Saves.rest(player: Player, away: Away): (Items.Item?, Items.Item?)
+	local data, person = Saves.data(player), raids[player]
+	if data == nil or person == nil or borrowed[player] then
+		return nil, nil
+	end
+	local rest: Resting = { id = away.id, data = deepCopy(data), person = Inventory.copy(person) }
+	local body = Saves.die(player)
+	data.away = away
+	resting[player.UserId] = rest
+	return rest.person, body
+end
+
+-- The soldier of this user didn't make it.
+function Saves.forget(id: number)
+	resting[id] = nil
+end
+
+-- What somebody carries who came back, or nil.
+function Saves.carried(player: Player): Items.Item?
+	return raids[player]
+end
+
+-- Raid: runs when somebody is back and their death is taken back. Lobby: when
+-- they are to be sent there. Must not yield.
+function Saves.onWoken(callback: (player: Player) -> ())
+	table.insert(woken, callback)
+end
+
+-- The lobby asks whoever lost the connection what they want before their gear is
+-- there, so nothing can change in between. The callback yields.
+function Saves.setGate(callback: (player: Player, away: Away) -> boolean)
+	gate = callback
 end
 
 -- Runs with the copy that goes into a raid.

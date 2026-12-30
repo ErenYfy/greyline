@@ -43,6 +43,7 @@ export type Shot = {
 
 export type Death = {
 	player: Player?, -- who died, nil for enemies
+	sleeper: number?, -- the user id, when their connection was gone
 	by: Model?, -- who gets the kill, also when the wound killed later
 	weapon: string?,
 	zone: Zone?,
@@ -55,6 +56,7 @@ type Patient = {
 	character: Model,
 	humanoid: Humanoid,
 	player: Player?,
+	sleeper: number?, -- whose soldier it is while their connection is gone
 	body: Body.Body,
 	needs: Body.Needs?, -- enemies never eat
 	worn: { Armor.Piece }, -- enemies only; for players it's in their inventory
@@ -155,6 +157,7 @@ end
 local function die(patient: Patient, death: Death, struck: BasePart?, direction: Vector3?)
 	patients[patient.character] = nil
 	patient.body.dead = true
+	death.sleeper = patient.sleeper
 	stopUsing(patient)
 	if patient.player then
 		Net.event("HealthState"):FireClient(patient.player, patient.body)
@@ -203,7 +206,10 @@ local function add(character: Model, player: Player?, tough: number?)
 	-- Anything else that kills them, like resetting or falling out of the world.
 	humanoid.Died:Once(function()
 		if patients[character] == patient then
-			die(patient, { player = player, by = patient.by, weapon = patient.weapon, cause = "other" })
+			die(
+				patient,
+				{ player = patient.player, by = patient.by, weapon = patient.weapon, cause = "other" }
+			)
 		end
 	end)
 	character.Destroying:Once(function()
@@ -292,6 +298,32 @@ end
 function Health.body(character: Model): Body.Body?
 	local patient = patients[character]
 	return patient and patient.body
+end
+
+-- The player is gone, the soldier stays: still hurt, still to be hit, wearing
+-- what is in `person`.
+function Health.sleep(character: Model, id: number, person: Item)
+	local patient = patients[character]
+	if patient then
+		stopUsing(patient)
+		patient.player, patient.needs, patient.sleeper = nil, nil, id
+		local down = character:GetAttribute("VisorDown") == true
+		patient.worn = {}
+		for _, item in person.parts or {} do
+			addArmor(patient.worn, item, down)
+		end
+	end
+end
+
+-- Soldiers whose players lost the connection.
+function Health.sleepers(): { Model }
+	local list = {}
+	for character, patient in patients do
+		if patient.sleeper then
+			table.insert(list, character)
+		end
+	end
+	return list
 end
 
 -- `health` is 0 to 1.

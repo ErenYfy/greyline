@@ -399,6 +399,7 @@ return {
 		raid.quit(a2)
 		lobby.pass(raid.now - lobby.now)
 		local a3 = lobby.join(1)
+		lobby.ask(a3, "RaidReturn", false)
 		lobby.join(3)
 		lobby.pass(3)
 		lobby.ask(a3, "LobbyAsk", "invite", 3)

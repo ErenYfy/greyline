@@ -214,12 +214,15 @@ local function onDeath(character: Model, death: Health.Death)
 	end
 	if killer == nil or killer == death.player or Drifters.is(killer) then
 		return
-	elseif death.player and RaidFlow.sameSquad(killer, death.player) then
+	elseif
+		(death.player and RaidFlow.sameSquad(killer, death.player))
+		or (death.sleeper and RaidFlow.mateOf(killer, death.sleeper))
+	then
 		blame(killer)
 		return
 	end
 	local kind = character:GetAttribute("Enemy")
-	local soldier = death.player and not Drifters.is(death.player)
+	local soldier = death.sleeper ~= nil or (death.player ~= nil and not Drifters.is(death.player))
 	local who = if soldier then "player" elseif type(kind) == "string" then kind else "drifter"
 	local head = death.zone == "head"
 	Progress.addXp(killer, Levels.kill(who, head) * Home.help(killer, "xp"))
@@ -240,7 +243,7 @@ local function onDeath(character: Model, death: Health.Death)
 			with = death.cause,
 			area = area,
 			at = if body and body:IsA("BasePart") then body.Position else nil,
-			wearing = if death.player then nil else Wear.uniform(character),
+			wearing = if soldier or death.player then nil else Wear.uniform(character),
 			gun = if death.cause == "shot" then Sorts.named(death.weapon) else nil,
 			far = if far then far / Record.STUDS else nil,
 			night = Weather.night(),

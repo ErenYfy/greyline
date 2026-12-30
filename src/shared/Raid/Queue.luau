@@ -16,6 +16,8 @@ export type Raid = {
 	squads: { Squad },
 	late: boolean?, -- the other time of day, see Sky
 	endsAt: number?, -- once it runs: Unix time
+	over: boolean?, -- its server is gone, or its time was up
+	fallen: { number }?, -- user ids killed while their connection was gone
 }
 
 local Queue = {}
@@ -103,6 +105,16 @@ function Queue.drift(raid: Raid, squad: Squad, now: number): Raid?
 		return nil
 	end
 	return with(raid, squad)
+end
+
+-- Why nobody can go back to their soldier in this raid, or nil when they can.
+function Queue.lost(raid: Raid, id: number): string?
+	if raid.fallen and table.find(raid.fallen, id) then
+		return "Your soldier was killed while you were gone"
+	elseif raid.over then
+		return "The raid ended while you were gone. Your soldier didn't get out"
+	end
+	return nil
 end
 
 -- The raid without the squad this player is in, or nil when it's too late.

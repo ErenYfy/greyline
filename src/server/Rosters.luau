@@ -119,6 +119,27 @@ function Rosters.drift(squad: Queue.Squad): Queue.Raid?
 	return result
 end
 
+-- Nobody comes back into this raid, or, with `id`, only that player doesn't.
+function Rosters.over(raid: string, id: number?)
+	local ok, problem = pcall(function()
+		store():UpdateAsync(raid, function(old: Queue.Raid?)
+			if old == nil then
+				return nil
+			elseif id then
+				local fallen = old.fallen or {}
+				table.insert(fallen, id)
+				old.fallen = fallen
+			else
+				old.over = true
+			end
+			return old
+		end, Rules.LENGTH + Rules.TICKET)
+	end)
+	if not ok then
+		warn(`[Rosters] over: {problem}`)
+	end
+end
+
 -- Takes the squad this player is in out again. False when it's too late.
 function Rosters.leave(raid: string, id: number): boolean
 	local done = false

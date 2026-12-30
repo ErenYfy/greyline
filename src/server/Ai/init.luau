@@ -44,9 +44,14 @@ local lastDeath: { at: Vector3, when: number }? = nil
 
 local function prey(): { Enemy.Prey }
 	local list = {}
+	local models = Health.sleepers()
 	for _, player in Players:GetPlayers() do
-		local model = player.Character
-		if model and Health.alive(model) then
+		if player.Character then
+			table.insert(models, player.Character)
+		end
+	end
+	for _, model in models do
+		if Health.alive(model) then
 			local head = model:FindFirstChild("Head") :: BasePart?
 			local chest = model:FindFirstChild("UpperTorso") :: BasePart?
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?

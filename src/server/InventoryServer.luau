@@ -424,12 +424,28 @@ function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	Net.event("InventoryRoot"):FireClient(player, root.item.uid, nil)
 	local body = Saves.die(player)
 	if body then
-		InventoryServer.open(body, at)
-		for _, listener in bodyListeners do
-			listener(body, player.Character, at)
-		end
+		InventoryServer.layBody(body, player.Character, at)
 	end
 	return body
+end
+
+-- Their connection is gone. Nobody reaches into their things any more, and what
+-- their hands were doing stops.
+function InventoryServer.let(player: Player)
+	working[player] = nil
+	GunServer.take(player)
+	local root = people[player]
+	if root then
+		people[player], roots[root.item.uid] = nil, nil
+	end
+end
+
+-- A body that can be searched.
+function InventoryServer.layBody(body: Item, character: Model?, at: () -> Vector3?)
+	InventoryServer.open(body, at)
+	for _, listener in bodyListeners do
+		listener(body, character, at)
+	end
 end
 
 -- Out of the raid alive, with everything.

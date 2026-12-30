@@ -9,6 +9,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Returning = require("./Returning")
 local Rosters = require(ServerScriptService.Common.Rosters)
 local Saves = require(ServerScriptService.Common.Saves)
 local Squads = require(ReplicatedStorage.Shared.Raid.Squads)
@@ -274,7 +275,19 @@ end
 
 function Lobby.start()
 	Net.event("LobbyAsk").OnServerEvent:Connect(onAsk)
+	-- Back to where their soldier waits; not a word of it is in their squad's plans.
+	Saves.onWoken(function(player)
+		local away = Returning.going(player)
+		if away then
+			leaving[player.UserId] = true
+			Travel.toRaid({ player }, away.raid)
+		end
+	end)
 	Travel.onFailed(function(player)
+		if Saves.data(player) == nil then
+			player:Kick("Couldn't get you back to the raid. Join again")
+			return
+		end
 		leaving[player.UserId] = nil
 		local squad = Squads.of(book, player.UserId)
 		if squad then
@@ -284,6 +297,7 @@ function Lobby.start()
 		tellAll()
 	end)
 	Travel.start()
+	Returning.start()
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
 	for _, player in Players:GetPlayers() do
