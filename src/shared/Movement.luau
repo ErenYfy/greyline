@@ -98,7 +98,9 @@ end
 -- nil when only lying fits.
 function Movement.fits(free: number): number?
 	local down = (free - TALL) / Movement.CROUCH_EYE
-	return if down <= 0 then 0 elseif down > 1 then nil else math.max(down, Movement.CROUCH_STEP)
+	-- In whole steps, so that a rough ceiling isn't a new height every frame.
+	local steps = math.ceil(down / Movement.CROUCH_STEP - 1e-6)
+	return if down > 1 then nil else math.max(0, steps) * Movement.CROUCH_STEP
 end
 
 -- Slower to the side and backwards. `right` and `ahead` are what the keys ask for.

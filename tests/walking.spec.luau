@@ -125,7 +125,7 @@ return {
 	["nobody stands up into a ceiling"] = function()
 		assert(Movement.fits(20) == 0 and Movement.fits(5.4) == 0)
 		assert(Movement.fits(5.3) == Movement.CROUCH_STEP, "the server takes no less")
-		near(Movement.fits(4.6), 0.5, 0.05)
+		assert(Movement.fits(4.6) == 0.75 and Movement.fits(4.7) == 0.5)
 		assert(Movement.fits(3.86) and Movement.fits(3.5) == nil, "only lying")
 	end,
 	["turning round goes through a stop"] = function()

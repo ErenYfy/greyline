@@ -256,6 +256,7 @@ local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3
 	body:Move(if speed > 0.05 then going / speed else Vector3.zero, false)
 end
 
+local FURTHER = 48 -- studs per second; that was a deeper drop than the wall is high
 local SOFT = 14 -- studs per second a landing behind a wall feels like at most
 
 -- A hard landing goes into the legs before the next step does.
@@ -263,7 +264,7 @@ local function land(burden: number, dt: number)
 	lost = Movement.steadied(lost, burden, dt)
 	if tread.fell == 0 or not Mover.grounded then
 		return
-	elseif os.clock() < softUntil then
+	elseif os.clock() < softUntil and tread.fell < FURTHER then
 		tread.fell = math.min(tread.fell, SOFT)
 	end
 	local share = Movement.land(tread.fell, burden)

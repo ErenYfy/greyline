@@ -243,11 +243,11 @@ end
 
 -- What others hear of it. Everybody works it out from how the body rises, so
 -- nobody can climb without a sound.
-local FIRST = 1.4 -- studs up before it counts; a jump is over by then
+local FIRST = 1.55 -- studs up before it counts; no jump gets that high
 local STEEP = 0.8 -- up for every stud ahead; stairs are flatter
-local RISING, LEAPS = 1.2, 12 -- studs per second; faster is a jump
+local RISING = 1.2 -- studs per second; anything less is standing
 local WAITS = 0.3 -- seconds without rising until it's over; positions come unevenly
-local SLOWEST, QUICKEST = 3, 9
+local SLOWEST, QUICKEST = 4, 9
 local SOFT, LOUD = 8, 34 -- studs it carries
 
 function Climb.rise(): Rise
@@ -272,7 +272,7 @@ function Climb.noise(self: Rise, higher: number, flat: number, dt: number): numb
 	end
 	self.told = true
 	local speed = self.up / self.time
-	if self.up < STEEP * self.flat or speed > LEAPS then
+	if self.up < STEEP * self.flat then
 		return nil
 	end
 	return SOFT + (LOUD - SOFT) * math.clamp((speed - SLOWEST) / (QUICKEST - SLOWEST), 0, 1)

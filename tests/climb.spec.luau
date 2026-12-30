@@ -231,7 +231,7 @@ return {
 			local _, jump = heard(function(t)
 				return V.new(0, math.max(0, Movement.JUMP * t - 98.1 * t * t), 0)
 			end, 1, dt)
-			assert(jump == 0 or dt == 0.1, "a jump")
+			assert(jump == 0, "a jump")
 		end
 	end,
 }
