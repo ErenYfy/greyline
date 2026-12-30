@@ -139,7 +139,7 @@ local function drawHead(character: Model, from: CFrame, own: boolean, eye: Vecto
 	local on = character:GetAttribute("HeadLight")
 	local light = if type(on) == "string" then HeadLight.kinds[on] else nil
 	if light then
-		draw("light", from * (light.at or HeadLight.AT), character, own, eye, light)
+		draw("light", from * HeadLight.AT, character, own, eye, light)
 	end
 end
 
