@@ -105,7 +105,19 @@ if scene == "stash" or scene == "hurt" then
 		new("tourniquet"),
 		new("chocolate_bar"),
 		new("car_battery"),
+		new("marks", 74370),
+		new("crowns", 640),
+		found(new("optic_4x_tube")),
+		new("grip_vert_post"),
+		found(new("supp_556")),
+		new("stew_can"),
+		found(new("water_bottle")),
+		new("medkit_field"),
+		found(new("lab_flask")),
+		found(new("wrench_adjust")),
+		new("case_ammo"),
 	})
+	assert(harness.shared("Inventory/Tidy")(stash) == nil)
 	others = { stash }
 elseif scene == "cases" then
 	local stash, case = new("@stash"), new("case_ammo")
@@ -142,10 +154,14 @@ else
 	body.parts.tag = new("soldier_tag")
 	body.parts.tag.tag = { name = "Somebody", level = 17 }
 	fill(body, { found(new("ammo_556_fmj", 34)) })
-	fill(
-		crate,
-		{ found(mag(8)), found(new("gold_chain")), found(new("bandage")), found(new("fuel_canister")) }
-	)
+	fill(crate, {
+		found(mag(8)),
+		found(new("gold_chain")),
+		found(new("bandage")),
+		found(new("fuel_canister")),
+		found(new("optic_holo_box")),
+		found(new("coffee_can")),
+	})
 	others = { crate, body }
 end
 
@@ -172,9 +188,10 @@ local layout = Layout.solve({
 
 local weight = Inventory.weight(me)
 local meters: { any } = {
-	{ name = "Health", value = "440", share = 1, colour = Look.health },
+	{ name = "Health", value = "412", share = 412 / 440, colour = Look.health },
 	{ name = "Water", value = "84", share = 0.84, colour = Look.water },
 	{ name = "Energy", value = "91", share = 0.91, colour = Look.energy },
+	InventorySheet.armor(me),
 	{
 		name = "Weight",
 		value = string.format("%.1f kg", weight),
@@ -183,7 +200,7 @@ local meters: { any } = {
 	},
 }
 if lobby then
-	meters = { meters[4] } -- nobody is hurt in the lobby
+	meters = { meters[1], meters[4], meters[5] }
 end
 local health: any = nil
 if wounds then
@@ -236,8 +253,9 @@ local sheets = InventorySheet.build(layout, {
 	health = health,
 	width = width,
 	height = height,
-	money = if lobby then 60000 else nil,
+	money = if lobby then 74370 else nil,
 	meters = meters,
+	stash = if lobby then others[1].uid else nil,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
 })
@@ -277,7 +295,9 @@ fs.writeFile(
 		all,
 		screen,
 		height,
-		if scene == "raid" then "#69706a" else "#000 url(gear.png) center/100% 100%",
+		if scene == "raid"
+			then "#69706a url(field.png) center/100% 100%"
+			else "#000 url(gear.png) center/100% 100%",
 		icons
 	)
 )
