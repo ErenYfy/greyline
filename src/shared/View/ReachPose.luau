@@ -65,6 +65,7 @@ end
 -- as long as the edge is ahead, and goes down out of sight as the body passes it.
 local BOTTOM = 0.6 -- studs down for every stud ahead
 local REACHES = 0.12 -- seconds; a runner is past the wall a moment later
+local PACE = 0.075 -- seconds for every stud, for a hand that comes from further away
 
 local function edge(spot: Vector3): Vector3
 	local ahead = math.max(0.41, -spot.Z)
@@ -94,7 +95,8 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 	elseif kind == "brace" then
 		-- Flat on the edge, and it takes the weight.
 		local weight = Vector3.new(0, -0.05, 0) * Ease.window(t, 0.16, ReachPose.LIES, ReachPose.LIES, 0.4)
-		local hand = from:Lerp(at, Ease.land(t, 0, REACHES, 0.2)) + weight
+		local there = math.max(REACHES, PACE * (at - from).Magnitude)
+		local hand = from:Lerp(at, Ease.land(t, 0, there, 0.2)) + weight
 		return { hand = hand:Lerp(from, Ease.ramp(t, 0.3, 0.6)), item = nil }
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })

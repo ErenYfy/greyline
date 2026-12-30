@@ -186,7 +186,7 @@ return {
 						return ReachPose.solve(kind, now, from, spot).hand
 					end
 					assert((hand(0) - from).Magnitude < 1e-3 and (hand(time) - from).Magnitude < 1e-3, kind)
-					smooth(kind, time, hand, if kind == "brace" then 20 else 17) -- a runner slaps it on the wall
+					smooth(kind, time, hand, if kind == "brace" then 22 else 17) -- a runner slaps it on the wall
 				end
 			end
 		end
