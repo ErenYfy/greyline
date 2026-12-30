@@ -46,6 +46,7 @@ local Settings = require("./Settings")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SightGlass = require("./SightGlass")
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Sleeves = require("./Sleeves")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
@@ -194,8 +195,8 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	local item = heldItem()
 	local built = if item then Gunsmith.gun(item) else nil
 	local bare = Guns.get(id)
-	local gun = built or bare
-	if gun == nil or bare == nil then
+	local real = built or bare
+	if real == nil or bare == nil then
 		warn(`[Guns] server gave an unknown gun: {id}`)
 		return
 	end
@@ -209,9 +210,15 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		end)
 		return
 	end
-	local model = GunModel.new(id, gun.rig.pivots.Magazine, item)
+	-- As big as it is drawn; what it does is the same.
+	local gun, scale = Size.own(real)
+	local model = GunModel.new(id, gun.rig.pivots.Magazine, item, scale)
 	if model == nil then
 		return
+	end
+	local lamps: { GunLamps.Lamp } = {}
+	for i, lamp in if item then GunLamps.of(item, real) else {} do
+		lamps[i] = { kind = lamp.kind, frame = Size.at(lamp.frame, scale) }
 	end
 	local view = Instance.new("Model")
 	view.Name = "FirstPerson"
@@ -232,7 +239,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		look = if item then Gunsmith.look(item) else id,
 		state = state,
 		model = model,
-		lamps = if item then GunLamps.of(item, gun) else {},
+		lamps = lamps,
 		arms = Sleeves.new(view),
 		glass = SightGlass.new(gun, bare.aimZoom / gun.aimZoom, model),
 		ports = CFrame.new(gun.rig.points.Port),

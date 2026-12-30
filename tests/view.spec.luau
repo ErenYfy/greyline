@@ -8,6 +8,7 @@ local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local Holds = harness.shared("View/Holds")
 local Reloads = harness.shared("View/Reloads")
+local Size = harness.shared("Guns/Size")
 local Sounds = harness.shared("Guns/Sounds")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -16,7 +17,7 @@ local STILL = { aim = 0, sprint = 0, wall = 0 }
 local function each(run: (gun: any) -> ())
 	local problems = {}
 	for _, gun in Guns.list do
-		local ok, problem = pcall(run, gun)
+		local ok, problem = pcall(run, (Size.own(gun)))
 		if not ok then
 			table.insert(problems, `{gun.id}: {problem}`)
 		end

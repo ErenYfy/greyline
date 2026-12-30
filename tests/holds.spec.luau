@@ -205,7 +205,7 @@ return {
 	["both hands touch every gun in every pose"] = function()
 		check(only("gun"), function(frame, side, on)
 			local gun = assert(Guns.get(frame.id))
-			return held(if frame.view == "soldier" then Size.gun(gun) else gun, frame, side, on)
+			return held(if frame.view == "soldier" then Size.gun(gun) else (Size.own(gun)), frame, side, on)
 		end)
 	end,
 	["the hands hold a grenade, and the other one takes its ring"] = function()
