@@ -133,6 +133,7 @@ export type Item = {
 	issued: boolean?, -- from the free start kit; traders don't pay for it
 	insured: number?, -- user id of who paid for it
 	tag: { name: string, level: number }?, -- a soldier's tag: who they were
+	stays: { string }?, -- a body: what is seen on it but can't be taken
 	searching: boolean?, -- only on a client: there is more in it to find
 	finding: Finding?, -- only on a client: what turns up next in it
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot

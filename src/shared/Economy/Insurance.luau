@@ -29,8 +29,8 @@ function Insurance.price(id: string): number
 	return if def then math.max(LEAST, math.ceil(def.price * SHARE)) else 0
 end
 
--- Things in the secure container and the special slots don't count, they come home anyway. Neither
--- does the free start gear.
+-- What comes home anyway (Inventory.KEPT) doesn't count. Neither does the
+-- free start gear.
 local function each(person: Item, visit: (item: Item) -> ())
 	local safe: { [string]: boolean } = {}
 	local worn: { [string]: Item } = person.parts or {}
