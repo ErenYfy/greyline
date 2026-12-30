@@ -132,16 +132,13 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 		if kind == "up" then
 			first, last = EYES, BROW
 		end
-		local hand = path(
-			t,
-			{
-				{ 0, from },
-				{ 0.26, first },
-				{ 0.32, first },
-				{ 0.5, last },
-				{ if kind == "up" then 0.8 else 0.85, from },
-			}
-		)
+		local hand = path(t, {
+			{ 0, from },
+			{ 0.26, first },
+			{ 0.32, first },
+			{ 0.5, last },
+			{ if kind == "up" then 0.8 else 0.85, from },
+		})
 		return { hand = hand, item = nil }
 	elseif kind == "cap" then
 		local press = Vector3.new(0, -0.04, 0.04) * Ease.window(t, 0.3, 0.36, 0.36, 0.44)
