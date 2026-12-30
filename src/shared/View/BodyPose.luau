@@ -100,6 +100,7 @@ BodyPose.HEIGHT = 3 -- from the ground to the middle of the body
 local THIGH, SHIN = 0.822, 0.926
 local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
+BodyPose.LEG, BodyPose.SOLE = LEG, SOLE
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half
@@ -175,16 +176,19 @@ end
 
 -- The arm to a hand. An elbow is a hinge, so the whole arm works in one plane,
 -- which starts beside the shoulder joint and holds the hand. Which way the upper
--- arm and the lower arm are turned, in the upper torso's space.
-function BodyPose.arm(right: boolean, hand: Vector3): (CFrame, CFrame)
+-- arm and the lower arm are turned, in the upper torso's space. `lifted` turns that
+-- plane, so the elbow goes out to the side: 0 is down, a quarter turn is level.
+function BodyPose.arm(right: boolean, hand: Vector3, lifted: number?): (CFrame, CFrame)
 	local out = if right then BESIDE else -BESIDE
 	local shoulder = if right then BodyPose.BODY.rightShoulder else BodyPose.BODY.leftShoulder
 	local reach = ActPose.within(shoulder, BodyPose.BODY.arm, hand) - shoulder
 	local long = math.max(reach.Magnitude, BESIDE + 0.2)
 	local way = reach.Unit
-	local side = Vector3.new(1, 0, 0) - way * way.X
+	local side = (Vector3.new(1, 0, 0) - way * way.X).Unit
+	local turn = if right then lifted or 0 else -(lifted or 0)
+	side = side * math.cos(turn) + side:Cross(way) * math.sin(turn)
 	local share = out / long
-	local hinge = way * share + side.Unit * math.sqrt(1 - share * share)
+	local hinge = way * share + side * math.sqrt(1 - share * share)
 	local along = way * long - hinge * out
 	local far = math.clamp(along.Magnitude, FORE - UPPER + 0.05, (UPPER + FORE) * 0.999)
 	local above = math.acos(math.clamp((UPPER ^ 2 + far ^ 2 - FORE ^ 2) / (2 * UPPER * far), -1, 1))
@@ -444,8 +448,13 @@ local function solve(input: Input, prone: boolean): Output
 	end
 	right = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
+	local elbows = act and act.elbows or { left = 0, right = 0 }
 	for name, side in SIDES do
-		local upper, lower = BodyPose.arm(side == 1, if side == 1 then right else left)
+		local upper, lower = BodyPose.arm(
+			side == 1,
+			if side == 1 then right else left,
+			(if side == 1 then elbows.right else elbows.left) * doing
+		)
 		joints[`{name}Shoulder`], joints[`{name}Elbow`] = upper, upper:Inverse() * lower
 		joints[`{name}Wrist`] = CFrame.new()
 	end
