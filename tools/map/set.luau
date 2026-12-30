@@ -17,7 +17,7 @@ local Surfaces = harness.shared("Map/Surfaces")
 local trader = if process.args[3] ~= "home" then process.args[3] else nil
 local home = process.args[3] ~= nil
 local shot = if trader
-	then (if process.args[4] == "talk" then Set.TALK else Set.TRADE)
+	then (if process.args[4] == "talk" then Set.TALK else Set.portrait(0.5, 0, 1, 16 / 9))
 	elseif home then Set.OUT
 	else Set.MENU
 local shop = trader == "gunsmith"

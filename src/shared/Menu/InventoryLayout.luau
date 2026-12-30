@@ -81,6 +81,7 @@ export type Input = {
 	hidden: ((item: Item) -> boolean)?, -- not examined yet: shows as "?"
 	needed: ((item: Item) -> boolean)?, -- for a quest: gets a mark
 	keyOf: ((id: string) -> string?)?, -- the quick key it's on
+	alone: Box?, -- only what is in the first of `others`, here
 }
 
 local InventoryLayout = {}
@@ -416,6 +417,14 @@ function InventoryLayout.solve(input: Input): Layout
 		return layout
 	end
 
+	if input.alone then
+		local place = input.alone
+		layout.columns.other = place
+		local root, from = input.others[1], place.y - (input.scroll.other or 0)
+		layout.content = { worn = 0, carried = 0, other = grids("other", root, root, place.x, from) - from }
+		return layout
+	end
+
 	-- Column one: worn.
 	local box = layout.columns.worn
 	local y = top - (input.scroll.worn or 0)
@@ -502,6 +511,8 @@ function InventoryLayout.solve(input: Input): Layout
 	layout.content.other = y - start
 	return layout
 end
+
+InventoryLayout.used = used
 
 local function inside(box: any, x: number, y: number): boolean
 	return x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h

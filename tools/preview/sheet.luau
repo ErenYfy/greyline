@@ -53,6 +53,9 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 		if e.turn then
 			place ..= `transform:rotate({e.turn}deg);`
 		end
+		if e.cut then
+			place ..= `clip-path:inset({math.max(0, e.cut[1] - e.y)}px 0 {math.max(0, e.y + e.h - e.cut[2])}px);`
+		end
 		local box = ""
 		if e.fill then
 			box ..= if e.soft

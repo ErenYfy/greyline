@@ -29,7 +29,7 @@ type Thing = {
 }
 
 local things: { Thing } = {}
-local room: Set.Room = Set.TRADE_ROOM
+local room: Set.Room = Set.TALK_ROOM
 
 local function arrange()
 	local here: { Thing }, sizes: { Spread.Size } = {}, {}

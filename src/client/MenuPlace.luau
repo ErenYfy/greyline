@@ -118,6 +118,11 @@ function MenuPlace.stall(id: string?): Folder?
 	return if id then meant().root else nil
 end
 
+-- The next view is there at once.
+function MenuPlace.cut()
+	cut = true
+end
+
 -- Something else is shown: the light is as it was.
 function MenuPlace.hide()
 	if air.before == nil then

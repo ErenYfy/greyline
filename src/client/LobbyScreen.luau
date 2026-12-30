@@ -233,14 +233,14 @@ function LobbyScreen.start()
 		end
 		-- The inventory lies over the same soldier.
 		local soldier = InventoryScreen.soldier()
-		local place: any = if page == "traders"
-			then TraderScreen
-			elseif page == "quests" then QuestScreen
+		local quests = page == "quests"
+		local keeper: string? = if page == "traders"
+			then TraderScreen.keeper()
+			elseif quests then QuestScreen.keeper()
 			else nil
-		local keeper: string? = if place then place.keeper() else nil
 		local stall = MenuPlace.stall(keeper)
-		if stall then
-			Counter.set(place.goods(), if page == "traders" then Set.TRADE_ROOM else Set.TALK_ROOM)
+		if stall and quests then
+			Counter.set(QuestScreen.goods(), Set.TALK_ROOM)
 			Counter.frame(dt, stall)
 		end
 		local stands = if page then PAGES[page].soldier else nil
@@ -249,7 +249,10 @@ function LobbyScreen.start()
 			beside, alone = stands()
 		end
 		if keeper then
-			MenuPlace.frame(dt, if page == "traders" then Set.TRADE else Set.TALK)
+			if not quests then
+				MenuPlace.cut() -- the box they are seen through moves with the page
+			end
+			MenuPlace.frame(dt, if quests then Set.TALK else TraderScreen.shot(whole, pan))
 		elseif beside then
 			MenuPlace.frame(dt, beside, alone)
 		elseif page then
