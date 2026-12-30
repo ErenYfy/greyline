@@ -70,8 +70,16 @@ function Intro.solve(width: number, height: number): Sheet.Sheet
 			colour = Look.dim,
 		}
 	) + px(34)
-	local column, tall = (w - gap) // 2, px(262)
+	local column = (w - gap) // 2
 	local picture, pad = px(236), px(20)
+	local wide = column - picture - pad * 2
+	-- As high as the longest of the four needs.
+	local texts, most = {}, 5
+	for i, card in CARDS do
+		texts[i] = Look.lines(card.text, wide, 27, s)
+		most = math.max(most, #texts[i])
+	end
+	local tall = px(80) + most * px(37)
 	for i, card in CARDS do
 		local cx, cy = x + (i - 1) % 2 * (column + gap), y + (i - 1) // 2 * (tall + gap)
 		Look.surface(sheet, cx, cy, column, tall)
@@ -83,10 +91,10 @@ function Intro.solve(width: number, height: number): Sheet.Sheet
 				name = "",
 			})
 		end
-		local left, wide = cx + picture + pad, column - picture - pad * 2
+		local left = cx + picture + pad
 		cy = Look.words(sheet, left, cy + px(14), wide, s, `{i}  {card.title}`, { size = 32, bold = true })
 			+ px(6)
-		for _, text in Look.lines(card.text, wide, 27, s) do
+		for _, text in texts[i] do
 			cy = Look.words(sheet, left, cy, wide, s, text, { size = 27, colour = Look.dim }) + px(2)
 		end
 	end

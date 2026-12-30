@@ -145,4 +145,90 @@ return {
 		frame.fire(1 / 60)
 		assert(not at(90) and not at(0), "it swings from now on")
 	end,
+	["an item to turn fits into its window from every side"] = function()
+		local given: (() -> ())? = nil
+		local source = { ClassName = "Model" }
+		local parts = {
+			{ CFrame = CFrame.new(4, 1, 2), Size = Vector3.new(6, 1, 0.4) },
+			{ CFrame = CFrame.new(3, 0, 2), Size = Vector3.new(0.5, 2, 0.4) },
+		} :: { any }
+		for _, part in parts do
+			part.IsA = function()
+				return true
+			end
+		end
+		source.Clone = function()
+			return source
+		end
+		source.GetDescendants = function()
+			return parts
+		end
+		local Turntable = load("Turntable", {}, {
+			["./Models"] = {
+				shelf = function()
+					return "Items"
+				end,
+				find = function()
+					return source
+				end,
+				with = function(_, back)
+					given = back
+				end,
+			},
+			Gunsmith = {
+				moddable = function()
+					return false
+				end,
+			},
+			["Gunsmith/Pieces"] = {},
+		})
+		local size = roblox.Vector2.new(480, 220)
+		local window: any = nil
+		local environment = getfenv(Turntable.new)
+		environment.Vector2 = roblox.Vector2
+		environment.UDim2 = roblox.UDim2
+		environment.Color3 = roblox.Color3
+		environment.Instance = {
+			new = function(class: string): any
+				local made: any = { AbsoluteSize = size }
+				made.Destroy = function() end
+				made.GetDescendants = function()
+					return parts
+				end
+				window = if class == "ViewportFrame" then made else window
+				return made
+			end,
+		}
+		local shown = Turntable.new({})
+		shown:show({ id = "wrench", uid = "w" })
+		shown:follow(1 / 60) -- not there yet
+		assert(not shown:ready() and window.Visible == false and given)
+		given()
+		assert(shown:ready() and window.Visible)
+		for _, by in { { 0, 0 }, { 100, 0 }, { 100, 90 }, { 0, -400 }, { 300, 100 } } do
+			shown:turn(roblox.Vector2.new(by[1], by[2]))
+			for _ = 1, 120 do
+				shown:follow(1 / 60)
+			end
+			local camera = window.CurrentCamera
+			local slope = math.tan(math.rad(camera.FieldOfView / 2))
+			for _, part in parts do
+				for corner = 0, 7 do
+					local at = part.CFrame
+						* Vector3.new(
+							(corner % 2 - 0.5) * part.Size.X,
+							(corner // 2 % 2 - 0.5) * part.Size.Y,
+							(corner // 4 - 0.5) * part.Size.Z
+						)
+					local seen = camera.CFrame:PointToObjectSpace(at)
+					assert(seen.Z < 0, "it stands behind you")
+					local high, wide = seen.Y / -seen.Z / slope, seen.X / -seen.Z / slope
+					assert(
+						math.abs(high) <= 1 and math.abs(wide) <= size.X / size.Y,
+						`{by[1]} {by[2]}: cut off`
+					)
+				end
+			end
+		end
+	end,
 }
