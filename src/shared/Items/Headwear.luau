@@ -66,6 +66,10 @@ local helmets: { Helmet } = {
 	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
 	{ "foreman", "Foreman's Hard Hat", "Hard hat", 2.2, 88000, 4, 50, 0.4, LOW },
 	{ "miner", "Miner's Hard Hat", "Miner", 0.9, 7000, 1, 18, 0.1, HIGH },
+	{ "miner_or", "Orange Miner's Hard Hat", "Miner OR", 0.9, 7000, 1, 18, 0.1, HIGH },
+	{ "miner_gn", "Green Miner's Hard Hat", "Miner GN", 0.9, 7000, 1, 18, 0.1, HIGH },
+	{ "nightshift", "Night Shift Hard Hat", "Night S", 1.3, 26000, 2, 34, 0.25, HIGH },
+	{ "mine4", "Foreman's White Hat", "Mine 4", 1.8, 92000, 4, 50, 0.4, HIGH },
 	{ "steelpot", "Kordava Pot Steel Helmet", "Steelpot", 1.5, 14000, 2, 30, 0.25, LOW },
 	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 84000, 4, 54, 0.4, LOW },
 	{ "kordava_k28", "Olive Kordava K-28", "K-28 OD", 2, 16000, 2, 34, 0.3, LOW },
@@ -84,7 +88,7 @@ local helmets: { Helmet } = {
 }
 for _, h in helmets do
 	local def = add(`helmet_{h[1]}`, h[2], h[3], "helmet", BIG, h[4], h[5])
-	def.trophy = if h[1] == "foreman" then true else nil
+	def.trophy = if h[1] == "foreman" or h[1] == "mine4" then true else nil
 	def.armor = { class = h[6], durability = h[7], zones = { "head" }, ricochet = h[8], covers = h[9] }
 end
 
@@ -96,6 +100,7 @@ add("hat_boonie_tn", "Tan Boonie Hat", "Boon TN", "helmet", WIDE, 0.12, 2400)
 add("hat_boonie_wd", "Woodland Boonie Hat", "Boon WL", "helmet", WIDE, 0.12, 2600)
 add("hat_patrol", "Patrol Cap", "PatrlCap", "helmet", WIDE, 0.1, 2000)
 add("hat_cordon_hood", "Hood of a Cordon Coat", "Hood", "helmet", SMALL, 0.3, 3200)
+add("hat_cordon_hood_gy", "Hood of a Grey Cordon Coat", "Hood GY", "helmet", SMALL, 0.3, 3200)
 add("hat_railway", "Railway Cap", "Rail cap", "helmet", WIDE, 0.25, 24000).trophy = true
 add("hat_shemagh_wrap", "Shemagh Headwrap", "Headwrap", "helmet", SMALL, 0.15, 2400)
 add("hat_ushanka", "Fur Hat", "Fur hat", "helmet", BIG, 0.35, 5200)
@@ -140,6 +145,7 @@ end
 shaded("eyes_ostrin_roamer", "Ostrin Roamer", "Roamer", "eyes", SMALL, 0.04, 3200, 0.15)
 shaded("eyes_ostrin_navigator", "Ostrin Navigator", "Navigatr", "eyes", SMALL, 0.03, 3800, 0.18)
 shaded("eyes_lumivane_dustround", "Lumivane Round Dust Goggles", "Dustrnd", "eyes", SMALL, 0.12, 4200, 0.22)
+shaded("eyes_mine_goggles", "Old Mine Goggles", "Mine gog", "eyes", SMALL, 0.15, 3600, 0.3)
 shaded("eyes_ostrin_diffract", "Ostrin Diffract", "Diffract", "eyes", SMALL, 0.05, 5000, 0.22)
 shaded("eyes_ostrin_canister", "Ostrin Canister Sunglasses", "Canister", "eyes", SMALL, 0.04, 5600, 0.25)
 shaded("eyes_lumivane_crossline", "Lumivane Crossline", "Crosslin", "eyes", SMALL, 0.05, 6200, 0.28)
@@ -166,6 +172,7 @@ add("face_hollowmere_shemagh", "Olive Hollowmere Shemagh", "Shemagh", "face", SM
 add("face_hollowmere_ski", "Black Hollowmere Knit Ski Mask", "Knit BK", "face", SMALL, 0.08, 2400)
 add("face_hollowmere_veil", "Hollowmere Camouflage Veil", "Veil", "face", SMALL, 0.12, 3800)
 shaded("face_strake_m50", "Black Strake M-50 Gas Mask", "M-50 BK", "face", BIG, 0.8, 15000, 0.4)
+add("face_miner_rag", "Miner's Dust Cloth", "Dust cl", "face", SMALL, 0.05, 700)
 add("face_strake_mesh", "Strake Steel Mesh Mask", "MeshMask", "face", SMALL, 0.2, 3600)
 add("face_strake_respirator", "Black Strake Half Respirator", "Respr BK", "face", SMALL, 0.3, 4200)
 

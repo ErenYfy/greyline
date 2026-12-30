@@ -64,6 +64,7 @@ async function soldier(film) {
     ob.castShadow = ob.receiveShadow = true;
     ob.matrixAutoUpdate = false;
     scene.add(ob);
+    if (name === "Head" && Object.values(film.worn).some((w) => w.item.startsWith("head_"))) ob.visible = false;
     body[name] = ob;
   }
   const worn = [];

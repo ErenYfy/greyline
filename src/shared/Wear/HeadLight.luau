@@ -33,6 +33,11 @@ HeadLight.kinds = {
 
 HeadLight.AT = CFrame.new(-0.86, 0.39, -0.45) -- on the left of the helmet, from the head
 
+-- The mine's other hats carry the same lamp.
+for _, id in { "helmet_miner_or", "helmet_miner_gn", "helmet_nightshift", "helmet_mine4" } do
+	HeadLight.kinds[id] = HeadLight.kinds.helmet_miner
+end
+
 -- The light among these worn items.
 function HeadLight.of(worn: { string }): string?
 	for _, id in worn do

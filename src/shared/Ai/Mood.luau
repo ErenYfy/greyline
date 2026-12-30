@@ -23,6 +23,10 @@ local MOODS: { [string]: Mood } = {
 	lurk = "wary",
 	cover = "wary",
 	shoot = "wary",
+	shield = "wary",
+	screen = "wary",
+	overwatch = "wary",
+	lamp = "on", -- the Foreman, just before he comes
 }
 
 -- Nil for someone who is busy with themselves: running, blind, giving up.
