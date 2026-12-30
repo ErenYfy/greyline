@@ -548,6 +548,19 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		return found
 	end
 
+	-- The picture of an item, the last one drawn: where it is on the screen.
+	function me.picture(id: string): any
+		local found: any = nil
+		for _, view in visible() do
+			for _, e in view.sheet do
+				if e.picture == id then
+					found = { x = view.at.X + e.x, y = view.at.Y + e.y, w = e.w, h = e.h }
+				end
+			end
+		end
+		return found
+	end
+
 	-- Every word on the screen.
 	function me.words(): string
 		local list = {}
@@ -577,7 +590,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 	end
 
 	-- Presses here, takes it there and lets go.
-	function me.drag(from: any, to: any, key: string?)
+	function me.drag(from: any, to: any, key: string?, wait: number?)
 		local button = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = "Unknown" }
 		input.mouse = from
 		me.pass(1 / 60)
@@ -588,6 +601,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		end
 		if key then
 			me.key(key)
+		end
+		if wait then
+			me.pass(wait)
 		end
 		input.InputEnded.fire(button)
 		me.pass(1 / 60)

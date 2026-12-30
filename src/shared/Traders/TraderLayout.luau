@@ -37,7 +37,6 @@ export type View = {
 	mode: Mode,
 	trader: string,
 	filter: string?, -- only this kind of their goods
-	mine: string?, -- only this kind of yours stands out
 	pick: string?, -- offer id
 	count: number,
 	given: { string }, -- uids to sell
@@ -63,7 +62,7 @@ local GOODS = { x = 36, y = 294 }
 local PORTRAIT = 136
 local TABS = { x = 190, w = 250 } -- the traders, in the strip at the top
 local DEAL = { x = 680, w = 564 }
-local STASH = { x = 1284, y = 184 }
+local STASH = { x = 1284, y = 120 }
 local WIDE = ACROSS * CELL
 local GIVEN = 9 -- cells of what you sell next to each other
 local ICON = 54 -- a button that shows only one kind of thing
@@ -117,9 +116,6 @@ local KINDS: { [string]: string } = {
 	valuable = "Valuables",
 	swap = "Swaps",
 }
-
-local ORDER =
-	{ "gun", "magazine", "ammo", "part", "armor", "worn", "bag", "medical", "food", "other", "money" }
 
 local MONEY = { marks = "Marks", crowns = "Crowns" }
 
@@ -484,7 +480,6 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		scroll = { other = view.scroll.stash } :: any,
 	})
 	local given: { Item } = {}
-	local kinds: { string } = {}
 	first = #sheet + 1
 	for _, zone in layout.zones do
 		cells(stash, zone.y, zone.cols, zone.rows)
@@ -494,9 +489,6 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local chosen = selling and table.find(view.given, item.uid) ~= nil
 		if chosen then
 			table.insert(given, item)
-		end
-		if table.find(kinds, thing.sort) == nil then
-			table.insert(kinds, thing.sort)
 		end
 		if thing.y + thing.h <= stash.y or thing.y >= bottom then
 			continue
@@ -514,15 +506,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				else thing.note,
 			turned = thing.turned,
 			found = thing.found,
-			fade = if wanted and (view.mine == nil or view.mine == thing.sort) then nil else AWAY,
+			fade = if wanted then nil else AWAY,
 		}, { name = "give", arg = item.uid })
 	end
 	close(stash, first, layout.content.other, view.scroll.stash)
-	table.sort(kinds, function(a: string, b: string): boolean
-		return (table.find(ORDER, a) or 0) < (table.find(ORDER, b) or 0)
-	end)
 	Look.heading(sheet, stash.x, top - px(2), stash.w, s, "Stash", InventoryLayout.used(view.stash))
-	filters(stash.x, stash.y - px(ICON + 10), kinds, view.mine, "mine")
 
 	-- The middle: the deal.
 	local dealX, dealW = left + px(DEAL.x), px(DEAL.w)

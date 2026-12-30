@@ -25,8 +25,7 @@ local open = false
 local records: { [string]: Deals.Record } = {}
 local clock = 0 -- the server's time minus ours
 local trader = Traders.list[1].id
-local filter: string? = nil -- of their goods, and of your stash
-local mine: string? = nil
+local filter: string? = nil -- of their goods
 local pick: string? = nil
 local count = 1
 local given: { string } = {}
@@ -60,7 +59,7 @@ function TraderScreen.open(): string?
 	end
 	open = true
 	clear()
-	mode, filter, mine = "buy", nil, nil
+	mode, filter = "buy", nil
 	scroll.goods, scroll.stash = 0, 0
 	Net.event("TraderAsk"):FireServer("look")
 	return nil
@@ -81,9 +80,6 @@ local actions: { [string]: (arg: any) -> () } = {
 	end,
 	filter = function(kind: string?)
 		filter, scroll.goods = kind, 0
-	end,
-	mine = function(kind: string?)
-		mine = kind
 	end,
 	pick = function(id: string)
 		clear()
@@ -172,7 +168,6 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 		mode = mode,
 		trader = trader,
 		filter = filter,
-		mine = mine,
 		pick = pick,
 		count = count,
 		given = given,

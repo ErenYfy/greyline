@@ -97,7 +97,6 @@ local GAP = 8
 local TOP, FOOT = 84, 72
 local HEAD = 35 -- a heading with the space under it
 local SPACE = 22 -- between two sections
-local FILTERS = 68 -- the row of buttons over the stash
 local HOLDER = 120 -- a rig or bag next to what's in it, two cells
 local EDGE = 4 -- a column is this much wider than what's in it, for the outlines
 local PLACES: { [Column]: { x: number, w: number } } = {
@@ -395,10 +394,6 @@ function InventoryLayout.solve(input: Input): Layout
 			w = px(place.w) + EDGE * 2,
 			h = input.height - top - px(FOOT) + EDGE,
 		}
-	end
-	if input.lobby then
-		columns.other.y += px(FILTERS)
-		columns.other.h -= px(FILTERS)
 	end
 	local layout: Layout = {
 		scale = scale,

@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|find|health|hurt|map] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|health|hurt|map] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -106,7 +106,7 @@ if wounds then
 	fill(me, { new("tourniquet"), new("bandage") })
 	fill(me.parts.backpack, { kit, pills, splint, new("water_bottle"), new("stew_can") })
 end
-local OVER = { inspect = true, menu = true, split = true, why = true, find = true }
+local OVER = { inspect = true, menu = true, split = true, why = true }
 if scene == "stash" or scene == "hurt" or OVER[scene] then
 	local stash = new("@stash")
 	fill(stash, {
@@ -152,7 +152,6 @@ if scene == "stash" or scene == "hurt" or OVER[scene] then
 		found(new("wrench_adjust")),
 		new("case_ammo"),
 	})
-	assert(harness.shared("Inventory/Tidy")(stash) == nil)
 	others = { stash }
 elseif scene == "cases" then
 	local stash, case = new("@stash"), new("case_ammo")
@@ -307,8 +306,6 @@ local sheets = InventorySheet.build(layout, {
 	height = height,
 	money = if lobby then 74370 else nil,
 	meters = meters,
-	stash = if lobby then others[1].uid else nil,
-	search = if scene == "find" then "5.56" else nil,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
 })
@@ -422,21 +419,6 @@ elseif scene == "why" then
 			{ { text = Reasons("caliber", item, onto.item, me), colour = Look.bad, bold = true } }
 		)
 	)
-elseif scene == "find" then
-	local field = sheets.field
-	over({
-		{
-			x = field.x,
-			y = field.y,
-			w = field.w,
-			h = field.h,
-			text = "5.56",
-			look = true,
-			size = Look.body * scale,
-			colour = Look.text,
-			align = "left",
-		},
-	})
 end
 fs.writeFile(
 	process.args[1],

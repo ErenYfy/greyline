@@ -23,7 +23,6 @@ local WHY: { [string]: string } = {
 	room = "No room left on that rail",
 	needs = "Needs another part first",
 	remedy = "Nothing you carry helps there",
-	tidy = "Too full to put in order",
 	bench = "Only at the workbench in the hideout",
 	worn = "Something is there already",
 	busy = "Your hands are busy",

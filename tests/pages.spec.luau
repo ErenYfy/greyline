@@ -154,6 +154,66 @@ return {
 			print(seen, me.said, world.trips[1] ~= nil)
 		end
 	end,
+	["a stash is packed by hand: turned, dragged, split, and scrolled on the way"] = function()
+		local me, world = start()
+		local Inventory = harness.shared("Inventory")
+		local stash = world.saved.player_1.stash
+		table.clear(stash.grids[1])
+		local function lay(id: string, x: number, y: number, count: number?): any
+			local item = Inventory.new(id, newUid())
+			item.count = count or item.count
+			table.insert(stash.grids[1], { item = item, x = x, y = y, turned = false })
+			return item
+		end
+		local bottle, rounds = lay("water_bottle", 0, 0), lay("ammo_556_fmj", 4, 0, 60)
+		me.press("back")
+		assert(me.press("go", "stash"), names(me))
+		world.ask(world.players[1], "InventoryAsk", "look", stash.uid)
+		me.pass(0.5)
+		local first = me.picture("water_bottle")
+		local cell = (me.picture("ammo_556_fmj").x - first.x) / 4
+		local top = first.y + first.h - cell * 2 -- its picture starts under the name
+		local function at(x: number, y: number): any -- on the cells, from the corner of the first
+			return Vector2.new(first.x + x * cell, top + y * cell)
+		end
+		local function lies(item: any): any
+			for _, placed in stash.grids[1] do
+				if placed.item == item then
+					return placed
+				end
+			end
+			return nil
+		end
+		-- One down, onto a cell it has itself, then lying down beside the rounds.
+		me.drag(at(0.5, 1), at(0.5, 2))
+		me.pass(0.3)
+		assert(lies(bottle).x == 0 and lies(bottle).y == 1 and not lies(bottle).turned)
+		me.drag(at(0.5, 2), at(6, 0.5), "R")
+		me.pass(0.3)
+		assert(lies(bottle).x == 5 and lies(bottle).y == 0 and lies(bottle).turned)
+		-- On something else it stays where it was.
+		me.drag(at(6, 0.5), at(4.5, 0.5))
+		me.pass(0.3)
+		assert(lies(bottle).x == 5 and lies(bottle).turned)
+		-- A part of the rounds, onto a cell of its own choice.
+		me.input.down = { LeftShift = true }
+		me.drag(at(4.5, 0.5), at(2.5, 3.5))
+		me.input.down = {}
+		me.key("Return")
+		me.pass(0.3)
+		assert(#stash.grids[1] == 3 and rounds.count < 60, rounds.count)
+		local part = stash.grids[1][3]
+		assert(part.x == 2 and part.y == 3 and part.item.count == 60 - rounds.count)
+		-- And together again.
+		me.drag(at(2.5, 3.5), at(4.5, 0.5))
+		me.pass(0.3)
+		assert(#stash.grids[1] == 2 and rounds.count == 60)
+		-- Held at the lower end the stash comes up, so it gets to the last row.
+		local low = Vector2.new(at(0.5, 0).X, 1080 - 90)
+		me.drag(at(4.5, 0.5), low, nil, 6)
+		me.pass(0.3)
+		assert(lies(rounds).x == 0 and lies(rounds).y == 29, lies(rounds).y)
+	end,
 	["a magazine in the stash is emptied where it lies"] = function()
 		local world = Server.new()
 		world.boot({}, "hideout")
