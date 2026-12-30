@@ -149,6 +149,8 @@ Worn gear needs a reason to be picked: `tests/gear.spec` fails when a helmet, ar
 
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another.
 
+What lies where is in `Inventory/LootRoll`: a place has sorts (`LootRoll.heap`, finer than the sort on a tile) and single things by id in `also`. How rare something is follows from its price among its own sort (`LootRoll.rarity`: common, uncommon, rare, very rare); nothing too big for a drawer is looked for there. `lune run tools/loot` prints what each container and a raid through a street is worth, and in how many raids each thing turns up; add `weapon=2` or `bin=9` to try another number of them.
+
 The Tinker repairs guns and armor for Marks (`Traders.repair`). Prices, loot, quests and trust are held together by `tests/economy.spec`: when it fails after a new item, look at the price first.
 
 Gear from the free start kit has `issued` set. Traders don't take it, so nobody can earn by dying.
