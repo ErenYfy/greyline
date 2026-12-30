@@ -28,14 +28,15 @@ local DEEP = 1.45 -- studs in front of the eyes, as far as the arm gets
 local FIST = Vector3.new(0.02, 0.08, -0.08) -- what it holds, from the end of the arm
 
 -- The place at arm's length that covers `spot` on the screen.
-function ReachPose.toward(spot: Vector3): Vector3
+-- `low` and `high` are as far down and up as the hand goes.
+function ReachPose.toward(spot: Vector3, low: number?, high: number?): Vector3
 	if spot.Z > -0.4 then
 		return Vector3.new(-0.2, -0.7, -DEEP) -- beside or behind them
 	end
 	local scale = math.min(DEEP, -spot.Z) / -spot.Z
 	return Vector3.new(
 		math.clamp(spot.X * scale, -0.65, 0.25),
-		math.clamp(spot.Y * scale, -0.75, 0.05),
+		math.clamp(spot.Y * scale, low or -0.75, high or 0.05),
 		-math.clamp(-spot.Z, 0.8, DEEP)
 	)
 end
@@ -61,10 +62,10 @@ end
 
 -- `t` seconds in. `from` is where the hand would be anyway, `spot` what it reaches for.
 function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): Pose
-	if kind == "brace" then
-		spot = Vector3.new(spot.X, spot.Y, math.min(spot.Z, -0.41)) -- the body goes past it
-	end
-	local at = ReachPose.toward(spot)
+	-- Over the head to pull up, and down out of sight as the body goes past it.
+	local at = if kind == "brace"
+		then ReachPose.toward(Vector3.new(spot.X, spot.Y, math.min(spot.Z, -0.41)), -1.15, 0.7)
+		else ReachPose.toward(spot)
 	local ahead = Vector3.new(0, 0, -0.22)
 	if kind == "push" then
 		-- Onto the handle, down with it, then the weight of the arm against the door.
