@@ -86,7 +86,8 @@ end
 local AIR = { below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
 local LOADED = { port = true, pushed = true, rod = true, struck = true, wheel = true }
 
-local function gunFrames(gun: any)
+local function gunFrames(real: any)
+	local gun, own = Size.own(real)
 	local rig = gun.rig
 	local function first(name: string, input: any, on: string?, trigger: string?, only: string?)
 		input.aim, input.sprint, input.wall = input.aim or 0, input.sprint or 0, input.wall or 0
@@ -113,6 +114,7 @@ local function gunFrames(gun: any)
 			table.insert(hands, { side = "left", block = fore(pose.left, pose.support), on = on })
 		end
 		add("gun", gun.id, "first person", name, pose.gun, hands, {
+			scale = own,
 			parts = parts,
 			magazine = if pose.magazine
 				then numbers(pose.magazine * CFrame.new(-rig.pivots.Magazine))
@@ -166,7 +168,7 @@ local function gunFrames(gun: any)
 	end
 
 	-- Seen from outside it is bigger (Guns/Size).
-	local big = Size.gun(gun).rig
+	local big = Size.gun(real).rig
 	local function third(name: string, how: string, pitch: number, prone: boolean)
 		local frame = CarryPose.gun(big, body, math.rad(pitch), how, prone)
 		add("gun", gun.id, "soldier", name, frame, {
