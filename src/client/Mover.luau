@@ -6,9 +6,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
+local FreeHand = require("./FreeHand")
 local Input = require("./Input")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
@@ -19,6 +21,11 @@ local player = Players.LocalPlayer
 local stance: Movement.Stance = "stand"
 local eye = Spring.new(Movement.STAND_EYE, 13, 1)
 local depth = 1 -- how far down a crouch goes
+local pace = 1 -- how fast they walk, as a share of the usual
+local ducks = false -- the crouch key came while off the ground
+local rose = 0 -- got up this far since the last step, 1 from lying to standing
+local lost = 0 -- the share of their speed a landing took
+local softUntil = 0 -- the hands take the weight of coming down behind a wall
 local aside = 0 -- a step to the side with the feet left where they are, -1 to 1
 local stepping = 0 -- what the keys ask for
 local leaning = 0 -- -1 left, 1 right: what the keys ask for
@@ -33,6 +40,7 @@ local jumped = false
 local leaptAt: number? = nil -- in the air since then, by their own jump
 local upAt = -1 -- when a jump key press got them up
 local climb: { way: Climb.Way, done: number, hip: number }? = nil
+local climbed = 0 -- the breath it takes
 
 Mover.velocity = Vector3.zero
 Mover.grounded = true
@@ -49,8 +57,14 @@ local function number(character: Instance, name: string, without: number): numbe
 	return (character:GetAttribute(name) :: number?) or without
 end
 
+local function load(): number
+	local character = player.Character
+	return if character then number(character, "LoadShare", 0) else 0
+end
+
 local function setStance(new: Movement.Stance, side: number, step: number?, deep: number?)
 	local to, down = step or 0, deep or depth
+	rose += math.max(0, Movement.eye(new, down) - Movement.eye(stance, depth)) / -Movement.PRONE_EYE
 	if stance ~= new or leaning ~= side or stepping ~= to or (new == "crouch" and depth ~= down) then
 		stance, leaning, stepping, depth = new, side, to, down
 		Net.event("Stance"):FireServer(new, side, down, to)
@@ -75,6 +89,7 @@ local function room(root: BasePart, from: Vector3, way: Vector3): number
 	return if hit then hit.Distance / way.Magnitude else 1
 end
 
+local LANDS = 3.3 -- studs from the middle of the body to the ground
 local FEET = 5 -- studs under the body's middle where the ground is looked for
 
 -- What a body can't go through, and nothing else.
@@ -85,6 +100,28 @@ local function solids(root: BasePart): RaycastParams
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { root.Parent :: Instance, workspace.CurrentCamera :: Instance }
 	return params
+end
+
+local MIDDLE = 3 -- studs from the ground to the middle of the body
+local LOWEST = 1.8 -- studs above the ground; what hangs lower was crawled under
+local OVERHEAD = 4 -- studs from there up
+
+-- Gets up as far as the ceiling lets them. `deep` is how far down they want to
+-- stay: 0 is upright. False when they have to stay as they are.
+local function getUp(root: BasePart, side: number, deep: number): boolean
+	local from = root.Position - Vector3.new(0, MIDDLE - LOWEST, 0)
+	local hit = workspace:Raycast(from, Vector3.new(0, OVERHEAD, 0), solids(root))
+	local least = if hit then Movement.fits(LOWEST + hit.Distance) else 0
+	if least == nil then
+		return false
+	end
+	local down = math.max(deep, least)
+	if down == 0 then
+		setStance("stand", side)
+	else
+		setStance("crouch", side, 0, down)
+	end
+	return down == 0
 end
 
 local function startClimb(root: BasePart)
@@ -98,15 +135,26 @@ local function startClimb(root: BasePart)
 	if ground and look.Magnitude > 0.01 then
 		-- A little above it, or the lines run along the floor.
 		local feet = ground.at + Vector3.new(0, 0.05, 0)
-		local way = Climb.find(cast, feet, look.Unit)
-		if way then
-			climb = { way = way, done = 0, hip = root.Position.Y - feet.Y }
-			jumped = true -- costs as much breath
+		local burden = load()
+		local way = Climb.find(cast, feet, look.Unit, going:Dot(look.Unit), burden)
+		local legs = number(root.Parent :: Instance, "SkillLegs", 1)
+		if way and Stamina.can(stamina, Climb.breath(way), burden, legs) then
+			local now = { way = way, done = 0, hip = root.Position.Y - feet.Y }
+			climb, climbed = now, Climb.breath(way)
+			going, lost, sprinting = Vector3.zero, 0, false
+			FreeHand.reach("brace", way.edge)
+			FreeHand.linger(function(): boolean
+				return climb == now and Climb.holds(way, now.done)
+			end, ReachPose.LIES)
 		end
 	end
 end
 
+local SETTLES = 3.5 -- studs per second the knees give in with on top of something
+local BEHIND = 1 -- seconds until they are down on the other side
+
 -- Carries the body over. Gravity and the walking keys do nothing meanwhile.
+-- What is left of a run goes on behind it.
 local function stepClimb(root: BasePart, dt: number)
 	local now = climb
 	if now == nil then
@@ -116,9 +164,25 @@ local function stepClimb(root: BasePart, dt: number)
 	local at = Climb.at(now.way, now.done) + Vector3.new(0, now.hip, 0)
 	root.CFrame = CFrame.new(at) * root.CFrame.Rotation
 	root.AssemblyLinearVelocity = Vector3.zero
+	local head = Climb.head(now.way, now.done)
+	tread.tip, tread.roll = head.pitch, head.roll
 	if now.done == 1 then
 		climb = nil
+		eye.position += head.down
+		tread.dip:push(-SETTLES)
+		softUntil = os.clock() + BEHIND
+		local way = now.way
+		going = ((way.to - way.from) * Vector3.new(1, 0, 1)).Unit * way.leave
+		root.AssemblyLinearVelocity = going
+		if way.crouch then
+			setStance("crouch", 0, 0, 1)
+		end
 	end
+end
+
+-- The share of the usual walk they have chosen.
+function Mover.pace(): number
+	return pace
 end
 
 function Mover.climbing(): boolean
@@ -149,7 +213,6 @@ local function asked(body: Humanoid, camera: Camera): Vector3
 end
 
 local LEAVES = 0.08 -- seconds until the feet are off the ground
-local LANDS = 3.3 -- studs from the middle of the body to the ground
 local LONGEST = 2 -- seconds; then something is wrong with the jump
 
 -- During a short jump Roblox still names the ground as the floor.
@@ -181,7 +244,7 @@ local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3
 	if going.Magnitude > real.Magnitude + CATCH then
 		going = going.Unit * (real.Magnitude + CATCH)
 	end
-	going = Movement.glide(going, wanted, Mover.grounded, number(body.Parent :: Instance, "LoadShare", 0), dt)
+	going = Movement.glide(going, wanted, Mover.grounded, load(), dt)
 	if going.Magnitude > 0.05 then
 		local wall = workspace:Raycast(root.Position, going.Unit * REACH, solids(root))
 		if wall then
@@ -191,6 +254,24 @@ local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3
 	local speed = going.Magnitude
 	body.WalkSpeed = speed
 	body:Move(if speed > 0.05 then going / speed else Vector3.zero, false)
+end
+
+local FURTHER = 48 -- studs per second; that was a deeper drop than the wall is high
+local SOFT = 14 -- studs per second a landing behind a wall feels like at most
+
+-- A hard landing goes into the legs before the next step does.
+local function land(burden: number, dt: number)
+	lost = Movement.steadied(lost, burden, dt)
+	if tread.fell == 0 or not Mover.grounded then
+		return
+	elseif os.clock() < softUntil and tread.fell < FURTHER then
+		tread.fell = math.min(tread.fell, SOFT)
+	end
+	local share = Movement.land(tread.fell, burden)
+	if share > lost then
+		lost = share
+		going *= 1 - share
+	end
 end
 
 function Mover.stamina(): Stamina.Stamina
@@ -215,8 +296,14 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	local way = asked(body, camera)
 	local forward = -way.Z
 	local wants = Input.held("sprint")
-	if wants and forward > 0.5 and stance ~= "stand" then
-		setStance("stand", leaning)
+	local burden = load()
+	local slowness = Movement.slowness(burden)
+	if wants and forward > 0.5 and stance ~= "stand" and climb == nil then
+		getUp(root, leaning, 0)
+	end
+	if ducks and Mover.grounded and climb == nil then
+		ducks = false
+		setStance("crouch", leaning, 0, 1)
 	end
 	local hurt = Movement.hurt(body.Parent :: Instance)
 	sprinting = wants
@@ -224,27 +311,39 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 		and hurt.sprint
 		and Stamina.canSprint(stamina)
 		and Movement.canSprint(stance, forward, Input.held("aim"), busy)
+	if sprinting then
+		pace = 1
+	end
 	local character = body.Parent :: Instance
 	Stamina.step(stamina, dt, {
 		sprinting = sprinting,
 		jumped = jumped,
 		aiming = aim > 0.5,
-		load = number(character, "LoadShare", 0),
+		load = burden,
 		legs = number(character, "SkillLegs", 1),
 		slow = character:GetAttribute("HurtSlow") == true,
+		climbed = climbed,
+		rose = rose,
+		walking = if climb then 0 else going.Magnitude / Movement.WALK,
 	})
-	jumped = false
+	jumped, climbed, rose = false, 0, 0
 	body.JumpPower = if Stamina.canJump(stamina)
 			and stance == "stand"
 			and climb == nil
 			and os.clock() - upAt > 0.4
-		then Movement.JUMP
+		then Movement.jump(burden)
 		else 0
-	walk(body, root, camera, way, Movement.speed(stance, sprinting, aim, depth) * hurt.speed, dt)
+	land(burden, dt)
+	if climb then
+		body:Move(Vector3.zero, false)
+	else
+		local top = Movement.speed(stance, sprinting, aim, depth, pace) * hurt.speed * (1 - lost)
+		walk(body, root, camera, way, top, dt)
+	end
 	treads = true
 	Tread.step(tread, root.CFrame:VectorToObjectSpace(Mover.velocity), Mover.grounded or climb ~= nil, dt)
 	local side = (if Input.held("leanRight") then 1 else 0) - (if Input.held("leanLeft") then 1 else 0)
-	if sprinting or stance == "prone" then
+	if sprinting or stance == "prone" or climb then
 		side = 0
 	end
 	-- With Alt it's a step instead, and only while standing still.
@@ -253,20 +352,21 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	setStance(stance, if steps then 0 else side, if steps and still then side else 0)
 	eye.target = Movement.eye(stance, depth)
 	eye.speed = if stance == "prone" or eye.position < Movement.CROUCH_EYE - 0.1 then 6.5 else 9.5
-	local height = eye:step(dt) + (if climb then Climb.duck(climb.done) else 0)
+	eye.speed /= slowness
+	local height = eye:step(dt) + (if climb then Climb.head(climb.way, climb.done).down else 0)
 	-- Not further than the wall next to the head.
 	local space = 1
 	if leaning ~= 0 then
 		local reach = Vector3.new(leaning * (Movement.LEAN_SIDE + 0.4), 0, 0)
 		space = math.max(0, room(root, Vector3.new(0, 1.5 + height, 0), reach) - 0.3) / 0.7
 	end
-	lean = Ease.approach(lean, leaning * space, dt / Movement.LEAN_TIME)
+	lean = Ease.approach(lean, leaning * space, dt / Movement.LEAN_TIME / slowness)
 	local free = 1
 	if stepping ~= 0 then
 		local reach = Vector3.new(stepping * (Movement.ASIDE + 0.6), 0, 0)
 		free = math.max(0, room(root, Vector3.new(0, 0.5, 0), reach) - 0.33) / 0.67
 	end
-	aside = Ease.approach(aside, stepping * free, dt / Movement.LEAN_TIME)
+	aside = Ease.approach(aside, stepping * free, dt / Movement.LEAN_TIME / slowness)
 	local stepped = Ease.smooth(math.abs(aside)) * math.sign(aside) * Movement.ASIDE
 	local over = Mover.lean()
 	body.CameraOffset = Vector3.new(
@@ -285,26 +385,53 @@ function Mover.start()
 		end
 	end)
 	Input.onPressed("crouch", function()
-		setStance(if stance == "crouch" then "stand" else "crouch", leaning, 0, 1)
+		local body = humanoid()
+		local root = body and body.RootPart
+		if root == nil then
+			return
+		elseif stance == "crouch" then
+			getUp(root, leaning, 0)
+		elseif stance == "prone" then
+			getUp(root, 0, 1)
+		elseif climb or not Mover.grounded then
+			ducks = not ducks -- the legs do that once they are down
+		else
+			setStance("crouch", leaning, 0, 1)
+		end
 	end)
-	-- The wheel, while the crouch key is held, sets how far down.
+	-- The wheel sets how fast they walk, and how far down they are while the
+	-- crouch key is held.
 	UserInputService.InputChanged:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseWheel
-			and stance == "crouch"
-			and Input.held("crouch")
-			and not Input.inMenu()
-		then
-			setStance("crouch", leaning, stepping, Movement.deeper(depth, -math.sign(input.Position.Z)))
+		local up = math.sign(input.Position.Z)
+		if input.UserInputType ~= Enum.UserInputType.MouseWheel or up == 0 or Input.inMenu() then
+			return
+		elseif Input.held("crouch") then
+			local body = humanoid()
+			local root = body and body.RootPart
+			if stance == "crouch" and root then
+				local deep = Movement.deeper(depth, -up)
+				if up > 0 then
+					getUp(root, leaning, deep)
+				else
+					setStance("crouch", leaning, stepping, deep)
+				end
+			elseif stance == "stand" and up < 0 and climb == nil and Mover.grounded then
+				setStance("crouch", leaning, 0, Movement.CROUCH_STEP)
+			end
+		else
+			pace = Movement.paced(pace, up)
 		end
 	end)
 	Input.onPressed("prone", function()
 		local body = humanoid()
 		local root = body and body.RootPart
 		if stance == "prone" then
-			setStance("crouch", 0)
+			if root then
+				getUp(root, 0, 1)
+			end
 		elseif
 			root
+			and climb == nil
 			and Mover.grounded
 			and room(root, Vector3.new(0, -2, 0), Vector3.new(0, 0, Movement.PRONE_LENGTH)) == 1
 		then
@@ -313,13 +440,14 @@ function Mover.start()
 	end)
 	-- Jumping gets you up first, or over what is in front of you.
 	UserInputService.JumpRequest:Connect(function()
-		if stance ~= "stand" and not Input.inMenu() then
-			setStance("stand", leaning)
-			upAt = os.clock()
-			return
-		end
 		local body = humanoid()
 		local root = body and body.RootPart
+		if stance ~= "stand" and not Input.inMenu() then
+			if root and climb == nil and getUp(root, leaning, 0) then
+				upAt = os.clock()
+			end
+			return
+		end
 		if
 			root
 			and climb == nil
@@ -327,7 +455,6 @@ function Mover.start()
 			and not Mover.handsFull
 			and os.clock() - upAt > 0.4
 			and not Input.inMenu()
-			and Stamina.canJump(stamina)
 			and Movement.hurt(root.Parent :: Instance).sprint
 		then
 			startClimb(root)
@@ -336,14 +463,16 @@ function Mover.start()
 	local function added(character: Model)
 		stance, leaning, lean, climb = "stand", 0, 0, nil
 		depth, stepping, aside = 1, 0, 0
+		pace, ducks, rose, lost, climbed, softUntil = 1, false, 0, 0, 0, 0
 		stamina = Stamina.new()
 		tread, going, leaptAt = Tread.new(), Vector3.zero, nil
 		local body = character:WaitForChild("Humanoid") :: Humanoid
 		body.UseJumpPower = true
 		body.JumpPower = Movement.JUMP
 		body.Jumping:Connect(function(active)
-			jumped = jumped or active
-			leaptAt = if active then os.clock() else leaptAt
+			if active and climb == nil then
+				jumped, leaptAt = true, os.clock()
+			end
 		end)
 	end
 	player.CharacterAdded:Connect(added)

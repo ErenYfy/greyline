@@ -21,6 +21,7 @@ type Reach = {
 	sleeves: Sleeves.Sleeves?, -- when there's no gun whose arm could do it
 	done: (() -> ())?,
 	still: (() -> boolean)?, -- it stays where it is for as long as this says so
+	stays: number, -- seconds into the move, where it does that
 }
 
 local BIGGEST = 1.1 -- studs; more doesn't fit into one hand
@@ -58,14 +59,16 @@ function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3 | (() -> Vector3), i
 		sleeves = nil,
 		done = done,
 		still = nil,
+		stays = 0,
 	}
 end
 
--- The hand stays where it is right now, on something that may move, until
--- `still` says no or something else needs it.
-function FreeHand.linger(still: () -> boolean)
+-- The hand stays where it is right now, or where it is `at` seconds into its
+-- move, on something that may move, until `still` says no or something else
+-- needs it.
+function FreeHand.linger(still: () -> boolean, at: number?)
 	if reach then
-		reach.still = still
+		reach.still, reach.stays = still, at or 0
 	end
 end
 
@@ -98,7 +101,9 @@ function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number)
 	end
 	if now.still then
 		if now.still() then
-			now.since += dt
+			if os.clock() - now.since > now.stays then
+				now.since += dt
+			end
 		else
 			now.still = nil
 		end

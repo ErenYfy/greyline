@@ -188,6 +188,40 @@ return {
 		Walker.step(walker, down, 0)
 		assert(walker.stuck, "jumped off")
 	end,
+	["getting over a wall is heard on the server, by how fast the body rose"] = function()
+		local Climb = harness.shared("Climb")
+		local world = start({ block("Wall", Vector3.new(1.4, 0, -5), Vector3.new(2, 3, 5)) })
+		boot(world)
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.pass(1)
+		local heard: { number } = {}
+		world.load("Ai").hear = function(_, loudness)
+			table.insert(heard, loudness)
+		end
+		local function cast(from: any, move: any): any
+			return require("./legs").caster({
+				{ from = Vector3.new(-50, -1, -50), to = Vector3.new(50, 0, 50) },
+				{ from = Vector3.new(1.4, 0, -5), to = Vector3.new(2, 3, 5) },
+			})(from, move)
+		end
+		local function over(speed: number): number
+			put(world, player, Vector3.new(0, 3, 0))
+			world.pass(0.5)
+			table.clear(heard)
+			local way = Climb.find(cast, Vector3.new(0, 0.05, 0), Vector3.new(1, 0, 0), speed, 0)
+			local t = 0
+			while t < way.time do
+				t += 1 / 30
+				local at = Climb.at(way, t / way.time) + Vector3.new(0, 3, 0)
+				instances.move(player.Character, CFrame.new(at))
+				world.pass(1 / 30)
+			end
+			assert(#heard == 1, `heard {#heard} times at {speed}`)
+			return heard[1]
+		end
+		local run, still = over(18), over(0)
+		assert(run > still * 1.4, `{run} {still}`)
+	end,
 	["a dead enemy leaves its things and stops thinking"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)

@@ -78,6 +78,23 @@ return {
 		end
 		assert(not Stamina.canSprint(hungry))
 	end,
+	["too much on the back makes walking and getting up cost breath"] = function()
+		local function after(seconds: number, more: { [string]: any }): number
+			local s = Stamina.new()
+			for _ = 1, seconds / 0.05 do
+				Stamina.step(s, 0.05, doing(more))
+			end
+			return s.legs
+		end
+		assert(after(60, { load = 0.7, walking = 1 }) == 100, "a good load is fine")
+		local full = after(30, { load = 1, walking = 1 })
+		assert(full > 20 and full < 60, `{full}`)
+		assert(after(30, { load = 0.85, walking = 1 }) > full)
+		assert(after(30, { load = 1, walking = 0 }) == 100 and after(30, { load = 1, walking = 0.4 }) == 100)
+		assert(after(0.05, { load = 0.5, rose = 1 }) == 100 and after(0.05, { load = 1, rose = 1 }) < 90)
+		harness.near(100 - after(0.05, { climbed = 10 }), 10, 1e-6)
+		harness.near(100 - after(0.05, { climbed = 10, load = 1 }), 18, 1e-6)
+	end,
 	["arms get tired from aiming and then shake"] = function()
 		local s = Stamina.new()
 		assert(Stamina.shake(s) == 0)

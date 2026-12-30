@@ -15,6 +15,9 @@ export type Doing = {
 	load: number, -- 0 light, 1 as heavy as it gets
 	legs: number, -- multiplier from the Endurance skill
 	slow: boolean, -- hungry or thirsty
+	climbed: number?, -- what getting over something costs, when it began in this step
+	rose: number?, -- got up this far: 1 is from lying to standing
+	walking: number?, -- 0 standing, 1 the usual walk
 }
 
 export type Load = { share: number, speed: number, sprint: boolean }
@@ -24,6 +27,10 @@ local Stamina = {}
 local SPRINT = 5 -- a second
 local LOADED = 0.8 -- this much more of it with a full load
 local JUMP = 11
+local BURDEN = 0.7 -- of a full load; from here on walking and getting up cost breath too
+local HAUL = 1.2 -- a second, walking with all of it
+local CREEP = 0.5 -- slower than this share of a walk they get their breath back
+local RISE = 7 -- from lying to standing
 local PAUSE = 1.2 -- seconds
 local LEGS_BACK, ARMS_BACK = 7, 12
 local AIM = 4
@@ -40,6 +47,11 @@ function Stamina.new(): Stamina
 	return { legs = 100, arms = 100, rest = 0, winded = false }
 end
 
+-- What something costs with this load and this skill.
+local function price(cost: number, load: number, legs: number): number
+	return cost * (1 + LOADED * load) / legs
+end
+
 function Stamina.step(s: Stamina, dt: number, doing: Doing)
 	local back = if doing.slow then SLOW else 1
 	local cost = 0
@@ -49,8 +61,15 @@ function Stamina.step(s: Stamina, dt: number, doing: Doing)
 	if doing.jumped then
 		cost += JUMP
 	end
+	cost += doing.climbed or 0
+	local over = math.clamp((doing.load - BURDEN) / (1 - BURDEN), 0, 1)
+	cost += RISE * over * (doing.rose or 0)
+	local walking = doing.walking or 0
+	if not doing.sprinting and walking > CREEP then
+		cost += HAUL * over * walking * dt
+	end
 	if cost > 0 then
-		s.legs = math.max(0, s.legs - cost * (1 + LOADED * doing.load) / doing.legs)
+		s.legs = math.max(0, s.legs - price(cost, doing.load, doing.legs))
 		s.rest = PAUSE
 		s.winded = s.winded or s.legs <= 0
 	else
@@ -73,6 +92,11 @@ end
 
 function Stamina.canJump(s: Stamina): boolean
 	return s.legs >= JUMP
+end
+
+-- Whether there's enough breath for something that costs this much.
+function Stamina.can(s: Stamina, cost: number, load: number, legs: number): boolean
+	return s.legs >= price(cost, load, legs)
 end
 
 -- Added to how much the gun moves about: 0 with fresh arms.

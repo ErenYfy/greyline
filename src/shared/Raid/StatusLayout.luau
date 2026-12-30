@@ -15,6 +15,7 @@ export type Status = {
 	body: Body.Body?,
 	bodyFade: number,
 	stance: Movement.Stance,
+	pace: number?, -- share of the usual walk the wheel is set to, nil or 1 for all of it
 	legs: number, -- breath left, 0 to 100
 	arms: number,
 	gun: { main: string, note: string }?,
@@ -157,6 +158,13 @@ local function breath(sheet: Sheet.Sheet, status: Status, x: number, foot: numbe
 		local bx, by = x + at[1] * s, foot - (27 - at[2]) * s
 		Sheet.box(sheet, bx, by, at[3] * s, at[4] * s, Style.text, 0.2)
 	end
+	-- How fast they walk, while that is less than usual: a column that fills up.
+	local pace = if status.stance == "prone" then 1 else status.pace or 1
+	if pace < 1 then
+		local lineX, tall, thick = x + 2.4 * UNIT * s, 27 * s, math.max(2, 3 * s)
+		Sheet.box(sheet, lineX, foot - tall, thick, tall, Style.back, 0.4)
+		Sheet.box(sheet, lineX, foot - tall * pace, thick, tall * pace, Style.text, 0.2)
+	end
 	local short = status.legs < 99 or status.arms < 99
 	if short then
 		local lineX, w, thick = x + 4.5 * UNIT * s, 170 * s, math.max(2, 3 * s)
@@ -169,7 +177,7 @@ local function breath(sheet: Sheet.Sheet, status: Status, x: number, foot: numbe
 			end
 		end
 	end
-	return blocks ~= nil or short
+	return blocks ~= nil or short or pace < 1
 end
 
 local function hands(sheet: Sheet.Sheet, status: Status, right: number, foot: number, s: number)

@@ -119,14 +119,16 @@ function WorldSounds.gait(speed: number): "walk" | "run"
 	return if speed > RUNS then "run" else "walk"
 end
 
+local STEP = 0.32 -- volume of a footfall at the usual walk
+
 -- Volume of a footfall and how far it carries, or nil when it is silent.
 -- Enemies hear the same steps over the same distance.
-function WorldSounds.step(speed: number, crouched: boolean): (number?, number)
-	local reach = Senses.steps(speed, crouched)
+function WorldSounds.step(speed: number, crouched: boolean, load: number?): (number?, number)
+	local reach = Senses.steps(speed, crouched, load)
 	if reach == nil then
 		return nil, 0
 	end
-	return if crouched then 0.12 elseif speed > RUNS then 0.6 else 0.32, reach * 2
+	return STEP * (reach / Senses.LOUDNESS.walk) ^ 0.8, reach * 2
 end
 
 -- What food and drink come in, by the sound of eating it.
