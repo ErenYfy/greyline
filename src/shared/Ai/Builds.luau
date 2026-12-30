@@ -12,7 +12,7 @@ local Items = require("../Items")
 local Kinds = require("./Kinds")
 local Parts = require("../Gunsmith/Parts")
 
-type Step = { chance: number?, [number]: string }
+type Step = { string }
 type Build = { Step }
 type Shots = Guns.Gun
 
@@ -33,6 +33,13 @@ local MOUNTS: Step = {
 }
 local EAST_RAIL: Step = { "mount_dovetail_rail", "mount_dovetail_low", unpack(MOUNTS) }
 
+local CHANCE: { [Step]: number } = {} -- of a step, always when it isn't here
+
+local function maybe(chance: number, step: Step): Step
+	CHANCE[step] = chance
+	return step
+end
+
 local TASTES: { [string]: { Build } } = {
 	-- Whatever turned up: old wood, tape, a torch on a ring around the barrel.
 	rough = {
@@ -47,8 +54,8 @@ local TASTES: { [string]: { Build } } = {
 				"pg_linnet_wood",
 				"pg_harrier_wood",
 			},
-			{ chance = 0.7, "optic_dot_side", "optic_ploughman" },
-			{ chance = 0.6, "bayonet_vk", "bayonet_vm91", "ch_m12_shells", "choke_b20_set" },
+			maybe(0.7, { "optic_dot_side", "optic_ploughman" }),
+			maybe(0.6, { "bayonet_vk", "bayonet_vm91", "ch_m12_shells", "choke_b20_set" }),
 		},
 		{
 			{ "hg_vk_poly", "hg_sentry_poly", "hg_talon_slim", "hg_rampart_poly", "hg_sentry_round" },
@@ -61,9 +68,9 @@ local TASTES: { [string]: { Build } } = {
 				"pg_thorn_rubber",
 				"pg_linnet_rubber",
 			},
-			{ chance = 0.5, "pad_vk_launcher", "pad_slim", "pad_ar_lock" },
-			{ chance = 0.7, "tac_barrel_ring", "tac_hornet_ring" },
-			{ chance = 0.7, "tac_light_pointer", "tac_light" },
+			maybe(0.5, { "pad_vk_launcher", "pad_slim", "pad_ar_lock" }),
+			maybe(0.7, { "tac_barrel_ring", "tac_hornet_ring" }),
+			maybe(0.7, { "tac_light_pointer", "tac_light" }),
 		},
 		{
 			{
@@ -76,9 +83,9 @@ local TASTES: { [string]: { Build } } = {
 				"comp_54_ridge",
 			},
 			{ "pg_vk_lite", "pg_vk_saw", "pg_ar_short", "pg_sentry_vert", "pg_harrier_slim" },
-			{ chance = 0.6, "irons_vk_glow", "irons_fiber_alder", "irons_glow_g", "irons_glow_thorn" },
-			{ chance = 0.6, "ch_vk_ext", "ch_sentry_ext", "ch_hornet_big", "ch_m12_shells" },
-			{ chance = 0.6, "optic_dot_pane", "optic_dot_sprat", "optic_reflex_rook" },
+			maybe(0.6, { "irons_vk_glow", "irons_fiber_alder", "irons_glow_g", "irons_glow_thorn" }),
+			maybe(0.6, { "ch_vk_ext", "ch_sentry_ext", "ch_hornet_big", "ch_m12_shells" }),
+			maybe(0.6, { "optic_dot_pane", "optic_dot_sprat", "optic_reflex_rook" }),
 		},
 	},
 	-- Somebody spent money on it, one matching thing after the other.
@@ -106,7 +113,7 @@ local TASTES: { [string]: { Build } } = {
 			{ "optic_dot_patrol", "optic_dot_micro", "optic_holo_box", "optic_dot_wellhead", "optic_rd_pip" },
 			{ "grip_vert_post", "grip_vert_tread", "grip_stubby" },
 			{ "tac_light", "tac_light_compact", "tac_scout_mini" },
-			{ chance = 0.6, "comp_vk_vane", "comp_556", "comp_556_large", "comp_hornet", "choke_12_full" },
+			maybe(0.6, { "comp_vk_vane", "comp_556", "comp_556_large", "comp_hornet", "choke_12_full" }),
 		},
 		{
 			{
@@ -126,12 +133,12 @@ local TASTES: { [string]: { Build } } = {
 				"stock_hornet_k_pdw",
 			},
 			{ "pg_vk_saw", "pg_ar_battle", "pg_ar_modular" },
-			{ chance = 0.5, "optic_bastion", "optic_tulip", "optic_4x_sentinel" },
+			maybe(0.5, { "optic_bastion", "optic_tulip", "optic_4x_sentinel" }),
 			MOUNTS,
 			{ "optic_dot_drum", "optic_prism_lantern", "optic_holo_short", "optic_dot_closed" },
 			{ "grip_angle_short", "grip_hook_short", "grip_barrier" },
 			{ "tac_laser_pointer", "tac_light", "tac_scout" },
-			{ chance = 0.6, "fh_vk_4prong", "fh_4prong", "fh_crown", "fh_vk_vane2" },
+			maybe(0.6, { "fh_vk_4prong", "fh_4prong", "fh_crown", "fh_vk_vane2" }),
 		},
 	},
 	-- Issued: everybody in the line has nearly the same.
@@ -194,7 +201,7 @@ local TASTES: { [string]: { Build } } = {
 			{ "optic_ploughman", "optic_tulip", "optic_4x_tube", "optic_hunt_9" },
 			{ "bipod_strider", "bipod_vd54" },
 			{ "pad_recoil_pro", "pad_thick_gel", "cheek_vd54" },
-			{ chance = 0.5, "brake_vm91", "comp_54_ridge", "fh_308_prong" },
+			maybe(0.5, { "brake_vm91", "comp_54_ridge", "fh_308_prong" }),
 		},
 		{
 			{ "stock_vm91_chassis", "stock_vd54_fold", "stock_ar_storage", "stock_boreal_alu" },
@@ -303,7 +310,7 @@ end
 
 local function shuffled(step: Step, random: () -> number): { string }
 	local ids: { string } = {}
-	for _, id in ipairs(step :: { string }) do
+	for _, id in step do
 		table.insert(ids, math.floor(random() * (#ids + 1)) + 1, id)
 	end
 	return ids
@@ -368,7 +375,7 @@ local function fill(
 			return
 		end
 		local ids = {}
-		for _, id in shuffled((spares[kind] or {}) :: any, random) do
+		for _, id in shuffled(spares[kind] or {}, random) do
 			if (Items.get(id) :: Items.Def).price <= price then
 				table.insert(ids, id)
 			end
@@ -401,7 +408,7 @@ function Builds.fit(gun: Items.Item, taste: string, random: () -> number, newUid
 	local builds = assert(TASTES[taste], `no taste {taste}`)
 	local own: { [string]: boolean } = {}
 	for _, step in builds[math.floor(random() * #builds) + 1] do
-		if random() >= (step.chance or 1) then
+		if random() >= (CHANCE[step] or 1) then
 			continue
 		end
 		for _, id in shuffled(step, random) do
