@@ -289,7 +289,9 @@ return {
 				local heft = GunLoad.heft(any, { id = def.id, uid = "" })
 				assert(heft >= 0.8 and heft <= 1.4, `{def.id}: {heft}`)
 				-- More rounds never go in sooner, but for a few grams of tin or plastic.
-				assert(heft > last - 0.03, `{def.id} in {any.id}: {heft} after {last}`)
+				local before = sizes[i - 1]
+				local bigger = before and before.magazine.size < def.magazine.size
+				assert(not bigger or heft > last - 0.03, `{def.id} in {any.id}: {heft} after {last}`)
 				last = heft
 				if
 					def.magazine.size == any.magSize and (i == 1 or sizes[i - 1].magazine.size ~= any.magSize)

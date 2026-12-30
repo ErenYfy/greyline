@@ -126,6 +126,48 @@ return {
 		end
 		assert(shots >= 2 and shots < 400, `{shots} shots`)
 	end,
+	["an enemy whose gun jams clears it and shoots on"] = function()
+		local Wear = harness.shared("Guns/Wear")
+		local chance = Wear.chance
+		Wear.chance = function()
+			return 0.5
+		end
+		local cleared, shot = {}, 0
+		local ok, problem = pcall(function()
+			local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
+			local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall })
+			world.pass(6)
+			local at = enemies(world)[1].PrimaryPart.Position + Vector3.new(0, 0, 60)
+			world.load("GunServer").onShot(function()
+				shot += 1
+			end)
+			-- Stands there and is shot at, and nothing comes of it.
+			world.load("Health").hit = function()
+				return true
+			end
+			local busy: { [any]: any } = {}
+			for _ = 1, 300 do
+				put(world, player, at)
+				world.pass(0.1)
+				for _, model in enemies(world) do
+					local now = model:GetAttribute("Reloading")
+					local before = busy[model]
+					if before and Wear.lost(before) and now == nil then
+						cleared[before] = (cleared[before] or 0) + 1
+					end
+					busy[model] = now
+				end
+			end
+		end)
+		Wear.chance = chance
+		assert(ok, problem)
+		local kinds, total = 0, 0
+		for _, count in cleared do
+			kinds += 1
+			total += count
+		end
+		assert(kinds >= 2 and total >= 3 and shot > total, `{kinds} kinds, {total} cleared, {shot} shots`)
+	end,
 	["drifters leave one of their own alone, until they are shot at"] = function()
 		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
 		local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall })
