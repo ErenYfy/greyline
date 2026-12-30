@@ -20,12 +20,11 @@ end
 return {
 	["every gun set has the parts its reload plays"] = function()
 		for _, gun in Guns.list do
-			local kind = GunSounds.get(gun.sounds).handling
 			for name in gun.reloadTime do
 				-- What a gun has no recording for stays quiet; the main ones must be there.
 				local heard = 0
 				for _, sound in Reloads[gun.reload][name].sounds do
-					heard += if table.find(GunSounds.handling[kind], sound.name) then 1 else 0
+					heard += if GunSounds.plays(gun.sounds, sound.name) then 1 else 0
 				end
 				local all = #Reloads[gun.reload][name].sounds
 				assert(heard == all or false, `{gun.id} {name}: {heard} of {all}`)
@@ -35,6 +34,19 @@ return {
 			assert(GunSounds.handling[set.handling], `{name} reloads like nothing known`)
 			assert(set.volume > 0 and set.carries >= 200, name)
 		end
+	end,
+	["a stuck handle and a fallen magazine have sounds of their own"] = function()
+		-- Until they are uploaded, something the gun does have.
+		for set, stand in { ar556 = "tap", boreal = "boltDown", harrow = "dry" } do
+			for _, name in { "stuckPull", "stuckHit" } do
+				local plays = GunSounds.plays(set, name)
+				assert(plays == name or plays == stand, `{set} {name}: {plays}`)
+				assert(#GunSounds.part(set, name) > 0, set)
+			end
+		end
+		assert(GunSounds.plays("harrow", "magIn") == nil)
+		assert(WorldSounds.magazine("Concrete", 0) == "guns/handling_soft/mag_drop_hard")
+		assert(WorldSounds.magazine("Grass", 12) == "guns/handling_soft/mag_drop_soft_full")
 	end,
 	["a sound starts early enough for its click to land on the move"] = function()
 		local move, rack = { at = 0.5, name = "magIn" }, { at = 0.52, name = "chamberBack" }

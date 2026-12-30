@@ -105,6 +105,13 @@ function WorldSounds.case(material: string): string
 	return if hard then "impacts/case_hard" else "impacts/case_soft"
 end
 
+-- An old magazine let fall. `rounds` are still in it.
+function WorldSounds.magazine(material: string, rounds: number): string
+	local ground = WorldSounds.ground(material)
+	local hard = ground == "concrete" or ground == "metal" or ground == "wood"
+	return `guns/handling_soft/mag_drop_{if hard then "hard" else "soft"}{if rounds > 0 then "_full" else ""}`
+end
+
 -- Studs from one footfall to the next at this speed.
 function WorldSounds.stride(speed: number): number
 	-- Two steps a second at a walk, nearly three at a run.

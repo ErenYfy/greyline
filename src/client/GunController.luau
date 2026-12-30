@@ -49,6 +49,7 @@ local Sleeves = require("./Sleeves")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local GunController = {}
 
@@ -65,6 +66,7 @@ local TRACER_EVERY = 4 -- rounds of a belt
 local CHECK_TURN = 0.3 -- seconds to hold the gun up
 local SEATED = Vector3.new(-0.32, 0.12, 0.5) -- radians a second, as the sights come to rest
 local SEATED_BACK = 0.35 -- studs a second
+local FLOOR = 12 -- studs down; from higher up a magazine isn't heard landing
 local STRUCK = 1.6 -- radians a second a bullet knocks the gun about
 
 type Held = {
@@ -99,6 +101,7 @@ local checking = 0
 local pressedAt = -10
 local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
+local fallen = false -- the old magazine, let go of in this reload
 local cycledTo, caseOut, stops = -1, false, 0
 local gunFrame = CFrame.new()
 local rest, restLookedAt = 0, 0 -- how firmly the gun lies on something
@@ -389,7 +392,18 @@ local function moveSounds(h: Held, sounds: { GunSoundList.Timed }, length: numbe
 end
 
 function resetMove()
-	heardTo, bumpsPlayed, ejected = -1, 0, false
+	heardTo, bumpsPlayed, ejected, fallen = -1, 0, false, false
+end
+
+-- The old magazine lands at their feet a moment after it was let go.
+local function dropMagazine(rounds: number)
+	local from = workspace.CurrentCamera.CFrame * CFrame.new(-0.2, -0.8, -1)
+	local below = workspace:Raycast(from.Position, Vector3.new(0, -FLOOR, 0), Own.ray())
+	if below then
+		task.delay(GunPose.falls(below.Distance), function()
+			Sfx.at(Sounds.takes(WorldSounds.magazine(below.Material.Name, rounds)), below.Position, 0.4, 40)
+		end)
+	end
 end
 
 -- Runs the sounds and knocks of a reload and finishes it.
@@ -402,6 +416,10 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	local progress = (now - reload.startedAt) / length
 	local timeline = Reloads[h.gun.reload][reload.kind]
 	moveSounds(h, timeline.sounds, length, math.min(progress, 1))
+	if timeline.drop and progress >= timeline.drop and not fallen then
+		fallen = true
+		dropMagazine(h.state.mag)
+	end
 	if timeline.eject and progress >= timeline.eject and not ejected then
 		ejected = true
 		-- A jam throws out what was stuck, an opened gun all that were fired.

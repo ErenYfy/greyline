@@ -203,7 +203,7 @@ local stuckLeft: Timeline = {
 		0
 	),
 	eject = 0.7,
-	sounds = sounds(0.29, "tap", 0.47, "tap", 0.66, "chamberBack", 0.755, "boltRelease"),
+	sounds = sounds(0.29, "stuckPull", 0.47, "stuckPull", 0.66, "chamberBack", 0.755, "boltRelease"),
 	bumps = {
 		{ at = 0.29, turn = v(24, -4, 6) },
 		{ at = 0.47, turn = v(32, 6, -8) },
@@ -637,7 +637,7 @@ local stuckPump = with(stuckLeft, {
 	),
 	poseOut = { 0.84, 0.99 },
 	eject = 0.71,
-	sounds = sounds(0.27, "dry", 0.47, "dry", 0.67, "chamberBack", 0.8, "chamberForward"),
+	sounds = sounds(0.27, "stuckPull", 0.47, "stuckPull", 0.67, "chamberBack", 0.8, "chamberForward"),
 	bumps = {
 		{ at = 0.27, turn = v(24, -4, 6) },
 		{ at = 0.47, turn = v(32, 6, -8) },
@@ -696,9 +696,9 @@ local stuckBolt: Timeline = {
 	eject = 0.67,
 	sounds = sounds(
 		0.27,
-		"boltDown",
+		"stuckHit",
 		0.44,
-		"boltDown",
+		"stuckHit",
 		0.53,
 		"boltUp",
 		0.62,

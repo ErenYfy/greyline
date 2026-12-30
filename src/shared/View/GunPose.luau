@@ -189,6 +189,11 @@ local AHEAD = 0.6 -- of the way from its back to its pin
 local FLICK = 0.3 -- a cover is thrown open this far and swings on by itself
 local MOUTH = Vector3.new(-0.04, 0.02, 0.12) -- a hand at the mouth of what is open
 
+-- Seconds a magazine that was let go takes for this many studs.
+function GunPose.falls(studs: number): number
+	return math.sqrt(2 * studs / GRAVITY)
+end
+
 -- The hand on the magazine, from the magazine's own pivot.
 local function magazineHand(rig: Guns.Rig, hold: Holds.Hold): Vector3
 	return (rig.grips.magazine or rig.pivots.Magazine) - rig.pivots.Magazine + hold.magazine
