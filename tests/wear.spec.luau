@@ -66,6 +66,19 @@ return {
 			end
 		end
 	end,
+	["a cap goes around a mask that covers the whole head"] = function()
+		local function width(worn: { string }): number
+			for _, placed in Fit.solve(worn) do
+				if placed.item == "hat_bandana" then
+					return placed.size.X
+				end
+			end
+			error("no hat")
+		end
+		local bare = width({ "hat_bandana" })
+		assert(width({ "hat_bandana", "face_grimwald_gp5" }) > bare * 1.03)
+		assert(width({ "hat_bandana", "face_hollowmere_neoprene" }) == bare)
+	end,
 	["an armband goes around arm guards"] = function()
 		for _, armor in { "vest_heavy", "armor_citadel" } do
 			local placed = Fit.solve({ "armband_red", armor })
