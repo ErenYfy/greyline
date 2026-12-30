@@ -170,7 +170,6 @@ return function(def: Types.Def, item: Types.Item?): { Fact }
 		share("Spread", part.spread, -1)
 		share("Bullet speed", part.speed, 1)
 		share("Noise", part.loud, -1)
-		share("Reload", part.reload, -1)
 	end
 	if def.armor then
 		local armor = def.armor
