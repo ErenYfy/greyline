@@ -17,6 +17,10 @@ export type Raid = {
 	late: boolean?, -- the other time of day, see Sky
 	endsAt: number?, -- once it runs: Unix time
 	over: boolean?, -- its server is gone, or its time was up
+	-- Everybody was gone and its server went down with time left: the soldiers that
+	-- still stand, by user id, with the id of the loss in that player's save.
+	waits: { [string]: string }?,
+	server: string?, -- the new server that goes on with it, while it is up
 	fallen: { number }?, -- user ids killed while their connection was gone
 }
 
@@ -101,17 +105,18 @@ end
 
 -- A drifter run into a raid that is already going on.
 function Queue.drift(raid: Raid, squad: Squad, now: number): Raid?
-	if raid.endsAt == nil or raid.endsAt - now < Standing.LEFT then
+	if raid.over or raid.waits or raid.endsAt == nil or raid.endsAt - now < Standing.LEFT then
 		return nil
 	end
 	return with(raid, squad)
 end
 
 -- Why nobody can go back to their soldier in this raid, or nil when they can.
-function Queue.lost(raid: Raid, id: number): string?
+-- `loss` is what their save calls the time they lost the connection.
+function Queue.lost(raid: Raid, id: number, loss: string?): string?
 	if raid.fallen and table.find(raid.fallen, id) then
 		return "Your soldier was killed while you were gone"
-	elseif raid.over then
+	elseif raid.over or (loss and raid.waits and raid.server == nil and raid.waits[tostring(id)] ~= loss) then
 		return "The raid ended while you were gone. Your soldier didn't get out"
 	end
 	return nil

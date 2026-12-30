@@ -120,6 +120,11 @@ local function invite(places: { Waves.Point })
 	end
 end
 
+-- No bosses and no lookouts: they had their turn in this raid.
+function Director.quiet()
+	invited = true
+end
+
 local function plan(time: number, players: number, alive: { Enemy.Enemy }, places: { Waves.Point })
 	if not invited then
 		invited = true

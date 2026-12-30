@@ -16,7 +16,7 @@ local LOBBY, RAID = 11, 22
 local function server(game: any, place: string?, now: number?): any
 	local world = Server.new(game)
 	world.places = { lobby = LOBBY, raid = RAID }
-	world.now, world.roll = now or world.now, 0
+	world.now = now or world.now
 	if place == nil then
 		for i = 1, 8 do
 			local part = instances.new("Part", "PlayerSpawn", world.workspace)
@@ -29,8 +29,17 @@ local function server(game: any, place: string?, now: number?): any
 			CFrame.new(800, 5, 0), Vector3.new(800, 5, 0), Vector3.new(20, 14, 20)
 		out:AddTag("Extract")
 		out:SetAttribute("Id", "rail_tunnel")
+		for i = 1, 12 do
+			local point = instances.new("Part", "LootPoint", world.workspace)
+			point.CFrame = CFrame.new(118 + i, 3, 44)
+			point.Position = point.CFrame.Position
+			point:AddTag("LootPoint")
+			point:SetAttribute("Kind", "shelf")
+		end
 	end
+	world.roll = if place then 0 else 0.99 -- so every shelf has something
 	world.boot(if place then {} else { Range = RANGE }, place)
+	world.roll = 0
 	return world
 end
 
@@ -71,6 +80,49 @@ local function times(t: any, uid: string): number
 	local n = 0
 	for _, data in t.game.saved do
 		n += (if has(data.person, uid) then 1 else 0) + (if has(data.stash, uid) then 1 else 0)
+	end
+	return n
+end
+
+-- The raid's server is empty and goes down.
+local function down(t: any)
+	t.raid.close()
+	t.raid.pass(1)
+end
+
+-- Through the question in the lobby into a new server of the same raid, or into
+-- `raid`. Returns the player there, or nil and why the lobby said no.
+local function again(t: any, id: number?, raid: any?): (any, string?)
+	t.lobby.now = math.max(t.lobby.now, t.raid.now)
+	local waiting = t.lobby.join(id or 1)
+	t.lobby.pass(1)
+	if t.lobby.last(waiting, "RaidReturn") == nil or t.lobby.last(waiting, "RaidReturn")[1] == nil then
+		local no = t.lobby.last(waiting, "LobbyNo")
+		t.lobby.quit(waiting)
+		return nil, no and no[1]
+	end
+	t.lobby.ask(waiting, "RaidReturn", true)
+	t.lobby.pass(1)
+	local ticket = t.lobby.trips[#t.lobby.trips].options.data
+	assert(ticket.raid == t.ticket.raid)
+	t.lobby.quit(waiting)
+	if raid == nil then
+		raid = server(t.game, nil, t.lobby.now)
+		t.raid, t.inventory, t.health = raid, raid.load("InventoryServer"), raid.load("Health")
+	end
+	raid.now = math.max(raid.now, t.lobby.now)
+	local back = raid.join(id or 1, nil, ticket)
+	raid.pass(2)
+	return back
+end
+
+-- How many things on the ground this player was shown.
+local function finds(raid: any, player: any): number
+	local n = 0
+	for _, args in raid.told(player, "LootNear") do
+		for _ in args[1] do
+			n += 1
+		end
 	end
 	return n
 end
@@ -200,16 +252,114 @@ return {
 		t.raid.quit(t.a)
 		t.lobby.quit(home(t))
 		t.lobby.pass(1)
-		assert(t.game.saved.player_1.away and not t.game.saved.player_1.away.tried)
-		local waiting = home(t)
-		t.lobby.stuck = true
-		t.lobby.ask(waiting, "RaidReturn", true)
-		t.lobby.pass(60)
-		assert(waiting.kicked and t.game.saved.player_1.away.tried)
-		t.lobby.stuck = false
-		t.lobby.quit(waiting)
+		assert(t.game.saved.player_1.away and not t.game.saved.player_1.away.tries)
+		for i = 1, 3 do
+			local waiting = home(t)
+			assert(t.lobby.last(waiting, "RaidReturn")[1])
+			t.lobby.stuck = true
+			t.lobby.ask(waiting, "RaidReturn", true)
+			t.lobby.pass(60)
+			assert(waiting.kicked and t.game.saved.player_1.away.tries == i)
+			t.lobby.stuck = false
+			t.lobby.quit(waiting)
+		end
 		local later = home(t)
 		assert(t.lobby.last(later, "InventoryRoot") and t.game.saved.player_1.away == nil)
+	end,
+	["the last one comes back into a new server, once"] = function()
+		local t = start()
+		local at = CFrame.new(120, 3, 40)
+		t.b.humanoid.Health = 0
+		t.raid.pass(1)
+		t.raid.quit(t.b)
+		t.a.Character:PivotTo(at)
+		t.raid.load("Characters").moved(t.a, at.Position)
+		t.raid.pass(2)
+		assert(finds(t.raid, t.a) > 0, "there is something to find here")
+		t.health.damage(t.a.Character, "leftLeg", { damage = 30, penetration = 60, armorDamage = 1 })
+		local before = t.health.condition(t.a.Character).health
+		local left = t.raid.load("RaidFlow").left()
+		t.raid.quit(t.a)
+		down(t)
+		assert(times(t, "found_chain") == 0, "dead until they are back")
+		local gone = t.raid.now
+		local back = again(t)
+		assert(back.Character and has(t.inventory.person(back), "found_chain"))
+		assert(has(t.inventory.person(back), t.gun) and t.game.saved.player_1.away == nil)
+		local place = back.Character:FindFirstChild("HumanoidRootPart").Position
+		assert((place - at.Position).Magnitude < 2, tostring(place))
+		assert(math.abs(t.health.condition(back.Character).health - before) < 0.05)
+		local now = t.raid.load("RaidFlow").left()
+		assert(math.abs(left - (t.raid.now - gone) - now) < 4, "the time went on")
+		assert(finds(t.raid, back) == 0, "nothing new to find")
+		-- A second time is one too many.
+		t.raid.quit(back)
+		down(t)
+		local nobody, why = again(t)
+		assert(nobody == nil and string.find(why :: string, "ended", 1, true))
+		assert(times(t, "found_chain") == 0 and times(t, t.gun) == 0)
+	end,
+	["they get out of the new server with everything, once"] = function()
+		local t = start()
+		t.raid.quit(t.b)
+		t.raid.quit(t.a)
+		down(t)
+		local back = again(t)
+		back.Character:PivotTo(CFrame.new(800, 5, 0))
+		t.raid.load("Characters").moved(back, Vector3.new(800, 5, 0))
+		t.raid.pass(9)
+		assert(t.raid.last(back, "RaidResult")[1].outcome == "extracted")
+		assert(times(t, "found_chain") == 1 and times(t, t.gun) == 1)
+		-- The other one can still come, there or after that server is gone too.
+		t.raid.quit(back)
+		down(t)
+		local other = again(t, 2)
+		assert(other.Character and t.inventory.person(other))
+		-- And whoever is out stays out, also with the old ticket.
+		local old = t.raid.join(1, nil, t.ticket)
+		t.raid.pass(2)
+		assert(old.Character == nil and times(t, "found_chain") == 1)
+	end,
+	["killed while everybody was gone, or in the moment of coming back"] = function()
+		local t = start()
+		local body = t.a.Character
+		t.raid.quit(t.a)
+		t.raid.pass(1)
+		shoot(t, body, t.b)
+		t.raid.quit(t.b)
+		down(t)
+		local nobody, why = again(t)
+		assert(nobody == nil and string.find(why :: string, "was killed", 1, true))
+		assert(again(t, 2).Character, "the other one still stands")
+		-- With the old ticket and nothing to come back to.
+		local old = t.raid.join(1, nil, t.ticket)
+		t.raid.pass(2)
+		assert(old.Character == nil and times(t, "found_chain") == 0)
+	end,
+	["a crash, or a server that quits with somebody in it, brings nobody back"] = function()
+		for _, crash in { true, false } do
+			local t = start()
+			t.raid.quit(t.a)
+			if not crash then
+				down(t) -- the other one is still in there
+				t.raid.quit(t.b)
+			end
+			local back = again(t)
+			assert(back == nil or back.Character == nil)
+			assert(times(t, "found_chain") == 0)
+		end
+	end,
+	["only one server goes on with a raid"] = function()
+		local t = start()
+		t.raid.quit(t.a)
+		t.raid.quit(t.b)
+		down(t)
+		assert(again(t).Character)
+		local first = t.raid
+		local other = again(t, 2)
+		assert(other.Character == nil and t.game.saved.player_2.away, "the way back stays open")
+		t.raid.quit(other)
+		assert(again(t, 2, first).Character)
 	end,
 	["joining the lobby before the raid noticed works the same"] = function()
 		local t = start()

@@ -312,6 +312,26 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		end
 		return lay(body, character, at)
 	end
+	-- A raid that goes on in a new server has nothing left to find.
+	local loot = world.load("Loot")
+	local empty = loot.empty
+	function loot.empty()
+		local before: { [string]: any } = {}
+		for uid, root in self.roots do
+			before[uid] = { amount = amount(root), items = everything(root), root = root }
+		end
+		empty()
+		for uid, old in before do
+			local left = self.roots[uid]
+			self.entered -= old.amount - (if left then amount(left) else 0)
+			for _, item in old.items do
+				if left == nil or not Inventory.contains(left, item.uid) then
+					self.known[item.uid] = nil
+				end
+			end
+		end
+		crowd.note(self, "raids that went on")
+	end
 	-- What is hidden for a quest is gone for good.
 	local quests = harness.shared("Progress/Quests")
 	local place = quests.place

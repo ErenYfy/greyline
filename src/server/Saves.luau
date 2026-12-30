@@ -35,7 +35,18 @@ export type Away = {
 	raid: string,
 	id: string, -- of this one loss, so nothing older is brought back
 	till: number, -- Unix time
-	tried: boolean?, -- on the way back already; the next time in the lobby it is over
+	tries: number?, -- how often they were sent back already
+	keep: Keep?,
+}
+
+-- What takes the death back, for when everybody was gone and the server with it.
+-- As long as the raid's server lives, only its memory counts, not this.
+export type Keep = {
+	data: any, -- the save from before
+	person: Items.Item,
+	at: { number }, -- x, y, z and where they look, in radians
+	body: any,
+	runner: any, -- what RaidFlow knew about them
 }
 
 export type Data = {
@@ -112,9 +123,12 @@ local losing: { (player: Player) -> boolean } = {}
 local resting: { [number]: Resting } = {} -- by user id
 local woken: { (player: Player) -> () } = {}
 local gate: ((player: Player, away: Away) -> boolean)? = nil
+local returning: ((player: Player, away: Away) -> boolean)? = nil
+
+local TRIPS = 3 -- how often somebody is sent back before it is over
 
 -- What takes back a death that was only a lost connection. It is in this
--- server's memory and nowhere else, so nobody can have both.
+-- server's memory. The copy in the save (Keep) only counts after that is gone.
 type Resting = { id: string, data: Data, person: Items.Item }
 
 function Saves.newUid(): string
@@ -247,10 +261,18 @@ end
 
 -- They are back where their soldier stands: everything is as it was.
 local function wake(player: Player, data: Data): Items.Item?
-	local rest, away = resting[player.UserId], data.away
+	local away = data.away
 	data.away = nil
-	if rest == nil or away == nil or away.id ~= rest.id then
+	if away == nil then
 		return nil
+	end
+	local rest = resting[player.UserId]
+	if rest == nil or rest.id ~= away.id then
+		local keep = away.keep
+		if returning == nil or keep == nil then
+			return nil
+		end
+		rest = { id = away.id, data = keep.data, person = keep.person }
 	end
 	resting[player.UserId] = nil
 	local all, stamp = data :: any, data.stamp
@@ -296,8 +318,9 @@ local function join(player: Player)
 	local data: Data = profile.Data
 	local away = data.away
 	if gate and away then
-		if not away.tried and away.till > os.time() and gate(player, away) then
-			away.tried = true -- nothing else was touched, so the raid can take it back
+		local tries = away.tries or 0
+		if tries < TRIPS and away.till > os.time() and gate(player, away) then
+			away.tries = tries + 1 -- nothing else was touched, so the raid can take it back
 			profile:EndSession()
 			for _, callback in woken do
 				callback(player)
@@ -311,6 +334,13 @@ local function join(player: Player)
 			return
 		end
 		data.away = nil
+	elseif returning and away then
+		-- Whoever can't go back to their soldier here is sent away again, and
+		-- nothing in their save has changed.
+		if not returning(player, away) or player.Parent ~= Players or not profile:IsActive() then
+			profile:EndSession()
+			return
+		end
 	end
 	profile.OnLastSave:Connect(function(reason: string)
 		-- Someone joined another server with the same account. Without this they'd
@@ -336,6 +366,7 @@ local function join(player: Player)
 		for _, callback in entered do
 			callback(player, Inventory.copy(profile.Data.person)) -- what they went in with
 		end
+		profile:Save() -- from here on it is an ordinary raid again
 	end
 	for _, callback in loaded do
 		task.spawn(callback, player, profile.Data)
@@ -389,13 +420,24 @@ end
 
 -- Saves them as dead and keeps what takes that back. Returns their things and
 -- the body with them, in case they are killed before they come back.
-function Saves.rest(player: Player, away: Away): (Items.Item?, Items.Item?)
+function Saves.rest(
+	player: Player,
+	away: Away,
+	place: { at: { number }, body: any, runner: any }
+): (Items.Item?, Items.Item?)
 	local data, person = Saves.data(player), raids[player]
 	if data == nil or person == nil or borrowed[player] then
 		return nil, nil
 	end
 	local rest: Resting = { id = away.id, data = deepCopy(data), person = Inventory.copy(person) }
 	local body = Saves.die(player)
+	away.keep = {
+		data = deepCopy(rest.data),
+		person = Inventory.copy(person),
+		at = place.at,
+		body = deepCopy(place.body),
+		runner = deepCopy(place.runner),
+	}
 	data.away = away
 	resting[player.UserId] = rest
 	return rest.person, body
@@ -421,6 +463,12 @@ end
 -- there, so nothing can change in between. The callback yields.
 function Saves.setGate(callback: (player: Player, away: Away) -> boolean)
 	gate = callback
+end
+
+-- The raid says whether this player's soldier waits here. The callback may yield;
+-- from its answer on nothing may happen to that soldier.
+function Saves.setReturning(callback: (player: Player, away: Away) -> boolean)
+	returning = callback
 end
 
 -- Runs with the copy that goes into a raid.

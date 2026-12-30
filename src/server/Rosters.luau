@@ -140,6 +140,45 @@ function Rosters.over(raid: string, id: number?)
 	end
 end
 
+-- The server goes down with time left, and nobody in it can be hurt any more.
+-- Only the soldiers in `waits` can still be gone back to (Queue.Raid). A server
+-- that crashes writes nothing, so then nobody can.
+function Rosters.close(raid: string, waits: { [string]: string })
+	local ok, problem = pcall(function()
+		store():UpdateAsync(raid, function(old: Queue.Raid?)
+			if old then
+				old.waits, old.server = waits, nil
+			end
+			return old
+		end, Rules.LENGTH + Rules.TICKET)
+	end)
+	if not ok then
+		warn(`[Rosters] close: {problem}`)
+	end
+end
+
+-- Goes on with a raid whose server went down. Nil when there is nothing to go on
+-- with, or when another server does already. Yields.
+function Rosters.claim(raid: string): Queue.Raid?
+	local mine: Queue.Raid? = nil
+	local ok, problem = pcall(function()
+		store():UpdateAsync(raid, function(old: Queue.Raid?)
+			mine = nil
+			if old == nil or old.over or old.waits == nil or (old.server and old.server ~= game.JobId) then
+				return nil
+			end
+			old.server = game.JobId
+			mine = old
+			return old
+		end, Rules.LENGTH + Rules.TICKET)
+	end)
+	if not ok then
+		warn(`[Rosters] claim: {problem}`)
+		return nil
+	end
+	return mine
+end
+
 -- Takes the squad this player is in out again. False when it's too late.
 function Rosters.leave(raid: string, id: number): boolean
 	local done = false

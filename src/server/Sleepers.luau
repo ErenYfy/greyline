@@ -3,8 +3,9 @@
 -- where they are, can be shot, and wait until the raid is over.
 --
 -- The save says they died, so a crash or a second server can never give anybody
--- their things twice. What takes that back is only in this server's memory, and
--- it is gone the moment the soldier is killed.
+-- their things twice. What takes that back is in this server's memory, and it is
+-- gone the moment the soldier is killed. The save has a copy (Saves.Keep) for when
+-- everybody was gone and the server with them: RaidFlow says who may use it.
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,6 +20,7 @@ local Wear = require("./Wear")
 
 export type Sleeper = {
 	raid: string,
+	id: string, -- of this one loss, as in the save
 	character: Model?, -- nil once they are back, or when they left again before they stood
 	at: CFrame, -- the ground they stand on
 	body: Body.Body,
@@ -62,8 +64,13 @@ function Sleepers.rest(player: Player, raid: string, till: number, runner: any, 
 		return false
 	end
 	InventoryServer.let(player)
-	local person, left =
-		Saves.rest(player, { raid = raid, id = HttpService:GenerateGUID(false), till = till })
+	local loss = HttpService:GenerateGUID(false)
+	local _, turn = place:ToOrientation()
+	local person, left = Saves.rest(player, { raid = raid, id = loss, till = till }, {
+		at = { place.X, place.Y, place.Z, turn },
+		body = body,
+		runner = runner,
+	})
 	if person == nil or left == nil then -- can't be: they carry something
 		return false
 	end
@@ -78,6 +85,7 @@ function Sleepers.rest(player: Player, raid: string, till: number, runner: any, 
 	names[id] = Story.player(player)
 	all[id] = {
 		raid = raid,
+		id = loss,
 		character = character,
 		at = place,
 		body = body,
@@ -86,6 +94,34 @@ function Sleepers.rest(player: Player, raid: string, till: number, runner: any, 
 		awake = false,
 	}
 	return true
+end
+
+-- The server they were in is gone. They stand here instead, as the save has it.
+function Sleepers.revive(id: number, away: Saves.Away)
+	local keep = away.keep
+	if keep then
+		all[id] = {
+			raid = away.raid,
+			id = away.id,
+			character = nil,
+			at = CFrame.new(keep.at[1], keep.at[2], keep.at[3]) * CFrame.Angles(0, keep.at[4], 0),
+			body = keep.body,
+			left = keep.person, -- never searched: nobody stands there until they do
+			runner = keep.runner,
+			awake = false,
+		}
+	end
+end
+
+-- Everybody whose player isn't back, by user id, with the id of their loss.
+function Sleepers.waiting(): { [string]: string }
+	local list = {}
+	for id, sleeper in all do
+		if not sleeper.awake then
+			list[tostring(id)] = sleeper.id
+		end
+	end
+	return list
 end
 
 -- They stand on their own feet again.

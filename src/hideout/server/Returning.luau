@@ -23,7 +23,7 @@ local going: { [Player]: Saves.Away } = {}
 
 local function lost(player: Player, away: Saves.Away): string?
 	local raid = Rosters.read(away.raid)
-	return if raid then Queue.lost(raid, player.UserId) else nil -- no answer: let them try
+	return if raid then Queue.lost(raid, player.UserId, away.id) else nil -- no answer: let them try
 end
 
 local function ask(player: Player, away: Saves.Away): boolean
