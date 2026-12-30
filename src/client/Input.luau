@@ -98,6 +98,7 @@ local held: { [Action]: boolean } = {}
 local pressed: { [Action]: { () -> () } } = {}
 
 local menu: Action? = nil -- the one key that still works while a menu is open
+local over = false
 local custom: Keys.Custom = {}
 local actions = Keys.all(custom)
 local grabber: ((key: string) -> boolean)? = nil
@@ -106,6 +107,15 @@ local grabber: ((key: string) -> boolean)? = nil
 function Input.setMenu(open: boolean, closes: Action?)
 	menu = if open then closes or "inventory" else nil
 	table.clear(held)
+end
+
+-- The end of the raid is told now, over everything else: no menu may open under it.
+function Input.setOver(on: boolean)
+	over = on
+end
+
+function Input.over(): boolean
+	return over
 end
 
 function Input.inMenu(): boolean

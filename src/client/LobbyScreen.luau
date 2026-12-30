@@ -106,7 +106,15 @@ local function leave()
 	end
 end
 
+local function step(second: boolean)
+	raid, fresh = second, fresh or page == nil
+end
+
 local function go(to: string)
+	-- The key for the gear asks from anywhere. These two are finished first.
+	if page == "create" or page == "intro" then
+		return
+	end
 	local next = PAGES[to]
 	local why = if InventoryClient.person() == nil
 		then "Loading your gear"
@@ -114,7 +122,7 @@ local function go(to: string)
 		else nil
 	leave() -- the lobby is where the reason is shown
 	if to == "raid" then
-		raid = false -- the main menu itself
+		step(false) -- the main menu itself
 	end
 	if why then
 		notice, noticeUntil = why, os.clock() + NOTICE
@@ -137,7 +145,7 @@ local function press(action: Sheet.Action)
 	elseif action.name == "late" then
 		late = action.arg
 	elseif action.name == "raid" then
-		raid = action.arg
+		step(action.arg)
 	elseif action.name == "way" then
 		drifts = action.arg
 	elseif action.name == "treat" then
@@ -162,7 +170,7 @@ function LobbyScreen.start()
 		view = new
 		-- The leader started: everybody sees the clock, wherever they looked before.
 		if new.queue and not queued then
-			raid = true
+			step(true)
 		end
 		queued = new.queue ~= nil
 	end)
@@ -191,7 +199,7 @@ function LobbyScreen.start()
 		elseif page then
 			leave()
 		else
-			raid = false
+			step(false)
 		end
 	end)
 	Pointer.onPressed(function(more, how, used)
@@ -220,6 +228,7 @@ function LobbyScreen.start()
 		local leaving = view and view.queue and view.queue.going
 		if leaving then
 			leave()
+			InventoryScreen.close()
 		end
 		-- First of all they make their soldier, then they read how it works.
 		if page ~= "create" and not leaving and CreateScreen.needed and InventoryClient.person() then
@@ -236,7 +245,7 @@ function LobbyScreen.start()
 			MenuPlace.hide() -- the same the other way round
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
-		if shown == nil then
+		if page and shown == nil then
 			leave()
 		end
 		-- The inventory lies over the same soldier.
@@ -287,9 +296,11 @@ function LobbyScreen.start()
 				injuries = injuries,
 			})
 		if fresh then
-			-- The lobby itself opens at its start button, the others at their top.
-			pan = if page then Vector2.zero else Vector2.new((size.X - whole.X) / 2, size.Y - whole.Y)
+			-- Every page opens at its top left, only the way into the raid at its start button.
+			pan = Vector2.new(0, if raid and page == nil then size.Y - whole.Y else 0)
 			fresh = false
+		elseif not Input.inMenu() then
+			pan += Pointer.pull(dt)
 		end
 		pan = Vector2.new(
 			math.floor(Zoom.keep(pan.X, size.X, whole.X)),

@@ -76,6 +76,10 @@ for letter in string.gmatch("BCEFGHIJKLMNOPQRTUVXYZ", ".") do
 	NAMES[letter] = letter
 end
 
+-- Clicking is what menus are for, so what opens one can't be on a click.
+local OPENS: { [string]: boolean } = { inventory = true, map = true, settings = true }
+local CLICKS: { [string]: boolean } = { MouseButton1 = true, MouseButton2 = true }
+
 local byId: { [string]: Action } = {}
 local byLabel: { [string]: string } = {} -- "F" is "interact"
 for _, action in Keys.ACTIONS do
@@ -83,8 +87,8 @@ for _, action in Keys.ACTIONS do
 	byLabel[NAMES[action.keys[1]]] = action.id
 end
 
-function Keys.can(key: string): boolean
-	return NAMES[key] ~= nil
+function Keys.can(key: string, id: string?): boolean
+	return NAMES[key] ~= nil and not (id ~= nil and OPENS[id] and CLICKS[key])
 end
 
 -- Whether a line may name it, as in "[F]  Open".
@@ -117,13 +121,16 @@ end
 -- Puts an action on a key. Whatever was there gets the old key, so nothing is
 -- ever without one. Returns the new keys, or nil when the key can't be used.
 function Keys.set(custom: Custom, id: string, key: string): Custom?
-	if byId[id] == nil or not Keys.can(key) then
+	if byId[id] == nil or not Keys.can(key, id) then
 		return nil
 	end
 	local new = table.clone(custom)
 	local old = Keys.of(custom, id)
 	for _, action in Keys.ACTIONS do
 		if action.id ~= id and Keys.of(custom, action.id) == key then
+			if not Keys.can(old, action.id) then
+				return nil
+			end
 			new[action.id] = old
 		end
 	end
@@ -145,7 +152,7 @@ function Keys.clean(raw: unknown): Custom
 	end
 	for _, action in Keys.ACTIONS do
 		local key = (raw :: any)[action.id]
-		if type(key) == "string" and Keys.can(key) and key ~= action.keys[1] then
+		if type(key) == "string" and Keys.can(key, action.id) and key ~= action.keys[1] then
 			new[action.id] = key
 		end
 	end

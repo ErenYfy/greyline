@@ -320,6 +320,7 @@ function RaidHud.start()
 			end
 		end
 		before = left
+		Input.setOver(result ~= nil and Watching.name() == nil)
 		local root = middle()
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()

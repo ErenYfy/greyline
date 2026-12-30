@@ -141,7 +141,7 @@ local function ways(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, 
 			text = "Drifter",
 			note = if left > 0
 				then `Ready in {Sheet.clock(math.ceil(left))}`
-				else "Their gear. Keep what you find",
+				else "Their gear. Keep your finds",
 			drifts = true,
 		},
 	}
