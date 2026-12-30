@@ -388,8 +388,8 @@ function InventoryMoves.choices(
 				)
 			end
 		end
-		if from == mine and #(item.rounds or {}) > 0 then
-			add("Unload", "unload", { item.uid })
+		if (from == mine or string.sub(root.id, 1, 6) == "@stash") and #(item.rounds or {}) > 0 then
+			add("Unload", "unload", { item.uid, if from == mine then nil else from })
 		end
 	end
 	local fitted = def.gun and item.parts and item.parts.magazine
