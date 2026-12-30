@@ -65,7 +65,7 @@ end
 
 Quests.list = list
 Quests.CAMERA = "field_camera"
-Quests.MINER = "uniform_miner" -- a drifter in this is one
+Quests.MINER = "^uniform_miner" -- a drifter in one of these is one
 
 function Quests.new(): Progress
 	return { xp = 0, quests = {}, skills = {}, record = Record.new() }
@@ -262,7 +262,11 @@ local function counts(task: Task, event: Event): boolean
 	if task.kind == "kill" and event.kind == "kill" then
 		local who = task.who == event.who
 			or (task.who == "enemy" and event.who ~= "player")
-			or (task.who == "miner" and event.wearing == Quests.MINER)
+			or (
+				task.who == "miner"
+				and event.wearing ~= nil
+				and string.find(event.wearing, Quests.MINER) ~= nil
+			)
 		local zone = task.zone and Zones.get(task.zone)
 		return who
 			and (event.head or not task.head)
