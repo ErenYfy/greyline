@@ -154,7 +154,7 @@ An item with `trophy = true` belongs to one boss: he always has it (`carries` or
 
 The attribute `Mood` (`shared/Ai/Mood`) says where its eyes are: `calm` (down at the road), `wary` (heard something or lost someone: the head sweeps left and right), `on` (has seen someone and stays on them). `View/BodyMotion` turns the head. A miner's cap lamp (`helmet_miner` in `Wear/HeadLight`) is always on and follows the head, or whoever he has seen; `client/Lamps` draws it with a shaft in the mist, makes it blink when he is hit and die with him.
 
-Drifters shoot one round at a time (`tap` in `Ai/Kinds`): first they look at you for a second or more, then the first round goes past on purpose (the barrel really points there), then they correct. `lune run tools/duels` prints how long a player lives who does nothing; `tests/duels.spec` holds the limits.
+Drifters shoot one round at a time (`tap` in `Ai/Kinds`): first they look at you for a second or more, then the first round goes past on purpose (the barrel really points there), then they correct. That is only for somebody who is surprised: once a round has gone either way between them and a squad (`Mind.inFight`), nobody in it misses on purpose and all of them react in 0.6 of the time. `lune run tools/duels` prints how long a player lives who does nothing; `tests/duels.spec` holds the limits.
 
 ## What the dead have on them
 

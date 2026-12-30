@@ -224,6 +224,11 @@ type Now = {
 -- A round on its way lies in the hand: half of it shows, a little nose up.
 local RISES, HELD = 18, 0.13 -- degrees, studs
 
+-- Fed right in front of the eyes: only the fingertips are at it then, so the hand
+-- doesn't hide what it does.
+local BACK: { [string]: number } = { clip = 0.2, cylinder = 0.25, breakOpen = 0.14 } -- studs
+local FEEDS: { [string]: boolean } = { port = true, pushed = true }
+
 -- Where rounds go in, in the gun's own space.
 function GunPose.mouth(gun: Guns.Gun, open: number): Vector3
 	local rig = gun.rig
@@ -281,7 +286,7 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 		local mouth = GunPose.mouth(gun, now.open)
 		if gun.reload == "clip" then
 			-- Pressed down from above.
-			return pose * (if place == "port" then mouth + Vector3.new(0, 0.12, 0) else mouth), seated
+			return pose * (if place == "port" then mouth + Vector3.new(0, 0.07, 0) else mouth), seated
 		end
 		return pose * (if place == "pushed" then mouth + PUSH else mouth), seated
 	elseif place == "seated" then
@@ -525,6 +530,12 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 					* CFrame.Angles(math.rad(RISES * (1 - level)), 0, 0)
 					* CFrame.new(0, 0, HELD * (1 - level))
 			end
+		end
+		local back = BACK[gun.reload]
+		if back then
+			local at = (if FEEDS[from] then 1 - t else 0) + (if FEEDS[to] then t else 0)
+			local arm = (if hold.loading then hold.loading.left else hold.left).shoulder
+			support += (arm - support).Unit * (back * at)
 		end
 		if timeline.right then
 			local a, b, s = between(timeline.right, p)

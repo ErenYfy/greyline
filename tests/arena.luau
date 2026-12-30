@@ -686,6 +686,7 @@ function arena.step(self: any)
 			speed = p.velocity.Magnitude,
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
+			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
 		}, dt, self.random)
 		p.look = p.gunner.direction
 		local reach = if target then (target.point - eye).Magnitude else 0
@@ -706,6 +707,9 @@ function arena.step(self: any)
 					else
 						bullet(self, p, eye, p.gunner.direction)
 					end
+				end
+				if p.mind then
+					p.mind.shotAt = self.now
 				end
 				Gunner.fired(p.gunner, p.skill, reach, self.random)
 			end

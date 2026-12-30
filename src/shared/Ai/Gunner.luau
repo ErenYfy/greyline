@@ -33,6 +33,7 @@ export type Input = {
 	speed: number, -- how fast it's moving itself
 	shake: number, -- 0 fine, 1 badly hurt
 	bulletSpeed: number,
+	fight: boolean?, -- they are shooting at each other already
 }
 
 local Gunner = {}
@@ -45,6 +46,7 @@ local LOW = Vector3.new(0, 0.3, 0) -- below the chest, where someone who taps ai
 local HIGH = 0.12 -- how much of the wobble goes up for them
 local SMALL = 2.5 -- how much worse they shoot at a head behind cover
 local WIDE = 2.6 -- studs the first round of someone who taps goes past
+local READY = 0.6 -- of the time it takes, once rounds are flying
 local STALE = 2 -- seconds without the target before it starts over
 
 function Gunner.new(look: Vector3, seed: number): Gunner
@@ -95,12 +97,12 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 	end
 	if g.who ~= target.who then
 		g.who = target.who
-		g.wait = skill.reaction * (0.8 + random() * 0.5)
+		g.wait = skill.reaction * (0.8 + random() * 0.5) * (if input.fight then READY else 1)
 		g.error = skill.wild
 		g.burst = 0
 		-- Never the head at once: a first burst can be survived with good armor.
 		g.aimHead, g.peeking = false, false
-		g.side = if random() < 0.5 then -1 else 1
+		g.side = if input.fight then 0 elseif random() < 0.5 then -1 else 1
 	end
 	g.since = 0
 

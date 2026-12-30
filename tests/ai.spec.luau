@@ -439,6 +439,9 @@ return {
 				end
 				a:run(1)
 			end
+			if e.order.state == "cover" then
+				a:run(20) -- the last round may only just have gone
+			end
 			local doing = e.order.state
 			assert(GunState.rounds(e.state) > 0 or doing == "patrol", `{seed}: still {doing}`)
 		end

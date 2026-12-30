@@ -21,6 +21,7 @@ local MOODS: { [string]: Mood } = {
 	hold = "wary",
 	push = "wary",
 	lurk = "wary",
+	startled = "wary", -- a friend just dropped
 	cover = "wary",
 	shoot = "wary",
 	shield = "wary",
