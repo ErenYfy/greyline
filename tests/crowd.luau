@@ -928,7 +928,7 @@ function crowd.check(self: any)
 	end
 	self.known = now
 	rummage.check(self)
-	-- Whatever hands do comes to an end.
+	-- Whatever hands do comes to an end; only a grenade can be held for ever.
 	for _, player in self.players do
 		local character = player.Character
 		local busy = character and character:GetAttribute("HandsBusy")
@@ -936,7 +936,10 @@ function crowd.check(self: any)
 			player.busy, player.busyAt = busy, world.now
 		end
 		assert(
-			busy == nil or world.now - player.busyAt < BUSY or self.server.person(player) == nil,
+			busy == nil
+				or busy == "grenade"
+				or world.now - player.busyAt < BUSY
+				or self.server.person(player) == nil,
 			`{player.UserId} has had {busy} in the hands for {BUSY} seconds`
 		)
 	end
