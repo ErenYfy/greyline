@@ -22,6 +22,7 @@ local Turntable = {}
 Turntable.__index = Turntable
 
 local FIELD = 24
+local EDGE = 0.86 -- share of the window it may fill
 local TURN = 0.45 -- degrees for one pixel
 local LIMIT = 85
 local FOLLOW = 14 -- how fast it comes after the hand
@@ -177,14 +178,20 @@ function Turntable.follow(self: any, dt: number)
 	self.pitch += (self.toPitch - self.pitch) * share
 	local box: Vector2 = self.frame.AbsoluteSize
 	local size: Vector3 = self.size
-	-- The camera goes around it, so its widest side has to fit from everywhere.
-	local wide = math.sqrt(size.X ^ 2 + size.Z ^ 2)
-	local tall = math.max(size.Y, wide * 0.35)
-	local slope = math.tan(math.rad(FIELD / 2))
-	local far = math.max(tall / slope, wide / (slope * box.X / math.max(1, box.Y))) / 2
+	local slope = math.tan(math.rad(FIELD / 2)) * EDGE
+	local across = slope * box.X / math.max(1, box.Y)
 	local turned = CFrame.Angles(0, math.rad(self.yaw), 0) * CFrame.Angles(math.rad(-self.pitch), 0, 0)
+	-- As near as it can be seen from the side with nothing cut off, and further
+	-- away where a corner that points at you would be.
+	local far = math.max(size.Y / slope, math.sqrt(size.X ^ 2 + size.Z ^ 2) / across) / 2
+	for i = 0, 7 do
+		local corner = turned:PointToObjectSpace(
+			Vector3.new((i % 2 - 0.5) * size.X, (i // 2 % 2 - 0.5) * size.Y, (i // 4 - 0.5) * size.Z)
+		)
+		far = math.max(far, corner.Z + math.max(math.abs(corner.Y) / slope, math.abs(corner.X) / across))
+	end
 	local camera: Camera = self.camera
-	camera.CFrame = CFrame.new(self.middle) * turned * CFrame.new(0, 0, far * 1.12 * self.close + wide * 0.2)
+	camera.CFrame = CFrame.new(self.middle) * turned * CFrame.new(0, 0, far * self.close)
 	-- The light stays with you: from above, over the left shoulder.
 	self.frame.LightDirection = turned:VectorToWorldSpace(Vector3.new(0.5, -0.8, -0.7))
 end

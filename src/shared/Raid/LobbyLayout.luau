@@ -5,6 +5,7 @@
 local GoLayout = require("./GoLayout")
 local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
+local Zoom = require("../Menu/Zoom")
 local Injuries = require("../Health/Injuries")
 local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
@@ -223,7 +224,7 @@ end
 -- the one at the foot where the steps of going in fill the top.
 function LobbyLayout.invite(view: View, width: number, height: number, steps: boolean?): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
-	local s = math.min(width / 1920, height / 1080)
+	local s = Zoom.scale(width, height) -- the pages under it are as big as that too
 	local w, h = 640 * s, (Look.NAV - 8) * s
 	if steps then
 		SquadLayout.invite(sheet, view, (width - w) / 2, height - (GoLayout.FOOT * s + h) / 2, w, h, s)

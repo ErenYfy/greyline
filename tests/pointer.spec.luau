@@ -132,22 +132,11 @@ local function client(width: number, height: number): any
 		MenuSounds = { play = nothing },
 		ProgressClient = { get = nothing },
 		Tripwires = { set = nothing },
-		Turntable = {
-			new = function()
-				return {
-					show = function(_, item: any)
-						world.shown = if item then item.uid else nil
-					end,
-					ready = nothing,
-					place = nothing,
-					face = nothing,
-					turn = function(_, by: any)
-						world.turned = by
-					end,
-					near = nothing,
-					follow = nothing,
-				}
+		Models = {
+			shelf = function()
+				return "Items"
 			end,
+			with = nothing, -- they never arrive
 		},
 		InventoryClient = {
 			person = function()
@@ -178,6 +167,8 @@ local function client(width: number, height: number): any
 		UDim2 = UDim2,
 		Color3 = roblox.Color3,
 		Vector2 = Vector2,
+		Vector3 = roblox.Vector3,
+		CFrame = roblox.CFrame,
 		Font = roblox.Font,
 		ColorSequence = roblox.ColorSequence,
 		NumberSequence = roblox.NumberSequence,
@@ -208,6 +199,17 @@ local function client(width: number, height: number): any
 	end
 	load("Input").start()
 	load("Pointer").start()
+	-- The real one, which says what it was told.
+	local Turntable = load("Turntable")
+	local show, turn = Turntable.show, Turntable.turn
+	function Turntable.show(self: any, item: any)
+		world.shown = if item then item.uid else nil
+		show(self, item)
+	end
+	function Turntable.turn(self: any, by: any)
+		world.turned = by
+		turn(self, by)
+	end
 	local screen = load("InventoryScreen")
 	screen.start()
 	screen.open()

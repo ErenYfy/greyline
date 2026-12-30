@@ -623,7 +623,7 @@ for tab, view in { skills = me, awards = me, boards = me } do
 	end
 	save(`player-{tab}`, PlayerLayout.solve(shown), "#000")
 end
-save("uniform", UniformLayout.solve("uniform_combat_multi", width, height, 61500), "#000")
+save("uniform", UniformLayout.solve("uniform_combat_multi", width, height, 61500), "#000 url(back-uni.png) center/100% 100%")
 
 Inventory.walk(person, function(item: any)
 	item.issued = nil -- as if it was all bought
