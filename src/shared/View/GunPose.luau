@@ -226,7 +226,7 @@ local RISES, HELD = 18, 0.13 -- degrees, studs
 
 -- Fed right in front of the eyes: only the fingertips are at it then, so the hand
 -- doesn't hide what it does.
-local BACK: { [string]: number } = { clip = 0.2, cylinder = 0.25, breakOpen = 0.14 } -- studs
+local BACK: { [string]: number } = { clip = 0.12, cylinder = 0.25, breakOpen = 0.14 } -- studs
 local FEEDS: { [string]: boolean } = { port = true, pushed = true }
 
 -- Where rounds go in, in the gun's own space.
@@ -286,7 +286,10 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 		local mouth = GunPose.mouth(gun, now.open)
 		if gun.reload == "clip" then
 			-- Pressed down from above.
-			return pose * (if place == "port" then mouth + Vector3.new(0, 0.07, 0) else mouth), seated
+			return pose * (if place == "port"
+				then mouth + Vector3.new(-0.02, 0, 0)
+				else mouth - Vector3.new(0, 0.06, 0)),
+				seated
 		end
 		return pose * (if place == "pushed" then mouth + PUSH else mouth), seated
 	elseif place == "seated" then
