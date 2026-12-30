@@ -216,13 +216,6 @@ Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = 
 -- Out of a raid: in the middle, whole, between the word over them and the button.
 Set.OUT = { x = 0.5, top = 0.235, bottom = 0.885, field = 32, turn = 3, tip = -4 } :: Shot
 
--- A trader with a quest: between the list and what they want.
-Set.TALK = { x = 0.526, top = 0.19, bottom = 0.73, field = 34, turn = 0, tip = -14 } :: Shot
-
--- The part of the table that is in the picture then: its middle and its width.
-export type Room = { x: number, w: number }
-Set.TALK_ROOM = { x = 0, w = 2.7 } :: Room
-
 local TALL = 5.5 -- feet to helmet
 
 local CROWN, CHEST = 5.55, 3.05 -- how high a portrait starts and ends

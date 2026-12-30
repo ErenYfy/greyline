@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Counter = require("./Counter")
 local GunsmithScreen = require("./GunsmithScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
@@ -238,21 +237,16 @@ function LobbyScreen.start()
 			then TraderScreen.keeper()
 			elseif quests then QuestScreen.keeper()
 			else nil
-		local stall = MenuPlace.stall(keeper)
-		if stall and quests then
-			Counter.set(QuestScreen.goods(), Set.TALK_ROOM)
-			Counter.frame(dt, stall)
-		end
+		MenuPlace.stall(keeper)
 		local stands = if page then PAGES[page].soldier else nil
 		local beside: Set.Shot?, alone: boolean? = nil, nil
 		if stands then
 			beside, alone = stands()
 		end
 		if keeper then
-			if not quests then
-				MenuPlace.cut() -- the box they are seen through moves with the page
-			end
-			MenuPlace.frame(dt, if quests then Set.TALK else TraderScreen.shot(whole, pan))
+			MenuPlace.cut() -- the box they are seen through moves with the page
+			local here: any = if quests then QuestScreen else TraderScreen
+			MenuPlace.frame(dt, here.shot(whole, pan))
 		elseif beside then
 			MenuPlace.frame(dt, beside, alone)
 		elseif page then

@@ -80,9 +80,10 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 			given = sold,
 			scroll = { goods = 0, given = 0, stash = 0 },
 		})
-		page(QuestLayout, `quests of {trader.id}`, { tab = trader.id })
+		page(QuestLayout, `quests of {trader.id}`, { filter = "all", trader = trader.id, scroll = 0 })
 	end
-	page(QuestLayout, "quests of today", { tab = "today" })
+	local filter = any(QuestLayout.filters).id
+	page(QuestLayout, `{filter} quests`, { filter = filter, scroll = math.floor(random() * 2000) })
 
 	local selling: any = { level = 10, page = 1, pages = 1, mine = data.offers, price = 100, sellPage = 1 }
 	for _, shelf in Market.SHELVES do
