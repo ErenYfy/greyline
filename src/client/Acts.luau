@@ -334,6 +334,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, acting: boolean, dt: 
 	local character = a.character
 	local handsBusy = character:GetAttribute("HandsBusy") ~= nil
 	local doing, wound = character:GetAttribute("Doing"), character:GetAttribute("Wound")
+	local idle = character:GetAttribute("Idle")
 	Reflex.step(a.reflex, {
 		speed = a.motion.velocity.Magnitude,
 		prone = a.motion.prone > 0,
@@ -343,6 +344,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, acting: boolean, dt: 
 		hurt = number(a, "Hurt"),
 		wound = if type(wound) == "string" then wound else nil,
 		glance = a.motion.glance,
+		idle = if type(idle) == "string" then idle else nil,
 		near = a.near,
 	}, solved, dt)
 end

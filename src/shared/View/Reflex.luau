@@ -31,6 +31,7 @@ export type Wants = {
 	hurt: number, -- 0 well to 1 nearly dead
 	wound: string?, -- the zone that hurts most
 	glance: number, -- radians to the left the head is turned
+	idle: string?, -- what it does with itself while it waits (Ai/Idle)
 	near: number, -- 1 close by, 0 so far away that small moves can't be seen
 }
 
@@ -56,6 +57,7 @@ export type Reflex = {
 	quiet: number, -- how much of the calm moves shows
 	kept: Kept,
 	count: number,
+	idles: { [string]: number }, -- how far it is in each of the things it does while waiting
 }
 
 local Reflex = {}
@@ -113,6 +115,10 @@ local HABITS = {
 	{ name = "strap", time = 1.6 },
 }
 
+-- A hand over the eyes, and one that talks along, from the middle of the chest.
+local BROW = Vector3.new(-0.34, 1.52, -0.92)
+local SPEAK = Vector3.new(-0.62, 0.02, -1.25)
+
 local SIDES: { [string]: number } = { Left = -1, Right = 1 }
 
 local function spring(): Spring
@@ -165,6 +171,7 @@ function Reflex.new(seed: number, kind: string?): Reflex
 		quiet = 0,
 		kept = { name = "", from = 0, till = 0, side = 1 },
 		count = 0,
+		idles = { lean = 0, talk = 0, gun = 0, road = 0 },
 	}
 end
 
@@ -259,7 +266,15 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local up = not wants.prone
 	local idle = wants.calm and wants.low and not wants.busy and up
 	local still = idle and wants.speed < 0.6
-	waiting(r, still)
+	for what, much in r.idles do
+		r.idles[what] = toward(much, if still and wants.idle == what then 1 else 0, 3.5)
+	end
+	local lean, talk = Ease.smooth(r.idles.lean) * small, Ease.smooth(r.idles.talk) * small
+	local watch = Ease.smooth(r.idles.road) * small
+	-- Two who talk take turns: one waves a hand about, the other one nods.
+	local turn = math.sin(r.now * 0.9 + r.seed * 6.3)
+	local speaks, nods = talk * Ease.clamp01(turn * 3), talk * Ease.clamp01(-turn * 3)
+	waiting(r, still and wants.idle == nil)
 	r.quiet = toward(r.quiet, if still then 1 else 0, 4)
 	r.hurt = toward(r.hurt, Ease.clamp01(wants.hurt), 3)
 	r.wound = if wants.wound then wants.wound else r.wound
@@ -296,7 +311,9 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			+ style.sink
 			+ 0.035 * math.abs(shift)
 			+ 0.45 * math.abs(roll)
-		local over = Vector3.new(0.13 * shift - 0.08 * duck.X, -down, 0) + Vector3.new(tip.X, 0, tip.Z) * 0.9
+			+ 0.12 * lean
+		local over = Vector3.new(0.13 * shift - 0.08 * duck.X, -down, 0)
+			+ Vector3.new(tip.X, 0, tip.Z + 0.5 * lean) * 0.9
 		hips = CFrame.new(over)
 			* CFrame.new(hipsBefore.Position)
 			* CFrame.Angles(tip.Z, 0, roll - tip.X)
@@ -311,6 +328,9 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 				+ shin * Vector3.new(0, -0.926, 0)
 			ankle += thigh.RightVector * style.wide * side
 			local push = if side == 1 then rightLeg else leftLeg
+			if side == 1 then
+				ankle += Vector3.new(0, 0.75, 0.75) * lean -- the sole against the wall
+			end
 			-- A foot off the ground is thrown along; one on it stays.
 			local free = Ease.clamp01((ankle.Y + BodyPose.HEIGHT - 0.3) * 4)
 			ankle += Vector3.new(push.X, 0, push.Z) * 0.3 * free
@@ -329,6 +349,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		+ (if up then 0.2 * r.hurt + style.slouch * (0.4 + 0.6 * low) + breath else 0)
 	-- Aiming someone keeps the chest up, however they stand.
 	bent *= 0.55 + 0.45 * low
+	bent -= 0.2 * lean
 	local sideways = (0.26 * chest.X + 0.1 * head.X) * much + 0.1 * duck.X - 0.05 * shift
 	local swing = (0.36 * fold.X + r.turned * 0.32 * small) * much
 	local waist = CFrame.Angles((0.3 * chest.Z + 0.08 * head.Z) * much - bent, swing, -sideways)
@@ -336,12 +357,18 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 
 	-- The head snaps along and the eyes try to stay on what's ahead.
 	local tucked = 0.16 * duck.Y + 0.1 * r.hurt * low
-	local looks = if k.name == "check" then habit else 0
+	local looks = math.max(if k.name == "check" then habit else 0, Ease.smooth(r.idles.gun) * small)
 	local rolls = if k.name == "roll" then habit * math.sin((r.now - k.from) * 4) else 0
 	local neck = CFrame.Angles(
-		0.42 * head.Z - 0.12 * chest.Z + bent * 0.75 - tucked - 0.3 * looks - 0.12 * math.abs(rolls),
+		0.42 * head.Z
+			- 0.12 * chest.Z
+			+ bent * 0.75
+			- tucked
+			- 0.3 * looks
+			- 0.12 * math.abs(rolls)
+			- 0.07 * nods * (1 + math.sin(r.now * 7)),
 		-r.turned * 0.32 * small * much - swing * 0.3 + 0.35 * duck.X * duck.Y + 0.25 * looks,
-		-0.42 * head.X + 0.15 * chest.X + 0.22 * rolls
+		-0.42 * head.X + 0.15 * chest.X + 0.22 * rolls + 0.06 * speaks * math.sin(r.now * 3.1)
 	)
 	-- The pose itself has the chest turned away from where they look.
 	local ahead = solved.look.Rotation
@@ -390,6 +417,11 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		if place and hold > 0.001 then
 			move(CFrame.Angles(0, 0, 0.35 * hold), right, false)
 			left = left:Lerp(place, hold)
+		elseif watch > 0.001 then
+			left = left:Lerp(BROW, watch)
+		elseif speaks > 0.001 then
+			local wave = Vector3.new(0.16 * math.sin(r.now * 4.3), 0.2 * math.sin(r.now * 5.7), 0)
+			left = left:Lerp(SPEAK + wave, speaks)
 		elseif habit > 0 and k.name == "strap" then
 			local tug = 0.09 * math.sin((r.now - k.from) * 7) * habit
 			left = left:Lerp(Vector3.new(0.12, 0.28 + tug, -1), habit)

@@ -54,6 +54,7 @@ local function play(
 			hurt = how.hurt or 0,
 			wound = how.wound,
 			glance = who.motion.glance,
+			idle = how.idle,
 			near = how.near or 1,
 		}, solved, dt)
 		who.solved, who.parts = solved, BodyPose.parts(solved)
@@ -267,6 +268,35 @@ return {
 		end
 		assert(apart > 0.5 and moves > 0.5, `{apart} apart, {moves} in all`)
 		assert(far < 0.12, `{far} from far away`)
+	end,
+	["leaning, talking and watching the road look like it, and end in a fight"] = function()
+		local plain = someone(4)
+		play(plain, 3, { calm = true, idle = "look" })
+		for _, what in { "lean", "talk", "road", "gun" } do
+			local who = someone(4)
+			local hand, was = 0, nil :: any
+			play(who, 9, { calm = true, idle = what }, function(parts, solved)
+				hand = math.max(hand, (solved.left - plain.solved.left).Magnitude)
+				if was then
+					assert((parts.LeftHand.Position - was).Magnitude < 0.2, `{what}: the hand jumps`)
+				end
+				was = parts.LeftHand.Position
+			end)
+			if what == "lean" then
+				local back = who.parts.UpperTorso.Position.Z - plain.parts.UpperTorso.Position.Z
+				assert(back > 0.4 and back < 1.1, `{back} studs back to the wall`)
+				assert(
+					who.parts.RightFoot.Position.Y > plain.parts.RightFoot.Position.Y + 0.4,
+					"both feet down"
+				)
+			else
+				assert(hand > (if what == "gun" then 0.1 else 0.4), `{what}: the hand moved {hand}`)
+			end
+			play(who, 1.5, AIM)
+			play(plain, 1.5, AIM)
+			near((who.solved.left - plain.solved.left).Magnitude, 0, 0.1)
+			play(plain, 3, { calm = true, idle = "look" })
+		end
 	end,
 	["nothing jumps from one frame to the next"] = function()
 		for seed = 1, 6 do
