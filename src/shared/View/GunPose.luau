@@ -329,7 +329,8 @@ end
 -- How much of the pose for loading there is at this moment.
 function GunPose.tipped(gun: Guns.Gun, kind: Reloads.Kind, p: number): number
 	local timeline = Reloads[gun.reload][kind]
-	return (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
+	return (timeline.tip or 1)
+		* (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
 		* (if timeline.leave == false then 1 else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
 end
 
@@ -372,6 +373,11 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			local grip = CFrame.new(rig.points.PistolGrip)
 			local lean = CFrame.new():Lerp(leaning(timeline.lean, p), look)
 			pose = pose * grip * lean * grip:Inverse()
+		end
+		if timeline.tip == 0 then
+			-- Swung out to the side, but never further than the other hand can follow.
+			local away = pose * supportAt(rig, hold) - hold.left.shoulder
+			pose -= away.Unit * math.max(0, away.Magnitude - ARM) * look
 		end
 		if timeline.push then
 			local grip = CFrame.new(rig.points.PistolGrip)

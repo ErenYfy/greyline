@@ -89,8 +89,8 @@ local STANDING = {
 	CFrame.new(0.045, 0.05, 0.01) * CFrame.Angles(math.rad(62), math.rad(-38), 0),
 }
 local CROSSED = {
-	CFrame.new(-0.01, 0.012, -0.03) * CFrame.Angles(math.rad(16), math.rad(-9), 0),
-	CFrame.new(0.012, -0.016, 0.03) * CFrame.Angles(math.rad(-7), math.rad(12), 0),
+	CFrame.new(0.02, 0.03, -0.03) * CFrame.Angles(math.rad(24), math.rad(-16), 0),
+	CFrame.new(0.012, -0.005, 0.03) * CFrame.Angles(math.rad(6), math.rad(10), 0),
 }
 local NOTHING: { CFrame } = {}
 

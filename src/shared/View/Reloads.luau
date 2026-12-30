@@ -13,6 +13,7 @@ export type Lean = { at: number, turn: Vector3, move: Vector3? }
 export type Timeline = {
 	poseIn: number, -- gun tipped over to show the magazine well
 	poseOut: { number }, -- from, to: gun back on target
+	tip: number?, -- how much of that pose; all of it without one
 	hand: { Key }, -- where the support hand is; it glides in between
 	right: { Key }?, -- the same for the firing hand, when it leaves the grip
 	drop: number?, -- the old magazine falls free here
@@ -144,8 +145,8 @@ local caseLeft: Timeline = {
 	},
 	lean = {
 		{ at = 0, turn = v(0, 0, 0) },
-		{ at = 0.18, turn = v(-3, -8, 38) },
-		{ at = 0.34, turn = v(-3, -8, 38) },
+		{ at = 0.18, turn = v(6, -20, 30), move = v(-0.12, 0, 0.12) },
+		{ at = 0.32, turn = v(6, -22, 34), move = v(-0.12, 0, 0.12) },
 		{ at = 0.52, turn = v(4, -4, 20) },
 		{ at = 0.6, turn = SHAKE },
 		{ at = 0.66, turn = SHAKE },
@@ -729,8 +730,10 @@ local stuckBolt: Timeline = {
 	},
 }
 
--- A look at the port, to see what is wrong.
+-- A look at the port, to see what is wrong: the muzzle swings out to the right
+-- and the gun is laid over.
 local lookPort: Timeline = {
+	tip = 0,
 	poseIn = 0.25,
 	poseOut = { 0.72, 1 },
 	hand = keys(0, "handguard", 1, "handguard"),
@@ -739,9 +742,9 @@ local lookPort: Timeline = {
 	bumps = {},
 	lean = {
 		{ at = 0.02, turn = v(0, 0, 0) },
-		{ at = 0.3, turn = v(-3, -12, 42) },
-		{ at = 0.48, turn = v(1, -8, 50) },
-		{ at = 0.68, turn = v(-2, -11, 44) },
+		{ at = 0.3, turn = v(14, -38, 24), move = v(-0.3, 0.2, 0.05) },
+		{ at = 0.48, turn = v(18, -42, 34), move = v(-0.32, 0.22, 0.02) },
+		{ at = 0.68, turn = v(15, -39, 27), move = v(-0.3, 0.2, 0.05) },
 		{ at = 0.97, turn = v(0, 0, 0) },
 	},
 }
@@ -1447,8 +1450,15 @@ local tubeRound: Timeline = {
 	carry = NEVER,
 	round = { 0, 0.56 },
 	sounds = sounds(0.55, "round"),
-	bumps = { { at = 0.52, turn = v(14, 0, -6) } },
+	bumps = { { at = 0.43, turn = v(5, 0, -3) }, { at = 0.55, turn = v(18, 0, -8) } },
 	lean = { { at = 0, turn = TUBE } },
+	-- The gun is pushed away until the round snaps past its catch, and comes back.
+	push = {
+		{ at = 0.42, turn = STILL },
+		{ at = 0.55, turn = v(1.4, 0, -1.2), move = v(0, 0.018, -0.03) },
+		{ at = 0.67, turn = v(-0.5, 0, 0.4), move = v(0, -0.005, 0.006) },
+		{ at = 0.8, turn = STILL },
+	},
 }
 
 local tubeClose: Timeline = {

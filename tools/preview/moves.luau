@@ -337,8 +337,10 @@ function ACTS.jam()
 	end
 end
 function ACTS.look()
-	state.wear.jammed = if gun.reloadTime.case then "case" else "stuck"
-	ACTS.check()
+	for _, kind in if gun.reloadTime.feed then { "case", "feed" } else { "stuck" } do
+		state.wear.jammed = kind
+		ACTS.check()
+	end
 	state.wear.jammed = nil
 end
 
