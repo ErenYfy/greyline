@@ -648,10 +648,14 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		})
 
 		-- From the top down: what you get for it, and what there is to know about it.
-		local lines: { string } = {}
-		for _, fact in Facts(def) do
-			for _, line in Look.lines(fact, w, Look.small, s) do
-				table.insert(lines, line)
+		type Line = { name: string?, text: string }
+		local lines: { Line } = {}
+		local nameW = px(170)
+		local facts = Facts(def)
+		table.insert(facts, { name = "Weight", value = string.format("%.2f kg", def.weight) })
+		for _, fact in facts do
+			for i, text in Look.lines(fact.value, w - nameW, Look.small, s) do
+				table.insert(lines, { name = if i == 1 then fact.name else nil, text = text })
 			end
 		end
 		local lineH = px(28)
@@ -671,7 +675,10 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			if at + lineH > payY - px(10) then
 				break
 			end
-			Look.words(sheet, x, at, w, s, line, { size = Look.small, colour = Look.dim })
+			if line.name then
+				Look.words(sheet, x, at, nameW, s, line.name, { size = Look.small, colour = Look.dim })
+			end
+			Look.words(sheet, x + nameW, at, w - nameW, s, line.text, { size = Look.small })
 			at += lineH
 		end
 

@@ -120,10 +120,11 @@ return {
 	["how hard it hits is up to the round, so it isn't said about a gun"] = function()
 		local item = gun()
 		assert(not has(solve(item).sheet, "amage"))
-		for _, line in Facts(Items.get("ar556_sentry")) do
-			assert(not string.find(line, "amage"), line)
+		for _, fact in Facts(Items.get("ar556_sentry")) do
+			assert(not string.find(fact.name, "amage"), fact.name)
 		end
-		assert(string.find(Facts(Items.get("ammo_556_fmj"))[1], "Damage 42  ·  Penetration 32", 1, true))
+		local round = Facts(Items.get("ammo_556_fmj"))
+		assert(round[2].name == "Damage" and round[2].number == 42 and round[3].number == 32)
 		assert(Items.caliber("762x39") == "7.62x39" and Items.caliber("12") == "12 ga")
 	end,
 

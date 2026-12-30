@@ -53,7 +53,7 @@ local queued = false -- the squad waited for a raid already
 type Page = {
 	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
 	click: (action: Sheet.Action) -> boolean?, -- false closes it
-	open: (() -> string?)?, -- why it can't open now
+	open: ((uid: string?) -> string?)?, -- why it can't open now
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
 	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
@@ -106,11 +106,11 @@ local function leave()
 	end
 end
 
-local function go(to: string)
+local function go(to: string, uid: string?)
 	local next = PAGES[to]
 	local why = if InventoryClient.person() == nil
 		then "Loading your gear"
-		elseif next and next.open then next.open()
+		elseif next and next.open then next.open(uid)
 		else nil
 	leave() -- the lobby is where the reason is shown
 	if to == "raid" then

@@ -222,9 +222,10 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 	camera.FieldOfView = field
 end
 
--- Returns why not, or nil when it opened.
-function GunsmithScreen.open(): string?
+-- Returns why not, or nil when it opened. With `uid` on that gun.
+function GunsmithScreen.open(uid: string?): string?
 	gather()
+	gunUid = uid or gunUid
 	if #guns == 0 then
 		return "You have no gun to build on"
 	end

@@ -3,7 +3,9 @@ local harness = require("./harness")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
+local Look = harness.shared("Menu/Look")
 local Moves = harness.shared("Menu/InventoryMoves")
+local Sheet = harness.shared("Menu/Sheet")
 
 local made = 0
 local function uid(): string
@@ -397,7 +399,7 @@ return {
 		end
 		local mag, ammo = crate.grids[1][1].item, crate.grids[1][2].item
 		local mine = me.grids[1][1].item
-		-- Rounds onto a magazine: load. From another place that's not possible by hand.
+		-- Rounds onto a magazine: load, also from another place.
 		local ask = drag(crate, ammo, middle(tileOf(layout, mag)))
 		assert(ask.name == "load" and ask.args[4] == 25 and ask.problem == nil)
 		-- The same rounds onto a stack: merge.
@@ -406,7 +408,7 @@ return {
 		assert(Inventory.merge(crate, ask.args[2], me, ask.args[4], ask.args[5]) == nil)
 		-- A magazine onto a gun that has one.
 		ask = drag(crate, mag, middle(tileOf(layout, rifle)))
-		assert(ask.args[4].slot == "magazine" and ask.problem == "space")
+		assert(ask.args[4].slot == "magazine" and ask.problem == "worn")
 		rifle.parts.magazine = nil
 		ask = drag(crate, mag, middle(tileOf(layout, rifle)))
 		assert(ask.problem == nil and Inventory.move(crate, mag.uid, me, ask.args[4], nil, uid) == nil)
@@ -445,42 +447,180 @@ return {
 			end
 			return table.concat(list, ", ")
 		end
-		assert(labels(me, me.parts.primary) == "Take magazine out, Details, Drop")
-		assert(labels(crate, crate.grids[1][1].item) == "Take, Load 5.56 FMJ (25), Details")
+		assert(labels(me, me.parts.primary) == "Inspect, Take magazine out, Drop")
 		assert(
-			labels(me, me.grids[1][1].item) == "Split (20), Details, Drop",
-			labels(me, me.grids[1][1].item)
+			labels(crate, crate.grids[1][1].item) == "Take, Inspect, Put in your gun, Load 5.56 FMJ (30)",
+			labels(crate, crate.grids[1][1].item)
 		)
+		assert(labels(me, me.grids[1][1].item) == "Inspect, Split, Drop", labels(me, me.grids[1][1].item))
 	end,
 	["medicine and food can be used, but only your own"] = function()
 		local me, crate, roots = scene()
 		local bandage = new("bandage")
 		Inventory.add(me, bandage)
-		assert(Moves.choices(roots, me.uid, me.uid, bandage)[1].ask.name == "use")
+		local names = {}
+		for _, choice in Moves.choices(roots, me.uid, me.uid, bandage) do
+			names[choice.ask.name] = true
+		end
+		assert(names.use and names.inspect)
 		assert(Moves.choices(roots, me.uid, crate.uid, bandage)[1].ask.name == "pick")
 	end,
 	["a closer look says what an item does and stays on the screen"] = function()
-		local Details = harness.shared("Menu/DetailsLayout")
-		local all = table.concat(Details.facts(new("ammo_556_fmj", 30)), "\n")
-		assert(string.find(all, "Damage") and string.find(all, "Worth about"), all)
+		local Inspect = harness.shared("Menu/InspectLayout")
+		local seen = {}
+		for _, fact in Inspect.facts(new("ammo_556_fmj", 30)) do
+			seen[fact.name] = fact.value
+		end
+		assert(seen.Damage and seen["Worth about"])
+		local me = scene()
 		for _, def in harness.shared("Items").list do
-			local facts = Details.facts(new(def.id))
-			for _, line in facts do
-				assert(not string.find(line, "nil") and not string.find(line, "table"), `{def.id}: {line}`)
-				assert(#line < 72, `{def.id}: {line}`)
+			local item = new(def.id)
+			for _, fact in Inspect.facts(item) do
+				local line = `{def.id}: {fact.name} {fact.value}`
+				assert(not string.find(line, "nil") and not string.find(line, "table"), line)
 			end
-			local sheet = Details.solve({
-				width = 1280,
-				height = 720,
-				scale = 0.7,
-				id = def.id,
-				facts = facts,
-				needs = { "For the quest Cold Hands: 3 more" },
-			})
-			for _, element in sheet do
-				assert(element.y >= 0 and element.y + element.h <= 720, def.id)
+			for _, other in { false, true } do
+				local out = Inspect.solve({
+					width = 1280,
+					height = 720,
+					scale = 0.67,
+					item = item,
+					other = if other then { item = me.parts.primary, words = "The one you carry" } else nil,
+					needs = { "For the quest Cold Hands: 3 more" },
+					x = 4000,
+				})
+				assert(out.window.x + out.window.w <= 1280 and out.stage.h > 60, def.id)
+				for _, element in out.sheet do
+					if element.text then
+						local low = element.y + element.h
+						assert(element.y >= 0 and low <= 721, `{def.id}: {element.text} {low}`)
+					end
+				end
 			end
 		end
+	end,
+	["things go on with one click, or it says what is in the way"] = function()
+		local Reasons = harness.shared("Menu/Reasons")
+		local me, crate, roots = scene()
+		local helmet, cap = new("helmet_varrow_hc"), new("helmet_clearholt_warden")
+		Inventory.add(crate, helmet)
+		local ask = Moves.equip(roots, me.uid, crate.uid, helmet)
+		assert(ask.problem == nil and Inventory.move(crate, helmet.uid, me, ask.args[4], nil, uid) == nil)
+		assert(Moves.equip(roots, me.uid, me.uid, helmet) == nil, "it's on already")
+		Inventory.add(crate, cap)
+		ask = Moves.equip(roots, me.uid, crate.uid, cap)
+		local short = harness.shared("Items").get("helmet_varrow_hc").short
+		assert(ask.problem == "worn" and ask.onto == helmet)
+		assert(Reasons(ask.problem, ask.item, ask.onto, me) == `Take off your {short} first`)
+		assert(Moves.equip(roots, me.uid, crate.uid, crate.grids[1][2].item) == nil, "rounds aren't worn")
+		-- A magazine for a gun that has one, and once it hasn't.
+		local mag = crate.grids[1][1].item
+		ask = Moves.equip(roots, me.uid, crate.uid, mag)
+		assert(Reasons(ask.problem, mag, ask.onto, me) == "Take the magazine out first")
+		me.parts.primary.parts.magazine = nil
+		assert(Moves.equip(roots, me.uid, crate.uid, mag).problem == nil)
+		-- Rounds that don't fit.
+		assert(
+			Reasons("caliber", new("ammo_9mm_fmj"), mag, me)
+				== `{harness.shared("Items").get(mag.id).short} takes 5.56, this is 9x19`,
+			Reasons("caliber", new("ammo_9mm_fmj"), mag, me)
+		)
+		for _, def in harness.shared("Items").list do
+			for _, problem in { "slot", "space", "caliber", "worn", "armor", "clash", "nothing" } do
+				local words = Reasons(problem, new(def.id), me.parts.primary, me)
+				assert(#words > 5 and #words < 80 and not string.find(words, "nil"), `{def.id}: {words}`)
+			end
+		end
+	end,
+	["a stack is split into any two parts"] = function()
+		local Split = harness.shared("Menu/SplitLayout")
+		local me, crate, roots = scene()
+		local ammo = me.grids[1][1].item
+		local ask = Moves.split(roots, me.uid, ammo, 13)
+		assert(ask.problem == nil)
+		assert(Inventory.move(me, ammo.uid, me, ask.args[4], ask.args[5], uid) == nil)
+		assert(ammo.count == 27 and #me.grids[1] + #me.grids[2] >= 2)
+		local layout = solve(me, { crate })
+		local mag, more = crate.grids[1][1].item, crate.grids[1][2].item
+		assert(Moves.most(ammo, tileOf(layout, mag)) == 27)
+		assert(Moves.most(ammo, tileOf(layout, more)) == 27 and Moves.most(ammo, nil) == 27)
+		local _, track = Split.solve({
+			width = 1280,
+			height = 720,
+			scale = 0.67,
+			id = ammo.id,
+			title = "Split",
+			count = 5,
+			most = 26,
+			all = 27,
+		})
+		assert(Split.at(track, 0, 26) == 1 and Split.at(track, 1280, 26) == 26)
+		for x = track.x, track.x + track.w do
+			local count = Split.at(track, x, 26)
+			assert(count >= 1 and count <= 26 and count % 1 == 0)
+		end
+	end,
+	["the menu of an item stays on the screen, and its lines can be hit"] = function()
+		local Choice = harness.shared("Menu/ChoiceLayout")
+		local me, crate, roots = scene()
+		local mag = crate.grids[1][1].item
+		local list = Moves.choices(roots, me.uid, crate.uid, mag)
+		for _, at in { { 5, 5 }, { 1275, 715 } } do
+			local sheet, box = Choice.solve({
+				width = 1280,
+				height = 720,
+				scale = 0.67,
+				x = at[1],
+				y = at[2],
+				name = "30rd magazine",
+				choices = list,
+				why = { [3] = "Take the magazine out first" },
+				keys = true,
+			})
+			assert(box.x >= 0 and box.y >= 0 and box.x + box.w <= 1280 and box.y + box.h <= 720)
+			local hit = {}
+			for y = box.y, box.y + box.h - 1 do
+				local action = Sheet.at(sheet, box.x + 20, y)
+				if action then
+					hit[action.arg] = true
+				end
+			end
+			for i in list do
+				assert(hit[i], i)
+			end
+		end
+	end,
+	["a name typed over the stash finds things, and what is in bags"] = function()
+		local Seek = harness.shared("Inventory/Seek")
+		local bag, box = new("daypack"), new("medkit_field")
+		assert(Seek.fits("MEDI", box) and not Seek.fits("medi gun", box) and not Seek.fits("medi", bag))
+		Inventory.add(bag, box)
+		assert(Seek.fits("medi", bag))
+		assert(Seek.fits("5.56", new("mag_ar556_30")) and Seek.fits("5.56 ammo", new("ammo_556_fmj")))
+	end,
+	["a closer look holds it next to what you have"] = function()
+		local Compare = harness.shared("Menu/Compare")
+		local Inspect = harness.shared("Menu/InspectLayout")
+		local me, crate = scene()
+		assert(Compare(me, me.parts.primary) == nil)
+		assert(Compare(me, crate.grids[1][1].item).item == me.parts.primary.parts.magazine)
+		me.parts.primary.parts.magazine.rounds = { "ammo_556_fmj" }
+		local other = Compare(me, new("ammo_556_ap"))
+		assert(other.item.id == "ammo_556_fmj")
+		local out = Inspect.solve({
+			width = 1920,
+			height = 1080,
+			scale = 1,
+			item = new("ammo_556_ap"),
+			other = other,
+			needs = {},
+		})
+		local better, worse = 0, 0
+		for _, element in out.sheet do
+			better += if element.text and element.colour == Look.good then 1 else 0
+			worse += if element.text and element.colour == Look.bad then 1 else 0
+		end
+		assert(better > 0 and worse > 0, `{better} {worse}`)
 	end,
 	["a fallen soldier's tag shows on the body and can only be taken"] = function()
 		local body, me = new("@person"), new("@person")
@@ -499,7 +639,7 @@ return {
 		assert(spot and spot.slot == nil, "not worn")
 		assert(Inventory.move(body, tag.uid, me, { holder = me.uid, slot = "tag" }, nil, uid) == "slot")
 		assert(Inventory.move(body, tag.uid, me, spot, nil, uid) == nil)
-		assert(string.find(harness.shared("Menu/DetailsLayout").facts(tag)[1], "Somebody, level 12"))
+		assert(harness.shared("Menu/InspectLayout").facts(tag)[1].value == "Somebody, level 12")
 	end,
 	["a quick move goes to the other side"] = function()
 		local me, crate, roots = scene()
