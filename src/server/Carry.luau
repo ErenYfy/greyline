@@ -19,10 +19,11 @@ local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 type Held = {
-	gun: Guns.Gun,
+	gun: Guns.Gun, -- as big as others see it (Guns/Size)
 	mount: Part, -- the gun's own origin; its parts are welded to this
 	weld: Motor6D,
 }
@@ -39,6 +40,7 @@ type Soldier = {
 
 local Carry = {}
 
+local BEFORE = 1 -- studs a body has to be before the barrel to be shot from its end
 local COARSE = 10 -- degrees they look up or down before the pose follows
 
 local soldiers: { [Model]: Soldier } = {}
@@ -106,11 +108,12 @@ local function take(s: Soldier)
 	for _, piece in Pieces.of(Models.find, gun.id, item, true) do
 		local part = piece.part:Clone()
 		part.Name = piece.name -- their screens move the magazine and the bolt
+		part.Size *= Size.SCALE
 		part.Anchored = false
 		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
 		local grip = Instance.new("Weld")
 		grip.Part0, grip.Part1 = mount, part
-		grip.C0 = piece.rest
+		grip.C0 = Size.at(piece.rest)
 		grip.Parent = part
 		part.Parent = mount
 	end
@@ -122,14 +125,20 @@ local function take(s: Soldier)
 		local point = Instance.new("Attachment")
 		point.Name = "Lamp"
 		point:SetAttribute("Lamp", lamp.kind)
-		point.CFrame = lamp.frame
+		point.CFrame = Size.at(lamp.frame)
 		point.Parent = mount
 	end
+	-- And the flash here.
+	local big = Size.gun(gun)
+	local tip = Instance.new("Attachment")
+	tip.Name = "Muzzle"
+	tip.Position = big.rig.points.Muzzle
+	tip.Parent = mount
 	local weld = Instance.new("Motor6D")
 	weld.Name = "GunMount"
 	weld.Part0, weld.Part1 = s.chest, mount
 	weld.Parent = mount
-	local held: Held = { gun = gun, mount = mount, weld = weld }
+	local held: Held = { gun = big, mount = mount, weld = weld }
 	s.held = held
 	pose(s)
 	mount.Parent = s.character
@@ -145,14 +154,20 @@ function Carry.arm(character: Model, item: Items.Item)
 	end
 end
 
--- Where a bullet leaves this soldier's gun, or nil with empty hands.
-function Carry.muzzle(character: Model): Vector3?
+-- Where a bullet leaves this soldier's gun, or nil with empty hands. Whoever stands
+-- beside the barrel or against it, closer than its end, is hit from further back.
+function Carry.muzzle(character: Model, target: Vector3?): Vector3?
 	local s = soldiers[character]
 	local held = s and s.held
 	if s == nil or held == nil then
 		return nil
 	end
-	return (s.chest.CFrame * held.weld.C0 * CFrame.new(held.gun.rig.points.Muzzle)).Position
+	local at, points = s.chest.CFrame * held.weld.C0, held.gun.rig.points
+	local muzzle, port = at * points.Muzzle, at * points.Port
+	if target and (target - port).Magnitude < (muzzle - port).Magnitude + BEFORE then
+		return port
+	end
+	return muzzle
 end
 
 -- Call once for every new R15 body.

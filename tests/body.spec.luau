@@ -8,6 +8,7 @@ local BodyPose = harness.shared("View/BodyPose")
 local CarryPose = harness.shared("View/CarryPose")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Movement = harness.shared("Movement")
 local Soldier = harness.shared("Wear/Soldier")
 local WorldSounds = harness.shared("WorldSounds")
@@ -18,7 +19,7 @@ local SOLE = Vector3.new(0, -0.15, 0)
 local TOE = Vector3.new(0, -0.15, -0.42)
 local GROUND = -BodyPose.HEIGHT
 
-local RIFLE = Guns.get("ar556_sentry")
+local RIFLE = Size.gun(Guns.get("ar556_sentry"))
 
 local function wants(more: any): any
 	local all = {
@@ -50,17 +51,17 @@ end
 
 return {
 	["a lowered gun is held in front of the chest, not in it"] = function()
-		for id in Guns.list do
+		for _, real in Guns.list do
 			local solved
 			local m = BodyMotion.new()
-			play(m, 1, { gun = Guns.get(id) }, function(_, pose)
+			play(m, 1, { gun = Size.gun(real) }, function(_, pose)
 				solved = pose
 			end)
 			local parts = BodyPose.parts(solved)
 			for _, name in { "LeftHand", "RightHand" } do
 				local at = parts.UpperTorso:PointToObjectSpace(parts[name].Position)
 				-- Half of a hand may be: these arms are blocks as wide as they are deep.
-				assert(at.Z < -0.38 or math.abs(at.X) > 1, `{id}: {name} at {at}`)
+				assert(at.Z < -0.38 or math.abs(at.X) > 1, `{real.id}: {name} at {at}`)
 			end
 		end
 	end,
@@ -205,7 +206,7 @@ return {
 			before = parts
 		end
 		local ahead = Vector3.new(0, 0, -1)
-		for _, gun in { RIFLE, Guns.get("k45p_thorn") } do
+		for _, gun in { RIFLE, Size.gun(Guns.get("k45p_thorn")) } do
 			for _, part in
 				{
 					{ "standing", 0.6, {} },
@@ -233,7 +234,7 @@ return {
 				play(m, part[2], how, see)
 			end
 		end
-		assert(worst < 65, `{where}: {worst} studs a second`)
+		assert(worst < 65 * Size.SCALE, `{where}: {worst} studs a second`)
 	end,
 	["arms end where the hand should be"] = function()
 		for _, right in { true, false } do
@@ -258,7 +259,7 @@ return {
 	["the hand in front doesn't hide the gun when someone aims"] = function()
 		local body = BodyPose.BODY
 		for _, id in { "vk47_bastion", "ar556_sentry" } do
-			local rig = Guns.get(id).rig
+			local rig = Size.gun(Guns.get(id)).rig
 			local aimed = CarryPose.gun(rig, body, 0, "aimed")
 			local hand = CarryPose.support(rig, body, aimed, "aimed")
 			-- The block is one stud thick, half of it in front of the hand's middle.

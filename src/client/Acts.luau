@@ -26,6 +26,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Sfx = require("./Sfx")
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Speed = require(ReplicatedStorage.Shared.Speed)
 local Using = require(ReplicatedStorage.Shared.Health.Using)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
@@ -47,7 +48,7 @@ local SIGNALS: { [string]: "wave" | "radio" } = { charge = "wave", call = "radio
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
 	mount: BasePart,
-	gun: Guns.Gun,
+	gun: Guns.Gun, -- as big as it is drawn (Guns/Size)
 	pieces: { { weld: Weld, part: BasePart, rest: CFrame } },
 	moved: boolean,
 }
@@ -138,7 +139,7 @@ local function gunOf(a: Actor): Held?
 	if gun == nil then
 		return nil
 	end
-	local new: Held = { mount = mount, gun = gun, pieces = {}, moved = false }
+	local new: Held = { mount = mount, gun = Size.gun(gun), pieces = {}, moved = false }
 	for _, part in mount:GetChildren() do
 		local weld = part:FindFirstChildOfClass("Weld")
 		if weld and part:IsA("BasePart") then

@@ -9,6 +9,7 @@ local Grenades = harness.shared("Grenades")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Map = harness.shared("Map")
@@ -396,7 +397,8 @@ return {
 			rightShoulder = Vector3.new(1, 0.56, 0),
 			arm = 1.77,
 		}
-		for _, gun in Guns.list do
+		for _, real in Guns.list do
+			local gun = Size.gun(real)
 			for _, how in { "aimed", "low", "reload" } do
 				for _, pitch in { -0.9, 0, 0.9 } do
 					local frame = CarryPose.gun(gun.rig, body, pitch, how)
@@ -421,7 +423,8 @@ return {
 			rightShoulder = Vector3.new(1, 0.56, 0),
 			arm = 1.77,
 		}
-		for _, gun in Guns.list do
+		for _, real in Guns.list do
+			local gun = Size.gun(real)
 			for _, pitch in { -0.2, 0, 0.5 } do
 				local frame = CarryPose.gun(gun.rig, body, pitch, "aimed", true)
 				local left = frame * CarryPose.support(gun.rig, body, frame, "aimed")

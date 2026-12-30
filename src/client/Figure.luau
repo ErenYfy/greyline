@@ -17,6 +17,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Keepers = require("./Keepers")
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
@@ -214,9 +215,9 @@ local function arm(self: any)
 	for _, piece in if item then Pieces.of(Models.find, item.id, item) else {} do
 		local part = piece.part:Clone()
 		still(part)
-		part.Size *= Stand.GUN
+		part.Size *= Size.SCALE
 		part.Parent = self.model
-		table.insert(self.pieces, { part = part, at = piece.rest + piece.rest.Position * (Stand.GUN - 1) })
+		table.insert(self.pieces, { part = part, at = Size.at(piece.rest) })
 	end
 end
 

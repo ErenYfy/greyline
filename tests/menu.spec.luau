@@ -5,6 +5,7 @@ local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Look = harness.shared("Menu/Look")
 local Moves = harness.shared("Menu/InventoryMoves")
+local Size = harness.shared("Guns/Size")
 local Sheet = harness.shared("Menu/Sheet")
 
 local made = 0
@@ -731,18 +732,18 @@ return {
 			end
 			local pose, rig = Stand.pose(gun, 0), gun.rig
 			for _, z in { rig.min.Z, rig.max.Z } do
-				local at = pose.gun * (Vector3.new(0, 0, z) * Stand.GUN)
+				local at = pose.gun * (Vector3.new(0, 0, z) * Size.SCALE)
 				local to = camera:PointToObjectSpace(at)
 				local x, y = 0.5 + to.X / -to.Z / half / aspect / 2, 0.5 - to.Y / -to.Z / half / 2
 				assert(x > 0.35 and x < 1 and y > 0 and y < 1 and at.Y > 0.3, `{gun.id} {x} {y} {at.Y}`)
 			end
-			local grip = pose.gun * (rig.points.PistolGrip * Stand.GUN)
+			local grip = pose.gun * (rig.points.PistolGrip * Size.SCALE)
 			local right = (pose.parts.RightHand.Position - grip).Magnitude
 			assert(right < 0.5, `{gun.id} {right}`)
 			local left = pose.gun:PointToObjectSpace(pose.parts.LeftHand.Position)
 			local under = rig.grips.under
-			local z = math.clamp(left.Z / Stand.GUN, under[1].Z, under[#under].Z)
-			local off = (left - Grip.under(rig, z) * Stand.GUN).Magnitude
+			local z = math.clamp(left.Z / Size.SCALE, under[1].Z, under[#under].Z)
+			local off = (left - Grip.under(rig, z) * Size.SCALE).Magnitude
 			assert(off < 0.75, `{gun.id} {off}`)
 		end
 	end,
