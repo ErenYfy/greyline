@@ -469,6 +469,34 @@ return {
 			end
 		end
 	end,
+	["your soldier stands between the tabs and their name, beside the numbers"] = function()
+		for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1280, 720 }, { 1821, 1366 }, { 3440, 1440 } } do
+			local width, height = size[1], size[2]
+			local shot = PlayerLayout.soldier(width, height)
+			local tall = (shot.bottom - shot.top) * height
+			local left, right = shot.x * width - tall * 0.38, shot.x * width + tall * 0.38
+			assert(tall > height * 0.4 and left >= 0)
+			local sheet =
+				PlayerLayout.solve({ width = width, height = height, name = "Me", progress = Quests.new() })
+			local tabs, most = 0, 0
+			for _, e in sheet do
+				most = if e.y > 70 then math.max(most, if e.line then e.x + e.w else 0) else most
+				local aside = e.x >= right or e.x + e.w <= left
+				local apart = e.y + e.h <= shot.top * height or e.y >= shot.bottom * height
+				assert(e.text == nil or aside or apart, `{e.text} is on the soldier`)
+				tabs += if e.action and e.action.name == "playerTab" then 1 else 0
+			end
+			assert(tabs == #PlayerLayout.tabs, "the other tabs, and the way to all awards")
+			assert(width > 2000 or most >= width - 40 * math.min(width / 1920, height / 1080), "free space")
+		end
+	end,
+	["a skill says how long it can rest"] = function()
+		local saved: any = { medic = { points = Skills.start(12), day = 10 } }
+		saved.hands = { points = Skills.start(20), day = 10 }
+		assert(Skills.rest(saved, "medic", 10) == 3 and Skills.rest(saved, "medic", 12) == 1)
+		assert(Skills.rest(saved, "medic", 40) == 0)
+		assert(Skills.rest(saved, "hands", 40) == nil and Skills.rest(saved, "recoil", 40) == nil)
+	end,
 	["awards are read off what somebody has done"] = function()
 		local new = Quests.new()
 		assert(next(Awards.reached(new)) == nil)

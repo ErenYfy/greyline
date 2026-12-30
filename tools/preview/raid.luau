@@ -507,8 +507,27 @@ record.last = {
 	{ outcome = "extracted", exit = "Rail Tunnel", time = 1203, kills = 2, found = 58400 },
 	{ outcome = "extracted", exit = "Radio Mast", time = 1466, kills = 4, found = 127500 },
 }
-local me = { width = width, height = height, name = "Operator", progress = progress, marks = 61500 }
-save("player", PlayerLayout.solve(me), "#000")
+record.missing = 4
+-- Somebody who has played for some weeks.
+local grown: any = table.clone(busy)
+grown.record, grown.xp = record, 268400
+grown.skills = {
+	endurance = { points = 2760, day = 100 },
+	strength = { points = 700, day = 99 },
+	recoil = { points = 3890, day = 100 },
+	medic = { points = 1310, day = 98 },
+	hands = { points = 1745, day = 96 },
+	search = { points = 4620, day = 100 },
+}
+local me = {
+	width = width,
+	height = height,
+	name = "Operator",
+	progress = grown,
+	marks = 61500,
+	day = 100,
+}
+save("player", PlayerLayout.solve(me), TUNNEL)
 for tab, view in { skills = me, awards = me, boards = me } do
 	local shown: any = table.clone(view)
 	shown.tab = tab
