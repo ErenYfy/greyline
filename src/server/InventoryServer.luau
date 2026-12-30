@@ -78,7 +78,8 @@ local searching: { [Player]: Hands } = {}
 -- Bags taken along before they were gone through: what in them their new owner
 -- hasn't seen yet, by uid.
 local unseen: { [Player]: { [string]: boolean } } = {}
-local laidBy: Player? = nil -- who puts down what is opened right now
+-- Who puts down what is opened right now, and what in it they never found.
+local laid: { by: Player, unknown: { string } }? = nil
 
 local reach: (player: Player, uid: unknown) -> Root?
 
@@ -111,11 +112,22 @@ local function knowledge(player: Player, root: Root): Search.Seen
 		end
 		return seen
 	end
-	local seen: Search.Seen, not_yet = {}, unseen[player] or {}
+	local seen: Search.Seen, own = {}, unseen[player] or {}
 	Inventory.walk(root.item, function(item)
-		seen[item.uid] = not not_yet[item.uid]
+		seen[item.uid] = not own[item.uid]
 		return false
 	end)
+	-- What was used meanwhile, like a magazine that is in a gun now, was seen.
+	local left: { [string]: boolean } = {}
+	for _, holder in { root.item, table.unpack(Search.plain(root.item)) } do
+		for _, uid in Search.unknown(holder, seen) do
+			left[uid] = true
+		end
+	end
+	for uid in own do
+		seen[uid] = not left[uid]
+	end
+	unseen[player] = if next(left) then left else nil :: any
 	return seen
 end
 
@@ -125,11 +137,13 @@ local function tell(player: Player, root: Root)
 	if roots[uid] ~= root then
 		return
 	end
-	if root.owner and (root.safe or unseen[player] == nil) then
+	local all = root.safe or (root.owner ~= nil and unseen[player] == nil)
+	local seen: Search.Seen = if all then {} else knowledge(player, root)
+	if all or (root.owner and unseen[player] == nil) then
 		Net.event("InventoryRoot"):FireClient(player, uid, root.item, people[player] == root)
 		return
 	end
-	local view = Search.view(root.item, knowledge(player, root), root.finding[player])
+	local view = Search.view(root.item, seen, root.finding[player])
 	for _, grid in root.order or {} do
 		view.searching = view.searching or not (root.been[player] or {})[grid]
 	end
@@ -235,9 +249,11 @@ local function seek(player: Player)
 				continue
 			end
 			local own = unseen[player]
-			if root.owner and own then
-				own[thing.uid] = nil
-				unseen[player] = if next(own) then own else nil :: any
+			if root.owner then
+				if own then
+					own[thing.uid] = nil
+					unseen[player] = if next(own) then own else nil :: any
+				end
 			else
 				root.seen[player][thing.uid] = true
 			end
@@ -441,14 +457,10 @@ function InventoryServer.open(item: Item, at: () -> Vector3?, visit: Visit?, ord
 	local root = new(item)
 	root.at, root.visit, root.order = at, visit, order
 	roots[item.uid] = root
-	if laidBy then
-		local own = unseen[laidBy] or {}
-		local seen: Search.Seen = {}
-		Inventory.walk(item, function(inner)
-			seen[inner.uid] = not own[inner.uid]
-			return false
-		end)
-		root.seen[laidBy] = seen
+	if laid then
+		for _, thing in Search.plain(item) do
+			know(laid.by, root, thing.uid, laid.unknown)
+		end
 	end
 end
 
@@ -528,12 +540,12 @@ function InventoryServer.onBody(listener: (body: Item, character: Model?, at: ()
 	table.insert(bodyListeners, listener)
 end
 
-local function dropAt(item: Item, at: CFrame, by: Player?)
-	laidBy = by
+local function dropAt(item: Item, at: CFrame, by: Player?, unknown: { string }?)
+	laid = if by then { by = by, unknown = unknown or {} } else nil
 	for _, listener in dropListeners do
 		task.spawn(listener, item, at)
 	end
-	laidBy = nil
+	laid = nil
 end
 
 -- Puts something down in front of them, like dropping it.
@@ -719,12 +731,13 @@ local actions: { [string]: Action } = {
 		if me == nil or me.safe or body == nil or type(args[1]) ~= "string" then
 			return "gone"
 		end
+		local unknown = unknownIn(player, me, args[1])
 		local item = Inventory.remove(me.item, args[1])
 		if item == nil then
 			return "gone"
 		end
 		changed(me)
-		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player)
+		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player, unknown)
 		return nil
 	end,
 	-- root, magazine, ammo stack, count

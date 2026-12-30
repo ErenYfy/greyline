@@ -541,6 +541,24 @@ return {
 		assert(Inventory.contains(mine(), "b2") and not mine().parts.backpack.searching)
 		assert(mine() == person, "from now on they see their own things as they are")
 	end,
+	["a magazine out of an unsearched rig isn't hidden again after a reload"] = function()
+		local world, inventory, player, body = fallen()
+		local person = inventory.person(player)
+		person.parts.rig, person.parts.backpack = nil, nil
+		local mag = body.parts.rig.grids[1][1].item
+		mag.rounds = table.create(30, "ammo_556_fmj")
+		world.ask(player, "InventoryAsk", "look", "body")
+		world.ask(player, "InventoryAsk", "pick", "body", "rig")
+		world.ask(player, "InventoryAsk", "leave", "body")
+		assert(person.parts.rig.uid == "rig")
+		assert(not Inventory.contains(world.last(player, "InventoryRoot")[2], "r1"))
+		shoot(world, player)
+		world.ask(player, "GunReload")
+		world.pass(6)
+		assert(person.parts.primary.parts.magazine == mag, "the hands find it anyway")
+		inventory.touched(player)
+		assert(world.last(player, "InventoryRoot")[2] == person, "nothing left to look for")
+	end,
 	["a bag somebody put down shows itself at once, not what is in it"] = function()
 		local world, inventory, player, body = fallen()
 		local other = spawnIn(world, 2, Vector3.new(4, 3, 0))
