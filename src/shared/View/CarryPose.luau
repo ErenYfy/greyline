@@ -112,12 +112,25 @@ end
 -- A big gun comes closer, or the left hand wouldn't reach it.
 local function near(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): CFrame
 	local places = if how == "reload" then { loading(rig) } else { below(rig, 0, how), below(rig, 1, how) }
-	local away = gun * places[1] - body.leftShoulder
+	local at, least = places[1], math.huge
 	for _, place in places do
-		local other = gun * place - body.leftShoulder
-		away = if other.Magnitude < away.Magnitude then other else away
+		local away = (gun * place - body.leftShoulder).Magnitude
+		if away < least then
+			at, least = place, away
+		end
 	end
-	gun -= away.Unit * math.max(0, away.Magnitude - body.arm * 0.97)
+	-- And not so close to the left hand that the right one has to let go.
+	for _ = 1, 6 do
+		local away = gun * at - body.leftShoulder
+		local left = away.Unit * math.max(0, away.Magnitude - body.arm * 0.97)
+		gun -= left
+		away = gun * (rig.points.PistolGrip + BEHIND) - body.rightShoulder
+		local right = away.Unit * math.max(0, away.Magnitude - body.arm * 0.97)
+		gun -= right
+		if right.Magnitude < 1e-3 then
+			break
+		end
+	end
 	return gun
 end
 
@@ -187,13 +200,25 @@ function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: stri
 	end
 	-- Aimed, the hand stays halfway back: seen from the front its block would hide
 	-- the whole gun.
-	for step = (if how == "aimed" then 6 else 0), 10 do
-		local point = below(rig, step / 10, how)
-		if (gun * point - body.leftShoulder).Magnitude <= body.arm * 0.98 then
-			return point
+	local function reaches(share: number): boolean
+		return (gun * below(rig, share, how) - body.leftShoulder).Magnitude <= body.arm * 0.98
+	end
+	local far = if how == "aimed" then 0.6 else 0
+	local close = far
+	while close < 1 and not reaches(close) do
+		far = close
+		close = math.min(close + 0.1, 1)
+	end
+	-- Closer to where the reach really ends, or the hand would hop along a moving gun.
+	for _ = 1, if close > far then 4 else 0 do
+		local middle = (far + close) / 2
+		if reaches(middle) then
+			close = middle
+		else
+			far = middle
 		end
 	end
-	return below(rig, 1, how)
+	return below(rig, close, how)
 end
 
 -- Leg angles in radians that lower the hips by `drop` with the feet flat.

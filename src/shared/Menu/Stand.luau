@@ -7,6 +7,7 @@ local ActPose = require("../View/ActPose")
 local BodyPose = require("../View/BodyPose")
 local Grip = require("../View/Grip")
 local GunTypes = require("../Guns/Types")
+local Size = require("../Guns/Size")
 
 export type Pose = {
 	parts: { [string]: CFrame }, -- the middle of every part of the body
@@ -14,10 +15,6 @@ export type Pose = {
 }
 
 local Stand = {}
-
--- How much bigger than true to scale the gun is. The arms are a stud wide, about
--- three times a real one, and a gun in its real size looks like a toy in them.
-Stand.GUN = 1.2
 
 Stand.place = CFrame.identity -- where the feet are; in a raid that is far from the map
 
@@ -49,7 +46,7 @@ local function support(rig: GunTypes.Rig, hold: CFrame): Vector3
 	local shoulder = BodyPose.BODY.leftShoulder
 	local at, far = Vector3.zero, math.huge
 	for share = 0.2, 0.8, 0.1 do
-		local under = hold * (Grip.under(rig, front + (back - front) * share) * Stand.GUN + UNDER)
+		local under = hold * (Grip.under(rig, front + (back - front) * share) + UNDER)
 		local away = (under - shoulder).Magnitude
 		if away < far then
 			at, far = under, away
@@ -87,7 +84,8 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 	local act: ActPose.Pose? = nil
 	if gun then
 		local pistol = gun.hold == "pistol"
-		local grip = gun.rig.points.PistolGrip * Stand.GUN
+		local rig = Size.gun(gun).rig
+		local grip = rig.points.PistolGrip
 		local breath = Vector3.new(0, 0.012 * math.sin(seconds * 1.7), 0)
 		local at = (if pistol then PISTOL else LONG) * CFrame.new(-grip) + breath
 		-- The hands of an act are seen from between the shoulders.
@@ -95,7 +93,7 @@ function Stand.pose(gun: GunTypes.Gun?, seconds: number): Pose
 		local hands: ActPose.Pose = {
 			bag = false,
 			right = (if pistol then HAND + breath else at * (grip + GRIP)) - between,
-			left = if pistol then nil else support(gun.rig, at) - between,
+			left = if pistol then nil else support(rig, at) - between,
 			elbows = if pistol then nil else ELBOWS,
 		}
 		hold, act = at, hands

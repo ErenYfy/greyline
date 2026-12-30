@@ -18,6 +18,7 @@ local HandPose = harness.shared("View/HandPose")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
 local Reloads = harness.shared("View/Reloads")
+local Size = harness.shared("Guns/Size")
 local Soldier = harness.shared("Wear/Soldier")
 local Spots = harness.shared("Progress/Spots")
 local UsePose = harness.shared("View/UsePose")
@@ -171,15 +172,17 @@ local function gunFrames(gun: any)
 		end
 	end
 
+	-- Seen from outside it is bigger (Guns/Size).
+	local big = Size.gun(gun).rig
 	local function third(name: string, how: string, pitch: number, prone: boolean)
-		local frame = CarryPose.gun(rig, body, math.rad(pitch), how, prone)
+		local frame = CarryPose.gun(big, body, math.rad(pitch), how, prone)
 		add("gun", gun.id, "soldier", name, frame, {
-			{ side = "right", block = lower("right", frame * CarryPose.trigger(rig, how)) },
+			{ side = "right", block = lower("right", frame * CarryPose.trigger(big, how)) },
 			{
 				side = "left",
-				block = lower("left", frame * CarryPose.support(rig, body, frame, how)),
+				block = lower("left", frame * CarryPose.support(big, body, frame, how)),
 			},
-		})
+		}, { scale = Size.SCALE })
 	end
 	third("idle", "low", 0, false)
 	third("aim", "aimed", 0, false)

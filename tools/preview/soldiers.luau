@@ -22,6 +22,7 @@ local Fit = harness.shared("Wear/Fit")
 local Grenades = harness.shared("Grenades")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Melee = harness.shared("Melee")
 local Movement = harness.shared("Movement")
 local Soldier = harness.shared("Wear/Soldier")
@@ -67,7 +68,7 @@ local TIME: { [string]: number } =
 
 local function film(job: string): any
 	local words = string.split(job, ":")
-	local gun = if words[1] ~= "" then assert(Guns.get(words[1])) else nil
+	local gun = if words[1] ~= "" then Size.gun(assert(Guns.get(words[1]))) else nil
 	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
 	local motion = BodyMotion.new()
 	local how = { ahead = 0, side = 0, crouch = 0, prone = false, lean = 0, pitch = 0, low = true }
@@ -295,6 +296,7 @@ local function film(job: string): any
 	end
 	return {
 		gun = if gun then gun.id else nil,
+		scale = Size.SCALE,
 		pivot = if gun
 			then { gun.rig.pivots.Magazine.X, gun.rig.pivots.Magazine.Y, gun.rig.pivots.Magazine.Z }
 			else nil,

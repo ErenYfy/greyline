@@ -84,6 +84,7 @@ async function soldier(film) {
   for (const id of new Set(film.frames.map((f) => f.item?.id).filter(Boolean))) items[id] = await build(scene, models.items[id]);
   const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0xffd890 }));
   scene.add(flash);
+  const bigger = new THREE.Matrix4().makeScale(film.scale, film.scale, film.scale); // Guns/Size
   const pivot = film.gun ? new THREE.Matrix4().makeTranslation(...film.pivot).invert() : null;
   return (i) => {
     const f = film.frames[Math.min(i, film.frames.length - 1)];
@@ -95,6 +96,7 @@ async function soldier(film) {
       if (!ob.visible) continue;
       if (name === "Magazine") ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
       else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
+      ob.matrix.multiply(bigger);
     }
     for (const [id, set] of Object.entries(items))
       for (const ob of Object.values(set)) (ob.visible = f.item?.id === id) && ob.matrix.copy(matrix(f.item.at));
