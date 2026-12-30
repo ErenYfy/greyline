@@ -1,7 +1,7 @@
 --!strict
--- A pretend player in the lobby: every real page of the client, talking to the
--- real lobby server (server.luau). Only what stands in the world behind the
--- pages is missing. Clicks go where a mouse would, on what is really drawn.
+-- A pretend player: every real page of the client, talking to the real server of
+-- the lobby or the raid (server.luau). Only what stands in the world is missing,
+-- and what the hands hold. Clicks go where a mouse would, on what is really drawn.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -35,6 +35,27 @@ local STARTS = {
 	"LobbyScreen",
 	"SettingsScreen",
 }
+local RAID = {
+	"Input",
+	"Pointer",
+	"Settings",
+	"SettingsScreen",
+	"InventoryClient",
+	"LootNear",
+	"Interact",
+	"Habits",
+	"InventoryScreen",
+	"Hud",
+	"Calls",
+	"Health",
+	"ProgressClient",
+	"Watching",
+	"Ending",
+	"RaidHud",
+	"Outlook",
+	"Compass",
+	"Callouts",
+}
 
 -- What stands in the world. It comes with the models, and there are none here.
 local STAGE = { "/Shared/Map/Builder", "/Shared/Models", "/Shared/GunModel" }
@@ -67,6 +88,7 @@ local function thing(class: string, size: any): any
 			signals[name] = signals[name] or signal()
 			return signals[name]
 		end,
+		children = kids,
 		GetChildren = function()
 			return table.clone(kids)
 		end,
@@ -82,6 +104,9 @@ local function thing(class: string, size: any): any
 		end,
 		FindFirstChild = function() end,
 		FindFirstAncestorOfClass = function() end,
+		SetAttribute = function() end,
+		AddTag = function() end,
+		GetAttribute = function() end,
 		CaptureFocus = function() end,
 		ReleaseFocus = function() end,
 	}
@@ -101,8 +126,8 @@ local function thing(class: string, size: any): any
 	})
 end
 
--- `world` has booted as the lobby; `player` has joined it.
-function Player.new(world: any, player: any, width: number, height: number): any
+-- `world` has booted as the lobby, or as the raid; `player` has joined it.
+function Player.new(world: any, player: any, width: number, height: number, raid: boolean?): any
 	local me: any = { width = width, height = height, sheets = {}, asked = {}, said = {} }
 	local full = Vector2.new(width, height)
 	local input: any = { mouse = Vector2.new(-1, -1), down = {}, MouseIconEnabled = true }
@@ -194,16 +219,47 @@ function Player.new(world: any, player: any, width: number, height: number): any
 
 	local gui = thing("PlayerGui", full)
 	local camera = thing("Camera", full)
+	camera.CFrame = roblox.CFrame.new(0, 5, 0)
+	-- Good enough: straight ahead is the middle.
+	camera.WorldToViewportPoint = function(_, at: any)
+		local seen = camera.CFrame:PointToObjectSpace(at)
+		return roblox.Vector3.new(width / 2 + seen.X, height / 2 - seen.Y, -seen.Z), seen.Z < 0
+	end
+	local steps: { [string]: (number) -> () } = {}
+	-- This player as their own game sees them. Everybody else is just there.
+	local own = setmetatable({
+		WaitForChild = function()
+			return gui
+		end,
+		FindFirstChild = function()
+			return gui
+		end,
+		FindFirstChildOfClass = function()
+			return gui
+		end,
+		CharacterAdded = signal(),
+	}, {
+		__index = player,
+	})
+	local function seen(who: any): any
+		return if who == player then own else who
+	end
 	local services: any = {
 		UserInputService = input,
-		RunService = { RenderStepped = frame, BindToRenderStep = function() end },
+		RunService = {
+			RenderStepped = frame,
+			Heartbeat = frame,
+			BindToRenderStep = function(_, name: string, _: number, step: (number) -> ())
+				steps[name] = step
+			end,
+		},
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
 		Debris = { AddItem = function() end },
-		Lighting = thing("Lighting", full),
+		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		CollectionService = {
-			GetTagged = function()
-				return {}
+			GetTagged = function(_, tag: string)
+				return if raid then world.tagged(tag) else {}
 			end,
 		},
 		HttpService = {
@@ -220,29 +276,37 @@ function Player.new(world: any, player: any, width: number, height: number): any
 			end,
 		},
 		Players = {
-			LocalPlayer = {
-				UserId = player.UserId,
-				Name = player.Name,
-				DisplayName = player.DisplayName,
-				WaitForChild = function()
-					return gui
-				end,
-			},
+			LocalPlayer = own,
 			GetPlayers = function()
-				return world.players
+				local all = {}
+				for i, who in world.players do
+					all[i] = seen(who)
+				end
+				return all
+			end,
+			GetPlayerByUserId = function(_, id: number)
+				for _, who in world.players do
+					if who.UserId == id then
+						return seen(who)
+					end
+				end
+				return nil
 			end,
 		},
 	}
+	local nothing = function() end
 	local function path(at: string): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
+				if name == "FindFirstChild" then
+					return nothing
+				end
 				return path(`{at}/{name}`)
 			end,
 		})
 	end
 	services.ReplicatedStorage = path("")
 
-	local nothing = function() end
 	local no = function()
 		return false
 	end
@@ -295,20 +359,58 @@ function Player.new(world: any, player: any, width: number, height: number): any
 		GunController = { keys = nothing, step = nothing, practise = nothing, current = nothing },
 	}
 
+	if raid then
+		-- The real ones: there is a body here, and things around it.
+		stubs.Health, stubs.Interact = nil, nil
+		stubs.MenuPlace.home = nothing
+		stubs.MenuPlace.ready = function()
+			return true
+		end
+		stubs.Tripwires.using = nothing
+		for name, share in { aimShare = 0, knows = false, rested = false } :: { [string]: any } do
+			stubs.GunController[name] = function()
+				return share
+			end
+		end
+		stubs.GunController.jolt = nothing
+		stubs.GunController.stow = nothing
+		stubs.Mover = {
+			stamina = function()
+				return { legs = 100, arms = 100 }
+			end,
+			stance = function()
+				return "stand"
+			end,
+		}
+		stubs.Grenades = {
+			label = function()
+				return { text = "", fade = 1 }
+			end,
+		}
+		stubs["Health/Treating"] = { start = nothing, begin = nothing, stop = nothing }
+		stubs.FreeHand = { reach = nothing, kind = nothing }
+		stubs.Figure = { held = nothing }
+		stubs.Ride = { leave = no, film = nothing, clear = nothing }
+	end
+
 	local loaded: { [string]: any } = {}
 	local load: (string) -> any
+	local space = setmetatable({
+		CurrentCamera = camera,
+		GetPartBoundsInRadius = empty,
+	}, { __index = world.workspace })
+	local sight: any = nil
 	local environment: any = {
 		game = {
 			GetService = function(_, name)
 				return assert(services[name], `no fake {name}`)
 			end,
 		},
-		workspace = {
-			CurrentCamera = camera,
-			GetServerTimeNow = function()
-				return world.workspace:GetServerTimeNow()
+		workspace = space,
+		RaycastParams = {
+			new = function()
+				return { AddToFilter = nothing }
 			end,
-			GetAttribute = nothing,
 		},
 		Instance = {
 			new = function(class: string)
@@ -323,6 +425,7 @@ function Player.new(world: any, player: any, width: number, height: number): any
 		Vector2 = Vector2,
 		Vector3 = roblox.Vector3,
 		CFrame = roblox.CFrame,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 		Rect = roblox.Rect,
 		Font = roblox.Font,
 		ColorSequence = roblox.ColorSequence,
@@ -335,26 +438,38 @@ function Player.new(world: any, player: any, width: number, height: number): any
 				return math.floor(world.workspace:GetServerTimeNow())
 			end,
 		}, { __index = os }),
-		require = function(what: any)
+	}
+	-- `own` is who asks, for "@self/x" and "../x".
+	local function requireFrom(from: string): (any) -> any
+		return function(what: any)
 			if type(what) == "string" then
-				return load(string.sub(what, 3))
+				local inside = string.match(what, "^@self/(.+)$")
+				return load(if inside then `{from}/{inside}` else string.match(what, "^%.*/(.+)$") :: string)
+			elseif raid and what.path == "/Shared/Sight" then
+				sight = sight or me.run("src/shared/Sight.luau", "Sight")
+				return sight
 			elseif what.path == "/Shared/Net" then
 				return net
 			elseif table.find(STAGE, what.path) then
 				return { needs = empty }
 			end
 			return harness.shared(string.match(what.path, "^/Shared/(.+)$") :: string)
-		end,
-	}
+		end
+	end
+	function me.run(file: string, name: string): any
+		local mine = table.clone(environment)
+		mine.require = requireFrom(name)
+		return luau.load(fs.readFile(file), {
+			debugName = file,
+			environment = setmetatable(mine, { __index = getfenv() }) :: any,
+		})()
+	end
 	function load(name: string): any
 		if stubs[name] then
 			return stubs[name]
 		elseif loaded[name] == nil then
 			local file = `src/client/{name}.luau`
-			loaded[name] = luau.load(fs.readFile(file), {
-				debugName = file,
-				environment = setmetatable(table.clone(environment), { __index = getfenv() }) :: any,
-			})()
+			loaded[name] = me.run(if fs.isFile(file) then file else `src/client/{name}/init.luau`, name)
 		end
 		return loaded[name]
 	end
@@ -374,8 +489,8 @@ function Player.new(world: any, player: any, width: number, height: number): any
 		return draw(self, sheet, hover)
 	end
 
-	for _, name in STARTS do
-		load(name).start()
+	for _, name in if raid then RAID else STARTS do
+		load(name).start(if name == "Outlook" then load("RaidHud").outlook else nil)
 	end
 
 	function me.pass(seconds: number)
@@ -388,26 +503,44 @@ function Player.new(world: any, player: any, width: number, height: number): any
 					resume(table.remove(waiting, i).thread)
 				end
 			end
+			local head = player.Character and player.Character:FindFirstChild("Head")
+			if head and raid and camera.CameraType ~= Enum.CameraType.Scriptable then
+				camera.CFrame = head.CFrame
+			end
+			for _, step in steps do
+				step(1 / 60)
+			end
 			frame.fire(1 / 60)
 		end
 	end
 
-	-- Everything with something behind it that can be seen now, with the middle
-	-- of it on the screen. What moves with a page is found where the page is.
-	function me.buttons(): { any }
-		local found = {}
+	-- What can be seen now, and where on the screen its page begins. What moves
+	-- with a page is found where the page is.
+	local function visible(): { { sheet: any, at: any } }
+		local all = {}
 		for _, view in me.sheets do
-			local at, on, seen = HERE, view.parent, true
+			local at, on, there = HERE, view.parent, true
 			while on do
 				local position = rawget(on, "Position")
 				if position then
 					at += Vector2.new(position.X.Offset, position.Y.Offset)
 				end
-				seen = seen and rawget(on, "Visible") ~= false and rawget(on, "Enabled") ~= false
+				there = there and rawget(on, "Visible") ~= false and rawget(on, "Enabled") ~= false
 				on = rawget(on, "Parent")
 			end
-			for _, element in if seen then view.sheet or {} else {} do
-				local middle = at + Vector2.new(element.x + element.w / 2, element.y + element.h / 2)
+			if there and view.sheet then
+				table.insert(all, { sheet = view.sheet, at = at })
+			end
+		end
+		return all
+	end
+
+	-- Everything with something behind it, with the middle of it on the screen.
+	function me.buttons(): { any }
+		local found = {}
+		for _, view in visible() do
+			for _, element in view.sheet do
+				local middle = view.at + Vector2.new(element.x + element.w / 2, element.y + element.h / 2)
 				local there = middle.X >= 0 and middle.Y >= 0 and middle.X < width and middle.Y < height
 				if element.action and there then
 					table.insert(found, { action = element.action, at = middle, text = element.text })
@@ -415,6 +548,19 @@ function Player.new(world: any, player: any, width: number, height: number): any
 			end
 		end
 		return found
+	end
+
+	-- Every word on the screen.
+	function me.words(): string
+		local list = {}
+		for _, view in visible() do
+			for _, element in view.sheet do
+				if element.text and element.text ~= "" then
+					table.insert(list, element.text)
+				end
+			end
+		end
+		return table.concat(list, " | ")
 	end
 
 	function me.click(at: any, right: boolean?)
