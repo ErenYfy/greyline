@@ -4,7 +4,6 @@
 -- it `open`, `danger` and `people` here and its paper map in Map/Charts.
 local Charts = require("../Map/Charts")
 local Rules = require("./Rules")
-local Story = require("./Story")
 
 export type Ground = {
 	id: string, -- and of its chart
@@ -159,11 +158,6 @@ export type Fact = { name: string, value: string }
 function Grounds.facts(ground: Ground): { Fact }
 	local list: { Fact } = {}
 	local chart = Charts.get(ground.id)
-	if chart then
-		local wide, deep = chart.to.x - chart.from.x, chart.to.z - chart.from.z
-		local metres = `{math.floor(wide / Story.METRE + 0.5)} × {math.floor(deep / Story.METRE + 0.5)} m`
-		table.insert(list, { name = "Size", value = metres })
-	end
 	table.insert(list, { name = "Players", value = `Up to {Rules.PLAYERS}` })
 	table.insert(list, { name = "Time inside", value = `{Rules.LENGTH // 60} min` })
 	if ground.people then

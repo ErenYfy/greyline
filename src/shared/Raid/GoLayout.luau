@@ -157,7 +157,7 @@ local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scre
 				w = w,
 				h = bottom - y,
 				fill = Look.back,
-				fade = if on then 1 else 0.58,
+				fade = if on then 1 else 0.84,
 				line = if on then Look.bone else Look.line,
 				action = if can then { name = "way", arg = each.drifts } else nil,
 			} :: Sheet.Element

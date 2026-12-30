@@ -350,13 +350,17 @@ end
 
 -- How much of you is left, over your soldier.
 local function whole(sheet: Sheet.Sheet, at: Places, body: Body.Body, s: number)
-	local hp, most = Body.total(body)
+	local _, most = Body.total(body)
+	local hp = 0 -- as the boxes round it, or they add up to something else
+	for _, part in body.parts do
+		hp += math.ceil(part.hp)
+	end
 	local share = hp / most
 	Look.words(sheet, at.x, px(12, s), at.w / 2, s, "Health", { size = 34, bold = true })
 	local of = ` / {most}`
 	local ofW = #of * 0.37 * 34 * s -- numbers are narrower than most letters
 	Look.words(sheet, at.x, px(12, s), at.w, s, of, { size = 34, align = "right", colour = Look.dim })
-	Look.words(sheet, at.x, 0, at.w - ofW, s, tostring(math.ceil(hp)), {
+	Look.words(sheet, at.x, 0, at.w - ofW, s, tostring(hp), {
 		size = 52,
 		bold = true,
 		align = "right",

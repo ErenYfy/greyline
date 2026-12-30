@@ -82,6 +82,12 @@ for block in data["body"]:
     if block["name"] == "Head":
         ob.scale = (0.8, 0.8, 0.8)
 
+head = next(b for b in data["body"] if b["name"] == "Head")
+if os.path.isdir(f"{folder}/head_soldier"):
+    face = json.load(open(f"{folder}/head_soldier/pbr.json"))["Head_Face"]
+    piece = gear.read(folder, "head_soldier")[0]["Head_Face"]
+    add("face", piece, material("face", f"{folder}/head_soldier", face), place(head["cframe"]))
+
 known = {}
 for one in data["meshes"]:
     item = one["item"]
@@ -102,7 +108,7 @@ if gun:
     files = json.load(open(f"{folder}/{name}/pbr.json"))
     for piece, mesh in export.gun_pieces(folder, name).items():
         look = files.get(piece) or files.get(export.OWNER.get(piece, "")) or next(iter(files.values()))
-        add(piece, mesh, material(piece, f"{folder}/{name}", look), place(gun["cframe"]))
+        add(piece, mesh, material(piece, f"{folder}/{name}", look), place(gun["cframe"]) @ Matrix.Scale(gun["scale"], 4))
 
 scene.world = bpy.data.worlds.new("sky")
 scene.world.use_nodes = True

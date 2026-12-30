@@ -36,7 +36,7 @@ Look.weight = { 172, 176, 172 } :: Colour
 Look.small, Look.body, Look.head = 21, 25, 28
 
 local TINTS: { [LootRoll.Sort]: Colour } = {
-	gun = { 66, 74, 78 },
+	gun = { 104, 113, 118 },
 	magazine = { 82, 78, 62 },
 	part = { 70, 74, 82 },
 	ammo = { 94, 82, 48 },
@@ -402,6 +402,10 @@ function Look.name(text: string, room: number, size: number): ({ string }, numbe
 	end
 	if long(text) <= room then
 		return { text }, size
+	end
+	-- A little smaller on one line reads better than two lines over the picture.
+	if long(text) * 0.78 <= room then
+		return { text }, size * room / long(text)
 	end
 	local best, longest = { text }, long(text)
 	for at in string.gmatch(text, "() ") do

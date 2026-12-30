@@ -260,8 +260,13 @@ if scene == "map" then
 		chart = harness.shared("Map/Charts").get("station_street"),
 		ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
 		quests = {
-			{ text = "Take a picture of the counter in Dagmar's Market", count = "0/1", x = 66, z = -8 },
-			{ text = "Tool set: leave it in the attic of number 9", count = "0/1", x = 20, z = -10 },
+			{
+				text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
+				count = "0/1",
+				x = 66,
+				z = -8,
+			},
+			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 62, z = 48 },
 			{ text = "Kill 10 miners", count = "4/10" },
 		},
 	}

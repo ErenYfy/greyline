@@ -7,6 +7,7 @@ local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
 local InsuranceLayout = harness.shared("Economy/InsuranceLayout")
+local Gunsmith = harness.shared("Gunsmith")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Market = harness.shared("Economy/Market")
@@ -22,6 +23,10 @@ local function new(id: string, count: number?, durability: number?): any
 	local item = Inventory.new(id, `p{made}`)
 	item.count, item.found = count, true
 	item.durability = durability or item.durability
+	Gunsmith.factory(item, function()
+		made += 1
+		return `p{made}`
+	end)
 	return item
 end
 
@@ -71,13 +76,15 @@ local OFFERS = {
 }
 local shelf: { any } = {}
 for i, offer in OFFERS do
+	local gun = new(offer[1] :: string, nil, offer[3] :: number)
+	local share = (offer[2] :: number) / (Items.get(gun.id) :: any).price
 	Market.put(shelf, {
 		id = `o{i}`,
 		seller = if i == 9 then 1 else i + 10,
 		name = SELLERS[i % #SELLERS + 1],
-		price = offer[2],
+		price = math.floor(Market.value(gun) * share / 100) * 100,
 		till = NOW + (i * 7919) % (47 * 3600) + 900,
-		item = new(offer[1] :: string, nil, offer[3] :: number),
+		item = gun,
 	}, NOW)
 end
 local rounds: { any } = {}
@@ -187,18 +194,14 @@ market("market-add-none", { tab = "add" })
 
 local person = new("@person")
 local rifle = new("ar556_sentry", nil, 96)
-rifle.parts = {
-	magazine = new("mag_ar556_30"),
-	optic = new("optic_holo_box"),
-}
-rifle.insured = 1
-local rig, pack, spare = new("rig_recce"), new("pack_patrol"), new("mag_ar556_30")
+rifle.parts.magazine = new("mag_ar556_30")
+local rig, pack, spare = new("rig_grimwald_harrier"), new("pack_grimwald_trizip"), new("mag_ar556_30")
 person.parts = {
 	primary = rifle,
-	holster = new("p9_warden"),
-	helmet = new("helmet_varrow_mt"),
-	headset = new("headset_quillmere_c3"),
-	armor = new("carrier_drift3"),
+	holster = new("k45p_thorn"),
+	helmet = new("helmet_clearholt_warden"),
+	headset = new("headset_strake_freeman"),
+	armor = new("carrier_strake_op6"),
 	rig = rig,
 	backpack = pack,
 	melee = new("melee_ring7"),
@@ -219,7 +222,7 @@ save(
 		me = 1,
 		person = person,
 		stash = stash,
-		off = { melee_ring7 = true, p9_warden = true },
+		off = { melee_ring7 = true, k45p_thorn = true },
 		page = 1,
 		parcels = {
 			{

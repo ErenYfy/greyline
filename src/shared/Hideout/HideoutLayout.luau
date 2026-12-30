@@ -145,8 +145,8 @@ local function known(state: Hideout.State, id: string): boolean
 	return Place.known(id, state.rooms)
 end
 
--- A small mark where a room is, in the colour of what goes on there, and the
--- name of the one the mouse is on.
+-- The room's own picture where it is, small, with the colour of what goes on
+-- there under it, and the name of the one the mouse is on.
 local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
 	local s, px = area.s, area.px
 	local spots: { [string]: { x: number, y: number } } = view.spots or {}
@@ -156,33 +156,37 @@ local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area:
 			continue
 		end
 		local what, level = going(view, state, room.id), Hideout.level(state, room.id)
-		local size, reach = px(if what then 16 else 10), px(36)
-		local function round(d: number, fill: Style.Colour, fade: number)
-			table.insert(
-				sheet,
-				{
-					x = math.floor(spot.x - d / 2),
-					y = math.floor(spot.y - d / 2),
-					w = d,
-					h = d,
-					round = d,
-					fill = fill,
-					fade = fade,
-				} :: Sheet.Element
-			)
-		end
-		round(size + px(8), Look.back, 0.35)
-		round(size, if what then COLOURS[what] else Look.bone, if what or level > 0 then 0 else 0.5)
+		local size = px(if what then 40 else 32)
+		local x, y = math.floor(spot.x - size / 2), math.floor(spot.y - size / 2)
 		table.insert(
 			sheet,
 			{
-				x = math.floor(spot.x - reach / 2),
-				y = math.floor(spot.y - reach / 2),
-				w = reach,
-				h = reach,
+				x = x,
+				y = y,
+				w = size,
+				h = size,
+				fill = Look.back,
+				fade = 0.25,
+				line = if what then COLOURS[what] else Look.line,
+				over = Look.line,
 				action = { name = "room", arg = room.id },
 			} :: Sheet.Element
 		)
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = y,
+				w = size,
+				h = size,
+				picture = TILES[room.id].like,
+				pad = 0.1,
+				fade = if level > 0 then 0 else 0.6,
+			} :: Sheet.Element
+		)
+		if what then
+			Sheet.box(sheet, x, y + size - px(4), size, px(4), COLOURS[what])
+		end
 	end
 	local room = if view.pointed then Hideout.room(view.pointed) else nil
 	local spot = room and spots[room.id]
