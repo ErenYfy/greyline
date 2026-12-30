@@ -5,19 +5,20 @@ local InventoryMoves = require("./InventoryMoves")
 local Look = require("./Look")
 local Sheet = require("./Sheet")
 
+export type Box = { x: number, y: number, w: number, h: number }
+
 export type View = {
 	width: number,
 	height: number,
 	scale: number,
 	x: number, -- where it was asked for
 	y: number,
+	item: Box?, -- what it is about, which stays in sight
 	name: string,
 	choices: { InventoryMoves.Choice },
 	why: { string? }, -- for each: why not
 	keys: boolean?, -- there is a keyboard
 }
-
-export type Box = { x: number, y: number, w: number, h: number }
 
 local ChoiceLayout = {}
 
@@ -47,8 +48,16 @@ function ChoiceLayout.solve(view: View): (Sheet.Sheet, Box)
 	end
 	h += px(5)
 	w = math.min(w, view.width)
-	-- To the left of the mouse when there is no room on the right.
-	local x = if view.x + w > view.width - px(4) then math.max(0, view.x - w) else view.x
+	-- To the left when there is no room on the right.
+	local item = view.item or { x = view.x, y = view.y, w = 0, h = 0 }
+	local gap = if view.item then px(4) else 0
+	local x = item.x + item.w + gap
+	if x + w > view.width - px(4) then
+		x = item.x - gap - w
+	end
+	if x < 0 then -- something as wide as the page: at the mouse after all
+		x = math.clamp(view.x, 0, math.max(0, view.width - w))
+	end
 	local y = math.clamp(view.y, 0, math.max(0, view.height - h - px(4)))
 	local function add(element: any)
 		table.insert(sheet, element :: Sheet.Element)

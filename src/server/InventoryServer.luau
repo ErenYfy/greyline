@@ -788,7 +788,7 @@ local actions: { [string]: Action } = {
 		end
 		return nil
 	end,
-	-- magazine that is on me
+	-- magazine that is on me, or in my stash: then with the stash
 	unload = function(player, args)
 		local mag = args[1]
 		if type(mag) ~= "string" then
@@ -796,6 +796,10 @@ local actions: { [string]: Action } = {
 		end
 		byHand(player, 200, function()
 			local me = people[player]
+			if args[2] ~= nil then
+				local other = reach(player, args[2])
+				me = if other and other.safe then other else nil
+			end
 			if me == nil then
 				return "gone"
 			end

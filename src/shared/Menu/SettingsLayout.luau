@@ -29,8 +29,8 @@ SettingsLayout.TABS = {
 	{ id = "keys", name = "Controls" },
 } :: { { id: Tab, name: string } }
 
-local WIDE, BAR, NUMBER = 1180, 520, 96 -- a row, what is at its right end, and the number there
-local ROW, TABS = 76, 660
+local WIDE, BAR, NUMBER = 1340, 600, 96 -- a row, what is at its right end, and the number there
+local ROW, TABS = 96, 660
 local GAP = 44 -- between the lists of keys
 
 local function rowOf(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, name: string, hint: string?)
@@ -39,10 +39,10 @@ local function rowOf(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, 
 	Look.surface(sheet, x, y, px(WIDE), h - px(6))
 	local left, w = x + px(22), px(WIDE - BAR - 60)
 	if hint then
-		Look.words(sheet, left, y + px(8), w, s, name, { bold = true })
-		Look.words(sheet, left, y + px(39), w, s, hint, { size = 19, colour = Look.dim })
+		Look.words(sheet, left, y + px(14), w, s, name, { size = 27, bold = true })
+		Look.words(sheet, left, y + px(49), w, s, hint, { size = 21, colour = Look.dim })
 	else
-		Page.word(sheet, left, y, w, h - px(6), s, name, { bold = true })
+		Page.word(sheet, left, y, w, h - px(6), s, name, { size = 27, bold = true })
 	end
 end
 
@@ -127,7 +127,7 @@ local function switch(
 	local from = x + px(WIDE - BAR - 22)
 	for i, text in { each.off, each.on } do
 		local mine = on == (i == 2)
-		Look.button(sheet, from + (i - 1) * w, y + px(10), w - px(4), px(ROW - 26), s, {
+		Look.button(sheet, from + (i - 1) * w, y + px(14), w - px(4), px(ROW - 34), s, {
 			text = text,
 			middle = true,
 			main = mine,
@@ -144,6 +144,9 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 		local count = 0
 		for _, action in Keys.ACTIONS do
 			count += if action.group == group.id then 1 else 0
+		end
+		for _, other in Keys.FIXED do
+			count += if other.group == group.id then 1 else 0
 		end
 		most = math.max(most, count)
 	end
@@ -170,6 +173,18 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 				quiet = not on and not changed, -- a bright one is one you changed
 				middle = true,
 				action = { name = "key", arg = action.id },
+			})
+			at += step
+		end
+		for _, other in Keys.FIXED do
+			if other.group ~= group.id then
+				continue
+			end
+			Look.surface(sheet, left, at, columnW, step - px(6))
+			Page.word(sheet, left + px(14), at, columnW - button - px(22), step - px(6), s, other.name)
+			Page.word(sheet, left + columnW - button, at, button, step - px(6), s, other.key, {
+				colour = Look.dim,
+				align = "middle",
 			})
 			at += step
 		end

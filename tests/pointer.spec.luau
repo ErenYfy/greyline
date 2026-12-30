@@ -231,6 +231,14 @@ local function client(width: number, height: number): any
 		end
 		error(`{uid} isn't there`)
 	end
+	function world.box(uid: string): any
+		for _, tile in world.layout.tiles do
+			if tile.item.uid == uid then
+				return { x = tile.x - world.pan, y = tile.y, w = tile.w, h = tile.h }
+			end
+		end
+		error(`{uid} isn't there`)
+	end
 	-- One finger, told the way Roblox does: without the bar at the top.
 	function world.finger(id: any, what: string, at: any?)
 		id.UserInputType = Enum.UserInputType.Touch
@@ -335,6 +343,7 @@ return {
 			scale = Zoom.scale(844, 390),
 			x = at.X,
 			y = at.Y,
+			item = world.box("bandage"),
 			name = "Bandage",
 			choices = Moves.choices(
 				{ me = world.person, ["@stash"] = world.stash },

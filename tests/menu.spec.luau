@@ -607,20 +607,31 @@ return {
 		me.parts.primary.parts.magazine.rounds = { "ammo_556_fmj" }
 		local other = Compare(me, new("ammo_556_ap"))
 		assert(other.item.id == "ammo_556_fmj")
-		local out = Inspect.solve({
-			width = 1920,
-			height = 1080,
-			scale = 1,
-			item = new("ammo_556_ap"),
-			other = other,
-			needs = {},
-		})
-		local better, worse = 0, 0
-		for _, element in out.sheet do
-			better += if element.text and element.colour == Look.good then 1 else 0
-			worse += if element.text and element.colour == Look.bad then 1 else 0
+		local function colours(item: any, beside: any): (number, number)
+			local out = Inspect.solve({
+				width = 1920,
+				height = 1080,
+				scale = 1,
+				item = item,
+				other = { item = beside, words = "" },
+				needs = {},
+			})
+			local better, worse = 0, 0
+			for _, element in out.sheet do
+				better += if element.text and element.colour == Look.good then 1 else 0
+				worse += if element.text and element.colour == Look.bad then 1 else 0
+			end
+			return better, worse
 		end
-		assert(better > 0 and worse > 0, `{better} {worse}`)
+		local better, worse = colours(new("ammo_556_ap"), other.item)
+		assert(better > 0 and worse == 0, `{better} {worse}`)
+		better, worse = colours(other.item, new("ammo_556_ap"))
+		assert(better == 0 and worse > 0, `{better} {worse}`)
+		-- A hair more or less stays white.
+		local worn, full = new("carrier_strake_op6"), new("carrier_strake_op6")
+		full.durability = (full.durability or 45) * 0.97
+		better, worse = colours(worn, full)
+		assert(better == 0 and worse == 0, `{better} {worse}`)
 	end,
 	["a fallen soldier's tag shows on the body and can only be taken"] = function()
 		local body, me = new("@person"), new("@person")

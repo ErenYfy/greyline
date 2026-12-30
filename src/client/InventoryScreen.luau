@@ -118,7 +118,14 @@ local wanted: string? = nil -- what they went to search; it stands above what el
 local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
 
 -- The menu of one item, where it was asked for.
-type Menu = { name: string, choices: { InventoryMoves.Choice }, why: { string? }, x: number, y: number }
+type Menu = {
+	name: string,
+	choices: { InventoryMoves.Choice },
+	why: { string? },
+	x: number,
+	y: number,
+	item: ChoiceLayout.Box?,
+}
 local menu: Menu? = nil
 local menuSheet: Sheet.Sheet = {}
 local menuBox: ChoiceLayout.Box? = nil
@@ -314,6 +321,7 @@ local function drawMenu()
 			scale = Zoom.scale(size.X, size.Y),
 			x = now.x,
 			y = now.y,
+			item = now.item,
 			name = now.name,
 			choices = now.choices,
 			why = now.why,
@@ -772,6 +780,7 @@ local function openMenu(tile: InventoryLayout.Tile)
 		why = why,
 		x = at.X,
 		y = at.Y,
+		item = { x = tile.x - math.floor(pan), y = tile.y, w = tile.w, h = tile.h },
 	}
 	drawMenu()
 end

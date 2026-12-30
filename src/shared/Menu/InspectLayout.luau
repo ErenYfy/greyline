@@ -34,6 +34,8 @@ export type Out = { sheet: Sheet.Sheet, window: Box, strip: Box, stage: Box }
 
 local InspectLayout = {}
 
+local FELT = 0.1 -- share by which numbers have to differ to get a colour
+
 local WIDE, STRIP, STAGE, ROW, PAD = 640, 48, 290, 31, 20
 local SHORTEST = 150 -- the picture gives way to a long list down to this
 
@@ -129,7 +131,8 @@ function InspectLayout.solve(view: View): Out
 		local compared = others[fact.name]
 		local colour: Style.Colour = Look.text
 		local a, b = fact.number, compared and compared.number
-		if a and b and math.abs(a - b) > 1e-6 then
+		-- A little more or less is no reason to take it or leave it.
+		if a and b and math.abs(a - b) >= FELT * math.max(math.abs(a), math.abs(b), 1e-6) then
 			colour = if (a > b) == ((fact.good or 1) > 0) then Look.good else Look.bad
 		end
 		local text = Look.lines(fact.value, valueW, Look.small, s)

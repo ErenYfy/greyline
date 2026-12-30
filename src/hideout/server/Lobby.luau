@@ -305,6 +305,7 @@ function Lobby.start()
 	Travel.start()
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
+	Saves.onLoaded(tellAll) -- level and drifters are known from here on
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end
