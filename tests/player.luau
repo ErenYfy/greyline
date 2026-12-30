@@ -205,7 +205,8 @@ function Player.new(world: any, player: any, width: number, height: number): any
 				return {}
 			end,
 		},
-		ContentProvider = { PreloadAsync = nothing },
+		ContentProvider = { PreloadAsync = function() end },
+		Debris = { AddItem = function() end },
 		HttpService = {
 			GenerateGUID = function()
 				return "guid"
@@ -224,6 +225,12 @@ function Player.new(world: any, player: any, width: number, height: number): any
 				UserId = player.UserId,
 				Name = player.Name,
 				DisplayName = player.DisplayName,
+				GetAttribute = function(_, name)
+					return player:GetAttribute(name)
+				end,
+				GetAttributeChangedSignal = function(_, name)
+					return player:GetAttributeChangedSignal(name)
+				end,
 				WaitForChild = function()
 					return gui
 				end,
@@ -289,7 +296,15 @@ function Player.new(world: any, player: any, width: number, height: number): any
 				return { pictures = 3 }
 			end,
 		},
-		Interact = { nearby = empty, onSearch = nothing, onOffer = nothing, busy = no },
+		Interact = {
+			nearby = empty,
+			onSearch = nothing,
+			onOffer = nothing,
+			onFirst = nothing,
+			busy = no,
+			stop = nothing,
+			rummage = nothing,
+		},
 		Tripwires = { set = nothing },
 		Effects = { barrel = nothing, start = nothing },
 		GunController = { keys = nothing, step = nothing, practise = nothing, current = nothing },
@@ -316,6 +331,18 @@ function Player.new(world: any, player: any, width: number, height: number): any
 			end,
 		},
 		task = fakeTask,
+		Random = {
+			new = function()
+				return {
+					NextInteger = function(_, from, to)
+						return math.random(from, to)
+					end,
+					NextNumber = function(_, from, to)
+						return (from or 0) + math.random() * ((to or 1) - (from or 0))
+					end,
+				}
+			end,
+		},
 		Enum = Enum,
 		UDim = roblox.UDim,
 		UDim2 = UDim2,
