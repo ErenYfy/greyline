@@ -100,6 +100,7 @@ add("hat_boonie_tn", "Tan Boonie Hat", "Boon TN", "helmet", WIDE, 0.12, 2400)
 add("hat_boonie_wd", "Woodland Boonie Hat", "Boon WL", "helmet", WIDE, 0.12, 2600)
 add("hat_patrol", "Patrol Cap", "PatrlCap", "helmet", WIDE, 0.1, 2000)
 add("hat_cordon_hood", "Hood of a Cordon Coat", "Hood", "helmet", SMALL, 0.3, 3200)
+add("hat_cordon_hood_gy", "Hood of a Grey Cordon Coat", "Hood GY", "helmet", SMALL, 0.3, 3200)
 add("hat_railway", "Railway Cap", "Rail cap", "helmet", WIDE, 0.25, 24000).trophy = true
 add("hat_shemagh_wrap", "Shemagh Headwrap", "Headwrap", "helmet", SMALL, 0.15, 2400)
 add("hat_ushanka", "Fur Hat", "Fur hat", "helmet", BIG, 0.35, 5200)
@@ -144,6 +145,7 @@ end
 shaded("eyes_ostrin_roamer", "Ostrin Roamer", "Roamer", "eyes", SMALL, 0.04, 3200, 0.15)
 shaded("eyes_ostrin_navigator", "Ostrin Navigator", "Navigatr", "eyes", SMALL, 0.03, 3800, 0.18)
 shaded("eyes_lumivane_dustround", "Lumivane Round Dust Goggles", "Dustrnd", "eyes", SMALL, 0.12, 4200, 0.22)
+shaded("eyes_mine_goggles", "Old Mine Goggles", "Mine gog", "eyes", SMALL, 0.15, 3600, 0.3)
 shaded("eyes_ostrin_diffract", "Ostrin Diffract", "Diffract", "eyes", SMALL, 0.05, 5000, 0.22)
 shaded("eyes_ostrin_canister", "Ostrin Canister Sunglasses", "Canister", "eyes", SMALL, 0.04, 5600, 0.25)
 shaded("eyes_lumivane_crossline", "Lumivane Crossline", "Crosslin", "eyes", SMALL, 0.05, 6200, 0.28)
@@ -170,6 +172,7 @@ add("face_hollowmere_shemagh", "Olive Hollowmere Shemagh", "Shemagh", "face", SM
 add("face_hollowmere_ski", "Black Hollowmere Knit Ski Mask", "Knit BK", "face", SMALL, 0.08, 2400)
 add("face_hollowmere_veil", "Hollowmere Camouflage Veil", "Veil", "face", SMALL, 0.12, 3800)
 shaded("face_strake_m50", "Black Strake M-50 Gas Mask", "M-50 BK", "face", BIG, 0.8, 15000, 0.4)
+add("face_miner_rag", "Miner's Dust Cloth", "Dust cl", "face", SMALL, 0.05, 700)
 add("face_strake_mesh", "Strake Steel Mesh Mask", "MeshMask", "face", SMALL, 0.2, 3600)
 add("face_strake_respirator", "Black Strake Half Respirator", "Respr BK", "face", SMALL, 0.3, 4200)
 

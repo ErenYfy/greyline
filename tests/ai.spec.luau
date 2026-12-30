@@ -445,7 +445,10 @@ return {
 				made += 1
 				return `c{made}`
 			end)
-			assert(uniform == "uniform_cordon_coat" and table.find(Worn.list(person), "hat_cordon_hood"))
+			local grey = if uniform == "uniform_cordon_coat_gy" then "_gy" else ""
+			assert(uniform == `uniform_cordon_coat{grey}`, uniform)
+			assert(table.find(Worn.list(person), `hat_cordon_hood{grey}`), "coat and hood don't match")
+			assert((grey ~= "") == (table.find(Worn.list(person), "pack_decon") ~= nil), "who has the tank")
 			assert(#Lamps.of(item, Guns.get(item.id)) > 0, `{item.id} without a light`)
 		end
 	end,

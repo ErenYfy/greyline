@@ -70,6 +70,7 @@ export type Look = {
 	uniform: string,
 	others: { string }?, -- the same clothes in other colours, one of these or that
 	heads: { string }?, -- faces of their own, one of these
+	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
 }
 
@@ -177,13 +178,16 @@ local kinds: { [string]: Kind } = {
 				others = { "uniform_miner_br", "uniform_miner_or" },
 				heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
 				wears = {
-					helmet = { "helmet_miner", "helmet_miner_or", "helmet_miner_gn" },
+					helmet = { "helmet_miner", "helmet_miner", "helmet_miner_or", "helmet_miner_gn" },
 					rig = { "rig_miner" },
-					face = { "face_strake_respirator", "none" },
+					face = { "face_strake_respirator", "face_miner_rag", "none", "none" },
 					armor = { "none" },
 					headset = { "none" },
-					eyes = { "none" },
+					eyes = { "eyes_mine_goggles", "none", "none" },
+					backpack = { "pack_miner_sack", "none", "none" },
 				},
+				-- What hung on the wall at home, or came cheap.
+				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
 		},
 		grenades = { 0.15, 1 },
@@ -269,6 +273,19 @@ local kinds: { [string]: Kind } = {
 		lights = { "tac_light", "tac_scout", "tac_light_compact" },
 		ammo = 0.5,
 		uniforms = { "uniform_cordon_coat" },
+		-- Who sprays down what the others leave behind.
+		looks = {
+			{
+				chance = 0.25,
+				uniform = "uniform_cordon_coat_gy",
+				wears = {
+					helmet = { "hat_cordon_hood_gy" },
+					face = { "face_grimwald_gp5_smoke" },
+					backpack = { "pack_decon" },
+				},
+				guns = { "bh9_cicada" },
+			},
+		},
 		wears = {
 			helmet = { "hat_cordon_hood" },
 			face = { "face_grimwald_gp5_smoke" },

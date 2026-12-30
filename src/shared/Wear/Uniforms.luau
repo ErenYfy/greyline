@@ -28,6 +28,7 @@ Uniforms.list = {
 	{ id = "uniform_nightshift", group = "Street", name = "Night Shift" },
 	{ id = "uniform_foreman", group = "Street", name = "Foreman's Coat" },
 	{ id = "uniform_cordon_coat", group = "Street", name = "Cordon Coat" },
+	{ id = "uniform_cordon_coat_gy", group = "Street", name = "Grey Cordon Coat" },
 } :: { Uniform }
 
 function Uniforms.has(id: unknown): boolean

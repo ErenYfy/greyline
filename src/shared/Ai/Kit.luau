@@ -83,7 +83,15 @@ for _, def in Items.list do
 	end
 end
 
-local function pickGun(kind: Kinds.Kind, price: number, random: () -> number): string?
+local function pickGun(kind: Kinds.Kind, look: Kinds.Look?, price: number, random: () -> number): string?
+	if look and look.guns then
+		local own: { Items.Def } = {}
+		for _, id in look.guns do
+			table.insert(own, (assert(Items.get(id), id)))
+		end
+		local def = byPrice(own, price * GUN_SHARE, random)
+		return if def then def.id else nil
+	end
 	local guns = kind.guns
 	if guns then
 		return guns[math.floor(random() * #guns) + 1]
@@ -208,12 +216,12 @@ function Kit.make(
 	local parts: { [string]: Items.Item } = {}
 	person.parts = parts
 
-	local gunId = pickGun(kind, price, random)
+	local look = pickLook(kind, random)
+	local gunId = pickGun(kind, look, price, random)
 	local gun: Items.Item?, spare: (() -> Items.Item?)? = nil, nil
 	if gunId then
 		gun, spare = arm(person, kind, gunId, random, newUid)
 	end
-	local look = pickLook(kind, random)
 	local clothes = if look then { look.uniform } else kind.uniforms
 	if look and look.others then
 		clothes = table.move(look.others, 1, #look.others, 2, table.clone(clothes))
