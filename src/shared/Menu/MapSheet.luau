@@ -1,9 +1,11 @@
 --!strict
--- The paper map (Map/Charts) as a sheet, with what is marked on it in pen: the
--- ways out and where quests lead. It doesn't say where you are: read the names of
--- the houses. Pure, in pixels of the whole screen.
+-- The map of a place (Map/Charts) as a printed sheet (Menu/Paper), with what is
+-- marked on it by hand: the ways out in green pen and where quests lead in red. It
+-- doesn't say where you are: read the names of the houses. Pure, in pixels of the
+-- whole screen.
 local Charts = require("../Map/Charts")
 local Look = require("./Look")
+local Paper = require("./Paper")
 local Sheet = require("./Sheet")
 local Story = require("../Raid/Story")
 local Style = require("./Style")
@@ -27,226 +29,316 @@ export type Input = {
 local MapSheet = {}
 
 local LIST = 420 -- how wide the notes beside it are, at 1920 x 1080
-local MARGIN = 46 -- of the paper around what is drawn
+local MARGIN = 34 -- of the paper around what is drawn
+local SIDE = 206 -- of the paper too, for its title and what the signs mean
 local SQUARE = 40 -- studs, a letter and a number each
 
-local PAPER: Colour = { 189, 180, 154 }
-local FOLD: Colour = { 150, 141, 116 }
-local INK: Colour = { 54, 50, 44 }
-local ROAD: Colour = { 214, 207, 184 }
-local GREEN: Colour = { 163, 164, 126 }
-local WOOD: Colour = { 104, 116, 82 }
-local HOUSE: Colour = { 141, 133, 114 }
-local OPEN: Colour = { 168, 132, 98 }
-local PEN: Colour = { 40, 92, 58 } -- a way out
-local PENCIL: Colour = { 150, 40, 32 } -- a quest
+local HATCH = 15 -- between the lines of a house that is locked up
+local LOBES = 5 -- round shapes that make a wood, besides its middle
+local LIT: Colour = { 164, 153, 130 } -- the ground of a hatched house
 
-function MapSheet.build(input: Input): Sheet.Sheet
-	local sheet: Sheet.Sheet = {}
-	local s, chart = input.s, input.chart
-	local function px(value: number): number
-		return math.floor(value * s + 0.5)
+-- Lines from the lower left to the upper right, cut at the walls.
+local function hatch(plot: Paper.Plot, x0: number, y0: number, x1: number, y1: number)
+	local w, h, step = x1 - x0, y1 - y0, HATCH * plot.s * math.sqrt(2)
+	for along = step, w + h - step / 2, step do
+		local ax, ay = math.min(along, w), math.max(0, along - w)
+		local bx, by = math.max(0, along - h), math.min(along, h)
+		plot.bar(x0 + ax, y0 + ay, x0 + bx, y0 + by, 1, Paper.house)
 	end
-	local function add(element: any)
-		table.insert(sheet, element :: Sheet.Element)
-	end
+end
 
-	-- The paper as big as fits, in the middle of what the notes leave.
-	local wide, deep = chart.to.x - chart.from.x, chart.to.z - chart.from.z
-	local room, margin = input.w - px(LIST + 40), px(MARGIN)
-	local k = math.min((room - margin * 2) / wide, (input.h - margin * 2) / deep)
-	local w, h = math.floor(wide * k) + margin * 2, math.floor(deep * k) + margin * 2
-	local left, top = input.x + (room - w) // 2, input.y + (input.h - h) // 2
-	local function at(x: number, z: number): (number, number)
-		return left + margin + (x - chart.from.x) * k, top + margin + (z - chart.from.z) * k
+local function house(plot: Paper.Plot, x0: number, y0: number, x1: number, y1: number, open: boolean?)
+	local wall = math.max(3, plot.px(5))
+	local w, h = x1 - x0, y1 - y0
+	plot.add({ x = x0, y = y0, w = w, h = h, fill = if open then Paper.open else LIT, line = Paper.ink })
+	if not open then
+		hatch(plot, x0, y0, x1, y1)
 	end
-	local function rect(r: Charts.Rect, more: any)
-		local x0, y0 = at(math.max(r[1], chart.from.x), math.max(r[2], chart.from.z))
-		local x1, y1 = at(math.min(r[3], chart.to.x), math.min(r[4], chart.to.z))
-		more.x, more.y = math.floor(x0), math.floor(y0)
-		more.w, more.h = math.floor(x1) - math.floor(x0), math.floor(y1) - math.floor(y0)
-		add(more)
-	end
-	-- From point to point, `points` is x, z, x, z.
-	local function line(points: { number }, thick: number, colour: Colour, fade: number?)
-		for i = 1, #points - 3, 2 do
-			local x0, y0 = at(points[i], points[i + 1])
-			local x1, y1 = at(points[i + 2], points[i + 3])
-			local long = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2) + thick
-			add({
-				x = (x0 + x1 - long) / 2,
-				y = (y0 + y1 - thick) / 2,
-				w = long,
-				h = thick,
-				turn = math.deg(math.atan2(y1 - y0, x1 - x0)),
-				fill = colour,
-				fade = fade,
-			})
+	-- The walls away from the light are thick, so it stands up from the ground.
+	plot.add({ x = x0, y = y1 - 1, w = w + wall - 1, h = wall, fill = Paper.ink })
+	plot.add({ x = x1 - 1, y = y0, w = wall, h = h, fill = Paper.ink })
+end
+
+-- A fence is a thin line with a post here and there.
+local function fence(plot: Paper.Plot, points: { number })
+	plot.line(points, math.max(1, plot.px(2)), Paper.ink)
+	local tall = plot.px(5)
+	for i = 1, #points - 3, 2 do
+		local x0, y0 = plot.at(points[i], points[i + 1])
+		local x1, y1 = plot.at(points[i + 2], points[i + 3])
+		local long = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2)
+		local many = math.max(1, math.floor(long / plot.px(52) + 0.5))
+		local ax, ay = -(y1 - y0) / long * tall, (x1 - x0) / long * tall
+		for post = 1, many do
+			local share = (post - 0.5) / many
+			local x, y = x0 + (x1 - x0) * share, y0 + (y1 - y0) * share
+			plot.bar(x - ax, y - ay, x + ax, y + ay, math.max(1, plot.px(2)), Paper.ink)
 		end
 	end
-	local function word(x: number, y: number, room_: number, text: string, how: any)
-		local size = (how.size or Look.small) * s
-		add({
-			x = math.floor(x - room_ / 2),
-			y = math.floor(y - size * 0.6),
-			w = math.floor(room_),
-			h = math.ceil(size * 1.2),
-			text = text,
-			look = true,
-			flat = true,
-			size = size,
-			colour = how.colour or INK,
-			bold = how.bold,
-			align = "middle",
-			fade = how.fade,
+end
+
+-- Crosses in a row: nobody gets through.
+local function closed(plot: Paper.Plot, x: number, y0: number, y1: number)
+	local many = math.max(1, math.floor((y1 - y0) / plot.px(24)))
+	local arm, thick = plot.px(8), math.max(2, plot.px(4))
+	for i = 1, many do
+		local y = y0 + (y1 - y0) * (i - 0.5) / many
+		plot.bar(x - arm, y - arm, x + arm, y + arm, thick, Paper.ink)
+		plot.bar(x - arm, y + arm, x + arm, y - arm, thick, Paper.ink)
+	end
+end
+
+local function ring(plot: Paper.Plot, x: number, y: number, size: number, colour: Colour)
+	for i = 0, 2 do -- the pen went round more than once
+		local across = size - i * 2
+		plot.add({
+			x = math.floor(x - across / 2 + i % 2),
+			y = math.floor(y - across / 2),
+			w = across,
+			h = across,
+			round = across / 2,
+			line = colour,
 		})
 	end
+end
 
-	add({ x = left + px(5), y = top + px(7), w = w, h = h, fill = { 0, 0, 0 }, fade = 0.5 })
-	add({ x = left, y = top, w = w, h = h, fill = PAPER })
-	for _, green in chart.green do
-		rect(green, { fill = GREEN, fade = 0.35 })
+local function number(x: number, y: number, size: number, letters: number, i: number): any
+	return {
+		x = math.floor(x - size / 2),
+		y = math.floor(y - size / 2),
+		w = size,
+		h = size,
+		round = size / 2,
+		fill = Paper.pencil,
+		text = tostring(i),
+		look = true,
+		flat = true,
+		size = letters,
+		bold = true,
+		colour = Paper.road,
+		align = "middle",
+	}
+end
+
+-- What the paper says about itself, on its right side.
+local function about(plot: Paper.Plot, chart: Charts.Chart)
+	local px, word, bar = plot.px, plot.word, plot.bar
+	local x, w = plot.right + px(26), px(SIDE - 26)
+	local y = plot.top + px(2)
+	local lines, size = Look.name(chart.name, w, 34 * plot.s)
+	for _, text in lines do
+		word(x, y + size / 2, text, { size = size / plot.s, bold = true, align = "left" })
+		y += size * 1.05
 	end
-	-- Woods as the trees they are made of, in a sunflower's order.
+	for _, text in Look.lines(chart.sheet, w, Look.small, plot.s) do
+		word(x, y + px(14), text, { align = "left" })
+		y += px(24)
+	end
+	y += px(18)
+	bar(x + px(2), y, x + w, y, 1, Paper.ink)
+	y += px(30)
+	local wide = px(38)
+	for _, text in
+		{
+			"One can go in",
+			"Locked up",
+			"Wood",
+			"Garden, yard",
+			"Path",
+			"Fence",
+			"Closed off",
+			"Way out",
+			"Quest",
+		}
+	do
+		local to, middle = x + wide, x + wide / 2
+		if text == "One can go in" or text == "Locked up" then
+			house(plot, x, y - px(11), to - px(4), y + px(9), text == "One can go in")
+		elseif text == "Wood" then
+			plot.add({ x = x, y = y - px(12), w = wide, h = px(24), round = px(10), fill = Paper.wood })
+			word(middle, y + px(3), "^", { size = 23, colour = Paper.leaf, bold = true })
+		elseif text == "Garden, yard" then
+			plot.add({ x = x, y = y - px(11), w = wide, h = px(22), fill = Paper.garden, line = Paper.faint })
+		elseif text == "Path" then
+			bar(x + px(4), y, to - px(4), y, px(11), Paper.track)
+			bar(x + px(4), y, to - px(4), y, px(11) - 2, Paper.road)
+		elseif text == "Fence" then
+			bar(x, y, to, y, math.max(1, px(2)), Paper.ink)
+			for i = 0, 1 do
+				local post = x + px(10 + i * 18)
+				bar(post, y - px(5), post, y + px(5), math.max(1, px(2)), Paper.ink)
+			end
+		elseif text == "Closed off" then
+			closed(plot, middle, y - px(12), y + px(12))
+		elseif text == "Way out" then
+			ring(plot, middle, y, px(26), Paper.pen)
+		else
+			plot.add(number(middle, y, px(26), 20 * plot.s, 1))
+		end
+		word(to + px(10), y, text, { align = "left" })
+		y += px(33)
+	end
+	Paper.scale(plot, x + px(2), plot.bottom - px(34), 10 * Story.METRE, "10 metres")
+	Paper.north(plot, x + w - px(16), plot.bottom - px(130))
+end
+
+-- Everything that is printed. It stays the same while the page is open.
+local last: { plot: Paper.Plot, key: string, chart: Charts.Chart }? = nil
+
+local function paper(input: Input): Paper.Plot
+	local size = `{input.x} {input.y} {input.w} {input.h} {input.s}`
+	local chart = input.chart
+	if last and last.key == size and last.chart == chart then
+		return last.plot
+	end
+	local room = {
+		x = input.x,
+		y = input.y,
+		w = input.w - math.floor((LIST + 40) * input.s),
+		h = input.h,
+		s = input.s,
+	}
+	local plot = Paper.new(room, chart.from, chart.to, MARGIN, SIDE)
+	local px, at, k = plot.px, plot.at, plot.k
+	-- In whole pixels, and no further than what is drawn.
+	local function corners(r: Charts.Rect): (number, number, number, number)
+		local x0, y0 = at(math.max(r[1], chart.from.x), math.max(r[2], chart.from.z))
+		local x1, y1 = at(math.min(r[3], chart.to.x), math.min(r[4], chart.to.z))
+		return math.floor(x0), math.floor(y0), math.floor(x1), math.floor(y1)
+	end
+
 	for _, wood in chart.woods do
-		local r = wood[3]
-		local many = math.floor(r * r / 12)
-		for i = many, 1, -1 do
-			local far, turn = r * math.sqrt((i - 0.5) / many) * 0.8, i * 2.4
-			local size = math.floor((6 + i % 3) * k)
+		for i = 0, LOBES do
+			-- Round its middle, each a little bigger or smaller: the edge is uneven.
+			local turn, r = i * 2 * math.pi / LOBES + wood[1], wood[3] * (0.5 + (i * 7 + wood[3]) % 5 * 0.04)
+			local far = if i == 0 then 0 else wood[3] * 0.62
+			r = if i == 0 then wood[3] * 0.8 else r
 			local x, y = at(wood[1] + math.cos(turn) * far, wood[2] + math.sin(turn) * far)
-			x, y = math.floor(x - size / 2), math.floor(y - size / 2)
-			add({ x = x, y = y, w = size, h = size, fill = WOOD, fade = 0.25, round = size / 2, line = INK })
+			plot.box(x - r * k, y - r * k, x + r * k, y + r * k, { fill = Paper.wood, round = r * k })
 		end
 	end
-	-- A letter and a number for every square, to tell a friend.
-	local thin = math.max(1, px(1))
-	local column = 0
-	local step = SQUARE
-	for x = chart.from.x + step, chart.to.x - 1, step do
-		local x0, y0 = at(x, chart.from.z)
-		add({ x = math.floor(x0), y = y0, w = thin, h = h - margin * 2, fill = INK, fade = 0.78 })
+	for _, green in chart.green do
+		local x0, y0, x1, y1 = corners(green)
+		plot.box(x0, y0, x1, y1, { fill = Paper.garden, line = Paper.faint })
 	end
-	for x = chart.from.x, chart.to.x - 1, step do
-		column += 1
-		local x0 = at(math.min(x + step / 2, chart.to.x), 0)
-		local letter = string.char(64 + column)
-		word(x0, top + margin / 2, margin, letter, { bold = true })
-		word(x0, top + h - margin / 2, margin, letter, { bold = true })
+	for _, wood in chart.woods do
+		for i = 1, 3 do
+			local turn = i * 2.2 + wood[2]
+			local x, y =
+				at(wood[1] + math.cos(turn) * wood[3] * 0.55, wood[2] + math.sin(turn) * wood[3] * 0.55)
+			plot.word(x, y, "^", { size = 28, colour = Paper.leaf, bold = true })
+		end
 	end
-	local row = 0
-	for z = chart.from.z + step, chart.to.z - 1, step do
-		local _, y0 = at(0, z)
-		add({ x = left + margin, y = math.floor(y0), w = w - margin * 2, h = thin, fill = INK, fade = 0.78 })
-	end
-	for z = chart.from.z, chart.to.z - 1, step do
-		row += 1
-		local _, y0 = at(0, math.min(z + step / 2, chart.to.z))
-		word(left + margin / 2, y0, margin, tostring(row), { bold = true })
-		word(left + w - margin / 2, y0, margin, tostring(row), { bold = true })
-	end
-	for _, road in chart.roads do
-		rect(road, { fill = ROAD })
-		line({ road[1], road[2], road[3], road[2] }, math.max(2, px(2)), INK)
-		line({ road[1], road[4], road[3], road[4] }, math.max(2, px(2)), INK)
+	local columns = math.ceil((chart.to.x - chart.from.x) / SQUARE)
+	local rows = math.ceil((chart.to.z - chart.from.z) / SQUARE)
+	for _, path in chart.paths do
+		plot.line(path, px(11), Paper.track)
 	end
 	for _, path in chart.paths do
-		line(path, math.max(3, px(5)), ROAD)
+		plot.line(path, px(11) - 2, Paper.road)
 	end
-	for _, fence in chart.fences do
-		line(fence, math.max(1, px(2)), INK, 0.35)
+	for _, road in chart.roads do
+		local x0, y0, x1, y1 = corners(road)
+		plot.add({ x = x0, y = y0, w = x1 - x0, h = y1 - y0, fill = Paper.road })
+		local kerb = px(5)
+		plot.bar(x0, y0, x1, y0, math.max(2, px(3)), Paper.ink)
+		plot.bar(x0, y1, x1, y1, math.max(2, px(3)), Paper.ink)
+		plot.bar(x0, y0 - kerb, x1, y0 - kerb, 1, Paper.track)
+		plot.bar(x0, y1 + kerb, x1, y1 + kerb, 1, Paper.track)
 	end
-	for _, house in chart.houses do
-		rect(house.at, { fill = if house.open then OPEN else HOUSE, line = INK })
+	Paper.frame(plot, columns, rows, true)
+	for _, points in chart.fences do
+		fence(plot, points)
 	end
-	for _, words in chart.words do
-		local x, y = at(words.x, words.z)
-		word(x, y, words.wide * k, words.text, { size = 25, bold = true, fade = 0.15 })
+	for _, one in chart.houses do
+		local x0, y0, x1, y1 = corners(one.at)
+		house(plot, x0, y0, x1, y1, one.open)
 	end
-	for _, house in chart.houses do
-		if house.name then
-			local a = house.at
-			local x, y = at((a[1] + a[3]) / 2, a[2])
-			local lines, size = Look.name(house.name, (a[3] - a[1]) * k - px(8), 24 * s)
+	about(plot, chart)
+	Paper.folds(plot)
+
+	-- The names stand over the creases, or some would be hard to read.
+	for _, one in chart.houses do
+		if one.name then
+			local x0, y0, x1 = corners(one.at)
+			local lines, size = Look.name(one.name, x1 - x0 - px(12), 27 * plot.s)
+			local top = y0 + px(9) -- in the back, so what is marked in it doesn't hide it
+			if not one.open then -- no line runs through the letters
+				local tall = math.floor(#lines * size * 1.08) + px(6)
+				plot.add({ x = x0 + 1, y = top - px(3), w = x1 - x0 - 2, h = tall, fill = LIT })
+			end
 			for i, text in lines do
-				word(x, y + px(8) + (i - 0.5) * size * 1.05, (a[3] - a[1]) * k, text, {
-					size = size / s,
-					bold = true,
-				})
+				local y = top + (i - 0.5) * size * 1.08
+				plot.word((x0 + x1) / 2, y, text, { size = size / plot.s, bold = true })
 			end
 		end
 	end
+	for _, words in chart.words do
+		local x, y = at(words.x, words.z)
+		plot.word(x, y, words.text, { size = 27, bold = true })
+	end
 	for _, shut in chart.shut do
 		local x, y = at(shut.x, shut.z)
-		for _, turn in { 45, -45 } do
-			local long, thick = px(44), math.max(3, px(5))
-			add({ x = x - long / 2, y = y - thick / 2, w = long, h = thick, turn = turn, fill = INK })
+		for _, road in chart.roads do -- right across the one it is on
+			if shut.z > road[2] and shut.z < road[4] then
+				local _, y0 = at(shut.x, road[2])
+				local _, y1 = at(shut.x, road[4])
+				closed(plot, x, y0 + px(4), y1 - px(4))
+				y = y0
+			end
 		end
-		local text = Look.width(shut.text, Look.small, s) + px(20)
-		word(math.max(x, left + margin + text / 2), y - px(74), text, shut.text, { bold = true })
+		local text = Look.width(shut.text, 23, plot.s) + px(10)
+		x = math.clamp(x, plot.left + px(6) + text / 2, plot.right - px(6) - text / 2)
+		plot.word(x, y - px(18), shut.text, { size = 23, bold = true })
+	end
+	last = { plot = plot, key = size, chart = chart }
+	return plot
+end
+
+function MapSheet.build(input: Input): Sheet.Sheet
+	local plot = paper(input)
+	local sheet: Sheet.Sheet = table.clone(plot.sheet)
+	local s, px, at = input.s, plot.px, plot.at
+	local pen = table.clone(plot) -- the same paper, but on this sheet
+	pen.sheet = sheet
+	pen.add = function(element: any)
+		table.insert(sheet, element :: Sheet.Element)
 	end
 
-	-- Where it was folded, and the edge of what is drawn.
-	for i = 1, 3 do
-		add({ x = left + w * i // 4, y = top, w = px(2), h = h, fill = FOLD, fade = 0.5 })
-		add({
-			x = left + w * i // 4 + px(2),
-			y = top,
-			w = px(16),
-			h = h,
-			fill = FOLD,
-			fade = 0.8,
-			fades = "right",
-		})
-	end
-	add({ x = left, y = top + h // 2, w = w, h = px(2), fill = FOLD, fade = 0.5 })
-	add({ x = left, y = top + h // 2 + px(2), w = w, h = px(16), fill = FOLD, fade = 0.8, fades = "down" })
-	add({ x = left + margin, y = top + margin, w = w - margin * 2, h = h - margin * 2, line = INK })
-
-	-- North, how far 10 metres are, and the small print.
-	local x, y = left + w - margin - px(46), top + margin + px(16)
-	add({ x = x, y = y + px(30), w = px(3), h = px(46), fill = INK })
-	for side = -1, 1, 2 do
-		add({
-			x = x - px(8) + side * px(6),
-			y = y + px(36),
-			w = px(20),
-			h = px(3),
-			turn = side * 55,
-			fill = INK,
-		})
-	end
-	word(x + px(1), y + px(14), px(40), "N", { size = 28, bold = true })
-	local metres = 10 * Story.METRE * k
-	local barX, barY = left + margin + px(20), top + h - margin - px(26)
-	add({ x = barX, y = barY, w = metres / 2, h = px(6), fill = INK })
-	add({ x = barX + metres / 2, y = barY, w = metres / 2, h = px(6), fill = PAPER, line = INK })
-	word(barX + metres / 2, barY - px(18), metres + px(60), "10 metres", { bold = true })
-	local small = math.ceil(Look.width(chart.sheet, Look.small, s)) + px(8)
-	word(left + w - margin - small / 2 - px(8), top + h - margin - px(20), small, chart.sheet, {})
-
-	-- In pen: a ring with the name for a way out, a cross for a quest.
+	-- By hand: a ring with the name for a way out, a number for a quest.
 	for _, way in input.ways do
 		local wx, wy = at(way.x, way.z)
-		local size, colour = px(54), if way.open then PEN else INK
-		add({ x = wx - size / 2, y = wy - size / 2, w = size, h = size, round = size / 2, line = colour })
-		add({
-			x = wx - size / 2 + 2,
-			y = wy - size / 2 + 2,
-			w = size - 4,
-			h = size - 4,
-			round = size / 2,
+		local size, colour = px(58), if way.open then Paper.pen else Paper.ink
+		ring(pen, wx, wy, size, colour)
+		local text = Look.width(way.name, 32, s) + px(18)
+		-- Beside it, so the place itself stays free.
+		local tx = wx + size / 2 + px(7)
+		if tx + text > plot.right - px(4) then
+			tx = wx - size / 2 - px(7) - text
+		end
+		local ty = math.min(wy - px(4), plot.bottom - px(40))
+		pen.add({
+			x = math.floor(tx),
+			y = math.floor(ty),
+			w = text,
+			h = px(36),
+			fill = Paper.paper,
+			fade = 0.08,
+			round = px(4),
 			line = colour,
+			text = way.name,
+			look = true,
+			flat = true,
+			size = 32 * s,
+			bold = true,
+			colour = colour,
+			align = "middle",
 		})
-		local text = Look.width(way.name, 28, s) + px(30)
-		local tx = math.clamp(wx, left + margin + text / 2, left + w - margin - text / 2)
-		add({ x = tx - text / 2, y = wy + size / 2 + px(4), w = text, h = px(34), fill = PAPER, fade = 0.15 })
-		word(tx, wy + size / 2 + px(21), text, way.name, { size = 28, bold = true, colour = colour })
 	end
 	local put: { { x: number, y: number } } = {}
 	for i, quest in input.quests do
 		if quest.x and quest.z then
-			local size = px(36)
+			local size = px(38)
 			local qx, qy = at(quest.x, quest.z)
 			for _, other in put do -- two in one place stand next to each other
 				if math.abs(other.x - qx) < size and math.abs(other.y - qy) < size then
@@ -254,28 +346,13 @@ function MapSheet.build(input: Input): Sheet.Sheet
 				end
 			end
 			table.insert(put, { x = qx, y = qy })
-			add({
-				x = qx - size / 2,
-				y = qy - size / 2,
-				w = size,
-				h = size,
-				round = size / 2,
-				fill = PENCIL,
-				text = tostring(i),
-				look = true,
-				flat = true,
-				size = 25 * s,
-				bold = true,
-				colour = { 240, 232, 212 },
-				align = "middle",
-			})
+			pen.add(number(qx, qy, size, 27 * s, i))
 		end
 	end
 
 	-- The notes beside it.
 	local notesW = px(LIST)
 	local nx, ny = input.x + input.w - notesW, input.y
-	ny = Look.words(sheet, nx, ny, notesW, s, chart.name, { size = 34, bold = true }) + px(22)
 	ny = Look.heading(sheet, nx, ny, notesW, s, "Ways out")
 	for _, way in input.ways do
 		Look.words(sheet, nx, ny, notesW, s, way.name, { colour = if way.open then Look.text else Look.dim })
@@ -289,26 +366,11 @@ function MapSheet.build(input: Input): Sheet.Sheet
 		Look.words(sheet, nx, ny, notesW, s, "Nothing to do here now", { colour = Look.dim })
 	end
 	for i, quest in input.quests do
-		if ny > input.y + input.h - px(110) then
+		if ny > input.y + input.h - px(60) then
 			break
 		end
-		local numbered = quest.x ~= nil
-		if numbered then
-			add({
-				x = nx,
-				y = ny + px(1),
-				w = px(30),
-				h = px(30),
-				round = px(15),
-				fill = PENCIL,
-				text = tostring(i),
-				look = true,
-				flat = true,
-				size = Look.small * s,
-				bold = true,
-				colour = Look.text,
-				align = "middle",
-			})
+		if quest.x then
+			pen.add(number(nx + px(15), ny + px(16), px(30), Look.small * s, i))
 		end
 		local from = px(42)
 		local lines, size = Look.name(quest.text, notesW - from - px(60), Look.small * s)
@@ -317,21 +379,6 @@ function MapSheet.build(input: Input): Sheet.Sheet
 			ny = Look.words(sheet, nx + from, ny + px(3), notesW - from, s, text, { size = size / s })
 		end
 		ny += px(12)
-	end
-	-- What the two colours of the houses mean.
-	local key = input.y + input.h - px(34)
-	for i, text in { "Open, one can go in", "Locked up" } do
-		local kx = nx + (i - 1) * px(230)
-		add({ x = kx, y = key + px(5), w = px(24), h = px(24), fill = if i == 1 then OPEN else HOUSE })
-		Look.words(
-			sheet,
-			kx + px(34),
-			key + px(4),
-			px(156),
-			s,
-			text,
-			{ size = Look.small, colour = Look.dim }
-		)
 	end
 	return sheet
 end

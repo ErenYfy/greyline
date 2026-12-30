@@ -1,7 +1,7 @@
 --!strict
--- The insurance page of the lobby: what you're wearing on the left, parcels
--- with lost gear and money from the market on the right. Your soldier stands
--- between them for real (Menu/Set), in what is insured.
+-- The insurance page of the lobby: a table of what you carry on the left, to
+-- tick what gets insured, and on the right what is on its way to you: lost gear
+-- and money from the market. Your soldier stands between them for real (Menu/Set).
 local Insurance = require("./Insurance")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
@@ -19,6 +19,8 @@ export type View = {
 	person: Items.Item?,
 	stash: Items.Item?,
 	parcels: { Parcels.Parcel },
+	off: { [string]: boolean }, -- kinds of things whose tick was taken away
+	page: number, -- of the table
 	news: { string },
 }
 
@@ -31,8 +33,9 @@ local FROM: { [string]: string } = {
 	stash = "No room in your stash",
 }
 
-local GAP = 6
-local LEFT, RIGHT, RIGHT_W = 790, 1214, 634 -- how wide the left side is, where the right one starts
+local LEFT, RIGHT_W = 840, 504 -- how wide both sides are
+local CLEAR = { 880, 1376 } -- where the soldier is seen, on the whole screen
+local TITLES, ROW, FOOT = 40, 58, 206 -- how high: the strip over the table, a row, what is under it
 local SHOWN = 5 -- pictures on a parcel
 
 local function name(id: string): string
@@ -46,86 +49,158 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local person, stash = view.person :: Items.Item, view.stash :: Items.Item
 	local money = Money.has(stash)
 	local rows = Insurance.rows(person, view.me)
-	local _, all = Insurance.open(person, view.me)
-	local y = Look.heading(sheet, x, area.y, w, s, "What you're wearing", "Marks to insure it")
-	if #rows == 0 then
-		Look.words(sheet, x, y, w, s, "Nothing on you can be insured. Free start gear can't.", {
-			colour = Look.dim,
-		})
-		return
+	local y = Look.heading(sheet, x, area.y, w, s, "What you carry")
+	local foot = area.bottom - px(FOOT)
+	-- What is ticked, and everything that could be.
+	local ids, sum, things, open = {}, 0, 0, 0
+	for _, each in rows do
+		open += if each.open > 0 then 1 else 0
+		if each.open > 0 and not view.off[each.id] then
+			table.insert(ids, each.id)
+			sum += each.price
+			things += each.open
+		end
 	end
-	-- The button and what it means, at the bottom.
-	local buttonH = px(68)
-	local under = area.bottom - buttonH - px(74)
-	local h = math.clamp((under - px(12) - y) // #rows - px(GAP), px(62), px(84))
-	local most = math.max(1, (under - px(12) - y) // (h + px(GAP)))
-	for i, each in rows do
-		if i == most and #rows > most then
-			Page.word(sheet, x, y, w, h, s, `and {#rows - i + 1} more kinds of things`, { colour = Look.dim })
-			break
+	local box, titles = px(26), px(TITLES)
+	Page.titles(sheet, area, x, y, w, titles, {
+		{ at = px(62), w = px(300), text = "Item" },
+		{ at = px(480), w = px(150), text = "Worth", align = "right" },
+		{ at = px(650), w = px(174), text = "To insure it", align = "right" },
+	})
+	if open > 0 then
+		local all = #ids == open
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = y,
+				w = px(54),
+				h = titles,
+				fill = Look.cell,
+				fade = 1,
+				over = Look.line,
+				action = { name = "tickAll", arg = not all },
+			} :: Sheet.Element
+		)
+		Page.tick(sheet, area, x + px(14), y + (titles - box) // 2, box, all)
+	end
+	y += titles
+	local h = px(ROW)
+	local most = math.max(1, (foot - px(8) - y) // h)
+	h = (foot - px(8) - y) // most
+	local pages = math.max(1, math.ceil(#rows / most))
+	local page = math.clamp(view.page, 1, pages)
+	for i = 1, most do
+		local top = y + (i - 1) * h
+		Page.row(sheet, x, top, w, h, i % 2 == 1)
+		local each = rows[(page - 1) * most + i]
+		if each == nil then
+			continue
+		end
+		local on = each.open > 0 and not view.off[each.id]
+		if each.open > 0 then
+			-- The whole row can be clicked.
+			table.insert(
+				sheet,
+				{
+					x = x,
+					y = top,
+					w = w,
+					h = h - 1,
+					fill = Look.cell,
+					fade = if on then 0.35 else 1,
+					over = Look.line,
+					action = { name = "tick", arg = each.id },
+				} :: Sheet.Element
+			)
+			Page.tick(sheet, area, x + px(14), top + (h - box) // 2, box, on)
 		end
 		local count = each.open + each.insured
-		Page.line(sheet, area, x, y, w, h, {
-			item = each.id,
-			name = if count > 1 then `{count} × {name(each.id)}` else name(each.id),
-			w = w - px(220),
+		local pictureW = px(96)
+		Page.thing(sheet, area, x + px(62), top + px(4), pictureW, h - px(8) - 1, each.id)
+		local text = if count > 1 then `{count} × {name(each.id)}` else name(each.id)
+		Page.fit(sheet, x + px(174), top, px(330), h, s, text, { bold = true })
+		Page.word(sheet, x + px(510), top, px(120), h, s, Sheet.number(each.worth), {
+			colour = Look.dim,
+			align = "right",
 		})
-		if each.open == 0 then
-			Page.word(sheet, x + w - px(212), y, px(200), h, s, "Insured", {
-				align = "middle",
-				colour = Look.good,
-			})
-		else
-			local high = math.min(px(52), h - px(10))
-			Look.button(sheet, x + w - px(212), y + (h - high) // 2, px(200), high, s, {
-				text = Sheet.number(each.price),
-				middle = true,
-				action = if money >= each.price then { name = "insure", arg = each.id } else nil,
-			})
-		end
-		y += h + px(GAP)
+		Page.word(
+			sheet,
+			x + px(650),
+			top,
+			px(174),
+			h,
+			s,
+			if each.open > 0 then Sheet.number(each.price) else "Insured",
+			{
+				bold = on,
+				colour = if each.open == 0 then Look.good elseif on then Look.text else Look.dim,
+				align = "right",
+			}
+		)
 	end
-	Look.button(sheet, x, under, w, buttonH, s, {
-		text = if all > 0 then "Insure everything" else "Everything is insured",
-		note = if all > 0 then `{Sheet.number(all)} Marks` else nil,
-		noteColour = if money >= all then Look.ink else Look.bad,
-		noteSize = Look.body,
+	if #rows == 0 then
+		local top = y + (most // 2 - 1) * h
+		Page.word(sheet, x, top, w, h, s, "You carry nothing that can be insured. Free start gear can't.", {
+			colour = Look.dim,
+			align = "middle",
+		})
+	end
+
+	-- The sum, the button and what it means.
+	local buttonH, can = px(66), #ids > 0 and money >= sum
+	Page.word(sheet, x, foot, w, px(44), s, if #ids > 0 then "Together" else "", { colour = Look.dim })
+	Page.pager(sheet, area, x + px(500), foot, page, pages, "page")
+	if #ids > 0 then
+		Page.word(sheet, x + w - px(320), foot, px(304), px(44), s, `{Sheet.number(sum)} Marks`, {
+			size = 34,
+			bold = true,
+			colour = if can then Look.text else Look.bad,
+			align = "right",
+		})
+	end
+	Look.button(sheet, x, foot + px(54), w, buttonH, s, {
+		text = if #ids > 0
+			then (if things == 1 then "Insure 1 thing" else `Insure {things} things`)
+			elseif open > 0 then "Tick what you want to insure"
+			elseif #rows > 0 then "Everything is insured"
+			else "Nothing to insure",
 		size = 32,
 		main = true,
-		middle = all == 0,
-		action = if all > 0 and money >= all then { name = "insure", arg = nil } else nil,
+		middle = true,
+		action = if can then { name = "insure", arg = if #ids < open then ids else nil } else nil,
 	})
+	local hours = Insurance.TAKES // 3600
 	local note =
-		"If you die and nobody carries it out, it comes back in a parcel. It stays insured until then."
+		`If you die and nobody carries it out, it comes back after {hours} hours. It stays insured until you lose it.`
 	for i, line in Look.lines(note, w, Look.small, s) do
-		Look.words(sheet, x, under + buttonH + px(12) + (i - 1) * px(28), w, s, line, {
+		Look.words(sheet, x, foot + px(134) + (i - 1) * px(28), w, s, line, {
 			size = Look.small,
 			colour = Look.dim,
 		})
 	end
 end
 
+-- Everything on its way, the first to arrive on top.
 local function parcels(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local s, px = area.s, area.px
-	local x, w = area.x + px(RIGHT), px(RIGHT_W)
-	local y = Look.heading(sheet, x, area.y, w, s, "Parcels")
-	if #view.parcels == 0 then
-		for _, line in
-			Look.lines(
-				"Nothing is on its way. What comes back from a raid or the market waits here.",
-				w,
-				Look.body,
-				s
-			)
-		do
-			y = Look.words(sheet, x, y, w, s, line, { colour = Look.dim })
-		end
+	local w = px(RIGHT_W)
+	local x = area.x + area.w - w
+	local y = Look.heading(sheet, x, area.y, w, s, "On its way to you")
+	local list = table.clone(view.parcels)
+	table.sort(list, function(a: Parcels.Parcel, b: Parcels.Parcel): boolean
+		return if a.at == b.at then a.id < b.id else a.at < b.at
+	end)
+	if #list == 0 then
+		local h = px(120)
+		Look.surface(sheet, x, y, w, h)
+		Page.word(sheet, x, y, w, h, s, "Nothing is on its way", { colour = Look.dim, align = "middle" })
 	end
-	local h, pad = px(138), px(16)
-	for i, parcel in view.parcels do
-		local last = i == #view.parcels
+	local h, pad = px(144), px(14)
+	for i, parcel in list do
+		local last = i == #list
 		if y + h + (if last then 0 else px(40)) > area.bottom then
-			Look.words(sheet, x, y, w, s, `and {#view.parcels - i + 1} more`, { colour = Look.dim })
+			Look.words(sheet, x, y, w, s, `and {#list - i + 1} more`, { colour = Look.dim })
 			break
 		end
 		local here = view.unix >= parcel.at
@@ -133,46 +208,63 @@ local function parcels(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		if here then
 			Sheet.box(sheet, x, y, px(5), h, Look.amber)
 		end
-		Look.words(sheet, x + pad, y + px(10), w - px(250), s, FROM[parcel.from], { bold = true })
-		Look.words(
+		local left, strip = x + pad + px(4), px(46)
+		Page.word(sheet, left, y, w - px(220), strip, s, FROM[parcel.from], { bold = true })
+		Page.word(
 			sheet,
-			x + pad,
-			y + px(12),
-			w - pad * 2,
+			x + w - pad - px(250),
+			y,
+			px(250),
+			strip,
 			s,
-			if here
-				then `Waits another {Page.time(parcel.till - view.unix)}`
-				else `Here in {Page.time(parcel.at - view.unix)}`,
-			{ size = Look.small, colour = if here then Look.amber else Look.dim, align = "right" }
+			if here then "It's here" else Page.time(parcel.at - view.unix),
+			{ bold = true, colour = if here then Look.amber else Look.text, align = "right" }
 		)
-		local at, size = x + pad, px(72)
+		Sheet.box(sheet, x, y + strip, w, 1, Look.line, 0.4)
+		local at, size, top = left, px(74), y + strip + px(12)
+		-- The button takes the place of the last pictures.
+		local shown = if here then SHOWN - 2 else SHOWN
 		for j, item in parcel.items do
-			if j > SHOWN then
-				Page.word(sheet, at + px(4), y + px(52), px(60), size, s, `+{#parcel.items - SHOWN}`, {
+			if j > shown then
+				Page.word(sheet, at + px(4), top, px(60), size, s, `+{#parcel.items - shown}`, {
 					colour = Look.dim,
 				})
 				break
 			end
 			local count = item.count or 1
 			local note = if count > 1 then Sheet.number(count) else nil
-			local wide = if note then px(96) else size
-			Page.thing(sheet, area, at, y + px(52), wide, size, item.id, note)
-			at += wide + px(6)
+			Page.thing(sheet, area, at, top, size, size, item.id, note)
+			at += size + px(6)
 		end
 		if here then
-			Look.button(sheet, x + w - pad - px(150), y + px(60), px(150), px(56), s, {
+			local buttonW = px(150)
+			local right = x + w - pad - buttonW
+			Look.button(sheet, right, top, buttonW, px(46), s, {
 				text = "Collect",
 				middle = true,
 				action = { name = "collect", arg = parcel.id },
 			})
+			Look.words(
+				sheet,
+				right - px(60),
+				top + px(50),
+				buttonW + px(60),
+				s,
+				`{Page.time(parcel.till - view.unix)} left`,
+				{
+					size = Look.small,
+					colour = Look.dim,
+					align = "right",
+				}
+			)
 		end
-		y += h + px(GAP + 2)
+		y += h + px(8)
 	end
 end
 
 function InsuranceLayout.solve(view: View): Sheet.Sheet
 	local loaded = view.person ~= nil and view.stash ~= nil
-	local sheet, area = Page.start(view.width, view.height, if loaded then { 800, 1272 } else nil, Page.VEIL)
+	local sheet, area = Page.start(view.width, view.height, if loaded then CLEAR else nil, Page.VEIL)
 	if loaded then
 		insure(sheet, area, view)
 		parcels(sheet, area, view)

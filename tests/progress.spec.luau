@@ -9,6 +9,7 @@ local Levels = harness.shared("Progress/Levels")
 local Awards = harness.shared("Progress/Awards")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
+local Set = harness.shared("Menu/Set")
 local Needs = harness.shared("Progress/Needs")
 local Quests = harness.shared("Progress/Quests")
 local Sheet = harness.shared("Menu/Sheet")
@@ -336,13 +337,13 @@ return {
 		end
 	end,
 	["a spot counts as built when the map has it"] = function()
-		local there: { [string]: boolean } = {}
+		local there: { [string]: string } = {}
 		local zones: { [string]: boolean } = {}
 		for _, area in harness.shared("Map").areas do
 			zones[area.zone] = true
 			for _, mark in area.build().marks do
 				if mark.tag == "QuestSpot" then
-					there[mark.attributes.Id] = true
+					there[mark.attributes.Id] = area.zone
 				end
 			end
 		end
@@ -350,7 +351,8 @@ return {
 			assert(zone.built == (zones[zone.area] == true), `set built for {zone.id} in Progress/Zones`)
 		end
 		for _, spot in Spots.list do
-			assert(spot.built == (there[spot.id] == true), `set built for {spot.id} in Progress/Spots`)
+			assert(spot.built == (there[spot.id] ~= nil), `set built for {spot.id} in Progress/Spots`)
+			assert(there[spot.id] == spot.area, `{spot.id} is in {there[spot.id]}`)
 		end
 	end,
 	["leaving something needs the thing and the place"] = function()
@@ -376,7 +378,10 @@ return {
 		assert(not Quests.take(progress, today[2].id, NOW + DAY), "yesterday's")
 		Quests.tidy(progress, NOW + DAY)
 		assert(progress.quests[today[1].id], "gone too early")
-		assert(#QuestLayout.list(progress, "today", NOW + DAY) >= 5)
+		local daily = QuestLayout.daily(progress, NOW + DAY)
+		assert(#daily == 5 and daily[5].id == today[1].id)
+		assert(QuestLayout.shown(progress, "all", nil, today[1].id, NOW + DAY).id == today[1].id)
+		assert(QuestLayout.shown(progress, "all", nil, today[2].id, NOW + DAY).id ~= today[2].id, "ran out")
 		Quests.tidy(progress, NOW + 2 * DAY)
 		assert(progress.quests[today[1].id] == nil)
 		Quests.tidy(progress, NOW + 9 * DAY)
@@ -464,6 +469,34 @@ return {
 			end
 		end
 	end,
+	["your soldier stands between the tabs and their name, beside the numbers"] = function()
+		for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1280, 720 }, { 1821, 1366 }, { 3440, 1440 } } do
+			local width, height = size[1], size[2]
+			local shot = PlayerLayout.soldier(width, height)
+			local tall = (shot.bottom - shot.top) * height
+			local left, right = shot.x * width - tall * 0.38, shot.x * width + tall * 0.38
+			assert(tall > height * 0.4 and left >= 0)
+			local sheet =
+				PlayerLayout.solve({ width = width, height = height, name = "Me", progress = Quests.new() })
+			local tabs, most = 0, 0
+			for _, e in sheet do
+				most = if e.y > 70 then math.max(most, if e.line then e.x + e.w else 0) else most
+				local aside = e.x >= right or e.x + e.w <= left
+				local apart = e.y + e.h <= shot.top * height or e.y >= shot.bottom * height
+				assert(e.text == nil or aside or apart, `{e.text} is on the soldier`)
+				tabs += if e.action and e.action.name == "playerTab" then 1 else 0
+			end
+			assert(tabs == #PlayerLayout.tabs, "the other tabs, and the way to all awards")
+			assert(width > 2000 or most >= width - 40 * math.min(width / 1920, height / 1080), "free space")
+		end
+	end,
+	["a skill says how long it can rest"] = function()
+		local saved: any = { medic = { points = Skills.start(12), day = 10 } }
+		saved.hands = { points = Skills.start(20), day = 10 }
+		assert(Skills.rest(saved, "medic", 10) == 3 and Skills.rest(saved, "medic", 12) == 1)
+		assert(Skills.rest(saved, "medic", 40) == 0)
+		assert(Skills.rest(saved, "hands", 40) == nil and Skills.rest(saved, "recoil", 40) == nil)
+	end,
 	["awards are read off what somebody has done"] = function()
 		local new = Quests.new()
 		assert(next(Awards.reached(new)) == nil)
@@ -483,35 +516,129 @@ return {
 			assert(now <= award.goal)
 		end
 	end,
-	["the quest screen fits on every window and its buttons work"] = function()
-		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
-			local progress = at(20)
+	["a quest says where it takes you and how far it is"] = function()
+		assert(Quests.where(Quests.get("qm_first")) == "Anywhere")
+		assert(Quests.where(Quests.get("qm_town")) == "Town centre")
+		assert(Quests.where(Quests.get("qm_station")) == "Town centre")
+		assert(Quests.where(Quests.get("qm_eyes")) == "Several places")
+		assert(Quests.where(Quests.get("tinker_dispatcher")) == "Several places")
+		assert(Quests.where(Quests.get("broker_toll")) == "South Checkpoint")
+		local progress = at(20)
+		local quest = Quests.get("qm_station")
+		assert(Quests.share(progress, quest) == 0)
+		progress.quests.qm_station = { counts = { 1, 2, 0 } }
+		assert(math.abs(Quests.share(progress, quest) - 0.5) < 1e-9)
+		finished(progress, "qm_station")
+		assert(Quests.share(progress, quest) == 1)
+	end,
+	["the quest table is filtered, and what needs you comes first"] = function()
+		local progress = at(6)
+		finished(progress, "qm_first")
+		progress.quests.qm_return = { counts = { 2 } }
+		progress.quests.ilse_bandages = { counts = { 1 } }
+		local all = QuestLayout.list(progress, "all")
+		assert(#all == #Quests.list and all[1].id == "qm_return" and all[2].id == "ilse_bandages")
+		assert(all[#all].id == "qm_first")
+		local sum = 0
+		for _, filter in { "active", "open", "done" } do
+			sum += #QuestLayout.list(progress, filter)
+		end
+		assert(#QuestLayout.list(progress, "active") == 2 and #QuestLayout.list(progress, "done") == 1)
+		assert(sum < #all, "the locked ones are only under all")
+		for _, quest in QuestLayout.list(progress, "all", "tinker") do
+			assert(quest.trader == "tinker")
+		end
+		-- One that was just taken stays in view, though it left the filter.
+		assert(QuestLayout.shown(progress, "open", nil, "ilse_bandages", NOW).id == "ilse_bandages")
+	end,
+	["the trader's face stands in its frame on every window"] = function()
+		for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1280, 720 }, { 1024, 768 }, { 2560, 1080 } } do
+			local w, h = size[1], size[2]
+			local shot = QuestLayout.shot(w, h)
+			local eye = Set.camera(shot, w / h)
+			local half = math.tan(math.rad(shot.field / 2))
+			local s = math.min(w / 1920, h / 1080)
+			local function seen(y: number): (number, number)
+				local at = eye:PointToObjectSpace(harness.Vector3.new(0, y, 0))
+				return (1 + at.X / -at.Z / (half * w / h)) / 2 * w, (1 - at.Y / -at.Z / half) / 2 * h
+			end
+			local left = (w - 1920 * s) / 2 + 1144 * s
+			for _, y in { 3.2, 5.4 } do
+				local px, py = seen(y)
+				assert(px > left + 60 * s and px < left + 140 * s, `{px} at {w}`)
+				assert(py > 84 * s and py < 316 * s, `{py} at {w}`)
+			end
+		end
+	end,
+	["the quest page fits on every window and its buttons work"] = function()
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1280, 720 }, { 1024, 768 }, { 3840, 2160 } } do
 			local names: { [string]: boolean } = {}
-			for _, tab in QuestLayout.tabs do
-				for _, quest in QuestLayout.list(progress, tab.id, NOW) do
-					local view = {
-						width = size[1],
-						height = size[2],
-						unix = NOW,
-						progress = progress,
-						stash = stash({ { id = "bandage", found = true } }),
-						tab = tab.id,
-						chosen = quest.id,
-						news = { "Level 21" },
-					}
-					for _, e in QuestLayout.solve(view) do
-						assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1], e.text)
-						assert(e.y + e.h <= size[2], `{quest.id}: {e.text} is {e.y + e.h}`)
-						if e.action then
-							names[e.action.name] = true
+			local function look(progress: any, quest: any, scroll: number): any
+				local view: any = {
+					width = size[1],
+					height = size[2],
+					unix = NOW,
+					progress = progress,
+					stash = stash({ { id = "bandage", found = true } }),
+					filter = "all",
+					chosen = quest.id,
+					scroll = scroll,
+					news = { "Level 21" },
+				}
+				local sheet, window = QuestLayout.solve(view)
+				local s = math.min(size[1] / 1920, size[2] / 1080)
+				for i, e in sheet do
+					local inside = e.within == nil
+					assert(e.x >= 0 and e.x + e.w <= size[1], e.text)
+					assert(not inside or e.y + e.h <= size[2], `{quest.id}: {e.text} is {e.y + e.h}`)
+					-- Letters are never cut off, nor behind the strip along the bottom.
+					if e.text and e.look then
+						local wide = (utf8.len(e.text) :: number) * e.size * 0.42
+						assert(wide <= e.w + 1, `{quest.id}: "{e.text}" is {wide} in {e.w}`)
+						if e.x > size[1] / 2 and e.size < 30 * s and e.y < size[2] - 60 * s then
+							assert(e.y + e.h <= size[2] - 60 * s, `{quest.id}: {e.text} is too low`)
 						end
 					end
+					if e.action then
+						names[e.action.name] = true
+						local bottom = if e.within then e.within.bottom else e.y + e.h
+						local top = if e.within then math.max(e.y, e.within.top) else e.y
+						if e.y + 2 < bottom and e.y + e.h - 2 > top then
+							local y = (math.max(e.y, top) + math.min(e.y + e.h, bottom)) / 2
+							local _, hit = Sheet.at(sheet, e.x + e.w / 2, y)
+							assert(hit == i, `{quest.id}: {e.action.name} can't be hit`)
+						end
+					end
+				end
+				return window
+			end
+			-- Nothing taken yet, and in the middle of everything.
+			for _, progress in { at(1), at(20) } do
+				local before = {}
+				for _, list in { QuestLayout.list(progress, "all"), QuestLayout.daily(progress, NOW) } do
+					for _, quest in list do
+						table.insert(before, quest)
+					end
+				end
+				for i, quest in before do
+					look(progress, quest, i * 40)
 					if Quests.status(progress, quest) == "open" then
 						Quests.take(progress, quest.id, NOW)
+						look(progress, quest, 0)
+						for t, task in quest.tasks do
+							progress.quests[quest.id].counts[t] = Quests.needed(task)
+						end
+						local window = look(progress, quest, 1e6)
+						assert(window.most > 0 and window.h > 0)
+						if i % 2 == 0 then
+							finished(progress, quest.id)
+						end
 					end
 				end
 			end
-			assert(names.take and names.tab and names.choose and names.go)
+			for _, name in { "take", "give", "finish", "filter", "trader", "choose", "go" } do
+				assert(names[name], `nothing to {name}`)
+			end
 		end
 		local loading = QuestLayout.solve({
 			width = 1366,
@@ -519,8 +646,9 @@ return {
 			unix = NOW,
 			progress = nil,
 			stash = nil,
-			tab = "ilse",
+			filter = "all",
 			chosen = nil,
+			scroll = 0,
 			news = {},
 		})
 		assert(Sheet.at(loading, 0, 0) == nil)

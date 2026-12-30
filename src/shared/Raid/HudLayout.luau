@@ -1,15 +1,15 @@
 --!strict
--- Everything the raid shows on screen: waiting for the others, the clock and
--- the ways out, and what the extract you stand in says. What is about yourself
+-- Everything the raid shows on screen: waiting for the others and the first words
+-- (Raid/ArriveLayout), the clock and the ways out, and what the extract you stand in says. What is about yourself
 -- (body, breath, magazine) is in Raid/StatusLayout, how it ended in Raid/EndLayout. The top
 -- middle is left free for the compass, and nothing stands over the gun.
+local ArriveLayout = require("./ArriveLayout")
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
-local Story = require("./Story")
 local Style = require("../Menu/Style")
 
 export type View = {
@@ -20,10 +20,14 @@ export type View = {
 	phase: "waiting" | "running" | "over",
 	here: number,
 	expected: number,
+	place: string, -- what it is called, and how it is there: "Evening, 16:49"
+	when: string,
+	waited: number, -- seconds, for the others
+	mates: { { name: string, here: boolean } }, -- your squad, you first
+	arrived: number?, -- seconds since you stand there
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	showing: boolean, -- the clock and the ways out
-	me: Vector3?,
 	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number? }?,
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
@@ -51,7 +55,6 @@ local HudLayout = {}
 local QUESTS = 5 -- at most this many lines
 local TOP = 58 -- pixels the compass needs, at every size
 
--- What a new player has to know, while there is time to read it.
 HudLayout.KEYS = {
 	"[Right mouse]  Aim",
 	"[R]  Change the magazine",
@@ -67,14 +70,6 @@ HudLayout.KEYS = {
 	"[O]  Time and ways out",
 	"[P]  Settings and all keys",
 }
-local WINDS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
-
--- North on the map is -Z.
-function HudLayout.heading(from: Vector3, to: Vector3): string
-	local turn = math.atan2(to.X - from.X, -(to.Z - from.Z)) / (math.pi / 4)
-	return WINDS[math.floor(turn + 0.5) % 8 + 1]
-end
-
 local function itemName(id: string): string
 	local def = Items.get(id)
 	return if def then def.name else id
@@ -111,25 +106,68 @@ end
 
 local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	-- With a look at the place behind it (client/Outlook).
-	Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 0.5 * (view.outlook or 0))
-	local w = px(1200, s)
-	local x, y = math.floor((view.width - w) / 2), math.floor(view.height * 0.24)
-	y = Look.words(sheet, x, y, w, s, "HALVARD", { size = 84, bold = true })
-	local text = if view.here >= view.expected
-		then "Going in"
-		else `Waiting for the others, {view.here} of {view.expected} are here`
-	y = Look.words(sheet, x, y, w, s, text, { size = Look.head, colour = Look.dim }) + px(20, s)
-	bar(sheet, x, y, w, s, view.here / math.max(1, view.expected))
-	y += px(70, s)
-	local column, row = math.floor(w / 3), px(54, s)
-	local tall = math.ceil(#HudLayout.KEYS / 3)
+	local width, height = view.width, view.height
+	Sheet.box(sheet, 0, 0, width, height, Look.back, 0.75 * (view.outlook or 0))
+	ArriveLayout.shade(sheet, width, height)
+	local edge = px(ArriveLayout.EDGE, s)
+	local top = px(76, s)
+	local y = ArriveLayout.title(sheet, edge, top, width - edge * 2, s, view.place, view.when) + px(52, s)
+	if #view.mates > 1 then
+		local w, row = px(440, s), px(46, s)
+		y = Look.heading(sheet, edge, y, w, s, "Squad")
+		for _, mate in view.mates do
+			local colour = if mate.here then Look.good else Look.dim
+			Sheet.box(sheet, edge, y + px(6, s), px(5, s), px(28, s), colour)
+			Look.words(sheet, edge + px(20, s), y + px(4, s), w * 0.65, s, mate.name, { bold = true })
+			Look.words(sheet, edge, y + px(4, s), w, s, if mate.here then "Here" else "On the way", {
+				colour = colour,
+				align = "right",
+			})
+			y += row
+		end
+	end
+	-- What a new player has to know, while there is time to read it.
+	local w, row, pad = px(400, s), px(41, s), px(26, s)
+	local x, ky = width - edge - pad - w, top + px(22, s)
+	table.insert(
+		sheet,
+		{
+			x = x - pad,
+			y = ky - pad,
+			w = w + pad * 2,
+			h = #HudLayout.KEYS * row + px(50, s) + pad * 2,
+			fill = Look.back,
+			fade = 0.35,
+		} :: Sheet.Element
+	)
+	ky = Look.heading(sheet, x, ky, w, s, "Keys") + px(8, s)
 	for i, line in HudLayout.KEYS do
 		local shown = if view.keys then view.keys(line) else line
 		local key, does = string.match(shown, "^%[(.-)%]%s*(.*)$")
-		local keyW = px(130, s)
-		local kx, ky = x + (i - 1) // tall * column, y + (i - 1) % tall * row
-		Look.words(sheet, kx, ky, keyW, s, key or "", { bold = true })
-		Look.words(sheet, kx + keyW, ky, column - keyW, s, does or "", { colour = Look.dim })
+		local keyW = px(140, s)
+		Look.words(sheet, x, ky + (i - 1) * row, keyW, s, key or "", { bold = true })
+		Look.words(sheet, x + keyW, ky + (i - 1) * row, w - keyW, s, does or "", { colour = Look.dim })
+	end
+	local all = view.here >= view.expected
+	ArriveLayout.wait(sheet, edge, width - edge, height, width, s, {
+		doing = if all then "Going in" else "Waiting for players",
+		note = `{view.here} of {view.expected} are here`,
+		clock = view.waited,
+		clockNote = "waited so far",
+		share = view.here / math.max(1, view.expected),
+	})
+end
+
+-- Where and when one is, for the first seconds.
+local function arrived(sheet: Sheet.Sheet, view: View, s: number)
+	local gone = ArriveLayout.gone(view.arrived :: number)
+	if gone < 1 then
+		local lines = { view.when, ArriveLayout.date(view.now) }
+		if view.name then
+			table.insert(lines, view.name)
+		end
+		local x = px(StatusLayout.EDGE, s)
+		ArriveLayout.arrived(sheet, x, math.floor(view.height * 0.3), s, view.place, lines, gone)
 	end
 end
 
@@ -178,7 +216,7 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def and (not exit.open or HudLayout.asks(def) ~= "") then
-			w = px(500, s)
+			w = px(420, s)
 		end
 	end
 	for i = 1, math.min(#view.quests, QUESTS) do
@@ -202,20 +240,10 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def then
-			local where = ""
-			if view.me then
-				local metres = (exit.position - view.me).Magnitude / Story.METRE
-				where = `{HudLayout.heading(view.me, exit.position)}  {math.floor(metres + 0.5)} m`
-			end
 			local note = if exit.open then HudLayout.asks(def) else "Closed today"
 			local colour = if exit.open then Look.text else Look.dim
-			Look.words(sheet, x, y, px(205, s), s, def.name, { colour = colour })
-			Look.words(sheet, x + px(210, s), y, px(165, s), s, note, { colour = Look.dim })
-			Look.words(sheet, x + w - px(120, s), y, px(120, s), s, where, {
-				bold = exit.open,
-				colour = colour,
-				align = "right",
-			})
+			Look.words(sheet, x, y, w, s, def.name, { colour = colour })
+			Look.words(sheet, x, y, w, s, note, { colour = Look.dim, align = "right" })
 		end
 		y += row
 	end
@@ -325,6 +353,9 @@ function HudLayout.solve(view: View): Sheet.Sheet
 		waiting(sheet, view, s)
 	else
 		StatusLayout.draw(sheet, view.width, view.height, s, view.status)
+		if view.arrived then
+			arrived(sheet, view, s)
+		end
 		if view.phase == "running" then
 			if view.showing then
 				clock(sheet, view, s)

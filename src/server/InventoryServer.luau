@@ -17,6 +17,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Saves = require("./Saves")
 local Sight = require(ReplicatedStorage.Shared.Sight)
+local Tidy = require(ReplicatedStorage.Shared.Inventory.Tidy)
 local Types = require(ReplicatedStorage.Shared.Items.Types)
 
 type Item = Items.Item
@@ -740,7 +741,7 @@ local actions: { [string]: Action } = {
 		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player, unknown)
 		return nil
 	end,
-	-- root, magazine, ammo stack, count
+	-- root, magazine, ammo stack, count, where the ammo is if that is somewhere else
 	load = function(player, args)
 		local root, mag, ammo, count = args[1], args[2], args[3], args[4]
 		if type(mag) ~= "string" or type(ammo) ~= "string" or type(count) ~= "number" then
@@ -751,12 +752,17 @@ local actions: { [string]: Action } = {
 		end
 		byHand(player, math.floor(count), function()
 			local now = reach(player, root)
-			if now == nil then
+			local from = if args[5] == nil then now else reach(player, args[5])
+			if now == nil or from == nil then
 				return "gone"
 			end
-			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1)
+			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1, from.item)
 			if problem == nil then
-				changed(now)
+				if from == now then
+					changed(now)
+				else
+					changed(now, from)
+				end
 				for _, listener in roundListeners do
 					task.spawn(listener, player)
 				end
@@ -813,6 +819,18 @@ local actions: { [string]: Action } = {
 			return nil
 		end)
 		return nil
+	end,
+	-- the stash: everything in it in order, only in the lobby
+	tidy = function(player, args)
+		local root = reach(player, args[1])
+		if root == nil or not root.safe or root == people[player] then
+			return "gone"
+		end
+		local problem = Tidy(root.item)
+		if problem == nil then
+			changed(root)
+		end
+		return problem
 	end,
 	-- root, closed box
 	unpack = function(player, args)

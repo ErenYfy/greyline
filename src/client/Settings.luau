@@ -23,6 +23,9 @@ local function apply()
 	Ears.setVolume(now.all * now.world)
 	MenuSounds.setVolume(now.all * now.menu)
 	Input.setKeys(now.keys)
+	Input.latch("aim", now.aimPress)
+	Input.latch("leanLeft", now.leanPress)
+	Input.latch("leanRight", now.leanPress)
 end
 
 function Settings.get(): Rules.Settings

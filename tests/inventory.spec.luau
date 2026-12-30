@@ -213,6 +213,14 @@ return {
 		ok(Inventory.loadMagazine(stash, mag.uid, tracer.uid, 5))
 		local out = Inventory.unloadMagazine(stash, mag.uid, uid)
 		assert(out.id == "ammo_556_t" and out.count == 5 and #mag.rounds == 25)
+		-- The rounds may lie somewhere else than the magazine.
+		local crate, more = new("@crate"), new("ammo_556_fmj", 3)
+		ok(Inventory.put(crate, more, at(crate, 0, 0)))
+		refused(Inventory.loadMagazine(stash, mag.uid, more.uid, 1), "gone")
+		ok(Inventory.loadMagazine(stash, mag.uid, more.uid, 1, crate))
+		assert(more.count == 2 and #mag.rounds == 26)
+		ok(Inventory.loadMagazine(stash, mag.uid, more.uid, 2, crate))
+		assert(Inventory.find(crate, more.uid) == nil and #mag.rounds == 28)
 	end,
 	["parts swap places with the ones on the gun"] = function()
 		local stash, gun = new("@stash"), new("ar556_sentry")
@@ -486,5 +494,38 @@ return {
 			end
 		end
 		assert(boxes >= 15, boxes) -- one for nearly every caliber some gun takes
+	end,
+	["a stash is put in order with nothing lost, or left as it is"] = function()
+		local Tidy = harness.shared("Inventory/Tidy")
+		local made = 0
+		local function new(id: string): any
+			made += 1
+			return Inventory.new(id, `tidy{made}`)
+		end
+		local stash = new("@stash")
+		for _, id in { "bandage", "vk47_bastion", "marks", "daypack", "pliers", "ar556_sentry", "bandage" } do
+			assert(Inventory.add(stash, new(id)) == nil)
+		end
+		local bag = Inventory.first(stash, "daypack")
+		assert(Inventory.add(bag, new("pliers")) == nil)
+		stash.grids[1][2].y += 9 -- somewhere far down
+		assert(Tidy(stash) == nil and #stash.grids[1] == 7)
+		audit({ stash })
+		assert(#Inventory.repair(stash) == 0, "something lies on something else")
+		assert(#bag.grids[1] == 1, "what is in a bag stays there")
+		local first = stash.grids[1][1]
+		assert(first.x == 0 and first.y == 0 and Items.get(first.item.id).gun, "guns come first")
+		assert(stash.grids[1][7].item.id == "marks")
+		-- To the last cell.
+		local full = new("@stash")
+		while Inventory.add(full, new("pliers")) == nil do
+		end
+		local count, before = #full.grids[1], full.grids[1]
+		assert(Tidy(full) == nil and #full.grids[1] == count and #Inventory.repair(full) == 0)
+		-- More than there is room for, as nobody could have it: nothing moves.
+		before = full.grids[1]
+		table.insert(before, { item = new("vk47_bastion"), x = 0, y = 0, turned = false })
+		assert(Tidy(full) == "tidy" and full.grids[1] == before)
+		assert(Tidy(new("daypack")) == "gone")
 	end,
 }

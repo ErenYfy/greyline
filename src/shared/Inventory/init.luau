@@ -601,9 +601,16 @@ local function setFree(mag: Item, count: number)
 	mag.freeRounds = if count > 0 then count else nil
 end
 
--- Presses rounds from a stack into a magazine.
-function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, count: number): Problem?
-	local mag, stack = Inventory.find(root, magazine), Inventory.find(root, ammo)
+-- Presses rounds from a stack into a magazine. The stack may lie somewhere else.
+function Inventory.loadMagazine(
+	root: Item,
+	magazine: string,
+	ammo: string,
+	count: number,
+	from: Item?
+): Problem?
+	local other = from or root
+	local mag, stack = Inventory.find(root, magazine), Inventory.find(other, ammo)
 	if mag == nil or stack == nil then
 		return "gone"
 	end
@@ -629,7 +636,7 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 	end
 	mag.item.rounds = rounds
 	if count == have then
-		take(root, stack)
+		take(other, stack)
 	else
 		stack.item.count = have - count
 	end

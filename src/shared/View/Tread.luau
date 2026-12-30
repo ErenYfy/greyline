@@ -86,8 +86,9 @@ function Tread.side(self: Tread, late: number?): number
 end
 
 -- With the sights up the head is held still, as well as that goes.
-function Tread.head(self: Tread, aim: number): Head
-	local steady = 1 - 0.7 * aim
+-- `share` is how much of it the player wants to see, 0 to 1. Knees give in all the same.
+function Tread.head(self: Tread, aim: number, share: number?): Head
+	local steady = (1 - 0.7 * aim) * (share or 1)
 	local walk = self.pace ^ 1.4 * steady
 	local lean = self.lean.position
 	return {

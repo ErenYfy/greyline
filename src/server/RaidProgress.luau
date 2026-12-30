@@ -147,17 +147,6 @@ local function blame(player: Player)
 	)
 end
 
--- The part of the map something is in, if it is in one.
-local function areaOf(at: Vector3): string?
-	for _, area in Map.areas do
-		local b = area.bounds
-		if at.X >= b.x0 and at.X <= b.x1 and at.Z >= b.z0 and at.Z <= b.z1 then
-			return area.zone
-		end
-	end
-	return nil
-end
-
 local function onDeath(character: Model, death: Health.Death)
 	local killer = death.by and Players:GetPlayerFromCharacter(death.by)
 	if death.player then
@@ -175,7 +164,7 @@ local function onDeath(character: Model, death: Health.Death)
 	local head = death.zone == "head"
 	Progress.addXp(killer, Levels.kill(who, head) * Home.help(killer, "xp"))
 	local body = character:FindFirstChild("HumanoidRootPart")
-	local area = if body and body:IsA("BasePart") then areaOf(body.Position) else nil
+	local area = if body and body:IsA("BasePart") then Map.where(body.Position) else nil
 	local progress, from = Progress.of(killer), middle(killer)
 	if progress then
 		local far: number? = nil

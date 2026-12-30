@@ -9,7 +9,9 @@ local roblox = require("@lune/roblox")
 local harness = require("./harness")
 local instances = require("./instances")
 local Inventory = harness.shared("Inventory")
+local Choice = harness.shared("Menu/ChoiceLayout")
 local Layout = harness.shared("Menu/InventoryLayout")
+local Moves = harness.shared("Menu/InventoryMoves")
 local Touch = harness.shared("Menu/Touch")
 local Zoom = harness.shared("Menu/Zoom")
 
@@ -23,6 +25,8 @@ local function thing(class: string, parent: any?): any
 		self.kids = {}
 	end
 	self.FindFirstAncestorOfClass = function() end
+	self.CaptureFocus = function() end
+	self.ReleaseFocus = function() end
 	return self
 end
 
@@ -113,6 +117,12 @@ local function client(width: number, height: number): any
 		MenuSounds = { play = nothing },
 		ProgressClient = { get = nothing },
 		Tripwires = { set = nothing },
+		Models = {
+			shelf = function()
+				return "Items"
+			end,
+			with = nothing, -- they never arrive
+		},
 		InventoryClient = {
 			person = function()
 				return person
@@ -142,6 +152,8 @@ local function client(width: number, height: number): any
 		UDim2 = UDim2,
 		Color3 = roblox.Color3,
 		Vector2 = Vector2,
+		Vector3 = roblox.Vector3,
+		CFrame = roblox.CFrame,
 		Font = roblox.Font,
 		ColorSequence = roblox.ColorSequence,
 		NumberSequence = roblox.NumberSequence,
@@ -172,6 +184,17 @@ local function client(width: number, height: number): any
 	end
 	load("Input").start()
 	load("Pointer").start()
+	-- The real one, which says what it was told.
+	local Turntable = load("Turntable")
+	local show, turn = Turntable.show, Turntable.turn
+	function Turntable.show(self: any, item: any)
+		world.shown = if item then item.uid else nil
+		show(self, item)
+	end
+	function Turntable.turn(self: any, by: any)
+		world.turned = by
+		turn(self, by)
+	end
 	local screen = load("InventoryScreen")
 	screen.start()
 	screen.open()
@@ -306,7 +329,22 @@ return {
 		world.finger(finger, "Ended", at)
 		assert(#world.asked == 0, "a tap moved something")
 		finger = {}
-		local line = Vector2.new(math.min(at.X, 844 - 214) + 20, at.Y + 10) -- "Take"
+		local _, box = Choice.solve({
+			width = 844,
+			height = 390,
+			scale = Zoom.scale(844, 390),
+			x = at.X,
+			y = at.Y,
+			name = "Bandage",
+			choices = Moves.choices(
+				{ me = world.person, ["@stash"] = world.stash },
+				"me",
+				"@stash",
+				world.stash.grids[1][2].item
+			),
+			why = {},
+		})
+		local line = Vector2.new(box.x + 20, box.y + 45) -- "Take", under the name of it
 		world.finger(finger, "Began", line)
 		world.pass(0.05)
 		world.finger(finger, "Ended", line)
@@ -372,6 +410,54 @@ return {
 		assert(world.bound == nil, "the cursor stays when the screen is closed")
 	end,
 
+	["the keys next to the menu do what they say"] = function()
+		local world = client(1920, 1080)
+		local input = world.input
+		local button = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = "Unknown" }
+		local function click()
+			input.InputBegan.fire(button, true)
+			world.pass(0.05)
+			input.InputEnded.fire(button)
+			world.pass(0.05)
+		end
+		-- Twice: a window with the thing in it, which can be turned and closed.
+		input.mouse = world.at("mag")
+		click()
+		assert(world.shown == nil)
+		click()
+		assert(world.shown == "mag" and #world.asked == 0)
+		input.mouse = Vector2.new(960, 400)
+		input.InputBegan.fire(button, true)
+		input.mouse = Vector2.new(990, 400)
+		world.pass(0.05)
+		input.InputEnded.fire(button)
+		assert(world.turned and world.turned.X ~= nil and #world.asked == 0)
+		-- What is behind it goes on working, and B or the cross shuts it.
+		input.mouse = world.at("bandage")
+		input.down = { LeftControl = true }
+		click()
+		assert(only(world).name == "pick" and world.shown == "mag")
+	end,
+
+	["shift and a drag ask how many, and enter says yes"] = function()
+		local world = client(1920, 1080)
+		local input = world.input
+		local button = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = "Unknown" }
+		input.mouse = world.at("ammo")
+		input.down = { LeftShift = true }
+		input.InputBegan.fire(button, true)
+		input.mouse = world.at("bandage") + Vector2.new(world.layout.cell * 4, world.layout.cell * 4)
+		world.pass(0.05)
+		input.InputEnded.fire(button)
+		assert(#world.asked == 0, "it didn't ask")
+		input.InputBegan.fire(
+			{ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Return },
+			false
+		)
+		local ask = only(world)
+		assert(ask.name == "move" and ask.args[5] == 20, tostring(ask.args[5]))
+	end,
+
 	["the mouse still drags, and picking up a phone mid-drag drops nothing"] = function()
 		local world = client(1920, 1080)
 		local input = world.input
@@ -391,5 +477,63 @@ return {
 		world.pass(0.05)
 		input.InputEnded.fire(button)
 		assert(#world.asked == 0, "it fell on the ground")
+	end,
+
+	["what lies over every page takes the press alone"] = function()
+		local world = client(1920, 1080)
+		local input = world.input
+		local button = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = "Unknown" }
+		local over, got = true, 0
+		world.load("Pointer").onCovered(function()
+			got += if over then 1 else 0
+			return over
+		end)
+		input.mouse = world.at("bandage")
+		input.down = { LeftControl = true }
+		local function click()
+			input.InputBegan.fire(button, true)
+			world.pass(0.05)
+			input.InputEnded.fire(button)
+			world.pass(0.05)
+		end
+		click()
+		assert(got == 1 and #world.asked == 0, "the page heard it too")
+		over = false
+		click()
+		assert(only(world).name == "pick")
+	end,
+
+	["pressed once it stays, until it's pressed again or you run"] = function()
+		local world = client(1920, 1080)
+		local Input = world.load("Input")
+		world.load("InventoryScreen").close()
+		local keyboard = Enum.UserInputType.Keyboard
+		local aim = { UserInputType = Enum.UserInputType.MouseButton2, KeyCode = "Unknown" }
+		local run = { UserInputType = keyboard, KeyCode = Enum.KeyCode.LeftShift }
+		local left = { UserInputType = keyboard, KeyCode = Enum.KeyCode.Q }
+		local right = { UserInputType = keyboard, KeyCode = Enum.KeyCode.E }
+		local function tap(key: any)
+			world.input.InputBegan.fire(key, false)
+			world.input.InputEnded.fire(key)
+		end
+		tap(aim)
+		assert(not Input.held("aim"), "it stays without having been asked to")
+		for _, action in { "aim", "leanLeft", "leanRight" } do
+			Input.latch(action, true)
+		end
+		tap(aim)
+		assert(Input.held("aim"))
+		tap(aim)
+		assert(not Input.held("aim"))
+		tap(aim)
+		tap(left)
+		assert(Input.held("aim") and Input.held("leanLeft"))
+		tap(right)
+		assert(Input.held("leanRight") and not Input.held("leanLeft"))
+		tap(run)
+		assert(not Input.held("aim") and not Input.held("leanRight"))
+		tap(aim)
+		Input.latch("aim", false)
+		assert(not Input.held("aim"), "it stays after switching back")
 	end,
 }

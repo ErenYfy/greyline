@@ -19,10 +19,10 @@ local FLY = 0.55 -- seconds from one view to the next
 -- In a raid it stands far above the map.
 local PLACE = CFrame.new(0, 3000, 0)
 
-type Place = { root: Folder?, asked: boolean, figure: Figure.Figure? }
+type Place = { root: Folder?, asked: boolean, figure: Figure.Figure?, drifter: Figure.Figure? }
 
 local function empty(): Place
-	return { root = nil, asked = false, figure = nil }
+	return { root = nil, asked = false, figure = nil, drifter = nil }
 end
 
 local lobby = empty()
@@ -118,6 +118,11 @@ function MenuPlace.stall(id: string?): Folder?
 	return if id then meant().root else nil
 end
 
+-- The next view is there at once.
+function MenuPlace.cut()
+	cut = true
+end
+
 -- Something else is shown: the light is as it was.
 function MenuPlace.hide()
 	if air.before == nil then
@@ -138,8 +143,9 @@ function MenuPlace.hide()
 end
 
 -- One frame. `shot` says where on the screen the soldier has to be; `alone` is
--- the place without them.
-function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?)
+-- the place without them. `side` moves them that many studs, and with `drifter`
+-- one of those stands there too, beside the middle by as much.
+function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?, side: number?, drifter: number?)
 	if shot.x ~= goal.x or shot.top ~= goal.top or shot.bottom ~= goal.bottom then
 		from, goal, flown = now, shot, 0
 	end
@@ -171,8 +177,19 @@ function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?)
 		place.root.Parent = workspace
 	end
 	if place.figure then
+		place.figure.side = side or 0
 		place.figure:frame(os.clock())
 		place.figure:show(not alone)
+	end
+	if drifter and place.root and place.drifter == nil then
+		place.drifter = Figure.new(place.root, "drifter")
+	end
+	if place.drifter then
+		if drifter then
+			place.drifter.side = drifter
+			place.drifter:frame(os.clock() + 1.3) -- they don't breathe as one
+		end
+		place.drifter:show(drifter ~= nil)
 	end
 end
 

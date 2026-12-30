@@ -34,6 +34,13 @@ for id, count in
 		copper_wire = 2,
 		multitool = 1,
 		duct_tape = 3,
+		electric_motor = 2,
+		relay_board = 1,
+		gas_analyser = 1,
+		pressure_gauge = 2,
+		lab_flask = 1,
+		fuel_canister = 2,
+		soldering_iron = 1,
 	}
 do
 	for _ = 1, if id == "marks" then 1 else count do
@@ -92,7 +99,7 @@ local function show(name: string, view: any)
 	local page = draw(Layout.solve(view), width, height, `url({behind}.png) center/cover`, icons)
 	fs.writeFile(`{folder}/hideout-{name}.html`, page)
 end
-show("above", { spots = spots })
+show("above", { spots = spots, pointed = "intel" })
 show("start", { spots = spots, state = Hideout.new() })
 show("walk", { walking = true, near = "workbench" })
 for _, room in { "workbench", "generator", "stash", "medical", "kitchen", "water" } do

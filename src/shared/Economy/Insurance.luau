@@ -5,8 +5,15 @@ local Items = require("../Items")
 
 type Item = Items.Item
 
--- Things of one kind that are carried, for the list on the screen.
-export type Row = { id: string, open: number, insured: number, price: number }
+-- Things of one kind that are carried, for the list on the screen. What is
+-- fitted to a thing belongs to it: a gun is one line with all its parts.
+export type Row = {
+	id: string,
+	open: number, -- how many aren't insured, or only partly
+	insured: number,
+	price: number, -- to insure the rest
+	worth: number, -- new, all of them
+}
 
 local Insurance = {}
 
@@ -14,14 +21,14 @@ Insurance.TAKES = 3 * 3600 -- seconds until lost gear is back
 local SHARE = 0.12 -- of what the thing costs
 local LEAST = 50
 
--- Anything that is worn or fitted, and magazines. Not the secure container:
+-- Anything that is worn, the parts of guns, and magazines. Not the secure container:
 -- it's never lost.
 function Insurance.covers(id: string): boolean
 	local def = Items.get(id)
 	if def == nil or table.find(def.slots, "secure" :: Items.Slot) then
 		return false
 	end
-	return #def.slots > 0 or def.magazine ~= nil
+	return #def.slots > 0 or def.magazine ~= nil or def.part ~= nil
 end
 
 function Insurance.price(id: string): number
@@ -29,56 +36,71 @@ function Insurance.price(id: string): number
 	return if def then math.max(LEAST, math.ceil(def.price * SHARE)) else 0
 end
 
--- What comes home anyway (Inventory.KEPT) doesn't count. Neither does the
--- free start gear.
-local function each(person: Item, visit: (item: Item) -> ())
-	local safe: { [string]: boolean } = {}
-	local worn: { [string]: Item } = person.parts or {}
-	for _, slot in Inventory.KEPT do
-		if worn[slot] then
-			Inventory.walk(worn[slot], function(item)
-				safe[item.uid] = true
-				return false
-			end)
+-- Things in the secure container and the special slots don't count, they come home anyway. Neither
+-- does the free start gear. `whole` is what a thing is fitted to, or the thing itself.
+local function each(person: Item, visit: (item: Item, whole: Item) -> ())
+	local function look(item: Item, whole: Item)
+		if not item.issued and Insurance.covers(item.id) then
+			visit(item, whole)
+		end
+		for _, part in item.parts or {} do
+			look(part, whole)
+		end
+		for _, grid in item.grids or {} do
+			for _, placed in grid do
+				look(placed.item, placed.item)
+			end
 		end
 	end
-	Inventory.walk(person, function(item)
-		if not safe[item.uid] and not item.issued and Insurance.covers(item.id) then
-			visit(item)
+	for slot, item in person.parts or {} do
+		if not table.find(Inventory.KEPT, slot) then
+			look(item, item)
 		end
-		return false
-	end)
+	end
+	for _, grid in person.grids or {} do
+		for _, placed in grid do
+			look(placed.item, placed.item)
+		end
+	end
 end
 
 function Insurance.rows(person: Item, owner: number): { Row }
 	local byId: { [string]: Row } = {}
 	local rows: { Row } = {}
-	each(person, function(item)
-		local row = byId[item.id]
+	local seen: { [Item]: "open" | "insured" } = {}
+	each(person, function(item, whole)
+		local row = byId[whole.id]
 		if row == nil then
-			row = { id = item.id, open = 0, insured = 0, price = 0 }
-			byId[item.id] = row
+			row = { id = whole.id, open = 0, insured = 0, price = 0, worth = 0 }
+			byId[whole.id] = row
 			table.insert(rows, row)
 		end
-		if item.insured == owner then
-			row.insured += 1
-		else
-			row.open += 1
+		local def = Items.get(item.id)
+		row.worth += if def then def.price else 0
+		local open = item.insured ~= owner
+		if open then
 			row.price += Insurance.price(item.id)
+		end
+		if seen[whole] == nil then
+			seen[whole] = if open then "open" else "insured"
+			row[if open then "open" else "insured"] += 1
+		elseif open and seen[whole] == "insured" then
+			seen[whole] = "open"
+			row.insured -= 1
+			row.open += 1
 		end
 	end)
 	table.sort(rows, function(a: Row, b: Row): boolean
-		local one, two = Insurance.price(a.id), Insurance.price(b.id)
-		return if one == two then a.id < b.id else one > two
+		return if a.worth == b.worth then a.id < b.id else a.worth > b.worth
 	end)
 	return rows
 end
 
--- The things that would be insured: one kind, or everything without an id.
-function Insurance.open(person: Item, owner: number, id: string?): ({ Item }, number)
+-- The things that would be insured: these lines of the list, or everything without any.
+function Insurance.open(person: Item, owner: number, ids: { string }?): ({ Item }, number)
 	local list: { Item }, price = {}, 0
-	each(person, function(item)
-		if item.insured ~= owner and (id == nil or item.id == id) then
+	each(person, function(item, whole)
+		if item.insured ~= owner and (ids == nil or table.find(ids, whole.id)) then
 			table.insert(list, item)
 			price += Insurance.price(item.id)
 		end
