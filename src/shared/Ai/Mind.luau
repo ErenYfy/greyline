@@ -886,7 +886,7 @@ local function decide(m: Mind, w: World, b: Body): Order
 	local lead = Memory.freshLead(m.memory, w.now)
 	if lead then
 		m.search = nil
-		return checking(m, w, b, lead)
+		return Natures.stay(m, w, b, lead.position) or checking(m, w, b, lead)
 	end
 	if m.search then
 		return searching(m, w, b, m.search)

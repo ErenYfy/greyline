@@ -223,13 +223,13 @@ function Enemy.new(spec: Spec): Enemy
 	body.model:SetAttribute("Low", true)
 	local light = HeadLight.of(Worn.list(person))
 	if light and HeadLight.kinds[light].work then
-		e.lamp = light
 		body.model:SetAttribute("HeadLight", light)
 	end
 	if gunItem then
 		Carry.arm(body.model, gunItem)
 		body.model:SetAttribute("Holding", gunItem.id)
 	end
+	e.lamp = body.model:GetAttribute("HeadLight") :: string?
 	if spec.to then
 		Mind.sent(e.mind, Enemy.world(e), spec.to)
 	end
@@ -439,14 +439,14 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
 	e.model:SetAttribute("Mood", Mood.of(order))
-	if e.lamp then
-		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)
-	end
 	if arms and CALM[order.state] and arms.refills <= 0 then
 		arms.refills = 1 -- finds something to load in a quiet moment
 	end
 	if e.light then
 		e.model:SetAttribute("Lamps", if CALM[order.state] then nil else "light")
+	end
+	if e.lamp then
+		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)
 	end
 	e.model:SetAttribute("Crouched", order.crouch)
 	if order.say then
@@ -735,9 +735,8 @@ function Enemy.finish(e: Enemy)
 	e.turn:Destroy()
 	e.model:SetAttribute("Doing", nil)
 	e.model:SetAttribute("Mood", nil)
-	-- The lamp dies with him: from far off that is how it shows.
-	e.model:SetAttribute("HeadLight", nil)
 	e.model:SetAttribute("Lamps", nil)
+	e.model:SetAttribute("HeadLight", nil)
 end
 
 return Enemy

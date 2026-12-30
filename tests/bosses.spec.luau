@@ -179,7 +179,7 @@ return {
 	end,
 	["the night shift puts its lamps out, and the Foreman's comes on before he does"] = function()
 		local charges, shielded, watched = 0, 0, 0
-		for seed = 1, 6 do
+		for seed = 1, 9 do
 			local a, party = shift(seed)
 			local boss = party[1]
 			a:run(4)
@@ -195,6 +195,9 @@ return {
 				a:step()
 				for _, p in party do
 					known = known or (if p.order.target then a.now else nil)
+				end
+				if not harness.shared("Ai/Squad").alarmed(boss.mind.squad, a.now) then
+					known = nil -- it went quiet, they light up again
 				end
 				if known == nil or a.now < known + 0.6 then
 					continue
