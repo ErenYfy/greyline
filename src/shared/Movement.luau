@@ -13,6 +13,8 @@ Movement.CROUCH_COUNTS = 0.5 -- from here on it is quiet and hard to see
 Movement.PRONE = 2.6
 Movement.AIM = 0.62 -- multiplier with the sights up
 Movement.JUMP = 24 -- upward speed
+Movement.PACE_LEAST = 0.3 -- the slowest walk the wheel sets, as a share of the usual one
+Movement.PACE_STEP = 0.1
 Movement.ASKEW = 0.86 -- multiplier straight to the side
 Movement.BACK = 0.7 -- and backwards
 
@@ -23,6 +25,17 @@ Movement.GAIN_RUN = 9 -- from a walk on up
 Movement.LOSE = 38
 Movement.AIR = 5 -- off the ground there is nothing to push against
 Movement.LADEN = 0.4 -- how much of it a full load takes away
+Movement.GRIP = 34 -- sideways, to bring a run round
+Movement.BITE = 1.2 -- how much of a run a turn costs: this for every radian, falling off
+Movement.WEIGHS = 0.6 -- leaning, getting up and down take this much longer with a full load
+Movement.SINKS = 0.25 -- a full load takes this much of the jump
+
+-- Coming down hard costs speed for a moment.
+Movement.FELT = 12 -- studs per second a landing starts to be felt in the legs at
+local HARDEST = 55 -- a drop of about 8 studs
+local STUMBLE = 0.7 -- of the speed is gone then
+local STEADY = 0.7 -- how much of it comes back in a second
+local TALL = 5.4 -- studs an upright body needs, with a little air
 
 Movement.STAND_EYE = 0
 Movement.CROUCH_EYE = -1.55
@@ -37,14 +50,55 @@ Movement.LEAN_ROLL = 8 -- degrees the view tips
 Movement.LEAN_TIME = 0.22 -- seconds to get there
 Movement.ASIDE = 1.2 -- studs one step to the side goes, upright
 
--- `depth` is how far down a crouch is, 0 to 1.
-function Movement.speed(stance: Stance, sprinting: boolean, aimed: number, depth: number?): number
+-- `depth` is how far down a crouch is, 0 to 1, `pace` the share of the usual walk
+-- they chose.
+function Movement.speed(
+	stance: Stance,
+	sprinting: boolean,
+	aimed: number,
+	depth: number?,
+	pace: number?
+): number
 	local base = if stance == "crouch"
 		then Movement.WALK + (Movement.CROUCH - Movement.WALK) * (depth or 1)
 		elseif stance == "prone" then Movement.PRONE
 		elseif sprinting then Movement.SPRINT
 		else Movement.WALK
-	return base * (1 + (Movement.AIM - 1) * aimed)
+	local share = if sprinting or stance == "prone" then 1 else pace or 1
+	return base * share * (1 + (Movement.AIM - 1) * aimed)
+end
+
+-- The next pace when the wheel is turned: up is faster.
+function Movement.paced(pace: number, way: number): number
+	local new = math.round((pace + way * Movement.PACE_STEP) * 100) / 100
+	return math.clamp(new, Movement.PACE_LEAST, 1)
+end
+
+-- How many times longer than usual the body takes to lean, sink and get up.
+function Movement.slowness(load: number): number
+	return 1 + Movement.WEIGHS * math.clamp(load, 0, 1)
+end
+
+function Movement.jump(load: number): number
+	return Movement.JUMP * (1 - Movement.SINKS * math.clamp(load, 0, 1))
+end
+
+-- The share of the speed that is gone after coming down this fast.
+function Movement.land(fell: number, load: number): number
+	local hard = math.clamp((fell - Movement.FELT) / (HARDEST - Movement.FELT), 0, 1)
+	return math.min(0.85, STUMBLE * hard * (1 + 0.3 * math.clamp(load, 0, 1)))
+end
+
+-- What is still missing of it a moment later.
+function Movement.steadied(lost: number, load: number, dt: number): number
+	return math.max(0, lost - STEADY / Movement.slowness(load) * dt)
+end
+
+-- How far down somebody has to stay with this much room above the ground, or
+-- nil when only lying fits.
+function Movement.fits(free: number): number?
+	local down = (free - TALL) / Movement.CROUCH_EYE
+	return if down <= 0 then 0 elseif down > 1 then nil else math.max(down, Movement.CROUCH_STEP)
 end
 
 -- Slower to the side and backwards. `right` and `ahead` are what the keys ask for.
@@ -64,14 +118,30 @@ function Movement.glide(now: Vector3, wanted: Vector3, grounded: boolean, load: 
 	if far < 1e-3 then
 		return wanted
 	end
+	local strong = 1 - Movement.LADEN * math.clamp(load, 0, 1)
+	local speed, top = now.Magnitude, wanted.Magnitude
+	if grounded and speed > Movement.WALK * 0.95 and top > speed - 0.1 and way:Dot(now) > -speed * speed then
+		-- Running: the legs push ahead slowly and pull round quickly, and what is
+		-- above a walk goes in the turn.
+		local ahead = now / speed
+		local gain = way:Dot(ahead)
+		local side = way - ahead * gain
+		local pull = side.Magnitude
+		local new = now
+			+ ahead * math.clamp(gain, -Movement.LOSE * strong * dt, Movement.GAIN_RUN * strong * dt)
+		if pull > 1e-3 then
+			new += side * math.min(1, Movement.GRIP * strong * dt / pull)
+		end
+		local turned = math.acos(math.clamp(new.Unit:Dot(ahead), -1, 1))
+		local fast = math.min(new.Magnitude, top)
+		local over = math.max(0, fast - Movement.WALK)
+		return new.Unit * (fast - over * (1 - math.exp(-Movement.BITE * turned)))
+	end
 	local rate = if not grounded
 		then Movement.AIR
-		elseif way:Dot(now) < 0 or wanted.Magnitude < now.Magnitude - 0.1 then Movement.LOSE
-		elseif
-			now.Magnitude > Movement.WALK * 0.95 and wanted.Magnitude > now.Magnitude
-		then Movement.GAIN_RUN
+		elseif way:Dot(now) < 0 or top < speed - 0.1 then Movement.LOSE
 		else Movement.GAIN
-	local step = rate * (1 - Movement.LADEN * math.clamp(load, 0, 1)) * dt
+	local step = rate * strong * dt
 	return if step >= far then wanted else now + way * (step / far)
 end
 

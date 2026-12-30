@@ -1,9 +1,9 @@
 --!strict
 -- What the free left hand does besides holding the gun: pushing a door,
--- turning a key, picking something up, searching. Pure maths in camera space.
+-- turning a key, picking something up, searching, going on the edge of a wall. Pure maths in camera space.
 local Ease = require("../Core/Ease")
 
-export type Kind = "push" | "try" | "unlock" | "take" | "search"
+export type Kind = "push" | "try" | "unlock" | "take" | "search" | "brace"
 
 export type Pose = {
 	hand: Vector3,
@@ -14,8 +14,12 @@ export type Pose = {
 local ReachPose = {}
 
 -- Seconds each one takes, and after how many the hand has done it.
-ReachPose.TIMES = { push = 0.78, try = 0.85, unlock = 1.45, take = 0.75, search = 1.1 } :: { [Kind]: number }
-ReachPose.DONE = { push = 0.25, try = 0.2, unlock = 0.8, take = 0, search = 0 } :: { [Kind]: number }
+ReachPose.TIMES =
+	{ push = 0.78, try = 0.85, unlock = 1.45, take = 0.75, search = 1.1, brace = 0.6 } :: { [Kind]: number }
+ReachPose.DONE =
+	{ push = 0.25, try = 0.2, unlock = 0.8, take = 0, search = 0, brace = 0 } :: { [Kind]: number }
+
+ReachPose.LIES = 0.24 -- seconds until the hand lies on the edge of a wall
 
 ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
@@ -57,6 +61,9 @@ end
 
 -- `t` seconds in. `from` is where the hand would be anyway, `spot` what it reaches for.
 function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): Pose
+	if kind == "brace" then
+		spot = Vector3.new(spot.X, spot.Y, math.min(spot.Z, -0.41)) -- the body goes past it
+	end
 	local at = ReachPose.toward(spot)
 	local ahead = Vector3.new(0, 0, -0.22)
 	if kind == "push" then
@@ -73,6 +80,11 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 		local hand = path(t, { { 0, from }, { 0.2, at }, { 0.58, at }, { 0.85, from } })
 		local down = Vector3.new(0, -0.05, 0) * Ease.window(t, 0.18, 0.25, 0.5, 0.6)
 		return { hand = hand + down + ahead * (0.3 * first + 0.5 * second), item = nil }
+	elseif kind == "brace" then
+		-- Flat on the edge, and it takes the weight.
+		local weight = Vector3.new(0, -0.05, 0) * Ease.window(t, 0.16, ReachPose.LIES, ReachPose.LIES, 0.4)
+		local hand = from:Lerp(at, Ease.land(t, 0, 0.2, 0.2)) + weight
+		return { hand = hand:Lerp(from, Ease.ramp(t, 0.3, 0.6)), item = nil }
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }

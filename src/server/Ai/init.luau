@@ -9,6 +9,7 @@ local Bodies = require("@self/Bodies")
 local Director = require("@self/Director")
 local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
+local Climb = require(ReplicatedStorage.Shared.Climb)
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
@@ -29,6 +30,7 @@ local THINK_FAR = 1
 local FAR = 480 -- studs from every player: nobody can see it closely
 local RAYS = 220 -- per frame, for all of them together
 local STEPS = 0.5
+local RISES = 0.1 -- seconds between looks at who gets over something
 local BULLET = 1500 -- studs a passing shot is followed
 local FEW = 6 -- foes looked at in one thought
 local DEAFENS = 45 -- studs at which a flash still rings in the ears
@@ -179,12 +181,35 @@ end
 local function footsteps(list: { Enemy.Prey })
 	for _, p in list do
 		local speed = (p.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
-		local loudness = Senses.steps(speed, p.model:GetAttribute("Crouched") == true)
+		local loudness = Senses.steps(
+			speed,
+			p.model:GetAttribute("Crouched") == true,
+			p.model:GetAttribute("LoadShare") :: number?
+		)
 		if loudness then
 			Ai.hear(p.root.Position, loudness, p.model)
 		end
 		if p.model:GetAttribute("Reloading") then
 			Ai.hear(p.root.Position, Senses.LOUDNESS.reload, p.model)
+		end
+	end
+end
+
+local rises: { [Model]: { rise: Climb.Rise, at: Vector3 } } = {}
+
+-- Getting over a wall is heard too, by how fast the body really goes up.
+local function climbs(list: { Enemy.Prey }, dt: number)
+	local before = rises
+	rises = {}
+	for _, p in list do
+		local at = p.root.Position
+		local last = before[p.model] or { rise = Climb.rise(), at = at }
+		local way = at - last.at
+		last.at = at
+		rises[p.model] = last
+		local loud = Climb.noise(last.rise, way.Y, (way * Vector3.new(1, 0, 1)).Magnitude, dt)
+		if loud then
+			Ai.hear(at, loud, p.model)
 		end
 	end
 end
@@ -302,7 +327,7 @@ function Ai.start()
 			task.wait(1)
 		end
 	end)
-	local stepAt = 0
+	local stepAt, risen = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		Eyes.rays = 0
@@ -310,6 +335,11 @@ function Ai.start()
 		if now >= stepAt then
 			stepAt = now + STEPS
 			footsteps(list)
+		end
+		risen += dt
+		if risen >= RISES then
+			climbs(list, risen)
+			risen = 0
 		end
 		thinkAll(list, now)
 		for _, e in alive do
