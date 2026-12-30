@@ -277,7 +277,7 @@ export type Choice = {
 -- Nothing goes off in the lobby.
 local function atHome(roots: { [string]: Item }): boolean
 	for _, root in roots do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return true
 		end
 	end
@@ -314,6 +314,9 @@ function InventoryMoves.choices(
 			add("Drop", "drop", { item.uid }, "Del")
 		end
 		return list
+	end
+	if InventoryLayout.searching(item) then
+		add("Search", "search", { from, item.uid }, "Click")
 	end
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid }, "Ctrl")

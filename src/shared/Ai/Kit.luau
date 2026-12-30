@@ -1,6 +1,6 @@
 --!strict
--- What an enemy carries: its gun and magazines, gear and belongings. Drifters
--- get theirs from every item in the game, by price: new items show up on them by
+-- What an enemy carries: its gun and magazines, gear and belongings (Pockets).
+-- Drifters get their gear from every item in the game, by price: new items show up on them by
 -- themselves, better ones in more dangerous places. Bosses and their men wear
 -- what their Kind says.
 local Grenades = require("../Grenades")
@@ -10,6 +10,7 @@ local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
 local LootRoll = require("../Inventory/LootRoll")
+local Pockets = require("./Pockets")
 local Rules = require("../Wear/Rules")
 local Worn = require("../Wear/Worn")
 
@@ -31,27 +32,9 @@ local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 	{ slot = "eyes", low = 0.15, high = 0.4 },
 	{ slot = "face", low = 0.3, high = 0.5 },
 }
-local BELONGINGS = 3
-local WORST_GUN = 55 -- condition
+local WORST, KEPT_UP = 55, 80 -- condition of guns, armor and medicine: at least, of 100
+local POCKET_SHARE = 0.15 -- of what someone's gear is worth, for one thing in the pockets
 local GUN_SHARE = 0.7 -- of what someone's gear is worth
-
--- Something around this price. Cheaper is common, dearer is rare.
-local function byPrice(choices: { Items.Def }, price: number, random: () -> number): Items.Def?
-	local total, weights = 0, {}
-	for i, def in choices do
-		local ratio = math.max(def.price, 1) / price
-		weights[i] = if ratio > 1 then ratio ^ -3 else 0.3 + 0.7 * ratio
-		total += weights[i]
-	end
-	local roll = random() * total
-	for i, def in choices do
-		roll -= weights[i]
-		if roll <= 0 then
-			return def
-		end
-	end
-	return choices[#choices]
-end
 
 -- The rounds this gun takes, from the cheapest (`good` 0) to the best (1).
 local function roundFor(caliber: string, good: number): Items.Def?
@@ -76,6 +59,18 @@ local function magazineFor(gun: string, good: number): (Items.Def?, Items.Def?)
 	return nil, nil
 end
 
+-- The rounds for the gun somebody of this kind holds.
+local function roundOf(gun: Items.Item?, kind: Kinds.Kind): Items.Def?
+	local def = gun and Items.get(gun.id)
+	if gun == nil or def == nil then
+		return nil
+	elseif def.holds then
+		return roundFor(def.holds.caliber, kind.ammo)
+	end
+	local _, ammo = magazineFor(gun.id, kind.ammo)
+	return ammo
+end
+
 local allGuns: { Items.Def } = {}
 for _, def in Items.list do
 	if def.gun then
@@ -89,14 +84,14 @@ local function pickGun(kind: Kinds.Kind, look: Kinds.Look?, price: number, rando
 		for _, id in look.guns do
 			table.insert(own, (assert(Items.get(id), id)))
 		end
-		local def = byPrice(own, price * GUN_SHARE, random)
+		local def = Pockets.byPrice(own, price * GUN_SHARE, random)
 		return if def then def.id else nil
 	end
 	local guns = kind.guns
 	if guns then
 		return guns[math.floor(random() * #guns) + 1]
 	end
-	local def = byPrice(allGuns, price * GUN_SHARE, random)
+	local def = Pockets.byPrice(allGuns, price * GUN_SHARE, random)
 	return if def then def.id else nil
 end
 
@@ -119,6 +114,11 @@ local function light(gun: Items.Item, lights: { string }, newUid: Inventory.NewU
 			end
 		end
 	end
+end
+
+-- Who is told what to wear also looks after it.
+local function condition(kind: Kinds.Kind): number
+	return if kind.wears then KEPT_UP else WORST
 end
 
 -- Loads the gun and puts it, with spare rounds, on the person. Bosses keep
@@ -153,7 +153,7 @@ local function arm(
 	end
 	Gunsmith.factory(gun, newUid)
 	light(gun, kind.lights or {}, newUid)
-	local worst = if kind.wears then 80 else WORST_GUN
+	local worst = condition(kind)
 	gun.durability = worst + math.floor((100 - worst) * random())
 	local parts = person.parts :: { [string]: Items.Item }
 	parts[gunDef.slots[1]] = gun
@@ -243,7 +243,7 @@ function Kit.make(
 					table.insert(choices, def)
 				end
 			end
-			local def = byPrice(choices, price, random)
+			local def = Pockets.byPrice(choices, price, random)
 			if def then
 				-- Some things don't go together; then it goes without.
 				Inventory.put(person, Inventory.new(def.id, newUid()), {
@@ -267,39 +267,35 @@ function Kit.make(
 			Inventory.stow(person, more)
 		end
 	end
-	local small: { Items.Def }, thrown: { Items.Def } = {}, {}
+	local thrown: { Items.Def } = {}
 	for _, def in Items.list do
 		if def.grenade then
 			local grenade = Grenades.get(def.grenade)
 			if kind.throws == nil or (grenade and grenade.kind == kind.throws) then
 				table.insert(thrown, def)
 			end
-		elseif
-			#def.slots == 0
-			and not def.trophy
-			and def.magazine == nil
-			and def.size.w * def.size.h <= 2
-		then
-			table.insert(small, def)
 		end
 	end
 	local many = kind.grenades[1] + (kind.grenades[2] - kind.grenades[1]) * danger
 	for _ = 1, math.floor(many + random()) do
-		local def = byPrice(thrown, math.max(price * 0.3, 10000), random)
+		local def = Pockets.byPrice(thrown, math.max(price * 0.3, 10000), random)
 		if def then
 			Inventory.stow(person, Inventory.new(def.id, newUid()))
 		end
 	end
-	for _ = 1, math.floor(random() * (BELONGINGS + 1)) do
-		local def = byPrice(small, price * 0.15, random)
-		if def then
-			local item = Inventory.new(def.id, newUid())
-			if def.stack > 1 then
-				item.count = 1 + math.floor(random() * def.stack * 0.5)
-			end
-			Inventory.stow(person, item)
-		end
+	local worst, pockets = condition(kind) / 100, kind.pockets
+	for _, worn in parts do
+		pockets = Kinds.dressed[worn.id] or pockets
 	end
+	Pockets.fill(person, pockets, price * POCKET_SHARE, roundOf(gun, kind), worst, random, newUid)
+	-- Nobody's armor is new.
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		if def and def.armor then
+			item.durability = math.ceil(def.armor.durability * (worst + (1 - worst) * random()))
+		end
+		return false
+	end)
 	Inventory.walk(person, function(item)
 		item.found = true
 		return false

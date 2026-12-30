@@ -25,7 +25,7 @@ export type Look = {
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
 	chart: boolean?, -- there is a map of this place
-	inside: boolean?, -- furniture stands open behind the page: it shows through
+	inside: boolean?, -- open furniture or a body is behind the page: it shows through
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
 	search: string?, -- what is typed to find something by name; nil while nobody does
 	busy: ((uid: string) -> number?)?, -- how far a magazine is that rounds go into or out of
@@ -44,7 +44,7 @@ export type Sheets = {
 
 local InventorySheet = {}
 
-local INSIDE = 0.3 -- how much of the drawers one sees behind the page while searching them
+local INSIDE = 0.3 -- how much of a drawer or a body one sees behind the page while searching it
 local BAR = 60 -- the strip at the top
 
 local KEYS: { [string]: { Look.Key } } = {
@@ -407,7 +407,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			s,
 			heading.text,
 			heading.note,
-			if heading.note == "Close" then Look.text else nil
+			if heading.note == "Close" or heading.note == InventoryLayout.SEARCH then Look.text else nil
 		)
 	end
 

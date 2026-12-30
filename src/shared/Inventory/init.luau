@@ -210,10 +210,16 @@ function Inventory.kept(holder: Item, item: Item): boolean
 	return false
 end
 
+-- Whether this is somebody's own stash in the lobby, of whatever level. What
+-- lies hidden in a raid has a name like it, but isn't one.
+function Inventory.home(root: Item): boolean
+	return string.sub(root.id, 1, 6) == "@stash" and root.id ~= "@stash_ground"
+end
+
 -- Whether a case with something in it would leave the stash.
 function Inventory.leavesHome(root: Item, holder: Item, item: Item): boolean
 	-- A root that is a thing itself is only looked at from the inside.
-	if string.sub(root.id, 1, 6) == "@stash" or string.sub(root.id, 1, 1) ~= "@" then
+	if Inventory.home(root) or string.sub(root.id, 1, 1) ~= "@" then
 		return false
 	end
 	local function big(inner: Item): boolean
@@ -294,8 +300,8 @@ end
 -- quest tools and surgery kits. What may go in says `special` in its Def.
 local SPECIAL: { Types.Slot } = { "special1", "special2", "special3" }
 Inventory.SPECIAL = SPECIAL
--- Never lost.
-local KEPT: { Types.Slot } = { "secure", table.unpack(SPECIAL) }
+-- Never lost, and never on a body for others to take.
+local KEPT: { Types.Slot } = { "secure", "melee", "armband", table.unpack(SPECIAL) }
 Inventory.KEPT = KEPT
 
 -- `root` is the whole inventory the holder is in.
@@ -761,11 +767,13 @@ function Inventory.unpack(root: Item, uid: string, newUid: NewUid): Problem?
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure
--- container and the special slots go home.
+-- container, the blade, the armband and the special slots go home.
 function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
 	local kept = Inventory.new("@person", newUid())
 	local worn: { [string]: Item } = person.parts or {}
 	local safe: { [string]: Item } = {}
+	local band: Item? = worn.armband
+	person.stays = if band then { band.id } else nil
 	for _, slot in KEPT do
 		safe[slot], worn[slot] = worn[slot], nil :: any
 	end

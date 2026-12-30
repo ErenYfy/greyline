@@ -4,6 +4,7 @@
 -- people get out and what they hit is a guess, one for each sort of player.
 -- tools/career.luau prints it, tests/career.spec.luau keeps it in bounds.
 local harness = require("./harness")
+local street = require("./street")
 local Daily = harness.shared("Progress/Daily")
 local Deals = harness.shared("Traders/Deals")
 local Hideout = harness.shared("Hideout")
@@ -145,14 +146,7 @@ local function worthOf(item: any): number
 end
 
 function career.play(sort: Sort, hours: number, seed: number): Life
-	local state = seed * 7919 + 17
-	local function random(): number
-		state = (state * 1103515245 + 12345) % 2147483648
-		return state / 2147483648
-	end
-	for _ = 1, 5 do
-		random()
-	end
+	local random = street.dice(seed)
 	local made = 0
 	local function uid(): string
 		made += 1

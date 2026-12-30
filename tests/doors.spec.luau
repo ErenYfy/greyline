@@ -208,7 +208,7 @@ return {
 		for _, def in Items.list do
 			keys += if def.key then 1 else 0
 		end
-		assert(keys == 10)
+		assert(keys == 12)
 	end,
 	["things turn up one by one, the outside first"] = function()
 		local crate = Inventory.new("@crate", "crate")

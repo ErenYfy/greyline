@@ -101,7 +101,7 @@ return {
 					local at, scale = Containers.fit(kind, g, cols, { x = x, y = y, w = w, h = h }, {
 						{ x = (x + w) % cols, y = y, w = 1, h = 1 },
 					}, size, 0.5 - i % 5 * 0.2)
-					assert(scale > 0.1 and scale <= 1, `{name} {scale}`)
+					assert((scale > 0.1 or space.hidden) and scale <= 1, `{name} {scale}`)
 					assert(size.Y * scale <= space.tall + 1e-6, `{name} {g}: too tall`)
 					for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1) } do
 						for _, side in { 1, -1 } do
@@ -281,7 +281,6 @@ return {
 	["each thing takes its own time, and a big dear one longer than a tin"] = function()
 		local tin, gun = Inventory.new("ration_can", "a"), Inventory.new("vk47_bastion", "a")
 		assert(Search.time(gun) > Search.time(tin) * 1.4)
-		assert(Search.time(gun, true) < Search.time(tin), "a gun on a body is there to see")
 		assert(Search.time(tin) == Search.time(tin))
 		local times = {}
 		for i = 1, 20 do

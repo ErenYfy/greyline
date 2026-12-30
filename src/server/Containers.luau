@@ -48,7 +48,8 @@ local function shown(box: Box): { Shown }
 	local list: { Shown } = {}
 	local grids: { { any } } = box.root.grids or {}
 	for g, grid in grids do
-		if isOpen(box, box.kind.spaces[g].leaf) then
+		local space = box.kind.spaces[g]
+		if isOpen(box, space.leaf) and not space.hidden then
 			for _, placed in grid do
 				local w, h = Inventory.size(placed.item, placed.turned)
 				table.insert(

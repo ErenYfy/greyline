@@ -661,6 +661,53 @@ return {
 		assert(Inventory.move(body, tag.uid, me, spot, nil, uid) == nil)
 		assert(harness.shared("Menu/InspectLayout").facts(tag)[1].value == "Somebody, level 12")
 	end,
+	["pockets and bags that weren't gone through say so, and a click there picks one"] = function()
+		local Search = harness.shared("Inventory/Search")
+		local body, me = new("@person"), new("@person")
+		local rig, bag = new("rig_grimwald_t56"), new("daypack")
+		body.parts = { rig = rig, backpack = bag }
+		local pills, tin = new("painkillers"), new("ration_can")
+		assert(Inventory.add(rig, pills) == nil and Inventory.add(bag, tin) == nil)
+		local seen = { [rig.uid] = true, [bag.uid] = true }
+		local function look(first: string?): (any, any, any)
+			local item = Search.next(body, seen, first)
+			local view = Search.view(body, seen, if item then Search.finding(body, item, 1, 0) else nil)
+			local layout =
+				Layout.solve({ width = 1920, height = 1080, person = me, others = { view }, scroll = {} })
+			local notes = {}
+			for _, heading in layout.headings do
+				if heading.column == "other" then
+					notes[heading.text] = heading.note or ""
+				end
+			end
+			return layout, notes, view
+		end
+		local layout, notes, view = look()
+		assert(notes.Rig == "Searching" and notes.Backpack == "Search" and notes.Pockets == "")
+		assert(notes.Body == "" and #layout.seekers == 2 and layout.finding.column == "other")
+		local seeker = layout.seekers[2]
+		local hit = Layout.seekerAt(layout, seeker.x + 5, seeker.y + 5)
+		assert(hit and hit.uid == bag.uid and hit.root == body.uid)
+		assert(Layout.seekerAt(layout, seeker.x + 5, seeker.y - 5) == nil)
+		local names = {}
+		for _, choice in
+			Moves.choices({ [me.uid] = me, [body.uid] = view }, me.uid, body.uid, view.parts.backpack)
+		do
+			names[choice.label] = choice.ask
+		end
+		assert(names.Search.name == "search" and names.Search.args[2] == bag.uid and names.Take)
+		_, notes = look(bag.uid)
+		assert(notes.Rig == "Search" and notes.Backpack == "Searching")
+		seen[pills.uid], seen[tin.uid] = true, true
+		layout, notes = look()
+		assert(notes.Rig == "" and notes.Backpack == "" and #layout.seekers == 0 and layout.finding == nil)
+		-- The same for a bag on one's own back.
+		seen[tin.uid] = nil
+		me.parts = { backpack = bag }
+		local mine = Search.view(me, seen, Search.finding(me, tin, 1, 0))
+		layout = Layout.solve({ width = 1920, height = 1080, person = mine, others = {}, scroll = {} })
+		assert(layout.finding.column == "carried" and layout.seekers[1].uid == bag.uid)
+	end,
 	["a quick move goes to the other side"] = function()
 		local me, crate, roots = scene()
 		local ammo = me.grids[1][1].item

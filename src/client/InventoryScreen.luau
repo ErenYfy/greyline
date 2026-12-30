@@ -5,7 +5,8 @@
 --
 -- Drag to move · R turns · Shift-drag asks how many · Ctrl-click moves quickly ·
 -- Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
--- right click for more · 4 to 9 put what is under the mouse on that key.
+-- right click for more · 4 to 9 put what is under the mouse on that key ·
+-- a click on pockets, a rig or a bag nobody went through yet searches them first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -114,6 +115,7 @@ local known: { [string]: Items.Item } = {} -- what was searched, as it was befor
 local found: { uid: string, at: number }? = nil -- the last thing that turned up
 local aimed: Zones.Zone? = nil -- medicine is held over it
 local looking: { string } = {}
+local wanted: string? = nil -- what they went to search; it stands above what else is near
 local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
 
 -- The menu of one item, where it was asked for.
@@ -203,7 +205,7 @@ local function others(): { Items.Item }
 	local list = {}
 	-- In the lobby the stash is always there.
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			table.insert(list, root)
 		end
 	end
@@ -220,7 +222,7 @@ end
 local function money(): number?
 	local total: number? = nil
 	for _, root in others() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			total = total or 0
 			Inventory.walk(root, function(item)
 				if item.id == "marks" then
@@ -443,7 +445,7 @@ local function seek()
 		return
 	end
 	local finding, last = made.finding, found
-	seeker.frame.Visible = finding ~= nil and lay(seeker.frame, made.columns.other, finding)
+	seeker.frame.Visible = finding ~= nil and lay(seeker.frame, made.columns[finding.column], finding)
 	if finding then
 		-- The dark goes from it bit by bit.
 		local left = math.clamp((finding.till - workspace:GetServerTimeNow()) / finding.time, 0, 1)
@@ -497,7 +499,7 @@ local function draw()
 	local wounds = tab == "Health"
 	local inside = false
 	for _, root in around do
-		inside = inside or Furniture.holds(root.id)
+		inside = inside or Furniture.holds(root.id) or (root.id == "@person" and root.uid == wanted)
 	end
 	local made = InventoryLayout.solve({
 		map = tab == "Map",
@@ -516,10 +518,15 @@ local function draw()
 		wanted = Habits.marker(),
 	})
 	layout = made
-	for _, root in around do
-		local new = known[root.uid] and Search.found(known[root.uid], root)
+	for _, root in { person, table.unpack(around) } do
+		local last = known[root.uid]
+		local new = last and Search.found(last, root)
 		if new then
 			found = { uid = new.uid, at = os.clock() }
+		end
+		local next, before = root.finding, last and last.finding
+		if next and root.uid == wanted and (before == nil or before.till ~= next.till) then
+			Interact.rummage(root.uid)
 		end
 		known[root.uid] = root
 	end
@@ -624,6 +631,11 @@ local function send(ask: InventoryMoves.Ask?)
 		-- The newest stands on top.
 		shut(ask.args[2])
 		table.insert(opened, { root = ask.args[1], bag = ask.args[2] })
+		local root = InventoryClient.roots()[ask.args[1]]
+		local place = root and Inventory.find(root, ask.args[2])
+		if place and InventoryLayout.searching(place.item) then
+			InventoryClient.ask("search", ask.args[1], ask.args[2])
+		end
 		scroll.other = 0
 		draw()
 	elseif ask.name == "want" then
@@ -959,6 +971,12 @@ local function press(more: boolean, how: Pointer.Press)
 		draw()
 		return
 	end
+	local seek = InventoryLayout.seekerAt(made, x, y)
+	if seek then
+		MenuSounds.play("menu/click")
+		InventoryClient.ask("search", seek.root, seek.uid)
+		return
+	end
 	local tile = InventoryLayout.tileAt(made, x, y)
 	if tile == nil then
 		return
@@ -1023,7 +1041,10 @@ local function release()
 		draw()
 	else
 		stopDrag()
-		if d then
+		if d and InventoryLayout.searching(d.item) then
+			clicked = nil
+			InventoryClient.ask("search", d.root, d.item.uid) -- only a click on it
+		elseif d then
 			local before, now = clicked, os.clock()
 			clicked = { uid = d.item.uid, at = now }
 			local tile = under()
@@ -1038,7 +1059,14 @@ end
 -- Watches the things in reach and lets go of the rest.
 local function lookAround()
 	local now: { string } = {}
-	for _, part in Interact.nearby() do
+	local near = Interact.nearby()
+	for i, part in near do
+		if part:GetAttribute("Root") == wanted then
+			table.insert(near, 1, table.remove(near, i) :: BasePart)
+			break
+		end
+	end
+	for _, part in near do
 		local uid = part:GetAttribute("Root")
 		-- Standing next to a cupboard doesn't open it.
 		local shut = Containers.shut(part) and InventoryClient.roots()[uid :: any] == nil
@@ -1063,10 +1091,13 @@ local function lookAround()
 	end
 end
 
-function InventoryScreen.open()
+-- `at` is what they want to look into, if anything.
+function InventoryScreen.open(at: BasePart?)
 	if open or Input.over() or InventoryClient.person() == nil then
 		return
 	end
+	local uid = at and at:GetAttribute("Root")
+	wanted = if type(uid) == "string" then uid else nil
 	open, tab = true, "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
