@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FreeHand = require("./FreeHand")
 local GunController = require("./GunController")
 local GunLamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local GunSounds = require("./GunSounds")
@@ -16,7 +17,10 @@ local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
+local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Lamps = {}
 
@@ -414,12 +418,28 @@ function Lamps.start()
 		if held == nil or character == nil or #held.lamps == 0 then
 			return
 		end
-		local now = (character:GetAttribute("Lamps") or "off") :: any
-		Net.event("GunLamps"):FireServer(GunLamps.next(held.lamps, now))
-		GunSounds.handling(held.gun.sounds, "selector")
+		local lamp = held.lamps[1].frame
+		FreeHand.own("switch", function()
+			local view = GunController.view() or held
+			return view.frame * lamp.Position
+		end, function()
+			local now = (character:GetAttribute("Lamps") or "off") :: any
+			Net.event("GunLamps"):FireServer(GunLamps.next(held.lamps, now))
+			GunSounds.handling(held.gun.sounds, "selector")
+		end)
 	end)
 	Input.onPressed("headLight", function()
-		Net.event("WearSwing"):FireServer("headLight")
+		local character = player.Character
+		local text = character and character:GetAttribute("Worn")
+		if type(text) ~= "string" or HeadLight.of(Worn.read(text)) == nil then
+			return
+		end
+		FreeHand.own("cap", function()
+			return Vector3.zero
+		end, function()
+			Net.event("WearSwing"):FireServer("headLight")
+			Sfx.at(Sounds.takes("work/switch"), workspace.CurrentCamera.CFrame.Position, 0.3, 12)
+		end)
 	end)
 	Net.event("HitHeard").OnClientEvent:Connect(struck)
 	CollectionService:GetInstanceRemovedSignal("Soldier"):Connect(function(soldier)

@@ -12,6 +12,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
+local dress = require("./sleeves")
 local ArmPose = harness.shared("View/ArmPose")
 local Check = harness.shared("Guns/Check")
 local Cycles = harness.shared("View/Cycles")
@@ -26,7 +27,6 @@ local Recoil = harness.shared("View/Recoil")
 local Reloads = harness.shared("View/Reloads")
 local SoundLeads = harness.shared("Guns/SoundLeads")
 local Wear = harness.shared("Guns/Wear")
-local Sleeve = harness.shared("View/Sleeve")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -200,17 +200,8 @@ local function step()
 		)
 	end
 	local sleeves = {}
-	for side, arm in { Left = left, Right = right } do
-		for _, which in if uniform then { "upper", "fore" } else {} do
-			for _, piece in Sleeve.solve(uniform, side, which, arm[which]) do
-				table.insert(sleeves, {
-					name = piece.name,
-					cframe = numbers(piece.cframe),
-					size = { piece.size.X, piece.size.Y, piece.size.Z },
-				})
-			end
-		end
-	end
+	dress(sleeves, uniform, "Left", left)
+	dress(sleeves, uniform, "Right", right)
 	for _, case in cases do
 		local t = now - case.born
 		if t < 0.7 then

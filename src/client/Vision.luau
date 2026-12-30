@@ -8,10 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
+local FreeHand = require("./FreeHand")
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Wear.Vision)
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Vision = {}
@@ -19,6 +22,7 @@ local Vision = {}
 local BLACK = Color3.new(0, 0, 0)
 local HEAT_EVERY = 0.25 -- seconds between looks at who is near
 local SPECK_TIME = 1 / 24
+local HINGE = 0.45 -- volume of something swinging on the helmet
 
 type Near = { model: Model, far: number }
 type Light = { ambient: Color3, outdoor: Color3, exposure: number }
@@ -300,13 +304,31 @@ local function step(gui: ScreenGui, dt: number)
 	end
 end
 
+-- The hand goes to the helmet, and once it has hold of it the server swings it.
+local function swing(what: "nightVision" | "visor", attribute: string, sound: string)
+	local character = Players.LocalPlayer.Character
+	local text = character and character:GetAttribute("Worn")
+	local worn = if type(text) == "string" then Worn.read(text) else {}
+	local has = if what == "visor" then Rules.visor(worn) else Rules.device(worn)
+	if character == nil or has == nil then
+		return
+	end
+	local way: "down" | "up" = if character:GetAttribute(attribute) then "up" else "down"
+	FreeHand.own(way, function()
+		return Vector3.zero
+	end, function()
+		Net.event("WearSwing"):FireServer(what)
+		Sfx.at(Sounds.takes(`gear/{sound}_{way}`), workspace.CurrentCamera.CFrame.Position, HINGE, 20)
+	end)
+end
+
 function Vision.start()
 	local gui = build()
 	Input.onPressed("nightVision", function()
-		Net.event("WearSwing"):FireServer("nightVision")
+		swing("nightVision", "NightVisionDown", "optic")
 	end)
 	Input.onPressed("visor", function()
-		Net.event("WearSwing"):FireServer("visor")
+		swing("visor", "VisorDown", "visor")
 	end)
 	CollectionService:GetInstanceAddedSignal("Soldier"):Connect(watchLife)
 	for _, thing in CollectionService:GetTagged("Soldier") do

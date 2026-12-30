@@ -191,6 +191,19 @@ return {
 			end
 		end
 	end,
+	["a hand on the helmet leaves the picture, one on a switch stays by the gun"] = function()
+		local gun = Vector3.new(-0.1, -0.4, -1.5)
+		local function above(at: any): number
+			return at.Y / -at.Z -- 0.7 is the top edge of the picture
+		end
+		local down = ReachPose.solve("down", ReachPose.DONE.down, gun, Vector3.zero).hand
+		local up = ReachPose.solve("up", ReachPose.DONE.up, gun, Vector3.zero).hand
+		assert(above(down) > 0.7 and math.abs(above(up)) < 0.2)
+		for i = 0, 42 do
+			local hand = ReachPose.solve("switch", i / 100, gun, Vector3.new(0.4, -0.2, -3)).hand
+			assert((hand - gun).Magnitude < 0.4, "lets go of the gun")
+		end
+	end,
 	["hands move smoothly from outside and from inside"] = function()
 		for _, move in MOVES do
 			smooth(move, 5, function(now)

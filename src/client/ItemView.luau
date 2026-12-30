@@ -15,7 +15,7 @@ local Using = require(ReplicatedStorage.Shared.Health.Using)
 export type ItemView = {
 	place: (self: ItemView, at: CFrame) -> (),
 	hide: (self: ItemView, part: string) -> (),
-	show: (self: ItemView, pose: HandPose.Pose) -> (),
+	show: (self: ItemView, pose: HandPose.Pose, world: CFrame) -> (),
 	use: (self: ItemView, pose: UsePose.Pose, world: CFrame) -> (),
 	cover: (self: ItemView, bits: { UsePose.Bit }, world: CFrame) -> (),
 	size: (self: ItemView) -> Vector3,
@@ -163,13 +163,9 @@ local function arm(arms: Sleeves.Sleeves, name: "Left" | "Right", side: any, han
 	arms:show(name, if hand then ArmPose.solve(side.shoulder, hand, side.pole) else nil, world)
 end
 
--- Draws one frame of a hand move in front of the camera.
-function ItemView.show(self: any, pose: HandPose.Pose)
-	local camera = workspace.CurrentCamera
-	if camera == nil then
-		return
-	end
-	local world = camera.CFrame
+-- Draws one frame of a throw or a swing. `world` is where the head is, with the
+-- sway of the arms.
+function ItemView.show(self: any, pose: HandPose.Pose, world: CFrame)
 	local me = self :: Hidden
 	for i, part in me.parts do
 		local off = if pose.loose then pose.loose[part.Name] else nil
@@ -187,7 +183,6 @@ function ItemView.show(self: any, pose: HandPose.Pose)
 end
 
 -- The same while it's being used up, eaten or set down.
--- `world` is where the head is, with the sway of the arms.
 function ItemView.use(self: any, pose: UsePose.Pose, world: CFrame)
 	local me = self :: Hidden
 	for i, part in me.parts do
