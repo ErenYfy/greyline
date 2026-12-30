@@ -195,9 +195,9 @@ function InspectLayout.solve(view: View): Out
 			x = stage.x,
 			y = stage.y,
 			w = stage.w,
-			h = stage.h,
+			h = stage.h - px(26),
 			picture = def.id,
-			pad = 0.16,
+			pad = 0.1,
 		})
 	end
 	if def then
@@ -261,6 +261,8 @@ function InspectLayout.solve(view: View): Out
 			at += px(26)
 		end
 	end
+	-- The words under it stay free.
+	stage.h -= px(26)
 	return { sheet = sheet, window = window, strip = strip, stage = stage }
 end
 

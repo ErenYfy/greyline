@@ -55,7 +55,8 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 ## Small things about items and wounds
 
-- `Items/Facts` says in plain lines what an item does; the traders' page and "Details" in the right-click menu (`Menu/DetailsLayout`) show the same.
+- `Items/Facts` says what an item does, one fact a line with its number, so two things can be held next to each other. The traders' page shows them, and so does the inspect window (`Menu/InspectLayout`; `Menu/Compare` picks what it is held next to, `client/Turntable` draws the item to turn).
+- On the inventory screen: `Menu/InventoryMoves` turns every click into one request and says beforehand why it won't work, `Menu/Reasons` has the words for that. `Menu/ChoiceLayout` is the right-click menu, `Menu/SplitLayout` asks how many of a stack, `Inventory/Seek` finds by name.
 - `Progress/Needs` knows what the running quests still want. Those tiles have a gold left edge, and the details say which quest.
 - Every fallen player leaves a `soldier_tag` with their name and level in the slot `tag` of the body (`Saves.die`). It can only be taken; a higher level is worth more.
 - A heavy wound stays fresh for three minutes after it was closed (`Body.close`). Running can open it again as a light bleed (`Health.strain`).
