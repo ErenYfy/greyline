@@ -55,6 +55,15 @@ local function near(a: number, b: number): boolean
 end
 
 return {
+	["nothing goes on another one of itself"] = function()
+		for _, part in Parts.list do
+			for _, slot in part.slots or {} do
+				for _, gun in Guns.list do
+					assert(not Fit.fits(gun.id, slot, part.id), `{part.id} on {part.id}`)
+				end
+			end
+		end
+	end,
 	["every part has numbers, a name and a place on some gun"] = function()
 		local used: { [string]: boolean } = {}
 		for _, data in Data do

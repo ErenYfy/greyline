@@ -59,6 +59,10 @@ export type Kind = {
 	-- One of these, or none for someone with only a blade. Left out: any gun, by price.
 	guns: { string }?,
 	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
+	-- What is on its gun (Builds), from the quiet edge of the map to the middle.
+	-- "none" leaves it as it came.
+	builds: { string }?,
+	magazine: string?, -- left out: the one its gun comes with
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
 	heads: { string }?, -- faces of their own, one of these
@@ -262,6 +266,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1,
 		calls = 0,
+		builds = { "rough", "rough", "kept" },
 		ammo = 0,
 		uniforms = {
 			"uniform_drifter_hoodie",
@@ -347,6 +352,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vm91_ploughman", "vd98_boreal", "vd54_steppe", "sr308_longrun" },
+		builds = { "far" },
 		ammo = 0,
 		uniforms = { "uniform_field_wood", "uniform_field_flora", "uniform_drifter_work" },
 		wears = {
@@ -380,6 +386,7 @@ local kinds: { [string]: Kind } = {
 		character = "trained",
 		guns = { "ar556_sentry", "hn16_meridian" },
 		lights = { "tac_light", "tac_scout", "tac_light_compact" },
+		builds = { "issue" },
 		ammo = 0.5,
 		uniforms = { "uniform_cordon_coat" },
 		-- Who sprays down what the others leave behind.
@@ -426,6 +433,8 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vs12_brute" },
+		builds = { "foreman" },
+		magazine = "mag_vs12_10",
 		ammo = 0.6,
 		uniforms = { "uniform_foreman" },
 		-- In the white hat the foremen had, and what else the mine left him.
@@ -472,6 +481,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "ar556_sentry", "vk47_bastion", "dg556_falke", "lmg556_anvil" },
+		builds = { "night" },
 		ammo = 0.3,
 		uniforms = { "uniform_nightshift" },
 		-- The last night shift: red hats, no plates.
@@ -511,6 +521,7 @@ local kinds: { [string]: Kind } = {
 		calls = 2,
 		character = "firm",
 		guns = { "kx556_vigil" },
+		builds = { "dispatcher" },
 		ammo = 0.7,
 		uniforms = { "uniform_combat_black" },
 		wears = {
@@ -549,6 +560,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vk74_stray", "vk74k_thistle", "m12_harrow", "dw36_granit" },
+		builds = { "kept" },
 		ammo = 0.2,
 		uniforms = { "uniform_drifter_work" },
 		wears = {
@@ -582,6 +594,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vp54_thresher" },
+		builds = { "nils" },
 		ammo = 0.4,
 		uniforms = { "uniform_drifter_tracksuit" },
 		wears = {
@@ -614,6 +627,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "pp9_sable" },
+		builds = { "arvid" },
 		ammo = 0.8,
 		uniforms = { "uniform_drifter_tracksuit" },
 		wears = {
@@ -654,6 +668,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "va9_murmur" },
+		builds = { "ferryman" },
 		ammo = 1,
 		uniforms = { "uniform_field_emr" },
 		wears = {
@@ -691,6 +706,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "t9_hornet", "k45_bramble", "m12_harrow", "vk47_bastion" },
+		builds = { "kept" },
 		ammo = 0.3,
 		uniforms = { "uniform_field_olive", "uniform_drifter_hoodie" },
 		wears = {
@@ -724,6 +740,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vm91_ploughman" },
+		builds = { "undertaker" },
 		ammo = 0.6,
 		uniforms = { "uniform_combat_black" },
 		wears = {

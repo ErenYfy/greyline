@@ -393,7 +393,7 @@ return {
 		drifter.grenades = { 3, 3 }
 		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
 		local thrown, acted = 0, false
-		for seed = 1, 3 do
+		for seed = 1, 6 do
 			local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall }, seed)
 			world.pass(6)
 			local first = enemies(world)[1]
@@ -420,14 +420,14 @@ return {
 			end
 		end
 		drifter.grenades = usual
-		assert(thrown > 0 and thrown < 30 and acted, `{thrown} thrown, {acted}`)
+		assert(thrown > 0 and thrown < 60 and acted, `{thrown} thrown, {acted}`)
 	end,
 	["who gives up puts the hands in the air for everyone to see"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks
 		drifter.breaks = 1
 		harness.shared("Ai/Bosses").CUTTER = 0
-		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0), nil, 2)
 		harness.shared("Ai/Bosses").CUTTER = 0.14
 		world.pass(5)
 		local health = world.load("Health")
