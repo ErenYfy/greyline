@@ -279,8 +279,9 @@ function Mover.stamina(): Stamina.Stamina
 end
 
 -- Runs before the camera each frame. `aim` is how far the sights are up, `busy`
--- is true while the hands can't sprint (reloading, shooting).
-function Mover.step(dt: number, aim: number, busy: boolean)
+-- is true while the hands can't sprint (reloading, shooting). `held` is what
+-- aiming costs the arms.
+function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: number, breath: number }?)
 	local body = humanoid()
 	if body == nil then
 		return
@@ -295,7 +296,7 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 	Mover.grounded = standing(body, root)
 	local way = asked(body, camera)
 	local forward = -way.Z
-	local wants = Input.held("sprint")
+	local wants = Input.held("sprint") and not Input.held("aim") -- then it holds the breath
 	local burden = load()
 	local slowness = Movement.slowness(burden)
 	if wants and forward > 0.5 and stance ~= "stand" and climb == nil then
@@ -319,6 +320,8 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 		sprinting = sprinting,
 		jumped = jumped,
 		aiming = aim > 0.5,
+		burden = held and held.burden,
+		breath = held and held.breath,
 		load = burden,
 		legs = number(character, "SkillLegs", 1),
 		slow = character:GetAttribute("HurtSlow") == true,

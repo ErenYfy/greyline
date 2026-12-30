@@ -21,6 +21,7 @@ export type Kickback = {
 	quiet: number, -- seconds since the last shot
 	hit: number, -- how quickly a blow arrives, per second
 	shots: number,
+	shaking: number, -- how hard its action shakes the gun
 }
 
 export type Step = {
@@ -55,6 +56,7 @@ function Kickback.new(): Kickback
 		quiet = 10,
 		hit = HIT,
 		shots = 0,
+		shaking = 1,
 	}
 end
 
@@ -64,6 +66,7 @@ function Kickback.hold(self: Kickback, recoil: Types.Recoil)
 	self.back.speed, self.turn.speed = BACK * recoil.pace, TURN * recoil.pace
 	self.view.speed, self.home.speed = VIEW * recoil.pace, HOME * recoil.home
 	self.hit = HIT * math.min(1, recoil.pace)
+	self.shaking = recoil.rattle
 end
 
 -- `left` is the share of it that isn't taken up by something the gun lies on,
@@ -74,7 +77,7 @@ function Kickback.shot(self: Kickback, kick: Recoil.Kick, left: number, settle: 
 	self.back.position += kick.back * left
 	self.turn.position += Vector3.new(kick.tilt, kick.yaw, kick.roll) * left
 	local other = if self.shots % 2 == 0 then 1 else -1
-	self.rattle:push(Vector3.new(-0.6, other, -other * 1.4) * kick.tilt * left * 26)
+	self.rattle:push(Vector3.new(-0.6, other, -other * 1.4) * kick.tilt * left * 26 * self.shaking)
 	local climb = Vector3.new(kick.climb, kick.side, 0) * left
 	self.owed += climb
 	self.home.position += climb * settle

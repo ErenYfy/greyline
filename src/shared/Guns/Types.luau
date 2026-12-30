@@ -57,6 +57,8 @@ export type Recoil = {
 	aimed: number, -- multiplier while aiming
 	pace: number, -- how quickly the gun comes back, 1 for the usual rifle
 	home: number, -- how quickly the view does
+	rattle: number, -- how much its action shakes it, 1 for the usual rifle
+	grain: number, -- 0 to 1, which way it wanders in a burst
 }
 
 export type Gun = {
@@ -77,6 +79,7 @@ export type Gun = {
 	muzzleSpeed: number, -- studs per second
 	drag: number, -- share of its speed a bullet loses each second, faster than sound
 	spread: number, -- degrees, the gun's own accuracy
+	weight: number, -- kg in the hands, without the magazine
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
 	recoil: Recoil,

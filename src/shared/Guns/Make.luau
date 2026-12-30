@@ -135,6 +135,25 @@ local function inside(figures: Figures.Figures): number?
 	return nil
 end
 
+-- Weight far out in front is what makes a gun slow to bring up, so one with its
+-- magazine behind the grip is quicker than a rifle just as heavy.
+local REACH = 0.045 -- seconds for a metre from the trigger to the muzzle
+
+-- Grows more and more slowly from `from` on and never gets past `most`.
+local function soft(value: number, from: number, most: number): number
+	local room = most - from
+	return if value <= from then value else from + room * (1 - math.exp(-(value - from) / room))
+end
+
+-- Every gun wanders off its own way in a burst, the same way every time.
+local function grain(id: string): number
+	local sum = 0
+	for i = 1, #id do
+		sum = (sum * 31 + string.byte(id, i)) % 997
+	end
+	return sum / 997
+end
+
 local function places(value: number, count: number): number
 	local scale = 10 ^ count
 	return math.floor(value * scale + 0.5) / scale
@@ -161,7 +180,9 @@ function Make.gun(
 	local push = kick(caliber, figures.speed, figures.weight)
 	local kind = Feel.kind(figures, caliber, class)
 	local feel = Feel.of(kind)
-	local length = (rig.max.Z - rig.min.Z) / STUDS
+	local works: Drills.Works = drill.works or (if figures.action == "self" then "gas" else "hand")
+	local action = Feel.action(works)
+	local reach = (rig.points.Trigger.Z - rig.points.Muzzle.Z) / STUDS
 	return {
 		id = id,
 		name = figures.name,
@@ -179,17 +200,20 @@ function Make.gun(
 		muzzleSpeed = math.floor(figures.speed * STUDS + 0.5),
 		drag = ROUNDS[caliber].drag,
 		spread = places(figures.moa * 0.0175, 4),
-		aimTime = places(0.14 + 0.028 * (figures.weight + feel.belt) + 0.025 * length, 3),
+		weight = figures.weight + feel.belt,
+		aimTime = places(0.14 + 0.028 * (figures.weight + feel.belt) + REACH * reach, 3),
 		aimZoom = if pistol then 0.88 else 0.82,
 		recoil = {
-			climb = places(0.6 * push ^ 1.15 * feel.climb, 3),
-			side = places(0.24 * push ^ 1.15 * feel.side, 3),
+			climb = places(0.6 * push ^ 1.15 * feel.climb * action.climb, 3),
+			side = places(0.24 * push ^ 1.15 * feel.side * action.side, 3),
 			settle = if pistol or push > 1.8 then 0.9 else 0.8,
-			kick = places(math.min(0.28, 0.1 * push ^ 0.7 * feel.kick), 4),
-			tilt = places(math.min(16, 1.9 * push ^ 0.8 * feel.tilt), 2),
+			kick = places(soft(0.1 * push ^ 0.7 * feel.kick * action.kick, 0.2, 0.3), 4),
+			tilt = places(soft(1.9 * push ^ 0.8 * feel.tilt * action.tilt, 10, 19), 2),
 			aimed = if pistol then 0.8 else 0.62,
-			pace = feel.pace,
+			pace = places(feel.pace * action.pace, 3),
 			home = feel.home,
+			rattle = action.rattle,
+			grain = grain(id),
 		},
 		heatUp = places(HEAT * charge(caliber) / figures.weight, 4),
 		reliability = reload.reliability,

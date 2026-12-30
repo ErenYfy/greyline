@@ -3,6 +3,7 @@
 -- in somebody's hands. Shares of the usual rifle, which is 1 in everything.
 -- A pistol has no stock and flips, a machine gun drags the shooter sideways, a
 -- sniper rifle throws the view off and takes its time to find back.
+local Drills = require("./Drills")
 local Figures = require("./Figures")
 local Types = require("./Types")
 
@@ -17,6 +18,9 @@ export type Feel = {
 	home: number, -- how quickly the view does
 	belt: number, -- kg of rounds it carries that aren't in its weight
 }
+
+-- What the way its action works adds to that, shares again.
+export type Action = { climb: number, side: number, kick: number, tilt: number, pace: number, rattle: number }
 
 local Feel = {}
 
@@ -40,6 +44,17 @@ local kinds: { [Kind]: Feel } = {
 	machine = { climb = 1.55, side = 4, kick = 1.5, tilt = 1.2, pace = 0.8, home = 0.7, belt = 3 },
 }
 
+local actions: { [Drills.Works]: Action } = {
+	gas = { climb = 1, side = 1, kick = 1, tilt = 1, pace = 1, rattle = 1 },
+	short = { climb = 1, side = 1.08, kick = 1.04, tilt = 1.03, pace = 0.98, rattle = 1.15 },
+	-- A pound of steel going back and forth under the cheek.
+	long = { climb = 1.03, side = 1.28, kick = 1.08, tilt = 1.12, pace = 0.92, rattle = 1.45 },
+	roller = { climb = 0.94, side = 0.85, kick = 1, tilt = 0.9, pace = 1.06, rattle = 0.8 },
+	recoil = { climb = 1, side = 1.05, kick = 0.88, tilt = 1, pace = 0.85, rattle = 1.25 },
+	blowback = { climb = 0.97, side = 1.1, kick = 1.15, tilt = 1.05, pace = 0.95, rattle = 1.5 },
+	hand = { climb = 1, side = 1, kick = 1, tilt = 1, pace = 1, rattle = 0.7 },
+}
+
 function Feel.kind(figures: Figures.Figures, caliber: string, class: string): Kind
 	if class == "pistol" then
 		return "pistol"
@@ -57,6 +72,10 @@ end
 
 function Feel.of(kind: Kind): Feel
 	return kinds[kind]
+end
+
+function Feel.action(works: Drills.Works): Action
+	return actions[works]
 end
 
 return Feel

@@ -151,6 +151,8 @@ How long a reload takes is worked out, too. `Guns/Loading` makes a gun's times f
 
 How fast a bullet slows down belongs to its caliber (`Make.rounds`, `gun.drag`): small light ones lose their force soonest, and below the speed of sound there is much less to lose. A round's damage and penetration both follow its speed.
 
+How a gun behaves in the hands is one line for its kind and one for how its action works (`Guns/Feel`, `works` in `Guns/Drills`), so a new gun needs only the right `works`. Which way it wanders in a burst comes from its id. `Guns/Steady` says how still the sights stand: stance, tired legs and held breath (the run key while aiming); how fast the arms tire goes by the gun's weight and whether it lies on something.
+
 ## How traders pick their stock
 
 Worn gear needs a reason to be picked: `tests/gear.spec` fails when a helmet, armor, rig, bag, headset or pair of goggles is beaten in everything (weight, size, protection, space, what fits on it) by one that costs no more. Colours of one model count as one. What the shop says about an item is in `Items/Facts`.

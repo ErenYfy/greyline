@@ -18,6 +18,8 @@ export type Doing = {
 	climbed: number?, -- what getting over something costs, when it began in this step
 	rose: number?, -- got up this far: 1 is from lying to standing
 	walking: number?, -- 0 standing, 1 the usual walk
+	burden: number?, -- what is held up while aiming, 1 is the usual rifle
+	breath: number?, -- and what holding the breath costs, a second
 }
 
 export type Load = { share: number, speed: number, sprint: boolean }
@@ -80,7 +82,7 @@ function Stamina.step(s: Stamina, dt: number, doing: Doing)
 		s.winded = s.winded and s.legs < AGAIN
 	end
 	if doing.aiming then
-		s.arms = math.max(0, s.arms - AIM * dt)
+		s.arms = math.max(0, s.arms - (AIM * (doing.burden or 1) + (doing.breath or 0)) * dt)
 	else
 		s.arms = math.min(100, s.arms + ARMS_BACK * back * dt)
 	end
@@ -99,9 +101,14 @@ function Stamina.can(s: Stamina, cost: number, load: number, legs: number): bool
 	return s.legs >= price(cost, load, legs)
 end
 
--- Added to how much the gun moves about: 0 with fresh arms.
+-- 0 with fresh arms, 1 when they can't hold anything up any more.
+function Stamina.weary(s: Stamina): number
+	return math.clamp(1 - s.arms / Stamina.TIRED, 0, 1)
+end
+
+-- Added to how much the gun moves about.
 function Stamina.shake(s: Stamina): number
-	return math.clamp(1 - s.arms / Stamina.TIRED, 0, 1) * 1.1
+	return Stamina.weary(s) * 1.1
 end
 
 -- `strength` is the multiplier from the skill.

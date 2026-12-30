@@ -38,6 +38,7 @@ local Own = require("./Own")
 local Parts = require(ReplicatedStorage.Shared.Gunsmith.Parts)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Rest = require(ReplicatedStorage.Shared.Guns.Rest)
+local Steady = require(ReplicatedStorage.Shared.Guns.Steady)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
@@ -54,6 +55,7 @@ local GunController = {}
 local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
+local WEARY = 0.4 -- how much longer tired arms take to bring the sights up
 local STOW_TIME = 0.28
 local REST_EVERY = 0.1 -- seconds between looks for something to rest the gun on
 local DRAW = 1.7 -- times as long as bringing the sights up, so a heavy gun takes longer
@@ -104,6 +106,7 @@ local drawing = 0 -- counts, so a gun whose model comes too late isn't drawn
 local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
 local kickback = Kickback.new()
+local breath = Steady.new()
 local faced: Vector3? = nil -- where the view was when the last frame was done
 local sway = Sway.new()
 
@@ -626,13 +629,20 @@ function GunController.step(dt: number)
 	raised = aiming
 	local before = aim
 	local heft = Sway.heft(h.gun.aimTime)
-	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
-	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
+	aim = Ease.approach(
+		aim,
+		if aiming then 1 else 0,
+		dt / (h.gun.aimTime * (1 + WEARY * Stamina.weary(Mover.stamina())))
+	)
+	-- A heavy gun takes longer to swing up from a run.
+	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / (SPRINT_TIME * heft ^ 0.7))
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
 	if aim == 1 and before < 1 then
 		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed * heft, SEATED_BACK * heft) -- the butt meets the shoulder
 	end
 	stepRest(camera, now)
+	local legs = Mover.stamina().legs
+	Steady.step(breath, dt, aiming and aim > 0.6 and Input.held("sprint"), legs)
 	local shown = Ease.smooth(aim)
 	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
 	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
@@ -657,7 +667,8 @@ function GunController.step(dt: number)
 			dt,
 			shake(),
 			Mover.tread(),
-			heft
+			heft,
+			Steady.wander(breath, Mover.stance(), legs)
 		),
 		kick = kick.gun,
 	})
@@ -818,7 +829,11 @@ function GunController.start()
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		GunController.stow("climb", false)
 		Mover.handsFull = next(stowing) ~= nil
-		Mover.step(dt, aim, GunController.busy())
+		local h = held
+		Mover.step(dt, aim, GunController.busy(), {
+			burden = if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1,
+			breath = if breath.holding then Steady.COST else 0,
+		})
 		GunController.stow("climb", Mover.climbing())
 	end)
 	RunService:BindToRenderStep("Gun", Enum.RenderPriority.Camera.Value + 1, GunController.step)
