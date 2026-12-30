@@ -23,6 +23,8 @@ local function piece(name: string, size: any): any
 	return mesh
 end
 
+local found: { string } = {} -- the models that were looked for
+
 local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 	local frame, clock = instances.signal(), 1000
 	local function shared(path: string): any
@@ -61,7 +63,11 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 			here = function()
 				return true
 			end,
+			missing = function(name)
+				return name == "Wear/head_nobody"
+			end,
 			find = function(_, id)
+				table.insert(found, id)
 				local model = instances.new("Model", id)
 				for _, placed in Fit.solve({ id }, { nightVisionDown = false, visorDown = false }) do
 					piece(placed.name, placed.size).Parent = model
@@ -188,6 +194,28 @@ return {
 			)
 			local face = body:FindFirstChild("Gear"):FindFirstChild("Head_Face")
 			assert(face and face.Transparency == 0 and face.LocalTransparencyModifier == 0, "no head")
+		end
+	end,
+	["an enemy wears the head picked for it, a player the one they made"] = function()
+		for _, case in
+			{
+				{ head = "head_miner_2", want = "head_miner_2" },
+				{ head = "head_nobody", want = "head_soldier" }, -- not in the game yet
+				{ look = "old,2,none,1,none", want = "head_old" },
+			}
+		do
+			local body = soldier(30)
+			body:SetAttribute("Head", case.head)
+			body:SetAttribute("Soldier", case.look)
+			table.clear(found)
+			screen({ body })
+			for _, id in found do
+				assert(string.sub(id, 1, 5) ~= "head_" or id == case.want, `{id} instead of {case.want}`)
+			end
+			assert(table.find(found, case.want), `no {case.want}`)
+			local face = body:FindFirstChild("Gear"):FindFirstChild("Head_Face")
+			-- Only a made head is tinted; the others have their skin in the picture.
+			assert((face.Color ~= nil) == (case.look ~= nil), `{case.want} has the wrong skin`)
 		end
 	end,
 }
