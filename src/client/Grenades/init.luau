@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Arms = require("./Arms")
 local Bangs = require("@self/Bangs")
 local Ears = require("./Ears")
 local Flight = require(ReplicatedStorage.Shared.Grenades.Flight)
@@ -41,6 +42,7 @@ type Flying = {
 }
 
 local hand: Hand? = nil
+local arms = Arms.new()
 local flying: { [number]: Flying } = {}
 local label = ""
 local labelUntil = 0
@@ -60,7 +62,7 @@ local function putAway()
 	GunController.stow("grenade", false)
 end
 
-local function stepHand(h: Hand, now: number)
+local function stepHand(h: Hand, now: number, camera: Camera, dt: number)
 	if h.thrownAt == nil then
 		local progress = math.min(1, (now - h.pulledAt) / Kinds.PULL)
 		local pose = HandPose.pull(progress, h.kind.middle)
@@ -68,7 +70,7 @@ local function stepHand(h: Hand, now: number)
 			h.pinOut = true
 			Sfx.at(HandSounds.pin, workspace.CurrentCamera.CFrame.Position, 0.6, 60)
 		end
-		h.view:show(pose)
+		h.view:show(pose, arms:step(camera, dt, pose.head))
 		if progress >= 1 and not Input.held("grenade") then
 			h.thrownAt = now
 			h.toss = Input.held("aim")
@@ -79,7 +81,7 @@ local function stepHand(h: Hand, now: number)
 	local length = Kinds.RELEASE / HandPose.RELEASE
 	if since >= Kinds.RELEASE and not h.sent then
 		h.sent = true
-		Net.event("GrenadeThrow"):FireServer(workspace.CurrentCamera.CFrame.LookVector, h.toss)
+		Net.event("GrenadeThrow"):FireServer(arms:look(camera), h.toss)
 	end
 	if since >= length then
 		putAway()
@@ -89,7 +91,7 @@ local function stepHand(h: Hand, now: number)
 	if h.sent then
 		pose.item = CFrame.new(0, -5000, 0)
 	end
-	h.view:show(pose)
+	h.view:show(pose, arms:step(camera, dt, pose.head))
 end
 
 local function stepFlying(f: Flying, dt: number)
@@ -150,6 +152,7 @@ function Grenades.start()
 			sent = false,
 			pinOut = false,
 		}
+		arms:start()
 		GunController.stow("grenade", true)
 	end)
 	Net.event("GrenadeFly").OnClientEvent
@@ -194,9 +197,11 @@ function Grenades.start()
 		Bangs.reset()
 	end)
 	RunService:BindToRenderStep("Grenades", Enum.RenderPriority.Camera.Value + 2, function(dt)
-		local now = os.clock()
-		if hand then
-			stepHand(hand, now)
+		local now, camera = os.clock(), workspace.CurrentCamera
+		if camera and hand then
+			stepHand(hand, now, camera, dt)
+		elseif camera then
+			arms:rest(camera, dt)
 		end
 		for _, f in flying do
 			stepFlying(f, dt)

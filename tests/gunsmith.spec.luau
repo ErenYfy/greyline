@@ -269,6 +269,41 @@ return {
 		must(gun, "stock", nil)
 		assert(Build.gun(gun).recoil.climb > scoped.recoil.climb * 1.2)
 	end,
+	["a sight turns as far as its name says"] = function()
+		local Fit, Items, Numbers, Scope =
+			harness.shared("Gunsmith/Fit"),
+			harness.shared("Items"),
+			harness.shared("Gunsmith/Numbers"),
+			harness.shared("Guns/Scope")
+		local turning = 0
+		for id in Numbers do
+			local name = if Items.get(id) then Items.get(id).name else ""
+			local least, most = string.match(name, "([%d%.]+)[%-/]([%d%.]+)x")
+			local range = Fit.magnifies(id)
+			assert((range ~= nil) == (least ~= nil and string.sub(id, 1, 6) == "optic_"), `{id}: {name}`)
+			if range then
+				turning += 1
+				assert(range.least == tonumber(least) and range.most == tonumber(most), id)
+				local now, clicks = range.least, 0
+				while now < range.most and clicks < 20 do
+					local new = Scope.turned(range, now, 1)
+					assert(new > now * 1.1, `{id} hardly turns at {now}`)
+					now, clicks = new, clicks + 1
+				end
+				assert(now == range.most and clicks <= 10 and (clicks == 1) == range.lever, `{id}: {clicks}`)
+				for _ = 1, clicks + 1 do
+					now = Scope.turned(range, now, -1)
+				end
+				assert(now == range.least, id)
+			end
+		end
+		assert(turning == 11, turning)
+		local shown = 1
+		for _ = 1, 60 do
+			shown = Scope.follow(shown, 8, 1 / 60)
+		end
+		assert(shown == 8, shown)
+	end,
 	["no mix of parts makes nonsense numbers"] = function()
 		local seed = 7
 		local function random(n: number): number

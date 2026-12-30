@@ -26,6 +26,8 @@ type Reach = {
 
 local BIGGEST = 1.1 -- studs; more doesn't fit into one hand
 
+local OWN: { [string]: boolean } = { down = true, up = true, cap = true, switch = true }
+
 local reach: Reach? = nil
 
 -- `done` runs in here too, so what it asks for has to find the hand empty.
@@ -61,6 +63,18 @@ function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3 | (() -> Vector3), i
 		still = nil,
 		stays = 0,
 	}
+end
+
+-- To something they wear or hold: `at` says where it is, seen from the eyes.
+-- While a hand is on its way there already, nothing happens.
+function FreeHand.own(kind: ReachPose.Kind, at: () -> Vector3, done: () -> ())
+	local now = reach
+	if now and OWN[now.kind] then
+		return
+	end
+	FreeHand.reach(kind, function()
+		return workspace.CurrentCamera.CFrame * at()
+	end, nil, done)
 end
 
 -- The hand stays where it is right now, or where it is `at` seconds into its

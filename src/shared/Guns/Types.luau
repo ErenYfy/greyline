@@ -61,6 +61,8 @@ export type Recoil = {
 	grain: number, -- 0 to 1, which way it wanders in a burst
 }
 
+export type Magnifies = { least: number, most: number, lever: boolean }
+
 export type Gun = {
 	id: string,
 	name: string,
@@ -81,7 +83,8 @@ export type Gun = {
 	spread: number, -- degrees, the gun's own accuracy
 	weight: number, -- kg in the hands, without the magazine
 	aimTime: number, -- seconds to bring the sights up
-	aimZoom: number, -- field of view multiplier while aiming
+	aimZoom: number, -- field of view multiplier while aiming, with the sight turned all the way
+	magnifies: Magnifies?, -- how far that sight can be turned
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds, with a magazine of the usual weight
 	usualLoad: number?, -- that weight in kg, with its rounds

@@ -10,6 +10,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
+local dress = require("./sleeves")
 local shape = require("./shape")
 local ArmPose = harness.shared("View/ArmPose")
 local Grenades = harness.shared("Grenades")
@@ -24,6 +25,7 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local id, rigFile, out, acts, FPS =
 	process.args[1], process.args[2], process.args[3], process.args[4], tonumber(process.args[5]) :: number
+local uniform = process.args[6]
 local form = shape(serde.decode("json", fs.readFile(rigFile)))
 local frames: { any } = {}
 local sounds: { any } = {}
@@ -53,8 +55,8 @@ local function numbers(cf: any): { number }
 end
 
 local function add(name: string, pose: any)
-	local blocks, parts = {}, {}
-	for _, side in
+	local blocks, parts, sleeves = {}, {}, {}
+	for i, side in
 		{
 			{ pose.from or HandPose.LEFT, pose.left },
 			{ pose.fromRight or HandPose.RIGHT, pose.right },
@@ -62,6 +64,7 @@ local function add(name: string, pose: any)
 	do
 		if side[2] then
 			local arm = ArmPose.solve(side[1].shoulder, side[2], side[1].pole)
+			dress(sleeves, uniform, if i == 1 then "Left" else "Right", arm)
 			for _, piece in { arm.upper, arm.fore } do
 				local size = { piece.size.X, piece.size.Y, piece.size.Z }
 				table.insert(blocks, { cframe = numbers(piece.cframe), size = size })
@@ -111,6 +114,7 @@ local function add(name: string, pose: any)
 		gun = numbers(pose.item),
 		parts = parts,
 		blocks = blocks,
+		sleeves = sleeves,
 		brass = {},
 		climb = 0,
 		flash = false,

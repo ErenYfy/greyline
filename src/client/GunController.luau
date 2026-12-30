@@ -33,6 +33,7 @@ local Mover = require("./Mover")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Scope = require(ReplicatedStorage.Shared.Guns.Scope)
 local RoundInHand = require("./RoundInHand")
 local Own = require("./Own")
 local Parts = require(ReplicatedStorage.Shared.Gunsmith.Parts)
@@ -49,6 +50,7 @@ local Sleeves = require("./Sleeves")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local GunController = {}
 
@@ -64,6 +66,7 @@ local TRACER_EVERY = 4 -- rounds of a belt
 local CHECK_TURN = 0.3 -- seconds to hold the gun up
 local SEATED = Vector3.new(-0.32, 0.12, 0.5) -- radians a second, as the sights come to rest
 local SEATED_BACK = 0.35 -- studs a second
+local FLOOR = 12 -- studs down; from higher up a magazine isn't heard landing
 local STRUCK = 1.6 -- radians a second a bullet knocks the gun about
 
 type Held = {
@@ -76,7 +79,10 @@ type Held = {
 	arms: Sleeves.Sleeves,
 	glass: SightGlass.SightGlass?,
 	ports: CFrame,
+	sight: Sight,
 }
+-- How much the sight magnifies now, and what it's turned to.
+type Sight = { shown: number, now: number }
 
 local player = Players.LocalPlayer
 local held: Held? = nil
@@ -98,6 +104,8 @@ local checking = 0
 local pressedAt = -10
 local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
+local sights: { [string]: Sight } = {} -- by gun, they stay as they were left
+local fallen = false -- the old magazine, let go of in this reload
 local cycledTo, caseOut, stops = -1, false, 0
 local gunFrame = CFrame.new()
 local rest, restLookedAt = 0, 0 -- how firmly the gun lies on something
@@ -207,7 +215,15 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	model.root.Parent = view
 	view.Parent = workspace.CurrentCamera
 	rig = view
+	local least = if gun.magnifies then gun.magnifies.least else 1
+	local key = heldUid or id
+	local sight = sights[key]
+	if sight == nil or gun.magnifies == nil or sight.now > gun.magnifies.most or sight.now < least then
+		sight = { shown = least, now = least }
+		sights[key] = sight
+	end
 	held = {
+		sight = sight,
 		gun = gun,
 		whole = item == nil or built ~= nil,
 		look = if item then Gunsmith.look(item) else id,
@@ -388,7 +404,18 @@ local function moveSounds(h: Held, sounds: { GunSoundList.Timed }, length: numbe
 end
 
 function resetMove()
-	heardTo, bumpsPlayed, ejected = -1, 0, false
+	heardTo, bumpsPlayed, ejected, fallen = -1, 0, false, false
+end
+
+-- The old magazine lands at their feet a moment after it was let go.
+local function dropMagazine(rounds: number)
+	local from = workspace.CurrentCamera.CFrame * CFrame.new(-0.2, -0.8, -1)
+	local below = workspace:Raycast(from.Position, Vector3.new(0, -FLOOR, 0), Own.ray())
+	if below then
+		task.delay(GunPose.falls(below.Distance), function()
+			Sfx.at(Sounds.takes(WorldSounds.magazine(below.Material.Name, rounds)), below.Position, 0.4, 40)
+		end)
+	end
 end
 
 -- Runs the sounds and knocks of a reload and finishes it.
@@ -401,6 +428,10 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	local progress = (now - reload.startedAt) / length
 	local timeline = Reloads[h.gun.reload][reload.kind]
 	moveSounds(h, timeline.sounds, length, math.min(progress, 1))
+	if timeline.drop and progress >= timeline.drop and not fallen then
+		fallen = true
+		dropMagazine(h.state.mag)
+	end
 	if timeline.eject and progress >= timeline.eject and not ejected then
 		ejected = true
 		-- A jam throws out what was stuck, an opened gun all that were fired.
@@ -652,8 +683,11 @@ function GunController.step(dt: number)
 	local legs = Mover.stamina().legs
 	Steady.step(breath, dt, aiming and aim > 0.6 and Input.held("sprint"), legs)
 	local shown = Ease.smooth(aim)
-	camera.FieldOfView = field * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
-	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
+	h.sight.shown = Scope.follow(h.sight.shown, h.sight.now, dt)
+	local wide = if h.gun.magnifies then h.gun.magnifies.most / h.sight.shown else 1
+	local seen = 1 + (h.gun.aimZoom * wide - 1) * shown
+	camera.FieldOfView = field * seen * kick.zoom
+	Settings.look(seen, shown)
 
 	local pose = GunPose.solve(h.gun, {
 		aim = aim,
@@ -708,7 +742,7 @@ function GunController.step(dt: number)
 		if pose.magazine then world * pose.magazine else nil
 	)
 	if h.glass then
-		h.glass:step(pose.gun, world * pose.gun)
+		h.glass:step(pose.gun, world * pose.gun, wide)
 	end
 	local loads: Items.Item? = nil
 	if reload and pose.round then
@@ -736,8 +770,26 @@ function GunController.aimShare(): number
 	return aim
 end
 
+-- With the eye at a sight that can be turned, the wheel turns it.
+local function turnSight(way: number): boolean
+	local h = held
+	local range = h and h.gun.magnifies
+	if h == nil or range == nil or aim < 0.5 then
+		return false
+	end
+	local new = Scope.turned(range, h.sight.now, way)
+	if new ~= h.sight.now then
+		h.sight.now = new
+		if range.lever then
+			GunSounds.handling(h.gun.sounds, "selector")
+		end
+	end
+	return true
+end
+
 -- The keys that work a gun.
 function GunController.keys()
+	Mover.wheel = turnSight
 	Input.onPressed("fire", function()
 		pressedAt = os.clock()
 		-- Shooting comes first: no more rounds go in.

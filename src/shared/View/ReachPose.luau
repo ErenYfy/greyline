@@ -1,10 +1,21 @@
 --!strict
 -- What the free left hand does besides holding the gun: pushing a door,
 -- turning a key, picking something up, searching, pulling something open, going on the
--- edge of a wall. Pure maths in camera space.
+-- edge of a wall, to the helmet or to a switch on the gun. Pure maths in camera space.
 local Ease = require("../Core/Ease")
 
-export type Kind = "push" | "try" | "unlock" | "take" | "search" | "pull" | "brace"
+export type Kind =
+	"push"
+	| "try"
+	| "unlock"
+	| "take"
+	| "search"
+	| "pull"
+	| "brace"
+	| "down"
+	| "up"
+	| "cap"
+	| "switch"
 
 export type Pose = {
 	hand: Vector3,
@@ -23,9 +34,24 @@ ReachPose.TIMES = {
 	search = 1.1,
 	pull = 1.3,
 	brace = 0.6,
+	down = 0.85,
+	up = 0.8,
+	cap = 0.75,
+	switch = 0.42,
 } :: { [Kind]: number }
-ReachPose.DONE =
-	{ push = 0.25, try = 0.2, unlock = 0.8, take = 0, search = 0, pull = 0, brace = 0 } :: { [Kind]: number }
+ReachPose.DONE = {
+	push = 0.25,
+	try = 0.2,
+	unlock = 0.8,
+	take = 0,
+	search = 0,
+	pull = 0,
+	brace = 0,
+	down = 0.3,
+	up = 0.3,
+	cap = 0.36,
+	switch = 0.17,
+} :: { [Kind]: number }
 
 ReachPose.LIES = 0.24 -- seconds until the hand lies on the edge of a wall
 
@@ -95,6 +121,13 @@ local function edge(spot: Vector3): Vector3
 	return ReachPose.toward(Vector3.new(spot.X, spot.Y, -ahead), false, low, 0.7)
 end
 
+-- On the helmet, just over the picture, and where what hangs on it is once it's
+-- in front of the eyes.
+local BROW = Vector3.new(-0.2, 0.62, -0.62)
+local EYES = Vector3.new(-0.18, 0.02, -0.72)
+local TAP = Vector3.new(0, 0.035, 0.02)
+local STRETCH = 0.3 -- studs at most from where the hand holds the gun to the switch
+
 -- `t` seconds in. `from` is where the hand would be anyway, `spot` what it reaches for.
 function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): Pose
 	local at = if kind == "brace" then edge(spot) else ReachPose.toward(spot, kind == "pull")
@@ -119,6 +152,35 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 		local there = math.max(REACHES, PACE * (at - from).Magnitude)
 		local hand = from:Lerp(at, Ease.land(t, 0, there, 0.2)) + weight
 		return { hand = hand:Lerp(from, Ease.ramp(t, 0.3, 0.6)), item = nil }
+	elseif kind == "down" or kind == "up" then
+		-- Takes hold of it, swings it, lets go.
+		local first, last = BROW, EYES
+		if kind == "up" then
+			first, last = EYES, BROW
+		end
+		local hand = path(t, {
+			{ 0, from },
+			{ 0.26, first },
+			{ 0.32, first },
+			{ 0.5, last },
+			{ if kind == "up" then 0.8 else 0.85, from },
+		})
+		return { hand = hand, item = nil }
+	elseif kind == "cap" then
+		local press = Vector3.new(0, -0.04, 0.04) * Ease.window(t, 0.3, 0.36, 0.36, 0.44)
+		return {
+			hand = path(t, { { 0, from }, { 0.28, BROW }, { 0.46, BROW }, { 0.75, from } }) - press,
+			item = nil,
+		}
+	elseif kind == "switch" then
+		-- It never lets go of the gun: it slides over and a finger presses.
+		local way = spot - from
+		local over = from + way * math.min(1, STRETCH / math.max(way.Magnitude, 1e-3))
+		local press = TAP * Ease.window(t, 0.11, 0.17, 0.17, 0.24)
+		return {
+			hand = path(t, { { 0, from }, { 0.13, over }, { 0.22, over }, { 0.42, from } }) - press,
+			item = nil,
+		}
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }

@@ -5,13 +5,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Arms = require("../Arms")
 local GunController = require("../GunController")
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local ItemView = require("../ItemView")
-local Mover = require("../Mover")
 local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
-local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local UsePose = require(ReplicatedStorage.Shared.View.UsePose)
 local Using = require(ReplicatedStorage.Shared.Health.Using)
 
@@ -27,17 +26,15 @@ type Hand = {
 	quiet: () -> (),
 	beats: { UsePose.Beat }, -- still to be heard, the next one first
 	given: { Given }, -- what comes out of a bag, made when it starts
-	sway: Sway.Sway,
 	long: boolean, -- one recording for all of it
 }
 
 local LOUD = 0.6
 local FAR = 60
 local AWAY = CFrame.new(0, -5000, 0)
-local BACK = 12 -- per second the head comes back up when it's broken off
 
 local hand: Hand? = nil
-local nodded = 0 -- how far the head is down or up for it, in radians
+local arms = Arms.new()
 
 -- With the sounds of every single move there's one for each beat. Until they are
 -- uploaded the one long recording has to do.
@@ -87,9 +84,9 @@ function Treating.begin(id: string, takes: number, placed: boolean?)
 		quiet = if long then hear((HandSounds :: any)[use.sound]) else function() end,
 		beats = if long then {} else beats,
 		given = given,
-		sway = Sway.new(),
 		long = long,
 	}
+	arms:start()
 	GunController.stow("health", true)
 end
 
@@ -114,20 +111,12 @@ local function give(now: Hand, given: { which: number, at: CFrame }?, world: CFr
 	end
 end
 
--- Pitch stays in the camera from one frame to the next, so only the change is added.
-local function nod(camera: Camera, pitch: number)
-	camera.CFrame *= CFrame.Angles(pitch - nodded, 0, 0)
-	nodded = pitch
-end
-
 local function step(dt: number)
 	local now, camera = hand, workspace.CurrentCamera
 	if camera == nil then
 		return
 	elseif now == nil then
-		if nodded ~= 0 then
-			nod(camera, if math.abs(nodded) < 1e-4 then 0 else nodded * math.exp(-dt * BACK))
-		end
+		arms:rest(camera, dt)
 		return
 	end
 	local at = os.clock() - now.since
@@ -147,22 +136,8 @@ local function step(dt: number)
 			table.remove(now.beats, 1) -- too late for these
 		end
 	end
-	local sway = Sway.step(
-		now.sway,
-		camera.CFrame.Rotation,
-		Mover.velocity,
-		Mover.grounded,
-		0,
-		0,
-		dt,
-		1,
-		Mover.tread()
-	)
 	local pose = UsePose.solve(now.use, at, now.takes, now.shape)
-	local head = pose.head or Vector3.zero
-	nod(camera, head.X)
-	camera.CFrame *= CFrame.Angles(0, 0, head.Z)
-	local world = camera.CFrame * sway
+	local world = arms:step(camera, dt, pose.head)
 	now.view:use(pose, world)
 	give(now, pose.given, world)
 end

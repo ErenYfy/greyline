@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Arms = require("./Arms")
 local Effects = require("./Effects")
 local GunController = require("./GunController")
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
@@ -31,7 +32,10 @@ type Swing = {
 
 local AGAIN = 0.7 -- seconds after a slash in which the next one comes back the other way
 
+local BITES = 0.07 -- seconds a blade stands still in what it hits
+
 local swing: Swing? = nil
+local arms = Arms.new()
 local slashedAt = -10 -- when the last slash from the right was over
 local pressedAt: number? = nil
 
@@ -45,10 +49,11 @@ end
 
 local function land(s: Swing)
 	local camera = workspace.CurrentCamera
-	local from, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local from, look = camera.CFrame.Position, arms:look(camera)
 	Net.event("MeleeStrike"):FireServer(look)
 	local hit = workspace:Raycast(from, look * s.weapon.reach, Own.ray())
 	if hit then
+		s.startedAt += BITES
 		local model = hit.Instance:FindFirstAncestorOfClass("Model")
 		if model == nil or model:FindFirstChildOfClass("Humanoid") == nil then
 			Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
@@ -65,8 +70,8 @@ local function ask(heavy: boolean)
 	end
 end
 
-local function step()
-	local now = os.clock()
+local function step(dt: number)
+	local now, camera = os.clock(), workspace.CurrentCamera
 	if pressedAt then
 		if now - pressedAt >= HOLD then
 			ask(true)
@@ -75,19 +80,25 @@ local function step()
 		end
 	end
 	local s = swing
-	if s == nil then
+	if camera == nil then
+		return
+	elseif s == nil then
+		arms:rest(camera, dt)
 		return
 	end
 	local progress = (now - s.startedAt) / s.attack.time
 	if progress >= Weapons.IMPACT and not s.landed then
 		s.landed = true
 		land(s)
+	elseif s.landed then
+		progress = math.max(progress, Weapons.IMPACT)
 	end
 	if progress >= 1 then
 		putAway()
 		return
 	end
-	s.view:show(HandPose.swing(s.move, progress, s.weapon.points, s.weapon.twoHands))
+	local pose = HandPose.swing(s.move, progress, s.weapon.points, s.weapon.twoHands)
+	s.view:show(pose, arms:step(camera, dt, pose.head))
 end
 
 function Melee.start()
@@ -116,6 +127,7 @@ function Melee.start()
 			startedAt = now,
 			landed = false,
 		}
+		arms:start()
 		GunController.stow("melee", true)
 		Sfx.at(
 			if heavy then HandSounds.swing_heavy else HandSounds.swing_light,

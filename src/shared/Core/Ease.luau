@@ -43,6 +43,17 @@ function Ease.land(t: number, from: number, to: number, give: number?): number
 	return 1 + speed / length / BOUNCE * math.sin(BOUNCE * since) * math.exp(-STILL * since)
 end
 
+-- From `a` to `b`, setting off with one speed and arriving with another, both
+-- as the way they would go in the whole time.
+function Ease.hermite(a: Vector3, leaves: Vector3, b: Vector3, comes: Vector3, t: number): Vector3
+	local tt = t * t
+	local ttt = tt * t
+	return a * (2 * ttt - 3 * tt + 1)
+		+ leaves * (ttt - 2 * tt + t)
+		+ b * (3 * tt - 2 * ttt)
+		+ comes * (ttt - tt)
+end
+
 -- 0 outside, 1 between b and c, ramps on both sides.
 function Ease.window(t: number, a: number, b: number, c: number, d: number): number
 	return Ease.ramp(t, a, b) * (1 - Ease.ramp(t, c, d))

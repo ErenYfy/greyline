@@ -14,6 +14,7 @@ export type Device = Types.Device
 export type FireMode = Types.FireMode
 export type ReloadKind = Types.ReloadKind
 export type Jam = Types.Jam
+export type Magnifies = Types.Magnifies
 
 local list: { Types.Gun } = {}
 local byId: { [string]: Types.Gun } = {}

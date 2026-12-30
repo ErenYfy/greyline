@@ -39,6 +39,8 @@ export type Handling =
 	| "eject" -- a round or empty cases drop out
 	| "clip" -- all rounds at once, from a clip or a speedloader
 	| "belt" -- belt laid into the tray
+	| "stuckPull" -- a handle that gives a little and stops
+	| "stuckHit" -- the heel of the hand against it
 
 local HANDLING: { [string]: { Handling } } = {
 	ar = {
@@ -280,6 +282,11 @@ local TAILS: { [string]: string } = {
 }
 local BIG = 1.15 -- rifles at least this loud roll on for longer
 
+-- The same on every gun, in guns/handling_soft. Until such a recording is
+-- there, the first of STAND_INS that the gun has is played.
+local SHARED: { [string]: string } = { stuckPull = "stuck_pull", stuckHit = "stuck_hit" }
+local STAND_INS: { Handling } = { "tap", "boltDown", "dry" }
+
 local GunSounds = { list = {} :: { [string]: Set }, handling = HANDLING }
 
 for name, row in SETS do
@@ -340,8 +347,31 @@ function GunSounds.tail(sounds: Set, place: Surroundings.Tail): { string }
 	return Sounds.takes(`guns/tails/{sounds.tail}_{place}`)
 end
 
+-- What a set plays for this part, nil if it has nothing for it.
+function GunSounds.plays(set: string, name: Handling): Handling?
+	local parts = HANDLING[GunSounds.get(set).handling]
+	if SHARED[name] == nil then
+		return if table.find(parts, name) then name else nil
+	elseif #Sounds.takes(`guns/handling_soft/{SHARED[name]}`) > 0 then
+		return name
+	end
+	for _, other in STAND_INS do
+		if table.find(parts, other) then
+			return other
+		end
+	end
+	return nil
+end
+
 -- One part of the reload of this set, or nothing if it has no such part.
 function GunSounds.part(set: string, name: Handling): { string }
+	local plays = GunSounds.plays(set, name)
+	if plays == nil then
+		return {}
+	elseif SHARED[plays] then
+		return Sounds.takes(`guns/handling_soft/{SHARED[plays]}`)
+	end
+	name = plays
 	return Sounds.takes(`guns/handling/{GunSounds.get(set).handling}/{name}`)
 end
 
@@ -350,7 +380,8 @@ end
 -- second before it.
 function GunSounds.starts(set: string, sound: Timed, length: number): number
 	local leads: { [string]: number } = Leads[GunSounds.get(set).handling] or {}
-	local lead: number = leads[sound.name] or 0
+	local plays: string? = GunSounds.plays(set, sound.name :: any)
+	local lead: number = leads[plays or sound.name] or 0
 	return math.max(0, sound.at * length - lead)
 end
 
