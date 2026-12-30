@@ -62,6 +62,11 @@ function Fit.suits(data: Types.GunSlots, slot: Slot, part: Part): Problem?
 	elseif not part.made and data.art[part.id] == nil then
 		return "slot" -- nothing to show for it on this gun
 	end
+	for _, own in part.slots or {} do
+		if own.codes == slot.codes then
+			return "slot" -- a place names the part it's on, which doesn't mean a second one goes in it
+		end
+	end
 	local connects = has(slot.codes, part.id)
 	for _, code in part.codes do
 		if has(slot.codes, code) or (has(slot.codes, "$family") and has(data.family, code)) then
