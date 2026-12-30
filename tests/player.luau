@@ -198,6 +198,7 @@ function Player.new(world: any, player: any, width: number, height: number): any
 		UserInputService = input,
 		RunService = { RenderStepped = frame, BindToRenderStep = function() end },
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
+		Debris = { AddItem = function() end },
 		Lighting = thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		CollectionService = {
@@ -288,7 +289,7 @@ function Player.new(world: any, player: any, width: number, height: number): any
 				return { pictures = 3 }
 			end,
 		},
-		Interact = { nearby = empty, onSearch = nothing, onOffer = nothing, busy = no },
+		Interact = { nearby = empty, stop = nothing, onSearch = nothing, onOffer = nothing, busy = no },
 		Tripwires = { set = nothing },
 		Effects = { barrel = nothing, start = nothing },
 		GunController = { keys = nothing, step = nothing, practise = nothing, current = nothing },
