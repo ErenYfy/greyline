@@ -49,6 +49,7 @@ local CARDS: { Card } = {
 -- `by` are the actions (Keys) that show it was understood.
 Intro.HINTS = {
 	{ text = "W A S D to walk, hold [Shift] to run", by = { "sprint" } },
+	{ text = "Turn the mouse wheel to walk slower. The slower, the quieter", by = {} },
 	{ text = "[C] to crouch, [Z] to lie down. Slow and low is quiet", by = { "crouch", "prone" } },
 	{ text = "[Q] and [E] to lean around a corner", by = { "leanLeft", "leanRight" } },
 	{ text = "Hold [Right mouse] to aim, and [Shift] with it to hold your breath", by = { "aim" } },
@@ -62,7 +63,7 @@ Intro.HINTS = {
 	{ text = "[O] shows the time left and the ways out", by = { "raid" } },
 	{ text = "[Middle mouse] shows your squad what you look at", by = { "point" } },
 	{ text = "[K] to say something. Enemies hear it too", by = { "callout" } },
-	{ text = "Jump right in front of a low wall to climb over it", by = {} },
+	{ text = "Jump right in front of a wall to climb over it, or at a run to vault it", by = {} },
 	{ text = "Aim over a wall or a window sill and the gun rests on it", by = {} },
 	{ text = "[P] for the settings: mouse, volume and keys", by = { "settings" } },
 } :: { { text: string, by: { string } } }

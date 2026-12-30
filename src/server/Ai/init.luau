@@ -197,7 +197,7 @@ end
 
 local rises: { [Model]: { rise: Climb.Rise, at: Vector3 } } = {}
 
--- Getting over a wall is heard too, by how fast the body really goes up.
+-- Getting over a wall is heard too, and coming down, by how fast the body really moves.
 local function climbs(list: { Enemy.Prey }, dt: number)
 	local before = rises
 	rises = {}
@@ -210,6 +210,11 @@ local function climbs(list: { Enemy.Prey }, dt: number)
 		local loud = Climb.noise(last.rise, way.Y, (way * Vector3.new(1, 0, 1)).Magnitude, dt)
 		if loud then
 			Ai.hear(at, loud, p.model)
+		end
+		local fell = Climb.landed(last.rise, way.Y, dt)
+		local lands = fell and Senses.landing(fell, p.model:GetAttribute("LoadShare") :: number?)
+		if lands then
+			Ai.hear(at, lands, p.model)
 		end
 	end
 end

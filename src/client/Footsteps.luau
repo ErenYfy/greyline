@@ -38,6 +38,7 @@ type Walker = {
 	last: Vector3,
 	moved: number, -- studs since the last footfall
 	air: number, -- seconds off the ground
+	fell: number, -- studs per second downwards, the most since then
 	climbed: number, -- studs since the last rung
 	steps: number,
 	seen: number?, -- footfalls of the legs on the screen
@@ -68,9 +69,12 @@ local function onLadder(at: Vector3): boolean
 	return false
 end
 
-local function footfall(w: Walker, under: RaycastResult, speed: number)
+local function footfall(w: Walker, under: RaycastResult, speed: number, fell: number?)
 	local load = w.character:GetAttribute("LoadShare") :: number?
 	local volume, reach = WorldSounds.step(speed, w.character:GetAttribute("Crouched") == true, load)
+	if fell then
+		volume, reach = WorldSounds.landing(fell, load)
+	end
 	if volume == nil then
 		return
 	end
@@ -130,18 +134,19 @@ local function step(w: Walker, dt: number)
 			gear(w, "jump", 0.35)
 		end
 		w.air += dt
+		w.fell = math.max(w.fell, -way.Y / dt)
 		w.moved = 0
 		return
 	end
 	if w.air > FALLING then
 		gear(w, "land", 0.6)
-		footfall(w, under, Movement.SPRINT)
+		footfall(w, under, Movement.SPRINT, w.fell)
 		w.moved = 0
 	elseif due then
 		footfall(w, under, speed)
 		w.moved = 0
 	end
-	w.air = 0
+	w.air, w.fell = 0, 0
 end
 
 local function add(character: Model)
@@ -159,6 +164,7 @@ local function add(character: Model)
 		last = root.Position,
 		moved = 0,
 		air = 0,
+		fell = 0,
 		climbed = 0,
 		steps = 0,
 		rise = Climb.rise(),

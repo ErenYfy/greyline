@@ -234,4 +234,48 @@ return {
 			assert(jump == 0, "a jump")
 		end
 	end,
+	["coming down is heard once, from anything higher than a step"] = function()
+		for _, dt in { 1 / 144, 1 / 60, 0.05 } do
+			local function drop(studs: number): (number, number)
+				local rise, last, count, fastest = Climb.rise(), studs, 0, 0
+				for i = 1, math.round(2 / dt) do
+					local t = i * dt
+					local now = math.max(0, studs - 98.1 * t * t)
+					local fell = Climb.landed(rise, now - last, dt)
+					last = now
+					if fell then
+						count, fastest = count + 1, fell
+					end
+				end
+				return count, fastest
+			end
+			assert(drop(0.5) == 0, "a kerb")
+			local once, low = drop(3)
+			local again, high = drop(8)
+			assert(once == 1 and again == 1 and high > low, `{once} {again} {low} {high}`)
+			local rise = Climb.rise()
+			for _ = 1, 100 do
+				assert(Climb.landed(rise, -Movement.SPRINT / 1.3 * dt, dt) == nil, "stairs")
+			end
+			assert(Climb.landed(rise, 0, dt) == nil, "the end of the stairs")
+		end
+	end,
+	["what a client says about a climb is checked"] = function()
+		local here = V.new(10, 3, 10)
+		local edge = V.new(9.5, 3.2, 8)
+		local told = Climb.read(Climb.write(edge, "vault", 0.3, 0.5, here))
+		assert(
+			told.kind == "vault"
+				and (told.edge - edge).Magnitude < 0.02
+				and told.up == 0.3
+				and told.time == 0.5
+		)
+		assert(Climb.write(V.new(99, 0, 0), "vault", 0.3, 0.5, here) == nil, "far away")
+		assert(Climb.write(edge, "fly", 0.3, 0.5, here) == nil)
+		assert(Climb.write(edge, "vault", 0.6, 0.5, here) == nil)
+		assert(Climb.write(edge, "vault", 0.3, 500, here) == nil)
+		assert(Climb.write(edge, "vault", 0 / 0, 0.5, here) == nil)
+		assert(Climb.write("x", "vault", 0.3, 0.5, here) == nil)
+		assert(Climb.read(nil) == nil and Climb.read("vault 1 2") == nil)
+	end,
 }

@@ -6,6 +6,7 @@
 -- its bodies with it, and every screen draws the moves in between.
 local ActPose = require("./ActPose")
 local CarryPose = require("./CarryPose")
+local ClimbPose = require("./ClimbPose")
 local Ease = require("../Core/Ease")
 local GunParts = require("./GunParts")
 local GunPose = require("./GunPose")
@@ -42,6 +43,7 @@ export type Input = {
 	nod: number?, -- radians it looks further down
 	hurt: Vector3?, -- the way a hit just threw them, 0 to 1 long, seen from the body
 	limp: number?, -- 0 to 1, on the right leg
+	climb: ClimbPose.Climbing?, -- getting over a wall
 	planted: { [string]: Foot }?, -- feet that stay where they are while the body turns
 }
 
@@ -241,6 +243,10 @@ local function solve(input: Input, prone: boolean): Output
 	local moving = Ease.smooth(input.moving or 1) * Ease.smooth(speed / 2.5)
 	local fast = Ease.clamp01((speed - Movement.WALK) / (Movement.SPRINT - Movement.WALK))
 	local crouch, air = Ease.clamp01(input.crouch or 0), Ease.smooth(input.air or 0)
+	local climb = if input.climb and not prone then ClimbPose.solve(input.climb) else nil
+	if climb then
+		crouch = math.max(crouch, climb.down)
+	end
 	local still = 1 - moving
 	local breath = math.sin((input.breath or 0) * 1.7) * still
 	-- A run with the gun held for running; nobody runs like that while aiming.
@@ -299,6 +305,11 @@ local function solve(input: Input, prone: boolean): Output
 		local rest = math.sin((input.breath or 0) * 0.43) + 0.5 * math.sin((input.breath or 0) * 0.29 + 1)
 		local sway = math.sin(cycle) * 0.05 * moving + 0.05 * rest * still * (1 - crouch)
 		local middle = Vector3.new(Movement.ASIDE * (input.aside or 0) + sway, -1 - drop, 0)
+		if climb then
+			turn *= CFrame.Angles(-0.35 * climb.tip, 0, climb.roll)
+			waist *= CFrame.Angles(-0.65 * climb.tip, 0, 0)
+			neck *= CFrame.Angles(0.7 * climb.tip, 0, 0) -- the eyes stay on the way
+		end
 		joints.Root = CFrame.new(middle - Vector3.new(0, -1, 0)) * turn
 		hips = CFrame.new(middle) * turn * CFrame.new(0, 0.2, 0)
 		local way = if speed > 0.05 then velocity.Unit else Vector3.new(0, 0, -1)
@@ -332,6 +343,10 @@ local function solve(input: Input, prone: boolean): Output
 			)
 			sole = sole:Lerp(hang, air)
 			heel += math.rad(20) * air
+			if climb then
+				sole = sole:Lerp(if side == 1 then climb.right else climb.left, climb.much)
+				heel += ((if side == 1 then 0 else climb.heel) - heel) * climb.much
+			end
 			-- The heel comes up around the toes.
 			local foot = feet * CFrame.Angles(-heel, 0, 0)
 			local toe = feet * Vector3.new(0, 0, -TOE)
@@ -451,6 +466,11 @@ local function solve(input: Input, prone: boolean): Output
 		if toLeft then
 			left = left:Lerp(look * toLeft, doing)
 		end
+	end
+	if climb then
+		local inside = chest:Inverse()
+		right = right:Lerp(inside * climb.rightHand, climb.rightHolds)
+		left = left:Lerp(inside * climb.leftHand, climb.leftHolds)
 	end
 	right = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)

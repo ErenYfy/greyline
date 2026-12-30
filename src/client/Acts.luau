@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
 local BodyMotion = require(ReplicatedStorage.Shared.View.BodyMotion)
 local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
+local Climb = require(ReplicatedStorage.Shared.Climb)
+local ClimbPose = require(ReplicatedStorage.Shared.View.ClimbPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
@@ -70,6 +72,8 @@ type Actor = {
 	item: ItemView.ItemView?,
 	reloadAt: number,
 	reloadKind: string?,
+	climb: Climb.Told?, -- getting over a wall, since then
+	climbAt: number,
 	quiet: (() -> ())?,
 	connections: { RBXScriptConnection },
 }
@@ -316,6 +320,17 @@ local function limping(a: Actor): number
 	return if type(speed) == "number" then math.clamp((LIMPS - speed) / 0.35, 0, 1) else 0
 end
 
+-- Where they are in getting over something, or nil.
+local function climbing(a: Actor, now: number): ClimbPose.Climbing?
+	local told, since = a.climb, now - a.climbAt
+	if told == nil or since >= told.time then
+		a.climb = nil
+		return nil
+	end
+	local up, over = ClimbPose.shares(since, told.up, told.time)
+	return { kind = told.kind, edge = a.root.CFrame:PointToObjectSpace(told.edge), up = up, over = over }
+end
+
 -- Whoever was struck there gives way a little.
 local function struck(position: Vector3, way: Vector3?)
 	if way == nil or way.Magnitude < 0.1 then
@@ -350,7 +365,7 @@ local function step(a: Actor, now: number, dt: number)
 	local turned = a.last.LookVector:Cross(at.LookVector).Y
 	local moved = at:VectorToObjectSpace(at.Position - a.last.Position) / dt
 	a.last = at
-	local motion = a.motion
+	local motion, climb = a.motion, climbing(a, now)
 	local solved = BodyMotion.step(motion, {
 		velocity = moved,
 		turned = math.asin(math.clamp(turned, -1, 1)),
@@ -360,11 +375,14 @@ local function step(a: Actor, now: number, dt: number)
 		aside = number(a, "Aside"),
 		pitch = math.rad(number(a, "Pitch")),
 		gun = held and held.gun,
-		low = (a.character:GetAttribute("Low") or a.character:GetAttribute("HandsBusy")) ~= nil,
+		low = climb ~= nil
+			or (a.character:GetAttribute("Low") or a.character:GetAttribute("HandsBusy")) ~= nil,
 		reload = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?,
 		reloadTime = reloadTime(a),
 		act = pose,
-		stow = stow,
+		-- A runner keeps the gun in the right hand.
+		stow = stow or (climb ~= nil and climb.kind ~= "vault"),
+		climb = climb,
 		limp = limping(a),
 		mood = a.character:GetAttribute("Mood") :: string?,
 	}, dt)
@@ -445,6 +463,8 @@ local function add(character: Model): boolean
 		item = nil,
 		reloadAt = 0,
 		reloadKind = nil,
+		climb = nil,
+		climbAt = 0,
 		quiet = nil,
 		connections = {},
 	}
@@ -458,6 +478,12 @@ local function add(character: Model): boolean
 	end)
 	on("Reloading", function()
 		reloads(a)
+	end)
+	on("Climb", function()
+		local told = Climb.read(character:GetAttribute("Climb"))
+		if told then
+			a.climb, a.climbAt = told, os.clock()
+		end
 	end)
 	on("Voice", function()
 		local words = character:GetAttribute("Voice")

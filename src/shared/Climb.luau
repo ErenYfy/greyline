@@ -5,6 +5,8 @@
 -- the head takes both arms and a lot of breath.
 local Ease = require("./Core/Ease")
 local Movement = require("./Movement")
+local Senses = require("./Ai/Senses")
+local Validate = require("./Core/Validate")
 
 export type Hit = { at: Vector3, normal: Vector3 }
 export type Cast = (from: Vector3, move: Vector3) -> Hit?
@@ -26,7 +28,7 @@ export type Way = {
 	leave: number,
 }
 export type Head = { down: number, pitch: number, roll: number } -- studs, radians
-export type Rise = { up: number, flat: number, time: number, still: number, told: boolean }
+export type Rise = { up: number, flat: number, time: number, still: number, told: boolean, fell: number }
 
 local Climb = {}
 
@@ -241,6 +243,47 @@ function Climb.holds(way: Way, share: number): boolean
 	return share * way.time < way.up + 0.3 * (way.time - way.up)
 end
 
+-- What others are told so they can see it (View/ClimbPose), or nil when a client
+-- says something no climb can be. `body` is where the climber is right now.
+local NEAR = 9 -- studs from there to the edge, with some lag
+local LONGEST = 5 -- seconds
+
+function Climb.write(edge: unknown, kind: unknown, up: unknown, time: unknown, body: Vector3): string?
+	if
+		(kind ~= "vault" and kind ~= "climb" and kind ~= "pull")
+		or not Validate.position(edge, body, NEAR)
+		or not Validate.number(time, 0.1, LONGEST)
+		or not Validate.number(up, 0.05, time :: number)
+	then
+		return nil
+	end
+	local at = edge :: Vector3
+	return string.format(
+		"%s %.2f %.2f %.2f %.2f %.2f",
+		kind :: string,
+		at.X,
+		at.Y,
+		at.Z,
+		up :: number,
+		time :: number
+	)
+end
+
+export type Told = { kind: Kind, edge: Vector3, up: number, time: number }
+
+function Climb.read(written: unknown): Told?
+	if type(written) ~= "string" then
+		return nil
+	end
+	local words = string.split(written, " ")
+	local x, y, z = tonumber(words[2]), tonumber(words[3]), tonumber(words[4])
+	local over, time = tonumber(words[5]), tonumber(words[6])
+	if not (x and y and z and over and time) then
+		return nil
+	end
+	return { kind = words[1] :: Kind, edge = Vector3.new(x, y, z), up = over, time = time }
+end
+
 -- What others hear of it. Everybody works it out from how the body rises, so
 -- nobody can climb without a sound.
 local FIRST = 1.55 -- studs up before it counts; no jump gets that high
@@ -251,7 +294,20 @@ local SLOWEST, QUICKEST = 4, 9
 local SOFT, LOUD = 8, 34 -- studs it carries
 
 function Climb.rise(): Rise
-	return { up = 0, flat = 0, time = 0, still = 0, told = false }
+	return { up = 0, flat = 0, time = 0, still = 0, told = false, fell = 0 }
+end
+
+-- How fast they came down, in studs per second, once they are on the ground.
+function Climb.landed(self: Rise, higher: number, dt: number): number?
+	local down = -higher / dt
+	if down > self.fell then
+		self.fell = down
+	elseif self.fell > 0 and down < 0.3 * self.fell then
+		local fell = self.fell
+		self.fell = 0
+		return if fell >= Senses.LANDS then fell else nil
+	end
+	return nil
 end
 
 -- `higher` and `flat` are the studs since the last step. Returns how far it

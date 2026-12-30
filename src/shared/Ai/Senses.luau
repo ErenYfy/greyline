@@ -95,6 +95,20 @@ function Senses.steps(speed: number, crouched: boolean, load: number?): number?
 	return (loud.walk + (loud.sprint - loud.walk) * running) * heavy
 end
 
+-- Coming down from something, at `fell` studs per second. Off a kerb it's a
+-- step; from a roof it carries further than a run.
+Senses.LANDS = 15 -- studs per second; anything slower is walking down
+local ROOF, HARD = 48, 1.4 -- studs per second, and how far it carries next to a run
+
+function Senses.landing(fell: number, load: number?): number?
+	if fell < Senses.LANDS then
+		return nil
+	end
+	local loud = Senses.LOUDNESS
+	local share = math.min(1, (fell - Senses.LANDS) / (ROOF - Senses.LANDS))
+	return (loud.walk + (HARD * loud.sprint - loud.walk) * share) * (1 + LADEN * (load or 0))
+end
+
 -- How close a shot passed by, or nil if it never came near on its way.
 function Senses.passing(origin: Vector3, direction: Vector3, reach: number, ear: Vector3): number?
 	local along = (ear - origin):Dot(direction)

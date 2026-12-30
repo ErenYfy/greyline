@@ -143,6 +143,7 @@ local function startClimb(root: BasePart)
 			climb, climbed = now, Climb.breath(way)
 			going, lost, sprinting = Vector3.zero, 0, false
 			FreeHand.reach("brace", way.edge)
+			Net.event("Climb"):FireServer(way.edge, way.kind, way.up, way.time)
 			FreeHand.linger(function(): boolean
 				return climb == now and Climb.holds(way, now.done)
 			end, ReachPose.LIES)
