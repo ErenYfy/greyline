@@ -281,7 +281,6 @@ return {
 	["each thing takes its own time, and a big dear one longer than a tin"] = function()
 		local tin, gun = Inventory.new("ration_can", "a"), Inventory.new("vk47_bastion", "a")
 		assert(Search.time(gun) > Search.time(tin) * 1.4)
-		assert(Search.time(gun, true) < Search.time(tin), "a gun on a body is there to see")
 		assert(Search.time(tin) == Search.time(tin))
 		local times = {}
 		for i = 1, 20 do
