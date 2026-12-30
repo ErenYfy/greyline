@@ -108,8 +108,10 @@ local ENDS: { [Action]: { Action } } = {
 	leanRight = { "leanLeft" },
 }
 
+local PAGES: { Action } = { "inventory", "map", "settings", "callout" }
+
 local menu: Action? = nil -- the one key that still works while a menu is open
-local over = false
+local over = false -- the raid is, for this player
 local custom: Keys.Custom = {}
 local actions = Keys.all(custom)
 local grabber: ((key: string) -> boolean)? = nil
@@ -121,9 +123,10 @@ function Input.setMenu(open: boolean, closes: Action?)
 	table.clear(latched)
 end
 
--- The end of the raid is told now, over everything else: no menu may open under it.
-function Input.setOver(on: boolean)
-	over = on
+-- Once you are dead or out no page opens any more: it would lie behind the
+-- result, and take the keys that turn its pages.
+function Input.setOver(now: boolean)
+	over = now
 end
 
 function Input.over(): boolean
@@ -213,6 +216,9 @@ function Input.start()
 		end
 		local action = actionOf(input)
 		if action == nil or processed or (menu and action ~= menu) then
+			return
+		end
+		if over and menu == nil and table.find(PAGES, action) then
 			return
 		end
 		held[action] = true

@@ -335,9 +335,10 @@ local function watching(sheet: Sheet.Sheet, view: View, s: number)
 		align = "middle",
 	})
 	Look.words(sheet, 0, y - px(76, s), view.width, s, name, { size = 34, bold = true, align = "middle" })
-	for i, text in { "[R]  Next squad mate", "[F]  Back to the lobby" } do
+	for i, key in { { "[R]  Next squad mate", "watch" }, { "[F]  Back to the lobby", "next" } } do
+		local text = key[1]
 		local x = middle + px(if i == 1 then -170 else 170, s)
-		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true)
+		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true, { name = key[2] })
 	end
 end
 
