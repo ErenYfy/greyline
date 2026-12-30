@@ -1,5 +1,6 @@
 --!strict
 local harness = require("./harness")
+local Facts = harness.shared("Items/Facts")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
@@ -58,54 +59,76 @@ local function actions(sheet: any, name: string): { any }
 end
 
 return {
-	["every open place has its own point that can be clicked, from any side"] = function()
-		local item = gun()
-		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 3440, 1440 } } do
-			for _, yaw in { 14, 90, 180, -60 } do
-				local out = solve(item, {
-					width = size[1],
-					height = size[2],
-					look = { yaw = yaw, pitch = -6, near = 1 },
-				})
-				local found: { [string]: boolean } = {}
-				for _, e in actions(out.sheet, "place") do
-					if e.round then
-						local action = Sheet.at(out.sheet, e.x + e.w / 2, e.y + e.h / 2)
-						assert(action, "covered")
-						found[action.arg.holder .. action.arg.slot] = true
-						assert(
-							e.x >= 0 and e.x + e.w <= size[1] and e.y >= 0 and e.y + e.h <= size[2],
-							"off the screen"
-						)
+	["only what is on the gun has a point, and every one can be hit"] = function()
+		for _, def in Items.list do
+			local data = def.gun and Guns.get(def.id)
+			if data and Gunsmith.moddable(def.id) then
+				local item = Inventory.new(def.id, uid())
+				Gunsmith.factory(item, uid)
+				for _, size in { { 1920, 1080 }, { 1024, 768 } } do
+					local out = solve(item, { width = size[1], height = size[2], side = 0 })
+					local points: { [string]: boolean } = {}
+					for _, e in actions(out.sheet, "place") do
+						local arg = e.action.arg
+						local hit = Sheet.at(out.sheet, e.x + e.w / 2, e.y + e.h / 2)
+						assert(hit and hit.arg.slot == arg.slot, `{def.id}: {arg.slot} is covered`)
+						assert(e.w >= 8, `{def.id}: {arg.slot} is hard to hit, {e.w}`)
+						assert(e.x > 0 and e.x < size[1] and e.y > 0 and e.y < size[2])
+						points[arg.holder .. arg.slot] = true
 					end
-				end
-				for _, spot in Gunsmith.spots(item) do
-					if not spot.closed then
-						assert(found[spot.holder.uid .. spot.slot.name], `no point for {spot.path} at {yaw}`)
+					for _, spot in Gunsmith.spots(item) do
+						local wanted = not spot.closed
+							and (spot.item ~= nil or spot.slot.must == true or spot.slot.name == "magazine")
+						assert(
+							(points[spot.holder.uid .. spot.slot.name] == true) == wanted,
+							`{def.id}: {spot.path}`
+						)
 					end
 				end
 			end
 		end
 	end,
 
-	["free places are specks until the mouse comes near, and the list slides over the room"] = function()
+	["the mouse on a point says what is there"] = function()
 		local item = gun()
-		local function points(more: any): (number, number)
-			local big, small = 0, 0
-			for _, e in actions(solve(item, more).sheet, "place") do
-				if e.round and e.w >= 20 then
-					big += 1
-				elseif e.round then
-					small += 1
-				end
+		local name = Items.get(item.parts.muzzle.id).name
+		local over = { holder = item.uid, slot = "muzzle" }
+		assert(has(solve(item, { over = over }).sheet, name))
+		assert(not has(solve(item).sheet, name))
+	end,
+
+	["free places are listed when asked for, those you have something for first"] = function()
+		local item = gun()
+		local owned = { sling_strap = 1, tac_laser = 2 }
+		local fits = Layout.fits(item, owned)
+		assert(fits.sling == 1 and fits["handguard/left"] == 2 and fits.bayonet == 0)
+		local out = solve(item, { adding = true, owned = owned, fits = fits })
+		local rows, free = {}, 0
+		for _, e in actions(out.sheet, "place") do
+			if e.text then
+				table.insert(rows, e)
+				assert(#rows == 1 or e.y > rows[#rows - 1].y)
 			end
-			return big, small
 		end
-		local far, specks = points({ mouse = harness.Vector2.new(5, 5) })
-		local all = points({})
-		assert(specks > 5 and far >= 5 and all > far)
-		local near = points({ mouse = harness.Vector2.new(1130, 270) })
-		assert(near > far, "nothing came up near the mouse")
+		for _, spot in Gunsmith.spots(item) do
+			free += if spot.item == nil and not spot.closed then 1 else 0
+		end
+		assert(#rows == free, #rows)
+		assert(has(out.sheet, "2 in your stash") and rows[1].text ~= "Bayonet")
+	end,
+
+	["how hard it hits is up to the round, so it isn't said about a gun"] = function()
+		local item = gun()
+		assert(not has(solve(item).sheet, "amage"))
+		for _, line in Facts(Items.get("ar556_sentry")) do
+			assert(not string.find(line, "amage"), line)
+		end
+		assert(string.find(Facts(Items.get("ammo_556_fmj"))[1], "Damage 42  ·  Penetration 32", 1, true))
+		assert(Items.caliber("762x39") == "7.62x39" and Items.caliber("12") == "12 ga")
+	end,
+
+	["the list slides over the room"] = function()
+		local item = gun()
 		local place = { holder = item.uid, slot = "optic" }
 		local before = 1920
 		for _, side in { 0, 0.5, 1 } do
@@ -154,8 +177,8 @@ return {
 			place = { holder = item.uid, slot = "muzzle" },
 			hover = "supp_556",
 		})
-		assert(Layout.stats(item)[5].text == before[5].text)
-		assert(not has(out.sheet, before[5].text), "the noise stayed the same")
+		assert(Layout.stats(item)[6].text == before[6].text)
+		assert(not has(out.sheet, before[6].text), "the noise stayed the same")
 	end,
 
 	["every gun can be opened, bare and with its parts"] = function()

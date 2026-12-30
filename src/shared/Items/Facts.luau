@@ -78,6 +78,10 @@ return function(def: Types.Def): { string }
 		-- Penetration is measured against ten times the class.
 		local class = math.clamp(def.ammo.penetration // 10, 0, 6)
 		add(if class > 0 then `Goes through armor up to class {class}` else "Stopped by any armor")
+		local speed = def.ammo.speed
+		if speed ~= 1 then
+			add(`Flies {percent(math.abs(speed - 1))} {if speed > 1 then "faster" else "slower"} than usual`)
+		end
 	end
 	if def.pack then
 		local inside = Items.get(def.pack.id)
@@ -85,11 +89,11 @@ return function(def: Types.Def): { string }
 	end
 	local gun = if def.gun then Guns.get(def.gun) else nil
 	if gun then
-		add(`Fires {gun.caliber}  ·  {ACTIONS[gun.action] or `{gun.rpm} rounds a minute`}`)
+		add(`Fires {Items.caliber(gun.caliber)}  ·  {ACTIONS[gun.action] or `{gun.rpm} rounds a minute`}`)
 		add("Comes without a magazine")
 	end
 	if def.magazine then
-		add(`Holds {def.magazine.size} rounds`)
+		add(`Holds {def.magazine.size} rounds of {Items.caliber(def.magazine.caliber)}`)
 	end
 	if def.armor then
 		add(`Armor class {def.armor.class}  ·  Durability {def.armor.durability}`)

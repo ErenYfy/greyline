@@ -253,7 +253,7 @@ function Look.meter(
 	s: number,
 	name: string,
 	value: string,
-	share: number,
+	share: number?, -- without it only the words
 	colour: Colour,
 	change: { share: number, colour: Colour }?
 ): number
@@ -282,6 +282,9 @@ function Look.meter(
 	})
 	local thick = math.max(2, px(4, s))
 	add(sheet, { x = x, y = y + h, w = w, h = thick, fill = Look.line, fade = 0.3 })
+	if share == nil then
+		return h + thick
+	end
 	add(sheet, { x = x, y = y + h, w = w * math.clamp(share, 0, 1), h = thick, fill = colour })
 	if change then
 		local from, to = math.clamp(share, 0, 1), math.clamp(change.share, 0, 1)

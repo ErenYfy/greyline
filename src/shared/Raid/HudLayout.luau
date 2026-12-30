@@ -28,6 +28,9 @@ export type View = {
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
 	since: number?, -- seconds since the result
+	name: string?, -- what your soldier is called
+	page: number?, -- of the result, and seconds since it opened
+	turned: number?,
 	outlook: number?, -- how much of the place is seen while waiting, 0 to 1
 	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do

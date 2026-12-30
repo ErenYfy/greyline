@@ -164,21 +164,49 @@ hud("hud-quests", {
 hud("hud-pay", { has = true, exit = { id = "south_checkpoint", status = "pay" } })
 hud("hud-locked", { exit = { id = "freight_gate", status = "key" } })
 hud("hud-pickup", { exit = { id = "radio_mast", status = "coming", changesAt = 42 } })
-hud("hud-out", {
-	open = 1,
-	result = {
-		outcome = "extracted",
-		exit = "Rail Tunnel",
-		time = 1312,
-		players = 2,
-		enemies = 5,
-		found = 184300,
-		haul = haul,
-		backAt = 12,
-		mates = 0,
-	},
-	gained = 2130,
-})
+local kills = {}
+for i, kill in
+	{
+		{ "A drifter", "drifter", 212, "thorax", 31, "Vostrel AR-556 Sentry" },
+		{ "A miner", "drifter", 388, "head", 64, "Vostrel AR-556 Sentry" },
+		{ "Old_Wolf_77", "player", 641, "head", 118, "Vostrel AR-556 Sentry" },
+		{ "A drifter", "drifter", 655, "stomach", 12, "Brannoch K-45P Thorn" },
+		{ "Lena", "player", 902, "thorax", 47, "Vostrel AR-556 Sentry" },
+		{ "The Foreman", "foreman", 1120, "head", 22, "Vostrel AR-556 Sentry" },
+		{ "A guard", "guard", 1141, nil, nil, "Frag grenade" },
+	} :: { any }
+do
+	table.insert(kills, {
+		name = kill[1],
+		who = kill[2],
+		player = kill[2] == "player",
+		at = kill[3],
+		zone = kill[4],
+		metres = kill[5],
+		weapon = kill[6],
+		xp = harness.shared("Progress/Levels").kill(kill[2], kill[4] == "head"),
+	})
+end
+for page = 1, 4 do
+	hud(`hud-out-{page}`, {
+		open = 1,
+		page = page,
+		name = "Viktor Hale",
+		result = {
+			outcome = "extracted",
+			exit = "Bus Stop",
+			time = 1312,
+			players = 2,
+			enemies = 5,
+			kills = kills,
+			found = 184300,
+			haul = haul,
+			backAt = 62,
+			mates = if page == 1 then 1 else 0,
+		},
+		gained = 3530,
+	})
+end
 
 local uids = 0
 local function newUid(): string

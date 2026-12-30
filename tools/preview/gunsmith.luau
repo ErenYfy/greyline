@@ -1,7 +1,7 @@
 --!strict
 -- Draws the gun building screen without Studio, from the layout the game uses:
 --
---     lune run tools/preview/gunsmith <folder> [width] [height]
+--     lune run tools/preview/gunsmith <folder> [width] [height] [folder with icons]
 --
 -- Writes screen.html, which shows gun.png behind it and <part id>.png on the
 -- tiles, and scene.json for tools/preview/gunsmith.py, which makes those.
@@ -47,25 +47,33 @@ for _, id in
 		"mount_cantilever",
 		"optic_6x_vault",
 		"optic_holo_box",
+		"sling_strap",
+		"tac_laser",
+		"tac_combo",
 	}
 do
 	assert(Items.get(id), id)
 	owned[id] = if id == "optic_dot_micro" then 2 else 1
 end
 
+-- 1 the gun alone, 2 the mouse on a point, 3 the free places, 4 the parts for one.
+local state = process.args[5] or "4"
 local out = GunsmithLayout.solve({
 	width = width,
 	height = height,
 	gun = gun,
 	owned = owned,
-	place = { holder = gun.uid, slot = "optic" },
-	hover = "optic_4x_tube",
+	place = if state == "4" then { holder = gun.uid, slot = "optic" } else nil,
+	hover = if state == "4" then "optic_4x_tube" else nil,
+	over = if state == "2" then { holder = gun.uid, slot = "muzzle" } else nil,
+	adding = state == "3",
+	fits = GunsmithLayout.fits(gun, owned),
 	all = true,
 	scroll = 0,
 	money = 60000,
 	guns = 3,
 	index = 1,
-	look = { yaw = 14, pitch = -6, near = 1 },
+	look = { yaw = 8, pitch = -5, near = 1 },
 })
 
 local pictures = {}
@@ -75,7 +83,7 @@ for _, e in out.sheet do
 	end
 end
 local BACK = `url(gun.png) 0 0/{width}px {height}px,radial-gradient(circle at 42% 38%,#3a3e40,#1a1c1d 75%)`
-fs.writeFile(`{folder}/screen.html`, draw(out.sheet, width, height, BACK, folder))
+fs.writeFile(`{folder}/screen.html`, draw(out.sheet, width, height, BACK, process.args[4] or folder))
 
 local function numbers(frame: any): { number }
 	return { frame:GetComponents() }
