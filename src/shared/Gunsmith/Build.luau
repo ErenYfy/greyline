@@ -19,7 +19,6 @@ export type Totals = {
 	speed: number,
 	spread: number,
 	loud: number,
-	reload: number,
 }
 
 export type Layout = {
@@ -58,8 +57,7 @@ local function add(totals: Totals, from: { [string]: number }, times: number)
 end
 
 local function sum(spots: { Fit.Spot }, factory: { [string]: string }): Totals
-	local totals: Totals =
-		{ kg = 0, recoil = 0, handling = 0, aim = 0, speed = 0, spread = 0, loud = 0, reload = 0 }
+	local totals: Totals = { kg = 0, recoil = 0, handling = 0, aim = 0, speed = 0, spread = 0, loud = 0 }
 	for _, spot in spots do
 		if spot.item then
 			add(totals, Numbers[spot.item.id] :: any or {}, 1)
@@ -200,11 +198,6 @@ function Build.gun(item: Item): Guns.Gun?
 	recoil.kick *= push
 	recoil.tilt *= push
 	gun.recoil = recoil
-	local reloadTime = table.clone(base.reloadTime)
-	for kind, seconds in reloadTime do
-		reloadTime[kind] = seconds * factor(c.reload, 0.6)
-	end
-	gun.reloadTime = reloadTime
 	return gun
 end
 

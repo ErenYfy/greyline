@@ -41,7 +41,10 @@ function Hud.start()
 			rested, restedAt = not rested, os.clock()
 		end
 		local fire = MODE_TEXT[GunState.fireMode(gun, state)]
-		if GunController.knows() then
+		local jam = state.wear.jammed
+		if GunController.knows() and jam then
+			shown = Check.jam(jam)
+		elseif GunController.knows() then
 			local spares = if gun.inside then `{state.loose} rounds` else Check.spares(#state.spares)
 			shown = {
 				main = Check.magazine(state.mag, gun.magSize),

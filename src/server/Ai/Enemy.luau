@@ -145,7 +145,7 @@ local function armed(person: Items.Item, item: Items.Item): Arms
 	local def = assert(Items.get(item.id), "a gun that isn't an item")
 	local gun = assert(Gunsmith.gun(item) or def.gun and Guns.get(def.gun), `{def.id} is no gun`)
 	local state = GunLoad.state(gun, person, item, nil)
-	GunWear.roll(state.wear, Enemy.random())
+	GunWear.roll(state.wear, Enemy.random(), Enemy.random())
 	state.mode = table.find(gun.modes, "auto" :: Guns.FireMode) or state.mode
 	return { item = item, gun = gun, state = state, refills = REFILLS }
 end
@@ -305,8 +305,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 end
 
 local function showLoading(e: Enemy, arms: Arms)
-	local reload = arms.state.reload
-	e.model:SetAttribute("Reloading", if reload then reload.kind else nil)
+	GunServer.showReload(e.model, arms.state.reload)
 end
 
 -- What others see its hands do: `act` is read by everyone's screen.
@@ -364,7 +363,7 @@ local function countRounds(e: Enemy, arms: Arms)
 			state.loose = 1
 		end
 	elseif #state.spares == 0 and arms.refills > 0 then
-		state.spares = { arms.gun.magSize }
+		state.spares, state.hefts = { arms.gun.magSize }, { state.heft }
 	end
 end
 
@@ -499,9 +498,9 @@ local function finishJobs(e: Enemy, now: number)
 	end
 	local done = GunState.finishReload(arms.gun, arms.state, now)
 	if done then
-		if done == "jam" then
-			GunLoad.clear(arms.item)
-			GunWear.roll(arms.state.wear, Enemy.random())
+		if GunWear.lost(done) then
+			GunLoad.clear(arms.item, done)
+			GunWear.roll(arms.state.wear, Enemy.random(), Enemy.random())
 		elseif done == "open" or done == "close" or GunLoad.ready(done, e.person, arms.item) then
 			GunLoad.finish(done, e.person, arms.item)
 		else

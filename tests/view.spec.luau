@@ -212,15 +212,14 @@ return {
 		for id, drill in Drills do
 			assert(Guns.get(id), `{id} is no gun`)
 			assert(Reloads[drill.reload], `{id}: no reload {drill.reload}`)
-			for _, kind in { "jam", "check" } do
-				assert(Reloads[drill.reload][kind], `{drill.reload} has no {kind}`)
-			end
+			assert(Reloads[drill.reload].check, `{drill.reload} has no check`)
 		end
 		each(function(gun)
 			assert(gun.drill, gun.id)
 			for kind in gun.reloadTime do
 				assert(Reloads[gun.reload][kind], `{gun.id}: no moves for {kind}`)
 			end
+			assert(gun.reloadTime.dud == nil or Reloads[gun.reload].look, "no look at the port")
 		end)
 	end,
 	["the magazine is on the screen while it is changed"] = function()

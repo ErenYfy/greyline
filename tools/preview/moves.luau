@@ -5,7 +5,8 @@
 --   lune run tools/preview/moves.luau <gun id> <out.json> <act,act,...> [frames per second]
 --
 -- Acts: draw, away, idle, aim, fire (some shots), burst, last (the last round),
--- loaded, empty, jam, check. Loading goes round by round for guns that do that.
+-- loaded, fast, empty, dud, case, feed, stuck, check, look (a look at a jam). jam is all
+-- the kinds this gun has. Loading goes round by round for guns that do that.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -24,6 +25,7 @@ local Kickback = harness.shared("View/Kickback")
 local Recoil = harness.shared("View/Recoil")
 local Reloads = harness.shared("View/Reloads")
 local SoundLeads = harness.shared("Guns/SoundLeads")
+local Wear = harness.shared("Guns/Wear")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -93,7 +95,7 @@ local function reloading(): any
 	end
 	if timeline.eject and progress >= timeline.eject and not thrown then
 		thrown = true
-		brass(if reload.kind == "jam" then 1 else gun.magSize)
+		brass(if Wear.lost(reload.kind) then (if reload.kind == "feed" then 2 else 1) else gun.magSize)
 	end
 	if GunState.finishReload(gun, state, now) then
 		played, bumped, thrown = 0, 0, false
@@ -144,6 +146,7 @@ local function step()
 		wall = 0,
 		check = if checked then 1 else 0,
 		checked = checking / Check.TIME,
+		looks = if state.wear.jammed then "look" else "check",
 		away = away,
 		reload = reload,
 		cycle = cycle,
@@ -168,6 +171,8 @@ local function step()
 	nextFrame += 1 / FPS
 	local kind = if reload then reload.kind else nil
 	local closes = if kind then Reloads[gun.reload][kind].bolt else nil
+	local out = if kind then Reloads[gun.reload][kind].eject else nil
+	local stuck = if out and reload.progress >= out then nil else state.wear.jammed
 	local moved = GunParts.solve(gun, {
 		sinceShot = now - lastShot,
 		boltOpen = gun.locksOpen and state.boltOpen and not (closes and reload.progress >= closes),
@@ -177,7 +182,7 @@ local function step()
 		charge = pose.charge,
 		lift = pose.lift,
 		open = pose.open,
-		stuck = state.wear.jammed and not (reload and reload.progress > 0.55),
+		stuck = stuck,
 	})
 	local shown = Ease.smooth(aim)
 	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
@@ -198,6 +203,9 @@ local function step()
 			local at = case.at + case.v * t + Vector3.new(0, -17.5 * t * t, 0)
 			table.insert(brassAt, numbers(CFrame.new(at) * CFrame.Angles(t * 22, t * 9, 0)))
 		end
+	end
+	for _, at in GunParts.caught(gun, stuck) do
+		table.insert(brassAt, numbers(pose.gun * at * CFrame.Angles(-math.pi / 2, 0, 0)))
 	end
 	table.insert(frames, {
 		name = label,
@@ -294,17 +302,45 @@ local ACTS: { [string]: () -> () } = {
 		load()
 		state.spares = {}
 	end,
-	jam = function()
-		state.wear.jammed = true
-		state.chambered, state.boltOpen, state.mag = true, false, 5
-		wait(0.3)
-		load()
+	fast = function()
+		state.mag = math.floor(gun.magSize / 3)
+		state.spares = { gun.magSize }
+		wantsAim = false
+		assert(GunState.startReload(gun, state, now), "nothing to load")
+		played, bumped, thrown = 0, 0, false
+		wait(0.2)
+		assert(GunState.hurry(gun, state, now), "can't be hurried")
+		while state.reload do
+			step()
+		end
+		wait(0.35)
 	end,
 	check = function()
 		checkedAt = now
 		wait(Check.TIME + 0.2)
 	end,
 }
+
+for _, kind in { "dud", "case", "feed", "stuck" } do
+	ACTS[kind] = function()
+		state.wear.jammed = kind
+		state.chambered, state.boltOpen, state.mag = true, false, 5
+		wait(0.3)
+		load()
+	end
+end
+function ACTS.jam()
+	for _, kind in { "dud", "case", "feed", "stuck" } do
+		if gun.reloadTime[kind] then
+			ACTS[kind]()
+		end
+	end
+end
+function ACTS.look()
+	state.wear.jammed = if gun.reloadTime.case then "case" else "stuck"
+	ACTS.check()
+	state.wear.jammed = nil
+end
 
 step()
 for _, act in string.split(acts, ",") do

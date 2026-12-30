@@ -7,7 +7,7 @@ local Guns = require("../Guns")
 export type Input = {
 	sinceShot: number, -- seconds since the last shot
 	boltOpen: boolean,
-	stuck: boolean?, -- on a jammed round, half open
+	stuck: Guns.Jam?, -- what holds it
 	trigger: number, -- 0..1
 	mode: Guns.FireMode,
 	boltCatch: number,
@@ -19,7 +19,8 @@ export type Input = {
 local GunParts = {}
 
 local MILLIMETRE = 3.57 / 1000 -- studs
-local STUCK = 0.45
+-- How far back a jam leaves the bolt. A dud leaves it shut, which looks like nothing.
+local STUCK: { [Guns.Jam]: number } = { dud = 0, case = 0.38, feed = 0.55, stuck = 0.1 }
 local TIP = 35 -- degrees
 local COVER = 68 -- degrees
 local SWING = 95 -- degrees the crane turns
@@ -43,8 +44,8 @@ function GunParts.boltBack(input: Input, rpm: number?): number
 		cycle = input.sinceShot / back
 	elseif input.boltOpen then
 		cycle = 1
-	elseif input.stuck then
-		cycle = STUCK
+	elseif input.stuck and STUCK[input.stuck] > 0 then
+		cycle = STUCK[input.stuck]
 	elseif input.sinceShot < home then
 		cycle = 1 - (input.sinceShot - back) / (home - back)
 	end
@@ -80,6 +81,26 @@ function GunParts.hinged(gun: Guns.Gun, open: number): CFrame
 		return about(gun.drill.hinge, CFrame.Angles(math.rad(-COVER * open), 0, 0))
 	end
 	return CFrame.new()
+end
+
+-- What is caught in the port, each with its mouth ahead: an empty case standing up
+-- out of it, or two rounds across each other.
+local STANDING = {
+	CFrame.new(0.045, 0.05, 0.01) * CFrame.Angles(math.rad(62), math.rad(-38), 0),
+}
+local CROSSED = {
+	CFrame.new(-0.01, 0.012, -0.03) * CFrame.Angles(math.rad(16), math.rad(-9), 0),
+	CFrame.new(0.012, -0.016, 0.03) * CFrame.Angles(math.rad(-7), math.rad(12), 0),
+}
+local NOTHING: { CFrame } = {}
+
+function GunParts.caught(gun: Guns.Gun, stuck: Guns.Jam?): { CFrame }
+	local list = if stuck == "case" then STANDING elseif stuck == "feed" then CROSSED else NOTHING
+	local found = {}
+	for i, at in list do
+		found[i] = CFrame.new(gun.rig.points.Port) * at
+	end
+	return found
 end
 
 function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }

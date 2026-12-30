@@ -69,6 +69,7 @@ type Actor = {
 	signalAt: number,
 	item: ItemView.ItemView?,
 	reloadAt: number,
+	reloadKind: string?,
 	quiet: (() -> ())?,
 	connections: { RBXScriptConnection },
 }
@@ -149,25 +150,36 @@ local function gunOf(a: Actor): Held?
 	return new
 end
 
+local function reloadTime(a: Actor): number?
+	local seconds = a.character:GetAttribute("ReloadTime")
+	return if type(seconds) == "number" then seconds else nil
+end
+
 local function reloads(a: Actor)
 	local kind = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?
-	local started = os.clock()
-	a.reloadAt = started
+	local now = os.clock()
+	-- One that turns into a fast one goes on, and only what is still to come is heard.
+	local from = if kind == "fast" and a.reloadKind == "loaded" then now - a.reloadAt else 0
+	a.reloadAt, a.reloadKind = now, kind
 	local held = gunOf(a)
 	local timeline = if kind and held then Reloads[held.gun.reload][kind] else nil
 	if kind == nil or held == nil or timeline == nil then
 		return
 	end
 	local gun = held.gun
-	local length = gun.reloadTime[kind] or 1
+	local length = reloadTime(a) or gun.reloadTime[kind] or 1
 	local function round()
 		-- Not when it was cut short, or they fell.
-		if a.reloadAt ~= started or actors[a.character] ~= a then
+		if a.reloadAt ~= now or actors[a.character] ~= a then
 			return
 		end
 		for _, sound in timeline.sounds do
-			task.delay(GunSoundList.starts(gun.sounds, sound, length), function()
-				if a.reloadAt == started and actors[a.character] == a then
+			local starts = GunSoundList.starts(gun.sounds, sound, length) - from
+			if starts < 0 then
+				continue
+			end
+			task.delay(starts, function()
+				if a.reloadAt == now and actors[a.character] == a then
 					local takes = GunSoundList.part(gun.sounds, sound.name :: any)
 					Sfx.at(takes, a.chest.Position, 0.5, HEARD)
 				end
@@ -350,6 +362,7 @@ local function step(a: Actor, now: number, dt: number)
 		gun = held and held.gun,
 		low = (a.character:GetAttribute("Low") or a.character:GetAttribute("HandsBusy")) ~= nil,
 		reload = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?,
+		reloadTime = reloadTime(a),
 		act = pose,
 		stow = stow,
 		limp = limping(a),
@@ -431,6 +444,7 @@ local function add(character: Model): boolean
 		signalAt = 0,
 		item = nil,
 		reloadAt = 0,
+		reloadKind = nil,
 		quiet = nil,
 		connections = {},
 	}
