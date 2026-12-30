@@ -118,7 +118,8 @@ end
 
 -- Who is told what to wear also looks after it.
 local function condition(kind: Kinds.Kind): number
-	return if kind.wears then KEPT_UP else WORST
+	local look = kind.looks and kind.looks[1]
+	return if kind.wears or (look and look.chance >= 1) then KEPT_UP else WORST
 end
 
 -- Loads the gun and puts it, with spare rounds, on the person. Bosses keep

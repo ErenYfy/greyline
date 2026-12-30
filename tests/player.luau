@@ -205,6 +205,7 @@ function Player.new(world: any, player: any, width: number, height: number): any
 				return {}
 			end,
 		},
+		ContentProvider = { PreloadAsync = nothing },
 		HttpService = {
 			GenerateGUID = function()
 				return "guid"
