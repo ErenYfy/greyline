@@ -20,7 +20,7 @@ Keys.ACTIONS = {
 	{ id = "melee", name = "Melee", keys = { "V" } },
 	{ id = "grenade", name = "Grenade", keys = { "G" } },
 	{ id = "nextGrenade", name = "Next grenade", keys = { "T" } },
-	{ id = "sprint", name = "Run", keys = { "LeftShift" } },
+	{ id = "sprint", name = "Run, hold breath aiming", keys = { "LeftShift" } },
 	{ id = "crouch", name = "Crouch", keys = { "C", "LeftControl" } },
 	{ id = "prone", name = "Lie down", keys = { "Z" } },
 	{ id = "leanLeft", name = "Lean left", keys = { "Q" } },

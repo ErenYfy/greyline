@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
 local BodyMotion = require(ReplicatedStorage.Shared.View.BodyMotion)
 local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
+local Climb = require(ReplicatedStorage.Shared.Climb)
+local ClimbPose = require(ReplicatedStorage.Shared.View.ClimbPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
@@ -69,6 +71,9 @@ type Actor = {
 	signalAt: number,
 	item: ItemView.ItemView?,
 	reloadAt: number,
+	reloadKind: string?,
+	climb: Climb.Told?, -- getting over a wall, since then
+	climbAt: number,
 	quiet: (() -> ())?,
 	connections: { RBXScriptConnection },
 }
@@ -149,25 +154,36 @@ local function gunOf(a: Actor): Held?
 	return new
 end
 
+local function reloadTime(a: Actor): number?
+	local seconds = a.character:GetAttribute("ReloadTime")
+	return if type(seconds) == "number" then seconds else nil
+end
+
 local function reloads(a: Actor)
 	local kind = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?
-	local started = os.clock()
-	a.reloadAt = started
+	local now = os.clock()
+	-- One that turns into a fast one goes on, and only what is still to come is heard.
+	local from = if kind == "fast" and a.reloadKind == "loaded" then now - a.reloadAt else 0
+	a.reloadAt, a.reloadKind = now, kind
 	local held = gunOf(a)
 	local timeline = if kind and held then Reloads[held.gun.reload][kind] else nil
 	if kind == nil or held == nil or timeline == nil then
 		return
 	end
 	local gun = held.gun
-	local length = gun.reloadTime[kind] or 1
+	local length = reloadTime(a) or gun.reloadTime[kind] or 1
 	local function round()
 		-- Not when it was cut short, or they fell.
-		if a.reloadAt ~= started or actors[a.character] ~= a then
+		if a.reloadAt ~= now or actors[a.character] ~= a then
 			return
 		end
 		for _, sound in timeline.sounds do
-			task.delay(GunSoundList.starts(gun.sounds, sound, length), function()
-				if a.reloadAt == started and actors[a.character] == a then
+			local starts = GunSoundList.starts(gun.sounds, sound, length) - from
+			if starts < 0 then
+				continue
+			end
+			task.delay(starts, function()
+				if a.reloadAt == now and actors[a.character] == a then
 					local takes = GunSoundList.part(gun.sounds, sound.name :: any)
 					Sfx.at(takes, a.chest.Position, 0.5, HEARD)
 				end
@@ -304,6 +320,17 @@ local function limping(a: Actor): number
 	return if type(speed) == "number" then math.clamp((LIMPS - speed) / 0.35, 0, 1) else 0
 end
 
+-- Where they are in getting over something, or nil.
+local function climbing(a: Actor, now: number): ClimbPose.Climbing?
+	local told, since = a.climb, now - a.climbAt
+	if told == nil or since >= told.time then
+		a.climb = nil
+		return nil
+	end
+	local up, over = ClimbPose.shares(since, told.up, told.time)
+	return { kind = told.kind, edge = a.root.CFrame:PointToObjectSpace(told.edge), up = up, over = over }
+end
+
 -- Whoever was struck there gives way a little.
 local function struck(position: Vector3, way: Vector3?)
 	if way == nil or way.Magnitude < 0.1 then
@@ -338,7 +365,7 @@ local function step(a: Actor, now: number, dt: number)
 	local turned = a.last.LookVector:Cross(at.LookVector).Y
 	local moved = at:VectorToObjectSpace(at.Position - a.last.Position) / dt
 	a.last = at
-	local motion = a.motion
+	local motion, climb = a.motion, climbing(a, now)
 	local solved = BodyMotion.step(motion, {
 		velocity = moved,
 		turned = math.asin(math.clamp(turned, -1, 1)),
@@ -348,10 +375,14 @@ local function step(a: Actor, now: number, dt: number)
 		aside = number(a, "Aside"),
 		pitch = math.rad(number(a, "Pitch")),
 		gun = held and held.gun,
-		low = (a.character:GetAttribute("Low") or a.character:GetAttribute("HandsBusy")) ~= nil,
+		low = climb ~= nil
+			or (a.character:GetAttribute("Low") or a.character:GetAttribute("HandsBusy")) ~= nil,
 		reload = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?,
+		reloadTime = reloadTime(a),
 		act = pose,
-		stow = stow,
+		-- A runner keeps the gun in the right hand.
+		stow = stow or (climb ~= nil and climb.kind ~= "vault"),
+		climb = climb,
 		limp = limping(a),
 		mood = a.character:GetAttribute("Mood") :: string?,
 	}, dt)
@@ -431,6 +462,9 @@ local function add(character: Model): boolean
 		signalAt = 0,
 		item = nil,
 		reloadAt = 0,
+		reloadKind = nil,
+		climb = nil,
+		climbAt = 0,
 		quiet = nil,
 		connections = {},
 	}
@@ -444,6 +478,12 @@ local function add(character: Model): boolean
 	end)
 	on("Reloading", function()
 		reloads(a)
+	end)
+	on("Climb", function()
+		local told = Climb.read(character:GetAttribute("Climb"))
+		if told then
+			a.climb, a.climbAt = told, os.clock()
+		end
 	end)
 	on("Voice", function()
 		local words = character:GetAttribute("Voice")

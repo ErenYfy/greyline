@@ -55,6 +55,9 @@ async function soldier(film) {
   const boot = new THREE.MeshStandardMaterial({ color: 0x3a342b, roughness: 0.9 });
   const glove = new THREE.MeshStandardMaterial({ color: 0x2f3029, roughness: 0.9 });
   const looks = { Head: skin, LeftFoot: boot, RightFoot: boot, LeftHand: glove, RightHand: glove };
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8d8578, roughness: 1 }));
+  wall.castShadow = wall.receiveShadow = true;
+  scene.add(wall);
   const body = {};
   for (const [name, size] of Object.entries(data.body)) {
     const ob = new THREE.Mesh(new THREE.BoxGeometry(...size), looks[name] || cloth);
@@ -99,6 +102,12 @@ async function soldier(film) {
     // The floor goes by; the sun and the camera stay with the soldier.
     floor.material.map.offset.set((f.ground[0] / 4) % 1, (-f.ground[1] / 4) % 1);
     floor.position.y = -3 - f.height;
+    wall.visible = !!f.wall;
+    if (f.wall) {
+      const [ahead, thick, high] = f.wall;
+      wall.scale.set(4, high, thick);
+      wall.position.set(0, floor.position.y + high / 2, -ahead - thick / 2);
+    }
     const turn = ((film.view ?? 215) * Math.PI) / 180, lift = 0.22;
     const middle = new THREE.Vector3(0, -0.55 - f.height * 0.6, 0);
     camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(17).add(middle);

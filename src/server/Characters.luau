@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Climb = require(ReplicatedStorage.Shared.Climb)
 local Guard = require("./Guard")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 local Movement = require(ReplicatedStorage.Shared.Movement)
@@ -256,6 +257,25 @@ function Characters.start()
 			character:SetAttribute("Prone", stance == "prone")
 			character:SetAttribute("Lean", if stance == "prone" then 0 else lean)
 			character:SetAttribute("Aside", if stance == "prone" then 0 else aside or 0)
+		end)
+	-- Only for how it looks; where they really go is checked like every step.
+	Net.event("Climb").OnServerEvent
+		:Connect(function(player, edge: unknown, kind: unknown, up: unknown, time: unknown)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if character == nil or root == nil or not limiter:allow(player, os.clock()) then
+				return
+			end
+			local written = Climb.write(edge, kind, up, time, (root :: BasePart).Position)
+			if written == nil then
+				return
+			end
+			character:SetAttribute("Climb", written)
+			task.delay(time :: number, function()
+				if character:GetAttribute("Climb") == written then
+					character:SetAttribute("Climb", nil)
+				end
+			end)
 		end)
 	Players.PlayerRemoving:Connect(function(player)
 		guards[player], seen[player] = nil, nil

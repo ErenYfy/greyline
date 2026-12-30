@@ -1,6 +1,8 @@
 --!strict
 -- What someone sees when they take a look at their magazine: not a number, but
 -- about how full it is. A handful of rounds can be counted.
+local Types = require("./Types")
+
 local Check = {}
 
 Check.TIME = 1.5 -- seconds with the gun held up
@@ -32,6 +34,18 @@ end
 
 function Check.chamber(chambered: boolean): string
 	return if chambered then "one in the chamber" else "nothing in the chamber"
+end
+
+-- A gun that is jammed is looked at instead: what is wrong, and what helps.
+local JAMS: { [Types.Jam]: { main: string, note: string } } = {
+	dud = { main = "Dud round", note = "it didn't go off, rack it out" },
+	case = { main = "Empty case in the port", note = "pull hard and shake it out" },
+	feed = { main = "Two rounds jammed", note = "the magazine has to come out" },
+	stuck = { main = "Bolt is stuck", note = "it needs a few hard pulls" },
+}
+
+function Check.jam(kind: Types.Jam): { main: string, note: string }
+	return JAMS[kind]
 end
 
 function Check.spares(count: number): string

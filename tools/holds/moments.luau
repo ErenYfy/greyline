@@ -82,7 +82,8 @@ local function lower(side: string, hand: any): Block
 end
 
 -- Places next to the gun, where a hand touches nothing unless it brings something.
-local AIR = { below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
+local AIR =
+	{ mouth = true, below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
 local LOADED = { port = true, pushed = true, rod = true, struck = true, wheel = true }
 
 local function gunFrames(gun: any)
@@ -133,7 +134,13 @@ local function gunFrames(gun: any)
 	for kind, timeline in Reloads[gun.reload] do
 		local done = {}
 		local function sample(p: number, hand: "left" | "right", place: string)
+			local stowed, tossed = timeline.stowed, timeline.tossed
 			local inHand = p >= timeline.carry[1] and p < timeline.carry[2]
+			if stowed and p >= stowed[1] and p < stowed[2] then
+				inHand = false
+			elseif tossed and p >= tossed[1] and p < tossed[2] then
+				inHand = true
+			end
 			if done[place] or (not inHand and AIR[place]) then
 				return -- an empty hand on its way
 			end

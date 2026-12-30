@@ -28,7 +28,7 @@ return {
 					heard += if table.find(GunSounds.handling[kind], sound.name) then 1 else 0
 				end
 				local all = #Reloads[gun.reload][name].sounds
-				assert(heard == all or name == "jam" and gun.inside, `{gun.id} {name}: {heard} of {all}`)
+				assert(heard == all or false, `{gun.id} {name}: {heard} of {all}`)
 			end
 		end
 		for name, set in GunSounds.list do

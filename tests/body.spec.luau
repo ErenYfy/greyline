@@ -6,6 +6,7 @@ local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
 local CarryPose = harness.shared("View/CarryPose")
+local ClimbPose = harness.shared("View/ClimbPose")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
 local Movement = harness.shared("Movement")
@@ -278,6 +279,54 @@ return {
 				Written.write(Written.read(text)) == text and string.find(text, gun.id, 1, true) == 1,
 				text
 			)
+		end
+	end,
+	["someone climbing has their hands on the edge, and nothing jumps"] = function()
+		for _, case in
+			{
+				{ kind = "vault", height = 3, up = 0.31, time = 0.52, ahead = 5.5 },
+				{ kind = "climb", height = 3, up = 0.5, time = 0.84, ahead = 3.4 },
+				{ kind = "pull", height = 5.3, up = 1.6, time = 2.1, ahead = 3.4 },
+			}
+		do
+			local m, before = BodyMotion.new(), nil
+			play(m, 1, { gun = RIFLE })
+			local held, last = 0, Vector3.zero
+			for i = 1, math.round((case.time + 0.5) * 120) do
+				local since = i / 120
+				local up, over = ClimbPose.shares(since, case.up, case.time)
+				local rise = case.height * math.clamp(up * up * (3 - 2 * up), 0, 1)
+				local at = Vector3.new(0, rise, -(1.2 * up + (case.ahead - 1.2) * over))
+				local edge = Vector3.new(-0.38, case.height - 3, -1.7) - at
+				local on = since < case.time
+				local pose = BodyMotion.step(
+					m,
+					wants({
+						gun = RIFLE,
+						velocity = if on
+							then (at - last) * 120
+							else Vector3.new(0, 0, if case.kind == "vault" then -11.7 else 0),
+						stow = on and case.kind ~= "vault",
+						climb = if on then { kind = case.kind, edge = edge, up = up, over = over } else nil,
+					}),
+					1 / 120
+				)
+				last = at
+				local parts = BodyPose.parts(pose)
+				if up > 0.5 and up < 0.7 then -- before that an arm is too short
+					held = math.max(held, (parts.LeftHand.Position - edge).Magnitude)
+				end
+				for _, name in { "Head", "LeftFoot", "RightFoot", "LeftHand", "RightHand" } do
+					local now = parts[name].Position
+					if before then
+						local speed = (now - before[name].Position).Magnitude * 120
+						-- The wall itself goes by at up to 30 in a run.
+						assert(speed < 60, `{case.kind}: {name} at {speed} studs per second after {since} s`)
+					end
+				end
+				before = parts
+			end
+			assert(held < 0.75, `{case.kind}: the hand is {held} from the edge`)
 		end
 	end,
 }

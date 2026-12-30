@@ -38,6 +38,7 @@ local Own = require("./Own")
 local Parts = require(ReplicatedStorage.Shared.Gunsmith.Parts)
 local Recoil = require(ReplicatedStorage.Shared.View.Recoil)
 local Rest = require(ReplicatedStorage.Shared.Guns.Rest)
+local Steady = require(ReplicatedStorage.Shared.Guns.Steady)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
@@ -54,6 +55,7 @@ local GunController = {}
 local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
+local WEARY = 0.4 -- how much longer tired arms take to bring the sights up
 local STOW_TIME = 0.28
 local REST_EVERY = 0.1 -- seconds between looks for something to rest the gun on
 local DRAW = 1.7 -- times as long as bringing the sights up, so a heavy gun takes longer
@@ -104,6 +106,7 @@ local drawing = 0 -- counts, so a gun whose model comes too late isn't drawn
 local practice: Items.Item? = nil -- on the hideout's range: a copy the server knows nothing of
 
 local kickback = Kickback.new()
+local breath = Steady.new()
 local faced: Vector3? = nil -- where the view was when the last frame was done
 local sway = Sway.new()
 
@@ -140,6 +143,7 @@ function GunController.drop()
 		workspace.CurrentCamera.FieldOfView = FIELD_OF_VIEW
 		Settings.look(1, 0)
 		Effects.barrel(nil, 0)
+		Effects.caught(held.gun.caliber, {})
 		held = nil
 	end
 	if rig then
@@ -148,14 +152,10 @@ function GunController.drop()
 	end
 end
 
--- When the stuck round is out.
-local function racked(gun: Guns.Gun): number
-	local line = Reloads[gun.reload].jam
-	local cycle, action = line.cycle, Cycles.get(gun.action)
-	if cycle and action then
-		return cycle[1] + (cycle[2] - cycle[1]) * action.out
-	end
-	return line.eject or 0.5
+-- What still holds the bolt, until it's cleared out.
+local function stuckBy(h: Held, reload: { kind: Guns.ReloadKind, progress: number }?): Guns.Jam?
+	local out = if reload then Reloads[h.gun.reload][reload.kind].eject else nil
+	return if reload and out and reload.progress >= out then nil else h.state.wear.jammed
 end
 
 -- What the lamps on the gun need: the gun this frame, seen from the camera. Nil
@@ -365,7 +365,10 @@ local function startReload()
 	if h == nil or GunController.handsBusy() or next(stowing) ~= nil then
 		return
 	end
-	if GunState.stop(h.gun, h.state, os.clock()) then
+	if GunState.hurry(h.gun, h.state, os.clock()) then
+		tell("GunReload", "fast")
+		return
+	elseif GunState.stop(h.gun, h.state, os.clock()) then
 		resetMove()
 		tell("GunReload", "stop")
 		return
@@ -373,7 +376,7 @@ local function startReload()
 	if GunState.startReload(h.gun, h.state, os.clock()) then
 		checkedAt = -10
 		resetMove()
-		tell("GunReload", h.state.wear.jammed)
+		tell("GunReload", h.state.wear.jammed ~= nil)
 	end
 end
 
@@ -401,8 +404,10 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	moveSounds(h, timeline.sounds, length, math.min(progress, 1))
 	if timeline.eject and progress >= timeline.eject and not ejected then
 		ejected = true
-		-- A jam throws out one round, an opened gun all that were fired.
-		local cases = if reload.kind == "jam" then 1 else h.gun.magSize - GunState.rounds(h.state)
+		-- A jam throws out what was stuck, an opened gun all that were fired.
+		local cases = if Wear.lost(reload.kind)
+			then (if reload.kind == "feed" then 2 else 1)
+			else h.gun.magSize - GunState.rounds(h.state)
 		for _ = 1, cases do
 			throwCase(h)
 		end
@@ -412,8 +417,9 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 		local turn = timeline.bumps[bumpsPlayed].turn
 		Kickback.knock(kickback, turn * math.rad(1))
 	end
+	local jam = h.state.wear.jammed
 	if GunState.finishReload(h.gun, h.state, now) then
-		seenAt = now -- they just had the rounds in their hand
+		seenAt = if jam and jam ~= "feed" then -10 else now -- they just had the rounds in their hand
 		resetMove()
 		local after = h.state.reload -- the next round, or closing it
 		return if after then { kind = after.kind, progress = 0 } else nil
@@ -441,8 +447,22 @@ function GunController.knows(): boolean
 	return os.clock() - seenAt < Check.KNOWN
 end
 
+-- A look at a jammed gun is at its port.
+local function lookAt(h: Held): Reloads.Kind
+	return if h.state.wear.jammed then "look" else "check"
+end
+
+local jammed: Guns.Jam? = nil -- as of the last frame
+
 local function stepCheck(now: number, dt: number)
 	local since = now - checkedAt
+	local jam = if held then held.state.wear.jammed else nil
+	if jam ~= jammed then
+		jammed = jam
+		if jam then
+			checkedAt, seenAt = -10, -10 -- what they knew is no longer so
+		end
+	end
 	if Mover.sprinting() or next(stowing) ~= nil then
 		checkedAt = -10
 	elseif since >= Check.SEEN and since < Check.TIME then
@@ -450,7 +470,7 @@ local function stepCheck(now: number, dt: number)
 	end
 	local h = held
 	if h and now - checkedAt < Check.TIME then
-		moveSounds(h, Reloads[h.gun.reload].check.sounds, Check.TIME, (now - checkedAt) / Check.TIME)
+		moveSounds(h, Reloads[h.gun.reload][lookAt(h)].sounds, Check.TIME, (now - checkedAt) / Check.TIME)
 	end
 	checking = Ease.approach(checking, if now - checkedAt < Check.TIME then 1 else 0, dt / CHECK_TURN)
 end
@@ -609,13 +629,20 @@ function GunController.step(dt: number)
 	raised = aiming
 	local before = aim
 	local heft = Sway.heft(h.gun.aimTime)
-	aim = Ease.approach(aim, if aiming then 1 else 0, dt / h.gun.aimTime)
-	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / SPRINT_TIME)
+	aim = Ease.approach(
+		aim,
+		if aiming then 1 else 0,
+		dt / (h.gun.aimTime * (1 + WEARY * Stamina.weary(Mover.stamina())))
+	)
+	-- A heavy gun takes longer to swing up from a run.
+	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / (SPRINT_TIME * heft ^ 0.7))
 	wall = Ease.approach(wall, if blocked and reload == nil then 1 else 0, dt / WALL_TIME)
 	if aim == 1 and before < 1 then
 		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed * heft, SEATED_BACK * heft) -- the butt meets the shoulder
 	end
 	stepRest(camera, now)
+	local legs = Mover.stamina().legs
+	Steady.step(breath, dt, aiming and aim > 0.6 and Input.held("sprint"), legs)
 	local shown = Ease.smooth(aim)
 	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
 	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
@@ -626,6 +653,7 @@ function GunController.step(dt: number)
 		wall = wall,
 		check = checking,
 		checked = (now - checkedAt) / Check.TIME,
+		looks = lookAt(h),
 		away = stowed,
 		reload = reload,
 		cycle = cycle,
@@ -639,7 +667,8 @@ function GunController.step(dt: number)
 			dt,
 			shake(),
 			Mover.tread(),
-			heft
+			heft,
+			Steady.wander(breath, Mover.stance(), legs)
 		),
 		kick = kick.gun,
 	})
@@ -649,6 +678,12 @@ function GunController.step(dt: number)
 	local world = camera.CFrame
 	local closes = if reload then Reloads[h.gun.reload][reload.kind].bolt else nil
 	local home = reload ~= nil and closes ~= nil and reload.progress >= closes
+	local stuck = stuckBy(h, reload)
+	local caught = GunParts.caught(h.gun, stuck)
+	for i, at in caught do
+		caught[i] = world * pose.gun * at
+	end
+	Effects.caught(h.gun.caliber, caught)
 	h.model:pose(
 		world * pose.gun,
 		GunParts.solve(h.gun, {
@@ -660,7 +695,7 @@ function GunController.step(dt: number)
 			charge = pose.charge,
 			lift = pose.lift,
 			open = pose.open,
-			stuck = h.state.wear.jammed and (reload == nil or reload.progress < racked(h.gun)),
+			stuck = stuck,
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
@@ -702,7 +737,7 @@ function GunController.keys()
 		if
 			loading
 			and loading.kind ~= "close"
-			and loading.kind ~= "jam"
+			and not Wear.lost(loading.kind)
 			and (held :: Held).state.chambered
 		then
 			startReload()
@@ -794,7 +829,11 @@ function GunController.start()
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		GunController.stow("climb", false)
 		Mover.handsFull = next(stowing) ~= nil
-		Mover.step(dt, aim, GunController.busy())
+		local h = held
+		Mover.step(dt, aim, GunController.busy(), {
+			burden = if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1,
+			breath = if breath.holding then Steady.COST else 0,
+		})
 		GunController.stow("climb", Mover.climbing())
 	end)
 	RunService:BindToRenderStep("Gun", Enum.RenderPriority.Camera.Value + 1, GunController.step)

@@ -7,6 +7,7 @@ local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local ItemTypes = require("../Items/Types")
+local GunLoad = require("../Inventory/GunLoad")
 local Items = require("../Items")
 local Look = require("./Look")
 local Measure = require("../Gunsmith/Measure")
@@ -134,7 +135,10 @@ function GunsmithLayout.stats(item: Item): { Stat }
 	local loud, weight = numbers.noise, numbers.weight
 	local times = gun.reloadTime
 	-- From empty to full where the rounds go in one by one.
-	local reload = if gun.inside then times.open + times.round * gun.inside + times.close else times.loaded
+	local magazine = item.parts and item.parts.magazine
+	local reload = if gun.inside
+		then times.open + times.round * gun.inside + times.close
+		else times.loaded * GunLoad.heft(gun, magazine)
 	local modes = {}
 	for _, mode in gun.modes do
 		table.insert(modes, MODES[mode])

@@ -24,12 +24,17 @@ export type Kind = "rifle" | "smg" | "pistol" | "shotgun" | "marksman" | "sniper
 
 export type FireMode = "safe" | "semi" | "auto"
 
--- Whether a round is still in the chamber when the reload starts. "jam" isn't a
--- reload: it racks the stuck round out.
+-- What can stop a gun: a round that doesn't go off, an empty case caught in the
+-- port, two rounds pushed into each other, or a bolt that won't move.
+export type Jam = "dud" | "case" | "feed" | "stuck"
+
+-- Whether a round is still in the chamber when the reload starts. "fast" lets
+-- the old magazine fall. A jam is cleared like a reload, each in its own way.
 export type ReloadKind =
 	"loaded"
 	| "empty"
-	| "jam"
+	| "fast"
+	| Jam
 	-- Guns without a magazine to change: open it, put rounds in, close it.
 	| "open"
 	| "openEmpty" -- a shotgun with nothing in it: the first shell goes in at the top
@@ -52,6 +57,8 @@ export type Recoil = {
 	aimed: number, -- multiplier while aiming
 	pace: number, -- how quickly the gun comes back, 1 for the usual rifle
 	home: number, -- how quickly the view does
+	rattle: number, -- how much its action shakes it, 1 for the usual rifle
+	grain: number, -- 0 to 1, which way it wanders in a burst
 }
 
 export type Gun = {
@@ -72,10 +79,12 @@ export type Gun = {
 	muzzleSpeed: number, -- studs per second
 	drag: number, -- share of its speed a bullet loses each second, faster than sound
 	spread: number, -- degrees, the gun's own accuracy
+	weight: number, -- kg in the hands, without the magazine
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
 	recoil: Recoil,
-	reloadTime: { [ReloadKind]: number }, -- seconds
+	reloadTime: { [ReloadKind]: number }, -- seconds, with a magazine of the usual weight
+	usualLoad: number?, -- that weight in kg, with its rounds
 	sounds: string, -- key in Guns/Sounds
 	locksOpen: boolean, -- the bolt stays back after the last round
 	heatUp: number?, -- share of red hot per shot

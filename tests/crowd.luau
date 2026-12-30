@@ -710,7 +710,10 @@ local function act(self: any, player: any)
 			end
 		end
 	elseif roll < 0.66 then
-		world.ask(player, "GunReload")
+		world.ask(player, "GunReload", self.random() < 0.2)
+		if self.random() < 0.5 then
+			world.ask(player, "GunReload", "fast")
+		end
 	elseif roll < 0.72 then
 		-- The best thing for it, or a certain one on a certain part; sometimes not to the end.
 		local medical = {}

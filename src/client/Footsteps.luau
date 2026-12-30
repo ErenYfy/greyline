@@ -10,7 +10,9 @@ local Acts = require("./Acts")
 local Sfx = require("./Sfx")
 local Mover = require("./Mover")
 local Steps = require("./Steps")
+local Climb = require(ReplicatedStorage.Shared.Climb)
 local Movement = require(ReplicatedStorage.Shared.Movement)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
@@ -26,6 +28,7 @@ local RUNG = 2.1 -- studs climbed from one rung to the next
 local THUD = 0.45 -- seconds a body takes to reach the ground
 local APART = 0.4 -- studs each foot lands beside the middle
 local STARTS = 0.6 -- of a stride is done when somebody sets off, so the first step comes soon
+local HAUL = 0.5 -- volume of getting over a wall as loud as a walk
 local GEAR = 60 -- studs that cloth and buckles carry
 
 type Walker = {
@@ -35,9 +38,11 @@ type Walker = {
 	last: Vector3,
 	moved: number, -- studs since the last footfall
 	air: number, -- seconds off the ground
+	fell: number, -- studs per second downwards, the most since then
 	climbed: number, -- studs since the last rung
 	steps: number,
 	seen: number?, -- footfalls of the legs on the screen
+	rise: Climb.Rise,
 }
 
 local walkers: { [Model]: Walker } = {}
@@ -64,8 +69,12 @@ local function onLadder(at: Vector3): boolean
 	return false
 end
 
-local function footfall(w: Walker, under: RaycastResult, speed: number)
-	local volume, reach = WorldSounds.step(speed, w.character:GetAttribute("Crouched") == true)
+local function footfall(w: Walker, under: RaycastResult, speed: number, fell: number?)
+	local load = w.character:GetAttribute("LoadShare") :: number?
+	local volume, reach = WorldSounds.step(speed, w.character:GetAttribute("Crouched") == true, load)
+	if fell then
+		volume, reach = WorldSounds.landing(fell, load)
+	end
 	if volume == nil then
 		return
 	end
@@ -90,6 +99,12 @@ local function step(w: Walker, dt: number)
 		return -- put somewhere else, not walked there
 	end
 	w.moved = if speed < 1 then WorldSounds.stride(WALK) * STARTS else w.moved + flat
+	-- Cloth and buckles against the edge they get over, louder the quicker it goes.
+	local over = Climb.noise(w.rise, way.Y, flat, dt)
+	if over and not onLadder(now) then
+		local volume = HAUL * (over / Senses.LOUDNESS.walk) ^ 0.8 * (if w.own then OWN else 1)
+		Sfx.at(Sounds.takes("gear/rustle"), now, volume, over * 2)
+	end
 	-- With the feet everybody can see, or by the distance.
 	local tread = if w.own then Mover.tread() else nil -- the camera dips with these
 	local seen = if tread then tread.steps else Acts.steps(w.character)
@@ -119,18 +134,19 @@ local function step(w: Walker, dt: number)
 			gear(w, "jump", 0.35)
 		end
 		w.air += dt
+		w.fell = math.max(w.fell, -way.Y / dt)
 		w.moved = 0
 		return
 	end
 	if w.air > FALLING then
 		gear(w, "land", 0.6)
-		footfall(w, under, 14)
+		footfall(w, under, Movement.SPRINT, w.fell)
 		w.moved = 0
 	elseif due then
 		footfall(w, under, speed)
 		w.moved = 0
 	end
-	w.air = 0
+	w.air, w.fell = 0, 0
 end
 
 local function add(character: Model)
@@ -148,8 +164,10 @@ local function add(character: Model)
 		last = root.Position,
 		moved = 0,
 		air = 0,
+		fell = 0,
 		climbed = 0,
 		steps = 0,
+		rise = Climb.rise(),
 	}
 	walkers[character] = w
 	character:GetAttributeChangedSignal("Crouched"):Connect(function()

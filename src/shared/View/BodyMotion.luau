@@ -4,6 +4,7 @@
 -- it what somebody is doing right now, and it answers with BodyPose's pose.
 local ActPose = require("./ActPose")
 local BodyPose = require("./BodyPose")
+local ClimbPose = require("./ClimbPose")
 local Cycles = require("./Cycles")
 local Ease = require("../Core/Ease")
 local GunTypes = require("../Guns/Types")
@@ -20,9 +21,11 @@ export type Wants = {
 	gun: GunTypes.Gun?,
 	low: boolean, -- carried, not aimed
 	reload: GunTypes.ReloadKind?,
+	reloadTime: number?, -- seconds, when it isn't the gun's usual
 	act: ActPose.Pose?,
 	stow: boolean, -- both hands are needed for the act
 	limp: number?, -- 0 to 1
+	climb: ClimbPose.Climbing?, -- getting over a wall
 	mood: string?, -- of an enemy (Ai/Mood): where the head looks
 }
 
@@ -214,7 +217,8 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 	m.prone = toward(m.prone, if wants.prone then 1 else 0, TIMES.prone)
 	m.lean = toward(m.lean, wants.lean, TIMES.lean)
 	m.aside = toward(m.aside, wants.aside, TIMES.aside)
-	m.air = toward(m.air, if math.abs(wants.velocity.Y) > FALLING then 1 else 0, TIMES.air)
+	m.air =
+		toward(m.air, if math.abs(wants.velocity.Y) > FALLING and wants.climb == nil then 1 else 0, TIMES.air)
 	m.pitch += (wants.pitch - m.pitch) * (1 - math.exp(-dt * CATCH))
 	m.low = toward(m.low, if wants.low then 1 else 0, TIMES.low)
 	m.doing = toward(m.doing, if wants.act then 1 else 0, TIMES.act)
@@ -233,13 +237,17 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 
 	local gun = m.gun
 	if wants.reload ~= m.reload then
-		m.reload, m.reloadAt = wants.reload, m.now
+		-- Made a fast one while it runs, it goes on from where it is.
+		if not (wants.reload == "fast" and m.reload == "loaded") then
+			m.reloadAt = m.now
+		end
+		m.reload = wants.reload
 	end
 	local reload: { kind: GunTypes.ReloadKind, progress: number }? = nil
 	local cycle: number? = nil
 	if gun then
 		local kind = m.reload
-		local length = if kind then gun.reloadTime[kind] else nil
+		local length = if kind and gun.reloadTime[kind] then wants.reloadTime or gun.reloadTime[kind] else nil
 		if kind and length then
 			-- Rounds put in one after the other are the same move again.
 			if kind == "round" and m.now - m.reloadAt >= length then
@@ -281,6 +289,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		hurt = m.hurt,
 		limp = wants.limp,
 		shift = m.shift,
+		climb = wants.climb,
 	}
 	local pose = BodyPose.solve(input)
 	if swapped then

@@ -16,6 +16,7 @@ export type Input = {
 	wall: number,
 	check: number?, -- 0 to 1: held up to look at the magazine
 	checked: number?, -- how far along that look is, 0..1
+	looks: Reloads.Kind?, -- at the port of a jammed gun instead
 	away: number?, -- 0 in the hands, 1 put away
 	reload: { kind: Guns.ReloadKind, progress: number }?,
 	cycle: number?, -- working the bolt or pump after a shot, 0..1
@@ -165,7 +166,10 @@ local CHARGE_HAND = Vector3.new(-0.03, 0.02, 0.05)
 -- Pulled straight out of the well before it swings away.
 local MAG_OUT = Vector3.new(-0.04, -0.62, 0.06)
 local HALF_OUT = 0.32 -- share of that for a look
+local MOUTH_OUT = 0.13 -- and where it catches on the edge of the well
 local POUCH = CFrame.new(-0.45, -1.75, -0.55) * CFrame.Angles(math.rad(-35), math.rad(20), math.rad(15))
+local HEAVE = 0.035 -- studs a gun comes back with its handle
+local TOSS = Vector3.new(-2.2, 0.3, 0.4) -- studs a second an old magazine is thrown aside with
 local OVER = Vector3.new(-0.05, 0.3, 0.02) -- a hand ready to slap a handle
 local FRONT_LUG = Vector3.new(0, 0, -0.12) -- what a magazine turns around, from its top
 local UNDER_PORT = Vector3.new(0.05, -0.1, 0.02)
@@ -261,13 +265,17 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 		return pose * (if place == "pushed" then mouth + PUSH else mouth), seated
 	elseif place == "seated" then
 		return seated * onMagazine, seated
-	elseif place == "rocked" or place == "peek" or place == "below" then
+	elseif place == "rocked" or place == "mouth" or place == "peek" or place == "below" then
 		local tilt = CFrame.new()
 		if now.rock then
 			tilt = CFrame.new(FRONT_LUG) * CFrame.Angles(math.rad(now.rock), 0, 0) * CFrame.new(-FRONT_LUG)
 		end
 		local out = now.pull or MAG_OUT
-		local share = if place == "below" then 1 elseif place == "peek" then HALF_OUT else 0
+		local share = if place == "below"
+			then 1
+			elseif place == "peek" then HALF_OUT
+			elseif place == "mouth" then MOUTH_OUT
+			else 0
 		local at = seated * CFrame.new(out * share) * tilt
 		return at * onMagazine, at
 	elseif place == "pouch" then
@@ -289,7 +297,7 @@ local function between(keys: { Reloads.Key }, p: number): (string, string, numbe
 end
 
 -- Where the hand is while it changes a magazine.
-local CHANGING = { seated = true, rocked = true, peek = true, below = true, pouch = true }
+local CHANGING = { seated = true, rocked = true, mouth = true, peek = true, below = true, pouch = true }
 
 -- How the gun is turned on top of its reload pose, around the grip.
 local function leaning(line: { Reloads.Lean }, p: number): CFrame
@@ -321,7 +329,8 @@ end
 -- How much of the pose for loading there is at this moment.
 function GunPose.tipped(gun: Guns.Gun, kind: Reloads.Kind, p: number): number
 	local timeline = Reloads[gun.reload][kind]
-	return (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
+	return (timeline.tip or 1)
+		* (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
 		* (if timeline.leave == false then 1 else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
 end
 
@@ -333,7 +342,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		else nil
 	local look = Ease.smooth(input.check or 0)
 	if reload == nil and look > 0 then
-		reload = { kind = "check", progress = input.checked or 0.5 }
+		reload = { kind = (input.looks or "check") :: Reloads.Kind, progress = input.checked or 0.5 }
 	else
 		look = 1
 	end
@@ -364,6 +373,19 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			local grip = CFrame.new(rig.points.PistolGrip)
 			local lean = CFrame.new():Lerp(leaning(timeline.lean, p), look)
 			pose = pose * grip * lean * grip:Inverse()
+		end
+		if timeline.tip == 0 then
+			-- Swung out to the side, but never further than the other hand can follow.
+			local away = pose * supportAt(rig, hold) - hold.left.shoulder
+			pose -= away.Unit * math.max(0, away.Magnitude - ARM) * look
+		end
+		if timeline.push then
+			local grip = CFrame.new(rig.points.PistolGrip)
+			pose = pose * grip * CFrame.new():Lerp(leaning(timeline.push, p), look) * grip:Inverse()
+		end
+		local pulls = timeline.charge
+		if pulls and pulls[1].share == 0 then
+			pose = pose * CFrame.new(0, 0, HEAVE * Ease.along(p, pulls)) -- the gun comes along with the handle
 		end
 	end
 	if input.at and timeline == nil then
@@ -397,6 +419,9 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 				now.charge, now.lift = GunParts.opened(now.open)
 				now.open = 0
 			end
+		end
+		if timeline.lift then
+			now.lift = Ease.along(p, timeline.lift)
 		end
 		if timeline.bolt then
 			boltCatch = Ease.window(
@@ -440,21 +465,34 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		local handB, magB = handPlace(to, now)
 		support = handA:Lerp(handB, t)
 		leftOff = (if from == "handguard" then 0 else 1 - t) + (if to == "handguard" then 0 else t)
-		if p >= timeline.carry[1] and p < timeline.carry[2] then
+		local stowed = timeline.stowed
+		if stowed and p >= stowed[1] and p < stowed[2] then
+			magazine = nil
+		elseif p >= timeline.carry[1] and p < timeline.carry[2] then
 			local carried = magA:Lerp(magB, t)
 			support = carried * magazineHand(rig, hold)
 			magazine = (magazine :: CFrame):Lerp(carried, look)
+		elseif timeline.tossed and p >= timeline.tossed[1] and p < timeline.tossed[2] then
+			local carried = magA:Lerp(magB, t)
+			support = carried * magazineHand(rig, hold)
+			magazine = carried
 		elseif timeline.drop and p >= timeline.drop and p < timeline.carry[1] then
+			if timeline.tossed then
+				magazine = select(2, handPlace("below", now))
+			end
 			local seconds = (p - timeline.drop) * gun.reloadTime[reload.kind :: Guns.ReloadKind]
 			local fall = 0.5 * GRAVITY * seconds * seconds
-			-- Out of the well along the gun first, then straight down.
-			local slid = math.min(fall, 0.45)
+			-- Out of the well along the gun first, then straight down. Out of a hand it's
+			-- thrown aside.
+			local slid = if timeline.tossed then 0 else math.min(fall, 0.45)
+			local aside = if timeline.tossed then TOSS * seconds else Vector3.zero
 			magazine = if fall > 4
 				then nil
-				else CFrame.new(0, slid - fall, 0)
-					* (magazine :: CFrame)
-					* CFrame.new(0, -slid, 0)
-					* CFrame.Angles(math.rad(-60 * seconds), 0, math.rad(25 * seconds))
+				else CFrame.new(aside.X, aside.Y + slid - fall, aside.Z) * (magazine :: CFrame) * CFrame.new(
+					0,
+					-slid,
+					0
+				) * CFrame.Angles(math.rad(-60 * seconds), 0, math.rad(25 * seconds))
 		end
 		local held = timeline.round
 		if held and p >= held[1] and p < held[2] then

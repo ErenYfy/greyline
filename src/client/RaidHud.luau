@@ -238,6 +238,7 @@ local function status(): StatusLayout.Status
 		body = body,
 		bodyFade = math.clamp((os.clock() - hurtAt - HURT_SHOW) / 0.8, 0, 1),
 		stance = Mover.stance(),
+		pace = Mover.pace(),
 		legs = breath.legs,
 		arms = breath.arms,
 		gun = Hud.gun(),

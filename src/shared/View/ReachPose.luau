@@ -1,9 +1,10 @@
 --!strict
 -- What the free left hand does besides holding the gun: pushing a door,
--- turning a key, picking something up, searching, pulling something open. Pure maths in camera space.
+-- turning a key, picking something up, searching, pulling something open, going on the
+-- edge of a wall. Pure maths in camera space.
 local Ease = require("../Core/Ease")
 
-export type Kind = "push" | "try" | "unlock" | "take" | "search" | "pull"
+export type Kind = "push" | "try" | "unlock" | "take" | "search" | "pull" | "brace"
 
 export type Pose = {
 	hand: Vector3,
@@ -14,10 +15,19 @@ export type Pose = {
 local ReachPose = {}
 
 -- Seconds each one takes, and after how many the hand has done it.
-ReachPose.TIMES =
-	{ push = 0.78, try = 0.85, unlock = 1.45, take = 0.75, search = 1.1, pull = 1.3 } :: { [Kind]: number }
+ReachPose.TIMES = {
+	push = 0.78,
+	try = 0.85,
+	unlock = 1.45,
+	take = 0.75,
+	search = 1.1,
+	pull = 1.3,
+	brace = 0.6,
+} :: { [Kind]: number }
 ReachPose.DONE =
-	{ push = 0.25, try = 0.2, unlock = 0.8, take = 0, search = 0, pull = 0 } :: { [Kind]: number }
+	{ push = 0.25, try = 0.2, unlock = 0.8, take = 0, search = 0, pull = 0, brace = 0 } :: { [Kind]: number }
+
+ReachPose.LIES = 0.24 -- seconds until the hand lies on the edge of a wall
 
 ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
@@ -28,7 +38,8 @@ local PALM = Vector3.new(0, 0.15, 0) -- how far the end of the arm is over what 
 local FIST = Vector3.new(0.02, 0.08, -0.08) -- what it holds, from the end of the arm
 
 -- The place at arm's length that covers `spot` on the screen.
-function ReachPose.toward(spot: Vector3, far: boolean?): Vector3
+-- `far` leans in for it, `low` and `high` are as far down and up as the hand goes.
+function ReachPose.toward(spot: Vector3, far: boolean?, low: number?, high: number?): Vector3
 	if spot.Z > -0.4 then
 		return Vector3.new(-0.2, -0.7, -DEEP) -- beside or behind them
 	end
@@ -46,7 +57,7 @@ function ReachPose.toward(spot: Vector3, far: boolean?): Vector3
 	end
 	return Vector3.new(
 		math.clamp(spot.X * scale, -0.65, 0.25),
-		math.clamp(spot.Y * scale, -0.75, 0.05),
+		math.clamp(spot.Y * scale, low or -0.75, high or 0.05),
 		-math.clamp(-spot.Z, 0.8, DEEP)
 	)
 end
@@ -72,7 +83,10 @@ end
 
 -- `t` seconds in. `from` is where the hand would be anyway, `spot` what it reaches for.
 function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): Pose
-	local at = ReachPose.toward(spot, kind == "pull")
+	-- Over the head to pull up, and down out of sight as the body goes past it.
+	local at = if kind == "brace"
+		then ReachPose.toward(Vector3.new(spot.X, spot.Y, math.min(spot.Z, -0.41)), false, -1.15, 0.7)
+		else ReachPose.toward(spot, kind == "pull")
 	local ahead = Vector3.new(0, 0, -0.22)
 	if kind == "push" then
 		-- Onto the handle, down with it, then the weight of the arm against the door.
@@ -88,6 +102,11 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 		local hand = path(t, { { 0, from }, { 0.2, at }, { 0.58, at }, { 0.85, from } })
 		local down = Vector3.new(0, -0.05, 0) * Ease.window(t, 0.18, 0.25, 0.5, 0.6)
 		return { hand = hand + down + ahead * (0.3 * first + 0.5 * second), item = nil }
+	elseif kind == "brace" then
+		-- Flat on the edge, and it takes the weight.
+		local weight = Vector3.new(0, -0.05, 0) * Ease.window(t, 0.16, ReachPose.LIES, ReachPose.LIES, 0.4)
+		local hand = from:Lerp(at, Ease.land(t, 0, 0.2, 0.2)) + weight
+		return { hand = hand:Lerp(from, Ease.ramp(t, 0.3, 0.6)), item = nil }
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }
