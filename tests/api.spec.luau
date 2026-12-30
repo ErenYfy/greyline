@@ -53,7 +53,9 @@ return {
 			local number = 0
 			for _, line in string.split(fs.readFile(path), "\n") do
 				number += 1
-				local left = string.match(line, "^([^=]*[^=~<>])=[^=]")
+				-- A type like { [Skills.Id]: string } sets nothing.
+				local plain = string.gsub(line, "%[[%w%.]+%]:", "")
+				local left = string.match(plain, "^([^=]*[^=~<>])=[^=]")
 				for name in string.gmatch(left or "", "%.(%u%w+)") do
 					if may[name] == false and not OURS[name] then
 						table.insert(wrong, `{path}:{number} sets {name}`)
