@@ -6,6 +6,7 @@ local harness = require("./harness")
 local instances = require("./instances")
 local Containers = harness.shared("Map/Containers")
 local Inventory = harness.shared("Inventory")
+local Search = harness.shared("Inventory/Search")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local rummage = {}
@@ -89,10 +90,31 @@ function rummage.hidden(player: any, root: any): { any }
 	return list
 end
 
+-- Whether anybody sees it who comes near: what is worn, with all that is fitted to it.
+local function plain(root: any, uid: string): boolean
+	local function on(item: any): boolean
+		if item.uid == uid then
+			return true
+		end
+		for _, part in item.parts or {} do
+			if on(part) then
+				return true
+			end
+		end
+		return false
+	end
+	for _, item in Search.plain(root) do
+		if on(item) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Asks for something with a thing of a root, and it must not work when they
 -- never saw it.
 function rummage.ask(self: any, player: any, root: any, uid: string, ...: any)
-	local secret = root.id ~= "@ground" and not rummage.knows(player, root, uid)
+	local secret = root.id ~= "@ground" and not rummage.knows(player, root, uid) and not plain(root, uid)
 	local item = uids(root)[uid]
 	local count = item and Inventory.count(item)
 	local place = Inventory.find(root, uid)
