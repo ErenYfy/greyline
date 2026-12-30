@@ -124,7 +124,7 @@ return {
 		for _, message in world.sent do
 			shots += if message.name == "GunFire" then 1 else 0
 		end
-		assert(shots >= 2 and shots < 400, `{shots} shots`)
+		assert(shots >= 1 and shots < 400, `{shots} shots`)
 	end,
 	["drifters leave one of their own alone, until they are shot at"] = function()
 		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))

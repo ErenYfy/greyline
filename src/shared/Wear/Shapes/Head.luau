@@ -114,6 +114,7 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 	},
 	hat_boonie_tn = "hat_boonie",
+	head_foreman = "head_soldier",
 	head_miner_1 = "head_soldier",
 	head_miner_2 = "head_soldier",
 	head_miner_3 = "head_soldier",

@@ -40,6 +40,7 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
+local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 -- The gun in its hands. Someone with only a blade has none.
 type Arms = { item: Items.Item, gun: Guns.Gun, state: GunState.State, refills: number }
@@ -62,6 +63,7 @@ export type Enemy = {
 	person: Items.Item,
 	arms: Arms?,
 	light: boolean, -- has one on its gun
+	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
 	lootTill: number?, -- when it's done searching a body
@@ -180,6 +182,7 @@ function Enemy.new(spec: Spec): Enemy
 		person = person,
 		arms = arms,
 		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0 and kind.lights ~= nil,
+		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
 		lootTill = nil,
@@ -206,6 +209,11 @@ function Enemy.new(spec: Spec): Enemy
 	body.model:SetAttribute("Head", head)
 	Wear.follow(body.model, person, uniform)
 	body.model:SetAttribute("Low", true)
+	local light = HeadLight.of(Worn.list(person))
+	if light and HeadLight.kinds[light].work then
+		e.lamp = light
+		body.model:SetAttribute("HeadLight", light)
+	end
 	if gunItem then
 		Carry.arm(body.model, gunItem)
 		body.model:SetAttribute("Holding", gunItem.id)
@@ -419,6 +427,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	})
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
+	if e.lamp then
+		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)
+	end
 	if arms and CALM[order.state] and arms.refills <= 0 then
 		arms.refills = 1 -- finds something to load in a quiet moment
 	end
@@ -666,6 +677,7 @@ function Enemy.finish(e: Enemy)
 	Bodies.leave(e.model)
 	e.turn:Destroy()
 	e.model:SetAttribute("Doing", nil)
+	e.model:SetAttribute("HeadLight", nil)
 	e.model:SetAttribute("Lamps", nil)
 end
 

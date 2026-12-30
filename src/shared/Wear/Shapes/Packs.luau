@@ -295,6 +295,52 @@ local shapes: { [string]: Types.Shape | string } = {
 			topIn = "......LLLLLLNNNNNNLLLLLL....................................LLLLLLNNNNNNLLLLLL......",
 		},
 	},
+	pack_rescue4 = {
+		kind = "pack",
+		pieces = {
+			{
+				name = "UpperTorso_Fittings_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.054, -0.1034, 0.875),
+				size = Vector3.new(1.662, 1.7031, 0.55),
+			},
+			{
+				name = "UpperTorso_Fittings_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.5241, -0.9556),
+				size = Vector3.new(0.34, 0.4026, 0.3113),
+			},
+			{
+				name = "UpperTorso_Hose_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.002, 0.9561, 0.6725),
+				size = Vector3.new(1.7673, 0.5522, 0.625),
+			},
+			{
+				name = "UpperTorso_Hose_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0025, 0.8005, -0.6787),
+				size = Vector3.new(1.8178, 0.7367, 0.6375),
+			},
+			{
+				name = "UpperTorso_Hose_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0025, 1.1104, 0),
+				size = Vector3.new(1.9026, 0.2482, 0.72),
+			},
+			{
+				name = "UpperTorso_Shell_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.035, 0.9175),
+				size = Vector3.new(1.48, 1.53, 0.435),
+			},
+		},
+		surface = {
+			frontIn = "..................................00...............A20..............JGD..............LKL...............KL...............MKK...............MKK................KL................LKL................JFD................A30................00..................",
+			backIn = ".....................MKNJJ.........0...KIFFFFFFFFF..50....AAAAAAAADFFIB8....AAAAAAAAAFFHH.....FFFFFFFFFFFJ......FFFFFFFFFFF.......FFFFFFFFFFF.......FFFFFFFFFFFI......AAAAAAAAAFFHH.....AAAAAAAADFFHB8....FFFFFFFFFF..50......JJ.........0..................",
+			topIn = ".WWWY.TUVWWWU....X................................................V....XTUVWWXWWWXY.",
+		},
+	},
 	pack_ruck_od = "pack_ruck",
 	pack_ruck_wl = "pack_ruck",
 	pack_medic_bk = "pack_medic",

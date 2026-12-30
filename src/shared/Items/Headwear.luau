@@ -66,6 +66,10 @@ local helmets: { Helmet } = {
 	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
 	{ "foreman", "Foreman's Hard Hat", "Hard hat", 2.2, 88000, 4, 50, 0.4, LOW },
 	{ "miner", "Miner's Hard Hat", "Miner", 0.9, 7000, 1, 18, 0.1, HIGH },
+	{ "miner_or", "Orange Miner's Hard Hat", "Miner OR", 0.9, 7000, 1, 18, 0.1, HIGH },
+	{ "miner_gn", "Green Miner's Hard Hat", "Miner GN", 0.9, 7000, 1, 18, 0.1, HIGH },
+	{ "nightshift", "Night Shift Hard Hat", "Night S", 1.3, 26000, 2, 34, 0.25, HIGH },
+	{ "mine4", "Foreman's White Hat", "Mine 4", 1.8, 92000, 4, 50, 0.4, HIGH },
 	{ "steelpot", "Kordava Pot Steel Helmet", "Steelpot", 1.5, 14000, 2, 30, 0.25, LOW },
 	{ "sphere", "Olive Orb-4 Steel Helmet", "Orb-4 OD", 3.4, 84000, 4, 54, 0.4, LOW },
 	{ "kordava_k28", "Olive Kordava K-28", "K-28 OD", 2, 16000, 2, 34, 0.3, LOW },
@@ -84,7 +88,7 @@ local helmets: { Helmet } = {
 }
 for _, h in helmets do
 	local def = add(`helmet_{h[1]}`, h[2], h[3], "helmet", BIG, h[4], h[5])
-	def.trophy = if h[1] == "foreman" then true else nil
+	def.trophy = if h[1] == "foreman" or h[1] == "mine4" then true else nil
 	def.armor = { class = h[6], durability = h[7], zones = { "head" }, ricochet = h[8], covers = h[9] }
 end
 

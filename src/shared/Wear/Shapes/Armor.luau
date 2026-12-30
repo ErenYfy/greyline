@@ -397,6 +397,37 @@ local shapes: { [string]: Types.Shape | string } = {
 	armor_flak9_ag = "armor_flak9",
 	armor_flak9_mg = "armor_flak9",
 	armor_flak9_wl = "armor_flak9",
+	armor_minecart = {
+		kind = "armor",
+		pieces = {
+			{
+				name = "UpperTorso_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.02, 0.635),
+				size = Vector3.new(1.44, 1.12, 0.08),
+			},
+			{
+				name = "UpperTorso_Fittings",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.0001, 0.1741, -0.0567),
+				size = Vector3.new(1.724, 1.4617, 1.4819),
+			},
+			{
+				name = "UpperTorso_Plate",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.05, -0.6505),
+				size = Vector3.new(1.8, 1.18, 0.1409),
+			},
+		},
+		surface = {
+			frontOut = "........................EEEDIED..........FHFFFIFE..........GHGGGIGJIF9.......GGGGGIGJIF9.......GGGGGIGGF.........GGGGGIGGF.........GGGGGIGGF.........GGGFGIGFF.........GGGGGIGJIF9.......GHGGGIGIIF9.......FHFFFIFE...........FEEEIED.......................",
+			frontIn = "........................999999A..........BBEEEDDA..........CDFFFFFEB80.......DDGGGFGFC81.......DDGGGFGFC.........DDGGGFGFC.........DDFFGFGFC.........DDFFFFGFC.........DDGGFFFFC81.......CDFFFFFEB80.......BBEEEDEA...........99AAA9A.......................",
+			backOut = "..........................................DDDDDDDD.7........EEEEEEEED8........EEEEEEEED7........EEEEEEEE..........EEEEEEEE..........EEEEEEEE..........EEEEEEEE..........EEEEEEEED7........EEEEEEEED8........DDDDDDDD.7......................................",
+			backIn = "..........................................AAAAAAAA.0........BDDDDDDB70........BEEEEEEBA0........BEEEEEEB..........BEEEEEEB..........BEEEEEEB..........BEEEEEEB..........BEEEEEEBA0........BDDDDDDB70........AAAAAAAA.0......................................",
+			topOut = "............OPPPPOOPPPPOOPPPPO........................OPPPPOOPPPPOOPPPPO............",
+			topIn = "............NNNNNMLNNNNLLNNNNM........................LNNNNMLNNNNLNNNNNM............",
+		},
+	},
 	armor_gatekeeper = {
 		kind = "armor",
 		pieces = {

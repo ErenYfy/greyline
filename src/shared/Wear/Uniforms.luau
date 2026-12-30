@@ -23,6 +23,10 @@ Uniforms.list = {
 	{ id = "uniform_drifter_tracksuit", group = "Street", name = "Tracksuit" },
 	{ id = "uniform_drifter_work", group = "Street", name = "Work Clothes" },
 	{ id = "uniform_miner", group = "Street", name = "Miner" },
+	{ id = "uniform_miner_br", group = "Street", name = "Brown Miner" },
+	{ id = "uniform_miner_or", group = "Street", name = "Orange Miner" },
+	{ id = "uniform_nightshift", group = "Street", name = "Night Shift" },
+	{ id = "uniform_foreman", group = "Street", name = "Foreman's Coat" },
 	{ id = "uniform_cordon_coat", group = "Street", name = "Cordon Coat" },
 } :: { Uniform }
 

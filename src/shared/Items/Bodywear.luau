@@ -33,7 +33,8 @@ local function add(
 	weight: number,
 	price: number,
 	armor: Types.Armor?,
-	grids: { Grid }?
+	grids: { Grid }?,
+	trophy: boolean?
 )
 	for i, colour in string.split(colours, " ") do
 		table.insert(list, {
@@ -47,6 +48,7 @@ local function add(
 			slots = { slot },
 			armor = armor,
 			grids = grids,
+			trophy = trophy,
 		})
 	end
 end
@@ -128,6 +130,20 @@ vest("armor_grimwald_iv", "ag", "Grimwald IV Vest", "IV", M, 7.8, 98000, armor(4
 vest("armor_grimwald_k45", "mg", "Grimwald K-45 Armor", "K-45", M, 6.8, 114000, armor(4, 70, TRUNK))
 vest("armor_kiln", "sd", "Kiln Ceramic Vest", "Kiln", M, 8.4, 158000, armor(5, 60, TRUNK, PLATES))
 vest("armor_pi5s", "", "Bastel PI-5S Plate Vest", "PI-5S", M, 10, 172000, armor(5, 70, TRUNK))
+-- What bosses made for themselves: never in a shop.
+add(
+	"armor_minecart",
+	"",
+	"Breastplate from Mine Cart 4",
+	"Cart 4",
+	"armor",
+	M,
+	14.5,
+	185000,
+	armor(5, 90, CHEST, PLATES),
+	nil,
+	true
+)
 vest("vest_heavy", "", "Bastel Bastion Assault Armor", "Bastion", M, 11.8, 190000, armor(5, 75, ARMS))
 vest("armor_rampart", "", "Kordava Rampart Assault Armor", "Rampart", L, 12.8, 320000, armor(6, 85, TRUNK))
 vest("armor_citadel", "", "Kordava Citadel Heavy Armor", "Citadel", XL, 17.5, 480000, armor(6, 110, ARMS))
@@ -418,6 +434,20 @@ pack(
 pack("pack_ruck", "bk od wl", "Field Rucksack", "Ruck", { w = 5, h = 5 }, 2.4, 48000, { w = 6, h = 7 })
 pack("pack_grimwald_raid", "", "Grimwald Raid Pack", "Raid", { w = 5, h = 5 }, 2.8, 56000, { w = 5, h = 9 })
 pack("pack_grimwald_bergen", "", "Grimwald Bergen", "Bergen", { w = 5, h = 6 }, 3.2, 68000, { w = 6, h = 8 })
+-- Heavy and with little room: the air in it is what it's worth.
+add(
+	"pack_rescue4",
+	"",
+	"Rescue Set of Mine 4",
+	"Rescue 4",
+	"backpack",
+	{ w = 3, h = 4 },
+	9.5,
+	96000,
+	nil,
+	{ { w = 3, h = 3 } },
+	true
+)
 
 for _, colour in { "blue", "red", "white", "yellow" } do
 	local name = string.upper(string.sub(colour, 1, 1)) .. string.sub(colour, 2)

@@ -393,6 +393,7 @@ return {
 	end,
 	["some drifters are miners, in the whole outfit"] = function()
 		local made, miners = 0, 0
+		local coats: { [string]: boolean } = {}
 		for seed = 1, 200 do
 			local person, _, uniform, head = Kit.make(
 				Kinds.get("drifter"),
@@ -404,16 +405,19 @@ return {
 				end
 			)
 			local worn = Worn.list(person)
-			local dressed = uniform == "uniform_miner"
+			local dressed = string.sub(uniform, 1, 13) == "uniform_miner"
 			miners += if dressed then 1 else 0
-			for _, id in { "helmet_miner", "rig_miner" } do
-				assert(not dressed or table.find(worn, id), `a miner without {id}`)
+			if dressed then
+				local all = table.concat(worn, " ")
+				assert(string.find(all, "helmet_miner") and string.find(all, "rig_miner"), all)
+				coats[uniform] = true
 			end
 			assert(not dressed or person.parts.armor == nil, "armor over the jacket")
 			assert((head ~= nil) == dressed, "only miners have coal on their face")
 			assert(head == nil or Shapes.get(head), `no head {head}`)
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
+		assert(coats.uniform_miner_br and coats.uniform_miner_or, "all in the same colour")
 	end,
 	["who has no round left gets away instead of waiting in cover for ever"] = function()
 		for seed = 1, 6 do
