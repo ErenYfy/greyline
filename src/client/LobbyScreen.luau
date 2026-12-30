@@ -311,8 +311,8 @@ function LobbyScreen.start()
 		end
 		sheet = if shown then shown elseif soldier then {} else LobbyLayout.solve(view, know)
 		if fresh then
-			-- Every page opens at its top left, only the way into the raid at its start button.
-			pan = Vector2.new(0, if step and page == nil then size.Y - whole.Y else 0)
+			-- Every page opens at its top left, only the last one before a raid at its start button.
+			pan = if step == "ready" and page == nil then size - whole else Vector2.zero
 			fresh = false
 		elseif not Input.inMenu() then
 			pan += Pointer.pull(dt)

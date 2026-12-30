@@ -101,11 +101,14 @@ return {
 	["on a phone the main menu opens at its buttons and can be moved"] = function()
 		local c = lobby(844, 390)
 		press(c, "back")
-		assert(seen(c, button(c, "raid", true)) and seen(c, button(c, "go", "traders")))
+		assert(seen(c, button(c, "step", "who")) and seen(c, button(c, "go", "traders")))
 		local settings = button(c, "go", "settings")
 		assert(not seen(c, settings) and c:near(settings), "a finger can't get there")
-		press(c, "raid", true)
-		assert(seen(c, button(c, "start")) or seen(c, button(c, "raid", false)))
+		press(c, "step", "who")
+		assert(c:near(button(c, "step", "where")), "a finger can't get on")
+		press(c, "step", "where")
+		press(c, "step", "ready")
+		assert(seen(c, button(c, "start")))
 	end,
 
 	["in a small window the mouse gets to the whole page"] = function()

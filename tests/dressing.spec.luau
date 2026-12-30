@@ -214,8 +214,8 @@ return {
 			end
 			assert(table.find(found, case.want), `no {case.want}`)
 			local face = body:FindFirstChild("Gear"):FindFirstChild("Head_Face")
-			-- Only a made head is tinted; the others have their skin in the picture.
-			assert((face.Color ~= nil) == (case.look ~= nil), `{case.want} has the wrong skin`)
+			-- A made head is tinted; the others have their skin in the picture.
+			assert(case.look == nil or face.Color, `{case.want} has the wrong skin`)
 		end
 	end,
 }

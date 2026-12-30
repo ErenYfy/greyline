@@ -444,7 +444,7 @@ return {
 		assert(count("qm_bolt", { gun = "vd98_boreal", far = 60 }) == 1)
 		assert(count("qm_bolt", { gun = "vd98_boreal", far = 10 }) == 0)
 		on("station_street")
-		assert(count("qm_shift", { wearing = Quests.MINER }) == 1)
+		assert(count("qm_shift", { wearing = "uniform_miner_or" }) == 1)
 		assert(count("qm_shift", { wearing = "uniform_drifter_work" }) == 0)
 		assert(count("qm_street", { at = harness.Vector3.new(60, 3, 15) }) == 1)
 		assert(count("qm_street", { at = harness.Vector3.new(400, 3, 15) }) == 0)
