@@ -49,7 +49,7 @@ local CARDS: { Card } = {
 -- `by` are the actions (Keys) that show it was understood.
 Intro.HINTS = {
 	{ text = "W A S D to walk, hold [Shift] to run", by = { "sprint" } },
-	{ text = "Turn the mouse wheel to walk slower. The slower, the quieter", by = {} },
+	{ text = "Turn the mouse wheel to walk slower and quieter, or to zoom a scope while aiming", by = {} },
 	{ text = "[C] to crouch, [Z] to lie down. Slow and low is quiet", by = { "crouch", "prone" } },
 	{ text = "[Q] and [E] to lean around a corner", by = { "leanLeft", "leanRight" } },
 	{ text = "Hold [Right mouse] to aim, and [Shift] with it to hold your breath", by = { "aim" } },

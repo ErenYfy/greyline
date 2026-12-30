@@ -148,6 +148,7 @@ function Build.gun(item: Item): Guns.Gun?
 	local points = table.clone(base.rig.points)
 	points.Muzzle = muzzleAt(spots, base.rig, data)
 	local zoom, sighted = 1, false
+	local magnifies: Guns.Magnifies? = nil
 	local caliber = base.caliber
 	local device: Guns.Device? = nil
 	for _, spot in spots do
@@ -160,6 +161,7 @@ function Build.gun(item: Item): Guns.Gun?
 		if part.kind == "optic" and main(spot) and not sighted and rear and front then
 			sighted = true
 			zoom *= Fit.zoom(part.id)
+			magnifies = Fit.magnifies(part.id)
 			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
 		elseif part.kind == "magnifier" then
 			zoom *= Fit.zoom(part.id)
@@ -187,6 +189,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.spread = base.spread * factor(c.spread, 0.3)
 	gun.loud = math.max(0.15, (base.loud or 1) * factor(c.loud, 0.15))
 	gun.aimZoom = base.aimZoom / zoom
+	gun.magnifies = magnifies
 	gun.weight = math.max(0.3, base.weight + c.kg)
 	gun.aimTime = base.aimTime
 		* factor(c.aim, 0.5)

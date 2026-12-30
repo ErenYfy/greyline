@@ -45,6 +45,7 @@ local climbed = 0 -- the breath it takes
 Mover.velocity = Vector3.zero
 Mover.grounded = true
 Mover.steer = nil :: Vector3? -- tools/studio walks with this instead of keys: a way across the world
+Mover.wheel = nil :: ((way: number) -> boolean)? -- says whether the mouse wheel was for something in the hands
 Mover.handsFull = false -- treating, eating: no hand to climb with
 
 local function humanoid(): Humanoid?
@@ -422,7 +423,7 @@ function Mover.start()
 			elseif stance == "stand" and up < 0 and climb == nil and Mover.grounded then
 				setStance("crouch", leaning, 0, Movement.CROUCH_STEP)
 			end
-		else
+		elseif not (Mover.wheel and Mover.wheel(up)) then
 			pace = Movement.paced(pace, up)
 		end
 	end)

@@ -203,7 +203,7 @@ local function effect(part: Gunsmith.Part): string
 		end
 	end
 	if n.zoom and n.zoom > 1 then
-		table.insert(words, { text = `{n.zoom}x`, size = 9 })
+		table.insert(words, { text = if n.least then `{n.least}-{n.zoom}x` else `{n.zoom}x`, size = 9 })
 	end
 	if part.rounds then
 		table.insert(words, { text = `{part.rounds} rounds`, size = 9 })

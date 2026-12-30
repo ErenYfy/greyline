@@ -3,6 +3,7 @@
 -- bring slots of their own. Works on real items (`item.parts`), so the saved gun
 -- is the only truth.
 local GunData = require("./Data/Guns")
+local GunTypes = require("../Guns/Types")
 local ItemTypes = require("../Items/Types")
 local Numbers = require("./Numbers")
 local Parts = require("./Parts")
@@ -53,6 +54,13 @@ end
 function Fit.zoom(id: string): number
 	local numbers = Numbers[id]
 	return numbers and numbers.zoom or 1
+end
+
+-- How far a sight can be turned, nil when it always magnifies the same.
+function Fit.magnifies(id: string): GunTypes.Magnifies?
+	local numbers = Numbers[id]
+	local least = numbers and numbers.least
+	return if least then { least = least, most = numbers.zoom or 1, lever = numbers.lever == true } else nil
 end
 
 -- Whether a part's own kind and connections suit a slot, whatever else is on.
