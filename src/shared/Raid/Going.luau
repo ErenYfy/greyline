@@ -8,8 +8,8 @@ local Set = require("../Menu/Set")
 local Sky = require("../Sky")
 local Standing = require("./Standing")
 
-export type Person = { id: number, name: string }
-export type Member = { id: number, name: string, ready: boolean, away: boolean }
+export type Person = { id: number, name: string, level: number? }
+export type Member = { id: number, name: string, ready: boolean, away: boolean, level: number? }
 
 -- What the server tells each player.
 export type View = {
@@ -17,7 +17,7 @@ export type View = {
 	leader: number?,
 	squad: { Member },
 	invites: { Person }, -- squads that want you
-	others: { { id: number, name: string, asked: boolean } }, -- people here to invite
+	others: { { id: number, name: string, asked: boolean, level: number? } }, -- people here to invite
 	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
 	drifter: Standing.State?, -- once your save is there
 }

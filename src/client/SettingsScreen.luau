@@ -24,6 +24,7 @@ local SettingsScreen = {}
 local NOTICE = 4 -- seconds
 
 local waiting: string? = nil
+local tab: SettingsLayout.Tab = "game"
 local notice: string? = nil
 local noticeUntil = 0
 
@@ -57,6 +58,7 @@ local function solve(width: number, height: number, raid: boolean, notes: { [str
 		width = width,
 		height = height,
 		settings = Settings.get(),
+		tab = tab,
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
 		raid = raid,
@@ -79,6 +81,8 @@ function SettingsScreen.click(action: Sheet.Action)
 		return -- this click is the new key
 	elseif action.name == "set" then
 		Settings.change(action.arg.id, action.arg.value)
+	elseif action.name == "tab" then
+		tab = action.arg
 	elseif action.name == "key" then
 		ask(action.arg)
 	elseif action.name == "reset" then

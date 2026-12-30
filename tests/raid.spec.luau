@@ -298,18 +298,7 @@ return {
 		assert(#book.squads == 0)
 	end,
 
-	["directions, clocks and numbers read right"] = function()
-		local here = Vector3.new(0, 0, 0)
-		for way, at in
-			{
-				N = Vector3.new(0, 9, -100),
-				E = Vector3.new(100, 0, 0),
-				SW = Vector3.new(-90, 0, 100),
-				NW = Vector3.new(-90, 0, -100),
-			}
-		do
-			assert(HudLayout.heading(here, at) == way, way)
-		end
+	["clocks and numbers read right"] = function()
 		assert(Sheet.clock(125) == "2:05" and Sheet.clock(-3) == "0:00" and Sheet.clock(2100) == "35:00")
 		assert(Sheet.number(3000) == "3,000" and Sheet.number(150) == "150")
 		assert(Sheet.number(1234567) == "1,234,567" and Sheet.number(123456) == "123,456")
@@ -343,7 +332,7 @@ return {
 		end
 		body.water, body.energy = 0, 0
 		assert(StatusLayout.hurt(body))
-		view.showing, view.me = true, Vector3.new()
+		view.showing = true
 		view.news = { "Level 2", "Level 3", "Level 4" }
 		view.exit = { id = "south_checkpoint", status = "pay" }
 		view.spot = { item = "field_camera", photo = true, has = false, takes = 2 }
@@ -488,6 +477,23 @@ return {
 			for _, step in { "who", "where", "ready" } do
 				both({ step = step, drifts = true })
 			end
+			-- The first time: one button that sets all of that, and only the first time.
+			screen.step = nil
+			names.first = nil
+			both({ xp = 500 })
+			assert(not names.first)
+			both({ xp = 0 })
+			assert(names.first)
+			screen.xp = 500
+			-- The same invites over another page, inside the window.
+			for _, steps in { false, true } do
+				local answers = 0
+				for _, e in LobbyLayout.invite(view, size[1], size[2], steps) do
+					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2])
+					answers += if e.action then 1 else 0
+				end
+				assert(answers == 2, answers)
+			end
 			view.squad, view.drifter = squad, nil
 			screen.drifts = nil
 			for _, name in
@@ -498,6 +504,7 @@ return {
 					"accept",
 					"decline",
 					"invite",
+					"friend",
 					"go",
 					"treat",
 					"way",

@@ -10,6 +10,7 @@ local Look = harness.shared("Menu/Look")
 local Packed = harness.shared("Raid/Packed")
 local Sheet = harness.shared("Menu/Sheet")
 local Valley = harness.shared("Map/Valley")
+local ValleySheet = harness.shared("Menu/ValleySheet")
 
 local SIZES = { { 1920, 941 }, { 1280, 720 }, { 1024, 768 }, { 3840, 2160 } }
 
@@ -156,6 +157,18 @@ return {
 		for _, ground in Grounds.list do
 			assert(ground.x > Valley.from.x and ground.x < Valley.to.x, ground.id)
 			assert(ground.z > Valley.from.z and ground.z < Valley.to.z, ground.id)
+		end
+	end,
+	["the map of the valley is drawn with few pieces, none beside the paper"] = function()
+		local input: any =
+			{ x = 40, y = 60, w = 800, h = 540, s = 2 / 3, picked = "clinic", action = "place" }
+		local sheet = ValleySheet.build(input)
+		assert(#sheet < 500, `{#sheet} pieces are too many`)
+		for _, e in sheet do
+			local x, y = e.x + e.w / 2, e.y + e.h / 2
+			assert(x > 40 and x < 846 and y > 60 and y < 606, "something lies beside the paper")
+			-- What isn't turned doesn't even reach over its edge.
+			assert(e.turn or e.x >= 40 and e.x + e.w <= 846, "something reaches over the paper")
 		end
 	end,
 	["only an open place can be gone to"] = function()

@@ -97,6 +97,17 @@ local device: Device = "mouse"
 local held: { [Action]: boolean } = {}
 local pressed: { [Action]: { () -> () } } = {}
 
+-- Those a player presses once instead of holding them down.
+local latching: { [Action]: boolean } = {}
+local latched: { [Action]: boolean } = {}
+-- What lets go of them again: running does, and leaning to the other side.
+local ENDS: { [Action]: { Action } } = {
+	sprint = { "aim", "leanLeft", "leanRight" },
+	prone = { "leanLeft", "leanRight" },
+	leanLeft = { "leanRight" },
+	leanRight = { "leanLeft" },
+}
+
 local menu: Action? = nil -- the one key that still works while a menu is open
 local custom: Keys.Custom = {}
 local actions = Keys.all(custom)
@@ -106,6 +117,7 @@ local grabber: ((key: string) -> boolean)? = nil
 function Input.setMenu(open: boolean, closes: Action?)
 	menu = if open then closes or "inventory" else nil
 	table.clear(held)
+	table.clear(latched)
 end
 
 function Input.inMenu(): boolean
@@ -115,6 +127,13 @@ end
 function Input.setKeys(new: Keys.Custom)
 	custom, actions = new, Keys.all(new)
 	table.clear(held)
+	table.clear(latched)
+end
+
+-- One press switches this on and the next one off, or it counts while it's held.
+function Input.latch(action: Action, on: boolean)
+	latching[action] = on or nil
+	latched[action] = nil
 end
 
 -- "[F]  Open" with the key this player has it on.
@@ -164,7 +183,7 @@ local function actionOf(input: InputObject): Action?
 end
 
 function Input.held(action: Action): boolean
-	return held[action] == true
+	return if latching[action] then latched[action] == true else held[action] == true
 end
 
 function Input.onPressed(action: Action, callback: () -> ())
@@ -187,6 +206,12 @@ function Input.start()
 			return
 		end
 		held[action] = true
+		for _, other in ENDS[action] or {} do
+			latched[other] = nil
+		end
+		if latching[action] then
+			latched[action] = if latched[action] then nil else true
+		end
 		for _, callback in pressed[action] or {} do
 			callback()
 		end

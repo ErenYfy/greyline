@@ -10,9 +10,32 @@ local Types = require("../Items/Types")
 
 type Item = Types.Item
 
-export type Ask = { name: string, args: { any }, problem: Inventory.Problem? }
+export type Ask = {
+	name: string,
+	args: { any },
+	problem: string?, -- Menu/Reasons has the words for it
+	item: Item?, -- what it is about
+	onto: Item?, -- and what is in the way of it
+}
 
 local InventoryMoves = {}
+
+-- On the body itself; what goes on a helmet is put there by hand.
+local PLACES = {
+	"primary",
+	"secondary",
+	"holster",
+	"melee",
+	"helmet",
+	"headset",
+	"eyes",
+	"face",
+	"armor",
+	"rig",
+	"backpack",
+	"armband",
+	"secure",
+}
 
 local function never(): string
 	return "preview"
@@ -44,8 +67,7 @@ function InventoryMoves.fit(from: string, item: Item, to: string, gun: Item): As
 	}
 end
 
--- Drops `item` (from `from`) where the mouse is. `over` is the tile under it.
-function InventoryMoves.drop(
+local function drop(
 	roots: { [string]: Item },
 	from: string,
 	item: Item,
@@ -61,14 +83,18 @@ function InventoryMoves.drop(
 		local onto = over.item
 		local ontoDef = Items.get(onto.id)
 		local takes = ontoDef and (ontoDef.magazine or ontoDef.holds)
-		if takes and def.ammo and from == over.root then
+		if takes and def.ammo then
 			local room = takes.size - #(onto.rounds or {})
 			local amount = math.min(count or Inventory.count(item), room)
 			local problem: Inventory.Problem? = if takes.caliber ~= def.ammo.caliber
 				then "caliber"
 				elseif amount < 1 then "full"
 				else nil
-			return { name = "load", args = { from, onto.uid, item.uid, amount }, problem = problem }
+			return {
+				name = "load",
+				args = { over.root, onto.uid, item.uid, amount, if from == over.root then nil else from },
+				problem = problem,
+			}
 		end
 		if ontoDef and ontoDef.gun and ontoDef.holds == nil and def.magazine then
 			drop = {
@@ -112,6 +138,111 @@ function InventoryMoves.drop(
 	return { name = "move", args = { from, item.uid, to, drop.target, count }, problem = problem }
 end
 
+-- Drops `item` (from `from`) where the mouse is. `over` is the tile under it.
+function InventoryMoves.drop(
+	roots: { [string]: Item },
+	from: string,
+	item: Item,
+	over: InventoryLayout.Tile?,
+	where: InventoryLayout.Drop?,
+	count: number?
+): Ask?
+	local ask = drop(roots, from, item, over, where, count)
+	if ask then
+		ask.item = item
+		if over and over.item.uid ~= item.uid then
+			ask.onto = over.item
+			-- A place on the body that is taken.
+			if ask.problem == "space" and over.slot then
+				ask.problem = "worn"
+			end
+		end
+	end
+	return ask
+end
+
+-- How many of a stack can go where it is held, for the window that asks.
+function InventoryMoves.most(item: Item, over: InventoryLayout.Tile?): number
+	local all = Inventory.count(item)
+	local onto = over and over.item.uid ~= item.uid and over.item
+	local def, other = Items.get(item.id), onto and Items.get(onto.id)
+	if onto and other and def then
+		local takes: { caliber: string, size: number }? = other.magazine or other.holds
+		if takes and def.ammo then
+			return math.min(all, takes.size - #(onto.rounds or {}))
+		elseif onto.id == item.id then
+			return math.min(all, def.stack - Inventory.count(onto))
+		end
+	end
+	return all
+end
+
+-- Puts a part of a stack next to it.
+function InventoryMoves.split(roots: { [string]: Item }, from: string, item: Item, count: number): Ask?
+	local place = roots[from] and Inventory.find(roots[from], item.uid)
+	if place == nil or place.slot then
+		return nil
+	end
+	local spot = Inventory.spot(place.holder, { uid = "preview", id = item.id, count = count } :: Item)
+	return {
+		name = "move",
+		args = { from, item.uid, from, spot, count },
+		problem = if spot then nil else "space",
+		item = item,
+	}
+end
+
+-- Puts it on, in its place on the body or a magazine into a gun. Nil when it is
+-- on already or nothing that is worn.
+function InventoryMoves.equip(roots: { [string]: Item }, mine: string, from: string, item: Item): Ask?
+	local person, root, def = roots[mine], roots[from], Items.get(item.id)
+	local place = root and Inventory.find(root, item.uid)
+	if person == nil or place == nil or def == nil or place.slot then
+		return nil
+	end
+	local worn: { [string]: Item } = person.parts or {}
+	local first: Ask? = nil
+	local function try(holder: Item, slot: string, there: Item?): Ask?
+		local target = { holder = holder.uid, slot = slot :: Types.Slot } :: Inventory.Target
+		local problem: string? = "worn"
+		if there == nil then
+			local fromCopy = Inventory.copy(root)
+			local toCopy = if from == mine then fromCopy else Inventory.copy(person)
+			problem = Inventory.move(fromCopy, item.uid, toCopy, target, nil, never)
+		end
+		local ask: Ask = {
+			name = "move",
+			args = { from, item.uid, mine, target },
+			problem = problem,
+			item = item,
+			onto = there,
+		}
+		first = first or ask
+		return if problem then nil else ask
+	end
+	if def.magazine then
+		for _, slot in { "primary", "secondary", "holster" } do
+			local gun = worn[slot]
+			if gun and table.find(def.magazine.fits, gun.id) then
+				local ask = try(gun, "magazine", gun.parts and gun.parts.magazine)
+				if ask then
+					return ask
+				end
+			end
+		end
+		return first
+	end
+	for _, slot in def.slots do
+		if slot ~= "tag" and table.find(PLACES, slot) then
+			local ask = try(person, slot, worn[slot])
+			if ask then
+				return ask
+			end
+		end
+	end
+	return first
+end
+
 -- Ctrl-click: from me into what I'm searching, or from there to me.
 function InventoryMoves.quick(
 	roots: { [string]: Item },
@@ -136,12 +267,17 @@ function InventoryMoves.quick(
 	}
 end
 
-export type Choice = { label: string, ask: Ask }
+export type Choice = {
+	label: string,
+	ask: Ask,
+	key: string?, -- does the same without the menu
+	group: number, -- a line stands between two groups
+}
 
 -- Nothing goes off in the lobby.
 local function atHome(roots: { [string]: Item }): boolean
 	for _, root in roots do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return true
 		end
 	end
@@ -155,52 +291,91 @@ function InventoryMoves.choices(
 	from: string,
 	item: Item,
 	hidden: boolean?, -- not examined yet
-	wanted: boolean? -- on your wanted list
+	away: Ask?, -- what a quick move would do, for something of mine
+	wanted: boolean? -- on their wanted list
 ): { Choice }
 	local list: { Choice } = {}
-	local function add(label: string, name: string, args: { any })
-		table.insert(list, { label = label, ask = { name = name, args = args, problem = nil } })
+	local group = 1
+	local function put(label: string, ask: Ask, key: string?)
+		ask.item = ask.item or item
+		table.insert(list, { label = label, ask = ask, key = key, group = group })
+	end
+	local function add(label: string, name: string, args: { any }, key: string?)
+		put(label, { name = name, args = args }, key)
 	end
 	local def, root = Items.get(item.id), roots[from]
 	if def == nil or root == nil then
 		return list
 	end
-	if from ~= mine then
-		add("Take", "pick", { from, item.uid })
-	end
-	-- Worn things show what is in them anyway.
-	local lies = Inventory.find(root, item.uid)
-	if not hidden and def.grids and lies and lies.grid then
-		add("Open", "open", { from, item.uid }) -- the screen does this by itself
-	end
-	if hidden then
-		add("Examine", "examine", { from, item.uid })
-		if from == mine then
-			add("Drop", "drop", { item.uid })
+	local home = atHome(roots)
+	local function last()
+		group = 9
+		if from == mine and not home then
+			add("Drop", "drop", { item.uid }, "Del")
 		end
 		return list
 	end
-	if def.pack then
-		add("Unpack", "unpack", { from, item.uid })
+	if InventoryLayout.searching(item) then
+		add("Search", "search", { from, item.uid }, "Click")
 	end
+	if from ~= mine then
+		add("Take", "pick", { from, item.uid }, "Ctrl")
+	end
+	if hidden then
+		add("Examine", "examine", { from, item.uid }, "Double click")
+		return last()
+	end
+
+	add("Inspect", "inspect", { from, item.uid }, "Double click") -- by the screen
+	local place = Inventory.find(root, item.uid)
+	-- Worn things show what is in them anyway.
+	if def.grids and place and place.grid then
+		list[#list].key = "Wheel click"
+		add("Open", "open", { from, item.uid }, "Double click") -- the screen does this by itself
+	end
+	local equip = InventoryMoves.equip(roots, mine, from, item)
+	if equip then
+		put(if def.magazine then "Put in your gun" else "Equip", equip, "Alt")
+	end
+	if away then
+		put("Put away", away, "Ctrl")
+	end
+
+	group = 2
 	if from == mine and (def.medical or def.food) then
 		add("Use", "use", { item.uid })
+	end
+	if def.pack then
+		add("Unpack", "unpack", { from, item.uid })
 	end
 	local magazine: { caliber: string, size: number }? = def.magazine or def.holds
 	if magazine then
 		local room = magazine.size - #(item.rounds or {})
 		if room > 0 then
-			-- The biggest stack of each kind that is in the same place.
-			local best: { [string]: Item } = {}
-			Inventory.walk(root, function(inner)
-				local ammo = Items.get(inner.id)
-				if ammo and ammo.ammo and ammo.ammo.caliber == magazine.caliber then
-					if best[inner.id] == nil or Inventory.count(inner) > Inventory.count(best[inner.id]) then
-						best[inner.id] = inner
-					end
+			-- The biggest stack of each kind, here or on me or in the stash.
+			type Stack = { item: Item, root: string }
+			local best: { [string]: Stack } = {}
+			for uid, other in roots do
+				if uid ~= from and uid ~= mine and string.sub(other.id, 1, 6) ~= "@stash" then
+					continue
 				end
-				return false
-			end)
+				Inventory.walk(other, function(inner)
+					local ammo = Items.get(inner.id)
+					if ammo and ammo.ammo and ammo.ammo.caliber == magazine.caliber then
+						local before = best[inner.id]
+						if
+							before == nil
+							or Inventory.count(inner) > Inventory.count(before.item)
+							or Inventory.count(inner) == Inventory.count(before.item)
+								and uid == from
+								and before.root ~= from
+						then
+							best[inner.id] = { item = inner, root = uid }
+						end
+					end
+					return false
+				end)
+			end
 			local ids: { string } = {}
 			for id in best do
 				table.insert(ids, id)
@@ -208,9 +383,13 @@ function InventoryMoves.choices(
 			table.sort(ids)
 			for _, id in ids do
 				local stack = best[id]
-				local amount = math.min(room, Inventory.count(stack))
+				local amount = math.min(room, Inventory.count(stack.item))
 				local ammo = Items.get(id) :: Types.Def
-				add(`Load {ammo.short} ({amount})`, "load", { from, item.uid, stack.uid, amount })
+				add(
+					`Load {ammo.short} ({amount})`,
+					"load",
+					{ from, item.uid, stack.item.uid, amount, if stack.root == from then nil else stack.root }
+				)
 			end
 		end
 		if from == mine and #(item.rounds or {}) > 0 then
@@ -233,29 +412,24 @@ function InventoryMoves.choices(
 			end
 		end
 	end
-	if Inventory.count(item) > 1 then
-		local place = Inventory.find(root, item.uid)
-		local half = Inventory.count(item) // 2
-		if place and place.slot == nil then
-			local part: Item = { uid = "preview", id = item.id, count = half }
-			local spot = Inventory.spot(place.holder, part)
-			if spot then
-				add(`Split ({half})`, "move", { from, item.uid, from, spot, half })
-			end
-		end
+	if Inventory.count(item) > 1 and place and place.slot == nil then
+		add("Split", "split", { from, item.uid }, "Shift") -- the screen asks how many
 	end
 	local grenade = def.grenade and Grenades.get(def.grenade)
-	if from == mine and grenade and grenade.frag and not atHome(roots) then
+	if from == mine and grenade and grenade.frag and not home then
 		add("Set as tripwire", "tripwire", { item.uid }) -- also by the screen
 	end
 	if not def.money then
 		add(if wanted then "Stop looking for it" else "Look for more", "want", { item.id }) -- by the screen
 	end
-	add("Details", "details", { from, item.uid }) -- by the screen as well
-	if from == mine then
-		add("Drop", "drop", { item.uid })
+
+	group = 3
+	if home then
+		if def.gun and Gunsmith.moddable(item.id) then
+			add("Change parts", "go", { "guns", item.uid })
+		end
 	end
-	return list
+	return last()
 end
 
 return InventoryMoves

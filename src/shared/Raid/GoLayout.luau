@@ -27,14 +27,14 @@ local STEPS: { { id: Step, text: string } } = {
 	{ id = "where", text = "Where and when" },
 	{ id = "ready", text = "Ready" },
 }
-local FOOT = 108 -- how high the strip with the buttons is
+GoLayout.FOOT = 108 -- how high the strip with the buttons is
 local LEFT, RIGHT = 500, 520 -- the two columns beside your soldier
 
 -- The strip along the bottom: back, what went wrong, and the one bright button.
 type Main = { text: string, action: Sheet.Action?, main: boolean? }
 local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, main: Main)
 	local s, px = area.s, area.px
-	local h, y = px(FOOT), screen.height - px(FOOT)
+	local h, y = px(GoLayout.FOOT), screen.height - px(GoLayout.FOOT)
 	table.insert(
 		sheet,
 		{ x = 0, y = y, w = screen.width, h = h, fill = Look.back, cover = true } :: Sheet.Element
@@ -105,7 +105,7 @@ end
 -- 1: two people side by side.
 local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
 	local s, px = area.s, area.px
-	local y, bottom = px(Look.NAV + 28), screen.height - px(FOOT + 28)
+	local y, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 28)
 	local state = view.drifter
 	local left = if state then state.readyAt - screen.now else 0
 	local wait = if not Going.alone(view)
@@ -157,7 +157,7 @@ local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scre
 				w = w,
 				h = bottom - y,
 				fill = Look.back,
-				fade = if on then 1 else 0.58,
+				fade = if on then 1 else 0.84,
 				line = if on then Look.bone else Look.line,
 				action = if can then { name = "way", arg = each.drifts } else nil,
 			} :: Sheet.Element
@@ -229,7 +229,7 @@ end
 -- 2: the map, and what is known about the pin that was clicked.
 local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
 	local s, px = area.s, area.px
-	local top, bottom = px(Look.NAV + 28), screen.height - px(FOOT + 28)
+	local top, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 28)
 	local w = px(RIGHT)
 	local x = area.x + area.w - w
 	local ground = Grounds.get(screen.place) or Grounds.get(Grounds.NOW) :: Grounds.Ground
@@ -355,7 +355,7 @@ end
 -- 3: the squad on the left, your soldier, and what they carry on the right.
 local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
 	local s, px = area.s, area.px
-	local top, bottom = px(Look.NAV + 28), screen.height - px(FOOT + 24)
+	local top, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 24)
 	local w = px(LEFT)
 	local y = SquadLayout.draw(sheet, area, view, area.x, top, w)
 	if not Going.alone(view) then
@@ -420,7 +420,7 @@ local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: 
 		main = false,
 		action = if leads and not going then { name = "stop", arg = nil } else nil,
 	})
-	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(FOOT), screen.width, s, {
+	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, {
 		doing = if going then "Leaving now" else "Waiting for players",
 		note = `{queue.players} of {Rules.PLAYERS} are going`,
 		clock = left,

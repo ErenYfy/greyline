@@ -4,7 +4,6 @@
 -- it `open`, `danger` and `people` here and its paper map in Map/Charts.
 local Charts = require("../Map/Charts")
 local Rules = require("./Rules")
-local Story = require("./Story")
 
 export type Ground = {
 	id: string, -- and of its chart
@@ -12,6 +11,7 @@ export type Ground = {
 	x: number, -- of its pin, in studs of the valley
 	z: number,
 	side: "left" | "right" | "up" | "down", -- where its name stands from there
+	label: { x: number, z: number }?, -- or its middle, where houses or roads are in the way
 	about: string,
 	open: boolean?,
 	danger: number?, -- 1 to 3
@@ -30,6 +30,7 @@ Grounds.list = {
 		x = -92,
 		z = -90,
 		side = "left",
+		label = { x = -454, z = -68 },
 		about = "Miners' homes, a market and a garage. Number 9 is open on every floor, most other doors are locked.",
 		open = true,
 		danger = 2,
@@ -41,6 +42,7 @@ Grounds.list = {
 		x = -60,
 		z = 150,
 		side = "down",
+		label = { x = -168, z = 297 },
 		about = "The square with its church and the town hall.",
 	},
 	{
@@ -49,6 +51,7 @@ Grounds.list = {
 		x = 75,
 		z = -318,
 		side = "up",
+		label = { x = 75, z = -420 },
 		about = "The railway takes the ore out of the valley.",
 	},
 	{
@@ -57,22 +60,32 @@ Grounds.list = {
 		x = 512,
 		z = 190,
 		side = "down",
+		label = { x = 530, z = 398 },
 		about = "Three blocks around a yard, built for the miners.",
 	},
-	{ id = "mine", name = "The Mine", x = 960, z = 40, side = "right", about = "It fed the whole valley." },
+	{
+		id = "mine",
+		name = "The Mine",
+		x = 960,
+		z = 40,
+		side = "right",
+		label = { x = 1255, z = 40 },
+		about = "It fed the whole valley.",
+	},
 	{
 		id = "sawmill",
 		name = "Sawmill and Weir",
 		x = -1100,
 		z = 30,
 		side = "up",
+		label = { x = -876, z = -174 },
 		about = "It cuts the wood for the tunnels of the mine.",
 	},
 	{
 		id = "roadblock",
 		name = "Army Roadblock",
 		x = -1620,
-		z = -40,
+		z = -80,
 		side = "up",
 		about = "There is one road out, and the army closed it.",
 	},
@@ -82,9 +95,18 @@ Grounds.list = {
 		x = -500,
 		z = -940,
 		side = "up",
+		label = { x = -500, z = -1048 },
 		about = "Up in the clean air, for the lungs of the miners.",
 	},
-	{ id = "farm", name = "Hill Farm", x = -600, z = 875, side = "down", about = "Fields above the river." },
+	{
+		id = "farm",
+		name = "Hill Farm",
+		x = -600,
+		z = 875,
+		side = "down",
+		label = { x = -562, z = 966 },
+		about = "Fields above the river.",
+	},
 	{
 		id = "cottages",
 		name = "Miners' Cottages",
@@ -99,6 +121,7 @@ Grounds.list = {
 		x = -625,
 		z = 55,
 		side = "down",
+		label = { x = -610, z = 178 },
 		about = "The last one before the army's roadblock.",
 	},
 	{
@@ -135,11 +158,6 @@ export type Fact = { name: string, value: string }
 function Grounds.facts(ground: Ground): { Fact }
 	local list: { Fact } = {}
 	local chart = Charts.get(ground.id)
-	if chart then
-		local wide, deep = chart.to.x - chart.from.x, chart.to.z - chart.from.z
-		local metres = `{math.floor(wide / Story.METRE + 0.5)} × {math.floor(deep / Story.METRE + 0.5)} m`
-		table.insert(list, { name = "Size", value = metres })
-	end
 	table.insert(list, { name = "Players", value = `Up to {Rules.PLAYERS}` })
 	table.insert(list, { name = "Time inside", value = `{Rules.LENGTH // 60} min` })
 	if ground.people then

@@ -118,10 +118,14 @@ function CarryLayout.draw(
 			action = "treat",
 		})
 	end
-	local open, price = Insurance.open(person, view.me)
-	if #open > 0 then
+	local open, price = 0, 0 -- a gun with its parts is one thing
+	for _, row in Insurance.rows(person, view.me) do
+		open += row.open
+		price += row.price
+	end
+	if open > 0 then
 		table.insert(offers, {
-			text = if #open == 1 then "1 thing isn't insured" else `{#open} things aren't insured`,
+			text = if open == 1 then "1 thing isn't insured" else `{open} things aren't insured`,
 			note = "What nobody takes comes back",
 			colour = Look.text,
 			button = "Insure",

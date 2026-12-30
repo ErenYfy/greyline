@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local GunsmithScreen = require("./GunsmithScreen")
@@ -54,7 +55,7 @@ local queued = false -- the squad waited for a raid already
 type Page = {
 	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
 	click: (action: Sheet.Action) -> boolean?, -- false closes it
-	open: (() -> string?)?, -- why it can't open now
+	open: ((uid: string?) -> string?)?, -- why it can't open now
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
 	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
@@ -107,11 +108,11 @@ local function leave()
 	end
 end
 
-local function go(to: string)
+local function go(to: string, uid: string?)
 	local next = PAGES[to]
 	local why = if InventoryClient.person() == nil
 		then "Loading your gear"
-		elseif next and next.open then next.open()
+		elseif next and next.open then next.open(uid)
 		else nil
 	leave() -- the lobby is where the reason is shown
 	if to == "raid" then
@@ -145,6 +146,20 @@ local function press(action: Sheet.Action)
 		pin = action.arg
 	elseif action.name == "way" then
 		drifts = action.arg
+	elseif action.name == "first" then
+		drifts, step = true, "who"
+	elseif action.name == "friend" then
+		task.spawn(function()
+			local me = Players.LocalPlayer
+			local fine, can = pcall(function()
+				return SocialService:CanSendGameInviteAsync(me)
+			end)
+			if fine and can then
+				SocialService:PromptGameInvite(me)
+			else
+				notice, noticeUntil = "Roblox can't ask anyone right now", os.clock() + NOTICE
+			end
+		end)
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
 	elseif action.name == "insure" then
@@ -186,6 +201,16 @@ function LobbyScreen.start()
 	local screen = SheetView.new(paper)
 	local sheet: Sheet.Sheet = {}
 	Pointer.stay()
+	-- Who wants you in their squad, over every page but the ones that show it themselves.
+	local above = SheetView.new(Own.screen("Invites", 40))
+	local asks: Sheet.Sheet = {}
+	Pointer.onCovered(function(at)
+		local action = Sheet.at(asks, at.X, at.Y)
+		if action then
+			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
+		end
+		return action ~= nil
+	end)
 
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
 		view = new
@@ -313,6 +338,15 @@ function LobbyScreen.start()
 		local at = Pointer.onPage()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		screen:draw(sheet, if Input.inMenu() then nil else hover)
+		local elsewhere = page ~= nil or soldier ~= nil or (step ~= nil and step ~= "ready")
+		asks = if view
+				and elsewhere
+				and not leaving
+			then LobbyLayout.invite(view, whole.X, whole.Y, step ~= nil and page == nil and soldier == nil)
+			else {}
+		local on = Pointer.at()
+		local _, lit = Sheet.at(asks, on.X, on.Y)
+		above:draw(asks, lit)
 	end)
 end
 

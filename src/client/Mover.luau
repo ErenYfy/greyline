@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Input = require("./Input")
+local Settings = require("./Settings")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
@@ -273,7 +274,7 @@ function Mover.step(dt: number, aim: number, busy: boolean)
 		over * Movement.LEAN_SIDE + stepped,
 		height - math.abs(over) * Movement.LEAN_DOWN,
 		0
-	) + Tread.head(tread, aim).offset
+	) + Tread.head(tread, aim, Settings.get().bob).offset
 end
 
 function Mover.start()

@@ -85,12 +85,13 @@ export type Finish = {
 	marks: number?, -- the same, for what you have
 	notes: { [string]: string }?, -- page id: something waits there
 	news: { string }?, -- the newest is shown
+	side: number?, -- how far the top strip's words stay away from the sides, on a page that is wider than usual
 }
 
 function Page.finish(sheet: Sheet.Sheet, width: number, height: number, look: Finish)
 	local s = math.min(width / 1920, height / 1080)
 	local fact = look.fact or if look.marks then `{Sheet.number(look.marks)} Marks` else nil
-	Look.top(sheet, width, s, look.title, fact)
+	Look.top(sheet, width, s, look.title, fact, look.side)
 	local news = look.news and look.news[#look.news]
 	if news then
 		local w = math.floor(760 * s)

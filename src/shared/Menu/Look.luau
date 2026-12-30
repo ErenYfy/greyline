@@ -36,7 +36,7 @@ Look.weight = { 172, 176, 172 } :: Colour
 Look.small, Look.body, Look.head = 21, 25, 28
 
 local TINTS: { [LootRoll.Sort]: Colour } = {
-	gun = { 66, 74, 78 },
+	gun = { 104, 113, 118 },
 	magazine = { 82, 78, 62 },
 	part = { 70, 74, 82 },
 	ammo = { 94, 82, 48 },
@@ -391,6 +391,7 @@ export type Tile = {
 	wanted: boolean?, -- for the hideout or your own list
 	key: string?, -- the quick key it is on
 	fade: number?,
+	busy: number?, -- rounds go in or out: how full it is, 0 to 1
 }
 
 local WIDE = 0.43 -- of its size, how wide a letter is in a name
@@ -403,6 +404,10 @@ function Look.name(text: string, room: number, size: number): ({ string }, numbe
 	end
 	if long(text) <= room then
 		return { text }, size
+	end
+	-- A little smaller on one line reads better than two lines over the picture.
+	if long(text) * 0.78 <= room then
+		return { text }, size * room / long(text)
 	end
 	local best, longest = { text }, long(text)
 	for at in string.gmatch(text, "() ") do
@@ -530,6 +535,11 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 				fade = tile.fade,
 			})
 		end
+	end
+	if tile.busy then
+		local thick = math.max(3, px(5, s))
+		add(sheet, { x = x, y = y + h - thick, w = w, h = thick, fill = Look.back })
+		add(sheet, { x = x, y = y + h - thick, w = math.floor(w * tile.busy), h = thick, fill = Look.amber })
 	end
 	-- An edge on the left: you're looking for this. Amber for a quest.
 	if edge > 0 then
@@ -758,7 +768,10 @@ function Look.top(sheet: Sheet.Sheet, width: number, s: number, title: string, n
 	end
 end
 
--- An amber dot on a page says that something waits there: `notes`, by page.
+local SMALLER = 0.68 -- how wide the last four are against the others
+
+-- The pages one is on all the time are big, the other four stand quieter at the
+-- right. An amber dot on a page says that something waits there: `notes`, by page.
 function Look.nav(
 	sheet: Sheet.Sheet,
 	width: number,
@@ -774,37 +787,46 @@ function Look.nav(
 	local tabs: { Page } = { { page = "raid", text = "Main menu" } }
 	table.move(Look.pages, 1, #Look.pages, 2, tabs)
 	table.move(Look.more, 1, #Look.more, #tabs + 1, tabs)
-	local edge = px(36, s)
-	local wide = math.floor((width - edge * 2) / #tabs)
+	local edge, gap = px(36, s), px(40, s)
+	local main = #tabs - #Look.more
+	local wide = math.floor((width - edge * 2 - gap) / (main + #Look.more * SMALLER))
+	local x = edge
 	for i, tab in tabs do
-		local on = tab.page == page
+		local on, quiet = tab.page == page, i > main
+		local w = if quiet then math.floor(wide * SMALLER) else wide
+		local size = if quiet then Look.small else Look.body
+		if i == main + 1 then
+			add(sheet, { x = x + gap // 2, y = y + px(16, s), w = 1, h = h - px(32, s), fill = Look.line })
+			x += gap
+		end
 		add(sheet, {
-			x = edge + (i - 1) * wide,
+			x = x,
 			y = y + 1,
-			w = wide,
+			w = w,
 			h = h - 1,
 			fill = if on then Look.bone else nil,
 			over = if on then nil else Look.cell,
 			overText = if on then nil else Look.text,
 			text = tab.text,
 			look = true,
-			size = Look.body * s,
-			bold = on,
-			colour = if on then Look.ink else Look.dim,
+			size = size * s,
+			bold = on or not quiet,
+			colour = if on then Look.ink elseif quiet then Look.dim else Look.text,
 			align = "middle",
 			action = if on then nil else { name = "go", arg = tab.page },
 		})
 		if notes and notes[tab.page] and not on then
 			local dot = math.max(5, px(9, s))
-			local after = (wide + Look.width(tab.text, Look.body, s)) // 2 + px(4, s)
+			local after = (w + Look.width(tab.text, size, s)) // 2 + px(4, s)
 			add(sheet, {
-				x = edge + (i - 1) * wide + after,
+				x = x + after,
 				y = y + px(17, s),
 				w = dot,
 				h = dot,
 				fill = Look.amber,
 			})
 		end
+		x += w
 	end
 end
 

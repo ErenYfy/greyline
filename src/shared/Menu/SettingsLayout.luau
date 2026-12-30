@@ -1,15 +1,19 @@
 --!strict
--- The settings page: mouse and loudness as bars, and a key for every action.
+-- The settings page: three lists behind tabs, as rows with the name on the left
+-- and what it is set to on the right.
 local Keys = require("../Keys")
 local Look = require("./Look")
 local Page = require("./Page")
 local Settings = require("../Settings")
 local Sheet = require("./Sheet")
 
+export type Tab = "game" | "sound" | "keys"
+
 export type View = {
 	width: number,
 	height: number,
 	settings: Settings.Settings,
+	tab: Tab?,
 	waiting: string?, -- the action whose new key is asked for
 	notice: string?,
 	raid: boolean?, -- open over a raid, where there are no other pages
@@ -19,106 +23,214 @@ export type View = {
 
 local SettingsLayout = {}
 
-local LEFT, RIGHT = 640, 716 -- how wide the left side is, where the right one starts
-local ROW, NUMBER = 78, 90
-local COLUMNS = 2
+SettingsLayout.TABS = {
+	{ id = "game", name = "Game" },
+	{ id = "sound", name = "Sound" },
+	{ id = "keys", name = "Controls" },
+} :: { { id: Tab, name: string } }
 
--- A bar for every number, with a knob where it is now.
-local function bars(sheet: Sheet.Sheet, view: View, area: Page.Area, y: number, list: any): number
+local WIDE, BAR, NUMBER = 1180, 520, 96 -- a row, what is at its right end, and the number there
+local ROW, TABS = 76, 660
+local GAP = 44 -- between the lists of keys
+
+local function rowOf(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, name: string, hint: string?)
 	local s, px = area.s, area.px
-	local w = px(LEFT)
-	for _, range in list do
-		local value = (view.settings :: any)[range.id]
-		local count = math.round((range.to - range.from) / range.step) + 1
-		local barX, barW = area.x, w - px(NUMBER)
-		local each = barW / count
-		local at = math.round((value - range.from) / range.step) + 1
-		Look.words(sheet, area.x, y, w, s, range.name)
-		Page.word(
+	local h = px(ROW)
+	Look.surface(sheet, x, y, px(WIDE), h - px(6))
+	local left, w = x + px(22), px(WIDE - BAR - 60)
+	if hint then
+		Look.words(sheet, left, y + px(8), w, s, name, { bold = true })
+		Look.words(sheet, left, y + px(39), w, s, hint, { size = 19, colour = Look.dim })
+	else
+		Page.word(sheet, left, y, w, h - px(6), s, name, { bold = true })
+	end
+end
+
+-- A bar for a number, with a knob where it is now.
+local function bar(
+	sheet: Sheet.Sheet,
+	view: View,
+	area: Page.Area,
+	x: number,
+	y: number,
+	range: Settings.Range,
+	w: number
+)
+	local s, px = area.s, area.px
+	local value = (view.settings :: any)[range.id]
+	local count = math.round((range.to - range.from) / range.step) + 1
+	local barW = w - px(NUMBER)
+	local each = barW / count
+	local at = math.round((value - range.from) / range.step) + 1
+	local middle = y + px(ROW - 6) // 2
+	local text = if range.unit == "%"
+		then `{math.round(value * 100)} %`
+		elseif range.unit then `{math.round(value)}{range.unit}`
+		else string.format("%.1f", value)
+	Page.word(sheet, x + barW, y, w - barW, px(ROW - 6), s, text, { bold = true, align = "right" })
+	local thick, knob = px(6), px(14)
+	local filled = math.floor((at - 0.5) * each)
+	Sheet.box(sheet, x, middle - thick // 2, barW, thick, Look.line, 0.2)
+	Sheet.box(sheet, x, middle - thick // 2, filled, thick, Look.bone)
+	-- Where it is without having been changed.
+	local usual = math.floor((math.round((range.usual - range.from) / range.step) + 0.5) * each)
+	Sheet.box(sheet, x + usual - 1, middle + px(12), math.max(2, px(2)), px(8), Look.dim)
+	Sheet.box(sheet, x + filled - knob // 2, middle - px(13), knob, px(26), Look.bone)
+	-- One place to click for every value there is.
+	for i = 1, count do
+		table.insert(
 			sheet,
-			area.x + w - px(NUMBER),
-			y + px(30),
-			px(NUMBER),
-			px(40),
-			s,
-			if range.to == 1 then `{math.round(value * 100)} %` else string.format("%.1f", value),
-			{ size = Look.head, bold = true, align = "right" }
+			{
+				x = x + (i - 1) * each,
+				y = middle - px(22),
+				w = each,
+				h = px(44),
+				action = {
+					name = "set",
+					arg = { id = range.id, value = range.from + (i - 1) * range.step },
+				},
+			} :: Sheet.Element
 		)
-		local middle = y + px(50)
-		local thick, knob = px(6), px(14)
-		local filled = math.floor((at - 0.5) * each)
-		Sheet.box(sheet, barX, middle - thick // 2, barW, thick, Look.line, 0.2)
-		Sheet.box(sheet, barX, middle - thick // 2, filled, thick, Look.bone)
-		Sheet.box(sheet, barX + filled - knob // 2, middle - px(13), knob, px(26), Look.bone)
-		-- One place to click for every value there is.
-		for i = 1, count do
-			table.insert(
-				sheet,
-				{
-					x = barX + (i - 1) * each,
-					y = middle - px(20),
-					w = each,
-					h = px(40),
-					action = {
-						name = "set",
-						arg = { id = range.id, value = range.from + (i - 1) * range.step },
-					},
-				} :: Sheet.Element
-			)
-		end
+	end
+end
+
+local function bars(
+	sheet: Sheet.Sheet,
+	view: View,
+	area: Page.Area,
+	x: number,
+	y: number,
+	list: { Settings.Range }
+): number
+	local px = area.px
+	for _, range in list do
+		rowOf(sheet, area, x, y, range.name, range.hint)
+		bar(sheet, view, area, x + px(WIDE - BAR - 22), y, range, px(BAR))
 		y += px(ROW)
 	end
 	return y
 end
 
+-- One of two, side by side.
+local function switch(
+	sheet: Sheet.Sheet,
+	view: View,
+	area: Page.Area,
+	x: number,
+	y: number,
+	each: Settings.Switch
+)
+	local s, px = area.s, area.px
+	rowOf(sheet, area, x, y, each.name, each.hint)
+	local on = (view.settings :: any)[each.id] == true
+	local w = px(BAR) // 2
+	local from = x + px(WIDE - BAR - 22)
+	for i, text in { each.off, each.on } do
+		local mine = on == (i == 2)
+		Look.button(sheet, from + (i - 1) * w, y + px(10), w - px(4), px(ROW - 26), s, {
+			text = text,
+			middle = true,
+			main = mine,
+			quiet = not mine,
+			action = { name = "set", arg = { id = each.id, value = i == 2 } },
+		})
+	end
+end
+
 local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, y: number, w: number)
 	local s, px = area.s, area.px
-	local rows = math.ceil(#Keys.ACTIONS / COLUMNS)
-	local step = math.min((area.bottom - y) // rows, px(54))
-	local gap, button = px(48), px(176)
-	local columnW = (w - gap * (COLUMNS - 1)) // COLUMNS
-	for i, action in Keys.ACTIONS do
-		local column, row = (i - 1) // rows, (i - 1) % rows
-		local left, top = x + column * (columnW + gap), y + row * step
-		local on = view.waiting == action.id
-		local changed = view.settings.keys[action.id] ~= nil
-		Page.word(sheet, left, top, columnW - button, step - px(6), s, action.name, {
-			colour = if on then Look.amber else Look.text,
-		})
-		Look.button(sheet, left + columnW - button, top, button, step - px(6), s, {
-			text = if on then "Press a key" else Keys.name(Keys.of(view.settings.keys, action.id)),
-			main = on,
-			quiet = not on and not changed, -- a bright one is one you changed
-			middle = true,
-			action = { name = "key", arg = action.id },
-		})
+	local most = 0
+	for _, group in Keys.GROUPS do
+		local count = 0
+		for _, action in Keys.ACTIONS do
+			count += if action.group == group.id then 1 else 0
+		end
+		most = math.max(most, count)
+	end
+	local gap, button = px(GAP), px(170)
+	local columnW = (w - gap * (#Keys.GROUPS - 1)) // #Keys.GROUPS
+	local top = y + px(48)
+	local step = math.min((area.bottom - px(84) - top) // most, px(54))
+	for g, group in Keys.GROUPS do
+		local left, at = x + (g - 1) * (columnW + gap), top
+		Look.heading(sheet, left, y, columnW, s, group.name)
+		for _, action in Keys.ACTIONS do
+			if action.group ~= group.id then
+				continue
+			end
+			local on = view.waiting == action.id
+			local changed = view.settings.keys[action.id] ~= nil
+			Look.surface(sheet, left, at, columnW, step - px(6))
+			Page.word(sheet, left + px(14), at, columnW - button - px(22), step - px(6), s, action.name, {
+				colour = if on then Look.amber else Look.text,
+			})
+			Look.button(sheet, left + columnW - button, at, button, step - px(6), s, {
+				text = if on then "Press a key" else Keys.name(Keys.of(view.settings.keys, action.id)),
+				main = on,
+				quiet = not on and not changed, -- a bright one is one you changed
+				middle = true,
+				action = { name = "key", arg = action.id },
+			})
+			at += step
+		end
 	end
 end
 
 function SettingsLayout.solve(view: View): Sheet.Sheet
 	local sheet, area = Page.start(view.width, view.height, nil, if view.raid then nil else Page.VEIL)
 	local s, px = area.s, area.px
-	local w, rightX = px(LEFT), area.x + px(RIGHT)
-	local y = Look.heading(sheet, area.x, area.y, w, s, "Mouse")
-	y = bars(sheet, view, area, y + px(6), Settings.MOUSE) + px(20)
-	y = Look.heading(sheet, area.x, y, w, s, "Volume")
-	bars(sheet, view, area, y + px(6), Settings.VOLUME)
+	local tab: Tab = view.tab or "game"
+	local tabs, active = {}, 1
+	for i, each in SettingsLayout.TABS do
+		table.insert(tabs, { text = each.name, action = { name = "tab", arg = each.id } })
+		active = if each.id == tab then i else active
+	end
+	local middle = area.x + area.w // 2
+	local y = Page.tabs(sheet, middle - px(TABS) // 2, area.y, px(TABS), s, tabs, active) + px(28)
+	local x = middle - px(WIDE) // 2
+	if tab == "sound" then
+		bars(sheet, view, area, x, y, Settings.VOLUME)
+	elseif tab == "game" then
+		y = bars(sheet, view, area, x, y, Settings.VIEW)
+		y = bars(sheet, view, area, x, y, Settings.MOUSE)
+		for _, each in Settings.SWITCHES do
+			switch(sheet, view, area, x, y, each)
+			y += px(ROW)
+		end
+	else
+		keys(sheet, view, area, area.x, y - px(6), area.w)
+	end
 	-- At the bottom, away from everything one drags at.
-	local half, h = (w - px(12)) // 2, px(60)
-	Look.button(sheet, area.x, area.bottom - h, half, h, s, {
+	local h, w = px(56), px(300)
+	local foot = area.bottom - h
+	Look.button(sheet, area.x, foot, w, h, s, {
 		text = "Reset everything",
 		middle = true,
+		quiet = true,
 		action = { name = "reset", arg = nil },
 	})
-	Look.button(sheet, area.x + w - half, area.bottom - h, half, h, s, {
+	if tab == "keys" then
+		local from = area.x + w + px(24)
+		Page.word(
+			sheet,
+			from,
+			foot,
+			area.w - 2 * (from - area.x),
+			h,
+			s,
+			"Click a key, then press the new one",
+			{
+				colour = Look.dim,
+				align = "middle",
+			}
+		)
+	end
+	Look.button(sheet, area.x + area.w - w, foot, w, h, s, {
 		text = if view.raid then "Back to the raid" else "How it works",
 		main = view.raid,
 		middle = true,
 		action = if view.raid then { name = "back", arg = nil } else { name = "go", arg = "intro" },
 	})
-	local rightW = area.x + area.w - rightX
-	y = Look.heading(sheet, rightX, area.y, rightW, s, "Keys", "Click one, then press the new key")
-	keys(sheet, view, area, rightX, y + px(4), rightW)
 	Page.finish(sheet, view.width, view.height, {
 		page = if view.raid then nil else "settings",
 		title = "Settings",

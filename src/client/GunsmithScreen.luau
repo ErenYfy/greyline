@@ -74,7 +74,7 @@ end
 
 local function stash(): Items.Item?
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return root
 		end
 	end
@@ -224,9 +224,10 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 	camera.FieldOfView = field
 end
 
--- Returns why not, or nil when it opened.
-function GunsmithScreen.open(): string?
+-- Returns why not, or nil when it opened. With `uid` on that gun.
+function GunsmithScreen.open(uid: string?): string?
 	gather()
+	gunUid = uid or gunUid
 	if #guns == 0 then
 		return "You have no gun to build on"
 	end

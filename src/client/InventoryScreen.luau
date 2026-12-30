@@ -3,21 +3,25 @@
 -- goes and InventoryMoves what an action means; this file only draws boxes and
 -- listens to the mouse, a finger or a controller (Pointer).
 --
--- Drag to move · R turns · Shift-drag takes half · Ctrl-click moves quickly ·
--- right click for more · 4 to 9 put what is under the mouse on that key.
+-- Drag to move · R turns · Shift-drag asks how many · Ctrl-click moves quickly ·
+-- Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
+-- right click for more · 4 to 9 put what is under the mouse on that key ·
+-- a click on pockets, a rig or a bag nobody went through yet searches them first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
+local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
+local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Containers = require("./Containers")
-local DetailsLayout = require(ReplicatedStorage.Shared.Menu.DetailsLayout)
 local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
 local Health = require("./Health")
 local HealthSheet = require(ReplicatedStorage.Shared.Menu.HealthSheet)
 local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local Input = require("./Input")
+local InspectLayout = require(ReplicatedStorage.Shared.Menu.InspectLayout)
 local Interact = require("./Interact")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryClient = require("./InventoryClient")
@@ -38,14 +42,19 @@ local Uses = require(ReplicatedStorage.Shared.Items.Uses)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
+local Seek = require(ReplicatedStorage.Shared.Inventory.Seek)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local SplitLayout = require(ReplicatedStorage.Shared.Menu.SplitLayout)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local TipLayout = require(ReplicatedStorage.Shared.Menu.TipLayout)
 local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Tripwires = require("./Tripwires")
+local Turntable = require("./Turntable")
 local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
@@ -53,7 +62,7 @@ type Drag = {
 	root: string,
 	item: Items.Item,
 	turned: boolean,
-	half: boolean,
+	some: boolean, -- asks how many of them
 	startX: number,
 	startY: number,
 	moving: boolean,
@@ -71,7 +80,9 @@ local TWICE = 0.6 -- seconds between two presses that count as one
 local GLINT = 0.55 -- seconds a thing just found stays lit
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local PULL = 700 -- pixels per second a page moves with something carried to its edge
-local ROW, WIDE = 42, 280 -- a line of the menu, at the full size
+local DOUBLE = 0.32 -- seconds between two clicks that count as one
+local REST = 0.4 -- seconds the mouse stays on something before its name shows
+local BUSY = 1.2 -- seconds after the last round that a magazine still counts as being filled
 
 local QUICK: { [EnumItem]: string } = {
 	[Enum.KeyCode.Four] = "4",
@@ -91,13 +102,11 @@ local fixed: Sheet.Sheet = {}
 local over: number? = nil -- what the mouse is on, of the fixed things
 local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetView } } = {} :: any
 local mirror: Mirror.Mirror
-local goTo: ((page: string) -> ())? = nil
+local goTo: ((page: string, uid: string?) -> ())? = nil
 local filter: LootRoll.Sort? = nil
 local hover: Frame
 local seeker: Seeker
 local ghost: Frame
-local menu: Frame
-local choices: { { choice: InventoryMoves.Choice, label: TextLabel } } = {}
 local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
@@ -106,36 +115,52 @@ local known: { [string]: Items.Item } = {} -- what was searched, as it was befor
 local found: { uid: string, at: number }? = nil -- the last thing that turned up
 local aimed: Zones.Zone? = nil -- medicine is held over it
 local looking: { string } = {}
+local wanted: string? = nil -- what they went to search; it stands above what else is near
 local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
-local closer: { root: string, uid: string }? = nil -- the item whose details are open
+
+-- The menu of one item, where it was asked for.
+type Menu = { name: string, choices: { InventoryMoves.Choice }, why: { string? }, x: number, y: number }
+local menu: Menu? = nil
+local menuSheet: Sheet.Sheet = {}
+local menuBox: ChoiceLayout.Box? = nil
+local menuView: SheetView.SheetView
+
+-- The closer look at one item: a window that can be moved, with the item to turn.
+type Closer = { root: string, uid: string, x: number?, y: number? }
+local closer: Closer? = nil
+local closerOut: InspectLayout.Out? = nil
 local closerView: SheetView.SheetView
+local table3d: Turntable.Turntable
+local held: { what: "window" | "item" | "slider", at: Vector2 }? = nil -- what the mouse holds on to
+
+-- How many of a stack.
+type Splitter = {
+	title: string,
+	item: Items.Item,
+	count: number,
+	most: number,
+	act: (count: number) -> InventoryMoves.Ask?,
+}
+local splitter: Splitter? = nil
+local splitSheet: Sheet.Sheet = {}
+local track: SplitLayout.Box? = nil
+local splitView: SheetView.SheetView
+
+type Words = TipLayout.Line
+local tipView: SheetView.SheetView
+local rested: { uid: string, since: number }? = nil -- what the mouse is on, and since when
+local clicked: { uid: string, at: number }? = nil
+
+local search: string? = nil -- a name that is looked for in the stash
+local field: TextBox
+local rounds: { [string]: { count: number, at: number } } = {} -- magazines, and when that changed
 local lookedAt = 0
 local noticeUntil = 0
 local open = false
 local tab: "Gear" | "Health" | "Map" = "Gear"
 local injuries: { state: Injuries.State, speed: number }? = nil -- in the lobby
-local ill: { input: HealthSheet.Input, sheet: Sheet.Sheet }? = nil -- what is drawn of it
-
-local WHY: { [string]: string } = {
-	space = "No room there",
-	clash = "Something you wear is in the way",
-	slot = "Doesn't go there",
-	kind = "This case is for other things",
-	home = "A case with something in it stays in the stash",
-	inside = "A bag can't go inside itself",
-	armor = "Doesn't fit over the armor you're wearing",
-	caliber = "Wrong caliber",
-	full = "Already full",
-	gone = "It's gone",
-	class = "Too big for this gun",
-	covered = "Another part covers that place",
-	blocked = "Another part is in the way",
-	room = "No room left on that rail",
-	needs = "Needs another part first",
-	remedy = "Nothing you carry helps there",
-	tidy = "Too full to put in order",
-	bench = "Only at the workbench in the hideout",
-}
+local ill: { input: HealthSheet.Input, sheets: { [InventoryLayout.Column]: Sheet.Sheet } }? = nil -- what is drawn of it
+local pointed: { [InventoryLayout.Column]: number? } = {} -- and what the mouse is on there
 
 local function colour(c: Style.Colour): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -173,7 +198,7 @@ local function others(): { Items.Item }
 	local list = {}
 	-- In the lobby the stash is always there.
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			table.insert(list, root)
 		end
 	end
@@ -190,7 +215,7 @@ end
 local function money(): number?
 	local total: number? = nil
 	for _, root in others() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			total = total or 0
 			Inventory.walk(root, function(item)
 				if item.id == "marks" then
@@ -274,30 +299,127 @@ local function shut(bag: string)
 	end
 end
 
--- The closer look at one item, over everything else.
-local function drawCloser()
-	local size = gui.AbsoluteSize
-	local root = closer and InventoryClient.roots()[closer.root]
-	local place = closer and root and Inventory.find(root, closer.uid)
-	local progress = ProgressClient.get()
-	if place == nil then
-		closer = nil
-	end
-	local needs = if place and progress then Needs.lines(progress, place.item) else {}
-	for _, line in if place then Habits.wantedLines(place.item.id) else {} do
-		table.insert(needs, line)
-	end
-	closerView:draw(if place
-		then DetailsLayout.solve({
+local function drawTip(lines: { Words })
+	local size, at = gui.AbsoluteSize, Pointer.at()
+	tipView:draw(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines))
+end
+
+local function drawMenu()
+	local size, now = gui.AbsoluteSize, menu
+	if now == nil then
+		menuSheet, menuBox = {}, nil
+	else
+		menuSheet, menuBox = ChoiceLayout.solve({
 			width = size.X,
 			height = size.Y,
 			scale = Zoom.scale(size.X, size.Y),
-			id = place.item.id,
-			facts = DetailsLayout.facts(place.item),
-			needs = needs,
-			uses = Uses.lines(place.item.id),
+			x = now.x,
+			y = now.y,
+			name = now.name,
+			choices = now.choices,
+			why = now.why,
+			keys = Pointer.kind() == "mouse",
 		})
-		else {})
+	end
+	local at = Pointer.at()
+	local _, on = Sheet.at(menuSheet, at.X, at.Y)
+	menuView:draw(menuSheet, on)
+end
+
+local function drawSplitter()
+	local size, now = gui.AbsoluteSize, splitter
+	if now == nil then
+		splitSheet, track = {}, nil
+	else
+		splitSheet, track = SplitLayout.solve({
+			width = size.X,
+			height = size.Y,
+			scale = Zoom.scale(size.X, size.Y),
+			id = now.item.id,
+			title = now.title,
+			count = now.count,
+			most = now.most,
+			all = Inventory.count(now.item),
+			keys = Pointer.kind() == "mouse",
+		})
+	end
+	local at = Pointer.at()
+	local _, on = Sheet.at(splitSheet, at.X, at.Y)
+	splitView:draw(splitSheet, on)
+end
+
+-- The closer look at one item, over everything else.
+local function drawCloser()
+	local size, now = gui.AbsoluteSize, closer
+	local root = now and InventoryClient.roots()[now.root]
+	local place = now and root and Inventory.find(root, now.uid)
+	if now == nil or place == nil then
+		closer, closerOut = nil, nil
+		closerView:draw({})
+		table3d:show(nil)
+		return
+	end
+	local item = place.item
+	local progress, person = ProgressClient.get(), InventoryClient.person()
+	table3d:show(item)
+	local needs = if progress then Needs.lines(progress, item) else {}
+	for _, line in Habits.wantedLines(item.id) do
+		table.insert(needs, line)
+	end
+	local out = InspectLayout.solve({
+		width = size.X,
+		height = size.Y,
+		scale = Zoom.scale(size.X, size.Y),
+		item = item,
+		other = Compare(person, item),
+		needs = needs,
+		uses = Uses.lines(item.id),
+		x = now.x,
+		y = now.y,
+		solid = table3d:ready(),
+		device = Pointer.kind(),
+	})
+	closerOut = out
+	local at = Pointer.at()
+	local _, on = Sheet.at(out.sheet, at.X, at.Y)
+	closerView:draw(out.sheet, on)
+	table3d:place(out.stage.x, out.stage.y, out.stage.w, out.stage.h)
+end
+
+-- How full a magazine is while rounds go into it or out of it.
+local function filling(uid: string): number?
+	local seen = rounds[uid]
+	if seen == nil or os.clock() - seen.at > BUSY then
+		return nil
+	end
+	local person = InventoryClient.person()
+	for _, root in { person, InventoryClient.stash() } :: { Items.Item } do
+		local place = Inventory.find(root, uid)
+		local def = place and Items.get(place.item.id)
+		local takes: { caliber: string, size: number }? = def and (def.magazine or def.holds)
+		if takes then
+			return seen.count / takes.size
+		end
+	end
+	return nil
+end
+
+-- Notes which magazines have more or fewer rounds than before.
+local function countRounds()
+	local now, was = {}, rounds
+	for _, root in InventoryClient.roots() do
+		Inventory.walk(root, function(item)
+			local inside = item.rounds
+			if inside then
+				local before = was[item.uid]
+				now[item.uid] = if before and before.count == #inside
+					then before
+					else { count = #inside, at = if before then os.clock() else -math.huge }
+			end
+			return false
+		end)
+	end
+	rounds = now
 end
 
 -- Puts a box over a place in a column. False when that is scrolled away.
@@ -315,7 +437,7 @@ local function seek()
 		return
 	end
 	local finding, last = made.finding, found
-	seeker.frame.Visible = finding ~= nil and lay(seeker.frame, made.columns.other, finding)
+	seeker.frame.Visible = finding ~= nil and lay(seeker.frame, made.columns[finding.column], finding)
 	if finding then
 		-- The dark goes from it bit by bit.
 		local left = math.clamp((finding.till - workspace:GetServerTimeNow()) / finding.time, 0, 1)
@@ -356,7 +478,8 @@ local function draw()
 	end
 	local size = gui.AbsoluteSize
 	local scale = Zoom.scale(size.X, size.Y)
-	local wide = math.max(size.X, math.floor(1920 * scale + 0.5))
+	local least = if tab == "Health" then HealthSheet.LEAST else 1920
+	local wide = math.max(size.X, math.floor(least * scale + 0.5))
 	pan = Zoom.keep(pan, wide, size.X)
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
@@ -368,7 +491,7 @@ local function draw()
 	local wounds = tab == "Health"
 	local inside = false
 	for _, root in around do
-		inside = inside or Furniture.holds(root.id)
+		inside = inside or Furniture.holds(root.id) or (root.id == "@person" and root.uid == wanted)
 	end
 	local made = InventoryLayout.solve({
 		map = tab == "Map",
@@ -387,10 +510,15 @@ local function draw()
 		wanted = Habits.marker(),
 	})
 	layout = made
-	for _, root in around do
-		local new = known[root.uid] and Search.found(known[root.uid], root)
+	for _, root in { person, table.unpack(around) } do
+		local last = known[root.uid]
+		local new = last and Search.found(last, root)
 		if new then
 			found = { uid = new.uid, at = os.clock() }
+		end
+		local next, before = root.finding, last and last.finding
+		if next and root.uid == wanted and (before == nil or before.till ~= next.till) then
+			Interact.rummage(root.uid)
 		end
 		known[root.uid] = root
 	end
@@ -420,20 +548,29 @@ local function draw()
 		money = cash,
 		meters = meters(person, cash ~= nil),
 		filter = if cash then filter else nil,
+		search = if cash then search else nil,
+		busy = filling,
 		stash = if cash then around[1].uid else nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
 		device = Pointer.kind(),
 	})
-	ill = if health then { input = health, sheet = sheets.columns.worn } else nil
+	ill = if health then { input = health, sheets = sheets.columns } else nil
 	fixed = sheets.fixed
+	local typed = sheets.field
+	field.Visible = typed ~= nil
+	if typed then
+		field.Position = UDim2.fromOffset(typed.x, typed.y)
+		field.Size = UDim2.fromOffset(typed.w, typed.h)
+		field.TextSize = math.floor(Look.body * scale)
+	end
 	backView:draw(sheets.back)
 	fixedView:draw(fixed, over)
 	for name, column in made.columns do
 		local part = parts[name]
 		part.frame.Position = UDim2.fromOffset(column.x, column.y)
 		part.frame.Size = UDim2.fromOffset(column.w, column.h)
-		part.view:draw(sheets.columns[name])
+		part.view:draw(sheets.columns[name], if ill then pointed[name] else nil)
 	end
 	mirror.frame.Position = UDim2.fromOffset(made.soldier.x, made.soldier.y)
 	mirror.frame.Size = UDim2.fromOffset(made.soldier.w, made.soldier.h)
@@ -442,30 +579,73 @@ local function draw()
 end
 
 function InventoryScreen.why(why: string): string
-	return WHY[why] or "That didn't work"
+	return Reasons(why)
+end
+
+local function tell(words: string)
+	notice.Text = words
+	noticeUntil = os.clock() + 2.5
 end
 
 local function say(why: string)
-	notice.Text = InventoryScreen.why(why)
-	noticeUntil = os.clock() + 2
+	tell(Reasons(why))
+end
+
+local function reason(ask: InventoryMoves.Ask): string
+	return Reasons(ask.problem or "", ask.item, ask.onto, InventoryClient.person())
+end
+
+local function inspect(root: string, uid: string)
+	local before = closer
+	-- The next one opens where the window was put.
+	closer = { root = root, uid = uid, x = before and before.x, y = before and before.y }
+	table3d:face()
+	drawCloser()
+end
+
+-- Asks how many, from half of them on.
+local function askHow(
+	title: string,
+	item: Items.Item,
+	most: number,
+	act: (count: number) -> InventoryMoves.Ask?
+)
+	splitter = { title = title, item = item, most = most, count = math.max(1, most // 2), act = act }
+	drawSplitter()
 end
 
 local function send(ask: InventoryMoves.Ask?)
 	if ask == nil then
 		return
 	elseif ask.problem then
-		say(ask.problem)
+		tell(reason(ask))
 	elseif ask.name == "open" then
 		-- The newest stands on top.
 		shut(ask.args[2])
 		table.insert(opened, { root = ask.args[1], bag = ask.args[2] })
+		local root = InventoryClient.roots()[ask.args[1]]
+		local place = root and Inventory.find(root, ask.args[2])
+		if place and InventoryLayout.searching(place.item) then
+			InventoryClient.ask("search", ask.args[1], ask.args[2])
+		end
 		scroll.other = 0
-		draw()
-	elseif ask.name == "details" then
-		closer = { root = ask.args[1], uid = ask.args[2] }
 		draw()
 	elseif ask.name == "want" then
 		Habits.want(ask.args[1])
+	elseif ask.name == "inspect" then
+		inspect(ask.args[1], ask.args[2])
+	elseif ask.name == "split" then
+		local root, item = ask.args[1], ask.item
+		if item then
+			askHow("Split", item, Inventory.count(item) - 1, function(count)
+				return InventoryMoves.split(InventoryClient.roots(), root, item, count)
+			end)
+		end
+	elseif ask.name == "go" then
+		if goTo then
+			InventoryScreen.close()
+			goTo(ask.args[1], ask.args[2])
+		end
 	elseif ask.name == "use" then
 		Health.use(ask.args[1])
 		InventoryScreen.close() -- it takes both hands and your eyes
@@ -483,9 +663,21 @@ local function mouse(): (number, number)
 	return at.X + math.floor(pan), at.Y
 end
 
-local function count(d: Drag): number?
-	local all = Inventory.count(d.item)
-	return if d.half and all > 1 then all // 2 else nil
+-- What can be pressed on the page with your health at a point: what it does, in
+-- which column it is and which of its things.
+local function pressable(x: number, y: number): (Sheet.Action?, InventoryLayout.Column?, number?)
+	local made, now = layout, ill
+	if made and now then
+		for _, name in { "worn", "other" } :: { InventoryLayout.Column } do
+			local column = made.columns[name]
+			local dx, dy = x - column.x, y - column.y
+			if dx >= 0 and dy >= 0 and dx < column.w and dy < column.h then
+				local action, index = Sheet.at(now.sheets[name], dx, dy)
+				return action, name, index
+			end
+		end
+	end
+	return nil, nil, nil
 end
 
 -- The part of the body that medicine on the mouse is held over.
@@ -509,7 +701,7 @@ local function plan(d: Drag): (InventoryMoves.Ask?, InventoryLayout.Drop?)
 	local x, y = mouse()
 	local over = InventoryLayout.tileAt(made, x, y)
 	local drop = InventoryLayout.dropAt(made, d.item, d.turned, x, y)
-	return InventoryMoves.drop(InventoryClient.roots(), d.root, d.item, over, drop, count(d)), drop
+	return InventoryMoves.drop(InventoryClient.roots(), d.root, d.item, over, drop), drop
 end
 
 -- The item on the mouse, and green or red where it would land.
@@ -541,18 +733,19 @@ local function showDrag(d: Drag)
 			hover.Size = UDim2.fromOffset(math.min(w, zone.w), math.min(h, zone.h))
 		end
 	end
+	drawTip(if ask and ask.problem then { { text = reason(ask), colour = Look.bad, bold = true } } else {})
 end
 
 local function stopDrag()
 	drag, aimed = nil, nil
 	ghost.Visible = false
 	hover.Visible = false
+	drawTip({})
 end
 
 local function closeMenu()
-	menu.Visible = false
-	menu:ClearAllChildren()
-	table.clear(choices)
+	menu = nil
+	drawMenu()
 end
 
 -- What ctrl and a click do.
@@ -568,57 +761,137 @@ local function quick(tile: InventoryLayout.Tile): InventoryMoves.Ask?
 		)
 end
 
-local function openMenu(tile: InventoryLayout.Tile, x: number, y: number)
-	closeMenu()
-	local person, made = InventoryClient.person(), layout
-	if person == nil or made == nil then
+local function openMenu(tile: InventoryLayout.Tile)
+	local person, def = InventoryClient.person(), Items.get(tile.item.id)
+	if person == nil or def == nil then
 		return
 	end
+	-- Without a ctrl key this is the way to put something away.
+	local away = if tile.root == person.uid and not tile.hidden then quick(tile) else nil
 	local list = InventoryMoves.choices(
 		InventoryClient.roots(),
 		person.uid,
 		tile.root,
 		tile.item,
 		tile.hidden,
+		away,
 		Habits.wants(tile.item.id)
 	)
-	-- Without a ctrl key this is the way to put something away.
-	local away = if tile.root == person.uid and not tile.hidden then quick(tile) else nil
-	if away then
-		table.insert(list, 1, { label = "Put away", ask = away })
-	end
-	local row = math.floor(ROW * math.max(1, made.scale / Zoom.SMALLEST * 0.8))
+	local why: { string? } = {}
 	for i, choice in list do
-		local button = Instance.new("TextLabel")
-		button.Position = UDim2.fromOffset(0, (i - 1) * row)
-		button.Size = UDim2.new(1, 0, 0, row)
-		button.BackgroundColor3 = colour(Look.panel)
-		button.BorderSizePixel = 0
-		button.FontFace = FONT
-		button.TextSize = math.floor(row * 0.6)
-		button.TextColor3 = colour(Look.text)
-		button.TextXAlignment = Enum.TextXAlignment.Left
-		button.Text = `   {choice.label}`
-		button.Parent = menu
-		table.insert(choices, { choice = choice, label = button })
+		why[i] = if choice.ask.problem then reason(choice.ask) else nil
 	end
-	local wide = math.floor(WIDE * row / ROW)
-	menu.Size = UDim2.fromOffset(wide, #list * row)
-	menu.Position = UDim2.fromOffset(
-		math.min(x, math.floor(pan) + gui.AbsoluteSize.X - wide - 4),
-		math.max(0, math.min(y, gui.AbsoluteSize.Y - #list * row - 4))
-	)
-	menu.Visible = #list > 0
+	local at = Pointer.at()
+	menu = {
+		name = if tile.hidden then "Not examined yet" else def.short,
+		choices = list,
+		why = why,
+		x = at.X,
+		y = at.Y,
+	}
+	drawMenu()
 end
 
--- The line of the menu at a point.
-local function chosen(x: number, y: number): number?
-	local at, size = menu.Position, menu.Size
-	local dx, dy = x - at.X.Offset, y - at.Y.Offset
-	if not menu.Visible or dx < 0 or dy < 0 or dx >= size.X.Offset or dy >= size.Y.Offset then
-		return nil
+-- Two clicks on one thing: what most people want to do with it.
+local function twice(tile: InventoryLayout.Tile)
+	local def = Items.get(tile.item.id)
+	if tile.hidden then
+		InventoryClient.ask("examine", tile.root, tile.item.uid)
+	elseif def and def.grids and not tile.slot then
+		send({ name = "open", args = { tile.root, tile.item.uid } })
+	else
+		inspect(tile.root, tile.item.uid)
 	end
-	return math.floor(dy / (size.Y.Offset / #choices)) + 1
+end
+
+local function under(): InventoryLayout.Tile?
+	local made = layout
+	return if made then InventoryLayout.tileAt(made, mouse()) else nil
+end
+
+local function endSplit(yes: boolean)
+	local now = splitter
+	splitter = nil
+	drawSplitter()
+	if now and yes then
+		send(now.act(now.count))
+	end
+end
+
+local function inside(box: InspectLayout.Box, at: Vector2): boolean
+	return at.X >= box.x and at.Y >= box.y and at.X < box.x + box.w and at.Y < box.y + box.h
+end
+
+local function tip(tile: InventoryLayout.Tile): { Words }
+	local def = Items.get(tile.item.id)
+	if tile.hidden or def == nil then
+		return { { text = "Not examined yet" } }
+	end
+	local lines: { Words } = { { text = def.name, bold = true } }
+	local facts = InspectLayout.facts(tile.item)
+	local first = facts[1]
+	if first and first.name ~= "Weight" and not def.gun then
+		table.insert(lines, { text = `{first.name}: {first.value}`, colour = Look.dim })
+	end
+	table.insert(lines, { text = string.format("%.2f kg", Inventory.weight(tile.item)), colour = Look.dim })
+	local progress = ProgressClient.get()
+	for _, need in if progress then Needs.lines(progress, tile.item) else {} do
+		table.insert(lines, { text = need, colour = Look.amber })
+	end
+	return lines
+end
+
+-- What lies over the page takes a press first. True when it did.
+local function pressOver(how: Pointer.Press): boolean
+	local at = Pointer.at()
+	local split = splitter
+	if split then
+		local action = Sheet.at(splitSheet, at.X, at.Y)
+		if action == nil then
+			return true
+		elseif action.name == "slide" and track then
+			split.count = SplitLayout.at(track, at.X, split.most)
+			held = if how == "tap" then nil else { what = "slider", at = at }
+			drawSplitter()
+		elseif action.name == "splitBy" then
+			split.count = math.clamp(split.count + action.arg, 1, split.most)
+			drawSplitter()
+		else
+			MenuSounds.play("menu/click")
+			endSplit(action.name == "splitYes")
+		end
+		return true
+	end
+	local action = Sheet.at(menuSheet, at.X, at.Y)
+	local on, box = menu, menuBox
+	if on then
+		local within = box and inside(box, at)
+		if within and action == nil then
+			return true -- its name
+		end
+		local choice = action and on.choices[action.arg]
+		closeMenu()
+		if choice then
+			MenuSounds.play("menu/click")
+			send(choice.ask)
+			return true
+		end
+	end
+	local out = closerOut
+	if out and inside(out.window, at) then
+		action = Sheet.at(out.sheet, at.X, at.Y)
+		if action then
+			MenuSounds.play("menu/click")
+			closer = nil
+			drawCloser()
+		elseif inside(out.strip, at) then
+			held = { what = "window", at = at }
+		elseif inside(out.stage, at) then
+			held = { what = "item", at = at }
+		end
+		return true
+	end
+	return false
 end
 
 local function press(more: boolean, how: Pointer.Press)
@@ -626,29 +899,19 @@ local function press(more: boolean, how: Pointer.Press)
 	if made == nil or person == nil then
 		return
 	end
-	if closer then
-		closer = nil
-		draw()
+	if pressOver(how) then
 		return
 	end
 	local x, y = mouse()
-	local line = chosen(x, y)
-	local picked = line and choices[line]
-	closeMenu()
-	if picked then
-		MenuSounds.play("menu/click")
-		send(picked.choice.ask)
-		return
-	end
 	local action = Sheet.at(fixed, x, y)
-	if action == nil and ill then
-		action = Sheet.at(ill.sheet, x - made.columns.worn.x, y - made.columns.worn.y)
+	if action == nil then
+		action = pressable(x, y)
 	end
 	if action and not more then
 		if action.name == "tab" then
 			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
 			tab = action.arg
-			scroll.worn = 0
+			scroll.worn, scroll.other = 0, 0
 			draw()
 		elseif action.name == "treat" then
 			Net.event("Injuries"):FireServer()
@@ -660,10 +923,30 @@ local function press(more: boolean, how: Pointer.Press)
 			else
 				say("remedy")
 			end
+		elseif action.name == "useItem" then
+			Health.use(action.arg)
+			InventoryScreen.close()
+		elseif action.name == "passItem" then
+			for _, tile in made.tiles do
+				if tile.item.uid == action.arg then
+					MenuSounds.play("menu/click")
+					send(quick(tile))
+					break
+				end
+			end
 		end
 		if action.name == "filter" then
 			filter = action.arg
 			draw()
+		elseif action.name == "search" or action.name == "searchNo" then
+			search = if action.name == "search" then "" else nil
+			field.Text = ""
+			draw()
+			if search then
+				field:CaptureFocus()
+			else
+				field:ReleaseFocus()
+			end
 		elseif action.name == "tidy" then
 			InventoryClient.ask("tidy", action.arg)
 		elseif action.name == "go" and goTo then
@@ -679,20 +962,30 @@ local function press(more: boolean, how: Pointer.Press)
 		draw()
 		return
 	end
+	local seek = InventoryLayout.seekerAt(made, x, y)
+	if seek then
+		MenuSounds.play("menu/click")
+		InventoryClient.ask("search", seek.root, seek.uid)
+		return
+	end
 	local tile = InventoryLayout.tileAt(made, x, y)
 	if tile == nil then
 		return
 	end
 	if more or how == "tap" then
-		openMenu(tile, x, y)
+		openMenu(tile)
 	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
 		send(quick(tile))
+	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt) then
+		if not tile.hidden then
+			send(InventoryMoves.equip(InventoryClient.roots(), person.uid, tile.root, tile.item))
+		end
 	else
 		drag = {
 			root = tile.root,
 			item = tile.item,
 			turned = tile.turned,
-			half = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+			some = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 				or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL1),
 			startX = x,
 			startY = y,
@@ -707,6 +1000,7 @@ local function press(more: boolean, how: Pointer.Press)
 end
 
 local function release()
+	held = nil
 	local d = drag
 	if d and d.moving then
 		local ask, at = plan(d), part(d)
@@ -717,7 +1011,17 @@ local function release()
 			InventoryScreen.close()
 			return
 		elseif ask then
-			send(ask)
+			local most = InventoryMoves.most(d.item, under())
+			if d.some and most > 1 and ask.problem == nil then
+				askHow(if ask.name == "load" then "Load" else "Move", d.item, most, function(count)
+					local again = table.clone(ask)
+					again.args = table.clone(ask.args)
+					again.args[if ask.name == "load" then 4 else 5] = count
+					return again
+				end)
+			else
+				send(ask)
+			end
 		elseif layout and x < layout.columns.worn.x - 20 then
 			-- Thrown off the left edge: onto the ground.
 			local person = InventoryClient.person()
@@ -728,13 +1032,32 @@ local function release()
 		draw()
 	else
 		stopDrag()
+		if d and InventoryLayout.searching(d.item) then
+			clicked = nil
+			InventoryClient.ask("search", d.root, d.item.uid) -- only a click on it
+		elseif d then
+			local before, now = clicked, os.clock()
+			clicked = { uid = d.item.uid, at = now }
+			local tile = under()
+			if before and before.uid == d.item.uid and now - before.at < DOUBLE and tile then
+				clicked = nil
+				twice(tile)
+			end
+		end
 	end
 end
 
 -- Watches the things in reach and lets go of the rest.
 local function lookAround()
 	local now: { string } = {}
-	for _, part in Interact.nearby() do
+	local near = Interact.nearby()
+	for i, part in near do
+		if part:GetAttribute("Root") == wanted then
+			table.insert(near, 1, table.remove(near, i) :: BasePart)
+			break
+		end
+	end
+	for _, part in near do
 		local uid = part:GetAttribute("Root")
 		-- Standing next to a cupboard doesn't open it.
 		local shut = Containers.shut(part) and InventoryClient.roots()[uid :: any] == nil
@@ -759,17 +1082,20 @@ local function lookAround()
 	end
 end
 
-function InventoryScreen.open()
+-- `at` is what they want to look into, if anything.
+function InventoryScreen.open(at: BasePart?)
 	if open or InventoryClient.person() == nil then
 		return
 	end
+	local uid = at and at:GetAttribute("Root")
+	wanted = if type(uid) == "string" then uid else nil
 	open, tab = true, "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
-	filter = nil
+	filter, search = nil, nil
 	table.clear(opened)
 	table.clear(known)
 	pan = math.huge -- on a phone first what you carry and what lies next to it
@@ -790,14 +1116,39 @@ function InventoryScreen.close()
 	Input.setMenu(false)
 	stopDrag()
 	closeMenu()
-	over, closer = nil, nil
+	over, closer, splitter, held, rested = nil, nil, nil, nil, nil
 	drawCloser()
+	drawSplitter()
+	field:ReleaseFocus()
 	fixedView:draw(fixed) -- the mouse is on nothing any more
 	InventoryClient.ask("stop")
 	for _, uid in looking do
 		InventoryClient.leave(uid)
 	end
 	looking = {}
+end
+
+-- Scrolls to the first thing that was found, when none of them can be seen.
+local function showFound()
+	local made, text = layout, search
+	if made == nil or text == nil or text == "" then
+		return
+	end
+	local column = made.columns.other
+	local first: number? = nil
+	for _, tile in made.tiles do
+		if tile.column == "other" and not tile.hidden and Seek.fits(text, tile.item) then
+			if tile.y >= column.y and tile.y + tile.h <= column.y + column.h then
+				return
+			end
+			first = math.min(first or math.huge, tile.y)
+		end
+	end
+	if first then
+		local most = math.max(0, made.content.other - column.h)
+		scroll.other = math.clamp(scroll.other + first - column.y - made.cell, 0, most)
+		draw()
+	end
 end
 
 local function build()
@@ -862,18 +1213,38 @@ local function build()
 	ghost.BackgroundTransparency = 0.7
 	ghost.ZIndex = 5
 	ghost.Visible = false
-	menu = box(page, 0, 0, 0, 0, Look.panel)
-	local edge = Instance.new("UIStroke")
-	edge.Color = colour(Look.line)
-	edge.Parent = menu
-	menu.Visible = false
-	menu.ZIndex = 6
-	local top = Instance.new("Frame")
-	top.BackgroundTransparency = 1
-	top.Size = UDim2.fromScale(1, 1)
-	top.ZIndex = 7
-	top.Parent = gui
-	closerView = SheetView.new(top)
+	field = Instance.new("TextBox")
+	field.BackgroundTransparency = 1
+	field.FontFace = FONT
+	field.TextColor3 = colour(Look.text)
+	field.PlaceholderColor3 = colour(Look.dim)
+	field.PlaceholderText = "Name, caliber or kind"
+	field.Text = ""
+	field.TextXAlignment = Enum.TextXAlignment.Left
+	field.ClearTextOnFocus = false
+	field.Visible = false
+	field.ZIndex = 4
+	field.Parent = page
+	field:GetPropertyChangedSignal("Text"):Connect(function()
+		if search then
+			search = string.sub(field.Text, 1, 40)
+			draw()
+			showFound()
+		end
+	end)
+	local function layer(z: number): Frame
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.ZIndex = z
+		frame.Parent = gui
+		return frame
+	end
+	closerView = SheetView.new(layer(7))
+	table3d = Turntable.new(layer(8))
+	menuView = SheetView.new(layer(9))
+	splitView = SheetView.new(layer(10))
+	tipView = SheetView.new(layer(11))
 	notice = Instance.new("TextLabel")
 	notice.BackgroundTransparency = 1
 	notice.FontFace = FONT
@@ -881,7 +1252,7 @@ local function build()
 	notice.TextColor3 = colour(Look.bad)
 	notice.TextYAlignment = Enum.TextYAlignment.Bottom
 	notice.Size = UDim2.new(1, 0, 1, -72) -- above the strip at the foot
-	notice.ZIndex = 7
+	notice.ZIndex = 12
 	notice.Parent = gui
 end
 
@@ -892,12 +1263,13 @@ function InventoryScreen.soldier(): Set.Shot?
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
+	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
-		top = (at.y + at.h * 0.14) / size.Y,
-		bottom = (at.y + at.h * 0.95) / size.Y,
+		top = (at.y + at.h * (if wounds then HealthSheet.TOP else 0.14)) / size.Y,
+		bottom = (at.y + at.h * (if wounds then HealthSheet.BOTTOM else 0.95)) / size.Y,
 		field = 32,
-		turn = -8,
+		turn = if wounds then 0 else -8, -- the lines to the body fit from the front
 		tip = -11,
 	}
 end
@@ -909,8 +1281,59 @@ function InventoryScreen.hurt(state: Injuries.State, speed: number)
 end
 
 -- For the names of the lobby's pages along the bottom: `go` opens one.
-function InventoryScreen.pages(go: (page: string) -> ())
+function InventoryScreen.pages(go: (page: string, uid: string?) -> ())
 	goTo = go
+end
+
+-- Everything that lies over the page, once a frame.
+local function overlays(dt: number)
+	local at, now = Pointer.at(), held
+	if now then
+		local by = at - now.at
+		now.at = at
+		local split, close = splitter, closer
+		if now.what == "slider" and split and track then
+			split.count = SplitLayout.at(track, at.X, split.most)
+		elseif now.what == "window" and close and closerOut then
+			close.x, close.y = closerOut.window.x + by.X, closerOut.window.y + by.Y
+		elseif now.what == "item" then
+			table3d:turn(by)
+		end
+	end
+	if splitter then
+		drawSplitter()
+	end
+	if menu then
+		drawMenu()
+	end
+	if closer then
+		drawCloser()
+		table3d:follow(dt)
+	end
+	-- A bar on a magazine goes away a moment after the last round.
+	for _, seen in rounds do
+		local since = os.clock() - seen.at
+		if since > BUSY and since < BUSY + dt * 2 then
+			draw()
+			break
+		end
+	end
+	if drag then
+		rested = nil
+		return
+	end
+	-- What it is called, for a mouse that stays on it.
+	local out = closerOut
+	local free = splitter == nil and menu == nil and not (out and inside(out.window, at))
+	local tile = if free and Pointer.kind() ~= "touch" then under() else nil
+	local before = rested
+	if tile == nil then
+		rested = nil
+	elseif before == nil or before.uid ~= tile.item.uid then
+		rested = { uid = tile.item.uid, since = os.clock() }
+	end
+	local seen = rested
+	drawTip(if tile and seen and os.clock() - seen.since > REST then tip(tile) else {})
 end
 
 function InventoryScreen.start()
@@ -946,7 +1369,10 @@ function InventoryScreen.start()
 		end
 	end)
 	Interact.onSearch(InventoryScreen.open)
-	InventoryClient.onChanged(draw)
+	InventoryClient.onChanged(function()
+		countRounds()
+		draw()
+	end)
 	Habits.onChanged(draw)
 	Health.onChange(draw)
 	InventoryClient.onRefused(function(_, why)
@@ -966,30 +1392,60 @@ function InventoryScreen.start()
 		end
 	end)
 	Pointer.onTurned(function()
-		local made = layout
 		if drag then
 			drag.turned = not drag.turned
-		elseif open and made then
-			local tile = InventoryLayout.tileAt(made, mouse())
+		elseif open and splitter == nil then
+			local tile = under()
 			send(tile and quick(tile))
 		end
 	end)
-	Pointer.onBack(InventoryScreen.close)
+	Pointer.onBack(function()
+		if splitter then
+			endSplit(false)
+		elseif menu then
+			closeMenu()
+		elseif closer then
+			closer = nil
+			drawCloser()
+		else
+			InventoryScreen.close()
+		end
+	end)
 	Pointer.onMoved(function(by)
-		if open and layout then
+		local out = closerOut
+		if open and out and inside(out.stage, Pointer.at()) then
+			table3d:turn(-by) -- a swipe or the right stick, over the item
+		elseif open and layout then
 			pan += by.X
 			draw()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input)
-		if not open then
+		if not open or UserInputService:GetFocusedTextBox() then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.R and drag then
+		local code = input.KeyCode
+		if splitter then
+			if code == Enum.KeyCode.Return or code == Enum.KeyCode.KeypadEnter then
+				endSplit(true)
+			elseif code == Enum.KeyCode.Backspace then
+				endSplit(false)
+			end
+		elseif code == Enum.KeyCode.R and drag then
 			drag.turned = not drag.turned
+		elseif code == Enum.KeyCode.Delete then
+			local tile, person = under(), InventoryClient.person()
+			if tile and person and tile.root == person.uid and InventoryClient.stash() == nil then
+				InventoryClient.ask("drop", tile.item.uid)
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton3 then
+			local tile = under()
+			if tile and not tile.hidden then
+				inspect(tile.root, tile.item.uid)
+			end
 		elseif layout then
-			local key = QUICK[input.KeyCode]
-			local tile = key and InventoryLayout.tileAt(layout, mouse())
+			local key = QUICK[code]
+			local tile = key and under()
 			if key and tile and not tile.hidden and Quick.can(tile.item.id) then
 				Habits.setKey(key, tile.item.id)
 			end
@@ -999,6 +1455,18 @@ function InventoryScreen.start()
 		local made = layout
 		if not open or made == nil then
 			return false
+		end
+		local split, out = splitter, closerOut
+		if split then
+			split.count = math.clamp(split.count + (if pixels > 0 then -1 else 1), 1, split.most)
+			drawSplitter()
+			return true
+		elseif out and inside(out.stage, Pointer.at()) then
+			if Pointer.kind() == "mouse" then
+				table3d:near(pixels)
+				return true
+			end
+			return false -- a finger or a stick turns it
 		end
 		local x = mouse()
 		for name, column in made.columns do
@@ -1030,17 +1498,26 @@ function InventoryScreen.start()
 			draw()
 		end
 		local d = drag
-		if #choices > 0 then
-			local line = chosen(mouse())
-			for i, row in choices do
-				row.label.BackgroundColor3 = colour(if i == line then Look.bone else Look.panel)
-				row.label.TextColor3 = colour(if i == line then Look.ink else Look.text)
-			end
-		end
+		overlays(dt)
+		local above = splitter ~= nil
+			or menu ~= nil
+			or closerOut ~= nil and inside(closerOut.window, Pointer.at())
 		local _, now = Sheet.at(fixed, mouse())
+		now = if above then nil else now
 		if now ~= over then
 			over = now
 			fixedView:draw(fixed, over)
+		end
+		if ill then
+			local _, column, index = pressable(mouse())
+			column = if above then nil else column
+			for _, name in { "worn", "other" } :: { InventoryLayout.Column } do
+				local on = if column == name and not (d and d.moving) then index else nil
+				if on ~= pointed[name] then
+					pointed[name] = on
+					parts[name].view:draw(ill.sheets[name], on)
+				end
+			end
 		end
 		if d then
 			local x, y = mouse()

@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
+local Traders = harness.shared("Traders")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
@@ -48,29 +49,21 @@ local function hud(name: string, more: { [string]: any }, back: string?)
 		height = height,
 		now = 0,
 		phase = "running",
-		here = 5,
-		expected = 8,
+		here = 11,
+		expected = 16,
 		place = "Station Street",
-		when = "Evening, 17:40",
+		when = "Day, 15:20",
 		waited = 24,
 		mates = {},
 		endsAt = 1724,
 		showing = false,
 		has = false,
-		me = Vector3.new(0, 0, 0),
 		quests = {},
 		news = {},
 		gained = 0,
 		xp = 9400,
 		status = { bodyFade = 1, stance = "stand", legs = 100, arms = 100 },
-		exits = {
-			{ id = "rail_tunnel", position = Vector3.new(960, 0, -240), open = true },
-			{ id = "logging_road", position = Vector3.new(-860, 0, -940), open = true },
-			{ id = "canal_barge", position = Vector3.new(-350, 0, 780), open = false },
-			{ id = "freight_gate", position = Vector3.new(0, 0, -870), open = true },
-			{ id = "south_checkpoint", position = Vector3.new(890, 0, 870), open = true },
-			{ id = "radio_mast", position = Vector3.new(-830, 0, 0), open = true },
-		},
+		exits = { { id = "rail_tunnel", position = Vector3.new(960, 0, -240), open = true } },
 	}
 	for key, value in more do
 		view[key] = value
@@ -120,7 +113,7 @@ do
 end
 hud("hud-waiting", {
 	phase = "waiting",
-	here = 3,
+	here = 11,
 	outlook = 1,
 	mates = {
 		{ name = "ErenYfy", here = true },
@@ -183,8 +176,10 @@ end
 local function things(list: { any }): { any }
 	local finds = {}
 	for _, one in list do
-		local def = Items.get(one[1])
-		table.insert(finds, { id = one[1], count = one[2] or 1, worth = def.price * (one[2] or 1) })
+		local new = Traders.make(one[1], function()
+			return ""
+		end)
+		table.insert(finds, { id = one[1], count = one[2] or 1, worth = Traders.value(new) * (one[2] or 1) })
 	end
 	table.sort(finds, function(a, b)
 		return a.worth > b.worth
@@ -220,7 +215,7 @@ for page = 0, 4 do
 			kills = kills,
 			found = 0,
 			haul = {},
-			place = "Rail yard",
+			place = "Station Street",
 			loss = {
 				gone = things({
 					{ "gold_chain" },
@@ -243,9 +238,11 @@ for page = 0, 4 do
 				insured = things({
 					{ "ar556_sentry" },
 					{ "k45p_thorn" },
-					{ "helmet_anvil" },
-					{ "rig_recce" },
-					{ "pack_patrol" },
+					{ "helmet_clearholt_warden" },
+					{ "headset_strake_freeman" },
+					{ "carrier_strake_op6" },
+					{ "rig_grimwald_harrier" },
+					{ "pack_grimwald_trizip" },
 					{ "mag_ar556_30", 3 },
 				}),
 				kept = things({ { "surgery_kit" }, { "silver_coin", 2 }, { "capacitors" } }),
@@ -281,7 +278,7 @@ hud("hud-died-drifter", {
 		enemies = 1,
 		found = 0,
 		haul = {},
-		place = "Docks",
+		place = "Station Street",
 		standing = 1.4,
 		backAt = 25,
 		mates = 0,
@@ -323,15 +320,15 @@ local lobby: any = {
 	me = 1,
 	leader = 1,
 	squad = {
-		{ id = 1, name = "Eren", ready = false, away = false },
-		{ id = 2, name = "Mika", ready = true, away = false },
-		{ id = 3, name = "Jonas", ready = false, away = true },
+		{ id = 1, name = "Eren", level = 6, ready = false, away = false },
+		{ id = 2, name = "Mika", level = 9, ready = true, away = false },
+		{ id = 3, name = "Jonas", level = 4, ready = false, away = true },
 	},
-	invites = { { id = 4, name = "Tariq" } },
+	invites = { { id = 4, name = "Tariq", level = 12 } },
 	others = {
-		{ id = 5, name = "Lena", asked = true },
-		{ id = 6, name = "Sam", asked = false },
-		{ id = 7, name = "Halvorsen", asked = false },
+		{ id = 5, name = "Lena", level = 3, asked = true },
+		{ id = 6, name = "Sam", level = 21, asked = false },
+		{ id = 7, name = "Halvorsen", level = 7, asked = false },
 	},
 }
 local screen: any = {
@@ -346,7 +343,23 @@ local screen: any = {
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
 screen.name = "ErenYfy"
-save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
+local MAIN = "#000 url(back-main.png) center/100% 100%"
+screen.name = "ErenYfy"
+save("lobby-home", LobbyLayout.solve(lobby, screen), MAIN)
+-- An invite over other pages, whose pictures are made before.
+save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../inv/stash.png) center/100% 100%")
+save(
+	"invite-steps",
+	LobbyLayout.invite(lobby, width, height, true),
+	"#000 url(go-where.png) center/100% 100%"
+)
+do
+	local new: any, shown = table.clone(lobby), table.clone(screen)
+	new.invites, new.drifter = {}, { standing = 0, readyAt = 0 }
+	new.squad = { lobby.squad[1] }
+	shown.xp, shown.notes, shown.money = 0, {}, 60000
+	save("lobby-new", LobbyLayout.solve(new, shown), MAIN)
+end
 save(
 	"lobby-return",
 	harness.shared("Raid/ReturnLayout").solve({
@@ -369,7 +382,7 @@ Inventory.walk(pack, function(item: any)
 	item.issued = nil -- as if it was all bought
 	return false
 end)
-for slot, id in { holster = "k45p_thorn", helmet = "helmet_varrow_hc", armor = "armor_citadel" } do
+for slot, id in { holster = "k45p_thorn", helmet = "helmet_clearholt_warden", armor = "carrier_strake_op6" } do
 	pack.parts[slot] = Inventory.new(id, newUid())
 end
 local side = Inventory.new(harness.shared("Inventory/LootRoll").magazineFor("k45p_thorn").id, newUid())
@@ -380,7 +393,7 @@ screen.now = 1_798_646_000
 screen.money, screen.place = 184300, "station_street"
 local two: any = table.clone(lobby)
 two.invites = {}
-two.squad = { { id = 1, name = "ErenYfy", ready = false, away = false } }
+two.squad = { { id = 1, name = "ErenYfy", level = 6, ready = false, away = false } }
 two.drifter = { standing = 1.4, readyAt = 0 }
 local function go(name: string, view: any, more: { [string]: any })
 	local shown = table.clone(screen)
@@ -394,8 +407,8 @@ go("go-where", two, { step = "where" })
 go("go-closed", two, { step = "where", place = "clinic", drifts = true })
 two.squad = {
 	two.squad[1],
-	{ id = 2, name = "Mika", ready = true, away = false },
-	{ id = 3, name = "Jonas", ready = true, away = false },
+	{ id = 2, name = "Mika", level = 9, ready = true, away = false },
+	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
 local bare = Inventory.new("@person", newUid())
@@ -549,21 +562,40 @@ for who, count in { drifter = 214, cutter = 12, player = 31, guard = 9, foreman 
 	record.kills[who] = count
 end
 record.raids, record.outs, record.seconds, record.heads, record.runs = 84, 47, 91200, 73, 6
-record.bestStreak, record.bestFound, record.bestKills, record.farthest = 7, 412600, 11, 183
+record.bestStreak, record.bestFound, record.bestKills, record.farthest = 7, 412600, 11, 41
 record.last = {
-	{ outcome = "extracted", exit = "Rail Tunnel", time = 1312, kills = 5, found = 184300 },
-	{ outcome = "extracted", exit = "South Checkpoint", time = 1544, kills = 3, found = 96200 },
+	{ outcome = "extracted", exit = "Bus Stop", time = 1312, kills = 5, found = 184300 },
+	{ outcome = "extracted", exit = "Bus Stop", time = 1544, kills = 3, found = 96200 },
 	{ outcome = "died", time = 402, kills = 1, found = 0 },
-	{ outcome = "extracted", exit = "Logging Road", time = 1090, kills = 2, found = 71800 },
+	{ outcome = "extracted", exit = "Bus Stop", time = 1090, kills = 2, found = 71800 },
 	{ outcome = "died", time = 866, kills = 4, found = 0 },
 	{ outcome = "missing", time = 2100, kills = 6, found = 0 },
-	{ outcome = "extracted", exit = "Canal Barge", time = 1721, kills = 7, found = 238900 },
+	{ outcome = "extracted", exit = "Bus Stop", time = 1721, kills = 7, found = 238900 },
 	{ outcome = "died", time = 131, kills = 0, found = 0 },
-	{ outcome = "extracted", exit = "Rail Tunnel", time = 1203, kills = 2, found = 58400 },
-	{ outcome = "extracted", exit = "Radio Mast", time = 1466, kills = 4, found = 127500 },
+	{ outcome = "extracted", exit = "Bus Stop", time = 1203, kills = 2, found = 58400 },
+	{ outcome = "extracted", exit = "Bus Stop", time = 1466, kills = 4, found = 127500 },
 }
-local me = { width = width, height = height, name = "Operator", progress = progress, marks = 61500 }
-save("player", PlayerLayout.solve(me), "#000")
+record.missing = 4
+-- Somebody who has played for some weeks.
+local grown: any = table.clone(busy)
+grown.record, grown.xp = record, 268400
+grown.skills = {
+	endurance = { points = 2760, day = 100 },
+	strength = { points = 700, day = 99 },
+	recoil = { points = 3890, day = 100 },
+	medic = { points = 1310, day = 98 },
+	hands = { points = 1745, day = 96 },
+	search = { points = 4620, day = 100 },
+}
+local me = {
+	width = width,
+	height = height,
+	name = "Operator",
+	progress = grown,
+	marks = 61500,
+	day = 100,
+}
+save("player", PlayerLayout.solve(me), TUNNEL)
 for tab, view in { skills = me, awards = me, boards = me } do
 	local shown: any = table.clone(view)
 	shown.tab = tab
@@ -578,7 +610,11 @@ for tab, view in { skills = me, awards = me, boards = me } do
 	end
 	save(`player-{tab}`, PlayerLayout.solve(shown), "#000")
 end
-save("uniform", UniformLayout.solve("uniform_combat_multi", width, height, 61500), "#000")
+save(
+	"uniform",
+	UniformLayout.solve("uniform_combat_multi", width, height, 61500),
+	"#000 url(back-uni.png) center/100% 100%"
+)
 
 Inventory.walk(person, function(item: any)
 	item.issued = nil -- as if it was all bought
@@ -671,16 +707,14 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	end
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
--- Where the game's camera (16, 112, 98, looking at 16, 0, 1) sees them from above.
+-- Where the game's camera of Hideout/Place sees them from above.
+local above = harness.CFrame.lookAt(Place.above.eye, Place.above.at)
 local spots = {}
 for _, spot in Place.spots do
 	local x, z = Place.at(spot, 0, 1.5)
-	local far = math.sqrt(112 ^ 2 + 97 ^ 2)
-	local ahead, up = 97 / far, 112 / far -- the camera looks along (0, -up, -ahead)
-	local dy, dz = spot.y - 112, z - 98
-	local deep = -dy * up - dz * ahead
-	local half = height / 2 / math.tan(math.rad(18)) / deep
-	spots[spot.id] = { x = width / 2 + (x - 16) * half, y = height / 2 - (dy * ahead - dz * up) * half }
+	local at = above:PointToObjectSpace(Vector3.new(x, spot.y, z))
+	local k = height / 2 / math.tan(math.rad(Place.above.field / 2)) / -at.Z
+	spots[spot.id] = { x = width / 2 + at.X * k, y = height / 2 - at.Y * k }
 end
 hideout("hideout-above", "above", { spots = spots })
 hideout("hideout-walk", "walk", { walking = true, near = "workbench" })
@@ -688,25 +722,23 @@ for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end
 
-save("intro", Intro.solve(width, height), "#000")
+save("intro", Intro.solve(width, height), "#000 url(back-intro.png) center/100% 100%")
 local settings =
 	Settings.clean({ mouse = 0.7, world = 0.8, hints = 4, keys = { interact = "X", check = "F" } })
-save(
-	"settings",
-	SettingsLayout.solve({
-		width = width,
-		height = height,
-		settings = settings,
-		waiting = "melee",
-		marks = 61500,
-	}),
-	"#000"
-)
-save(
-	"settings-raid",
-	SettingsLayout.solve({ width = width, height = height, settings = settings, raid = true }),
-	"#000"
-)
+for _, tab in SettingsLayout.TABS do
+	save(
+		`settings-{tab.id}`,
+		SettingsLayout.solve({
+			width = width,
+			height = height,
+			settings = settings,
+			tab = tab.id,
+			waiting = if tab.id == "keys" then "melee" else nil,
+			marks = 184300,
+		}),
+		"#000 url(back-empty.png) center/100% 100%"
+	)
+end
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
 save(
 	"callouts",

@@ -9,6 +9,7 @@ local InventoryLayout = require("./InventoryLayout")
 local Look = require("./Look")
 local MapSheet = require("./MapSheet")
 local LootRoll = require("../Inventory/LootRoll")
+local Seek = require("../Inventory/Seek")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
 
@@ -24,8 +25,10 @@ export type Look = {
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
 	chart: boolean?, -- there is a map of this place
-	inside: boolean?, -- furniture stands open behind the page: it shows through
+	inside: boolean?, -- open furniture or a body is behind the page: it shows through
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
+	search: string?, -- what is typed to find something by name; nil while nobody does
+	busy: ((uid: string) -> number?)?, -- how far a magazine is that rounds go into or out of
 	stash: string?, -- its uid, for the button that puts it in order
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
@@ -36,11 +39,12 @@ export type Sheets = {
 	back: Sheet.Sheet, -- behind everything
 	fixed: Sheet.Sheet,
 	columns: { [Column]: Sheet.Sheet },
+	field: InventoryLayout.Box?, -- where the name is typed
 }
 
 local InventorySheet = {}
 
-local INSIDE = 0.3 -- how much of the drawers one sees behind the page while searching them
+local INSIDE = 0.3 -- how much of a drawer or a body one sees behind the page while searching it
 local BAR = 60 -- the strip at the top
 
 local KEYS: { [string]: { Look.Key } } = {
@@ -52,16 +56,18 @@ local KEYS: { [string]: { Look.Key } } = {
 	pad = {
 		{ key = "A", text = "Move" },
 		{ key = "Y", text = "Turn, quick move" },
-		{ key = "LB", text = "Take half" },
+		{ key = "LB", text = "Split" },
 		{ key = "X", text = "More" },
 	},
 }
 KEYS.mouse = {
 	{ key = "R", text = "Turn" },
 	{ key = "Ctrl", text = "Quick move" },
-	{ key = "Shift", text = "Take half" },
+	{ key = "Alt", text = "Equip" },
+	{ key = "Shift", text = "Split" },
 	{ key = "Right click", text = "More" },
 }
+local DRAG: Look.Key = { key = "Drag", text = "Medicine onto a part of the body" }
 local CLOSE: { [string]: Look.Key? } = {
 	mouse = { key = "Tab", text = "Close" },
 	pad = { key = "B", text = "Close" },
@@ -132,11 +138,78 @@ local function stats(
 	end
 end
 
--- Looks for one kind of thing in the stash, and puts all of it in order.
-local function tools(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, look: Look)
+-- A magnifying glass, from a ring and a short line.
+local function glass(sheet: Sheet.Sheet, x: number, y: number, size: number, s: number, ink: Style.Colour)
+	local ring, thick = math.floor(size * 0.36), math.max(2, math.floor(3 * s))
+	for i = 0, thick - 1 do
+		local at = size * 0.25 + i
+		local w = ring - i * 2
+		add(sheet, { x = x + at, y = y + at, w = w, h = w, line = ink, round = w / 2 })
+	end
+	local long = math.floor(size * 0.26)
+	local middle = size * 0.25 + ring + long * 0.26
+	add(sheet, {
+		x = math.floor(x + middle - long / 2),
+		y = math.floor(y + middle - thick / 2),
+		w = long,
+		h = thick,
+		turn = 45,
+		fill = ink,
+	})
+end
+
+-- Whether the stash steps back around the thing that is looked for.
+local function aside(look: Look, tile: InventoryLayout.Tile): boolean
+	if tile.column ~= "other" then
+		return false
+	end
+	local search = look.search
+	return look.filter ~= nil and tile.sort ~= look.filter
+		or search ~= nil and search ~= "" and (tile.hidden or not Seek.fits(search, tile.item))
+end
+
+-- Looks for one kind of thing in the stash or for a name, and puts all of it in
+-- order. Returns where the name is typed.
+local function tools(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, look: Look): InventoryLayout.Box?
 	local s, on = layout.scale, look.filter
-	local size, step = math.floor(46 * s), 50 * s
-	local x, y = layout.columns.other.x + 4, layout.columns.worn.y + 4
+	local size, step = math.floor(42 * s), 46 * s
+	local x, y = layout.columns.other.x + 4, layout.columns.worn.y + 6
+	local right = x + layout.columns.other.w - 8
+	local search = look.search
+	if search then
+		local count = 0
+		for _, tile in layout.tiles do
+			count += if tile.column == "other" and not aside(look, tile) then 1 else 0
+		end
+		local done = math.floor(110 * s)
+		local box = { x = x, y = y, w = right - x - done - math.floor(6 * s), h = size }
+		add(sheet, { x = box.x, y = box.y, w = box.w, h = box.h, fill = Look.back, line = Look.bone })
+		glass(sheet, box.x, box.y, size, s, Look.dim)
+		if search ~= "" then
+			add(sheet, {
+				x = box.x,
+				y = box.y,
+				w = box.w - math.floor(14 * s),
+				h = box.h,
+				text = if count == 0 then "Nothing found" else `{count} found`,
+				look = true,
+				size = Look.small * s,
+				colour = if count == 0 then Look.bad else Look.dim,
+				align = "right",
+			})
+		end
+		Look.button(sheet, right - done, y, done, size, s, {
+			text = "Done",
+			middle = true,
+			action = { name = "searchNo", arg = nil },
+		})
+		return {
+			x = box.x + size,
+			y = box.y,
+			w = box.w - size - math.floor(150 * s),
+			h = box.h,
+		}
+	end
 	for i, filter in FILTERS do
 		local active = on == filter.sort
 		local box = { x = math.floor(x + (i - 1) * step), y = y, w = size, h = size }
@@ -169,15 +242,30 @@ local function tools(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, look: L
 			})
 		end
 	end
-	local sort = math.floor(x + #FILTERS * step)
-	Look.button(sheet, sort, y, x + layout.columns.other.w - 8 - sort, size, s, {
+	local at = math.floor(x + #FILTERS * step)
+	add(sheet, {
+		x = at,
+		y = y,
+		w = size,
+		h = size,
+		fill = Look.panel,
+		fade = 0.1,
+		line = Look.line,
+		over = Look.line,
+		action = { name = "search", arg = nil },
+	})
+	glass(sheet, at, y, size, s, Look.text)
+	at = math.floor(at + step)
+	Look.button(sheet, at, y, right - at, size, s, {
 		text = "Sort",
 		middle = true,
 		action = if look.stash then { name = "tidy", arg = look.stash } else nil,
 	})
+	return nil
 end
 
--- In the lobby only what you wear lets the soldier behind it through.
+-- In the lobby only what you wear lets the soldier behind it through, or the
+-- middle of the page with your health.
 local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	if look.money == nil or look.map then
@@ -187,6 +275,14 @@ local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	end
 	local from = layout.columns.carried.x - math.floor(24 * layout.scale)
 	local soft = math.floor(170 * layout.scale)
+	if look.health then
+		local list = layout.soldier.x - math.floor(60 * layout.scale)
+		add(sheet, { x = 0, y = 0, w = list, h = look.height, fill = Look.back, fade = 0.3 })
+		add(
+			sheet,
+			{ x = list, y = 0, w = soft, h = look.height, fill = Look.back, fade = 0.3, fades = "right" }
+		)
+	end
 	add(sheet, { x = 0, y = 0, w = from, h = look.height, fill = Look.back, fade = 0.72 })
 	add(
 		sheet,
@@ -196,11 +292,12 @@ local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	return sheet
 end
 
-local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
+local function fixed(layout: InventoryLayout.Layout, look: Look): (Sheet.Sheet, InventoryLayout.Box?)
 	local sheet: Sheet.Sheet = {}
+	local field: InventoryLayout.Box? = nil
 	local s = layout.scale
 	local h = math.floor(BAR * s)
-	local edge = layout.soldier.x
+	local edge = layout.edge
 	local right = look.width - edge
 	add(sheet, { x = 0, y = 0, w = look.width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = h, w = look.width, h = 1, fill = Look.line })
@@ -241,24 +338,11 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			action = if on then nil else { name = "tab", arg = tab },
 		})
 	end
-	x += tabW * #tabs + math.floor(24 * s)
-	-- With your wounds on the page there is no room for them at your feet.
-	for _, meter in if look.health and look.money == nil then look.meters else {} do
-		Look.meter(
-			sheet,
-			x,
-			math.floor(14 * s),
-			math.floor(190 * s),
-			s,
-			meter.name,
-			meter.value,
-			meter.share,
-			meter.colour
-		)
-		x += math.floor(216 * s)
-	end
 	local device = look.device or "mouse"
-	local keys = if look.map then {} else table.clone(KEYS[device])
+	local keys = if look.map
+		then {}
+		elseif look.health then (if look.health.body then { DRAG } else {})
+		else table.clone(KEYS[device])
 	if look.money then
 		local text = `{Sheet.number(look.money)} Marks`
 		local w = Look.width(text, 30, s) + math.floor(30 * s)
@@ -275,8 +359,8 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			align = "right",
 		})
 		Look.keys(sheet, right - w, 0, h, s, keys)
-		if look.map == nil then
-			tools(sheet, layout, look)
+		if look.map == nil and look.health == nil then
+			field = tools(sheet, layout, look)
 		end
 		Look.nav(sheet, look.width, look.height, s, "stash")
 	else
@@ -293,20 +377,20 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	if look.map then
 		local map = MapSheet.build(look.map)
 		table.move(map, 1, #map, #sheet + 1, sheet)
-		return sheet
+		return sheet, nil
 	end
 	for name, column in layout.columns do
 		local at = look.scroll[name] or 0
 		Look.scroll(sheet, column.x + column.w + 5 * s, column.y, column.h, s, layout.content[name], at)
 	end
-	return sheet
+	return sheet, field
 end
 
 function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheets
 	local s = layout.scale
 	local columns: { [Column]: Sheet.Sheet } = { worn = {}, carried = {}, other = {} }
 	if look.map then
-		return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
+		return { back = back(layout, look), fixed = (fixed(layout, look)), columns = columns }
 	end
 	local function seen(box: { column: Column, y: number, h: number }): boolean
 		local column = layout.columns[box.column]
@@ -323,7 +407,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			s,
 			heading.text,
 			heading.note,
-			if heading.note == "Close" then Look.text else nil
+			if heading.note == "Close" or heading.note == InventoryLayout.SEARCH then Look.text else nil
 		)
 	end
 
@@ -356,11 +440,10 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		end
 	end
 	for _, tile in layout.tiles do
-		if not seen(tile :: any) or (tile.slot and tile.w > layout.cell) then
+		if look.health or not seen(tile :: any) or (tile.slot and tile.w > layout.cell) then
 			continue
 		end
 		local column = layout.columns[tile.column]
-		local away = look.filter ~= nil and tile.column == "other" and tile.sort ~= look.filter
 		Look.tile(columns[tile.column], tile.x - column.x, tile.y - column.y, tile.w, tile.h, s, {
 			picture = if tile.hidden then nil else tile.item.id,
 			sort = tile.sort,
@@ -371,16 +454,35 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			needed = tile.needed,
 			wanted = tile.wanted,
 			key = tile.key,
-			fade = if look.dragging == tile.item.uid then ON_THE_MOUSE elseif away then STEPPED_BACK else nil,
+			fade = if look.dragging == tile.item.uid
+				then ON_THE_MOUSE
+				elseif aside(look, tile) then STEPPED_BACK
+				else nil,
+			busy = if look.busy then look.busy(tile.item.uid) else nil,
 		})
 	end
+	local meters = look.meters
 	if look.health then
 		columns.worn = HealthSheet.build(look.health)
-	else
-		local box, column = layout.stats, layout.columns.worn
-		stats(columns.worn, box.x - column.x, box.y - column.y, box.w, box.h, s, look.meters)
+		local other = layout.columns.other
+		HealthSheet.remedies(
+			columns.other,
+			look.health,
+			layout.remedies or {},
+			other.x,
+			other.y,
+			look.dragging
+		)
+		-- Your health is over your soldier already, and big.
+		meters = table.clone(meters)
+		if meters[1] and meters[1].name == "Health" then
+			table.remove(meters, 1)
+		end
 	end
-	return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
+	local box, column = layout.stats, layout.columns.worn
+	stats(columns.worn, box.x - column.x, box.y - column.y, box.w, box.h, s, meters)
+	local front, field = fixed(layout, look)
+	return { back = back(layout, look), fixed = front, columns = columns, field = field }
 end
 
 return InventorySheet

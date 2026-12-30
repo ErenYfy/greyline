@@ -123,6 +123,14 @@ local function hideout()
 	end)
 end
 
+-- Hands that move things aside, until the next one turns up.
+local function rummage(before: Items.Item?, now: Items.Item)
+	local next, last = now.finding, before and before.finding
+	if next and next.time > RUMMAGE and (last == nil or last.till ~= next.till) then
+		MenuSounds.play("loot/search", 0.16)
+	end
+end
+
 function MenuSounds.start()
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui.DescendantAdded:Connect(button)
@@ -141,11 +149,15 @@ function MenuSounds.start()
 
 	local before: WorldSounds.Held? = nil
 	local owner: string? = nil
+	local worn: Items.Item? = nil
 	local views: { [string]: Items.Item } = {} -- the same, as it was before
 	local open: { [string]: string } = {} -- what is being searched, and its id
 	InventoryClient.onChanged(function()
 		local person, stash = InventoryClient.person(), InventoryClient.stash()
 		if person then
+			-- A bag on one's own back that wasn't gone through yet.
+			rummage(worn, person)
+			worn = person
 			local now = if stash then WorldSounds.held(person, stash) else WorldSounds.held(person)
 			local whose = if stash then `{person.uid} {stash.uid}` else person.uid
 			if before and owner == whose then
@@ -180,11 +192,7 @@ function MenuSounds.start()
 				if new then
 					MenuSounds.play(WorldSounds.item(new.id), 0.45)
 				end
-				-- Hands that move things aside, until the next one turns up.
-				local next, last = root.finding, view and view.finding
-				if next and next.time > RUMMAGE and (last == nil or last.till ~= next.till) then
-					MenuSounds.play("loot/search", 0.16)
-				end
+				rummage(view, root)
 			end
 		end
 		for uid, id in open do

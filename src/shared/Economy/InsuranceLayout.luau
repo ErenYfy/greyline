@@ -120,20 +120,10 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		Page.thing(sheet, area, x + px(62), top + px(4), pictureW, h - px(8) - 1, each.id)
 		local text = if count > 1 then `{count} × {name(each.id)}` else name(each.id)
 		Page.fit(sheet, x + px(174), top, px(330), h, s, text, { bold = true })
-		local def = Items.get(each.id)
-		Page.word(
-			sheet,
-			x + px(510),
-			top,
-			px(120),
-			h,
-			s,
-			Sheet.number(if def then def.price * count else 0),
-			{
-				colour = Look.dim,
-				align = "right",
-			}
-		)
+		Page.word(sheet, x + px(510), top, px(120), h, s, Sheet.number(each.worth), {
+			colour = Look.dim,
+			align = "right",
+		})
 		Page.word(
 			sheet,
 			x + px(650),

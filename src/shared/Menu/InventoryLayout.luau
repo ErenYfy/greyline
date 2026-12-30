@@ -3,7 +3,8 @@
 -- draws these boxes, and tools/preview draws the same ones offline.
 --
 -- Three columns: what you wear around a picture of you, what you carry, and what
--- you are searching. Menu/InventorySheet turns this into something to draw.
+-- you are searching. Menu/InventorySheet turns this into something to draw. With
+-- your health on it there are two: your body, and what heals (Menu/HealthSheet).
 local HealthSheet = require("./HealthSheet")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
@@ -59,6 +60,7 @@ export type Box = { x: number, y: number, w: number, h: number }
 
 -- Only where it is and how big, never what it is.
 export type Finding = {
+	column: Column,
 	x: number,
 	y: number,
 	w: number,
@@ -70,6 +72,7 @@ export type Finding = {
 export type Layout = {
 	scale: number,
 	cell: number,
+	edge: number, -- where the page starts from the left
 	columns: { [Column]: Box },
 	content: { [Column]: number }, -- full height, for scrolling
 	soldier: Box, -- where you see yourself, behind the slots
@@ -77,15 +80,21 @@ export type Layout = {
 	zones: { Zone },
 	tiles: { Tile },
 	headings: { Heading },
-	finding: Finding?, -- in the third column: what is just being found
+	finding: Finding?, -- what is just being found
 	closers: { { column: Column, uid: string, x: number, y: number, w: number, h: number } }, -- shuts an opened bag
+	remedies: { HealthSheet.Remedy }?, -- what heals, only with your health
+	seekers: { Seeker },
 }
+
+-- The name of a pocket, rig or bag that wasn't gone through yet: a click there
+-- has it searched before the others.
+export type Seeker = { column: Column, root: string, uid: string, x: number, y: number, w: number, h: number }
 
 export type Input = {
 	width: number,
 	height: number,
 	map: boolean?, -- only the map is shown
-	health: boolean?, -- your soldier with cards on them (Menu/HealthSheet) instead of slots
+	health: boolean?, -- your body and what heals it instead of your gear
 	lobby: boolean?, -- with the stash, and buttons over it to find things
 	scale: number?, -- a small screen shows it bigger than it would fit
 	person: Item,
@@ -187,16 +196,49 @@ local function title(item: Item): string
 		["@stove"] = "Stove",
 		["@suitcase"] = "Suitcase",
 		["@flatcase"] = "Suitcase",
+		["@gunbox"] = "Weapon crate",
+		["@ammobox"] = "Ammunition box",
+		["@medbox"] = "Medical box",
+		["@medbag"] = "Medical bag",
+		["@toolbox"] = "Toolbox",
+		["@toolchest"] = "Tool chest",
+		["@desk"] = "Desk",
+		["@commode"] = "Chest of drawers",
+		["@nightstand"] = "Bedside table",
+		["@register"] = "Cash register",
+		["@bin"] = "Rubbish bin",
+		["@safe"] = "Safe",
+		["@jacket"] = "Jacket",
+		["@stash_ground"] = "Hidden stash",
 		["@ground"] = "On the ground",
 		["@person"] = "Body",
 	}
 	return names[item.id] or "Stash"
 end
 
-local function searching(root: Item): boolean
+InventoryLayout.title = title
+
+-- Whether there is more in it to find, also in the bags in it.
+function InventoryLayout.searching(root: Item): boolean
 	return Inventory.walk(root, function(item)
 		return item.searching == true
 	end)
+end
+
+-- What stands next to the name of pockets, a rig or a bag. Nil when all is found.
+local SEARCH, SEARCHING = "Search", "Searching"
+InventoryLayout.SEARCH = SEARCH
+local function progress(root: Item, holder: Item): string?
+	local more = holder.searching == true
+	if holder ~= root then
+		more = InventoryLayout.searching(holder)
+	end
+	local at = root.finding and root.finding.holder
+	if not more then
+		return nil
+	end
+	local here = at ~= nil and (at == holder.uid or (holder ~= root and Inventory.contains(holder, at)))
+	return if here then SEARCHING else SEARCH
 end
 
 function InventoryLayout.note(item: Item): string
@@ -229,7 +271,7 @@ end
 
 -- How much room is left in a stash.
 local function used(root: Item): string?
-	if string.sub(root.id, 1, 6) ~= "@stash" then
+	if not Inventory.home(root) then
 		return nil
 	end
 	local taken, room = 0, 0
@@ -246,8 +288,160 @@ local function used(root: Item): string?
 	return `{room - taken} of {room} free`
 end
 
+local REMEDY, BETWEEN = 100, 8 -- a line of what heals, and free under it
+-- The most urgent first, then what only fills you up again.
+local URGENT: { Types.Trouble } = { "heavyBleed", "lightBleed", "destroyed", "fracture", "pain" }
+
+local function urgency(def: Types.Def): number
+	for i, trouble in URGENT do
+		if def.medical and not def.medical.heals and table.find(def.medical.fixes, trouble) then
+			return i
+		end
+	end
+	return if def.medical then 0 else #URGENT + 1
+end
+
+type Found = { remedy: HealthSheet.Remedy, first: number, key: string }
+
+-- The page with your health: your body with everything about it, and what heals
+-- on the right. It gets by with less width than your gear.
+local function health(input: Input, scale: number): Layout
+	local function px(value: number): number
+		return math.floor(value * scale + 0.5)
+	end
+	local span = math.clamp(input.width / scale, HealthSheet.LEAST, 1920 + WIDER)
+	local left, top = math.floor((input.width - span * scale) / 2), px(TOP)
+	local wide = px(430 + (span - HealthSheet.LEAST) * 0.24)
+	local edge, h = left + px(PLACES.worn.x), input.height - top - px(FOOT)
+	local x = left + math.floor(span * scale) - px(PLACES.worn.x) - wide
+	local body: Box = { x = edge, y = top, w = x - edge - px(36), h = h }
+	local at = HealthSheet.places(body.w, body.h, scale)
+	local tall = math.floor((at.bottom - at.top) / (HealthSheet.BOTTOM - HealthSheet.TOP))
+	local layout: Layout = {
+		scale = scale,
+		cell = px(CELL),
+		edge = edge,
+		columns = {
+			worn = { x = body.x - 1, y = top - 1, w = body.w + 2, h = h + 2 },
+			carried = { x = x, y = top, w = 0, h = 0 },
+			other = { x = x - 1, y = top - 1, w = wide + 2, h = h + 2 },
+		},
+		content = { worn = 0, carried = 0, other = 0 },
+		soldier = {
+			x = body.x + at.x,
+			y = top + at.top - math.floor(tall * HealthSheet.TOP),
+			w = at.w,
+			h = tall,
+		},
+		stats = { x = body.x + at.x, y = top + h - px(STATS.h), w = at.w, h = px(STATS.h) },
+		zones = {},
+		tiles = {},
+		headings = {},
+		closers = {},
+		seekers = {},
+	}
+	local remedies: { HealthSheet.Remedy } = {}
+	layout.remedies = remedies
+	local start = top - (input.scroll.other or 0)
+	local y = start
+
+	local function part(root: Item, own: boolean, food: boolean, text: string, none: string?)
+		local found: { [string]: HealthSheet.Remedy } = {}
+		local list: { Found } = {}
+		Inventory.walk(root, function(item)
+			local def = Items.get(item.id)
+			if
+				def
+				and (if food then def.food else def.medical)
+				and not (input.hidden and input.hidden(item))
+			then
+				local key = `{item.id} {item.uses}`
+				local same = found[key]
+				if same then
+					same.count += 1
+				else
+					same = {
+						item = item,
+						count = 1,
+						own = own,
+						x = x,
+						y = 0,
+						w = wide,
+						h = px(REMEDY),
+						note = InventoryLayout.note(item),
+					}
+					found[key] = same
+					table.insert(list, { remedy = same, first = urgency(def), key = key })
+				end
+			end
+			return false
+		end)
+		if #list == 0 and none == nil then
+			return
+		end
+		table.insert(
+			layout.headings,
+			{
+				column = "other",
+				x = x,
+				y = y,
+				w = wide,
+				text = text,
+				note = if #list == 0 then none else nil,
+			} :: Heading
+		)
+		y += px(HEAD)
+		table.sort(list, function(a: Found, b: Found)
+			return if a.first == b.first then a.key < b.key else a.first < b.first
+		end)
+		for _, one in list do
+			local item = one.remedy.item
+			local def = Items.get(item.id) :: Types.Def
+			one.remedy.y = y
+			table.insert(remedies, one.remedy)
+			table.insert(
+				layout.tiles,
+				{
+					column = "other",
+					root = root.uid,
+					item = item,
+					sort = LootRoll.sort(def),
+					x = x,
+					y = y,
+					w = wide,
+					h = px(REMEDY),
+					turned = false,
+					name = def.short,
+					note = one.remedy.note,
+					found = false,
+					hidden = false,
+					needed = false,
+					slot = false,
+				} :: Tile
+			)
+			y += px(REMEDY + BETWEEN)
+		end
+		y += px(SPACE - BETWEEN)
+	end
+
+	if input.lobby then
+		part(input.person, true, false, "Medicine you take with you", "None")
+		if input.others[1] then
+			part(input.others[1], false, false, "Medicine in your stash", "None")
+		end
+	else
+		part(input.person, true, false, "What you carry that heals", "Nothing")
+		part(input.person, true, true, "Food and drink")
+	end
+	layout.content.other = y - px(SPACE) - start
+	return layout
+end
+
 function InventoryLayout.solve(input: Input): Layout
 	local scale = input.scale or math.min(input.width / 1920, input.height / 1080)
+	if input.health then
+		return health(input, scale)
+	end
 	local function px(value: number): number
 		return math.floor(value * scale + 0.5)
 	end
@@ -275,13 +469,14 @@ function InventoryLayout.solve(input: Input): Layout
 	local layout: Layout = {
 		scale = scale,
 		cell = cell,
+		edge = left + px(PLACES.worn.x),
 		columns = columns,
 		content = {} :: any,
 		soldier = {
 			x = left + px(PLACES.worn.x),
 			y = top - (input.scroll.worn or 0),
 			w = px(places.worn.w),
-			h = px(if input.health then HealthSheet.SOLDIER else SOLDIER),
+			h = px(SOLDIER),
 		},
 		stats = {
 			x = left + px(PLACES.worn.x),
@@ -293,6 +488,7 @@ function InventoryLayout.solve(input: Input): Layout
 		tiles = {},
 		headings = {},
 		closers = {},
+		seekers = {},
 	}
 
 	local function heading(
@@ -305,6 +501,27 @@ function InventoryLayout.solve(input: Input): Layout
 	): number
 		table.insert(layout.headings, { column = column, x = x, y = y, w = w, text = text, note = note })
 		return y + px(HEAD)
+	end
+
+	-- The same for something that may have to be searched.
+	local function headed(
+		column: Column,
+		root: Item,
+		searched: Item?,
+		x: number,
+		y: number,
+		w: number,
+		text: string,
+		note: string?
+	): number
+		local how = if searched then progress(root, searched) else nil
+		if searched and how then
+			table.insert(
+				layout.seekers,
+				{ column = column, root = root.uid, uid = searched.uid, x = x, y = y, w = w, h = px(HEAD) }
+			)
+		end
+		return heading(column, x, y, w, text, how or note)
 	end
 
 	local function tile(
@@ -438,7 +655,7 @@ function InventoryLayout.solve(input: Input): Layout
 		local worn = root.parts and root.parts[name]
 		local box = layout.columns[column]
 		local x, w, h = box.x + EDGE, px(HOLDER), px(HOLDER)
-		y = heading(column, x, y, box.w - EDGE * 2, words, note)
+		y = headed(column, root, worn, x, y, box.w - EDGE * 2, words, note)
 		slot(column, root, root, name, x, y, w, h)
 		local lowest = y + h
 		if worn then
@@ -455,7 +672,7 @@ function InventoryLayout.solve(input: Input): Layout
 		if own or worn.rig then
 			y = holder(column, root, "rig", "Rig", nil, y)
 		end
-		local below = heading(column, x, y, px(240), "Pockets")
+		local below = headed(column, root, root, x, y, px(240), "Pockets")
 		if own then
 			local at = x + px(280)
 			heading(column, at, y, px(294), "Special", "Kept when you die")
@@ -496,12 +713,12 @@ function InventoryLayout.solve(input: Input): Layout
 	local box = layout.columns.worn
 	local y = top - (input.scroll.worn or 0)
 	local first, last = box.x + EDGE, box.x + box.w - EDGE
-	for _, place in if input.health then {} else WORN_SLOTS do
+	for _, place in WORN_SLOTS do
 		local x = if place.x then first + px(place.x) else last - px((place.right or 0) + (place.w or 0))
 		local w = if place.w then px(place.w) else last - x
 		slot("worn", input.person, input.person, place.slot, x, y + px(place.y), w, px(place.h))
 	end
-	layout.content.worn = if input.health then 0 else px(WORN_HEIGHT)
+	layout.content.worn = px(WORN_HEIGHT)
 
 	-- Column two: carried.
 	local start = top - (input.scroll.carried or 0)
@@ -531,7 +748,9 @@ function InventoryLayout.solve(input: Input): Layout
 		if piles > 1 then
 			y -= px(SPACE) - gap * 2 -- one heading for everything that lies around
 		else
-			y = heading("other", x, y, wide, title(root), if searching(root) then "Searching" else used(root))
+			-- On a body the pockets and bags say so themselves.
+			local more = root.id ~= "@person" and InventoryLayout.searching(root)
+			y = heading("other", x, y, wide, title(root), if more then SEARCHING else used(root))
 		end
 		if root.id == "@person" then
 			local w = (wide + gap) / 4
@@ -574,7 +793,7 @@ function InventoryLayout.solve(input: Input): Layout
 		end
 	end
 	layout.content.other = y - px(SPACE) - start
-	for _, root in input.others do
+	for _, root in { input.person, table.unpack(input.others) } do
 		local finding = root.finding
 		if finding == nil then
 			continue
@@ -582,6 +801,7 @@ function InventoryLayout.solve(input: Input): Layout
 		for _, zone in layout.zones do
 			if zone.holder == finding.holder and zone.slot == finding.slot and zone.grid == finding.grid then
 				layout.finding = {
+					column = zone.column,
 					x = zone.x + finding.x * cell,
 					y = zone.y + finding.y * cell,
 					w = if finding.slot then zone.w else finding.w * cell,
@@ -621,6 +841,16 @@ function InventoryLayout.closerAt(layout: Layout, x: number, y: number): string?
 	for _, closer in layout.closers do
 		if reachable(layout, closer, x, y) then
 			return closer.uid
+		end
+	end
+	return nil
+end
+
+-- The pocket, rig or bag to search whose name is at a point.
+function InventoryLayout.seekerAt(layout: Layout, x: number, y: number): Seeker?
+	for _, seeker in layout.seekers do
+		if reachable(layout, seeker, x, y) then
+			return seeker
 		end
 	end
 	return nil

@@ -193,13 +193,13 @@ local function ready(self: any, gear: Instance?): boolean
 	return self.here and passed > SOON or passed > LATE
 end
 
-local function needs(self: any): ({ string }, Items.Item?, GunTypes.Gun?)
-	local item, gun = Figure.held(self.trader)
+local function needs(trader: string?): ({ string }, Items.Item?, GunTypes.Gun?)
+	local item, gun = Figure.held(trader)
 	return if item then Pieces.needs(item.id, item) else {}, item, gun
 end
 
 local function arm(self: any)
-	local names, item, gun = needs(self)
+	local names, item, gun = needs(self.trader)
 	local now = table.concat(names, " ")
 	if now == self.gunNow then
 		return
@@ -219,8 +219,9 @@ local function arm(self: any)
 	for _, piece in if item then Pieces.of(Models.find, item.id, item) else {} do
 		local part = piece.part:Clone()
 		still(part)
+		part.Size *= Stand.GUN
 		part.Parent = self.model
-		table.insert(self.pieces, { part = part, at = piece.rest })
+		table.insert(self.pieces, { part = part, at = piece.rest + piece.rest.Position * (Stand.GUN - 1) })
 	end
 end
 
@@ -269,7 +270,7 @@ function Figure.changed(self: any): boolean
 	elseif self.model == nil or from ~= self.from or from:FindFirstChild("Gear") ~= self.gear then
 		return true
 	end
-	return self.trader == nil and table.concat((needs(self)), " ") ~= self.gunNow
+	return table.concat((needs(self.trader)), " ") ~= self.gunNow
 end
 
 function Figure.show(self: any, on: boolean)

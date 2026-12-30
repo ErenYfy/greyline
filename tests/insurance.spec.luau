@@ -10,6 +10,7 @@ local Kit = harness.shared("Inventory/Kit")
 local Money = harness.shared("Economy/Money")
 local Parcels = harness.shared("Economy/Parcels")
 local Sheet = harness.shared("Menu/Sheet")
+local Traders = harness.shared("Traders")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local ME = 1
@@ -115,6 +116,32 @@ return {
 		end
 		-- What came home isn't lost.
 		assert(#Insurance.lost(covered, person, {}) == 0)
+	end,
+	["a gun is one line with all its parts, and comes back with them"] = function()
+		local person = Inventory.new("@person", "me")
+		local gun = Traders.make("ar556_sentry", newUid)
+		person.parts = { primary = gun }
+		local parts = 0
+		Inventory.walk(gun, function()
+			parts += 1
+			return false
+		end)
+		local rows = Insurance.rows(person, ME)
+		assert(#rows == 1 and rows[1].open == 1 and rows[1].worth == Traders.value(gun), "what a trader asks")
+		local list, price = Insurance.open(person, ME, { "ar556_sentry" })
+		assert(#list == parts and price == rows[1].price)
+		gun.insured = ME
+		assert(Insurance.rows(person, ME)[1].open == 1, "only partly insured")
+		insureAll(person, ME)
+		local row = Insurance.rows(person, ME)[1]
+		assert(row.open == 0 and row.insured == 1 and row.price == 0)
+		local back = Insurance.lost(Insurance.covered(person, ME), Inventory.new("@person", "bare"), {})
+		local left = 0
+		Inventory.walk(back[1], function()
+			left += 1
+			return false
+		end)
+		assert(#back == 1 and left == parts, `{left} of {parts}`)
 	end,
 	["a parcel waits for its time and for room"] = function()
 		local parcels = {
