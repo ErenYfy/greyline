@@ -3,6 +3,7 @@
 -- new item or price may shift things a bit, but not turn the game around.
 -- Traders and hideout specs check that nobody earns by trading in circles.
 local harness = require("./harness")
+local street = require("./street")
 local Daily = harness.shared("Progress/Daily")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
@@ -15,11 +16,7 @@ local function uid(): string
 	return `e{made}`
 end
 
-local seed = 7
-local function random(): number
-	seed = (seed * 1103515245 + 12345) % 2147483648
-	return seed / 2147483648
-end
+local random = street.dice(7)
 
 local function best(item: any): number
 	if item.id == "marks" then
