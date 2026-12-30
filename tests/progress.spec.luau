@@ -380,7 +380,14 @@ return {
 	end,
 	["each map only has quests that can be finished there"] = function()
 		local old = 0
-		for places, least in { [""] = 60, station_street = 30, ["station_street,miners_flats"] = 36 } do
+		for places, least in
+			{
+				[""] = 60,
+				station_street = 30,
+				["station_street,miners_flats"] = 36,
+				["station_street,miners_flats,station"] = 44,
+			}
+		do
 			on(places)
 			local progress, offered = at(Levels.MAX), 0
 			for _, trader in Traders.list do

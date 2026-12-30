@@ -374,6 +374,38 @@ local list: { Types.Quest } = {
 		},
 		reward = { xp = 1450, marks = 40000, trust = 55 },
 	},
+	{
+		id = "qm_platform",
+		trader = "quartermaster",
+		name = "Waiting for a Train",
+		text = {
+			"People still go to the station with a suitcase, and wait.",
+			"Others wait there for the suitcases. Five of those.",
+		},
+		level = 3,
+		after = "qm_first",
+		tasks = {
+			{ kind = "kill", who = "enemy", count = 5, zone = "station" },
+		},
+		reward = { xp = 900, marks = 22000, trust = 35 },
+	},
+	{
+		id = "qm_loft",
+		trader = "quartermaster",
+		name = "A Good Seat",
+		text = {
+			"From the loft of the goods shed you see the road and the line.",
+			"Somebody used it before us. Put up a camera, and clear the station.",
+		},
+		thanks = "Crates with our stamp on them. Medicine for the town. Somebody was loading it back on.",
+		level = 10,
+		after = "qm_platform",
+		tasks = {
+			{ kind = "place", item = "trail_camera", spot = "goods_loft" },
+			{ kind = "kill", who = "enemy", count = 4, zone = "station" },
+		},
+		reward = { xp = 1900, marks = 46000, trust = 65 },
+	},
 
 	-- Doc Ilse: medicine and food, and who is missing
 	{
@@ -688,6 +720,38 @@ local list: { Types.Quest } = {
 		after = "ilse_meals",
 		tasks = { { kind = "fetch", item = "old_watch", name = "Signe's watch", spot = "flat_clock" } },
 		reward = { xp = 1300, marks = 28000, trust = 50 },
+	},
+	{
+		id = "ilse_post",
+		trader = "ilse",
+		name = "Never Delivered",
+		text = {
+			"The last mail came, and nobody carried it out. Soldiers read it first.",
+			"One letter is for me. It should be upstairs in the post office.",
+		},
+		thanks = "From the doctor at the mine, two days before. He asks how many beds I have.",
+		level = 6,
+		after = "ilse_meals",
+		tasks = {
+			{ kind = "fetch", item = "burial_ledger", name = "the letter", spot = "post_archive" },
+		},
+		reward = { xp = 1300, marks = 28000, trust = 50 },
+	},
+	{
+		id = "ilse_train",
+		trader = "ilse",
+		name = "Second Compartment",
+		text = {
+			"A man sat in the night train for days, and waited for it to leave.",
+			"He wrote a diary for his wife. She is in my cellar. Bring it to me.",
+		},
+		thanks = "She has read it twice. He thought she had taken the train before.",
+		level = 8,
+		after = "ilse_post",
+		tasks = {
+			{ kind = "fetch", item = "burial_ledger", name = "his diary", spot = "night_train" },
+		},
+		reward = { xp = 1600, marks = 38000, trust = 60 },
 	},
 
 	-- Tinker: parts and radios, and the trains of that night
@@ -1032,6 +1096,39 @@ local list: { Types.Quest } = {
 		},
 		reward = { xp = 3000, marks = 190000, trust = 30 },
 	},
+	{
+		id = "tinker_wire",
+		trader = "tinker",
+		name = "The Last Message",
+		text = {
+			"Nobody switched the telegraph off. Upstairs in the railway station.",
+			"The last message is still in the machine. Bring me the paper.",
+		},
+		thanks = "3:45. Hold the train, nobody boards. There is no name under it.",
+		level = 5,
+		after = "tinker_scrap",
+		tasks = {
+			{ kind = "fetch", item = "dispatcher_log", name = "the paper tape", spot = "telegraph" },
+		},
+		reward = { xp = 1200, marks = 28000, trust = 55 },
+	},
+	{
+		id = "tinker_red",
+		trader = "tinker",
+		name = "Red for Three Weeks",
+		text = {
+			"The signal at the station still shows red. Not by itself, I'd say.",
+			"Go up into the signal box. Take a picture, and leave a beacon.",
+		},
+		thanks = "He tied the lever down, and slept next to it. Afraid that somebody lets it go.",
+		level = 7,
+		after = "tinker_wire",
+		tasks = {
+			{ kind = "photo", spot = "signal_box" },
+			{ kind = "place", item = "signal_beacon", spot = "signal_box" },
+		},
+		reward = { xp = 1450, marks = 38000, trust = 65 },
+	},
 
 	-- Broker: money, keys, ways in and out, and who sold the town
 	{
@@ -1321,6 +1418,39 @@ local list: { Types.Quest } = {
 			{ kind = "kill", who = "enemy", count = 3, zone = "miners_flats" },
 		},
 		reward = { xp = 1600, marks = 43000, trust = 60 },
+	},
+	{
+		id = "broker_luggage",
+		trader = "broker",
+		name = "Left Luggage",
+		text = {
+			"The luggage office is closed. A client of mine still has the ticket.",
+			"A locked tin, on the table. Don't shake it.",
+		},
+		thanks = "You shook it. Everybody does.",
+		level = 6,
+		after = "broker_deposit",
+		tasks = {
+			{ kind = "fetch", item = "tea_tin", name = "the locked tin", spot = "left_luggage" },
+		},
+		reward = { xp = 1300, marks = 30000, trust = 50 },
+	},
+	{
+		id = "broker_safe",
+		trader = "broker",
+		name = "No Scratches",
+		text = {
+			"The safe in the ticket office was full on the last evening.",
+			"In the morning it stood open, and empty. Show me the door of it.",
+		},
+		thanks = "Opened with a key. There were two. One was in the town hall.",
+		level = 9,
+		after = "broker_luggage",
+		tasks = {
+			{ kind = "photo", spot = "ticket_safe" },
+			{ kind = "extract", count = 1 },
+		},
+		reward = { xp = 1750, marks = 42000, trust = 60 },
 	},
 }
 

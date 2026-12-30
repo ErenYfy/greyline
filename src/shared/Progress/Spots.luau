@@ -56,7 +56,7 @@ local function add(part: string, id: string, name: string, x: number, y: number,
 	)
 end
 
-local STREET, FLATS = "station_street", "miners_flats"
+local STREET, FLATS, STATION = "station_street", "miners_flats", "station"
 add(STREET, "n9_kitchen", "at the kitchen table in number 9", 29.2, 6.2, -22.6)
 add(STREET, "n9_attic", "at the chimney in the attic of number 9", 12.2, 27, -14.2)
 add(STREET, "n9_drawers", "in the chest of drawers in the front room of number 9", 8.2, 3.6, -14.8, true)
@@ -68,6 +68,13 @@ add(STREET, "burnt_house", "in the burnt house in Station Street", 62, 5, 48)
 add(FLATS, "flat_clock", "on the dresser in the old woman's flat, ground floor left", 13.5, 7.6, -7.4)
 add(FLATS, "flat_radio", "on the table with the radio, first floor right", 28, 17.8, -4.6)
 add(FLATS, "flat_balcony", "on the balcony of the lookout, third floor right", 30.6, 38.4, -36)
+add(STATION, "telegraph", "at the telegraph, upstairs in the railway station", 14.2, 17.6, -29.4)
+add(STATION, "ticket_safe", "at the safe in the ticket office of the railway station", 30.2, 2.6, -29)
+add(STATION, "left_luggage", "on the table in the luggage office of the railway station", 33.6, 3.8, -42.8)
+add(STATION, "signal_box", "at the desk up in the signal box", -56.6, 14.2, -47.9)
+add(STATION, "night_train", "in the second compartment of the train at the platform", 30.2, 3.7, -63.2)
+add(STATION, "goods_loft", "in the loft of the goods shed", 115, 12.2, -30)
+add(STATION, "post_archive", "on the table in the archive, upstairs in the post office", -18.2, 12.4, 143)
 
 local Spots = {}
 
