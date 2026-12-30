@@ -51,7 +51,6 @@ local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
 
 local GunController = {}
 
-local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
 local STOW_TIME = 0.28
@@ -137,7 +136,7 @@ function GunController.drop()
 		held.model:destroy()
 		RoundInHand.show(nil, nil)
 		-- They may have been aiming.
-		workspace.CurrentCamera.FieldOfView = FIELD_OF_VIEW
+		workspace.CurrentCamera.FieldOfView = Settings.get().fov
 		Settings.look(1, 0)
 		Effects.barrel(nil, 0)
 		held = nil
@@ -552,7 +551,7 @@ local function nod(camera: Camera)
 	if tread == nil then
 		return
 	end
-	local head = Tread.head(tread, Ease.smooth(aim))
+	local head = Tread.head(tread, Ease.smooth(aim), Settings.get().bob)
 	camera.CFrame *= CFrame.Angles(head.pitch - nodded, 0, 0) * CFrame.Angles(0, 0, head.roll)
 	nodded = head.pitch
 end
@@ -567,6 +566,8 @@ function GunController.jolt(strength: number)
 	)
 end
 
+local usualField = 0 -- the last one from the settings that the camera got
+
 function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
@@ -580,9 +581,16 @@ function GunController.step(dt: number)
 	elseif h == nil or stowed >= 1 then
 		FreeHand.step(camera.CFrame, nil, GunController.handsBusy())
 	end
+	local field = Settings.get().fov
 	if h == nil then
+		-- Only when it was set anew: other cameras have their own.
+		if field ~= usualField then
+			usualField = field
+			camera.FieldOfView = field
+		end
 		return
 	end
+	usualField = field
 	local now = os.clock()
 	local kick = Kickback.step(kickback, dt, moved)
 	climbCamera(camera, kick)
@@ -610,7 +618,7 @@ function GunController.step(dt: number)
 	end
 	stepRest(camera, now)
 	local shown = Ease.smooth(aim)
-	camera.FieldOfView = FIELD_OF_VIEW * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
+	camera.FieldOfView = field * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
 	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
 
 	local pose = GunPose.solve(h.gun, {

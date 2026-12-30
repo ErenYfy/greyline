@@ -82,13 +82,21 @@ return {
 	end,
 	["every value on the settings page can be clicked, on small screens too"] = function()
 		for _, size in { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 } } do
-			local sheet = SettingsLayout.solve({
-				width = size[1],
-				height = size[2],
-				settings = Settings.clean(nil),
-			})
 			local seen: { [string]: number } = {}
-			for _, e in sheet do
+			local all: { { sheet: any, e: any } } = {}
+			for _, tab in SettingsLayout.TABS do
+				local sheet = SettingsLayout.solve({
+					width = size[1],
+					height = size[2],
+					settings = Settings.clean(nil),
+					tab = tab.id,
+				})
+				for _, e in sheet do
+					table.insert(all, { sheet = sheet, e = e })
+				end
+			end
+			for _, each in all do
+				local sheet, e = each.sheet, each.e
 				if e.action then
 					local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
 					assert(action == e.action, `{e.action.name} is covered at {size[1]}`)
@@ -98,11 +106,15 @@ return {
 					seen[id] = (seen[id] or 0) + 1
 					if e.action.name == "set" then
 						local new: any = Settings.clean({ [arg.id] = arg.value })
-						assert(near(new[arg.id], arg.value), `{arg.id} {arg.value}`)
+						assert(
+							new[arg.id] == arg.value
+								or type(arg.value) == "number" and near(new[arg.id], arg.value),
+							`{arg.id} {arg.value}`
+						)
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 11)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 33)
 		end
 	end,
 	["settings are saved and come back in the next raid"] = function()

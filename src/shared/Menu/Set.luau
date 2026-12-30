@@ -31,12 +31,19 @@ Set.AIR = {
 	ExposureCompensation = 0.35,
 } :: { [string]: any }
 
--- Back from a raid: a table between the soldier and the camera, for what they
--- brought. Its top, in studs around its middle.
+-- A trader's table, between them and the camera. Its top, in studs around its middle.
 Set.TABLE = { x = 0, y = 2.82, z = 3.3, w = 5.4, d = 3 }
 
--- With `home` it is where a soldier comes back to.
-function Set.sketch(home: boolean?): Sketch.Sketch
+local BOARDS: { { colour: Sketch.Colour, longer: number, off: number, lower: number } } = {
+	{ colour = { 104, 88, 68 }, longer = 0.05, off = -0.1, lower = 0 },
+	{ colour = { 122, 104, 80 }, longer = 0.16, off = 0.05, lower = 0.012 },
+	{ colour = { 96, 80, 62 }, longer = 0.08, off = 0.12, lower = 0 },
+	{ colour = { 116, 98, 74 }, longer = 0.2, off = -0.06, lower = 0.008 },
+	{ colour = { 108, 90, 68 }, longer = 0.1, off = 0.04, lower = 0 },
+}
+
+-- With `stall` there is the table that a trader stands behind.
+function Set.sketch(stall: boolean?): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	s:box("concrete", FLOOR, { WEST, -1, FAR }, { EAST, 0, NEAR })
 	s:box("concrete", RIB, { WEST, HIGH, FAR }, { EAST, HIGH + 1, NEAR })
@@ -95,23 +102,22 @@ function Set.sketch(home: boolean?): Sketch.Sketch
 		s:light(-1.5, HIGH - 1.6, z, 18, 0.6, WARM)
 	end
 	s:light(-0.5, 6, FAR + 10, 40, 1.6, COLD)
-	if home then
+	if stall then
 		local t = Set.TABLE
 		s:prop("wood_crate", t.x - 1.15, 0.01, t.z - 0.05, 1, 0.98)
 		s:prop("wood_crate", t.x + 1.15, 0.01, t.z - 0.05, -1, 0.98)
-		-- A blanket over both, hanging down a little at the front.
-		s:box(
-			"cloth",
-			BLANKET,
-			{ t.x - t.w / 2 - 0.15, t.y - 0.02, t.z - t.d / 2 - 0.1 },
-			{ t.x + t.w / 2 + 0.15, t.y + 0.06, t.z + t.d / 2 + 0.1 }
-		)
-		s:box(
-			"cloth",
-			BLANKET,
-			{ t.x - t.w / 2 - 0.15, t.y - 0.75, t.z + t.d / 2 + 0.04 },
-			{ t.x + t.w / 2 + 0.15, t.y + 0.05, t.z + t.d / 2 + 0.12 }
-		)
+		-- Old planks across both, none as long or as brown as the next.
+		local deep = (t.d + 0.2) / #BOARDS
+		for i, board in BOARDS do
+			local z = t.z - (t.d + 0.2) / 2 + (i - 1) * deep
+			local half = t.w / 2 + board.longer
+			s:box(
+				"planks",
+				board.colour,
+				{ t.x - half + board.off, t.y - 0.12, z + 0.02 },
+				{ t.x + half + board.off, t.y + 0.06 - board.lower, z + deep - 0.02 }
+			)
+		end
 		s:light(t.x + 0.4, 6.6, t.z + 1.8, 8, 0.9, WARM)
 	end
 	return s
@@ -126,7 +132,7 @@ local CANVAS: { [string]: Sketch.Colour } = {
 }
 
 -- What stands behind a trader, who is where the soldier is otherwise: a canvas
--- hung across the tunnel, and what they live from. It goes with the `home` set.
+-- hung across the tunnel, and what they live from. It goes with the set that has the table.
 function Set.stall(trader: string): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)
 	local z = -5.6
@@ -161,6 +167,36 @@ function Set.stall(trader: string): Sketch.Sketch
 	return s
 end
 
+-- What is seen behind the gun that is worked on, from the camera's place: a plain
+-- dark wall with a pool of light in its middle, so that a black gun stands out and
+-- nothing else does. Tools and shelves behind it were only in the way.
+function Set.workshop(): Sketch.Sketch
+	local s = Sketch.new(0, 0, 0)
+	local z, floor, roof = -19, -6.2, 6.4
+	local wall: Sketch.Colour, low: Sketch.Colour = { 62, 64, 64 }, { 40, 45, 43 }
+	local rib: Sketch.Colour, pipe: Sketch.Colour = { 50, 52, 52 }, { 44, 44, 42 }
+	s:box("paint", wall, { -20, -1.5, z - 1 }, { 20, roof, z })
+	s:box("paint", low, { -20, floor, z - 1 }, { 20, -1.5, z + 0.05 })
+	s:box("concrete", low, { -20, floor - 1, z }, { 20, floor, 4 })
+	s:box("concrete", low, { -20, roof, z }, { 20, roof + 1, 4 })
+	for _, x in { -7.2, 6 } do
+		s:box("concrete", rib, { x, floor, z }, { x + 0.8, roof, z + 0.7 })
+	end
+	s:box("steel", pipe, { -20, 3.3, z + 0.7 }, { 20, 3.42, z + 0.82 })
+	s:box("steel", pipe, { -20, 3.55, z + 0.7 }, { 20, 3.75, z + 0.9 })
+	s:overlay("leak", -3, 2.2, z + 0.02, 2.4, 5, "south")
+	s:light(0.8, 1.4, z + 6.5, 13, 0.3, { 255, 240, 222 })
+	return s
+end
+
+-- The lamps on that gun: over the camera's shoulder, from the other side, and
+-- from behind along its edges. They don't reach the wall.
+Set.GUN_LAMPS = {
+	{ at = { -4, 5, -1.5 }, range = 14, bright = 2.3, colour = { 255, 244, 228 } },
+	{ at = { 6, 0.5, -3 }, range = 13, bright = 1.1, colour = WARM },
+	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 2.4, colour = COLD },
+} :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
+
 -- Where the soldier has to be on the screen, as shares of it, and how they are
 -- looked at: `turn` is the camera to the left, `tip` up, in degrees.
 export type Shot = { x: number, top: number, bottom: number, field: number, turn: number, tip: number }
@@ -168,16 +204,51 @@ export type Shot = { x: number, top: number, bottom: number, field: number, turn
 -- The main menu: right of the middle, whole, with the tunnel behind them.
 Set.MENU = { x = 0.61, top = 0.19, bottom = 0.965, field = 32, turn = 3, tip = -4 } :: Shot
 
+-- A page of the lobby with something on both sides of the soldier.
+Set.BESIDE = { x = 0.538, top = 0.2, bottom = 0.9, field = 32, turn = 3, tip = -4 } :: Shot
+
+-- The insurance: between the table and what is on its way.
+Set.INSURED = { x = 0.587, top = 0.22, bottom = 0.86, field = 32, turn = 3, tip = -4 } :: Shot
+
+-- What they wear: bigger, at the right.
+Set.WORN = { x = 0.815, top = 0.13, bottom = 0.92, field = 32, turn = 3, tip = -4 } :: Shot
+
 -- The introduction: at the right edge, the words are left of them.
 Set.INTRO = { x = 0.82, top = 0.14, bottom = 1.02, field = 32, turn = 12, tip = -4 } :: Shot
 
--- Back home: closer and from higher up, so that the table is seen from above.
-Set.HOME = { x = 0.67, top = 0.06, bottom = 0.76, field = 34, turn = 0, tip = -24 } :: Shot
+-- Out of a raid: in the middle, whole, between the word over them and the button.
+Set.OUT = { x = 0.5, top = 0.235, bottom = 0.885, field = 32, turn = 3, tip = -4 } :: Shot
 
--- A trader: from the belt up over their table, right of the shelf and above the deal.
-Set.TRADE = { x = 0.79, top = 0.1, bottom = 0.8, field = 34, turn = 0, tip = -14 } :: Shot
+-- Who goes into the raid: two of them side by side, this many studs from the middle.
+Set.WHO = { x = 0.5, top = 0.17, bottom = 0.92, field = 32, turn = 0, tip = -4 } :: Shot
+Set.APART = 2.75
 
 local TALL = 5.5 -- feet to helmet
+
+local CROWN, CHEST = 5.55, 3.05 -- how high a portrait starts and ends
+local CLOSE = 30 -- its field of view: with more, a face at the edge of the screen gets wide
+
+-- Head and shoulders of who stands there, filling a box on the screen: its
+-- middle, top and bottom as shares of it. They are looked at from the front,
+-- wherever on the screen the box is.
+function Set.portrait(x: number, top: number, bottom: number, aspect: number): Shot
+	local stud = (bottom - top) / (CROWN - CHEST)
+	local feet = bottom + CHEST * stud
+	local half = math.tan(math.rad(CLOSE / 2))
+	return {
+		x = x,
+		top = feet - TALL * stud,
+		bottom = feet,
+		field = CLOSE,
+		turn = math.deg(math.atan((2 * x - 1) * half * aspect)),
+		tip = -3 - math.deg(math.atan((1 - top - bottom) * half)),
+	}
+end
+
+-- Where somebody `studs` beside the soldier's place is on the screen, 0 to 1.
+function Set.beside(shot: Shot, aspect: number, studs: number): number
+	return shot.x + studs * (shot.bottom - shot.top) / TALL / aspect
+end
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.
 function Set.camera(shot: Shot, aspect: number): CFrame

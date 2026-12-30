@@ -1,9 +1,9 @@
 --!strict
 -- The place behind the main menu and the inventory in the lobby (Menu/Set), with
 -- your soldier in it. On the player's own screen only.
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Figure = require("./Figure")
@@ -16,30 +16,25 @@ local MenuPlace = {}
 
 local FLY = 0.55 -- seconds from one view to the next
 
--- In a raid it stands far above the map, with a table for what was brought out.
+-- In a raid it stands far above the map.
 local PLACE = CFrame.new(0, 3000, 0)
 
-type Place = { root: Folder?, asked: boolean, figure: Figure.Figure? }
+type Place = { root: Folder?, asked: boolean, figure: Figure.Figure?, drifter: Figure.Figure? }
 
 local function empty(): Place
-	return { root = nil, asked = false, figure = nil }
+	return { root = nil, asked = false, figure = nil, drifter = nil }
 end
 
 local lobby = empty()
-local back = empty() -- the one with the table
+local back = empty() -- the same after a raid
 local stalls: { [string]: Place } = {} -- by trader
-local home = false -- the one with the table is meant now
+local home = false -- that one is meant now
 local trader: string? = nil -- or this trader's
 local shown: Folder? = nil
-local before: { [string]: any }? = nil -- the Lighting of the rest of the game
-local ours: { [string]: any } = {} -- and what it was made
+local air = Air.new(Set.AIR)
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
-
-local function value(number: any): any
-	return if type(number) == "table" then Color3.fromRGB(number[1], number[2], number[3]) else number
-end
 
 local function meant(): Place
 	if trader == nil then
@@ -55,7 +50,7 @@ local function build(): Place
 	if place.root then
 		return place
 	end
-	local sketch = Set.sketch(home or trader ~= nil)
+	local sketch = Set.sketch(trader ~= nil)
 	local names = Builder.needs({ sketch })
 	local stall = if trader then Set.stall(trader) else nil
 	if stall then
@@ -93,36 +88,19 @@ local function build(): Place
 	return place
 end
 
--- The weather on the server goes on, so this has to be said again and again.
-local function light()
-	local old = before or {}
-	for name, number in Set.AIR do
-		local is = (Lighting :: any)[name]
-		if is ~= ours[name] then
-			old[name] = is;
-			(Lighting :: any)[name] = value(number)
-			ours[name] = (Lighting :: any)[name] -- rounded the way Lighting does
-		end
-	end
-	before = old
-end
-
 local function enter()
-	if before == nil then
-		ours = {}
+	if air.before == nil then
 		now, from, flown = goal, goal, 1
 		if home then
 			Stand.place = PLACE
 		end
 	end
-	light()
+	air:put()
 end
 
 -- For the raid: from now on the place somebody comes back to, until it is hidden.
--- Returns where its middle is.
-function MenuPlace.home(): CFrame
+function MenuPlace.home()
 	home = true
-	return PLACE
 end
 
 -- Gets everything that is needed. True once it is all there.
@@ -140,17 +118,18 @@ function MenuPlace.stall(id: string?): Folder?
 	return if id then meant().root else nil
 end
 
+-- The next view is there at once.
+function MenuPlace.cut()
+	cut = true
+end
+
 -- Something else is shown: the light is as it was.
 function MenuPlace.hide()
-	local old = before
-	if old == nil then
+	if air.before == nil then
 		return
 	end
-	before = nil
+	air:away()
 	Stand.place = CFrame.identity
-	for name, number in old do
-		(Lighting :: any)[name] = number
-	end
 	if shown then
 		shown.Parent = nil
 		shown = nil
@@ -163,8 +142,10 @@ function MenuPlace.hide()
 	end
 end
 
--- One frame. `shot` says where on the screen the soldier has to be.
-function MenuPlace.frame(dt: number, shot: Set.Shot)
+-- One frame. `shot` says where on the screen the soldier has to be; `alone` is
+-- the place without them. `side` moves them that many studs, and with `drifter`
+-- one of those stands there too, beside the middle by as much.
+function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?, side: number?, drifter: number?)
 	if shot.x ~= goal.x or shot.top ~= goal.top or shot.bottom ~= goal.bottom then
 		from, goal, flown = now, shot, 0
 	end
@@ -196,7 +177,19 @@ function MenuPlace.frame(dt: number, shot: Set.Shot)
 		place.root.Parent = workspace
 	end
 	if place.figure then
+		place.figure.side = side or 0
 		place.figure:frame(os.clock())
+		place.figure:show(not alone)
+	end
+	if drifter and place.root and place.drifter == nil then
+		place.drifter = Figure.new(place.root, "drifter")
+	end
+	if place.drifter then
+		if drifter then
+			place.drifter.side = drifter
+			place.drifter:frame(os.clock() + 1.3) -- they don't breathe as one
+		end
+		place.drifter:show(drifter ~= nil)
 	end
 end
 

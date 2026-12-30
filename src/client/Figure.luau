@@ -5,6 +5,7 @@
 --
 -- In the raid it copies your character. The lobby has none, so there it copies
 -- ReplicatedStorage.Mannequins.<user id>. A trader is one too (client/Keepers).
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,28 +19,48 @@ local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 export type Figure = {
+	side: number, -- studs beside its place
 	frame: (self: Figure, seconds: number) -> (), -- as often as it should move
+	show: (self: Figure, on: boolean) -> (),
 	destroy: (self: Figure) -> (),
 }
 
 local Figure = {}
 Figure.__index = Figure
 
+local TINY, CLEAR = 0.03, 0.97 -- the copies that fetch pictures: size and transparency
+local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
+
 -- The gun in the hands is the first of these.
 local HELD = { "primary", "secondary", "holster" }
 
-local function subject(): Model?
-	local player = Players.LocalPlayer
+local function mannequin(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
-	local model = player.Character or (folder and folder:FindFirstChild(tostring(player.UserId)))
+	return folder and folder:FindFirstChild(tostring(Players.LocalPlayer.UserId))
+end
+
+local function subject(): Model?
+	local model = Players.LocalPlayer.Character or mannequin()
 	return if model and model:IsA("Model") then model else nil
 end
 
-local function held(): (Items.Item?, GunTypes.Gun?)
+-- The gun they have in the hands. After dying it's the one they had (client/Ending).
+function Figure.held(trader: string?): (Items.Item?, GunTypes.Gun?)
+	if trader then
+		local item = Keepers.gun(trader)
+		return item, if item then Guns.get(item.id) else nil
+	end
 	local person = InventoryClient.person()
-	local worn: { [string]: Items.Item } = person and person.parts or {}
+	if person == nil then
+		local old = mannequin()
+		local text = old and old:GetAttribute("Gun")
+		local item = if type(text) == "string" then Written.read(text) else nil
+		return item, item and Guns.get(item.id)
+	end
+	local worn: { [string]: Items.Item } = person.parts or {}
 	for _, slot in HELD do
 		local item = worn[slot]
 		local gun = item and Guns.get(item.id)
@@ -50,16 +71,23 @@ local function held(): (Items.Item?, GunTypes.Gun?)
 	return nil, nil
 end
 
--- With `trader` it is one of them, who stands behind their table.
+-- With `trader` it is one of client/Keepers: with empty hands they stand behind
+-- their table, with a gun like a soldier.
 function Figure.new(parent: Instance, trader: string?): Figure
 	local self = setmetatable({
 		parent = parent,
 		trader = trader,
+		side = 0,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
 		gear = nil :: Instance?,
 		body = {} :: { [string]: BasePart },
 		worn = {} :: { { part: BasePart, body: string, at: CFrame } },
+		next = nil :: Instance?, -- what it changes into as soon as its pictures are here
+		trial = nil :: Model?,
+		since = 0,
+		bare = nil :: number?, -- since when the one it copies has had no gear
+		here = false,
 		gun = nil :: GunTypes.Gun?,
 		gunNow = "",
 		pieces = {} :: { { part: BasePart, at: CFrame } },
@@ -113,8 +141,59 @@ local function dress(self: any, from: Model, gear: Instance?)
 	model.Parent = self.parent
 end
 
+-- Pictures of new clothes only come once something in view wears them, and until
+-- then all of it is white. So small, nearly clear copies are held in front of
+-- the old clothes for a moment.
+local function ask(self: any, gear: Instance)
+	if self.trial then
+		self.trial:Destroy()
+	end
+	local trial = Instance.new("Model")
+	trial.Name = "Trial"
+	local pictures: { Instance } = {}
+	local chest = self.body.UpperTorso
+	for _, source in gear:GetChildren() do
+		if source:IsA("BasePart") and chest then
+			local part = source:Clone()
+			still(part)
+			part.Size *= TINY
+			part.Transparency = CLEAR
+			part.CastShadow = false
+			part.CFrame = chest.CFrame * CFrame.new(0, 0, -1.6)
+			part.Parent = trial
+			table.insert(pictures, part)
+		end
+	end
+	trial.Parent = self.parent
+	self.trial, self.next, self.since, self.here = trial, gear, os.clock(), false
+	task.spawn(function()
+		ContentProvider:PreloadAsync(pictures)
+		if self.trial == trial then
+			self.here = true
+		end
+	end)
+end
+
+-- Whether the clothes in `gear` can be put on now.
+local function ready(self: any, gear: Instance?): boolean
+	if gear == nil then
+		-- A mannequin made anew stands there bare until client/Wear has dressed it.
+		self.bare = self.bare or os.clock()
+		return self.model == nil or os.clock() - self.bare > LATE
+	end
+	self.bare = nil
+	if self.model == nil or #self.worn == 0 then
+		return true -- better white than nobody, or somebody without a head
+	elseif self.next ~= gear then
+		ask(self, gear)
+		return false
+	end
+	local passed = os.clock() - self.since
+	return self.here and passed > SOON or passed > LATE
+end
+
 local function arm(self: any)
-	local item, gun = held()
+	local item, gun = Figure.held(self.trader)
 	local names = if item then Pieces.needs(item.id, item) else {}
 	local now = table.concat(names, " ")
 	if now == self.gunNow then
@@ -149,30 +228,49 @@ function Figure.frame(self: any, seconds: number)
 	-- New gear always comes as a new folder (client/Wear).
 	local gear = from:FindFirstChild("Gear")
 	if self.model == nil or from ~= self.from or gear ~= self.gear then
-		dress(self, from, gear)
+		if ready(self, gear) then
+			dress(self, from, gear)
+			if self.trial then
+				self.trial:Destroy()
+			end
+			self.trial, self.next = nil, nil
+		end
 	end
 	local pose
-	if self.trader then
+	if self.trader and Keepers.gun(self.trader) == nil then
 		pose = Stand.trade(seconds)
 	else
 		arm(self)
 		pose = Stand.pose(self.gun, seconds)
 	end
+	local aside = Vector3.new(self.side, 0, 0)
 	for name, part in self.body do
-		part.CFrame = pose.parts[name]
+		part.CFrame = pose.parts[name] + aside
 	end
 	for _, each in self.worn do
-		each.part.CFrame = pose.parts[each.body] * each.at
+		each.part.CFrame = pose.parts[each.body] * each.at + aside
 	end
 	local gun = pose.gun
 	if gun then
 		for _, piece in self.pieces do
-			piece.part.CFrame = gun * piece.at
+			piece.part.CFrame = gun * piece.at + aside
 		end
 	end
 end
 
+function Figure.show(self: any, on: boolean)
+	local model: Model? = self.model
+	local to = if on then self.parent else nil
+	if model and model.Parent ~= to then
+		model.Parent = to
+	end
+end
+
 function Figure.destroy(self: any)
+	if self.trial then
+		self.trial:Destroy()
+		self.trial = nil
+	end
 	if self.model then
 		self.model:Destroy()
 		self.model = nil

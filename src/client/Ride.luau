@@ -31,6 +31,11 @@ local FRONT = { Vector3.new(-2.9, 2.5, -15.7), Vector3.new(2.9, 2.5, -15.7) }
 local BACK = { Vector3.new(-3.5, 2.8, 15.7), Vector3.new(3.5, 2.8, 15.7) }
 
 type Lamp = { at: Vector3, holder: Part, glow: BillboardGui, size: number, front: boolean, light: Light }
+local GLASS = Color3.fromRGB(116, 18, 13) -- of a lamp at the back that isn't braking
+local ARCH = { x = 1.05, up = 0.7, tall = 2.9, long = 4.4 } -- the dark behind a wheel, from its middle
+local NOSE, TAIL, TRACK = 9.6, 8.4, 3.78 -- studs from the middle to the wheels: ahead, behind, across
+local LEANS = 0.05 -- radians it tips sideways at most, or a kerb would throw it over
+local STEP = 1.3 -- how far the road may be from where it's said to be
 local INSIDE = { Vector3.new(0, 8.2, -7), Vector3.new(0, 8.2, 7) } -- under its roof
 
 type Wheel = { part: BasePart, at: CFrame }
@@ -41,6 +46,11 @@ type Bus = {
 	body: { Wheel },
 	wheels: { Wheel },
 	lamps: { Lamp },
+	shade: Part, -- its shadow on the road, or it seems to float
+	touches: { Wheel }, -- and the darker one under each wheel
+	rise: number, -- the road here, above the straight line
+	tip: number, -- nose up
+	roll: number, -- right side up
 	whole: number, -- seconds it had to come
 	stands: number, -- when it has to be there (os.clock)
 	begun: number, -- how far it was already
@@ -100,6 +110,68 @@ local function lamp(at: Vector3, front: boolean, parent: Instance): Lamp
 	}
 end
 
+-- No light from above in the mist, so the dark under it is painted.
+local function shadow(parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name, part.Anchored = "Shade", true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Size, part.Transparency = Vector3.new(11, 0.05, 32), 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.LightInfluence = Enum.NormalId.Top, 0
+	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 10
+	-- Dark in the middle, nothing at the edges, along and across.
+	for _, turn in { 0, 90 } do
+		local dark = Instance.new("Frame")
+		dark.Size, dark.BorderSizePixel = UDim2.fromScale(1, 1), 0
+		dark.BackgroundColor3 = Color3.new(0, 0, 0)
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = turn
+		local edge = if turn == 0 then 0.3 else 0.12
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(edge, if turn == 0 then 0.35 else 0.75),
+			NumberSequenceKeypoint.new(1 - edge, if turn == 0 then 0.35 else 0.75),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		fade.Parent = dark
+		dark.Parent = gui
+	end
+	gui.Parent = part
+	part.Parent = parent
+	return part
+end
+
+-- Where a wheel stands on the road it is darkest.
+local function touch(wheel: CFrame, parent: Instance): Wheel
+	local part = Instance.new("Part")
+	part.Name, part.Anchored = "Touch", true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Size, part.Transparency = Vector3.new(2.6, 0.05, 4.6), 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.LightInfluence = Enum.NormalId.Top, 0
+	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 20
+	local dark = Instance.new("ImageLabel")
+	dark.Size, dark.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+	dark.Image, dark.ImageColor3 = Pictures.puff("glow") or "", Color3.new(0, 0, 0)
+	dark.Parent = gui
+	gui.Parent = part
+	part.Parent = parent
+	return { part = part, at = CFrame.new(wheel.X, 0.09, wheel.Z) }
+end
+
+-- Behind a wheel one would look right through the bus.
+local function liner(wheel: CFrame, parent: Instance): Wheel
+	local part = Instance.new("Part")
+	part.Name, part.Anchored = "Arch", true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Material, part.Color = Enum.Material.SmoothPlastic, Color3.fromRGB(12, 12, 12)
+	part.Size = Vector3.new(0.1, ARCH.tall, ARCH.long)
+	part.Parent = parent
+	local at = wheel.Position
+	local x = at.X - math.sign(at.X) * ARCH.x
+	return { part = part, at = CFrame.new(x, at.Y + ARCH.up, at.Z) }
+end
+
 local function build(from: Vector3, to: Vector3)
 	local folder = Instance.new("Model")
 	folder.Name = "Ride"
@@ -110,6 +182,11 @@ local function build(from: Vector3, to: Vector3)
 		body = {},
 		wheels = {},
 		lamps = {},
+		shade = shadow(folder),
+		touches = {},
+		rise = 0,
+		tip = 0,
+		roll = 0,
 		whole = Pose.TIME,
 		stands = 0,
 		begun = 0,
@@ -149,11 +226,19 @@ local function build(from: Vector3, to: Vector3)
 				part.Anchored = true
 				part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 				if string.find(part.Name, "^lamps_") then
-					part.Material = Enum.Material.Neon
-					part.Color = if string.find(part.Name, "front") then WARM else RED
+					local front = string.find(part.Name, "front") ~= nil
+					part.Material = if front then Enum.Material.Neon else Enum.Material.SmoothPlastic
+					part.Color = if front then WARM else GLASS
 				end
 				local bit = { part = part, at = home:ToObjectSpace(part.CFrame) }
 				table.insert(if string.find(part.Name, "^wheel") then new.wheels else new.body, bit)
+			end
+		end
+		for _, wheel in new.wheels do
+			table.insert(new.body, liner(wheel.at, copy))
+			-- A wheel is several pieces, and one of them is its tyre.
+			if string.find(wheel.part.Name, "rubber") then
+				table.insert(new.touches, touch(wheel.at, copy))
 			end
 		end
 		copy.Name = "Bus"
@@ -174,15 +259,42 @@ local function remove()
 	end
 end
 
+-- How high the road really is under the wheels: it isn't one straight slope.
+local function road(now: Bus, at: CFrame): CFrame
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris"
+	local function under(right: number, ahead: number): number
+		local spot = (at * CFrame.new(right, 0, -ahead)).Position
+		local hit = workspace:Raycast(spot + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0), params)
+		local up = if hit then hit.Position.Y - spot.Y else 0
+		return if math.abs(up) < STEP then up else 0
+	end
+	local a, b = under(-TRACK, NOSE), under(TRACK, NOSE)
+	local c, d = under(-TRACK, -TAIL), under(TRACK, -TAIL)
+	local tip = math.atan((a + b - c - d) / 2 / (NOSE + TAIL))
+	local roll = math.clamp(math.atan((b + d - a - c) / (TRACK * 4)), -LEANS, LEANS)
+	local rise = ((a + b) * TAIL + (c + d) * NOSE) / 2 / (NOSE + TAIL)
+	now.rise += (rise - now.rise) * 0.2
+	now.tip += (tip - now.tip) * 0.2
+	now.roll += (roll - now.roll) * 0.2
+	return CFrame.new(0, now.rise, 0) * at * CFrame.Angles(now.tip, 0, now.roll)
+end
+
 -- Puts it at `at`, `rolled` studs after it began to roll.
 local function place(now: Bus, at: CFrame, rolled: number, bright: number, brakes: number)
 	local parts: { BasePart }, places: { CFrame } = {}, {}
+	at = road(now, at)
+	now.shade.CFrame = at * CFrame.new(0, 0.07, 0)
 	-- The engine shakes it a little.
 	local shake = math.noise(os.clock() * 9, 3) * 0.03
 	local body = at * CFrame.new(0, shake, 0) * CFrame.Angles(-brakes * 0.012, 0, shake * 0.12)
 	for _, bit in now.body do
 		table.insert(parts, bit.part)
 		table.insert(places, body * bit.at)
+	end
+	for _, bit in now.touches do
+		table.insert(parts, bit.part)
+		table.insert(places, at * bit.at)
 	end
 	local turn = CFrame.Angles(-rolled / RADIUS, 0, 0)
 	for _, bit in now.wheels do
@@ -197,7 +309,7 @@ local function place(now: Bus, at: CFrame, rolled: number, bright: number, brake
 		one.holder.CFrame = body * CFrame.new(one.at) * facing
 		local to = eye - one.holder.Position
 		local ahead = math.max(0, one.holder.CFrame.LookVector:Dot(to.Unit))
-		local power = if one.front then bright else bright * (0.6 + brakes)
+		local power = if one.front then bright else bright * (0.3 + 0.7 * brakes)
 		one.light.Brightness = power * (if one.front then 1.1 else 0.35)
 		-- Mist makes the glow of a lamp bigger the further it is away.
 		local size = one.size * (0.6 + 0.4 * power) * (1 + math.min(to.Magnitude, 220) * 0.012)
@@ -214,6 +326,16 @@ end
 
 -- Shows as much of the body as the mist would; the lamps come first.
 local function appear(now: Bus, seen: number)
+	local under = now.shade:FindFirstChildOfClass("SurfaceGui")
+	if under then
+		under.Enabled = seen > 0.7
+	end
+	for _, bit in now.touches do
+		local gui = bit.part:FindFirstChildOfClass("SurfaceGui")
+		if gui then
+			gui.Enabled = seen > 0.7
+		end
+	end
 	for _, list in { now.body, now.wheels } do
 		for _, bit in list do
 			bit.part.LocalTransparencyModifier = 1 - seen

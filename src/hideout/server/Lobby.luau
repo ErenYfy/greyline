@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
@@ -26,12 +27,23 @@ local LOOK = 2 -- seconds between looks at how full the raid is
 
 local book: Squads.Book = Squads.new()
 local names: { [number]: string } = {} -- also of those away in a raid
+local levels: { [number]: number } = {}
 local trips: { [Squads.Squad]: Trip } = {}
 local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
 local limit = RateLimiter.new(4, 8)
 
 local function say(player: Player, why: string)
 	Net.event("LobbyNo"):FireClient(player, why)
+end
+
+-- Kept for those who are away in a raid too.
+local function levelOf(id: number): number?
+	local player = Players:GetPlayerByUserId(id)
+	local data = player and Saves.data(player)
+	if data then
+		levels[id] = Quests.level(data.progress)
+	end
+	return levels[id]
 end
 
 local function view(player: Player): View?
@@ -47,13 +59,17 @@ local function view(player: Player): View?
 			name = names[member.id] or "?",
 			ready = member.ready,
 			away = member.awaySince ~= nil,
+			level = levelOf(member.id),
 		})
 	end
 	local invites: { LobbyLayout.Person } = {}
 	local asked: { [number]: boolean } = {}
 	for _, invite in book.invites do
 		if invite.to == me then
-			table.insert(invites, { id = invite.from, name = names[invite.from] or "?" })
+			table.insert(
+				invites,
+				{ id = invite.from, name = names[invite.from] or "?", level = levelOf(invite.from) }
+			)
 		elseif invite.from == me then
 			asked[invite.to] = true
 		end
@@ -62,7 +78,10 @@ local function view(player: Player): View?
 	for _, other in Players:GetPlayers() do
 		local id = other.UserId
 		if id ~= me and Squads.of(book, id) ~= squad and names[id] and not leaving[id] then
-			table.insert(others, { id = id, name = names[id], asked = asked[id] == true })
+			table.insert(
+				others,
+				{ id = id, name = names[id], asked = asked[id] == true, level = levelOf(id) }
+			)
 		end
 	end
 	local trip = trips[squad]
@@ -286,6 +305,7 @@ function Lobby.start()
 	Travel.start()
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
+	Saves.onLoaded(tellAll) -- level and drifters are known from here on
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end

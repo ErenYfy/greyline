@@ -28,8 +28,8 @@ export type Way = "above" | "room" | "walk"
 
 local HideoutPlace = {}
 
-local ABOVE = CFrame.lookAt(Vector3.new(16, 112, 98), Vector3.new(16, 0, 1))
-local ABOVE_FIELD, FIELD = 36, 66
+local ABOVE = CFrame.lookAt(Place.above.eye, Place.above.at)
+local ABOVE_FIELD, FIELD = Place.above.field, 66
 local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
@@ -45,8 +45,11 @@ local AIR: { [string]: any } = {
 	EnvironmentDiffuseScale = 0,
 	EnvironmentSpecularScale = 0.2,
 	ExposureCompensation = 0.4,
+	-- From above it is 160 studs away: nothing of it may drown in mist.
+	FogStart = 400,
+	FogEnd = 4000,
 }
-local DARK = Color3.fromRGB(70, 70, 80) -- Ambient without power
+local DARK = Color3.fromRGB(122, 120, 128) -- Ambient without power: gloomy, but one finds the way
 -- From above everything has to be told apart, even with a single lamp. With all
 -- of them on, white rooms would be nothing but white.
 local HIGH_UP = {

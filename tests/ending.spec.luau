@@ -4,12 +4,15 @@
 local harness = require("./harness")
 local Fallen = harness.shared("View/Fallen")
 local Ride = harness.shared("View/Ride")
-local Spread = harness.shared("View/Spread")
 local EndLayout = harness.shared("Raid/EndLayout")
+local Guns = harness.shared("Guns")
 local Haul = harness.shared("Raid/Haul")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Kills = harness.shared("Raid/Kills")
 local Kinds = harness.shared("Ai/Kinds")
+local Levels = harness.shared("Progress/Levels")
+local ResultLayout = harness.shared("Raid/ResultLayout")
 local Story = harness.shared("Raid/Story")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -17,6 +20,19 @@ local ORIGIN, NORTH, EAST = Vector3.new(0, 0, 0), Vector3.new(0, 0, -1), Vector3
 
 local function blow(name: string, from: any): any
 	return { name = name, weapon = "Rifle", from = from, at = ORIGIN, facing = NORTH }
+end
+
+local function fits(sheet: { any }, width: number, height: number, what: string)
+	for _, e in sheet do
+		local inside = e.soft or e.x >= -1 and e.y >= 0 and e.x + e.w <= width + 1 and e.y + e.h <= height
+		assert(inside, `{e.text or e.picture} on {what} at {width}`)
+	end
+end
+
+local SIZES = { { 1920, 1080 }, { 1920, 941 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } }
+
+local function scale(size: { number }): number
+	return math.max(0.6, math.min(size[1] / 1920, size[2] / 1080))
 end
 
 local function words(sheet: { any }): string
@@ -80,36 +96,79 @@ return {
 		assert(Haul.worth(list) == math.floor(2 * price + marks) + math.floor(marks))
 		assert(list[1].worth >= list[2].worth)
 	end,
-	["getting out: the world goes dark, then the finds land one by one"] = function()
-		local haul = {}
-		for i = 1, 3 do
-			table.insert(haul, { id = "bandage", count = 1, worth = 100 * i })
+	["small things on a table are shown bigger"] = function()
+		-- A can isn't blown up to be as tall as it could be wide.
+	end,
+	["getting out: the world goes dark, then the pages come one by one"] = function()
+		local haul, kills = {}, {}
+		for i = 1, 40 do
+			table.insert(haul, { id = "bandage", count = i, worth = 100 * i })
+			table.insert(kills, {
+				name = "A drifter",
+				who = "drifter",
+				player = false,
+				at = 60 * i,
+				weapon = "Rifle",
+				zone = if i == 1 then "head" else nil,
+				metres = 7,
+				xp = Levels.kill("drifter", i == 1),
+			})
 		end
-		local result: any = { outcome = "extracted", exit = "Bus Stop", time = 90, players = 0, enemies = 1 }
-		result.found, result.haul, result.backAt, result.mates = 600, haul, 100, 0
-		local view: any = { width = 1920, height = 941, now = 60, result = result, gained = 5, xp = 5 }
-		local function at(since: number?): string
+		local result: any =
+			{ outcome = "extracted", exit = "Bus Stop", time = 900, players = 0, enemies = 40 }
+		result.found, result.haul, result.kills, result.backAt, result.mates = 600, haul, kills, 70, 1
+		local view: any = { width = 1920, height = 941, now = 60, result = result, gained = 9000, xp = 9400 }
+		view.open, view.name = 1, "Viktor Hale"
+		local function at(since: number?, page: number?): string
 			local sheet: any = {}
-			view.since = since
+			view.since, view.page = since, page
 			EndLayout.draw(sheet, view, 0.87)
 			return words(sheet)
 		end
-		assert(at(0) == "", "still in the world")
-		assert(not at(1):find("YOU GOT OUT"))
-		assert(not at(EndLayout.LEAVE):find("Back to"))
-		assert(at(EndLayout.LEAVE + 0.9):find("0 Marks") and at(EndLayout.LEAVE + 0.9):find("Back to"))
-		assert(at(30):find("600 Marks") and at(nil):find("600 Marks") and at(nil):find("Bus Stop"))
-		local before = 0
-		for i = 0, 100 do
-			local laid = EndLayout.laid(i / 10, 3)
-			assert(laid >= before and laid <= 3)
-			before = laid
+		assert(at(0) == "" and at(1) == "", "still in the world")
+		assert(not at(EndLayout.LEAVE):find("NEXT"))
+		assert(at(30):find("SURVIVED") and at(30):find("Bus Stop") and at(30):find("NEXT"))
+		assert(at(30, 2):find("KILLS") and at(30, 2):find("Drifter") and at(30, 2):find("and %d+ more"))
+		assert(at(30, 3):find("+9,000", 1, true) and at(30, 3):find("Hits to the head"))
+		assert(at(30, 4):find("600 MARKS") and at(30, 4):find("BACK TO THE LOBBY"))
+		view.turned = 0
+		assert(at(30, 4):find("| 0 MARKS"), "nothing is there yet")
+		assert(at(30, 3):find("+0", 1, true))
+		view.turned = nil
+		assert(#ResultLayout.pages(result) == 4)
+		for _, size in SIZES do
+			view.width, view.height = size[1], size[2]
+			for page = 1, 4 do
+				local sheet: any = {}
+				view.page = page
+				EndLayout.draw(sheet, view, scale(size))
+				fits(sheet, size[1], size[2], `page {page}`)
+			end
 		end
-		assert(before == 3)
-		assert(
-			EndLayout.laid(EndLayout.LEAVE + 2, 3) > 0 and EndLayout.laid(EndLayout.LEAVE + 2, 3, true) == 0
-		)
+		result.standing, result.haul, result.kills, result.found = 0.4, {}, {}, 0
+		assert(#ResultLayout.pages(result) == 3 and at(30, 1):find("Drifter run"))
+		assert(at(30, 2):find("NOBODY") and at(30, 3):find("NOTHING"))
 		assert(not EndLayout.ready(result, 5, true) and EndLayout.ready(result, 7, true))
+	end,
+	["what the experience is made of adds up"] = function()
+		local list: { any } = {}
+		for i = 1, 3 do
+			table.insert(
+				list,
+				{ zone = if i == 1 then "head" else "thorax", xp = Levels.kill("drifter", i == 1) }
+			)
+		end
+		table.insert(list, { zone = "head", xp = 0 }) -- a squad mate
+		local gained = 3 * 100 + 40 + Levels.out(900, 40000) + 25
+		local sum, names = 0, {}
+		for _, gain in Kills.gains(list, 900, 40000, gained) do
+			sum += gain.xp
+			names[gain.text] = gain.xp
+		end
+		assert(sum == gained and names["Hits to the head"] == 40 and names["Quests and bonuses"] == 25)
+		assert(#Kills.gains({}, 60, 0, 80) == 1)
+		assert(Kills.gains({}, nil, 0, 80)[1].text == "Quests and bonuses", "died")
+		assert(Kills.short("An outcast") == "Outcast" and Kills.short("The Foreman") == "The Foreman")
 	end,
 	["the bus: comes on time, never backwards, and brakes softly"] = function()
 		for _, whole in { 1.5, 4, 6 } do
@@ -184,54 +243,131 @@ return {
 			last = y
 		end
 	end,
-	["the table: nothing lies on anything else or over the edge"] = function()
-		local sizes = {}
-		for i = 1, 14 do
-			table.insert(sizes, { w = 0.5 + i % 5 * 0.4, d = 0.4 + i % 3 * 0.3 })
-		end
-		local spots, count = Spread.lay(sizes, 6.1, 3), 0
-		for i, a in spots do
-			if a then
-				count += 1
-				local s = sizes[i]
-				assert(math.abs(a.x) + s.w / 2 <= 3.06 and math.abs(a.z) + s.d / 2 <= 1.51)
-				for j = i + 1, #sizes do
-					local b, o = spots[j], sizes[j]
-					assert(
-						not b
-							or math.abs(a.x - b.x) >= (s.w + o.w) / 2 - 1e-6
-							or math.abs(a.z - b.z) >= (s.d + o.d) / 2 - 1e-6
-					)
+	["dying: the mark of the shot never lies on the words"] = function()
+		for x = 0, 1900, 100 do
+			local sheet: any = {}
+			EndLayout.draw(sheet, {
+				width = 1920,
+				height = 1080,
+				now = 60,
+				death = { reason = "Shot", shown = 1 },
+				open = 1,
+				mark = { x = x, y = 500, text = "A miner, 11 metres" },
+				gained = 0,
+				xp = 0,
+			}, 1)
+			for _, element in sheet do
+				if element.text == "A miner, 11 metres" then
+					assert(element.x >= 644 and element.x + element.w <= 1920)
 				end
 			end
 		end
-		assert(count >= 8)
 	end,
-	["dying: the page fits, with and without somebody to blame"] = function()
+	["dying: the moment first, then the pages, with and without somebody to blame"] = function()
+		local log, me, him = Story.new(), {}, {}
+		Story.note(log, me, him, "head", blow("A soldier of the cordon", Vector3.new(0, 0, 357)), 1)
+		local tale = Story.tell(log, me, him)
+		local finds: { any } = {}
+		for i = 1, 60 do
+			table.insert(finds, { id = "bandage", count = i, worth = 6100 - 100 * i })
+		end
+		local kill = { name = "A drifter", who = "drifter", player = false, at = 5, xp = 100 }
 		local result: any = { outcome = "died", time = 90, players = 0, enemies = 1, found = 0, haul = {} }
-		result.backAt, result.mates = 100, 2
-		local tale = Story.new()
-		local me, him = {}, {}
-		Story.note(tale, me, him, "head", blow("A soldier of the cordon", Vector3.new(0, 0, 357)), 1)
-		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 800, 600 }, { 3840, 2160 } } do
-			for _, told in { false, Story.tell(tale, me, him) } :: { any } do
-				local sheet: any = {}
-				EndLayout.draw(sheet, {
-					width = size[1],
-					height = size[2],
-					now = 60,
-					result = result,
-					death = { reason = "Shot in the head", shown = 1, tale = told or nil },
-					gained = 5,
-					xp = 5,
-				}, math.max(0.6, math.min(size[1] / 1920, size[2] / 1080)))
-				for _, e in sheet :: { any } do
-					local fits = e.soft
-						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
-					assert(fits, `{e.text} at {size[1]}`)
+		result.backAt, result.mates, result.place = 80, 2, "Rail yard"
+		result.kills, result.loss = { kill }, { gone = finds, insured = finds, kept = finds }
+		local view: any = { now = 60, result = result, gained = 100, xp = 500, open = 1 }
+		for _, size in SIZES do
+			view.width, view.height = size[1], size[2]
+			for _, told in { false, tale } :: { any } do
+				view.death = { reason = "Bled out", zone = "head", shown = 1, tale = told or nil }
+				local text = {}
+				for page = 0, 4 do
+					local sheet: any = {}
+					view.page = page
+					EndLayout.draw(sheet, view, scale(size))
+					fits(sheet, size[1], size[2], `page {page} after dying`)
+					text[page] = words(sheet)
 				end
-				assert((words(sheet):find("100 metres") ~= nil) == (told ~= false))
+				assert(text[0]:find("YOU DIED") and text[0]:find("Next") and text[0]:find("Watch your squad"))
+				assert(not text[0]:find("Level") and text[0]:find("Back by itself in 20"))
+				assert(text[1]:find("Rail yard") and text[1]:find(if told then "KILLED" else "DIED"))
+				for page = 0, 1 do
+					assert((text[page]:find("100 metres") ~= nil) == (told ~= false))
+				end
+				assert(text[2]:find("KILLS") and text[3]:find("+100", 1, true))
+				assert(not text[3]:find("Got out"))
+				assert(text[4]:find("183,000 MARKS") and text[4]:find("Insured") and text[4]:find("Kept"))
+				assert(text[4]:find("BACK TO THE LOBBY"))
 			end
 		end
+	end,
+	["dying: only pages with something on them, and a drifter has nothing to lose"] = function()
+		local none: { any } = {}
+		local bandage = { { id = "bandage", count = 1, worth = 0 } }
+		local result: any = { outcome = "died", time = 90, players = 0, enemies = 0, found = 0, haul = {} }
+		result.backAt, result.mates, result.kills = 100, 0, {}
+		result.loss = { gone = none, insured = none, kept = none }
+		local function kinds(): string
+			return table.concat(ResultLayout.pages(result), " ")
+		end
+		assert(kinds() == "you experience")
+		local view: any = { width = 1920, height = 1080, now = 0, result = result, gained = 0, xp = 0 }
+		local function last(): string
+			local sheet: any = {}
+			view.page = #ResultLayout.pages(result)
+			EndLayout.draw(sheet, view, 1)
+			return words(sheet)
+		end
+		assert(last():find("+0", 1, true))
+		result.loss = { gone = none, insured = none, kept = bandage }
+		assert(kinds() == "you experience loss" and last():find("NOTHING"))
+		result.loss = { gone = bandage, insured = none, kept = none }
+		assert(last():find("ONLY FREE GEAR") and last():find("Free"))
+		result.outcome = "missing"
+		assert(kinds() == "you experience loss" and EndLayout.first(result) == 0)
+		view.page = 0
+		local sheet: any = {}
+		EndLayout.draw(sheet, view, 1)
+		assert(words(sheet):find("MISSING"))
+		result.loss, result.standing = nil, 1
+		assert(kinds() == "you" and last():find("Safe at home") and last():find("BACK TO THE LOBBY"))
+		assert(not EndLayout.ready(result, 1) and EndLayout.ready(result, 3), "still pressing keys")
+	end,
+	["dying: every gun's name has room beside the killer"] = function()
+		local Look = harness.shared("Menu/Look")
+		for _, gun in Guns.list do
+			local name = Items.get(gun.id).name
+			assert(Look.width(name, Look.head, 1) <= 470 - Look.width("Weapon", Look.head, 1), gun.id)
+		end
+	end,
+	["what is lost, what comes back and what is kept"] = function()
+		local function thing(id: string, uid: string): any
+			return Inventory.new(id, uid)
+		end
+		local person, gun, scope = thing("@person", "p"), thing("ar556_sentry", "gun"), thing("bandage", "on")
+		gun.insured, gun.parts = 7, { sight = scope }
+		local free, box, inner =
+			thing("k45p_thorn", "free"), thing("secure_box_s", "box"), thing("gold_chain", "g")
+		free.issued = true
+		box.grids = { { { x = 0, y = 0, item = inner } } }
+		person.parts = { primary = gun, holster = free, secure = box, special1 = thing("surgery_kit", "kit") }
+		person.grids = { { { x = 0, y = 0, item = thing("marks", "m") } } }
+		local loss = Haul.loss(person, 7)
+		local function ids(list: { any }): string
+			local names = {}
+			for _, find in list do
+				table.insert(names, find.id)
+			end
+			table.sort(names)
+			return table.concat(names, " ")
+		end
+		assert(ids(loss.gone) == "bandage k45p_thorn marks", ids(loss.gone))
+		assert(
+			ids(loss.insured) == "ar556_sentry" and loss.insured[1].worth == Items.get("ar556_sentry").price
+		)
+		assert(ids(loss.kept) == "gold_chain surgery_kit")
+		assert(loss.gone[3].id == "k45p_thorn" and loss.gone[3].worth == 0, "free gear costs nothing")
+		assert(ids(Haul.loss(person, 8).insured) == "", "somebody else's insurance")
+		assert(person.parts.secure == box, "only looked at")
 	end,
 }

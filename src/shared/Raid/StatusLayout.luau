@@ -3,7 +3,8 @@
 -- matters. All about yourself stands bottom left, away from the gun: how you
 -- stand when it isn't upright, breath while some is missing, your body when
 -- something is wrong with it, and the magazine after a look at it. What your
--- hands can do or are doing stands under the middle.
+-- hands can do stands under the middle, what they are doing at the foot: the
+-- hands and the thing in them fill the middle.
 local Body = require("../Health/Body")
 local Look = require("../Menu/Look")
 local Movement = require("../Movement")
@@ -144,7 +145,7 @@ local function figure(
 	local unit, row = UNIT * s, px(32, s)
 	local top = foot - math.max(TALL * unit, #lines * row)
 	if #lines > 0 then
-		Look.shade(sheet, 0, top - px(12, s), px(560, s), foot - top + px(24, s), "right", fade)
+		Look.shade(sheet, 0, top - px(20, s), px(620, s), foot - top + px(40, s), "right", fade)
 	end
 	for _, zone in Zones.list do
 		local at, part = StatusLayout.BLOCKS[zone], body.parts[zone]
@@ -240,16 +241,15 @@ function StatusLayout.draw(sheet: Sheet.Sheet, width: number, height: number, s:
 	if grenade and grenade.fade < 1 then
 		held(sheet, "", grenade.text, grenade.fade, x, foot, s)
 	end
-	local y = math.floor(height * StatusLayout.MIDDLE)
 	local using = status.using
 	if using then
 		local w, thick = px(300, s), math.max(3, px(5, s))
-		local left, under = math.floor((width - w) / 2), y + px(Look.PROMPT + 6, s)
-		Look.prompt(sheet, width / 2, y, s, using.name, Look.text)
+		local left, under = math.floor((width - w) / 2), bottom - thick
+		Look.prompt(sheet, width / 2, under - px(Look.PROMPT + 6, s), s, using.name, Look.text)
 		Sheet.box(sheet, left, under, w, thick, Look.back, 0.4)
 		Sheet.box(sheet, left, under, w * math.clamp(using.share, 0, 1), thick, Look.bone)
 	elseif status.prompt then
-		Look.prompt(sheet, width / 2, y, s, status.prompt)
+		Look.prompt(sheet, width / 2, math.floor(height * StatusLayout.MIDDLE), s, status.prompt)
 	end
 end
 

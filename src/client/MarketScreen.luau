@@ -5,38 +5,67 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local HomeClient = require("./HomeClient")
+local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local MarketLayout = require(ReplicatedStorage.Shared.Economy.MarketLayout)
+local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local MarketScreen = {}
 
 local AGAIN = 15 -- seconds until an open shelf is looked at again
 
-local tab = Market.SHELVES[1].id
-local rows: { Market.Row }? = nil
-local page, pages, sellPage = 1, 1, 1
+local tab: MarketLayout.Tab = "browse"
+local shelf = Market.SHELVES[1].id
+local counts: { [string]: number } = {}
+local found: Market.Found? = nil
+local page = 1
 local only: string? = nil
+local sort: Market.Sort = "price"
+local down, afford = false, false
+local kindsFrom = 0
+local kinds: MarketLayout.Kinds? = nil
+local rolled = 0 -- pixels of the wheel that aren't a whole line yet
 local sure: string? = nil
+
 local mine: { Market.Mine } = {}
+
 local pick: string? = nil
-local price = 0
+local kind: string? = nil -- what that is
+local count, price, sellPage = 1, 0, 1
+local others: { Market.Row }? = nil
+
+local seenAt = -math.huge -- the page was open then
 local askedAt = -math.huge
 
-local function look()
+local function ask(id: string, item: string?, at: number, how: Market.How)
 	askedAt = os.clock()
-	if tab ~= "sell" then
-		Net.event("MarketAsk"):FireServer("look", tab, only, page)
+	Net.event("MarketAsk"):FireServer("look", id, item, at, how)
+end
+
+-- Asks for what is on the page now.
+local function look()
+	if tab == "browse" then
+		local stash = InventoryClient.stash()
+		local most = if afford and stash then Money.has(stash) else nil
+		ask(shelf, only, page, { sort = sort, down = down, most = most })
+	elseif tab == "add" and kind then
+		ask(Market.shelf(kind) :: string, kind, 1, { sort = "worth" })
 	end
 end
 
-local function open(id: string, item: string?, at: number)
-	tab, only, page = id, item, at
-	rows, sure = nil, nil
+-- Something else of the shelves is to be seen: `keep` what is there until it comes.
+local function open(at: number, keep: boolean?)
+	page, sure = at, nil
+	if not keep then
+		found = nil
+	end
 	look()
 end
 
@@ -46,10 +75,12 @@ local function level(): number
 end
 
 function MarketScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
-	if os.clock() - askedAt > AGAIN and level() >= Market.LEVEL then
+	seenAt = os.clock()
+	if seenAt - askedAt > AGAIN and level() >= Market.LEVEL then
 		look()
 	end
-	return MarketLayout.solve({
+	local sheet
+	sheet, kinds = MarketLayout.solve({
 		width = width,
 		height = height,
 		notes = notes,
@@ -58,63 +89,133 @@ function MarketScreen.solve(width: number, height: number, notes: { [string]: st
 		level = level(),
 		fee = HomeClient.help("fee"),
 		stash = InventoryClient.stash(),
+		news = ProgressClient.news(),
 		tab = tab,
-		rows = rows,
-		page = page,
-		pages = pages,
+		shelf = shelf,
+		counts = counts,
+		found = found,
 		only = only,
+		sort = sort,
+		down = down,
+		afford = afford,
+		kindsFrom = kindsFrom,
 		sure = sure,
 		mine = mine,
 		pick = pick,
+		count = count,
 		price = price,
 		sellPage = sellPage,
-		news = ProgressClient.news(),
+		others = others,
 	})
+	return sheet
 end
 
-function MarketScreen.click(action: Sheet.Action)
-	local name, arg = action.name, action.arg
-	if name == "tab" then
-		open(arg, nil, 1)
-	elseif name == "only" then
-		open(tab, arg, 1)
-	elseif name == "page" then
-		open(tab, only, arg)
-	elseif name == "buy" then
-		-- The first click asks, the second one buys.
-		if sure == arg.id then
-			sure = nil
-			Net.event("MarketAsk"):FireServer("buy", tab, arg.id, arg.price)
+-- The tunnel without anybody in it.
+function MarketScreen.soldier(): (Set.Shot?, boolean?)
+	return Set.MENU, true
+end
+
+local actions: { [string]: (arg: any) -> () } = {
+	tab = function(new: MarketLayout.Tab)
+		tab, sure = new, nil
+		look()
+	end,
+	shelf = function(id: string)
+		shelf, only, kindsFrom = id, nil, 0
+		open(1)
+	end,
+	only = function(id: string?)
+		only = id
+		open(1, true)
+	end,
+	sort = function(by: Market.Sort)
+		if by == sort then
+			down = not down
 		else
-			sure = arg.id
+			sort, down = by, false
 		end
-	elseif name == "sellPage" then
-		sellPage = arg
-	elseif name == "pick" then
+		open(1, true)
+	end,
+	afford = function(on: boolean)
+		afford = on
+		open(1, true)
+	end,
+	page = function(at: number)
+		open(at, true)
+	end,
+	buy = function(offer: { id: string, price: number })
+		-- The first click asks, the second one buys.
+		if sure == offer.id then
+			sure = nil
+			Net.event("MarketAsk"):FireServer("buy", shelf, offer.id, offer.price)
+		else
+			sure = offer.id
+		end
+	end,
+	sellPage = function(at: number)
+		sellPage = at
+	end,
+	pick = function(uid: string)
 		local stash = InventoryClient.stash()
-		local spot = if stash then Inventory.find(stash, arg) else nil
+		local spot = if stash then Inventory.find(stash, uid) else nil
 		if spot then
-			pick, price = arg, Market.value(spot.item)
+			pick, count, price = uid, Inventory.count(spot.item), Market.value(spot.item)
+			kind, others = spot.item.id, nil
+			look()
 		end
-	elseif name == "nudge" then
-		price = Market.nudge(price, arg)
-	elseif name == "sell" then
-		pick = nil
-		Net.event("MarketAsk"):FireServer("sell", arg.uid, arg.price)
-	elseif name == "close" then
-		Net.event("MarketAsk"):FireServer("close", arg)
+	end,
+	count = function(new: number)
+		-- For one it stays the same price.
+		price = math.clamp(math.floor(price * new / count + 0.5), 1, Market.MOST)
+		count = new
+	end,
+	nudge = function(by: number)
+		price = Market.nudge(price, by)
+	end,
+	sell = function(offer: { uid: string, price: number, count: number })
+		pick, kind = nil, nil
+		Net.event("MarketAsk"):FireServer("sell", offer.uid, offer.price, offer.count)
+	end,
+	close = function(id: string)
+		Net.event("MarketAsk"):FireServer("close", id)
+	end,
+}
+
+function MarketScreen.click(action: Sheet.Action)
+	local run = actions[action.name]
+	if run then
+		run(action.arg)
 	end
 end
 
 function MarketScreen.start()
-	Net.event("MarketRows").OnClientEvent
-		:Connect(function(id: string, item: string?, new: { Market.Row }, at: number, count: number)
-			if id == tab and item == only then
-				rows, page, pages = new, at, count
-			end
-		end)
+	Net.event("MarketRows").OnClientEvent:Connect(function(id: string, item: string?, new: Market.Found)
+		if tab == "browse" and id == shelf and item == only then
+			found, page = new, new.page
+		elseif tab == "add" and item ~= nil and item == kind then
+			others = new.rows
+		end
+	end)
+	Net.event("MarketCounts").OnClientEvent:Connect(function(new: { [string]: number })
+		counts = new
+	end)
 	Net.event("MarketMine").OnClientEvent:Connect(function(new: { Market.Mine })
 		mine = new
+	end)
+	Pointer.onScrolled(function(pixels)
+		local now = kinds
+		if now == nil or os.clock() - seenAt > 0.2 or Input.inMenu() then
+			return false
+		end
+		local at = Pointer.onPage()
+		if at.X < now.x or at.X > now.x + now.w or at.Y < now.y or at.Y > now.y + now.h then
+			return false
+		end
+		rolled += pixels
+		local lines = if rolled < 0 then math.ceil(rolled / now.step) else rolled // now.step
+		rolled -= lines * now.step
+		kindsFrom = math.clamp(kindsFrom + lines, 0, now.most)
+		return true
 	end)
 end
 
