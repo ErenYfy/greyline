@@ -5,7 +5,7 @@
 --   lune run tools/preview/reflex.luau <out.json> <fps> <gun id>:<outfit>:<act,act,...>:<kind> ...
 --
 -- Acts: <n> waits n seconds; walk, slow, run, stop, crouch, up, aim, low, calm,
--- tense; limp=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
+-- tense; idle=<word>; limp=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
 -- hit=<part>/<from: front, back, left, right>/<force>.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -74,6 +74,7 @@ local function film(job: string, index: number): any
 			hurt = how.hurt,
 			wound = how.wound,
 			glance = motion.glance,
+			idle = how.idle,
 			near = 1,
 		}, solved, STEP)
 		if motion.now < nextFrame then
@@ -131,6 +132,8 @@ local function film(job: string, index: number): any
 			how[verb] = tonumber(value)
 		elseif verb == "wound" then
 			how.wound = value
+		elseif verb == "idle" then
+			how.idle = value -- lean, talk, gun or road (Ai/Idle)
 		elseif verb == "crack" then
 			Reflex.crack(reflex, tonumber(value))
 		elseif verb == "hit" then
