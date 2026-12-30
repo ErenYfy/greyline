@@ -278,7 +278,11 @@ Film any of them with `python tools/preview/moves.py <claude-items> <out> water_
 
 What others see of a player or enemy. The server only poses bodies roughly, so that hits land; nothing about moves is sent. Each screen works them out from what it sees: `View/BodyMotion` keeps the steps, the planted feet and what blends, `View/BodyPose` turns that into the joints of a plain R15 body, with the hands on the gun or item. `client/Acts` puts them on with `Motor6D.Transform` after Roblox's own animations, which are off. A foot on the ground moves back exactly as fast as the body moves on, so it doesn't slide. Reloads are the ones from `View/Reloads`, with the same timing. Items in the hands come from `View/ActPose`. Someone who calls the squad waves or talks into the radio.
 
-Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <name> ar556_sentry:helmet_pasgt+vest_plate:walk,sprint,aim,fire,empty ...`, one soldier for every line. The acts are listed in `soldiers.luau`.
+`View/Reflex` bends that pose by what a body does without being told to: a jerk where a bullet hit, a duck when one cracks past, a hunch and a hand on the wound when hurt, and small moves while nothing goes on (from one leg to the other, a tug at the strap, a look at the gun). The feet stay where they are and the hands on the gun, and the pose that is shot at knows nothing of it. How a kind stands (miners heavy, the Cordon straight) is `STYLES` there. It reads `Hurt`, `Wound` and `Limp` (below 0 the left leg) from `Health/Shown`, and `Startled` from `server/Ai`.
+
+`Health/Collapse` says how somebody goes down, by where the last hit was, which way it went, how hard, and how fast they ran: which joints hold a moment longer and how fast each part sets off. `server/Health/Bodies` hands that to the physics.
+
+Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <name> ar556_sentry:helmet_pasgt+vest_plate:walk,sprint,aim,fire,empty ...`, one soldier for every line. The acts are listed in `soldiers.luau`. `reflex.luau` writes the same frames for hits, limps and calm moves; `falls.luau` and `falls.py` let bodies fall with MuJoCo in place of Roblox's physics.
 
 ## Rules
 

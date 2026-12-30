@@ -24,6 +24,7 @@ local Melee = require(ReplicatedStorage.Shared.Melee)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
+local Reflex = require(ReplicatedStorage.Shared.View.Reflex)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Sfx = require("./Sfx")
 local Speed = require(ReplicatedStorage.Shared.Speed)
@@ -38,7 +39,7 @@ local WIDER = math.rad(12) -- a body can stick into the picture from beside it
 local HEARD = 60
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
-local LIMPS = 0.85 -- of their speed: slower than this comes from a bad leg
+local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and are gone
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
@@ -58,6 +59,9 @@ type Actor = {
 	joints: { [string]: Joint },
 	turns: { [Motor6D]: CFrame }, -- as they were set last
 	motion: BodyMotion.Motion,
+	reflex: Reflex.Reflex,
+	solved: BodyPose.Output?, -- how they stood last
+	near: number, -- 1 close by to 0 far away
 	last: CFrame,
 	waited: number,
 	still: boolean, -- out of sight, so just as the server put it
@@ -300,8 +304,7 @@ local function number(a: Actor, name: string): number
 end
 
 local function limping(a: Actor): number
-	local speed = a.character:GetAttribute("HurtSpeed")
-	return if type(speed) == "number" then math.clamp((LIMPS - speed) / 0.35, 0, 1) else 0
+	return number(a, "Limp")
 end
 
 -- Whoever was struck there gives way a little.
@@ -317,8 +320,31 @@ local function struck(position: Vector3, way: Vector3?)
 		end
 	end
 	if nearest then
-		BodyMotion.hit(nearest.motion, nearest.root.CFrame:VectorToObjectSpace(way.Unit) * 0.8)
+		local at, solved = nearest.root.CFrame, nearest.solved
+		if solved then
+			local point = at:PointToObjectSpace(position)
+			local part = Reflex.part(solved, point)
+			Reflex.hit(nearest.reflex, part, point, at:VectorToObjectSpace(way))
+		end
 	end
+end
+
+-- What the body does by itself, on top of what they are doing.
+local function reflexes(a: Actor, solved: BodyPose.Output, acting: boolean, dt: number)
+	local character = a.character
+	local handsBusy = character:GetAttribute("HandsBusy") ~= nil
+	local doing, wound = character:GetAttribute("Doing"), character:GetAttribute("Wound")
+	Reflex.step(a.reflex, {
+		speed = a.motion.velocity.Magnitude,
+		prone = a.motion.prone > 0,
+		low = handsBusy or character:GetAttribute("Low") ~= nil,
+		busy = acting or handsBusy or character:GetAttribute("Reloading") ~= nil,
+		calm = type(doing) == "string" and Reflex.CALM[doing] == true,
+		hurt = number(a, "Hurt"),
+		wound = if type(wound) == "string" then wound else nil,
+		glance = a.motion.glance,
+		near = a.near,
+	}, solved, dt)
 end
 
 local function step(a: Actor, now: number, dt: number)
@@ -355,6 +381,8 @@ local function step(a: Actor, now: number, dt: number)
 		limp = limping(a),
 	}, dt)
 	table.clear(a.turns)
+	reflexes(a, solved, pose ~= nil, dt)
+	a.solved = solved
 	for name, by in solved.joints do
 		-- On top of wherever the server's own pose is right now.
 		local joint = a.joints[name]
@@ -412,6 +440,7 @@ local function add(character: Model): boolean
 		end
 		joints[name] = { motor = motor, rest = body.rest[name] }
 	end
+	local seed, kind = math.random() * 100, character:GetAttribute("Enemy")
 	local a: Actor = {
 		character = character,
 		root = root,
@@ -419,6 +448,9 @@ local function add(character: Model): boolean
 		joints = joints,
 		turns = {},
 		motion = BodyMotion.new(),
+		reflex = Reflex.new(seed, if type(kind) == "string" then kind else nil),
+		solved = nil,
+		near = 0,
 		last = root.CFrame,
 		waited = math.random() * 0.08, -- not all in the same frame
 		still = true,
@@ -433,13 +465,16 @@ local function add(character: Model): boolean
 		quiet = nil,
 		connections = {},
 	}
-	a.motion.seed = math.random() * 100
+	a.motion.seed = seed
 	actors[character] = a
 	local function on(name: string, call: () -> ())
 		table.insert(a.connections, character:GetAttributeChangedSignal(name):Connect(call))
 	end
 	on("Act", function()
 		begin(a)
+	end)
+	on("Startled", function()
+		Reflex.crack(a.reflex, number(a, "Startled"))
 	end)
 	on("Reloading", function()
 		reloads(a)
@@ -521,6 +556,7 @@ function Acts.start()
 				leave(a)
 				a.waited = 0
 			elseif a.waited >= pace then
+				a.near = math.clamp((UNSEEN - away) / (UNSEEN - SMALL), 0, 1)
 				step(a, now, a.waited)
 				a.waited = 0
 			else

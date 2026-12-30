@@ -35,6 +35,7 @@ local DEAFENS = 45 -- studs at which a flash still rings in the ears
 local FOES = 300 -- studs at which the two sides start on each other
 local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
+local STARTLED = 0.6 -- seconds between two times someone ducks
 
 local folder: Folder
 local alive: { Enemy.Enemy } = {}
@@ -124,6 +125,19 @@ local function onBang(kind: string, position: Vector3, by: Model?)
 	end
 end
 
+-- A shot past the right ear, or below 0 the left one. Every screen makes them
+-- duck (View/Reflex); not again before they are up.
+local function startle(e: Enemy.Enemy, origin: Vector3, direction: Vector3, now: number)
+	local last = e.model:GetAttribute("Startled")
+	if type(last) == "number" and now - math.abs(last) < STARTLED then
+		return
+	end
+	local ear = e.root.CFrame:PointToObjectSpace(e.head.Position)
+	local from = e.root.CFrame:PointToObjectSpace(origin)
+	local past = from + e.root.CFrame:VectorToObjectSpace(direction) * (ear - from).Magnitude
+	e.model:SetAttribute("Startled", if past.X < ear.X then -now else now)
+end
+
 local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
 	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by)
 	if byModel[by] then
@@ -135,6 +149,7 @@ local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vec
 		local miss = Senses.passing(origin, direction, reach, e.head.Position)
 		if miss and miss < CRACK and not Drifters.friend(by, e.kind.id) then
 			Mind.nearMiss(e.mind, Enemy.world(e), by, origin, e.root.Position)
+			startle(e, origin, direction, os.clock())
 		end
 	end
 end

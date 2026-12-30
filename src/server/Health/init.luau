@@ -11,6 +11,7 @@ local Bodies = require("@self/Bodies")
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Characters = require("./Characters")
+local Collapse = require(ReplicatedStorage.Shared.Health.Collapse)
 local Fall = require(ReplicatedStorage.Shared.Health.Fall)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
 local GunServer = require("./GunServer")
@@ -21,6 +22,7 @@ local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Shown = require(ReplicatedStorage.Shared.Health.Shown)
 local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 local WearRules = require(ReplicatedStorage.Shared.Wear.Rules)
@@ -105,7 +107,10 @@ end
 
 -- Everyone else reads these attributes: movement, sway and the enemies' aim.
 local function showEffects(patient: Patient)
-	local effects = Body.effects(patient.body)
+	local effects, looks = Body.effects(patient.body), Shown.of(patient.body)
+	patient.character:SetAttribute("Hurt", if looks.hurt > 0 then looks.hurt else nil)
+	patient.character:SetAttribute("Limp", if looks.limp ~= 0 then looks.limp else nil)
+	patient.character:SetAttribute("Wound", looks.wound)
 	patient.character:SetAttribute("HurtSpeed", effects.speed)
 	patient.character:SetAttribute("HurtNoSprint", not effects.sprint)
 	patient.character:SetAttribute("HurtShake", effects.shake)
@@ -334,6 +339,10 @@ local function strike(
 	at: Vector3? -- where on it
 )
 	patient.by, patient.weapon = shot.by, shot.weapon
+	-- From here on it is as long as the hit was hard.
+	direction = if direction and direction.Magnitude > 0.01
+		then direction.Unit * Collapse.force(shot.damage)
+		else nil
 	local round = {
 		damage = shot.damage,
 		penetration = shot.penetration,
