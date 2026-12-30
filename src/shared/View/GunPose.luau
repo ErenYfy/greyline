@@ -226,7 +226,7 @@ local RISES, HELD = 18, 0.13 -- degrees, studs
 
 -- Fed right in front of the eyes: only the fingertips are at it then, so the hand
 -- doesn't hide what it does.
-local BACK: { [string]: number } = { clip = 0.2, cylinder = 0.25, breakOpen = 0.2 } -- studs
+local BACK: { [string]: number } = { clip = 0.2, cylinder = 0.25, breakOpen = 0.14 } -- studs
 local FEEDS: { [string]: boolean } = { port = true, pushed = true }
 
 -- Where rounds go in, in the gun's own space.

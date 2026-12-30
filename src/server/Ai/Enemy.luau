@@ -588,6 +588,7 @@ local function shoot(
 		if ammo then
 			GunServer.shoot(e.model, arms.gun, ammo.id, muzzle, direction)
 		end
+		e.mind.shotAt = now
 		Gunner.fired(e.gunner, e.skill, distance, Enemy.random)
 	end
 end
@@ -680,6 +681,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		speed = velocity.Magnitude,
 		shake = attribute(e, "HurtShake", 1) - 1,
 		bulletSpeed = if arms then arms.gun.muzzleSpeed else 1000,
+		fight = Mind.inFight(e.mind, now),
 	}, dt, Enemy.random)
 
 	-- The body turns with the gun.

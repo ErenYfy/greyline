@@ -218,7 +218,7 @@ return {
 		assert(won({ "drifter" }, 1, "start", 0.2, 12) >= 0.75, "a lone drifter is too hard")
 		assert(won({ "drifter" }, 1, "start", 0.8, 14) >= 0.45, "a good drifter is too hard")
 		local boss = won(fights.party("foreman"), 1, "start", 1, 5) + won({ "undertaker" }, 1, "start", 1, 5)
-		assert(boss <= 0.6, `a free kit beats {boss * 5} of 10 bosses`)
+		assert(boss * 5 < 3.5, `a free kit beats {boss * 5} of 10 bosses`)
 		assert(won(fights.party("brandt"), 3, "top", 1, 6) >= 0.5, "a well armed squad can't win")
 	end,
 }
