@@ -40,7 +40,7 @@ local NORMAL = Font.new(Style.font, Enum.FontWeight.Regular)
 local BOLD = Font.new(Style.font, Enum.FontWeight.Bold)
 local LOOK = Font.new(Look.font, Enum.FontWeight.Regular)
 local LOOK_BOLD = Font.new(Look.font, Enum.FontWeight.Bold)
-local WHITE = Color3.new(1, 1, 1)
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local ALIGN = {
 	left = Enum.TextXAlignment.Left,
 	right = Enum.TextXAlignment.Right,
@@ -89,7 +89,10 @@ local function extras(row: Row, element: Sheet.Element)
 		local share = 1 - (element.pad or 0)
 		local w, h = element.w * share, element.h * share
 		image.ScaleType = if element.soft then Enum.ScaleType.Stretch else Enum.ScaleType.Fit
-		image.ImageColor3 = if element.soft and element.fill then colour(element.fill, 0) else WHITE
+		image.ImageColor3 = if element.soft and element.fill
+			then colour(element.fill, 0)
+			elseif element.shape then BLACK
+			else WHITE
 		image.Visible = id ~= nil
 		image.Image = id or ""
 		image.ImageTransparency = element.fade or 0

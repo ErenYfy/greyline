@@ -33,6 +33,7 @@ export type Element = {
 	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
 	pad: number?, -- share of the box the picture leaves free
 	turned: boolean?, -- the picture stands on its side
+	shape: boolean?, -- only the dark outline of the picture: something like this goes here
 	action: Action?, -- what a click does
 	cover: boolean?, -- nothing under it can be clicked
 	within: { top: number, bottom: number }?, -- clicks only count between these

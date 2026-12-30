@@ -41,6 +41,7 @@ local PLACES: { [Zone]: { x: number, y: number } } = {
 	rightLeg = { x = 172, y = 632 },
 	leftLeg = { x = 406, y = 632 },
 }
+local COLUMN = 586 -- how wide the column is for these places
 local WIDE, HIGH, LINE = 172, 66, 25
 
 export type Card = { zone: Zone, x: number, y: number, w: number, h: number, lines: { string } }
@@ -66,12 +67,13 @@ local function troubles(part: Body.Part): { string }
 	return lines
 end
 
+export type Hurt = { state: Injuries.State, speed: number }
+
 -- The body of somebody at home, from what is saved.
-local function home(input: Input): Body.Body
+function HealthSheet.home(hurt: Hurt?, now: number): Body.Body
 	local body = Body.new()
-	local hurt = input.injuries
 	if hurt then
-		for zone, injury in Injuries.now(hurt.state, input.now, hurt.speed).parts do
+		for zone, injury in Injuries.now(hurt.state, now, hurt.speed).parts do
 			local part = body.parts[zone]
 			part.hp, part.broken = part.max * injury.share, injury.broken == true
 		end
@@ -80,13 +82,14 @@ local function home(input: Input): Body.Body
 end
 
 function HealthSheet.cards(input: Input): { Card }
-	local body = input.body or home(input)
+	local body = input.body or HealthSheet.home(input.injuries, input.now)
 	local s, cards = input.s, {}
+	local aside = math.max(0, math.floor((input.w - COLUMN * s) / 2)) -- the column is wider on a wide screen
 	for _, zone in Zones.list do
 		local at, lines = PLACES[zone], troubles(body.parts[zone])
 		table.insert(cards, {
 			zone = zone,
-			x = math.floor((at.x - WIDE / 2) * s),
+			x = aside + math.floor((at.x - WIDE / 2) * s),
 			y = math.floor((at.y - HIGH / 2) * s),
 			w = math.floor(WIDE * s),
 			h = math.floor((HIGH + #lines * LINE) * s),
@@ -225,7 +228,7 @@ end
 
 function HealthSheet.build(input: Input): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
-	local body = input.body or home(input)
+	local body = input.body or HealthSheet.home(input.injuries, input.now)
 	for _, place in HealthSheet.cards(input) do
 		card(sheet, input, place, body.parts[place.zone])
 	end

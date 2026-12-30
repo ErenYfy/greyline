@@ -122,6 +122,7 @@ local WHY: { [string]: string } = {
 	room = "No room left on that rail",
 	needs = "Needs another part first",
 	remedy = "Nothing you carry helps there",
+	tidy = "Too full to put in order",
 	bench = "Only at the workbench in the hideout",
 }
 
@@ -191,10 +192,11 @@ local function money(): number?
 	return total
 end
 
--- At home there is no body to look after, only the numbers of the last raid.
+-- How you are. At home there is no hunger, and your health is what the last raid left.
 local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter }
 	local list: { InventorySheet.Meter } = {}
-	local body = if home then nil else Health.body()
+	local now = if injuries then workspace:GetServerTimeNow() else 0
+	local body = if home then HealthSheet.home(injuries, now) else Health.body()
 	if body then
 		local hp, most = Body.total(body)
 		local function add(name: string, value: number, of: number, c: Style.Colour)
@@ -204,9 +206,12 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 			)
 		end
 		add("Health", hp, most, Look.health)
-		add("Water", body.water, 100, Look.water)
-		add("Energy", body.energy, 100, Look.energy)
+		if not home then
+			add("Water", body.water, 100, Look.water)
+			add("Energy", body.energy, 100, Look.energy)
+		end
 	end
+	table.insert(list, InventorySheet.armor(person))
 	local weight = Inventory.weight(person)
 	table.insert(list, {
 		name = "Weight",
@@ -341,6 +346,7 @@ local function draw()
 		money = cash,
 		meters = meters(person, cash ~= nil),
 		filter = if cash then filter else nil,
+		stash = if cash then around[1].uid else nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
 		device = Pointer.kind(),
@@ -576,6 +582,8 @@ local function press(more: boolean, how: Pointer.Press)
 		if action.name == "filter" then
 			filter = action.arg
 			draw()
+		elseif action.name == "tidy" then
+			InventoryClient.ask("tidy", action.arg)
 		elseif action.name == "go" and goTo then
 			InventoryScreen.close()
 			goTo(action.arg)

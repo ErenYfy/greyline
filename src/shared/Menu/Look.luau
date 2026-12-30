@@ -306,6 +306,7 @@ export type Slot = {
 	name: string?,
 	note: string?,
 	key: string?, -- the quick key it is on
+	like: string?, -- while it is empty: the outline of this item, and the name below
 }
 
 function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, slot: Slot)
@@ -315,8 +316,8 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		y = y,
 		w = w,
 		h = h,
-		fill = if full then Look.cell else Look.panel,
-		fade = if full then 0.05 else 0.3,
+		fill = if full or slot.like then Look.cell else Look.panel,
+		fade = if full then 0.05 elseif slot.like then 0.22 else 0.3,
 		line = Look.line,
 	})
 	local wide = w > h * 1.4
@@ -327,9 +328,9 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			x = x,
 			y = y + top,
 			w = w,
-			h = h - px(16, s) - top,
+			h = h - px(25, s) - top,
 			picture = slot.picture,
-			pad = if top > 0 then 0.06 elseif w > h * 2.4 then 0.12 else 0.2,
+			pad = if top > 0 then 0.02 elseif w > h * 2.4 then 0.08 else 0.12,
 		})
 	end
 	local function word(
@@ -361,6 +362,18 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		word(slot.name, Look.small, Look.text, "left", "bottom")
 		word(slot.note, Look.small, Look.text, "right", if wide then "bottom" else "top", true)
 		word(slot.key, Look.small, Look.amber, "left", "top", true)
+	elseif slot.like then
+		add(sheet, {
+			x = x,
+			y = y,
+			w = w,
+			h = h - px(25, s),
+			picture = slot.like,
+			shape = true,
+			pad = if w > h * 2.4 then 0.08 else 0.2,
+			fade = 0.42,
+		})
+		word(slot.label, Look.small, Look.dim, "left", "bottom")
 	else
 		word(slot.label, Look.small, Look.dim, "middle", "middle")
 	end
@@ -494,8 +507,27 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	word(tile.note, 21, Look.text, "right", "bottom", true)
 	word(tile.key, 21, Look.amber, "left", "middle", true)
 	if tile.found then
-		local dot = math.max(4, px(9, s))
-		add(sheet, { x = x, y = y + h - dot, w = dot, h = dot, fill = Look.bone, fade = tile.fade })
+		-- A tick, from two short lines.
+		local box, thick = px(20, s), math.max(2, px(3, s))
+		local ty = y + h - box
+		add(sheet, { x = x, y = ty, w = box, h = box, fill = Look.back, fade = tile.fade or 0.2 })
+		for _, leg in
+			{
+				{ at = 0.3, down = 0.6, long = 0.36, turn = -45 },
+				{ at = 0.6, down = 0.48, long = 0.68, turn = 40 },
+			}
+		do
+			local long = math.floor(box * leg.long)
+			add(sheet, {
+				x = math.floor(x + box * leg.at - thick / 2),
+				y = math.floor(ty + box * leg.down - long / 2),
+				w = thick,
+				h = long,
+				turn = leg.turn,
+				fill = Look.bone,
+				fade = tile.fade,
+			})
+		end
 	end
 	-- An amber edge on the left: you're looking for this.
 	if tile.needed then
@@ -680,9 +712,10 @@ Look.NAV = 60 -- height of the strip with all pages along the bottom, and of the
 Look.EDGE = 36 -- how far everything stays away from the sides
 
 -- The strip along the top of a page: its name, and on the right a quiet fact.
-function Look.top(sheet: Sheet.Sheet, width: number, s: number, title: string, note: string?)
+-- `side` is how far they stay away from the sides when the page is wider than usual.
+function Look.top(sheet: Sheet.Sheet, width: number, s: number, title: string, note: string?, side: number?)
 	local h = px(Look.NAV, s)
-	local edge = math.floor((width - 1920 * s) / 2) + px(Look.EDGE, s)
+	local edge = side or math.floor((width - 1920 * s) / 2) + px(Look.EDGE, s)
 	add(sheet, { x = 0, y = 0, w = width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = h, w = width, h = 1, fill = Look.line })
 	add(sheet, {

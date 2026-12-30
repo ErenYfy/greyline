@@ -42,6 +42,9 @@ local function picture(e: any, icons: string?): string
 		w, h = h, w
 	end
 	local turn = if e.turned then "transform:rotate(-90deg);" else ""
+	if e.shape then
+		turn ..= "filter:brightness(0);"
+	end
 	return `<img src="file://{icons}/{e.picture}.png" style="object-fit:contain;width:{w}px;height:{h}px;left:{(e.w - w) / 2}px;top:{(e.h - h) / 2}px;opacity:{1 - (e.fade or 0)};{turn}">`
 end
 
