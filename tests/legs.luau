@@ -162,6 +162,11 @@ function Legs.new(boxes: { Box }, attributes: { [string]: any }?): any
 				keys[action] = callback
 			end,
 		},
+		["./Settings"] = {
+			get = function()
+				return { bob = 1 }
+			end,
+		},
 		["./FreeHand"] = {
 			reach = function(kind, spot)
 				table.insert(reached, { kind = kind, spot = spot, since = clock })

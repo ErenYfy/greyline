@@ -128,7 +128,9 @@ return {
 		local c = lobby(844, 390)
 		press(c, "back")
 		press(c, "go", "settings")
+		press(c, "tab", "keys")
 		press(c, "key")
+		press(c, "tab", "game")
 		local settings = c.m.client("Settings")
 		local before = settings.get().mouse
 		for _, each in c:buttons() do
