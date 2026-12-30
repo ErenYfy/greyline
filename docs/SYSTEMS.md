@@ -85,6 +85,8 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
+What a player sees of it: three questions (`Raid/GoLayout`: who, where and when, ready; what follows from the choices is in `Raid/Going`), the page that counts down, the loading screen (`src/first`), and in the raid the wait for the others and a few words on where one is (`Raid/HudLayout`). The last four share the pieces of `Raid/ArriveLayout`. The places on the map of step two are data in `Raid/Grounds`, drawn on `Map/Valley`: only one marked `open` can be gone to, and `NOW` is the one the raid place holds. When another one is built, the server has to learn which place a raid is for.
+
 The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid (`Raid.rbxl`). They find each other by name: the raid's name has "raid" in it, the lobby's doesn't (`shared/Raid/Places`). Until both are published, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
 ## Quests

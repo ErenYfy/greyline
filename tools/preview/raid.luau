@@ -40,7 +40,7 @@ local TUNNEL = "#000 url(menu.png) center/100% 100%"
 -- A picture of the game when there is one in the folder.
 local GAME = "url(game.jpg) center/cover, linear-gradient(#8d99a0,#6d7466 55%,#4c4f3f)"
 
-local function hud(name: string, more: { [string]: any })
+local function hud(name: string, more: { [string]: any }, back: string?)
 	local view: any = {
 		width = width,
 		height = height,
@@ -48,6 +48,10 @@ local function hud(name: string, more: { [string]: any })
 		phase = "running",
 		here = 5,
 		expected = 8,
+		place = "Station Street",
+		when = "Evening, 17:40",
+		waited = 24,
+		mates = {},
 		endsAt = 1724,
 		showing = false,
 		has = false,
@@ -69,7 +73,7 @@ local function hud(name: string, more: { [string]: any })
 	for key, value in more do
 		view[key] = value
 	end
-	save(name, HudLayout.solve(view), GAME)
+	save(name, HudLayout.solve(view), back or GAME)
 end
 
 local hurt = Body.new()
@@ -140,7 +144,22 @@ hud("hud-died", {
 	},
 	gained = 640,
 })
-hud("hud-waiting", { phase = "waiting" })
+hud("hud-waiting", {
+	phase = "waiting",
+	here = 3,
+	outlook = 1,
+	mates = {
+		{ name = "ErenYfy", here = true },
+		{ name = "Mika", here = true },
+		{ name = "Jonas", here = false },
+	},
+}, "#000 url(outlook.png) center/cover")
+hud("hud-arrived", {
+	arrived = 3,
+	name = "ErenYfy",
+	now = 1_798_646_000,
+	endsAt = 1_798_648_096,
+}, "#000 url(street.png) center/cover")
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
 	showing = true,
@@ -247,20 +266,54 @@ local screen: any = {
 }
 screen.name = "ErenYfy"
 save("lobby-home", LobbyLayout.solve(lobby, screen), TUNNEL)
-screen.raid = true
-save("lobby-squad", LobbyLayout.solve(lobby, screen), TUNNEL)
-lobby.squad = { lobby.squad[1] }
-lobby.invites = {}
-lobby.drifter = { standing = 1.4, readyAt = 0 }
-save("lobby-alone", LobbyLayout.solve(lobby, screen), TUNNEL)
-local hurt = Body.new()
-hurt.parts.leftLeg.hp, hurt.parts.leftLeg.broken = 21, true
-hurt.parts.thorax.hp, hurt.parts.stomach.hp, hurt.parts.rightArm.hp = 52, 48, 30
-screen.injuries = { state = Injuries.after(hurt, 20, 7000), speed = 1 }
-save("lobby-injured", LobbyLayout.solve(lobby, screen), TUNNEL)
-lobby.queue = { leavesAt = 7237, players = 6, going = false, late = false }
-screen.notice = "Too late to stop"
-save("lobby-queue", LobbyLayout.solve(lobby, screen), TUNNEL)
+
+-- Going in, step by step. Behind it stand pictures of the tunnel, if there are any.
+local pack = Inventory.new("@person", newUid())
+local rest = Inventory.new("@stash", newUid())
+Kit.give(pack, rest, newUid)
+Inventory.walk(pack, function(item: any)
+	item.issued = nil -- as if it was all bought
+	return false
+end)
+for slot, id in { holster = "k45p_thorn", helmet = "helmet_varrow_hc", armor = "armor_citadel" } do
+	pack.parts[slot] = Inventory.new(id, newUid())
+end
+local side = Inventory.new(harness.shared("Inventory/LootRoll").magazineFor("k45p_thorn").id, newUid())
+side.rounds = table.create(7, "ammo_45_fmj")
+pack.parts.holster.parts = { magazine = side }
+screen.person = pack
+screen.now = 1_798_646_000
+screen.money, screen.place = 184300, "station_street"
+local two: any = table.clone(lobby)
+two.invites = {}
+two.squad = { { id = 1, name = "ErenYfy", ready = false, away = false } }
+two.drifter = { standing = 1.4, readyAt = 0 }
+local function go(name: string, view: any, more: { [string]: any })
+	local shown = table.clone(screen)
+	for key, value in more do
+		shown[key] = value
+	end
+	save(name, LobbyLayout.solve(view, shown), `#000 url(back-{name}.png) center/100% 100%`)
+end
+go("go-who", two, { step = "who" })
+go("go-where", two, { step = "where" })
+go("go-closed", two, { step = "where", place = "clinic", drifts = true })
+two.squad = {
+	two.squad[1],
+	{ id = 2, name = "Mika", ready = true, away = false },
+	{ id = 3, name = "Jonas", ready = true, away = false },
+}
+go("go-ready", two, { step = "ready" })
+local bare = Inventory.new("@person", newUid())
+local pain = Body.new()
+pain.parts.leftLeg.hp, pain.parts.leftLeg.broken = 21, true
+go("go-missing", lobby, {
+	step = "ready",
+	person = bare,
+	injuries = { state = Injuries.after(pain, 20, screen.now - 200), speed = 1 },
+})
+two.queue = { leavesAt = screen.now + 37, players = 6, going = false, late = false }
+go("go-waiting", two, { step = "ready" })
 
 local progress: any = {
 	skills = {

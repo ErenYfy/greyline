@@ -227,7 +227,16 @@ export type Room = { x: number, w: number }
 Set.TRADE_ROOM = { x = -0.75, w = 3.3 } :: Room
 Set.TALK_ROOM = { x = 0, w = 2.7 } :: Room
 
+-- Who goes into the raid: two of them side by side, this many studs from the middle.
+Set.WHO = { x = 0.5, top = 0.17, bottom = 0.92, field = 32, turn = 0, tip = -4 } :: Shot
+Set.APART = 2.75
+
 local TALL = 5.5 -- feet to helmet
+
+-- Where somebody `studs` beside the soldier's place is on the screen, 0 to 1.
+function Set.beside(shot: Shot, aspect: number, studs: number): number
+	return shot.x + studs * (shot.bottom - shot.top) / TALL / aspect
+end
 
 -- `aspect` is the screen's width by its height. Returns the camera's place.
 function Set.camera(shot: Shot, aspect: number): CFrame

@@ -21,6 +21,7 @@ local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 
 export type Figure = {
+	side: number, -- studs beside its place
 	frame: (self: Figure, seconds: number) -> (), -- as often as it should move
 	show: (self: Figure, on: boolean) -> (),
 	destroy: (self: Figure) -> (),
@@ -42,7 +43,11 @@ local function subject(): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
-local function held(): (Items.Item?, GunTypes.Gun?)
+local function held(trader: string?): (Items.Item?, GunTypes.Gun?)
+	if trader then
+		local item = Keepers.gun(trader)
+		return item, if item then Guns.get(item.id) else nil
+	end
 	local person = InventoryClient.person()
 	local worn: { [string]: Items.Item } = person and person.parts or {}
 	for _, slot in HELD do
@@ -55,11 +60,13 @@ local function held(): (Items.Item?, GunTypes.Gun?)
 	return nil, nil
 end
 
--- With `trader` it is one of them, who stands behind their table.
+-- With `trader` it is one of client/Keepers: with empty hands they stand behind
+-- their table, with a gun like a soldier.
 function Figure.new(parent: Instance, trader: string?): Figure
 	local self = setmetatable({
 		parent = parent,
 		trader = trader,
+		side = 0,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
 		gear = nil :: Instance?,
@@ -175,7 +182,7 @@ local function ready(self: any, gear: Instance?): boolean
 end
 
 local function arm(self: any)
-	local item, gun = held()
+	local item, gun = held(self.trader)
 	local names = if item then Pieces.needs(item.id, item) else {}
 	local now = table.concat(names, " ")
 	if now == self.gunNow then
@@ -218,22 +225,23 @@ function Figure.frame(self: any, seconds: number)
 		end
 	end
 	local pose
-	if self.trader then
+	if self.trader and Keepers.gun(self.trader) == nil then
 		pose = Stand.trade(seconds)
 	else
 		arm(self)
 		pose = Stand.pose(self.gun, seconds)
 	end
+	local aside = Vector3.new(self.side, 0, 0)
 	for name, part in self.body do
-		part.CFrame = pose.parts[name]
+		part.CFrame = pose.parts[name] + aside
 	end
 	for _, each in self.worn do
-		each.part.CFrame = pose.parts[each.body] * each.at
+		each.part.CFrame = pose.parts[each.body] * each.at + aside
 	end
 	local gun = pose.gun
 	if gun then
 		for _, piece in self.pieces do
-			piece.part.CFrame = gun * piece.at
+			piece.part.CFrame = gun * piece.at + aside
 		end
 	end
 end
