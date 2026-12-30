@@ -19,28 +19,7 @@ local street = {}
 
 export type Kind = { root: string, loot: { string }, ready: number? }
 
--- Furniture whose models are still being made. What Map/Furniture says comes first.
-local coming: { [string]: Kind } = {
-	gunbox = { root = "@gunbox", loot = { "gunbox" } },
-	ammobox = { root = "@ammobox", loot = { "ammobox" } },
-	medbox = { root = "@medbox", loot = { "medbox" } },
-	medbag = { root = "@medbag", loot = { "medbox" } },
-	toolbox = { root = "@toolbox", loot = { "toolbox" } },
-	toolchest = { root = "@toolchest", loot = { "toolbox", "toolbox", "toolbox" } },
-	desk = { root = "@desk", loot = { "drawer", "office" } },
-	nightstand = { root = "@nightstand", loot = { "bedside" } },
-	register = { root = "@register", loot = { "till" } },
-	bin = { root = "@bin", loot = { "bin" } },
-	safe = { root = "@safe", loot = { "safe", "safe" } },
-	jacket = { root = "@jacket", loot = { "jacket", "jacket", "jacket" } },
-	stash = { root = "@stash_ground", loot = { "stash" } },
-}
-
--- Every kind there is, with those that are coming.
-street.kinds = table.clone(coming) :: { [string]: Kind }
-for name, kind in Furniture do
-	street.kinds[name] = kind
-end
+street.kinds = Furniture :: { [string]: Kind }
 
 -- Station Street: what stands there now, and a guess for what will.
 street.station = {
@@ -60,6 +39,7 @@ street.station = {
 	toolbox = 3,
 	toolchest = 1,
 	desk = 1,
+	commode = 1,
 	nightstand = 4,
 	register = 1,
 	bin = 6,

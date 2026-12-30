@@ -29,7 +29,7 @@ local offers: { () -> Offer? } = {}
 local offered: Offer? = nil
 local current: BasePart? = nil
 local opening: BasePart? = nil -- furniture the hand is pulling open
-local searchListeners: { () -> () } = {}
+local searchListeners: { (part: BasePart) -> () } = {}
 
 -- Every searchable thing in reach, nearest first.
 function Interact.nearby(): { BasePart }
@@ -88,9 +88,24 @@ function Interact.onOffer(offer: () -> Offer?)
 	table.insert(offers, offer)
 end
 
--- Called when the player wants to open a container or a body.
-function Interact.onSearch(listener: () -> ())
+-- Called when the player wants to open a container or a body: this one.
+function Interact.onSearch(listener: (part: BasePart) -> ())
 	table.insert(searchListeners, listener)
+end
+
+-- The hand goes in again for the next thing on this body.
+function Interact.rummage(uid: string)
+	if FreeHand.kind() then
+		return
+	end
+	for _, part in Interact.nearby() do
+		if part:GetAttribute("Root") == uid and part:GetAttribute("Item") == "@person" then
+			FreeHand.reach("search", function()
+				return part.Position
+			end)
+			return
+		end
+	end
 end
 
 -- The hands are done with what they searched, and take the gun again.
@@ -156,7 +171,7 @@ local function use()
 	if wait == nil then
 		FreeHand.reach("search", part.Position)
 		for _, listener in searchListeners do
-			listener()
+			listener(part)
 		end
 	else
 		-- The server opens it for everyone; the screen waits until they see in.
@@ -166,7 +181,7 @@ local function use()
 			opening = nil
 			if part.Parent and table.find(Interact.nearby(), part) and not Input.inMenu() then
 				for _, listener in searchListeners do
-					listener()
+					listener(part)
 				end
 			else
 				InventoryClient.leave(uid)

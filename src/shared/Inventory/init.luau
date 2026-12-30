@@ -300,8 +300,8 @@ end
 -- quest tools and surgery kits. What may go in says `special` in its Def.
 local SPECIAL: { Types.Slot } = { "special1", "special2", "special3" }
 Inventory.SPECIAL = SPECIAL
--- Never lost.
-local KEPT: { Types.Slot } = { "secure", table.unpack(SPECIAL) }
+-- Never lost, and never on a body for others to take.
+local KEPT: { Types.Slot } = { "secure", "melee", "armband", table.unpack(SPECIAL) }
 Inventory.KEPT = KEPT
 
 -- `root` is the whole inventory the holder is in.
@@ -760,11 +760,13 @@ function Inventory.unpack(root: Item, uid: string, newUid: NewUid): Problem?
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure
--- container and the special slots go home.
+-- container, the blade, the armband and the special slots go home.
 function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
 	local kept = Inventory.new("@person", newUid())
 	local worn: { [string]: Item } = person.parts or {}
 	local safe: { [string]: Item } = {}
+	local band: Item? = worn.armband
+	person.stays = if band then { band.id } else nil
 	for _, slot in KEPT do
 		safe[slot], worn[slot] = worn[slot], nil :: any
 	end

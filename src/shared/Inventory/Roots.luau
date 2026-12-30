@@ -12,6 +12,7 @@ export type Space = {
 
 local POCKET = { w = 1, h = 1 }
 local SIDE_POCKET = { w = 1, h = 2 }
+local WIDE = { w = 4, h = 2 } -- a drawer as wide as its chest
 local FLAT = { w = 3, h = 1 } -- a drawer for flat things
 local DRAWER = { w = 2, h = 2 }
 local SHELVES = { w = 2, h = 3 } -- behind one door of the cabinet
@@ -72,7 +73,8 @@ local roots: { [string]: Space } = {
 	["@toolbox"] = { slots = {}, grids = { { w = 4, h = 2 } } },
 	-- Three flat drawers, one over the other.
 	["@toolchest"] = { slots = {}, grids = { FLAT, FLAT, FLAT }, across = 1 },
-	["@desk"] = { slots = {}, grids = { DRAWER, DRAWER }, across = 2 },
+	["@desk"] = { slots = {}, grids = { DRAWER, DRAWER, DRAWER }, across = 1 },
+	["@commode"] = { slots = {}, grids = { WIDE, WIDE, WIDE }, across = 1 },
 	["@nightstand"] = { slots = {}, grids = { { w = 3, h = 2 } } },
 	["@register"] = { slots = {}, grids = { FLAT } },
 	["@bin"] = { slots = {}, grids = { { w = 3, h = 2 } } },

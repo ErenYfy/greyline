@@ -15,6 +15,7 @@ local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Look = harness.shared("Menu/Look")
+local Search = harness.shared("Inventory/Search")
 local Details = harness.shared("Menu/DetailsLayout")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
@@ -146,7 +147,17 @@ else
 		crate,
 		{ found(mag(8)), found(new("gold_chain")), found(new("bandage")), found(new("fuel_canister")) }
 	)
-	others = { crate, body }
+	-- As somebody sees it who is at the rig and has the backpack still to do.
+	local pack, pills = new("daypack"), new("painkillers")
+	body.parts.backpack = pack
+	fill(pack, { new("ration_can") })
+	fill(body.parts.rig, { pills, new("bandage") })
+	local seen: { [string]: boolean } = {}
+	for _, item in { body.grids[1][1].item, pills, table.unpack(Search.plain(body)) } do
+		seen[item.uid] = true
+	end
+	body = Search.view(body, seen, Search.finding(body, Search.next(body, seen), 1, 0))
+	others = { body, crate }
 end
 
 local lobby = scene ~= "raid" and scene ~= "health" and scene ~= "map"

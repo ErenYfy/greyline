@@ -26,7 +26,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Time of day and weather | `shared/Sky`, `server/Weather`, `client/Rain` | `Weather.light()`, `.hearing()` for enemies; attributes `Rain`, `Fog`, `Wind` on Workspace; set `SkyHour` or `SkyKind` there to try things | the raid's record says which of the two times of day |
 | Danger behind the map's edge | `shared/Raid/Edge`, `server/Border` | nothing; `Map/Plan.border` says what waits on which side | `Grenades.burst`, `GunServer.shoot` |
 | Doors and keys | `shared/Map/Doors`, `server/Doors`, `client/Doors`, `Items/Keys` | `Sketch:door(prop, x, y, z, turn, { key, ajar, swing })` puts one on the map; `Doors.push` opens it for enemies; `Doors.onUse` runs when a player uses one; models tagged `Door` with `Open`, `Locked`, `Material` | `Interact.onOffer` |
-| Searching | `shared/Inventory/Search`, inside `InventoryServer` | `Search.time` (how long each thing takes), `Search.finding` and `.found` (the shape a player sees before it turns up); `InventoryServer.onFound(player)`, `.onChanged(root uid)` | the skill Searching |
+| Searching | `shared/Inventory/Search`, inside `InventoryServer` | `Search.time` (how long each thing takes), `Search.plain` (what is there to see at once: what a body wears), `Search.finding` and `.found` (the shape a player sees before it turns up); the request `search` (root, holder) goes through one pocket, rig or bag before the rest. One player searches one thing at a time. A bag taken along unsearched stays so on its new owner, who only sees what they found; `InventoryServer.person` always has everything. `InventoryServer.onFound(player)`, `.onChanged(root uid)` | the skill Searching |
 | Furniture to search | `shared/Map/Furniture`, `shared/Map/Containers`, `server/Containers`, `client/Containers` | A new kind is a block in `Map/Furniture`: doors, drawers, lids, what opens in which order, where things stand; its grids are in `Inventory/Roots`, what lies in it in `LootRoll.furniture`. `Containers.onOpen(position)` for whoever hears it | A Model tagged `Container` with the attributes `Kind`, `Scale` (studs to a metre) and `Light`, its parts named like the leaves; `InventoryServer.open` with `visit` and `order`; sounds under `furniture/` |
 | Quick keys and unknown items | `shared/Inventory/Quick`, `Examine`, `server/Habits`, `client/Habits` | `Habits.hidden(item)` (shows as "?") and `Habits.keyOf(id)` for any screen; `InventoryServer.onExamined` | `Health.use`, `GrenadePick`, `Data.known`, `Data.keys` |
 | Shooting your own squad | `shared/Raid/Blame`, counted in `server/RaidProgress` | `Blame.why(data.blame, now)`: why someone can't be in a squad | `RaidFlow.sameSquad` |
@@ -126,6 +126,10 @@ An item with `keeps` is a storage case: it only takes what has one of those fiel
 ## Trophies
 
 An item with `trophy = true` belongs to one boss: he always has it (`carries` or `wears` in `Ai/Kinds`), it is in no crate and no shop sells it. It needs a price, because traders buy it.
+
+## What the dead have on them
+
+What is in an enemy's pockets and backpack is `pockets` in `Ai/Kinds`: weights by sort of thing (LootRoll's sorts, with "other" split up into `key`, `tool` and `valuable`), by item id, or `round` for loose rounds of their own gun. `Ai/Pockets` picks from every item with a price, so a new one turns up by itself. Things only one kind has are `carries`; `Kinds.dressed` gives somebody in certain clothes (a miner's) other pockets. A dead player leaves everything but what is in `Inventory.KEPT` (secure box, blade, armband, special slots); the armband is still seen on the arm (`stays`).
 
 ## What enemies shout
 

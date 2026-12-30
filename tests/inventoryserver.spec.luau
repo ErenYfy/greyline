@@ -66,6 +66,28 @@ local function rig(world: any, player: any, person: any, magazines: number)
 	inventory.touched(player)
 end
 
+-- A dead one with things in pockets, rig and backpack, and a player next to it.
+local function fallen(): (any, any, any, any)
+	local world, inventory = start()
+	local player = spawnIn(world, 1, HERE)
+	inventory.person(player).grids = { {}, {}, {}, {} }
+	local body = Inventory.new("@person", "body")
+	local rig, bag = Inventory.new("rig_grimwald_t56", "rig"), Inventory.new("daypack", "bag")
+	body.parts = { rig = rig, backpack = bag, helmet = Inventory.new("hat_watchcap", "cap") }
+	for _, thing in
+		{ { body, "bandage", "p1" }, { body, "chocolate_bar", "p2" }, { rig, "mag_ar556_30", "r1" } }
+	do
+		assert(Inventory.add(thing[1], Inventory.new(thing[2], thing[3])) == nil)
+	end
+	local rounds = Inventory.new("ammo_545_fmj", "b1")
+	rounds.count = 40
+	assert(Inventory.add(bag, rounds) == nil and Inventory.add(bag, Inventory.new("tea_tin", "b2")) == nil)
+	inventory.open(body, function()
+		return HERE
+	end)
+	return world, inventory, player, body
+end
+
 local function shoot(world: any, player: any)
 	world.ask(player, "GunFire", player.humanoid.RootPart.Position, Vector3.new(0, 0, -1))
 	world.pass(0.1)
@@ -378,15 +400,191 @@ return {
 		assert(body == mine and inventory.person(a) == nil and saves.enter(a).parts.primary.uid ~= gun.uid)
 		world.ask(b, "InventoryAsk", "look", body.uid)
 		local first = world.last(b, "InventoryRoot")[2]
-		assert(first.uid == body.uid and first.searching and next(first.parts) == nil)
-		world.pass(1)
-		assert(next(world.last(b, "InventoryRoot")[2].parts), "nothing turned up")
+		assert(first.uid == body.uid and first.parts.primary.uid == gun.uid, "a gun is there to see")
+		assert(#(first.grids[1] or {}) == 0 and first.parts.rig.searching)
 		world.pass(30)
 		local all = world.last(b, "InventoryRoot")[2]
 		assert(not all.searching and all.parts.primary.uid == gun.uid)
 		assert(all.parts.tag.tag.level == 1 and inventory.person(b).parts.tag == nil)
 		world.ask(b, "InventoryAsk", "pick", body.uid, gun.uid)
 		assert(inventory.person(b).parts.secondary == gun)
+	end,
+	["pockets, rig and bag are gone through one by one, in the order one asks for"] = function()
+		local world, inventory, player, body = fallen()
+		world.ask(player, "InventoryAsk", "look", "body")
+		local function view(): any
+			return world.last(player, "InventoryRoot")[2]
+		end
+		local function has(uid: string): boolean
+			return Inventory.contains(view(), uid)
+		end
+		assert(has("rig") and has("bag") and has("cap") and not (has("p1") or has("r1") or has("b1")))
+		assert(view().finding.holder == "body", "pockets first")
+		-- What isn't found can't be asked for, and nonsense neither.
+		for _, bad in { "b1", "nobody", 5, {}, 0 / 0 } :: { any } do
+			world.ask(player, "InventoryAsk", "search", "body", bad)
+			assert(view().finding.holder == "body")
+		end
+		world.ask(player, "InventoryAsk", "search", "body", "bag")
+		assert(view().finding.holder == "bag")
+		local till = view().finding.till
+		world.pass(0.2)
+		world.ask(player, "InventoryAsk", "search", "body", "bag")
+		assert(view().finding.till == till, "asking again starts it over")
+		while not has("b2") do
+			world.pass(0.1)
+		end
+		assert(has("b1") and not has("p1") and not has("r1"))
+		assert(not Inventory.find(view(), "bag").item.searching and view().parts.rig.searching)
+		assert(view().finding.holder == "body", "goes on with the pockets")
+		world.pass(10)
+		assert(has("p1") and has("p2") and has("r1") and not view().searching and view().finding == nil)
+		assert(#body.parts.backpack.grids[1] == 2 and inventory)
+	end,
+	["changing one's mind all the time finds nothing sooner"] = function()
+		local world, _, player = fallen()
+		world.ask(player, "InventoryAsk", "look", "body")
+		for i = 1, 40 do
+			world.ask(player, "InventoryAsk", "search", "body", if i % 2 == 0 then "bag" else "rig")
+			world.pass(0.1)
+		end
+		local view = world.last(player, "InventoryRoot")[2]
+		for _, uid in { "p1", "p2", "r1", "b1", "b2" } do
+			assert(not Inventory.contains(view, uid), uid)
+		end
+	end,
+	["a body goes on where one stopped, and two bodies aren't searched at once"] = function()
+		local world, inventory, player = fallen()
+		local other = Inventory.new("@person", "other")
+		assert(Inventory.stow(other, Inventory.new("bandage", "o1")) == nil)
+		inventory.open(other, function()
+			return HERE
+		end)
+		local function last(uid: string): any
+			local got: any = nil
+			for _, told in world.told(player, "InventoryRoot") do
+				got = if told[1] == uid then told[2] else got
+			end
+			return got
+		end
+		world.ask(player, "InventoryAsk", "look", "body")
+		world.ask(player, "InventoryAsk", "look", "other")
+		world.pass(1)
+		assert(Inventory.contains(last("body"), "p1") and last("other").finding == nil)
+		world.ask(player, "InventoryAsk", "leave", "body")
+		assert(last("other").finding, "the hands are free")
+		world.pass(10)
+		assert(Inventory.contains(last("other"), "o1") and not last("other").searching)
+		assert(not Inventory.contains(last("body"), "b2"), "searched without looking")
+		world.ask(player, "InventoryAsk", "look", "body")
+		assert(Inventory.contains(last("body"), "p1") and last("body").searching)
+		world.pass(10)
+		assert(Inventory.contains(last("body"), "b2") and not last("body").searching)
+	end,
+	["two at one body see what the other takes, also while they get it out"] = function()
+		local world, inventory, a = fallen()
+		local b = spawnIn(world, 2, Vector3.new(4, 3, 0))
+		inventory.person(b).grids = { {}, {}, {}, {} }
+		world.ask(a, "InventoryAsk", "look", "body")
+		world.pass(10)
+		world.ask(b, "InventoryAsk", "look", "body")
+		local first = world.last(b, "InventoryRoot")[2]
+		assert(not Inventory.contains(first, "p1") and first.finding.x == 0 and first.finding.grid == 1)
+		world.ask(a, "InventoryAsk", "pick", "body", "p1")
+		assert(Inventory.contains(inventory.person(a), "p1"))
+		local now = world.last(b, "InventoryRoot")[2]
+		assert(now.finding.grid == 2, "still digs for what is gone")
+		world.ask(a, "InventoryAsk", "pick", "body", "cap")
+		assert(world.last(b, "InventoryRoot")[2].parts.helmet == nil)
+		world.ask(b, "InventoryAsk", "pick", "body", "cap")
+		assert(world.last(b, "InventoryNo")[2] == "gone")
+	end,
+	["a bag taken along unsearched still has to be gone through"] = function()
+		local world, inventory, player, body = fallen()
+		local person = inventory.person(player)
+		person.parts.backpack = nil
+		local function mine(): any
+			local got: any = nil
+			for _, told in world.told(player, "InventoryRoot") do
+				got = if told[1] == person.uid then told[2] else got
+			end
+			return got
+		end
+		world.ask(player, "InventoryAsk", "look", "body")
+		world.ask(player, "InventoryAsk", "search", "body", "bag")
+		while not Inventory.contains(world.last(player, "InventoryRoot")[2], "b1") do
+			world.pass(0.1)
+		end
+		world.ask(player, "InventoryAsk", "pick", "body", "bag")
+		assert(person.parts.backpack.uid == "bag" and body.parts.backpack == nil)
+		assert(Inventory.contains(mine(), "b1") and not Inventory.contains(mine(), "b2"))
+		assert(mine().parts.backpack.searching)
+		world.ask(player, "InventoryAsk", "leave", "body")
+		world.pass(10)
+		assert(not Inventory.contains(mine(), "b2"), "it searches itself")
+		-- Closing the screen stops it, and nothing is lost.
+		world.ask(player, "InventoryAsk", "search", person.uid, "bag")
+		assert(mine().finding.holder == "bag")
+		world.ask(player, "InventoryAsk", "stop")
+		world.pass(10)
+		assert(mine().finding == nil and not Inventory.contains(mine(), "b2"))
+		-- Putting it down and taking it up again shows nothing either.
+		world.ask(player, "InventoryAsk", "drop", "bag")
+		local ground = world.drops[1]
+		world.ask(player, "InventoryAsk", "look", ground.uid)
+		local seen = world.last(player, "InventoryRoot")[2]
+		assert(Inventory.contains(seen, "b1") and not Inventory.contains(seen, "b2"))
+		world.ask(player, "InventoryAsk", "pick", ground.uid, "bag")
+		assert(not Inventory.contains(mine(), "b2"))
+		world.ask(player, "InventoryAsk", "search", person.uid, "bag")
+		world.pass(5)
+		assert(Inventory.contains(mine(), "b2") and not mine().parts.backpack.searching)
+		assert(mine() == person, "from now on they see their own things as they are")
+	end,
+	["a magazine out of an unsearched rig isn't hidden again after a reload"] = function()
+		local world, inventory, player, body = fallen()
+		local person = inventory.person(player)
+		person.parts.rig, person.parts.backpack = nil, nil
+		local mag = body.parts.rig.grids[1][1].item
+		mag.rounds = table.create(30, "ammo_556_fmj")
+		world.ask(player, "InventoryAsk", "look", "body")
+		world.ask(player, "InventoryAsk", "pick", "body", "rig")
+		world.ask(player, "InventoryAsk", "leave", "body")
+		assert(person.parts.rig.uid == "rig")
+		assert(not Inventory.contains(world.last(player, "InventoryRoot")[2], "r1"))
+		shoot(world, player)
+		world.ask(player, "GunReload")
+		world.pass(6)
+		assert(person.parts.primary.parts.magazine == mag, "the hands find it anyway")
+		inventory.touched(player)
+		assert(world.last(player, "InventoryRoot")[2] == person, "nothing left to look for")
+	end,
+	["a bag somebody put down shows itself at once, not what is in it"] = function()
+		local world, inventory, player, body = fallen()
+		local other = spawnIn(world, 2, Vector3.new(4, 3, 0))
+		inventory.person(player).parts.backpack = body.parts.backpack
+		body.parts.backpack = nil
+		inventory.touched(player)
+		world.ask(player, "InventoryAsk", "drop", "bag")
+		local ground = world.drops[1]
+		world.ask(player, "InventoryAsk", "look", ground.uid)
+		assert(Inventory.contains(world.last(player, "InventoryRoot")[2], "b2"), "it was theirs")
+		world.ask(other, "InventoryAsk", "look", ground.uid)
+		local seen = world.last(other, "InventoryRoot")[2]
+		assert(Inventory.contains(seen, "bag") and not Inventory.contains(seen, "b1"))
+		world.pass(10)
+		assert(Inventory.contains(world.last(other, "InventoryRoot")[2], "b2"))
+	end,
+	["half a stack one splits on a body isn't lost out of sight"] = function()
+		local world, _, player, body = fallen()
+		world.ask(player, "InventoryAsk", "look", "body")
+		world.pass(10)
+		local bag = body.parts.backpack
+		local spot = { holder = "bag", grid = 1, x = 3, y = 3, turned = false }
+		world.ask(player, "InventoryAsk", "move", "body", "b1", "body", spot, 10)
+		assert(#bag.grids[1] == 3)
+		local seen = world.last(player, "InventoryRoot")[2]
+		assert(#seen.parts.backpack.grids[1] == 3 and not seen.parts.backpack.searching)
 	end,
 	["extracting saves the raid, a crash keeps what you had before"] = function()
 		local world, inventory, saves = start()

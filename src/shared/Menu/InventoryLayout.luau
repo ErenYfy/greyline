@@ -57,6 +57,7 @@ export type Box = { x: number, y: number, w: number, h: number }
 
 -- Only where it is and how big, never what it is.
 export type Finding = {
+	column: Column,
 	x: number,
 	y: number,
 	w: number,
@@ -74,9 +75,14 @@ export type Layout = {
 	zones: { Zone },
 	tiles: { Tile },
 	headings: { Heading },
-	finding: Finding?, -- in the third column: what is just being found
+	finding: Finding?, -- what is just being found
 	closers: { { column: Column, uid: string, x: number, y: number, w: number, h: number } }, -- shuts an opened bag
+	seekers: { Seeker },
 }
+
+-- The name of a pocket, rig or bag that wasn't gone through yet: a click there
+-- has it searched before the others.
+export type Seeker = { column: Column, root: string, uid: string, x: number, y: number, w: number, h: number }
 
 export type Input = {
 	width: number,
@@ -165,6 +171,7 @@ local function title(item: Item): string
 		["@toolbox"] = "Toolbox",
 		["@toolchest"] = "Tool chest",
 		["@desk"] = "Desk",
+		["@commode"] = "Chest of drawers",
 		["@nightstand"] = "Bedside table",
 		["@register"] = "Cash register",
 		["@bin"] = "Rubbish bin",
@@ -179,10 +186,27 @@ end
 
 InventoryLayout.title = title
 
-local function searching(root: Item): boolean
+-- Whether there is more in it to find, also in the bags in it.
+function InventoryLayout.searching(root: Item): boolean
 	return Inventory.walk(root, function(item)
 		return item.searching == true
 	end)
+end
+
+-- What stands next to the name of pockets, a rig or a bag. Nil when all is found.
+local SEARCH, SEARCHING = "Search", "Searching"
+InventoryLayout.SEARCH = SEARCH
+local function progress(root: Item, holder: Item): string?
+	local more = holder.searching == true
+	if holder ~= root then
+		more = InventoryLayout.searching(holder)
+	end
+	local at = root.finding and root.finding.holder
+	if not more then
+		return nil
+	end
+	local here = at ~= nil and (at == holder.uid or (holder ~= root and Inventory.contains(holder, at)))
+	return if here then SEARCHING else SEARCH
 end
 
 function InventoryLayout.note(item: Item): string
@@ -268,6 +292,7 @@ function InventoryLayout.solve(input: Input): Layout
 		tiles = {},
 		headings = {},
 		closers = {},
+		seekers = {},
 	}
 
 	local function heading(
@@ -280,6 +305,27 @@ function InventoryLayout.solve(input: Input): Layout
 	): number
 		table.insert(layout.headings, { column = column, x = x, y = y, w = w, text = text, note = note })
 		return y + px(HEAD)
+	end
+
+	-- The same for something that may have to be searched.
+	local function headed(
+		column: Column,
+		root: Item,
+		searched: Item?,
+		x: number,
+		y: number,
+		w: number,
+		text: string,
+		note: string?
+	): number
+		local how = if searched then progress(root, searched) else nil
+		if searched and how then
+			table.insert(
+				layout.seekers,
+				{ column = column, root = root.uid, uid = searched.uid, x = x, y = y, w = w, h = px(HEAD) }
+			)
+		end
+		return heading(column, x, y, w, text, how or note)
 	end
 
 	local function tile(
@@ -411,7 +457,7 @@ function InventoryLayout.solve(input: Input): Layout
 		local worn = root.parts and root.parts[name]
 		local box = layout.columns[column]
 		local x, w, h = box.x + EDGE, px(HOLDER.w), px(HOLDER.h)
-		y = heading(column, x, y, box.w - EDGE * 2, words, note)
+		y = headed(column, root, worn, x, y, box.w - EDGE * 2, words, note)
 		slot(column, root, root, name, x, y, w, h)
 		local lowest = y + h
 		if worn then
@@ -428,7 +474,7 @@ function InventoryLayout.solve(input: Input): Layout
 		if own or worn.rig then
 			y = holder(column, root, "rig", "Rig", nil, y)
 		end
-		local below = heading(column, x, y, px(240), "Pockets")
+		local below = headed(column, root, root, x, y, px(240), "Pockets")
 		if own then
 			local at = x + px(280)
 			heading(column, at, y, px(294), "Special", "Kept when you die")
@@ -502,7 +548,9 @@ function InventoryLayout.solve(input: Input): Layout
 		if piles > 1 then
 			y -= px(SPACE) - gap * 2 -- one heading for everything that lies around
 		else
-			y = heading("other", x, y, wide, title(root), if searching(root) then "Searching" else used(root))
+			-- On a body the pockets and bags say so themselves.
+			local more = root.id ~= "@person" and InventoryLayout.searching(root)
+			y = heading("other", x, y, wide, title(root), if more then SEARCHING else used(root))
 		end
 		if root.id == "@person" then
 			local w = (wide + gap) / 4
@@ -541,7 +589,7 @@ function InventoryLayout.solve(input: Input): Layout
 		end
 	end
 	layout.content.other = y - start
-	for _, root in input.others do
+	for _, root in { input.person, table.unpack(input.others) } do
 		local finding = root.finding
 		if finding == nil then
 			continue
@@ -549,6 +597,7 @@ function InventoryLayout.solve(input: Input): Layout
 		for _, zone in layout.zones do
 			if zone.holder == finding.holder and zone.slot == finding.slot and zone.grid == finding.grid then
 				layout.finding = {
+					column = zone.column,
 					x = zone.x + finding.x * cell,
 					y = zone.y + finding.y * cell,
 					w = if finding.slot then zone.w else finding.w * cell,
@@ -586,6 +635,16 @@ function InventoryLayout.closerAt(layout: Layout, x: number, y: number): string?
 	for _, closer in layout.closers do
 		if reachable(layout, closer, x, y) then
 			return closer.uid
+		end
+	end
+	return nil
+end
+
+-- The pocket, rig or bag to search whose name is at a point.
+function InventoryLayout.seekerAt(layout: Layout, x: number, y: number): Seeker?
+	for _, seeker in layout.seekers do
+		if reachable(layout, seeker, x, y) then
+			return seeker
 		end
 	end
 	return nil

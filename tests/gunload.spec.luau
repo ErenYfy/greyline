@@ -114,13 +114,23 @@ return {
 		assert(Inventory.move(person, rifle.parts.magazine.uid, person, out, nil, uid) == nil)
 		assert(Inventory.move(person, spare.uid, person, slot, nil, uid) == nil)
 	end,
-	["dying leaves everything on the body but the secure container"] = function()
+	["dying leaves everything on the body but the secure container, the blade and the armband"] = function()
 		local person, rifle = soldier({ 30 })
-		local box = Inventory.new("@crate", uid())
-		person.parts.secure = box
+		local box, rig = Inventory.new("@crate", uid()), person.parts.rig
+		local blade, band = Inventory.new("melee_k4", uid()), Inventory.new("armband_red", uid())
+		person.parts.secure, person.parts.melee, person.parts.armband = box, blade, band
+		local money = Inventory.new("marks", uid())
+		money.count = 700
+		assert(Inventory.stow(person, money) == nil)
 		local kept, body = Inventory.death(person, uid)
-		assert(kept.parts.secure == box and body.parts.secure == nil and body.parts.primary == rifle)
-		assert(kept.uid ~= body.uid)
+		assert(kept.uid ~= body.uid and body.parts.primary == rifle and body.parts.rig == rig)
+		for slot, item in { secure = box, melee = blade, armband = band } do
+			assert(kept.parts[slot] == item and not Inventory.contains(body, item.uid), slot)
+		end
+		assert(Inventory.contains(body, money.uid) and not Inventory.contains(kept, money.uid))
+		-- The band can still be seen on the arm.
+		assert(table.find(harness.shared("Wear/Worn").list(body), "armband_red"))
+		assert(kept.stays == nil)
 	end,
 	["special slots take quest tools and surgery kits, and come home too"] = function()
 		local Items = harness.shared("Items")
