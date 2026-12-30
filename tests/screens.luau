@@ -84,17 +84,19 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 	end
 	page(QuestLayout, "quests of today", { tab = "today" })
 
-	local selling: any = { level = 10, page = 1, pages = 1, mine = data.offers, price = 100, sellPage = 1 }
+	local selling: any = { level = 10, mine = data.offers, count = 1, price = 100, sellPage = 1 }
+	selling.tab, selling.counts, selling.sort, selling.kindsFrom = "browse", {}, "price", 0
 	for _, shelf in Market.SHELVES do
 		local view = table.clone(selling)
-		view.tab = shelf.id
-		view.rows, view.page, view.pages = Market.page(shelves[shelf.id] or {}, nil, 1, now)
+		view.shelf, view.found = shelf.id, Market.page(shelves[shelf.id] or {}, nil, 1, now)
 		page(MarketLayout, `market {shelf.id}`, view)
 	end
 	local mine = any(Market.sellable(data.stash))
-	selling.tab, selling.pick = "sell", mine and mine.uid
-	page(MarketLayout, "market, selling", selling)
-	page(InsuranceLayout, "insurance", { parcels = data.parcels })
+	selling.shelf, selling.tab, selling.pick = "gun", "add", mine and mine.uid
+	page(MarketLayout, "market, selling", table.clone(selling))
+	selling.tab = "mine"
+	page(MarketLayout, "market, my offers", selling)
+	page(InsuranceLayout, "insurance", { parcels = data.parcels, off = {}, page = 1 })
 	page(PlayerLayout, "player", { name = "Player", marks = Deals.has(data.stash, "marks") })
 	look(
 		LobbyLayout.solve(lobby, {
