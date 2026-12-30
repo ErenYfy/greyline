@@ -1,6 +1,7 @@
 --!strict
 -- What goes on in an enemy's head, as plain data, and the small tools that Mind
 -- and Natures both use.
+local Characters = require("./Characters")
 local Cover = require("./Cover")
 local Kinds = require("./Kinds")
 local Memory = require("./Memory")
@@ -45,8 +46,12 @@ export type Pace = "walk" | "jog" | "run"
 export type Throw = { sort: string, at: Vector3 }
 
 -- "contact" tells friends where someone is, "call" asks for help on the radio,
--- "charge" sends one forward, "rage" is for a dead brother.
-export type Words = "contact" | "surrender" | "flee" | "call" | "charge" | "rage"
+-- "charge" sends one forward, "rage" is for a dead brother, "down" for any other
+-- friend it saw die or finds dead.
+export type Words = "contact" | "surrender" | "flee" | "call" | "charge" | "rage" | "down"
+
+-- What it does with itself while it waits. Only for show.
+export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road"
 
 export type Order = {
 	state: string,
@@ -63,6 +68,7 @@ export type Order = {
 	strike: boolean, -- swings its blade
 	loot: Vector3?, -- searches the body lying here
 	dark: boolean, -- puts the lamp on its hat out
+	idle: Idle?,
 }
 
 export type Fight = {
@@ -81,17 +87,42 @@ export type Fight = {
 	nextBlind: number,
 	step: Vector3?, -- side-step in the open
 	stepTill: number,
+	hits: number, -- taken behind this cover
+	peeks: number, -- since it last changed its place
+	bad: { Vector3 }, -- cover that turned out to be none
+	dry: boolean, -- was out of rounds a moment ago
+	way: { Vector3 }?, -- round to their side, the next place first
+	waited: number?, -- since when it waits for a friend to shoot before it goes
 }
+
+-- A moment in which it can't think straight.
+export type Shock = { till: number, look: Vector3, dead: boolean }
+
+-- Killing time at a place of its own.
+export type Pause = { what: Idle, at: Vector3, look: Vector3, till: number }
+
+-- Where someone would come into view, asked for again now and then.
+export type Aim = { of: Vector3, from: Vector3, at: Vector3 }
 
 export type Bomb = { position: Vector3, since: number, to: Vector3? }
 
 -- Lost its courage: hands up, or as far away as it can get.
 export type Broken = { up: boolean, till: number, hurtAt: number, to: Vector3?, tries: number }
 
-export type Search = { around: Vector3, places: { Vector3 }, waitTill: number, turn: number }
+export type Search = {
+	around: Vector3,
+	places: { Vector3 },
+	waitTill: number,
+	turn: number,
+	running: Vector3, -- how they were moving
+	seen: { Vector3 }, -- looked into already
+	round: number,
+	with: any?, -- the friend it goes along with, to watch their back
+}
 
 export type Mind = {
 	kind: Kinds.Kind,
+	character: Characters.Character,
 	home: Vector3,
 	memory: Memory.Memory,
 	squad: Squad.Squad,
@@ -125,6 +156,19 @@ export type Mind = {
 	toll: { at: Vector3, watch: Vector3?, tries: number, till: number? }?, -- where someone died
 	body: { at: Vector3, since: number }?, -- one it goes to search
 	nextBody: number,
+	fallen: Vector3?, -- where a friend died just now
+	shock: Shock?,
+	frozen: boolean, -- or not, the first time it was shot at in this fight
+	fury: number, -- until when it comes for whoever killed a friend
+	low: number, -- until when it stays down after that
+	left: boolean, -- has thought about going home
+	firedAt: number,
+	loads: boolean, -- puts a new magazine in right now
+	needs: number, -- until when friends should cover it
+	pause: Pause?,
+	nextPause: number,
+	idleAt: number, -- when it last had nothing to do
+	aim: Aim?,
 }
 
 local Thoughts = {}
@@ -153,6 +197,7 @@ function Thoughts.plain(state: string): Order
 		strike = false,
 		loot = nil,
 		dark = false,
+		idle = nil,
 	}
 end
 

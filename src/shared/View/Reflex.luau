@@ -1,0 +1,422 @@
+--!strict
+-- What a body does without being told to: it jerks where a bullet hits, ducks when
+-- one cracks past, hunches when it is hurt, and shifts about when nothing is
+-- going on. It bends a pose that View/BodyPose made, with the feet left where
+-- they are and the hands kept on the gun. Only looks: the server's own pose, the
+-- one that is shot at, knows nothing of it.
+local ActPose = require("./ActPose")
+local BodyPose = require("./BodyPose")
+local Ease = require("../Core/Ease")
+local Soldier = require("../Wear/Soldier")
+
+-- A push that springs back by itself. It can't swing over, at any frame rate.
+type Spring = { at: Vector3, speed: Vector3 }
+
+-- How a kind of people stands. All in studs or radians.
+export type Style = {
+	slouch: number, -- the back bent forward; below 0 straighter
+	wide: number, -- each foot further out
+	sink: number, -- softer knees
+	heavy: number, -- how far the weight goes from leg to leg
+	ready: number, -- the muzzle of a carried gun further up
+	restless: number, -- how much of the time the hands find something to do
+}
+
+export type Wants = {
+	speed: number, -- studs a second
+	prone: boolean,
+	low: boolean, -- the gun is carried, not aimed
+	busy: boolean, -- the hands are loading, treating and so on
+	calm: boolean, -- nobody to be afraid of
+	hurt: number, -- 0 well to 1 nearly dead
+	wound: string?, -- the zone that hurts most
+	glance: number, -- radians to the left the head is turned
+	near: number, -- 1 close by, 0 so far away that small moves can't be seen
+}
+
+type Kept = {
+	name: string,
+	from: number,
+	till: number,
+	side: number,
+}
+
+export type Reflex = {
+	now: number,
+	seed: number,
+	style: Style,
+	pushes: { [string]: Spring },
+	fold: Spring, -- the chest closes around a hit; X is the turn
+	duck: Spring, -- Y is how much, X to which side
+	hurt: number,
+	hold: number, -- the free hand on a wound
+	wound: string?,
+	shift: number, -- -1 on the left leg to 1 on the right
+	turned: number, -- the shoulders come after the head
+	quiet: number, -- how much of the calm moves shows
+	kept: Kept,
+	count: number,
+}
+
+local Reflex = {}
+
+local PLAIN: Style = { slouch = 0.03, wide = 0, sink = 0, heavy = 1, ready = 0, restless = 0.6 }
+local HEAVY: Style = { slouch = 0.13, wide = 0.13, sink = 0.05, heavy = 1.5, ready = -0.08, restless = 0.65 }
+local TIGHT: Style = { slouch = -0.04, wide = -0.05, sink = 0, heavy = 0.5, ready = 0.16, restless = 0.25 }
+-- By the kind of enemy (Ai/Kinds). Everybody else is plain.
+local STYLES: { [string]: Style } = {
+	drifter = HEAVY,
+	cutter = HEAVY,
+	guard = HEAVY,
+	foreman = HEAVY,
+	cordon = TIGHT,
+}
+
+-- What an enemy is up to (its Doing) while nothing is wrong.
+Reflex.CALM = { patrol = true, follow = true, post = true, loot = true } :: { [string]: boolean }
+
+local QUICK, SLOW, DUCK = 17, 10, 8 -- how fast a jerk, a fold and a duck come and go
+local MOST = 1.25 -- of one push, however many hits come at once
+local E = math.exp(1)
+local PARTS: { [string]: string } = {
+	Head = "head",
+	UpperTorso = "chest",
+	LowerTorso = "belly",
+	LeftUpperArm = "LeftArm",
+	LeftLowerArm = "LeftArm",
+	LeftHand = "LeftArm",
+	RightUpperArm = "RightArm",
+	RightLowerArm = "RightArm",
+	RightHand = "RightArm",
+	LeftUpperLeg = "LeftLeg",
+	LeftLowerLeg = "LeftLeg",
+	LeftFoot = "LeftLeg",
+	RightUpperLeg = "RightLeg",
+	RightLowerLeg = "RightLeg",
+	RightFoot = "RightLeg",
+}
+
+-- Where the left hand goes on a wound, from the middle of the chest. The right
+-- one keeps the gun. An arm that was hit isn't lifted.
+local HOLDS: { [string]: Vector3 } = {
+	thorax = Vector3.new(0.02, -0.12, -1.02),
+	stomach = Vector3.new(-0.12, -0.78, -1),
+	leftLeg = Vector3.new(-0.98, -1.02, -0.5),
+	leftArm = Vector3.new(-1.2, -0.95, -0.5),
+}
+
+-- Small things people do while they wait, and how long each takes.
+local HABITS = {
+	{ name = "strap", time = 2.2 },
+	{ name = "check", time = 2.8 },
+	{ name = "roll", time = 1.6 },
+	{ name = "strap", time = 1.6 },
+}
+
+local SIDES: { [string]: number } = { Left = -1, Right = 1 }
+
+local function spring(): Spring
+	return { at = Vector3.zero, speed = Vector3.zero }
+end
+
+-- `push` is how far it goes at most when nothing else is pushing.
+local function kick(s: Spring, push: Vector3, rate: number)
+	s.speed += push * rate * E
+end
+
+local function settle(s: Spring, rate: number, dt: number)
+	local to = s.speed + s.at * rate
+	local rest = math.exp(-rate * dt)
+	s.at, s.speed = (s.at + to * dt) * rest, (s.speed - to * rate * dt) * rest
+end
+
+-- Many hits at once add up to a big one, never to a broken back.
+local function kept(s: Spring): Vector3
+	local size = s.at.Magnitude
+	return if size > 1e-4 then s.at * (MOST * math.tanh(size / MOST) / size) else Vector3.zero
+end
+
+local function chance(r: Reflex, what: number): number
+	local way = math.sin((r.count + what * 0.37) * 12.9898 + r.seed * 78.233) * 43758.5453
+	return way - math.floor(way)
+end
+
+function Reflex.style(kind: string?): Style
+	return kind and STYLES[kind] or PLAIN
+end
+
+function Reflex.new(seed: number, kind: string?): Reflex
+	local pushes: { [string]: Spring } = {}
+	for _, name in PARTS do
+		pushes[name] = pushes[name] or spring()
+	end
+	return {
+		now = 0,
+		seed = seed,
+		style = Reflex.style(kind),
+		pushes = pushes,
+		fold = spring(),
+		duck = spring(),
+		hurt = 0,
+		hold = 0,
+		wound = nil,
+		shift = 0,
+		turned = 0,
+		quiet = 0,
+		kept = { name = "", from = 0, till = 0, side = 1 },
+		count = 0,
+	}
+end
+
+-- The part of a body closest to a point, both seen from the middle of the body.
+function Reflex.part(solved: BodyPose.Output, point: Vector3): string
+	local nearest, least = "UpperTorso", math.huge
+	for name, at in BodyPose.parts(solved) do
+		local size = Soldier.SIZES[name]
+		if size then
+			local inside = at:PointToObjectSpace(point)
+			local x = math.max(0, math.abs(inside.X) - size.X / 2)
+			local y = math.max(0, math.abs(inside.Y) - size.Y / 2)
+			local z = math.max(0, math.abs(inside.Z) - size.Z / 2)
+			-- Inside of two at once it's the one whose middle is closer.
+			local away = x * x + y * y + z * z + 0.01 * inside:Dot(inside)
+			if away < least then
+				nearest, least = name, away
+			end
+		end
+	end
+	return nearest
+end
+
+-- A bullet hit `part` at `point`, going `way`, both seen from the body. The
+-- longer `way`, the harder: about 0.5 for a pistol, 1 for a rifle.
+function Reflex.hit(r: Reflex, part: string, point: Vector3, way: Vector3)
+	local what = PARTS[part]
+	local force = math.min(way.Magnitude, 1.6)
+	if what == nil or force < 0.01 then
+		return
+	end
+	kick(r.pushes[what], way.Unit * force, QUICK)
+	-- Further from the middle it turns the body more.
+	local turn = math.clamp(-point.X * way.Unit.Z + point.Z * way.Unit.X, -1, 1) * force
+	if what == "head" then
+		kick(r.fold, Vector3.new(turn * 0.2, 0.15 * force, 0), SLOW)
+	elseif what == "chest" or what == "belly" then
+		kick(r.fold, Vector3.new(turn, force, if what == "belly" then force else 0.3 * force), SLOW)
+	elseif what == "LeftArm" or what == "RightArm" then
+		kick(r.fold, Vector3.new(turn * 0.8, 0.25 * force, 0), SLOW)
+	else
+		kick(r.fold, Vector3.new(0, 0.45 * force, 0), SLOW)
+	end
+end
+
+-- A bullet went past on the right (1) or the left (-1).
+function Reflex.crack(r: Reflex, side: number)
+	-- Under heavy fire they are down already.
+	local more = 1 - Ease.clamp01(r.duck.at.Magnitude)
+	kick(r.duck, Vector3.new(math.sign(side) * 0.6, 1, 0) * more, DUCK)
+end
+
+local function waiting(r: Reflex, still: boolean)
+	local k = r.kept
+	if r.now < k.till then
+		if not still then
+			k.till = r.now
+		end
+		return
+	end
+	if not still then
+		return
+	end
+	r.count += 1
+	local habit = HABITS[1 + math.floor(chance(r, 1) * #HABITS)]
+	local does = chance(r, 2) < r.style.restless
+	k.name = if does then habit.name else ""
+	k.from = r.now + 0.6 + 2.4 * chance(r, 3)
+	k.till = k.from + (if does then habit.time * (0.85 + 0.3 * chance(r, 4)) else 1)
+	-- Mostly over to the other leg, sometimes on both.
+	local onto = chance(r, 5)
+	k.side = if onto < 0.2 then 0 elseif k.side > 0 then -0.6 - 0.4 * onto else 0.6 + 0.4 * onto
+end
+
+-- Turns the gun around where the right hand holds it, or the left one.
+local function around(cf: CFrame, point: Vector3, turn: CFrame): CFrame
+	return CFrame.new(point) * turn * CFrame.new(-point) * cf
+end
+
+-- Bends `solved` by what is going on right now. Changes it and gives it back.
+function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: number): BodyPose.Output
+	r.now += dt
+	local style, small = r.style, Ease.clamp01(wants.near)
+	for _, push in r.pushes do
+		settle(push, QUICK, dt)
+	end
+	settle(r.fold, SLOW, dt)
+	settle(r.duck, DUCK, dt)
+	local function toward(value: number, goal: number, rate: number): number
+		return value + (goal - value) * (1 - math.exp(-dt * rate))
+	end
+	local up = not wants.prone
+	local idle = wants.calm and wants.low and not wants.busy and up
+	local still = idle and wants.speed < 0.6
+	waiting(r, still)
+	r.quiet = toward(r.quiet, if still then 1 else 0, 4)
+	r.hurt = toward(r.hurt, Ease.clamp01(wants.hurt), 3)
+	r.wound = if wants.wound then wants.wound else r.wound
+	local holds = idle and wants.speed < 9 and wants.wound ~= nil and HOLDS[wants.wound] ~= nil
+	r.hold = toward(r.hold, if holds then 1 else 0, 5)
+	r.shift = toward(r.shift, if still then r.kept.side else 0, 2.2)
+	r.turned = toward(r.turned, if idle then wants.glance else 0, 1.6)
+
+	local head, chest, belly = kept(r.pushes.head), kept(r.pushes.chest), kept(r.pushes.belly)
+	local leftArm, rightArm = kept(r.pushes.LeftArm), kept(r.pushes.RightArm)
+	local leftLeg, rightLeg = kept(r.pushes.LeftLeg), kept(r.pushes.RightLeg)
+	local fold, duck = kept(r.fold), kept(r.duck)
+	local quiet = r.quiet * small
+	local k = r.kept
+	local habit = if quiet > 0.01
+		then Ease.window(r.now, k.from, k.from + 0.5, k.till - 0.5, k.till) * quiet
+		else 0
+	local low = if wants.low and up then 1 else 0
+
+	-- The hips: down when a leg gives way, over the leg that carries.
+	local buckle = leftLeg.Magnitude + rightLeg.Magnitude
+	local shift = r.shift * quiet * style.heavy
+	local tip = Vector3.zero
+	local joints = solved.joints
+	local hipsBefore = CFrame.new(0, -1, 0) * joints.Root * CFrame.new(0, 0.2, 0)
+	local hips = hipsBefore
+	if up then
+		tip = (leftLeg + rightLeg) * 0.1 + belly * 0.12 + chest * 0.05
+		local roll = 0.16 * (leftLeg.Magnitude - rightLeg.Magnitude) + 0.05 * shift
+		local down = 0.34 * buckle
+			+ 0.3 * duck.Y
+			+ 0.1 * fold.Y
+			+ 0.09 * r.hurt
+			+ style.sink
+			+ 0.035 * math.abs(shift)
+			+ 0.45 * math.abs(roll)
+		local over = Vector3.new(0.13 * shift - 0.08 * duck.X, -down, 0) + Vector3.new(tip.X, 0, tip.Z) * 0.9
+		hips = CFrame.new(over)
+			* CFrame.new(hipsBefore.Position)
+			* CFrame.Angles(tip.Z, 0, roll - tip.X)
+			* hipsBefore.Rotation
+		for name, side in SIDES do
+			local thigh = hipsBefore.Rotation * joints[`{name}Hip`]
+			local shin = thigh * joints[`{name}Knee`]
+			local foot = shin * joints[`{name}Ankle`]
+			local own = Vector3.new(0.5 * side, -0.2, 0)
+			local ankle = hipsBefore * own
+				+ thigh * Vector3.new(0, -0.822, 0)
+				+ shin * Vector3.new(0, -0.926, 0)
+			ankle += thigh.RightVector * style.wide * side
+			local push = if side == 1 then rightLeg else leftLeg
+			-- A foot off the ground is thrown along; one on it stays.
+			local free = Ease.clamp01((ankle.Y + BodyPose.HEIGHT - 0.3) * 4)
+			ankle += Vector3.new(push.X, 0, push.Z) * 0.3 * free
+			local newThigh, newShin = BodyPose.leg(hips * own, ankle, thigh.RightVector)
+			joints[`{name}Hip`] = hips.Rotation:Inverse() * newThigh
+			joints[`{name}Knee`] = newThigh:Inverse() * newShin
+			joints[`{name}Ankle`] = newShin:Inverse() * foot
+		end
+		joints.Root = CFrame.new(0, 1, 0) * hips * CFrame.new(0, -0.2, 0)
+	end
+
+	-- The back: thrown along with the bullet at first, then closing around it.
+	local much = if up then 1 else 0.35
+	local breath = 0.012 * math.sin(r.now * 2.6) * r.hurt
+	local bent = (0.3 * fold.Y + 0.1 * fold.Z + 0.24 * duck.Y + 0.05 * buckle) * much
+		+ (if up then 0.2 * r.hurt + style.slouch * (0.4 + 0.6 * low) + breath else 0)
+	-- Aiming someone keeps the chest up, however they stand.
+	bent *= 0.55 + 0.45 * low
+	local sideways = (0.26 * chest.X + 0.1 * head.X) * much + 0.1 * duck.X - 0.05 * shift
+	local swing = (0.36 * fold.X + r.turned * 0.32 * small) * much
+	local waist = CFrame.Angles((0.3 * chest.Z + 0.08 * head.Z) * much - bent, swing, -sideways)
+	joints.Waist = waist * joints.Waist
+
+	-- The head snaps along and the eyes try to stay on what's ahead.
+	local tucked = 0.16 * duck.Y + 0.1 * r.hurt * low
+	local looks = if k.name == "check" then habit else 0
+	local rolls = if k.name == "roll" then habit * math.sin((r.now - k.from) * 4) else 0
+	local neck = CFrame.Angles(
+		0.42 * head.Z - 0.12 * chest.Z + bent * 0.75 - tucked - 0.3 * looks - 0.12 * math.abs(rolls),
+		-r.turned * 0.32 * small * much - swing * 0.3 + 0.35 * duck.X * duck.Y + 0.25 * looks,
+		-0.42 * head.X + 0.15 * chest.X + 0.22 * rolls
+	)
+	-- The pose itself has the chest turned away from where they look.
+	local ahead = solved.look.Rotation
+	joints.Neck = ahead * neck * ahead:Inverse() * joints.Neck
+	solved.chest = hips * CFrame.new(0, 0.2, 0) * joints.Waist * CFrame.new(0, 0.8, 0)
+
+	-- The arms, seen from the chest.
+	local inside = solved.chest.Rotation:Inverse()
+	local left, right, gun = solved.left, solved.right, solved.gun
+	local function move(by: CFrame, point: Vector3, both: boolean)
+		if gun then
+			gun = around(gun, point, by)
+		end
+		right = CFrame.new(point) * by * (right - point)
+		if both then
+			left = CFrame.new(point) * by * (left - point)
+		end
+	end
+	local carried = gun ~= nil and not wants.busy
+	local lost = leftArm.Magnitude
+	if carried then
+		-- A carried gun hangs lower when they are tired and higher when they're ready.
+		local dip = (0.14 * r.hurt - style.ready) * low + 0.3 * lost + 0.1 * duck.Y * low
+		if math.abs(dip) > 1e-3 then
+			move(CFrame.fromAxisAngle((gun :: CFrame).RightVector, -dip), right, true)
+		end
+		local hit = rightArm.Magnitude
+		if hit > 1e-3 then
+			-- The butt drops and the gun swings around the hand that still has it.
+			local axis = (gun :: CFrame).RightVector
+			move(CFrame.fromAxisAngle(axis, 0.42 * hit) * CFrame.Angles(0, -0.3 * hit, 0), left, true)
+		end
+	end
+	local dropped = inside * (rightArm * 0.3) - Vector3.new(0, 0.18 * rightArm.Magnitude + 0.06 * fold.Y, 0)
+	right += dropped
+	if gun then
+		gun += dropped
+		left += dropped
+	end
+	left += inside * (leftArm * 0.4) - Vector3.new(0, 0.3 * lost, 0)
+
+	if carried and low == 1 then
+		-- One hand is enough for the gun while the other is on the wound.
+		local place = r.wound and HOLDS[r.wound]
+		local hold = Ease.smooth(r.hold)
+		if place and hold > 0.001 then
+			move(CFrame.Angles(0, 0, 0.35 * hold), right, false)
+			left = left:Lerp(place, hold)
+		elseif habit > 0 and k.name == "strap" then
+			local tug = 0.09 * math.sin((r.now - k.from) * 7) * habit
+			left = left:Lerp(Vector3.new(0.12, 0.28 + tug, -1), habit)
+		elseif looks > 0 then
+			-- Turns it up to have a look at its side.
+			local axis = (gun :: CFrame).LookVector
+			move(CFrame.fromAxisAngle(axis, -0.5 * looks), right, true)
+			local lift = Vector3.new(0, 0.22, 0) * looks
+			gun = CFrame.new(lift) * (gun :: CFrame)
+			right, left = right + lift, left + lift
+		end
+	end
+
+	-- Nothing leaves the hands because an arm is too short.
+	local reach = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
+	if gun then
+		gun = CFrame.new(reach - right) * gun
+		left += reach - right
+	end
+	right = reach
+	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
+	for name, side in SIDES do
+		local upper, lower = BodyPose.arm(side == 1, if side == 1 then right else left)
+		joints[`{name}Shoulder`], joints[`{name}Elbow`] = upper, upper:Inverse() * lower
+	end
+	solved.left, solved.right, solved.gun = left, right, gun
+	return solved
+end
+
+return Reflex

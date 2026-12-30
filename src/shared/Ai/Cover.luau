@@ -30,9 +30,16 @@ local OUT = 5 -- studs to step away from a wall the gun is in
 local TURNS = { 180, 135, -135, 90, -90, 45, -45, 0 } -- degrees off where the gun points, best first
 local PEEK = 3.6 -- studs to lean out sideways
 local TOO_CLOSE = 14 -- studs from the threat
+local ALONG = { 4, 8, 12 } -- studs along a wall to its other end
+local ELSEWHERE = 3.5 -- studs from where they expect the next head
 
 function Cover.shields(map: Map, spot: Spot, threat: Vector3): boolean
 	return not map.clear(threat, spot.position + (if spot.low then Cover.LOW else Cover.EYE))
+end
+
+-- Whether they can be shot at from there. Some places only hide.
+function Cover.shoots(map: Map, spot: Spot, threat: Vector3): boolean
+	return map.clear(spot.peek + Cover.EYE, threat)
 end
 
 -- Where to shoot from, or nil if the spot is only good for hiding.
@@ -49,6 +56,30 @@ local function peekFrom(map: Map, at: Vector3, low: boolean, threat: Vector3): V
 		local out = map.ground(at + way * PEEK)
 		if out and map.clear(out + Cover.EYE, threat) and map.clear(at + Cover.CHEST, out + Cover.CHEST) then
 			return out
+		end
+	end
+	return nil
+end
+
+-- The same cover, but up on the other side of it, or a few steps further along
+-- when it's low. Nil when there is only one way.
+function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot?
+	local toward = (threat - spot.position) * Vector3.new(1, 0, 1)
+	if toward.Magnitude < 1 then
+		return nil
+	end
+	local side = toward.Unit:Cross(Vector3.yAxis) * first
+	for _, along in ALONG do
+		for _, way in { side, -side } do
+			local at = map.ground(spot.position + way * along)
+			if at == nil or map.clear(threat, at + Cover.LOW) then
+				continue
+			end
+			local low = map.clear(threat, at + Cover.EYE)
+			local peek = peekFrom(map, at, low, threat)
+			if peek and (peek - spot.peek).Magnitude > ELSEWHERE then
+				return { position = at, low = low, peek = peek }
+			end
 		end
 	end
 	return nil

@@ -117,7 +117,7 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	return goAt(m, w, b, c, AT_ARMS)
 end
 
--- Raging: no cover, no rest, until one of them is dead.
+-- Raging: no cover, no rest, until one of them is dead or it wears off.
 local function rage(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	return if w.now - c.knownAt < 20 then goAt(m, w, b, c, 10) else nil
 end
@@ -375,7 +375,7 @@ end
 -- `since` is when this fight began.
 function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
 	local nature = m.kind.nature
-	if m.rage then
+	if m.rage or w.now < m.fury then
 		return rage(m, w, b, c)
 	elseif m.kind.ward then
 		return ward(m, w, b, c)

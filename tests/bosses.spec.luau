@@ -297,8 +297,19 @@ return {
 		assert((said.call or 0) >= 2 and said.call <= 6, `{said.call} calls`)
 	end,
 	["a brother goes mad when the other one dies"] = function()
-		local did, said = siege("brandt", 4)
-		assert((said.rage or 0) >= 1 and said.rage <= 4 and (did.charge or 0) > 1, `{said.rage}`)
+		local a = arena.new({}, 3, 260)
+		local pair = a:squad()
+		local nils = a:add({ kind = "nils", side = "home", at = Vector3.new(4, 0, 0), squad = pair })
+		local arvid = a:add({ kind = "arvid", side = "home", at = Vector3.new(-4, 0, 0), squad = pair })
+		-- Someone who can't be hurt and doesn't shoot.
+		local target = a:add({ side = "raiders", at = Vector3.new(0, 0, -80), brain = false })
+		target.health = math.huge
+		a:run(6)
+		assert((arvid.said.rage or 0) == 0, "mad for no reason")
+		nils.alive = false
+		harness.shared("Ai/Mind").leave(nils.mind)
+		a:run(6)
+		assert(arvid.said.rage == 1 and (arvid.states.charge or 0) > 1, `{arvid.said.rage}`)
 	end,
 	["the ferryman slips away and shows up somewhere else"] = function()
 		local did = siege("ferryman", 3, { smoke = "grenade_smoke" })
