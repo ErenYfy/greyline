@@ -23,6 +23,7 @@ local Reasons = harness.shared("Menu/Reasons")
 local Split = harness.shared("Menu/SplitLayout")
 local Tip = harness.shared("Menu/TipLayout")
 local Search = harness.shared("Inventory/Search")
+local Uses = harness.shared("Items/Uses")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
 
@@ -367,7 +368,8 @@ if scene == "inspect" then
 		scale = scale,
 		item = item,
 		other = Compare(me, item),
-		needs = {},
+		needs = { "For your hideout: 1 more", "On your wanted list" },
+		uses = Uses.lines(item.id),
 		x = 560 * scale,
 		device = "mouse",
 		solid = process.args[8] ~= nil,
