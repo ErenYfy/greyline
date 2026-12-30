@@ -92,7 +92,7 @@ function DoorSounds.start()
 	end
 	Net.event("DoorNo").OnClientEvent:Connect(function(door: Instance?)
 		if door and door:IsA("PVInstance") then
-			at(door, "doors/locked", 0.6, LOCK)
+			at(door, if #Sounds.takes("doors/rattle") > 0 then "doors/rattle" else "doors/locked", 0.6, LOCK)
 		end
 	end)
 	Net.event("MineClick").OnClientEvent:Connect(function(position: Vector3)

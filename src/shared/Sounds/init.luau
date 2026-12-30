@@ -19,6 +19,17 @@ function Sounds.takes(name: string): { string }
 	return found
 end
 
+-- The first of these that is uploaded, for a sound that still has a stand-in.
+function Sounds.either(...: string): { string }
+	for _, name in { ... } do
+		local takes = Sounds.takes(name)
+		if #takes > 0 then
+			return takes
+		end
+	end
+	return {}
+end
+
 -- Every sound whose name starts like this, to have it here before it's needed.
 function Sounds.under(folder: string): { string }
 	local found: { string } = {}

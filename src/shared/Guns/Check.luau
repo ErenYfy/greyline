@@ -5,8 +5,12 @@ local Types = require("./Types")
 
 local Check = {}
 
+-- "all" after loading, and with guns that show everything at once.
+export type Seen = "magazine" | "chamber" | "all"
+
 Check.TIME = 1.5 -- seconds with the gun held up
 Check.SEEN = 0.75 -- seconds until the magazine is in view
+Check.HOLD = 0.22 -- seconds the key is held to look into the chamber instead
 Check.KNOWN = 3.5 -- seconds it stays on screen
 
 local COUNTED = 5

@@ -23,6 +23,7 @@ local sounds = {
 	stab = combat("stab"), -- a blade into someone
 	clang = combat("clang"), -- a blade against something hard
 	flesh = combat("flesh"), -- a bullet into someone
+	stagger = combat("stagger"), -- right after it
 	plate = combat("plate"), -- anything against body armor
 	helmet = combat("helmet"),
 	bandage = combat("bandage"),

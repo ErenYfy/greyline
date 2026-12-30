@@ -99,6 +99,9 @@ local shots, burst = 0, 0
 local theirs = 0 -- shots of everybody else
 local lastShot = -10
 local checkedAt = -10 -- when they last held the gun up to look at the magazine
+local askedAt: number? = nil -- the key for that is down, not yet clear for which look
+local looking: Reloads.Kind = "check" -- the look they are taking, or took last
+local seen: Check.Seen = "all" -- what they know since `seenAt`
 local seenAt = -10 -- when they last saw how full it is
 local checking = 0
 local pressedAt = -10
@@ -450,6 +453,7 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	local jam = h.state.wear.jammed
 	if GunState.finishReload(h.gun, h.state, now) then
 		seenAt = if jam and jam ~= "feed" then -10 else now -- they just had the rounds in their hand
+		seen = "all"
 		resetMove()
 		local after = h.state.reload -- the next round, or closing it
 		return if after then { kind = after.kind, progress = 0 } else nil
@@ -457,7 +461,17 @@ local function stepReload(h: Held, now: number): { kind: Guns.ReloadKind, progre
 	return { kind = reload.kind, progress = progress }
 end
 
-local function startCheck()
+-- A look at a jammed gun is at its port, and so is one at a chamber that stands open.
+local function lookAt(h: Held, chamber: boolean): Reloads.Kind
+	if h.state.wear.jammed then
+		return "look"
+	elseif not chamber or Reloads[h.gun.reload].chamber == nil then
+		return "check"
+	end
+	return if h.state.boltOpen and Reloads[h.gun.reload].look then "look" else "chamber"
+end
+
+local function startCheck(chamber: boolean)
 	local h, now = held, os.clock()
 	if
 		h
@@ -467,24 +481,23 @@ local function startCheck()
 		and not GunController.handsBusy()
 		and not Mover.sprinting()
 	then
-		checkedAt = now
+		checkedAt, looking = now, lookAt(h, chamber)
 		resetMove()
 	end
 end
 
--- Whether they know how full the magazine is, from a look a moment ago.
-function GunController.knows(): boolean
-	return os.clock() - seenAt < Check.KNOWN
-end
-
--- A look at a jammed gun is at its port.
-local function lookAt(h: Held): Reloads.Kind
-	return if h.state.wear.jammed then "look" else "check"
+-- What they know about the rounds in the gun, from a look a moment ago.
+function GunController.knows(): Check.Seen?
+	return if os.clock() - seenAt < Check.KNOWN then seen else nil
 end
 
 local jammed: Guns.Jam? = nil -- as of the last frame
 
 local function stepCheck(now: number, dt: number)
+	if askedAt and (not Input.held("check") or now - askedAt > Check.HOLD) then
+		startCheck(Input.held("check"))
+		askedAt = nil
+	end
 	local since = now - checkedAt
 	local jam = if held then held.state.wear.jammed else nil
 	if jam ~= jammed then
@@ -497,10 +510,15 @@ local function stepCheck(now: number, dt: number)
 		checkedAt = -10
 	elseif since >= Check.SEEN and since < Check.TIME then
 		seenAt = now
+		local h = held
+		seen = if h and Reloads[h.gun.reload].chamber == nil
+			then "all"
+			elseif looking == "check" then "magazine"
+			else "chamber"
 	end
 	local h = held
 	if h and now - checkedAt < Check.TIME then
-		moveSounds(h, Reloads[h.gun.reload][lookAt(h)].sounds, Check.TIME, (now - checkedAt) / Check.TIME)
+		moveSounds(h, Reloads[h.gun.reload][looking].sounds, Check.TIME, (now - checkedAt) / Check.TIME)
 	end
 	checking = Ease.approach(checking, if now - checkedAt < Check.TIME then 1 else 0, dt / CHECK_TURN)
 end
@@ -695,7 +713,7 @@ function GunController.step(dt: number)
 		wall = wall,
 		check = checking,
 		checked = (now - checkedAt) / Check.TIME,
-		looks = lookAt(h),
+		looks = looking,
 		away = stowed,
 		reload = reload,
 		cycle = cycle,
@@ -804,7 +822,9 @@ function GunController.keys()
 		end
 	end)
 	Input.onPressed("reload", startReload)
-	Input.onPressed("check", startCheck)
+	Input.onPressed("check", function()
+		askedAt = os.clock()
+	end)
 	Input.onPressed("mode", function()
 		if held and held.state.reload == nil then
 			GunState.nextMode(held.gun, held.state)

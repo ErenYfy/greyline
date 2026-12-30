@@ -13,7 +13,7 @@ Keys.ACTIONS = {
 	{ id = "fire", name = "Fire", keys = { "MouseButton1" }, group = "gun" },
 	{ id = "aim", name = "Aim", keys = { "MouseButton2" }, group = "gun" },
 	{ id = "reload", name = "Reload", keys = { "R" }, group = "gun" },
-	{ id = "check", name = "Check the magazine", keys = { "X" }, group = "gun" },
+	{ id = "check", name = "Magazine (hold: chamber)", keys = { "X" }, group = "gun" },
 	{ id = "mode", name = "Fire mode", keys = { "B" }, group = "gun" },
 	{ id = "primary", name = "First gun", keys = { "One" }, group = "gun" },
 	{ id = "secondary", name = "Second gun", keys = { "Two" }, group = "gun" },
