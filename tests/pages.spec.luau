@@ -214,6 +214,38 @@ return {
 		me.pass(0.3)
 		assert(lies(rounds).x == 0 and lies(rounds).y == 29, lies(rounds).y)
 	end,
+	["a gun's picture loses the magazine as soon as it is taken out"] = function()
+		local me, world = start()
+		local Inventory = harness.shared("Inventory")
+		local stash = world.saved.player_1.stash
+		table.clear(stash.grids[1])
+		local gun = harness.shared("Traders").make("ar556_sentry", newUid)
+		local mag = Inventory.new("mag_ar556_30", newUid())
+		table.insert(stash.grids[1], { item = gun, x = 0, y = 0, turned = false })
+		table.insert(stash.grids[1], { item = mag, x = 0, y = 3, turned = false })
+		me.press("back")
+		assert(me.press("go", "stash"), names(me))
+		world.ask(world.players[1], "InventoryAsk", "look", stash.uid)
+		me.pass(0.5)
+		local function middle(id: string): any
+			local at = me.picture(id)
+			return Vector2.new(at.x + at.w / 2, at.y + at.h / 2)
+		end
+		local bare = me.picture("ar556_sentry").gun
+		assert(bare and not string.find(bare, "magazine"), "a gun without a magazine shows one")
+		me.drag(middle("mag_ar556_30"), middle("ar556_sentry"))
+		me.pass(0.3)
+		assert(gun.parts.magazine == mag, "the magazine didn't go in")
+		assert(me.picture("ar556_sentry").gun == nil, "it doesn't show its magazine")
+		-- The still picture is right now; with a sight on it isn't.
+		gun.parts.optic = Inventory.new("optic_holo_mini", newUid())
+		world.ask(world.players[1], "InventoryAsk", "look", stash.uid)
+		me.pass(0.5)
+		assert(
+			string.find(me.picture("ar556_sentry").gun or "", "optic_holo_mini"),
+			"the sight can't be seen"
+		)
+	end,
 	["a magazine in the stash is emptied where it lies"] = function()
 		local world = Server.new()
 		world.boot({}, "hideout")

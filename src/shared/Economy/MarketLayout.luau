@@ -11,6 +11,7 @@ local Market = require("./Market")
 local Money = require("./Money")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 
 export type Tab = "browse" | "mine" | "add"
 
@@ -89,12 +90,21 @@ local function thing(
 	y: number,
 	w: number,
 	h: number,
-	id: string
+	item: Items.Item
 )
 	local px = area.px
 	local pictureW, pad = px(98), px(4)
-	Page.thing(sheet, area, x, y + pad, pictureW, h - pad * 2 - 1, id)
-	Page.fit(sheet, x + pictureW + px(16), y, w - pictureW - px(16), h, area.s, nameOf(id), { bold = true })
+	Page.thing(sheet, area, x, y + pad, pictureW, h - pad * 2 - 1, item.id, nil, Shown.of(item))
+	Page.fit(
+		sheet,
+		x + pictureW + px(16),
+		y,
+		w - pictureW - px(16),
+		h,
+		area.s,
+		nameOf(item.id),
+		{ bold = true }
+	)
 end
 
 local function tabs(sheet: Sheet.Sheet, area: Page.Area, view: View): number
@@ -284,7 +294,7 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 			colour = if own then Look.text else Look.dim,
 			bold = own,
 		})
-		thing(sheet, area, x + px(206), top, px(470), h, each.item.id)
+		thing(sheet, area, x + px(206), top, px(470), h, each.item)
 		Page.word(sheet, x + px(690), top, px(120), h, s, state(each.item))
 		local price: Look.Words = {
 			size = Look.head,
@@ -378,7 +388,7 @@ local function mine(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 		if own then
 			local value = Market.value(own.item)
 			total += own.price
-			thing(sheet, area, x + px(16), y, px(650), h, own.item.id)
+			thing(sheet, area, x + px(16), y, px(650), h, own.item)
 			Page.word(sheet, x + px(690), y, px(140), h, s, state(own.item))
 			Page.word(sheet, x + px(850), y, px(170), h, s, Sheet.number(own.price), {
 				size = Look.head,
@@ -477,6 +487,7 @@ local function tiles(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 			local edge = math.max(2, px(4))
 			Look.tile(sheet, left + edge, top + edge, cellW - edge * 2, cellH - edge * 2, s, {
 				picture = item.id,
+				gun = Shown.of(item),
 				sort = LootRoll.sort(def),
 				name = def.short,
 				apart = true,
@@ -581,7 +592,7 @@ local function sale(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 	local left, gap = x + pad, px(8)
 	y += pad
 
-	Page.thing(sheet, area, left, y, px(230), px(126), item.id)
+	Page.thing(sheet, area, left, y, px(230), px(126), item.id, nil, Shown.of(item))
 	local textX, room = left + px(250), inner - px(250)
 	local lines, letters = Look.name(nameOf(item.id), room, Look.head * s)
 	local at = y

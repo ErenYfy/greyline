@@ -33,7 +33,6 @@ local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
-local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
@@ -41,6 +40,7 @@ local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
 local SplitLayout = require(ReplicatedStorage.Shared.Menu.SplitLayout)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -95,6 +95,7 @@ local mirror: Mirror.Mirror
 local goTo: ((page: string, uid: string?) -> ())? = nil
 local hover: Frame
 local ghost: Frame
+local ghostView: SheetView.SheetView
 local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
@@ -165,23 +166,6 @@ local function box(parent: Instance, x: number, y: number, w: number, h: number,
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
 	return frame
-end
-
-local function picture(parent: Instance, item: Items.Item, w: number, h: number, turned: boolean)
-	local id = Pictures[item.id]
-	if id == nil then
-		return
-	end
-	local image = Instance.new("ImageLabel")
-	image.BackgroundTransparency = 1
-	image.Image = id
-	image.ScaleType = Enum.ScaleType.Fit
-	image.AnchorPoint = Vector2.new(0.5, 0.5)
-	image.Position = UDim2.fromScale(0.5, 0.5)
-	-- A turned item shows its picture turned.
-	image.Size = if turned then UDim2.fromOffset(h - 12, w - 12) else UDim2.fromOffset(w - 12, h - 12)
-	image.Rotation = if turned then -90 else 0
-	image.Parent = parent
 end
 
 -- What the third column shows.
@@ -620,8 +604,18 @@ local function showDrag(d: Drag)
 	ghost.Visible = true
 	ghost.Position = UDim2.fromOffset(x - w / 2, y - h / 2)
 	ghost.Size = UDim2.fromOffset(w, h)
-	ghost:ClearAllChildren()
-	picture(ghost, d.item, w, h, d.turned)
+	ghostView:draw({
+		{
+			x = 0,
+			y = 0,
+			w = w,
+			h = h,
+			picture = d.item.id,
+			gun = Shown.of(d.item),
+			pad = 12 / math.min(w, h),
+			turned = d.turned,
+		},
+	})
 	local now = part(d)
 	if now ~= aimed then
 		aimed = now
@@ -678,6 +672,7 @@ end
 local function stopDrag()
 	drag, aimed, waits = nil, nil, 0
 	ghost.Visible = false
+	ghostView:draw({})
 	hover.Visible = false
 	drawTip({})
 end
@@ -1064,6 +1059,7 @@ local function build()
 	ghost = box(page, 0, 0, 0, 0, Look.bone)
 	ghost.BackgroundTransparency = 0.7
 	ghost.ZIndex = 5
+	ghostView = SheetView.new(ghost)
 	ghost.Visible = false
 	local function layer(z: number): Frame
 		local frame = Instance.new("Frame")

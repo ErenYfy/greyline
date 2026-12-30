@@ -9,6 +9,7 @@ local InventoryLayout = require("./InventoryLayout")
 local Look = require("./Look")
 local MapSheet = require("./MapSheet")
 local Sheet = require("./Sheet")
+local Shown = require("../Inventory/Shown")
 local Style = require("./Style")
 
 type Column = InventoryLayout.Column
@@ -278,6 +279,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 				label = zone.label or "",
 				like = zone.like,
 				picture = if tile and not held and not tile.hidden then tile.item.id else nil,
+				gun = if tile and not held and not tile.hidden then Shown.of(tile.item) else nil,
 				name = if tile and not held then tile.name else nil,
 				note = if tile and not held then tile.note else nil,
 				key = if tile then tile.key else nil,
@@ -293,6 +295,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		local column = layout.columns[tile.column]
 		Look.tile(columns[tile.column], tile.x - column.x, tile.y - column.y, tile.w, tile.h, s, {
 			picture = if tile.hidden then nil else tile.item.id,
+			gun = if tile.hidden then nil else Shown.of(tile.item),
 			sort = tile.sort,
 			name = tile.name,
 			note = tile.note,

@@ -154,12 +154,14 @@ function Page.thing(
 	w: number,
 	h: number,
 	id: string,
-	note: string?
+	note: string?,
+	gun: string? -- its parts, from Inventory/Shown
 )
 	local def = Items.get(id)
 	if def then
 		Look.tile(sheet, x, y, w, h, area.s, {
 			picture = id,
+			gun = gun,
 			sort = LootRoll.sort(def),
 			name = "",
 			note = note,

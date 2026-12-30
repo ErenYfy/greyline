@@ -9,6 +9,7 @@ local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Rows = require("./Rows")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Skills = require("../Progress/Skills")
 
 type Item = Items.Item
@@ -145,6 +146,7 @@ local function hatch(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 		total += if chosen then Extras.worth(item) :: number else 0
 		table.insert(tiles, {
 			picture = item.id,
+			gun = Shown.of(item),
 			note = if item.count then Sheet.number(item.count) else nil,
 			chosen = chosen,
 			action = { name = "pick", arg = item.uid },
@@ -218,10 +220,16 @@ end
 local function guns(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 	local here: { Rows.Tile }, there: { Rows.Tile } = {}, {}
 	for _, gun in look.state.guns do
-		table.insert(here, { picture = gun.id, action = { name = "unrack", arg = gun.uid } })
+		table.insert(
+			here,
+			{ picture = gun.id, gun = Shown.of(gun), action = { name = "unrack", arg = gun.uid } }
+		)
 	end
 	for _, gun in loose(look.stash, Extras.isGun) do
-		table.insert(there, { picture = gun.id, action = { name = "rack", arg = gun.uid } })
+		table.insert(
+			there,
+			{ picture = gun.id, gun = Shown.of(gun), action = { name = "rack", arg = gun.uid } }
+		)
 	end
 	wall(sheet, area, look, at, 2, "On the wall", here, Extras.pegs(look.state), there, "No guns there.")
 end
@@ -233,7 +241,7 @@ local function tilesOf(set: { [string]: Item }): { Rows.Tile }
 	local tiles: { Rows.Tile } = {}
 	for _, slot in WORN do
 		if set[slot] then
-			table.insert(tiles, { picture = set[slot].id })
+			table.insert(tiles, { picture = set[slot].id, gun = Shown.of(set[slot]) })
 		end
 	end
 	return tiles

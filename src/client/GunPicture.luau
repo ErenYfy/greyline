@@ -1,0 +1,201 @@
+--!strict
+-- The picture of a gun with what is really on it, for every gun that isn't as
+-- its still picture shows it (Shared/Inventory/Shown). The real models are put
+-- in front of a camera that sees them like the still ones: flat from the side,
+-- muzzle to the right. The engine only draws such a picture again when something
+-- in it changes, so a stash full of guns costs next to nothing once it is there.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Models = require("./Models")
+local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
+
+local GunPicture = {}
+
+local FIELD = 4 -- degrees: from so far away that nothing gets smaller with distance
+local EDGE = 1.03 -- how much more than the gun is seen, like the still pictures
+local FULL = 230 -- pixels high; smaller ones are made from the light models
+local SPARE = 24 -- pictures nobody shows now, kept for when they come back
+local BUILDS = 2 -- new ones in one frame
+local FRAME = 0.008 -- seconds, less than one frame takes
+
+export type Shot = {
+	text: string, -- the gun, as Gunsmith/Written has it
+	light: boolean, -- made from the light models
+	frame: ViewportFrame,
+	camera: Camera,
+	middle: Vector3,
+	size: Vector3, -- of the gun: length, height, width
+	ready: boolean,
+	dead: boolean,
+	told: (() -> ())?, -- runs once it is there
+}
+
+local free: { Shot } = {} -- the one put away last is at the end
+local line: { Shot } = {} -- their models are here, they wait to be built
+local counted, built = 0, 0
+local connection: RBXScriptConnection? = nil
+
+local CORNERS: { Vector3 } = {}
+for i = 0, 7 do
+	table.insert(CORNERS, Vector3.new(i % 2 - 0.5, i // 2 % 2 - 0.5, i // 4 - 0.5))
+end
+
+local function build(shot: Shot): boolean
+	local gun = Written.read(shot.text)
+	local empty = Shown.empty(gun)
+	local model = Instance.new("Model")
+	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
+	local count = 0
+	for _, piece in Pieces.of(Models.find, gun.id, gun, shot.light) do
+		if empty and piece.name == "Magazine" then
+			continue
+		end
+		local part = piece.part:Clone()
+		part.Anchored = true
+		part.CFrame = piece.rest
+		part.Parent = model
+		count += 1
+		for _, corner in CORNERS do
+			local at = piece.rest * (corner * part.Size)
+			low, high = low:Min(at), high:Max(at)
+		end
+	end
+	if count == 0 then
+		model:Destroy()
+		return false
+	end
+	shot.middle, shot.size = (low + high) / 2, high - low
+	model.Parent = shot.frame
+	return true
+end
+
+local function finish(shot: Shot)
+	if build(shot) then
+		shot.ready = true
+		if shot.told then
+			shot.told()
+		end
+	end
+end
+
+-- Whether one more may be built in this frame.
+local function mayBuild(): boolean
+	local now = os.clock()
+	if now - counted > FRAME then
+		counted, built = now, 0
+	end
+	built += 1
+	return built <= BUILDS
+end
+
+local function step()
+	while #line > 0 and (line[1].dead or mayBuild()) do
+		local shot = table.remove(line, 1) :: Shot
+		if not shot.dead then
+			finish(shot)
+		end
+	end
+	if #line == 0 and connection then
+		connection:Disconnect()
+		connection = nil
+	end
+end
+
+local function make(text: string, light: boolean): Shot
+	local frame = Instance.new("ViewportFrame")
+	frame.BackgroundTransparency = 1
+	frame.BorderSizePixel = 0
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	-- Bright, as black guns on a dark cell can hardly be seen.
+	frame.Ambient = Color3.fromRGB(196, 202, 208)
+	frame.LightColor = Color3.fromRGB(255, 250, 242)
+	-- From above and in front, a little from the left of the picture.
+	frame.LightDirection = Vector3.new(-0.75, -0.8, -0.35)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = FIELD
+	camera.Parent = frame
+	frame.CurrentCamera = camera
+	local shot: Shot = {
+		text = text,
+		light = light,
+		frame = frame,
+		camera = camera,
+		middle = Vector3.zero,
+		size = Vector3.one,
+		ready = false,
+		dead = false,
+		told = nil,
+	}
+	local function here()
+		if shot.dead then
+			return
+		elseif #line == 0 and mayBuild() then
+			finish(shot)
+			return
+		end
+		table.insert(line, shot)
+		if connection == nil then
+			connection = RunService.Heartbeat:Connect(step)
+		end
+	end
+	local gun = Written.read(text)
+	if light then
+		Models.light(gun.id, gun, here)
+	else
+		Models.with(Pieces.needs(gun.id, gun), here)
+	end
+	return shot
+end
+
+local function isLight(w: number, h: number, turned: boolean?): boolean
+	return (if turned then w else h) < FULL
+end
+
+-- Whether this picture is the right one for that gun at that size.
+function GunPicture.suits(shot: Shot, text: string, w: number, h: number, turned: boolean?): boolean
+	return shot.text == text and shot.light == isLight(w, h, turned)
+end
+
+-- The picture of this gun, at this many pixels. There is nothing on it until it
+-- is `ready`. Give it back when it isn't shown any more.
+function GunPicture.take(text: string, w: number, h: number, turned: boolean?): Shot
+	for i = #free, 1, -1 do
+		if GunPicture.suits(free[i], text, w, h, turned) then
+			return table.remove(free, i) :: Shot
+		end
+	end
+	return make(text, isLight(w, h, turned))
+end
+
+function GunPicture.give(shot: Shot)
+	shot.told = nil
+	shot.frame.Parent = nil
+	table.insert(free, shot)
+	if #free > SPARE then
+		local oldest = table.remove(free, 1) :: Shot
+		oldest.dead = true
+		oldest.frame:Destroy()
+	end
+end
+
+-- Fits the gun into this many pixels. A turned one points up, like a turned
+-- picture; it is the camera that leans, because a frame that is turned itself
+-- can't be cut off at the end of a list.
+function GunPicture.fit(shot: Shot, w: number, h: number, turned: boolean?)
+	shot.frame.Size = UDim2.fromOffset(w, h)
+	local long, high = shot.size.Z, shot.size.Y
+	if turned then
+		long, high = high, long
+	end
+	local slope = math.tan(math.rad(FIELD / 2)) / EDGE
+	local far = math.max(high, long * h / math.max(1, w)) / 2 / slope + shot.size.X / 2
+	shot.camera.CFrame = CFrame.new(shot.middle)
+		* CFrame.Angles(0, math.pi / 2, 0)
+		* CFrame.new(0, 0, far)
+		* CFrame.Angles(0, 0, if turned then -math.pi / 2 else 0)
+end
+
+return GunPicture

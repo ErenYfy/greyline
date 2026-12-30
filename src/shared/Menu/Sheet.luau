@@ -31,6 +31,7 @@ export type Element = {
 	round: number?, -- radius of the corners
 	turn: number?, -- degrees, around the middle
 	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
+	gun: string?, -- the picture is of a gun with these parts on it, see Inventory/Shown
 	pad: number?, -- share of the box the picture leaves free
 	turned: boolean?, -- the picture stands on its side
 	shape: boolean?, -- only the dark outline of the picture: something like this goes here

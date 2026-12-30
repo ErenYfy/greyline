@@ -2,6 +2,7 @@
 -- What can be insured, what it costs, and what comes back after a raid.
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Shown = require("../Inventory/Shown")
 
 type Item = Items.Item
 
@@ -9,6 +10,7 @@ type Item = Items.Item
 -- fitted to a thing belongs to it: a gun is one line with all its parts.
 export type Row = {
 	id: string,
+	look: string?, -- the first gun of them, for its picture (Inventory/Shown)
 	open: number, -- how many aren't insured, or only partly
 	insured: number,
 	price: number, -- to insure the rest
@@ -71,7 +73,7 @@ function Insurance.rows(person: Item, owner: number): { Row }
 	each(person, function(item, whole)
 		local row = byId[whole.id]
 		if row == nil then
-			row = { id = whole.id, open = 0, insured = 0, price = 0, worth = 0 }
+			row = { id = whole.id, open = 0, insured = 0, price = 0, worth = 0, look = Shown.of(whole) }
 			byId[whole.id] = row
 			table.insert(rows, row)
 		end

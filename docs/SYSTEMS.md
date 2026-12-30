@@ -57,6 +57,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 ## Small things about items and wounds
 
 - `Items/Facts` says what an item does, one fact a line with its number, so two things can be held next to each other. The traders' page shows them, and so does the inspect window (`Menu/InspectLayout`; `Menu/Compare` picks what it is held next to, `client/Turntable` draws the item to turn).
+- The picture of a gun shows what is on it. `Items/Pictures` has guns as they leave the factory, with their usual magazine in; `Inventory/Shown` says when that is wrong, and gives the gun as text (`Gunsmith/Written`) for the `gun` of a sheet element. `client/GunPicture` then draws it from the light models. Pass it wherever a layout shows a gun: `picture = item.id, gun = Shown.of(item)`.
 - On the inventory screen: `Menu/InventoryMoves` turns every click into one request and says beforehand why it won't work, `Menu/Reasons` has the words for that. `Menu/ChoiceLayout` is the right-click menu, `Menu/SplitLayout` asks how many of a stack. The stash is packed by hand: Eren wants no filters, search or Sort button over it. Holding something at the end of a column scrolls it.
 - `Progress/Needs` knows what the running quests still want. Those tiles have a gold left edge, and the details say which quest.
 - Every fallen player leaves a `soldier_tag` with their name and level in the slot `tag` of the body (`Saves.die`). It can only be taken; a higher level is worth more.

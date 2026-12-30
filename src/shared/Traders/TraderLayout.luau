@@ -14,6 +14,7 @@ local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Quests = require("../Progress/Quests")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Style = require("../Menu/Style")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
@@ -410,6 +411,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local open = Deals.open(record, view.progress, offer)
 			tile(goods.x + place.x * cell, tileY, place.w * cell, h, offer == picked, {
 				picture = def.id,
+				gun = Shown.new(def.id),
 				sort = LootRoll.sort(def),
 				name = def.short,
 				note = if l <= level and not open
@@ -497,6 +499,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local wanted = not selling or worth or trader.repairs and Traders.repair(item)
 		tile(thing.x, thing.y, thing.w, thing.h, chosen, {
 			picture = item.id,
+			gun = Shown.of(item),
 			sort = thing.sort,
 			name = thing.name,
 			-- When you sell it is what a thing brings, not how many there are.
@@ -652,6 +655,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local at = dealY + pad
 		Look.tile(sheet, x, at, w, pictureH, s, {
 			picture = def.id,
+			gun = Shown.new(def.id),
 			sort = LootRoll.sort(def),
 			name = "",
 		})
@@ -706,6 +710,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				false,
 				{
 					picture = def.id,
+					gun = Shown.of(item),
 					sort = LootRoll.sort(def),
 					name = def.short,
 					note = if worth

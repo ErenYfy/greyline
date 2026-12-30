@@ -554,7 +554,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		for _, view in visible() do
 			for _, e in view.sheet do
 				if e.picture == id then
-					found = { x = view.at.X + e.x, y = view.at.Y + e.y, w = e.w, h = e.h }
+					found = { x = view.at.X + e.x, y = view.at.Y + e.y, w = e.w, h = e.h, gun = e.gun }
 				end
 			end
 		end
