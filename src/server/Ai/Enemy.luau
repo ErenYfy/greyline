@@ -223,13 +223,13 @@ function Enemy.new(spec: Spec): Enemy
 	body.model:SetAttribute("Low", true)
 	local light = HeadLight.of(Worn.list(person))
 	if light and HeadLight.kinds[light].work then
+		e.lamp = light
 		body.model:SetAttribute("HeadLight", light)
 	end
 	if gunItem then
 		Carry.arm(body.model, gunItem)
 		body.model:SetAttribute("Holding", gunItem.id)
 	end
-	e.lamp = body.model:GetAttribute("HeadLight")
 	if spec.to then
 		Mind.sent(e.mind, Enemy.world(e), spec.to)
 	end
