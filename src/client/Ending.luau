@@ -1,8 +1,8 @@
 --!strict
 -- What is seen while the end of a raid is told (Raid/EndLayout has the words).
--- Dead: your body where it fell, from behind, and the way the shot came. Out:
--- you stand in the tunnel of the menu, and on the pages after that (Raid/OutLayout)
--- it is only dim behind them.
+-- Dead: your body where it fell, from behind, and the way the shot came. Then the
+-- pages (Raid/ResultLayout), after getting out at once: you stand in the tunnel of
+-- the menu, which is only dim behind all but the first.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,16 +11,18 @@ local RunService = game:GetService("RunService")
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Fallen = require(ReplicatedStorage.Shared.View.Fallen)
+local Figure = require("./Figure")
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
 local MenuPlace = require("./MenuPlace")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
-local OutLayout = require(ReplicatedStorage.Shared.Raid.OutLayout)
+local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Ride = require("./Ride")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Watching = require("./Watching")
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Ending = {}
 
@@ -28,6 +30,7 @@ local DARK = 1.9 -- seconds after dying until the picture comes back
 local OPENS = 1.4 -- seconds it takes
 local COMES = 14 -- seconds the camera takes to come closer
 local SETTLE = 2.5 -- seconds a body rolls about
+local SOON = 5 -- seconds before the time runs out you are remembered
 local NEAR, STAYS = 8, 5 -- nobody stands closer to the camera, and seconds until that counts
 
 type Dead = {
@@ -46,17 +49,18 @@ type Dead = {
 	landed: boolean,
 }
 type Lost = { eye: CFrame, top: number, since: number }
-type Out = {
+type Pages = {
 	since: number,
+	leave: number, -- seconds until they are there
 	ride: boolean,
 	haul: { Haul.Find },
-	kind: OutLayout.Kind, -- of the page that is open
+	kind: ResultLayout.Kind, -- of the page that is open
 	turned: number, -- since when
 	heard: number, -- finds
 }
 
 local dead: Dead? = nil
-local out: Out? = nil
+local pages: Pages? = nil
 local lost: Lost? = nil -- time ran out
 local open = 0
 local mark: { x: number, y: number, text: string }? = nil
@@ -72,14 +76,26 @@ end
 
 -- Whether the bus is seen leaving before you're home.
 function Ending.ride(): boolean
-	return out ~= nil and out.ride
+	return pages ~= nil and pages.ride
 end
 
--- Another page is open.
-function Ending.turn(kind: OutLayout.Kind)
-	if out then
-		out.kind, out.turned, out.heard = kind, os.clock(), 0
+-- Another page is open. The first one after dying ends the picture before it.
+function Ending.turn(kind: ResultLayout.Kind)
+	local now = pages
+		or {
+			since = os.clock(),
+			leave = 0,
+			ride = false,
+			haul = {},
+			kind = kind,
+			turned = 0,
+			heard = 0,
+		}
+	if pages == nil then
+		open, mark, grade.Enabled = 0, nil, false
 	end
+	pages = now
+	now.kind, now.turned, now.heard = kind, os.clock(), 0
 end
 
 -- Where on the screen the shot came from, and whose it was.
@@ -195,8 +211,7 @@ local function stepDead(now: Dead, camera: Camera)
 	if tale then
 		local at, seen = camera:WorldToViewportPoint(tale.at)
 		if seen then
-			local metres = if tale.metres == 1 then "1 metre" else `{tale.metres} metres`
-			mark = { x = at.X, y = at.Y, text = `{tale.name}, {metres}` }
+			mark = { x = at.X, y = at.Y, text = tale.name }
 		end
 	end
 end
@@ -214,10 +229,9 @@ local function stepLost(now: Lost, camera: Camera)
 	grade.Enabled = true
 end
 
-local function stepOut(now: Out, dt: number, camera: Camera)
+local function stepPages(now: Pages, dt: number, camera: Camera)
 	local passed = os.clock() - now.since
-	local leave = EndLayout.leave(now.ride)
-	if passed < leave then
+	if passed < now.leave then
 		MenuPlace.home()
 		MenuPlace.ready()
 		if now.ride then
@@ -241,9 +255,9 @@ local function stepOut(now: Out, dt: number, camera: Camera)
 		air = haze
 	end
 	MenuPlace.frame(dt, Set.OUT, now.kind ~= "you")
-	open = if MenuPlace.ready() then Ease.smooth((passed - leave) / OPENS) else 0
+	open = if MenuPlace.ready() then Ease.smooth((passed - now.leave) / OPENS) else 0
 	if now.kind == "haul" then
-		local count = OutLayout.shown(os.clock() - now.turned, #now.haul)
+		local count = ResultLayout.shown(os.clock() - now.turned, #now.haul)
 		if count > now.heard then
 			now.heard = count
 			MenuSounds.play(WorldSounds.item(now.haul[count].id), 0.45)
@@ -251,18 +265,14 @@ local function stepOut(now: Out, dt: number, camera: Camera)
 	end
 end
 
-local function clear()
-	local camera = workspace.CurrentCamera
-	if (dead or out or lost) and camera then
-		camera.CameraType = Enum.CameraType.Custom
+-- The world again instead of the place behind the pages.
+local function closePages()
+	if pages == nil then
+		return
 	end
-	if out then
-		Ride.clear()
-		MenuPlace.hide()
-	end
-	if field and camera then
-		camera.FieldOfView = field
-	end
+	pages = nil
+	Ride.clear()
+	MenuPlace.hide()
 	for _, effect in off do
 		effect.Enabled = true
 	end
@@ -271,15 +281,27 @@ local function clear()
 		air.Parent = Lighting
 		air = nil
 	end
+end
+
+local function clear()
+	local camera = workspace.CurrentCamera
+	if (dead or pages or lost) and camera then
+		camera.CameraType = Enum.CameraType.Custom
+	end
+	closePages()
+	if field and camera then
+		camera.FieldOfView = field
+	end
 	grade.Enabled = false
 	for model in hidden do
 		appear(model)
 	end
 	table.clear(hidden)
-	dead, out, lost, open, mark, field = nil, nil, nil, 0, nil, nil
+	dead, lost, open, mark, field = nil, nil, 0, nil, nil
 end
 
--- The menu copies you from here once your body is gone (client/Figure).
+-- The menu copies you from here once your body is gone (client/Figure), with the
+-- gun you had: what you carried is gone once you are dead.
 local function remember()
 	local player = Players.LocalPlayer
 	local character = player.Character
@@ -304,6 +326,8 @@ local function remember()
 	end
 	copy.Name = name
 	copy:SetAttribute("Own", true)
+	local gun = Figure.held()
+	copy:SetAttribute("Gun", if gun then Written.write(gun) else nil)
 	copy.Parent = folder
 end
 
@@ -320,6 +344,7 @@ function Ending.start()
 				return
 			end
 			clear()
+			remember()
 			field = camera.FieldOfView
 			local eye = camera.CFrame
 			local facing = eye.LookVector
@@ -360,10 +385,15 @@ function Ending.start()
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(result: any)
 		if result.outcome == "died" then
+			-- The pages come next: what they need is fetched while you look at yourself.
+			MenuPlace.home()
+			MenuPlace.ready()
 			return
 		end
 		clear()
 		if result.outcome == "missing" then
+			MenuPlace.home()
+			MenuPlace.ready()
 			local eye = workspace.CurrentCamera
 			if eye then
 				field = eye.FieldOfView
@@ -375,32 +405,47 @@ function Ending.start()
 		end
 		local camera = workspace.CurrentCamera
 		field = if camera then camera.FieldOfView else nil
-		out = {
+		local ride = Ride.leave()
+		pages = {
 			since = os.clock(),
-			ride = Ride.leave(),
+			leave = EndLayout.leave(ride),
+			ride = ride,
 			haul = result.haul,
 			kind = "you",
 			turned = os.clock(),
 			heard = 0,
 		}
 	end)
-	Net.event("RaidState").OnClientEvent:Connect(clear)
+	local ends: number? = nil
+	Net.event("RaidState").OnClientEvent:Connect(function(state: any)
+		clear()
+		if state.endsAt and state.endsAt ~= ends then
+			-- When the time runs out the body is gone before anybody says so.
+			ends = state.endsAt
+			task.delay(state.endsAt - SOON - workspace:GetServerTimeNow(), function()
+				if ends == state.endsAt and pages == nil and dead == nil then
+					remember()
+				end
+			end)
+		end
+	end)
 	RunService:BindToRenderStep("Ending", Enum.RenderPriority.Camera.Value + 6, function(dt)
 		local camera = workspace.CurrentCamera
 		if camera == nil then
 			return
 		elseif Watching.name() then
 			-- Through somebody else's eyes now.
+			closePages()
 			open, mark, grade.Enabled = 0, nil, false
-			if out or lost then
+			if lost then
 				clear()
 			end
+		elseif pages then
+			stepPages(pages, dt, camera)
 		elseif dead then
 			stepDead(dead, camera)
 		elseif lost then
 			stepLost(lost, camera)
-		elseif out then
-			stepOut(out, dt, camera)
 		end
 	end)
 end

@@ -45,6 +45,13 @@ function Here.set(read: Read)
 	Here.version += 1
 end
 
+local NAMES: { [string]: string } = { station_street = "Station Street", miners_flats = "Miners' flats" }
+
+-- What a part of the map is called; nil for the old town, whose areas have names.
+function Here.name(part: string?): string?
+	return if part then NAMES[part] else nil
+end
+
 function Here.has(part: string): boolean
 	return parts[part] == true
 end

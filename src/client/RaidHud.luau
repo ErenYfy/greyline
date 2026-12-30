@@ -3,6 +3,7 @@
 -- Raid/HudLayout decides what it looks like. The other systems only say what
 -- there is: Hud the gun, Health the body, Interact what the key does here.
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,7 +11,9 @@ local RunService = game:GetService("RunService")
 local Ending = require("./Ending")
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grenades = require("./Grenades")
+local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunController = require("./GunController")
 local Health = require("./Health")
 local Hud = require("./Hud")
@@ -24,13 +27,14 @@ local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
-local OutLayout = require(ReplicatedStorage.Shared.Raid.OutLayout)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local SheetView = require("./SheetView")
+local Sky = require(ReplicatedStorage.Shared.Sky)
 local Treating = require("./Health/Treating")
 local Tripwires = require("./Tripwires")
 local Watching = require("./Watching")
@@ -58,11 +62,13 @@ type State = {
 local player = Players.LocalPlayer
 local state: State = { phase = "waiting", here = 0, expected = 1, endsAt = nil, exits = {}, squad = {} }
 local told = false -- the server said how it stands
+local waitedSince = os.clock()
+local arrivedAt: number? = nil -- when you stood there and could see it
 local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
 local resultAt = 0
-local page, turnedAt = 1, 0 -- of the result, after getting out
+local page, turnedAt = 1, 0 -- of the result (Raid/EndLayout)
 local hurtAt = -math.huge
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
@@ -182,6 +188,37 @@ local function tagSquad()
 	end
 end
 
+-- You, then the others of the squad. Who isn't here yet has no name.
+local function mates(): { { name: string, here: boolean } }
+	local list = { { name = Story.player(player), here = true } }
+	for _, id in state.squad do
+		if id ~= player.UserId then
+			local mate = Players:GetPlayerByUserId(id)
+			table.insert(
+				list,
+				{ name = if mate then Story.player(mate) else "Squad mate", here = mate ~= nil }
+			)
+		end
+	end
+	return list
+end
+
+-- "Evening, 16:49, rain"
+local function when(): string
+	local hour = Lighting.ClockTime
+	return `{Going.daytime(hour)}, {Sky.clock(hour)}, {string.lower(Going.sky(now()))}`
+end
+
+-- The first words wait until the loading screen (src/first) is gone.
+local function arrive(there: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	if state.phase ~= "running" or result then
+		arrivedAt = nil
+	elseif there and arrivedAt == nil and gui and gui:FindFirstChild("Loading") == nil then
+		arrivedAt = os.clock()
+	end
+end
+
 local function showFor(seconds: number)
 	showUntil = math.max(showUntil, os.clock() + seconds)
 end
@@ -216,6 +253,7 @@ local function death(): EndLayout.Death?
 	return at
 		and {
 			reason = if how then how.reason else "",
+			zone = if how then how.zone else nil,
 			tale = if how then how.tale else nil,
 			shown = math.clamp((os.clock() - at - FALLING) / DYING, 0, 1),
 		}
@@ -226,9 +264,7 @@ local function turn(by: number)
 	if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
 		return
 	end
-	local pages = if result.outcome == "extracted" and not Watching.name()
-		then OutLayout.pages(result)
-		else {}
+	local pages = if Watching.name() then {} else ResultLayout.pages(result)
 	if page + by > #pages or #pages == 0 then
 		if by > 0 then
 			Net.event("RaidLeave"):FireServer()
@@ -262,6 +298,9 @@ function RaidHud.start()
 		if new.phase == "running" and (state.phase ~= "running" or result) then
 			ProgressClient.mark()
 		end
+		if new.phase == "waiting" and (state.phase ~= "waiting" or not told) then
+			waitedSince = os.clock()
+		end
 		state, result, told = new, nil, true
 		MapPage.exits(if new.phase == "running" then new.exits else {})
 		Watching.stop()
@@ -279,7 +318,7 @@ function RaidHud.start()
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result, resultAt = nil, new, os.clock()
-		page, turnedAt = 1, resultAt
+		page, turnedAt = EndLayout.first(new), resultAt
 		InventoryScreen.close()
 	end)
 
@@ -326,6 +365,7 @@ function RaidHud.start()
 		end
 		before = left
 		local root = middle()
+		arrive(root ~= nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
 		view:draw(HudLayout.solve({
@@ -336,6 +376,11 @@ function RaidHud.start()
 			phase = state.phase,
 			here = state.here,
 			expected = state.expected,
+			place = Grounds.called(workspace:GetAttribute("Chart")),
+			when = when(),
+			waited = os.clock() - waitedSince,
+			mates = if state.phase == "waiting" then mates() else {},
+			arrived = if arrivedAt then os.clock() - arrivedAt else nil,
 			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = state.exits,

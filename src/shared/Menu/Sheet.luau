@@ -33,9 +33,11 @@ export type Element = {
 	picture: string?, -- name in Items/Pictures; nothing is drawn when it isn't there
 	pad: number?, -- share of the box the picture leaves free
 	turned: boolean?, -- the picture stands on its side
+	shape: boolean?, -- only the dark outline of the picture: something like this goes here
 	action: Action?, -- what a click does
 	cover: boolean?, -- nothing under it can be clicked
 	within: { top: number, bottom: number }?, -- clicks only count between these
+	cut: { number }?, -- only what is between these two heights is there, see Sheet.cut
 }
 
 export type Sheet = { Element }
@@ -67,7 +69,10 @@ function Sheet.change(old: Element, new: Element): "none" | "place" | "all"
 			return "all"
 		end
 	end
-	return if old.x == new.x and old.y == new.y then "none" else "place"
+	if old.x == new.x and old.y == new.y then
+		return "none"
+	end
+	return if new.cut then "all" else "place" -- another part of it is seen
 end
 
 function Sheet.box(
@@ -80,6 +85,26 @@ function Sheet.box(
 	fade: number?
 )
 	table.insert(sheet, { x = x, y = y, w = w, h = h, fill = fill, fade = fade } :: Element)
+end
+
+-- For a list that scrolls: of everything from the element `first` on, only what
+-- is between two heights stays. For one that can't be covered up afterwards,
+-- because something has to be seen right beside it.
+function Sheet.cut(sheet: Sheet, first: number, top: number, bottom: number)
+	local last = first - 1
+	for i = first, #sheet do
+		local e = sheet[i]
+		if e.y >= bottom or e.y + e.h <= top then
+			continue
+		elseif e.y < top or e.y + e.h > bottom then
+			e.cut = { top, bottom }
+		end
+		last += 1
+		sheet[last] = e
+	end
+	for i = #sheet, last + 1, -1 do
+		sheet[i] = nil
+	end
 end
 
 type Words = {
@@ -115,7 +140,8 @@ end
 function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 	for i = #sheet, 1, -1 do
 		local e = sheet[i]
-		local seen = e.within == nil or (y >= e.within.top and y < e.within.bottom)
+		local seen = (e.within == nil or (y >= e.within.top and y < e.within.bottom))
+			and (e.cut == nil or (y >= e.cut[1] and y < e.cut[2]))
 		local on = seen and x >= e.x and x < e.x + e.w and y >= e.y and y < e.y + e.h
 		if on and (e.action or e.cover) then
 			return e.action, if e.action then i else nil

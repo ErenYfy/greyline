@@ -82,6 +82,12 @@ function Zones.get(id: string): Zone?
 	return nil
 end
 
+-- The only place this enemy is met in, if there is one.
+function Zones.home(kind: string): Zone?
+	local home = homes[kind]
+	return if home then Zones.get(home) else nil
+end
+
 -- Whether the map has this place now.
 function Zones.here(zone: Zone): boolean
 	return zone.built and Here.has(zone.part or Here.OLD)

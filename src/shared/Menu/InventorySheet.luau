@@ -4,6 +4,7 @@
 -- your soldier stands behind it for real (Menu/Set), so the worn column has no
 -- background of its own.
 local HealthSheet = require("./HealthSheet")
+local Items = require("../Items")
 local InventoryLayout = require("./InventoryLayout")
 local Look = require("./Look")
 local MapSheet = require("./MapSheet")
@@ -13,18 +14,19 @@ local Style = require("./Style")
 
 type Column = InventoryLayout.Column
 
-export type Meter = { name: string, value: string, share: number, colour: Style.Colour }
+export type Meter = { name: string, value: string, share: number?, colour: Style.Colour }
 
 export type Look = {
 	width: number,
 	height: number,
 	money: number?, -- what the stash holds; only the lobby has it
-	meters: { Meter },
+	meters: { Meter }, -- how you are, at your feet
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
 	chart: boolean?, -- there is a map of this place
 	inside: boolean?, -- furniture stands open behind the page: it shows through
 	filter: LootRoll.Sort?, -- the rest of the stash steps back
+	stash: string?, -- its uid, for the button that puts it in order
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
 	device: ("mouse" | "touch" | "pad")?, -- whose keys are shown
@@ -85,14 +87,59 @@ local function add(sheet: Sheet.Sheet, element: any)
 	table.insert(sheet, element :: Sheet.Element)
 end
 
--- Looks for one kind of thing in the stash.
-local function filters(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, on: LootRoll.Sort?)
-	local s = layout.scale
-	local size, step = math.floor(54 * s), layout.cell
+-- What the armor on the chest stops, and how much of it is left.
+function InventorySheet.armor(person: Items.Item): Meter
+	local worn = person.parts and person.parts.armor
+	local def = worn and Items.get(worn.id)
+	local armor = def and def.armor
+	if worn == nil or armor == nil then
+		return { name = "Armor", value = "None", share = 0, colour = Look.weight }
+	end
+	local share = (worn.durability or armor.durability) / armor.durability
+	return {
+		name = "Armor",
+		value = `Class {armor.class}`,
+		share = share,
+		colour = if share < 0.4 then Look.amber else Look.weight,
+	}
+end
+
+-- A small name, the number below it and a bar for how much that is.
+local function stats(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number,
+	list: { Meter }
+)
+	local gap = math.floor(18 * s)
+	local each = (w + gap) / math.max(1, #list) - gap
+	for i, meter in list do
+		local at, wide = math.floor(x + (i - 1) * (each + gap)), math.floor(each)
+		Look.words(sheet, at, y, wide, s, meter.name, { size = Look.small, colour = Look.dim })
+		Look.words(sheet, at, y + math.floor(21 * s), wide, s, meter.value, { bold = true })
+		local thick = math.max(2, math.floor(4 * s))
+		add(sheet, { x = at, y = y + h - thick, w = wide, h = thick, fill = Look.line, fade = 0.3 })
+		add(sheet, {
+			x = at,
+			y = y + h - thick,
+			w = math.floor(wide * math.clamp(meter.share or 1, 0, 1)),
+			h = thick,
+			fill = meter.colour,
+		})
+	end
+end
+
+-- Looks for one kind of thing in the stash, and puts all of it in order.
+local function tools(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, look: Look)
+	local s, on = layout.scale, look.filter
+	local size, step = math.floor(46 * s), 50 * s
 	local x, y = layout.columns.other.x + 4, layout.columns.worn.y + 4
 	for i, filter in FILTERS do
 		local active = on == filter.sort
-		local box = { x = x + (i - 1) * step, y = y, w = size, h = size }
+		local box = { x = math.floor(x + (i - 1) * step), y = y, w = size, h = size }
 		add(sheet, {
 			x = box.x,
 			y = box.y,
@@ -122,6 +169,12 @@ local function filters(sheet: Sheet.Sheet, layout: InventoryLayout.Layout, on: L
 			})
 		end
 	end
+	local sort = math.floor(x + #FILTERS * step)
+	Look.button(sheet, sort, y, x + layout.columns.other.w - 8 - sort, size, s, {
+		text = "Sort",
+		middle = true,
+		action = if look.stash then { name = "tidy", arg = look.stash } else nil,
+	})
 end
 
 -- In the lobby only what you wear lets the soldier behind it through.
@@ -189,7 +242,8 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		})
 	end
 	x += tabW * #tabs + math.floor(24 * s)
-	for _, meter in look.meters do
+	-- With your wounds on the page there is no room for them at your feet.
+	for _, meter in if look.health and look.money == nil then look.meters else {} do
 		Look.meter(
 			sheet,
 			x,
@@ -222,7 +276,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		})
 		Look.keys(sheet, right - w, 0, h, s, keys)
 		if look.map == nil then
-			filters(sheet, layout, look.filter)
+			tools(sheet, layout, look)
 		end
 		Look.nav(sheet, look.width, look.height, s, "stash")
 	else
@@ -290,7 +344,8 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			local tile = worn[`{zone.root} {zone.x} {zone.y}`]
 			local held = tile ~= nil and look.dragging == tile.item.uid
 			Look.slot(columns[zone.column], x, y, zone.w, zone.h, s, {
-				label = zone.label or "Empty",
+				label = zone.label or "",
+				like = zone.like,
 				picture = if tile and not held and not tile.hidden then tile.item.id else nil,
 				name = if tile and not held then tile.name else nil,
 				note = if tile and not held then tile.note else nil,
@@ -320,6 +375,9 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 	end
 	if look.health then
 		columns.worn = HealthSheet.build(look.health)
+	else
+		local box, column = layout.stats, layout.columns.worn
+		stats(columns.worn, box.x - column.x, box.y - column.y, box.w, box.h, s, look.meters)
 	end
 	return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
 end

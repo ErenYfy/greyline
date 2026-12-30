@@ -1,7 +1,8 @@
 --!strict
--- You got out: pages one after the other, as a raid ends in Tarkov. First you and
--- how it went, then whom you killed, what it taught you and what you brought out.
--- The last page leads home. client/Ending shows your soldier behind the first.
+-- How a raid went: pages one after the other, as a raid ends in Tarkov. First you
+-- and how it ended, then whom you killed, what it taught you and what you brought
+-- out, or what dying cost. The last page leads home. client/Ending shows your
+-- soldier behind the first. What is seen before it is in Raid/EndLayout.
 local Haul = require("./Haul")
 local Items = require("../Items")
 local Kills = require("./Kills")
@@ -10,9 +11,13 @@ local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("../Menu/Sheet")
 local Standing = require("./Standing")
+local StatusLayout = require("./StatusLayout")
+local Story = require("./Story")
+local Style = require("../Menu/Style")
 local Zones = require("../Health/Zones")
 
 export type Result = {
+	outcome: "extracted" | "died" | "missing",
 	exit: string?,
 	time: number,
 	players: number,
@@ -20,9 +25,18 @@ export type Result = {
 	kills: { Kills.Kill }?,
 	found: number,
 	haul: { Haul.Find },
+	loss: Haul.Loss?, -- what dying cost
+	place: string?, -- where that was
 	backAt: number,
-	mates: number,
+	mates: number, -- of the squad, still in the raid
 	standing: number?, -- after a drifter run
+}
+
+export type Death = {
+	reason: string,
+	zone: Zones.Zone?, -- where the last hit was
+	shown: number, -- how far it has gone dark, 0 to 1
+	tale: Story.Tale?,
 }
 
 export type View = {
@@ -31,15 +45,16 @@ export type View = {
 	keys: ((text: string) -> string)?,
 	now: number,
 	name: string?, -- what your soldier is called
+	death: Death?,
 	gained: number,
 	xp: number,
 	page: number?, -- the one that is open, 1 at first
 	turned: number?, -- seconds since it opened; without it everything is there
 }
 
-export type Kind = "you" | "kills" | "experience" | "haul"
+export type Kind = "you" | "kills" | "experience" | "haul" | "loss"
 
-local OutLayout = {}
+local ResultLayout = {}
 
 local EDGE, SIDE = 84, 470 -- the columns beside your soldier
 local HEAD = 250 -- where a list begins
@@ -47,22 +62,37 @@ local FOOT = 150 -- what the button takes
 local ROW = 54
 local TILE, GAP, EACH_ROW = 176, 14, 8
 local WORTH = 34 -- the strip under a tile
-OutLayout.EACH, OutLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
+local SMALL, NEXT = 136, 60 -- tiles of what is lost, and room between two groups of them
+local FIGURE = 38 -- one arm's width of the body with the hits on it
+ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
 local COUNTS = 1.2 -- seconds the experience takes to fill the bar
 
-function OutLayout.pages(result: Result): { Kind }
+function ResultLayout.pages(result: Result): { Kind }
+	local out, loss = result.outcome == "extracted", result.loss
+	local pages: { Kind } = { "you" }
+	if out or #(result.kills or {}) > 0 then
+		table.insert(pages, "kills" :: Kind)
+	end
 	-- A drifter learns nothing.
-	return if result.standing then { "you", "kills", "haul" } else { "you", "kills", "experience", "haul" }
+	if result.standing == nil then
+		table.insert(pages, "experience" :: Kind)
+	end
+	if out then
+		table.insert(pages, "haul" :: Kind)
+	elseif loss and #loss.gone + #loss.insured + #loss.kept > 0 then
+		table.insert(pages, "loss" :: Kind)
+	end
+	return pages
 end
 
 -- How many finds are there, and how far the newest is, 0 to 1.
-function OutLayout.shown(turned: number?, finds: number): (number, number)
+function ResultLayout.shown(turned: number?, finds: number): (number, number)
 	if turned == nil then
 		return finds, 1
 	end
-	local passed = (turned - 0.2) / OutLayout.EACH
+	local passed = (turned - 0.2) / ResultLayout.EACH
 	local count = math.clamp(math.floor(passed) + 1, 0, finds)
-	local last = (passed - (count - 1)) * OutLayout.EACH / OutLayout.LAND
+	local last = (passed - (count - 1)) * ResultLayout.EACH / ResultLayout.LAND
 	return count, if count == 0 then 0 else math.clamp(last, 0, 1)
 end
 
@@ -116,8 +146,100 @@ local function level(sheet: Sheet.Sheet, x: number, y: number, w: number, s: num
 	return Look.meter(sheet, x, y, w, s, `Level {now.level}`, value, share, Look.bone)
 end
 
+-- A body from the front with the hits on it.
+local function figure(sheet: Sheet.Sheet, x: number, y: number, s: number, hits: Story.Hits, fade: number)
+	local unit = FIGURE * s
+	for _, zone in Zones.list do
+		local at, count = StatusLayout.BLOCKS[zone], hits[zone] or 0
+		local hit = Style.mix(Look.health, Look.bad, math.clamp((count - 1) / 3, 0, 1))
+		table.insert(
+			sheet,
+			{
+				x = math.floor(x + at[1] * unit),
+				y = math.floor(y + at[2] * unit),
+				w = math.floor(at[3] * unit) - 2,
+				h = math.floor(at[4] * unit) - 2,
+				fill = if count > 0 then hit else Look.cell,
+				fade = fade,
+				line = if count > 0 then Look.bad else Look.line,
+				text = if count > 0 then tostring(count) else nil,
+				look = true,
+				size = 36 * s,
+				bold = true,
+				align = "middle",
+				colour = Look.text,
+			} :: Sheet.Element
+		)
+	end
+end
+
+local function times(hits: Story.Hits): string?
+	local sum = 0
+	for _, count in hits do
+		sum += count
+	end
+	return if sum == 0 then nil elseif sum == 1 then "once" elseif sum == 2 then "twice" else `{sum} times`
+end
+
+function ResultLayout.metres(metres: number): string
+	return if metres == 1 then "1 metre" else `{metres} metres`
+end
+
+-- Who killed you, and where you were hit.
+local function killer(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	tale: Story.Tale,
+	zone: Zones.Zone?,
+	fade: number
+)
+	y = Look.words(sheet, x, y, w, s, "How you died", { size = 46, bold = true, fade = fade }) + px(8, s)
+	y = fact(sheet, x, y, w, s, "Killed by", tale.name, fade)
+	y = fact(sheet, x, y, w, s, "Weapon", tale.weapon or "Bare hands", fade)
+	y = fact(sheet, x, y, w, s, "Distance", ResultLayout.metres(tale.metres), fade)
+	if zone then
+		y = fact(sheet, x, y, w, s, "Last hit", Zones.name[zone], fade)
+	end
+	y += px(34, s)
+	figure(sheet, x, y, s, tale.you, fade)
+	local side = px(4 * FIGURE + 28, s)
+	y += px(1.3 * FIGURE, s)
+	local mine, theirs = times(tale.you), times(tale.them)
+	y = Look.words(
+		sheet,
+		x + side,
+		y,
+		w - side,
+		s,
+		`They hit you {mine or "once"}`,
+		{ bold = true, fade = fade }
+	)
+	local how: Look.Words = { colour = Look.dim, fade = fade }
+	y = Look.words(sheet, x + side, y + px(6, s), w - side, s, `You hit them {theirs or "not once"}`, how)
+	if tale.others > 0 then
+		local others = if tale.others == 1 then "1 hit" else `{tale.others} hits`
+		Look.words(sheet, x + side, y + px(6, s), w - side, s, `{others} by others`, how)
+	end
+end
+
 local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fade: number)
-	title(sheet, view, s, result.exit or "", "SURVIVED", fade)
+	local out, death = result.outcome == "extracted", view.death
+	local tale = if death then death.tale else nil
+	title(
+		sheet,
+		view,
+		s,
+		result.exit or result.place or "",
+		if out
+			then "SURVIVED"
+			elseif result.outcome == "missing" then "MISSING"
+			elseif tale then "KILLED"
+			else "DIED",
+		fade
+	)
 	if fade >= 1 then
 		return
 	end
@@ -128,30 +250,36 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 	local standing = result.standing
 	if standing then
 		y = Look.words(sheet, left, y, w, s, "Drifter run", { colour = Look.dim, fade = fade }) + px(24, s)
-		fact(
-			sheet,
-			left,
-			y,
-			w,
-			s,
-			"The drifters",
-			`{Standing.word(standing)} ({Standing.show(standing)})`,
-			fade
-		)
+		local words = `{Standing.word(standing)} ({Standing.show(standing)})`
+		y = fact(sheet, left, y, w, s, "The drifters", words, fade)
+		if not out then
+			y = fact(sheet, left, y, w, s, "Your own gear", "Safe at home", fade)
+		end
 	else
 		y = level(sheet, left, y, w, s, view.xp) + px(24, s)
-		fact(sheet, left, y, w, s, "Experience", `+{Sheet.number(view.gained)}`, fade)
+		y = fact(sheet, left, y, w, s, "Experience", `+{Sheet.number(view.gained)}`, fade)
 	end
-	y = Look.words(sheet, right, top, w, s, "The raid", { size = 46, bold = true, fade = fade }) + px(8, s)
-	for _, row in
-		{
-			{ "Time", Sheet.clock(math.floor(result.time)) },
-			{ "Players killed", tostring(result.players) },
-			{ "Enemies killed", tostring(result.enemies) },
-			{ "Brought out", `{Sheet.number(result.found)} Marks` },
-		}
-	do
-		y = fact(sheet, right, y, w, s, row[1], row[2], fade)
+	local rows = {
+		{ "Time", Sheet.clock(math.floor(result.time)) },
+		{ "Players killed", tostring(result.players) },
+		{ "Enemies killed", tostring(result.enemies) },
+	}
+	local x = right
+	if tale then
+		-- The raid goes under your name: this side belongs to whoever did it.
+		killer(sheet, right, top, w, s, tale, death and death.zone, fade)
+		x = left
+	else
+		if out then
+			table.insert(rows, { "Brought out", `{Sheet.number(result.found)} Marks` })
+		elseif death and death.reason ~= "" then
+			table.insert(rows, 1, { "How you died", death.reason })
+		end
+		y = Look.words(sheet, right, top, w, s, "The raid", { size = 46, bold = true, fade = fade })
+			+ px(8, s)
+	end
+	for _, row in rows do
+		y = fact(sheet, x, y, w, s, row[1], row[2], fade)
 	end
 end
 
@@ -272,7 +400,8 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 end
 
 local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Result)
-	local gains = Kills.gains(result.kills or {}, result.time, result.found, view.gained)
+	local time = if result.outcome == "extracted" then result.time else nil
+	local gains = Kills.gains(result.kills or {}, time, result.found, view.gained)
 	local sum, rows: { { string } } = 0, {}
 	for _, gain in gains do
 		sum += gain.xp
@@ -281,15 +410,64 @@ local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Res
 	local share = if view.turned then math.clamp((view.turned - 0.3) / COUNTS, 0, 1) else 1
 	share = 1 - (1 - share) ^ 3
 	title(sheet, view, s, "Experience", `+{Sheet.number(math.floor(sum * share))}`, 0)
-	local y = list(sheet, view, s, {
-		{ name = "", w = 420 },
-		{ name = "", w = 260, right = true },
-		{ name = "Experience", w = 220, right = true },
-	}, rows)
+	local y = px(HEAD, s)
+	if #rows > 0 then
+		y = list(sheet, view, s, {
+			{ name = "", w = 420 },
+			{ name = "", w = 260, right = true },
+			{ name = "Experience", w = 220, right = true },
+		}, rows)
+	end
 	-- The bar runs from where you were to where you are.
 	local before = math.max(0, view.xp - sum)
 	local w = math.min(px(900, s), view.width - px(40, s))
 	level(sheet, (view.width - w) // 2, y + px(50, s), w, s, math.floor(before + (view.xp - before) * share))
+end
+
+-- One thing with its worth under it.
+local function thing(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	size: number,
+	s: number,
+	find: Haul.Find,
+	fade: number
+)
+	local def, strip = Items.get(find.id), px(WORTH, s)
+	Look.tile(sheet, x, y, size, size, s, {
+		picture = find.id,
+		sort = if def then LootRoll.sort(def) else "other",
+		name = if def then def.name else find.id,
+		apart = true,
+		note = if find.count > 1 then `x{Sheet.number(find.count)}` else nil,
+		fade = fade,
+	})
+	table.insert(
+		sheet,
+		{
+			x = x + 1,
+			y = y + size,
+			w = size - 1,
+			h = strip,
+			fill = Look.panel,
+			fade = 0.1 + 0.9 * fade,
+			line = Look.line,
+		} :: any
+	)
+	local free = find.worth == 0
+	local under = y + size + math.floor((strip - Look.body * s * 1.2) / 2)
+	Look.words(sheet, x, under, size, s, if free then "Free" else Sheet.number(find.worth), {
+		colour = if free then Look.dim else nil,
+		bold = not free,
+		align = "middle",
+		fade = fade,
+	})
+end
+
+local function more(sheet: Sheet.Sheet, x: number, y: number, size: number, s: number, count: number)
+	local at = y + (size + px(WORTH - Look.body * 1.2, s)) // 2
+	Look.words(sheet, x, at, size, s, `and {count} more`, { colour = Look.dim, align = "middle" })
 end
 
 local function haul(sheet: Sheet.Sheet, view: View, s: number, result: Result)
@@ -311,7 +489,7 @@ local function haul(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local each = math.clamp((view.width - px(40, s) + gap) // (tile + gap), 1, EACH_ROW)
 	local room = lines * each
 	local most = if #all > room then room - 1 else #all -- the last place says how many more
-	local count, last = OutLayout.shown(view.turned, most)
+	local count, last = ResultLayout.shown(view.turned, most)
 	local worth = 0
 	for i = 1, count do
 		worth += all[i].worth * (if i == count then last else 1)
@@ -328,54 +506,98 @@ local function haul(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 		local x = math.floor((view.width - whole) / 2) + (i - 1) % each * (tile + gap)
 		local y = px(HEAD, s) + line * (high + gap)
 		if i > most then
-			Look.words(
-				sheet,
-				x,
-				y + (high - px(34, s)) // 2,
-				tile,
-				s,
-				`and {#all - most} more`,
-				{ size = Look.head, colour = Look.dim, align = "middle" }
-			)
+			more(sheet, x, y, tile, s, #all - most)
 			break
 		end
-		local find = all[i]
-		local def = Items.get(find.id)
-		local fade = if i == count then 1 - last else 0
-		Look.tile(sheet, x, y, tile, tile, s, {
-			picture = find.id,
-			sort = if def then LootRoll.sort(def) else "other",
-			name = if def then def.name else find.id,
-			apart = true,
-			note = if find.count > 1 then `x{Sheet.number(find.count)}` else nil,
-			fade = fade,
-		})
+		thing(sheet, x, y, tile, s, all[i], if i == count then 1 - last else 0)
+	end
+end
+
+type Group = { name: string, note: string?, finds: { Haul.Find } }
+
+-- Things under a name, `each` beside each other. Returns where it ends.
+local function group(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	s: number,
+	of: Group,
+	each: number,
+	lines: number
+): number
+	local tile, gap = px(SMALL, s), px(GAP, s)
+	local high = tile + px(WORTH, s) + gap
+	y = Look.heading(sheet, x, y, each * (tile + gap) - gap, s, of.name, of.note) + px(8, s)
+	local room = lines * each
+	local most = if #of.finds > room then room - 1 else #of.finds
+	for i = 1, math.min(#of.finds, room) do
+		local atX, atY = x + (i - 1) % each * (tile + gap), y + (i - 1) // each * high
+		if i > most then
+			more(sheet, atX, atY, tile, s, #of.finds - most)
+		else
+			thing(sheet, atX, atY, tile, s, of.finds[i], 0)
+		end
+	end
+	return y + math.min(lines, math.ceil(#of.finds / each)) * high
+end
+
+-- What is gone on the left, and what isn't lost for good beside it.
+local function loss(sheet: Sheet.Sheet, view: View, s: number, all: Haul.Loss)
+	local worth = Haul.worth(all.gone)
+	title(
+		sheet,
+		view,
+		s,
+		"What you lost",
+		if #all.gone == 0
+			then "NOTHING"
+			elseif worth == 0 then "ONLY FREE GEAR"
+			else `{Sheet.number(worth)} MARKS`,
+		0
+	)
+	local safe: { Group } = {}
+	if #all.insured > 0 then
 		table.insert(
-			sheet,
-			{
-				x = x + 1,
-				y = y + tile,
-				w = tile - 1,
-				h = strip,
-				fill = Look.panel,
-				fade = 0.1 + 0.9 * fade,
-				line = Look.line,
-			} :: any
-		)
-		Look.words(
-			sheet,
-			x,
-			y + tile + math.floor((strip - Look.body * s * 1.2) / 2),
-			tile,
-			s,
-			Sheet.number(find.worth),
-			{
-				bold = true,
-				align = "middle",
-				fade = fade,
-			}
+			safe,
+			{ name = "Insured", note = "Comes back unless somebody takes it", finds = all.insured }
 		)
 	end
+	if #all.kept > 0 then
+		table.insert(safe, { name = "Kept", note = "Safe at home", finds = all.kept })
+	end
+	local step, high = px(SMALL, s) + px(GAP, s), px(SMALL, s) + px(WORTH, s) + px(GAP, s)
+	local top, between = px(HEAD, s), px(NEXT, s)
+	local columns = math.max(7, (view.width - px(EDGE, s) - between) // step)
+	local beside = if #safe == 0 then 0 elseif columns > 9 then 4 else 3
+	local each = math.clamp(#all.gone, 4, columns - beside)
+	local function lines(groups: number): number
+		return math.max(groups, (view.height - top - px(FOOT, s) - groups * px(NEXT, s)) // high)
+	end
+	local whole = (if #all.gone > 0 then each * step else 0)
+		+ (if #all.gone > 0 and #safe > 0 then between else 0)
+		+ beside * step
+		- px(GAP, s)
+	local x = (view.width - whole) // 2
+	if #all.gone > 0 then
+		group(sheet, x, top, s, { name = "Lost", finds = all.gone }, each, lines(1))
+		x += each * step + between
+	end
+	local left, y = lines(#safe), top
+	for i, of in safe do
+		-- The first may take all that the second doesn't need, but half of it at least.
+		local other = safe[i + 1]
+		local needs = if other then math.ceil(#other.finds / beside) else 0
+		local mine = if other then math.max(left - needs, math.ceil(left / 2)) else left
+		mine = math.min(mine, math.ceil(#of.finds / beside))
+		y = group(sheet, x, y, s, of, beside, mine) + px(14, s)
+		left -= mine
+	end
+end
+
+-- That it goes back by itself, which nobody has to be told before it gets short.
+function ResultLayout.left(left: number): string?
+	local seconds = math.max(0, math.ceil(left))
+	return if seconds <= 30 then `Back by itself in {seconds}` else nil
 end
 
 -- The way on in the middle, as wide as in Tarkov, and quieter things beside it.
@@ -415,26 +637,19 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, p
 	if result.mates > 0 then
 		Look.prompt(sheet, x + w + px(200, s), line, s, keyed("[R]  Watch your squad"), nil, true)
 	end
-	local seconds = math.max(0, math.ceil(result.backAt - view.now))
-	if seconds <= 30 then
-		Look.words(
-			sheet,
-			view.width - px(EDGE + 420, s),
-			line + px(5, s),
-			px(420, s),
-			s,
-			`Back by itself in {seconds}`,
-			{
-				size = Look.small,
-				colour = Look.dim,
-				align = "right",
-			}
-		)
+	local left = ResultLayout.left(result.backAt - view.now)
+	if left then
+		local room = px(420, s)
+		Look.words(sheet, view.width - px(EDGE, s) - room, line + px(5, s), room, s, left, {
+			size = Look.small,
+			colour = Look.dim,
+			align = "right",
+		})
 	end
 end
 
 -- `open` is how much of the place behind it is there, `shown` how much of the words.
-function OutLayout.draw(
+function ResultLayout.draw(
 	sheet: Sheet.Sheet,
 	view: View,
 	s: number,
@@ -442,7 +657,7 @@ function OutLayout.draw(
 	open: number,
 	shown: number
 )
-	local pages = OutLayout.pages(result)
+	local pages = ResultLayout.pages(result)
 	local page = math.clamp(view.page or 1, 1, #pages)
 	local width, height = view.width, view.height
 	local kind = pages[page]
@@ -478,6 +693,8 @@ function OutLayout.draw(
 		kills(sheet, view, s, result)
 	elseif kind == "experience" then
 		experience(sheet, view, s, result)
+	elseif kind == "loss" and result.loss then
+		loss(sheet, view, s, result.loss)
 	else
 		haul(sheet, view, s, result)
 	end
@@ -486,4 +703,4 @@ function OutLayout.draw(
 	end
 end
 
-return OutLayout
+return ResultLayout

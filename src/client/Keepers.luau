@@ -1,17 +1,21 @@
 --!strict
--- The traders as people: the body everybody has, in their own clothes, for
--- client/Figure to copy. Made here from your own soldier in
+-- The traders as people, and a drifter: the body everybody has, in their own
+-- clothes, for client/Figure to copy. Made here from your own soldier in
 -- ReplicatedStorage.Mannequins, so the server doesn't have to send any.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Items = require(ReplicatedStorage.Shared.Items)
+local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Keepers = {}
 
 -- `soldier` is face, skin, hair, its colour and beard, for games that have those.
-local OUTFITS: { [string]: { worn: { string }, soldier: string } } = {
+local OUTFITS: { [string]: { worn: { string }, soldier: string, gun: string? } } = {
 	quartermaster = { worn = { "hat_beret", "uniform_field_wood" }, soldier = "old,3,none,9,moustache" },
 	ilse = {
 		worn = { "armband_white", "eyes_ostrin_roamer", "uniform_field_ucp" },
@@ -19,9 +23,39 @@ local OUTFITS: { [string]: { worn: { string }, soldier: string } } = {
 	},
 	tinker = { worn = { "hat_watchcap", "uniform_drifter_work" }, soldier = "worn,5,none,1,full" },
 	broker = { worn = { "eyes_ostrin_navigator", "uniform_combat_black" }, soldier = "calm,3,swept,1,none" },
+	-- One of many: what one gets for a run is thrown anew each time (server/Drifters).
+	drifter = {
+		worn = { "hat_ushanka", "face_hollowmere_bala", "rig_grimwald_lifchik", "uniform_drifter_hoodie" },
+		soldier = "worn,4,none,1,full",
+		gun = "vk74_stray",
+	},
 }
 
 local made: { [string]: Model } = {}
+local guns: { [string]: Items.Item } = {}
+
+-- What they have in their hands. Only for looking at.
+function Keepers.gun(who: string): Items.Item?
+	local outfit = OUTFITS[who]
+	local id = outfit and outfit.gun
+	if id == nil or guns[who] then
+		return guns[who]
+	end
+	local count = 0
+	local function uid(): string
+		count += 1
+		return `{who}_{count}`
+	end
+	local gun = Inventory.new(id, uid())
+	Gunsmith.factory(gun, uid)
+	local magazine = LootRoll.magazineFor(id)
+	if magazine then
+		gun.parts = gun.parts or {}
+		(gun.parts :: any).magazine = Inventory.new(magazine.id, uid())
+	end
+	guns[who] = gun
+	return gun
+end
 
 -- The dressed body of a trader, or nil while your own isn't here to copy.
 function Keepers.body(trader: string): Model?

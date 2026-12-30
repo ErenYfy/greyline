@@ -154,6 +154,44 @@ function Quests.needed(task: Task): number
 	return if task.kind == "kill" or task.kind == "extract" or task.kind == "give" then task.count else 1
 end
 
+-- Where a quest takes you: one place, several, or none in particular.
+function Quests.where(quest: Quest): string
+	local only: string? = nil
+	for _, task in quest.tasks do
+		local place: string? = nil
+		if task.kind == "kill" then
+			local zone = if task.zone then Zones.get(task.zone) else Zones.home(task.who)
+			place = zone and (zone.area or Here.name(zone.part))
+		elseif task.kind == "extract" then
+			local exit = task.exit and Extracts.get(task.exit)
+			place = if exit then exit.name else nil
+		elseif task.kind == "place" or task.kind == "photo" or task.kind == "fetch" then
+			local spot = Spots.get(task.spot)
+			place = spot and (spot.area or Here.name(spot.part))
+		end
+		if place and only and only ~= place then
+			return "Several places"
+		end
+		only = only or place
+	end
+	return only or "Anywhere"
+end
+
+-- How much of a quest is done, 0 to 1: every task counts the same.
+function Quests.share(progress: Progress, quest: Quest): number
+	local taken = progress.quests[quest.id]
+	if taken == nil then
+		return 0
+	elseif taken.done then
+		return 1
+	end
+	local total = 0
+	for i, task in quest.tasks do
+		total += math.min(1, (taken.counts[i] or 0) / Quests.needed(task))
+	end
+	return total / #quest.tasks
+end
+
 -- The quests that still have to be finished before this one.
 function Quests.before(progress: Progress, quest: Quest): { Quest }
 	local needs: { Quest } = {}

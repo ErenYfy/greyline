@@ -89,6 +89,69 @@ return {
 			assert(layout.content.worn <= layout.columns.worn.h, `gear needs scrolling at {size[1]}`)
 		end
 	end,
+	["a wide screen is used to both edges, and your numbers stand on nothing"] = function()
+		local me, crate = scene()
+		for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1280, 720 }, { 3440, 1440 } } do
+			local layout = solve(me, { crate }, size[1], size[2])
+			local s, columns = layout.scale, layout.columns
+			if size[1] == 1920 then
+				assert(layout.soldier.x <= 40 * s + 1, "free space on the left")
+				assert(columns.other.x + columns.other.w >= size[1] - 40 * s, "free space on the right")
+			end
+			assert(columns.worn.x + columns.worn.w <= columns.carried.x)
+			assert(columns.carried.x + columns.carried.w <= columns.other.x)
+			local stats = layout.stats
+			for _, zone in layout.zones do
+				assert(
+					zone.column ~= "worn" or zone.y >= stats.y + stats.h or zone.y + zone.h <= stats.y,
+					`the numbers are on {zone.slot}`
+				)
+			end
+		end
+	end,
+	["an empty slot shows what goes there, and the stash can be put in order"] = function()
+		local Items = harness.shared("Items")
+		local me, stash = new("@person"), new("@stash")
+		local layout = Layout.solve({
+			width = 1280,
+			height = 720,
+			lobby = true,
+			person = me,
+			others = { stash },
+			scroll = {},
+		})
+		local sheets = InventorySheet.build(layout, {
+			width = 1280,
+			height = 720,
+			money = 5,
+			stash = stash.uid,
+			meters = { InventorySheet.armor(me) },
+			scroll = {},
+		})
+		local shapes = 0
+		for _, e in sheets.columns.worn do
+			if e.shape then
+				shapes += 1
+				assert(Items.get(e.picture), e.picture)
+			end
+		end
+		assert(shapes == 10, `{shapes} outlines`)
+		local buttons: { any } = {}
+		for _, e in sheets.fixed do
+			if e.action and (e.action.name == "filter" or e.action.name == "tidy") then
+				assert(e.action.name == "filter" or e.action.arg == stash.uid)
+				for _, other in buttons do
+					assert(other.x + other.w <= e.x, "one button on another")
+				end
+				table.insert(buttons, e)
+			end
+		end
+		local last = buttons[#buttons]
+		assert(last.action.name == "tidy" and last.w > 40 and last.x + last.w <= 1280)
+		assert(InventorySheet.armor(me).value == "None")
+		me.parts = { armor = new("carrier_strake_op6") }
+		assert(string.find(InventorySheet.armor(me).value, "^Class %d$"))
+	end,
 	["what you click is what you see"] = function()
 		local me, crate = scene()
 		local layout = solve(me, { crate })
