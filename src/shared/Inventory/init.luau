@@ -6,6 +6,7 @@
 -- Each action checks everything first and changes things only when it can finish.
 -- It returns nil when it worked, or the reason it didn't.
 local Gunsmith = require("./Gunsmith")
+local Grown = require("@self/Grown")
 local Items = require("./Items")
 local Roots = require("@self/Roots")
 local Types = require("./Items/Types")
@@ -17,6 +18,7 @@ type Placed = Types.Placed
 export type Problem =
 	"gone" -- the item or bag isn't there any more
 	| "space"
+	| "grow" -- a gun would get bigger with it, and there is no room around it
 	| "slot" -- can't be worn there
 	| "inside" -- a bag can't go inside itself
 	| "armor" -- an armored rig and body armor don't go together
@@ -147,10 +149,12 @@ end
 
 function Inventory.size(item: Item, turned: boolean): (number, number)
 	local def = assert(Items.get(item.id), `no item {item.id}`)
+	local longer, higher = Grown.by(item)
+	local w, h = def.size.w + longer, def.size.h + higher
 	if turned then
-		return def.size.h, def.size.w
+		return h, w
 	end
-	return def.size.w, def.size.h
+	return w, h
 end
 
 function Inventory.count(item: Item): number
@@ -268,6 +272,48 @@ local function gunWith(root: Item, holder: string): Item?
 	return found
 end
 
+-- Whether a gun as it is now has the cells it needs where it lies. `skip` is
+-- something on its way out of there.
+local function tooBig(root: Item, gun: Item, skip: string?): boolean
+	local place = Inventory.find(root, gun.uid)
+	if place == nil or place.grid == nil then
+		return false -- on somebody, or on the rack
+	end
+	local grid = (place.holder.grids :: { { Placed } })[place.grid]
+	local at = grid[place.index :: number]
+	local shape = space(place.holder).grids[place.grid]
+	local w, h = Inventory.size(gun, at.turned)
+	if at.x + w > shape.w or at.y + h > shape.h then
+		return true
+	end
+	for _, other in under(grid, at.x, at.y, w, h, gun.uid) do
+		if other.item.uid ~= skip then
+			return true
+		end
+	end
+	return false
+end
+
+-- The same for a gun that gets this part.
+local function outgrows(root: Item, gun: Item, holder: string, slot: string, item: Item): boolean
+	if not (Grown.long(item.id) or item.parts or slot == "magazine") then
+		return false
+	end
+	local place = Inventory.find(root, gun.uid)
+	if place == nil or place.grid == nil then
+		return false
+	end
+	-- Tried on a copy: only what is on the gun matters.
+	local grid = (place.holder.grids :: { { Placed } })[place.grid]
+	local at = grid[place.index :: number]
+	local trial = Inventory.copy(gun)
+	Gunsmith.swap(trial, holder, slot, Inventory.copy(item))
+	at.item = trial
+	local result = tooBig(root, trial, item.uid)
+	at.item = gun
+	return result
+end
+
 -- Ids of everything worn on the body and fitted to it, leaving out one item.
 local function wornIds(worn: { [string]: Item }, skip: string, into: { string })
 	for _, item in worn do
@@ -309,6 +355,8 @@ local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item,
 		local problem = Gunsmith.check(gun, holder.uid, slot, item)
 		if problem then
 			return problem
+		elseif outgrows(root, gun, holder.uid, slot, item) then
+			return "grow"
 		end
 	elseif slot == "magazine" then
 		if def.magazine == nil or table.find(def.magazine.fits, holder.id) == nil then
@@ -705,6 +753,8 @@ function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot:
 		local old, problem = Gunsmith.swap(gun, holder, slot, place and place.item)
 		if problem then
 			return problem
+		elseif tooBig(target, gun) then
+			return "grow"
 		elseif old == nil then
 			return if uid then nil else "gone"
 		end
@@ -860,6 +910,8 @@ function Inventory.repair(root: Item): { Item }
 		for g = 1, #shape.grids do
 			kept[g] = {}
 		end
+		local probe: Item = { uid = holder.uid, id = holder.id, grids = kept }
+		local grown: { Placed }, from: { [Placed]: number } = {}, {}
 		for g, grid in grids or {} do
 			for _, placed in grid do
 				local item = placed.item
@@ -867,12 +919,31 @@ function Inventory.repair(root: Item): { Item }
 				if known then
 					clean(item)
 				end
-				local probe: Item = { uid = holder.uid, id = holder.id, grids = kept }
-				if known and checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
+				local longer, higher = Grown.by(item)
+				if known and longer + higher > 0 then
+					-- Guns didn't always take more cells with parts on them. The
+					-- others keep their place, and these look for one below.
+					table.insert(grown, placed)
+					from[placed] = g
+				elseif known and checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
 					table.insert(kept[g], placed)
 				else
 					table.insert(loose, item)
 				end
+			end
+		end
+		for _, placed in grown do
+			local g, item = from[placed], placed.item
+			if checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
+				table.insert(kept[g], placed)
+				continue
+			end
+			local spot: any = Inventory.spot(probe, item)
+			if spot then
+				placed.x, placed.y, placed.turned = spot.x, spot.y, spot.turned
+				table.insert(kept[spot.grid], placed)
+			else
+				table.insert(loose, item)
 			end
 		end
 		holder.grids = if #shape.grids > 0 then kept else nil

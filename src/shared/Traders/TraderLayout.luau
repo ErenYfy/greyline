@@ -8,6 +8,7 @@
 local Deals = require("./Deals")
 local Facts = require("../Items/Facts")
 local Items = require("../Items")
+local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local LootRoll = require("../Inventory/LootRoll")
 local Look = require("../Menu/Look")
@@ -693,7 +694,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		window.h = (payY - px(20) - window.y) // cell * cell + 1 -- with the last line
 		local sizes: { Size } = {}
 		for _, item in given do
-			table.insert(sizes, (Items.get(item.id) :: Types.Def).size)
+			local w, h = Inventory.size(item, false)
+			table.insert(sizes, { w = w, h = h })
 		end
 		local spots, rows = pack(sizes, GIVEN)
 		first = #sheet + 1

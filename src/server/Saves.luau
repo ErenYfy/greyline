@@ -178,12 +178,15 @@ local function prepare(player: Player, data: Data)
 		end
 		i += 1
 	end
+	local function bought(item: Items.Item): boolean
+		return not item.issued
+	end
 	local waits: { Items.Item } = {}
 	for _, item in loose do
 		-- A copied uid would be cut again next time, so it stays out for good.
 		local copied = Inventory.contains(person, item.uid) or Inventory.contains(stash, item.uid)
 		local over = if copied or Items.get(item.id) == nil then item else Inventory.add(stash, item)
-		if over and over.issued then
+		if over and over.issued and not Inventory.walk(over, bought) then
 			continue -- free gear, there is always more of it
 		elseif over and not copied and Items.get(over.id) then
 			table.insert(waits, over)
