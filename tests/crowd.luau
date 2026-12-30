@@ -281,13 +281,13 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 	local server = world.load("InventoryServer")
 	self.server = server
 	local open, close, wear, extract = server.open, server.close, server.wear, server.extract
-	function server.open(item: any, at: any)
+	function server.open(item: any, at: any, ...: any)
 		self.roots[item.uid] = item
 		if item.id == "@person" and not self.mine[item.uid] then
 			self.entered += amount(item)
 			crowd.note(self, "enemy bodies")
 		end
-		return open(item, at)
+		return open(item, at, ...)
 	end
 	function server.close(uid: string)
 		self.roots[uid] = nil
