@@ -81,9 +81,13 @@ local function withinReach(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
 end
 
 -- A magazine far back or a long one would be off the screen while it is changed,
--- so such a gun is held out further and higher.
+-- so such a gun is held out further and higher. Its grip is far ahead, and the
+-- arm on it would lie across it, so it also points across the view.
 local NEAREST, LOWEST = 1.2, 0.52 -- studs ahead, and share of that below the middle
 local OUT, UP = 0.75, 0.6 -- studs at most
+local ACROSS_AT = 0.4 -- studs out that turn it all the way
+local ACROSS = CFrame.Angles(0, math.rad(35), 0) * CFrame.Angles(0, 0, math.rad(15))
+local ASIDE, LESS = 0.2, 0.25 -- studs to the right, and share of the lift it no longer needs
 
 local function inSight(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
 	local foot = rig.grips.magazine
@@ -93,7 +97,12 @@ local function inSight(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
 	local at = gun * foot
 	local out = math.clamp(NEAREST + at.Z, 0, OUT)
 	local up = math.clamp((at.Z - out) * LOWEST - at.Y, 0, UP)
-	return gun + Vector3.new(0, up, -out)
+	-- One on top of the gun is above that arm anyway.
+	local share = if foot.Y > rig.points.PistolGrip.Y then 0 else math.min(out / ACROSS_AT, 1)
+	local grip = CFrame.new(rig.points.PistolGrip)
+	local spot = CFrame.new((gun * grip).Position)
+	local across = spot * CFrame.new():Lerp(ACROSS, share) * spot:Inverse() * gun
+	return across + Vector3.new(ASIDE * share, up * (1 - LESS * share), -out)
 end
 
 local MOVE = 0.35 -- studs a gun is held closer or further at most
