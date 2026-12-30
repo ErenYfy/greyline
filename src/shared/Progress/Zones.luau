@@ -45,6 +45,13 @@ local list: { Zone } = {
 		part = "miners_flats",
 		box = { x = { 0, 40 }, z = { -34, 0 } },
 	},
+	{
+		id = "station",
+		name = "at the railway station",
+		built = true,
+		part = "station",
+		box = { x = { -84, 142 }, z = { -123, 40 } },
+	},
 }
 
 -- Enemies that are only met in one place.
@@ -61,8 +68,8 @@ local homes: { [string]: string } = {
 
 -- The rest walk around, but not in every part of the map.
 local roams: { [string]: { string } } = {
-	drifter = { "halvard", "station_street", "miners_flats" },
-	miner = { "station_street", "miners_flats" }, -- a drifter in the mine's clothes
+	drifter = { "halvard", "station_street", "miners_flats", "station" },
+	miner = { "station_street", "miners_flats", "station" }, -- a drifter in the mine's clothes
 	cutter = { "halvard" },
 	lookout = { "halvard" },
 	cordon = { "halvard" },
