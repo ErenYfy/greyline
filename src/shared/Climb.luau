@@ -79,7 +79,9 @@ local function timed(way: Way, speed: number, load: number)
 		way.cross = 0.8 * far / over
 		way.leave = if pull then 0 else 0.5 * math.min(speed, Movement.WALK)
 	end
-	way.begin = speed
+	-- Evenly up to the wall, so a run never stands still in front of it.
+	local even = way.lead / way.up
+	way.begin, way.cross = math.min(speed, 1.2 * even), math.min(way.cross, 1.5 * even)
 	way.time = way.up + over
 end
 
@@ -216,18 +218,19 @@ function Climb.at(way: Way, share: number): Vector3
 end
 
 -- What the head does meanwhile: down as the hands go on the edge, up with the
--- push, low and a little tipped while the legs come over.
+-- push, low and a little tipped while the legs come over. It is still down there
+-- at the end: they straighten up as they come down, or on top.
 function Climb.head(way: Way, share: number): Head
 	local t = math.clamp(share, 0, 1) * way.time
 	local k, over = t / way.up, way.time - way.up
 	local set = Ease.window(k, 0, SET * 1.3, SET * 1.6, 0.6)
-	local low =
-		Ease.window(t, way.up * 0.45, way.up, way.up + over * (if way.low then 0.6 else 0.35), way.time)
+	local legs = Ease.ramp(t, way.up * 0.45, way.up)
+	local low = legs * (1 - Ease.ramp(t, way.up + over * 0.35, way.time))
 	local much = math.min(1, way.height / 3) -- a low thing is hardly worth ducking for
-	local duck = if way.low then 1.75 else (if way.kind == "vault" then 0.75 else 0.95) * much
+	local duck = if way.low then 1.75 else (if way.kind == "vault" then 1 else 0.95) * much
 	local hangs = if way.kind == "pull" then Ease.window(k, 0.2, 0.4, 0.5, 0.85) else 0
 	return {
-		down = -0.26 * set * much - duck * low,
+		down = -0.26 * set * much - duck * legs,
 		pitch = math.rad((-(if way.kind == "vault" then 1.6 else 2.6) * set - 3 * low) * much + 2 * hangs),
 		roll = math.rad((if way.kind == "vault" then 2.6 else 1.4) * low * much - 0.8 * hangs),
 	}

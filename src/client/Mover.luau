@@ -168,6 +168,7 @@ local function stepClimb(root: BasePart, dt: number)
 	tread.tip, tread.roll = head.pitch, head.roll
 	if now.done == 1 then
 		climb = nil
+		eye.position += head.down
 		tread.dip:push(-SETTLES)
 		softUntil = os.clock() + BEHIND
 		local way = now.way
