@@ -86,6 +86,42 @@ local function siege(id: string, seeds: number, grenades: any?): ({ [string]: nu
 	return did, said
 end
 
+-- The Foreman and his guards on their round, nobody else there yet.
+local function shift(seed: number): (any, { any })
+	local a = arena.new(YARD, seed, 260)
+	local squad, party = a:squad(), {}
+	for i, kind in Bosses.get("foreman").kinds do
+		table.insert(
+			party,
+			a:add({
+				name = `{kind}{i}`,
+				kind = kind,
+				side = "home",
+				at = Vector3.new(-30 + i * 6, 0, -70),
+				look = Vector3.zAxis,
+				squad = squad,
+				skill = "veteran",
+				patrol = { Vector3.new(-30, 0, -70), Vector3.new(20, 0, -75) },
+			})
+		)
+	end
+	return a, party
+end
+
+local function enemies(a: any)
+	local squad = a:squad()
+	for i = 1, 3 do
+		a:add({
+			side = "raiders",
+			kind = "cordon",
+			at = Vector3.new(-20 + i * 10, 0, 30),
+			squad = squad,
+			skill = "regular",
+			patrol = { Vector3.new(0, 0, -70) },
+		})
+	end
+end
+
 local function newUid(): () -> string
 	local made = 0
 	return function()
@@ -140,6 +176,118 @@ return {
 		local did, said = siege("foreman", 3)
 		assert((did.charge or 0) > 5 and (said.charge or 0) >= 2, "he never charged")
 		assert((did.shoot or 0) + (did.hold or 0) + (did.cover or 0) > 20, "the guards did nothing")
+	end,
+	["the night shift puts its lamps out, and the Foreman's comes on before he does"] = function()
+		local charges, shielded, watched = 0, 0, 0
+		for seed = 1, 6 do
+			local a, party = shift(seed)
+			local boss = party[1]
+			a:run(4)
+			for _, p in party do
+				assert(p.order.dark == false, `{p.name}'s lamp is out in peace`)
+				local away = (p.position - boss.position).Magnitude
+				assert(away < 18, `{p.name} is {away} studs from him`)
+			end
+			enemies(a)
+			local lit: number? = nil
+			local known, was, before = nil, nil, 0
+			while a.now < 70 and boss.alive and a:left("home") > 1 and a:left("raiders") > 0 do
+				a:step()
+				for _, p in party do
+					known = known or (if p.order.target then a.now else nil)
+				end
+				if known == nil or a.now < known + 0.6 then
+					continue
+				end
+				if a.now < known + 3 then
+					for _, p in party do
+						assert(not p.alive or p.order.dark, `{p.name}'s lamp is on in a fight`)
+					end
+				end
+				for i = 2, #party do
+					assert(not party[i].alive or party[i].order.dark, "a guard's lamp is on")
+				end
+				lit = if boss.order.dark then nil else lit or a.now
+				if boss.order.state == "charge" then
+					assert(lit, "he comes in the dark")
+					if was ~= "charge" and a.now - before > 1.5 then
+						assert(a.now - lit >= 1, `his lamp was on for {a.now - lit} s`)
+						charges += 1
+					end
+					before = a.now
+				end
+				was = boss.order.state
+				if a.now > known + 3 then
+					watched += 1
+					for i = 2, #party do
+						local p = party[i]
+						if
+							p.alive
+							and p.order.state == "shield"
+							and (p.position - boss.position).Magnitude < 12
+						then
+							shielded += 1
+							break
+						end
+					end
+				end
+			end
+		end
+		assert(charges >= 4, `{charges} times`)
+		assert(shielded / watched > 0.6, `a shield in {shielded} of {watched} moments`)
+	end,
+	["when the guard in front of the Foreman dies the next one steps in"] = function()
+		local a, party = shift(11)
+		a:run(3)
+		-- Someone who can't be hurt and doesn't shoot, in plain sight.
+		local target = a:add({ side = "raiders", at = Vector3.new(0, 0, -20), brain = false })
+		target.health = math.huge
+		local function shield(): any?
+			local found = nil
+			for i = 2, #party do
+				if party[i].alive and party[i].order.state == "shield" then
+					assert(found == nil, "two of them")
+					found = party[i]
+				end
+			end
+			return found
+		end
+		-- Close to him, on the side they come from.
+		local function between(p: any): boolean
+			local boss = party[1].position
+			return (p.position - boss).Magnitude <= 11 and (p.position - boss):Dot(target.position - boss) > 0
+		end
+		a:run(30, function()
+			return party[1].order.dark
+		end)
+		for left = 3, 1, -1 do
+			a:run(0.5)
+			a:run(9, function()
+				local now = shield()
+				return now ~= nil and between(now)
+			end)
+			local now = shield()
+			assert(now and between(now), `nobody in front of him with {left} guards`)
+			now.alive = false
+			harness.shared("Ai/Mind").leave(now.mind)
+		end
+		a:run(3)
+		assert(shield() == nil and not party[1].order.dark, "alone and in the dark")
+	end,
+	["the lamps on their hats follow what they were told"] = function()
+		certain(function()
+			local world = field.new({}, 8)
+			spot(world, Vector3.new(300, 0, 0), "foreman")
+			boot(world)
+			local player = world.join(1, Vector3.new(-520, 3, 0))
+			world.pass(8)
+			local boss = living(world).foreman[1]
+			assert(boss:GetAttribute("HeadLight") == "helmet_mine4", "no lamp in peace")
+			local wound = { damage = 1, penetration = 60, armorDamage = 0, by = player.Character }
+			world.load("Health").damage(boss, "leftArm", wound)
+			world.pass(1)
+			assert(boss:GetAttribute("HeadLight") == nil, "his lamp is on in a fight")
+		end)
 	end,
 	["the dispatcher keeps away and calls for help, twice at most"] = function()
 		local _, said = siege("dispatcher", 3)

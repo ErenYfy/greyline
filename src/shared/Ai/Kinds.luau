@@ -23,7 +23,7 @@ export type Skill = {
 export type Nature =
 	"hold" -- keeps an angle and keeps heads down, never goes in
 	| "drill" -- one runs while the others kneel and cover, then the next one
-	| "charge" -- walks straight at you while the others keep your head down
+	| "shift" -- puts all lamps out, then walks straight at you while the others keep your head down
 	| "command" -- stays back and calls others on the radio
 	| "brother" -- loses all caution when the other one dies
 	| "ghost" -- shoots, disappears in smoke, waits somewhere else
@@ -39,6 +39,7 @@ export type Kind = {
 	skills: { string }, -- from the quiet edge of the map to the dangerous middle
 	nature: Nature?,
 	kin: string?, -- whose death it can't bear
+	ward: string?, -- the kind it guards with its life
 	quiet: boolean?, -- doesn't shout
 	loots: boolean?, -- searches bodies
 	eyes: Senses.Eyes,
@@ -70,7 +71,9 @@ export type Kind = {
 export type Look = {
 	chance: number, -- how many of them look like this, 0 to 1
 	uniform: string,
+	others: { string }?, -- the same clothes in other colours, one of these or that
 	heads: { string }?, -- faces of their own, one of these
+	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
 }
 
@@ -191,15 +194,19 @@ local kinds: { [string]: Kind } = {
 			{
 				chance = 0.35,
 				uniform = "uniform_miner",
+				others = { "uniform_miner_br", "uniform_miner_or" },
 				heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
 				wears = {
-					helmet = { "helmet_miner" },
+					helmet = { "helmet_miner", "helmet_miner", "helmet_miner_or", "helmet_miner_gn" },
 					rig = { "rig_miner" },
-					face = { "face_strake_respirator", "none" },
+					face = { "face_strake_respirator", "face_miner_rag", "none", "none" },
 					armor = { "none" },
 					headset = { "none" },
-					eyes = { "none" },
+					eyes = { "eyes_mine_goggles", "none", "none" },
+					backpack = { "pack_miner_sack", "none", "none" },
 				},
+				-- What hung on the wall at home, or came cheap.
+				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
 		},
 		grenades = { 0.15, 1 },
@@ -285,6 +292,19 @@ local kinds: { [string]: Kind } = {
 		lights = { "tac_light", "tac_scout", "tac_light_compact" },
 		ammo = 0.5,
 		uniforms = { "uniform_cordon_coat" },
+		-- Who sprays down what the others leave behind.
+		looks = {
+			{
+				chance = 0.25,
+				uniform = "uniform_cordon_coat_gy",
+				wears = {
+					helmet = { "hat_cordon_hood_gy" },
+					face = { "face_grimwald_gp5_smoke" },
+					backpack = { "pack_decon" },
+				},
+				guns = { "bh9_cicada" },
+			},
+		},
 		wears = {
 			helmet = { "hat_cordon_hood" },
 			face = { "face_grimwald_gp5_smoke" },
@@ -295,14 +315,15 @@ local kinds: { [string]: Kind } = {
 		price = { 90000, 120000 },
 	},
 
-	-- The chemical works
+	-- Mine 4. The Foreman and his night shift, who carry on as if it had never been
+	-- closed: white hat for him, red ones for his guards.
 	foreman = {
 		id = "foreman",
 		name = "the Foreman",
 		side = "halvard",
 		folk = "crew",
 		skills = { "veteran" },
-		nature = "charge",
+		nature = "shift",
 		eyes = { range = 420, angle = 130, close = 11, ears = 1.2 },
 		bold = 1,
 		nerve = 0.2,
@@ -310,17 +331,24 @@ local kinds: { [string]: Kind } = {
 		curious = 160,
 		leash = 230,
 		heals = 3,
-		tough = 1.5,
+		tough = 1.3,
 		calls = 0,
 		guns = { "vs12_brute" },
 		ammo = 0.6,
-		uniforms = { "uniform_drifter_work" },
-		wears = {
-			helmet = { "helmet_foreman" },
-			face = { "face_strake_respirator" },
-			armor = { "vest_heavy" },
-			rig = { "rig_haul4_bk" },
-			melee = { "melee_ram30" },
+		uniforms = { "uniform_foreman" },
+		-- In the white hat the foremen had, and what else the mine left him.
+		looks = {
+			{
+				chance = 1,
+				uniform = "uniform_foreman",
+				heads = { "head_foreman" },
+				wears = {
+					helmet = { "helmet_mine4" },
+					armor = { "armor_minecart" },
+					backpack = { "pack_rescue4" },
+					melee = { "melee_ram30" },
+				},
+			},
 		},
 		carries = {
 			{ id = "foreman_watch" },
@@ -337,8 +365,9 @@ local kinds: { [string]: Kind } = {
 		name = "guard of the Foreman",
 		side = "halvard",
 		folk = "crew",
-		skills = { "regular", "veteran" },
+		skills = { "regular" },
 		nature = "hold",
+		ward = "foreman",
 		eyes = GUARD_EYES,
 		bold = 0.35,
 		nerve = 0.2,
@@ -346,18 +375,25 @@ local kinds: { [string]: Kind } = {
 		curious = 160,
 		leash = 170,
 		heals = 1,
-		tough = 1.1,
+		tough = 1,
 		calls = 0,
 		guns = { "ar556_sentry", "vk47_bastion", "dg556_falke", "lmg556_anvil" },
 		ammo = 0.3,
-		uniforms = { "uniform_drifter_work" },
-		wears = {
-			helmet = { "helmet_kordava_k47_bk", "helmet_steelpot", "helmet_pasgt" },
-			face = { "face_strake_respirator", "face_hollowmere_ski" },
-			rig = { "carrier_phalanx_bk", "carrier_rook" },
-			backpack = { "pack_patrol", "none" },
+		uniforms = { "uniform_nightshift" },
+		-- The last night shift: red hats, no plates.
+		looks = {
+			{
+				chance = 1,
+				uniform = "uniform_nightshift",
+				heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
+				wears = {
+					helmet = { "helmet_nightshift" },
+					face = { "face_strake_respirator", "face_hollowmere_ski", "none" },
+					rig = { "rig_haul4_bk" },
+				},
+			},
 		},
-		grenades = { 0.8, 1.2 },
+		grenades = { 0.4, 0.6 },
 		price = { 60000, 90000 },
 	},
 

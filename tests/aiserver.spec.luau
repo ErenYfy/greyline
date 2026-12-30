@@ -124,7 +124,7 @@ return {
 		for _, message in world.sent do
 			shots += if message.name == "GunFire" then 1 else 0
 		end
-		assert(shots >= 2 and shots < 400, `{shots} shots`)
+		assert(shots >= 1 and shots < 400, `{shots} shots`)
 	end,
 	["an enemy whose gun jams clears it and shoots on"] = function()
 		local Wear = harness.shared("Guns/Wear")

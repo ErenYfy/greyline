@@ -64,6 +64,7 @@ export type Enemy = {
 	person: Items.Item,
 	arms: Arms?,
 	light: boolean, -- has one on its gun
+	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
 	lootTill: number?, -- when it's done searching a body
@@ -189,6 +190,7 @@ function Enemy.new(spec: Spec): Enemy
 		person = person,
 		arms = arms,
 		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0 and kind.lights ~= nil,
+		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
 		lootTill = nil,
@@ -221,6 +223,7 @@ function Enemy.new(spec: Spec): Enemy
 	body.model:SetAttribute("Low", true)
 	local light = HeadLight.of(Worn.list(person))
 	if light and HeadLight.kinds[light].work then
+		e.lamp = light
 		body.model:SetAttribute("HeadLight", light)
 	end
 	if gunItem then
@@ -436,6 +439,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
 	e.model:SetAttribute("Mood", Mood.of(order))
+	if e.lamp then
+		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)
+	end
 	if arms and CALM[order.state] and arms.refills <= 0 then
 		arms.refills = 1 -- finds something to load in a quiet moment
 	end

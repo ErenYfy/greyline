@@ -17,6 +17,9 @@ export type Squad = {
 	nextThrow: number,
 	calls: { Call },
 	holds: boolean, -- stays in its building instead of walking about
+	shield: any?, -- the guard who stays right in front of whoever they guard
+	alarmAt: number, -- when they last came to know of someone
+	alarmTill: number,
 }
 
 local Squad = {}
@@ -28,6 +31,8 @@ local THROW_AGAIN = 13
 local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next one does
 local SPACING = 9
 local LANE = 13
+local ROUND = 9 -- studs guards keep from whoever they guard
+local ALARM = 6 -- seconds without a word before the lamps come on again
 
 function Squad.new(radio: boolean?): Squad
 	return {
@@ -42,6 +47,9 @@ function Squad.new(radio: boolean?): Squad
 		nextThrow = 0,
 		calls = {},
 		holds = false,
+		shield = nil,
+		alarmAt = -math.huge,
+		alarmTill = -math.huge,
 	}
 end
 
@@ -72,6 +80,9 @@ function Squad.leave(squad: Squad, mind: any)
 	end
 	if squad.runner == mind then
 		squad.runner = nil
+	end
+	if squad.shield == mind then
+		squad.shield = nil
 	end
 end
 
@@ -135,6 +146,63 @@ function Squad.place(squad: Squad, mind: any): Vector3?
 	local loose = LOOSE[(index - 2) % #LOOSE + 1]
 	local side = leader.facing:Cross(Vector3.yAxis)
 	return leader.position - leader.facing * SPACING * loose[1] + side * SPACING * loose[2]
+end
+
+-- Round the leader instead: the first two ahead of him to both sides, the third
+-- behind him.
+local RING = { math.rad(50), math.rad(-50), math.rad(180), math.rad(110), math.rad(-110) }
+
+function Squad.round(squad: Squad, mind: any): Vector3?
+	local _, index = find(squad, mind)
+	local leader = squad.members[1]
+	if index <= 1 or leader == nil then
+		return nil
+	end
+	local angle = RING[(index - 2) % #RING + 1]
+	return leader.position + CFrame.Angles(0, angle, 0):VectorToWorldSpace(leader.facing) * ROUND
+end
+
+-- The one of this kind, if he lives.
+function Squad.one(squad: Squad, kind: string): any?
+	for _, member in squad.members do
+		if member.mind.kind.id == kind then
+			return member.mind
+		end
+	end
+	return nil
+end
+
+-- Who of the guards is in front of him: the same one until that one is dead or
+-- has to look after himself, then whoever is closest.
+function Squad.shieldOf(squad: Squad, ward: any): any?
+	local now = squad.shield
+	if now and now.running == nil and now.broken == nil then
+		return now
+	end
+	local at, best, nearest = Squad.where(squad, ward), nil, math.huge
+	for _, member in squad.members do
+		local mind = member.mind
+		if at and mind.kind.ward == ward.kind.id and mind.running == nil and mind.broken == nil then
+			local distance = (member.position - at).Magnitude
+			if distance < nearest then
+				best, nearest = mind, distance
+			end
+		end
+	end
+	squad.shield = best or now
+	return squad.shield
+end
+
+-- They know of someone, all of them at once.
+function Squad.alarm(squad: Squad, now: number)
+	if now >= squad.alarmTill then
+		squad.alarmAt = now
+	end
+	squad.alarmTill = now + ALARM
+end
+
+function Squad.alarmed(squad: Squad, now: number): boolean
+	return now < squad.alarmTill
 end
 
 -- One at a time, and only if somebody stays behind to keep them busy.

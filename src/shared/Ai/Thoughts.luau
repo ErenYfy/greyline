@@ -62,6 +62,7 @@ export type Order = {
 	say: Words?, -- shouts this
 	strike: boolean, -- swings its blade
 	loot: Vector3?, -- searches the body lying here
+	dark: boolean, -- puts the lamp on its hat out
 }
 
 export type Fight = {
@@ -113,7 +114,9 @@ export type Mind = {
 	post: Post?, -- while it rests or holds a room
 	listened: number, -- when it last waited for a noise to come closer
 	-- What only some natures use (Natures).
-	charge: { till: number, on: boolean }?,
+	charge: { till: number, on: boolean, lit: boolean? }?,
+	litAt: number?, -- since when the lamp is on in a fight
+	screened: number, -- the alarm at which it last went between him and them
 	slip: { spot: Vector3, till: number, there: boolean }?,
 	nextSlip: number,
 	calls: number, -- for help, left
@@ -149,6 +152,7 @@ function Thoughts.plain(state: string): Order
 		say = nil,
 		strike = false,
 		loot = nil,
+		dark = false,
 	}
 end
 

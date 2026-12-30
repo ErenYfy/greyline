@@ -67,6 +67,8 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad): Mind
 		post = nil,
 		listened = -math.huge,
 		charge = nil,
+		litAt = nil,
+		screened = -math.huge,
 		slip = nil,
 		nextSlip = 0,
 		calls = kind.calls,
@@ -414,7 +416,7 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 		f.post = nil
 		Squad.stopFlanking(m.squad, m)
 		f.goal = nil
-		local holds = m.kind.nature == "hold" or m.kind.nature == "post"
+		local holds = m.kind.nature == "hold" or m.kind.nature == "shift" or m.kind.nature == "post"
 		if holds then
 			if before == "hold" then
 				return nil -- nothing for a while: have a careful look
@@ -785,6 +787,19 @@ local function calm(m: Mind, w: World, b: Body): Order
 			return order
 		end
 	end
+	if leader ~= m and leader ~= nil and m.kind.ward and leader.kind.id == m.kind.ward then
+		-- Guards don't spread out: wherever he is, they are round him.
+		local place = Squad.round(m.squad, m)
+		local spot = if place then w.ground(place) else nil
+		order.state = "follow"
+		if spot and flat(b.position, spot) > 4 and not b.stuck then
+			order.move = spot
+			order.pace = if flat(b.position, spot) > 14 then "jog" else "walk"
+			return order
+		end
+		lookAround(m, w, b, order)
+		return order
+	end
 	if leader ~= m and leader ~= nil then
 		-- Whoever leads has stopped: spread out and keep watch.
 		local at = Squad.where(m.squad, leader)
@@ -879,8 +894,17 @@ local function decide(m: Mind, w: World, b: Body): Order
 	return calm(m, w, b)
 end
 
+-- What it does when all is quiet.
+local QUIET: { [string]: boolean } = { patrol = true, follow = true, post = true }
+
 function Mind.think(m: Mind, w: World, b: Body): Order
 	local order = decide(m, w, b)
+	if Memory.worst(m.memory, b.position) or (Squad.alarmed(m.squad, w.now) and not QUIET[order.state]) then
+		Squad.alarm(m.squad, w.now)
+	elseif not Squad.alarmed(m.squad, w.now) and m.kind.nature == "shift" then
+		m.charge = nil -- the next fight starts from the beginning
+	end
+	order.dark = Natures.dark(m, w.now)
 	if m.rage and m.charge == nil then
 		m.charge = { on = true, till = math.huge }
 		order.say = "rage"
