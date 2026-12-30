@@ -19,6 +19,7 @@ local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 export type Figure = {
 	side: number, -- studs beside its place
@@ -36,20 +37,30 @@ local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
 -- The gun in the hands is the first of these.
 local HELD = { "primary", "secondary", "holster" }
 
-local function subject(): Model?
-	local player = Players.LocalPlayer
+local function mannequin(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
-	local model = player.Character or (folder and folder:FindFirstChild(tostring(player.UserId)))
+	return folder and folder:FindFirstChild(tostring(Players.LocalPlayer.UserId))
+end
+
+local function subject(): Model?
+	local model = Players.LocalPlayer.Character or mannequin()
 	return if model and model:IsA("Model") then model else nil
 end
 
-local function held(trader: string?): (Items.Item?, GunTypes.Gun?)
+-- The gun they have in the hands. After dying it's the one they had (client/Ending).
+function Figure.held(trader: string?): (Items.Item?, GunTypes.Gun?)
 	if trader then
 		local item = Keepers.gun(trader)
 		return item, if item then Guns.get(item.id) else nil
 	end
 	local person = InventoryClient.person()
-	local worn: { [string]: Items.Item } = person and person.parts or {}
+	if person == nil then
+		local old = mannequin()
+		local text = old and old:GetAttribute("Gun")
+		local item = if type(text) == "string" then Written.read(text) else nil
+		return item, item and Guns.get(item.id)
+	end
+	local worn: { [string]: Items.Item } = person.parts or {}
 	for _, slot in HELD do
 		local item = worn[slot]
 		local gun = item and Guns.get(item.id)
@@ -182,7 +193,7 @@ local function ready(self: any, gear: Instance?): boolean
 end
 
 local function arm(self: any)
-	local item, gun = held(self.trader)
+	local item, gun = Figure.held(self.trader)
 	local names = if item then Pieces.needs(item.id, item) else {}
 	local now = table.concat(names, " ")
 	if now == self.gunNow then

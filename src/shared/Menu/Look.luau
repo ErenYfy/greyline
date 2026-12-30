@@ -607,6 +607,16 @@ end
 
 Look.PROMPT = 38 -- how high a prompt is
 
+-- How wide one is, for what stands next to it.
+function Look.promptWidth(text: string, s: number): number
+	local key, words = string.match(text, "^%[(.-)%]%s*(.*)$")
+	if key == nil then
+		return Look.width(text, Look.body, s)
+	end
+	local keyW = math.max(px(Look.PROMPT, s), Look.width(key, Look.body, s) + px(20, s))
+	return keyW + px(12, s) + Look.width(words or "", Look.body, s)
+end
+
 -- What a key does here, "[F]  Open", around `middle`. Without a key it is a quiet line.
 function Look.prompt(
 	sheet: Sheet.Sheet,

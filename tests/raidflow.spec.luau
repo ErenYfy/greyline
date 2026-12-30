@@ -512,6 +512,7 @@ return {
 		assert(result(world, player) == nil)
 		world.pass(6)
 		assert(result(world, player).outcome == "missing" and player.Character == nil)
+		assert(#result(world, player).loss.gone > 0)
 		assert(not Inventory.contains(world.saved.player_1.person, gun))
 		-- In Studio the next raid begins by itself.
 		world.pass(Rules.RESULT + 2)
@@ -533,6 +534,23 @@ return {
 		assert(out.players == 1 and out.enemies == 1)
 		assert(#out.kills == 2 and out.kills[1].player and out.kills[1].who == "player")
 		assert(out.kills[2].name == "A drifter" and out.kills[2].zone == "head" and out.kills[2].xp > 100)
+	end,
+	["the result says what dying cost, before the body has it"] = function()
+		local world, player, inventory = studio()
+		local person = inventory.person(player)
+		local chain = Inventory.new("gold_chain", "chain")
+		person.parts.special1 = Inventory.new("surgery_kit", "kit")
+		table.clear(person.grids[1])
+		table.insert(person.grids[1], { x = 0, y = 0, turned = false, item = chain })
+		person.parts.helmet = Inventory.new("helmet_anvil", "helmet")
+		person.parts.helmet.insured = player.UserId
+		player.humanoid.Health = 0
+		local loss = result(world, player).loss
+		assert(loss.gone[1].id == "gold_chain" and loss.gone[1].worth == Items.get("gold_chain").price)
+		assert(loss.insured[1].id == "helmet_anvil" and loss.kept[1].id == "surgery_kit")
+		for _, find in loss.gone do
+			assert(find.id ~= "soldier_tag", "their own tag is no loss")
+		end
 	end,
 	["a dead player gets a new life in Studio, on their own place"] = function()
 		local world, player, inventory = studio()
