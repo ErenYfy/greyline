@@ -413,7 +413,8 @@ return {
 				coats[uniform] = true
 			end
 			assert(not dressed or person.parts.armor == nil, "armor over the jacket")
-			assert((head ~= nil) == dressed, "only miners have coal on their face")
+			local coal = head ~= nil and string.find(head, "head_miner") ~= nil
+			assert(coal == dressed, "only miners have coal on their face")
 			assert(head == nil or Shapes.get(head), `no head {head}`)
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)

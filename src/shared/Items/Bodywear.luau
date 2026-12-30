@@ -389,10 +389,10 @@ pack(
 	"Mine sk",
 	{ w = 3, h = 4 },
 	1.9,
-	13000,
+	10000,
 	{ w = 4, h = 4 }
 )
-pack("pack_decon", "", "Cordon Spray Tank", "Spray", { w = 3, h = 4 }, 6, 15000, { w = 3, h = 2 })
+pack("pack_decon", "", "Cordon Spray Tank", "Spray", { w = 3, h = 4 }, 6, 7500, { w = 3, h = 2 })
 pack("daypack", "od bk vd", "Daypack", "DayPk", { w = 3, h = 4 }, 0.8, 11000, { w = 4, h = 4 })
 pack("pack_medic", "cy bk vd", "Medic Assault Bag", "Medic", { w = 3, h = 4 }, 1, 16000, { w = 5, h = 4 })
 pack("pack_grimwald_para", "", "Grimwald Para Pack", "Para", { w = 3, h = 4 }, 1.2, 17500, { w = 3, h = 7 })

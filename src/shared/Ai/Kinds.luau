@@ -57,6 +57,7 @@ export type Kind = {
 	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
+	heads: { string }?, -- faces of their own, one of these
 	looks: { Look }?, -- instead of the above, for some of them
 	-- What it always wears, one of each list. "none" goes without. A slot that
 	-- isn't here stays empty; without `wears` everything is picked by price.
@@ -174,7 +175,15 @@ local kinds: { [string]: Kind } = {
 		tough = 1,
 		calls = 0,
 		ammo = 0,
-		uniforms = { "uniform_drifter_hoodie", "uniform_drifter_tracksuit", "uniform_drifter_work" },
+		uniforms = {
+			"uniform_drifter_hoodie",
+			"uniform_drifter_hoodie_b",
+			"uniform_drifter_tracksuit",
+			"uniform_drifter_tracksuit_b",
+			"uniform_drifter_work",
+			"uniform_drifter_work_b",
+		},
+		heads = { "head_drifter_1", "head_drifter_2", "head_drifter_3" },
 		looks = {
 			-- From the Halvard mine, in what they wore on the last shift.
 			{
@@ -218,7 +227,8 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		guns = {},
 		ammo = 0,
-		uniforms = { "uniform_drifter_hoodie", "uniform_drifter_work" },
+		uniforms = { "uniform_drifter_hoodie_b", "uniform_drifter_work_b" },
+		heads = { "head_drifter_1", "head_drifter_2", "head_drifter_3" },
 		wears = {
 			melee = { "melee_cane", "melee_sever1", "melee_ram30", "melee_breach2" },
 			face = { "face_hollowmere_ski", "face_strake_mesh", "face_hollowmere_bala", "none" },
