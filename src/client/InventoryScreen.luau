@@ -103,7 +103,8 @@ local noticeUntil = 0
 local open = false
 local tab: "Gear" | "Health" | "Map" = "Gear"
 local injuries: { state: Injuries.State, speed: number }? = nil -- in the lobby
-local ill: { input: HealthSheet.Input, sheet: Sheet.Sheet }? = nil -- what is drawn of it
+local ill: { input: HealthSheet.Input, sheets: { [InventoryLayout.Column]: Sheet.Sheet } }? = nil -- what is drawn of it
+local pointed: { [InventoryLayout.Column]: number? } = {} -- and what the mouse is on there
 
 local WHY: { [string]: string } = {
 	space = "No room there",
@@ -295,7 +296,8 @@ local function draw()
 	end
 	local size = gui.AbsoluteSize
 	local scale = Zoom.scale(size.X, size.Y)
-	local wide = math.max(size.X, math.floor(1920 * scale + 0.5))
+	local least = if tab == "Health" then HealthSheet.LEAST else 1920
+	local wide = math.max(size.X, math.floor(least * scale + 0.5))
 	pan = Zoom.keep(pan, wide, size.X)
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
@@ -351,7 +353,7 @@ local function draw()
 		scroll = scroll,
 		device = Pointer.kind(),
 	})
-	ill = if health then { input = health, sheet = sheets.columns.worn } else nil
+	ill = if health then { input = health, sheets = sheets.columns } else nil
 	fixed = sheets.fixed
 	backView:draw(sheets.back)
 	fixedView:draw(fixed, over)
@@ -359,7 +361,7 @@ local function draw()
 		local part = parts[name]
 		part.frame.Position = UDim2.fromOffset(column.x, column.y)
 		part.frame.Size = UDim2.fromOffset(column.w, column.h)
-		part.view:draw(sheets.columns[name])
+		part.view:draw(sheets.columns[name], if ill then pointed[name] else nil)
 	end
 	mirror.frame.Position = UDim2.fromOffset(made.soldier.x, made.soldier.y)
 	mirror.frame.Size = UDim2.fromOffset(made.soldier.w, made.soldier.h)
@@ -410,6 +412,23 @@ end
 local function count(d: Drag): number?
 	local all = Inventory.count(d.item)
 	return if d.half and all > 1 then all // 2 else nil
+end
+
+-- What can be pressed on the page with your health at a point: what it does, in
+-- which column it is and which of its things.
+local function pressable(x: number, y: number): (Sheet.Action?, InventoryLayout.Column?, number?)
+	local made, now = layout, ill
+	if made and now then
+		for _, name in { "worn", "other" } :: { InventoryLayout.Column } do
+			local column = made.columns[name]
+			local dx, dy = x - column.x, y - column.y
+			if dx >= 0 and dy >= 0 and dx < column.w and dy < column.h then
+				local action, index = Sheet.at(now.sheets[name], dx, dy)
+				return action, name, index
+			end
+		end
+	end
+	return nil, nil, nil
 end
 
 -- The part of the body that medicine on the mouse is held over.
@@ -559,14 +578,14 @@ local function press(more: boolean, how: Pointer.Press)
 		return
 	end
 	local action = Sheet.at(fixed, x, y)
-	if action == nil and ill then
-		action = Sheet.at(ill.sheet, x - made.columns.worn.x, y - made.columns.worn.y)
+	if action == nil then
+		action = pressable(x, y)
 	end
 	if action and not more then
 		if action.name == "tab" then
 			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
 			tab = action.arg
-			scroll.worn = 0
+			scroll.worn, scroll.other = 0, 0
 			draw()
 		elseif action.name == "treat" then
 			Net.event("Injuries"):FireServer()
@@ -577,6 +596,17 @@ local function press(more: boolean, how: Pointer.Press)
 				InventoryScreen.close()
 			else
 				say("remedy")
+			end
+		elseif action.name == "useItem" then
+			Health.use(action.arg)
+			InventoryScreen.close()
+		elseif action.name == "passItem" then
+			for _, tile in made.tiles do
+				if tile.item.uid == action.arg then
+					MenuSounds.play("menu/click")
+					send(quick(tile))
+					break
+				end
 			end
 		end
 		if action.name == "filter" then
@@ -787,12 +817,13 @@ function InventoryScreen.soldier(): Set.Shot?
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
+	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
-		top = (at.y + at.h * 0.14) / size.Y,
-		bottom = (at.y + at.h * 0.95) / size.Y,
+		top = (at.y + at.h * (if wounds then HealthSheet.TOP else 0.14)) / size.Y,
+		bottom = (at.y + at.h * (if wounds then HealthSheet.BOTTOM else 0.95)) / size.Y,
 		field = 32,
-		turn = -8,
+		turn = if wounds then 0 else -8, -- the lines to the body fit from the front
 		tip = -11,
 	}
 end
@@ -935,6 +966,16 @@ function InventoryScreen.start()
 		if now ~= over then
 			over = now
 			fixedView:draw(fixed, over)
+		end
+		if ill then
+			local _, column, index = pressable(mouse())
+			for _, name in { "worn", "other" } :: { InventoryLayout.Column } do
+				local on = if column == name and not (d and d.moving) then index else nil
+				if on ~= pointed[name] then
+					pointed[name] = on
+					parts[name].view:draw(ill.sheets[name], on)
+				end
+			end
 		end
 		if d then
 			local x, y = mouse()

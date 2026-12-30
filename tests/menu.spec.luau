@@ -213,51 +213,133 @@ return {
 			end
 		end
 	end,
-	["your health stands around you, and a click treats the part it is on"] = function()
+	["your health stands beside you, never on you, and a click treats the part"] = function()
 		local Body = harness.shared("Health/Body")
 		local HealthSheet = harness.shared("Menu/HealthSheet")
 		local Sheet = harness.shared("Menu/Sheet")
 		local Treat = harness.shared("Health/Treat")
 		local Zones = harness.shared("Health/Zones")
+		local Zoom = harness.shared("Menu/Zoom")
 		local me = scene()
-		local layout = Layout.solve({
-			width = 1280,
-			height = 720,
-			health = true,
-			person = me,
-			others = {},
-			scroll = {},
-		})
-		for _, zone in layout.zones do
-			assert(zone.column ~= "worn", "no slots under the cards")
+		for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1280, 720 }, { 1024, 768 }, { 3440, 1440 } } do
+			local s = Zoom.scale(size[1], size[2])
+			local layout = Layout.solve({
+				width = size[1],
+				height = size[2],
+				scale = s,
+				health = true,
+				person = me,
+				others = {},
+				scroll = {},
+			})
+			assert(#layout.zones == 0, "no slots on this page")
+			local column, other = layout.columns.worn, layout.columns.other
+			assert(column.x >= 0 and other.x + other.w <= size[1] and column.x + column.w <= other.x)
+			local body = Body.new()
+			for _, part in body.parts do -- as bad as it gets
+				part.heavy, part.light, part.broken, part.fresh, part.hp = true, true, true, 100, 1
+			end
+			body.parts.stomach = Body.new().parts.stomach
+			local input: any = { w = column.w, h = column.h, s = s, body = body, now = 0 }
+			local at, cards = HealthSheet.places(column.w, column.h, s), HealthSheet.cards(input)
+			local sheet = HealthSheet.build(input)
+			assert(#cards == #Zones.list)
+			local half = (at.bottom - at.top) * 0.38
+			for i, card in cards do
+				assert(card.x >= at.x and card.x + card.w <= column.w, card.zone)
+				assert(card.y > 60 * s and card.y + card.h <= layout.stats.y - column.y, card.zone)
+				assert(
+					card.x + card.w <= at.middle - half or card.x >= at.middle + half,
+					`{card.zone} hides the soldier`
+				)
+				for j = i + 1, #cards do
+					local two = cards[j]
+					assert(two.x ~= card.x or two.y >= card.y + card.h, `{two.zone} on {card.zone}`)
+				end
+				local x, y = card.x + card.w / 2, card.y + card.h / 2
+				assert(HealthSheet.at(input, x, y) == card.zone)
+				local action = Sheet.at(sheet, x, y)
+				assert(if card.zone == "stomach" then action == nil else action.arg == card.zone)
+			end
 		end
+		-- What closes the leg does nothing for the head.
 		local body = Body.new()
 		body.parts.leftLeg.heavy, body.parts.head.hp = true, 20
-		local column = layout.columns.worn
-		local input: any =
-			{ w = column.w, h = column.h, s = layout.scale, body = body, best = "Tourniquet", now = 0 }
-		local sheet = HealthSheet.build(input)
-		for _, card in HealthSheet.cards(input) do
-			assert(card.x >= 0 and card.x + card.w <= column.w and card.y + card.h <= column.h, card.zone)
-			local x, y = card.x + card.w / 2, card.y + card.h / 2
-			assert(HealthSheet.at(input, x, y) == card.zone)
-			local action = Sheet.at(sheet, x, y)
-			local hurt = card.zone == "leftLeg" or card.zone == "head"
-			assert((action ~= nil) == hurt and (not hurt or action.arg == card.zone))
-		end
-		assert(#HealthSheet.cards(input) == #Zones.list)
-		-- What closes the leg does nothing for the head.
 		local strap =
 			{ medical = harness.shared("Items").get("tourniquet").medical, item = new("tourniquet") }
 		assert(Treat.pick(body, { strap }, "leftLeg") == strap and Treat.pick(body, { strap }, "head") == nil)
 		-- At home it says what the last raid left, and what it costs.
-		input.body, input.best, input.money = nil, nil, 5000
+		local input: any = { w = 1300, h = 900, s = 1, now = 0, money = 5000 }
 		input.injuries = { speed = 1, state = { at = 0, parts = { head = { share = 0.5 } } } }
-		local treat = false
-		for _, e in HealthSheet.build(input) do
-			treat = treat or (e.action ~= nil and e.action.name == "treat")
+		local function price(): boolean
+			for _, e in HealthSheet.build(input) do
+				if e.action and e.action.name == "treat" then
+					return true
+				end
+			end
+			return false
 		end
-		assert(treat)
+		assert(price())
+		input.money = 0
+		assert(not price(), "nothing to pay it with")
+	end,
+	["what heals is listed beside your body, to use or to drag from"] = function()
+		local Body = harness.shared("Health/Body")
+		local HealthSheet = harness.shared("Menu/HealthSheet")
+		local me = scene()
+		local worn = new("surgery_kit")
+		assert(Inventory.put(me, worn, { holder = me.uid, slot = "special1" }) == nil)
+		for _, id in { "tourniquet", "bandage", "bandage" } do
+			assert(Inventory.add(me, new(id)) == nil)
+		end
+		local body = Body.new()
+		body.parts.leftLeg.heavy = true
+		local function show(lobby: boolean, others: any): (any, { [string]: boolean })
+			local layout = Layout.solve({
+				width = 1920,
+				height = 1080,
+				health = true,
+				lobby = lobby,
+				person = me,
+				others = others,
+				scroll = {},
+			})
+			local column = layout.columns.worn
+			local sheets = InventorySheet.build(layout, {
+				width = 1920,
+				height = 1080,
+				money = if lobby then 5 else nil,
+				meters = { { name = "Health", value = "1", share = 1, colour = { 1, 1, 1 } } },
+				health = {
+					w = column.w,
+					h = column.h,
+					s = 1,
+					now = 0,
+					body = if lobby then nil else body,
+				},
+				scroll = {},
+			})
+			local can = {}
+			for _, e in sheets.columns.other do
+				if e.action then
+					can[`{e.action.name} {e.action.arg}`] = true
+				end
+			end
+			return layout, can
+		end
+		local layout, can = show(false, {})
+		assert(#layout.remedies == 3 and #layout.tiles == 3, "bandages are one line")
+		for _, tile in layout.tiles do
+			assert(tile.root == me.uid and Layout.tileAt(layout, middle(tile)) == tile)
+			-- Only what closes the wound can be used now.
+			assert(can[`useItem {tile.item.uid}`] == (tile.item.id == "tourniquet" or nil), tile.item.id)
+		end
+		local stash = new("@stash")
+		local kit = new("medkit_field")
+		assert(Inventory.add(stash, kit) == nil)
+		layout, can = show(true, { stash })
+		assert(#layout.remedies == 4 and can[`passItem {kit.uid}`] and can[`passItem {worn.uid}`])
+		assert(HealthSheet.treats(kit) == "300 health, bleeding")
 	end,
 	["the map shows ways out and quests on its paper, not where you are"] = function()
 		local Charts = harness.shared("Map/Charts")

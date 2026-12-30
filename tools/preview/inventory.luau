@@ -72,6 +72,13 @@ fill(me.parts.backpack, {
 	found(new("coffee_can")),
 })
 local wounds = scene == "health" or scene == "hurt"
+if wounds then
+	-- What heals is on this page, half of it used.
+	local kit, pills, splint = new("medkit_field"), new("painkillers"), new("splint_alu")
+	kit.uses, pills.uses, splint.uses = 180, 3, 2
+	fill(me, { new("tourniquet"), new("bandage") })
+	fill(me.parts.backpack, { kit, pills, splint, new("water_bottle"), new("stew_can") })
+end
 if scene == "stash" or scene == "hurt" then
 	local stash = new("@stash")
 	fill(stash, {
@@ -169,7 +176,8 @@ local lobby = scene ~= "raid" and scene ~= "health" and scene ~= "map"
 local screen, height = tonumber(process.args[4]) or 1920, tonumber(process.args[5]) or 1080
 local pan = tonumber(process.args[6]) or 0
 local scale = Zoom.scale(screen, height)
-local width = math.max(screen, math.floor(1920 * scale + 0.5))
+local least = if wounds then harness.shared("Menu/HealthSheet").LEAST else 1920
+local width = math.max(screen, math.floor(least * scale + 0.5))
 local layout = Layout.solve({
 	width = width,
 	height = height,
@@ -208,9 +216,11 @@ if wounds then
 	local body = Body.new()
 	local parts = body.parts
 	parts.thorax.hp, parts.thorax.light = 61, true
-	parts.leftLeg.hp, parts.leftLeg.heavy, parts.leftLeg.broken = 22, true, true
+	parts.leftLeg.hp, parts.leftLeg.heavy, parts.leftLeg.broken = 19, true, true
 	parts.rightArm.hp = 0
 	parts.stomach.hp = 48
+	parts.rightLeg.hp, parts.rightLeg.fresh = 57, 131
+	body.relief, body.water, body.energy = 142, 46, 71
 	health = {
 		w = layout.columns.worn.w,
 		h = layout.columns.worn.h,
@@ -219,15 +229,24 @@ if wounds then
 		money = 60000,
 	}
 	if lobby then
+		meters[1].value, meters[1].share = "354", 354 / 450
 		health.injuries = {
 			speed = 1,
 			state = {
 				at = 700,
-				parts = { leftLeg = { share = 0.4, broken = true }, head = { share = 0.62 } },
+				parts = {
+					leftLeg = { share = 0.3, broken = true },
+					thorax = { share = 0.58 },
+					rightArm = { share = 0.44 },
+				},
 			},
 		}
 	else
 		health.body, health.best = body, "Tourniquet"
+		local hp, most = Body.total(body)
+		meters[1].value, meters[1].share = tostring(hp), hp / most
+		meters[2].value, meters[2].share = "46", 0.46
+		meters[3].value, meters[3].share = "71", 0.71
 	end
 end
 local map: any = nil
@@ -295,9 +314,7 @@ fs.writeFile(
 		all,
 		screen,
 		height,
-		if scene == "raid"
-			then "#69706a url(field.png) center/100% 100%"
-			else "#000 url(gear.png) center/100% 100%",
+		if not lobby then "#69706a url(field.png) center/100% 100%" else "#000 url(gear.png) center/100% 100%",
 		icons
 	)
 )

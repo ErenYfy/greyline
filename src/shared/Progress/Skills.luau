@@ -113,6 +113,20 @@ function Skills.train(saved: Saved, id: Id, points: number, before: number, day:
 	return before + points
 end
 
+-- How many more days it can rest before it gets rusty. Nothing when there is
+-- nothing to lose.
+function Skills.rest(saved: Saved, id: Id, day: number): number?
+	local skill = saved[id]
+	if skill == nil then
+		return nil
+	end
+	local level = Skills.levelOf(skill.points)
+	if skill.points <= Skills.start(level // Skills.KEEP * Skills.KEEP) then
+		return nil
+	end
+	return math.max(0, REST_DAYS - (day - skill.day))
+end
+
 -- Takes off what was forgotten since the last use. Safe to call often.
 function Skills.rust(saved: Saved, day: number)
 	for _, skill in saved do
