@@ -17,7 +17,6 @@ local Input = require("./Input")
 local Own = require("./Own")
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local Touch = require(ReplicatedStorage.Shared.Menu.Touch)
-local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 export type Kind = Input.Device
 -- What a press came from. A "hold" is a finger that stays on something.
@@ -29,7 +28,6 @@ local SPEED = 1.1 -- screen heights per second, with the stick all the way
 local SLOW = 0.18 -- the stick doesn't count below this
 local SCROLL = 1400 -- pixels per second
 local WHEEL = 90 -- pixels for one step of the wheel
-local PULL = 700 -- pixels per second
 local ACTION = "MenuPointer"
 local NOWHERE = Vector2.new(-1e4, -1e4)
 
@@ -121,16 +119,6 @@ end
 
 function Pointer.setPan(by: Vector2)
 	pan = by
-end
-
--- How far a page that is bigger than the screen moves in this frame, because the
--- mouse is at an edge. Fingers and the stick have their own ways.
-function Pointer.pull(dt: number): Vector2
-	if Input.device() ~= "mouse" then
-		return Vector2.zero
-	end
-	local mouse, size = UserInputService:GetMouseLocation(), gui.AbsoluteSize
-	return Vector2.new(Zoom.pull(mouse.X, size.X), Zoom.pull(mouse.Y, size.Y)) * PULL * dt
 end
 
 local function call(list: { () -> () })

@@ -27,6 +27,8 @@ local waiting: string? = nil
 local tab: SettingsLayout.Tab = "game"
 local notice: string? = nil
 local noticeUntil = 0
+local drawn: Sheet.Sheet = {} -- the page as it was last shown
+local mouse = Vector2.zero -- and where the mouse was on it
 
 local function stopWaiting()
 	waiting = nil
@@ -51,6 +53,15 @@ local function ask(id: string)
 			stopWaiting() -- a finger or a controller took over
 			return false
 		end
+		if key == "MouseButton1" or key == "Touch" then
+			-- The left button is a key too, but only on the box that waits for one.
+			-- Anywhere else it's a click like any other.
+			local on = Sheet.at(drawn, mouse.X, mouse.Y)
+			if on == nil or on.name ~= "key" or on.arg ~= id then
+				stopWaiting()
+				return false
+			end
+		end
 		local new = Keys.set(Settings.get().keys, id, key)
 		if new then
 			Settings.change("keys", new)
@@ -63,9 +74,16 @@ local function ask(id: string)
 	end)
 end
 
-local function solve(width: number, height: number, raid: boolean, notes: { [string]: string }?): Sheet.Sheet
+local function solve(
+	width: number,
+	height: number,
+	at: Vector2,
+	raid: boolean,
+	notes: { [string]: string }?
+): Sheet.Sheet
 	local stash = InventoryClient.stash()
-	return SettingsLayout.solve({
+	mouse = at
+	drawn = SettingsLayout.solve({
 		width = width,
 		height = height,
 		settings = Settings.get(),
@@ -76,10 +94,11 @@ local function solve(width: number, height: number, raid: boolean, notes: { [str
 		marks = if stash then Money.has(stash) else nil,
 		notes = notes,
 	})
+	return drawn
 end
 
 function SettingsScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
-	return solve(width, height, false, notes)
+	return solve(width, height, Pointer.onPage(), false, notes)
 end
 
 -- The tunnel without anybody in it.
@@ -171,15 +190,13 @@ function SettingsScreen.start()
 		elseif gui.Enabled then
 			local whole = gui.AbsoluteSize
 			local width, height = Zoom.page(whole.X, whole.Y)
-			pan += Pointer.pull(dt)
-			pan = Vector2.new(
-				math.floor(Zoom.keep(pan.X, width, whole.X)),
-				math.floor(Zoom.keep(pan.Y, height, whole.Y))
-			)
+			local roams = Pointer.kind() == "mouse"
+			pan = Zoom.follow(pan, Vector2.new(width, height), whole, Pointer.at(), if roams then dt else 0)
+			local moved = Vector2.new(math.floor(pan.X), math.floor(pan.Y))
 			paper.Size = UDim2.fromOffset(width, height)
-			paper.Position = UDim2.fromOffset(-pan.X, -pan.Y)
-			sheet = solve(width, height, true)
-			local at = Pointer.at() + pan
+			paper.Position = UDim2.fromOffset(-moved.X, -moved.Y)
+			local at = Pointer.at() + moved
+			sheet = solve(width, height, at, true)
 			local _, hover = Sheet.at(sheet, at.X, at.Y)
 			view:draw(sheet, hover)
 		end

@@ -50,6 +50,15 @@ Keys.GROUPS = {
 	{ id = "squad", name = "Lights and squad" },
 }
 
+-- Keys that stay as they are, for whoever looks for them on the settings page.
+Keys.FIXED = {
+	{ name = "Use a quick item", key = "4 to 9", group = "gun" },
+	{ name = "Zoom of a scope", key = "Mouse wheel", group = "gun" },
+	{ name = "Walk", key = "W A S D", group = "body" },
+	{ name = "Slower or faster", key = "Mouse wheel", group = "body" },
+	{ name = "Jump, climb", key = "Space", group = "body" },
+}
+
 -- Every key an action can be on. Walking, jumping, the chat and the keys 4 to 9
 -- are missing on purpose.
 local NAMES: { [string]: string } = {

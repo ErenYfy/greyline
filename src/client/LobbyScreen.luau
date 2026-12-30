@@ -120,16 +120,16 @@ local function go(to: string, uid: string?)
 	if page == "create" or page == "intro" then
 		return
 	end
+	leave() -- first: it may be the same page again
 	local next = PAGES[to]
 	local why = if InventoryClient.person() == nil
 		then "Loading your gear"
 		elseif next and next.open then next.open(uid)
 		else nil
-	leave() -- the lobby is where the reason is shown
 	if to == "raid" then
 		forward(nil) -- the main menu itself
 	end
-	if why then
+	if why then -- the lobby shows it
 		notice, noticeUntil = why, os.clock() + NOTICE
 		return
 	end
@@ -346,16 +346,13 @@ function LobbyScreen.start()
 			-- Every page opens at its top left, only the last one before a raid at its start button.
 			pan = if step == "ready" and page == nil then size - whole else Vector2.zero
 			fresh = false
-		elseif not Input.inMenu() then
-			pan += Pointer.pull(dt)
 		end
-		pan = Vector2.new(
-			math.floor(Zoom.keep(pan.X, size.X, whole.X)),
-			math.floor(Zoom.keep(pan.Y, size.Y, whole.Y))
-		)
+		local mouse = Pointer.kind() == "mouse" and not Input.inMenu() and not HideoutScreen.free()
+		pan = Zoom.follow(pan, size, whole, Pointer.at(), if mouse then dt else 0)
+		local moved = Vector2.new(math.floor(pan.X), math.floor(pan.Y))
 		paper.Size = UDim2.fromOffset(size.X, size.Y)
-		paper.Position = UDim2.fromOffset(-pan.X, -pan.Y)
-		Pointer.setPan(pan)
+		paper.Position = UDim2.fromOffset(-moved.X, -moved.Y)
+		Pointer.setPan(moved)
 		local at = Pointer.onPage()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		screen:draw(sheet, if Input.inMenu() then nil else hover)
