@@ -268,6 +268,11 @@ function Paper.scale(plot: Plot, x: number, y: number, studs: number, text: stri
 			line = Paper.ink,
 		})
 	end
+	-- A short one has no room for a zero beside its length.
+	if Look.width(text, Look.small, plot.s) + plot.px(20) > part * 4 then
+		plot.word(x, y + plot.px(21), text, { align = "left" })
+		return
+	end
 	plot.word(x - plot.px(5), y + plot.px(21), "0", { align = "left" })
 	plot.word(x + part * 4 + plot.px(5), y + plot.px(21), text, { align = "right" })
 end

@@ -153,6 +153,10 @@ local function press(action: Sheet.Action)
 		go(action.arg)
 	elseif action.name == "lookup" then
 		go("handbook", action.arg)
+	elseif action.name == "offers" then
+		go("market", action.arg)
+	elseif action.name == "shop" then
+		go("traders", action.arg)
 	elseif page then
 		if action.name == "back" or PAGES[page].click(action) == false then
 			leave()

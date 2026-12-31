@@ -95,6 +95,7 @@ local function thing(
 	local px = area.px
 	local pictureW, pad = px(98), px(4)
 	Page.thing(sheet, area, x, y + pad, pictureW, h - pad * 2 - 1, item.id, nil, Shown.of(item))
+	Look.lookup(sheet, x, y + pad, pictureW, h - pad * 2 - 1, item.id)
 	Page.fit(
 		sheet,
 		x + pictureW + px(16),

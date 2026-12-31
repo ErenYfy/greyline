@@ -8,6 +8,7 @@ local InspectLayout = require("./InspectLayout")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
 local Look = require("./Look")
+local Market = require("../Economy/Market")
 local Page = require("./Page")
 local Quests = require("../Progress/Quests")
 local Sheet = require("./Sheet")
@@ -190,6 +191,19 @@ local function lines(
 		local line = list[i]
 		local h, left = px(LINE), x + px(10)
 		Page.row(sheet, x, y, w, h, i % 2 == 1)
+		if line.shop then
+			table.insert(
+				sheet,
+				{
+					x = x,
+					y = y,
+					w = w,
+					h = h - 1,
+					over = Look.line,
+					action = { name = "shop", arg = line.shop },
+				} :: any
+			)
+		end
 		if line.face then
 			local size = h - px(6)
 			table.insert(
@@ -407,12 +421,19 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, at: Box): B
 			else "Goes together with"
 		fits(sheet, area, { x = x, y = y, w = w, h = bottom - y }, name, with)
 	end
+	local buttons: { Look.Button } = {}
+	if Market.shelf(item.id) then
+		table.insert(buttons, { text = "On the market", action = { name = "offers", arg = item.id } })
+	end
 	if def and not def.money then
-		Look.button(sheet, x, foot + px(6), w, px(50), s, {
-			text = if view.wanted then "Take it off your wanted list" else "Put it on your wanted list",
-			middle = true,
-			action = { name = "want", arg = item.id },
-		})
+		local text = if view.wanted then "Not wanted any more" else "Put on wanted list"
+		table.insert(buttons, { text = text, action = { name = "want", arg = item.id } })
+	end
+	local space = px(12)
+	for i, button in buttons do
+		local wide = (w + space) // #buttons - space
+		button.middle = true
+		Look.button(sheet, x + (i - 1) * (wide + space), foot + px(6), wide, px(50), s, button)
 	end
 	return stage
 end

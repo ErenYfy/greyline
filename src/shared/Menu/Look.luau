@@ -702,7 +702,35 @@ function Look.promptWidth(text: string, s: number): number
 		return Look.width(text, Look.body, s)
 	end
 	local keyW = math.max(px(Look.PROMPT, s), Look.width(key, Look.body, s) + px(20, s))
+	keyW = if key == Look.LOCK then px(Look.PROMPT, s) else keyW
 	return keyW + px(12, s) + Look.width(words or "", Look.body, s)
+end
+
+Look.LOCK = "lock" -- instead of a key's name: a padlock, no key does anything here
+
+local function padlock(sheet: Sheet.Sheet, x: number, y: number, h: number)
+	local w, body = math.floor(h * 0.56), math.floor(h * 0.42)
+	local left, top = x + (h - w) // 2, y + math.floor(h * 0.46)
+	local bow, thick = math.floor(w * 0.68), math.max(2, math.floor(h * 0.09))
+	local from, up = left + (w - bow) // 2, y + math.floor(h * 0.1)
+	Sheet.box(sheet, from, up + bow // 2, thick, top - up - bow // 2, Look.bone)
+	Sheet.box(sheet, from + bow - thick, up + bow // 2, thick, top - up - bow // 2, Look.bone)
+	-- The round top of the bow, in short pieces.
+	local r = (bow - thick) / 2
+	for i = 0, 8 do
+		local turn = math.pi * i / 8
+		add(sheet, {
+			x = math.floor(from + r - math.cos(turn) * r + 0.5),
+			y = math.floor(up + r - math.sin(turn) * r + 0.5),
+			w = thick,
+			h = thick,
+			round = thick / 2,
+			fill = Look.bone,
+		})
+	end
+	Sheet.box(sheet, left, top, w, body, Look.bone)
+	local hole = math.max(2, math.floor(h * 0.1))
+	Sheet.box(sheet, x + (h - hole) // 2, top + body // 3, hole, math.floor(body * 0.45), Look.ink)
 end
 
 -- What a key does here, "[F]  Open", around `middle`. Without a key it is a quiet line.
@@ -720,18 +748,24 @@ function Look.prompt(
 	local h = px(Look.PROMPT, s)
 	local words = rest or text
 	local wordsW = Look.width(words, Look.body, s)
-	local keyW = if key then math.max(h, Look.width(key, Look.body, s) + px(20, s)) else 0
+	local keyW = if key == Look.LOCK
+		then h
+		elseif key then math.max(h, Look.width(key, Look.body, s) + px(20, s))
+		else 0
 	local gap = if key then px(12, s) else 0
 	local w = keyW + gap + wordsW
 	local x = math.floor(middle - w / 2)
 	if not plain then
-		Look.shade(sheet, middle, y - px(5, s), w + px(160, s), h + px(10, s), "middle")
+		-- It stands over pale wood and yellow grass too, so it is darker than others.
+		Look.shade(sheet, middle, y - px(5, s), w + px(130, s), h + px(10, s), "middle", -0.6)
 	end
 	if action then
 		Sheet.box(sheet, x - gap, y - px(6, s), w + gap * 2, h + px(12, s), Look.back, 1)
 		sheet[#sheet].action = action
 	end
-	if key then
+	if key == Look.LOCK then
+		padlock(sheet, x, y, h)
+	elseif key then
 		add(sheet, {
 			action = action,
 			x = x,

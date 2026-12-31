@@ -181,6 +181,16 @@ local actions: { [string]: (arg: any) -> () } = {
 	end,
 }
 
+-- With an item's id it opens at the offers of that.
+function MarketScreen.open(id: string?): string?
+	local on = if id then Market.shelf(id) else nil
+	if on then
+		tab, shelf, only, kindsFrom = "browse", on, id, 0
+		open(1)
+	end
+	return nil
+end
+
 function MarketScreen.click(action: Sheet.Action)
 	local run = actions[action.name]
 	if run then

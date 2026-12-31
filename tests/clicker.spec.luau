@@ -348,6 +348,22 @@ return {
 		)
 	end,
 
+	["the handbook leads to the trader and to the market"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "handbook")
+		press(c, "shelf", 2)
+		local item = button(c, "want").action.arg
+		press(c, "offers", item)
+		assert(c.at == "market" and button(c, "shelf", "part"), "gun parts aren't on the market")
+		press(c, "go", "handbook")
+		assert(button(c, "want", item), "it forgot where one was")
+		local shop = assert(button(c, "shop"), "nobody sells it")
+		c:click(shop)
+		c:wait(0.5)
+		assert(c.at == "traders" and button(c, "buy"), "nothing is picked")
+	end,
+
 	["a finger on a key in the settings doesn't lock the page"] = function()
 		local c = lobby(844, 390)
 		press(c, "back")
@@ -376,6 +392,12 @@ return {
 			return gui.Inventory.Enabled or gui.Settings.Enabled or m.client("Input").inMenu()
 		end
 		for _, outcome in { "missing", "extracted" } do
+			for _ = 1, 200 do -- keys do nothing until the raid is seen
+				if not m.client("Input").shut() then
+					break
+				end
+				wait(m, 0.1)
+			end
 			m.key("P")
 			wait(m, 0.1)
 			assert(open(), "settings open in a raid")

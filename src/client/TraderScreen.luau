@@ -8,6 +8,7 @@ local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Kinds = require(ReplicatedStorage.Shared.Traders.Kinds)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
@@ -58,7 +59,8 @@ function TraderScreen.records(): ({ [string]: Deals.Record }, number)
 	return records, os.time() + clock
 end
 
-function TraderScreen.open(): string?
+-- With "trader/offer" it opens with that picked.
+function TraderScreen.open(at: string?): string?
 	if InventoryClient.stash() == nil then
 		return "Your stash isn't here yet"
 	end
@@ -66,6 +68,12 @@ function TraderScreen.open(): string?
 	clear()
 	mode, filter = "buy", nil
 	scroll.goods, scroll.stash = 0, 0
+	local who, id = string.match(at or "", "^(.-)/(.+)$")
+	local offer = if who and id then Traders.offer(who, id) else nil
+	if who and offer then
+		trader, pick, count = who, offer.id, (TraderLayout.steps(offer))
+		filter = if offer.wants then "swap" else Kinds.of(offer.item)
+	end
 	Net.event("TraderAsk"):FireServer("look")
 	return nil
 end
