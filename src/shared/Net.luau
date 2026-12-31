@@ -56,7 +56,8 @@ export type Name =
 	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
 	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
-	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id)
+	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id), lately (item id)
+	| "MarketLately" -- server, answer to lately: item id, Economy/Lately.Seen or nil
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, Market.Found
 	| "MarketCounts" -- server: how many offers lie on each shelf
 	| "MarketMine" -- server: the offers you have up
@@ -136,6 +137,7 @@ local NAMES: { Name } = {
 	"HideoutAsk",
 	"MarketAsk",
 	"MarketRows",
+	"MarketLately",
 	"MarketCounts",
 	"MarketMine",
 	"Boards",

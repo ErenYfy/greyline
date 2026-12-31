@@ -7,6 +7,7 @@ local Hideout = require("../Hideout")
 local InspectLayout = require("./InspectLayout")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
+local Lately = require("../Economy/Lately")
 local Look = require("./Look")
 local Market = require("../Economy/Market")
 local Page = require("./Page")
@@ -30,6 +31,7 @@ export type View = {
 	have: number,
 	progress: Quests.Progress?,
 	home: Hideout.State?,
+	lately: Lately.Seen?, -- what players paid for it
 	money: number?,
 	notes: { [string]: string }?,
 	keys: boolean, -- there is a mouse
@@ -191,7 +193,8 @@ local function lines(
 		local line = list[i]
 		local h, left = px(LINE), x + px(10)
 		Page.row(sheet, x, y, w, h, i % 2 == 1)
-		if line.shop then
+		local to = line.shop or line.offers
+		if to then
 			table.insert(
 				sheet,
 				{
@@ -200,7 +203,7 @@ local function lines(
 					w = w,
 					h = h - 1,
 					over = Look.line,
-					action = { name = "shop", arg = line.shop },
+					action = { name = if line.shop then "shop" else "offers", arg = to },
 				} :: any
 			)
 		end
@@ -399,6 +402,14 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, at: Box): B
 
 	local foot = at.y + at.h - px(56)
 	local sold = Handbook.sold(item.id, view.progress)
+	local lately = view.lately
+	if lately and def then
+		table.insert(sold, 1, {
+			text = `Players, {lately.count} sold lately`,
+			more = `about {Sheet.number(math.max(1, math.floor(lately.mean * def.price + 0.5)))} Marks`,
+			offers = item.id,
+		})
+	end
 	local needed = Handbook.needed(item.id, view.progress, view.home)
 	local with = Handbook.fits(item.id)
 	local bottom = foot - px(12)

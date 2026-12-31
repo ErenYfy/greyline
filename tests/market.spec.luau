@@ -74,6 +74,22 @@ local function players(rows: { any }): { any }
 end
 
 return {
+	["what things sold for is kept by day, and old days go"] = function()
+		local Lately = harness.shared("Economy/Lately")
+		local book: any = {}
+		assert(Lately.seen(book, "bandage", 0) == nil)
+		local day = 86400
+		Lately.add(book, "bandage", 1, 100 * day)
+		Lately.add(book, "bandage", 0.5, 100 * day + 5)
+		Lately.add(book, "bandage", 900, 103 * day)
+		local seen = Lately.seen(book, "bandage", 103 * day)
+		assert(seen.count == 3 and seen.low == 0.5 and seen.high == 5)
+		assert(#seen.days == Lately.DAYS and seen.days[14] == 5 and seen.days[11] == 0.75)
+		assert(math.abs(seen.mean - 6.5 / 3) < 0.001)
+		assert(Lately.seen(book, "bandage", 116 * day).count == 1)
+		Lately.add(book, "splint", 1, 130 * day)
+		assert(book.bandage == nil)
+	end,
 	["what traders sell stands there too, and costs the same as at their table"] = function()
 		local world = lobby()
 		local player, saved = trader(world, 1, 50000)
@@ -248,6 +264,13 @@ return {
 		two.pass(70)
 		one.pass(70)
 		assert(#game.market.medical == 0)
+		-- And everybody can see what it sold for.
+		local new = Items.get("bandage").price
+		two.ask(buyer, "MarketAsk", "lately", "bandage")
+		local id, lately = table.unpack(two.last(buyer, "MarketLately"))
+		assert(id == "bandage" and lately.count == 1 and math.abs(lately.mean * new - 900) < 5)
+		two.ask(buyer, "MarketAsk", "lately", "splint")
+		assert(two.last(buyer, "MarketLately")[2] == nil)
 		-- Too late the second time.
 		two.ask(buyer, "MarketAsk", "buy", "medical", rows[1].id, 900)
 		two.pass(1)
