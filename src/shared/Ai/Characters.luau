@@ -22,6 +22,7 @@ export type Character = {
 	stalks: boolean, -- walks up to a corner slowly
 	apart: number, -- how loosely it walks with friends; below 1 they bunch up
 	calls: number, -- seconds between two shouts
+	signs: number, -- with the hand, as nobody says a word: 0 none, 1 points at people, 2 also waves friends on
 	idles: { [string]: number }, -- what it does while it waits, by how often (Idle)
 }
 
@@ -48,6 +49,7 @@ local all: { [string]: Character } = {
 		stalks = true,
 		apart = 1,
 		calls = 6,
+		signs = 1,
 		idles = { look = 4, lean = 3, talk = 3, gun = 2, crouch = 1, road = 2 },
 	},
 	-- Never shot at anybody before the mine closed.
@@ -70,6 +72,7 @@ local all: { [string]: Character } = {
 		stalks = false,
 		apart = 0.55,
 		calls = 3.5,
+		signs = 0,
 		idles = { look = 2, lean = 4, talk = 5, crouch = 3, road = 1 },
 	},
 	-- Has done this for years.
@@ -92,6 +95,7 @@ local all: { [string]: Character } = {
 		stalks = true,
 		apart = 1.2,
 		calls = 4,
+		signs = 2,
 		idles = { look = 4, gun = 3, crouch = 2, road = 4 },
 	},
 	-- Somebody with a name, or paid by one. Nothing gets to them.
@@ -114,6 +118,7 @@ local all: { [string]: Character } = {
 		stalks = true,
 		apart = 1,
 		calls = 6,
+		signs = 2,
 		idles = { look = 4, gun = 1, road = 2 },
 	},
 }

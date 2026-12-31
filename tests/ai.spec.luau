@@ -15,6 +15,7 @@ local Lamps = harness.shared("Guns/Lamps")
 local Map = harness.shared("Map")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
+local Characters = harness.shared("Ai/Characters")
 local Kit = harness.shared("Ai/Kit")
 local Builds = harness.shared("Ai/Builds")
 local Gunsmith = harness.shared("Gunsmith")
@@ -207,6 +208,33 @@ return {
 			assert((states[state] or 0) > 1, `nobody did {state}`)
 		end
 		assert(states.cover > states.shoot * 0.5, "they stand in the open")
+	end,
+	["soldiers talk with their hands, miners don't"] = function()
+		local function signs(looks: string): { [string]: number }
+			local said: { [string]: number } = {}
+			for seed = 1, 8 do
+				local a = battle(seed)
+				for _, p in a.people do
+					p.mind.character = Characters.get(looks)
+				end
+				local before: { [any]: string? } = {}
+				for _ = 1, 240 do
+					a:run(0.25)
+					for _, p in a.people do
+						local say = p.order and p.order.say
+						if say and say ~= before[p] then
+							said[say] = (said[say] or 0) + 1
+						end
+						before[p] = say
+					end
+				end
+			end
+			return said
+		end
+		local trained, clumsy = signs("trained"), signs("clumsy")
+		assert((trained.there or 0) > 0, "nobody points at who he sees")
+		assert((trained.go or 0) > 0, "nobody waves a friend on")
+		assert(clumsy.there == nil and clumsy.go == nil, "miners know the signs")
 	end,
 	["a noise is looked into, then they go back to walking"] = function()
 		local a = arena.new({ box(0, -40, 60, 4) }, 2, 300)

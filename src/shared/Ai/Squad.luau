@@ -13,6 +13,7 @@ export type Squad = {
 	radio: boolean, -- everyone hears everyone, however far away
 	runner: any?, -- whose turn it is to run while the others cover
 	runTill: number,
+	sent: { mind: any, at: number }?, -- who was just told to go round, and when
 	nextFlank: number,
 	nextThrow: number,
 	calls: { Call },
@@ -29,6 +30,7 @@ local Squad = {}
 Squad.EARSHOT = 95 -- studs a shout carries between friends
 local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
+local WAVES = 2 -- seconds in which a friend still waves at someone who set off
 local THROW_AGAIN = 13
 local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next one does
 local SPACING = 9
@@ -42,6 +44,7 @@ function Squad.new(radio: boolean?): Squad
 	return {
 		members = {},
 		flanker = nil,
+		sent = nil,
 		pusher = nil,
 		pushTill = 0,
 		runner = nil,
@@ -223,7 +226,18 @@ end
 
 function Squad.flank(squad: Squad, mind: any, now: number)
 	squad.flanker = mind
+	squad.sent = { mind = mind, at = now }
 	squad.nextFlank = now + FLANK_AGAIN
+end
+
+-- Whether this one waves the friend on who just set off. Only the first who asks.
+function Squad.waves(squad: Squad, mind: any, now: number): boolean
+	local sent = squad.sent
+	if sent == nil or sent.mind == mind then
+		return false
+	end
+	squad.sent = nil
+	return now - sent.at < WAVES
 end
 
 function Squad.stopFlanking(squad: Squad, mind: any)
