@@ -520,6 +520,29 @@ return {
 		assert(player.Character and inventory.person(player))
 		assert(world.last(player, "RaidState")[1].phase == "running")
 	end,
+	["nobody is hurt before they see the raid, but not for long"] = function()
+		local world, player = studio()
+		local health = world.load("Health")
+		local function hit(who: any): boolean
+			local before = health.condition(who.Character).health
+			health.damage(who.Character, "thorax", { damage = 20, penetration = 90, armorDamage = 1 })
+			return health.condition(who.Character).health < before
+		end
+		assert(hit(player), "who sees the raid is safe")
+		local slow, walker, late = world.join(2), world.join(3), world.join(4)
+		slow.blind, walker.blind, late.blind = true, true, true
+		world.pass(1)
+		assert(health.sheltered(slow.Character) and not hit(slow), "shot behind a black screen")
+		late.blind = false
+		world.pass(0.5)
+		assert(hit(late), "they see it now")
+		local root = walker.Character:FindFirstChild("HumanoidRootPart")
+		root.CFrame += Vector3.new(9, 0, 0)
+		world.pass(0.5)
+		assert(hit(walker), "safe while they walk about")
+		world.pass(10)
+		assert(hit(slow), "safe for ever")
+	end,
 	["the result counts kills"] = function()
 		local world, player = studio()
 		local health = world.load("Health")

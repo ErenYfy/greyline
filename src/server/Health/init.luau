@@ -59,6 +59,7 @@ type Patient = {
 	humanoid: Humanoid,
 	player: Player?,
 	sleeper: number?, -- whose soldier it is while their connection is gone
+	sheltered: boolean?, -- their player sees nothing yet: no hit counts
 	held: boolean?, -- their player is back, in a moment in a new body: nothing happens to it
 	body: Body.Body,
 	needs: Body.Needs?, -- enemies never eat
@@ -330,6 +331,19 @@ function Health.hold(character: Model, held: boolean)
 	end
 end
 
+-- While `on` nobody can hurt them, and enemies don't see them.
+function Health.shelter(character: Model, on: boolean)
+	local patient = patients[character]
+	if patient then
+		patient.sheltered = on
+	end
+end
+
+function Health.sheltered(character: Model): boolean
+	local patient = patients[character]
+	return patient ~= nil and patient.sheltered == true
+end
+
 -- Soldiers whose players lost the connection.
 function Health.sleepers(): { Model }
 	local list = {}
@@ -410,7 +424,7 @@ local function strike(
 	direction: Vector3?,
 	at: Vector3? -- where on it
 )
-	if patient.held then
+	if patient.held or patient.sheltered then
 		return
 	end
 	patient.by, patient.weapon = shot.by, shot.weapon

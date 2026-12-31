@@ -325,7 +325,7 @@ return {
 			ContentProvider = {},
 			Players = { LocalPlayer = {} },
 			RunService = {},
-		}, { ["./Own"] = {} })
+		}, { ["./Own"] = {}, ["./Input"] = {}, Net = {} })
 		assert(Curtain.share(5, nil, 10) == 1, "it opened before anything was here")
 		assert(Curtain.share(1, 0, 10) == 1, "it opened before arms and gun were made")
 		assert(Curtain.share(5.5, 5, 10) == 1, "it opened before it was drawn")

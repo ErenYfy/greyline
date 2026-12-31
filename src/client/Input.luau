@@ -112,6 +112,7 @@ local PAGES: { Action } = { "inventory", "map", "settings", "callout" }
 
 local menu: Action? = nil -- the one key that still works while a menu is open
 local over = false -- the raid is, for this player
+local shut = false -- nothing is seen yet: keys can be held, but do nothing
 local custom: Keys.Custom = {}
 local actions = Keys.all(custom)
 local grabber: ((key: string) -> boolean)? = nil
@@ -127,6 +128,14 @@ end
 -- result, and take the keys that turn its pages.
 function Input.setOver(now: boolean)
 	over = now
+end
+
+function Input.setShut(now: boolean)
+	shut = now
+end
+
+function Input.shut(): boolean
+	return shut
 end
 
 function Input.over(): boolean
@@ -196,6 +205,9 @@ local function actionOf(input: InputObject): Action?
 end
 
 function Input.held(action: Action): boolean
+	if shut then
+		return false
+	end
 	return if latching[action] then latched[action] == true else held[action] == true
 end
 
@@ -222,6 +234,9 @@ function Input.start()
 			return
 		end
 		held[action] = true
+		if shut then
+			return
+		end
 		for _, other in ENDS[action] or {} do
 			latched[other] = nil
 		end

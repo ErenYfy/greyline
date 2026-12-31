@@ -4,8 +4,11 @@
 -- who saw a black road and a grey sleeve first would never forget it.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Input = require("./Input")
+local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 
 local Curtain = {}
@@ -78,6 +81,7 @@ function Curtain.start()
 		from, here = os.clock(), nil
 		frame.BackgroundTransparency = 0
 		gui.Enabled = true
+		Input.setShut(true)
 		task.delay(LEAST, function()
 			while workspace:GetAttribute("Loading") == true and os.clock() - from < BUSY do
 				task.wait(0.1)
@@ -109,6 +113,10 @@ function Curtain.start()
 		local share = Curtain.share(os.clock() - from, here, longest)
 		frame.BackgroundTransparency = 1 - share
 		gui.Enabled = share > 0 and player.Character ~= nil
+		if Input.shut() and (share < 1 or not gui.Enabled) then
+			Input.setShut(false)
+			Net.event("RaidSeen"):FireServer() -- from now on others can hurt you
+		end
 	end)
 end
 

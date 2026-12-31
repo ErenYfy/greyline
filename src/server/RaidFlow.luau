@@ -92,6 +92,7 @@ type Runner = {
 	exit: string?, -- the way out they stand in
 	since: number?, -- how long already
 	told: string?, -- the last RaidExit they got
+	shelter: { character: Model, from: Vector3, till: number }?, -- until they see the raid
 	watching: Player?, -- the mate whose eyes they look through
 	back: Sleepers.Sleeper?, -- their soldier was waiting for them; until they stand again
 }
@@ -101,6 +102,7 @@ type Zone = { id: string, at: CFrame, size: Vector3 }
 local RaidFlow = {}
 
 local TICK = 0.2
+local SHELTER_MOVES = 5 -- studs; whoever walks can see
 local LAST_LOOK = 5 -- seconds before a watcher goes back once nobody is left
 
 local phase: "waiting" | "running" | "over" = "waiting"
@@ -397,6 +399,36 @@ local function firstPlace(runner: Runner): CFrame
 	return Spawns.spot(places[place], (placed[place] - 1) % 16 + 1)
 end
 
+-- Whoever goes in sees nothing until the street is there (client/Curtain). Until
+-- then nobody hurts them, as long as they stand still and not for long.
+local function shelter(runner: Runner, character: Model, from: Vector3)
+	runner.shelter = { character = character, from = from, till = now() + Rules.SHELTER }
+	Health.shelter(character, true)
+end
+
+local function unshelter(runner: Runner)
+	local one = runner.shelter
+	if one then
+		runner.shelter = nil
+		Health.shelter(one.character, false)
+	end
+end
+
+local function stepShelter(player: Player, runner: Runner, time: number)
+	local one = runner.shelter
+	local root = one and alive(player)
+	if one and (root == nil or time >= one.till or (root.Position - one.from).Magnitude > SHELTER_MOVES) then
+		unshelter(runner)
+	end
+end
+
+local function onSeen(player: Player)
+	local runner = runners[player]
+	if runner then
+		unshelter(runner)
+	end
+end
+
 function deploy(player: Player, runner: Runner)
 	local back = runner.back
 	runner.state = "in"
@@ -438,6 +470,9 @@ function deploy(player: Player, runner: Runner)
 	tell(player, runner)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
+	if back == nil then
+		shelter(runner, character, root.Position)
+	end
 	humanoid.Died:Once(function()
 		local position = root.Position
 		local fell = { loss = lossOf(player, runner), at = position }
@@ -598,6 +633,7 @@ local function step()
 	if phase == "running" then
 		for player, runner in table.clone(runners) do
 			if runner.state == "in" then
+				stepShelter(player, runner, time)
 				stepExit(player, runner, time)
 			end
 		end
@@ -861,6 +897,7 @@ function RaidFlow.start()
 	readMap()
 	Net.event("RaidUse").OnServerEvent:Connect(onUse)
 	Net.event("RaidLeave").OnServerEvent:Connect(onLeave)
+	Net.event("RaidSeen").OnServerEvent:Connect(onSeen)
 	Net.event("RaidWatch").OnServerEvent:Connect(onWatch)
 	Saves.onLoaded(function()
 		if phase == "waiting" then
