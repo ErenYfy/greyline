@@ -646,6 +646,17 @@ record.last = {
 	{ outcome = "extracted", exit = "Bus Stop", time = 1466, kills = 4, found = 127500 },
 }
 record.missing = 4
+record.guns = {
+	ar556_sentry = 71,
+	vk47_bastion = 38,
+	k45_bramble = 22,
+	p9_warden = 14,
+	b20_ansgar = 11,
+	bh9_cicada = 9,
+	m12_harrow = 6,
+	k45p_thorn = 3,
+	sw20_tanager = 1,
+}
 -- Somebody who has played for some weeks.
 local grown: any = table.clone(busy)
 grown.record, grown.xp = record, 268400
@@ -666,7 +677,7 @@ local me = {
 	day = 100,
 }
 save("player", PlayerLayout.solve(me), TUNNEL)
-for tab, view in { skills = me, awards = me, boards = me } do
+for tab, view in { skills = me, guns = me, awards = me, boards = me } do
 	local shown: any = table.clone(view)
 	shown.tab = tab
 	shown.boards = { level = {}, outs = {}, players = {} }

@@ -14,7 +14,9 @@ local Hands = require("./Hands")
 local Health = require("./Health")
 local Home = require("./Home")
 local InventoryServer = require("./InventoryServer")
+local Items = require(ReplicatedStorage.Shared.Items)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
+local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Measure = require(ReplicatedStorage.Shared.Gunsmith.Measure)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require("./Progress")
@@ -238,7 +240,15 @@ local function onDeath(character: Model, death: Health.Death)
 		local quiet = gun ~= nil
 			and gun.id == Sorts.named(death.weapon)
 			and Measure.kinds(gun).suppressor == true
-		Record.kill(progress.record, who, head, far)
+		local with = if death.cause == "shot" then Sorts.named(death.weapon) else nil
+		local knew = if with then Mastery.levelOf(Mastery.kills(progress.record, with)) else 0
+		Record.kill(progress.record, who, head, far, with)
+		if with then
+			local knows, def = Mastery.levelOf(Mastery.kills(progress.record, with)), Items.get(with)
+			if knows > knew and def then
+				Progress.say(killer, `{def.name}  ·  you know it better, level {knows}`)
+			end
+		end
 		Progress.awards(killer)
 		Progress.count(killer, {
 			kind = "kill",
@@ -247,7 +257,7 @@ local function onDeath(character: Model, death: Health.Death)
 			with = death.cause,
 			at = if body and body:IsA("BasePart") then body.Position else nil,
 			wearing = if soldier or death.player then nil else Wear.uniform(character),
-			gun = if death.cause == "shot" then Sorts.named(death.weapon) else nil,
+			gun = with,
 			far = if far then far / Record.STUDS else nil,
 			night = Weather.night(),
 			from = if from then from.Position else nil,

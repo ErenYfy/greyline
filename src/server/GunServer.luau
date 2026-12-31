@@ -14,11 +14,13 @@ local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
+local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pierce = require(ReplicatedStorage.Shared.Guns.Pierce)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 local Punch = require(ReplicatedStorage.Shared.Guns.Punch)
+local Progress = require("./Progress")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require("./Saves")
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -144,6 +146,8 @@ function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 	local state = GunLoad.state(gun, person, item, nil)
 	state.mode = modes[item] or state.mode
 	state.nextShotAt = os.clock() + DRAW_TIME
+	local progress = Progress.of(player)
+	state.skill = Mastery.time(progress and progress.record, item.id)
 	local wear = wears[item]
 	if wear then
 		wear.condition = state.wear.condition

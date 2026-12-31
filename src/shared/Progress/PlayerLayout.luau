@@ -5,13 +5,16 @@
 -- uses a wide screen up to its edges.
 local Awards = require("./Awards")
 local Boards = require("./Boards")
+local Items = require("../Items")
 local Levels = require("./Levels")
 local Look = require("../Menu/Look")
+local Mastery = require("./Mastery")
 local Page = require("../Menu/Page")
 local Quests = require("./Quests")
 local Record = require("./Record")
 local Set = require("../Menu/Set")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Skills = require("./Skills")
 
 export type View = {
@@ -28,7 +31,7 @@ export type View = {
 	slow: boolean?, -- it should have by now
 }
 
-export type Tab = "raids" | "skills" | "awards" | "boards"
+export type Tab = "raids" | "skills" | "guns" | "awards" | "boards"
 
 type Column = { x: number, y: number, w: number, bottom: number, s: number }
 
@@ -37,6 +40,7 @@ local PlayerLayout = {}
 PlayerLayout.tabs = {
 	{ id = "raids", name = "Overview" },
 	{ id = "skills", name = "Skills" },
+	{ id = "guns", name = "Guns" },
 	{ id = "awards", name = "Awards" },
 	{ id = "boards", name = "Best players" },
 } :: { { id: Tab, name: string } }
@@ -555,6 +559,106 @@ local function awards(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	end
 end
 
+type Known = { id: string, name: string, kills: number }
+
+-- Every gun there is, the ones they fought with most first.
+local function known(record: Record.State): { Known }
+	local list: { Known } = {}
+	for _, def in Items.list do
+		if def.gun then
+			table.insert(list, { id = def.id, name = def.short, kills = Mastery.kills(record, def.id) })
+		end
+	end
+	table.sort(list, function(a: Known, b: Known): boolean
+		if a.kills ~= b.kills then
+			return a.kills > b.kills
+		end
+		return a.name < b.name
+	end)
+	return list
+end
+
+local GUNS_ACROSS = 6
+
+local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
+	local s = at.s
+	local list = known(record)
+	local used = 0
+	for _, gun in list do
+		used += if gun.kills > 0 then 1 else 0
+	end
+	local top = Look.heading(sheet, at.x, at.y, at.w, s, "Guns", `{used} of {#list} used`) + 6 * s
+	local parts = {}
+	for i, level in Mastery.LEVELS do
+		if i > 1 then
+			table.insert(parts, `level {i} at {level.kills} kills: {percent(level.time)} time`)
+		end
+	end
+	Look.words(
+		sheet,
+		at.x,
+		at.y + 5 * s,
+		at.w,
+		s,
+		`Reloading and clearing a jam with it gets faster  ·  {table.concat(parts, "  ·  ")}`,
+		{ size = Look.small, colour = Look.dim, align = "middle" }
+	)
+	local gap = math.floor(8 * s)
+	local rows = math.ceil(#list / GUNS_ACROSS)
+	local w = (at.w - gap * (GUNS_ACROSS - 1)) // GUNS_ACROSS
+	local h = math.floor(math.min(160 * s, (at.bottom - top + gap) / rows - gap))
+	for i, gun in list do
+		local x = at.x + (i - 1) % GUNS_ACROSS * (w + gap)
+		local y = top + (i - 1) // GUNS_ACROSS * (h + gap)
+		local level = Mastery.levelOf(gun.kills)
+		local on, pad = gun.kills > 0, math.floor(12 * s)
+		if on then
+			Sheet.box(sheet, x, y, w, h, Look.sorts.gun)
+		else
+			Look.surface(sheet, x, y, w, h)
+		end
+		local side = math.floor(w * 0.36) -- for the words
+		table.insert(
+			sheet,
+			{
+				x = x + side,
+				y = y,
+				w = w - side - pad // 2,
+				h = h - 4 * s,
+				picture = gun.id,
+				gun = Shown.new(gun.id),
+				pad = 0.02,
+				fade = if on then nil else 0.65,
+			} :: Sheet.Element
+		)
+		local middle = y + h / 2
+		local colour = if on then Look.text else Look.dim
+		local inner = side - pad
+		Page.fit(
+			sheet,
+			x + pad,
+			middle - 31 * s,
+			inner,
+			30 * s,
+			s,
+			gun.name,
+			{ bold = true, colour = colour }
+		)
+		local next = Mastery.LEVELS[level + 1]
+		Look.words(sheet, x + pad, middle, w, s, if on then `Level {level}` else "Not used", {
+			size = Look.small,
+			colour = if level > 1 then Look.good else Look.dim,
+		})
+		if on then
+			local count = if next then `{gun.kills} / {next.kills}` else tostring(gun.kills)
+			Look.words(sheet, x, middle, side, s, count, { size = Look.small, align = "right" })
+			local from = Mastery.LEVELS[level].kills
+			bar(sheet, x, y + h - 5 * s, w, s, if next then (gun.kills - from) / (next.kills - from) else 1)
+		end
+		Look.lookup(sheet, x, y, w, h, gun.id)
+	end
+end
+
 local function board(
 	sheet: Sheet.Sheet,
 	one: Boards.Board,
@@ -668,6 +772,8 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 		end
 		if tab == "skills" then
 			skills(sheet, view, progress.skills, column(0, whole))
+		elseif tab == "guns" then
+			guns(sheet, progress.record, column(0, whole))
 		elseif tab == "awards" then
 			awards(sheet, progress, column(0, whole))
 		elseif tab == "boards" then

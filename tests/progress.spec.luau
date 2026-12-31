@@ -699,6 +699,7 @@ return {
 			old.record.kills[who] = 12345
 		end
 		old.record.seconds = 4e6
+		old.record.guns = { ar556_sentry = 12345, vk47_bastion = 39, p9_warden = 1 }
 		for _ = 1, Record.LAST do
 			local raid: any = { outcome = "extracted", exit = "South Checkpoint", time = 2100, kills = 30 }
 			raid.found = 1234567
