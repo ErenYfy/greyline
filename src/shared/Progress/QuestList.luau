@@ -11,6 +11,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Earn Your Boots",
 		text = { "I don't sell to tourists.", "Drop three of those drifters and we can talk." },
+		thanks = "Three. And you still have both ears. Now we can talk.",
 		level = 1,
 		tasks = { { kind = "kill", who = "enemy", count = 3 } },
 		reward = { xp = 500, marks = 12000, trust = 25, items = { { id = "ammo_556_fmj", count = 60 } } },
@@ -20,6 +21,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "There and Back",
 		text = { "Anyone can walk into Halvard.", "Walk out again. Twice, so I know it wasn't luck." },
+		thanks = "Twice. The first time is luck, the second is a habit. Keep it.",
 		level = 1,
 		after = "qm_first",
 		tasks = { { kind = "extract", count = 2 } },
@@ -35,6 +37,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Clean Work",
 		text = { "I've seen you empty a magazine into a wall.", "One round, one head. Show me three." },
+		thanks = "Three rounds. I counted what you brought back.",
 		level = 4,
 		after = "qm_first",
 		tasks = { { kind = "kill", who = "enemy", count = 3, head = true } },
@@ -45,6 +48,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Empty Shelves",
 		text = { "My last delivery never made it past the checkpoint.", "Bring me what you can spare." },
+		thanks = "Shelves with something on them. I had forgotten how that looks.",
 		level = 5,
 		after = "qm_return",
 		tasks = {
@@ -61,6 +65,7 @@ local list: { Types.Quest } = {
 			"The upper street was the first one we held, and the first we lost.",
 			"I'd like to walk up to the station again one day.",
 		},
+		thanks = "I could see the station clock from the corner again. It's wrong, but I could see it.",
 		level = 5,
 		after = "qm_return",
 		tasks = {
@@ -90,6 +95,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Quiet Hours",
 		text = { "Shots bring company. Steel doesn't.", "Two of them, up close." },
+		thanks = "Nobody came running. That's the whole trick.",
 		level = 8,
 		after = "qm_clean",
 		tasks = { { kind = "kill", who = "enemy", count = 2, with = "melee" } },
@@ -103,6 +109,7 @@ local list: { Types.Quest } = {
 			"I can't have people everywhere. Cameras don't eat.",
 			"One on the footbridge, one at the big wheel. Everybody passes there.",
 		},
+		thanks = "I see the bridge from my chair now. Two people crossed it, and one of them was you.",
 		level = 10,
 		after = "qm_clean",
 		tasks = {
@@ -116,6 +123,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Loud Hours",
 		text = { "Forget what I said about quiet.", "Clear a room the fast way." },
+		thanks = "I heard that from here. So did everybody else. Good.",
 		level = 11,
 		after = "qm_quiet",
 		tasks = { { kind = "kill", who = "enemy", count = 3, with = "blast" } },
@@ -147,6 +155,7 @@ local list: { Types.Quest } = {
 			"Some of them stopped looking for bullets. They wait behind doors.",
 			"Three of those. And one more, the way they do it.",
 		},
+		thanks = "They wait behind doors no longer. You learn quickly.",
 		level = 13,
 		after = "qm_station",
 		tasks = {
@@ -163,6 +172,7 @@ local list: { Types.Quest } = {
 			"The goods shed has better guards than locks.",
 			"Thin them out before you go for their boss.",
 		},
+		thanks = "Five fewer. He'll have noticed by now.",
 		level = 14,
 		after = "qm_clean",
 		tasks = {
@@ -178,6 +188,7 @@ local list: { Types.Quest } = {
 			"Somebody loads wagons in the goods yard, and it isn't me.",
 			"Two cameras. The clerk's office, and the engine at the platform.",
 		},
+		thanks = "The wagons go out full at night. To nobody I know.",
 		level = 16,
 		after = "qm_station",
 		tasks = {
@@ -191,6 +202,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Competition",
 		text = { "You aren't the only one I hear stories about.", "Make sure yours are the last ones told." },
+		thanks = "I hear only one kind of story now. Yours.",
 		level = 17,
 		after = "qm_station",
 		tasks = {
@@ -207,6 +219,7 @@ local list: { Types.Quest } = {
 			"Before you visit the Foreman, I want to see where he sits.",
 			"The lock-up in the goods shed. A picture, and a camera that stays.",
 		},
+		thanks = "One door, no window, and he sits with his back to the wall. I'd do the same.",
 		level = 19,
 		after = "qm_guards",
 		tasks = {
@@ -221,6 +234,7 @@ local list: { Types.Quest } = {
 		trader = "quartermaster",
 		name = "Under New Management",
 		text = { "The Foreman runs Halvard because nobody stopped him.", "Stop him." },
+		thanks = "Halvard is quiet tonight. Somebody will want his chair. Not you, I hope.",
 		level = 20,
 		after = "qm_guards",
 		tasks = { { kind = "kill", who = "foreman", count = 1 }, { kind = "extract", count = 1 } },
@@ -267,6 +281,7 @@ local list: { Types.Quest } = {
 			"You walk like the people I used to send in first.",
 			"Prove it. Against the ones who hunt your kind.",
 		},
+		thanks = "I used to give people a medal for that. I have none left. Take the money.",
 		level = 29,
 		after = "qm_watch",
 		tasks = {
@@ -284,6 +299,7 @@ local list: { Types.Quest } = {
 			"A stairwell is no place for a long rifle.",
 			"Take a shotgun. Three of them, and mind the doors.",
 		},
+		thanks = "Doors open to both sides now. Good.",
 		level = 11,
 		after = "qm_first",
 		tasks = { { kind = "kill", who = "enemy", count = 3, gun = "shotgun" } },
@@ -297,6 +313,7 @@ local list: { Types.Quest } = {
 			"Your rifle will run dry one day, in the worst moment.",
 			"I want to know that you can finish it with a pistol.",
 		},
+		thanks = "Then you are never really out of rounds. Remember how that felt.",
 		level = 13,
 		after = "qm_clean",
 		tasks = { { kind = "kill", who = "enemy", count = 2, gun = "pistol" } },
@@ -310,6 +327,7 @@ local list: { Types.Quest } = {
 			"Most people shoot when they are scared. That's too close.",
 			"Two of them, from where they can't see your face.",
 		},
+		thanks = "They never saw your face. You'll sleep better, too.",
 		level = 16,
 		after = "qm_clean",
 		tasks = { { kind = "kill", who = "enemy", count = 2, far = 25 } },
@@ -323,6 +341,7 @@ local list: { Types.Quest } = {
 			"At night they light fires and feel safe.",
 			"Go when it is dark. Leave your lamp off for as long as you can.",
 		},
+		thanks = "The fires are out. Now they are the ones who listen.",
 		level = 19,
 		after = "qm_quiet",
 		tasks = { { kind = "kill", who = "enemy", count = 4, night = true } },
@@ -336,6 +355,7 @@ local list: { Types.Quest } = {
 			"With a bolt you get one try, and then a long second.",
 			"Make it count. Three times, and not from close up.",
 		},
+		thanks = "Three rounds, three long seconds. That's how I learned it.",
 		level = 22,
 		after = "qm_far",
 		tasks = { { kind = "kill", who = "enemy", count = 3, gun = "bolt", far = 30 } },
@@ -349,6 +369,7 @@ local list: { Types.Quest } = {
 			"One bus still leaves Halvard. It stops in Station Street.",
 			"I send people there. I'd like them to reach it.",
 		},
+		thanks = "The bus left with every seat taken last night.",
 		level = 2,
 		after = "qm_first",
 		tasks = { { kind = "kill", who = "enemy", count = 4, zone = "street" } },
@@ -393,6 +414,7 @@ local list: { Types.Quest } = {
 			"People still go to the station with a suitcase, and wait.",
 			"Others wait there for the suitcases. Five of those.",
 		},
+		thanks = "Leave the suitcases where they are. Somebody may still come for them.",
 		level = 4,
 		after = "qm_first",
 		tasks = {
@@ -424,6 +446,7 @@ local list: { Types.Quest } = {
 		trader = "ilse",
 		name = "Running Short",
 		text = { "I have been boiling the same bandages for a week.", "Clean ones, please. From anywhere." },
+		thanks = "White ones. I had forgotten that they are white. Thank you.",
 		level = 1,
 		tasks = { { kind = "give", item = "bandage", count = 2, found = true, any = "medical" } },
 		reward = { xp = 500, marks = 12000, trust = 25, items = { { id = "medkit_car", count = 1 } } },
@@ -433,6 +456,7 @@ local list: { Types.Quest } = {
 		trader = "ilse",
 		name = "Three Meals",
 		text = { "Half my patients aren't wounded. They're hungry.", "Tins and clean water will do." },
+		thanks = "They ate slowly. That's how I know they were hungry.",
 		level = 2,
 		after = "ilse_bandages",
 		tasks = { { kind = "give", item = "ration_can", count = 4, found = true, any = "food" } },
@@ -446,6 +470,7 @@ local list: { Types.Quest } = {
 			"There are forty people in my cellar, and one pot.",
 			"Whatever is in the cans, I can make soup of it.",
 		},
+		thanks = "It tastes of everything at once. Nobody left a drop.",
 		level = 5,
 		after = "ilse_meals",
 		tasks = { { kind = "give", item = "stew_can", count = 6, found = true, any = "food" } },
@@ -459,6 +484,7 @@ local list: { Types.Quest } = {
 			"Someone sleeps in the allotments, and won't come to me.",
 			"Leave a first aid kit in the second hut. Don't wait for thanks.",
 		},
+		thanks = "The kit is gone, and the hut is swept. That's thanks enough.",
 		level = 7,
 		after = "ilse_meals",
 		tasks = {
@@ -475,6 +501,7 @@ local list: { Types.Quest } = {
 			"The waiting room is full again. Nobody in there has a ticket.",
 			"Leave bandages and something for the pain by the warm stove.",
 		},
+		thanks = "Somebody folded the empty wrappers and put them back by the stove.",
 		level = 8,
 		after = "ilse_shop",
 		tasks = {
@@ -488,6 +515,7 @@ local list: { Types.Quest } = {
 		trader = "ilse",
 		name = "Something for the Pain",
 		text = { "Setting a leg without tablets is loud work.", "I'd rather not do it again." },
+		thanks = "The boy with the leg slept through it. You did that.",
 		level = 10,
 		after = "ilse_meals",
 		tasks = {
@@ -509,6 +537,7 @@ local list: { Types.Quest } = {
 			"Two of mine won't come to me. One counts cars in the road house.",
 			"The other lives in the hut across the line. He never went home.",
 		},
+		thanks = "Forty-one cars. He wrote it on the wrapper for me.",
 		level = 11,
 		after = "ilse_rooms",
 		tasks = {
@@ -525,6 +554,7 @@ local list: { Types.Quest } = {
 			"People say the station is empty. My bandages say otherwise.",
 			"Take a camera. Pictures of beds, not of people.",
 		},
+		thanks = "Five beds, all made. Nobody makes a bed they don't come back to.",
 		level = 13,
 		after = "ilse_pain",
 		tasks = {
@@ -542,6 +572,7 @@ local list: { Types.Quest } = {
 			"Your pictures of the beds. I counted them twice.",
 			"Bring a real kit to the miners' flats, all the way up to the top.",
 		},
+		thanks = "She lowered a basket on a rope the next morning. There was a jar of cherries in it.",
 		level = 16,
 		after = "ilse_proof",
 		tasks = {
@@ -555,6 +586,7 @@ local list: { Types.Quest } = {
 		trader = "ilse",
 		name = "Operating Theatre",
 		text = { "I can do more than bandage people.", "Bring me the tools, and I will prove it." },
+		thanks = "These are better than the ones I was taught with. Wash your hands, you can help.",
 		level = 17,
 		after = "ilse_pain",
 		tasks = {
@@ -576,6 +608,7 @@ local list: { Types.Quest } = {
 			"I went through the names on the doors, floor by floor.",
 			"Whoever lives there now took the signs down. It is close work.",
 		},
+		thanks = "I wrote them down again. Every floor, every name.",
 		level = 19,
 		after = "ilse_flats",
 		tasks = {
@@ -592,6 +625,7 @@ local list: { Types.Quest } = {
 			"I worked in the tent on the square, until they sent me away.",
 			"Leave a trauma kit there. If it's gone tomorrow, someone needs it.",
 		},
+		thanks = "It was gone the next morning. Good.",
 		level = 20,
 		after = "ilse_shop",
 		tasks = {
@@ -608,6 +642,7 @@ local list: { Types.Quest } = {
 			"Nils and Arvid Brandt. I gave them their first vaccinations.",
 			"I know what they are now. I still ask you to make it quick.",
 		},
+		thanks = "Thank you for telling me. Now leave me alone for a while, please.",
 		level = 25,
 		after = "ilse_names",
 		tasks = {
@@ -771,6 +806,7 @@ local list: { Types.Quest } = {
 		trader = "tinker",
 		name = "Springs and Followers",
 		text = { "I pay for magazines people leave lying around.", "Bent is fine. I need what's inside." },
+		thanks = "Four good springs in there. You wouldn't believe what people throw away.",
 		level = 2,
 		tasks = { { kind = "give", item = "mag_ar556_30", count = 4, found = true, any = "magazine" } },
 		reward = { xp = 600, marks = 16000, trust = 45 },
@@ -783,6 +819,7 @@ local list: { Types.Quest } = {
 			"I could fix half this town with a roll of wire.",
 			"And the other half with bolts.",
 		},
+		thanks = "The light in the stairwell is on again. The old man on the second floor cried.",
 		level = 4,
 		after = "tinker_magazines",
 		tasks = { { kind = "give", item = "copper_wire", count = 3, found = true, any = "tool" } },
@@ -796,6 +833,7 @@ local list: { Types.Quest } = {
 			"The best mechanic I know lives in the hut across the line.",
 			"Works better with coffee, too. Two cans, on his table.",
 		},
+		thanks = "He sent back both cans. Empty, and with a drawing of a better valve.",
 		level = 5,
 		after = "tinker_magazines",
 		tasks = {
@@ -812,6 +850,7 @@ local list: { Types.Quest } = {
 			"I built a beacon. Now I need to know how far it reaches.",
 			"The hut across the line, and the coal man's. If they talk, I'm good.",
 		},
+		thanks = "They talk! Not very politely, but they talk.",
 		level = 7,
 		after = "tinker_coffee",
 		tasks = {
@@ -842,6 +881,7 @@ local list: { Types.Quest } = {
 		trader = "tinker",
 		name = "Every Door Opens",
 		text = { "A lock is a suggestion.", "Two folding tools, and I will show you what I mean." },
+		thanks = "Look. Click. And now it's open. Don't tell the neighbours.",
 		level = 10,
 		after = "tinker_coffee",
 		tasks = { { kind = "give", item = "multitool", count = 2, found = true } },
@@ -855,6 +895,7 @@ local list: { Types.Quest } = {
 			"The army's generator still runs, behind the tents on the square.",
 			"A beacon will tell me who fills it. The spark plugs are for mine.",
 		},
+		thanks = "Every four hours, always the same man. He doesn't look like a soldier.",
 		level = 11,
 		after = "tinker_engine",
 		tasks = {
@@ -871,6 +912,7 @@ local list: { Types.Quest } = {
 			"Somebody out there still answers on the old band.",
 			"Get me a radio. And walk out along the line, the wires go that way.",
 		},
+		thanks = "Did you hear it on the way out? It reads numbers. The same ones every night.",
 		level = 13,
 		after = "tinker_coffee",
 		tasks = {
@@ -887,6 +929,7 @@ local list: { Types.Quest } = {
 			"The huts were easy. A yard full of steel is not.",
 			"One beacon in the clerk's office, one in the weighbridge hut.",
 		},
+		thanks = "Clear as a bell. Someone in that yard hums when he works.",
 		level = 14,
 		after = "tinker_engine",
 		tasks = {
@@ -920,6 +963,7 @@ local list: { Types.Quest } = {
 			"One radio is a toy. Two are a network.",
 			"The water tower is high enough. So is the signal box.",
 		},
+		thanks = "Now I hear all of Halvard. Most of it is wind.",
 		level = 17,
 		after = "tinker_radio",
 		tasks = {
@@ -936,6 +980,7 @@ local list: { Types.Quest } = {
 			"The voice comes from the station. He has men with radios, too.",
 			"Fewer radios, less noise. And be quiet yourself, he listens.",
 		},
+		thanks = "Half the channels are empty now. He talks more slowly, as if he counts.",
 		level = 20,
 		after = "tinker_board",
 		tasks = {
@@ -952,6 +997,7 @@ local list: { Types.Quest } = {
 			"He still runs the station. For trains that don't come.",
 			"Stop him, and come back to tell me about it.",
 		},
+		thanks = "So the trains have stopped. I kept the radio on for an hour. Nothing.",
 		level = 23,
 		after = "tinker_voice",
 		tasks = {
@@ -1022,6 +1068,7 @@ local list: { Types.Quest } = {
 			"A customer sleeps badly. He wants a pistol that is a lamp, too.",
 			"Light enough for a drawer. Build it, I sell it.",
 		},
+		thanks = "He called. He slept until noon.",
 		level = 13,
 		after = "tinker_magazines",
 		tasks = {
@@ -1037,6 +1084,7 @@ local list: { Types.Quest } = {
 			"A farmer hears steps around his house at night.",
 			"A shotgun with a lamp on it. He is not young, so keep it light.",
 		},
+		thanks = "It was a badger. He says it's a very well lit badger now.",
 		level = 16,
 		after = "tinker_order1",
 		tasks = {
@@ -1059,6 +1107,7 @@ local list: { Types.Quest } = {
 			"This one lives in a house with thin walls.",
 			"Small, and so quiet that the neighbours go on sleeping.",
 		},
+		thanks = "The neighbours asked if he had moved out. Perfect.",
 		level = 19,
 		after = "tinker_order2",
 		tasks = {
@@ -1080,6 +1129,7 @@ local list: { Types.Quest } = {
 			"A soldier broke his shoulder, and doesn't want to stop.",
 			"A rifle that doesn't kick, and that is up fast. He pays well.",
 		},
+		thanks = "He shook my hand. With the good arm.",
 		level = 22,
 		after = "tinker_order3",
 		tasks = {
@@ -1101,6 +1151,7 @@ local list: { Types.Quest } = {
 			"No name this time. Only numbers, on a piece of paper.",
 			"Quiet, light, fast, with a scope. If you can build that, I can retire.",
 		},
+		thanks = "It was gone before I could put the paper down. And I never saw a face.",
 		level = 25,
 		after = "tinker_order4",
 		tasks = {
@@ -1171,6 +1222,7 @@ local list: { Types.Quest } = {
 		trader = "broker",
 		name = "A Small Deposit",
 		text = { "I trade with people who can afford to lose something.", "Can you?" },
+		thanks = "It's all still here. I only wanted to see your face.",
 		level = 4,
 		tasks = { { kind = "give", item = "marks", count = 25000 } },
 		reward = { xp = 700, marks = 0, trust = 40, items = { { id = "key_freight_gate", count = 1 } } },
@@ -1183,6 +1235,7 @@ local list: { Types.Quest } = {
 			"People give up food before they give up the little things.",
 			"A lighter, a tin of tea, an old watch. Bring me two.",
 		},
+		thanks = "The watch stopped years ago. He bought it anyway.",
 		level = 5,
 		after = "broker_deposit",
 		tasks = { { kind = "give", item = "brass_lighter", count = 2, found = true, any = "valuable" } },
@@ -1196,6 +1249,7 @@ local list: { Types.Quest } = {
 			"The soldiers at the end of Station Street owe me a favour.",
 			"Pay your way out and tell me what it costs now.",
 		},
+		thanks = "That much? Then somebody has told them what is worth taking out.",
 		level = 7,
 		after = "broker_deposit",
 		tasks = {
@@ -1211,6 +1265,7 @@ local list: { Types.Quest } = {
 			"The mayor sold half this town, then ran. I want to know which half.",
 			"His papers got as far as the station master's desk. One picture.",
 		},
+		thanks = "The half with the mine. Naturally.",
 		level = 7,
 		after = "broker_deposit",
 		tasks = {
@@ -1227,6 +1282,7 @@ local list: { Types.Quest } = {
 			"My goods leave with the bus. Last night's tin never got on.",
 			"It is still in the newspaper kiosk. Take it for a ride.",
 		},
+		thanks = "The tape wasn't broken. You are a rare kind of person.",
 		level = 8,
 		after = "broker_toll",
 		tasks = {
@@ -1243,6 +1299,7 @@ local list: { Types.Quest } = {
 			"A client wants to see the property first. All of it.",
 			"The water tower and the coal man's hut. Good light, please.",
 		},
+		thanks = "The client likes the view. The client has never been to Halvard.",
 		level = 10,
 		after = "broker_toll",
 		tasks = {
@@ -1260,6 +1317,7 @@ local list: { Types.Quest } = {
 			"Everybody hid their silver. Nobody came back for it.",
 			"I know a buyer who cries when he sees it. He pays better then.",
 		},
+		thanks = "He cried. I raised the price, and he cried again.",
 		level = 11,
 		after = "broker_vices",
 		tasks = { { kind = "give", item = "silver_coin", count = 4, found = true, any = "valuable" } },
@@ -1273,6 +1331,7 @@ local list: { Types.Quest } = {
 			"There is a gate behind the coal yard, and a key to it.",
 			"Use the one, then sell me the next one you find.",
 		},
+		thanks = "One key for you, one for me. That's how trust starts.",
 		level = 13,
 		after = "broker_toll",
 		tasks = {
@@ -1289,6 +1348,7 @@ local list: { Types.Quest } = {
 			"The clerk wrote down every crate. The shed has what is left.",
 			"Pictures of both, and nobody has to know that you were there.",
 		},
+		thanks = "Forty crates on the paper, and eleven in the shed. How interesting.",
 		level = 14,
 		after = "broker_mayor",
 		tasks = {
@@ -1306,6 +1366,7 @@ local list: { Types.Quest } = {
 			"I need to know which ways are still open.",
 			"Not from a map. From someone who walked them.",
 		},
+		thanks = "Then there is always a way out. For those who can pay for it.",
 		level = 16,
 		after = "broker_barge",
 		tasks = {
@@ -1339,6 +1400,7 @@ local list: { Types.Quest } = {
 			"A buyer wants to stay a stranger. So do I.",
 			"The key under the stairs of the footbridge, the radio in the kiosk.",
 		},
+		thanks = "Both were gone within the hour. I didn't see who, and neither did you.",
 		level = 19,
 		after = "broker_gate",
 		tasks = {
@@ -1373,6 +1435,7 @@ local list: { Types.Quest } = {
 			"There is no river here. The Ferryman brings people over the line.",
 			"He takes half of what crosses. My half. Start with his helpers.",
 		},
+		thanks = "He'll look for new helpers. I have warned the good ones.",
 		level = 22,
 		after = "broker_toll",
 		tasks = {
@@ -1388,6 +1451,7 @@ local list: { Types.Quest } = {
 			"You won't hear him. You'll see smoke, and then you'll be alone.",
 			"Finish it, and leave by his own road.",
 		},
+		thanks = "I crossed the line myself this morning. Nobody asked me for anything.",
 		level = 25,
 		after = "broker_crossing",
 		tasks = {

@@ -2,6 +2,7 @@
 -- The whole client on a pretend computer (tests/machine): the lobby's pages
 -- clicked through at random, and what keys and fingers do at the wrong moment.
 local clicker = require("./clicker")
+local harness = require("./harness")
 
 local function lobby(width: number, height: number): any
 	local c = clicker.new(5, width, height, "some")
@@ -50,18 +51,35 @@ return {
 		local c = lobby(1366, 768)
 		press(c, "back")
 		local function round()
-			for _, page in { "traders", "hideout", "guns", "quests", "market", "insurance", "stash" } do
+			for _, page in
+				{
+					"traders",
+					"hideout",
+					"guns",
+					"quests",
+					"market",
+					"insurance",
+					"handbook",
+					"messages",
+					"stash",
+				}
+			do
 				press(c, "go", page)
 			end
 			press(c, "go", "raid")
 			c:wait(1)
 		end
-		round()
-		round() -- pictures of guns are made one after another, and stay
+		for _ = 1, 3 do -- pictures of guns are made one after another, and stay
+			round()
+		end
 		local alive, connections = c.m.alive, c.m.connections
-		round()
-		round()
-		assert(c.m.alive == alive and c.m.connections == connections, `{alive} are {c.m.alive} now`)
+		for _ = 1, 6 do
+			round()
+		end
+		-- A box that is drawn round for the first time keeps its corner. What a page
+		-- leaves behind would be there six times.
+		assert(c.m.alive < alive + 6 * 3, `{alive} are {c.m.alive} now`)
+		assert(c.m.connections == connections, "something still listens")
 	end,
 
 	["the room behind a page is never put away and back in one frame"] = function()
@@ -103,6 +121,8 @@ return {
 					"insurance",
 					"player",
 					"uniform",
+					"handbook",
+					"messages",
 					"settings",
 				}
 			do
@@ -307,7 +327,7 @@ return {
 	end,
 
 	["in a small window the mouse gets to the whole page"] = function()
-		local c = lobby(1024, 768)
+		local c = lobby(900, 700)
 		assert(c:near(button(c, "back")))
 		c:click(button(c, "back"))
 		press(c, "go", "market")
@@ -317,6 +337,111 @@ return {
 		press(c, "go", "stash")
 		press(c, "go", "raid")
 		assert(c:where() == "menu")
+	end,
+
+	["in the handbook one gets from a gun to its rounds"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "handbook")
+		press(c, "shelf", 1)
+		press(c, "item", "vk47_bastion")
+		assert(button(c, "want", "vk47_bastion"), "another one is shown")
+		press(c, "item", "mag_vk47_30b")
+		c:step()
+		local picked = button(c, "want", "mag_vk47_30b")
+		assert(picked and button(c, "group", nil), "the shelf didn't open")
+		press(c, "want", "mag_vk47_30b")
+		-- And from what a room needs right to its page.
+		press(c, "go", "hideout")
+		c:wait(1)
+		press(c, "room", "workbench")
+		c:wait(1)
+		local need = assert(button(c, "lookup"), "nothing to look up")
+		c:click(need)
+		c:step()
+		assert(
+			c.at == "handbook" and button(c, "want", need.action.arg),
+			"the handbook is open somewhere else"
+		)
+	end,
+
+	["what is sold from the stash lies on the right table"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(1)
+		local mine = c.m.client("InventoryClient")
+		local moves = harness.shared("Menu/InventoryMoves")
+		local function lies(id: string): any
+			for _, placed in mine.stash().grids[1] do
+				if placed.item.id == id then
+					return placed.item
+				end
+			end
+			return nil
+		end
+		local item = lies("trail_camera")
+		item.found = true -- as if it came from a raid
+		local ways: { [string]: string } = {}
+		for _, choice in moves.choices(mine.roots(), mine.person().uid, mine.stash().uid, item) do
+			if string.sub(choice.label, 1, 5) == "Sell " then
+				ways[choice.ask.args[1]] = choice.ask.args[2]
+			end
+		end
+		press(c, "go", "market")
+		c.m.client("MarketScreen").open(assert(ways.market, "not for the market"))
+		c:wait(0.2)
+		assert(button(c, "nudge"), "no price to set")
+		press(c, "go", "traders")
+		c.m.client("TraderScreen").open(assert(ways.traders, "nobody buys it"))
+		c:wait(0.2)
+		press(c, "sell")
+		c:wait(1)
+		assert(lies("trail_camera") == nil, "it is still here")
+	end,
+
+	["a trader writes, and the letter leads to the quest"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(3)
+		local mail = c.m.client("MailScreen")
+		local before = mail.unread()
+		assert(before > 0, "nobody wrote")
+		press(c, "go", "messages")
+		assert(mail.unread() < before, "nothing was read by opening it")
+		local function letter(): boolean
+			for _, each in c:buttons() do
+				if each.action.name == "quest" and string.find(each.action.arg, "_") then
+					c:click(each)
+					return true
+				end
+			end
+			return false
+		end
+		for _, who in { "quartermaster", "ilse", "tinker", "broker" } do
+			if button(c, "who", who) then
+				press(c, "who", who)
+			end
+			if letter() then
+				break
+			end
+		end
+		assert(c.at == "quests", `{c.at} is open and not the quests`)
+	end,
+
+	["the handbook leads to the trader and to the market"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "handbook")
+		press(c, "shelf", 2)
+		local item = button(c, "want").action.arg
+		press(c, "offers", item)
+		assert(c.at == "market" and button(c, "shelf", "part"), "gun parts aren't on the market")
+		press(c, "go", "handbook")
+		assert(button(c, "want", item), "it forgot where one was")
+		local shop = assert(button(c, "shop"), "nobody sells it")
+		c:click(shop)
+		c:wait(0.5)
+		assert(c.at == "traders" and button(c, "buy"), "nothing is picked")
 	end,
 
 	["a finger on a key in the settings doesn't lock the page"] = function()
@@ -347,6 +472,12 @@ return {
 			return gui.Inventory.Enabled or gui.Settings.Enabled or m.client("Input").inMenu()
 		end
 		for _, outcome in { "missing", "extracted" } do
+			for _ = 1, 200 do -- keys do nothing until the raid is seen
+				if not m.client("Input").shut() then
+					break
+				end
+				wait(m, 0.1)
+			end
 			m.key("P")
 			wait(m, 0.1)
 			assert(open(), "settings open in a raid")

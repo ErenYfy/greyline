@@ -319,4 +319,17 @@ return {
 			end
 		end
 	end,
+
+	["a raid stays black until what is near is here, but not for ever"] = function()
+		local Curtain = load("Curtain", {
+			ContentProvider = {},
+			Players = { LocalPlayer = {} },
+			RunService = {},
+		}, { ["./Own"] = {}, ["./Input"] = {}, Net = {} })
+		assert(Curtain.share(5, nil, 10) == 1, "it opened before anything was here")
+		assert(Curtain.share(1, 0, 10) == 1, "it opened before arms and gun were made")
+		assert(Curtain.share(5.5, 5, 10) == 1, "it opened before it was drawn")
+		assert(Curtain.share(8, 5, 10) == 0, "it stayed shut")
+		assert(Curtain.share(12, nil, 10) == 0, "it waits for ever")
+	end,
 }

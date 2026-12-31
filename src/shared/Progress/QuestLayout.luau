@@ -570,6 +570,7 @@ local function goals(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Co
 					s,
 					{ picture = item, sort = LootRoll.sort(def), name = "" }
 				)
+				Look.lookup(sheet, x, y, size, size, item)
 			end
 			x += size + px(14, s)
 			tall = size
@@ -725,6 +726,7 @@ local function rewards(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: 
 				name = def.short,
 				note = note,
 			})
+			Look.lookup(sheet, x, y, size, size, id)
 			x += size + gap
 		end
 	end

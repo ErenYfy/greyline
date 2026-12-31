@@ -26,6 +26,7 @@ local Quests = harness.shared("Progress/Quests")
 local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
+local HandbookLayout = harness.shared("Menu/HandbookLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
 local Smith = require("../../tests/smith")
 local Vector3 = harness.Vector3
@@ -386,13 +387,13 @@ local screen: any = {
 	person = person,
 	money = 61500,
 	late = false,
-	notes = { quests = "1 done", hideout = "2 ready" },
+	notes = { quests = "1 done", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
 save(
 	"create",
 	CreateLayout.solve({ width = width, height = height, look = Looks.DEFAULT, name = "Kessler" }),
-	"#000 url(create.png) center/100% 100%"
+	"#000"
 )
 screen.name = "ErenYfy"
 local MAIN = "#000 url(back-main.png) center/100% 100%"
@@ -462,6 +463,9 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go("go-where-dark", two, { step = "where", late = true })
+go("go-ready-dark", two, { step = "ready", late = true })
+go("go-where-dusk", two, { step = "where", now = screen.now + 1300 })
 local bare = Inventory.new("@person", newUid())
 local pain = Body.new()
 pain.parts.leftLeg.hp, pain.parts.leftLeg.broken = 21, true
@@ -676,6 +680,11 @@ for tab, view in { skills = me, awards = me, boards = me } do
 	end
 	save(`player-{tab}`, PlayerLayout.solve(shown), "#000")
 end
+do
+	local none: any = table.clone(me)
+	none.tab, none.boards = "boards", {}
+	save("player-nobody", PlayerLayout.solve(none), "#000")
+end
 save(
 	"uniform",
 	UniformLayout.solve("uniform_combat_multi", width, height, 61500),
@@ -697,6 +706,97 @@ local function found(id: string, count: number?): any
 end
 
 local Hideout = harness.shared("Hideout")
+local Handbook = harness.shared("Menu/Handbook")
+local Needs = harness.shared("Progress/Needs")
+local Traders = harness.shared("Traders")
+for name, id in
+	{
+		handbook = "vk47_bastion",
+		["handbook-goods"] = "copper_wire",
+		["handbook-ammo"] = "ammo_556_ap",
+		["handbook-armor"] = "carrier_strake_op6",
+		["handbook-part"] = "optic_holo_box",
+	}
+do
+	local mark = Needs.marker(grown)
+	save(
+		name,
+		HandbookLayout.solve({
+			width = width,
+			height = height,
+			shelf = (Handbook.find(id)),
+			item = Traders.make(id, newUid),
+			scroll = 0,
+			solid = false,
+			wanted = false,
+			marked = function(item: any)
+				return mark(item), false
+			end,
+			have = if id == "copper_wire" then 3 else 0,
+			progress = grown,
+			home = Hideout.new(),
+			money = 61500,
+			keys = true,
+		}).sheet,
+		"#000"
+	)
+end
+do
+	local Mail = harness.shared("Progress/Mail")
+	local MailLayout = harness.shared("Progress/MailLayout")
+	local Parcels = harness.shared("Economy/Parcels")
+	local mail, day = Mail.new(), 1767200000
+	local mine = Quests.new()
+	local parcels = {}
+	local function sync(ago: number)
+		Mail.sync(mail, { progress = mine, traders = {}, parcels = parcels, now = day - ago })
+	end
+	local function done(id: string)
+		mine.quests[id] = { counts = {}, done = true }
+		mine.xp += Quests.get(id).reward.xp * 4
+	end
+	sync(3 * 86400)
+	done("qm_first")
+	sync(2 * 86400)
+	done("tinker_magazines")
+	done("qm_return")
+	sync(86400 + 5000)
+	local rifle = Traders.make("ar556_sentry", newUid)
+	local lost = { rifle, Traders.make("carrier_strake_op6", newUid), Traders.make("pack_assault", newUid) }
+	table.insert(parcels, Parcels.new("insurance", lost, day - 600, "p1"))
+	sync(3 * 3600)
+	done("ilse_bandages")
+	sync(5400)
+	Mail.add(mail, {
+		from = "market",
+		kind = "sold",
+		at = day - 2600,
+		count = 34500,
+		things = Mail.things({ Traders.make("optic_holo_box", newUid) }),
+	})
+	mine.xp += 9000
+	sync(300)
+	for name, from in { messages = "quartermaster", ["messages-insurance"] = "insurance" } do
+		save(
+			name,
+			MailLayout.solve({
+				width = width,
+				height = height,
+				unix = day,
+				list = mail.list,
+				read = { ilse = 99, broker = 99, [from] = 99 },
+				seen = mail.n - 6,
+				from = from,
+				up = 0,
+				parcels = parcels,
+				progress = mine,
+				traders = {},
+				marks = 61500,
+			}).sheet,
+			"#000"
+		)
+	end
+end
 local Place = harness.shared("Hideout/Place")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local rooms = Hideout.new()

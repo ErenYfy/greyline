@@ -7,11 +7,11 @@
 -- top left: the camera stands so that they fill it (Set.portrait).
 local Deals = require("./Deals")
 local Facts = require("../Items/Facts")
-local Gunsmith = require("../Gunsmith")
 local Items = require("../Items")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local LootRoll = require("../Inventory/LootRoll")
+local Kinds = require("./Kinds")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Quests = require("../Progress/Quests")
@@ -106,69 +106,6 @@ local ICONS: { [string]: string } = {
 	other = "electric_motor",
 	valuable = "gold_chain",
 }
-local KINDS: { [string]: string } = {
-	gun = "Guns",
-	magazine = "Magazines",
-	ammo = "Ammunition",
-	armor = "Armor",
-	worn = "Clothing",
-	bag = "Rigs and bags",
-	grenade = "Grenades",
-	melee = "Melee",
-	sight = "Sights",
-	mount = "Mounts and rails",
-	muzzle = "Muzzles",
-	barrel = "Barrels and receivers",
-	handguard = "Handguards",
-	grip = "Grips and bipods",
-	stock = "Stocks",
-	light = "Lights and lasers",
-	piece = "Small parts",
-	tool = "Tools",
-	quest = "For quests",
-	medical = "Medicine",
-	food = "Food",
-	key = "Keys",
-	case = "Cases",
-	box = "Ammunition boxes",
-	money = "Money",
-	other = "Other things",
-	valuable = "Valuables",
-	swap = "Swaps",
-}
-
--- Gun parts by where they go: one trader has hundreds. What isn't here is a small part.
-local PARTS: { [string]: string } = {
-	optic = "sight",
-	magnifier = "sight",
-	irons = "sight",
-	frontsight = "sight",
-	leaf = "sight",
-	mount = "mount",
-	offset = "mount",
-	magbase = "mount",
-	rail_seg = "mount",
-	rail_ext = "mount",
-	muzzle = "muzzle",
-	barrel = "barrel",
-	gasblock = "barrel",
-	gastube = "barrel",
-	receiver = "barrel",
-	slide = "barrel",
-	dustcover = "barrel",
-	tube = "barrel",
-	handguard = "handguard",
-	foregrip = "grip",
-	pistolgrip = "grip",
-	bipod = "grip",
-	stock = "stock",
-	cheek = "stock",
-	buttpad = "stock",
-	tactical = "light",
-	switch = "light",
-}
-local ORDER = { "sight", "mount", "muzzle", "barrel", "handguard", "grip", "stock", "light", "piece" }
-
 local MONEY = { marks = "Marks", crowns = "Crowns" }
 
 local WHY: { [string]: string } = {
@@ -215,12 +152,7 @@ function TraderLayout.steps(offer: Traders.Offer): (number, number)
 end
 
 local function kindOf(offer: Traders.Offer): string
-	if offer.wants then
-		return "swap"
-	end
-	local kind = Traders.kind(Items.get(offer.item) :: Types.Def)
-	local part = if kind == "part" then Gunsmith.part(offer.item) else nil
-	return if part then PARTS[part.kind] or "piece" else kind
+	return if offer.wants then "swap" else Kinds.of(offer.item)
 end
 
 type Size = { w: number, h: number }
@@ -301,7 +233,7 @@ local function shelfOf(trader: string, filter: string?, across: number): Shelf
 	-- Gun parts from the front to the back, before everything else.
 	local came = table.clone(kinds)
 	table.sort(kinds, function(a: string, b: string): boolean
-		local first, second = table.find(ORDER, a) or 99, table.find(ORDER, b) or 99
+		local first, second = table.find(Kinds.parts, a) or 99, table.find(Kinds.parts, b) or 99
 		if first == second then
 			return (table.find(came, a) :: number) < (table.find(came, b) :: number)
 		end
@@ -447,7 +379,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				fill = if on then Look.bone else Look.panel,
 				line = if on then Look.bone else Look.line,
 				over = if on then nil else Look.line,
-				text = if picture then nil elseif kind == "" then "All" else KINDS[kind],
+				text = if picture then nil elseif kind == "" then "All" else Kinds.names[kind],
 				look = true,
 				flat = on,
 				size = (if kind == "" then 24 else 19) * s,
@@ -480,7 +412,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			continue
 		end
 		if y + px(HEAD) > goods.y and y < bottom then
-			local what = if view.filter then `   {KINDS[view.filter]}` else ""
+			local what = if view.filter then `   {Kinds.names[view.filter]}` else ""
 			Look.words(sheet, goods.x, y + px(3), goods.w, s, `Level {l}{what}`, {
 				size = Look.small,
 				bold = l <= level,
@@ -670,6 +602,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local size = px(PART - 8)
 		local def = Items.get(id) :: Types.Def
 		Look.tile(sheet, x, at, size, size, s, { picture = id, sort = LootRoll.sort(def), name = "" })
+		Look.lookup(sheet, x, at, size, size, id)
 		local noteW = if note then Look.width(note, Look.small, s) + px(18) else 0
 		local start = size + px(14)
 		local room = w - start - noteW
@@ -777,6 +710,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			sort = LootRoll.sort(def),
 			name = "",
 		})
+		Look.lookup(sheet, x, at, w, pictureH, def.id)
 		at += pictureH + px(12)
 		local name = if total > 1 then `{Sheet.number(total)} x {def.name}` else def.name
 		local letters = math.min(34, 34 * w / math.max(1, Look.width(name, 34, s)))

@@ -76,7 +76,7 @@ end
 
 function MarketScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	seenAt = os.clock()
-	if seenAt - askedAt > AGAIN and level() >= Market.LEVEL then
+	if seenAt - askedAt > AGAIN then
 		look()
 	end
 	local sheet
@@ -180,6 +180,22 @@ local actions: { [string]: (arg: any) -> () } = {
 		Net.event("MarketAsk"):FireServer("close", id)
 	end,
 }
+
+-- With an item's id it opens at the offers of that, with "sell/uid" at a price for
+-- that thing of yours.
+function MarketScreen.open(id: string?): string?
+	local thing = string.match(id or "", "^sell/(.+)$")
+	if thing then
+		tab, sure, id = "add", nil, nil
+		actions.pick(thing)
+	end
+	local on = if id then Market.shelf(id) else nil
+	if on then
+		tab, shelf, only, kindsFrom = "browse", on, id, 0
+		open(1)
+	end
+	return nil
+end
 
 function MarketScreen.click(action: Sheet.Action)
 	local run = actions[action.name]

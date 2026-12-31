@@ -105,6 +105,16 @@ function Server.new(together: Shared?): any
 		while world.now < stop - 1e-9 do
 			local dt = world.frame or 1 / 60
 			world.now += dt
+			-- Their screens show the raid at once, but for those with `blind` (client/Curtain).
+			for _, player in world.players do
+				if player.Character ~= player.seen and not player.blind then
+					player.seen = player.Character
+					player.sees = world.now + 0.05
+				elseif player.sees and world.now >= player.sees and not player.blind then
+					player.sees = nil
+					world.ask(player, "RaidSeen")
+				end
+			end
 			if world.physics then
 				world.physics(dt)
 			end

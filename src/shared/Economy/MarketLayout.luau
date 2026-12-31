@@ -95,6 +95,7 @@ local function thing(
 	local px = area.px
 	local pictureW, pad = px(98), px(4)
 	Page.thing(sheet, area, x, y + pad, pictureW, h - pad * 2 - 1, item.id, nil, Shown.of(item))
+	Look.lookup(sheet, x, y + pad, pictureW, h - pad * 2 - 1, item.id)
 	Page.fit(
 		sheet,
 		x + pictureW + px(16),
@@ -107,8 +108,28 @@ local function thing(
 	)
 end
 
+-- Too low a level: they may look, and see what they will be able to buy.
+local function locked(view: View): boolean
+	return view.level < Market.LEVEL
+end
+
 -- In the strip along the top.
 local function tabs(sheet: Sheet.Sheet, area: Page.Area, view: View)
+	if locked(view) then
+		Page.chips(
+			sheet,
+			area.x,
+			area.s,
+			"Market",
+			{ { text = "Browse", action = { name = "tab", arg = "browse" } } },
+			1
+		)
+		local x = area.x + math.ceil(Look.width("Market", 34, area.s)) + area.px(210)
+		local y = math.floor((Look.NAV - Look.body * 1.2) / 2 * area.s)
+		local says = `You are level {view.level}. Buying and selling opens at level {Market.LEVEL}`
+		Look.words(sheet, x, y, area.px(900), area.s, says, { colour = Look.amber })
+		return
+	end
 	local names: { Tab } = { "browse", "mine", "add" }
 	Page.chips(sheet, area.x, area.s, "Market", {
 		{ text = "Browse", action = { name = "tab", arg = "browse" } },
@@ -347,10 +368,15 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 			Page.word(sheet, left, top, buttonW, h, s, "Your offer", { colour = Look.dim, align = "middle" })
 		else
 			Look.button(sheet, left, top + (h - buttonH) // 2, buttonW, buttonH, s, {
-				text = if sure then "Yes, buy it" else "Purchase",
+				text = if locked(view)
+					then `Level {Market.LEVEL}`
+					elseif sure then "Yes, buy it"
+					else "Purchase",
 				main = sure,
 				middle = true,
-				action = if can then { name = "buy", arg = { id = each.id, price = each.price } } else nil,
+				action = if can and not locked(view)
+					then { name = "buy", arg = { id = each.id, price = each.price } }
+					else nil,
 			})
 		end
 	end
@@ -694,38 +720,18 @@ local function sale(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 	others(sheet, area, view, x, under + px(24), w)
 end
 
-local function closed(sheet: Sheet.Sheet, area: Page.Area, view: View)
-	local s, px = area.s, area.px
-	local y = area.y + (area.bottom - area.y) // 2 - px(60)
-	y = Look.words(sheet, area.x, y, area.w, s, `The market opens at level {Market.LEVEL}`, {
-		size = 44,
-		bold = true,
-		align = "middle",
-	})
-	Look.words(
-		sheet,
-		area.x,
-		y + px(8),
-		area.w,
-		s,
-		`You are level {view.level}. Then you can buy from other players and sell what you found.`,
-		{ colour = Look.dim, align = "middle" }
-	)
-end
-
 function MarketLayout.solve(view: View): (Sheet.Sheet, Kinds?)
 	local sheet, area = Page.start(view.width, view.height, nil, Page.VEIL)
 	local stash = view.stash
 	local kinds: Kinds? = nil
 	if stash == nil then
 		Page.loading(sheet, area)
-	elseif view.level < Market.LEVEL then
-		closed(sheet, area, view)
 	else
 		local y = area.y
-		if view.tab == "mine" then
+		local tab: Tab = if locked(view) then "browse" else view.tab
+		if tab == "mine" then
 			mine(sheet, area, view, y)
-		elseif view.tab == "add" then
+		elseif tab == "add" then
 			tiles(sheet, area, view, y)
 			sale(sheet, area, view, y)
 		else
@@ -739,7 +745,7 @@ function MarketLayout.solve(view: View): (Sheet.Sheet, Kinds?)
 		marks = if stash then Money.has(stash) else nil,
 		news = view.news,
 	})
-	if stash and view.level >= Market.LEVEL then
+	if stash then
 		tabs(sheet, area, view)
 	end
 	return sheet, kinds

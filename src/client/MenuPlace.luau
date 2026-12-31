@@ -224,6 +224,7 @@ function MenuPlace.frame(
 	end
 	if place.figure then
 		place.figure.side = side or 0
+		place.figure.unarmed = turn ~= nil -- whoever is just being made: it would cover the chin
 		place.figure:frame(os.clock(), turn)
 		place.figure:show(not alone)
 	end

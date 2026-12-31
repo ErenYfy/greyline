@@ -116,10 +116,18 @@ local function bars(
 end
 
 -- One of two, side by side.
-local function switches(sheet: Sheet.Sheet, view: View, area: Page.Area, at: Column, y: number, title: string)
+local function switches(
+	sheet: Sheet.Sheet,
+	view: View,
+	area: Page.Area,
+	at: Column,
+	y: number,
+	title: string,
+	list: { Settings.Switch }
+)
 	local s, px = area.s, area.px
 	y = Look.heading(sheet, at.x, y, at.w, s, title) + px(6)
-	for _, each in Settings.SWITCHES do
+	for _, each in list do
 		rowOf(sheet, area, at, y, each.name, each.hint)
 		local on = (view.settings :: any)[each.id] == true
 		local w = px(BAR) // 2
@@ -217,9 +225,10 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 		local half = (w - px(GAP)) // 2
 		local left: Column, right: Column = { x = x, w = half }, { x = x + w - half, w = half }
 		local y = bars(sheet, view, area, left, area.y, "What you see", Settings.VIEW)
-		bars(sheet, view, area, left, y, "Mouse", Settings.MOUSE)
+		y = bars(sheet, view, area, left, y, "Mouse", Settings.MOUSE)
+		switches(sheet, view, area, left, y, "On the screen in a raid", Settings.SCREEN)
 		y = bars(sheet, view, area, right, area.y, "Sound", Settings.VOLUME)
-		switches(sheet, view, area, right, y, "Hold or press")
+		switches(sheet, view, area, right, y, "Hold or press", Settings.SWITCHES)
 	else
 		keys(sheet, view, area, x, area.y, w)
 	end

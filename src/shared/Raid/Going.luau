@@ -59,18 +59,9 @@ local WEATHER: { [string]: string } = {
 	fog = "Fog",
 }
 
-function Going.sky(unix: number): string
-	return WEATHER[Sky.weather(unix).kind]
-end
-
--- "Night" and so on, for a time like 16.5.
-function Going.daytime(hour: number): string
-	if hour < 5.2 or hour >= 19.3 then
-		return "Night"
-	elseif hour < 9 then
-		return "Morning"
-	end
-	return if hour < 16.8 then "Day" else "Evening"
+-- `kind` is what the weather really is, where somebody chose it.
+function Going.sky(unix: number, kind: any?): string
+	return WEATHER[kind] or WEATHER[Sky.weather(unix).kind]
 end
 
 function Going.alone(view: View): boolean

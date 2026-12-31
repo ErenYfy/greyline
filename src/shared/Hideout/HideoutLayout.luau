@@ -44,6 +44,7 @@ local GAP, PAD = Rows.GAP, Rows.PAD
 local CARD = 60 -- how high a thing to make is, at least
 local PANEL = 780 -- how wide a room's panel is
 local TILE = { w = 100, h = 108, gap = 6, name = 28 } -- of a room, at most
+local CHIP = 34 -- how high the name of a room is, where the room is
 local ABOVE = 14 -- free space over the row
 
 -- What a room is called on its tile, and a thing that says what it is.
@@ -145,31 +146,68 @@ local function known(state: Hideout.State, id: string): boolean
 	return Place.known(id, state.rooms)
 end
 
--- The room's own picture where it is, small, with the colour of what goes on
--- there under it, and the name of the one the mouse is on.
-local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
+type Chip = { room: Hideout.Room, x: number, y: number, w: number, h: number, what: Going?, level: number }
+
+-- Where each room's picture and name go: at its own place, or right under or over
+-- another one that is there already.
+local function chips(view: View, state: Hideout.State, area: Page.Area): { Chip }
 	local s, px = area.s, area.px
+	local list: { Chip } = {}
 	local spots: { [string]: { x: number, y: number } } = view.spots or {}
 	for _, room in Hideout.list do
 		local spot = spots[room.id]
 		if spot == nil or spot.y > area.bottom or spot.y < area.y then
 			continue
 		end
-		local what, level = going(view, state, room.id), Hideout.level(state, room.id)
-		local size = px(if what then 40 else 32)
-		local x, y = math.floor(spot.x - size / 2), math.floor(spot.y - size / 2)
+		local h = px(CHIP)
+		local w = h + math.ceil(Look.width(TILES[room.id].name, Look.small, s)) + px(18)
+		local x = math.floor(math.clamp(spot.x - w / 2, 0, view.width - w))
+		local y = math.floor(spot.y - h / 2)
+		local function free(at: number): boolean
+			for _, each in list do
+				if x < each.x + each.w and each.x < x + w and at < each.y + each.h and each.y < at + h then
+					return false
+				end
+			end
+			return true
+		end
+		for i = 0, 6 do
+			local by = (i + 1) // 2 * (if i % 2 == 1 then 1 else -1) * (h + px(3))
+			if free(y + by) then
+				y += by
+				break
+			end
+		end
+		local level = Hideout.level(state, room.id)
+		table.insert(
+			list,
+			{ room = room, x = x, y = y, w = w, h = h, what = going(view, state, room.id), level = level }
+		)
+	end
+	return list
+end
+
+-- The room's own picture and name where it is, with the colour of what goes on
+-- there under it, and more about the one the mouse is on.
+local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
+	local s, px = area.s, area.px
+	local spots: { [string]: { x: number, y: number } } = view.spots or {}
+	for _, chip in chips(view, state, area) do
+		local x, y, w, h, what = chip.x, chip.y, chip.w, chip.h, chip.what
+		local built = chip.level > 0
+		local on = view.pointed == chip.room.id
 		table.insert(
 			sheet,
 			{
 				x = x,
 				y = y,
-				w = size,
-				h = size,
+				w = w,
+				h = h,
 				fill = Look.back,
-				fade = 0.25,
-				line = if what then COLOURS[what] else Look.line,
+				fade = if built or on then 0.1 else 0.18,
+				line = if on then Look.bone elseif what then COLOURS[what] else Look.line,
 				over = Look.line,
-				action = { name = "room", arg = room.id },
+				action = { name = "room", arg = chip.room.id },
 			} :: Sheet.Element
 		)
 		table.insert(
@@ -177,15 +215,20 @@ local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area:
 			{
 				x = x,
 				y = y,
-				w = size,
-				h = size,
-				picture = TILES[room.id].like,
+				w = h,
+				h = h,
+				picture = TILES[chip.room.id].like,
 				pad = 0.1,
-				fade = if level > 0 then 0 else 0.6,
+				fade = if built then 0 else 0.35,
 			} :: Sheet.Element
 		)
+		Page.word(sheet, x + h + px(6), y, w - h - px(6), h, s, TILES[chip.room.id].name, {
+			size = Look.small,
+			bold = built,
+			colour = if built or on then Look.text else Look.dim,
+		})
 		if what then
-			Sheet.box(sheet, x, y + size - px(4), size, px(4), COLOURS[what])
+			Sheet.box(sheet, x, y + h - px(4), w, px(4), COLOURS[what])
 		end
 	end
 	local room = if view.pointed then Hideout.room(view.pointed) else nil
@@ -271,7 +314,7 @@ local function row(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: P
 				h = h - foot - px(14),
 				picture = tile.like,
 				pad = 0.12,
-				fade = if level > 0 then 0 else 0.72,
+				fade = if level > 0 then 0 else 0.5,
 			} :: Sheet.Element
 		)
 		if on then
@@ -454,6 +497,7 @@ local function upgrade(
 				name = def.short,
 				fade = if have >= need.count then nil else 0.35,
 			})
+			Look.lookup(sheet, at, below, slot, slot, need.id)
 		end
 		Look.words(sheet, at, below + slot + px(3), slot, s, `{have}/{need.count}`, {
 			size = Look.small,
@@ -506,6 +550,7 @@ local function card(
 	Look.surface(sheet, x, y, w, h)
 	local size, middle = h - px(8), y + h // 2
 	Rows.thing(sheet, area, x + px(4), y + px(4), size, gives.id, gives.count)
+	Look.lookup(sheet, x + px(4), y + px(4), size, size, gives.id)
 	local side = px(116)
 	local tx, bx = x + px(4) + size + px(12), x + w - side - px(8)
 	-- What goes in: small tiles with how many of them you have.
@@ -516,6 +561,7 @@ local function card(
 		local have = Deals.has(stash, need.id)
 		has = has and have >= need.count
 		Rows.thing(sheet, area, nx, middle - small // 2, small, need.id)
+		Look.lookup(sheet, nx, middle - small // 2, small, small, need.id)
 		Look.words(
 			sheet,
 			nx + small + px(7),

@@ -29,6 +29,7 @@ local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
 local Pointer = require("./Pointer")
@@ -37,7 +38,9 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local Settings = require("./Settings")
 local SheetView = require("./SheetView")
+local Speed = require("./Speed")
 local Sky = require(ReplicatedStorage.Shared.Sky)
 local Treating = require("./Health/Treating")
 local Tripwires = require("./Tripwires")
@@ -210,7 +213,9 @@ end
 -- "Evening, 16:49, rain"
 local function when(): string
 	local hour = Lighting.ClockTime
-	return `{Going.daytime(hour)}, {Sky.clock(hour)}, {string.lower(Going.sky(now()))}`
+	return `{Night.word(hour)}, {Sky.clock(hour)}, {string.lower(
+		Going.sky(now(), workspace:GetAttribute("Sky"))
+	)}`
 end
 
 -- The first words wait until the loading screen (src/first) is gone.
@@ -233,7 +238,7 @@ local function status(): StatusLayout.Status
 		return { bodyFade = 1, stance = "stand", legs = 100, arms = 100 }
 	end
 	local body = Health.body()
-	if body and not body.dead and StatusLayout.hurt(body) then
+	if body and not body.dead and (StatusLayout.hurt(body) or Settings.get().bodyShown) then
 		hurtAt = os.clock()
 	end
 	local breath = Mover.stamina()
@@ -440,6 +445,7 @@ function RaidHud.start()
 			ride = Ending.ride(),
 			mark = Ending.mark(),
 			status = status(),
+			frames = if Settings.get().speedShown then Speed.frames() else nil,
 		})
 		local at = Pointer.at()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)

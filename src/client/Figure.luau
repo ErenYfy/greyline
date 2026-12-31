@@ -24,6 +24,7 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 export type Figure = {
 	side: number, -- studs beside its place
+	unarmed: boolean, -- the gun is put away
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
@@ -87,6 +88,7 @@ function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figur
 		came = nil :: number?, -- when they were all here
 		began = nil :: number?,
 		side = 0,
+		unarmed = false,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
 		gear = nil :: Instance?,
@@ -286,7 +288,7 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 		pose = Stand.trade(seconds)
 	else
 		arm(self)
-		pose = Stand.pose(self.gun, seconds)
+		pose = Stand.pose(if self.unarmed then nil else self.gun, seconds)
 	end
 	patience(self, gear)
 	-- Beside its place, and turned on the spot.
@@ -297,6 +299,11 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 	end
 	for _, each in self.worn do
 		each.part.CFrame = aside * pose.parts[each.body] * each.at
+	end
+	for _, piece in self.pieces do
+		if not self.patient then
+			piece.part.LocalTransparencyModifier = if self.unarmed then 1 else 0
+		end
 	end
 	local gun = pose.gun
 	if gun then

@@ -364,6 +364,9 @@ return {
 				return actions, kinds, words
 			end
 			-- Only what they have the Marks for can be bought.
+			local seen, _, told = solve({ level = 3, tab = "add" })
+			assert(seen.shelf and seen.buy == nil and seen.sell == nil, "too low a level only looks")
+			assert(string.find(told, "level 10", 1, true))
 			local actions, kinds = solve({})
 			assert(#actions.buy == 10 and #actions.shelf == #Market.SHELVES and #actions.sort == 3)
 			assert(kinds and kinds.most > 0)

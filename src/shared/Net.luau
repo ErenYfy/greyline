@@ -40,6 +40,7 @@ export type Name =
 	| "RaidUse" -- client: open, pay or call at the extract I stand in
 	| "RaidResult" -- server to owner: how it ended, see RaidFlow.Result
 	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
+	| "RaidSeen" -- client: the raid is on the screen now, see client/Curtain
 	| "RaidLeave" -- client: done with the result, back to the lobby
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
@@ -75,6 +76,7 @@ export type Name =
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
+	| "Mail" -- client: whose letters I read · server to owner: all letters, and what was read by who wrote
 	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {
@@ -110,6 +112,7 @@ local NAMES: { Name } = {
 	"RaidExit",
 	"RaidUse",
 	"RaidResult",
+	"RaidSeen",
 	"RaidLeave",
 	"RaidWatch",
 	"LobbyState",
@@ -146,6 +149,7 @@ local NAMES: { Name } = {
 	"QuickKeys",
 	"Wanted",
 	"GunBuilds",
+	"Mail",
 	"DoorUse",
 }
 
@@ -173,6 +177,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Soldier = true,
 	InventoryAsk = true,
 	RaidUse = true,
+	RaidSeen = true,
 	RaidLeave = true,
 	RaidWatch = true,
 	RaidReturn = true,
@@ -189,6 +194,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	QuickKeys = true,
 	Wanted = true,
 	GunBuilds = true,
+	Mail = true,
 	DoorUse = true,
 	Settings = true,
 	Callout = true,

@@ -54,7 +54,7 @@ local function prey(): { Enemy.Prey }
 		end
 	end
 	for _, model in models do
-		if Health.alive(model) then
+		if Health.alive(model) and not Health.sheltered(model) then
 			local head = model:FindFirstChild("Head") :: BasePart?
 			local chest = model:FindFirstChild("UpperTorso") :: BasePart?
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
