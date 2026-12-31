@@ -31,6 +31,8 @@ export type Zone = {
 	h: number,
 	label: string?, -- slots: what goes there
 	like: string?, -- and an item that does
+	unseen: ("now" | "later" | "same")?, -- not all of it is known: it is being searched
+	-- now or waits for that. "same" for its other pouches.
 }
 
 export type Tile = {
@@ -259,6 +261,8 @@ function InventoryLayout.note(item: Item): string
 			then ` · {math.floor(item.durability :: number)}%`
 			else ""
 		return (if mag or def.holds then tostring(rounds) else "NO MAG") .. worn
+	elseif def.pack then -- a shut box: how many are in it
+		return tostring(def.pack.count)
 	elseif def.stack > 1 then
 		return tostring(Inventory.count(item))
 	elseif def.armor and item.durability then
@@ -602,11 +606,17 @@ function InventoryLayout.solve(input: Input): Layout
 		local first, right, lowest = x, box.x + box.w, y
 		local across = if Roots[holder.id] then Roots[holder.id].across else nil
 		local filled: { { Types.Placed } } = holder.grids or {}
+		local now = root.finding ~= nil and root.finding.holder == holder.uid
+		local asks = not now -- one of them has the button, one where nothing lies yet
 		for g, shape in shapes do
 			local tall = math.min(shape.h, rows or shape.h)
 			local below = across ~= nil and (g - 1) % across == 0
 			if x > first and (below or x + shape.w * cell > right) then
 				x, y = first, lowest + gap
+			end
+			local unseen: ("now" | "later" | "same")? = nil
+			if holder.searching then
+				unseen = if now then "now" elseif asks and #(filled[g] or {}) == 0 then "later" else "same"
 			end
 			table.insert(layout.zones, {
 				column = column,
@@ -619,7 +629,20 @@ function InventoryLayout.solve(input: Input): Layout
 				y = y,
 				w = shape.w * cell,
 				h = tall * cell,
+				unseen = unseen,
 			})
+			if unseen == "later" then
+				asks = false
+				table.insert(layout.seekers, {
+					column = column,
+					root = root.uid,
+					uid = holder.uid,
+					x = x,
+					y = y,
+					w = shape.w * cell,
+					h = tall * cell,
+				})
+			end
 			for _, placed in filled[g] or {} do
 				local w, h = Inventory.size(placed.item, placed.turned)
 				tile(
@@ -847,10 +870,11 @@ function InventoryLayout.closerAt(layout: Layout, x: number, y: number): string?
 	return nil
 end
 
--- The pocket, rig or bag to search whose name is at a point.
+-- The pocket, rig or bag to search whose name, or place that wasn't gone through, is
+-- at a point. What was found there already can still be taken.
 function InventoryLayout.seekerAt(layout: Layout, x: number, y: number): Seeker?
 	for _, seeker in layout.seekers do
-		if reachable(layout, seeker, x, y) then
+		if reachable(layout, seeker, x, y) and InventoryLayout.tileAt(layout, x, y) == nil then
 			return seeker
 		end
 	end

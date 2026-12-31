@@ -607,6 +607,31 @@ function Look.grid(sheet: Sheet.Sheet, x: number, y: number, columns: number, ro
 	end
 end
 
+-- A magnifying glass, `size` wide and high.
+function Look.glass(sheet: Sheet.Sheet, x: number, y: number, size: number)
+	local round = math.floor(size * 0.62)
+	local thick = math.max(2, math.floor(size * 0.12))
+	add(sheet, { x = x + thick, y = y + thick, w = round, h = round, round = round / 2, fill = Look.bone })
+	local hole = round - thick * 2
+	add(sheet, {
+		x = x + thick * 2,
+		y = y + thick * 2,
+		w = hole,
+		h = hole,
+		round = hole / 2,
+		fill = Look.cell,
+	})
+	local long = size * 0.42
+	add(sheet, {
+		x = x + size * 0.79 - long / 2,
+		y = y + size * 0.79 - thick / 2,
+		w = long,
+		h = thick * 1.2,
+		turn = 45,
+		fill = Look.bone,
+	})
+end
+
 -- How far a list is scrolled. Nothing when it all fits.
 function Look.scroll(
 	sheet: Sheet.Sheet,

@@ -257,6 +257,59 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	return sheet
 end
 
+-- A dark, hatched cover over cells nobody has looked into yet, so they aren't taken
+-- for empty ones, and on what waits for it a button that has it searched.
+local function unseen(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	zone: InventoryLayout.Zone,
+	cell: number,
+	s: number
+)
+	add(sheet, { x = x + 1, y = y + 1, w = zone.w - 1, h = zone.h - 1, fill = Look.back, fade = 0.3 })
+	local long = cell * math.sqrt(2)
+	for i = 0, zone.cols * zone.rows - 1 do
+		add(sheet, {
+			x = x + (i % zone.cols + 0.5) * cell - long / 2,
+			y = y + (i // zone.cols + 0.5) * cell,
+			w = long,
+			h = 1,
+			turn = -45,
+			fill = Look.line,
+			fade = 0.35,
+		})
+	end
+	if zone.unseen ~= "later" then
+		return
+	end
+	local size = math.floor(math.min(26 * s, cell * 0.5))
+	local text = InventoryLayout.SEARCH
+	local gap = math.floor(10 * s)
+	local wordW = Look.width(text, Look.body, s)
+	local w, h = size + gap + wordW + math.floor(28 * s), math.floor(40 * s)
+	local full = w < zone.w - 4 * s
+	w = if full then w else math.min(h, cell - 2)
+	h = math.min(h, cell - 2)
+	local left, top = math.floor(x + (zone.w - w) / 2), math.floor(y + (zone.h - h) / 2)
+	add(sheet, { x = left, y = top, w = w, h = h, fill = Look.cell, line = Look.dim, over = Look.line })
+	local iconX = if full then left + math.floor(14 * s) else math.floor(left + (w - size) / 2)
+	Look.glass(sheet, iconX, math.floor(top + (h - size) / 2), size)
+	if full then
+		add(sheet, {
+			x = iconX + size + gap,
+			y = top,
+			w = wordW + math.floor(8 * s),
+			h = h,
+			text = text,
+			look = true,
+			size = Look.body * s,
+			colour = Look.text,
+			bold = true,
+		})
+	end
+end
+
 function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheets
 	local s = layout.scale
 	local columns: { [Column]: Sheet.Sheet } = { worn = {}, carried = {}, other = {} }
@@ -309,6 +362,9 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			})
 		else
 			Look.grid(columns[zone.column], x, y, zone.cols, zone.rows, layout.cell)
+			if zone.unseen then
+				unseen(columns[zone.column], x, y, zone, layout.cell, s)
+			end
 		end
 	end
 	for _, tile in layout.tiles do

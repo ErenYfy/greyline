@@ -257,6 +257,7 @@ else
 		found(new("fuel_canister")),
 		found(new("optic_holo_box")),
 		found(new("coffee_can")),
+		found(new("ammobox_545")),
 	})
 	-- As somebody sees it who is at the rig and has the backpack still to do.
 	local pack, pills = new("daypack"), new("painkillers")
