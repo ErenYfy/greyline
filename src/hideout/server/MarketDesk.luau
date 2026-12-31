@@ -345,8 +345,8 @@ end
 local function ask(player: Player, what: unknown, a: any, b: any, c: any, d: any)
 	if not limit:allow(player, os.clock()) or Saves.data(player) == nil then
 		return
-	elseif Progress.level(player) < Market.LEVEL then
-		return
+	elseif what ~= "look" and Progress.level(player) < Market.LEVEL then
+		return -- everybody may see what there is
 	end
 	if what == "look" then
 		if isShelf(a) and (b == nil or Validate.string(b, 64)) and Validate.number(c, 1, 1000) then
