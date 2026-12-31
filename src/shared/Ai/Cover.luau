@@ -6,7 +6,10 @@ export type Spot = {
 	low: boolean, -- hidden only when crouched; stand up to shoot
 	peek: Vector3, -- where to stand to shoot (the same place for low cover)
 	lean: Vector3?, -- and the way to lean there: the body stays behind it
+	under: Peek?, -- or this, staying crouched: round the end of it, or low at the corner
 }
+
+export type Peek = { at: Vector3, lean: Vector3 }
 
 export type Map = {
 	-- True when a bullet gets from one point to the other.
@@ -25,6 +28,9 @@ Cover.CHEST = Vector3.new(0, 3.2, 0)
 
 -- How far the head and the gun come over when they lean (Movement.LEAN).
 Cover.LEAN, Cover.LEAN_GUN = 0.85, 0.5
+
+-- Eye and gun of somebody crouched, a bit low to be sure.
+local DOWN_EYE, DOWN_GUN = Vector3.new(0, 2.9, 0), Vector3.new(0, 2.3, 0)
 
 local KNEE = Vector3.new(0, 1.2, 0)
 
@@ -81,6 +87,29 @@ local function peekFrom(map: Map, at: Vector3, low: boolean, threat: Vector3): (
 	return nil, nil
 end
 
+-- Where they can shoot from without getting up.
+local function under(map: Map, at: Vector3, threat: Vector3): Peek?
+	local toward = (threat - at) * Vector3.new(1, 0, 1)
+	if toward.Magnitude < 0.01 then
+		return nil
+	end
+	local side = toward.Unit:Cross(Vector3.yAxis)
+	for _, step in SHORT_STEPS do
+		for _, way in { side, -side } do
+			local out = map.ground(at + way * step)
+			if
+				out
+				and map.clear(out + DOWN_EYE + way * (Cover.LEAN - SLACK), threat)
+				and map.clear(out + DOWN_GUN + way * (Cover.LEAN_GUN - SLACK), threat)
+				and map.clear(at + KNEE, out + KNEE)
+			then
+				return { at = out, lean = way }
+			end
+		end
+	end
+	return nil
+end
+
 -- The same cover, but up on the other side of it, or a few steps further along
 -- when it's low. Nil when there is only one way.
 function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot?
@@ -98,7 +127,7 @@ function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot
 			local low = map.clear(threat, at + Cover.EYE)
 			local peek, lean = peekFrom(map, at, low, threat)
 			if peek and (peek - spot.peek).Magnitude > ELSEWHERE then
-				return { position = at, low = low, peek = peek, lean = lean }
+				return { position = at, low = low, peek = peek, lean = lean, under = under(map, at, threat) }
 			end
 		end
 	end
@@ -159,7 +188,8 @@ function Cover.find(
 		end
 		local peek, lean = peekFrom(map, try.at, try.low, threat)
 		if peek then
-			return { position = try.at, low = try.low, peek = peek, lean = lean }
+			local below = under(map, try.at, threat)
+			return { position = try.at, low = try.low, peek = peek, lean = lean, under = below }
 		end
 	end
 	-- Nothing to shoot from. Hiding is still better than standing there.

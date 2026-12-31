@@ -55,7 +55,8 @@ local function film(job: string, index: number): any
 	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
 	local motion, reflex = BodyMotion.new(), Reflex.new(index * 7.31, words[4])
 	motion.seed = index * 7.31
-	local how: any = { speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0, turn = 0, lean = 0 }
+	local how: any =
+		{ speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0, turn = 0, lean = 0 }
 	local pace, aim, facing = 0, 0, 0
 	local ground, frames, nextFrame, label = Vector3.zero, {}, 0, ""
 	local solved: any

@@ -86,6 +86,7 @@ export type Fight = {
 	spot: Cover.Spot?,
 	phase: "go" | "hide" | "peek",
 	till: number, -- when the phase ends
+	under: boolean?, -- this time it stays crouched for it
 	empty: number, -- peeks in a row without seeing anyone
 	role: ("hold" | "flank" | "push")?,
 	straight: boolean, -- close enough to leave its lane and go right at them
