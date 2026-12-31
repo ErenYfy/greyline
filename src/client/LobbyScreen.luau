@@ -23,6 +23,7 @@ local IntroScreen = require("./IntroScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local MailScreen = require("./MailScreen")
 local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
@@ -79,6 +80,7 @@ local PAGES: { [string]: Page } = {
 	insurance = InsuranceScreen,
 	intro = IntroScreen,
 	market = MarketScreen,
+	messages = MailScreen,
 	player = PlayerScreen,
 	quests = QuestScreen,
 	settings = SettingsScreen,
@@ -102,7 +104,9 @@ end
 
 local function notes(): { [string]: string }
 	local done, waiting, rooms = questsReady(), InsuranceScreen.waiting(), HideoutScreen.waiting()
+	local letters = MailScreen.unread()
 	return {
+		messages = if letters > 0 then `{letters} new` else nil,
 		quests = if done > 0 then `{done} done` else nil,
 		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
@@ -157,6 +161,8 @@ local function press(action: Sheet.Action)
 		go("market", action.arg)
 	elseif action.name == "shop" then
 		go("traders", action.arg)
+	elseif action.name == "quest" then
+		go("quests", action.arg)
 	elseif page then
 		if action.name == "back" or PAGES[page].click(action) == false then
 			leave()

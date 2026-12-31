@@ -29,6 +29,7 @@ local PAGES = {
 	insurance = "InsuranceScreen",
 	intro = "IntroScreen",
 	market = "MarketScreen",
+	messages = "MailScreen",
 	player = "PlayerScreen",
 	quests = "QuestScreen",
 	settings = "SettingsScreen",

@@ -14,6 +14,7 @@ local QuestLayout = require(ReplicatedStorage.Shared.Progress.QuestLayout)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local Traders = require(ReplicatedStorage.Shared.Traders)
 
 local QuestScreen = {}
 
@@ -69,7 +70,13 @@ function QuestScreen.shot(screen: Vector2, pan: Vector2): Set.Shot
 	return QuestLayout.shot(screen.X, screen.Y, page.X, page.Y, pan.X, pan.Y)
 end
 
-function QuestScreen.open(): string?
+-- With the id of a quest it opens there, with a trader's all of theirs are shown.
+function QuestScreen.open(at: string?): string?
+	if at and Quests.get(at) then
+		filter, trader, chosen = "all", nil, at
+	elseif at and Traders.get(at) then
+		filter, trader, chosen = "all", at :: any, nil
+	end
 	open, scroll, gun, sure = true, 0, nil, false
 	return nil
 end

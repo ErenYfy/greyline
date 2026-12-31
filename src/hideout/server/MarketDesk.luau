@@ -10,6 +10,7 @@ local Home = require(ServerScriptService.Common.Home)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Mail = require(ReplicatedStorage.Shared.Progress.Mail)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local MarketStore = require("./MarketStore")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
@@ -80,6 +81,13 @@ local function close(player: Player, own: Market.Mine)
 	if sold then
 		table.insert(data.ends, { shelf = own.shelf, offer = own.id, bought = false })
 		Progress.say(player, `{name(own.item)} was sold`)
+		Mail.add(data.mail, {
+			from = "market",
+			kind = "sold",
+			at = os.time(),
+			count = own.price,
+			things = (Mail.things({ own.item })),
+		})
 		deliver(player.UserId, player, Money.make(own.price, Saves.newUid))
 	else
 		deliver(player.UserId, player, { own.item })

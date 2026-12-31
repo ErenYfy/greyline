@@ -114,7 +114,7 @@ return {
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 24)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 26)
 		end
 	end,
 	["a bar can be dragged, past its ends too"] = function()

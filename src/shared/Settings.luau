@@ -12,6 +12,9 @@ export type Settings = {
 	bob: number, -- how much the head goes with every step, 0 to 1
 	aimPress: boolean, -- one press aims and the next one stops
 	leanPress: boolean,
+	runPress: boolean,
+	bodyShown: boolean, -- the small body at the bottom left, also when nothing is wrong
+	speedShown: boolean, -- pictures a second
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
 }
@@ -122,6 +125,31 @@ Settings.SWITCHES = {
 		off = "Hold",
 		on = "Press once",
 	},
+	{
+		id = "runPress",
+		name = "Run",
+		hint = "Press once: until you press it again or aim",
+		off = "Hold",
+		on = "Press once",
+	},
+} :: { Switch }
+
+-- What stands on the screen in a raid.
+Settings.SCREEN = {
+	{
+		id = "bodyShown",
+		name = "Your body",
+		hint = "The small one at the bottom left",
+		off = "When it's hurt",
+		on = "Always",
+	},
+	{
+		id = "speedShown",
+		name = "Frames a second",
+		hint = "How fast the game runs here",
+		off = "Hidden",
+		on = "Shown",
+	},
 } :: { Switch }
 
 local function fit(range: Range, value: unknown): number
@@ -140,8 +168,10 @@ function Settings.clean(raw: unknown): Settings
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
 	}
-	for _, switch in Settings.SWITCHES do
-		new[switch.id] = from[switch.id] == true
+	for _, list in { Settings.SWITCHES, Settings.SCREEN } do
+		for _, switch in list do
+			new[switch.id] = from[switch.id] == true
+		end
 	end
 	for _, list in { Settings.MOUSE, Settings.VOLUME, Settings.VIEW } do
 		for _, range in list do

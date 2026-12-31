@@ -809,6 +809,7 @@ Look.pages = {
 	{ page = "market", text = "Market" },
 } :: { Page }
 Look.more = {
+	{ page = "messages", text = "Messages" },
 	{ page = "player", text = "Profile" },
 	{ page = "uniform", text = "Uniform" },
 	{ page = "handbook", text = "Handbook" },
