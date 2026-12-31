@@ -182,6 +182,13 @@ function Gunner.fired(g: Gunner, skill: Kinds.Skill, distance: number, random: (
 	end
 end
 
+-- Studs from which on nobody shoots with it: shot flies wide.
+local SHOT, SLUGS = 105, "12"
+
+function Gunner.reach(caliber: string): number?
+	return if caliber == SLUGS then SHOT else nil
+end
+
 -- True when one of these people (friends) stands in the line of fire.
 function Gunner.inTheWay(people: { Vector3 }, origin: Vector3, direction: Vector3, reach: number): boolean
 	local level = direction * Vector3.new(1, 0, 1)

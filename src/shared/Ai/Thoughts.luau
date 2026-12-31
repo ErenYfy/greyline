@@ -56,6 +56,7 @@ export type Body = {
 	grenades: { [string]: boolean }, -- which sorts it has: frag, flash, smoke
 	stuck: boolean, -- can't get where it was told to go
 	armed: boolean, -- has a gun; a blade is all the others have
+	reach: number?, -- studs from which on it holds its fire: the gun is no good further off
 }
 
 export type Pace = "walk" | "jog" | "run"

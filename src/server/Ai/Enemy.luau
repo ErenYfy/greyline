@@ -527,6 +527,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		},
 		stuck = e.walker.stuck,
 		armed = arms ~= nil,
+		reach = if arms then Gunner.reach(arms.gun.caliber) else nil,
 	})
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)

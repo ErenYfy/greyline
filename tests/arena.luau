@@ -672,6 +672,7 @@ function arena.step(self: any)
 				},
 				stuck = p.stuck == true,
 				armed = p.armed,
+				reach = if p.side == "enemy" then Gunner.reach(p.gun.caliber) else nil,
 			})
 			if p.plan then
 				p.order = p.plan(self, p, p.order)

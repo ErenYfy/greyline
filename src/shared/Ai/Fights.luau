@@ -463,6 +463,10 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 
 	local order: Order? = Natures.fight(m, w, b, c, f.since)
+	local far = m.kind.reach or b.reach
+	if order == nil and far and distance > far and (c.visible or w.now - c.seenAt < LOST) then
+		order = Natures.away(m, w, b, c) -- waits where they can't see it, or gets closer unseen
+	end
 	if order then
 		-- Knows what to do already.
 		leaveCover(f, false)
@@ -507,7 +511,7 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 	assert(order, "no decision")
 	keepApart(w, b, order, c)
-	if m.kind.reach and distance > m.kind.reach then
+	if far and distance > far then
 		order.target, order.blind = nil, false
 	end
 	order.throw = order.throw or throwing(m, w, b, f, c)
