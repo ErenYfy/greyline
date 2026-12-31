@@ -476,6 +476,8 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)
 	end
 	e.model:SetAttribute("Crouched", order.crouch)
+	local lean = if order.lean then order.lean:Dot(e.gunner.direction:Cross(Vector3.yAxis)) else 0
+	e.model:SetAttribute("Lean", if math.abs(lean) > 0.5 then math.sign(lean) else 0)
 	if order.say then
 		-- What it shouts, without a sound. The number makes every shout a new one.
 		e.words += 1

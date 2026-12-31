@@ -232,11 +232,15 @@ function arena.add(self: any, spec: any): any
 end
 
 local function eyeOf(p: any): any
-	return p.position + (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+	return p.position
+		+ (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+		+ (p.lean or Vector3.zero) * Cover.LEAN
 end
 
 local function chestOf(p: any): any
-	return p.position + (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+	return p.position
+		+ (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+		+ (p.lean or Vector3.zero) * Cover.LEAN_GUN
 end
 
 function arena.world(self: any, p: any): any
@@ -667,6 +671,7 @@ function arena.step(self: any)
 		else
 			p.searching = nil
 		end
+		p.lean = order.lean
 		p.crouched = order.crouch and (order.move == nil or order.state == "creep")
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
