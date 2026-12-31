@@ -8,8 +8,10 @@ local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Here = require("../Map/Here")
 local Roots = require("./Roots")
 local Sizes = require("../View/Sizes")
+local There = require("../Items/There")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
@@ -99,6 +101,17 @@ local RUBBISH: { [string]: number } = {
 }
 
 -- LootPoint's `Kind` attribute, and what Map/Furniture has in its spaces.
+-- The heavy things the hideout asks for: where people worked, not in a chest.
+local WORKSHOP: { [string]: number } = {
+	car_battery = 0.75,
+	electric_motor = 0.42,
+	relay_board = 0.35,
+	gas_analyser = 0.12,
+	copper_wire = 1.2,
+	bolts_box = 0.9,
+	wrench_adjust = 0.5,
+}
+
 local places: { [string]: Place } = {
 	shelf = {
 		empty = 0.45,
@@ -117,8 +130,18 @@ local places: { [string]: Place } = {
 		},
 	},
 	kitchen = { empty = 0.35, rarity = 1, sorts = { food = 10, tool = 1, blade = 0.3, valuable = 0.3 } },
-	medical = { empty = 0.35, rarity = 0.9, sorts = { medical = 10, money = 0.4, device = 0.1 } },
-	tools = { empty = 0.4, rarity = 1, sorts = { tool = 9, box = 0.5, part = 1, blade = 0.5, device = 0.3 } },
+	medical = {
+		empty = 0.35,
+		rarity = 0.9,
+		sorts = { medical = 10, money = 0.4, device = 0.1 },
+		also = { lab_flask = 0.25 },
+	},
+	tools = {
+		empty = 0.4,
+		rarity = 1,
+		sorts = { tool = 9, box = 0.5, part = 1, blade = 0.5, device = 0.3 },
+		also = WORKSHOP,
+	},
 	clothes = {
 		empty = 0.4,
 		rarity = 1,
@@ -188,7 +211,7 @@ local places: { [string]: Place } = {
 		rolls = { 2, 4 },
 		rarity = 0.55,
 		sorts = { ammo = 4, box = 6, magazine = 1.5, grenade = 1 },
-		also = { case_ammo = 0.05 },
+		also = { case_ammo = 0.008 },
 	},
 	-- The crate from the plane (Raid/Supply).
 	supply = {
@@ -230,6 +253,20 @@ local places: { [string]: Place } = {
 			pocket_compass = 0.1,
 			silver_coin = 0.15,
 			melee_k4 = 0.15,
+		},
+	},
+	-- the one table where somebody put down what was dear to them,
+	keepsake = {
+		empty = 0.35,
+		rarity = 1,
+		sorts = { money = 2.5, valuable = 0.7 },
+		also = {
+			brass_lighter = 1.2,
+			silver_coin = 1.2,
+			old_watch = 1,
+			pocket_compass = 0.6,
+			gold_chain = 0.6,
+			vm9_wren = 0.2,
 		},
 	},
 	-- on a bed or a sofa, thrown there while packing,
@@ -335,7 +372,7 @@ local places: { [string]: Place } = {
 			pocket_compass = 0.25,
 			old_watch = 0.25,
 			data_drive = 0.15,
-			case_keys = 0.03,
+			case_keys = 0.01,
 		},
 	},
 	-- Beside a bed: what helps one sleep, and what one takes off before it.
@@ -358,7 +395,7 @@ local places: { [string]: Place } = {
 			vm9_wren = 0.25,
 			hn9_regent = 0.15,
 			r357_lantern = 0.1,
-			case_money = 0.02,
+			case_money = 0.006,
 		},
 	},
 	till = {
@@ -427,6 +464,7 @@ local places: { [string]: Place } = {
 			blade = 0.3,
 			device = 0.2,
 		},
+		also = WORKSHOP,
 	},
 	-- A long chest has room for a gun or a bag.
 	trunk = {
@@ -447,7 +485,7 @@ local places: { [string]: Place } = {
 			blade = 0.4,
 			grenade = 0.5,
 			tool = 1.6,
-			case = 0.25,
+			case = 0.02,
 		},
 	},
 	parlour = {
@@ -486,7 +524,7 @@ local places: { [string]: Place } = {
 		empty = 0.2,
 		rolls = { 1, 3 },
 		rarity = 0.55,
-		sorts = { valuable = 6, money = 6, case = 0.9, key = 0.4, box = 0.5 },
+		sorts = { valuable = 6, money = 6, case = 0.2, key = 0.4, box = 0.5 },
 		also = { data_drive = 0.5, hn57_wisp = 0.2, c50_monarch = 0.2 },
 	},
 	-- Somebody's hoard under a floor or behind a wall.
@@ -512,7 +550,7 @@ local places: { [string]: Place } = {
 			armor = 0.7,
 			device = 0.3,
 			key = 0.15,
-			case = 0.5,
+			case = 0.1,
 		},
 	},
 }
@@ -639,7 +677,7 @@ local function sorted(): { [Heap]: { Types.Def } }
 	end
 	local made: { [Heap]: { Types.Def } } = {}
 	for _, def in Items.list do
-		if def.price > 0 and not def.trophy then
+		if def.price > 0 and not def.trophy and There.is(def) then
 			local heap = LootRoll.heap(def)
 			made[heap] = made[heap] or {}
 			table.insert(made[heap], def)
@@ -654,12 +692,18 @@ export type Room = { w: number, h: number }
 
 local ANY: Room = { w = 100, h = 100 }
 local TURN = 0.13 -- things lie up to this far from straight (client/Lying)
+local madeFor: string? = nil -- what the map and the story were when this was worked out
 local chosen: { [Place]: { [string]: { Choice } } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Everything that can turn up in one go, always in the same order, so one seed
 -- always gives the same loot. What is too big for the room isn't looked for there.
 -- `space` is for what lies in the open: how long, high and wide in studs.
 local function choices(place: Place, room: Room, space: Vector3?): { Choice }
+	local state = `{Here.version} {There.STORY}`
+	if state ~= madeFor then
+		madeFor, byHeap = state, nil
+		table.clear(chosen)
+	end
 	local known = chosen[place] or {}
 	chosen[place] = known
 	local key = `{room.w}x{room.h} {space or ""}`
@@ -708,7 +752,7 @@ local function choices(place: Place, room: Room, space: Vector3?): { Choice }
 	table.sort(names)
 	for _, id in names do
 		local def, weight = Items.get(id), (place.also :: { [string]: number })[id]
-		if def and fits(def) then
+		if def and There.is(def) and fits(def) then
 			total += weight
 			table.insert(list, { def = def, chance = weight })
 		end
