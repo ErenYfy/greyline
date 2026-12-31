@@ -10,12 +10,12 @@ export type Cast = (from: Vector3, move: Vector3) -> (Vector3?, number?)
 local MOST = 3 -- walls; more than that is as good as nothing left
 local THICK = 1.2 -- studs behind a wall's face where the next one may begin
 local AT = 0.8 -- studs; what is this close to the sound is what makes it
-local CLOSE = 4 -- studs, nearer than that it's in the same room
+Muffling.CLOSE = 4 -- studs, nearer than that it's in the same room
 local ROUND = 4 -- studs a sound finds a way past an edge
 local BENT = 0.35 -- share of the wall still heard when it came round
 
 local NEARER = 0.7 -- and each wall leaves this much of how far it carries
-local HOUSE = 1.7 -- walls something far away has to come through, when it can't be looked at closely
+Muffling.HOUSE = 1.7 -- walls something far away has to come through, when it can't be looked at closely
 local QUIETER = 0.75 -- each wall leaves this much of it
 local HIGH, MID = -16, -5 -- decibels each wall takes from the high and middle tones
 
@@ -51,7 +51,7 @@ end
 -- How many walls lie between the ears and a sound. In the open that costs one look.
 function Muffling.walls(ear: Vector3, source: Vector3, cast: Cast): number
 	local move = source - ear
-	if move.Magnitude < CLOSE then
+	if move.Magnitude < Muffling.CLOSE then
 		return 0
 	end
 	local straight = between(ear, source, cast)
@@ -80,8 +80,6 @@ end
 function Muffling.reach(walls: number): number
 	return NEARER ^ walls
 end
-
-Muffling.HOUSE = HOUSE
 
 -- Ears tell where a sound comes from by its tone too. `behind` is 0 to 1, 1 right
 -- behind the back; `below` is whether it comes from the storey underneath.

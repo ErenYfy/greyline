@@ -401,7 +401,8 @@ Roblox's own acoustic simulation for `Sound` is a Studio beta (31 Dec 2026). Kee
 
 Everybody sees the others late: by the way there and back, and about a tenth of a second that Roblox needs to draw them smoothly. So with every shot and blow the client says who it aimed at and where its screen drew that body (`client/Aimed`). `server/Rewind` keeps half a second of how each body stood and looks that place up in what it saw itself. The bullet then flies against the bodies as they stood in that picture. Rules, all in `shared/Guns/Rewind`:
 
-- Never more than 0.35 s back, whatever the client says, and only to places where the body really was. A lie gives no more than a slow connection has anyway.
+- Never more than 0.35 s back, whatever the client says, and only to places where the body really was. And no further than the shooter's own connection explains, plus 0.12 s for lost packets (`Rewind.SLACK`), so on a good connection a lie is worth very little.
+- Shots that had to wait longer than 0.2 s because they came in a bunch don't fire once the shooter's head is behind something, so nobody can empty a gun out of cover. The dead can still have fired, but not finish a reload.
 - Whoever is behind something by now is only hit by a picture at most 0.2 s old.
 - New poses (leaning, crouching, lying down) go through the history at the speed the other screens draw them, not at once as in `Carry`.
 - The root part stops nothing: it stays upright over somebody who lies down.
