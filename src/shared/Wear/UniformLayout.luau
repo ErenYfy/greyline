@@ -1,10 +1,9 @@
 --!strict
--- The uniform page of the lobby: every uniform as a tall tile, in groups. Your
+-- The uniform page of the lobby: every uniform as a cell like those in the stash, in groups. Your
 -- soldier stands right of them for real (Menu/Set), in the one that is picked.
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
-local Style = require("../Menu/Style")
 local Uniforms = require("./Uniforms")
 
 local UniformLayout = {}
@@ -12,8 +11,8 @@ local UniformLayout = {}
 local LEFT = 1190 -- how wide the tiles are together, and more on a wide screen
 local GAP, BETWEEN = 8, 22 -- between tiles, and between groups
 local HEADING = 40
-local TALL = 1.34 -- a tile, against how wide it is
-local MOST = 190 -- how wide one gets
+local TALL = 1.1 -- a tile, against how wide it is
+local MOST = 230 -- how wide one gets
 
 function UniformLayout.solve(
 	picked: string,
@@ -38,7 +37,7 @@ function UniformLayout.solve(
 	local sheet, area = Page.start(width, height, { wide + 40, 1920 + 4000 })
 	local s, px = area.s, area.px
 	-- As big as they fit all together, in as many lines as that takes.
-	local gap, nameH, all = px(GAP), px(54), px(wide)
+	local gap, all = px(GAP), px(wide)
 	local columns, w, h = 0, 0, 0
 	repeat
 		columns += 1
@@ -59,46 +58,24 @@ function UniformLayout.solve(
 			if i > 1 and (i - 1) % columns == 0 then
 				y += h + gap
 			end
+			Look.tile(sheet, x, y, w, h, s, {
+				picture = uniform.id,
+				sort = "worn",
+				name = uniform.name,
+				note = if mine then "On you" else nil,
+			})
 			table.insert(
 				sheet,
 				{
-					x = x,
-					y = y,
-					w = w,
-					h = h,
-					fill = Look.sorts.worn,
-					line = if mine then Look.bone else Look.sortsLine.worn,
-					over = if mine then nil else Look.line,
+					x = x + 1,
+					y = y + 1,
+					w = w - 1,
+					h = h - 1,
+					line = if mine then Look.bone else nil,
+					over = if mine then nil else Look.bone,
 					action = if mine then nil else { name = "pick", arg = uniform.id },
 				} :: any
 			)
-			table.insert(
-				sheet,
-				{ x = x, y = y, w = w, h = h - nameH, picture = uniform.id, pad = 0.05 } :: any
-			)
-			Sheet.box(sheet, x, y + h - nameH, w, nameH, if mine then Look.bone else Look.back, 0.1)
-			local lines, letters = Look.name(uniform.name, w - px(12), Look.small * s)
-			local colour: Style.Colour = if mine then Look.ink else Look.text
-			local high = math.floor(letters * 1.12)
-			local top = y + h - nameH + (nameH - high * #lines) // 2
-			for l, line in lines do
-				table.insert(
-					sheet,
-					{
-						x = x,
-						y = top + (l - 1) * high,
-						w = w,
-						h = high,
-						text = line,
-						look = true,
-						flat = mine,
-						size = letters,
-						bold = mine,
-						colour = colour,
-						align = "middle",
-					} :: any
-				)
-			end
 		end
 		y += h + px(BETWEEN)
 	end
