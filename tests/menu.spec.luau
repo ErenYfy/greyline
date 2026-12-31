@@ -405,9 +405,10 @@ return {
 		ask = drag(crate, ammo, middle(tileOf(layout, mine)))
 		assert(ask.name == "merge" and ask.problem == nil)
 		assert(Inventory.merge(crate, ask.args[2], me, ask.args[4], ask.args[5]) == nil)
-		-- A magazine onto a gun that has one.
+		-- A magazine onto a gun that has one: they change places.
 		ask = drag(crate, mag, middle(tileOf(layout, rifle)))
-		assert(ask.args[4].slot == "magazine" and ask.problem == "worn")
+		assert(ask.name == "swap" and ask.args[5] == "magazine" and ask.problem == nil)
+		assert(ask.onto.uid == rifle.parts.magazine.uid)
 		rifle.parts.magazine = nil
 		ask = drag(crate, mag, middle(tileOf(layout, rifle)))
 		assert(ask.problem == nil and Inventory.move(crate, mag.uid, me, ask.args[4], nil, uid) == nil)
@@ -518,13 +519,16 @@ return {
 		Inventory.add(crate, cap)
 		ask = Moves.equip(roots, me.uid, crate.uid, cap)
 		local short = harness.shared("Items").get("helmet_varrow_hc").short
-		assert(ask.problem == "worn" and ask.onto == helmet)
-		assert(Reasons(ask.problem, ask.item, ask.onto, me) == `Take off your {short} first`)
+		assert(ask.name == "swap" and ask.problem == nil and ask.onto == helmet)
+		assert(Inventory.swap(crate, cap.uid, me, me.uid, "helmet") == nil and me.parts.helmet == cap)
+		assert(Inventory.swap(crate, helmet.uid, me, me.uid, "helmet") == nil and me.parts.helmet == helmet)
+		-- No room for the old one where the new one was.
+		assert(Reasons("back", cap, helmet, me) == `No room for your {short}`)
 		assert(Moves.equip(roots, me.uid, crate.uid, crate.grids[1][2].item) == nil, "rounds aren't worn")
 		-- A magazine for a gun that has one, and once it hasn't.
 		local mag = crate.grids[1][1].item
 		ask = Moves.equip(roots, me.uid, crate.uid, mag)
-		assert(Reasons(ask.problem, mag, ask.onto, me) == "Take the magazine out first")
+		assert(ask.name == "swap" and ask.problem == nil)
 		me.parts.primary.parts.magazine = nil
 		assert(Moves.equip(roots, me.uid, crate.uid, mag).problem == nil)
 		-- Rounds that don't fit.
@@ -717,7 +721,9 @@ return {
 		local me, crate, roots = scene()
 		local ammo = me.grids[1][1].item
 		local ask = Moves.quick(roots, me.uid, me.uid, ammo, crate.uid)
-		assert(ask.name == "move" and Inventory.move(me, ammo.uid, crate, ask.args[4], nil, uid) == nil)
+		assert(ask.name == "send" and ask.problem == nil and Inventory.send(me, ammo.uid, crate) == nil)
+		assert(Inventory.count(crate.grids[1][2].item) == 60, "onto the rounds that lie there")
+		ammo = crate.grids[1][2].item
 		assert(Moves.quick(roots, me.uid, crate.uid, ammo, crate.uid).name == "pick")
 		assert(Moves.quick(roots, me.uid, me.uid, me.parts.primary, nil) == nil)
 	end,

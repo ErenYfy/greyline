@@ -33,8 +33,10 @@ export type Name =
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "Soldier" -- client in the lobby: the name and look I made, see Wear/Looks · server to owner: whether they have a soldier, and what is wrong with the name
-	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
-	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
+	| "InventoryAsk" -- client: a number if the answer should name it, action name and its arguments (see InventoryServer)
+	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine, does more of the answer follow
+	| "InventoryDone" -- server to owner: the number of the last thing asked that is in what was sent, or of one that was refused and why
+	| "InventoryRound" -- server to owner, at home: root uid, magazine, the stack a round came from or went to, and where that stack is when it went in
 	| "InventoryNo" -- server to owner: action name, why it didn't work
 	| "RaidState" -- server to everyone in the raid: see RaidFlow.State
 	| "RaidExit" -- server to owner: the extract they stand in and what it says, nil when outside
@@ -114,6 +116,8 @@ local NAMES: { Name } = {
 	"Soldier",
 	"InventoryAsk",
 	"InventoryRoot",
+	"InventoryDone",
+	"InventoryRound",
 	"InventoryNo",
 	"RaidState",
 	"RaidExit",

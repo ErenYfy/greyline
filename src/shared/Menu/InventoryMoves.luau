@@ -44,6 +44,12 @@ local function never(): string
 	return "preview"
 end
 
+-- Puts it on instead of what is there. Both are copies.
+local function swap(from: Item, item: Item, to: Item, holder: string, slot: string): string?
+	local problem = Inventory.swap(from, item.uid, to, holder, slot :: Types.Slot)
+	return if problem == "space" then "back" else problem
+end
+
 -- Puts a part on a gun: on the first free place it goes, else on one that
 -- holds something else.
 function InventoryMoves.fit(from: string, item: Item, to: string, gun: Item): Ask
@@ -120,7 +126,7 @@ local function drop(
 				args = { from, item.uid, over.root, onto.uid, count },
 				problem = if Inventory.count(onto) >= def.stack then "full" else nil,
 			}
-		elseif ontoDef and ontoDef.grids then
+		elseif ontoDef and ontoDef.grids and not (over.slot and table.find(def.slots, over.slot :: any)) then
 			-- Dropped on a closed bag: it goes inside.
 			local spot = Inventory.spot(onto, item)
 			if Inventory.contains(item, onto.uid) then
@@ -145,6 +151,19 @@ local function drop(
 	-- Try it on a copy.
 	local fromCopy = Inventory.copy(roots[from])
 	local toCopy = if to == from then fromCopy else Inventory.copy(roots[to])
+	local slot = (drop.target :: any).slot
+	if slot and count == nil then
+		local on = Inventory.holder(toCopy, drop.target.holder)
+		local old = on and on.parts and on.parts[slot]
+		if old and old.uid ~= item.uid then
+			return {
+				name = "swap",
+				args = { from, item.uid, to, drop.target.holder, slot },
+				problem = swap(fromCopy, item, toCopy, drop.target.holder, slot),
+				onto = old,
+			}
+		end
+	end
 	local problem = Inventory.move(fromCopy, item.uid, toCopy, drop.target, count, never)
 	return { name = "move", args = { from, item.uid, to, drop.target, count }, problem = problem }
 end
@@ -162,8 +181,8 @@ function InventoryMoves.drop(
 	if ask then
 		ask.item = item
 		if over and over.item.uid ~= item.uid then
-			ask.onto = over.item
-			-- A place on the body that is taken.
+			ask.onto = ask.onto or over.item
+			-- A place on the body that is taken, and none for what is on it.
 			if ask.problem == "space" and over.slot then
 				ask.problem = "worn"
 			end
@@ -215,21 +234,27 @@ function InventoryMoves.equip(roots: { [string]: Item }, mine: string, from: str
 	local first: Ask? = nil
 	local function try(holder: Item, slot: string, there: Item?): Ask?
 		local target = { holder = holder.uid, slot = slot :: Types.Slot } :: Inventory.Target
-		local problem: string? = "worn"
-		if there == nil then
-			local fromCopy = Inventory.copy(root)
-			local toCopy = if from == mine then fromCopy else Inventory.copy(person)
-			problem = Inventory.move(fromCopy, item.uid, toCopy, target, nil, never)
+		local fromCopy = Inventory.copy(root)
+		local toCopy = if from == mine then fromCopy else Inventory.copy(person)
+		local ask: Ask = if there
+			then {
+				name = "swap",
+				args = { from, item.uid, mine, holder.uid, slot },
+				problem = swap(fromCopy, item, toCopy, holder.uid, slot),
+				item = item,
+				onto = there,
+			}
+			else {
+				name = "move",
+				args = { from, item.uid, mine, target },
+				problem = Inventory.move(fromCopy, item.uid, toCopy, target, nil, never),
+				item = item,
+			}
+		if first == nil or first.problem and ask.problem == nil then
+			first = ask
 		end
-		local ask: Ask = {
-			name = "move",
-			args = { from, item.uid, mine, target },
-			problem = problem,
-			item = item,
-			onto = there,
-		}
-		first = first or ask
-		return if problem then nil else ask
+		-- A free place before one that is taken.
+		return if ask.problem or there then nil else ask
 	end
 	if def.magazine then
 		for _, slot in { "primary", "secondary", "holster" } do
@@ -262,19 +287,14 @@ function InventoryMoves.quick(
 	item: Item,
 	other: string?
 ): Ask?
-	if from ~= mine then
-		local spot = roots[mine] and Inventory.quickSpot(roots[mine], item)
-		return { name = "pick", args = { from, item.uid }, problem = if spot then nil else "space" }
-	end
-	local root = other and roots[other]
-	if root == nil or root.id == "@ground" then
+	local source, root = roots[from], roots[if from ~= mine then mine else other or ""]
+	if source == nil or root == nil or root.id == "@ground" then
 		return nil
 	end
-	local spot = Inventory.spot(root, item)
 	return {
-		name = "move",
-		args = { from, item.uid, other, spot },
-		problem = if spot then nil else "space",
+		name = if from ~= mine then "pick" else "send",
+		args = { from, item.uid, if from == mine then other else nil },
+		problem = Inventory.send(Inventory.copy(source), item.uid, Inventory.copy(root)),
 	}
 end
 
@@ -358,7 +378,16 @@ function InventoryMoves.choices(
 	end
 	local equip = InventoryMoves.equip(roots, mine, from, item)
 	if equip then
-		put(if def.magazine then "Put in your gun" else "Equip", equip, "Alt")
+		put(
+			if equip.name == "swap"
+					and equip.onto
+					and def.magazine == nil
+				then `Swap with {(Items.get(equip.onto.id) :: Types.Def).short}`
+				elseif def.magazine then "Put in your gun"
+				else "Equip",
+			equip,
+			"Alt"
+		)
 	end
 	if away then
 		put("Put away", away, "Ctrl")

@@ -59,7 +59,7 @@ local KEYS: { [string]: { Look.Key } } = {
 }
 KEYS.mouse = {
 	{ key = "R", text = "Turn" },
-	{ key = "Ctrl", text = "Quick move" },
+	{ key = "Ctrl", text = "Quick move, or pull over many" },
 	{ key = "Alt", text = "Equip" },
 	{ key = "Shift", text = "Split" },
 	{ key = "Right click", text = "More" },

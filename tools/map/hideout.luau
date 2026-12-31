@@ -23,7 +23,7 @@ for _, spot in Place.spots do -- all of them half way, but for what lies behind 
 			or spot.id == "solar"
 			or spot.id == "still"
 		then 0
-		elseif spot.id == "wall" then 3
+		elseif spot.id == "wall" then 2
 		elseif spot.id == "medical" or spot.id == "server" or spot.id == "washroom" then 1
 		else math.ceil(most / 2)
 end
