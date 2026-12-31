@@ -13,6 +13,7 @@ local MOST = 80 -- bodies in the world; the oldest go first
 local LEAVE = 1 -- seconds before the body stops being its player's character
 local PUSH = 6 -- studs per second the last hit gives the part it struck, on top of the fall
 local LOOK = 6 -- studs of free floor it looks for around somebody who falls
+local WIDE = { -0.9, 0, 0.9 } -- and as wide as the shoulders
 local HEIGHTS = { -2.3, -1.2, 0.3 } -- from the middle of the body: kerb, bench, table
 local OPENING = 0.05 -- seconds between two steps of the hips and knees stretching out
 
@@ -69,10 +70,14 @@ local function room(character: Model, root: BasePart, way: Vector3): number
 	p.RespectCanCollide = true
 	p.IgnoreWater = true
 	local level = (root.CFrame:VectorToWorldSpace(way) * Vector3.new(1, 0, 1)).Unit
+	local across = level:Cross(Vector3.yAxis)
 	local free = LOOK
 	for _, height in HEIGHTS do
-		local hit = workspace:Raycast(root.Position + Vector3.new(0, height, 0), level * LOOK, p)
-		free = if hit then math.min(free, hit.Distance) else free
+		for _, beside in WIDE do
+			local from = root.Position + across * beside + Vector3.new(0, height, 0)
+			local hit = workspace:Raycast(from, level * LOOK, p)
+			free = if hit then math.min(free, hit.Distance) else free
+		end
 	end
 	return free
 end

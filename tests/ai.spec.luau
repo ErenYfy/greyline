@@ -132,6 +132,10 @@ return {
 		assert(Senses.landing(24, 1) > Senses.landing(24, 0))
 		assert(Senses.steps(18, false) > Senses.steps(11, false))
 		assert(Senses.steps(11, false) > Senses.steps(6, true))
+		-- Creeping over stone isn't heard three steps away, over broken glass it is.
+		local eyes = Kinds.get("drifter").eyes
+		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "concrete"), 9, 0) == 0)
+		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "glass"), 9, 0) > 0)
 		assert(Senses.doubt(0.1, 300) > Senses.doubt(0.9, 20))
 	end,
 	["players and enemies hear the same noise, a player from twice as far"] = function()
@@ -301,6 +305,35 @@ return {
 		assert((e.states.check or 0) > 3, "it didn't care")
 		assert((e.states.search or 0) > 3, "it didn't look around")
 		assert(e.order.state == "patrol", `still {e.order.state}`)
+	end,
+	["who sees you over a sill goes to where the gun is free too"] = function()
+		-- Low enough for the eyes, too high for a gun at the shoulder.
+		for seed = 1, 6 do
+			local a = arena.new({ { x0 = -5, x1 = 5, z0 = -4, z1 = -3, height = 4.2 } }, seed, 1600)
+			a.sills = true
+			local e = a:add({ side = "a", kind = "guard", at = Vector3.zero, look = AHEAD })
+			local other = a:add({ side = "b", at = Vector3.new(0, 0, -16), brain = false })
+			other.health = 100
+			local free = nil
+			for i = 1, 60 do
+				a:run(0.1)
+				if math.abs(e.position.X) > 4.5 then
+					free = free or i / 10
+				end
+			end
+			assert(free and free < 5, `{seed}: stayed at {e.position}`)
+		end
+	end,
+	["with an empty gun and nothing to load it runs or gives up"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 1600)
+			local e = a:add({ side = "a", at = Vector3.zero, look = AHEAD })
+			a:add({ side = "b", at = Vector3.new(0, 0, -30), brain = false })
+			e.state.mag, e.state.chambered, e.state.spares = 0, false, {}
+			a:run(4)
+			local state = e.order.state
+			assert(state == "yield" or e.position.Magnitude > 10, `{state} at {e.position}`)
+		end
 	end,
 	["guards don't let themselves be lured away"] = function()
 		local a = arena.new({}, 4, 1600)

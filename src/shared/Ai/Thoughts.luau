@@ -58,6 +58,7 @@ export type Body = {
 	grenades: { [string]: boolean }, -- which sorts it has: frag, flash, smoke
 	stuck: boolean, -- can't get where it was told to go
 	armed: boolean, -- has a gun; a blade is all the others have
+	shut: number?, -- seconds it has been seeing someone it can't hit, the gun being lower than the eyes
 	swung: number?, -- seconds since its last swing began
 	reach: number?, -- studs from which on it holds its fire: the gun is no good further off
 }
@@ -148,6 +149,9 @@ export type Fight = {
 	dry: boolean, -- was out of rounds a moment ago
 	way: { Vector3 }?, -- round to their side, the next place first
 	waited: number?, -- since when it waits for a friend to shoot before it goes
+	free: Vector3?, -- where it can hit who it only sees from here
+	freeTill: number, -- until it tries another place
+	saw: Vector3?, -- where it stood when it last saw them
 }
 
 -- A moment in which it can't think straight.
