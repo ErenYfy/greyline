@@ -164,6 +164,11 @@ function Builds.put(stash: Item, root: Item, uid: string, build: Build): Invento
 			end
 		end
 		strip(gun)
+		-- A copy goes through its slots in another order. In a stash that is nearly
+		-- full it would then find room for all of it where the real one doesn't.
+		table.sort(old, function(x: Item, y: Item): boolean
+			return x.id < y.id
+		end)
 		local own = {}
 		for _, part in old do
 			own[part] = true

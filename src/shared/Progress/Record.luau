@@ -21,6 +21,7 @@ export type State = {
 	missing: number, -- ran out of time
 	seconds: number, -- in raids
 	kills: { [string]: number }, -- by who, see Quests.who
+	guns: { [string]: number }?, -- kills with each gun, by item id; not in old saves
 	heads: number,
 	streak: number, -- raids survived in a row, up to now
 	runs: number, -- as a drifter
@@ -43,6 +44,7 @@ function Record.new(): State
 		missing = 0,
 		seconds = 0,
 		kills = {},
+		guns = {},
 		heads = 0,
 		streak = 0,
 		runs = 0,
@@ -54,10 +56,16 @@ function Record.new(): State
 	}
 end
 
--- `studs` is how far away they stood, only for a shot.
-function Record.kill(state: State, who: string, head: boolean, studs: number?)
+-- `studs` is how far away they stood and `gun` what they were shot with, only for
+-- a shot.
+function Record.kill(state: State, who: string, head: boolean, studs: number?, gun: string?)
 	state.kills[who] = (state.kills[who] or 0) + 1
 	state.heads += if head then 1 else 0
+	if gun then
+		local guns = state.guns or {}
+		guns[gun] = (guns[gun] or 0) + 1
+		state.guns = guns
+	end
 	if studs then
 		state.farthest = math.max(state.farthest, math.floor(studs / Record.STUDS))
 	end

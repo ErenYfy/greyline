@@ -6,6 +6,7 @@ local Server = require("./server")
 local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Levels = harness.shared("Progress/Levels")
+local Mastery = harness.shared("Progress/Mastery")
 local Quests = harness.shared("Progress/Quests")
 local Spots = harness.shared("Progress/Spots")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -295,6 +296,34 @@ return {
 			assert(progress.quests.qm_far.counts[1] == i - 1)
 		end
 		away()
+	end,
+	["who has killed enough with a gun is told, and reloads it faster"] = function()
+		local world, player = raid()
+		local record = progressOf(world, 1).record
+		record.guns = nil -- a save from before
+		local person = Inventory.new("@person", "someone")
+		local rifle = Inventory.new("m12_harrow", "theirs")
+		person.parts = { primary = rifle }
+		local guns = world.load("GunServer")
+		local function time(): number
+			guns.hold(player, person, rifle)
+			guns.refresh(player)
+			return world.last(player, "GunState")[2].skill
+		end
+		assert(time() == 1)
+		for i = 1, Mastery.LEVELS[2].kills do
+			world.load("Health").damage(enemy(world, "drifter"), "head", {
+				damage = 500,
+				penetration = 90,
+				armorDamage = 1,
+				by = player.Character,
+				weapon = harness.shared("Guns").get("m12_harrow").name,
+			})
+			local told = string.find(news(world, player), "you know it better, level 2", 1, true) ~= nil
+			assert(told == (i == Mastery.LEVELS[2].kills), `after {i}`)
+		end
+		assert(record.guns.m12_harrow == Mastery.LEVELS[2].kills)
+		assert(time() == Mastery.LEVELS[2].time)
 	end,
 	["nonsense from a client changes nothing"] = function()
 		local world, player = lobby()

@@ -3,6 +3,7 @@
 -- and how it ended, then whom you killed, what it taught you and what you brought
 -- out, or what dying cost. The last page leads home. client/Ending shows your
 -- soldier behind the first. What is seen before it is in Raid/EndLayout.
+local Growth = require("../Progress/Growth")
 local Haul = require("./Haul")
 local Items = require("../Items")
 local Kills = require("./Kills")
@@ -33,6 +34,7 @@ export type Result = {
 	standing: number?, -- after a drifter run
 }
 
+export type Growth = Growth.Growth
 export type Death = {
 	reason: string,
 	zone: Zones.Zone?, -- where the last hit was
@@ -49,6 +51,7 @@ export type View = {
 	death: Death?,
 	gained: number,
 	xp: number,
+	grown: Growth.Growth?, -- what else got better
 	page: number?, -- the one that is open, 1 at first
 	turned: number?, -- seconds since it opened; without it everything is there
 }
@@ -64,6 +67,7 @@ local ROW = 54
 local TILE, GAP, EACH_ROW = 176, 14, 8
 local WORTH = 34 -- the strip under a tile
 local SMALL, LARGE, WIDE = 136, 200, 8 -- tiles of what is lost, and how many of them beside each other
+local GROWN, GROWS = 520, 58 -- a list of what got better, and one line of it
 local NEXT = 60 -- room between two groups of them
 local FIGURE = 38 -- one arm's width of the body with the hits on it
 ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
@@ -410,6 +414,53 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	end
 end
 
+-- Under the experience, next to each other: skills, guns and quests, those that
+-- grew the most first. What is new in a bar is brighter.
+local function grown(sheet: Sheet.Sheet, view: View, s: number, all: Growth.Growth, y: number, share: number)
+	local lists: { { name: string, gains: { Growth.Gain } } } = {}
+	for _, one in
+		{
+			{ name = "Skills", gains = all.skills },
+			{ name = "Guns", gains = all.guns },
+			{ name = "Quests", gains = all.quests },
+		}
+	do
+		if #one.gains > 0 then
+			table.insert(lists, one)
+		end
+	end
+	local gap = px(NEXT, s)
+	local w = math.min(px(GROWN, s), (view.width - gap * 4) // 3)
+	local x = (view.width - #lists * w - (#lists - 1) * gap) // 2
+	local first = y + px(50, s)
+	local room = (view.height - px(FOOT, s) - first) // px(GROWS, s)
+	for _, one in lists do
+		Look.heading(sheet, x, y, w, s, one.name, if #one.gains > room then tostring(#one.gains) else nil)
+		for i, gain in one.gains do
+			if i > room then
+				break
+			end
+			local to = gain.from + (gain.to - gain.from) * share
+			Look.meter(
+				sheet,
+				x,
+				first + (i - 1) * px(GROWS, s),
+				w,
+				s,
+				gain.name,
+				gain.value,
+				gain.from,
+				Look.dim,
+				{
+					share = to,
+					colour = if gain.up then Look.good else Look.bone,
+				}
+			)
+		end
+		x += w + gap
+	end
+end
+
 local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local time = if result.outcome == "extracted" then result.time else nil
 	local gains = Kills.gains(result.kills or {}, time, result.found, view.gained)
@@ -421,7 +472,7 @@ local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Res
 	local share = if view.turned then math.clamp((view.turned - 0.3) / COUNTS, 0, 1) else 1
 	share = 1 - (1 - share) ^ 3
 	title(sheet, view, s, "Experience", `+{Sheet.number(math.floor(sum * share))}`, 0)
-	local y = px(HEAD, s)
+	local y = px(if view.grown then HEAD - 34 else HEAD, s)
 	if #rows > 0 then
 		y = list(sheet, view, s, {
 			{ name = "", w = 420 },
@@ -432,7 +483,11 @@ local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Res
 	-- The bar runs from where you were to where you are.
 	local before = math.max(0, view.xp - sum)
 	local w = math.min(px(900, s), view.width - px(40, s))
-	level(sheet, (view.width - w) // 2, y + px(50, s), w, s, math.floor(before + (view.xp - before) * share))
+	y += px(if view.grown then 34 else 50, s)
+	level(sheet, (view.width - w) // 2, y, w, s, math.floor(before + (view.xp - before) * share))
+	if view.grown then
+		grown(sheet, view, s, view.grown, y + px(70, s), share)
+	end
 end
 
 -- One thing with its worth under it.

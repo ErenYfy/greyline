@@ -317,7 +317,7 @@ return {
 		local rig = Inventory.remove(data.person, data.person.parts.rig.uid)
 		assert(Inventory.add(data.stash, rig) == nil)
 		local _, why = ask("wear", 1)
-		assert(why == nil and data.person.parts.rig == rig, why)
+		assert(why == nil and data.person.parts.rig.uid == rig.uid, why)
 		alike(before, census(data.person, data.stash))
 		-- Nonsense from a cheat does nothing.
 		for _, bad in { { "wear", 1.5 }, { "wear", 99 }, { "over", {} }, { "forget", "x" }, { 5 } } do

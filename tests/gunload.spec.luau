@@ -52,6 +52,32 @@ local function same(a: any, b: any, when: string)
 end
 
 return {
+	["hands that know the gun need less time, for a magazine, a jam and every shell"] = function()
+		local function seconds(id: string, skill: number, jam: string?): number
+			local one = Guns.get(id)
+			local state = GunState.new(one, 1)
+			state.skill, state.mag, state.loose = skill, 0, 3
+			state.chambered = one.inside ~= nil or jam ~= nil
+			state.wear.jammed = jam
+			assert(GunState.startReload(one, state, 0), id)
+			local now = 0
+			while state.reload do
+				now = state.reload.endsAt
+				GunState.finishReload(one, state, now)
+			end
+			return now
+		end
+		for _, id in { "ar556_sentry", "m12_harrow" } do
+			assert(math.abs(seconds(id, 0.85) / seconds(id, 1) - 0.85) < 1e-6, id)
+		end
+		assert(
+			math.abs(seconds("ar556_sentry", 0.85, "dud") / seconds("ar556_sentry", 1, "dud") - 0.85) < 1e-6
+		)
+		local person, rifle = soldier({ 30 })
+		local state = GunLoad.state(gun, person, rifle, nil)
+		state.skill = 0.85
+		assert(GunLoad.state(gun, person, rifle, state).skill == 0.85, "forgotten when things are moved")
+	end,
 	["what the screen counts and what the items say never drift apart"] = function()
 		local person, rifle = soldier({ 30, 12, 30, 5 })
 		local state = GunLoad.state(gun, person, rifle, nil)

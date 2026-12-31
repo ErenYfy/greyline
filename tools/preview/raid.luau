@@ -320,6 +320,26 @@ hud("hud-died-drifter", {
 		mates = 0,
 	},
 })
+-- What that raid taught them.
+local grown
+do
+	local Quests, Mastery = harness.shared("Progress/Quests"), harness.shared("Progress/Mastery")
+	local Growth, Skills = harness.shared("Progress/Growth"), harness.shared("Progress/Skills")
+	local one = Quests.new()
+	one.record.guns = { ar556_sentry = Mastery.LEVELS[2].kills - 3, k45p_thorn = 2 }
+	for id, level in { endurance = 12.4, recoil = 8.9, search = 20.2, medic = 5.5 } do
+		one.skills[id] = { points = Skills.start(level // 1) + level % 1 * 100, day = 1 }
+	end
+	one.quests = { qm_first = { counts = { 1 } }, qm_shift = { counts = { 0, 0 } } }
+	local mark = Growth.mark(one)
+	for id, points in { endurance = 31, recoil = 40, search = 45, strength = 22 } do
+		one.skills[id] = { points = points + (if one.skills[id] then one.skills[id].points else 0), day = 1 }
+	end
+	one.record.guns.ar556_sentry += 5
+	one.record.guns.k45p_thorn += 1
+	one.quests.qm_first.counts[1], one.quests.qm_shift.counts[2] = 3, 1
+	grown = Growth.since(mark, one)
+end
 for page = 1, 4 do
 	hud(`hud-out-{page}`, {
 		open = 1,
@@ -338,6 +358,7 @@ for page = 1, 4 do
 			mates = if page == 1 then 1 else 0,
 		},
 		gained = 3530,
+		grown = grown,
 	})
 end
 
@@ -646,6 +667,17 @@ record.last = {
 	{ outcome = "extracted", exit = "Bus Stop", time = 1466, kills = 4, found = 127500 },
 }
 record.missing = 4
+record.guns = {
+	ar556_sentry = 71,
+	vk47_bastion = 38,
+	k45_bramble = 22,
+	p9_warden = 14,
+	b20_ansgar = 11,
+	bh9_cicada = 9,
+	m12_harrow = 6,
+	k45p_thorn = 3,
+	sw20_tanager = 1,
+}
 -- Somebody who has played for some weeks.
 local grown: any = table.clone(busy)
 grown.record, grown.xp = record, 268400
@@ -666,7 +698,7 @@ local me = {
 	day = 100,
 }
 save("player", PlayerLayout.solve(me), TUNNEL)
-for tab, view in { skills = me, awards = me, boards = me } do
+for tab, view in { skills = me, guns = me, awards = me, boards = me } do
 	local shown: any = table.clone(view)
 	shown.tab = tab
 	shown.boards = { level = {}, outs = {}, players = {} }
