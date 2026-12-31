@@ -57,6 +57,7 @@ return {
 			c:wait(1)
 		end
 		round()
+		round() -- pictures of guns are made one after another, and stay
 		local alive, connections = c.m.alive, c.m.connections
 		round()
 		round()

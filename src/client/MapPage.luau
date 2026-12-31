@@ -95,9 +95,9 @@ end
 
 function MapPage.input(chart: Charts.Chart, width: number, height: number, s: number): MapSheet.Input
 	return {
-		x = (width - 1920 * s) / 2 + EDGE * s,
+		x = EDGE * s,
 		y = TOP * s,
-		w = (1920 - EDGE * 2) * s,
+		w = width - EDGE * 2 * s,
 		h = height - (TOP + FOOT) * s,
 		s = s,
 		chart = chart,

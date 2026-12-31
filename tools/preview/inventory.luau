@@ -354,22 +354,27 @@ end
 local map: any = nil
 if scene == "map" then
 	map = {
-		x = (width - 1920 * scale) / 2 + 36 * scale,
+		x = 36 * scale,
 		y = 84 * scale,
-		w = 1848 * scale,
+		w = width - 72 * scale,
 		h = height - 158 * scale,
 		s = scale,
 		chart = harness.shared("Map/Charts").get("station_street"),
-		ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+		ways = {
+			{ name = "Railway Line", x = -78, z = -93, open = true, note = "Open" },
+			{ name = "Freight Gate", x = -79, z = -43, open = true, note = "Needs a key" },
+			{ name = "Roadblock", x = 16, z = 421, open = true, note = "3,000 Marks" },
+			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
+		},
 		quests = {
 			{
 				text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
 				count = "0/1",
-				x = 66,
-				z = -8,
+				x = -12,
+				z = 303,
 			},
-			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 62, z = 48 },
-			{ text = "Kill 10 miners", count = "4/10" },
+			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 48, z = 311 },
+			{ text = "Kill 10 drifters", count = "4/10" },
 		},
 	}
 end

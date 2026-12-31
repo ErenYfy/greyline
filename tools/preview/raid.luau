@@ -493,6 +493,7 @@ for id, counts in
 		ilse_pain = { 2, 1 },
 		tinker_signal = { 1, 0 },
 		broker_toll = { 0 },
+		broker_fire = { 0, 0 },
 		[today[1].id] = { 1 },
 		[today[4].id] = { 2 },
 	} :: { [string]: { number } }
@@ -512,16 +513,29 @@ local quests: any = {
 	unix = QUESTS_AT,
 	progress = busy,
 	stash = savings,
+	chart = harness.shared("Map/Charts").get("station_street"),
 	news = {},
 }
+-- The town as it is put together from its three parts.
+local TOWN: { [string]: any } = {
+	Places = "station_street,miners_flats,station",
+	At_station_street = harness.CFrame.new(0, -9.81, 373) * harness.CFrame.Angles(0, math.pi / 2, 0),
+	At_miners_flats = harness.CFrame.new(290, -15, 0),
+}
 Here.set(function(attribute)
-	return if attribute == "Places" then "station_street,miners_flats,station" else nil
+	return TOWN[attribute]
 end)
--- The trader's face behind the hole is <folder>/face-<trader>.png, as big as the page.
+-- The trader's face behind the hole is <folder>/face-<trader>.png, a square.
+local function face(trader: string): string
+	local s = math.min(width / 1920, height / 1080)
+	local size = 200 * s
+	return `#000 url(face-{trader}.png) {width - (36 + 740) * s}px {84 * s}px/{size}px {size}px no-repeat`
+end
 for name, more in
 	{
 		["quests-active"] = { chosen = "qm_station" },
 		["quests-close"] = { chosen = "ilse_names" },
+		["quests-map"] = { chosen = "broker_fire" },
 		["quests-give"] = { chosen = "ilse_pain" },
 		["quests-ready"] = { chosen = "qm_loud", news = { "Make room in your stash for the reward" } },
 		["quests-new"] = { chosen = "tinker_radio", scroll = 352 },
@@ -535,7 +549,7 @@ do
 		view[key] = value
 	end
 	local shown = QuestLayout.shown(busy, view.filter, view.trader, view.chosen, view.unix)
-	save(name, (QuestLayout.solve(view)), `#000 url(face-{shown.trader}.png) center/100% 100%`)
+	save(name, (QuestLayout.solve(view)), face(shown.trader))
 end
 -- The newer quests, with a gun that was ordered.
 for name, chosen in
@@ -572,7 +586,7 @@ do
 		save("quests-street-sure", (QuestLayout.solve(view)))
 		view.sure = nil
 	end
-	save(`quests-street-{name}`, (QuestLayout.solve(view)), `#000 url(face-{name}.png) center/100% 100%`)
+	save(`quests-street-{name}`, (QuestLayout.solve(view)), face(name))
 end
 local record = Record.new()
 progress.record = record
