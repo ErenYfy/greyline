@@ -27,6 +27,7 @@ local STARTS = {
 	"TraderScreen",
 	"ProgressClient",
 	"UniformScreen",
+	"HandbookScreen",
 	"HideoutScreen",
 	"InsuranceScreen",
 	"GunsmithScreen",

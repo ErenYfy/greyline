@@ -24,6 +24,7 @@ local KEYS =
 local PAGES = {
 	create = "CreateScreen",
 	guns = "GunsmithScreen",
+	handbook = "HandbookScreen",
 	hideout = "HideoutScreen",
 	insurance = "InsuranceScreen",
 	intro = "IntroScreen",

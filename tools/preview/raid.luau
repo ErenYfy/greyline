@@ -26,6 +26,7 @@ local Quests = harness.shared("Progress/Quests")
 local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
+local HandbookLayout = harness.shared("Menu/HandbookLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
 local Smith = require("../../tests/smith")
 local Vector3 = harness.Vector3
@@ -697,6 +698,41 @@ local function found(id: string, count: number?): any
 end
 
 local Hideout = harness.shared("Hideout")
+local Handbook = harness.shared("Menu/Handbook")
+local Needs = harness.shared("Progress/Needs")
+local Traders = harness.shared("Traders")
+for name, id in
+	{
+		handbook = "vk47_bastion",
+		["handbook-goods"] = "copper_wire",
+		["handbook-ammo"] = "ammo_556_ap",
+		["handbook-armor"] = "carrier_strake_op6",
+		["handbook-part"] = "optic_holo_box",
+	}
+do
+	local mark = Needs.marker(grown)
+	save(
+		name,
+		HandbookLayout.solve({
+			width = width,
+			height = height,
+			shelf = (Handbook.find(id)),
+			item = Traders.make(id, newUid),
+			scroll = 0,
+			solid = false,
+			wanted = false,
+			marked = function(item: any)
+				return mark(item), false
+			end,
+			have = if id == "copper_wire" then 3 else 0,
+			progress = grown,
+			home = Hideout.new(),
+			money = 61500,
+			keys = true,
+		}).sheet,
+		"#000"
+	)
+end
 local Place = harness.shared("Hideout/Place")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local rooms = Hideout.new()

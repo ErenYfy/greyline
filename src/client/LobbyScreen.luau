@@ -13,6 +13,7 @@ local Fetch = require("./Fetch")
 local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunsmithScreen = require("./GunsmithScreen")
+local HandbookScreen = require("./HandbookScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
@@ -70,6 +71,7 @@ type Page = {
 local PAGES: { [string]: Page } = {
 	create = CreateScreen,
 	guns = GunsmithScreen,
+	handbook = HandbookScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
 	intro = IntroScreen,
@@ -261,7 +263,8 @@ function LobbyScreen.start()
 		end
 	end)
 	Pointer.onPressed(function(more, how, used)
-		if more or used or how == "hold" or Input.inMenu() then
+		-- What is drawn may still be the page before: a click on it isn't for this one.
+		if more or used or fresh or how == "hold" or Input.inMenu() then
 			return
 		end
 		local at = Pointer.onPage()

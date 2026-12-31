@@ -764,6 +764,7 @@ Look.pages = {
 Look.more = {
 	{ page = "player", text = "Profile" },
 	{ page = "uniform", text = "Uniform" },
+	{ page = "handbook", text = "Handbook" },
 	{ page = "insurance", text = "Insurance" },
 	{ page = "settings", text = "Settings" },
 } :: { Page }
@@ -805,9 +806,9 @@ function Look.top(sheet: Sheet.Sheet, width: number, s: number, title: string, n
 	end
 end
 
-local SMALLER = 0.68 -- how wide the last four are against the others
+local SMALLER = 0.62 -- how wide the last five are against the others
 
--- The pages one is on all the time are big, the other four stand quieter at the
+-- The pages one is on all the time are big, the other five stand quieter at the
 -- right. An amber dot on a page says that something waits there: `notes`, by page.
 function Look.nav(
 	sheet: Sheet.Sheet,
