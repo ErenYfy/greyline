@@ -46,7 +46,8 @@ local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and a
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
-local SIGNALS: { [string]: "wave" | "radio" } = { charge = "wave", call = "radio" }
+local SIGNALS: { [string]: "wave" | "radio" | "point" } =
+	{ charge = "wave", go = "wave", call = "radio", there = "point" }
 
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
@@ -72,7 +73,7 @@ type Actor = {
 	verb: string?,
 	id: string,
 	since: number,
-	signal: ("wave" | "radio")?,
+	signal: ("wave" | "radio" | "point")?,
 	signalAt: number,
 	item: ItemView.ItemView?,
 	reloadAt: number,

@@ -164,7 +164,7 @@ What is in an enemy's pockets and backpack is `pockets` in `Ai/Kinds`: weights b
 
 ## What enemies shout
 
-An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio), `rage` (one Brandt brother saw the other die) and `down` (a friend was shot, or lies there dead). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
+An enemy's model has the attribute `Voice`: a word and a number that goes up with every shout, such as `surrender 3`. It makes no sound; the game has no voices. The words are `contact` (tells friends where someone is), `there` (the same on first sight, pointing at them), `go` (waves on a friend who goes round), `surrender` (badly hurt, hands up, gives up for some seconds), `flee` (runs away), `charge` (the Foreman goes in, his guards shoot), `call` (the Dispatcher asks for help on the radio), `rage` (one Brandt brother saw the other die) and `down` (a friend was shot, or lies there dead). How often a kind of enemy loses its courage is `breaks` in `Ai/Kinds`; guards and the boss never do.
 
 ## What sort of people they are
 

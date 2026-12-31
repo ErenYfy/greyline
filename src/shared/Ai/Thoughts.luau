@@ -48,7 +48,8 @@ export type Throw = { sort: string, at: Vector3 }
 -- "contact" tells friends where someone is, "call" asks for help on the radio,
 -- "charge" sends one forward, "rage" is for a dead brother, "down" for any other
 -- friend it saw die or finds dead.
-export type Words = "contact" | "surrender" | "flee" | "call" | "charge" | "rage" | "down"
+-- "there" points at who was just seen, "go" waves a friend on.
+export type Words = "contact" | "there" | "go" | "surrender" | "flee" | "call" | "charge" | "rage" | "down"
 
 -- What it does with itself while it waits. Only for show.
 export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road"
