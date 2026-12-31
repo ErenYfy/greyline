@@ -121,6 +121,7 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 		height = options.height,
 		now = if options.world then options.world.now else 100,
 		sent = {}, -- what it told the server
+		lag = nil :: number?, -- seconds a message takes, each way; set world.copies with it
 		warned = {},
 		connections = 0,
 		alive = 0, -- instances that weren't destroyed
@@ -987,6 +988,11 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			table.insert(self.sent, { name = name, args = args, at = self.now })
 			if name == "Models" then
 				table.insert(carried, { at = self.now + 0.3, names = args[1] })
+			elseif world and self.online ~= false and self.lag then
+				local count = select("#", ...)
+				self.task.delay(self.lag, function()
+					world.ask(me, name, table.unpack(args, 1, count))
+				end)
 			elseif world and self.online ~= false then
 				world.ask(me, name, table.unpack(args, 1, select("#", ...)))
 			end
@@ -1157,8 +1163,11 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			world.pass(dt)
 			self.now = world.now
 			while heard < #world.sent do
+				local message = world.sent[heard + 1]
+				if self.lag and (message.at or 0) + self.lag > self.now then
+					break
+				end
 				heard += 1
-				local message = world.sent[heard]
 				if message.to == me and self.online ~= false then
 					local args = away(message.args)
 					self.hear(message.name, table.unpack(args, 1, #message.args))

@@ -25,8 +25,10 @@ local WHY: { [string]: string } = {
 	needs = "Needs another part first",
 	remedy = "Nothing you carry helps there",
 	bench = "Only at the workbench in the hideout",
+	back = "No room for what is there",
 	worn = "Something is there already",
 	busy = "Your hands are busy",
+	lost = "The connection is slow, that didn't get through",
 }
 
 local PLACES: { [string]: string } = {
@@ -82,6 +84,8 @@ return function(problem: string, item: Item?, onto: Item?, person: Item?): strin
 		return `{other.short} is full already`
 	elseif problem == "worn" and def.magazine then
 		return "Take the magazine out first"
+	elseif problem == "back" and onto then
+		return `No room for your {short(onto)}`
 	elseif problem == "worn" and onto then
 		return `Take off your {short(onto)} first`
 	elseif problem == "slot" and def.magazine then

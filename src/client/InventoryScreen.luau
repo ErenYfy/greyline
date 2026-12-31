@@ -3,8 +3,8 @@
 -- goes and InventoryMoves what an action means; this file only draws boxes and
 -- listens to the mouse, a finger or a controller (Pointer).
 --
--- Drag to move · R turns · Shift-drag asks how many · Ctrl-click moves quickly ·
--- Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
+-- Drag to move · R turns · Shift-drag asks how many · Ctrl-click moves quickly,
+-- also everything the mouse is pulled over · Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
 -- right click for more · 4 to 9 put what is under the mouse on that key ·
 -- a click on pockets, a rig or a bag nobody went through yet searches them first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Containers = require("./Containers")
+local Foresee = require(ReplicatedStorage.Shared.Inventory.Foresee)
 local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
 local Health = require("./Health")
@@ -159,6 +160,8 @@ local tipView: SheetView.SheetView
 local rested: { uid: string, since: number }? = nil -- what the mouse is on, and since when
 local waits = 0 -- how long something has been held at the end of a column
 local clicked: { uid: string, at: number }? = nil
+-- Ctrl and the button held down: everything the mouse goes over moves quickly.
+local gliding: { root: string, done: { [string]: boolean } }? = nil
 
 local rounds: { [string]: { count: number, at: number } } = {} -- magazines, and when that changed
 local lookedAt = 0
@@ -977,7 +980,10 @@ local function press(more: boolean, how: Pointer.Press)
 	end
 	if more or how == "tap" then
 		openMenu(tile)
+	elseif string.sub(tile.item.uid, 1, 1) == Foresee.NEW then
+		return -- half of a stack the server hasn't named yet
 	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+		gliding = { root = tile.root, done = { [tile.item.uid] = true } }
 		send(quick(tile))
 	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt) then
 		if not tile.hidden then
@@ -1003,7 +1009,7 @@ local function press(more: boolean, how: Pointer.Press)
 end
 
 local function release()
-	held = nil
+	held, gliding = nil, nil
 	local d = drag
 	if d and d.moving then
 		local ask, at = plan(d), part(d)
@@ -1120,6 +1126,7 @@ function InventoryScreen.close()
 	stopDrag()
 	closeMenu()
 	over, closer, splitter, held, rested = nil, nil, nil, nil, nil
+	gliding = nil
 	drawCloser()
 	drawSplitter()
 	fixedView:draw(fixed) -- the mouse is on nothing any more
@@ -1472,7 +1479,19 @@ function InventoryScreen.start()
 			stopDrag() -- the mouse was let go of for something else
 			draw()
 		end
-		local d = drag
+		local d, going = drag, gliding
+		if going and not UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+			gliding = nil
+		elseif going then
+			local tile = under()
+			if tile and tile.root == going.root and not tile.slot and not going.done[tile.item.uid] then
+				going.done[tile.item.uid] = true
+				local ask = quick(tile)
+				if ask and ask.problem == nil then
+					send(ask)
+				end
+			end
+		end
 		overlays(dt)
 		local above = splitter ~= nil
 			or menu ~= nil

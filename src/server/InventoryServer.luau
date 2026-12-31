@@ -57,14 +57,22 @@ local FAR = 40 -- studs; asking for things this far away is no late message
 local ROUND_TIME = 0.32 -- seconds to press one round in or out
 local FIT_TIME = 3.5 -- seconds to put a gun part on in a raid
 local SEND_SHOTS = 0.5 -- seconds between updates while shooting
+local SETTLE = 0.3 -- seconds: what is done in the stash meanwhile is sent together
+local WAITING = 20 -- magazines that wait for the one in the hands
 local HANDS: { Items.Slot } = { "primary", "secondary", "holster" }
 
 local roots: { [string]: Root } = {}
 local people: { [Player]: Root } = {}
 local working: { [Player]: number } = {} -- loading a magazine; another number stops the old job
+local waiting: { [Player]: { () -> () } } = {} -- the magazines after that one
 local jobs = 0
+-- Who is being answered right now. They keep what they see until all of it is there.
+local answering: Player? = nil
+local atOnce = false -- the answer can't wait for others
+-- Done in the stash, but not told yet: the number of the last request.
+local owed: { [Player]: { number: number, roots: { [Root]: boolean } } } = {}
 local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a while
-local limiter = RateLimiter.new(12, 20)
+local limiter = RateLimiter.new(20, 40)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
 local roundListeners: { (player: Player) -> () } = {}
@@ -146,14 +154,15 @@ local function tell(player: Player, root: Root)
 	local all = root.safe or (root.owner ~= nil and unseen[player] == nil)
 	local seen: Search.Seen = if all then {} else knowledge(player, root)
 	if all or (root.owner and unseen[player] == nil) then
-		Net.event("InventoryRoot"):FireClient(player, uid, root.item, people[player] == root)
+		Net.event("InventoryRoot")
+			:FireClient(player, uid, root.item, people[player] == root, answering == player)
 		return
 	end
 	local view = Search.view(root.item, seen, root.finding[player])
 	for _, grid in root.order or {} do
 		view.searching = view.searching or not (root.been[player] or {})[grid]
 	end
-	Net.event("InventoryRoot"):FireClient(player, uid, view, people[player] == root)
+	Net.event("InventoryRoot"):FireClient(player, uid, view, people[player] == root, answering == player)
 end
 
 -- What this player finds next in it, or the next space of furniture to open.
@@ -288,8 +297,33 @@ local function show(player: Player, root: Root)
 	tell(player, root)
 end
 
-local function send(root: Root)
+local send: (root: Root) -> ()
+
+-- Tells somebody everything that was done in their stash since the last time.
+local function settle(player: Player)
+	local due = owed[player]
+	if due == nil then
+		return
+	end
+	owed[player] = nil
+	local before = answering
+	answering = player
+	for root in due.roots do
+		send(root)
+	end
+	answering = before
+	Net.event("InventoryDone"):FireClient(player, due.number)
+end
+
+function send(root: Root)
 	stale[root] = nil
+	local due = if root.owner then owed[root.owner] else nil
+	if due and root.safe then
+		-- The rest belongs to it, or something would be in two places.
+		due.roots[root] = true
+		settle(root.owner :: Player)
+		return
+	end
 	for viewer in table.clone(root.viewers) do
 		if reach(viewer, root.item.uid) then
 			show(viewer, root)
@@ -378,7 +412,14 @@ local function changed(...: Root)
 	for _, root in { ... } do
 		if not done[root] then
 			done[root] = true
-			send(root)
+			local owner = root.owner
+			if root.safe and owner and answering == owner then
+				local due = owed[owner] or { number = 0, roots = {} }
+				due.roots[root] = true
+				owed[owner] = due
+			else
+				send(root)
+			end
 			for _, listener in changedListeners do
 				task.spawn(listener, root.item.uid)
 			end
@@ -634,25 +675,83 @@ local function readTarget(raw: unknown): Inventory.Target?
 end
 
 -- Does a job one round at a time, until it's done, stopped or not possible.
-local function byHand(player: Player, count: number, step: () -> string?, each: number?)
-	jobs += 1
-	local job = jobs
-	working[player] = job
-	task.spawn(function()
-		for _ = 1, count do
-			local character = player.Character
-			local skill = character and character:GetAttribute("SkillHands") :: number?
-			task.wait((each or ROUND_TIME) * (skill or 1))
+-- `queue` waits for the magazine in the hands instead of putting it away.
+local function byHand(
+	player: Player,
+	count: number,
+	step: () -> string?,
+	each: number?,
+	queue: boolean?,
+	after: (() -> ())?
+)
+	local function start()
+		jobs += 1
+		local job = jobs
+		working[player] = job
+		task.spawn(function()
+			for _ = 1, count do
+				local character = player.Character
+				local skill = character and character:GetAttribute("SkillHands") :: number?
+				task.wait((each or ROUND_TIME) * (skill or 1))
+				if working[player] ~= job then
+					break
+				end
+				local problem = step()
+				if problem then
+					Net.event("InventoryNo"):FireClient(player, "hand", problem)
+					break
+				end
+			end
+			if after then
+				after()
+			end
 			if working[player] ~= job then
 				return
 			end
-			local problem = step()
-			if problem then
-				Net.event("InventoryNo"):FireClient(player, "hand", problem)
-				return
+			working[player] = nil
+			local line = waiting[player]
+			local next = line and table.remove(line, 1)
+			if next then
+				next()
 			end
+		end)
+	end
+	local line = waiting[player]
+	if queue and line and working[player] then
+		if #line < WAITING then
+			table.insert(line, start)
 		end
-	end)
+		return
+	end
+	waiting[player] = if queue then {} else nil :: any
+	start()
+end
+
+-- A quick move: to wherever it fits there.
+local function hand(player: Player, source: unknown, uid: unknown, to: Root): string?
+	local from = reach(player, source)
+	if from == nil or type(uid) ~= "string" or not knows(player, from, uid) then
+		return "gone"
+	end
+	local unknown = unknownIn(player, from, uid)
+	local problem = Inventory.send(from.item, uid, to.item)
+	if problem == nil then
+		know(player, to, uid, unknown)
+		changed(from, to)
+	end
+	return problem
+end
+
+-- One round went in or out. At home only that is told, not the whole stash.
+local function pressed(player: Player, magazine: string, stack: string, root: Root, from: Root?)
+	if not root.safe then
+		changed(root, from or root)
+		return
+	end
+	Net.event("InventoryRound"):FireClient(player, root.item.uid, magazine, stack, from and from.item.uid)
+	for _, listener in changedListeners do
+		task.spawn(listener, root.item.uid)
+	end
 end
 
 -- The arguments come from a client: check the type of each before using it.
@@ -679,6 +778,9 @@ local actions: { [string]: Action } = {
 		if problem == nil then
 			know(player, to, uid, unknown)
 			changed(from, to)
+			if uid ~= args[2] then
+				atOnce = true -- they can't touch it before they know its uid
+			end
 		end
 		return problem
 	end,
@@ -701,23 +803,36 @@ local actions: { [string]: Action } = {
 	end,
 	-- from root, item: to wherever it fits on me
 	pick = function(player, args)
-		local from, me = reach(player, args[1]), people[player]
-		if from == nil or me == nil or type(args[2]) ~= "string" then
+		local me = people[player]
+		return if me then hand(player, args[1], args[2], me) else "gone"
+	end,
+	-- from root, item, to root: to wherever it fits there
+	send = function(player, args)
+		local to = reach(player, args[3])
+		return if to then hand(player, args[1], args[2], to) else "gone"
+	end,
+	-- from root, item, to root, holder, slot: goes on instead of what is there
+	swap = function(player, args)
+		local from, to = reach(player, args[1]), reach(player, args[3])
+		local uid, holder, slot = args[2], args[4], args[5]
+		if from == nil or to == nil or type(uid) ~= "string" then
+			return "gone"
+		elseif type(holder) ~= "string" or type(slot) ~= "string" then
+			return "gone"
+		elseif not (knows(player, from, uid) and knows(player, to, holder)) then
 			return "gone"
 		end
-		local place = Inventory.find(from.item, args[2])
-		if place == nil or not knows(player, from, args[2]) then
+		local on = Inventory.holder(to.item, holder)
+		local old = on and on.parts and on.parts[slot]
+		if old == nil then
 			return "gone"
 		end
-		local spot = Inventory.quickSpot(me.item, place.item)
-		if spot == nil then
-			return "space"
-		end
-		local unknown = unknownIn(player, from, args[2])
-		local problem = Inventory.move(from.item, args[2], me.item, spot, nil, Saves.newUid)
+		local there, here = unknownIn(player, from, uid), unknownIn(player, to, old.uid)
+		local problem = Inventory.swap(from.item, uid, to.item, holder, slot :: Items.Slot)
 		if problem == nil then
-			know(player, me, args[2], unknown)
-			changed(from, me)
+			know(player, to, uid, there)
+			know(player, from, old.uid, here)
+			changed(from, to)
 		end
 		return problem
 	end,
@@ -794,19 +909,16 @@ local actions: { [string]: Action } = {
 			elseif not (knows(player, now, mag) and knows(player, from, ammo)) then
 				return "gone"
 			end
+			settle(player)
 			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1, from.item)
 			if problem == nil then
-				if from == now then
-					changed(now)
-				else
-					changed(now, from)
-				end
+				pressed(player, mag, ammo, now, from)
 				for _, listener in roundListeners do
 					task.spawn(listener, player)
 				end
 			end
 			return problem
-		end)
+		end, nil, true)
 		return nil
 	end,
 	-- slot: take the gun there into the hands
@@ -841,25 +953,16 @@ local actions: { [string]: Action } = {
 			if me == nil then
 				return "gone"
 			end
-			local place = Inventory.find(me.item, mag)
-			if place == nil or place.item.rounds == nil then
-				return "gone"
+			settle(player)
+			local uid = Saves.newUid()
+			local problem = Inventory.pressOut(me.item, mag, function()
+				return uid
+			end)
+			if problem == nil then
+				pressed(player, mag, uid, me)
 			end
-			local round, problem = Inventory.unloadMagazine(me.item, mag, Saves.newUid, 1)
-			if round == nil then
-				return problem
-			end
-			if Inventory.stow(me.item, round) then
-				-- No room: it goes back in.
-				table.insert(place.item.rounds, round.id)
-				if round.issued then
-					place.item.freeRounds = Inventory.freeRounds(place.item) + 1
-				end
-				return "space"
-			end
-			changed(me)
-			return nil
-		end)
+			return problem
+		end, nil, true)
 		return nil
 	end,
 	-- root, closed box
@@ -901,7 +1004,7 @@ local actions: { [string]: Action } = {
 		return nil
 	end,
 	stop = function(player)
-		working[player] = nil
+		working[player], waiting[player] = nil, nil
 		-- The bags on them wait until they look again.
 		local me, hands = people[player], handsOf(player)
 		if me and me.first[player] then
@@ -964,21 +1067,48 @@ local actions: { [string]: Action } = {
 }
 
 function InventoryServer.start()
-	Net.event("InventoryAsk").OnServerEvent:Connect(function(player: Player, name: unknown, ...: unknown)
-		local action = if type(name) == "string" then actions[name] else nil
-		local me = people[player]
-		-- The dead can't reach for anything.
-		if me == nil or not (me.safe or middle(player)) then
-			return
-		end
-		if action == nil or not limiter:allow(player, os.clock()) then
-			return
-		end
-		local problem = action(player, { ... })
-		if problem then
-			Net.event("InventoryNo"):FireClient(player, name, problem)
-		end
-	end)
+	Net.event("InventoryAsk").OnServerEvent
+		:Connect(function(player: Player, first: unknown, second: unknown, ...: unknown)
+			local number: number? = if type(first) == "number" then first else nil
+			local name = if number then second else first
+			local args: { any } = if number then { ... } else { second, ... }
+			local action = if type(name) == "string" then actions[name] else nil
+			local me = people[player]
+			local problem: string? = nil
+			-- The dead can't reach for anything.
+			if me == nil or not (me.safe or middle(player)) or action == nil then
+				problem = "gone"
+			elseif not limiter:allow(player, os.clock()) then
+				problem = "busy"
+			else
+				answering, atOnce = if number then player else nil, false
+				problem = action(player, args)
+				answering = nil
+				if problem then
+					Net.event("InventoryNo"):FireClient(player, name, problem)
+				end
+			end
+			local due = owed[player]
+			if number == nil then
+				return
+			elseif problem then
+				Net.event("InventoryDone"):FireClient(player, number, problem)
+			elseif due == nil then
+				Net.event("InventoryDone"):FireClient(player, number)
+			else
+				local new = due.number == 0
+				due.number = number
+				if atOnce then
+					settle(player)
+				elseif new then
+					task.delay(SETTLE, function()
+						if owed[player] == due then
+							settle(player)
+						end
+					end)
+				end
+			end
+		end)
 	GunServer.onUse(function(player, dropped)
 		local root, body = people[player], middle(player)
 		if root then
@@ -1006,7 +1136,7 @@ function InventoryServer.start()
 			halt(searching[player], player)
 		end
 		searching[player], unseen[player] = nil, nil
-		working[player] = nil
+		working[player], waiting[player], owed[player] = nil, nil, nil
 		limiter:forget(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
