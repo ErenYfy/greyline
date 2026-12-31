@@ -1,5 +1,5 @@
 --!strict
--- Several enemies in peace (Ai/Outings, Ai/Quiet) as a film: they think with the
+-- Several enemies (Ai/Outings, Ai/Quiet, Ai/Rollcall) as a film: they think with the
 -- game's own code in tests/arena, and their bodies move with View/BodyMotion and
 -- View/Reflex. Writes JSON for crowd.py.
 --
@@ -10,11 +10,14 @@ local serde = require("@lune/serde")
 
 local arena = require("../../tests/arena")
 local harness = require("../../tests/harness")
+local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
 local Fit = harness.shared("Wear/Fit")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
+local Iron = harness.shared("Map/Iron")
+local Melee = harness.shared("Melee")
 local Mood = harness.shared("Ai/Mood")
 local Reflex = harness.shared("View/Reflex")
 local Size = harness.shared("Guns/Size")
@@ -26,7 +29,7 @@ local SECONDS, SEED = tonumber(process.args[3]) :: number, tonumber(process.args
 local FPS, SUB = 30, 4
 local STEP = 1 / FPS / SUB
 
-type Person = { at: any, look: any, gun: string, worn: { string }, stance: string }
+type Person = { at: any, look: any, gun: string, worn: { string }, stance: string, kind: string? }
 
 local function person(x: number, z: number, look: any, gun: string, stance: string, worn: string): Person
 	return {
@@ -43,6 +46,14 @@ local ORANGE = "uniform_miner_or+helmet_miner_or+rig_strap+head_miner_2"
 local OLIVE = "uniform_field_olive+hat_ushanka+rig_grimwald_t56+head_drifter_1"
 local HOODIE = "uniform_drifter_hoodie_b+hat_watchcap+rig_bandolier+head_drifter_2"
 local W = Vector3.new(-1, 0, 0)
+local BOSS = "uniform_foreman+helmet_mine4+armor_minecart+pack_rescue4+head_foreman"
+local SHIFT = "uniform_nightshift+helmet_nightshift+rig_haul4_bk+head_miner_"
+
+local function one(kind: string, x: number, z: number, gun: string, stance: string, worn: string): Person
+	local new = person(x, z, W, gun, stance, worn)
+	new.kind = kind
+	return new
+end
 
 local scenes: { [string]: any } = {
 	fire = {
@@ -65,6 +76,26 @@ local scenes: { [string]: any } = {
 		boxes = {},
 		patrol = { Vector3.new(-60, 0, 0) },
 	},
+	-- The Foreman calls his men, and then somebody shoots at them.
+	foreman = {
+		dark = true,
+		people = {
+			one("foreman", 11, 3, "vs12_brute", "boss", BOSS),
+			one("guard", 5, 4.5, "vk47_bastion", "guard", SHIFT .. "1"),
+			one("guard", 14, 3, "ar556_sentry", "guard", SHIFT .. "2"),
+			one("guard", -34, -30, "vk47_bastion", "guard", SHIFT .. "3"),
+		},
+		boxes = {
+			{ x0 = -60, x1 = 60, z0 = 6, z1 = 70, height = 14 },
+			{ x0 = -17, x1 = -12, z0 = -6, z1 = -3, height = 3.6 },
+			{ x0 = 20, x1 = 24, z0 = -9, z1 = -6, height = 3.6 },
+			{ x0 = 10, x1 = 15.5, z0 = -5.5, z1 = -2, height = 7 },
+		},
+		haunts = { { kind = "iron", at = Vector3.new(0, 0, 0), way = Vector3.zAxis, high = 4.3 } },
+		patrol = { Vector3.new(8, 0, 2), Vector3.new(-8, 0, 2) },
+		noise = { at = 15, from = Vector3.new(4, 0, -104) },
+		foe = { at = 15.1, from = Vector3.new(4, 0, -104) },
+	},
 	search = {
 		people = {
 			person(9, -9, W, "vk47_bastion", "worker", MINER),
@@ -86,10 +117,24 @@ end
 local a = arena.new(scene.boxes, SEED, 300)
 a.dark, a.haunts = scene.dark, scene.haunts
 local squad = arena.squad(a)
+if name == "foreman" then
+	squad.roll =
+		{ next = 0.5, phase = "off", till = 0, strokes = 0, beat = 0, heard = {}, at = 0, missed = 0 }
+end
+local foe = if scene.foe then a:add({ side = "a", at = Vector3.new(0, 0, -900), brain = false }) else nil
+if foe then
+	foe.health = math.huge
+end
 local bodies = {}
 for i, p in scene.people do
-	local mind =
-		a:add({ side = "b", at = p.at, look = p.look, squad = squad, patrol = scene.patrol or { p.at } })
+	local mind = a:add({
+		side = "b",
+		kind = p.kind,
+		at = p.at,
+		look = p.look,
+		squad = squad,
+		patrol = scene.patrol or { p.at },
+	})
 	if name == "search" then
 		mind.mind.kind = setmetatable({ loots = true }, { __index = mind.mind.kind })
 	end
@@ -116,6 +161,7 @@ local function numbers(cf: any): { number }
 end
 
 local opened: number? = nil
+local rang: { number }, knocks: { number }, shots: { any } = {}, {}, {}
 local function step(body: any)
 	local p, gun = body.person, body.gun
 	local order = p.order or { state = "patrol", pace = "walk" }
@@ -135,6 +181,35 @@ local function step(body: any)
 	local turned = math.clamp(short * 20 * STEP, -quick, quick)
 	body.facing += turned
 	local own = CFrame.Angles(0, body.facing, 0)
+	local pose, hammer = nil, Melee.get("melee_ram30")
+	if order.strikes and body.struck ~= order then
+		body.struck, body.swings = order, a.now
+		body.hits = a.now + hammer.heavy.time * Melee.IMPACT
+	end
+	if order.idle == "strike" then
+		local since = a.now - (body.swings or -9)
+		pose = if since < hammer.heavy.time
+			then ActPose.swing(hammer.heavy.move, since / hammer.heavy.time, 0.5)
+			else ActPose.swing(hammer.quick.move, 0, 0.5)
+	end
+	body.act = pose
+	if body.hits and a.now >= body.hits then
+		table.insert(rang, body.hits)
+		body.hits = nil
+	end
+	local words = p.said.here or 0
+	if words > (body.words or 0) then
+		body.words, body.waves = words, a.now
+		table.insert(knocks, a.now)
+	end
+	if pose == nil and body.waves then
+		pose = ActPose.signal("wave", a.now - body.waves)
+	end
+	if p.shots > (body.shots or 0) then
+		body.shots, body.flash = p.shots, a.now
+		table.insert(shots, { a.now, body.gun.id })
+		BodyMotion.shot(body.motion)
+	end
 	local free = order.idle ~= nil and Reflex.FREE[order.idle] == true
 	local solved = BodyMotion.step(body.motion, {
 		velocity = own:VectorToObjectSpace(body.pace),
@@ -146,7 +221,8 @@ local function step(body: any)
 		pitch = math.asin(math.clamp(p.look.Y, -1, 1)),
 		gun = gun,
 		low = calm,
-		stow = free,
+		stow = free or body.act ~= nil,
+		act = pose,
 		limp = 0,
 		mood = Mood.of(order),
 	}, STEP)
@@ -155,7 +231,7 @@ local function step(body: any)
 		phase = body.motion.phase,
 		prone = false,
 		low = calm,
-		busy = false,
+		busy = pose ~= nil,
 		calm = calm,
 		hurt = 0,
 		glance = body.motion.glance,
@@ -169,13 +245,16 @@ local function step(body: any)
 	end
 end
 
-local doors = {}
+local doors, swings = {}, {}
 for frame = 1, math.floor(SECONDS * FPS) do
 	local now = frame / FPS
 	while a.now < now do
 		if scene.noise and a.now >= scene.noise.at then
 			a:noise({ side = "a", name = "x" }, scene.noise.from, 90)
 			scene.noise = nil
+		end
+		if foe and a.now >= scene.foe.at then
+			foe.position, foe.lamp = scene.foe.from, true
 		end
 		a:step()
 	end
@@ -208,10 +287,23 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			body = parts,
 			gun = numbers(held),
 			parts = moving,
+			lamp = not (body.person.order and body.person.order.dark),
+			look = { body.person.look.X, body.person.look.Y, body.person.look.Z },
+			flash = body.flash ~= nil and now - body.flash < 0.05,
+			item = if body.act and body.act.item
+				then numbers(
+					CFrame.new(root * placed.RightHand * Vector3.new(0, -0.15, 0))
+						* (root * placed.UpperTorso * body.solved.look).Rotation
+						* body.act.item
+						* CFrame.new(-Melee.get("melee_ram30").points.grip)
+				)
+				else nil,
 			magazine = numbers(held * CFrame.new(body.gun.rig.pivots.Magazine)),
 			doing = `{body.person.order and body.person.order.state} {body.person.order and body.person.order.idle or ""}`,
 		})
 	end
+	local last = rang[#rang]
+	table.insert(swings, if last then Iron.swing(now - last) else 0)
 	table.insert(doors, if opened then math.clamp((now - (opened :: number) - 0.2) / 0.8, 0, 1) else 0)
 end
 
@@ -241,14 +333,32 @@ for i, p in scene.people do
 		frames = bodies[i].frames,
 	}
 end
+local pieces = {}
+for i, piece in Iron.pieces(3.4) do
+	local c = piece.colour
+	pieces[i] = {
+		size = { piece.size.X, piece.size.Y, piece.size.Z },
+		at = { piece.at.X, piece.at.Y, piece.at.Z },
+		colour = { c.R, c.G, c.B },
+	}
+end
 local sizes = {}
 for part, size in Soldier.SIZES do
 	sizes[part] = { size.X, size.Y, size.Z }
 end
 fs.writeFile(
 	out,
-	serde.encode(
-		"json",
-		{ body = sizes, scale = Size.SCALE, people = people, doors = doors, scene = name, fps = FPS }
-	)
+	serde.encode("json", {
+		body = sizes,
+		scale = Size.SCALE,
+		people = people,
+		doors = doors,
+		swings = swings,
+		rang = rang,
+		knocks = knocks,
+		shots = shots,
+		iron = pieces,
+		scene = name,
+		fps = FPS,
+	})
 )

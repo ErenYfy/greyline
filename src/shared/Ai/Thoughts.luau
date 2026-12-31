@@ -81,7 +81,7 @@ export type Words =
 	| "here"
 
 -- What it does with itself while it waits. Only for show.
-export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road" | "warm" | "search"
+export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road" | "warm" | "search" | "strike"
 
 export type Order = {
 	state: string,
@@ -103,6 +103,7 @@ export type Order = {
 	sweep: boolean?, -- turns slowly, so that its light wanders
 	opens: Vector3?, -- the cupboard it goes through
 	strikes: Vector3?, -- the iron it hits, once
+	hurries: boolean?, -- and fast
 }
 
 export type Fight = {
