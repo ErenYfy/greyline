@@ -57,10 +57,18 @@ local function bar(sheet: Sheet.Sheet, x: number, y: number, w: number, s: numbe
 	Sheet.box(sheet, x, y, w * math.clamp(share, 0, 1), thick, Look.bone)
 end
 
-local function line(sheet: Sheet.Sheet, at: Column, y: number, h: number, name: string, value: string?)
+local function line(
+	sheet: Sheet.Sheet,
+	at: Column,
+	y: number,
+	h: number,
+	name: string,
+	value: string?,
+	none: string
+)
 	local s = at.s
 	Page.word(sheet, at.x, y, at.w, h, s, name, { colour = if value then Look.text else Look.dim })
-	Page.word(sheet, at.x, y, at.w, h, s, value or "Not yet", {
+	Page.word(sheet, at.x, y, at.w, h, s, value or none, {
 		bold = value ~= nil,
 		colour = if value then Look.text else Look.dim,
 		align = "right",
@@ -187,7 +195,15 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 		local column: Column = { x = at.x + (i - 1) * (w + gap), y = at.y, w = w, bottom = at.bottom, s = s }
 		y = Look.heading(sheet, column.x, at.y, w, s, list.name)
 		for n, fact in list.facts do
-			line(sheet, column, y + (n - 1) * h, h, fact[1] :: string, fact[2])
+			line(
+				sheet,
+				column,
+				y + (n - 1) * h,
+				h,
+				fact[1] :: string,
+				fact[2],
+				if list.facts == bosses then "Not yet" else "0"
+			)
 		end
 	end
 	return y + 6 * h

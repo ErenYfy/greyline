@@ -727,11 +727,10 @@ function MarketLayout.solve(view: View): (Sheet.Sheet, Kinds?)
 		Page.loading(sheet, area)
 	else
 		local y = area.y
-		if locked(view) then
-			kinds = browse(sheet, area, view, y)
-		elseif view.tab == "mine" then
+		local tab: Tab = if locked(view) then "browse" else view.tab
+		if tab == "mine" then
 			mine(sheet, area, view, y)
-		elseif view.tab == "add" then
+		elseif tab == "add" then
 			tiles(sheet, area, view, y)
 			sale(sheet, area, view, y)
 		else
