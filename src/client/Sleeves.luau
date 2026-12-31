@@ -128,6 +128,9 @@ local function dress(me: Hidden, character: Model?, worn: string)
 		if mesh:IsA("MeshPart") then
 			local part = mesh:Clone()
 			part.CastShadow = false -- the block already does
+			if part.TextureID ~= "" and part:FindFirstChildOfClass("SurfaceAppearance") == nil then
+				part.Material = Enum.Material.Fabric -- smooth plastic shines like foil, see Wear/Cloth
+			end
 			me.cloth[mesh.Name] = { part = part, turn = mesh.CFrame.Rotation }
 			still(part, me.parent)
 		end
