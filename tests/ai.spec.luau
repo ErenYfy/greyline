@@ -23,6 +23,7 @@ local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
 local Rules = harness.shared("Wear/Rules")
 local Senses = harness.shared("Ai/Senses")
+local Stance = harness.shared("View/Stance")
 local Shapes = harness.shared("Wear/Shapes")
 local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
@@ -377,6 +378,10 @@ return {
 			for _, uniform in kind.uniforms do
 				assert(Shapes.get(uniform), `no clothes {uniform}`)
 			end
+			for _, look in kind.looks or {} do
+				assert(Stance.all[Kinds.stance(kind, look.uniform)], `no stance for {look.uniform}`)
+			end
+			assert(kind.stance == nil or Stance.all[kind.stance], `no stance {kind.stance}`)
 		end
 		for _, kind in Kinds.all do
 			for seed = 1, 25 do
