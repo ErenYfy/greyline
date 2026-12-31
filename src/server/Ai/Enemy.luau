@@ -79,6 +79,7 @@ export type Enemy = {
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
+	raps: boolean, -- has the hammer for the iron in its hands
 	lootTill: number?, -- when it's done searching a body
 	opened: Vector3?, -- the last cupboard it went through
 	heals: number,
@@ -215,6 +216,7 @@ function Enemy.new(spec: Spec): Enemy
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
+		raps = false,
 		lootTill = nil,
 		heals = kind.heals,
 		healTill = nil,
@@ -461,14 +463,14 @@ local function swing(e: Enemy, now: number)
 end
 
 -- Hits the hanging rail with what it has for that.
-local function strike(e: Enemy, at: Vector3, now: number)
+local function strike(e: Enemy, at: Vector3, now: number, slow: boolean)
 	local blade = e.blade
 	local wait = 0
 	if blade then
-		local time = blade.quick.time
-		e.swingTill = now + time
-		wait = time * Melee.IMPACT
-		showHands(e, now, `swing {blade.id}`)
+		local attack = if slow then blade.heavy else blade.quick
+		e.swingTill = now + attack.time
+		wait = attack.time * Melee.IMPACT
+		showHands(e, now, `{if slow then "heavy" else "swing"} {blade.id}`)
 	end
 	task.delay(wait, function()
 		if Health.alive(e.model) then
@@ -559,7 +561,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	end
 	e.model:SetAttribute("Idle", order.idle)
 	if order.strikes then
-		strike(e, order.strikes, now)
+		strike(e, order.strikes, now, not order.hurries)
 	end
 	if order.opens and order.opens ~= e.opened then
 		e.opened = order.opens
@@ -604,9 +606,15 @@ local function finishJobs(e: Enemy, now: number)
 		e.busyTill = 0
 		showHands(e, now, nil)
 	end
-	if e.blade and e.arms == nil and e.healTill == nil and now >= e.swingTill then
+	local order = e.order
+	local raps = order ~= nil and order.idle == "strike"
+	if e.raps and not raps then
+		e.raps = false
+		showHands(e, now, nil)
+	end
+	if e.blade and (e.arms == nil or raps) and e.healTill == nil and now >= e.swingTill then
 		-- No gun in the hands, so everybody sees the blade.
-		local order = e.order
+		e.raps = raps
 		local shown = if order and order.state == UP then UP else `{READY} {e.blade.id}`
 		if e.model:GetAttribute("Act") ~= shown then
 			showHands(e, now, shown)

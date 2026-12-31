@@ -195,6 +195,22 @@ return {
 		assert(boss == 0, "wastes his shells")
 		assert(guards > 30, `the guards shot {guards} times`)
 	end,
+	["he really comes, and stops an arm's length and a half away"] = function()
+		local got = 0
+		for seed = 1, 6 do
+			local a, party = night(seed)
+			local target = a:add({ side = "raiders", at = Vector3.new(30, 0, 110), brain = false })
+			target.health = 1e6
+			local nearest = math.huge
+			a:run(30, function()
+				nearest = math.min(nearest, (party[1].position - target.position).Magnitude)
+				return false
+			end)
+			assert(nearest > 5, `{nearest} studs: walks into them`)
+			got += if nearest < 30 then 1 else 0
+		end
+		assert(got >= 5, `came close {got} of 6 times`)
+	end,
 	["he goes out of sight until he comes"] = function()
 		local hidden, waited = 0, 0
 		for seed = 1, 6 do
@@ -273,7 +289,7 @@ return {
 			for _, model in if folder then folder:GetChildren() else {} do
 				local act = model:GetAttribute("Act")
 				if model:GetAttribute("Enemy") == "foreman" and act then
-					swung = swung or string.sub(act, 1, 5) == "swing"
+					swung = swung or string.sub(act, 1, 5) == "heavy"
 				end
 			end
 			if swung and world.last(player, "IronStruck") then

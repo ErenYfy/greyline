@@ -43,7 +43,7 @@ local AGAIN_FROM, AGAIN_TO = 75, 110
 local LATER = 45 -- after anything that was wrong
 local GAP = 3 -- seconds of something else after which he starts over
 local LATE = 40 -- seconds he may take to get there
-local BEAT, QUICK = 1.35, 0.7 -- seconds from one stroke to the next
+local BEAT, QUICK = 1.5, 1 -- seconds from one stroke to the next
 local LISTEN = 6 -- seconds he waits for the answers
 local ANSWERS = 1.1 -- seconds from one answer to the next
 local REACH = 90 -- studs he walks to an iron
@@ -153,6 +153,7 @@ local function strikes(m: Mind, w: World, b: Body): Order?
 	end
 	order.state = "post"
 	if roll.phase == "strike" then
+		order.idle = "strike"
 		if w.now >= roll.beat then
 			roll.strokes -= 1
 			roll.beat = w.now + BEAT
@@ -186,6 +187,7 @@ local function again(m: Mind, w: World, roll: Roll): Order
 	local order = plain("post")
 	local iron = roll.iron :: Haunt
 	order.look = iron.at + Vector3.new(0, iron.high, 0)
+	order.idle, order.hurries = "strike", true
 	if w.now >= roll.beat and roll.strokes > 0 then
 		roll.strokes -= 1
 		roll.beat = w.now + QUICK
