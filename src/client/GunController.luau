@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Aimed = require("./Aimed")
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Check = require(ReplicatedStorage.Shared.Guns.Check)
@@ -223,7 +224,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	end
 	local lamps: { GunLamps.Lamp } = {}
 	for i, lamp in if item then GunLamps.of(item, real) else {} do
-		lamps[i] = { kind = lamp.kind, frame = Size.at(lamp.frame, scale) }
+		lamps[i] = { kind = lamp.kind, id = lamp.id, frame = Size.at(lamp.frame, scale) }
 	end
 	local view = Instance.new("Model")
 	view.Name = "FirstPerson"
@@ -326,7 +327,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	if workspace:Raycast(eye, origin - eye, Own.ray()) then
 		origin = eye
 	end
-	tell("GunFire", origin, direction)
+	tell("GunFire", origin, direction, Aimed.at(origin, direction))
 	-- The round that just left, which the server hasn't taken out yet.
 	local item = heldItem()
 	local round = if item and item.chamber then Items.get(item.chamber) else nil

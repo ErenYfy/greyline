@@ -29,6 +29,7 @@ type Hidden = {
 	parts: { BasePart },
 	rest: { CFrame },
 	arms: Sleeves.Sleeves?, -- only in the hands
+	near: number, -- drawn this many times as big and as far from the eye
 	at: CFrame?, -- where it was put last
 	off: { [string]: boolean }, -- pieces out of sight
 	shines: { [string]: Color3 }, -- pieces that glow by themselves
@@ -46,7 +47,7 @@ local DULL = Color3.fromRGB(228, 227, 224)
 local CLOTH: { [Using.Cloth]: Color3 } = {
 	gauze = Color3.fromRGB(226, 222, 212),
 	olive = Color3.fromRGB(116, 116, 84),
-	elastic = Color3.fromRGB(182, 140, 112),
+	elastic = Color3.fromRGB(206, 174, 142),
 	foam = Color3.fromRGB(206, 108, 48),
 	black = Color3.fromRGB(38, 38, 42),
 	tan = Color3.fromRGB(158, 130, 88),
@@ -90,6 +91,8 @@ local function weave(part: Part, kind: Using.Cloth)
 		cloth.Texture = id
 		cloth.StudsPerTileU = Pictures.sheets[name]
 		cloth.StudsPerTileV = part.Size.Z
+		-- Its long folds at full strength made the brown one look like a plank.
+		cloth.Transparency = if kind == "elastic" then 0.6 else 0
 	end
 end
 
@@ -104,12 +107,13 @@ local function glow(part: BasePart, colour: Color3)
 	part.Material, part.Color, part.CastShadow = Enum.Material.Neon, colour, false
 end
 
-local function make(id: string): Hidden
+local function make(id: string, near: number?): Hidden
 	local self: Hidden = {
 		root = Instance.new("Model"),
 		parts = {},
 		rest = {},
 		arms = nil,
+		near = near or 1,
 		at = nil,
 		off = {},
 		shines = {},
@@ -131,8 +135,11 @@ local function make(id: string): Hidden
 				part.CanQuery = false
 				part.CanTouch = false
 				table.insert(self.parts, part)
-				table.insert(self.rest, part.CFrame)
-				part.CFrame = if self.at then self.at * part.CFrame else AWAY
+				table.insert(self.rest, Sleeves.closer(part.CFrame, self.near))
+				if self.near ~= 1 then
+					part.Size *= self.near
+				end
+				part.CFrame = if self.at then self.at * self.rest[#self.rest] else AWAY
 				if self.off[part.Name] then
 					part.Transparency = 1
 				end
@@ -157,10 +164,12 @@ function ItemView.world(id: string): ItemView
 	return (setmetatable(self, ItemView) :: any) :: ItemView
 end
 
--- For the hands, with the arms that hold it.
-function ItemView.held(id: string): ItemView
-	local self = make(id)
-	self.arms = Sleeves.new(self.root)
+-- For the hands, with the arms that hold it. With `near` below 1 it is drawn closer
+-- to the eye and smaller, which looks the same: what somebody right in front holds
+-- can't cover it. Only for `show`.
+function ItemView.held(id: string, near: number?): ItemView
+	local self = make(id, near)
+	self.arms = Sleeves.new(self.root, near)
 	self.root.Parent = workspace.CurrentCamera
 	return (setmetatable(self, ItemView) :: any) :: ItemView
 end
@@ -200,13 +209,18 @@ end
 -- sway of the arms.
 function ItemView.show(self: any, pose: HandPose.Pose, world: CFrame)
 	local me = self :: Hidden
+	local item = Sleeves.closer(pose.item, me.near)
+	if me.near ~= 1 then
+		local eye = workspace.CurrentCamera.CFrame
+		world = eye * Sleeves.closer(eye:ToObjectSpace(world), me.near)
+	end
 	for i, part in me.parts do
 		local off = if pose.loose then pose.loose[part.Name] else nil
 		if off ~= nil then
 			-- It came off, and turns around its own middle.
-			part.CFrame = if off then world * off * me.rest[i].Rotation else AWAY
+			part.CFrame = if off then world * Sleeves.closer(off, me.near) * me.rest[i].Rotation else AWAY
 		else
-			part.CFrame = world * pose.item * me.rest[i]
+			part.CFrame = world * item * me.rest[i]
 		end
 	end
 	if me.arms then

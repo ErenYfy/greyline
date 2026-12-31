@@ -12,7 +12,7 @@ local FRONT = Vector3.new(0, 0, 1)
 
 return {
 	["a blast is a shove close by and a rumble far off"] = function()
-		local function turned(distance: number, covered: boolean): number
+		local function turned(distance: number, covered: number): number
 			local daze, most = Daze.new(), 0
 			Daze.blast(daze, distance, FRONT * distance, covered)
 			for _ = 1, 120 do
@@ -20,16 +20,18 @@ return {
 			end
 			return most
 		end
-		local near, room, far = turned(8, false), turned(40, false), turned(200, false)
+		local near, room, far = turned(8, 0), turned(40, 0), turned(200, 0)
 		assert(near > 4 and near < 14, `{near} degrees right beside it`)
 		assert(room > 0.4 and room < near / 2 and far > 0.02 and far < room, `{room} {far}`)
-		assert(turned(8, true) < near * 0.6, "a wall is no help")
-		assert(turned(500, false) < 0.001)
+		assert(turned(8, 1) < near * 0.6, "a wall is no help")
+		local half = turned(8, 0.5)
+		assert(half < near and half > turned(8, 1), "half a wall helps half")
+		assert(turned(500, 0) < 0.001)
 	end,
 
 	["it shoves away from where it was"] = function()
 		local daze = Daze.new()
-		Daze.blast(daze, 10, Vector3.new(10, 0, 0), false) -- it went off on the left
+		Daze.blast(daze, 10, Vector3.new(10, 0, 0), 0) -- it went off on the left
 		for _ = 1, 6 do
 			Daze.step(daze, 1 / 60)
 		end
@@ -39,7 +41,7 @@ return {
 	["everything is calm again after a while"] = function()
 		for _, rate in { 20, 60, 144 } do
 			local daze = Daze.new()
-			Daze.blast(daze, 2, FRONT, false)
+			Daze.blast(daze, 2, FRONT, 0)
 			Daze.flash(daze, Flash.BLIND, Flash.BLIND)
 			local look
 			for _ = 1, 25 * rate do

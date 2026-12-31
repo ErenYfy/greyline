@@ -334,7 +334,18 @@ return {
 			a:add({ side = "a", kind = "lookout", at = Vector3.zero, patrol = { Vector3.new(80, 0, 0) } })
 		a:add({ side = "b", at = Vector3.new(0, 0, -220), brain = false })
 		a:run(40)
-		assert(e.position.Magnitude < 4 and (e.states.watch or 0) > 1, `{e.position}`)
+		assert(e.position.Magnitude < 4 and (e.states.shoot or 0) > 1, `{e.position}`)
+		-- Right in front of him: he shoots and doesn't stay where he is, but near it.
+		local c = arena.new({ { x0 = 5, x1 = 9, z0 = -4, z1 = 2, height = 8 } }, 6, 300)
+		local near = c:add({ side = "a", kind = "lookout", at = Vector3.zero })
+		c:add({ side = "b", at = Vector3.new(0, 0, -28), brain = false })
+		local most = 0
+		c:run(12, function()
+			most = math.max(most, near.position.Magnitude)
+			return false
+		end)
+		assert(near.shots > 0, "he only watches")
+		assert(most > 2 and most < 24, `{most} studs from his place`)
 		local b = arena.new({}, 7, 300)
 		local cutter = b:add({ side = "a", kind = "cutter", at = Vector3.zero })
 		b:add({ side = "b", at = Vector3.new(0, 0, -45), brain = false })
@@ -342,6 +353,32 @@ return {
 			return b:left("b") == 0
 		end)
 		assert(b:left("b") == 0 and cutter.shots == 0, "the cutter didn't cut")
+	end,
+	["somebody with a blade stays at arm's length, steps back after a blow and goes round"] = function()
+		local a = arena.new({}, 9, 300)
+		local cutter = a:add({ side = "a", kind = "cutter", at = Vector3.zero })
+		local other = a:add({ side = "b", at = Vector3.new(0, 0, -30), brain = false })
+		local nearest, out, there, ways = math.huge, 0, 0, {}
+		a:run(25, function()
+			other.health = 1 -- takes it all, so that it goes on
+			local offset = cutter.position - other.position
+			local distance = offset.Magnitude
+			nearest = math.min(nearest, distance)
+			if distance < 7 then
+				there += 1
+				out += if distance > 4.4 then 1 else 0
+				ways[math.round(math.atan2(offset.X, offset.Z) * 2)] = true
+			end
+			return false
+		end)
+		local many = 0
+		for _ in ways do
+			many += 1
+		end
+		assert(nearest > 2.6, `as close as {nearest}`)
+		assert(cutter.hits >= 8 and cutter.hits < 24, `{cutter.hits} blows`)
+		assert(out / there > 0.2 and out / there < 0.8, `{out} of {there} looks out of reach`)
+		assert(many >= 3, "never goes round")
 	end,
 	["bosses carry their trophy, which is nowhere else"] = function()
 		for kind, trophy in TROPHIES do

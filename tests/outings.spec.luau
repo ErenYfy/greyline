@@ -49,11 +49,14 @@ return {
 		for seed = 1, 8 do
 			local _, _, dark = watch(seed, 3, true, { DRUM }, { fire() }, 90)
 			local _, _, light = watch(seed, 3, false, { DRUM }, { fire() }, 90)
-			night += dark.warm or 0
-			day += light.warm or 0
+			for _, word in { "warm", "sit", "eat", "sleep" } do
+				night += dark[word] or 0
+				day += light[word] or 0
+			end
+			assert(light.sleep == nil, "asleep by day")
 		end
 		assert(night > 8 * 25, `only {night} s of warm hands in eight nights`)
-		assert(day < night * 0.7 and day > 0, `{day} s by day, {night} s at night`)
+		assert(day < night * 0.8 and day > 0, `{day} s by day, {night} s at night`)
 	end,
 	["round a fire nobody stands in another or in the flames, and one watches"] = function()
 		for seed = 1, 6 do
@@ -79,6 +82,88 @@ return {
 			return
 		end
 		error("nobody ever went to the fire")
+	end,
+	["they sit, eat and sleep there, one is always on watch, and they change over"] = function()
+		local slept, eaten, changes = 0, 0, 0
+		for seed = 1, 5 do
+			local a, people = watch(seed, 4, true, { DRUM }, { fire() }, 1)
+			local guard = nil
+			a:run(260, function()
+				local outing = people[1].mind.squad.outing
+				if outing == nil or outing.since == nil then
+					guard = nil
+					return false
+				end
+				local asleep, eats = 0, 0
+				for _, p in people do
+					asleep += if p.order.idle == "sleep" then 1 else 0
+					eats += if p.order.idle == "eat" then 1 else 0
+				end
+				assert(asleep <= 2, `{asleep} of 4 asleep`)
+				assert(outing.guard ~= nil and outing.guard.seat ~= "sleep", "nobody on watch")
+				slept, eaten = slept + asleep / 20, eaten + eats / 20
+				if guard and guard ~= outing.guard then
+					changes += 1
+				end
+				guard = outing.guard
+				return false
+			end)
+		end
+		assert(slept > 100 and eaten > 30, `slept {slept} s, ate {eaten} s`)
+		assert(changes >= 6, `{changes} changes`)
+	end,
+	["who sleeps wakes from steps close by, not from far ones, and needs a moment"] = function()
+		local Mind, Memory = harness.shared("Ai/Mind"), harness.shared("Ai/Memory")
+		local a = arena.new({}, 4, 300)
+		local p = a:add({ side = "b", at = Vector3.zero })
+		local m, w = p.mind, arena.world(a, p)
+		local function sleeps()
+			m.seat, m.seatAt = "sleep", w.now
+		end
+		sleeps()
+		assert(Mind.sharpness(m, w.now) == 0, "sees in its sleep")
+		Mind.hear(m, w, nil, Vector3.new(15, 0, 0), 0.2, Vector3.zero)
+		assert(Memory.freshLead(m.memory, w.now) == nil, "hears everything in its sleep")
+		Mind.hear(m, w, nil, Vector3.new(5, 0, 0), 0.7, Vector3.zero)
+		assert(Memory.freshLead(m.memory, w.now), "sleeps through steps next to it")
+		p.brain = true
+		a:run(0.4)
+		assert(p.order.state == "rise" and p.order.crouch, p.order.state)
+		a:run(2.4)
+		assert(p.order.state ~= "rise", "never gets up")
+		m.gazed, w.now = a.now, a.now
+		m.wary = 0
+		assert(Mind.sharpness(m, w.now) < 0.6, "sees the dark as well out of the light")
+	end,
+	["at night the one on watch goes round and shines a light, and a gun flash is seen"] = function()
+		local Mind = harness.shared("Ai/Mind")
+		local a, people = watch(3, 3, true, { DRUM }, { fire() }, 1)
+		local shone, sides = 0, {}
+		a:run(150, function()
+			for _, p in people do
+				if p.order.lights then
+					shone += 1 / 20
+					assert(
+						p.order.idle == nil or p.order.idle == "gun",
+						`shines about while they {p.order.idle}`
+					)
+					sides[math.round(math.atan2(p.position.Z, p.position.X))] = true
+				end
+			end
+			return false
+		end)
+		local count = 0
+		for _ in sides do
+			count += 1
+		end
+		assert(shone > 20 and count >= 2, `{shone} s from {count} sides`)
+		local m, who, eye = people[1].mind, {}, Vector3.new(0, 5, 0)
+		local east = Vector3.new(1, 0, 0)
+		Mind.flash(m, 500, who, Vector3.new(-80, 0, 0), eye, east, 750)
+		Mind.flash(m, 500, who, Vector3.new(80, 0, 0), eye, east, 170)
+		assert(m.memory.contacts[who] == nil, "sees flashes behind its back, or out of a suppressor")
+		Mind.flash(m, 500, who, Vector3.new(80, 0, 0), eye, east, 750)
+		assert(m.memory.contacts[who] and m.memory.contacts[who].flashAt == 500, "misses the flash")
 	end,
 	["one goes through the cupboard, the other keeps watch, and somewhere else next time"] = function()
 		local searched = 0

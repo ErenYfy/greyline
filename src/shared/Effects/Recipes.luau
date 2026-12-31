@@ -29,7 +29,7 @@ export type Puff = {
 	vital: boolean?, -- never thinned out on weak devices
 }
 
-export type Lamp = { colour: Shade, bright: number, range: number, seconds: number }
+export type Lamp = { colour: Shade, bright: number, range: number, seconds: number, dark: number? } -- `dark` times as bright at night
 export type Recipe = { puffs: { Puff }, lamp: Lamp? }
 
 -- Not brighter and not paler: on a screen it all turns white, and the jets cross to a star.
@@ -87,7 +87,7 @@ recipes.flash = {
 			vital = true,
 		},
 	},
-	lamp = { colour = { 255, 188, 112 }, bright = 3.4, range = 20, seconds = 0.045 },
+	lamp = { colour = { 255, 188, 112 }, bright = 1.15, range = 14, seconds = 0.03, dark = 1.5 },
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.
@@ -547,6 +547,58 @@ recipes.smokeCloud = {
 			spin = { -9, 9 },
 			wind = true,
 			tint = 1,
+			vital = true,
+		},
+		-- Smaller ones torn off all around, or the cloud has a straight edge.
+		{
+			picture = "smoke",
+			count = 14,
+			life = { 3, 5 },
+			speed = { 0.5, 2.2 },
+			spread = 180,
+			size = { { 0, 0.18 }, { 0.4, 0.34 }, { 1, 0.5 } },
+			clear = { { 0, 1 }, { 0.15, 0.45 }, { 0.6, 0.62 }, { 1, 1 } },
+			colour = { { 255, 255, 255 } },
+			drag = 0.4,
+			rise = 0.25,
+			spin = { -15, 15 },
+			wind = true,
+			tint = 0.8,
+			vital = true,
+		},
+	},
+}
+-- What drifts right past the eyes of whoever stands in it, for depth: lighter and darker.
+recipes.smokeWisps = {
+	puffs = {
+		{
+			picture = "smoke",
+			count = 7,
+			life = { 2.5, 4.5 },
+			speed = { 0.3, 1.1 },
+			spread = 180,
+			size = { { 0, 2.4 }, { 1, 4.6 } },
+			clear = { { 0, 1 }, { 0.3, 0.6 }, { 0.65, 0.68 }, { 1, 1 } },
+			colour = { { 255, 255, 255 } },
+			drag = 0.4,
+			spin = { -15, 15 },
+			wind = true,
+			tint = 0.65,
+			vital = true,
+		},
+		{
+			picture = "smoke",
+			count = 7,
+			life = { 2.5, 4.5 },
+			speed = { 0.3, 1.1 },
+			spread = 180,
+			size = { { 0, 2 }, { 1, 4.2 } },
+			clear = { { 0, 1 }, { 0.3, 0.62 }, { 0.65, 0.7 }, { 1, 1 } },
+			colour = { { 70, 72, 70 } },
+			drag = 0.4,
+			spin = { -15, 15 },
+			wind = true,
+			tint = 0.6,
 			vital = true,
 		},
 	},

@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local Cloud = require(ReplicatedStorage.Shared.Grenades.Cloud)
 local Daze = require(ReplicatedStorage.Shared.Effects.Daze)
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
+local Pool = require("../Effects/Pool")
+local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
 local Settings = require("../Settings")
 
 local Senses = {}
@@ -32,9 +34,23 @@ local grey: ColorCorrectionEffect
 local blur: BlurEffect
 local veils: { Part } = {}
 local covered = 0
+local mouth: Part -- where the wisps come from, in front of the eyes
+local wisps: { ParticleEmitter } = {}
+local WISPS_AT, WISPS_SIZE = 4.5, Vector3.new(11, 7, 5)
 
--- From a blast at `position`, `behind` when something solid is in between.
-function Senses.blast(position: Vector3, behind: boolean)
+-- Lighter and darker puffs that drift by between the eyes and the sheets.
+local function drift(camera: Camera, thick: number, colour: Color3)
+	for i, wisp in wisps do
+		local puff = Recipes.smokeWisps.puffs[i]
+		wisp.Enabled = thick > 0.05
+		wisp.Rate = puff.count * thick
+		wisp.Color = Pool.colours(puff, colour)
+	end
+	mouth.CFrame = camera.CFrame * CFrame.new(0, 0, -WISPS_AT)
+end
+
+-- From a blast at `position`, `behind` is how much of you something solid shields.
+function Senses.blast(position: Vector3, behind: number)
 	local camera = workspace.CurrentCamera
 	if camera then
 		local way = camera.CFrame.Position - position
@@ -75,6 +91,7 @@ function Senses.smoke(clouds: { { position: Vector3, radius: number, colour: Col
 		return
 	end
 	covered = most
+	drift(camera, most, colour)
 	local away = FIRST
 	local tall = math.tan(math.rad(camera.FieldOfView / 2)) * 2.6
 	for i, veil in veils do
@@ -180,6 +197,18 @@ function Senses.start(gui: ScreenGui)
 		veil.Material = Enum.Material.SmoothPlastic
 		veils[i] = veil
 	end
+	mouth = Instance.new("Part")
+	mouth.Name = "Wisps"
+	mouth.Anchored, mouth.Transparency, mouth.Size = true, 1, WISPS_SIZE
+	mouth.CanCollide, mouth.CanQuery, mouth.CanTouch = false, false, false
+	for i, puff in Recipes.smokeWisps.puffs do
+		local wisp = Pool.emitter(puff, 1)
+		wisp.Shape = Enum.ParticleEmitterShape.Box
+		wisp.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		wisp.Parent = mouth
+		wisps[i] = wisp
+	end
+	mouth.Parent = workspace
 	RunService:BindToRenderStep("Daze", Enum.RenderPriority.Camera.Value + 1, step)
 end
 

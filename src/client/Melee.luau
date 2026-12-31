@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Aimed = require("./Aimed")
 local Arms = require("./Arms")
 local Contact = require(ReplicatedStorage.Shared.View.Contact)
 local Effects = require("./Effects")
@@ -20,6 +21,7 @@ local Weapons = require(ReplicatedStorage.Shared.Melee)
 
 local Melee = {}
 
+local NEAR = 0.4 -- or the rifle of the person you hit covers your blade
 local HOLD = 0.22 -- seconds of holding that make it a heavy swing
 
 type Swing = {
@@ -56,7 +58,7 @@ end
 local function land(s: Swing): Contact.Kind
 	local camera = workspace.CurrentCamera
 	local from, look = camera.CFrame.Position, arms:look(camera)
-	Net.event("MeleeStrike"):FireServer(look)
+	Net.event("MeleeStrike"):FireServer(look, Aimed.at(from, look))
 	local params = Own.ray()
 	local ahead = CFrame.lookAt(Vector3.zero, look)
 	for _, turn in Weapons.FAN do
@@ -138,7 +140,7 @@ function Melee.start()
 			weapon = weapon,
 			attack = attack,
 			move = move,
-			view = ItemView.held(id),
+			view = ItemView.held(id, NEAR),
 			startedAt = now,
 			landedAt = nil,
 			on = "air",

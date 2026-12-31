@@ -7,6 +7,7 @@
 local ActPose = require("./ActPose")
 local CarryPose = require("./CarryPose")
 local ClimbPose = require("./ClimbPose")
+local KickPose = require("./KickPose")
 local Ease = require("../Core/Ease")
 local GunParts = require("./GunParts")
 local GunPose = require("./GunPose")
@@ -45,6 +46,7 @@ export type Input = {
 	hurt: Vector3?, -- the way a hit just threw them, 0 to 1 long, seen from the body
 	limp: number?, -- 0 to 1, on the right leg
 	climb: ClimbPose.Climbing?, -- getting over a wall
+	boot: number?, -- seconds since they began to kick a door
 	planted: { [string]: Foot }?, -- feet that stay where they are while the body turns
 }
 
@@ -105,6 +107,16 @@ local THIGH, SHIN = 0.822, 0.926
 local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
 BodyPose.LEG, BodyPose.SOLE = LEG, SOLE
+
+-- Sitting on the ground: how far the hips go down, where the feet stand from the
+-- middle of the body, and how far the back is bent, awake and asleep.
+BodyPose.SEAT = {
+	down = 1.86,
+	ankle = Vector3.new(0.5, SOLE - BodyPose.HEIGHT, -1.28),
+	awake = 0.12,
+	asleep = 0.62,
+	idles = { sit = true, eat = true, sleep = true } :: { [string]: boolean },
+}
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half
@@ -257,6 +269,7 @@ local function solve(input: Input, prone: boolean): Output
 	if climb then
 		crouch = math.max(crouch, climb.down)
 	end
+	local boot = if input.boot and not prone then KickPose.body(input.boot) else nil
 	local still = 1 - moving
 	local breath = math.sin((input.breath or 0) * 1.7) * still
 	-- A run with the gun held for running; nobody runs like that while aiming.
@@ -334,6 +347,11 @@ local function solve(input: Input, prone: boolean): Output
 			waist *= CFrame.Angles(-0.65 * climb.tip, 0, 0)
 			neck *= CFrame.Angles(0.7 * climb.tip, 0, 0) -- the eyes stay on the way
 		end
+		if boot then
+			turn *= CFrame.Angles(0.5 * boot.tip, 0, 0)
+			waist *= CFrame.Angles(0.7 * boot.tip, 0, 0)
+			neck *= CFrame.Angles(-boot.tip, 0, 0)
+		end
 		joints.Root = CFrame.new(middle - Vector3.new(0, -1, 0)) * turn
 		hips = CFrame.new(middle) * turn * CFrame.new(0, 0.2, 0)
 		local way = if speed > 0.05 then velocity.Unit else Vector3.new(0, 0, -1)
@@ -373,6 +391,10 @@ local function solve(input: Input, prone: boolean): Output
 			if climb then
 				sole = sole:Lerp(if side == 1 then climb.right else climb.left, climb.much)
 				heel += ((if side == 1 then 0 else climb.heel) - heel) * climb.much
+			end
+			if boot and side == -1 then
+				sole = sole:Lerp(boot.sole, boot.much)
+				heel += (-boot.toes - heel) * boot.much
 			end
 			-- The heel comes up around the toes.
 			local foot = feet * CFrame.Angles(-heel, 0, 0)

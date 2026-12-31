@@ -12,7 +12,7 @@ local LAST = 20 -- seconds until it is cleaned up; the longest takes 12, and may
 
 -- Plays one of the takes. Returns how to stop it early. `dull` ones were
 -- recorded through a floor or a wall already. Within `full` studs it is at its
--- loudest, more for what is loud itself. `pitch` is how many times as high it is.
+-- loudest, more for what is loud itself. `pitch` times as high as recorded.
 function Sfx.at(
 	takes: { string },
 	position: Vector3,

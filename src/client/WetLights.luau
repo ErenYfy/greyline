@@ -26,6 +26,13 @@ type Streak =
 	{ part: Part, gui: SurfaceGui, image: ImageLabel, lamp: BasePart?, light: Light?, ground: number }
 
 local streaks: { Streak } = {}
+export type Near = { lamp: BasePart, light: Light, away: number }
+local around: { Near } = {}
+
+-- The burning lamps out in the open around the camera, nearest first.
+function WetLights.near(): { Near }
+	return around
+end
 
 local function newStreak(folder: Instance): Streak
 	local part = Instance.new("Part")
@@ -77,7 +84,7 @@ local function mirrored(eye: Vector3, lamp: BasePart): number?
 end
 
 local function look(eye: Vector3)
-	local near: { { lamp: BasePart, light: Light, away: number } } = {}
+	local near: { Near } = {}
 	for _, lamp in CollectionService:GetTagged("MapLamp") do
 		if lamp:IsA("BasePart") and not lamp:GetAttribute("Inside") then
 			local light, away = lamp:FindFirstChildWhichIsA("Light"), (lamp.Position - eye).Magnitude
@@ -89,6 +96,7 @@ local function look(eye: Vector3)
 	table.sort(near, function(a: { away: number }, b: { away: number })
 		return a.away < b.away
 	end)
+	around = near
 	local used = 0
 	for _, one in near do
 		local ground = if used < MOST then mirrored(eye, one.lamp) else nil

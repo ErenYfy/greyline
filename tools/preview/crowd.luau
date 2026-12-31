@@ -18,6 +18,7 @@ local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
 local Iron = harness.shared("Map/Iron")
 local Melee = harness.shared("Melee")
+local Mind = harness.shared("Ai/Mind")
 local Mood = harness.shared("Ai/Mood")
 local Reflex = harness.shared("View/Reflex")
 local Size = harness.shared("Guns/Size")
@@ -67,6 +68,23 @@ local scenes: { [string]: any } = {
 		boxes = { { x0 = -1.1, x1 = 1.1, z0 = -1.1, z1 = 1.1, height = 3.2 } },
 		haunts = { { kind = "fire", at = Vector3.new(0, 0, 0), high = 2.75 } },
 		noise = { at = 19, from = Vector3.new(-60, 0, 45) },
+	},
+	-- A camp at night, until somebody shoots at it out of the dark.
+	night = {
+		dark = true,
+		torch = true,
+		people = {
+			person(8, 6, W, "vk47_bastion", "worker", MINER),
+			person(10, 9, W, "ar556_sentry", "loose", OLIVE),
+			person(12, 3, W, "vk47_bastion", "worker", ORANGE),
+			person(14, 7, W, "vk47_bastion", "loose", HOODIE),
+		},
+		boxes = {
+			{ x0 = -1.1, x1 = 1.1, z0 = -1.1, z1 = 1.1, height = 3.2 },
+			{ x0 = -44, x1 = 16, z0 = 23, z1 = 25, height = 14 },
+		},
+		haunts = { { kind = "fire", at = Vector3.new(0, 0, 0), high = 2.75 } },
+		foe = { at = 165, from = Vector3.new(-20, 0, -58), fires = true },
 	},
 	round = {
 		people = {
@@ -130,6 +148,7 @@ for i, p in scene.people do
 	local mind = a:add({
 		side = "b",
 		kind = p.kind,
+		torch = scene.torch,
 		at = p.at,
 		look = p.look,
 		squad = squad,
@@ -202,6 +221,12 @@ local function step(body: any)
 		body.words, body.waves = words, a.now
 		table.insert(knocks, a.now)
 	end
+	if order.eats then
+		body.meal = body.meal or a.now
+		pose = ActPose.use("taste", a.now - body.meal)
+	else
+		body.meal = nil
+	end
 	if pose == nil and body.waves then
 		pose = ActPose.signal("wave", a.now - body.waves)
 	end
@@ -221,7 +246,7 @@ local function step(body: any)
 		pitch = math.asin(math.clamp(p.look.Y, -1, 1)),
 		gun = gun,
 		low = calm,
-		stow = free or body.act ~= nil,
+		stow = free or pose ~= nil,
 		act = pose,
 		limp = 0,
 		mood = Mood.of(order),
@@ -240,12 +265,15 @@ local function step(body: any)
 		rig = gun.rig,
 	}, solved, STEP)
 	body.solved = solved
+	body.act = pose
 	if order.opens then
 		opened = opened or a.now
 	end
 end
 
 local doors, swings = {}, {}
+local foeShots: { number } = {}
+local EYE = Vector3.new(0, 4.6, 0)
 for frame = 1, math.floor(SECONDS * FPS) do
 	local now = frame / FPS
 	while a.now < now do
@@ -254,7 +282,16 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			scene.noise = nil
 		end
 		if foe and a.now >= scene.foe.at then
-			foe.position, foe.lamp = scene.foe.from, true
+			foe.position, foe.lamp = scene.foe.from, not scene.foe.fires
+			if scene.foe.fires and a.now >= (foe.fires or 0) and #foeShots < 14 then
+				foe.fires = a.now + (if #foeShots % 4 == 3 then 0.9 else 0.12)
+				table.insert(foeShots, a.now)
+				a:noise(foe, foe.position, 750)
+				for _, body in bodies do
+					local p = body.person
+					Mind.flash(p.mind, a.now, foe, foe.position, p.position + EYE, p.look, 750)
+				end
+			end
 		end
 		a:step()
 	end
@@ -267,6 +304,7 @@ for frame = 1, math.floor(SECONDS * FPS) do
 		for part, at in placed do
 			parts[part] = numbers(root * at)
 		end
+		local who = body.person
 		local held = root * placed.UpperTorso * body.solved.gun
 		local moving = {}
 		for part, cf in
@@ -287,6 +325,11 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			body = parts,
 			gun = numbers(held),
 			parts = moving,
+			light = scene.torch
+					and who.order ~= nil
+					and not who.order.dark
+					and (who.order.lights or not Reflex.CALM[who.order.state])
+				or nil,
 			lamp = not (body.person.order and body.person.order.dark),
 			look = { body.person.look.X, body.person.look.Y, body.person.look.Z },
 			flash = body.flash ~= nil and now - body.flash < 0.05,
@@ -295,7 +338,11 @@ for frame = 1, math.floor(SECONDS * FPS) do
 					CFrame.new(root * placed.RightHand * Vector3.new(0, -0.15, 0))
 						* (root * placed.UpperTorso * body.solved.look).Rotation
 						* body.act.item
-						* CFrame.new(-Melee.get("melee_ram30").points.grip)
+						* CFrame.new(
+							if body.meal
+								then Vector3.new(0, -0.2, 0)
+								else -Melee.get("melee_ram30").points.grip
+						)
 				)
 				else nil,
 			magazine = numbers(held * CFrame.new(body.gun.rig.pivots.Magazine)),
@@ -358,6 +405,7 @@ fs.writeFile(
 		knocks = knocks,
 		shots = shots,
 		iron = pieces,
+		foe = foeShots,
 		scene = name,
 		fps = FPS,
 	})

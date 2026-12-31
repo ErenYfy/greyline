@@ -8,7 +8,7 @@ import { build, matrix } from "/stage.js";
 const ask = new URLSearchParams(location.search);
 const W = Number(ask.get("w")), H = Number(ask.get("h"));
 const get = (file) => fetch(file).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const [data, models, town] = await Promise.all(["frames.json", "model.json", "town.json"].map(get));
+const [data, models, town, leaves] = await Promise.all(["frames.json", "model.json", "town.json", "doors.json"].map(get));
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
 renderer.autoClear = false;
@@ -16,9 +16,9 @@ const HAZE = 0xa0a59c;
 const world = new THREE.Scene();
 world.background = new THREE.Color(HAZE);
 world.fog = new THREE.Fog(HAZE, 25, 210);
-if (town) {
-  const loader = new THREE.TextureLoader();
-  await Promise.all(town.map(async (one) => {
+const loader = new THREE.TextureLoader();
+async function show(list, into) {
+  await Promise.all(list.map(async (one) => {
     if (one.clear) return;
     const raw = await fetch(one.bin).then((r) => r.arrayBuffer());
     const at = new Float32Array(raw, 0, one.n * 3), uv = new Float32Array(raw, one.n * 12, one.n * 2), light = new Uint8Array(raw, one.n * 20, one.n * 3);
@@ -46,10 +46,31 @@ if (town) {
       }
       const ob = new THREE.Mesh(shape, look);
       ob.matrixAutoUpdate = false;
-      world.add(ob);
+      into.add(ob);
     }
   }));
-} else {
+}
+// Doors that move, by name (doors.luau), and what flies off them.
+const doors = {};
+for (const [name, list] of Object.entries(leaves || {})) {
+  world.add((doors[name] = new THREE.Group()));
+  doors[name].matrixAutoUpdate = false;
+  await show(list, doors[name]);
+}
+const wood = new THREE.MeshBasicMaterial({ color: 0x9a7a52 }), bits = [], puffs = [];
+const soft = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
+{
+  const pen = soft.getContext("2d"), glow = pen.createRadialGradient(32, 32, 2, 32, 32, 32);
+  glow.addColorStop(0, "rgba(96,84,66,1)"), glow.addColorStop(1, "rgba(96,84,66,0)");
+  (pen.fillStyle = glow), pen.fillRect(0, 0, 64, 64);
+}
+for (let i = 0; i < 60; i++) {
+  bits.push(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.2), wood));
+  puffs.push(new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(soft), depthWrite: false, transparent: true })));
+  world.add(bits[i], puffs[i]);
+}
+if (town) await show(town, world);
+else {
   world.add(new THREE.GridHelper(600, 300, 0x555555, 0x777777));
 }
 // The gun and the arms, always in front.
@@ -79,6 +100,20 @@ window.draw = (i) => {
   for (const ob of Object.values(cloth)) ob.visible = false;
   for (const p of f.sleeves)
     if (cloth[p.name]) (cloth[p.name].visible = true), cloth[p.name].matrix.copy(matrix(p.cframe)).scale(new THREE.Vector3(...p.size));
+  for (const [name, ob] of Object.entries(doors)) {
+    ob.visible = true;
+    if (f.door && f.door.name === name) ob.matrix.copy(matrix(f.door.at)), (ob.matrixWorldNeedsUpdate = true);
+  }
+  for (const ob of [...bits, ...puffs]) ob.visible = false;
+  Object.values(f.chips || {}).forEach(([x, y, z, size, share, dust], n) => {
+    const ob = (dust ? puffs : bits)[n];
+    if (!ob) return;
+    ob.visible = true;
+    ob.position.set(x, y, z);
+    ob.scale.setScalar(size * (dust ? 1 + 2 * share : 1));
+    if (dust) ob.material.opacity = 0.22 * (1 - share);
+    else ob.rotation.set(n + share * 9, n * 2, share * 14);
+  });
   eye.matrix.copy(matrix(f.camera));
   eye.matrixWorldNeedsUpdate = true;
   for (const c of [eye, near]) (c.fov = f.fov), c.updateProjectionMatrix();

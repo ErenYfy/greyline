@@ -11,6 +11,7 @@ local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Containers = require("./Containers")
+local DoorPlan = require(ReplicatedStorage.Shared.Map.Doors)
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
 local Haunts = require("@self/Haunts")
@@ -40,6 +41,12 @@ local FOES = 300 -- studs at which the two sides start on each other
 local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
 local STARTLED = 0.6 -- seconds between two times someone ducks
+local DOORS: { [Doors.How]: number } = {
+	hand = Senses.LOUDNESS.door,
+	eased = Senses.LOUDNESS.doorEased,
+	kick = Senses.LOUDNESS.doorKick,
+	burst = Senses.LOUDNESS.doorBurst,
+}
 local PALE = 0.65 -- of what a flare or light stick is noticed by is lost in daylight
 
 local folder: Folder
@@ -69,7 +76,7 @@ local function prey(): { Enemy.Prey }
 end
 
 -- `who` is known by the noise: where it comes from is where they are.
-local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?)
+local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?, shot: boolean?)
 	local now = os.clock()
 	for _, e in alive do
 		if e == maker or (maker and maker.squad == e.squad) or now < e.deafTill then
@@ -95,15 +102,18 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
 			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position)
+			if whom and walls == 0 and shot and workspace:GetAttribute("Dark") == true then
+				Mind.flash(e.mind, now, whom, position, ear, e.gunner.direction, loudness)
+			end
 		end
 	end
 end
 
 -- A noise at `position` that carries `loudness` studs in the open. `by` is the
 -- character that made it, if any. Senses.LOUDNESS has the usual values.
-function Ai.hear(position: Vector3, loudness: number, by: Model?)
+function Ai.hear(position: Vector3, loudness: number, by: Model?, shot: boolean?)
 	local maker = if by then byModel[by] else nil
-	noise(position, loudness, maker, if maker then nil else by)
+	noise(position, loudness, maker, if maker then nil else by, shot)
 end
 
 -- Everyone hears it, some are blinded. Nobody knows who threw it.
@@ -153,7 +163,7 @@ local function startle(e: Enemy.Enemy, origin: Vector3, direction: Vector3, now:
 end
 
 local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
-	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by)
+	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by, true)
 	if byModel[by] then
 		return
 	end
@@ -322,6 +332,22 @@ end
 -- The raid goes on after its server went down, see RaidFlow.
 Ai.quiet = Director.quiet
 
+-- A door flies open: whoever stands behind it gets it in the face, and the
+-- others in that room lose a moment.
+local function burstIn(hits: (at: Vector3) -> number, middle: Vector3, by: Model)
+	local mine, now = byModel[by], os.clock()
+	for _, e in alive do
+		local at = e.root.Position
+		if e == mine or (mine and mine.kind.side == e.kind.side) then
+			continue
+		elseif hits(at) > 0 then
+			Enemy.jolt(e, 1, now)
+		elseif (at - middle).Magnitude < DoorPlan.KICK.FLINCH and Eyes.clear(e.head.Position, middle) then
+			Enemy.jolt(e, 0.45, now)
+		end
+	end
+end
+
 function Ai.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Enemies"
@@ -343,9 +369,10 @@ function Ai.start()
 	end)
 	Health.onDeath(onDeath)
 	Grenades.onBang(onBang)
-	Doors.onUse(function(position, by, eased)
-		Ai.hear(position, if eased then Senses.LOUDNESS.doorEased else Senses.LOUDNESS.door, by)
+	Doors.onUse(function(position, by, how)
+		Ai.hear(position, DOORS[how], by)
 	end)
+	Doors.onBurst(burstIn)
 	Containers.onOpen(function(position)
 		Ai.hear(position, Senses.LOUDNESS.door)
 	end)

@@ -45,6 +45,7 @@ function Interact.nearby(): { BasePart }
 	for _, part in CollectionService:GetTagged("Loot") do
 		if
 			part:IsA("BasePart")
+			and not part:GetAttribute("Falls")
 			and (part.Position - root.Position).Magnitude <= REACH
 			and Sight.reaches(root.Position, part.Position)
 		then

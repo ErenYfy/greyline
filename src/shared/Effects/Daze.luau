@@ -60,14 +60,15 @@ function Daze.new(): Daze
 	}
 end
 
--- How hard a blast this far away hits, 0 to 1.
-function Daze.force(distance: number, covered: boolean): number
+-- How hard a blast this far away hits, 0 to 1. `covered` is how much of somebody
+-- is behind something, 0 to 1.
+function Daze.force(distance: number, covered: number): number
 	local near = math.clamp(1 - distance / NEAR, 0, 1)
-	return near ^ 1.6 * (if covered then COVERED else 1)
+	return near ^ 1.6 * (1 - (1 - COVERED) * covered)
 end
 
 -- `way` is from the blast to the eyes, seen by the eyes (their own space).
-function Daze.blast(daze: Daze, distance: number, way: Vector3, covered: boolean)
+function Daze.blast(daze: Daze, distance: number, way: Vector3, covered: number)
 	local force = Daze.force(distance, covered)
 	local far = math.clamp(1 - distance / FAR, 0, 1)
 	daze.shock = math.max(daze.shock, force)

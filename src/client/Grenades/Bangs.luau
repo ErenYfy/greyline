@@ -28,6 +28,7 @@ local FLASH_DEAF_REACH = 70
 local FAR = 300
 local SPEED_OF_SOUND = 1225 -- studs per second
 local FRAGMENTS = 16 -- of the many, the ones that are seen to hit something
+local BODY, SHOULDER = { 0, 1.4, 2.8 }, 0.9 -- studs below the eyes and to both sides, for what shields it
 local FRAGMENT_REACH = 42 -- studs
 local JET = 0.55 -- share of the time in which the can still blows
 
@@ -36,7 +37,7 @@ type Burning = {
 	position: Vector3,
 	at: number,
 	box: Part,
-	puffs: ParticleEmitter,
+	puffs: { ParticleEmitter },
 	jet: Pool.Spot,
 }
 
@@ -69,6 +70,22 @@ local function bang(near: { string }, far: { string }, position: Vector3, distan
 	end)
 end
 
+-- How much of somebody whose eyes are at `eye` has something solid in front of it.
+-- One look at the eyes isn't enough: through a broken window a wall counted for nothing.
+local function shielded(from: Vector3, eye: Vector3, params: RaycastParams): number
+	local side = (eye - from):Cross(Vector3.yAxis)
+	side = if side.Magnitude > 0.01 then side.Unit * SHOULDER else Vector3.zero
+	local stopped = 0
+	for _, drop in BODY do
+		for _, over in { side, -side } do
+			if workspace:Raycast(from, eye - Vector3.yAxis * drop + over - from, params) then
+				stopped += 1
+			end
+		end
+	end
+	return stopped / (#BODY * 2)
+end
+
 local function frag(position: Vector3, distance: number)
 	local floor, params, at, tint = ground(position)
 	if not Water.blast(position) then
@@ -91,7 +108,7 @@ local function frag(position: Vector3, distance: number)
 	task.delay(distance / SPEED_OF_SOUND, function()
 		local camera = workspace.CurrentCamera
 		local eye = if camera then camera.CFrame.Position else position
-		Senses.blast(position, workspace:Raycast(at.Position, eye - at.Position, params) ~= nil)
+		Senses.blast(position, shielded(at.Position, eye, params))
 	end)
 	local deaf = Flash.deafness(distance, FRAG_DEAF_REACH)
 	Ears.deafen(deaf, deaf * 6)
@@ -129,11 +146,18 @@ local function smoke(kind: Grenades.Smoke, position: Vector3)
 	box.Transparency = 1
 	box.Size = Vector3.one
 	box.Position = position
-	local puffs = Pool.emitter(Recipes.smokeCloud.puffs[1], 0.1, kind.colour)
-	puffs.Shape = Enum.ParticleEmitterShape.Sphere
-	puffs.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	puffs.Enabled = true
-	puffs.Parent = box
+	local puffs = {}
+	for i, puff in Recipes.smokeCloud.puffs do
+		local emitter = Pool.emitter(puff, 0.1, kind.colour)
+		emitter.Shape = Enum.ParticleEmitterShape.Sphere
+		-- The first fill it, the others hang around its edge.
+		emitter.ShapeStyle = if i == 1
+			then Enum.ParticleEmitterShapeStyle.Volume
+			else Enum.ParticleEmitterShapeStyle.Surface
+		emitter.Enabled = true
+		emitter.Parent = box
+		puffs[i] = emitter
+	end
 	-- It lies on its side and blows along the ground, a little upwards.
 	local jet = Pool.spot("smokeJet", box)
 	local side = CFrame.Angles(0, position.X * 7 + position.Z * 3, 0).LookVector -- the same for everyone
@@ -193,7 +217,9 @@ local function step()
 		local age = now - cloud.at
 		local radius = Cloud.radius(cloud.smoke, age)
 		if age >= cloud.smoke.seconds then
-			cloud.puffs.Enabled = false
+			for _, emitter in cloud.puffs do
+				emitter.Enabled = false
+			end
 			Debris:AddItem(cloud.box, 7)
 			table.remove(clouds, i)
 		elseif age >= cloud.smoke.seconds * JET and cloud.jet.emitters[1].Enabled then
@@ -202,13 +228,14 @@ local function step()
 			table.insert(around, { position = cloud.position, radius = radius, colour = cloud.smoke.colour })
 			cloud.box.Size = Vector3.one * radius * 1.5
 			cloud.box.Position = Cloud.middle(cloud.position, radius)
-			local full = Recipes.smokeCloud.puffs[1]
-			local points = {}
-			for n, key in full.size do
-				points[n] = NumberSequenceKeypoint.new(key[1], math.min(10, key[2] * radius * 0.8))
+			for i, full in Recipes.smokeCloud.puffs do
+				local points = {}
+				for n, key in full.size do
+					points[n] = NumberSequenceKeypoint.new(key[1], math.min(10, key[2] * radius * 0.8))
+				end
+				cloud.puffs[i].Size = NumberSequence.new(points)
+				cloud.puffs[i].Rate = full.count * (0.4 + 0.6 * radius / cloud.smoke.radius)
 			end
-			cloud.puffs.Size = NumberSequence.new(points)
-			cloud.puffs.Rate = full.count * (0.4 + 0.6 * radius / cloud.smoke.radius)
 			-- The jet stays where the can lies while the cloud rises around it.
 			cloud.jet.at.WorldPosition = cloud.position + Vector3.new(0, 0.3, 0)
 		end

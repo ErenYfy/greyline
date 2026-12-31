@@ -198,10 +198,10 @@ function Instincts.getAway(m: Mind, w: World, b: Body, threat: Memory.Contact?):
 	end
 	local eye = threat.position + Cover.EYE
 	local spot = m.running
-	if spot == nil or (w.now > m.runTill and not Cover.shields(w, spot, eye)) then
+	if w.now > m.runTill and (spot == nil or not Cover.shields(w, spot, eye)) then
 		spot = Cover.find(w, b.position, eye, 40, true, w.random(), Squad.taken(m.squad, m))
 		m.running = spot
-		m.runTill = w.now + 3
+		m.runTill = w.now + (if spot then 3 else 1)
 	end
 	local distance = flat(threat.position, b.position)
 	if b.grenades.smoke and threat.visible and distance > 22 and Squad.mayThrow(m.squad, w.now) then

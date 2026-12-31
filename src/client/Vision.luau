@@ -326,6 +326,11 @@ local function step(gui: ScreenGui, dt: number)
 	end
 end
 
+-- What the eyes look through right now, if anything.
+function Vision.through(): string?
+	return if shown then shown.kind else nil
+end
+
 -- The hand goes to the helmet, and once it has hold of it the server swings it.
 local function swing(what: "nightVision" | "visor", attribute: string, sound: string)
 	local character = Players.LocalPlayer.Character

@@ -148,6 +148,25 @@ local function shoot(t: any, body: any, by: any)
 end
 
 return {
+	["bullets still meet a soldier whose player is gone"] = function()
+		local t = start()
+		local raid, body = t.raid, t.a.Character
+		raid.quit(t.a)
+		raid.pass(1)
+		local chest = body:FindFirstChild("UpperTorso")
+		local from, move = chest.Position + Vector3.new(0, 0, 20), Vector3.new(0, 0, -40)
+		local hit = raid.load("Rewind").cast(t.b.Character, from, from, move, 0.2, {})
+		assert(hit and hit.Instance == chest, "they go through them")
+		for _ = 1, 40 do
+			t.health.hit(
+				hit.Instance,
+				hit.Position,
+				move.Unit,
+				{ damage = 60, penetration = 60, armorDamage = 10 }
+			)
+		end
+		assert(not t.health.alive(body), "pulling the plug saves nobody")
+	end,
 	["whoever loses the connection comes back to the same soldier"] = function()
 		local t = start()
 		local raid, a = t.raid, t.a

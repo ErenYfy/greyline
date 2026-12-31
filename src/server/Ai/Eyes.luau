@@ -59,6 +59,11 @@ local function params(): RaycastParams
 	return p
 end
 
+-- What stops bullets and eyes at a door is a part nobody sees (server/Doors).
+local function shut(part: Instance): boolean
+	return part.Name == "Leaf" and part:IsA("BasePart") and part.Material ~= Enum.Material.Glass
+end
+
 -- Where a line from here is stopped, or nil when it gets all the way.
 function Eyes.stop(from: Vector3, to: Vector3): Vector3?
 	local p = params()
@@ -67,7 +72,7 @@ function Eyes.stop(from: Vector3, to: Vector3): Vector3?
 		local hit = workspace:Raycast(from, to - from, p)
 		if hit == nil then
 			return nil
-		elseif hit.Instance.Transparency <= SEE_THROUGH then
+		elseif hit.Instance.Transparency <= SEE_THROUGH or shut(hit.Instance) then
 			return hit.Position
 		end
 		p:AddToFilter(hit.Instance)
@@ -79,16 +84,39 @@ function Eyes.clear(from: Vector3, to: Vector3): boolean
 	return Eyes.stop(from, to) == nil
 end
 
+-- Whether nothing but the wood of one door is between them.
+function Eyes.thin(from: Vector3, to: Vector3): boolean
+	local p = params()
+	Eyes.rays += 1
+	local hit = workspace:Raycast(from, to - from, p)
+	if hit == nil or hit.Instance.Name ~= "Leaf" or hit.Instance.Material ~= Enum.Material.Wood then
+		return false
+	end
+	p:AddToFilter(hit.Instance)
+	Eyes.rays += 1
+	return workspace:Raycast(hit.Position, to - hit.Position, p) == nil
+end
+
 -- Smoke hides people but stops nothing.
 function Eyes.sees(from: Vector3, to: Vector3): boolean
 	return not Grenades.smoked(from, to) and Eyes.clear(from, to)
+end
+
+-- Lower than the canal: under water, or just a low street of the other town.
+local function flooded(at: Vector3): boolean
+	Eyes.rays += 1
+	local p = params()
+	p.IgnoreWater = false
+	local top = Vector3.new(at.X, Ground.WATER + 1, at.Z)
+	local hit = workspace:Raycast(top, at - top, p)
+	return hit ~= nil and hit.Material == Enum.Material.Water
 end
 
 -- The ground at this spot if a person fits there, else nil.
 function Eyes.ground(near: Vector3): Vector3?
 	Eyes.rays += 1
 	local hit = workspace:Raycast(near + Vector3.new(0, STEP, 0), Vector3.new(0, -STEP * 2.2, 0), params())
-	if hit == nil or hit.Normal.Y < 0.7 or hit.Position.Y < Ground.WATER then
+	if hit == nil or hit.Normal.Y < 0.7 or (hit.Position.Y < Ground.WATER and flooded(hit.Position)) then
 		return nil
 	end
 	if hit.Position.Y > near.Y + ONTO and hit.Instance ~= workspace.Terrain then

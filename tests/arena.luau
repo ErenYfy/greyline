@@ -199,6 +199,7 @@ function arena.add(self: any, spec: any): any
 		plan = spec.plan, -- has the last word on every order: a player with an idea
 		crates = spec.crates,
 		lamp = spec.lamp,
+		torch = spec.torch,
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
@@ -433,6 +434,14 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 end
 
 local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
+	if goal and p.order.near then
+		local offset = (goal - p.position) * Vector3.new(1, 0, 1)
+		local step = if offset.Magnitude > speed * dt then offset.Unit * (speed * dt) else offset
+		p.steps, p.goal, p.stuck = {}, nil, false
+		p.position += step
+		p.velocity = step / dt
+		return
+	end
 	if goal == nil then
 		p.steps, p.goal, p.velocity = {}, nil, Vector3.zero
 		return
@@ -459,11 +468,24 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 	p.velocity = (p.position - before) / dt
 end
 
+local GLOWS = 20 -- studs a burning drum lights
+
+-- `torch` is a light they only use when they want to.
+local function shines(p: any): boolean
+	return p.lamp == true
+		or p.torch == true and p.order ~= nil and (p.order.lights == true or p.order.target ~= nil)
+end
+
 -- With `dark` it's night: only who stands in somebody's light is seen well.
 function arena.lit(self: any, who: any): number
-	local most = if who.lamp then 0.9 else 0.02
+	local most = if shines(who) then 0.9 else 0.02
+	for _, haunt in self.haunts or {} do
+		if haunt.kind == "fire" then
+			most = math.max(most, 0.7 * (1 - (haunt.at - who.position).Magnitude / GLOWS))
+		end
+	end
 	for _, other in self.people do
-		if other.alive and other.lamp and other ~= who then
+		if other.alive and shines(other) and other ~= who then
 			local offset = chestOf(who) - eyeOf(other)
 			if arena.clear(self, eyeOf(other), chestOf(who)) then
 				most = math.max(most, Beam.lights(offset, other.look, Beam.GUN))
@@ -672,6 +694,8 @@ function arena.step(self: any)
 				},
 				stuck = p.stuck == true,
 				armed = p.armed,
+				swung = if p.swingAt > 0 then self.now - p.swingAt + 1 else nil,
+				reach = if p.side == "enemy" then Gunner.reach(p.gun.caliber) else nil,
 			})
 			if p.plan then
 				p.order = p.plan(self, p, p.order)
@@ -774,7 +798,15 @@ function arena.step(self: any)
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
 				p.firstShot = p.firstShot or self.now
-				arena.noise(self, p, p.position, Senses.LOUDNESS.shot * (p.gun.loud or 1))
+				local loud = Senses.LOUDNESS.shot * (p.gun.loud or 1)
+				arena.noise(self, p, p.position, loud)
+				for _, other in if self.dark then self.people else {} do
+					if other.alive and other.mind and other.side ~= p.side then
+						if arena.clear(self, eyeOf(other), eye) then
+							Mind.flash(other.mind, self.now, p, p.position, eyeOf(other), other.look, loud)
+						end
+					end
+				end
 				local ammo = p.ammo and p.ammo.ammo
 				local pellets = if ammo then ammo.pellets or 1 else 1
 				local wide = if ammo then p.gun.spread + (ammo.scatter or 0) else 0

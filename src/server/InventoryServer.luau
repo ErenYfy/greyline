@@ -581,7 +581,7 @@ end
 -- Ends this life. What was on them can be searched where the body lies.
 function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	working[player] = nil
-	GunServer.take(player)
+	GunServer.fall(player)
 	local root = people[player]
 	if root == nil then
 		return nil

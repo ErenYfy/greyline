@@ -2,15 +2,18 @@
 -- Rain around the camera. Every streak falls down to the first thing below it, so
 -- it stays dry under a roof while it pours outside the window. Where it lands it
 -- splashes, and off the roofs nearby the water runs in thicker drops.
+local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Downpour = require(ReplicatedStorage.Shared.Effects.Downpour)
+local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pool = require("./Effects/Pool")
 local Speed = require("./Speed")
+local WetLights = require("./WetLights")
 
 local Rain = {}
 
@@ -30,6 +33,23 @@ local DRIPS = 5 -- drops a second from each
 local MOST_DRIPS = 110
 local DRIP = Vector3.new(0.03, 0.55, 0.03)
 
+local LAMPS = 5 -- the nearest ones whose light the rain catches
+local OWN = 0.45 -- share of those streaks that fall through the own light
+local OWN_ANGLE = 24 -- degrees from the middle of a gun light to its edge
+local OWN_WIDEST = 32 -- of a lamp on the head
+local STEP = 0.06 -- a smaller change of a streak isn't worth telling Roblox
+
+-- Falls through the light of a lamp, or of the player's own when that is nil.
+type Glint = {
+	part: BasePart,
+	at: Vector3,
+	floor: number,
+	low: number, -- height at which it's out of the light
+	lamp: WetLights.Near?,
+	shown: number,
+	free: boolean, -- looks for another place
+}
+
 type Streak = {
 	layer: Downpour.Layer,
 	part: BasePart,
@@ -41,6 +61,7 @@ type Streak = {
 type Drip = { from: Vector3, floor: number, born: number, takes: number }
 
 local streaks: { Streak } = {}
+local glints: { Glint } = {}
 local edges: { Downpour.Edge } = {}
 local drips: { Drip } = {}
 local dripParts: { BasePart } = {}
@@ -91,6 +112,105 @@ local function again(one: Streak, camera: CFrame, slant: Vector3, first: boolean
 	local beside = Vector3.new(random:NextNumber(-0.2, 0.2), 0, random:NextNumber(-0.2, 0.2))
 	-- At the height of the eyes it is in its column.
 	one.at = Vector3.new(one.column.X, camera.Y + up, one.column.Z) - slant * up + beside
+end
+
+-- The player's own light: degrees from its middle to its edge, or nil.
+local function ownLight(): number?
+	local character = Players.LocalPlayer.Character
+	if character == nil then
+		return nil
+	end
+	local lamps, cap = character:GetAttribute("Lamps"), character:GetAttribute("HeadLight")
+	if lamps == "light" or lamps == "both" then
+		return OWN_ANGLE
+	end
+	local kind = if type(cap) == "string" then HeadLight.kinds[cap] else nil
+	return if kind then math.min(OWN_WIDEST, kind.angle / 2) else nil
+end
+
+-- A new place in the light. Under a roof there is none.
+local function light(one: Glint, camera: CFrame, own: number?)
+	local lamps = WetLights.near()
+	local count = math.min(LAMPS, #lamps)
+	one.free = true
+	if own and (count == 0 or random:NextNumber() < OWN) then
+		local away = 2 + (Downpour.BEAM * 0.7 - 2) * random:NextNumber() ^ 1.5
+		local off = math.rad(own) * math.sqrt(random:NextNumber())
+		local way = camera * CFrame.Angles(0, 0, random:NextNumber(0, 2 * math.pi)) * CFrame.Angles(off, 0, 0)
+		one.at = camera.Position + way.LookVector * away
+		one.lamp, one.low = nil, one.at.Y - away * math.tan(math.rad(own))
+		one.at += Vector3.new(0, away * math.tan(math.rad(own)) * random:NextNumber(), 0)
+	elseif count > 0 then
+		local near = lamps[random:NextInteger(1, count)]
+		local far = Downpour.POOL * 0.8 * math.sqrt(random:NextNumber())
+		local angle = random:NextNumber(0, 2 * math.pi)
+		local from = near.lamp.Position
+		one.at = from + Vector3.new(math.cos(angle) * far, -random:NextNumber(0, 3), math.sin(angle) * far)
+		one.lamp, one.low = near, from.Y - Downpour.POOL
+	else
+		return
+	end
+	local roof = under(camera, one.at.X, one.at.Z)
+	if roof and roof.Position.Y > one.at.Y then
+		return
+	end
+	one.free = false
+	one.floor = if roof then roof.Position.Y else one.low
+	-- As thin to the eye near and far.
+	local away = (one.at - camera.Position).Magnitude
+	local thick = math.clamp(away * 0.0016, 0.01, 0.07)
+	one.part.Size = Vector3.new(thick, math.clamp(away * 0.09, 0.6, 3), thick)
+	local lamp = one.lamp
+	one.part.Color = if lamp then lamp.light.Color:Lerp(COLOUR, 0.35) else COLOUR
+end
+
+-- Those that are seen in the dark, because light falls on them.
+local function stepGlints(
+	count: number,
+	camera: CFrame,
+	fall: Vector3,
+	turn: CFrame,
+	dt: number,
+	folder: Instance,
+	parts: { BasePart },
+	frames: { CFrame }
+)
+	local own = if count > 0 then ownLight() else nil
+	if own == nil and #WetLights.near() == 0 then
+		count = 0
+	end
+	while #glints < count do
+		local part = streak(Vector3.one * 0.02, 1, folder)
+		part.Material = Enum.Material.Neon
+		table.insert(
+			glints,
+			{ part = part, at = Vector3.zero, floor = 0, low = 0, lamp = nil, shown = 0, free = true }
+		)
+	end
+	while #glints > count do
+		(table.remove(glints) :: Glint).part:Destroy()
+	end
+	for _, one in glints do
+		one.at += fall * dt
+		if one.free or one.at.Y < math.max(one.low, one.floor) or (one.lamp == nil and own == nil) then
+			light(one, camera, own)
+		end
+		local shown = 0
+		if one.free then
+			shown = 0
+		elseif one.lamp then
+			shown = Downpour.lit(one.at - one.lamp.lamp.Position)
+		elseif own then
+			shown = Downpour.beamed(one.at - camera.Position, camera.LookVector, own)
+		end
+		shown = math.round(shown / STEP) * STEP
+		if shown ~= one.shown then
+			one.shown = shown
+			one.part.Transparency = 1 - shown
+		end
+		table.insert(parts, one.part)
+		table.insert(frames, if shown > 0 then turn + one.at else HIDDEN)
+	end
 end
 
 local function setCount(count: number, folder: Instance, camera: CFrame, slant: Vector3)
@@ -186,7 +306,7 @@ function Rain.start()
 		local rain = workspace:GetAttribute("Rain")
 		local share = (if type(rain) == "number" then rain else 0) * Speed.now().rain
 		local view = workspace.CurrentCamera
-		if view == nil or (share == 0 and #streaks == 0) then
+		if view == nil or (share == 0 and #streaks + #glints + #drips == 0) then
 			return
 		end
 		local camera, now = view.CFrame, os.clock()
@@ -213,6 +333,18 @@ function Rain.start()
 			parts[i] = one.part
 			frames[i] = if one.at.Y - layer.long / 2 > one.floor then turn + one.at else HIDDEN
 		end
+
+		local dark = workspace:GetAttribute("Dark") == true
+		stepGlints(
+			if dark then math.floor(Downpour.GLINTS * share) else 0,
+			camera,
+			fall,
+			turn,
+			dt,
+			folder,
+			parts,
+			frames
+		)
 
 		local count
 		count, toSplash = due(toSplash, SPLASHES * share, dt)

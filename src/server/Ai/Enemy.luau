@@ -79,6 +79,9 @@ export type Enemy = {
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
+	swungAt: number,
+	steps: boolean, -- on a step straight to somebody it fights with a blade
+	meal: string?, -- eats this right now
 	raps: boolean, -- has the hammer for the iron in its hands
 	lootTill: number?, -- when it's done searching a body
 	opened: Vector3?, -- the last cupboard it went through
@@ -86,6 +89,7 @@ export type Enemy = {
 	healTill: number?,
 	throwing: Throwing?, -- a live grenade in the hand
 	words: number, -- shouted so far
+	joltTill: number, -- a door that flew open beside it put it off
 	busyTill: number, -- hands still on their way back to the gun
 	blindTill: number,
 	deafTill: number,
@@ -130,6 +134,7 @@ local HEALS = 0.45 -- share of its health one patch gives back
 local REFILLS = 3
 local PITCH_STEP = 2
 local REEL, FOOTING = 0.4, 1.3 -- seconds a hit stops someone, and until the next one can
+local JOLT = 0.7 -- seconds one doesn't shoot after a door hit it
 local REELS = 1.2 -- toughness up to which it does
 local JAMMED, OUT_TIME = 1.2, 0.8 -- seconds with the barrel in a wall, and to step out of there
 local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to everybody
@@ -216,12 +221,16 @@ function Enemy.new(spec: Spec): Enemy
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
+		swungAt = 0,
+		steps = false,
+		meal = nil,
 		raps = false,
 		lootTill = nil,
 		heals = kind.heals,
 		healTill = nil,
 		throwing = nil,
 		words = 0,
+		joltTill = 0,
 		busyTill = 0,
 		blindTill = 0,
 		deafTill = 0,
@@ -272,6 +281,7 @@ function Enemy.world(e: Enemy): Mind.World
 		dark = workspace:GetAttribute("Dark") == true,
 		clear = Eyes.clear,
 		ground = Eyes.ground,
+		thin = Eyes.thin,
 		patrol = function()
 			return Routes.next(e.route, feet(e), Enemy.random)
 		end,
@@ -340,7 +350,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local dark = workspace:GetAttribute("Dark") == true
 	for _, p in prey do
 		there[p.model] = true
-		local rate = if blind
+		local rate = if blind or sharp <= 0
 			then 0
 			else Senses.notice(e.kind.eyes, eye, facing, {
 				position = p.chest.Position,
@@ -353,10 +363,10 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 					HeadLight.seen(p.model:GetAttribute("HeadLight"))
 				),
 				reach = Weather.reach(),
-			})
+			}) * sharp
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
-			Memory.see(memory, p.model, feetAt, p.root.AssemblyLinearVelocity, rate * sharp, dt, now)
+			Memory.see(memory, p.model, feetAt, p.root.AssemblyLinearVelocity, rate, dt, now)
 		else
 			Memory.unseen(memory, p.model, dt, now)
 			if dark and not blind then
@@ -453,11 +463,12 @@ local function swing(e: Enemy, now: number)
 	end
 	local heavy = Enemy.random() < 0.3
 	local attack = if heavy then blade.heavy else blade.quick
+	e.swungAt = now
 	e.swingTill = now + attack.time
 	showHands(e, now, `{if heavy then "heavy" else "swing"} {blade.id}`)
 	task.delay(attack.time * Melee.IMPACT, function()
 		if Health.alive(e.model) then
-			MeleeServer.strike(e.model, blade, attack, e.gunner.direction)
+			MeleeServer.strike(e.model, blade, attack, e.gunner.direction, 0)
 		end
 	end)
 end
@@ -527,6 +538,8 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		},
 		stuck = e.walker.stuck,
 		armed = arms ~= nil,
+		swung = now - e.swungAt,
+		reach = if arms then Gunner.reach(arms.gun.caliber) else nil,
 	})
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
@@ -536,7 +549,13 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	end
 	if e.light then
 		-- Going through a cupboard takes light too, and is seen from the street.
-		local walks = e.shines and (order.state == "patrol" or order.state == "follow" or order.opens ~= nil)
+		local walks = e.shines
+			and (
+				order.state == "patrol"
+				or order.state == "follow"
+				or order.opens ~= nil
+				or order.lights == true
+			)
 		local on = not CALM[order.state] or (walks and workspace:GetAttribute("Dark") == true)
 		e.model:SetAttribute("Lamps", if on then "light" else nil)
 	end
@@ -612,6 +631,11 @@ local function finishJobs(e: Enemy, now: number)
 	if e.raps and not raps then
 		e.raps = false
 		showHands(e, now, nil)
+	end
+	local meal = if order and e.arms and e.healTill == nil then order.eats else nil
+	if meal ~= e.meal then
+		e.meal = meal
+		showHands(e, now, if meal then `treat {meal}` else nil)
 	end
 	if e.blade and (e.arms == nil or raps) and e.healTill == nil and now >= e.swingTill then
 		-- No gun in the hands, so everybody sees the blade.
@@ -772,7 +796,18 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	end
 	stepOut(e, now)
 	if e.out == nil then
-		Walker.step(e.walker, if e.healTill then nil else order.move, now)
+		e.walker.storms = order.pace ~= "walk" and Mind.inFight(e.mind, now)
+		local to = if e.healTill then nil else order.move
+		if to and order.near then
+			Walker.stop(e.walker)
+			e.humanoid:MoveTo(to)
+		else
+			if e.steps then
+				e.humanoid:MoveTo(e.root.Position) -- not on to where the last step went
+			end
+			Walker.step(e.walker, to, now)
+		end
+		e.steps = to ~= nil and order.near == true
 	end
 	if e.far then
 		e.humanoid.AutoRotate, e.turn.Enabled = true, false
@@ -781,7 +816,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 
 	local velocity = e.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local arms = e.arms
-	local busy = e.healTill ~= nil or e.throwing ~= nil or now < e.busyTill
+	local busy = e.healTill ~= nil or e.throwing ~= nil or now < math.max(e.busyTill, e.joltTill)
 	local target = if busy then nil else aimAt(order)
 	if target == nil then
 		e.jammedAt = nil
@@ -840,6 +875,16 @@ function Enemy.hurt(e: Enemy, by: Model?, now: number)
 	local from = by and by.PrimaryPart
 	Mind.hurt(e.mind, Enemy.world(e), by, if from then from.Position else nil, feet(e))
 	e.thinkAt = math.min(e.thinkAt, now + 0.15) -- wakes up at once
+end
+
+-- A door flew open beside it: `hard` is 1 when it hit them, less when they only
+-- jumped.
+function Enemy.jolt(e: Enemy, hard: number, now: number)
+	if e.kind.tough <= REELS and hard >= 1 then
+		e.reelTill = math.max(e.reelTill, now + REEL)
+	end
+	Gunner.flinch(e.gunner, e.skill)
+	e.joltTill = math.max(e.joltTill, now + JOLT * hard)
 end
 
 -- A flash went off: how badly it hits bare eyes and ears, each 0 to 1.
