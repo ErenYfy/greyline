@@ -85,6 +85,7 @@ end
 local state = process.args[5] or "4"
 local optic = { holder = gun.uid, slot = "optic" }
 local loose, fits = GunsmithLayout.loose(gun, owned)
+assert(Inventory.add(stash, Inventory.new("optic_4x_tube", uid())) == nil)
 local shop = PartShop.list(stash, {}, nil, 0)
 local saved: { any } = {}
 -- Saved builds: as it is now, plain, one with a scope, one for close up.
@@ -92,7 +93,7 @@ for i, changes in
 	{
 		{},
 		{ optic = "", muzzle = "fh_cage", stock = "stock_sentry_std" },
-		{ optic = "optic_4x_tube", bottom = "bipod_anvil" },
+		{ optic = "optic_4x_tube" },
 		{ optic = "optic_dot_micro", muzzle = "comp_556", left = "tac_combo" },
 	} :: { { [string]: string } }
 do
