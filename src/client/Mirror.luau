@@ -2,16 +2,19 @@
 -- A picture of yourself (client/Figure) for screens that lie over the game.
 local Figure = require("./Figure")
 local Set = require(game:GetService("ReplicatedStorage").Shared.Menu.Set)
+local Warm = require("./Warm")
 
 export type Mirror = {
 	frame: ViewportFrame,
 	refresh: (self: Mirror) -> (), -- every frame while it is shown
+	rest: (self: Mirror) -> (), -- and while it isn't
 }
 
 -- It stands still: every move would cost a whole new picture of all its gear,
 -- and that made the frames of the raid uneven. So it's only drawn when it has
 -- something else on, and this often somebody looks whether it has.
 local EVERY = 0.15
+local SELDOM = 1 -- while nobody can see it
 local STILL = 0 -- the moment of its breath it's drawn in
 
 local Mirror = {}
@@ -38,7 +41,22 @@ function Mirror.new(parent: Instance): Mirror
 	) :: any
 end
 
+-- Nobody can see it, but it is still drawn: Roblox lets go of the pictures of
+-- clothes that aren't, and then they were bare for a second at every opening.
+function Mirror.rest(self: any)
+	self.frame.ImageTransparency = Warm.CLEAR
+	self.frame.Visible = true
+	if os.clock() - self.drawn > SELDOM then
+		self:look()
+	end
+end
+
 function Mirror.refresh(self: any)
+	self.frame.ImageTransparency = 0
+	self:look()
+end
+
+function Mirror.look(self: any)
 	local now, size = os.clock(), self.frame.AbsoluteSize
 	if now - self.drawn < EVERY and size == self.size then
 		return

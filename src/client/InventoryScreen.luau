@@ -95,6 +95,8 @@ local gui: ScreenGui
 local page: Frame -- everything on the screen; on a phone it is wider than that
 local pan = 0 -- how far the page is moved to the left
 local backView: SheetView.SheetView
+local below: { ScreenGui } = {} -- under it: the ground, then the soldier, who is drawn all the time
+local layers: { Frame } = {} -- moved like the page
 local fixedView: SheetView.SheetView
 local fixed: Sheet.Sheet = {}
 local over: number? = nil -- what the mouse is on, of the fixed things
@@ -454,6 +456,9 @@ local function draw()
 	pan = Zoom.keep(pan, wide, size.X)
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
+	for _, layer in layers do
+		layer.Position = page.Position
+	end
 	local around, cash = others(), money()
 	local chart = MapPage.chart()
 	if tab == "Map" and chart == nil then
@@ -1089,7 +1094,7 @@ function InventoryScreen.open(at: BasePart?, on: string?)
 	wanted = if type(uid) == "string" then uid else nil
 	open, tab = true, if on == "Health" or on == "Map" then on else "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
-	gui.Enabled = true
+	gui.Enabled, below[1].Enabled = true, true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
@@ -1108,7 +1113,7 @@ function InventoryScreen.close()
 	open = false
 	Interact.stop()
 	MenuSounds.play("loot/bag_close", 0.3)
-	gui.Enabled = false
+	gui.Enabled, below[1].Enabled = false, false
 	UserInputService.MouseIconEnabled = false
 	Input.setMenu(false)
 	stopDrag()
@@ -1125,7 +1130,15 @@ function InventoryScreen.close()
 end
 
 local function build()
-	gui = Own.screen("Inventory", 10)
+	gui = Own.screen("Inventory", 12)
+	for i, name in { "InventoryGround", "InventorySoldier" } do
+		below[i] = Own.screen(name, 9 + i)
+		local layer = box(below[i], 0, 0, 0, 0, Look.back)
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.BackgroundTransparency = 1
+		layers[i] = layer
+	end
+	below[1].Enabled = false
 	gui.Enabled = false
 	-- A first-person camera holds the mouse unless a modal button is showing.
 	local back = Instance.new("TextButton")
@@ -1141,12 +1154,8 @@ local function build()
 	page.Size = UDim2.fromScale(1, 1)
 	page.ZIndex = 2
 	page.Parent = gui
-	local behind = box(page, 0, 0, 0, 0, Look.back)
-	behind.Size = UDim2.fromScale(1, 1)
-	behind.BackgroundTransparency = 1
-	backView = SheetView.new(behind)
-	mirror = Mirror.new(page)
-	mirror.frame.ZIndex = 2
+	backView = SheetView.new(layers[1])
+	mirror = Mirror.new(layers[2])
 	for _, name in { "worn", "carried", "other" } :: { InventoryLayout.Column } do
 		local frame = box(page, 0, 0, 0, 0, Look.back)
 		frame.BackgroundTransparency = 1
@@ -1442,6 +1451,11 @@ function InventoryScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function(dt)
 		if not open then
+			if InventoryClient.stash() == nil and InventoryClient.person() then
+				mirror:rest()
+			else
+				mirror.frame.Visible = false
+			end
 			return
 		end
 		notice.Visible = os.clock() < noticeUntil

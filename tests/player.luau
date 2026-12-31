@@ -361,7 +361,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		},
 		Mirror = {
 			new = function()
-				return { frame = thing("ViewportFrame", full), refresh = nothing }
+				return { frame = thing("ViewportFrame", full), refresh = nothing, rest = nothing }
 			end,
 		},
 		MenuSounds = { play = nothing, setVolume = nothing },

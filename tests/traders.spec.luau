@@ -362,7 +362,11 @@ return {
 		local bare = Traders.worth(tinker, rifle)
 		mag.rounds = table.create(30, "ammo_556_fmj")
 		rifle.parts = { magazine = mag }
-		harness.near(Traders.worth(tinker, rifle) - bare, (whole("mag_ar556_30") + 30 * 90) * 0.5, 1e-6)
+		harness.near(
+			Traders.worth(tinker, rifle) - bare,
+			(whole("mag_ar556_30") + 30 * 90) * (0.5 + Traders.ALONE),
+			1e-6
+		)
 		mag.issued = true
 		harness.near(Traders.worth(tinker, rifle), bare, 1e-6)
 		local kit = new("medkit_field")
@@ -377,8 +381,11 @@ return {
 		assert(Deals.sell(mine, "ilse", { a.uid, a.uid }, NOW, uid) == "gone")
 		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
 		assert(Deals.sell(mine, "ilse", { a.uid, b.uid }, NOW, uid) == nil)
-		assert(count(mine.stash, "marks") == (2500 + 7000) * 0.5 and count(mine.stash, "bandage") == 0)
-		harness.near(mine.traders.ilse.traded, 4750, 1e-6)
+		assert(
+			count(mine.stash, "marks") == 2500 * 0.5 + 7000 * (0.5 + Traders.ALONE)
+				and count(mine.stash, "bandage") == 0
+		)
+		harness.near(mine.traders.ilse.traded, 4750 + 7000 * Traders.ALONE, 1e-6)
 	end,
 	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
 		local Kit = harness.shared("Inventory/Kit")
@@ -429,7 +436,7 @@ return {
 		assert(count(mine.stash, "crowns") == 9 and count(mine.stash, "marks") < 135)
 		assert(mine.traders.broker.traded == 0, "changing money is not trading")
 		assert(Deals.sell(mine, "broker", { coin.uid }, NOW, uid) == nil)
-		assert(count(mine.stash, "crowns") == 9 + math.floor(18000 * 0.6 / 130))
+		assert(count(mine.stash, "crowns") == 9 + math.floor(18000 * (0.6 + Traders.ALONE) / 130))
 		local crowns: any = nil
 		Inventory.walk(mine.stash, function(item: any)
 			crowns = if item.id == "crowns" then item else crowns

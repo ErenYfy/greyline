@@ -7,11 +7,19 @@ local Intro = require(ReplicatedStorage.Shared.Intro)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Settings = require("./Settings")
+local Warm = require("./Warm")
 
 local IntroScreen = {}
 
+local LONGEST = 4 -- seconds the page waits for its pictures
+
+local since: number? = nil
+
 function IntroScreen.solve(width: number, height: number): Sheet.Sheet
-	return Intro.solve(width, height, Input.show("[O]"))
+	local from = since or os.clock()
+	since = from
+	local waits = not Warm.ready(Intro.PICTURES) and os.clock() - from < LONGEST
+	return Intro.solve(width, height, Input.show("[O]"), waits)
 end
 
 function IntroScreen.soldier(): Set.Shot?
@@ -30,6 +38,12 @@ end
 
 function IntroScreen.close()
 	Settings.change("cards", true)
+	Warm.drop(Intro.PICTURES)
+end
+
+-- Its pictures come while somebody makes their soldier.
+function IntroScreen.start()
+	Warm.keep(Intro.PICTURES)
 end
 
 return IntroScreen

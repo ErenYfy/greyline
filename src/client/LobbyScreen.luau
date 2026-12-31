@@ -239,6 +239,7 @@ end
 function LobbyScreen.start()
 	InventoryScreen.pages(go, notes)
 	SetsScreen.pages(go)
+	IntroScreen.start()
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
 	-- Over the soldier's place, under everything that is written, until it is lit.
