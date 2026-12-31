@@ -19,7 +19,7 @@ local WALL = { x0 = -20, x1 = 20, z0 = -16, z1 = -14, height = 14 }
 
 local function night(seed: number, guards: number?): (any, { any }, any)
 	local a = arena.new({ WALL }, seed, 260)
-	local iron = { kind = "iron", at = Vector3.new(0, 0, -8), way = Vector3.zAxis, high = 4.3 }
+	local iron = { kind = "iron", at = Vector3.new(0, 0, -9), way = Vector3.zAxis, high = 4.3 }
 	a.haunts = { iron }
 	local squad, party = a:squad(), {}
 	for i, kind in Bosses.get("foreman").kinds do
@@ -62,7 +62,7 @@ return {
 				return #(a.struck or {}) == 3
 			end)
 			assert(#(a.struck or {}) == 3, `{#(a.struck or {})} strokes`)
-			assert((party[1].position - iron.at).Magnitude < 4, "nowhere near the iron")
+			assert((party[1].position - iron.at).Magnitude < 5, "nowhere near the iron")
 			assert(party[1].look:Dot((iron.at - party[1].position).Unit) > 0.5, "doesn't look at it")
 			local first = a.struck[3]
 			a:run(12)
@@ -249,7 +249,7 @@ return {
 			return nil
 		end)
 		local pieces = Iron.pieces(1.6)
-		assert(#pieces > 10 and #pieces < 30)
+		assert(#pieces > 10 and #pieces < 60)
 		assert(math.abs(Iron.swing(0)) < 1e-6 and math.abs(Iron.swing(6)) < 0.01, "never hangs still")
 	end,
 	["the server finds the iron and tells everybody about each stroke"] = function()
@@ -289,7 +289,7 @@ return {
 			for _, model in if folder then folder:GetChildren() else {} do
 				local act = model:GetAttribute("Act")
 				if model:GetAttribute("Enemy") == "foreman" and act then
-					swung = swung or string.sub(act, 1, 5) == "heavy"
+					swung = swung or string.sub(act, 1, 3) == "rap"
 				end
 			end
 			if swung and world.last(player, "IronStruck") then

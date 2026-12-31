@@ -77,7 +77,7 @@ drum(TOWN, 19, -12.3, 439.4) -- at the roadblock
 -- The piece of rail the Foreman calls his men with (Ai/Rollcall), on chains from
 -- the roof over the dock of the goods shed. `High` is how far it hangs over the
 -- floor, `Up` how long the chains are.
-mark("Iron", TOWN, Vector3.new(108, 3 + 4.3, -47.3), { High = 4.3, Up = 1.6 })
+mark("Iron", TOWN, Vector3.new(108.2, 3 + 3.7, -48.5), { High = 3.7, Up = 4.9 })
 
 -- Railway station
 drifters(TOWN, "Railway station", 0.5, 16.5, 0.6, -30.5)
