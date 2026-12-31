@@ -666,28 +666,57 @@ recipes.plume = {
 
 -- The world -------------------------------------------------------------------
 
+-- Rain on the ground: a little crown and a ring that runs outwards.
 recipes.raindrop = {
 	puffs = {
 		{
 			picture = "drops",
-			count = 2,
-			life = { 0.09, 0.16 },
-			speed = { 3, 6 },
-			spread = 48,
-			size = { { 0, 0.05 }, { 1, 0.035 } },
-			clear = { { 0, 0.45 }, { 1, 0.9 } },
-			colour = { { 206, 214, 222 } },
-			rise = -35,
+			count = 3,
+			life = { 0.1, 0.2 },
+			speed = { 3.5, 7.5 },
+			spread = 42,
+			size = { { 0, 0.085 }, { 1, 0.05 } },
+			clear = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
+			colour = { { 226, 233, 242 } },
+			rise = -48,
 		},
 		{
 			picture = "ripple",
 			count = 1,
-			life = { 0.28, 0.4 },
+			life = { 0.32, 0.5 },
 			speed = { 0.02, 0.02 },
 			spread = 0,
-			size = { { 0, 0.08 }, { 1, 0.62 } },
-			clear = { { 0, 0.55 }, { 1, 1 } },
-			colour = { { 214, 222, 230 } },
+			size = { { 0, 0.12 }, { 1, 1.1 } },
+			clear = { { 0, 0.15 }, { 0.5, 0.5 }, { 1, 1 } },
+			colour = { { 222, 230, 238 } },
+			along = "ground",
+		},
+	},
+}
+
+-- A thick drop off the edge of a roof.
+recipes.drip = {
+	puffs = {
+		{
+			picture = "drops",
+			count = 5,
+			life = { 0.14, 0.26 },
+			speed = { 5, 10 },
+			spread = 50,
+			size = { { 0, 0.12 }, { 1, 0.06 } },
+			clear = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
+			colour = { { 226, 233, 242 } },
+			rise = -48,
+		},
+		{
+			picture = "ripple",
+			count = 1,
+			life = { 0.4, 0.6 },
+			speed = { 0.02, 0.02 },
+			spread = 0,
+			size = { { 0, 0.14 }, { 1, 1.3 } },
+			clear = { { 0, 0.2 }, { 0.5, 0.55 }, { 1, 1 } },
+			colour = { { 222, 230, 238 } },
 			along = "ground",
 		},
 	},
