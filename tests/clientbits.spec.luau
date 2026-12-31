@@ -12,7 +12,8 @@ local Vector3, CFrame = harness.Vector3, roblox.CFrame
 local function load(
 	name: string,
 	services: { [string]: any },
-	fakes: { [string]: any }
+	fakes: { [string]: any },
+	more: { [string]: any }?
 ): (any, (number) -> ())
 	local clock = 100
 	local function shared(path: string): any
@@ -42,6 +43,9 @@ local function load(
 			return fakes[path] or harness.shared(path)
 		end,
 	}, { __index = getfenv() })
+	for key, value in more or {} do
+		environment[key] = value
+	end
 	local source = fs.readFile(`src/client/{name}.luau`)
 	local run = luau.load(luau.compile(source), { debugName = name, environment = environment :: any })
 	return run(), function(seconds: number)
@@ -176,6 +180,58 @@ return {
 		attributes.Turn, attributes.Slow = 86, true
 		frame.fire(1 / 60)
 		assert(not at(86) and not at(90))
+	end,
+	["small things that lie about are drawn when they are near, big ones from far"] = function()
+		local told, frame = instances.signal(), instances.signal()
+		local drawn: { [string]: boolean? } = {}
+		local camera = { CFrame = CFrame.new() }
+		local LootNear = load("LootNear", { RunService = { Heartbeat = frame } }, {
+			["./Containers"] = {},
+			["./Lying"] = {
+				put = function(_, id, _, laid)
+					assert(laid)
+					drawn[id] = true
+				end,
+			},
+			Net = {
+				event = function()
+					return { OnClientEvent = told }
+				end,
+			},
+		}, {
+			workspace = { CurrentCamera = camera },
+			Instance = {
+				new = function()
+					local part: any = { SetAttribute = function() end, AddTag = function() end }
+					part.Destroy = function()
+						drawn[part.Name] = nil
+					end
+					part.ClearAllChildren = part.Destroy
+					return setmetatable({}, {
+						__index = function(_, key)
+							return if key == "Position" then part.CFrame.Position else part[key]
+						end,
+						__newindex = part,
+					})
+				end,
+			},
+		})
+		LootNear.start()
+		local at = CFrame.new(60, 0, 0)
+		told.fire({
+			a = { item = "bandage", at = at, laid = true },
+			b = { item = "ar556_sentry", at = at, laid = true },
+		}, {})
+		assert(drawn.ar556_sentry and not drawn.bandage)
+		camera.CFrame = CFrame.new(20, 0, 0)
+		frame.fire(1)
+		assert(drawn.bandage, "it's near now")
+		camera.CFrame = CFrame.new(-10, 0, 0)
+		frame.fire(1)
+		assert(drawn.ar556_sentry and not drawn.bandage, "too far to see")
+		told.fire({}, { "b" })
+		frame.fire(1)
+		assert(next(drawn) == nil)
 	end,
 	["an item to turn fits into its window from every side"] = function()
 		local given: (() -> ())? = nil

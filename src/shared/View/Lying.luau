@@ -26,6 +26,16 @@ local function bounds(boxes: { Box }): (Vector3, Vector3)
 	return low, high
 end
 
+-- Rounds without a box are a handful: where each of them is, from one of this size.
+function Lying.few(size: Vector3): { CFrame }
+	local list: { CFrame } = {}
+	for i, turn in { 0, 0.07, -0.1, 0.05, 0.6 } do
+		local x = if i < 5 then (i - 2) * 1.5 else -3.6
+		list[i] = CFrame.new(x * size.X, 0, math.sin(i * 7) * 0.2 * size.Z) * CFrame.Angles(0, turn, 0)
+	end
+	return list
+end
+
 -- What to put before each box, as seen from the spot it lies on, and how big all
 -- of it is then. `stands` is for
 -- things that are made to stand.
