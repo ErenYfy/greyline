@@ -23,6 +23,7 @@ local Kills = require(ReplicatedStorage.Shared.Raid.Kills)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Loot = require("./Loot")
 local Map = require(ReplicatedStorage.Shared.Map)
+local Marks = require("./Marks")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -33,6 +34,7 @@ local Sleepers = require("./Sleepers")
 local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
+local Town = require(ReplicatedStorage.Shared.Map.Marks)
 local Travel = require("./Travel")
 local Uniforms = require("./Uniforms")
 local Wear = require("./Wear")
@@ -158,6 +160,7 @@ function RaidFlow.mateOf(player: Player, id: number): boolean
 end
 
 local function readMap()
+	Marks.lay()
 	local points: { { at: CFrame, group: string? } } = {}
 	for _, part in CollectionService:GetTagged("PlayerSpawn") do
 		if part:IsA("BasePart") then
@@ -327,7 +330,7 @@ local function finish(
 		found = if haul then Haul.worth(haul) else 0,
 		haul = haul or {},
 		loss = fell and fell.loss,
-		place = fell and Map.where(fell.at),
+		place = fell and (if Town.small() then Town.where(fell.at) else Map.where(fell.at)),
 		backAt = time + Rules.RESULT,
 		mates = #matesOf(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),

@@ -567,7 +567,7 @@ local kinds: { [string]: Kind } = {
 	},
 	deckhand = {
 		id = "deckhand",
-		name = "deckhand of the Ferryman",
+		name = "helper of the Ferryman",
 		side = "halvard",
 		folk = "crew",
 		skills = { "veteran" },

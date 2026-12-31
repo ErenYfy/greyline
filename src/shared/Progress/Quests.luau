@@ -46,8 +46,9 @@ export type Event =
 		who: string,
 		head: boolean,
 		with: string,
-		area: string?, -- of the old town
 		at: Vector3?,
+		from: Vector3?, -- where the one who did it was
+		quiet: boolean?, -- the gun had a suppressor
 		wearing: string?, -- its uniform
 		gun: string?, -- id of the gun it was shot with
 		far: number?, -- metres
@@ -93,7 +94,8 @@ local function doable(quest: Quest): boolean
 			local zone = task.zone and Zones.get(task.zone)
 			local known = Kinds.all[task.who] ~= nil or task.who == "miner"
 			local there = ANYONE[task.who] or (known and Zones.lives(task.who))
-			if not there or (zone and not Zones.here(zone)) then
+			local from = task.from and Zones.get(task.from)
+			if not there or (zone and not Zones.here(zone)) or (from and not Zones.here(from)) then
 				return false
 			end
 		elseif task.kind == "extract" then
@@ -161,13 +163,14 @@ function Quests.where(quest: Quest): string
 		local place: string? = nil
 		if task.kind == "kill" then
 			local zone = if task.zone then Zones.get(task.zone) else Zones.home(task.who)
-			place = zone and (zone.area or Here.name(zone.part))
+			zone = zone or (task.from and Zones.get(task.from))
+			place = zone and Here.name(zone.part)
 		elseif task.kind == "extract" then
 			local exit = task.exit and Extracts.get(task.exit)
-			place = if exit then Here.name(exit.part) or exit.name else nil
+			place = exit and exit.name
 		elseif task.kind == "place" or task.kind == "photo" or task.kind == "fetch" then
 			local spot = Spots.get(task.spot)
-			place = spot and (spot.area or Here.name(spot.part))
+			place = spot and Here.name(spot.part)
 		end
 		if place and only and only ~= place then
 			return "Several places"
@@ -264,13 +267,17 @@ local function counts(task: Task, event: Event): boolean
 			or (task.who == "enemy" and event.who ~= "player")
 			or (task.who == "miner" and event.wearing == Quests.MINER)
 		local zone = task.zone and Zones.get(task.zone)
+		local from = task.from and Zones.get(task.from)
 		return who
 			and (event.head or not task.head)
 			and (task.with == nil or task.with == event.with)
 			and (task.gun == nil or (event.gun ~= nil and Sorts.of(event.gun) == task.gun))
 			and (task.far == nil or (event.far ~= nil and event.far >= task.far))
+			and (task.near == nil or (event.far ~= nil and event.far <= task.near))
+			and (not task.quiet or event.quiet == true)
 			and (not task.night or event.night == true)
-			and (zone == nil or Zones.holds(zone, event.area, event.at))
+			and (zone == nil or Zones.holds(zone, event.at))
+			and (from == nil or Zones.holds(from, event.from))
 	elseif task.kind == "extract" and event.kind == "extract" then
 		return task.exit == nil or task.exit == event.exit
 	end
@@ -342,6 +349,15 @@ function Quests.pick(progress: Progress, step: Step)
 	end
 end
 
+-- What has to be done in one raid starts again when it wasn't.
+local function startOver(quest: Quest, counts: { number })
+	for i, task in quest.tasks do
+		if task.kind == "kill" and task.once and (counts[i] or 0) < task.count then
+			counts[i] = 0
+		end
+	end
+end
+
 -- The raid is over: what they found counts once it is `out`, or is lost.
 function Quests.home(progress: Progress, out: boolean): { Step }
 	local steps: { Step } = {}
@@ -355,6 +371,7 @@ function Quests.home(progress: Progress, out: boolean): { Step }
 			end
 		end
 		taken.held = nil
+		startOver(quest, taken.counts)
 	end
 	return steps
 end
@@ -581,10 +598,14 @@ end
 -- they are back in the middle of one, with what they picked up for a quest.
 function Quests.tidy(progress: Progress, unix: number, raid: boolean?)
 	for id, taken in table.clone(progress.quests) do
+		local quest = Quests.get(id)
 		if not raid then
 			taken.held = nil -- from a raid that never ended
+			if quest and not taken.done then
+				startOver(quest, taken.counts)
+			end
 		end
-		if Quests.get(id) == nil or Daily.expired(id, unix) then
+		if quest == nil or Daily.expired(id, unix) then
 			progress.quests[id] = nil
 		end
 	end
@@ -598,7 +619,7 @@ local WHO = {
 	miner = { "miner", "miners" },
 	guard = { "guard of the Foreman", "guards of the Foreman" },
 	signalman = { "signalman", "signalmen" },
-	deckhand = { "deckhand of the Ferryman", "deckhands of the Ferryman" },
+	deckhand = { "helper of the Ferryman", "helpers of the Ferryman" },
 	cutter = { "cutter", "cutters" },
 	lookout = { "lookout", "lookouts" },
 	cordon = { "cordon soldier", "cordon soldiers" },
@@ -643,6 +664,12 @@ function Quests.words(task: Task): string
 		if task.far then
 			text ..= ` from {task.far} metres or more`
 		end
+		if task.near then
+			text ..= ` from {task.near} metres or less`
+		end
+		if task.quiet then
+			text ..= " with a suppressor"
+		end
 		if task.night then
 			text ..= " at night"
 		end
@@ -650,7 +677,11 @@ function Quests.words(task: Task): string
 		if zone then
 			text ..= ` {zone.name}`
 		end
-		return text
+		local from = task.from and Zones.get(task.from)
+		if from then
+			text ..= `, while you are {from.name}`
+		end
+		return if task.once then `{text}, all in one raid` else text
 	elseif task.kind == "extract" then
 		local exit = task.exit and Extracts.get(task.exit)
 		local way = if exit then `Get out through the {exit.name}` else "Get out alive"

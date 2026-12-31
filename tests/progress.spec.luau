@@ -22,6 +22,7 @@ local Record = harness.shared("Progress/Record")
 local Skills = harness.shared("Progress/Skills")
 local Spots = harness.shared("Progress/Spots")
 local Zones = harness.shared("Progress/Zones")
+local Vector3 = harness.Vector3
 
 -- What the bosses carry. Quests for one hide until it's in the game.
 local TROPHIES = {
@@ -34,6 +35,8 @@ local TROPHIES = {
 
 local NOW = 1_800_000_000
 local DAY = 86400
+
+local TOWN = "station_street,miners_flats,station"
 
 local uids = 0
 local function newUid(): string
@@ -68,6 +71,8 @@ local function on(places: string)
 		return if name == "Places" then places else nil
 	end)
 end
+
+on(TOWN)
 
 local function kill(who: string, head: boolean?, with: string?): any
 	return { kind = "kill", who = who, head = head == true, with = with or "shot" }
@@ -186,7 +191,7 @@ return {
 		end
 	end,
 	["only the right kills count"] = function()
-		local progress = at(20)
+		local progress = at(35)
 		for _, id in { "qm_first", "qm_clean", "qm_guards" } do
 			finished(progress, id)
 		end
@@ -205,13 +210,13 @@ return {
 		assert(Quests.status(progress, Quests.get("qm_quiet")) == "ready")
 	end,
 	["ways out count, any or a certain one"] = function()
-		local progress = at(20)
+		local progress = at(35)
 		finished(progress, "qm_first")
 		finished(progress, "broker_deposit")
 		Quests.take(progress, "qm_return", NOW)
 		Quests.take(progress, "broker_toll", NOW)
-		assert(#Quests.count(progress, { kind = "extract", exit = "rail_tunnel" }) == 1)
-		assert(#Quests.count(progress, { kind = "extract", exit = "south_checkpoint" }) == 2)
+		assert(#Quests.count(progress, { kind = "extract", exit = "west_line" }) == 1)
+		assert(#Quests.count(progress, { kind = "extract", exit = "roadblock" }) == 2)
 		assert(#Quests.running(progress) == 2)
 	end,
 	["handing in takes only what fits, and a part is fine"] = function()
@@ -256,7 +261,7 @@ return {
 		assert(#Quests.before(progress, last) == 0)
 	end,
 	["things not found in a raid go first, and stacks are split"] = function()
-		local progress = at(4)
+		local progress = at(35)
 		finished(progress, "qm_first")
 		finished(progress, "qm_return")
 		Quests.take(progress, "qm_restock", NOW)
@@ -309,7 +314,7 @@ return {
 		assert(
 			#steps == 1
 				and Quests.words(steps[1].quest.tasks[1])
-					== "Take a picture at the foot of the water tower"
+					== "Take a picture at the iron door of the water tower"
 		)
 		local person, camera = Inventory.new("@person", "me"), Inventory.new("field_camera", "camera")
 		assert(Inventory.add(person, camera) == nil)
@@ -326,18 +331,18 @@ return {
 		progress.quests.tinker_signal = { counts = { 0, 0 } }
 		local person = Inventory.new("@person", "me")
 		person.parts = { special1 = Inventory.new("signal_beacon", "beacon") }
-		local step = Quests.placing(progress, "gas_garage")[1]
+		local step = Quests.placing(progress, "line_hut")[1]
 		assert(Quests.ready(person, step.quest.tasks[1]) and Quests.place(progress, step, person))
 		assert(person.parts.special1 == nil and not Quests.ready(person, step.quest.tasks[1]))
 	end,
 	["a kill in the wrong part of the map doesn't count for one"] = function()
-		local progress = at(4)
+		local progress = at(35)
 		finished(progress, "qm_return")
 		assert(Quests.take(progress, "qm_town", NOW))
 		local event = kill("drifter")
-		event.area = "Rail yard"
+		event.at = Vector3.new(16, 1, -30)
 		assert(#Quests.count(progress, event) == 0)
-		event.area = "Town centre"
+		event.at = Vector3.new(16, 1, 130)
 		assert(#Quests.count(progress, event) == 1)
 	end,
 	["what can't be done yet isn't offered, nor what comes after it"] = function()
@@ -350,42 +355,17 @@ return {
 			end
 		end
 	end,
-	["a spot counts as built when the map has it"] = function()
-		local there: { [string]: string } = {}
-		local zones: { [string]: boolean } = {}
-		for _, area in harness.shared("Map").areas do
-			zones[area.zone] = true
-			for _, mark in area.build().marks do
-				if mark.tag == "QuestSpot" then
-					there[mark.attributes.Id] = area.zone
-				end
-			end
-		end
-		for _, zone in Zones.list do
-			-- Newer parts of the map are made elsewhere, so their places say where they are.
-			assert((zone.part == nil) == (zone.area ~= nil) and (zone.part == nil) == (zone.box == nil))
-			assert(
-				zone.part or zone.built == (zones[zone.area] == true),
-				`set built for {zone.id} in Progress/Zones`
-			)
-		end
-		for _, spot in Spots.list do
-			assert((spot.part == nil) == (spot.at == nil), spot.id)
-			assert(spot.part or there[spot.id] == spot.area, `{spot.id} is in {there[spot.id]}`)
-			assert(
-				spot.part or spot.built == (there[spot.id] ~= nil),
-				`set built for {spot.id} in Progress/Spots`
-			)
+	["every quest can be finished in the new town"] = function()
+		for _, quest in Quests.list do
+			assert(Quests.possible(quest.id), `{quest.id} can't be done in the new town`)
 		end
 	end,
 	["each map only has quests that can be finished there"] = function()
-		local old = 0
 		for places, least in
 			{
-				[""] = 60,
 				station_street = 30,
 				["station_street,miners_flats"] = 36,
-				["station_street,miners_flats,station"] = 44,
+				[TOWN] = 80,
 			}
 		do
 			on(places)
@@ -399,19 +379,18 @@ return {
 						local spot, zone =
 							task.spot and Spots.get(task.spot), task.zone and Zones.get(task.zone)
 						local exit = task.exit and Extracts.get(task.exit)
-						assert(spot == nil or Here.has(spot.part or Here.OLD), quest.id)
-						assert(zone == nil or Here.has(zone.part or Here.OLD), quest.id)
+						assert(spot == nil or Here.has(spot.part), quest.id)
+						assert(zone == nil or Here.has(zone.part), quest.id)
 						assert(exit == nil or Here.has(exit.part or Here.OLD), quest.id)
 					end
 				end
 				assert(open >= 3, `{trader.name} has too little to start with on "{places}"`)
 			end
 			assert(offered >= least, `{offered} quests on "{places}"`)
-			old = if places == "" then offered else old
 			-- What can't be finished can't be taken by asking for it either.
 			assert(Quests.take(progress, "qm_street", NOW) == false, "before the first one")
 			finished(progress, "qm_first")
-			assert(Quests.take(progress, "qm_street", NOW) == (places ~= ""))
+			assert(Quests.take(progress, "qm_street", NOW))
 		end
 		on("station_street")
 		assert(not Zones.lives("foreman") and not Zones.lives("cordon") and Zones.lives("miner"))
@@ -419,8 +398,8 @@ return {
 			return if name == "Chart" then "station_street" elseif name == "Foes" then "cordon" else nil
 		end)
 		assert(Here.has("station_street") and not Here.has(Here.OLD) and Zones.lives("cordon"))
-		on("")
-		assert(Zones.lives("foreman") and not Zones.lives("miner"))
+		on(TOWN)
+		assert(Zones.lives("foreman") and Zones.lives("miner"))
 	end,
 	["a part of the map that was moved takes its places along"] = function()
 		local spot, zone = Spots.get("flat_clock"), Zones.get("miners_flats")
@@ -429,12 +408,14 @@ return {
 			return if name == "Places" then "miners_flats" elseif name == "At_miners_flats" then away else nil
 		end)
 		assert((Spots.at(spot) - away * spot.at).Magnitude < 1e-3)
-		assert(Zones.holds(zone, nil, Spots.at(spot)) and not Zones.holds(zone, nil, spot.at))
-		on("")
-		assert(not Zones.holds(zone, nil, spot.at), "it isn't there")
+		assert(Zones.holds(zone, Spots.at(spot)) and not Zones.holds(zone, spot.at))
+		on(TOWN)
+		on("station_street")
+		assert(not Zones.holds(zone, spot.at), "it isn't there")
+		on(TOWN)
 	end,
 	["a kill has to be made the way it was asked for"] = function()
-		local progress = at(20)
+		local progress = at(35)
 		local function count(id: string, change: { [string]: any }): number
 			progress.quests = { [id] = { counts = { 0 } } }
 			local event = kill("drifter")
@@ -453,13 +434,47 @@ return {
 		on("station_street")
 		assert(count("qm_shift", { wearing = Quests.MINER }) == 1)
 		assert(count("qm_shift", { wearing = "uniform_drifter_work" }) == 0)
-		assert(count("qm_street", { at = harness.Vector3.new(60, 3, 15) }) == 1)
-		assert(count("qm_street", { at = harness.Vector3.new(400, 3, 15) }) == 0)
-		on("")
+		assert(count("qm_street", { at = Vector3.new(60, 3, 15) }) == 1)
+		assert(count("qm_street", { at = Vector3.new(400, 3, 15) }) == 0)
+		on(TOWN)
+	end,
+	["close, quiet, from a lookout and all in one raid"] = function()
+		local progress = at(35)
+		local function count(id: string, task: number, change: { [string]: any }): number
+			progress.quests = { [id] = { counts = { 9, 9, 9 } } }
+			progress.quests[id].counts[task] = 0
+			local event = kill("drifter")
+			for key, value in change do
+				event[key] = value
+			end
+			return #Quests.count(progress, event)
+		end
+		local flats = Spots.at(Spots.get("flat_clock"))
+		assert(count("ilse_names", 1, { at = flats, far = 11 }) == 1)
+		assert(
+			count("ilse_names", 1, { at = flats, far = 13 }) == 0
+				and count("ilse_names", 1, { at = flats }) == 0
+		)
+		assert(count("tinker_voice", 2, { quiet = true }) == 1 and count("tinker_voice", 2, {}) == 0)
+		local loft = Vector3.new(116, 14, -30)
+		assert(count("qm_loft", 2, { from = loft, at = Vector3.zero }) == 1)
+		assert(count("qm_loft", 2, { from = loft - Vector3.new(0, 9, 0), at = loft }) == 0)
+		progress.quests = { qm_veteran = { counts = { 0, 0, 0 } } }
+		local counts = progress.quests.qm_veteran.counts
+		for _ = 1, 4 do
+			Quests.count(progress, kill("drifter"))
+		end
+		Quests.home(progress, true)
+		assert(counts[2] == 0, "only four of five in that raid")
+		for _ = 1, 5 do
+			Quests.count(progress, kill("drifter"))
+		end
+		Quests.home(progress, false)
+		assert(counts[2] == 5)
 	end,
 	["a thing from a room counts once it is out"] = function()
 		on("station_street")
-		local progress = at(10)
+		local progress = at(35)
 		finished(progress, "broker_deposit")
 		assert(Quests.take(progress, "broker_till", NOW))
 		assert(#Quests.finding(progress, "bus_shelter") == 0)
@@ -475,7 +490,7 @@ return {
 		assert(#Quests.home(progress, true) == 1)
 		assert(Quests.status(progress, Quests.get("broker_till")) == "ready")
 		assert(#Quests.finding(progress, "market") == 0 and progress.quests.broker_till.held == nil)
-		on("")
+		on(TOWN)
 	end,
 	["every gun a quest orders can be built from what is sold, for less than it pays"] = function()
 		local level: { [string]: number } = {}
@@ -514,7 +529,7 @@ return {
 		assert(orders == 5)
 	end,
 	["the cheapest gun that will do is handed in, never one that is worn"] = function()
-		local progress = at(12)
+		local progress = at(35)
 		finished(progress, "tinker_magazines")
 		assert(Quests.take(progress, "tinker_order1", NOW))
 		local task = Quests.get("tinker_order1").tasks[1]
@@ -543,7 +558,7 @@ return {
 		assert(Measure.kinds(dear).light)
 	end,
 	["the gun for an order is picked, and asked for twice"] = function()
-		local progress, box = at(12), stash()
+		local progress, box = at(35), stash()
 		finished(progress, "tinker_magazines")
 		Quests.take(progress, "tinker_order1", NOW)
 		local task = Quests.get("tinker_order1").tasks[1]
@@ -583,16 +598,16 @@ return {
 		assert(actions({ sure = true, gun = "gone" }).hand[1].gun == cheap.uid)
 	end,
 	["leaving something needs the thing and the place"] = function()
-		local progress = at(5)
+		local progress = at(35)
 		finished(progress, "ilse_bandages")
 		finished(progress, "ilse_meals")
 		Quests.take(progress, "ilse_shop", NOW)
-		assert(#Quests.placing(progress, "gas_garage") == 0)
-		local step = Quests.placing(progress, "gas_shop")[1]
+		assert(#Quests.placing(progress, "line_hut") == 0)
+		local step = Quests.placing(progress, "garden_hut")[1]
 		assert(not Quests.place(progress, step, stash()))
 		local person = stash({ { id = "medkit_pocket" } })
 		assert(Quests.place(progress, step, person) and Quests.has(person, "medkit_pocket") == 0)
-		assert(#Quests.placing(progress, "gas_shop") == 0)
+		assert(#Quests.placing(progress, "garden_hut") == 0)
 	end,
 	["daily quests change every day and end the day after"] = function()
 		local today, tomorrow = Daily.offered(NOW), Daily.offered(NOW + DAY)
@@ -745,15 +760,15 @@ return {
 	end,
 	["a quest says where it takes you and how far it is"] = function()
 		assert(Quests.where(Quests.get("qm_first")) == "Anywhere")
-		assert(Quests.where(Quests.get("qm_town")) == "Town centre")
-		assert(Quests.where(Quests.get("qm_station")) == "Town centre")
-		assert(Quests.where(Quests.get("qm_eyes")) == "Several places")
-		assert(Quests.where(Quests.get("tinker_dispatcher")) == "Several places")
-		assert(Quests.where(Quests.get("broker_toll")) == "South Checkpoint")
+		assert(Quests.where(Quests.get("qm_town")) == "Railway station")
+		assert(Quests.where(Quests.get("qm_station")) == "Railway station")
+		assert(Quests.where(Quests.get("ilse_brothers")) == "Miners' flats")
+		assert(Quests.where(Quests.get("broker_ferryman")) == "Several places")
+		assert(Quests.where(Quests.get("broker_toll")) == "Roadblock")
 		assert(Quests.where(Quests.get("ilse_tally")) == "Station Street")
-		assert(Quests.where(Quests.get("tinker_bus")) == "Station Street")
+		assert(Quests.where(Quests.get("tinker_bus")) == "Several places")
 		assert(Quests.where(Quests.get("ilse_clock")) == "Miners' flats")
-		local progress = at(20)
+		local progress = at(35)
 		local quest = Quests.get("qm_station")
 		assert(Quests.share(progress, quest) == 0)
 		progress.quests.qm_station = { counts = { 1, 2, 0 } }
@@ -762,7 +777,7 @@ return {
 		assert(Quests.share(progress, quest) == 1)
 	end,
 	["the quest table is filtered, and what needs you comes first"] = function()
-		local progress = at(6)
+		local progress = at(35)
 		finished(progress, "qm_first")
 		progress.quests.qm_return = { counts = { 2 } }
 		progress.quests.ilse_bandages = { counts = { 1 } }
@@ -793,7 +808,7 @@ return {
 			local half = math.tan(math.rad(shot.field / 2))
 			local s = math.min(w / 1920, h / 1080)
 			local function seen(y: number): (number, number)
-				local at = eye:PointToObjectSpace(harness.Vector3.new(0, y, 0))
+				local at = eye:PointToObjectSpace(Vector3.new(0, y, 0))
 				return (1 + at.X / -at.Z / (half * w / h)) / 2 * w, (1 - at.Y / -at.Z / half) / 2 * h
 			end
 			local left = (w - 1920 * s) / 2 + 1144 * s
@@ -847,7 +862,7 @@ return {
 				return window
 			end
 			-- Nothing taken yet, and in the middle of everything.
-			for _, progress in { at(1), at(20) } do
+			for _, progress in { at(1), at(35) } do
 				local before = {}
 				for _, list in { QuestLayout.list(progress, "all"), QuestLayout.daily(progress, NOW) } do
 					for _, quest in list do

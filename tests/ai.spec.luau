@@ -256,12 +256,18 @@ return {
 	end,
 	["every area has its drifters, more with more players, never too many"] = function()
 		local random = arena.random(3)
-		local zones = {}
+		local zones, town = {}, {}
 		for _, area in Map.areas do
 			for _, mark in area.build().marks do
 				if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
 					zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
 				end
+			end
+		end
+		for _, mark in harness.shared("Map/Marks").list do
+			if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
+				town[mark.attributes.Zone] = true
+				zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
 			end
 		end
 		for zone, points in zones do
@@ -274,12 +280,17 @@ return {
 		for zone in Waves.areas do
 			assert(zones[zone], `{zone} isn't on the map`)
 		end
-		-- A whole raid in which players keep killing them.
-		for _, players in { 1, 16 } do
+		-- A whole raid in which players keep killing them, in the old town and the new.
+		for case, players in { 1, 16, 1, 16 } do
+			local new = case > 2
+			local limit = if new then Waves.SMALL.most else Waves.MOST
 			local came, start, most = 0, 0, 0
 			local there: { [string]: number }, so: { [string]: number } = {}, {}
 			local nextAt: { [string]: number? } = {}
 			for zone in zones do
+				if (town[zone] == true) ~= new then
+					continue
+				end
 				there[zone], so[zone], nextAt[zone] = 0, 0, 0
 			end
 			for time = 0, 35 * 60, 5 do
@@ -287,12 +298,18 @@ return {
 				for _, count in there do
 					all += count
 				end
-				for zone in zones do
+				for zone in there do
 					local at = nextAt[zone]
 					if at and time >= at then
 						nextAt[zone] = Waves.again(time, random)
-						local size =
-							Waves.size(Waves.crowd(zone, players), time == 0, there[zone], so[zone], all)
+						local size = Waves.size(
+							Waves.crowd(zone, players),
+							time == 0,
+							there[zone],
+							so[zone],
+							all,
+							limit
+						)
 						there[zone] += size
 						so[zone] += size
 						all += size
@@ -305,8 +322,11 @@ return {
 				end
 				most = math.max(most, all)
 			end
-			assert(most <= Waves.MOST, `{most} at once`)
+			assert(most <= limit, `{most} at once`)
 			local low, high = if players == 1 then 10 else 20, if players == 1 then 16 else 24
+			if new then
+				low, high = low * 0.5, high * 0.6
+			end
 			assert(start >= low and start <= high, `{start} at the start with {players} players`)
 			assert(came > start * 1.8 and came <= 92, `{came} in all with {players} players`)
 		end

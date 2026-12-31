@@ -18,8 +18,12 @@ export type Task =
 		with: ("melee" | "blast")?,
 		gun: Sorts.Sort?, -- only with this sort of gun
 		far: number?, -- metres at least, with a shot
+		near: number?, -- metres at most
+		quiet: boolean?, -- with a suppressor
 		night: boolean?, -- only in the dark
 		zone: string?,
+		from: string?, -- where you have to be yourself, also from Zones
+		once: boolean?, -- all of them in one raid
 	}
 	| { kind: "extract", count: number, exit: string? } -- id in Raid/Extracts
 	-- found: in a raid. any: everything of this sort will do, and `item` is only

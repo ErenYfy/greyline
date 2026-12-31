@@ -9,6 +9,7 @@ local instances = require("./instances")
 local Fit = harness.shared("Gunsmith/Fit")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local Insurance = harness.shared("Economy/Insurance")
+local Here = harness.shared("Map/Here")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Parts = harness.shared("Gunsmith/Parts")
@@ -29,7 +30,7 @@ local EXITS = {
 	south_checkpoint = Vector3.new(0, 5, 230),
 	radio_mast = Vector3.new(0, 5, -230),
 }
-local SPOTS = { gas_shop = Vector3.new(0, 5, 120), gas_garage = Vector3.new(0, 5, -120) }
+local SPOTS = { garden_hut = Vector3.new(0, 5, 120), line_hut = Vector3.new(0, 5, -120) }
 local SLOTS = {
 	"primary",
 	"secondary",
@@ -170,6 +171,8 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 	local random = arena.random(seed)
 	local world = field.new(walls(), seed, together)
 	world.frame = FRAME
+	world.workspace:SetAttribute("Places", "station_street,miners_flats,station")
+	Here.follow(world.workspace)
 	for i = 1, 8 do
 		field.marker(
 			world,
@@ -617,7 +620,7 @@ local function goal(self: any, player: any): any
 	if self.random() < self.leave then
 		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
 	elseif self.random() < self.quests then
-		return pick(self, { SPOTS.gas_shop, SPOTS.gas_garage })
+		return pick(self, { SPOTS.garden_hut, SPOTS.line_hut })
 	end
 	return Vector3.new((self.random() - 0.5) * 400, 3, (self.random() - 0.5) * 400)
 end

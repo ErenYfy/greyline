@@ -194,6 +194,9 @@ return {
 		assert(Deals.level(nil, nil, "ilse") == 1)
 	end,
 	["some things need a finished quest, and the quest exists"] = function()
+		Here.set(function(name)
+			return if name == "Places" then "station_street,miners_flats,station" else nil
+		end)
 		for trader, quests in People.quests do
 			local mine = account({}, 4)
 			for item, ids in quests do
@@ -220,6 +223,9 @@ return {
 				end
 			end
 		end
+		Here.set(function()
+			return nil
+		end)
 	end,
 	["rounds that go through armor all wait for a quest"] = function()
 		for _, trader in Traders.list do
@@ -232,7 +238,9 @@ return {
 		end
 	end,
 	["on every map a locked thing waits for a quest that map has"] = function()
-		for _, places in { "", "station_street", "station_street,miners_flats" } do
+		for _, places in
+			{ "", "station_street", "station_street,miners_flats", "station_street,miners_flats,station" }
+		do
 			Here.set(function(name)
 				return if name == "Places" then places else nil
 			end)

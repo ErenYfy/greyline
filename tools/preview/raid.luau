@@ -497,10 +497,14 @@ local quests: any = {
 	stash = savings,
 	news = {},
 }
+Here.set(function(attribute)
+	return if attribute == "Places" then "station_street,miners_flats,station" else nil
+end)
 -- The trader's face behind the hole is <folder>/face-<trader>.png, as big as the page.
 for name, more in
 	{
 		["quests-active"] = { chosen = "qm_station" },
+		["quests-close"] = { chosen = "ilse_names" },
 		["quests-give"] = { chosen = "ilse_pain" },
 		["quests-ready"] = { chosen = "qm_loud", news = { "Make room in your stash for the reward" } },
 		["quests-new"] = { chosen = "tinker_radio", scroll = 352 },
@@ -516,10 +520,7 @@ do
 	local shown = QuestLayout.shown(busy, view.filter, view.trader, view.chosen, view.unix)
 	save(name, (QuestLayout.solve(view)), `#000 url(face-{shown.trader}.png) center/100% 100%`)
 end
--- The same page where the map is the new one, with a gun that was ordered.
-Here.set(function(attribute)
-	return if attribute == "Places" then "station_street,miners_flats" else nil
-end)
+-- The newer quests, with a gun that was ordered.
 for name, chosen in
 	{
 		tinker = "tinker_order3",

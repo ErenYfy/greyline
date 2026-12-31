@@ -102,13 +102,15 @@ The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid
 
 Quests are data in `shared/Progress/QuestList`; three daily ones and a weekly one are worked out from the date in `Daily`. Never change the `id` of a quest: it is in people's saves. Kills, ways out and things left behind count at once, so dying doesn't undo them. Handing in and rewards happen in the lobby, from and into the stash.
 
-The quest page (`Progress/QuestLayout`) is a table of all quests with the chosen one beside it. Its trader looks out of a frame: the page has a hole there (`Page.start`), and `Set.face` places the camera so that their head and shoulders fill it. `Quests.where` is the place in the table; a new spot needs its `area`.
+The quest page (`Progress/QuestLayout`) is a table of all quests with the chosen one beside it. Its trader looks out of a frame: the page has a hole there (`Page.start`), and `Set.face` places the camera so that their head and shoulders fill it. `Quests.where` is the place in the table.
 
 A quest is only offered where it can be finished. `shared/Map/Here` says which parts of the map there are, from attributes on Workspace: `Places` ("station_street,miners_flats"), without it `Chart`, without both the old town. `Foes` names kinds of enemies that live somewhere on this map besides those `Zones` lists, and `At_<part>` (a CFrame) where a part was moved to. Spots, zones and ways out each say in `part` what they belong to. Lobby and raid need the same attributes. What comes after a hidden quest is hidden too.
 
 `shared/Progress/Spots` holds the places for leaving, photographing and finding things; `RaidProgress` lays an invisible `QuestSpot` part at each. A thing to `fetch` is no loot: only the one with the quest sees it (`client/Finds`), it counts once they get out alive, and it is lost when they die. One that lies in furniture (`inside`) shows once that is open. Move the furniture and the spot has to move with it.
 
-Kills can ask for a sort of gun (`Guns/Sorts`), a distance in metres (`far`), the dark (`night`, from the raid's own hour) and who it was: miners are known by their uniform.
+All quests can be finished in the new town (`Places` = "station_street,miners_flats,station"), and `tests/progress.spec` keeps it that way. The old town has only those that need no place. When the town changes, check that people can still walk to every spot and mark.
+
+Kills can ask for a sort of gun (`Guns/Sorts`), a distance in metres (`far` at least, `near` at most), a suppressor (`quiet`), the dark (`night`, from the raid's own hour), a zone (`zone` for who is hit, `from` for who shoots) and who it was: miners are known by their uniform. With `once` all of them have to happen in one raid, or the count starts again.
 
 A `build` task is a gun to measure: `Gunsmith/Measure` works out the numbers, the same ones the gunsmith's page shows, and `Progress/Orders` compares them. The player picks which gun of the stash goes (`Orders.all`, the cheapest first) and is asked once more; one that is worn never goes. The gunsmith's page shows the order over the numbers while a gun of that sort is on the bench. `tests/smith.luau` proves that each order can be built from parts that are for sale.
 
@@ -123,6 +125,8 @@ A page is a module with `solve(width, height, notes)` (a sheet, from `Page.start
 ## What enemies read from the map
 
 Parts with these CollectionService tags, invisible and without collision. Without them a raid has no enemies.
+
+The new town brings none of them: they are data in `shared/Map/Marks`, with its ways out and where squads start, and `server/Marks` lays them when the map has that part. If a map brings parts with one of these tags itself, or an `Extract` with the same `Id`, ours are left out. The new town is small, so enemies appear closer (`Waves.SMALL`) and bosses are rarer (`Bosses.SMALL`).
 
 - `EnemySpawn`: a group can appear here, with about 10 studs free around it. Attributes `Zone` (name), `Danger` (0 to 1: better shots and gear, 0.3 if left out), `Kind` (who the place is for, drifters if left out).
   - A boss's `Kind` is the `place` in `Ai/Bosses`: `foreman`, `dispatcher`, `brandt`, `ferryman`. He only comes when the map has his place. Set `built = true` there in the same pull request, a test compares it with the map.

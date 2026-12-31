@@ -1,79 +1,100 @@
 --!strict
--- The places quests talk about, and which enemies live only there. In the old
--- town `area` is the zone of one in Map/Areas. Places of the newer parts of the
--- map have a box instead, in studs as that part was made (see Map/Here).
+-- The places quests talk about, and which enemies live only there. Each is a box
+-- in studs, as that part of the map was made (see Map/Here).
 local Here = require("../Map/Here")
 
 export type Box = { x: { number }, z: { number }, y: { number }? } -- from, to
 
 export type Zone = {
 	id: string,
-	area: string?,
-	name: string, -- as in "in the town centre"
-	built: boolean, -- false until the map has it; its quests aren't offered yet
-	part: string?, -- of the map; the old town when left out
-	box: Box?,
+	name: string, -- as in "on Station Street"
+	part: string, -- of the map
+	box: Box,
 }
 
 local list: { Zone } = {
-	{ id = "gas", area = "Gas station", name = "at the gas station", built = true },
-	{ id = "town", area = "Town centre", name = "in the town centre", built = true },
-	{ id = "apartments", area = "Apartment blocks", name = "in the apartment blocks", built = true },
-	{ id = "yard", area = "Rail yard", name = "in the rail yard", built = true },
-	{ id = "sawmill", area = "Sawmill", name = "at the sawmill", built = true },
-	{ id = "radio", area = "Radio hill", name = "on Radio Hill", built = true },
-	{ id = "factory", area = "Factory", name = "in the factory", built = true },
-	{ id = "docks", area = "Docks", name = "at the docks", built = true },
 	{
 		id = "street",
 		name = "on Station Street",
-		built = true,
 		part = "station_street",
 		box = { x = { -84, 156 }, z = { -90, 70 } },
 	},
 	{
 		id = "number_9",
 		name = "in number 9",
-		built = true,
 		part = "station_street",
 		box = { x = { 0, 38 }, z = { -32, 0 } },
 	},
 	{
 		id = "miners_flats",
 		name = "in the miners' flats",
-		built = true,
 		part = "miners_flats",
-		box = { x = { 0, 40 }, z = { -34, 0 } },
+		box = { x = { -20, 100 }, z = { -106, 46 } },
 	},
 	{
 		id = "station",
 		name = "at the railway station",
-		built = true,
 		part = "station",
 		box = { x = { -84, 142 }, z = { -123, 40 } },
+	},
+	{
+		id = "station_house",
+		name = "in the station building",
+		part = "station",
+		box = { x = { -26, 59 }, z = { -46, -17 } },
+	},
+	{
+		id = "goods_yard",
+		name = "in the goods yard",
+		part = "station",
+		box = { x = { 74, 142 }, z = { -51, 20 } },
+	},
+	{
+		id = "square",
+		name = "on the station square",
+		part = "station",
+		box = { x = { -52, 74 }, z = { -18, 40 } },
+	},
+	{
+		id = "upper_street",
+		name = "in the upper street",
+		part = "station",
+		box = { x = { -84, 72 }, z = { 40, 223 } },
+	},
+	{
+		id = "flats_way",
+		name = "on the way down to the flats",
+		part = "station",
+		box = { x = { 142, 229 }, z = { -60, 60 } },
+	},
+	{
+		id = "goods_loft",
+		name = "in the loft of the goods shed",
+		part = "station",
+		box = { x = { 108, 123 }, z = { -45, -19 }, y = { 11, 24 } },
 	},
 }
 
 -- Enemies that are only met in one place.
 local homes: { [string]: string } = {
-	foreman = "factory",
-	guard = "factory",
-	dispatcher = "yard",
-	signalman = "yard",
-	nils = "apartments",
-	arvid = "apartments",
-	ferryman = "docks",
-	deckhand = "docks",
+	foreman = "goods_yard",
+	guard = "goods_yard",
+	dispatcher = "station_house",
+	signalman = "station_house",
+	nils = "miners_flats",
+	arvid = "miners_flats",
+	ferryman = "flats_way",
+	deckhand = "flats_way",
 }
 
 -- The rest walk around, but not in every part of the map.
 local roams: { [string]: { string } } = {
 	drifter = { "halvard", "station_street", "miners_flats", "station" },
 	miner = { "station_street", "miners_flats", "station" }, -- a drifter in the mine's clothes
-	cutter = { "halvard" },
-	lookout = { "halvard" },
-	cordon = { "halvard" },
-	undertaker = { "halvard" },
+	cutter = { "halvard", "station" },
+	lookout = { "halvard", "station" },
+	cordon = { "halvard", "station" },
+	undertaker = { "halvard", "station" },
 }
 
 local Zones = {}
@@ -97,18 +118,16 @@ end
 
 -- Whether the map has this place now.
 function Zones.here(zone: Zone): boolean
-	return zone.built and Here.has(zone.part or Here.OLD)
+	return Here.has(zone.part)
 end
 
--- Whether something happened there. `area` is where in the old town it was.
-function Zones.holds(zone: Zone, area: string?, at: Vector3?): boolean
+-- Whether something happened there.
+function Zones.holds(zone: Zone, at: Vector3?): boolean
 	local box = zone.box
-	if box == nil then
-		return zone.area == area
-	elseif at == nil or not Zones.here(zone) then
+	if at == nil or not Zones.here(zone) then
 		return false
 	end
-	local p = Here.at(zone.part or Here.OLD):Inverse() * at
+	local p = Here.at(zone.part):Inverse() * at
 	return p.X >= box.x[1]
 		and p.X <= box.x[2]
 		and p.Z >= box.z[1]

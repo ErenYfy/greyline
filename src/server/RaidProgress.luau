@@ -9,12 +9,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Containers = require("./Containers")
 local Drifters = require("./Drifters")
+local GunServer = require("./GunServer")
 local Hands = require("./Hands")
 local Health = require("./Health")
 local Home = require("./Home")
 local InventoryServer = require("./InventoryServer")
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
-local Map = require(ReplicatedStorage.Shared.Map)
+local Measure = require(ReplicatedStorage.Shared.Gunsmith.Measure)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require("./Progress")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -62,7 +63,7 @@ local function near(id: string, position: Vector3): boolean
 	return mark(id, position) ~= nil
 end
 
--- The newer parts of the map don't mark the spots themselves.
+-- Quests say where their places are; the map knows nothing of them.
 local function marks()
 	local there: { [unknown]: boolean } = {}
 	for _, part in CollectionService:GetTagged("QuestSpot") do
@@ -70,7 +71,7 @@ local function marks()
 	end
 	for _, spot in Spots.list do
 		local at = Spots.at(spot)
-		if at and Spots.here(spot) and not there[spot.id] then
+		if Spots.here(spot) and not there[spot.id] then
 			local part = Instance.new("Part")
 			part.Name = spot.id
 			part.Size = Vector3.one
@@ -227,13 +228,16 @@ local function onDeath(character: Model, death: Health.Death)
 	local head = death.zone == "head"
 	Progress.addXp(killer, Levels.kill(who, head) * Home.help(killer, "xp"))
 	local body = character:FindFirstChild("HumanoidRootPart")
-	local area = if body and body:IsA("BasePart") then Map.where(body.Position) else nil
 	local progress, from = Progress.of(killer), middle(killer)
 	if progress then
 		local far: number? = nil
 		if death.cause == "shot" and from and body and body:IsA("BasePart") then
 			far = (body.Position - from.Position).Magnitude
 		end
+		local gun = if death.cause == "shot" then GunServer.held(killer) else nil
+		local quiet = gun ~= nil
+			and gun.id == Sorts.named(death.weapon)
+			and Measure.kinds(gun).suppressor == true
 		Record.kill(progress.record, who, head, far)
 		Progress.awards(killer)
 		Progress.count(killer, {
@@ -241,12 +245,13 @@ local function onDeath(character: Model, death: Health.Death)
 			who = who,
 			head = head,
 			with = death.cause,
-			area = area,
 			at = if body and body:IsA("BasePart") then body.Position else nil,
 			wearing = if soldier or death.player then nil else Wear.uniform(character),
 			gun = if death.cause == "shot" then Sorts.named(death.weapon) else nil,
 			far = if far then far / Record.STUDS else nil,
 			night = Weather.night(),
+			from = if from then from.Position else nil,
+			quiet = quiet,
 		})
 	end
 end
