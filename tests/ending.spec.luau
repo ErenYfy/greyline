@@ -154,6 +154,17 @@ return {
 				fits(sheet, size[1], size[2], `page {page}`)
 			end
 		end
+		result.through = true
+		for _, size in SIZES do
+			view.width, view.height, view.page = size[1], size[2], 1
+			local sheet: any = {}
+			EndLayout.draw(sheet, view, scale(size))
+			fits(sheet, size[1], size[2], "run through")
+			local all = words(sheet)
+			assert(all:find("RUN THROUGH") and all:find("You keep everything"))
+		end
+		result.through = nil
+		view.width, view.height = 1920, 941
 		result.standing, result.haul, result.kills, result.found = 0.4, {}, {}, 0
 		assert(#ResultLayout.pages(result) == 3 and at(30, 1):find("Drifter run"))
 		assert(at(30, 2):find("NOBODY") and at(30, 3):find("NOTHING"))
@@ -169,14 +180,14 @@ return {
 		end
 		table.insert(list, { zone = "head", xp = 0 }) -- a squad mate
 		local head = Levels.head()
-		local gained = 3 * Levels.kill("drifter", false) + head + Levels.out(900, 40000) + 25
+		local gained = 3 * Levels.kill("drifter", false) + head + Levels.out(false, 40000) + 25
 		local sum, names = 0, {}
 		for _, gain in Kills.gains(list, 900, 40000, gained) do
 			sum += gain.xp
 			names[gain.text] = gain.xp
 		end
 		assert(sum == gained and names["Hits to the head"] == head and names["Bonuses"] == 25)
-		assert(#Kills.gains({}, 60, 0, Levels.out(60, 0)) == 1)
+		assert(#Kills.gains({}, 60, 0, Levels.out(true, 0)) == 1)
 		assert(Kills.gains({}, nil, 0, 80)[1].text == "Bonuses", "died")
 		assert(Kills.short("An outcast") == "Outcast" and Kills.short("The Foreman") == "The Foreman")
 	end,

@@ -282,7 +282,7 @@ local function onOut(player: Player, result: RaidFlow.Result)
 		})
 	end
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then
-		Progress.addXp(player, Levels.out(result.time, result.found) * Home.help(player, "xp"))
+		Progress.addXp(player, Levels.out(result.through == true, result.found) * Home.help(player, "xp"))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
 	end
 	if progress and result.standing == nil then

@@ -18,6 +18,7 @@ local Fate = require(ReplicatedStorage.Shared.Raid.Fate)
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
 local Health = require("./Health")
 local Injuries = require("./Injuries")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kills = require(ReplicatedStorage.Shared.Raid.Kills)
@@ -57,6 +58,7 @@ export type Exit = {
 	status: Extracts.Status,
 	changesAt: number?, -- when the pickup arrives, or leaves again
 	leaveAt: number?, -- when you're out, if you keep standing there
+	early: boolean?, -- leaving now would only be a run through
 }
 
 export type Outcome = "extracted" | "died" | "missing"
@@ -70,6 +72,7 @@ export type Result = {
 	enemies: number,
 	kills: { Kills.Kill }, -- and who they were, in order
 	found: number, -- Marks worth of things found and brought out
+	through: boolean?, -- out too early to count: nothing of it is "found in raid"
 	haul: { Haul.Find }, -- and what they were
 	loss: Haul.Loss?, -- what dying cost; not on a drifter run, those things aren't theirs
 	place: string?, -- where on the map it ended, if that has a name
@@ -300,6 +303,12 @@ local function matesOf(player: Player, runner: Runner): { Player }
 	return list
 end
 
+-- If getting out at this time counts for less. Drifters come late and own nothing
+-- of what they brought, so for them it never does.
+local function early(runner: Runner, time: number): boolean
+	return not runner.drifter and Kills.through(runner.kills, time - runner.startedAt)
+end
+
 local function fatesFor(player: Player, runner: Runner): { Fate.Fate }
 	local list: { Fate.Fate } = {}
 	for _, fate in fates[runner.squad] or {} do
@@ -399,6 +408,7 @@ local function finish(
 		kills = runner.kills,
 		found = if haul then Haul.worth(haul) else 0,
 		haul = haul or {},
+		through = outcome == "extracted" and early(runner, time),
 		loss = fell and fell.loss,
 		place = fell and (if Town.small() then Town.where(fell.at) else Map.where(fell.at)),
 		backAt = time + Rules.RESULT,
@@ -422,6 +432,10 @@ end
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	local person = InventoryServer.person(player)
 	local haul = if person then Haul.of(person) else nil
+	-- Before it is saved. What they found is still theirs, it only counts for less.
+	if person and early(runner, now()) then
+		Inventory.unfind(person)
+	end
 	InventoryServer.extract(player)
 	-- Nothing of them may stay behind, or a body would drop when they leave.
 	Characters.remove(player)
@@ -632,10 +646,13 @@ local function stepExit(player: Player, runner: Runner, time: number)
 		end
 		return
 	end
-	local told = `{id} {status} {changesAt} {leaveAt}`
+	-- Said before they are out, or it would only be a nasty surprise.
+	local soon = early(runner, math.max(time, leaveAt or time))
+	local told = `{id} {status} {changesAt} {leaveAt} {soon}`
 	if told ~= runner.told then
 		runner.told = told
-		local message: Exit = { id = id, status = status, changesAt = changesAt, leaveAt = leaveAt }
+		local message: Exit =
+			{ id = id, status = status, changesAt = changesAt, leaveAt = leaveAt, early = soon }
 		Net.event("RaidExit"):FireClient(player, message)
 	end
 end

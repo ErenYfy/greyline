@@ -146,6 +146,7 @@ hud("hud-arrived", {
 	now = 1_798_646_000,
 	endsAt = 1_798_648_096,
 }, "#000 url(street.png) center/cover")
+hud("hud-early", { exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4, early = true } })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
 	showing = true,
@@ -383,6 +384,26 @@ for page = 1, 4 do
 		grown = grown,
 	})
 end
+hud("hud-through", {
+	open = 1,
+	page = 1,
+	name = "Viktor Hale",
+	result = {
+		outcome = "extracted",
+		exit = "Bus Stop",
+		time = 214,
+		players = 0,
+		enemies = 1,
+		kills = {},
+		found = 21300,
+		haul = {},
+		through = true,
+		backAt = 62,
+		mates = 0,
+		squad = { { id = 2, name = "Mika", how = "out" } },
+	},
+	gained = 260,
+})
 
 local uids = 0
 local function newUid(): string

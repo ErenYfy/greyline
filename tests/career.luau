@@ -752,7 +752,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				end
 			end
 			life.earned.loot += brought * 0.5
-			gain(Levels.out(minutes * 60, brought), "raids")
+			gain(Levels.out(false, brought), "raids")
 			local exits = {}
 			for _, wants in tasks do
 				if wants.task.kind == "extract" and wants.task.exit then

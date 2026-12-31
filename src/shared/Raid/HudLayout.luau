@@ -29,7 +29,7 @@ export type View = {
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	showing: boolean, -- the clock and the ways out
-	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number? }?,
+	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number?, early: boolean? }?,
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
 	since: number?, -- seconds since the result
@@ -316,6 +316,8 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	return "", Look.text
 end
 
+local EARLY = "Too early: you couldn't sell your finds on the market"
+
 -- Under the compass: which way out this is, and what it wants or how long to stay.
 local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local exit = view.exit :: any
@@ -326,9 +328,11 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local text, colour = says(view, def)
 	local leaving = exit.status == "open" and exit.leaveAt ~= nil
 	local y = math.max(TOP, px(76, s))
-	local high = px(44 + (if leaving then 100 else Look.PROMPT), s)
+	local early = exit.early and exit.status ~= "closed"
+	local high = px(44 + (if leaving then 100 else Look.PROMPT) + (if early then 70 else 0), s)
 	local wide = math.max(
 		Look.width(def.name, 34, s),
+		if early then Look.width(EARLY, Look.body, s) + px(40, s) else 0,
 		if leaving then px(300, s) else Look.width(text, Look.body, s) + px(40, s)
 	)
 	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle")
@@ -347,6 +351,10 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	if text ~= "" then
 		text = if view.keys then view.keys(text) else text
 		Look.prompt(sheet, view.width / 2, y + px(4, s), s, text, colour, true)
+		y += px(4 + Look.PROMPT, s)
+	end
+	if early then
+		Look.words(sheet, 0, y + px(6, s), view.width, s, EARLY, { align = "middle", bold = true })
 	end
 end
 

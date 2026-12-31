@@ -34,10 +34,12 @@ Levels.KILLS = {
 } :: { [string]: number }
 Levels.HEAD = 40 -- on top, for a kill to the head
 
--- Getting out alive. A quick run to the nearest exit gives less.
+-- Getting out alive. Who leaves this early without having fought for it only ran
+-- through: it teaches little, and nothing they carry counts as found in the raid.
 Levels.OUT = 350
-Levels.OUT_QUICK = 80
-Levels.QUICK = 300 -- seconds
+Levels.OUT_THROUGH = 80
+Levels.THROUGH = 7 * 60 -- seconds
+Levels.FOUGHT = 200 -- of KILLS: two drifters, or one player
 local LOOT_MARKS = 200 -- Marks worth of things found for one point
 local LOOT_MOST = 800
 
@@ -73,10 +75,21 @@ function Levels.kill(kind: string, head: boolean): number
 	return alone(Levels.KILLS[kind] or Levels.KILLS.drifter) + (if head then Levels.head() else 0)
 end
 
+-- If somebody who left alive only ran through. `killed` says who, as in KILLS.
+function Levels.through(seconds: number, killed: { string }): boolean
+	local fought = 0
+	for _, kind in killed do
+		fought += Levels.KILLS[kind] or Levels.KILLS.drifter
+	end
+	return seconds < Levels.THROUGH and fought < Levels.FOUGHT
+end
+
 -- `found` is what was found and brought out, in Marks.
-function Levels.out(seconds: number, found: number): number
-	local base = if seconds < Levels.QUICK then Levels.OUT_QUICK else Levels.OUT
-	return alone(base + math.min(LOOT_MOST, math.floor(found / LOOT_MARKS)))
+function Levels.out(through: boolean, found: number): number
+	if through then
+		return alone(Levels.OUT_THROUGH)
+	end
+	return alone(Levels.OUT + math.min(LOOT_MOST, math.floor(found / LOOT_MARKS)))
 end
 
 return Levels

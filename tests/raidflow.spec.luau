@@ -197,13 +197,22 @@ return {
 		local inventory = raid.load("InventoryServer")
 		assert(inventory.person(a2).parts.primary.uid == before)
 		carry(inventory, a2, "marks", 700)
+		local early = raid.now < 7 * 60
 
 		stand(raid, a2, EXITS.rail_tunnel)
-		raid.pass(6)
+		raid.pass(2)
+		local warned = raid.last(a2, "RaidExit")[1].early
+		raid.pass(4)
 		assert(result(raid, a2) == nil and raid.last(a2, "RaidExit")[1].leaveAt)
 		raid.pass(2)
 		local out = result(raid, a2)
 		assert(out.outcome == "extracted" and out.exit == "Rail Tunnel" and out.found == 700)
+		-- In and out: it is all theirs, but nothing of it is "found in a raid" any more.
+		assert(early and out.through and warned)
+		Inventory.walk(game.saved.player_1.person, function(item: any)
+			assert(not item.found, item.id)
+			return false
+		end)
 		assert(a2.Character == nil and bodies(raid) == 0)
 		raid.pass(3)
 		raid.ask(a2, "RaidLeave")
@@ -274,12 +283,10 @@ return {
 		assert(raid.last(dead, "RaidWatch")[1] == 2, "round again, never the other squad")
 		raid.pass(Rules.RESULT + 5)
 		assert(#raid.trips == 0, "sent home while watching")
-		assert(raid.last(third, "ProgressNews")[1] == "Player1 is dead")
 		second.humanoid.Health = 0
 		raid.pass(1)
 		assert(raid.last(dead, "RaidWatch")[1] == 3, "on to the next one")
-		assert(raid.last(third, "ProgressNews")[1] == "Player2 is dead")
-		assert(raid.last(other, "ProgressNews") == nil, "another squad's dead")
+		assert(raid.last(third, "ProgressNews") == nil, "nobody tells them who died")
 		local told = raid.last(dead, "RaidSquad")[1]
 		assert(told.mates == 1 and #told.squad == 2, "who already reads the pages")
 		assert(told.squad[1].name == "Player2" and told.squad[1].how == "died")

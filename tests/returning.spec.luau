@@ -229,7 +229,7 @@ return {
 		raid.pass(1)
 		shoot(t, body, nil)
 		raid.pass(1)
-		assert(news() == "Player1 is dead", news())
+		assert(news() == "Player1 lost the connection", "nobody tells them who died")
 		b.humanoid.Health = 0
 		local squad = raid.last(b, "RaidResult")[1].squad
 		assert(#squad == 1 and squad[1].how == "died" and squad[1].name == "Player1")
