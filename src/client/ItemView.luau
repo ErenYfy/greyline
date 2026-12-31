@@ -35,7 +35,7 @@ ItemView.__index = ItemView
 
 local AWAY = CFrame.new(0, -5000, 0)
 
-local function make(id: string): Hidden
+local function make(id: string, size: number?): Hidden
 	local self: Hidden = {
 		root = Instance.new("Model"),
 		parts = {},
@@ -46,6 +46,7 @@ local function make(id: string): Hidden
 		gone = false,
 	}
 	self.root.Name = id
+	local times = size or 1
 	local shelf = Models.shelf(id)
 	Models.with({ `{shelf}/{id}` }, function()
 		local source = Models.find(shelf, id)
@@ -56,6 +57,8 @@ local function make(id: string): Hidden
 		for _, part in copy:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.Anchored = true
+				part.Size *= times
+				part.CFrame = CFrame.new(part.Position * times) * part.CFrame.Rotation
 				part.CanCollide = false
 				part.CanQuery = false
 				part.CanTouch = false
@@ -79,9 +82,10 @@ function ItemView.world(id: string): ItemView
 	return (setmetatable(self, ItemView) :: any) :: ItemView
 end
 
--- For the hands, with the arms that hold it.
-function ItemView.held(id: string): ItemView
-	local self = make(id)
+-- For the hands, with the arms that hold it. `size` is how many times as large as
+-- it lies about, like the guns (Guns/Size).
+function ItemView.held(id: string, size: number?): ItemView
+	local self = make(id, size)
 	self.arms = Sleeves.new(self.root)
 	self.root.Parent = workspace.CurrentCamera
 	return (setmetatable(self, ItemView) :: any) :: ItemView
