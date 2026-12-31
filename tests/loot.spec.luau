@@ -142,6 +142,28 @@ return {
 		end
 		assert(count > 500)
 	end,
+	["the longest guns and the biggest bags have places of their own"] = function()
+		local random = dice(8)
+		local spaces = { longgun = { 7.2, 1.25, 2.6 }, pack = { 3.2, 2.15, 2.6 } }
+		for kind, space in spaces do
+			local there: { [string]: boolean } = {}
+			for _ = 1, 4000 do
+				local item = LootRoll.at(kind, uid, random, harness.Vector3.new(table.unpack(space)))
+				if item then
+					there[item.id] = true
+				end
+			end
+			for _, def in Items.list do
+				local big = def.size.w * def.size.h >= LootRoll.places[kind].least
+				local own = LootRoll.heap(def) == (if kind == "pack" then "bag" else "gun")
+				if there[def.id] then
+					assert(big and own, `{def.id} lies in a place for the biggest`)
+				elseif big and own and Sizes[def.id] and def.price > 0 and not def.trophy then
+					error(`{def.id} turns up nowhere`)
+				end
+			end
+		end
+	end,
 	["what is looked for in a space fits into it"] = function()
 		local random = street.dice(11)
 		for name, kind in street.kinds do
