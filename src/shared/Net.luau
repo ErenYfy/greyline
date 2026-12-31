@@ -16,7 +16,7 @@ export type Name =
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
-	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went
+	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went, where it landed, whether armor stopped it
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it

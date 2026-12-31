@@ -124,12 +124,13 @@ local function showEffects(patient: Patient)
 end
 
 -- `hit` is how much a blow just took, so the screen can flinch, and
--- `way` which way it went, so they know where it came from.
-local function tell(patient: Patient, hit: number?, way: Vector3?)
+-- `way` which way it went, so they know where it came from. `zone` is where it
+-- landed, and `stopped` that armor held it.
+local function tell(patient: Patient, hit: number?, way: Vector3?, zone: Zone?, stopped: boolean?)
 	patient.changed = false
 	showEffects(patient)
 	if patient.player then
-		Net.event("HealthState"):FireClient(patient.player, patient.body, hit, way)
+		Net.event("HealthState"):FireClient(patient.player, patient.body, hit, way, zone, stopped)
 	end
 end
 
@@ -357,7 +358,8 @@ local function injure(
 	wound: Body.Wound,
 	death: Death,
 	struck: BasePart?,
-	direction: Vector3?
+	direction: Vector3?,
+	stopped: boolean?
 )
 	remember(patient, death)
 	local before = Body.total(patient.body)
@@ -373,7 +375,7 @@ local function injure(
 	elseif patient.blow then
 		patient.blow += hit
 	else
-		tell(patient, hit, direction)
+		tell(patient, hit, direction, zone, stopped)
 	end
 end
 
@@ -442,7 +444,7 @@ local function strike(
 		weapon = shot.weapon,
 		zone = zone,
 		cause = shot.cause or "shot",
-	}, struck, direction)
+	}, struck, direction, result.stopped)
 end
 
 -- Hurts a zone of a character, through its armor. False if it has no health.

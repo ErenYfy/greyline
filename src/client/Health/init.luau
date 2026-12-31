@@ -61,20 +61,18 @@ function Health.start()
 	Screen.start(gui)
 	Treating.start()
 
-	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?, way: Vector3?)
-		if body == nil or (body.dead and not new.dead) then
-			Screen.reset()
-			death = nil
-		end
-		body = new
-		Screen.show(new, hit, way)
-		if hit and hit > 0 then
-			GunController.jolt(math.clamp(hit / 30, 0.3, 2))
-		end
-		for _, listener in listeners do
-			task.spawn(listener, new)
-		end
-	end)
+	Net.event("HealthState").OnClientEvent
+		:Connect(function(new: Body.Body, hit: number?, way: Vector3?, zone: Items.Zone?, stopped: boolean?)
+			if body == nil or (body.dead and not new.dead) then
+				Screen.reset()
+				death = nil
+			end
+			body = new
+			Screen.show(new, hit, way, zone, stopped)
+			for _, listener in listeners do
+				task.spawn(listener, new)
+			end
+		end)
 	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?)
 		local def = id and Items.get(id)
 		using = if id
