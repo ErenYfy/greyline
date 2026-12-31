@@ -254,7 +254,7 @@ export type Outside = {
 	hall: boolean?, -- its roof is sheet metal
 }
 
-local HUSH = 0.5 -- of the wind and crickets is left at night, so that steps stand out
+local HUSH = 0.35 -- of the wind and crickets is left at night, so that steps stand out
 local STOREY = 0.4 -- of the rain on the roof is left with each floor in between
 
 -- How loud each loop should be. It gets dark between 19 and 21 and light
@@ -280,9 +280,13 @@ function WorldSounds.ambience(now: Outside): { [Loop]: number }
 		rain = if now.indoors then 0 else 0.7 * now.rain,
 		roof = if now.hall then 0 else roof,
 		tin = if now.hall then roof else 0,
-		window = if now.indoors and not now.hall then 0.5 * now.rain else 0,
+		window = if now.indoors and not now.hall then 0.35 * now.rain else 0,
 		indoors = if now.indoors then 0.5 else 0,
-		drizzle = outside * 0.7 * math.clamp(now.rain * 4, 0, 1) * math.clamp(1.5 - 1.5 * now.rain, 0, 1),
+		drizzle = outside
+			* 0.7
+			* math.clamp(now.rain * 4, 0, 1)
+			* math.clamp(1.5 - 1.5 * now.rain, 0, 1)
+			* hush,
 		gutter = outside * 0.4 * math.clamp((now.rain - 0.3) / 0.4, 0, 1),
 	}
 end

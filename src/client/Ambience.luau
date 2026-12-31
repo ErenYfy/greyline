@@ -21,7 +21,7 @@ local Ambience = {}
 local ALL_TOWN: { [AreaSounds.Area]: number } = { town = 1 }
 local FADE = 1.2 -- share of the way per second
 local SINGLE, CARRIES = 0.5, 260 -- volume of the single sounds, and studs
-local BARK, HEARD = 0.9, 420 -- the same for a dog
+local BARK, HEARD, LOUD = 0.8, 420, 45 -- the same for a dog, and studs at which it is still as loud
 
 local function weather(name: string): number
 	local value = workspace:GetAttribute(name)
@@ -81,7 +81,7 @@ local function ears(): Vector3
 end
 
 local function dog(at: Vector3)
-	Sfx.at(Sounds.either(Dogs.sound((at - ears()).Magnitude)), at, BARK, HEARD)
+	Sfx.at(Sounds.either(Dogs.sound((at - ears()).Magnitude)), at, BARK, HEARD, false, LOUD)
 end
 
 -- The mining town isn't where the areas of the old map were.
