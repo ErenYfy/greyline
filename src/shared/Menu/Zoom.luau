@@ -3,7 +3,7 @@
 -- high, so a page gets bigger than the screen there and can be moved around.
 local Zoom = {}
 
-Zoom.SMALLEST = 0.62 -- share of the full size at which letters can still be read
+Zoom.SMALLEST = 0.55 -- share of the full size at which letters can still be read
 local SPEED = 900 -- how fast, in pixels a second
 local EDGE = 44 -- pixels from the edge where something carried moves the page
 

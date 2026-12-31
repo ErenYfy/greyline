@@ -31,8 +31,8 @@ Awards.pictures = {
 	players_10 = "brother_tags",
 	players_100 = "melee_k4",
 	heads_50 = "helmet_steelpot",
-	far_150 = "optic_10x_longwatch",
-	far_300 = "optic_25x_farwatch",
+	far_30 = "optic_10x_longwatch",
+	far_45 = "optic_25x_farwatch",
 	raid_10 = "mag_ar556_30",
 	boss_1 = "helmet_foreman",
 	boss_all = "grey_star_medal",
@@ -138,10 +138,10 @@ Awards.list = {
 	count("heads_50", "Steady hand", "Kill 50 with a shot to the head", 50, function(record)
 		return record.heads
 	end),
-	count("far_150", "Long look", "Kill from 150 metres away", 150, function(record)
+	count("far_30", "Long look", "Kill from 30 metres away", 30, function(record)
 		return record.farthest
 	end),
-	count("far_300", "Across the valley", "Kill from 300 metres away", 300, function(record)
+	count("far_45", "Through the mist", "Kill from 45 metres away", 45, function(record)
 		return record.farthest
 	end),
 	count("raid_10", "Busy evening", "Kill 10 in one raid", 10, function(record)

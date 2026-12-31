@@ -27,6 +27,7 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 local Ending = {}
 
 local DARK = 1.9 -- seconds after dying until the picture comes back
+local NAMED, FADES = 1.6, 0.8 -- how long it says where the shot came from, and until that is gone
 local OPENS = 1.4 -- seconds it takes
 local COMES = 14 -- seconds the camera takes to come closer
 local SETTLE = 2.5 -- seconds a body rolls about
@@ -63,7 +64,7 @@ local dead: Dead? = nil
 local pages: Pages? = nil
 local lost: Lost? = nil -- time ran out
 local open = 0
-local mark: { x: number, y: number, text: string }? = nil
+local mark: { x: number, y: number, text: string, shown: number }? = nil
 local field: number? = nil -- of the camera before
 local grade: ColorCorrectionEffect
 local off: { PostEffect } = {} -- what the raid does to the colours, while you're back home
@@ -99,7 +100,7 @@ function Ending.turn(kind: ResultLayout.Kind)
 end
 
 -- Where on the screen the shot came from, and whose it was.
-function Ending.mark(): { x: number, y: number, text: string }?
+function Ending.mark(): { x: number, y: number, text: string, shown: number }?
 	return mark
 end
 
@@ -211,7 +212,9 @@ local function stepDead(now: Dead, camera: Camera)
 	if tale then
 		local at, seen = camera:WorldToViewportPoint(tale.at)
 		if seen then
-			mark = { x = at.X, y = at.Y, text = tale.name }
+			-- They walk on from there, so the name doesn't stay for long.
+			local left = 1 - Ease.smooth((passed - DARK - OPENS - NAMED) / FADES)
+			mark = if left > 0 then { x = at.X, y = at.Y, text = tale.name, shown = left } else nil
 		end
 	end
 end
