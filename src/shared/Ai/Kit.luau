@@ -230,7 +230,8 @@ function Kit.make(
 	if gunId then
 		gun, spare = arm(person, kind, gunId, danger, random, newUid)
 	end
-	local clothes = if look then { look.uniform } else kind.uniforms
+	local style = if look == nil and kind.styles then pickStyle(kind.styles, danger, random) else nil
+	local clothes = if look then { look.uniform } else style and style.uniforms or kind.uniforms
 	if look and look.others then
 		clothes = table.move(look.others, 1, #look.others, 2, table.clone(clothes))
 	end
@@ -238,7 +239,6 @@ function Kit.make(
 	if wears then
 		dress(person, wears, random, newUid)
 	end
-	local style = if kind.styles then pickStyle(kind.styles, danger, random) else nil
 	local picked: typeof(WORN) = if kind.wears or (look and look.chance >= 1) then {} else WORN
 	for _, worn in picked do
 		if look and look.wears[worn.slot] then

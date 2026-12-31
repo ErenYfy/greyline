@@ -95,6 +95,7 @@ export type Look = {
 -- stays empty. `chance` is a weight, for the quiet edge of the map and the middle.
 export type Style = {
 	chance: { number },
+	uniforms: { string }?, -- instead of the kind's own
 	wears: { [Items.Slot]: { string } },
 }
 
@@ -282,6 +283,7 @@ local TOWN: { Style } = {
 	-- Out of an army store that nobody guards any more.
 	{
 		chance = { 0.4, 0.4 },
+		uniforms = { "uniform_field_olive", "uniform_field_flora", "uniform_field_wood" },
 		wears = {
 			helmet = {
 				"hat_boonie_wd",
@@ -324,6 +326,7 @@ local TOWN: { Style } = {
 	-- Taken off somebody who knew what he was buying, all in black.
 	{
 		chance = { 0, 0.3 },
+		uniforms = { "uniform_combat_black" },
 		wears = {
 			helmet = {
 				"hat_watchcap",
