@@ -155,7 +155,18 @@ function OutfitShop.wear(
 	end
 	local trial: Deals.Account =
 		{ stash = Inventory.copy(account.stash), traders = records, progress = account.progress }
-	return go(Inventory.copy(person), trial) or go(person, account)
+	-- What worked is taken over as it is. Doing it a second time could end another
+	-- way: a copy goes through its slots in another order.
+	local dressed = Inventory.copy(person)
+	local problem = go(dressed, trial)
+	if problem == nil then
+		person.parts, person.grids = dressed.parts, dressed.grids
+		account.stash.grids = trial.stash.grids
+		for id, record in records do
+			account.traders[id] = record
+		end
+	end
+	return problem
 end
 
 return OutfitShop

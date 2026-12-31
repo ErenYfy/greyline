@@ -10,6 +10,7 @@ local Zones = require("../Health/Zones")
 
 export type Result = ResultLayout.Result
 export type Death = ResultLayout.Death
+export type Growth = ResultLayout.Growth
 
 export type View = {
 	width: number,
@@ -26,6 +27,7 @@ export type View = {
 	page: number?, -- which one is open, 0 for the moment before them, and for how many seconds
 	turned: number?,
 	gained: number,
+	grown: Growth?,
 	xp: number,
 }
 

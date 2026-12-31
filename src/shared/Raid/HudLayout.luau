@@ -43,6 +43,7 @@ export type View = {
 	-- A quest wants something left here.
 	spot: { item: string, photo: boolean, has: boolean, doneAt: number?, takes: number }?,
 	gained: number, -- experience in this raid
+	grown: EndLayout.Growth?, -- and what else got better, at its end
 	xp: number,
 	death: EndLayout.Death?,
 	ride: boolean?, -- the bus is seen leaving first

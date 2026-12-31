@@ -561,13 +561,18 @@ end
 
 type Known = { id: string, name: string, kills: number }
 
+local all: { Items.Def } = {}
+for _, def in Items.list do
+	if def.gun then
+		table.insert(all, def)
+	end
+end
+
 -- Every gun there is, the ones they fought with most first.
 local function known(record: Record.State): { Known }
 	local list: { Known } = {}
-	for _, def in Items.list do
-		if def.gun then
-			table.insert(list, { id = def.id, name = def.short, kills = Mastery.kills(record, def.id) })
-		end
+	for _, def in all do
+		table.insert(list, { id = def.id, name = def.short, kills = Mastery.kills(record, def.id) })
 	end
 	table.sort(list, function(a: Known, b: Known): boolean
 		if a.kills ~= b.kills then
