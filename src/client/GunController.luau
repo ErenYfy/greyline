@@ -819,8 +819,9 @@ function GunController.step(dt: number)
 		support = hand or support
 		shoulder = if reaching then ReachPose.shoulder(shoulder, reaching) else shoulder
 	end
-	local left = ArmPose.solve(shoulder, support, pose.left.pole, pose.left.back)
-	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
+	local left = ArmPose.solve(shoulder, support, pose.left.pole, pose.left.back, pose.left.wide)
+	local right =
+		ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back, pose.right.wide)
 	h.arms:show("Left", left, world)
 	h.arms:show("Right", right, world)
 end
