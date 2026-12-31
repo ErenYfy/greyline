@@ -556,9 +556,6 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local at = x + (i - 1) * (wide + gap)
 			local met = bar.have >= bar.need
 			local have, need = short(bar.have), short(bar.need)
-			if string.sub(have, -1) == "k" and string.sub(need, -1) == "k" then
-				have = string.sub(have, 1, -2)
-			end
 			local value = if met then "Done" else `{have} / {need}`
 			-- Too much to stand beside its name.
 			if Look.width(value, Look.body, s) + Look.width(bar.name, Look.small, s) > wide then

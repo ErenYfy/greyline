@@ -272,7 +272,8 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 	end)
 	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Next awards", `{got} of {#Awards.list}`)
 	local button, gap = math.floor(48 * s), math.floor(6 * s)
-	local rows = 4
+	-- A taller screen shows more of them, not bigger ones.
+	local rows = math.max(4, math.floor((at.bottom - button - y) / (100 * s + gap)))
 	local h = (at.bottom - button - y) // rows - gap
 	for i = 1, math.min(rows, #open) do
 		local award, now = open[i].award, open[i].now
@@ -280,6 +281,10 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 		local x, w = at.x + 16 * s, at.w - 32 * s
 		local top = y + (h - 72 * s) / 2
 		local count = `{Sheet.number(now)} / {Sheet.number(award.goal)}`
+		if award.goal >= 100000 then
+			local goal = award.goal
+			count = `{now // 1000}k / {if goal >= 1e6 then `{goal / 1e6}m` else `{goal // 1000}k`}`
+		end
 		local countW = Look.width(count, Look.small, s)
 		Page.fit(sheet, x, top, w - countW, 30 * s, s, award.name, { bold = true })
 		Page.word(

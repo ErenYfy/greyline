@@ -529,6 +529,28 @@ return {
 		assert(has(sheet, "sell") == nil, "she doesn't want it")
 		local all, food = solve(1920, 1080, {}), solve(1920, 1080, { filter = "food" })
 		assert(#food < #all and has(food, "pick").action.arg == "ration_can")
+		-- Gun parts can be told apart by where on the gun they go.
+		local Gunsmith = harness.shared("Gunsmith")
+		local kinds, seenKinds = {}, 0
+		for _, e in solve(1920, 1080, { trader = "tinker" }) do
+			if e.action and e.action.name == "filter" and e.action.arg then
+				table.insert(kinds, e.action.arg)
+			end
+		end
+		assert(table.find(kinds, "sight") and table.find(kinds, "muzzle") and table.find(kinds, "stock"))
+		for _, kind in kinds do
+			local goods = 0
+			for _, e in solve(1920, 1080, { trader = "tinker", filter = kind }) do
+				if e.action and e.action.name == "pick" then
+					goods += 1
+					local offer = Traders.offer("tinker", e.action.arg)
+					local part = Gunsmith.part(offer.item)
+					assert(kind ~= "muzzle" or part.kind == "muzzle" or part.kind == "suppressor", offer.item)
+				end
+			end
+			seenKinds += if goods > 0 then 1 else 0
+		end
+		assert(seenKinds == #kinds, "a button with nothing behind it")
 		-- Scrolled under the buttons, a tile can't be clicked there.
 		local tall, areas =
 			solve(1920, 1080, { trader = "quartermaster", scroll = { goods = 60, given = 0, stash = 0 } })
