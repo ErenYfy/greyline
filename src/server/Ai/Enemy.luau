@@ -470,7 +470,7 @@ local function strike(e: Enemy, at: Vector3, now: number, slow: boolean)
 		local attack = if slow then blade.heavy else blade.quick
 		e.swingTill = now + attack.time
 		wait = attack.time * Melee.IMPACT
-		showHands(e, now, `{if slow then "heavy" else "swing"} {blade.id}`)
+		showHands(e, now, `{if slow then "rap" else "swing"} {blade.id}`)
 	end
 	task.delay(wait, function()
 		if Health.alive(e.model) then

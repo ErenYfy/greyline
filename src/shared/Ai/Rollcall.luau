@@ -47,7 +47,7 @@ local BEAT, QUICK = 1.5, 1 -- seconds from one stroke to the next
 local LISTEN = 6 -- seconds he waits for the answers
 local ANSWERS = 1.1 -- seconds from one answer to the next
 local REACH = 90 -- studs he walks to an iron
-local FRONT = 1.9 -- studs he stands from it
+local FRONT = 3.1 -- studs he stands from it
 local ROUGHLY = 14 -- studs he may be wrong about where the missing one is
 local EDGE = 90 -- seconds they stay on edge then
 

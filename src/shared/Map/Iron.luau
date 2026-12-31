@@ -7,6 +7,7 @@ local Iron = {}
 
 local LONG = 2.7
 local RUST, WORN = Color3.fromRGB(74, 58, 48), Color3.fromRGB(138, 134, 128)
+local WOOD = Color3.fromRGB(70, 54, 40)
 local CHAIN = Color3.fromRGB(58, 54, 50)
 local LINK, APART = 0.26, 0.2 -- studs of one link, and from one to the next
 local SWING, BEATS, FADE = 0.16, 0.62, 1.1 -- radians, swings a second, and how fast it dies down
@@ -40,6 +41,13 @@ function Iron.pieces(up: number): { Piece }
 			metal = "Metal",
 		},
 	}
+	-- What the chains hang from.
+	table.insert(list, {
+		size = Vector3.new(LONG, 0.3, 0.34),
+		at = Vector3.new(0, up, 0),
+		colour = WOOD,
+		metal = "Wood",
+	})
 	for _, side in { -1, 1 } do
 		local x = side * LONG * 0.38
 		for i = 0, math.floor((up - 0.3) / APART) do

@@ -91,7 +91,7 @@ local scenes: { [string]: any } = {
 			{ x0 = 20, x1 = 24, z0 = -9, z1 = -6, height = 3.6 },
 			{ x0 = 10, x1 = 15.5, z0 = -5.5, z1 = -2, height = 7 },
 		},
-		haunts = { { kind = "iron", at = Vector3.new(0, 0, 0), way = Vector3.zAxis, high = 4.3 } },
+		haunts = { { kind = "iron", at = Vector3.new(0, 0, 0), way = Vector3.zAxis, high = 3.7 } },
 		patrol = { Vector3.new(8, 0, 2), Vector3.new(-8, 0, 2) },
 		noise = { at = 15, from = Vector3.new(4, 0, -104) },
 		foe = { at = 15.1, from = Vector3.new(4, 0, -104) },
@@ -189,8 +189,8 @@ local function step(body: any)
 	if order.idle == "strike" then
 		local since = a.now - (body.swings or -9)
 		pose = if since < hammer.heavy.time
-			then ActPose.swing(hammer.heavy.move, since / hammer.heavy.time, 0.5)
-			else ActPose.swing(hammer.quick.move, 0, 0.5)
+			then ActPose.swing("rap", since / hammer.heavy.time, 0.5)
+			else ActPose.swing("rap", 1, 0.5)
 	end
 	body.act = pose
 	if body.hits and a.now >= body.hits then
@@ -334,7 +334,7 @@ for i, p in scene.people do
 	}
 end
 local pieces = {}
-for i, piece in Iron.pieces(3.4) do
+for i, piece in Iron.pieces(4.9) do
 	local c = piece.colour
 	pieces[i] = {
 		size = { piece.size.X, piece.size.Y, piece.size.Z },

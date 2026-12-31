@@ -66,6 +66,15 @@ local SWINGS: { [string]: { Key } } = {
 		{ at = 0.6, hand = Vector3.new(-0.5, -0.45, -1.2), turn = Vector3.new(0, 85, -75) },
 		{ at = 1, hand = Vector3.new(0.8, -1, -0.8), turn = Vector3.new(10, 20, 0) },
 	},
+	-- A hammer on something that rings: it jumps back.
+	rap = {
+		{ at = 0, hand = Vector3.new(1, -0.55, -0.9), turn = Vector3.new(35, 0, 0) },
+		{ at = 0.26, hand = Vector3.new(0.95, 1.4, 0), turn = Vector3.new(110, 0, 0) },
+		{ at = 0.42, hand = Vector3.new(0.5, 0.2, -1.6), turn = Vector3.new(2, 0, 0) },
+		{ at = 0.54, hand = Vector3.new(0.6, 0.35, -1.45), turn = Vector3.new(26, 0, 0) },
+		{ at = 0.66, hand = Vector3.new(0.65, 0.2, -1.4), turn = Vector3.new(20, 0, 0) },
+		{ at = 1, hand = Vector3.new(1, -0.55, -0.9), turn = Vector3.new(35, 0, 0) },
+	},
 	stab = {
 		{ at = 0, hand = Vector3.new(1.2, -1, -0.5), turn = Vector3.new(10, 0, 0) },
 		{ at = 0.28, hand = Vector3.new(1.3, -0.2, 0.2), turn = Vector3.new(5, 0, 0) },

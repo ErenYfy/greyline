@@ -121,7 +121,7 @@ local function begin(a: Actor)
 		a.quiet = Sfx.at((HandSounds :: any)[Using.get(id, verb == "place").sound], at, 0.6, HEARD)
 	elseif verb == "swing" then
 		Sfx.at(HandSounds.swing_light, at, 0.5, HEARD)
-	elseif verb == "heavy" then
+	elseif verb == "heavy" or verb == "rap" then
 		Sfx.at(HandSounds.swing_heavy, at, 0.6, HEARD)
 	elseif verb == "pull" then
 		task.delay(RING_OFF, function()
@@ -223,6 +223,10 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 		return if since < attack.time
 			then ActPose.swing(attack.move, since / attack.time, if weapon.twoHands then 0.5 else nil)
 			else nil
+	elseif verb == "rap" then
+		local weapon = Melee.get(a.id)
+		local time = if weapon then weapon.heavy.time else 1
+		return ActPose.swing("rap", math.min(1, since / time), 0.5)
 	elseif verb == "ready" then
 		local weapon = Melee.get(a.id)
 		return if weapon
