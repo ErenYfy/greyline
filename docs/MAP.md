@@ -29,6 +29,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
 | `Fire` | `Size` | a fire that burns and lights its surroundings, and that enemies warm up at (up to size 1.4); with `Lit` it adds no light of its own; `Sketch:fire(x, y, z)` also puts the drum there |
+| `Iron` | `High`, `Up` | a rail that hangs from two chains: the Foreman strikes it to count his guards. `High` is how far it hangs above the floor, `Up` how long the chains are; he stands behind the part (its +Z side), or in front if there is no floor, which needs about 3 studs of free floor |
 
 ## Areas that are laid out but not built
 

@@ -7,7 +7,8 @@ import { build, matrix } from "/stage.js";
 const ask = new URLSearchParams(location.search);
 const W = Number(ask.get("w")), H = Number(ask.get("h"));
 const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) => fetch(f).then((r) => r.json())));
-const night = data.scene === "fire", indoors = data.scene === "search";
+const yard = data.scene === "foreman";
+const night = data.scene === "fire" || yard, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
 renderer.shadowMap.enabled = true;
@@ -64,7 +65,35 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 let flames = [], glow, open = [];
-if (night) {
+let hung;
+if (yard) {
+  const boards = rows(512, 46, [84, 68, 54], "#1c1611", 0.35, [10, 3]), wood = rows(512, 100, [92, 74, 54], "#201811", 0.3, [1, 1]);
+  const beam = paint(0x4a3a2c), iron = paint(0x3b3632, 0.7, { metalness: 0.4 });
+  box(0, 8, 7, 120, 16, 1, boards), box(0, 9.4, 1.6, 120, 0.25, 9.6, paint(0x4c4742, 0.8, { metalness: 0.3 }));
+  for (let x = -48; x <= 60; x += 12) box(x, 4.6, -2.6, 0.5, 9.2, 0.5, beam), box(x, 8.9, 1.6, 0.4, 0.6, 9, beam);
+  box(0, 8.75, 0, 120, 0.5, 0.45, beam);
+  for (const x of [-26, 30]) box(x, 4.4, 6.35, 8, 8.8, 0.3, paint(0x3c4638));
+  box(-14.5, 1.8, -4.5, 5, 3.6, 3, wood), box(22, 1.8, -7.5, 4, 3.6, 3, wood);
+  box(12.75, 3.5, -3.75, 5.5, 7, 3.5, wood), box(12.75, 7.1, -3.75, 5.9, 0.3, 3.9, beam);
+  for (const z of [-20, -24.6]) box(0, 0.25, z, 280, 0.45, 0.3, iron);
+  for (let x = -100; x < 100; x += 3.2) box(x, 0.06, -22.3, 1.1, 0.14, 8, beam);
+  hung = new THREE.Group();
+  hung.position.set(0, 3.7 + 4.9, 0);
+  for (const p of data.iron) {
+    const ob = new THREE.Mesh(new THREE.BoxGeometry(...p.size), paint(new THREE.Color().setRGB(...p.colour, THREE.SRGBColorSpace), 0.55, { metalness: 0.5 }));
+    ob.position.set(p.at[0], p.at[1] - 4.9, p.at[2]);
+    ob.castShadow = ob.receiveShadow = true;
+    hung.add(ob);
+  }
+  scene.add(hung);
+  // An army lamp that still burns.
+  const army = new THREE.PointLight(0xffcf98, 70, 46, 1.5);
+  army.position.set(-7, 8.2, -1), army.castShadow = true, army.shadow.normalBias = 0.06;
+  scene.add(army);
+  const moon = new THREE.DirectionalLight(0x8fa6cc, 1.7);
+  moon.position.set(-26, 30, -34);
+  scene.add(moon);
+} else if (night) {
   const brick = rows(64, 28, [98, 74, 62], "#4a443c", 0.45, [8, 2]);
   box(-14, 7, 24, 60, 14, 1, brick);
   for (const x of [-30, -18, 2, 12]) box(x, 8, 23.4, 4, 5, 0.3, paint(0x0c0e12, 0.3));
@@ -151,6 +180,49 @@ if (night) {
   }
 }
 
+const soft = (() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext("2d"), round = pen.createRadialGradient(32, 32, 1, 32, 32, 32);
+  round.addColorStop(0, "rgba(255,255,255,1)"), round.addColorStop(0.25, "rgba(255,255,255,.4)"), round.addColorStop(1, "rgba(255,255,255,0)");
+  pen.fillStyle = round;
+  pen.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+})();
+const halo = (color) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  scene.add(s);
+  return s;
+};
+// The lamp on a hat: a beam, and a glow that is brighter the more it points here.
+function hatLamp(index) {
+  const beam = new THREE.SpotLight(0xffe2b0, 420, 95, 0.5, 0.65, 1.35), glow = halo(0xffe0a8);
+  beam.castShadow = index === 0 || index === 3;
+  beam.shadow.mapSize.set(1024, 1024);
+  beam.shadow.normalBias = 0.06;
+  scene.add(beam, beam.target);
+  return (f) => {
+    const head = matrix(f.body.Head), way = new THREE.Vector3(0, -0.13, -1).transformDirection(head);
+    const at = new THREE.Vector3(0, 0.72, -1.05).applyMatrix4(head);
+    beam.visible = glow.visible = f.lamp;
+    beam.position.copy(at), beam.target.position.copy(at).addScaledVector(way, 20);
+    const here = camera.position.clone().sub(at).normalize().dot(way);
+    glow.position.copy(at);
+    glow.scale.setScalar(0.4 + 0.9 * Math.max(0, here) ** 3);
+  };
+}
+function flashLight() {
+  const light = new THREE.PointLight(0xffb060, 0, 40, 1.6), glow = halo(0xffa850);
+  scene.add(light);
+  return (f) => {
+    const at = new THREE.Vector3(0, 0.1, -3.6).applyMatrix4(matrix(f.gun));
+    light.position.copy(at), glow.position.copy(at);
+    light.intensity = f.flash ? 100 : 0;
+    glow.visible = f.flash;
+    glow.scale.setScalar(2.6);
+  };
+}
+
 async function soldier(person) {
   const cloth = paint(0x4d5340, 0.95), body = {};
   for (const [name, size] of Object.entries(data.body)) {
@@ -175,8 +247,15 @@ async function soldier(person) {
   const gun = await build(scene, models.guns[person.gun]);
   const bigger = new THREE.Matrix4().makeScale(...Array(3).fill(data.scale));
   const pivot = new THREE.Matrix4().makeTranslation(...person.pivot).invert();
+  const lamp = yard && hatLamp(data.people.indexOf(person));
+  const hammer = yard && data.people.indexOf(person) === 0 && (await build(scene, models.items.hammer));
+  const fire = yard && flashLight();
   return (i) => {
     const f = person.frames[i];
+    if (lamp) lamp(f);
+    if (fire) fire(f);
+    for (const ob of Object.values(hammer || {})) ob.visible = !!f.item, f.item && ob.matrix.copy(matrix(f.item));
+    const stowed = !!f.item;
     for (const [name, ob] of Object.entries(body)) ob.matrix.copy(matrix(f.body[name]));
     for (const w of worn) w.ob.matrix.copy(matrix(f.body[w.body])).multiply(w.own);
     const base = matrix(f.gun);
@@ -184,6 +263,7 @@ async function soldier(person) {
       if (name === "Magazine") ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
       else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
       ob.matrix.multiply(bigger);
+      if (yard) ob.visible = !stowed;
     }
   };
 }
@@ -203,13 +283,23 @@ window.draw = (i, small) => {
   }
   if (glow) glow.intensity = 46 * (1 + 0.1 * Math.sin(now * 11) + 0.08 * Math.sin(now * 23.7) + 0.06 * Math.sin(now * 5.1));
   for (const [hinge, side] of open) hinge.rotation.y = side * 1.85 * data.doors[i];
+  if (hung) hung.rotation.x = data.swings[i];
   const shot = [...data.shots].reverse().find((s) => now >= s.from) || data.shots[0];
   const share = Math.min(1, (now - shot.from) / (shot.time || 10));
   const between = (a, b) => a.map((n, k) => n + ((b || a)[k] - n) * share);
   camera.fov = shot.fov || 30;
   camera.updateProjectionMatrix();
-  camera.position.set(...between(shot.at, shot.to));
-  camera.lookAt(...between(shot.look, shot.then));
+  if (shot.follow !== undefined) {
+    // Beside one of them, a little slower than they are.
+    const head = (k) => data.people[shot.follow].frames[Math.max(0, Math.min(window.count - 1, k))].body.Head;
+    const middle = [0, 1, 2].map((k) => [-20, -10, 0, 10, 20].reduce((sum, d) => sum + head(i + d)[k] / 5, 0));
+    const off = between(shot.at, shot.to);
+    camera.position.set(...middle.map((n, k) => n + off[k]));
+    camera.lookAt(middle[0], middle[1] - 1, middle[2]);
+  } else {
+    camera.position.set(...between(shot.at, shot.to));
+    camera.lookAt(...between(shot.look, shot.then));
+  }
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL("image/jpeg", small ? 0.85 : 0.93);
 };
