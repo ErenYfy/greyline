@@ -9,6 +9,7 @@ local instances = require("./instances")
 
 local Hideout = harness.shared("Hideout")
 local Place = harness.shared("Hideout/Place")
+local Walk = harness.shared("Hideout/Walk")
 local View = harness.shared("Hideout/View")
 
 local Enum, V, CFrame = roblox.Enum, harness.Vector3, harness.CFrame
@@ -404,5 +405,21 @@ return {
 		go(0.1)
 		assert(#world.workspace:GetDescendants() ~= before)
 		assert(world.place.near() == "workbench" or world.camera.CFrame.Position.X < -40)
+	end,
+	["of several stations you can use the one you look at"] = function()
+		local function at(x: number, z: number, tx: number, tz: number): string?
+			return Walk.near(x, z, math.atan2(tx - x, tz - z))
+		end
+		assert(at(-42, 1.5, -48, 0) == "door", at(-42, 1.5, -48, 0))
+		assert(at(-42, 1.5, -42, 6) == "light", at(-42, 1.5, -42, 6))
+		assert(at(-24, 20, -48, 18) == "stash", at(-24, 20, -48, 18))
+		assert(at(-24, 20, -11, 30) == "rest", at(-24, 20, -11, 30))
+		-- Every one can be used from its middle, looking at its back.
+		for _, spot in Place.spots do
+			local _, deep = Place.size(spot)
+			local x, z = Place.at(spot, 0, math.min(deep / 2, 6)) -- the water's stairs end there
+			local tx, tz = Place.at(spot, 0, deep)
+			assert(at(x, z, tx, tz) == spot.id, `{spot.id}: {at(x, z, tx, tz)}`)
+		end
 	end,
 }

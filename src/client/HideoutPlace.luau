@@ -576,9 +576,9 @@ function HideoutPlace.frame(
 	end
 end
 
--- The room you can use from where you stand, or "bench" for the range's own.
+-- The room you can use from where you stand and look, or "bench" for the range's own.
 function HideoutPlace.near(): string?
-	return if shooting() then "bench" else Walk.near(x, z)
+	return if shooting() then "bench" else Walk.near(x, z, math.rad(yaw) + math.pi)
 end
 
 -- Where every room is on the screen: its open front, so nothing is hidden.
