@@ -348,7 +348,7 @@ if wounds then
 			},
 		}
 	else
-		health.body, health.best = body, "Tourniquet"
+		health.body, health.best = body, "Tourniquet, left leg"
 		local hp, most = Body.total(body)
 		meters[1].value, meters[1].share = tostring(hp), hp / most
 		meters[2].value, meters[2].share = "46", 0.46
