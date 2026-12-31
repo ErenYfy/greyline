@@ -68,6 +68,7 @@ end
 function Doors.gives(model: Instance): boolean
 	return model:GetAttribute("Material") ~= "metal"
 		and model:GetAttribute("Mains") == nil
+		and not model:GetAttribute("Mains") -- steel, with an electric lock
 		and (model:GetAttribute("Key") == nil or model:GetAttribute("Weak") == true)
 end
 

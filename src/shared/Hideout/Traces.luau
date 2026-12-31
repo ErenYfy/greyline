@@ -10,7 +10,7 @@ type Room = Draw.Room
 type Colour = Draw.Colour
 
 local put, slab, stain, onWall = Draw.put, Draw.slab, Draw.stain, Draw.onWall
-local HIGH, WIDE, DEEP = Spots.HIGH, Spots.WIDE, Spots.DEEP
+local HIGH, DEEP = Spots.HIGH, Spots.DEEP
 
 local RUST: Colour = { 128, 92, 68 }
 local IRON: Colour = { 74, 76, 74 }

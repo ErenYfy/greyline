@@ -151,5 +151,7 @@ return {
 		assert(s.door:GetAttribute("Turn") == 0 and world.last(s.player, "DoorNo")[1] == s.door)
 		world.load("Doors").push(Vector3.new(61, 3, 3), Vector3.new(0, 0, -1))
 		assert(s.door:GetAttribute("Turn") == 0, "an enemy opens it")
+		s.door:SetAttribute("Material", "wood")
+		assert(not harness.shared("Map/Doors").gives(s.door), "a boot opens it")
 	end,
 }
