@@ -179,6 +179,21 @@ return {
 		local none = open:world(open:add({ side = "a", at = Vector3.zero }))
 		assert(Cover.find(none, Vector3.zero, Vector3.new(0, 4.6, -80), 38, false, 0, nil) == nil)
 	end,
+	["from low cover some stay down and lean round its end"] = function()
+		local a = arena.new({ box(0, -10, 6, 1.5, 3.6) }, 1, 260)
+		local map = a:world(a:add({ side = "a", at = Vector3.zero }))
+		local threat = Vector3.new(0, 4.6, -70)
+		local spot = Cover.find(map, Vector3.new(0, 0, 3), threat, 38, false, 0, nil)
+		assert(spot and spot.low and spot.under, "no way round the end")
+		local eye = Vector3.new(0, 2.9, 0) -- of somebody crouched
+		assert(map.clear(spot.under.at + eye + spot.under.lean * Cover.LEAN, threat))
+		assert(not map.clear(spot.position + eye, threat), "seen without coming out")
+		-- Behind the middle of a long wall there's only over the top.
+		local long = arena.new({ box(0, -10, 120, 1.5, 3.6) }, 1, 260)
+		local other = long:world(long:add({ side = "a", at = Vector3.zero }))
+		local over = Cover.find(other, Vector3.new(0, 0, 3), threat, 20, false, 0, nil)
+		assert(over and over.low and over.under == nil)
+	end,
 	["friends don't pick the same cover"] = function()
 		local a = arena.new(YARD, 1, 260)
 		local map = a:world(a:add({ side = "a", at = Vector3.zero }))

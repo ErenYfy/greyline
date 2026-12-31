@@ -20,6 +20,7 @@ local WALL = 9 -- studs to a wall worth leaning on
 local BACK = 1.6 -- studs from the wall to the middle of a body that leans on it
 local CHAT, FACING = 24, 5 -- studs to a friend worth walking over to, and between two who talk
 local VIEW = { 90, 60, 35 }
+local DAY: { [string]: boolean } = { road = true, gun = true } -- there is nothing to see at night
 local NEXT_FROM, NEXT_TO = 5, 14 -- seconds between two of these
 
 local function directions(w: World): { Vector3 }
@@ -88,8 +89,10 @@ end
 local function pick(m: Mind, w: World): Thoughts.Idle
 	local total, words = 0, {}
 	for word, weight in m.character.idles do
-		total += weight
-		table.insert(words, word)
+		if not (w.dark and DAY[word]) then
+			total += weight
+			table.insert(words, word)
+		end
 	end
 	table.sort(words) -- a table without order would make every test another one
 	local roll = w.random() * total

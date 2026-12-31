@@ -1,9 +1,11 @@
 --!strict
 -- What an enemy does while it isn't fighting (yet): looks for someone it lost,
 -- goes to see what made that noise, walks about, stands somewhere.
+local Cover = require("./Cover")
 local Idle = require("./Idle")
 local Memory = require("./Memory")
 local Natures = require("./Natures")
+local Outings = require("./Outings")
 local Rooms = require("./Rooms")
 local Squad = require("./Squad")
 local Sweep = require("./Sweep")
@@ -26,6 +28,8 @@ local STALK = 26 -- studs to a hiding place at which it slows down
 local BEHIND = 6 -- studs behind a friend who searches
 local FURTHER = 26 -- studs the second round is further out
 local HURRY = 45 -- studs from which on it doesn't look into every corner on the way at night
+local INDOORS = 45 -- studs those who hold a building go for something in it
+local AHEAD, SAME = 9, 4 -- studs a walking friend's goal lies ahead of their place, and may be off
 local HOMESICK = 90 -- studs from home at which it goes back after a search
 
 -- Where to point the gun while someone or something is behind a corner. Asks the
@@ -239,6 +243,49 @@ local function idles(m: Mind, w: World, b: Body, order: Order): boolean
 	return true
 end
 
+-- Watches their own side of the way while they walk. At night the light goes from
+-- there to the way ahead and back.
+local function strolls(m: Mind, w: World, b: Body, order: Order, way: Vector3, side: number)
+	if way.Magnitude < 0.1 then
+		return
+	end
+	local out = way.Unit:Cross(Vector3.yAxis) * side
+	local swing = math.sin(w.now * (if w.dark then 0.7 else 0.42) + m.home.X + Squad.index(m.squad, m) * 2.3)
+	-- By day mostly ahead, with a look over there now and then.
+	local much = if w.dark then 0.25 + 0.45 * swing else math.max(0, swing - 0.35) * 1.1
+	order.look = b.position + Cover.EYE + (way.Unit + out * much) * 40
+end
+
+-- Walks beside whoever leads, as long as that one walks.
+local function along(m: Mind, w: World, b: Body, leader: Mind, place: Vector3, order: Order): boolean
+	local facing = Squad.facing(m.squad, leader)
+	if leader.patrolTo == nil or facing == nil or b.stuck then
+		m.beside = nil
+		return false
+	end
+	local behind = (place - b.position):Dot(facing)
+	if behind < -4 then
+		m.beside = nil
+		return false -- too far ahead: waits for them
+	end
+	local goal = place + facing * AHEAD
+	local old = m.beside
+	if old == nil or flat(old, goal) > SAME or flat(old, b.position) < SAME then
+		old = w.ground(goal) or w.ground(place)
+		m.beside = old
+	end
+	if old == nil then
+		return false
+	end
+	order.state, order.move = "follow", old
+	order.pace = if behind > 14 then "jog" else "walk"
+	if order.pace == "walk" then
+		local side = facing:Cross(Vector3.yAxis):Dot(b.position - (Squad.where(m.squad, leader) or place))
+		strolls(m, w, b, order, facing, if side >= 0 then 1 else -1)
+	end
+	return true
+end
+
 -- Stands somewhere sensible while nothing is going on, and looks round now and
 -- then. Nil when there is nowhere to stand.
 local function standing(m: Mind, w: World, b: Body, around: Vector3): Order?
@@ -288,8 +335,15 @@ function Quiet.calm(m: Mind, w: World, b: Body): Order
 		end
 		return own
 	end
+	local outing = Outings.step(m, w, b)
+	if outing then
+		return outing
+	end
 	local leader = Squad.leader(m.squad)
 	if m.squad.holds then
+		if leader == m and Outings.start(m, w, b, INDOORS) then
+			return Outings.step(m, w, b) or order
+		end
 		local order = standing(m, w, b, m.home)
 		if order then
 			return order
@@ -321,6 +375,9 @@ function Quiet.calm(m: Mind, w: World, b: Body): Order
 		local place = Squad.place(m.squad, m)
 		if place then
 			local distance = flat(b.position, place)
+			if distance < 40 and along(m, w, b, leader, place, order) then
+				return order
+			end
 			if distance > 6 and not b.stuck then
 				local spot = w.ground(place)
 				order.state = "follow"
@@ -341,6 +398,9 @@ function Quiet.calm(m: Mind, w: World, b: Body): Order
 		return order
 	end
 	local to = m.patrolTo
+	if to == nil and Outings.start(m, w, b) then
+		return Outings.step(m, w, b) or order
+	end
 	if to == nil then
 		m.patrolTo = w.patrol()
 	elseif flat(b.position, to) <= ARRIVE or b.stuck then
@@ -350,6 +410,11 @@ function Quiet.calm(m: Mind, w: World, b: Body): Order
 	order.move = m.patrolTo
 	if to or m.patrolTo then
 		m.pause = nil
+		local facing = Squad.facing(m.squad, m)
+		if facing and #m.squad.members > 1 then
+			-- The second one walks on the right of the first.
+			strolls(m, w, b, order, facing, -1)
+		end
 	else
 		idles(m, w, b, order) -- nowhere to go
 	end

@@ -23,6 +23,8 @@ export type Squad = {
 	alarmTill: number,
 	dead: { Vector3 }, -- friends nobody has found yet
 	most: number, -- how many they were
+	outing: any?, -- what they are doing together in peace (Outings)
+	nextOuting: number,
 }
 
 local Squad = {}
@@ -59,6 +61,8 @@ function Squad.new(radio: boolean?): Squad
 		alarmTill = -math.huge,
 		dead = {},
 		most = 0,
+		outing = nil,
+		nextOuting = 0,
 	}
 end
 
@@ -74,6 +78,11 @@ end
 function Squad.join(squad: Squad, mind: any)
 	table.insert(squad.members, { mind = mind, position = mind.home, facing = -Vector3.zAxis })
 	squad.most = math.max(squad.most, #squad.members)
+end
+
+function Squad.index(squad: Squad, mind: any): number
+	local _, index = find(squad, mind)
+	return index
 end
 
 -- When the leader dies the next one takes over.
@@ -133,6 +142,8 @@ end
 
 -- How far back and to the side everybody walks, in steps of SPACING. Never two
 -- in line, so one burst doesn't hit them all.
+-- Only two of them walk side by side.
+local BESIDE = { 0.2, 0.62 }
 local LOOSE = { { 0.8, 0.75 }, { 1.5, -0.55 }, { 2.3, 0.95 }, { 2.9, -0.8 }, { 3.6, 0.35 } }
 
 -- The side this one keeps to when everybody goes to the same place. The first one
@@ -153,10 +164,16 @@ function Squad.place(squad: Squad, mind: any): Vector3?
 	if index <= 1 or leader == nil then
 		return nil
 	end
-	local loose = LOOSE[(index - 2) % #LOOSE + 1]
+	local loose = if #squad.members == 2 then BESIDE else LOOSE[(index - 2) % #LOOSE + 1]
 	local side = leader.facing:Cross(Vector3.yAxis)
 	local apart = SPACING * mind.character.apart
 	return leader.position - leader.facing * apart * loose[1] + side * apart * loose[2]
+end
+
+-- Which way this one last walked.
+function Squad.facing(squad: Squad, mind: any): Vector3?
+	local member = find(squad, mind)
+	return if member then member.facing else nil
 end
 
 -- Round the leader instead: the first two ahead of him to both sides, the third

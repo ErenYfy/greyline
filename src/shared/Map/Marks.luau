@@ -56,6 +56,15 @@ way(TOWN, "freight_gate", -79, 0, -43.5, Vector3.new(9, 14, 11)) -- the iron gat
 way(TOWN, "roadblock", 15.5, -11.9, 421, Vector3.new(22, 14, 14)) -- where the soldiers shut Station Street
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
 
+-- Burning drums. They stand in the town with a glow of their own (`Lit`); this
+-- gives them flames, a sound, and somebody who warms up there (Ai/Outings).
+local function drum(part: string, x: number, y: number, z: number)
+	mark("Fire", part, Vector3.new(x, y + 2.75, z), { Size = 1, Lit = true })
+end
+
+drum(TOWN, 27.6, -0.2, 14.6) -- on the station square
+drum(TOWN, 19, -12.3, 439.4) -- at the roadblock
+
 -- Railway station
 drifters(TOWN, "Railway station", 0.5, 16.5, 0.6, -30.5)
 drifters(TOWN, "Railway station", 0.5, 30.5, 0.6, -54.5)

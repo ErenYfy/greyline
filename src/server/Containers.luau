@@ -164,6 +164,26 @@ function Containers.opened(at: Vector3): boolean
 	return best == nil or anyOpen(best)
 end
 
+-- Somebody who isn't a player goes through it: opens what a hand opens first. What
+-- lies in it stays, and so do the open doors, for whoever comes next to see.
+function Containers.rummage(at: Vector3)
+	for _, box in boxes do
+		if (box.model:GetPivot().Position - at).Magnitude > 0.1 then
+			continue
+		end
+		local now, new = workspace:GetServerTimeNow(), false
+		for _, first in box.kind.first do
+			if not isOpen(box, first.leaf) then
+				box.model:SetAttribute(first.leaf, now + first.after)
+				new = true
+			end
+		end
+		if new then
+			tell(box)
+		end
+	end
+end
+
 -- Called when a part of one gets opened: people nearby hear that.
 function Containers.onOpen(listener: (position: Vector3) -> ())
 	table.insert(openListeners, listener)
