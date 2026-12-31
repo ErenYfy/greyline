@@ -32,8 +32,9 @@ end
 -- 0 to 1: how brightly the lights of enemies fall on somebody.
 function Beams.on(chest: Vector3, now: number): number
 	local most = 0
-	for _, light in carried do
+	for who, light in carried do
 		if now - light.at > OLD then
+			carried[who] = nil -- or every fallen enemy is asked about for the rest of the raid
 			continue
 		end
 		local gives = Beam.lights(chest - light.from, light.way, light.wide)

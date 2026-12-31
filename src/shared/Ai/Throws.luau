@@ -10,11 +10,42 @@ local Throws = {}
 
 local LOWEST, HIGHEST, STEP = -10, 78, 4 -- degrees
 local TRIES = 5 -- ways to throw that are checked against the map
+local MARGIN = 4 -- studs the quick sum may be off
+local HOP = 1 / 30 -- seconds; after shorter ones it only skids along
+local SKIDS = 0.6 -- seconds it does at most
+local FLAT = Vector3.new(1, 0, 1)
 local PIECE = 0.15 -- seconds of flight per checked line
 -- Studs beside the target that still do the job.
 local NEAR: { [string]: number } = { frag = 9, flash = 24, smoke = 12 }
 
 type Way = { velocity: Vector3, toss: boolean, bang: Vector3, points: { Vector3 }, off: number }
+
+-- Whether a throw could end within `near` of a place `far` studs ahead, over open ground.
+-- A quick sum, hop by hop: flying all of them step by step makes a frame long.
+local function may(
+	from: Vector3,
+	velocity: Vector3,
+	floor: number,
+	fuse: number,
+	far: number,
+	near: number
+): boolean
+	local along = (velocity * FLAT).Magnitude
+	local under = velocity.Y * velocity.Y + 2 * Flight.PULL * (from.Y - floor)
+	if under < 0 then
+		return true -- never gets as high as the target
+	end
+	local down = math.sqrt(under)
+	local hop, time, gone = (velocity.Y + down) / Flight.PULL, 0, 0
+	while hop > HOP and time < fuse do
+		gone += along * math.min(hop, fuse - time)
+		time += hop
+		along *= Flight.GRIP
+		down *= Flight.SPRING
+		hop = 2 * down / Flight.PULL
+	end
+	return gone - MARGIN <= far + near and gone + along * SKIDS + MARGIN >= far - near
+end
 
 -- Where it flies over open ground at the height of the target. `points` go up
 -- to where it first touches down.
@@ -46,7 +77,7 @@ function Throws.plan(
 	target: Vector3,
 	clear: (from: Vector3, to: Vector3) -> boolean
 ): Throw?
-	local flat = (target - from) * Vector3.new(1, 0, 1)
+	local flat = (target - from) * FLAT
 	if flat.Magnitude < 1 then
 		return nil
 	end
@@ -57,6 +88,9 @@ function Throws.plan(
 			local angle = math.rad(degrees)
 			local direction = ahead * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)
 			local velocity = Grenades.velocity(direction, toss)
+			if not may(from, velocity, target.Y, kind.fuse, flat.Magnitude, NEAR[kind.kind]) then
+				continue
+			end
 			local bang, points = fly(from, velocity, target.Y, kind.fuse)
 			local off = (bang - target).Magnitude
 			if off <= NEAR[kind.kind] then

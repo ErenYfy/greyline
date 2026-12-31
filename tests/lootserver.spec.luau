@@ -3,6 +3,7 @@
 local harness = require("./harness")
 local instances = require("./instances")
 local Server = require("./server")
+local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Vector3, CFrame = harness.Vector3, harness.CFrame
 
@@ -71,6 +72,41 @@ return {
 		assert(told == #marks, `{told} of {#marks}`)
 		world.ask(player, "InventoryAsk", "look", marks[1]:GetAttribute("Root"))
 		assert(world.last(player, "InventoryRoot")[2].uid == marks[1]:GetAttribute("Root"))
+	end,
+	["whoever walks about knows of all that is near, and forgets what is far"] = function()
+		local world, _, player = start()
+		local loot, spots = world.load("Loot"), {}
+		for x = -300, 300, 37 do
+			for z = -300, 300, 41 do
+				loot.drop(Inventory.new("bandage", `b_{x}_{z}`), CFrame.new(x, 3, z))
+				table.insert(spots, Vector3.new(x, 0.2, z))
+			end
+		end
+		for _, at in
+			{ Vector3.new(-3, 3, 4), Vector3.new(90, 3, -127), Vector3.new(-201, 3, -64), Vector3.zero }
+		do
+			instances.move(player.Character, CFrame.new(at))
+			world.load("Characters").moved(player, at)
+			world.pass(0.6)
+			local known, near, kept = {}, 0, 0
+			for _, args in world.told(player, "LootNear") do
+				for uid, thing in args[1] do
+					known[uid] = thing.at.Position
+				end
+				for _, uid in args[2] do
+					known[uid] = nil
+				end
+			end
+			for _, place in spots do
+				near += if (place - at).Magnitude <= 100 then 1 else 0
+			end
+			for _, place in known do
+				local away = (place - at).Magnitude
+				assert(away <= 130, `still knows of something {away} studs away`)
+				kept += if away <= 100 then 1 else 0
+			end
+			assert(kept == near and near > 10, `knows of {kept} of {near} things`)
+		end
 	end,
 	["a dropped gun lies on the floor and can be taken back"] = function()
 		local world, inventory, player = start()

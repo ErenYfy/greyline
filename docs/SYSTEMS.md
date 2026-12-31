@@ -331,6 +331,7 @@ or nothing; `Menu/SetsLayout` draws the page, a tab beside the gear. What is nev
 - Soldiers less than about 16 pixels tall (255 studs) wear the same gear in one colour a piece (`Wear/Far`, worked out from the pictures by `tools/wear/far.py`). `Wear.plain` takes the pictures off, so they needn't be in memory: a well dressed soldier has up to 16 MB of them. They stay on for 20 seconds after somebody was close or in a scope.
 - `Speed.pace` says how often a body is moved (`client/Acts`): in every frame close by and through a scope, less often far away, 12 times a second behind the camera.
 - Pages are laid out in every frame, but `SheetView` only sets what changed since the last one (`Sheet.change`). So a layout has to be quick: keep what never changes, like the packed goods in `TraderLayout`.
+- On the server nothing that runs again and again may look at all of the town for every player: put things that stay where they are in `Core/Cells` and ask for the near ones (loot, doors, lamps).
 - Never listen to `workspace.DescendantAdded` or look through all of the world: the map streams in by the thousands. Use tags.
 - What is well beyond 768 studs is taken away again (`StreamOutBehavior`), so walking across the map doesn't fill the memory. Whatever a client changed on a part has to be undone when it goes.
 - The server only has the trunks of trees (tag `Tree`). `client/Trees` draws the tree on them: whole nearby, the light `<prop>_far` model further away. A new kind of tree needs both.
