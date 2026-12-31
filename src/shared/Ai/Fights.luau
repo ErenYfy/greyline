@@ -30,7 +30,7 @@ local CLOSE = 26 -- studs: too near to bother with cover
 -- Studs: whoever has a gun comes no closer than this to somebody they see, and
 -- backs off from somebody who comes closer still.
 local KEEPS, GIVE_WAY, STRIDE = 12, 8, 4
-local BACK = { 7, 4 } -- studs they back off at once, where there is room
+local BACK = { 7, 4, 2.5 } -- studs they back off at once, where there is room
 local TOO_NEAR = 7 -- studs between friends in a fight
 local WINDOW = 34 -- studs it goes for a window to shoot from
 local HITS = 2 -- behind the same cover before it looks for another
@@ -242,10 +242,13 @@ end
 local function backwards(w: World, b: Body, from: Vector3): Vector3?
 	local away = (b.position - from) * Vector3.new(1, 0, 1)
 	local straight = if away.Magnitude > 0.1 then away.Unit else -b.look
-	local best, most = nil, away.Magnitude + 1
-	for turn = -2, 2 do
-		local way = CFrame.Angles(0, turn * math.pi / 4, 0):VectorToWorldSpace(straight)
-		for _, far in BACK do
+	local best, most = nil, away.Magnitude + 0.8
+	for _, far in BACK do
+		if best then
+			break -- shorter steps only where there is no room for longer ones
+		end
+		for turn = -2, 2 do
+			local way = CFrame.Angles(0, turn * math.pi / 4, 0):VectorToWorldSpace(straight)
 			local room = w.ground(b.position + way * far)
 			if room and flat(room, from) > most and w.clear(b.position + Cover.LOW, room + Cover.LOW) then
 				best, most = room, flat(room, from)
@@ -267,7 +270,8 @@ local function keepApart(w: World, b: Body, order: Order, c: Memory.Contact)
 		-- Whoever is on the way out already keeps going.
 		order.move, order.pace, order.lean = nil, "walk", nil
 		if not b.stuck then
-			order.move = backwards(w, b, c.position)
+			-- With a wall behind it, at least a step to the side.
+			order.move = backwards(w, b, c.position) or (if ends >= distance - 1 then goal else nil)
 		end
 	elseif goal and ends < KEEPS and ends < distance and distance < KEEPS + STRIDE then
 		order.move = nil -- close enough; from further off they may well come

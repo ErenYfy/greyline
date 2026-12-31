@@ -22,6 +22,7 @@ local Loot = {}
 
 local FALL = 60 -- studs to look down for the floor
 local LIFETIME = 60 * 30
+local LIES = 1.2 -- seconds until a body lies still enough to be searched
 
 local NEAR = 100 -- studs at which clients hear about it
 local AWAY = 130 -- and at which they forget it
@@ -84,8 +85,12 @@ function Loot.body(item: Items.Item, character: Model?, at: () -> Vector3?)
 	end
 	middle:SetAttribute("Root", item.uid)
 	middle:SetAttribute("Item", item.id)
-	middle:AddTag("Loot")
 	parts[item.uid] = middle
+	middle:SetAttribute("Falls", true) -- nobody searches a man who is still falling
+	middle:AddTag("Loot")
+	task.delay(LIES, function()
+		middle:SetAttribute("Falls", nil)
+	end)
 	middle.Destroying:Once(function()
 		if parts[item.uid] == middle then
 			mark(item.uid, item.id, CFrame.new(floor(middle.CFrame)))

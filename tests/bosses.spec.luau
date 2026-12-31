@@ -334,7 +334,18 @@ return {
 			a:add({ side = "a", kind = "lookout", at = Vector3.zero, patrol = { Vector3.new(80, 0, 0) } })
 		a:add({ side = "b", at = Vector3.new(0, 0, -220), brain = false })
 		a:run(40)
-		assert(e.position.Magnitude < 4 and (e.states.watch or 0) > 1, `{e.position}`)
+		assert(e.position.Magnitude < 4 and (e.states.shoot or 0) > 1, `{e.position}`)
+		-- Right in front of him: he shoots and doesn't stay where he is, but near it.
+		local c = arena.new({ { x0 = 5, x1 = 9, z0 = -4, z1 = 2, height = 8 } }, 6, 300)
+		local near = c:add({ side = "a", kind = "lookout", at = Vector3.zero })
+		c:add({ side = "b", at = Vector3.new(0, 0, -28), brain = false })
+		local most = 0
+		c:run(12, function()
+			most = math.max(most, near.position.Magnitude)
+			return false
+		end)
+		assert(near.shots > 0, "he only watches")
+		assert(most > 2 and most < 24, `{most} studs from his place`)
 		local b = arena.new({}, 7, 300)
 		local cutter = b:add({ side = "a", kind = "cutter", at = Vector3.zero })
 		b:add({ side = "b", at = Vector3.new(0, 0, -45), brain = false })

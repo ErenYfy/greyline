@@ -277,6 +277,60 @@ return {
 			assert((fired > 0) == (far == 60), `{fired} times at {far} studs`)
 		end
 	end,
+	["whoever is cornered keeps moving and shooting"] = function()
+		local function box(x0: number, x1: number, z0: number, z1: number)
+			return { x0 = x0, x1 = x1, z0 = z0, z1 = z1, height = 12 }
+		end
+		-- A closed room of 12 by 12, nothing to hide behind.
+		local walls = { box(-7, 7, -8, -7), box(-7, 7, 7, 8), box(-8, -7, -8, 8), box(7, 8, -8, 8) }
+		for _, health in { 1, 0.2 } do
+			local a = arena.new(walls, 5, 100)
+			local p = a:add({ side = "b", kind = "dispatcher", at = Vector3.new(4.6, 0, 0) })
+			local other = a:add({ side = "a", at = Vector3.zero })
+			local w = arena.world(a, p)
+			local at, moved, fired = Vector3.new(4.6, 0, 0), 0, 0
+			for i = 1, 60 do
+				w.now = i / 5
+				p.mind.memory.contacts = {
+					[other] = {
+						who = other,
+						position = other.position,
+						velocity = Vector3.zero,
+						seenAt = w.now,
+						knownAt = w.now,
+						visible = true,
+						level = 1,
+						awareness = 1,
+					},
+				}
+				local order = Mind.think(p.mind, w, {
+					position = at,
+					look = Vector3.new(-1, 0, 0),
+					health = health,
+					bleeding = false,
+					heals = 0,
+					rounds = 20,
+					magSize = 30,
+					spares = true,
+					reloading = false,
+					healing = false,
+					blind = false,
+					grenades = {},
+					stuck = false,
+					armed = true,
+				})
+				fired += if order.target then 1 else 0
+				if order.move then
+					local step = (order.move - at) * Vector3.new(1, 0, 1)
+					step = if step.Magnitude > 2 then step.Unit * 2 else step
+					at += step
+					moved += step.Magnitude
+				end
+			end
+			assert(moved > 3, `moved {moved} studs at {health}`)
+			assert(fired > 30, `shot {fired} of 60 at {health}`)
+		end
+	end,
 	["gear counts, a Drifter is beatable and a boss is not"] = function()
 		assert(won({ "drifter" }, 1, "start", 0.2, 12) >= 0.75, "a lone drifter is too hard")
 		assert(won({ "drifter" }, 1, "start", 0.8, 14) >= 0.45, "a good drifter is too hard")

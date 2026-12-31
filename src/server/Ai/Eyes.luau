@@ -84,11 +84,21 @@ function Eyes.sees(from: Vector3, to: Vector3): boolean
 	return not Grenades.smoked(from, to) and Eyes.clear(from, to)
 end
 
+-- Lower than the canal: under water, or just a low street of the other town.
+local function flooded(at: Vector3): boolean
+	Eyes.rays += 1
+	local p = params()
+	p.IgnoreWater = false
+	local top = Vector3.new(at.X, Ground.WATER + 1, at.Z)
+	local hit = workspace:Raycast(top, at - top, p)
+	return hit ~= nil and hit.Material == Enum.Material.Water
+end
+
 -- The ground at this spot if a person fits there, else nil.
 function Eyes.ground(near: Vector3): Vector3?
 	Eyes.rays += 1
 	local hit = workspace:Raycast(near + Vector3.new(0, STEP, 0), Vector3.new(0, -STEP * 2.2, 0), params())
-	if hit == nil or hit.Normal.Y < 0.7 or hit.Position.Y < Ground.WATER then
+	if hit == nil or hit.Normal.Y < 0.7 or (hit.Position.Y < Ground.WATER and flooded(hit.Position)) then
 		return nil
 	end
 	if hit.Position.Y > near.Y + ONTO and hit.Instance ~= workspace.Terrain then

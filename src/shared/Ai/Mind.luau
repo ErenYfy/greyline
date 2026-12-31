@@ -249,11 +249,17 @@ local function decide(m: Mind, w: World, b: Body): Order
 		return startled
 	end
 	if Instincts.wantsOut(m, w, b, threat) then
-		m.fight = nil
-		Squad.stopFlanking(m.squad, m)
-		return Instincts.getAway(m, w, b, threat)
+		local order = Instincts.getAway(m, w, b, threat)
+		-- Cornered with nowhere to run: goes on fighting, that keeps it moving.
+		local cornered = m.running == nil and threat and threat.visible and b.rounds > 0 and not b.healing
+		if not cornered then
+			m.fight = nil
+			Squad.stopFlanking(m.squad, m)
+			return order
+		end
+	else
+		m.running = nil
 	end
-	m.running = nil
 	if threat then
 		return Fights.fighting(m, w, b, threat)
 	end
