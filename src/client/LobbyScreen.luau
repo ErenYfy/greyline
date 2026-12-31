@@ -54,6 +54,7 @@ local FRESH = 5 * 60 -- seconds after a raid in which they are asked if they wan
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
+local news = false -- it is nothing that went wrong
 local late = false -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
@@ -151,7 +152,7 @@ local function go(to: string, uid: string?)
 	-- "raid" is no page: with none open one is back in the main menu, or at the step
 	-- before a raid from where one went to look at the gear.
 	if why then -- the lobby shows it
-		notice, noticeUntil = why, os.clock() + NOTICE
+		notice, noticeUntil, news = why, os.clock() + NOTICE, false
 		return
 	end
 	if next then
@@ -182,6 +183,7 @@ local function press(action: Sheet.Action)
 		end
 	elseif action.name == "late" then
 		late = action.arg
+		Net.event("LobbyAsk"):FireServer("late", late) -- the squad sees it too
 	elseif action.name == "step" then
 		forward(action.arg)
 	elseif action.name == "place" then
@@ -199,7 +201,7 @@ local function press(action: Sheet.Action)
 			if fine and can then
 				SocialService:PromptGameInvite(me)
 			else
-				notice, noticeUntil = "Roblox can't ask anyone right now", os.clock() + NOTICE
+				notice, noticeUntil, news = "Roblox can't ask anyone right now", os.clock() + NOTICE, false
 			end
 		end)
 	elseif action.name == "treat" then
@@ -222,6 +224,7 @@ local function asked(width: number, height: number): Going.Screen
 		loaded = InventoryClient.person() ~= nil,
 		name = Names.of(Players.LocalPlayer),
 		notice = if os.clock() < noticeUntil then notice else nil,
+		news = news,
 		money = stash and Money.has(stash),
 		xp = progress and progress.xp,
 		person = InventoryClient.person(),
@@ -267,7 +270,7 @@ function LobbyScreen.start()
 	end)
 
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
-		view = new
+		view, late = new, new.late == true
 		-- The leader started: everybody sees the clock, wherever they looked before.
 		if new.queue and not queued then
 			forward("ready")
@@ -282,8 +285,8 @@ function LobbyScreen.start()
 		end
 		InventoryScreen.hurt(state, speed)
 	end)
-	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
-		notice, noticeUntil = why, os.clock() + NOTICE
+	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string, fine: boolean?)
+		notice, noticeUntil, news = why, os.clock() + NOTICE, fine == true
 	end)
 	Pointer.onMoved(function(by)
 		if Input.inMenu() then
@@ -378,6 +381,8 @@ function LobbyScreen.start()
 			beside, alone = stands()
 		end
 		local know = asked(size.X, size.Y)
+		know.whole = size == whole
+		MenuPlace.squad(if view then Going.mates(view) else {}, page == nil and not gear)
 		local placed = page == nil or page == "create" or keeper ~= nil or beside ~= nil
 		if page == "create" then
 			MenuPlace.frame(dt, Set.FACE, false, nil, nil, CreateScreen.turned())
@@ -388,11 +393,12 @@ function LobbyScreen.start()
 		elseif beside then
 			MenuPlace.frame(dt, beside, alone)
 		elseif page == nil then
-			local stage = if view
-					and step
-					and not gear
+			local stage: Going.Stage = if view and not gear
 				then Going.stage(view, know)
-				else { shot = soldier or Set.MENU, soldier = 0, drifter = nil }
+				else { shot = soldier or Set.MENU, soldier = 0 }
+			if stage.mates == nil then
+				MenuPlace.squad(if view then Going.mates(view) else {}, false)
+			end
 			MenuPlace.frame(dt, stage.shot, stage.soldier == nil, stage.soldier, stage.drifter)
 		end
 		local cover = if placed then MenuPlace.veil(alone) else 0

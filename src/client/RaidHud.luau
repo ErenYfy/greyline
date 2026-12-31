@@ -392,6 +392,13 @@ function RaidHud.start()
 		InventoryScreen.close()
 	end)
 
+	Net.event("RaidSquad").OnClientEvent:Connect(function(new: any)
+		if result then
+			result.squad, result.mates = new.squad, new.mates
+			result.backAt = new.backAt or result.backAt
+		end
+	end)
+
 	Input.onPressed("raid", function()
 		Reminders.saw(reminded, "ways", math.huge) -- they know
 		if os.clock() < showUntil then

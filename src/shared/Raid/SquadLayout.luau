@@ -5,6 +5,7 @@ local Going = require("./Going")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Rules = require("./Rules")
+local Set = require("../Menu/Set")
 local Sheet = require("../Menu/Sheet")
 
 type View = Going.View
@@ -113,8 +114,26 @@ function SquadLayout.draw(
 	return y
 end
 
-local function asks(person: Going.Person): string
-	return `{person.name}{if person.level then `, level {person.level},` else ""} wants you in their squad`
+-- Who it is that stands beside you, at their feet.
+function SquadLayout.names(sheet: Sheet.Sheet, view: View, screen: Going.Screen, s: number)
+	local stage = Going.stage(view, screen)
+	for _, mate in stage.mates or {} do
+		if mate.back > 4 then
+			continue -- whoever stands behind the others has no feet to be seen
+		end
+		local x, y = Set.feet(stage.shot, screen.width / screen.height, mate.side, mate.back)
+		local member = mate.member
+		local name = member.soldier or member.name
+		local w, h = math.min(260 * s, Look.width(name, Look.body, s) * 1.1 + 8 * s), 30 * s
+		local left, top = x * screen.width - w / 2, y * screen.height + 6 * s
+		Look.shade(sheet, left + w / 2, top, Look.width(name, Look.body, s) + 40 * s, h, "middle", 0.3)
+		Page.fit(sheet, left, top, w, h, s, name, { bold = true, align = "middle" })
+	end
+end
+
+local function asks(person: Going.Person, short: boolean?): string
+	local who = `{person.name}{if person.level then `, level {person.level},` else ""}`
+	return `{who} {if short then "invites you" else "wants you in their squad"}`
 end
 
 -- The first of them in one row, for the pages where there's no room for more.
@@ -136,7 +155,7 @@ function SquadLayout.invite(
 	Sheet.box(sheet, x, y, w, h, Look.back)
 	Look.surface(sheet, x, y, w, h)
 	Sheet.box(sheet, x, y, math.max(3, 5 * s), h, Look.amber)
-	Page.word(sheet, x + 18 * s, y, w - (button + gap) * 2 - 24 * s, h, s, asks(person), { bold = true })
+	Page.fit(sheet, x + 18 * s, y, w - (button + gap) * 2 - 24 * s, h, s, asks(person, true), { bold = true })
 	for i, answer in { { text = "Join", name = "accept" }, { text = "No", name = "decline" } } do
 		Look.button(sheet, x + w - (button + gap) * (3 - i), middle, button, high, s, {
 			text = answer.text,

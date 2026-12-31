@@ -55,7 +55,7 @@ local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 	if screen.notice then
 		Page.word(sheet, area.x + px(230), y, area.w - wide - px(270), h, s, screen.notice, {
 			size = Look.head,
-			colour = Look.bad,
+			colour = if screen.news then Look.text else Look.bad,
 		})
 	end
 	Look.button(sheet, area.x + area.w - wide, top, wide, high, s, {
@@ -447,27 +447,23 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	local h = px(104)
 	Look.surface(sheet, x, top, w, h)
 	Look.words(sheet, x + px(18), top + px(10), w * 0.62, s, ground.name, { size = 36, bold = true })
-	if view.leader == view.me then
-		local leaves = screen.now + Rules.GATHER
-		local hour = Sky.hour(leaves, screen.late)
-		Look.words(sheet, x + px(18), top + px(10), w - px(36), s, Sky.clock(hour), {
-			size = 36,
-			bold = true,
-			align = "right",
-		})
-		local words = `{Rules.LENGTH // 60} min, up to {Rules.PLAYERS} players`
-		Look.words(sheet, x + px(18), top + px(60), w * 0.62, s, words, { colour = Look.dim })
-		Look.words(sheet, x + px(18), top + px(60), w - px(36), s, Going.sky(leaves), {
-			colour = Look.dim,
-			align = "right",
-		})
-	else
-		Look.words(sheet, x + px(18), top + px(60), w - px(36), s, "Your leader picks the time and starts", {
-			colour = Look.dim,
-		})
-	end
+	-- The leader picked it, and everybody sees it.
+	local leaves = screen.now + Rules.GATHER
+	Look.words(sheet, x + px(18), top + px(10), w - px(36), s, Sky.clock(Sky.hour(leaves, screen.late)), {
+		size = 36,
+		bold = true,
+		align = "right",
+	})
+	local words = if view.leader == view.me
+		then `{Rules.LENGTH // 60} min, up to {Rules.PLAYERS} players`
+		else "Your leader starts it"
+	Look.words(sheet, x + px(18), top + px(60), w * 0.62, s, words, { colour = Look.dim })
+	Look.words(sheet, x + px(18), top + px(60), w - px(36), s, Going.sky(leaves), {
+		colour = Look.dim,
+		align = "right",
+	})
 	local under = top + h
-	local dark = if view.leader == view.me then warning(view, screen) else nil
+	local dark = warning(view, screen)
 	if dark then
 		under += px(8)
 		blind(sheet, area, x, under, w, dark)
@@ -520,6 +516,9 @@ function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
 		where(sheet, area, view, screen)
 	else
 		ready(sheet, area, view, screen)
+	end
+	if screen.whole ~= false then
+		SquadLayout.names(sheet, view, screen, area.s)
 	end
 	head(sheet, area, view, screen, step)
 	return sheet

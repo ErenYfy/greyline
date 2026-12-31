@@ -44,13 +44,19 @@ local function server(game: any, place: string?, now: number?): any
 end
 
 -- Two strangers in one raid that runs.
-local function start(blind: boolean?): any
+local function start(blind: boolean?, together: boolean?): any
 	local game = Server.shared()
 	local lobby = server(game, "hideout")
 	local a, b = lobby.join(1), lobby.join(2)
 	lobby.pass(0.2)
+	if together then
+		lobby.ask(a, "LobbyAsk", "invite", 2)
+		lobby.ask(b, "LobbyAsk", "accept", 1)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+	else
+		lobby.ask(b, "LobbyAsk", "start")
+	end
 	lobby.ask(a, "LobbyAsk", "start")
-	lobby.ask(b, "LobbyAsk", "start")
 	lobby.pass(63)
 	local ticket = lobby.trips[1].options.data
 	lobby.quit(a)
@@ -163,6 +169,7 @@ return {
 		raid.pass(1)
 		assert(t.health.alive(body) and body.Parent == raid.workspace, "the soldier stays")
 		assert(#t.health.sleepers() == 1)
+		assert(raid.last(t.b, "ProgressNews") == nil, "another squad")
 		local data = t.game.saved.player_1
 		assert(data.away and not has(data.person, "found_chain"), "the save says they died")
 
@@ -203,6 +210,29 @@ return {
 		raid.pass(9)
 		assert(raid.last(back, "RaidResult")[1].outcome == "extracted")
 		assert(times(t, "found_chain") == 1 and times(t, t.gun) == 1)
+	end,
+	["the squad hears who lost the connection, came back or was killed meanwhile"] = function()
+		local t = start(nil, true)
+		local raid, b = t.raid, t.b
+		local function news(): string?
+			local message = raid.last(b, "ProgressNews")
+			return message and message[1]
+		end
+		assert(news() == nil, "that they are there is no news")
+		raid.quit(t.a)
+		raid.pass(1)
+		assert(news() == "Player1 lost the connection")
+		local back = again(t, 1, raid)
+		assert(back and news() == "Player1 is back", news())
+		local body = back.Character
+		raid.quit(back)
+		raid.pass(1)
+		shoot(t, body, nil)
+		raid.pass(1)
+		assert(news() == "Player1 is dead", news())
+		b.humanoid.Health = 0
+		local squad = raid.last(b, "RaidResult")[1].squad
+		assert(#squad == 1 and squad[1].how == "died" and squad[1].name == "Player1")
 	end,
 	["a soldier without a player can be killed and searched, and then nobody comes back"] = function()
 		local t = start()

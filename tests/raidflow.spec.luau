@@ -274,14 +274,71 @@ return {
 		assert(raid.last(dead, "RaidWatch")[1] == 2, "round again, never the other squad")
 		raid.pass(Rules.RESULT + 5)
 		assert(#raid.trips == 0, "sent home while watching")
+		assert(raid.last(third, "ProgressNews")[1] == "Player1 is dead")
 		second.humanoid.Health = 0
 		raid.pass(1)
 		assert(raid.last(dead, "RaidWatch")[1] == 3, "on to the next one")
+		assert(raid.last(third, "ProgressNews")[1] == "Player2 is dead")
+		assert(raid.last(other, "ProgressNews") == nil, "another squad's dead")
+		local told = raid.last(dead, "RaidSquad")[1]
+		assert(told.mates == 1 and #told.squad == 2, "who already reads the pages")
+		assert(told.squad[1].name == "Player2" and told.squad[1].how == "died")
+		assert(told.squad[2].how == "in" and raid.last(third, "RaidSquad") == nil)
 		third.humanoid.Health = 0
+		assert(#result(raid, third).squad == 2 and result(raid, third).mates == 0)
 		raid.pass(1)
 		assert(raid.last(dead, "RaidWatch")[1] == nil and other.humanoid.Health > 0)
-		raid.pass(6)
+		raid.pass(12)
+		assert(#raid.trips == 0, "no time to read how it ended")
+		assert(raid.last(dead, "RaidSquad")[1].backAt > raid.now)
+		raid.pass(9)
 		assert(#raid.trips == 1 and raid.trips[1].player == dead and dead.ReplicationFocus == nil)
+	end,
+	["the squad in the lobby hears who comes, goes and picks another time"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local a, b, c = lobby.join(1), lobby.join(2), lobby.join(3)
+		lobby.pass(0.2)
+		local function said(player: any): string?
+			local message = lobby.last(player, "LobbyNo")
+			assert(message == nil or message[2] == true, "as if something went wrong")
+			return message and message[1]
+		end
+		local function ask(player: any, name: string, arg: any)
+			lobby.ask(player, "LobbyAsk", name, arg)
+			lobby.pass(1)
+		end
+		ask(a, "invite", 2)
+		ask(b, "decline", 1)
+		assert(said(a) == "Player2 doesn't want to right now")
+		for _, player in { b, c } do
+			ask(a, "invite", player.UserId)
+			ask(player, "accept", 1)
+			ask(player, "ready", true)
+		end
+		assert(said(a) == "Player3 is in your squad now" and said(b) == said(a) and said(c) == nil)
+		-- What the squad sees of each other.
+		local folder = lobby.lastBody.Parent
+		local gun = folder:FindFirstChild("2"):GetAttribute("Gun")
+		assert(gun and string.find(gun, "magazine=", 1, true), "nothing in the hands")
+		-- By night one needs other things than by day.
+		ask(b, "late", true)
+		assert(lobby.last(b, "LobbyNo")[1] == "Only the leader can do that")
+		assert(not lobbyView(lobby, c).late)
+		ask(a, "late", true)
+		local view = lobbyView(lobby, c)
+		assert(view.late and not view.squad[2].ready and not view.squad[3].ready)
+		assert(string.find(said(c) :: string, "picked another time: %d%d:%d%d"))
+		ask(c, "ready", true)
+		ask(a, "late", true) -- the same again
+		assert(lobbyView(lobby, c).squad[3].ready)
+		ask(c, "leave")
+		assert(said(a) == "Player3 left your squad")
+		ask(a, "kick", 2)
+		assert(lobby.last(b, "LobbyNo")[1] == "The leader took you out of the squad")
+		ask(a, "invite", 3)
+		ask(c, "accept", 1)
+		lobby.quit(c)
+		assert(said(a) == "Player3 left the game")
 	end,
 	["a drifter joins a raid that is running, with borrowed things, and gets a parcel"] = function()
 		local game = Server.shared()

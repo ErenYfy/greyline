@@ -75,6 +75,13 @@ HudLayout.KEYS = {
 	"[O]  Time and ways out",
 	"[P]  Settings and all keys",
 }
+-- And with others in the squad.
+HudLayout.SQUAD_KEYS = {
+	"[Middle mouse]  Point at something",
+	"[Y]  Ask your squad for help",
+	"[U]  Call your squad over",
+}
+
 local function itemName(id: string): string
 	local def = Items.get(id)
 	return if def then def.name else id
@@ -133,6 +140,11 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	end
 	-- What a new player has to know, while there is time to read it.
 	local w, row, pad = px(400, s), px(41, s), px(26, s)
+	local lines = table.clone(HudLayout.KEYS)
+	if #view.mates > 1 then
+		table.move(HudLayout.SQUAD_KEYS, 1, #HudLayout.SQUAD_KEYS, #lines, lines)
+		table.insert(lines, HudLayout.KEYS[#HudLayout.KEYS]) -- the settings stay the last
+	end
 	local x, ky = width - edge - pad - w, top + px(22, s)
 	table.insert(
 		sheet,
@@ -140,16 +152,16 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 			x = x - pad,
 			y = ky - pad,
 			w = w + pad * 2,
-			h = #HudLayout.KEYS * row + px(50, s) + pad * 2,
+			h = #lines * row + px(50, s) + pad * 2,
 			fill = Look.back,
 			fade = 0.35,
 		} :: Sheet.Element
 	)
 	ky = Look.heading(sheet, x, ky, w, s, "Keys") + px(8, s)
-	for i, line in HudLayout.KEYS do
+	for i, line in lines do
 		local shown = if view.keys then view.keys(line) else line
 		local key, does = string.match(shown, "^%[(.-)%]%s*(.*)$")
-		local keyW = px(140, s)
+		local keyW = px(150, s)
 		Look.words(sheet, x, ky + (i - 1) * row, keyW, s, key or "", { bold = true })
 		Look.words(sheet, x + keyW, ky + (i - 1) * row, w - keyW, s, does or "", { colour = Look.dim })
 	end

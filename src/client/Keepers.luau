@@ -1,7 +1,8 @@
 --!strict
 -- The traders as people, and a drifter: the body everybody has, in their own
 -- clothes, for client/Figure to copy. Made here from your own soldier in
--- ReplicatedStorage.Mannequins, so the server doesn't have to send any.
+-- ReplicatedStorage.Mannequins, so the server doesn't have to send any. Squad mates
+-- are the ones the server made for them, called by their user id.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,6 +12,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Keepers = {}
 
@@ -34,10 +36,27 @@ local OUTFITS: { [string]: { worn: { string }, soldier: string, gun: string? } }
 local made: { [string]: Model } = {}
 local guns: { [string]: Items.Item } = {}
 
+local function mate(who: string): Model?
+	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
+	local model = folder and folder:FindFirstChild(who)
+	return if model and model:IsA("Model") then model else nil
+end
+
+-- Whether they stand behind their table with empty hands.
+function Keepers.trades(who: string): boolean
+	local outfit = OUTFITS[who]
+	return outfit ~= nil and outfit.gun == nil
+end
+
 -- What they have in their hands. Only for looking at.
 function Keepers.gun(who: string): Items.Item?
 	local outfit = OUTFITS[who]
-	local id = outfit and outfit.gun
+	if outfit == nil then
+		local model = mate(who)
+		local text = model and model:GetAttribute("Gun")
+		return if type(text) == "string" then Written.read(text) else nil
+	end
+	local id = outfit.gun
 	if id == nil or guns[who] then
 		return guns[who]
 	end
@@ -60,7 +79,9 @@ end
 -- The dressed body of a trader, or nil while your own isn't here to copy.
 function Keepers.body(trader: string): Model?
 	local outfit = OUTFITS[trader]
-	if made[trader] or outfit == nil then
+	if outfit == nil then
+		return mate(trader)
+	elseif made[trader] then
 		return made[trader]
 	end
 	local folder = ReplicatedStorage:FindFirstChild("Mannequins")

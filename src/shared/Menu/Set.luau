@@ -212,6 +212,9 @@ Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 
 -- A page of the lobby with something on both sides of the soldier.
 Set.BESIDE = { x = 0.538, top = 0.2, bottom = 0.9, field = 32, turn = 3, tip = -4 } :: Shot
 
+-- The same with the squad around them, who have to fit in between too.
+Set.SQUAD = { x = 0.508, top = 0.27, bottom = 0.86, field = 32, turn = 3, tip = -4 } :: Shot
+
 -- The insurance: between the table and what is on its way.
 Set.INSURED = { x = 0.587, top = 0.22, bottom = 0.86, field = 32, turn = 3, tip = -4 } :: Shot
 
@@ -229,6 +232,13 @@ Set.WHO = { x = 0.5, top = 0.17, bottom = 0.92, field = 32, turn = 0, tip = -4 }
 Set.APART = 2.75
 
 local TALL = 5.5 -- feet to helmet
+
+-- Where the squad stands around you: studs beside and behind your place.
+Set.MATES = {
+	{ side = -2.8, back = 2.6 },
+	{ side = 2.8, back = 2.6 },
+	{ side = -1.75, back = 5.6 },
+} :: { { side: number, back: number } }
 
 local CROWN, CHEST = 5.55, 3.05 -- how high a portrait starts and ends
 local CLOSE = 30 -- its field of view: with more, a face at the edge of the screen gets wide
@@ -263,6 +273,13 @@ function Set.camera(shot: Shot, aspect: number): CFrame
 	local look = CFrame.Angles(0, math.rad(shot.turn), 0) * CFrame.Angles(math.rad(shot.tip), 0, 0)
 	local to = Vector3.new((2 * shot.x - 1) * half * aspect, (1 - 2 * middle) * half, -1) * away
 	return look + (Vector3.new(0, TALL / 2, 0) - look * to)
+end
+
+-- Where on the screen the feet of somebody are who stands there, as shares of it.
+function Set.feet(shot: Shot, aspect: number, side: number, back: number): (number, number)
+	local half = math.tan(math.rad(shot.field / 2))
+	local to = Set.camera(shot, aspect):PointToObjectSpace(Vector3.new(side, 0, -back))
+	return 0.5 + to.X / -to.Z / half / aspect / 2, 0.5 - to.Y / -to.Z / half / 2
 end
 
 return Set

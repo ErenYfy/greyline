@@ -3,6 +3,7 @@
 -- and how it ended, then whom you killed, what it taught you and what you brought
 -- out, or what dying cost. The last page leads home. client/Ending shows your
 -- soldier behind the first. What is seen before it is in Raid/EndLayout.
+local Fate = require("./Fate")
 local Growth = require("../Progress/Growth")
 local Haul = require("./Haul")
 local Items = require("../Items")
@@ -31,6 +32,7 @@ export type Result = {
 	place: string?, -- where that was
 	backAt: number,
 	mates: number, -- of the squad, still in the raid
+	squad: { Fate.Fate }?, -- what became of the others
 	standing: number?, -- after a drifter run
 }
 
@@ -135,12 +137,21 @@ local function fact(
 	s: number,
 	name: string,
 	value: string,
-	fade: number
+	fade: number,
+	colour: Style.Colour?
 ): number
 	local line = px(ROW, s)
 	local at = y + math.floor((line - Look.head * s * 1.2) / 2)
 	Look.words(sheet, x, at, w, s, name, { size = Look.head, colour = Look.dim, fade = fade })
-	Look.words(sheet, x, at, w, s, value, { size = Look.head, bold = true, align = "right", fade = fade })
+	Look.words(
+		sheet,
+		x,
+		at,
+		w,
+		s,
+		value,
+		{ size = Look.head, bold = true, align = "right", fade = fade, colour = colour }
+	)
 	Sheet.box(sheet, x, y + line - 1, w, 1, Look.line, 0.4 + 0.6 * fade)
 	return y + line
 end
@@ -274,6 +285,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		y = level(sheet, left, y, w, s, view.xp) + px(24, s)
 		y = fact(sheet, left, y, w, s, "Experience", `+{Sheet.number(view.gained)}`, fade)
 	end
+	local under = y -- where the left side goes on
 	local rows = {
 		{ "Time", Sheet.clock(math.floor(result.time)) },
 		{ "Players killed", tostring(result.players) },
@@ -295,6 +307,21 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 	end
 	for _, row in rows do
 		y = fact(sheet, x, y, w, s, row[1], row[2], fade)
+	end
+	if x == left then
+		under = y
+	end
+	local squad = result.squad or {}
+	if #squad > 0 then
+		y = Look.words(sheet, left, under + px(26, s), w, s, "Your squad", {
+			size = Look.head,
+			bold = true,
+			fade = fade,
+		}) + px(4, s)
+		for _, mate in squad do
+			local word, colour = Fate.word(mate.how)
+			y = fact(sheet, left, y, w, s, mate.name, word, fade, colour)
+		end
 	end
 end
 

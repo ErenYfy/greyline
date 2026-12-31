@@ -346,6 +346,65 @@ return {
 		assert(c:where() == "menu")
 	end,
 
+	["the squad stands around you, dressed as they are, until they go"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		local m = c.m
+		local folder = m.storage.Mannequins
+		for _, id in { "2", "3" } do
+			local model = folder:FindFirstChild("1"):Clone()
+			model.Name = id
+			model:SetAttribute("Gun", if id == "2" then "vk74_stray" else nil)
+			model.Parent = folder
+		end
+		local world, me = c.world, c.player
+		local function join(id: number): any
+			local mate = world.join(id)
+			c:wait(1)
+			world.ask(me, "LobbyAsk", "invite", id)
+			world.ask(mate, "LobbyAsk", "accept", 1)
+			c:wait(3)
+			return mate
+		end
+		local function figures(): number
+			local count = 0
+			for _, thing in m.workspace.MenuPlace:GetChildren() do
+				count += if thing.Name == "Figure" then 1 else 0
+			end
+			return count
+		end
+		local function names(): string
+			local list = {}
+			for _, front in c:front() do
+				for _, element in front.sheet do
+					if element.text and string.match(element.text, "^Player[23]$") then
+						table.insert(list, element.text)
+					end
+				end
+			end
+			table.sort(list)
+			return table.concat(list, " ")
+		end
+		c:wait(3)
+		local before = figures()
+		join(2)
+		local third = join(3)
+		assert(figures() == before + 2, `{figures()} stand there`)
+		assert(names() == "Player2 Player3", names())
+		press(c, "go", "stash")
+		c:wait(0.3)
+		assert(figures() == before, "in front of what you wear")
+		m.key("Tab")
+		c:wait(1)
+		assert(figures() == before + 2)
+		world.quit(third)
+		c:wait(1)
+		assert(figures() == before + 1 and names() == "Player2")
+		world.ask(me, "LobbyAsk", "leave")
+		c:wait(1)
+		assert(figures() == before and names() == "")
+	end,
+
 	["on a phone the main menu opens at its buttons and can be moved"] = function()
 		local c = lobby(844, 390)
 		press(c, "back")

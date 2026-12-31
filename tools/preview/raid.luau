@@ -268,6 +268,10 @@ for page = 0, 4 do
 			},
 			backAt = 62,
 			mates = if page < 2 then 1 else 0,
+			squad = {
+				{ id = 2, name = "Mara Voss-Hollmann", how = "in" },
+				{ id = 3, name = "Jonas", how = "died" },
+			},
 		},
 		gained = 2380,
 	})
@@ -373,6 +377,7 @@ for page = 1, 4 do
 			haul = haul,
 			backAt = 62,
 			mates = if page == 1 then 1 else 0,
+			squad = { { id = 2, name = "Mika", how = "in" }, { id = 3, name = "Jonas", how = "lost" } },
 		},
 		gained = 3530,
 		grown = grown,
@@ -435,7 +440,7 @@ save(
 )
 screen.name = "ErenYfy"
 local MAIN = "#000 url(back-main.png) center/100% 100%"
-save("lobby-home", LobbyLayout.solve(lobby, screen), MAIN)
+save("lobby-home", LobbyLayout.solve(lobby, screen), "#000 url(back-main-1.png) center/100% 100%")
 save(
 	"lobby-return",
 	harness.shared("Raid/ReturnLayout").solve({
@@ -450,7 +455,7 @@ save(
 	TUNNEL
 )
 -- An invite over other pages, whose pictures are made before.
-save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../inv/stash.png) center/100% 100%")
+save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../ptr/traders-buy.png) center/100% 100%")
 save(
 	"invite-steps",
 	LobbyLayout.invite(lobby, width, height, true),

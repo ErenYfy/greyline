@@ -362,20 +362,22 @@ return {
 		local bare = Traders.worth(tinker, rifle)
 		mag.rounds = table.create(30, "ammo_556_fmj")
 		rifle.parts = { magazine = mag }
-		harness.near(
-			Traders.worth(tinker, rifle) - bare,
-			(whole("mag_ar556_30") + 30 * 90) * (0.5 + Traders.ALONE),
-			1e-6
-		)
+		harness.near(Traders.worth(tinker, rifle) - bare, (whole("mag_ar556_30") + 30 * 90) * 0.5, 1e-6)
 		mag.issued = true
 		harness.near(Traders.worth(tinker, rifle), bare, 1e-6)
 		local kit = new("medkit_field")
 		local whole = Traders.worth(medic, kit)
 		kit.uses = 30
 		assert(Traders.worth(medic, kit) < whole * 0.5)
+		-- Without quests they pay a little more for what comes from a raid.
+		local bought = Traders.worth(medic, new("bandage"))
+		local found = new("bandage")
+		found.found = true
+		harness.near(Traders.worth(medic, found), bought + 2500 * Traders.ALONE, 1e-6)
 	end,
 	["several things sell in one go, or none do"] = function()
 		local a, b, gun = new("bandage"), new("water_bottle"), new("ar556_sentry")
+		b.found = true
 		local mine = account({ a, b, gun })
 		assert(Deals.sell(mine, "ilse", { a.uid, gun.uid }, NOW, uid) == "unwanted")
 		assert(Deals.sell(mine, "ilse", { a.uid, a.uid }, NOW, uid) == "gone")
@@ -431,6 +433,7 @@ return {
 	end,
 	["the Broker trades in Crowns and changes money"] = function()
 		local coin = new("silver_coin")
+		coin.found = true
 		local mine = account({ coin, new("marks", 1350) })
 		assert(Deals.buy(mine, "broker", "crowns", 9, NOW, uid) == nil)
 		assert(count(mine.stash, "crowns") == 9 and count(mine.stash, "marks") < 135)

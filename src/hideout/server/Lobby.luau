@@ -13,7 +13,9 @@ local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Returning = require("./Returning")
 local Rosters = require(ServerScriptService.Common.Rosters)
+local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Saves = require(ServerScriptService.Common.Saves)
+local Sky = require(ReplicatedStorage.Shared.Sky)
 local Squads = require(ReplicatedStorage.Shared.Raid.Squads)
 local Travel = require(ServerScriptService.Common.Travel)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -35,8 +37,9 @@ local trips: { [Squads.Squad]: Trip } = {}
 local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
 local limit = RateLimiter.new(4, 8)
 
-local function say(player: Player, why: string)
-	Net.event("LobbyNo"):FireClient(player, why)
+-- `news` is nothing that went wrong.
+local function say(player: Player, why: string, news: boolean?)
+	Net.event("LobbyNo"):FireClient(player, why, news)
 end
 
 -- Kept for those who are away in a raid too.
@@ -105,6 +108,7 @@ local function view(player: Player): View?
 			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
 			else nil,
 		drifter = data and data.drifter,
+		late = squad.late == true,
 	}
 end
 
@@ -126,6 +130,39 @@ local function inSquad(squad: Squads.Squad): { Player }
 		end
 	end
 	return list
+end
+
+local function tellSquad(squad: Squads.Squad?, but: number, text: string)
+	for _, player in if squad then inSquad(squad) else {} do
+		if player.UserId ~= but then
+			say(player, text, true)
+		end
+	end
+end
+
+-- What the others have to know about what somebody just did.
+local function news(player: Player, name: string, arg: unknown, before: Squads.Squad?)
+	local me = player.UserId
+	local now, who = Squads.of(book, me), names[me] or "?"
+	if name == "accept" or name == "leave" then
+		tellSquad(before, me, `{who} left your squad`)
+	end
+	if name == "accept" then
+		tellSquad(now, me, `{who} is in your squad now`)
+	elseif name == "decline" then
+		local other = Players:GetPlayerByUserId(arg :: number)
+		if other then
+			say(other, `{who} doesn't want to right now`, true)
+		end
+	elseif name == "kick" then
+		local other = Players:GetPlayerByUserId(arg :: number)
+		if other then
+			say(other, "The leader took you out of the squad", true)
+		end
+	elseif name == "late" then
+		local clock = Sky.clock(Sky.hour(os.time() + Rules.GATHER, arg == true))
+		tellSquad(now, me, `Your leader picked another time: {clock}`)
+	end
 end
 
 local function release(squad: Squads.Squad)
@@ -227,6 +264,8 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 		return
 	end
 	local why: string?
+	local before = Squads.of(book, player.UserId)
+	local late = before ~= nil and before.late == true
 	if withPlayer[name] and Validate.integer(arg, -2 ^ 53, 2 ^ 53) then
 		why = withPlayer[name](player, arg :: number)
 	elseif alone[name] then
@@ -235,6 +274,8 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 		why = start(player, arg == true, false)
 	elseif name == "drift" and (arg == nil or type(arg) == "boolean") then
 		why = start(player, arg == true, true)
+	elseif name == "late" and type(arg) == "boolean" then
+		why = Squads.plan(book, player.UserId, arg)
 	elseif name == "ready" and type(arg) == "boolean" then
 		why = Squads.ready(book, player.UserId, arg)
 	else
@@ -242,6 +283,8 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	end
 	if why then
 		say(player, why)
+	elseif name ~= "late" or arg ~= late then
+		news(player, name, arg, before)
 	end
 	tellAll()
 end
@@ -294,6 +337,9 @@ local function leave(player: Player)
 		task.spawn(Rosters.leave, raid, id)
 	end
 	Squads.depart(book, id, toRaid, os.clock())
+	if squad and not toRaid then
+		tellSquad(squad, id, `{names[id] or "?"} left the game`)
+	end
 	if squad and trip and trip.going and #inSquad(squad) == 0 then
 		release(squad)
 	end
