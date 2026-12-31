@@ -145,9 +145,17 @@ return {
 		assert(dark == 0)
 		press(c, "go", "hideout")
 		c:wait(1)
+		-- Out of the world the clothes lose their pictures, so they are asked for again.
+		local figure, waits = c.m.client("Figure"), false
+		local frame = figure.frame
+		figure.frame = function(self: any, ...)
+			frame(self, ...)
+			waits = waits or (self.trader == nil and self.patient)
+		end
 		press(c, "go", "raid")
 		c:wait(0.5)
 		assert(dark == 1, "somebody black stands there")
+		assert(waits, "white clothes")
 		c:wait(3)
 		assert(dark == 0)
 		press(c, "go", "traders")
