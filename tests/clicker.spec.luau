@@ -47,7 +47,7 @@ return {
 		end
 	end,
 
-	["going round all pages leaves nothing behind"] = function()
+	["going round all pages leaves nothing behind"] = harness.story(function()
 		local c = lobby(1366, 768)
 		press(c, "back")
 		local function round()
@@ -80,9 +80,9 @@ return {
 		-- leaves behind would be there six times.
 		assert(c.m.alive < alive + 6 * 3, `{alive} are {c.m.alive} now`)
 		assert(c.m.connections == connections, "something still listens")
-	end,
+	end),
 
-	["the room behind a page is never put away and back in one frame"] = function()
+	["the room behind a page is never put away and back in one frame"] = harness.story(function()
 		for _, save in { "new", "some" } do
 			local c = clicker.new(3, 1920, 1080, save :: any)
 			local place = c.m.client("MenuPlace")
@@ -130,7 +130,7 @@ return {
 				look(page)
 			end
 		end
-	end,
+	end),
 
 	["it stays dark behind a page until the lamps shine, also after the hideout"] = function()
 		local c = lobby(1920, 1080)
@@ -145,9 +145,17 @@ return {
 		assert(dark == 0)
 		press(c, "go", "hideout")
 		c:wait(1)
+		-- Out of the world the clothes lose their pictures, so they are asked for again.
+		local figure, waits = c.m.client("Figure"), false
+		local frame = figure.frame
+		figure.frame = function(self: any, ...)
+			frame(self, ...)
+			waits = waits or (self.trader == nil and self.patient)
+		end
 		press(c, "go", "raid")
 		c:wait(0.5)
 		assert(dark == 1, "somebody black stands there")
+		assert(waits, "white clothes")
 		c:wait(3)
 		assert(dark == 0)
 		press(c, "go", "traders")
@@ -482,7 +490,7 @@ return {
 		assert(button(c, "set", 1) == nil)
 	end,
 
-	["a trader writes, and the letter leads to the quest"] = function()
+	["a trader writes, and the letter leads to the quest"] = harness.story(function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
 		c:wait(3)
@@ -509,7 +517,7 @@ return {
 			end
 		end
 		assert(c.at == "quests", `{c.at} is open and not the quests`)
-	end,
+	end),
 
 	["the handbook leads to the trader and to the market"] = function()
 		local c = lobby(1920, 1080)
@@ -581,7 +589,7 @@ return {
 		assert(button(c, "treat", "leftArm") == nil and button(c, "go", "stash"), "asked twice")
 	end,
 
-	["traders open with all of them, and back leads there again"] = function()
+	["traders open with all of them, and back leads there again"] = harness.story(function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
 		press(c, "go", "traders")
@@ -601,7 +609,7 @@ return {
 		assert(screen.keeper() == "ilse" and screen.back() and screen.keeper() == nil)
 		screen.open("ilse/")
 		assert(not screen.back(), "one never saw them all")
-	end,
+	end),
 
 	["a finger on a key in the settings doesn't lock the page"] = function()
 		local c = lobby(844, 390)

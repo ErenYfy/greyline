@@ -5,6 +5,7 @@
 -- uses a wide screen up to its edges.
 local Awards = require("./Awards")
 local Boards = require("./Boards")
+local Features = require("../Features")
 local Items = require("../Items")
 local Levels = require("./Levels")
 local Letters = require("../Menu/Letters")
@@ -122,8 +123,14 @@ local function figures(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 	local enemies, players = Record.killed(record)
 	local out = if record.raids > 0 then math.floor(record.outs / record.raids * 100 + 0.5) else 0
 	local done = 0
-	for _, quest in Quests.list do
-		done += if Quests.done(progress, quest.id) then 1 else 0
+	if Features.quests then
+		for _, quest in Quests.list do
+			done += if Quests.done(progress, quest.id) then 1 else 0
+		end
+	else
+		for _ in Awards.reached(progress) do
+			done += 1
+		end
 	end
 	local list = {
 		{ Sheet.number(record.raids), "Raids" },
@@ -131,7 +138,7 @@ local function figures(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 		{ PlayerLayout.time(record.seconds), "In raids" },
 		{ Sheet.number(enemies), "Enemies killed" },
 		{ Sheet.number(players), "Players killed" },
-		{ `{done}`, "Quests finished" },
+		{ `{done}`, if Features.quests then "Quests finished" else "Awards" },
 	}
 	local gap, h = math.floor(8 * s), math.floor(104 * s)
 	local w = (at.w - gap * (#list - 1)) // #list
@@ -306,7 +313,7 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 	local s = at.s
 	local got = 0
 	local open: { Near } = {}
-	for i, award in Awards.list do
+	for i, award in Awards.all() do
 		local now, done = Awards.at(award, progress)
 		if done then
 			got += 1
@@ -318,7 +325,7 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 		local one, two = a.now / a.award.goal, b.now / b.award.goal
 		return if one == two then a.place < b.place else one > two
 	end)
-	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Next awards", `{got} of {#Awards.list}`)
+	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Next awards", `{got} of {#Awards.all()}`)
 	local button, gap = math.floor(48 * s), math.floor(6 * s)
 	-- A taller screen shows more of them, not bigger ones.
 	local rows = math.max(4, math.floor((at.bottom - button - y) / (100 * s + gap)))
@@ -514,16 +521,16 @@ local ACROSS = 3
 local function awards(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	local s = at.s
 	local got = 0
-	for _, award in Awards.list do
+	for _, award in Awards.all() do
 		local _, done = Awards.at(award, progress)
 		got += if done then 1 else 0
 	end
-	local top = Look.heading(sheet, at.x, at.y, at.w, s, "Awards", `{got} of {#Awards.list}`) + 6 * s
+	local top = Look.heading(sheet, at.x, at.y, at.w, s, "Awards", `{got} of {#Awards.all()}`) + 6 * s
 	local gap = math.floor(10 * s)
-	local rows = math.ceil(#Awards.list / ACROSS)
+	local rows = math.ceil(#Awards.all() / ACROSS)
 	local w = (at.w - gap * (ACROSS - 1)) // ACROSS
 	local h = math.floor(math.min(112 * s, (at.bottom - top + gap) / rows - gap))
-	for i, award in Awards.list do
+	for i, award in Awards.all() do
 		local x = at.x + (i - 1) % ACROSS * (w + gap)
 		local y = top + (i - 1) // ACROSS * (h + gap)
 		local now, done = Awards.at(award, progress)

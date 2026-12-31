@@ -103,7 +103,7 @@ end
 
 function MailScreen.start()
 	Net.event("Mail").OnClientEvent:Connect(function(new: { Mail.Letter }, already: { [string]: number })
-		list, read = new, already
+		list, read = Mail.shown(new), already
 		if open then
 			if from == nil then
 				look(list[#list] and list[#list].from)

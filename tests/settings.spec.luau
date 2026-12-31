@@ -116,7 +116,7 @@ return {
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 39)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 36)
 			assert(seen.detail == 4 and seen.grass == 4 and seen.speedShown == 2)
 		end
 	end,

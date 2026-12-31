@@ -176,7 +176,7 @@ return {
 			assert(placed.item.id ~= "ammo_556_fmj" or placed.item.count <= 60)
 		end
 	end,
-	["a level has to be reached first"] = function()
+	["a level has to be reached first"] = harness.story(function()
 		local mine = account({ new("marks", 400000) })
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == "level")
 		local record = mine.traders.ilse
@@ -192,8 +192,8 @@ return {
 		mine.progress.quests.ilse_pharmacy = { counts = {}, done = true }
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)
 		assert(Deals.level(nil, nil, "ilse") == 1)
-	end,
-	["some things need a finished quest, and the quest exists"] = function()
+	end),
+	["some things need a finished quest, and the quest exists"] = harness.story(function()
 		Here.set(function(name)
 			return if name == "Places" then "station_street,miners_flats,station" else nil
 		end)
@@ -226,8 +226,8 @@ return {
 		Here.set(function()
 			return nil
 		end)
-	end,
-	["rounds that go through armor all wait for a quest"] = function()
+	end),
+	["rounds that go through armor all wait for a quest"] = harness.story(function()
 		for _, trader in Traders.list do
 			for _, offer in Traders.offers(trader.id) do
 				local def = Items.get(offer.item)
@@ -236,8 +236,8 @@ return {
 				end
 			end
 		end
-	end,
-	["on every map a locked thing waits for a quest that map has"] = function()
+	end),
+	["on every map a locked thing waits for a quest that map has"] = harness.story(function()
 		for _, places in
 			{ "", "station_street", "station_street,miners_flats", "station_street,miners_flats,station" }
 		do
@@ -260,7 +260,7 @@ return {
 		Here.set(function()
 			return nil
 		end)
-	end,
+	end),
 	["no quest needs what only opens after it"] = function()
 		local function before(id: string, seen: { [string]: boolean }): { [string]: boolean }
 			local quest = Quests.get(id)

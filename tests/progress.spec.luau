@@ -1,6 +1,7 @@
 --!strict
 -- Player levels, the quests and their rules, and the quest screen.
 local harness = require("./harness")
+harness.shared("Features").quests = true -- how they work once the story is there
 local Daily = harness.shared("Progress/Daily")
 local Extracts = harness.shared("Raid/Extracts")
 local Here = harness.shared("Map/Here")

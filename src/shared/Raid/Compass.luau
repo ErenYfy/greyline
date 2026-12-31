@@ -15,7 +15,6 @@ local Compass = {}
 local WIDE = 440 -- pixels
 local SPAN = 120 -- degrees across the strip
 local TOP = 16
-local DARK = 0.4 -- how much is seen through it
 local TICK = 15 -- degrees between two marks
 local SQUAD = { 134, 178, 128 } -- like the names above them
 local WINDS: { [number]: string } =
@@ -43,41 +42,22 @@ function Compass.solve(view: View): Sheet.Sheet
 		local off = Compass.off(view.look, bearing)
 		return if math.abs(off) <= SPAN / 2 then middle + off / SPAN * WIDE else nil
 	end
-	-- Soft to both sides, so it doesn't cover the view, and what comes in or goes
-	-- out there is thin as well.
-	local half = WIDE / 2
-	Sheet.box(sheet, middle - half, TOP, half / 2, 30, Style.back, DARK)
-	sheet[#sheet].fades = "left"
-	Sheet.box(sheet, middle - half / 2, TOP, half, 30, Style.back, DARK)
-	Sheet.box(sheet, middle + half / 2, TOP, half / 2, 30, Style.back, DARK)
-	sheet[#sheet].fades = "right"
+	-- Soft to both sides, so it doesn't cover the view.
+	Sheet.box(sheet, middle - WIDE / 2, TOP, WIDE, 30, Style.back, 0.45)
 	for bearing = 0, 360 - TICK, TICK do
 		local x = at(bearing)
 		if x then
-			local thin = math.clamp((math.abs(x - middle) / half - 0.74) / 0.24, 0, 1)
 			local wind = WINDS[bearing]
-			if thin >= 1 then
-				continue
-			elseif wind then
+			if wind then
 				local main = #wind == 1
-				table.insert(
-					sheet,
-					{
-						x = x - 20,
-						y = TOP - 1,
-						w = 40,
-						h = 30,
-						text = wind,
-						look = true,
-						size = if main then 24 else 19,
-						bold = main,
-						align = "middle",
-						colour = Style.text,
-						fade = thin,
-					} :: Sheet.Element
-				)
+				Sheet.text(sheet, x - 20, if main then TOP + 3 else TOP + 5, 40, wind, {
+					size = if main then 16 else 13,
+					bold = main,
+					align = "middle",
+					colour = Style.text,
+				})
 			else
-				Sheet.box(sheet, x, TOP + 9, 1, 8, Style.text, thin)
+				Sheet.box(sheet, x, TOP + 9, 1, 8, Style.text)
 			end
 		end
 	end
@@ -87,9 +67,7 @@ function Compass.solve(view: View): Sheet.Sheet
 		Sheet.box(sheet, middle + off / SPAN * WIDE - 3, TOP + 24, 6, 6, SQUAD)
 		sheet[#sheet].round = 3
 	end
-	-- Where you look: with a dark edge, for a pale sky.
-	Sheet.box(sheet, middle - 2, TOP + 29, 5, 10, Style.back, 0.3)
-	Sheet.box(sheet, middle - 1, TOP + 30, 3, 8, Style.accent)
+	Sheet.box(sheet, middle - 1, TOP + 30, 2, 6, Style.accent)
 	Sheet.dim(sheet, 1 - 0.3 * (view.night or 0)) -- like everything else, see HudLayout.NIGHT
 	return sheet
 end

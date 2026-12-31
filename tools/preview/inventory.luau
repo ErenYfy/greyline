@@ -257,6 +257,7 @@ else
 		found(new("fuel_canister")),
 		found(new("optic_holo_box")),
 		found(new("coffee_can")),
+		found(new("ammobox_545")),
 	})
 	-- As somebody sees it who is at the rig and has the backpack still to do.
 	local pack, pills = new("daypack"), new("painkillers")
@@ -289,6 +290,9 @@ local layout = Layout.solve({
 	opened = opened,
 	scroll = {},
 	needed = function(item)
+		if not harness.shared("Features").quests then
+			return false
+		end
 		return item.id == "car_battery" or item.id == "data_drive"
 	end,
 	wanted = function(item)
@@ -366,16 +370,23 @@ if scene == "map" then
 			{ name = "Roadblock", x = 16, z = 421, open = true, note = "3,000 Marks" },
 			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
 		},
-		quests = {
-			{
-				text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
-				count = "0/1",
-				x = -12,
-				z = 303,
+		quests = if not harness.shared("Features").quests
+			then {}
+			else {
+				{
+					text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
+					count = "0/1",
+					x = -12,
+					z = 303,
+				},
+				{
+					text = "Take a picture in the burnt house in Station Street",
+					count = "0/1",
+					x = 48,
+					z = 311,
+				},
+				{ text = "Kill 10 drifters", count = "4/10" },
 			},
-			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 48, z = 311 },
-			{ text = "Kill 10 drifters", count = "4/10" },
-		},
 	}
 end
 local sheets = InventorySheet.build(layout, {

@@ -64,7 +64,7 @@ return {
 		end
 	end,
 
-	["it knows who sells a thing and what it is for"] = function()
+	["it knows who sells a thing and what it is for"] = harness.story(function()
 		assert(#Handbook.sold("copper_wire") > 0)
 		local needed = Handbook.needed("copper_wire", nil, Hideout.new())
 		assert(needed[1].state == "now", "the generator needs it first")
@@ -87,7 +87,7 @@ return {
 				end
 			end
 		end
-	end,
+	end),
 
 	["every item's page fits on every screen"] = function()
 		for _, size in { { 1920, 1080 }, { 1280, 720 }, { 2560, 1080 }, { 1096, 663 } } do

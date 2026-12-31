@@ -4,6 +4,7 @@
 -- doesn't say where you are: read the names of the houses. Pure, in pixels of the
 -- whole screen.
 local Charts = require("../Map/Charts")
+local Features = require("../Features")
 local Look = require("./Look")
 local Paper = require("./Paper")
 local Sheet = require("./Sheet")
@@ -154,8 +155,8 @@ local function about(plot: Paper.Plot, chart: Charts.Chart)
 			"Fence",
 			"Closed off",
 			"Way out",
-			"Quest",
-		}
+			if Features.quests then "Quest" else nil,
+		} :: { string }
 	do
 		local to, middle = x + wide, x + wide / 2
 		if text == "Open house" or text == "Locked house" then
@@ -390,6 +391,9 @@ function MapSheet.build(input: Input): Sheet.Sheet
 			colour = if way.open then Look.good else Look.dim,
 			align = "right",
 		}) + px(4)
+	end
+	if not Features.quests then
+		return sheet
 	end
 	ny = Look.heading(sheet, nx, ny + px(26), notesW, s, "Quests here")
 	if #input.quests == 0 then

@@ -1,6 +1,7 @@
 --!strict
 -- Everybody somebody killed in a raid, as it is told when they are out, and what
 -- the raid was worth in experience, point by point.
+local Features = require("../Features")
 local Levels = require("../Progress/Levels")
 local Sheet = require("../Menu/Sheet")
 local Zones = require("../Health/Zones")
@@ -31,7 +32,7 @@ end
 function Kills.gains(list: { Kill }, time: number?, found: number, gained: number): { Gain }
 	local kills, heads, bodies = 0, 0, 0
 	for _, kill in list do
-		local head = if kill.zone == "head" and kill.xp > 0 then Levels.HEAD else 0
+		local head = if kill.zone == "head" and kill.xp > 0 then Levels.head() else 0
 		kills += kill.xp - head
 		if kill.xp > 0 then
 			bodies += 1
@@ -50,9 +51,13 @@ function Kills.gains(list: { Kill }, time: number?, found: number, gained: numbe
 	end
 	add("Got out alive", if time and time < Levels.QUICK then "Quick run" else "", out)
 	add("Kills", tostring(bodies), kills)
-	add("Hits to the head", tostring(heads), heads * Levels.HEAD)
+	add("Hits to the head", tostring(heads), heads * Levels.head())
 	add("Things brought out", `{Sheet.number(found)} Marks`, loot)
-	add("Quests and bonuses", "", gained - kills - heads * Levels.HEAD - out - loot)
+	add(
+		if Features.quests then "Quests and bonuses" else "Bonuses",
+		"",
+		gained - kills - heads * Levels.head() - out - loot
+	)
 	return rows
 end
 

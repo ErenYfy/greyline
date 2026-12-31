@@ -48,7 +48,7 @@ local function home(sheet: Sheet.Sheet, view: View?, screen: Screen, at: Column)
 		action = { name = "step", arg = "who" },
 	})
 	y += tall + 22 * s
-	for _, page in Look.pages do
+	for _, page in Look.big() do
 		Look.button(sheet, x, y, at.w - 60 * s, 72 * s, s, {
 			text = page.text,
 			size = 44,
