@@ -30,6 +30,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Kickback = require(ReplicatedStorage.Shared.View.Kickback)
 local Mover = require("./Mover")
+local Nerves = require("./Effects/Nerves")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
@@ -42,12 +43,14 @@ local Rest = require(ReplicatedStorage.Shared.Guns.Rest)
 local Steady = require(ReplicatedStorage.Shared.Guns.Steady)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
+local Screen = require("./Health/Screen")
 local Settings = require("./Settings")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SightGlass = require("./SightGlass")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Sleeves = require("./Sleeves")
+local Strain = require(ReplicatedStorage.Shared.Effects.Strain)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
@@ -68,7 +71,7 @@ local CHECK_TURN = 0.3 -- seconds to hold the gun up
 local SEATED = Vector3.new(-0.32, 0.12, 0.5) -- radians a second, as the sights come to rest
 local SEATED_BACK = 0.35 -- studs a second
 local FLOOR = 12 -- studs down; from higher up a magazine isn't heard landing
-local STRUCK = 1.6 -- radians a second a bullet knocks the gun about
+local TREMBLE, TREMBLE_AIMED = 0.55, 0.1 -- degrees, at the worst of it
 
 type Held = {
 	lamps: { GunLamps.Lamp },
@@ -638,14 +641,13 @@ local function nod(camera: Camera)
 	nodded = head.pitch
 end
 
--- Something hit the player: the gun goes with them. 1 is a rifle round.
-function GunController.jolt(strength: number)
-	local side = if math.random() < 0.5 then -1 else 1
-	Kickback.knock(
-		kickback,
-		Vector3.new(-0.5 - math.random() * 0.5, side * (0.5 + math.random() * 0.5), side) * STRUCK * strength,
-		strength
-	)
+-- How hands shake after being shot at: the gun hangs in them, or sits firmer in
+-- the shoulder.
+local function tremble(now: number, shown: number, seen: number): CFrame
+	local shakes = Strain.tremble(now, Nerves.shock()) * math.rad(TREMBLE + (TREMBLE_AIMED - TREMBLE) * shown)
+	-- Through strong glass the same shaking would look many times as wild.
+	shakes *= math.min(1, seen ^ 0.5) * (1 - 0.6 * rest)
+	return CFrame.Angles(shakes.X, shakes.Y, shakes.Z)
 end
 
 local usualField = 0 -- the last one from the settings that the camera got
@@ -724,7 +726,7 @@ function GunController.step(dt: number)
 		away = stowed,
 		reload = reload,
 		cycle = cycle,
-		sway = Sway.step(
+		sway = Screen.arms(shown) * tremble(now, shown, seen) * Sway.step(
 			sway,
 			camera.CFrame.Rotation,
 			Mover.velocity,

@@ -693,6 +693,38 @@ recipes.raindrop = {
 	},
 }
 
+-- Crumbs of a wall that fly past the eyes of whoever stands beside the hole.
+recipes.grit = {
+	puffs = {
+		{
+			picture = "glow",
+			count = 14,
+			life = { 0.12, 0.3 },
+			speed = { 14, 30 },
+			spread = 24,
+			size = { { 0, 0.035 }, { 1, 0.03 } },
+			clear = { { 0, 0.15 }, { 0.8, 0.35 }, { 1, 1 } },
+			colour = { { 178, 170, 158 } },
+			drag = 2,
+			rise = -12,
+			tint = 0.6,
+		},
+		{
+			picture = "smoke",
+			count = 3,
+			life = { 0.35, 0.8 },
+			speed = { 4, 9 },
+			spread = 30,
+			size = { { 0, 0.3 }, { 1, 1.9 } },
+			clear = { { 0, 0.55 }, { 0.4, 0.8 }, { 1, 1 } },
+			colour = { { 190, 184, 172 } },
+			drag = 3,
+			spin = { -40, 40 },
+			tint = 0.5,
+		},
+	},
+}
+
 -- The end of a burning flare: a short white-hot jet, sparks, thin smoke in its light.
 recipes.flare = {
 	puffs = {

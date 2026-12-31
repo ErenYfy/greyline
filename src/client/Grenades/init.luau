@@ -22,6 +22,7 @@ local Sfx = require("./Sfx")
 
 local Grenades = {}
 
+local SPENT_TUBE = Color3.fromRGB(96, 118, 84)
 local LABEL_TIME = 2.5
 local SPENT = 20 -- seconds an empty flare or stick still lies there
 local TUMBLE = Vector3.new(9, 3, 5) -- radians per second in the air
@@ -77,6 +78,7 @@ local function stepHand(h: Hand, now: number, camera: Camera, dt: number)
 			h.pinOut = true
 			if light then
 				h.glow = Glows.own(h.kind)
+				h.view:shine("Item_Tube", light.colour)
 			else
 				Sfx.at(HandSounds.pin, camera.CFrame.Position, 0.6, 60)
 			end
@@ -186,6 +188,7 @@ function Grenades.start()
 				view:hide(piece)
 			end
 			if kind.light then
+				view:shine("Item_Tube", kind.light.colour)
 				Sfx.at(HandSounds.swing_light, position, 0.4, 80)
 			else
 				Sfx.at(HandSounds.lever, position, 0.5, 80)
@@ -208,6 +211,9 @@ function Grenades.start()
 				Glows.rests(position, lies)
 				task.delay(kind.light.seconds + SPENT, function()
 					live.view:destroy()
+				end)
+				task.delay(kind.light.seconds, function()
+					live.view:shine("Item_Tube", SPENT_TUBE)
 				end)
 			elseif kind and kind.kind == "smoke" then
 				-- The can lies there as long as it smokes.

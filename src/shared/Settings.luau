@@ -10,6 +10,8 @@ export type Settings = {
 	menu: number,
 	fov: number, -- how wide the view is, in degrees
 	bob: number, -- how much the head goes with every step, 0 to 1
+	hits: number, -- how far a hit throws the view
+	fear: number, -- how dark it gets under fire
 	aimPress: boolean, -- one press aims and the next one stops
 	leanPress: boolean,
 	runPress: boolean,
@@ -103,6 +105,26 @@ Settings.VIEW = {
 		name = "Head movement",
 		hint = "How much the view moves with every step",
 		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "hits",
+		name = "Being hit",
+		hint = "How far a hit throws the view. Turned down, the gun takes the knock",
+		from = 0.2,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "fear",
+		name = "Under fire",
+		hint = "How dark and blurred it gets when bullets pass close",
+		from = 0.3,
 		to = 1,
 		step = 0.05,
 		usual = 1,
