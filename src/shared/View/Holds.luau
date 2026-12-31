@@ -64,27 +64,27 @@ local holds: { [string]: Hold } = {
 		},
 	},
 	pistol = {
-		-- Close, and near the middle: far to the side it looks turned left, though
-		-- it points at the middle of the view.
-		hip = { grip = Vector3.new(0.2, -0.57, -0.95), turn = Vector3.new(0, 0, 0) },
+		-- Near the middle: far to the side it looks turned left, though it points at
+		-- the middle of the view. Any closer and the gloves are all one sees.
+		hip = { grip = Vector3.new(0.27, -0.69, -1.13), turn = Vector3.new(0, 0, 0) },
 		sprint = { grip = Vector3.new(0.22, -0.98, -1.05), turn = Vector3.new(-18, 24, 0) },
 		reload = { grip = Vector3.new(0.12, -0.22, -1.38), turn = Vector3.new(18, 22, -48) },
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
 		away = { grip = Vector3.new(0.62, -2.3, -0.35), turn = Vector3.new(-62, -8, 6) },
 		eyeRelief = 1.2,
-		-- Both forearms lie flat and side by side under the gun, the grip between
-		-- them, and the eye looks down on the backs of the hands.
-		trigger = Vector3.new(0.09, 0, -0.18),
-		support = Vector3.new(-0.19, -0.03, -0.2),
+		-- The hands close in from both sides, low enough for the grip to show between
+		-- them, and the eye looks down on their backs.
+		trigger = Vector3.new(0.1, -0.08, -0.13),
+		support = Vector3.new(-0.17, -0.12, -0.05),
 		-- Most of it is in the grip: the palm pushes the foot.
 		magazine = Vector3.new(0, 0, -0.08),
 		right = {
-			shoulder = Vector3.new(0.76, -0.5, 0.9),
+			shoulder = Vector3.new(1.15, -0.9, 0.5),
 			pole = Vector3.new(0.1, -1, 0),
 			back = Vector3.yAxis,
 		},
 		left = {
-			shoulder = Vector3.new(-0.08, -0.54, 0.89),
+			shoulder = Vector3.new(-0.5, -1.02, 0.5),
 			pole = Vector3.new(0.2, -1, 0),
 			back = Vector3.yAxis,
 		},
