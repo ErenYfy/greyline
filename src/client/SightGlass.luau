@@ -1,12 +1,14 @@
 --!strict
 -- Draws the lit mark in the sight of the gun in one's own hands. What it is and
 -- where it stands is in shared/View/Reticle.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Reticle = require(ReplicatedStorage.Shared.View.Reticle)
 local Scopes = require(ReplicatedStorage.Shared.View.Scopes)
+local VisionRules = require(ReplicatedStorage.Shared.Wear.Vision)
 
 export type SightGlass = {
 	pane: Part,
@@ -26,6 +28,9 @@ SightGlass.__index = SightGlass
 local LENS: { [string]: boolean } = { Lens = true, Glass = true }
 local CANVAS = 1000 -- pixels across the longer side
 local BEFORE = 0.003 -- studs in front of the lens
+-- How brightly it shines, at noon and in the dark. Any more by day and the red turns
+-- pale, any more at night and it blinds.
+local NOON, DARK = 2, 0.7
 local STEP = 0.02 -- drawn again when its size is off by this share
 
 local function bar(parent: Instance, colour: Color3): Frame
@@ -103,7 +108,6 @@ function SightGlass.new(gun: Guns.Gun, model: GunModel.GunModel): SightGlass?
 	gui.Active = false
 	local look = Reticle.mark(gun.sight or ids[which])
 	gui.LightInfluence = 0
-	gui.Brightness = 4
 	gui.Parent = pane
 	local mark = Instance.new("Frame")
 	mark.BackgroundTransparency = 1
@@ -128,6 +132,7 @@ end
 function SightGlass.step(self: any, gunFrame: CFrame, world: CFrame, wide: number)
 	local glass: Reticle.Glass = self.glass
 	self.pane.CFrame = world * CFrame.new(glass.at + Vector3.new(0, 0, BEFORE))
+	self.gui.Brightness = DARK + (NOON - DARK) * VisionRules.daylight(Lighting.ClockTime)
 	local at, away = Reticle.place(self.gun, glass, gunFrame)
 	self.gui.Enabled = at ~= nil
 	if at == nil then

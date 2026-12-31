@@ -24,21 +24,21 @@ export type Glass = { at: Vector3, wide: number, high: number } -- the side towa
 
 local Reticle = {}
 
-local RED = { 255, 44, 30 }
+local RED = { 255, 20, 10 }
 
 local RING: Mark = {
-	dot = 0.22,
+	dot = 0.28,
 	ring = 1.45,
-	thick = 0.13,
+	thick = 0.17,
 	lines = {
-		{ x = 0, y = 0.86, w = 0.12, h = 0.24 },
-		{ x = 0, y = -0.86, w = 0.12, h = 0.24 },
-		{ x = 0.86, y = 0, w = 0.24, h = 0.12 },
-		{ x = -0.86, y = 0, w = 0.24, h = 0.12 },
+		{ x = 0, y = 0.86, w = 0.16, h = 0.24 },
+		{ x = 0, y = -0.86, w = 0.16, h = 0.24 },
+		{ x = 0.86, y = 0, w = 0.24, h = 0.16 },
+		{ x = -0.86, y = 0, w = 0.24, h = 0.16 },
 	},
 	colour = RED,
 }
-local DOT: Mark = { dot = 0.3, lines = {}, colour = RED }
+local DOT: Mark = { dot = 0.38, lines = {}, colour = RED }
 
 function Reticle.mark(id: string): Mark
 	return if string.find(id, "holo", 1, true) then RING else DOT
