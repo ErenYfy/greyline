@@ -7,6 +7,9 @@ type Item = ItemTypes.Item
 
 local Written = {}
 
+-- In the menus somebody has the first of these in the hands.
+Written.HELD = { "primary", "secondary", "holster" }
+
 local function list(item: Item, path: string, into: { string })
 	for slot, part in item.parts or {} do
 		local way = path .. slot

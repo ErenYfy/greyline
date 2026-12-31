@@ -86,7 +86,7 @@ Market.SHELVES = {
 	{ id = "armor", name = "Armor" },
 	{ id = "worn", name = "Clothing" },
 	{ id = "bag", name = "Rigs and bags" },
-	{ id = "medical", name = "Medical" },
+	{ id = "medical", name = "Medicine" },
 	{ id = "food", name = "Food" },
 	{ id = "other", name = "Other" },
 }

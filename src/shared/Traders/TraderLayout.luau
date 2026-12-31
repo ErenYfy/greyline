@@ -610,7 +610,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			if stock > 0 then `{Sheet.number(stock)} left` else "Sold out",
 			{ size = Look.small, colour = Look.dim, align = "right" }
 		)
-		step(plus - amountW - countH, "-", view.count - more)
+		step(plus - amountW - countH, "−", view.count - more)
 		Page.word(sheet, plus - amountW, countY, amountW, countH, s, Sheet.number(view.count), {
 			size = 30,
 			bold = true,
@@ -636,7 +636,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			part(
 				paid + (i - 1) * px(PART),
 				want.id,
-				`{need} x {thing.name}`,
+				`{need} × {thing.name}`,
 				`You have {have}`,
 				if have >= need then Look.good else Look.bad
 			)
@@ -670,7 +670,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		})
 		Look.lookup(sheet, x, at, w, pictureH, def.id)
 		at += pictureH + px(12)
-		local name = if total > 1 then `{Sheet.number(total)} x {def.name}` else def.name
+		local name = if total > 1 then `{Sheet.number(total)} × {def.name}` else def.name
 		local letters = math.min(34, 34 * w / math.max(1, Look.width(name, 34, s)))
 		at = Look.words(sheet, x, at, w, s, name, { size = letters, bold = true }) + px(4)
 		for _, line in lines do

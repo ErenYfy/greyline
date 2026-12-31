@@ -40,6 +40,7 @@ export type Name =
 	| "RaidExit" -- server to owner: the extract they stand in and what it says, nil when outside
 	| "RaidUse" -- client: open, pay or call at the extract I stand in
 	| "RaidResult" -- server to owner: how it ended, see RaidFlow.Result
+	| "RaidSquad" -- server to owner: after RaidResult, what became of the others since
 	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
 	| "RaidSeen" -- client: the raid is on the screen now, see client/Curtain
 	| "RaidLeave" -- client: done with the result, back to the lobby
@@ -120,6 +121,7 @@ local NAMES: { Name } = {
 	"RaidResult",
 	"RaidSeen",
 	"RaidLeave",
+	"RaidSquad",
 	"RaidWatch",
 	"LobbyState",
 	"LobbyAsk",

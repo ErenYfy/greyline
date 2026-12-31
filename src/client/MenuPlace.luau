@@ -7,17 +7,20 @@ local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Figure = require("./Figure")
+local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Models = require("./Models")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Speed = require("./Speed")
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 local Traders = require(ReplicatedStorage.Shared.Traders)
+local Wear = require("./Wear")
 
 local MenuPlace = {}
 
 local LAMPS = 1.5 -- seconds until lamps shine on what the camera has just come to
 local LATE = 6 -- seconds after which they are shown as they are, whatever is still missing
 local FADE = 0.4 -- seconds the dark takes to go
+local APART = 3 -- seconds after which the squad's clothes may have lost their pictures
 local FLY = 0.55 -- seconds from one view to the next
 
 -- In a raid it stands far above the map.
@@ -39,11 +42,12 @@ type Place = {
 	asked: boolean,
 	figure: Figure.Figure?,
 	drifter: Figure.Figure?,
+	mates: { [string]: Figure.Figure }, -- by user id
 	since: number?, -- when it was put into the world
 }
 
 local function empty(at: CFrame): Place
-	return { at = at, root = nil, asked = false, figure = nil, drifter = nil, since = nil }
+	return { at = at, root = nil, asked = false, figure = nil, drifter = nil, mates = {}, since = nil }
 end
 
 local lobby = empty(CFrame.identity)
@@ -52,6 +56,9 @@ local stalls: { [string]: Place } = {} -- by trader
 for i, one in Traders.list do
 	stalls[one.id] = empty(STALLS[(i - 1) % #STALLS + 1])
 end
+local squad: { Going.Mate } = {} -- who stands around you
+local together = false -- and is seen
+local parted = 0 -- since when they aren't
 local setUp = 0 -- when the last stall was
 local dark, darkAt = 1, 0 -- how dark it still is, and since when
 local home = false -- that one is meant now
@@ -191,6 +198,9 @@ function MenuPlace.hide()
 		for _, figure in { place.figure, place.drifter } :: { Figure.Figure } do
 			figure:away()
 		end
+		for _, figure in place.mates do
+			figure:away()
+		end
 		place.since = nil
 	end
 	shown = nil
@@ -199,6 +209,49 @@ function MenuPlace.hide()
 	if camera then
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = 70
+	end
+end
+
+-- Who of the squad stands around you from the next frame on, and whether this view
+-- has them in it.
+function MenuPlace.squad(mates: { Going.Mate }, seen: boolean)
+	squad, together = mates, seen
+end
+
+local function around(place: Place, alone: boolean?)
+	if place ~= lobby then
+		return
+	end
+	local here: { [string]: boolean } = {}
+	local seen = together and not alone
+	local long = os.clock() - parted > APART
+	parted = if seen then math.huge elseif parted == math.huge then os.clock() else parted
+	for i, mate in squad do
+		local id = tostring(mate.member.id)
+		here[id] = true
+		local figure = place.mates[id]
+		if figure == nil then
+			if place.root == nil then
+				continue
+			end
+			figure = Figure.new(place.root :: Folder, id, true)
+			place.mates[id] = figure
+		end
+		figure.side, figure.back = mate.side, mate.back
+		if seen then
+			if long then
+				figure:away()
+			end
+			figure:frame(os.clock() + i * 1.7) -- nobody breathes as another
+		end
+		figure:show(seen)
+	end
+	Wear.beside(here)
+	for id, figure in place.mates do
+		if not here[id] then
+			figure:destroy()
+			place.mates[id] = nil
+		end
 	end
 end
 
@@ -264,6 +317,7 @@ function MenuPlace.frame(
 		place.figure:frame(os.clock(), turn)
 		place.figure:show(not alone)
 	end
+	around(place, alone)
 	-- The drifter gets dressed behind your back, so that nobody sees them half done.
 	local early = trader == nil and not home and not alone and MenuPlace.lit()
 	if (drifter or early) and place.root and place.drifter == nil then

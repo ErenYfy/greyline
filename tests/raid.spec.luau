@@ -402,6 +402,11 @@ return {
 		}
 		local result = { outcome = "extracted", exit = "Rail Tunnel", time = 900, players = 1, enemies = 2 }
 		result.found, result.backAt, result.mates = 100, 12, 3
+		result.squad = {
+			{ id = 2, name = "Mara Voss-Hollmann", how = "in" },
+			{ id = 3, name = "Jonas", how = "lost" },
+			{ id = 4, name = "Lena", how = "died" },
+		}
 		result.haul = {}
 		for _ = 1, 20 do
 			table.insert(result.haul, { id = "bandage", count = 3, worth = 5 })
@@ -518,12 +523,29 @@ return {
 			local at: { [string]: any } = {}
 			for _, e in LobbyLayout.solve(view, screen) do
 				if e.text then
-					at[e.text] = e
+					at[e.text] = at[e.text] or e -- it stands at their feet too
 				end
 			end
 			local soldier, owner = at["Old Tom"], at["Mate"]
 			assert(soldier.x + soldier.w <= owner.x and soldier.size > owner.size)
 			assert(owner.x + owner.w <= at["Remove"].x)
+			-- The names under the squad are on nothing that can be clicked.
+			for _, step in { "ready", false } do
+				local all =
+					LobbyLayout.solve(view, setmetatable({ step = step or nil }, { __index = screen }))
+				for _, name in all do
+					if name.text ~= "Old Tom" or name.align ~= "middle" then
+						continue
+					end
+					for _, e in all do
+						local apart = e.x + e.w <= name.x
+							or name.x + name.w <= e.x
+							or e.y + e.h <= name.y
+							or name.y + name.h <= e.y
+						assert(not e.action or apart, `{size[1]}: {e.text} is under a name`)
+					end
+				end
+			end
 			-- Alone you can also go as a drifter.
 			local squad = view.squad
 			view.squad, view.drifter = { squad[1] }, { standing = 1, readyAt = -5 }

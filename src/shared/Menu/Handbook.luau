@@ -32,7 +32,7 @@ local SHELVES = {
 	{ id = "gun", name = "Guns", kinds = { "gun" } },
 	{ id = "part", name = "Gun parts", kinds = Kinds.parts },
 	{ id = "magazine", name = "Magazines", kinds = { "magazine" } },
-	{ id = "ammo", name = "Ammunition", kinds = { "ammo", "box" } },
+	{ id = "ammo", name = "Ammo", kinds = { "ammo", "box" } },
 	{ id = "blade", name = "Grenades and melee", kinds = { "grenade", "melee" } },
 	{ id = "armor", name = "Armor", kinds = { "armor" } },
 	{ id = "worn", name = "Clothing", kinds = { "worn" } },

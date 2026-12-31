@@ -3,6 +3,7 @@
 -- and how it ended, then whom you killed, what it taught you and what you brought
 -- out, or what dying cost. The last page leads home. client/Ending shows your
 -- soldier behind the first. What is seen before it is in Raid/EndLayout.
+local Fate = require("./Fate")
 local Growth = require("../Progress/Growth")
 local Haul = require("./Haul")
 local Items = require("../Items")
@@ -32,6 +33,7 @@ export type Result = {
 	place: string?, -- where that was
 	backAt: number,
 	mates: number, -- of the squad, still in the raid
+	squad: { Fate.Fate }?, -- what became of the others
 	standing: number?, -- after a drifter run
 }
 
@@ -136,12 +138,21 @@ local function fact(
 	s: number,
 	name: string,
 	value: string,
-	fade: number
+	fade: number,
+	colour: Style.Colour?
 ): number
 	local line = px(ROW, s)
 	local at = y + math.floor((line - Look.head * s * 1.2) / 2)
 	Look.words(sheet, x, at, w, s, name, { size = Look.head, colour = Look.dim, fade = fade })
-	Look.words(sheet, x, at, w, s, value, { size = Look.head, bold = true, align = "right", fade = fade })
+	Look.words(
+		sheet,
+		x,
+		at,
+		w,
+		s,
+		value,
+		{ size = Look.head, bold = true, align = "right", fade = fade, colour = colour }
+	)
 	Sheet.box(sheet, x, y + line - 1, w, 1, Look.line, 0.4 + 0.6 * fade)
 	return y + line
 end
@@ -190,7 +201,7 @@ local function times(hits: Story.Hits): string?
 end
 
 function ResultLayout.metres(metres: number): string
-	return if metres == 1 then "1 metre" else `{metres} metres`
+	return if metres == 1 then "1 meter" else `{metres} meters`
 end
 
 -- Who killed you, and where you were hit.
@@ -275,6 +286,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		y = level(sheet, left, y, w, s, view.xp) + px(24, s)
 		y = fact(sheet, left, y, w, s, "Experience", `+{Sheet.number(view.gained)}`, fade)
 	end
+	local under = y -- where the left side goes on
 	local rows = {
 		{ "Time", Sheet.clock(math.floor(result.time)) },
 		{ "Players killed", tostring(result.players) },
@@ -298,11 +310,26 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		y = fact(sheet, x, y, w, s, row[1], row[2], fade)
 	end
 	if result.through then
-		y += px(20, s)
-		local early = `You left in under {Levels.THROUGH // 60} minutes with hardly a fight. You keep everything, but you `
-			.. "learn less and nothing counts as found in a raid."
+		local early = `You left in under {Levels.THROUGH // 60} minutes without a real fight. You keep everything, but `
+			.. "you can't sell it on the market, and you learn less."
+		local at = y + px(20, s)
 		for _, line in Look.lines(early, w, Look.body, s) do
-			y = Look.words(sheet, x, y, w, s, line, { colour = Look.dim, fade = fade }) + px(4, s)
+			at = Look.words(sheet, x, at, w, s, line, { colour = Look.dim, fade = fade }) + px(4, s)
+		end
+	end
+	if x == left then
+		under = y
+	end
+	local squad = result.squad or {}
+	if #squad > 0 then
+		y = Look.words(sheet, left, under + px(26, s), w, s, "Your squad", {
+			size = Look.head,
+			bold = true,
+			fade = fade,
+		}) + px(4, s)
+		for _, mate in squad do
+			local word, colour = Fate.word(mate.how)
+			y = fact(sheet, left, y, w, s, mate.name, word, fade, colour)
 		end
 	end
 end
@@ -402,7 +429,7 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 			if kill.weapon then kill.weapon else "-",
 			if kill.zone then Zones.name[kill.zone] else "-",
 			if kill.metres then `{kill.metres} m` else "-",
-			if kill.xp > 0 then `+{kill.xp}` else "-",
+			if kill.xp > 0 then `+{Sheet.number(kill.xp)}` else "-",
 		}
 		table.insert(rows, cells)
 	end
@@ -516,7 +543,7 @@ local function thing(
 		sort = if def then LootRoll.sort(def) else "other",
 		name = if def then def.name else find.id,
 		apart = true,
-		note = if find.count > 1 then `x{Sheet.number(find.count)}` else nil,
+		note = if find.count > 1 then `× {Sheet.number(find.count)}` else nil,
 		fade = fade,
 	})
 	table.insert(
@@ -712,7 +739,7 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, p
 	local x, y = math.floor((view.width - w) / 2), view.height - px(110, s)
 	local key = string.match(keyed("[F]"), "%[(.-)%]") or "F"
 	Look.button(sheet, x, y, w, h, s, {
-		text = if page < pages then "NEXT" else "BACK TO THE LOBBY",
+		text = if page < pages then "NEXT" else "MAIN MENU",
 		size = 34,
 		middle = true,
 		main = true,

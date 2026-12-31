@@ -4,7 +4,8 @@
 -- place here, so it works in the world and in a ViewportFrame alike.
 --
 -- In the raid it copies your character. The lobby has none, so there it copies
--- ReplicatedStorage.Mannequins.<user id>. A trader is one too (client/Keepers).
+-- ReplicatedStorage.Mannequins.<user id>. Traders and squad mates come from
+-- client/Keepers.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,7 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 export type Figure = {
 	side: number, -- studs beside its place
+	back: number, -- and behind it
 	unarmed: boolean, -- the gun is put away
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
@@ -38,9 +40,6 @@ Figure.__index = Figure
 
 local CLEAR = 0.97 -- how clear the clothes are that only fetch their pictures
 local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
-
--- The gun in the hands is the first of these.
-local HELD = { "primary", "secondary", "holster" }
 
 local function mannequin(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
@@ -66,7 +65,7 @@ function Figure.held(trader: string?): (Items.Item?, GunTypes.Gun?)
 		return item, item and Guns.get(item.id)
 	end
 	local worn: { [string]: Items.Item } = person.parts or {}
-	for _, slot in HELD do
+	for _, slot in Written.HELD do
 		local item = worn[slot]
 		local gun = item and Guns.get(item.id)
 		if gun then
@@ -90,6 +89,7 @@ function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figur
 		came = nil :: number?, -- when they were all here
 		began = nil :: number?,
 		side = 0,
+		back = 0,
 		unarmed = false,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
@@ -303,7 +303,7 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 		end
 	end
 	local pose
-	if self.trader and Keepers.gun(self.trader) == nil then
+	if self.trader and Keepers.trades(self.trader) then
 		pose = Stand.trade(seconds)
 	else
 		arm(self)
@@ -311,7 +311,7 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 	end
 	patience(self, gear)
 	-- Beside its place, and turned on the spot.
-	local aside = CFrame.new(self.side, 0, 0) * CFrame.Angles(0, math.rad(turn or 0), 0)
+	local aside = CFrame.new(self.side, 0, -self.back) * CFrame.Angles(0, math.rad(turn or 0), 0)
 	aside = Stand.place * aside * Stand.place:Inverse()
 	for name, part in self.body do
 		part.CFrame = aside * pose.parts[name]

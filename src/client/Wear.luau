@@ -48,6 +48,7 @@ local dressed: { [Model]: Dressed } = {}
 -- By character: dress it again soon. Someone who walks out of sight and back
 -- comes up as new each time, with everything connected before still in place.
 local watched: { [Model]: () -> () } = {}
+local mates: { [string]: boolean } = {} -- the user ids of your squad in the lobby
 local models: { [string]: Meshes } = {}
 
 local function textured(mesh: MeshPart): boolean
@@ -145,14 +146,15 @@ local function own(character: Model, ids: { string }): { [string]: Looks.Piece }
 end
 
 local function dress(character: Model)
-	-- In the lobby everybody has a soldier, and only your own is ever shown, and
-	-- the traders.
+	-- In the lobby everybody has a soldier, but only your own, your squad's and the
+	-- traders are ever shown.
 	local folder = character.Parent
 	if
 		folder
 		and folder.Name == "Mannequins"
 		and character.Name ~= tostring(Players.LocalPlayer.UserId)
 		and character:GetAttribute("Trader") == nil
+		and not mates[character.Name]
 	then
 		return
 	end
@@ -327,6 +329,17 @@ local function watch(character: Instance)
 	soon()
 	if RunService:IsStudio() then
 		task.delay(2, checkBody, character) -- its parts can arrive later
+	end
+end
+
+-- Whose soldiers stand beside yours in the lobby. The others aren't dressed.
+function Wear.beside(ids: { [string]: boolean })
+	local before = mates
+	mates = ids
+	for character, soon in watched do
+		if ids[character.Name] and not before[character.Name] then
+			soon()
+		end
 	end
 end
 

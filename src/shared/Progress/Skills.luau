@@ -44,7 +44,7 @@ local list: { Def } = {
 	},
 	{
 		id = "recoil",
-		name = "Recoil Control",
+		name = "Recoil control",
 		how = "Hit people with a gun",
 		what = "Less recoil",
 		best = 0.8,
@@ -58,7 +58,7 @@ local list: { Def } = {
 	},
 	{
 		id = "hands",
-		name = "Quick Hands",
+		name = "Quick hands",
 		how = "Load magazines in a raid",
 		what = "Load magazines faster",
 		best = 0.65,

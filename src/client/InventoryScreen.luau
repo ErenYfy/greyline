@@ -869,7 +869,6 @@ local function pressOver(how: Pointer.Press): boolean
 			split.count = math.clamp(split.count + action.arg, 1, split.most)
 			drawSplitter()
 		else
-			MenuSounds.play("menu/click")
 			endSplit(action.name == "splitYes")
 		end
 		return true
@@ -893,7 +892,6 @@ local function pressOver(how: Pointer.Press): boolean
 	if out and inside(out.window, at) then
 		action = Sheet.at(out.sheet, at.X, at.Y)
 		if action then
-			MenuSounds.play("menu/click")
 			closer = nil
 			drawCloser()
 		elseif inside(out.strip, at) then
@@ -926,7 +924,9 @@ local function press(more: boolean, how: Pointer.Press)
 				goTo("sets")
 			end
 		elseif action.name == "tab" then
-			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
+			if action.arg == "Map" then
+				MenuSounds.play("loot/bag_open", 0.3)
+			end
 			tab = action.arg
 			scroll.worn, scroll.other = 0, 0
 			draw()

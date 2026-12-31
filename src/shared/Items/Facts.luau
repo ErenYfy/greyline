@@ -78,7 +78,7 @@ local function covers(armor: Types.Armor): string
 end
 
 local function signed(n: number): string
-	return if n > 0 then `+{n}` else `{n}`
+	return if n > 0 then `+{n}` elseif n < 0 then `−{-n}` else "0"
 end
 
 -- What is in a magazine, the first to be fired first: "12 FMJ, then 18 AP".
@@ -108,7 +108,7 @@ return function(def: Types.Def, item: Types.Item?): { Fact }
 		add("Caliber", Items.caliber(ammo.caliber))
 		add(
 			"Damage",
-			if pellets then `{pellets} x {ammo.damage}` else tostring(ammo.damage),
+			if pellets then `{pellets} × {ammo.damage}` else tostring(ammo.damage),
 			ammo.damage * (pellets or 1),
 			1
 		)
@@ -128,7 +128,7 @@ return function(def: Types.Def, item: Types.Item?): { Fact }
 	end
 	if def.pack then
 		local inside = Items.get(def.pack.id)
-		add("Inside", `{def.pack.count} x {if inside then inside.name else def.pack.id}`)
+		add("Inside", `{def.pack.count} × {if inside then inside.name else def.pack.id}`)
 	end
 	local gun = if def.gun then Guns.get(def.gun) else nil
 	if gun then
@@ -162,7 +162,7 @@ return function(def: Types.Def, item: Types.Item?): { Fact }
 		end
 		local function share(name: string, by: number?, good: number)
 			if by and math.abs(by) >= 0.005 then
-				add(name, `{if by > 0 then "+" else "-"}{percent(math.abs(by))}`, by, good)
+				add(name, `{if by > 0 then "+" else "−"}{percent(math.abs(by))}`, by, good)
 			end
 		end
 		share("Recoil", part.recoil, -1)

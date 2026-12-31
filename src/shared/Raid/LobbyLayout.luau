@@ -11,6 +11,7 @@ local Items = require("../Items")
 local Levels = require("../Progress/Levels")
 local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
+local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
 
 export type Person = Going.Person
@@ -203,12 +204,17 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	dark(0, width * 0.56, 0.02, "right")
 	dark(0, width * 0.36, 0.35, "right")
 	dark(width * 0.72, width * 0.28, 0.15, "left")
+	if view and screen.whole ~= false then
+		SquadLayout.names(sheet, view, screen, s)
+	end
 	local left: Column = { x = EDGE * s, y = 74 * s, w = LEFT * s, bottom = height - 56 * s, s = s }
 	local right: Column =
 		{ x = width - (EDGE + RIGHT) * s, y = 74 * s, w = RIGHT * s, bottom = height - 64 * s, s = s }
 	home(sheet, view, screen, left)
 	if screen.notice then
-		Look.words(sheet, left.x, 216 * s, left.w, s, screen.notice, { colour = Look.bad })
+		Look.words(sheet, left.x, 216 * s, left.w, s, screen.notice, {
+			colour = if screen.news then Look.text else Look.bad,
+		})
 	end
 	local y = you(sheet, screen, right)
 	if view then
@@ -228,7 +234,11 @@ function LobbyLayout.invite(view: View, width: number, height: number, steps: bo
 	if steps then
 		SquadLayout.invite(sheet, view, (width - w) / 2, height - (GoLayout.FOOT * s + h) / 2, w, h, s)
 	else
-		SquadLayout.invite(sheet, view, 566 * s, 4 * s, w, h, s)
+		-- Behind the four traders, the longest there are. The money is under it for so long.
+		local _, area = Page.start(width, height)
+		local first = 1330 * s
+		local wide = math.min(area.w - first, w)
+		SquadLayout.invite(sheet, view, area.x + first, 4 * s, wide, h, s)
 	end
 	return sheet
 end

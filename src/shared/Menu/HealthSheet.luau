@@ -650,10 +650,13 @@ function HealthSheet.treats(item: Types.Item): string
 		end
 	elseif def and def.food then
 		if def.food.water ~= 0 then
-			table.insert(words, `{if def.food.water > 0 then "+" else ""}{def.food.water} water`)
+			table.insert(words, `{if def.food.water > 0 then "+" else "−"}{math.abs(def.food.water)} water`)
 		end
 		if def.food.energy ~= 0 then
-			table.insert(words, `{if def.food.energy > 0 then "+" else ""}{def.food.energy} energy`)
+			table.insert(
+				words,
+				`{if def.food.energy > 0 then "+" else "−"}{math.abs(def.food.energy)} energy`
+			)
 		end
 	end
 	local text = table.concat(words, ", ")
@@ -711,7 +714,7 @@ function HealthSheet.remedies(
 		local at = left + pad + pictureW + px(14, s)
 		local room = left + one.w - buttonW - pad - px(12, s) - at
 		local name = def.name
-		local many = if one.count > 1 then `  ×{one.count}` else ""
+		local many = if one.count > 1 then `  × {one.count}` else ""
 		if Look.width(name .. many, Look.body, s) > room then
 			name = def.short
 		end

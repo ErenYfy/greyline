@@ -146,6 +146,7 @@ hud("hud-arrived", {
 	now = 1_798_646_000,
 	endsAt = 1_798_648_096,
 }, "#000 url(street.png) center/cover")
+hud("hud-early", { exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4, early = true } })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
 	showing = true,
@@ -223,7 +224,7 @@ for page = 0, 4 do
 	hud(`hud-died-{page}`, {
 		open = 1,
 		page = page,
-		name = "Viktor Hale",
+		name = "ErenYfy",
 		mark = { x = width * 0.674, y = height * 0.4, text = "Halvorsen" },
 		death = death,
 		result = {
@@ -268,6 +269,10 @@ for page = 0, 4 do
 			},
 			backAt = 62,
 			mates = if page < 2 then 1 else 0,
+			squad = {
+				{ id = 2, name = "Mara Voss-Hollmann", how = "in" },
+				{ id = 3, name = "Jonas", how = "died" },
+			},
 		},
 		gained = 2380,
 	})
@@ -275,7 +280,7 @@ end
 hud("hud-died-first", {
 	open = 1,
 	page = 2,
-	name = "Viktor Hale",
+	name = "ErenYfy",
 	death = death,
 	result = {
 		outcome = "died",
@@ -322,7 +327,7 @@ hud("hud-missing", {
 hud("hud-died-drifter", {
 	open = 1,
 	page = 1,
-	name = "Viktor Hale",
+	name = "ErenYfy",
 	death = { reason = "Bled out", shown = 1 },
 	result = {
 		outcome = "died",
@@ -361,7 +366,7 @@ for page = 1, 4 do
 	hud(`hud-out-{page}`, {
 		open = 1,
 		page = page,
-		name = "Viktor Hale",
+		name = "ErenYfy",
 		result = {
 			outcome = "extracted",
 			exit = "Bus Stop",
@@ -373,11 +378,32 @@ for page = 1, 4 do
 			haul = haul,
 			backAt = 62,
 			mates = if page == 1 then 1 else 0,
+			squad = { { id = 2, name = "Mika", how = "in" }, { id = 3, name = "Jonas", how = "lost" } },
 		},
-		gained = 3530,
+		gained = 10060,
 		grown = grown,
 	})
 end
+hud("hud-through", {
+	open = 1,
+	page = 1,
+	name = "ErenYfy",
+	result = {
+		outcome = "extracted",
+		exit = "Bus Stop",
+		time = 214,
+		players = 0,
+		enemies = 1,
+		kills = {},
+		found = 21300,
+		haul = {},
+		through = true,
+		backAt = 62,
+		mates = 0,
+		squad = { { id = 2, name = "Mika", how = "out" } },
+	},
+	gained = 260,
+})
 
 local uids = 0
 local function newUid(): string
@@ -423,7 +449,7 @@ local screen: any = {
 	loaded = true,
 	xp = 9400,
 	person = person,
-	money = 61500,
+	money = 184500,
 	late = false,
 	notes = { stash = "Injured", hideout = "2 ready", messages = "3 new" },
 }
@@ -435,7 +461,7 @@ save(
 )
 screen.name = "ErenYfy"
 local MAIN = "#000 url(back-main.png) center/100% 100%"
-save("lobby-home", LobbyLayout.solve(lobby, screen), MAIN)
+save("lobby-home", LobbyLayout.solve(lobby, screen), "#000 url(back-main-1.png) center/100% 100%")
 save(
 	"lobby-return",
 	harness.shared("Raid/ReturnLayout").solve({
@@ -450,7 +476,7 @@ save(
 	TUNNEL
 )
 -- An invite over other pages, whose pictures are made before.
-save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../inv/stash.png) center/100% 100%")
+save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../ptr/traders-buy.png) center/100% 100%")
 save(
 	"invite-steps",
 	LobbyLayout.invite(lobby, width, height, true),
@@ -491,7 +517,7 @@ side.rounds = table.create(7, "ammo_45_fmj")
 pack.parts.holster.parts = { magazine = side }
 screen.person = pack
 screen.now = 1_798_646_000
-screen.money, screen.place = 184300, "station_street"
+screen.money, screen.place = 184500, "station_street"
 local two: any = table.clone(lobby)
 two.invites = {}
 two.squad = { { id = 1, name = "ErenYfy", level = 6, ready = false, away = false } }
@@ -541,7 +567,7 @@ local progress: any = {
 	},
 }
 local savings = Inventory.new("@stash", newUid())
-for id, count in { marks = 61500, ammo_556_fmj = 60 } do
+for id, count in { marks = 184500, ammo_556_fmj = 60 } do
 	local item = whole(id)
 	item.count = count
 	Inventory.add(savings, item)
@@ -720,9 +746,9 @@ grown.skills = {
 local me = {
 	width = width,
 	height = height,
-	name = "Operator",
+	name = "ErenYfy",
 	progress = grown,
-	marks = 61500,
+	marks = 184500,
 	day = 100,
 }
 save("player", PlayerLayout.solve(me), TUNNEL)
@@ -731,7 +757,7 @@ for tab, view in { skills = me, guns = me, awards = me, boards = me } do
 	shown.tab = tab
 	shown.boards = { level = {}, outs = {}, players = {} }
 	for i = 1, 15 do
-		local row = { name = if i == 6 then "Operator" else `Soldier_{i * 37}`, value = 0, me = i == 6 }
+		local row = { name = if i == 6 then "ErenYfy" else `Soldier_{i * 37}`, value = 0, me = i == 6 }
 		for id, start in { level = 912000, outs = 1240, players = 865 } do
 			local one = table.clone(row)
 			one.value = start // (1 + i * 0.12)
@@ -747,7 +773,7 @@ do
 end
 save(
 	"uniform",
-	UniformLayout.solve("uniform_combat_multi", width, height, 61500),
+	UniformLayout.solve("uniform_combat_multi", width, height, 184500),
 	"#000 url(back-uni.png) center/100% 100%"
 )
 
@@ -756,7 +782,7 @@ Inventory.walk(person, function(item: any)
 	return false
 end)
 local money = Inventory.new("marks", newUid())
-money.count = 61500
+money.count = 184500
 Inventory.add(stash, money)
 
 local function found(id: string, count: number?): any
@@ -798,7 +824,7 @@ do
 			lately = if id == "copper_wire"
 				then { count = 86, mean = 1.12, low = 0.8, high = 1.4, days = {} }
 				else nil,
-			money = 61500,
+			money = 184500,
 			keys = true,
 		}).sheet,
 		"#000"
@@ -854,7 +880,7 @@ do
 				parcels = parcels,
 				progress = mine,
 				traders = {},
-				marks = 61500,
+				marks = 184500,
 			}).sheet,
 			"#000"
 		)
@@ -966,7 +992,7 @@ for _, tab in SettingsLayout.TABS do
 			level = 3,
 			frames = 60,
 			waiting = if tab.id == "keys" then "melee" else nil,
-			marks = 184300,
+			marks = 184500,
 		}),
 		"#000 url(back-empty.png) center/100% 100%"
 	)
