@@ -17,6 +17,7 @@ local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
 local Health = require("./Health")
 local Injuries = require("./Injuries")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kills = require(ReplicatedStorage.Shared.Raid.Kills)
@@ -70,6 +71,7 @@ export type Result = {
 	enemies: number,
 	kills: { Kills.Kill }, -- and who they were, in order
 	found: number, -- Marks worth of things found and brought out
+	through: boolean?, -- out too early to count: nothing of it is "found in raid"
 	haul: { Haul.Find }, -- and what they were
 	loss: Haul.Loss?, -- what dying cost; not on a drifter run, those things aren't theirs
 	place: string?, -- where on the map it ended, if that has a name
@@ -348,6 +350,7 @@ local function finish(
 		kills = runner.kills,
 		found = if haul then Haul.worth(haul) else 0,
 		haul = haul or {},
+		through = outcome == "extracted" and Kills.through(runner.kills, time - runner.startedAt),
 		loss = fell and fell.loss,
 		place = fell and (if Town.small() then Town.where(fell.at) else Map.where(fell.at)),
 		backAt = time + Rules.RESULT,
@@ -376,6 +379,10 @@ end
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	local person = InventoryServer.person(player)
 	local haul = if person then Haul.of(person) else nil
+	-- Before it is saved. What they found is still theirs, it only counts for less.
+	if person and Kills.through(runner.kills, now() - runner.startedAt) then
+		Inventory.unfind(person)
+	end
 	InventoryServer.extract(player)
 	-- Nothing of them may stay behind, or a body would drop when they leave.
 	Characters.remove(player)

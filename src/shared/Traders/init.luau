@@ -291,10 +291,9 @@ export type No =
 	| "filled" -- there is something in it
 
 -- Quests paid for more than half of what a player owns. While there are none the
--- traders give this much more of the price (tools/career). More than that, or for
--- medicine too, and buying, swapping and crafting in circles pays.
+-- traders give this much more of the price (tools/career), but only for what was
+-- found in a raid: else buying, swapping and crafting in circles would pay.
 Traders.ALONE = 0.08
-local AS_EVER: { [string]: boolean } = { money = true, medical = true }
 
 -- What a trader gives for an item, in Marks, or why they don't want it.
 -- Traders.pays turns a total into their own money.
@@ -315,7 +314,7 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 			return nil, "filled"
 		end
 	end
-	share += if Features.quests or AS_EVER[kind] then 0 else Traders.ALONE
+	share += if item.found and kind ~= "money" and not Features.quests then Traders.ALONE else 0
 	return Traders.value(item) * share, nil
 end
 

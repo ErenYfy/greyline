@@ -263,40 +263,69 @@ return {
 			assert(world.place.spots()[id].x)
 		end
 	end,
-	["from above what is built is bright, what isn't is dim, and the pointer lights a room up"] = function()
+	["from above what is built lies in the light, what isn't in the shade"] = function()
 		local world = start()
 		local state = Hideout.new()
 		state.rooms = { workbench = 2 }
 		state.power = { on = true, left = 100, at = 0 }
-		local function lamp(id: string): number?
-			local bright: number? = nil
-			for _, light in world.workspace:GetDescendants() do
-				if
-					light:IsA("SpotLight")
-					and light.Parent.Name == id
-					and light.Parent.Parent.Name == "over"
-				then
-					bright = if light.Enabled then light.Brightness else 0
+		-- How dark the pane before a room is, 0 when there is none.
+		local function dark(id: string): number
+			local most = 0
+			for _, part in world.workspace:GetDescendants() do
+				if part.Parent and part.Parent.Name == "over" and part.Name == id then
+					most = math.max(most, 1 - part.Transparency)
 				end
 			end
-			return bright
+			return most
 		end
 		world.place.frame(0.02, state, "above", nil, false)
 		world.place.frame(0.02, state, "above", nil, false)
-		local bench, water = lamp("workbench") :: number, lamp("water") :: number
-		assert(bench > water * 2 and water > 0)
-		assert(lamp("gym") == nil, "a lamp over what nobody knows of")
+		local water, floor = dark("water"), dark("floor")
+		assert(dark("workbench") == 0 and water > floor and floor > 0.2, `{water} {floor}`)
+		assert(dark("gym") == 0, "a pane before what nobody knows of")
 		for _ = 1, 40 do
 			world.place.frame(0.02, state, "above", nil, false, "water")
 		end
-		assert(lamp("water") :: number > water * 1.5 and lamp("workbench") == bench)
-		state.power = { on = false, left = 0, at = 0 }
-		world.place.frame(0.02, state, "above", nil, false)
-		assert(lamp("workbench") :: number > water, "without the generator it is candles")
+		assert(dark("water") < water * 0.7, "the pointer lights it up")
 		for _ = 1, 80 do
 			world.place.frame(0.02, state, "room", "water", false)
 		end
-		assert(lamp("water") == 0, "down there it has its own lamps")
+		assert(dark("water") == 0 and dark("floor") == 0 and dark("under") == 0, "not down there")
+	end,
+	["no two panes over the hideout overlap, and each covers its room"] = function()
+		local rooms: any = {}
+		for _, spot in Place.spots do
+			rooms[spot.id] = { built = 0, busy = false, known = true }
+		end
+		local list = View.shade(rooms)
+		for i, a in list do
+			for j = i + 1, #list do
+				local b = list[j]
+				local x = (a.size[1] + b.size[1]) / 2 - math.abs(a.at[1] - b.at[1])
+				local z = (a.size[2] + b.size[2]) / 2 - math.abs(a.at[3] - b.at[3])
+				assert(x < 0.01 or z < 0.01, `{a.id} and {b.id}`)
+			end
+		end
+		-- Between the eye and the middle of its floor.
+		for _, spot in Place.spots do
+			local _, deep = Place.size(spot)
+			local x, z = Place.at(spot, 0, deep / 2)
+			local high = list[1].at[2]
+			local share = (View.EYE.Y - high) / (View.EYE.Y - spot.y)
+			local px, pz = View.EYE.X + (x - View.EYE.X) * share, View.EYE.Z + (z - View.EYE.Z) * share
+			local over = nil
+			for _, pane in list do
+				if
+					math.abs(px - pane.at[1]) <= pane.size[1] / 2
+					and math.abs(pz - pane.at[3]) <= pane.size[2] / 2
+				then
+					over = pane.id
+				end
+			end
+			-- The small ones in the hall share its pane, and the range lies behind its door.
+			local shares = spot.wide ~= nil and spot.x < Place.HALL.x
+			assert(over == (if shares then nil else spot.id), `{spot.id} lies under {over}`)
+		end
 	end,
 	["the way down goes in from the front, and from room to room under the ceiling"] = function()
 		local world = start()

@@ -293,7 +293,7 @@ def build():
             m = roblox(p["at"], p["turn"])
             r = np.array(m.to_3x3())
             v = b.v @ r.T + np.array(m.translation)
-            walls.append((material(p["id"], p["clear"], p["id"] == "glow"), p["colour"], v, b.f, [n @ r.T for n in b.n], uv))
+            walls.append((material(p["id"], p["clear"], p["id"] in ("glow", "flame")), p["colour"], v, b.f, [n @ r.T for n in b.n], uv))
         elif p["kind"] == "prop":
             if p["id"] not in library.PROPS:
                 missing.add(p["id"])
@@ -467,6 +467,7 @@ def lights():
         ob.location = roblox((x, y, z)).translation
 
 
+AMBIENT, SUNLIT = 0.33, 0.33  # so that Studio's picture of copy 26 comes out as it is
 SUN = (math.radians(56), 0, math.radians(-32))
 
 
@@ -476,6 +477,17 @@ def sky():
     w.use_nodes = True
     n, link = w.node_tree.nodes, w.node_tree.links.new
     bg = n["Background"]
+    if DATA.get("view"):  # the hideout from above (Hideout/View): Ambient and the sun
+        v = DATA["view"]
+        bg.inputs["Color"].default_value = (*linear(v["ambient"]), 1)
+        bg.inputs["Strength"].default_value = AMBIENT
+        sun = bpy.data.lights.new("sun", "SUN")
+        sun.energy, sun.angle = SUNLIT * v["sun"], math.radians(1)
+        high = math.radians((v["hour"] - 6) * 15)
+        # Up in the east, down in the west, and a little to the south.
+        way = Vector((math.cos(high), -0.35, math.sin(high)))
+        show("sun", sun).rotation_euler = way.to_track_quat("Z", "Y").to_euler()
+        return
     if INSIDE:  # under the ground: only what the game's Ambient gives
         bg.inputs["Color"].default_value = (0.5, 0.6, 0.75, 1)
         bg.inputs["Strength"].default_value = 0.012 if DATA["dark"] else 0.03
@@ -517,6 +529,28 @@ def sky():
     sun.energy, sun.angle = SUNNY, math.radians(1.5)
     sun.color = TINT if "night" in LIGHT else (1.0, 0.88, 0.7)
     show("sun", sun).rotation_euler = SUN
+
+
+def panes():
+    """What hangs between the eye and the rooms nobody has built."""
+    m = bpy.data.materials.new("pane")
+    m.use_nodes = True
+    n, link = m.node_tree.nodes, m.node_tree.links.new
+    see, dark, mix, clear = (n.new(f"ShaderNode{k}") for k in ("BsdfTransparent", "Emission", "MixShader", "ObjectInfo"))
+    dark.inputs[0].default_value = (0, 0, 0, 1)
+    link(clear.outputs["Alpha"], mix.inputs[0])
+    link(see.outputs[0], mix.inputs[1])
+    link(dark.outputs[0], mix.inputs[2])
+    link(mix.outputs[0], n["Material Output"].inputs[0])
+    for p in DATA["view"]["panes"]:
+        w, d = p["size"][0] / 2, p["size"][1] / 2
+        mesh = bpy.data.meshes.new("pane")
+        mesh.from_pydata([(-w, -d, 0), (w, -d, 0), (w, d, 0), (-w, d, 0)], [], [(0, 1, 2, 3)])
+        mesh.materials.append(m)
+        ob = show("pane", mesh)
+        ob.location = roblox(p["at"]).translation
+        ob.color = (1, 1, 1, 1 - p["clear"])
+        ob.visible_shadow = ob.visible_diffuse = False
 
 
 # name: (eye, look at) in the area's own space, x east, y up, z south; field of
@@ -608,7 +642,10 @@ SHOTS = {"Gasstation": {
 
 
 def shoot(name):
-    if "=" in name:
+    if name == "view":
+        v = DATA["view"]
+        eye, at, fov, light = v["eye"], v["at"], v["field"], [v["exposure"]]
+    elif "=" in name:
         name, eye, at, fov, *room = name.replace("=", ":").split(":")
         eye, at, fov = [float(v) for v in eye.split(",")], [float(v) for v in at.split(",")], float(fov)
         light = [IN] if room else []
@@ -652,6 +689,8 @@ if __name__ == "__main__":
         distance()
     lights()
     sky()
+    if DATA.get("view"):
+        panes()
     r = scene.render
     r.engine = "CYCLES"
     r.resolution_x, r.resolution_y = WIDTH, WIDTH * 9 // 16
@@ -665,8 +704,8 @@ if __name__ == "__main__":
     scene.world.light_settings.ao_factor, scene.world.light_settings.distance = 0.05 if "night" not in LIGHT else 0.004, 12
     c.sample_clamp_indirect = 4
     c.sample_clamp_direct = 12
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.view_transform = "Standard" if DATA.get("view") else "AgX"
+    scene.view_settings.look = "None" if DATA.get("view") else "AgX - Medium High Contrast"
     r.use_persistent_data = True
     if os.environ.get("CROP"):  # left, bottom, right, top as shares, to check a detail fast
         r.use_border = r.use_crop_to_border = True

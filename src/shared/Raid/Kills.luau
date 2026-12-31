@@ -27,6 +27,18 @@ function Kills.short(name: string): string
 	return if rest then string.upper(string.sub(rest, 1, 1)) .. string.sub(rest, 2) else name
 end
 
+-- If somebody who got out after this time only ran through (Progress/Levels).
+function Kills.through(list: { Kill }, time: number): boolean
+	local who = {}
+	for _, kill in list do
+		-- Shooting your own doesn't count as a fight.
+		if kill.xp > 0 then
+			table.insert(who, kill.who)
+		end
+	end
+	return Levels.through(time, who)
+end
+
 -- What `gained` is made of. What isn't from kills or from getting out is one line.
 -- Without `time` they didn't get out.
 function Kills.gains(list: { Kill }, time: number?, found: number, gained: number): { Gain }
@@ -41,15 +53,16 @@ function Kills.gains(list: { Kill }, time: number?, found: number, gained: numbe
 			heads += 1
 		end
 	end
-	local out = if time then Levels.out(time, 0) else 0
-	local loot = if time then Levels.out(time, found) - out else 0
+	local through = time ~= nil and Kills.through(list, time)
+	local out = if time then Levels.out(through, 0) else 0
+	local loot = if time then Levels.out(through, found) - out else 0
 	local rows: { Gain } = {}
 	local function add(text: string, note: string, xp: number)
 		if xp > 0 then
 			table.insert(rows, { text = text, note = note, xp = xp })
 		end
 	end
-	add("Got out alive", if time and time < Levels.QUICK then "Quick run" else "", out)
+	add("Got out alive", if through then "Run through" else "", out)
 	add("Kills", tostring(bodies), kills)
 	add("Hits to the head", tostring(heads), heads * Levels.head())
 	add("Things brought out", `{Sheet.number(found)} Marks`, loot)

@@ -67,6 +67,7 @@ export type Sort = {
 	-- the rest of the time they listen, wait, fight and get away.
 	quick: number,
 	insures: boolean,
+	minutes: number?, -- leaves after so long; else 14 to 26
 }
 
 career.sorts = {
@@ -629,10 +630,15 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		end
 		-- People learn: a few percent over the first ten hours.
 		local alive = random() < sort.out + safe + math.min(0.08, life.raids * 0.003) - area.danger * 0.06
-		local minutes = if alive then 14 + 12 * random() else 4 + 14 * random()
+		local minutes = if sort.minutes
+			then sort.minutes * (0.8 + 0.4 * random())
+			elseif alive then 14 + 12 * random()
+			else 4 + 14 * random()
 		local share = minutes / 20
 
+		local killed = {}
 		for _ = 1, some(sort.kills * share) do
+			table.insert(killed, "drifter")
 			local head = random() < sort.heads
 			gain(Levels.kill("drifter", head), "raids")
 			local at = way[if random() < 0.65 then 1 else 2].at
@@ -648,6 +654,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			})
 		end
 		for _ = 1, some(sort.players * share) do
+			table.insert(killed, "player")
 			gain(Levels.kill("player", false), "raids")
 			Quests.count(progress, {
 				kind = "kill",
@@ -761,6 +768,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			table.sort(finds, function(a: any, b: any): boolean
 				return if rank[a] == rank[b] then a.uid < b.uid else rank[a] > rank[b]
 			end)
+			local through = Levels.through(minutes * 60, killed)
 			local free = room(person.parts.rig) + room(person.parts.backpack) + 4 - 8
 			local kilos, brought = 0, 0
 			for _, item in finds do
@@ -768,11 +776,14 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				if cells(item) <= free and kilos + w <= HEAVIEST then
 					free, kilos = free - cells(item), kilos + w
 					brought += Traders.value(item)
+					if through then
+						Inventory.unfind(item)
+					end
 					Inventory.add(stash, item)
 				end
 			end
 			life.earned.loot += brought * 0.5
-			gain(Levels.out(minutes * 60, brought), "raids")
+			gain(Levels.out(through, brought), "raids")
 			local exits = {}
 			for _, wants in tasks do
 				if wants.task.kind == "extract" and wants.task.exit then
