@@ -35,6 +35,8 @@ local TOO_NEAR = 7 -- studs between friends in a fight
 local WINDOW = 34 -- studs it goes for a window to shoot from
 local HITS = 2 -- behind the same cover before it looks for another
 local BAD = 3 -- places it remembers as bad
+local THROUGH = 45 -- studs to somebody behind a door that are worth a few rounds
+local REMEMBERS = 4 -- seconds since they knew where they are
 local SHIFT = 2 -- times up from one place before it thinks of another
 local HOP = 14 -- studs forward or back to the next cover
 local LOSING = 0.5 -- of its health: goes back instead of forward
@@ -282,6 +284,17 @@ local function keepApart(w: World, b: Body, order: Order, c: Memory.Contact)
 	order.crouch = order.crouch and order.move == nil
 end
 
+-- They slipped behind a door just now, and wood stops no bullet.
+local function throughDoor(m: Mind, w: World, b: Body, c: Memory.Contact, distance: number): boolean
+	return w.thin ~= nil
+		and b.armed
+		and b.rounds > b.magSize * 0.25
+		and distance < THROUGH
+		and w.now - c.knownAt < REMEMBERS
+		and w.thin(b.position + Cover.EYE, c.position + Cover.CHEST)
+		and Squad.shootsThrough(m.squad, m, w.now, between(w, 0.5, 1), between(w, 2, 4))
+end
+
 -- They're out of sight. Someone goes round, someone keeps watch, someone walks in.
 local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Order?
 	local distance = flat(c.position, b.position)
@@ -325,6 +338,10 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 	end
 	if f.role == "hold" then
 		order.crouch = true
+		if throughDoor(m, w, b, c, distance) then
+			order.target, order.blind, order.look = c, true, c.position + REACH
+			return order
+		end
 		-- Indoors it waits in a corner for them to come through the door or up the
 		-- stairs.
 		if f.post == nil and w.now >= f.nextCover then

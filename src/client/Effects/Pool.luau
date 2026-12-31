@@ -47,7 +47,7 @@ local function sizes(curve: Recipes.Curve, scale: number): NumberSequence
 	return NumberSequence.new(points)
 end
 
-local function colours(puff: Recipes.Puff, tint: Color3?): ColorSequence
+function Pool.colours(puff: Recipes.Puff, tint: Color3?): ColorSequence
 	local first, last = shade(puff.colour[1]), shade(puff.colour[#puff.colour])
 	local share = puff.tint
 	if tint == nil or share == nil then
@@ -84,7 +84,7 @@ function Pool.emitter(puff: Recipes.Puff, scale: number, tint: Color3?): Particl
 		clear[i] = NumberSequenceKeypoint.new(key[1], key[2])
 	end
 	emitter.Transparency = NumberSequence.new(clear)
-	emitter.Color = colours(puff, tint)
+	emitter.Color = Pool.colours(puff, tint)
 	local light = puff.light or 0
 	emitter.LightEmission = light
 	emitter.LightInfluence = 1 - light
@@ -141,7 +141,7 @@ function Pool.dress(spot: Spot, scale: number, tint: Color3?)
 			emitter.Speed = NumberRange.new(puff.speed[1] * scale ^ 0.5, puff.speed[2] * scale ^ 0.5)
 		end
 		if spot.tint ~= tint and puff.tint then
-			emitter.Color = colours(puff, tint)
+			emitter.Color = Pool.colours(puff, tint)
 		end
 	end
 	spot.scale, spot.tint = scale, tint

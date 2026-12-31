@@ -11,6 +11,7 @@ local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Containers = require("./Containers")
+local DoorPlan = require(ReplicatedStorage.Shared.Map.Doors)
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
 local Haunts = require("@self/Haunts")
@@ -40,6 +41,12 @@ local FOES = 300 -- studs at which the two sides start on each other
 local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
 local STARTLED = 0.6 -- seconds between two times someone ducks
+local DOORS: { [Doors.How]: number } = {
+	hand = Senses.LOUDNESS.door,
+	eased = Senses.LOUDNESS.doorEased,
+	kick = Senses.LOUDNESS.doorKick,
+	burst = Senses.LOUDNESS.doorBurst,
+}
 local PALE = 0.65 -- of what a flare or light stick is noticed by is lost in daylight
 
 local folder: Folder
@@ -325,6 +332,22 @@ end
 -- The raid goes on after its server went down, see RaidFlow.
 Ai.quiet = Director.quiet
 
+-- A door flies open: whoever stands behind it gets it in the face, and the
+-- others in that room lose a moment.
+local function burstIn(hits: (at: Vector3) -> number, middle: Vector3, by: Model)
+	local mine, now = byModel[by], os.clock()
+	for _, e in alive do
+		local at = e.root.Position
+		if e == mine or (mine and mine.kind.side == e.kind.side) then
+			continue
+		elseif hits(at) > 0 then
+			Enemy.jolt(e, 1, now)
+		elseif (at - middle).Magnitude < DoorPlan.KICK.FLINCH and Eyes.clear(e.head.Position, middle) then
+			Enemy.jolt(e, 0.45, now)
+		end
+	end
+end
+
 function Ai.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Enemies"
@@ -346,9 +369,10 @@ function Ai.start()
 	end)
 	Health.onDeath(onDeath)
 	Grenades.onBang(onBang)
-	Doors.onUse(function(position, by, eased)
-		Ai.hear(position, if eased then Senses.LOUDNESS.doorEased else Senses.LOUDNESS.door, by)
+	Doors.onUse(function(position, by, how)
+		Ai.hear(position, DOORS[how], by)
 	end)
+	Doors.onBurst(burstIn)
 	Containers.onOpen(function(position)
 		Ai.hear(position, Senses.LOUDNESS.door)
 	end)

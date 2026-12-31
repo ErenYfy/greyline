@@ -25,6 +25,9 @@ export type Squad = {
 	most: number, -- how many they were
 	outing: any?, -- what they are doing together in peace (Outings)
 	nextOuting: number,
+	nextThrough: number, -- when somebody may shoot through a door again
+	through: any?, -- who does now
+	throughTill: number,
 	roll: any?, -- the Foreman counts his men (Rollcall)
 }
 
@@ -54,6 +57,9 @@ function Squad.new(radio: boolean?): Squad
 		runTill = 0,
 		radio = radio == true,
 		nextFlank = 0,
+		nextThrough = 0,
+		through = nil,
+		throughTill = 0,
 		nextThrow = 0,
 		calls = {},
 		holds = false,
@@ -447,6 +453,15 @@ function Squad.searched(squad: Squad, mind: any): { Vector3 }
 		end
 	end
 	return list
+end
+
+-- One at a time shoots through a door, for `seconds`, and then nobody for a while.
+function Squad.shootsThrough(squad: Squad, mind: any, now: number, seconds: number, pause: number): boolean
+	if now >= squad.nextThrough then
+		squad.through, squad.nextThrough = mind, now + seconds + pause
+		squad.throughTill = now + seconds
+	end
+	return squad.through == mind and now < squad.throughTill
 end
 
 return Squad

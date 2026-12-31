@@ -46,6 +46,33 @@ function Downpour.mirror(eye: number, lamp: number): number
 	return math.clamp(eye / math.max(0.1, eye + lamp), 0, 1)
 end
 
+-- Rain that falls through light. In a black night only these streaks are seen.
+Downpour.GLINTS = 200 -- at once, in the heaviest rain
+Downpour.POOL = 12 -- studs around a lamp at which they still catch its light
+Downpour.BEAM = 34 -- studs along the own light
+local BRIGHT = 0.8 -- of a streak where it is brightest
+local CLOSE = 11 -- studs from the own light at which half of it is left
+
+-- How much of its light a lamp gives a drop this many studs from it, 0 to 1.
+-- Lamps hang under a shade, so nothing above one is lit.
+function Downpour.lit(offset: Vector3): number
+	if offset.Y > 0.3 then
+		return 0
+	end
+	return BRIGHT * math.clamp(1 - offset.Magnitude / Downpour.POOL, 0, 1) ^ 1.3
+end
+
+-- And the own light: `half` degrees from its middle to its edge.
+function Downpour.beamed(offset: Vector3, look: Vector3, half: number): number
+	local away = offset.Magnitude
+	if away < 0.5 or away > Downpour.BEAM then
+		return 0
+	end
+	local off = math.deg(math.acos(math.clamp(offset:Dot(look) / away, -1, 1)))
+	local edge = math.clamp((half - off) / (half * 0.5), 0, 1)
+	return BRIGHT * edge * (1 - away / Downpour.BEAM) ^ 0.5 / (1 + (away / CLOSE) ^ 2)
+end
+
 -- What is below a point up in the sky, if anything.
 export type Down = (x: number, z: number) -> { y: number, normal: Vector3 }?
 

@@ -26,6 +26,7 @@ export type Wants = {
 	stow: boolean, -- both hands are needed for the act
 	limp: number?, -- 0 to 1
 	climb: ClimbPose.Climbing?, -- getting over a wall
+	boot: number?, -- seconds since they began to kick a door
 	mood: string?, -- of an enemy (Ai/Mood): where the head looks
 }
 
@@ -297,6 +298,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		limp = wants.limp,
 		shift = m.shift,
 		climb = wants.climb,
+		boot = wants.boot,
 	}
 	local pose = BodyPose.solve(input)
 	if swapped then

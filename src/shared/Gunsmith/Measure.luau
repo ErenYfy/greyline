@@ -64,7 +64,9 @@ function Measure.kinds(item: ItemTypes.Item): { [Kind]: boolean }
 		end
 	end
 	for _, lamp in Lamps.of(item, gun) do
-		has[lamp.kind] = true
+		if lamp.kind ~= "infrared" then -- comes with the laser
+			has[lamp.kind] = true
+		end
 	end
 	return has
 end

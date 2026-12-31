@@ -47,6 +47,25 @@ local function won(kinds: { string }, size: number, gear: string, danger: number
 	return fights.odds(kinds, size, "usual", gear, danger, times).won
 end
 
+local function standing(at: any): any
+	return {
+		position = at,
+		look = Vector3.new(0, 0, 1),
+		health = 1,
+		bleeding = false,
+		heals = 0,
+		rounds = 30,
+		magSize = 30,
+		spares = true,
+		reloading = false,
+		healing = false,
+		blind = false,
+		grenades = {},
+		stuck = false,
+		armed = true,
+	}
+end
+
 return {
 	["a window gives cover beside it and a shot out of it"] = function()
 		local _, w = room()
@@ -127,6 +146,42 @@ return {
 		end
 		assert(#ways == 5 and ways[1] == 7, "left its lane at once")
 		assert(ways[3] == 0 and ways[4] == 0 and ways[5] == 0, table.concat(ways, " "))
+	end,
+	["one of them shoots through a thin door at somebody who just slipped behind it"] = function()
+		local function rounds(thin: boolean, since: number): (number, boolean)
+			local _, w = room()
+			local squad, who = Squad.new(), {}
+			local minds, shots, both = {}, 0, false
+			for i = 1, 2 do
+				local m = Mind.new(Kinds.get("drifter"), Vector3.zero, squad)
+				Memory.told(m.memory, who, Vector3.new(0, 0, 25), 100)
+				minds[i] = m
+			end
+			w.thin = function()
+				return thin
+			end
+			for tick = 0, 9 do
+				w.now = 100 + since + tick * 0.2
+				local now = 0
+				for i, m in minds do
+					local body = standing(Vector3.new(4 * i - 6, 0, 0))
+					if m.fight then
+						m.fight.role, m.fight.roleTill = "hold", w.now + 5
+					end
+					local order = Mind.think(m, w, body)
+					if order.target and order.blind and not m.fight.post then
+						now += 1
+					end
+				end
+				shots += now
+				both = both or now > 1
+			end
+			return shots, both
+		end
+		local shots, both = rounds(true, 0)
+		assert(shots > 0 and shots < 8 and not both, `{shots} thoughts with the finger on the trigger`)
+		assert(rounds(false, 0) == 0, "through a wall")
+		assert(rounds(true, 8) == 0, "at nobody any more")
 	end,
 	["who has a gun doesn't press up against somebody they see"] = function()
 		for turn = 1, 6 do

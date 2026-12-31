@@ -125,6 +125,7 @@ local function take(s: Soldier)
 		local point = Instance.new("Attachment")
 		point.Name = "Lamp"
 		point:SetAttribute("Lamp", lamp.kind)
+		point:SetAttribute("Of", lamp.id)
 		point.CFrame = Size.at(lamp.frame)
 		point.Parent = mount
 	end

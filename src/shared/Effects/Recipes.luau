@@ -549,6 +549,58 @@ recipes.smokeCloud = {
 			tint = 1,
 			vital = true,
 		},
+		-- Smaller ones torn off all around, or the cloud has a straight edge.
+		{
+			picture = "smoke",
+			count = 14,
+			life = { 3, 5 },
+			speed = { 0.5, 2.2 },
+			spread = 180,
+			size = { { 0, 0.18 }, { 0.4, 0.34 }, { 1, 0.5 } },
+			clear = { { 0, 1 }, { 0.15, 0.45 }, { 0.6, 0.62 }, { 1, 1 } },
+			colour = { { 255, 255, 255 } },
+			drag = 0.4,
+			rise = 0.25,
+			spin = { -15, 15 },
+			wind = true,
+			tint = 0.8,
+			vital = true,
+		},
+	},
+}
+-- What drifts right past the eyes of whoever stands in it, for depth: lighter and darker.
+recipes.smokeWisps = {
+	puffs = {
+		{
+			picture = "smoke",
+			count = 7,
+			life = { 2.5, 4.5 },
+			speed = { 0.3, 1.1 },
+			spread = 180,
+			size = { { 0, 2.4 }, { 1, 4.6 } },
+			clear = { { 0, 1 }, { 0.3, 0.6 }, { 0.65, 0.68 }, { 1, 1 } },
+			colour = { { 255, 255, 255 } },
+			drag = 0.4,
+			spin = { -15, 15 },
+			wind = true,
+			tint = 0.65,
+			vital = true,
+		},
+		{
+			picture = "smoke",
+			count = 7,
+			life = { 2.5, 4.5 },
+			speed = { 0.3, 1.1 },
+			spread = 180,
+			size = { { 0, 2 }, { 1, 4.2 } },
+			clear = { { 0, 1 }, { 0.3, 0.62 }, { 0.65, 0.7 }, { 1, 1 } },
+			colour = { { 70, 72, 70 } },
+			drag = 0.4,
+			spin = { -15, 15 },
+			wind = true,
+			tint = 0.6,
+			vital = true,
+		},
 	},
 }
 
