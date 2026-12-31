@@ -33,7 +33,7 @@ export type Hold = {
 	left: Arm,
 	leftAimed: Arm,
 	rightAimed: Arm?,
-	-- Elbows out while loading, where the arms would hide a small gun.
+	-- While loading: elbows out where the arms would hide a small gun.
 	loading: { right: Arm, left: Arm, trigger: Vector3 }?,
 }
 
@@ -52,6 +52,16 @@ local holds: { [string]: Hold } = {
 		right = { shoulder = Vector3.new(0.95, -1.35, 0.35), pole = Vector3.new(0.7, -1, 0.2) },
 		left = { shoulder = Vector3.new(-0.55, -1.75, -0.15), pole = Vector3.new(-0.35, -1, 0.1) },
 		leftAimed = { shoulder = Vector3.new(-0.75, -1.65, -0.2), pole = Vector3.new(-0.5, -1, 0.1) },
+		-- The gun is turned up then, and from below the arm would show its blunt end.
+		loading = {
+			trigger = Vector3.new(-0.05, -0.02, -0.1),
+			right = {
+				shoulder = Vector3.new(0.95, -1, 0.5),
+				pole = Vector3.new(0.3, -1, 0),
+				back = Vector3.new(0, 1, 0.2),
+			},
+			left = { shoulder = Vector3.new(-0.55, -1.75, -0.15), pole = Vector3.new(-0.35, -1, 0.1) },
+		},
 	},
 	pistol = {
 		-- Close, and near the middle: far to the side it looks turned left, though
@@ -79,12 +89,12 @@ local holds: { [string]: Hold } = {
 			back = Vector3.yAxis,
 		},
 		leftAimed = {
-			shoulder = Vector3.new(-0.42, -0.75, 0.6),
+			shoulder = Vector3.new(-0.8, -0.85, 0.55),
 			pole = Vector3.new(0.1, -1, 0),
 			back = Vector3.yAxis,
 		},
 		rightAimed = {
-			shoulder = Vector3.new(0.62, -0.75, 0.6),
+			shoulder = Vector3.new(0.6, -0.8, 0.6),
 			pole = Vector3.new(0.1, -1, 0),
 			back = Vector3.yAxis,
 		},
@@ -101,6 +111,10 @@ local pump = table.clone(holds.rifle)
 pump.reach = 1.8
 pump.left = { shoulder = Vector3.new(-0.45, -1.55, -0.75), pole = Vector3.new(-0.35, -1, 0.1) }
 pump.leftAimed = { shoulder = Vector3.new(-0.6, -1.45, -0.8), pole = Vector3.new(-0.5, -1, 0.1) }
+if pump.loading then
+	pump.loading = table.clone(pump.loading)
+	pump.loading.left = pump.left
+end
 holds.pump = pump
 
 return holds

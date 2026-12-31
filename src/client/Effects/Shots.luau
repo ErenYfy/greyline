@@ -95,7 +95,7 @@ function Shots.other(gun: Guns.Gun, by: Model?, origin: Vector3, direction: Vect
 	-- The bullet comes from where they see the end of their barrel. Seen from
 	-- outside it is somewhere else, because the gun is bigger (Guns/Size).
 	local camera, mount = workspace.CurrentCamera, by and by:FindFirstChild("HeldGun") :: BasePart?
-	local tip = mount and mount:FindFirstChild("Muzzle") :: Attachment?
+	local tip = mount and mount:FindFirstChild("GunTip") :: Attachment?
 	local from = if tip then tip.WorldPosition else origin
 	local muzzle = CFrame.lookAt(from, from + direction)
 	local blast = Muzzle.blast(gun, math.random())

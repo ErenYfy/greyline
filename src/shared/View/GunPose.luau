@@ -158,6 +158,9 @@ GunPose.supportAt = supportAt
 
 -- The firing hand's end, from the grip point: far enough in to close around it.
 local TRIGGER_HAND = Vector3.new(-0.10, 0.02, -0.08)
+-- A straight stock has its grip right behind the bolt: the hand comes around it
+-- from below, or it would hide the gun and the sights.
+local BELOW = -0.3
 local PORT_HAND = Vector3.new(-0.05, -0.07, -0.06) -- pushing a round in
 local PUSH = Vector3.new(0, 0, -0.1) -- and all the way
 -- The firing hand on a bolt handle, which is on the right.
@@ -421,7 +424,11 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	if hold.loading then
 		firing = firing:Lerp(hold.loading.trigger, tippedBy)
 	end
-	local onGrip: Vector3 = pose * (rig.points.PistolGrip + firing)
+	local gripped: Vector3 = rig.points.PistolGrip + firing
+	if hold.reach and gripped.Y > BELOW then
+		gripped = Vector3.new(gripped.X, BELOW, gripped.Z)
+	end
+	local onGrip: Vector3 = pose * gripped
 	local trigger: Vector3 = onGrip
 	local function onBolt(): Vector3
 		return pose * (GunParts.bolt(gun, now.charge, now.lift) * knob(rig) + BOLT_HAND)
@@ -485,7 +492,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local right = armBetween(hold.right, hold.rightAimed or hold.right, Ease.smooth(input.aim))
 	if hold.loading then
 		left = armBetween(left, hold.loading.left, tippedBy)
-		right = armBetween(right, hold.loading.right, tippedBy)
+		-- On the bolt the arm comes from below again, or it would hide the action.
+		right = armBetween(right, hold.loading.right, tippedBy * (1 - rightOff))
 	end
 	return {
 		gun = pose,
