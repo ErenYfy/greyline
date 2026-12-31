@@ -17,7 +17,7 @@ local Marks = require("../Effects/Marks")
 local Own = require("../Own")
 local Pool = require("../Effects/Pool")
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
-local Screen = require("../Health/Screen")
+local Senses = require("./Senses")
 local Sfx = require("../Sfx")
 local Water = require("../Effects/Water")
 
@@ -41,8 +41,6 @@ type Burning = {
 }
 
 local clouds: { Burning } = {}
-local white: Frame
-local blind, blindFor = 0, 1 -- seconds left, and how many there were
 
 -- What it lies on: the way up from it, and its colour.
 local function ground(position: Vector3): (RaycastResult?, RaycastParams, CFrame, Color3?)
@@ -89,10 +87,12 @@ local function frag(position: Vector3, distance: number)
 		end
 	end
 	bang(HandSounds.frag, HandSounds.frag_far, position, distance)
-	local near = math.clamp(1 - distance / 90, 0, 1)
-	if near > 0 then
-		Screen.jolt(near * near * 5)
-	end
+	-- The push comes with the bang, not with the light.
+	task.delay(distance / SPEED_OF_SOUND, function()
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else position
+		Senses.blast(position, workspace:Raycast(at.Position, eye - at.Position, params) ~= nil)
+	end)
 	local deaf = Flash.deafness(distance, FRAG_DEAF_REACH)
 	Ears.deafen(deaf, deaf * 6)
 end
@@ -117,9 +117,7 @@ local function flash(position: Vector3, distance: number)
 	end
 	local seen = Flash.exposure(eye, camera.CFrame.LookVector, position)
 	local seconds = seen * Flash.through(InventoryClient.person()) * Flash.BLIND
-	if seconds > blind then
-		blind, blindFor = seconds, seconds
-	end
+	Senses.flash(lamp, seconds, Flash.BLIND)
 end
 
 local function smoke(kind: Grenades.Smoke, position: Vector3)
@@ -183,15 +181,12 @@ end
 
 -- A new life sees and hears again.
 function Bangs.reset()
-	blind = 0
+	Senses.reset()
 	Ears.heal()
 end
 
-local function step(dt: number)
-	blind = math.max(0, blind - dt)
-	-- White out for the first third, then it comes back slowly.
-	white.BackgroundTransparency = 1 - math.clamp(blind / blindFor * 1.5, 0, 1) ^ 1.3
-	white.Visible = blind > 0
+local function step()
+	local around = {}
 	local now = os.clock()
 	for i = #clouds, 1, -1 do
 		local cloud = clouds[i]
@@ -204,6 +199,7 @@ local function step(dt: number)
 		elseif age >= cloud.smoke.seconds * JET and cloud.jet.emitters[1].Enabled then
 			cloud.jet.emitters[1].Enabled = false
 		elseif radius > 0.5 then
+			table.insert(around, { position = cloud.position, radius = radius, colour = cloud.smoke.colour })
 			cloud.box.Size = Vector3.one * radius * 1.5
 			cloud.box.Position = Cloud.middle(cloud.position, radius)
 			local full = Recipes.smokeCloud.puffs[1]
@@ -217,18 +213,13 @@ local function step(dt: number)
 			cloud.jet.at.WorldPosition = cloud.position + Vector3.new(0, 0.3, 0)
 		end
 	end
+	Senses.smoke(around)
 end
 
 function Bangs.start(gui: ScreenGui)
-	white = Instance.new("Frame")
-	white.Name = "Blind"
-	white.Size = UDim2.fromScale(1, 1)
-	white.BackgroundColor3 = Color3.fromRGB(255, 254, 248)
-	white.BackgroundTransparency = 1
-	white.BorderSizePixel = 0
-	white.Visible = false
-	white.Parent = gui
-	RunService.Heartbeat:Connect(step)
+	Senses.start(gui)
+	-- After the camera is in its place, or the smoke in front of the eyes lags behind.
+	RunService:BindToRenderStep("Bangs", Enum.RenderPriority.Camera.Value + 3, step)
 end
 
 return Bangs

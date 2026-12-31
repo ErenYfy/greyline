@@ -18,6 +18,7 @@ local ItemView = require("./ItemView")
 local Kinds = require(ReplicatedStorage.Shared.Grenades)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Pool = require("./Effects/Pool")
 local Sfx = require("./Sfx")
 
 local Grenades = {}
@@ -116,10 +117,19 @@ local function stepHand(h: Hand, now: number, camera: Camera, dt: number)
 end
 
 local function stepFlying(f: Flying, dt: number)
+	local before = f.flight.velocity.Magnitude
 	Flight.step(f.flight, dt, cast)
 	if f.flight.bounces > f.bounces then
 		f.bounces = f.flight.bounces
-		Sfx.at(HandSounds.bounce, f.flight.position, 0.7, 120)
+		-- As loud as it lands hard, with a bit of dust from the ground.
+		local hard = math.clamp(before / 45, 0, 1)
+		if hard > 0.06 then
+			Sfx.at(HandSounds.bounce, f.flight.position, 0.12 + 0.75 * hard, 30 + 110 * hard)
+		end
+		if hard > 0.3 then
+			local at = f.flight.position
+			Pool.play("cloth", CFrame.lookAt(at, at + Vector3.yAxis, Vector3.xAxis), hard)
+		end
 	end
 	local share = if f.flight.resting then 0 else math.clamp(f.flight.velocity.Magnitude / 40, 0.05, 1)
 	local spin = TUMBLE * dt * share

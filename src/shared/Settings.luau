@@ -22,6 +22,7 @@ export type Settings = {
 	shadows: number,
 	effects: number,
 	distance: number,
+	softFlash: boolean, -- a stun grenade makes the screen dark instead of white
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
 }
@@ -159,6 +160,13 @@ Settings.SWITCHES = {
 		hint = "Press once: until you press it again or aim",
 		off = "Hold",
 		on = "Press once",
+	},
+	{
+		id = "softFlash",
+		name = "Stun grenades",
+		hint = "Dark is easier on the eyes. You are blind just as long",
+		off = "White",
+		on = "Dark",
 	},
 } :: { Switch }
 

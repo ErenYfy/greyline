@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Arms = require("./Arms")
+local Contact = require(ReplicatedStorage.Shared.View.Contact)
 local Effects = require("./Effects")
 local GunController = require("./GunController")
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
@@ -27,12 +28,11 @@ type Swing = {
 	move: string,
 	view: ItemView.ItemView,
 	startedAt: number,
-	landed: boolean,
+	landedAt: number?,
+	on: Contact.Kind, -- what it landed on
 }
 
 local AGAIN = 0.7 -- seconds after a slash in which the next one comes back the other way
-
-local BITES = 0.07 -- seconds a blade stands still in what it hits
 
 local swing: Swing? = nil
 local arms = Arms.new()
@@ -47,19 +47,31 @@ local function putAway()
 	GunController.stow("melee", false)
 end
 
-local function land(s: Swing)
+local function person(hit: RaycastResult?): boolean
+	local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	return model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil
+end
+
+-- What it meets, in the same fan the server looks in.
+local function land(s: Swing): Contact.Kind
 	local camera = workspace.CurrentCamera
 	local from, look = camera.CFrame.Position, arms:look(camera)
 	Net.event("MeleeStrike"):FireServer(look)
-	local hit = workspace:Raycast(from, look * s.weapon.reach, Own.ray())
-	if hit then
-		s.startedAt += BITES
-		local model = hit.Instance:FindFirstAncestorOfClass("Model")
-		if model == nil or model:FindFirstChildOfClass("Humanoid") == nil then
-			Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
-			Effects.impact(hit, look, 0.5, false)
+	local params = Own.ray()
+	local ahead = CFrame.lookAt(Vector3.zero, look)
+	for _, turn in Weapons.FAN do
+		local way = (ahead * CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), 0)).LookVector
+		if person(workspace:Raycast(from, way * s.weapon.reach, params)) then
+			return "person" -- the server tells everybody what that sounds like
 		end
 	end
+	local hit = workspace:Raycast(from, look * s.weapon.reach, params)
+	if hit == nil then
+		return "air"
+	end
+	Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
+	Effects.impact(hit, look, 0.5, false)
+	return "hard"
 end
 
 local function ask(heavy: boolean)
@@ -87,17 +99,20 @@ local function step(dt: number)
 		return
 	end
 	local progress = (now - s.startedAt) / s.attack.time
-	if progress >= Weapons.IMPACT and not s.landed then
-		s.landed = true
-		land(s)
-	elseif s.landed then
-		progress = math.max(progress, Weapons.IMPACT)
+	if progress >= Weapons.IMPACT and s.landedAt == nil then
+		s.landedAt, s.on = now, land(s)
 	end
-	if progress >= 1 then
+	local landedAt = s.landedAt
+	local hit = if landedAt then Contact.solve(s.on, s.move, now - landedAt, s.attack.time) else nil
+	if hit and hit.over then
 		putAway()
 		return
 	end
-	local pose = HandPose.swing(s.move, progress, s.weapon.points, s.weapon.twoHands)
+	local pose =
+		HandPose.swing(s.move, if hit then hit.at else progress, s.weapon.points, s.weapon.twoHands, hit)
+	if hit and pose.head then
+		pose.head += hit.head
+	end
 	s.view:show(pose, arms:step(camera, dt, pose.head))
 end
 
@@ -125,7 +140,8 @@ function Melee.start()
 			move = move,
 			view = ItemView.held(id),
 			startedAt = now,
-			landed = false,
+			landedAt = nil,
+			on = "air",
 		}
 		arms:start()
 		GunController.stow("melee", true)

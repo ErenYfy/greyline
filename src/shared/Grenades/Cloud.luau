@@ -6,6 +6,7 @@ local Cloud = {}
 
 local GROWS = 5 -- seconds
 local FADES = 9
+local THICKENS = 0.35 -- share of the radius from its edge to where nothing can be seen
 
 -- Studs. Zero once it's gone.
 function Cloud.radius(smoke: Grenades.Smoke, age: number): number
@@ -32,6 +33,15 @@ function Cloud.hides(position: Vector3, radius: number, from: Vector3, to: Vecto
 	local along = if length > 0 then math.clamp((middle - from):Dot(line.Unit), 0, length) else 0
 	local closest = if length > 0 then from + line.Unit * along else from
 	return (closest - middle).Magnitude < radius * 0.75
+end
+
+-- How thick it is around somebody's eyes: 0 outside, 1 well inside.
+function Cloud.inside(position: Vector3, radius: number, eye: Vector3): number
+	if radius <= 0 then
+		return 0
+	end
+	local deep = 1 - (eye - Cloud.middle(position, radius)).Magnitude / radius
+	return math.clamp(deep / THICKENS, 0, 1)
 end
 
 return Cloud
