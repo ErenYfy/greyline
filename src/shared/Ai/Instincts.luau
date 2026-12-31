@@ -182,7 +182,8 @@ end
 -- An empty gun, nothing to load, and they see it: hands up or as far away as it
 -- can get. Only some ever give up.
 function Instincts.empty(m: Mind, w: World, b: Body, threat: Memory.Contact): Order?
-	if m.rage then
+	if m.rage or m.kind.nature == "shift" or m.kind.nature == "command" or m.kind.nature == "brother" then
+		m.running, m.runTill = nil, 0 -- a boss doesn't run, he looks for something better to stand behind
 		return nil
 	end
 	local up = m.kind.breaks > 0 and flat(threat.position, b.position) < HANDS_UP and w.random() < 0.5

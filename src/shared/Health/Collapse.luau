@@ -176,12 +176,15 @@ function Collapse.plan(given: Given): Fall
 	return fall
 end
 
-local LONG = 5.5 -- studs of floor somebody needs to lie stretched out
-local EIGHTH = math.pi / 4
+-- Studs of floor somebody needs to lie stretched out, and how much of that the
+-- legs may take on the other side of where they stood.
+local LONG, LEGS = 5.5, 2.2
+local WAYS = 16
+local SLIDE = 2.2 -- studs a second for every stud the body has to come away from a wall
 
 -- Turns a fall to where there is floor to lie on. Against a wall, a bench or a
 -- drum they would end up as a heap. `free` says how many studs are clear that
--- way, seen from the body.
+-- way for a whole body, seen from the body.
 function Collapse.aim(fall: Fall, free: (way: Vector3) -> number)
 	local spin, speed = fall.spin, fall.speed
 	local tips, goes = Vector3.new(spin.X, 0, spin.Z), Vector3.new(speed.X, 0, speed.Z)
@@ -192,17 +195,33 @@ function Collapse.aim(fall: Fall, free: (way: Vector3) -> number)
 	if free(way) >= LONG then
 		return
 	end
-	local best, most = way, 0
-	for _, turn in { 1, -1, 2, -2, 3, -3, 4 } do
-		local other = CFrame.Angles(0, turn * EIGHTH, 0):VectorToWorldSpace(way)
-		local room = math.min(free(other), LONG)
+	local known: { [number]: number } = {}
+	local function turned(step: number): Vector3
+		return (CFrame.Angles(0, step * 2 * math.pi / WAYS, 0):VectorToWorldSpace(way))
+	end
+	local function clear(step: number): number -- asked once for each
+		local n = step % WAYS
+		known[n] = known[n] or free(turned(n))
+		return known[n]
+	end
+	-- The nearest way that has the room, or the one with the most.
+	local best, most = 0, 0
+	for i = 0, WAYS - 1 do
+		local step = if i % 2 == 0 then -i / 2 else (i + 1) / 2
+		local ahead = math.min(clear(step), LONG)
+		local room = ahead + math.min(clear(step + WAYS / 2), LEGS)
+		-- Falling right at a wall and sliding back is the last resort.
+		room = math.min(room, LONG) - math.max(LONG - LEGS - ahead, 0) * 0.3
 		if room > most + 0.1 then
-			best, most = other, room -- the nearest way that has the room
+			best, most = step, room
 		end
 	end
+	local to = turned(best)
 	local much, pace = math.max(tips.Magnitude, 2), math.max(goes.Magnitude, 3)
-	fall.spin = Vector3.new(best.Z * much, spin.Y * 0.3, -best.X * much)
-	fall.speed = Vector3.new(best.X * pace, speed.Y, best.Z * pace)
+	-- With the wall close ahead the legs go out behind it instead.
+	local back = math.max(LONG - clear(best), 0) * SLIDE
+	fall.spin = Vector3.new(to.Z * much, spin.Y * 0.3, -to.X * much)
+	fall.speed = Vector3.new(to.X * (pace - back), speed.Y, to.Z * (pace - back))
 end
 
 -- How far a joint goes in this fall, by its name without the side, `age` seconds
