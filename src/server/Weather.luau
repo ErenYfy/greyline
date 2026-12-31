@@ -42,6 +42,7 @@ local function town()
 	Lighting.OutdoorAmbient = colour(look.outdoor)
 	Lighting.ExposureCompensation = look.exposure
 	Lighting.FogColor = colour(look.fog)
+	Lighting.EnvironmentSpecularScale = look.shine
 	Lighting.FogStart = Town.FOG_START
 	Lighting.FogEnd = look.fogEnd
 	grade.TintColor = colour(look.tint)

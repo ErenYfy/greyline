@@ -53,7 +53,7 @@ return {
 				for i = 1, 3 do
 					assert(math.abs(look.fog[i] - before.fog[i]) < 2.5, `{kind} {minute}`)
 					assert(look.outdoor[i] > 25, `{kind} {minute} is black`)
-					assert(look.fog[i] < look.outdoor[i] * 1.7, "mist brighter than all else")
+					assert(look.fog[i] < look.outdoor[i] * 2.1, "mist brighter than all else")
 				end
 				before = look
 			end
