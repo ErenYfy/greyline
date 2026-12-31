@@ -120,7 +120,8 @@ local function ground(item: Items.Item): Items.Item
 	return root
 end
 
-local function reach(id: string): (number, number)
+-- How long and wide it is, lying.
+local function room(id: string): (number, number)
 	local size = Sizes[id]
 	return if size then size[1] else 1, if size then size[3] else 1
 end
@@ -129,13 +130,14 @@ end
 local function beside(id: string, body: CFrame): CFrame
 	local params = RaycastParams.new()
 	params.CollisionGroup = "Debris"
-	local others = {}
+	local others: { Dropped.Lies } = {}
 	for _, part in parts do
 		if part.Parent == folder and (part.Position - body.Position).Magnitude < BESIDE then
-			table.insert(others, { at = part.Position, reach = reach(part.Name) / 2 })
+			local long, wide = room(part.Name)
+			table.insert(others, { at = part.CFrame, long = long, wide = wide })
 		end
 	end
-	local long, wide = reach(id)
+	local long, wide = room(id)
 	return Dropped.find(body, long, wide, (math.random() - 0.5) * 0.4, {
 		free = function(from, way)
 			local hit = workspace:Raycast(from, way, params)
