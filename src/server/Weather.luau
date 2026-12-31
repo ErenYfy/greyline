@@ -79,6 +79,7 @@ local function show()
 		sky()
 	end
 	workspace.GlobalWind = GUST * weather.wind
+	workspace:SetAttribute("Sky", weather.kind)
 	workspace:SetAttribute("Rain", weather.rain)
 	workspace:SetAttribute("Fog", weather.fog)
 	workspace:SetAttribute("Wind", weather.wind)

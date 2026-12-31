@@ -210,7 +210,9 @@ end
 -- "Evening, 16:49, rain"
 local function when(): string
 	local hour = Lighting.ClockTime
-	return `{Going.daytime(hour)}, {Sky.clock(hour)}, {string.lower(Going.sky(now()))}`
+	return `{Going.daytime(hour)}, {Sky.clock(hour)}, {string.lower(
+		Going.sky(now(), workspace:GetAttribute("Sky"))
+	)}`
 end
 
 -- The first words wait until the loading screen (src/first) is gone.

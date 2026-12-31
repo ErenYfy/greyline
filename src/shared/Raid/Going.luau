@@ -59,8 +59,9 @@ local WEATHER: { [string]: string } = {
 	fog = "Fog",
 }
 
-function Going.sky(unix: number): string
-	return WEATHER[Sky.weather(unix).kind]
+-- `kind` is what the weather really is, where somebody chose it.
+function Going.sky(unix: number, kind: any?): string
+	return WEATHER[kind] or WEATHER[Sky.weather(unix).kind]
 end
 
 -- "Night" and so on, for a time like 16.5.
