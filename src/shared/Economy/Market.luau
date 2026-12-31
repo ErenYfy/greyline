@@ -79,6 +79,7 @@ Market.PLACES = { { level = 40, places = 8 }, { level = 20, places = 5 }, { leve
 
 Market.SHELVES = {
 	{ id = "gun", name = "Guns" },
+	{ id = "part", name = "Gun parts" },
 	{ id = "magazine", name = "Magazines" },
 	{ id = "ammo", name = "Ammo" },
 	{ id = "armor", name = "Armor" },

@@ -20,6 +20,7 @@ export type Line = {
 	face: string?, -- a trader's
 	text: string,
 	more: string?, -- at the right end
+	shop: string?, -- "trader/offer", for client/TraderScreen
 	state: ("done" | "now")?, -- behind you, or wanted at the moment
 }
 
@@ -251,7 +252,15 @@ function Handbook.sold(id: string, progress: Quests.Progress?): { Line }
 			end
 			table.insert(
 				lines,
-				{ level = offer.level, line = { face = `trader_{trader.id}`, text = text, more = more } }
+				{
+					level = offer.level,
+					line = {
+						face = `trader_{trader.id}`,
+						text = text,
+						more = more,
+						shop = `{trader.id}/{offer.id}`,
+					},
+				}
 			)
 		end
 	end

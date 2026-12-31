@@ -602,6 +602,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local size = px(PART - 8)
 		local def = Items.get(id) :: Types.Def
 		Look.tile(sheet, x, at, size, size, s, { picture = id, sort = LootRoll.sort(def), name = "" })
+		Look.lookup(sheet, x, at, size, size, id)
 		local noteW = if note then Look.width(note, Look.small, s) + px(18) else 0
 		local start = size + px(14)
 		local room = w - start - noteW
@@ -709,6 +710,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			sort = LootRoll.sort(def),
 			name = "",
 		})
+		Look.lookup(sheet, x, at, w, pictureH, def.id)
 		at += pictureH + px(12)
 		local name = if total > 1 then `{Sheet.number(total)} x {def.name}` else def.name
 		local letters = math.min(34, 34 * w / math.max(1, Look.width(name, 34, s)))
