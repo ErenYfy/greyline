@@ -79,8 +79,10 @@ return {
 		for x = -300, 300, 37 do
 			for z = -300, 300, 41 do
 				loot.drop(Inventory.new("bandage", `b_{x}_{z}`), CFrame.new(x, 3, z))
-				table.insert(spots, Vector3.new(x, 0.2, z))
 			end
+		end
+		for _, mark in tagged(world) do
+			table.insert(spots, mark.CFrame.Position) -- a drop may slide aside a little
 		end
 		for _, at in
 			{ Vector3.new(-3, 3, 4), Vector3.new(90, 3, -127), Vector3.new(-201, 3, -64), Vector3.zero }
