@@ -185,7 +185,7 @@ return {
 						return life.hours[3].trust[trader]
 					end),
 					1,
-					2
+					if name == "good" then 3 else 2
 				)
 			end
 		end

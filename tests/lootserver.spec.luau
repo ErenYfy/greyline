@@ -173,4 +173,26 @@ return {
 		world.pass(1)
 		assert(#world.told(late, "LootNear") > 0 and falling(late) == 0)
 	end,
+	["what is dropped at an edge doesn't stick out over it, through a banister"] = function()
+		local world, _, player = start()
+		-- The floor ends at Z -2.6, the next one is six studs down.
+		world.wall = function(from: any, move: any)
+			if move.Y < 0 and math.abs(move.X) + math.abs(move.Z) < 0.01 then
+				return {
+					Position = Vector3.new(from.X, if from.Z < -2.6 then -6 else 0, from.Z),
+					Normal = Vector3.yAxis,
+				}
+			end
+			return nil
+		end
+		local loot = world.load("Loot")
+		local body = player.Character:FindFirstChild("HumanoidRootPart").CFrame
+		for i = 1, 6 do
+			loot.drop({ uid = `drop{i}`, id = "ar556_sentry" }, body)
+		end
+		for _, one in tagged(world) do
+			local half = one.CFrame.RightVector * 1.6
+			assert(one.Position.Z - math.abs(half.Z) > -2.65, `over the edge: {one.CFrame}`)
+		end
+	end,
 }

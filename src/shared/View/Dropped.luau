@@ -23,6 +23,8 @@ local STEP = 3.6 -- studs the floor can be below the feet
 local FEET = 3 -- and the feet below the middle of the body
 local WALL = 0.25 -- studs it stays away from one
 local LOW = Vector3.new(0, 0.35, 0) -- over the floor, where it lies
+local OVER = 0.6 -- an end in the air this far above the floor sticks out over an edge
+local STEEP = 0.9 -- how much stairs rise with every stud
 local CLOSE = 0.9 -- things may touch a little: they aren't boxes
 
 -- How far two things lie in each other, seen from above. Not at all below 0.
@@ -40,6 +42,18 @@ local function inside(a: Lies, b: Lies): number
 		least = math.min(least, size / 2 * CLOSE - math.abs(gap:Dot(axis)))
 	end
 	return least
+end
+
+-- How much of `half` a thing lying on `on` has for its one end. Over an edge counts as half
+-- closed: there may be a banister, and those stop no ray.
+local function reach(room: Room, on: Vector3, half: Vector3): number
+	local free = room.free(on + LOW, half)
+	if free < 1 then
+		return free
+	end
+	local under = room.floor(on + LOW + half)
+	local down = if under then on.Y - under.Y else math.huge
+	return if down > OVER + half.Magnitude * STEEP then 0.5 else 1
 end
 
 -- `from` is the middle of the body and where it looks, `long` and `wide` how much
@@ -73,7 +87,7 @@ function Dropped.find(from: CFrame, long: number, wide: number, askew: number, r
 			for _, side in LIES do
 				local at = CFrame.Angles(0, face + math.rad(side) + askew, 0)
 				local half = at.RightVector * (long / 2 + WALL * 0.5)
-				local open = math.min(room.free(on + LOW, half), room.free(on + LOW, -half))
+				local open = math.min(reach(room, on, half), reach(room, on, -half))
 				if open > clear then
 					lies, clear = at, open
 				end
