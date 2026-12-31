@@ -19,6 +19,7 @@ type Fight = Thoughts.Fight
 
 local flat, plain, between, leashed = Thoughts.flat, Thoughts.plain, Thoughts.between, Thoughts.leashed
 local REACH, ARRIVE, HURT = Thoughts.REACH, Thoughts.ARRIVE, Thoughts.HURT
+local UNDER = 0.45 -- how often it stays down to shoot, where that works
 
 local Fights = {}
 
@@ -167,14 +168,21 @@ local function fromCover(m: Mind, w: World, b: Body, f: Fight, spot: Cover.Spot,
 				return order -- off to the next one
 			end
 			f.phase, f.till = "peek", w.now + between(w, 1.8, 3.6)
+			-- Nobody should know where the head comes up next.
+			f.under = spot.under ~= nil and w.random() < UNDER
 			f.empty += 1
 			f.peeks += 1
 		end
 		return order
 	end
-	local short = flat(b.position, spot.peek)
-	order.move = if short > (if spot.lean then 0.4 else 1) then spot.peek else nil
-	order.lean = if short < 2 then spot.lean else nil
+	local under = if f.under then spot.under else nil
+	local peek, lean = spot.peek, spot.lean
+	if under then
+		peek, lean, order.crouch = under.at, under.lean, true
+	end
+	local short = flat(b.position, peek)
+	order.move = if short > (if lean then 0.4 else 1) then peek else nil
+	order.lean = if short < 2 then lean else nil
 	order.pace = "jog"
 	order.target = c
 	if c.visible then
