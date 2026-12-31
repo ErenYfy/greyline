@@ -132,8 +132,8 @@ function Loot.fill()
 				open(found, "@crate", point.CFrame)
 				table.insert(filled, found)
 			elseif found then
-				local at = if space then point.CFrame * CFrame.new(0, 0.2, 0) else point.CFrame
 				local root = ground(found)
+				local at = if space then point.CFrame * CFrame.new(0, 0.2, 0) else point.CFrame
 				open(root, found.id, at, space ~= nil)
 				table.insert(filled, root)
 			end

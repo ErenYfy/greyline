@@ -16,6 +16,7 @@ local Lying = {}
 local TURN = 0.12 -- how far from straight a thing on a table lies
 local DOWN = Vector3.new(0, -2.5, 0) -- how far to look for the floor
 
+type Where = (size: Vector3) -> CFrame
 type Bit = { part: BasePart, at: CFrame, size: Vector3 }
 
 local function bit(part: BasePart, at: CFrame, ofGun: boolean): Bit
@@ -23,7 +24,6 @@ local function bit(part: BasePart, at: CFrame, ofGun: boolean): Bit
 		then { part = part, at = Size.at(at), size = part.Size * Size.SCALE }
 		else { part = part, at = at, size = part.Size }
 end
-type Where = (size: Vector3) -> CFrame
 
 -- The place it lies on, turned a little differently for each thing.
 local function floor(at: CFrame): CFrame
@@ -92,7 +92,7 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 		end
 		if def.ammo and #bits == 1 then
 			local one = bits[1]
-			for i, at in Pose.few(one.part.Size) do
+			for i, at in Pose.few(one.size) do
 				bits[i] = { part = one.part, at = at * one.at, size = one.size }
 			end
 		end
