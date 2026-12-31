@@ -35,6 +35,13 @@ Vision.devices = {
 	hp_thermal_mono = { kind = "thermal", tint = { 235, 240, 245 }, noise = 12, wide = 1.25, round = 0.08 },
 } :: { [string]: Device }
 
+-- The same in what a gun can carry.
+Vision.sights = {
+	optic_thermal = { kind = "thermal", tint = { 235, 240, 245 }, noise = 10, wide = 1, round = 0.5 },
+	optic_nv_east = { kind = "night", tint = GREEN, noise = 60, wide = 1, round = 0.5 },
+	optic_nv_clip = { kind = "night", tint = GREEN, noise = 35, wide = 1, round = 0.5 },
+} :: { [string]: Device }
+
 Vision.SWING = 0.3 -- seconds to swing something down or up
 Vision.HEAT = { far = 330, most = 30 } -- studs, and how many people glow at once
 local COOLS = 240 -- seconds until a body is as cold as the ground

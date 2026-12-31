@@ -149,6 +149,7 @@ function Build.gun(item: Item): Guns.Gun?
 	points.Muzzle = muzzleAt(spots, base.rig, data)
 	local zoom, sighted = 1, false
 	local magnifies: Guns.Magnifies? = nil
+	local sight: string?, magnified, clip: string? = nil, false, nil
 	local caliber = base.caliber
 	local device: Guns.Device? = nil
 	for _, spot in spots do
@@ -160,11 +161,15 @@ function Build.gun(item: Item): Guns.Gun?
 		local rear, front = has.EyeRear or has.RearAperture, has.EyeFront or has.FrontPost
 		if part.kind == "optic" and main(spot) and not sighted and rear and front then
 			sighted = true
+			sight = part.id
 			zoom *= Fit.zoom(part.id)
 			magnifies = Fit.magnifies(part.id)
 			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
 		elseif part.kind == "magnifier" then
 			zoom *= Fit.zoom(part.id)
+			magnified = true
+		elseif part.kind == "clipon" then
+			clip = part.id
 		elseif part.kind == "irons" and not sighted and rear and front and math.abs(rear.X) < 0.02 then
 			points.RearAperture = spot.frame * rear
 			points.FrontPost = spot.frame * (front - Vector3.new(0, 0, spot.stretch))
@@ -192,6 +197,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.magnifies = magnifies
 	gun.weight = math.max(0.3, base.weight + c.kg)
 	gun.optic = sighted
+	gun.sight, gun.magnified, gun.clip = sight, magnified, clip
 	gun.aimTime = base.aimTime
 		* factor(c.aim, 0.5)
 		* math.clamp(1 - c.handling / HANDLING, 0.6, 1.8)
