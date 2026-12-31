@@ -124,7 +124,8 @@ local function begin(a: Actor)
 		Sfx.at(HandSounds.swing_heavy, at, 0.6, HEARD)
 	elseif verb == "pull" then
 		task.delay(RING_OFF, function()
-			if a.verb == "pull" and actors[a.character] == a then
+			local thing = Grenades.get(a.id)
+			if a.verb == "pull" and not (thing and thing.light) and actors[a.character] == a then
 				Sfx.at(HandSounds.pin, a.chest.Position, 0.6, HEARD)
 			end
 		end)
@@ -209,6 +210,7 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 		if since > RING_OFF and a.item then
 			a.item:hide("Item_Ring")
 			a.item:hide("Item_Clip")
+			a.item:hide("Item_Cap")
 		end
 		return ActPose.pull(since)
 	elseif verb == "throw" or verb == "toss" then

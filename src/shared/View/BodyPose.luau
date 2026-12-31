@@ -22,6 +22,7 @@ export type Input = {
 	moving: number?, -- 0 standing to 1 on the way, while that changes
 	phase: number?, -- 0 to 1 over two steps; the left foot lands at 0, the right at 0.5
 	crouch: number?, -- 0 upright, 1 all the way down
+	bend: number?, -- 1 just going down, -1 just getting up
 	prone: number?, -- 0 to 1
 	lean: number?, -- -1 to 1
 	aside: number?, -- -1 to 1
@@ -383,8 +384,11 @@ local function solve(input: Input, prone: boolean): Output
 			joints[`{name}Knee`] = thigh:Inverse() * shin
 			joints[`{name}Ankle`] = shin:Inverse() * foot
 		end
+		-- Nobody goes down like a lift: the chest folds over the knees, the eyes stay up.
+		local bend = input.bend or 0
+		local folds = if bend > 0 then 0.42 * bend else -0.24 * bend
 		waist = CFrame.Angles(
-			-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z,
+			-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z - folds,
 			0,
 			-0.3 * hurt.X - (0.05 + 0.16 * dips) * limp
 		) * waist
@@ -393,7 +397,7 @@ local function solve(input: Input, prone: boolean): Output
 		local swing = against * (math.rad(7) * moving * free + RUN_SWING * run)
 		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
 		-- The head keeps to the way they go while the shoulders swing.
-		local nod = 0.2 * fast + 0.25 * hurt.Z - (input.nod or 0)
+		local nod = 0.2 * fast + 0.25 * hurt.Z + 0.75 * folds - (input.nod or 0)
 		neck = CFrame.Angles(nod, -swing * 0.8 + (input.glance or 0), 0) * neck
 	end
 	if not prone then

@@ -66,6 +66,7 @@ export type Order = {
 	pace: Pace,
 	look: Vector3?, -- nil looks where it walks
 	crouch: boolean,
+	lean: Vector3?, -- leans over that way, from behind something
 	target: Memory.Contact?, -- shoot at this one
 	blind: boolean, -- shoot where it thinks they are, to keep their head down
 	reload: boolean,
