@@ -29,8 +29,12 @@ local function around(at: Vector3): ({ Instance }, { Instance })
 	local far: { [string]: number } = {}
 	local first: { [string]: Instance } = {}
 	local function add(part: MeshPart, gap: number)
-		local look = part:FindFirstChildOfClass("SurfaceAppearance")
-		local key = `{part.MeshId} {part.TextureID} {if look then look.ColorMap else ""}`
+		-- A running game may not read which pictures a SurfaceAppearance has.
+		local named = part:GetAttribute("Look") or part:GetAttribute("Leaf")
+		if named == nil and part:FindFirstChildOfClass("SurfaceAppearance") then
+			named = part:GetFullName() .. tostring(part.Position)
+		end
+		local key = `{part.MeshId} {part.TextureID} {named or ""}`
 		if far[key] == nil or gap < far[key] then
 			far[key], first[key] = gap, part
 		end
