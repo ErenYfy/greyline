@@ -41,36 +41,35 @@ function Parcels.tidy(parcels: { Parcel }, now: number)
 end
 
 -- Takes these things out of the insurance parcels, also when they sit on
--- another item: somebody carried them out of the raid.
+-- another item: somebody carried them out of the raid. What was fitted to them
+-- and wasn't taken still comes back.
 function Parcels.without(parcels: { Parcel }, uids: { [string]: boolean })
-	local function strip(item: Item)
-		for slot, part in item.parts or {} do
-			if uids[part.uid] then
-				(item.parts :: { [string]: Item })[slot] = nil
-			else
-				strip(part)
-			end
-		end
-	end
 	for _, parcel in parcels do
-		if parcel.from == "insurance" then
-			for i = #parcel.items, 1, -1 do
-				if uids[parcel.items[i].uid] then
-					-- What was on it may still come back.
-					local gone = table.remove(parcel.items, i) :: Item
-					for _, part in gone.parts or {} do
-						table.insert(parcel.items, part)
+		if parcel.from ~= "insurance" then
+			continue
+		end
+		local left: { Item } = {}
+		local function keep(item: Item)
+			local gone = uids[item.uid]
+			if not gone then
+				table.insert(left, item)
+			end
+			local function off(on: Item, taken: boolean?)
+				for slot, part in table.clone(on.parts or {}) do
+					if taken or uids[part.uid] then
+						(on.parts :: { [string]: Item })[slot] = nil
+						keep(part)
+					else
+						off(part)
 					end
 				end
 			end
-			for i = #parcel.items, 1, -1 do
-				if uids[parcel.items[i].uid] then
-					table.remove(parcel.items, i)
-				else
-					strip(parcel.items[i])
-				end
-			end
+			off(item, gone)
 		end
+		for _, item in parcel.items do
+			keep(item)
+		end
+		parcel.items = left
 	end
 end
 

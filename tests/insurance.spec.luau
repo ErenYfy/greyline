@@ -179,6 +179,29 @@ return {
 		Parcels.tidy(parcels, 1)
 		assert(#parcels == 0)
 	end,
+	["nothing goes missing with what it was fitted to"] = function()
+		for _, taken in { "gun", "guard", "grip" } do
+			local gun = Inventory.new("ar556_sentry", "gun")
+			local guard, grip = Inventory.new("hg_sentry_std", "guard"), Inventory.new("melee_ring7", "grip")
+			local light = Inventory.new("melee_ring7", "light")
+			gun.parts, guard.parts, grip.parts = { handguard = guard }, { foregrip = grip }, { light = light }
+			local parcels = { Parcels.new("insurance", { gun }, 0, "p") }
+			-- The gun as well, so there is one thing below another in both ways.
+			local uids = { [taken] = true, gun = true }
+			Parcels.without(parcels, uids)
+			local left: { [string]: boolean } = {}
+			for _, item in parcels[1].items do
+				Inventory.walk(item, function(inner)
+					assert(not left[inner.uid], "twice")
+					left[inner.uid] = true
+					return false
+				end)
+			end
+			for _, uid in { "gun", "guard", "grip", "light" } do
+				assert((left[uid] == true) == not uids[uid], `{uid} without {taken}`)
+			end
+		end
+	end,
 	["dying brings insured gear back, unless someone carries it out"] = function()
 		local game = Server.shared()
 		local world = raid(game)

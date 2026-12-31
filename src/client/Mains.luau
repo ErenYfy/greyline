@@ -175,11 +175,12 @@ local function listen(switch: Instance)
 		end
 		local on = thrown()
 		if on and since(on) < FRESH and switch:IsA("BasePart") then
+			local at = switch.Position
 			task.delay(GRAB, function()
-				Sfx.at(Sounds.takes("work/switch"), switch.Position, 1, 90)
+				Sfx.at(Sounds.takes("work/switch"), at, 1, 90)
 			end)
 			task.delay(SWING, function()
-				Sfx.at(Sounds.takes("doors/metal_close"), switch.Position, 1, Rules.LOUD)
+				Sfx.at(Sounds.takes("doors/metal_close"), at, 1, Rules.LOUD)
 			end)
 		end
 	end
