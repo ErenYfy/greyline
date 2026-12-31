@@ -33,6 +33,7 @@ export type Input = {
 	speed: number, -- how fast it's moving itself
 	shake: number, -- 0 fine, 1 badly hurt
 	bulletSpeed: number,
+	slow: number?, -- degrees a second it turns at most, without a target
 	fight: boolean?, -- they are shooting at each other already
 }
 
@@ -92,7 +93,7 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 		if g.since < -STALE then
 			g.who = nil
 		end
-		g.direction = toward(g.direction, input.look.Unit, skill.turn * 0.7 * dt)
+		g.direction = toward(g.direction, input.look.Unit, (input.slow or skill.turn * 0.7) * dt)
 		return false
 	end
 	if g.who ~= target.who then

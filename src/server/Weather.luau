@@ -101,8 +101,10 @@ end
 -- 0 to 1: how well enemies see now, in the dark and in fog.
 function Weather.light(): number
 	-- In the town the mist sets how far they see (Weather.reach), not how well.
-	local sight = if misty then 1 - 0.15 * weather.rain else Sky.sight(weather)
-	return Sky.daylight(hour) * sight
+	if misty then
+		return Town.daylight(hour) * (1 - 0.15 * weather.rain)
+	end
+	return Sky.daylight(hour) * Sky.sight(weather)
 end
 
 -- Studs an enemy can see at most through the mist.

@@ -36,6 +36,7 @@ local WET = 0.2 -- of it goes in rain
 local EYES = 110 / CLEAR -- enemies see no further than a player does
 local THIN = 0.1 -- fog there is on a usual day
 local DRY, SOAKED = 0.35, 0.9
+local NIGHT_LIGHT = 0.12
 local BRIGHT = 165 -- green of the mist by day, to tell how light it is outside
 
 type Key = {
@@ -119,6 +120,12 @@ local keys: { Key } = {
 
 local function mix(a: number, b: number, share: number): number
 	return a + (b - a) * share
+end
+
+-- How well one is seen under the open sky, 0 to 1. Darker than elsewhere: the
+-- mist takes the moon away.
+function Town.daylight(hour: number): number
+	return math.max(NIGHT_LIGHT, (Sky.daylight(hour) - 0.25) / 0.75)
 end
 
 -- The sky takes no mist, so near the ground its picture has the colour the mist
