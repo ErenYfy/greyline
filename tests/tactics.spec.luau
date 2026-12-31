@@ -128,6 +128,26 @@ return {
 		assert(#ways == 5 and ways[1] == 7, "left its lane at once")
 		assert(ways[3] == 0 and ways[4] == 0 and ways[5] == 0, table.concat(ways, " "))
 	end,
+	["who has a gun doesn't press up against somebody they see"] = function()
+		for turn = 1, 6 do
+			local a, squad = arena.new({}, turn, 300), Squad.new()
+			local you = a:add({ side = "a", at = Vector3.zero, brain = false })
+			for i = 1, 2 do
+				local angle = turn + i * 0.4
+				local at = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (if i == 1 then 4 else 60)
+				a:add({ side = "b", at = at, look = -at, squad = squad })
+			end
+			a:run(25, function()
+				you.health = 1
+				for _, p in a.people do
+					local least = if a.now < 2.5 then 3.5 elseif p.name == "p2" then 7.5 else 11
+					local away = (p.position - you.position).Magnitude
+					assert(p == you or away > least, `{p.name} {away} away after {a.now} s, {p.order.state}`)
+				end
+				return false
+			end)
+		end
+	end,
 	["friends walk and stand apart, never in a row"] = function()
 		local a, w = room()
 		local squad = Squad.new()

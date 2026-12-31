@@ -27,7 +27,10 @@ local LOST = 3.5 -- seconds out of sight before it changes plan
 local OWN_BLAST = 42 -- never throws one closer than this to itself or a friend
 local THROW_FAR = 105
 local CLOSE = 26 -- studs: too near to bother with cover
-local ARMS_LENGTH, GIVE_WAY = 6, 7 -- studs: nobody shoots somebody who stands on their boots without backing off
+-- Studs: whoever has a gun comes no closer than this to somebody they see, and
+-- backs off from somebody who comes closer still.
+local KEEPS, GIVE_WAY = 12, 8
+local BACK = { 7, 4 } -- studs they back off at once, where there is room
 local TOO_NEAR = 7 -- studs between friends in a fight
 local WINDOW = 34 -- studs it goes for a window to shoot from
 local HITS = 2 -- behind the same cover before it looks for another
@@ -224,20 +227,6 @@ local function inTheOpen(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact
 		-- Steps now and then; standing still shoots better.
 		f.step = if crowd or w.random() < 0.65 then w.ground(b.position + way * between(w, 5, 9)) else nil
 	end
-	local away = (b.position - c.position) * Vector3.new(1, 0, 1)
-	if c.visible and distance < ARMS_LENGTH and distance > 0.1 and not b.stuck then
-		-- Straight back, or past them on one side where that's a wall.
-		local back = away.Unit
-		for _, way in
-			{ back, (back + back:Cross(Vector3.yAxis)).Unit, (back - back:Cross(Vector3.yAxis)).Unit }
-		do
-			local room = w.ground(b.position + way * GIVE_WAY)
-			if room and w.clear(b.position + Cover.LOW, room + Cover.LOW) then
-				order.move, order.pace = room, "walk"
-				return order
-			end
-		end
-	end
 	local step = f.step
 	if step and not leashed(m, step) and flat(b.position, step) > 1.5 then
 		order.move, order.pace = step, "jog"
@@ -245,6 +234,47 @@ local function inTheOpen(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact
 		order.crouch = true -- steadier, and smaller
 	end
 	return order
+end
+
+-- The best way back from somebody who is too close: as far away from them as the
+-- room lets it, past them on one side if there is nothing but wall behind it.
+local function backwards(w: World, b: Body, from: Vector3): Vector3?
+	local away = (b.position - from) * Vector3.new(1, 0, 1)
+	local straight = if away.Magnitude > 0.1 then away.Unit else -b.look
+	local best, most = nil, away.Magnitude + 1
+	for turn = -2, 2 do
+		local way = CFrame.Angles(0, turn * math.pi / 4, 0):VectorToWorldSpace(straight)
+		for _, far in BACK do
+			local room = w.ground(b.position + way * far)
+			if room and flat(room, from) > most and w.clear(b.position + Cover.LOW, room + Cover.LOW) then
+				best, most = room, flat(room, from)
+			end
+		end
+	end
+	return best
+end
+
+-- Nobody with a gun walks into somebody they see. A blade has to.
+local function keepApart(w: World, b: Body, order: Order, c: Memory.Contact)
+	if not (b.armed and c.visible) or order.strike or order.heal then
+		return
+	end
+	local distance = flat(b.position, c.position)
+	local goal = order.move
+	local ends = if goal then flat(goal, c.position) else distance
+	if distance < GIVE_WAY and ends < KEEPS then
+		-- Whoever is on the way out already keeps going.
+		order.move, order.pace, order.lean = nil, "walk", nil
+		if not b.stuck then
+			order.move = backwards(w, b, c.position)
+		end
+	elseif goal and ends < KEEPS and ends < distance then
+		order.move = nil -- the doorway is close enough
+	else
+		return
+	end
+	order.look, order.target = c.position + REACH, order.target or c
+	order.crouch = order.crouch and order.move == nil
 end
 
 -- They're out of sight. Someone goes round, someone keeps watch, someone walks in.
@@ -476,6 +506,7 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		end
 	end
 	assert(order, "no decision")
+	keepApart(w, b, order, c)
 	order.throw = order.throw or throwing(m, w, b, f, c)
 	if b.rounds <= 0 and b.spares then
 		-- Two steps from cover it takes those first.
