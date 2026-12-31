@@ -112,6 +112,61 @@ return {
 		end
 	end,
 
+	["a part is bought at the gun and goes right on it"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "guns")
+		c:wait(1)
+		local Money = c.m.shared("Economy/Money")
+		local home = c.m.client("InventoryClient").stash
+		local before = Money.has(home())
+		local places: { any } = {}
+		for _, each in c:buttons() do
+			if each.action.name == "place" then
+				table.insert(places, each)
+			end
+		end
+		for _, each in places do
+			c:click(each)
+			c:wait(0.2)
+			local part: any = nil
+			for _, one in c:buttons() do
+				if one.action.name == "part" and one.action.arg.count == 0 then
+					part = part or one
+				end
+			end
+			if part == nil then
+				continue
+			end
+			local want = part.action.arg
+			c:click(part)
+			c:wait(0.2)
+			assert(Money.has(home()) == before, "one click is only a question")
+			local again: any = nil
+			for _, one in c:buttons() do
+				if one.action.name == "part" and one.action.arg.part == want.part then
+					again = one
+				end
+			end
+			c:click(assert(again))
+			c:wait(1)
+			if Money.has(home()) < before then
+				local found = false
+				for _, root in c.m.client("InventoryClient").roots() do
+					c.m.shared("Inventory").walk(root, function(item: any)
+						for slot, part in item.parts or {} do
+							found = found or slot == want.slot and part.id == want.part
+						end
+						return false
+					end)
+				end
+				assert(found, `{want.part} was paid but isn't on the gun`)
+				return
+			end
+		end
+		error("nothing could be bought")
+	end,
+
 	["the key for the gear leaves the page that is open"] = function()
 		local c = lobby(1920, 1080)
 		c.m.key("Tab")

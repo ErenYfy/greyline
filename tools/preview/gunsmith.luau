@@ -15,6 +15,8 @@ local GunsmithLayout = harness.shared("Menu/GunsmithLayout")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 
+local PartShop = harness.shared("Traders/PartShop")
+
 local folder = process.args[1]
 local width, height = tonumber(process.args[2]) or 1920, tonumber(process.args[3]) or 1080
 
@@ -57,6 +59,9 @@ do
 end
 
 -- More guns to pick from: one bare, one with parts, and some from the shop.
+local stash = Inventory.new("@stash", uid())
+stash.grids = { { { x = 0, y = 0, turned = false, item = Inventory.new("marks", uid()) } } } :: any
+stash.grids[1][1].item.count = 60000
 local guns: { any } = { { item = gun, worn = true } }
 for i, id in { "k45p_thorn", "vk47_bastion", "vd54", "pdw57_gale", "mp9_cicada", "m590_warden", "l115" } do
 	if Items.get(id) and Gunsmith.moddable(id) then
@@ -84,7 +89,7 @@ local out = GunsmithLayout.solve({
 	height = height,
 	gun = gun,
 	guns = guns,
-	owned = owned,
+	owned = if state == "4" then { optic_4x_tube = 1, optic_holo_box = 1 } else owned,
 	place = if state == "4" then optic else nil,
 	hover = if state == "4"
 		then { part = "optic_4x_tube", holder = gun.uid, slot = "optic", count = 1 }
@@ -94,6 +99,8 @@ local out = GunsmithLayout.solve({
 	loose = loose,
 	fits = fits,
 	all = true,
+	shop = PartShop.list(stash, {}, nil, 0),
+	sure = if state == "4" then "mount_riser_q" else nil,
 	scroll = 0,
 	money = 60000,
 	keys = true,

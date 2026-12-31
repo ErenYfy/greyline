@@ -7,6 +7,7 @@
 -- top left: the camera stands so that they fill it (Set.portrait).
 local Deals = require("./Deals")
 local Facts = require("../Items/Facts")
+local Gunsmith = require("../Gunsmith")
 local Items = require("../Items")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
@@ -60,6 +61,7 @@ local TraderLayout = {}
 local TOP, FOOT = 80, 74
 local CELL = 60
 local ACROSS = 10 -- cells of their goods next to each other; a wide screen has more
+local BIGGER, LITTLE = 84, 2 -- their cells when a thing fills fewer than this many of them
 local GOODS = { x = 36, y = 294 }
 local PORTRAIT = 136
 local TABS = { x = 190, w = 250 } -- the traders, in the strip at the top
@@ -84,7 +86,15 @@ local ICONS: { [string]: string } = {
 	bag = "daypack",
 	grenade = "grenade_frag",
 	melee = "melee_k4",
-	part = "optic_holo_box",
+	sight = "optic_holo_box",
+	mount = "mount_riser_q",
+	muzzle = "fh_cage",
+	barrel = "barrel_p9_std",
+	handguard = "hg_sentry_std",
+	grip = "grip_vert_post",
+	stock = "stock_sentry_std",
+	light = "tac_light",
+	piece = "ch_sentry_std",
 	tool = "pliers",
 	quest = "field_radio",
 	medical = "medkit_field",
@@ -105,7 +115,15 @@ local KINDS: { [string]: string } = {
 	bag = "Rigs and bags",
 	grenade = "Grenades",
 	melee = "Melee",
-	part = "Gun parts",
+	sight = "Sights",
+	mount = "Mounts and rails",
+	muzzle = "Muzzles",
+	barrel = "Barrels and receivers",
+	handguard = "Handguards",
+	grip = "Grips and bipods",
+	stock = "Stocks",
+	light = "Lights and lasers",
+	piece = "Small parts",
 	tool = "Tools",
 	quest = "For quests",
 	medical = "Medicine",
@@ -118,6 +136,38 @@ local KINDS: { [string]: string } = {
 	valuable = "Valuables",
 	swap = "Swaps",
 }
+
+-- Gun parts by where they go: one trader has hundreds. What isn't here is a small part.
+local PARTS: { [string]: string } = {
+	optic = "sight",
+	magnifier = "sight",
+	irons = "sight",
+	frontsight = "sight",
+	leaf = "sight",
+	mount = "mount",
+	offset = "mount",
+	magbase = "mount",
+	rail_seg = "mount",
+	rail_ext = "mount",
+	muzzle = "muzzle",
+	barrel = "barrel",
+	gasblock = "barrel",
+	gastube = "barrel",
+	receiver = "barrel",
+	slide = "barrel",
+	dustcover = "barrel",
+	tube = "barrel",
+	handguard = "handguard",
+	foregrip = "grip",
+	pistolgrip = "grip",
+	bipod = "grip",
+	stock = "stock",
+	cheek = "stock",
+	buttpad = "stock",
+	tactical = "light",
+	switch = "light",
+}
+local ORDER = { "sight", "mount", "muzzle", "barrel", "handguard", "grip", "stock", "light", "piece" }
 
 local MONEY = { marks = "Marks", crowns = "Crowns" }
 
@@ -165,7 +215,12 @@ function TraderLayout.steps(offer: Traders.Offer): (number, number)
 end
 
 local function kindOf(offer: Traders.Offer): string
-	return if offer.wants then "swap" else Traders.kind(Items.get(offer.item) :: Types.Def)
+	if offer.wants then
+		return "swap"
+	end
+	local kind = Traders.kind(Items.get(offer.item) :: Types.Def)
+	local part = if kind == "part" then Gunsmith.part(offer.item) else nil
+	return if part then PARTS[part.kind] or "piece" else kind
 end
 
 type Size = { w: number, h: number }
@@ -209,7 +264,11 @@ local function pack(sizes: { Size }, across: number): ({ Spot }, number)
 end
 
 type Packed = { offer: Traders.Offer, x: number, y: number, w: number, h: number }
-type Shelf = { kinds: { string }, levels: { { places: { Packed }, rows: number } } }
+type Shelf = {
+	kinds: { string },
+	across: number, -- cells next to each other
+	levels: { { places: { Packed }, rows: number } },
+}
 
 -- What traders sell never changes, so each shelf is only filled once: the page
 -- is laid out in every frame.
@@ -239,7 +298,28 @@ local function shelfOf(trader: string, filter: string?, across: number): Shelf
 	if swaps then
 		table.insert(kinds, "swap")
 	end
-	local shelf: Shelf = { kinds = kinds, levels = {} }
+	-- Gun parts from the front to the back, before everything else.
+	local came = table.clone(kinds)
+	table.sort(kinds, function(a: string, b: string): boolean
+		local first, second = table.find(ORDER, a) or 99, table.find(ORDER, b) or 99
+		if first == second then
+			return (table.find(came, a) :: number) < (table.find(came, b) :: number)
+		end
+		return first < second
+	end)
+	-- Little things get bigger cells, or nobody would see what they are.
+	local many, filledCells = 0, 0
+	for _, offers in levels do
+		for _, offer in offers do
+			local size = (Items.get(offer.item) :: Types.Def).size
+			many += 1
+			filledCells += size.w * size.h
+		end
+	end
+	if filledCells < many * LITTLE then
+		across = across * CELL // BIGGER
+	end
+	local shelf: Shelf = { kinds = kinds, across = across, levels = {} }
 	for l, offers in levels do
 		local sizes: { Size } = {}
 		for _, offer in offers do
@@ -334,7 +414,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	end
 
 	-- The empty cells of a list that starts at `y`, only those that can be seen.
-	local function cells(window: List, y: number, across: number, rows: number)
+	local function cells(window: List, y: number, across: number, rows: number, cell: number)
 		local skip = math.max(0, (window.y - y) // cell)
 		local count = math.min(rows - skip, window.h // cell + 2)
 		if count > 0 and y + skip * cell < window.y + window.h then
@@ -391,6 +471,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		h = bottom - px(GOODS.y),
 		most = 0,
 	}
+	-- Theirs may be bigger than yours.
+	local shelfCell = if shelf.across == across then cell else goods.w // shelf.across
 	local first = #sheet + 1
 	local y = goods.y - view.scroll.goods
 	for l, part in shelf.levels do
@@ -398,7 +480,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			continue
 		end
 		if y + px(HEAD) > goods.y and y < bottom then
-			Look.words(sheet, goods.x, y + px(3), goods.w, s, `Level {l}`, {
+			local what = if view.filter then `   {KINDS[view.filter]}` else ""
+			Look.words(sheet, goods.x, y + px(3), goods.w, s, `Level {l}{what}`, {
 				size = Look.small,
 				bold = l <= level,
 				colour = if l <= level then Look.text else Look.dim,
@@ -412,9 +495,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			end
 		end
 		y += px(HEAD)
-		cells(goods, y, across, part.rows)
+		cells(goods, y, shelf.across, part.rows, shelfCell)
 		for _, place in part.places do
-			local tileY, h = y + place.y * cell, place.h * cell
+			local tileY, h = y + place.y * shelfCell, place.h * shelfCell
 			if tileY + h <= goods.y or tileY >= bottom then
 				continue
 			end
@@ -422,7 +505,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local def = Items.get(offer.item) :: Types.Def
 			local out = Deals.left(record, offer, view.now) == 0
 			local open = Deals.open(record, view.progress, offer)
-			tile(goods.x + place.x * cell, tileY, place.w * cell, h, offer == picked, {
+			tile(goods.x + place.x * shelfCell, tileY, place.w * shelfCell, h, offer == picked, {
 				picture = def.id,
 				gun = Shown.new(def.id),
 				sort = LootRoll.sort(def),
@@ -430,12 +513,12 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				note = if l <= level and not open
 					then "Quest"
 					elseif out then "Sold out"
-					elseif offer.price then worthOn(offer.price, place.w)
+					elseif offer.price then worthOn(offer.price, place.w * shelfCell // cell)
 					else "Swap",
 				fade = if open and not out then nil else AWAY,
 			}, { name = "pick", arg = offer.id })
 		end
-		y += part.rows * cell + px(14)
+		y += part.rows * shelfCell + px(14)
 	end
 	close(goods, first, y + view.scroll.goods - goods.y, view.scroll.goods)
 
@@ -521,7 +604,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local given: { Item } = {}
 	first = #sheet + 1
 	for _, zone in layout.zones do
-		cells(stash, zone.y, zone.cols, zone.rows)
+		cells(stash, zone.y, zone.cols, zone.rows, cell)
 	end
 	for _, thing in layout.tiles do
 		local item = thing.item
@@ -738,7 +821,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local spots, rows = pack(sizes, GIVEN)
 		first = #sheet + 1
 		local start = window.y - view.scroll.given
-		cells(window, start, GIVEN, math.max(rows, window.h // cell))
+		cells(window, start, GIVEN, math.max(rows, window.h // cell), cell)
 		for i, item in given do
 			local def = Items.get(item.id) :: Types.Def
 			local worth = Traders.worth(trader, item)

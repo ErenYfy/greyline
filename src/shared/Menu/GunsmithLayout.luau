@@ -16,6 +16,7 @@ local Measure = require("../Gunsmith/Measure")
 local Numbers = require("../Gunsmith/Numbers")
 local Orders = require("../Progress/Orders")
 local Page = require("./Page")
+local PartShop = require("../Traders/PartShop")
 local QuestTypes = require("../Progress/QuestTypes")
 local Sheet = require("./Sheet")
 local Shown = require("../Inventory/Shown")
@@ -51,6 +52,8 @@ export type Input = {
 	money: number?,
 	notes: { [string]: string }?, -- pages where something waits
 	orders: { Order }?, -- quests that ask for a gun built to measure
+	shop: { [string]: PartShop.Sold }?, -- by part: what traders sell
+	sure: string?, -- the part that is bought with one more click
 	keys: boolean?, -- there is a mouse, so say what it does
 }
 
@@ -790,8 +793,10 @@ function GunsmithLayout.solve(input: Input): Output
 			end
 		end
 		local function rank(row: Row): number
-			return (if row.on then 0 else 4)
-				+ (if row.have > 0 then 0 else 2)
+			local sold = if input.shop then input.shop[row.part.id] else nil
+			return (if row.on then 0 else 8)
+				+ (if row.have > 0 then 0 else 4)
+				+ (if sold and sold.can then 0 else 2)
 				+ (if row.problem then 1 else 0)
 		end
 		table.sort(list, function(a, b)
@@ -859,6 +864,10 @@ function GunsmithLayout.solve(input: Input): Output
 		local y = listTop + (i - 1) // 2 * (h + gap) - scroll
 		if y + h > listTop and y < bottom then
 			local part, partDef = row.part, Items.get(row.part.id)
+			-- What isn't yours can be bought right here, if a trader has it.
+			local sold = if input.shop and row.have == 0 and not row.on then input.shop[part.id] else nil
+			local buys = sold ~= nil and sold.can and row.problem == nil
+			local sure = buys and input.sure == part.id
 			local note = if row.on
 				then "On the gun"
 				elseif row.where then (if row.have > 1
@@ -866,13 +875,17 @@ function GunsmithLayout.solve(input: Input): Output
 					else row.where)
 				elseif row.have > 1 then `{row.have} in your stash`
 				elseif row.have > 0 then "In your stash"
+				elseif sure then "Click again to buy it"
+				elseif sold and sold.can then `Buy for {Sheet.number(sold.price)} Marks`
+				elseif sold then sold.why
+				elseif input.shop then "Only found in raids"
 				else `{Sheet.number(Numbers[part.id].price)} Marks`
 			Look.tile(sheet, x, y, w, h - strip, scale, {
 				picture = part.id,
 				sort = if partDef then LootRoll.sort(partDef) else "part",
 				name = part.name,
 				apart = true,
-				fade = if row.on or (row.problem == nil and row.have > 0) then nil else 0.5,
+				fade = if row.on or buys or (row.problem == nil and row.have > 0) then nil else 0.5,
 			})
 			local lit = row.on or (hover ~= nil and hover.part == part.id)
 			add({
@@ -880,18 +893,24 @@ function GunsmithLayout.solve(input: Input): Output
 				y = y + h - strip,
 				w = w - 1,
 				h = strip,
-				fill = if row.on then Look.bone else Look.cell,
+				fill = if row.on or sure then Look.bone else Look.cell,
 				line = Look.line,
 			})
 			local function word(text: string, at: number, bold: boolean, colour: Style.Colour)
 				Page.fit(sheet, x + s(9), y + h - strip + at, w - s(14), s(28), scale, text, {
 					size = Look.small,
 					bold = bold,
-					colour = if row.on then Look.ink else colour,
+					colour = if row.on or sure then Look.ink else colour,
 				})
 			end
 			word(row.problem or effect(part), s(2), true, if row.problem then Look.bad else Look.text)
-			word(note, s(28), false, if row.have > 0 and not row.where then Look.good else Look.dim)
+			local tone = Look.dim
+			if row.have > 0 and not row.where then
+				tone = Look.good
+			elseif buys and sold then
+				tone = if sold.rich then Look.text else Look.bad
+			end
+			word(note, s(28), sure, tone)
 			-- The whole of it can be clicked, and has an edge when the mouse is on it.
 			add({
 				x = x + 1,

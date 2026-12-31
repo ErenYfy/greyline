@@ -53,6 +53,11 @@ local function stashed(): { [string]: Items.Item }
 	return items
 end
 
+-- How well the traders know you, and their time.
+function TraderScreen.records(): ({ [string]: Deals.Record }, number)
+	return records, os.time() + clock
+end
+
 function TraderScreen.open(): string?
 	if InventoryClient.stash() == nil then
 		return "Your stash isn't here yet"

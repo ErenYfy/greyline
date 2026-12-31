@@ -158,6 +158,44 @@ return {
 		assert(#every > 5 and every[1].action.arg.part == "optic_4x_tube")
 	end,
 
+	["a part you don't have says what it costs, or why it can't be bought"] = function()
+		local PartShop = harness.shared("Traders/PartShop")
+		local Quests = harness.shared("Progress/Quests")
+		local stash = Inventory.new("@stash", uid())
+		local marks = Inventory.new("marks", uid())
+		marks.count = 5000
+		assert(Inventory.add(stash, marks) == nil)
+		local shop = PartShop.list(stash, {}, Quests.new(), 1000)
+		local can, dear, locked = 0, 0, 0
+		for id, sold in shop do
+			assert(Gunsmith.part(id) and sold.price > 0 and sold.why ~= "")
+			assert(sold.rich == (sold.price <= 5000), id)
+			can += if sold.can and sold.rich then 1 else 0
+			dear += if sold.can and not sold.rich then 1 else 0
+			locked += if sold.can then 0 else 1
+		end
+		assert(can > 20 and dear > 5 and locked > 100, `{can} {dear} {locked}`)
+		local item = gun()
+		local more: any = { place = { holder = item.uid, slot = "optic" }, shop = shop, owned = {} }
+		local out = solve(item, more)
+		assert(has(out.sheet, "Buy for") and not has(out.sheet, "Click again"))
+		-- What can be had comes before what can't.
+		local worse = false
+		for _, e in actions(out.sheet, "part") do
+			local sold = shop[e.action.arg.part]
+			assert(not (worse and sold and sold.can), "behind one that can't be bought")
+			worse = worse or not (sold and sold.can)
+		end
+		for _, e in actions(out.sheet, "part") do
+			local id = e.action.arg.part
+			if shop[id] and shop[id].can then
+				more.sure = id
+				break
+			end
+		end
+		assert(has(solve(item, more).sheet, "Click again to buy it"))
+	end,
+
 	["the list scrolls to its end and hidden tiles can't be clicked"] = function()
 		local item = gun()
 		local place = { holder = item.uid, slot = "optic" }
