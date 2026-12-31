@@ -19,6 +19,7 @@ local BodyPose = harness.shared("View/BodyPose")
 local Fit = harness.shared("Wear/Fit")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Movement = harness.shared("Movement")
 local Reflex = harness.shared("View/Reflex")
 local Soldier = harness.shared("Wear/Soldier")
@@ -49,7 +50,7 @@ end
 
 local function film(job: string, index: number): any
 	local words = string.split(job, ":")
-	local gun = assert(Guns.get(words[1]))
+	local gun = Size.gun(assert(Guns.get(words[1])))
 	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
 	local motion, reflex = BodyMotion.new(), Reflex.new(index * 7.31, words[4])
 	motion.seed = index * 7.31
@@ -187,6 +188,7 @@ local function film(job: string, index: number): any
 		muzzle = { muzzle.X, muzzle.Y, muzzle.Z },
 		worn = meshes,
 		frames = frames,
+		scale = Size.SCALE,
 	}
 end
 
