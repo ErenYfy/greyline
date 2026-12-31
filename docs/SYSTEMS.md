@@ -181,6 +181,10 @@ The Moles hunt in their own way (`Ai/Stalk`, nature `stalk`): they follow a nois
 
 While they wait, the attribute `Idle` says what they do with themselves: `look`, `lean` (a wall is right behind them), `talk` (two face each other), `gun` (looks it over), `crouch` or `road` (watches the longest view). It is nil as soon as there is something else to do. `View/Reflex` shows it.
 
+What a squad does together in peace is in `Ai/Outings`. The first of them picks a place from `World.haunts` (`server/Ai/Haunts`: parts tagged `Fire`, up to the size of a drum, and all furniture of `Map/Containers`) and the others come along. At a fire they stand in a ring with their hands over it (`Idle` = `warm`), from three on one of them stands 12 studs away with his back to it. At a cupboard one searches (`search`, which opens its doors with `Containers.rummage` and takes nothing) and the second watches the room. Fires draw them at night, cupboards by day. Two on their round walk side by side, each looks to his own side, at night with the light. A noise ends all of it, and with both hands busy the gun hangs from its sling until then. `Marks` puts flames into the two drums of the new town; `Lit` says that the map has a light there already.
+
+Whoever has a gun comes no closer than 12 studs to somebody they see and backs off below 8 (`Fights`, `keepApart`). Blades have to.
+
 `Page.finish` draws the strip with all pages along the bottom; its tabs send the action `go`, which `client/LobbyScreen` handles for every page.
 
 ## Guns and rounds
@@ -346,7 +350,7 @@ What others see of a player or enemy. The server only poses bodies roughly, so t
 
 `Health/Collapse` says how somebody goes down, by where the last hit was, which way it went, how hard, and how fast they ran: which joints hold a moment longer and how fast each part sets off. `server/Health/Bodies` hands that to the physics. A body feels only a part of the gravity (`PULL`) until it lies there, or it would be on the floor in under half a second, and its hips and knees open slowly after `OPENS`, so nobody ends as a heap.
 
-Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <name> ar556_sentry:helmet_pasgt+vest_plate:walk,sprint,aim,fire,empty ...`, one soldier for every line. The acts are listed in `soldiers.luau`. `reflex.luau` writes the same frames for hits, limps and calm moves; `falls.luau` and `falls.py` let bodies fall with MuJoCo in place of Roblox's physics.
+Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <name> ar556_sentry:helmet_pasgt+vest_plate:walk,sprint,aim,fire,empty ...`, one soldier for every line. The acts are listed in `soldiers.luau`. `crowd.py` films several enemies in peace as they think for themselves; `reflex.luau` writes the same frames for hits, limps and calm moves; `falls.luau` and `falls.py` let bodies fall with MuJoCo in place of Roblox's physics.
 
 ## Rules
 

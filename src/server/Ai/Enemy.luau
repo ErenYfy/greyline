@@ -9,6 +9,7 @@ local Beams = require("./Beams")
 local Bodies = require("./Bodies")
 local Body = require("./Body")
 local Carry = require("../Carry")
+local Containers = require("../Containers")
 local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
 local Drifters = require("../Drifters")
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
@@ -25,6 +26,7 @@ local Gunner = require(ReplicatedStorage.Shared.Ai.Gunner)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
+local Haunts = require("./Haunts")
 local Health = require("../Health")
 local Hearing = require(ReplicatedStorage.Shared.Hearing)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -77,6 +79,7 @@ export type Enemy = {
 	blade: Melee.Weapon?,
 	swingTill: number,
 	lootTill: number?, -- when it's done searching a body
+	opened: Vector3?, -- the last cupboard it went through
 	heals: number,
 	healTill: number?,
 	throwing: Throwing?, -- a live grenade in the hand
@@ -273,6 +276,7 @@ function Enemy.world(e: Enemy): Mind.World
 			return Bodies.near(e.model, e.head.Position)
 		end,
 		places = Places.near,
+		haunts = Haunts.near,
 		sight = function(who)
 			local model = who :: Model
 			local root = model.PrimaryPart
@@ -536,6 +540,10 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
 	end
 	e.model:SetAttribute("Idle", order.idle)
+	if order.opens and order.opens ~= e.opened then
+		e.opened = order.opens
+		Containers.rummage(order.opens)
+	end
 	local calm = order.state == "patrol"
 		or order.state == "follow"
 		or order.state == "post"

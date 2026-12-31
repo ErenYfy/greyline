@@ -387,6 +387,8 @@ local function step(a: Actor, now: number, dt: number)
 	end
 	local held = gunOf(a)
 	local pose = poseOf(a, now)
+	local idle = a.character:GetAttribute("Idle")
+	local free = type(idle) == "string" and Reflex.FREE[idle] == true
 	local stow = pose ~= nil
 	if pose == nil and a.item then
 		putAway(a)
@@ -413,7 +415,7 @@ local function step(a: Actor, now: number, dt: number)
 		reloadTime = reloadTime(a),
 		act = pose,
 		-- A runner keeps the gun in the right hand.
-		stow = stow or (climb ~= nil and climb.kind ~= "vault"),
+		stow = stow or free or (climb ~= nil and climb.kind ~= "vault"),
 		climb = climb,
 		limp = limping(a),
 		mood = a.character:GetAttribute("Mood") :: string?,

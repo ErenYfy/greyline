@@ -120,6 +120,13 @@ local HABITS = {
 local BROW = Vector3.new(-0.34, 1.52, -0.92)
 local SPEAK = Vector3.new(-0.62, 0.02, -1.25)
 
+-- Both hands over a fire, and in a cupboard. The right one; the left is its mirror.
+local FIRE = Vector3.new(0.52, -0.12, -1.86)
+local SHELF = Vector3.new(0.5, -0.55, -1.75)
+
+-- What needs both hands: the gun hangs from its sling meanwhile.
+Reflex.FREE = { warm = true, search = true } :: { [string]: boolean }
+
 local SIDES: { [string]: number } = { Left = -1, Right = 1 }
 
 local function spring(): Spring
@@ -177,7 +184,7 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		stroll = 0,
 		kept = { name = "", from = 0, till = 0, side = 1 },
 		count = 0,
-		idles = { lean = 0, talk = 0, gun = 0, road = 0 },
+		idles = { lean = 0, talk = 0, gun = 0, road = 0, warm = 0, search = 0 },
 	}
 end
 
@@ -285,6 +292,40 @@ local function laying(
 		left:Lerp(toLeft, share)
 end
 
+-- Both hands over the fire: held out, turned over, rubbed together now and then.
+-- Or in a cupboard, one after the other, moving things aside.
+local function busy(r: Reflex, warm: number, digs: number, right: Vector3, left: Vector3): (Vector3, Vector3)
+	local now = r.now + r.seed * 3.1
+	local mirror = Vector3.new(-1, 1, 1)
+	if warm > 0.001 then
+		local cycle = now / 7.5 % 1
+		local rubs = Ease.window(cycle, 0.62, 0.7, 0.9, 0.97)
+		local float = Vector3.new(0, 0.05 * math.sin(now * 1.7), 0.05 * math.sin(now * 1.1))
+		local apart = FIRE + float
+		local over = Vector3.new(0.3, 0.1, -1.5)
+		local rub = Vector3.new(0, 0.1, 0.13) * math.sin(now * 11)
+		right = right:Lerp(apart:Lerp(over + rub, rubs), warm)
+		left = left:Lerp(
+			(apart * mirror + Vector3.new(0, 0.07 * math.sin(now * 1.3), 0)):Lerp(over * mirror - rub, rubs),
+			warm
+		)
+	end
+	if digs > 0.001 then
+		local turn = math.sin(now * 2.1)
+		local function hand(share: number, more: number): Vector3
+			local out = Ease.clamp01(share)
+			return Vector3.new(
+				0.28 * math.sin(now * 3.3 + more),
+				0.26 * math.sin(now * 1.9 + more) + 0.12 * out,
+				0.55 * (1 - out)
+			)
+		end
+		right = right:Lerp(SHELF + hand(turn, 0), digs)
+		left = left:Lerp(SHELF * mirror + hand(-turn, 2), digs)
+	end
+	return right, left
+end
+
 -- Bends `solved` by what is going on right now. Changes it and gives it back.
 function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: number): BodyPose.Output
 	r.now += dt
@@ -313,6 +354,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	end
 	local lean, talk = Ease.smooth(r.idles.lean) * small, Ease.smooth(r.idles.talk) * small
 	local watch = Ease.smooth(r.idles.road) * small
+	local warm, digs = Ease.smooth(r.idles.warm) * small, Ease.smooth(r.idles.search) * small
 	-- Two who talk take turns: one waves a hand about, the other one nods.
 	local turn = math.sin(r.now * 0.9 + r.seed * 6.3)
 	local speaks, nods = talk * Ease.clamp01(turn * 3), talk * Ease.clamp01(-turn * 3)
@@ -325,7 +367,11 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	r.shift = toward(r.shift, if still then r.kept.side else 0, 2.2)
 	-- Nobody looks a gun over, runs or holds a wound with it on the shoulder.
 	local rig, carry = wants.rig, style.carry
-	local away = idle and wants.speed < 12.5 and not holds and wants.idle ~= "gun"
+	local away = idle
+		and wants.speed < 12.5
+		and not holds
+		and wants.idle ~= "gun"
+		and not (wants.idle and Reflex.FREE[wants.idle])
 	r.carry = toward(r.carry, if away and carry and rig and Stance.fits(carry, rig) then 1 else 0, 5)
 	r.stroll = toward(r.stroll, if idle and wants.speed > 1.5 and wants.speed < 12.5 then 1 else 0, 5)
 	r.turned = toward(r.turned, if idle then wants.glance else 0, 1.6)
@@ -426,6 +472,9 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	-- Aiming someone keeps the chest up, however they stand.
 	bent *= 0.55 + 0.45 * eased
 	bent += 0.02 * stroll * lands - 0.2 * lean
+	-- Over the fire, and deep into the shelves, further with one hand than the other.
+	bent += warm * (0.1 + 0.03 * math.sin(r.now * 0.7 + r.seed))
+	bent += digs * (0.16 + 0.06 * math.sin(r.now * 1.3 + r.seed))
 	-- And nobody holds a gun up like a statue.
 	local alive = (1 - eased) * small * (if up then 1 else 0.3)
 	bent += 0.014 * math.sin(r.now * 1.9 + r.seed) * alive
@@ -473,7 +522,8 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			left = CFrame.new(point) * by * (left - point)
 		end
 	end
-	local carried = gun ~= nil and not wants.busy
+	local free = math.max(warm, digs)
+	local carried = gun ~= nil and not wants.busy and free < 0.5
 	local lost = leftArm.Magnitude
 	if carried then
 		-- A carried gun hangs lower when they are tired and higher when they're ready.
@@ -554,11 +604,16 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		end
 	end
 
+	if free > 0.001 then
+		right, left = busy(r, warm, digs, right, left)
+	end
+
 	-- Nothing leaves the hands because an arm is too short.
+	local slung = Ease.clamp01(free * 2)
 	local reach = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	if gun then
-		gun = CFrame.new(reach - right) * gun
-		left += (reach - right) * tied
+		gun = CFrame.new((reach - right) * (1 - slung)) * gun
+		left += (reach - right) * tied * (1 - slung)
 	end
 	right = reach
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
