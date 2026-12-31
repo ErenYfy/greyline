@@ -105,4 +105,72 @@ return {
 		world.ask(other, "InventoryAsk", "pick", uid, gun.uid)
 		assert(inventory.person(other).parts.secondary == gun)
 	end,
+	["a dead player's gun lies beside them until it is taken, and shows what is still on it"] = function()
+		local world, inventory, player = start()
+		local corpse = player.Character
+		local gun = inventory.person(player).parts.primary
+		player.humanoid.Health = 0
+		world.pass(0.6)
+		local beside = corpse:FindFirstChild("HeldGun")
+		assert(beside, "the gun is gone though it can still be taken")
+		local other = world.join(2, HERE)
+		local uid = tagged(world)[1]:GetAttribute("Root")
+		world.pass(0.3)
+		world.ask(other, "InventoryAsk", "look", uid)
+		world.pass(5)
+		local before = beside:GetAttribute("Build")
+		gun.parts.optic = nil
+		world.pass(0.4)
+		assert(corpse:FindFirstChild("HeldGun") == beside and beside:GetAttribute("Build") ~= before)
+		world.ask(other, "InventoryAsk", "pick", uid, gun.uid)
+		assert(inventory.person(other).parts.secondary == gun)
+		world.pass(0.4)
+		assert(corpse:FindFirstChild("HeldGun") == nil, "there are two of it")
+	end,
+	["what is dropped at a wall stays on this side, and not on top of the last thing"] = function()
+		local world, _, player = start()
+		-- A wall right ahead of them, at Z -1.5.
+		world.wall = function(from: any, move: any)
+			local to = from + move
+			if from.Z > -1.5 and to.Z < -1.5 then
+				local share = (-1.5 - from.Z) / move.Z
+				return { Position = from + move * share, Normal = Vector3.new(0, 0, 1) }
+			elseif move.Y < 0 and math.abs(move.X) + math.abs(move.Z) < 0.01 then
+				return { Position = Vector3.new(from.X, 0, from.Z), Normal = Vector3.new(0, 1, 0) }
+			end
+			return nil
+		end
+		local loot = world.load("Loot")
+		local body = player.Character:FindFirstChild("HumanoidRootPart").CFrame
+		for i = 1, 5 do
+			loot.drop({ uid = `drop{i}`, id = "ar556_sentry" }, body)
+		end
+		local marks = tagged(world)
+		assert(#marks == 5)
+		for i, one in marks do
+			assert(one.Position.Z > -1.5, `behind the wall: {one.Position}`)
+			local half = one.CFrame.RightVector * 1.6
+			assert(one.Position.Z - math.abs(half.Z) > -1.6, "through the wall")
+			for j = i + 1, #marks do
+				assert((marks[j].Position - one.Position).Magnitude > 0.9, "on top of each other")
+			end
+		end
+		-- Whoever is near is told out of which hands it fell, but not who comes later.
+		world.pass(0.1)
+		local function falling(who: any): number
+			local count = 0
+			for _, args in world.told(who, "LootNear") do
+				for _, thing in args[1] do
+					assert(thing.turned)
+					count += if thing.from then 1 else 0
+				end
+			end
+			return count
+		end
+		assert(falling(player) == 5, falling(player))
+		world.pass(1.5)
+		local late = world.join(2, HERE)
+		world.pass(1)
+		assert(#world.told(late, "LootNear") > 0 and falling(late) == 0)
+	end,
 }

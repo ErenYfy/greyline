@@ -56,4 +56,77 @@ function Lying.solve(boxes: { Box }, stands: boolean): (CFrame, Vector3)
 	return CFrame.new(-middle.X, -low.Y, -middle.Z) * turn, high - low
 end
 
+local STEEP = 0.8 -- how much a thing that touches with both ends can be tilted, 1 is 45 degrees
+local EVEN = 0.6 -- studs the middle may be off the line between the ends, about a step
+local SMALL = 0.9 -- what is shorter than this lies as the floor under its middle does
+
+-- Lays something on the ground. `at` is a point of the floor and how it's turned, `size` how big it is
+-- then. `height` gives the floor at another point, nil over a hole. It rests on what is highest under it:
+-- a rifle across two steps leans on both and doesn't go through the edge between them.
+function Lying.rest(at: CFrame, size: Vector3, normal: Vector3, height: (at: Vector3) -> number?): CFrame
+	local spot = at.Position
+	local right, back = at.RightVector, -at.LookVector
+	local function tilt(along: Vector3, length: number): number?
+		if length < SMALL then
+			return nil
+		end
+		local half = along * length * 0.45
+		local one, other = height(spot + half), height(spot - half)
+		if one == nil or other == nil then
+			return nil -- over an edge: it lies on what is there
+		end
+		local slope = (one - other) / (length * 0.9)
+		local middle = (one + other) / 2 - spot.Y
+		return if math.abs(slope) <= STEEP and math.abs(middle) <= EVEN then slope else nil
+	end
+	-- Without two ends to rest on it follows the floor in the middle.
+	local function lean(along: Vector3): number
+		return -normal:Dot(along) / math.max(normal.Y, 0.3)
+	end
+	local x, z = tilt(right, size.X) or lean(right), tilt(back, size.Z) or lean(back)
+	local up = Vector3.new(0, 1, 0) - right * x - back * z
+	local lift = 0
+	for i = -2, 2 do
+		for k = -1, 1 do
+			local a, b = size.X * 0.45 * i / 2, size.Z * 0.45 * k
+			local ground = height(spot + right * a + back * b)
+			if ground then
+				local over = ground - (spot.Y + a * x + b * z)
+				if over < EVEN * 1.5 then -- more is a wall or a crate beside it
+					lift = math.max(lift, over)
+				end
+			end
+		end
+	end
+	local long = (right + Vector3.new(0, x, 0)).Unit
+	return CFrame.fromMatrix(spot + Vector3.new(0, lift, 0), long, up.Unit)
+end
+
+local HOP = 0.14 -- studs
+local PULL = 80 -- studs per second squared, a little less than the world's so that it can be seen
+Lying.LANDS = 0.72 -- share of the time until it touches the ground
+Lying.HELD = CFrame.Angles(0.8, 0.3, 0.35) -- how it hangs in the hand, against how it lies
+
+-- Seconds for falling this far, with the hop.
+function Lying.lasts(height: number): number
+	return math.sqrt(2 * math.max(height, 1) / PULL) / Lying.LANDS
+end
+
+-- How a thing falls out of a hand: `share` of the time from `hand` to where it comes to lie, 0 to 1.
+-- It tips over on the way and hops once.
+function Lying.fall(hand: CFrame, on: CFrame, share: number): CFrame
+	if share >= 1 then
+		return on
+	end
+	local down = math.min(1, share / Lying.LANDS)
+	local across = on.Position - hand.Position
+	local after = math.max(0, share - Lying.LANDS) / (1 - Lying.LANDS)
+	local turn = hand.Rotation:Lerp(on.Rotation, down)
+	local rock = CFrame.Angles(math.sin(after * math.pi) * 0.07, 0, 0)
+	return turn * rock
+		+ hand.Position
+		+ Vector3.new(across.X * down, across.Y * down * down, across.Z * down)
+		+ Vector3.new(0, math.sin(after * math.pi) * HOP, 0)
+end
+
 return Lying

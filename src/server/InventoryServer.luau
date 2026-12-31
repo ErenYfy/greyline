@@ -565,7 +565,7 @@ end
 
 -- Puts something down in front of them, like dropping it.
 function InventoryServer.lay(item: Item, at: CFrame)
-	dropAt(item, at * CFrame.new(0, 0, -2))
+	dropAt(item, at)
 end
 
 -- Ends this life. What was on them can be searched where the body lies.
@@ -774,7 +774,7 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		changed(me)
-		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player, unknown)
+		dropAt(item, body.CFrame, player, unknown)
 		return nil
 	end,
 	-- root, magazine, ammo stack, count, where the ammo is if that is somewhere else

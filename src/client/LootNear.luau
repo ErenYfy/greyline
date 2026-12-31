@@ -18,7 +18,15 @@ local LEAST = 35 -- and the smallest thing
 local MORE = 1.15 -- goes again a little later than it came
 local EVERY = 0.4
 
-type Thing = { item: string, at: CFrame, look: string?, laid: boolean?, box: Model? }
+type Thing = {
+	item: string,
+	at: CFrame,
+	look: string?,
+	laid: boolean?,
+	turned: boolean?,
+	box: Model?,
+	from: CFrame?,
+}
 
 function LootNear.start()
 	local folder = Instance.new("Folder")
@@ -31,7 +39,8 @@ function LootNear.start()
 		local away = (part.Position - eye).Magnitude
 		if not one.drawn and away < one.far then
 			one.drawn = true
-			Lying.put(part, one.thing.item, one.thing.look, one.thing.laid)
+			Lying.put(part, one.thing.item, one.thing.look, one.thing)
+			one.thing.from = nil -- it falls only once
 		elseif one.drawn and away > one.far * MORE then
 			one.drawn = false
 			part:ClearAllChildren()
