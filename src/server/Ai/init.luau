@@ -69,7 +69,7 @@ local function prey(): { Enemy.Prey }
 end
 
 -- `who` is known by the noise: where it comes from is where they are.
-local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?)
+local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?, shot: boolean?)
 	local now = os.clock()
 	for _, e in alive do
 		if e == maker or (maker and maker.squad == e.squad) or now < e.deafTill then
@@ -95,15 +95,18 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
 			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position)
+			if whom and walls == 0 and shot and workspace:GetAttribute("Dark") == true then
+				Mind.flash(e.mind, now, whom, position, ear, e.gunner.direction, loudness)
+			end
 		end
 	end
 end
 
 -- A noise at `position` that carries `loudness` studs in the open. `by` is the
 -- character that made it, if any. Senses.LOUDNESS has the usual values.
-function Ai.hear(position: Vector3, loudness: number, by: Model?)
+function Ai.hear(position: Vector3, loudness: number, by: Model?, shot: boolean?)
 	local maker = if by then byModel[by] else nil
-	noise(position, loudness, maker, if maker then nil else by)
+	noise(position, loudness, maker, if maker then nil else by, shot)
 end
 
 -- Everyone hears it, some are blinded. Nobody knows who threw it.
@@ -153,7 +156,7 @@ local function startle(e: Enemy.Enemy, origin: Vector3, direction: Vector3, now:
 end
 
 local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
-	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by)
+	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by, true)
 	if byModel[by] then
 		return
 	end

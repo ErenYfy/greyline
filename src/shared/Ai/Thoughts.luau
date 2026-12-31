@@ -82,7 +82,19 @@ export type Words =
 	| "here"
 
 -- What it does with itself while it waits. Only for show.
-export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road" | "warm" | "search" | "strike"
+export type Idle =
+	"look"
+	| "lean"
+	| "talk"
+	| "gun"
+	| "crouch"
+	| "road"
+	| "warm"
+	| "search"
+	| "strike"
+	| "sit"
+	| "eat"
+	| "sleep"
 
 export type Order = {
 	state: string,
@@ -102,6 +114,8 @@ export type Order = {
 	dark: boolean, -- puts the lamp on its hat out
 	idle: Idle?,
 	sweep: boolean?, -- turns slowly, so that its light wanders
+	lights: boolean?, -- shines its light about
+	eats: string?, -- the food in its hands
 	opens: Vector3?, -- the cupboard it goes through
 	strikes: Vector3?, -- the iron it hits, once
 	hurries: boolean?, -- and fast
@@ -196,6 +210,10 @@ export type Mind = {
 	nextBody: number,
 	fallen: Vector3?, -- where a friend died just now
 	shock: Shock?,
+	seat: Idle?, -- sits, eats or sleeps
+	seatAt: number,
+	rise: number, -- when it is up and awake again
+	gazed: number, -- when it last looked into a fire
 	frozen: boolean, -- or not, the first time it was shot at in this fight
 	fury: number, -- until when it comes for whoever killed a friend
 	low: number, -- until when it stays down after that

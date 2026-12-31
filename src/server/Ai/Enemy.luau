@@ -79,6 +79,7 @@ export type Enemy = {
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
+	meal: string?, -- eats this right now
 	raps: boolean, -- has the hammer for the iron in its hands
 	lootTill: number?, -- when it's done searching a body
 	opened: Vector3?, -- the last cupboard it went through
@@ -216,6 +217,7 @@ function Enemy.new(spec: Spec): Enemy
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
+		meal = nil,
 		raps = false,
 		lootTill = nil,
 		heals = kind.heals,
@@ -340,7 +342,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local dark = workspace:GetAttribute("Dark") == true
 	for _, p in prey do
 		there[p.model] = true
-		local rate = if blind
+		local rate = if blind or sharp <= 0
 			then 0
 			else Senses.notice(e.kind.eyes, eye, facing, {
 				position = p.chest.Position,
@@ -353,10 +355,10 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 					HeadLight.seen(p.model:GetAttribute("HeadLight"))
 				),
 				reach = Weather.reach(),
-			})
+			}) * sharp
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
-			Memory.see(memory, p.model, feetAt, p.root.AssemblyLinearVelocity, rate * sharp, dt, now)
+			Memory.see(memory, p.model, feetAt, p.root.AssemblyLinearVelocity, rate, dt, now)
 		else
 			Memory.unseen(memory, p.model, dt, now)
 			if dark and not blind then
@@ -537,7 +539,13 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	end
 	if e.light then
 		-- Going through a cupboard takes light too, and is seen from the street.
-		local walks = e.shines and (order.state == "patrol" or order.state == "follow" or order.opens ~= nil)
+		local walks = e.shines
+			and (
+				order.state == "patrol"
+				or order.state == "follow"
+				or order.opens ~= nil
+				or order.lights == true
+			)
 		local on = not CALM[order.state] or (walks and workspace:GetAttribute("Dark") == true)
 		e.model:SetAttribute("Lamps", if on then "light" else nil)
 	end
@@ -613,6 +621,11 @@ local function finishJobs(e: Enemy, now: number)
 	if e.raps and not raps then
 		e.raps = false
 		showHands(e, now, nil)
+	end
+	local meal = if order and e.arms and e.healTill == nil then order.eats else nil
+	if meal ~= e.meal then
+		e.meal = meal
+		showHands(e, now, if meal then `treat {meal}` else nil)
 	end
 	if e.blade and (e.arms == nil or raps) and e.healTill == nil and now >= e.swingTill then
 		-- No gun in the hands, so everybody sees the blade.

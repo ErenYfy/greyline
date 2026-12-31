@@ -105,6 +105,16 @@ local THIGH, SHIN = 0.822, 0.926
 local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
 BodyPose.LEG, BodyPose.SOLE = LEG, SOLE
+
+-- Sitting on the ground: how far the hips go down, where the feet stand from the
+-- middle of the body, and how far the back is bent, awake and asleep.
+BodyPose.SEAT = {
+	down = 1.86,
+	ankle = Vector3.new(0.5, SOLE - BodyPose.HEIGHT, -1.28),
+	awake = 0.12,
+	asleep = 0.62,
+	idles = { sit = true, eat = true, sleep = true } :: { [string]: boolean },
+}
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half

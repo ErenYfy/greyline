@@ -125,7 +125,11 @@ local FIRE = Vector3.new(0.52, -0.12, -1.86)
 local SHELF = Vector3.new(0.5, -0.55, -1.75)
 
 -- What needs both hands: the gun hangs from its sling meanwhile.
-Reflex.FREE = { warm = true, search = true } :: { [string]: boolean }
+Reflex.FREE = { warm = true, search = true, sit = true, eat = true, sleep = true } :: { [string]: boolean }
+
+-- Sitting: hands on the knees, or folded on them by somebody who sleeps.
+local KNEES = Vector3.new(0.52, -0.62, -1.02)
+local FOLDED = { Vector3.new(0.12, -0.78, -1.02), Vector3.new(-0.16, -0.7, -0.96) }
 
 local SIDES: { [string]: number } = { Left = -1, Right = 1 }
 
@@ -184,7 +188,7 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		stroll = 0,
 		kept = { name = "", from = 0, till = 0, side = 1 },
 		count = 0,
-		idles = { lean = 0, talk = 0, gun = 0, road = 0, warm = 0, search = 0 },
+		idles = { lean = 0, talk = 0, gun = 0, road = 0, warm = 0, search = 0, sit = 0, eat = 0, sleep = 0 },
 	}
 end
 
@@ -349,9 +353,14 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	end
 	local idle = wants.calm and wants.low and not wants.busy and up
 	local still = idle and wants.speed < 0.6
+	local sits = wants.calm and up and wants.speed < 0.6
 	for what, much in r.idles do
-		r.idles[what] = toward(much, if still and wants.idle == what then 1 else 0, 3.5)
+		local seated = BodyPose.SEAT.idles[what] == true
+		local on = wants.idle == what and (if seated then sits else still)
+		r.idles[what] = toward(much, if on then 1 else 0, if seated then 2.4 else 3.5)
 	end
+	local asleep = Ease.smooth(r.idles.sleep)
+	local seat = Ease.smooth(math.min(1, r.idles.sit + r.idles.eat + r.idles.sleep))
 	local lean, talk = Ease.smooth(r.idles.lean) * small, Ease.smooth(r.idles.talk) * small
 	local watch = Ease.smooth(r.idles.road) * small
 	local warm, digs = Ease.smooth(r.idles.warm) * small, Ease.smooth(r.idles.search) * small
@@ -407,6 +416,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local joints = solved.joints
 	local hipsBefore = CFrame.new(0, -1, 0) * joints.Root * CFrame.new(0, 0.2, 0)
 	local hips = hipsBefore
+	if seat > 0.001 then
+		-- The crouch the server has them in, undone.
+		joints.Waist = joints.Waist:Lerp(CFrame.identity, seat)
+	end
 	if up then
 		tip = (leftLeg + rightLeg) * 0.1 + belly * 0.12 + chest * 0.05
 		local roll = 0.16 * (leftLeg.Magnitude - rightLeg.Magnitude) + 0.05 * shift
@@ -427,6 +440,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			* CFrame.new(hipsBefore.Position)
 			* CFrame.Angles(tip.Z, 0, roll - tip.X)
 			* hipsBefore.Rotation
+		if seat > 0.001 then
+			local low = CFrame.new(0, -0.8 - BodyPose.SEAT.down, 0)
+			hips = hips:Lerp(low, seat)
+		end
 		for name, side in SIDES do
 			local thigh = hipsBefore.Rotation * joints[`{name}Hip`]
 			local shin = thigh * joints[`{name}Knee`]
@@ -448,6 +465,13 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			-- A foot off the ground is thrown along; one on it stays.
 			local free = Ease.clamp01((ankle.Y + BodyPose.HEIGHT - 0.3) * 4)
 			ankle += Vector3.new(push.X, 0, push.Z) * 0.3 * free
+			if seat > 0.001 then
+				local own = BodyPose.SEAT.ankle * Vector3.new(side, 1, 1)
+				-- One foot is always a bit further out.
+				own += Vector3.new(0.1 * side, 0, 0.12 * math.sin(r.seed * 5 + side))
+				ankle = ankle:Lerp(own, seat)
+				foot = foot:Lerp(CFrame.identity, seat)
+			end
 			local newThigh, newShin = BodyPose.leg(hips * own, ankle, thigh.RightVector)
 			joints[`{name}Hip`] = hips.Rotation:Inverse() * newThigh
 			joints[`{name}Knee`] = newThigh:Inverse() * newShin
@@ -474,6 +498,8 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	bent += 0.02 * stroll * lands - 0.2 * lean
 	-- Over the fire, and deep into the shelves, further with one hand than the other.
 	bent += warm * (0.1 + 0.03 * math.sin(r.now * 0.7 + r.seed))
+	bent += seat * (BodyPose.SEAT.awake + 0.015 * math.sin(r.now * 1.6 + r.seed))
+	bent += asleep * (BodyPose.SEAT.asleep - BodyPose.SEAT.awake + 0.025 * math.sin(r.now * 1.1 + r.seed))
 	bent += digs * (0.16 + 0.06 * math.sin(r.now * 1.3 + r.seed))
 	-- And nobody holds a gun up like a statue.
 	local alive = (1 - eased) * small * (if up then 1 else 0.3)
@@ -498,7 +524,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local neck = CFrame.Angles(
 		0.42 * head.Z
 			- 0.12 * chest.Z
-			+ bent * 0.75
+			+ (bent - 0.7 * asleep) * 0.75
 			- tucked
 			- 0.3 * looks
 			- 0.12 * math.abs(rolls)
@@ -523,7 +549,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			left = CFrame.new(point) * by * (left - point)
 		end
 	end
-	local free = math.max(warm, digs)
+	local free = math.max(warm, digs, seat)
 	local carried = gun ~= nil and not wants.busy and free < 0.5
 	local lost = leftArm.Magnitude
 	if carried then
@@ -605,6 +631,15 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		end
 	end
 
+	if seat > 0.001 and not wants.busy then
+		-- Now and then the hands go out to the fire.
+		local cycle = (r.now + r.seed * 2.3) / 11 % 1
+		local out = Ease.window(cycle, 0.5, 0.58, 0.86, 0.95) * (1 - asleep)
+		local mirror = Vector3.new(-1, 1, 1)
+		right = right:Lerp(KNEES:Lerp(FOLDED[1], asleep), seat)
+		left = left:Lerp((KNEES * mirror):Lerp(FOLDED[2], asleep), seat)
+		warm = math.max(warm, out * seat)
+	end
 	if free > 0.001 then
 		right, left = busy(r, warm, digs, right, left)
 	end

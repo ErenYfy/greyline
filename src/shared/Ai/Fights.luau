@@ -38,6 +38,7 @@ local BAD = 3 -- places it remembers as bad
 local SHIFT = 2 -- times up from one place before it thinks of another
 local HOP = 14 -- studs forward or back to the next cover
 local LOSING = 0.5 -- of its health: goes back instead of forward
+local FLASH = 1.2 -- seconds it shoots at where a gun flashed in the dark
 local WAIT = 3 -- seconds it waits for a friend to shoot before it goes round
 local STALK = 22 -- studs from where someone was at which it slows down
 local STEPS = 10 -- studs to cover it still walks with an empty gun
@@ -513,6 +514,13 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	keepApart(w, b, order, c)
 	if far and distance > far then
 		order.target, order.blind = nil, false
+	end
+	local flash = c.flashAt
+	if order.target == nil and flash and w.now - flash < FLASH and order.pace ~= "run" and not order.heal then
+		-- Sees nothing but the flash in the dark, and shoots at that.
+		if b.rounds > 0 and not b.reloading and not (far and distance > far) then
+			order.target, order.blind, order.look = c, true, c.position + REACH
+		end
 	end
 	order.throw = order.throw or throwing(m, w, b, f, c)
 	if b.rounds <= 0 and b.spares then
