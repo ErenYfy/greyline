@@ -13,7 +13,9 @@ local Own = require("./Own")
 
 local Curtain = {}
 
-local NEAR = 110 -- studs around you
+local NEAR = 45 -- studs around you that have to be there
+local FAR = 110 -- what stands up to here has a moment more to come
+local PATIENT = 5 -- seconds from the start for that
 local LEAST = 1.5 -- seconds; the arms and the gun are made in the first of them
 local SETTLE = 0.8 -- seconds between here and drawn
 local MOST = 10 -- who waits longer gets it as it is
@@ -23,7 +25,7 @@ local FADE = 1.1
 local player = Players.LocalPlayer
 
 -- One of each look and shape, the nearest first.
-local function around(at: Vector3): { Instance }
+local function around(at: Vector3): ({ Instance }, { Instance })
 	local far: { [string]: number } = {}
 	local first: { [string]: Instance } = {}
 	local function add(part: MeshPart, gap: number)
@@ -37,7 +39,7 @@ local function around(at: Vector3): { Instance }
 		if part:IsA("MeshPart") then
 			-- A road is long: its middle may be far from who stands on it.
 			local gap = (part.Position - at).Magnitude - part.Size.Magnitude / 2
-			if gap < NEAR then
+			if gap < FAR then
 				add(part, gap)
 			end
 		end
@@ -49,11 +51,11 @@ local function around(at: Vector3): { Instance }
 	table.sort(keys, function(a: string, b: string): boolean
 		return far[a] < far[b]
 	end)
-	local list: { Instance } = {}
-	for i, key in keys do
-		list[i] = first[key]
+	local close: { Instance }, later: { Instance } = {}, {}
+	for _, key in keys do
+		table.insert(if far[key] < NEAR then close else later, first[key])
 	end
-	return list
+	return close, later
 end
 
 -- How much of the view is black.
@@ -93,7 +95,16 @@ function Curtain.start()
 				elseif character then character:GetPivot().Position
 				else nil
 			if at then
-				ContentProvider:PreloadAsync(around(at))
+				local close, later = around(at)
+				ContentProvider:PreloadAsync(close)
+				local all = false
+				task.spawn(function()
+					ContentProvider:PreloadAsync(later)
+					all = true
+				end)
+				while not all and os.clock() - from < PATIENT do
+					task.wait(0.1)
+				end
 			end
 			if turn == mine then
 				here = os.clock() - from
