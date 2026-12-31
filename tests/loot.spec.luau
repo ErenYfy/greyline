@@ -6,6 +6,8 @@ local InventoryLayout = harness.shared("Menu/InventoryLayout")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
 local Roots = harness.shared("Inventory/Roots")
+local Sizes = harness.shared("View/Sizes")
+local sizes = require("./sizes")
 
 local made = 0
 local function uid(): string
@@ -105,6 +107,40 @@ return {
 				assert(Items.get(id), `{kind}: no item {id}`)
 			end
 		end
+	end,
+	["on a small spot lies only what fits there, and each raid something else"] = function()
+		local random, seen, kinds = dice(21), {}, 0
+		local space = harness.Vector3.new(1.05, 0.85, 1)
+		for _, kind in { "table", "bed", "floor", "counter", "post", "kitchen", "tools", "medical", "weapon" } do
+			local nothing = 0
+			for _ = 1, 200 do
+				local item = LootRoll.at(kind, uid, random, space)
+				if item then
+					local size = Sizes[item.id]
+					assert(size[1] <= 1.05 and size[2] <= 0.85 and size[3] <= 1, item.id)
+					kinds += if seen[item.id] then 0 else 1
+					seen[item.id] = true
+				else
+					nothing += 1
+				end
+			end
+			assert(nothing > 20 and nothing < 150, `{kind}: {nothing} of 200 times nothing`)
+		end
+		assert(kinds > 80, `only {kinds} different things`)
+	end,
+	["the sizes of the models are the ones written down"] = function()
+		local count = 0
+		for i, def in Items.list do
+			if i % 5 == 0 then
+				local real, known = sizes.of(def), Sizes[def.id]
+				assert((real == nil) == (known == nil), `{def.id}: run tools/sizes`)
+				for side, value in real or {} do
+					count += 1
+					assert(math.abs(value - (known :: any)[side]) < 0.011, `{def.id}: run tools/sizes`)
+				end
+			end
+		end
+		assert(count > 500)
 	end,
 	["what is looked for in a space fits into it"] = function()
 		local random = street.dice(11)

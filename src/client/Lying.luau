@@ -12,9 +12,11 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Lying = {}
 
+local TURN = 0.12 -- how far from straight a thing on a table lies
 local DOWN = Vector3.new(0, -2.5, 0) -- how far to look for the floor
 
 type Bit = { part: BasePart, at: CFrame }
+type Where = (size: Vector3) -> CFrame
 
 -- The place it lies on, turned a little differently for each thing.
 local function floor(at: CFrame): CFrame
@@ -30,6 +32,14 @@ local function floor(at: CFrame): CFrame
 		right = Vector3.xAxis
 	end
 	return CFrame.fromMatrix(spot, right.Unit, up)
+end
+
+-- A spot somebody chose: the thing lies along it, a little askew.
+local function chosen(at: CFrame, size: Vector3): CFrame
+	local spot = at * CFrame.new(0, -0.2, 0)
+	local ask = math.sin(spot.X * 12.9 + spot.Z * 78.2)
+	local along = if size.Z > size.X then math.pi / 2 else 0
+	return spot * CFrame.Angles(0, along + (if ask > 0 then math.pi else 0) + math.sin(ask * 40) * TURN, 0)
 end
 
 -- Runs `use` with the pieces once they are here; not at all when there are none.
@@ -73,6 +83,12 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 				table.insert(bits, { part = part, at = part.CFrame })
 			end
 		end
+		if def.ammo and #bits == 1 then
+			local one = bits[1]
+			for i, at in Pose.few(one.part.Size) do
+				bits[i] = { part = one.part, at = at * one.at }
+			end
+		end
 		use(bits, shelf == "Items")
 	end
 	Models.with({ name }, function()
@@ -86,12 +102,13 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 	end)
 end
 
-local function assemble(id: string, bits: { Bit }, stands: boolean, on: CFrame): (Model, Vector3)
+local function assemble(id: string, bits: { Bit }, stands: boolean, where: Where): (Model, Vector3)
 	local boxes: { Pose.Box } = {}
 	for i, bit in bits do
 		boxes[i] = { at = bit.at, size = bit.part.Size }
 	end
 	local rest, size = Pose.solve(boxes, stands)
+	local on = where(size)
 	local at = on * rest
 	local model = Instance.new("Model")
 	model.Name = id
@@ -107,11 +124,16 @@ local function assemble(id: string, bits: { Bit }, stands: boolean, on: CFrame):
 	return model, size
 end
 
--- Shows the item `id` where `spot` is, as a child of it.
-function Lying.put(spot: BasePart, id: string, look: string?)
+-- Shows the item `id` where `spot` is, as a child of it: on the floor below, or
+-- just there if it was `laid` so.
+function Lying.put(spot: BasePart, id: string, look: string?, laid: boolean?)
 	pieces(id, look, function(bits, stands)
 		if spot.Parent and #bits > 0 then
-			assemble(id, bits, stands, floor(spot.CFrame)).Parent = spot
+			local model = assemble(id, bits, stands, function(size)
+				return if laid then chosen(spot.CFrame, size) else floor(spot.CFrame)
+			end)
+			spot:ClearAllChildren() -- when it was asked for twice
+			model.Parent = spot
 		end
 	end)
 end
@@ -121,7 +143,9 @@ end
 function Lying.model(id: string, look: string?, use: (model: Model, size: Vector3) -> ())
 	pieces(id, look, function(bits, stands)
 		if #bits > 0 then
-			use(assemble(id, bits, stands, CFrame.identity))
+			use(assemble(id, bits, stands, function()
+				return CFrame.identity
+			end))
 		end
 	end)
 end

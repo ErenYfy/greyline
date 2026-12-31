@@ -41,7 +41,8 @@ end
 
 -- The part that marks something to search, for the client to find.
 -- `look` is for guns: the parts they have on (Gunsmith/Written).
-local function mark(uid: string, name: string, at: CFrame, look: string?)
+-- `laid`: exactly there and turned like that, on a table for example.
+local function mark(uid: string, name: string, at: CFrame, look: string?, laid: boolean?)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = Vector3.new(1, 0.4, 1)
@@ -54,15 +55,16 @@ local function mark(uid: string, name: string, at: CFrame, look: string?)
 	part:SetAttribute("Root", uid)
 	part:SetAttribute("Item", name)
 	part:SetAttribute("Look", look)
+	part:SetAttribute("Laid", laid)
 	part:AddTag("Loot")
 	part.Parent = folder
 	parts[uid] = part
 end
 
-local function open(root: Items.Item, name: string, at: CFrame)
+local function open(root: Items.Item, name: string, at: CFrame, laid: boolean?)
 	local inside = root.id == "@ground" and root.grids and root.grids[1][1]
 	local def = if inside then Items.get(inside.item.id) else nil
-	mark(root.uid, name, at, if inside and def and def.gun then Written.write(inside.item) else nil)
+	mark(root.uid, name, at, if inside and def and def.gun then Written.write(inside.item) else nil, laid)
 	InventoryServer.open(root, function()
 		return at.Position
 	end)
@@ -107,7 +109,8 @@ function Loot.drop(item: Items.Item, at: CFrame)
 	end)
 end
 
--- Fills every LootPoint on the map and all furniture for this raid.
+-- Fills every LootPoint on the map and all furniture for this raid. A point with a `Space` is a
+-- spot on a table, a bed or a shelf: only what fits there turns up, and it lies just as the point does.
 function Loot.fill()
 	local random = Random.new()
 	local function roll(): number
@@ -120,11 +123,14 @@ function Loot.fill()
 	for _, point in CollectionService:GetTagged("LootPoint") do
 		if point:IsA("BasePart") then
 			local kind = point:GetAttribute("Kind")
-			local found = LootRoll.at(if type(kind) == "string" then kind else "shelf", Saves.newUid, roll)
+			local space = point:GetAttribute("Space") :: Vector3?
+			local found =
+				LootRoll.at(if type(kind) == "string" then kind else "shelf", Saves.newUid, roll, space)
 			if found and found.id == "@crate" then
 				open(found, "@crate", point.CFrame)
 			elseif found then
-				open(ground(found), found.id, point.CFrame)
+				local at = if space then point.CFrame * CFrame.new(0, 0.2, 0) else point.CFrame
+				open(ground(found), found.id, at, space ~= nil)
 			end
 		end
 	end
@@ -137,7 +143,7 @@ local function tell(player: Player)
 	end
 	local knows: { [string]: BasePart } = known[player] or {}
 	known[player] = knows
-	local near: { [string]: { item: string, at: CFrame, look: string?, box: Model? } }, gone: { string } =
+	local near: { [string]: { item: string, at: CFrame, look: string?, laid: boolean?, box: Model? } }, gone: { string } =
 		{}, {}
 	for uid, part in knows do
 		if parts[uid] ~= part or (part.Position - at).Magnitude > AWAY then
@@ -152,6 +158,7 @@ local function tell(player: Player)
 				item = part.Name,
 				at = part.CFrame,
 				look = part:GetAttribute("Look") :: string?,
+				laid = part:GetAttribute("Laid") :: boolean?,
 				box = furniture[uid],
 			}
 		end

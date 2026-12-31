@@ -9,6 +9,7 @@ local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Roots = require("./Roots")
+local Sizes = require("../View/Sizes")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
@@ -203,6 +204,79 @@ local places: { [string]: Place } = {
 			tool = 0.5,
 			device = 0.5,
 			case = 0.05,
+		},
+	},
+	-- What lies in the open, one thing at a time: on a table or a shelf at home,
+	table = {
+		empty = 0.5,
+		rarity = 1,
+		sorts = { food = 5, medical = 0.8, money = 1, device = 0.12, key = 0.03 },
+		also = {
+			brass_lighter = 0.8,
+			pliers = 0.4,
+			duct_tape = 0.5,
+			hat_ballcap = 0.3,
+			hat_watchcap = 0.3,
+			eyes_ostrin_roamer = 0.2,
+			lamp_fuel = 0.3,
+			ammobox_9x18 = 0.2,
+			ammobox_12 = 0.15,
+			old_watch = 0.1,
+			pocket_compass = 0.1,
+			silver_coin = 0.15,
+			melee_k4 = 0.15,
+		},
+	},
+	-- on a bed or a sofa, thrown there while packing,
+	bed = {
+		empty = 0.45,
+		rarity = 1,
+		sorts = { clothes = 5, bag = 2.2, armor = 0.25, medical = 0.6, money = 0.4 },
+		also = { water_bottle = 0.5, chocolate_bar = 0.4, brass_lighter = 0.3, vm9_wren = 0.08 },
+	},
+	-- on the floor of a home, left behind,
+	floor = {
+		empty = 0.6,
+		rarity = 1.1,
+		sorts = { bag = 2, clothes = 2, tool = 1.5, food = 2, blade = 0.3 },
+		also = { fuel_canister = 0.5, medkit_car = 0.3 },
+	},
+	-- on a desk or a counter,
+	counter = {
+		empty = 0.5,
+		rarity = 1,
+		sorts = { money = 2, food = 1.5, device = 0.8, medical = 0.5, key = 0.08 },
+		also = {
+			brass_lighter = 0.8,
+			cable_ties = 0.5,
+			fuse_ceramic = 0.5,
+			circuit_board = 0.3,
+			pocket_compass = 0.2,
+			old_watch = 0.15,
+			data_drive = 0.04,
+			hat_patrol = 0.3,
+		},
+	},
+	-- and where soldiers slept, ate and kept watch.
+	post = {
+		empty = 0.45,
+		rarity = 0.9,
+		sorts = {
+			box = 2.6,
+			ammo = 0.8,
+			magazine = 2.6,
+			food = 2.4,
+			medical = 1.6,
+			grenade = 0.6,
+			part = 0.6,
+			armor = 0.6,
+			gear = 0.4,
+			bag = 0.5,
+			clothes = 0.8,
+			gun = 0.35,
+			device = 0.4,
+			blade = 0.3,
+			money = 0.4,
 		},
 	},
 	-- Behind the doors of a kitchen cupboard, and in its drawers.
@@ -568,19 +642,29 @@ type Choice = { def: Types.Def, chance: number }
 export type Room = { w: number, h: number }
 
 local ANY: Room = { w = 100, h = 100 }
+local TURN = 0.13 -- things lie up to this far from straight (client/Lying)
 local chosen: { [Place]: { [string]: { Choice } } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Everything that can turn up in one go, always in the same order, so one seed
 -- always gives the same loot. What is too big for the room isn't looked for there.
-local function choices(place: Place, room: Room): { Choice }
+-- `space` is for what lies in the open: how long, high and wide in studs.
+local function choices(place: Place, room: Room, space: Vector3?): { Choice }
 	local known = chosen[place] or {}
 	chosen[place] = known
-	local key = `{room.w}x{room.h}`
+	local key = `{room.w}x{room.h} {space or ""}`
 	if known[key] then
 		return known[key]
 	end
 	local function fits(def: Types.Def): boolean
 		local w, h = def.size.w, def.size.h
+		if space then
+			local size = Sizes[def.id]
+			if size == nil or size[2] > space.Y or def.slots[1] == "armband" then
+				return false -- (an armband without an arm is a strange ring)
+			end
+			local long, wide = size[1], size[3]
+			return long + wide * TURN <= space.X and wide + long * TURN <= space.Z
+		end
 		return w <= room.w and h <= room.h or h <= room.w and w <= room.h
 	end
 	local list: { Choice }, total = {}, 0
@@ -613,6 +697,14 @@ local function choices(place: Place, room: Room): { Choice }
 		if def and fits(def) then
 			total += weight
 			table.insert(list, { def = def, chance = weight })
+		end
+	end
+	if space then
+		-- A spot with much room is rather for something big.
+		total = 0
+		for _, choice in list do
+			choice.chance *= 0.3 + Sizes[choice.def.id][1] / space.X
+			total += choice.chance
 		end
 	end
 	for _, choice in list do
@@ -708,9 +800,15 @@ function LootRoll.make(def: Types.Def, newUid: Inventory.NewUid, random: Random)
 	return item
 end
 
--- `room` is the space it has to go into.
-function LootRoll.one(place: Place, newUid: Inventory.NewUid, random: Random, room: Room?): Item?
-	local list = choices(place, room or ANY)
+-- `room` is the space it has to go into, in cells or in studs.
+function LootRoll.one(
+	place: Place,
+	newUid: Inventory.NewUid,
+	random: Random,
+	room: Room?,
+	space: Vector3?
+): Item?
+	local list = choices(place, room or ANY, space)
 	local left = random()
 	for i, choice in list do
 		left -= choice.chance
@@ -746,11 +844,11 @@ local function some(place: Place, room: Room, newUid: Inventory.NewUid, random: 
 end
 
 -- What is at a loot point this raid: a loose item, a container with things in
--- it, or nothing.
-function LootRoll.at(kind: string, newUid: Inventory.NewUid, random: Random): Item?
+-- it, or nothing. A loose thing never sticks out of its `space`.
+function LootRoll.at(kind: string, newUid: Inventory.NewUid, random: Random, space: Vector3?): Item?
 	local place = places[kind] or places.shelf
 	if place.rolls == nil then
-		return if random() < place.empty then nil else LootRoll.one(place, newUid, random)
+		return if random() < place.empty then nil else LootRoll.one(place, newUid, random, nil, space)
 	end
 	-- An empty container is still there to be searched.
 	local crate = Inventory.new("@crate", newUid())

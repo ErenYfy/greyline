@@ -8,13 +8,14 @@ local Vector3, CFrame = harness.Vector3, harness.CFrame
 
 local HERE = Vector3.new(0, 3, 0)
 
-local function start(kinds: { string }?): (any, any, any)
+local function start(kinds: { string }?, space: any?): (any, any, any)
 	local world = Server.new()
 	for i, kind in kinds or {} do
 		local point = instances.new("Part", "Point", world.workspace)
 		point.CFrame = CFrame.new(0, 1, i)
 		point.Position = point.CFrame.Position
 		point:SetAttribute("Kind", kind)
+		point:SetAttribute("Space", space)
 		point:AddTag("LootPoint")
 	end
 	world.boot({ Range = { build = function() end, hit = function() end } })
@@ -49,6 +50,27 @@ return {
 				end
 			end
 		end
+	end,
+	["a thing on a table lies exactly there and can be taken"] = function()
+		local world, _, player = start({ "crate" })
+		local point = world.tagged("LootPoint")[1]
+		assert(point:GetAttribute("Space") == nil)
+		assert(tagged(world)[1]:GetAttribute("Laid") == nil, "only on a chosen spot")
+		world, _, player = start(table.create(12, "medical"), Vector3.new(1.5, 1.2, 1.3))
+		local marks = tagged(world)
+		assert(#marks > 2, `{#marks} things`)
+		world.pass(1)
+		local told = 0
+		for _, args in world.told(player, "LootNear") do
+			for _, thing in args[1] do
+				assert(thing.laid)
+				harness.near(thing.at.Position.Y, 1.2, 1e-4)
+				told += 1
+			end
+		end
+		assert(told == #marks, `{told} of {#marks}`)
+		world.ask(player, "InventoryAsk", "look", marks[1]:GetAttribute("Root"))
+		assert(world.last(player, "InventoryRoot")[2].uid == marks[1]:GetAttribute("Root"))
 	end,
 	["a dropped gun lies on the floor and can be taken back"] = function()
 		local world, inventory, player = start()
