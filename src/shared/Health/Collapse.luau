@@ -176,6 +176,35 @@ function Collapse.plan(given: Given): Fall
 	return fall
 end
 
+local LONG = 5.5 -- studs of floor somebody needs to lie stretched out
+local EIGHTH = math.pi / 4
+
+-- Turns a fall to where there is floor to lie on. Against a wall, a bench or a
+-- drum they would end up as a heap. `free` says how many studs are clear that
+-- way, seen from the body.
+function Collapse.aim(fall: Fall, free: (way: Vector3) -> number)
+	local spin, speed = fall.spin, fall.speed
+	local tips, goes = Vector3.new(spin.X, 0, spin.Z), Vector3.new(speed.X, 0, speed.Z)
+	local way = if tips.Magnitude > 0.3
+		then Vector3.new(-tips.Z, 0, tips.X).Unit
+		elseif goes.Magnitude > 0.3 then goes.Unit
+		else Vector3.new(0, 0, -1)
+	if free(way) >= LONG then
+		return
+	end
+	local best, most = way, 0
+	for _, turn in { 1, -1, 2, -2, 3, -3, 4 } do
+		local other = CFrame.Angles(0, turn * EIGHTH, 0):VectorToWorldSpace(way)
+		local room = math.min(free(other), LONG)
+		if room > most + 0.1 then
+			best, most = other, room -- the nearest way that has the room
+		end
+	end
+	local much, pace = math.max(tips.Magnitude, 2), math.max(goes.Magnitude, 3)
+	fall.spin = Vector3.new(best.Z * much, spin.Y * 0.3, -best.X * much)
+	fall.speed = Vector3.new(best.X * pace, speed.Y, best.Z * pace)
+end
+
 -- How far a joint goes in this fall, by its name without the side, `age` seconds
 -- after it began. Hips and knees open slowly once they are down, so everybody
 -- ends up stretched out and nobody as a heap.

@@ -12,6 +12,8 @@ local Bodies = {}
 local MOST = 80 -- bodies in the world; the oldest go first
 local LEAVE = 1 -- seconds before the body stops being its player's character
 local PUSH = 6 -- studs per second the last hit gives the part it struck, on top of the fall
+local LOOK = 6 -- studs of free floor it looks for around somebody who falls
+local HEIGHTS = { -2.3, -1.2, 0.3 } -- from the middle of the body: kerb, bench, table
 local OPENING = 0.05 -- seconds between two steps of the hips and knees stretching out
 
 local folder: Folder? = nil
@@ -58,11 +60,28 @@ local function loosen(motor: Motor6D, fall: Collapse.Fall, age: number): BallSoc
 	return joint
 end
 
+-- How far the floor is clear this way, for what a body would bump into.
+local function room(character: Model, root: BasePart, way: Vector3): number
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	p.FilterDescendantsInstances = { character }
+	p.CollisionGroup = "Debris"
+	p.RespectCanCollide = true
+	p.IgnoreWater = true
+	local level = (root.CFrame:VectorToWorldSpace(way) * Vector3.new(1, 0, 1)).Unit
+	local free = LOOK
+	for _, height in HEIGHTS do
+		local hit = workspace:Raycast(root.Position + Vector3.new(0, height, 0), level * LOOK, p)
+		free = if hit then math.min(free, hit.Distance) else free
+	end
+	return free
+end
+
 -- What the last hit and their own speed do to them, seen from the body.
 local function plan(character: Model, root: BasePart, struck: BasePart?, direction: Vector3?): Collapse.Fall
 	local at = root.CFrame
 	local lean = character:GetAttribute("Lean")
-	return Collapse.plan({
+	local fall = Collapse.plan({
 		zone = if struck then Zones.of(struck.Name) else nil,
 		push = if direction then at:VectorToObjectSpace(direction) else Vector3.zero,
 		velocity = at:VectorToObjectSpace(root.AssemblyLinearVelocity),
@@ -71,6 +90,12 @@ local function plan(character: Model, root: BasePart, struck: BasePart?, directi
 		lean = if type(lean) == "number" then lean else 0,
 		roll = math.random(),
 	})
+	if fall.name ~= "lie" then
+		Collapse.aim(fall, function(way: Vector3): number
+			return room(character, root, way)
+		end)
+	end
+	return fall
 end
 
 -- Takes a part of the pull of the world off a body part, so the body falls like

@@ -512,6 +512,37 @@ return {
 		assert(Collapse.limits(Collapse.plan(given :: any), "Neck", 1) == Collapse.LIMITS.Neck)
 		assert(Collapse.limits(Collapse.plan(given :: any), "Root", 0) == nil)
 	end,
+	["somebody beside a wall falls to where there is floor to lie on"] = function()
+		local function falls(blocked: (Vector3) -> number): (any, Vector3)
+			local fall = Collapse.plan({
+				zone = "thorax",
+				push = FRONT,
+				velocity = Vector3.zero,
+				crouched = false,
+				prone = false,
+				lean = 0,
+				roll = 0.3,
+			})
+			Collapse.aim(fall, blocked)
+			return fall, Vector3.new(-fall.spin.Z, 0, fall.spin.X).Unit
+		end
+		-- The bullet throws them back. With room there they go there.
+		local _, open = falls(function()
+			return 6
+		end)
+		assert(open.Z > 0.9)
+		-- A wall behind and one to the right: ahead or to the left, never into them.
+		local fall, way = falls(function(way: Vector3): number
+			return if way.Z > 0.3 or way.X > 0.3 then 1.5 else 6
+		end)
+		assert(way.Z < 0.3 and way.X < 0.3, `falls to {way}`)
+		assert(fall.speed.Unit:Dot(way) > 0.3 and fall.speed.Y < 0, "slides another way than it falls")
+		-- In a narrow corner the best of what there is.
+		_, way = falls(function(to: Vector3): number
+			return if to.X < -0.9 then 3 else 1
+		end)
+		assert(way.X < -0.9)
+	end,
 	["nobody is thrown further than a bullet can, and all is loose within half a second"] = function()
 		for _, zone in Zones.list do
 			for _, speed in { 0, 8, 22 } do
