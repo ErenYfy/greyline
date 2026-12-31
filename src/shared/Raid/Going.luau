@@ -44,6 +44,8 @@ export type Screen = {
 	person: Items.Item?, -- what you have on
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
+	brought: number?, -- things a drifter of yours carried out, not collected yet
+	fell: boolean?, -- you died in your last raid
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there

@@ -63,6 +63,34 @@ return {
 		assert(me.press("back"), names(me))
 		assert(me.press("first"), names(me))
 	end,
+	["the main menu says what a drifter brought and why there is gear again"] = function()
+		local me, world, player = start()
+		assert(me.press("back"), names(me))
+		assert(string.find(me.words(), "Your first raid"), me.words())
+		local record = me.load("ProgressClient").get().record
+		record.last[1] = { outcome = "died", time = 60, kills = 0, found = 0 }
+		me.pass(0.2)
+		assert(string.find(me.words(), "You have gear again"), me.words())
+		record.last[1].outcome = "extracted"
+		me.pass(0.2)
+		assert(string.find(me.words(), "You have gear again") == nil, me.words())
+		local parcel = harness.shared("Economy/Parcels").new(
+			"drifter",
+			{ harness.shared("Inventory").new("old_watch", "watch") },
+			world.workspace:GetServerTimeNow(),
+			"parcel"
+		)
+		table.insert(world.saved.player_1.parcels, parcel)
+		world.load("Post").send(player)
+		me.pass(0.5)
+		assert(string.find(me.words(), "Your drifter got out"), me.words())
+		assert(me.press("letter", "drifter"), names(me))
+		me.pass(0.5)
+		assert(
+			string.find(me.words(), "Your drifter") and not string.find(me.words(), "ENTER THE RAID"),
+			me.words()
+		)
+	end,
 	["whatever is clicked on any page, nothing breaks"] = function()
 		math.randomseed(tonumber(process.env.SEED) or 7)
 		local clicks = tonumber(process.env.CLICKS) or 300

@@ -22,6 +22,7 @@ export type Status = {
 	arms: number,
 	gun: { main: string, note: string }?,
 	grenade: { text: string, fade: number }?,
+	hint: string?, -- a key that helps now, in the first raids (Raid/Reminders)
 	prompt: string?, -- such as "[F]  Open", with the player's own key
 	using: { name: string, share: number }?, -- share done, 0 to 1
 }
@@ -283,6 +284,13 @@ function StatusLayout.draw(sheet: Sheet.Sheet, width: number, height: number, s:
 	local gun = status.gun
 	if gun then
 		foot = held(sheet, gun.main, gun.note, 0, x, foot, s) - gap
+	end
+	if status.hint then
+		local w = Look.promptWidth(status.hint, s)
+		foot -= px(Look.PROMPT, s)
+		Look.shade(sheet, 0, foot - px(14, s), px(520, s), px(Look.PROMPT + 28, s), "right")
+		Look.prompt(sheet, x + w / 2, foot, s, status.hint, nil, true)
+		foot -= gap
 	end
 	local grenade = status.grenade
 	if grenade and grenade.fade < 1 then

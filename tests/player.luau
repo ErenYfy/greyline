@@ -387,7 +387,13 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		},
 		Tripwires = { set = nothing },
 		Effects = { barrel = nothing, start = nothing },
-		GunController = { keys = nothing, step = nothing, practise = nothing, current = nothing },
+		GunController = {
+			keys = nothing,
+			step = nothing,
+			practise = nothing,
+			current = nothing,
+			view = nothing,
+		},
 	}
 
 	if raid then
