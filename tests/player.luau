@@ -143,6 +143,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		return input.mouse
 	end
 	input.GetFocusedTextBox = function() end
+	input.IsMouseButtonPressed = function()
+		return false
+	end
 	input.IsKeyDown = function(_, key)
 		return input.down[key.Name] == true
 	end
