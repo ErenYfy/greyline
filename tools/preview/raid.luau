@@ -767,6 +767,9 @@ do
 			have = if id == "copper_wire" then 3 else 0,
 			progress = grown,
 			home = Hideout.new(),
+			lately = if id == "copper_wire"
+				then { count = 86, mean = 1.12, low = 0.8, high = 1.4, days = {} }
+				else nil,
 			money = 61500,
 			keys = true,
 		}).sheet,
