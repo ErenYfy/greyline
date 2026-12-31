@@ -212,23 +212,6 @@ local function add(sheet: Sheet.Sheet, element: any)
 	table.insert(sheet, element :: Sheet.Element)
 end
 
--- One line in the middle of a height, with smaller letters if it is too long.
-local function word(
-	sheet: Sheet.Sheet,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-	s: number,
-	text: string,
-	how: Look.Words?
-)
-	local words: Look.Words = if how then table.clone(how) else {}
-	local size = words.size or Look.body
-	words.size = math.min(size, size * w / math.max(1, Look.width(text, size, s)))
-	Page.word(sheet, x, y, w, h, s, text, words)
-end
-
 local function bar(
 	sheet: Sheet.Sheet,
 	x: number,
@@ -325,7 +308,7 @@ local function filters(sheet: Sheet.Sheet, view: View, progress: Quests.Progress
 				end
 			end
 		end
-		word(
+		Page.fit(
 			sheet,
 			x + inset,
 			y,
@@ -378,7 +361,7 @@ local function row(
 	local function cell(index: number, text: string, how: Look.Words?, from: number?, room: number?)
 		local from_, wide = column(index, w + px(16, s), s)
 		local inset = from or 0
-		word(sheet, x + from_ + px(inset, s), y, (room or wide) - px(inset, s), h, s, text, how)
+		Page.fit(sheet, x + from_ + px(inset, s), y, (room or wide) - px(inset, s), h, s, text, how)
 	end
 	local size = ROW - 10
 	face(
@@ -439,7 +422,7 @@ local function quests(
 	Sheet.box(sheet, at.x, at.bottom, at.w, h, Look.back)
 	for i, one in COLUMNS do
 		local from, wide = column(i, at.w, s)
-		word(sheet, at.x + from, at.y, wide, head, s, one.name, { size = Look.small, colour = Look.dim })
+		Page.fit(sheet, at.x + from, at.y, wide, head, s, one.name, { size = Look.small, colour = Look.dim })
 	end
 	Sheet.box(sheet, at.x, top - 1, at.w, 1, Look.line)
 	Look.scroll(sheet, at.x + at.w - px(7, s), top, window, s, #list * h, scroll)
@@ -496,11 +479,11 @@ local function dailies(
 		face(sheet, quest.trader, x + pad, y + px(12, s), size, if quiet and not on then 0.45 else nil)
 		local textX = x + pad + size + px(10, s)
 		local room = x + w - textX - px(10, s)
-		word(sheet, textX, y + px(10, s), room, px(30, s), s, quest.name, {
+		Page.fit(sheet, textX, y + px(10, s), room, px(30, s), s, quest.name, {
 			bold = not quiet,
 			colour = if quiet and not on then Look.dim else Look.text,
 		})
-		word(sheet, textX, y + px(38, s), room, px(28, s), s, left(quest, view.unix), {
+		Page.fit(sheet, textX, y + px(38, s), room, px(28, s), s, left(quest, view.unix), {
 			size = Look.small,
 			colour = Look.dim,
 		})
@@ -510,13 +493,13 @@ local function dailies(
 			text = `Weekly, {string.lower(text)}`
 		end
 		local under = y + px(76, s)
-		word(sheet, x + pad, under, w - pad * 2 - px(60, s), px(26, s), s, text, {
+		Page.fit(sheet, x + pad, under, w - pad * 2 - px(60, s), px(26, s), s, text, {
 			size = Look.small,
 			colour = statusColour(status),
 			bold = status == "ready",
 		})
 		if status ~= "locked" then
-			word(sheet, x + w - pad - px(60, s), under, px(60, s), px(26, s), s, percent(share), {
+			Page.fit(sheet, x + w - pad - px(60, s), under, px(60, s), px(26, s), s, percent(share), {
 				size = Look.small,
 				align = "right",
 				colour = if quiet then Look.dim else Look.text,
@@ -589,8 +572,8 @@ local function goals(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Co
 		local room = w - valueW - px(12, s)
 		local colour = if full then Look.dim else Look.text
 		if have then
-			word(sheet, x, y, room, px(28, s), s, Quests.words(task), { colour = colour })
-			word(sheet, x, y + px(26, s), room, px(24, s), s, `{Sheet.number(have)} in your stash`, {
+			Page.fit(sheet, x, y, room, px(28, s), s, Quests.words(task), { colour = colour })
+			Page.fit(sheet, x, y + px(26, s), room, px(24, s), s, `{Sheet.number(have)} in your stash`, {
 				size = Look.small,
 				colour = Look.dim,
 			})
@@ -598,7 +581,7 @@ local function goals(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: Co
 			local lines, letters = Look.name(Quests.words(task), room, Look.body * s)
 			for l, line in lines do
 				local high = textH // #lines
-				word(
+				Page.fit(
 					sheet,
 					x,
 					y + (l - 1) * high,
@@ -747,7 +730,7 @@ local function rewards(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: 
 		}
 	do
 		add(sheet, { x = x + 1, y = y + 1, w = w - 1, h = size - 1, fill = Look.panel, line = Look.line })
-		word(
+		Page.fit(
 			sheet,
 			x,
 			y + size // 2 - px(36, s),
@@ -757,7 +740,7 @@ local function rewards(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: 
 			fact[1],
 			{ size = 36, bold = true, align = "middle" }
 		)
-		word(sheet, x, y + size // 2 + px(8, s), w, px(28, s), s, fact[2], {
+		Page.fit(sheet, x, y + size // 2 + px(8, s), w, px(28, s), s, fact[2], {
 			size = Look.small,
 			align = "middle",
 			colour = Look.dim,
@@ -791,8 +774,8 @@ local function needs(
 		end
 		tick(sheet, at.x + px(2, s), y + (h - box) // 2, box, false)
 		local noteW = Look.width(note, Look.small, s) + px(10, s)
-		word(sheet, at.x + px(44, s), y, at.w - noteW - px(56, s), h, s, text)
-		word(sheet, at.x + at.w - noteW, y, noteW - px(6, s), h, s, note, {
+		Page.fit(sheet, at.x + px(44, s), y, at.w - noteW - px(56, s), h, s, text)
+		Page.fit(sheet, at.x + at.w - noteW, y, noteW - px(6, s), h, s, note, {
 			size = Look.small,
 			colour = Look.dim,
 			align = "right",
@@ -929,8 +912,8 @@ local function after(
 		local size = h - px(10, s)
 		face(sheet, other.trader, at.x + px(5, s), y + px(5, s), size)
 		local x = at.x + size + px(18, s)
-		word(sheet, x, y, at.w * 0.6, h, s, other.name, { bold = true })
-		word(sheet, x, y, at.x + at.w - x - px(14, s), h, s, `Level {other.level}`, {
+		Page.fit(sheet, x, y, at.w * 0.6, h, s, other.name, { bold = true })
+		Page.fit(sheet, x, y, at.x + at.w - x - px(14, s), h, s, `Level {other.level}`, {
 			size = Look.small,
 			colour = Look.dim,
 			align = "right",
@@ -983,7 +966,7 @@ local function detail(sheet: Sheet.Sheet, view: View, quest: Quests.Quest, at: C
 		y = Look.words(sheet, x, y, w, s, line, { size = letters / s, bold = true })
 	end
 	local place = if Daily.get(quest.id) then left(quest, view.unix) else Quests.where(quest)
-	word(sheet, x, y, w, px(28, s), s, `{traderName(quest.trader)}   ·   {place}`, { colour = Look.dim })
+	Page.fit(sheet, x, y, w, px(28, s), s, `{traderName(quest.trader)}   ·   {place}`, { colour = Look.dim })
 	y += px(28 + 14, s)
 	local over = status == "ready" or status == "done"
 	local said = if over and quest.thanks then quest.thanks else table.concat(quest.text, " ")

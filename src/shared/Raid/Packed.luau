@@ -15,11 +15,6 @@ local Packed = {}
 
 local GUNS = { "primary", "secondary", "holster" }
 
-local function name(item: Item): string
-	local def = Items.get(item.id)
-	return if def then def.name else item.id
-end
-
 -- Rounds in the gun, and in what can be reached to load it again.
 local function rounds(person: Item, gun: Item): (number, number)
 	local magazine = GunLoad.magazine(gun)
@@ -85,7 +80,10 @@ function Packed.of(person: Item): { rows: { Row }, lacks: { Lack } }
 					and inside <= 1
 				then "No magazine"
 				else `{inside} rounds, {spare} spare`
-			table.insert(rows, { name = name(gun), value = value, item = gun.id, look = Shown.of(gun) })
+			table.insert(
+				rows,
+				{ name = Items.name(gun.id), value = value, item = gun.id, look = Shown.of(gun) }
+			)
 		end
 	end
 	if not armed then

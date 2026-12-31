@@ -130,16 +130,6 @@ function Orders.fits(task: Types.Task, item: Item): boolean
 	return true
 end
 
-local function price(item: Item): number
-	local total = 0
-	Inventory.walk(item, function(inner)
-		local def = Items.get(inner.id)
-		total += if def then def.price * Inventory.count(inner) else 0
-		return false
-	end)
-	return total
-end
-
 -- The guns of a stash that will do, the cheapest first. Not one that is worn.
 function Orders.all(task: Types.Task, root: Item): { Item }
 	local list: { Item }, cost: { [Item]: number } = {}, {}
@@ -149,7 +139,7 @@ function Orders.all(task: Types.Task, root: Item): { Item }
 				local item = placed.item
 				if Orders.fits(task, item) then
 					table.insert(list, item)
-					cost[item] = price(item)
+					cost[item] = Inventory.price(item)
 				end
 				search(item)
 			end

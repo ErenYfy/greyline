@@ -11,16 +11,11 @@ local Rows = {}
 Rows.GAP = 10
 Rows.PAD = 16
 
-function Rows.name(id: string): string
-	local def = Items.get(id)
-	return if def then def.name else id
-end
-
 function Rows.many(count: number, id: string): string
 	if id == "marks" then
 		return `{Sheet.number(count)} Marks`
 	end
-	return if count > 1 then `{Sheet.number(count)} × {Rows.name(id)}` else Rows.name(id)
+	return if count > 1 then `{Sheet.number(count)} × {Items.name(id)}` else Items.name(id)
 end
 
 -- A thin bar along the foot of something, for how far it is.

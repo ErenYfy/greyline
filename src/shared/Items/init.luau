@@ -46,6 +46,10 @@ return {
 	get = function(id: string): Types.Def?
 		return byId[id]
 	end,
+	name = function(id: string): string
+		local def = byId[id]
+		return if def then def.name else id
+	end,
 	caliber = function(id: string): string
 		return calibers[id] or id
 	end,

@@ -267,7 +267,6 @@ local TASTES: { [string]: { Build } } = {
 		},
 	},
 }
-Builds.tastes = TASTES
 
 -- Not every gun takes what a build names. Then something else that goes on it,
 -- until there is this much, none of it dearer than this.

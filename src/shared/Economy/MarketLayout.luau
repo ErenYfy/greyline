@@ -65,11 +65,6 @@ local NUDGES = { -0.25, -0.05, 0.05, 0.25 }
 local CHART = 74 -- how high the days are, under your price
 local OTHERS = 5 -- shown under your price
 
-local function nameOf(id: string): string
-	local def = Items.get(id)
-	return if def then def.name else id
-end
-
 -- How many there are, or how good it still is.
 local function state(item: Items.Item): string
 	local def = Items.get(item.id)
@@ -108,7 +103,7 @@ local function thing(
 		w - pictureW - px(16),
 		h,
 		area.s,
-		nameOf(item.id),
+		Items.name(item.id),
 		{ bold = true }
 	)
 end
@@ -176,7 +171,7 @@ local function tree(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number):
 		table.insert(ids, view.only) -- the last one was just sold
 	end
 	table.sort(ids, function(a: string, b: string): boolean
-		return nameOf(a) < nameOf(b)
+		return Items.name(a) < Items.name(b)
 	end)
 	local shelfH, kindH = px(SHELF), px(KIND)
 	local room = area.bottom - y - #Market.SHELVES * (shelfH + px(4)) - px(6)
@@ -215,7 +210,7 @@ local function tree(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number):
 			local on = id == view.only
 			local def = Items.get(id)
 			local left, wide = x + px(34), w - px(100)
-			local text = nameOf(id)
+			local text = Items.name(id)
 			if def and Look.width(text, Look.small, s) > wide then
 				text = def.short
 			end
@@ -705,7 +700,7 @@ local function sale(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 
 	Page.thing(sheet, area, left, y, px(230), px(126), item.id, nil, Shown.of(item))
 	local textX, room = left + px(250), inner - px(250)
-	local lines, letters = Look.name(nameOf(item.id), room, Look.head * s)
+	local lines, letters = Look.name(Items.name(item.id), room, Look.head * s)
 	local at = y
 	for _, line in lines do
 		at = Look.words(sheet, textX, at, room, s, line, { size = letters / s, bold = true })

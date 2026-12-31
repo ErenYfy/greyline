@@ -185,6 +185,9 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 			return `{member.DisplayName}'s gear is still loading`
 		end
 	end
+	if #ids > 1 then
+		late = squad.late == true -- what the others saw and were ready for
+	end
 	local data = Saves.data(player)
 	if drifter and #ids > 1 then
 		return "A drifter goes alone"
