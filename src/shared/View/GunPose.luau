@@ -213,7 +213,12 @@ local function reaching(rig: Guns.Rig, hold: Holds.Hold, arm: Holds.Arm): Holds.
 	if more <= 0 then
 		return arm
 	end
-	return { shoulder = arm.shoulder - Vector3.new(0, 0, more * LEAN), pole = arm.pole, back = arm.back }
+	return {
+		shoulder = arm.shoulder - Vector3.new(0, 0, more * LEAN),
+		pole = arm.pole,
+		back = arm.back,
+		wide = arm.wide,
+	}
 end
 GunPose.supportAt = supportAt
 
@@ -384,6 +389,7 @@ local function armBetween(a: Holds.Arm, b: Holds.Arm, t: number): Holds.Arm
 		shoulder = a.shoulder:Lerp(b.shoulder, t),
 		pole = a.pole:Lerp(b.pole, t),
 		back = (a.back or ArmPose.UP):Lerp(b.back or ArmPose.UP, t),
+		wide = a.wide or b.wide,
 	}
 end
 
@@ -426,6 +432,15 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			local grip = CFrame.new(rig.points.PistolGrip)
 			local lean = CFrame.new():Lerp(leaning(timeline.lean, p), look)
 			pose = pose * grip * lean * grip:Inverse()
+		end
+		-- Tipped up, but never further than the hand that
+		-- stays at the front can follow.
+		local front = tippedBy
+			* ((if from == "handguard" then 1 - t else 0) + (if to == "handguard" then t else 0))
+		if front > 0 then
+			local arm = if hold.loading then armBetween(hold.left, hold.loading.left, tippedBy) else hold.left
+			local far = pose * supportAt(rig, hold) - reaching(rig, hold, arm).shoulder
+			pose -= far.Unit * math.max(0, far.Magnitude - ARM) * look * front
 		end
 	end
 	if input.at and timeline == nil then

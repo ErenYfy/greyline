@@ -696,8 +696,8 @@ function GunController.step(dt: number)
 	if stowed < 1 then
 		support = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy()) or support
 	end
-	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole, pose.left.back)
-	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
+	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole, pose.left.back, pose.left.wide)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back, pose.right.wide)
 	h.arms:show("Left", left, world)
 	h.arms:show("Right", right, world)
 end

@@ -118,9 +118,20 @@ return {
 			end
 			for _, input in inputs do
 				local pose = GunPose.solve(gun, input)
-				local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back)
-				local right =
-					ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
+				local left = ArmPose.solve(
+					pose.left.shoulder,
+					pose.support,
+					pose.left.pole,
+					pose.left.back,
+					pose.left.wide
+				)
+				local right = ArmPose.solve(
+					pose.right.shoulder,
+					pose.trigger,
+					pose.right.pole,
+					pose.right.back,
+					pose.right.wide
+				)
 				assert(
 					left.stretched < 0.25 and right.stretched < 0.25,
 					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.progress}`
@@ -160,8 +171,13 @@ return {
 				for p = 0, 0.999, 0.01 do
 					local pose = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, cycle = p })
 					most = math.max(most, pose.charge)
-					local right =
-						ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
+					local right = ArmPose.solve(
+						pose.right.shoulder,
+						pose.trigger,
+						pose.right.pole,
+						pose.right.back,
+						pose.right.wide
+					)
 					assert(right.stretched < 0.25, "the bolt is out of reach")
 				end
 				assert(most > 0.95 and rest.charge == 0 and rest.lift == 0)

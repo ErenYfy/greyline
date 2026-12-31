@@ -23,8 +23,8 @@ local GAP = 0.08 -- studs; the real shapes are a bit thicker than what is measur
 local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm's end is the hand
 -- How far from the middle of the hand: 1 is flush with its side. Seen from
 -- outside a gun lies on top of the hand.
-local MIDDLE = { ["first person"] = 0.65, soldier = 0.92 }
-local BESIDE = 0.95 -- the other hand on a pistol, beside the one that fires
+local MIDDLE = { ["first person"] = 0.68, soldier = 0.92 }
+local BESIDE = 1.05 -- the other hand on a pistol, beside the one that fires, and both arms are slim there
 
 local function cframe(numbers: { number }): any
 	return CFrame.new(table.unpack(numbers))
