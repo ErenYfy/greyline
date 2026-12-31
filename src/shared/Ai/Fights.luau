@@ -29,7 +29,7 @@ local THROW_FAR = 105
 local CLOSE = 26 -- studs: too near to bother with cover
 -- Studs: whoever has a gun comes no closer than this to somebody they see, and
 -- backs off from somebody who comes closer still.
-local KEEPS, GIVE_WAY = 12, 8
+local KEEPS, GIVE_WAY, STRIDE = 12, 8, 4
 local BACK = { 7, 4 } -- studs they back off at once, where there is room
 local TOO_NEAR = 7 -- studs between friends in a fight
 local WINDOW = 34 -- studs it goes for a window to shoot from
@@ -268,8 +268,8 @@ local function keepApart(w: World, b: Body, order: Order, c: Memory.Contact)
 		if not b.stuck then
 			order.move = backwards(w, b, c.position)
 		end
-	elseif goal and ends < KEEPS and ends < distance then
-		order.move = nil -- the doorway is close enough
+	elseif goal and ends < KEEPS and ends < distance and distance < KEEPS + STRIDE then
+		order.move = nil -- close enough; from further off they may well come
 	else
 		return
 	end
@@ -507,6 +507,9 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 	assert(order, "no decision")
 	keepApart(w, b, order, c)
+	if m.kind.reach and distance > m.kind.reach then
+		order.target, order.blind = nil, false
+	end
 	order.throw = order.throw or throwing(m, w, b, f, c)
 	if b.rounds <= 0 and b.spares then
 		-- Two steps from cover it takes those first.

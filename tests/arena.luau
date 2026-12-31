@@ -196,6 +196,7 @@ function arena.add(self: any, spec: any): any
 		shots = 0,
 		hits = 0,
 		walk = spec.walk,
+		plan = spec.plan, -- has the last word on every order: a player with an idea
 		crates = spec.crates,
 		lamp = spec.lamp,
 		states = {},
@@ -672,10 +673,18 @@ function arena.step(self: any)
 				stuck = p.stuck == true,
 				armed = p.armed,
 			})
+			if p.plan then
+				p.order = p.plan(self, p, p.order)
+			end
 			p.states[p.order.state] = (p.states[p.order.state] or 0) + THINK
 			if p.order.say then
 				p.said[p.order.say] = (p.said[p.order.say] or 0) + 1
 				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} shouts {p.order.say}`)
+			end
+			if p.order.strikes then
+				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} strikes`)
+				self.struck = self.struck or {}
+				table.insert(self.struck, self.now)
 			end
 			if p.lastState ~= p.order.state then
 				p.lastState = p.order.state

@@ -67,6 +67,35 @@ local function goAt(m: Mind, w: World, b: Body, c: Memory.Contact, stop: number)
 	return order
 end
 
+-- Too far for his gun: out of their sight, and leaves it to the others.
+local function away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	local reach = m.kind.reach or math.huge
+	if flat(c.position, b.position) <= reach or w.now - m.hurtAt < HURT and not c.visible or b.healing then
+		return nil
+	end
+	local eye = c.position + Cover.EYE
+	local slip = m.slip
+	if slip == nil or (c.visible and slip.there) or w.now >= slip.till then
+		local spot = Cover.find(w, b.position, eye, 38, true, w.random(), Squad.taken(m.squad, m))
+		if spot == nil or leashed(m, spot.position) then
+			m.slip = nil
+			return nil
+		end
+		slip = { spot = spot.position, till = w.now + 6, there = false }
+		m.slip = slip
+	end
+	assert(slip, "nowhere to go")
+	local order = plain("wait")
+	order.reload = b.rounds < b.magSize * 0.7 and b.spares
+	if flat(slip.spot, b.position) > ARRIVE and not b.stuck then
+		order.move, order.pace, order.reload = slip.spot, "run", false
+		return order
+	end
+	slip.there = true
+	order.crouch, order.look = true, c.position + REACH
+	return order
+end
+
 -- The Foreman and his night shift. All their lamps go out when they know of
 -- someone. Then his alone comes on, and a moment later he comes himself: goes
 -- in, takes a breath in the dark, goes in again. Once he is alone it stays on.
@@ -91,7 +120,7 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	end
 	if not state.on then
 		if w.now < state.till or cold then
-			return nil
+			return if alone or cold then nil else away(m, w, b, c)
 		end
 		state.lit = true
 		if m.litAt == nil or w.now - m.litAt < LAMP then

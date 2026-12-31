@@ -315,9 +315,9 @@ local function busy(r: Reflex, warm: number, digs: number, right: Vector3, left:
 		local function hand(share: number, more: number): Vector3
 			local out = Ease.clamp01(share)
 			return Vector3.new(
-				0.28 * math.sin(now * 3.3 + more),
-				0.26 * math.sin(now * 1.9 + more) + 0.12 * out,
-				0.55 * (1 - out)
+				0.34 * math.sin(now * 2.6 + more),
+				0.42 * math.sin(now * 1.5 + more) + 0.12 * out,
+				0.8 * (1 - out)
 			)
 		end
 		right = right:Lerp(SHELF + hand(turn, 0), digs)
@@ -485,6 +485,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local swing = (0.36 * fold.X + r.turned * 0.32 * small) * much
 		+ 0.05 * style.roll * stroll * against
 		+ 0.016 * math.sin(r.now * 1.13 + r.seed * 2) * alive
+		+ 0.17 * math.sin(r.now * 1.05 + r.seed) * digs
 	r.square = toward(r.square, if idle then style.square else 0, 4)
 	local face = math.rad(CarryPose.TURN) * r.square * (if up then 1 else 0)
 	local waist = CFrame.Angles((0.3 * chest.Z + 0.08 * head.Z) * much - bent, swing + face, -sideways)

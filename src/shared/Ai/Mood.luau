@@ -27,6 +27,7 @@ local MOODS: { [string]: Mood } = {
 	shield = "wary",
 	screen = "wary",
 	overwatch = "wary",
+	wait = "wary",
 	lamp = "on", -- the Foreman, just before he comes
 }
 

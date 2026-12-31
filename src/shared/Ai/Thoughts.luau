@@ -25,7 +25,7 @@ export type World = Cover.Map & {
 }
 
 export type Haunt = {
-	kind: "fire" | "search",
+	kind: "fire" | "search" | "iron",
 	at: Vector3, -- its foot
 	way: Vector3?, -- flat, its front
 	high: number, -- studs up to where the hands go
@@ -66,11 +66,22 @@ export type Throw = { sort: string, at: Vector3 }
 -- "contact" tells friends where someone is, "call" asks for help on the radio,
 -- "charge" sends one forward, "rage" is for a dead brother, "down" for any other
 -- friend it saw die or finds dead.
+-- "here" answers the Foreman (Rollcall), with a knock instead of a word.
 -- "there" points at who was just seen, "go" waves a friend on.
-export type Words = "contact" | "there" | "go" | "surrender" | "flee" | "call" | "charge" | "rage" | "down"
+export type Words =
+	"contact"
+	| "there"
+	| "go"
+	| "surrender"
+	| "flee"
+	| "call"
+	| "charge"
+	| "rage"
+	| "down"
+	| "here"
 
 -- What it does with itself while it waits. Only for show.
-export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road" | "warm" | "search"
+export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road" | "warm" | "search" | "strike"
 
 export type Order = {
 	state: string,
@@ -91,6 +102,8 @@ export type Order = {
 	idle: Idle?,
 	sweep: boolean?, -- turns slowly, so that its light wanders
 	opens: Vector3?, -- the cupboard it goes through
+	strikes: Vector3?, -- the iron it hits, once
+	hurries: boolean?, -- and fast
 }
 
 export type Fight = {
@@ -196,6 +209,7 @@ export type Mind = {
 	beside: Vector3?, -- where it walks to beside a friend
 	aim: Aim?,
 	stalk: any?, -- how its hunt goes (Stalk)
+	beat: { to: Vector3, angle: number, till: number, rest: number? }?, -- walks alone (Rollcall)
 }
 
 local Thoughts = {}
