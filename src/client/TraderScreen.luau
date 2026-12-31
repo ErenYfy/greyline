@@ -68,8 +68,11 @@ function TraderScreen.open(at: string?): string?
 	clear()
 	mode, filter = "buy", nil
 	scroll.goods, scroll.stash = 0, 0
-	local who, id = string.match(at or "", "^(.-)/(.+)$")
+	local who, id = string.match(at or "", "^(.-)/(.*)$")
 	local offer = if who and id then Traders.offer(who, id) else nil
+	if who and Traders.get(who) then
+		trader = who
+	end
 	if who and offer then
 		trader, pick, count = who, offer.id, (TraderLayout.steps(offer))
 		filter = if offer.wants then "swap" else Kinds.of(offer.item)

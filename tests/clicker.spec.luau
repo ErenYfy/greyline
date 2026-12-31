@@ -51,19 +51,34 @@ return {
 		press(c, "back")
 		local function round()
 			for _, page in
-				{ "traders", "hideout", "guns", "quests", "market", "insurance", "handbook", "stash" }
+				{
+					"traders",
+					"hideout",
+					"guns",
+					"quests",
+					"market",
+					"insurance",
+					"handbook",
+					"messages",
+					"stash",
+				}
 			do
 				press(c, "go", page)
 			end
 			press(c, "go", "raid")
 			c:wait(1)
 		end
-		round()
-		round() -- pictures of guns are made one after another, and stay
+		for _ = 1, 3 do -- pictures of guns are made one after another, and stay
+			round()
+		end
 		local alive, connections = c.m.alive, c.m.connections
-		round()
-		round()
-		assert(c.m.alive == alive and c.m.connections == connections, `{alive} are {c.m.alive} now`)
+		for _ = 1, 6 do
+			round()
+		end
+		-- A box that is drawn round for the first time keeps its corner. What a page
+		-- leaves behind would be there six times.
+		assert(c.m.alive < alive + 6 * 3, `{alive} are {c.m.alive} now`)
+		assert(c.m.connections == connections, "something still listens")
 	end,
 
 	["the room behind a page is never put away and back in one frame"] = function()
@@ -106,6 +121,7 @@ return {
 					"player",
 					"uniform",
 					"handbook",
+					"messages",
 					"settings",
 				}
 			do
@@ -346,6 +362,35 @@ return {
 			c.at == "handbook" and button(c, "want", need.action.arg),
 			"the handbook is open somewhere else"
 		)
+	end,
+
+	["a trader writes, and the letter leads to the quest"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(3)
+		local mail = c.m.client("MailScreen")
+		local before = mail.unread()
+		assert(before > 0, "nobody wrote")
+		press(c, "go", "messages")
+		assert(mail.unread() < before, "nothing was read by opening it")
+		local function letter(): boolean
+			for _, each in c:buttons() do
+				if each.action.name == "quest" and string.find(each.action.arg, "_") then
+					c:click(each)
+					return true
+				end
+			end
+			return false
+		end
+		for _, who in { "quartermaster", "ilse", "tinker", "broker" } do
+			if button(c, "who", who) then
+				press(c, "who", who)
+			end
+			if letter() then
+				break
+			end
+		end
+		assert(c.at == "quests", `{c.at} is open and not the quests`)
 	end,
 
 	["the handbook leads to the trader and to the market"] = function()

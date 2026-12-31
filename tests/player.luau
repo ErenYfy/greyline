@@ -28,6 +28,7 @@ local STARTS = {
 	"ProgressClient",
 	"UniformScreen",
 	"HandbookScreen",
+	"MailScreen",
 	"HideoutScreen",
 	"InsuranceScreen",
 	"GunsmithScreen",
