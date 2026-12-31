@@ -690,7 +690,7 @@ function arena.step(self: any)
 			p.searching = nil
 		end
 		p.lean = order.lean
-		p.crouched = order.crouch and (order.move == nil or order.state == "creep")
+		p.crouched = order.crouch and (order.move == nil or order.state == "creep" or order.lean ~= nil)
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
 		end
