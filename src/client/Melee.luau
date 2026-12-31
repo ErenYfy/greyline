@@ -40,6 +40,23 @@ local arms = Arms.new()
 local slashedAt = -10 -- when the last slash from the right was over
 local pressedAt: number? = nil
 
+local BIGGER = 1.25 -- a knife next to the guns, which are larger in the own hands as well
+
+-- How much larger it is drawn; long ones fill the view as they are.
+local function bigger(weapon: Weapons.Weapon): number
+	return if weapon.twoHands then 1 else BIGGER
+end
+
+local function pointsOf(weapon: Weapons.Weapon): any
+	local size, points = bigger(weapon), weapon.points
+	return {
+		grip = points.grip * size,
+		front = points.front * size,
+		edge = points.edge * size,
+		length = points.length * size,
+	}
+end
+
 local function putAway()
 	if swing then
 		swing.view:destroy()
@@ -110,7 +127,7 @@ local function step(dt: number)
 		return
 	end
 	local pose =
-		HandPose.swing(s.move, if hit then hit.at else progress, s.weapon.points, s.weapon.twoHands, hit)
+		HandPose.swing(s.move, if hit then hit.at else progress, pointsOf(s.weapon), s.weapon.twoHands, hit)
 	if hit and pose.head then
 		pose.head += hit.head
 	end
@@ -139,7 +156,7 @@ function Melee.start()
 			weapon = weapon,
 			attack = attack,
 			move = move,
-			view = ItemView.held(id, NEAR),
+			view = ItemView.held(id, NEAR, bigger(weapon)),
 			startedAt = now,
 			landedAt = nil,
 			on = "air",

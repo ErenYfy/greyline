@@ -107,7 +107,7 @@ local function glow(part: BasePart, colour: Color3)
 	part.Material, part.Color, part.CastShadow = Enum.Material.Neon, colour, false
 end
 
-local function make(id: string, near: number?): Hidden
+local function make(id: string, near: number?, size: number?): Hidden
 	local self: Hidden = {
 		root = Instance.new("Model"),
 		parts = {},
@@ -121,6 +121,7 @@ local function make(id: string, near: number?): Hidden
 		gone = false,
 	}
 	self.root.Name = id
+	local times = size or 1
 	local shelf = Models.shelf(id)
 	Models.with({ `{shelf}/{id}` }, function()
 		local source = Models.find(shelf, id)
@@ -135,9 +136,10 @@ local function make(id: string, near: number?): Hidden
 				part.CanQuery = false
 				part.CanTouch = false
 				table.insert(self.parts, part)
-				table.insert(self.rest, Sleeves.closer(part.CFrame, self.near))
-				if self.near ~= 1 then
-					part.Size *= self.near
+				local rest = CFrame.new(part.Position * times) * part.CFrame.Rotation
+				table.insert(self.rest, Sleeves.closer(rest, self.near))
+				if self.near * times ~= 1 then
+					part.Size *= self.near * times
 				end
 				part.CFrame = if self.at then self.at * self.rest[#self.rest] else AWAY
 				if self.off[part.Name] then
@@ -166,9 +168,10 @@ end
 
 -- For the hands, with the arms that hold it. With `near` below 1 it is drawn closer
 -- to the eye and smaller, which looks the same: what somebody right in front holds
--- can't cover it. Only for `show`.
-function ItemView.held(id: string, near: number?): ItemView
-	local self = make(id, near)
+-- can't cover it. Only for `show`. `size` is how many times as large as it lies
+-- about, like the guns (Guns/Size).
+function ItemView.held(id: string, near: number?, size: number?): ItemView
+	local self = make(id, near, size)
 	self.arms = Sleeves.new(self.root, near)
 	self.root.Parent = workspace.CurrentCamera
 	return (setmetatable(self, ItemView) :: any) :: ItemView
