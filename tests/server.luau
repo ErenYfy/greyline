@@ -469,6 +469,7 @@ function Server.new(together: Shared?): any
 			return {
 				Instance = floor,
 				Position = roblox.Vector3.new(from.X, 0, from.Z),
+				Material = roblox.Enum.Material.Concrete,
 				Normal = roblox.Vector3.new(0, 1, 0),
 				Distance = from.Y,
 			}
@@ -694,6 +695,9 @@ function Server.new(together: Shared?): any
 	function world.join(id: number, at: any?, ticket: any?): any
 		local player: any =
 			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
+		player.GetNetworkPing = function()
+			return player.ping or 0
+		end
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
 		end

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Aimed = require("./Aimed")
 local Arms = require("./Arms")
 local Contact = require(ReplicatedStorage.Shared.View.Contact)
 local Effects = require("./Effects")
@@ -57,7 +58,7 @@ end
 local function land(s: Swing): Contact.Kind
 	local camera = workspace.CurrentCamera
 	local from, look = camera.CFrame.Position, arms:look(camera)
-	Net.event("MeleeStrike"):FireServer(look)
+	Net.event("MeleeStrike"):FireServer(look, Aimed.at(from, look))
 	local params = Own.ray()
 	local ahead = CFrame.lookAt(Vector3.zero, look)
 	for _, turn in Weapons.FAN do

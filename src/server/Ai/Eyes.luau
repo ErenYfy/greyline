@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Grenades = require("../Grenades")
 local Health = require("../Health")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Muffling = require(ReplicatedStorage.Shared.Muffling)
+local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Eyes = {}
 
@@ -16,6 +18,7 @@ local STEP = 4.5 -- how much higher or lower the ground may be
 local ONTO = 2 -- higher than this and it is the top of a car or a crate, not the floor
 local ROOM = Vector3.new(2.4, 3.6, 2.4) -- what a person needs around them
 local REFRESH = 1
+local UNDER = 4.2 -- studs from the middle of a body to just under the soles
 
 Eyes.rays = 0 -- counted up; the scheduler reads and resets it
 
@@ -82,6 +85,33 @@ end
 
 function Eyes.clear(from: Vector3, to: Vector3): boolean
 	return Eyes.stop(from, to) == nil
+end
+
+local CLOSELY = 130 -- studs; further away one house is like the other
+
+-- How many walls a sound comes through on its way to this ear, as for a player
+-- (client/Walls).
+function Eyes.walls(ear: Vector3, from: Vector3): number
+	if (from - ear).Magnitude > CLOSELY then
+		return if Eyes.clear(from, ear) then 0 else Muffling.HOUSE
+	end
+	local p = params()
+	return Muffling.walls(ear, from, function(at, move)
+		Eyes.rays += 1
+		local hit = workspace:Raycast(at, move, p)
+		if hit == nil then
+			return nil, nil
+		end
+		local solid = hit.Instance:IsA("Terrain") or (hit.Instance :: BasePart).Anchored
+		return hit.Position, if solid then Muffling.wall(hit.Material.Name) else 0
+	end)
+end
+
+-- What somebody has under their boots.
+function Eyes.floor(root: BasePart): WorldSounds.Ground?
+	Eyes.rays += 1
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -UNDER, 0), params())
+	return if hit then WorldSounds.ground(hit.Material.Name, hit.Instance:GetAttribute("Ground")) else nil
 end
 
 -- Whether nothing but the wood of one door is between them.

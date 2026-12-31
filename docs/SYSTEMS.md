@@ -40,6 +40,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Hideout | `shared/Hideout`, `shared/Items/Cases`, `hideout/server/HideoutDesk`, `client/HideoutScreen`, `client/HideoutPlace`, drawn by `tools/preview/hideout` | `Hideout.level(state, room)` on `Saves.Data.hideout`; rooms, costs and recipes are data in `Hideout/Rooms`; the place itself is data in `Hideout/Place`; a new room needs a short name and a picture in `HideoutLayout.TILES` | `Deals.pay` and `.receive`, `Inventory/Roots` (stash sizes), `InventoryServer.lobby` |
 | AI | `shared/Ai`, `server/Ai` | `Ai.hear(position, loudness, by)` for any noise (`Senses.LOUDNESS` has the usual ones); who there is, with guns, gear and nature, is data in `Ai/Kinds`, who comes together, how often and where in `Ai/Bosses`, what makes each boss different in `Ai/Natures`, how many drifters each area gets over a raid in `Ai/Waves`. How they use a building is `Ai/Rooms`, with the doors, windows and stairs in `Ai/Places` | `Health`, `GunServer`, `InventoryServer.open`, tagged parts from the map (below) |
 | Soldiers from outside | `server/Carry` (rough poses, for hits), `shared/View/Posture` (what those are), `client/Acts` (every move, on each screen), `shared/View/BodyPose`, `BodyMotion`, `CarryPose`, `shared/Gunsmith/Written`, `client/Look` | all moves of players and enemies; `Acts.steps(character)` counts the footfalls (`client/Footsteps`) | Character attributes `Holding`, `Crouched`, `CrouchDepth`, `Prone`, `Lean`, `Aside`, `Pitch`, `Low`, `Lamps` ("light", "laser" or "both"), `Reloading` (the kind of reload), `HandsBusy` |
+| Who a shot meets on a slow connection | `shared/Guns/Rewind`, `server/Rewind`, `client/Aimed` | `Rewind.back(player, model, seen)` and `Rewind.cast(...)`: any new thing that hits bodies has to use these two instead of a plain raycast. `Rewind.add` is called by `Carry` | `Carry` |
 | Sounds of the world | `shared/Sounds`, `shared/WorldSounds`, `shared/Guns/Sounds`, `client/GunSounds`, `client/Footsteps`, `client/Ambience`, `client/DoorSounds`, `client/MenuSounds`, `client/RaidSounds`, `client/LooseSounds` | `Sounds.takes("doors/wood_open")` with `Sfx.at` for anything in the world, `MenuSounds.play("menu/confirm")` for menus. Buttons and sheets click by themselves (`WorldSounds.click` picks which click by the action's name). A model tagged `Door` with the attributes `Material` ("wood", "metal", "glass"), `Open` and `Locked` sounds by itself; the remotes `DoorNo`, `MineClick` and `Thunder` do the rest | `Echo.place`, `Rain` and `Wind` on Workspace, attributes `Crouched`, `Prone`, `Holding`, `Reloading`, `NightVisionDown` and `VisorDown`, `InventoryClient`, `SheetView.hovered` |
 | Sounds of places | `shared/AreaSounds`, `shared/Machines`, `client/Ambience`, `client/Hums` | Give a pad in `Map/Plan` a `sound` and that area has its background. Tag a part or model `Hum` with the attribute `Sound` ("generator", "water", "server", "vent", "heater", "lamp", "workbench") and it runs until `On` is false. `fan`, `scrubber`, `battery`, `still`, `washer`, `fridge`, `clock`, `fire` and `weir` work the same way; a part tagged `Fire` gets its sound by itself | `Sfx`, `Ears`, files in `ambience/` and `hideout/` |
 | Effects | `shared/Effects`, `client/Effects`, `tools/effects` | On a client: `Pool.play(name, at, scale, tint)` for any burst from `Effects/Recipes`, `Marks.add` for a flat mark on a surface, `Effects.impact`. `gun.device` says what is on the muzzle | `GunFire` with the round and the device, `HitHeard` with the way of the blow, map parts tagged `MapLamp` and `Fire` |
@@ -203,7 +204,7 @@ Guns without a magazine (shotguns, the revolver, the coach gun, the clip-loaded 
 
 How long a reload takes is worked out, too. `Guns/Loading` makes a gun's times from its feed, where the well is (behind the grip, in it, or ahead) and whether the magazine is hooked in; `gun.reloadTime` is for a magazine of the usual weight, and the one that goes in makes it longer or shorter: `state.hefts`, one for every spare, counted by `GunLoad.heft` on the server and sent along, so both sides plan the same end. Others see a reload's real length in the attribute `ReloadTime`. A second press within `GunState.HURRY` turns "loaded" into "fast": the old magazine is handed to `GunServer.onUse` and lies on the ground. `Wear.kind` says how a gun jams (dud, case, feed, stuck) from its cause; `Wear.roll` draws when and which ahead of time, on the server only.
 
-`Items/Ammo` has every round. Its price follows from what it does. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
+`Items/Ammo` has every round. Its price follows from what it does. After a change to a gun's price, a round, armor or a helmet, look at who wins between players: `lune run tools/gear measure <folder>`, then `lune run tools/gear show <folder>`. What to keep: the best kit loses to a cheap rifle with armor-piercing rounds that shoots first about every second time nearby, and nearly never to plain rounds; hollow points are best against bare bodies, plain ones against light armor, piercing ones against plates. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
 
 How fast a bullet slows down belongs to its caliber (`Make.rounds`, `gun.drag`): small light ones lose their force soonest, and below the speed of sound there is much less to lose. A round's damage and penetration both follow its speed.
 
@@ -375,3 +376,41 @@ Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <na
 - `tests/buildings.luau` puts the raid server into a real area of the map, with its walls, stairs and doors. `tests/buildings.spec.luau` checks that enemies get into every room and never hang; a doorway they use needs 4.2 studs free of furniture.
 - `tests/crowd.luau` plays whole raids at random and counts every item. New remotes go in its `REMOTES` list, new places in its map.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.
+
+## What players and enemies hear
+
+One table says how far a noise carries: `Senses.LOUDNESS` in `shared/Ai/Senses`. An enemy with usual ears notices it up
+to that many studs; a player's sound ends at twice that (`Senses.carries`), and in wind or rain it drowns a good deal
+earlier. Something new that makes a noise gets a line there, `Ai.hear` on the server and `Sfx.at` with
+`Senses.carries(...)` on the screen, so nobody hears what the others can't.
+
+- **Ground** (`Senses.ground`): glass, iron stairs, metal and gravel carry further, carpet and grass less. Only the
+  distance changes, because the recordings are louder there already.
+- **Hands**: reloading, treating, searching, drawing a gun, lying down, goggles and a kicked bottle are heard by both.
+  All of them are quieter than walking.
+- **Walls** (`shared/Muffling`) are counted for both sides. Each takes high tones and three tenths of the distance.
+- **Where from** (`client/Walls`): left and right is Roblox's; behind is a little duller; a storey below booms; above
+  has its own recordings; in a house, heard from the street, it rings like a room.
+- **Shots**: enemies come from as far as the gun is big. Behind a silencer an enemy hears half of what a player does.
+- **Measure it**: `lune run tools/hearing` prints the numbers; hearing.py in the project folder (design/feel/hearing)
+  measures them against the recordings of wind and rain.
+
+Roblox's own acoustic simulation for `Sound` is a Studio beta (31 Dec 2026). Keep it off, or every wall counts twice.
+
+## Two players on a slow connection
+
+Everybody sees the others late: by the way there and back, and about a tenth of a second that Roblox needs to draw them smoothly. So with every shot and blow the client says who it aimed at and where its screen drew that body (`client/Aimed`). `server/Rewind` keeps half a second of how each body stood and looks that place up in what it saw itself. The bullet then flies against the bodies as they stood in that picture. Rules, all in `shared/Guns/Rewind`:
+
+- Never more than 0.35 s back, whatever the client says, and only to places where the body really was. A lie gives no more than a slow connection has anyway.
+- Whoever is behind something by now is only hit by a picture at most 0.2 s old.
+- New poses (leaning, crouching, lying down) go through the history at the speed the other screens draw them, not at once as in `Carry`.
+- The root part stops nothing: it stays upright over somebody who lies down.
+- Enemies shoot at what the server has, so for them it is 0 s.
+
+Two more rules in `GunServer`: a shot that comes at most 0.15 s after its shooter died still goes if it was on its way (`GunServer.fall`), so the faster connection doesn't win every time. And rounds that arrive in a bunch after a lost packet wait until the gun can fire again, for at most 0.6 s, instead of being thrown away.
+
+`lune run tools/versus [shots] [now|then] [clean|wall|burst|duel]` measures all of this with the real server code; `now` leaves the looking back out.
+
+How late Roblox really draws the others isn't known yet (`Rewind.DRAWN` is a guess, only used when a shot can't say it itself). With the attribute `LogRewind` on Workspace the server prints one `GLFEEL looked back` line for each player and minute, without names.
+
+How far one sees in the town depends on the weather (`far` in `shared/Sky`): 380 studs when it's clear, 280 overcast, 230 usually, 165 in rain, 115 in fog. Enemies see a bit less than half of that. The attribute `SkyFar` on Workspace sets it for a try.

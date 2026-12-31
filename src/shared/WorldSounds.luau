@@ -167,23 +167,27 @@ end
 
 local STEP = 0.32 -- volume of a footfall at the usual walk
 
+local LOUD: { [string]: number } = { mud = 0.7 } -- the recording is louder than mud ought to be
+
 -- Volume of a footfall and how far it carries, or nil when it is silent.
--- Enemies hear the same steps over the same distance.
-local function carries(reach: number): (number, number)
-	return STEP * (reach / Senses.LOUDNESS.walk) ^ 0.8, reach * 2
+-- Enemies hear the same steps, half as far (Senses.LOUDNESS). The recordings are
+-- louder on some grounds already, so only the distance follows the ground here.
+local function carries(reach: number, ground: Ground?): (number, number)
+	local volume = STEP * (reach / Senses.ground(ground) / Senses.LOUDNESS.walk) ^ 0.8
+	return volume * (ground and LOUD[ground] or 1), Senses.carries(reach)
 end
 
-function WorldSounds.landing(fell: number, load: number?): (number, number)
+function WorldSounds.landing(fell: number, load: number?, ground: Ground?): (number, number)
 	-- Even the softest one is heard by whoever makes it.
-	return carries(Senses.landing(math.max(fell, Senses.LANDS), load) :: number)
+	return carries(Senses.landing(math.max(fell, Senses.LANDS), load, ground) :: number, ground)
 end
 
-function WorldSounds.step(speed: number, crouched: boolean, load: number?): (number?, number)
-	local reach = Senses.steps(speed, crouched, load)
+function WorldSounds.step(speed: number, crouched: boolean, load: number?, ground: Ground?): (number?, number)
+	local reach = Senses.steps(speed, crouched, load, ground)
 	if reach == nil then
 		return nil, 0
 	end
-	return carries(reach)
+	return carries(reach, ground)
 end
 
 -- What food and drink come in, by the sound of eating it.

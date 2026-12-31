@@ -473,7 +473,7 @@ local function swing(e: Enemy, now: number)
 	showHands(e, now, `{if heavy then "heavy" else "swing"} {blade.id}`)
 	task.delay(attack.time * Melee.IMPACT, function()
 		if Health.alive(e.model) then
-			MeleeServer.strike(e.model, blade, attack, e.gunner.direction)
+			MeleeServer.strike(e.model, blade, attack, e.gunner.direction, 0)
 		end
 	end)
 end

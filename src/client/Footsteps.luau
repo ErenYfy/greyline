@@ -20,7 +20,7 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 local Footsteps = {}
 
 local WALK = Movement.WALK
-local NEAR = 125 -- studs, further away nobody's steps can be heard, even with a headset
+local NEAR = 230 -- studs, further away nobody's steps can be heard, even with a headset
 local UNDER = 4.2 -- studs from the middle of the body to just under the soles
 local OWN = 0.5 -- one's own steps are quieter than they'd be to others
 local FALLING = 0.15 -- seconds in the air before coming down makes a thump
@@ -31,7 +31,8 @@ local APART = 0.4 -- studs each foot lands beside the middle
 local STARTS = 0.6 -- of a stride is done when somebody sets off, so the first step comes soon
 local HAUL = 0.5 -- volume of getting over a wall as loud as a walk
 local DRAG = 1.3 -- seconds at least from one pull along the ground to the next
-local GEAR = 60 -- studs that cloth and buckles carry
+local GEAR = Senses.carries(Senses.LOUDNESS.gear) -- studs that cloth and buckles carry
+local LADDER = Senses.carries(Senses.LOUDNESS.ladder)
 local SKY = 70 -- studs up without a roof is under the open sky
 local OVER = 1.5 -- studs above the ears where the feet of somebody upstairs begin
 local SHIFTS = 18 -- studs over which somebody who stands still can be heard
@@ -102,9 +103,10 @@ end
 
 local function footfall(w: Walker, under: RaycastResult, speed: number, fell: number?)
 	local load = w.character:GetAttribute("LoadShare") :: number?
-	local volume, reach = WorldSounds.step(speed, w.character:GetAttribute("Crouched") == true, load)
+	local floor = WorldSounds.ground(under.Material.Name, under.Instance:GetAttribute("Ground"))
+	local volume, reach = WorldSounds.step(speed, w.character:GetAttribute("Crouched") == true, load, floor)
 	if fell then
-		volume, reach = WorldSounds.landing(fell, load)
+		volume, reach = WorldSounds.landing(fell, load, floor)
 	end
 	if volume == nil then
 		return
@@ -121,7 +123,6 @@ local function footfall(w: Walker, under: RaycastResult, speed: number, fell: nu
 		return
 	end
 	w.steps += 1
-	local floor = WorldSounds.ground(under.Material.Name, under.Instance:GetAttribute("Ground"))
 	local names = WorldSounds.steps(floor, wet(under.Position), not w.own and above(under))
 	local takes, paced, name = Steps.take(names, speed)
 	local side = w.root.CFrame.RightVector * (if w.steps % 2 == 0 then APART else -APART)
@@ -157,14 +158,14 @@ local function step(w: Walker, dt: number)
 		local told = Climb.read(w.character:GetAttribute("Climb"))
 		local kind = if told then told.kind else "climb"
 		if kind ~= "vault" then
-			Sfx.at(Sounds.either("climb/grab", "gear/rustle"), now, volume, over * 2)
+			Sfx.at(Sounds.either("climb/grab", "gear/rustle"), now, volume, Senses.carries(over))
 		end
 		if kind ~= "climb" then
 			Sfx.at(
 				Sounds.either(`climb/{kind}`, if kind == "vault" then "gear/rustle" else ""),
 				now,
 				volume,
-				over * 2
+				Senses.carries(over)
 			)
 		end
 	end
@@ -188,7 +189,7 @@ local function step(w: Walker, dt: number)
 				Sounds.takes("steps/ladder"),
 				now - Vector3.new(0, 2, 0),
 				0.35 * (if w.own then OWN else 1),
-				60
+				LADDER
 			)
 		end
 		return

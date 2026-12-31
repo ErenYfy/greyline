@@ -223,7 +223,7 @@ local HANDLING: { [string]: { Handling } } = {
 
 local SILENCED = 0.6
 local USUAL = 0.35
-local RIFLE, PISTOL, SMALL, QUIET = 3500, 2200, 2600, 260
+local RIFLE, PISTOL, SMALL, QUIET = 3500, 2200, 2600, 400
 
 -- { handling, volume, how far it carries }
 local SETS: { [string]: { any } } = {
@@ -326,7 +326,7 @@ end
 -- louder. The distant ones are recorded quieter than they are close up, so these
 -- keep a shot getting softer all the way without a jump.
 local MID, FAR = 130, 260
-local FULL = { shot = 30, mid = 60, far = 45, quiet = 12 }
+local FULL = { shot = 30, mid = 60, far = 45, quiet = 22 }
 
 -- What someone hears of a shot this many studs away: the takes and the distance
 -- up to which they play at full volume. What isn't recorded falls back to the

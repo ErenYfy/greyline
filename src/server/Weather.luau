@@ -5,7 +5,8 @@
 -- A map with the attribute Mist on Workspace is the mining town: it has its own
 -- light (Sky/Town), and mist with an end instead of an Atmosphere.
 --
--- For trying things out, set the attributes SkyHour or SkyKind on Workspace.
+-- For trying things out, set the attributes SkyHour, SkyKind or SkyFar (studs to the
+-- end of the mist) on Workspace.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -90,6 +91,11 @@ local function update()
 	local fixedHour, fixedKind = workspace:GetAttribute("SkyHour"), workspace:GetAttribute("SkyKind")
 	hour = if type(fixedHour) == "number" then fixedHour % 24 else Sky.hour(unix, late)
 	weather = (if type(fixedKind) == "string" then Sky.kind(fixedKind) else nil) or Sky.weather(unix)
+	local far = workspace:GetAttribute("SkyFar")
+	if type(far) == "number" then
+		weather = table.clone(weather)
+		weather.far = math.clamp(far, 50, 2000)
+	end
 	show()
 end
 

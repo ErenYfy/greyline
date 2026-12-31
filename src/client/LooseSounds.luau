@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Ears = require("./Ears")
 local Kinds = require(ReplicatedStorage.Shared.Map.Loose)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Tumble = require(ReplicatedStorage.Shared.Map.Tumble)
@@ -14,7 +15,7 @@ local Tumble = require(ReplicatedStorage.Shared.Map.Tumble)
 local LooseSounds = {}
 
 local TAG = "Loose"
-local FAR = 90 -- studs
+local FAR = Senses.carries(Senses.LOUDNESS.loose) -- studs
 local GAP = 0.09 -- seconds between two knocks of one thing
 local ROLLING = 0.35 -- volume
 

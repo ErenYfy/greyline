@@ -23,6 +23,9 @@ local Gunsmith = harness.shared("Gunsmith")
 local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
 local Rules = harness.shared("Wear/Rules")
+local Muffling = harness.shared("Muffling")
+local WorldSounds = harness.shared("WorldSounds")
+local GunSounds = harness.shared("Guns/Sounds")
 local Senses = harness.shared("Ai/Senses")
 local Stance = harness.shared("View/Stance")
 local Shapes = harness.shared("Wear/Shapes")
@@ -134,6 +137,36 @@ return {
 		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "concrete"), 15, 0) == 0)
 		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "glass"), 15, 0) > 0)
 		assert(Senses.doubt(0.1, 300) > Senses.doubt(0.9, 20))
+	end,
+	["players and enemies hear the same noise, a player from twice as far"] = function()
+		for _, ground in { "concrete", "metal", "carpet", "glass", "grass" } do
+			for _, speed in { 11, 18 } do
+				local volume, far = WorldSounds.step(speed, false, 0, ground)
+				harness.near(far, 2 * Senses.steps(speed, false, 0, ground), 0.01, ground)
+				-- The recordings are louder on some grounds already.
+				harness.near(volume, (WorldSounds.step(speed, false, 0, "concrete")), 0.001, ground)
+			end
+		end
+		local function steps(ground: string): number
+			return Senses.steps(11, false, 0, ground)
+		end
+		assert(steps("carpet") < steps("grass") and steps("grass") < steps("concrete"))
+		assert(steps("concrete") < steps("metal") and steps("metal") < steps("glass"))
+		-- Hands are quieter than boots, a door is louder.
+		local loud = Senses.LOUDNESS
+		for _, name in { "treat", "search", "gear", "reload", "key", "drawer" } do
+			assert(loud[name] > loud.crouch and loud[name] < loud.walk and loud[name] < loud.door, name)
+		end
+		-- A silencer: neither side knows it from as far as a run is worth hearing twice.
+		for _, gun in { { "ar556", 0.29 }, { "pistol9", 0.3 } } do
+			local _, _, plain = GunSounds.fired(gun[1], 1)
+			local _, _, quiet = GunSounds.fired(gun[1], gun[2])
+			assert(Senses.shot(quiet) < 0.4 * Senses.shot(plain) and Senses.shot(quiet) < quiet)
+		end
+		harness.near(Senses.shot((select(3, GunSounds.fired("ar556", 1)))), loud.shot, 5)
+		-- A wall takes the same share from both.
+		harness.near(Senses.heard(EYES, 100, 69, 1), 0.014, 0.01)
+		assert(Senses.heard(EYES, 100, 71, 1) == 0 and Muffling.reach(1) == 0.7)
 	end,
 	["a bullet is only noticed where it passes"] = function()
 		local passing = Senses.passing
