@@ -82,7 +82,7 @@ local helmets: { Helmet } = {
 	{ "kordava_z12", "Kordava Z-12 Titanium Helmet", "Z-12", 3.6, 128000, 5, 52, 0.45, LOW },
 	{ "kordava_tanker", "Kordava Tank Crew Helmet", "Tanker", 1.3, 9000, 1, 20, 0.1, LOW },
 	{ "hc4_shield", "Olive HC-4 Shield Helmet", "HC-4 OD", 2.4, 112000, 4, 46, 0.3, LOW },
-	{ "anvil", "Kordava Anvil Assault Helmet", "Anvil", 4.2, 340000, 6, 60, 0.45, LOW },
+	{ "anvil", "Kordava Anvil Assault Helmet", "Anvil", 4.2, 210000, 5, 72, 0.45, LOW },
 	{ "halo_visor", "Varrow Halo Mask Helmet", "Halo", 2.1, 74000, 3, 36, 0.25, FULL },
 	{ "picket", "Bastel Picket Riot Helmet", "Picket", 1.8, 34000, 2, 34, 0.15, FULL },
 }
@@ -215,7 +215,7 @@ guard("hp_hc4_visor", "HC-4 Visor", "HC-4 Vis", "visor", BIG, 1, 36000, 3, 30, F
 guard("hp_k63_visor", "K-63 Armored Visor", "K-63 Vis", "visor", BIG, 1.3, 40000, 4, 34, FACE)
 guard("hp_lynx_visor", "Black Lynx Armored Visor", "LynxV BK", "visor", BIG, 1.4, 38000, 4, 34, FACE)
 guard("hp_lynx_visor_od", "Olive Lynx Armored Visor", "LynxV OD", "visor", BIG, 1.4, 38000, 4, 34, FACE)
-guard("hp_anvil_visor", "Anvil Faceplate", "AnvilFce", "visor", BIG, 1.6, 90000, 6, 40, FACE)
+guard("hp_anvil_visor", "Anvil Faceplate", "AnvilFce", "visor", BIG, 1.6, 66000, 5, 44, FACE)
 
 -- A part fits a helmet when its model knows how to sit there. Night vision
 -- goes on a mount, which then goes on the helmet.
