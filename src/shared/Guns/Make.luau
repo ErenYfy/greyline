@@ -23,6 +23,7 @@ local ROUNDS: { [string]: { bullet: number, powder: number, drag: number } } = {
 	["46"] = { bullet = 2, powder = 0.45, drag = 1.2 },
 	["57"] = { bullet = 2, powder = 0.4, drag = 1.2 },
 	["357"] = { bullet = 10.2, powder = 1, drag = 0.75 },
+	["44"] = { bullet = 15.6, powder = 1.5, drag = 0.7 },
 	["50ae"] = { bullet = 19.4, powder = 1.9, drag = 0.7 },
 	["545"] = { bullet = 3.4, powder = 1.45, drag = 0.9 },
 	["556"] = { bullet = 4, powder = 1.7, drag = 0.93 },

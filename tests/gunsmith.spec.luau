@@ -64,6 +64,18 @@ return {
 			end
 		end
 	end,
+	["every foregrip was measured, and every caliber a barrel has is a real round"] = function()
+		for _, part in harness.shared("Gunsmith/Parts").list do
+			if part.kind == "foregrip" and part.id ~= "grip_shrike" then -- it has no model
+				assert(
+					harness.shared("Gunsmith/Shapes").holds[part.id],
+					`run tools/holds/parts.py for {part.id}`
+				)
+			end
+			local caliber = (part :: any).caliber
+			assert(caliber == nil or harness.shared("Guns/Make").rounds[caliber], `{part.id}: {caliber}`)
+		end
+	end,
 	["every part has numbers, a name and a place on some gun"] = function()
 		local used: { [string]: boolean } = {}
 		for _, data in Data do

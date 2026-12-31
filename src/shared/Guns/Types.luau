@@ -16,6 +16,8 @@ export type Grips = {
 	magazine: Vector3?, -- the magazine's left side, foot and middle; nil when it has none to take out
 	handle: Vector3?, -- what is pulled to bring up a round, nil when there is nothing to pull
 	pulled: string?, -- the part it is on
+	hold: Vector3?, -- where the other hand closes around a foregrip
+	busy: { { number } }?, -- front and back end of what else hangs where that hand goes, Z
 }
 export type Rig = Points & { grips: Grips }
 

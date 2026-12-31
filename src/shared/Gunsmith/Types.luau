@@ -10,6 +10,7 @@ export type Slot = {
 	codes: { string }, -- the connections it has; "$family" is the gun's own
 	at: Vector3, -- from the origin of what it's on
 	mark: Vector3?, -- where to click, when that's another place
+	near: Vector3?, -- where a foregrip goes, when `at` is further than an arm reaches
 	roll: number?, -- degrees around the barrel: 90 is the left side, 180 is below
 	must: boolean?, -- without a part here the gun doesn't fire
 	ring: boolean?, -- rings around a scope's tube: `at` is the middle of the tube

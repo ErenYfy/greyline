@@ -3961,6 +3961,7 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "foregrip", "bipod", "tactical" },
 				codes = { "BOTTOM", "RAIL", "SIDE" },
 				at = Vector3.new(0, -0.1285, -1.91),
+				near = Vector3.new(0, -0.1, -1.35),
 				roll = 180,
 			},
 			{
@@ -4585,6 +4586,7 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "foregrip", "bipod", "tactical" },
 				codes = { "BOTTOM", "RAIL", "SIDE" },
 				at = Vector3.new(0, -0.1121, -2.0349),
+				near = Vector3.new(0, -0.09, -1.35),
 				roll = 180,
 			},
 			{
