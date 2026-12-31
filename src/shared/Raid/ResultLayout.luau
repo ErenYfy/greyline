@@ -63,19 +63,21 @@ local FOOT = 150 -- what the button takes
 local ROW = 54
 local TILE, GAP, EACH_ROW = 176, 14, 8
 local WORTH = 34 -- the strip under a tile
-local SMALL, NEXT = 136, 60 -- tiles of what is lost, and room between two groups of them
+local SMALL, LARGE, WIDE = 136, 200, 8 -- tiles of what is lost, and how many of them beside each other
+local NEXT = 60 -- room between two groups of them
 local FIGURE = 38 -- one arm's width of the body with the hits on it
 ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
 local COUNTS = 1.2 -- seconds the experience takes to fill the bar
 
-function ResultLayout.pages(result: Result): { Kind }
+-- `gained` is the experience: a death that brought none has no page about it.
+function ResultLayout.pages(result: Result, gained: number?): { Kind }
 	local out, loss = result.outcome == "extracted", result.loss
 	local pages: { Kind } = { "you" }
 	if out or #(result.kills or {}) > 0 then
 		table.insert(pages, "kills" :: Kind)
 	end
 	-- A drifter learns nothing.
-	if result.standing == nil then
+	if result.standing == nil and (out or gained ~= 0) then
 		table.insert(pages, "experience" :: Kind)
 	end
 	if out then
@@ -533,9 +535,10 @@ local function group(
 	s: number,
 	of: Group,
 	each: number,
-	lines: number
+	lines: number,
+	size: number
 ): number
-	local tile, gap = px(SMALL, s), px(GAP, s)
+	local tile, gap = px(size, s), px(GAP, s)
 	local high = tile + px(WORTH, s) + gap
 	y = Look.heading(sheet, x, y, each * (tile + gap) - gap, s, of.name, of.note) + px(8, s)
 	local room = lines * each
@@ -575,21 +578,47 @@ local function loss(sheet: Sheet.Sheet, view: View, s: number, all: Haul.Loss)
 	if #all.kept > 0 then
 		table.insert(safe, { name = "Kept", note = "Safe at home", finds = all.kept })
 	end
-	local step, high = px(SMALL, s) + px(GAP, s), px(SMALL, s) + px(WORTH, s) + px(GAP, s)
+	-- As big as they can be with everything still there.
+	local size = LARGE
+	local step, high = 0, 0
 	local top, between = px(HEAD, s), px(NEXT, s)
-	local columns = math.max(7, (view.width - px(EDGE, s) - between) // step)
-	local beside = if #safe == 0 then 0 elseif columns > 9 then 4 else 3
-	local each = math.clamp(#all.gone, 4, columns - beside)
+	local columns, beside, each = 0, 0, 0
 	local function lines(groups: number): number
 		return math.max(groups, (view.height - top - px(FOOT, s) - groups * px(NEXT, s)) // high)
 	end
+	while true do
+		step, high = px(size, s) + px(GAP, s), px(size, s) + px(WORTH, s) + px(GAP, s)
+		columns = (view.width - px(EDGE, s) * 2 - between) // step
+		if size <= SMALL then
+			columns = math.max(7, (view.width - px(EDGE, s) - between) // step)
+		end
+		beside = if #safe == 0 then 0 elseif columns > 9 then 4 else 3
+		each = math.clamp(
+			#all.gone,
+			math.min(4, columns - beside),
+			math.max(1, math.min(columns - beside, WIDE))
+		)
+		local rows = 0
+		for _, of in safe do
+			rows += math.ceil(#of.finds / math.max(1, beside))
+		end
+		if
+			size <= SMALL
+			or columns - beside >= 4 and #all.gone <= each * lines(1) and rows <= lines(#safe)
+		then
+			break
+		end
+		size -= 8
+	end
+	-- Lines of about the same length, not one with a single thing in it.
+	each = math.max(math.min(4, each), math.ceil(#all.gone / math.max(1, math.ceil(#all.gone / each))))
 	local whole = (if #all.gone > 0 then each * step else 0)
 		+ (if #all.gone > 0 and #safe > 0 then between else 0)
 		+ beside * step
 		- px(GAP, s)
 	local x = (view.width - whole) // 2
 	if #all.gone > 0 then
-		group(sheet, x, top, s, { name = "Lost", finds = all.gone }, each, lines(1))
+		group(sheet, x, top, s, { name = "Lost", finds = all.gone }, each, lines(1), size)
 		x += each * step + between
 	end
 	local left, y = lines(#safe), top
@@ -599,7 +628,7 @@ local function loss(sheet: Sheet.Sheet, view: View, s: number, all: Haul.Loss)
 		local needs = if other then math.ceil(#other.finds / beside) else 0
 		local mine = if other then math.max(left - needs, math.ceil(left / 2)) else left
 		mine = math.min(mine, math.ceil(#of.finds / beside))
-		y = group(sheet, x, y, s, of, beside, mine) + px(14, s)
+		y = group(sheet, x, y, s, of, beside, mine, size) + px(14, s)
 		left -= mine
 	end
 end
@@ -676,7 +705,7 @@ function ResultLayout.draw(
 	open: number,
 	shown: number
 )
-	local pages = ResultLayout.pages(result)
+	local pages = ResultLayout.pages(result, view.gained)
 	local page = math.clamp(view.page or 1, 1, #pages)
 	local width, height = view.width, view.height
 	local kind = pages[page]

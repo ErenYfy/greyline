@@ -254,6 +254,40 @@ for page = 0, 4 do
 		gained = 2380,
 	})
 end
+hud("hud-died-first", {
+	open = 1,
+	page = 2,
+	name = "Viktor Hale",
+	death = death,
+	result = {
+		outcome = "died",
+		time = 118,
+		players = 0,
+		enemies = 0,
+		kills = {},
+		found = 0,
+		haul = {},
+		place = "Lower Town",
+		loss = {
+			gone = things({
+				{ "vk47_bastion" },
+				{ "ammo_556_fmj", 120 },
+				{ "bandage" },
+				{ "daypack" },
+				{ "mag_ar556_30", 4 },
+				{ "medkit_pocket" },
+				{ "rig_grimwald_t56" },
+				{ "tourniquet" },
+				{ "vest_soft" },
+			}),
+			insured = {},
+			kept = {},
+		},
+		backAt = 62,
+		mates = 0,
+	},
+	gained = 0,
+})
 hud("hud-missing", {
 	open = 1,
 	result = {

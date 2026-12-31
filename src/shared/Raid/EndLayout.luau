@@ -21,7 +21,7 @@ export type View = {
 	ride: boolean?, -- the bus is seen leaving first (View/Ride)
 	death: Death?,
 	open: number?, -- how much of the picture behind the words is there, 0 to 1
-	mark: { x: number, y: number, text: string }?, -- where the shot came from
+	mark: { x: number, y: number, text: string, shown: number? }?, -- where the shot came from
 	name: string?, -- what your soldier is called
 	page: number?, -- which one is open, 0 for the moment before them, and for how many seconds
 	turned: number?,
@@ -67,6 +67,7 @@ local function pointer(sheet: Sheet.Sheet, view: View, s: number, open: number)
 	if mark == nil or open <= 0 or mark.x < words then
 		return
 	end
+	open *= mark.shown or 1
 	local w, high = math.ceil(Look.width(mark.text, Look.head, s)) + px(24, s), px(46, s)
 	local x = math.clamp(mark.x, words + w / 2, math.max(words + w / 2, view.width - w / 2))
 	local y = math.clamp(mark.y - px(120, s), 0, view.height - px(80, s))

@@ -14,6 +14,7 @@ local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 
 local MenuPlace = {}
 
+local LAMPS = 1.5 -- seconds until lamps shine on what the camera has just come to
 local FLY = 0.55 -- seconds from one view to the next
 
 -- In a raid it stands far above the map.
@@ -33,6 +34,7 @@ local trader: string? = nil -- or this trader's
 local shown: Folder? = nil
 local air = Air.new(Set.AIR)
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
+local since: number? = nil -- when the camera came to it
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
 
@@ -108,6 +110,11 @@ function MenuPlace.ready(): boolean
 	return build().root ~= nil
 end
 
+-- True once the lamps in there shine too. Before that somebody stands in the dark.
+function MenuPlace.lit(): boolean
+	return since ~= nil and shown ~= nil and os.clock() - since > LAMPS
+end
+
 -- Whose stall is meant, or nil for your own place. Returns what is there of it,
 -- for what lies on the table.
 function MenuPlace.stall(id: string?): Folder?
@@ -132,7 +139,7 @@ function MenuPlace.hide()
 	Stand.place = CFrame.identity
 	if shown then
 		shown.Parent = nil
-		shown = nil
+		shown, since = nil, nil
 	end
 	home, trader = false, nil
 	local camera = workspace.CurrentCamera
@@ -181,6 +188,7 @@ function MenuPlace.frame(
 			shown.Parent = nil
 		end
 		shown = place.root
+		since = os.clock()
 		place.root.Parent = workspace
 	end
 	if place.figure then
@@ -188,15 +196,18 @@ function MenuPlace.frame(
 		place.figure:frame(os.clock(), turn)
 		place.figure:show(not alone)
 	end
-	if drifter and place.root and place.drifter == nil then
-		place.drifter = Figure.new(place.root, "drifter")
+	-- The drifter gets dressed behind your back, so that nobody sees them half done.
+	local early = trader == nil and not home and not alone and MenuPlace.lit()
+	if (drifter or early) and place.root and place.drifter == nil then
+		place.drifter = Figure.new(place.root, "drifter", true)
 	end
 	if place.drifter then
-		if drifter then
-			place.drifter.side = drifter
+		local waits = drifter == nil and early and not place.drifter:whole()
+		if drifter or waits then
+			place.drifter.side = drifter or side or 0
 			place.drifter:frame(os.clock() + 1.3) -- they don't breathe as one
 		end
-		place.drifter:show(drifter ~= nil)
+		place.drifter:show(drifter ~= nil or waits)
 	end
 end
 

@@ -27,6 +27,7 @@ export type Figure = {
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
+	whole: (self: Figure) -> boolean, -- everything on them is there, with its pictures
 	destroy: (self: Figure) -> (),
 }
 
@@ -74,11 +75,17 @@ function Figure.held(trader: string?): (Items.Item?, GunTypes.Gun?)
 end
 
 -- With `trader` it is one of client/Keepers: with empty hands they stand behind
--- their table, with a gun like a soldier.
-function Figure.new(parent: Instance, trader: string?): Figure
+-- their table, with a gun like a soldier. `patient` ones can't be seen until they
+-- are whole.
+function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figure
 	local self = setmetatable({
 		parent = parent,
 		trader = trader,
+		patient = patient == true,
+		asking = nil :: Model?, -- whose pictures are being fetched
+		armed = nil :: string?, -- and with which gun
+		came = nil :: number?, -- when they were all here
+		began = nil :: number?,
 		side = 0,
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
@@ -226,6 +233,38 @@ local function arm(self: any)
 	end
 end
 
+-- Nearly clear until their pictures are here: those only come for what is in view.
+local function patience(self: any, gear: Instance?)
+	local model: Model? = self.model
+	if not self.patient or model == nil then
+		return
+	end
+	self.began = self.began or os.clock()
+	local armed = self.gunNow ~= "" or Figure.held(self.trader) == nil
+	if gear and armed and (self.asking ~= model or self.armed ~= self.gunNow) then
+		self.asking, self.armed, self.came = model, self.gunNow, nil
+		local now = self.gunNow
+		task.spawn(function()
+			ContentProvider:PreloadAsync(model:GetChildren())
+			if self.asking == model and self.armed == now then
+				self.came = os.clock()
+			end
+		end)
+	end
+	if self.came and os.clock() - self.came > SOON or os.clock() - self.began > LATE then
+		self.patient = false
+	end
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if self.patient then CLEAR else 0
+		end
+	end
+end
+
+function Figure.whole(self: any): boolean
+	return self.model ~= nil and not self.patient
+end
+
 function Figure.frame(self: any, seconds: number, turn: number?)
 	local from = if self.trader then Keepers.body(self.trader) else subject()
 	if from == nil then
@@ -249,6 +288,7 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 		arm(self)
 		pose = Stand.pose(self.gun, seconds)
 	end
+	patience(self, gear)
 	local aside = CFrame.new(self.side, 0, 0) * CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
 	for name, part in self.body do
 		part.CFrame = aside * pose.parts[name]
