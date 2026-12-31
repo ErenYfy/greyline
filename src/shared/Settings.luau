@@ -14,6 +14,7 @@ export type Settings = {
 	fear: number, -- how dark it gets under fire
 	aimPress: boolean, -- one press aims and the next one stops
 	leanPress: boolean,
+	softFlash: boolean, -- a stun grenade makes the screen dark instead of white
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
 }
@@ -143,6 +144,13 @@ Settings.SWITCHES = {
 		hint = "Press once: until you press it again",
 		off = "Hold",
 		on = "Press once",
+	},
+	{
+		id = "softFlash",
+		name = "Stun grenades",
+		hint = "Dark is easier on the eyes. You are blind just as long",
+		off = "White",
+		on = "Dark",
 	},
 } :: { Switch }
 

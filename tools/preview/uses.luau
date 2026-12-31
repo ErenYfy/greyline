@@ -13,6 +13,7 @@ local harness = require("../../tests/harness")
 local dress = require("./sleeves")
 local shape = require("./shape")
 local ArmPose = harness.shared("View/ArmPose")
+local Contact = harness.shared("View/Contact")
 local Grenades = harness.shared("Grenades")
 local HandPose = harness.shared("View/HandPose")
 local Items = harness.shared("Items")
@@ -84,6 +85,9 @@ local function add(name: string, pose: any)
 	end
 	for piece, at in pose.loose or {} do
 		-- A grenade's pieces turn around their own middle.
+		if form.pieces[piece] == nil then
+			continue
+		end
 		local middle = CFrame.new(form.pieces[piece].middle)
 		parts[piece] = numbers(if at then pose.item:Inverse() * at * middle:Inverse() else GONE)
 	end
@@ -171,10 +175,22 @@ for _, act in string.split(acts, ",") do
 			return pose
 		end)
 	else
+		-- quick_person, heavy_hard: what the blow hits.
+		local how, kind = string.match(act, "^(%a+)_(%a+)$")
+		act = how or act
 		local attack = if act == "back" then table.clone(weapon.quick) else weapon[act]
 		attack.move = if act == "back" then "back" else attack.move
-		play(act, attack.time, function(now)
-			return HandPose.swing(attack.move, now / attack.time, weapon.points, weapon.twoHands)
+		local lands = Melee.IMPACT * attack.time
+		play(act, attack.time + Contact.HOLDS[kind or "air"], function(now)
+			local hit = if now > lands
+				then Contact.solve(kind or "air", attack.move, now - lands, attack.time)
+				else nil
+			local at = if hit then hit.at else now / attack.time
+			local pose = HandPose.swing(attack.move, at, weapon.points, weapon.twoHands, hit)
+			if hit and pose.head then
+				pose.head += hit.head
+			end
+			return pose
 		end)
 	end
 end
