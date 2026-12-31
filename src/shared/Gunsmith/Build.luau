@@ -191,6 +191,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.aimZoom = base.aimZoom / zoom
 	gun.magnifies = magnifies
 	gun.weight = math.max(0.3, base.weight + c.kg)
+	gun.optic = sighted
 	gun.aimTime = base.aimTime
 		* factor(c.aim, 0.5)
 		* math.clamp(1 - c.handling / HANDLING, 0.6, 1.8)

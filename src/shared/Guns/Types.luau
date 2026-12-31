@@ -85,6 +85,7 @@ export type Gun = {
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming, with the sight turned all the way
 	magnifies: Magnifies?, -- how far that sight can be turned
+	optic: boolean?, -- aimed through a sight with glass, not the gun's own irons
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds, with a magazine of the usual weight
 	usualLoad: number?, -- that weight in kg, with its rounds

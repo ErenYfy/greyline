@@ -136,13 +136,43 @@ local CLOSEST = 0.3 -- studs from the eye to a sight
 -- the eye, where it fills the view: the head goes back then, this far at most.
 local FAR_SIGHT, HEAD_BACK = 0.95, 0.22
 
-local function aimedHold(rig: Guns.Rig, hold: Holds.Hold): CFrame
+-- Irons one looks through a ring of, only 4 mm wide: from the usual place it is a
+-- few pixels, so the eye comes right up to it. Any closer and the sight hides the
+-- street. Roblox draws nothing nearer than 0.1. The AR-556 isn't in it: its aim is
+-- approved as it is.
+local RING = 0.26
+local RINGS: { [string]: true } = {
+	bh9_cicada = true,
+	cm85_rampart = true,
+	dw28_marshal = true,
+	dw308_talon = true,
+	dw36_granit = true,
+	dw556_lancer = true,
+	dw7_flint = true,
+	hn16_meridian = true,
+	hn20_stratus = true,
+	hn76_paladin = true,
+	k45_bramble = true,
+	lmg556_anvil = true,
+	mr556_carillon = true,
+	sr308_longrun = true,
+	sw20_tanager = true,
+	t9_hornet = true,
+	tg55_alder = true,
+	vd54k_tundra = true,
+}
+
+local function aimedHold(gun: Guns.Gun, hold: Holds.Hold): CFrame
+	local rig = gun.rig
 	local rear, front = rig.points.RearAperture, rig.points.FrontPost
 	local eyeRelief = hold.eyeRelief
 	if hold.pull then
 		-- Never so close that the sight is in the eye.
 		eyeRelief = math.max(CLOSEST, rig.max.Z - hold.eyeRelief - rear.Z)
 		eyeRelief += math.clamp(eyeRelief - FAR_SIGHT, 0, HEAD_BACK)
+	end
+	if RINGS[gun.id] and not gun.optic then
+		eyeRelief = math.min(eyeRelief, RING)
 	end
 	local look = CFrame.lookAt(Vector3.zero, front - rear)
 	return CFrame.new(0, 0, -eyeRelief) * look:Inverse() * CFrame.new(-rear)
@@ -395,7 +425,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.wall), Ease.smooth(input.wall))
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.sprint), Ease.smooth(input.sprint))
 	local aim = Ease.smooth(input.aim)
-	pose = blend(rig, pose, aimedHold(rig, hold), aim) * raising(rig, aim)
+	pose = blend(rig, pose, aimedHold(gun, hold), aim) * raising(rig, aim)
 	local worked = if input.cycle then Cycles.get(gun.action) else nil
 	if worked and timeline == nil then
 		-- With the sights up it's held firmer, but it still goes with the hand.

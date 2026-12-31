@@ -1,5 +1,7 @@
 {
+	"bg50_colossus": { "RearAperture": [-0.001, 0, 0.0535], "FrontPost": [0.509, 0, 0.0513] },
 	"dg556_falke": { "Mount_muzzle": [0.2854, 0, 0] },
 	"lmg556_anvil": { "Mount_muzzle": [0.5815, 0, 0] },
-	"t9_hornet": { "Mount_muzzle": [0.2961, 0, 0] }
+	"t9_hornet": { "Mount_muzzle": [0.2961, 0, 0] },
+	"vs9_hush": { "RearAperture": [0.21337, 0, 0.0351] }
 }
