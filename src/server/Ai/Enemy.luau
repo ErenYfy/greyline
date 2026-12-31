@@ -515,7 +515,8 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		arms.refills = 1 -- finds something to load in a quiet moment
 	end
 	if e.light then
-		local walks = e.shines and (order.state == "patrol" or order.state == "follow")
+		-- Going through a cupboard takes light too, and is seen from the street.
+		local walks = e.shines and (order.state == "patrol" or order.state == "follow" or order.opens ~= nil)
 		local on = not CALM[order.state] or (walks and workspace:GetAttribute("Dark") == true)
 		e.model:SetAttribute("Lamps", if on then "light" else nil)
 	end
