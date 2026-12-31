@@ -8,6 +8,7 @@ export type Contact = {
 	position: Vector3, -- where it believes they are
 	velocity: Vector3,
 	seenAt: number,
+	flashAt: number?, -- when it last saw their gun flash in the dark
 	knownAt: number, -- the latest news of any sort
 }
 
@@ -30,7 +31,7 @@ end
 local function contact(memory: Memory, who: any, position: Vector3): Contact
 	local known = memory.contacts[who]
 	if known == nil then
-		known = {
+		local new: Contact = {
 			who = who,
 			level = 0,
 			visible = false,
@@ -39,7 +40,8 @@ local function contact(memory: Memory, who: any, position: Vector3): Contact
 			seenAt = -math.huge,
 			knownAt = -math.huge,
 		}
-		memory.contacts[who] = known
+		memory.contacts[who] = new
+		return new
 	end
 	return known
 end
