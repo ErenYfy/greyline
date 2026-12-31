@@ -40,6 +40,7 @@ local Memory = require(ReplicatedStorage.Shared.Ai.Memory)
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Mood = require(ReplicatedStorage.Shared.Ai.Mood)
 local MeleeServer = require("../Melee")
+local Net = require(ReplicatedStorage.Shared.Net)
 local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Routes = require(ReplicatedStorage.Shared.Ai.Routes)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
@@ -459,6 +460,23 @@ local function swing(e: Enemy, now: number)
 	end)
 end
 
+-- Hits the hanging rail with what it has for that.
+local function strike(e: Enemy, at: Vector3, now: number)
+	local blade = e.blade
+	local wait = 0
+	if blade then
+		local time = blade.quick.time
+		e.swingTill = now + time
+		wait = time * Melee.IMPACT
+		showHands(e, now, `swing {blade.id}`)
+	end
+	task.delay(wait, function()
+		if Health.alive(e.model) then
+			Net.event("IronStruck"):FireAllClients(at)
+		end
+	end)
+end
+
 -- Bent over a body: after a while the best things on it are its own.
 local function search(e: Enemy, at: Vector3?, now: number)
 	if at == nil then
@@ -540,6 +558,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
 	end
 	e.model:SetAttribute("Idle", order.idle)
+	if order.strikes then
+		strike(e, order.strikes, now)
+	end
 	if order.opens and order.opens ~= e.opened then
 		e.opened = order.opens
 		Containers.rummage(order.opens)

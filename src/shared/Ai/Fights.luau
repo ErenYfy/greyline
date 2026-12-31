@@ -507,6 +507,9 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 	assert(order, "no decision")
 	keepApart(w, b, order, c)
+	if m.kind.reach and distance > m.kind.reach then
+		order.target, order.blind = nil, false
+	end
 	order.throw = order.throw or throwing(m, w, b, f, c)
 	if b.rounds <= 0 and b.spares then
 		-- Two steps from cover it takes those first.

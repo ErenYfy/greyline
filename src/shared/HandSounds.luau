@@ -22,6 +22,7 @@ local sounds = {
 	swing_heavy = combat("swing_heavy"),
 	stab = combat("stab"), -- a blade into someone
 	clang = combat("clang"), -- a blade against something hard
+	iron = Sounds.either("combat/iron", "combat/clang"), -- a hammer on a hanging rail
 	flesh = combat("flesh"), -- a bullet into someone
 	stagger = combat("stagger"), -- right after it
 	plate = combat("plate"), -- anything against body armor

@@ -6,6 +6,7 @@ local Idle = require("./Idle")
 local Memory = require("./Memory")
 local Natures = require("./Natures")
 local Outings = require("./Outings")
+local Rollcall = require("./Rollcall")
 local Rooms = require("./Rooms")
 local Squad = require("./Squad")
 local Sweep = require("./Sweep")
@@ -320,7 +321,7 @@ local function standing(m: Mind, w: World, b: Body, around: Vector3): Order?
 	return order
 end
 
-function Quiet.calm(m: Mind, w: World, b: Body): Order
+local function calm(m: Mind, w: World, b: Body): Order
 	local order = plain("patrol")
 	order.reload = b.rounds < b.magSize * 0.9 and b.spares
 	order.heal = b.heals > 0 and (b.bleeding or b.health < 0.6)
@@ -338,6 +339,13 @@ function Quiet.calm(m: Mind, w: World, b: Body): Order
 	local outing = Outings.step(m, w, b)
 	if outing then
 		return outing
+	end
+	local rolls = Rollcall.step(m, w, b)
+	if rolls then
+		if rolls.move == nil and rolls.look == nil then
+			lookAround(m, w, b, rolls)
+		end
+		return rolls
 	end
 	local leader = Squad.leader(m.squad)
 	if m.squad.holds then
@@ -417,6 +425,14 @@ function Quiet.calm(m: Mind, w: World, b: Body): Order
 		end
 	else
 		idles(m, w, b, order) -- nowhere to go
+	end
+	return order
+end
+
+function Quiet.calm(m: Mind, w: World, b: Body): Order
+	local order = calm(m, w, b)
+	if m.kind.ward then
+		Rollcall.answers(m, w, order)
 	end
 	return order
 end

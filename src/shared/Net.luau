@@ -21,6 +21,7 @@ export type Name =
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such), true for whoever did it
+	| "IronStruck" -- server to everyone: where the Foreman struck his piece of rail, see Ai/Rollcall
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
@@ -92,6 +93,7 @@ local NAMES: { Name } = {
 	"HealthCancel",
 	"HealthDied",
 	"HitHeard",
+	"IronStruck",
 	"GrenadePick",
 	"GrenadePull",
 	"GrenadeThrow",

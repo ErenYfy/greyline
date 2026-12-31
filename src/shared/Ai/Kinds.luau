@@ -65,6 +65,7 @@ export type Kind = {
 	-- "none" leaves it as it came.
 	builds: { string }?,
 	magazine: string?, -- left out: the one its gun comes with
+	reach: number?, -- studs from which on it holds its fire and comes closer
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
 	heads: { string }?, -- faces of their own, one of these
@@ -582,6 +583,7 @@ local kinds: { [string]: Kind } = {
 		guns = { "vs12_brute" },
 		builds = { "foreman" },
 		magazine = "mag_vs12_10",
+		reach = 90, -- his guards shoot far, he comes
 		ammo = 0.6,
 		uniforms = { "uniform_foreman" },
 		-- In the white hat the foremen had, and what else the mine left him.

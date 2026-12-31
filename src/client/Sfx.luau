@@ -10,8 +10,8 @@ local Sfx = {}
 
 local LAST = 20 -- seconds until it is cleaned up; the longest takes 12, and may still have to load
 
--- Plays one of the takes. Returns how to stop it early.
-function Sfx.at(takes: { string }, position: Vector3, volume: number, range: number): () -> ()
+-- Plays one of the takes, `pitch` times as high. Returns how to stop it early.
+function Sfx.at(takes: { string }, position: Vector3, volume: number, range: number, pitch: number?): () -> ()
 	if #takes == 0 then
 		return function() end
 	end
@@ -25,7 +25,7 @@ function Sfx.at(takes: { string }, position: Vector3, volume: number, range: num
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 10
 	sound.RollOffMaxDistance = range
-	sound.PlaybackSpeed = 0.97 + math.random() * 0.06
+	sound.PlaybackSpeed = (pitch or 1) * (0.97 + math.random() * 0.06)
 	sound.SoundGroup = Ears.group
 	Walls.muffle(sound, position)
 	sound.Parent = spot

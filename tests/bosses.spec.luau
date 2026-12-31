@@ -11,6 +11,7 @@ local Items = harness.shared("Items")
 local Kinds = harness.shared("Ai/Kinds")
 local Kit = harness.shared("Ai/Kit")
 local Map = harness.shared("Map")
+local Rollcall = harness.shared("Ai/Rollcall")
 local Vector3 = harness.Vector3
 local CFrame = harness.CFrame
 
@@ -186,7 +187,8 @@ return {
 			for _, p in party do
 				assert(p.order.dark == false, `{p.name}'s lamp is out in peace`)
 				local away = (p.position - boss.position).Magnitude
-				assert(away < 18, `{p.name} is {away} studs from him`)
+				local alone = Rollcall.alone(p.mind.squad, p.mind)
+				assert(away < 18 or alone, `{p.name} is {away} studs from him`)
 			end
 			enemies(a)
 			local lit: number? = nil
